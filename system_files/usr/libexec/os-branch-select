@@ -1,0 +1,32 @@
+#!/usr/bin/bash
+# Steam's "System Update Channel" setting runs this. Bazzite's version would
+# move the Go back to official Bazzite; this one keeps it on Resurgam.
+set -e
+
+IMAGE="ghcr.io/chadborg/resurgam"
+
+current_ref() {
+  rpm-ostree status --booted --json | jq -r '.deployments[0]["container-image-reference"] // empty'
+}
+
+case "${1:-}" in
+  -c|-l)
+    echo rel
+    ;;
+  rel|latest|stable)
+    if [[ "$(current_ref)" == *"${IMAGE}:stable" ]]; then
+      echo "Already on Resurgam."
+      exit 0
+    fi
+    runcon system_u:unconfined_r:unconfined_t:s0 \
+      /usr/bin/bazzite-rollback-helper rebase "ostree-unverified-registry:${IMAGE}:stable" -y
+    ;;
+  rc|beta|testing|bc|main|unstable)
+    echo "Resurgam only has one channel for now." >&2
+    exit 1
+    ;;
+  *)
+    echo "Usage: steamos-select-branch <stable>" >&2
+    exit 1
+    ;;
+esac
