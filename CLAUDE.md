@@ -29,6 +29,7 @@ Do these in order and tell him when each is done.
 1. Confirm this is the Go and note the versions: `rpm-ostree status --booted`, `uname -r`, `rpm -q inputplumber`, and the BIOS version.
 2. Keep yourself running in Game Mode. Leaving the desktop closes everything opened from it, so run as a background service:
    - `mkdir -p ~/.config/systemd/user && cp go/claude-remote.service ~/.config/systemd/user/`
+   - `install -Dm755 go/claude-remote.sh ~/.local/bin/claude-go-helper` (after a restart, this returns to the same chat)
    - `systemctl --user daemon-reload && systemctl --user enable --now claude-remote`
    - Check it with `systemctl --user status claude-remote`. It should show as connected and stay up for a minute.
    - Ask him to open the new "Legion Go" session on his PC and continue there. The one started in the terminal ends when he leaves the desktop.
