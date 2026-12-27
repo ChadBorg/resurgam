@@ -19,4 +19,9 @@ for script in os-branch-select ogc/os-update; do
     bash -n "${ROOT}/usr/libexec/${script}" || fail "${script} has a syntax error"
 done
 
+places="${ROOT}/usr/share/icons/hicolor/scalable/places"
+for icon in distributor-logo distributor-logo-steamdeck bazzite-logo bazzite-logo-white; do
+    grep -q "<svg" "${places}/${icon}.svg" || fail "${icon}.svg is missing or broken"
+done
+
 echo "All checks passed."

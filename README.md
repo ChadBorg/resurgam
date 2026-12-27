@@ -26,7 +26,7 @@ Games, saves and settings stay.
 
 ## What's different from Bazzite
 
-- Named Resurgam.
+- Named Resurgam, with its own symbol.
 - The update channel setting stays on Resurgam instead of switching back to official Bazzite.
 - The touch keyboard turns Shift off after one letter in the terminal, so passwords come out right.
 
