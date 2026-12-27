@@ -1,0 +1,11 @@
+[Unit]
+Description=Quick resume for emulators, and a report if the Go last stopped suddenly
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/libexec/resurgam/quick-resume
+ExecStart=-/usr/libexec/resurgam/what-went-wrong start
+Nice=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Update while charging and not playing
+After=network-online.target greenboot-healthcheck.service
+ConditionPathExists=/run/ostree-booted
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/resurgam/update-when-idle
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle

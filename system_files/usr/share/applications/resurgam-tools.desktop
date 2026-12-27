@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Resurgam Tools
+Comment=Save your spot, free up space, or report a problem
+Exec=resurgam-tools
+Icon=distributor-logo
+Categories=Utility;
+Keywords=backup;restore;clean;storage;crash;emulator;

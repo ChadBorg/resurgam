@@ -1,0 +1,2 @@
+# The right controller becomes this device when its FPS switch is on.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="17ef", ATTR{idProduct}=="6185", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="resurgam-fps-mode.service"

@@ -1,0 +1,7 @@
+[Unit]
+Description=Save a report about a crash
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/resurgam/what-went-wrong crash
+Nice=10

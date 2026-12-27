@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a good moment to update
+
+[Timer]
+OnBootSec=20min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

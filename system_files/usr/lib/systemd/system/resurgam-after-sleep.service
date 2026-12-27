@@ -1,0 +1,10 @@
+[Unit]
+Description=Check controllers, Wi-Fi and sound after sleep
+After=suspend.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/resurgam/after-sleep
+
+[Install]
+WantedBy=suspend.target

@@ -24,4 +24,21 @@ for icon in distributor-logo distributor-logo-steamdeck bazzite-logo bazzite-log
     grep -q "<svg" "${places}/${icon}.svg" || fail "${icon}.svg is missing or broken"
 done
 
+for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-idle,fps-mode,what-went-wrong} \
+    "${ROOT}"/usr/bin/resurgam-tools "${ROOT}"/usr/lib/greenboot/{check/required.d,red.d,green.d}/50_resurgam_*.sh; do
+    [[ -x "${script}" ]] || fail "${script} is missing or not runnable"
+    bash -n "${script}" || fail "${script} has a syntax error"
+done
+"${ROOT}/usr/libexec/resurgam/quick-resume" || fail "quick-resume does not run"
+
+for link in system/suspend.target.wants/resurgam-after-sleep.service system/timers.target.wants/resurgam-update.timer \
+    user/default.target.wants/resurgam-start.service user/default.target.wants/resurgam-crash.path; do
+    [[ -f "${ROOT}/usr/lib/systemd/${link}" ]] || fail "${link} is not switched on"
+done
+
+# The automatic undo judges a start by these. If Bazzite renames them, it could undo a good update.
+[[ -x "${ROOT}/usr/bin/gamescope" && -x "${ROOT}/usr/bin/plasmashell" && -x "${ROOT}/usr/libexec/greenboot/greenboot" ]] ||
+    fail "Game Mode, the desktop or greenboot has moved"
+grep -q "detected broken" "${ROOT}/usr/share/gamescope-session-plus/gamescope-session-plus" || fail "Game Mode's failure message changed"
+
 echo "All checks passed."

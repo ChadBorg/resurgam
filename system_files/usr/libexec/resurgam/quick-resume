@@ -1,0 +1,90 @@
+#!/usr/bin/python3
+"""Turns on "carry on where I left off" in emulators that support it.
+
+Only touches settings files that already exist, and only while that emulator is closed.
+  quick-resume        turn on (does nothing if the owner turned it off)
+  quick-resume on|off
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+APPS = HOME / ".var/app"
+OFF = HOME / ".config/resurgam/quick-resume-off"
+
+# name, running program, settings file, section, {setting: (on, off)}
+EMULATORS = [
+    ("DuckStation", "duckstation-qt",
+     APPS / "org.duckstation.DuckStation/config/duckstation/settings.ini", "Main",
+     {"SaveStateOnExit": ("true", "false")}),
+    ("PCSX2", "pcsx2-qt",
+     APPS / "net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini", "EmuCore",
+     {"SaveStateOnShutdown": ("true", "false")}),
+    # PPSSPP can only load the newest save by itself, not make one when closing.
+    ("PPSSPP", "PPSSPPSDL",
+     APPS / "org.ppsspp.PPSSPP/config/ppsspp/PSP/SYSTEM/ppsspp.ini", "General",
+     {"AutoLoadSaveState": ("2", "0")}),
+    ("RetroArch", "retroarch",
+     APPS / "org.libretro.RetroArch/config/retroarch/retroarch.cfg", None,
+     {"savestate_auto_save": ('"true"', '"false"'), "savestate_auto_load": ('"true"', '"false"')}),
+]
+
+
+def change(text, section, key, value):
+    """Set one setting and leave every other line exactly as it was."""
+    lines = text.splitlines(keepends=True)
+    start, end = 0, len(lines)
+    if section is not None:
+        heads = [i for i, l in enumerate(lines) if l.strip().lstrip("\ufeff") == f"[{section}]"]
+        if not heads:
+            gap = "" if not text or text.endswith("\n") else "\n"
+            return f"{text}{gap}[{section}]\n{key} = {value}\n"
+        start = heads[0] + 1
+        end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+    for i in range(start, end):
+        if re.match(rf"\s*{re.escape(key)}\s*=", lines[i]):
+            ending = "\r\n" if lines[i].endswith("\r\n") else "\n"
+            lines[i] = f"{key} = {value}{ending}"
+            return "".join(lines)
+    if section is None and lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    lines.insert(start if section is not None else end, f"{key} = {value}\n")
+    return "".join(lines)
+
+
+def running(program):
+    return subprocess.run(["pgrep", "-if", f"(^|/){program}( |$)"], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def main():
+    want = sys.argv[1] if len(sys.argv) > 1 else None
+    if want == "off":
+        OFF.parent.mkdir(parents=True, exist_ok=True)
+        OFF.touch()
+    elif want == "on":
+        OFF.unlink(missing_ok=True)
+    elif OFF.exists():
+        return
+    pick = 1 if want == "off" else 0
+    for name, program, path, section, settings in EMULATORS:
+        if not path.is_file():
+            continue
+        if running(program):
+            print(f"{name} is open. Skipped.")
+            continue
+        old = new = path.read_bytes().decode("utf-8", "surrogateescape")
+        for key, values in settings.items():
+            new = change(new, section, key, values[pick])
+        if new != old:
+            tmp = path.with_name(path.name + ".resurgam")
+            tmp.write_bytes(new.encode("utf-8", "surrogateescape"))
+            os.chmod(tmp, path.stat().st_mode & 0o777)
+            os.replace(tmp, path)
+            print(f"{name}: quick resume {'off' if pick else 'on'}.")
+
+
+if __name__ == "__main__":
+    main()

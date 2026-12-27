@@ -8,6 +8,7 @@ cp -af --no-preserve=ownership /ctx/system_files/. /
 /ctx/rebrand.sh
 /ctx/symbol.sh
 /ctx/touch-keyboard.sh
+/ctx/extras.sh
 
 # Stop the build here if anything is wrong, so a bad update never reaches the Go.
 /ctx/check.sh

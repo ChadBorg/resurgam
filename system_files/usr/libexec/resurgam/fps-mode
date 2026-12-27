@@ -1,0 +1,61 @@
+#!/usr/bin/bash
+# While the right controller is in FPS mode: full screen speed, steady aim, full power on the charger.
+# Puts everything back afterwards. The Go's own limits are never raised.
+set -uo pipefail
+
+in_fps() { grep -qsx 6185 /sys/bus/usb/devices/*/idProduct; }
+charging() { grep -qx 1 /sys/class/power_supply/AC*/online 2>/dev/null; }
+number() { grep -oE '[0-9]+$'; }
+
+undo=()
+
+power() {
+    local now max
+    charging || return 0
+    now="$(steamosctl get-tdp-limit 2>/dev/null | number)" || return 0
+    max="$(steamosctl get-tdp-limit-max 2>/dev/null | number)" || return 0
+    (( now < max )) || return 0
+    steamosctl set-tdp-limit "${max}" && undo+=("steamosctl set-tdp-limit ${now}") && echo "Power ${now} to ${max} W."
+}
+
+screen() {
+    local modes now best
+    modes="$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/{on=/eDP-1/} on && /Modes:/')"
+    now="$(grep -oE '[0-9]+x[0-9]+@[0-9.]+\*' <<< "${modes}" | tr -d '*')"
+    [[ -n "${now}" ]] || return 0
+    best="$(grep -oE '[0-9]+x[0-9]+@[0-9.]+' <<< "${modes}" | grep "^${now%@*}@" | sort -t@ -k2 -rn | head -1)"
+    [[ "${best}" != "${now}" ]] || return 0
+    # It lists 144.00 but only accepts 144.
+    kscreen-doctor "output.eDP-1.mode.$(printf '%s@%.0f' "${best%@*}" "${best#*@}")" &&
+        undo+=("kscreen-doctor output.eDP-1.mode.$(printf '%s@%.0f' "${now%@*}" "${now#*@}")") && echo "Screen ${now} to ${best}."
+}
+
+# "Flat" means the pointer always moves the same distance for the same hand movement.
+aim() {
+    local item kwin=(busctl --user) face=org.kde.KWin.InputDevice
+    for item in $("${kwin[@]}" tree --list org.kde.KWin 2>/dev/null | grep -E '/InputDevice/event[0-9]+$'); do
+        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" vendor)" == "u 6127" ]] || continue
+        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" supportsPointerAccelerationProfileFlat)" == "b true" ]] || continue
+        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" pointerAccelerationProfileFlat)" == "b false" ]] || continue
+        "${kwin[@]}" set-property org.kde.KWin "${item}" "${face}" pointerAccelerationProfileFlat b true &&
+            undo+=("busctl --user set-property org.kde.KWin ${item} ${face} pointerAccelerationProfileAdaptive b true") &&
+            echo "Steady aim on."
+    done
+}
+
+put_back() {
+    local line
+    for line in "${undo[@]}"; do ${line} || true; done
+    undo=()
+    echo "FPS mode off. Settings put back."
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+sleep 2
+in_fps || exit 0
+trap 'put_back; exit 0' TERM INT
+echo "FPS mode on."
+power
+if pgrep -x kwin_wayland >/dev/null; then screen; aim; fi
+while in_fps; do sleep 3 & wait $!; done
+put_back

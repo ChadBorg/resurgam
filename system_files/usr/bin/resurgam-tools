@@ -1,0 +1,75 @@
+#!/usr/bin/bash
+# The "Resurgam Tools" window on the desktop.
+set -uo pipefail
+
+LIB=/usr/libexec/resurgam
+TITLE="Resurgam Tools"
+ask() { kdialog --title "${TITLE}" --icon distributor-logo "$@" 2>/dev/null; }
+size() { du -sch "$@" 2>/dev/null | tail -1 | cut -f1; }
+
+save() {
+    if "${LIB}/save-spot" save >/dev/null; then ask --msgbox "Saved. Your settings and emulator saves are safe."
+    else ask --error "That didn't work. Nothing was changed."; fi
+}
+
+restore() {
+    local file pick items=()
+    while read -r file; do
+        items+=("${file}" "$(date -r "${file}" '+%A %d %B, %H:%M')  ($(size "${file}"))")
+    done < <("${LIB}/save-spot" list)
+    (( ${#items[@]} )) || { ask --msgbox "There are no saves yet."; return; }
+    pick="$(ask --menu "Which one do you want back?" "${items[@]}")" || return
+    ask --warningcontinuecancel "This puts your settings and emulator saves back to how they were then. Your current ones are saved first." || return
+    if message="$("${LIB}/save-spot" restore "${pick}" 2>&1)"; then ask --msgbox "Done. Restart the Go to see everything."
+    else ask --error "${message:-That did not work.}"; fi
+}
+
+resume() {
+    if [[ -e ~/.config/resurgam/quick-resume-off ]]; then
+        ask --yesno "Quick resume is off. Turn it on?" && ask --msgbox "$("${LIB}/quick-resume" on; echo "Quick resume is on.")"
+    else
+        ask --yesno "Quick resume is on. Turn it off?" && ask --msgbox "$("${LIB}/quick-resume" off; echo "Quick resume is off.")"
+    fi
+}
+
+report() {
+    local file
+    file="$("${LIB}/what-went-wrong" now)" && xdg-open "${file}"
+}
+
+clean() {
+    local picks items=() brew=/home/linuxbrew/.linuxbrew/bin/brew
+    local trash=~/.local/share/Trash thumbs=~/.cache/thumbnails
+    local games
+    [[ -n "$(ls -A "${trash}/files" 2>/dev/null)" ]] && items+=(trash "Trash: $(size "${trash}")" off)
+    [[ -d "${thumbs}" ]] && items+=(thumbs "Small preview pictures: $(size "${thumbs}")" on)
+    [[ -d ~/.cache/Homebrew ]] && items+=(brew "Leftover installers: $(size ~/.cache/Homebrew)" on)
+    items+=(flatpak "Shared app parts nothing uses any more" on)
+    games="$(cat ~/.local/share/Steam/steamapps/appmanifest_*.acf 2>/dev/null |
+        awk -F'"' '$2=="name"{n=$4} $2=="SizeOnDisk"{printf "%.1f GB  %s\n",$4/1e9,n}' | sort -rn | head -8)"
+    picks="$(ask --separate-output --checklist "Free space: $(df -h --output=avail ~ | tail -1 | tr -d ' ')
+
+Biggest Steam games (remove these in Steam):
+${games:-None}
+
+Nothing below touches games, saves or settings. Tick what to clear:" "${items[@]}")" || return
+    [[ -n "${picks}" ]] || return
+    while read -r pick; do
+        case "${pick}" in
+            trash) gio trash --empty ;;
+            thumbs) rm -rf -- "${thumbs}" ;;
+            brew) "${brew}" cleanup --prune=all -s ;;
+            flatpak) flatpak uninstall --user --unused -y; flatpak uninstall --system --unused -y ;;
+        esac
+    done <<< "${picks}" >/dev/null 2>&1
+    ask --msgbox "Done. Free space is now $(df -h --output=avail ~ | tail -1 | tr -d ' ')."
+}
+
+while choice="$(ask --menu "What do you need?" \
+    save "Save my spot now" \
+    restore "Go back to an earlier save" \
+    report "Something went wrong: make a report" \
+    clean "Free up space" \
+    resume "Quick resume for emulators")"; do
+    "${choice}"
+done

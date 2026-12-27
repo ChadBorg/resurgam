@@ -1,0 +1,5 @@
+[Unit]
+Description=Set the Go up for FPS mode
+
+[Service]
+ExecStart=/usr/libexec/resurgam/fps-mode

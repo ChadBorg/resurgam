@@ -1,0 +1,81 @@
+#!/usr/bin/bash
+# Writes down what the Go was doing when something went wrong.
+#   what-went-wrong now      the last 15 minutes
+#   what-went-wrong crash    same, but only if a program worth knowing about just crashed
+#   what-went-wrong start    the end of the last session, but only if it ended suddenly
+set -uo pipefail
+umask 077
+
+DIR="${HOME}/Resurgam/Reports"
+KEEP=10
+# These two crash harmlessly whenever Game Mode and the desktop swap.
+HARMLESS='xdg-desktop-portal|ksecretd|kscreen-doctor'
+
+# Takes out names, addresses and serial numbers.
+private() {
+    local wifi
+    wifi="$(nmcli -t -g NAME connection show 2>/dev/null | grep -vxE 'lo|' | sed 's/[][\.*^$/|]/\\&/g' | paste -sd'|')"
+    sed -E \
+        -e "s/${USER}/[user]/gI" \
+        -e 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/[address]/gI' \
+        -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/[address]/g' \
+        -e 's/\b([0-9a-f]{1,4}:){3,7}[0-9a-f]{0,4}\b/[address]/gI' \
+        -e 's/[[:alnum:]._+-]+@[[:alnum:]-]+\.[[:alnum:].]+/[email]/g' \
+        -e 's/(serial( ?number)?["=: ]+)[^ ,"]+/\1[hidden]/gI' \
+        -e "s/${wifi:-no-such-name-here}/[network]/g"
+}
+
+report() {
+    local why="$1"; shift
+    local file
+    mkdir -p "${DIR}"
+    file="${DIR}/report-$(date +%Y-%m-%d_%H-%M-%S).txt"
+    {
+        echo "Why: ${why}"
+        echo "When: $(date)"
+        . /usr/lib/os-release
+        echo "System: ${PRETTY_NAME} ${OSTREE_VERSION:-}"
+        echo "Kernel: $(uname -r)"
+        echo "Heat: $(cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | sort -rn | head -1 | sed 's/...$//') C at the hottest"
+        echo "Memory: $(free -h | awk '/Mem:/{print $3" of "$2" used"}')"
+        echo "Disk: $(df -h --output=pcent,avail "${HOME}" | tail -1) free"
+        printf '\n--- Programs that crashed ---\n'
+        coredumpctl list --no-pager --since "-1day" 2>/dev/null | tail -10
+        printf '\n--- Graphics, memory and sleep trouble ---\n'
+        journalctl "$@" -k --no-pager -o short-iso 2>/dev/null |
+            grep -iE 'amdgpu.*(reset|timeout|fault|hang|error)|out of memory|oom-kill|call trace|nvme.*(error|timeout)|thermal.*(critical|shutdown|throttl)|PM: suspend' | tail -60
+        printf '\n--- Errors ---\n'
+        journalctl "$@" -p err --no-pager -o short-iso 2>/dev/null | tail -150
+        printf '\n--- Last lines ---\n'
+        journalctl "$@" -n 150 --no-pager -o short-iso 2>/dev/null | cut -c1-400
+    } | private > "${file}"
+    find "${DIR}" -maxdepth 1 -name 'report-*.txt' | sort -r | tail -n +$(( KEEP + 1 )) | xargs -r -d '\n' rm -f --
+    echo "${file}"
+}
+
+ended_suddenly() {
+    journalctl -b -1 -n 1 --no-pager >/dev/null 2>&1 || return 1
+    ! journalctl -b -1 -n 1500 --no-pager -o cat 2>/dev/null |
+        grep -E '^(Unmounting var-home\.mount|Stopped target (local-fs|basic)\.target|Reached target (shutdown|umount)\.target|Journal stopped)' >/dev/null
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+case "${1:-now}" in
+    now) report "Asked for" --since "-15min" ;;
+    crash)
+        sleep 3
+        who="$(coredumpctl list --no-pager --no-legend --since "-2min" 2>/dev/null | grep -vE "${HARMLESS}" | tail -1)"
+        [[ -n "${who}" ]] || exit 0
+        # One report per crash storm is enough.
+        [[ -z "$(find "${DIR}" -name 'report-*.txt' -mmin -5 2>/dev/null)" ]] || exit 0
+        report "A program crashed: $(grep -oE '/[^ ]+' <<< "${who}" | head -1)" --since "-15min"
+        ;;
+    start)
+        # Once per start of the Go, not once per sign-in.
+        mark="${XDG_RUNTIME_DIR:-/tmp}/resurgam-checked"
+        [[ -e "${mark}" ]] && exit 0
+        touch "${mark}"
+        ended_suddenly || exit 0
+        report "The Go turned off or froze without shutting down" -b -1
+        ;;
+esac

@@ -1,0 +1,79 @@
+#!/usr/bin/bash
+# Saves settings and emulator saves into one file, and can put them back.
+#   save-spot save            make a new save, keep the newest 5
+#   save-spot list            show the saves, newest first
+#   save-spot restore FILE    put a save back (makes a fresh save first)
+set -euo pipefail
+umask 077
+
+DIR="${HOME}/Resurgam/Saves"
+KEEP=5
+
+# Settings and saves only: no games, no game copies, no passwords, no browser data.
+PLACES=(
+    .config/kwinrc .config/kdeglobals .config/kcminputrc .config/kglobalshortcutsrc
+    .config/kwinoutputconfig.json .config/kwinrulesrc .config/kscreenlockerrc .config/powerdevilrc
+    .config/plasmarc .config/plasmashellrc .config/plasma-org.kde.plasma.desktop-appletsrc
+    .config/MangoHud .config/gamescope .config/resurgam
+    homebrew/settings
+    ".local/share/Steam/userdata/*/config/shortcuts.vdf"
+    Emulation/saves
+    ".var/app/org.duckstation.DuckStation/config/duckstation/{settings.ini,memcards,savestates,gamesettings,inputprofiles}"
+    ".var/app/net.pcsx2.PCSX2/config/PCSX2/{inis,memcards,sstates,gamesettings,inputprofiles}"
+    ".var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/{SAVEDATA,PPSSPP_STATE,SYSTEM}"
+    .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu
+    ".var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/{GC,StateSaves,GameSettings,Wii/title}"
+    ".var/app/org.libretro.RetroArch/config/retroarch/{retroarch.cfg,saves,states,config}"
+    ".var/app/net.rpcs3.RPCS3/config/rpcs3/{config.yml,custom_configs,savestates,dev_hdd0/home,input_configs}"
+    .var/app/info.cemu.Cemu/config/Cemu
+    .var/app/info.cemu.Cemu/data/Cemu/mlc01/usr/save
+)
+
+in_use() { pgrep -if '(duckstation-qt|pcsx2-qt|PPSSPPSDL|dolphin-emu|retroarch|rpcs3|/cemu)( |$)' >/dev/null; }
+
+found() {
+    local place path
+    shopt -s nullglob
+    cd "${HOME}"
+    for place in "${PLACES[@]}"; do
+        # The list above is fixed text, so expanding it is safe.
+        for path in $(eval "echo ${place}"); do
+            [[ -e "${path}" ]] && printf '%s\0' "${path}"
+        done
+    done
+}
+
+save() {
+    local name tmp status=0
+    mkdir -p "${DIR}"
+    name="${DIR}/save-$(date +%Y-%m-%d_%H-%M-%S).tar.zst"
+    tmp="${DIR}/.unfinished"
+    rm -f "${tmp}"
+    found | tar -C "${HOME}" --null -T - --zstd --warning=no-file-changed -cf "${tmp}" || status=$?
+    # 1 only means a file changed while it was being read.
+    (( status <= 1 )) || { rm -f "${tmp}"; echo "Could not save." >&2; return 1; }
+    tar --zstd -tf "${tmp}" >/dev/null
+    mv "${tmp}" "${name}"
+    list | tail -n +$(( KEEP + 1 )) | xargs -r -d '\n' rm -f --
+    echo "${name}"
+}
+
+list() { find "${DIR}" -maxdepth 1 -name 'save-*.tar.zst' 2>/dev/null | sort -r; }
+
+restore() {
+    local file="$1"
+    [[ -f "${file}" ]] || { echo "That save does not exist." >&2; return 1; }
+    in_use && { echo "Close your emulators first." >&2; return 2; }
+    tar --zstd -tf "${file}" >/dev/null
+    # Hold the chosen save open, in case making the fresh one clears it out.
+    exec 3<"${file}"
+    save >/dev/null
+    tar -C "${HOME}" --zstd -xf - <&3
+}
+
+case "${1:-}" in
+    save) save ;;
+    list) list ;;
+    restore) restore "${2:?Which save?}" ;;
+    *) sed -n '2,5p' "$0"; exit 64 ;;
+esac

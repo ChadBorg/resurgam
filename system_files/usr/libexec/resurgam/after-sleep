@@ -1,0 +1,76 @@
+#!/usr/bin/bash
+# After waking, checks the controllers, Wi-Fi and sound, and restarts only what is broken.
+set -uo pipefail
+
+SETTLE="${SETTLE:-6}"
+say() { echo "$*"; }
+
+controller_attached() { lsusb | grep -E '17ef:618[2-5]' >/dev/null; }
+controller_ok() {
+    timeout 5 busctl get-property org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/Manager \
+        org.shadowblip.InputManager GamepadOrder 2>/dev/null | grep CompositeDevice >/dev/null
+}
+
+wifi_wanted() { [[ "$(timeout 5 nmcli radio wifi 2>/dev/null)" == enabled ]]; }
+# Only a missing or dead Wi-Fi card counts. Being out of range does not.
+wifi_ok() { timeout 5 nmcli -t -f TYPE,STATE device 2>/dev/null | grep '^wifi:' | grep -vE ':(unavailable|unmanaged)' >/dev/null; }
+
+session_user() {
+    local id
+    while read -r id _; do
+        if [[ "$(loginctl show-session "${id}" -p Class --value)" == user &&
+              "$(loginctl show-session "${id}" -p Seat --value)" == seat0 ]]; then
+            loginctl show-session "${id}" -p Name --value
+            return
+        fi
+    done < <(loginctl list-sessions --no-legend)
+}
+as_user() { timeout 15 runuser -u "${user}" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "${user}")" "$@"; }
+# A working sound system answers and lists something other than the "no sound" stand-in.
+sound_ok() { as_user pactl list short sinks 2>/dev/null | grep -v auto_null >/dev/null; }
+
+# Ask three times before calling something broken, since things take a moment to wake up.
+broken() {
+    local try
+    for try in 1 2 3; do
+        "$1" && return 1
+        sleep 3
+    done
+    return 0
+}
+
+fix_controller() {
+    controller_attached || return 0
+    broken controller_ok || return 0
+    controller_attached || return 0
+    say "Controllers did not come back. Restarting them."
+    systemctl restart inputplumber.service
+    sleep 5
+    controller_ok && say "Controllers are back." || say "Controllers are still missing."
+}
+
+fix_wifi() {
+    wifi_wanted || return 0
+    broken wifi_ok || return 0
+    say "The Wi-Fi card did not come back. Restarting it."
+    modprobe -r mt7921e && modprobe mt7921e
+    sleep 8
+    wifi_ok && say "Wi-Fi is back." || say "Wi-Fi is still missing."
+}
+
+fix_sound() {
+    user="$(session_user)"
+    [[ -n "${user}" ]] || return 0
+    broken sound_ok || return 0
+    say "Sound did not come back. Restarting it."
+    as_user systemctl --user restart pipewire.service pipewire-pulse.service wireplumber.service
+    sleep 4
+    sound_ok && say "Sound is back." || say "Sound is still missing."
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+sleep "${SETTLE}"
+fix_controller
+fix_wifi
+fix_sound
+say "Finished checking after sleep."

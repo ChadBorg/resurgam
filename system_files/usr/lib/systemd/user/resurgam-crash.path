@@ -1,0 +1,8 @@
+[Unit]
+Description=Notice when a program crashes
+
+[Path]
+PathChanged=/var/lib/systemd/coredump
+
+[Install]
+WantedBy=default.target

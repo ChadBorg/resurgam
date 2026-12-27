@@ -1,0 +1,63 @@
+#!/usr/bin/bash
+# Installs updates in the background, only while charging and with no game open.
+# A new system version waits for the next restart.
+set -uo pipefail
+
+STATE="${STATE:-/var/lib/resurgam}"
+STAMP="${STATE}/last-update"
+BAD="${STATE}/bad-version"
+IMAGE_INFO="${IMAGE_INFO:-/usr/share/ublue-os/image-info.json}"
+
+charging() { grep -qx 1 /sys/class/power_supply/AC*/online 2>/dev/null; }
+playing() {
+    pgrep -f 'SteamLaunch AppId=' >/dev/null ||
+        pgrep -if '(duckstation-qt|pcsx2-qt|PPSSPPSDL|dolphin-emu|retroarch|rpcs3|/cemu)( |$)' >/dev/null
+}
+limited_internet() { nmcli -t -g GENERAL.METERED device show 2>/dev/null | grep '^yes' >/dev/null; }
+done_today() { [[ -n "$(find "${STAMP}" -mmin -1200 2>/dev/null)" ]]; }
+
+# The version that was undone must not be installed again. A newer one may.
+newest_is_bad() {
+    [[ -s "${BAD}" ]] || return 1
+    local ref newest
+    ref="$(jq -r '."image-ref"' "${IMAGE_INFO}" | sed 's#^.*docker://##')"
+    newest="$(timeout 60 skopeo inspect --no-tags --format '{{.Digest}}' "docker://${ref}:stable")" || return 0
+    [[ "${newest}" == "$(<"${BAD}")" ]]
+}
+
+save_first() {
+    local uid name
+    while read -r uid name _; do
+        (( uid >= 1000 && uid < 60000 )) || continue
+        timeout 300 runuser -l "${name}" -c '/usr/libexec/resurgam/save-spot save' ||
+            echo "Could not save settings first."
+    done < <(loginctl list-users --no-legend)
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+done_today && exit 0
+charging || { echo "Not charging. Waiting."; exit 0; }
+playing && { echo "A game is open. Waiting."; exit 0; }
+limited_internet && { echo "This internet connection is limited. Waiting."; exit 0; }
+
+options=(--json --log-level debug --hw-check)
+if newest_is_bad; then
+    echo "The newest version is the one that was undone. Updating apps only."
+    options+=(--disable-module-system)
+fi
+
+save_first
+/usr/bin/uupd "${options[@]}" &
+updater=$!
+while kill -0 "${updater}" 2>/dev/null; do
+    if playing; then
+        # Leaving here makes systemd stop the download. It carries on another time.
+        echo "A game was opened. Stopping the update for now."
+        exit 0
+    fi
+    sleep 10
+done
+wait "${updater}" || { echo "The update did not finish. Trying again later."; exit 0; }
+mkdir -p "${STATE}"
+touch "${STAMP}"
+echo "Up to date."
