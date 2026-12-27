@@ -4,7 +4,7 @@ name: Build Resurgam
 on:
   push:
     branches: [main]
-    paths-ignore: ["**/README.md"]
+    paths-ignore: ["**/*.md", "notes/**", "go/**"]
   schedule:
     - cron: "17 9 * * *" # daily; only builds if Bazzite released something new
   workflow_dispatch:

@@ -1,0 +1,11 @@
+[Unit]
+Description=Claude helper, reachable from the PC
+
+[Service]
+WorkingDirectory=%h/resurgam
+ExecStart=%h/.local/bin/claude remote-control --name "Legion Go"
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=default.target
