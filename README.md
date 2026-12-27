@@ -28,5 +28,6 @@ Games, saves and settings stay.
 
 - Named Resurgam.
 - The update channel setting stays on Resurgam instead of switching back to official Bazzite.
+- The touch keyboard turns Shift off after one letter in the terminal, so passwords come out right.
 
 Built on Bazzite by Universal Blue (Apache 2.0). Not affiliated with Universal Blue, Valve or Lenovo.
