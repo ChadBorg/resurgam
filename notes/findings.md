@@ -50,6 +50,12 @@ Connections {
 - **Cause:** Bazzite's `/etc/xdg/powerdevilrc` sets screen off at 60 seconds and sleep at 300 seconds on battery.
 - **Local change at his request:** both turned off in `~/.config/powerdevilrc`.
 
+## 6. Fcitx5 popup at every desktop start
+
+- **What he saw:** a notice that Fcitx5 is no longer part of Bazzite.
+- **Cause:** `/usr/share/ublue-os/announcements/fcitx5-flatpak.msg.json` shows until "Dont show me this again" is pressed.
+- **Fix:** marked as seen on the Go, and removed from the image in 70b34b3.
+
 ## Test list so far
 
 | # | Result |
