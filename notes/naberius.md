@@ -12,6 +12,15 @@ A small bat that lives on the desktop and is Claude Code underneath. Named after
 - Shows up by himself only when a job is done, when he needs a yes or no, or when the battery is low.
 - Desktop only, never in Game Mode. Right size on both the Go's screen and a TV.
 
+## Calling him from the controller
+
+He picked Y1 (left controller, back, upper), held for five seconds, because a quick press would go off by accident.
+
+- An arc of light over the bat fills up during the hold. Then he listens. Letting go early does nothing.
+- Ignored while a Steam game or an emulator runs, so a held Y1 in a game never calls him.
+- Works by reading along with the virtual Steam Deck controller (28DE:12FE). Nothing is taken away from Steam. On the desktop Steam also makes Y1 the Shift key, which is harmless.
+- Tested with presses sent through InputPlumber. **Not tested:** the real button, FPS mode, controllers taken off, and starting straight into the desktop, where the virtual controller may be a different kind.
+
 ## Fixing mode
 
 He picked the seal lying flat under the bat, like a summoning circle (the other choice was the seal in front of him).
@@ -40,7 +49,6 @@ He asked for this on 2026-12-27: "Don't restrict him too much. When it comes to 
 ## Before it goes in the image
 
 - Decide how to ship the speech model (about 190 MB) and whisper.cpp.
-- Pick a button on the Go that calls him, since there is no keyboard on the handheld.
 
 ## Tested on 2026-12-27
 
