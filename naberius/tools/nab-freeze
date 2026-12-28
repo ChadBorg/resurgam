@@ -12,12 +12,12 @@ service, InputPlumber, which still tells which button it was. Whoever started th
 
 Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": "frozen" | "pressed" | "off"}.
 """
+import fcntl
 import json
 import os
 import re
 import select
 import signal
-import struct
 import subprocess
 import sys
 import time
@@ -25,7 +25,7 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
-from spirit import ONLINE, streams
+from spirit import ONLINE, Beside, streams
 
 SAVED = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "frozen")
 STEAM = os.environ.get("NABERIUS_STEAM", os.path.expanduser("~/.local/share/Steam"))
@@ -121,7 +121,8 @@ def refuses(app):
 
 PLUMBER, FACE = "org.shadowblip.InputPlumber", "org.shadowblip.Input.CompositeDevice"
 PRESS = re.compile(r"\('ui_(?!l2|r2|left|right|up|down|touch|volume)\w+', (?:1|0\.[5-9])")       # no sticks and triggers: those move when it is put down
-KEY = struct.Struct("llHHi")
+QUIET = (312, 313, 113, 114, 115)       # triggers and volume
+EVIOCGKEY, EVIOCGRAB = 0x80604518, 0x40044590           # which keys are down, and: nobody else gets anything from this one
 
 
 def bus(*a):
@@ -136,7 +137,7 @@ class Pad:
     """The Go's controller: held back while the game is frozen, but every press of a button still arrives here."""
     def __init__(self):
         self.path = self.mode = self.ears = None
-        self.others = []
+        self.beside, self.held = Beside(), set()
         paths = [p for p in bus("call", PLUMBER, "/org/shadowblip/InputPlumber", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects") or [{}]][0]
         for p in sorted(p for p, faces in paths.items() if FACE in faces):
             if self.path is None or "Legion" in str(bus("get-property", PLUMBER, p, FACE, "Name")):
@@ -153,42 +154,41 @@ class Pad:
         return bool(self.ears) and bus("set-property", PLUMBER, self.path, FACE, "InterceptMode", "u", "2") is not None
 
     def listen(self):
-        """Controllers the service doesn't look after, such as one over Bluetooth."""
-        for e in os.listdir("/sys/class/input"):
+        """What is beside the Go's own controller. Mice and keyboards are held back too, each as soon as nothing on it is down: the game would never
+        see that key come up. The system gives them back by itself when this program ends."""
+        self.held &= self.beside.loose                  # what was unplugged meanwhile
+        self.beside.look()
+        for fd in self.beside.loose - self.held:
             try:
-                with open(f"/sys/class/input/{e}/device/capabilities/key") as f:
-                    words = [int(x, 16) for x in f.read().split()][::-1]
-                if e.startswith("event") and len(words) > 4 and words[4] >> 48 & 1:         # it has an A button (304)
-                    self.others.append(os.open(f"/dev/input/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC))
-            except (OSError, ValueError):
-                pass
+                if not any(fcntl.ioctl(fd, EVIOCGKEY, bytes(96))):
+                    fcntl.ioctl(fd, EVIOCGRAB, 1)
+                    self.held.add(fd)
+            except OSError:                             # somebody else has it for himself
+                self.held.add(fd)
 
     def files(self):
-        return self.others + ([self.ears.stdout.fileno()] if self.ears else [])
+        return [*self.beside.fds] + ([self.ears.stdout.fileno()] if self.ears else [])
 
     def pressed(self, ready):
         hit = False
         for fd in ready:
-            try:
-                data = os.read(fd, 4096 // KEY.size * KEY.size)
-            except BlockingIOError:
-                continue
-            except OSError:
-                data = b""
             if self.ears and fd == self.ears.stdout.fileno():
+                try:
+                    data = os.read(fd, 4096)
+                except BlockingIOError:
+                    continue
                 if not data:
                     self.ears = None
                 hit = hit or bool(PRESS.search(data.decode(errors="replace")))
-            elif not data:                              # unplugged
-                self.others.remove(fd)
-                os.close(fd)
             else:
-                hit = hit or any(kind == 1 and value == 1 and code not in (312, 313) for *_, kind, code, value in KEY.iter_unpack(data[:len(data) // KEY.size * KEY.size]))
+                hit = any(kind == 1 and value == 1 and code not in QUIET for kind, code, value in self.beside.read(fd)) or hit
         return hit
 
     def close(self):
         if self.ears:
             self.ears.kill()
+        for fd in [*self.beside.fds]:
+            self.beside.drop(fd)
 
 
 def send(what, programs):
@@ -289,14 +289,21 @@ def main():
     try:
         note([], was)
         pad.hold()
+        pad.listen()
         programs = freeze(found[0], was)
         if not programs:
             return tell(say="I couldn't get hold of the game.")
         tell(state="frozen")
         time.sleep(0.4)                                 # the press that led here doesn't end it
-        pad.listen()
-        pad.pressed(select.select(pad.files(), [], [], 0)[0])
-        while not stop and not leaving(programs):
+        for _ in range(20):
+            pad.pressed(select.select(pad.files(), [], [], 0)[0])
+        looked = 0
+        while not stop:
+            if time.monotonic() - looked > 0.4:         # a mouse that is moved wakes this a thousand times a second
+                if leaving(programs):
+                    break
+                pad.listen()
+                looked = time.monotonic()
             ready = select.select([sys.stdin, *pad.files()], [], [], 0.5)[0]
             if sys.stdin in ready:
                 break

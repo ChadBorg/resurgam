@@ -22,7 +22,10 @@ def tool():
     loader = importlib.machinery.SourceFileLoader("nab_freeze", TOOL)
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader("nab_freeze", loader))
     loader.exec_module(m)
-    m.bus = lambda *a: None                 # the real controller is none of its business here
+    m.bus = lambda *a: None                 # the real controller is none of its business here, and neither is any mouse or keyboard
+    spirit = sys.modules["spirit"]
+    spirit.INPUT, spirit.DEVICES = (os.environ["XDG_STATE_HOME"] + x for x in ("/input", "/dev"))
+    os.makedirs(spirit.INPUT, exist_ok=True)
     return m
 
 
@@ -34,7 +37,7 @@ if sys.argv[1:2] == ["hold"]:               # the tool itself, for the pretend g
     f.main()
     sys.exit()
 
-COUNT = "import sys, time, subprocess\nif len(sys.argv) < 3: subprocess.Popen([sys.executable, '-c', open(sys.argv[1] + '/count.py').read(), sys.argv[1], 'child'])\nn = 0\nwhile True:\n    n += 1; open(sys.argv[1] + ('/child' if len(sys.argv) > 2 else '/game'), 'w').write(str(n)); time.sleep(.01)"
+COUNT = "import os, sys, time, subprocess\nif len(sys.argv) < 3: subprocess.Popen([sys.executable, '-c', open(sys.argv[1] + '/count.py').read(), sys.argv[1], 'child'])\nn = 0\nme = sys.argv[1] + ('/child' if len(sys.argv) > 2 else '/game')\nwhile True:\n    n += 1; open(me + '.new', 'w').write(str(n)); os.replace(me + '.new', me); time.sleep(.01)"         # never an empty file, wherever it is stopped
 with open(tmp.name + "/count.py", "w") as c:
     c.write(COUNT)
 START = f"import subprocess, sys; sys.exit(subprocess.run([sys.executable, '-c', open({tmp.name + '/count.py'!r}).read(), {tmp.name!r}]).returncode)"
@@ -133,6 +136,50 @@ pad.update(mode=2, deaf=0, there=True)
 f.note([], ["/pad", 1])
 assert f.thaw() and pad["mode"] == 1 and f.thaw(), "the controller stays dead"
 f.bus = lambda *a: None
+
+# Beside the Go's own controller: in FPS mode its right half is a mouse and a keyboard, and nobody else holds those back.
+sys.path.insert(0, HERE)
+from plug import plug
+
+PADS, MOUSE, LETTERS = (304, 305), (272, 273), (28, 30, 114)
+top = tmp.name + "/state"
+inside = plug(top, "event1", LETTERS, bus="0011", vendor="0001")           # the volume buttons
+mouse = plug(top, "event2", MOUSE, (0, 1))
+board = plug(top, "event3", LETTERS)
+other = plug(top, "event4", PADS, vendor="045e", bus="0005", where="devices/virtual/misc/uhid/x")
+steams = plug(top, "event5", PADS, vendor="28de", where="devices/virtual/input/input9")     # the same pad once more, for the game
+deck = plug(top, "event6", MOUSE, (0, 1), vendor="28de")
+down, held = {"event3"}, []
+
+
+def ioctl(fd, what, arg):
+    name = os.path.basename(os.readlink(f"/proc/self/fd/{fd}"))
+    if what == f.EVIOCGRAB:
+        held.append((name, arg))
+    return bytes([0, 0, 0, name in down]) + bytes(92)
+
+
+f.fcntl.ioctl, real_ioctl = ioctl, f.fcntl.ioctl
+p = f.Pad(); p.listen()
+assert sorted(p.beside.fds.values()) == ["event2", "event3", "event4"] and held == [("event2", 1)], f"{p.beside.fds} {held}"
+down.clear(); p.listen(); p.listen()
+assert held == [("event2", 1), ("event3", 1)], f"a key that was down: {held}"
+
+
+def happens(where, *events):
+    os.write(where, b"".join(sys.modules["spirit"].KEY.pack(0, 0, *e) for e in events))
+    ready = select.select(p.files(), [], [], 0)[0]
+    return len(ready), p.pressed(ready)
+
+
+assert happens(mouse, (2, 0, 90), (2, 1, -40)) == (1, False), "moving the mouse isn't a press"
+assert happens(mouse, (2, 0, 3), (1, 272, 1), (1, 272, 0)) == (1, True) and happens(mouse, (1, 272, 0)) == (1, False), "a click"
+assert happens(board, (1, 114, 1)) == (1, False) and happens(board, (1, 30, 1)) == (1, True), "volume, and a letter"
+os.write(steams, sys.modules["spirit"].KEY.pack(0, 0, 1, 304, 1))
+assert happens(other, (1, 304, 1)) == (1, True), "one press on another controller comes once"
+p.close()
+assert not p.beside.fds and not p.files()
+f.fcntl.ioctl = real_ioctl
 
 # A number that belongs to another program by now is left alone.
 other = subprocess.Popen(["sleep", "20"])

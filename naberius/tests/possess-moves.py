@@ -18,6 +18,16 @@ def report(buttons=(), left=(0, 0), right=(0, 0)):
 h = Hands(); h.set("A", True); h.stick("left", 0, 1); time.sleep(.35)
 assert not h.foreign(report(["A"], (0, 1))) and h.foreign(report(["A", "B"], (0, 1))) and h.foreign(report(["A"], (0, -.9))) and h.foreign(report(["A"], (0, 1), (.6, 0)))
 h.release(); assert not h.foreign(report(["A"], (0, 1))); time.sleep(.35); assert all(h.foreign(report([b])) for b in p.BITS) and not h.foreign(report((), (.2, .1)))
+# In FPS mode the right half of the Go is a mouse, beside the controller. A tremble isn't you, a real move or a click is.
+import tempfile, threading
+sys.path.insert(0, here); from plug import plug
+for events, yours in ((((2, 0, 3), (2, 1, -4)), False), (((2, 0, 70), (2, 1, 60)), True), (((1, 272, 1),), True)):
+    with tempfile.TemporaryDirectory() as top:
+        mouse = plug(top, "event2", (272, 273), (0, 1)); p.INPUT, p.DEVICES = top + "/input", top + "/dev"
+        h = Hands(); h.fd, quiet = os.pipe(); os.set_blocking(h.fd, False)
+        t = threading.Thread(target=h.guard, daemon=True); t.start(); time.sleep(.1)
+        os.write(mouse, b"".join(p.KEY.pack(0, 0, *e) for e in events)); assert h.touched.wait(.3) == yours, events
+        h.touched.set(); t.join(1); os.close(mouse)
 # While he repeats what you showed him, the sticks move all the time and the reports come a little late: none of that is you.
 import collections, importlib.machinery, importlib.util, random
 random.seed(3); h = Hands(); sent = collections.deque(); end = time.monotonic() + 1.5; strange = 0

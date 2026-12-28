@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import re
+import select
 import signal
 import struct
 import subprocess
@@ -193,6 +194,57 @@ class Film:
 
 
 # ------------------------------------------------------------------ the hands
+INPUT, DEVICES, KEY = "/sys/class/input", "/dev/input", struct.Struct("llHHi")
+
+
+class Beside:
+    """What is plugged in beside the Go's own controller: another one over Bluetooth, mice and keyboards. In FPS mode the right half of the Go is a mouse.
+    What Steam and the controller's service made up themselves is left out, there every press comes a second time."""
+    def __init__(self):
+        self.seen, self.fds, self.loose = {}, {}, set()         # loose: mice and keyboards, which nobody holds back
+
+    def look(self):
+        """Opens what is new."""
+        there = {e for e in os.listdir(INPUT) if e.startswith("event") and "/devices/virtual/input/" not in os.path.realpath(f"{INPUT}/{e}")}
+        self.seen = {e: fd for e, fd in self.seen.items() if fd is not None or e in there}
+        for e in there - self.seen.keys():
+            try:
+                def bits(name):
+                    with open(f"{INPUT}/{e}/device/{name}") as f:
+                        words = f.read().split()[::-1]
+                    return lambda n: len(words) > n // 64 and int(words[n // 64], 16) >> n % 64 & 1
+                keys, moves = bits("capabilities/key"), bits("capabilities/rel")
+                with open(f"{INPUT}/{e}/device/id/vendor") as f:
+                    ours = f.read().strip() == "28de"           # the Go shows itself as a Deck, and that has a mouse and a keyboard too
+                with open(f"{INPUT}/{e}/device/id/bustype") as f:
+                    plugged = f.read().strip() in ("0003", "0005")      # the volume buttons sit on a built-in keyboard
+                loose = plugged and not ours and (keys(272) and moves(0) or keys(30) and keys(28))
+                if keys(304) or loose:                          # an A button, a mouse button, or letters
+                    fd = self.seen[e] = os.open(f"{DEVICES}/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+                    self.fds[fd] = e
+                    if loose:
+                        self.loose.add(fd)
+                else:
+                    self.seen[e] = None
+            except (OSError, ValueError):
+                pass                                            # not ready yet
+
+    def drop(self, fd):
+        self.seen.pop(self.fds.pop(fd), None); self.loose.discard(fd); os.close(fd)
+
+    def read(self, fd):
+        """(kind, code, value) of everything that happened there."""
+        try:
+            data = os.read(fd, 4096 // KEY.size * KEY.size)
+        except BlockingIOError:
+            return []
+        except OSError:
+            data = b""
+        if not data:                                            # unplugged
+            self.drop(fd)
+        return [x[2:] for x in KEY.iter_unpack(data[:len(data) // KEY.size * KEY.size])]
+
+
 class Hands:
     """Presses the Go's own controller, and notices when somebody else does."""
     def __init__(self):
@@ -279,9 +331,16 @@ class Hands:
         return False
 
     def guard(self):
-        """Runs beside everything else, for every report of the controller."""
-        strange = 0
+        """Runs beside everything else, for every report of the controller, and for what is beside it."""
+        strange, beside, looked, moved = 0, Beside(), 0, 0
         while not self.touched.is_set():
+            if (now := time.monotonic()) - looked > .5:
+                beside.look(); looked, moved = now, 0
+            for fd in select.select(list(beside.fds), [], [], 0)[0]:
+                for kind, code, value in beside.read(fd):
+                    moved += abs(value) if kind == 2 and code < 2 else 0        # a mouse that only lies there trembles a little
+                    if kind == 1 and value == 1 or moved > 80:
+                        self.touched.set()
             try:
                 r = os.read(self.fd, 64)
             except BlockingIOError:
