@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 # Installs updates in the background, only while charging and with no game open.
 # A new system version waits for the next restart.
+#   update-when-idle --check   what counts as an open game (made-up programs, updates nothing)
 set -uo pipefail
 
 STATE="${STATE:-/var/lib/resurgam}"
@@ -10,7 +11,8 @@ IMAGE_INFO="${IMAGE_INFO:-/usr/share/ublue-os/image-info.json}"
 
 charging() { grep -qx 1 /sys/class/power_supply/AC*/online 2>/dev/null; }
 playing() {
-    pgrep -f 'SteamLaunch AppId=' >/dev/null ||
+    # Wallpaper Engine is started the same way, but is no game.
+    pgrep -fa 'SteamLaunch AppId=' | grep -v 'AppId=431960 ' >/dev/null ||
         pgrep -if '(duckstation-qt|pcsx2-qt|PPSSPPSDL|dolphin-emu|retroarch|rpcs3|/cemu)( |$)' >/dev/null
 }
 limited_internet() { nmcli -t -g GENERAL.METERED device show 2>/dev/null | grep '^yes' >/dev/null; }
@@ -34,7 +36,24 @@ save_first() {
     done < <(loginctl list-users --no-legend)
 }
 
+# The answer first, then the only program that runs.
+check() {
+    local want line bad=0
+    pgrep() { grep -iE -- "${@: -1}" <<< "4711 ${line}"; }
+    while read -r want line; do
+        [[ "$(playing && echo game || echo none)" == "${want}" ]] || { echo "WRONG: not \"${want}\": ${line}"; bad=1; }
+    done <<'PROGRAMS'
+game reaper SteamLaunch AppId=367520 -- waitforexitandrun hollow_knight.exe
+game reaper SteamLaunch AppId=4319601 -- waitforexitandrun other.exe
+none reaper SteamLaunch AppId=431960 -- waitforexitandrun launcher.exe
+game /usr/bin/PPSSPPSDL
+none /usr/bin/plasmashell --no-respawn
+PROGRAMS
+    return "${bad}"
+}
+
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+[[ "${1:-}" != --check ]] || { check; exit; }
 done_today && exit 0
 charging || { echo "Not charging. Waiting."; exit 0; }
 playing && { echo "A game is open. Waiting."; exit 0; }
