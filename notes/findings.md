@@ -74,8 +74,10 @@ Connections {
 - **Still there:** the TV asks "Setup" or "Later" at every plug-in. That is the TV's own question. The Go has no HDMI-CEC through this dock, so the TV can't recognise it (guess).
 - **Ruled out:** gamescope logs "Display is real internal" and "rotating" for the TV, but the picture is not rotated.
 - **2026-12-28, black TV on the desktop:** it ran at 4K 120 Hz for hours, then went black after four quick switches between the desktop and Game Mode. The Go kept drawing and the port said "on", so the signal was lost on the way (cause not proven). A replug brought the picture back.
-- **After that replug the TV offered less:** at most 340 MHz, 4K at 30 Hz, or 60 with reduced colour. No 4K 120. Colours looked muted. That fits the TV's "Input Signal Plus" being off for this port (likely, not proven). It was also switched to "PC" around then.
-- **Two cords tried:** the TV offered the same short list over both, so the cord is not what limits it now. Samsung owners report that this setting turns itself off when a device is reconnected.
+- **After that replug the TV offered less:** no 4K 120, with either cord. Turning on the TV's Game Mode brought 4K 120 back.
+- **Gray, muted colours on the desktop (cause proven):** Game Mode (gamescope) leaves its colour correction in the graphics chip: `AMD_CRTC_REGAMMA_TF`, and on the layers `AMD_PLANE_DEGAMMA_TF`, `SHAPER_LUT`, `SHAPER_TF`, `LUT3D` and `BLEND_TF`. KWin does not reset them, so the desktop is drawn through them. Screenshots look normal. Moving the TV to another output of the chip, with nothing left behind, made it "way better", and moving it back made it worse again.
+- **For now:** keep the Go's own screen on next to the TV. Switching it off moves the TV back to the bad output.
+- **Suggested fix for the image:** clear those settings before KWin starts, with an `ExecStartPre` on `plasma-kwin_wayland.service`. A first version is on this Go in the home folder (`~/.local/libexec/clean-colors` and a drop-in). **Not tested yet:** it can only write while no desktop is running.
 - **Not tested:** a game's shape on the TV, and desktop to Game Mode with the TV connected, which hangs for others: https://github.com/ublue-os/bazzite/issues/2497
 
 ## 8. "Switch to desktop" goes back to Game Mode after the time zone changes
