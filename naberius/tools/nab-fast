@@ -95,10 +95,10 @@ def put_back(patience=0):
         time.sleep(3)                                   # Steam may still be starting
 
 
-def alone(patience):
+def alone(patience, saved=SAVED):
     """Only one at a time may switch things, or one would take the other's notes for its own."""
-    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
-    lock, end = open(SAVED + ".lock", "w"), time.monotonic() + patience
+    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    lock, end = open(saved + ".lock", "w"), time.monotonic() + patience
     while True:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -345,6 +345,8 @@ def main():
         put_back()
         return tell(say="I can't reach the switches for that right now, so I left everything alone.")
     try:
+        if os.path.exists(os.path.join(os.path.dirname(SAVED), "steady-before")):
+            go.rest(6)                                  # steady beat sees this one and lets the game run free
         Tuner(go).run()
     except Over:
         pass

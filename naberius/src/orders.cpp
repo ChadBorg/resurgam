@@ -13,8 +13,8 @@
 
 QString Orders::tool(const char *name) { const QString c = Cool::program(); return c.isEmpty() ? c : QFileInfo(c).path() + "/" + name; }
 
-Orders::Orders(Cool *c, Cool *f, Lights *l, QObject *parent) : QObject(parent), cool(c), fast(f), lights(l) {
-    for (Cool *x : {cool, fast}) if (x) connect(x, &Cool::said, this, &Orders::said);
+Orders::Orders(Cool *c, Cool *f, Cool *s, Lights *l, QObject *parent) : QObject(parent), cool(c), fast(f), steady(s), lights(l) {
+    for (Cool *x : {cool, fast, steady}) if (x) connect(x, &Cool::said, this, &Orders::said);
     for (QProcess *p : {&spirit, &learner, &ice}) p->setProcessChannelMode(QProcess::ForwardedErrorChannel);         // what goes wrong there belongs into the journal
     connect(&players, &QProcess::readyReadStandardOutput, this, [this] { read(players); });
     connect(&players, &QProcess::finished, this, [this] { read(players); playing = false; emit changed(); });
@@ -122,6 +122,7 @@ QString Orders::meant(const QString &words) {
     if (words.split(' ', Qt::SkipEmptyParts).size() > 12) return {};
     if (const QString c = Cool::meant(words); !c.isEmpty()) return "cool " + c;
     if (const QString f = Cool::fastMeant(words); !f.isEmpty()) return "fast " + f;
+    if (const QString s = Cool::steadyMeant(words); !s.isEmpty()) return "steady " + s;
     if (question.match(words).hasMatch()) return {};
     if (const bool sure = box.match(words).hasMatch(); sure || (other.match(words).hasMatch() && to.match(words).hasMatch())) {
         if (leave.match(words).hasMatch()) return QStringLiteral("box off");
@@ -149,7 +150,7 @@ QString Orders::heard(const QString &words) {
     }
     if (m.isEmpty()) return play(words);
     if (m.size() != 2) return {};
-    if ((m[0] == "cool" || m[0] == "fast") && !cool) return {};         // on the desktop Claude answers that
+    if ((m[0] == "cool" || m[0] == "fast" || m[0] == "steady") && !cool) return {};         // on the desktop Claude answers that
     if (m[0] == "freeze" && (!cool || (m[1] == "off" && !still))) return {};        // nothing stands still, so "go on" was about something else
     if (m[0] == "possess" && m[1] == "on") return possess(words);
     if (m[0] == "show" && m[1] == "again") return repeat(words);
@@ -167,10 +168,11 @@ QString Orders::play(const QString &words) {
     return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
 }
 QString Orders::ask(const QString &job, const QString &what) {
-    if (job == "cool" || job == "fast") {               // one saves power, the other uses all of it, so never both
-        Cool *mine = job == "fast" ? fast : cool, *rival = job == "fast" ? cool : fast;
+    if (job == "cool" || job == "fast" || job == "steady") {
+        Cool *mine = job == "fast" ? fast : job == "steady" ? steady : cool;
         if (!mine) return QStringLiteral("That works in Game Mode, while a game is open.");
-        if (what == "on" && rival && rival->isOn()) rival->ask("off");
+        // Cool tune goes by the frame rate, which the other two change. Those two get along.
+        if (what == "on") for (Cool *rival : {cool, fast, steady}) if (rival != mine && (rival == cool || mine == cool) && rival->isOn()) rival->ask("off");
         return mine->ask(what);
     }
     if (job == "lights") return lights->ask(what);
@@ -190,7 +192,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         if (!watches) return QStringLiteral("I'm not watching."); enough(); return QStringLiteral("One moment.");
     }
     if (job == "smooth" || job == "sharp") { QProcess p; p.start(tool(job == "sharp" ? "nab-sharp" : "nab-smooth"), {what}); p.waitForFinished(6000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
-    if (job != "two") return QStringLiteral("cool, fast, two, lights, box, clip, phone, battery, show, freeze or possess");
+    if (job != "two") return QStringLiteral("cool, fast, steady, two, lights, box, clip, phone, battery, show, freeze or possess");
     if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
     if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }
     if (what != "on") return QStringLiteral("on, off or status");

@@ -45,7 +45,7 @@ done
 
 # Naberius must start with the Qt that is in this image. This much of him runs without a screen.
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "clip that")" == "clip 60"* ]] || fail "Naberius does not start"
-for part in nab nab-possess nab-show nab-sharp nab-fast nab-freeze spirit.py nab-setup naberius.md libnabeye.so; do
+for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md libnabeye.so; do
     [[ -s "${ROOT}/usr/libexec/naberius/${part}" ]] || fail "Naberius misses ${part}"
 done
 grep -q "^Exec=naberius" "${ROOT}/usr/share/applications/naberius.desktop" || fail "Naberius has no entry in the app menu"

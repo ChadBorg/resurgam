@@ -1,4 +1,4 @@
-// What he does at once when he hears it, without asking Claude: cool tune, two-player
+// What he does at once when he hears it, without asking Claude: cool tune, steady beat, two-player
 // mode, the stick lights, connecting to the mother box (your PC), saving a clip of the
 // game, starting a game by name, showing the clips on your phone, sparing the battery, possession: he plays
 // for you until you touch the controller, show him once: he watches you do something and does it again,
@@ -17,7 +17,7 @@ class Orders : public QObject {
     Q_PROPERTY(bool watching READ isWatching NOTIFY changed)            // you are showing him something
     Q_PROPERTY(bool frozen READ isFrozen NOTIFY changed)                // the game stands still
 public:
-    Orders(Cool *cool, Cool *fast, Lights *lights, QObject *parent = nullptr);      // cool is only there in Game Mode
+    Orders(Cool *cool, Cool *fast, Cool *steady, Lights *lights, QObject *parent = nullptr);      // cool is only there in Game Mode
     ~Orders() override;
     static QString meant(const QString &words);                         // such as "two on", or nothing if it was about something else
     static QString wanted(const QString &words);                        // the game in "play Hades", or nothing
@@ -40,5 +40,5 @@ signals:
     void instead(const QString &words, const QString &code);            // takes the place of what he just answered; code is an address for your phone's camera
 private:
     static QString tool(const char *name); QString box(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words), freeze(const QString &what); void read(QProcess &from);
-    Cool *cool, *fast; Lights *lights; QProcess players, clipper, page, spirit, learner, ice; QElapsedTimer called, wondered; bool playing = false, toPhone = false, holding = false, watches = false, still = false;
+    Cool *cool, *fast, *steady; Lights *lights; QProcess players, clipper, page, spirit, learner, ice; QElapsedTimer called, wondered; bool playing = false, toPhone = false, holding = false, watches = false, still = false;
 };

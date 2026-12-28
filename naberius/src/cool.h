@@ -1,6 +1,7 @@
-// Cool tune and full speed: started and stopped by voice during a game. The work is
-// done by tools/nab-cool, which looks for the lowest power that keeps the frame rate,
-// or tools/nab-fast, which looks for more frames from the same power. Both put
+// Cool tune, full speed and steady beat: started and stopped by voice during a game. The
+// work is done by tools/nab-cool, which looks for the lowest power that keeps the frame
+// rate, tools/nab-fast, which looks for more frames from the same power, or
+// tools/nab-steady, which holds the game at a speed the screen shows evenly. All put
 // everything back when they end, even if Naberius is gone.
 #pragma once
 #include <QObject>
@@ -10,7 +11,8 @@ class Cool : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool on READ isOn NOTIFY changed)
 public:
-    explicit Cool(bool fast = false, QObject *parent = nullptr);
+    enum Kind { Tune, Fast, Steady };
+    explicit Cool(Kind kind = Tune, QObject *parent = nullptr);
     ~Cool() override;
     bool isOn() const { return p.state() != QProcess::NotRunning; }
     static QString meant(const QString &words);                 // on, off or status, or nothing if it was about something else
@@ -19,11 +21,12 @@ public:
     static QString program();
     QString tool() const;
     static QString fastMeant(const QString &words);             // the same for full speed
+    static QString steadyMeant(const QString &words);           // and for steady beat
 signals:
     void changed();
     void said(const QString &words);                            // something worth telling, a while later
 private:
     void read();
-    QString text(const char *cool, const char *quick) const { return QString::fromUtf8(fast ? quick : cool); }
-    const bool fast; QProcess p; QString state;
+    QString text(const char *cool, const char *quick, const char *even) const { return QString::fromUtf8(kind == Fast ? quick : kind == Steady ? even : cool); }
+    const Kind kind; QProcess p; QString state;
 };

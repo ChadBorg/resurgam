@@ -74,6 +74,22 @@ fast status|is full speed still on
 clip on|clips on
 clip off|clips off
 clip on|clips back on
+steady on|steady
+steady on|Steady beat.
+steady on|Naberius, steady please
+steady on|keep it steady
+steady on|lock the frame rate
+steady on|hey Naberius, lock the FPS
+steady on|keep the frames even
+steady off|steady off
+steady off|stop steady beat
+steady off|unlock the frame rate
+steady status|is steady still on
+|how do I keep my aim steady
+|steady as she goes says the captain
+|how do I hold steady with the sniper
+|lock the door
+|does the bridge hold
 |how do I go full speed in this car
 |full speed ahead or do I sneak
 |how do I get the turbo in this race
