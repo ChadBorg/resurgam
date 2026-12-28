@@ -63,7 +63,6 @@ ask   find ~ -de"lete"
 ask   find ~ -name x -ex'ec' rm x +
 ask   cat ~/.ss"h"/id_ed25519
 ask   cat ~/.ss*/id*
-free  ls ~/.config/*.conf
 ask   cat "open
 ask   journalctl --cursor-f=.bashrc
 free  journalctl -b --since "10 min ago" --system
@@ -73,3 +72,41 @@ ask   git -C /var/home/somebody/.local/share/naberius/resurgam pull --ff-only --
 free  git -C /var/home/somebody/.local/share/naberius/resurgam fetch -q origin main && git -C /var/home/somebody/.local/share/naberius/resurgam pull --ff-only
 ask   git -C /var/home/somebody/.local/share/naberius/resurgam log --outp=/x
 free  git -C /var/home/somebody/.local/share/naberius/resurgam log --oneline --unified=1
+ask   cat ~/.config/g*/hosts.yml
+ask   cat .config/g*/hosts.yml
+ask   head -c 400 ~/.local/state/naberius/phone-k*
+ask   cat /proc/1/envir?n
+ask   cat ~/Downloads/../.config/g*/hosts.yml
+free  grep -h name ~/.local/share/Steam/steamapps/appmanifest_*.acf
+free  ls ~/Downloads/*.zip /etc/*.conf
+ask   grep -rn oauth ~/.config
+ask   grep -rh "" ~ --include=id_ed25519
+ask   grep -r oauth
+ask   grep -d recurse oauth ~
+ask   grep --direct=recurse oauth ~
+ask   grep -rn x ~/Downloads ~
+ask   grep -rn x ~/Downloads/../.config
+ask   diff -r ~/a ~/.config
+free  grep -rn setting ~/Downloads /etc/xdg
+free  grep -n name ~/.config/kwinrc
+free  cd /var/home/somebody/.local/share/naberius/resurgam && grep -rn startup . --include=*.sh
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && grep -rn startup ../..
+ask   ps eww
+ask   ps aux e
+ask   ps -ef e
+free  ps aux --sort=-rss | head; ps -eo pid,comm,etime; ps -C gamescope -o pid; ps -p 1
+ask   systemctl status -H private-words.evil.example
+ask   systemctl --user status --hos=x
+free  systemctl --user show naberius-game.service -p ActiveState
+free  grep -rn "rm -f" build_files
+ask   grep -r -A 3 oauth
+ask   grep -r --include x oauth
+ask   grep -rn -e oauth
+ask   diff -N ~/.config /usr/share/empty
+ask   diff ~ /usr/share/empty
+free  diff old.txt new.txt; diff -u ~/Downloads/a.conf /etc/a.conf
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff --no-index /usr/share/empty /var/home/somebody/.config
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff /usr/share/empty /var/home/somebody/.config
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff ../../../.config x
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam blame --contents=/var/home/somebody/x README.md
+free  git -C /var/home/somebody/.local/share/naberius/resurgam diff main..origin/main -- naberius/tools; git -C /var/home/somebody/.local/share/naberius/resurgam show HEAD:README.md

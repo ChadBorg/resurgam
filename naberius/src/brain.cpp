@@ -101,14 +101,35 @@ void Brain::forget() { session.clear(); QFile::remove(dataDir() + "/session"); i
 // isn't bothered with them. Anything not plainly on this list is still asked about.
 // The words the way the shell will see them: quotes are gone, and a space that was inside them is "_". Nothing if a quote stays open.
 static QString asShell(const QString &cmd) {
-    QString out; QChar in; bool quoted = false;
+    QString out; QChar in; bool quoted = false, plain = false;
     const auto done = [&] { if (quoted && (out.isEmpty() || out.back().isSpace())) out += '_'; quoted = false; };         // "" is a word too
     for (const QChar c : cmd) {
-        if (!in.isNull()) { if (c == in) in = QChar(); else out += c.isSpace() ? QChar('_') : c; }
+        if (plain) { plain = false; if (c != '\n') out += c.isSpace() ? QChar('_') : c; }
+        else if (c == '\\' && in != '\'') plain = true;
+        else if (!in.isNull()) { if (c == in) in = QChar(); else out += c.isSpace() ? QChar('_') : c; }
         else if (c == '"' || c == '\'') { in = c; quoted = true; }
         else { if (c.isSpace()) done(); out += c; }
     }
     done(); return in.isNull() ? out : QString();
+}
+// Places that hold no secrets. A wildcard or a search through everything there finds nothing private.
+static bool isOpen(const QString &path) {
+    static const QRegularExpression places(R"(^(?!.*\.\.)(?:(?:~|/(?:var/)?home/[\w.-]+)/(?:Downloads|Documents|Pictures|Videos|Music|Games|Desktop|Resurgam|\.local/share/Steam/(?:steamapps|logs|userdata)|\.local/share/naberius/resurgam)|/(?:usr|etc|sys|opt|boot|run/media|var/log))(?:/|$))");
+    return places.match(path).hasMatch();
+}
+// grep -r, and diff, which reads whole folders by itself: every place named is an open one, or an ordinary folder right here, and there is one:
+// without, grep takes everything. Inside his copy of the project they may also be any of its own.
+static bool searchesOpen(QString rest, bool grep, bool inside) {
+    static const QRegularExpression with(R"((^|\s)-\w*[ABCDdefm]\s+\S+)"), apart(R"((^|\s)--[a-z-]+(\s|$))");
+    if (grep) rest.replace(with, " ");
+    bool any = inside; int names = !grep ? 0 : apart.match(rest).hasMatch() ? -99 : -1;         // the first one is what it looks for
+    for (const QString &w : rest.split(' ', Qt::SkipEmptyParts)) {
+        if (w.startsWith('-')) continue;
+        if (!(w.contains('/') || w.startsWith('.') || w.startsWith('~'))) { any = any || ++names > 0; continue; }
+        if (!isOpen(w) && !(inside && !w.startsWith('/') && !w.startsWith('~') && !w.contains(".."))) return false;
+        any = true;
+    }
+    return any;
 }
 bool Brain::harmless(const QString &tool, const QJsonObject &input) {
     // Its own copy of the Resurgam project. Nothing there reaches anyone until it is sent, and sending asks.
@@ -128,19 +149,21 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input) {
     static const QRegularExpression risky(R"([`$><\\\n\r(){}&])");
     if (risky.match(QString(cmd).replace("&&", ";")).hasMatch()) return false;
     cmd = asShell(cmd); if (cmd.isEmpty() || secret.match(cmd).hasMatch()) return false;
+    static const QRegularExpression wild(R"(^(?=.*[*?[])(?:.*/\.|\.[^/]|/proc/))"), between(R"([\s;|&]+)");         // could stand for any private place
+    for (const QString &word : cmd.split(between, Qt::SkipEmptyParts)) if (wild.match(word).hasMatch() && !isOpen(word)) return false;
     // What can write or start something: only these options and names. Named the other way round, there is always one more way to write a bad one.
     #define ONLY(options) "^(?:(?:" options "|(?!-)\\S+)(?:\\s+|$))*$"
     #define ORIGIN "(?: origin(?: (?!-)[\\w./-]+)*)?$"
     static const QHash<QString, QString> looks{       // command -> what may follow it ("" means anything)
-        {"ps", ""}, {"cat", ""}, {"ls", ""}, {"head", ""}, {"tail", ""}, {"grep", ""}, {"wc", ""}, {"df", ""}, {"du", ""}, {"free", ""}, {"uptime", ""},
+        {"ps", "^(?:(?:-[AadefFHjlLMmNTVwyZP]*[oOCupUgGtsqk]\\s+\\S+|-\\S+|[^-e\\s][^e\\s]*)(?:\\s+|$))*$"}, {"cat", ""}, {"ls", ""}, {"head", ""}, {"tail", ""}, {"grep", ""}, {"wc", ""}, {"df", ""}, {"du", ""}, {"free", ""}, {"uptime", ""},
         {"cut", ""}, {"tr", ""}, {"uniq", "^(?:(?:-[cdDiuz]+|-[fsw] ?\\d+|--(?:count|repeated|unique|ignore-case))(?:\\s+|$))*(?:(?!-)\\S+)?$"},
         {"sort", ONLY("-[bdfghiMnRrVcCmsuz]+|-[bdfghiMnRrVsuz]*[kt] ?\\S+|--(?:(?:reverse|(?:general-|human-)?numeric-sort|version-sort|month-sort|unique|stable|ignore-case)|(?:key|field-separator)[= ]\\S+)")},
         {"stat", ""}, {"file", ONLY("-[bhikLNnr]+|--(?:brief|mime|mime-type|mime-encoding|dereference)")}, {"which", ""}, {"sensors", "^(?!.*-s).*$"}, {"lsblk", ""}, {"uname", ""},
         {"lspci", ""}, {"lsusb", ""}, {"echo", ""}, {"pwd", ""}, {"nproc", ""}, {"pgrep", ""}, {"date", "^(?!.*(-s|--set)).*$"}, {"upower", "^(-i \\S+|-e|-d|--dump|--enumerate)$"},
-        {"systemctl", "^(--user )?(--no-pager )?(status|is-active|is-enabled|is-failed|list-units|list-timers|--failed|show)\\b"},
+        {"systemctl", "^(--user )?(--no-pager )?(status|is-active|is-enabled|is-failed|list-units|list-timers|--failed|show)\\b(?!.*\\s-(\\w*[HM]|-(h|mac)))"},
         {"journalctl", "^(?!.*--(vac|rot|flu|syn|cursor-f|upd|set)).*$"},
         {"flatpak", "^(list|info|search|remote-ls|history)\\b"}, {"rpm", "(?=-q)" ONLY("-[qailfscdR]+|--(?:last|changelog|requires|provides|whatrequires|whatprovides|info|list|scripts)")}, {"rpm-ostree", "^status\\b"}, {"wpctl", "^(status|get-volume|inspect)\\b"},
-        {"git", "^-C \\S*/naberius/resurgam (status\\b|diff\\b|log\\b|show\\b|fetch(?: (?:-[qpv]|--quiet|--prune|--tags|--all|--dry-run))*" ORIGIN "|pull --ff-only(?: -q| --quiet)*" ORIGIN "|ls-files\\b|rev-parse\\b|blame\\b|grep\\b(?!.* (-\\w*O|--op))|branch( -a| -r| -v| --show-current)?$)(?!.*--(ou|ext|up|textc)).*$"}, {"bash", "^-n [^ ;]+$"},
+        {"git", "^-C \\S*/naberius/resurgam (status\\b|diff\\b|log\\b|show\\b|fetch(?: (?:-[qpv]|--quiet|--prune|--tags|--all|--dry-run))*" ORIGIN "|pull --ff-only(?: -q| --quiet)*" ORIGIN "|ls-files\\b|rev-parse\\b|blame\\b|grep\\b(?!.* (-\\w*O|--op))|branch( -a| -r| -v| --show-current)?$)(?!.*--(ou|ext|up|textc|no-i|cont))(?!.*([\\s=][/~]|(\\s|/)\\.\\.)).*$"}, {"bash", "^-n [^ ;]+$"},
         {"sed", "^-n '?[0-9]+(,[0-9]+)?p'? [^ ;]+$"}, {"diff", ""}, {"true", "^$"}, {"kscreen-doctor", "^-[oj]$"}, {"bluetoothctl", "^(devices|show|info)\\b"}, {"find", "^(?!.*-(exec|ok|delete|fprint|fls|execdir)).*$"}};
     // "cd into the project, then git ..." is the same as pointing git at it
     static const QRegularExpression into(R"(^cd (\S*/naberius/resurgam)/? && )");
@@ -150,6 +173,8 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input) {
         const QString first = s.section(' ', 0, 0); QString rest = s.section(' ', 1).trimmed();
         if (first == "git" && !inside.isEmpty() && !rest.startsWith('-')) rest = "-C " + inside + " " + rest;
         if (!looks.contains(first)) return false;
+        static const QRegularExpression through(R"((?:^|\s)-(?:\w*[rRd]|-(?:r|de|di)))");
+        if ((first == "diff" || (first == "grep" && through.match(rest).hasMatch())) && !searchesOpen(rest, first == "grep", !inside.isEmpty())) return false;
         const QString &rule = looks[first];
         if (!rule.isEmpty() && !QRegularExpression(rule).match(rest).hasMatch()) return false;
     }
