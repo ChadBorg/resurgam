@@ -164,10 +164,13 @@ static int checkClaude(int argc, char **argv) {
     brain.ask("Hello"); return app.exec();
 }
 
-// What he answers to an order on the desktop, with the helpers beside this program.
-static int checkOrder(int argc, char **argv, const char *job, const char *what) {
-    QCoreApplication app(argc, argv); Lights lights; Orders orders(nullptr, nullptr, nullptr, &lights);
-    std::puts(qPrintable(orders.ask(job, what))); return 0;
+// What he answers to orders, each after the last has settled, and what he says by himself. With the helpers beside this program.
+static int checkOrders(int argc, char **argv) {
+    QCoreApplication app(argc, argv); Lights lights; const bool gaming = QByteArray(argv[2]) == "game";
+    Cool cool, fast(Cool::Fast), steady(Cool::Steady); Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, gaming ? &steady : nullptr, &lights);
+    QObject::connect(&orders, &Orders::said, &app, [](const QString &s) { std::printf("by himself: %s\n", qPrintable(s)); });
+    for (int i = 3; i + 1 < argc; i += 2) { std::printf("%s\n", qPrintable(orders.ask(argv[i], argv[i + 1]))); QElapsedTimer t; for (t.start(); t.elapsed() < 600;) app.processEvents(QEventLoop::WaitForMoreEvents, 50); }
+    return 0;
 }
 
 // He is part of every Resurgam, but does nothing until somebody sets him up: he needs Claude, and something to hear with.
@@ -181,7 +184,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
     if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
     if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
-    if (argc > 3 && QByteArray(argv[1]) == "--check-order") return checkOrder(argc, argv, argv[2], argv[3]);
+    if (argc > 3 && QByteArray(argv[1]) == "--check-order") return checkOrders(argc, argv);
     if (argc > 1 && QByteArray(argv[1]) == "--check-claude") return checkClaude(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");

@@ -234,10 +234,16 @@ QString Orders::battery(const QString &what) {
     if (pack.call("EnableChargeThreshold", what == "on").type() == QDBusMessage::ErrorMessage) return QStringLiteral("I couldn't switch it. Ask me on the desktop to look into it.");
     return what == "on" ? QStringLiteral("The battery stops at 80 percent from now on.") : QStringLiteral("Charging all the way to full. Say \"protect the battery\" to go back to 80.");
 }
+// Why he can neither play nor watch you play at the moment, or nothing.
+QString Orders::notNow() const {
+    if (still) return QStringLiteral("The game stands still. Press any button first, and ask me again when it runs.");
+    return isTwo() ? QStringLiteral("I can't hold two controllers at once. Say \"one player\" first.") : QString();
+}
 QString Orders::possess(const QString &words) {
     static const QRegularExpression bare(PLEASE R"((?:possess\w*(?: (?:it|this|me|the game|this game|the controller))?|posses|take ?over|take (?:the |my )?(?:controller|controls?|wheel|reins)|you (?:play|drive|do it|take over)|(?:it's |its )?your turn|play (?:this |it |on |the game |this game )?for me)(?: (?:for me|now|please|for a bit|a bit))*\W*$)", QRegularExpression::CaseInsensitiveOption);
     if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
     if (spirit.state() != QProcess::NotRunning) return QStringLiteral("I already have it.");
+    if (const QString no = notNow(); !no.isEmpty()) return no;
     const QString game = Hold::playing(); if (game.isEmpty()) return QStringLiteral("Open a game first, then hand it to me.");
     spirit.start(tool("nab-possess"), {"play", game, "--", bare.match(words).hasMatch() ? QString() : words.simplified()});
     if (!spirit.waitForStarted(2000)) return QStringLiteral("That didn't work. Ask me on the desktop to look into it.");
@@ -246,6 +252,7 @@ QString Orders::possess(const QString &words) {
 QString Orders::watch() {
     if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
     if (watches) return QStringLiteral("I'm watching already. Press Y1 three times when you're done.");
+    if (const QString no = notNow(); !no.isEmpty()) return no;
     if (learner.state() != QProcess::NotRunning) return QStringLiteral("I'm still thinking about the last one. Try again in a moment.");
     const QString game = Hold::playing(); if (game.isEmpty()) return QStringLiteral("Open a game first, then show me.");
     wondered.invalidate(); learner.start(tool("nab-show"), {"watch", game});
@@ -259,7 +266,7 @@ QString Orders::freeze(const QString &what) {
     if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
     if (ice.state() != QProcess::NotRunning) return QStringLiteral("Time stands still already.");
     if (Hold::playing().isEmpty()) return QStringLiteral("Open a game first.");
-    if (isTwo()) return QStringLiteral("I can't hold two controllers at once. Say \"one player\" first.");
+    if (const QString no = notNow(); !no.isEmpty()) return no;
     if (holding || watches) return QStringLiteral("Not while I have my eyes on the controller.");
     ice.start(tool("nab-freeze"), QStringList());
     if (!ice.waitForStarted(2000)) return QStringLiteral("That didn't work. Ask me on the desktop to look into it.");
@@ -268,6 +275,7 @@ QString Orders::freeze(const QString &what) {
 QString Orders::repeat(const QString &words) {
     if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
     if (spirit.state() != QProcess::NotRunning) return QStringLiteral("I already have it.");
+    if (const QString no = notNow(); !no.isEmpty()) return no;
     const QString game = Hold::playing(); if (game.isEmpty()) return QStringLiteral("Open the game first.");
     QProcess p; p.start(tool("nab-show"), {"list", game});
     if (p.waitForFinished(4000) && p.readAllStandardOutput().trimmed().isEmpty()) return QStringLiteral("Show me first. Say \"watch me\", and do it once.");

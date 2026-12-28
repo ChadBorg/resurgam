@@ -123,6 +123,7 @@ static QString steamName(const QString &id) {
 }
 QString Hold::playing() {
     static const QRegularExpression emulator("^(duckstation|pcsx2|retroarch|dolphin-emu|rpcs3|ryujinx|eden|citron|cemu|ppsspp|azahar|melonds|xemu|xenia|vita3k|shadps4|mgba|mame|scummvm|flycast)", QRegularExpression::CaseInsensitiveOption);
+    if (qEnvironmentVariableIsSet("NABERIUS_PLAYING")) return qEnvironmentVariable("NABERIUS_PLAYING");         // a pretend game, for tests
     const QDir d("/proc"); QString found;
     for (const QString &p : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (!p[0].isDigit()) continue;

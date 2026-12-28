@@ -66,7 +66,7 @@ for name in ("nab-cool", "nab-play", "nab-box"):
     os.chmod(f"{T}/his/tools/{name}", 0o755)
 told("did")
 def order(what, now):
-    said = subprocess.run([T + "/his/bin/naberius", "--check-order", "box", what], env={**env, "IS": now}, capture_output=True, text=True, timeout=20).stdout.strip(); time.sleep(.3); return said, told("did")
+    said = subprocess.run([T + "/his/bin/naberius", "--check-order", "desktop", "box", what], env={**env, "IS": now}, capture_output=True, text=True, timeout=20).stdout.strip(); time.sleep(.3); return said, told("did")
 want("the look takes too long: he tries anyway", order("on", ""), ("Connecting to the mother box. That can take a moment.", "go"))
 want("asleep", order("on", "asleep"), ("The mother box is asleep. I'm waking it up. That can take a minute.", "go told"))
 want("asked twice", order("on", "waking"), ("I'm still waking it up. That can take a minute.", ""))
