@@ -16,7 +16,9 @@ A small bat that lives on the desktop and is Claude Code underneath. Named after
 
 He picked Y1 (left controller, back, upper), held for five seconds, because a quick press would go off by accident.
 
-- An arc of light over the bat fills up during the hold. Then he listens. Letting go early does nothing.
+- During the hold he falls to ash and is built up again: bones, red and blue veins with a beating heart, flesh and tendons, bare white skin, then the black soaks in. The moment he is whole he bursts out and listens. This is the user's own idea and replaced a plain arc of light.
+- Letting go early: he pulls himself together and nothing else happens.
+- Free picture models (Qwen-Image, FLUX.1 schnell) gave ideas for the look. The layers are drawn in code, so they fit his moving parts.
 - Ignored while a Steam game or an emulator runs, so a held Y1 in a game never calls him.
 - Works by reading along with the virtual Steam Deck controller (28DE:12FE). Nothing is taken away from Steam. On the desktop Steam also makes Y1 the Shift key, which is harmless.
 - Tested with presses sent through InputPlumber. **Not tested:** the real button, FPS mode, controllers taken off, and starting straight into the desktop, where the virtual controller may be a different kind.
