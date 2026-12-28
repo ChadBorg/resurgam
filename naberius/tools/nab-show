@@ -843,7 +843,7 @@ def main():
         with open(f"{shelf(game)}/last-run.jsonl", "w") as log:
             r = Repeat(folder, take, hands, eyes, clock, log=log); end = r.run(said, how_often(said)); r.write(end=end)
     except Tired as e:
-        print(repr(e), file=sys.stderr); end = "Your Claude plan needs a rest, so I let go. Try again later."
+        print(repr(e), file=sys.stderr); end = e.say
     except Exception as e:
         print(repr(e), file=sys.stderr)
     finally:

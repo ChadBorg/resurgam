@@ -697,6 +697,16 @@ class Time:
 # ------------------------------------------------------------------ the mind
 class Tired(RuntimeError):
     """The Claude plan is used up for now."""
+    say = "Your Claude plan needs a rest, so I let go. Try again later."
+
+
+class SignedOut(Tired):
+    say = "I'm signed out of Claude, so I let go. Go to the desktop and click Naberius in the app menu to sign in again."
+
+    def __init__(self, *why):
+        super().__init__(*why)
+        folder = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "naberius"); os.makedirs(folder, exist_ok=True)
+        open(f"{folder}/signed-out", "w").close()       # so the click opens the sign-in, see Brain::signedOut
 
 
 class Mind:
@@ -724,6 +734,8 @@ class Mind:
             if o.get("type") == "result":
                 text = o.get("result") or ""
                 if o.get("is_error"):
+                    if re.search(r"(?i)\blog ?in\b|\bsign(ed)?[ -]in\b|authenticat|\boauth\b", text):
+                        raise SignedOut(text[:160])
                     raise Tired(text[:160]) if re.search(r"(?i)\blimit\b", text) else RuntimeError(text[:160])
                 return text
         raise RuntimeError("Claude stopped answering")

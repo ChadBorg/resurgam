@@ -188,10 +188,10 @@ int main(int argc, char **argv) {
     host.recording = r > 0; host.growTest = a.contains("--grow"); host.gateTest = a.contains("--gate"); host.spellTest = host.growTest || host.gateTest || !host.armsTest.isEmpty() || a.contains("--spell"); host.demo = host.spellTest || a.contains("--demo");
     const bool gaming = a.contains("--game"), test = host.recording || host.demo;
     if (!test && (gaming || a.contains("--at-login")) && !settledIn()) return 0;
-    // Clicked for the first time, or after a setup that broke off. Without his ears one can still type to him.
-    if (!test && !gaming && (!Brain::there() || (a.size() == 1 && !Voice::there()))) {
+    // Clicked for the first time, after a setup that broke off, or signed out of Claude. Without his ears one can still type to him.
+    if (!test && !gaming && (!Brain::there() || (a.size() == 1 && (!Voice::there() || Brain::signedOut())))) {
         QProcess::startDetached("konsole", {"-e", QFileInfo(Cool::program()).path() + "/nab-setup"});
-        if (!Brain::there()) return 0;
+        if (!Brain::there() || Brain::signedOut()) return 0;
     }
     if (!test) {
         QDBusConnection bus = QDBusConnection::sessionBus();

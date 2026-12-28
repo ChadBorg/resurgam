@@ -120,7 +120,7 @@ class Possession:
         try:
             end = self.run()
         except Tired as e:
-            print(repr(e), file=sys.stderr); end = "Your Claude plan needs a rest, so I let go. Try again later."
+            print(repr(e), file=sys.stderr); end = e.say
         except Exception as e:
             print(repr(e), file=sys.stderr); self.write(wrong=repr(e)); end = "I lost my grip. The controller is yours again."
         finally:

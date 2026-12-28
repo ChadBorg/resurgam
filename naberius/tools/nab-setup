@@ -6,6 +6,7 @@ say() { printf '\n\033[1;31m%s\033[0m\n' "$1"; }
 stop() { say "$1"; echo "Nothing is broken. Click Naberius in the app menu to try again."; read -rp "Press Enter to close. "; exit 1; }
 export PATH="$HOME/.local/bin:$PATH:/home/linuxbrew/.linuxbrew/bin"
 voice="${XDG_DATA_HOME:-$HOME/.local/share}/naberius/voice/small.en.bin"
+out="${XDG_DATA_HOME:-$HOME/.local/share}/naberius/signed-out"        # Claude said so, also when it still looks signed in
 model=https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en-q5_1.bin
 sum=bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30
 
@@ -32,9 +33,10 @@ if [ ! -s "$voice" ]; then
     echo "$sum  $voice.new" | sha256sum --quiet -c - || { rm -f "$voice.new"; stop "The download arrived damaged."; }
     mv "$voice.new" "$voice"
 fi
-if ! claude auth status >/dev/null 2>&1; then
+if [ -e "$out" ] || ! claude auth status >/dev/null 2>&1; then
     say "3 of 3: sign in to Claude"
     claude auth login || stop "The sign-in didn't work."
+    rm -f "$out"
 fi
 say "Done. Naberius is on his way."
 echo "On the desktop, hold Ctrl for 5 seconds to call him. On the Legion Go, press the Y1 back button three times, also in games."

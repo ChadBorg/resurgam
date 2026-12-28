@@ -15,6 +15,7 @@ public:
     explicit Brain(QObject *parent = nullptr);
     ~Brain() override;
     static bool there() { return !program().isEmpty(); }           // whether Claude Code is installed
+    static bool signedOut();                // Claude said so the last time. nab-setup asks for the sign-in then
     bool isBusy() const { return busy; }
     Q_INVOKABLE void ask(const QString &text, const QString &picture = {});
     bool gaming = false;                    // answering over a game: he only looks things up, and nothing can ask a question

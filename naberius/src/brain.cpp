@@ -15,6 +15,8 @@ static QString dataDir() {
     const QString d = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/naberius";
     QDir().mkpath(d); return d;
 }
+static QString outNote() { return dataDir() + "/signed-out"; }
+bool Brain::signedOut() { return QFile::exists(outNote()); }
 static QString toolsDir() {
     const QString here = QCoreApplication::applicationDirPath();
     for (const QString &d : {here + "/../tools", here + "/../libexec/naberius"}) if (QFileInfo::exists(d + "/nab")) return QDir(d).canonicalPath();
@@ -302,8 +304,13 @@ void Brain::read(const QJsonObject &m) {
         const bool ok = !m["is_error"].toBool() && m["subtype"] == "success";
         if (!ok || stopping) { mended = false; emit mendedChanged(); }
         steps.clear(); asked.clear(); setBusy(false); rest.start();
-        QString why = limit;
-        if (!ok && !stopping && why.isEmpty()) why = m["result"].toString().contains("login", Qt::CaseInsensitive) ? "Claude Code needs you to sign in again." : "Something went wrong on Claude's side. Try asking again.";
+        QString why = limit; static const QRegularExpression out(R"(\blog ?in\b|\bsign(ed)?[ -]in\b|authenticat|\boauth\b)", QRegularExpression::CaseInsensitiveOption);
+        if (ok) QFile::remove(outNote());
+        if (!ok && !stopping && why.isEmpty() && out.match(m["result"].toString()).hasMatch()) {
+            why = "I'm signed out of Claude. Go to the desktop and click Naberius in the app menu to sign in again.";
+            if (QFile note(outNote()); note.open(QIODevice::WriteOnly)) p.closeWriteChannel();         // the next question starts Claude anew
+        }
+        if (!ok && !stopping && why.isEmpty()) why = "Something went wrong on Claude's side. Try asking again.";
         emit finished(ok || stopping, ok || stopping ? QString() : why);
     }
 }
