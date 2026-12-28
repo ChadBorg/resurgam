@@ -1,5 +1,5 @@
-"""Which game is meant by what was said."""
-import importlib.machinery, importlib.util, os, sys
+"""Which game is meant by what was said, and entries in the library that lead nowhere. With a pretend Steam."""
+import importlib.machinery, importlib.util, os, struct, sys, tempfile
 p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../tools/nab-play"); l = importlib.machinery.SourceFileLoader("play", p); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("play", l)); l.exec_module(m)
 G = ["Hades II", "Hollow Knight", "No, I'm not a Human", "Alice: Madness Returns", "Silent Hill F", "Final Fantasy VII Rebirth", "Devil May Cry 5", "Dark Souls 3", "The Outer Worlds 2", "Cyberpunk 2077", "Fear & Hunger", "Fear & Hunger 2: Termina", "Risk of Rain 2", "PEAK", "Path of Exile 2"]
 bad = 0
@@ -8,4 +8,16 @@ for said, want in [("hades two", "Hades II"), ("Hades 2", "Hades II"), ("hollow 
         ("peak", "PEAK"), ("path of exile", "Path of Exile 2"), ("the door", None), ("that again", None), ("something scary", None), ("a", None), ("it", None), ("hollow", "Hollow Knight"), ("the video", None)]:
     got = m.best(said, G); ok = got == want; bad += not ok
     if not ok: print("WRONG", said, "->", got, "should be", want)
-print("names:", "all right" if not bad else f"{bad} wrong"); sys.exit(bad)
+
+# Entries that start a nab-box which is gone start the one in the system again. Everything else stays as it is.
+with tempfile.TemporaryDirectory() as T:
+    os.environ["HOME"] = T; at = f"{T}/.local/share/Steam/userdata/1/config"; os.makedirs(at); os.mkdir(T + "/there"); open(T + "/there/nab-box", "w").close()
+    entry = lambda i, name, exe: b"\x000\x00\x02appid\x00" + struct.pack("<I", i) + b"\x01AppName\x00" + name.encode() + b"\x00\x01Exe\x00" + exe.encode() + b"\x00\x01StartDir\x00x\x00\x08"
+    with open(at + "/shortcuts.vdf", "wb") as f:
+        f.write(b"\x00shortcuts\x00" + entry(4000000001, "Mother Box", f'"{T}/gone/nab-box"') + entry(4000000002, "Hades II", f"{T}/gone/nab-box") + entry(4000000003, "Fine", f'"{T}/there/nab-box"') + entry(4000000004, "Moonlight", '"/usr/bin/nothing-here"') + b"\x08\x08")
+    asked = []; m.steamtalk.run = lambda js, wait=8: asked.append(js); done = m.mend()
+    if not (done and len(asked) == 2 and "4000000001" in asked[0] and "4000000002" in asked[1] and all("SetShortcutExe" in a and m.BOX in a for a in asked)): bad += 1; print("WRONG entries that lead nowhere:", done, asked)
+    def gone(js, wait=8): raise OSError
+    m.steamtalk.run = gone
+    if m.mend(): bad += 1; print("WRONG: Steam didn't answer, and he says it is mended")
+print("names and entries:", "all right" if not bad else f"{bad} wrong"); sys.exit(bad)

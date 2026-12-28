@@ -47,6 +47,7 @@ Orders::Orders(Cool *c, Cool *f, Cool *s, Lights *l, QObject *parent) : QObject(
     const QString left = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/";     // cut off last time
     if (QFileInfo::exists(left + "controller-before")) QProcess::startDetached(tool("nab-two"), {"--put-back"});
     if (QFileInfo::exists(left + "frozen")) QProcess::startDetached(tool("nab-freeze"), {"--thaw"});
+    QProcess::startDetached(tool("nab-play"), {"--mend", "300"});           // entries in the Steam library that lead nowhere
 }
 Orders::~Orders() { ice.disconnect(this); if (ice.state() != QProcess::NotRunning) { ice.closeWriteChannel(); if (!ice.waitForFinished(3000)) { ice.kill(); QProcess::execute(tool("nab-freeze"), {"--thaw"}); } }
     learner.disconnect(this); if (learner.state() != QProcess::NotRunning) { learner.terminate(); learner.waitForFinished(2000); } spirit.disconnect(this); if (spirit.state() != QProcess::NotRunning) { spirit.terminate(); if (!spirit.waitForFinished(4000)) { spirit.kill(); QProcess::execute(tool("nab-possess"), {"release"}); } }

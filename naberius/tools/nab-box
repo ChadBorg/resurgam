@@ -163,6 +163,9 @@ def in_steam():
 
 def go():
     game = in_steam() if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") else None
+    if game and subprocess.run([f"{HERE}/nab-play", "--mend"]).returncode:
+        tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
+        return 1
     if game:                        # so Steam gives it the screen and the controller
         what = ["steam", f"steam://rungameid/{game}"]
     else:
