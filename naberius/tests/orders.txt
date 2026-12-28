@@ -238,3 +238,15 @@ two on|to players
 |the charge attack does eighty damage
 battery off|charge my battery back to full
 battery on|only charge it to 80
+box off|switch off the mother box
+box off|turn the mother box off
+box off|take me off the mother box
+box off|get me off the mother box
+box off|I want to go back from the mother box
+box off|go back to the Go from the mother box
+box off|get me out of the mother box
+box on|go back to the mother box
+box on|stream from the mother box
+box on|switch back on the mother box
+box on|get back on the mother box
+box on|take me to the mother box

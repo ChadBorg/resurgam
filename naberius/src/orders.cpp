@@ -119,7 +119,7 @@ QString Orders::meant(const QString &words) {
         light(R"(\b(joystick|joy stick|stick|sticks|controller|controllers|thumbstick)s?[ -]*(ring )?lights?\b|^\W*(turn |switch |put )?(on |off )?(the |your )?lights?( on| off)?\W*$)", i),
         box(R"(\b(mother|mothers|mutter|mudder)[ -]*(box|boxes|bucks|books|fox|blocks|bot|bach)\b)", i), other(R"(\b(other|brother|another)[ -]*box\b)", i),        // the second one only right after "connect to"
         to(R"(\b(connect|boot|link|stream|jack)( me)?( up)?( in)?( to| into)?\b)", i), go(R"(\b(connect|boot|link|stream|jack|go|take|open|start|launch|show|switch|bring|get|wake)\b)", i),
-        leave(R"(\b(disconnect|leave|close|stop|quit|exit|end|get out|get off|unlink)\b)", i),
+        leave(R"(\b(disconnect|leave|close|stop|quit|exit|end|off|out|unlink)\b|\bback\b.*\bfrom\b)", i),
         clips(R"(^\W*((hey|ok|okay|yo|naberius|please|can you|could you|go ahead and|and|now)\W+)*(clip|klip|clipped)\W+(it|that|this|dat|the last|last|the past|past)\b)"
               R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|make|take|get|grab|create|record|capture|keep)( me)? (a|the|that|this|my) (last )?clip( of (that|this|it))?( please)?\W*$)"
               R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|record|capture|keep|grab) (me )?(the |my )?(last|past) [\w .-]*(second|sec|minute|min)s?\b|^\W*(clip|clips?|click that|flip that|cliff that|quick that|clip dad)\W*$)", i),
