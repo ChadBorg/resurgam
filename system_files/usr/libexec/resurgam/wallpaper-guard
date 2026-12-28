@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Runs each time the desktop stops. If it crashes twice within 3 minutes while a
+# Wallpaper Engine wallpaper is on, puts the normal wallpaper back. Without this,
+# Plasma gives up after the third crash and leaves a black screen.
+[ "${SERVICE_RESULT:-success}" = success ] && exit 0
+
+PLUGIN=com.github.captsilver.wallpaperEngineKde
+CONFIG="${CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc}"
+CRASHES="${CRASHES:-$XDG_RUNTIME_DIR/resurgam-desktop-crashes}"
+WINDOW=180
+
+grep -qxF "wallpaperplugin=$PLUGIN" "$CONFIG" 2>/dev/null || exit 0
+
+now=$(date +%s)
+last=$(cat "$CRASHES" 2>/dev/null)
+echo "$now" > "$CRASHES"
+[ -n "$last" ] && [ $((now - last)) -le $WINDOW ] || exit 0
+
+sed -i "s/^wallpaperplugin=$PLUGIN\$/wallpaperplugin=org.kde.image/" "$CONFIG"
+rm -f "$CRASHES"
+echo "The wallpaper crashed the desktop twice, so the normal one is back."
+# The desktop needs a moment to come back before it can show a message.
+systemd-run --user --quiet --collect --on-active=15 notify-send -a Resurgam -i preferences-desktop-wallpaper \
+    "Your normal wallpaper is back" \
+    "The Wallpaper Engine one kept crashing the desktop. Pick another in the wallpaper settings."
+exit 0

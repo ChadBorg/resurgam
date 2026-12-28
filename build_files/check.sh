@@ -24,7 +24,7 @@ for icon in distributor-logo distributor-logo-steamdeck bazzite-logo bazzite-log
     grep -q "<svg" "${places}/${icon}.svg" || fail "${icon}.svg is missing or broken"
 done
 
-for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-idle,fps-mode,what-went-wrong} \
+for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-idle,fps-mode,what-went-wrong,wallpaper-guard} \
     "${ROOT}"/usr/bin/resurgam-tools "${ROOT}"/usr/lib/greenboot/{check/required.d,red.d,green.d}/50_resurgam_*.sh; do
     [[ -x "${script}" ]] || fail "${script} is missing or not runnable"
     bash -n "${script}" || fail "${script} has a syntax error"
@@ -35,6 +35,9 @@ for link in system/suspend.target.wants/resurgam-after-sleep.service system/time
     user/default.target.wants/resurgam-start.service user/default.target.wants/resurgam-crash.path; do
     [[ -f "${ROOT}/usr/lib/systemd/${link}" ]] || fail "${link} is not switched on"
 done
+
+# The wallpaper guard is attached to this service. If Plasma renames it, the guard never runs.
+[[ -f "${ROOT}/usr/lib/systemd/user/plasma-plasmashell.service" ]] || fail "Plasma's desktop service has a new name"
 
 # The automatic undo judges a start by these. If Bazzite renames them, it could undo a good update.
 [[ -x "${ROOT}/usr/bin/gamescope" && -x "${ROOT}/usr/bin/plasmashell" && -x "${ROOT}/usr/libexec/greenboot/greenboot" ]] ||
