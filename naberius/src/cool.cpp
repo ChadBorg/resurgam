@@ -53,7 +53,7 @@ QString Cool::ask(const QString &what) {
     state.clear(); p.start(tool(), QStringList());
     if (!p.waitForStarted(2000)) return text("Cool tune didn't start. Ask me on the desktop to look into it.", "Full speed didn't start. Ask me on the desktop to look into it.");
     emit changed();
-    return text("On it. Keep playing while I try less power. It may stutter for a moment.", "On it. Keep playing for a minute while I try things.");
+    return text("On it. Keep playing while I try less power. It may stutter for a moment.", "On it. Keep playing for a minute or two while I try things.");
 }
 void Cool::read() {
     while (p.canReadLine()) {

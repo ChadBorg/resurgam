@@ -2,8 +2,8 @@
 """Full speed: more frames out of the same power, while you play.
 
 The processor and the graphics share one power budget. Steam's recorder also takes its part, and so does a processor
-that runs faster than the game needs. So the recorder rests, and two more things are tried back and forth in the
-running game: the processor without its turbo, and the gaming scheduler. Only what really gives more frames stays.
+that runs faster than the game needs. So the recorder rests, and the processor goes without its turbo, back and forth
+in the running game. Where that doesn't help, the gaming scheduler is tried. Only what really gives more frames stays.
 The power limit is never touched. Everything comes back when the game closes, when it is told to stop, or when
 Naberius is gone.
 
@@ -40,13 +40,13 @@ STEPS = (30, 36, 40, 45, 48, 50, 60, 72, 90, 120, 144)          # where games an
 BUS = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1"]
 
 
-def setting(face, name, kind=None, value=None):
+def setting(face, name, kind=None, value=None, raw=False):
     """One of the switches Steam's own menu uses."""
     r = subprocess.run(["busctl", "--user", "get-property" if value is None else "set-property", *BUS, f"{BUS[0]}.{face}", name]
                        + ([] if value is None else [kind, str(value)]), capture_output=True, text=True, timeout=10)
     if r.returncode:
         raise OSError(r.stderr.strip() or f"{name} can't be reached")
-    return r.stdout.split(maxsplit=1)[-1].strip().strip('"') if value is None else None
+    return r.stdout if raw else r.stdout.split(maxsplit=1)[-1].strip().strip('"') if value is None else None
 
 
 def boost(on):
@@ -58,8 +58,8 @@ def scheduler(name):
 
 
 def scheduler_runs():
-    """Steam's switch says yes even when nothing was started, so ask the kernel."""
-    for _ in range(12):
+    """Steam's switch says yes even when nothing was started, so ask the kernel. Beside a heavy game it takes 13 seconds."""
+    for _ in range(100):
         try:
             with open("/sys/kernel/sched_ext/state") as f:
                 if f.read().strip() == "enabled":
@@ -137,7 +137,7 @@ class Go(cool.Go):
         self.can = {"boost"} if was["boost"] else set()
         try:
             was["scheduler"] = setting("CpuScheduler1", "CpuScheduler")
-            if was["scheduler"] == "none" and '"lavd"' in setting("CpuScheduler1", "AvailableCpuSchedulers"):
+            if was["scheduler"] == "none" and '"lavd"' in setting("CpuScheduler1", "AvailableCpuSchedulers", raw=True):
                 self.can.add("scheduler")
         except OSError:
             was.pop("scheduler", None)
@@ -205,11 +205,11 @@ class Tuner:
 
     def gain(self, what, first, second, times, seconds, settle):
         """How many frames the second way gives over the first, as a part of one, and how far that may be off.
-        They take turns, so that a changing scene weighs the same on both. None when there was nothing to compare."""
+        They take turns, a b b a, so that a changing scene weighs the same on both. None when there was nothing to compare."""
         all_ = []
         for i in range(times):
             got = {}
-            for on in (first, second) if i % 2 else (second, first):
+            for on in (second, first) if i % 2 else (first, second):
                 if not self.go.set(what, on):
                     return None
                 self.go.rest(settle)
@@ -234,8 +234,9 @@ class Tuner:
         if "boost" in self.go.can:
             self.turbo = self.better("boost", True, False, 11, 1.2, 0.35) != 1
             self.go.set("boost", self.turbo)
-        if "scheduler" in self.go.can:
-            self.gaming = self.better("scheduler", False, True, 5, 2.0, 1.2) == 1
+        # Both take work off the processor. Measured together, the scheduler adds nothing, and it takes long to start.
+        if "scheduler" in self.go.can and self.turbo:
+            self.gaming = self.better("scheduler", False, True, 4, 3.0, 1.5) == 1
             self.go.set("scheduler", self.gaming)
         self.go.rest(0.5)
         after = self.go.look(4)
@@ -309,8 +310,9 @@ def check():
         ("clips and graphics first", Pretend(), {"clips": False, "boost": False, "scheduler": False}, "Full speed. 5"),
         ("while running around", Pretend(wander=0.12), {"clips": False, "boost": False, "scheduler": False}, "Full speed"),
         ("needs the processor", Pretend(turbo=-0.06), {"clips": False, "boost": True, "scheduler": False}, "Full speed"),
-        ("likes the scheduler", Pretend(lavd=0.05), {"clips": False, "boost": False, "scheduler": True}, "Full speed"),
-        ("scheduler is worse", Pretend(lavd=-0.05), {"clips": False, "boost": False, "scheduler": False}, "Full speed"),
+        ("one of the two is enough", Pretend(lavd=0.05), {"clips": False, "boost": False, "scheduler": False}, "Full speed"),
+        ("likes only the scheduler", Pretend(turbo=-0.06, lavd=0.05), {"clips": False, "boost": True, "scheduler": True}, "Full speed"),
+        ("likes neither", Pretend(turbo=-0.06, lavd=-0.05), {"clips": False, "boost": True, "scheduler": False}, "Full speed"),
         ("at the limit", Pretend(fps=90, cap=60), {"clips": True, "boost": True, "scheduler": False}, "already at a steady 60"),
         ("gets heavy later", Pretend(fps=90, cap=60, later=(100, {"cap": 999})), {"clips": False, "boost": False, "scheduler": False}, "step in"),
         ("needs the processor later", Pretend(later=(200, {"boost": -0.06})), {"clips": False, "boost": True, "scheduler": False}, "Full speed"),
