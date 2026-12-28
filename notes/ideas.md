@@ -117,3 +117,15 @@ All five were picked ("do them all").
 | 18 More graphics memory (BIOS) | He changes it himself, at the Go |
 | 19 Steam's recorder rests | Part of "full speed". The biggest gain of all |
 | 20 A lighter FSR 4 for small chips | Waiting. AMD has it since 4.1.2 (October 2026), Valve's Proton doesn't, not even the preview branch of 2026-12-27 (same file as before). OptiScaler 0.9.5 brings it along; not downloaded |
+
+# Eleventh round (2026-12-28)
+
+"1, 2, 5 are great, forget the rest."
+
+| Idea | Status |
+| - | - |
+| 1 Clips without the brake | On `main` since `589fd9b`: clips at 1080 lines, 48 instead of 45 frames. No other recorder, see `findings.md` |
+| 2 Fewer stutters (energy setting) | No gain in the demo with the turbo on. The fair test needs a restart first, see `findings.md` |
+| 5 "Hold on" | On `main` since `589fd9b` (`nab-freeze`, `Still.qml`). Tested on the Go in the Industria 2 demo, by order and with pretend presses. **Not tested:** by voice, with real buttons, in FPS mode, in the user's own games |
+
+Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did he say", hush, feel it, a friend takes over by link, thermal printer, light gun.

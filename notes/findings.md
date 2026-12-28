@@ -179,7 +179,7 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 | Steam's background recording off | 52.8 | 1900 MHz |
 | Processor turbo off too | 55.2 | 2090 MHz |
 | Turbo off alone | 45.6 | 1930 MHz |
-| Recording at 720p instead of 1080p | 50.2 | 1820 MHz |
+| Recording at 720p instead of the default (1440 lines, see below) | 50.2 | 1820 MHz |
 
 - 5 s each, settled, repeated several times on the same day with the same order; later runs started at 41 to 42 and ended at 50 to 52.
 - **Worse, so not used:** doubled threads (SMT) off, 43.3 against 44.9. Graphics clock forced to "high": 36.7, and it drew 40 W at 88 °C, over the limit.
@@ -204,3 +204,23 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 - `gamescope: ../src/pipewire.cpp:54: destroy_buffer: Assertion 'false' failed`, right after `stream state changed: streaming`. Once, the only gamescope crash in the Go's log.
 - It came while a second program (`gst-launch-1.0 pipewiresrc`) kept connecting to the stream and was cut off. Steam's own recorder went off and on 15 times in a row without trouble.
 - **Guess:** a picture buffer from the last connection is freed twice. Don't measure with `pipewiresrc`; let Steam record and read its files.
+
+## Steam's recorder makes a 1080p game bigger before it records it (2026-12-28)
+
+- **What happens:** Steam's background recording cost 15 to 16 percent of the frames in the Industria 2 demo.
+- **Cause, seen in Steam's own files:** without a limit it records at the height of Game Mode's screen, 2560x1440 here, although the game and the TV are 1080p. The picture also goes through ordinary memory (`dmabuf: 0`) instead of staying on the graphics chip.
+- **Measured, both orders:** 1440 lines 45.0 and 44.2 FPS, 1080 lines 47.6 and 48.4, 720 lines 50.6 and 50.4, off 52.8 twice.
+- **Fix:** "clips on" now sets 1080 unless somebody picked a size in Steam. On `main` since `589fd9b`. A new size only counts after recording was off and on again.
+- **Another recorder isn't worth it.** Only the video chip encoding 1080p60, no grabbing at all, already costs 3 percent (49.8 to 48.2, 4 turns each). Steam at 720p costs 4 to 5. GPU Screen Recorder could win a frame or two at best, needs admin rights to see the screen, and its manual says nothing about Game Mode.
+
+## The energy setting stays on "performance" (2026-12-28)
+
+- SteamOS Manager's governor switch (`CpuScaling1`) to `performance` and back to `powersave` leaves `energy_performance_preference` on `performance`. Before it was `balance_performance`. Only root or a restart brings that back.
+- With the turbo on, standing in the demo and swinging the camera, it made no difference: slowest 1 percent 43 against 38 to 43. A fair test in a game that waits for the processor is still to do.
+- **For the next test:** measure `balance_performance` first, there is no way back without a restart.
+
+## A stopped game does everything you pressed meanwhile (2026-12-28)
+
+- Freezing a game with SIGSTOP works well: 38 W down to 10 W, silent, the picture unchanged to the pixel, and it goes on as if nothing had happened. But keys and movements wait in a queue, and all of them arrive when it wakes.
+- **Fix:** InputPlumber's `InterceptMode` 2 while it is frozen. Nothing reaches the game, held buttons are let go, and presses still come as `InputEvent` signals. Y1 and Y2 have no such signal. The state is written down first, so a crash can't leave the controller dead (`nab-freeze --thaw`, also at his start).
+- `gamescopectl screenshot` leaves overlays out. `GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT` = 3 on display `:0` shows them.
