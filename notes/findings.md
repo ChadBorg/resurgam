@@ -154,6 +154,8 @@ Connections {
 
 **So** a 90% limit made by switching between the two would use and refill the battery all the time while plugged in. From these numbers I estimate one extra full cycle for every 14 hours or so on the charger, where resting costs none. He agreed to 80% in that case.
 
+**Measured at 80%:** it stays there, and the battery gives 0.7 to 1.1 W while the charger runs the rest.
+
 **State:** `Long_Life` is on. Naberius switches it by voice ("charge to full", "protect the battery").
 
 **For the image (suggestion):** an entry for the Go in `steamos-manager`'s device files won't do, since they write a percentage. A switch in the quick menu would have to set `charge_types`.

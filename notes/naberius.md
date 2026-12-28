@@ -4,6 +4,8 @@ A small bat that lives on the desktop and is Claude Code underneath. Named after
 
 **Status (2026-12-27):** runs on this Go from the home folder. Not in the image yet.
 
+> Since 2026-12-28 he is a part of the image. The source is `naberius/` on `main`, and its README is the current description. What follows is how he came about.
+
 ## What he asked for
 
 - A blocky bat in the style of the Claude squid: black, red eyes, big ears. Smooth flying, never janky.

@@ -70,3 +70,22 @@ Not wanted: HDR on the TV.
 How Possession was tested, without touching his games: a small turn-based fight (won, using weaknesses, shield and potions), a point-and-click safe (opened twice), a maze in a 3D shooter (found the goal in 75 s) and the first level of Freedoom (6 minutes alive, 5 enemies, not finished). Moves that follow what he sees: 22 of 24 turns and cursor moves right on target, the misses are first moves in a new game. Taking the controller back: 5,600 of his own presses, none taken for the user's; all 16 buttons and both sticks noticed. Stopping time: Hollow Knight stood still and went on five times.
 
 Not wanted: Heartbeat (the game reacting to danger through rumble and lights; might cause trouble in some games), Rise Again (rewind), The Crypt, Pacts.
+
+# Seventh round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| Naberius as a part of Resurgam | In the image since `6bdeba3`, asleep until set up from the app menu. His source is `naberius/` on `main`. **Not tested:** the finished image on the Go. After the switch, run `naberius/install.sh remove`, or the copy in the home folder hides the built-in one |
+| Show him once: he watches the user do something and does it again as often as told | On `main` since `4ea5ba5` (`nab-show`). "Watch me", do it, press Y1 three times, answer "How many times?" with a number, a goal or "all night". **Not tested:** in Game Mode with a real game and real presses |
+| Aim that fits his hand (FPS mode) | "Interesting", not picked yet |
+
+Not picked: Conjure a game.
+
+**How the repeating works:** he presses what the user pressed at the same moments, and compares eight pictures a second with the ones from then. He only corrects where he looks, slowly, like robots that drive a road they were shown once; that also brings him back onto the path. Before the first round he looks to the sides for about 3 seconds, to learn how that game's stick turns the view. In menus he presses only when the screen looks like right before that press, so loading may take any time. Fights and other parts that go differently are played by Claude, and so is the way back when he is lost.
+
+**Tested in pretend games only:**
+- Strolls of 14 s through six levels of Freedoom, four starting points each, with a shove every few seconds: typically 4 units from the path (a player is 32 wide), 18 of 24 runs never more than 60 away. Pressing the same buttons blindly: 10 units, 12 of 24. In real time: 0 to 35 units away at the end, four runs.
+- A town, a crypt with a different monster each time and an inn: "three times" gave three rounds, gold 24 to 100.
+- The voice chain in a hidden Game Mode, with pretend presses.
+
+**Found on the way:** gamescope tells every program about every screenshot. He took somebody else's for his own and was one picture behind from then on. Fixed in `spirit.py`, which Possession uses too.
