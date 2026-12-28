@@ -9,13 +9,22 @@ number() { grep -oE '[0-9]+$'; }
 
 undo=()
 
+# While cool tune holds a lower limit, the owner's own one is written down here, and cool tune goes back to it.
+cool="${XDG_STATE_HOME:-${HOME:-}/.local/state}/naberius/power-before"
+
+limit() {
+    steamosctl set-tdp-limit "$1" || return
+    if [[ -e "${cool}" ]]; then echo "$1" > "${cool}"; fi
+}
+
 power() {
-    local now max
+    local now max own
     charging || return 0
     now="$(steamosctl get-tdp-limit 2>/dev/null | number)" || return 0
     max="$(steamosctl get-tdp-limit-max 2>/dev/null | number)" || return 0
     (( now < max )) || return 0
-    steamosctl set-tdp-limit "${max}" && undo+=("steamosctl set-tdp-limit ${now}") && echo "Power ${now} to ${max} W."
+    own="$(number 2>/dev/null < "${cool}")" || own="${now}"
+    limit "${max}" && undo+=("limit ${own}") && echo "Power ${now} to ${max} W."
 }
 
 screen() {
@@ -50,7 +59,28 @@ put_back() {
     echo "FPS mode off. Settings put back."
 }
 
+# FPS mode and cool tune at the same time, with a made-up power limit: whoever ends first or last, the owner's own limit comes back.
+check() {
+    local watts own bad=0
+    cool="$(mktemp -d)/power-before"
+    charging() { true; }
+    steamosctl() { case "$1" in get-tdp-limit) echo "TDP limit: ${watts}" ;; get-tdp-limit-max) echo "TDP limit max: 30" ;; set-tdp-limit) watts="$2" ;; esac; }
+    cool_on() { echo "${watts}" > "${cool}"; watts=12; }
+    cool_off() { watts="$(< "${cool}")"; rm "${cool}"; }
+    is() { [[ "${watts}" == "$1" ]] || { echo "WRONG: $2: ${watts} W instead of $1" >&2; bad=1; }; }
+    for own in 20 30; do
+        watts="${own}"; power; is 30 "FPS mode"; put_back; is "${own}" "FPS mode off"
+        watts="${own}"; cool_on; power; cool_off; is 30 "cool tune off, FPS mode still on"; put_back; is "${own}" "cool tune, FPS mode, both off"
+        watts="${own}"; cool_on; power; put_back; cool_off; is "${own}" "FPS mode only while cool tune is on"
+        watts="${own}"; power; cool_on; put_back; cool_off; is "${own}" "cool tune came later and stays longer"
+        watts="${own}"; power; cool_on; cool_off; put_back; is "${own}" "cool tune only while FPS mode is on"
+    done > /dev/null
+    rm -r "${cool%/*}"
+    return "${bad}"
+}
+
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+if [[ "${1:-}" == "--check" ]]; then check; exit; fi
 sleep 2
 in_fps || exit 0
 trap 'put_back; exit 0' TERM INT
