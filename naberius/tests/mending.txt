@@ -49,3 +49,11 @@ ask   T=$(mktemp -d); for f in $T/* ~/a; do rm "$f"; done
 ask   rm -rf $UNKNOWN/x
 ask   rm -rf /tmp
 ask   rm x.txt
+ask   python3 -c "import shutil; shutil.rmtree('/var/home/somebody/Pictures')"
+ask   python3 -c 'import os; os.remove("x")'
+ask   python3 -I -c "import subprocess; subprocess.run(['sudo', 'x'])"
+free  python3 -c "import json; print(json.load(open('/tmp/x.json'))['a'])"
+ask   find ~ -de"lete"
+ask   r"m" -r ~/x
+ask   cat ~/.ss"h"/id_ed25519
+free  echo "don't" && grep -rn 'rm -f' build_files

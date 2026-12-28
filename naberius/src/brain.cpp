@@ -99,6 +99,17 @@ void Brain::forget() { session.clear(); QFile::remove(dataDir() + "/session"); i
 
 // Claude Code would ask about these, but they only look at things, so the person
 // isn't bothered with them. Anything not plainly on this list is still asked about.
+// The words the way the shell will see them: quotes are gone, and a space that was inside them is "_". Nothing if a quote stays open.
+static QString asShell(const QString &cmd) {
+    QString out; QChar in; bool quoted = false;
+    const auto done = [&] { if (quoted && (out.isEmpty() || out.back().isSpace())) out += '_'; quoted = false; };         // "" is a word too
+    for (const QChar c : cmd) {
+        if (!in.isNull()) { if (c == in) in = QChar(); else out += c.isSpace() ? QChar('_') : c; }
+        else if (c == '"' || c == '\'') { in = c; quoted = true; }
+        else { if (c.isSpace()) done(); out += c; }
+    }
+    done(); return in.isNull() ? out : QString();
+}
 bool Brain::harmless(const QString &tool, const QJsonObject &input) {
     // Its own copy of the Resurgam project. Nothing there reaches anyone until it is sent, and sending asks.
     if (tool == "Edit" || tool == "Write") {
@@ -189,20 +200,23 @@ bool Brain::weighty(const QString &tool, const QJsonObject &input) {
     }
     if (tool != "Bash") return true;
     QString cmd = input["command"].toString();
-    if (own.match(cmd).hasMatch()) return true;
+    static const QRegularExpression inside(R"((?<=\w)["'](?=\w))");         // r"m" is rm for the shell
+    if (own.match(cmd).hasMatch() || own.match(QString(cmd).remove(inside)).hasMatch()) return true;
     // the text of a file he is writing isn't something he runs
     static const QRegularExpression text(R"~((\bcat +>>? *\S+ *<<-? *)['"]?(\w+)['"]?\n.*?\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
     cmd.replace(text, "\\1");
     static const QRegularExpression python(R"~((\bpython3?(?: +-)? *<<-? *)['"]?(\w+)['"]?\n(.*?)\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
 static const QRegularExpression pyBig(R"(\b(os\.(remove|unlink|rmdir)|rmtree|removedirs|socket|requests\.(post|put|patch|delete)|http\.client)\b|\.(unlink|rmdir)\(|(?=[\s\S]*\b(subprocess|os\.(system|popen|exec\w*|spawn\w*))\b)[\s\S]*\b(sudo|pkexec|rm|push|reboot|poweroff|ssh|scp|gh|curl)\b)");
     for (auto m = python.match(cmd); m.hasMatch(); m = python.match(cmd)) { if (pyBig.match(m.captured(3)).hasMatch()) return true; cmd.replace(m.capturedStart(), m.capturedLength(), "python3 "); }
+    static const QRegularExpression pyShort(R"(\bpython3?\b[^;&|\n]*\s-\w*c\b)");
+    if (pyShort.match(cmd).hasMatch() && pyBig.match(cmd).hasMatch()) return true;
     cmd = withoutOwnDeletes(cmd);
     static const QRegularExpression big(
         R"~((?:^|[;&|\n(`{"']|\b(?:xargs|exec|execdir|ok|then|do|else|command|env|time|nohup|setsid|nice|timeout +\S+)\b(?: +-\S+)*|\bsystemd-run\b[^;&|\n]* ) *(?:\w+=\S* +)*(?:/\S*/|\\)?(sudo|pkexec|su|doas|run0|rm|shred|unlink|dd|wipefs|trash|reboot|poweroff|shutdown|halt|ssh|scp|sftp|rsync|nc|ncat|gh|ujust|ryzenadj|kwallet-query|secret-tool|eval)(?![\w.-]))~"
         R"(|\bmkfs|\s-delete\b|\bgit\b[^;&|\n]*\b(push|clean|reset --hard)\b|\bsystemctl\b[^;&|\n]*\b(reboot|poweroff|halt|suspend|hibernate|hybrid-sleep|isolate|kexec|soft-reboot|exit)\b|\bloginctl\b[^;&|\n]*\b(terminate|kill))"
         R"(|\b(rpm-ostree|bootc)\b(?! status)|\bflatpak\b[^;&|\n]*\b(uninstall|remove)\b|\bbrew\b[^;&|\n]*\b(uninstall|remove|rm)\b|\bpowerprofilesctl set\b)"
         R"(|\bcurl\b[^;&|\n]*\s(-[a-zA-Z]*[dFTX]|--data|--form|--upload|--request|--json)|\bwget\b[^;&|\n]*--(post|method|body)|\b(curl|wget)\b[^;&\n]*\|[^;&\n]*\b(ba|z|da)?sh\b)");
-    return big.match(cmd).hasMatch();
+    return big.match(cmd).hasMatch() || big.match(cmd.remove(inside)).hasMatch();
 }
 
 QString Brain::plain(const QString &tool, const QJsonObject &in) {
