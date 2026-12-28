@@ -54,6 +54,7 @@ want("asleep: he says so at once", told("said"), "The mother box is asleep. I'm 
 want("somebody waits for it", ask("status"), "waking")
 ask(); want("asked again, nothing starts twice", told("said"), "I'm still waking the mother box up. One moment.")
 ask("leave"); want("changed your mind", (first.wait(5) != 0, ask("status"), told("did")), (True, "asleep", ""))
+open(T + "/run/naberius-box-told", "w").close(); first = start(); time.sleep(1); want("Naberius said it already", (told("said"), ask("status")), ("", "waking")); ask("leave"); first.wait(5); os.remove(T + "/run/naberius-box-told")
 first = start("play", "Some", "Game"); time.sleep(.6); shut.listen(); want("it wakes up", (first.wait(10), told("did")), (0, "run --command=moonlight com.moonlight_stream.Moonlight stream 127.0.0.1 Some Game"))
 told("said"); open(T + "/gone", "w").close(); ask(); want("Moonlight is gone, and he says so", "isn't installed" in told("said"), True)
 open(T + "/alone", "w").close(); ask(); want("without Naberius it is a plain message", told("said").startswith("note: Moonlight isn't"), True)
@@ -61,13 +62,13 @@ open(T + "/alone", "w").close(); ask(); want("without Naberius it is a plain mes
 # What Naberius makes of it, with a pretend helper that says how things are
 os.makedirs(T + "/his/bin"); os.makedirs(T + "/his/tools"); shutil.copy(sys.argv[1], T + "/his/bin/naberius")
 for name in ("nab-cool", "nab-play", "nab-box"):
-    with open(f"{T}/his/tools/{name}", "w") as f: f.write(f'#!/bin/bash\ncase "$1" in status) [ -n "$IS" ] || sleep 9; echo "$IS" ;; go|leave) echo "$1" >> {T}/did ;; esac\n')
+    with open(f"{T}/his/tools/{name}", "w") as f: f.write(f'#!/bin/bash\ncase "$1" in status) [ -n "$IS" ] || sleep 9; echo "$IS" ;; go|leave) echo "$*" >> {T}/did ;; esac\n')
     os.chmod(f"{T}/his/tools/{name}", 0o755)
 told("did")
 def order(what, now):
     said = subprocess.run([T + "/his/bin/naberius", "--check-order", "box", what], env={**env, "IS": now}, capture_output=True, text=True, timeout=20).stdout.strip(); time.sleep(.3); return said, told("did")
 want("the look takes too long: he tries anyway", order("on", ""), ("Connecting to the mother box. That can take a moment.", "go"))
-want("asleep", order("on", "asleep"), ("The mother box is asleep. I'm waking it up. That can take a minute.", "go"))
+want("asleep", order("on", "asleep"), ("The mother box is asleep. I'm waking it up. That can take a minute.", "go told"))
 want("asked twice", order("on", "waking"), ("I'm still waking it up. That can take a minute.", ""))
 want("never mind", order("off", "waking"), ("Fine, I'm not waiting for it any more.", "leave"))
 want("only the window", order("on", "open"), ("Moonlight is open already. Pick your PC there, or close it and ask me again.", ""))

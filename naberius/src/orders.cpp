@@ -303,7 +303,7 @@ QString Orders::box(const QString &what) {
     if (what != "on") return QStringLiteral("on, off or status");
     if (now == "here") return QStringLiteral("You are already on the mother box.");
     if (now == "far") return QStringLiteral("I can't reach the mother box from here. It's off, asleep, or this Go isn't signed in to Tailscale.");
-    QProcess::startDetached(tool("nab-box"), {"go"});
+    QProcess::startDetached(tool("nab-box"), now == "asleep" ? QStringList{"go", "told"} : QStringList{"go"});
     if (now == "away") return QStringLiteral("Connecting to the mother box from afar. The picture is a bit lighter so it keeps up.");
     return now == "ready" ? QStringLiteral("Connecting to the mother box.") : QStringLiteral("The mother box is asleep. I'm waking it up. That can take a minute.");
 }

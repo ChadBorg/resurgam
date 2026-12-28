@@ -4,7 +4,7 @@
     nab-box          wakes the PC if it is asleep, waits for it, and shows it until you leave
     nab-box play G   the same, but straight into the game G
     nab-box games    the games it offers, one per line
-    nab-box go       the same, started the right way: through Steam in Game Mode
+    nab-box go       the same, started the right way: through Steam in Game Mode. "go told": you know already that the PC sleeps
     nab-box leave    closes it here. The PC keeps running
     nab-box status   here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
                      away (reachable, but you are not at home), asleep, far (not at home and not reachable) or unpaired
@@ -192,6 +192,10 @@ def show(app="Desktop"):
         tell("You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
         return 0
     begun = time.monotonic(); end, told = begun + WAIT, 0
+    try:
+        told = int(time.time() - os.stat(LOCK + "-told").st_mtime < 20)
+    except OSError:
+        pass
     while not (place := find(box))[0]:
         if not home(box):
             tell("I can't reach the mother box from here. It is off, asleep, or not signed in to Tailscale.")
@@ -222,7 +226,9 @@ def in_steam():
     return None
 
 
-def go():
+def go(told=False):
+    if told:                        # Steam passes nothing on to what it starts
+        open(LOCK + "-told", "w").close()
     game = in_steam() if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") else None
     if game and subprocess.run([f"{HERE}/nab-play", "--mend"]).returncode:
         tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
@@ -250,7 +256,7 @@ def main():
         print("\n".join(found or []))
         return 0 if found is not None else 1
     if what == "go":
-        return go()
+        return go(sys.argv[2:] == ["told"])
     if what == "leave":
         if not here() and (who := waiting()):
             os.kill(who, signal.SIGTERM)
