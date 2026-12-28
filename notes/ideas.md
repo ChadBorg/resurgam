@@ -15,3 +15,12 @@ Chosen on 2026-12-27. All nine were built in commit 70b34b3. Tested on the Go wi
 | 9 | Storage cleaner | Find leftover game files and old downloads, show what's safe to delete | Built in Resurgam Tools. Lists the biggest Steam games. Does not look for leftover files of removed games |
 
 Not wanted: sending files from the PC over Wi-Fi. He is doing boot animations and looks himself.
+
+# Second round (2026-12-27)
+
+| Idea | Status |
+| - | - |
+| Cool-tune: find the lowest power that keeps the same frame rate, for each game | Approved. Not started |
+| Desktop helper: a small bat that takes orders, looks at the screen when asked, and runs on Claude. Desktop only, never in Game Mode, rarely pops up | Approved. Three looks drawn, waiting for his pick |
+
+Dropped: changing boot animation, one-tap looks, TV mode.

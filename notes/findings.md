@@ -86,7 +86,7 @@ Connections {
 ## 9. Undo check skipped the first start after an update
 
 - **Cause:** it looked for `boot_counter`, which greenboot sets only once a check has failed. The first start after an update has `greenboot_next_deployment_id` instead.
-- **Fix:** pushed to `main` in `d1fe901`. Four pretend cases pass. A real update has not proven it yet.
+- **Fix:** pushed to `main` in `d1fe901`. Four pretend cases pass. It also ran on a real update (build 9): the check ran, passed and cleared up after itself. A real broken update is still untested.
 
 ## 10. Wallpaper Engine scenes
 
@@ -94,3 +94,13 @@ Connections {
 - **Problem:** it drew at 5120x3200, four times the pixels of the screen. The add-on seems to apply the desktop scale twice (guess, from the sizes in its log).
 - **Measured, with Steam also open:** 24.7 W and 68°C as it came, 15.6 W and 62°C with "Render resolution" at 50%, which gives exactly 2560x1600. It looks the same.
 - **Suggested fix:** set 50% on the Go's screen. Report the double scaling to the add-on's maker.
+
+## 11. Animation Changer crashes on Decky 4.0.0
+
+- **What he saw:** "An error occurred while rendering this content" when opening the add-on's page.
+- **Error:** `Cannot destructure property 'TabCount' of 'deckyFrontendLib.findModule(...)' as it is undefined`. Known: https://github.com/TheLogicMaster/SDH-AnimationChanger/issues/99, no fixed version yet (1.3.2 is the newest).
+- **Cause:** Steam's December update moved its style names. The old lookup finds nothing. Decky 4's `findClassModule` finds them.
+- **Fixed on this Go:** `~/homebrew/plugins/SDH-AnimationChanger/dist/index.js` tries both lookups and can't crash if neither works. Card spacing changed too, because names were cut off. The page opens and lists 9,096 animations. The original is in `~/.local/state/claude-go/animation-changer-1.3.2-index.js`. Updating or reinstalling the add-on removes this fix.
+- **Second problem:** the add-on writes `deck_startup.webm`, but on this Go Steam plays `steam_os_startup.webm`. That name and `bigpicture_startup.webm` are now links to `deck_startup.webm`. Steam can read a video through them. Links into `/usr` do not work, because Steam can't see the real `/usr`.
+- **Not tested:** a real start with a picked animation.
+- **Suggested for the image:** make the two links when the add-on is installed.
