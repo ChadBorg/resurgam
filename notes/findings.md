@@ -102,7 +102,7 @@ Connections {
 - **Cause:** Steam's December update moved its style names. The old lookup finds nothing. Decky 4's `findClassModule` finds them.
 - **Fixed on this Go:** `~/homebrew/plugins/SDH-AnimationChanger/dist/index.js` tries both lookups and can't crash if neither works. Card spacing changed too, because names were cut off. The page opens and lists 9,096 animations. The original is in `~/.local/state/claude-go/animation-changer-1.3.2-index.js`. Updating or reinstalling the add-on removes this fix.
 - **Second problem:** the add-on writes `deck_startup.webm`, but on this Go Steam plays `steam_os_startup.webm`. That name and `bigpicture_startup.webm` are now links to `deck_startup.webm`. Steam can read a video through them. Links into `/usr` do not work, because Steam can't see the real `/usr`.
-- **Not tested:** a real start with a picked animation.
+- **Tested 2026-12-28, going from the desktop to Game Mode, twice:** the picked animation plays from start to end on the TV (filmed). Not filmed: a full restart. Steam has no animation for the way back to the desktop.
 - **Suggested for the image:** make the two links when the add-on is installed.
 
 ## Live wallpaper keeps the graphics chip half busy
@@ -119,5 +119,20 @@ Connections {
 - **What the logs say:** `Hades II.log`: `Detected controller vid/pid that appears to be from Steam Input`, `Possibly unsupported controller (ESteamInputType: 15)`, `Couldn't identify GamePad with (vid = 28de, pid = 12fe)`. Steam's `virtualgamepadinfo.txt` says `PID=0x12fe`, `type=unknown`.
 - **Cause:** with both arms on, InputPlumber 0.86.1 (`deck-uhid`) shows the Go as `28de:12fe`, "Legion Go Controller". A real Steam Deck is `28de:1205`. The game doesn't know the newer number and gives up. Other games that ask Steam for the controller type may do the same (a guess).
 - **Ruled out:** the raw Lenovo controller is hidden correctly. Games only see Steam's virtual pad.
-- **To try, not tested:** the `deck` type instead of `deck-uhid`, if it still shows itself as `28de:1205`. For this game only, the launch option `env -u SteamVirtualGamepadInfo -u SteamVirtualGamepadInfo_Proton %command%`.
+- **Fixed on this Go:** the `deck` type instead of `deck-uhid` (`28de:1205`). The log says `Steam Input controller identified (GamePadModel: 3)`, and the menu follows the controller.
+- **Why it came back at first:** OpenGamepadUI sets the type to `deck-uhid` each time a game starts. In `~/.local/share/opengamepadui/settings.cfg`, `[input]` `gamepad_profile_target="deck"` changes that. Checked in a new Game Mode session with a new game start: it stays `deck`.
+- **Suggested for the image:** ship that setting. First check sleep and wake with `deck`, not tested yet.
 
+## 13. Big "Wallpaper Engine" letters when the desktop starts
+
+- **What the owner saw:** a jarring flash of the words "Wallpaper Engine" and of our symbol, going from Game Mode to the desktop.
+- **Filmed:** black, the seal for about 1.5 s, the letters across the whole screen for 1.7 s, then the wallpaper.
+- **Cause:** the add-on's drawing part fills its picture with its own name until the first real frame. The seal is the desktop's loading screen.
+- **Fix, in the image since `d680d13`:** a still of the same wallpaper from last time covers the letters and fades into the moving one. It is kept in `~/.cache/resurgam-wallpaper-<id>-<size>.png`. The loading screen is plain black. Filmed again: black, wallpaper, taskbar.
+- **To remove from this Go once it runs that build,** or it hides later fixes: `~/.local/share/plasma/wallpapers/com.github.captsilver.wallpaperEngineKde`, `~/.local/share/plasma/look-and-feel/org.resurgam.calmtest` and `~/.config/ksplashrc`.
+
+## 14. PC games on the Go (Apollo on the PC, Moonlight on the Go)
+
+- **Works:** 2560x1600 at 120 FPS and 80 Mbit/s over 6 GHz Wi-Fi, HEVC decoded by the graphics chip. No lost pictures in two short tests of a still desktop. Average delay 1 ms in one and 20 ms in the other. Not tested yet: a game, and the controller.
+- **Apollo 0.4.6 bug:** changing its login saves true/false values as text, and it then crashes at every start. Taking the quotes off in `sunshine_state.json` fixes it.
+- **Pairing:** after one failed code Apollo also drops the next one, though its page says "Success". New devices may only look until launching and input are allowed on its PIN page.
