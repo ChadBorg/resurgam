@@ -75,7 +75,7 @@ Not wanted: Heartbeat (the game reacting to danger through rumble and lights; mi
 
 | Idea | Status |
 | - | - |
-| Naberius as a part of Resurgam | In the image since `6bdeba3`, asleep until set up from the app menu. His source is `naberius/` on `main`. **Not tested:** the finished image on the Go. After the switch, run `naberius/install.sh remove`, or the copy in the home folder hides the built-in one |
+| Naberius as a part of Resurgam | In the image since `6bdeba3`, asleep until set up from the app menu. His source is `naberius/` on `main`. Installed on the Go on 2026-12-28 and works; the copy in the home folder is gone |
 | Show him once: he watches the user do something and does it again as often as told | On `main` since `4ea5ba5` (`nab-show`). "Watch me", do it, press Y1 three times, answer "How many times?" with a number, a goal or "all night". **Not tested:** in Game Mode with a real game and real presses |
 | Aim that fits his hand (FPS mode) | "Interesting", not picked yet |
 
@@ -89,3 +89,11 @@ Not picked: Conjure a game.
 - The voice chain in a hidden Game Mode, with pretend presses.
 
 **Found on the way:** gamescope tells every program about every screenshot. He took somebody else's for his own and was one picture behind from then on. Fixed in `spirit.py`, which Possession uses too.
+
+# Eighth and ninth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| Sharper picture (FSR 4) | On `main` since `8d7bdfe` (`nab-sharp`). "Sharper", "sharper off". Tested on the Go in the Industria 2 demo, through the tool and through Naberius. **Not tested:** by voice, and in the user's own games |
+
+Offered, not picked: same aim in every shooter, "How did I die?", race yourself, weekly reel, Naberius as player two, Hollow Knight shuffled, rebuilt console classics, iPhone as second screen, mods by voice, translating game text, other stores in the library, Naberius on the desktop's windows.

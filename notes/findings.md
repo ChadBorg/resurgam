@@ -159,3 +159,12 @@ Connections {
 **State:** `Long_Life` is on. Naberius switches it by voice ("charge to full", "protect the battery").
 
 **For the image (suggestion):** an entry for the Go in `steamos-manager`'s device files won't do, since they write a percentage. A switch in the quick menu would have to set `charge_types`.
+
+## FSR 4 on the Legion Go (2026-12-28)
+
+- **What works:** Proton Experimental has AMD's FSR 4.1.1 in it (`contrib/amdxcffx64.dll`). `FSR4_UPGRADE=1` puts it in the place of a game's FSR 3.1 or newer, DirectX 12 only.
+- **The trap:** Proton's log then says "Replaced FSR3 with FSR4!", but on the Go's chip (`0x15bf`) AMD's part goes back to FSR 3 without a word. Only AMD's own label shows it: `env "MLSR-WATERMARK=1" %command%`.
+- **Fix, tested:** `DXVK_CONFIG=dxgi.customDeviceId=7480` tells the game it runs on a Radeon RX 7600, which is of the same family. The label then says `FSR4-I8 UPSCALE 4.1.1`.
+- **Measured** in the Industria 2 demo, 1920x1080, one spot in the game, 8 s each, one run each: FSR 3 Performance 54.3 FPS, FSR 4 Performance 48.5, FSR 3 Quality 38.9. While turning, FSR 3 Performance has jagged edges, FSR 4 Performance doesn't and looks about like FSR 3 Quality.
+- **Not covered:** games with only NVIDIA's DLSS. OptiScaler could do those, and has a lighter model for chips like this one. It puts files into the game's folder.
+- **Could break:** if Valve or AMD change the check, it falls back to FSR 3 silently. `nab sharp label` shows which one runs.
