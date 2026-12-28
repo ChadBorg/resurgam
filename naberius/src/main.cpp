@@ -155,6 +155,15 @@ static int checkVoice(int argc, char **argv, const QByteArray &folder) {
     voice.listen(); return app.exec();
 }
 
+// What he says when Claude answers like the pretend one in this home folder.
+static int checkClaude(int argc, char **argv) {
+    QCoreApplication app(argc, argv); Brain brain;
+    auto say = [&](const QString &s) { std::printf("%s\n", qPrintable(s)); app.quit(); };
+    QObject::connect(&brain, &Brain::finished, &app, [&](bool ok, const QString &why) { say(ok ? QStringLiteral("answered") : why); }, Qt::QueuedConnection);
+    QTimer::singleShot(5000, &app, [&] { say("stuck"); });
+    brain.ask("Hello"); return app.exec();
+}
+
 // He is part of every Resurgam, but does nothing until somebody sets him up: he needs Claude, and something to hear with.
 static bool settledIn() { return Brain::there() && !Voice::model().isEmpty(); }
 
@@ -166,6 +175,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
     if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
     if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
+    if (argc > 1 && QByteArray(argv[1]) == "--check-claude") return checkClaude(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
     app.setOrganizationName("resurgam"); app.setOrganizationDomain("resurgam.org");
@@ -178,8 +188,10 @@ int main(int argc, char **argv) {
     host.recording = r > 0; host.growTest = a.contains("--grow"); host.gateTest = a.contains("--gate"); host.spellTest = host.growTest || host.gateTest || !host.armsTest.isEmpty() || a.contains("--spell"); host.demo = host.spellTest || a.contains("--demo");
     const bool gaming = a.contains("--game"), test = host.recording || host.demo;
     if (!test && (gaming || a.contains("--at-login")) && !settledIn()) return 0;
-    if (!test && !gaming && !Brain::there()) {              // clicked for the first time
-        QProcess::startDetached("konsole", {"-e", QFileInfo(Cool::program()).path() + "/nab-setup"}); return 0;
+    // Clicked for the first time, or after a setup that broke off. Without his ears one can still type to him.
+    if (!test && !gaming && (!Brain::there() || (a.size() == 1 && !Voice::there()))) {
+        QProcess::startDetached("konsole", {"-e", QFileInfo(Cool::program()).path() + "/nab-setup"});
+        if (!Brain::there()) return 0;
     }
     if (!test) {
         QDBusConnection bus = QDBusConnection::sessionBus();

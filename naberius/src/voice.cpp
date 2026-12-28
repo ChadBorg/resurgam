@@ -13,7 +13,6 @@ QString Voice::program() {
     const QString p = QStandardPaths::findExecutable("whisper-cli");
     return p.isEmpty() ? QStandardPaths::findExecutable("whisper-cli", {"/home/linuxbrew/.linuxbrew/bin"}) : p;
 }
-bool Voice::ready() const { return !model().isEmpty() && !program().isEmpty(); }
 
 Voice::Voice(QObject *parent) : QObject(parent) {
     connect(&mic, &QProcess::readyReadStandardOutput, this, [this] { feed(mic.readAllStandardOutput()); });

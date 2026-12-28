@@ -1,0 +1,75 @@
+"""Setting up can always be finished. With a pretend home, a pretend Claude and a pretend terminal."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+bat, bad = os.path.abspath(sys.argv[1]), 0
+TOOLS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools")
+
+
+def want(name, got, right):
+    global bad
+    if got != right:
+        bad = 1; print(f"WRONG: {name}: {got!r} instead of {right!r}")
+
+
+class Home:
+    def __init__(self, *there):
+        self.t = tempfile.TemporaryDirectory(); self.at = self.t.name
+        for d in (".local/bin", "bin", "run"):
+            os.makedirs(f"{self.at}/{d}", mode=0o700)
+        self.env = {"HOME": self.at, "PATH": f"{self.at}/bin:/usr/bin:/bin", "XDG_RUNTIME_DIR": self.at + "/run", "QT_QPA_PLATFORM": "offscreen", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nowhere"}
+        self.program("bin/konsole", 'echo "$*" >> "$HOME/opened"')
+        if "claude" in there:
+            self.claude("Hello.")
+        if "ears" in there:
+            self.program("bin/whisper-cli", "true"); os.makedirs(f"{self.at}/.local/share/naberius/voice")
+            with open(f"{self.at}/.local/share/naberius/voice/small.en.bin", "w") as f:
+                f.write("x")
+
+    def program(self, name, does):
+        with open(f"{self.at}/{name}", "w") as f:
+            f.write("#!/bin/bash\n" + does + "\n")
+        os.chmod(f"{self.at}/{name}", 0o755)
+
+    def claude(self, answer, wrong=False, first=None, signed_in=True):
+        """Answers this to everything. Signing in works, and is written down."""
+        lines = [first] if first else []
+        lines.append({"type": "result", "subtype": "success", "is_error": wrong, "result": answer, "session_id": "1"})
+        out = "\n".join(map(json.dumps, lines))
+        self.program(".local/bin/claude", f'''case "$1 $2" in "auth status") exit {0 if signed_in else 1} ;; "auth login") echo in >> "$HOME/signed-in"; exit ;; esac
+read -r _; cat <<'X'
+{out}
+X
+cat > /dev/null''')
+
+    def ask(self):
+        return subprocess.run([bat, "--check-claude"], env=self.env, capture_output=True, text=True, timeout=20).stdout.strip()
+
+    def click(self):
+        try:
+            os.remove(self.at + "/opened")
+        except OSError:
+            pass
+        subprocess.run([bat], env=self.env, capture_output=True, timeout=20)          # without a bus he ends by himself
+        for _ in range(20):
+            if os.path.exists(self.at + "/opened"):
+                return "setup" if "nab-setup" in open(self.at + "/opened").read() else "?"
+            subprocess.run(["sleep", ".05"])
+        return "nothing"
+
+    def setup(self):
+        self.program("bin/setsid", "true"); self.program("bin/sleep", "true"); self.program("bin/brew", "exit 1"); self.program("bin/curl", "exit 1")
+        r = subprocess.run([TOOLS + "/nab-setup"], env=self.env, input="\n\n", capture_output=True, text=True, timeout=20)
+        return r.returncode, os.path.exists(self.at + "/signed-in")
+
+
+want("clicked for the first time", Home().click(), "setup")
+want("the setup broke off after Claude", Home("claude").click(), "setup")
+h = Home("claude", "ears")
+want("all there", (h.click(), h.ask(), h.setup()), ("nothing", "answered", (0, False)))
+h.claude("Overloaded", wrong=True)
+want("something else", (h.ask(), h.click()), ("Something went wrong on Claude's side. Try asking again.", "nothing"))
+sys.exit(bad)

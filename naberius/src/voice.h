@@ -17,7 +17,8 @@ public:
     Q_INVOKABLE void finish();      // done talking: turn it into text
     Q_INVOKABLE void cancel();
     static QString model();                             // what he understands speech with, once it is downloaded
-    Q_INVOKABLE bool ready() const;
+    static bool there() { return !model().isEmpty() && !program().isEmpty(); }          // whether he can hear
+    Q_INVOKABLE bool ready() const { return there(); }
     void feed(const QByteArray &pcm);
 signals:
     void listeningChanged(); void levelChanged();
