@@ -133,6 +133,16 @@ static int checkOffline(int argc, char **argv) {
     return 0;
 }
 
+// What comes of listening when only the programs in this folder can be started, so never with the real microphone.
+static int checkVoice(int argc, char **argv, const QByteArray &folder) {
+    qputenv("PATH", folder); qputenv("XDG_RUNTIME_DIR", folder); QCoreApplication app(argc, argv); Voice voice;
+    auto say = [&](const QString &s) { std::printf("%s%s\n", qPrintable(s), voice.isListening() ? ", still listening" : ""); app.quit(); };
+    QObject::connect(&voice, &Voice::heard, &app, [&](const QString &s) { say("heard " + s); }, Qt::QueuedConnection);
+    QObject::connect(&voice, &Voice::nothing, &app, [&] { say("nothing"); }, Qt::QueuedConnection);
+    QTimer::singleShot(5000, &app, [&] { say("stuck"); });
+    voice.listen(); return app.exec();
+}
+
 // He is part of every Resurgam, but does nothing until somebody sets him up: he needs Claude, and something to hear with.
 static bool settledIn() { return Brain::there() && !Voice::model().isEmpty(); }
 
@@ -142,6 +152,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-orders") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).trimmed(); std::printf("%-14s %s\n", qPrintable(Orders::meant(l)), qPrintable(l)); } return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-rules") return checkRules(argc > 2 && QByteArray(argv[2]) == "mending");
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
+    if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
     app.setOrganizationName("resurgam"); app.setOrganizationDomain("resurgam.org");

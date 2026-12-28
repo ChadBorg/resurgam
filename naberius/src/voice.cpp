@@ -17,6 +17,13 @@ bool Voice::ready() const { return !model().isEmpty() && !program().isEmpty(); }
 
 Voice::Voice(QObject *parent) : QObject(parent) {
     connect(&mic, &QProcess::readyReadStandardOutput, this, [this] { feed(mic.readAllStandardOutput()); });
+    // The time limits below are counted in sound. When none comes any more, listening has to end here.
+    const auto silent = [this] { if (listening) { cancel(); emit nothing(); } };
+    connect(&mic, &QProcess::finished, this, silent);
+    connect(&mic, &QProcess::errorOccurred, this, silent);
+    connect(&whisper, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) { QFile::remove(wavPath()); emit nothing(); }
+    });
     connect(&whisper, &QProcess::finished, this, [this] {
         QFile::remove(wavPath());
         QString t = QString::fromUtf8(whisper.readAllStandardOutput());
