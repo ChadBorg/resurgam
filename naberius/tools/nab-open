@@ -12,7 +12,10 @@ home = os.path.expanduser("~")
 folders = {plain(d): os.path.join(home, d) for d in os.listdir(home) if os.path.isdir(os.path.join(home, d)) and not d.startswith(".")}
 
 def run(*cmd):
-    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+    """A unit of its own, for as long as anything in it runs. Started from here it would share his memory limit, and be the first to go when memory runs out."""
+    screen = [f"--setenv={n}" for n in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE") if n in os.environ]
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", "-p", "ExitType=cgroup", "-p", "StandardOutput=null", "-p", "StandardError=null", *screen, "--", *cmd],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=15)
 
 if not want:
     sys.exit("Say what to open.")
@@ -41,7 +44,7 @@ if not best:
 if not best:
     sys.exit(f"Nothing called '{want}' is installed.")
 kind, name, what = best
-if kind == "app": what.launch([], None)
+if kind == "app": run("gio", "launch", what.get_filename())
 elif kind == "game": run("steam", f"steam://rungameid/{what}")
 else: run("xdg-open", what)
 print(f"Opened {name} ({kind}).")
