@@ -42,6 +42,18 @@ Tested in a practice gamescope window on the desktop, over Hollow Knight picture
 - Frame rate of a spinning cube, same copy paused and running, 5 runs each: 2756 and 2735 FPS. That is within the spread between runs. Waiting uses 0.4% of one processor core. In his first seconds after starting it was about 2% lower.
 - **Not tested:** the real Game Mode, a real game, his voice over game sound, and handheld or FPS mode with the controllers off.
 
+## Taking the arms off
+
+He wants the Go to act like a Switch: both controllers off means one Xbox controller, which also fits the grip connector he ordered (due 2026-12-29).
+
+- **How the Go says it:** the USB number is 6182 with both on, 6184 with one off, 6185 in FPS mode, and 6182 again with both off. So the number is not enough.
+- **Which arm:** in the `04 3c 74` report on USB interface 2, byte 12 is the left arm and byte 13 the right one. 2 means on the Go, 3 means on its own, and 1 shows for a second while it comes off. Bytes 6 and 8 look like the charging state (a guess).
+- **What Naberius does:** with both off and FPS mode not on, he asks InputPlumber for `xbox-elite`, which keeps the back buttons. With one back on, or FPS mode, he asks for the old type again.
+- **Only the system may read that report.** A small listener does it, started by hand with his password and gone after a restart. For good it needs a system service in the image (`tools/arms-reader.py` in the Naberius folder is the draft).
+- **Tested for real on 2026-12-27:** both off gave an Xbox Elite controller about 2 seconds after the second arm came off, Steam recognised it, and presses arrived. Both back on returned to `deck-uhid`.
+- **Not tested:** in a game, a real Y1 hold on it, FPS mode with this version, and whether the arms count as off while charging in the grip.
+- The wing and Cerberus animations wait for the art, see `art/README.md`.
+
 ## Fixing mode
 
 He picked the seal lying flat under the bat, like a summoning circle (the other choice was the seal in front of him).
