@@ -149,6 +149,8 @@ board = plug(top, "event3", LETTERS)
 other = plug(top, "event4", PADS, vendor="045e", bus="0005", where="devices/virtual/misc/uhid/x")
 steams = plug(top, "event5", PADS, vendor="28de", where="devices/virtual/input/input9")     # the same pad once more, for the game
 deck = plug(top, "event6", MOUSE, (0, 1), vendor="28de")
+plug(top, "event7", PADS, vendor="28de", where="devices/platform/vhci_hcd.0/usb7")       # the Go's own controller, as the system shows it while Steam doesn't hold it
+real = plug(top, "event8", PADS, vendor="28de")                            # a real one from Valve
 down, held = {"event3"}, []
 
 
@@ -161,7 +163,7 @@ def ioctl(fd, what, arg):
 
 f.fcntl.ioctl, real_ioctl = ioctl, f.fcntl.ioctl
 p = f.Pad(); p.listen()
-assert sorted(p.beside.fds.values()) == ["event2", "event3", "event4"] and held == [("event2", 1)], f"{p.beside.fds} {held}"
+assert sorted(p.beside.fds.values()) == ["event2", "event3", "event4", "event8"] and held == [("event2", 1)], f"{p.beside.fds} {held}"
 down.clear(); p.listen(); p.listen()
 assert held == [("event2", 1), ("event3", 1)], f"a key that was down: {held}"
 

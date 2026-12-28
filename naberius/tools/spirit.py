@@ -219,7 +219,8 @@ class Beside:
                 with open(f"{INPUT}/{e}/device/id/bustype") as f:
                     plugged = f.read().strip() in ("0003", "0005")      # the volume buttons sit on a built-in keyboard
                 loose = plugged and not ours and (keys(272) and moves(0) or keys(30) and keys(28))
-                if keys(304) or loose:                          # an A button, a mouse button, or letters
+                its = ours and "/vhci_hcd" in os.path.realpath(f"{INPUT}/{e}")         # the Go's own controller itself. His own presses come out of it
+                if keys(304) and not its or loose:              # an A button, a mouse button, or letters
                     fd = self.seen[e] = os.open(f"{DEVICES}/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
                     self.fds[fd] = e
                     if loose:
