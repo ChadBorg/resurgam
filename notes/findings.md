@@ -75,6 +75,7 @@ Connections {
 - **Ruled out:** gamescope logs "Display is real internal" and "rotating" for the TV, but the picture is not rotated.
 - **2026-12-28, black TV on the desktop:** it ran at 4K 120 Hz for hours, then went black after four quick switches between the desktop and Game Mode. The Go kept drawing and the port said "on", so the signal was lost on the way (cause not proven). A replug brought the picture back.
 - **After that replug the TV offered less:** at most 340 MHz, 4K at 30 Hz, or 60 with reduced colour. No 4K 120. Colours looked muted. That fits the TV's "Input Signal Plus" being off for this port (likely, not proven). It was also switched to "PC" around then.
+- **Two cords tried:** the TV offered the same short list over both, so the cord is not what limits it now. Samsung owners report that this setting turns itself off when a device is reconnected.
 - **Not tested:** a game's shape on the TV, and desktop to Game Mode with the TV connected, which hangs for others: https://github.com/ublue-os/bazzite/issues/2497
 
 ## 8. "Switch to desktop" goes back to Game Mode after the time zone changes

@@ -126,7 +126,7 @@ After 2 minutes without being called he is taken away, about 11 seconds, on the 
 
 - A solid black block rises behind him and becomes two carved stone doors with the tree of life on them. The doors open on a white void with an eye.
 - Arms come out of the gap, take hold of him and rip the skin off his skull. He gets angry and bites back, they tear his wings off, and he is pulled in.
-- A big claw, part wolf and part crow, reaches out. Tentacles wrap the hand and arm, one tears a finger off, and they drag it in. The doors slam, the tree burns red, and everything melts away.
+- A big claw, part wolf and part crow, reaches out and holds on to the edge of the door. Tentacles wrap the hand and arm, one tears a finger off its hold, the others scrape three claw marks into the stone, and the hand falls back into the dark. The doors slam, the tree burns red, and everything melts away.
 - Calling him during it saves him. He tears loose, his skin closes and the wings string themselves back on. Tested before and after the wings are torn.
 - While he is away the button, the shortcut and the voice work as before. Holding Y1 builds him up from bone, and letting go early makes him vanish again.
 - Cerberus has his own version, about 14 seconds: they tear one head off with the spine, the other two bite back, he braces against the doors with his hands and his coat is ripped open. Then both hands come back out and hold the doors, the doors break his fingers, and his arms are dragged in. Called back in time, the head is hauled back on.
