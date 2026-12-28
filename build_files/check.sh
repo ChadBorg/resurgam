@@ -31,6 +31,7 @@ for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-
 done
 "${ROOT}/usr/libexec/resurgam/quick-resume" || fail "quick-resume does not run"
 "${ROOT}/usr/libexec/resurgam/fps-mode" --check || fail "FPS mode doesn't give the power limit back"
+"${ROOT}/usr/libexec/resurgam/what-went-wrong" --check || fail "crash reports would hold private details"
 "${ROOT}/usr/libexec/resurgam/arms" --check || fail "arms reads the controller wrongly"
 "${ROOT}/usr/libexec/resurgam/clean-colors" --check || fail "clean-colors does not run"
 

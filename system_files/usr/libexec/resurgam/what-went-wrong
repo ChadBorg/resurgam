@@ -3,6 +3,7 @@
 #   what-went-wrong now      the last 15 minutes
 #   what-went-wrong crash    same, but only if a program worth knowing about just crashed
 #   what-went-wrong start    the end of the last session, but only if it ended suddenly
+#   what-went-wrong --check  nothing private stays in a report (made-up lines, writes nothing)
 set -uo pipefail
 umask 077
 
@@ -17,8 +18,9 @@ private() {
     wifi="$(nmcli -t -g NAME connection show 2>/dev/null | grep -vxE 'lo|' | sed 's/[][\.*^$/|]/\\&/g' | paste -sd'|')"
     sed -E \
         -e "s/${USER}/[user]/gI" \
-        -e 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/[address]/gI' \
+        -e 's/[0-9a-f]{2}([:_])([0-9a-f]{2}\1){4}[0-9a-f]{2}/[address]/gI' \
         -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/[address]/g' \
+        -e 's/\b([23][0-9a-f]{3}|f[c-f][0-9a-f]{2})(:[0-9a-f]{1,4})*::([0-9a-f]{1,4}(:[0-9a-f]{1,4})*)?/[address]/gI' \
         -e 's/\b([0-9a-f]{1,4}:){3,7}[0-9a-f]{0,4}\b/[address]/gI' \
         -e 's/[[:alnum:]._+-]+@[[:alnum:]-]+\.[[:alnum:].]+/[email]/g' \
         -e 's/(serial( ?number)?["=: ]+)[^ ,"]+/\1[hidden]/gI' \
@@ -53,6 +55,27 @@ report() {
     echo "${file}"
 }
 
+# What must go stands as {this}, everything else has to stay as it is.
+check() {
+    local USER=somebody line left bad=0
+    nmcli() { echo HomeNet; }
+    while IFS= read -r line; do
+        left="$(tr -d '{}' <<< "${line}" | private | sed -E 's/\[(address|user|network|email|hidden)\]/{}/g')"
+        [[ "${left}" == "$(sed -E 's/\{[^}]*\}/{}/g' <<< "${line}")" ]] || { echo "WRONG: ${line} became ${left}"; bad=1; }
+    done <<'LINES'
+bluetoothd: /org/bluez/hci0/dev_{AA_BB_CC_11_22_33}/fd0: fd(41) ready
+wireplumber: bluez_output.{aa_bb_cc_11_22_33}.1 went away
+kernel: from {10.1.2.3} {aa:bb:cc:dd:ee:ff}
+NetworkManager: address {2001:db8::1f2e}, router {fe80::1}, {2001:db8:1:2::5}
+NetworkManager: address {2001:db8:1:2:3:4:5:6}
+usb: SerialNumber: {ABC123}
+NetworkManager: {HomeNet} for {somebody} and {other.name@example.com}
+2026-12-28T10:20:30+01:00 kernel: amdgpu 0000:c4:00.0: ring gfx timeout
+report-2026-12-28_10-20-30.txt QObject::connect Face::add 3d::add std::bad_alloc 12:34:56
+LINES
+    return "${bad}"
+}
+
 ended_suddenly() {
     journalctl -b -1 -n 1 --no-pager >/dev/null 2>&1 || return 1
     ! journalctl -b -1 -n 1500 --no-pager -o cat 2>/dev/null |
@@ -61,6 +84,7 @@ ended_suddenly() {
 
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 case "${1:-now}" in
+    --check) check ;;
     now) report "Asked for" --since "-15min" ;;
     crash)
         sleep 3
