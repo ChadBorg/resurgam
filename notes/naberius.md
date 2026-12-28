@@ -25,6 +25,23 @@ He picked Y1 (left controller, back, upper), held for five seconds, because a qu
 - Works by reading along with the virtual Steam Deck controller (28DE:12FE). Nothing is taken away from Steam. On the desktop Steam also makes Y1 the Shift key, which is harmless.
 - Tested with presses sent through InputPlumber. **Not tested:** the real button, FPS mode, controllers taken off, and starting straight into the desktop, where the virtual controller may be a different kind.
 
+## During a game (Game Mode)
+
+He asked for a small bat symbol with a face that stays out of the way and mouths the answer in a little bubble.
+
+- Hold **Y1** for 5 seconds, then speak. The emblem builds up at the right edge the same way the big bat does. With nothing to say there is no window at all.
+- He gets one picture of the game from the moment of the call, and the game's name. He answers in 45 words or fewer, without spoilers, and searches the web when unsure.
+- He can only answer, search, and set volume or brightness. Anything else is refused during a game.
+- Runs as the user service `naberius-game`, started and stopped with `gamescope-session-plus@ogui-steam` (or `@steam`). It draws on gamescope's own overlay layer, next to the performance overlay.
+- On the desktop Y1 is still ignored while a game runs.
+
+Tested in a practice gamescope window on the desktop, over Hollow Knight pictures, with a pretend Y1 press and a computer voice as the microphone:
+
+- Service start, 5-second hold, listening, picture, spoken question, right answer in the bubble: passed.
+- Typed questions took about 5 seconds without a web search and about 13 with one. That was before removing a step that cost about 2 seconds; not timed again.
+- Frame rate of a spinning cube, same copy paused and running, 5 runs each: 2756 and 2735 FPS. That is within the spread between runs. Waiting uses 0.4% of one processor core. In his first seconds after starting it was about 2% lower.
+- **Not tested:** the real Game Mode, a real game, his voice over game sound, and handheld or FPS mode with the controllers off.
+
 ## Fixing mode
 
 He picked the seal lying flat under the bat, like a summoning circle (the other choice was the seal in front of him).
