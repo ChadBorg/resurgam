@@ -281,9 +281,15 @@ QString Orders::box(const QString &what) {
     QProcess p; p.start(tool("nab-box"), {"status"}); p.waitForFinished(4500);
     const QString now = QString::fromLatin1(p.readAllStandardOutput()).trimmed();
     if (now == "unpaired") return QStringLiteral("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.");
+    if (now.isEmpty() && what == "on") { QProcess::startDetached(tool("nab-box"), {"go"}); return QStringLiteral("Connecting to the mother box. That can take a moment."); }        // it says itself what is wrong
     if (now.isEmpty()) return QStringLiteral("I couldn't look for the mother box. Ask me on the desktop to look into it.");
+    if (now == "waking") {
+        if (what == "off") QProcess::startDetached(tool("nab-box"), {"leave"});
+        return what == "off" ? QStringLiteral("Fine, I'm not waiting for it any more.") : what == "on" ? QStringLiteral("I'm still waking it up. That can take a minute.") : QStringLiteral("The mother box is waking up.");
+    }
+    if (now == "open" && what != "off") return what == "on" ? QStringLiteral("Moonlight is open already. Pick your PC there, or close it and ask me again.") : QStringLiteral("Moonlight is open.");
     if (what == "status") return now == "here" ? QStringLiteral("You are on the mother box.") : now == "ready" ? QStringLiteral("The mother box is awake.") : now == "away" ? QStringLiteral("The mother box is awake, and I can reach it from here.") : now == "far" ? QStringLiteral("I can't reach the mother box from here. It's off or asleep.") : QStringLiteral("The mother box is asleep.");
-    if (what == "off") { if (now != "here") return QStringLiteral("We aren't connected to the mother box."); QProcess::startDetached(tool("nab-box"), {"leave"}); return QStringLiteral("Leaving the mother box. It keeps running."); }
+    if (what == "off") { if (now != "here" && now != "open") return QStringLiteral("We aren't connected to the mother box."); QProcess::startDetached(tool("nab-box"), {"leave"}); return QStringLiteral("Leaving the mother box. It keeps running."); }
     if (what != "on") return QStringLiteral("on, off or status");
     if (now == "here") return QStringLiteral("You are already on the mother box.");
     if (now == "far") return QStringLiteral("I can't reach the mother box from here. It's off, asleep, or this Go isn't signed in to Tailscale.");
