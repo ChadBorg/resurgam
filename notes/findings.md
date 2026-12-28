@@ -141,3 +141,19 @@ Connections {
 - **Works:** 2560x1600 at 120 FPS and 80 Mbit/s over 6 GHz Wi-Fi, HEVC decoded by the graphics chip. No lost pictures in two short tests of a still desktop. Average delay 1 ms in one and 20 ms in the other. Not tested yet: a game, and the controller.
 - **Apollo 0.4.6 bug:** changing its login saves true/false values as text, and it then crashes at every start. Taking the quotes off in `sunshine_state.json` fixes it.
 - **Pairing:** after one failed code Apollo also drops the next one, though its page says "Success". New devices may only look until launching and input are allowed on its PIN page.
+
+## Battery limit: only full or 80%, and above 80 it uses the battery while plugged in (2026-12-28)
+
+**What he wanted:** charging that stops at 90%, with a switch or slider in Decky, to spare the battery.
+
+**What the Go offers:** `charge_types` with `Standard` and `Long_Life` (driver `lenovo-wmi-other`), nothing in between. `charge_behaviour` has only `auto` and `force-discharge`, no way to stop charging. UPower can switch it without a password (`EnableChargeThreshold` on `battery_BATT`) and remembers it. Steam's own charge limit doesn't show, because `steamos-manager` has no entry for the Go.
+
+**Measured, plugged in:**
+- `Long_Life` at 99%: after 5 seconds the Go ran from the battery at 15 to 40 W, although the charger was connected, and kept doing so down to 90%.
+- `Standard` at 90%: charging started again within 5 seconds.
+
+**So** a 90% limit made by switching between the two would use and refill the battery all the time while plugged in. My estimate is a full cycle in about 4 hours of play. That wears it more than it spares it. He agreed to 80% in that case.
+
+**State:** `Long_Life` is on. Naberius switches it by voice ("charge to full", "protect the battery").
+
+**For the image (suggestion):** an entry for the Go in `steamos-manager`'s device files won't do, since they write a percentage. A switch in the quick menu would have to set `charge_types`.

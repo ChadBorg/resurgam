@@ -59,3 +59,14 @@ Not wanted: saves that follow him, achievements for old games, achievement hunte
 | Naberius talks back | Not wanted |
 
 Not wanted: HDR on the TV.
+
+# Sixth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| Possession: Naberius takes the controller and plays, his eyes burning in the small Game Mode icon | Built (`nab-possess` in Naberius). "Possess", "take over and …", "beat this for me". Touching anything ends it. Runs on Claude Opus, about 3 s a move. Never in games with other people or anti-cheat, nor over the stream. **Not tested:** real button presses in Game Mode with a real game |
+| Battery limit he can choose, wanted at 90% | The Go only knows full or 80%, see findings. 80% is on since 2026-12-28, switched by voice ("charge to full", "protect the battery") |
+
+How Possession was tested, without touching his games: a small turn-based fight (won, using weaknesses, shield and potions), a point-and-click safe (opened twice), a maze in a 3D shooter (found the goal in 75 s) and the first level of Freedoom (6 minutes alive, 5 enemies, not finished). Moves that follow what he sees: 22 of 24 turns and cursor moves right on target, the misses are first moves in a new game. Taking the controller back: 5,600 of his own presses, none taken for the user's; all 16 buttons and both sticks noticed. Stopping time: Hollow Knight stood still and went on five times.
+
+Not wanted: Heartbeat (the game reacting to danger through rumble and lights; might cause trouble in some games), Rise Again (rewind), The Crypt, Pacts.
