@@ -34,12 +34,12 @@ class Home:
             f.write("#!/bin/bash\n" + does + "\n")
         os.chmod(f"{self.at}/{name}", 0o755)
 
-    def claude(self, answer, wrong=False, first=None, signed_in=True):
-        """Answers this to everything. Signing in works, and is written down."""
+    def claude(self, answer, wrong=False, first=None, signed_in=True, login=True):
+        """Answers this to everything. Signing in is written down."""
         lines = [first] if first else []
         lines.append({"type": "result", "subtype": "success", "is_error": wrong, "result": answer, "session_id": "1"})
         out = "\n".join(map(json.dumps, lines))
-        self.program(".local/bin/claude", f'''case "$1 $2" in "auth status") exit {0 if signed_in else 1} ;; "auth login") echo in >> "$HOME/signed-in"; exit ;; esac
+        self.program(".local/bin/claude", f'''case "$1 $2" in "auth status") exit {0 if signed_in else 1} ;; "auth login") {'echo in >> "$HOME/signed-in"; exit' if login else 'exit 1'} ;; esac
 read -r _; cat <<'X'
 {out}
 X
@@ -78,6 +78,10 @@ for words in ("Not logged in · Please run /login", "Failed to authenticate: OAu
     want("which signs in, also when Claude thinks it is still signed in", h.setup(), (0, True))
     os.remove(h.at + "/signed-in")
     want("then all is well again", h.click(), "nothing")
+h.claude("Hello.", signed_in=False, login=False)
+want("the sign-in fails, and the click opens the setup again as promised", (h.setup(), h.click()), ((1, False), "setup"))
+h.claude("Hello.", signed_in=False)
+want("until it works", (h.setup(), h.click()), ((0, True), "nothing"))
 h.claude("Overloaded", wrong=True)
 want("something else", (h.ask(), h.click()), ("Something went wrong on Claude's side. Try asking again.", "nothing"))
 h.claude("Not logged in", wrong=True); h.ask(); h.claude("Hello.")
