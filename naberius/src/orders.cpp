@@ -105,8 +105,9 @@ QString Orders::meant(const QString &words) {
     if (handsOver(words)) return QStringLiteral("possess on");
     static const QRegularExpression full(R"(\bcharge\b.*\b(full|fully|all the way|(a )?hundred|100)\b|\b(full|fully) charge\b|\bbattery (limit|protection|protector|cap)\b.*\boff\b|\b(turn|switch) off (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop (protecting|limiting) (the |my )?battery\b)", i),
         spare(R"(\bcharge\b.*\b(80|eighty)\b|\b(protect|limit|cap) (the |my )?(battery|charge|charging)\b|\bbattery (limit|protection|protector|cap)( mode)?( back)?( on)?\W*$|\b(turn|switch) on (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop charging at\b)", i),
-        asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i);
-    if (words.split(' ', Qt::SkipEmptyParts).size() <= 12 && !asks.match(words).hasMatch()) {
+        asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i), dont(R"(\b(don\W?t|do not|never)\b)", i);
+    const bool no = dont.match(words).hasMatch();       // "don't turn off clips" is nothing to do
+    if (words.split(' ', Qt::SkipEmptyParts).size() <= 12 && !no && !asks.match(words).hasMatch()) {
         if (full.match(words).hasMatch()) return QStringLiteral("battery off");
         if (spare.match(words).hasMatch()) return QStringLiteral("battery on");
     }
@@ -125,7 +126,7 @@ QString Orders::meant(const QString &words) {
         sharp(R"(\b(make|get|want|need)\b (me )?((it|this|that|the|my|a)( (game|picture|image|screen|graphics))? )?(look )?sharper( picture| image| graphics)?( please)?\W*$|^\W*(even )?sharper( picture| image| mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?sharper( picture| image| mode)?( on| off)?\b|\bfsr[ -]*(4|four)\b)", i),
         always(R"(\b(clips|clipping|recording)\b)", i), turn(R"(\b(turn|switch|start|stop|enable|disable)\b)", i),
         off(R"(\b(stop|off|end|quit|cancel|disable|no more|undo|out)\b)", i), on(R"(\b(on|start|enable|back)\b)", i);
-    if (words.split(' ', Qt::SkipEmptyParts).size() > 12) return {};
+    if (words.split(' ', Qt::SkipEmptyParts).size() > 12 || (no && !clips.match(words).hasMatch())) return {};
     if (const QString c = Cool::meant(words); !c.isEmpty()) return "cool " + c;
     if (const QString f = Cool::fastMeant(words); !f.isEmpty()) return "fast " + f;
     if (const QString s = Cool::steadyMeant(words); !s.isEmpty()) return "steady " + s;

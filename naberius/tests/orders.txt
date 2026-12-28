@@ -211,3 +211,12 @@ clip 60|clip the last minute
 clip 90|save the last one and a half minutes please
 clip 900|clip the last thirty minutes
 clip 60|clip that second boss fight
+|don't charge to full
+|please do not charge the battery all the way
+|don't turn off clips
+|never turn off the battery limit
+|don't turn off the stick lights
+|don't make it smoother
+|don't connect to the mother box
+|do not start cool tune
+clip 60|clip that, I don't want to lose it
