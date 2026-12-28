@@ -65,9 +65,32 @@ Connections {
 | 8 | Desktop to Game Mode and back worked once, no loop. The helper kept running |
 | 2, 4, 5, 6, 7 | Not done |
 
-## 7. TV over HDMI (tested 2026-12-27 on a 4K Samsung through his dock)
+## 7. TV over HDMI (tested 2026-12-27 on a 4K Samsung through his USB-C dock)
 
-- **What he saw before:** connecting to the TV often failed, with the shape going wrong.
-- **This time:** worked. Game Mode moved to the TV by itself at 4K 60 with HDR, upright and full screen. After a one second dropout it came back by itself. Game Mode to desktop with the TV connected worked, and so did TV only on the desktop (4K 120).
+- **What he saw:** Steam came up on the TV, then the TV lost it: "Check Device Power", "No Signal", "Mode Not Supported".
+- **Cause:** 4K at 60 Hz is more than this dock or cable carries reliably. It connects, then drops about 2 seconds later. The TV's own "Mode Not Supported" screen came up at 4K 60. Which of the two is weak, the dock or the cable, is not known.
+- **Fix on this Go:** Game Mode uses 2560x1440 at 60 Hz for this TV, set in `~/.config/gamescope/modes.cfg`. One real unplug and replug passed, with no second dropout. This is a setting for his TV, so it does not belong in the image.
+- **Did not work:** restarting the TV signal 4 seconds after it reconnects. Dropped.
+- **Still there:** the TV asks "Setup" or "Later" at every plug-in. That is the TV's own question. The Go has no HDMI-CEC through this dock, so the TV can't recognise it (guess).
 - **Ruled out:** gamescope logs "Display is real internal" and "rotating" for the TV, but the picture is not rotated.
-- **Not tested:** a game on the TV (the games display was still 2560x1600 while Steam's was 1920x1080), unplugging, and desktop to Game Mode with the TV connected, which hangs for others: https://github.com/ublue-os/bazzite/issues/2497
+- **Not tested:** a game's shape on the TV, and desktop to Game Mode with the TV connected, which hangs for others: https://github.com/ublue-os/bazzite/issues/2497
+
+## 8. "Switch to desktop" goes back to Game Mode after the time zone changes
+
+- **What he saw:** switching to the desktop restarted Steam instead.
+- **Logs:** `steamos-manager` wrote "Setting temporary session to plasma.desktop", but `sddm` started `gamescope-session-plus` again. The two switches earlier the same day worked. The only change was the time zone, from UTC-3 to UTC-5, while `sddm` was running.
+- **Cause:** `sddm` 0.21.0 remembers its config file times in local time. After the clock moves back, new files look older than the remembered time, so it doesn't read them. It lasts until the clock catches up or the Go restarts. The clock change in autumn should cause it too, for an hour (guess).
+- **Fixed upstream:** sddm commit `633c1bf`, 2026-10-20, issue 2226. Fedora 45 ships 0.21.0-16 without it.
+- **Suggested fix:** wait for Fedora. Until then, restart after changing the time zone.
+
+## 9. Undo check skipped the first start after an update
+
+- **Cause:** it looked for `boot_counter`, which greenboot sets only once a check has failed. The first start after an update has `greenboot_next_deployment_id` instead.
+- **Fix:** pushed to `main` in `d1fe901`. Four pretend cases pass. A real update has not proven it yet.
+
+## 10. Wallpaper Engine scenes
+
+- **Tested:** one scene (2609314607, 4K) on a hidden 2560x1600 desktop at 200% scale. It moves, looks right and did not crash.
+- **Problem:** it drew at 5120x3200, four times the pixels of the screen. The add-on seems to apply the desktop scale twice (guess, from the sizes in its log).
+- **Measured, with Steam also open:** 24.7 W and 68°C as it came, 15.6 W and 62°C with "Render resolution" at 50%, which gives exactly 2560x1600. It looks the same.
+- **Suggested fix:** set 50% on the Go's screen. Report the double scaling to the add-on's maker.
