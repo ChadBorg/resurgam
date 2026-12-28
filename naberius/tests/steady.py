@@ -1,4 +1,5 @@
 """Steady beat with a pretend gamescope: that it lets go of the game quickly, on every screen it held, and doesn't forget when that fails."""
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
@@ -73,10 +74,15 @@ def talk(s):
                 frames, flags = struct.unpack("<II", body); put(f"limit-{0 if flags & 1 else 1}", frames)
 
 
+def listen(s):
+    with contextlib.suppress(OSError):      # hung up in the middle of an answer
+        talk(s)
+
+
 def serve():
     while True:
         s, _ = door.accept()
-        threading.Thread(target=lambda s=s: talk(s), daemon=True).start()
+        threading.Thread(target=listen, args=(s,), daemon=True).start()
 
 
 door = socket.socket(socket.AF_UNIX); door.bind(T + "/gamescope-0"); door.listen()

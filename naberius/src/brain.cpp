@@ -111,19 +111,25 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input) {
     static const QRegularExpression web(R"(^nab web https?://[A-Za-z0-9.-]+(/[A-Za-z0-9@._/-]{0,60})?$)");
     if (web.match(cmd).hasMatch()) return true;
     // private places, and anything that writes, substitutes or hides another command
-    static const QRegularExpression secret(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|/gh/|secret|token|passw|credential|cookie|login|shadow|environ|\.env|\.var/app|history|key)", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression secret(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|/gh/|secret|token|passw|credential|cookie|login|shadow|environ|\.env|\.var/app|history|key|(^|[\s/])\.[^/\s]*[*?[])", QRegularExpression::CaseInsensitiveOption);
     if (secret.match(cmd).hasMatch()) return false;
     cmd.remove(QRegularExpression(R"(\s2>\s?/dev/null|\s2>&1)"));
     static const QRegularExpression risky(R"([`$><\\\n\r(){}&])");
     if (risky.match(QString(cmd).replace("&&", ";")).hasMatch()) return false;
+    cmd = asShell(cmd); if (cmd.isEmpty() || secret.match(cmd).hasMatch()) return false;
+    // What can write or start something: only these options and names. Named the other way round, there is always one more way to write a bad one.
+    #define ONLY(options) "^(?:(?:" options "|(?!-)\\S+)(?:\\s+|$))*$"
+    #define ORIGIN "(?: origin(?: (?!-)[\\w./-]+)*)?$"
     static const QHash<QString, QString> looks{       // command -> what may follow it ("" means anything)
         {"ps", ""}, {"cat", ""}, {"ls", ""}, {"head", ""}, {"tail", ""}, {"grep", ""}, {"wc", ""}, {"df", ""}, {"du", ""}, {"free", ""}, {"uptime", ""},
-        {"cut", ""}, {"tr", ""}, {"uniq", "^[^/]*$"}, {"sort", "^(?!.*(-o|--output|--compress)).*$"}, {"stat", ""}, {"file", "^(?!.*-C).*$"}, {"which", ""}, {"sensors", "^(?!.*-s).*$"}, {"lsblk", ""}, {"uname", ""},
+        {"cut", ""}, {"tr", ""}, {"uniq", "^(?:(?:-[cdDiuz]+|-[fsw] ?\\d+|--(?:count|repeated|unique|ignore-case))(?:\\s+|$))*(?:(?!-)\\S+)?$"},
+        {"sort", ONLY("-[bdfghiMnRrVcCmsuz]+|-[bdfghiMnRrVsuz]*[kt] ?\\S+|--(?:(?:reverse|(?:general-|human-)?numeric-sort|version-sort|month-sort|unique|stable|ignore-case)|(?:key|field-separator)[= ]\\S+)")},
+        {"stat", ""}, {"file", ONLY("-[bhikLNnr]+|--(?:brief|mime|mime-type|mime-encoding|dereference)")}, {"which", ""}, {"sensors", "^(?!.*-s).*$"}, {"lsblk", ""}, {"uname", ""},
         {"lspci", ""}, {"lsusb", ""}, {"echo", ""}, {"pwd", ""}, {"nproc", ""}, {"pgrep", ""}, {"date", "^(?!.*(-s|--set)).*$"}, {"upower", "^(-i \\S+|-e|-d|--dump|--enumerate)$"},
         {"systemctl", "^(--user )?(--no-pager )?(status|is-active|is-enabled|is-failed|list-units|list-timers|--failed|show)\\b"},
-        {"journalctl", "^(?!.*(vacuum|rotate|flush|sync|cursor-file|update-catalog|setup)).*$"},
-        {"flatpak", "^(list|info|search|remote-ls|history)\\b"}, {"rpm", "^-q[ailfs]*\\b"}, {"rpm-ostree", "^status\\b"}, {"wpctl", "^(status|get-volume|inspect)\\b"},
-        {"git", "^-C \\S*/naberius/resurgam (status\\b|diff\\b|log\\b|show\\b|fetch\\b|pull --ff-only\\b|ls-files\\b|rev-parse\\b|blame\\b|grep\\b(?!.* (-\\w*O|--open))|branch( -a| -r| -v| --show-current)?$)(?!.*(--output|--ext-diff|--upload-pack|--textconv)).*$"}, {"bash", "^-n [^ ;]+$"},
+        {"journalctl", "^(?!.*--(vac|rot|flu|syn|cursor-f|upd|set)).*$"},
+        {"flatpak", "^(list|info|search|remote-ls|history)\\b"}, {"rpm", "(?=-q)" ONLY("-[qailfscdR]+|--(?:last|changelog|requires|provides|whatrequires|whatprovides|info|list|scripts)")}, {"rpm-ostree", "^status\\b"}, {"wpctl", "^(status|get-volume|inspect)\\b"},
+        {"git", "^-C \\S*/naberius/resurgam (status\\b|diff\\b|log\\b|show\\b|fetch(?: (?:-[qpv]|--quiet|--prune|--tags|--all|--dry-run))*" ORIGIN "|pull --ff-only(?: -q| --quiet)*" ORIGIN "|ls-files\\b|rev-parse\\b|blame\\b|grep\\b(?!.* (-\\w*O|--op))|branch( -a| -r| -v| --show-current)?$)(?!.*--(ou|ext|up|textc)).*$"}, {"bash", "^-n [^ ;]+$"},
         {"sed", "^-n '?[0-9]+(,[0-9]+)?p'? [^ ;]+$"}, {"diff", ""}, {"true", "^$"}, {"kscreen-doctor", "^-[oj]$"}, {"bluetoothctl", "^(devices|show|info)\\b"}, {"find", "^(?!.*-(exec|ok|delete|fprint|fls|execdir)).*$"}};
     // "cd into the project, then git ..." is the same as pointing git at it
     static const QRegularExpression into(R"(^cd (\S*/naberius/resurgam)/? && )");

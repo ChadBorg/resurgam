@@ -45,3 +45,31 @@ ask   cd /var/home/somebody/.local/share/naberius/resurgam && git branch -D main
 ask   cd /var/home/somebody/.local/share/naberius/resurgam && git commit -am x
 ask   sed -i 's/a/b/' x
 ask   sed -n '1w /tmp/x' y
+ask   sort -uo ~/.bashrc x
+ask   sort -S 1k --comp=/tmp/comp.sh many
+ask   sort --out"put"=x y
+ask   sort -k "" -o x y
+ask   sort -t " " -o x y
+free  du -a ~/Games | sort -k 1,1 -rn | head -n 5
+free  sort -t: -k2 --unique "my list.txt"
+ask   uniq a .bashrc
+free  sort names.txt | uniq -c | sort -rn
+ask   file --compile -m x
+free  file -b --mime-type ~/x.mp4
+ask   rpm -qa --pipe "touch made-by-rpm"
+ask   rpm -q bash --pipe "rm -rf Documents"
+free  rpm -qa --last | head -n 5; rpm -q inputplumber mesa-libGL; rpm -qf /usr/bin/gamescope
+ask   find ~ -de"lete"
+ask   find ~ -name x -ex'ec' rm x +
+ask   cat ~/.ss"h"/id_ed25519
+ask   cat ~/.ss*/id*
+free  ls ~/.config/*.conf
+ask   cat "open
+ask   journalctl --cursor-f=.bashrc
+free  journalctl -b --since "10 min ago" --system
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam fetch --upload-pac=/tmp/up.sh origin
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam fetch ext::x
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam pull --ff-only --upload-pa=/tmp/x origin
+free  git -C /var/home/somebody/.local/share/naberius/resurgam fetch -q origin main && git -C /var/home/somebody/.local/share/naberius/resurgam pull --ff-only
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam log --outp=/x
+free  git -C /var/home/somebody/.local/share/naberius/resurgam log --oneline --unified=1
