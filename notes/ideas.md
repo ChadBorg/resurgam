@@ -48,3 +48,14 @@ Dropped: stick rings that fill from the bottom like a bottle. The rings only tak
 | Play on the PC from outside the house | Tailscale switched on for this Go (`systemctl enable --now tailscaled`, his user as operator, `--accept-dns=false`) and signed in on 2026-12-28. "Connect to the mother box" finds the PC through it when away and asks for 1920x1200 at 60 FPS, 15 Mbps. From home, Moonlight answered over the private link. **Not tested:** a real stream from another network. The PC no longer sleeps by itself on mains, with his OK |
 
 Not wanted: saves that follow him, achievements for old games, achievement hunter, TV control, Discord, music, room lights.
+
+# Fifth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| One library: the PC's games in the Go's Steam library, "play <game>" by voice | Built for the 5 games Apollo offers, with artwork, on a shelf called Mother Box. Asked for by name it starts here if installed here, otherwise from the PC. **Not tested:** a real stream of one of them. 20 more Steam games are installed on the PC but not in Apollo |
+| Twice the frames ("make this smoother") | Built. `ujust get-lsfg install` put lsfg-vk 2.1.0 in the home folder, and Lossless Scaling is installed from his library in the version `lsfg-vk`. Worked in Hollow Knight on the desktop, including 2x to 3x while it ran. It only switches on at a game's start. Measured cost at 1920x1200: 2.8 to 5.7 ms a frame. **Not tested:** Game Mode, how it feels, emulators from Flatpak |
+| Set a new game up on its first start | Approved, not built yet |
+| Naberius talks back | Explained, waiting for his decision |
+
+Not wanted: HDR on the TV.
