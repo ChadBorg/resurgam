@@ -45,6 +45,6 @@ Dropped: stick rings that fill from the bottom like a bottle. The rings only tak
 | "Will it run?": judges a game before buying | Built. Uses Valve's tests, players' reports, needs and price, and a web search for anti-cheat. Answers checked for two games |
 | His phone (an iPhone 17) | Clips open on the phone through a code on the screen, no app needed. The code was read by a program, not yet by the phone. Texts and calls need Bluetooth pairing (Apple's notification service for accessories): not started |
 | Three quick presses of Y1: only the emblem, already listening | Built for Game Mode and the desktop. Passed nine ways of pressing a pretend button. **Not tested on the real button** |
-| Play on the PC from outside the house | Asked about. Tailscale is in the image already but switched off. Not set up |
+| Play on the PC from outside the house | Tailscale switched on for this Go (`systemctl enable --now tailscaled`, his user as operator, `--accept-dns=false`) and signed in on 2026-12-28. "Connect to the mother box" finds the PC through it when away and asks for 1920x1200 at 60 FPS, 15 Mbps. From home, Moonlight answered over the private link. **Not tested:** a real stream from another network. The PC sleeps after 15 minutes, which stops it from working from work |
 
 Not wanted: saves that follow him, achievements for old games, achievement hunter, TV control, Discord, music, room lights.
