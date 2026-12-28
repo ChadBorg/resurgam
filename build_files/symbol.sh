@@ -23,11 +23,11 @@ for size in 16 22 24 32 36 48 96 256; do
     put "icon-${size}.png" "${icons}/${size}x${size}/bazzite-logo-icon.png"
 done
 
-# Desktop loading screen.
+# Going to the desktop: plain black until it is there, so no symbol flashes by.
 for look in vapor vgui; do
-    images="${ROOT}/usr/share/plasma/look-and-feel/com.valve.${look}.desktop/contents/splash/images"
-    [[ -d "${images}" ]] || continue
-    gzip -9nc "${art}/full.svg" > "${images}/bazzite_logo.svgz"
+    splash="${ROOT}/usr/share/plasma/look-and-feel/com.valve.${look}.desktop/contents/splash"
+    [[ -d "${splash}" ]] || continue
+    install -Dm644 "${art}/calm-start.qml" "${splash}/Splash.qml"
 done
 
 if command -v gtk-update-icon-cache > /dev/null; then

@@ -22,3 +22,10 @@ dnf5 -y --setopt=install_weak_deps=False install "wallpaper-engine-kde-plugin-qt
     echo "::warning::The wallpaper add-on no longer fits this Bazzite version and was left out."
 
 rm -f "${REPO}"
+
+# No flash of the add-on's name while the wallpaper loads.
+ADDON="${ROOT:-}/usr/share/plasma/wallpapers/com.github.captsilver.wallpaperEngineKde"
+if [[ -d "${ADDON}" ]]; then
+    "$(dirname "$(readlink -f "$0")")/wallpaper-start.py" "${ADDON}" ||
+        echo "::warning::The wallpaper add-on changed, so its name flashes by again when the desktop starts."
+fi
