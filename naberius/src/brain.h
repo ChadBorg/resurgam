@@ -21,7 +21,7 @@ public:
     Q_INVOKABLE void answer(const QString &id, bool yes);
     Q_INVOKABLE void stop();
     Q_INVOKABLE void forget();              // start a fresh conversation next time
-    static bool harmless(const QString &tool, const QJsonObject &input);
+    static bool harmless(const QString &tool, const QJsonObject &input, bool mending = false);     // in a repair he may look everywhere
     static bool weighty(const QString &tool, const QJsonObject &input);      // asked about even while mending
 signals:
     void busyChanged(); void mendedChanged();

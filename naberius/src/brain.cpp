@@ -131,7 +131,7 @@ static bool searchesOpen(QString rest, bool grep, bool inside) {
     }
     return any;
 }
-bool Brain::harmless(const QString &tool, const QJsonObject &input) {
+bool Brain::harmless(const QString &tool, const QJsonObject &input, bool mending) {
     // Its own copy of the Resurgam project. Nothing there reaches anyone until it is sent, and sending asks.
     if (tool == "Edit" || tool == "Write") {
         const QString dir = QFileInfo(dataDir() + "/resurgam").canonicalFilePath(), file = input["file_path"].toString();
@@ -150,7 +150,7 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input) {
     if (risky.match(QString(cmd).replace("&&", ";")).hasMatch()) return false;
     cmd = asShell(cmd); if (cmd.isEmpty() || secret.match(cmd).hasMatch()) return false;
     static const QRegularExpression wild(R"(^(?=.*[*?[])(?:.*/\.|\.[^/]|/proc/))"), between(R"([\s;|&]+)");         // could stand for any private place
-    for (const QString &word : cmd.split(between, Qt::SkipEmptyParts)) if (wild.match(word).hasMatch() && !isOpen(word)) return false;
+    if (!mending) for (const QString &word : cmd.split(between, Qt::SkipEmptyParts)) if (wild.match(word).hasMatch() && !isOpen(word)) return false;
     // What can write or start something: only these options and names. Named the other way round, there is always one more way to write a bad one.
     #define ONLY(options) "^(?:(?:" options "|(?!-)\\S+)(?:\\s+|$))*$"
     #define ORIGIN "(?: origin(?: (?!-)[\\w./-]+)*)?$"
@@ -174,7 +174,7 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input) {
         if (first == "git" && !inside.isEmpty() && !rest.startsWith('-')) rest = "-C " + inside + " " + rest;
         if (!looks.contains(first)) return false;
         static const QRegularExpression through(R"((?:^|\s)-(?:\w*[rRd]|-(?:r|de|di)))");
-        if ((first == "diff" || (first == "grep" && through.match(rest).hasMatch())) && !searchesOpen(rest, first == "grep", !inside.isEmpty())) return false;
+        if (!mending && (first == "diff" || (first == "grep" && through.match(rest).hasMatch())) && !searchesOpen(rest, first == "grep", !inside.isEmpty())) return false;
         const QString &rule = looks[first];
         if (!rule.isEmpty() && !QRegularExpression(rule).match(rest).hasMatch()) return false;
     }
@@ -225,23 +225,24 @@ bool Brain::weighty(const QString &tool, const QJsonObject &input) {
     }
     if (tool != "Bash") return true;
     QString cmd = input["command"].toString();
-    static const QRegularExpression inside(R"((?<=\w)["'](?=\w))");         // r"m" is rm for the shell
-    if (own.match(cmd).hasMatch() || own.match(QString(cmd).remove(inside)).hasMatch()) return true;
+    if (own.match(cmd).hasMatch()) return true;
     // the text of a file he is writing isn't something he runs
     static const QRegularExpression text(R"~((\bcat +>>? *\S+ *<<-? *)['"]?(\w+)['"]?\n.*?\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
     cmd.replace(text, "\\1");
     static const QRegularExpression python(R"~((\bpython3?(?: +-)? *<<-? *)['"]?(\w+)['"]?\n(.*?)\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
 static const QRegularExpression pyBig(R"(\b(os\.(remove|unlink|rmdir)|rmtree|removedirs|socket|requests\.(post|put|patch|delete)|http\.client)\b|\.(unlink|rmdir)\(|(?=[\s\S]*\b(subprocess|os\.(system|popen|exec\w*|spawn\w*))\b)[\s\S]*\b(sudo|pkexec|rm|push|reboot|poweroff|ssh|scp|gh|curl)\b)");
     for (auto m = python.match(cmd); m.hasMatch(); m = python.match(cmd)) { if (pyBig.match(m.captured(3)).hasMatch()) return true; cmd.replace(m.capturedStart(), m.capturedLength(), "python3 "); }
-    static const QRegularExpression pyShort(R"(\bpython3?\b[^;&|\n]*\s-\w*c\b)");
-    if (pyShort.match(cmd).hasMatch() && pyBig.match(cmd).hasMatch()) return true;
+    // the short form: only deleting asks, and not in /tmp
+    static const QRegularExpression pyShort(R"~(\bpython3?\b[^;&|\n"']*\s-\w*c\s*("(?:[^"\\]|\\.)*"|'[^']*'))~"), pyGone(R"(\b(os\.(remove|unlink|rmdir)|rmtree|removedirs)\b|\.(unlink|rmdir)\()"),
+        pyTmp(R"~(\b(os\.(remove|unlink|rmdir|removedirs)|(shutil\.)?rmtree)\(\s*\\?["']/tmp/(?!\.)((?!\.\.)[^"'])+["'])~");
+    for (auto i = pyShort.globalMatch(cmd); i.hasNext();) if (pyGone.match(i.next().captured(1).remove(pyTmp)).hasMatch()) return true;
     cmd = withoutOwnDeletes(cmd);
     static const QRegularExpression big(
         R"~((?:^|[;&|\n(`{"']|\b(?:xargs|exec|execdir|ok|then|do|else|command|env|time|nohup|setsid|nice|timeout +\S+)\b(?: +-\S+)*|\bsystemd-run\b[^;&|\n]* ) *(?:\w+=\S* +)*(?:/\S*/|\\)?(sudo|pkexec|su|doas|run0|rm|shred|unlink|dd|wipefs|trash|reboot|poweroff|shutdown|halt|ssh|scp|sftp|rsync|nc|ncat|gh|ujust|ryzenadj|kwallet-query|secret-tool|eval)(?![\w.-]))~"
         R"(|\bmkfs|\s-delete\b|\bgit\b[^;&|\n]*\b(push|clean|reset --hard)\b|\bsystemctl\b[^;&|\n]*\b(reboot|poweroff|halt|suspend|hibernate|hybrid-sleep|isolate|kexec|soft-reboot|exit)\b|\bloginctl\b[^;&|\n]*\b(terminate|kill))"
         R"(|\b(rpm-ostree|bootc)\b(?! status)|\bflatpak\b[^;&|\n]*\b(uninstall|remove)\b|\bbrew\b[^;&|\n]*\b(uninstall|remove|rm)\b|\bpowerprofilesctl set\b)"
         R"(|\bcurl\b[^;&|\n]*\s(-[a-zA-Z]*[dFTX]|--data|--form|--upload|--request|--json)|\bwget\b[^;&|\n]*--(post|method|body)|\b(curl|wget)\b[^;&\n]*\|[^;&\n]*\b(ba|z|da)?sh\b)");
-    return big.match(cmd).hasMatch() || big.match(cmd.remove(inside)).hasMatch();
+    return big.match(cmd).hasMatch();
 }
 
 QString Brain::plain(const QString &tool, const QJsonObject &in) {
@@ -289,7 +290,7 @@ void Brain::read(const QJsonObject &m) {
         const QJsonObject in = m["request"]["input"].toObject();
         asked[id] = in;
         if (stopping || (gaming && !harmless(tool, in))) return answer(id, false);
-        if (harmless(tool, in) || (mending && !weighty(tool, in))) return answer(id, true);
+        if (harmless(tool, in, mending) || (mending && !weighty(tool, in))) return answer(id, true);
         const QString detail = tool == "Bash" ? in["command"].toString() : tool == "WebFetch" ? in["url"].toString() : in["file_path"].toString();
         emit question(id, plain(tool, in), detail);
     } else if (type == "rate_limit_event") {

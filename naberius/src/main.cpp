@@ -117,7 +117,7 @@ private:
 // Which commands run without a question. One per line on standard input.
 static int checkRules(bool mending) {
     QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1;
-    for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).chopped(b.endsWith('\n')); std::printf("%s  %s\n", (Brain::harmless("Bash", {{"command", l}}) || (mending && !Brain::weighty("Bash", {{"command", l}}))) ? "free" : "ask ", qPrintable(l)); }
+    for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).chopped(b.endsWith('\n')); std::printf("%s  %s\n", (Brain::harmless("Bash", {{"command", l}}, mending) || (mending && !Brain::weighty("Bash", {{"command", l}}))) ? "free" : "ask ", qPrintable(l)); }
     return 0;
 }
 

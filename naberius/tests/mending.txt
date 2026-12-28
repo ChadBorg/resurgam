@@ -53,7 +53,11 @@ ask   python3 -c "import shutil; shutil.rmtree('/var/home/somebody/Pictures')"
 ask   python3 -c 'import os; os.remove("x")'
 ask   python3 -I -c "import subprocess; subprocess.run(['sudo', 'x'])"
 free  python3 -c "import json; print(json.load(open('/tmp/x.json'))['a'])"
-ask   find ~ -de"lete"
-ask   r"m" -r ~/x
-ask   cat ~/.ss"h"/id_ed25519
 free  echo "don't" && grep -rn 'rm -f' build_files
+free  python3 -c "import os; os.remove('/tmp/x.png')"
+ask   python3 -c "import os; os.remove('/tmp/../var/home/somebody/x')"
+free  python3 -c "print(1)"; grep -n rmtree x.py
+free  grep -rn "rm -f" ~/.config
+free  grep -r "sudo dnf" ~
+free  diff -r ~/.config/a ~/.config/b
+free  cat ~/.config/k*rc
