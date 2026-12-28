@@ -64,3 +64,10 @@ Connections {
 | 3 | Mode switch works: detected as 17ef:6185 (mouse and keyboard), and he says it works. Not tested in a game |
 | 8 | Desktop to Game Mode and back worked once, no loop. The helper kept running |
 | 2, 4, 5, 6, 7 | Not done |
+
+## 7. TV over HDMI (tested 2026-12-27 on a 4K Samsung through his dock)
+
+- **What he saw before:** connecting to the TV often failed, with the shape going wrong.
+- **This time:** worked. Game Mode moved to the TV by itself at 4K 60 with HDR, upright and full screen. After a one second dropout it came back by itself. Game Mode to desktop with the TV connected worked, and so did TV only on the desktop (4K 120).
+- **Ruled out:** gamescope logs "Display is real internal" and "rotating" for the TV, but the picture is not rotated.
+- **Not tested:** a game on the TV (the games display was still 2560x1600 while Steam's was 1920x1080), unplugging, and desktop to Game Mode with the TV connected, which hangs for others: https://github.com/ublue-os/bazzite/issues/2497
