@@ -20,6 +20,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Watch me", then do something once and call him | He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |
 | "Cool tune" | Finds the lowest power that keeps the frame rate |
 | "Make this smoother" | Shows twice the frames (needs Lossless Scaling) |
+| "Make this sharper" | Swaps the game's AMD FSR 3.1 for the newer FSR 4, which AMD doesn't offer for the Legion Go's chip. Edges stay clean while you turn, and its Performance setting looks about like Quality did before. Needs a game with FSR 3.1 or newer and no anti-cheat |
 | "Set this up" | Picks sensible settings for a new game |
 | "Will this run?" | Judges a game before you buy it |
 | "Play Hades", "connect to the mother box" | Starts a game here, or streams from your PC through Moonlight |

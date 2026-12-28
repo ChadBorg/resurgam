@@ -65,6 +65,17 @@ smooth on|smoother
 smooth off|smoother off
 smooth off|turn off the extra frames
 |this ice is smooth how do I climb it
+sharp on|make this sharper
+sharp on|Naberius, make it look sharper please
+sharp on|sharper picture
+sharp on|turn on the sharper picture
+sharp on|FSR 4
+sharp on|I want a sharper picture
+sharp off|sharper off
+sharp off|turn off the sharper picture
+|how do I get a sharper sword
+|I need a sharper knife for this
+|what does FSR 4 do
 |how do I get a smoother aim
 possess on|possess
 possess on|Possess this.

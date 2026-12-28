@@ -1,0 +1,165 @@
+#!/usr/bin/python3 -I
+"""A sharper picture: AMD's newer upscaler, FSR 4, for games that came with FSR 3.1. Edges stay clean while you turn.
+
+Measured on the Go in one shooter at 1080p: FSR 3 Quality 39 FPS, FSR 4 Performance 48 FPS and about as good to look at, FSR 3 Performance 54 FPS.
+
+    nab-sharp on | off | status [game]    for the open game, or the one named. It counts from the next start of the game
+    nab-sharp label [game]                AMD's own label in the corner, which says what is really at work; the same again hides it
+    nab-sharp list                        which of the installed games can have it
+
+Valve's Proton Experimental brings FSR 4 and puts it in the place of the game's FSR 3.1. AMD's part then looks at the chip, doesn't have the
+Legion Go's on its list, and uses FSR 3 after all without a word. So the game is told that it runs on the nearest card of the same family.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import steamtalk
+from spirit import ONLINE
+
+STEAM = os.environ.get("NABERIUS_STEAM", os.path.expanduser("~/.local/share/Steam"))
+CHIP = os.environ.get("NABERIUS_CHIP") or next((open(f).read().strip() for f in sorted(glob.glob("/sys/class/drm/card[0-9]/device/device"))), "")
+KIN = {"0x15bf": "7480"}                                            # the Go's graphics, and the Radeon RX 7600 as its stand-in
+LABEL = "MLSR-WATERMARK"
+AMD = re.compile(r"(?i)^amd_fidelityfx_(upscaler_)?dx12\.dll$")     # FSR 3.1 or newer is always one of these; older ones can't be swapped
+NVIDIA = re.compile(r"(?i)^nvngx_dlss\.dll$")
+GUARD = re.compile(r"(?i)^(easyanticheat|eaanticheat|battleye|beservice|beclient|start_protected_game|gameguard|equ8|anticheatexpert)")
+NOT_GAMES = {"431960", "0"}
+
+
+def switches():
+    return {"FSR4_UPGRADE": "1", "DXVK_CONFIG": "dxgi.customDeviceId=" + KIN[CHIP]}
+
+
+def tune():
+    import importlib.machinery
+    import importlib.util
+    spec = importlib.util.spec_from_loader("tune", importlib.machinery.SourceFileLoader("tune", f"{HERE}/nab-tune"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def libraries():
+    try:
+        with open(f"{STEAM}/steamapps/libraryfolders.vdf", encoding="utf-8", errors="replace") as f:
+            return list(dict.fromkeys(os.path.realpath(p) for p in [STEAM, *re.findall(r'"path"\s+"([^"]+)"', f.read())]))
+    except OSError:
+        return [STEAM]
+
+
+def folder(app):
+    for lib in libraries():
+        try:
+            with open(f"{lib}/steamapps/appmanifest_{app}.acf", encoding="utf-8", errors="replace") as f:
+                return f"{lib}/steamapps/common/" + re.search(r'"installdir"\s+"([^"]+)"', f.read())[1]
+        except (OSError, TypeError):
+            continue
+    return None
+
+
+def why_not(name, app):
+    """What stands in the way for this game, or nothing."""
+    where, amd, nvidia = folder(app), False, False
+    if not where:
+        return f"{name} isn't installed here."
+    if ONLINE.search(name):
+        return f"I'd leave {name} alone. Other people play there, and a guard against cheating could take the change for a cheat."
+    for _, dirs, files in os.walk(where):
+        if any(GUARD.search(x) for x in dirs + files):
+            return f"I'd leave {name} alone. It has a guard against cheating, and that could take the change for a cheat."
+        amd, nvidia = amd or any(AMD.search(x) for x in files), nvidia or any(NVIDIA.search(x) for x in files)
+    if amd:
+        return None
+    if nvidia:
+        return f"{name} only came with NVIDIA's upscaler, and I can't swap that one."
+    return f"{name} came without AMD's newer upscaler, so there is nothing I could swap."
+
+
+def state(name, app, rec):
+    """One line for nab-tune."""
+    if rec and rec.get("sharp"):
+        return "on (FSR 4)"
+    return "no. " + no if (no := why_not(name, app)) else "possible, off. \"nab sharp on\" swaps the game's FSR 3.1 for FSR 4"
+
+
+def running():
+    apps = json.loads(steamtalk.run("JSON.stringify(SteamUIStore.RunningApps.map(a=>[a.display_name,a.appid]))") or "[]")
+    return next(((n, a) for n, a in apps if str(a) not in NOT_GAMES), (None, None))
+
+
+def installed():
+    for lib in libraries():
+        for f in sorted(glob.glob(f"{lib}/steamapps/appmanifest_*.acf")):
+            with open(f, encoding="utf-8", errors="replace") as m:
+                t = m.read()
+            if n := re.search(r'"name"\s+"([^"]+)"', t):
+                yield n[1], re.search(r"(\d+)\.acf$", f)[1]
+
+
+def main():
+    what, said = (sys.argv[1] if len(sys.argv) > 1 else "status"), " ".join(sys.argv[2:]).strip()
+    if what not in ("on", "off", "status", "label", "list"):
+        sys.exit(__doc__)
+    if CHIP not in KIN:
+        return "This is made for the Legion Go's own graphics, and this computer has others."
+    if what == "list":
+        can = [n for n, a in installed() if not why_not(n, a)]
+        return "These can have the sharper picture: " + ", ".join(can) + "." if can else "None of the installed games can have it. It takes a newer game with AMD FSR 3.1 or 4 in its settings."
+    t = tune()
+    if said:
+        name, app, _ = t.find(said)
+        if not name:
+            return "No Steam game with that name in their library."
+    else:
+        name, app = running()
+        if not name:
+            return "Open the game first, then ask me again."
+    tuned = t.remembered(); rec = tuned.get(str(app)); on = bool(rec and rec.get("sharp"))
+    if what == "status":
+        return f"The sharper picture is on for {name}." if on else why_not(name, app) or f"{name} can have a sharper picture. Say \"sharper\" to turn it on."
+    if what == "off":
+        if not on:
+            return f"The sharper picture isn't on for {name}."
+        for k in (*switches(), LABEL):
+            rec["mine"].pop(k, None)
+        was = rec.pop("sharp")["proton"]
+        t.options(app, rec); t.uses(app, t.PROTON[was] if was else rec["before"]["proton"])
+        if was:
+            rec["set"]["proton"] = was
+        else:
+            rec["set"].pop("proton", None)
+        if not rec["mine"] and not rec["set"]:
+            del tuned[str(app)]
+        t.remember(tuned)
+        return f"Off for {name}, from the next time you start it."
+    if what == "label":
+        if not on:
+            return f"The sharper picture isn't on for {name}."
+        hide = rec["mine"].pop(LABEL, None)
+        if not hide:
+            rec["mine"][LABEL] = "1"
+        t.options(app, rec); t.remember(tuned)
+        return f"AMD's label is {'gone' if hide else 'in the corner'} from the next start of {name}." + ("" if hide else " It should say FSR4.")
+    if on:
+        return f"It's on for {name} already. Pick AMD FSR in the game's graphics settings if you haven't yet."
+    if no := why_not(name, app):
+        return no
+    rec = rec or {"name": name, "before": t.now(app), "mine": {}, "set": {}}
+    if "DXVK_CONFIG" in rec["before"]["options"]:
+        return f"{name} has start options of its own that this would clash with, so I left it alone."
+    rec["sharp"] = {"proton": rec["set"].get("proton")}
+    rec["mine"].update(switches()); rec["set"]["proton"] = "experimental"
+    t.options(app, rec); t.uses(app, t.PROTON["experimental"])
+    tuned[str(app)] = rec; t.remember(tuned)
+    return f"Done. Save, start {name} again and pick AMD FSR, Performance, in its graphics settings. That now looks about like Quality did, and runs faster."
+
+
+if __name__ == "__main__":
+    try:
+        print(main())
+    except OSError:
+        print("Steam isn't answering. Open Steam and try again.")

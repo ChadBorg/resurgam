@@ -99,6 +99,7 @@ QString Orders::meant(const QString &words) {
               R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|record|capture|keep|grab) (me )?(the |my )?(last|past) [\w -]*(second|sec|minute|min)s?\b|^\W*(clip|clips?|click that|flip that|cliff that|quick that|clip dad)\W*$)", i),
         mobile(R"(\b(my|the)? ?(i ?)?phone\b)", i), toMobile(R"(\b(send|show|put|get|share|give|open|move|bring|save)\b.*\b(clips?|videos?|it|that|this|them|those)\b.*\b(to|on|onto) (my |the )?(i ?)?phone\b)", i), showClips(R"(^\W*(show|open|give|see)( me)? (my |the )?clips?\W*$)", i),
         smooth(R"(\b(make|get|want|need)\b.*\bsmoother\b|\b(double|triple) (the |my )?(frames|frame ?rate|fps)\b|\bframe (generation|gen)\b|^\W*(even )?(smoother|smooth mode|extra frames)( mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?(smoother|smooth mode|extra frames)( on| off)?\b)", i),
+        sharp(R"(\b(make|get|want|need)\b (me )?((it|this|that|the|my|a)( (game|picture|image|screen|graphics))? )?(look )?sharper( picture| image| graphics)?( please)?\W*$|^\W*(even )?sharper( picture| image| mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?sharper( picture| image| mode)?( on| off)?\b|\bfsr[ -]*(4|four)\b)", i),
         always(R"(\b(clips|clipping|recording)\b)", i), turn(R"(\b(turn|switch|start|stop|enable|disable)\b)", i),
         off(R"(\b(stop|off|end|quit|cancel|disable|no more|undo|out)\b)", i), on(R"(\b(on|start|enable|back)\b)", i);
     if (words.split(' ', Qt::SkipEmptyParts).size() > 12) return {};
@@ -110,6 +111,7 @@ QString Orders::meant(const QString &words) {
     }
     if (clips.match(words).hasMatch()) return QString("clip %1%2").arg(length(words)).arg(mobile.match(words).hasMatch() ? "+phone" : "");
     if (smooth.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("smooth off") : QStringLiteral("smooth on");
+    if (sharp.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("sharp off") : QStringLiteral("sharp on");
     if (toMobile.match(words).hasMatch() || showClips.match(words).hasMatch()) return QStringLiteral("phone on");
     if (always.match(words).hasMatch() && turn.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("clip off") : on.match(words).hasMatch() ? QStringLiteral("clip on") : QString();
     if (one.match(words).hasMatch()) return QStringLiteral("two off");
@@ -161,7 +163,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         if (what != "off") return what == "on" ? watch() : repeat(what);
         if (!watches) return QStringLiteral("I'm not watching."); enough(); return QStringLiteral("One moment.");
     }
-    if (job == "smooth") { QProcess p; p.start(tool("nab-smooth"), {what}); p.waitForFinished(4000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
+    if (job == "smooth" || job == "sharp") { QProcess p; p.start(tool(job == "sharp" ? "nab-sharp" : "nab-smooth"), {what}); p.waitForFinished(6000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
     if (job != "two") return QStringLiteral("cool, two, lights, box, clip, phone, battery, show or possess");
     if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
     if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }

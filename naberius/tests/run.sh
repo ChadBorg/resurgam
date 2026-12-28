@@ -24,6 +24,7 @@ for f in tools/nab tools/nab-* install.sh build.sh image.sh; do
     esac
 done
 python3 -I tests/possess-moves.py || wrong "Possession"
+python3 -I tests/sharp.py || wrong "the sharper picture"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."
 exit "${bad}"

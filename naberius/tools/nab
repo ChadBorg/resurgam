@@ -39,6 +39,7 @@ clip) shift; exec "$(dirname "$(readlink -f "$0")")/nab-clip" "${1:-60}" ;;
 runs) shift; exec "$(dirname "$(readlink -f "$0")")/nab-runs" "$*" ;;
 tune) shift; exec "$(dirname "$(readlink -f "$0")")/nab-tune" "$@" ;;
 smooth) exec "$(dirname "$(readlink -f "$0")")/nab-smooth" "${2:-status}" ;;
+sharp) shift; exec "$(dirname "$(readlink -f "$0")")/nab-sharp" "$@" ;;
 play) shift; exec "$(dirname "$(readlink -f "$0")")/nab-play" "$*" ;;
 possess)
     shift; gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order possess "${*:-on}" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])' ;;
@@ -57,5 +58,5 @@ project)
 cast) say "The mending spell is running${2:+, $2% done}." ;;
 mend) say "The spell will land when you finish your reply." ;;
 fly) gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.fly >/dev/null && say "Flying a lap." ;;
-*) say "nab look | open | web | volume | brightness | status | cool | two | lights | box | battery | clip | play | smooth | tune | runs | phone | possess | show | project | cast | mend | fly"; exit 1 ;;
+*) say "nab look | open | web | volume | brightness | status | cool | two | lights | box | battery | clip | play | smooth | sharp | tune | runs | phone | possess | show | project | cast | mend | fly"; exit 1 ;;
 esac
