@@ -8,13 +8,22 @@ For the Claude in the owner's main chat on his PC. He wants this art made by Hug
 - If only one comes off, or FPS mode goes on, the wing heals back like Wolverine: "the tendons and the muscles string back together and it lifts the wing back up".
 - With both off, the second wing tears off too, and he morphs into a three-headed Cerberus that fits how Naberius really looks.
 
+## Style: his, and nothing more
+
+He saw a first try with a realistic wound and said: "way too hyper realistic... stick more to the style he is... the model does not need to make it that crazy".
+
+- Flat blocks, few colours, no shading, no wet or realistic flesh. A cartoon tear, not a horror film.
+- `his-insides.png` shows how his bones, veins and flesh already look when he is built up. He likes that. Match it.
+- Run every finished frame through `snap.py`. It puts them back on his blocks and in his colours, so nothing realistic can get through.
+- Simple is fine. If a clip gets too wild, use fewer details.
+
 ## Clips to make
 
 Frames as PNG, 768x768, 24 a second, on flat green `#00b140`. The camera never moves. He keeps the same place, size and blocky pixel style as in `bat.png`.
 
 | Folder | Length | First picture | Last picture |
 |---|---|---|---|
-| `tear` | about 1.2 s | `bat.png` | The wing on the right side of the picture is ripped off at the shoulder: red muscle, pale tendons, a bit of bone, some blood. The rest is unchanged |
+| `tear` | about 1.2 s | `bat.png` | The wing on the right side of the picture is ripped off at the shoulder: a few flat red blocks, two or three pale tendon strings, a bit of bone, a few red drops. The rest is unchanged |
 | `heal` | about 2.5 s | End of `tear`, with the torn wing hanging or lying beside him | Exactly `bat.png` |
 | `tear-both` | about 1.2 s | End of `tear` | Both wings gone |
 | `cerberus` | about 3 s | End of `tear-both` | Cerberus, standing |
@@ -39,8 +48,8 @@ Keep these from the bat: nearly black, thin purple-grey outline, plain glowing r
 3. Make the clips with a model that films the change between a first and a last picture, such as Wan 2.2 first-last-frame.
 4. Use models whose licence allows sharing the results, as this repo is public. Qwen-Image-Edit and Wan 2.2 should be fine, but check.
 
-`small-model-try.png` is what a small model (FLUX.2 klein 4B) made on the Go. The style is right, but it put the wound on his face and left the wing on. Use a bigger model.
+A small model (FLUX.2 klein 4B) was tried on the Go. It put the wound on his face and left the wing on, so use a bigger one.
 
 ## Handing it back
 
-Push the frames to a branch called `naberius-art`, never `main`, one folder per clip. The Go helper puts them into Naberius.
+Show him the clips first. Then push the snapped frames to a branch called `naberius-art`, never `main`, one folder per clip. The Go helper puts them into Naberius.

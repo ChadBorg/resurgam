@@ -104,3 +104,11 @@ Connections {
 - **Second problem:** the add-on writes `deck_startup.webm`, but on this Go Steam plays `steam_os_startup.webm`. That name and `bigpicture_startup.webm` are now links to `deck_startup.webm`. Steam can read a video through them. Links into `/usr` do not work, because Steam can't see the real `/usr`.
 - **Not tested:** a real start with a picked animation.
 - **Suggested for the image:** make the two links when the add-on is installed.
+
+## Live wallpaper keeps the graphics chip half busy
+
+- **What he saw:** he asked for less load, after Wallpaper Engine was closed when memory ran out. That shortage was caused by a picture model I ran on the Go, now removed.
+- **Measured on a 4K TV, with nothing else open:** the wallpaper alone kept the graphics chip about 50% busy and used half a processor core, at 13.3 W. The Wallpaper Engine app costs about 7 W more while it is open, and the wallpaper doesn't need it.
+- **Cause:** the add-on draws at the full 4K size (`RenderScale` 100) at 30 pictures a second.
+- **Changed on the Go:** `RenderScale` 50 and `Fps` 24. Now about 26% busy and 10.8 W. No visible difference on his wallpaper, which is dark and grainy. A sharp, bright one may look softer.
+- **Suggested for the image:** ship 50% as the default on 4K screens, and a 3 GB memory limit for the Wallpaper Engine app (`app-steam-app431960-.scope.d`).
