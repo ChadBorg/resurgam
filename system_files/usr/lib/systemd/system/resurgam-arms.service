@@ -1,5 +1,5 @@
 [Unit]
-Description=Notice which controller is off the Go
+Description=Look after the Go's two controllers
 ConditionFirmware=smbios-field(product_name = 83E1)
 
 [Service]
@@ -7,11 +7,10 @@ ExecStart=/usr/libexec/resurgam/arms
 RuntimeDirectory=resurgam
 Restart=always
 RestartSec=5
-Nice=10
 MemoryMax=64M
-# It may read the controllers and write one small file, nothing else.
+# It may talk to the controllers and write in its own small folder, nothing else.
 DevicePolicy=closed
-DeviceAllow=char-hidraw r
+DeviceAllow=char-hidraw rw
 CapabilityBoundingSet=CAP_DAC_OVERRIDE
 NoNewPrivileges=yes
 ProtectSystem=strict

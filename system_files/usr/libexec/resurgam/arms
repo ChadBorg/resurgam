@@ -1,17 +1,38 @@
 #!/usr/bin/python3 -I
-"""Notices which of the Go's two controllers is on it, and writes "on" or "off" for the left and the
-right one to /run/resurgam/arms. The desktop helper reads that.
+"""Looks after the Go's two controllers for the desktop helper and two-player mode.
 
-Only the system may read the controller's own reports, as they also hold every button. Nothing but
-those two words leaves this program. It never writes to the controller.
+Always:      writes "on" or "off" for the left and the right one to /run/resurgam/arms, and how full
+             their batteries are to /run/resurgam/arms-battery.
+When asked:  sets the light rings around the sticks, and passes on the buttons while two-player mode runs.
+
+Only the system may talk to the controllers directly, as their reports hold every button. So this program
+does, and people at the Go can ask it for a few fixed things through /run/resurgam/arms.sock:
+
+    light left|right|both off
+    light left|right|both solid|pulse|dynamic|spiral RRGGBB [brightness 0-100] [speed 0-100]
+    buttons         from then on the ten bytes with sticks and buttons, each time they change
+
+Only the lights are ever written to a controller, in its third light profile. The other two stay as they are.
+How this older controller firmware does it was learned from Handheld Daemon (hhd).
 """
 import os
+import re
 import select
+import socket
+import struct
 import sys
 import time
 
-OUT = os.environ.get("OUT", "/run/resurgam/arms")
+RUN = os.environ.get("RUN", "/run/resurgam")
 SYS = os.environ.get("HIDRAW", "/sys/class/hidraw")
+SIDES = {"left": 3, "right": 4}
+MODES = {"solid": 1, "pulse": 2, "dynamic": 3, "spiral": 4}
+BUTTONS = slice(14, 24)
+REST = 0.15         # seconds between two light changes on one controller
+
+
+def ours(report):
+    return len(report) >= 24 and report[0] == 0x04 and report[2] == 0x74
 
 
 def arms(report):
@@ -19,6 +40,24 @@ def arms(report):
     if len(report) < 14 or report[0] != 0x04 or report[2] != 0x74:
         return None
     return tuple("on" if report[i] == 2 else "off" for i in (12, 13))
+
+
+def light(words):
+    """What to send for a request such as "light left pulse ff0000 60 40": {side: [messages]}, or None if it makes no sense."""
+    if len(words) < 3 or words[0] != "light" or words[1] not in (*SIDES, "both"):
+        return None
+    sides = SIDES if words[1] == "both" else {words[1]: SIDES[words[1]]}
+    if words[2] == "off":
+        return {s: [bytes((5, 6, 0x70, 2, n, 0, 1))] for s, n in sides.items()} if len(words) == 3 else None
+    if words[2] not in MODES or not 4 <= len(words) <= 6 or not re.fullmatch("[0-9a-fA-F]{6}", words[3]):
+        return None
+    if not all(re.fullmatch("[0-9]{1,3}", w) and int(w) <= 100 for w in words[4:]):
+        return None
+    bright, speed = (*map(int, words[4:]), *(100, 50)[len(words) - 4:])
+    bright, wait = min(63, bright * 64 // 100), min(63, (100 - speed) * 64 // 100)
+    return {s: [bytes((5, 12, 0x72, 1, n, MODES[words[2]], *bytes.fromhex(words[3]), bright, wait, 3, 1)),     # the look, in profile 3
+                bytes((5, 6, 0x73, 2, n, 3, 1)),                                                            # use profile 3
+                bytes((5, 6, 0x70, 2, n, 1, 1))] for s, n in sides.items()}                                 # light on
 
 
 def find():
@@ -34,51 +73,169 @@ def find():
     return None
 
 
-def newest(fd):
-    """The latest state among the reports that are waiting. Raises OSError once the controller is gone."""
-    state = None
-    while select.select([fd], [], [], 0)[0]:
-        report = os.read(fd, 64)
-        if not report:
-            raise OSError("gone")
-        state = arms(report) or state
-    return state
+def open_go():
+    path = find()
+    return os.open(path, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC) if path else -1
 
 
-def save(state):
-    with open(OUT + ".new", "w") as f:
-        f.write(" ".join(state) + "\n")
-    os.chmod(OUT + ".new", 0o644)
-    os.replace(OUT + ".new", OUT)
+def save(name, text):
+    with open(f"{RUN}/{name}.new", "w") as f:
+        f.write(text + "\n")
+    os.chmod(f"{RUN}/{name}.new", 0o644)
+    os.replace(f"{RUN}/{name}.new", f"{RUN}/{name}")
+
+
+class Asker:
+    """Someone at the Go who asked for something."""
+
+    def __init__(self, sock):
+        self.sock, self.buttons, self.sent = sock, False, None
+
+    def fileno(self):
+        return self.sock.fileno()
+
+
+class Service:
+    def __init__(self, opener=open_go):
+        self.opener, self.fd = opener, -1
+        self.state = self.battery = self.saved = self.pressed = None
+        self.when, self.askers = 0.0, []
+        self.want, self.have, self.lit = {}, {}, {}         # lights per side: asked for, set, and when
+        path = f"{RUN}/arms.sock"
+        if os.path.exists(path):
+            os.unlink(path)
+        self.door = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET | socket.SOCK_NONBLOCK | socket.SOCK_CLOEXEC)
+        self.door.bind(path)
+        os.chmod(path, 0o666)
+        self.door.listen(8)
+
+    def gone(self):
+        if self.fd >= 0:
+            os.close(self.fd)
+        self.fd, self.pressed = -1, None
+        self.have.clear()           # it may have forgotten its light
+
+    def let_in(self):
+        sock, _ = self.door.accept()
+        sock.setblocking(False)
+        uid = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
+        if len(self.askers) < 8 and (uid == 0 or 1000 <= uid < 60000):      # people, not other services
+            self.askers.append(Asker(sock))
+        else:
+            sock.close()
+
+    def drop(self, asker):
+        asker.sock.close()
+        self.askers.remove(asker)
+
+    def listen(self, asker):
+        try:
+            words = asker.sock.recv(128).decode("ascii", "replace").split()
+        except BlockingIOError:
+            return
+        except OSError:
+            words = []
+        if not words:
+            return self.drop(asker)
+        if words == ["buttons"]:
+            asker.buttons = True
+            return
+        wanted, reply = light(words), b"ok"
+        if wanted:
+            self.want.update(wanted)
+        else:
+            reply = b"not understood"
+        try:
+            asker.sock.send(reply)
+        except OSError:
+            self.drop(asker)
+
+    def read(self):
+        """The waiting reports. Raises OSError once the controller is gone."""
+        for _ in range(64):
+            try:
+                report = os.read(self.fd, 64)
+            except BlockingIOError:
+                return
+            if not report:
+                raise OSError("gone")
+            if not ours(report):
+                continue
+            self.state, self.battery = arms(report), (report[5], report[7])
+            if report[BUTTONS] != self.pressed:
+                self.pressed = report[BUTTONS]
+                self.pass_on()
+
+    def pass_on(self):
+        """Buttons go only to whoever asked. If someone is slow, the newest state follows a moment later."""
+        for a in [a for a in self.askers if a.buttons and self.pressed and a.sent != self.pressed]:
+            try:
+                a.sock.send(self.pressed)
+                a.sent = self.pressed
+            except BlockingIOError:
+                pass
+            except OSError:
+                self.drop(a)
+
+    def shine(self, now):
+        for side, messages in list(self.want.items()):
+            if self.have.get(side) == messages or now - self.lit.get(side, 0) < REST:
+                continue
+            self.lit[side], self.have[side] = now, messages
+            try:
+                for m in messages:
+                    os.write(self.fd, m)
+            except OSError as problem:      # not tried again until it plugs itself in anew: the buttons matter more
+                print(f"the {side} light wasn't set: {problem}", file=sys.stderr, flush=True)
+
+    def turn(self):
+        streaming = self.fd >= 0 and any(a.buttons for a in self.askers)
+        ready = select.select([self.door, *self.askers, *([self.fd] if streaming else [])], [], [], 0.2)[0]
+        if self.door in ready:
+            self.let_in()
+        for a in [a for a in ready if isinstance(a, Asker)]:
+            self.listen(a)
+        now = time.monotonic()
+        try:
+            if self.fd < 0:
+                self.fd = self.opener()
+            if self.fd >= 0:
+                self.state = None
+                self.read()
+                self.shine(now)
+        except OSError:
+            self.gone()
+        self.pass_on()
+        # Written again each second, so whoever reads it can tell that it is still true.
+        if self.state and (self.state != self.saved or now - self.when > 1):
+            if self.state != self.saved:
+                print("left {}, right {}".format(*self.state), flush=True)
+            save("arms", " ".join(self.state))
+            save("arms-battery", "{} {}".format(*self.battery))
+            self.saved, self.when = self.state, now
 
 
 def main():
-    fd, saved, when = -1, None, 0.0
+    service = Service()
     while True:
         try:
-            if fd < 0 and (path := find()):
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-            state = newest(fd) if fd >= 0 else None
-            # Written again each second, so whoever reads it can tell that it is still true.
-            if state and (state != saved or time.monotonic() - when > 1):
-                if state != saved:
-                    print("left {}, right {}".format(*state), flush=True)
-                save(state)
-                saved, when = state, time.monotonic()
-        except OSError:
-            if fd >= 0:
-                os.close(fd)
-            fd = -1
-        time.sleep(0.2)
+            service.turn()
+        except OSError as problem:
+            print(problem, file=sys.stderr, flush=True)
+            time.sleep(1)
 
 
 def check():
-    """Real reports from a Go: both on, left off, both off, right off."""
+    """Real reports from a Go (both on, left off, both off, right off), and the light messages."""
+    real = bytes.fromhex("043c7401006404640401010100008080808080000000000000028003be00b380") + bytes(32)
     for left, right, want in ((2, 2, ("on", "on")), (3, 2, ("off", "on")), (3, 3, ("off", "off")), (2, 3, ("on", "off")), (1, 2, ("off", "on"))):
-        report = bytes.fromhex("043c7401006404640401010100008080808080000000000000028003be00b380") + bytes(32)
-        report = report[:12] + bytes((left, right)) + report[14:]
-        assert arms(report) == want, (left, right)
+        assert arms(real[:12] + bytes((left, right)) + real[14:]) == want, (left, right)
     assert arms(bytes.fromhex("0407e4010000010100000000000000")) is None and arms(b"") is None
+    assert light("light left solid ff8000 100 100".split()) == {"left": [bytes.fromhex(m) for m in ("050c72010301ff80003f000301", "05067302030301", "05067002030101")]}
+    assert light("light right pulse 0000ff 50 0".split())["right"][0] == bytes.fromhex("050c720104020000ff203f0301")
+    assert light(["light", "both", "off"]) == {"left": [bytes.fromhex("05067002030001")], "right": [bytes.fromhex("05067002040001")]}
+    for wrong in ("light", "light left", "light up solid ff0000", "light left solid red", "light left solid ff0000 101", "light left off now", "light both solid ff0000 1 2 3", "light left solid ff00001"):
+        assert light(wrong.split()) is None, wrong
 
 
 if __name__ == "__main__":
