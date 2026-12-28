@@ -238,6 +238,38 @@ two on|to players
 |the charge attack does eighty damage
 battery off|charge my battery back to full
 battery on|only charge it to 80
+|is this game two player
+|can I play this two player
+two status|is two player mode on
+|two player mode did not work
+|why did two player mode stop
+two on|can you start two player mode
+two on|could you turn on two player mode please
+cool status|is cool tune on
+cool status|hey Naberius, is cool tune still running
+cool status|how is cool tune
+|should I use cool tune
+|why is cool tune so slow
+|I like cool tune
+cool on|hey naberius can you start the cool tune now please
+cool on|put the game in cool tune
+cool on|cool tune this game
+cool off|turn cool tune off again
+|should I make it sharper
+|why did you make it sharper
+sharp status|is the sharper picture on
+sharp on|can you make it sharper
+|did you turn clips off
+|why did you turn off clips
+clip status|are clips on
+clip status|are my clips still running
+lights status|are the stick lights on
+|why are the controller lights off
+battery status|is the battery limit on
+fast status|is turbo mode running
+|is the game running
+|are you on
+|is the light on in the hallway
 box off|switch off the mother box
 box off|turn the mother box off
 box off|take me off the mother box
@@ -245,6 +277,8 @@ box off|get me off the mother box
 box off|I want to go back from the mother box
 box off|go back to the Go from the mother box
 box off|get me out of the mother box
+|did the mother box go to sleep
+box status|is the mother box on
 box on|go back to the mother box
 box on|stream from the mother box
 box on|switch back on the mother box

@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <algorithm>
 
 QString Cool::program() {
     const QString here = QCoreApplication::applicationDirPath();
@@ -26,8 +27,12 @@ QString Cool::meant(const QString &words) {
         close(R"(^\W*(start |stop |hey |please )*(pool|cold|cole|school|full|kool|cool)[ -]*(tun(e|es|ed|ing|a)?|toon|tone|too|to|two|june)\W*$)", QRegularExpression::CaseInsensitiveOption),       // the ways it gets misheard, only on its own
         off(R"(\b(stop|off|end|quit|cancel|disable|no more|normal|undo)\b)", QRegularExpression::CaseInsensitiveOption),
         how(R"(\b(how|what|status|is it|still)\b)", QRegularExpression::CaseInsensitiveOption);
-    const int n = int(words.split(' ', Qt::SkipEmptyParts).size());
-    if (!close.match(words).hasMatch() && !(n <= 12 && sure.match(words).hasMatch())) return {};
+    // "I like cool tune" is nothing to do: beside the name there may only be words that belong to an order.
+    static const QRegularExpression beside(R"(^(?:hey|ok|okay|yo|naberius|please|can|could|will|would|you|let's|lets|i|want|need|go|start|begin|run|use|do|give|make|put|set|turn|switch|keep|get|stop|off|end|quit|cancel|disable|no|more|normal|undo|on|in|into|to|for|back|again|now|then|and|the|a|it|this|that|my|me|us|game|mode|how|what|what's|status|is|it's|still|running|working|doing)$)", QRegularExpression::CaseInsensitiveOption), gap(R"([^\w']+)");
+    if (!close.match(words).hasMatch()) {
+        const QStringList all = QString(words).replace(sure, " ").split(gap, Qt::SkipEmptyParts);
+        if (all.size() > 10 || !sure.match(words).hasMatch() || std::any_of(all.begin(), all.end(), [&](const QString &w) { return !beside.match(w).hasMatch(); })) return {};
+    }
     return off.match(words).hasMatch() ? QStringLiteral("off") : how.match(words).hasMatch() ? QStringLiteral("status") : QStringLiteral("on");
 }
 QString Cool::fastMeant(const QString &words) {

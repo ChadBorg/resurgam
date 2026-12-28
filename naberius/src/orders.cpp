@@ -107,7 +107,7 @@ QString Orders::meant(const QString &words) {
     if (handsOver(words)) return QStringLiteral("possess on");
     static const QRegularExpression full(R"(\bcharge (?:(?:it|this|up|back|to|a|the|my|battery|go|until|till|it's|is)\W+)*(full|fully|all the way|hundred|100)\b|\b(full|fully) charge\b|\bbattery (limit|protection|protector|cap)\b.*\boff\b|\b(turn|switch) off (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop (protecting|limiting) (the |my )?battery\b)", i),
         spare(R"(\bcharge (?:(?:it|this|up|back|to|only|the|my|battery|go|until|till|it's|is|at)\W+)*(80|eighty)\b|\b(protect|limit|cap) (the |my )?(battery|charge|charging)\b|\bbattery (limit|protection|protector|cap)( mode)?( back)?( on)?\W*$|\b(turn|switch) on (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop charging at\b)", i),
-        asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i), dont(R"(\b(don\W?t|do not|never)\b)", i);
+        asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i), dont(R"(\b(don\W?t|do not|never|did(n\W?t| not)|does(n\W?t| not))\b)", i);
     const bool no = dont.match(words).hasMatch();       // "don't turn off clips" is nothing to do
     if (words.split(' ', Qt::SkipEmptyParts).size() <= 12 && !no && !asks.match(words).hasMatch()) {
         if (full.match(words).hasMatch()) return QStringLiteral("battery off");
@@ -129,7 +129,17 @@ QString Orders::meant(const QString &words) {
         always(R"(\b(clips|clipping|recording)\b)", i), turn(R"(\b(turn|switch|start|stop|enable|disable)\b)", i),
         off(R"(\b(stop|off|end|quit|cancel|disable|no more|undo|out)\b)", i), on(R"(\b(on|start|enable|back)\b)", i);
     if (words.split(' ', Qt::SkipEmptyParts).size() > 12 || (no && !clips.match(words).hasMatch())) return {};
-    if (const QString c = Cool::meant(words); !c.isEmpty()) return "cool " + c;
+    // A question switches nothing on or off. "Is cool tune still running" gets its answer right away, the others are for Claude.
+    #define FIRST R"(^\W*(?:(?:hey|ok|okay|yo|naberius|so|and|but|wait)\W+)*)"
+    static const QRegularExpression whether(FIRST R"((?:is|are) (?:the |my |your )?(.+?) (?:still |already |currently )?(?:on|off|running|active)\W*$)", i),
+        wonders(FIRST R"((?:why|when|who|where|which|what|how|should|would(?! you)|did|does|do (?:i|you|we|they)|is|are|was|were|has|have|can (?:i|we|this|it|he|they)|could (?:i|we|this|it)|will (?:it|this|he))\b)", i);
+    if (const auto m = whether.match(words); m.hasMatch()) {
+        static const QStringList all{"cool", "fast", "steady", "two", "lights", "clip", "battery", "sharp", "smooth", "box"};
+        if (const QString job = meant(m.captured(1) + " on").section(' ', 0, 0); all.contains(job)) return job + " status";
+    }
+    const bool asking = wonders.match(words).hasMatch();
+    if (const QString c = Cool::meant(words); !c.isEmpty() && (!asking || c == "status")) return "cool " + c;
+    if (asking) return {};
     if (const QString f = Cool::fastMeant(words); !f.isEmpty()) return "fast " + f;
     if (const QString s = Cool::steadyMeant(words); !s.isEmpty()) return "steady " + s;
     if (question.match(words).hasMatch()) return {};
