@@ -38,5 +38,6 @@ Games, saves and settings stay.
 - If something crashes, a report without private details lands in `~/Resurgam/Reports`.
 - **Resurgam Tools** in the app menu: save or restore, make a report, free up space.
 - Background services for modems, disk arrays and virtual machines are off.
+- Wallpapers from Wallpaper Engine work on the desktop, through a [fan-made add-on](https://github.com/CaptSilver/wallpaper-engine-kde-plugin).
 
 Built on Bazzite by Universal Blue (Apache 2.0). Not affiliated with Universal Blue, Valve or Lenovo.
