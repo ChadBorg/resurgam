@@ -74,23 +74,25 @@ def scheduler_runs(check):
 def put_back(patience=0):
     """Whether everything is as it was, from what was written down. What can't be reached yet stays written down."""
     end = time.monotonic() + patience
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
     while True:
-        try:
-            with open(SAVED) as f:
-                was = json.load(f)
-        except (OSError, ValueError):
-            return True
-        for key, back in (("boost", lambda v: boost(v)), ("scheduler", scheduler), ("clips", lambda v: clips_back(v, was.get("height", 0)))):
-            if key in was:
-                try:
-                    back(was[key])
-                    del was[key]
-                except Exception:
-                    pass
-        if not was.keys() - {"height"}:
-            os.remove(SAVED)
-            return True
-        write(was)
+        with clip.noting():                             # "clips on" may be said right now
+            try:
+                with open(SAVED) as f:
+                    was = json.load(f)
+            except (OSError, ValueError):
+                return True
+            for key, back in (("boost", lambda v: boost(v)), ("scheduler", scheduler), ("clips", lambda v: clips_back(v, was.get("height", 0)))):
+                if key in was:
+                    try:
+                        back(was[key])
+                        del was[key]
+                    except Exception:
+                        pass
+            if not was.keys() - {"height"}:
+                os.remove(SAVED)
+                return True
+            write(was)
         if time.monotonic() > end:
             return False
         time.sleep(3)                                   # Steam may still be starting

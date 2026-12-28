@@ -5,6 +5,8 @@ this joins its newest pieces without converting them, so nothing gets worse and 
     nab-clip [seconds] [--ago S] [--json]   the last minute, or that many seconds, up to S seconds ago
     nab-clip on | off | status              whether Steam keeps the last 15 minutes
 """
+import contextlib
+import fcntl
 import glob
 import json
 import os
@@ -140,19 +142,33 @@ def height():
     return int(steamtalk.run("(settingsStore.clientSettings ?? settingsStore.m_ClientSettings)?.gamerecording_video_maxheight ?? 0") or 0)
 
 
+@contextlib.contextmanager
+def noting():
+    """What full speed wrote down is read and changed by one at a time."""
+    with open(FAST + ".note", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def during_fast(on):
-    """Full speed is on: clips come back small, and off means off afterwards too."""
-    if on:
-        switch(True, 720)
-        return "Clips are on again, a little smaller, so they cost less speed."
-    with open(FAST) as f:
-        was = json.load(f)
-    was["clips"] = 0
-    with open(FAST + ".new", "w") as f:
-        json.dump(was, f)
-    os.replace(FAST + ".new", FAST)
-    switch(False)
-    return "Clips are off."
+    """Full speed is on: clips come back small. What was said last also counts afterwards. None if full speed is over by now."""
+    with noting():
+        try:
+            with open(FAST) as f:
+                was = json.load(f)
+        except (OSError, ValueError):
+            return None
+        was["clips"] = int(on)
+        if "height" not in was:                         # they were off before: afterwards the size is as it was, or his usual one
+            was["height"] = height() or HIGH
+        with open(FAST + ".new", "w") as f:
+            json.dump(was, f)
+        os.replace(FAST + ".new", FAST)
+        if on:
+            switch(True, 720)
+            return "Clips are on again, a little smaller, so they cost less speed."
+        switch(False)
+        return "Clips are off."
 
 
 def main():
@@ -163,8 +179,8 @@ def main():
     what = a[0] if a else "60"
     path = None
     try:
-        if what in ("on", "off") and os.path.exists(FAST):
-            say = during_fast(what == "on")
+        if what in ("on", "off") and os.path.exists(FAST) and (say := during_fast(what == "on")):
+            pass
         elif what in ("on", "off"):
             switch(what == "on"); say = "Clips are on. Steam keeps the last 15 minutes of every game." if what == "on" else "Clips are off."
         elif what == "status":

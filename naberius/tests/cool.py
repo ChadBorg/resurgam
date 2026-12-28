@@ -1,4 +1,5 @@
-"""Cool tune and full speed after a crash: what was noted then is put back first, or nothing new begins. With a pretend power setting that sometimes doesn't answer."""
+"""Cool tune and full speed after a crash: what was noted then is put back first, or nothing new begins. With a pretend power setting that sometimes doesn't answer.
+And clips while full speed is on: the last thing that was said counts afterwards."""
 import contextlib
 import importlib.machinery
 import importlib.util
@@ -8,6 +9,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import types
 
 sys.dont_write_bytecode = True
@@ -99,7 +101,7 @@ def setting(face, name, kind=None, value=None, raw=False):
 def switch(on, high=None):
     if steam["deaf"]:
         raise OSError("Steam is still starting")
-    steam.update(clips=int(on), height=high or steam["height"])
+    steam.update(clips=int(on), height=steam["height"] if high is None else high)
 
 
 fast.setting = setting; fast.clip.switch = switch; fast.clip.recording = lambda: steam["clips"]; fast.clip.height = lambda: steam["height"]
@@ -111,4 +113,24 @@ with open(fast.SAVED) as f:
     expect("Steam doesn't answer: clips stay written down", json.load(f) == {"clips": 1, "height": 1080} and "right now" in said.getvalue(), said.getvalue())
 steam["deaf"] = False
 expect("and come back later", fast.put_back() is True and (steam["clips"], steam["height"]) == (1, 1080) and not os.path.exists(fast.SAVED), steam)
+
+# "Clips on" and "clips off" while full speed is on
+for before, said, during, after in (
+    ((1, 1080), [], (0, 1080), (1, 1080)), ((1, 1080), [True], (1, 720), (1, 1080)), ((1, 1080), [False], (0, 1080), (0, 1080)), ((1, 0), [True, True], (1, 720), (1, 0)),
+    ((1, 1440), [False, True], (1, 720), (1, 1440)), ((1, 1440), [True, False], (0, 720), (0, 1440)),
+    ((0, 1440), [True], (1, 720), (1, 1440)), ((0, 0), [True], (1, 720), (1, 1080)), ((0, 1440), [True, False], (0, 720), (0, 1440)),
+):
+    steam.update(clips=before[0], height=before[1]); fast.write({"boost": 1, **({"clips": 1, "height": before[1]} if before[0] else {})})
+    if before[0]:
+        switch(False)
+    for on in said:
+        fast.clip.during_fast(on)
+    expect(f"clips {before}, then said {said}", (steam["clips"], steam["height"]) == during, steam)
+    fast.put_back(); expect(f"clips {before}, said {said}, and full speed ends", (steam["clips"], steam["height"]) == after, steam)
+
+# Said in the moment full speed puts things back: it isn't overwritten
+steam.update(clips=0, height=1080); fast.write({"clips": 1, "height": 1080})
+fast.clip.switch = lambda on, high=None: (time.sleep(.3), switch(on, high))
+t = threading.Thread(target=fast.put_back); t.start(); time.sleep(.1)
+expect("full speed is over by then", fast.clip.during_fast(False) is None and not os.path.exists(fast.SAVED)); t.join()
 sys.exit(bad)
