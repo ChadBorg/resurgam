@@ -17,15 +17,23 @@ He saw a first try with a realistic wound and said: "way too hyper realistic... 
 - Run every finished frame through `snap.py`. It puts them back on his blocks and in his colours, so nothing realistic can get through.
 - Simple is fine. If a clip gets too wild, use fewer details.
 
+## Where the wound goes
+
+The first try put it on his eye. He said: "way more to the right... we want the wing to be gone... like the actual wing".
+
+- `no-wing.png` is right: the whole wing gone, both eyes and the body untouched. `no-wings.png` is the same with both gone.
+- Start from those, and only add the small torn shoulder where the wing was joined, at x 495 to 520, y 330 to 480.
+- `may-change.png` is a mask. White is where the model may draw. Copy everything else back from the original picture afterwards, so his face can't change. For `cerberus` there is no mask, as all of him changes.
+
 ## Clips to make
 
 Frames as PNG, 768x768, 24 a second, on flat green `#00b140`. The camera never moves. He keeps the same place, size and blocky pixel style as in `bat.png`.
 
 | Folder | Length | First picture | Last picture |
 |---|---|---|---|
-| `tear` | about 1.2 s | `bat.png` | The wing on the right side of the picture is ripped off at the shoulder: a few flat red blocks, two or three pale tendon strings, a bit of bone, a few red drops. The rest is unchanged |
+| `tear` | about 1.2 s | `bat.png` | `no-wing.png` with a torn shoulder: a few flat red blocks, two or three pale tendon strings, a bit of bone, a few red drops. The rest is unchanged |
 | `heal` | about 2.5 s | End of `tear`, with the torn wing hanging or lying beside him | Exactly `bat.png` |
-| `tear-both` | about 1.2 s | End of `tear` | Both wings gone |
+| `tear-both` | about 1.2 s | End of `tear` | `no-wings.png` with both shoulders torn |
 | `cerberus` | about 3 s | End of `tear-both` | Cerberus, standing |
 | `cerberus-talk` | about 1.5 s, loops | Cerberus | The same picture, after the mouths open and close |
 
