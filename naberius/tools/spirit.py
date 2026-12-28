@@ -1,7 +1,9 @@
 """What Naberius needs to play a game himself: eyes, hands, stopping time, a mind and notes. Used by nab-possess and nab-show."""
 import base64
 import collections
+import contextlib
 import ctypes
+import glob
 import importlib.machinery
 import importlib.util
 import json
@@ -19,6 +21,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-look")
 KEPT = os.environ.get("NABERIUS_KEPT") or os.path.expanduser("~/.local/state/naberius/possess")
 STOPPED = f"{RUN}/stopped"
+RAW, SHOWN = "/sys/class/hidraw", "/sys/devices/virtual/input"
 MODEL = os.environ.get("NABERIUS_POSSESS_MODEL", "opus")
 LATE = .1                                       # seconds from a press until the picture shows it
 WIDE = 480                                      # how wide the small picture is that his moves follow
@@ -246,9 +249,21 @@ class Beside:
         return [x[2:] for x in KEY.iter_unpack(data[:len(data) // KEY.size * KEY.size])]
 
 
+class NoPad(OSError):
+    """There is no controller he could watch, so he couldn't tell when you take over."""
+    def __init__(self):
+        super().__init__("no controller to watch")
+        off = False
+        for n in glob.glob(f"{SHOWN}/input*/name"):
+            with contextlib.suppress(OSError), open(n) as f:
+                off = off or "Elite" in f.read()            # what the Go shows while both are off, see arms.cpp
+        self.say = "Not while both controllers are off the Go, I can't tell when you take over then. Clip one back on and ask me again." if off else "I can't find the controller. Try again in a moment."
+
+
 class Hands:
     """Presses the Go's own controller, and notices when somebody else does."""
-    def __init__(self):
+    def __init__(self, watch=True):
+        self.watch = watch                      # only to let go of everything he needs nothing to watch
         self.held, self.push, self.lock = {}, {s: collections.deque([(0.0, 0.0, 0.0)], 40) for s in STICKS}, threading.Lock()       # when each was last held, and the latest pushes
         self.touched, self.gone = threading.Event(), threading.Event()
         self.open()
@@ -257,21 +272,20 @@ class Hands:
         import gi
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
-        self.glib, self.bus, self.fd = GLib, Gio.bus_get_sync(Gio.BusType.SYSTEM), self.find()
+        self.glib, self.bus, self.fd = GLib, Gio.bus_get_sync(Gio.BusType.SYSTEM), self.find() if self.watch else None
 
     def find(self):
         if pad := os.environ.get("NABERIUS_PAD"):               # a pretend one, for tests
             return os.open(pad, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
-        base = "/sys/class/hidraw"
-        for n in sorted(os.listdir(base)):
+        for n in sorted(os.listdir(RAW)):
             try:
-                with open(f"{base}/{n}/device/uevent") as f:
+                with open(f"{RAW}/{n}/device/uevent") as f:
                     what = f.read()
                 if "HID_ID=0003:000028DE:" in what and not ("HID_PHYS=usb-" in what and "/input2" not in what):
                     return os.open("/dev/" + n, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
             except OSError:
                 continue
-        raise OSError("no controller to watch")       # without that he couldn't tell when you take over
+        raise NoPad
 
     def send(self, name, kind, value):
         if "NABERIUS_DRY" in os.environ:        # for testing: everything but the pressing

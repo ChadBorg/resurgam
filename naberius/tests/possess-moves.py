@@ -8,6 +8,7 @@ m = do({"press": "a", "times": 99, "ms": 99999}); assert m[0]["what"] == "A" and
 m = do({"stick": "left", "to": [9, -9], "ms": 1e9}, {"press": "X", "with": ["RT", "GUIDE"]}); assert m[0]["to"] == (1.0, -1.0) and m[0]["ms"] == 8000 and m[1]["with"] == ["RT"]
 assert p.understood('Sure! {"do":[],"state":"go"} so') == {"do": [], "state": "go"} and p.understood("no") == p.understood("[1]") == p.understood('{"do": [}') == {}
 assert p.ONLINE.search("Helldivers 2") and not p.ONLINE.search("Hades II")
+OurHands = p.Hands
 class Hands(p.Hands):
     def open(self): pass
     def send(self, *a): pass
@@ -45,3 +46,16 @@ for words, n in {"do the level 2 run 10 times": 10, "do it a hundred and fifty t
 for words, s in {"do it for two hours": 7200, "for half an hour": 1800, "keep going for an hour and a half": 5400, "for the next 45 minutes": 2700, "do this for me for two and a half hours": 9000, "ten times": None, "for me": None}.items():
     assert show.how_long(words) == s, f"{words}: {show.how_long(words)}"
 t = show.Turning(.2, 1.5, -1.4); assert t.of(.1) == 0 and all(abs(t.of(t.push(v)) - v) < 1e-6 for v in (-1.3, -.2, .1, .9)) and t.push(.5) < 0 < t.push(-.5)
+# With both controllers off the Go there is nothing he could tell your touch by. He says so, and can still let go of everything.
+import types
+for shown, right in (("Microsoft X-Box One Elite 2 pad", "Clip one back on"), ("a keyboard", "Try again in a moment")):
+    with tempfile.TemporaryDirectory() as top:
+        os.makedirs(top + "/raw"); os.makedirs(top + "/shown/input5"); p.RAW, p.SHOWN = top + "/raw", top + "/shown"
+        with open(top + "/shown/input5/name", "w") as f: f.write(shown + "\n")
+        os.environ.pop("NABERIUS_PAD", None); os.environ.pop("NABERIUS_DRY", None); let_go = []
+        gio = types.SimpleNamespace(BusType=types.SimpleNamespace(SYSTEM=0), bus_get_sync=lambda *a: types.SimpleNamespace(call_sync=lambda *a: let_go.append(a[4][1][0])))
+        sys.modules["gi"] = types.SimpleNamespace(require_version=lambda *a: None); sys.modules["gi.repository"] = types.SimpleNamespace(Gio=gio, GLib=types.SimpleNamespace(Variant=lambda kind, v: (kind, v)))
+        try: OurHands(); said = "found one"
+        except OSError as e: said = getattr(e, "say", "nothing")
+        assert right in said, said
+        OurHands(watch=False).release(); assert "Gamepad:Button:South" in let_go and "Gamepad:Axis:LeftStick" in let_go

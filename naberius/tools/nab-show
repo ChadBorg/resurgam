@@ -811,7 +811,7 @@ def main():
         hands, eyes = Hands(), Eyes()
     except OSError as e:
         print(repr(e), file=sys.stderr)
-        tell(say="I can only do that in Game Mode, with a game open."); return
+        tell(say=getattr(e, "say", "I can only do that in Game Mode, with a game open.")); return
     spirit.ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)
     if a[0] == "watch":
         folder = f"{shelf(game)}/{time.strftime('%Y%m%d-%H%M%S')}"; w = Watcher(hands, eyes, folder)
