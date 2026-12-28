@@ -1,3 +1,5 @@
+> **Not needed any more (2026-12-27).** He chose to have Cerberus and the wings drawn in code like the bat, on the Go. Kept for reference. `snap.py` is too coarse for his thin outline.
+
 # Art to make on the PC: the torn wings and Cerberus
 
 For the Claude in the owner's main chat on his PC. He wants this art made by Hugging Face models, not drawn by Claude, and he wants the models on the PC because the Go has too little memory.

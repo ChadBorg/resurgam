@@ -52,7 +52,15 @@ He wants the Go to act like a Switch: both controllers off means one Xbox contro
 - **Only the system may read that report.** A small listener does it, started by hand with his password and gone after a restart. For good it needs a system service in the image (`tools/arms-reader.py` in the Naberius folder is the draft).
 - **Tested for real on 2026-12-27:** both off gave an Xbox Elite controller about 2 seconds after the second arm came off, Steam recognised it, and presses arrived. Both back on returned to `deck-uhid`.
 - **Not tested:** in a game, a real Y1 hold on it, FPS mode with this version, and whether the arms count as off while charging in the grip.
-- The wing and Cerberus animations wait for the art, see `art/README.md`.
+
+**What he does with it (desktop, 2026-12-27):**
+
+- One arm off, or FPS mode: that wing stretches, snaps off and crumbles. About 2 seconds later tendons haul it back up and it heals through flesh, white skin and black.
+- Both off: both wings go, his seal lifts him, he comes apart into flesh, two more heads push out of the torn shoulders, he turns white, then black. Then he stays Cerberus.
+- An arm back on: he is built up from bone into the bat again.
+- Cerberus follows the 1863 engraving: three dog heads, a nobleman's coat, lace and a crow's feet. Drawn in code in blocks, like the bat. No model made either of them.
+- 8.3 ms a frame on the TV during all of it, at 120 Hz. Tested with pretend arm signals.
+- **Not yet:** the small emblem in Game Mode doesn't do any of this.
 
 ## Fixing mode
 
