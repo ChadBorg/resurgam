@@ -102,6 +102,18 @@ Offered, not picked: same aim in every shooter, "How did I die?", race yourself,
 
 | Idea | Status |
 | - | - |
-| Faster trigger: the low-lag layer, which the image already has but nothing switches on (`LOW_LATENCY_LAYER=1`) | "Best one so far", no go yet. Measure first; not for games with anti-cheat |
+| Faster trigger: the low-lag layer, which the image already has but nothing switches on (`LOW_LATENCY_LAYER=1`) | Go given, measured, **not built**: it freezes the graphics (see `findings.md`). Games with AMD Anti-Lag 2 in their own menu can use that instead, Mesa 26.3 has it |
 | Party night: "party" shows a code on the TV, the friends' phones become controllers, up to 8 (gamingcouch.com, free, early version) | Liked, **only noted, not to be started** |
 | Announcer on clips: "clip that" becomes a tall video with captions and a commentator, made on the PC (AutoShorts does something like it) | Liked, **only noted, not to be started** |
+
+# More frames (2026-12-28)
+
+All five were picked ("do them all").
+
+| Idea | Status |
+| - | - |
+| 16 The graphics get more of the 30 W | On `main` since `0e29238`, part of "full speed" (`nab-fast`) |
+| 17 Gaming scheduler | Same. Steam's switch for it did nothing until now, so the image needs `0e29238` too. **Not tried in a game yet** |
+| 18 More graphics memory (BIOS) | He changes it himself, at the Go |
+| 19 Steam's recorder rests | Part of "full speed". The biggest gain of all |
+| 20 A lighter FSR 4 for small chips | Waiting. AMD has it since 4.1.2 (October 2026), Valve's Proton doesn't, not even the preview branch of 2026-12-27 (same file as before). OptiScaler 0.9.5 brings it along; not downloaded |

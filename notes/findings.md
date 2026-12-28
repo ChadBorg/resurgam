@@ -168,3 +168,37 @@ Connections {
 - **Measured** in the Industria 2 demo, 1920x1080, one spot in the game, 8 s each, one run each: FSR 3 Performance 54.3 FPS, FSR 4 Performance 48.5, FSR 3 Quality 38.9. While turning, FSR 3 Performance has jagged edges, FSR 4 Performance doesn't and looks about like FSR 3 Quality.
 - **Not covered:** games with only NVIDIA's DLSS. OptiScaler could do those, and has a lighter model for chips like this one. It puts files into the game's folder.
 - **Could break:** if Valve or AMD change the check, it falls back to FSR 3 silently. `nab sharp label` shows which one runs.
+
+## More frames from the same 30 W (2026-12-28)
+
+Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at 60 Hz, 30 W limit untouched.
+
+| | FPS | Graphics clock |
+| - | - | - |
+| As it was | 44.5 | 1790 MHz |
+| Steam's background recording off | 52.8 | 1900 MHz |
+| Processor turbo off too | 55.2 | 2090 MHz |
+| Turbo off alone | 45.6 | 1930 MHz |
+| Recording at 720p instead of 1080p | 50.2 | 1820 MHz |
+
+- 5 s each, settled, repeated several times on the same day with the same order; later runs started at 41 to 42 and ended at 50 to 52.
+- **Worse, so not used:** doubled threads (SMT) off, 43.3 against 44.9. Graphics clock forced to "high": 36.7, and it drew 40 W at 88 °C, over the limit.
+- Whether it helps depends on the game, so `nab-fast` tries it in the running game.
+
+## Steam's CPU scheduler switch does nothing (2026-12-28)
+
+- **What happens:** SteamOS Manager says `lavd` is on, `/sys/kernel/sched_ext/state` says `disabled`.
+- **Cause, proven in the log:** it only starts `scx_loader.service`, and that has no `default_sched` in `/usr/share/scx_loader/config.toml`, so it loads nothing.
+- **Fix:** set `default_sched = "scx_lavd"` there. On `main` since `0e29238`; still to be checked after the restart. Bazzite has the same gap.
+
+## The low-lag layer freezes the graphics (2026-12-28)
+
+- `vulkan-low-latency-layer` 0.2.0 with `LOW_LATENCY_LAYER_REFLEX=1`, Industria 2 demo, Proton 11.0-3, Mesa 26.3.3. As soon as the game uses Reflex, a compute queue hangs and is reset (`comp_1.x.x ring reset`), and the picture stands still. 3 of 3 starts, one of them without any measuring tools. The same start without the layer runs.
+- `dxgi.hideAmdGpu=True` alone brings up a hidden window, "Known issues with graphics driver", and the game waits for it forever. With `PROTON_FORCE_NVAPI=1` it doesn't.
+- **Harmless tricks, no use:** `VKD3D_SWAPCHAIN_LATENCY_FRAMES=1` halves the frames, `2` costs 7 of 42 for 2 ms. Holding the frames just below the maximum: +1 ms ± 4, so nothing (56 nudges of the view, filmed by Steam's recorder).
+
+## Game Mode crashed while its picture was being recorded (2026-12-28)
+
+- `gamescope: ../src/pipewire.cpp:54: destroy_buffer: Assertion 'false' failed`, right after `stream state changed: streaming`. Once, the only gamescope crash in the Go's log.
+- It came while a second program (`gst-launch-1.0 pipewiresrc`) kept connecting to the stream and was cut off. Steam's own recorder went off and on 15 times in a row without trouble.
+- **Guess:** a picture buffer from the last connection is freed twice. Don't measure with `pipewiresrc`; let Steam record and read its files.
