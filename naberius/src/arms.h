@@ -24,7 +24,8 @@ public:
     explicit Arms(QObject *parent = nullptr);
     bool apart() const { return !left && !right && !fps; }
     void pretend(const QString &what);      // for tests: none, left, right, both, fps, or real
-    bool left = true, right = true, fps = false, xbox = true;       // xbox: may change the controller type
+    void allow(bool yes);                   // whether it may change the controller type: not during two-player mode, which shows its own
+    bool left = true, right = true, fps = false, xbox = true;       // xbox: it may
 signals:
     void changed();
     void controller(const QString &type);   // what the Go shows its controllers as from now on

@@ -52,9 +52,16 @@ void Arms::settle() {
     if (apart()) keep.start();              // the Game Mode overlay sets the type back each time a game starts
 }
 
+// After two-player mode the arms may be anywhere, and nothing changes any more that would say so.
+void Arms::allow(bool yes) {
+    if (yes == xbox) return;
+    xbox = yes; if (!yes) { keep.stop(); return; }
+    show(4); if (apart()) keep.start();
+}
+
 // Asks InputPlumber, which runs the Go's controllers, to show them as another kind.
 void Arms::show(int tries) {
-    const bool want = apart(); if (!want && !ours) return;
+    const bool want = apart(); if (!xbox || (!want && !ours)) return;
     const QString service = "org.shadowblip.InputPlumber"; const auto bus = QDBusConnection::systemBus();
     auto get = [&](const QString &where, const QString &face, const QString &what) {
         QDBusMessage m = QDBusMessage::createMethodCall(service, where, "org.freedesktop.DBus.Properties", "Get"); m << face << what;

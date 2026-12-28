@@ -23,6 +23,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSocketNotifier>
 #include <QTcpServer>
 #include <QTimer>
 #include <algorithm>
@@ -133,6 +134,17 @@ static int checkOffline(int argc, char **argv) {
     return 0;
 }
 
+// Which controller games see while the arms come off and two-player mode comes and goes, told line by line. The bus is the test's own.
+static int checkArms(int argc, char **argv) {
+    QCoreApplication app(argc, argv); Arms arms; QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1;
+    QSocketNotifier next(0, QSocketNotifier::Read);
+    QObject::connect(&next, &QSocketNotifier::activated, &app, [&] {
+        const QByteArray l = in.readLine().trimmed(); if (l.isEmpty()) return app.quit();
+        if (l.startsWith("two ")) arms.allow(l != "two yes"); else arms.pretend(QString::fromLatin1(l));
+    });
+    return app.exec();
+}
+
 // What comes of listening when only the programs in this folder can be started, so never with the real microphone.
 static int checkVoice(int argc, char **argv, const QByteArray &folder) {
     qputenv("PATH", folder); qputenv("XDG_RUNTIME_DIR", folder); QCoreApplication app(argc, argv); Voice voice;
@@ -152,6 +164,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-orders") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).trimmed(); std::printf("%-14s %s\n", qPrintable(Orders::meant(l)), qPrintable(l)); } return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-rules") return checkRules(argc > 2 && QByteArray(argv[2]) == "mending");
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
+    if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
     if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
@@ -192,7 +205,7 @@ int main(int argc, char **argv) {
         QObject::connect(&voice, &Voice::listeningChanged, &lights, [&] { lights.set("listening", voice.isListening()); });
         QObject::connect(&voice, &Voice::listeningChanged, &orders, [&] { if (voice.isListening()) orders.begin(); });
         QObject::connect(&brain, &Brain::busyChanged, &lights, [&] { lights.set("thinking", brain.isBusy()); });
-        QObject::connect(&orders, &Orders::changed, &lights, [&] { lights.set("two", orders.isTwo()); if (mayswitch) arms.xbox = !orders.isTwo(); });      // the two pads replace the one Xbox controller
+        QObject::connect(&orders, &Orders::changed, &lights, [&] { lights.set("two", orders.isTwo()); if (mayswitch) arms.allow(!orders.isTwo()); });      // the two pads replace the one Xbox controller
         QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.said(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
         lights.start();
     }
