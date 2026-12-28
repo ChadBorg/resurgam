@@ -36,3 +36,15 @@ Dropped: changing boot animation, one-tap looks, TV mode.
 | Snap sound, FPS loadouts, "Where was I?" | Offered. He didn't pick them |
 
 Dropped: stick rings that fill from the bottom like a bottle. The rings only take one color or effect for the whole ring, and a plain fade was not wanted.
+
+# Fourth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| "Clip that": saves the last minute of the game | Built. Steam's own recording is now set to always, 15 minutes per game. The clip is joined from Steam's pieces without converting, one minute takes 0.4 s. Tested with a real recording made on the desktop. **Not tested:** in Game Mode, and what the recording costs in frame rate |
+| "Will it run?": judges a game before buying | Built. Uses Valve's tests, players' reports, needs and price, and a web search for anti-cheat. Answers checked for two games |
+| His phone (an iPhone 17) | Clips open on the phone through a code on the screen, no app needed. The code was read by a program, not yet by the phone. Texts and calls need Bluetooth pairing (Apple's notification service for accessories): not started |
+| Three quick presses of Y1: only the emblem, already listening | Built for Game Mode and the desktop. Passed nine ways of pressing a pretend button. **Not tested on the real button** |
+| Play on the PC from outside the house | Asked about. Tailscale is in the image already but switched off. Not set up |
+
+Not wanted: saves that follow him, achievements for old games, achievement hunter, TV control, Discord, music, room lights.
