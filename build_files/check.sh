@@ -31,6 +31,7 @@ for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-
 done
 "${ROOT}/usr/libexec/resurgam/quick-resume" || fail "quick-resume does not run"
 "${ROOT}/usr/libexec/resurgam/arms" --check || fail "arms reads the controller wrongly"
+"${ROOT}/usr/libexec/resurgam/clean-colors" --check || fail "clean-colors does not run"
 
 for link in system/suspend.target.wants/resurgam-after-sleep.service system/timers.target.wants/resurgam-update.timer \
     system/multi-user.target.wants/resurgam-arms.service \

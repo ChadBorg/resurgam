@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -I
+"""Puts the graphics chip's colour settings back to normal before the desktop starts.
+
+Game Mode leaves its colour correction for the TV behind, and the desktop doesn't know about it, so
+everything looks gray and muted. Only works while nothing else is driving the screens.
+
+    clean-colors          clears what was left behind
+    clean-colors --check  only says what it finds
+"""
+import ctypes as C
+import fcntl
+import glob
+import os
+import sys
+import time
+
+ONE = 1 << 32       # "times one" in the chip's way of writing it
+CRTC, PLANE = 0xCCCCCCCC, 0xEEEEEEEE
+LEFT = {"AMD_CRTC_REGAMMA_TF": 0, "AMD_PLANE_DEGAMMA_LUT": 0, "AMD_PLANE_DEGAMMA_TF": 0, "AMD_PLANE_HDR_MULT": ONE, "AMD_PLANE_CTM": 0, "AMD_PLANE_SHAPER_LUT": 0,
+        "AMD_PLANE_SHAPER_TF": 0, "AMD_PLANE_LUT3D": 0, "AMD_PLANE_BLEND_LUT": 0, "AMD_PLANE_BLEND_TF": 0}
+
+
+def struct(*fields):
+    return type("S", (C.Structure,), {"_fields_": [(n, {4: C.c_uint32, 8: C.c_uint64, 32: C.c_char * 32}[s]) for n, s in fields]})
+
+
+Res = struct(("fb", 8), ("crtc", 8), ("conn", 8), ("enc", 8), ("nfb", 4), ("ncrtc", 4), ("nconn", 4), ("nenc", 4), ("a", 4), ("b", 4), ("c", 4), ("d", 4))
+Planes = struct(("ids", 8), ("n", 4))
+Obj = struct(("props", 8), ("vals", 8), ("n", 4), ("id", 4), ("type", 4))
+Prop = struct(("vals", 8), ("enums", 8), ("id", 4), ("flags", 4), ("name", 32), ("nv", 4), ("ne", 4))
+Set = struct(("value", 8), ("prop", 4), ("obj", 4), ("type", 4))
+
+
+def call(fd, nr, s):
+    fcntl.ioctl(fd, 3 << 30 | C.sizeof(s) << 16 | 0x64 << 8 | nr, s)
+
+
+def things(fd):
+    """Every output and layer of the chip."""
+    for cap in (2, 3):
+        fcntl.ioctl(fd, 1 << 30 | 16 << 16 | 0x64 << 8 | 0x0D, (C.c_uint64 * 2)(cap, 1))
+    r = Res(); call(fd, 0xA0, r)
+    ids = (C.c_uint32 * r.ncrtc)(); q = Res(ncrtc=r.ncrtc, crtc=C.addressof(ids)); call(fd, 0xA0, q)
+    p = Planes(); call(fd, 0xB5, p); layers = (C.c_uint32 * p.n)(); p.ids = C.addressof(layers); call(fd, 0xB5, p)
+    return [(i, CRTC) for i in ids] + [(i, PLANE) for i in layers]
+
+
+def leftovers(fd):
+    for i, kind in things(fd):
+        o = Obj(id=i, type=kind); call(fd, 0xB9, o)
+        props, vals = (C.c_uint32 * o.n)(), (C.c_uint64 * o.n)(); o.props, o.vals = C.addressof(props), C.addressof(vals); call(fd, 0xB9, o)
+        for prop, value in zip(props, vals):
+            x = Prop(id=prop); call(fd, 0xAA, x); name = x.name.decode()
+            if name in LEFT and value != LEFT[name]:
+                yield i, kind, prop, name
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    for card in sorted(glob.glob("/dev/dri/card*")):
+        end = time.monotonic() + 3          # Game Mode may still be letting go of the screens
+        while True:
+            fd = os.open(card, os.O_RDWR | os.O_CLOEXEC)
+            try:
+                found = list(leftovers(fd))
+                if check or not found:
+                    print(card, "left behind:" if found else "clean", *(f"{n}@{i}" for i, _, _, n in found)); break
+                for i, kind, prop, name in found:
+                    try:
+                        call(fd, 0xBA, Set(value=LEFT[name], prop=prop, obj=i, type=kind))
+                    except PermissionError:
+                        raise
+                    except OSError as e:            # one refusal must not stop the rest
+                        print(name, i, e)
+                print(card, "cleared", len(found), "settings,", len(list(leftovers(fd))), "left"); break
+            except PermissionError:
+                if time.monotonic() > end:
+                    print(card, "is in use, nothing changed"); break
+            finally:
+                os.close(fd)
+            time.sleep(.1)
+
+
+if __name__ == "__main__":
+    main()
