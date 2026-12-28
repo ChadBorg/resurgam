@@ -33,6 +33,10 @@ done
 "${ROOT}/usr/libexec/resurgam/arms" --check || fail "arms reads the controller wrongly"
 "${ROOT}/usr/libexec/resurgam/clean-colors" --check || fail "clean-colors does not run"
 
+# Steam's switch for the gaming scheduler only starts this loader, which does nothing unless it is told what to load.
+grep -q '^default_sched = "scx_lavd"' "${ROOT}/usr/share/scx_loader/config.toml" && [[ -x "${ROOT}/usr/bin/scx_lavd" && -x "${ROOT}/usr/bin/scx_loader" ]] || fail "the gaming scheduler can't be switched on"
+[[ ! -e "${ROOT}/usr/lib/systemd/system/multi-user.target.wants/scx_loader.service" && ! -e "${ROOT}/etc/systemd/system/multi-user.target.wants/scx_loader.service" ]] || fail "the gaming scheduler would always run"
+
 for link in system/suspend.target.wants/resurgam-after-sleep.service system/timers.target.wants/resurgam-update.timer \
     system/multi-user.target.wants/resurgam-arms.service \
     user/default.target.wants/resurgam-start.service user/default.target.wants/resurgam-crash.path; do
@@ -41,7 +45,7 @@ done
 
 # Naberius must start with the Qt that is in this image. This much of him runs without a screen.
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "clip that")" == "clip 60"* ]] || fail "Naberius does not start"
-for part in nab nab-possess nab-show nab-sharp spirit.py nab-setup naberius.md libnabeye.so; do
+for part in nab nab-possess nab-show nab-sharp nab-fast spirit.py nab-setup naberius.md libnabeye.so; do
     [[ -s "${ROOT}/usr/libexec/naberius/${part}" ]] || fail "Naberius misses ${part}"
 done
 grep -q "^Exec=naberius" "${ROOT}/usr/share/applications/naberius.desktop" || fail "Naberius has no entry in the app menu"

@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
     QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &settle, poke);
     for (QScreen *s : app.screens()) QObject::connect(s, &QScreen::geometryChanged, &settle, poke);
 
-    Brain brain; Voice voice; Hold hold; Arms arms; arms.xbox = !test && !qEnvironmentVariableIsSet("NABERIUS_ARMS"); QObject::connect(&host, &Host::pretendArms, &arms, &Arms::pretend); host.brain = &brain; Cool cool; Lights lights; Orders orders(gaming ? &cool : nullptr, &lights); host.orders = &orders;
+    Brain brain; Voice voice; Hold hold; Arms arms; arms.xbox = !test && !qEnvironmentVariableIsSet("NABERIUS_ARMS"); QObject::connect(&host, &Host::pretendArms, &arms, &Arms::pretend); host.brain = &brain; Cool cool, fast(true); Lights lights; Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, &lights); host.orders = &orders;
     const bool mayswitch = arms.xbox;
     if (!test) {                                        // the stick lights follow what he does
         QObject::connect(&voice, &Voice::listeningChanged, &lights, [&] { lights.set("listening", voice.isListening()); });

@@ -21,6 +21,7 @@ import steamtalk
 STEAM = os.path.expanduser("~/.local/share/Steam")
 OUT = os.environ.get("NABERIUS_CLIPS", os.path.expanduser("~/Videos/Clips"))
 RECORDINGS = os.environ.get("NABERIUS_RECORDINGS", f"{STEAM}/userdata/*/gamerecordings/video")
+FAST = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "fast-before")       # full speed is on, and how things were
 PIECE, LONGEST = 3.0, 900           # Steam writes pieces of three seconds and keeps fifteen minutes
 
 
@@ -60,8 +61,9 @@ def spoken(seconds):
     return "minute" if m == 1 else f"{m:g} minutes"
 
 
-def switch(on):
-    # Fields of Steam's own settings message: 18212 is when to record (0 never, 1 always), 18202 how much to keep.
+def switch(on, high=None):
+    # Fields of Steam's own settings message: 18212 is when to record (0 never, 1 always), 18202 how much to keep,
+    # 18225 how high the picture may be (0 as high as the screen).
     import base64
 
     def number(n):
@@ -72,7 +74,8 @@ def switch(on):
             if not n:
                 return out
     keep = b"15min"
-    for field in [number(18202 << 3 | 2) + number(len(keep)) + keep] * on + [number(18212 << 3) + number(int(on))]:
+    size = [] if high is None else [number(18225 << 3) + number(high)]
+    for field in size + [number(18202 << 3 | 2) + number(len(keep)) + keep] * on + [number(18212 << 3) + number(int(on))]:
         steamtalk.run(f"SteamClient.Settings.SetSetting('{base64.b64encode(field).decode()}')")
 
 
@@ -83,9 +86,11 @@ def recording():
 def clip(seconds, ago):
     now = time.time()
     newest = max(((p[-1][0], f) for f in glob.glob(RECORDINGS + "/bg_*") if (p := pieces(f))), default=None)
-    if not newest or now - newest[0] > 120:
+    if not newest or now - newest[0] > (15 if os.path.exists(FAST) else 120):
         try:
             if recording() != 1:
+                if os.path.exists(FAST):
+                    return None, "Clips are resting for full speed. Say \"clips on\" and I record again, a little smaller."
                 return None, "Clips are off. Say \"turn on clips\", then start your game again."
         except Exception:
             pass
@@ -128,6 +133,25 @@ def clip(seconds, ago):
     return path, f"Got it. The last {spoken(len(mine) * PIECE)} of {name}."
 
 
+def height():
+    return int(steamtalk.run("(settingsStore.clientSettings ?? settingsStore.m_ClientSettings)?.gamerecording_video_maxheight ?? 0") or 0)
+
+
+def during_fast(on):
+    """Full speed is on: clips come back small, and off means off afterwards too."""
+    if on:
+        switch(True, 720)
+        return "Clips are on again, a little smaller, so they cost less speed."
+    with open(FAST) as f:
+        was = json.load(f)
+    was["clips"] = 0
+    with open(FAST + ".new", "w") as f:
+        json.dump(was, f)
+    os.replace(FAST + ".new", FAST)
+    switch(False)
+    return "Clips are off."
+
+
 def main():
     a = [x for x in sys.argv[1:] if x != "--json"]
     ago = 0.0
@@ -136,7 +160,9 @@ def main():
     what = a[0] if a else "60"
     path = None
     try:
-        if what in ("on", "off"):
+        if what in ("on", "off") and os.path.exists(FAST):
+            say = during_fast(what == "on")
+        elif what in ("on", "off"):
             switch(what == "on"); say = "Clips are on. Steam keeps the last 15 minutes of every game." if what == "on" else "Clips are off."
         elif what == "status":
             say = "Clips are on." if recording() == 1 else "Clips are off."

@@ -1,0 +1,363 @@
+#!/usr/bin/python3
+"""Full speed: more frames out of the same power, while you play.
+
+The processor and the graphics share one power budget. Steam's recorder also takes its part, and so does a processor
+that runs faster than the game needs. So the recorder rests, and two more things are tried back and forth in the
+running game: the processor without its turbo, and the gaming scheduler. Only what really gives more frames stays.
+The power limit is never touched. Everything comes back when the game closes, when it is told to stop, or when
+Naberius is gone.
+
+Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": ...}.
+"""
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import math
+import os
+import signal
+import statistics
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+
+
+def other(name):
+    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, f"{HERE}/nab-{name}"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+cool, clip = other("cool"), other("clip")
+Over, tell = cool.Over, cool.tell
+SAVED = clip.FAST
+STEPS = (30, 36, 40, 45, 48, 50, 60, 72, 90, 120, 144)          # where games and screens like to hold the frame rate
+BUS = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1"]
+
+
+def setting(face, name, kind=None, value=None):
+    """One of the switches Steam's own menu uses."""
+    r = subprocess.run(["busctl", "--user", "get-property" if value is None else "set-property", *BUS, f"{BUS[0]}.{face}", name]
+                       + ([] if value is None else [kind, str(value)]), capture_output=True, text=True, timeout=10)
+    if r.returncode:
+        raise OSError(r.stderr.strip() or f"{name} can't be reached")
+    return r.stdout.split(maxsplit=1)[-1].strip().strip('"') if value is None else None
+
+
+def boost(on):
+    setting("CpuBoost1", "CpuBoostState", "u", int(on))
+
+
+def scheduler(name):
+    setting("CpuScheduler1", "CpuScheduler", "s", name)
+
+
+def scheduler_runs():
+    """Steam's switch says yes even when nothing was started, so ask the kernel."""
+    for _ in range(12):
+        try:
+            with open("/sys/kernel/sched_ext/state") as f:
+                if f.read().strip() == "enabled":
+                    return True
+        except OSError:
+            return False
+        time.sleep(0.25)
+    return False
+
+
+def put_back(patience=0):
+    """Everything as it was, from what was written down. What can't be reached yet stays written down."""
+    end = time.monotonic() + patience
+    while True:
+        try:
+            with open(SAVED) as f:
+                was = json.load(f)
+        except (OSError, ValueError):
+            return False
+        for key, back in (("boost", lambda v: boost(v)), ("scheduler", scheduler), ("clips", lambda v: clips_back(v, was.get("height", 0)))):
+            if key in was:
+                try:
+                    back(was[key])
+                    del was[key]
+                except Exception:
+                    pass
+        if not was.keys() - {"height"}:
+            os.remove(SAVED)
+            return True
+        write(was)
+        if time.monotonic() > end:
+            return False
+        time.sleep(3)                                   # Steam may still be starting
+
+
+def alone(patience):
+    """Only one at a time may switch things, or one would take the other's notes for its own."""
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+    lock, end = open(SAVED + ".lock", "w"), time.monotonic() + patience
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return lock
+        except OSError:
+            if time.monotonic() > end:
+                return None
+            time.sleep(0.2)
+
+
+def clips_back(on, height):
+    if clip.recording() == 1:                           # recording small ones: a new size only counts after a fresh start
+        clip.switch(False)
+        time.sleep(0.5)
+    clip.switch(bool(on), height)
+
+
+def write(what):
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+    with open(SAVED + ".new", "w") as f:
+        json.dump(what, f)
+    os.replace(SAVED + ".new", SAVED)
+
+
+class Go(cool.Go):
+    """The real machine."""
+
+    def __init__(self):
+        from frames import Frames
+        found = cool.playing()
+        if not found:
+            raise Over("no game")
+        self.app, self.pid = found
+        self.frames = Frames()
+        was = {"boost": int(setting("CpuBoost1", "CpuBoostState"))}
+        self.can = {"boost"} if was["boost"] else set()
+        try:
+            was["scheduler"] = setting("CpuScheduler1", "CpuScheduler")
+            if was["scheduler"] == "none" and '"lavd"' in setting("CpuScheduler1", "AvailableCpuSchedulers"):
+                self.can.add("scheduler")
+        except OSError:
+            was.pop("scheduler", None)
+        try:
+            if clip.recording() == 1:
+                was["clips"], was["height"] = 1, clip.height()
+                self.can.add("clips")
+        except Exception:                               # Steam doesn't answer: then clips stay as they are
+            pass
+        write(was)
+
+    def set(self, what, on):
+        if what == "boost":
+            boost(on)
+        elif what == "scheduler":
+            scheduler("lavd" if on else "none")
+            return not on or scheduler_runs()
+        elif what == "clips":
+            clip.switch(on)
+        return True
+
+    def look(self, seconds):
+        """Frames per second, and the slowest frames as a rate."""
+        f, asked, end = self.frames, -1, self.now() + seconds
+        f.times, f.app = [], self.app
+        while self.now() < end:
+            if len(f.times) != asked:                   # one answer for each question
+                asked = len(f.times)
+                f.ask(self.app)
+            f._read(0.05)
+        self.check()
+        ms = [m for _, m in f.times]
+        if len(ms) < 3:
+            return 0.0, 0.0
+        ms.sort()
+        return 1000 / statistics.mean(ms), 1000 / ms[int(len(ms) * 0.97)]
+
+
+class Tuner:
+    def __init__(self, go):
+        self.go, self.turbo, self.gaming = go, True, False
+
+    @staticmethod
+    def held(v):
+        """At the limit of the screen, of Steam or of the game itself: steady, and at a usual number."""
+        return v[1] > 0.96 * v[0] and any(abs(v[0] - s) < 0.02 * s for s in STEPS)
+
+    def wait_for_need(self):
+        """Until there are frames, and they are not at a limit anyway."""
+        told, seen = None, 0
+        while True:
+            v = self.go.look(3)
+            seen = seen + 1 if v[0] >= 15 and not self.held(v) else 0
+            if seen == 2:
+                return v
+            now = "blind" if v[0] < 15 else "held" if self.held(v) else told
+            if now != told and (now == "held" or self.go.now() > 25):
+                told = now
+                if now == "held":
+                    tell(say=f"It's already at a steady {round(v[0])}, the most it shows here. I'll step in when it gets heavy.")
+                    tell(state=f"Waiting for something heavy, it's at a steady {round(v[0])}")
+                else:
+                    tell(state="Waiting until you're playing")
+            self.go.rest(0.5 if seen else 6 if told else 1)
+
+    def gain(self, what, first, second, times, seconds, settle):
+        """How many frames the second way gives over the first, as a part of one, and how far that may be off.
+        They take turns, so that a changing scene weighs the same on both. None when there was nothing to compare."""
+        all_ = []
+        for i in range(times):
+            got = {}
+            for on in (first, second) if i % 2 else (second, first):
+                if not self.go.set(what, on):
+                    return None
+                self.go.rest(settle)
+                got[on] = self.go.look(seconds)[0]
+            if min(got.values()) >= 10:                 # not while it loads
+                all_.append(math.log(got[second] / got[first]))
+        if len(all_) < 3:
+            return None
+        if len(all_) > 5:                               # a hitch in one of them should not decide
+            all_ = sorted(all_)[1:-1]
+        return statistics.mean(all_), statistics.stdev(all_) / math.sqrt(len(all_))
+
+    def better(self, *how):
+        g = self.gain(*how)
+        return 0 if g is None or abs(g[0]) < max(0.007, 1.3 * g[1]) else 1 if g[0] > 0 else -1
+
+    def run(self):
+        before = self.wait_for_need()
+        if "clips" in self.go.can:
+            self.go.set("clips", False)                 # once, not back and forth: starting it over is not free
+            self.go.rest(4)
+        if "boost" in self.go.can:
+            self.turbo = self.better("boost", True, False, 11, 1.2, 0.35) != 1
+            self.go.set("boost", self.turbo)
+        if "scheduler" in self.go.can:
+            self.gaming = self.better("scheduler", False, True, 5, 2.0, 1.2) == 1
+            self.go.set("scheduler", self.gaming)
+        self.go.rest(0.5)
+        after = self.go.look(4)
+        clips = " Clips rest until you quit. If you want them, say \"clips on\"." if "clips" in self.go.can else ""
+        if self.turbo and not self.gaming and not clips:
+            tell(say="I tried everything I have, but this game already gets all there is. It's all back as it was.")
+            return
+        more = after[0] > 1.02 * before[0]
+        tell(say=(f"Full speed. {round(after[0])} frames now, it was {round(before[0])}." if more else "Full speed is on.") + clips)
+        self.report(after)
+        self.watch()
+
+    def report(self, v):
+        tell(state=", ".join([f"{round(v[0])} frames"] + ["graphics first"] * (not self.turbo) + ["gaming scheduler"] * self.gaming))
+
+    def watch(self):
+        """Other places in the game may need the processor more. Ask again now and then; you don't see it."""
+        while True:
+            self.go.rest(240)
+            v = self.go.look(1.5)
+            if "boost" not in self.go.can or v[0] < 15 or self.held(v):
+                continue
+            want = self.better("boost", True, False, 6, 1.2, 0.35)
+            if want:
+                self.turbo = want == -1
+            self.go.set("boost", self.turbo)
+            self.report(self.go.look(2))
+
+
+class Pretend:
+    """A made-up game: what each thing brings in frames, a cap, and a scene that wanders."""
+
+    def __init__(self, fps=45, cap=999, clips=0.17, turbo=0.04, lavd=None, wander=0.0, later=None, can=("clips", "boost", "scheduler"), end=900):
+        self.fps, self.cap, self.brings, self.wander, self.later, self.end = fps, cap, {"clips": clips, "boost": turbo, "scheduler": lavd}, wander, later, end
+        self.can, self.on, self.t, self.changes = set(can), {"clips": True, "boost": True, "scheduler": False}, 0.0, {"clips": 0, "boost": 0, "scheduler": 0}
+
+    def now(self): return self.t
+    def check(self): pass
+
+    def rest(self, seconds):
+        self.t += seconds
+        if self.later and self.t > self.later[0]:
+            for k, v in self.later[1].items():
+                if k == "cap":
+                    self.cap = v
+                else:
+                    self.brings[k] = v
+            self.later = None
+        if self.t > self.end:
+            raise Over
+
+    def set(self, what, on):
+        self.changes[what] += on != self.on[what]
+        if what == "scheduler" and self.brings[what] is None:
+            return not on
+        self.on[what] = on
+        return True
+
+    def look(self, seconds):
+        self.rest(seconds)
+        f = self.fps * (1 + self.wander * math.sin(self.t / 7) + 0.4 * self.wander * math.sin(self.t * 2.3)) * (1 + 0.008 * math.sin(self.t * 11))
+        f *= 1 + (self.brings["clips"] if not self.on["clips"] else 0) + (self.brings["boost"] if not self.on["boost"] else 0) + ((self.brings["scheduler"] or 0) if self.on["scheduler"] else 0)
+        return (self.cap, self.cap * 0.995) if f > self.cap else (f, f * 0.8)
+
+
+def check():
+    """What he should decide in made-up games."""
+    import contextlib
+    import io
+    for name, go, want, word in (
+        ("clips and graphics first", Pretend(), {"clips": False, "boost": False, "scheduler": False}, "Full speed. 5"),
+        ("while running around", Pretend(wander=0.12), {"clips": False, "boost": False, "scheduler": False}, "Full speed"),
+        ("needs the processor", Pretend(turbo=-0.06), {"clips": False, "boost": True, "scheduler": False}, "Full speed"),
+        ("likes the scheduler", Pretend(lavd=0.05), {"clips": False, "boost": False, "scheduler": True}, "Full speed"),
+        ("scheduler is worse", Pretend(lavd=-0.05), {"clips": False, "boost": False, "scheduler": False}, "Full speed"),
+        ("at the limit", Pretend(fps=90, cap=60), {"clips": True, "boost": True, "scheduler": False}, "already at a steady 60"),
+        ("gets heavy later", Pretend(fps=90, cap=60, later=(100, {"cap": 999})), {"clips": False, "boost": False, "scheduler": False}, "step in"),
+        ("needs the processor later", Pretend(later=(200, {"boost": -0.06})), {"clips": False, "boost": True, "scheduler": False}, "Full speed"),
+        ("nothing helps", Pretend(turbo=0.0, can=("boost", "scheduler")), {"clips": True, "boost": True, "scheduler": False}, "gets all there is"),
+        ("still loading", Pretend(fps=5, end=200), {"clips": True, "boost": True, "scheduler": False}, "Waiting"),
+    ):
+        said, tuner = io.StringIO(), Tuner(go)
+        with contextlib.redirect_stdout(said), contextlib.suppress(Over):
+            tuner.run()
+        text = said.getvalue()
+        ok = go.on == want and word in text and go.changes["clips"] <= 1
+        print("ok  " if ok else "BAD ", f"{name}: {', '.join(k + (' on' if v else ' off') for k, v in go.on.items())};", json.loads(text.splitlines()[0]) if text else "said nothing")
+        if not ok:
+            print(text)
+            sys.exit(1)
+
+
+def main():
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda *_: (_ for _ in ()).throw(Over()))
+    lock = alone(12)
+    if not lock:
+        return tell(say="I'm still putting the last one back. Try again in a moment.")
+    put_back()
+    try:
+        go = Go()
+    except Over:
+        return tell(say="Start a game first, then ask me again.")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        put_back()
+        return tell(say="I can't reach the switches for that right now, so I left everything alone.")
+    try:
+        Tuner(go).run()
+    except Over:
+        pass
+    except OSError:
+        tell(say="I lost sight of the frame rate, so everything is back to normal.")
+    finally:
+        put_back(6)
+        tell(state="off")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        check()
+    elif sys.argv[1:] == ["--put-back"]:
+        if mine := alone(0):                            # otherwise one is running, and does it itself
+            put_back(90)
+    else:
+        main()

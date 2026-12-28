@@ -13,8 +13,8 @@
 
 QString Orders::tool(const char *name) { const QString c = Cool::program(); return c.isEmpty() ? c : QFileInfo(c).path() + "/" + name; }
 
-Orders::Orders(Cool *c, Lights *l, QObject *parent) : QObject(parent), cool(c), lights(l) {
-    if (cool) connect(cool, &Cool::said, this, &Orders::said);
+Orders::Orders(Cool *c, Cool *f, Lights *l, QObject *parent) : QObject(parent), cool(c), fast(f), lights(l) {
+    for (Cool *x : {cool, fast}) if (x) connect(x, &Cool::said, this, &Orders::said);
     for (QProcess *p : {&spirit, &learner}) p->setProcessChannelMode(QProcess::ForwardedErrorChannel);         // what goes wrong there belongs into the journal
     connect(&players, &QProcess::readyReadStandardOutput, this, [this] { read(players); });
     connect(&players, &QProcess::finished, this, [this] { read(players); playing = false; emit changed(); });
@@ -104,6 +104,7 @@ QString Orders::meant(const QString &words) {
         off(R"(\b(stop|off|end|quit|cancel|disable|no more|undo|out)\b)", i), on(R"(\b(on|start|enable|back)\b)", i);
     if (words.split(' ', Qt::SkipEmptyParts).size() > 12) return {};
     if (const QString c = Cool::meant(words); !c.isEmpty()) return "cool " + c;
+    if (const QString f = Cool::fastMeant(words); !f.isEmpty()) return "fast " + f;
     if (question.match(words).hasMatch()) return {};
     if (const bool sure = box.match(words).hasMatch(); sure || (other.match(words).hasMatch() && to.match(words).hasMatch())) {
         if (leave.match(words).hasMatch()) return QStringLiteral("box off");
@@ -113,7 +114,8 @@ QString Orders::meant(const QString &words) {
     if (smooth.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("smooth off") : QStringLiteral("smooth on");
     if (sharp.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("sharp off") : QStringLiteral("sharp on");
     if (toMobile.match(words).hasMatch() || showClips.match(words).hasMatch()) return QStringLiteral("phone on");
-    if (always.match(words).hasMatch() && turn.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("clip off") : on.match(words).hasMatch() ? QStringLiteral("clip on") : QString();
+    static const QRegularExpression bare(R"(^\W*((hey|ok|okay|naberius|please|the|my)\W+)*(clips|clipping)( back)? (on|off)( again| please)?\W*$)", i);
+    if (bare.match(words).hasMatch() || (always.match(words).hasMatch() && turn.match(words).hasMatch())) return off.match(words).hasMatch() ? QStringLiteral("clip off") : on.match(words).hasMatch() ? QStringLiteral("clip on") : QString();
     if (one.match(words).hasMatch()) return QStringLiteral("two off");
     if (two.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("two off") : QStringLiteral("two on");
     if (light.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("lights off") : on.match(words).hasMatch() ? QStringLiteral("lights on") : QString();
@@ -130,7 +132,7 @@ QString Orders::heard(const QString &words) {
     }
     if (m.isEmpty()) return play(words);
     if (m.size() != 2) return {};
-    if (m[0] == "cool" && !cool) return {};         // on the desktop Claude answers that
+    if ((m[0] == "cool" || m[0] == "fast") && !cool) return {};         // on the desktop Claude answers that
     if (m[0] == "possess" && m[1] == "on") return possess(words);
     if (m[0] == "show" && m[1] == "again") return repeat(words);
     return ask(m[0], m[1]);
@@ -147,7 +149,12 @@ QString Orders::play(const QString &words) {
     return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
 }
 QString Orders::ask(const QString &job, const QString &what) {
-    if (job == "cool") return cool ? cool->ask(what) : QStringLiteral("Cool tune works in Game Mode, while a game is open.");
+    if (job == "cool" || job == "fast") {               // one saves power, the other uses all of it, so never both
+        Cool *mine = job == "fast" ? fast : cool, *rival = job == "fast" ? cool : fast;
+        if (!mine) return QStringLiteral("That works in Game Mode, while a game is open.");
+        if (what == "on" && rival && rival->isOn()) rival->ask("off");
+        return mine->ask(what);
+    }
     if (job == "lights") return lights->ask(what);
     if (job == "box") return box(what);
     if (job == "clip") return clip(what);
@@ -164,7 +171,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         if (!watches) return QStringLiteral("I'm not watching."); enough(); return QStringLiteral("One moment.");
     }
     if (job == "smooth" || job == "sharp") { QProcess p; p.start(tool(job == "sharp" ? "nab-sharp" : "nab-smooth"), {what}); p.waitForFinished(6000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
-    if (job != "two") return QStringLiteral("cool, two, lights, box, clip, phone, battery, show or possess");
+    if (job != "two") return QStringLiteral("cool, fast, two, lights, box, clip, phone, battery, show or possess");
     if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
     if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }
     if (what != "on") return QStringLiteral("on, off or status");

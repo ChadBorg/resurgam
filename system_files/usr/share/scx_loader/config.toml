@@ -1,0 +1,4 @@
+# Steam's "CPU scheduler" switch (and Naberius' full speed) only start scx_loader. Without a default
+# here it starts nothing at all, while Steam shows it as on. It still only runs when switched on.
+default_sched = "scx_lavd"
+default_mode = "Auto"

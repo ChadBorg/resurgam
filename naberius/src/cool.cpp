@@ -13,11 +13,11 @@ QString Cool::program() {
     for (const QString &d : {here + "/../tools", here + "/../libexec/naberius"}) if (QFileInfo::exists(d + "/nab-cool")) return QDir(d).canonicalPath() + "/nab-cool";
     return {};
 }
-Cool::Cool(QObject *parent) : QObject(parent) {
+Cool::Cool(bool quick, QObject *parent) : QObject(parent), fast(quick) {
     connect(&p, &QProcess::readyReadStandardOutput, this, &Cool::read);
     connect(&p, &QProcess::finished, this, [this] { read(); state.clear(); emit changed(); });
-    const QString left = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/power-before";
-    if (QFileInfo::exists(left)) QProcess::startDetached(program(), {"--put-back"});         // it was cut off last time
+    const QString left = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/" + (fast ? "fast-before" : "power-before");
+    if (QFileInfo::exists(left)) QProcess::startDetached(tool(), {"--put-back"});         // it was cut off last time
 }
 Cool::~Cool() { p.disconnect(this); if (isOn()) { p.closeWriteChannel(); if (!p.waitForFinished(3000)) p.terminate(), p.waitForFinished(1000); } }
 
@@ -30,16 +30,30 @@ QString Cool::meant(const QString &words) {
     if (!close.match(words).hasMatch() && !(n <= 12 && sure.match(words).hasMatch())) return {};
     return off.match(words).hasMatch() ? QStringLiteral("off") : how.match(words).hasMatch() ? QStringLiteral("status") : QStringLiteral("on");
 }
+QString Cool::fastMeant(const QString &words) {
+    static const auto i = QRegularExpression::CaseInsensitiveOption;
+    #define NICE R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|let's|now|go|go to|give me|give it|i want|i need|turn on|switch to|switch on|start|put it (?:on|in|at)|back to)\W+)*)"
+    static const QRegularExpression
+        plain(NICE R"((?:full speed|full power|max(?:imum)? (?:speed|power|performance|frames|fps)|speed mode|turbo(?: mode)?|performance mode|more (?:frames|fps|speed)|a higher frame ?rate)(?: mode)?(?: (?:on|off|please|now|status))*\W*$)", i),
+        made(NICE R"((?:(?:make|get) (?:it|this|the game|this game)(?: to)?(?: (?:run|go|play))? faster|speed (?:(?:it|this|the game|this game) )?up)(?: please)?\W*$)", i),
+        stop(R"(^\W*(?:(?:hey|ok|okay|naberius|please)\W+)*(?:stop|end|quit|cancel|turn off|switch off|no more|undo) (?:the )?(?:full speed|full power|speed mode|turbo|performance mode)(?: mode)?(?: please)?\W*$)", i),
+        off(R"(\boff\b)", i), how(R"(\bstatus\b|^\W*(?:is|are) (?:the )?(?:full speed|turbo|speed mode)(?: mode)? (?:still )?on\W*$)", i);
+    if (stop.match(words).hasMatch()) return QStringLiteral("off");
+    if (how.match(words).hasMatch() && words.contains(QRegularExpression("full speed|turbo|speed mode", i))) return QStringLiteral("status");
+    if (!plain.match(words).hasMatch() && !made.match(words).hasMatch()) return {};
+    return off.match(words).hasMatch() ? QStringLiteral("off") : QStringLiteral("on");
+}
+QString Cool::tool() const { return fast ? QFileInfo(program()).path() + "/nab-fast" : program(); }
 QString Cool::ask(const QString &what) {
-    if (what == "off") { if (!isOn()) return QStringLiteral("Cool tune isn't running. The power is as you set it."); p.closeWriteChannel(); return QStringLiteral("Cool tune is off. The power is back to what it was."); }
-    if (what == "status") return !isOn() ? QStringLiteral("Cool tune is off. Say cool tune and I'll start.") : state.isEmpty() ? QStringLiteral("Still trying things out. Keep playing.") : "It's running. " + state + ".";
+    if (what == "off") { if (!isOn()) return text("Cool tune isn't running. The power is as you set it.", "Full speed isn't on."); p.closeWriteChannel(); return text("Cool tune is off. The power is back to what it was.", "Full speed is off. Everything is back as it was, clips too."); }
+    if (what == "status") return !isOn() ? text("Cool tune is off. Say cool tune and I'll start.", "Full speed is off. Say full speed and I'll start.") : state.isEmpty() ? QStringLiteral("Still trying things out. Keep playing.") : "It's running. " + state + ".";
     if (what != "on") return QStringLiteral("on, off or status");
     if (isOn()) return state.isEmpty() ? QStringLiteral("Already on it. Keep playing.") : "Already on it. " + state + ".";
     if (Hold::playing().isEmpty()) return QStringLiteral("Start a game first, then ask me again.");
-    state.clear(); p.start(program(), QStringList());
-    if (!p.waitForStarted(2000)) return QStringLiteral("Cool tune didn't start. Ask me on the desktop to look into it.");
+    state.clear(); p.start(tool(), QStringList());
+    if (!p.waitForStarted(2000)) return text("Cool tune didn't start. Ask me on the desktop to look into it.", "Full speed didn't start. Ask me on the desktop to look into it.");
     emit changed();
-    return QStringLiteral("On it. Keep playing while I try less power. It may stutter for a moment.");
+    return text("On it. Keep playing while I try less power. It may stutter for a moment.", "On it. Keep playing for a minute while I try things.");
 }
 void Cool::read() {
     while (p.canReadLine()) {

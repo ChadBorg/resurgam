@@ -58,6 +58,28 @@ clip off|stop recording
 |does elden ring run on this
 |can this run helldivers two
 |is there a video tape in this room
+fast on|full speed
+fast on|Full speed!
+fast on|hey Naberius, go full speed please
+fast on|give me full power
+fast on|more frames
+fast on|I want more FPS
+fast on|make it run faster
+fast on|speed up
+fast on|turbo mode on
+fast off|full speed off
+fast off|stop full speed
+fast off|turn off turbo mode
+fast status|is full speed still on
+clip on|clips on
+clip off|clips off
+clip on|clips back on
+|how do I go full speed in this car
+|full speed ahead or do I sneak
+|how do I get the turbo in this race
+|which gun shoots faster
+|how do I speed up the boat
+cool on|full tune
 smooth on|make this smoother
 smooth on|Naberius, make the game smoother please
 smooth on|double the frames

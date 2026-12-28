@@ -15,7 +15,7 @@ class Orders : public QObject {
     Q_PROPERTY(bool possessed READ isPossessed NOTIFY changed)          // he has the controller
     Q_PROPERTY(bool watching READ isWatching NOTIFY changed)            // you are showing him something
 public:
-    Orders(Cool *cool, Lights *lights, QObject *parent = nullptr);      // cool is only there in Game Mode
+    Orders(Cool *cool, Cool *fast, Lights *lights, QObject *parent = nullptr);      // cool is only there in Game Mode
     ~Orders() override;
     static QString meant(const QString &words);                         // such as "two on", or nothing if it was about something else
     static QString wanted(const QString &words);                        // the game in "play Hades", or nothing
@@ -35,5 +35,5 @@ signals:
     void instead(const QString &words, const QString &code);            // takes the place of what he just answered; code is an address for your phone's camera
 private:
     static QString tool(const char *name); QString box(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words); void read(QProcess &from);
-    Cool *cool; Lights *lights; QProcess players, clipper, page, spirit, learner; QElapsedTimer called, wondered; bool playing = false, toPhone = false, holding = false, watches = false;
+    Cool *cool, *fast; Lights *lights; QProcess players, clipper, page, spirit, learner; QElapsedTimer called, wondered; bool playing = false, toPhone = false, holding = false, watches = false;
 };
