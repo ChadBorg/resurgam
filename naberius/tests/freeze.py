@@ -29,6 +29,8 @@ def tool():
 f = tool()
 if sys.argv[1:2] == ["hold"]:               # the tool itself, for the pretend game only
     f.running = lambda: (int(sys.argv[2]), "1")
+    if sys.argv[3:] != ["stream"]:
+        f.streams = lambda: False           # whatever really runs here
     f.main()
     sys.exit()
 
@@ -84,6 +86,13 @@ try:
     assert moves() == (False, False)
     subprocess.run([TOOL, "--thaw"], check=True, timeout=10)
     assert moves() == (True, True) and not os.path.exists(f.SAVED), "it stayed frozen after a crash"
+
+    # Moonlight shows a game that runs on the PC. Stopping the picture wouldn't stop that one.
+    moon = subprocess.Popen(["moonlight", "-c", "import time; time.sleep(20)", "stream"], executable=sys.executable)
+    p = subprocess.Popen([sys.executable, "-I", __file__, "hold", str(game.pid), "stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
+    said = line(p)
+    p.stdin.close(); p.wait(5); moon.kill(); moon.wait()
+    assert "stream" in said.get("say", ""), f"it stopped the picture of a game on the PC: {said}"
 
     p = hold()
     for pid in f.family(game.pid):

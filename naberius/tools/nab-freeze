@@ -25,7 +25,7 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
-from spirit import ONLINE
+from spirit import ONLINE, streams
 
 SAVED = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "frozen")
 STEAM = os.environ.get("NABERIUS_STEAM", os.path.expanduser("~/.local/share/Steam"))
@@ -263,6 +263,8 @@ def main():
     found = running()
     if not found:
         return tell(say="Open a game first.")
+    if streams():
+        return tell(say="Not over the stream. I can only stop games that run on this Go.")
     why = refuses(found[1])
     if why:
         return tell(say=why)
