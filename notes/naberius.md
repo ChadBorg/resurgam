@@ -17,6 +17,8 @@ A small bat that lives on the desktop and is Claude Code underneath. Named after
 He picked Y1 (left controller, back, upper), held for five seconds, because a quick press would go off by accident.
 
 - During the hold he falls to ash and is built up again: bones, red and blue veins with a beating heart, flesh and tendons, bare white skin, then the black soaks in. The moment he is whole he bursts out and listens. This is the user's own idea and replaced a plain arc of light.
+- Holding Ctrl on a keyboard for five seconds does the same. Pressing anything else during the hold means it is a shortcut, and he stays out of it. Delete was tried first and dropped, because a long hold wipes text.
+- The system filters the keyboard for him, so ordinary typing never reaches the program (checked).
 - Letting go early: he pulls himself together and nothing else happens.
 - Free picture models (Qwen-Image, FLUX.1 schnell) gave ideas for the look. The layers are drawn in code, so they fit his moving parts.
 - Ignored while a Steam game or an emulator runs, so a held Y1 in a game never calls him.
