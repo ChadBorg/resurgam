@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -88,5 +89,18 @@ do("sharp", "on", "Newest Game"); do("tune", "Newest Game", "undo"); expect("und
 expect("off after undo", do("sharp", "off", "Newest Game"), has("isn't on"))
 do("tune", "Newest Game", "proton", "stable"); do("sharp", "on", "Newest Game"); do("sharp", "off", "Newest Game"); expect("his Proton stays", own[11]["proton"], "proton_11"); do("tune", "Newest Game", "undo")
 own[11]["options"] = "DXVK_CONFIG=x %command%"; expect("clash", do("sharp", "on", "Newest Game"), has("left it alone")); expect("clash untouched", own[11]["options"], "DXVK_CONFIG=x %command%")
+
+# A switch they set themselves already: the shell takes the last one, so ours in front would do nothing
+for theirs, want in (
+    ('DXVK_CONFIG=dxgi.syncInterval=0 %command%', 'VKD3D_FRAME_RATE=40 DXVK_CONFIG=dxgi.syncInterval=0";dxgi.maxFrameRate=40;d3d9.maxFrameRate=40" %command%'),
+    ('env DXVK_CONFIG="a = b;dxgi.maxFrameRate=90" mangohud %command% -DXVK_CONFIG=1', 'VKD3D_FRAME_RATE=40 env DXVK_CONFIG="a = b;dxgi.maxFrameRate=90"";dxgi.maxFrameRate=40;d3d9.maxFrameRate=40" mangohud %command% -DXVK_CONFIG=1'),
+    ("VKD3D_FRAME_RATE='60' MY_VKD3D_FRAME_RATE=1 %command%", 'DXVK_CONFIG="dxgi.maxFrameRate=40;d3d9.maxFrameRate=40" VKD3D_FRAME_RATE=40 MY_VKD3D_FRAME_RATE=1 %command%'),
+    ('-windowed DXVK_CONFIG=x', 'DXVK_CONFIG="dxgi.maxFrameRate=40;d3d9.maxFrameRate=40" VKD3D_FRAME_RATE=40 %command% -windowed DXVK_CONFIG=x'),
+):
+    own[13]["options"] = theirs; do("tune", "Old Game", "limit", "40"); expect("beside " + theirs, own[13]["options"], want)
+    if "%command%" in theirs:                # and what the shell makes of it
+        seen = subprocess.run(["sh", "-c", own[13]["options"].replace("mangohud ", "").replace("%command%", "sh -c 'echo \"$DXVK_CONFIG|$VKD3D_FRAME_RATE\"' x")], capture_output=True, text=True).stdout.strip()
+        expect("what the game gets beside " + theirs, seen, has(r"dxgi\.maxFrameRate=40;d3d9\.maxFrameRate=40\|40$"))
+    do("tune", "Old Game", "undo"); expect("undone", own[13]["options"], theirs)
 os.environ["NABERIUS_CHIP"] = "0x1234"; expect("another chip", do("sharp", "on", "New Game"), has("Legion Go's own graphics"))
 sys.exit(bad)

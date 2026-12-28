@@ -56,15 +56,25 @@ def now(app):
     return json.loads(d)
 
 
+VALUE = r"""((?:[^\s"'\\]|\\.|"(?:[^"\\]|\\.)*"|'[^']*')*)"""         # as the shell reads it
+
+
 def compose(before, mine):
-    """Their own launch options stay; the switches go in front."""
+    """Their own launch options stay; the switches go in front. One they set themselves would win there, so it is changed where it is."""
     if not mine:
         return before
     mine = dict(mine)
     if rate := mine.pop("DXVK_FRAME_RATE", None):       # Proton 11 doesn't know that switch any more, only the setting
         mine["DXVK_CONFIG"] = ";".join(filter(None, (mine.get("DXVK_CONFIG"), f"dxgi.maxFrameRate={rate}", f"d3d9.maxFrameRate={rate}")))
+    theirs, command, rest = before.partition("%command%")
+    for k in sorted(mine) if command else ():
+        change = (lambda m: f'{k}={m[1]}";{mine[k]}"') if k == "DXVK_CONFIG" else (lambda m: f"{k}={mine[k]}")         # their settings for DXVK stay, and the last one counts
+        theirs, found = re.subn(rf"(?<!\S){re.escape(k)}=" + VALUE, change, theirs)
+        if found:
+            del mine[k]
+    before = theirs + command + rest
     front = " ".join(f'{k}="{v}"' if ";" in v else f"{k}={v}" if "-" not in k else f'env "{k}={v}"' for k, v in sorted(mine.items(), key=lambda m: ("-" in m[0], m[0])))
-    return f"{front} {before}" if "%command%" in before else f"{front} %command% {before}".strip()
+    return f"{front} {before}".strip() if command else f"{front} %command% {before}".strip()
 
 
 def remembered():
