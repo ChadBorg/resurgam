@@ -52,15 +52,21 @@ Orders::~Orders() { ice.disconnect(this); if (ice.state() != QProcess::NotRunnin
     learner.disconnect(this); if (learner.state() != QProcess::NotRunning) { learner.terminate(); learner.waitForFinished(2000); } spirit.disconnect(this); if (spirit.state() != QProcess::NotRunning) { spirit.terminate(); if (!spirit.waitForFinished(4000)) { spirit.kill(); QProcess::execute(tool("nab-possess"), {"release"}); } }
     players.disconnect(this); if (isTwo()) { players.closeWriteChannel(); if (!players.waitForFinished(9000)) players.terminate(), players.waitForFinished(2000); } }
 
-// How long a clip should be, from "thirty seconds" or "the last two minutes".
+// How long a clip should be, from "thirty seconds", "the last two and a half minutes" or "a minute and a half".
 static int length(const QString &words) {
-    static const auto i = QRegularExpression::CaseInsensitiveOption;
-    static const QHash<QString, double> says{{"a", 1}, {"one", 1}, {"two", 2}, {"couple", 2}, {"couple of", 2}, {"a couple of", 2}, {"few", 3}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7}, {"eight", 8}, {"nine", 9}, {"ten", 10}, {"fifteen", 15},
-        {"twenty", 20}, {"thirty", 30}, {"forty", 40}, {"forty five", 45}, {"forty-five", 45}, {"fifty", 50}, {"sixty", 60}, {"ninety", 90}, {"half a", .5}, {"half", .5}};
-    static const QRegularExpression time(R"((\d+|half a|half|(?:a )?couple(?: of)?|few|forty[ -]five|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|ninety|a)?[ -]*(second|sec|minute|min)s?\b)", i);
-    const auto m = time.match(words); if (!m.hasMatch()) return 60;
-    const QString n = m.captured(1).toLower(); const double many = n.isEmpty() ? 1 : n[0].isDigit() ? n.toDouble() : says.value(n, 1);
-    const int s = qRound(many * (m.captured(2).startsWith('m', Qt::CaseInsensitive) ? 60 : 1)); return s < 5 ? 60 : std::min(s, 900);
+    static const QHash<QString, double> says{{"a", 0}, {"and", 0}, {"of", 0}, {"half", .5}, {"one", 1}, {"two", 2}, {"couple", 2}, {"few", 3}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7}, {"eight", 8}, {"nine", 9}, {"ten", 10}, {"eleven", 11}, {"twelve", 12}, {"fifteen", 15},
+        {"twenty", 20}, {"thirty", 30}, {"forty", 40}, {"fifty", 50}, {"sixty", 60}, {"seventy", 70}, {"eighty", 80}, {"ninety", 90}};
+    static const QRegularExpression unit("^(second|sec|minute|min)s?$"), gap(R"([^a-z0-9.]+|\.(?!\d))");
+    double all = 0, number = 0, before = 0;             // before: the unit right in front, for "a minute and a half"
+    auto over = [&] { if (number == .5) all += .5 * before; number = before = 0; };
+    for (const QString &w : words.toLower().split(gap, Qt::SkipEmptyParts)) {
+        if (unit.match(w).hasMatch()) { before = w.startsWith('m') ? 60 : 1; all += (number > 0 ? number : 1) * before; number = 0; }
+        else if (w[0].isDigit()) number = w.toDouble();
+        else if (w == "hundred") number = std::max(number, 1.) * 100;
+        else if (says.contains(w)) number += says[w];
+        else over();
+    }
+    over(); const int s = qRound(all); return s < 5 ? 60 : std::min(s, 900);
 }
 // "Possess", "take over and grind to level 20", "beat this boss for me": he plays. Whatever else was said is what they want from him.
 #define PLEASE R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|will you|would you|go ahead and|and|now|just|i want you to|i need you to)\W+)*)"
@@ -113,7 +119,7 @@ QString Orders::meant(const QString &words) {
         leave(R"(\b(disconnect|leave|close|stop|quit|exit|end|get out|get off|unlink)\b)", i),
         clips(R"(^\W*((hey|ok|okay|yo|naberius|please|can you|could you|go ahead and|and|now)\W+)*(clip|klip|clipped)\W+(it|that|this|dat|the last|last|the past|past)\b)"
               R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|make|take|get|grab|create|record|capture|keep)( me)? (a|the|that|this|my) (last )?clip( of (that|this|it))?( please)?\W*$)"
-              R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|record|capture|keep|grab) (me )?(the |my )?(last|past) [\w -]*(second|sec|minute|min)s?\b|^\W*(clip|clips?|click that|flip that|cliff that|quick that|clip dad)\W*$)", i),
+              R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|record|capture|keep|grab) (me )?(the |my )?(last|past) [\w .-]*(second|sec|minute|min)s?\b|^\W*(clip|clips?|click that|flip that|cliff that|quick that|clip dad)\W*$)", i),
         mobile(R"(\b(my|the)? ?(i ?)?phone\b)", i), toMobile(R"(\b(send|show|put|get|share|give|open|move|bring|save)\b.*\b(clips?|videos?|it|that|this|them|those)\b.*\b(to|on|onto) (my |the )?(i ?)?phone\b)", i), showClips(R"(^\W*(show|open|give|see)( me)? (my |the )?clips?\W*$)", i),
         smooth(R"(\b(make|get|want|need)\b.*\bsmoother\b|\b(double|triple) (the |my )?(frames|frame ?rate|fps)\b|\bframe (generation|gen)\b|^\W*(even )?(smoother|smooth mode|extra frames)( mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?(smoother|smooth mode|extra frames)( on| off)?\b)", i),
         sharp(R"(\b(make|get|want|need)\b (me )?((it|this|that|the|my|a)( (game|picture|image|screen|graphics))? )?(look )?sharper( picture| image| graphics)?( please)?\W*$|^\W*(even )?sharper( picture| image| mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?sharper( picture| image| mode)?( on| off)?\b|\bfsr[ -]*(4|four)\b)", i),

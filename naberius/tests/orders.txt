@@ -195,3 +195,19 @@ freeze off|unfreeze the game
 |what is the freeze grenade good for
 |continue the story of this game for me
 |pause music
+clip 90|clip the last minute and a half
+clip 150|clip the last two and a half minutes
+clip 150|clip the last 2 and a half minutes
+clip 90|clip the last 1.5 minutes
+clip 90|save the last 1.5 minutes
+clip 25|clip the last twenty five seconds
+clip 45|clip the last forty-five seconds
+clip 100|clip the last hundred seconds
+clip 150|clip the last hundred and fifty seconds
+clip 90|clip the last minute and thirty seconds
+clip 120|clip the last couple of minutes
+clip 180|clip the last few minutes
+clip 60|clip the last minute
+clip 90|save the last one and a half minutes please
+clip 900|clip the last thirty minutes
+clip 60|clip that second boss fight
