@@ -97,3 +97,11 @@ Not picked: Conjure a game.
 | Sharper picture (FSR 4) | On `main` since `8d7bdfe` (`nab-sharp`). "Sharper", "sharper off". Tested on the Go in the Industria 2 demo, through the tool and through Naberius. **Not tested:** by voice, and in the user's own games |
 
 Offered, not picked: same aim in every shooter, "How did I die?", race yourself, weekly reel, Naberius as player two, Hollow Knight shuffled, rebuilt console classics, iPhone as second screen, mods by voice, translating game text, other stores in the library, Naberius on the desktop's windows.
+
+# Tenth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| Faster trigger: the low-lag layer, which the image already has but nothing switches on (`LOW_LATENCY_LAYER=1`) | "Best one so far", no go yet. Measure first; not for games with anti-cheat |
+| Party night: "party" shows a code on the TV, the friends' phones become controllers, up to 8 (gamingcouch.com, free, early version) | Liked, **only noted, not to be started** |
+| Announcer on clips: "clip that" becomes a tall video with captions and a commentator, made on the PC (AutoShorts does something like it) | Liked, **only noted, not to be started** |
