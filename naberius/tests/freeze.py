@@ -88,11 +88,15 @@ try:
     assert moves() == (True, True) and not os.path.exists(f.SAVED), "it stayed frozen after a crash"
 
     # Moonlight shows a game that runs on the PC. Stopping the picture wouldn't stop that one.
-    moon = subprocess.Popen(["moonlight", "-c", "import time; time.sleep(20)", "stream"], executable=sys.executable)
-    p = subprocess.Popen([sys.executable, "-I", __file__, "hold", str(game.pid), "stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
-    said = line(p)
-    p.stdin.close(); p.wait(5); moon.kill(); moon.wait()
-    assert "stream" in said.get("say", ""), f"it stopped the picture of a game on the PC: {said}"
+    os.symlink(sys.executable, tmp.name + "/moonlight")
+    for how, theirs in ((["stream", "PC", "Game"], True), ([], True), (["list", "PC"], False)):          # started by him, by hand, and only asked what the PC has
+        with open(tmp.name + "/" + (how or ["-"])[0], "w") as g:
+            g.write("import time; time.sleep(20)")
+        moon = subprocess.Popen(["moonlight", *how], executable=tmp.name + "/moonlight", cwd=tmp.name, stdin=open(tmp.name + "/-") if not how else None)
+        p = subprocess.Popen([sys.executable, "-I", __file__, "hold", str(game.pid), "stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, start_new_session=True)
+        said = line(p)
+        p.stdin.close(); p.wait(5); moon.kill(); moon.wait()
+        assert ("stream" in said.get("say", "")) == theirs, f"moonlight {how}: {said}"
 
     p = hold()
     for pid in f.family(game.pid):

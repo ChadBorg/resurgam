@@ -755,12 +755,12 @@ def in_front():
 
 
 def streams():
-    """Whether Moonlight is showing the PC."""
+    """Whether Moonlight is showing the PC, or its window is open to do so: from there the same program goes on to show it."""
     for p in filter(str.isdigit, os.listdir("/proc")):
         try:
             with open(f"/proc/{p}/cmdline", "rb") as f:
                 a = f.read().lower().split(b"\0")
-            if a[0].rsplit(b"/", 1)[-1].startswith(b"moonlight") and b"stream" in a:
+            if a[0].rsplit(b"/", 1)[-1].startswith(b"moonlight") and not {b"list", b"pair", b"quit"} & set(a[1:2]):
                 return True
         except OSError:
             continue
