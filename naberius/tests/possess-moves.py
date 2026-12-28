@@ -39,4 +39,9 @@ while (now := time.monotonic()) < end:
 assert strange == 0 and h.foreign(report(["B"])) and h.foreign(report(["L3"]))
 s = importlib.util.spec_from_loader("show", importlib.machinery.SourceFileLoader("show", f"{here}/../tools/nab-show")); show = importlib.util.module_from_spec(s); s.loader.exec_module(show)
 for words, n in {"ten times": 10, "do it again": 1, "twenty five times please": 25, "Do that 40 times.": 40, "until I have 500 gold": None, "all night": None, "twice": 2, "a couple of times": 2, "one hundred times": 100, "yes": 1}.items(): assert show.how_often(words) == n, words
+for words, n in {"do the level 2 run 10 times": 10, "do it a hundred and fifty times": 150, "do it 1000 times": 1000, "do it a thousand times": 1000, "two hundred and five times": 205, "do the world 1 run five more times": 5,
+                 "do the level 2 run again": 1, "do run three twice": 2, "ten": 10, "make it 25 please": 25, "a dozen times": 12, "two dozen runs": 24, "one more run": 1, "do the wave 3 run four more times": 4, "do it for two hours": None, "do it five times, that's for an hour": 5}.items():
+    assert show.how_often(words) == n, f"{words}: {show.how_often(words)}"
+for words, s in {"do it for two hours": 7200, "for half an hour": 1800, "keep going for an hour and a half": 5400, "for the next 45 minutes": 2700, "do this for me for two and a half hours": 9000, "ten times": None, "for me": None}.items():
+    assert show.how_long(words) == s, f"{words}: {show.how_long(words)}"
 t = show.Turning(.2, 1.5, -1.4); assert t.of(.1) == 0 and all(abs(t.of(t.push(v)) - v) < 1e-6 for v in (-1.3, -.2, .1, .9)) and t.push(.5) < 0 < t.push(-.5)

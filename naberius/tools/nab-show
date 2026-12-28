@@ -662,6 +662,7 @@ class Repeat:
     def run(self, said, times):
         """Everything: gives the words for the end."""
         t = self.take; judge, done, wrong, self.end, whole = None, 0, 0, "", time.monotonic()
+        most = min(NIGHT, times is None and how_long(said) or NIGHT)
         minds = []
         try:
             while times is None or done < times:
@@ -712,8 +713,8 @@ class Repeat:
                     return say or self.sum(done, a)
                 if wrong > 2:
                     return f"It went wrong three times in a row, so I stopped. {say}".strip()
-                if time.monotonic() - whole > NIGHT:
-                    return f"That was a whole night. {self.sum(done, a)[6:]}"
+                if time.monotonic() - whole > most:
+                    return f"{'That was a whole night' if most == NIGHT else 'Time is up'}. {self.sum(done, a)[6:]}"
                 if say and done != times:
                     tell(say=say)
                 last = a
@@ -732,7 +733,36 @@ class Repeat:
 
 
 NUMBERS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())} | {
-    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "hundred": 100, "once": 1, "twice": 2, "couple": 2, "few": 3, "dozen": 12}
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "half": .5, "once": 1, "twice": 2, "couple": 2, "few": 3}
+MANY = {"dozen": 12, "hundred": 100, "thousand": 1000}
+NAMED = {"level", "world", "stage", "part", "chapter", "act", "floor", "area", "wave", "mission", "number", "run", "round"}
+
+
+def numbers(low):
+    """Every number in it, with the words before and after."""
+    words, i = re.findall(r"\d+(?:\.\d+)?|[a-z]+", low), 0
+    while i < len(words):
+        n, j = None, i
+        while j < len(words):
+            w = words[j]
+            if w[0].isdigit() and n is None:
+                n = float(w)
+            elif w in MANY:
+                n = (n or 1) * MANY[w]
+            elif w in NUMBERS:
+                n = (n or 0) + NUMBERS[w]
+            elif n is None or w not in ("and", "a", "an", "of"):
+                break
+            j += 1
+        if n is not None:
+            yield n, words[:i], words[j:]
+        i = max(i + 1, j)
+
+
+def how_long(said):
+    """The seconds in "for two hours", or nothing."""
+    m = re.search(r"\bfor\b(.*?)\b(hour|hr|minute|min)s?\b( and a half)?", said.lower())
+    return m and (next((n for n, *_ in numbers(m[1])), 1) + (.5 if m[3] else 0)) * (3600 if m[2][0] == "h" else 60)
 
 
 def how_often(said):
@@ -740,12 +770,16 @@ def how_often(said):
     low = said.lower()
     if re.search(r"\b(until|till|all night|forever|as long as|as often as|keep (going|doing)|non ?stop|over and over)\b", low):
         return None
-    if m := re.search(r"\b(\d{1,3})\b", low):
-        return max(1, int(m[1]))
-    n = [NUMBERS[w] for w in re.findall(r"[a-z]+", low) if w in NUMBERS]
-    if not n:
-        return 1
-    return max(1, n[0] * n[1] if len(n) > 1 and 100 in n[:2] else n[0] + n[1] if len(n) > 1 and n[0] in range(20, 100, 10) and n[1] < 10 else n[0])
+    found = list(numbers(low))
+    said_so = [n for n, _, after in found if after[:1] in (["times"], ["time"]) or after[:2] == ["more", "times"]]
+    if m := re.search(r"\b(once|twice)\b", low):
+        said_so = said_so or [NUMBERS[m[1]]]
+    said_so = said_so or [n for n, _, after in found if after[:1] in (["runs"], ["rounds"], ["laps"], ["more"]) or n == 1 and after[:1] in (["run"], ["round"], ["lap"])]
+    if not said_so and how_long(low):
+        return None
+    # Without any of that it may belong to the name: "the level 2 run"
+    said_so = said_so or [n for n, before, after in found if after[:1] != ["run"] and not (before and before[-1] in NAMED)]
+    return max(1, int(said_so[0])) if said_so else 1
 
 
 def choose(game, said):
