@@ -150,9 +150,9 @@ Connections {
 
 **Measured, plugged in:**
 - `Long_Life` at 99%: after 5 seconds the Go ran from the battery at 15 to 40 W, although the charger was connected, and kept doing so down to 90%.
-- `Standard` at 90%: charging started again within 5 seconds.
+- `Standard` at 90%: charging started again within 5 seconds, at 1 to 4 W.
 
-**So** a 90% limit made by switching between the two would use and refill the battery all the time while plugged in. My estimate is a full cycle in about 4 hours of play. That wears it more than it spares it. He agreed to 80% in that case.
+**So** a 90% limit made by switching between the two would use and refill the battery all the time while plugged in. From these numbers I estimate one extra full cycle for every 14 hours or so on the charger, where resting costs none. He agreed to 80% in that case.
 
 **State:** `Long_Life` is on. Naberius switches it by voice ("charge to full", "protect the battery").
 
