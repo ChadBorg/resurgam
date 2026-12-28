@@ -49,7 +49,7 @@ He wants the Go to act like a Switch: both controllers off means one Xbox contro
 - **How the Go says it:** the USB number is 6182 with both on, 6184 with one off, 6185 in FPS mode, and 6182 again with both off. So the number is not enough.
 - **Which arm:** in the `04 3c 74` report on USB interface 2, byte 12 is the left arm and byte 13 the right one. 2 means on the Go, 3 means on its own, and 1 shows for a second while it comes off. Bytes 6 and 8 look like the charging state (a guess).
 - **What Naberius does:** with both off and FPS mode not on, he asks InputPlumber for `xbox-elite`, which keeps the back buttons. With one back on, or FPS mode, he asks for the old type again.
-- **Only the system may read that report.** The image has a system service for it from commit `a9561aa` on: `resurgam-arms` writes `on` or `off` for the left and the right arm to `/run/resurgam/arms`, again each second. Tested with a stand-in controller; not yet run as the real service on the Go. Until he restarts into that version, a trial listener does it, started by hand with his password.
+- **Only the system may read that report.** The image has a system service for it from commit `a9561aa` on: `resurgam-arms` writes `on` or `off` for the left and the right arm to `/run/resurgam/arms`, again each second. Running for real on the Go since build 10 (2026-12-27): it said `on on` with both arms on. Not yet watched while an arm comes off.
 - **Tested for real on 2026-12-27:** both off gave an Xbox Elite controller about 2 seconds after the second arm came off, Steam recognised it, and presses arrived. Both back on returned to `deck-uhid`.
 - **Not tested:** in a real game, a real Y1 hold on it, FPS mode with this version, and whether the arms count as off while charging in the grip.
 
@@ -70,6 +70,17 @@ He wants the Go to act like a Switch: both controllers off means one Xbox contro
 - Tested in a practice gamescope window, with a stand-in for the arms file: both animations, a question in the middle of the change, and an arm back on during the answer. All passed.
 - Frame rate of a spinning cube, mixed order, 3 runs each: 3532 without him, 3463 while a wing heals, 3454 while he turns. That is about 2% for those few seconds.
 - **Not tested:** the real Game Mode with the real arms.
+
+## Cool tune
+
+Say "cool tune" during a game (hold Y1 first). "Stop cool tune" ends it, "how is cool tune doing" asks.
+
+- `tools/nab-cool` tries lower power limits and compares each with full power in the same scene, right before and after. A try that costs more than 3% of the frames is taken back. Then it keeps watching: up at once when frames drop, down again after a quiet while.
+- It only moves the power limit through `steamosctl`, between Lenovo's 5 and 30 watts. The old limit comes back when he stops it, the game closes, or Naberius ends.
+- Frame times come from gamescope itself (`app_performance_stats`), one for each frame.
+- **Measured on the TV at 60 Hz:** Hollow Knight held 60 FPS at every limit from 30 to 6 watts and used about 8 watts throughout. Hades II's menu held 60 down to a limit of 10 and fell to 52 at 7. So light games have little to save at 60 FPS.
+- **Tested:** five made-up games, all as expected. 48 seconds on the real Hollow Knight: it said there was nothing to save and put the limit back. Starting, stopping and asking through Naberius, with a stand-in for the power switch.
+- **Not tested:** asked by voice in a real game, a heavy game, and on battery.
 
 ## Fixing mode
 

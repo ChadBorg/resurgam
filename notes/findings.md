@@ -112,3 +112,12 @@ Connections {
 - **Cause:** the add-on draws at the full 4K size (`RenderScale` 100) at 30 pictures a second.
 - **Changed on the Go:** `RenderScale` 50 and `Fps` 24. Now about 26% busy and 10.8 W. No visible difference on his wallpaper, which is dark and grainy. A sharp, bright one may look softer.
 - **Suggested for the image:** ship 50% as the default on 4K screens, and a 3 GB memory limit for the Wallpaper Engine app (`app-steam-app431960-.scope.d`).
+
+## 12. Hades II: "Unrecognized Controller"
+
+- **What he saw:** the message at the start, and the game kept showing keyboard buttons.
+- **What the logs say:** `Hades II.log`: `Detected controller vid/pid that appears to be from Steam Input`, `Possibly unsupported controller (ESteamInputType: 15)`, `Couldn't identify GamePad with (vid = 28de, pid = 12fe)`. Steam's `virtualgamepadinfo.txt` says `PID=0x12fe`, `type=unknown`.
+- **Cause:** with both arms on, InputPlumber 0.86.1 (`deck-uhid`) shows the Go as `28de:12fe`, "Legion Go Controller". A real Steam Deck is `28de:1205`. The game doesn't know the newer number and gives up. Other games that ask Steam for the controller type may do the same (a guess).
+- **Ruled out:** the raw Lenovo controller is hidden correctly. Games only see Steam's virtual pad.
+- **To try, not tested:** the `deck` type instead of `deck-uhid`, if it still shows itself as `28de:1205`. For this game only, the launch option `env -u SteamVirtualGamepadInfo -u SteamVirtualGamepadInfo_Proton %command%`.
+

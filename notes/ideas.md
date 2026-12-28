@@ -20,7 +20,16 @@ Not wanted: sending files from the PC over Wi-Fi. He is doing boot animations an
 
 | Idea | Status |
 | - | - |
-| Cool-tune: find the lowest power that keeps the same frame rate, for each game | Approved. Not started |
+| Cool tune: find the lowest power that keeps the same frame rate | Built on 2026-12-27 as part of Naberius. He wants it on request, by voice, adjusting while he plays |
 | Desktop helper: a small bat that takes orders, looks at the screen when asked, and runs on Claude. Desktop only, never in Game Mode, rarely pops up | Approved. Three looks drawn, waiting for his pick |
 
 Dropped: changing boot animation, one-tap looks, TV mode.
+
+# Third round (2026-12-27)
+
+| Idea | Status |
+| - | - |
+| Two-player mode: each arm is its own small controller | Approved. Not started. Needs a system service: only the system may read the arms' reports, and InputPlumber can't split them. The place of each button in the report is not known yet |
+| Joystick lights that react (listening, low battery) | Approved. Not started. The Linux driver `hid-lenovo-go` only knows the newer controller firmware (`61eb` to `61ee`). This Go has the older one (`6182`), which needs other commands and system rights |
+| Play PC games on the Go | Approved. Moonlight 6.2.0 is installed on the Go and sees Apollo on his PC. He forgot Apollo's password and resets it himself. Not paired yet |
+| Snap sound, FPS loadouts, "Where was I?" | Offered. He didn't pick them |
