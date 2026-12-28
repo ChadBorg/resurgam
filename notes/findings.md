@@ -227,7 +227,7 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 | Game held to two threads, two runs | 27.3, 26.8 | 30.0, 26.1 |
 
 - Single turns differ by 15 percent with nothing changed, the averages are the same. So **not built**. The 16 percent from a Steam Deck test did not show up here.
-- **A hint, only seen in passing:** without the turbo the slowest frames were about 10 percent better (45 to 46 against 40 to 43). "Full speed" already switches it off where that helps.
+- **What does steady the slowest frames: the processor turbo off.** Same demo at its default, heavier settings, camera swinging, 4 turns each in both orders: average 26.2 and 25.9 to 26.7 and 26.5 FPS, slowest 1 percent 16.4 and 20.2 to 25.0 and 24.7, worst frame 66 and 57 to 41 ms. "Full speed" already switches it off where that helps.
 - Don't run test games while the owner plays elsewhere on the same Steam account. Steam then shows "playing a game elsewhere", and its OK button would throw them out.
 
 ## A stopped game does everything you pressed meanwhile (2026-12-28)

@@ -126,6 +126,6 @@ All five were picked ("do them all").
 | - | - |
 | 1 Clips without the brake | On `main` since `589fd9b`: clips at 1080 lines, 48 instead of 45 frames. No other recorder, see `findings.md` |
 | 2 Fewer stutters (energy setting) | Measured, **not built**: no reliable gain, see `findings.md` |
-| 5 "Hold on" | On `main` since `589fd9b` (`nab-freeze`, `Still.qml`). Tested on the Go in the Industria 2 demo, by order and with pretend presses. **Not tested:** by voice, with real buttons, in FPS mode, in the user's own games |
+| 5 "Hold on" | On `main` since `589fd9b` (`nab-freeze`, `Still.qml`). Tested on the Go in the Industria 2 demo, by order and with pretend presses. Also in the middle of a story that runs by itself: silent, the same sentence, and on from there. **Not tested:** by voice, with real buttons, in FPS mode, in the user's own games, in a filmed (video) cutscene |
 
 Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did he say", hush, feel it, a friend takes over by link, thermal printer, light gun.
