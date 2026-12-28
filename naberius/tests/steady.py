@@ -139,6 +139,15 @@ p.stdin.close(); p.wait(10); expect("nothing is held at the end", limits() == (6
 # The TV comes back faster than it was: what it had as no limit must not be one now
 put("outside", 1); p = start(8); until(lambda: limits()[1] == 30); p.stdin.close(); p.wait(10); expect("no limit for a TV that gets faster", limits()[1] >= 144, limits())
 
+# Full speed compares things, however long that takes: the scheduler alone may need two minutes. Without one that runs, an old mark means nothing.
+st = tool(); st.cool.playing = lambda: (7, os.getpid()); go = st.Go(); fast = st.fast
+expect("no full speed", not go.trying())
+running = fast.alone(0); fast.write({"boost": 1}); fast.comparing(True); os.utime(fast.SAVED, (1, 1)); now = time.time
+time.time = lambda: now() + 140
+expect("still comparing after two minutes", go.trying())
+time.time = now; fast.comparing(False); expect("full speed is on, and has decided", not go.trying())
+fast.comparing(True); running.close(); expect("a mark left by a crash", not go.trying()); fast.comparing(False); os.remove(fast.SAVED); st.put_back()
+
 # gamescope doesn't answer when it should let go: that stays written down until it does, or until that Game Mode is gone
 st = tool(); st.cool.playing = lambda: (7, os.getpid())
 go = st.Go(); go.hold(30); put("broken", "")

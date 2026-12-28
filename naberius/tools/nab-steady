@@ -32,7 +32,6 @@ SAVED = os.path.join(os.path.dirname(fast.SAVED), "steady-before")
 LEAST = 30                      # slower than this is never even, only slow
 FREE = 999                      # more than any TV shows
 WORTH = 0.7                     # how much of the frames must stay, or being even costs too much
-TRYING = 85                     # so many seconds full speed compares things, and needs the game to run free
 
 
 def screen():
@@ -147,11 +146,8 @@ class Go(fast.Go):
         let_go(self.seen)
 
     def trying(self):
-        """Full speed compares things right now."""
-        try:
-            return time.time() - os.stat(fast.SAVED).st_ctime < TRYING and not fast.alone(0)
-        except OSError:
-            return False
+        """Full speed compares things right now, or waits for the moment to do so, and needs the game to run free."""
+        return os.path.exists(fast.FREE) and not fast.alone(0)
 
 
 class Beat:

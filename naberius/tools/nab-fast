@@ -35,6 +35,7 @@ def other(name):
 cool, clip = other("cool"), other("clip")
 Over, tell = cool.Over, cool.tell
 SAVED = clip.FAST
+FREE = os.path.join(os.path.dirname(SAVED), "fast-comparing")   # there while the game must run free: steady beat waits then
 STEPS = (30, 36, 40, 45, 48, 50, 60, 72, 90, 120, 144)          # where games and screens like to hold the frame rate
 BUS = ["com.steampowered.SteamOSManager1", "/com/steampowered/SteamOSManager1"]
 
@@ -106,6 +107,13 @@ def clips_back(on, height):
     clip.switch(bool(on), height)
 
 
+def comparing(on):
+    if on:
+        open(FREE, "w").close()
+    elif os.path.exists(FREE):
+        os.remove(FREE)
+
+
 def write(what):
     os.makedirs(os.path.dirname(SAVED), exist_ok=True)
     with open(SAVED + ".new", "w") as f:
@@ -138,6 +146,10 @@ class Go(cool.Go):
         except Exception:                               # Steam doesn't answer: then clips stay as they are
             pass
         write(was)
+        comparing(True)
+
+    def comparing(self, on):
+        comparing(on)
 
     def set(self, what, on):
         if what == "boost":
@@ -240,6 +252,7 @@ class Tuner:
         more = after[0] > 1.02 * before[0]
         tell(say=(f"Full speed. {round(after[0])} frames now, it was {round(before[0])}." if more else "Full speed is on.") + clips)
         self.report(after)
+        self.go.comparing(False)
         self.watch()
 
     def report(self, v):
@@ -252,11 +265,13 @@ class Tuner:
             v = self.go.look(1.5)
             if "boost" not in self.go.can or v[0] < 15 or self.held(v):
                 continue
+            self.go.comparing(True)
             want = self.better("boost", True, False, 6, 1.2, 0.35)
             if want:
                 self.turbo = want == -1
             self.go.set("boost", self.turbo)
             self.report(self.go.look(2))
+            self.go.comparing(False)
 
 
 class Pretend:
@@ -264,7 +279,7 @@ class Pretend:
 
     def __init__(self, fps=45, cap=999, clips=0.17, turbo=0.04, lavd=None, wander=0.0, later=None, can=("clips", "boost", "scheduler"), end=900):
         self.fps, self.cap, self.brings, self.wander, self.later, self.end = fps, cap, {"clips": clips, "boost": turbo, "scheduler": lavd}, wander, later, end
-        self.can, self.on, self.t, self.changes = set(can), {"clips": True, "boost": True, "scheduler": False}, 0.0, {"clips": 0, "boost": 0, "scheduler": 0}
+        self.free, self.can, self.on, self.t, self.changes = True, set(can), {"clips": True, "boost": True, "scheduler": False}, 0.0, {"clips": 0, "boost": 0, "scheduler": 0}
 
     def now(self): return self.t
     def check(self): pass
@@ -281,7 +296,10 @@ class Pretend:
         if self.t > self.end:
             raise Over
 
+    def comparing(self, on): self.free = on
+
     def set(self, what, on):
+        assert self.free, "steady beat may hold the game while things are compared"
         self.changes[what] += on != self.on[what]
         if what == "scheduler" and self.brings[what] is None:
             return not on
@@ -316,7 +334,7 @@ def check():
         with contextlib.redirect_stdout(said), contextlib.suppress(Over):
             tuner.run()
         text = said.getvalue()
-        ok = go.on == want and word in text and go.changes["clips"] <= 1
+        ok = go.on == want and word in text and go.changes["clips"] <= 1 and go.free == (name in ("at the limit", "still loading", "nothing helps"))
         print("ok  " if ok else "BAD ", f"{name}: {', '.join(k + (' on' if v else ' off') for k, v in go.on.items())};", json.loads(text.splitlines()[0]) if text else "said nothing")
         if not ok:
             print(text)
@@ -347,6 +365,7 @@ def main():
     except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so everything is back to normal.")
     finally:
+        comparing(False)
         put_back(6)
         tell(state="off")
 
