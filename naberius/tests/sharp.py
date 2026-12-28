@@ -82,8 +82,8 @@ expect("nothing kept", json.load(open(top.name + "/state/naberius/tuned.json")),
 # with settings of their own, and others he made: only his part goes again
 own[11].update(options="gamemoderun %command% -skipintro", proton="GE-Proton")
 do("tune", "Newest Game", "limit", "60"); do("sharp", "on", "Newest Game")
-expect("both", own[11]["options"], "DXVK_CONFIG=dxgi.customDeviceId=7480 DXVK_FRAME_RATE=60 FSR4_UPGRADE=1 VKD3D_FRAME_RATE=60 gamemoderun %command% -skipintro")
-do("sharp", "off", "Newest Game"); expect("limit stays", own[11], {"options": "DXVK_FRAME_RATE=60 VKD3D_FRAME_RATE=60 gamemoderun %command% -skipintro", "resolution": "Default", "proton": "GE-Proton"})
+expect("both", own[11]["options"], 'DXVK_CONFIG="dxgi.customDeviceId=7480;dxgi.maxFrameRate=60;d3d9.maxFrameRate=60" FSR4_UPGRADE=1 VKD3D_FRAME_RATE=60 gamemoderun %command% -skipintro')
+do("sharp", "off", "Newest Game"); expect("limit stays", own[11], {"options": 'DXVK_CONFIG="dxgi.maxFrameRate=60;d3d9.maxFrameRate=60" VKD3D_FRAME_RATE=60 gamemoderun %command% -skipintro', "resolution": "Default", "proton": "GE-Proton"})
 do("sharp", "on", "Newest Game"); do("tune", "Newest Game", "undo"); expect("undo", own[11], {"options": "gamemoderun %command% -skipintro", "resolution": "Default", "proton": "GE-Proton"})
 expect("off after undo", do("sharp", "off", "Newest Game"), has("isn't on"))
 do("tune", "Newest Game", "proton", "stable"); do("sharp", "on", "Newest Game"); do("sharp", "off", "Newest Game"); expect("his Proton stays", own[11]["proton"], "proton_11"); do("tune", "Newest Game", "undo")

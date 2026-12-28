@@ -60,7 +60,10 @@ def compose(before, mine):
     """Their own launch options stay; the switches go in front."""
     if not mine:
         return before
-    front = " ".join(f"{k}={v}" if "-" not in k else f'env "{k}={v}"' for k, v in sorted(mine.items(), key=lambda m: ("-" in m[0], m[0])))
+    mine = dict(mine)
+    if rate := mine.pop("DXVK_FRAME_RATE", None):       # Proton 11 doesn't know that switch any more, only the setting
+        mine["DXVK_CONFIG"] = ";".join(filter(None, (mine.get("DXVK_CONFIG"), f"dxgi.maxFrameRate={rate}", f"d3d9.maxFrameRate={rate}")))
+    front = " ".join(f'{k}="{v}"' if ";" in v else f"{k}={v}" if "-" not in k else f'env "{k}={v}"' for k, v in sorted(mine.items(), key=lambda m: ("-" in m[0], m[0])))
     return f"{front} {before}" if "%command%" in before else f"{front} %command% {before}".strip()
 
 
