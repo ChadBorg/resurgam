@@ -113,7 +113,7 @@ All five were picked ("do them all").
 | Idea | Status |
 | - | - |
 | 16 The graphics get more of the 30 W | On `main` since `0e29238`, part of "full speed" (`nab-fast`) |
-| 17 Gaming scheduler | Same. Steam's switch for it did nothing until now, so the image needs `0e29238` too. **Not tried in a game yet** |
+| 17 Gaming scheduler | Same. Steam's switch for it did nothing until now, fixed in the image. Works since `835c23f`, tried only where turbo off doesn't help |
 | 18 More graphics memory (BIOS) | He changes it himself, at the Go |
 | 19 Steam's recorder rests | Part of "full speed". The biggest gain of all |
 | 20 A lighter FSR 4 for small chips | Waiting. AMD has it since 4.1.2 (October 2026), Valve's Proton doesn't, not even the preview branch of 2026-12-27 (same file as before). OptiScaler 0.9.5 brings it along; not downloaded |

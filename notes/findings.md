@@ -189,7 +189,9 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 
 - **What happens:** SteamOS Manager says `lavd` is on, `/sys/kernel/sched_ext/state` says `disabled`.
 - **Cause, proven in the log:** it only starts `scx_loader.service`, and that has no `default_sched` in `/usr/share/scx_loader/config.toml`, so it loads nothing.
-- **Fix:** set `default_sched = "scx_lavd"` there. On `main` since `0e29238`; still to be checked after the restart. Bazzite has the same gap.
+- **Fix:** set `default_sched = "scx_lavd"` there. On `main` since `0e29238`. **Checked after the restart into .17:** it runs. Bazzite has the same gap.
+- **Slow start:** 4.7 s when idle, 12 to 13 s beside a heavy game. Whoever switches it must wait that long and ask the kernel.
+- **Worth it?** Same demo, recorder off: 51.6 to 53.6 FPS with the turbo on (4 turns each, every one better). With the turbo off 52.1 against 51.0, so nothing on top. `nab-fast` therefore tries it only where running without turbo doesn't help. Found and kept by itself in the demo when turbo was taken out of its list: 42 to 50.
 
 ## The low-lag layer freezes the graphics (2026-12-28)
 
