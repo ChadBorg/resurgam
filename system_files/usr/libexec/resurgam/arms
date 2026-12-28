@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -I
+"""Notices which of the Go's two controllers is on it, and writes "on" or "off" for the left and the
+right one to /run/resurgam/arms. The desktop helper reads that.
+
+Only the system may read the controller's own reports, as they also hold every button. Nothing but
+those two words leaves this program. It never writes to the controller.
+"""
+import os
+import select
+import sys
+import time
+
+OUT = os.environ.get("OUT", "/run/resurgam/arms")
+SYS = os.environ.get("HIDRAW", "/sys/class/hidraw")
+
+
+def arms(report):
+    """Byte 12 is the left arm and byte 13 the right one: 2 on the Go, anything else not."""
+    if len(report) < 14 or report[0] != 0x04 or report[2] != 0x74:
+        return None
+    return tuple("on" if report[i] == 2 else "off" for i in (12, 13))
+
+
+def find():
+    """The Go's controller changes its number each time an arm comes off: 6182 to 6185."""
+    for name in os.listdir(SYS):
+        try:
+            with open(f"{SYS}/{name}/device/uevent") as f:
+                about = f.read().splitlines()
+        except OSError:
+            continue
+        if any(":000017EF:0000618" in line for line in about) and any(line.startswith("HID_PHYS=") and line.endswith("/input2") for line in about):
+            return "/dev/" + name
+    return None
+
+
+def newest(fd):
+    """The latest state among the reports that are waiting. Raises OSError once the controller is gone."""
+    state = None
+    while select.select([fd], [], [], 0)[0]:
+        report = os.read(fd, 64)
+        if not report:
+            raise OSError("gone")
+        state = arms(report) or state
+    return state
+
+
+def save(state):
+    with open(OUT + ".new", "w") as f:
+        f.write(" ".join(state) + "\n")
+    os.chmod(OUT + ".new", 0o644)
+    os.replace(OUT + ".new", OUT)
+
+
+def main():
+    fd, saved, when = -1, None, 0.0
+    while True:
+        try:
+            if fd < 0 and (path := find()):
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+            state = newest(fd) if fd >= 0 else None
+            # Written again each second, so whoever reads it can tell that it is still true.
+            if state and (state != saved or time.monotonic() - when > 1):
+                if state != saved:
+                    print("left {}, right {}".format(*state), flush=True)
+                save(state)
+                saved, when = state, time.monotonic()
+        except OSError:
+            if fd >= 0:
+                os.close(fd)
+            fd = -1
+        time.sleep(0.2)
+
+
+def check():
+    """Real reports from a Go: both on, left off, both off, right off."""
+    for left, right, want in ((2, 2, ("on", "on")), (3, 2, ("off", "on")), (3, 3, ("off", "off")), (2, 3, ("on", "off")), (1, 2, ("off", "on"))):
+        report = bytes.fromhex("043c7401006404640401010100008080808080000000000000028003be00b380") + bytes(32)
+        report = report[:12] + bytes((left, right)) + report[14:]
+        assert arms(report) == want, (left, right)
+    assert arms(bytes.fromhex("0407e4010000010100000000000000")) is None and arms(b"") is None
+
+
+if __name__ == "__main__":
+    check() if sys.argv[1:] == ["--check"] else main()

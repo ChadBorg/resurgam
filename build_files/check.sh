@@ -30,8 +30,10 @@ for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-
     bash -n "${script}" || fail "${script} has a syntax error"
 done
 "${ROOT}/usr/libexec/resurgam/quick-resume" || fail "quick-resume does not run"
+"${ROOT}/usr/libexec/resurgam/arms" --check || fail "arms reads the controller wrongly"
 
 for link in system/suspend.target.wants/resurgam-after-sleep.service system/timers.target.wants/resurgam-update.timer \
+    system/multi-user.target.wants/resurgam-arms.service \
     user/default.target.wants/resurgam-start.service user/default.target.wants/resurgam-crash.path; do
     [[ -f "${ROOT}/usr/lib/systemd/${link}" ]] || fail "${link} is not switched on"
 done
