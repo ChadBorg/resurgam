@@ -7,6 +7,7 @@ back when the game closes, when it is told to stop, or when Naberius is gone.
 
 Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": ...}.
 """
+import fcntl
 import glob
 import json
 import os
@@ -37,15 +38,37 @@ def limit(what, *more):
     return int(r.stdout.split()[-1]) if r.stdout.strip() else 0
 
 
-def put_back():
-    """After a crash: the limit from before is still written down."""
-    try:
-        with open(SAVED) as f:
-            limit("set-tdp-limit", int(f.read()))
-        os.remove(SAVED)
-        return True
-    except (OSError, ValueError):
-        return False
+def alone(patience, saved=SAVED):
+    """Only one at a time may switch things, or one would take the other's notes for its own."""
+    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    lock, end = open(saved + ".lock", "w"), time.monotonic() + patience
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return lock
+        except OSError:
+            if time.monotonic() > end:
+                return None
+            time.sleep(0.2)
+
+
+def put_back(patience=0):
+    """Whether the limit from before is back. Until then it stays written down."""
+    end = time.monotonic() + patience
+    while True:
+        try:
+            with open(SAVED) as f:
+                was = int(f.read())
+        except (OSError, ValueError):                   # nothing to go by
+            return True
+        try:
+            limit("set-tdp-limit", was)
+            os.remove(SAVED)
+            return True
+        except (OSError, subprocess.SubprocessError):
+            if time.monotonic() > end:
+                return False
+            time.sleep(1)                               # SteamOS Manager may still be starting
 
 
 def playing():
@@ -294,7 +317,11 @@ def check():
 def main():
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, lambda *_: (_ for _ in ()).throw(Over()))
-    put_back()
+    lock = alone(12)
+    if not lock:
+        return tell(say="I'm still putting the last one back. Try again in a moment.")
+    if not put_back():                                  # or the low limit from before would count as theirs
+        return tell(say="I can't reach the power limit right now, so I left it alone. Try again in a moment.")
     try:
         go = Go()
     except Over:
@@ -305,12 +332,18 @@ def main():
         Tuner(go).run()
     except Over:
         pass
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so the power is back to normal.")
     finally:
-        put_back()
+        put_back(2)
         tell(state="off")
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["--check"] else put_back() if sys.argv[1:] == ["--put-back"] else main()
+    if sys.argv[1:] == ["--check"]:
+        check()
+    elif sys.argv[1:] == ["--put-back"]:
+        if mine := alone(0):                            # otherwise one is running, and does it itself
+            put_back(90)
+    else:
+        main()

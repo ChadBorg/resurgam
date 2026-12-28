@@ -9,7 +9,6 @@ Naberius is gone.
 
 Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": ...}.
 """
-import fcntl
 import importlib.machinery
 import importlib.util
 import json
@@ -72,14 +71,14 @@ def scheduler_runs(check):
 
 
 def put_back(patience=0):
-    """Everything as it was, from what was written down. What can't be reached yet stays written down."""
+    """Whether everything is as it was, from what was written down. What can't be reached yet stays written down."""
     end = time.monotonic() + patience
     while True:
         try:
             with open(SAVED) as f:
                 was = json.load(f)
         except (OSError, ValueError):
-            return False
+            return True
         for key, back in (("boost", lambda v: boost(v)), ("scheduler", scheduler), ("clips", lambda v: clips_back(v, was.get("height", 0)))):
             if key in was:
                 try:
@@ -97,17 +96,7 @@ def put_back(patience=0):
 
 
 def alone(patience, saved=SAVED):
-    """Only one at a time may switch things, or one would take the other's notes for its own."""
-    os.makedirs(os.path.dirname(saved), exist_ok=True)
-    lock, end = open(saved + ".lock", "w"), time.monotonic() + patience
-    while True:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return lock
-        except OSError:
-            if time.monotonic() > end:
-                return None
-            time.sleep(0.2)
+    return cool.alone(patience, saved)
 
 
 def clips_back(on, height):
@@ -340,7 +329,8 @@ def main():
     lock = alone(12)
     if not lock:
         return tell(say="I'm still putting the last one back. Try again in a moment.")
-    put_back()
+    if not put_back():                                  # or what is still switched off would count as theirs
+        return tell(say="I can't reach the switches for that right now, so I left everything alone.")
     try:
         go = Go()
     except Over:
@@ -354,7 +344,7 @@ def main():
         Tuner(go).run()
     except Over:
         pass
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so everything is back to normal.")
     finally:
         put_back(6)
