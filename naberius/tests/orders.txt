@@ -220,3 +220,21 @@ clip 60|clip that second boss fight
 |don't connect to the mother box
 |do not start cool tune
 clip 60|clip that, I don't want to lose it
+|find out how to beat this boss for me
+|find out where the key is for me
+|can you figure out what this does for me
+|find a guide for me
+|find me a walkthrough for this boss for me
+|can you find a good build for me
+|do you know what this item does for me
+possess on|find the key for me
+possess on|find a way out of here for me
+possess on|explore this cave for me
+possess on|do this part for me
+|can I give this to players
+two on|start to player mode
+two on|to players
+|the charge shot needs full power
+|the charge attack does eighty damage
+battery off|charge my battery back to full
+battery on|only charge it to 80

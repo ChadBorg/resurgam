@@ -75,8 +75,9 @@ static bool handsOver(const QString &words) {
         R"((?:(?:possess(?:ed|es|ion)?|posses(?:sed)?)\b(?! (?:the|a|an) (?!game|controller))|take ?over\b(?! (?:the|a|an|that|this) (?!game|controller|fight|controls?|boss|level|part))|take (?:the |my |over the )?(?:controller|controls?|wheel|reins)\b|you (?:play|drive|do it|take over)\b|(?:it's |its )?your turn\W*$)"
         R"(|play (?:(?:this|it|on|the game|this game|the rest|along|a bit|a while|a round|this (?:part|level|bit|fight|one))(?: \w+){0,3} )?for me\b)"
         R"(|(?:beat|finish|win|solve|grind|farm|clear|fight|kill|defeat|complete|do|level|explore|collect|gather|get|walk|find)\b.*\bfor me\b))", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression asks(PLEASE R"((?:(?:find|figure) out\b|do you\b|(?:find|get) (?:me )?(?:(?:a|an|some|any|the)\W+)?(?:\w+\W+){0,2}(?:guides?|builds?|walkthroughs?|tips?|videos?|wiki|info|information)\b))", QRegularExpression::CaseInsensitiveOption);     // to be told something, not to have it played
     static const QRegularExpression looksUp(R"(\b(clip|phone|screenshot|look|search|google|tell|volume|brightness|download|install|lights?)\b)", QRegularExpression::CaseInsensitiveOption);
-    return words.split(' ', Qt::SkipEmptyParts).size() <= 60 && all.match(words).hasMatch() && !looksUp.match(words).hasMatch();
+    return words.split(' ', Qt::SkipEmptyParts).size() <= 60 && all.match(words).hasMatch() && !asks.match(words).hasMatch() && !looksUp.match(words).hasMatch();
 }
 // "Watch me", "let me show you", and later "do that again ten times", "do what I showed you until I have 500 gold".
 static QString shown(const QString &words) {
@@ -103,8 +104,8 @@ QString Orders::meant(const QString &words) {
     static const QRegularExpression back(R"(\b(stop|end|quit|no more) (the )?possess|\b(let go of|give (me )?back|give me|hand (me )?back) (the |my )?(controller|controls?)\b)", i);
     if (back.match(words).hasMatch()) return QStringLiteral("possess off");
     if (handsOver(words)) return QStringLiteral("possess on");
-    static const QRegularExpression full(R"(\bcharge\b.*\b(full|fully|all the way|(a )?hundred|100)\b|\b(full|fully) charge\b|\bbattery (limit|protection|protector|cap)\b.*\boff\b|\b(turn|switch) off (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop (protecting|limiting) (the |my )?battery\b)", i),
-        spare(R"(\bcharge\b.*\b(80|eighty)\b|\b(protect|limit|cap) (the |my )?(battery|charge|charging)\b|\bbattery (limit|protection|protector|cap)( mode)?( back)?( on)?\W*$|\b(turn|switch) on (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop charging at\b)", i),
+    static const QRegularExpression full(R"(\bcharge (?:(?:it|this|up|back|to|a|the|my|battery|go|until|till|it's|is)\W+)*(full|fully|all the way|hundred|100)\b|\b(full|fully) charge\b|\bbattery (limit|protection|protector|cap)\b.*\boff\b|\b(turn|switch) off (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop (protecting|limiting) (the |my )?battery\b)", i),
+        spare(R"(\bcharge (?:(?:it|this|up|back|to|only|the|my|battery|go|until|till|it's|is|at)\W+)*(80|eighty)\b|\b(protect|limit|cap) (the |my )?(battery|charge|charging)\b|\bbattery (limit|protection|protector|cap)( mode)?( back)?( on)?\W*$|\b(turn|switch) on (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop charging at\b)", i),
         asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i), dont(R"(\b(don\W?t|do not|never)\b)", i);
     const bool no = dont.match(words).hasMatch();       // "don't turn off clips" is nothing to do
     if (words.split(' ', Qt::SkipEmptyParts).size() <= 12 && !no && !asks.match(words).hasMatch()) {
@@ -113,7 +114,7 @@ QString Orders::meant(const QString &words) {
     }
     static const QRegularExpression
         question(R"(\b(is there|are there|does|has|have|which|where|how do|how can|how to|how many|what)\b)", i),
-        two(R"(\b(two|2|to|too)[ -]*play(er|ers|a)\b|\bsplit (up )?(the |my )?(controllers|arms)\b)", i), one(R"(\b(one|won|1|single)[ -]*play(er|ers|a)\b)", i),
+        two(R"(\b(two|2)[ -]*play(er|ers|a)\b|^\W*(?:(?:hey|ok|okay|naberius|please|start|stop|end|quit|switch|go|turn|on|off)\W+)*(to|too)[ -]*play(er|ers|a)\b|\bsplit (up )?(the |my )?(controllers|arms)\b)", i), one(R"(\b(one|won|1|single)[ -]*play(er|ers|a)\b)", i),
         light(R"(\b(joystick|joy stick|stick|sticks|controller|controllers|thumbstick)s?[ -]*(ring )?lights?\b|^\W*(turn |switch |put )?(on |off )?(the |your )?lights?( on| off)?\W*$)", i),
         box(R"(\b(mother|mothers|mutter|mudder)[ -]*(box|boxes|bucks|books|fox|blocks|bot|bach)\b)", i), other(R"(\b(other|brother|another)[ -]*box\b)", i),        // the second one only right after "connect to"
         to(R"(\b(connect|boot|link|stream|jack)( me)?( up)?( in)?( to| into)?\b)", i), go(R"(\b(connect|boot|link|stream|jack|go|take|open|start|launch|show|switch|bring|get|wake)\b)", i),
