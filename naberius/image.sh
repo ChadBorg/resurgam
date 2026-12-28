@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Builds Naberius for the image, in a throwaway copy of it (see the Containerfile), so he fits its Qt. Leaves the files in /out.
+set -euxo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+have="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
+dnf5 -y --setopt=install_weak_deps=False install gcc-c++ cmake ninja-build extra-cmake-modules \
+    qt6-qtbase-devel qt6-qtdeclarative-devel layer-shell-qt-devel kf6-kglobalaccel-devel
+got="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
+# Fedora can be a little ahead of Bazzite. A newer third number is fine, a newer second one wouldn't start.
+[[ "${have%.*}" == "${got%.*}" ]] || { echo "::error::Naberius needs Qt ${have%.*}, but only ${got} is offered. Wait for the next Bazzite release."; exit 1; }
+
+cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+ninja -C /tmp/build
+tests/run.sh /tmp/build/naberius
+DESTDIR=/out cmake --install /tmp/build --strip

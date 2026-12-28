@@ -1,0 +1,250 @@
+import QtQuick
+import org.kde.layershell as LayerShell
+
+// Naberius during a game: a small emblem at the edge of the screen and a little
+// bubble next to it. With both of the Go's arms off, the emblem is the heads of
+// Cerberus. Nothing flies about, and when he has nothing to say there is no
+// window at all, so the game has the screen to itself. On the desktop it is the quick
+// way to ask him something: only the emblem, while the bat stays out of it.
+Window {
+    id: win
+    readonly property real sw: screen.width
+    readonly property real sh: screen.height
+    readonly property real dot: Math.max(2, Math.round(sh / 1600 * 5.4))         // one block of the emblem
+    readonly property real text: Math.round(sh * .0212)
+    readonly property real pad: Math.round(sh * .014)
+
+    LayerShell.Window.scope: "naberius"
+    LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft
+    LayerShell.Window.exclusionZone: -1
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    width: Math.round(sw * .36 + 47 * dot + 3 * pad); height: Math.round(sh * .46)
+    visible: false; color: "transparent"; title: "Naberius"
+    flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
+
+    property bool desktop: false                // part of the desktop's Naberius, there only while you use it
+    property bool on: !desktop
+    property bool aside: false                  // stepping out of a screenshot
+    property string asked: ""
+    property string code: ""                    // an address for your phone's camera, shown as a square code
+    signal left()                               // gone again
+    signal tooMuch(string what, var about)      // needs the whole bat: a yes or no question, or a repair
+    property string mode: ""                    // forming, listening, thinking, talking, holding
+    property bool pretend: false
+    readonly property bool held: !desktop && (orders.possessed || pretend)          // he has the controller: he stays, and his eyes burn
+    property bool handedBack: false             // you just took it back, and his last words about it are on their way
+    onHeldChanged: {
+        handedBack = !held;
+        if (held) { if (mode === "") { cut(); emblem.form = 1; appear(); mode = "holding"; } } else if (mode === "holding") settled.restart();
+    }
+    Timer { id: settled; interval: 400; onTriggered: if (win.mode === "holding" && !win.held) win.leave() }
+    property string says: ""
+    property real shown: 0                      // how many letters are out
+    property real clock: 0
+    property real rest: 0                       // time left after the last word
+    property string note: ""
+    property bool leaving: false
+    property bool staging: false                // his body is there instead of the emblem, while his shape changes
+    property real still: 0                      // how long nothing has changed
+    property real since: 0                      // how long he has been there
+
+    Component.onCompleted: { host.choose(win); if (host.demo && !desktop) (host.armsTest === "possess" ? possessScript : host.armsTest !== "" ? armsScript : script).start(); }
+    function appear() { leaving = false; if (!visible) { host.moveTo(win, sw - width, Math.round(sh * .2)); visible = true; } }
+    function leave() { if (visible && !leaving) { leaving = true; mode = ""; } }
+    function summon() { if (desktop && !on) { on = true; host.rehome(win); } hear(); }          // three quick presses: no entrance, he is there and listens
+    function gone() { if (!desktop || !on) return; on = false; left(); }
+    function handOver(what, about) { visible = leaving = false; mode = says = note = ""; on = false; tooMuch(what, about); }
+    function begin() { cut(); rest = 0; code = ""; says = ""; shown = 0; note = ""; mode = "forming"; emblem.form = 0; appear(); }
+    function hear() {
+        if (brain.busy) { brain.stop(); return; }
+        if (voice.listening) { voice.finish(); return; }
+        cut(); emblem.form = 1; appear(); code = ""; says = ""; shown = 0; note = "Listening"; mode = "listening";
+        if (!desktop) host.shoot();                           // what is on the screen at the moment you call him
+        if (voice.ready()) voice.listen(); else tell("I can't hear yet. Set me up on the desktop first.");
+    }
+    function ask(words) { cut(); appear(); emblem.form = 1; mode = "thinking"; code = ""; says = ""; shown = 0; asked = words;
+        if (desktop) { note = "Thinking"; host.askQuickly(words); } else { note = "Looking at your game"; host.askAboutGame(words); }
+    }
+    property string later: ""                  // something to tell once he is done talking
+    function tell(words) { code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
+    function answer(words) { const done = orders.heard(words); if (done !== "") tell(done); else ask(words); }
+
+    // When an arm comes off or back on, he shows himself for a moment where the emblem is: a wing tears and heals,
+    // or his seal turns him into Cerberus and back. If you call him meanwhile, he is at once what he should be.
+    function cut() { if (staging) { staging = false; shape.finish(); } }
+    function step(dt) {
+        bat.step(dt); since += dt;
+        if (shape.busy) still = 0; else if ((still += dt) > 1.4) leave();
+    }
+    Flyer { id: bat; cell: 2 * win.dot; spread: true; onTurned: if (!hound) go([{ x: stage.midX, y: stage.midY + 5 * cell }], true) }
+    readonly property bool hound: bat.hound
+    onHoundChanged: if (mode !== "" && mode !== "forming") emblem.form = 0        // he changes while he is talking to you
+    Shape {
+        id: shape
+        bat: bat; lift: Qt.point(stage.midX, stage.midY - bat.cell); quiet: win.desktop || win.mode !== ""
+        onBegins: { win.still = 0; if (!win.staging) { win.staging = true; win.since = 0; bat.place(stage.midX, stage.midY + (bat.hound ? -1 : 5) * bat.cell, true); } win.appear(); }
+    }
+    FrameAnimation { running: win.staging && win.visible; onTriggered: win.step(host.even(frameTime, win)) }
+
+    Item {
+        id: all
+        anchors.fill: parent
+        opacity: win.leaving || win.aside ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+        onOpacityChanged: if (opacity === 0 && win.leaving) { win.visible = false; win.leaving = false; win.staging = false; win.says = win.code = ""; if (win.later !== "") win.speakUp(win.later); else win.gone(); }
+
+        Emblem {
+            id: emblem
+            hound: bat.hound; visible: !win.staging
+            dot: win.dot; width: (hound ? 47 : 43) * dot; height: 24 * dot
+            x: parent.width - width - win.pad; y: win.pad
+        }
+        Item {
+            id: stage
+            readonly property real midX: win.width - 20.5 * bat.cell; readonly property real midY: 17 * bat.cell
+            anchors.fill: parent; visible: win.staging; opacity: Math.min(1, win.since / .22)
+            BatView { id: body; flyer: bat; width: 41 * bat.cell; height: 30 * bat.cell; x: bat.px - width / 2; y: bat.py - height / 2; layer.enabled: true; layer.samples: 4 }
+            BatView { spell: true; sparks: true; flyer: bat; x: body.x; y: body.y; width: body.width; height: body.height }
+        }
+        Rectangle {
+            id: bubble
+            readonly property bool on: win.mode !== "" && win.mode !== "forming" && (win.note !== "" || win.shown > 0)
+            anchors { right: emblem.left; rightMargin: win.pad; top: emblem.top; topMargin: 3 * win.dot }
+            width: line.implicitWidth > line.maxWidth ? line.maxWidth + 2.4 * win.pad : Math.max(line.contentWidth, 2 * win.text) + 2.4 * win.pad
+            height: line.height + 1.7 * win.pad + (square.visible ? square.height + win.pad : 0)
+            visible: on; radius: win.dot; color: "#e618141d"; border.color: "#6d6079"; border.width: Math.max(1, win.dot / 3)
+            Repeater {                          // the stepped tail points at him
+                model: 3
+                Rectangle { required property int index; x: bubble.width - 1 + index * win.dot; y: 4 * win.dot + index * win.dot; width: win.dot + .5; height: (5 - 2 * index) * win.dot; color: "#e618141d" }
+            }
+            Text {
+                id: line
+                readonly property real maxWidth: win.sw * .33
+                x: 1.2 * win.pad; y: .85 * win.pad; width: Math.min(implicitWidth, maxWidth)
+                font.pixelSize: win.text; lineHeight: 1.12; wrapMode: Text.Wrap; textFormat: Text.StyledText
+                color: win.mode === "talking" ? "#f3edf5" : "#b9aec3"
+                // the letters still to come are there but clear, so the lines never jump
+                text: win.note !== "" ? win.note + "<font color=\"#ff2f49\">" + "...".slice(0, 1 + Math.floor(win.clock * 2.5) % 3) + "</font><font color=\"#00000000\">" + "...".slice(1 + Math.floor(win.clock * 2.5) % 3) + "</font>"
+                    : win.plain(win.says.slice(0, win.shown)) + "<font color=\"#00000000\">" + win.plain(win.says.slice(win.shown)) + "</font>"
+            }
+            Loader {
+                id: square
+                visible: win.code !== "" && win.shown >= win.says.length; width: Math.round(win.sh * .17); height: width
+                x: line.x; y: line.y + line.height + win.pad
+                source: win.code !== "" ? "Code.qml" : ""
+                onLoaded: item.content = Qt.binding(() => win.code)
+                onStatusChanged: if (status === Loader.Error) { win.says += " " + win.code; win.code = ""; }
+            }
+            Row {                               // moves with your voice
+                visible: win.mode === "listening"; spacing: win.dot * .8
+                anchors { right: parent.right; rightMargin: win.pad; bottom: parent.top; bottomMargin: win.dot }
+                Repeater { model: [.5, .9, 1, .7, .45]; Rectangle { required property real modelData; anchors.bottom: parent.bottom; width: win.dot; height: win.dot * (1 + 6 * voice.level * modelData); color: "#ff2f49" } }
+            }
+        }
+    }
+    function speakUp(words) {                   // by himself, so only when nothing else is going on
+        if (held || handedBack) {
+            const free = (mode === "holding" || mode === "talking") && !leaving && !staging; if (!held) handedBack = false;
+            if (free) { tell(words); return; }
+            if (mode !== "") return;            // you called him meanwhile, that is more important
+        }
+        if (mode !== "" || staging || leaving || brain.busy) { later = words; return; }
+        later = ""; emblem.form = 0; rest = 0; appear(); tell(words);
+    }
+    Connections {
+        target: orders; enabled: win.on
+        function onSaid(words) { win.speakUp(words); }
+        function onInstead(words, code) {       // how it went, in place of "one moment"
+            if (!brain.busy && mode !== "listening") { if (mode === "talking" && !leaving) win.tell(words); else win.speakUp(words); }
+            win.code = code;
+        }
+    }
+    Timer { id: back; interval: 2500; onTriggered: win.aside = false }
+    function plain(t) { return t.replace(/\*\*|`|^#+ /gm, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n+/g, "<br>"); }
+
+    Timer {                                     // thirty times a second is plenty for something this small
+        interval: win.mode === "holding" ? 100 : 33; repeat: true; running: win.visible && !win.staging
+        onTriggered: {
+            const dt = interval / 1000; win.clock += dt;
+            if (emblem.form < 1) emblem.form = Math.min(1, emblem.form + dt / (win.mode === "forming" ? button.seconds - .5 : 1));
+            emblem.fire += ((win.held ? 1 : 0) - emblem.fire) * Math.min(1, dt * 5); if (bat.hound || win.held || emblem.fire > .05) emblem.time = win.clock;
+            let mouth = 0;
+            if (win.mode === "talking") {
+                if (win.shown < win.says.length) {
+                    const ch = win.says[Math.floor(win.shown)]; win.shown = Math.min(win.says.length, win.shown + dt * (/[.!?,:]/.test(ch) ? 7 : 38));
+                    mouth = /[\s.,!?:;-]/.test(ch) ? .1 : /[aeiou]/i.test(ch) ? 1 : .5; win.rest = 5 + win.says.length * .05 + (win.code !== "" ? 25 : 0);
+                } else if (!brain.busy && (win.rest -= dt) <= 0) { if (win.held) { win.mode = "holding"; win.says = win.code = ""; win.shown = 0; } else win.leave(); }
+            }
+            emblem.mouth += (mouth - emblem.mouth) * .45;
+            emblem.look = win.mode === "thinking" ? Math.round(Math.sin(win.clock * 2.4) * 1.3) : win.mode === "holding" ? Math.round(Math.sin(win.clock * .9) * 1.2) : 0;
+            emblem.awake = win.mode === "listening" ? 1 : win.mode === "thinking" ? .6 : win.held ? 1 : .35;
+            emblem.shut = win.clock % 3.7 < .1 && win.mode !== "listening";
+        }
+    }
+
+    Connections {
+        target: button; enabled: !win.desktop
+        function onBegan() { if (!brain.busy && !voice.listening) win.begin(); }
+        function onLetGo() { if (win.mode === "forming") win.leave(); }
+        function onHeld() { win.hear(); }
+    }
+    Connections {
+        target: voice; enabled: win.on
+        function onUnderstanding() { if (win.mode === "listening") { win.note = "One moment"; win.mode = "thinking"; } }
+        function onHeard(words) { win.answer(words); }
+        function onNothing() { win.tell("I didn't catch that. Hold the button and try again."); }
+    }
+    Connections {
+        target: brain; enabled: win.on
+        function onQuestion(id, what, detail) { if (win.desktop) win.handOver("question", { id: id, what: what, detail: detail }); }
+        function onCasting() { if (win.desktop) win.handOver("spell", {}); }
+        function onLooking() { win.aside = true; back.restart(); }
+        function onLooked(file) { win.aside = false; }
+        function onWords(more) { if (win.mode === "") return; win.note = ""; win.mode = "talking"; win.says += more; }
+        function onParagraph() { if (win.shown >= win.says.length) { win.says = ""; win.shown = 0; } else if (win.says !== "") win.says += " "; }
+        function onDoing(what) { if (win.mode === "talking" && win.shown < win.says.length) return; win.says = ""; win.shown = 0; win.mode = "thinking"; win.note = what; }
+        function onFinished(ok, problem) { if (!ok) win.tell(problem); else if (win.says === "") win.leave(); }
+    }
+    Connections {
+        target: host; enabled: !win.desktop
+        function onQuickly() { win.summon(); }
+        function onCalled() { win.hear(); }
+        function onAskFor(words) { if (brain.busy) return; const done = orders.heard(words); if (done !== "") { win.cut(); emblem.form = 1; win.appear(); win.tell(done); } else { host.shoot(); win.ask(words); } }
+    }
+    SequentialAnimation {                       // the arms come off, he answers, and they go back on, for testing
+        id: armsScript
+        PauseAnimation { duration: 700 }
+        ScriptAction { script: host.armsTest === "heal" ? shape.armsChanged(true, false, false) : shape.armsChanged(false, false, false) }
+        PauseAnimation { duration: 10500 }
+        ScriptAction { script: if (host.armsTest !== "heal") script.start(); else Qt.quit() }
+    }
+    SequentialAnimation {                       // a pretend possession, for testing
+        id: possessScript
+        ScriptAction { script: { emblem.form = 1; win.appear(); win.tell("Give me that. Touch anything and you have it back."); } }
+        PauseAnimation { duration: 1500 }
+        ScriptAction { script: win.pretend = true }
+        PauseAnimation { duration: 12000 }
+        ScriptAction { script: win.speakUp("Fire against frost. The classics endure.") }
+        PauseAnimation { duration: 12000 }
+        ScriptAction { script: { win.pretend = false; win.speakUp("You have it back."); } }
+        PauseAnimation { duration: 9000 }
+        ScriptAction { script: Qt.quit() }
+    }
+    SequentialAnimation {                       // a pretend answer, for testing
+        id: script
+        ScriptAction { script: win.begin() }
+        PauseAnimation { duration: 4500 }
+        ScriptAction { script: { emblem.form = 1; win.note = "Listening"; win.mode = "listening"; } }
+        PauseAnimation { duration: 1600 }
+        ScriptAction { script: { win.note = "Looking at your game"; win.mode = "thinking"; } }
+        PauseAnimation { duration: 1600 }
+        ScriptAction { script: win.tell("That door opens from the other side. Go back to the lift, take it down one floor, and follow the red pipes to the left.") }
+        PauseAnimation { duration: 7000 }
+        ScriptAction { script: win.leave() }
+        PauseAnimation { duration: 700 }
+        ScriptAction { script: if (bat.hound) shape.armsChanged(true, true, false) }
+        PauseAnimation { duration: host.armsTest === "turn" ? 5000 : 0 }
+        ScriptAction { script: Qt.quit() }
+    }
+}

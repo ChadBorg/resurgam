@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+"""Opens an app, a Steam game, a folder or a file by the name a person would use."""
+import difflib, glob, os, re, subprocess, sys
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio
+
+want = sys.argv[1].strip()
+plain = lambda s: re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+path = os.path.expanduser(want)
+home = os.path.expanduser("~")
+folders = {plain(d): os.path.join(home, d) for d in os.listdir(home) if os.path.isdir(os.path.join(home, d)) and not d.startswith(".")}
+
+def run(*cmd):
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+
+if not want:
+    sys.exit("Say what to open.")
+if want.startswith(("/", "~")):
+    if not os.path.exists(path): sys.exit("That file or folder doesn't exist.")
+    if os.path.isfile(path) and (os.access(path, os.X_OK) or path.endswith(".desktop")): sys.exit("That is a program file. Ask the person before running it.")
+    run("xdg-open", path); print("Opened", path); sys.exit()
+
+choices = {}
+for app in Gio.AppInfo.get_all():
+    if app.should_show():
+        choices.setdefault(plain(app.get_display_name()), ("app", app.get_display_name(), app))
+for f in glob.glob(home + "/.local/share/Steam/steamapps/appmanifest_*.acf") + glob.glob("/run/media/*/*/steamapps/appmanifest_*.acf"):
+    t = open(f, errors="ignore").read()
+    i, n = re.search(r'"appid"\s+"(\d+)"', t), re.search(r'"name"\s+"([^"]+)"', t)
+    if i and n and not re.match(r"(Proton|Steam Linux Runtime|Steamworks)", n[1]):
+        choices.setdefault(plain(n[1]), ("game", n[1], i[1]))
+for k, v in folders.items(): choices.setdefault(k, ("folder", os.path.basename(v), v))
+
+w = plain(re.sub(r"\b(the|my|app|game|folder|please)\b", " ", want.lower())) or plain(want)
+best = choices.get(w)
+if not best:
+    near = [k for k in choices if w in k.split() or k.startswith(w)] or [k for k in choices if w in k] or difflib.get_close_matches(w, choices, 3, .72)
+    near.sort(key=len)
+    best = choices[near[0]] if near else None
+if not best:
+    sys.exit(f"Nothing called '{want}' is installed.")
+kind, name, what = best
+if kind == "app": what.launch([], None)
+elif kind == "game": run("steam", f"steam://rungameid/{what}")
+else: run("xdg-open", what)
+print(f"Opened {name} ({kind}).")

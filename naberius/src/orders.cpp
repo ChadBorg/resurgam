@@ -1,0 +1,199 @@
+#include "orders.h"
+#include "hold.h"
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDir>
+#include <QFileInfo>
+#include <QHash>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <algorithm>
+
+QString Orders::tool(const char *name) { const QString c = Cool::program(); return c.isEmpty() ? c : QFileInfo(c).path() + "/" + name; }
+
+Orders::Orders(Cool *c, Lights *l, QObject *parent) : QObject(parent), cool(c), lights(l) {
+    if (cool) connect(cool, &Cool::said, this, &Orders::said);
+    connect(&players, &QProcess::readyReadStandardOutput, this, [this] { read(players); });
+    connect(&players, &QProcess::finished, this, [this] { read(players); playing = false; emit changed(); });
+    connect(&spirit, &QProcess::readyReadStandardOutput, this, [this] { read(spirit); });
+    connect(&spirit, &QProcess::finished, this, [this](int code, QProcess::ExitStatus how) {
+        read(spirit); const bool torn = holding || code || how != QProcess::NormalExit; holding = false; emit changed();
+        if (torn) { QProcess::startDetached(tool("nab-possess"), {"release"}); emit said(QStringLiteral("I lost my grip. The controller is yours again.")); }       // whatever happened to it, no button may stay pressed
+    });
+    connect(&clipper, &QProcess::finished, this, [this] {
+        const QJsonObject o = QJsonDocument::fromJson(clipper.readAllStandardOutput()).object(); const QString say = o["say"].toString();
+        if (toPhone && o["path"].isString()) { phone("on"); return; }
+        emit instead(say.isEmpty() ? QStringLiteral("That clip didn't work. Ask me on the desktop to look into it.") : say, QString());
+    });
+    connect(&page, &QProcess::finished, this, [this](int code) {
+        const QString at = QString::fromUtf8(page.readAllStandardOutput()).trimmed(), why = QString::fromUtf8(page.readAllStandardError()).trimmed();
+        if (code == 0 && at.startsWith("http://")) emit instead(toPhone ? QStringLiteral("Got it. Point your phone's camera here to take it along.") : QStringLiteral("Point your phone's camera here. Your clips open on it."), at);
+        else emit instead(why.isEmpty() || why.size() > 120 ? QStringLiteral("I couldn't open the page for your phone.") : why, QString());
+        toPhone = false;
+    });
+    if (QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/controller-before")) QProcess::startDetached(tool("nab-two"), {"--put-back"});       // it was cut off last time
+}
+Orders::~Orders() { spirit.disconnect(this); if (spirit.state() != QProcess::NotRunning) { spirit.terminate(); if (!spirit.waitForFinished(4000)) { spirit.kill(); QProcess::execute(tool("nab-possess"), {"release"}); } }
+    players.disconnect(this); if (isTwo()) { players.closeWriteChannel(); if (!players.waitForFinished(9000)) players.terminate(), players.waitForFinished(2000); } }
+
+// How long a clip should be, from "thirty seconds" or "the last two minutes".
+static int length(const QString &words) {
+    static const auto i = QRegularExpression::CaseInsensitiveOption;
+    static const QHash<QString, double> says{{"a", 1}, {"one", 1}, {"two", 2}, {"couple", 2}, {"couple of", 2}, {"a couple of", 2}, {"few", 3}, {"three", 3}, {"four", 4}, {"five", 5}, {"six", 6}, {"seven", 7}, {"eight", 8}, {"nine", 9}, {"ten", 10}, {"fifteen", 15},
+        {"twenty", 20}, {"thirty", 30}, {"forty", 40}, {"forty five", 45}, {"forty-five", 45}, {"fifty", 50}, {"sixty", 60}, {"ninety", 90}, {"half a", .5}, {"half", .5}};
+    static const QRegularExpression time(R"((\d+|half a|half|(?:a )?couple(?: of)?|few|forty[ -]five|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|ninety|a)?[ -]*(second|sec|minute|min)s?\b)", i);
+    const auto m = time.match(words); if (!m.hasMatch()) return 60;
+    const QString n = m.captured(1).toLower(); const double many = n.isEmpty() ? 1 : n[0].isDigit() ? n.toDouble() : says.value(n, 1);
+    const int s = qRound(many * (m.captured(2).startsWith('m', Qt::CaseInsensitive) ? 60 : 1)); return s < 5 ? 60 : std::min(s, 900);
+}
+// "Possess", "take over and grind to level 20", "beat this boss for me": he plays. Whatever else was said is what they want from him.
+#define PLEASE R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|will you|would you|go ahead and|and|now|just|i want you to|i need you to)\W+)*)"
+static bool handsOver(const QString &words) {
+    static const QRegularExpression all(PLEASE
+        R"((?:(?:possess(?:ed|es|ion)?|posses(?:sed)?)\b(?! (?:the|a|an) (?!game|controller))|take ?over\b(?! (?:the|a|an|that|this) (?!game|controller|fight|controls?|boss|level|part))|take (?:the |my |over the )?(?:controller|controls?|wheel|reins)\b|you (?:play|drive|do it|take over)\b|(?:it's |its )?your turn\W*$)"
+        R"(|play (?:(?:this|it|on|the game|this game|the rest|along|a bit|a while|a round|this (?:part|level|bit|fight|one))(?: \w+){0,3} )?for me\b)"
+        R"(|(?:beat|finish|win|solve|grind|farm|clear|fight|kill|defeat|complete|do|level|explore|collect|gather|get|walk|find)\b.*\bfor me\b))", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression looksUp(R"(\b(clip|phone|screenshot|look|search|google|tell|volume|brightness|download|install|lights?)\b)", QRegularExpression::CaseInsensitiveOption);
+    return words.split(' ', Qt::SkipEmptyParts).size() <= 60 && all.match(words).hasMatch() && !looksUp.match(words).hasMatch();
+}
+QString Orders::meant(const QString &words) {
+    static const auto i = QRegularExpression::CaseInsensitiveOption;
+    static const QRegularExpression back(R"(\b(stop|end|quit|no more) (the )?possess|\b(let go of|give (me )?back|give me|hand (me )?back) (the |my )?(controller|controls?)\b)", i);
+    if (back.match(words).hasMatch()) return QStringLiteral("possess off");
+    if (handsOver(words)) return QStringLiteral("possess on");
+    static const QRegularExpression full(R"(\bcharge\b.*\b(full|fully|all the way|(a )?hundred|100)\b|\b(full|fully) charge\b|\bbattery (limit|protection|protector|cap)\b.*\boff\b|\b(turn|switch) off (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop (protecting|limiting) (the |my )?battery\b)", i),
+        spare(R"(\bcharge\b.*\b(80|eighty)\b|\b(protect|limit|cap) (the |my )?(battery|charge|charging)\b|\bbattery (limit|protection|protector|cap)( mode)?( back)?( on)?\W*$|\b(turn|switch) on (the |my )?(battery|charge|charging) (limit|protection|protector|cap)\b|\bstop charging at\b)", i),
+        asks(R"(^\W*(how|what|why|when|does|do|is|are|did|will|should)\b)", i);
+    if (words.split(' ', Qt::SkipEmptyParts).size() <= 12 && !asks.match(words).hasMatch()) {
+        if (full.match(words).hasMatch()) return QStringLiteral("battery off");
+        if (spare.match(words).hasMatch()) return QStringLiteral("battery on");
+    }
+    static const QRegularExpression
+        question(R"(\b(is there|are there|does|has|have|which|where|how do|how can|how to|how many|what)\b)", i),
+        two(R"(\b(two|2|to|too)[ -]*play(er|ers|a)\b|\bsplit (up )?(the |my )?(controllers|arms)\b)", i), one(R"(\b(one|won|1|single)[ -]*play(er|ers|a)\b)", i),
+        light(R"(\b(joystick|joy stick|stick|sticks|controller|controllers|thumbstick)s?[ -]*(ring )?lights?\b|^\W*(turn |switch |put )?(on |off )?(the |your )?lights?( on| off)?\W*$)", i),
+        box(R"(\b(mother|mothers|mutter|mudder)[ -]*(box|boxes|bucks|books|fox|blocks|bot|bach)\b)", i), other(R"(\b(other|brother|another)[ -]*box\b)", i),        // the second one only right after "connect to"
+        to(R"(\b(connect|boot|link|stream|jack)( me)?( up)?( in)?( to| into)?\b)", i), go(R"(\b(connect|boot|link|stream|jack|go|take|open|start|launch|show|switch|bring|get|wake)\b)", i),
+        leave(R"(\b(disconnect|leave|close|stop|quit|exit|end|get out|get off|unlink)\b)", i),
+        clips(R"(^\W*((hey|ok|okay|yo|naberius|please|can you|could you|go ahead and|and|now)\W+)*(clip|klip|clipped)\W+(it|that|this|dat|the last|last|the past|past)\b)"
+              R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|make|take|get|grab|create|record|capture|keep)( me)? (a|the|that|this|my) (last )?clip( of (that|this|it))?( please)?\W*$)"
+              R"(|^\W*((hey|ok|okay|naberius|please|can you|could you)\W+)*(save|record|capture|keep|grab) (me )?(the |my )?(last|past) [\w -]*(second|sec|minute|min)s?\b|^\W*(clip|clips?|click that|flip that|cliff that|quick that|clip dad)\W*$)", i),
+        mobile(R"(\b(my|the)? ?(i ?)?phone\b)", i), toMobile(R"(\b(send|show|put|get|share|give|open|move|bring|save)\b.*\b(clips?|videos?|it|that|this|them|those)\b.*\b(to|on|onto) (my |the )?(i ?)?phone\b)", i), showClips(R"(^\W*(show|open|give|see)( me)? (my |the )?clips?\W*$)", i),
+        smooth(R"(\b(make|get|want|need)\b.*\bsmoother\b|\b(double|triple) (the |my )?(frames|frame ?rate|fps)\b|\bframe (generation|gen)\b|^\W*(even )?(smoother|smooth mode|extra frames)( mode)?( on| off| please)?\W*$|\b(turn|switch|stop) (on |off )?(the )?(smoother|smooth mode|extra frames)( on| off)?\b)", i),
+        always(R"(\b(clips|clipping|recording)\b)", i), turn(R"(\b(turn|switch|start|stop|enable|disable)\b)", i),
+        off(R"(\b(stop|off|end|quit|cancel|disable|no more|undo|out)\b)", i), on(R"(\b(on|start|enable|back)\b)", i);
+    if (words.split(' ', Qt::SkipEmptyParts).size() > 12) return {};
+    if (const QString c = Cool::meant(words); !c.isEmpty()) return "cool " + c;
+    if (question.match(words).hasMatch()) return {};
+    if (const bool sure = box.match(words).hasMatch(); sure || (other.match(words).hasMatch() && to.match(words).hasMatch())) {
+        if (leave.match(words).hasMatch()) return QStringLiteral("box off");
+        return go.match(words).hasMatch() || (sure && words.split(' ', Qt::SkipEmptyParts).size() <= 3) ? QStringLiteral("box on") : QString();
+    }
+    if (clips.match(words).hasMatch()) return QString("clip %1%2").arg(length(words)).arg(mobile.match(words).hasMatch() ? "+phone" : "");
+    if (smooth.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("smooth off") : QStringLiteral("smooth on");
+    if (toMobile.match(words).hasMatch() || showClips.match(words).hasMatch()) return QStringLiteral("phone on");
+    if (always.match(words).hasMatch() && turn.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("clip off") : on.match(words).hasMatch() ? QStringLiteral("clip on") : QString();
+    if (one.match(words).hasMatch()) return QStringLiteral("two off");
+    if (two.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("two off") : QStringLiteral("two on");
+    if (light.match(words).hasMatch()) return off.match(words).hasMatch() ? QStringLiteral("lights off") : on.match(words).hasMatch() ? QStringLiteral("lights on") : QString();
+    return {};
+}
+QString Orders::heard(const QString &words) {
+    const QStringList m = meant(words).split(' ', Qt::SkipEmptyParts);
+    if (m.isEmpty()) return play(words);
+    if (m.size() != 2) return {};
+    if (m[0] == "cool" && !cool) return {};         // on the desktop Claude answers that
+    if (m[0] == "possess" && m[1] == "on") return possess(words);
+    return ask(m[0], m[1]);
+}
+// "Play Hades": the game may be here or on the mother box. Anything that isn't one of the games is for Claude.
+QString Orders::wanted(const QString &words) {
+    static const QRegularExpression start(R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|let's|lets|i want to|i wanna)\W+)*(?:play|start|launch|open|run|boot|boot up|start up|fire up|put on)\s+(?:up\s+)?(?:some\s+|the game\s+)?(.+?)(?:\s+(?:please|for me|now))*\W*$)", QRegularExpression::CaseInsensitiveOption);
+    const auto m = start.match(words); return m.hasMatch() && words.split(' ', Qt::SkipEmptyParts).size() <= 14 ? m.captured(1) : QString();
+}
+QString Orders::play(const QString &words) {
+    const QString game = wanted(words); if (game.isEmpty()) return {};
+    QProcess p; p.start(tool("nab-play"), {"--quick", game});
+    if (!p.waitForFinished(7000) || p.exitCode() != 0) return {};
+    return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
+}
+QString Orders::ask(const QString &job, const QString &what) {
+    if (job == "cool") return cool ? cool->ask(what) : QStringLiteral("Cool tune works in Game Mode, while a game is open.");
+    if (job == "lights") return lights->ask(what);
+    if (job == "box") return box(what);
+    if (job == "clip") return clip(what);
+    if (job == "phone") return phone(what);
+    if (job == "battery") return battery(what);
+    if (job == "possess") {
+        if (what == "status") return holding ? QStringLiteral("I have the controller.") : QStringLiteral("You have the controller.");
+        if (what != "off") return possess(what == "on" ? QString() : what);
+        if (spirit.state() == QProcess::NotRunning) return QStringLiteral("You already have it."); spirit.terminate(); return QStringLiteral("Letting go.");
+    }
+    if (job == "smooth") { QProcess p; p.start(tool("nab-smooth"), {what}); p.waitForFinished(4000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
+    if (job != "two") return QStringLiteral("cool, two, lights, box, clip, phone, battery or possess");
+    if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
+    if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }
+    if (what != "on") return QStringLiteral("on, off or status");
+    if (isTwo()) return QStringLiteral("Two-player mode is already on.");
+    if (!Lights::works()) return QStringLiteral("Two-player mode needs the next system update first.");
+    players.start(tool("nab-two"), QStringList());
+    if (!players.waitForStarted(2000)) return QStringLiteral("Two-player mode didn't start. Ask me on the desktop to look into it.");
+    emit changed();
+    return QStringLiteral("Two-player mode. One moment.");
+}
+// Lenovo's own protection: at 80 % the battery rests and the Go runs from the charger. Other limits it doesn't know.
+QString Orders::battery(const QString &what) {
+    QDBusConnection bus = QDBusConnection::systemBus(); QString at;
+    const QDBusReply<QList<QDBusObjectPath>> all = QDBusInterface("org.freedesktop.UPower", "/org/freedesktop/UPower", "org.freedesktop.UPower", bus).call("EnumerateDevices");
+    if (all.isValid()) for (const QDBusObjectPath &p : all.value()) if (p.path().contains("/battery_BAT")) at = p.path();
+    QDBusInterface pack("org.freedesktop.UPower", at.isEmpty() ? QStringLiteral("/") : at, "org.freedesktop.UPower.Device", bus);
+    if (at.isEmpty() || !pack.property("ChargeThresholdSupported").toBool()) return QStringLiteral("This battery has no protection I can switch.");
+    if (what == "status") return pack.property("ChargeThresholdEnabled").toBool() ? QStringLiteral("The battery is protected. It stops at 80 percent.") : QStringLiteral("The battery charges all the way to full.");
+    if (what != "on" && what != "off") return QStringLiteral("on, off or status");
+    if (pack.call("EnableChargeThreshold", what == "on").type() == QDBusMessage::ErrorMessage) return QStringLiteral("I couldn't switch it. Ask me on the desktop to look into it.");
+    return what == "on" ? QStringLiteral("The battery stops at 80 percent from now on.") : QStringLiteral("Charging all the way to full. Say \"protect the battery\" to go back to 80.");
+}
+QString Orders::possess(const QString &words) {
+    static const QRegularExpression bare(PLEASE R"((?:possess\w*(?: (?:it|this|me|the game|this game|the controller))?|posses|take ?over|take (?:the |my )?(?:controller|controls?|wheel|reins)|you (?:play|drive|do it|take over)|(?:it's |its )?your turn|play (?:this |it |on |the game |this game )?for me)(?: (?:for me|now|please|for a bit|a bit))*\W*$)", QRegularExpression::CaseInsensitiveOption);
+    if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
+    if (spirit.state() != QProcess::NotRunning) return QStringLiteral("I already have it.");
+    const QString game = Hold::playing(); if (game.isEmpty()) return QStringLiteral("Open a game first, then hand it to me.");
+    spirit.start(tool("nab-possess"), {"play", game, "--", bare.match(words).hasMatch() ? QString() : words.simplified()});
+    if (!spirit.waitForStarted(2000)) return QStringLiteral("That didn't work. Ask me on the desktop to look into it.");
+    return QStringLiteral("Give me that. Touch anything and you have it back.");
+}
+QString Orders::clip(const QString &what) {
+    if (clipper.state() != QProcess::NotRunning) return QStringLiteral("I'm still on the last one.");
+    const double ago = called.isValid() && called.elapsed() < 90000 ? called.elapsed() / 1000. : 0; called.invalidate();
+    toPhone = what.endsWith("+phone"); const QString much = what.section('+', 0, 0);
+    clipper.start(tool("nab-clip"), {much, "--ago", QString::number(ago, 'f', 1), "--json"});
+    return much == "on" || much == "off" || much == "status" ? QStringLiteral("One moment.") : QStringLiteral("Clipping that.");
+}
+QString Orders::phone(const QString &what) {
+    if (what != "on") { QProcess::startDetached(tool("nab-phone"), {"off"}); return QStringLiteral("The page for your phone is closed."); }
+    if (page.state() == QProcess::NotRunning) page.start(tool("nab-phone"), QStringList());
+    return QStringLiteral("Getting your clips ready.");
+}
+QString Orders::box(const QString &what) {
+    QProcess p; p.start(tool("nab-box"), {"status"}); p.waitForFinished(4500);
+    const QString now = QString::fromLatin1(p.readAllStandardOutput()).trimmed();
+    if (now == "unpaired") return QStringLiteral("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.");
+    if (now.isEmpty()) return QStringLiteral("I couldn't look for the mother box. Ask me on the desktop to look into it.");
+    if (what == "status") return now == "here" ? QStringLiteral("You are on the mother box.") : now == "ready" ? QStringLiteral("The mother box is awake.") : now == "away" ? QStringLiteral("The mother box is awake, and I can reach it from here.") : now == "far" ? QStringLiteral("I can't reach the mother box from here. It's off or asleep.") : QStringLiteral("The mother box is asleep.");
+    if (what == "off") { if (now != "here") return QStringLiteral("We aren't connected to the mother box."); QProcess::startDetached(tool("nab-box"), {"leave"}); return QStringLiteral("Leaving the mother box. It keeps running."); }
+    if (what != "on") return QStringLiteral("on, off or status");
+    if (now == "here") return QStringLiteral("You are already on the mother box.");
+    if (now == "far") return QStringLiteral("I can't reach the mother box from here. It's off, asleep, or this Go isn't signed in to Tailscale.");
+    QProcess::startDetached(tool("nab-box"), {"go"});
+    if (now == "away") return QStringLiteral("Connecting to the mother box from afar. The picture is a bit lighter so it keeps up.");
+    return now == "ready" ? QStringLiteral("Connecting to the mother box.") : QStringLiteral("The mother box is asleep. I'm waking it up. That can take a minute.");
+}
+void Orders::read(QProcess &from) {
+    while (from.canReadLine()) {
+        const QJsonObject o = QJsonDocument::fromJson(from.readLine()).object();
+        if (const QString s = o["state"].toString(); !s.isEmpty()) { (&from == &spirit ? holding : playing) = s == "on"; emit changed(); }
+        if (o.contains("say")) emit said(o["say"].toString());
+    }
+}

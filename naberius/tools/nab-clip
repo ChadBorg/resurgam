@@ -1,0 +1,153 @@
+#!/usr/bin/python3 -I
+"""Saves the last moments of the game as a normal video. Steam keeps recording in the background;
+this joins its newest pieces without converting them, so nothing gets worse and the game feels nothing.
+
+    nab-clip [seconds] [--ago S] [--json]   the last minute, or that many seconds, up to S seconds ago
+    nab-clip on | off | status              whether Steam keeps the last 15 minutes
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import steamtalk
+
+STEAM = os.path.expanduser("~/.local/share/Steam")
+OUT = os.environ.get("NABERIUS_CLIPS", os.path.expanduser("~/Videos/Clips"))
+RECORDINGS = os.environ.get("NABERIUS_RECORDINGS", f"{STEAM}/userdata/*/gamerecordings/video")
+PIECE, LONGEST = 3.0, 900           # Steam writes pieces of three seconds and keeps fifteen minutes
+
+
+def pieces(folder):
+    """The finished pieces of a recording: (when it ended, number)."""
+    found = []
+    for f in glob.glob(glob.escape(folder) + "/chunk-stream0-*.m4s"):
+        try:
+            s = os.stat(f)
+        except OSError:
+            continue                # Steam just threw it away
+        if s.st_size:
+            found.append((s.st_mtime, int(f[-9:-4])))
+    return sorted(found, key=lambda p: p[1])
+
+
+def game(folder):
+    """The name of the game a recording belongs to."""
+    m = re.search(r"_(\d+)_\d{8}_\d{6}$", folder)
+    if not m:
+        return "Game"
+    for f in glob.glob(f"{STEAM}/steamapps/appmanifest_{m[1]}.acf"):
+        with open(f, encoding="utf-8", errors="replace") as a:
+            if n := re.search(r'"name"\s+"([^"]+)"', a.read()):
+                return n[1]
+    try:
+        return steamtalk.run(f"appStore.GetAppOverviewByGameID('{m[1]}')?.display_name") or "Game"
+    except Exception:
+        return "Game"
+
+
+def spoken(seconds):
+    s = round(seconds)
+    if s < 55:
+        return f"{s} seconds"
+    m = round(s / 30) / 2
+    return "minute" if m == 1 else f"{m:g} minutes"
+
+
+def switch(on):
+    # Fields of Steam's own settings message: 18212 is when to record (0 never, 1 always), 18202 how much to keep.
+    import base64
+
+    def number(n):
+        out = b""
+        while True:
+            n, b = n >> 7, n & 127
+            out += bytes([b | (128 if n else 0)])
+            if not n:
+                return out
+    keep = b"15min"
+    for field in [number(18202 << 3 | 2) + number(len(keep)) + keep] * on + [number(18212 << 3) + number(int(on))]:
+        steamtalk.run(f"SteamClient.Settings.SetSetting('{base64.b64encode(field).decode()}')")
+
+
+def recording():
+    return steamtalk.run("settingsStore.clientSettings?.gamerecording_background_mode ?? settingsStore.m_ClientSettings?.gamerecording_background_mode")
+
+
+def clip(seconds, ago):
+    now = time.time()
+    newest = max(((p[-1][0], f) for f in glob.glob(RECORDINGS + "/bg_*") if (p := pieces(f))), default=None)
+    if not newest or now - newest[0] > 120:
+        try:
+            if recording() != 1:
+                return None, "Clips are off. Say \"turn on clips\", then start your game again."
+        except Exception:
+            pass
+        return None, "There is no game being recorded right now."
+    folder, all_ = newest[1], pieces(newest[1])
+    end = min(now - ago, newest[0]); start = end - seconds
+    # Pieces must follow each other; a gap means that recording stopped in between.
+    mine = [(t, n) for t, n in all_ if t > start and t - PIECE < end]
+    for i in range(len(mine) - 1, 0, -1):
+        if mine[i][1] != mine[i - 1][1] + 1:
+            mine = mine[i:]
+            break
+    if not mine:
+        return None, "The game has only just started. Try again in a few seconds."
+    name = game(folder)
+    os.makedirs(OUT, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d %-I.%M.%S %p", time.localtime(end))
+    path = f"{OUT}/{re.sub(r'[^\w .,!&()+-]+', '', name).strip() or 'Game'} {stamp}.mp4"
+    with tempfile.TemporaryDirectory(prefix=".clip-", dir=OUT) as tmp:         # next to the clips, so memory isn't filled
+        parts = []
+        for s in (0, 1):
+            head = f"{folder}/init-stream{s}.m4s"
+            if not os.path.exists(head):
+                continue
+            with open(f"{tmp}/{s}.mp4", "wb") as out:
+                for f in [head] + [f"{folder}/chunk-stream{s}-{n:05d}.m4s" for _, n in mine]:
+                    try:
+                        with open(f, "rb") as piece:
+                            while block := piece.read(1 << 20):
+                                out.write(block)
+                    except FileNotFoundError:
+                        if s == 0:
+                            return None, "Steam threw that part away already."
+            parts += ["-i", f"{tmp}/{s}.mp4"]
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", *parts, "-c", "copy", "-movflags", "+faststart", f"{tmp}/clip.mp4"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if r.returncode or not os.path.getsize(f"{tmp}/clip.mp4"):
+            print(r.stderr[-600:], file=sys.stderr)
+            return None, "The clip didn't come out right. Ask me on the desktop to look into it."
+        os.replace(f"{tmp}/clip.mp4", path)
+    return path, f"Got it. The last {spoken(len(mine) * PIECE)} of {name}."
+
+
+def main():
+    a = [x for x in sys.argv[1:] if x != "--json"]
+    ago = 0.0
+    if "--ago" in a:
+        i = a.index("--ago"); ago = max(0.0, min(120.0, float(a[i + 1]))); del a[i:i + 2]
+    what = a[0] if a else "60"
+    path = None
+    try:
+        if what in ("on", "off"):
+            switch(what == "on"); say = "Clips are on. Steam keeps the last 15 minutes of every game." if what == "on" else "Clips are off."
+        elif what == "status":
+            say = "Clips are on." if recording() == 1 else "Clips are off."
+        elif what.isdigit():
+            path, say = clip(max(5, min(LONGEST, int(what))), ago)
+        else:
+            sys.exit(__doc__)
+    except OSError:
+        say = "Steam isn't answering. Open Steam and try again."
+    print(json.dumps({"path": path, "say": say}) if "--json" in sys.argv else say + (f"\n{path}" if path else ""))
+
+
+if __name__ == "__main__":
+    main()

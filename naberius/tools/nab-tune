@@ -1,0 +1,140 @@
+#!/usr/bin/python3 -I
+"""A game's own settings in Steam: what they are, and changing them so they can be put back.
+
+    nab-tune <game>                              what is known about it and how it is set now
+    nab-tune <game> limit <30-144|off>           a frame limit
+    nab-tune <game> resolution <WxH|default>     the size the game thinks the screen has
+    nab-tune <game> proton <default|experimental|stable>
+    nab-tune <game> option <NAME=value|NAME=>    one switch for Proton or the graphics driver, or without a value to drop it
+    nab-tune <game> undo                         everything back as it was before the first change
+Changes count from the next start of the game.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import importlib.machinery
+import importlib.util
+
+import steamtalk
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "tuned.json")
+PROTON = {"default": "", "experimental": "proton_experimental", "stable": "proton_11"}
+LIMIT = ("DXVK_FRAME_RATE", "VKD3D_FRAME_RATE")
+# Only switches that can't start or load anything else.
+SAFE = re.compile(r"(PROTON|DXVK|VKD3D|RADV|MESA|WINE)_[A-Z0-9_]{2,40}")
+NEVER = re.compile(r"PATH|PRELOAD|LOADER|CMD|COMMAND|DLL|DUMP|LOG|DEBUG|HOOK|FILE|DIR|PREFIX|WRAPPER|DRIVER|SERVER|EXE", re.I)
+
+
+def tool(name):
+    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, f"{HERE}/nab-{name}"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def find(said):
+    apps = steamtalk.run("JSON.stringify(collectionStore.allAppsCollection.allApps.filter(a=>a.app_type==1).map(a=>[a.display_name,a.appid,!!a.per_client_data?.some(c=>c.clientid=='0'&&c.installed)]))")
+    apps = json.loads(apps)
+    play = tool("play")
+    here = {n: i for n, i, inst in apps if inst and not play.SKIP.search(n)}
+    name = play.best(said, here)
+    if name:
+        return name, here[name], True
+    every = {n: i for n, i, _ in apps}
+    name = play.best(said, every)
+    return (name, every[name], False) if name else (None, None, False)
+
+
+def now(app):
+    d = steamtalk.run("""new Promise(r=>{const h=SteamClient.Apps.RegisterForAppDetails(%d,d=>{setTimeout(()=>h?.unregister?.(),0);r(JSON.stringify({options:d.strLaunchOptions||'',resolution:d.strResolutionOverride||'Default',proton:d.nCompatToolPriority>=250?d.strCompatToolName:'',uses:d.strCompatToolDisplayName||'none, it runs on Linux itself'}))});setTimeout(()=>r(null),4000)})""" % app)
+    if not d:
+        raise OSError("no details")
+    return json.loads(d)
+
+
+def compose(before, mine):
+    """Their own launch options stay; the switches go in front."""
+    if not mine:
+        return before
+    front = " ".join(f"{k}={v}" for k, v in sorted(mine.items()))
+    return f"{front} {before}" if "%command%" in before else f"{front} %command% {before}".strip()
+
+
+def main():
+    a = sys.argv[1:]
+    words = ("limit", "resolution", "proton", "option", "undo")
+    cut = next((i for i in range(1, len(a)) if a[i] in words and i >= len(a) - 2), None)
+    said, what = " ".join(a[:cut]) if cut else " ".join(a), a[cut:] if cut else []
+    if not said:
+        sys.exit(__doc__)
+    name, app, here = find(said)
+    if not name:
+        return "No Steam game with that name in their library."
+    try:
+        with open(STATE) as f:
+            tuned = json.load(f)
+    except (OSError, ValueError):
+        tuned = {}
+    cur, old = now(app), tuned.get(str(app))
+    if not what:
+        lines = [f"{name} (Steam {app}), " + ("installed here" if here else "not installed here"), f"Launch options: {cur['options'] or 'none'}", f"Resolution override: {cur['resolution']}", f"Runs with: {cur['uses']}"]
+        if old:
+            lines.append("Changed by you before: " + json.dumps(old["mine"]) + ". \"undo\" puts it all back.")
+        r = subprocess.run(["bash", "-c", "kscreen-doctor -o 2>/dev/null | sed 's/\\x1b\\[[0-9;]*m//g' | grep -oE '[0-9]+x[0-9]+@[0-9]+[0-9.]*\\*' | head -1"], capture_output=True, text=True)
+        tv = any(open(f).read().strip() == "connected" for f in __import__("glob").glob("/sys/class/drm/card*-DP-*/status"))
+        lines.append("Screen: " + ("a TV is plugged in" if tv else "the Go's own, 2560x1600, 60 or 144 Hz") + (f", now {r.stdout.strip().rstrip('*')}" if r.stdout.strip() else ""))
+        runs = subprocess.run([f"{HERE}/nab-runs", name], capture_output=True, text=True, timeout=25)
+        return "\n".join(lines) + "\n\n" + runs.stdout.strip()
+    if what[0] == "undo":
+        if not old:
+            return f"Nothing was changed for {name}."
+        b = old["before"]
+        steamtalk.run(f"SteamClient.Apps.SetAppLaunchOptions({app},{json.dumps(b['options'])});SteamClient.Apps.SetAppResolutionOverride({app},{json.dumps(b['resolution'])});SteamClient.Apps.SpecifyCompatTool({app},{json.dumps(b['proton'])})")
+        del tuned[str(app)]; say = f"{name} is back as it was."
+    else:
+        if len(what) != 2:
+            sys.exit(__doc__)
+        kind, v = what
+        rec = tuned.setdefault(str(app), {"name": name, "before": cur, "mine": {}, "set": {}})
+        if kind == "limit":
+            if v != "off" and not (v.isdigit() and 30 <= int(v) <= 144):
+                return "A limit is a number from 30 to 144, or off."
+            for k in LIMIT:
+                rec["mine"].pop(k, None) if v == "off" else rec["mine"].__setitem__(k, v)
+            say = f"No frame limit for {name}." if v == "off" else f"{name} stops at {v} frames a second."
+        elif kind == "resolution":
+            v = "Default" if v.lower() == "default" else v.lower()
+            if v != "Default" and not re.fullmatch(r"(1280x(720|800)|1600x(900|1000)|1920x(1080|1200)|2560x(1440|1600))", v):
+                return "Sizes that fit: 1280x800, 1600x1000, 1920x1200, 2560x1600, for a TV 1280x720, 1600x900, 1920x1080, 2560x1440, or default."
+            steamtalk.run(f"SteamClient.Apps.SetAppResolutionOverride({app},{json.dumps(v)})"); rec["set"]["resolution"] = v
+            say = f"{name} runs at {v}." if v != "Default" else f"{name} picks its own resolution."
+        elif kind == "proton":
+            if v not in PROTON:
+                return "default, experimental or stable"
+            steamtalk.run(f"SteamClient.Apps.SpecifyCompatTool({app},{json.dumps(PROTON[v])})"); rec["set"]["proton"] = v
+            say = f"{name} uses Proton: {v}."
+        else:
+            k, eq, val = v.partition("=")
+            if not eq or not SAFE.fullmatch(k) or NEVER.search(k) or not re.fullmatch(r"[\w.,:+-]{0,40}", val):
+                return "That switch isn't allowed here. Only plain PROTON_, DXVK_, VKD3D_, RADV_, MESA_ and WINE_ switches with a simple value."
+            rec["mine"].__setitem__(k, val) if val else rec["mine"].pop(k, None)
+            say = f"{k} is {val or 'gone'} for {name}."
+        if kind in ("limit", "option"):
+            steamtalk.run(f"SteamClient.Apps.SetAppLaunchOptions({app},{json.dumps(compose(rec['before']['options'], rec['mine']))})")
+        say += " It counts from the next start."
+    os.makedirs(os.path.dirname(STATE), mode=0o700, exist_ok=True)
+    with open(STATE + ".new", "w") as f:
+        json.dump(tuned, f, indent=1)
+    os.replace(STATE + ".new", STATE)
+    return say
+
+
+if __name__ == "__main__":
+    try:
+        print(main())
+    except OSError:
+        print("Steam isn't answering. Open Steam and try again.")

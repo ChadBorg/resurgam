@@ -1,0 +1,42 @@
+#!/usr/bin/bash
+# Gets Naberius going on a new Resurgam: Claude Code, which he thinks with, and whisper.cpp, which he hears with.
+# What is there already is left alone, so running it again does no harm.
+set -uo pipefail
+say() { printf '\n\033[1;31m%s\033[0m\n' "$1"; }
+stop() { say "$1"; echo "Nothing is broken. Click Naberius in the app menu to try again."; read -rp "Press Enter to close. "; exit 1; }
+export PATH="$HOME/.local/bin:$PATH:/home/linuxbrew/.linuxbrew/bin"
+voice="${XDG_DATA_HOME:-$HOME/.local/share}/naberius/voice/small.en.bin"
+model=https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en-q5_1.bin
+sum=bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30
+
+say "Naberius needs a few things before he can help you."
+echo "He thinks with Claude, so you need a Claude account with a paid plan. What you say is turned into text on this device;"
+echo "the text, and a picture of your screen when he needs to see it, goes to Claude."
+echo "When you ask him to fix something, he changes settings and files in your home folder by himself. He asks before he deletes"
+echo "your files, restarts, or sends anything out."
+read -rp "Press Enter to start, or close this window. " || exit 0
+
+if ! command -v claude >/dev/null; then
+    say "1 of 3: Claude Code"
+    curl -fsSL https://claude.ai/install.sh | bash || stop "Claude Code couldn't be installed. Check your internet."
+    command -v claude >/dev/null || stop "Claude Code couldn't be installed."
+fi
+if ! command -v whisper-cli >/dev/null; then
+    say "2 of 3: his ears"
+    command -v brew >/dev/null || stop "Homebrew is missing."
+    brew install whisper-cpp || stop "whisper.cpp couldn't be installed. Check your internet."
+fi
+if [ ! -s "$voice" ]; then
+    mkdir -p "$(dirname "$voice")"
+    curl -fL --progress-bar -o "$voice.new" "$model" || stop "The part that understands speech couldn't be downloaded."
+    echo "$sum  $voice.new" | sha256sum --quiet -c - || { rm -f "$voice.new"; stop "The download arrived damaged."; }
+    mv "$voice.new" "$voice"
+fi
+if ! claude auth status >/dev/null 2>&1; then
+    say "3 of 3: sign in to Claude"
+    claude auth login || stop "The sign-in didn't work."
+fi
+say "Done. Naberius is on his way."
+echo "On the desktop, hold Ctrl for 5 seconds to call him. On the Legion Go, press the Y1 back button three times, also in games."
+setsid -f naberius >/dev/null 2>&1
+sleep 6

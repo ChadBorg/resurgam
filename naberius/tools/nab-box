@@ -1,0 +1,203 @@
+#!/usr/bin/python3 -I
+"""The mother box: your PC, shown on the Go through Moonlight.
+
+    nab-box          wakes the PC if it is asleep, waits for it, and shows it until you leave
+    nab-box play G   the same, but straight into the game G
+    nab-box games    the games it offers, one per line
+    nab-box go       the same, started the right way: through Steam in Game Mode
+    nab-box leave    closes it here. The PC keeps running
+    nab-box status   here, ready, away (reachable, but you are not at home), asleep, far (not at home and
+                     not reachable) or unpaired
+
+Away from home the PC is reached through Tailscale, a private link between your own devices.
+"""
+import concurrent.futures as cf
+import glob
+import json
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CONF = os.environ.get("NABERIUS_MOONLIGHT", f"{HOME}/.var/app/com.moonlight_stream.Moonlight/config/Moonlight Game Streaming Project/Moonlight.conf")
+NAME = "Mother Box"
+WAIT = int(os.environ.get("NABERIUS_BOX_WAIT", "100"))      # seconds for the PC to wake up
+TAILSCALE = os.environ.get("NABERIUS_TAILSCALE", "tailscale")
+LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # about 7 GB an hour; at home your own settings count
+PLAIN = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "0": 0, '"': 34, "\\": 92}
+
+
+def raw(value):
+    """The bytes in Qt's way of writing them: @ByteArray(\\xc8\\x7fT...)."""
+    m = re.fullmatch(r'"?@ByteArray\((.*)\)"?', value, re.S)
+    if not m:
+        return b""
+    return bytes(int(h, 16) & 255 if h else PLAIN[p] if p else ord(c) & 255 for h, p, c in re.findall(r'\\x([0-9a-fA-F]+)|\\([abfnrtv0"\\])|(.)', m[1], re.S))
+
+
+def pc():
+    """The first PC this Go is paired with."""
+    hosts = {}
+    try:
+        with open(CONF, encoding="latin-1") as f:
+            for line in f:
+                if m := re.match(r"(\d+)\\(hostname|customname|localaddress|manualaddress|localport|mac|srvcert)=(.*)\n", line):
+                    hosts.setdefault(m[1], {})[m[2]] = m[3]
+    except OSError:
+        return None
+    for h in hosts.values():
+        if "BEGIN CERTIFICATE" in h.get("srvcert", "") and h.get("hostname"):
+            mac = raw(h.get("mac", ""))
+            return {"name": h["hostname"], "port": int(h.get("localport") or 47989), "mac": mac if len(mac) == 6 and any(mac) else None,
+                    "at": [a for a in dict.fromkeys((h.get("localaddress"), h.get("manualaddress"), h["hostname"] + ".local")) if a]}
+    return None
+
+
+def answers(at, port, patience):
+    try:
+        socket.create_connection((at, port), patience).close()
+        return True
+    except OSError:
+        return False
+
+
+def linked(box):
+    """The PC's address in Tailscale, if both are signed in and it is on."""
+    try:
+        r = subprocess.run([TAILSCALE, "status", "--json"], capture_output=True, text=True, timeout=2)
+        peers = [p for p in (json.loads(r.stdout).get("Peer") or {}).values() if p.get("Online") and p.get("TailscaleIPs")]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    flat = lambda s: re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+    mine = [p for p in peers if flat(box["name"]) in (flat(p.get("HostName")), flat((p.get("DNSName") or "").split(".")[0]))]
+    mine = mine or [p for p in peers if p.get("OS") == "windows"]
+    return next((a for a in mine[0]["TailscaleIPs"] if "." in a), None) if len(mine) == 1 else None
+
+
+def find(box, patience=0.7):
+    """Where the PC answers: ("home", None), ("away", its address), or nowhere."""
+    with cf.ThreadPoolExecutor(5) as pool:
+        near = [pool.submit(answers, at, box["port"], patience) for at in box["at"]]
+        link = pool.submit(linked, box)
+        if any(n.result() for n in near):
+            return "home", None
+        if home(box) and any(pool.map(lambda at: answers(at, box["port"], 2), box["at"])):      # a hiccup in the Wi-Fi isn't being away
+            return "home", None
+        if (at := link.result()) and answers(at, box["port"], 1.2):
+            return "away", at
+    return None, None
+
+
+def home(box):
+    """Whether this looks like the network the PC is on. Only there can it be woken up."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            mine = s.getsockname()[0].rsplit(".", 1)[0]
+    except OSError:
+        return False
+    return any(at.rsplit(".", 1)[0] == mine for at in box["at"][:1])
+
+
+def wake(box):
+    """The wake-up signal: six times FF, then the PC's own number sixteen times."""
+    if not box["mac"]:
+        return
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for at in ("255.255.255.255", *box["at"][:1]):
+            for port in (9, 47009):
+                try:
+                    s.sendto(b"\xff" * 6 + box["mac"] * 16, (at, port))
+                except OSError:
+                    pass
+
+
+def tell(words):
+    subprocess.run(["gdbus", "call", "--session", "--dest", "org.resurgam.Naberius", "--object-path", "/Naberius", "--method", "org.resurgam.Naberius.say", words], capture_output=True, timeout=10)
+
+
+def here():
+    return subprocess.run(["pgrep", "-x", "moonlight"], capture_output=True).returncode == 0
+
+
+def games(box):
+    """What the PC offers to stream, asked from the PC itself."""
+    place = find(box)
+    if not place[0]:
+        return None
+    r = subprocess.run(["flatpak", "run", "--command=moonlight", "com.moonlight_stream.Moonlight", "list", place[1] or box["name"]], capture_output=True, text=True, timeout=25, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    return [g for line in r.stdout.splitlines() if (g := line.strip()) and g not in ("Desktop", "Virtual Display", "Steam Big Picture")] if r.returncode == 0 else None
+
+
+def show(app="Desktop"):
+    box = pc()
+    if not box:
+        tell("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.")
+        return 1
+    end = time.monotonic() + WAIT
+    while not (place := find(box))[0]:
+        if not home(box):
+            tell("I can't reach the mother box from here. It is off, asleep, or not signed in to Tailscale.")
+            return 1
+        if time.monotonic() > end:
+            tell("The mother box didn't wake up. Turn the PC on, or allow waking it over the network.")
+            return 1
+        wake(box)
+        time.sleep(3)
+    os.execvp("flatpak", ["flatpak", "run", "--command=moonlight", "com.moonlight_stream.Moonlight", "stream", *([box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT])])
+
+
+def in_steam():
+    """The number Steam gave the Mother Box in the library."""
+    for path in glob.glob(f"{HOME}/.local/share/Steam/userdata/*/config/shortcuts.vdf"):
+        with open(path, "rb") as f:
+            if m := re.search(rb"\x02appid\x00(.{4})\x01AppName\x00" + NAME.encode() + rb"\x00", f.read(), re.S | re.I):
+                return struct.unpack("<I", m[1])[0] << 32 | 0x02000000
+    return None
+
+
+def go():
+    game = in_steam() if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") else None
+    if game:                        # so Steam gives it the screen and the controller
+        what = ["steam", f"steam://rungameid/{game}"]
+    else:
+        what = [os.path.realpath(__file__)]
+    subprocess.Popen(what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def check():
+    assert raw(r"@ByteArray(\xc8\x7fT\0\x1\\)") == bytes((0xC8, 0x7F, 0x54, 0, 1, 0x5C)) and raw("x") == b""
+    print("mother box: reads Qt's bytes")
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what == "":
+        return show()
+    if what == "play" and len(sys.argv) > 2:
+        return show(" ".join(sys.argv[2:]))
+    if what == "games":
+        found = games(box) if (box := pc()) else None
+        print("\n".join(found or []))
+        return 0 if found is not None else 1
+    if what == "go":
+        return go()
+    if what == "leave":
+        return subprocess.run(["pkill", "-INT", "-x", "moonlight"]).returncode
+    if what == "status":
+        box = pc()
+        print("unpaired" if not box else "here" if here() else {"home": "ready", "away": "away"}.get(find(box)[0]) or ("asleep" if home(box) else "far"))
+        return 0
+    if what == "--check":
+        return check()
+    print(__doc__.strip(), file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

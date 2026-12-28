@@ -1,0 +1,200 @@
+#!/usr/bin/python3 -I
+"""Your clips on your phone, over your own Wi-Fi. The page only opens with the secret part of the
+address, which is in the code on the screen, and it closes by itself when nobody uses it.
+
+    nab-phone          starts the page if needed and prints its address
+    nab-phone off      closes it
+"""
+import glob
+import hashlib
+import html
+import http.server
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+
+CLIPS = os.environ.get("NABERIUS_CLIPS", os.path.expanduser("~/Videos/Clips"))
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "naberius")
+PORT = int(os.environ.get("NABERIUS_PHONE_PORT", "47631"))
+IDLE = int(os.environ.get("NABERIUS_PHONE_IDLE", "1200"))        # seconds
+UNIT = "naberius-phone"
+
+PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Naberius"><meta name="robots" content="noindex"><title>Your clips</title><style>
+*{box-sizing:border-box}body{margin:0;background:#120f16;color:#f3edf5;font:17px/1.45 -apple-system,system-ui,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));max-width:640px;margin:auto}
+h1{font-size:26px;margin:0 0 2px;letter-spacing:-.01em}.sub{color:#a79db0;margin:0 0 22px}
+article{background:#1c1722;border:1px solid #3a3244;margin:0 0 18px;overflow:hidden}video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px}.what{flex:1;min-width:0}.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.when{color:#a79db0;font-size:14px}
+a.save{background:#b81a33;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;min-height:44px}a.save:active{background:#8f1b2d}
+details{color:#a79db0;font-size:15px}summary{color:#f3edf5;padding:10px 0;min-height:44px}ol{margin:0;padding-left:22px}li{margin:4px 0}</style>
+<h1>Your clips</h1><p class="sub">SUB</p>LIST
+<details><summary>How to put one in Photos</summary><ol><li>Tap Save, then Download.</li><li>Tap the arrow in Safari's address bar, then Downloads, then the clip.</li><li>Tap the share button and choose Save Video.</li></ol></details></html>"""
+
+
+def token():
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    path = f"{STATE}/phone-key"
+    try:
+        with open(path) as f:
+            if re.fullmatch(r"[\w-]{20,}", t := f.read().strip()):
+                return t
+    except OSError:
+        pass
+    t = secrets.token_urlsafe(18)
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(t)
+    return t
+
+
+def here():
+    """This computer's address on the home network. Nothing is sent to find it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return None
+
+
+def clips():
+    found = []
+    for f in glob.glob(glob.escape(CLIPS) + "/*.mp4"):
+        try:
+            found.append((os.path.getmtime(f), os.path.basename(f), os.path.getsize(f)))
+        except OSError:
+            pass
+    return sorted(found, reverse=True)[:40]
+
+
+def picture(name):
+    """A still of the clip, made once."""
+    src = f"{CLIPS}/{name}"
+    out = f"{CACHE}/clip-{hashlib.sha256(f'{name}{os.path.getmtime(src)}'.encode()).hexdigest()[:20]}.jpg"
+    if not os.path.exists(out):
+        os.makedirs(CACHE, exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-sseof", "-4", "-i", src, "-frames:v", "1", "-vf", "scale=960:-2", "-q:v", "4", out], timeout=20, stdin=subprocess.DEVNULL, check=False)
+    return out
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version, sys_version = "clips", ""
+    timeout = 60
+
+    def log_message(self, *_):
+        pass
+
+    def answer(self, code, body=b"", kind="text/plain; charset=utf-8"):
+        self.send_response(code)
+        self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store"); self.send_header("Referrer-Policy", "no-referrer"); self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        parts = urllib.parse.unquote(self.path.split("?")[0]).strip("/").split("/")
+        if not secrets.compare_digest(parts[0].encode(), KEY.encode()):
+            return self.answer(404, b"Nothing here.")
+        self.server.used = time.monotonic()
+        if len(parts) == 1:
+            if not self.path.split("?")[0].endswith("/"):           # the links on the page need the slash
+                self.send_response(301); self.send_header("Location", f"/{KEY}/"); self.send_header("Content-Length", "0"); self.end_headers()
+                return None
+            return self.answer(200, self.list().encode(), "text/html; charset=utf-8")
+        kind, name = parts[1], "/".join(parts[2:])
+        if name not in [c[1] for c in clips()]:                     # only what is on the list, so no path can lead elsewhere
+            return self.answer(404, b"That clip is gone.")
+        try:
+            return self.file(picture(name), "image/jpeg") if kind == "still" else self.file(f"{CLIPS}/{name}", "video/mp4", name if kind == "save" else None)
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True                            # the phone skipped ahead or closed the page
+        except OSError:
+            self.answer(404, b"That clip is gone.")
+
+    def list(self):
+        cards = []
+        for t, name, size in clips():
+            q, game = urllib.parse.quote(name), re.sub(r" \d{4}-\d\d-\d\d .*$", "", name)
+            when = time.strftime("%A %-I:%M %p", time.localtime(t))
+            cards.append(f'<article><video controls playsinline preload="none" poster="still/{q}" src="watch/{q}"></video><div class="row"><div class="what"><div class="name">{html.escape(game)}</div><div class="when">{when}, {size / 1e6:.0f} MB</div></div><a class="save" href="save/{q}" download="{html.escape(name)}">Save</a></div></article>')
+        sub = "Newest first. Open this page again any time after asking Naberius for it." if cards else "Nothing yet. Say \"clip that\" while you play."
+        return PAGE.replace("SUB", sub).replace("LIST", "".join(cards))
+
+    def file(self, path, kind, save=None):
+        with open(path, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            first, last, part = 0, size - 1, re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+            if part and (part[1] or part[2]):
+                first, last = (int(part[1]), min(int(part[2]) if part[2] else last, last)) if part[1] else (max(0, size - int(part[2])), last)
+                if first > last:
+                    self.send_response(416); self.send_header("Content-Range", f"bytes */{size}"); self.send_header("Content-Length", "0"); self.end_headers()
+                    return
+                self.send_response(206); self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            else:
+                self.send_response(200)
+            self.send_header("Content-Type", kind); self.send_header("Content-Length", str(last - first + 1)); self.send_header("Accept-Ranges", "bytes")
+            if save:
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(save))
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            f.seek(first); left = last - first + 1
+            while left > 0 and (block := f.read(min(left, 1 << 18))):
+                self.wfile.write(block); left -= len(block); self.server.used = time.monotonic()
+
+
+def serve():
+    s = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Page)
+    s.daemon_threads, s.used = True, time.monotonic()
+
+    def close():
+        while time.monotonic() - s.used < IDLE:
+            time.sleep(5)
+        s.shutdown()
+    threading.Thread(target=close, daemon=True).start()
+    s.serve_forever()
+
+
+def up():
+    try:
+        socket.create_connection(("127.0.0.1", PORT), 0.5).close()
+        return True
+    except OSError:
+        return False
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else "on"
+    if what == "--serve":
+        return serve()
+    if what == "off":
+        subprocess.run(["systemctl", "--user", "stop", UNIT], capture_output=True, check=False)
+        return print("Closed.")
+    at = here()
+    if not at:
+        sys.exit("The Go isn't on your Wi-Fi right now.")
+    if not up():
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}", "-p", "MemoryMax=300M", "-p", "Nice=10", os.path.realpath(__file__), "--serve"], check=False)
+        for _ in range(30):
+            if up():
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit("The page didn't open. Ask me on the desktop to look into it.")
+    print(f"http://{at}:{PORT}/{KEY}/")
+
+
+KEY = token()
+if __name__ == "__main__":
+    main()

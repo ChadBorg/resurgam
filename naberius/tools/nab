@@ -1,0 +1,57 @@
+#!/usr/bin/bash
+# Small jobs Naberius can do on the desktop.
+set -u
+say() { printf '%s\n' "$*"; }
+screen() { kscreen-doctor -j 2>/dev/null | jq -r '[.outputs[]|select(.enabled)]|sort_by(.priority)[0].name'; }
+case "${1:-}" in
+look)
+    # Each picture replaces the last one, in a folder only this person can read.
+    out="$XDG_RUNTIME_DIR/naberius-look"; mkdir -p -m 700 "$out"
+    sleep .35                                    # the bat and its bubble step out of the picture first
+    stamp=$(date +%s%N); spectacle -b -n -m -o "$out/screen.png" >/dev/null 2>&1
+    for _ in {1..30}; do [ "$(stat -c %.9Y "$out/screen.png" 2>/dev/null | tr -d .)" -gt "$stamp" ] 2>/dev/null && ok=1 && break; sleep .1; done
+    [ -n "${ok:-}" ] || { say "The picture could not be taken."; exit 1; }
+    if magick "$out/screen.png" -resize '1600x1600>' -quality 88 "$out/screen.jpg" 2>/dev/null; then say "$out/screen.jpg"; else say "$out/screen.png"; fi ;;
+open) shift; exec python3 -I "$(dirname "$(readlink -f "$0")")/nab-open" "$*" ;;
+web)
+    case "${2:-}" in http://*|https://*) xdg-open "$2" >/dev/null 2>&1 & say "Opened $2" ;; *) say "That is not a web address."; exit 1 ;; esac ;;
+volume)
+    s=@DEFAULT_AUDIO_SINK@
+    case "${2:-}" in
+        up) wpctl set-volume -l 1 $s 10%+ ;; down) wpctl set-volume $s 10%- ;;
+        mute) wpctl set-mute $s 1 ;; unmute) wpctl set-mute $s 0 ;;
+        *[!0-9]*|'') say "Use a number from 0 to 100."; exit 1 ;;
+        *) wpctl set-mute $s 0; wpctl set-volume -l 1 $s "$2%" ;;
+    esac; wpctl get-volume $s ;;
+brightness)
+    case "${2:-}" in *[!0-9]*|'') say "Use a number from 0 to 100."; exit 1 ;; esac
+    n=$2; ((n > 100)) && n=100; ((n < 5)) && n=5
+    kscreen-doctor "output.$(screen).brightness.$n" >/dev/null 2>&1 && say "Brightness is $n%." ;;
+cool|two|lights|box|battery)
+    case "${2:-status}" in on|off|status) ;; *) say "nab $1 on | off | status"; exit 1 ;; esac
+    gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order "$1" "${2:-status}" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])' ;;
+status)
+    b=$(echo /sys/class/power_supply/BAT*); date '+%A %-I:%M %p'
+    say "Battery $(cat "$b/capacity" 2>/dev/null)% ($(cat "$b/status" 2>/dev/null))"; say "Screen $(screen)"
+    df -h --output=avail,size "$HOME" | tail -1 | awk '{print "Storage free "$1" of "$2}'; free -h | awk '/Mem/{print "Memory in use "$3" of "$2}'
+    say "Busiest programs:"; ps -eo comm,pcpu,pmem --sort=-pcpu | sed -n '2,7p' ;;
+clip) shift; exec "$(dirname "$(readlink -f "$0")")/nab-clip" "${1:-60}" ;;
+runs) shift; exec "$(dirname "$(readlink -f "$0")")/nab-runs" "$*" ;;
+tune) shift; exec "$(dirname "$(readlink -f "$0")")/nab-tune" "$@" ;;
+smooth) exec "$(dirname "$(readlink -f "$0")")/nab-smooth" "${2:-status}" ;;
+play) shift; exec "$(dirname "$(readlink -f "$0")")/nab-play" "$*" ;;
+possess)
+    shift; gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order possess "${*:-on}" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])' ;;
+phone)
+    gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order phone "${2:-on}" >/dev/null && say "The code for their phone is on the screen now." ;;
+project)
+    # Its own copy of the Resurgam project, brought up to date. Unsent work is left alone.
+    d="${XDG_DATA_HOME:-$HOME/.local/share}/naberius/resurgam"
+    if [ -d "$d/.git" ]; then git -C "$d" pull -q --ff-only 2>/dev/null || say "There is unsent work in it, so it was not updated."
+    else GIT_TERMINAL_PROMPT=0 git clone -q https://github.com/chadborg/resurgam "$d" || { say "GitHub could not be reached."; exit 1; }; fi
+    say "$d" ;;
+cast) say "The mending spell is running${2:+, $2% done}." ;;
+mend) say "The spell will land when you finish your reply." ;;
+fly) gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.fly >/dev/null && say "Flying a lap." ;;
+*) say "nab look | open | web | volume | brightness | status | cool | two | lights | box | battery | clip | play | smooth | tune | runs | phone | possess | project | cast | mend | fly"; exit 1 ;;
+esac

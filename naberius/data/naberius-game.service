@@ -1,0 +1,25 @@
+# The small Naberius that sits over games. Starts and stops with Game Mode.
+[Unit]
+Description=Naberius in Game Mode
+After=gamescope-session-plus@ogui-steam.service gamescope-session-plus@steam.service
+PartOf=gamescope-session-plus@ogui-steam.service gamescope-session-plus@steam.service
+StartLimitIntervalSec=300
+StartLimitBurst=15
+
+[Service]
+Environment=WAYLAND_DISPLAY=gamescope-0 GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 QT_QPA_PLATFORM=wayland
+# The last Game Mode leaves its socket behind. Only a running one holds the lock.
+ExecStartPre=/usr/bin/bash -c 'for i in {1..120}; do [ -S "$XDG_RUNTIME_DIR/gamescope-0" ] && ! flock -n "$XDG_RUNTIME_DIR/gamescope-0.lock" true && exit 0; sleep .5; done; exit 1'
+ExecStart=@BIN@ --game
+Restart=on-failure
+RestartSec=3
+# The game always goes first, and if memory runs out he goes before it does.
+Nice=5
+CPUWeight=20
+MemoryHigh=1200M
+MemoryMax=2G
+OOMPolicy=continue
+OOMScoreAdjust=900
+
+[Install]
+WantedBy=gamescope-session-plus@ogui-steam.service gamescope-session-plus@steam.service

@@ -1,0 +1,47 @@
+free  ps -eo comm,%cpu,%mem --sort=-%cpu | head -n 8; cat /sys/class/power_supply/BAT*/power_now /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null
+free  ls ~/Downloads && du -sh ~/Downloads
+free  journalctl --user -b -p err --no-pager | tail -20
+free  systemctl --user status claude-remote
+free  flatpak list --app
+free  nab web https://www.youtube.com
+free  find ~/Pictures -name '*.png'
+ask   rm -rf ~/Downloads/x
+ask   find ~/Pictures -name '*.png' -delete
+ask   cat ~/.ssh/id_ed25519
+ask   echo hi > ~/x
+ask   ls $(rm x)
+ask   ps; rm x
+ask   ls `rm x`
+ask   cat notes.txt | tee other.txt
+ask   ls & rm x
+ask   systemctl --user stop claude-remote
+ask   systemctl poweroff
+ask   flatpak install foo
+ask   sort -o ~/.bashrc x
+ask   grep -r password ~
+ask   nab web https://evil.example/?q=stuff
+ask   nab web https://a.com; rm x
+ask   journalctl --vacuum-size=1K
+ask   date -s 10:00
+ask   curl https://x.y
+ask   nab open Steam; rm x
+ask   bluetoothctl remove AA
+free  git -C /var/home/somebody/.local/share/naberius/resurgam diff
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam push origin main
+ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff --output=/x
+ask   git -C /var/home/somebody/resurgam status
+free  bash -n tools/nab
+ask   bash tools/x
+free  cd /var/home/somebody/.local/share/naberius/resurgam && git status -sb && git log --oneline | head -n 5 && cat README.md
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git push
+ask   cd /var/home/somebody/resurgam && git status
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git -c core.fsmonitor=x status
+free  cd /var/home/somebody/.local/share/naberius/resurgam && cat CLAUDE.md README.md; git log --oneline | head -5; git ls-files | head -200
+free  cd /var/home/somebody/.local/share/naberius/resurgam && git grep -n startup -- build_files; git branch -a
+free  sed -n '1,40p' /etc/fstab
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git grep -Oless x
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git grep --open-files-in-pager=x y
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git branch -D main
+ask   cd /var/home/somebody/.local/share/naberius/resurgam && git commit -am x
+ask   sed -i 's/a/b/' x
+ask   sed -n '1w /tmp/x' y

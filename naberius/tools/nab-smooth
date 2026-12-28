@@ -1,0 +1,126 @@
+#!/usr/bin/python3 -I
+"""Twice the frames: Lossless Scaling makes one in between every two real ones, for the games you ask for.
+
+    nab-smooth on | off       for the game that is open. It counts from the next start of the game
+    nab-smooth more | less    three or four times the frames, or back, at once
+    nab-smooth status
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+HOME = os.path.expanduser("~")
+CONF = os.environ.get("NABERIUS_LSFG", f"{HOME}/.config/lsfg-vk/conf.toml")
+CLI, LAYER = f"{HOME}/.local/bin/lsfg-vk-cli", f"{HOME}/.local/lib/liblsfg-vk-layer.so"
+DLL = f"{HOME}/.local/share/Steam/steamapps/common/Lossless Scaling/lsfg-vk.dll"
+MINE, IDLE = "Naberius: ", "nothing yet"
+HELPER = re.compile(r"crash|report|launcher|setup|install|redist|unins|overlay|webhelper|cefprocess|easyanticheat|battleye|be(service|client)|explorer|services|winedevice|plugplay|svchost|rpcss|tabtip|steam\.exe|conhost|start\.exe|wineboot|iexplore|xalia", re.I)
+ONLINE = re.compile(r"(?i)^(easyanticheat|beservice|start_protected_game|gameguard|equ8)")
+TIMES = {2: "twice", 3: "three times", 4: "four times"}
+
+
+def game():
+    """The open Steam game: its name, the program that draws it, and whether it came with a guard against cheating."""
+    name, found, guard, inside = None, [], False, {}
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{p}/cmdline", "rb") as f:
+                a = [x.decode("utf-8", "replace") for x in f.read().split(b"\0") if x]
+            with open(f"/proc/{p}/statm") as f:
+                size = int(f.read().split()[1])
+            exe = os.readlink(f"/proc/{p}/exe") if a else ""
+        except OSError:
+            continue
+        if not a:
+            continue
+        if "SteamLaunch" in a and (m := next((x[6:] for x in a if x.startswith("AppId=")), None)) and m not in ("431960", "0"):
+            inside[p] = m
+        first = a[0].replace("\\", "/")
+        prog = first.rsplit("/", 1)[-1]
+        guard = guard or bool(ONLINE.match(prog))
+        if prog.lower().endswith(".exe") and not HELPER.search(prog):
+            found.append((size, prog))
+        elif "/steamapps/common/" in exe and not re.search(r"/(SteamLinuxRuntime|Proton|Wallpaper|wallpaper_engine)", exe) and not HELPER.search(prog):
+            found.append((size, os.path.basename(exe)))
+    if not inside or not found:
+        return None, None, False
+    number = next(iter(inside.values()))
+    try:
+        with open(f"{HOME}/.local/share/Steam/steamapps/appmanifest_{number}.acf", encoding="utf-8", errors="replace") as f:
+            name = re.search(r'"name"\s+"([^"]+)"', f.read())[1]
+    except (OSError, TypeError):
+        name = max(found)[1].removesuffix(".exe")
+    return name, max(found)[1], guard
+
+
+def read():
+    try:
+        with open(CONF, "rb") as f:
+            c = tomllib.load(f)
+    except FileNotFoundError:
+        c = {}
+    except tomllib.TOMLDecodeError:
+        sys.exit("The settings file for smoother games is damaged. Ask me on the desktop to look into it.")
+    c.setdefault("version", 2); c.setdefault("global", {}); c.setdefault("profile", [])
+    return c
+
+
+def write(c):
+    val = lambda v: "true" if v is True else "false" if v is False else json.dumps(v, ensure_ascii=False)
+    table = lambda t: "".join(f"{k} = {val(v)}\n" for k, v in t.items())
+    # an empty list isn't allowed, so without a game one stands in that fits none
+    c["profile"] = [p for p in c["profile"] if p.get("name") != IDLE] or [{"name": IDLE, "active_in": ["no-game"], "multiplier": 2}]
+    text = f"version = {c['version']}\n\n[global]\n{table(c['global'])}" + "".join(f"\n[[profile]]\n{table(p)}" for p in c["profile"])
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF + ".new", "w") as f:
+        f.write(text)
+    r = subprocess.run([CLI, "validate", "-c", CONF + ".new"], capture_output=True, text=True)
+    if r.returncode:
+        os.unlink(CONF + ".new")
+        sys.exit("The new settings didn't pass the check, so nothing changed. " + (r.stdout + r.stderr).strip()[-200:])
+    os.replace(CONF + ".new", CONF)
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if what not in ("on", "off", "more", "less", "status"):
+        sys.exit(__doc__)
+    if not (os.path.exists(LAYER) and os.path.exists(DLL)):
+        return "That needs Lossless Scaling from your Steam library, in the version called lsfg-vk. Ask me on the desktop to set it up."
+    c, (name, exe, guard) = read(), game()
+    mine = {p["name"][len(MINE):]: p for p in c["profile"] if p.get("name", "").startswith(MINE)}
+    if not name:
+        return ("Smoother is on for: " + ", ".join(mine) + ".") if what == "status" and mine else "Open the game first, then ask me again."
+    now = mine.get(name)
+    if what == "status":
+        return f"{name} shows {TIMES.get(now['multiplier'], 'more than')} the frames it makes." if now else f"{name} runs as it is, without extra frames."
+    if what == "off":
+        if not now:
+            return f"{name} has no extra frames to turn off."
+        c["profile"].remove(now); write(c)
+        return f"Off for {name}, from the next time you start it."
+    if what in ("more", "less") and now:
+        n = max(2, min(4, now["multiplier"] + (1 if what == "more" else -1)))
+        if n == now["multiplier"]:
+            return "That's as smooth as it gets." if what == "more" else "It's at twice the frames already. Say \"smoother off\" to stop it."
+        now["multiplier"] = n; write(c)
+        return f"Now {TIMES[n]} the frames."
+    if what == "less":
+        return f"{name} has no extra frames."
+    if now:
+        if exe not in now["active_in"]:
+            now["active_in"].append(exe); write(c)
+        return f"It's on for {name} already. If you haven't yet, close the game and start it again."
+    if guard:
+        return f"I'd leave {name} alone. It has a guard against cheating, and that could take the extra frames for a cheat."
+    c["profile"].append({"name": MINE + name, "active_in": [exe], "multiplier": 2, "flow_scale": 0.7, "pacing": "vsync"}); write(c)
+    return f"Done. Save, close {name} and start it again, and it shows twice the frames."
+
+
+if __name__ == "__main__":
+    print(main())

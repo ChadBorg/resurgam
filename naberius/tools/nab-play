@@ -1,0 +1,172 @@
+#!/usr/bin/python3 -I
+"""One library: starts a game wherever it is. Here if it is installed here, otherwise from the mother box.
+
+    nab-play <game>            starts it. "on the mother box" at the end asks for the PC
+    nab-play --quick <game>    the same, but silently gives up (exit 3) if no game is called that
+    nab-play --sync            puts the PC's games into the Steam library, with their pictures
+"""
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import steamtalk
+
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius")
+LIST = f"{STATE}/box-games.json"        # {"game": number of its entry in the Steam library}
+SHELF = "Mother Box"
+NUMBER = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen".split())} | {
+    r: str(n) for n, r in enumerate("ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi".split(), 2)}
+SKIP = re.compile(r"proton |steam linux runtime|steamworks|redistributable|^(mother box|moonlight|lossless scaling|wallpaper engine)$", re.I)
+
+
+def flat(name):
+    """One way of writing every name: "Hades II" and "hades two" both become "hades 2"."""
+    words = re.sub(r"[^a-z0-9]+", " ", re.sub(r"['’™®]", "", name.lower()).replace("&", " and ")).split()
+    return " ".join(NUMBER.get(w, w) for w in words)
+
+
+def best(said, names):
+    """The game that was meant, or nothing when it isn't clear."""
+    s = flat(said)
+    if len(s) < 3:
+        return None
+    table = {}
+    for n in names:
+        table.setdefault(flat(n), n)
+    if s in table:
+        return table[s]
+    starts = [f for f in table if f.startswith(s + " ")]
+    if len(starts) == 1 or (starts and len(s) >= 8):         # "cyberpunk"; with several, the shortest name is the game itself
+        return table[min(starts, key=len)]
+    close = sorted(((difflib.SequenceMatcher(None, s, f).ratio(), f) for f in table), reverse=True)[:2]
+    if close and close[0][0] >= 0.84 and (len(close) < 2 or close[0][0] - close[1][0] > 0.04):
+        # numbers must agree, so "dark souls 2" never starts "dark souls 3"
+        if re.findall(r"\d+", s) == re.findall(r"\d+", close[0][1]):
+            return table[close[0][1]]
+    return None
+
+
+def library():
+    js = """(()=>{const own=[],here={},pc={};for(const a of collectionStore.allAppsCollection.allApps){const c=a.per_client_data||[];
+      if(c.some(x=>x.clientid=="0"&&x.installed))here[a.display_name]=a.gameid??String(a.appid);else if(c.some(x=>x.installed))pc[a.display_name]=a.appid;else own.push(a.display_name)}
+      return JSON.stringify({here,pc,own,running:(typeof SteamUIStore!=='undefined'&&SteamUIStore.RunningApps||[]).map(a=>a.display_name)})})()"""
+    return json.loads(steamtalk.run(js))
+
+
+def saved():
+    try:
+        with open(LIST) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def keep(games):
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    with open(LIST + ".new", "w") as f:
+        json.dump(games, f, indent=1)
+    os.replace(LIST + ".new", LIST)
+
+
+def start(number):
+    steamtalk.run(f"SteamClient.Apps.RunGame({json.dumps(str(number))}, '', -1, 100)")
+
+
+def play(said, quick):
+    box = bool(m := re.search(r"\W*\b(on|from|through|via) (the |my )?(mother ?box|pc|computer)\W*$", said, re.I))
+    said = said[:m.start()] if m else said
+    lib, streams = library(), saved()
+    here = {n: g for n, g in lib["here"].items() if not SKIP.search(n) and n not in streams}
+    pick = best(said, streams if box else [*here, *(s for s in streams if flat(s) not in map(flat, here))])
+    if not pick:
+        if other := best(said, lib["pc"]):
+            return f"{other} is on the mother box, but it isn't set up for streaming yet."
+        if other := best(said, lib["own"]):
+            return None if quick and len(flat(said)) < 6 else f"You own {other}, but it isn't installed here or on the mother box."
+        return None
+    if busy := [r for r in lib["running"] if r != "Wallpaper Engine"]:
+        return f"{pick} is running already." if pick in busy else f"Close {busy[0]} first, so you don't lose anything. Then ask me again."
+    if not box and pick in here:
+        start(here[pick])
+        return f"Starting {pick}."
+    now = subprocess.run([f"{HERE}/nab-box", "status"], capture_output=True, text=True).stdout.strip()
+    if now == "far":
+        return f"{pick} is on the mother box, and I can't reach it from here. It's off or asleep."
+    if now == "here":
+        return "You are on the mother box already. Leave it first, then ask me again."
+    start(int(streams[pick]) << 32 | 0x02000000)
+    return f"{pick}, from the mother box." + (" It's asleep, so I'm waking it up first." if now == "asleep" else " The picture is a bit lighter from out here." if now == "away" else "")
+
+
+ADD = """(async()=>{
+  const NAME=%s, EXE=%s, flat=%s, SHELF=%s, want=flat(NAME);
+  const all=collectionStore.allAppsCollection.allApps;
+  const id=await SteamClient.Apps.AddShortcut(NAME, EXE, '', ''); for(let i=0;i<40&&!appStore.GetAppOverviewByAppID(id);i++) await new Promise(r=>setTimeout(r,100));
+  SteamClient.Apps.SetShortcutName(id, NAME); SteamClient.Apps.SetShortcutLaunchOptions(id, 'play '+NAME);
+  const real=all.find(a=>a.app_type==1&&flat(a.display_name)===want); let art=0;
+  const get=async(urls)=>{for(const u of [urls].flat().filter(Boolean)){try{const r=await fetch(u);if(!r.ok)continue;const b=new Uint8Array(await r.arrayBuffer());if(b.length<2000)continue;let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return [btoa(s),b[0]==0x89?'png':'jpg']}catch(e){}}};
+  const APP=real?real.appid:%s;
+  if(APP){ const cdn='https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'+APP+'/', f=(n)=>{try{return real&&appStore[n]?.(real)}catch(e){}};
+    for(const [kind,urls] of [[0,[f('GetVerticalCapsuleURLForApp'),cdn+'library_600x900_2x.jpg',cdn+'library_600x900.jpg']],[1,[cdn+'library_hero.jpg']],[2,[cdn+'logo.png']],[3,[f('GetLandscapeImageURLForApp'),cdn+'header.jpg']]]){
+      const g=await get(urls); if(g){await SteamClient.Apps.SetCustomArtworkForApp(id,g[0],g[1],kind);art++} } }
+  let c=collectionStore.userCollections.find(c=>c.displayName===SHELF); if(!c){c=collectionStore.NewUnsavedCollection(SHELF,undefined,[]);await c.Save()}
+  const o=appStore.GetAppOverviewByAppID(id); if(o)c.AsDragDropCollection().AddApps([o]); await c.Save?.();
+  return [id,art]})()"""
+FLAT_JS = "(s=>{const N=%s;return s.toLowerCase().replace(/['’™®]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>N[w]??w).join(' ')})" % json.dumps(NUMBER)
+
+
+def in_store(name):
+    """The game's number in Steam's store, for its pictures. Only an exact name counts."""
+    try:
+        q = urllib.request.Request("https://store.steampowered.com/api/storesearch/?l=english&cc=us&term=" + urllib.parse.quote(name), headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(q, timeout=8) as r:
+            return next((i["id"] for i in json.load(r).get("items", []) if i.get("type") == "app" and flat(i["name"]) == flat(name)), None)
+    except (OSError, ValueError):
+        return None
+
+
+def sync():
+    r = subprocess.run([f"{HERE}/nab-box", "games"], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        return "I can't reach the mother box right now, so the library stays as it is."
+    offered, known, new = r.stdout.split("\n"), saved(), []
+    offered = [g for g in offered if g]
+    there = set(steamtalk.run("collectionStore.allAppsCollection.allApps.filter(a=>a.app_type==1073741824).map(a=>a.appid)") or [])
+    known = {g: n for g, n in known.items() if n in there}       # entries somebody removed by hand
+    for g in [g for g in known if g not in offered]:             # only ever its own entries
+        steamtalk.run(f"SteamClient.Apps.RemoveShortcut({int(known.pop(g))})")
+    for g in offered:
+        if g in known:
+            continue
+        number, art = steamtalk.run(ADD % (json.dumps(g), json.dumps(f"{HERE}/nab-box"), FLAT_JS, json.dumps(SHELF), json.dumps(in_store(g))), 40)
+        known[g] = number; new.append((g, art)); keep(known)
+    keep(known)
+    return f"The mother box has {len(known)} games in your library" + (", new: " + ", ".join(f"{g} ({a} pictures)" for g, a in new) if new else "") + "."
+
+
+def main():
+    a = sys.argv[1:]
+    quick = a[:1] == ["--quick"]
+    a = a[1:] if quick else a
+    if not a:
+        sys.exit(__doc__)
+    try:
+        say = sync() if a == ["--sync"] else play(" ".join(a), quick)
+    except OSError:
+        say = None if quick else "Steam isn't answering. Open Steam and try again."
+    if say is None:
+        if not quick:
+            print("No game with that name, here or on the mother box.")
+        sys.exit(3)
+    print(say)
+
+
+if __name__ == "__main__":
+    main()

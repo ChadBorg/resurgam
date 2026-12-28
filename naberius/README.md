@@ -1,0 +1,36 @@
+# Naberius
+
+A small black bat who helps on the desktop and in games. He is [Claude Code](https://claude.com/claude-code) underneath, named after the 24th spirit of the Ars Goetia, who teaches arts and sciences and restores what was lost.
+
+He comes with Resurgam but does nothing until you set him up: click **Naberius** in the app menu. You need a Claude account with a paid plan. Your voice is turned into text on the device. The text, and a picture of your screen when he needs one, goes to Claude.
+
+## Calling him
+
+- Desktop: hold **Ctrl** for 5 seconds, press **Meta+N**, or tap him.
+- Legion Go: press the back button **Y1** three times for just his small icon, or hold it for 5 seconds for the whole entrance. Works in games too.
+
+## What you can say
+
+| Say | What happens |
+| - | - |
+| Anything about the game on the screen | He looks at it and answers, without spoilers |
+| "Clip that", "clip the last thirty seconds" | Saves it as a video |
+| "Send that to my phone" | Shows a code that opens your clips on the phone |
+| "Take over", "beat this boss for me" | He plays until you touch the controller. Single-player games only |
+| "Cool tune" | Finds the lowest power that keeps the frame rate |
+| "Make this smoother" | Shows twice the frames (needs Lossless Scaling) |
+| "Set this up" | Picks sensible settings for a new game |
+| "Will this run?" | Judges a game before you buy it |
+| "Play Hades", "connect to the mother box" | Starts a game here, or streams from your PC through Moonlight |
+| "Two-player mode" | Each controller of the Go becomes one player's |
+| "Protect the battery", "charge to full" | Stops charging at 80%, or not |
+| "Fix …" on the desktop | Finds the cause and repairs it. Asks before deleting your files, restarting or sending anything |
+
+## Working on him
+
+`./build.sh` builds him in a container (once: `podman build -t naberius-build .`), `tests/run.sh` checks him, and `./install.sh` puts him into the home folder to try. There he takes the place of the one in the system until `./install.sh remove`.
+
+- `src/`: the program. The bat is drawn by code, in `bat.cpp` and `anatomy.h`. `eye.cpp` is the quick part of seeing.
+- `tools/`: his helpers. `nab` is what Claude may call. `naberius.md` and `naberius-game.md` tell Claude who he is.
+- `tests/possess.py` and `possess-steps.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`.
+- `image.sh` builds him for Resurgam, called from the `Containerfile`.

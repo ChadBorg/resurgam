@@ -1,0 +1,316 @@
+#!/usr/bin/python3
+"""Cool tune: finds the lowest power that keeps the game's frame rate, and keeps watching while you play.
+
+Every try is compared with the same scene at full power, right before and after. If a try costs frames it is
+taken back within a second. Only the power limit is moved, inside the range Lenovo allows. The old limit comes
+back when the game closes, when it is told to stop, or when Naberius is gone.
+
+Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": ...}.
+"""
+import glob
+import json
+import os
+import select
+import signal
+import statistics
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+SAVED = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "power-before")
+KEEP, SLOW = 0.97, 0.88         # how much of the frame rate, and of the slowest frames, must stay
+
+
+class Over(Exception):
+    """The game closed, or he was told to stop."""
+
+
+def tell(**what):
+    print(json.dumps(what), flush=True)
+
+
+def limit(what, *more):
+    r = subprocess.run(["steamosctl", what, *map(str, more)], capture_output=True, text=True, timeout=10)
+    if r.returncode:
+        raise OSError(r.stderr.strip() or "the power limit can't be changed")
+    return int(r.stdout.split()[-1]) if r.stdout.strip() else 0
+
+
+def put_back():
+    """After a crash: the limit from before is still written down."""
+    try:
+        with open(SAVED) as f:
+            limit("set-tdp-limit", int(f.read()))
+        os.remove(SAVED)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def playing():
+    for p in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            with open(p, "rb") as f:
+                a = f.read(4096).split(b"\0")
+        except OSError:
+            continue
+        if b"SteamLaunch" in a:
+            for x in a:
+                if x.startswith(b"AppId=") and x != b"AppId=431960":        # that one is Wallpaper Engine
+                    return int(x[6:]), int(p.split("/")[2])
+    return None
+
+
+class Go:
+    """The real machine."""
+
+    def __init__(self):
+        from frames import Frames
+        found = playing()
+        if not found:
+            raise Over("no game")
+        self.app, self.pid = found
+        self.frames = Frames()
+        self.chip = next(os.path.dirname(p) for p in glob.glob("/sys/class/hwmon/*/name") if open(p).read().strip() == "amdgpu")
+        self.low, self.top = limit("get-tdp-limit-min"), limit("get-tdp-limit")
+        os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+        with open(SAVED, "w") as f:
+            f.write(str(self.top))
+
+    def now(self):
+        return time.monotonic()
+
+    def set(self, watts):
+        limit("set-tdp-limit", watts)
+
+    def heat(self):
+        with open(self.chip + "/temp1_input") as f:
+            return int(f.read()) / 1000
+
+    def check(self):
+        if not os.path.exists(f"/proc/{self.pid}") or (select.select([sys.stdin], [], [], 0)[0] and not sys.stdin.readline().strip()):
+            raise Over
+
+    def rest(self, seconds):
+        end = self.now() + seconds
+        while (left := end - self.now()) > 0:
+            self.check()
+            time.sleep(min(left, 0.25))
+
+    def look(self, seconds, least=0.0):
+        """Frames per second, the slowest frames as a rate, and watts. Stops early when it is clearly below the least."""
+        f, watts = self.frames, []
+        f.times, f.app, asked, start = [], self.app, -1, self.now()
+        seen = quick = 0
+        while (t := self.now() - start) < seconds:
+            if len(f.times) != asked:
+                asked = len(f.times)
+                f.ask(self.app)
+            f._read(0.05)
+            if t >= seen:
+                seen = t + 0.1
+                with open(self.chip + "/power1_input") as p:
+                    watts.append(int(p.read()) / 1e6)
+                self.check()
+            if least and t - quick > 0.6:
+                if sum(1 for at, _ in f.times if at > self.now() - 0.6) / 0.6 < least * 0.85:
+                    break
+                quick = t
+        t = max(0.1, self.now() - start)
+        ms = sorted(m for _, m in f.times)
+        return len(ms) / t, 1000 / ms[int(len(ms) * 0.97)] if ms else 0.0, statistics.mean(watts)
+
+
+class Tuner:
+    def __init__(self, go):
+        self.go, self.at, self.full = go, go.top, None
+
+    def set(self, watts):
+        watts = max(self.go.low, min(self.go.top, round(watts)))
+        if watts != self.at:
+            self.go.set(watts)
+            self.at = watts
+
+    def view(self, watts, seconds, least=0.0):
+        moved = watts != self.at
+        self.set(watts)
+        if moved:
+            self.go.rest(0.8)
+        return self.go.look(seconds, least)
+
+    def costs(self, watts):
+        """Does this limit cost frames, compared with full power now? None when the scene changed too much to tell."""
+        for _ in range(3):
+            before = self.full or self.view(self.go.top, 2.5)
+            less = self.view(watts, 3, before[0])
+            after = self.full = self.view(self.go.top, 2)
+            if min(before[0], after[0]) > 0.94 * max(before[0], after[0]):
+                fair, slow = (before[0] + after[0]) / 2, min(before[1], after[1])
+                return less[0] < KEEP * fair or less[1] < SLOW * slow
+            self.full = None if after[0] < 5 else after
+        return None
+
+    def wait_for_frames(self):
+        for _ in range(8):
+            if self.go.look(1.5)[0] >= 15:
+                return True
+            self.go.rest(1.5)
+        tell(say="I can't see this game's frame rate right now, so I left the power alone. Ask me again once you're playing.")
+        return False
+
+    def find(self):
+        """The lowest limit that costs nothing, a little above it for safety."""
+        self.full = None
+        first = self.view(self.go.top, 3)
+        good = self.go.top
+        try_at = min(good * 0.8, first[2] * 0.9)            # above what the game draws a limit changes nothing
+        bad = self.go.low - 1
+        while good - bad > max(1, good * 0.1):
+            c = round(max(self.go.low, try_at))
+            if c >= good:
+                c = good - 1
+            if c <= bad:
+                break
+            if self.costs(c) is False:
+                good = c
+                try_at = good * 0.8 if bad < self.go.low else (good + bad) / 2
+            else:
+                bad = c
+                try_at = (good + bad) / 2
+        rest = self.view(good, 3)
+        return first, good, rest
+
+    def run(self):
+        if not self.wait_for_frames():
+            return
+        first, good, less = self.find()
+        hot = self.go.heat()
+        self.set(good if good == self.go.top else max(good + 1, good * 1.1))
+        saved, fps = first[2] - less[2], round(less[0])
+        if good == self.go.top or (first[2] > 0.92 * self.go.top and saved < 1):
+            tell(say=f"This one needs all the power it can get. Any less costs frames, so I left it at {self.go.top} watts. I'll keep an eye on it.")
+        elif saved < max(1.5, 0.1 * first[2]):
+            tell(say=f"This game is already easy on the Go: {fps} frames at {round(less[2])} watts. Nothing to save, but I'll keep an eye on it.")
+        else:
+            tell(say=f"Done. Still {fps} frames, now at {round(less[2])} watts instead of {round(first[2])}. I'll keep adjusting while you play.")
+        tell(state=f"{fps} frames at {round(less[2])} watts, limit {self.at} of {self.go.top}", heat=round(hot))
+        self.watch()
+
+    def watch(self):
+        tried = raised = self.go.now()
+        fine, pause, test_at = 0.0, 10.0, 0.0               # frames when this limit was last fine, and how long to trust that
+        while True:
+            self.go.rest(2.5)
+            v = self.go.look(1.2)
+            if v[0] < 15:                                   # loading, or the game is paused
+                continue
+            t = self.go.now()
+            dropped = v[0] < KEEP * fine and t > test_at - pause + 8
+            if self.at < self.go.top and v[2] > 0.88 * self.at and (dropped or t > test_at):
+                # The limit is holding it back. Is that costing frames?
+                here = self.at
+                more = self.view(self.go.top, 1.5)
+                if more[0] * KEEP > v[0] or more[1] * SLOW > v[1]:
+                    self.set(max(here + 2, here * 1.25))
+                    fine, pause, test_at, raised = 0.0, 10.0, 0.0, self.go.now()
+                    tried = raised
+                    tell(state=f"{round(more[0])} frames, raised to {self.at} watts for a heavier part")
+                else:
+                    self.set(here)
+                    fine, pause = v[0], 10.0 if dropped else min(120.0, pause * 2)
+                    test_at = self.go.now() + pause
+            elif t - tried > 90 and t - raised > 150 and self.at > self.go.low:
+                tried, here, self.full = t, self.at, None   # quiet for a while: maybe less is enough now
+                lower = round(min(here - 1, here * 0.85, max(v[2], self.go.low)))
+                if self.costs(lower) is False:
+                    self.set(lower)
+                    fine, pause, test_at = v[0], 10.0, self.go.now() + 10
+                    tell(state=f"{round(v[0])} frames, lowered to {self.at} watts")
+                else:
+                    self.set(here)
+                    raised = self.go.now()                  # don't ask again too soon
+
+
+class Pretend:
+    """A made-up game, to test the decisions without one. Frames grow with the cube root of the power."""
+
+    def __init__(self, cap, need, floor=6.0, top=30, scenes=(), waste=0.35):
+        self.waste, self.cap, self.need, self.floor, self.top, self.low = waste, cap, need, floor, top, 5
+        self.t, self.at, self.scenes, self.log, self.end, self.lost = 0.0, top, list(scenes), [], 400, 0.0
+
+    def now(self): return self.t
+    def heat(self): return 60
+    def set(self, watts): self.at = watts; self.log.append((round(self.t), watts))
+
+    def rest(self, seconds):
+        self._pass(seconds)
+
+    def _pass(self, seconds):
+        self.t += seconds
+        self.lost += seconds * (1 - self._fps() / self._fps(self.top))
+        while self.scenes and self.t >= self.scenes[0][0]:
+            self.need = self.scenes.pop(0)[1]
+        if self.t > self.end:
+            raise Over
+
+    def _fps(self, at=None):
+        """need: the watts for 60 frames."""
+        return min(self.cap, 60 * (max(1, (at or self.at)) / self.need) ** 0.45)
+
+    def look(self, seconds, least=0.0):
+        f = self._fps()
+        if least and f < 0.85 * least:
+            seconds = 0.6
+        self._pass(seconds)
+        needs = max(self.floor, self.need * (f / 60) ** (1 / 0.45))
+        draw = min(self.at, needs * (1 + self.waste * (self.at - needs) / self.top))      # with room to spare, the chip wastes some
+        wobble = 1 + 0.004 * ((int(self.t * 10) % 3) - 1)
+        return f * wobble, f * 0.93 * wobble, draw
+
+
+def check():
+    """What he should decide in five made-up games."""
+    import contextlib
+    import io
+    for name, go, low, high, word in (
+        ("light and capped", Pretend(60, 4, waste=0.05), 5, 9, "already easy"),
+        ("capped, room to save", Pretend(60, 14), 14, 17, "Done"),
+        ("needs everything", Pretend(144, 25), 25, 30, "all the power"),
+        ("gets heavier", Pretend(60, 12, scenes=[(100, 20)]), 20, 27, "Done"),
+        ("gets lighter", Pretend(60, 20, scenes=[(100, 9)]), 9, 17, "Done"),
+    ):
+        said, tuner = io.StringIO(), Tuner(go)
+        with contextlib.redirect_stdout(said), contextlib.suppress(Over):
+            tuner.run()
+        text = said.getvalue()
+        ok = low <= go.at <= high and word in text and go.lost < 0.02 * go.end and len(go.log) < 60
+        print("ok  " if ok else "BAD ", f"{name}: ends at {go.at} W, {100 * go.lost / go.end:.1f}% of all frames lost, {len(go.log)} changes, first try after {next(t for t, _ in go.log)} s;", json.loads(text.splitlines()[0])["say"] if text else "said nothing")
+        if not ok:
+            print("    ", go.log)
+            sys.exit(1)
+
+
+def main():
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda *_: (_ for _ in ()).throw(Over()))
+    put_back()
+    try:
+        go = Go()
+    except Over:
+        return tell(say="Start a game first, then ask me again.")
+    except (OSError, StopIteration, subprocess.SubprocessError):
+        return tell(say="I can't read this game's frame rate, so I won't touch the power.")
+    try:
+        Tuner(go).run()
+    except Over:
+        pass
+    except OSError:
+        tell(say="I lost sight of the frame rate, so the power is back to normal.")
+    finally:
+        put_back()
+        tell(state="off")
+
+
+if __name__ == "__main__":
+    check() if sys.argv[1:] == ["--check"] else put_back() if sys.argv[1:] == ["--put-back"] else main()

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Naberius
+Comment=The bat that gets things done, powered by Claude
+Exec=naberius --at-login
+Icon=naberius
+OnlyShowIn=KDE;
+StartupNotify=false

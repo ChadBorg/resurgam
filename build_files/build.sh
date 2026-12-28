@@ -4,6 +4,7 @@ set -euxo pipefail
 
 # Files that replace or add to Bazzite's own.
 cp -af --no-preserve=ownership /ctx/system_files/. /
+cp -af --no-preserve=ownership /naberius/. /
 
 /ctx/rebrand.sh
 /ctx/symbol.sh

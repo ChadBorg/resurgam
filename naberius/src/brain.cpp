@@ -1,0 +1,263 @@
+#include <functional>
+#include "brain.h"
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QUrl>
+
+static QString dataDir() {
+    const QString d = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/naberius";
+    QDir().mkpath(d); return d;
+}
+static QString toolsDir() {
+    const QString here = QCoreApplication::applicationDirPath();
+    for (const QString &d : {here + "/../tools", here + "/../libexec/naberius"}) if (QFileInfo::exists(d + "/nab")) return QDir(d).canonicalPath();
+    return here;
+}
+
+Brain::Brain(QObject *parent) : QObject(parent) {
+    connect(&p, &QProcess::readyReadStandardOutput, this, [this] {
+        pending += p.readAllStandardOutput();
+        for (qsizetype i; (i = pending.indexOf('\n')) >= 0;) {
+            const QJsonDocument d = QJsonDocument::fromJson(pending.left(i)); pending.remove(0, i + 1);
+            if (d.isObject()) read(d.object());
+        }
+    });
+    connect(&p, &QProcess::readyReadStandardError, this, [this] { errors = (errors + p.readAllStandardError()).right(2000); });
+    connect(&p, &QProcess::finished, this, [this](int code) {
+        pending.clear(); asked.clear();
+        if (!busy) return;
+        setBusy(false);
+        qWarning("claude stopped (%d): %s", code, errors.constData());
+        if (!session.isEmpty()) forget();       // an old conversation that can't be reopened must not block the next one
+        emit finished(stopping, stopping ? QString() : "I lost the connection to Claude. Try asking again.");
+    });
+    connect(&p, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart) return;
+        setBusy(false); emit finished(false, "I can't find Claude Code on this device.");
+    });
+    rest.setSingleShot(true); rest.setInterval(10 * 60 * 1000);     // free the memory when nobody is talking
+    connect(&rest, &QTimer::timeout, this, [this] { if (!busy) p.closeWriteChannel(); });
+    QFile f(dataDir() + "/session");
+    if (f.open(QIODevice::ReadOnly) && QFileInfo(f).lastModified().secsTo(QDateTime::currentDateTime()) < 12 * 3600) session = f.readAll().trimmed();
+}
+Brain::~Brain() { p.disconnect(this); p.closeWriteChannel(); if (p.state() != QProcess::NotRunning && !p.waitForFinished(1500)) { p.kill(); p.waitForFinished(500); } }
+
+QString Brain::program() {
+    const QString exe = QDir::homePath() + "/.local/bin/claude";
+    return QFileInfo(exe).isExecutable() ? exe : QStandardPaths::findExecutable("claude", QStringList());
+}
+void Brain::start() {
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    for (const QString &k : env.keys()) if (k.startsWith("CLAUDE") && k != "CLAUDE_CONFIG_DIR") env.remove(k);
+    env.insert("PATH", toolsDir() + ":" + env.value("PATH") + ":/home/linuxbrew/.linuxbrew/bin");
+    if (gaming) env.insert("ENABLE_TOOL_SEARCH", "false");   // all his tools at hand from the start: about two seconds faster
+    p.setProcessEnvironment(env); p.setWorkingDirectory(QDir::homePath());
+    const QString exe = program();
+    QFile who(toolsDir() + (gaming ? "/naberius-game.md" : "/naberius.md")); if (!who.open(QIODevice::ReadOnly)) qWarning("naberius.md is missing");
+    QStringList a{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+        "--permission-prompt-tool", "stdio", "--permission-mode", "default", "--strict-mcp-config", "--setting-sources", "",
+        "--model", qEnvironmentVariable("NABERIUS_MODEL", "sonnet"), "--append-system-prompt", QString::fromUtf8(who.readAll()),
+        "--allowedTools", gaming ? "WebSearch,WebFetch,Bash(nab volume:*),Bash(nab brightness:*),Bash(nab status),Bash(nab cool:*),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab tune:*),Bash(nab phone),Bash(nab possess:*)" : "Read,Glob,Grep,WebSearch,Bash(nab look),Bash(nab open:*),Bash(nab volume:*),Bash(nab brightness:*),Bash(nab fly),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab tune:*),Bash(nab phone),Bash(nab status),Bash(nab project),Bash(nab cast:*),Bash(nab mend)",
+        "--disallowedTools", "Read(~/.ssh/**),Read(~/.gnupg/**),Read(~/.claude/**),Read(~/.local/share/kwalletd/**),Read(~/.mozilla/**),Read(~/.var/app/*/config/**),Read(~/.config/gh/**)"};
+    if (gaming) a << "--tools" << "WebSearch,WebFetch,Bash" << "--effort" << "low";          // a quick answer beats a perfect one in the middle of a game
+    if (!session.isEmpty() && !gaming) a << "--resume" << session;
+    errors.clear(); p.start(exe, a);
+}
+void Brain::send(const QJsonObject &o) { p.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'); }
+
+void Brain::ask(const QString &text, const QString &picture) {
+    rest.stop(); limit.clear(); spoke = stopping = false; mended = mending = false; emit mendedChanged();
+    if (p.state() == QProcess::NotRunning) start();
+    setBusy(true);
+    QJsonValue content = text;
+    if (QFile f(picture); !picture.isEmpty() && f.open(QIODevice::ReadOnly))
+        content = QJsonArray{QJsonObject{{"type", "image"}, {"source", QJsonObject{{"type", "base64"}, {"media_type", "image/jpeg"}, {"data", QString::fromLatin1(f.readAll().toBase64())}}}}, QJsonObject{{"type", "text"}, {"text", text}}};
+    send({{"type", "user"}, {"message", QJsonObject{{"role", "user"}, {"content", content}}}});
+}
+void Brain::answer(const QString &id, bool yes) {
+    if (!asked.contains(id)) return;
+    const QJsonObject input = asked.take(id);
+    const QJsonObject r = yes ? QJsonObject{{"behavior", "allow"}, {"updatedInput", input}}
+                              : QJsonObject{{"behavior", "deny"}, {"message", gaming ? "Not possible during a game. Answer with what you can see, know or look up." : "The person said no to this. Don't try it another way. Ask what they would like instead."}};
+    send({{"type", "control_response"}, {"response", QJsonObject{{"subtype", "success"}, {"request_id", id}, {"response", r}}}});
+}
+void Brain::stop() {
+    if (!busy) return;
+    stopping = true;
+    for (const QString &id : asked.keys()) answer(id, false);
+    send({{"type", "control_request"}, {"request_id", QString("stop-%1").arg(++counter)}, {"request", QJsonObject{{"subtype", "interrupt"}}}});
+    QTimer::singleShot(4000, this, [this] { if (busy && stopping) p.kill(); });     // it must stop, even if it doesn't answer
+}
+void Brain::forget() { session.clear(); QFile::remove(dataDir() + "/session"); if (!busy) p.closeWriteChannel(); }
+
+// Claude Code would ask about these, but they only look at things, so the person
+// isn't bothered with them. Anything not plainly on this list is still asked about.
+bool Brain::harmless(const QString &tool, const QJsonObject &input) {
+    // Its own copy of the Resurgam project. Nothing there reaches anyone until it is sent, and sending asks.
+    if (tool == "Edit" || tool == "Write") {
+        const QString dir = QFileInfo(dataDir() + "/resurgam").canonicalFilePath(), file = input["file_path"].toString();
+        const QString folder = QFileInfo(QFileInfo(file).absolutePath()).canonicalFilePath();
+        return !dir.isEmpty() && !QFileInfo(file).isSymLink() && (folder == dir || folder.startsWith(dir + "/")) && !(folder + "/").contains("/.git/");
+    }
+    if (tool != "Bash" || input["run_in_background"].toBool()) return false;
+    QString cmd = input["command"].toString().trimmed();
+    static const QRegularExpression web(R"(^nab web https?://[A-Za-z0-9.-]+(/[A-Za-z0-9@._/-]{0,60})?$)");
+    if (web.match(cmd).hasMatch()) return true;
+    // private places, and anything that writes, substitutes or hides another command
+    static const QRegularExpression secret(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|/gh/|secret|token|passw|credential|cookie|login|shadow|environ|\.env|\.var/app|history|key)", QRegularExpression::CaseInsensitiveOption);
+    if (secret.match(cmd).hasMatch()) return false;
+    cmd.remove(QRegularExpression(R"(\s2>\s?/dev/null|\s2>&1)"));
+    static const QRegularExpression risky(R"([`$><\\\n\r(){}&])");
+    if (risky.match(QString(cmd).replace("&&", ";")).hasMatch()) return false;
+    static const QHash<QString, QString> looks{       // command -> what may follow it ("" means anything)
+        {"ps", ""}, {"cat", ""}, {"ls", ""}, {"head", ""}, {"tail", ""}, {"grep", ""}, {"wc", ""}, {"df", ""}, {"du", ""}, {"free", ""}, {"uptime", ""},
+        {"cut", ""}, {"tr", ""}, {"uniq", "^[^/]*$"}, {"sort", "^(?!.*(-o|--output|--compress)).*$"}, {"stat", ""}, {"file", "^(?!.*-C).*$"}, {"which", ""}, {"sensors", "^(?!.*-s).*$"}, {"lsblk", ""}, {"uname", ""},
+        {"lspci", ""}, {"lsusb", ""}, {"echo", ""}, {"pwd", ""}, {"nproc", ""}, {"pgrep", ""}, {"date", "^(?!.*(-s|--set)).*$"}, {"upower", "^(-i \\S+|-e|-d|--dump|--enumerate)$"},
+        {"systemctl", "^(--user )?(--no-pager )?(status|is-active|is-enabled|is-failed|list-units|list-timers|--failed|show)\\b"},
+        {"journalctl", "^(?!.*(vacuum|rotate|flush|sync|cursor-file|update-catalog|setup)).*$"},
+        {"flatpak", "^(list|info|search|remote-ls|history)\\b"}, {"rpm", "^-q[ailfs]*\\b"}, {"rpm-ostree", "^status\\b"}, {"wpctl", "^(status|get-volume|inspect)\\b"},
+        {"git", "^-C \\S*/naberius/resurgam (status\\b|diff\\b|log\\b|show\\b|fetch\\b|pull --ff-only\\b|ls-files\\b|rev-parse\\b|blame\\b|grep\\b(?!.* (-\\w*O|--open))|branch( -a| -r| -v| --show-current)?$)(?!.*(--output|--ext-diff|--upload-pack|--textconv)).*$"}, {"bash", "^-n [^ ;]+$"},
+        {"sed", "^-n '?[0-9]+(,[0-9]+)?p'? [^ ;]+$"}, {"diff", ""}, {"true", "^$"}, {"kscreen-doctor", "^-[oj]$"}, {"bluetoothctl", "^(devices|show|info)\\b"}, {"find", "^(?!.*-(exec|ok|delete|fprint|fls|execdir)).*$"}};
+    // "cd into the project, then git ..." is the same as pointing git at it
+    static const QRegularExpression into(R"(^cd (\S*/naberius/resurgam)/? && )");
+    QString inside; if (const auto m = into.match(cmd); m.hasMatch()) { inside = m.captured(1); cmd.remove(0, m.capturedLength()); }
+    for (const QString &part : cmd.split(QRegularExpression(R"(\|\||&&|[|;])"))) {
+        const QString s = part.trimmed(); if (s.isEmpty()) return false;
+        const QString first = s.section(' ', 0, 0); QString rest = s.section(' ', 1).trimmed();
+        if (first == "git" && !inside.isEmpty() && !rest.startsWith('-')) rest = "-C " + inside + " " + rest;
+        if (!looks.contains(first)) return false;
+        const QString &rule = looks[first];
+        if (!rule.isEmpty() && !QRegularExpression(rule).match(rest).hasMatch()) return false;
+    }
+    return true;
+}
+
+// Deleting is fine in places that are his: /tmp, folders he made with mktemp,
+// and his copy of Resurgam. This takes those deletes out of a command, so that
+// only deletes of anything else are left to ask about.
+static QString withoutOwnDeletes(const QString &cmd) {
+    static const QString word = R"~((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'])+)~";
+    QHash<QString, QStringList> set;                    // every value each variable is given
+    static const QRegularExpression gives(R"~((?:^|[\s;&|(])(\w+)=((?:"?\$\(mktemp[^)]*\)"?)|)~" + word + R"~()(?=\s*(?:[;&\n]|$)))~"), loop(R"~(\bfor +(\w+) +in +([^;\n]+))~"), gap("\\s+"), quotes("[\"']"), inTmp("^/tmp/\\S"), named(R"(^\$\{?(\w+)\}?(/.*)?$)"), project(R"(^(~|\$HOME|\$\{HOME\}|/(var/)?home/[^/]+)/\.local/share/naberius/resurgam(/|$))");
+    for (auto i = gives.globalMatch(cmd); i.hasNext();) { const auto m = i.next(); set[m.captured(1)] << m.captured(2); }
+    for (auto i = loop.globalMatch(cmd); i.hasNext();) { const auto m = i.next(); set[m.captured(1)] << m.captured(2).trimmed().split(gap); }
+    for (const char *n : {"HOME", "PWD", "OLDPWD"}) set.remove(n);
+    std::function<bool(QString, int)> his = [&](QString w, int depth) {
+        w.remove(quotes); if (depth > 6 || w.contains("..") || w.contains('`')) return false;
+        if (w.startsWith("$(mktemp") || inTmp.match(w).hasMatch() || project.match(w).hasMatch()) return true;
+        const auto m = named.match(w); if (!m.hasMatch() || !set.contains(m.captured(1))) return false;
+        for (const QString &v : std::as_const(set[m.captured(1)])) if (!his(v, depth + 1)) return false;
+        return true;
+    };
+    static const QRegularExpression step(R"~((?:^|(?<=[\s;&|(]))(?:cd +()~" + word + R"~()|rm((?: +)~" + word + R"~()+)))~");
+    QString left; int from = 0; bool here = false;      // here: the current folder is his
+    for (auto i = step.globalMatch(cmd); i.hasNext();) {
+        const auto m = i.next();
+        if (!m.captured(1).isEmpty()) { QString to = m.captured(1); to.remove(quotes); here = his(to, 0) || (here && !to.contains("..") && QString("/~$-").indexOf(to[0]) < 0); continue; }
+        bool ok = true; int targets = 0;
+        for (const QString &w : m.captured(2).trimmed().split(gap)) {
+            if (w.startsWith('-')) continue;
+            QString t = w; t.remove(quotes); ++targets;
+            ok = ok && !t.isEmpty() && (his(t, 0) || (here && !t.contains("..") && QString("/~$`").indexOf(t[0]) < 0));
+        }
+        left += cmd.mid(from, m.capturedStart() - from); if (!ok || !targets) left += m.captured(); from = m.capturedEnd();
+    }
+    return left + cmd.mid(from);
+}
+
+// While he mends something he has a free hand: look, edit, run and test. These
+// few still ask, because they can't be taken back or they leave this computer.
+bool Brain::weighty(const QString &tool, const QJsonObject &input) {
+    static const QRegularExpression own(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|config/gh\b|/shadow|Login Data|cookies|libexec/naberius|bin/nab|org\.resurgam\.Naberius)", QRegularExpression::CaseInsensitiveOption);     // private things, and his own rules
+    if (tool == "WebFetch" || tool == "WebSearch" || tool == "Glob" || tool == "Grep") return false;
+    if (tool == "Edit" || tool == "Write" || tool == "Read") {
+        const QFileInfo f(input["file_path"].toString()); const QString folder = QFileInfo(f.absolutePath()).canonicalFilePath(), full = f.exists() ? f.canonicalFilePath() : (folder.isEmpty() ? f.absolutePath() : folder) + "/" + f.fileName();
+        return own.match(full).hasMatch() || !(full.startsWith(QFileInfo(QDir::homePath()).canonicalFilePath() + "/") || full.startsWith("/tmp/") || tool == "Read");
+    }
+    if (tool != "Bash") return true;
+    QString cmd = input["command"].toString();
+    if (own.match(cmd).hasMatch()) return true;
+    // the text of a file he is writing isn't something he runs
+    static const QRegularExpression text(R"~((\bcat +>>? *\S+ *<<-? *)['"]?(\w+)['"]?\n.*?\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
+    cmd.replace(text, "\\1");
+    static const QRegularExpression python(R"~((\bpython3?(?: +-)? *<<-? *)['"]?(\w+)['"]?\n(.*?)\n\2(?=\n|$))~", QRegularExpression::DotMatchesEverythingOption);
+static const QRegularExpression pyBig(R"(\b(os\.(remove|unlink|rmdir)|rmtree|removedirs|socket|requests\.(post|put|patch|delete)|http\.client)\b|\.(unlink|rmdir)\(|(?=[\s\S]*\b(subprocess|os\.(system|popen|exec\w*|spawn\w*))\b)[\s\S]*\b(sudo|pkexec|rm|push|reboot|poweroff|ssh|scp|gh|curl)\b)");
+    for (auto m = python.match(cmd); m.hasMatch(); m = python.match(cmd)) { if (pyBig.match(m.captured(3)).hasMatch()) return true; cmd.replace(m.capturedStart(), m.capturedLength(), "python3 "); }
+    cmd = withoutOwnDeletes(cmd);
+    static const QRegularExpression big(
+        R"~((?:^|[;&|\n(`{"']|\b(?:xargs|exec|execdir|ok|then|do|else|command|env|time|nohup|setsid|nice|timeout +\S+)\b(?: +-\S+)*|\bsystemd-run\b[^;&|\n]* ) *(?:\w+=\S* +)*(?:/\S*/|\\)?(sudo|pkexec|su|doas|run0|rm|shred|unlink|dd|wipefs|trash|reboot|poweroff|shutdown|halt|ssh|scp|sftp|rsync|nc|ncat|gh|ujust|ryzenadj|kwallet-query|secret-tool|eval)(?![\w.-]))~"
+        R"(|\bmkfs|\s-delete\b|\bgit\b[^;&|\n]*\b(push|clean|reset --hard)\b|\bsystemctl\b[^;&|\n]*\b(reboot|poweroff|halt|suspend|hibernate|hybrid-sleep|isolate|kexec|soft-reboot|exit)\b|\bloginctl\b[^;&|\n]*\b(terminate|kill))"
+        R"(|\b(rpm-ostree|bootc)\b(?! status)|\bflatpak\b[^;&|\n]*\b(uninstall|remove)\b|\bbrew\b[^;&|\n]*\b(uninstall|remove|rm)\b|\bpowerprofilesctl set\b)"
+        R"(|\bcurl\b[^;&|\n]*\s(-[a-zA-Z]*[dFTX]|--data|--form|--upload|--request|--json)|\bwget\b[^;&|\n]*--(post|method|body)|\b(curl|wget)\b[^;&\n]*\|[^;&\n]*\b(ba|z|da)?sh\b)");
+    return big.match(cmd).hasMatch();
+}
+
+QString Brain::plain(const QString &tool, const QJsonObject &in) {
+    const QString file = QFileInfo(in["file_path"].toString()).fileName();
+    if (tool == "Bash") return in["description"].toString().isEmpty() ? QString("Run a command") : in["description"].toString();
+    if (tool == "Write") return "Save the file " + file;
+    if (tool == "Edit" || tool == "NotebookEdit") return "Change the file " + file;
+    if (tool == "Read") return "Read " + file;
+    if (tool == "Glob" || tool == "Grep") return "Search your files";
+    if (tool == "WebSearch") return "Search the web";
+    if (tool == "WebFetch") return "Read the page " + QUrl(in["url"].toString()).host();
+    return "Use " + tool;
+}
+
+void Brain::read(const QJsonObject &m) {
+    const QString type = m["type"].toString();
+    if (type == "stream_event") {
+        if (!m["parent_tool_use_id"].isNull() && !m["parent_tool_use_id"].isUndefined()) return;
+        const QJsonObject e = m["event"].toObject();
+        if (e["type"] == "content_block_start" && e["content_block"]["type"] == "text" && spoke) emit paragraph();
+        if (e["type"] == "content_block_delta" && e["delta"]["type"] == "text_delta") { spoke = true; emit words(e["delta"]["text"].toString()); }
+    } else if (type == "assistant") {
+        for (const QJsonValue v : m["message"]["content"].toArray()) {
+            if (v["type"] != "tool_use" || v["name"] == "ToolSearch") continue;   // looking up his own tools is nobody's business
+            const QString command = v["input"]["command"].toString();
+            steps[v["id"].toString()] = command;
+            if (command.startsWith("nab look")) emit looking();
+            static const QRegularExpression spell(R"(^nab (cast|mend)\b\s*(\d*))");
+            if (const auto s = spell.match(command); s.hasMatch()) {
+                if (s.captured(1) == "mend") { mended = true; emit mendedChanged(); }
+                else if (s.captured(2).isEmpty()) { mending = true; emit casting(); } else emit progress(s.captured(2).toDouble() / 100);
+                continue;
+            }
+            emit doing(plain(v["name"].toString(), v["input"].toObject()));
+        }
+    } else if (type == "user") {
+        for (const QJsonValue v : m["message"]["content"].toArray()) {
+            const QString command = steps.take(v["tool_use_id"].toString());
+            if (!command.startsWith("nab look")) continue;
+            const QString out = v["content"].isString() ? v["content"].toString() : v["content"][0]["text"].toString();
+            for (const QString &line : out.split('\n')) if (line.startsWith('/') && QFileInfo::exists(line.trimmed())) emit looked(line.trimmed());
+        }
+    } else if (type == "control_request" && m["request"]["subtype"] == "can_use_tool") {
+        const QString id = m["request_id"].toString(), tool = m["request"]["tool_name"].toString();
+        const QJsonObject in = m["request"]["input"].toObject();
+        asked[id] = in;
+        if (stopping || (gaming && !harmless(tool, in))) return answer(id, false);
+        if (harmless(tool, in) || (mending && !weighty(tool, in))) return answer(id, true);
+        const QString detail = tool == "Bash" ? in["command"].toString() : tool == "WebFetch" ? in["url"].toString() : in["file_path"].toString();
+        emit question(id, plain(tool, in), detail);
+    } else if (type == "rate_limit_event") {
+        const QJsonObject r = m["rate_limit_info"].toObject();
+        if (r["status"] == "rejected") limit = "Your Claude plan is used up until " + QDateTime::fromSecsSinceEpoch(r["resetsAt"].toInteger()).toString("h:mm AP") + ".";
+    } else if (type == "result") {
+        session = m["session_id"].toString();
+        QFile f(dataDir() + "/session"); if (!gaming && f.open(QIODevice::WriteOnly)) f.write(session.toUtf8());
+        const bool ok = !m["is_error"].toBool() && m["subtype"] == "success";
+        if (!ok || stopping) { mended = false; emit mendedChanged(); }
+        steps.clear(); asked.clear(); setBusy(false); rest.start();
+        QString why = limit;
+        if (!ok && !stopping && why.isEmpty()) why = m["result"].toString().contains("login", Qt::CaseInsensitive) ? "Claude Code needs you to sign in again." : "Something went wrong on Claude's side. Try asking again.";
+        emit finished(ok || stopping, ok || stopping ? QString() : why);
+    }
+}

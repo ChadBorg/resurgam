@@ -1,0 +1,108 @@
+#!/usr/bin/python3 -I
+"""What is known about how a game runs on a handheld like this one: Valve's own tests, players' reports, needs, price.
+
+    nab-runs <game>
+"""
+import concurrent.futures as cf
+import html
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import steamtalk
+
+STORE = "https://store.steampowered.com"
+RATING = {0: "not tested by Valve", 1: "unsupported", 2: "playable", 3: "verified"}
+OS_RATING = {0: "not tested by Valve", 1: "unsupported", 2: "compatible"}
+
+
+def get(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as r:
+            return json.load(r)
+    except (OSError, ValueError):
+        return None
+
+
+def words(token):
+    """#SteamDeckVerified_TestResult_InterfaceTextIsNotLegible -> interface text is not legible"""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", token.rsplit("TestResult_", 1)[-1]).replace("_", " ").lower()
+
+
+def tests(items):
+    return "; ".join(("problem: " if i.get("display_type") == 2 else "note: " if i.get("display_type") == 3 else "") + words(i.get("loc_token", "")) for i in items or [])
+
+
+def find(name):
+    """The store entry that fits the name best. Soundtracks and add-ons only when they were asked for."""
+    r = get(f"{STORE}/api/storesearch/?l=english&cc=us&term=" + urllib.parse.quote(name))
+    if r is None:
+        sys.exit("Steam's store can't be reached.")
+    flat = lambda s: re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+    extra = re.compile(r"soundtrack|artbook|art book|\bdlc\b|season pass|expansion|demo\b|upgrade|bundle|pack\b", re.I)
+    items = [i for i in r.get("items", []) if i.get("type") == "app"]
+    good = [i for i in items if not extra.search(i["name"]) or extra.search(name)] or items
+    good.sort(key=lambda i: flat(i["name"]) != flat(name))           # an exact name first, otherwise the store's own order
+    return good
+
+
+def main():
+    name = " ".join(sys.argv[1:]).strip()
+    if not name:
+        sys.exit(__doc__)
+    found = find(name)
+    if not found:
+        sys.exit(f"Steam's store has nothing called \"{name}\". It may be sold elsewhere or have another name.")
+    app = found[0]["id"]
+
+    def mine():
+        try:
+            return steamtalk.run(f"(a=>a?[a.installed,a.visible_in_game_list]:null)(appStore.GetAppOverviewByAppID({app}))", 4)
+        except Exception:
+            return None
+    with cf.ThreadPoolExecutor(5) as p:
+        deck = p.submit(get, f"{STORE}/saleaction/ajaxgetdeckappcompatibilityreport?l=english&nAppID={app}")
+        proton = p.submit(get, f"https://www.protondb.com/api/v1/reports/summaries/{app}.json")
+        about = p.submit(get, f"{STORE}/api/appdetails?l=english&cc=us&appids={app}")
+        votes = p.submit(get, f"{STORE}/appreviews/{app}?json=1&language=all&purchase_type=all&num_per_page=0")
+        own = p.submit(mine)
+    d = ((about.result() or {}).get(str(app)) or {}).get("data") or {}
+    say = [f"Game: {d.get('name') or found[0]['name']} (Steam {app})"]
+    if (o := own.result()) is not None:
+        say.append("They own it" + (" and it is installed." if o[0] else ", not installed."))
+    price = d.get("price_overview") or {}
+    say.append("Price: " + ("free" if d.get("is_free") else (price.get("final_formatted", "unknown") + (f" ({price['discount_percent']}% off)" if price.get("discount_percent") else ""))))
+    if (d.get("release_date") or {}).get("coming_soon"):
+        say.append("NOT OUT YET: " + (d["release_date"].get("date") or "no date"))
+    r = (deck.result() or {}).get("results") or {}
+    if isinstance(r, list):                                         # what Steam answers when it knows nothing
+        r = {}
+    say.append(f"Steam Deck: {RATING.get(r.get('resolved_category', 0), 'unknown')}. {tests(r.get('resolved_items'))}".rstrip(". ") + ".")
+    say.append(f"Other SteamOS handhelds: {OS_RATING.get(r.get('steamos_resolved_category', 0), 'unknown')}. {tests(r.get('steamos_resolved_items'))}".rstrip(". ") + ".")
+    if q := proton.result():
+        say.append(f"Players on Linux (ProtonDB): {q.get('tier')}, lately {q.get('trendingTier')}, {q.get('total')} reports.")
+    else:
+        say.append("Players on Linux (ProtonDB): no reports.")
+    if v := (votes.result() or {}).get("query_summary"):
+        say.append(f"Steam reviews: {v.get('review_score_desc')}, {v.get('total_reviews'):,}.")
+    say.append("Controller: " + (d.get("controller_support") or "no full support listed"))
+    need = d.get("pc_requirements") or {}
+    for kind in ("minimum", "recommended"):
+        if isinstance(need, dict) and need.get(kind):
+            t = html.unescape(re.sub(r"\s+", " ", re.sub(r"<br>|</li>", " | ", re.sub(r"(?i)</?(ul|strong|li|p)[^>]*>", "", need[kind].replace("</li>", " | ")))))
+            keep = [x.strip() for x in re.sub(r"<[^>]+>", "", t).split("|") if re.search(r"(?i)processor|memory|graphics|storage|notes", x)]
+            say.append(f"{kind.capitalize()} PC: " + "; ".join(keep)[:420])
+    if n := re.sub(r"<[^>]+>", " ", d.get("drm_notice") or ""):
+        say.append("Copy protection: " + n.strip()[:160])
+    if others := [i["name"] for i in found[1:4]]:
+        say.append("Not meant? Others: " + ", ".join(others))
+    print("\n".join(say))
+
+
+if __name__ == "__main__":
+    main()

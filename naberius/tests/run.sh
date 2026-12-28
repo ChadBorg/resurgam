@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Everything that can be checked without a screen, a controller or Claude: tests/run.sh [program]. The image is only built if this passes.
+set -uo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+bat="${1:-build/naberius}"; bad=0
+wrong() { echo "WRONG: $*"; bad=1; }
+
+# What he understands: expected|spoken
+while IFS='|' read -r want words; do
+    got="$("${bat}" --check-orders <<< "${words}")"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
+    [[ "${got}" == "${want}" ]] || wrong "\"${words}\" was taken as \"${got}\" instead of \"${want}\""
+done < tests/orders.txt
+
+# What he may do without asking: free or ask, then the command. In a repair he may do more.
+for kind in rules mending; do
+    diff <(cut -c7- "tests/${kind}.txt" | HOME=/var/home/somebody "${bat}" --check-rules "${kind}") "tests/${kind}.txt" || wrong "the ${kind} changed"
+done
+
+for f in tools/nab tools/nab-* install.sh build.sh image.sh; do
+    case "$(head -n1 "${f}")" in
+        *bash*) bash -n "${f}" || wrong "${f}" ;;
+        *python*) python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}" ;;
+        *) wrong "${f} is neither" ;;
+    esac
+done
+python3 -I tests/possess-moves.py || wrong "Possession"
+
+(( bad == 0 )) && echo "Naberius: all checks passed."
+exit "${bad}"

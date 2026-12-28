@@ -34,7 +34,8 @@ Games, saves and settings stay.
 - Updates install in the background while charging with no game open. They start working at the next restart.
 - Settings and emulator saves are kept in `~/Resurgam/Saves` before each background update (newest five).
 - FPS mode sets full screen speed and steady aim on the desktop, and full power on the charger.
-- For the desktop helper that is being made: notices which controller is off the Go, sets the light rings around the sticks, and passes on the buttons in two-player mode.
+- [Naberius](naberius/README.md), a small bat who helps on the desktop and in games, clips, sets games up and can even play for you. Asleep until you set him up from the app menu.
+- The system tells him which controller is off the Go, sets the light rings around the sticks, and passes on the buttons in two-player mode.
 - DuckStation, PCSX2 and RetroArch save your place when you close them.
 - If something crashes, a report without private details lands in `~/Resurgam/Reports`.
 - **Resurgam Tools** in the app menu: save or restore, make a report, free up space.

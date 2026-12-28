@@ -1,0 +1,273 @@
+#!/usr/bin/python3 -I
+"""Two-player mode: each of the Go's controllers becomes a small controller of its own, held sideways.
+
+Both have to be off the Go. The left one is player 1, the right one player 2. Games see two Xbox controllers.
+It ends when it is told to stop, when a controller goes back on, or when Naberius is gone. The Go's normal
+controller comes back then.
+
+Held sideways, with the stick on the left and the four buttons on the right:
+    left:   arrows are A B X Y by place, L1 and L2 stay, Y1 and Y2 are R1 and R2, View and Menu, Legion L is Steam
+    right:  A B X Y by place, R1 and R2 stay, Y3 and M3 are L1 and L2, Legion R is Menu, wheel click is View
+
+Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": ...}.
+"""
+import json
+import os
+import select
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+from evdev import AbsInfo, UInput, ecodes as e
+
+RUN = os.environ.get("NABERIUS_RUN", "/run/resurgam")
+SAVED = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "controller-before")
+PLUMBER, FACE = "org.shadowblip.InputPlumber", "org.shadowblip.Input.CompositeDevice"
+KEEP = ("mouse", "keyboard", "touchpad", "touchscreen", "dbus")
+
+# Where each button is in the ten bytes from the system service: byte and bit, the highest bit first.
+AT = {name: (byte, 128 >> bit) for byte, names in ((4, "legion_l legion_r ls rs up down left right"), (5, "a b x y l1 l2 r1 r2"),
+                                                   (6, "y1 y2 y3 _ m2 m3 view menu"), (7, "wheel")) for bit, name in enumerate(names.split())}
+PADS = {
+    "left": {"up": e.BTN_X, "right": e.BTN_Y, "down": e.BTN_B, "left": e.BTN_A, "l1": e.BTN_TL, "y1": e.BTN_TR,
+             "view": e.BTN_SELECT, "menu": e.BTN_START, "legion_l": e.BTN_MODE, "ls": e.BTN_THUMBL},
+    "right": {"y": e.BTN_B, "b": e.BTN_A, "a": e.BTN_X, "x": e.BTN_Y, "r1": e.BTN_TR, "y3": e.BTN_TL,
+              "wheel": e.BTN_SELECT, "legion_r": e.BTN_START, "rs": e.BTN_THUMBL},
+}
+
+
+class Over(Exception):
+    """Why it ends."""
+
+
+def tell(**what):
+    print(json.dumps(what), flush=True)
+
+
+def stick(value):
+    return max(-32767, min(32767, round((value - 128) * 32767 / 127)))
+
+
+def place(side, b):
+    """What the pad for one side should show: {(type, code): value}."""
+    down = lambda name: bool(b[AT[name][0]] & AT[name][1])
+    out = {(e.EV_KEY, code): int(down(name)) for name, code in PADS[side].items()}
+    if side == "left":              # turned to the left: up on the controller is left in the hand
+        x, y = stick(b[1]), -stick(b[0])
+        near, far = b[9], 255 * down("y2")
+    else:                           # turned to the right: up on the controller is right in the hand
+        x, y = -stick(b[3]), stick(b[2])
+        near, far = 255 * down("m3"), b[8]
+    out.update({(e.EV_ABS, e.ABS_X): x, (e.EV_ABS, e.ABS_Y): y, (e.EV_ABS, e.ABS_Z): near, (e.EV_ABS, e.ABS_RZ): far})
+    return out
+
+
+class Pad:
+    def __init__(self, side, number):
+        stick_info, trigger = AbsInfo(0, -32768, 32767, 16, 128, 0), AbsInfo(0, 0, 255, 0, 0, 0)
+        keys = [e.BTN_A, e.BTN_B, e.BTN_X, e.BTN_Y, e.BTN_TL, e.BTN_TR, e.BTN_SELECT, e.BTN_START, e.BTN_MODE, e.BTN_THUMBL, e.BTN_THUMBR]
+        axes = [(a, stick_info) for a in (e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY)] + [(a, trigger) for a in (e.ABS_Z, e.ABS_RZ)] + [(a, AbsInfo(0, -1, 1, 0, 0, 0)) for a in (e.ABS_HAT0X, e.ABS_HAT0Y)]
+        self.side, self.shown = side, {}
+        self.dev = UInput({e.EV_KEY: keys, e.EV_ABS: axes}, name="Microsoft X-Box 360 pad", vendor=0x045E, product=0x028E, version=0x0110, bustype=e.BUS_USB, phys=f"resurgam/two-player/{number}")
+
+    def show(self, b):
+        new = {k: v for k, v in place(self.side, b).items() if self.shown.get(k, 0) != v}
+        for (kind, code), value in new.items():
+            self.dev.write(kind, code, value)
+        if new:
+            self.dev.syn()
+            self.shown.update(new)
+
+
+# ---------------------------------------------------------------- the Go's normal controller
+
+def bus(*args):
+    r = subprocess.run(["busctl", "--system", "--json=short", *args], capture_output=True, text=True, timeout=5)
+    return json.loads(r.stdout)["data"] if r.returncode == 0 and r.stdout.strip() else None
+
+
+def composite():
+    """The Go's controllers in InputPlumber. Its list of gamepads is empty while the joined one is hidden, so ask for every device."""
+    found = bus("call", PLUMBER, "/org/shadowblip/InputPlumber", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+    paths = sorted(p for p, faces in (found[0] if found else {}).items() if FACE in faces)
+    for path in paths:
+        if "Legion" in (bus("get-property", PLUMBER, path, FACE, "Name") or ""):
+            return path
+    return paths[0] if paths else None
+
+
+def kinds(path):
+    targets = bus("get-property", PLUMBER, path, FACE, "TargetDevices") or []
+    return [k for k in (bus("get-property", PLUMBER, t, "org.shadowblip.Input.Target", "DeviceType") for t in targets) if k]
+
+
+def switch(path, want):
+    bus("call", PLUMBER, path, FACE, "SetTargetDevices", "as", str(len(want)), *want)
+
+
+def hide():
+    """Games must not see the joined controller too. The Game Mode overlay brings it back when a game starts, so this is asked again and again."""
+    path = composite()
+    now = kinds(path) if path else []
+    pads = [k for k in now if k not in KEEP]
+    if not pads:
+        return
+    if not os.path.exists(SAVED):
+        os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+        with open(SAVED, "w") as f:
+            f.write(pads[0])
+    switch(path, [k for k in now if k in KEEP])
+
+
+class Watch(threading.Thread):
+    """Keeps the joined controller hidden, beside the playing, so the buttons never wait for it."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.over = threading.Event()
+
+    def run(self):
+        path = composite()
+        while path and not self.over.wait(1.5):
+            try:
+                if any("gamepad" in t for t in bus("get-property", PLUMBER, path, FACE, "TargetDevices") or []):
+                    hide()
+            except (OSError, subprocess.SubprocessError, ValueError):
+                pass
+
+    def stop(self):
+        self.over.set()
+        self.join(12)
+
+
+def put_back():
+    """Tries until the normal controller is really there again. If it isn't, the note stays, and Naberius tries again when he starts."""
+    try:
+        with open(SAVED) as f:
+            before = f.read().strip()
+    except OSError:
+        return True
+    for _ in range(8):
+        path = composite()
+        if path:
+            now = kinds(path)
+            if any(k not in KEEP for k in now):
+                os.remove(SAVED)
+                return True
+            switch(path, [before, *([k for k in now if k in KEEP] or ["keyboard", "mouse"])])
+        time.sleep(1)
+    return False
+
+
+# ---------------------------------------------------------------- playing
+
+def joined():
+    try:
+        if time.time() - os.path.getmtime(f"{RUN}/arms") > 4:
+            return None
+        with open(f"{RUN}/arms") as f:
+            return f.read().split()
+    except OSError:
+        return None
+
+
+def told_to_stop(seconds, *more):
+    """Waits. Naberius closes our input when it should end."""
+    ready = select.select([sys.stdin, *more], [], [], seconds)[0]
+    if sys.stdin in ready and not os.read(0, 64):
+        raise Over("")
+    return ready
+
+
+def play(watch):
+    line = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        line.connect(f"{RUN}/arms.sock")
+    except OSError:
+        raise Over("Two-player mode needs the next system update first.") from None
+    if joined() != ["off", "off"]:
+        tell(say="Pull both controllers off the Go. Left is player one, right is player two.")
+        end = time.monotonic() + 60
+        while joined() != ["off", "off"]:
+            if time.monotonic() > end:
+                raise Over("The controllers are still on, so I stopped two-player mode.")
+            told_to_stop(0.3)
+    if not os.environ.get("NABERIUS_NO_SWITCH"):
+        hide()
+        watch.start()
+    pads = [Pad("left", 1)]
+    told_to_stop(0.5)               # so the left one is player 1
+    pads.append(Pad("right", 2))
+    line.send(b"buttons")
+    tell(state="on")
+    tell(say="Two players. Hold each one sideways, stick on the left.")
+    checked, back = 0.0, 0.0
+    while True:
+        if line in told_to_stop(1.0, line):
+            b = line.recv(64)
+            if not b:
+                raise Over("The controllers went quiet, so two-player mode ended.")
+            for pad in pads:
+                pad.show(b)
+        now = time.monotonic()
+        if now - checked < 0.5:
+            continue
+        checked = now
+        state = joined()
+        back = (back or now) if state and "on" in state else 0.0
+        if back and now - back > 2.5:
+            raise Over("Back to one player.")
+
+
+def check():
+    rest = bytes((128, 128, 128, 128, 0, 0, 0, 0, 0, 0))
+    def press(name, side):
+        b = bytearray(rest)
+        b[AT[name][0]] |= AT[name][1]
+        return {c for (k, c), v in place(side, bytes(b)).items() if k == e.EV_KEY and v}
+    assert AT["a"] == (5, 128) and AT["legion_l"] == (4, 128) and AT["menu"] == (6, 1) and AT["right"] == (4, 1) and AT["m3"] == (6, 4) and AT["wheel"] == (7, 128)
+    assert not any(place("left", rest).values()) and not any(place("right", rest).values())
+    # the button nearest the player in the hand is A on both, the farthest is Y
+    assert press("left", "left") == {e.BTN_A} and press("right", "left") == {e.BTN_Y} and press("up", "left") == {e.BTN_X} and press("down", "left") == {e.BTN_B}
+    assert press("b", "right") == {e.BTN_A} and press("x", "right") == {e.BTN_Y} and press("a", "right") == {e.BTN_X} and press("y", "right") == {e.BTN_B}
+    assert press("a", "left") == set() and press("up", "right") == set()                       # neither moves the other's pad
+    def push(side, x, y):
+        b = bytearray(rest)
+        b[0 if side == "left" else 2], b[1 if side == "left" else 3] = x, y
+        p = place(side, bytes(b))
+        return p[e.EV_ABS, e.ABS_X] // 32767, p[e.EV_ABS, e.ABS_Y] // 32767
+    assert push("left", 128, 0) == (-1, 0) and push("left", 255, 128) == (0, -1) and push("left", 128, 255) == (1, 0) and push("left", 1, 128) == (0, 1)
+    assert push("right", 128, 0) == (1, 0) and push("right", 255, 128) == (0, 1) and push("right", 128, 255) == (-1, 0) and push("right", 1, 128) == (0, -1)
+    print("two-player: buttons and sticks are in the right places")
+
+
+def main():
+    if sys.argv[1:] == ["--check"]:
+        return check()
+    if sys.argv[1:] == ["--put-back"]:
+        return 0 if put_back() else 1
+    def ended(*_):
+        raise Over("")
+    signal.signal(signal.SIGTERM, ended)
+    watch = Watch()
+    try:
+        play(watch)
+    except Over as why:
+        if str(why):
+            tell(say=str(why))
+    except (OSError, subprocess.SubprocessError, ValueError) as problem:
+        print(problem, file=sys.stderr)
+        tell(say="Two-player mode stopped by itself. Ask me on the desktop to look into it.")
+    finally:
+        if watch.is_alive():
+            watch.stop()            # or it would hide the controller again
+        if not put_back():
+            tell(say="The normal controller didn't come back. Restart the Go, or ask me on the desktop.")
+        tell(state="off")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

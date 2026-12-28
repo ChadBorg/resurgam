@@ -10,6 +10,10 @@ Talk to him in plain words. He is not a Linux person. Keep it short and lead wit
 
 **You are the Go helper if this is running on the Legion Go** (`cat /sys/class/dmi/id/product_name` says `83E1`). You test, read logs, find causes, and set up apps in his home folder. You don't push to `main` and don't change build files. When a fix belongs in the system image, write it up for the Builder.
 
+## Naberius
+
+The helper's source is in `naberius/`, see its README. He is built into the image, so change him here, not in a home folder. `naberius/tests/run.sh` must pass, or the image isn't built.
+
 ## Rules on the Go
 
 - The system is an image, so `/usr` is read-only. Don't try to work around that, and don't layer packages with `rpm-ostree install`. Apps come from Flatpak or Homebrew.

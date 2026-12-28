@@ -1,0 +1,104 @@
+two on|two player mode
+two on|two-player mode please
+two on|Hey, start two player mode.
+two on|to player mode
+two on|split the controllers
+two off|one player
+two off|stop two player mode
+two off|back to one player mode
+|is there a two player mode in this game
+|how do I play two player in this game
+lights off|turn the lights off
+lights off|stick lights off
+lights off|turn off the joystick lights
+lights on|lights on
+lights on|turn the joystick lights back on
+|how do I turn the lights on in the lab
+|what do the stick lights mean
+|the lights went off in the hallway, where do I go now
+cool on|cool tune
+cool off|stop cool tune
+|where is the next boss
+|how do I get player two to join
+box on|connect to the mother box
+box on|Connect to the motherbox.
+box on|hey can you connect me to the mother box please
+box on|mother box
+box on|boot into the mother box
+box on|connect to the other box
+box on|connect to the mutter box
+box off|disconnect from the mother box
+box off|leave the mother box
+|how do I get to the other box
+|where do I find the mother box in this level
+|open the other box on the left
+|push the other box onto the plate
+clip 60|clip that
+clip 60|Clip that.
+clip 60|hey Naberius, clip that please
+clip 30|clip the last thirty seconds
+clip 300|clip the last five minutes
+clip 120|save the last 2 minutes
+clip 60|save that clip
+clip 60|click that
+clip 60+phone|clip that and send it to my phone
+clip 30|save the last half a minute
+phone on|send it to my phone
+phone on|send that clip to my iPhone
+phone on|show my clips
+phone on|put my clips on my phone
+clip off|turn off clips
+clip on|turn on clips
+clip off|stop recording
+|where do I find a paper clip
+|how do I reload the clip on this gun
+|what do I do with the phone
+|open the gate with the phone
+|will it run cyberpunk
+|does elden ring run on this
+|can this run helldivers two
+|is there a video tape in this room
+smooth on|make this smoother
+smooth on|Naberius, make the game smoother please
+smooth on|double the frames
+smooth on|smoother
+smooth off|smoother off
+smooth off|turn off the extra frames
+|this ice is smooth how do I climb it
+|how do I get a smoother aim
+possess on|possess
+possess on|Possess this.
+possess on|hey naberius, take over
+possess on|take over and grind until I'm level twenty
+possess on|possession
+possess on|Can you play this for me?
+possess on|play for me
+possess on|beat this boss for me
+possess on|take the controller
+possess on|get me through this level, solve this puzzle for me
+possess on|do this fight for me please
+possess on|you play
+possess on|okay your turn
+possess on|take over the fight and don't use any potions
+possess off|stop the possession
+possess off|give me back the controller
+|how do I possess the guard
+|what does possession do
+|can you look that up for me
+|how do I take over the enemy base
+|which button do I use to take over a car
+|tell me how to beat this boss
+|take over the base first or the farm
+clip 60|clip that for me
+battery off|charge to full
+battery off|Naberius, charge the battery all the way
+battery off|charge it to a hundred
+battery off|turn off the battery limit
+battery on|protect the battery
+battery on|limit the charge to eighty percent
+battery on|battery limit on
+battery on|stop charging at 80
+|how long until the battery is full
+|what is my battery at
+|does it charge to eighty
+|charge at the boss
