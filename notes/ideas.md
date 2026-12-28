@@ -29,7 +29,10 @@ Dropped: changing boot animation, one-tap looks, TV mode.
 
 | Idea | Status |
 | - | - |
-| Two-player mode: each arm is its own small controller | Approved. Not started. Needs a system service: only the system may read the arms' reports, and InputPlumber can't split them. The place of each button in the report is not known yet |
-| Joystick lights that react (listening, low battery) | Approved. Not started. The Linux driver `hid-lenovo-go` only knows the newer controller firmware (`61eb` to `61ee`). This Go has the older one (`6182`), which needs other commands and system rights |
-| Play PC games on the Go | Approved. Moonlight 6.2.0 is installed on the Go and sees Apollo on his PC. He forgot Apollo's password and resets it himself. Not paired yet |
+| Two-player mode: each arm is its own small controller | Built in commit 4d322ed, as part of the `resurgam-arms` system service. Passed with a pretend Go. **Not tested on the real controllers:** stick directions and the place of each button |
+| Joystick lights that react (listening, low battery) | Built in commit 4d322ed for the older controller firmware (`6182`). Passed with a pretend Go. **Not tested on the real lights** |
+| Play PC games on the Go | Works. Paired with Apollo, 2560x1600 at 120 FPS. A game with the controller is not tested yet |
+| "Connect to the mother box": the PC on the Go by asking Naberius | Works on the desktop and in Game Mode, see `naberius.md`. Waking a sleeping PC is not tested |
 | Snap sound, FPS loadouts, "Where was I?" | Offered. He didn't pick them |
+
+Dropped: stick rings that fill from the bottom like a bottle. The rings only take one color or effect for the whole ring, and a plain fade was not wanted.

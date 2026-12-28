@@ -119,3 +119,28 @@ He asked for this on 2026-12-27: "Don't restrict him too much. When it comes to 
 - 57 commands and 6 file-writing cases sorted into "free" and "asks": all as expected.
 - That boot animation fix is held back. It makes the links even when no animation is picked, which may blank the normal video (a guess). Needs a real start first.
 - **Not tested:** the real Meta+N keys, dragging him, his menu, the low battery message, and starting by himself with the desktop.
+
+## Leaving when nobody needs him (2026-12-28)
+
+After 2 minutes without being called he is taken away, about 11 seconds, on the desktop only:
+
+- A solid black block rises behind him and becomes two carved stone doors with the tree of life on them. The doors open on a white void with an eye.
+- Arms come out of the gap, take hold of him and rip the skin off his skull. He gets angry and bites back, they tear his wings off, and he is pulled in.
+- A half-skinned claw, part wolf and part crow, reaches out and is pulled back. The doors slam, the tree burns red, and everything melts away.
+- Calling him during it saves him. He tears loose, his skin closes and the wings string themselves back on. Tested before and after the wings are torn.
+- While he is away the button, the shortcut and the voice work as before. Holding Y1 builds him up from bone, and letting go early makes him vanish again.
+- Cerberus goes through the same door, without the tearing.
+- 8.3 ms a frame on the TV at 120 Hz, longest 11.1 ms.
+
+## "Connect to the mother box" (2026-12-28)
+
+- Shows the PC on the Go through Moonlight. "Disconnect from the mother box" closes it here, and the PC keeps running.
+- In Game Mode it starts through a Steam library entry named exactly `Mother Box`, so Steam gives it the screen and the controller. The entry can also be started by hand. Its pictures come from the burning door.
+- Tested on the desktop and in Game Mode: the PC's picture was there within about 8 seconds, and disconnecting went back.
+- If the PC does not answer, it sends the wake-up signal every 3 seconds for up to 100 seconds. **Not tested** with a PC that is asleep.
+
+## Fixed: a crash each time Game Mode started from the desktop (2026-12-28)
+
+- **Saw:** `naberius-game` dumped core 2 seconds after switching, then came back by itself 3 seconds later.
+- **Cause (proven):** the last Game Mode leaves its socket `gamescope-0` behind. The start check only looked for that file, so it passed before the new screen existed.
+- **Fix:** also check that `gamescope-0.lock` is held. Only a running gamescope holds it. Switched again afterwards: no crash.
