@@ -21,6 +21,8 @@ import steamtalk
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius")
 LIST = f"{STATE}/box-games.json"        # {"game": number of its entry in the Steam library}
 SHELF = "Mother Box"
+# What the entries in the library start: the one in the system, also from a trial copy, which goes away again and would leave them dead.
+BOX = next((p for p in ("/usr/libexec/naberius/nab-box",) if os.path.exists(p)), f"{HERE}/nab-box")
 NUMBER = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen".split())} | {
     r: str(n) for n, r in enumerate("ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi".split(), 2)}
 SKIP = re.compile(r"proton |steam linux runtime|steamworks|redistributable|^(mother box|moonlight|lossless scaling|wallpaper engine)$", re.I)
@@ -145,7 +147,7 @@ def sync():
     for g in offered:
         if g in known:
             continue
-        number, art = steamtalk.run(ADD % (json.dumps(g), json.dumps(f"{HERE}/nab-box"), FLAT_JS, json.dumps(SHELF), json.dumps(in_store(g))), 40)
+        number, art = steamtalk.run(ADD % (json.dumps(g), json.dumps(BOX), FLAT_JS, json.dumps(SHELF), json.dumps(in_store(g))), 40)
         known[g] = number; new.append((g, art)); keep(known)
     keep(known)
     return f"The mother box has {len(known)} games in your library" + (", new: " + ", ".join(f"{g} ({a} pictures)" for g, a in new) if new else "") + "."
