@@ -129,3 +129,10 @@ All five were picked ("do them all").
 | 5 "Hold on" | On `main` since `589fd9b` (`nab-freeze`, `Still.qml`). Tested on the Go in the Industria 2 demo, by order and with pretend presses. Also in the middle of a story that runs by itself: silent, the same sentence, and on from there. **Not tested:** by voice, with real buttons, in FPS mode, in the user's own games, in a filmed (video) cutscene |
 
 Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did he say", hush, feel it, a friend takes over by link, thermal printer, light gun.
+
+## Twelfth round (2026-12-28)
+
+| Idea | Status |
+| - | - |
+| 3 Steady beat | Built (`nab-steady`), **not on `main`**: only checked with made-up games. Before that: find out why Game Mode went down, and make the wait shorter, see `findings.md`. Then the TV at 120 Hz with the owner in front of it |
+| 4 PyroWave for Steam Remote Play | Not measured. The PC wants the Go approved with a code first, which the owner types in there. The setting is `enable_video_pyrowave` (field 35) in `SetStreamingClientConfig` |

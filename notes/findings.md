@@ -235,3 +235,19 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 - Freezing a game with SIGSTOP works well: 38 W down to 10 W, silent, the picture unchanged to the pixel, and it goes on as if nothing had happened. But keys and movements wait in a queue, and all of them arrive when it wakes.
 - **Fix:** InputPlumber's `InterceptMode` 2 while it is frozen. Nothing reaches the game, held buttons are let go, and presses still come as `InputEvent` signals. Y1 and Y2 have no such signal. The state is written down first, so a crash can't leave the controller dead (`nab-freeze --thaw`, also at his start).
 - `gamescopectl screenshot` leaves overlays out. `GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT` = 3 on display `:0` shows them.
+
+## Game Mode went down twice while a game was starting (2026-12-28), cause not proven
+
+- **What happened:** the Industria 2 demo was started, and Game Mode restarted by itself (red start picture, about 15 s). Twice in five minutes, after 14 starts that day without trouble. No such error in the six starts of the Go before that.
+- **14:55:35:** kernel `amdgpu: Not enough memory for command submission!`, twice. Steam lost its graphics context and aborted, and the session with it.
+- **14:59:57:** page fault of gamescope itself (compute ring 8, `TCP`, address `0x800100100000`), hard recovery, `vk.QueueSubmit failed (-4)`, gamescope aborts.
+- **In the second case** the 3 GB of its own were full, 4.2 of 6.3 GB were borrowed, and 1.4 GB of normal memory were free, all at the moment the demo loads its menu. Nothing was measured in the first case. While playing it is about 5 GB in all.
+- **Same in both:** Steam's recorder had the picture through PipeWire, a screenshot or pretend input from the tests ran within seconds, and `debug_set_fps_limit` had been used in that session. One start with that limit set went well, and Steam keeps a limit of 60 by itself. Which of them it is, or only the full memory: **not known**.
+- **To do:** the same start several times, with and without the limit, without the test helpers. It can take Game Mode down, so only with the owner's OK. More graphics memory in the BIOS takes the same amount from normal memory, so it may not help here (a guess).
+
+## Holding the frame rate on the docked Go (2026-12-28)
+
+- **Steam's frame limit does nothing here.** Steam's log takes it ("Set FPS limit: 30 external: 1"), the game goes on at 46 (60 Hz TV, 3.17.2-ogc1).
+- **`gamescopectl debug_set_fps_limit N` works at once:** 33.4 ms ± 0.5 at 30. Only whole parts of the screen's speed come out right (60, 40, 30 at 120 Hz; at 60 Hz, 40 gives an uneven 34.5). **Never 0: no frame of the game is shown any more** until another number is set.
+- **It makes a queue.** From finished to visible: free (47 FPS) 47 ms, held at 30 by gamescope 100 ms, held at 30 inside the game 65 ms.
+- **Don't change MangoHud's settings file while a game runs.** After nine changes the game crashed (`malloc(): unaligned tcache chunk detected`, MangoHud 0.8.4). So there is no safe limit inside the game that can be changed live. Proton's own (`VKD3D_FRAME_RATE`, `DXVK_FRAME_RATE`) counts from the next start; its wait is not measured yet.
