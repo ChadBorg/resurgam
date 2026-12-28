@@ -261,17 +261,17 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 
 ## Two agents went through the build (2026-12-28)
 
-One searched for bugs in `c4d9c7b`, one fixed them, each checking the other. 27 bugs, 25 fixed, on `main` up to `6e47db8`; every commit says what was wrong and has a check. Worth remembering:
+One searched for bugs in `c4d9c7b`, one fixed them, each checking the other. 27 bugs, 25 fixed, on `main` up to `9c179af` without the change to the build recipe below; every commit says what was wrong and has a check. Worth remembering:
 
 - **InputPlumber leaves the FPS-mode mouse and keyboard (17ef:6185) alone,** so `InterceptMode` never held them back. "Hold on" now takes mice and keyboards for itself (`EVIOCGRAB`), the kernel gives them back even after a crash.
 - **gamescope keeps a frame limit for each kind of screen.** 999 lets go of a TV, tried on the TV. The other screen's limit can be set through `gamescope_control` while it is off.
 - **A program that puts settings back must not write its new note before the old one is dealt with,** or the low value counts as the owner's (cool tune, full speed).
 - **What Naberius opens on the desktop shared his memory limit.** It gets a unit of its own now.
-- `**/*.md` in the build's `paths-ignore` also skipped Naberius' instructions.
 
 Tried on the Go in Hollow Knight's menu: "hold on" and back, also after killing the helper and after killing Naberius, "steady" on and off, cool tune on and off.
 
 **Still open**
+- **For the Builder:** `paths-ignore: ["**/*.md", ...]` in `.github/workflows/build.yml` also skips `naberius/tools/naberius.md` and `naberius-game.md`, which are part of the image. A push that only changes those builds nothing. Suggested: `["*.md", "naberius/README.md", "notes/**", "go/**"]`. The sign-in on the Go may not change workflows, so GitHub refused it from here.
 - `nab brightness` in Game Mode probably does nothing (`kscreen-doctor`), and says nothing when it fails. Needs one try with the owner.
 - If `fps-mode` is killed hard, nothing remembers the old power limit.
 - A build that fails after a push isn't tried again by the daily run.
