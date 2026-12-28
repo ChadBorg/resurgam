@@ -125,7 +125,7 @@ All five were picked ("do them all").
 | Idea | Status |
 | - | - |
 | 1 Clips without the brake | On `main` since `589fd9b`: clips at 1080 lines, 48 instead of 45 frames. No other recorder, see `findings.md` |
-| 2 Fewer stutters (energy setting) | No gain in the demo with the turbo on. The fair test needs a restart first, see `findings.md` |
+| 2 Fewer stutters (energy setting) | Measured, **not built**: no reliable gain, see `findings.md` |
 | 5 "Hold on" | On `main` since `589fd9b` (`nab-freeze`, `Still.qml`). Tested on the Go in the Industria 2 demo, by order and with pretend presses. **Not tested:** by voice, with real buttons, in FPS mode, in the user's own games |
 
 Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did he say", hush, feel it, a friend takes over by link, thermal printer, light gun.

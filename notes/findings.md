@@ -216,8 +216,19 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 ## The energy setting stays on "performance" (2026-12-28)
 
 - SteamOS Manager's governor switch (`CpuScaling1`) to `performance` and back to `powersave` leaves `energy_performance_preference` on `performance`. Before it was `balance_performance`. Only root or a restart brings that back.
-- With the turbo on, standing in the demo and swinging the camera, it made no difference: slowest 1 percent 43 against 38 to 43. A fair test in a game that waits for the processor is still to do.
-- **For the next test:** measure `balance_performance` first, there is no way back without a restart.
+- **Fair test after a restart into .20** (Industria 2 demo, camera swinging, turns of 4 to 5 s, a-b-b-a, `performance` against `balance_performance`), slowest 1 percent in FPS:
+
+| | As it was | `performance` |
+| - | - | - |
+| Waiting for the graphics, turbo on | 40.8 | 42.6 |
+| Waiting for the graphics, turbo off | 46.5 | 44.9 |
+| Steady 60 | no late frame | no late frame |
+| Game held to three processor threads, two runs | 33.3, 32.3 | 34.8, 34.2 |
+| Game held to two threads, two runs | 27.3, 26.8 | 30.0, 26.1 |
+
+- Single turns differ by 15 percent with nothing changed, the averages are the same. So **not built**. The 16 percent from a Steam Deck test did not show up here.
+- **A hint, only seen in passing:** without the turbo the slowest frames were about 10 percent better (45 to 46 against 40 to 43). "Full speed" already switches it off where that helps.
+- Don't run test games while the owner plays elsewhere on the same Steam account. Steam then shows "playing a game elsewhere", and its OK button would throw them out.
 
 ## A stopped game does everything you pressed meanwhile (2026-12-28)
 
