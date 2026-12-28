@@ -79,7 +79,7 @@ Connections {
 
 - **What he saw:** switching to the desktop restarted Steam instead.
 - **Logs:** `steamos-manager` wrote "Setting temporary session to plasma.desktop", but `sddm` started `gamescope-session-plus` again. The two switches earlier the same day worked. The only change was the time zone, from UTC-3 to UTC-5, while `sddm` was running.
-- **Cause:** `sddm` 0.21.0 remembers its config file times in local time. After the clock moves back, new files look older than the remembered time, so it doesn't read them. It lasts until the clock catches up or the Go restarts. The clock change in autumn should cause it too, for an hour (guess).
+- **Cause:** `sddm` 0.21.0 remembers its config file times in local time. After the clock moves back, new files look older than the remembered time, so it doesn't read them. It lasts until the clock catches up or the Go restarts. The clock change in autumn should cause it too, for an hour (guess). After a restart, switching to the desktop worked again.
 - **Fixed upstream:** sddm commit `633c1bf`, 2026-10-20, issue 2226. Fedora 45 ships 0.21.0-16 without it.
 - **Suggested fix:** wait for Fedora. Until then, restart after changing the time zone.
 
@@ -90,10 +90,10 @@ Connections {
 
 ## 10. Wallpaper Engine scenes
 
-- **Tested:** one scene (2609314607, 4K) on a hidden 2560x1600 desktop at 200% scale. It moves, looks right and did not crash.
-- **Problem:** it drew at 5120x3200, four times the pixels of the screen. The add-on seems to apply the desktop scale twice (guess, from the sizes in its log).
-- **Measured, with Steam also open:** 24.7 W and 68°C as it came, 15.6 W and 62°C with "Render resolution" at 50%, which gives exactly 2560x1600. It looks the same.
-- **Suggested fix:** set 50% on the Go's screen. Report the double scaling to the add-on's maker.
+- **Tested:** one scene (2609314607, 4K), first on a hidden desktop, then on the real desktop on his TV at 3840x2160. It moves, looks right and did not crash.
+- **Correction:** an earlier version of this entry said the add-on draws at four times the pixels of the screen. That was wrong. The hidden test desktop itself was 5120x3200. On the real desktop, "Render resolution" 100% draws at exactly the screen's size.
+- **Measured on the TV at 4K, desktop open:** 50% 12.2 W, 75% 12.4 W, 100% 13.1 W. So 100% is worth keeping. Not measured on the Go's own screen.
+- **Not tested:** video and web wallpapers, and leaving a scene on for hours.
 
 ## 11. Animation Changer crashes on Decky 4.0.0
 
