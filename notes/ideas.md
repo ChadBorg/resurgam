@@ -55,7 +55,7 @@ Not wanted: saves that follow him, achievements for old games, achievement hunte
 | - | - |
 | One library: the PC's games in the Go's Steam library, "play <game>" by voice | Built for the 5 games Apollo offers, with artwork, on a shelf called Mother Box. Asked for by name it starts here if installed here, otherwise from the PC. **Not tested:** a real stream of one of them. 20 more Steam games are installed on the PC but not in Apollo |
 | Twice the frames ("make this smoother") | Built. `ujust get-lsfg install` put lsfg-vk 2.1.0 in the home folder, and Lossless Scaling is installed from his library in the version `lsfg-vk`. Worked in Hollow Knight on the desktop, including 2x to 3x while it ran. It only switches on at a game's start. Measured cost at 1920x1200: 2.8 to 5.7 ms a frame. **Not tested:** Game Mode, how it feels, emulators from Flatpak |
-| Set a new game up on its first start | Approved, not built yet |
-| Naberius talks back | Explained, waiting for his decision |
+| Set a new game up ("set this up") | Built. Reads what is known, does one web search, sets a frame limit, resolution or Proton version for that game in Steam, and names the settings for the game's own menu. Undo puts it back exactly. Offered once when a game is first opened in Game Mode. Tried with Alice, Elden Ring and Cyberpunk. **Not tested:** the offer in Game Mode, and whether the results feel right in play |
+| Naberius talks back | Not wanted |
 
 Not wanted: HDR on the TV.
