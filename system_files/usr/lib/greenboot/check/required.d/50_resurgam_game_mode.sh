@@ -10,7 +10,8 @@ STEP="${STEP:-3}"
 TRACKER="${TRACKER:-/tmp/chimeraos-short-session-tracker}"  # Bazzite adds a line for each failed Game Mode start
 MAX_FAILED=3
 
-update_pending() { grub2-editenv - list 2>/dev/null | grep '^boot_counter=' >/dev/null; }
+# The first is set on the first start after an update, the second while greenboot is retrying one.
+update_pending() { grub2-editenv - list 2>/dev/null | grep -E '^(greenboot_next_deployment_id|boot_counter)=' >/dev/null; }
 recovered() { journalctl -b -t gamescope-session-plus -o cat --no-pager 2>/dev/null | grep '^gamescope-session-plus: detected broken' >/dev/null; }
 running() { pgrep -x "$1" >/dev/null; }
 
