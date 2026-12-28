@@ -1,0 +1,821 @@
+#!/usr/bin/python3 -I
+"""Show him once: Naberius watches you do something in a game, and does it again as often as you like.
+
+    nab-show watch <game>                    watches until its input is closed, then keeps what it saw
+    nab-show repeat <game> -- <your words>   does it again: "ten times", "until level 20", "the gold run all night"
+    nab-show list <game>                     what he can repeat in this game
+
+Pressing the same buttons at the same moments goes wrong within seconds, since no two runs are the same. So he keeps
+what the screen looked like as well, and compares all the time while he repeats:
+- he turns the view back when it has drifted, and walks on a little longer or shorter until he is where you were
+- before a press after a pause he waits until the screen looks like it did then, however long the loading takes
+- where things go differently each time, such as a fight, or when he is lost, Claude plays until it looks right again
+After each run Claude looks at how it went. Never in games with other people.
+Every line on standard output is JSON: {"say": words}, {"state": "watching", "on" or "off"}, {"title": words}.
+"""
+import bisect
+import collections
+import json
+import math
+import mmap
+import os
+import re
+import shutil
+import signal
+import struct
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import spirit
+from spirit import BITS, KEPT, Body, Eyes, Hands, Mind, Notes, Shot, Time, Tired, guarded, in_front, load, tell, understood
+
+WIDE = 240                                      # how wide the pictures are that he compares
+EVERY = .125                                    # seconds between them
+LONGEST = 15 * 60
+NIGHT = 10 * 3600
+LOST = 1.5                                      # after so many seconds without a fitting picture he looks further around
+FAIR = .32                                      # how well a picture has to fit; another place in the same level gets .1 to .25
+NAMES = [b for b in BITS if b not in ("LT", "RT")]
+Y1 = (13, 0x02)
+
+READ = """Somebody showed Naberius, a spirit who plays games for them, something in the game "%s", so that he can do it again by himself. He repeats their exact presses and corrects himself by comparing the screen with these pictures. You tell him what he has to know.
+You get pictures of the run in order, each with its time in seconds, and what was pressed. Answer with JSON and nothing else:
+{"title":"two to five words for it, such as gold run in the crypt","what":"what they did and what for, in two or three sentences","gain":"what one run brings and where the screen shows it, or empty","closed":true if the end is the same place and situation as the beginning, so it can start over right away,"varies":[[from,to,"what happens there and how they dealt with it"]],"careful":"what should make him stop, such as low health, or empty"}
+"varies": only stretches where the same presses can't work next time, because enemies, chance or other people's moves decide what is right: fights, dodging, puzzles with random parts. Times in seconds, with a second to spare on each side. Walking, menus, talking and shops don't vary. Often the list is empty."""
+
+BACK = """You are Naberius, a spirit in the shape of a small black bat. You are repeating something a person showed you in a single-player game, by their own presses. Now you must take over by eye for a moment.
+
+The game: %s
+What they showed you: %s
+Your job now: %s
+
+""" + "%s"
+
+JUDGE = """Naberius repeats something a person showed him in the game "%s". What it is: %s What one run brings: %s What to watch for: %s
+They said: "%s"
+After each run you see the screen, and at first how the end looked when they showed it. Answer with JSON and nothing else:
+{"ok":true if the run did what it should,"have":"what the screen shows about the gain, such as gold 1240 or level 7, or empty","go":true to do another run, false when what they asked for is reached or going on would do harm,"say":"one short dry sentence for the person, at most 14 words, empty most of the time; when go is false, how it went over all"}
+If they named a number of runs, he counts them himself; go stays true unless something is wrong. Never let him go on when health, money or things run out that they'd miss."""
+
+
+def words_of(seconds):
+    m, s = divmod(round(seconds), 60)
+    return f"{s} seconds" if not m else f"{m}:{s:02d} minutes"
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "game"
+
+
+def shelf(game):
+    return f"{os.path.dirname(KEPT)}/shown/{slug(game)}"
+
+
+class Small:
+    """A picture made smaller still, only bright and dark, to compare."""
+    def __init__(self, quick, shot):
+        self.w, self.h, self.t = WIDE, round(WIDE * shot.sh / shot.sw / 2) * 2, shot.t
+        self.d = quick.shrink(shot.small, shot.sw, shot.sw, shot.sh, self.w, self.h)[:self.w * self.h]
+
+
+# ------------------------------------------------------------------ watching
+class Watcher:
+    def __init__(self, hands, eyes, folder):
+        self.hands, self.eyes, self.folder, self.end = hands, eyes, folder, threading.Event()
+        self.events, self.looks, self.big, self.calls, self.odd, self.size = [], [], [], [], set(), None
+        os.makedirs(folder, mode=0o700)
+
+    def read(self):
+        """The next report as (pressed, left trigger, right trigger, left x, y, right x, y), or nothing for now."""
+        try:
+            r = os.read(self.hands.fd, 64)
+        except BlockingIOError:
+            time.sleep(.003); return None
+        if len(r) < 56 or r[0] != 1 or r[2] != 9:
+            return None
+        if r[Y1[0]] & Y1[1]:
+            self.calls.append(time.monotonic())
+        if r[9] & 0x80 or r[10] & 1 or r[13] & 4 or r[14] & 4:
+            self.odd.add("a back button")
+        mask = sum(1 << i for i, b in enumerate(NAMES) if r[BITS[b][0]] >> BITS[b][1] & 1)
+        lt, rt = struct.unpack_from("<2h", r, 44)
+        return (mask, lt / 32767, rt / 32767, *(v / 32767 for v in struct.unpack_from("<4h", r, 48)))
+
+    def film(self):
+        """Eight small pictures a second, and now and then a larger one for Claude."""
+        with open(f"{self.folder}/looks.raw", "wb") as f:
+            due = time.monotonic(); n = 0
+            while not self.end.is_set():
+                try:
+                    shot = self.eyes.look()
+                except (OSError, struct.error) as e:
+                    print(repr(e), file=sys.stderr); self.end.wait(.5); continue
+                s = Small(self.eyes.quick, shot); self.size = (s.w, s.h)
+                f.write(s.d); self.looks.append(shot.t)
+                if n % 20 == 0:
+                    self.big.append((shot.t, shot.jpeg(wide=768)))
+                    if len(self.big) > 60:              # a long run: every second one will do
+                        del self.big[1:-1:2]
+                n += 1; due = max(due + EVERY, time.monotonic()); self.end.wait(due - time.monotonic())
+
+    def watch(self):
+        t = threading.Thread(target=self.film, daemon=True); t.start()
+        last, begun = None, time.monotonic()
+        while not self.end.is_set() and time.monotonic() - begun < LONGEST:
+            s = self.read()
+            if not s:
+                continue
+            now = time.monotonic()
+            if last is None or s[0] != last[1][0] or now - last[0] >= .012 and max(abs(a - b) for a, b in zip(s[1:], last[1][1:])) > .015 or any(a != b and abs(a) < .02 for a, b in zip(s[1:], last[1][1:])):
+                self.events.append((now, *(round(v, 3) for v in s))); last = (now, s)
+        self.end.set(); t.join(3)
+
+    def keep(self, game):
+        """Cuts off what belongs to calling him, and writes the rest down. Gives nothing if nothing happened."""
+        stop = time.monotonic()
+        if late := [c for c in self.calls if c > (self.looks[-1] if self.looks else stop) - 7]:
+            stop = late[0] - .15
+        busy = [e for e in self.events if e[0] <= stop and (e[1] or max(map(abs, e[2:])) > .15)]
+        if not busy or len(self.looks) < 4:
+            print(f"nothing to keep: {len(self.events)} changes, {len(busy)} of them presses, {len(self.looks)} pictures", file=sys.stderr)
+            shutil.rmtree(self.folder); return None
+        begin, stop = max(self.looks[0], busy[0][0] - .4), min(stop, self.looks[-1])
+        quiet = next((e[0] for e in self.events if e[0] > busy[-1][0]), busy[-1][0])
+        stop = min(stop, quiet + 6)                     # what it led to belongs to it, a long rest doesn't
+        take = {"game": game, "when": time.time(), "seconds": round(stop - begin, 2), "size": self.size, "title": "what you showed me", "odd": sorted(self.odd),
+                "events": [(round(e[0] - begin, 3), *e[1:]) for e in self.events if begin <= e[0] <= stop], "looks": [round(t - begin, 3) for t in self.looks], "big": []}
+        for t, d in self.big:
+            if begin - 1 < t <= stop + 1:
+                name = f"{len(take['big']):03d}.jpg"
+                with open(f"{self.folder}/{name}", "wb") as f:
+                    f.write(d)
+                take["big"].append((round(t - begin, 2), name))
+        save(self.folder, take)
+        return take
+
+
+def save(folder, take):
+    with open(f"{folder}/take.new", "w") as f:
+        json.dump(take, f)
+    os.replace(f"{folder}/take.new", f"{folder}/take.json")
+
+
+def takes(game):
+    """What he can repeat in this game, the latest first: [(folder, take)]."""
+    out = []
+    for n in sorted(os.listdir(shelf(game)), reverse=True) if os.path.isdir(shelf(game)) else []:
+        try:
+            with open(f"{shelf(game)}/{n}/take.json") as f:
+                out.append((f"{shelf(game)}/{n}", json.load(f)))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def pressed(take):
+    """What was pressed, in words, for Claude."""
+    out, state, since = [], None, 0.0
+
+    def name(e):
+        way = lambda x, y: ("up" if y > .4 else "down" if y < -.4 else "") + ("right" if x > .4 else "left" if x < -.4 else "")
+        return " ".join([b for i, b in enumerate(NAMES) if e[1] >> i & 1] + [n for n, v in (("LT", e[2]), ("RT", e[3])) if v > .3] + [f"{n} stick {w}" for n, w in (("left", way(e[4], e[5])), ("right", way(e[6], e[7]))) if w])
+    for e in [*take["events"], (take["seconds"], 0, 0, 0, 0, 0, 0, 0)]:
+        n = name(e)
+        if n != state:
+            if state:
+                out.append(f"{since:.1f}-{e[0]:.1f} {state}")
+            state, since = n, e[0]
+    if len(out) > 220:
+        out = out[::len(out) // 220 + 1]
+    return "; ".join(out)
+
+
+def understand(folder, take):
+    """Claude looks at the run once and writes down what it is."""
+    big = take["big"]; big = big if len(big) <= 14 else [big[round(i * (len(big) - 1) / 13)] for i in range(14)]
+    parts = []
+    for t, n in big:
+        with open(f"{folder}/{n}", "rb") as f:
+            parts += [f"At {t:.1f} s:", f.read()]
+    m = Mind(READ % take["game"], "medium")
+    try:
+        a = understood(m.ask(*parts, f"The run took {take['seconds']:.0f} seconds. Pressed (from-to in seconds): " + pressed(take)))
+    finally:
+        m.stop()
+    take["title"] = " ".join(str(a.get("title") or take["title"]).split())[:60]
+    for k in ("what", "gain", "careful"):
+        take[k] = " ".join(str(a.get(k) or "").split())[:500]
+    take["closed"] = a.get("closed") is True
+    take["varies"] = []
+    for v in a.get("varies") if isinstance(a.get("varies"), list) else []:
+        try:
+            t0, t1 = max(0.0, float(v[0])), min(take["seconds"], float(v[1]))
+            if t1 - t0 > .5:
+                take["varies"].append((t0, t1, str(v[2])[:300]))
+        except (TypeError, ValueError, IndexError):
+            continue
+    take["varies"].sort(); take["read"] = True
+    save(folder, take)
+
+
+# ------------------------------------------------------------------ doing it again
+class Lost(Exception):
+    pass
+
+
+SPEEDS = [v * way for way in (1, -1) for v in (.25 * 1.12 ** n for n in range(28))]
+Reading = collections.namedtuple("Reading", "t fit off away sure place stuck clear small")
+# when, how well, how far the view is off, how far ahead, how sure of that, whether it is a place, whether you walked against something then, whether there was anything to recognize, and the picture
+
+
+class Turning:
+    """How far a stick turns the view: nothing near the middle, then more and more, up to a speed in picture widths a second."""
+    def __init__(self, dead, power, speed):
+        self.dead, self.power, self.speed = dead, power, speed
+
+    def of(self, push):
+        a = (abs(push) - self.dead) / (1 - self.dead)
+        return 0.0 if a <= 0 else self.speed * min(1.0, a) ** self.power * (1 if push > 0 else -1)
+
+    def push(self, speed):
+        """The other way round: how far to push for a speed."""
+        a = min(1.0, abs(speed / self.speed))
+        return 0.0 if a < .002 else (self.dead + (1 - self.dead) * a ** (1 / self.power)) * (1 if speed * self.speed > 0 else -1)
+
+
+class Repeat:
+    """Presses what you pressed, at the moment you did. Machines that drive a road they were shown once do it like this too:
+    they count how far they are, and only correct where they look, slowly, from many comparisons with what they saw then.
+    Looking the same way at the same place also brings him back onto your path, because he then walks towards it."""
+    def __init__(self, folder, take, hands, eyes, clock, front=in_front, log=None):
+        self.folder, self.take, self.hands, self.eyes, self.clock, self.front, self.log = folder, take, hands, eyes, clock, front, log
+        self.app, self.begun, self.body, self.notes = front(), time.monotonic(), Body(eyes, hands), Notes(take["game"])
+        self.w, self.h = take["size"]; self.events, self.looks = take["events"], take["looks"]; self.times = [e[0] for e in self.events]
+        with open(f"{folder}/looks.raw", "rb") as f:
+            self.film = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        self.tau, self.seen, self.helped, self.busy = 0.0, None, 0, threading.Event()
+        self.bend = 2.0; self.know(*self.learn_turning())
+        self.off, self.lead, self.mine, self.past, self.error = [0.0, 0.0], 0.0, [0.0, 0.0], collections.deque(maxlen=600), [0.0, 0.0]; self.clear = {}
+
+    def know(self, late, turns, least=None):
+        """How the right stick turns the view, and what follows from it."""
+        self.late, self.turns = late, turns
+        self.sums = [self.sum_up(i) for i in (0, 1)]        # how far the view had turned then, at each change
+        self.least = [least[i] if least and least[i] else self.smallest(i) for i in (0, 1)]         # the smallest push that is known to turn it
+
+    def aside(self, i, push, hold):
+        """Looks to the side and back again, standing still. Gives the speed that came of it in picture widths a second (nothing when
+        it can't tell), how far that was, and how late the picture is."""
+        small = lambda: Small(self.eyes.quick, self.eyes.look()); turn = lambda a, b: self.eyes.quick.turn(a.d, b.d, self.w, self.h, (0, 0), 84, 0.0, self.bend)
+        first, ways, films = small(), [], []
+        for p in (push, -push):
+            begun = time.monotonic(); self.hands.stick("right", *((p, 0) if i == 0 else (0, p))); film = []
+            while (left := begun + hold - time.monotonic()) > 0:
+                if self.hands.rest(min(left, .012)):
+                    return None
+                if time.monotonic() - begun < hold - .03:
+                    film.append(small())
+            self.hands.stick("right", 0, 0); held = time.monotonic() - begun
+            if self.hands.rest(.3):
+                return None
+            then = small(); f, x, y, _ = turn(first, then); ways.append((f, (x, y)[i] / self.w / held)); films.append((begun, first, film)); first = then
+        (f, a), (g, b) = ways
+        if min(f, g) < .4 or abs(a + b) > .5 * abs(a - b) + .06:       # there and back have to agree
+            return None, 0.0, None
+        speed = (a - b) / 2; late = []
+        for (begun, was, film), v in zip(films, (speed, -speed)):
+            for q in film if abs(speed) > .2 else ():
+                f, x, y, _ = turn(was, q); x = (x, y)[i] / self.w
+                if f > .5 and .02 < abs(x) < .3 and x * v > 0:
+                    late.append(q.t - begun - x / v)
+        return speed, abs(speed) * hold, sorted(late)[len(late) // 2] if late else None
+
+    def try_out(self):
+        """Before the first run: a look to the sides, to learn exactly how this game's stick turns the view. While you
+        played, you walked at the same time, and that makes it hard to tell. False when you took over."""
+        turns, least, late = list(self.turns), [None, None], []
+        for i in (0, 1):
+            if sum(n for e, n in self.spans(0, self.take["seconds"]) if abs(e[6 + i]) > .2) < .6:
+                continue
+            points, guess = [], 1.5
+            for push in (.5, 1.0, .7, .35, .2):
+                hold = max(.09, min(.4, .1 / (guess * push))); got = self.aside(i, push, hold)
+                if got is None:
+                    return False
+                if got[0] is None:
+                    continue
+                points.append((push, got[0])); late += [got[2]] if got[2] is not None else []
+                if abs(got[0]) > .05:
+                    guess = max(.3, abs(got[0]) / push)
+            if len(points) < 3 or max(abs(v) for _, v in points) < .1:                    # the stick does something else here, or nothing can be seen
+                continue
+            best = None
+            for dead in (d / 50 for d in range(18)):
+                for power in (1.0, 1.25, 1.5, 2.0, 2.5, 3.0):
+                    xs = [(Turning(dead, power, 1.0).of(q), v) for q, v in points]; speed = sum(x * v for x, v in xs) / max(1e-6, sum(x * x for x, _ in xs))
+                    error = sum((v - speed * x) ** 2 for x, v in xs) + 1e-4 * power
+                    if not best or error < best[0]:
+                        best = (error, dead, power, speed)
+            turns[i] = Turning(*best[1:]); least[i] = min(q for q, v in points if abs(v) > .04)
+            self.write(tried="up and down" if i else "sideways", points=[(q, round(v, 2)) for q, v in points], turning=[round(v, 2) for v in best[1:]])
+        self.know(max(.03, min(.25, sorted(late)[len(late) // 2])) if late else self.late, turns, least); self.write(late=round(self.late, 3))
+        return True
+
+    def write(self, **what):
+        if self.log:
+            self.log.write(json.dumps({"at": round(time.monotonic() - self.begun, 1), **what}, ensure_ascii=False) + "\n"); self.log.flush()
+
+    # what it looked like
+    def frame(self, k):
+        n = self.w * self.h
+        return self.film[k * n:(k + 1) * n]
+
+    def nearest(self, t):
+        lo, hi = 0, len(self.looks) - 1
+        while lo < hi:
+            mid = (lo + hi) // 2
+            lo, hi = (mid + 1, hi) if self.looks[mid] < t else (lo, mid)
+        return lo - 1 if lo and t - self.looks[lo - 1] < self.looks[lo] - t else lo
+
+    def fit(self, k, now, around=(0.0, 0.0), reach=24, zoom=0.0):
+        """How well the screen matches a picture of then, looking around where it should be:
+        (from 0 to 1, how far it is shifted sideways and down in picture widths, whether that is a place and not just the edge of the search)."""
+        w, h, then = self.w, self.h, self.frame(k); f, x, y, _ = self.eyes.quick.turn(then, now, w, h, (around[0] * w, around[1] * w), reach, zoom, self.bend)
+        if f <= 0:                                                  # a plain picture, such as black while it loads
+            return 1.0 - self.eyes.quick.lib.nab_differ(then, now, w * h, 14), 0.0, 0.0, False
+        return f, x / w, y / w, abs(x - around[0] * w) < reach - 3
+
+    def learn_turning(self):
+        """How the right stick turned the view while he watched: how late the picture is, and a Turning for sideways and for up and down
+        (or nothing, if you never used it or it does something else). Walls that repeat look right in many places, so it isn't
+        the best place of each picture that counts, but the Turning that puts all pictures together into the right place."""
+        ks = [k for k in range(len(self.looks) - 1) if self.looks[k] > .3 and self.looks[k + 1] - self.looks[k] < .5]
+        late, out = spirit.LATE, [None, None]
+        for i, reach in ((0, 78), (1, 36)):
+            mine = [k for k in ks if any(abs(e[6 + i]) > .2 for e in self.during(self.looks[k] - .2, self.looks[k + 1]))]
+            mine = mine[::len(mine) // 160 + 1]; n = reach // 3; step = 3 / self.w
+            if len(mine) < 4:
+                continue
+            rows = lambda bend, ks: [self.eyes.quick.turns(self.frame(k), self.frame(k + 1), self.w, self.h, reach, i == 1, bend) for k in ks]
+            if not out[0]:                                  # how wide the view is: the lens that lets all pictures fit best
+                self.bend = max((0.0, 1.0, 2.0, 3.5, 5.0, 7.0), key=lambda b: sum(max(row) for row in rows(b, mine[::len(mine) // 50 + 1])) - .02 * abs(b - 2) / 5)
+            fits = rows(self.bend, mine)
+            best = (sum(row[n] for row in fits) + .02 * len(fits), None)      # it has to be clearly better than not turning at all
+            for l in (late,) if out[0] else (.04, .07, .1, .13, .16, .2):
+                parts = [[(e[6 + i], m) for e, m in self.spans(self.looks[k] - l, self.looks[k + 1] - l)] for k in mine]
+                for dead in (0.0, .08, .12, .16, .2, .24, .28):
+                    for power in (1.0, 1.5, 2.0, 3.0):
+                        t = Turning(dead, power, 1.0); x = [sum(t.of(q) * m for q, m in part) / step for part in parts]
+                        for speed in SPEEDS:
+                            got = -.1 * abs(l - spirit.LATE) * len(fits) - .005 * (power - 1) * len(fits)       # when in doubt, the usual
+                            for v, row in zip(x, fits):
+                                at = v * speed + n; j = int(at)
+                                got += row[j] + (row[j + 1] - row[j]) * (at - j) if 0 <= at < 2 * n else .15
+                            if got > best[0]:
+                                best = (got, l, dead, power, speed)
+            if best[1]:
+                out[i] = Turning(*best[2:]); late = best[1]
+        return late, out
+
+    def during(self, t0, t1):
+        i = bisect.bisect_right(self.times, t0) - 1; return self.events[max(0, i):bisect.bisect_right(self.times, t1)]
+
+    def spans(self, t0, t1):
+        """What was pressed between two moments, and for how long each."""
+        e = self.during(t0, t1); ends = [x[0] for x in e[1:]] + [t1]
+        return [(x, end - max(t0, x[0])) for x, end in zip(e, ends) if end > max(t0, x[0])]
+
+    def sum_up(self, i):
+        total, out = 0.0, []
+        for a, b in zip(self.events, [*self.events[1:], (self.take["seconds"],)]):
+            out.append(total); total += self.turns[i].of(a[6 + i]) * (b[0] - a[0]) if self.turns[i] else 0
+        return out
+
+    def smallest(self, i):
+        """Games ignore small pushes, but not all the same ones. So he corrects with one you used for a while yourself."""
+        used = sorted((abs(e[6 + i]), n) for e, n in self.spans(0, self.take["seconds"]) if abs(e[6 + i]) > .1); some = .15 * sum(n for _, n in used)
+        for push, n in used:
+            some -= n
+            if some <= 0 and self.turns[i] and self.turns[i].of(push):
+                return max(.2, min(.5, push))
+        return .3
+
+    def turned(self, i, t):
+        """How far the view had turned at that moment of then, in picture widths."""
+        k = bisect.bisect_right(self.times, t) - 1
+        return self.sums[i][k] + self.turns[i].of(self.events[k][6 + i]) * (t - self.times[k]) if k >= 0 and self.turns[i] else 0.0
+
+    def when(self, t):
+        """How it stood a little while ago: where he was in the run, how far he was ahead, and how far he had turned."""
+        p = self.past
+        for k in range(len(p) - 1, -1, -1):
+            if p[k][0] <= t:
+                return p[k][1:]
+        return p[0][1:] if p else (self.tau, 0.0, 0.0, 0.0)
+
+    def reading(self, wide):
+        """Compares the screen with what it looked like around this moment. Gives nothing if the game is gone."""
+        now = Small(self.eyes.quick, self.eyes.look())
+        if (now.w, now.h) != (self.w, self.h) or self.front() != self.app:
+            self.hands.gone.set(); self.hands.touched.set(); return None
+        tau, lead = self.when(now.t)[:2]; mine = self.when(now.t - self.late)[2:]; best, fits = None, {}; span = 1.6 if wide else .7
+        for j in range(self.nearest(tau - span), self.nearest(tau + span) + 1):
+            turn = [mine[i] - self.turned(i, self.looks[j] - self.late) for i in (0, 1)]        # what lies between the two pictures by the presses alone
+            guess = [self.off[i] + turn[i] for i in (0, 1)]
+            f, dx, dy, place = self.fit(j, now.d, guess, 66 if wide else 24)
+            fits[j] = f; away = self.looks[j] - tau; score = f - .08 * abs(away - lead) - (.1 if wide else .3) * abs(dx - guess[0])
+            if not best or score > best[0]:
+                best = (score, f, [dx - turn[0], dy - turn[1]], place, j)
+        _, f, off, place, j = best; away, sure = self.looks[j] - tau, 0.0
+        if j - 1 in fits and j + 1 in fits:                                                     # between two pictures, if walking changes what he sees at all
+            a, b = fits[j - 1], fits[j + 1]; bend = a - 2 * f + b
+            if bend < -.02:
+                away += max(-.5, min(.5, .5 * (a - b) / bend)) * EVERY; sure = min(1.0, -bend / .12)
+        # With the nose against a wall, half a step to the side moves the whole picture: that says nothing about the direction.
+        a, b = max(0, j - 1), min(len(self.looks) - 1, j + 1); then = self.during(self.looks[a], self.looks[b])
+        stuck = max((max(map(abs, e[4:6])) for e in then), default=0) > .4 and self.eyes.quick.lib.nab_differ(self.frame(a), self.frame(b), self.w * self.h, 10) < .03
+        k = self.nearest(tau)
+        if k not in self.clear:                                                                 # a bare wall looks different at every step
+            self.clear[k] = max(self.fit(k, self.frame(n))[0] for n in (max(0, k - 1), min(len(self.looks) - 1, k + 1))) > FAIR
+        return Reading(now.t, f, off, away, sure, place, stuck, self.clear[k], now.d)
+
+    def walks(self, t):
+        """Whether you moved about shortly before that moment. In a menu everything stands where it stood, so there he can look closely."""
+        return any(max(map(abs, e[4:8])) > .3 for e in self.during(t - 3, t))
+
+    def differ(self, k, now):
+        return self.eyes.quick.lib.nab_differ(self.frame(k), now, self.w * self.h, 14)
+
+    def plain(self, k):
+        """Black, or a loading screen with nearly nothing on it: many moments look like that."""
+        return self.eyes.quick.lib.nab_differ(self.frame(k), bytes([self.frame(k)[0]]) * (self.w * self.h), self.w * self.h, 14) < .02
+
+    def leading(self, t):
+        """The pictures from right before a press: from the last change on the screen up to it."""
+        last = max(0, bisect.bisect_right(self.looks, t) - 1); k = last
+        while k > 0 and self.looks[k - 1] > t - 4 and self.differ(k - 1, self.frame(last)) < .02:
+            k -= 1
+        return k, last
+
+    def ready(self, t, now):
+        """Whether the screen looks like right before the press at t: more than like anything shortly before or after that.
+        So neither a slow loading screen nor a cursor on the wrong line gets a press. Gives (ready, still on something earlier)."""
+        a, b = self.leading(t); like = {k: self.differ(k, now) for k in range(self.nearest(t - 6), self.nearest(t + 2) + 1)}
+        here = min(like[k] for k in range(a, b + 1) if k in like); least = min(like.values()); moves = max(self.differ(k, self.frame(b)) for k in range(a, b + 1))
+        early = min([v for k, v in like.items() if k < a], default=1.0) < here or min(now) + 24 > max(now)
+        return here <= least + .0003 and here < .08 + 1.5 * moves, early
+
+    def compare(self):
+        """Runs beside the presses."""
+        while not self.busy.is_set():
+            try:
+                r = self.reading(self.blind > LOST)
+            except (OSError, struct.error):
+                self.hands.touched.set(); return
+            if not r:
+                return
+            self.seen = r
+
+    def learn_from(self, r):
+        """Takes in what he saw. Nothing is believed at once: many readings, each a little."""
+        if r.fit < FAIR or not r.place:
+            return
+        jump = r.away - self.when(r.t)[1]; gain = .3 * min(1.0, .3 + (r.fit - FAIR) / .3)
+        if self.blind > LOST:                                       # he had lost his place: only believe what he sees twice
+            b, self.before = self.before, r
+            if b and abs(r.away - b.away) < .3 and abs(r.off[0] - b.off[0]) < .03 and min(r.fit, b.fit) > FAIR + .06:
+                self.lead += jump; self.off, self.blind, self.before = r.off, 0.0, None
+            return
+        # How far he turned he knows well by himself. What he sees only corrects that slowly, or a wrong match would turn him round.
+        most = .12 * min(.2, r.t - self.took); self.took = r.t
+        if not r.stuck:
+            self.off = [o + max(-most, min(most, gain * (n - o))) for o, n in zip(self.off, r.off)]
+        self.lead += gain * r.sure * max(-.25, min(.25, jump))
+
+    def state(self, t):
+        """What was pressed at that moment, and the number of the next change."""
+        i = 0
+        while i < len(self.events) and self.events[i][0] <= t:
+            i += 1
+        return (self.events[i - 1][1:] if i else (0,) * 7), i
+
+    def press(self, old, new, sticks=True):
+        h = self.hands
+        for i, b in enumerate(NAMES):
+            if (old[0] ^ new[0]) >> i & 1:
+                h.set(b, bool(new[0] >> i & 1))
+        for i, b in ((1, "LT"), (2, "RT")):
+            if old[i] != new[i]:
+                h.pull(b, new[i])
+        if sticks:
+            for i, s in ((3, "left"), (5, "right")):
+                if old[i:i + 2] != new[i:i + 2]:
+                    h.stick(s, *new[i:i + 2])
+
+    def steer(self, state, dt, rate):
+        """Where to push the right stick: as you did, and a little more or less until the view is where it was then."""
+        out = []
+        for i, turn in enumerate(self.turns):
+            push = state[5 + i]
+            if turn:
+                e = self.error[i] = self.off[i] + self.mine[i] - self.turned(i, self.tau)
+                self.fixing[i] = abs(e) > (.006 if self.fixing[i] else .018)
+                if self.fixing[i] or turn.of(push) and abs(e) > .006:
+                    self.eager[i] = min(3.0, self.eager[i] + dt) if abs(e) > .02 else 0.0
+                    most = .45 * abs(turn.speed); speed = turn.of(push) * rate - max(-most, min(most, e * (2.5 + 1.5 * self.eager[i])))
+                    push = turn.push(speed); least = self.least[i]
+                    if 0 < abs(push) < least:                       # smaller than what surely works: short taps of that instead
+                        self.owed[i] += speed * dt; way = 1 if self.owed[i] * turn.speed > 0 else -1
+                        if self.tapping[i] != way:                  # done with this tap, or it's time for the next one
+                            self.tapping[i] = way if abs(self.owed[i]) > abs(turn.of(least)) * .04 else 0
+                        push = least * self.tapping[i]; self.owed[i] -= turn.of(push) * dt
+                    else:
+                        self.owed[i], self.tapping[i] = 0.0, 0
+                self.mine[i] += turn.of(push) * dt
+            out.append(push)
+        return tuple(out)
+
+    def once(self):
+        """One run. True when it got to the end, nothing if you took over. Raises Lost where he needs Claude."""
+        self.seen, self.busy, self.lead, self.off, self.blind, self.before, self.took = None, threading.Event(), 0.0, [0.0, 0.0], 0.0, None, time.monotonic()
+        self.mine = [self.turned(i, self.tau) for i in (0, 1)]; self.error, self.fixing, self.eager, self.owed, self.tapping = [0.0, 0.0], [False, False], [0.0, 0.0], [0.0, 0.0], [0, 0]
+        self.past.clear(); self.past.append((0.0, self.tau, 0.0, *self.mine))
+        if not (r := self.reading(True)):                           # how he stands at the start
+            return None
+        if r.fit > FAIR and r.place:
+            self.off = r.off
+        state, i = self.state(self.tau); self.press((0,) * 7, state)
+        threading.Thread(target=self.compare, daemon=True).start()
+        last, held, longest, waited, sent, quiet, seen = time.monotonic(), 0.0, 9, 0.0, None, 0.0, None
+        end = self.take["seconds"]
+        try:
+            while self.tau < end:
+                if self.hands.rest(.006):
+                    return None
+                now = time.monotonic(); dt, last = now - last, now
+                if any(a <= self.tau < b - .3 for a, b, _ in self.take["varies"]):
+                    raise Lost("varies")
+                if self.walks(self.tau) and (not seen or seen.clear):                              # one picture that happens to fit doesn't mean he is right
+                    self.blind = max(0.0, self.blind + dt * (1 if not seen else max(-1.5, min(1.0, (FAIR + .06 - seen.fit) / .1))))
+                if self.seen is not seen:
+                    seen = self.seen; self.learn_from(seen)
+                moving = max(map(abs, state[3:5])) > .4; rate = 1.0
+                if moving and abs(self.lead) > .04:
+                    rate = max(0.0, min(1.7, 1 + 2.5 * self.lead))      # further than then: a little faster, and the other way round
+                # a press after a pause: only when it looks like it did then
+                nxt = self.events[i] if i < len(self.events) else None
+                if nxt and self.tau + dt * rate >= nxt[0] and quiet > .45 and self.wakes(state, nxt[1:]):
+                    ready, early = False, False
+                    if seen and seen.t > now - .3 and seen.t > waited:
+                        if self.walks(nxt[0]):
+                            ready = seen.fit > FAIR and max(map(abs, self.error)) < .05
+                        else:
+                            ready, early = self.ready(nxt[0], seen.small); longest = 90 if early else longest
+                    if not ready:
+                        held += dt; rate = 0.0
+                        if held > longest:
+                            raise Lost("waited")
+                    else:
+                        held, longest = 0.0, 9
+                quiet = 0.0 if state[0] or max(map(abs, state[1:])) > .15 else quiet + dt
+                if self.blind > 2 * LOST and not held:
+                    raise Lost("looks different")
+                self.tau += dt * rate; self.lead += (1 - rate) * dt if moving else 0.0
+                while i < len(self.events) and self.events[i][0] <= self.tau:
+                    new = self.events[i][1:]; self.press(state, new, sticks=False); waited = now + self.late if new[0] != state[0] else waited; state = new; i += 1
+                want = (*state[3:5], *self.steer(state, dt, rate))
+                self.past.append((now, self.tau, self.lead, *self.mine))
+                if want != sent and (not sent or now - self.sent > .015):
+                    if not sent or want[:2] != sent[:2]:
+                        self.hands.stick("left", *want[:2])
+                    if not sent or want[2:] != sent[2:]:
+                        self.hands.stick("right", *want[2:])
+                    sent, self.sent = want, now
+            return True
+        finally:
+            self.busy.set(); self.press(state, (0,) * 7); self.hands.stick("left", 0, 0); self.hands.stick("right", 0, 0)
+
+    @staticmethod
+    def wakes(old, new):
+        return bool(new[0] & ~old[0]) or max(map(abs, new[1:])) > .3
+
+    def aligned(self, shot, t0, t1, near):
+        """Whether the screen looks like some moment of then between t0 and t1, and which. When many do, the one nearest to a moment.
+        It has to look more like that than like anything in the time before: the end of a fight looks much like its beginning."""
+        now = Small(self.eyes.quick, shot); best, before = (-9.0, None), 0.0
+        if (now.w, now.h) != (self.w, self.h):
+            return None
+        for k in range(self.nearest(t0 - 40), self.nearest(t1) + 1):
+            if self.plain(k):
+                continue
+            if self.walks(self.looks[k]):
+                f, dx, _, _ = self.fit(k, now.d); good = f > .5 and abs(dx) < .08
+            else:
+                f = 1 - self.differ(k, now.d); good = f > .9
+            if self.looks[k] < t0 - .01:
+                before = max(before, f)
+            elif good and f - .002 * abs(self.looks[k] - near) > best[0]:
+                best = (f - .002 * abs(self.looks[k] - near), self.looks[k], f)
+        return best[1] if best[1] is not None and best[2] >= before else None
+
+    def landmark(self, t):
+        """The first moment from there on that can be recognized."""
+        for k in range(self.nearest(t), len(self.looks)):
+            if not self.plain(k):
+                return self.looks[k]
+        return t
+
+    def picture(self, t):
+        """A larger picture of then, for Claude."""
+        t, n = min(self.take["big"], key=lambda b: abs(b[0] - t))
+        with open(f"{self.folder}/{n}", "rb") as f:
+            return f.read()
+
+    def help(self, job, t0, t1, goal):
+        """Claude plays until it looks like then. Gives the moment to go on from, or nothing when that's the end; the words are in self.end."""
+        possess = load("nab-possess"); at = [None]; self.helped += 1
+
+        def arrived(shot):
+            at[0] = self.aligned(shot, t0, t1, goal); return at[0] is not None
+        self.write(help=job, tau=round(self.tau, 1))
+        rules = possess.WHO.split("\n\n", 2)[2]
+        p = possess.Possession(self.take["game"], job, self.hands, self.eyes, self.clock, front=self.front, minutes=6, study=False, log=self.log,
+                               who=BACK % (self.take["game"], self.take.get("what") or self.take["title"], job, rules),
+                               first=("This is how it looked when they showed it, at the moment you should get to:", self.picture(goal)), arrived=arrived)
+        p.body = self.body
+        try:
+            words = p.run()
+        finally:
+            self.clock.go(); self.hands.release()
+            for m in p.minds:
+                m.stop()
+        if self.hands.touched.is_set():
+            return None
+        if at[0] is not None:
+            return at[0]
+        if p.finished:
+            return goal
+        self.end = words; return None
+
+    def run(self, said, times):
+        """Everything: gives the words for the end."""
+        t = self.take; judge, done, wrong, self.end, whole = None, 0, 0, "", time.monotonic()
+        minds = []
+        try:
+            while times is None or done < times:
+                self.tau, began = 0.0, time.monotonic()
+                if self.aligned(self.eyes.look(), 0, .5, 0.0) is None:
+                    start = self.help("Get to the place and situation where the run begins, then use state \"done\". If you can't tell the way, or it would cost them something, use \"ask\".", 0, .5, 0.0)
+                    if start is None:
+                        break
+                self.tau = 0.0
+                if done == 0 and not self.try_out():
+                    return self.taken(done)
+                over = False
+                while not over:
+                    try:
+                        r = self.once()
+                        if r is None:
+                            return self.taken(done)
+                        over = True
+                    except Lost as e:
+                        self.write(lost=str(e), tau=round(self.tau, 1), fit=self.seen and round(self.seen.fit, 2), off=[round(v, 3) for v in self.error])
+                        part = next((v for v in t["varies"] if v[0] <= self.tau < v[1]), None)
+                        if str(e) == "varies" and part:
+                            goal = self.landmark(part[1]); job = f"This part goes differently each time, so play it yourself: {part[2]} It is over when it looks like the picture; then use state \"done\"."
+                            at = self.help(job, goal - .05, min(t["seconds"], goal + 1), goal)
+                        else:
+                            goal = self.tau; job = "The screen looks different from when they showed it. Work out why: you may have walked into something, a message or menu may be open, or something attacks you. Deal with it, then get to where the picture shows and use state \"done\". Use \"ask\" if the run can't go on."
+                            at = self.help(job, max(0, goal - 2), min(t["seconds"], goal + 4), goal)
+                        if at is None:
+                            if self.hands.touched.is_set() or self.end:
+                                return self.taken(done) if self.hands.touched.is_set() else self.end
+                            return "I lost the thread. The controller is yours again."
+                        self.tau = max(at, part[1]) if str(e) == "varies" and part else at; self.write(back=round(self.tau, 1))
+                done += 1
+                if self.hands.rest(.4):
+                    return self.taken(done)
+                if not judge or judge.turns >= 15:
+                    if judge:
+                        judge.stop()
+                    judge = Mind(JUDGE % (t["game"], t.get("what", ""), t.get("gain") or "not known", t.get("careful") or "nothing special", said), "low"); minds.append(judge)
+                first = ("How the end looked when they showed it:", self.picture(t["seconds"])) if judge.turns == 0 else ()
+                a = understood(spirit.Later(lambda: judge.ask(*first, f"Run {done}{f' of {times}' if times else ''} is over, it took {words_of(time.monotonic() - began)}. The screen now:", self.eyes.look().jpeg())).wait(self.hands, 60) or "")
+                if self.hands.touched.is_set():
+                    return self.taken(done)
+                wrong = wrong + 1 if a.get("ok") is False else 0
+                say = " ".join(str(a.get("say") or "").split())[:160]
+                self.write(run=done, took=round(time.monotonic() - began, 1), judge=a, helped=self.helped)
+                if a.get("go") is False:
+                    return say or self.sum(done, a)
+                if wrong > 2:
+                    return f"It went wrong three times in a row, so I stopped. {say}".strip()
+                if time.monotonic() - whole > NIGHT:
+                    return f"That was a whole night. {self.sum(done, a)[6:]}"
+                if say and done != times:
+                    tell(say=say)
+                last = a
+            return self.end or self.sum(done, last if done else {})
+        finally:
+            self.busy.set()
+            for m in minds:
+                m.stop()
+
+    @staticmethod
+    def sum(done, a):
+        return f"Done. {done} run{'s' if done != 1 else ''}" + (f", {a['have']}." if a.get("have") else ".")
+
+    def taken(self, done):
+        return "The game isn't in front any more, so I let go." if self.hands.gone.is_set() else f"You have it back. I finished {done} run{'s' if done != 1 else ''}."
+
+
+NUMBERS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())} | {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "hundred": 100, "once": 1, "twice": 2, "couple": 2, "few": 3, "dozen": 12}
+
+
+def how_often(said):
+    """The number of runs in what you said, or nothing for as long as it takes."""
+    low = said.lower()
+    if re.search(r"\b(until|till|all night|forever|as long as|as often as|keep (going|doing)|non ?stop|over and over)\b", low):
+        return None
+    if m := re.search(r"\b(\d{1,3})\b", low):
+        return max(1, int(m[1]))
+    n = [NUMBERS[w] for w in re.findall(r"[a-z]+", low) if w in NUMBERS]
+    if not n:
+        return 1
+    return max(1, n[0] * n[1] if len(n) > 1 and 100 in n[:2] else n[0] + n[1] if len(n) > 1 and n[0] in range(20, 100, 10) and n[1] < 10 else n[0])
+
+
+def choose(game, said):
+    """The run you mean: the one whose name you said, or the latest."""
+    all_ = takes(game)
+    known = lambda t: {w for w in re.findall(r"[a-z]{4,}", t["title"].lower())}
+    said = set(re.findall(r"[a-z]{4,}", said.lower()))
+    return max(all_, key=lambda x: (len(known(x[1]) & said), x[1]["when"]), default=None)
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] == ["list"]:
+        for _, t in takes(" ".join(a[1:])):
+            print(f"{t['title']} ({words_of(t['seconds'])})")
+        return
+    if a[:1] == ["watch"]:
+        game, said = " ".join(a[1:]), ""
+    elif a[:1] == ["repeat"] and "--" in a:
+        cut = a.index("--"); game, said = " ".join(a[1:cut]), " ".join(a[cut + 1:])
+    else:
+        sys.exit(__doc__)
+    no, exe = guarded(game)
+    if no:
+        tell(say=no); return
+    if said and not (pick := choose(game, said)):
+        tell(say="Show me first. Say \"watch me\", and do it once."); return
+    try:
+        hands, eyes = Hands(), Eyes()
+    except OSError as e:
+        print(repr(e), file=sys.stderr)
+        tell(say="I can only do that in Game Mode, with a game open."); return
+    spirit.ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)
+    if a[0] == "watch":
+        folder = f"{shelf(game)}/{time.strftime('%Y%m%d-%H%M%S')}"; w = Watcher(hands, eyes, folder)
+        signal.signal(signal.SIGTERM, lambda *_: w.end.set())
+        threading.Thread(target=lambda: (sys.stdin.read(), w.end.set()), daemon=True).start()
+        tell(state="watching"); w.watch(); tell(state="off")
+        take = w.keep(game)
+        if not take:
+            tell(say="I didn't see you do anything. Say \"watch me\" to try again."); return
+        for old, _ in takes(game)[6:]:
+            shutil.rmtree(old)
+        tell(say=f"Got it, {words_of(take['seconds'])}." + (f" You used {take['odd'][0]}, which I can't press." if take["odd"] else "") + " How many times should I do it?", listen=True)
+        understand(folder, take); tell(title=take["title"])
+        return
+    signal.signal(signal.SIGTERM, lambda *_: hands.touched.set())
+    folder, take = pick
+    Time.mend(); hands.release(); tell(state="on")
+    clock = Time.of(exe) if exe else Time()
+    end = "I lost my grip. The controller is yours again."
+    try:
+        for _ in range(100):                            # Claude may still be looking at what you just showed
+            if take.get("read") or hands.rest(.3):
+                break
+            with open(f"{folder}/take.json") as f:
+                take = json.load(f)
+        if not take.get("read"):
+            understand(folder, take)
+        time.sleep(.5); threading.Thread(target=hands.guard, daemon=True).start()
+        with open(f"{shelf(game)}/last-run.jsonl", "w") as log:
+            r = Repeat(folder, take, hands, eyes, clock, log=log); end = r.run(said, how_often(said)); r.write(end=end)
+    except Tired as e:
+        print(repr(e), file=sys.stderr); end = "Your Claude plan needs a rest, so I let go. Try again later."
+    except Exception as e:
+        print(repr(e), file=sys.stderr)
+    finally:
+        clock.go(); hands.release()
+    tell(state="off"); tell(say=end, stay=not hands.touched.is_set())
+
+
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,7 @@
 """What comes back from Claude never turns into anything but known buttons, and your touch is always told from his own presses."""
-import collections, importlib.machinery, importlib.util, os, struct, sys, time
+import os, struct, sys, time
 here = os.path.dirname(os.path.realpath(__file__)); sys.dont_write_bytecode = True
-s = importlib.util.spec_from_loader("p", importlib.machinery.SourceFileLoader("p", f"{here}/../tools/nab-possess")); p = importlib.util.module_from_spec(s); s.loader.exec_module(p)
+sys.path.insert(0, f"{here}/../tools"); import spirit as p
 do = lambda *m: p.moves({"do": list(m)})
 assert p.moves({}) == p.moves({"do": None}) == p.moves({"do": "A"}) == do({"press": "GUIDE"}, {"press": "HOME"}, {"walk_to": "door"}, {"turn_to": [None, 1]}, {"wait": "x"}, 5, {"stick": "middle", "to": [1, 1]}) == []
 m = do({"press": "a", "times": 99, "ms": 99999}); assert m[0]["what"] == "A" and m[0]["times"] * m[0]["ms"] < 10000
@@ -18,3 +18,15 @@ def report(buttons=(), left=(0, 0), right=(0, 0)):
 h = Hands(); h.set("A", True); h.stick("left", 0, 1); time.sleep(.35)
 assert not h.foreign(report(["A"], (0, 1))) and h.foreign(report(["A", "B"], (0, 1))) and h.foreign(report(["A"], (0, -.9))) and h.foreign(report(["A"], (0, 1), (.6, 0)))
 h.release(); assert not h.foreign(report(["A"], (0, 1))); time.sleep(.35); assert all(h.foreign(report([b])) for b in p.BITS) and not h.foreign(report((), (.2, .1)))
+# While he repeats what you showed him, the sticks move all the time and the reports come a little late: none of that is you.
+import collections, importlib.machinery, importlib.util, random
+random.seed(3); h = Hands(); sent = collections.deque(); end = time.monotonic() + 1.5; strange = 0
+while (now := time.monotonic()) < end:
+    a, b = [(random.uniform(-1, 1), random.uniform(-1, 1)) for _ in range(2)]; down = random.random() < .1; h.stick("left", *a); h.stick("right", *b); h.set("A", down); h.pull("RT", random.random() if down else 0)
+    sent.append((now, report(["A"] if down else [], a, b)))
+    while len(sent) > 1 and sent[1][0] < now - .045: sent.popleft()
+    strange += h.foreign(sent[0][1]); time.sleep(.012)
+assert strange == 0 and h.foreign(report(["B"])) and h.foreign(report(["L3"]))
+s = importlib.util.spec_from_loader("show", importlib.machinery.SourceFileLoader("show", f"{here}/../tools/nab-show")); show = importlib.util.module_from_spec(s); s.loader.exec_module(show)
+for words, n in {"ten times": 10, "do it again": 1, "twenty five times please": 25, "Do that 40 times.": 40, "until I have 500 gold": None, "all night": None, "twice": 2, "a couple of times": 2, "one hundred times": 100, "yes": 1}.items(): assert show.how_often(words) == n, words
+t = show.Turning(.2, 1.5, -1.4); assert t.of(.1) == 0 and all(abs(t.of(t.push(v)) - v) < 1e-6 for v in (-1.3, -.2, .1, .9)) and t.push(.5) < 0 < t.push(-.5)

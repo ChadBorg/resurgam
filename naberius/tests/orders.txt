@@ -102,3 +102,25 @@ battery on|stop charging at 80
 |what is my battery at
 |does it charge to eighty
 |charge at the boss
+show on|watch me
+show on|Watch this.
+show on|hey naberius, watch and learn
+show on|let me show you something
+show on|okay I'll show you how
+show on|learn from me
+show again|do that again
+show again|do it again ten times
+show again|do what I showed you
+show again|do the gold run five more times
+show again|run the crypt again until I have a thousand gold
+show again|repeat that all night
+show again|do it until I'm level twenty
+show again|one more run
+show again|do it like I showed you
+|repeat that
+|say that again
+|watch a video about this boss
+|show me how to beat this boss
+|how many times do I have to do this
+|what happens if I do that again
+possess on|do this fight for me again

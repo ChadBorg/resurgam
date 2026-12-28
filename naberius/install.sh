@@ -11,7 +11,7 @@ fi
 install -Dm755 "$here/build/naberius" "$p/bin/naberius"
 install -Dm755 -t "$p/libexec/naberius" "$here"/tools/nab "$here"/tools/nab-*
 install -Dm755 -t "$p/libexec/naberius" "$here/build/libnabeye.so"
-install -Dm644 -t "$p/libexec/naberius" "$here/tools/naberius.md" "$here/tools/naberius-game.md" "$here/tools/frames.py" "$here/tools/steamtalk.py"
+install -Dm644 -t "$p/libexec/naberius" "$here/tools/naberius.md" "$here/tools/naberius-game.md" "$here/tools/frames.py" "$here/tools/steamtalk.py" "$here/tools/spirit.py"
 install -Dm644 "$here/data/naberius.png" "$p/share/icons/hicolor/256x256/apps/naberius.png"
 mkdir -p "$p/share/applications" "$HOME/.config/autostart"
 sed "s|^Exec=.*|Exec=$p/bin/naberius|" "$here/data/naberius.desktop" > "$p/share/applications/naberius.desktop"

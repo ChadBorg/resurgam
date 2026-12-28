@@ -96,10 +96,11 @@ void Hold::look() {
     bool keys = false; for (const Keys &k : std::as_const(keyboards)) keys = keys || k.down;
     if (!down) byKey = keys;
     if (fd < 0) { pad = false; press(keys); return; }
-    unsigned char b[64]; ssize_t n;
+    unsigned char b[64]; ssize_t n; bool any = false;
     if (xbox) { input_event e; while ((n = ::read(fd, &e, sizeof e)) == sizeof e) if (e.type == EV_KEY && e.code == eliteY1) edge(e.value != 0); }
     else while ((n = ::read(fd, b, sizeof b)) > 0)
-        if (n >= 16 && b[0] == 1 && b[2] == 9) edge(b[13] & 2);         // Y1 is the Deck's upper left back button
+        if (n >= 16 && b[0] == 1 && b[2] == 9) { edge(b[13] & 2); any = any || b[8] || b[9] || b[10]; }         // Y1 is the Deck's upper left back button
+    if (any) emit touched();
     if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) { ::close(fd); fd = -1; edge(false); }     // the controller came off or changed; find it again
     press(pad || keys);
     if (thrice) { thrice = false; done = true; emit quick(); }       // the third press isn't the start of a long one

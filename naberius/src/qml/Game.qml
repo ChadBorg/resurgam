@@ -33,12 +33,15 @@ Window {
     property string mode: ""                    // forming, listening, thinking, talking, holding
     property bool pretend: false
     readonly property bool held: !desktop && (orders.possessed || pretend)          // he has the controller: he stays, and his eyes burn
+    readonly property bool stays: held || (!desktop && orders.watching)             // or you are showing him something: he stays too, wide awake
+    property bool asking: false                 // he listens right after this question
+    property bool lasting: false                // what he said stays until somebody is there again
     property bool handedBack: false             // you just took it back, and his last words about it are on their way
-    onHeldChanged: {
-        handedBack = !held;
-        if (held) { if (mode === "") { cut(); emblem.form = 1; appear(); mode = "holding"; } } else if (mode === "holding") settled.restart();
+    onStaysChanged: {
+        handedBack = !stays;
+        if (stays) { if (mode === "") { cut(); emblem.form = 1; appear(); mode = "holding"; } } else if (mode === "holding") settled.restart();
     }
-    Timer { id: settled; interval: 400; onTriggered: if (win.mode === "holding" && !win.held) win.leave() }
+    Timer { id: settled; interval: 400; onTriggered: if (win.mode === "holding" && !win.stays) win.leave() }
     property string says: ""
     property real shown: 0                      // how many letters are out
     property real clock: 0
@@ -57,6 +60,7 @@ Window {
     function handOver(what, about) { visible = leaving = false; mode = says = note = ""; on = false; tooMuch(what, about); }
     function begin() { cut(); rest = 0; code = ""; says = ""; shown = 0; note = ""; mode = "forming"; emblem.form = 0; appear(); }
     function hear() {
+        if (orders.watching) { orders.enough(); cut(); emblem.form = 1; appear(); code = says = ""; shown = 0; note = "One moment"; mode = "thinking"; return; }          // calling him ends what you show him
         if (brain.busy) { brain.stop(); return; }
         if (voice.listening) { voice.finish(); return; }
         cut(); emblem.form = 1; appear(); code = ""; says = ""; shown = 0; note = "Listening"; mode = "listening";
@@ -67,7 +71,7 @@ Window {
         if (desktop) { note = "Thinking"; host.askQuickly(words); } else { note = "Looking at your game"; host.askAboutGame(words); }
     }
     property string later: ""                  // something to tell once he is done talking
-    function tell(words) { code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
+    function tell(words) { asking = lasting = false; code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
     function answer(words) { const done = orders.heard(words); if (done !== "") tell(done); else ask(words); }
 
     // When an arm comes off or back on, he shows himself for a moment where the emblem is: a wing tears and heals,
@@ -144,8 +148,8 @@ Window {
         }
     }
     function speakUp(words) {                   // by himself, so only when nothing else is going on
-        if (held || handedBack) {
-            const free = (mode === "holding" || mode === "talking") && !leaving && !staging; if (!held) handedBack = false;
+        if (stays || handedBack) {
+            const free = (mode === "holding" || mode === "talking") && !leaving && !staging; if (!stays) handedBack = false;
             if (free) { tell(words); return; }
             if (mode !== "") return;            // you called him meanwhile, that is more important
         }
@@ -155,6 +159,8 @@ Window {
     Connections {
         target: orders; enabled: win.on
         function onSaid(words) { win.speakUp(words); }
+        function onAsks(words) { if (brain.busy || voice.listening) return; win.handedBack = false; win.cut(); emblem.form = 1; win.appear(); win.tell(words); win.asking = true; }
+        function onReports(words) { win.speakUp(words); win.lasting = win.mode === "talking" && win.says === words; }
         function onInstead(words, code) {       // how it went, in place of "one moment"
             if (!brain.busy && mode !== "listening") { if (mode === "talking" && !leaving) win.tell(words); else win.speakUp(words); }
             win.code = code;
@@ -164,7 +170,7 @@ Window {
     function plain(t) { return t.replace(/\*\*|`|^#+ /gm, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n+/g, "<br>"); }
 
     Timer {                                     // thirty times a second is plenty for something this small
-        interval: win.mode === "holding" ? 100 : 33; repeat: true; running: win.visible && !win.staging
+        interval: win.mode === "holding" || (win.lasting && win.shown >= win.says.length) ? 100 : 33; repeat: true; running: win.visible && !win.staging
         onTriggered: {
             const dt = interval / 1000; win.clock += dt;
             if (emblem.form < 1) emblem.form = Math.min(1, emblem.form + dt / (win.mode === "forming" ? button.seconds - .5 : 1));
@@ -174,18 +180,20 @@ Window {
                 if (win.shown < win.says.length) {
                     const ch = win.says[Math.floor(win.shown)]; win.shown = Math.min(win.says.length, win.shown + dt * (/[.!?,:]/.test(ch) ? 7 : 38));
                     mouth = /[\s.,!?:;-]/.test(ch) ? .1 : /[aeiou]/i.test(ch) ? 1 : .5; win.rest = 5 + win.says.length * .05 + (win.code !== "" ? 25 : 0);
-                } else if (!brain.busy && (win.rest -= dt) <= 0) { if (win.held) { win.mode = "holding"; win.says = win.code = ""; win.shown = 0; } else win.leave(); }
+                } else if (win.asking) { win.asking = false; win.hear(); }
+                else if (!brain.busy && !win.lasting && (win.rest -= dt) <= 0) { if (win.stays) { win.mode = "holding"; win.says = win.code = ""; win.shown = 0; } else win.leave(); }
             }
             emblem.mouth += (mouth - emblem.mouth) * .45;
             emblem.look = win.mode === "thinking" ? Math.round(Math.sin(win.clock * 2.4) * 1.3) : win.mode === "holding" ? Math.round(Math.sin(win.clock * .9) * 1.2) : 0;
-            emblem.awake = win.mode === "listening" ? 1 : win.mode === "thinking" ? .6 : win.held ? 1 : .35;
+            emblem.awake = win.mode === "listening" ? 1 : win.mode === "thinking" ? .6 : win.stays ? 1 : .35;
             emblem.shut = win.clock % 3.7 < .1 && win.mode !== "listening";
         }
     }
 
     Connections {
         target: button; enabled: !win.desktop
-        function onBegan() { if (!brain.busy && !voice.listening) win.begin(); }
+        function onBegan() { if (!brain.busy && !voice.listening && !orders.watching) win.begin(); }
+        function onTouched() { if (win.lasting && win.shown >= win.says.length) { win.lasting = false; win.rest = 6; } }
         function onLetGo() { if (win.mode === "forming") win.leave(); }
         function onHeld() { win.hear(); }
     }
@@ -193,7 +201,7 @@ Window {
         target: voice; enabled: win.on
         function onUnderstanding() { if (win.mode === "listening") { win.note = "One moment"; win.mode = "thinking"; } }
         function onHeard(words) { win.answer(words); }
-        function onNothing() { win.tell("I didn't catch that. Hold the button and try again."); }
+        function onNothing() { win.tell(orders.wondering() ? "I didn't catch that. Press Y1 three times and say how often, or \"not now\"." : "I didn't catch that. Hold the button and try again."); }
     }
     Connections {
         target: brain; enabled: win.on

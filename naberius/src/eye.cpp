@@ -56,6 +56,52 @@ extern "C" float nab_seek(const uint8_t *piece, int pw, int ph, const uint8_t *n
     *x = bx; *y = by; return best;
 }
 
+// How far the view turned from one picture (then) to another (now), both w x h: looks at most `reach` points to the sides of
+// the guess (gx, gy). The picture is cut into ten parts that count the same, so one big bright thing close by can't outvote
+// the rest, and walking towards something may make it larger, by at most `zoom`. When a camera turns, the edges of the picture
+// move more than its middle: `bend` is how much, 0 for a flat picture, 2 for a usual view, 7 for a very wide one (1 / the
+// focal length in picture widths, squared). Gives how well all of it fits, from 0 to 1,
+// and puts the place into dx and dy and the growth into grown. `row`, if given, gets the fit for each third point sideways
+// (or up and down, if `upright`), 2 * (reach / 3) + 1 numbers.
+extern "C" float nab_turn(const uint8_t *then, const uint8_t *now, int w, int h, int gx, int gy, int reach, int upright, float zoom, float bend, float *dx, float *dy, float *grown, float *row) {
+    const int pw = w / 5, ph = h / 4, n = reach / 3; struct Part { int x, y; }; std::vector<Part> parts;
+    auto fit = [&](const Part &p, int mx, int my, int step) {                // -1 when too little of the part is still in the picture
+        const uint8_t *a = then + p.y * w + p.x; const int i0 = max(0, -mx), i1 = min(pw, w - mx), j0 = max(0, -my), j1 = min(ph, h * 5 / 6 - my);
+        if ((i1 - i0) * 2 < pw || (j1 - j0) * 2 < ph) return -1.f;
+        int k = 0; int64_t sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+        for (int j = j0; j < j1; j += step) for (int i = i0; i < i1; i += step) { const int u = a[j * w + i], v = now[(my + j) * w + mx + i]; sa += u; sb += v; saa += u * u; sbb += v * v; sab += u * v; ++k; }
+        const double va = double(saa) * k - double(sa) * sa, vb = double(sbb) * k - double(sb) * sb;
+        return vb < 4. * k * k ? 0.f : max(0.f, float((double(sab) * k - double(sa) * sb) / std::sqrt(max(1., va) * vb)));
+    };
+    for (int i = 0; i < 5; ++i) for (int j = 0; j < 2; ++j) {                // not the plain ones, they fit everywhere
+        const Part p{(w - pw) * i / 4, h / 14 + j * ph}; int lo = 255, hi = 0;
+        for (int y = 0; y < ph; y += 2) for (int x = 0; x < pw; x += 2) { const int v = then[(p.y + y) * w + p.x + x]; lo = min(lo, v); hi = max(hi, v); }
+        if (hi - lo > 16) parts.push_back(p);
+    }
+    auto all = [&](int x, int y, float z, int step) {
+        float sum = 0; int count = 0;
+        for (auto &p : parts) {
+            const float X = (p.x + pw / 2.f - w / 2.f) / w * (1 + z), Y = (p.y + ph / 2.f - h / 2.f) / w * (1 + z), dx = float(x) / w, dy = float(y) / w;
+            const float s = max(.3f, 1 - X * dx * bend), X1 = (X + dx) / s, Y1 = Y * std::sqrt(1 + dx * dx * bend) / s, q = max(.3f, 1 - Y1 * dy * bend), X2 = X1 * std::sqrt(1 + dy * dy * bend) / q, Y2 = (Y1 + dy) / q;
+            const float f = fit(p, int(std::lround(X2 * w + w / 2.f - pw / 2.f)), int(std::lround(Y2 * w + h / 2.f - ph / 2.f)), step);
+            if (f >= 0) sum += f, ++count;
+        }
+        return count * 2 < int(parts.size()) || count < 3 ? 0.f : sum / count;
+    };
+    float best = -1, bz = 0; int bx = gx, by = gy; *dx = gx; *dy = gy; *grown = 0;
+    if (row) std::fill(row, row + 2 * n + 1, 0.f);
+    if (parts.size() < 3) return 0;
+    for (int zi = zoom > 0 ? -2 : 0; zi <= (zoom > 0 ? 4 : 0); ++zi) for (int d = -n; d <= n; ++d) for (int e = -2; e <= 2; ++e) {
+        const int x = gx + 3 * (upright ? e : d), y = gy + 3 * (upright ? d : e); const float f = all(x, y, zi * zoom / 4, 3);
+        if (row) row[d + n] = max(row[d + n], f);
+        if (const float g = f - .0012f * float(abs(3 * d) + abs(3 * e)) - .004f * float(abs(zi)); g > best) best = g, bx = x, by = y, bz = zi * zoom / 4;     // when in doubt, the nearer one
+    }
+    const int mx = bx, my = by; const float mz = bz; best = -1;
+    for (int k = zoom > 0 ? -1 : 0; k <= (zoom > 0 ? 1 : 0); ++k) for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i)
+        if (const float z = mz + float(k) * zoom / 8, f = all(mx + i, my + j, z, 2); f > best) best = f, bx = mx + i, by = my + j, bz = z;
+    *dx = float(bx); *dy = float(by); *grown = bz; return best;
+}
+
 // Where two pictures differ: up to `most` patches, the biggest first, each as how many points, the middle (x, y) and the
 // edges (left, top, right, bottom). Points up to two apart belong together. Gives how many there are.
 extern "C" int nab_changes(const uint8_t *a, const uint8_t *b, int w, int h, int limit, int least, int *out, int most) {

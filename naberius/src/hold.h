@@ -29,6 +29,7 @@ signals:
     void letGo();                           // let go too early
     void held();
     void quick();                           // Y1 three times in a row
+    void touched();                         // any button of the controller, so somebody is there
 private:
     struct Keys { int fd; QSocketNotifier *bell; bool down = false; };
     void look(); void press(bool now); void connectPad(); void connectKeyboards(); void typed(const QString &path); void edge(bool now); void widen(bool all); void shortcut(); void lose(const QString &path);

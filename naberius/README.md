@@ -17,6 +17,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Clip that", "clip the last thirty seconds" | Saves it as a video |
 | "Send that to my phone" | Shows a code that opens your clips on the phone |
 | "Take over", "beat this boss for me" | He plays until you touch the controller. Single-player games only |
+| "Watch me", then do something once and call him | He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |
 | "Cool tune" | Finds the lowest power that keeps the frame rate |
 | "Make this smoother" | Shows twice the frames (needs Lossless Scaling) |
 | "Set this up" | Picks sensible settings for a new game |
@@ -32,5 +33,6 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 
 - `src/`: the program. The bat is drawn by code, in `bat.cpp` and `anatomy.h`. `eye.cpp` is the quick part of seeing.
 - `tools/`: his helpers. `nab` is what Claude may call. `naberius.md` and `naberius-game.md` tell Claude who he is.
-- `tests/possess.py` and `possess-steps.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`.
+- `tools/nab-possess` plays, `tools/nab-show` repeats what you showed him, and `spirit.py` is what both share: seeing, pressing, following.
+- `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
