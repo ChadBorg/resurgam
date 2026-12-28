@@ -134,5 +134,5 @@ Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did 
 
 | Idea | Status |
 | - | - |
-| 3 Steady beat | Built (`nab-steady`), **not on `main`**: only checked with made-up games. Before that: find out why Game Mode went down, and make the wait shorter, see `findings.md`. Then the TV at 120 Hz with the owner in front of it |
+| 3 Steady beat | On `main` since `c4d9c7b` (`nab-steady`). Tried in Hollow Knight held at 37 frames: an even 30, free again after "stop" and after a hard kill. **Not tested:** 120 Hz (the TV, with the owner in front of it), voice, a heavy game, changing the screen while it holds. Held frames wait longer (100 ms instead of 47 at 30), see `findings.md` |
 | 4 PyroWave for Steam Remote Play | Not measured. The PC wants the Go approved with a code first, which the owner types in there. The setting is `enable_video_pyrowave` (field 35) in `SetStreamingClientConfig` |

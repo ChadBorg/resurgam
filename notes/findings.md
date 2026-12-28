@@ -238,12 +238,13 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 
 ## Game Mode went down twice while a game was starting (2026-12-28), cause not proven
 
-- **What happened:** the Industria 2 demo was started, and Game Mode restarted by itself (red start picture, about 15 s). Twice in five minutes, after 14 starts that day without trouble. No such error in the six starts of the Go before that.
+- **What happened:** the Industria 2 demo was started, and Game Mode restarted by itself (red start picture, about 15 s). Twice in five minutes, after more than a dozen starts that day without trouble. No such error in the six starts of the Go before that.
 - **14:55:35:** kernel `amdgpu: Not enough memory for command submission!`, twice. Steam lost its graphics context and aborted, and the session with it.
 - **14:59:57:** page fault of gamescope itself (compute ring 8, `TCP`, address `0x800100100000`), hard recovery, `vk.QueueSubmit failed (-4)`, gamescope aborts.
 - **In the second case** the 3 GB of its own were full, 4.2 of 6.3 GB were borrowed, and 1.4 GB of normal memory were free, all at the moment the demo loads its menu. Nothing was measured in the first case. While playing it is about 5 GB in all.
 - **Same in both:** Steam's recorder had the picture through PipeWire, a screenshot or pretend input from the tests ran within seconds, and `debug_set_fps_limit` had been used in that session. One start with that limit set went well, and Steam keeps a limit of 60 by itself. Which of them it is, or only the full memory: **not known**.
-- **To do:** the same start several times, with and without the limit, without the test helpers. It can take Game Mode down, so only with the owner's OK. More graphics memory in the BIOS takes the same amount from normal memory, so it may not help here (a guess).
+- **Test with a light game (owner's idea):** Hollow Knight's menu, 4 starts without and 4 with the limit moving between 60 and 30, no test helpers: Game Mode stayed up every time, no kernel errors, about 2 GB of graphics memory in use. More starts after that with the limit also went well. So **the limit alone isn't it**. The full memory of the heavy demo, or the test helpers, are left. Not proven.
+- **To do, only with the owner's OK:** the same series with the heavy demo. More graphics memory in the BIOS takes the same amount from normal memory, so it may not help here (a guess).
 
 ## Holding the frame rate on the docked Go (2026-12-28)
 
@@ -251,3 +252,9 @@ Industria 2 demo, 1920x1080, FSR 3 Quality, everything else low, one spot, TV at
 - **`gamescopectl debug_set_fps_limit N` works at once:** 33.4 ms ± 0.5 at 30. Only whole parts of the screen's speed come out right (60, 40, 30 at 120 Hz; at 60 Hz, 40 gives an uneven 34.5). **Never 0: no frame of the game is shown any more** until another number is set.
 - **It makes a queue.** From finished to visible: free (47 FPS) 47 ms, held at 30 by gamescope 100 ms, held at 30 inside the game 65 ms.
 - **Don't change MangoHud's settings file while a game runs.** After nine changes the game crashed (`malloc(): unaligned tcache chunk detected`, MangoHud 0.8.4). So there is no safe limit inside the game that can be changed live. Proton's own (`VKD3D_FRAME_RATE`, `DXVK_FRAME_RATE`) counts from the next start; its wait is not measured yet.
+
+## The frame cap did nothing with Proton 11 (2026-12-28)
+
+- Naberius' "limit this game to 40" set `DXVK_FRAME_RATE`. The DXVK in Proton 11.0 and Experimental doesn't have that switch any more (not in the files, and Hollow Knight stayed at 60 with it). DirectX 12 games were fine, `VKD3D_FRAME_RATE` is still there.
+- **Fix:** `DXVK_CONFIG="dxgi.maxFrameRate=40;d3d9.maxFrameRate=40"`, joined with the graphics chip setting of the sharper picture. Measured 40 frames. On `main` since `89d3dbc`.
+- When a cap is undone, Steam moves the game's cloud files aside and back within a second (its Proton choice is written again). A look in that second makes a save seem gone.
