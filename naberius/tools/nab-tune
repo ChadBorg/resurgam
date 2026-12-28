@@ -100,6 +100,17 @@ def uses(app, proton):
     steamtalk.run(f"SteamClient.Apps.SpecifyCompatTool({app},{json.dumps(proton)})")
 
 
+def speed():
+    """How fast the screen in use is now. kscreen-doctor only knows the desktop's, and crashes in Game Mode."""
+    if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"):
+        try:
+            return f"{tool('steady').screen()[0]} Hz"
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    r = subprocess.run(["bash", "-c", "kscreen-doctor -o 2>/dev/null | sed 's/\\x1b\\[[0-9;]*m//g' | grep -oE '[0-9]+x[0-9]+@[0-9]+[0-9.]*\\*' | head -1"], capture_output=True, text=True)
+    return r.stdout.strip().rstrip("*")
+
+
 def main():
     a = sys.argv[1:]
     words = ("limit", "resolution", "proton", "option", "undo")
@@ -118,9 +129,8 @@ def main():
             lines.append("Changed by you before: " + json.dumps(old["mine"]) + ". \"undo\" puts it all back.")
         if here:
             lines.append("Sharper picture: " + tool("sharp").state(name, app, old))
-        r = subprocess.run(["bash", "-c", "kscreen-doctor -o 2>/dev/null | sed 's/\\x1b\\[[0-9;]*m//g' | grep -oE '[0-9]+x[0-9]+@[0-9]+[0-9.]*\\*' | head -1"], capture_output=True, text=True)
         tv = any(open(f).read().strip() == "connected" for f in __import__("glob").glob("/sys/class/drm/card*-DP-*/status"))
-        lines.append("Screen: " + ("a TV is plugged in" if tv else "the Go's own, 2560x1600, 60 or 144 Hz") + (f", now {r.stdout.strip().rstrip('*')}" if r.stdout.strip() else ""))
+        lines.append("Screen: " + ("a TV is plugged in" if tv else "the Go's own, 2560x1600, 60 or 144 Hz") + (f", now {fast}" if (fast := speed()) else ""))
         runs = subprocess.run([f"{HERE}/nab-runs", name], capture_output=True, text=True, timeout=25)
         return "\n".join(lines) + "\n\n" + runs.stdout.strip()
     if what[0] == "undo":

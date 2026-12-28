@@ -1,4 +1,6 @@
 """His small jobs, on the desktop and in Game Mode, with a pretend Steam and pretend screens. What he says must be what happened."""
+import importlib.machinery
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -63,4 +65,10 @@ case "$1" in -j) echo '{{"outputs":[{{"name":"eDP-1","enabled":true,"priority":1
     for around, line in (({**game, "TV": "1", "HZ": "60"}, "Screen TV, 60 Hz"), (game, "Screen the Go's own, 144 Hz"), ({"KWIN": "well"}, "Screen eDP-1")):
         code, said, _, _, calls = nab("status", **around)
         want("the screen in his status", (line in said.split("\n"), "crashed" in calls), (True, False))
+    # and what "set this up" goes by
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader("tune", f"{TOOLS}/nab-tune"); tune = importlib.util.module_from_spec(importlib.util.spec_from_loader("tune", loader)); loader.exec_module(tune)
+    os.environ |= {"PATH": T + "/bin:" + os.environ["PATH"], "HZ": "60", "TV": "1", "KWIN": "", **game}; open(f"{T}/calls", "w").close()
+    with_it = tune.speed()
+    want("the screen's speed for a game's settings", (with_it, os.path.getsize(f"{T}/calls")), ("60 Hz", 0))
 sys.exit(bad)
