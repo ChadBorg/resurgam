@@ -35,7 +35,7 @@ for name, does in {"gdbus": f'[ -e {T}/alone ] && exit 1; echo "${{@: -1}}" >> {
                    "flatpak": f'case "$1" in info) [ ! -e {T}/gone ] ;; *) echo "$*" >> {T}/did; [ ! -e {T}/gone ] ;; esac'}.items():
     with open(f"{T}/{name}", "w") as f: f.write("#!/bin/bash\n" + does + "\n")
     os.chmod(f"{T}/{name}", 0o755)
-env = {**{k: v for k, v in os.environ.items() if not k.startswith("GAMESCOPE")}, "PATH": T + ":/usr/bin:/bin", "HOME": T, "XDG_RUNTIME_DIR": T + "/run", "NABERIUS_MOONLIGHT": T + "/conf", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_BOX_WAIT": "30"}
+env = {**{k: v for k, v in os.environ.items() if not k.startswith("GAMESCOPE")}, "PATH": T + ":/usr/bin:/bin", "HOME": T, "XDG_RUNTIME_DIR": T + "/run", "NABERIUS_MOONLIGHT": T + "/conf", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_BOX_WAIT": "30", "NABERIUS_RUN": "/nowhere"}
 start = lambda *a: subprocess.Popen([sys.executable, "-I", "-c", """import importlib.machinery, importlib.util, sys
 l = importlib.machinery.SourceFileLoader("box", sys.argv[1]); box = importlib.util.module_from_spec(importlib.util.spec_from_loader("box", l)); l.exec_module(box)
 box.home = lambda b: True; sys.argv = sys.argv[1:]; sys.exit(box.main())""", path, *a], env=env, stdout=subprocess.PIPE, text=True)

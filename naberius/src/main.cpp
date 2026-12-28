@@ -228,7 +228,7 @@ int main(int argc, char **argv) {
         QObject::connect(&voice, &Voice::listeningChanged, &orders, [&] { if (voice.isListening()) orders.begin(); });
         QObject::connect(&brain, &Brain::busyChanged, &lights, [&] { lights.set("thinking", brain.isBusy()); });
         QObject::connect(&orders, &Orders::changed, &lights, [&] { lights.set("two", orders.isTwo()); if (mayswitch) arms.allow(!orders.isTwo()); });      // the two pads replace the one Xbox controller
-        QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.said(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
+        QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.tips(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
         lights.start();
     }
     brain.gaming = hold.inGames = gaming;

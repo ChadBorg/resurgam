@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as T:
         with open(f"{T}/tools/{name}", "w") as f:
             f.write("#!/bin/bash\n" + does + "\n")
         os.chmod(f"{T}/tools/{name}", 0o755)
-    env = {**os.environ, "HOME": T, "NABERIUS_PLAYING": "Some Game", "XDG_STATE_HOME": T, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nowhere"}
+    env = {**os.environ, "HOME": T, "NABERIUS_PLAYING": "Some Game", "NABERIUS_RUN": "/nowhere", "XDG_STATE_HOME": T, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nowhere"}
 
     def want(name, orders, *parts):
         """The answer to the last one has all of these in it. Whatever starts with "did" was really started, "not" that it wasn't."""

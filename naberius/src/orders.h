@@ -34,6 +34,7 @@ public:
 signals:
     void changed();
     void said(const QString &words);                                    // something worth telling, a while later
+    void tips(const QString &words);                                    // the same, but nothing you are waiting for
     void asks(const QString &words);                                    // a question you answer by voice right away
     void reports(const QString &words);                                 // how it went while you were away: stays until you are back
     void nudged();                                                      // a button was pressed while the game stands still

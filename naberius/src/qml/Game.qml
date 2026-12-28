@@ -178,6 +178,7 @@ Window {
     Connections {
         target: orders; enabled: win.on
         function onSaid(words) { win.speakUp(words); }
+        function onTips(words) { win.speakUp(words); }
         function onAsks(words) { if (brain.busy || voice.listening) return; win.handedBack = false; win.cut(); emblem.form = 1; win.appear(); win.tell(words); win.asking = true; }
         function onReports(words) { win.speakUp(words); win.lasting = win.mode === "talking" && win.says === words; }
         function onInstead(words, code) {       // how it went, in place of "one moment"
