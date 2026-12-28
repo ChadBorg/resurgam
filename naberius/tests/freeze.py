@@ -104,6 +104,32 @@ finally:
         for pid in f.family(game.pid) + [game.pid]:
             os.kill(pid, signal.SIGKILL)
 
+# The controller's service is slow, or just starting again: the controller must come back all the same.
+pad = {"mode": 2, "deaf": 0, "there": True}
+
+
+def service(*a):
+    if pad["deaf"]:
+        pad["deaf"] -= 1
+        return None
+    if a[0] == "call":
+        return [{"/pad": {f.FACE: {}}} if pad["there"] else {}]
+    if not pad["there"]:
+        return None
+    pad["mode"] = int(a[-1])
+    return True
+
+
+f.bus = service
+for deaf, there, patience, back, mode, kept in ((0, True, 0, True, 1, False), (3, True, 8, True, 1, False), (99, True, 0, False, 2, True), (0, False, 0, True, 2, False)):
+    pad.update(mode=2, deaf=deaf, there=there)
+    f.note([], ["/pad", 1])
+    assert (f.thaw(patience), pad["mode"], os.path.exists(f.SAVED)) == (back, mode, kept), f"controller, {deaf} times no answer: {pad}"
+pad.update(mode=2, deaf=0, there=True)
+f.note([], ["/pad", 1])
+assert f.thaw() and pad["mode"] == 1 and f.thaw(), "the controller stays dead"
+f.bus = lambda *a: None
+
 # A number that belongs to another program by now is left alone.
 other = subprocess.Popen(["sleep", "20"])
 f.send(signal.SIGKILL, [[other.pid, "1"]])

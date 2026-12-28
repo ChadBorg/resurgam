@@ -201,16 +201,28 @@ def send(what, programs):
                 pass
 
 
-def thaw():
-    """Whatever is written down as frozen runs again."""
+def given_back(path, mode):
+    if bus("set-property", PLUMBER, path, FACE, "InterceptMode", "u", str(mode)) is not None:
+        return True
+    there = bus("call", PLUMBER, "/org/shadowblip/InputPlumber", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+    return bool(there) and path not in there[0]         # the service answers and doesn't have this controller any more
+
+
+def thaw(patience=8):
+    """Whatever is written down as frozen runs again. Whether that worked: a controller that couldn't be given back stays written down."""
     try:
         with open(SAVED) as f:
             was = json.load(f)
     except (OSError, ValueError):
-        return False
+        return True
     send(signal.SIGCONT, was["programs"])
     if was["pad"]:
-        bus("set-property", PLUMBER, was["pad"][0], FACE, "InterceptMode", "u", str(was["pad"][1]))
+        end = time.monotonic() + patience
+        while not given_back(*was["pad"]):
+            if time.monotonic() > end:
+                note([], was["pad"])
+                return False
+            time.sleep(0.5)
     os.remove(SAVED)
     return True
 
@@ -259,7 +271,8 @@ def leaving(programs):
 
 
 def main():
-    thaw()
+    if not thaw():
+        return tell(say="The controller doesn't answer me right now. Try again in a moment.")
     found = running()
     if not found:
         return tell(say="Open a game first.")
@@ -290,7 +303,8 @@ def main():
             if pad.pressed(ready):
                 tell(state="pressed")
     finally:
-        thaw()
+        if not thaw():
+            tell(say="The game goes on, but the controller doesn't answer me. If no button works, restart the Go.")
         pad.close()
         tell(state="off")
 
