@@ -23,6 +23,7 @@ OUT = os.environ.get("NABERIUS_CLIPS", os.path.expanduser("~/Videos/Clips"))
 RECORDINGS = os.environ.get("NABERIUS_RECORDINGS", f"{STEAM}/userdata/*/gamerecordings/video")
 FAST = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "fast-before")       # full speed is on, and how things were
 PIECE, LONGEST = 3.0, 900           # Steam writes pieces of three seconds and keeps fifteen minutes
+HIGH = 1080                         # Steam's default is as high as Game Mode's screen, 1440 lines even for a 1080p game on a 1080p TV. That cost 15 percent of the frames, this 9
 
 
 def pieces(folder):
@@ -62,6 +63,8 @@ def spoken(seconds):
 
 
 def switch(on, high=None):
+    if on and high is None and height() == 0:           # whoever picked a size in Steam keeps it
+        high = HIGH
     # Fields of Steam's own settings message: 18212 is when to record (0 never, 1 always), 18202 how much to keep,
     # 18225 how high the picture may be (0 as high as the screen).
     import base64

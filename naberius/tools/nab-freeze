@@ -1,0 +1,297 @@
+#!/usr/bin/python3 -I
+"""Freezes the game where it stands, cutscenes and all, and lets it run again.
+
+    nab-freeze            freezes the open game, and holds it until its input closes or a line comes in
+    nab-freeze --thaw     lets every game run that is still frozen, after a crash
+
+The game's programs are stopped from outside, the way Ctrl+Z does it. The game isn't changed in any way, but it stops
+answering, so nothing that is played online or has a guard against cheating is touched.
+
+A frozen game would do everything you press meanwhile as soon as it wakes. So the Go's controller is held back at its
+service, InputPlumber, which still tells which button it was. Whoever started this decides what a press means.
+
+Prints one line of JSON for each thing worth telling: {"say": ...} or {"state": "frozen" | "pressed" | "off"}.
+"""
+import json
+import os
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+from spirit import ONLINE
+
+SAVED = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "naberius", "frozen")
+STEAM = os.environ.get("NABERIUS_STEAM", os.path.expanduser("~/.local/share/Steam"))
+GUARD = re.compile(r"(?i)^(easyanticheat|eaanticheat|battleye|beservice|beclient|start_protected_game|gameguard|equ8|anticheatexpert)")
+NOT_GAMES = {"431960"}                                  # Wallpaper Engine
+EMULATORS = re.compile(r"(?i)^(duckstation|pcsx2|retroarch|dolphin-emu|rpcs3|ryujinx|eden|citron|cemu|ppsspp|azahar|melonds|xemu|xenia|vita3k|shadps4|mgba|mame|scummvm|flycast)")
+
+
+def tell(**what):
+    print(json.dumps(what), flush=True)
+
+
+def stat(pid):
+    """Its parent, its state and when it started, so that a number used again is not taken for the same program."""
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            a = f.read().rsplit(")", 1)[1].split()
+        return int(a[1]), a[0], a[19]
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def arguments(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return [x.decode(errors="replace") for x in f.read(8192).split(b"\0")]
+    except OSError:
+        return []
+
+
+def running():
+    """The game's first program and its number at Steam, or None. An emulator counts as a game."""
+    found = None
+    for p in os.listdir("/proc"):
+        if not p.isdigit():
+            continue
+        a = arguments(p)
+        if "SteamLaunch" in a:
+            for x in a:
+                if x.startswith("AppId=") and x[6:] not in NOT_GAMES:
+                    return int(p), x[6:]
+        elif a and EMULATORS.match(os.path.basename(a[0])) and os.stat(f"/proc/{p}").st_uid == os.getuid():
+            found = int(p), None
+    return found
+
+
+def family(first):
+    """Everything the game started, the newest first. The first one only waits for the others, it may go on."""
+    child = {}
+    for p in os.listdir("/proc"):
+        if p.isdigit() and (s := stat(p)):
+            child.setdefault(s[0], []).append(int(p))
+    out, todo = [], list(child.get(first, []))
+    while todo:
+        p = todo.pop()
+        out.append(p)
+        todo += child.get(p, [])
+    return sorted(out, reverse=True)
+
+
+def about(app):
+    """The game's name and folder."""
+    try:
+        with open(f"{STEAM}/steamapps/libraryfolders.vdf") as f:
+            places = re.findall(r'"path"\s+"([^"]+)"', f.read())
+    except OSError:
+        places = []
+    for place in [STEAM, *places]:
+        try:
+            with open(f"{place}/steamapps/appmanifest_{app}.acf") as f:
+                text = f.read()
+        except OSError:
+            continue
+        get = lambda key: (re.findall(rf'"{key}"\s+"([^"]*)"', text) or [""])[0]
+        return get("name"), f"{place}/steamapps/common/{get('installdir')}"
+    return "", ""
+
+
+def refuses(app):
+    """Why this game must not be frozen, or None."""
+    if app is None:
+        return None
+    name, folder = about(app)
+    if name and ONLINE.search(name):
+        return f"Not in {name}. Others would go on without you, and it might throw you out."
+    for at, dirs, files in os.walk(folder) if folder else ():
+        if at[len(folder):].count(os.sep) >= 5:
+            dirs[:] = []
+        if any(GUARD.search(x) for x in dirs + files):
+            return f"Not in {name}. It has a guard against cheating, and that could take a frozen game for a cheat."
+    return None
+
+
+PLUMBER, FACE = "org.shadowblip.InputPlumber", "org.shadowblip.Input.CompositeDevice"
+PRESS = re.compile(r"\('ui_(?!l2|r2|left|right|up|down|touch|volume)\w+', (?:1|0\.[5-9])")       # no sticks and triggers: those move when it is put down
+KEY = struct.Struct("llHHi")
+
+
+def bus(*a):
+    try:
+        r = subprocess.run(["busctl", "--system", "--json=short", "--timeout=2", *a], capture_output=True, text=True, timeout=4)
+        return json.loads(r.stdout)["data"] if r.returncode == 0 and r.stdout.strip() else True if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError):
+        return None
+
+
+class Pad:
+    """The Go's controller: held back while the game is frozen, but every press of a button still arrives here."""
+    def __init__(self):
+        self.path = self.mode = self.ears = None
+        self.others = []
+        paths = [p for p in bus("call", PLUMBER, "/org/shadowblip/InputPlumber", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects") or [{}]][0]
+        for p in sorted(p for p, faces in paths.items() if FACE in faces):
+            if self.path is None or "Legion" in str(bus("get-property", PLUMBER, p, FACE, "Name")):
+                self.path = p
+        if self.path:
+            self.mode = bus("get-property", PLUMBER, self.path, FACE, "InterceptMode")
+            at = bus("get-property", PLUMBER, self.path, FACE, "DbusDevices")
+            if at and self.mode is not None:
+                self.ears = subprocess.Popen(["gdbus", "monitor", "--system", "--dest", PLUMBER, "--object-path", at[0]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                os.set_blocking(self.ears.stdout.fileno(), False)
+
+    def hold(self):
+        # Without the ears nobody would hear the press that ends it.
+        return bool(self.ears) and bus("set-property", PLUMBER, self.path, FACE, "InterceptMode", "u", "2") is not None
+
+    def listen(self):
+        """Controllers the service doesn't look after, such as one over Bluetooth."""
+        for e in os.listdir("/sys/class/input"):
+            try:
+                with open(f"/sys/class/input/{e}/device/capabilities/key") as f:
+                    words = [int(x, 16) for x in f.read().split()][::-1]
+                if e.startswith("event") and len(words) > 4 and words[4] >> 48 & 1:         # it has an A button (304)
+                    self.others.append(os.open(f"/dev/input/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC))
+            except (OSError, ValueError):
+                pass
+
+    def files(self):
+        return self.others + ([self.ears.stdout.fileno()] if self.ears else [])
+
+    def pressed(self, ready):
+        hit = False
+        for fd in ready:
+            try:
+                data = os.read(fd, 4096 // KEY.size * KEY.size)
+            except BlockingIOError:
+                continue
+            except OSError:
+                data = b""
+            if self.ears and fd == self.ears.stdout.fileno():
+                if not data:
+                    self.ears = None
+                hit = hit or bool(PRESS.search(data.decode(errors="replace")))
+            elif not data:                              # unplugged
+                self.others.remove(fd)
+                os.close(fd)
+            else:
+                hit = hit or any(kind == 1 and value == 1 and code not in (312, 313) for *_, kind, code, value in KEY.iter_unpack(data[:len(data) // KEY.size * KEY.size]))
+        return hit
+
+    def close(self):
+        if self.ears:
+            self.ears.kill()
+
+
+def send(what, programs):
+    for pid, born in programs:
+        s = stat(pid)
+        if s and s[2] == born:
+            try:
+                os.kill(pid, what)
+            except OSError:
+                pass
+
+
+def thaw():
+    """Whatever is written down as frozen runs again."""
+    try:
+        with open(SAVED) as f:
+            was = json.load(f)
+    except (OSError, ValueError):
+        return False
+    send(signal.SIGCONT, was["programs"])
+    if was["pad"]:
+        bus("set-property", PLUMBER, was["pad"][0], FACE, "InterceptMode", "u", str(was["pad"][1]))
+    os.remove(SAVED)
+    return True
+
+
+def note(programs, pad):
+    """Written down before it happens."""
+    os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+    with open(SAVED + ".new", "w") as f:
+        json.dump({"programs": programs, "pad": pad}, f)
+    os.replace(SAVED + ".new", SAVED)
+
+
+def freeze(first, pad=None):
+    """Stops everything, and looks again for what was started meanwhile."""
+    done = []
+    for _ in range(4):
+        new = [[p, s[2]] for p in family(first) if (s := stat(p)) and [p, s[2]] not in done]
+        if not new:
+            break
+        done += new
+        note(done, pad)
+        send(signal.SIGSTOP, new)
+        time.sleep(0.02)
+    return done
+
+
+def leaving(programs):
+    """Somebody closes the game, or it is gone. A stopped program can't follow that, so it must run again."""
+    alive = False
+    for pid, born in programs:
+        s = stat(pid)
+        if not s or s[2] != born:
+            continue
+        alive = True
+        try:
+            with open(f"/proc/{pid}/status") as f:
+                text = f.read()
+        except OSError:
+            continue
+        waiting = 0
+        for line in re.findall(r"^(?:Sig|Shd)Pnd:\s*(\w+)", text, re.M):
+            waiting |= int(line, 16)
+        if waiting & (1 << signal.SIGTERM - 1 | 1 << signal.SIGINT - 1 | 1 << signal.SIGHUP - 1 | 1 << signal.SIGQUIT - 1):
+            return True
+    return not alive
+
+
+def main():
+    thaw()
+    found = running()
+    if not found:
+        return tell(say="Open a game first.")
+    why = refuses(found[1])
+    if why:
+        return tell(say=why)
+    stop = []
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda *_: stop.append(1))
+    pad = Pad()
+    was = [pad.path, pad.mode] if pad.ears else None
+    try:
+        note([], was)
+        pad.hold()
+        programs = freeze(found[0], was)
+        if not programs:
+            return tell(say="I couldn't get hold of the game.")
+        tell(state="frozen")
+        time.sleep(0.4)                                 # the press that led here doesn't end it
+        pad.listen()
+        pad.pressed(select.select(pad.files(), [], [], 0)[0])
+        while not stop and not leaving(programs):
+            ready = select.select([sys.stdin, *pad.files()], [], [], 0.5)[0]
+            if sys.stdin in ready:
+                break
+            if pad.pressed(ready):
+                tell(state="pressed")
+    finally:
+        thaw()
+        pad.close()
+        tell(state="off")
+
+
+if __name__ == "__main__":
+    thaw() if sys.argv[1:] == ["--thaw"] else main()

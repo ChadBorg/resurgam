@@ -27,6 +27,7 @@ python3 -I tests/possess-moves.py || wrong "Possession"
 tools/nab-cool --check >/dev/null || wrong "cool tune's decisions"
 tools/nab-fast --check >/dev/null || wrong "full speed's decisions"
 python3 -I tests/sharp.py || wrong "the sharper picture"
+python3 -I tests/freeze.py || wrong "holding the game still"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."
 exit "${bad}"

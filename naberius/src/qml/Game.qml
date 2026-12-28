@@ -19,7 +19,17 @@ Window {
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft
     LayerShell.Window.exclusionZone: -1
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-    width: Math.round(sw * .36 + 47 * dot + 3 * pad); height: Math.round(sh * .46)
+    readonly property int little: Math.round(sw * .36 + 47 * dot + 3 * pad)
+    readonly property int above: Math.round(sh * .2)
+    readonly property bool vast: frozen || ice.cover > .001     // the game stands still, and he covers all of it
+    property bool wide: false
+    property bool moving: false                 // the window has just changed its size, and is not yet where it belongs
+    onVastChanged: if (vast) wide = true; else if (!leaving) wide = false
+    onVisibleChanged: if (!visible && !vast) wide = false
+    Timer { id: arrive; interval: 130; onTriggered: win.moving = false }
+    width: wide ? sw : little; height: wide ? sh : Math.round(sh * .46)
+    onWideChanged: { settle(); if (visible) { moving = true; arrive.restart(); } }
+    function settle() { host.moveTo(win, wide ? 0 : sw - little, wide ? 0 : above); }
     visible: false; color: "transparent"; title: "Naberius"
     flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
 
@@ -33,10 +43,13 @@ Window {
     property string mode: ""                    // forming, listening, thinking, talking, holding
     property bool pretend: false
     readonly property bool held: !desktop && (orders.possessed || pretend)          // he has the controller: he stays, and his eyes burn
-    readonly property bool stays: held || (!desktop && orders.watching)             // or you are showing him something: he stays too, wide awake
+    property bool pretendIce: false
+    readonly property bool frozen: !desktop && (orders.frozen || pretendIce)        // the game stands still
+    readonly property bool stays: held || frozen || (!desktop && orders.watching)   // or you are showing him something: he stays too, wide awake
     property bool asking: false                 // he listens right after this question
     property bool lasting: false                // what he said stays until somebody is there again
     property bool handedBack: false             // you just took it back, and his last words about it are on their way
+    onFrozenChanged: if (!frozen && !stays && !brain.busy && !voice.listening) leave()
     onStaysChanged: {
         handedBack = !stays;
         if (stays) { if (mode === "") { cut(); emblem.form = 1; appear(); mode = "holding"; } } else if (mode === "holding") settled.restart();
@@ -52,8 +65,8 @@ Window {
     property real still: 0                      // how long nothing has changed
     property real since: 0                      // how long he has been there
 
-    Component.onCompleted: { host.choose(win); if (host.demo && !desktop) (host.armsTest === "possess" ? possessScript : host.armsTest !== "" ? armsScript : script).start(); }
-    function appear() { leaving = false; if (!visible) { host.moveTo(win, sw - width, Math.round(sh * .2)); visible = true; } }
+    Component.onCompleted: { host.choose(win); if (host.demo && !desktop) (host.armsTest === "possess" ? possessScript : host.armsTest === "freeze" ? freezeScript : host.armsTest !== "" ? armsScript : script).start(); }
+    function appear() { leaving = false; if (!visible) { settle(); visible = true; } }
     function leave() { if (visible && !leaving) { leaving = true; mode = ""; } }
     function summon() { if (desktop && !on) { on = true; host.rehome(win); } hear(); }          // three quick presses: no entrance, he is there and listens
     function gone() { if (!desktop || !on) return; on = false; left(); }
@@ -91,9 +104,15 @@ Window {
     }
     FrameAnimation { running: win.staging && win.visible; onTriggered: win.step(host.even(frameTime, win)) }
 
+    Still {
+        id: ice
+        anchors.fill: parent; on: win.frozen && !win.moving
+        onOver: if (win.pretendIce) win.pretendIce = false; else orders.thaw()
+    }
+    Connections { target: orders; enabled: !win.desktop; function onNudged() { ice.pressed(); } }
     Item {
         id: all
-        anchors.fill: parent
+        width: win.little; height: Math.round(win.sh * .46); x: win.width - width; y: win.wide ? win.above : 0; visible: !win.moving
         opacity: win.leaving || win.aside ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 220 } }
         onOpacityChanged: if (opacity === 0 && win.leaving) { win.visible = false; win.leaving = false; win.staging = false; win.says = win.code = ""; if (win.later !== "") win.speakUp(win.later); else win.gone(); }
@@ -106,7 +125,7 @@ Window {
         }
         Item {
             id: stage
-            readonly property real midX: win.width - 20.5 * bat.cell; readonly property real midY: 17 * bat.cell
+            readonly property real midX: all.width - 20.5 * bat.cell; readonly property real midY: 17 * bat.cell
             anchors.fill: parent; visible: win.staging; opacity: Math.min(1, win.since / .22)
             BatView { id: body; flyer: bat; width: 41 * bat.cell; height: 30 * bat.cell; x: bat.px - width / 2; y: bat.py - height / 2; layer.enabled: true; layer.samples: 4 }
             BatView { spell: true; sparks: true; flyer: bat; x: body.x; y: body.y; width: body.width; height: body.height }
@@ -237,6 +256,15 @@ Window {
         PauseAnimation { duration: 12000 }
         ScriptAction { script: { win.pretend = false; win.speakUp("You have it back."); } }
         PauseAnimation { duration: 9000 }
+        ScriptAction { script: Qt.quit() }
+    }
+    SequentialAnimation {                       // the game stands still, for testing
+        id: freezeScript
+        PauseAnimation { duration: 1000 }
+        ScriptAction { script: { emblem.form = 1; win.appear(); win.tell("Time stands still."); win.pretendIce = true; } }
+        PauseAnimation { duration: 9000 }
+        ScriptAction { script: ice.pressed() }
+        PauseAnimation { duration: 5000 }
         ScriptAction { script: Qt.quit() }
     }
     SequentialAnimation {                       // a pretend answer, for testing

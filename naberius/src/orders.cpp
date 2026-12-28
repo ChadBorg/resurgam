@@ -15,7 +15,7 @@ QString Orders::tool(const char *name) { const QString c = Cool::program(); retu
 
 Orders::Orders(Cool *c, Cool *f, Lights *l, QObject *parent) : QObject(parent), cool(c), fast(f), lights(l) {
     for (Cool *x : {cool, fast}) if (x) connect(x, &Cool::said, this, &Orders::said);
-    for (QProcess *p : {&spirit, &learner}) p->setProcessChannelMode(QProcess::ForwardedErrorChannel);         // what goes wrong there belongs into the journal
+    for (QProcess *p : {&spirit, &learner, &ice}) p->setProcessChannelMode(QProcess::ForwardedErrorChannel);         // what goes wrong there belongs into the journal
     connect(&players, &QProcess::readyReadStandardOutput, this, [this] { read(players); });
     connect(&players, &QProcess::finished, this, [this] { read(players); playing = false; emit changed(); });
     connect(&spirit, &QProcess::readyReadStandardOutput, this, [this] { read(spirit); });
@@ -28,6 +28,11 @@ Orders::Orders(Cool *c, Cool *f, Lights *l, QObject *parent) : QObject(parent), 
         read(learner); const bool lost = watches || ((code || how != QProcess::NormalExit) && !wondered.isValid()); watches = false; emit changed();
         if (lost) emit said(QStringLiteral("I lost sight of it. Say \"watch me\" to try again."));
     });
+    connect(&ice, &QProcess::readyReadStandardOutput, this, [this] { read(ice); });
+    connect(&ice, &QProcess::finished, this, [this](int code, QProcess::ExitStatus how) {
+        read(ice); if (still || code || how != QProcess::NormalExit) QProcess::startDetached(tool("nab-freeze"), {"--thaw"});       // whatever happened to it, the game and the controller must come back
+        still = false; emit changed();
+    });
     connect(&clipper, &QProcess::finished, this, [this] {
         const QJsonObject o = QJsonDocument::fromJson(clipper.readAllStandardOutput()).object(); const QString say = o["say"].toString();
         if (toPhone && o["path"].isString()) { phone("on"); return; }
@@ -39,9 +44,12 @@ Orders::Orders(Cool *c, Cool *f, Lights *l, QObject *parent) : QObject(parent), 
         else emit instead(why.isEmpty() || why.size() > 120 ? QStringLiteral("I couldn't open the page for your phone.") : why, QString());
         toPhone = false;
     });
-    if (QFileInfo::exists(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/controller-before")) QProcess::startDetached(tool("nab-two"), {"--put-back"});       // it was cut off last time
+    const QString left = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/";     // cut off last time
+    if (QFileInfo::exists(left + "controller-before")) QProcess::startDetached(tool("nab-two"), {"--put-back"});
+    if (QFileInfo::exists(left + "frozen")) QProcess::startDetached(tool("nab-freeze"), {"--thaw"});
 }
-Orders::~Orders() { learner.disconnect(this); if (learner.state() != QProcess::NotRunning) { learner.terminate(); learner.waitForFinished(2000); } spirit.disconnect(this); if (spirit.state() != QProcess::NotRunning) { spirit.terminate(); if (!spirit.waitForFinished(4000)) { spirit.kill(); QProcess::execute(tool("nab-possess"), {"release"}); } }
+Orders::~Orders() { ice.disconnect(this); if (ice.state() != QProcess::NotRunning) { ice.closeWriteChannel(); if (!ice.waitForFinished(3000)) { ice.kill(); QProcess::execute(tool("nab-freeze"), {"--thaw"}); } }
+    learner.disconnect(this); if (learner.state() != QProcess::NotRunning) { learner.terminate(); learner.waitForFinished(2000); } spirit.disconnect(this); if (spirit.state() != QProcess::NotRunning) { spirit.terminate(); if (!spirit.waitForFinished(4000)) { spirit.kill(); QProcess::execute(tool("nab-possess"), {"release"}); } }
     players.disconnect(this); if (isTwo()) { players.closeWriteChannel(); if (!players.waitForFinished(9000)) players.terminate(), players.waitForFinished(2000); } }
 
 // How long a clip should be, from "thirty seconds" or "the last two minutes".
@@ -74,9 +82,18 @@ static QString shown(const QString &words) {
     if (words.split(' ', Qt::SkipEmptyParts).size() > 40 || other.match(words).hasMatch()) return {};
     return watch.match(words).hasMatch() ? QStringLiteral("show on") : again.match(words).hasMatch() ? QStringLiteral("show again") : QString();
 }
+// "Hold on": the whole game stands still. Only when nothing else was said, so "hold on, where do I go" is still a question.
+static QString stands(const QString &words) {
+    static const auto i = QRegularExpression::CaseInsensitiveOption;
+    static const QRegularExpression
+        stop(PLEASE R"((?:hold (?:on|up|it|everything)|hang on|freeze|(?:freeze|pause|stop|halt) (?:it|this|that|time|everything|the (?:game|world|cutscene|cut scene|scene|movie|video)|this (?:game|cutscene|cut scene|scene))|pause|time ?out|wait|(?:give me|wait|hold on|hang on)(?: for)? (?:a|one|1|two|2|five|5) (?:second|seconds|sec|moment|minute|minutes)|one (?:second|moment|minute)|be right back|brb|i'll be right back)(?: (?:for (?:a|one) (?:second|sec|moment|minute)|a (?:second|sec|moment|minute)|right there|now|please|naberius))*\W*$)", i),
+        go(PLEASE R"((?:go on|carry on|continue|resume|unfreeze|unpause|un pause|keep going|let it (?:go|run)|time in|i'm back|im back|i am back|(?:continue|resume|unfreeze|unpause) (?:it|time|everything|the (?:game|world|cutscene)))(?: (?:now|please|naberius))*\W*$)", i);
+    return stop.match(words).hasMatch() ? QStringLiteral("freeze on") : go.match(words).hasMatch() ? QStringLiteral("freeze off") : QString();
+}
 QString Orders::meant(const QString &words) {
     static const auto i = QRegularExpression::CaseInsensitiveOption;
     if (const QString s = shown(words); !s.isEmpty()) return s;
+    if (const QString s = stands(words); !s.isEmpty()) return s;
     static const QRegularExpression back(R"(\b(stop|end|quit|no more) (the )?possess|\b(let go of|give (me )?back|give me|hand (me )?back) (the |my )?(controller|controls?)\b)", i);
     if (back.match(words).hasMatch()) return QStringLiteral("possess off");
     if (handsOver(words)) return QStringLiteral("possess on");
@@ -133,6 +150,7 @@ QString Orders::heard(const QString &words) {
     if (m.isEmpty()) return play(words);
     if (m.size() != 2) return {};
     if ((m[0] == "cool" || m[0] == "fast") && !cool) return {};         // on the desktop Claude answers that
+    if (m[0] == "freeze" && (!cool || (m[1] == "off" && !still))) return {};        // nothing stands still, so "go on" was about something else
     if (m[0] == "possess" && m[1] == "on") return possess(words);
     if (m[0] == "show" && m[1] == "again") return repeat(words);
     return ask(m[0], m[1]);
@@ -160,6 +178,7 @@ QString Orders::ask(const QString &job, const QString &what) {
     if (job == "clip") return clip(what);
     if (job == "phone") return phone(what);
     if (job == "battery") return battery(what);
+    if (job == "freeze") return freeze(what);
     if (job == "possess") {
         if (what == "status") return holding ? QStringLiteral("I have the controller.") : QStringLiteral("You have the controller.");
         if (what != "off") return possess(what == "on" ? QString() : what);
@@ -171,7 +190,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         if (!watches) return QStringLiteral("I'm not watching."); enough(); return QStringLiteral("One moment.");
     }
     if (job == "smooth" || job == "sharp") { QProcess p; p.start(tool(job == "sharp" ? "nab-sharp" : "nab-smooth"), {what}); p.waitForFinished(6000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
-    if (job != "two") return QStringLiteral("cool, fast, two, lights, box, clip, phone, battery, show or possess");
+    if (job != "two") return QStringLiteral("cool, fast, two, lights, box, clip, phone, battery, show, freeze or possess");
     if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
     if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }
     if (what != "on") return QStringLiteral("on, off or status");
@@ -212,6 +231,19 @@ QString Orders::watch() {
     if (!learner.waitForStarted(2000)) return QStringLiteral("That didn't work. Ask me on the desktop to look into it.");
     return QStringLiteral("Go on, I'm watching. Press Y1 three times when you're done.");
 }
+QString Orders::freeze(const QString &what) {
+    if (what == "status") return still ? QStringLiteral("Time stands still.") : QStringLiteral("Everything runs.");
+    if (what == "off") { if (!still) return QStringLiteral("Everything runs already."); emit nudged(); return QStringLiteral("Get ready."); }
+    if (what != "on") return QStringLiteral("on, off or status");
+    if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
+    if (ice.state() != QProcess::NotRunning) return QStringLiteral("Time stands still already.");
+    if (Hold::playing().isEmpty()) return QStringLiteral("Open a game first.");
+    if (isTwo()) return QStringLiteral("I can't hold two controllers at once. Say \"one player\" first.");
+    if (holding || watches) return QStringLiteral("Not while I have my eyes on the controller.");
+    ice.start(tool("nab-freeze"), QStringList());
+    if (!ice.waitForStarted(2000)) return QStringLiteral("That didn't work. Ask me on the desktop to look into it.");
+    return QStringLiteral("Time stands still.");
+}
 QString Orders::repeat(const QString &words) {
     if (!cool) return QStringLiteral("I can only do that in Game Mode, with a game open.");
     if (spirit.state() != QProcess::NotRunning) return QStringLiteral("I already have it.");
@@ -251,7 +283,8 @@ QString Orders::box(const QString &what) {
 void Orders::read(QProcess &from) {
     while (from.canReadLine()) {
         const QJsonObject o = QJsonDocument::fromJson(from.readLine()).object();
-        if (const QString s = o["state"].toString(); !s.isEmpty()) { (&from == &spirit ? holding : &from == &learner ? watches : playing) = s == "on" || s == "watching"; emit changed(); }
+        if (&from == &ice && o["state"] == "pressed") { emit nudged(); continue; }
+        if (const QString s = o["state"].toString(); !s.isEmpty()) { (&from == &spirit ? holding : &from == &learner ? watches : &from == &ice ? still : playing) = s == "on" || s == "watching" || s == "frozen"; emit changed(); }
         if (!o.contains("say")) continue;
         const QString say = o["say"].toString();
         if (o["listen"].toBool()) { wondered.start(); emit asks(say); } else if (o["stay"].toBool()) emit reports(say); else emit said(say);

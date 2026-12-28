@@ -15,6 +15,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | - | - |
 | Anything about the game on the screen | He looks at it and answers, without spoilers |
 | "Clip that", "clip the last thirty seconds" | Saves it as a video |
+| "Hold on", "freeze" | The game stands still, even in a cutscene. Nothing you press reaches it. Any button counts you back in: 3, 2, 1. Not for online games |
 | "Send that to my phone" | Shows a code that opens your clips on the phone |
 | "Take over", "beat this boss for me" | He plays until you touch the controller. Single-player games only |
 | "Watch me", then do something once and call him | He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |

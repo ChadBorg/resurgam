@@ -157,3 +157,25 @@ show again|do it like I showed you
 |how many times do I have to do this
 |what happens if I do that again
 possess on|do this fight for me again
+freeze on|hold on
+freeze on|Hold on!
+freeze on|Naberius, hold on a second
+freeze on|freeze
+freeze on|freeze the game please
+freeze on|pause everything
+freeze on|pause the cutscene
+freeze on|wait a minute
+freeze on|give me a second
+freeze on|be right back
+freeze off|go on
+freeze off|continue
+freeze off|I'm back
+freeze off|unfreeze the game
+|hold on, where do I have to go
+|how do I freeze enemies
+|my game froze
+|the game keeps freezing
+|wait for me at the bridge
+|what is the freeze grenade good for
+|continue the story of this game for me
+|pause music

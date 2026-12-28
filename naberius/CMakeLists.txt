@@ -10,7 +10,7 @@ qt_add_executable(naberius src/main.cpp src/brain.cpp src/voice.cpp src/hold.cpp
 foreach(f Main Bubble Game Shape Code)
     set_source_files_properties(src/qml/${f}.qml PROPERTIES QT_RESOURCE_ALIAS ${f}.qml)
 endforeach()
-qt_add_qml_module(naberius URI Naberius SOURCES src/bat.h src/bat.cpp QML_FILES src/qml/Main.qml src/qml/Bubble.qml src/qml/Game.qml src/qml/Shape.qml src/qml/Code.qml)
+qt_add_qml_module(naberius URI Naberius SOURCES src/bat.h src/bat.cpp QML_FILES src/qml/Main.qml src/qml/Bubble.qml src/qml/Game.qml src/qml/Shape.qml src/qml/Code.qml src/qml/Still.qml)
 target_include_directories(naberius PRIVATE src)
 target_link_libraries(naberius PRIVATE Qt6::Quick Qt6::DBus LayerShellQt::Interface KF6::GlobalAccel)
 add_library(nabeye SHARED src/eye.cpp)
