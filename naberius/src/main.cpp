@@ -3,6 +3,7 @@
 #include "bat.h"
 #include "hold.h"
 #include "arms.h"
+#include "offline.h"
 #include "orders.h"
 #include "brain.h"
 #include "voice.h"
@@ -22,6 +23,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QTcpServer>
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
@@ -119,6 +121,18 @@ static int checkRules(bool mending) {
     return 0;
 }
 
+// Whether a picture in an answer would be fetched: first the way Qt does it by itself, then in his windows.
+static int checkOffline(int argc, char **argv) {
+    qputenv("QT_QPA_PLATFORM", "offscreen"); QGuiApplication app(argc, argv);
+    for (const bool his : {false, true}) {
+        QTcpServer web; web.listen(QHostAddress::LocalHost); QQmlEngine engine; if (his) Offline::keep(engine);
+        QQmlComponent text(&engine); text.setData(QString("import QtQuick\nText { textFormat: Text.MarkdownText; text: \"Done.\\n\\n![a](http://127.0.0.1:%1/words)\" }").arg(web.serverPort()).toUtf8(), QUrl());
+        const std::unique_ptr<QObject> shown(text.create()); web.waitForNewConnection(his ? 700 : 5000);
+        std::printf("%s: %s\n", his ? "his" : "any", !shown ? "nothing shown" : web.hasPendingConnections() ? "fetched" : "stays away");
+    }
+    return 0;
+}
+
 // He is part of every Resurgam, but does nothing until somebody sets him up: he needs Claude, and something to hear with.
 static bool settledIn() { return Brain::there() && !Voice::model().isEmpty(); }
 
@@ -127,6 +141,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-play") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) std::printf("%s\n", qPrintable(Orders::wanted(QString::fromUtf8(b).trimmed()))); return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-orders") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).trimmed(); std::printf("%-14s %s\n", qPrintable(Orders::meant(l)), qPrintable(l)); } return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-rules") return checkRules(argc > 2 && QByteArray(argv[2]) == "mending");
+    if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
     app.setOrganizationName("resurgam"); app.setOrganizationDomain("resurgam.org");
@@ -188,7 +203,7 @@ int main(int argc, char **argv) {
         QObject::connect(&voice, &Voice::heard, &app, [log](const QString &s) { log("heard", s); });
         QObject::connect(&voice, &Voice::nothing, &app, [log] { log("heard", "nothing"); });
     }
-    QQmlApplicationEngine engine;
+    QQmlApplicationEngine engine; Offline::keep(engine);
     engine.rootContext()->setContextProperty("host", &host);
     engine.rootContext()->setContextProperty("brain", &brain);
     engine.rootContext()->setContextProperty("voice", &voice);

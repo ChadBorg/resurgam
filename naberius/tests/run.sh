@@ -16,6 +16,9 @@ for kind in rules mending; do
     diff <(cut -c7- "tests/${kind}.txt" | HOME=/var/home/somebody "${bat}" --check-rules "${kind}") "tests/${kind}.txt" || wrong "the ${kind} changed"
 done
 
+# Nothing in an answer may be fetched from the network
+[[ "$("${bat}" --check-offline | tr '\n' ' ')" == "any: fetched his: stays away " ]] || wrong "a picture in an answer would be fetched"
+
 for f in tools/nab tools/nab-* install.sh build.sh image.sh; do
     case "$(head -n1 "${f}")" in
         *bash*) bash -n "${f}" || wrong "${f}" ;;
