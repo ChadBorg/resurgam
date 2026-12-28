@@ -1,0 +1,52 @@
+# Naberius, the desktop helper
+
+A small bat that lives on the desktop and is Claude Code underneath. Named after the 24th spirit of the Ars Goetia, who teaches arts and sciences and restores what was lost.
+
+**Status (2026-12-27):** runs on this Go from the home folder. Not in the image yet.
+
+## What he asked for
+
+- A blocky bat in the style of the Claude squid: black, red eyes, big ears. Smooth flying, never janky.
+- Called with a shortcut (Meta+N, hold to talk) or a tap. Voice through the Go's own microphone.
+- Runs on Claude Code. Can look at the screen when asked, open things, and fix things.
+- Shows up by himself only when a job is done, when he needs a yes or no, or when the battery is low.
+- Desktop only, never in Game Mode. Right size on both the Go's screen and a TV.
+
+## Fixing mode
+
+He picked the seal lying flat under the bat, like a summoning circle (the other choice was the seal in front of him).
+
+1. `nab cast` starts it. The speech bubble closes, and he hovers over his real seal and chants.
+2. The seal fills with light and he turns white from the feet up. Both follow the progress he reports, and creep forward in between.
+3. If he needs a yes or no, the seal dims and the bubble comes back for the question.
+4. `nab mend` is only for a fix that was checked. The seal rushes into him and he is fully white. If the fix didn't work, the seal falls apart and he goes back to black.
+5. When the bubble closes he fades back to black.
+
+## What he may do
+
+He asked for this on 2026-12-27: "Don't restrict him too much. When it comes to bug fixes, he has full clearance."
+
+- **While fixing** (the spell is running) he looks, edits, runs, installs and tests without asking.
+- **Still asks, even then:** deleting files that aren't his own temporary ones, restarting, admin rights, private folders such as saved passwords, and sending anything out, including to GitHub.
+- **Not fixing:** looking is free, changes ask first, with the exact command shown.
+- Nothing outside the bubble can answer a question for him, so he can't approve himself.
+
+## How it is built
+
+- C++ and Qt Quick with a small see-through window that travels with him. A full-screen one made a 4K TV miss frames.
+- Speech to text runs on the Go with whisper.cpp and the `small.en` model.
+- Measured without screenshots running: about 8.3 ms a frame on the TV at 120 Hz.
+
+## Before it goes in the image
+
+- Decide how to ship the speech model (about 190 MB) and whisper.cpp.
+- Pick a button on the Go that calls him, since there is no keyboard on the handheld.
+
+## Tested on 2026-12-27
+
+- Fixed a broken script and checked that it ran, answering yes: passed.
+- Fixed the boot animation names from entry 11 in his own copy, tested in a throwaway folder, and asked only before sending. Answered no, nothing was sent: passed.
+- Stopped in the middle of a spell: passed.
+- 57 commands and 6 file-writing cases sorted into "free" and "asks": all as expected.
+- That boot animation fix is held back. It makes the links even when no animation is picked, which may blank the normal video (a guess). Needs a real start first.
+- **Not tested:** the real Meta+N keys, dragging him, his menu, the low battery message, and starting by himself with the desktop.
