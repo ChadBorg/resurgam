@@ -1,4 +1,4 @@
-"""Steady beat with a pretend gamescope: that it lets go of the game quickly."""
+"""Steady beat with a pretend gamescope: that it lets go of the game quickly, on every screen it held, and doesn't forget when that fails."""
 import importlib.machinery
 import importlib.util
 import json
@@ -25,6 +25,8 @@ def tool():
 if sys.argv[1:2] == ["hold"]:               # the tool itself, for the pretend game only
     st = tool()
     st.cool.playing = lambda: (7, int(sys.argv[2]))
+    look, quick = st.fast.Go.look, float(sys.argv[3])
+    st.fast.Go.look = lambda self, seconds: look(self, seconds / quick)
     st.main()
     sys.exit()
 
@@ -66,7 +68,7 @@ def talk(s):
             elif (obj, op) == (1, 0):
                 send(struct.unpack("<I", body)[0], 0, struct.pack("<I", 0))
             elif (obj, op) == (4, 6):
-                time.sleep(1 / 48); send(4, 3, struct.pack("<III", struct.unpack("<I", body)[0], 10 ** 9 // 48, 0))
+                time.sleep(1 / 36); send(4, 3, struct.pack("<III", struct.unpack("<I", body)[0], 10 ** 9 // 36, 0))
             elif (obj, op) == (4, 1):
                 frames, flags = struct.unpack("<II", body); put(f"limit-{0 if flags & 1 else 1}", frames)
 
@@ -88,14 +90,27 @@ def expect(what, ok, more=""):
         bad = 1; print(f"WRONG: {what} {more}")
 
 
+NOTE = T + "/state/naberius/steady-before"
+
+
+def start(quick=1):
+    return subprocess.Popen([sys.executable, "-I", __file__, "hold", str(os.getpid()), str(quick)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+
+def until(true, seconds=8):
+    end = time.monotonic() + seconds
+    while not true() and time.monotonic() < end:
+        time.sleep(.05)
+    return true()
+
+
+def limits():
+    return got("limit-0"), got("limit-1")
+
+
 # Stopping in the middle of a look
-put("hz", 60); put("outside", 1)
-p = subprocess.Popen([sys.executable, "-I", __file__, "hold", str(os.getpid())], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-for _ in range(100):
-    if os.path.exists(T + "/state/naberius/steady-before"):
-        break
-    time.sleep(.05)
-time.sleep(.3); began = time.monotonic(); p.stdin.close(); said = p.stdout.read(); p.wait(10)
+put("hz", 60); put("outside", 1); put("limit-0", 0); put("limit-1", 0)
+p = start(); until(lambda: os.path.exists(NOTE)); time.sleep(.3); began = time.monotonic(); p.stdin.close(); said = p.stdout.read(); p.wait(10)
 expect("stopped while it looks: ends at once", time.monotonic() - began < .8, f"after {time.monotonic() - began:.1f} s")
 expect("and says so", json.loads(said.splitlines()[-1]) == {"state": "off"}, said)
 fast = tool().fast
@@ -109,4 +124,21 @@ try:
     fast.scheduler_runs(stop); expect("stopped while the scheduler starts: doesn't wait for it", False)
 except fast.Over:
     pass
+
+# Held on the TV, then the TV is unplugged. The Go's own screen is as fast, so only its name says that it is another one.
+p = start(8); expect("holds the TV", until(lambda: limits() == (0, 30)), limits())
+put("outside", 0); expect("holds the Go's own screen instead, and the TV is free", until(lambda: limits() == (30, 999)), limits())
+p.stdin.close(); p.wait(10); expect("nothing is held at the end", limits() == (60, 999), limits()); expect("and nothing noted", not os.path.exists(NOTE))
+
+# The TV comes back faster than it was: what it had as no limit must not be one now
+put("outside", 1); p = start(8); until(lambda: limits()[1] == 30); p.stdin.close(); p.wait(10); expect("no limit for a TV that gets faster", limits()[1] >= 144, limits())
+
+# gamescope doesn't answer when it should let go: that stays written down until it does, or until that Game Mode is gone
+st = tool(); st.cool.playing = lambda: (7, os.getpid())
+go = st.Go(); go.hold(30); put("broken", "")
+expect("can't let go", st.put_back() is False and os.path.exists(NOTE) and limits()[1] == 30)
+threading.Timer(.7, lambda: os.remove(T + "/broken")).start()
+expect("tries again", st.put_back(5) is True and not os.path.exists(NOTE) and limits()[1] == 999, limits())
+go = st.Go(); go.hold(30); os.rename(T + "/gamescope-0", T + "/before"); open(T + "/gamescope-0", "w").close()
+expect("another Game Mode has no limit", st.put_back() is True and not os.path.exists(NOTE) and limits()[1] == 30, limits())
 sys.exit(bad)

@@ -13,6 +13,7 @@ class Frames:
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], name))
         self.buf, self.control, self.app, self.times = b"", 0, 0, []
+        self.asked, self.done = 4, False                # the last object: 4 is the control below
         self._send(1, 1, struct.pack("<I", 2))          # wl_display.get_registry as object 2
         self._send(1, 0, struct.pack("<I", 3))          # wl_display.sync as object 3
         end = time.monotonic() + 3
@@ -56,12 +57,25 @@ class Frames:
             app, lo, hi = struct.unpack("<III", body)
             if app == self.app:
                 self.times.append((time.monotonic(), (hi << 32 | lo) / 1e6))
+        elif obj == self.asked and op == 0:             # wl_callback.done
+            self.done = True
         elif obj == 1 and op == 0:                      # wl_display.error
             raise OSError("gamescope: " + body[12:].decode(errors="replace"))
 
     def ask(self, app):
         self.app = app
         self._send(self.control, 6, struct.pack("<I", app))
+
+    def limit(self, frames, outside):
+        """The most frames for one screen, the Go's own or one outside, even while the other one shows the picture. Comes back when it is done."""
+        self._send(self.control, 1, struct.pack("<II", frames, 2 if outside else 3))        # set_app_target_refresh_cycle, as gamescope's own command does it
+        self.asked += 1; self.done = False
+        self._send(1, 0, struct.pack("<I", self.asked))     # wl_display.sync
+        end = time.monotonic() + 3
+        while not self.done:
+            if time.monotonic() > end:
+                raise OSError("gamescope doesn't answer")
+            self._read(0.3)
 
     def during(self, app, seconds):
         """The frame times in ms over the next seconds."""

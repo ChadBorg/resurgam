@@ -30,22 +30,23 @@ spec.loader.exec_module(fast)
 cool, Over, tell = fast.cool, fast.Over, fast.tell
 SAVED = os.path.join(os.path.dirname(fast.SAVED), "steady-before")
 LEAST = 30                      # slower than this is never even, only slow
+FREE = 999                      # more than any TV shows
 WORTH = 0.7                     # how much of the frames must stay, or being even costs too much
 TRYING = 85                     # so many seconds full speed compares things, and needs the game to run free
 
 
 def screen():
-    """How often the screen shows a picture, in a second."""
-    r = subprocess.run(["xprop", "-root", "GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK"], capture_output=True, text=True, timeout=5,
+    """How often the screen shows a picture, in a second, and which one it is: the Go's "own", or a TV "outside"."""
+    r = subprocess.run(["xprop", "-root", "GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK", "GAMESCOPE_DISPLAY_IS_EXTERNAL"], capture_output=True, text=True, timeout=5,
                        env=dict(os.environ, DISPLAY=os.environ.get("NABERIUS_X", ":0")))
-    found = re.search(r"= (\d+)", r.stdout)
+    found = re.search(r"FEEDBACK\S* = (\d+)", r.stdout)
     if not found or int(found[1]) < LEAST:
         raise OSError("the screen doesn't tell its speed")
-    return int(found[1])
+    return int(found[1]), "outside" if re.search(r"EXTERNAL\S* = 1", r.stdout) else "own"
 
 
 def hold(frames):
-    """The most frames gamescope lets through. Never 0: gamescope 3.17 then stops every frame of the game."""
+    """The most frames gamescope lets through on the screen that shows the picture. Never 0: gamescope 3.17 then stops every frame of the game."""
     if frames < LEAST:
         raise ValueError(frames)
     r = subprocess.run(["gamescopectl", "debug_set_fps_limit", str(frames)], capture_output=True, text=True, timeout=10)
@@ -59,18 +60,43 @@ def session():
     return f"{s.st_ino} {s.st_ctime_ns}"
 
 
-def put_back():
+def no_limit(hz, where):
+    """The number that lets every frame through. The Go's own screen keeps the speed picked in Steam by it. A TV may run faster later, and its old speed would then be a limit."""
+    return hz if where == "own" else FREE
+
+
+def let_go(seen):
+    """No limit any more on any of these screens. gamescope keeps one for each, also while the other shows the picture."""
+    from frames import Frames
+    hz, where = screen()
+    hold(no_limit(hz, where))
+    for other in seen.keys() - {where}:
+        Frames().limit(seen[other], other == "outside")
+
+
+def put_back(patience=0):
+    """Whether nothing is held any more. As long as it can't be undone it stays written down."""
     try:
         with open(SAVED) as f:
             was = json.load(f)
-        if was["session"] == session():
-            hold(max(was["hz"], screen()))
     except FileNotFoundError:
-        return False
-    except (ValueError, KeyError):                      # nothing readable: the screen's own speed is no limit
-        hold(screen())
-    except OSError:                                     # Game Mode is gone, and the limit with it
-        pass
+        return True
+    except ValueError:                                  # nothing readable: something may be held
+        was = {}
+    end = time.monotonic() + patience
+    while True:
+        try:
+            if was.get("session", now := session()) != now:
+                break
+        except OSError:                                 # Game Mode is gone, and the limit with it
+            break
+        try:
+            let_go(was.get("seen", {}))
+            break
+        except (OSError, subprocess.SubprocessError):
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.5)
     os.remove(SAVED)
     return True
 
@@ -97,17 +123,28 @@ class Go(fast.Go):
         if not found:
             raise Over("no game")
         self.app, self.pid = found
-        self.frames, hz = Frames(), screen()
-        os.makedirs(os.path.dirname(SAVED), exist_ok=True)
-        with open(SAVED + ".new", "w") as f:
-            json.dump({"hz": hz, "session": session()}, f)
-        os.replace(SAVED + ".new", SAVED)
+        self.frames, self.seen, self.now_on = Frames(), {}, None
+        self.screen()
 
-    def hz(self):
-        return screen()
+    def screen(self):
+        """What screen() says. Each one is written down before anything is held on it."""
+        hz, self.now_on = screen()
+        if self.seen.get(self.now_on) != no_limit(hz, self.now_on):
+            self.seen[self.now_on] = no_limit(hz, self.now_on)
+            os.makedirs(os.path.dirname(SAVED), exist_ok=True)
+            with open(SAVED + ".new", "w") as f:
+                json.dump({"seen": self.seen, "session": session()}, f)
+            os.replace(SAVED + ".new", SAVED)
+        return hz, self.now_on
 
     def hold(self, frames):
         hold(frames)
+
+    def free(self):
+        hold(self.seen[self.now_on])
+
+    def let_go(self):
+        let_go(self.seen)
 
     def trying(self):
         """Full speed compares things right now."""
@@ -119,11 +156,15 @@ class Go(fast.Go):
 
 class Beat:
     def __init__(self, go):
-        self.go, self.at, self.hz = go, None, go.hz()
+        self.go, self.at, self.screen = go, None, go.screen()
         self.late, self.gap, self.next, self.told, self.sad = 0, 30, 0, None, 0
 
+    @property
+    def hz(self):
+        return self.screen[0]
+
     def free(self):
-        self.go.hold(self.hz)
+        self.go.free()
         self.at = None
 
     def lock(self, b):
@@ -214,9 +255,9 @@ class Beat:
 
     def run(self):
         while True:
-            if (hz := self.go.hz()) != self.hz:         # another screen
-                self.hz = hz
-                self.free()
+            if (now := self.go.screen()) != self.screen:        # another one, or another speed. The one before may come back, so it isn't left held
+                self.screen, self.at = now, None
+                self.go.let_go()
             if self.go.trying():
                 if self.at:
                     self.free()
@@ -233,10 +274,10 @@ class Pretend:
 
     def __init__(self, hz=120, fps=48, dip=0.06, later=(), end=400, trying=(0, 0)):
         self.rate, self.fps, self.dip, self.later, self.end, self.busy = hz, fps, dip, list(later), end, trying
-        self.t, self.cap, self.moves = 0.0, hz, []
+        self.t, self.where, self.caps, self.moves = 0.0, "outside", {}, []
 
     def now(self): return self.t
-    def hz(self): return self.rate
+    def screen(self): return self.rate, self.where
     def trying(self): return self.busy[0] <= self.t < self.busy[1]
 
     def rest(self, seconds):
@@ -248,13 +289,19 @@ class Pretend:
 
     def hold(self, frames):
         assert frames >= LEAST, "a limit below 30 may stop the game"
-        if frames != self.cap:
+        if frames != self.caps.get(self.where, self.rate):
             self.moves.append((round(self.t), frames))
-        self.cap = frames
+        self.caps[self.where] = frames
+
+    def free(self):
+        self.hold(self.rate)
+
+    def let_go(self):
+        self.caps.clear()
 
     def look(self, seconds):
         self.rest(seconds)
-        cap = self.rate // (self.rate // min(self.cap, self.rate))
+        cap = self.rate // (self.rate // min(self.caps.get(self.where, self.rate), self.rate))
         could = self.fps * (1 + 0.02 * math.sin(self.t / 3))
         slow = could * (1 - self.dip)
         return (min(cap, could), min(cap * 0.99, slow))
@@ -280,6 +327,7 @@ def check():
         ("loads, then runs well", Pretend(hz=60, fps=80, dip=0.4, later=[(9, {"dip": 0.0})], end=100), 60, "already at a steady 60", 0),
         ("still loading", Pretend(fps=4, end=100), 120, "Waiting until you're playing", 0),
         ("another screen", Pretend(later=[(100, {"rate": 60, "fps": 80})]), 60, "steady 60", 12),
+        ("another screen, just as fast", Pretend(hz=60, fps=36, later=[(100, {"where": "own"})]), 30, "Steady at 30", 12),
         ("beside full speed", Pretend(trying=(0, 60)), 40, "Steady at 40", 12),
         ("full speed comes later", Pretend(trying=(100, 185)), 40, "Waiting until full speed", 14),
         ("never above 30", Pretend(fps=26), 120, "too heavy to keep even", 0),
@@ -291,6 +339,8 @@ def check():
         say = [json.loads(x)["say"] for x in text.splitlines() if "say" in json.loads(x)]
         # The last moment may be one of its short tries, so ask what it held for longest at the end.
         held = beat.at or go.rate
+        if beat.at and go.caps.get(go.where) != beat.at:
+            held = f"{beat.at}, he thinks, but nothing holds this screen"
         ok = held == want and word in text and len(go.moves) <= most and len(say) <= 2
         print("ok  " if ok else "BAD ", f"{name}: at {held}, {len(go.moves)} changes;", say)
         if not ok:
@@ -305,7 +355,8 @@ def main():
     if not lock:
         return tell(say="I'm still putting the last one back. Try again in a moment.")
     try:
-        put_back()
+        if not put_back():
+            raise OSError("still held from before")
         go = Go()
     except Over:
         return tell(say="Start a game first, then ask me again.")
@@ -318,7 +369,7 @@ def main():
     except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so the game runs free again.")
     finally:
-        put_back()
+        put_back(2)
         tell(state="off")
 
 
@@ -327,6 +378,6 @@ if __name__ == "__main__":
         check()
     elif sys.argv[1:] == ["--put-back"]:
         if mine := fast.alone(0, SAVED):                # otherwise one is running, and does it itself
-            put_back()
+            put_back(20)
     else:
         main()
