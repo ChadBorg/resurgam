@@ -27,6 +27,7 @@ python3 -I tests/possess-moves.py || wrong "Possession"
 tools/nab-cool --check >/dev/null || wrong "cool tune's decisions"
 tools/nab-fast --check >/dev/null || wrong "full speed's decisions"
 tools/nab-steady --check >/dev/null || wrong "steady beat's decisions"
+python3 -I tests/steady.py || wrong "steady beat beside the pretend Game Mode"
 python3 -I tests/sharp.py || wrong "the sharper picture"
 python3 -I tests/freeze.py || wrong "holding the game still"
 

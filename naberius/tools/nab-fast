@@ -57,9 +57,10 @@ def scheduler(name):
     setting("CpuScheduler1", "CpuScheduler", "s", name)
 
 
-def scheduler_runs():
+def scheduler_runs(check):
     """Steam's switch says yes even when nothing was started, so ask the kernel. Beside a heavy game it takes 13 seconds."""
     for _ in range(100):
+        check()
         try:
             with open("/sys/kernel/sched_ext/state") as f:
                 if f.read().strip() == "enabled":
@@ -154,16 +155,19 @@ class Go(cool.Go):
             boost(on)
         elif what == "scheduler":
             scheduler("lavd" if on else "none")
-            return not on or scheduler_runs()
+            return not on or scheduler_runs(self.check)
         elif what == "clips":
             clip.switch(on)
         return True
 
     def look(self, seconds):
         """Frames per second, and the slowest frames as a rate."""
-        f, asked, end = self.frames, -1, self.now() + seconds
+        f, asked, seen, end = self.frames, -1, 0, self.now() + seconds
         f.times, f.app = [], self.app
-        while self.now() < end:
+        while (t := self.now()) < end:
+            if t >= seen:                               # told to stop, or the game closed: not only after the look
+                seen = t + 0.1
+                self.check()
             if len(f.times) != asked:                   # one answer for each question
                 asked = len(f.times)
                 f.ask(self.app)
