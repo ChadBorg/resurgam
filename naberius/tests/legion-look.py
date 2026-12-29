@@ -1167,7 +1167,7 @@ def fluid():
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
                         if X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]] if Y < y0 + p.high else 0x0F0D12; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
-        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) < 6e6) == bool(tall)); t.send("q"); t.end(); t.close()
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) / max(1, pictures(t)) < 3e4) == bool(tall)); t.send("q"); t.end(); t.close()
 
 
 def other_versions():
