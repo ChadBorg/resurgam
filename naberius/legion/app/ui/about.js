@@ -180,10 +180,10 @@ const TEND = {
     for (const [d, n] of [[1, 3], [7, 7]]) { g.does = d; yield n } me.onSound?.("lit"); s.held = {x: LOW[0] - 2, y: LOW[1] - 2, burns: 2}; yield 4; g.does = 6; Object.assign(s.held, {x: TOP[0] - 3, y: TOP[1], burns: 4, tip: -1}); yield 3; s.held.tip = 0; yield 5; if (called()) return
     s.wicks = {[TALL]: "low"}; me.onSound?.("lit"); yield 6; s.wicks = {[TALL]: "tall"}; yield 3; Object.assign(s.held, {x: 108, y: -92, burns: 2, tip: -2}); yield 3; s.held = null; me.puff(108, -93, {vx: -.1, vy: -.5, g: 0, slow: .99, life: 18, m: M.mist, lift: 1}); yield 4; g.does = 1; g.tip = g.near = 0; yield 3; g.does = 0; yield* waits(26, called)
   }}
-// In front of his chair there's room: he throws it from one hand into the other and has turned round
+// In front of his chair there's room: he throws it from one hand into the other behind his back, and has turned round
 function* tosses(me, each = 1) {
   const {s} = me, g = s.goer, d = g.flip ? 1 : -1, a = g.x + d * beside(g), b = g.x - d * beside(g), y = g.y ?? -FAR; g.staff = null; g.hold = 1
-  for (const [t, up, lean] of [[.2, 9, 14], [.55, 13, -4], [.85, 7, -16]]) { s.waits = {x: Math.round(lerp(a, b, t)), y: y - up, size: Math.round(42 * large(g)) / 50, lean: lean * d}; if (t > .5) { g.flip = d < 0; g.hold = 2 } g.turn = t < .5 ? .12 : .2; yield each }
+  for (const [t, up, lean] of [[.2, 9, 14], [.55, 13, -4], [.85, 7, -16]]) { s.waits = {x: Math.round(lerp(a, b, t)), y: y - up, size: Math.round(42 * large(g)) / 50, lean: lean * d, behind: true}; if (t > .5) { g.flip = d < 0; g.hold = 2 } g.turn = t < .5 ? .12 : .2; yield each }
   s.waits = null; g.hold = undefined; g.staff = {...STILL}; g.turn = .3; me.onSound?.("staff"); dust(me, b, y, 5, 4)
 }
 // Something falls behind him. In the same moment his ears are up, the staff flies over into his other hand, and he stands the other way round. Then it was only a stone
