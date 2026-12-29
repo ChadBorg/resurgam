@@ -530,7 +530,7 @@ class Tube:
     def send(self, *keys):
         for k in keys:
             os.write(self.master, KEYS.get(k, k).encode())
-            self.pump(.09 if k == "esc" else .03)              # Esc and a letter at once would be Alt and that letter
+            self.pump(.09 if k == "esc" else .03)
 
     def click(self, words, times=1, button=0, move=None):
         """On the first place where this stands."""
@@ -625,6 +625,7 @@ def keys(*parts):
 key = lambda *n: [("key", x) for x in n]
 want("keys", keys("a\r\t\x7f\x1b[A\x1b[1;2B\x1bOC\x1b[5~\x1b[Z\x1b[15~\x03 é"), key("a", "enter", "tab", "back", "up", "shift+down", "right", "pgup", "backtab", "f5", "ctrl+c", " ", "é"))
 want("a key in pieces", keys("\x1b", "[", "1", ";2", "A") + keys("\x1b[<0;1", "0;5M"), key("shift+up") + [("mouse", "down", 9, 4, 0)])
+want("Esc and a letter in one go", keys("\x1b1é\x1b\r"), key("esc", "1", "é"))
 want("Esc alone", [keys("\x1b"), keys("\x1b\x1b"), keys("\x1b\x1b[A")], [key("esc"), key("esc", "esc"), key("esc", "up")])
 want("the mouse", keys("\x1b[<0;3;4M\x1b[<32;5;4M\x1b[<0;5;4m\x1b[<64;1;1M\x1b[<65;1;1M\x1b[<2;1;1M"), [("mouse", "down", 2, 3, 0), ("mouse", "drag", 4, 3, 0), ("mouse", "up", 4, 3, 0), ("mouse", "wheel", 0, 0, -1), ("mouse", "wheel", 0, 0, 1), ("mouse", "down", 0, 0, 2)])
 want("pasted, also in pieces", [keys("\x1b[200~quit\nq\x1b[201~x"), keys("\x1b[200~a", "b\x1b[2", "01~"), keys("\x1b[200~never ended")], [[("text", "quit\nq"), ("key", "x")], [("text", "ab")], []])
@@ -663,6 +664,7 @@ want("odd letters", came(*typed("é")) + came(*typed("🏔")) + came(press(0x12,
 want("many at once are pasted, no orders", came(*typed('"C:\\Users\\x\\q c.txt"')), [("text", '"C:\\Users\\x\\q c.txt"')])
 want("a key held down isn't", came(*[press(0x4A, 106)] * 8), key(*["j"] * 8))
 want("keys that come as a sequence", came(*typed("\x1b[A")), key("up"))
+want("the console's answer, on a keyboard where the [ needs Alt", came(*typed("\x1b"), press(0x11), press(0x12), *typed("[?61;4;22c")), [("can", {61, 4, 22})])
 want("the mouse, wherever the window stands", came(mouse(5, 103, 1), mouse(9, 104, 1, 1), mouse(9, 104, 0), mouse(9, 104, 0, 1), mouse(1, 101, 2), mouse(1, 101, 0), mouse(1, 101, 0xFF880000, 4), mouse(1, 101, 0x00780000, 4), mouse(5, 103, 1, 2)),
      [("mouse", "down", 5, 3, 0), ("mouse", "drag", 9, 4, 0), ("mouse", "up", 9, 4, 0), ("mouse", "down", 1, 1, 2), ("mouse", "up", 1, 1, 2), ("mouse", "wheel", 1, 1, 1), ("mouse", "wheel", 1, 1, -1), ("mouse", "down", 5, 3, 0)])
 con.said = ""; w.write("🏔" * 9001 + "\udc80"); want("long writing, never through the middle of a letter", con.said[:9001] == "🏔" * 9001 and "\ufffd" not in con.said and len(con.said) == 9002)

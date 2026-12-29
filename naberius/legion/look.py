@@ -552,8 +552,10 @@ class Keys:
                 self.rest = self.rest[2 + end.end():]
             elif self.rest[1] == "\x1b":
                 self.rest = self.rest[1:]; out.append(("key", "esc"))
+            elif self.rest[1] >= " ":           # Esc and, a blink later, a key. Alt means nothing here
+                self.rest = self.rest[1:]; out.append(("key", "esc"))
             else:
-                self.rest = self.rest[2:]       # Alt and a key
+                self.rest = self.rest[2:]
         return out
 
     def sequence(self, mark, numbers, end):
@@ -798,7 +800,7 @@ class Windows:
         down = [r for r in records if r[0] != 1 or r[4] or r[10] == 0x12 and r[14:16] != b"\0\0"]          # Alt and numbers give their letter when Alt is let go
         out = []
         for n, r in enumerate(down):
-            more = n + 1 < len(down) and down[n + 1][0] == 1 and down[n + 1][14:16] == b"[\0"
+            more = next((d[0] == 1 and d[14:16] == b"[\0" for d in down[n + 1:n + 4] if d[0] != 1 or d[14:16] != b"\0\0"), False)     # on some keyboards the [ comes with Alt and Ctrl
             out += self.keys.feed("\x1b") if r[0] == 1 and r[14:16] == b"\x1b\0" and more else self.record(r)
         out, found = [], out + self.keys.late()
         for typed, some in itertools.groupby(found, lambda e: e[0] == "key" and (len(e[1]) == 1 or e[1] in ("enter", "tab"))):
@@ -1411,8 +1413,8 @@ TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbb
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
 HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asfbfsa|abebeba|.bbbbb.|.bi.ib.|..b.b.."
-LETTER = "ppppppppp|pdpppppdp|ppdlwwdpp|pppwwwppp"            # an old envelope, closed with wax
-BUNDLE = "ddppppkppppdd|ppppppkpppppp|kkkkklwwkkkkk|pppppwwwppppp"      # several, tied with string
+LETTER = "ppppppppppp|pdpppppppdp|ppdpppppdpp|pppdlwwdppp|ppppwwwpppp|ppppppppppp"            # an old envelope, closed with wax
+BUNDLE = "ddpppppkpppppdd|dpppppkkkpppppd|ppppppplppppppp|kkkkkkwwwkkkkkk|ppppppwwwpppppp|pppppppkppppppp"      # several, tied with string
 TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING}
 
 
@@ -1472,6 +1474,23 @@ def flame(t, fire, w=7, h=8):
     return out
 
 
+CHAR = 0x1C0E0A                                    # paper that has just gone black
+
+
+def burnt(rows, part, fire, t):
+    """A letter that the fire has eaten so far: a black edge that goes on burning, and nothing where it has been."""
+    w, h = len(rows[0]), len(rows)
+    out = []
+    for y, row in enumerate(rows):
+        line = []
+        for x, c in enumerate(row):
+            rank = x / w * .3 + (h - 1 - y) / h * .7 + .05 * (math.sin(x * 2.1 + y) + 1)           # from below, a little askew
+            far = rank - (part * 1.3 - .2)
+            line.append(c if c is None or far > .2 else mix(c, fire[0], .45) if far > .13 else CHAR if far > .02 else fire[3 if math.sin(t * 11 + x * 1.9) > .2 else 2] if far > -.12 and part < 1 else None)
+        out.append(line)
+    return out
+
+
 def candle(t, fire=None, high=False):
     """A red wax candle, 5 wide and 11 high. fire: the colours it burns in, nothing: it is out."""
     out = [[None] * 5 for _ in range(4)] + pixels("..k..|.aba.|.abb.|.abb.|cabb.|cabbc|ccbbc", a=0xD1364E, b=0x8E1A2E, c=0x5F1020, k=0x2A1A1A)
@@ -1481,6 +1500,28 @@ def candle(t, fire=None, high=False):
             for x, c in enumerate(row):
                 if c is not None and (high or y != tall - 1 or x == 1):
                     out[5 - tall + y][x + (0 if high else 1)] = c
+    return out
+
+
+def wax(t, part, fire=None):
+    """A thick candle on a ledge, 13 wide and 16 high: it burns while a device is on, and it is as high as its battery."""
+    out = [[None] * 13 for _ in range(16)]
+    high = 3 + round(max(0., min(1., part)) * 6)
+    top = 15 - high
+    for y in range(top, 15):
+        for x, c in zip(range(3, 10), (0x8E1A2E, 0xC22A42, 0xB2243A, 0x9A1E32, 0x7C1828, 0x5F1020, 0x480C18)):
+            out[y][x] = c if fire else mix(BLACK, c, .4)
+    for x, n in ((3, 4), (5, 2), (8, 5)):                                       # what has run down it
+        for y in range(top, min(15, top + n)):
+            out[y][x] = (0xE0485E if y == min(14, top + n - 1) else 0xD1364E) if fire else mix(BLACK, 0xB2243A, .45)
+    for x in range(1, 12):
+        out[15][x] = (0x7C1828 if 2 < x < 10 else 0x480C18) if fire else mix(BLACK, 0x5F1020, .5)
+    out[top - 1][6] = 0x3A2622
+    if fire:
+        for y, row in enumerate(flame(t, fire, 5, 5)):
+            for x, c in enumerate(row):
+                if c is not None and (y < 4 or x == 2):
+                    out[top - 5 + y][4 + x] = c
     return out
 
 
@@ -2719,7 +2760,7 @@ class App(Work):
         self.top_line()
         moving = self.busy() or time.monotonic() - self.over_at < 6
         throne = self.view == "home" and self.has_throne()
-        strip = 0 if throne else 6 if moving and h >= 24 else 5 if moving and h >= 16 or h >= 34 and self.view == "files" else 0
+        strip = 0 if throne else 7 if moving and h >= 28 else 6 if moving and h >= 24 else 5 if moving and h >= 16 or h >= 34 and self.view == "files" else 0
         self.body = 1, h - 3 - strip            # the first row and how many
         {"home": self.throne if throne else self.home, "files": self.files, "look": self.peeking, "book": self.booking, "jobs": self.copying}[self.view]()
         if strip:
@@ -3073,14 +3114,17 @@ class App(Work):
             if talk:
                 s.dots(x + 11, y - 1 if y > top else y, echo((time.monotonic() * .9) % 1, 2))
             y += 5
-        rows = big_ // 2
+        rows, low = big_ // 2, 4 if third < 34 else 3
         for n, head in enumerate(ORDER):
             d, x, on = self.devices.get(head), n * third + (w - 3 * third) // 2, self.pick == n
             state = (d or {}).get("state")
             good = state == "on"
             ink = BONE if good and on else SKIN if good else mix(BLACK, DUST, .55) if d else mix(BLACK, DUST, .3)
-            m = mark(head, big_, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto)
-            wide_ = len(m[0])
+            gives = any(split(j["from"])[0] == head and j["state"] == "going" for j in self.jobs.values())
+            fire = (FIRE[head] if gives else WARM) if good else None
+            real = self.seal(head, rows, good) if self.cell and big_ == 16 and lines_of(head) else None
+            m = None if real else wax((time.monotonic() if self.lively() else 0) + n * 1.7, (100 if (d or {}).get("battery") is None else d["battery"]) / 100, fire) if big_ == 16 else mark(head, big_, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto)
+            wide_ = real.w if real else len(m[0])
             if n < 2:                           # a line engraved between them, and the echo runs along it
                 a, b = x + (third + wide_) // 2 + (9 if third - wide_ >= 14 else 2), x + third + (third - wide_) // 2 - 2
                 self.rule(a, y + rows // 2, b - a)
@@ -3090,22 +3134,24 @@ class App(Work):
                     k = 1 - abs(1 - 2 * gone)
                     at = int((b - a - 1) * (k if n else 1 - k))
                     s.put(a + at, y + rows // 2, "■", COLD)
-            s.dots(x + (third - wide_) // 2, y, m)
             under = y + rows
-            if third - wide_ >= 14 or big_ > 40:        # its candle: lit while it is on, and in its own fire while something leaves it
-                gives = any(split(j["from"])[0] == head and j["state"] == "going" for j in self.jobs.values())
-                s.dots(x + (third + wide_) // 2 + (2 if big_ < 40 else -6 if third - wide_ < 14 else 2), under - 6, candle(time.monotonic() + n * 1.7, (FIRE[head] if gives else WARM) if good else None, gives), (0, top, w, room))
+            if real:
+                s.picture(x + (third - wide_) // 2, y, real.cells, real.paint)
+            else:                               # in blocks a candle each: it burns while the device is on, and in its own fire while something leaves it
+                s.dots(x + (third - wide_) // 2, y, m)
+                if big_ > 40:
+                    s.dots(x + (third + wide_) // 2 + (-6 if third - wide_ < 14 else 2), under - 6, candle(time.monotonic() + n * 1.7, fire, gives), (0, top, w, room))
             label = f" {n + 1}  {CALLED[head]} "
             self.middle(under, label, BONE if good or on else DUST, BOLD | PICK if on else 0, x, third, WINE if on else None)
             if on:
                 l, r = x + 1, x + third - 2
-                for px, py, c in ((l, y - 1, "┌"), (r, y - 1, "┐"), (l, under + 3, "└"), (r, under + 3, "┘")):
+                for px, py, c in ((l, y - 1, "┌"), (r, y - 1, "┐"), (l, y + rows + low, "└"), (r, y + rows + low, "┘")):
                     if py > 0:
                         s.put(px, py, c, BLOOD)
-            for row, (words, colour) in enumerate(self.about(head, d)):
+            for row, (words, colour) in enumerate(self.about(head, d, third < 34)):
                 self.middle(under + 1 + row, words, colour, x=x + 1, w=third - 2)
             self.spot(x, max(1, y - 1), third, rows + 5, lambda b, *_, n=n: self.device(n) if self.pick == n else self.choose(n))
-        y += rows + 4
+        y += rows + (5 if third < 34 else 4)
         words = " 4  Passed through Legion "
         on = self.pick == 3
         if y + 1 < top + room:
@@ -3121,8 +3167,8 @@ class App(Work):
                 s.fill(0, at + n, w, 1, BLACK)
                 self.middle(at + n, line, RED)
 
-    def about(self, head, d):
-        """Two lines under a mark."""
+    def about(self, head, d, narrow=False):
+        """The lines under a mark."""
         if not d:
             return [("" if self.away else "not linked yet" if self.known else "asking ...", DUST)]
         state = d.get("state")
@@ -3131,7 +3177,7 @@ class App(Work):
             power = f"battery {d['battery']} %" if d.get("battery") is not None else ""
             ms = self.echoes.get(head)
             back = f"answers in {max(1, round(ms))} ms" if ms is not None else "listening ..." if time.monotonic() - self.calls.get(head, -99) < 1.1 else ""
-            return [(ON + (" on" if head != self.me else " on, you are here"), COLD), (" · ".join(filter(None, [free, power])), DUST), (back, COLD if ms is not None else DUST)]
+            return [(ON + (" on" if head != self.me else " on, you are here"), COLD)] + [(one, DUST) for one in ((free, power) if narrow and power else (" · ".join(filter(None, [free, power])),))] + [(back, COLD if ms is not None else DUST)]
         if state == "off" and time.monotonic() - self.back_at < 15:
             return [(f"looking for it {MORE}", DUST), ("the mother box has only just started", DUST)]
         said = {"off": "off or asleep", "closed": "closed to looking", "old": "needs an update"}.get(state, state or "")
@@ -3699,20 +3745,16 @@ class App(Work):
         two = 14 if (j.get("size") or 0) >= 4e9 and r - l > 44 else 0            # a heavy one takes two of them
         at, going, now = l + round((r - l - 15 - two) * self.share(j)), state == "going", time.monotonic()
         for n in range(l, r):
-            behind = n < at + 7 + two // 2
+            behind = n < l + round((r - l) * self.share(j))
             s.put(n, y + 1, "─" if behind else DOT if n % 2 else " ", (fire[2] if state in ("going", "done") else LINE) if behind else DUST)
-        if state == "done" and gone < 3.2:          # handed over: it burns, and that's it sent
-            high = 2 * min(rows, 5)
-            s.dots(at + 5, y, flame(now, fire, 9, high if gone < 2.2 else round(high * (3.2 - gone))), place := (0, y, x1 - 1, rows))
-            at -= 11
-        beat = int(now * 9) if going else 1
+        part, place = self.share(j), (0, y, x1 - 1, rows)
         s.fill(at + 3, y + 1, 9, 1, BLACK)
-        place = 0, y, x1 - 1, rows
         for n in range(0, two + 1, 14):
-            s.dots(at + n, y, tiny(beat + n // 14, going and (beat + n // 5) % 6 < 4, {"e": WINE} if state == "waiting" else None), place)
-        if state in BUSY and rows > 4:
+            s.dots(at + n, y, tiny(int(now * 9) + n // 14 if going else 1, going and (int(now * 9) + n // 5) % 6 < 4, {"e": WINE} if state == "waiting" else None), place)
+        if rows > 4 and (state in BUSY or state == "done" and gone < 1.5):
             many = BUNDLE if (j.get("files") or 1) > 1 or is_folder(j) else LETTER
-            s.dots(at + 7 + two // 2 - many.index("|") // 2, y + 3, pixels(many, w=fire[1], l=mix(fire[1], fire[3], .7)), place)
+            paper = pixels(many, w=fire[1], l=mix(fire[1], fire[3], .7))[:2 * rows - 6]
+            s.dots(at + 7 + two // 2 - many.index("|") // 2, y + 3, burnt(paper, 0 if state == "waiting" else 1 if state == "done" else part, fire, now), place)
             for n in (5, 9) if not two else (9, 19):
                 s.dots(at + n, y + 3, [[None], [BODY]], place)          # his claws
         if going:
