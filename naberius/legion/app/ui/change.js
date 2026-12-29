@@ -75,17 +75,17 @@ export function* becomes(me) { return yield* binds(me, yield* wakes(me)) }
 export function* strikes(me, H = Hand(me)) {
   const {s} = me, {left: l, right: r, mid: m} = s, {a} = H, from = {elbow: [...a.elbow], wrist: [...a.wrist]}, how = a.how; a.what = "cramp"; m.look = 0; m.down = 0
   for (let i = 1; i <= 9; i++) { const k = i / 9, q = soft(k); a.how = lerp(how, 2, Math.min(1, k * 1.6)); a.elbow = mixed(from.elbow, [61, -84], q); a.wrist = mixed(from.wrist, [73, -108], q); s.up = i > 4 ? 25 : 24; s.breath = l.br = m.br = r.br = i > 5 ? 2 : i > 2 ? 1 : 0; s.chest = i > 5 ? 1 : 0; m.y = i > 6 ? -2 : 0; l.tip = Math.round(lerp(-2, 8, q)); r.tip = Math.round(lerp(8, 14, q)); s.book.lean = -3; H.put(); s.ring.lit = .5 + .5 * k; yield 1 }
-  a.roll = 6; a.wrist = [71, -110]; H.put(); yield 2; me.onSound?.("wings"); a.elbow = [62, -72]; a.wrist = [82, -86]; a.roll = -74; s.up = 24; s.breath = l.br = m.br = r.br = 1; s.chest = 0; m.y = 0; l.tip = 0; H.put(); yield 1
+  a.roll = 6; a.wrist = [71, -110]; H.put(); yield 2; me.onSound?.("wings"); a.elbow = [62, -72]; a.wrist = [84, -82]; a.roll = 78; s.up = 24; s.breath = l.br = m.br = r.br = 1; s.chest = 0; m.y = 0; l.tip = 0; H.put(); yield 1
   return H
 }
-export const struck = (me, H, d) => { H.a.elbow = [59, -61 + d]; H.a.wrist = [73, -48 + d]; H.a.roll = -188; H.a.how = 2; H.put() }          // d: how far his knees give
+export const struck = (me, H, d) => { H.a.elbow = [59, -61 + d]; H.a.wrist = [73, -48 + d]; H.a.roll = 172; H.a.how = 2; H.put() }          // d: how far his knees give
 // ---- back in his chair: it wants off his finger. n: how long the hand is still
 export function* returns(me) {
   const {s} = me, {left: l, right: r, mid: m, armL: L, staff: f} = s, H = Hand(me), {a} = H, clasps = finer(KEY.clasps), winds = finer(KEY.winds), parts = finer(KEY.parts), stone = [OX, OY]; let t = 0; me.up = true; me.hush?.("left", "right", "mid"); me.stop("stone")
   const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: t++} }, ring = v => { s.ring = {lit: v, crack: 3} }
   // it burns, and pulls the hand off the book and out to the side
   for (const v of [.3, 1, .4]) { ring(v); yield 2 } ring(1); me.onSound?.("splits"); L.loose = 3; Object.assign(l, {look: -1, ear: .6, lid: 0}); m.look = -1; yield 2; L.loose = 4; yield 1
-  for (const [e, w, what, n] of [[[57, -57], [33, -71], "rests", 1], [[59, -59], [44, -68], "swing", 2]]) { set(L, e, w, what, {loose: 4}); yield n } me.onSound?.("cloth")
+  for (const [e, w, what, n] of [[[57, -57], [33, -71], "rests", 1], [[59, -59], [44, -68], "swing", 2]]) { set(L, e, w, what, {loose: 4, roll: 0, how: 0, out: 0}); yield n } me.onSound?.("cloth")
   Object.assign(a, {what: "cramp", how: 0, elbow: [59, -57], wrist: [57, -64], roll: -14}); H.put(); yield 1; for (const [w, how, roll] of [[[65, -61], .5, -6], [[70, -58], 1, 0], [[71, -57], 1.1, 0]]) { Object.assign(a, {wrist: w, how, roll}); H.put(); yield 1 } H.jerk(1.2); Object.assign(l, {jaw: .4, tip: 4}); for (let i = 0; i < 3; i++) { H.put(); yield 1 }
   // the band opens turn by turn, and there it is again
   me.onSound?.("tears"); me.onFeel?.("thud"); s.ring = null; lit(me, 1, .6, 1, .5, .5); a.out = 1; const N = 11; for (let i = 1; i <= N; i++) { const k = i / N; a.how = 1.1 - .2 * k; H.put(); const [x, y] = H.ring, u = x - OX, v = y - OY, q = part(k, [0, .45]), goal = at(parts, H.wrist)
@@ -100,7 +100,7 @@ export function* returns(me) {
   // into its crack. All of it goes on falling, and then it stretches
   me.onSound?.("stone"); me.onFeel?.("thud"); for (let i = 0; i < 12; i++) { const d = me.rand() < .5 ? -1 : 1; me.puff(OX + d * 6 * me.rand(), 5, {vx: d * (.4 + 1.4 * me.rand()), vy: -.3 - me.rand(), g: .03, slow: .9, life: 12 + Math.floor(16 * me.rand()), m: M.bone, lift: -1.6, fade: .16}) }
   const low = {...down, way: down.way.map(([x, y], i) => [x + 5 * Math.sin(Math.PI * i / 16) * (i / 32), y * (1 - .16 * i / 32)])}, stands = foot(KEY.stands, stone), claw = foot(KEY.claw, stone); show(flap(low, -.5, .3), true); yield 1; show(flap(low, -.7, -.4), true); yield 1
-  const back = (elbow => (k => { const way = [[[60, -57], [56, -64], "cramp"], [[59, -59], [44, -68], "swing"], [[57, -57], [32, -71], "rests"], [[55, -55], [23, -69], "rests"], [[55, -54], [20, -65], "rests"], [[55, -54], [20, -64], "rests"]][Math.min(5, k)]; set(L, ...way, {loose: k < 3 ? 4 : k < 5 ? 2 : 0, how: 0}) }))(elbow)
+  const back = (elbow => (k => { const way = [[[60, -57], [56, -64], "cramp"], [[59, -59], [44, -68], "swing"], [[57, -57], [32, -71], "rests"], [[55, -55], [23, -69], "rests"], [[55, -54], [20, -65], "rests"], [[55, -54], [20, -64], "rests"]][Math.min(5, k)]; set(L, ...way, {loose: k < 3 ? 4 : k < 5 ? 2 : 0, how: 0, roll: 0, out: 0}) }))(elbow)
   me.onSound?.("cracks"); for (let i = 1; i <= 9; i++) { const k = i / 9, p = between(low, stands, k, {way: [0, .8], head: [.4, 1], L: [0, .8], Q: [.2, 1], web: [.4, 1], ribs: [.3, .7], heart: [.4, 1]}, over); p.hard = .5 * k; p.crack = 1; show(shivers(p, t, .8), true); if (i % 2) back((i - 1) / 2); if (i === 4) splits(me, OX, -60, 5, .4); yield 1 }
   // the head goes back into the palm, the claw closes round the stone, and what was bone is wood
   back(5); me.onSound?.("closes"); const wide = s.beast.pose, shut = {...claw, hard: 1.02}; Object.assign(l, {jaw: 0, ear: 0}); for (let i = 1; i <= 11; i++) { const k = i / 11, p = between(wide, shut, k, {way: [0, .9], head: [0, .55], big: [0, .55], out: [.1, .6], nod: [0, .5], hole: [.2, .6], ribs: [0, .3], heart: [.05, .6], gem: [.05, .6], web: [0, .7], wing: [0, .8], L: [.2, .9], Q: [.3, 1], F: [.3, 1], B: [.4, 1], lid: [.7, .72], jaw: [.5, .75], bone: [.3, .8], crack: [.4, 1], slips: [0, .8], blow: [.2, 1]}, soft); p.hard = lerp(.5, 1.02, k); show(p, true); lit(me, ...[1, .6, 1, .5, .5].map(v => v * (1 - .5 * k))); if (i === 9) { me.onFeel?.("tap"); me.onSound?.("closed") } yield 1 }

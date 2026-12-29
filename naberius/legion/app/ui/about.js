@@ -191,7 +191,7 @@ function* fetched(me) {
 }
 // Out of the great seal, into the chair. n: how long the dark takes to go down again
 export function* seated(me, seal, n) {
-  const {s} = me; Object.assign(s, {goer: null, shelf: null, waits: null, kept: null, gap: null, column: null, runs: null, hands: null, ring: {lit: 1, crack: 3}, away: 0, poured: 11 / 12, up: 0, stands: null, sag: 2, chest: 0}); lap(s)
+  const {s} = me; Object.assign(s, {goer: null, shelf: null, waits: null, kept: null, gap: null, column: null, runs: null, hands: null, ring: {lit: 1, crack: 3}, away: 0, poured: 11 / 12, up: 0, stands: null, sag: 2, chest: 0}); lap(s); Object.assign(s.armL, {roll: 0, how: 0, out: 0})
   const big = {k: 1.2, heat: 1, inside: true, foot: PLANT}; s.seals = seal === big ? [big] : [seal, big]; for (const k of [8, 5, 2]) { s.poured = k / 12; yield 1 } s.poured = null; s.wind = 3; s.blow = [0, 0]; s.sag = 4; for (let i = 0; i <= n; i++) { s.grown = Math.round(24 * (1 - i / n)) / 24; s.flame = i >> 1 & 3; if (i === 2) s.sag = 2; big.heat = 1 - i / n; seal.heat = Math.max(0, 1 - i / 6); s.pale = lerp(1.6, 1, i / n); s.ring.lit = 1 - .6 * i / n; yield 1 }
   Object.assign(s, {seals: null, grown: 0, pale: 1})
 }

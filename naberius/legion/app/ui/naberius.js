@@ -298,20 +298,29 @@ const PALM = [[-4.4, 3], [-5, -2], [-8.4, -7.6], [-10.6, -13], [-9, -16], [-3.4,
 const WAYS = [[[[8.8, -16], [11.4, -24], [12.6, -30], [13, -36.6]], [[2.8, -18], [3.8, -27.6], [4, -34.6], [3.4, -41.6]], [[-3.4, -17.4], [-5, -26.6], [-6.2, -33], [-8, -39.6]], [[-8.8, -14], [-13, -20.6], [-15.4, -25.6], [-18.6, -31]], [[8, -6], [13.6, -11], [17, -16], [19, -22.6]]],
   [[[8.8, -16], [14, -23], [17, -28.6], [21, -35]], [[2.8, -18], [4.6, -27], [5.6, -33.6], [7.4, -41]], [[-3.4, -17.4], [-6.6, -26], [-8.6, -32], [-11, -39]], [[-8.8, -14], [-14.6, -19.6], [-18.6, -23.4], [-24, -27.4]], [[8, -7], [14.6, -10.6], [19.6, -12.6], [26, -12]]],
   [[[8.8, -15.6], [13.6, -22], [12.8, -27], [8.6, -31.6]], [[2.8, -17.6], [4.4, -26.4], [2.8, -31], [-1.4, -35.4]], [[-3.4, -17], [-6, -25.4], [-9, -29], [-13.6, -31.6]], [[-8.8, -13.6], [-14.4, -18], [-18.4, -19.4], [-23.4, -18.4]], [[8, -7], [14, -12], [16, -17], [13.4, -23]]],
-  [[[8.4, -14], [9.6, -23], [9.4, -23.6], [9, -23]], [[2.8, -16], [3.4, -25.6], [3.2, -26.4], [3, -26]], [[-3, -15.6], [-3, -25], [-3, -25.6], [-3, -25]], [[-8.6, -13], [-9, -21.6], [-9, -22], [-9, -21.6]], [[8.6, -4], [14.4, -9], [14.6, -14.6], [10, -19]]]]
+  [[[8.4, -14], [9.6, -23], [9.4, -23.6], [9, -23]], [[2.8, -16], [3.4, -25.6], [3.2, -26.4], [3, -26]], [[-3, -17], [-3, -25], [-3, -25.6], [-3, -25]], [[-8.6, -13], [-9, -21.6], [-9, -22], [-9, -21.6]], [[8.6, -4], [14.4, -9], [14.6, -14.6], [10, -19]]]]
 const cramped = (how, out = 0) => { const h = Math.max(0, Math.min(3, how + 1)), i = Math.min(2, Math.floor(h)), k = h - i, at = (a, b, k) => a.map((p, n) => p.map((v, m) => v + (b[n][m] - v) * k)); return WAYS[i].map((f, j) => { const w = at(f, WAYS[i + 1][j], k); return j === 2 && out ? at(w, WAYS[0][2], out) : w }) }
 // Where on his hand the ring sits, from his wrist, and how the finger leans there. In the picture his arm is turned over, so x goes to the other side
 const WORN = {rests: [-15.6, 5.4, 180], lie: [6.8, 10.6, 174], hang: [6.8, 11.6, 174], press: [6.8, 10.6, 174], swing: [-7.8, 13, 205]}          // in the other ways he holds that hand
-export function ringAt({wrist: [x, y], what, how = 0, out = 0, roll = 0}) { const w = WORN[what]; if (w) return {x: -Math.round(x) - w[0], y: Math.round(y) + w[1], deg: w[2]}; const [p, r] = cramped(how, out)[2], k = how > 1.5 ? .56 : .5, a = roll * Math.PI / 180, u = p[0] + (r[0] - p[0]) * k, v = p[1] + (r[1] - p[1]) * k; return {x: -Math.round(x) - (u * Math.cos(a) - v * Math.sin(a)), y: Math.round(y) + u * Math.sin(a) + v * Math.cos(a), deg: -Math.atan2(r[0] - p[0], p[1] - r[1]) * 180 / Math.PI - roll} }
+export function ringAt({wrist: [x, y], what, how = 0, out = 0, roll = 0}) { const w = WORN[what]; if (w) return {x: -Math.round(x) - w[0], y: Math.round(y) + w[1], deg: w[2]}; const [p, r] = cramped(how, out)[2], k = how > 1.5 ? .5 : .5, a = roll * Math.PI / 180, u = p[0] + (r[0] - p[0]) * k, v = p[1] + (r[1] - p[1]) * k; return {x: -Math.round(x) - (u * Math.cos(a) - v * Math.sin(a)), y: Math.round(y) + u * Math.sin(a) + v * Math.cos(a), deg: -Math.atan2(r[0] - p[0], p[1] - r[1]) * 180 / Math.PI - roll} }
 function cramps(s, [x, y], how, roll, out, glow) {
-  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out), fist = how > 1.5, bent = Math.max(0, Math.min(1, how))
+  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out), bent = Math.max(0, Math.min(1, how))
+  if (how > 1.5) {          // shut: the back of the hand, the four knuckles, over them the first piece of each finger, bent away from us, and at the side the thumb that lies before them
+    const J = [[8.6, -16.4, -23.6], [2.8, -18, -25.4], [-3, -17.4, -24.6], [-8.6, -14.6, -21]]
+    solid(s, 1, () => {
+      h.plane([[8, -5], [12, -8], [14.4, -13], [13.6, -17.6], [10, -19], [8, -12]], -1); h.plane([[-11, -13], [-11, -20], [-9.6, -21.6], [-6.4, -21.6], [-5.6, -25], [0, -25.4], [1, -26], [5, -26], [6, -24], [11, -23.6], [11.8, -21], [11.4, -13]], 0); h.plane(PALM)
+      h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane([[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
+      for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
+      for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]])
+    }, {gap: 1}); return
+  }
   solid(s, 1, () => {
     if (how <= 1.3) h.finger(F[4], 5, {across: how > -.6 && how < .4})
     h.plane(PALM); h.plane([[-8, -12], [-4, -16], [3, -17], [8, -14.6], [6, -8], [0, -5], [-5, -7]], 2); h.plane([[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
-    for (const [i, f] of F.slice(0, 4).entries()) h.finger(f, i === 3 ? 4 : 5, {claw: !fist, line: fist ? 1.4 : .8})
+    for (const [i, f] of F.slice(0, 4).entries()) h.finger(f, i === 3 ? 4 : 5, {line: .8})
     for (const [a, b] of [[-7, -3.6], [-3, -1.4], [2.6, 1], [7.4, 3.4]]) h.seam([[a + .4, -13.6 - (Math.abs(a) < 4 ? 1.6 : 0)], [b, -6.4]])          // between the sinews on its back
-    for (const [[u, v], [p, q], [c, d]] of F.slice(0, 4)) { h.knuckle(u, v + 1); if (fist) h.knuckle(p, q + 1); else { h.knuckle(p, q); if (bent > .5) h.knuckle(c, d) } }
-    if (how > 1.3) h.finger(F[4], 5, {claw: !fist, line: 1})
+    for (const [[u, v], [p, q], [c, d]] of F.slice(0, 4)) { h.knuckle(u, v + 1); h.knuckle(p, q); if (bent > .5) h.knuckle(c, d) }
+    if (how > 1.3) h.finger(F[4], 5, {line: 1})
   }, {gap: 3})
   if (glow > .3) for (const [f, e, d] of [[F[1], -2.6, 1], [F[3], 2.2, -1], [F[2], 0, 0]]) { const [p, q, r, c] = f, a = d ? p : r, b = d ? q : c; for (let k = d ? .1 : 0; k < (d ? .95 : .7); k += .06) { const u = a[0] + (b[0] - a[0]) * k + (e || .6), v = a[1] + (b[1] - a[1]) * k; h.spot(u, v, M.eye, (glow > .7 ? -1 : -2) - Math.abs(k - .5) * 1.4) } }          // the light of the stone on the fingers beside it, and on the claw of its own
 }
