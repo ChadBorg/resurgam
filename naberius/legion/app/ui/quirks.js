@@ -35,7 +35,7 @@ export function* itch(me, {called = () => false} = {}) {
     // the Marquis has read the same line three times. He looks up, across at the Nose: what is that? Then down, at a foot that is his. The hand has long stopped
     me.hush("mid"); Object.assign(m, {read: 0, look: 1, lid: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 17; m.lid = .4; for (const [d, t] of [[.33, 2], [.66, 4], [1, 6]]) { m.down = d; m.tip = t; yield 2 } yield 2; while (!(s.kick >= .5)) yield 1; me.stop("kick"); s.kick = Math.min(1, s.kick); n.lid = 0; n.look = -1; yield 30
     n.jaw = .2; yield 2; n.jaw = 0; yield 5; for (const v of [.5, .25]) { s.kick = v; yield 5 } s.kick = 0; yield 9; n.tip = 12; yield 2; n.tip = 8; yield 2          // it's put down again, very slowly, without a sound
-    for (let i = UP.length - 2; i >= 0; i--) { hand(me, i); yield i > 3 ? 2 : 3; if (i > 3) { meets(me, i); yield 2 } } n.look = 2; yield 10; for (const t of [4, 2, 0]) { m.tip = t; yield 2 } m.look = -1; m.read = 1; yield 2; me.busy.mid = false; me.run(me.reading(), "mid"); yield 52; n.look = 0; yield 20
+    for (let i = UP.length - 2; i >= 0; i--) { hand(me, i); yield [2, 2, 3, 2, 1, 1, 2][i]; if (i > 3) { meets(me, i); yield [1, 2, 2][i - 4] } } n.look = 2; yield 10; for (const t of [4, 2, 0]) { m.tip = t; yield 2 } m.look = -1; m.read = 1; yield 2; me.busy.mid = false; me.run(me.reading(), "mid"); yield 52; n.look = 0; yield 20
     yield* beat(50); me.stop("mid"); m.lid = 1; yield 18; m.lid = .4          // one more. He shuts his eyes for a moment
   })()
   // called away: the hand back to the chair the way it came, and in between, one after the other, the foot down, a head as always, and the other one
@@ -50,11 +50,11 @@ export function* itch(me, {called = () => false} = {}) {
 }
 // 2. The page. The Nose can't read, but he can turn over. His snout goes under the leaf, and the leaf lies on it; the Marquis growls and doesn't look up; the leaf sinks, and nobody was there. Next line: over it goes
 // The way of his head from where it always is to under the leaf, and what his ear does there
-const INTO = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8], EARS = [0, 0, 0, 0, 0, 0, .33, .66, 1, 1.33], TOSSED = [[9, .3], [10, .55], [10, .72], [10, .88], [2, 0]]
+const INTO = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8], EARS = [0, 0, 0, 0, 0, 0, .33, .33, .66, 1], TOSSED = [[9, .3], [10, .55], [10, .72], [10, .88], [2, 0]]
 const dips = (me, i) => { const n = me.s.right; me.dipped = i; n.dip = INTO[i]; n.ear = EARS[i]; n.lid = i === 1 ? 1 : 0 }
 // The hand that turns it back: over the book to the other side, it takes the leaf along, lets it fall where it belongs, and goes home
 const BACK = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -56], [47, -58], "swing"], [[59, -55], [42, -66], "turn"], [[58, -55], [32, -72], "slide"], [[57, -55], [22, -76], "slide"],
-  [[57, -55], [22, -76], "slide", 0, .88], [[57, -55], [25, -75], "slide", 0, .72], [[58, -55], [22, -73], "pinch", 0, .5], [[58, -54], [31, -65], "pinch", 0, .3], [[58, -54], [34, -64], "pinch", 0, .12], [[58, -54], [34, -65], "pinch", 0, 0],
+  [[57, -55], [22, -76], "slide", 0, .88], [[57, -55], [25, -75], "slide", 0, .72], [[58, -55], [32, -75], "turn", 0, .6], [[58, -55], [22, -73], "pinch", 0, .5], [[58, -54], [31, -65], "pinch", 0, .3], [[58, -54], [34, -64], "pinch", 0, .12], [[58, -54], [34, -65], "pinch", 0, 0],
   [[59, -55], [40, -62], "swing"], [[60, -56], [47, -58], "swing"], [[61, -58], [52, -53], "lie", 1], [[61, -56], [54, -47.6], "lie", 1], [LIE.elbow, LIE.wrist, "lie"]], TAKES = 7
 const backs = (me, i) => { const [e, w, what, wide = 0, leaf] = BACK[i], b = me.s.book; set(me.s.armR, e, w, what, {wide}); if (i === TAKES) b.n--; if (leaf != null) b.turning = leaf; if (leaf === .5) me.onSound?.("page", .8); me.back = i }
 export function* page(me, {called = () => false} = {}) {
@@ -69,15 +69,15 @@ export function* page(me, {called = () => false} = {}) {
     yield* goes([[1, 1], [2, 2], [3, 1], [4, 2], [5, 2], [6, 1], [7, 1], [8, 1], [9, 4]]); for (const [i, k] of [[0, 2], [1, 1], [2, 1], [3, 1], [4, 2]]) { flips(i); yield k } yield* goes([[2, 2], [1, 1]]); dips(me, 0); n.look = -1; n.ear = .66; yield* up([[12, 1], [18, 2], [22, 4]])
     // the Marquis reads on. A whole line, and most of the next
     me.stop("mid"); m.lid = .4; yield* me.line(); m.look = -1; yield 15; m.look = 0; yield 20; m.lid = 1; yield 3; m.lid = .4; yield 13; m.look = -1; yield 12; m.look = 0; yield 9; m.look = -1; yield 16; n.ear = 1; n.look = 1; yield 6
-    for (let i = 1; i < BACK.length; i++) { backs(me, i); yield i < 3 ? P(3) : i === 6 ? 7 : i < TAKES ? 2 : i < 12 ? 3 : i === 12 ? 4 : 2 } me.back = 0          // he turns it back. It hasn't happened
+    for (let i = 1; i < BACK.length; i++) { backs(me, i); yield i < 3 ? P(3) : i === 6 ? 7 : i < TAKES ? 2 : i < 9 ? 3 : i < 11 ? 2 : i < 13 ? 3 : i === 13 ? 4 : 2 } me.back = 0          // he turns it back. It hasn't happened
     n.look = -1; yield 8; Object.assign(m, {read: 0, look: 1, lid: .4}); for (const d of [.66, .33]) { m.down = d; yield 2 } yield 26; n.ear = .66; for (const d of [.66, 1]) { m.down = d; yield 2 } m.read = 1; m.look = -1; yield 2; lines(); yield 46          // one look from the side is enough
     n.look = 1; yield 14; yield* up([[18, 2], [12, 14]]); me.stop("mid"); m.lid = .4; m.jaw = .2; me.onSound?.("breath", 1.6); yield 5; n.look = -1; yield* up([[18, 1], [22, 12]]); m.jaw = 0; yield 2; lines(); yield 40; n.look = 0; n.ear = 0; yield* up([[18, 2], [12, 2], [8, 10]])
   })()
   const ends = function* () {
-    m.jaw = 0; for (;;) { const nose = n.tip !== 8 || n.y !== -1, mid = m.down < 1; if (!me.tossed && !me.dipped && !me.back && !nose && !mid) return
+    m.jaw = 0; for (;;) { if (me.back >= BACK.length - 1) me.back = 0; const nose = n.tip !== 8 || n.y !== -1, mid = m.down < 1; if (!me.tossed && !me.dipped && !me.back && !nose && !mid) return
       if (me.tossed) flips(me.tossed); else if (me.dipped) dips(me, me.dipped - 1)
       else if (me.back && me.back < TAKES) backs(me, me.back - 1)
-      else { const late = me.back; if (late) { backs(me, late + 1); if (me.back === BACK.length - 1) me.back = 0 } if (late && late < 12) { yield 1; continue } if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(6, Math.abs(8 - n.tip)); n.y = -1; n.ear = 0 } else if (mid) m.down = m.down > .6 ? 1 : m.down + .34 } yield 1 }
+      else { const late = me.back; if (late) { backs(me, late + (late === 11 ? 2 : 1)) } if (late && late < 13) { yield 1; continue } if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(6, Math.abs(8 - n.tip)); n.y = -1; n.ear = 0 } else if (mid) m.down = m.down > .6 ? 1 : m.down + .34 } yield 1 }
   }
   try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0}); rests(me) }
 }

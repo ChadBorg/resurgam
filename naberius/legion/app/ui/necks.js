@@ -19,7 +19,9 @@ export function neck({dip = 0, br = 0} = {}) {
   s.group(() => { s.poly(P(HAIR[1]), M.pelt, {flat: true, lift: 0}); for (const q of [[[38, -93, 1], [41, -90, .9], [43.4, -84, .8], [40, -86, .8]], [[40.6, -84, .7], [42.6, -77, .5], [38, -80.4, .6]]]) s.poly(P(q), M.muzzle, {flat: true, lift: 1}) }, M.rim, -.8)
   return s
 }
-export const reached = ({dip = 0, ...o} = {}) => side({...o, tip: DIPS[dip].tip, bare: true})
+// His ear, as long as the others', turned about its root and not pressed together. k: 0 pricked, 1 laid back along the neck by the bend
+const ears = k => { const a = (71 * k - 13) * Math.PI / 180, u = Math.sin(a), v = -Math.cos(a), at = (t, w) => [10 + 27.5 * t * u - w * v, -11 + 27.5 * t * v + w * u]; return [[at(-.2, -6), at(.1, -7.2), at(.4, -6), at(.7, -3.8), at(.94, -2), at(1.02, .4), at(.96, 2.4), at(.6, 4.6), at(.3, 6), at(-.1, 6.4)], [at(.05, -4), at(.4, -3.4), at(.7, -1.4), at(.86, .6), at(.5, 2.6), at(.05, 3.6)]] }
+export const reached = ({dip = 0, ear = 0, ...o} = {}) => side({...o, tip: DIPS[dip].tip, bare: true, ears: ears(ear)})
 // The leaf: how it bends, as [degrees from upright, how many of its 24 pieces]
 export function bend(dip) { const out = []; for (const [deg, n] of DIPS[dip].leaf) for (let i = 0; i < n; i++) out.push(deg * Math.PI / 180); return out.map((v, i) => (v + (out[i - 1] ?? v) + (out[i + 1] ?? v)) / 3) }
 // He looks at us on the way round: the head of the one in the middle, but smaller, with his own fur and shorter ears
