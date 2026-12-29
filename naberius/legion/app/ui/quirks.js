@@ -3,6 +3,7 @@
 import {P} from "./play.js"
 import {set} from "./room-life.js"
 import {CX, GY, LIE} from "./scene.js"
+import {LEANS} from "./necks.js"
 import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
@@ -82,6 +83,31 @@ export function* page(me, {called = () => false} = {}) {
   }
   try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, y: 0}); me.held = false; rests(me) }
 }
+// 8. The shoulder. The Old One nods off, deeper each time, until his head has nowhere to go but the shoulder beside it. The Marquis says nothing. He reads on with his head bent aside, for as long as it takes; and when the other one starts up, his stays bent a moment longer
+// SINKS: where the Old One's head is. The first four from the side, as he always is, then round to the front and over (necks.js)
+const SINKS = [{tip: -10, y: -4, lid: .5}, {tip: -12, y: -4, lid: .5}, {tip: -12, y: -3, lid: 1}, {tip: -14, y: -2, lid: 1}, {dip: LEANS}, {dip: LEANS + 1}, {dip: LEANS + 2}, {dip: LEANS + 3}], TOUCH = 6
+const sinks = (me, i, o = {}) => { Object.assign(me.s.left, {dip: null, x: 5, tip: -14, y: -2, lid: 1, jaw: 0, ear: 0, look: 0}, SINKS[i], o); me.sunk = i }
+export function* shoulder(me, {called = () => false} = {}) {
+  const {s} = me, o = s.left, m = s.mid, n = s.right, lines = () => me.run((function* () { for (;;) yield* me.line() })(), "mid"); while (me.busy.leaf) yield 1; me.hush("left", "right", "mid"); Object.assign(n, HEAD); sinks(me, 0)
+  const goes = function* (list) { for (const [i, k, x] of list) { sinks(me, i, x); yield k } }, bends = function* (list) { for (const [t, x, k] of list) { m.tip = t; m.x = x; yield k } }
+  // he starts up: wide awake, and has been the whole time
+  const starts = function* (from) { yield* goes([...from, [3, 1, {lid: 0}]]); Object.assign(o, {tip: -6, y: -5, ear: -.6}); yield 5; o.ear = 0; o.y = -4; yield 8; sinks(me, 0); yield 1 }
+  const piece = (function* () {
+    lines(); yield 20; yield* goes([[1, 18], [2, 20], [3, 30]]); yield* starts([]); yield 26          // once, as so often
+    yield* goes([[1, 12], [2, 14], [3, 12], [4, 7], [5, 24]]); n.look = -1; yield 10; yield* starts([[4, 2, {lid: .5}]]); yield 34; n.look = 0          // twice, and further
+    yield* goes([[1, 10], [2, 12], [3, 10], [4, 7], [5, 9]]); me.stop("mid"); m.lid = .4; sinks(me, TOUCH); m.tip = 2; yield 3; m.look = 0; n.look = -1; n.ear = .66; yield 26          // and there he lies. The Marquis's eyes have stopped in the middle of the line. He knows. He says nothing
+    yield* bends([[4, 1, 4], [6, 1, 4], [8, 2, 4]]); sinks(me, 7); yield 12; lines(); yield 40; n.ear = 0; yield 20; n.look = 0          // he makes room, and reads on
+    for (let i = 0; i < 5; i++) { sinks(me, 7, {jaw: .2}); yield 30; sinks(me, 7); yield 34; if (i === 2) { n.look = -1; yield 30; n.look = 1; yield 20; n.look = 0 } }
+    yield* starts([[6, 2, {lid: 0}], [5, 1, {lid: 0}], [4, 1, {lid: 0}]]); o.look = 2; yield 14; o.look = 0; yield 20          // was something? Nothing was. Only the other one's head is still where it was, and there's nobody lying there any more
+    me.stop("mid"); m.lid = .4; m.look = -1; yield 12; yield* bends([[6, 2, 4], [4, 1, 4], [2, 1, 4], [0, 0, 6]]); lines(); yield 50
+  })()
+  const ends = function* () {
+    m.lid = .4; for (let k = 0; ; k++) { const mid = m.tip || m.x; if (!me.sunk && !mid && o.tip === -10) return
+      if (me.sunk && (k % 2 === 0 || !mid)) sinks(me, me.sunk === 3 ? 0 : me.sunk > 3 ? me.sunk - 1 : 0); else if (mid) { m.tip = Math.max(0, m.tip - 2); m.x = m.tip > 6 ? 2 : m.tip > 2 ? 1 : 0 } else sinks(me, 0)
+      yield 1 }
+  }
+  try { yield* until(me, piece, called, ends) } finally { sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, tip: 0, x: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
+}
 // 3. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
 // so nothing here stands shorter than four, and it looks the same whether four, twelve or twenty-four pictures are drawn in a second. Nothing is drawn more often for it
 export function* pants(me, who) {
@@ -107,9 +133,9 @@ export function* airs(me, {called = () => false} = {}) {
   try { yield* until(me, piece, called, ends) } finally { set(s.armR, LIE.elbow, LIE.wrist, "lie"); s.lace = me.hot > 1 ? 2 : 0; me.busy.armR = false; me.over = me.n; me.run(me.drumming(), "armR") }
 }
 // As always: each of them goes on with his own
-function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); me.run(me.drumming(), "armR") }
+function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); if (!me.acts.some(a => a.name === "armR" && !a.over)) me.run(me.drumming(), "armR") }
 // Which ones there are. Each is in here once it's finished
-export const QUIRKS = {itch, page}
+export const QUIRKS = {itch, page, shoulder}
 // When one of them has its turn: every one to three minutes, never the same twice in a row, and rather one that hasn't been for long. Not in the first twenty seconds after something was sent, not when he sleeps, is away or on his way (me.up),
 // and none while the Thor is hot: then only the lace, once
 export class Whims {
@@ -125,6 +151,6 @@ export class Whims {
   // called: somebody wants something of him
   *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (name === "airs" ? airs : this.all[name])(l, {called}) } finally { l.quirk = null; this.waits() } }
 }
-export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"),
+export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"), shoulder: (l, o) => l.run(shoulder(l, o), "show"),
   airs: (l, o) => { l.hot = 2; return l.run(airs(l, o), "show") },
   heat: l => l.run((function* () { l.hot = 2; yield 60; yield* airs(l); yield 150; l.hot = 3; yield 330; l.hot = 1 })(), "show")}
