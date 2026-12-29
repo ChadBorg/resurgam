@@ -4487,7 +4487,7 @@ def dye(text, ink, bold=False):
 def place_of(look, words, goal=False):
     """What somebody typed: "go:/Downloads", "pc", "Downloads/x.zip" on this device, "."."""
     m = re.match(r"(?i)\s*([a-z ]{2,})\s*(?::(.*))?$", words, re.S)
-    if m and m[1].strip().lower() in TYPED and (m[2] is not None or not os.path.exists(words)):
+    if m and m[1].strip().lower() in TYPED:
         head = TYPED[m[1].strip().lower()] or look.me
         if m[2] is None or not m[2].strip():
             return f"{head}:" if goal else f"{head}:/"
@@ -4535,8 +4535,8 @@ def meant(look, words):
     """The places behind what was typed. With * and ? it can be many, here and on the other devices."""
     import fnmatch
     import glob
-    if not re.search(r"[*?]", words):
-        return [place_of(look, words)]
+    if not re.search(r"[*?]", words):           # a device is never copied as a whole, so a folder that is called "go" is meant here
+        return [look.place(os.path.abspath(words)) if ":" not in words and os.path.exists(words) else place_of(look, words)]
     if not re.match(r"(?i)\s*[a-z ]{2,}:", words):
         return [look.place(os.path.abspath(p)) for p in sorted(glob.glob(os.path.expanduser(words)))]
     at = place_of(look, words)

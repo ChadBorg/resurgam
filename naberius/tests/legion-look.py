@@ -615,6 +615,8 @@ want("lines", T.folded("one two three\nfour\r\n\ta\x1b[1m", 8), ["one two", "thr
 class Known: me = "box"; place = staticmethod(lambda p: "here " + os.path.basename(p))
 want("places as they are typed", [T.place_of(Known, w) for w in ("go", "Thor", "pc", "PC:Downloads", "go:/Downloads/a b.zip", "go:Downloads/", "box:\\Films\\x", "go:/a\\b", "x.zip", "legion go:/x", "C:\\x")],
      ["go:/", "thor:/", "box:/", "box:/Downloads", "go:/Downloads/a b.zip", "go:/Downloads", "box:/Films/x", "go:/a\\b", "here x.zip", "go:/x", "here C:\\x"])
+with contextlib.chdir(top):                     # where something here is called like a device
+    os.mkdir("go"); want("a device is a device, only what is copied can be a folder of that name", (T.place_of(Known, "go"), T.place_of(Known, "go", True), T.meant(Known, "go"), T.meant(Known, "thor"), T.meant(Known, "go:/x")), ("go:/", "go:", ["here go"], ["thor:/"], ["go:/x"])); os.rmdir("go")
 want("a goal without a folder", [T.place_of(Known, w, True) for w in ("thor", "go:", "go:/")], ["thor:", "go:", "go:/"])
 
 # ------------------------------------------------ keys
