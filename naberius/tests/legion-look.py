@@ -211,6 +211,7 @@ class World:
     def copies(self, after=0, of="", hold=False):
         end = time.time() + (5 if hold else 0)
         while True:
+            if self.plan.get("away"): raise Away()
             self.tick()
             with self.lock:
                 new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
@@ -269,6 +270,11 @@ def pretend(plan):
     legion.why_away = lambda line, why: "I can't reach the mother box right now."
     legion.said = lambda e: f"{e['say']}, {T.day(e['time']).lower()}"
     legion.main = lambda args: print("legion.py gets", args) or 0
+    legion.state_of = lambda line, fresh=True: {"errands": plan.get("errands", [])}
+    world.line = types.SimpleNamespace(deliver=lambda item, patience: plan.update(errands=[]) or {"words": f"You said {item['words']}, I go on."})
+    T.CALM = plan.get("calm", T.CALM)
+    for name, gone in (("gone", True), ("back", False)):        # the mother box goes away in the middle, and comes back
+        if name in plan: threading.Timer(plan[name], lambda gone=gone: plan.update(away=gone)).start()
     sys.modules["legion"] = legion
     return world
 
@@ -342,8 +348,8 @@ if sys.argv[1:2] == ["--three"]:
 class Tube:
     missed = threading.local()
 
-    def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None):
-        self.w, self.h = w, h
+    def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None, can=False):
+        self.w, self.h, self.can, self.pics = w, h, can, {}           # can: whether it draws real pictures. pics: what is seen of them in each cell
         self.master, slave = pty.openpty()
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
@@ -380,6 +386,12 @@ class Tube:
             c = s[n]
             if c == "\x1b":
                 m = re.compile(r"\x1b(?:\[([?<>=]?)([\d;]*)([@-~])|\](\d+);([^\x07\x1b]*)\x07)").match(s, n)
+                if not m and s.startswith("\x1bP", n):
+                    if (end := s.find("\x1b\\", n)) < 0:
+                        self.rest = s[n:]
+                        return
+                    self.sixel(s[n + 2:end]); n = end + 2
+                    continue
                 if not m:
                     if len(s) - n < 80 and re.fullmatch(r"\x1b(\[[?\d;]*|\][^\x07]*)?", s[n:]):
                         self.rest = s[n:]
@@ -388,7 +400,10 @@ class Tube:
                     continue
                 n = m.end()
                 if m[4]:
-                    self.title = m[5]
+                    if m[4] == "9":
+                        self.bar = m[5]
+                    else:
+                        self.title = m[5]
                 else:
                     self.order(m[1], [int(v) if v else 0 for v in m[2].split(";")] if m[2] else [], m[3], m[0])
                 continue
@@ -414,6 +429,7 @@ class Tube:
                     else:
                         self.x = 0; self.y = min(self.h - 1, self.y + 1)
                 self.grid[self.y][self.x] = (c, *self.style)
+                self.pics.pop((self.x, self.y), None); self.pics.pop((self.x + w - 1, self.y), None)
                 if w == 2:
                     self.grid[self.y][self.x + 1] = ("", *self.style)
                 self.x += w
@@ -435,7 +451,11 @@ class Tube:
             self.titles = [*getattr(self, "titles", []), self.title] if n[0] == 22 else self.titles
             self.title = self.title if n[0] == 22 else self.titles.pop()
         elif end == "J" and n == [2]:
-            self.grid[:] = self.blank()
+            self.grid[:] = self.blank(); self.pics = {}
+        elif (mark, end, n) == ("", "t", [16]):
+            if self.can: os.write(self.master, b"\x1b[6;20;10t")
+        elif (mark, end) == ("", "c"):
+            os.write(self.master, b"\x1b[?61;4;6;7;14;21;22;23;24;28;32;42c" if self.can else b"\x1b[?62;22c")
         elif end == "m":
             fg, bg, how = self.style
             v = list(n or [0])
@@ -454,6 +474,31 @@ class Tube:
             self.style = fg, bg, how
         else:
             self.odd.append(all_)
+
+    def sixel(self, s):
+        """Draws a real picture as a terminal with letters of 10 x 20 dots does: what isn't said stays as it was."""
+        m = re.match(r'0;1;0q"1;1;(\d+);(\d+)', s)
+        if not m or not self.can:
+            return self.odd.append("picture " + s[:20])
+        w, h, inks, ink, x, y, dots = int(m[1]), int(m[2]), {}, None, 0, 0, {}
+        for c in re.finditer(r"#(\d+);2;(\d+);(\d+);(\d+)|#(\d+)|!(\d+)([?-~])|([?-~])|(\$)|(-)|(.)", s[m.end():], re.S):
+            if c[1]: inks[int(c[1])] = tuple(round(int(v) * 2.55) for v in c.group(2, 3, 4))
+            elif c[5]: ink = inks[int(c[5])]
+            elif c[9]: x = 0
+            elif c[10]: x, y = 0, y + 6
+            elif c[11]: self.odd.append("in a picture " + c[11])
+            else:
+                bits, many = ord(c[7] or c[8]) - 63, int(c[6] or 1)
+                for b in range(6):
+                    if bits >> b & 1:
+                        for i in range(x, x + many): dots[i, y + b] = ink
+                x += many
+        if len(dots) != w * h or any(i >= w or j >= h for i, j in dots) or w % 10 or h != 20 or self.x + w // 10 > self.w or self.y > self.h - 2:
+            self.odd.append(f"picture {w} x {h}, {len(dots)} dots, at {self.x} {self.y}")
+        for n in range(w // 10):
+            self.pics[self.x + n, self.y] = [[dots.get((n * 10 + i, j)) for i in range(10)] for j in range(20)]
+            self.grid[self.y][self.x + n] = (" ", None, None, 0)
+        self.y += 1; self.x = 0                 # where it stands afterwards is a matter of taste
 
     def pump(self, seconds=0.):
         end = time.monotonic() + seconds
@@ -583,7 +628,7 @@ want("a key in pieces", keys("\x1b", "[", "1", ";2", "A") + keys("\x1b[<0;1", "0
 want("Esc alone", [keys("\x1b"), keys("\x1b\x1b"), keys("\x1b\x1b[A")], [key("esc"), key("esc", "esc"), key("esc", "up")])
 want("the mouse", keys("\x1b[<0;3;4M\x1b[<32;5;4M\x1b[<0;5;4m\x1b[<64;1;1M\x1b[<65;1;1M\x1b[<2;1;1M"), [("mouse", "down", 2, 3, 0), ("mouse", "drag", 4, 3, 0), ("mouse", "up", 4, 3, 0), ("mouse", "wheel", 0, 0, -1), ("mouse", "wheel", 0, 0, 1), ("mouse", "down", 0, 0, 2)])
 want("pasted, also in pieces", [keys("\x1b[200~quit\nq\x1b[201~x"), keys("\x1b[200~a", "b\x1b[2", "01~"), keys("\x1b[200~never ended")], [[("text", "quit\nq"), ("key", "x")], [("text", "ab")], []])
-want("answers of the terminal are no keys", keys("\x1b]11;rgb:0/0/0\x07\x1b[?62;4c\x1bP1$r0m\x1b\\\x1b[?1;2$y\x1b[Iq"), key("q"))
+want("answers of the terminal are no keys", keys("\x1b]11;rgb:0/0/0\x07\x1b[?62;4c\x1b[6;20;10t\x1bP1$r0m\x1b\\\x1b[?1;2$y\x1b[Iq"), [("can", {62, 4}), ("cell", 10, 20), *key("q")])
 for n in range(300):
     try: keys(*("".join(rnd.choice("\x1b[]<;0129~Mm?OPq\x07\\é\0") for _ in range(rnd.randrange(30))) for _ in range(3)))
     except Exception as e: want("odd input", repr(e)); break
@@ -800,7 +845,7 @@ def copies():
     t.send("space", "space"); want("two marked", t.see("2 marked")); t.send("c"); want("both go", t.see("Copying 2 files")); t.send("j"); want("the list of copies", t.see("Copies", "Done.")); t.send("esc")
     t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.")); t.pump(.3)
     want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box"))
-    t.click("setup-tool.exe", move=(52, 0)); want("onto a device at the top", t.see("Copying setup-tool.exe to Thor"))
+    t.click("setup-tool.exe", move=(t.text().index("3 Thor") + 2, 0)); want("onto a device at the top", t.see("Copying setup-tool.exe to Thor"))
     t.send("j"); t.pump(.2); t.send("x"); want("stopped", t.see("Stopped.")); t.send("g"); want("and on again", t.see("goes on.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"size": 30e6, "speed": 60e6, "fail": 1}, ["go:/Downloads"], 100, 30); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); want("no room", t.see("There is no room on your Thor.", "tries it again")); t.send("j", "g"); want("another try", t.see("Done.")); t.send("q"); t.end(); t.close()
 
@@ -817,7 +862,7 @@ def looks():
 
 
 def book():
-    t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Today", "► ", "in the app", "Goes back to February 19", "(broke off)"))
+    t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Yesterday", "► ", "in the app", "Goes back to February 19", "(broke off)"))
     t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".\d\d:", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
 
     t.send("esc"); t.see("D every device"); t.send("/", "manual", "enter"); want("searched", t.see('"manual"')); t.pump(.2); want("only those", "holiday" not in t.text()); t.send("esc"); t.see("holiday")
@@ -831,7 +876,7 @@ def book():
 
 def mouse_():
     t = Tube(w=120, h=36); t.see("answers in"); t.click("Legion Go", 1); t.pump(.1); t.click("1  Legion Go", 2); want("two clicks open a device", t.see("SD card")); t.click("■ Downloads", 2); want("and a folder", t.see("Legion Go ► Downloads")); t.click("patch notes.txt", button=2); want("the right button marks", t.see("1 marked"))
-    t.click("Legion Go ► Downloads"); want("a click on the way goes up", t.see("SD card")); t.click("4 Passed through"); want("the top line", t.see("Today")); t.click(" LEGION "); want("home", t.see("answers in 14 ms", "Passed through Legion")); t.click(" quit"); want("the last line can be clicked", t.end(), (0, True)); t.close()
+    t.click("Legion Go ► Downloads"); want("a click on the way goes up", t.see("SD card")); t.click("4 Passed through"); want("the top line", t.see("Yesterday")); t.click(" LEGION "); want("home", t.see("answers in 14 ms", "Passed through Legion")); t.click(" quit"); want("the last line can be clicked", t.end(), (0, True)); t.close()
 
 
 def plain(args, plan=None, env=None, tty=False):
@@ -860,6 +905,40 @@ def commands():
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
     code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
     t = Tube(args=["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
+
+
+def throne():
+    """The first page of a window with room: he, the devices, what passed through, what is asked."""
+    left = lambda t, w: [c for r in t.grid[1:-2] for c in r[:w]]
+    t = Tube(w=120, h=32); want("he sits there, in blocks", t.see("answers in 14 ms", "▌", "songs.zip", "battery 71 %")); t.pump(1.5)
+    import zlib; raw = open(os.path.join(os.path.dirname(path), "cave.bin"), "rb").read(); raw = zlib.decompress(raw[8:]); n = 4 + struct.unpack(">I", raw[:4])[0]; own = {int.from_bytes(raw[n + i:n + i + 3], "big") for i in range(0, 768 * json.loads(raw[4:n])["inks"], 3)}
+    want("and no colour that isn't in the drawing", {v for c in left(t, 60) for v in (c[1], c[2]) if c[0] in "▀▌"} - own, set())
+    t.send("down", "down", "down", "down", "down"); t.pump(.2); want("down to the list", next((r for r in t.text().split("\n") if "manual.pdf" in r), "")[68:].count("▌"), 1)
+    t.send("enter"); want("and into it", t.see("Show it on the")); t.send("esc", "esc", "q"); want("clean", t.end(), (0, True)); t.close()
+    ask = [{"id": "e1", "state": "asking", "words": "tidy up my clips", "question": {"id": "q1", "what": "May I throw away three broken ones?", "time": 0}}]
+    t = Tube({"errands": ask}, w=120, h=32, can=True); want("what the mother box asks", t.see("The mother box asks. A answers.", "May I throw away three broken ones?")); t.pump(1.5)
+    many = len(t.pics); want("real pictures where the terminal can", (many > 1500, t.odd), (True, [])); whole = lambda: {d for c in t.pics.values() for r in c for d in r}
+    want("nothing is made softer", len(whole()) < 260); t.send("a"); want("the question", t.see("It's about", "Something else ...")); want("lies over the picture", len(t.pics) < many)
+    t.send("enter"); want("and the answer goes", t.see("You said yes, I go on.")); t.pump(.6); want("the picture is whole again", len(t.pics), many)
+    t.resize(100, 28); t.p.send_signal(signal.SIGWINCH); t.pump(1); t.resize(150, 40); t.p.send_signal(signal.SIGWINCH); t.pump(1.5); want("in every size", (len(t.pics) > many, t.odd), (True, [])); t.send("q"); want("clean, too", t.end(), (0, True)); t.close()
+    t = Tube({"size": 60e6, "speed": 30e6}, ["go:/Downloads"], 120, 32, can=True, env={"WT_SESSION": "1"}); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s"); want("the taskbar", (lambda b: b[:4])(t.see("5") and t.bar), "4;1;")
+    t.send("esc"); blue = lambda: sum(d[2] > 180 and d[0] < 90 for c in t.pics.values() for r in c for d in r if d); end = time.monotonic() + 9; most = 0
+    while time.monotonic() < end and most < 8000: t.pump(.2); most = max(most, blue())
+    want("a file from the Go burns blue", most > 8000); t.pump(4.5); want("and then it's as before", (blue() < 2000, t.bar, t.odd), (True, "4;0;0", [])); t.send("q"); t.end(); t.close()
+    for can in (False, True):
+        t = Tube({"calm": 1.5}, w=120, h=32, can=can); t.see("answers in"); t.pump(4); n = len(t.raw); t.pump(3); want(f"he sleeps, and nothing is written {can}", len(t.raw) - n, 0); t.send("down"); t.pump(.5); want("a key wakes him", len(t.raw) - n > 2000); t.send("q"); t.end(); t.close()
+    t = Tube(args=["go:/Pictures"], w=100, h=30, can=True); t.see("tiny.png"); t.send("down", "down", "enter"); t.see("sunset over the lake.png", "3 of 4"); t.pump(2.5); want("photos, too", (len(t.pics) > 1000, t.odd), (True, [])); t.send("esc"); t.see("tiny.png"); want("and they go", len(t.pics), 0); t.send("q"); t.end(); t.close()
+    t = Tube(w=120, h=32); t.see("answers in"); open(top + "/from here.txt", "w").close(); t.send(f"\x1b[200~'{top}/from here.txt'\x1b[201~"); want("a file dragged in on the first page", t.see("Copy it?", "from here.txt", "to the Legion Go")); t.send("esc", "q"); t.end(); t.close()
+
+
+def burning():
+    """The name is the bar. And when the mother box goes away."""
+    t = Tube({"size": 100e6, "speed": 25e6}, ["go:/Downloads"], 120, 32); t.see("Clip 12-24"); want("what the other side doesn't have says itself", t.see("13 here that the Mother Box doesn't have. M marks them")); t.send("down", "down", "down", "c")
+    found = set(); end = time.monotonic() + 6
+    while time.monotonic() < end and "is on the Mother Box now" not in t.text(): t.pump(.05); found |= {m for m in re.findall(r"► (Clip[^│]*?)·+[^│]*\d+ %", t.text())}
+    want("the name is written over there, letter by letter", len(found) > 5, True); want("then it lies there", t.see("=► Clip 12-24 boss.mp4")); t.send("q"); t.end(); t.close()
+    t = Tube({"gone": 3, "back": 8}, ["go:/Downloads"], 110, 30); t.see("patch notes"); t.pump(2); want("the mother box is gone: said at once, over the lists", t.see("Legion isn't running on this PC", "What you see is from before", seconds=5)); want("no device is on any more", "●" not in t.text().split("\n")[0])
+    want("and it's back by itself", t.see("What you see is from before", gone=True, seconds=9) and t.see("patch notes")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
 
 
 def terminals():
@@ -908,7 +987,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

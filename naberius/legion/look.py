@@ -237,7 +237,7 @@ class Screen:
         self.clear()
 
     def clear(self):
-        self.rows = [[(" ", BONE, BLACK, 0)] * self.w for _ in range(self.h)]
+        self.rows, self.pictures = [[(" ", BONE, BLACK, 0)] * self.w for _ in range(self.h)], []
 
     def halve(self, row, a, b):
         """Before something is written from a to b: a wide sign at the edge that loses its half goes whole."""
@@ -305,16 +305,33 @@ class Screen:
                 else:
                     row[x + i] = ("▀", one, back if two is None else two, 0)
 
-    def lay(self, x, y, rows):
+    def lay(self, x, y, rows, still=True):
         """Rows of cells that are ready made. Where the light changes so little that nobody sees it, what stands there stays: less to write."""
         far = lambda a, b: abs((a >> 16) - (b >> 16)) + abs((a >> 8 & 255) - (b >> 8 & 255)) + abs((a & 255) - (b & 255))
         for n, row in enumerate(rows[:max(0, self.h - y)]):
             row = row[:self.w - x]
-            if self.out:
+            if self.out and still:
                 old = self.out[y + n][x:x + len(row)]
                 if old != row:
                     row = [o if o is c or o[0] == c[0] and far(o[2], c[2]) < 30 and (c[0] == " " or far(o[1], c[1]) < 30) else c for o, c in zip(old, row)]
             self.rows[y + n][x:x + len(row)] = row
+
+    def paint(self, y, a, b):
+        """The piece of whatever picture lies there. The last one laid down lies on top."""
+        return next((paint(y - top, a - x, b - x) for x, top, w, h, paint in reversed(self.pictures) if x <= a and b <= x + w and top <= y < top + h), "")
+
+    def picture(self, x, y, rows, paint, alike=None):
+        """Cells that belong to a real picture. Each carries what is to be seen in it, so only what changes is sent. paint(row, from, to) gives that piece of it, alike(old, new) says whether anybody would see the difference."""
+        for n, row in enumerate(rows[:max(0, self.h - y)]):
+            row = row[:self.w - x]
+            if alike and self.out:
+                row = [o if o is c or o[0] == PIC and len(o[1]) == len(c[1]) and (o[1] == c[1] or alike(o[1], c[1])) else c for o, c in zip(self.out[y + n][x:x + len(row)], row)]
+            self.rows[y + n][x:x + len(row)] = row
+        self.pictures.append((x, y, len(rows[0]) if rows else 0, len(rows), paint))
+
+    def over(self, a, b, y):
+        """Whether both places belong to the same picture."""
+        return any(x <= a and b < x + w and top <= y < top + h for x, top, w, h, _ in self.pictures)
 
     def code(self, ink, back, how):
         key = ink, back, how
@@ -333,7 +350,7 @@ class Screen:
 
     def changes(self):
         """What has to be written so the terminal shows this. After every sign whose width is a matter of taste the place is said anew, so nothing shifts."""
-        old, say, style, at = self.out, [], None, None
+        old, say, style, at, drawn = self.out, [], None, None, {}
         if old is None:
             say.append("\x1b[0m\x1b[2J")
         for y, row in enumerate(self.rows):
@@ -344,6 +361,14 @@ class Screen:
             while x < self.w:
                 cell = row[x]
                 if before and before[x] == cell and (x + 1 >= self.w or row[x + 1][0] or before[x + 1] == row[x + 1]) or not cell[0]:
+                    x += 1
+                    continue
+                if cell[0] == PIC:
+                    some = drawn.setdefault(y, [])
+                    if some and x - some[-1][1] < 5 and self.over(some[-1][0], x, y) and all(c[0] == PIC for c in row[some[-1][1] + 1:x]):
+                        some[-1][1] = x
+                    else:
+                        some.append([x, x])
                     x += 1
                     continue
                 if at != (x, y):
@@ -358,8 +383,116 @@ class Screen:
                 say.append(sign)
                 x += 2 if double else 1
                 at = (x, y) if x < self.w and (sign < "\u0300" or sign in OWN) else None
+        for y, some in drawn.items():
+            for a, b in some:
+                say.append(f"\x1b[{y + 1};{a + 1}H{self.paint(y, a, b + 1)}")
         self.out = [list(row) for row in self.rows]
         return "".join(say)
+
+
+# ------------------------------------------------------------------ real pictures, where the terminal can draw them
+PIC = "\x01"                                    # a cell that shows a piece of one
+CELL = 10, 20                                   # the dots of a letter, as Windows Terminal counts them
+
+
+def sixel(lines, widths, inks):
+    """Rows of dots (each a number of a colour) as Sixel, the old way of printers and terminals to say a picture: six rows at once, one colour after the other. widths: how wide each dot is."""
+    out = [f"\x1bP0;1;0q\"1;1;{sum(widths)};{len(lines)}", *(inks[n] for n in sorted(set().union(*{id(line): line for line in lines}.values())))]
+    known = {}
+    for top in range(0, len(lines), 6):
+        runs, at, before, long_ = {}, 0, None, 0
+        for column, wide_ in itertools.chain(zip(zip(*lines[top:top + 6]), widths), ((None, 0),)):
+            if column == before:
+                long_ += wide_
+                continue
+            if before is not None:
+                if before not in known:
+                    known[before] = [(c, chr(63 + sum(1 << n for n, d in enumerate(before) if d == c))) for c in set(before)]
+                for c, sign in known[before]:
+                    run = runs.get(c)
+                    if run is None:
+                        run = runs[c] = [0, "?", 0, []]         # how far it is written, its last sign, how often, what is written
+                    if run[0] < at or run[1] != sign:
+                        for last, many in ((run[1], run[2]), ("?", at - run[0])):
+                            if many:
+                                run[3].append(last * many if many < 4 else f"!{many}{last}")
+                        run[1], run[2] = sign, 0
+                    run[2] += long_
+                    run[0] = at + long_
+                at += long_
+            before, long_ = column, wide_
+        out.append("$".join(f"#{c}{''.join(parts)}{sign * many if many < 4 else f'!{many}{sign}'}" for c, (_, sign, many, parts) in runs.items()))
+        out.append("-" if top + 6 < len(lines) else "")
+    out.append("\x1b\\")
+    return "".join(out)
+
+
+class Dots:
+    """A picture of our own dots, ready for the screen: a photo, a mark. rows: colours, None shows the ground. times: how many dots of the screen each gets."""
+    def __init__(self, rows, cell, times=1, ground=BLACK):
+        (cw, ch), w, h = cell, len(rows[0]) * times, len(rows) * times
+        self.w, self.h = -(-w // cw), -(-h // ch)
+        left_, top = (self.w * cw - w) // 2 // times, (self.h * ch - h) // 2 // times         # what is left over goes round it
+        self.lines, colours = self.numbers(rows, ground)
+        self.inks, none = inks_of(colours), bytes([colours.index(ground)])
+        wide_ = -(-self.w * cw // times)
+        self.lines = [none * wide_] * top + [(none * left_ + line).ljust(wide_, none) for line in self.lines]
+        self.lines += [none * wide_] * (-(-self.h * ch // times) - len(self.lines))
+        self.cell, self.times, self.ready = cell, times, {}
+        self.cells = [[(PIC, (id(self), y, x), ground, 0) for x in range(self.w)] for y in range(self.h)]
+
+    @staticmethod
+    def numbers(rows, ground):
+        """Every dot as the number of a colour, 255 at most: boxes of colours are cut in two where they are widest, until there are enough."""
+        few = {ground: 0}
+        for row in rows:
+            for c in set(row):
+                if len(few) < 256:
+                    few.setdefault(ground if c is None else c, len(few))
+        if len(few) < 256:
+            return [bytes([few[ground if c is None else c] for c in row]) for row in rows], list(few)
+        lift = [[min(31, max(0, v + d) >> 3) for v in range(256)] for d in (-4, 0, -3, 1, 2, -2, 3, -1, -3, 2, -4, 1, 3, -1, 2, -2)]        # a little pattern, so a sky has no steps
+        found, all_ = [], collections.Counter()
+        for y, row in enumerate(rows):
+            four = [lift[y % 4 * 4 + n] for n in range(4)]
+            found.append([-1 if c is None else (t := four[n & 3])[c >> 16] << 10 | t[c >> 8 & 255] << 5 | t[c & 255] for n, c in enumerate(row)])
+            all_.update(found[-1])
+        all_.pop(-1, None)
+        def box(some):
+            widest = max(((max(v) - min(v)) * weight, shift) for shift, weight in ((10, 3), (5, 4), (0, 2)) for v in [[c >> shift & 31 for c in some]])
+            return widest[0] * sum(all_[c] for c in some) ** .5 if len(some) > 1 else 0, widest[1], some
+        boxes = [box(list(all_))]
+        while len(boxes) < 254:
+            boxes.sort(key=lambda b: b[0])
+            size, shift, some = boxes.pop()
+            if not size:
+                boxes.append((size, shift, some))
+                break
+            some.sort(key=lambda c: c >> shift & 31)
+            half, n = sum(all_[c] for c in some) / 2, 0
+            while n < len(some) - 1 and half > 0:
+                half -= all_[some[n]]; n += 1
+            n = max(1, n)
+            boxes += [box(some[:n]), box(some[n:])]
+        number, colours = {-1: 0}, [ground]
+        for _, _, some in boxes:
+            many = sum(all_[c] for c in some)
+            mean = [min(255, round(sum((c >> shift & 31) * all_[c] for c in some) / many * 8.226)) for shift in (10, 5, 0)]
+            number.update(dict.fromkeys(some, len(colours)))
+            colours.append(mean[0] << 16 | mean[1] << 8 | mean[2])
+        return [bytes([number[c] for c in row]) for row in found], colours
+
+    def paint(self, y, a, b):
+        if (y, a, b) not in self.ready:
+            (cw, ch), k = self.cell, self.times
+            first, last = a * cw // k, (b * cw - 1) // k
+            self.ready[y, a, b] = sixel([self.lines[(y * ch + n) // k][first:last + 1] for n in range(ch)], [min(b * cw, (d + 1) * k) - max(a * cw, d * k) for d in range(first, last + 1)], self.inks)
+        return self.ready[y, a, b]
+
+
+def inks_of(colours):
+    """How the colours are said: in hundredths."""
+    return [f"#{n};2;{round((c >> 16) / 2.55)};{round((c >> 8 & 255) / 2.55)};{round((c & 255) / 2.55)}" for n, c in enumerate(colours)]
 
 
 # ------------------------------------------------------------------ keys and the mouse
@@ -430,6 +563,10 @@ class Keys:
             if b & 64:
                 return ("mouse", "wheel", x, y, -1 if not b & 1 else 1) if b & 3 < 2 else None
             return ("mouse", "up" if end == "m" else "drag" if b & 32 else "down", x, y, b & 3)
+        if mark == "?" and end == "c":
+            return ("can", set(int(p) for p in numbers.split(";") if p.isdigit()))
+        if end == "t" and n[:1] == [6] and len(n) >= 3:
+            return ("cell", n[2], n[1])
         if mark:
             return None
         if end == "~":
@@ -449,6 +586,7 @@ class Keys:
 
 # ------------------------------------------------------------------ the terminal itself
 BEGIN = "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[0m\x1b[2J"
+ASK = "\x1b[16t\x1b[c"                          # how many dots a letter has, and what it can do. 4 in the answer: real pictures (Sixel)
 FINISH = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[0m\x1b[2J\x1b[?25h\x1b[?1049l"
 TITLE = "\x1b]0;Legion\x07"
 KEEP, BACK = "\x1b[22;0t", "\x1b[23;0t"          # the terminal remembers its title, and takes it back
@@ -1238,7 +1376,7 @@ def jpeg(data, hurry, want=160):
     return rows + [None] * (out_h - len(rows)), out_w, out_h
 
 
-def draw(data, most_w, most_h, seconds=8, halt=None):
+def draw(data, most_w, most_h, seconds=8, halt=None, most=8):
     """A picture as rows of colours, not bigger than that. Raises Cannot."""
     hurry = Hurry(seconds, halt)
     try:
@@ -1259,7 +1397,7 @@ def draw(data, most_w, most_h, seconds=8, halt=None):
             rows, w, h = bmp(data, hurry)
         else:
             raise Cannot("This kind of picture can't be drawn in a terminal.")
-        small, k = shrink(rows, w, h, most_w, most_h), min(8, most_w // w, most_h // h)
+        small, k = shrink(rows, w, h, most_w, most_h), min(most, most_w // w, most_h // h)
         return [[c for c in row for _ in range(k)] for row in small for _ in range(k)] if k > 1 else small         # a tiny one in big blocks
     except (struct.error, IndexError, ValueError, KeyError, zlib.error, StopIteration, MemoryError, OverflowError):
         raise Cannot("This picture is damaged.") from None
@@ -1447,25 +1585,10 @@ def title(ink=BLOOD, low=WINE):
 
 
 # ------------------------------------------------------------------ his cave
-def shares(begin, step, n, most):
-    """For each of n dots: which dots of the drawing make it up, and how much each counts. Together 64. Those a little further off count against it, that keeps small things sharp."""
-    out, wide_ = [], max(1., step)
-    hill = lambda x: 1. if abs(x) < 1e-6 else 0. if abs(x) >= 2 else math.sin(math.pi * x) * math.sin(math.pi * x / 2) * 2 / (math.pi * x) ** 2
-    for i in range(n):
-        middle, part = begin + (i + .5) * step, collections.Counter()
-        for k in range(math.ceil(middle - 2 * wide_ - .5), math.floor(middle + 2 * wide_ - .5) + 1):
-            part[max(0, min(most - 1, k))] += hill((k + .5 - middle) / wide_)
-        whole = sum(part.values())
-        part = {k: round(64 * p / whole) for k, p in part.items()}
-        part[max(part, key=part.get)] += 64 - sum(part.values())
-        out.append([(k, p) for k, p in part.items() if p])
-    return out
-
-
 class Cave:
     """Naberius on his throne, the same drawing as in the app on the Thor, moment by moment. cave.bin is made from it by cave/make.sh.
 
-    Drawn with two dots in each cell: one over the other or one beside the other, whichever is closer. Every console font has both."""
+    Where the terminal draws real pictures it's shown point by point. In blocks each cell has two colours, one over the other or one beside the other, whichever is closer: every console font has both signs."""
     def __init__(self):
         import json
         with open(os.path.join(HERE, "cave.bin"), "rb") as f:
@@ -1476,38 +1599,68 @@ class Cave:
         at = 4 + struct.unpack(">I", raw[:4])[0]
         about = json.loads(raw[4:at])
         self.w, self.h, self.flock = about["w"], about["h"], about.get("flock") or []
-        inks, size = raw[at:at + 768], self.w * self.h
-        self.inks = [inks[3 * i] << 48 | inks[3 * i + 1] << 24 | inks[3 * i + 2] for i in range(256)]       # with room between them, so all three are worked out at once
-        self.frames, at = {}, at + 768
-        for name, like in about["frames"]:      # only what differs from another one is in there
+        size = self.w * self.h
+        self.inks, self.said, self.near_, self.loud = [], [], [], []
+        for _ in range(about["inks"]):          # each fire has its own colours. The last one is the dark beside the picture
+            inks = [raw[at + 3 * i:at + 3 * i + 3] for i in range(255)] + [BLACK.to_bytes(3, "big")]; at += 768
+            self.inks.append([int.from_bytes(i, "big") for i in inks])
+            loud = [max(i) + (max(i) - min(i)) // 2 for i in inks]
+            self.loud.append([1 if v < 130 else 2 if v < 215 else 5 for v in loud])         # eyes, teeth, gold and flames win against what is dark around them
+            self.said.append(inks_of([int.from_bytes(i, "big") for i in inks]))
+            self.near_.append([bytes([abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) < 100 for b in inks]) for a in inks])
+        self.frames, self.ink = {}, {}
+        for name, like, ink in about["frames"]:         # only what differs from another one is in there
             one = int.from_bytes(raw[at:at + size], "big"); at += size
-            self.frames[name] = one ^ self.frames[like] if like else one
+            self.frames[name], self.ink[name] = one ^ self.frames[like] if like else one, ink
         self.form, self.made, self.same, self.wanted, self.ring, self.busy = None, {}, {}, collections.deque(), lambda: None, False
-        self.lock = threading.Lock()
+        self.lock, self.ink_of_same = threading.Lock(), 0
 
-    def wide(self, rows):
+    def wide(self, rows, cell=None):
         """How many cells across so nothing is missing at the sides."""
-        return int(self.w / self.step(rows))
+        return self.w * self.times(rows, cell) // cell[0] if cell else int(self.w / self.step(rows))
 
     def step(self, rows):
-        return min(self.h / (2 * rows), self.h / 80)        # smaller than this he can't be made out: then only a part of the cave is seen
+        """In blocks: how many dots of the drawing half a cell stands for. The whole cave would be a blur, so it's him, and more of it the bigger the window is."""
+        return min(self.h, (70 + 1.7 * rows) * self.h / 216) / (2 * rows)
 
-    def view(self, w, h):
-        """Which part of the drawing is seen: all of it, or in a small window him and the hand with the letter. Left, top, width, height."""
-        step = self.step(h)
-        rw, rh = min(self.w, w * step), 2 * h * step
-        return (self.w - rw) / 2 if rw > self.w * .97 else max(0, min(self.w * .93 - rw, self.w * .258)), 0 if rh > self.h * .97 else min(self.h - rh, self.h * .19), rw, rh
+    def times(self, rows, cell):
+        """How many dots of the screen one of the drawing gets, each side: always whole ones, so it stays what it is."""
+        return max(1, math.ceil(rows * cell[1] / self.h))
 
-    def place(self, x, y, w, h):
-        """Where a dot of the drawing is on the screen, in cells."""
-        left_, top, rw, rh = self.view(w, h)
-        return round((x - left_) * w / rw), round((y - top) * h / rh)
+    def fine(self, name, w, h, cell):
+        """The same moment point by point: what is in every cell."""
+        data, k, (cw, ch) = self.frames[name].to_bytes(self.w * self.h, "big"), self.times(h, cell), cell
+        x, y = max(0, self.w - w * cw // k) * 3 // 5, max(0, self.h - h * ch // k) * 2 // 5
+        lines, edge = [], 16
+        for n in range(self.h):
+            line = bytearray(data[n * self.w:(n + 1) * self.w])
+            for i in range(edge):               # it goes over into the dark beside it, as sprites do that: point by point
+                at = min(self.w, x + w * cw // k) - edge + i
+                if (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[n % 4 * 4 + at % 4] < i:
+                    line[at] = 255
+            lines.append(bytes(line))
+        across = [(x + c * cw // k, x + ((c + 1) * cw - 1) // k + 1) for c in range(w)]
+        rows = []
+        for r in range(h):
+            some = lines[y + r * ch // k:y + ((r + 1) * ch - 1) // k + 1]
+            if len(set(map(len, some))) != 1:
+                break
+            rows.append([key for key in ((PIC, b"".join([line[a:b] for line in some]), BLACK, 0) for a, b in across)])
 
-    def get(self, name, w, h, soon=()):
-        """The cells of a moment, if they are ready. If not, they and those that come soon are made beside everything else."""
+        def paint(r, a, b):
+            if not 0 <= r < len(rows):
+                return ""
+            first, last = a * cw // k, (b * cw - 1) // k
+            widths = [min(b * cw, (d + 1) * k) - max(a * cw, d * k) for d in range(first, last + 1)]
+            return sixel([lines[y + (r * ch + n) // k][x + first:x + last + 1] for n in range(ch)], widths, self.said[self.ink[name]])
+        near_ = self.near_[self.ink[name]]
+        return rows, paint, lambda a, b: all([near_[i][j] for i, j in zip(a, b)])           # whether the light only trembles a little in a cell
+
+    def get(self, name, w, h, soon=(), cell=None):
+        """The cells of a moment, if they are ready. If not, they and those that come soon are made beside everything else. cell: how big one is, where the terminal draws real pictures."""
         with self.lock:
-            if self.form != (w, h):
-                self.form, self.made, self.same = (w, h), {}, {}
+            if self.form != (w, h, cell):
+                self.form, self.made, self.same = (w, h, cell), {}, {}
                 self.wanted.clear()
             for n in reversed([n for n in (name, *soon) if n in self.frames and n not in self.made]):
                 if n in self.wanted:
@@ -1525,7 +1678,9 @@ class Cave:
                     self.busy = False
                     return
                 name, form = self.wanted.popleft(), self.form
-            cells = self.cells(name, *form)
+            if self.ink_of_same != self.ink[name]:
+                self.ink_of_same, self.same = self.ink[name], {}
+            cells = self.fine(name, *form) if form[2] else self.cells(name, *form[:2])
             with self.lock:
                 if form == self.form:
                     self.made[name] = cells
@@ -1533,34 +1688,33 @@ class Cave:
             time.sleep(.002)                    # the keys come first
 
     def cells(self, name, w, h):
-        data, inks, same = self.frames[name].to_bytes(self.w * self.h, "big"), self.inks, self.same
-        x, y, rw, rh = self.view(w, h)
-        across, down = shares(x, rw / (2 * w), 2 * w, self.w), shares(y, rh / (2 * h), 2 * h, self.h)
-        lines, rows, lift = {}, [], 1 << 68 | 1 << 44 | 1 << 20        # so no colour falls below nought
-        level = [max(0, min(255, (v << 8) - (1 << 20) >> 12)) for v in range(1 << 16)]
-        for part in down:
-            whole = None
-            for k, much in part:
-                if k not in lines:
-                    dots = [inks[c] for c in data[k * self.w:(k + 1) * self.w]]
-                    lines[k] = [sum([dots[i] * m for i, m in p]) for p in across]
-                whole = [v * much for v in lines[k]] if whole is None else [a + v * much for a, v in zip(whole, lines[k])]
-            rows.append([(level[v >> 56 & 0xFFFF], level[v >> 32 & 0xFFFF], level[v >> 8 & 0xFFFF]) for v in [v + lift for v in whole]])
-        out, edge = [], max(1, w // 12)
-        for n in range(0, 2 * h, 2):
-            row, line = [], zip(rows[n][::2], rows[n][1::2], rows[n + 1][::2], rows[n + 1][1::2])
-            for i, (a, b, c, d) in enumerate(line):
-                lies = abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(c[0] - d[0]) + abs(c[1] - d[1]) + abs(c[2] - d[2])
-                stands = abs(a[0] - c[0]) + abs(a[1] - c[1]) + abs(a[2] - c[2]) + abs(b[0] - d[0]) + abs(b[1] - d[1]) + abs(b[2] - d[2])
-                sign, p, q, r, t = ("▀", a, b, c, d) if lies <= stands else ("▌", a, c, b, d)
-                one = (p[0] + q[0]) // 2 & 252, (p[1] + q[1]) // 2 & 252, (p[2] + q[2]) // 2 & 252
-                two = (r[0] + t[0]) // 2 & 252, (r[1] + t[1]) // 2 & 252, (r[2] + t[2]) // 2 & 252
-                one, two = one[0] << 16 | one[1] << 8 | one[2], two[0] << 16 | two[1] << 8 | two[2]
-                if i >= w - edge:               # it goes over into the dark beside it
-                    far = (i - w + edge + 1) / (edge + 1)
-                    one, two = mix(one, BLACK, far), mix(two, BLACK, far)
-                cell = (" ", BONE, one, 0) if one == two else (sign, one, two, 0)
-                row.append(same.setdefault(cell, cell))
+        data, ink = self.frames[name].to_bytes(self.w * self.h, "big"), self.ink[name]
+        inks, loud, same, step, one = self.inks[ink], self.loud[ink], self.same, self.step(h), self.h / 216
+        wide_, high = min(self.w, w * step), 2 * h * step
+        x, y = max(0, min(self.w - wide_, 72 * one - (wide_ - 134 * one) / 2)), max(0, min(self.h - high, 52 * one - (high - 108 * one) * .46))
+        halves = lambda begin, n, most, step: [[range(int(begin + (2 * i + k) * step), max(int(begin + (2 * i + k) * step) + 1, min(most, int(begin + (2 * i + k + 1) * step)))) for k in (0, 1)] for i in range(n)]
+        across, out = halves(x, w, self.w, wide_ / (2 * w)), []
+
+        def wins(some):
+            """The colour that matters here, and how much is lost with it."""
+            votes = {}
+            for c in some:
+                votes[c] = votes.get(c, 0) + loud[c]
+            best = max(votes, key=votes.get)
+            return best, sum(votes.values()) - votes[best]
+        for upper, lower in halves(y, h, self.h, step):
+            row = []
+            upper, lower = [data[k * self.w:(k + 1) * self.w] for k in upper], [data[k * self.w:(k + 1) * self.w] for k in lower]
+            for l, r in across:
+                a, b = b"".join([line[l.start:l.stop] for line in upper]), b"".join([line[r.start:r.stop] for line in upper])
+                c, d = b"".join([line[l.start:l.stop] for line in lower]), b"".join([line[r.start:r.stop] for line in lower])
+                key = a, b, c, d
+                if key not in same:
+                    (p, lost), (q, more) = wins(a + b), wins(c + d)
+                    (u, gone), (v, too) = wins(a + c), wins(b + d)
+                    sign, p, q = ("▀", p, q) if lost + more <= gone + too else ("▌", u, v)
+                    same[key] = (" ", BONE, inks[p], 0) if inks[p] == inks[q] else (sign, inks[p], inks[q], 0)
+                row.append(same[key])
             out.append(row)
         return out
 
@@ -1723,7 +1877,7 @@ BUSY = ("waiting", "going")
 # What happens in the cave when something is copied: which moment, and how long. Then the letter burns as far as the copy really is
 COMES = ("shut-0", .16), ("shut-1", .45), ("perch-0", .45), ("perch-1", .3), ("perch-0", .35), ("lift-0", .15), ("lift-1", .15), ("rift-0", .15), ("rift-1", .3), ("rift-2", .15), ("wait-0", .35)
 NEXT = ("wait-1", .25), ("rift-2", .12), ("rift-1", .25), ("rift-0", .12), ("wait-0", .2)       # the next one: the book stays closed
-GOES = ("wait-1", .3), ("shut-1", .5), ("shut-0", .18)
+GOES = ("wait-1", .2), *((f"home-{n}", .14) for n in range(4)), ("shut-1", .45), ("shut-0", .18)
 READ = 2 << 20                                  # so much of a text is shown
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
@@ -1752,7 +1906,9 @@ class Work:
         self.act, self.act_at, self.act_job, self.level, self.level_at, self.told, self.last_cells = "read", 0, None, 0, 0, set(), None
         self.up_at, self.read_at = 0, time.monotonic()
         self.was_away, self.back_at = False, -99
-        self.row, self.landed, self.flown, self.lines = None, 0, False, 0       # which line of the list on the first page is chosen; when the bat was back at its place
+        self.cell = None                        # how big a letter is, once the terminal has said that it can draw real pictures
+        self.dots, self.scene_, self.fine_marks = CELL, [], {}
+        self.row, self.landed, self.lines = None, 0, 0       # which line of the list on the first page is chosen; when the bat was back at its place
         self.bar = "0;0" if os.environ.get("WT_SESSION") else None
         self.clip, self.taking = Clip() if WINDOWS else None, None
         self.panes[1].at = here or f"{self.me}:/"
@@ -1813,7 +1969,7 @@ class Work:
         errands = []
         with contextlib.suppress(Exception):    # an old mother box, or none: then only that part is missing
             errands = [e for e in line_().state_of(self.look.line, self.me == "box")["errands"] if e.get("state") in ("working", "asking")]
-        return self.look.ledger(most=12).get("entries", []), errands
+        return self.look.ledger(most=24).get("entries", []), errands
 
     def call(self, head):
         """The bat calls, and the time until the echo is back is shown."""
@@ -2585,7 +2741,7 @@ class App(Work):
         x = s.put(0, 0, " LEGION ", BONE, BLOOD, BOLD | PICK)
         self.spot(0, 0, x, 1, lambda b, *_: self.show_home())
         now = "" if self.view == "home" or self.view == "files" and self.panes[self.active].everywhere else "book" if self.view == "book" else split(self.panes[self.active].at)[0]
-        short = s.w < 100
+        short = s.w < 120
         for n, head in enumerate((*ORDER, "book")):
             d = self.devices.get(head, {})
             words = f" {n + 1} " + ("Passed through" if head == "book" else CALLED[head]) + " "
@@ -2596,7 +2752,7 @@ class App(Work):
                 state = d.get("state")
                 x = s.put(x, 0, (ON if state == "on" else OFF) + " ", COLD if state == "on" else DUST, WINE if on else None)
                 if state == "on" and d.get("battery") is not None and not short:
-                    x = s.put(x, 0, f"{d['battery']} % ", RED if d["battery"] < 15 else DUST, WINE if on else None)
+                    x = s.put(x, 0, f"battery {d['battery']} % ", RED if d["battery"] < 15 else DUST, WINE if on else None)
             self.spot(begin, 0, x - begin, 1, lambda b, *_, n=n: self.device(n))
             if x < s.w:
                 x = s.put(x, 0, "│", LINE)
@@ -2697,8 +2853,7 @@ class App(Work):
                     return name, [n for n, _ in COMES + NEXT] + self.burning() if self.act != "goes" else [], long_ - t
                 t -= long_
             if self.act == "goes":
-                self.landed = now if self.flown else 0
-                self.act, self.act_job, self.read_at, self.flown = "read", None, now, False
+                self.act, self.act_job, self.read_at, self.landed = "read", None, now, now
             else:
                 self.act, self.act_at, self.level, self.level_at = "burn", now, 0, now
         if self.act == "burn":
@@ -2710,7 +2865,6 @@ class App(Work):
             if aim > self.level and now - self.level_at > .28:
                 self.level, self.level_at = self.level + 1, now
             if state not in ("going", "done") or self.level >= 5 and now - self.level_at > .5:
-                self.flown = state == "done"
                 self.told |= {i for i, j in self.jobs.items() if j["state"] not in BUSY}
                 more = [j for j in self.jobs.values() if j["state"] == "going"]
                 self.act, self.act_at, self.act_job = "next" if more else "goes", now, max(more, key=lambda j: j.get("made") or 0)["id"] if more else None
@@ -2738,16 +2892,9 @@ class App(Work):
 
     def woken(self):
         """Which of the flock opens its eyes: the one that has just come home, or the one that brought what is chosen in the list. The newest hangs on the right."""
-        n = self.row if self.row is not None else 0 if time.monotonic() - self.landed < 2.5 else None
-        return len(self.cave.flock) - 1 - n if n is not None and n < len(self.cave.flock) else None
-
-    def flies_home(self, wide_, room):
-        """The letter is burnt, and the bat goes back up to its place."""
-        if self.act == "goes" and self.flown and self.cave.flock:
-            now, top = time.monotonic(), self.body[0]
-            (x, y), (u, v) = self.cave.place(.78 * self.cave.w, .42 * self.cave.h, wide_, room), self.cave.place(*self.cave.flock[-1][:2], wide_, room)
-            k = min(1, (now - self.act_at) / .9)
-            self.screen.dots(round(x + (u - x) * k - 6), top + round(y + (v - y) * k - 3 * math.sin(k * math.pi)), tiny(int(now * 11)), (0, top, wide_, room))
+        if self.row is None:
+            return 5 if time.monotonic() - self.landed < 2.5 else None
+        return len(self.cave.flock) - 1 - self.row if self.row < len(self.cave.flock) else None
 
     def source(self):
         """Whose fire it is: that of the device the file comes from."""
@@ -2765,25 +2912,28 @@ class App(Work):
     def throne(self):
         """The first page of a window with room: he sits there, and beside him stands what is going on."""
         s, (top, room), w, now = self.screen, self.body, self.screen.w, time.monotonic()
-        wide_ = min(self.cave.wide(room), w - 53)
+        wide_ = min(self.cave.wide(room, self.cell), w - 53)
         name, soon, _ = self.moment()
-        self.last_cells = self.cave.get(name, wide_, room, soon) or (self.last_cells if self.last_cells and len(self.last_cells) == room and len(self.last_cells[0]) == wide_ else None)
-        if self.last_cells:
-            s.lay(0, top, self.last_cells)
+        form = wide_, room, self.cell
+        if cells := self.cave.get(name, *form[:2], soon, self.cell):
+            self.last_cells = form, cells
+        if self.last_cells and self.last_cells[0] == form:              # until it is ready the one before stays
+            same_ = name.rpartition("-")[0].split("-")[:2] == self.scene_ or name.startswith(("read", "turn")) and self.scene_[:1] in (["read"], ["turn"])
+            self.scene_ = name.rpartition("-")[0].split("-")[:2]
+            s.picture(0, top, *self.last_cells[1][:2], self.last_cells[1][2] if same_ else None) if self.cell else s.lay(0, top, self.last_cells[1], same_)
         self.spot(0, top, wide_, room, lambda *_: (self.look_up(), self.call_all()))
-        self.flies_home(wide_, room)
         side = min(84, w - wide_ - 3)
         x = wide_ + 2 + (w - wide_ - 3 - side) // 2
         wide_, end = side, x + side
-        tall = room >= 38
-        size = 16 if tall else 8
-        high = size // 2
+        seals = bool(self.cell and lines_of("go"))
+        tall = room >= 38 and seals
+        high = 8 if tall else 4 if seals else 3
         # What it has to say comes first, then the copies, and what is left of the room goes to the list
         says = self.telling(wide_)
-        jobs = [j for j in self.listed() if j["state"] in BUSY or now - self.over_at < 6 and j["state"] == "failed"][:3 if tall else 2]
-        fixed = 3 + tall + 1 + 3 * high + 2 + 1
+        jobs = [j for j in self.listed() if j["state"] in BUSY or now - self.over_at < 6 and j["state"] == "failed"][:3 if room >= 38 else 2]
+        fixed = 3 + 1 + 3 * high + 2 + 1
         left_ = room - fixed - (len(says) + 1 if says else 0) - (2 * len(jobs) + 1 if jobs else 0)
-        list_ = max(0, min(10 if tall else 5, left_ - 2, max(1, len(self.recent))))
+        list_ = max(0, min(22 if room >= 38 else 6, left_ - 2, max(1, len(self.recent))))
         gap = max(0, left_ - list_)             # rows that nobody needs: first one above, then one under the devices
         y = top + (gap > 0) + (gap > 4)
         calling = [h for h in self.calls if now - self.calls[h] < 1.1]
@@ -2793,23 +2943,28 @@ class App(Work):
             if calling:
                 s.dots(x + 48, y - 1, echo(now * .9 % 1, 2), (x + 48, top, 5, 4))
             self.spot(x + 37, y - 1, 15, 4, lambda *_: self.call_all())
-        if tall:
-            s.put(x, y + 3, "one look into every device", DUST)
-        y += 4 + tall + (gap > 2)
-        upto = min(1, self.since() / .7)
+        y += 4 + (gap > 2)
         for n, head in enumerate(ORDER):
             d, on = self.devices.get(head), self.pick == n and self.row is None
             good = (d or {}).get("state") == "on"
-            ink = BONE if good and on else SKIN if good else mix(BLACK, DUST, .55) if d else mix(BLACK, DUST, .3)
             if on:
                 s.fill(x - 1, y, wide_ + 1, high, NIGHT)
                 for k in range(high):
                     s.put(x - 1, y + k, "▌", RED)
-            s.dots(x + 1, y, mark(head, size, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto))
-            at, row = x + (20 if tall else 12), y + (high - 4) // 2
-            s.put(at, row, f" {n + 1}  {CALLED[head]} ", BONE if good or on else DUST, WINE if on else None, BOLD | PICK if on else 0)
-            for k, (words, colour) in enumerate(self.about(head, d)):
-                s.put(at + 1, row + 1 + k, words, colour, end=end)
+            if seals:
+                one = self.seal(head, high, good, on)
+                s.picture(x + 1, y, one.cells, one.paint)
+            at, row = x + (20 if tall else 12 if seals else 1), y + max(0, high - 4) // 2
+            s.put(at, row, f" {n + 1}  {CALLED[head]} ", BONE if good or on else DUST, WINE if on else None, BOLD | PICK)
+            said = self.about(head, d)
+            if not seals and len(said) == 3:    # without them the names have the room, and the rest stands in two lines
+                said = [((said[0][0], said[0][1]), (" · " + said[1][0], said[1][1])), (said[2],)]
+            else:
+                said = [(one,) for one in said]
+            for k, line in enumerate(said):
+                c = at + 1
+                for words, colour in line:
+                    c = s.put(c, row + 1 + k, words, colour, end=end)
             self.spot(x - 1, y, wide_ + 1, high, lambda b, *_, n=n: self.device(n) if self.pick == n else self.choose(n))
             y += high + (n < 2)
         y += (gap > 1) + (gap > 3)
@@ -2846,6 +3001,15 @@ class App(Work):
             k = s.put(end - way, y, a, FIRE.get(e.get("from"), FIRE["thor"])[2])
             s.put(s.put(k, y, " ► ", DUST), y, b, SKIN)
             self.spot(x, y, wide_, 1, lambda *_, e=e: self.book_entry(e))
+
+    def seal(self, head, rows, good, on=False):
+        """The mark of a device in all its dots, as high as so many rows."""
+        key = head, rows, good, on, self.cell
+        if key not in self.fine_marks:
+            k, ground = 3 if rows > 5 else 2, NIGHT if on else BLACK
+            size = rows * self.cell[1] // k // 2 * 2 - 1
+            self.fine_marks[key] = Dots(mark(head, size, (BONE if on else SKIN) if good else mix(BLACK, DUST, .5), BLOOD if good else mix(BLACK, BLOOD, .4), ground), self.cell, k, ground)
+        return self.fine_marks[key]
 
     def telling(self, w):
         """What somebody should know who only opens the window: (words, colour, the key that answers it)."""
@@ -2896,7 +3060,6 @@ class App(Work):
             wide_ = 28 + 12 + 2 + 34
             x = (w - wide_) // 2
             s.dots(x + 42, y + 3, name)
-            self.middle(y + 6, "one look into every device", DUST, x=x + 42, w=34)
             s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
             self.spot(x, y, 28, 8, lambda *_: self.call_all())
             if talk:
@@ -2965,7 +3128,7 @@ class App(Work):
         state = d.get("state")
         if state == "on":
             free = f"{big(d['free'])} free" if d.get("free") else ""
-            power = f"{d['battery']} %" if d.get("battery") is not None else ""
+            power = f"battery {d['battery']} %" if d.get("battery") is not None else ""
             ms = self.echoes.get(head)
             back = f"answers in {max(1, round(ms))} ms" if ms is not None else "listening ..." if time.monotonic() - self.calls.get(head, -99) < 1.1 else ""
             return [(ON + (" on" if head != self.me else " on, you are here"), COLD), (" · ".join(filter(None, [free, power])), DUST), (back, COLD if ms is not None else DUST)]
@@ -3253,6 +3416,13 @@ class App(Work):
             dots = p["dots"]
             if p["for"] != (w, room, p["small"]) and not p["drawing"]:
                 self.paint(p, w, room)
+            if (one := p.get("fine")) and p["fine_for"] == (w, room, self.cell):
+                s.picture((w - one.w) // 2, y + (room - one.h) // 2, one.cells, one.paint)
+                if p["words"] and one.h < room:
+                    self.middle(y + room - 1, p["words"], DUST)
+                return
+            if dots and self.cell and not p["drawing"] and not p["small"] and p.get("fine_for") != (w, room, self.cell):
+                self.sharpen(p, w, room)
             if dots:
                 x, up = (w - len(dots[0])) // 2, (room - (len(dots) + 1) // 2) // 2
                 s.dots(x, y + up, dots)
@@ -3293,6 +3463,34 @@ class App(Work):
             except Cannot as c:
                 raise Trouble("cannot", str(c)) from None
         self.go(safe_do, then)
+
+    def sharpen(self, p, w, room):
+        """The blocks were there at once. Now the same picture in all its dots, first half as fine, then as fine as the window is."""
+        cell, data, halt = self.cell, p["data"], p["halt"]
+        form = p["fine_for"] = w, room, cell
+
+        def step(times):
+            def do():
+                try:
+                    rows = draw(data, (w - 2) * cell[0] // times, room * cell[1] // times, 25, halt, 8 * cell[0] // times)
+                except Cannot as c:
+                    raise Trouble("cannot", str(c)) from None
+                if times == 1 and (not p.get("fine") or len(rows) <= len(p["fine"].lines) + 40):
+                    return None                 # it has no more than that
+                one = Dots(rows, cell, times)
+                for y in range(one.h):
+                    if halt.is_set():
+                        break
+                    one.paint(y, 0, one.w)
+                return one
+
+            def then(one, bad):
+                if self.peek is p and p["fine_for"] == form and one:
+                    p["fine"] = one
+                    if times > 1:
+                        step(1)
+            self.go(do, then)
+        step(2)
 
     def card(self, p, y, room):
         """What can't be shown here still has a face."""
@@ -3491,10 +3689,13 @@ class App(Work):
             return
         a, b = (h if h in ORDER else "thor" for h in (split(j["from"])[0], split(j["to"])[0]))
         x0, x1, state = words + 1, w - 11, j["state"]
-        if w >= 100:
-            s.dots(x0, y, mark(a, 8, SKIN))
-        s.dots(x1, y, mark(b, 8, BONE if state == "done" else SKIN))
         l, r = x0 + (11 if w >= 100 else 0), x1 - 2
+        for at, head, on in ((x0, a, w >= 100), (x1, b, True)):
+            if on and self.cell and lines_of(head) and rows >= 4:
+                one = self.seal(head, 4, True)
+                s.picture(at + (9 - one.w) // 2, y, one.cells, one.paint)
+            elif on:
+                s.put(at if head == b else at + 10 - long(CALLED[head]), y + 1, CALLED[head], BONE if state == "done" or head == a else SKIN)
         two = 14 if (j.get("size") or 0) >= 4e9 and r - l > 44 else 0            # a heavy one takes two of them
         at, going, now = l + round((r - l - 15 - two) * self.share(j)), state == "going", time.monotonic()
         for n in range(l, r):
@@ -3977,6 +4178,7 @@ class App(Work):
         threading.Thread(target=self.follow, daemon=True).start()
         self.ask_devices()
         self.go(Cave, self.has_cave)
+        self.term.write(ASK)
         try:
             while not self.over:
                 w, h = self.term.size()
@@ -3994,6 +4196,10 @@ class App(Work):
                     self.touched = time.monotonic()
                     if e[0] == "bye":
                         self.over = True
+                    elif e[0] == "cell":
+                        self.dots = e[1:] if 4 <= e[1] <= 64 and 8 <= e[2] <= 128 else CELL
+                    elif e[0] == "can":
+                        self.cell = self.dots if 4 in e[1] and self.screen.colours == 24 and os.environ.get("LEGION_PICTURES", "1") != "0" else None
                     elif e[0] == "key":
                         if self.view == "home" and self.since() < .7:
                             self.born -= 1      # no show for somebody who knows what they want
