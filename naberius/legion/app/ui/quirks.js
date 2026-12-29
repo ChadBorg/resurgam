@@ -109,9 +109,15 @@ export function* shoulder(me, {called = () => false} = {}) {
   try { yield* until(me, piece, called, ends) } finally { sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, tip: 0, x: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
 }
 // 4. He eats a page. Is the Old One asleep? Is the Nose looking elsewhere? Then he tears a corner off, very quietly, and eats it, reading. And looks up, and there you are. He stops chewing. Over his head nine bats look somewhere else, one after the other
-const NIPS = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -56], [47, -58], "swing"], [[59, -55], [42, -65], "swing"], [[58, -55], [39, -69], "pinch"], [[58, -55], [37, -71], "pinch"], [[58, -55], [38, -70], "pinch"],
-  [[58, -55], [40, -69], "pinch", 0, 1], [[58, -55], [35, -71], "pinch", 0, 1], [[58, -55], [32, -70], "pinch", 0, 1], [[58, -55], [34, -70], "pinch"]], HAS = 6          // from HAS on he has the corner, from 8 on it's off
-const nips = (me, i) => { const [e, w, what, wide = 0, holds = 0] = NIPS[i]; set(me.s.armR, e, w, what, {wide, holds}); me.nipped = i }
+// The way of his hand from the chair to the corner of the page, a dot at a time: [the drawing, how far it's turned at the wrist, elbow and wrist from and to, how far its fingers are spread]
+const NIPS = [], last = what => NIPS.findLastIndex(n => n[2] === what && !n[3].roll)
+for (const [what, roll, [e, w], [f, x], wide = [0, 0]] of [["lie", 0, [LIE.elbow, LIE.wrist], [[61, -58], [52, -53]], [0, 1]], ["swing", -30, [[61, -58], [51, -56]], [[60, -57], [49, -58]]], ["swing", 0, [[60, -56], [47, -59]], [[59, -55], [45, -62]]], ["swing", 22, [[59, -55], [44, -64]], [[59, -55], [43, -65]]],
+  ["turn", 0, [[59, -55], [42, -66]], [[58, -55], [40, -69]]], ["turn", 28, [[58, -55], [40, -70]], [[58, -55], [39, -72]]], ["pinch", 0, [[58, -55], [38, -73]], [[58, -55], [38, -73]]]]) {
+  const n = Math.max(1, Math.round(Math.max(Math.abs(x[0] - w[0]), Math.abs(x[1] - w[1])))), at = (a, b, i) => a.map((v, k) => Math.round(v + (b[k] - v) * i / n)); for (let i = 0; i <= (what === "pinch" ? 0 : n); i++) NIPS.push([at(e, f, i), at(w, x, i), what, {wide: Math.round(2 * (wide[0] + (wide[1] - wide[0]) * i / n)) / 2, roll}])
+}
+const WAITS = last("swing"), HAS = NIPS.length - 1, PULLS = HAS + 1          // here it stands still in the air; here it has the corner; and from here on it pulls: twice, then the corner is off, and the hand takes it to his mouth
+for (const [x, y, holds] of [[38, -73, 1], [39, -73, 1], [40, -74, 1], [41, -74, 1], [42, -75, 1], [45, -76, 1], [46, -76, 1], [45, -78, 2], [43, -79, 3], [42, -78, 4], [41, -76, 5], [40, -73, 6]]) NIPS.push([[58, -55], [x, y], "pinch", {holds}])
+const nips = (me, i) => { const [e, w, what, more] = NIPS[i]; set(me.s.armR, e, w, what, {holds: 0, roll: 0, ...more}); me.nipped = i }
 // All nine have woken and watch him eat. Then they look somewhere else, the one next to his head first, then to both sides outwards, and last of all the little one, who hasn't understood yet that one has to
 const SHY = [3, 4, 2, 5, 8, 1, 7, 0, 6], hung = me => SHY.map(i => me.flock[i]).filter(b => b.mode === "hang")
 const stares = me => me.run((function* () { try { for (const b of [...hung(me)].reverse()) { const big = b.r.kind === "tiny"; b.wake = big ? 2 : .5; yield 4; if (!big) b.wake = 1; yield 3 } yield 9999 } finally { for (const b of hung(me)) if (b.turns == null) b.wake = 0 } })(), "shy")
@@ -119,14 +125,16 @@ const shies = b => { b.wake = 0; b.turns = (b.r.x < 0 ? -1 : 1) * (b.r.flip ? -1
 const unshy = me => { me.stop("shy"); SHY.forEach((i, k) => { const b = me.flock[i]; if (b.turns != null) me.run((function* () { yield 1 + 2 * k; b.turns = null })()) }) }
 export function* eats(me, {called = () => false} = {}) {
   const {s} = me, o = s.left, m = s.mid, n = s.right, b = s.book, lines = () => me.run((function* () { for (;;) yield* me.line() })(), "mid"); while (me.busy.leaf) yield 1; me.hush("left", "right", "armR", "mid"); Object.assign(n, HEAD); sinks(me, 0); me.nipped = 0
-  const goes = function* (list) { for (const [i, k] of list) { nips(me, i); yield k } }, looks = function* (list) { for (const [l, k] of list) { m.look = l; yield k } }
+  const looks = function* (list) { for (const [l, k] of list) { m.look = l; yield k } }
   const chews = () => me.run((function* () { for (;;) for (const [j, y, k] of [[.2, 0, 2], [.6, 0, 3], [.4, 0, 2], [.2, 1, 3], [0, 1, 2]]) { m.jaw = j; m.y = y; yield k } })(), "chew")          // his whole head goes with it
   const piece = (function* () {
     lines(); for (const [i, k] of [[1, 12], [2, 14], [3, 8]]) { sinks(me, i); yield k } n.look = 2; yield 16; me.stop("mid"); m.lid = .4; m.look = 0; yield 14          // he has stopped reading
     Object.assign(m, {read: 0, down: .66}); yield* looks([[-1, 20], [0, 2], [1, 20], [0, 2]]); Object.assign(m, {read: 1, down: 1}); yield 14          // asleep. And that one is counting candles. Nobody has seen anything
-    yield* goes([[1, 4], [2, 4], [3, 4]]); n.ear = -.6; m.look = 1; yield 3; n.ear = 0; yield 16; m.look = 0; yield* goes([[4, 5], [5, 5], [HAS, 9]])          // the hand goes up by itself, as it were. An ear moved: it stands still, in the middle of the air
-    b.bitten = b.n; for (const [v, l] of [[.5, -1], [.8, 1]]) { b.bite = v; nips(me, 7); me.onSound?.("paper", .25); yield 3; nips(me, HAS); m.look = l; yield 15 } b.bite = 1; me.onSound?.("paper", .4); m.look = 0; yield* goes([[8, 12]])
-    m.look = 1; m.jaw = .4; yield* goes([[9, 3]]); m.x = 1; yield 1; m.jaw = .6; yield* goes([[10, 3]]); m.x = 2; yield 3; m.paper = 3; m.jaw = .2; yield* goes([[11, 4]]); m.x = 1; m.look = -1; yield* goes([[5, 2], [4, 2]]); m.x = 0; yield* goes([[3, 2], [2, 2], [1, 2], [0, 6]])
+    for (let i = 1; i <= WAITS; i++) { nips(me, i); yield 2 } n.ear = -.6; m.look = 1; yield 3; n.ear = 0; yield 16; m.look = 0; for (let i = WAITS + 1; i <= HAS; i++) { nips(me, i); yield 2 } yield 6          // the hand goes up by itself, as it were. An ear moved: it stands still, in the middle of the air
+    // It pulls, and the book gives a little; again; and then it's off, and the hand flies back with it. Has anybody heard?
+    b.bitten = b.n; b.bite = .5; nips(me, PULLS + 1); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 2); b.x = -8; yield 4; m.look = -1; yield 9; nips(me, PULLS + 1); b.x = -9; yield 4; m.look = 0; yield 2; nips(me, PULLS + 2); yield 1; b.bite = .8; b.x = -8; nips(me, PULLS + 3); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 4); yield 5
+    b.bite = 1; me.onSound?.("paper", .4); nips(me, PULLS + 5); b.x = -10; yield 1; nips(me, PULLS + 6); yield 1; b.x = -9; yield 6; m.look = 1; yield 9; m.look = 0; yield 4
+    nips(me, PULLS + 7); yield 2; m.jaw = .2; nips(me, PULLS + 8); yield 2; m.look = 1; m.jaw = .4; m.x = 1; nips(me, PULLS + 9); yield 2; m.jaw = .6; m.x = 2; nips(me, PULLS + 10); yield 2; nips(me, PULLS + 11); yield 3; m.paper = 3; m.jaw = .2; nips(me, HAS); yield 4; m.x = 1; m.look = -1; for (let i = HAS - 4; i > 0; i -= 4) { nips(me, i); if (i < 9) m.x = 0; yield 2 } nips(me, 0); m.x = 0; yield 6
     chews(); stares(me); m.look = 0; yield 24; m.look = 1; yield 14; m.look = -1; yield 22          // and reads on, more or less
     Object.assign(m, {read: 0, look: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 13; me.stop("chew"); Object.assign(m, {lid: 0, jaw: .2, y: 0}); yield 20          // there's somebody
     for (const b of hung(me)) { if (b.r.kind === "tiny") yield 16; shies(b); yield 6 } yield 20; n.look = -1; yield 16
@@ -134,28 +142,29 @@ export function* eats(me, {called = () => false} = {}) {
     n.look = 0; unshy(me); for (const y of [-2, -1, -2, -1, -2, -1]) { n.y = y; yield 3 } n.look = -1; yield 20; n.look = 0; yield* starts(me, []); yield 20          // what smells of paper here?
   })()
   const ends = function* () {
-    me.stop("chew"); unshy(me); if (b.bitten === b.n && b.bite < 1) b.bitten = null
+    me.stop("chew"); unshy(me); b.x = -9; if (b.bitten === b.n && b.bite < 1) b.bitten = null
     for (let k = 0; ; k++) { const head = m.down < 1 || m.x || m.y || m.paper || m.jaw; if (!me.nipped && !me.sunk && !head) return
-      if (me.nipped && (k % 2 === 0 || !head && !me.sunk)) nips(me, me.nipped > 5 ? 5 : me.nipped === 2 ? 0 : me.nipped - 1)
+      if (me.nipped && (k % 2 === 0 || !head && !me.sunk)) nips(me, me.nipped > HAS ? HAS : Math.max(0, me.nipped - 5))
       else if (m.paper || m.jaw) Object.assign(m, {paper: 0, jaw: 0, lid: .4}); else if (head) Object.assign(m, {down: m.down > .6 ? 1 : m.down + .34, read: 1, x: 0, y: 0, lid: .4, look: 0}); else sinks(me, 0)
       yield 1 }
   }
-  try { yield* until(me, piece, called, ends) } finally { me.stop("chew"); unshy(me); if (b.bite < 1) b.bitten = null; set(s.armR, LIE.elbow, LIE.wrist, "lie", {holds: 0}); me.nipped = 0; sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, paper: 0, x: 0, y: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
+  try { yield* until(me, piece, called, ends) } finally { me.stop("chew"); unshy(me); if (b.bite < 1) b.bitten = null; b.x = -9; set(s.armR, LIE.elbow, LIE.wrist, "lie", {holds: 0, roll: 0}); me.nipped = 0; sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, paper: 0, x: 0, y: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
 }
 // 5. He has lost his place. Somebody touched him and he looked up; down again, and where was he? The Nose, who can't read, knows it. He looks at where the snout is pointing, and reads on somewhere else, out of pride
 export function* lost(me, {called = () => false, sure = false} = {}) {
   const {s} = me, m = s.mid, n = s.right; me.hush("right", "mid"); Object.assign(n, HEAD); me.dipped = 0; Object.assign(m, {read: 1, down: 1, lid: .4, look: 0})
   const looks = function* (list) { for (const [l, k] of list) { m.look = l; yield k } }, goes = function* (list) { for (const [i, k] of list) { dips(me, i); yield k } }
   const piece = (function* () {
-    yield 6; yield* looks([[-1, 5], [0, 2], [1, 5], [-1, 3], [0, 2], [1, 3], [-1, 3], [0, 6]]); m.y = 1; yield 14          // twice over all the lines, quicker the second time. He bends down to it: it was here somewhere
+    yield 5; m.y = -1; yield 2; for (const [a, z] of [[4, 2], [2, 0]]) { for (let i = -2; i < 2; i++) { m.y = i; m.look = -1; yield a; if (z) { m.look = 0; yield z } m.look = 1; yield a } if (z) { m.look = 0; m.y = -1; yield 1 } }          // down the page, line by line, with a jerk back up, and once more at twice the speed
+    m.look = 0; m.y = 2; yield 2; m.y = 3; yield 3; m.ear = .5; yield 1; m.ear = 1; yield 13          // he bends down to it: it was here somewhere
     if (sure || me.rand() < .7) {
-      yield* goes([[1, 2], [2, 2], [3, 2], [4, 4], [3, 3], [4, 12]]); m.look = 1; yield 15; m.y = 0; m.look = 0; yield 3; m.look = -1; yield 3; m.tip = -2; yield 24          // there. No, thank you
+      yield* goes([[1, 2], [2, 2]]); m.ear = .5; yield* goes([[3, 2]]); m.ear = 0; yield* goes([[4, 4], [3, 3], [4, 12]]); m.look = 1; yield 13; for (const y of [2, 1]) { m.y = y; yield 1 } m.y = 0; m.look = 0; yield 3; m.look = -1; yield 3; m.tip = -2; yield 24          // there. No, thank you
       yield* goes([[3, 3], [2, 2], [1, 2]]); dips(me, 0); n.ear = .33; n.tip = 12; yield 14; n.ear = 0; n.tip = 8; m.tip = 0
-    } else { yield* looks([[1, 9], [0, 2], [-1, 4]]); m.y = 0; yield 6 }          // or he pretends to have found it by himself
+    } else { m.ear = 0; yield* looks([[1, 9], [0, 2]]); m.y = 1; yield* looks([[-1, 4]]); m.y = 0; yield 6 }          // or he pretends to have found it by himself
     me.run((function* () { for (;;) yield* me.line() })(), "mid"); yield 24
   })()
-  const ends = function* () { for (;;) { const nose = n.tip !== 8, mid = m.y || m.tip; if (!me.dipped && !nose && !mid) return; if (me.dipped) dips(me, me.dipped - 1); else if (nose) { n.tip = 8; n.ear = 0 } else Object.assign(m, {y: 0, tip: 0}); yield 1 } }
-  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, y: 0, tip: 0}); rests(me) }
+  const ends = function* () { for (;;) { const nose = n.tip !== 8, mid = m.y || m.tip || m.ear; if (!me.dipped && !nose && !mid) return; if (me.dipped) dips(me, me.dipped - 1); else if (nose) { n.tip = 8; n.ear = 0 } else Object.assign(m, {y: m.y - Math.sign(m.y), tip: 0, ear: 0}); yield 1 } }
+  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, y: 0, tip: 0, ear: 0}); rests(me) }
 }
 // 6. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
 // so nothing here stands shorter than four, and it looks the same whether four, twelve or twenty-four pictures are drawn in a second. Nothing is drawn more often for it
