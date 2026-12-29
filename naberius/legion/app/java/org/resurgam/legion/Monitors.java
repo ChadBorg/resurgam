@@ -1,5 +1,7 @@
 package org.resurgam.legion;
 
+import java.util.Arrays;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -35,6 +37,11 @@ final class Monitors {
     /** {wide, high}, or nothing. */
     int[] seen() {
         return at < 0 ? null : all[at];
+    }
+
+    /** Whether they still have the same sizes, wherever the pointer is. */
+    boolean same(Monitors other) {
+        return Arrays.deepEquals(all, other.all);
     }
 
     /** The size, if it's the same for all of them. */
