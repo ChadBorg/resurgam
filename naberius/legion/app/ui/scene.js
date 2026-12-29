@@ -9,7 +9,7 @@ import {staff, crystal, sides} from "./staff.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped} from "./tome.js"
 import {GROUPS, wax, spark} from "./candles.js"
-import {burning, still} from "./flames.js"
+import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
@@ -37,14 +37,13 @@ export function draw(stage, s) {
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
-    const mine = own(i), hot = mine > .5, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1]); let glow = 0, lean = 0, high = 0
+    const mine = own(i), hot = mine > .5, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1])
     for (const [dx, dy, h, w, k] of list) {
       put(`wax${h},${w},${i * 7 + k}`, () => wax(h, w, i * 7 + k), g.x + dx, g.y + dy, {lift: back === true ? -.4 : 0})
       const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
-      glow += f.light; lean += f.spark ? 0 : f.tip; high += f.spark ? 0 : f.high - (f.size > 1 ? 9 : 5)
     }
-    const m = list.length; lamps.push({x: g.x + .8 * lean / m, y: g.y - 20 - .6 * high / m, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * .83 * glow / m * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees
+    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
