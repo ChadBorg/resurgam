@@ -139,7 +139,7 @@ final class Fresh {
     /** All of it, or nothing. */
     private boolean fetch() {
         synchronized (one) {
-            File part = new File(phone.fresh(), "part");
+            File part = new File(phone.fresh(), "part-" + Text.number(8));       // a name of its own each time, so nobody can remember what an earlier one was
             String why;
             int n = 0;
             try {

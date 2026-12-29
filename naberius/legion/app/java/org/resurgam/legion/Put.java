@@ -34,6 +34,7 @@ public final class Put extends BroadcastReceiver {
             if (its == null || !c.getPackageName().equals(its.packageName) || its.getLongVersionCode() != number || its.signingInfo == null || !signers(its).equals(signers(own))) return "What came isn't Legion, so it was thrown away.";
             return number > own.getLongVersionCode() ? "" : "What came isn't newer.";
         } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            android.util.Log.i("Legion", "fresh: " + e.getClass().getSimpleName());
             return "What came can't be read, so it was thrown away.";
         }
     }
