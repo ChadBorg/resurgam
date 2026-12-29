@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -653,6 +654,8 @@ class Shown:
                     last[0] = time.monotonic(); self.tell(id_, "on")
                 elif what.get("state") == "over":
                     why = str(what.get("why"))
+                    if what.get("at"):                          # for whoever looks for the fault
+                        logging.getLogger("legion").warning("the screen wasn't shown any longer: %s", str(what["at"])[:200])
         except OSError:
             pass
         finally:

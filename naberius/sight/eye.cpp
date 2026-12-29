@@ -26,7 +26,6 @@
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/video/format-utils.h>
-#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -37,22 +36,29 @@
 #include <xcb/xcb.h>
 
 static const bool loud = getenv("NABERIUS_LOUD");
-#define TALK(...) do { if (loud) { fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static const int64_t launched = now_ms();
+#define TALK(...) do { if (loud) { fprintf(stderr, "%6.2f  ", double(now_ms() - launched) / 1000); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static std::mutex faultLock; static std::string fault;                          // where it broke, for the log. The first one counts
+static void broke(const std::string &where) { TALK("broken: %s", where.c_str()); const std::lock_guard l(faultLock); if (fault.empty()) fault = where; }
 static std::atomic<const char *> ending{nullptr};                               // why it's over, once it is
 static int bell = -1;                                                           // wakes the loop below
-static void over(const char *why) { const char *none = nullptr; if (ending.compare_exchange_strong(none, why)) TALK("over: %s", why); const uint64_t n = 1; (void)!write(bell, &n, sizeof n); }
+static void over(const char *why, const std::string &where = {}) { if (!where.empty()) broke(where); const char *none = nullptr; if (ending.compare_exchange_strong(none, why)) TALK("over: %s", why); const uint64_t n = 1; (void)!write(bell, &n, sizeof n); }
 
 // ------------------------------------------------------------------ the picture on its way: made to fit, encoded, sent
 class Film {
 public:
     Film(Line &line, const Flat &job) : line(line), w0(int(number(job, "w", 320, 3840, 1920))), h0(int(number(job, "h", 240, 2400, 1200))), fps(int(number(job, "fps", 10, 120, 60))) {
         const std::string codecs = word(job, "codecs");
-        for (size_t at = 0; at < codecs.size() && codec.empty();) { const size_t e = std::min(codecs.find(' ', at), codecs.size()); const std::string c = codecs.substr(at, e - at); at = e + 1; if (GstElementFactory *f = c == "hevc" || c == "h264" || c == "av1" ? gst_element_factory_find(maker(c)) : nullptr) { codec = c; gst_object_unref(f); } }
+        for (size_t at = 0; at < codecs.size() && codec.empty();) { const size_t e = std::min(codecs.find(' ', at), codecs.size()); const std::string c = codecs.substr(at, e - at); at = e + 1; if (c == "av1" && w0 * h0 > 1920 * 1200 && codecs != c) continue;           // the chip makes only 26 of those a second in 4K
+            if (GstElementFactory *f = c == "hevc" || c == "h264" || c == "av1" ? gst_element_factory_find(maker(c)) : nullptr) { codec = c; gst_object_unref(f); } }
         if (codec.empty()) codec = "h264";
     }
     ~Film() { stop(); }
     std::string where = "desktop"; bool steers = false, sounds = false;
+    const std::string &codec_() const { return codec; }
     int pace() const { return std::min(fps, easy ? 30 : fps); }
+    // As large as the one who looks can use, in the screen's own shape.
+    std::pair<int, int> fits(int sw, int sh) const { const double z = std::min({1., double(w0) / sw, double(h0) / sh}); return {std::max(64, int(sw * z + .5) & ~1), std::max(64, int(sh * z + .5) & ~1)}; }
     std::atomic<bool> easy{false}, rest{false};                                 // easy: the game on this Go comes first. rest: nobody looks right now
 
     bool start() {
@@ -69,7 +75,7 @@ public:
         gst_app_sink_set_callbacks(GST_APP_SINK(mid), &a, this, nullptr); gst_app_sink_set_callbacks(GST_APP_SINK(out), &b, this, nullptr);
         GstBus *bus = gst_element_get_bus(pipe);
         gst_bus_set_sync_handler(bus, [](GstBus *, GstMessage *m, gpointer) {
-            if (GST_MESSAGE_TYPE(m) == GST_MESSAGE_ERROR) { GError *e = nullptr; gchar *more = nullptr; gst_message_parse_error(m, &e, &more); TALK("%s: %s (%s)", GST_OBJECT_NAME(m->src), e->message, more ? more : ""); g_error_free(e); g_free(more); over("broken"); }
+            if (GST_MESSAGE_TYPE(m) == GST_MESSAGE_ERROR) { GError *e = nullptr; gchar *more = nullptr; gst_message_parse_error(m, &e, &more); TALK("%s: %s (%s)", GST_OBJECT_NAME(m->src), e->message, more ? more : ""); over("broken", std::string("the picture's way through the chip, ") + GST_OBJECT_NAME(m->src) + ": " + e->message); g_error_free(e); g_free(more); }
             return GST_BUS_PASS; }, nullptr, nullptr);
         gst_object_unref(bus);
         return gst_element_set_state(pipe, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE;
@@ -154,7 +160,7 @@ private:
         if (gst_buffer_map(b, &m, GST_MAP_READ)) {
             constexpr GstClockTime ahead = 3600000 * GST_SECOND;                // GStreamer's encoders count from there, so that nothing falls below zero
             const int64_t when = base + int64_t((GST_BUFFER_PTS(b) >= ahead ? GST_BUFFER_PTS(b) - ahead : GST_BUFFER_PTS(b)) / 1000);
-            { const std::lock_guard l(lock); way.emplace_back(when, now_us()); inside = std::max(0, inside - 1); ++count.made; count.bytes += long(m.size); spent += long(m.size); }
+            { const std::lock_guard l(lock); if (!count.made) TALK("the first picture is made"); way.emplace_back(when, now_us()); inside = std::max(0, inside - 1); ++count.made; count.bytes += long(m.size); spent += long(m.size); }
             line.tell(Picture, m.data, m.size, !GST_BUFFER_FLAG_IS_SET(b, GST_BUFFER_FLAG_DELTA_UNIT), uint64_t(when)); gst_buffer_unmap(b, &m);
         }
         gst_sample_unref(a); return GST_FLOW_OK;
@@ -201,17 +207,29 @@ public:
         pw_stream_connect(audio, PW_DIRECTION_INPUT, PW_ID_ANY, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), p, 1);
         pw_thread_loop_unlock(loop);
     }
-    void watch(uint32_t node) {
-        const std::vector<uint64_t> layouts = film.layouts();
+    void watch(uint32_t node, std::pair<int, int> screen) {
+        layouts = film.layouts(); TALK("%zu ways for the chip to take it in", layouts.size());
         pw_thread_loop_lock(loop);
         video = pw_stream_new(core, "legion-eye", pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Screen", PW_KEY_NODE_DONT_RECONNECT, "true", nullptr));
         static const pw_stream_events ev = [] {
-            pw_stream_events v{}; v.version = PW_VERSION_STREAM_EVENTS; v.process = [](void *me) { static_cast<Pipes *>(me)->drawn(); }; v.param_changed = [](void *me, uint32_t id, const spa_pod *p) { static_cast<Pipes *>(me)->agreed(id, p); };
-            v.state_changed = [](void *, pw_stream_state, pw_stream_state s, const char *e) { TALK("KDE's stream: %s %s", pw_stream_state_as_string(s), e ? e : ""); if (s == PW_STREAM_STATE_ERROR) over("broken"); }; return v; }();
+            pw_stream_events v{}; v.version = PW_VERSION_STREAM_EVENTS; v.process = [](void *me) { static_cast<Pipes *>(me)->drawn(); }; v.add_buffer = [](void *me, pw_buffer *b) { auto *x = static_cast<Pipes *>(me); x->there[b] = ++x->numbers; }; v.remove_buffer = [](void *me, pw_buffer *b) { static_cast<Pipes *>(me)->there.erase(b); }; v.param_changed = [](void *me, uint32_t id, const spa_pod *p) { static_cast<Pipes *>(me)->agreed(id, p); };
+            v.state_changed = [](void *, pw_stream_state, pw_stream_state s, const char *e) { TALK("KDE's stream: %s %s", pw_stream_state_as_string(s), e ? e : ""); if (s == PW_STREAM_STATE_ERROR) over("broken", std::string("KDE's stream: ") + (e ? e : "an error")); }; return v; }();
         pw_stream_add_listener(video, &videoHook, &ev, this);
-        uint8_t buf[8192]; spa_pod_builder b; spa_pod_builder_init(&b, buf, sizeof buf); const spa_pod *p[2]; int n = 0;
+        uint8_t buf[8192]; const spa_pod *p[2]; const uint32_t n = offer(screen, buf, sizeof buf, p);
+        pw_stream_connect(video, PW_DIRECTION_INPUT, node, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), p, n);
+        pw_thread_loop_unlock(loop);
+    }
+    // The screen has another size or lies another way now: KDE makes the picture fit, instead of putting black beside it.
+    void follow(std::pair<int, int> screen) {
+        if (screen == asked || screen.first < 1 || screen.second < 1) return;
+        pw_thread_loop_lock(loop); uint8_t buf[8192]; const spa_pod *p[2]; const uint32_t n = offer(screen, buf, sizeof buf, p); pw_stream_update_params(video, p, n); pw_thread_loop_unlock(loop);
+    }
+    std::atomic<bool> mute{false};
+private:
+    uint32_t offer(std::pair<int, int> screen, uint8_t *buf, size_t room, const spa_pod **p) {
+        spa_pod_builder b; spa_pod_builder_init(&b, buf, uint32_t(room)); uint32_t n = 0; asked = screen; const auto [wide, high_] = film.fits(screen.first, screen.second); TALK("asking KDE for %dx%d of %dx%d", wide, high_, screen.first, screen.second);
         for (const bool chip : {true, false}) if (!chip || !layouts.empty()) {
-            spa_pod_frame f, c; const spa_rectangle size{1920, 1200}, low{16, 16}, high{8192, 8192}; const spa_fraction any{0, 1}, top{240, 1};
+            spa_pod_frame f, c; const spa_rectangle size{uint32_t(wide), uint32_t(high_)}, low{16, 16}, high{8192, 8192}; const spa_fraction any{0, 1}, top{240, 1};
             spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat);
             spa_pod_builder_add(&b, SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video), SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw), SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRx), 0);
             if (chip) {
@@ -221,14 +239,12 @@ public:
             spa_pod_builder_add(&b, SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&size, &low, &high), SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&any, &any, &top), 0);
             p[n++] = static_cast<const spa_pod *>(spa_pod_builder_pop(&b, &f));
         }
-        pw_stream_connect(video, PW_DIRECTION_INPUT, node, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), p, uint32_t(n));
-        pw_thread_loop_unlock(loop);
+        return n;
     }
-    std::atomic<bool> mute{false};
-private:
+    std::vector<uint64_t> layouts; std::pair<int, int> asked;
     void agreed(uint32_t id, const spa_pod *p) {
         if (!p || id != SPA_PARAM_Format) return;
-        format = {}; if (spa_format_video_raw_parse(p, &format) < 0) return over("broken");
+        format = {}; if (spa_format_video_raw_parse(p, &format) < 0) return over("broken", "KDE's stream: a picture of an unknown kind");
         chip = spa_pod_find_prop(p, nullptr, SPA_FORMAT_VIDEO_modifier); TALK("KDE gives %ux%u %s", format.size.width, format.size.height, chip ? "on the chip" : "in memory");
         if (caps) gst_caps_unref(caps);
         gchar *layout = chip ? gst_video_dma_drm_fourcc_to_string(GST_MAKE_FOURCC('X', 'R', '2', '4'), format.modifier) : nullptr;
@@ -238,7 +254,10 @@ private:
         const spa_pod *q[1] = {static_cast<const spa_pod *>(spa_pod_builder_add_object(&b, SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers, SPA_PARAM_BUFFERS_buffers, SPA_POD_CHOICE_RANGE_Int(5, 3, 8), SPA_PARAM_BUFFERS_dataType, SPA_POD_CHOICE_FLAGS_Int(chip ? 1 << SPA_DATA_DmaBuf : 1 << SPA_DATA_MemFd | 1 << SPA_DATA_MemPtr)))};
         pw_stream_update_params(video, q, 1);
     }
-    struct Loan { Pipes *me; pw_buffer *b; };                                    // KDE's picture is given back when the chip is done with it
+    // KDE's picture is given back when the chip is done with it. When the screen turns meanwhile, KDE takes all of them away at once
+    // and brings new ones: then there is nothing to give back, though the new one may lie in the same place.
+    struct Loan { Pipes *me; pw_buffer *b; uint64_t number; };
+    std::map<pw_buffer *, uint64_t> there; uint64_t numbers = 0;                // only ever touched by PipeWire's own thread
     void drawn() {
         pw_buffer *b, *n = nullptr;
         while ((b = pw_stream_dequeue_buffer(video))) { if (n) pw_stream_queue_buffer(video, n); n = b; }
@@ -253,18 +272,19 @@ private:
                 bool shared = i && d[i].fd == d[0].fd; struct stat x{}, y{};
                 if (i && !shared && !fstat(int(d[i].fd), &x) && !fstat(int(d[0].fd), &y)) shared = x.st_ino == y.st_ino;
                 offset[i] = (shared ? 0 : whole) + d[i].chunk->offset; stride[i] = d[i].chunk->stride;
-                if (!shared) { const off_t s = lseek(int(d[i].fd), 0, SEEK_END); gst_buffer_append_memory(g, gst_dmabuf_allocator_alloc_with_flags(fds, int(d[i].fd), gsize(std::max<off_t>(s, 1)), GST_FD_MEMORY_FLAG_DONT_CLOSE)); whole += gsize(std::max<off_t>(s, 1)); }
+                if (!shared) { const off_t s = lseek(int(d[i].fd), 0, SEEK_END); gst_buffer_append_memory(g, gst_dmabuf_allocator_alloc(fds, fcntl(int(d[i].fd), F_DUPFD_CLOEXEC, 3), gsize(std::max<off_t>(s, 1)))); whole += gsize(std::max<off_t>(s, 1)); }
             }
             gst_buffer_add_video_meta_full(g, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_DMA_DRM, format.size.width, format.size.height, planes, offset, stride);
         } else {
             offset[0] = 0; stride[0] = d[0].chunk->stride; const gsize s = gsize(stride[0]) * format.size.height;
             if (!d[0].data || s > d[0].maxsize) { gst_buffer_unref(g); pw_stream_queue_buffer(video, n); return; }
-            gst_buffer_append_memory(g, gst_memory_new_wrapped(GST_MEMORY_FLAG_READONLY, static_cast<char *>(d[0].data) + d[0].chunk->offset, s, 0, s, nullptr, nullptr));
+            gst_buffer_append_memory(g, gst_allocator_alloc(nullptr, s, nullptr)); gst_buffer_fill(g, 0, static_cast<char *>(d[0].data) + d[0].chunk->offset, s);
             gst_buffer_add_video_meta_full(g, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_BGRx, format.size.width, format.size.height, 1, offset, stride);
+            pw_stream_queue_buffer(video, n); return film.take(g, caps, int(format.size.width), int(format.size.height), t);
         }
         static const GQuark mark = g_quark_from_static_string("legion-loan");
-        gst_mini_object_set_qdata(GST_MINI_OBJECT(g), mark, new Loan{this, n}, [](gpointer p) {
-            Loan *l = static_cast<Loan *>(p); pw_loop_invoke(pw_thread_loop_get_loop(l->me->loop), [](spa_loop *, bool, uint32_t, const void *, size_t, void *u) { Loan *l = static_cast<Loan *>(u); if (l->me->video) pw_stream_queue_buffer(l->me->video, l->b); delete l; return 0; }, 0, nullptr, 0, false, l); });
+        gst_mini_object_set_qdata(GST_MINI_OBJECT(g), mark, new Loan{this, n, there[n]}, [](gpointer p) {
+            Loan *l = static_cast<Loan *>(p); pw_loop_invoke(pw_thread_loop_get_loop(l->me->loop), [](spa_loop *, bool, uint32_t, const void *, size_t, void *u) { Loan *l = static_cast<Loan *>(u); if (const auto i = l->me->there.find(l->b); l->me->video && i != l->me->there.end() && i->second == l->number) pw_stream_queue_buffer(l->me->video, l->b); delete l; return 0; }, 0, nullptr, 0, false, l); });
         film.take(g, caps, int(format.size.width), int(format.size.height), t);
     }
     void heard() {
@@ -343,8 +363,17 @@ private:
         const bool first = !touched.tv_sec; touched = st.st_mtim; return !first;
     }
     void look_for_steam() {
-        const char *n = getenv("DISPLAY"); int screen = 0; x = xcb_connect(n && *n ? n : ":0", &screen); if (xcb_connection_has_error(x)) return;
-        root = xcb_setup_roots_iterator(xcb_get_setup(x)).data->root; const char *names[] = {"GAMESCOPECTRL_REQUEST_SCREENSHOT", "GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT"};
+        std::vector<std::string> all; if (const char *n = getenv("DISPLAY"); n && *n) all.push_back(n);
+        for (int i = 0; i < 10; ++i) if (!access(("/tmp/.X11-unix/X" + std::to_string(i)).c_str(), F_OK)) all.push_back(":" + std::to_string(i));
+        for (const auto &n : all) {
+            int screen = 0; x = xcb_connect(n.c_str(), &screen); if (xcb_connection_has_error(x)) { xcb_disconnect(x); x = nullptr; continue; }
+            root = xcb_setup_roots_iterator(xcb_get_setup(x)).data->root; bool its = false; const char *mark = "GAMESCOPE_XWAYLAND_SERVER_ID";
+            if (auto *a = xcb_intern_atom_reply(x, xcb_intern_atom(x, 1, uint16_t(strlen(mark)), mark), nullptr)) { if (a->atom) if (auto *v = xcb_get_property_reply(x, xcb_get_property(x, 0, root, a->atom, XCB_ATOM_ANY, 0, 1), nullptr)) { its = xcb_get_property_value_length(v) == 4 && !*static_cast<uint32_t *>(xcb_get_property_value(v)); free(v); } free(a); }
+            if (its) { TALK("Steam asks on %s", n.c_str()); break; }
+            xcb_disconnect(x); x = nullptr;
+        }
+        if (!x) { TALK("no display of Steam's"); return; }
+        const char *names[] = {"GAMESCOPECTRL_REQUEST_SCREENSHOT", "GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT"};
         for (int i = 0; i < 2; ++i) if (auto *r = xcb_intern_atom_reply(x, xcb_intern_atom(x, 0, uint16_t(strlen(names[i])), names[i]), nullptr)) { wishes[i] = r->atom; free(r); }
     }
     void run_() {
@@ -355,11 +384,11 @@ private:
             if (came) { int64_t at = came; while (at + beat < due - beat / 4) at += beat; while (now_us() < at && !quit) { hear(now_ms()); if (const int64_t left = at - now_us(); left > 0) usleep(useconds_t(std::min<int64_t>(left, 20000))); } } else if (const int64_t wait = due - now_us(); wait > 0) usleep(useconds_t(wait));
             if (others()) { other = false; for (const int64_t end = now_ms() + 90; !other && now_ms() < end && !quit;) hear(std::min(end, now_ms() + 5)); came = now_us(); }
             took = -1; other = false; const int64_t asked = now_us(); ask(4, 2, {}, pages[turn].path, {2, 0});               // 2: everything that is to be seen, menus too
-            for (int64_t end = asked + 250000; took != turn && now_us() < end && !quit;) { if (!hear(std::min(now_ms() + 5, end / 1000 + 1)) && gone) { over("broken"); return; } if (other) { other = false; end = std::min(end, now_us() + beat * 2 + 8000); } }
+            for (int64_t end = asked + 250000; took != turn && now_us() < end && !quit;) { if (!hear(std::min(now_ms() + 5, end / 1000 + 1)) && gone) { over("broken", "Game Mode hung up"); return; } if (other) { other = false; end = std::min(end, now_us() + beat * 2 + 8000); } }
             if (took != turn) { came = now_us(); turn = (turn + 1) % 3; if (++missed == 8) line.tell(Word, "{\"state\": \"still\", \"words\": \"Nothing is on your Go's screen at the moment.\"}"); continue; }          // no window is there, and it draws none
             if (missed >= 8) line.tell(Word, "{\"state\": \"ok\", \"words\": \"\"}");
             came = now_us(); missed = 0; struct stat st{}; fstat(pages[turn].fd, &st); const size_t size = size_t(st.st_size), row = size_t((w + 255) & ~255), want = row * size_t(h_) * 3 / 2;
-            if (!w || size < want) { TALK("a picture of %zu for %dx%d", size, w, h_); w = 0; for (const int64_t e = now_ms() + 50; now_ms() < e;) hear(e); if (!w) { over("broken"); return; } continue; }
+            if (!w || size < want) { TALK("a picture of %zu for %dx%d", size, w, h_); w = 0; for (const int64_t e = now_ms() + 50; now_ms() < e;) hear(e); if (!w) { over("broken", "Game Mode's picture has the wrong size"); return; } continue; }
             void *p = mmap(nullptr, size, PROT_READ, MAP_SHARED, pages[turn].fd, 0); if (p == MAP_FAILED) continue;
             const bool same = before && cw == w && ch == h_ && gst_buffer_get_size(before) == want && !gst_buffer_memcmp(before, 0, p, want);
             GstBuffer *g = nullptr; if (!same) { g = gst_buffer_new_allocate(nullptr, want, nullptr); gst_buffer_fill(g, 0, p, want); }
@@ -466,19 +495,19 @@ public:
     ~Sign() { if (stream) zkde_screencast_stream_unstable_v1_close(stream); if (layer) zwlr_layer_surface_v1_destroy(layer); if (surface) wl_surface_destroy(surface); if (d) { wl_display_flush(d); wl_display_disconnect(d); } }
     bool open(const std::string &socket) {
         d = wl_display_connect(socket.c_str()); if (!d) return false;
-        static const wl_registry_listener rl = {[](void *me, wl_registry *r, uint32_t n, const char *i, uint32_t v) { static_cast<Sign *>(me)->offered(r, n, i, v); }, [](void *me, wl_registry *, uint32_t n) { auto *s = static_cast<Sign *>(me); for (auto &o : s->outs) if (o->id == n && o->out == s->mine) over("broken"); }};
+        static const wl_registry_listener rl = {[](void *me, wl_registry *r, uint32_t n, const char *i, uint32_t v) { static_cast<Sign *>(me)->offered(r, n, i, v); }, [](void *me, wl_registry *, uint32_t n) { auto *s = static_cast<Sign *>(me); for (auto &o : s->outs) if (o->id == n && o->out == s->mine) over("broken", "that screen was switched off"); }};
         wl_registry_add_listener(wl_display_get_registry(d), &rl, this); wl_display_roundtrip(d); wl_display_roundtrip(d);
-        if (!compositor || !shm || !shell || outs.empty()) { TALK("no room for the sign here"); return false; }
+        if (!compositor || !shm || !shell || outs.empty()) { broke("no room for a sign on " + socket); return false; }
         Out *o = outs[0].get(); for (auto &x : outs) if (x->name == first) o = x.get();
-        mine = o->out; scale = game ? 1 : o->scale; const int high = std::max(480, o->h / std::max(1, scale)); block = std::max(2, int(high / 520. + .5));
+        mine = o->out; TALK("the screen: %s, %dx%d, turned %d, size %d", o->name.c_str(), o->w, o->h, o->turn, o->scale); scale = game ? 1 : o->scale; const int high = std::max(480, o->h / std::max(1, scale)); block = std::max(2, int(high / 520. + .5));
         surface = wl_compositor_create_surface(compositor); layer = zwlr_layer_shell_v1_get_layer_surface(shell, surface, mine, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "legion-eye");
         if (above) kde_lockscreen_overlay_v1_allow(above, surface);             // over KDE's lock, too
-        static const zwlr_layer_surface_v1_listener ll = {[](void *me, zwlr_layer_surface_v1 *l, uint32_t n, uint32_t, uint32_t) { zwlr_layer_surface_v1_ack_configure(l, n); static_cast<Sign *>(me)->placed = true; static_cast<Sign *>(me)->draw(); }, [](void *, zwlr_layer_surface_v1 *) { over("broken"); }};         // no sign, no picture
+        static const zwlr_layer_surface_v1_listener ll = {[](void *me, zwlr_layer_surface_v1 *l, uint32_t n, uint32_t, uint32_t) { zwlr_layer_surface_v1_ack_configure(l, n); static_cast<Sign *>(me)->placed = true; static_cast<Sign *>(me)->draw(); }, [](void *, zwlr_layer_surface_v1 *) { over("broken", "the sign was taken away"); }};         // no sign, no picture
         zwlr_layer_surface_v1_add_listener(layer, &ll, this); zwlr_layer_surface_v1_set_anchor(layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT); zwlr_layer_surface_v1_set_margin(layer, 4 * block, 4 * block, 0, 0); zwlr_layer_surface_v1_set_exclusive_zone(layer, -1);
         measure(); wl_surface_commit(surface); wl_display_flush(d);
         int64_t drew = now_ms();
         for (const int64_t end = now_ms() + 4000; !shown && !ending && now_ms() < end;) {
-            wl_display_flush(d); if (ready(wl_display_get_fd(d), POLLIN, std::min(end, now_ms() + 100))) { if (wl_display_dispatch(d) < 0) { TALK("the sign: %s", strerror(wl_display_get_error(d))); return false; } } else wl_display_dispatch_pending(d);
+            wl_display_flush(d); if (ready(wl_display_get_fd(d), POLLIN, std::min(end, now_ms() + 100))) { if (wl_display_dispatch(d) < 0) { broke(std::string("the sign: ") + strerror(wl_display_get_error(d))); return false; } } else wl_display_dispatch_pending(d);
             if (now_ms() - drew > 700) { drew = now_ms(); TALK("the sign once more, %s", placed ? "it was placed" : "never placed"); if (placed) draw(); else wl_surface_commit(surface); }          // gamescope swallows it, one time in some hundred
         }
         born = now_ms(); return shown;
@@ -486,14 +515,16 @@ public:
     // Asks KDE for its screen. The answer is the number of a stream.
     bool cast() {
         if (!caster) return false;
-        static const zkde_screencast_stream_unstable_v1_listener sl = {[](void *, zkde_screencast_stream_unstable_v1 *) { over("broken"); }, [](void *me, zkde_screencast_stream_unstable_v1 *, uint32_t n) { static_cast<Sign *>(me)->node = n; }, [](void *me, zkde_screencast_stream_unstable_v1 *, const char *e) { TALK("KDE: %s", e); static_cast<Sign *>(me)->refused = true; }, [](void *, zkde_screencast_stream_unstable_v1 *, uint32_t, uint32_t) {}};
+        static const zkde_screencast_stream_unstable_v1_listener sl = {[](void *, zkde_screencast_stream_unstable_v1 *) { over("broken", "KDE closed its stream"); }, [](void *me, zkde_screencast_stream_unstable_v1 *, uint32_t n) { static_cast<Sign *>(me)->node = n; }, [](void *me, zkde_screencast_stream_unstable_v1 *, const char *e) { broke(std::string("KDE says no: ") + e); static_cast<Sign *>(me)->refused = true; }, [](void *, zkde_screencast_stream_unstable_v1 *, uint32_t, uint32_t) {}};
         stream = zkde_screencast_unstable_v1_stream_output(caster, mine, ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_EMBEDDED); zkde_screencast_stream_unstable_v1_add_listener(stream, &sl, this);
         for (const int64_t end = now_ms() + 3000; !node && !refused && now_ms() < end;) { wl_display_flush(d); if (ready(wl_display_get_fd(d), POLLIN, end) && wl_display_dispatch(d) < 0) return false; }
         return node;
     }
+    // How large this screen is as one sees it: the Go's own panel lies on its side.
+    std::pair<int, int> size() const { for (const auto &o : outs) if (o->out == mine) return o->turn & 1 ? std::pair{o->h, o->w} : std::pair{o->w, o->h}; return {0, 0}; }
     void tick() { if (!small && now_ms() - born > 7000) { small = true; measure(); wl_surface_commit(surface); wl_display_flush(d); } }          // first with words, then only the eye
 private:
-    struct Out { wl_output *out; uint32_t id; int w = 0, h = 0, scale = 1; std::string name; };
+    struct Out { wl_output *out; uint32_t id; int w = 0, h = 0, scale = 1, turn = 0; std::string name; };
     void offered(wl_registry *r, uint32_t n, const char *i, uint32_t v) {
         auto is = [&](const wl_interface &f) { return !strcmp(i, f.name); };
         if (is(wl_compositor_interface)) compositor = static_cast<wl_compositor *>(wl_registry_bind(r, n, &wl_compositor_interface, std::min(v, 4u)));
@@ -505,7 +536,7 @@ private:
         else if (is(wl_seat_interface) && !seat) { seat = static_cast<wl_seat *>(wl_registry_bind(r, n, &wl_seat_interface, 1)); static const wl_seat_listener el = {[](void *me, wl_seat *s, uint32_t c) { static_cast<Sign *>(me)->fingers(s, c); }, [](void *, wl_seat *, const char *) {}}; wl_seat_add_listener(seat, &el, this); }
         else if (is(wl_output_interface)) {
             auto o = std::make_unique<Out>(); o->id = n; o->out = static_cast<wl_output *>(wl_registry_bind(r, n, &wl_output_interface, std::min(v, 4u)));
-            static const wl_output_listener ol = {[](void *, wl_output *, int32_t, int32_t, int32_t, int32_t, int32_t, const char *, const char *, int32_t) {}, [](void *o, wl_output *, uint32_t f, int32_t w, int32_t h, int32_t) { if (f & 1) { static_cast<Out *>(o)->w = w; static_cast<Out *>(o)->h = h; } }, [](void *, wl_output *) {}, [](void *o, wl_output *, int32_t s) { static_cast<Out *>(o)->scale = s; }, [](void *o, wl_output *, const char *s) { static_cast<Out *>(o)->name = s; }, [](void *, wl_output *, const char *) {}};
+            static const wl_output_listener ol = {[](void *o, wl_output *, int32_t, int32_t, int32_t, int32_t, int32_t, const char *, const char *, int32_t t) { static_cast<Out *>(o)->turn = t; }, [](void *o, wl_output *, uint32_t f, int32_t w, int32_t h, int32_t) { if (f & 1) { static_cast<Out *>(o)->w = w; static_cast<Out *>(o)->h = h; } }, [](void *, wl_output *) {}, [](void *o, wl_output *, int32_t s) { static_cast<Out *>(o)->scale = s; }, [](void *o, wl_output *, const char *s) { static_cast<Out *>(o)->name = s; }, [](void *, wl_output *, const char *) {}};
             wl_output_add_listener(o->out, &ol, o.get()); outs.push_back(std::move(o));
         }
     }
@@ -518,8 +549,8 @@ private:
     void measure() { size_t n = 0; for (const auto &s : words()) n = std::max(n, s.size()); w = (4 + 11 + (n ? 4 + int(n) * 6 : 0) + (n ? 0 : 0)) * block; h = (n ? 21 : 11) * block; zwlr_layer_surface_v1_set_size(layer, uint32_t(w), uint32_t(h)); }
     void draw() {
         const int bw = w * scale, bh = h * scale, b = block * scale; const size_t size = size_t(bw) * size_t(bh) * 4;
-        const int fd = memfd_create("legion-sign", MFD_CLOEXEC); if (fd < 0 || ftruncate(fd, off_t(size))) return over("broken");
-        auto *px = static_cast<uint32_t *>(mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)); if (px == MAP_FAILED) { close(fd); return over("broken"); }
+        const int fd = memfd_create("legion-sign", MFD_CLOEXEC); if (fd < 0 || ftruncate(fd, off_t(size))) return over("broken", "no memory for the sign");
+        auto *px = static_cast<uint32_t *>(mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)); if (px == MAP_FAILED) { close(fd); return over("broken", "no memory for the sign"); }
         auto fill = [&](int x, int y, int fw, int fh, uint32_t c) { for (int j = std::max(0, y); j < std::min(bh, y + fh); ++j) for (int i = std::max(0, x); i < std::min(bw, x + fw); ++i) px[j * bw + i] = c; };
         fill(0, 0, bw, bh, 0xe609070b); fill(0, bh - b, bw, b, 0xff8e1e2a);
         for (int y = 0; y < 7; ++y) for (int x = 0; x < 11; ++x) if (const uint32_t c = ink(EYE[y][x])) fill((2 + x) * b, ((small ? 2 : 7) + y) * b - (small ? b / 2 : 0), b, b, c);
@@ -573,9 +604,37 @@ private:
 };
 
 // ------------------------------------------------------------------ one look
-static bool alive(const std::string &run, const std::string &name) {            // a compositor that ended leaves its socket behind, but not its lock
-    const int fd = open((run + "/" + name + ".lock").c_str(), O_RDONLY | O_CLOEXEC); if (fd < 0) return false;
-    const bool free = !flock(fd, LOCK_EX | LOCK_NB); close(fd); return !free;
+// What shows this Go's screen right now. Names prove nothing: the desktop may be wayland-0 or wayland-1, and whoever ended leaves
+// its socket behind. So each one is called, and the kernel says who is at the other end.
+struct World { std::string name; bool game = false; explicit operator bool() const { return !name.empty(); } };
+static std::string called(pid_t p) { std::ifstream f("/proc/" + std::to_string(p) + "/comm"); std::string s; std::getline(f, s); return s; }
+static pid_t behind(const std::string &path) {
+    sockaddr_un a{}; a.sun_family = AF_UNIX; if (path.size() >= sizeof a.sun_path) return 0; memcpy(a.sun_path, path.c_str(), path.size());
+    const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0); ucred who{}; socklen_t n = sizeof who;
+    const bool there = fd >= 0 && !connect(fd, reinterpret_cast<sockaddr *>(&a), sizeof a) && !getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &who, &n) && who.uid == getuid(); if (fd >= 0) close(fd);
+    return there ? who.pid : 0;
+}
+static bool inside_game_mode(pid_t p) {                                         // a desktop in a window of Game Mode isn't this Go's screen
+    for (int n = 0; p > 1 && n < 40; ++n) {
+        std::ifstream f("/proc/" + std::to_string(p) + "/stat"); std::string s; std::getline(f, s); const size_t e = s.rfind(')'); int up = 0; if (e == std::string::npos || sscanf(s.c_str() + e + 1, " %*c %d", &up) != 1) return false;
+        if (!called(p = up).rfind("gamescope", 0)) return true;
+    }
+    return false;
+}
+static World world(const std::string &run) {
+    auto find = [&](const char *kind, const char *hint, const char *whose) -> std::string {
+        std::vector<std::string> all; const char *h = getenv(hint); if (h && !strchr(h, '/')) all.push_back(h);
+        std::vector<std::string> rest; if (GDir *d = g_dir_open(run.c_str(), 0, nullptr)) { while (const char *f = g_dir_read_name(d)) if (all.empty() || all[0] != f) rest.push_back(f); g_dir_close(d); } std::sort(rest.begin(), rest.end()); all.insert(all.end(), rest.begin(), rest.end());
+        for (const auto &n : all) {
+            if (n.rfind(kind, 0) || n.size() == strlen(kind) || n.find_first_not_of("0123456789", strlen(kind)) != std::string::npos) continue;
+            const pid_t p = behind(run + "/" + n); const std::string c = p ? called(p) : ""; const bool right = !c.rfind(whose, 0) && !(kind[0] == 'w' && inside_game_mode(p));
+            static std::map<std::string, std::string> told; if (const std::string t = p ? c : "nobody there"; told[n] != t) { told[n] = t; TALK("%s: %s", n.c_str(), t.c_str()); }         // said once, not at each try
+            if (right) return n;
+        }
+        return {};
+    };
+    if (const std::string n = find("wayland-", "WAYLAND_DISPLAY", "kwin_wayland"); !n.empty()) return {n, false};
+    return {find("gamescope-", "GAMESCOPE_WAYLAND_DISPLAY", "gamescope"), true};
 }
 static int call(const Flat &job) {
     const int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0); sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(uint16_t(number(job, "port", 1, 65535, 0)));
@@ -595,27 +654,46 @@ static int call(const Flat &job) {
 int main(int argc, char **argv) {
     leave_nothing(); signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0); bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     for (const int n : {SIGTERM, SIGINT, SIGHUP}) signal(n, [](int) { const char *none = nullptr; ending.compare_exchange_strong(none, "stopped"); const uint64_t one = 1; (void)!write(bell, &one, sizeof one); });
-    auto end = [](const char *why) { printf("{\"state\": \"over\", \"why\": \"%s\"}\n", why); return 1; };
-    if (below_claude()) { fputs("Only the owner can show or see a screen, not Claude.\n", stderr); return end("refused"); }
+    auto end = [](const char *why, const char *where = "") {
+        if (*where) broke(where);
+        std::string at; { const std::lock_guard l(faultLock); for (const char c : fault) if (at.size() < 200) at += uint8_t(c) < 32 || c == '"' || c == '\\' ? ' ' : c; }
+        if (at.empty()) printf("{\"state\": \"over\", \"why\": \"%s\"}\n", why); else printf("{\"state\": \"over\", \"why\": \"%s\", \"at\": \"%s\"}\n", why, at.c_str());
+        return 1; };
     std::string s; for (char c; s.size() < 8192 && read(0, &c, 1) == 1 && c != '\n';) s += c;
-    Flat job; if (!flat(s, job)) return end("broken");
+    Flat job; if (!flat(s, job)) return end("broken", "no job");
+    const char *r = getenv("XDG_RUNTIME_DIR"); const std::string run = r ? r : "";
+    if (job.count("world")) { const World w = world(run); printf("{\"world\": \"%s\", \"game\": %s}\n", w.name.c_str(), w && w.game ? "true" : "false"); return 0; }         // only which one it would be
+    if (below_claude()) { fputs("Only the owner can show or see a screen, not Claude.\n", stderr); return end("refused"); }
     std::fill(s.begin(), s.end(), 0);
-    const std::string id = word(job, "id"); const Bytes key = unhex(word(job, "key")); if (!hexes(id, 32) || key.size() != 32) return end("broken");
+    const std::string id = word(job, "id"); const Bytes key = unhex(word(job, "key")); if (!hexes(id, 32) || key.size() != 32) return end("broken", "a job without a key");
     gst_init(&argc, &argv);
 
-    Line line(Pad, Bye); const int fd = call(job); if (fd < 0) return end("unreached");
-    if (!greet(fd, id, key)) { close(fd); return end("broken"); }               // whoever is there is not who the PC meant. Nothing was looked at yet
+    Line line(Pad, Bye); const int fd = call(job); if (fd < 0) return end("unreached", "nobody answers where the window should be");
+    if (!greet(fd, id, key)) { close(fd); return end("broken", "a stranger answered, or nobody"); }               // whoever is there is not who the PC meant. Nothing was looked at yet
     line.begin(fd);
-    const char *r = getenv("XDG_RUNTIME_DIR"); const std::string run = r ? r : ""; const bool game = !alive(run, "wayland-0") && alive(run, "gamescope-0");
-    Sign sign; sign.by = word(job, "by"); sign.game = game; if (!sign.open(game ? "gamescope-0" : "wayland-0")) { TALK("no sign"); return end("broken"); }
+    TALK("greeted");
+    // The change from Game Mode to the desktop and back takes a while, and there is no screen in between.
+    World here = world(run);
+    if (!here) {
+        for (int64_t until = now_ms() + 15000, told = 0; !(here = world(run)) && !ending && now_ms() < until;) {
+            if (now_ms() - told > 1000) { told = now_ms(); line.tell(Word, "{\"state\": \"wait\", \"words\": \"Your Go has no picture just now. One moment.\"}"); }
+            for (const int64_t t = now_ms() + 400; now_ms() < t && !ending; usleep(20000)) if (!line.push() || !line.pull([](uint8_t kind, uint8_t, uint64_t, const char *, size_t) { if (kind == Bye) over("left"); })) over("left");
+        }
+        if (here) { usleep(1500000); line.tell(Word, "{\"state\": \"ok\", \"words\": \"\"}"); }                // it still has to set itself up
+    }
+    if (ending) return end(ending);
+    if (!here) return end("broken", "neither a desktop nor Game Mode is alive here");
+    const bool game = here.game; TALK("this Go shows %s, %s", game ? "Game Mode" : "the desktop", here.name.c_str());
+    Sign sign; sign.by = word(job, "by"); sign.game = game; if (!sign.open(here.name)) return end("broken", "the sign can't be shown");
+    TALK("the sign is up");
     Hands hands; Volume volume; Busy busy;
     int code = 0;
     {
         Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may; hands.ready_();
-        Pipes pipes(film, line); film.sounds = pipes.open(); if (!film.start()) { TALK("no film"); return end("broken"); }
+        Pipes pipes(film, line); film.sounds = pipes.open(); if (!film.sounds) TALK("no sound here"); if (!film.start()) return end("broken", "the film can't start"); TALK("the film is ready, %s", film.codec_().c_str());
         Shots shots(film, line);
-        if (game ? !shots.open(run, "gamescope-0") : !(film.sounds && sign.cast())) { TALK("no picture"); return end("broken"); }
-        if (!game) pipes.watch(sign.node);
+        if (game ? !shots.open(run, here.name) : !(film.sounds && sign.cast())) return end("broken", game ? "Game Mode gives no picture" : film.sounds ? "KDE gives no picture" : "PipeWire doesn't answer, and KDE's picture comes through it");
+        TALK("asked for the picture"); if (!game) pipes.watch(sign.node, sign.size());
         if (film.sounds) pipes.listen();
         GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);                         // or it goes dark while somebody only watches. It ends with this program
         if (bus && !game) g_dbus_connection_call(bus, "org.freedesktop.PowerManagement.Inhibit", "/org/freedesktop/PowerManagement/Inhibit", "org.freedesktop.PowerManagement.Inhibit", "Inhibit", g_variant_new("(ss)", "Legion", ("Seen on " + word(job, "by")).c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr, nullptr);
@@ -632,8 +710,8 @@ int main(int argc, char **argv) {
             wl_display_flush(sign.d);
             std::vector<pollfd> p{{fd, short(POLLIN | (line.full() ? POLLOUT : 0)), 0}, {line.poke, POLLIN, 0}, {wl, POLLIN, 0}, {0, POLLIN, 0}, {bell, POLLIN, 0}}; for (const int v : volume.fds) p.push_back({v, POLLIN, 0});
             poll(p.data(), p.size(), 8);
-            if (p[2].revents) { if (wl_display_read_events(sign.d) < 0) over("broken"); } else wl_display_cancel_read(sign.d);
-            if (wl_display_dispatch_pending(sign.d) < 0) over("broken");
+            if (p[2].revents) { if (wl_display_read_events(sign.d) < 0) over("broken", "the desktop or Game Mode ended"); } else wl_display_cancel_read(sign.d);
+            if (wl_display_dispatch_pending(sign.d) < 0) over("broken", "the desktop or Game Mode ended");
             if (!line.push()) over("left");
             if (p[0].revents && !line.pull([&](uint8_t kind, uint8_t, uint64_t, const char *b, size_t n) {
                 if (kind == Pad || kind == Point || kind == Roll || kind == Key) busy.pressed = now_ms();
@@ -649,8 +727,9 @@ int main(int argc, char **argv) {
                 case Bye: over("left"); break; } })) over("left");
             if (p[3].revents) { char c[64]; if (read(0, c, sizeof c) <= 0) over("stopped"); }                 // the service wants an end, or is gone itself
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
-            if (now_ms() - line.heard > QUIET) over("broken");
+            if (now_ms() - line.heard > QUIET) over("broken", "the one who looks went silent");
             while (g_main_context_iteration(nullptr, FALSE)) {}
+            if (!game) pipes.follow(sign.size());
             film.easy = busy.easy(now_ms()); film.tick(); hands.tick(); sign.tick();
             if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures, %ld left out, %ld KB, shown after %.1f ms", film.count.made, film.count.left, film.count.bytes / 1024, double(film.late) / 1000. / double(std::max<int64_t>(1, film.shown))); film.count.bytes = 0; film.late = film.shown = 0; }
         }

@@ -51,6 +51,7 @@ for f in tools/legion.py tools/legion_door.py tools/legion_sight.py tools/legion
 python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
 python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
 python3 -I tests/legion-sight.py || wrong "Legion: seeing each other's screens"
+python3 -I tests/legion-eye.py "$(dirname "${bat}")/sight/legion-eye" >/dev/null || wrong "Legion: which screen this Go shows"
 python3 -I tests/legion-one.py || wrong "Legion: only one Naberius"
 python3 -I tests/legion-door.py || wrong "Legion: the door in the file manager"
 python3 -I tests/legion-look.py || wrong "Legion: the window on the PC"
