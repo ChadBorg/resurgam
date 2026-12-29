@@ -10,6 +10,9 @@ const J = (o = {}) => ({id: "a", from: "go:/x", to: "box:", state: "going", size
 // a walk that only counts its steps, and what it heard
 const walk = seen => function* (l, {called}) { l.up = true; try { for (seen.n = 0; seen.n < 400 && !called(); seen.n++) yield 1; seen.called = called() } finally { l.up = false; seen.over = T.now } }
 
+{ // the shell is frozen: what it says, and what the pages listen to, has to stand in its list, or the page ends right there
+  const {readFileSync, readdirSync} = await import("node:fs"), {fileURLToPath} = await import("node:url"), ui = fileURLToPath(U + "/"), shell = readFileSync(ui + "../shell.js", "utf8"), list = new Set([.../events = \[([^\]]*)\]/.exec(shell)[1].matchAll(/\w+/g)].map(x => x[0]))
+  const uses = [...shell.matchAll(/say\("(\w+)"/g), ...readdirSync(ui).filter(f => f.endsWith(".js")).flatMap(f => [...readFileSync(ui + f, "utf8").matchAll(/Shell\.on([A-Z]\w*) =[^=]/g)])].map(x => x[1]), missing = [...new Set(uses)].filter(n => !list.has(n)); want("everything the shell can say stands in its list", list.size > 10 && uses.length > 20 && !missing.length, missing.join(" ")) }
 { const c = await cave(); want("he reads, and may get up", c.free())
   for (const [what, o] of [["the battery saver is on", {saver: true}], ["on the charger, but the battery saver is on", {saver: true, plugged: true}], ["15 % left", {battery: 15}], ["it's warm", {heat: 2}]]) { sense(o); want(what + ": he stays where he is", !c.free()); const n = sum(c, 96); want(what + ": six pictures a second", n === 24, n); sense({}); if (o.heat) { want("it has cooled down: he reads for a while first", c.idle() && !c.free()); run(c, APART * 24) } want("and afterwards he may again", c.free(), what) }
   sense({battery: 10, plugged: true}); want("nearly empty, but on the charger: he may", c.free())

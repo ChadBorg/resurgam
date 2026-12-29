@@ -103,7 +103,7 @@ Lists go first; at most four of these run at once, the rest waits in the order t
     const r = await Shell.copy(from, to)            // from: one place or a list, to: a folder ("go:/Downloads", "box:", "app:")
                                                     // {status, copies: [job, ...], words}, as LINK's POST /look/copy
     Shell.copy(from, to, id)                        // id: a number of your own, 16 letters out of 0-9a-f. When no answer came, the same number with the same list asks again without copying twice
-    Shell.stop(id)                                  // {status, words}
+    Shell.stop(id, all)                             // {status, words}. all: with everything that was asked for in the same go, also if that is still on its way to the PC; then {ids} says which ones those are. An older PC doesn't say it, and stops the one
     Shell.again(id)                                 // a broken or stopped one goes on. {status, words}
     Shell.forget(id)                                // away from the list here (not a running one). Without id: all that are over. {ok}
     Shell.onForgot = ids => {...}                   // these are off the list now, on both pages
