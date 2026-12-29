@@ -3,7 +3,7 @@
 // name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander]
 export const HOW = {
   slam: [["slam"], .5, -.05, 0], cloth: [["cloth"], .22, 0, .08], laid: [["laid"], .34, 0, .04], page: [["page1", "page2", "page3"], .2, -.05, .06],
-  claws: [["claws"], .16, .3, .1], tap: [["tap"], .1, .35, .12],
+  claws: [["claws"], .16, .3, .1], tap: [["tap"], .1, .35, .12], step: [["step1", "step2", "step3"], .2, 0, .06],
   whisper: [["whisper"], .16, .3, .05], tear: [["tear"], .4, .5, .05], paper: [["paper"], .22, .35, .05], lit: [["lit"], .42, .35, 0], done: [["done"], .42, .3, 0], wings: [["wings"], .2, .4, .08],
   thud: [["thud"], .55, -.45, 0], crack: [["crack1", "crack2", "crack3"], .3, -.45, .08], set: [["set"], .4, -.45, 0],
   breath: [["breath1", "breath2"], .11, 0, .12], drop: [["drop1", "drop2"], .1, -.6, .1]}
