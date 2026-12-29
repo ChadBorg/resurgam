@@ -22,7 +22,7 @@ const shakes = (me, x, much = 1) => { const {s} = me; me.run((function* () { for
 const mind = me => (me.mind ||= new Play(me.plan ?? Math.floor(me.rand() * 1e9)))
 function* waits(n, called) { for (let i = 0; i < n && !called(); i += 2) yield Math.min(2, n - i) }
 // The light in the ring. v: how much, and it stays so; without, it's the stone's own again: hardly anything, and now and then it wells up in the cracks
-const glows = (me, v = null) => { me.stop("glow"); if (!me.s.ring) return; me.run((function* () { const g = me.s.ring; for (;;) { if (v != null) { g.lit = v; return } for (const [l, n] of [[.34, 40 + me.between(0, 40)], [.5, 5], [.8, 5], [.5, 6]]) { g.lit = l; yield n } } })(), "glow") }
+const glows = (me, v = null) => { me.stop("glow"); if (!me.s.band) return; me.run((function* () { const g = me.s.band; for (;;) { if (v != null) { g.lit = v; return } for (const [l, n] of [[.34, 40 + me.between(0, 40)], [.5, 5], [.8, 5], [.5, 6]]) { g.lit = l; yield n } } })(), "glow") }
 // The blow of his fist jumps down to the floor
 const lashes = me => me.run((function* () { for (const [k, n] of [[1, 1], [.9, 2], [.7, 3], [.4, 4], [.2, 5]]) { me.s.lash = {k, n}; yield 1 } me.s.lash = null })(), "lash")
 // ---- up from the chair
@@ -99,7 +99,7 @@ export function* leaves(me, H) {
   const {s} = me, {left: l, right: r, mid: m, armL: L} = s, at = (y, d = 0) => { struck(me, H, d); s.up = 24 - d; s.stands = Math.max(0, d) / 12 };          // d: how far his knees give
   m.lid = 0; m.down = 0; H = yield* strikes(me, H)
   // the slam
-  me.held = true; at(4, 4); s.breath = l.br = m.br = r.br = 0; Object.assign(m, {look: 0, tip: 0, y: 2}); l.y = 0; l.tip = -10; r.y = 1; r.tip = 4; s.chest = -1; s.book.lean = 2; s.draught = {}; s.hem = 0; s.blow = [-78, 0]; s.wind = 0; s.ring = {lit: 1, crack: 3}; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); Object.assign(l, {lid: 1, ear: .7}); Object.assign(r, {lid: 1, ear: .7}); shakes(me, -78); dust(me, -78, 6, 34, 9, 1.8)
+  me.held = true; at(4, 4); s.breath = l.br = m.br = r.br = 0; Object.assign(m, {look: 0, tip: 0, y: 2}); l.y = 0; l.tip = -10; r.y = 1; r.tip = 4; s.chest = -1; s.book.lean = 2; s.draught = {}; s.hem = 0; s.blow = [-78, 0]; s.wind = 0; s.band = {lit: 1, crack: 3}; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); Object.assign(l, {lid: 1, ear: .7}); Object.assign(r, {lid: 1, ear: .7}); shakes(me, -78); dust(me, -78, 6, 34, 9, 1.8)
   const seal = {k: .1, foot: PLANT, heat: 1}; s.seals = [seal]; yield 1; for (const [k, low, hem] of [[.24, 4, 3], [.42, 3, 2], [.62, 2, -2], [.8, 1, 1], [1, 0, 0], [1.2, 0, 0]]) { seal.k = k; at(4, low); m.y = low > 2 ? 2 : low > 1 ? 1 : 0; l.y = m.y - 2; r.y = m.y - 1; s.book.lean = [0, -2, 3, -2, -3][low]; s.hem = hem; if (low === 2) s.chest = 0; yield 1 } l.lid = r.lid = 0; l.ear = r.ear = .2; me.held = false; yield 5
   // the room's shadows let go of their places and run to him; where they were it's too bright
   s.runs = shadows([0, 2]); me.onSound?.("dark"); const long = 34, runs = s.runs, late = runs.map((_, i) => [3, 5, 1, 4, 2, 0, 6, 0, 2][i] * 1.3)
@@ -168,14 +168,14 @@ function* fetched(me) {
 }
 // Out of the great seal, into the chair. n: how long the dark takes to go down again
 export function* seated(me, seal, n) {
-  const {s} = me; me.stop("glow"); Object.assign(s, {goer: null, shelf: null, beast: null, lash: null, kept: null, gap: null, column: null, runs: null, hands: null, ring: {lit: 1, crack: 3}, away: 0, poured: 11 / 12, up: 0, stands: null, sag: 2, chest: 0}); lap(s); Object.assign(s.armL, {roll: 0, how: 0, out: 0})
-  const big = {k: 1.2, heat: 1, inside: true, foot: PLANT}; s.seals = seal === big ? [big] : [seal, big]; for (const k of [8, 5, 2]) { s.poured = k / 12; yield 1 } s.poured = null; s.wind = 3; s.blow = [0, 0]; s.sag = 4; for (let i = 0; i <= n; i++) { s.grown = Math.round(24 * (1 - i / n)) / 24; s.flame = i >> 1 & 3; if (i === 2) s.sag = 2; big.heat = 1 - i / n; seal.heat = Math.max(0, 1 - i / 6); s.pale = lerp(1.6, 1, i / n); s.ring.lit = 1 - .6 * i / n; yield 1 }
+  const {s} = me; me.stop("glow"); Object.assign(s, {goer: null, shelf: null, beast: null, lash: null, kept: null, gap: null, column: null, runs: null, hands: null, band: {lit: 1, crack: 3}, away: 0, poured: 11 / 12, up: 0, stands: null, sag: 2, chest: 0}); lap(s); Object.assign(s.armL, {roll: 0, how: 0, out: 0})
+  const big = {k: 1.2, heat: 1, inside: true, foot: PLANT}; s.seals = seal === big ? [big] : [seal, big]; for (const k of [8, 5, 2]) { s.poured = k / 12; yield 1 } s.poured = null; s.wind = 3; s.blow = [0, 0]; s.sag = 4; for (let i = 0; i <= n; i++) { s.grown = Math.round(24 * (1 - i / n)) / 24; s.flame = i >> 1 & 3; if (i === 2) s.sag = 2; big.heat = 1 - i / n; seal.heat = Math.max(0, 1 - i / 6); s.pale = lerp(1.6, 1, i / n); s.band.lit = 1 - .6 * i / n; yield 1 }
   Object.assign(s, {seals: null, grown: 0, pale: 1})
 }
 // He's called. How he gets back depends on how far away he is
 function* home(me) {
   const {s} = me; me.held = false; me.stop("wick"); Object.assign(s, {held: null, wicks: null, draught: {}, breath: Math.min(1, s.breath)}); for (const h of [s.left, s.mid, s.right]) h.br = Math.min(1, h.br); if (s.goer || s.shelf || s.away || s.grown || s.seals) return yield* fetched(me)
-  me.stop("jerk"); if (s.beast || s.ring) { me.run(snaps(me), "snaps"); if (s.armL.what !== "rests") set(s.armL, [57, -53], [58, -46], "lift", {how: 0, roll: 0, out: 0}); yield 1 }          // it has turned into something, or is just about to: that goes on by itself, only faster
+  me.stop("jerk"); if (s.beast || s.band) { me.run(snaps(me), "snaps"); if (s.armL.what !== "rests") set(s.armL, [57, -53], [58, -46], "lift", {how: 0, roll: 0, out: 0}); yield 1 }          // it has turned into something, or is just about to: that goes on by itself, only faster
   else if (s.staffX != null) { s.staff.bend = 0; me.stop("stone"); if (s.staffY < -8) { s.staffY = -8; s.staffX = -84; yield 1 } Object.assign(s, {staffX: null, staffY: null}); me.onSound?.("stone"); dust(me, -85, 4, 8, 5); for (let i = 0; i < 5; i++) s.stone["s" + i] = 0; me.run(me.alive(), "stone"); s.armL.what = "lift"; yield 1 }          // his hand is off the staff, and it's back in its crack
   s.staff.fly = [0, 0, 0, 0]; yield* sits(me)
 }
@@ -275,7 +275,7 @@ function* goes_round(me, rounds, called) {
 export function* makes(stage, life) {
   life.plan ??= Math.floor(life.rand() * 1e9); const me = new Life(1, {born: true}), {s} = me, seen = new Set(), list = [], nothing = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}; Object.assign(me, {plan: life.plan, tended: life.tended, heard: life.heard, rand: me.rand})
   const want = (key, make, ...first) => { if (!seen.has(key)) { seen.add(key); if (!stage.needs(key)) list.push([key, make, first]) } }, part = (key, make, once) => { if (!once && !/^(hang|toes|fl|spark|wax|stone|staff|chair|skull|feet)/.test(key) || !once && s.staffX != null && key.startsWith("staff")) want(key, make); return nothing }, dry = {part, drawn: part, start() {}, sprite() {}, dot() {}, finish() {}}
-  me.run((function* () { yield* about(me); lap(s); s.ring = {lit: 1, crack: 3}; s.gone_staff = me.up = true; yield* snaps(me); me.up = false })(), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
+  me.run((function* () { yield* about(me); lap(s); s.band = {lit: 1, crack: 3}; s.gone_staff = me.up = true; yield* snaps(me); me.up = false })(), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
     me.step(); if (!me.up) continue; const {breath} = s; for (s.breath of new Set([0, 1, breath])) { if (s.goer) want(...walks(s)); if (s.shelf) want(...shelved(s)); if (!s.goer && !s.shelf || s.seals || s.column || s.kept) draw(dry, me.state) } s.breath = breath; 
     while (list.length) { const [key, make, first] = list.shift(); for (const f of first) { f(); yield key } stage.drawn(key, make); yield key } if (n % 16 === 0) yield
   }
