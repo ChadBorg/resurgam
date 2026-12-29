@@ -52,12 +52,16 @@ def proof(key, side, id_, a, b):
     return hmac.new(key, f"{side}\n1\n{id_}\n{a}\n{b}".encode(), hashlib.sha256).hexdigest()
 
 
-def one_line(sock, most=300):
-    """A line of text, and not a byte behind it."""
+def one_line(sock, most=300, until=None):
+    """A line of text, and not a byte behind it. until: when all of it has to be there, however slowly it comes."""
     got = b""
     while not got.endswith(b"\n"):
         if len(got) >= most:
             raise Broken("too long")
+        if until is not None:
+            if (left := until - time.monotonic()) <= 0:
+                raise Broken("too slow")
+            sock.settimeout(left)
         c = sock.recv(1)
         if not c:
             raise Broken("hung up")
@@ -67,9 +71,9 @@ def one_line(sock, most=300):
 
 def greet(sock, id_, key, patience=5):
     """The seen one's side: proves itself to the one that looks, and checks that one first."""
-    sock.settimeout(patience); a = secrets.token_hex(16)
+    sock.settimeout(patience); until, a = time.monotonic() + patience, secrets.token_hex(16)
     sock.sendall(f"LEGION SIGHT 1 {id_} {a}\n".encode())
-    b, _, mac = one_line(sock).partition(" ")
+    b, _, mac = one_line(sock, until=until).partition(" "); sock.settimeout(patience)
     if not re.fullmatch(r"[0-9a-f]{32}", b) or not hmac.compare_digest(mac.encode(), proof(key, "viewer", id_, a, b).encode()):
         raise Broken("a stranger")
     sock.sendall(f"{proof(key, 'seen', id_, a, b)}\n".encode())
@@ -77,13 +81,14 @@ def greet(sock, id_, key, patience=5):
 
 def welcome(sock, id_, key, patience=5):
     """The side of the one that looks."""
-    sock.settimeout(patience); b = secrets.token_hex(16)
-    m = re.fullmatch(r"LEGION SIGHT 1 ([0-9a-f]{32}) ([0-9a-f]{32})", one_line(sock))
+    sock.settimeout(patience); until, b = time.monotonic() + patience, secrets.token_hex(16)
+    m = re.fullmatch(r"LEGION SIGHT 1 ([0-9a-f]{32}) ([0-9a-f]{32})", one_line(sock, until=until))
     if not m or m[1] != id_:
         raise Broken("a stranger")
     sock.sendall(f"{b} {proof(key, 'viewer', id_, m[2], b)}\n".encode())
-    if not hmac.compare_digest(one_line(sock).encode(), proof(key, "seen", id_, m[2], b).encode()):
+    if not hmac.compare_digest(one_line(sock, until=until).encode(), proof(key, "seen", id_, m[2], b).encode()):
         raise Broken("a stranger")
+    sock.settimeout(patience)
 
 
 def record(kind, data=b"", flags=0, when=0):
@@ -167,6 +172,7 @@ class Sights:
     def __init__(self, box, L):
         self.box, self.L, self.news = box, L, box.news
         self.all, self.able, self.turn, self.paged = {}, {}, 1, -1e9
+        self.shown, self.wanted, self.pressed = {}, {}, -1e9            # who can open a window for the Thor's screen; what was asked of them
         self.sees, self.switch, self.looks, self.words, self.swept = {}, os.path.join(box.at, "claude.json"), 0, "", time.monotonic()        # who knows a Claude's look from the owner's; whether there are any
         sweep(box.at, 0)
         self.guests = os.path.join(box.at, "apollo.json")               # who was ever let in to Apollo through Legion
@@ -256,14 +262,17 @@ class Sights:
     # what stands in the news of a device
     def heard(self, who, q):
         """What this device says about itself with its long question."""
-        self.able[who], self.sees[who] = q.get("sight"), q.get("claude")
+        self.able[who], self.sees[who], self.shown[who] = q.get("sight"), q.get("claude"), q.get("shows")
 
     def due(self, who):
-        return any(s["to"] == who and (not s["given"] or s["state"] == "over" and s["given"] < 2) for s in self.all.values()) if self.able.get(who) else False
+        return any(w["to"] == who and not w["given"] for w in self.wanted.values()) or any(s["to"] == who and (not s["given"] or s["state"] == "over" and s["given"] < 2) for s in self.all.values()) if self.able.get(who) else False
 
     def give(self, who):
         """The looks this device has to know about: new ones, and those that are over."""
         out = []
+        for w in self.wanted.values():
+            if w["to"] == who and not w["given"]:
+                w["given"] = True; out.append({"id": w["id"], "show": "thor", "age": round(time.monotonic() - w["made"], 1)})
         for s in self.all.values() if self.able.get(who) else ():
             if s["to"] != who or not s["key"]:
                 continue
@@ -283,11 +292,13 @@ class Sights:
         head = "thor" if who == "app" else who
         if who == "phone":
             raise L.No(403, "phone", "The phone's page can't look at screens.")
+        if part[1:] == ["show"] and post:
+            return self.show_on(who, body, gone)
         if part[1:] == ["claude"]:
             return self.allow(who, post, body)
         if len(part) == 1 and not post:
-            return {"devices": [{"head": h, "name": {"box": "Mother Box", "go": "Legion Go", "thor": "Thor"}[h], "state": s, "words": w} for h in ("box", "go", "thor") if (h == "box" or self.box.linked(h)) and h != head for s, w, _ in [self.state(h)]],
-                    "sights": [self.view(s) for i, s in self.all.items() if s["state"] != "over" and i == s["id"]]}
+            return {"devices": [{"head": h, "name": {"box": "Mother Box", "go": "Legion Go", "thor": "Thor"}[h], "state": s, "words": w, **({"shows": self.shows_it(h)} if who == "app" else {})} for h in ("box", "go", "thor") if (h == "box" or self.box.linked(h)) and h != head for s, w, _ in [self.state(h)]],
+                    "sights": [self.view(s) for i, s in list(self.all.items()) if s["state"] != "over" and i == s["id"]]}
         if len(part) == 1:
             return self.ask(who, head, body, address)
         if post and part[1:] == ["pair"]:
@@ -303,6 +314,82 @@ class Sights:
             while s["turn"] <= after and time.monotonic() < end and not self.box.bye.is_set() and not (gone and gone()):
                 self.news.wait(min(2, max(0, end - time.monotonic()))); self.tidy()
             return self.view(s)
+
+    # "Show this screen on ...": the one who holds the Thor begins, and the window opens over there
+    PATIENCE = 6, 20                            # for the Go's answer to "show the Thor there": until it has heard of it, and until it has opened
+
+    def shows_it(self, h):
+        """Whether that device could open a window for the Thor, as far as this one knows."""
+        return bool(browsers() or self.L.WINDOWS) if h == "box" else self.on(h) and self.shown.get(h) == "1"
+
+    def show_on(self, who, body, gone=None):
+        L, on = self.L, body.get("on")
+        if who == "go" and (w := self.wanted.get(str(body.get("id")))) and w["to"] == who:         # its answer
+            with self.news:
+                w["answer"] = {"problem": str(body.get("problem") or ""), "words": L.tidy(body.get("words") or "", 200)}; self.news.notify_all()
+            return {}
+        if who != "app":                        # only somebody who holds the Thor. A Claude in Termux doesn't
+            raise L.No(403, "app", "Only the Legion app on the Thor can do that.")
+        if on not in ("box", "go"):
+            raise L.No(400, "on", "On which device?")
+        your = L.cap(L.YOUR[on])
+        what, words, status = self.state("thor")
+        if status != 200:
+            raise L.No(status, what, words, head="thor")
+        if on == "go":
+            what, words, status = ("unlinked", f"{your} isn't linked with the mother box yet.", 503) if not self.box.linked("go") else ("off", f"{your} is off or out of reach.", 503) if not self.on("go") else ("", "", 200) if self.shown.get("go") == "1" else ("old", f"{your} needs an update of Legion before it can show your Thor.", 505)
+        else:
+            what, words, status = ("", "", 200) if self.shows_it("box") else ("nowhere", "There is no window for that on your PC.", 503)
+        if status != 200:
+            raise L.No(status, what, words, head=on)
+        with self.news:
+            if any(s["who"] == on and s["see"] == "thor" and s["state"] != "over" and not s["claude"] for s in self.all.values()):
+                return {"words": f"Your Thor is on {L.YOUR[on]} already."}
+            if self.wanted or time.monotonic() - self.pressed < 3:              # pressed twice
+                raise L.No(409, "busy", "It's just opening. One moment.", head=on)
+            self.pressed = time.monotonic()
+        self.box.log(f"the Thor wants its screen on {on}")
+        self.on_box() if on == "box" else self.on_other(on, gone)
+        return {"words": f"{your} opens it now. Say yes here when Android asks."}
+
+    def on_other(self, on, gone):
+        """Tells that device, and waits for what it says to it."""
+        L = self.L; w = {"id": secrets.token_hex(16), "to": on, "given": False, "answer": None, "made": time.monotonic()}
+        try:
+            with self.news:
+                self.wanted[w["id"]] = w; self.news.notify_all()
+                while not w["answer"] and time.monotonic() - w["made"] < self.PATIENCE[w["given"]] and not self.box.bye.is_set() and not (gone and gone()):
+                    self.news.wait(1)
+        finally:
+            with self.news:
+                self.wanted.pop(w["id"], None)
+        if not (a := w["answer"]):
+            raise L.No(503, "asleep", f"{L.cap(L.YOUR[on])} doesn't answer. Perhaps it has just gone to sleep.", head=on)
+        if a["problem"]:
+            self.pressed = -1e9                 # what was in the way may be gone in a second
+            raise L.No({"busy": 409, "locked": 423, "old": 505}.get(a["problem"], 503), a["problem"] if a["problem"] in ("busy", "locked", "old") else "off", a["words"] or "It didn't open there.", head=on)
+
+    def on_box(self):
+        """What "legion sight thor" does, by this service: it is the owner's own press, only on another device."""
+        L = self.L
+        if L.WINDOWS and locked():
+            raise L.No(423, "locked", "Your PC is locked. Unlock it first, then try again.", head="box")
+        if L.WINDOWS and in_a_game(any(s["who"] == "box" and s["state"] == "on" for s in list(self.all.values()))):
+            raise L.No(409, "busy", "Something fills your PC's whole screen, perhaps a game. Leave it first, then try again.", head="box")
+        me = L.here_on_pc(self.box.at); me.box = f"127.0.0.1:{self.box.port}"
+        opened, wrong, heard = [], [], threading.Event()
+        def front(p):
+            opened.append(True); heard.set(); to_front(p)
+        def run():
+            try:
+                on_pc(L, self.box.at, me, "thor", front)
+            except (L.No, L.Away, OSError) as problem:
+                wrong.append(problem); self.box.log(f"the Thor's screen didn't open here: {type(problem).__name__}")
+            heard.set()
+        threading.Thread(target=run, daemon=True).start(); heard.wait(15)
+        if not opened:
+            self.pressed = -1e9
+            raise wrong[0] if wrong and isinstance(wrong[0], L.No) else L.No(503, "nowhere", "The window didn't open on your PC. It needs Edge, Chrome or Firefox.", head="box")
 
     def ask(self, who, head, body, address):
         L, see, id_, port, claude = self.L, body.get("see"), body.get("id"), body.get("port"), body.get("by") == "claude"
@@ -513,7 +600,7 @@ class Sights:
         """These aren't linked any more: whatever they see or show ends now."""
         with self.news:
             for h in heads:
-                self.able.pop(h, None); self.sees.pop(h, None)
+                self.able.pop(h, None); self.sees.pop(h, None); self.shown.pop(h, None)
             for s in list(self.all.values()):
                 if s["who"] in heads or s["to"] in heads:
                     self.over(s, "unlinked")
@@ -709,27 +796,66 @@ def png(w, h, dots):
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(b"\0" + row[y * w * 3:(y + 1) * w * 3] for y in range(h)), 4)) + part(b"IEND", b"")
 
 
+def in_a_game(ours=False):
+    """Whether something has the PC's whole screen, as games do. A window over that could throw it out. ours: one of our own windows is open and may be what fills it, so only a game that has the screen for itself counts."""
+    import ctypes
+    state = ctypes.c_int(0)
+    return ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in ((3,) if ours else (2, 3))
+
+
+def to_front(p, patience=10):
+    """Windows opens what a program without a window starts behind everything else. So the new window is laid on top once; it may be covered again afterwards."""
+    if os.name != "nt" or not p:
+        return False
+    import ctypes
+    from ctypes import wintypes as t
+    user = ctypes.WinDLL("user32"); each = ctypes.WINFUNCTYPE(t.BOOL, t.HWND, t.LPARAM); found = []
+    user.EnumWindows.argtypes, user.GetWindowThreadProcessId.argtypes, user.IsWindowVisible.argtypes = (each, t.LPARAM), (t.HWND, ctypes.POINTER(t.DWORD)), (t.HWND,)
+    user.SetWindowPos.argtypes, user.SetForegroundWindow.argtypes = (t.HWND, t.HWND, *[ctypes.c_int] * 4, t.UINT), (t.HWND,)
+    def one(h, _):
+        pid = t.DWORD(); user.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == p.pid and user.IsWindowVisible(h):
+            found.append(h)
+        return True
+    end = time.monotonic() + patience
+    while not found and time.monotonic() < end and p.poll() is None:
+        user.EnumWindows(each(one), 0); time.sleep(.1)
+    for h in found:
+        for where in (-1, -2):                  # over everything, and at once an ordinary window again, which stays where it is
+            user.SetWindowPos(h, t.HWND(where), 0, 0, 0, 0, 0x43)
+        user.SetForegroundWindow(h)
+    return bool(found)
+
+
+def locked():
+    """True, False, or None when Windows doesn't say."""
+    import ctypes
+    from ctypes import wintypes as t
+    wts, kernel = ctypes.WinDLL("wtsapi32"), ctypes.WinDLL("kernel32")
+    wts.WTSQuerySessionInformationW.argtypes = (t.HANDLE, t.DWORD, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(t.DWORD)); wts.WTSFreeMemory.argtypes = (ctypes.c_void_p,)
+    at, size, mine = ctypes.c_void_p(), t.DWORD(), t.DWORD()
+    if not kernel.ProcessIdToSessionId(os.getpid(), ctypes.byref(mine)) or not wts.WTSQuerySessionInformationW(None, mine.value, 25, ctypes.byref(at), ctypes.byref(size)):
+        return None
+    try:
+        if size.value < 20 or struct.unpack_from("<I", ctypes.string_at(at, 4))[0] != 1:
+            return None
+        return {0: True, 1: False}.get(struct.unpack_from("<I", ctypes.string_at(at, 20), 16)[0])
+    finally:
+        wts.WTSFreeMemory(at)
+
+
 def unlocked():
     """Whether the owner's desktop is what the PC shows. The lock screen and Windows' own question for a password aren't, and when in doubt it's no."""
     import ctypes
     from ctypes import wintypes as t
-    user, wts, kernel = ctypes.WinDLL("user32"), ctypes.WinDLL("wtsapi32"), ctypes.WinDLL("kernel32")
+    user = ctypes.WinDLL("user32")
     user.OpenInputDesktop.restype, user.OpenInputDesktop.argtypes = t.HANDLE, (t.DWORD, t.BOOL, t.DWORD)
     user.GetUserObjectInformationW.argtypes, user.CloseDesktop.argtypes = (t.HANDLE, ctypes.c_int, t.LPVOID, t.DWORD, t.LPVOID), (t.HANDLE,)
     desk = user.OpenInputDesktop(0, False, 1)
     if not desk:
         return False
     name = ctypes.create_unicode_buffer(64); fine = user.GetUserObjectInformationW(desk, 2, name, ctypes.sizeof(name), None); user.CloseDesktop(desk)
-    if not fine or name.value.lower() != "default":
-        return False
-    wts.WTSQuerySessionInformationW.argtypes = (t.HANDLE, t.DWORD, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(t.DWORD)); wts.WTSFreeMemory.argtypes = (ctypes.c_void_p,)
-    at, size, mine = ctypes.c_void_p(), t.DWORD(), t.DWORD()
-    if not kernel.ProcessIdToSessionId(os.getpid(), ctypes.byref(mine)) or not wts.WTSQuerySessionInformationW(None, mine.value, 25, ctypes.byref(at), ctypes.byref(size)):
-        return False
-    try:
-        return size.value >= 20 and struct.unpack_from("<I", ctypes.string_at(at, 4))[0] == 1 and struct.unpack_from("<I", ctypes.string_at(at, 20), 16)[0] == 1         # 0: locked. 1: not
-    finally:
-        wts.WTSFreeMemory(at)
+    return bool(fine) and name.value.lower() == "default" and locked() is False
 
 
 def grab(w, h):
@@ -826,9 +952,11 @@ class Shown:
 
     def says(self):
         """For the long question to the PC. Nothing where there is nothing that could show a screen. claude: this one knows a Claude's look from the owner's."""
+        if self.swept is None and self.me.head == "go" and by_systemd(eye()):  # this service has just begun, so an eye that is still open belongs to nobody
+            gone("legion-eye-*.service")
         if self.swept is None or time.monotonic() - self.swept > 3600:         # only the service gets here
             sweep(self.me.at, 86400 if self.swept else 0); self.swept = time.monotonic()
-        return f"&sight={int(self.open())}" if self.me.head == "thor" else f"&sight={int(self.open())}&claude=1" if self.me.head == "go" and eye() else ""
+        return f"&sight={int(self.open())}" if self.me.head == "thor" else f"&sight={int(self.open())}&claude=1{'&shows=1' if glass() else ''}" if self.me.head == "go" and eye() else ""
 
     def take(self, sights):
         for s in sights if isinstance(sights, list) else []:
@@ -836,6 +964,9 @@ class Shown:
                 continue
             if s.get("over"):
                 self.end(s["id"])
+            elif s.get("show") and self.me.head == "go":
+                if s["id"] not in self.seen and isinstance(s.get("age"), (int, float)) and s["age"] < 8:
+                    self.seen = [*self.seen[-50:], s["id"]]; threading.Thread(target=self.bring, args=(s,), daemon=True).start()
             elif s["id"] not in self.seen and isinstance(s.get("age"), (int, float)) and s["age"] < 60:
                 self.seen = [*self.seen[-50:], s["id"]]
                 threading.Thread(target=self.ring if self.me.head == "thor" else self.begin, args=(s,), daemon=True).start()
@@ -851,6 +982,16 @@ class Shown:
     def tell(self, id_, state, why=""):
         with contextlib.suppress(self.L.Away, self.L.No):
             self.me.ask("POST", f"/sight/{id_}", {"state": state, "why": why})
+
+    def bring(self, s):
+        """Somebody holds the Thor and wants its screen on this Go. A window is opened, or the PC hears in words why not."""
+        problem, words = "off", "It didn't open on your Go."
+        try:
+            problem, words = here_on_go(self.L)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            logging.getLogger("legion").warning("the Thor's screen didn't open here: %s", type(e).__name__)
+        with contextlib.suppress(self.L.Away, self.L.No):
+            self.me.ask("POST", "/sight/show", {"id": s["id"], "problem": problem, "words": words})
 
     def ring(self, s):
         who = {"go": "Your Go", "box": "Your PC"}.get(s.get("by"), "Another device")
@@ -894,10 +1035,10 @@ class Shown:
             if self.now:
                 put_out(self.now[1])
             try:
-                p = subprocess.Popen(eye(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if not os.environ.get("NABERIUS_LOUD") else None, text=True, start_new_session=True)
+                how = eye(id_); p = subprocess.Popen(how, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if not os.environ.get("NABERIUS_LOUD") else None, text=True, start_new_session=True)
             except OSError:
                 return self.tell(id_, "over", "broken")
-            self.now = id_, p
+            p.unit = unit(id_) if by_systemd(how) else ""; self.now = id_, p
         if not claude:
             threading.Thread(target=self.tell, args=(id_, "coming"), daemon=True).start()
         why, last = "broken", [0]
@@ -948,17 +1089,68 @@ def put_out(p):
     try:
         p.wait(2)
     except subprocess.TimeoutExpired:
+        if getattr(p, "unit", ""):              # what we hold is only the one that started it
+            gone(p.unit)
         with contextlib.suppress(OSError):
             p.kill()
         p.wait()
 
 
-def eye():
+def unit(id_):
+    """The name systemd knows this eye by."""
+    return f"legion-eye-{id_[:12]}.service"
+
+
+def by_systemd(how):
+    return bool(how) and how[0] == "systemd-run"
+
+
+def gone(name):
+    """Ends an eye that doesn't listen any more. name may stand for all of them."""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        subprocess.run(["systemctl", "--user", "kill", "-s", "KILL", name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+
+
+def glass():
+    """This Go's window for the Thor's screen."""
+    at = os.environ.get("NABERIUS_GLASS") or os.path.join(HERE, "legion-glass")
+    return at if os.path.exists(at) else None
+
+
+def world():
+    """(name, whether it's Game Mode) of what this Go shows just now. This service is older than the last change between the two, so it asks the eye, which looks who answers."""
+    r = json.loads(subprocess.run([os.environ.get("NABERIUS_EYE") or os.path.join(HERE, "legion-eye")], input='{"world": "?"}\n', capture_output=True, text=True, timeout=6).stdout or "{}")
+    return r.get("world") or "", bool(r.get("game"))
+
+
+def here_on_go(L):
+    """Opens the window for the Thor on this Go, as "show me my Thor" does. ("", "") or (what is in the way, the same in words)."""
+    box, quiet = os.environ.get("NABERIUS_BOX") or os.path.join(HERE, "nab-box"), {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL, "text": True}
+    if not glass() or not os.path.exists(box):
+        return "old", "Your Go needs an update first: the window for that is missing."
+    if held := subprocess.run([sys.executable, "-I", box, "held"], timeout=6, **quiet).stdout.strip():
+        return "busy", "Your Go is busy showing your Thor. Leave that first, then try again." if held == "thor" else "Your Go shows your PC just now. Leave that first, then try again."
+    L.SEEN_GAME[0] = -1e9                       # not what was true twenty seconds ago
+    if L.playing():
+        return "busy", "A game is running on your Go. Leave it first, then try again."
+    at, game = world()
+    if not at:
+        return "off", "Your Go has no picture just now. Try again in a moment."
+    if not game and "true" in subprocess.run(["gdbus", "call", "--session", "--timeout", "2", "--dest", "org.freedesktop.ScreenSaver", "--object-path", "/org/freedesktop/ScreenSaver", "--method", "org.freedesktop.ScreenSaver.GetActive"], timeout=6, **quiet).stdout:
+        return "locked", "Your Go is locked. Unlock it first, then try again."
+    # Beside this service, not below it. In Game Mode Steam has to open it, and what tells Steam is done long before the window is
+    how = ["systemd-run", "--user", "--quiet", "--collect", *(["--wait", "-p", "KillMode=process", f"--setenv=GAMESCOPE_WAYLAND_DISPLAY={at}"] if game else ["-p", "UnsetEnvironment=GAMESCOPE_WAYLAND_DISPLAY", f"--setenv=WAYLAND_DISPLAY={at}"])]
+    if subprocess.run([*how, sys.executable, "-I", box, *(["go", "thor"] if game else ["thor"])], timeout=15, **quiet).returncode:
+        return "off", "It didn't open on your Go. Look there, it says why."
+    return "", ""
+
+
+def eye(id_=""):
     """The program that shows this device's screen, and how it is started: beside the service, which has to give way to games, not below it."""
     if at := os.environ.get("NABERIUS_EYE"):
         return [at]
     at = os.path.join(HERE, "legion-eye")
-    return ["systemd-run", "--user", "--quiet", "--collect", "--pipe", "--wait", "-p", "CPUWeight=80", "-p", "MemoryMax=600M", "-p", "OOMScoreAdjust=500", "-p", "NoNewPrivileges=yes", at] if os.path.exists(at) else None
+    return ["systemd-run", "--user", "--quiet", "--collect", "--pipe", "--wait", f"--unit={unit(id_)}", "-p", "CPUWeight=80", "-p", "MemoryMax=600M", "-p", "OOMScoreAdjust=500", "-p", "NoNewPrivileges=yes", at] if os.path.exists(at) else None
 
 
 # ------------------------------------------------------------------ the sign on Windows
@@ -1333,7 +1525,7 @@ def only_sign(L, me, ends=None, say=print, every=10):
     return 0
 
 
-def on_pc(L, at, me, see):
+def on_pc(L, at, me, see, front=lambda p: None):
     if not browsers() and not L.WINDOWS:
         print("There is no window for that here."); return 1
     id_ = secrets.token_hex(16)
@@ -1341,7 +1533,7 @@ def on_pc(L, at, me, see):
     path, p = window(at, me.box, r["page"])
     if not path:
         me.ask("POST", f"/sight/{id_}", {"state": "over"}); print("No browser opened, and the window needs one: Edge, Chrome or Firefox."); return 1
-    print(r["words"] or "One moment.", flush=True)
+    front(p); print(r["words"] or "One moment.", flush=True)
     said, turn, begun = r["words"], r["turn"], time.monotonic()
     try:
         while r["state"] != "over":
@@ -1369,13 +1561,12 @@ def on_go(L, at, me, see):
     """The Go looks. The PC's screen comes through nab-box as ever, the Thor's through a window of our own."""
     if see == "box":
         return subprocess.run([os.path.join(HERE, "nab-box"), "go"]).returncode
-    glass = os.environ.get("NABERIUS_GLASS") or os.path.join(HERE, "legion-glass")
-    if not os.path.exists(glass):
+    if not (at_glass := glass()):
         print("This Go needs an update first: the window for that is missing."); return 1
     own = "127.0.0.1" if L.ALONE else L.inside(me.box.rpartition(":")[0])
     if not own:
         raise L.Away("tailscale")
-    return look(L, me, see, glass, own)
+    return look(L, me, see, at_glass, own)
 
 
 def look(L, me, see, glass, own):

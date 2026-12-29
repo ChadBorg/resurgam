@@ -519,7 +519,7 @@ private:
 // ------------------------------------------------------------------ the sign, and the way to KDE's picture
 class Sign {
 public:
-    std::string by; bool game = false, claude = false; uint32_t node = 0; bool shown = false, refused = false;
+    std::string by; bool game = false, claude = false, buttons = true; uint32_t node = 0; bool shown = false, refused = false;
     wl_display *d = nullptr;
     ~Sign() { if (stream) zkde_screencast_stream_unstable_v1_close(stream); if (layer) zwlr_layer_surface_v1_destroy(layer); if (surface) wl_surface_destroy(surface); if (d) { wl_display_flush(d); wl_display_disconnect(d); } }
     bool open(const std::string &socket) {
@@ -574,7 +574,7 @@ private:
         if (can & WL_SEAT_CAPABILITY_POINTER && !pointer) { pointer = wl_seat_get_pointer(s); static const wl_pointer_listener pl = [] { wl_pointer_listener l{}; l.enter = [](void *, wl_pointer *, uint32_t, wl_surface *, wl_fixed_t, wl_fixed_t) {}; l.leave = [](void *, wl_pointer *, uint32_t, wl_surface *) {}; l.motion = [](void *, wl_pointer *, uint32_t, wl_fixed_t, wl_fixed_t) {}; l.button = [](void *, wl_pointer *, uint32_t, uint32_t, uint32_t, uint32_t on) { if (on) over("stopped"); }; l.axis = [](void *, wl_pointer *, uint32_t, uint32_t, wl_fixed_t) {}; return l; }(); wl_pointer_add_listener(pointer, &pl, nullptr); }
         if (can & WL_SEAT_CAPABILITY_TOUCH && !touch) { touch = wl_seat_get_touch(s); static const wl_touch_listener tl = [] { wl_touch_listener l{}; l.down = [](void *, wl_touch *, uint32_t, uint32_t, wl_surface *, int32_t, wl_fixed_t, wl_fixed_t) { over("stopped"); }; l.up = [](void *, wl_touch *, uint32_t, uint32_t, int32_t) {}; l.motion = [](void *, wl_touch *, uint32_t, int32_t, wl_fixed_t, wl_fixed_t) {}; l.frame = [](void *, wl_touch *) {}; l.cancel = [](void *, wl_touch *) {}; return l; }(); wl_touch_add_listener(touch, &tl, nullptr); }
     }
-    std::vector<std::string> words() const { return small ? std::vector<std::string>{} : std::vector<std::string>{claude ? "Claude is looking" : "Seen on " + by, game ? "Both volume buttons close it" : "Touch the eye to close it"}; }
+    std::vector<std::string> words() const { return small ? std::vector<std::string>{} : std::vector<std::string>{claude ? "Claude is looking" : "Seen on " + by, !game ? "Touch the eye to close it" : buttons ? "Both volume buttons close it" : claude ? "It ends by itself" : "Close it on " + by}; }
     void measure() { size_t n = 0; for (const auto &s : words()) n = std::max(n, s.size()); w = (4 + 11 + (n ? 4 + int(n) * 6 : 0) + (n ? 0 : 0)) * block; h = (n ? 21 : 11) * block; zwlr_layer_surface_v1_set_size(layer, uint32_t(w), uint32_t(h)); }
     void draw() {
         const int bw = w * scale, bh = h * scale, b = block * scale; const size_t size = size_t(bw) * size_t(bh) * 4;
@@ -716,9 +716,9 @@ int main(int argc, char **argv) {
     if (!here) return end("broken", "neither a desktop nor Game Mode is alive here");
     const bool game = here.game; TALK("this Go shows %s, %s", game ? "Game Mode" : "the desktop", here.name.c_str());
     const bool claude = job.count("claude");                                    // it gets a few single pictures: no film, no sound, and not a finger on anything
-    Sign sign; sign.by = word(job, "by"); sign.game = game; sign.claude = claude; if (!sign.open(here.name)) return end("broken", "the sign can't be shown");
+    Volume volume; Sign sign; sign.by = word(job, "by"); sign.game = game; sign.claude = claude; sign.buttons = !volume.fds.empty(); if (!sign.open(here.name)) return end("broken", "the sign can't be shown");
     TALK("the sign is up");
-    Hands hands; Volume volume; Busy busy;
+    Hands hands; Busy busy;
     int code = 0;
     {
         Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; if (!claude) hands.ready_();

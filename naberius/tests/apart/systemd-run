@@ -1,0 +1,4 @@
+#!/bin/sh
+# Like systemctl beside it: nothing is ever started in the session of whoever runs the tests.
+echo "$*" >> "${SYSTEMD_RUN_SAID:-/dev/null}"
+exit "${SYSTEMD_RUN_ENDS:-0}"

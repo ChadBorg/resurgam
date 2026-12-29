@@ -127,6 +127,8 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
 
 def eye():
     job = json.loads(sys.stdin.readline())
+    if "world" in job:                          # only asked which screen this Go shows
+        return print(os.environ.get("NABERIUS_RIG_WORLD", '{"world": "wayland-1", "game": false}'))
     tell = lambda **what: print(json.dumps(what), flush=True)
     try:
         sock = socket.create_connection((job["host"], job["port"]), 5); sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)

@@ -7,6 +7,7 @@
     nab-box go       the same, started the right way: through Steam in Game Mode. "go told": you know already that the PC sleeps
     nab-box go thor  shows the Thor's screen instead, through Legion. In Game Mode the same tile does it, because Steam has to start it
     nab-box leave    closes it here. The PC keeps running
+    nab-box held     what is shown or waited for right now: thor, here, open, waking, or nothing. At once, without looking for the PC
     nab-box status   thor (its screen is here), here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
                      away (reachable, but you are not at home), asleep, far (not at home and not reachable) or unpaired
 
@@ -460,6 +461,9 @@ def main():
             os.kill(who, signal.SIGTERM)
             return 0
         return subprocess.run(["pkill", "-INT", "-x", "moonlight"]).returncode
+    if what == "held":
+        print("thor" if waiting(thor=True) else here() or ("waking" if waiting() else ""))
+        return 0
     if what == "status":
         if waiting(thor=True):
             print("thor")
