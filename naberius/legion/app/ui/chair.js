@@ -2,7 +2,9 @@
 import {MAT as M, Sheet, grain, soft, smooth} from "./paint.js"
 const flip = p => p.map(([x, y]) => [-x, y])
 const grainy = () => 0, grained = (x, y) => (soft(x * .8, y * .1) > .7 ? -1 : 0)
-export function chair(right = true) {
+// hung: who hangs on it now, as letters: l and r in the torn panels, a and b on the thumbs. The spar gives a little under each
+export function chair(right = true, hung = "") {
+  const has = k => hung.includes(k) ? 1 : 0
   const s = new Sheet(140, 190, 70, 180), W = {puff: 3, tone: grained}
   // the back: a pointed arch of black wood around worn velvet
   s.group(() => {
@@ -14,9 +16,13 @@ export function chair(right = true) {
   // carved wings over the arch, an eye where they meet
   s.group(() => {
     for (const f of [p => p, flip]) {
-      s.poly(f([[-3, -152], [-14, -164], [-30, -170], [-46, -166], [-55, -154], [-47, -157], [-43, -148], [-37, -154], [-32, -144], [-26, -151], [-20, -141], [-13, -148], [-7, -140]]), M.wood, {puff: 3, bump: grainy, lift: .5})
-      for (const [x, y] of [[-43, -149], [-32, -145], [-20, -142]]) s.line(f([[-12, -160], [x, y]]), 1.4, M.wood, {lift: 1.4})
-      s.line(f([[-4, -154], [-14, -164], [-30, -170], [-46, -166], [-54, -155]]), 1.6, M.gold, {lift: -.2})
+      const m = f === flip, d = has(m ? "r" : "l"), t = has(m ? "b" : "a"), top = [[-4, -154], [-14, -164], [-25, -168.4], [-33, -169.4 + d], [-41, -167.6], [-46, -166], [-54, -155]]
+      const tear = m ? [[-45, -146.6], [-44, -150], [-42, -152], [-43, -156], [-41, -159], [-41.6, -163], [-38, -165.6], [-33, -166 + d], [-28, -165], [-25, -162], [-26, -158], [-23, -154], [-23.4, -150], [-20, -140.6]] : [[-45, -146.6], [-43, -152], [-43.4, -157], [-41, -160], [-41.6, -164], [-36, -166], [-31, -165.6 + d], [-28, -161], [-25.6, -163], [-24, -157], [-25, -152], [-22, -148], [-20, -140.6]]
+      s.poly(f([[-3, -152], [-14, -164], [-25, -169], [-33, -170 + d], [-41, -168], [-46, -166.6], [-55, -154], [-49, -157.6], ...tear, [-13, -148], [-7, -140]]), M.wood, {puff: 3, bump: grainy, lift: .5})
+      s.line(f([[-46, -165], [-51, -165.4], [-55, -163.6 + t], [-60, -163 + t], [-63, -164.6 + t], [-65, -168 + t]]), [4, 3.8, 3.4, 3, 2.4, 1], M.wood, {lift: 1.6}); s.line(f([[-63, -166 + t], [-65, -169 + t]]), 1, M.gold, {lift: -.4})
+      for (const p of [[[-43, -166], [-43.8, -157], [-45, -149]], [[-22, -167], [-21.6, -156], [-20.4, -143]]]) s.line(f(p), [2, 1.6, 1], M.wood, {lift: 1.6})
+      s.line(f([[-12, -160], [-13, -149]]), 1.4, M.wood, {lift: 1.4})
+      s.line(f(top), 1.6, M.gold, {lift: -.2})
     }
     s.poly(smooth([[-10, -153], [0, -161], [10, -153], [0, -145]], 5), M.wood, {puff: 4, lift: .8})
     s.poly([[-6, -153], [0, -157], [6, -153], [0, -149]], M.gold, {puff: 2}); s.poly([[-2, -153], [0, -156], [2, -153], [0, -150]], M.eye, {flat: true, lift: 0})

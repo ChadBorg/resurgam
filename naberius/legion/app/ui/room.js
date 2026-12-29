@@ -1,17 +1,21 @@
 // His bookcase: a tall dark shape at the wall. A few backs of books catch the candle light, the rest is to be guessed.
-import {MAT as M, Sheet, grain} from "./paint.js"
+import {MAT as M} from "./paint.js"
 // Draws it into a sheet, its foot at x, y (the middle of it). half and high: its size. gap: the place of a book he has taken out
 export const CASE = {half: 23, high: 98, rows: [-82, -66, -50, -33, -14]}
 export function bookcase(s, x, y, {gap = -1} = {}) {
   const {half: W, high: H, rows} = CASE, box = (a, b, c, d, mat, lift, nx = 0, ny = 0) => { for (let j = b; j < d; j++) for (let i = a; i < c; i++) s.put(Math.round(x + i + s.ox), Math.round(y + j + s.oy), mat, nx, ny, lift) }
   box(-W, -H, W, 0, M.wood, -1.8); box(-W + 4, -H + 5, W - 4, -5, M.dark, -.6)
+  // the books, shelf by shelf, each set by hand: [where, wide, high, what it's bound in, light, how far its top leans]
+  const A = M.coat, B = M.tome, C = M.wood, D = M.dark, SHELF = [
+    [[0, 4, 9, A, -1.2], [4, 3, 11, D, 2.4], [7, 4, 10, A, -.8, 3], [18, 5, 7, C, .2], [23, 3, 9, D, 2.4], [28, 4, 10, A, -1.6]],
+    [[0, 5, 12, D, 2.4], [5, 3, 9, C, .4], [12, 13, 3, B, .8], [13, 10, 3, A, -1.4, 0, 3], [29, 4, 11, A, -1.2, -3]],
+    [[2, 4, 12, B, .6, -3], [33, 3, 8, D, 2.4]],
+    [[0, 3, 11, A, -1], [3, 5, 13, D, 2.4], [8, 3, 10, C, .3], [11, 4, 12, A, -1.5], [15, 4, 9, B, .5, 4], [27, 5, 12, D, 2.4], [32, 4, 10, A, -.9]],
+    [[0, 6, 14, A, -.9], [6, 4, 11, D, 2.4], [10, 4, 13, C, .3], [18, 14, 4, D, 2.6], [20, 11, 3, A, -1.3, 0, 4], [21, 9, 3, C, .3, 0, 7], [33, 3, 12, A, -1.4]]]
   let n = 0; rows.forEach((r, k) => {
-    const top = k ? rows[k - 1] + 2 : -H + 5; let at = -W + 5
-    while (at < W - 7) {
-      n++; const w = 3 + Math.floor(3 * grain(n, k)), h = Math.round((r - top) * (.62 + .3 * grain(n * 3, k + 5))), g = grain(n, 17), lie = grain(n, 23) > .9; if (at + w > W - 5) break
-      if (g > .86 || n === gap) { at += w; continue }                                       // an empty place
-      const [mat, l] = g < .3 ? [M.coat, -1.4] : g < .5 ? [M.tome, .4] : g < .66 ? [M.wood, .2] : [M.dark, 2.4]
-      box(at, r - h, at + w - 1, r, mat, l); box(at, r - h, at + 1, r, mat, l + 1.6, -.5); if (w > 3 && g < .5) box(at, r - h + 2, at + w - 1, r - h + 3, M.gold, -3.4); at += w
+    for (const [at, w, h, mat, l, lean = 0, up = 0] of SHELF[k]) {
+      if (n++ === gap) continue; const x0 = -W + 5 + at, flat = w > h
+      for (let j = 0; j < h; j++) { const dx = Math.round(lean * j / h), y = r - 1 - j - up; for (let i = 0; i < w - (flat ? 0 : 1); i++) if (x0 + i + dx < W - 4) box(x0 + i + dx, y, x0 + i + dx + 1, y + 1, !flat && j === h - 3 && w > 3 && mat !== D ? M.gold : mat, !flat && j === h - 3 && w > 3 && mat !== D ? -3.4 : l + (flat ? j === h - 1 ? 1.4 : -.6 : i ? 0 : 1.6), i ? 0 : -.5) }
     }
     box(-W + 3, r, W - 3, r + 1, M.wood, .4, 0, -.7); box(-W + 3, r + 1, W - 3, r + 2, M.wood, -2.4)
   })

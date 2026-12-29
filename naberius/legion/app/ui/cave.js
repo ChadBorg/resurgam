@@ -53,6 +53,11 @@ export function cave(W, H, {cx, floorY, groundY, room}) {
   const back = x => floorY + 1.5 * wob(x, .09, 14) + 1.2 * wob(x, .35, 15)
   for (let x = -pad; x < W + pad; x++) for (let y = Math.round(back(x)); y < H; y++) { const v = (y - floorY) / (H - floorY), c = stone(x * (1 - .3 * v), y * 2.6, 13, 41); rock.put(x + pad, y, M.rock, c.nx * .8, -.62 + c.ny * .5, (c.crack < 1.4 ? -1.3 : 0) - .2 + (c.tone - .5) * .8) }
   if (room) room(rock); arch(rock, cx, 13, 88, 168, 5.6, {lift: 0, seed: 5})
+  // what the flock holds on to: bars of rock with a dark slit above them, and a spur of bone on the rib. ROOST in scene.js knows where they are
+  const bar = (pts, slit) => {                          // pts: how the lower lip runs. It bulges, breaks off and is thickest where nobody hangs
+    for (let i = 0; i + 1 < pts.length; i++) for (let x = pts[i][0]; x < pts[i + 1][0]; x++) { const t = (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0]), y = Math.round(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t), th = Math.round(pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t), hole = x > slit[0] && x < slit[1] ? (x - slit[0] < 3 || slit[1] - x < 3 ? 1 : 3) : 0; for (let v = Math.min(y - 5, 10); v < y + th; v++) { const k = v - y; rock.put(x + pad, v, k >= -hole && k < 0 ? M.dark : M.rock, 0, k ? 0 : -.7, k < 0 ? -.8 + .5 * wob(x + v, .3, 5) : k === 0 ? (hole ? 2.4 : .6) : k === th - 1 ? -1.6 : .5) } } }
+  bar([[2, 24, 5], [6, 19, 6], [8, 18, 4], [20, 18, 4], [22, 17, 4], [33, 17, 4], [35, 19, 6], [38, 16, 3], [41, 12, 2]], [7, 35]); bar([[209, 13, 2], [212, 18, 7], [216, 20, 4], [231, 20, 4], [233, 22, 7], [236, 23, 8], [239, 20, 4]], [215, 232]); bar([[236, 27, 9], [239, 26, 4], [247, 26, 4], [250, 28, 6]], [237, 249])
+  rock.group(() => { rock.poly([[cx + 85, 58], [cx + 90, 60.2], [cx + 100, 59.6], [cx + 103, 60.6], [cx + 99, 63.6], [cx + 89, 64.4], [cx + 85, 68]], M.fossil, {puff: 2, lift: 1.5}) }, M.dark, -2)
   // the round slab the chair stands on: two steps, the seal cut into the upper one
   const rx = 95, ry = 23, ey = groundY - 3, inSlab = (x, y, g = 0) => Math.hypot((x - cx) / (rx + g), (y - ey) / (ry + g * .24))
   for (let y = floorY - 6; y < H; y++) for (let x = -pad; x < W + pad; x++) {

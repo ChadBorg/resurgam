@@ -5,17 +5,19 @@ import {chair} from "./chair.js"
 import {middle, side, body, arm, staff} from "./naberius.js"
 import {open, closing, shut} from "./book.js"
 import {GROUPS, wax, flame} from "./candles.js"
-import {flyer, sleeper, percher} from "./bat.js"
+import {flyer, percher} from "./bat.js"
+import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
 import {MARKS} from "./marks.js"
 import {bookcase} from "./room.js"
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
-// Where the flock sleeps: x, y, size, notch in an ear. They hang from the spine, the ribs and the stones.
-// Where the flock sleeps: x, y, size, notch in an ear, length of the ears, how round, how the head hangs. They hang from the spine, the ribs and the stones.
-export const ROOST = [[-104, 47, 1.05, 0, 1, 1, 0], [-92, 21, .86, 1, .8, .92, 1], [-71, 33, .94, -1, 1.15, .86, -1], [-50, 18, 1.12, 0, .9, 1.14, 0], [-34, 15, .8, 1, 1.1, 1, 1], [44, 17, 1.05, 0, 1, 1, 0], [57, 24, .84, 1, 1.2, .84, -1], [90, 20, 1, -1, .84, 1.1, 1], [105, 38, .88, 0, 1.1, .94, 0]]
+// Where the flock sleeps. x, y: the upper edge of what each one holds on to; deep: how thick that is; on: the place on the throne (see chair.js), else it's rock or bone (see cave.js).
+export const ROOST = [
+  {kind: "aside", x: -110, y: 18, lean: -.05, flip: true, pair: 1}, {kind: "short", x: -96, y: 17, lean: -.14, pair: 1}, {kind: "slack", x: -58, y: 21, deep: 4, on: "a", flip: true}, {kind: "front", x: -34, y: 16, deep: 4, on: "l"},
+  {kind: "cloak", x: 33, y: 16, deep: 4, on: "r"}, {kind: "short", x: 57, y: 21, deep: 4, on: "b"}, {kind: "tiny", x: 119, y: 26}, {kind: "front", x: 100, y: 20}, {kind: "cling", x: 94, y: 60, deep: 4, flip: true}]
 export function build(stage) {
-  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: globalThis.CASE_FRONT ? null : s => bookcase(s, CX - 80, FLOOR + 3)}); if (globalThis.CASE_FRONT) bookcase(c.rock, CX - 80, FLOOR + 3); carve(c.rock, c.slab, MARKS.seere.strokes)
+  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: s => bookcase(s, CX - 80, FLOOR + 3)}); carve(c.rock, c.slab, MARKS.seere.strokes)
   for (const n of ["far", "mid", "rock", "near"]) stage.layer(n, c[n]); return c
 }
 const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.map(n => q(n, 2)).join("_") : typeof v === "number" ? q(v, 100) : v)).join(",")
@@ -34,12 +36,14 @@ export function draw(stage, s) {
     }
     const f = glow / list.length * (1 - .75 * duck) * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 + .1 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
   })
-  candles(true)
+  candles(true); for (const b of s.bats) if (b.kind && !b.on) hanging(b)
   if (s.staff !== false) put(`staff${s.staff || 0}`, () => staff(6, 112), X - 85, Y + 3)
-  const out = s.armR && Math.abs(s.armR.wrist[0]) > 60; put("chair" + !out, () => chair(!out), X, Y - 4, {lift: s.chairLift || 0}); candles("arms")
+  const out = s.armR && Math.abs(s.armR.wrist[0]) > 60, sleep = s.bats.filter(b => b.on), hung = sleep.map(b => b.on).sort().join(""); for (const b of sleep) hanging(b); put("chair" + !out + hung, () => chair(!out, hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
   for (const b of s.bats) if (b.back) bat(b)
+  function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on) holds(b) }
+  function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
-    if (b.sleeps !== undefined) { const o = {nod: q(b.nod, 1), sway: q(b.sway || 0, .5), wake: q(b.wake || 0, 2), big: b.big || 1, nick: b.nick || 0, ear: b.ears || 1, fat: b.fat || 1, turn: b.turn || 0}; return put("sleep" + pose(o), () => sleeper(o), b.x, b.y, {lift: b.lift || 0}) }
+    if (b.kind) return
     if (b.sits) { const o = {look: q(b.look || 0, 1), ear: q(b.ear || 0, 1), mouth: q(b.mouth || 0, 2), blink: b.blink > .5 ? 1 : 0, hunch: q(b.hunch || 0, 3), nod: q(b.nod || 0, 1), happy: b.happy > .5 ? 1 : 0, nick: b.nick || 0}; return put("sit" + pose(o), () => percher(o), b.x, b.y, {flip: b.flip, lift: b.lift || 0}) }
     const o = {phase: q((b.phase || 0) / (2 * Math.PI) % 1, 12) * 2 * Math.PI, fold: q(b.fold || 0, 4), mouth: q(b.mouth || 0, 3), blink: b.blink > .5 ? 1 : 0, look: q(b.look || 0, 1), ear: q(b.ear || 0, 1), wide: b.wide ? 1 : 0, nick: b.nick || 0, grip: b.grip ? 1 : 0, tilt: q((b.tilt || 0) / 7, 1) * 7}
     put("fly" + pose(o), () => flyer(o), b.x, b.y, {flip: b.flip, lift: b.lift || 0})
@@ -47,7 +51,7 @@ export function draw(stage, s) {
   put("body" + q(s.breath, 1), () => body({breath: q(s.breath, 1)}), X, Y)
   const br = Math.round(s.breath), arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what}, p = stage.part("arm" + pose(o), () => arm(o)); stage.sprite(p, d > 0 ? X : X, Y, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
-  const outer = (h, d) => { const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3)}; put("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), Y - 88 - br + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
+  const outer = (h, d) => { const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0}; put("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), Y - 88 - br + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   outer(s.left, -1); outer(s.right, 1)
   { const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3)}; put("mid" + pose(o), () => middle(o), X + (h.x || 0), Y - 80 - br + (h.y || 0)) }
   // the book
@@ -75,5 +79,5 @@ function paper(stage, s, l) {
 export function rest(time) {
   const nod = i => { const w = time * (1.1 + .5 * grain(i, 3)) + 9 * grain(i, 1); return Math.sin(w * 2.6) * (Math.sin(w * .7) > -.2 ? 1 : .3) }
   return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, lid: .4, look: .3, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: {elbow: [45, -58], wrist: [42, -43], what: "hold"}, armR: {elbow: [45, -58], wrist: [42, -43], what: "hold"},
-    book: {n: 0, turning: 0}, bats: ROOST.map(([x, y, big, nick, ear, fat, turn], i) => ({x: CX + x, y, big, nick, ears: ear, fat, turn, sleeps: i, nod: nod(i), sway: 2 * Math.sin(time * .9 + i * 2), back: true})), bits: []}
+    book: {n: 0, turning: 0}, bats: ROOST.map((b, i) => ({...b, x: CX + b.x, sleeps: i, nod: nod(i), sway: (b.on ? .9 : 1.4) * Math.sin(time * .9 + (b.pair ? 0 : i * 2)), back: true})), bits: []}
 }

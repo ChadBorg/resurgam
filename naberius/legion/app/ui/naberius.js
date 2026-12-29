@@ -47,7 +47,7 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, big = K} 
 }
 
 // An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, big = K} = {}) {
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K} = {}) {
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
     s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
@@ -60,7 +60,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, big = K} = {
     for (const x of [-23, -16, -11]) { const [q] = t([[x, 6.5]]); s.dot(q[0], q[1], M.bone, .8, 1, 2) }
   })
   s.group(() => {
-    const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + ear * Math.max(0, -8 - y) * .22])
+    const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
     s.poly(lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
     s.poly(lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: (x, y) => y > -14 ? -1 : 0})
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
