@@ -18,8 +18,10 @@ for f in kinds:
     tall = Image.new("RGB", (w, h * len(some)))
     for k, n in enumerate(some): tall.paste(ims[n], (0, k * h))
     colours = tall.getcolors(1 << 24) or []
-    if 0 < len(colours) < 256:
-        own = sorted(c for _, c in colours); number = {c: i for i, c in enumerate(own)}; pal = b"".join(map(bytes, own)); raw = bytes(number[c] for c in zip(*[iter(tall.tobytes())] * 3))
+    if len(colours) < 400:                       # a few too many: the rarest take the nearest of the others, and all others stay as they are
+        most = [c for _, c in sorted(colours, reverse=True)]; own = sorted(most[:255]); number = {c: i for i, c in enumerate(own)}
+        for c in most[255:]: number[c] = min(range(len(own)), key=lambda i: sum((a - b) ** 2 for a, b in zip(own[i], c)))
+        pal = b"".join(map(bytes, own)); raw = bytes(number[c] for c in zip(*[iter(tall.tobytes())] * 3))
     else:
         q = tall.quantize(255, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE); pal, raw = bytes(q.getpalette()[:765]), q.tobytes()
     print(f, len(some), "moments,", len(colours), "colours"); inks += pal[:765].ljust(768, b"\0")

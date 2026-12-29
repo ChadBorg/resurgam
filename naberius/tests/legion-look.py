@@ -746,6 +746,32 @@ def cleared(paper, n):
     if n == 3: paper.rows = [[[" ", 7] for _ in range(paper.w)] for _ in paper.rows]; paper.y = 0
 b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("the window was wiped: nothing is coloured any more", [c[1] for r in b.paper.rows for c in r if c[1] != 7], [])
 
+# ------------------------------------------------ searching as one says it
+TUESDAY = time.mktime((2026, 12, 29, 1, 0, 0, 0, 0, -1))
+def wish(said): w = T.Wish(said, TUESDAY); return w.words, str(w), sorted(w.heads), w.kind, w.least, w.most
+for said, right in {
+        "clip from yesterday, over 1 GB, on the Thor": ("clip", '"clip" · yesterday · over 1 GB · on the Thor', ["thor"], "", 10**9, None), "videos from last week": ("", "videos · last week", [], "video", None, None),
+        "pictures on my legion go under 2,5 mb": ("", "pictures · under 2.5 MB · on the Legion Go", ["go"], "picture", None, 2500000), "songs from the pc or the thor": ("", "songs · on the Mother Box or Thor", ["box", "thor"], "music", None, None),
+        "show me all the mods since december 2025": ("mods", '"mods" · since December 2025', [], "", None, None), "zips from the last two weeks.": ("", "zips · last 2 weeks", [], "packed", None, None),
+        # names stay names
+        "holiday": ("holiday", '"holiday"', [], "", None, None), "Pictures": ("Pictures", '"Pictures"', [], "", None, None), "yesterday": ("yesterday", '"yesterday"', [], "", None, None), "last month": ("last month", '"last month"', [], "", None, None),
+        "on the thor": ("on the thor", '"on the thor"', [], "", None, None), "party on the go.mp4": ("party on the go.mp4", '"party on the go.mp4"', [], "", None, None), "the last of us": ("the last of us", '"the last of us"', [], "", None, None),
+        '"over 1 GB" today': ("over 1 GB", '"over 1 GB" · today', [], "", None, None), "": ("", "", [], "", None, None)}.items(): want(f"said: {said}", wish(said), right)
+def spans(said): w = T.Wish("x " + said, TUESDAY); return [t and time.strftime("%y-%m-%d %H", time.localtime(t)) for t in (w.since, w.until)]
+for said, *right in (("yesterday", "26-12-28 00", "26-12-29 00"), ("today", "26-12-29 00", "26-12-30 00"), ("since monday", "26-12-28 00", None), ("on tuesday", "26-12-22 00", "26-12-23 00"), ("before yesterday", None, "26-12-28 00"), ("last week", "26-12-21 00", "26-12-28 00"), ("this week", "26-12-28 00", "27-01-04 00"),
+                     ("last month", "26-11-01 00", "26-12-01 00"), ("this year", "26-01-01 00", "27-01-01 00"), ("from 3 days ago", "26-12-26 00", "26-12-27 00"), ("after 3 days ago", "26-12-27 00", None), ("in the last 24 hours", "26-12-28 01", None), ("in december", "26-12-01 00", "27-01-01 00"), ("last december", "25-12-01 00", "26-01-01 00"), ("from july 2025", "25-07-01 00", "25-08-01 00")):
+    want(f"when: {said}", spans(said), right)
+w = T.Wish("videos from yesterday over 1 gb", TUESDAY); film = {"name": "a.mp4", "kind": "file", "size": 2 * 10**9, "time": TUESDAY - 7200}
+want("what fits", [w.fits({**film, **other}) for other in ({}, {"size": 5}, {"size": None}, {"time": TUESDAY}, {"time": None}, {"name": "a.txt"}, {"kind": "folder"})], [True] + [False] * 6)
+class Knows:
+    def find(self, at, words, wish=None): self.got = words, wish; yield {"hits": [film, {**film, "size": 1}]}
+class Old_: 
+    def find(self, at, words): self.got = words; yield {"hits": [film, {**film, "size": 1}]}
+for look_, asked in ((Knows(), ("", {"kind": "video", "since": w.since, "until": w.until, "least": 10**9})), (Old_(), ".")): want("a device is asked for as much as it understands", (list(w.ask(look_, "go:/")), look_.got), ([{"hits": [film]}], asked))
+for n in range(400):
+    try: str(T.Wish(" ".join(rnd.choice(["last", "over", "from", "yesterday", "1", "gb", '"', "ago", "week", "the", "thor", "on", "in", "may", "2", ",", "\x1b[2J", "日", "99999", "months"]) for _ in range(rnd.randrange(9))), TUESDAY))
+    except Exception as e: want("odd wishes", repr(e)); break
+
 # ------------------------------------------------ pictures
 def png(w, h, colour, depth, rows, table=b"", clear=b"", laced=0):
     part = lambda n, d: struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
@@ -880,6 +906,8 @@ def finds():
     want("hits from both, and who wasn't asked", t.see('"holi" on every device', "2 hits", "Where", "Holiday in the mountains 2026.mp4", "Not looked at: the Thor.") and re.search(r"Holiday +Mother Box", t.text()) is not None)
     t.pump(1.3); t.send("down"); want("and where they lie", t.see(". G goes there")); t.send("s"); want("sorted right here", t.see("Newest first.", "2 hits"))
     t.send("esc"); want("Esc goes to where one came from", t.see("one look into every device") or t.see("LEGION", "answers in")); t.send("f", "patch", "enter"); t.see("1 hit"); t.pump(.2); t.send("g"); want("G goes there", t.see("Legion Go ► Downloads", "▌ ≡ patch notes.txt")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    t = Tube(w=120, h=30); t.see("answers in"); t.send("f", "videos over 30 mb on the go", "enter"); want("found as one says it", t.see("videos · over 30 MB · on the Legion Go", "1 hit", "Clip 12-24 boss.mp4") and "Holiday in" not in t.text())
+    t.send("f", "holiday from july 1999", "enter"); want("nothing found, and how it was understood", t.see('Nothing anywhere fits: "holiday" · July 1999.')); t.send("q"); t.end(); t.close()
     t = Tube(args=["go:/Downloads"], w=120, h=30); t.see("Clip 12-24"); t.send("/", "patch", "enter"); t.see("1 hit"); t.pump(.2); t.send("c"); want("a copy", t.see("is on the Mother Box now")); t.send("esc"); t.see("= ≡ patch notes.txt") or want("the same on both sides is marked with =", "=≡ patch notes.txt" in t.text())
     t.send("m"); want("what is missing over there", t.see("12 things marked that the other side doesn't have", "12 marked")); t.send("c"); want("and goes over", t.see("Copying 12 things")); t.send("q"); t.end(); t.close()
 
@@ -972,7 +1000,8 @@ def commands():
     code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
     code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))
     code, out, err = plain(["find", "holiday"]); want("legion find", (code, sorted(l.split("  ")[-1].strip() for l in out.strip().split("\n"))), (0, ["box:/Pictures/Holiday/", "go:/Downloads/Holiday in the mountains 2026.mp4"]))
-    want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing is called "nothing like it".\nYour Thor is off or out of reach.\n'))
+    want("said as one says it", plain(["find", "videos", "over", "30", "MB", "on", "the", "go"])[1].count(".mp4\n"), 2); want("and nothing that fits", plain(["find", "holiday from july 1999 on the go"])[:2], (1, 'Nothing anywhere fits: "holiday" · July 1999 · on the Legion Go. A name in "..." is taken as it is.\n'))
+    want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing anywhere is called "nothing like it".\nYour Thor is off or out of reach.\n'))
     want("legion open", [plain(["open", f"go:/{n}"], env={"LEGION_OPENER": "/bin/true"})[:2] for n in ("Documents/trip.txt", "Downloads/setup-tool.exe")], [(0, ""), (1, "setup-tool.exe could start something, so I don't open it. legion copy brings it here.\n")])
     want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))

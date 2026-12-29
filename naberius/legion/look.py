@@ -49,7 +49,7 @@ def line_():
 
 
 # ------------------------------------------------------------------ colours and signs
-BLACK, DEEP, NIGHT, LINE = 0x0B080C, 0x151016, 0x21171E, 0x3A2C33       # the ground, two steps up, and lines on it
+BLACK, DEEP, NIGHT, LINE = 0x0F0D12, 0x17141B, 0x211E28, 0x4A2230       # his own black: the ground, his face, the light on it. Lines are dark blood, never grey
 WINE, BLOOD, RED = 0x5C0F1E, 0xB81A33, 0xFF3B52                         # RED only for small things
 BONE, SKIN, DUST = 0xEFE6D4, 0xCFC3B4, 0xA99C93                         # what is read, from loud to quiet
 COLD = 0x8FE3E0                                                         # only for what is alive right now: a device that answers, his echo, something that just arrived
@@ -196,6 +196,119 @@ SIGN = {"picture": "☼", "video": "►", "music": "♫", "document": "≡", "pa
 # What does something when it is opened. That is copied at most, never opened from here
 RUNS = set("exe com scr pif bat cmd ps1 psm1 psd1 ps1xml vbs vbe js jse wsf wsh hta msi msp mst msix appx appinstaller lnk url reg cpl msc jar jnlp py pyw pyz pyzw rb pl sh bash desktop appimage flatpakref apk gadget "
            "inf scf library-ms search-ms searchconnector-ms settingcontent-ms application appref-ms chm hlp dll ocx sys drv xll xlam xla docm dotm xlsm xltm pptm ppsm potm ppam sldm one iso img vhd vhdx diagcab theme themepack cab website mht mhtml svg html htm xhtml shtml xht".split())
+
+
+NUMBER = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ten": 10}
+PLURAL = {**dict.fromkeys(("pictures", "photos", "images"), "picture"), "videos": "video", **dict.fromkeys(("songs", "music"), "music"), **dict.fromkeys(("documents", "docs"), "document"), **dict.fromkeys(("archives", "zips"), "packed"), "folders": "folder"}
+
+
+class Wish:
+    """What somebody looks for, as one says it: clip from yesterday, over 1 GB, on the Thor.
+    Plain rules, no guessing: what was understood is shown, and what stands in "..." is a name and nothing else."""
+    WHERE = r"(?:my |the |your )*(legion go|go|thor|mother ?box|pc|computer)"
+    SPAN = r"(hour|day|week|month)s?"
+    MANY = r"(\d{1,4}|an?|one|two|three|four|five|six|seven|ten)"
+
+    def __init__(self, said, now=None):
+        self.now, self.heads, self.kind, self.since, self.until, self.least, self.most, self.told = now or time.time(), set(), "", None, None, None, None, []
+        exact = [w for pair in re.findall(r'"([^"]*)"|\u201c([^\u201d]*)\u201d', said) for w in pair if w.strip()]
+        said, rest = said.strip(), f" {re.sub(r'"[^"]*"?|\u201c[^\u201d]*\u201d?', ' ', said)} "
+        for rule, do in (
+                (rf"\b(?:on|from|in)\s+{self.WHERE}(?:\s*(?:,|or|and)+\s*(?:on\s+)?{self.WHERE})?(?=[\s,!?]|\.\s)", self.where),
+                (r"\b(?:(over|above|more than|bigger than|larger than|at least)|under|below|less than|smaller than|up to)\s+(an?|\d+(?:[.,]\d+)?)\s*(k|m|g|t)(?:b|igs?|egs?|igabytes?|egabytes?|erabytes?)(?=[\s,.!?])", self.size),
+                (rf"\b(?:(?:in|from|of|within)\s+)?(?:the\s+)?(?:last|past)\s+{self.MANY}\s+{self.SPAN}\b", self.lately),
+                (rf"\b(?:(from|since|before|after|on)\s+)?(?:about\s+)?{self.MANY}\s+{self.SPAN}\s+ago\b", self.ago),
+                (r"\b(?:(from|since|before|after|on|of|in)\s+)?(?:the\s+)?(today|yesterday|(?:this|last) (?:week|month|year))\b", self.day),
+                (rf"\b(from|since|before|after|on|last)\s+(?:last\s+)?({'|'.join(DAYS)})\b", self.day),
+                (r"\b(from|since|before|after|in|last)\s+(january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+((?:19|20)\d\d))?\b", self.month)):
+            if m := re.search(rule, rest, re.I):
+                k = len(self.told)
+                do(*(g and g.casefold() for g in m.groups()))
+                if len(self.told) > k:
+                    rest = f"{rest[:m.start()]} , {rest[m.end():]}"
+        words = [w for w in re.split(r"[\s,]+", rest) if w]
+        if self.told:                           # only with something else beside it: "Pictures" alone is a folder's name
+            words = [w for w in words if w.strip(".!?") and w.casefold() not in ("and", "all", "the", "my", "any", "every", "files", "file", "find", "show", "me", "with", "that", "are", "is")]
+            if kind_ := next((w for w in words if w.casefold() in PLURAL), None):
+                self.kind = PLURAL[kind_.casefold()]; words.remove(kind_); self.told.append((0, kind_.casefold()))
+        if not words and not exact and self.told and (all(t[0] == 3 for t in self.told) or re.fullmatch(r"(?i)today|yesterday|(this|last) \w+", said)):         # "yesterday", and no more: that's a name
+            self.__init__('"' + re.sub('["\u201c\u201d]', " ", said).strip() + '"', now)
+            return
+        self.words = " ".join(words + exact)
+        self.told = ([f'"{self.words}"'] if self.words else []) + [w for _, w in sorted(self.told)]
+        self.sifts = len(self.told) > bool(self.words)
+
+    def __str__(self):
+        return " · ".join(self.told)
+
+    def where(self, *heads):
+        self.heads = {TYPED[re.sub(r"mother ?box", "mother box", h)] for h in heads if h}
+        self.told.append((3, "on the " + " or ".join(CALLED[h] for h in ORDER if h in self.heads)))
+
+    def size(self, over, n, unit):
+        n = int((1 if n[0] == "a" else float(n.replace(",", "."))) * 1000 ** (1 + "kmgt".index(unit)))
+        self.least, self.most = (n, None) if over else (None, n)
+        self.told.append((2, f"{'over' if over else 'under'} {big(n).replace('.0 ', ' ')}"))
+
+    def midnight(self, back=0, t=None):
+        at = time.localtime(self.now if t is None else t)
+        return time.mktime((at.tm_year, at.tm_mon, at.tm_mday - back, 0, 0, 0, 0, 0, -1))
+
+    def span(self, how, since, until, words):
+        """From when until when, and how that is said."""
+        if how in ("since", "after"):
+            since, until = since if how == "since" else until, None
+        elif how == "before":
+            since, until = None, since
+        self.since, self.until = since, until
+        self.told.append((1, f"{how} {words}" if how in ("since", "after", "before") else words))
+
+    def lately(self, n, unit):
+        n = NUMBER.get(n) or int(n)
+        self.span("", self.now - n * {"hour": 3600, "day": 86400, "week": 604800, "month": 2629800}[unit], None, f"last {count(n, unit)}")
+
+    def ago(self, how, n, unit):
+        n = NUMBER.get(n) or int(n)
+        if unit == "hour":
+            return self.span(how, self.now - n * 3600 - 1800, self.now - n * 3600 + 1800, f"{count(n, unit)} ago")
+        day_, wide_ = n * {"day": 1, "week": 7, "month": 30}[unit], {"day": 0, "week": 3, "month": 15}[unit]
+        self.span(how, self.midnight(day_ + wide_), self.midnight(day_ - wide_ - 1), f"{'about ' * bool(wide_)}{count(n, unit)} ago")
+
+    def day(self, how, what):
+        at = time.localtime(self.now)
+        since, until = {"today": (0, -1), "yesterday": (1, 0)}.get(what, (None, None))
+        if what.title() in DAYS:
+            since = (at.tm_wday - DAYS.index(what.title())) % 7 or 7
+            until = since - 1
+        if since is None:
+            which, unit = what.split()
+            back = which == "last"
+            if unit == "week":                  # the week begins on Monday
+                since, until = at.tm_wday + 7 * back, at.tm_wday - 7 + 7 * back
+            else:
+                y, m = at.tm_year, at.tm_mon if unit == "month" else 1
+                first = lambda n: time.mktime((y + (n if unit == "year" else 0), m + (n if unit == "month" else 0), 1, 0, 0, 0, 0, 0, -1))
+                return self.span(how, first(-back), first(1 - back), what)
+        self.span(how, self.midnight(since), self.midnight(until), what.title() if what.title() in DAYS else what)
+
+    def month(self, how, what, year):
+        at, m = time.localtime(self.now), "january february march april may june july august september october november december".split().index(what) + 1
+        y = int(year) if year else at.tm_year - (m > at.tm_mon or how == "last" and m == at.tm_mon)
+        self.span(how, time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1)), time.mktime((y, m + 1, 1, 0, 0, 0, 0, 0, -1)), f"{what.title()}{f' {y}' if y != at.tm_year else ''}")
+
+    def fits(self, i):
+        t, n = i.get("time"), i.get("size")
+        return ((self.since is None or bool(t) and t >= self.since) and (self.until is None or bool(t) and t < self.until)
+                and (self.least is self.most is None or not is_folder(i) and n is not None and (self.least is None or n >= self.least) and (self.most is None or n <= self.most))
+                and (not self.kind or (is_folder(i) if self.kind == "folder" else not is_folder(i) and kind(i["name"]) == self.kind)))
+
+    def ask(self, look, at):
+        """The answers of one device, one after the other, only with what fits."""
+        import inspect
+        more = {k: v for k in ("kind", "since", "until", "least", "most") if (v := getattr(self, k)) not in (None, "")}
+        knows = more and "wish" in inspect.signature(look.find).parameters
+        for got in look.find(at, self.words, wish=more) if knows else look.find(at, self.words or "."):        # every file has a dot
+            yield {**got, "hits": [i for i in got.get("hits", []) if i.get("name") and self.fits(i)]}
 
 
 def ending(name):
@@ -1408,7 +1521,7 @@ def draw(data, most_w, most_h, seconds=8, halt=None, most=8):
 # ------------------------------------------------------------------ the bat, the marks of the devices, the letters
 CHORD = (6.2, 6.4, 6.0, 5.6, 5.6, 4.9, 4.2, 3.9, 2.7)       # his wing from the body to the tip, as in src/bat.cpp
 NOTCH = (.2, -.5, .2, 1.1, -.35, .1, 1.05, -.25, .6)
-BODY, WING, ARM, EDGE, EAR, EYE, THROAT, TOOTH = 0x2A2430, 0x3A3143, 0x584C64, 0x6D6079, 0xC4213B, 0xFF2F49, 0xB81A33, 0xFFFFFF    # a little lighter than there: here he is on black
+BODY, WING, ARM, EAR, EYE, THROAT, TOOTH = 0x211E28, 0x211E28, 0x706784, 0x862036, 0xFF2F49, 0xB81A33, 0xFFFFFF    # as in the cave: black, and a thin pale line where a wing ends
 TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbbbbbbsss.|..ssbbmmmbbss..|...s.bbbbb.s...|.....b...b.....",
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
@@ -1662,7 +1775,7 @@ class Cave:
 
     def step(self, rows):
         """In blocks: how many dots of the drawing half a cell stands for. The whole cave would be a blur, so it's him, and more of it the bigger the window is."""
-        return min(self.h, (70 + 1.7 * rows) * self.h / 216) / (2 * rows)
+        return min(self.h, (77 + 1.7 * rows) * self.h / 216) / (2 * rows)
 
     def times(self, rows, cell):
         """How many dots of the screen one of the drawing gets, each side: always whole ones, so it stays what it is."""
@@ -1732,7 +1845,7 @@ class Cave:
         data, ink = self.frames[name].to_bytes(self.w * self.h, "big"), self.ink[name]
         inks, loud, same, step, one = self.inks[ink], self.loud[ink], self.same, self.step(h), self.h / 216
         wide_, high = min(self.w, w * step), 2 * h * step
-        x, y = max(0, min(self.w - wide_, 72 * one - (wide_ - 134 * one) / 2)), max(0, min(self.h - high, 52 * one - (high - 108 * one) * .46))
+        x, y = max(0, min(self.w - wide_, 71 * one - (wide_ - 134 * one) / 2)), max(0, min(self.h - high, 52 * one - (high - 108 * one) * .46))
         halves = lambda begin, n, most, step: [[range(int(begin + (2 * i + k) * step), max(int(begin + (2 * i + k) * step) + 1, min(most, int(begin + (2 * i + k + 1) * step)))) for k in (0, 1)] for i in range(n)]
         across, out = halves(x, w, self.w, wide_ / (2 * w)), []
 
@@ -1866,10 +1979,16 @@ def folded(text, width):
     return out
 
 
+def none(wish, everywhere):
+    """Nothing was found, said so that one sees how it was understood."""
+    where, wish = "anywhere" if everywhere else "here", safe(str(wish))
+    return f"Nothing {where} is called {wish}." if re.fullmatch(r'"[^·]*"', wish) else f"Nothing {where} fits: {wish}. A name in \"...\" is taken as it is."
+
+
 class Pane:
     """One side: a folder somewhere."""
     def __init__(self):
-        self.at, self.items, self.shown, self.info = "", [], [], {}
+        self.at, self.wish, self.items, self.shown, self.info = "", "", [], [], {}
         self.cursor = self.top = self.turn = 0
         self.marks, self.find, self.hits, self.trouble, self.loading, self.want = set(), "", None, None, 0., None
         self.sort, self.down, self.last, self.quick, self.tail = "name", False, {}, {}, False
@@ -2196,16 +2315,16 @@ class Work:
 
     def search(self, pane, words, everywhere=False):
         """By name: below this folder, or on every device that is on. The hits come in one after the other."""
-        words = words.strip()
-        if not words:
+        if not words.strip():
             pane.find = ""; pane.sift()
             return
+        wish = Wish(words)
         pane.halt.set(); pane.halt = halt = threading.Event()
         pane.turn += 1
-        turn, ats = pane.turn, [f"{h}:/" for h in self.goals() if self.devices[h].get("state") == "on"] if everywhere else [pane.at]
-        pane.find, pane.hits, pane.shown, pane.cursor, pane.top, pane.trouble, pane.loading, pane.everywhere = words, [], [], 0, 0, None, time.monotonic(), everywhere
+        turn, ats = pane.turn, [f"{h}:/" for h in self.goals() if self.devices[h].get("state") == "on" and (not wish.heads or h in wish.heads)] if everywhere else [pane.at]
+        pane.find, pane.wish, pane.hits, pane.shown, pane.cursor, pane.top, pane.trouble, pane.loading, pane.everywhere = wish.words, str(wish), [], [], 0, 0, None, time.monotonic(), everywhere
         pane.marks, pane.info, pane.arranged, open_ = set(), {**pane.info, "looked": 0}, False, set(ats)
-        silent = [f"the {CALLED[h]}" for h in ORDER if h in self.devices and f"{h}:/" not in open_] if everywhere else []
+        silent = [f"the {CALLED[h]}" for h in ORDER if h in self.devices and f"{h}:/" not in open_ and (not wish.heads or h in wish.heads)] if everywhere else []
         looked = {}
 
         def add_(at, got, bad):
@@ -2214,7 +2333,7 @@ class Work:
             if got:
                 looked[at] = max(looked.get(at, 0), got.get("looked") or 0)
                 pane.info["looked"] = sum(looked.values())
-                pane.hits += [h for h in got.get("hits", []) if h.get("name")]
+                pane.hits += got["hits"]
                 pane.sift()
                 if got.get("cut"):
                     self.say("These are the first 1,000. More words find it sooner.")
@@ -2228,11 +2347,11 @@ class Work:
             if bad and not everywhere:
                 return self.oops(bad)
             left_ = f" Not looked at: {' and '.join(silent)}." if silent else ""
-            self.say((f"{count(len(pane.hits), 'hit')} for \"{words}\"." if pane.hits else f"Nothing {'anywhere' if everywhere else 'here'} is called \"{words}\".") + left_, SKIN, 8)
+            self.say((f"{count(len(pane.hits), 'hit')} for {wish}." if pane.hits else none(wish, everywhere)) + left_, SKIN, 8)
 
         def run(at):
             try:
-                for got in self.look.find(at, words):
+                for got in wish.ask(self.look, at):
                     if halt.is_set() or self.bye.is_set():
                         return
                     self.done.put((lambda *_, got=got: add_(at, got, None), (None, None))); self.term.wake()
@@ -2245,6 +2364,7 @@ class Work:
             threading.Thread(target=run, args=(at,), daemon=True).start()
         if not ats:
             pane.loading = 0
+            self.say(f"Not looked at: {' and '.join(silent)}." if silent else none(wish, everywhere), SKIN, 8)
 
     def find_all(self):
         """One question to every device."""
@@ -2262,7 +2382,7 @@ class Work:
             for h in self.goals():
                 self.calls.pop(h, None); self.call(h)
             self.search(pane, words, True)
-        self.sheet = Sheet("Find on every device", ["A name, or parts of it, in any order."], line="", done=go, note=", ".join(CALLED[h] for h in ORDER if self.devices.get(h, {}).get("state") == "on") + ": all their folders.", low=True)
+        self.sheet = Sheet("Find on every device", ["A name, or parts of it, in any order.", "Or as you'd say it: clip from yesterday, over 1 GB, on the Thor"], line="", done=go, note=", ".join(CALLED[h] for h in ORDER if self.devices.get(h, {}).get("state") == "on") + ": all their folders.", low=True)
 
     # ---- copying
     def goals(self, away_from=""):
@@ -3211,7 +3331,7 @@ class App(Work):
         many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{n:,}" if (n := max(pane.info.get("total", 0), len(pane.items))) and not pane.trouble else ""
         if pane.marks:
             many = f"{len(pane.marks):,} marked · {many}"
-        where = f"\"{safe(pane.find)}\" on every device" if pane.everywhere else f"\"{safe(pane.find)}\" in {trail(pane.at, max(10, w - 24 - long(pane.find)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
+        where = safe(pane.wish) + ("" if "on the " in pane.wish else " on every device") if pane.everywhere else f"{safe(pane.wish)} in {trail(pane.at, max(10, w - 24 - long(pane.wish)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
         s.put(x + 1, y, where, BONE if mine else SKIN, None, (BOLD | PICK) if mine else 0, x + w - long(many) - 2)
         s.put(x + w - long(many) - 1, y, many, SKIN if mine else DUST)
         self.spot(x, y, w, room, lambda b, *_: self.to_side(pane))
@@ -3375,7 +3495,7 @@ class App(Work):
                 self.rule(x + (w - 15) // 2, y - 1, 15) if y > 3 else None
                 mid = y + 7; y -= 1
         elif pane.hits is not None:
-            lines = [f"Nothing {'anywhere' if pane.everywhere else 'here'} is called \"{safe(pane.find)}\"."]
+            lines = [none(pane.wish, pane.everywhere)]
         elif pane.find:
             lines = [f"Nothing begins or goes on like \"{safe(pane.find)}\" here.", "Enter searches the folders below, too."]
         elif pane.info.get("odd"):
@@ -4611,17 +4731,19 @@ def do_find(look, words):
     if not words.strip():
         tell("What should I look for? For example: legion find holiday")
         return 1
-    came, waiting, many, silent = queue.SimpleQueue(), 0, 0, []
+    came, waiting, many, silent, wish = queue.SimpleQueue(), 0, 0, [], Wish(words)
+    if wish.sifts and sys.stdout.isatty():
+        tell(dye(f"Looking for {safe(str(wish))}", DUST))
 
     def one(head):
         try:
-            for got in look.find(f"{head}:/", words):
+            for got in wish.ask(look, f"{head}:/"):
                 came.put((head, got, None))
             came.put((head, None, None))
         except Exception as problem:
             came.put((head, None, trouble(problem, look)))
     for d in look.devices():
-        if d.get("head") not in ORDER:
+        if d.get("head") not in ORDER or wish.heads and d["head"] not in wish.heads:
             continue
         if d.get("state") != "on":
             silent.append(safe(d.get("words")) or f"The {CALLED[d['head']]} is off.")
@@ -4640,7 +4762,7 @@ def do_find(look, words):
             waiting -= 1
             silent += [bad.words] if bad else []
     if not many:
-        tell(f"Nothing is called \"{safe(words)}\".")
+        tell(none(wish, True))
     for words in silent:
         tell(words)
     return 0 if many else 1
