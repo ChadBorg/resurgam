@@ -32,7 +32,7 @@ class Dev:
 
     def env(self):
         keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
-        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):

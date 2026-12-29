@@ -1,0 +1,3 @@
+# The pretend PC with two monitors: a real X server without a card, and what tells which keys arrive there
+FROM localhost/legion-app-sunshine
+RUN dnf -y install --setopt=install_weak_deps=False xorg-x11-server-Xorg xorg-x11-drv-dummy xrandr xinput
