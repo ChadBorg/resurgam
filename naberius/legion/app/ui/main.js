@@ -23,7 +23,7 @@ const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos"
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.ends = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); return {h, s, name, less, b} })
@@ -39,7 +39,8 @@ export class Main {
     const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
   }
   // The cave takes its place: nothing of it goes on
-  stop() { this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
+  // ends: whoever hangs something in here says how it's taken away again
+  stop() { for (const f of this.ends.splice(0)) f(); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
