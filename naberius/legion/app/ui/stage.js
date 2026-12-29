@@ -39,6 +39,7 @@ export class Stage {
     const was = this.needs(key); if (was) return opens(was)
     const s = make().trimmed(); if (once) return s; const p = packs(s); this.kept.set(key, p); this.bytes += p.bytes; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.bytes } return s
   }
+  // Will be needed soon, so it isn't among the first to go. Gives whether it's there
   needs(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
   // The memory is wanted for something else. What's on the sheet stays there
   lets() { this.kept.clear(); this.bytes = 0 }
