@@ -114,6 +114,14 @@ export function carried({k = 1, lean = -2, under = true} = {}) {
   if (under) for (let x = 0; x < all; x++) { const X = L + x + dx(H); if (X > -13 && X < 14 && grain(X + 20, 3) > .4) s.put(X + s.ox, H + 1 + s.oy, M.dark, 0, 0, 0) }
   return s
 }
+// Out of his lap: he has it by the back and it swings up on its lower edge. deg: 20 as it lies, 90 hanging. The cover opens up towards us, the leaves turn away under it
+export function lifted(deg) {
+  const s = new Sheet(84, 76, 42, 10), a = deg * Math.PI / 180, c = carried({k: 0, lean: 0, under: false}), e = edge({lies: true}), up = Math.max(4, Math.round(37 * Math.sin(a))), low = Math.round(24 * Math.cos(a))
+  const row = (from, y0, to, Y) => { for (let x = 0; x < s.w; x++) { const X = x - s.ox + from.ox; if (X < 0 || X >= from.w || y0 < 0 || y0 >= from.h) continue; const i = (y0 * from.w + X) * 4; if (from.data[i + 3]) s.data.set(from.data.subarray(i, i + 4), ((Y + s.oy) * s.w + x) * 4) } }
+  for (let y = 0; y < low; y++) row(e, Math.floor((y + .5) / low * 24) + e.oy - 24, s, up + y)
+  for (let y = -1; y < up; y++) row(c, y < 4 ? y + c.oy : Math.floor(4 + (y - 3.5) / (up - 4) * 33) + c.oy, s, y)
+  return s
+}
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
 export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle
 export function tipped(deg, top = 11) {          // top: how much of the upper cover we see when it lies, less when he holds it higher

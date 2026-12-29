@@ -296,7 +296,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "side") cupped(s, wrist)
   if (what === "case") clamps(s, wrist)
   if (what === "keep") { keeps(front, wrist, loose); s.front = front }
-  if (what === "lie") lies(s, wrist, tap, wide)
+  if (what === "lie" || what === "press") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
   if (what === "pinch") pinches(s, wrist)
   if (what === "swing") swings(s, wrist)

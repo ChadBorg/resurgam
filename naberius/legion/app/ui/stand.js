@@ -26,12 +26,20 @@ function leg(s, way, light) {
 const fall = (s, way, wide, side) => { const n = way.length - 1, w = i => .5 + wide * (i / n); s.poly([...way.map(([x, y], i) => [x - side * w(i) * .9, y]), ...way.map(([x, y], i) => [x + side * w(i) * .5, y]).reverse()], M.coat, {flat: true, lift: -1.9}); s.poly([...way.map(([x, y], i) => [x + side * w(i) * .5, y]), ...way.map(([x, y], i) => [x + side * w(i) * 1.3, y]).reverse()], M.coat, {flat: true, lift: .9}) }
 
 // drop: how far the shoulder on the right is pulled down by what hangs from that hand
-export function figure({breath: b = 0, hem: blow = 0, drop = 0} = {}) {
-  const s = new Sheet(116, 128, 58, 122), up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
+// bend: how far he's still down, 0 is upright, 1 half way out of the chair. It's the same drawing: his back comes forward and gets shorter, the hips go down, the thighs come towards us and the knees apart; his feet don't move
+const between = (list, v) => { if (v <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (v <= list[i][0]) return lerp(list[i - 1][1], list[i][1], (v - list[i - 1][0]) / (list[i][0] - list[i - 1][0])); return list[list.length - 1][1] }
+const bent = (s, k, sway) => {
+  const down = y => (y < -112 ? y + 12 * k : between([[-112, -112 + 12 * k], [-74, -74 + 9 * k], [-34, -34 - 2 * k], [-20, -20], [20, 20]], y)), wide = hem => y => between([[-112, 1], [-74, 1 + .04 * k], [-42, 1 + .26 * k], [-24, 1 + (hem ? .22 : .16) * k], [-8, 1 + (hem ? .14 : 0) * k]], y)
+  let out = wide(false); const at = p => p.map(([x, y]) => [x * out(y) + sway * between([[-112, 1], [-74, .7], [-34, 0]], y), down(y)]), {poly, line, dot} = Sheet.prototype
+  s.poly = (p, ...a) => poly.call(s, at(p), ...a); s.line = (p, ...a) => line.call(s, at(p), ...a); s.dot = (x, y, ...a) => dot.call(s, ...at([[x, y]])[0], ...a); return hem => { out = wide(hem) }
+}
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0} = {}) {
+  const s = new Sheet(132, 128, 66, 122), cloth = bend || sway ? bent(s, bend, sway) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
   bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
   leg(s, [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], 1.5); leg(s, [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]], 2.6)
+  cloth(true)
   // chest and belly: the black planes we know, going on down to where the legs part
   s.poly(up([[-16, -112], [16, -112], [14, -92], [11, -76], [12, -62], [6, -54], [0, -49], [-6, -54], [-12, -62], [-11, -76], [-14, -92]]), M.pelt, {flat: true, lift: -1.4})
   s.poly(up([[-13, -106], [-1, -104], [-1, -93], [-5, -89], [-10, -90], [-13, -96]]), M.pelt, {flat: true, lift: 1.7}); s.poly(up([[1, -104], [13, -106], [13, -96], [10, -90], [5, -89], [1, -93]]), M.pelt, {flat: true, lift: 0})
@@ -77,14 +85,21 @@ export function hangs([ex, ey], [wx, wy], b = 0) {
   return {g, w, bend: g(-8, 1), all: [...LOW.map(([p, q]) => [p, q - b]), [50.6, -72 - b], g(5.8, -12), g(7.4, -5), g(8.4, 0), g(6.2, 5.4), w(8, -4), w(6, -2), w(-6, -2), w(-7.4, -4), g(-9.8, 5), g(-9.4, -2), g(-10.4, -10), [34.2, -67 - b], [28, -74 - b]]}
 }
 
+// pressing down on something: the elbow is out to the side, the forearm stands on the heel of the hand
+export function leans([ex, ey], [wx, wy], b = 0) {
+  const S = [41, -75.6 - b], u = unit(ex - S[0], ey - S[1]), n = [u[1], -u[0]], f = unit(wx - ex, wy - ey), o = [f[1], -f[0]], at = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], E = [ex, ey], W = [wx, wy], bend = at(E, o, -7, f, 4)
+  return {bend, u, n, f, o, E, W, at, all: [...CAP.map(([x, y]) => [x, y - b]), at(S, n, 9.6, u, 5), at(E, n, 7.8, u, -2), at(E, o, 8.4), at(E, o, 7.6, f, 6), at(W, o, 6.6, f, -6), at(W, o, 6), at(W, o, -6), at(W, o, -6.6, f, -6), at(E, o, -6.8, f, 9), bend, at(E, n, -8.6, u, -5), ...PIT.map(([x, y]) => [x, y - b])]}
+}
+
 // One sleeve as a picture. The hand and its cuff come later, they lie in front of what he holds
 // front: only what lies before the end of the book
 export function sleeved({kind, elbow, wrist, b = 0, front = false}) {
-  const s = new Sheet(100, 84, 2, 102), k = (kind === "reach" ? reach : hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
+  const s = new Sheet(100, 84, 2, 102), k = (kind === "reach" ? reach : kind === "leans" ? leans : hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
   s.group(() => {
     s.poly(k.all, M.coat, {puff: 8})
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
+    else if (kind === "leans") { for (const [dx, dy] of [[8, -4], [9, 1], [7, 5]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.o, -6, k.f, -8), k.at(k.W, k.o, 3, k.f, -11), 1); s.line([k.at(k.E, k.n, 6.6, k.u, -6), k.at(k.E, k.o, 7), k.at(k.E, k.o, 6.4, k.f, 7)], 1, M.coat, {lift: 1.4}) }
     else {
       const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(7, -5.6), w(-4, -7.6), 1], [w(-7, -5), w(1, -5.8), .9]]) wedge(p, q, z)          // pushed together above the cuff
       s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(6.4, 3), g(1, 2.6), g(-5, 0)], 1, M.coat, {lift: 1.2})

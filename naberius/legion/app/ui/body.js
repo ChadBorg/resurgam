@@ -89,15 +89,17 @@ export function stands({half = 0} = {}) {
 // The lap. We look a little down on him: of each thigh one sees the upper side running back under the coat, then the edge of the knee, then its front. Between them the red cloth lies in a hollow,
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
 // sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him
-export function lap({sag = 0, tap = -1, hem: blow = 0} = {}) {
+// in: how far each foot is drawn back under him, before he gets up: [the left one, the right one], 1 is where he'll stand
+export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0]} = {}) {
   const s = new Sheet(120, 76, 60, 60)
   const leg = (x0, x1, y0, y1) => s.group(() => s.line([[x0, y0], [x1, y1 - 5], [x1, y1]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}))
   const foot = (x, y, toes) => s.group(() => {
     toes.forEach(([a, b, m], i) => { const u = i === tap && x < 0 ? 1.6 : 0; s.line([[x, y - 5], [x + m, y - 3 - u], [x + a, y + b - 2 - u * 2]], [3.4, 2.8, 2], M.claw, {tone: (p, q) => ((p + q) % 4 === 0 ? -.8 : 0)}); s.line([[x + a, y + b - 2 - u * 2], [x + a + Math.sign(a) * 2.4, y + b + 1 - u * 2]], [2.2, 1], M.nose, {lift: 1.8}) })
     s.poly([[x - 3.4, y - 8], [x + 3.4, y - 8], [x + 3.6, y - 2.4], [x - 3.6, y - 2.4]], M.claw, {puff: 3})
   })
-  leg(-22, -18, -22, -6); foot(-18, 1, [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
-  leg(27, 27.6, -22, -1); foot(27.6, 5, [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
+  const [p, r] = drawn, off = k => -3 * Math.sin(Math.PI * k), l = -18 + 4 * p, m = 27.6 - 6.6 * r
+  leg(-22 + 2 * p, l, -22, -6 + off(p)); foot(l, 1 + off(p), [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
+  leg(27 - 3 * r, m, -22, -1 - 2 * r + off(r)); foot(m, 5 - 2 * r + off(r), [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
   // the hollow: it falls from both thighs to the middle, comes forward and hangs over the edge of the seat in one wide bow
   s.group(() => {
     s.poly([[-14, -50], [20, -50], [19, -38], [16, -31], [11, -26 + sag], [6, -23.6 + sag], [-1, -23.6 + sag], [-6, -26 + sag], [-11, -31], [-13, -38]], M.lining, {flat: true, lift: 0})
