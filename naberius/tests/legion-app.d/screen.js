@@ -117,5 +117,25 @@ module.exports = async t => {
     await m.evaluate(() => main.open(main.settingsPage()));
     want("the settings have a line for the hotspot, if the shell knows it", JSON.stringify(await row()) === (was === null ? "null" : JSON.stringify([(await row())?.[0], "on", true])), JSON.stringify([was, await row()]));
     if (was !== null) for (const on of [false, true]) { await m.evaluate(i => main.page.press("a", i), (await row())[0]); want(on ? "on again" : "pressed: off", await until(async () => await sparing() === on && (await row())[1] === (on ? "on" : "off"), 3), JSON.stringify(await row())); }
+    // Sent, the answer gets lost, the copies turn up all the same: sent by hand once more, what was stopped meanwhile goes, and nothing comes twice
+    for (let i = 0; i < 3; i++) await t.world("write", {at: `go:/Downloads/hand/${i}.bin`, seed: i, size: 3_000_000});
+    const hand = () => m.evaluate(() => { const j = Shell.copies().filter(x => /hand/.test(x.from)); return [j.length, j.filter(x => x.state === "done").length, j.filter(x => /going|waiting/.test(x.state)).length]; }), send = () => m.evaluate(() => { main.copy(Array.from({length: 3}, (_, i) => ({at: `go:/Downloads/hand/${i}.bin`, size: 3_000_000, kind: "other", name: i + ".bin"})), "app:"); });
+    for (const stop of [true, false]) {
+        await m.evaluate(() => Shell.forget()); await t.world("bend", {how: {rate: 200_000, lose: 1}}); await send(); await until(async () => (await hand())[0] === 3, 25); if (stop) { await m.evaluate(() => { main.stops(); }); await until(async () => (await hand())[2] === 0, 15); }
+        await t.world("bend", {how: {rate: 0}}); await send(); await until(async () => (await hand())[1] === 3, 25); await wait(1000); want(stop ? "stopped, and sent by hand once more: it goes" : "sent by hand once more: each one once", `${await hand()}` === "3,3,0", await hand());
+    }
+    // The bar below while the PC's screen is seen: a button for its other monitor, all of it to be read whole, and a new sentence is seen though the pad was touched already
+    {
+        await low(async () => { const {Hands} = await import(new URL("hands.js", document.baseURI)); window.h = new Hands(document.body.firstElementChild); });
+        const long = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
+        const show = o => t.cave.evaluate(o => { h.show({state: "on", see: "box", steer: ["mouse", "keys", "text"], quality: "sharp", sound: false, note: "", ...o}); h.numbers({hz: 119.6, ms: 104}) }, o);
+        const seen = () => low(() => { const b = [...document.querySelectorAll(".hands .btn")].filter(b => b.offsetParent), s = document.querySelector(".hands .bar span"), p = document.querySelector(".pad_ p"), all = [...document.querySelectorAll(".hands .bar > *, .hands .keys > .btn, .hands input")].filter(e => e.offsetParent); return {names: b.map(b => b.textContent), whole: s.scrollWidth <= s.clientWidth, inside: all.every(e => e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth + 1), rows: new Set(all.map(e => Math.round(e.getBoundingClientRect().top + e.offsetHeight / 2))).size, says: !p.hidden && p.textContent, tall: b.every(b => b.offsetHeight >= 40 && b.offsetHeight < 50)} });
+        await show({}); await wait(200); let s = await seen(); want("the PC has a button for its other monitor, and everything in the bar is to be read whole", s.names.includes("Other monitor") && s.whole && s.inside && s.tall, s);
+        await show({see: "go"}); s = await seen(); await show({steer: []}); s = await seen(); want("the PC takes no keys: the button is still there, the letters aren't", s.names.includes("Other monitor") && !s.names.includes("Esc") && await low(() => !document.querySelector(".hands input").offsetParent), s); await show({see: "go"}); s = await seen(); want("the Go hasn't", !s.names.includes("Other monitor") && s.whole, s); await show({});
+        const box = await low(() => { const r = document.querySelector(".pad_").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), touch = (type, ...p) => t.cave.cdp.send("Input.dispatchTouchEvent", {type, touchPoints: p.map(([x, y], id) => ({x, y, id}))});
+        await touch("touchStart", box); await wait(40); await touch("touchEnd"); await wait(100); want("the first touch takes the words away", (await seen()).says === false, await seen());
+        await show({note: long}); s = await seen(); await wait(200); want("a new sentence is seen all the same", s.says === long, s); await show({note: ""}); want("and goes again", (await seen()).says === false, await seen());
+        await low(() => window.h.show({state: "none"}));
+    }
     want("nothing went wrong on the pages", t.errors.length === 0, t.errors);
 };

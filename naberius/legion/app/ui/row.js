@@ -40,7 +40,7 @@ export const row = {
   // first: straight from copy(), which then says itself what didn't work
   async pour(first) {
     if (busy) return; let o = row.order; const there = o && Shell.copies().some(j => j.id === o.id), open = row.page ? row.page.open_().length : Shell.copies().filter(runs).length; if (!there && (!row.list.length || open >= 100)) return
-    if (!o) { const to = row.list[0].to, some = []; for (const x of row.list) { if (x.to !== to || some.length === 100) break; some.push(x) } o = row.order = {id: number(), to, some}; if (same(unsure, o)) o.id = unsure.id; unsure = null }
+    if (!o) { const to = row.list[0].to, some = []; for (const x of row.list) { if (x.to !== to || some.length === 100) break; some.push(x) } o = row.order = {id: number(), to, some}; if (same(unsure, o)) { o.id = unsure.id; o.anew = true } unsure = null }
     busy = true; let r; try { r = await asks(o) } finally { busy = false }
     if (o.off) { if (r.status === 200) { row.order = null; ends(r.copies.map(c => c.id)) } else if (r.status === 0) row.leaves(o); else row.order = null; if (row.list.length) row.pour(); return r }
     if (r.status === 429 || r.problem === "busy" || r.problem === "many" && r.status !== 200 || r.status === 0 && !first) { clearTimeout(timer); timer = setTimeout(() => row.pour(), 2000); return {...r, later: true} }
@@ -50,6 +50,9 @@ export const row = {
       if (!first) { const n = row.list.filter(x => x.to === o.to).length; row.list = row.list.filter(x => x.to !== o.to); row.page?.burnt(); row.refused(r.words || "That didn't work.", n); row.pour() }
       return r
     }
-    row.list = row.list.filter(x => !o.some.includes(x)); for (const c of r.copies) if (runs(Shell.copies().find(j => j.id === c.id) || c)) row.page?.copied(c); row.pour(); return r
+    row.list = row.list.filter(x => !o.some.includes(x))
+    // Sent by hand once more, and the PC had it all along: what was stopped or failed since begins again, the others don't come twice
+    const now = c => Shell.copies().find(j => j.id === c.id) || c; if (o.anew) for (let i = 0, all = r.copies.filter(c => /stopped|failed/.test(now(c).state)); i < all.length; i += 6) await Promise.all(all.slice(i, i + 6).map(c => Shell.again(c.id)))
+    for (const c of r.copies) if (runs(now(c))) row.page?.copied(c); row.pour(); return r
   }
 }

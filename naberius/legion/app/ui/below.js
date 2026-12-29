@@ -65,11 +65,11 @@ export class Cave {
   // May he do something of his own? One place says it for everything he does besides reading: when he's idle, and has read for a while since the last thing, whatever that was (pace.js)
   free(warm) { return this.idle(warm) && Shell.clock() >= (this.rested || 0) }
   // He reads, and when it has been long enough he gets up: to the shelf, about the room. until: when that is, by the shell's clock. He waits until what he'll look like is painted.
-  // Two things are painted for later, his next round and his next habit: first the one that comes sooner
+  // First his book is painted for later. Then his next round and his next habit, whichever comes sooner
   reads() {
     const l = this.life, w = this.whims, now = Shell.clock(); if (this.busy && !l.quirk || l.asleep || l.dozes || l.s.away) { this.until = 0; return }
     this.until ||= now + 1000 * l.between(...(this.walked ? LATER : FIRST)); if (!this.idle()) return; const round = l.plan == null || this.drawn !== l.plan
-    if (!this.ahead) { const habit = w && w.made !== this.stage; if (habit && (!round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
+    if (!this.ahead) { const habit = w && w.made !== this.stage; if (w && w.book !== this.stage) this.ahead = w.books(this.stage); else if (habit && (!round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
     if (now > this.until && !round && this.free()) this.roams()
   }
   *rounds() { const l = this.life, plan = l.plan ??= Math.floor(l.rand() * 1e9); try { yield* makes(this.stage, l) } finally { this.drawn = plan } }
@@ -77,7 +77,7 @@ export class Cave {
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
   // What was painted for later is let go. pause: and so many milliseconds nothing is painted for later either, because the device needs its memory for something else. So he stays in his chair and reads
-  lets(pause = 0) { this.stage?.lets(); this.ahead = this.drawn = null; if (this.whims) this.whims.made = null; if (pause) this.tight = Shell.clock() + pause }
+  lets(pause = 0) { this.stage?.lets(); this.ahead = this.drawn = null; if (this.whims) this.whims.made = this.whims.book = null; if (pause) this.tight = Shell.clock() + pause }
   // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list. While that moves nothing is drawn at all
   bites() { if (!this.idle()) return; if (Shell.clock() < (this.still || 0)) { this.waited = (this.waited || 0) + 1; return } this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
