@@ -1,0 +1,23 @@
+# Keeps in touch with the mother box: brings its results and questions, and takes errands there. Does nothing until this device is linked with it.
+[Unit]
+Description=Naberius's line to the mother box
+ConditionPathExists=%S/naberius/legion/settings.json
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/python3 -I @TOOLS@/legion.py run
+Restart=on-failure
+RestartSec=30
+# Games come first, for the processor, the disk and the memory.
+Nice=15
+CPUWeight=10
+IOWeight=10
+IOSchedulingClass=idle
+MemoryHigh=120M
+MemoryMax=300M
+OOMScoreAdjust=900
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

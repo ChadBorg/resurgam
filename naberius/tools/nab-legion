@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# The Legion: one memory on all your devices, and work for the mother box. "nab-legion help" lists what it can do.
+exec python3 -I "$(dirname "$(readlink -f "$0")")/legion.py" "$@"
