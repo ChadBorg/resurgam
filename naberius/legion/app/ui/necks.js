@@ -1,11 +1,14 @@
 // The Nose looks into the book. Else he looks out into the room; for this he turns his head inwards and leans over, and one sees how much neck there is under his mane.
 // All points from the ground between his feet and the height of his shoulders, as the heads have it; the right of the picture is plus.
 import {MAT as M, Sheet, grain} from "./paint.js"
-import {side} from "./naberius.js"
-// at: where his head hangs on the neck, tip: how far his snout points down, leaf: how the leaf lies on it (see bend)
+import {middle, side} from "./naberius.js"
+// at: where his head hangs on the neck, tip: how far his snout points down, leaf: how the leaf lies on it (see bend). front: on the way he looks at us, [where the head is, look]
 const REACH = [33, -82.6]
 export const DIPS = [
-  {at: REACH, tip: -33, leaf: [[22, 15], [57, 9]]}]
+  {at: [30, -88], front: [28, -81, 1]}, {at: [36, -88], front: [31, -80, -1]}, {at: [46, -91], tip: -12}, {at: [55, -87], tip: -28}, {at: [55, -84.6], tip: -34},          // round, and to the edge of the page
+  {at: [49, -86], tip: -33, leaf: [[57, 18], [15, 6]]}, {at: [43, -85], tip: -33, leaf: [[57, 13], [15, 9], [57, 2]]}, {at: [38, -84], tip: -33, leaf: [[57, 8], [15, 11], [57, 5]]}, {at: REACH, tip: -33, leaf: [[22, 15], [57, 9]]},          // under it
+  {at: [31, -86], tip: -22, leaf: [[10, 12], [28, 12]]}, {at: [34, -91], tip: -8}]          // and up with it
+export const SNIFF = 4, LIES = 8, TOSS = 9
 // The neck: it stands on the shoulder and goes with the head, the upper part all the way, the lower one not at all. [x, y, how much]. Its hair hangs from the back of the skull over the coat, in points, row over row
 const HAIR = [
   [[22, -99, 1], [36, -97, 1], [41, -94, 1], [44, -90, .9], [50, -87.4, .8], [46, -84, .7], [52, -79, .5], [47, -77.6, .4], [51, -70, .2], [45, -72, .2], [45, -64, 0], [40, -69, 0], [37, -61, 0], [33, -68, 0], [28, -62, 0], [25, -70, 0], [15, -72, 0], [14, -92, .5]],
@@ -16,6 +19,13 @@ export function neck({dip = 0, br = 0} = {}) {
   s.group(() => { s.poly(P(HAIR[1]), M.pelt, {flat: true, lift: 0}); for (const q of [[[38, -93, 1], [41, -90, .9], [43.4, -84, .8], [40, -86, .8]], [[40.6, -84, .7], [42.6, -77, .5], [38, -80.4, .6]]]) s.poly(P(q), M.muzzle, {flat: true, lift: 1}) }, M.rim, -.8)
   return s
 }
-export const reached = ({dip = 0, ...o} = {}) => side({...o, tip: DIPS[dip].tip, low: .24, bare: true})
+export const reached = ({dip = 0, ...o} = {}) => side({...o, tip: DIPS[dip].tip, bare: true})
 // The leaf: how it bends, as [degrees from upright, how many of its 24 pieces]
 export function bend(dip) { const out = []; for (const [deg, n] of DIPS[dip].leaf) for (let i = 0; i < n; i++) out.push(deg * Math.PI / 180); return out.map((v, i) => (v + (out[i - 1] ?? v) + (out[i + 1] ?? v)) / 3) }
+// He looks at us on the way round: the head of the one in the middle, but smaller, with his own fur and shorter ears
+const HIS = {[M.fur]: M.pelt, [M.mane]: M.muzzle, [M.snout]: M.muzzle}
+export function faces({dip = 0, lid = 0} = {}) {
+  const a = middle({look: DIPS[dip].front[2], lid, down: .4, big: .68}), s = new Sheet(a.w, a.h, a.ox, a.oy), crown = a.oy - 31
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const from = y < crown ? Math.round(crown - (crown - y) / .8) : y; if (from < 0) continue; const i = (from * s.w + x) * 4, k = (y * s.w + x) * 4; s.data.set(a.data.subarray(i, i + 4), k); s.data[k] = HIS[a.data[i]] || a.data[i] }
+  return s
+}

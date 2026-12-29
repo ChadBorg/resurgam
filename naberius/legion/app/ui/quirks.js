@@ -5,7 +5,9 @@ import {set} from "./room-life.js"
 import {CX, GY, LIE} from "./scene.js"
 import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
-const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [38, -67], "swing"], [[58, -55], [31, -71], "scratch"], [[58, -55], [30, -73], "scratch"]]
+const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
+// Where his head is while the hand is there: it comes to meet it, out and down
+const MEETS = {4: [3, -1], 5: [5, 1], 6: [7, 3], 7: [9, 4]}, meets = (me, i) => { if (MEETS[i]) [me.s.right.x, me.s.right.y] = MEETS[i] }
 const hand = (me, i) => { const [e, w, what, wide = 0] = UP[i]; set(me.s.armR, e, w, what, {wide}); me.raised = i }
 // Runs a piece until it's over or somebody calls. ends: how he gets out of it from wherever he is. For that half second the other two hold their breath with him: one thing after the other, nothing at once
 function* until(me, piece, called, ends) {
@@ -16,31 +18,69 @@ const HEAD = {tip: 8, x: 3, y: -1, lid: 0, look: 0, ear: 0, jaw: 0}
 // 1. The itch. It itches behind the Nose's ear, and the hand goes up and scratches it. That wakes something under the coat that a marquis hasn't got: a hind leg
 export function* itch(me, {called = () => false} = {}) {
   const {s} = me, n = s.right, m = s.mid, rand = me.rand, foot = {on: false, up: 0}; while (me.busy.leaf) yield 1; me.hush("right", "armR"); Object.assign(n, HEAD); me.raised = 0
-  // the foot: quick up, quicker down, never two beats alike. Each beat is five to seven pictures long, about four in a second
-  const lands = k => { me.onSound?.("step", .25 + .5 * k); me.air.blows({x: CX + 30, y: GY, k: .3 + .4 * k, long: 2, fast: 9, far: 62}); for (let i = 0; i < 1 + Math.round(3 * k); i++) me.puff(27 + 20 * (rand() - .5), 5, {vx: 1.1 * (rand() - .5), vy: -.3 - .5 * rand(), g: .05, floor: 197, life: 9 + Math.floor(8 * rand()), m: M.bone, lift: -2, fade: .2}) }
-  const beat = function* (k, long) { const top = Math.max(.25, k); for (const v of [.5 * top, top, ...Array(Math.max(0, long - 5)).fill(top), .5 * top]) { s.kick = v; yield 1 } s.kick = 0; lands(k); yield 2 }
-  const kicks = beats => me.run((function* () { for (const [k, long] of beats) yield* beat(k, long) })(), "kick"), rubs = function* (times, how) { for (let i = 0; i < times; i++) { s.armR.half = 1; n.tip = how.tip + 2; n.ear = -.6; yield 3; s.armR.half = .5; yield 1; s.armR.half = 0; n.tip = how.tip; n.ear = -.3; yield 2 + (i % 3 === 2 ? 1 : 0) } }
+  // the foot: quick up, quicker down. The higher it goes, the longer it takes, none shorter than five pictures. It comes in bursts: a few beats that grow and get tired, then it stops, or hangs there trembling and waits
+  const BEAT = {25: [.25, .25, .25], 50: [.25, .5, .25], 75: [.5, .75, .75, .25], 100: [.5, 1, 1, 1, .5], 125: [.5, 1, 1.25, 1.25, 1, .5]}
+  const lands = k => { me.onSound?.("step", .2 + .45 * k); me.air.blows({x: CX + 30, y: GY, k: .25 + .4 * k, long: 2, fast: 9, far: 62}); for (let i = 0; i < 1 + Math.round(3 * k); i++) me.puff(27 + 20 * (rand() - .5), 5, {vx: 1.1 * (rand() - .5), vy: -.3 - .5 * rand(), g: .05, floor: 197, life: 9 + Math.floor(8 * rand()), m: M.bone, lift: -2, fade: .2}) }
+  const beat = function* (k) { for (const v of BEAT[k]) { s.kick = v; yield 1 } s.kick = 0; lands(k / 100); yield 2 }
+  const kicks = list => me.run((function* () { for (const k of list) if (k > 0) yield* beat(k); else if (k === "waits") { s.kick = .25; yield 1; for (const v of [.5, .75, .5, .75, .5]) { s.kick = v; yield 2 } s.kick = .25; yield 1; s.kick = 0; lands(.2); yield 2 } else yield -k })(), "kick")
+  // one stroke: the claws lie at the root of his ear, pull, and take the ear along; then they go back up, and it springs back
+  const rubs = function* (times, how) { for (let i = 0; i < times; i++) { s.armR.half = .5; n.ear = .33; n.tip = how.tip; yield 1; s.armR.half = 1; n.tip = how.tip + 2; n.ear = 1; yield 2; s.armR.half = .5; n.ear = .33; yield 1; s.armR.half = 0; n.tip = how.tip; n.ear = i % 2 ? -.33 : 0; yield 2 + (i % 3 === 2 ? 1 : 0) } }
   const piece = (function* () {
     // it begins small: an ear, and again, and he shakes his head
     for (const [e, k] of [[-.6, 3], [0, 14], [-.6, 2], [0, 2], [-.6, 3], [0, 9]]) { n.ear = e; yield k } for (const [t, x] of [[4, 2], [10, 4], [4, 2], [10, 4], [8, 3]]) { n.tip = t; n.x = x; n.ear = t < 8 ? .6 : -.6; yield 2 } n.ear = 0; n.look = -1; yield 9
-    for (let i = 1; i < UP.length; i++) { hand(me, i); yield i < 3 ? P(3) : 2 } n.look = 0; yield 2
-    n.lid = .5; kicks([[0, 6], [.25, 7], [.5, 6], [.75, 6], [.5, 6], [.25, 7]].slice(1)); yield* rubs(4, {tip: 8})          // the first few. The foot begins before anybody has asked it to
-    yield 13; n.lid = 0; n.look = -1; yield 9; n.tip = 12; n.x = 2; yield 3; n.lid = .5; n.look = 0          // the hand has stopped. The foot hasn't, not at once. Is that all? He leans into it
-    n.jaw = .2; kicks([[.5, 6], [.75, 5], [1, 6], [1, 5], [.75, 5], [1, 6], [1, 5], [1, 6], [.75, 5], [1, 5], [1, 6], [1, 5], [1, 6], [1, 5], [.75, 5], [1, 6], [1, 5], [1, 6], [.75, 5], [1, 5], [1, 6], [1, 5], [.75, 6], [1, 5], [1, 5], [.75, 6], [1, 5], [1, 6], [1, 5]]); for (const [t, jaw, lid, k] of [[12, .2, .5, 3], [14, .4, 1, 4], [16, .6, 1, 5]]) { n.jaw = jaw; n.lid = lid; yield* rubs(k, {tip: t}) }
-    // the Marquis has read the same line three times. He looks up, across at the Nose: what is that? Then down, at a foot that is his
-    me.hush("mid"); Object.assign(m, {read: 0, look: 1, lid: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 17; m.lid = .4; for (const [d, t] of [[.33, 2], [.66, 4], [1, 6]]) { m.down = d; m.tip = t; yield 2 } yield 2; me.stop("kick"); s.kick = Math.max(.5, s.kick || 0); s.armR.half = 0; n.lid = 0; n.look = -1; yield 30
-    n.jaw = .2; yield 2; n.jaw = 0; yield 5; for (const v of [.5, .25]) { s.kick = v; yield 5 } s.kick = 0; yield 9; n.tip = 12; n.x = 3; yield 2; n.tip = 8; n.ear = 0; yield 2          // it's put down again, very slowly, without a sound
-    for (let i = UP.length - 2; i >= 0; i--) { hand(me, i); yield 3 } n.look = 2; yield 10; for (const t of [4, 2, 0]) { m.tip = t; yield 2 } m.look = -1; m.read = 1; yield 2; me.busy.mid = false; me.run(me.reading(), "mid"); yield 52; n.look = 0; yield 20
-    yield* beat(.5, 6); me.stop("mid"); m.lid = 1; yield 18; m.lid = .4          // one more. He shuts his eyes for a moment
+    for (let i = 1; i < UP.length; i++) { hand(me, i); yield i < 3 ? P(3) : 1; if (i > 2) { meets(me, i); yield 1 } } n.look = 0; yield 2
+    n.lid = .5; kicks([-4, 25, 50, 100, 75, 50, "waits"]); yield* rubs(4, {tip: 8})          // the first few. The foot begins before anybody has asked it to
+    n.ear = 0; yield 15; n.lid = 0; n.look = -1; yield 13; n.tip = 12; yield 3; n.lid = .5; n.look = 0          // the hand has stopped. The foot goes on, and then it hangs there trembling: is that all? He leans into it
+    n.jaw = .2; kicks([50, 100, 75, 125, 100, 125, 50, -9, 50, 125, 75, 100, -11, 75, 125, 100, 100, 100]); for (const [t, jaw, lid, k] of [[12, .2, .5, 3], [14, .4, 1, 4], [16, .6, 1, 5]]) { n.jaw = jaw; n.lid = lid; yield* rubs(k, {tip: t}) } n.ear = 0
+    // the Marquis has read the same line three times. He looks up, across at the Nose: what is that? Then down, at a foot that is his. The hand has long stopped
+    me.hush("mid"); Object.assign(m, {read: 0, look: 1, lid: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 17; m.lid = .4; for (const [d, t] of [[.33, 2], [.66, 4], [1, 6]]) { m.down = d; m.tip = t; yield 2 } yield 2; while (!(s.kick >= .5)) yield 1; me.stop("kick"); s.kick = Math.min(1, s.kick); n.lid = 0; n.look = -1; yield 30
+    n.jaw = .2; yield 2; n.jaw = 0; yield 5; for (const v of [.5, .25]) { s.kick = v; yield 5 } s.kick = 0; yield 9; n.tip = 12; yield 2; n.tip = 8; yield 2          // it's put down again, very slowly, without a sound
+    for (let i = UP.length - 2; i >= 0; i--) { hand(me, i); yield i > 3 ? 2 : 3; if (i > 3) { meets(me, i); yield 2 } } n.look = 2; yield 10; for (const t of [4, 2, 0]) { m.tip = t; yield 2 } m.look = -1; m.read = 1; yield 2; me.busy.mid = false; me.run(me.reading(), "mid"); yield 52; n.look = 0; yield 20
+    yield* beat(50); me.stop("mid"); m.lid = 1; yield 18; m.lid = .4          // one more. He shuts his eyes for a moment
   })()
   // called away: the hand back to the chair the way it came, and in between, one after the other, the foot down, a head as always, and the other one
   const ends = function* () {
     me.stop("kick"); s.armR.half = 0; for (let k = 0; ; k++) {
-      const nose = n.tip !== 8 || n.jaw > 0 || s.kick > 0, mid = m.tip > 0 || m.down < 1; if (!me.raised && !nose && !mid) return
-      if (me.raised && k % 2 === 0) hand(me, me.raised - 1)
-      else if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(4, Math.abs(8 - n.tip)); n.jaw = n.jaw > .3 ? .2 : 0; s.kick = s.kick > .5 ? .5 : 0; Object.assign(n, {x: 3, ear: 0}) }
-      else if (mid) { m.tip = Math.max(0, (m.tip || 0) - 2); m.down = m.down > .6 ? 1 : m.down + .34 } yield 1 }
+      const nose = n.tip !== 8 || n.jaw > 0 || s.kick > 0 || n.x !== 3 || n.y > -1, mid = m.tip > 0 || m.down < 1; if (!me.raised && !nose && !mid) return
+      if (me.raised && (k % 2 === 0 || !nose && !mid)) hand(me, me.raised === 2 ? 0 : me.raised - 1)
+      else { if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(4, Math.abs(8 - n.tip)); n.jaw = n.jaw > .3 ? .2 : 0; s.kick = s.kick > .5 ? .5 : 0; Object.assign(n, {ear: 0, x: n.x > 3 ? Math.max(3, n.x - 2) : 3, y: Math.max(-1, n.y - 2)}) }
+        if (mid) { m.tip = Math.max(0, (m.tip || 0) - 2); m.down = m.down > .6 ? 1 : m.down + .34 } } yield 1 }
   }
-  try { yield* until(me, piece, called, ends) } finally { me.stop("kick"); s.kick = 0; hand(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, tip: 0}); me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); me.run(me.drumming(), "armR") }
+  try { yield* until(me, piece, called, ends) } finally { me.stop("kick"); s.kick = 0; hand(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, tip: 0}); rests(me) }
 }
-export const plays = {itch: (l, o) => l.run(itch(l, o), "show")}
+// 2. The page. The Nose can't read, but he can turn over. His snout goes under the leaf, and the leaf lies on it; the Marquis growls and doesn't look up; the leaf sinks, and nobody was there. Next line: over it goes
+// The way of his head from where it always is to under the leaf, and what his ear does there
+const INTO = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8], EARS = [0, 0, 0, 0, 0, 0, .33, .66, 1, 1.33], TOSSED = [[9, .3], [10, .55], [10, .72], [10, .88], [2, 0]]
+const dips = (me, i) => { const n = me.s.right; me.dipped = i; n.dip = INTO[i]; n.ear = EARS[i]; n.lid = i === 1 ? 1 : 0 }
+// The hand that turns it back: over the book to the other side, it takes the leaf along, lets it fall where it belongs, and goes home
+const BACK = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -56], [47, -58], "swing"], [[59, -55], [42, -66], "turn"], [[58, -55], [32, -72], "slide"], [[57, -55], [22, -76], "slide"],
+  [[57, -55], [22, -76], "slide", 0, .88], [[57, -55], [25, -75], "slide", 0, .72], [[58, -55], [22, -73], "pinch", 0, .5], [[58, -54], [31, -65], "pinch", 0, .3], [[58, -54], [34, -64], "pinch", 0, .12], [[58, -54], [34, -65], "pinch", 0, 0],
+  [[59, -55], [40, -62], "swing"], [[60, -56], [47, -58], "swing"], [[61, -58], [52, -53], "lie", 1], [[61, -56], [54, -47.6], "lie", 1], [LIE.elbow, LIE.wrist, "lie"]], TAKES = 7
+const backs = (me, i) => { const [e, w, what, wide = 0, leaf] = BACK[i], b = me.s.book; set(me.s.armR, e, w, what, {wide}); if (i === TAKES) b.n--; if (leaf != null) b.turning = leaf; if (leaf === .5) me.onSound?.("page", .8); me.back = i }
+export function* page(me, {called = () => false} = {}) {
+  const {s} = me, n = s.right, m = s.mid, b = s.book; while (me.busy.leaf) yield 1; me.hush("right", "armR", "mid"); Object.assign(n, HEAD); me.dipped = me.back = me.tossed = 0
+  const lines = () => me.run((function* () { for (;;) yield* me.line() })(), "mid"), up = function* (list) { for (const [t, k] of list) { n.tip = t; yield k } }, goes = function* (list) { for (const [i, k] of list) { dips(me, i); yield k } }
+  const flips = i => { const [d, leaf] = TOSSED[i]; n.dip = d; n.ear = 0; if (leaf) b.turning = leaf; else { b.turning = 0; b.n++; me.dipped = 3 } me.tossed = leaf ? i + 1 : 0; if (i === 1) me.onSound?.("page") }
+  const piece = (function* () {
+    lines(); yield 12; for (const [e, k] of [[-.6, 3], [0, 3]]) { n.ear = e; yield k } n.look = 2; yield 20; for (const y of [-2, -1, -2, -1, -2, -1]) { n.y = y; yield 3 } yield 8          // what's in there? One can smell it
+    n.look = 0; yield* goes([[1, 2], [2, 3], [3, 2], [4, 3], [5, 4], [4, 2], [5, 3], [4, 2], [5, 3], [4, 2], [5, 9]]); me.onSound?.("paper", .5); yield* goes([[6, 3], [7, 3], [8, 3], [9, 2]]); yield 16; n.look = 1; yield 14          // it lies on his nose
+    me.stop("mid"); m.lid = .4; m.jaw = .2; me.onSound?.("breath", 2); yield 9; n.look = -1; yield 13; yield* goes([[8, 4], [7, 4]]); m.jaw = 0; yield* goes([[6, 4], [5, 5], [4, 2], [3, 2], [2, 2], [1, 2]]); dips(me, 0); lines(); yield 2
+    n.look = -1; n.ear = .66; yield* up([[12, 2], [18, 2], [22, 30]]); n.look = 1; yield 22; n.look = -1; yield 10; for (const e of [0, .66]) { n.ear = e; yield 3 } yield 16; n.ear = 0; yield* up([[18, 2], [12, 2], [8, 7]])          // a beautiful ceiling
+    yield* goes([[1, 1], [2, 2], [3, 1], [4, 2], [5, 2], [6, 1], [7, 1], [8, 1], [9, 4]]); for (const [i, k] of [[0, 2], [1, 1], [2, 1], [3, 1], [4, 2]]) { flips(i); yield k } yield* goes([[2, 2], [1, 1]]); dips(me, 0); n.look = -1; n.ear = .66; yield* up([[12, 1], [18, 2], [22, 4]])
+    // the Marquis reads on. A whole line, and most of the next
+    me.stop("mid"); m.lid = .4; yield* me.line(); m.look = -1; yield 15; m.look = 0; yield 20; m.lid = 1; yield 3; m.lid = .4; yield 13; m.look = -1; yield 12; m.look = 0; yield 9; m.look = -1; yield 16; n.ear = 1; n.look = 1; yield 6
+    for (let i = 1; i < BACK.length; i++) { backs(me, i); yield i < 3 ? P(3) : i === 6 ? 7 : i < TAKES ? 2 : i < 12 ? 3 : i === 12 ? 4 : 2 } me.back = 0          // he turns it back. It hasn't happened
+    n.look = -1; yield 8; Object.assign(m, {read: 0, look: 1, lid: .4}); for (const d of [.66, .33]) { m.down = d; yield 2 } yield 26; n.ear = .66; for (const d of [.66, 1]) { m.down = d; yield 2 } m.read = 1; m.look = -1; yield 2; lines(); yield 46          // one look from the side is enough
+    n.look = 1; yield 14; yield* up([[18, 2], [12, 14]]); me.stop("mid"); m.lid = .4; m.jaw = .2; me.onSound?.("breath", 1.6); yield 5; n.look = -1; yield* up([[18, 1], [22, 12]]); m.jaw = 0; yield 2; lines(); yield 40; n.look = 0; n.ear = 0; yield* up([[18, 2], [12, 2], [8, 10]])
+  })()
+  const ends = function* () {
+    m.jaw = 0; for (;;) { const nose = n.tip !== 8 || n.y !== -1, mid = m.down < 1; if (!me.tossed && !me.dipped && !me.back && !nose && !mid) return
+      if (me.tossed) flips(me.tossed); else if (me.dipped) dips(me, me.dipped - 1)
+      else if (me.back && me.back < TAKES) backs(me, me.back - 1)
+      else { const late = me.back; if (late) { backs(me, late + 1); if (me.back === BACK.length - 1) me.back = 0 } if (late && late < 12) { yield 1; continue } if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(6, Math.abs(8 - n.tip)); n.y = -1; n.ear = 0 } else if (mid) m.down = m.down > .6 ? 1 : m.down + .34 } yield 1 }
+  }
+  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0}); rests(me) }
+}
+// As always: each of them goes on with his own
+function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); me.run(me.drumming(), "armR") }
+export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show")}
