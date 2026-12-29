@@ -121,11 +121,11 @@ function ways(make, n) {
 }
 const made = {}, main = name => made[name] ||= (() => { const {make, film} = OWN[name], f = film ? film(make()) : back(make), again = () => make(f.luck); return {make: again, film: () => ({...f, l: again()}), n: f.n, ways: ways(again, f.n)} })()
 for (const name in OWN) FILMS[name] = () => { const m = main(name); return {...m.film(), ways: m.ways.map(([k, film, then]) => [k, film && name + film, then])} }
-// And from every second of his reading: he shuts the book just as he sits there, whatever his three heads are at
-const slams = k => { const l = go(Object.assign(reading(), {at: 0, cuts: {}}), k + 1); l.run((function* () { yield* E.shuts(l); l.cuts.lays = l.at })(), "show"); return l }, SLAMS = []
-{ const l = reading(); let next = 0; for (let k = 0; k < READ.n; k++) { l.step(); if (k >= next && !l.busy.leaf && l.s.armR.what === "lie") { SLAMS.push([k, "read." + k, "lays"]); next = k + EVERY } } }
+// And from every second of his reading: he looks up just as he sits there, whatever his three heads are at. From the slam on it looks the same each time, and what doesn't is lost in the wind
+const slams = k => { const l = go(Object.assign(reading(), {at: 0, cuts: {}}), k + 1); l.run(E.shuts(l), "show"); return l }, SLAMS = [], SLAM = (() => { const l = begun(); while (!l.s.book.edge) go(l); return l.at - 1 })()
+{ const l = reading(); let next = 0; for (let k = 0; k < READ.n; k++) { l.step(); if (k >= next && !l.busy.leaf && l.s.armR.what === "lie") { SLAMS.push([k, "read." + k, "shut" + l.s.book.n % PAGES]); next = k + EVERY } } }
 const film_of = name => {
-  if (name === "read") return {...FILMS.read(), ways: SLAMS}; if (FILMS[name]) return FILMS[name](); const [of, k] = name.split("."), {make} = of === "read" ? {} : main(of), {n, then} = make ? way(make, +k) : {}, l = make && go(make(), +k + 1); if (of === "read") return {l: slams(+k), n: until(slams(+k), "lays").at - k - 1, then: "lays", goal: shapes(until(begun(), "lays")), from: [of, +k]}
+  if (name === "read") return {...FILMS.read(), ways: SLAMS}; if (FILMS[name]) return FILMS[name](); const [of, k] = name.split("."), {make} = of === "read" ? {} : main(of), {n, then} = make ? way(make, +k) : {}, l = make && go(make(), +k + 1); if (of === "read") { const l = slams(+k); return {l, n: SLAM, then: "shut" + l.s.book.n % PAGES, skip: SLAM, goal: shapes(go(begun(), SLAM)), from: [of, +k]} }
   l.calls = true; return {l, n, then, goal: then === "call" ? TELL() : shapes(calm()), from: [of, +k]}
 }
 // All films there are, or only those of some names, with their ways back. without: his round isn't in it

@@ -2268,8 +2268,8 @@ class Tale:
 
     def after(self, f):
         """What comes when a piece is over, or was left. Touched while he was at something of his own: he looks up."""
-        then = f if isinstance(f, str) else f.then
-        if then.startswith("shut") and not self.wanted() and then.replace("shut", "lost") in self.cave.films:
+        then, begun = (f, 0) if isinstance(f, str) else (f.then, f.skip)
+        if then.startswith("shut") and not begun and not self.wanted() and then.replace("shut", "lost") in self.cave.films:
             return then.replace("shut", "lost")
         return then or {"shut": "lays", "lays": "call", "call": "away", "letter": "burn", "nod": "asleep"}.get(self.name.rstrip("0123456789"), "read")
 
