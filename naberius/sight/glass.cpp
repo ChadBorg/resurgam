@@ -143,7 +143,7 @@ public:
         SDL_SetRenderVSync(r, 1); SDL_HideCursor(); born = now_ms(); return true;
     }
     ~Look() { if (picture) SDL_DestroyTexture(picture); if (r) SDL_DestroyRenderer(r); if (win) SDL_DestroyWindow(win); }
-    std::string words, small; bool open_ = false, thin = false, dark = false; int64_t bar = 0; float px = -1, py = -1;      // px, py: where the stick points
+    std::string words, small, yes, no; bool open_ = false, thin = false, dark = false; int64_t bar = 0; float px = -1, py = -1;      // px, py: where the stick points
     bool have() const { return picture; }
     bool take(GstSample *s) {
         GstVideoInfo i; GstVideoFrame f; bool ok = false;
@@ -179,15 +179,19 @@ public:
             SDL_RenderTextureRotated(r, picture, nullptr, &q, turn, nullptr, SDL_FLIP_NONE);
         }
         if (wide < 1) tear(t);
-        const float low = float(H) * .74f; const float end = words.empty() ? low : say(words, float(W) / 2, low, b * 2 / 3 + 1, 0xfff0e6d6, wide > 0, 2);
+        const float low = float(H) * .74f; const float end = words.empty() ? low : say(words, float(W) / 2, low, b * 2 / 3 + 1, 0xfff0e6d6, wide > 0, yes.empty() ? 2 : 1);
         if (!small.empty()) say(small, float(W) / 2, std::max(low + 13.f * float(b), end + 3.f * float(b)), std::max(2, b / 2), 0xff9a8c88, wide > 0);
+        for (int i = 0; i < 2 && !yes.empty(); ++i) { const SDL_FRect q = plate(i); fill(q.x, q.y, q.w, q.h, i ? 0xff241a20 : 0xff8e1e2a); say(i ? no : yes, q.x + q.w / 2, q.y + 3.7f * float(b), b * 2 / 3 + 1, 0xfff0e6d6, false); }
         if (t < bar) { const float w = 60.f * float(b); fill((float(W) - w) / 2, 0, w, 13.f * float(b), 0xe609070b); fill((float(W) - w) / 2, 13.f * float(b), w, float(b), 0xff8e1e2a); say("Leave", float(W) / 2, 3.f * float(b), b, 0xffd03b2f, false); }
         if (px >= 0 && wide >= 1) for (int y = 0; y < 7; ++y) for (int x = 0; x < 11; ++x) if (const uint32_t c = ink(EYE[y][x])) { const int s = std::max(2, b / 2); fill(px * float(W) + float((x - 5) * s), py * float(H) + float((y - 3) * s), float(s), float(s), c); }
         SDL_RenderPresent(r);
         return wide != goal || wide == 0 || t < bar;
     }
     float opened() const { return wide; }
+    // The two answers to a question, side by side at the bottom. 1 yes, 0 no, -1 beside them.
+    int answer(float x, float y) const { for (int i = 0; i < 2; ++i) { const SDL_FRect q = plate(i); const SDL_FPoint p{x * float(W), y * float(H)}; if (SDL_PointInRectFloat(&p, &q)) return 1 - i; } return -1; }
 private:
+    SDL_FRect plate(int i) const { const float w = 62.f * float(b), g = 5.f * float(b); return {float(W) / 2 + (i ? g / 2 : -g / 2 - w), float(H) - 16.f * float(b), w, 12.f * float(b)}; }
     SDL_FRect frame(int turn) const {
         const float pw = float(turn % 180 ? th : tw), ph = float(turn % 180 ? tw : th); if (pw <= 0 || ph <= 0) return {};
         const float z = std::min(float(W) / pw, float(H) / ph); return {(float(W) - pw * z) / 2, (float(H) - ph * z) / 2, pw * z, ph * z};
@@ -312,15 +316,26 @@ private:
 
 // Only the cave and the tear, with words, while something else fetches the picture: nab-box and Moonlight. Lines on standard input:
 // {"words": ..}, {"over": ..} says it and closes after a while, end of input closes at once. Leaving it: number 3.
+// {"ask": .., "yes": .., "no": ..} waits for one of the two and says {"yes": true} or {"yes": false}.
 static int curtain(const Flat &job) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return 1;
     wake = SDL_RegisterEvents(1); fcntl(0, F_SETFL, O_NONBLOCK); Look look; if (!look.open("Legion")) return 1;
-    Hands hands(look); std::string in; int64_t until = 0; look.words = word(job, "curtain"); look.small = LEAVING;
+    Hands hands(look); std::string in; int64_t until = 0, asked = 0; look.words = word(job, "curtain"); look.small = LEAVING;
+    // What was still held down from before is no answer, so only what comes half a second later counts.
+    auto answer = [&](const SDL_Event &e) {
+        if (!asked || now_ms() - asked < 500) return false;
+        int n = -1, w = 1, h = 1; SDL_GetWindowSize(look.win, &w, &h);
+        if (e.type == SDL_EVENT_FINGER_DOWN) n = look.answer(e.tfinger.x, e.tfinger.y); else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) n = look.answer(e.button.x / float(w), e.button.y / float(h));
+        else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) n = e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER ? 1 : e.key.scancode == SDL_SCANCODE_ESCAPE ? 0 : -1;
+        else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) n = e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH ? 1 : e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST ? 0 : -1;
+        if (n < 0) return false;
+        asked = 0; look.yes = look.no = ""; look.words = ""; look.small = LEAVING; printf("{\"yes\": %s}\n", n ? "true" : "false"); return true;
+    };
     while (!hands.leave && !(until && now_ms() > until)) {
-        SDL_Event e; for (bool got = SDL_WaitEventTimeout(&e, 1); got; got = SDL_PollEvent(&e)) { if (until && now_ms() > until - 6300 && (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) return 0; hands.take(e); }
+        SDL_Event e; for (bool got = SDL_WaitEventTimeout(&e, 1); got; got = SDL_PollEvent(&e)) { if (answer(e)) continue; if (until && now_ms() > until - 6300 && (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) return 0; hands.take(e); }
         hands.tick(); char c[4096]; const ssize_t n = read(0, c, sizeof c); if (n == 0) return 0;
         if (n > 0) in.append(c, size_t(n));
-        for (size_t nl; (nl = in.find('\n')) != std::string::npos; in.erase(0, nl + 1)) { Flat f; if (!flat(in.substr(0, nl), f)) continue; if (f.count("words")) look.words = word(f, "words"); if (f.count("over")) { look.words = word(f, "over"); look.small = "Press any button"; until = now_ms() + 7000; } }
+        for (size_t nl; (nl = in.find('\n')) != std::string::npos; in.erase(0, nl + 1)) { Flat f; if (!flat(in.substr(0, nl), f)) continue; if (f.count("words")) look.words = word(f, "words"); if (f.count("ask")) { look.words = word(f, "ask"); look.yes = word(f, "yes"); look.no = word(f, "no"); look.small = ""; asked = now_ms(); } if (f.count("over")) { look.words = word(f, "over"); look.small = "Press any button"; until = now_ms() + 7000; } }
         look.draw(0);
     }
     return until ? 0 : 3;

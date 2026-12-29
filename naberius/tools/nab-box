@@ -191,7 +191,7 @@ class Curtain:
         self.p = None
         if os.path.exists(at := f"{HERE}/legion-glass") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
             try:
-                self.p = subprocess.Popen([at], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True); self.write(curtain=words)
+                self.p = subprocess.Popen([at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); self.write(curtain=words)
             except OSError:
                 pass
 
@@ -206,6 +206,13 @@ class Curtain:
 
     def say(self, words):
         return self.write(words=words) or tell(words)
+
+    def ask(self, words, yes, no):
+        """True or False, or None if nobody can be asked here."""
+        try:
+            return json.loads(self.p.stdout.readline() or '{"yes": false}')["yes"] if self.write(ask=words, yes=yes, no=no) else None
+        except (OSError, ValueError, KeyError):
+            return None
 
     def left(self):
         """Closed by the one who waits."""
@@ -241,14 +248,14 @@ class Curtain:
 WRONG = ((r"Failed to find application", "The mother box doesn't offer {app} any more."), (r"Host returned error: (?P<why>.*?)(?: \(Error \d+\))?$", "The mother box couldn't start {app}: {why}."), (r"has not been paired", "The mother box doesn't know this Go any more. Open Moonlight and connect them again."), (r"Connection terminated", "The line to the mother box broke off."))
 
 
-def busy(at, port, state):
-    """Notes whether something is open on the PC already. It tells everybody who asks at Moonlight's door."""
+def busy(at, port):
+    """Whether something is open on the PC already, or None. It tells everybody who asks at Moonlight's door."""
     try:
         with urllib.request.urlopen(f"http://{at}:{port}/serverinfo?uniqueid=0123456789ABCDEF", timeout=3) as r:
-            if m := re.search(rb"<currentgame>(\d+)</currentgame>", r.read(20000)):
-                state["patience"] = SILENT if int(m[1]) else 40
+            m = re.search(rb"<currentgame>(\d+)</currentgame>", r.read(20000))
+            return int(m[1]) > 0 if m else None
     except (OSError, ValueError):
-        pass
+        return None
 
 
 def stream(what, app, curtain, port, shown):
@@ -258,7 +265,7 @@ def stream(what, app, curtain, port, shown):
     p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
     signal.signal(signal.SIGTERM, lambda *_: p.terminate())
     state, begun = {"asked": False, "there": False, "wrong": "", "patience": 20}, time.monotonic()
-    threading.Thread(target=busy, args=(what[0], port, state), daemon=True).start()
+    threading.Thread(target=lambda: state.update(patience={None: 20, True: SILENT, False: 40}[busy(what[0], port)]), daemon=True).start()
 
     def listen():
         for line in p.stdout:
@@ -283,6 +290,7 @@ def stream(what, app, curtain, port, shown):
             end = shown.stdout.read().strip() or "The mother box closed its screen."
         elif not state["there"] and (waited > state["patience"] and not state["asked"] or waited > 40):
             end = "ask"
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
     if end is None:
         t.join(1)
         return state["wrong"] if state["wrong"] and not state["there"] else p.returncode
@@ -336,7 +344,16 @@ def show(app="Desktop"):
                     return 0
             begun, what = time.monotonic(), [box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT]
             shown = shown or sign(); code = stream(what, app, curtain, box["port"], shown)
-            if code == "ask":           # its own pages, as it always was: something else is still open there, and only the owner may close that
+            if code == "ask" and busy(what[0], box["port"]) and (yes := curtain.ask("Something else is open on the mother box. Close it there? What isn't saved is lost.", "Close it", "Leave it")) is not None:
+                if not yes:
+                    return 0
+                curtain.say("Closing it there.")
+                try:
+                    subprocess.run(["flatpak", "run", "--command=moonlight", APP, "quit", what[0]], stdin=subprocess.DEVNULL, capture_output=True, timeout=25, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+                except subprocess.TimeoutExpired:
+                    subprocess.run(["pkill", "-KILL", "-x", "moonlight"])
+                curtain.say("The way to the mother box opens."); code = stream(what, app, curtain, box["port"], shown)
+            if code == "ask":           # its own pages, as it always was
                 curtain.close(); p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what])
                 signal.signal(signal.SIGTERM, lambda *_: p.terminate())
                 while (code := p.poll()) is None:

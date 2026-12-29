@@ -78,7 +78,9 @@ while True:
             c = os.read(0, 1)
             if not c: log("closed"); sys.exit(0)
             line += c
-        for k, v in json.loads(line).items(): log(k + ": " + v)
+        said = json.loads(line)
+        for k, v in said.items(): log(k + ": " + v)
+        if "ask" in said: print(json.dumps({{"yes": os.path.exists("{T}/yes")}}), flush=True)
         if b'"over"' in line: sys.exit(0)
     if os.path.exists("{T}/escape"): os.remove("{T}/escape"); log("left"); sys.exit(3)
 """)
@@ -114,7 +116,11 @@ class Door(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(b"<root><currentgame>7</currentgame></root>")
     def log_message(self, *a): pass
 shut.close(); door = http.server.ThreadingHTTPServer(("127.0.0.1", port), Door); threading.Thread(target=door.serve_forever, daemon=True).start()
-want("something else is open there", way("[ $QT_QPA_PLATFORM ] && sleep 20; exit 0"), (0, ["offscreen", "seen"], ["closed"], ""))
+asks = ["ask: Something else is open on the mother box. Close it there? What isn't saved is lost.", "yes: Close it", "no: Leave it"]
+silent = '[[ $* == *" quit "* ]] && { echo quit >> ' + T + '/did; exit 0; }; [ $n = 0 ] && sleep 20; ' + ready + '; sleep .6'
+want("something else is open there, and stays open", way(silent), (0, ["offscreen"], asks + ["closed"], ""))
+open(T + "/yes", "w").close(); want("or is closed there first", way(silent), (0, ["offscreen", "offscreen", "quit", "offscreen"], asks + ["words: Closing it there.", "words: The way to the mother box opens.", "closed"], ""))
+os.remove(T + "/go/legion-glass"); want("without a curtain Moonlight asks it itself", way("[ $QT_QPA_PLATFORM ] && sleep 20; exit 0")[:2], (0, ["offscreen", "seen"]))
 door.shutdown()
 
 # What Naberius makes of it, with a pretend helper that says how things are
