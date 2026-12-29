@@ -50,11 +50,11 @@ final class Shell implements Carrier.Home {
     final Sounds sounds;
     private final AtomicBoolean beating = new AtomicBoolean();
     volatile boolean covered;                           // the last touch went through another app's window
-    private JSONObject facts;
+    private volatile JSONObject facts;
 
     private Halt listening;                             // the one long question, while the app is seen
     private boolean quiet;                              // or while something the owner began here is still under way: then it asks with long pauses
-    private long left;                                  // when they went
+    private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
     private final Map<String, JSONObject[]> shares = new LinkedHashMap<>();    // what other apps gave, until the owner says where to: as the pages see it, and with the way to the files
     private boolean online, look = true, whole = true;
@@ -105,8 +105,8 @@ final class Shell implements Carrier.Home {
         boolean linked = line.linked();
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
-                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"),
+                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "hold", facts.optBoolean("held"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -150,7 +150,11 @@ final class Shell implements Carrier.Home {
         sounds.seen(!before);
         phone.hear(sounds);
         if (before) left = ms();
-        else phone.untell();
+        else {
+            phone.untell();
+            facts = phone.facts();                      // the owner may come from Android's settings
+            tellState();
+        }
         again();
     }
 
@@ -187,6 +191,7 @@ final class Shell implements Carrier.Home {
     /** From now on these are the PC's. */
     @Override public void begun(JSONArray jobs) {
         news(new JSONArray(), jobs, false);
+        listen();
     }
 
     /** The second screen was asked for, or it didn't come. */
@@ -468,10 +473,13 @@ final class Shell implements Carrier.Home {
             case "open": hands.execute(() -> then.got(open(w.optString("what"), w.optBoolean("share")))); break;
             case "pick": pick(w.optString("to"), then); break;
             case "speak": phone.speak(then); break;
+            case "assistant": phone.assistant(then); break;
             case "give": hands.execute(() -> then.got(give(w.optString("id"), w.optString("to")))); break;
             case "refuse":
                 synchronized (shares) {
-                    then.got(Text.object("ok", shares.remove(w.optString("id")) != null));
+                    JSONObject[] s = shares.remove(w.optString("id"));
+                    drop(s);
+                    then.got(Text.object("ok", s != null));
                 }
                 break;
             case "feel":
@@ -700,11 +708,25 @@ final class Shell implements Carrier.Home {
             size += Math.max(0, f.optLong("size"));
         }
         synchronized (shares) {
-            while (shares.size() > 4) shares.remove(shares.keySet().iterator().next());
+            while (shares.size() > 4) drop(shares.remove(shares.keySet().iterator().next()));
             shares.put(id, new JSONObject[] {Text.object("id", id, "files", out, "size", size, "more", Math.max(0, files.length() - MANY)), Text.object("files", files)});
         }
         this.files.share(id, files);
         all("shared", shares.get(id)[0], 0);
+    }
+
+    /** What was only written down here for that goes with it. */
+    private void drop(JSONObject[] share) {
+        JSONArray files = share == null ? new JSONArray() : Text.list(share[1], "files");
+        for (int i = 0; i < files.length(); i++) if (files.optJSONObject(i).optString("ref").startsWith("open/")) phone.drop(files.optJSONObject(i).optString("ref"));
+    }
+
+    /** Without a question: the owner has pressed something with the name of that device on it. */
+    void send(JSONArray files, String to) {
+        synchronized (this) {
+            if (!stage.seen()) left = ms();             // begun now, though the app itself isn't open: so it is looked after
+        }
+        up(files, to);
     }
 
     private JSONObject give(String id, String to) {

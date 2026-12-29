@@ -1,4 +1,4 @@
-# What only the tests need: sha256, licence (as its POM says), address. Robolectric runs the app's activities without a device; the four lists say what
+# What only the tests need: sha256, licence (as its POM says), address. Robolectric runs the app's activities without a device; the five lists say what
 # Android 13 promises to apps. Nothing of it gets into the app, nothing asks for a licence to be accepted.
 1ed14d1d099dd083042a70e70babc0f03874fd56167094e3f430527dc6035773 MIT https://repo1.maven.org/maven2/org/robolectric/annotations/4.18.1/annotations-4.18.1.jar
 ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c BSD https://repo1.maven.org/maven2/org/ow2/asm/asm/9.11.1/asm-9.11.1.jar
@@ -39,3 +39,4 @@ b81f2c9481116901ccd986d973fa4d6e658f016e8d8d3224ee15fb25c3f9d4e6 Apache-2.0 http
 88586595d90b2843b76b9725c36e7a8ae8eaffb35393a4d9e49fe50071b2000b Apache-2.0 https://android.googlesource.com/platform/packages/modules/Wifi/+/refs/tags/android-13.0.0_r1/framework/api/current.txt?format=TEXT current-13-wifi.txt
 0ae08ee3d94a2ac9771ec181fcac84b64f1a568b4a01f1c353cf8f85212467e6 Apache-2.0 https://android.googlesource.com/platform/packages/providers/MediaProvider/+/refs/tags/android-13.0.0_r1/apex/framework/api/current.txt?format=TEXT current-13-media.txt
 485d70679c9da7d5d25c1181fabbbbd45c699e0bdadc24d9936eb9dc20f9a18e Apache-2.0/GPL-2.0-CE https://android.googlesource.com/platform/libcore/+/refs/tags/android-13.0.0_r1/api/current.txt?format=TEXT current-13-core.txt
+f353da92082521da692e340e5f15f19c7222947bdc029f206eb6f68868ef435b Apache-2.0 https://android.googlesource.com/platform/packages/modules/Permission/+/refs/tags/android-13.0.0_r1/framework-s/api/current.txt?format=TEXT current-13-role.txt

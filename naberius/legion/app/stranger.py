@@ -4,8 +4,9 @@ import re, struct, subprocess, sys, zipfile
 apk, aapt2, plain = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE"}
 # what others can reach, and the right they need for it: Android's own ones, which no app gets
-OPEN = {"org.resurgam.legion.Main": "", "org.resurgam.legion.Share": "", "org.resurgam.legion.Wake": "android.permission.BIND_QUICK_SETTINGS_TILE", "org.resurgam.legion.Drives": "android.permission.MANAGE_DOCUMENTS"}
-SHUT = {"org.resurgam.legion.Cave", "org.resurgam.legion.Carry", "org.resurgam.legion.Give"}
+OPEN = {"org.resurgam.legion.Main": "", "org.resurgam.legion.Share": "", "org.resurgam.legion.Wake": "android.permission.BIND_QUICK_SETTINGS_TILE", "org.resurgam.legion.Drives": "android.permission.MANAGE_DOCUMENTS",
+        "org.resurgam.legion.Hold": "android.permission.BIND_VOICE_INTERACTION", "org.resurgam.legion.Held": "android.permission.BIND_VOICE_INTERACTION"}
+SHUT = {"org.resurgam.legion.Cave", "org.resurgam.legion.Carry", "org.resurgam.legion.Give", "org.resurgam.legion.Deaf"}
 bad = []
 
 

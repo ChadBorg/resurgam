@@ -102,6 +102,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         System.err.println("    log: " + words);
     }
 
+    @Override public void assistant(Later then) {
+        then.got(Text.object("ok", true, "words", ""));
+    }
+
     @Override public void speak(Later then) {
         then.got(Text.object("ok", true, "text", "what the test says", "words", ""));
     }

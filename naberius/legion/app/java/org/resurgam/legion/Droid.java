@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.NotificationManager;
+import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -12,6 +13,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -26,6 +28,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.util.Log;
 import android.view.Display;
@@ -356,6 +359,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     @Override public JSONObject facts() {
         String web = "", own = "";
+        RoleManager roles = app.getSystemService(RoleManager.class);
         try {
             android.content.pm.PackageInfo i = WebView.getCurrentWebViewPackage();
             web = i == null ? "" : i.versionName;
@@ -365,7 +369,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
         return Text.object("app", own, "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
                 "speak", new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager()) != null,
-                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
+                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "hold", roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT), "held", roles.isRoleHeld(RoleManager.ROLE_ASSISTANT), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
     }
 
     @Override public String kept(String name) {
@@ -474,7 +478,49 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         });
     }
 
+    /** Where the owner says who comes when Home is held. An app can't put itself there. */
+    @Override public void assistant(Later then) {
+        main.post(() -> {
+            Screen h = host();
+            for (String where : new String[] {Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) {
+                try {
+                    if (h == null) break;
+                    h.startActivity(new Intent(where));
+                    then.got(Text.object("ok", true, "words", ""));
+                    return;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    // the next one is a step further away
+                }
+            }
+            then.got(Text.object("ok", false, "words", "Android's settings don't open from here. Look there under Apps, Default apps, Digital assistant app."));
+        });
+    }
+
     // ---------------------------------------------------------------- files
+
+    /** The picture he looked at (Held). to: "box:", "go:", or nothing: then the page asks. It ends here in any case. */
+    void held(Bitmap picture, String name, String to) {
+        carry(1, "Sending a picture", -1);                  // now, while something of ours is to be seen: later Android wouldn't allow it
+        shell.hands.execute(() -> {
+            String ref = "";
+            try {
+                ref = store.begin(name, true);
+                try (OutputStream out = store.append(ref)) {
+                    if (!picture.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("picture");
+                }
+                JSONArray files = new JSONArray().put(Text.object("name", name, "size", store.have(ref), "ref", ref));
+                if (to.isEmpty()) shell.on(() -> shell.shared(files));
+                else shell.send(files, to);
+            } catch (IOException e) {
+                log("held: " + e.getClass().getSimpleName());
+                if (!ref.isEmpty()) store.drop(ref);
+                main.post(() -> say("There is no room here for the picture, so nothing was sent."));
+            } finally {
+                picture.recycle();
+                if (!shell.carrier.busy()) shell.idle();
+            }
+        });
+    }
 
     private synchronized void notice() {
         if (running > 0 || reads == 0) Carry.show(app, running, carried, percent);

@@ -688,6 +688,165 @@ public class Robo {
         idle(0);
     }
 
+    // ---------------------------------------------------------------- holding Home
+
+    private static android.graphics.Bitmap screen(int color) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(640, 360, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(color);
+        return b;
+    }
+
+    private static void press(android.view.View all, String words) {
+        ArrayList<android.view.View> found = new ArrayList<>();
+        all.findViewsWithText(found, words, android.view.View.FIND_VIEWS_WITH_TEXT);
+        want("there is: " + words, found.size() == 1 && found.get(0).getVisibility() == android.view.View.VISIBLE && found.get(0).isClickable());
+        found.get(0).performClick();
+    }
+
+    private static boolean reads(android.view.View all, String words) {
+        ArrayList<android.view.View> found = new ArrayList<>();
+        all.findViewsWithText(found, words, android.view.View.FIND_VIEWS_WITH_TEXT);
+        return found.stream().anyMatch(v -> v.getVisibility() == android.view.View.VISIBLE);
+    }
+
+    private static final int BOTH = android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST | android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT;
+
+    @Test public void heldHome() throws Exception {
+        Line.alone = true;
+        android.content.pm.PackageManager all = app.getPackageManager();
+        for (String n : new String[] {"Hold", "Held"}) {
+            android.content.pm.ServiceInfo i = all.getServiceInfo(new android.content.ComponentName(app, "org.resurgam.legion." + n), 0);
+            want("only Android itself may call " + n, i.exported && "android.permission.BIND_VOICE_INTERACTION".equals(i.permission));
+        }
+        want("the one that has to listen can't be called, and can't hear", !all.getServiceInfo(new android.content.ComponentName(app, Deaf.class), 0).exported
+                && !java.util.Arrays.asList(all.getPackageInfo(app.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions).contains("android.permission.RECORD_AUDIO"));
+        want("what Android keeps alive all the time is a small process without the app", all.getServiceInfo(new android.content.ComponentName(app, Hold.class), 0).processName.endsWith(":hold"));
+
+        Held service = Robolectric.setupService(Held.class);
+        Held.Glance g = (Held.Glance) service.onNewSession(new Bundle());
+        org.robolectric.shadows.ShadowVoiceInteractionSession shadow = org.robolectric.shadow.api.Shadow.extract(g);
+        shadow.create();
+        Glass glass = (Glass) g.onCreateContentView();
+        g.onShow(new Bundle(), BOTH);
+        want("not linked: he says so", reads(glass, "Link this app"));
+        g.onHandleScreenshot(screen(0xff336699));
+        want("and nothing can be sent", !reads(glass, "To my PC"));
+        press(glass, "Open Legion");
+        want("one press opens the app", shadow.getLastAssistantActivityIntent().getComponent().getShortClassName(), ".Main");
+
+        for (File f : new File[] {app.getCacheDir(), android.os.Environment.getExternalStorageDirectory()}) org.robolectric.shadows.ShadowStatFs.registerStats(f, 100 << 20, 90 << 20, 90 << 20);
+        try (Check.World world = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", droid.shell.link(String.valueOf(world.ask("pair")), "127.0.0.1:" + world.port).optBoolean("ok"));
+            g.onShow(new Bundle(), BOTH);
+            want("nothing to press before there is a picture", !reads(glass, "To my PC"));
+            g.onHandleScreenshot(null);
+            want("an app forbids it: he says so, and there is nothing to send", reads(glass, "doesn't let anybody") && !reads(glass, "To my PC") && reads(glass, "Close"));
+            g.onHide();
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(screen(0xff000000));
+            want("one black field is the same", reads(glass, "doesn't let anybody"));
+            g.onHide();
+            g.onShow(new Bundle(), 0);
+            want("no picture was asked for", reads(glass, "Hold Home once more"));
+            g.onHide();
+
+            android.graphics.Bitmap b = screen(0xff336699);
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            want("he asks, and nothing has gone anywhere", reads(glass, "Send this picture?") && droid.shell.jobs.list(0).length() == 0);
+            File open = new File(app.getCacheDir(), "open");
+            want("nothing was written down", open.list() == null || open.list().length == 0);
+            press(glass, "Close");
+            g.onHide();
+            want("closed: nothing happens", droid.shell.jobs.list(0).length() == 0 && (open.list() == null || open.list().length == 0));
+
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            press(glass, "To my PC");
+            want("he says where it goes", reads(glass, "On its way to your PC."));
+            g.onHide();
+            want("it is there", until(() -> {
+                org.json.JSONArray there = droid.shell.look("/look/list?at=box%3A%2FDocuments%2FLegion", 10).optJSONArray("items");
+                for (int i = 0; there != null && i < there.length(); i++) if (there.optJSONObject(i).optString("name").matches("Thor 20\\d\\d-.*\\.png")) return true;
+                return false;
+            }, 20));
+            want("and nothing of it is left here", until(() -> open.list() == null || open.list().length == 0, 5));
+            android.app.NotificationManager m = app.getSystemService(android.app.NotificationManager.class);
+            want("nobody has the app open: he tells when it has arrived", until(() -> {
+                for (android.service.notification.StatusBarNotification x : m.getActiveNotifications()) if (String.valueOf(x.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)).equals("It's on your PC now.")) return true;
+                return false;
+            }, 20));
+
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            press(glass, "Choose a folder");
+            ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+            idle(0);
+            RoboWebMessagePort p = page(main.get().sheet);
+            ask(p, "hello");
+            JSONObject o = offer(p);
+            want("the page gets it like something shared", o.optJSONArray("files").optJSONObject(0).optString("kind"), "picture");
+            want("they don't want to: gone", ask(p, "refuse", "id", o.optString("id")).optBoolean("ok") && until(() -> open.list().length == 0, 5));
+
+            shadowOf(app.getSystemService(android.app.role.RoleManager.class)).addAvailableRole(android.app.role.RoleManager.ROLE_ASSISTANT);
+            while (shadowOf(main.get()).getNextStartedActivity() != null);
+            want("the way to Android's settings", ask(p, "assistant").optBoolean("ok") && shadowOf(main.get()).getNextStartedActivity().getAction().equals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS));
+            want("not chosen yet", droid.shell.state().optJSONObject("set").optBoolean("hold"), false);
+            main.pause().stop();
+            shadowOf(app.getSystemService(android.app.role.RoleManager.class)).addHeldRole(android.app.role.RoleManager.ROLE_ASSISTANT);
+            main.restart().start().resume();
+            want("chosen: the page knows when the owner comes back", until(() -> droid.shell.state().optJSONObject("set").optBoolean("hold") && droid.shell.state().optJSONObject("can").optBoolean("hold"), 5));
+            main.pause().stop().destroy();
+            idle(0);
+            droid.shell.unlink();
+        } finally {
+            Line.alone = false;
+            Robolectric.buildService(Carry.class).create().destroy();
+        }
+        want("his heads", Glass.pose(0, -1) + " " + Glass.pose(200, -1) + " " + Glass.pose(1000, -1) + " " + Glass.pose(260 + 3300, -1) + " " + Glass.pose(1000, 50), "0 1 2 3 4");
+    }
+
+    /** What it looks like, drawn by Android's own code: glass-*.png beside the results. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) public void heldToLookAt() throws Exception {
+        File in = new File("/work/screen.png");
+        android.graphics.Bitmap below = in.isFile() ? android.graphics.BitmapFactory.decodeFile(in.getPath()) : null;
+        if (below == null) {
+            below = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(below);
+            android.graphics.Paint p = new android.graphics.Paint();
+            p.setShader(new android.graphics.LinearGradient(0, 0, 1920, 1080, 0xff2a6f97, 0xffd98c5f, android.graphics.Shader.TileMode.CLAMP));
+            c.drawPaint(p);
+        }
+        int n = 0;
+        for (String what : new String[] {"ask", "no", "sent", "unlinked"}) {
+            Glass g = new Glass(new android.view.ContextThemeWrapper(app, R.style.Legion), new Glass.Hand() {
+                @Override public void send(String to) { }
+
+                @Override public void open() { }
+
+                @Override public void close() { }
+            });
+            g.begin(!what.equals("unlinked"));
+            if (what.equals("no")) g.say(R.string.held_no);
+            if (what.equals("ask") || what.equals("sent")) g.show(below);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(out);
+            c.drawBitmap(below, null, new android.graphics.RectF(0, 0, 1920, 1080), null);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(900));
+            if (what.equals("sent")) {
+                g.go("box:");
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(520));
+            }
+            g.measure(android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY));
+            g.layout(0, 0, 1920, 1080);
+            g.draw(c);
+            try (FileOutputStream f = new FileOutputStream("/work/glass-" + ++n + "-" + what + ".png")) {
+                out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+            }
+            want("the step of stone is there: " + what, out.getPixel(1900, 1075) == 0xff09070b);
+        }
+    }
+
     @Test public void newsAndTile() throws Exception {
         android.app.NotificationManager m = app.getSystemService(android.app.NotificationManager.class);
         News.tell(app, "e1", "The mother box asks", "Delete holiday.mp4?");

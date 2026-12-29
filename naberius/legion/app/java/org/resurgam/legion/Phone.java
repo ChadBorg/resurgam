@@ -53,6 +53,9 @@ interface Phone {
     /** {files: [{name, size, ref}]} */
     void pick(Later then);
 
+    /** Android's settings, where the owner says who comes when Home is held. {ok, words} */
+    void assistant(Later then);
+
     /** Which other devices show up as drives in Android's own "open a file" may have changed. */
     void drives();
 

@@ -364,7 +364,7 @@ final class Carrier {
             words = "Something in the app broke.";
             phone.log("carrier: " + e.getClass().getSimpleName());
         }
-        if (!l.kind.equals("give") && !l.ref.isEmpty()) phone.drop(l.ref);
+        if (!l.kind.equals("give") && !l.ref.isEmpty() || l.ref.startsWith("open/")) phone.drop(l.ref);
         boolean stopped = l.halt.on();
         synchronized (this) {
             loads.remove(l.id);
@@ -539,6 +539,7 @@ final class Carrier {
                     JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to), java.util.Arrays.copyOf(b, n), 60, l.halt);
                     at = l.done = r.optLong("have", at + n);
                     if (r.optBoolean("done")) {
+                        if (l.ref.startsWith("open/")) phone.drop(l.ref);          // only written down here to be sent
                         synchronized (this) {
                             loads.remove(l.id);
                             write();

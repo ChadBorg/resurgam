@@ -7,8 +7,8 @@
     const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Sense"];
     const mark = Math.random().toString(36).slice(2, 10);
     let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
-    let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
-        set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true}, app: "", webview: "", android: 0, fake: false};
+    let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false, hold: false},
+        set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true, hold: false}, app: "", webview: "", android: 0, fake: false};
     let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
     const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
     let begun;
@@ -137,6 +137,7 @@
         pick: to => ask("pick", {to: String(to)}),
         give: (id, to) => ask("give", {id: String(id), to: String(to)}),
         refuse: id => ask("refuse", {id: String(id)}),
+        assistant: () => ask("assistant"),
         speak: () => ask("speak"),
         feel: what => tell("feel", {what: String(what)}),
         sounds: names => ask("sounds", {names: [...names].map(String)}),

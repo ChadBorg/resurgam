@@ -78,8 +78,8 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
     Shell.onState = s => {...}      // each time it changes
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
-     can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true},     // see "Settings"
+     can: {speak: true, wake: true, notify: true, tilt: true, hold: true},       // wake: the shell knows how, and the PC is on this network
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true, hold: false},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -137,6 +137,16 @@ Android's quick settings have a tile "Wake the PC" if the owner puts it there.
 
 ## The PC and the Go in every app
 In Android's own "open a file", whichever app opens it, there are two more drives, "My PC" and "Legion Go". What the owner picks there is read piece by piece while that app has it open, nothing is copied and nothing can be written. The page does nothing for that; it only has the switch: `Shell.set({drives: false})`.
+
+## Holding Home
+When the owner has chosen Legion as Android's assistant, holding Home brings his three heads up from below, over whatever is there: he looks at the screen, and "To my PC" or "To my Go" sends the picture. That is the shell's own small window (`Held`, `Glass`), without the page; the copy is one like all others. "Choose a folder" opens the app with `onShared`.
+An app can't make itself the assistant, the owner does that once. The page needs one line for it, where `state().can.hold` is true and `state().set.hold` isn't:
+
+    Shell.assistant()               // {ok, words}. Opens the right place in Android's settings
+    // "Hold Home and he sees your screen. Touch here, then Digital assistant app, then Legion."
+
+`state().set.hold` is true when it's done. It can't be set from the page.
+His heads are drawn out of `ui/naberius.js` by `held/heads.js`. When he changes there, make them anew (the first lines of that file say how).
 
 ## Speaking, feeling, notes
 

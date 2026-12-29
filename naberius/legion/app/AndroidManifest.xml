@@ -75,6 +75,16 @@
             </intent-filter>
         </service>
 
+        <!-- Holding Home, when the owner has chosen Legion as Android's assistant. Only Android itself may bind these two -->
+        <service android:name=".Hold" android:exported="true" android:process=":hold" android:permission="android.permission.BIND_VOICE_INTERACTION" android:label="@string/name">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/hold" />
+        </service>
+        <service android:name=".Held" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service android:name=".Deaf" android:exported="false" android:process=":hold" />
+
         <!-- Hands one file to the one app the owner picked, and only to read it -->
         <provider android:name=".Give" android:authorities="org.resurgam.legion.give" android:exported="false" android:grantUriPermissions="true" />
 
