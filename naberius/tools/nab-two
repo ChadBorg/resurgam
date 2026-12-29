@@ -203,7 +203,7 @@ def play(watch):
     pads.append(Pad("right", 2))
     line.send(b"buttons")
     tell(state="on")
-    tell(say="Two players. Hold each one sideways, stick on the left.")
+    tell(say="Two players. Hold each one sideways, stick on the left. To stop, clip one back on.")
     checked, back = 0.0, 0.0
     while True:
         if line in told_to_stop(1.0, line):

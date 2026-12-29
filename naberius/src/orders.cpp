@@ -239,7 +239,7 @@ QString Orders::battery(const QString &what) {
 // Why he can neither play nor watch you play at the moment, or nothing.
 QString Orders::notNow() const {
     if (still) return QStringLiteral("The game stands still. Press any button first, and ask me again when it runs.");
-    return isTwo() ? QStringLiteral("I can't hold two controllers at once. Say \"one player\" first.") : QString();
+    return isTwo() ? QStringLiteral("I can't hold two controllers at once. Clip one back on first, that ends two-player mode.") : QString();
 }
 QString Orders::possess(const QString &words) {
     static const QRegularExpression bare(PLEASE R"((?:possess\w*(?: (?:it|this|me|the game|this game|the controller))?|posses|take ?over|take (?:the |my )?(?:controller|controls?|wheel|reins)|you (?:play|drive|do it|take over)|(?:it's |its )?your turn|play (?:this |it |on |the game |this game )?for me)(?: (?:for me|now|please|for a bit|a bit))*\W*$)", QRegularExpression::CaseInsensitiveOption);

@@ -27,7 +27,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Set this up" | Picks sensible settings for a new game |
 | "Will this run?" | Judges a game before you buy it |
 | "Play Hades", "connect to the mother box" | Starts a game here, or streams from your PC through Moonlight |
-| "Two-player mode" | Each controller of the Go becomes one player's |
+| "Two-player mode" | Each controller of the Go becomes one player's. Clip one back on to stop. Until then he can't be called with Y1 |
 | "Protect the battery", "charge to full" | Stops charging at 80%, or not |
 | "Fix …" on the desktop | Finds the cause and repairs it. Asks before deleting your files, restarting or sending anything |
 
