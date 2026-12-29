@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as T:
 
     # What he calls an entry of the library that Steam knows no name for
     for what, name in ("/usr/libexec/naberius/nab-box play Silent Hill F", "Silent Hill F (from the mother box)"), ("/usr/libexec/naberius/nab-box", "the mother box"), ("/usr/bin/flatpak run com.moonlight_stream.Moonlight", "Moonlight"), \
-            ("/usr/bin/flatpak run --branch=stable --command=sm64 io.github.some.Game --x", "Game"), ("/home/x/Games/Red.Fox.exe", "Red.Fox"), ("", "a game"):
+            ("/usr/bin/flatpak run --branch=stable --command=sm64 io.github.some.Game --x", "Game"), ("/home/x/Games/Red.Fox.exe", "Red.Fox"), ("/x/Proton_11/proton waitforexitandrun /x/Games/Fox.exe -w", "Fox"), ("", "a game"):
         got = subprocess.run([T + "/bin/naberius", "--check-entry", *what.split(" ")], env=env, capture_output=True, text=True).stdout.strip()
         if got != name:
             bad = 1; print(f"WRONG: {what} is called {got!r}")

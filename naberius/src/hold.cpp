@@ -124,6 +124,7 @@ static QString steamName(const QString &id) {
 // What an entry of the library that isn't from Steam's shop starts: the PC or a game on it, an app from Flatpak, or a program.
 QString Hold::entry(const QStringList &what) {
     const QString program = QFileInfo(what.value(0)).completeBaseName();
+    if (program == "proton") return entry(what.mid(2));         // a Windows program, behind "waitforexitandrun"
     if (program == "nab-box") return what.value(1) == "play" ? what.mid(2).join(' ').trimmed() + " (from the mother box)" : QStringLiteral("the mother box");
     if (program == "flatpak") for (const QString &w : what.mid(2)) if (!w.startsWith('-') && w.count('.') >= 2) return w.section('.', -1);
     return program.isEmpty() ? QStringLiteral("a game") : program;
