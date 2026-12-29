@@ -593,6 +593,7 @@ final class Shell implements Carrier.Home {
             case "clock": then.got(Text.object("clock", clock())); break;
             case "hello":
                 from.ready = true;
+                from.caves = 0;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
                 then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he));
@@ -676,7 +677,10 @@ final class Shell implements Carrier.Home {
                 else then.got(Text.object("ok", how.equals("seen"), "words", ""));
                 break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
-            case "sense": phone.sense(w.optBoolean("on")); break;
+            case "sense":                               // each cave asks for it when it begins, and lets go when it ends
+                from.caves = Math.max(0, from.caves + (w.optBoolean("on") ? 1 : -1));
+                phone.sense(w.optBoolean("on"));
+                break;
             case "swap":
                 stage.swapped = !stage.swapped;
                 phone.keep("swapped", stage.swapped ? "1" : "");
@@ -720,7 +724,16 @@ final class Shell implements Carrier.Home {
         sounds.gone(side.page);
         side.ready = false;
         side.page = null;
+        side.caves = 0;
         stage.tell();
+    }
+
+    /** How it stands, for finding mistakes: adb shell dumpsys activity org.resurgam.legion. Numbers only, no names, no places. */
+    String dump() {
+        StringBuilder b = new StringBuilder("Legion: ");
+        for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
+            b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {

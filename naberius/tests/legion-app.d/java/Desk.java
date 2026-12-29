@@ -127,6 +127,7 @@ public final class Desk {
             else if (what.equals("pick")) fake.picks = o.optJSONArray("files") == null ? new JSONArray() : o.optJSONArray("files");
             else if (what.equals("share")) shell.on(() -> shell.shared(o.optJSONArray("files")));
             else if (what.equals("began")) got = Text.object("clock", began).toString();
+            else if (what.equals("dump")) got = Text.object("dump", shell.dump()).toString();
             else if (what.equals("asked")) {
                 got = Text.object("asked", new JSONArray(new java.util.ArrayList<>(fake.asked))).toString();
                 fake.asked.clear();

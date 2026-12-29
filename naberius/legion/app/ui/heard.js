@@ -15,9 +15,11 @@ const ALL = 1.8, loud = v => Math.min(1, v * ALL)
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
   constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {} }
-  async start() { try { const r = await Shell.sounds?.(FILES); this.ready = !!r?.ok } catch { this.ready = false } if (this.ready && !this.life.asleep) this.fills() }
+  async start() { let ok = false; try { ok = !!(await Shell.sounds?.(FILES))?.ok } catch { /* silent then */ } this.ready = ok && !this.over; if (this.ready && !this.life.asleep) this.fills() }
   fills() { if (!this.ready || this.loops.length) return; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: loud(volume), pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
+  // The cave goes: its fires go with it, also when they've only just been asked for
+  stop() { this.over = true; this.empties(500); this.ready = false }
   cools(fade = 700) { if (this.burning != null) Shell.hush(this.burning, fade); this.burning = null }
   says(name, more = 1, side) {
     const how = HOW[name]; if (!this.ready || !how || this.quiet) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i

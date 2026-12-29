@@ -1,5 +1,5 @@
 // What lies over the page: a choice, a line to write, the letters for linking, a picture seen large.
-import {el, fill} from "./dom.js"
+import {asks, el, fill} from "./dom.js"
 import {sign, shine, relief, seal, ink, line, candle, burn, drop, DOWN, UP} from "./small.js"
 import {Wall, ROW, unit} from "./wall.js"
 import {ends, size, long, KIND} from "./kinds.js"
@@ -34,7 +34,7 @@ export class Layers {
       const box = el(big ? "textarea" : "input", {placeholder: hint, maxlength: 2000, spellcheck: "false", autocomplete: "off", onkeydown: e => { if (e.key === "Enter" && !big) end(box.value) }}); box.value = start; let i = 0; const fire = burn(candle(), 0, ""), c = el("canvas", {class: "stone"}), wall = new Wall(c)
       const say = async () => { const r = await Shell.speak(); if (r.ok) { box.value = (box.value ? box.value + " " : "") + r.text; i = btns.length - 1; show() } else if (r.words) box.placeholder = r.words }, btns = [speak && el("button", {class: "pick", onclick: say}, "Speak"), el("button", {class: "pick", onclick: () => end(null)}, "Cancel"), el("button", {class: "pick", onclick: () => end(box.value)}, ok)].filter(Boolean)
       const show = () => { btns.forEach((b, k) => { b.classList.toggle("on", k === i); if (k === i) b.prepend(fire) }); const p = this.place, u = unit(); wall.lay(p.top); wall.light(p.left + Math.round(btns[i].offsetLeft / u) + 4, p.top + 7) }, end = v => { shut(); done(v == null || !v.trim() ? null : v.trim()) }; if (!speak) i = btns.length - 1
-      const row = el("div", {class: "line"}, btns), card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, title), text && el("p", {}, text), box, row), shut = this.open(el("div", {class: "layer"}, card), b => { if (b === "left" || b === "right") { i = (i + (b === "left" ? -1 : 1) + btns.length) % btns.length; show() } else if (b === "a") btns[i].click(); else if (b === "b") end(null); else if (b === "up") box.focus(); else if (b === "x" && speak) say() }); this.settle(card, row, 1); show(); if (!speak) box.focus()
+      const row = el("div", {class: "line"}, btns), card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, title), text && el("p", {}, text), asks(box), row), shut = this.open(el("div", {class: "layer"}, card), b => { if (b === "left" || b === "right") { i = (i + (b === "left" ? -1 : 1) + btns.length) % btns.length; show() } else if (b === "a") btns[i].click(); else if (b === "b") end(null); else if (b === "up") box.focus(); else if (b === "x" && speak) say() }); this.settle(card, row, 1); show(); if (!speak) box.focus()
     })
   }
   // The 12 letters the PC shows. must: it can't be closed, because there is nothing behind it yet

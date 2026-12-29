@@ -31,12 +31,14 @@ export class Main {
     this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => this.place()})
     this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper()
     this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
-    new ResizeObserver(() => this.sized()).observe(root)
+    this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
     const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
   }
+  // The cave takes its place: nothing of it goes on
+  stop() { this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
@@ -120,7 +122,7 @@ export class Main {
     burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : dy > 5 ? DOWN : dy < -5 ? UP : dx > 6 ? RIGHT : dx < -6 ? LEFT : [0, 1, 0, 2, 3, 1, 2, 0, 3][n % 9], this.colour())
   }
   flicker() {                                                // it burns while somebody's there, then it stands still: no work for a picture nobody looks at
-    this.lit = performance.now(); if (this.beat) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); if (n % 3 === 0 && !this.cold()) this.wall.flick([0, .16, -.14, .08, -.2, .12, -.06][n / 3 % 7]) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
+    this.lit = performance.now(); if (this.beat || this.over) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); if (n % 3 === 0 && !this.cold()) this.wall.flick([0, .16, -.14, .08, -.2, .12, -.06][n / 3 % 7]) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
   }
   // The PC is there again: the flame stands up, and the light runs over the wall from the left to the right
   dawn() { this.dawning = false; this.slept = false; this.risen = performance.now(); this.wall.dawn(this.colour()); setTimeout(() => this.bat.blink(), 440); this.top.classList.remove("dawn"); void this.top.offsetWidth; this.top.classList.add("dawn"); setTimeout(() => this.top.classList.remove("dawn"), 900); const s = this.spot(); if (s && this.said === null && this.zone === "list") { this.pos = [s[0], s[1] + ROW]; this.shown(); setTimeout(() => this.glide(), 340) } let n = 0; const up = () => { if (!this.going) this.lights(); if (n++ < 24) requestAnimationFrame(up) }; up(); this.flicker() }
