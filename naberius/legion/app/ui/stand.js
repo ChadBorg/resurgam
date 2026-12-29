@@ -74,7 +74,7 @@ export function reach([ex, ey], [wx, wy], b = 0) {
 const LOW = [[23, -86.4], [29, -85.6], [33, -84.8], [37.6, -83.6], [43, -81.4], [47.6, -77.8]]
 export function hangs([ex, ey], [wx, wy], b = 0) {
   const g = (x, y) => [ex + x, ey + y], w = (x, y) => [wx + x, wy + y]
-  return {g, w, bend: g(-8, 1), all: [...LOW.map(([p, q]) => [p, q - b]), [50.6, -72 - b], g(5.8, -12), g(7.4, -5), g(8.8, 0), g(7.6, 3), w(8, -6), w(6, -2), w(-6, -2), w(-6.8, -5), g(-9.6, 3), g(-9.4, -2), g(-10.4, -10), [34.2, -67 - b], [28, -74 - b]]}
+  return {g, w, bend: g(-8, 1), all: [...LOW.map(([p, q]) => [p, q - b]), [50.6, -72 - b], g(5.8, -12), g(7.4, -5), g(8.4, 0), g(6.2, 5.4), w(8, -4), w(6, -2), w(-6, -2), w(-7.4, -4), g(-9.8, 5), g(-9.4, -2), g(-10.4, -10), [34.2, -67 - b], [28, -74 - b]]}
 }
 
 // One sleeve as a picture. The hand and its cuff come later, they lie in front of what he holds
@@ -86,8 +86,8 @@ export function sleeved({kind, elbow, wrist, b = 0, front = false}) {
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
     else {
-      const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(6.4, -7), w(-4, -8.6), 1]]) wedge(p, q, z)          // pushed together above the cuff
-      s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(7.6, 1.6), g(1, 1.4), g(-5, -1)], 1, M.coat, {lift: 1.2})
+      const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(7, -5.6), w(-4, -7.6), 1], [w(-7, -5), w(1, -5.8), .9]]) wedge(p, q, z)          // pushed together above the cuff
+      s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(6.4, 3), g(1, 2.6), g(-5, 0)], 1, M.coat, {lift: 1.2})
     }
     s.line([[30, (kind === "reach" ? -88 : -84) - b], [32.6, -81 - b], [31.6, -74 - b], [31, -67 - b]], 1, M.coat, {lift: -2})
   })

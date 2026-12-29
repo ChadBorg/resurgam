@@ -94,7 +94,9 @@ function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sl
   }
   if (what === "case") {                                   // it comes towards us: a wide ring, and its edge is round
     const [x, y] = wrist, ring = (v, w) => [[x - w, y + v - 1.6], [x - w * .6, y + v - .2], [x, y + v + .4], [x + w * .6, y + v - .2], [x + w, y + v - 1.6]]
-    s.group(() => { s.poly([[x - 5.4, y], [x + 5.4, y], [x + 5, y + 2.4], [x + 2.6, y + 4], [x, y + 2.8], [x - 2.6, y + 4], [x - 5, y + 2.4]], M.lace, {flat: true, lift: 0}); s.poly([...ring(-7, 7), ...ring(1.2, 7.2).reverse()], M.coat, {puff: 5, lift: .4}); s.line(ring(1, 7), 1.8, M.gold); s.line(ring(-6.4, 7), 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(x + w - 1, y - 3.4 + (w ? 0 : .6), M.gold, .8, 2, 2) }); return at
+    s.group(() => { s.poly([[x - 5.4, y], [x + 5.4, y], [x + 5, y + 2.4], [x + 2.6, y + 4], [x, y + 2.8], [x - 2.6, y + 4], [x - 5, y + 2.4]], M.lace, {flat: true, lift: 0}); s.poly([...ring(-5.4, 7.4), ...ring(1.2, 7).reverse()], M.coat, {puff: 5, lift: .4}); s.line(ring(1, 6.8), 1.8, M.gold); s.line(ring(-4.8, 7.2), 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(x + w - 1, y - 3 + (w ? 0 : 1), M.gold, .8, 2, 2) })
+    for (let Y = Math.round(y) - 9 + s.oy; Y < y - 3 + s.oy; Y++) for (let X = Math.round(x) - 7 + s.ox; X < x + 6 + s.ox; X++) if (s.data[(Y * s.w + X) * 4] === M.rim) s.put(X, Y, M.coat, 0, 0, -3)          // the sleeve lies on it in folds, its shadow falls here
+    return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
@@ -164,10 +166,10 @@ function cupped(s, [x, y]) {
 function clamps(s, [x, y]) {
   const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
-    h.finger([[11.6, 7], [14.8, 11], [15, 15.4], [12.4, 21]], 4)
-    h.plane([[-4.6, 2], [4.6, 2], [8, 3.8], [12.4, 7], [14, 11], [10, 13], [8.4, 10], [6, 7.6], [0, 6.8], [-6, 7.6], [-8.4, 10], [-10, 13], [-14, 11], [-12, 6.8], [-7.6, 4]]); h.plane([[-3.6, 2.4], [2.6, 2.4], [4.6, 5.4], [0, 5.6], [-5, 6.4], [-8.6, 9], [-9, 6.6]], 2); h.plane([[4, 5], [8, 6.4], [11.4, 11], [10, 13], [8.4, 10], [6, 7.6]], -1.4)
-    h.finger([[-9.8, 7], [-12, 12], [-12.2, 16], [-8.4, 23.4]], 6); h.finger([[9.6, 6.4], [12, 11.4], [12, 16], [8.6, 24]], 5); h.knuckle(-11.6, 11.6); h.knuckle(9.6, 6.4); h.knuckle(12, 12); h.seam([[14.6, 9.6], [14.8, 16]])
-  }, {floor: Math.round(y) + 5 + s.oy, open: true})
+    h.finger([[9.4, 9], [11.6, 11], [11.6, 18]], 4, {claw: false})
+    h.plane([[-4.4, 2], [4.4, 2], [4.8, 4], [8.6, 4.4], [12, 7], [13, 10.6], [10, 13], [8, 10.6], [6, 8.6], [0, 7.8], [-6, 8.6], [-8, 10.6], [-9, 14], [-13, 13], [-11.6, 9.4], [-7.6, 7], [-4.8, 5.4]]); h.plane([[-3.4, 2.4], [1.6, 2.4], [2.4, 6], [-2, 6.8], [-5.6, 8.4], [-9.6, 11.6], [-9, 9], [-5, 6.8], [-3.2, 5]], 2); h.plane([[5, 5.4], [8.4, 6], [10.6, 10], [9.6, 13], [8, 10.6], [5.4, 8]], -1.4); h.seam([[4, 5], [5.6, 8]])
+    h.finger([[-9.4, 9], [-10.6, 13], [-10.4, 17], [-9, 23.4]], 6); h.finger([[9, 6.4], [10.4, 10], [10.4, 18], [9.6, 25.2]], 5); h.knuckle(-10.4, 13); h.knuckle(9, 5.6); h.knuckle(10, 11.6)
+  }, {floor: Math.round(y) + 5 + s.oy, hard: [Math.round(x) - 11 + s.ox, Math.round(x) + 9 + s.ox, Math.round(y) + 26 + s.oy]})
 }
 // The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
 function pinches(s, [x, y]) {

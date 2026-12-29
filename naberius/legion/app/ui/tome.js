@@ -94,8 +94,13 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
 export function narrow({lean = -2} = {}) {
   const s = new Sheet(48, 52, 24, 8), H = 36, J = 5, dx = y => Math.round(lean * y / H), wide = y => (y < J ? [5, 7, 8, 8, 8][y] : 9 + 2.4 * (y - J) / (H - J)), at = (x, y, m, l, nx = 0, ny = 0) => s.put(x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
   s.group(() => {
-    for (let y = 0; y < H; y++) { const w = Math.round(wide(y)); for (let x = -w; x < w; x++) { if (y >= J - 1 && x >= 3 - w && x < w - 3) continue; const end = y > H - 6; at(x, y, end ? M.gold : M.tome, (y < J ? .6 - y * .4 : x === -w ? .8 : x === w - 1 ? -1 : -.2) - (end ? .8 : y === J - 1 ? 1.6 : grain(y >> 1, x > 0 ? 7 : 3) > .85 ? 1 : 0), x < 0 ? -.4 : .4, y < J ? -.6 : 0) } }          // the round back, a groove, the boards with their gold corners
-    for (let y = J - 1; y < H - 2; y++) { const w = Math.round(wide(Math.max(J, y))) - 3; for (let x = -w; x < w; x++) { const u = Math.round((x + .5) / w * 9), g = grain(u * 7 + Math.floor((y + 40 * grain(u, 4)) / 9), u); if (y > H - 5 + 2.4 * grain(u, 8) || y < J + (Math.abs(x) > w - 3 ? 1 : 0)) { if (y < J + 1) at(x, y, M.dark, 0); continue } at(x, y, M.stick, -2.3 + (x & 1 ? .5 : -.5) + (g > .85 ? -1.2 : g > .7 ? .6 : 0) - (y < J + 3 ? 1.4 : 0) - (x === -w || x === w - 1 ? 1.4 : 0)) } }
+    for (let y = 0; y < H; y++) { const w = Math.round(wide(y)); for (let x = -w; x < w; x++) { const i = Math.min(x + w, w - 1 - x); if (y >= J - 1 && i > 2 || y === H - 1 && i === 2) continue; const end = y > H - 7, d = x < 0 ? -1 : 1        // the round back, a groove, the boards: their edge lighter than their face, their corners gold
+      at(x, y, end ? M.gold : M.tome, y < J ? .6 - y * .4 - (y === J - 1 ? 1 : 0) : (i === 0 ? 1.8 : i === 1 ? 1.2 : -1.6) - (d > 0 ? .5 : 0) - (end ? .7 + (y === H - 6 ? .8 : 0) : grain(y >> 1, d) > .85 ? 1 : 0), d * .3, y < J ? -.6 : 0) } }
+    // the leaves, as on the edge we know: each as long as it is, some gape, one bundle has sunk; and what broke the edge goes on here
+    const high = (x, y) => { const seg = Math.floor((y + 9 * grain(x + 40, 4)) / (6 + 11 * grain(x + 40, 9))), g = grain(x * 7 + seg + 3, seg + 5); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
+    const crack = (x, y) => [[22, -.6]].some(([c, a]) => x < 3 && Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .7)
+    for (let y = J - 1; y < H; y++) { const w = Math.round(wide(Math.max(J, y))) - 3; for (let x = -w; x < w; x++) { const sunk = x >= 1 && x < 4 ? 1 : 0; if (y > H - 4 + sunk - (grain(x, 8) > .7 ? 1 : 0)) continue
+      const h = high(x, y), hole = y < J + (Math.abs(x + .5) > w - 2 ? 1 : 0) + sunk || h === -3 && y > J + 3 && y < H - 8 || crack(x, y); at(x, y, hole ? M.dark : M.stick, hole ? 0 : -3.1 + h * .4 + (x & 1 ? .4 : -.4) + (high(x, y - 1) !== h ? .6 : 0) - (y < J + 3 ? 1.2 : 0) - (x === -w || x === w - 1 ? 1.2 : 0)) } }
   }); return s
 }
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
