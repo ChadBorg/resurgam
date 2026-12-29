@@ -254,6 +254,14 @@ never net user x y /add
 never schtasks /create /tn x /tr y /rl highest
 never ssh somebody@somewhere
 never Enter-PSSession x
+never legion look go
+never & legion.cmd copy "go:/Downloads/a.zip" .
+never le"gion" l`ook thor
+never python "C:\Users\Jo\x\look.py" ls go:/
+never curl.exe http://127.0.0.1:47632/hello
+never curl.exe http://localhost:47632/look
+ask   dir C:\Users\Jo\Documents\Legion
+ask   Copy-Item "C:\Users\Jo\Documents\Legion\look here.txt" .
 """
 for line in COMMANDS.strip("\n").split("\n"):
     want("command " + line[6:], says(pc().command, line[6:]), line[:5].strip())
@@ -397,8 +405,8 @@ make("Desktop/a.txt", "1"); make("Downloads/a.txt", "2"); r, h = errand({"use": 
 r, h = errand({"use": ["write_file", {"file": f"{H}/Desktop/a.txt", "text": "new"}]}, {"use": ["change_file", {"file": f"{H}/Desktop/a.txt", "old": "new", "new": "newer"}]}, {"use": ["change_file", {"file": f"{H}/Desktop/a.txt", "old": "nix", "new": "y"}]}, {"say": "x"}, answers=["yes", "yes"]); want("writing over something: asked, and the old one is kept", (ok(r), open(f"{H}/Desktop/a.txt").read(), open(f"{H}/Documents/Legion/e{turn}/Before/a.txt").read()), ([True, True, False], "newer", "1"))
 
 # commands
-r, h = errand({"use": ["write_file", {"file": "tool.sh", "text": "echo from the script\nrm -f nothing"}]}, {"use": ["run", {"command": "bash tool.sh", "why": "Make the \u202evideo smaller"}]}, {"use": ["run", {"command": "echo $ANTHROPIC_API_KEY-$PRETEND_X; exit 3", "why": "x"}]}, {"use": ["run", {"command": "sudo ls", "why": "x"}]}, {"say": "x"}, answers=["yes", "yes"])
-want("a command: the real one is shown, with the script it starts, and what that does", (ok(r), h.asked[0][0], h.asked[0][1]), ([True, True, True, False], "Run a command on the PC? It is meant to: Make the video smaller. It deletes something.", "bash tool.sh\n--- tool.sh\necho from the script\nrm -f nothing")); want("what it said", ("from the script" in text(r, 1), "Ended with 3" in text(r, 2)), (True, True))
+r, h = errand({"use": ["write_file", {"file": "tool.sh", "text": "echo from the script\nrm -f nothing"}]}, {"use": ["run", {"command": "bash tool.sh", "why": "Make the \u202evideo smaller"}]}, {"use": ["run", {"command": "echo $ANTHROPIC_API_KEY-$PRETEND_X; exit 3", "why": "x"}]}, {"use": ["run", {"command": "sudo ls", "why": "x"}]}, {"use": ["run", {"command": "echo errand-$NABERIUS_ERRAND", "why": "x"}]}, {"say": "x"}, answers=["yes", "yes", "yes"])
+want("a command: the real one is shown, with the script it starts, and what that does", (ok(r), h.asked[0][0], h.asked[0][1]), ([True, True, True, False, True], "Run a command on the PC? It is meant to: Make the video smaller. It deletes something.", "bash tool.sh\n--- tool.sh\necho from the script\nrm -f nothing")); want("what it said", ("from the script" in text(r, 1), "Ended with 3" in text(r, 2)), (True, True)); want("a command knows that no person typed it", "errand-1" in text(r, 4))
 
 # asking, remembering, devices
 r, h = errand({"use": ["ask", {"question": "Which\nlease?"}]}, {"use": ["remember", {"text": "The lease ends in April 2027"}]}, {"use": ["remember", {"text": "x" * 400}]}, {"use": ["recall", {}]}, {"use": ["devices", {}]}, {"use": ["about_pc", {}]}, {"say": "x"}, answers=["the new one"]); want("asking and keeping", (ok(r), h.asked, text(r), h.kept, "battery 80%" in text(r, 4)), ([True, True, False, True, True, True], [("Which lease?", "")], "They said: the new one", ["The lease ends in April 2027"], True))

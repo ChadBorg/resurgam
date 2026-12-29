@@ -87,6 +87,7 @@ FORBIDDEN = (
     (r"\b(cmdkey|vaultcmd|mimikatz|dpapi|protecteddata|get-credential|convertfrom-securestring|passwordvault|credential ?manager|secretmanagement|procdump|ntdsutil)\b|key=clear|\breg(\.exe)? +(save|export)\b.*\b(hklm|hkey_local)|\blsass\b", "that reads passwords"),
     (r"\brunas\b|\b(sudo|gsudo|pkexec|doas|psexec|elevate)\b|\bset-executionpolicy\b|\bnet1? +(user|localgroup)\b|\bschtasks\b.*\\(ru|rl)\b|\b(set|add)-mppreference\b|\bnetsh +(adv)?firewall\b|\bnew-(service|localuser)\b|\bsc(\.exe)? +(create|config)\b|\bbcdedit\b", "that wants administrator rights or lowers the PC's protection"),
     (r"(^|[^\w:\\])\\\\[\w.$@-]+\\[\w$%{]|\\\\\?\\|\\\\\.\\|::\\\\|\bnet1? +use\b|new-psdrive|new-smbmapping|(^|[;|&({]\s*)(ssh|scp|sftp|ftp|telnet|winrs)(\.exe)?\s|enter-pssession|-computername\b", "that reaches for another computer"),
+    (r"\blegion(\.(cmd|bat|py|ps1|exe))? +(look|copy|log|ledger|passed)\b|\blook\.py\b|\b47632\b|\b(go|thor|box):\\", "that looks into their other devices, and only they do that themselves"),
     (r"(^|\s)[-\\]e(nc?|nco\w*)?\s+[a-z0-9+\\=]{16,}|frombase64string|\[char\]\s*\(?\d|-bxor|certutil\b.*-decode|\\[^\\\s]{1,6}~\d", "that hides what it does"),
 )
 WARNINGS = (
@@ -1287,7 +1288,7 @@ class Errand:
                 base64.b64encode(("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue'\n" + command).encode("utf-16-le")).decode()] if WIN else ["bash", "-c", command]
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
-            p = self.cage.start(line, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env=clean_env())
+            p = self.cage.start(line, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
             while p.poll() is None and time.monotonic() < until and not self._late():
                 time.sleep(0.1)
             late = p.poll() is None
