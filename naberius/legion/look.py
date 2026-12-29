@@ -14,9 +14,11 @@
 
 Nothing but Python's own library. Names of files are strangers' words: none reaches the terminal as it is.
 """
+import calendar
 import codecs
 import collections
 import contextlib
+import datetime
 import importlib.util
 import itertools
 import math
@@ -152,15 +154,25 @@ def clock(t):
         return None
 
 
+def midnight(y, m, d=1, days=0):
+    """When a day begins, by the calendar: a month may be beyond December or before January, and it goes on by so many days."""
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    try:
+        that = datetime.date(y, m, min(d, calendar.monthrange(y, m)[1])) + datetime.timedelta(days)
+        return max(0., time.mktime((that.year, that.month, that.day, 0, 0, 0, 0, 0, -1)))
+    except (ValueError, OverflowError):         # Windows knows nothing before 1970
+        return 0.
+
+
 def day(t, now=None):
     """Today, Yesterday, Friday, Jul 12, Aug 3, 2024."""
     at, today = clock(t), clock(now or time.time())
     if not at or not t:
         return ""
-    gone = (time.mktime(today[:3] + (12, 0, 0, 0, 0, -1)) - time.mktime(at[:3] + (12, 0, 0, 0, 0, -1))) / 86400
-    if -.5 < gone < 1.5:
-        return "Today" if gone < .5 else "Yesterday"
-    if 1.5 < gone < 6.5:
+    gone = datetime.date(*today[:3]).toordinal() - datetime.date(*at[:3]).toordinal()
+    if gone in (0, 1):
+        return "Yesterday" if gone else "Today"
+    if 1 < gone < 7:
         return DAYS[at.tm_wday]
     return f"{MONTHS[at.tm_mon - 1]} {at.tm_mday}" + (f", {at.tm_year}" if at.tm_year != today.tm_year else "")
 
@@ -252,9 +264,10 @@ class Wish:
         self.least, self.most = (n, None) if over else (None, n)
         self.told.append((2, f"{'over' if over else 'under'} {big(n).replace('.0 ', ' ')}"))
 
-    def midnight(self, back=0, t=None):
-        at = time.localtime(self.now if t is None else t)
-        return time.mktime((at.tm_year, at.tm_mon, at.tm_mday - back, 0, 0, 0, 0, 0, -1))
+    def begins(self, days=0, months=0):
+        """The day that is so many days and months from today, by the calendar."""
+        at = time.localtime(self.now)
+        return midnight(at.tm_year, at.tm_mon + months, at.tm_mday, days)
 
     def span(self, how, since, until, words):
         """From when until when, and how that is said."""
@@ -269,36 +282,38 @@ class Wish:
         if not n and unit not in ("hour", "day"):       # last week is that of the calendar
             return
         n = 1 if not n else NUMBER.get(n) or int(n)
-        self.span("", self.now - n * {"hour": 3600, "day": 86400, "week": 604800, "month": 2629800, "year": 31557600}[unit], None, f"last {count(n, unit) if n > 1 else unit}")
+        since = {"hour": lambda: self.now - n * 3600, "day": lambda: self.now - n * 86400, "week": lambda: self.now - n * 604800, "month": lambda: self.begins(0, -n), "year": lambda: self.begins(0, -12 * n)}[unit]()
+        self.span("", max(0, since), None, f"last {count(n, unit) if n > 1 else unit}")
 
     def ago(self, how, n, unit):
         n = NUMBER.get(n) or int(n)
         if unit == "hour":
-            return self.span(how, self.now - n * 3600 - 1800, self.now - n * 3600 + 1800, f"{count(n, unit)} ago")
-        day_, wide_ = n * {"day": 1, "week": 7, "month": 30, "year": 365}[unit], {"day": 0, "week": 3, "month": 15, "year": 90}[unit]
-        self.span(how, self.midnight(day_ + wide_), self.midnight(day_ - wide_ - 1), f"{'about ' * bool(wide_)}{count(n, unit)} ago")
+            return self.span(how, max(0, self.now - n * 3600 - 1800), max(0, self.now - n * 3600 + 1800), f"{count(n, unit)} ago")
+        # a week more or less is said as easily as meant: the longer ago, the wider
+        days, months, wide_, wide_months = {"day": (-n, 0, 0, 0), "week": (-7 * n, 0, 3, 0), "month": (0, -n, 15, 0), "year": (0, -12 * n, 0, 3)}[unit]
+        self.span(how, self.begins(days - wide_, months - wide_months), self.begins(days + wide_ + 1, months + wide_months), f"{'about ' * (unit != 'day')}{count(n, unit)} ago")
 
     def day(self, how, what):
         at = time.localtime(self.now)
-        since, until = {"today": (0, -1), "yesterday": (1, 0)}.get(what, (None, None))
+        since, until = {"today": (0, 1), "yesterday": (-1, 0)}.get(what, (None, None))
         if what.title() in DAYS:
-            since = (at.tm_wday - DAYS.index(what.title())) % 7 or 7
-            until = since - 1
+            since = -((at.tm_wday - DAYS.index(what.title())) % 7 or 7)
+            until = since + 1
         if since is None:
             which, unit = what.split()
             back = which == "last"
             if unit == "week":                  # the week begins on Monday
-                since, until = at.tm_wday + 7 * back, at.tm_wday - 7 + 7 * back
+                since = -at.tm_wday - 7 * back
+                until = since + 7
             else:
-                y, m = at.tm_year, at.tm_mon if unit == "month" else 1
-                first = lambda n: time.mktime((y + (n if unit == "year" else 0), m + (n if unit == "month" else 0), 1, 0, 0, 0, 0, 0, -1))
-                return self.span(how, first(-back), first(1 - back), what)
-        self.span(how, self.midnight(since), self.midnight(until), what.title() if what.title() in DAYS else what)
+                y, m, by = at.tm_year, at.tm_mon if unit == "month" else 1, 1 if unit == "month" else 12
+                return self.span(how, midnight(y, m - by * back), midnight(y, m - by * back + by), what)
+        self.span(how, self.begins(since), self.begins(until), what.title() if what.title() in DAYS else what)
 
     def month(self, how, what, year):
         at, m = time.localtime(self.now), "january february march april may june july august september october november december".split().index(what) + 1
         y = int(year) if year else at.tm_year - (m > at.tm_mon or how == "last" and m == at.tm_mon)
-        self.span(how, time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1)), time.mktime((y, m + 1, 1, 0, 0, 0, 0, 0, -1)), f"{what.title()}{f' {y}' if y != at.tm_year else ''}")
+        self.span(how, midnight(y, m), midnight(y, m + 1), f"{what.title()}{f' {y}' if y != at.tm_year else ''}")
 
     def fits(self, i):
         t, n = i.get("time"), i.get("size")
@@ -1529,7 +1544,7 @@ BODY, WING, ARM, EAR, EYE, THROAT, TOOTH = 0x211E28, 0x211E28, 0x706784, 0x86203
 TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbbbbbbsss.|..ssbbmmmbbss..|...s.bbbbb.s...|.....b...b.....",
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
-HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asfbfsa|abebeba|.bbbbb.|.bi.ib.|..b.b.."
+HANGS = ".b...b.|.b...b.|.bbbbb.|asbbbsa|asbbbsa|asfbfsa|.bebeb.|.bbbbb.|.bi.ib.|..b.b.."
 LETTER = "ppppppppppp|pdpppppppdp|ppdpppppdpp|pppdlwwdppp|ppppwwwpppp|ppppppppppp"            # an old envelope, closed with wax
 BUNDLE = "ddpppppkpppppdd|dpppppkkkpppppd|ppppppplppppppp|kkkkkkwwwkkkkkk|ppppppwwwpppppp|pppppppkppppppp"      # several, tied with string
 TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING}
@@ -3837,7 +3852,7 @@ class App(Work):
         y += 1; rows -= 1
         gone = time.monotonic() - self.over_at
         if not all_ or all_[0]["state"] not in BUSY and gone > 6:
-            s.dots(w - 11, y - 1, pixels(HANGS))
+            s.dots(w - 11, y - 1, pixels(HANGS, e=WINE))
             if self.view == "files":
                 s.put(2, y + 1, "Nothing is being copied.", DUST); s.put(2, y + 2, "C copies to the other side. You can also drag it over with the mouse." if w > 86 else "C copies to the other side.", DUST)
             return
@@ -4412,7 +4427,7 @@ HELP = (
     ("J", "the copies. X stops one, G goes on with one that broke off"),
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
-    ("F", "finds a name on every device. G goes to where a hit lies"),
+    ("F", "finds on every device: a name, or \"videos from yesterday\". G goes there"),
     ("S", "sorts: name, newest, biggest, kind"),
     ("N", "makes a folder"),
     ("A", "on the first page: answers what the mother box asks"),
