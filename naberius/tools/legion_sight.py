@@ -157,6 +157,7 @@ class Sights:
     def __init__(self, box, L):
         self.box, self.L, self.news = box, L, box.news
         self.all, self.able, self.turn, self.paged = {}, {}, 1, -1e9
+        self.guests = os.path.join(box.at, "apollo.json")               # who was ever let in to Apollo through Legion
         self.sign = Sign() if L.WINDOWS and not box.alone else None
 
     # who can be seen
@@ -277,7 +278,7 @@ class Sights:
             if time.monotonic() - self.paged < 10:          # one page is enough
                 raise L.No(429, "busy", "The page is open on the PC already.")
             self.paged = time.monotonic()
-        name = {"thor": "Thor", "go": "Go"}[head]
+        name = {"thor": "Thor", "app": "Thor", "go": "Go"}[head]; known = self.L.read(self.guests, {}); self.L.keep(self.guests, {**known, "thor" if head == "app" else head: True})
         show_page(f"https://localhost:{APOLLO + 1}/pin")
         return {"words": f"On the PC, Apollo's page has opened. Type {pin} there, {name} as the name, and press Send. Then pick {name} in the list below it and allow it everything under Input, or you can only look."}
 
@@ -345,6 +346,15 @@ class Sights:
                     self.over(s, "late")
                 elif s["state"] in ("on", "ready") and still > self.SAY and not s["line"]:
                     self.over(s, "broken")
+
+    def farewell(self, heads):
+        """What still has to be done when these were unlinked: Apollo has a list of its own, and whoever is in it gets to the PC's screen without asking us."""
+        known = self.L.read(self.guests, {}); names = [n for h, n in (("thor", "the Thor"), ("go", "the Go")) if h in heads or h == "thor" and "app" in heads]
+        sure = [n for h, n in (("thor", "the Thor"), ("go", "the Go")) if n in names and known.get(h)]
+        if not names or not sure and not apollo():
+            return ""
+        show_page(f"https://localhost:{APOLLO + 1}/pin")
+        return f"Now throw it out of Apollo, too: on the page that has just opened, find {' and '.join(sure or names)} in the list{'' if sure else ', if it is there,'} and press Unpair. Until then it can still get to this PC's screen, mouse and keyboard.\n"
 
     def forget(self, heads):
         """These aren't linked any more: whatever they see or show ends now."""
@@ -798,40 +808,46 @@ def on_go(L, at, me, see):
 
 
 def look(L, me, see, glass, own):
-    """Opens our window, has the PC ask the other one, and tells the window how it's going. The window does the rest itself."""
+    """Opens our window, has the PC ask the other one, and tells the window how it's going. The window does the rest itself; when
+    the line breaks it opens a port once more and wants to be introduced again."""
     p = subprocess.Popen([glass], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    say = lambda **what: (p.stdin.write(json.dumps(what) + "\n"), p.stdin.flush())
-    id_, over = secrets.token_hex(16), threading.Event()
+    now = {"id": ""}
+
+    def say(**what):
+        with contextlib.suppress(OSError, ValueError):          # it was closed meanwhile
+            p.stdin.write(json.dumps(what) + "\n"); p.stdin.flush()
+
+    def follow(id_):
+        turn, state = 0, ""
+        while now["id"] == id_ and state != "over":
+            try:
+                r = me.ask("GET", f"/sight/{id_}?after={turn}", hold=25)
+            except (L.No, L.Away):
+                time.sleep(1); continue
+            turn, state = r["turn"], r["state"]
+            if now["id"] == id_:
+                say(**({"over": r["words"]} if state == "over" else {"words": r["words"]}))
     try:
-        say(listen=own, see=L.YOUR[see])
-        first = json.loads(p.stdout.readline() or "{}")
-        if not first.get("port"):
-            print("The window didn't open."); return 1
-        try:
-            r = me.ask("POST", "/sight", {"id": id_, "see": see, "port": first["port"], "can": first.get("can")})
-            say(id=id_, key=folded(bytes.fromhex(r["seal"]), me.key, id_, me.head).hex())
-        except (L.No, L.Away) as n:
-            words = n.words if isinstance(n, L.No) else L.why_away(me, n.why)
-            say(over=words or "That didn't work."); print(words)
-            p.wait(); return 1
-        def follow():
-            turn, state = 0, ""
-            while not over.is_set() and state != "over":
-                try:
-                    r = me.ask("GET", f"/sight/{id_}?after={turn}", hold=25)
-                except (L.No, L.Away):
-                    if over.wait(1):
-                        return
-                    continue
-                turn, state = r["turn"], r["state"]
-                with contextlib.suppress(OSError, ValueError):
-                    say(**({"over": r["words"]} if state == "over" else {"words": r["words"]}))
-        threading.Thread(target=follow, daemon=True).start()
-        p.wait()
-        return 0
-    except OSError:                             # it was closed meanwhile
+        say(listen=own, see=L.YOUR[see]); code = 1
+        for text in p.stdout:
+            what = json.loads(text)
+            if not what.get("port"):
+                continue
+            id_ = now["id"] = secrets.token_hex(16); code = 0
+            try:
+                r = me.ask("POST", "/sight", {"id": id_, "see": see, "port": what["port"], "can": what.get("can")})
+                say(id=id_, key=folded(bytes.fromhex(r["seal"]), me.key, id_, me.head).hex())
+                threading.Thread(target=follow, args=(id_,), daemon=True).start()
+            except (L.No, L.Away) as n:
+                words = (n.words if isinstance(n, L.No) else L.why_away(me, n.why)) or "That didn't work."
+                say(over=words); print(words); code = 1
+        if not now["id"]:
+            print("The window didn't open.")
+        return code
+    except KeyboardInterrupt:
         return 0
     finally:
-        over.set(); put_out(p)
-        with contextlib.suppress(L.No, L.Away):
-            me.ask("POST", f"/sight/{id_}", {"state": "over"}, patience=3)
+        id_, now["id"] = now["id"], ""; put_out(p)
+        if id_:
+            with contextlib.suppress(L.No, L.Away):
+                me.ask("POST", f"/sight/{id_}", {"state": "over"}, patience=3)

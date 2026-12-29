@@ -2851,7 +2851,8 @@ class Box:
         if self.sights:
             self.sights.forget(off)
         self.log(f"{' and '.join(off)} unlinked")
-        return {"words": f"Done. {'The Legion app' if head == 'app' else cap(YOUR[head])} isn't part of the Legion any more." + (" Neither is the Legion app on it." if head != "app" and "app" in off else "")}
+        first = self.sights.farewell(off) if self.sights else ""
+        return {"words": first + f"Done. {'The Legion app' if head == 'app' else cap(YOUR[head])} isn't part of the Legion any more." + (" Neither is the Legion app on it." if head != "app" and "app" in off else "")}
 
     def link(self):
         """An address for the phone, good for ten minutes."""
@@ -4577,13 +4578,18 @@ def me_():
 
 
 def sight_part():
-    """Seeing screens. An older setup doesn't have the file yet."""
+    """Seeing screens. An older setup doesn't have the file yet, and a broken one must not take the rest of Legion down with it."""
     import importlib.util
     at = os.path.join(HERE, "legion_sight.py")
     if not os.path.exists(at):
         return None
-    made = importlib.util.spec_from_file_location("legion_sight", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
-    return part
+    try:
+        made = importlib.util.spec_from_file_location("legion_sight", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+        part.Sights, part.Shown, part.command
+        return part
+    except Exception as e:
+        logging.getLogger("legion").warning("seeing screens doesn't work: %s: %s", type(e).__name__, e)
+        return None
 
 
 sight = sight_part()

@@ -10,6 +10,7 @@ NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running
 import importlib.util
 import json
 import os
+import queue
 import re
 import secrets
 import socket
@@ -50,18 +51,18 @@ def film(fps, over, size="1280x720"):
         p.kill(); p.wait()
 
 
-def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None):
+def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, shape=None):
     """The end that is seen, as every source has to do it."""
     try:
         S.greet(sock, id_, key)
     except (OSError, ValueError):
         sock.close()
         raise
-    lock, over, asked, acked, sent, told = threading.Lock(), threading.Event(), threading.Event(), [0], [0], []
+    lock, over, acked, sent = threading.Lock(), threading.Event(), [0], [0]
     def say(kind, data=b"", flags=0, when=0):
         with lock:
             sock.sendall(S.record(kind, data, flags, when))
-    say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop"}).encode())
+    say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or {})}).encode())
     tell(state="on")
     def listen():
         try:
@@ -72,6 +73,8 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None):
                     say(S.ECHO, data)
                 elif kind == S.SEEN:
                     acked[0] = struct.unpack(">Q", data)[0]
+                    if lag is not None:
+                        lag.append((now() - acked[0]) / 1000)
                 elif kind == S.BYE:
                     break
                 elif at := os.environ.get("NABERIUS_RIG_LOG"):
@@ -194,6 +197,12 @@ class Glass:
         return {"pictures": self.count, "a second": round(1000 * len(self.gaps) / max(1, sum(self.gaps)), 1), "lag": round(at(lag, .5), 1), "lag of the slow ones": round(at(lag, .95), 1), "longest gap": round(gaps[-1], 1), "there and back": round(sorted(self.trips)[len(self.trips) // 2], 2) if self.trips else None}
 
 
+def note(what):
+    if at := os.environ.get("NABERIUS_RIG_LOG"):
+        with open(at, "a") as f:
+            f.write(json.dumps(what) + "\n")
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "eye":
@@ -206,6 +215,28 @@ if __name__ == "__main__":
         except OSError:
             pass
         print(json.dumps({"shape": g.shape, "words": g.words, **g.result()}))
+    elif what == "window":                          # legion-glass, pretending: told what to do on its standard input
+        listen = json.loads(sys.stdin.readline()); told = queue.Queue(); threading.Thread(target=lambda: ([told.put(json.loads(l)) for l in sys.stdin], os._exit(0)), daemon=True).start()
+        for _ in range(3):
+            g = Glass(); print(json.dumps({"port": g.port, "can": {"codecs": ["h264"], "w": 1920, "h": 1200, "fps": 60}}), flush=True)
+            while "key" not in (m := told.get()):
+                note(m)
+                if "over" in m:
+                    sys.exit(0)
+            g.id, g.key = m["id"], bytes.fromhex(m["key"])
+            while not g.sock:
+                try:
+                    g.let_in(.2)
+                except TimeoutError:
+                    while not told.empty():
+                        note(m := told.get())
+                        if "over" in m:
+                            sys.exit(0)
+            note({"in": listen["see"]})
+            try:
+                g.look(60)
+            except OSError:
+                note({"broke": g.count > 0})
     elif what == "call" and len(sys.argv) > 4:
         s = socket.create_connection(("127.0.0.1", int(sys.argv[2])), 5); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         print(json.dumps(dict(zip(("sent", "left out"), seen(s, sys.argv[3], bytes.fromhex(sys.argv[4]))))))

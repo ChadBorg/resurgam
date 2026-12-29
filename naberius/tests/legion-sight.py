@@ -210,6 +210,9 @@ def pc_is_seen():
     pages, L.sight.show_page = [], lambda at: pages.append(at)
     r = app.ask("POST", "/sight/pair", {"pin": "0417", "name": "x"})
     want("Apollo's page opens on the PC, with the digits said", (pages, "0417" in r["words"], no(app.ask, "POST", "/sight/pair", {"pin": "0417"}), no(app.ask, "POST", "/sight/pair", {"pin": "4 & calc"})), (["https://localhost:2/pin"], True, "busy", "pin"))
+    del pages[:]; words = w.box.unpair("app", True)["words"]
+    want("unlinked: Apollo still knows it, said first", (pages, words.startswith("Now throw it out of Apollo, too"), "isn't part of the Legion any more" in words), (["https://localhost:2/pin"], True, True))
+    app = w.app()
     at = f"{w.at}/box/state/settings.json"; L.keep(at, {**L.read(at), "sight": False})
     want("the PC closed", no(app.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "box"}), "closed")
     os.environ.pop("NABERIUS_APOLLO"); ear.close(); w.close()
@@ -248,6 +251,50 @@ def pc_looks():
     w.close()
 
 
+class Thor:
+    """The app, as the one that is seen: hears of it in its news, calls, and shows a made picture."""
+    def __init__(self, app):
+        self.app, self.socks, self.stop, self.yes = app, [], False, True; self.t = threading.Thread(target=self.run, daemon=True); self.t.start()
+
+    def run(self):
+        after, of = 0, ""
+        while not self.stop:
+            try:
+                r = self.app.ask("GET", f"/wait?after={after}&of={of}&v=1&live=1&sight=1", hold=20)
+            except (L.No, L.Away):
+                time.sleep(.2); continue
+            after, of = r["now"], r["of"]
+            for s in r.get("sights", []):
+                if not s.get("over"):
+                    threading.Thread(target=self.show, args=(s,), daemon=True).start()
+
+    def show(self, s):
+        tell = lambda **what: self.app.ask("POST", f"/sight/{s['id']}", what)
+        tell(state="coming"); tell(state="asking"); time.sleep(.2)
+        if not self.yes:
+            return tell(state="over", why="refused")
+        host, port = s["at"].split(":"); sock = socket.create_connection((host, int(port)), 5); self.socks.append(sock)
+        with contextlib.suppress(OSError, ValueError):
+            R.seen(sock, s["id"], S.folded(bytes.fromhex(s["seal"]), self.app.key, s["id"], "app"), tell)
+
+
+def go_looks():
+    """"legion sight thor" on the Go, with a pretend window."""
+    w = World("golooks", "go", "thor"); thor = Thor(w.app()); until(lambda: "app" in w.box.sights.able); log_ = f"{top}/told"
+    glass = f"{top}/glass"; put(glass, f"#!/bin/sh\nNABERIUS_RIG_LOG='{log_}' exec python3 -I '{here}/sight_rig.py' window\n"); os.chmod(glass, 0o700); os.environ["NABERIUS_GLASS"] = glass
+    told = lambda: [json.loads(l) for l in (get(log_) or b"").decode().split("\n") if l]
+    out = []; t = threading.Thread(target=lambda: out.append(S.on_go(types.SimpleNamespace(**{**vars(L), "ALONE": True}), f"{w.at}/go/state", w.heads["go"], "thor"))); t.start()
+    want("the window gets the Thor", until(lambda: {"in": "your Thor"} in told(), 10), True)
+    on = lambda: [x["state"] for x in w.heads["go"].ask("GET", "/sight")["sights"]]
+    want("it's on", until(lambda: on() == ["on"]), True)
+    until(lambda: thor.socks); time.sleep(.4); thor.socks[0].shutdown(socket.SHUT_RDWR)
+    want("the line breaks: asked for and there again", until(lambda: told().count({"in": "your Thor"}) == 2, 15), True)
+    until(lambda: len(thor.socks) == 2); thor.yes = False; time.sleep(.3); thor.socks[1].shutdown(socket.SHUT_RDWR)
+    want("somebody says no there: said in the window, and it closes", (until(lambda: not t.is_alive(), 15), "Somebody said no on your Thor." in json.dumps(told())), (True, True))
+    want("nothing is left open", until(lambda: "on" not in on()), True)
+    thor.stop = True; os.environ.pop("NABERIUS_GLASS"); w.close()
+
+
 def strangers():
     w = World("strangers", "go", "thor"); app = w.app(); thor, go = w.heads["thor"], w.heads["go"]
     want("unsigned", raw(w, "POST", "/sight", b'{"see": "go"}')[0], 401)
@@ -277,6 +324,25 @@ def strangers():
     w.close()
 
 
+def guard_list():
+    import importlib.util
+    made = importlib.util.spec_from_file_location("legion_brain", os.path.join(here, "../tools/legion_brain.py")); brain = importlib.util.module_from_spec(made); made.loader.exec_module(brain)
+    return brain.FORBIDDEN
+
+
+def broken_part():
+    """A half-finished update: seeing doesn't work then, everything else does."""
+    whole = get(os.path.join(here, "../tools/legion_sight.py")).decode(); at = f"{top}/half"; os.makedirs(at)
+    for n in os.listdir(os.path.join(here, "../tools")):
+        if n.endswith((".py", ".json", ".md")) and n != "legion_sight.py":
+            os.symlink(os.path.realpath(os.path.join(here, "../tools", n)), f"{at}/{n}")
+    os.unlink(f"{at}/legion.py"); shutil.copy(os.path.join(here, "../tools/legion.py"), f"{at}/legion.py")
+    for name, text in (("raises", "raise SystemError"), ("cut in half", whole[:len(whole) // 2]), ("empty", "")):
+        put(f"{at}/legion_sight.py", text)
+        r = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {at!r}); import legion as L; print(L.sight, L.VERSION if hasattr(L, 'VERSION') else 'runs')"], capture_output=True, text=True)
+        want(name, (r.stdout.split()[:1], r.returncode, "doesn't work" in r.stderr or r.stderr), (["None"], 0, True))
+
+
 def claude_sees_nothing():
     w = World("claude", "go"); was = L.by_claude
     L.by_claude = lambda at: True
@@ -288,8 +354,7 @@ def claude_sees_nothing():
         L.by_claude = was
     told = "".join((get(os.path.join(here, "../tools", n)) or b"").decode() for n in ("naberius.md", "naberius-game.md", "naberius-legion.md")) + (get(os.path.join(here, "../legion/box.md")) or b"").decode()
     want("no helper's text speaks of it", re.findall(r"(?i)legion sight|legion-eye|legion-glass|/sight\b", told), [])
-    guard = L.brain()
-    want("an errand can't call it", [bool(L.closed(guard, "legion sight go"))] and True, True)
+    want("an errand can't call it", [w_ for w_ in ("legion sight go", "python legion_sight.py", "legion.cmd sight thor", "/usr/libexec/naberius/legion-eye", "legion-glass") if not any(re.search(look, w_.replace("/", "\\")) for look, _ in guard_list())], [])
     w.close()
 
 
@@ -305,4 +370,4 @@ def old_ones():
     w.close()
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, strangers, claude_sees_nothing, old_ones], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, strangers, claude_sees_nothing, broken_part, old_ones], "every device sees every screen, and nobody else does")

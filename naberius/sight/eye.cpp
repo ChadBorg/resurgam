@@ -107,7 +107,7 @@ public:
         if (b) encode(b, held ? lastWhen : t, sharpen);
         if (t - judged > 400000) judge(t);
     }
-    void seen(uint64_t when) { const std::lock_guard l(lock); while (!way.empty() && way.front().first <= int64_t(when)) way.pop_front(); }
+    void seen(uint64_t when) { const std::lock_guard l(lock); if (int64_t(when) <= sent && int64_t(when) > base) { late += now_us() - int64_t(when); ++shown; } while (!way.empty() && way.front().first <= int64_t(when)) way.pop_front(); }
     void wish(const Flat &f) {
         const std::string q = word(f, "quality");
         if (!q.empty()) { const std::lock_guard l(lock); most = q == "sharp" ? 45000 : q == "quick" ? 9000 : 28000; least = 1500; rate = q == "sharp" ? 25000 : q == "quick" ? 6000 : 14000; small = q == "quick"; }
@@ -116,7 +116,7 @@ public:
         if (word(f, "key") == "true") key();
     }
     void key() { const std::lock_guard l(lock); wantKey = true; }
-    struct { long made = 0, left = 0, bytes = 0; } count;
+    struct { long made = 0, left = 0, bytes = 0; } count; std::atomic<int64_t> late{0}, shown{0};               // how long until the other end had shown them
 private:
     static const char *maker(const std::string &c) { return c == "hevc" ? "vah265enc" : c == "av1" ? "vaav1enc" : "vah264enc"; }
     void fit() {
@@ -651,7 +651,7 @@ int main(int argc, char **argv) {
             if (now_ms() - line.heard > QUIET) over("broken");
             while (g_main_context_iteration(nullptr, FALSE)) {}
             film.easy = busy.easy(now_ms()); film.tick(); hands.tick(); sign.tick();
-            if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures, %ld left out, %ld KB", film.count.made, film.count.left, film.count.bytes / 1024); film.count.bytes = 0; }
+            if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures, %ld left out, %ld KB, shown after %.1f ms", film.count.made, film.count.left, film.count.bytes / 1024, double(film.late) / 1000. / double(std::max<int64_t>(1, film.shown))); film.count.bytes = 0; film.late = film.shown = 0; }
         }
         hands.let_go();
         if (strcmp(ending, "left") && strcmp(ending, "broken")) { line.tell(Word, std::string("{\"state\": \"bye\", \"why\": \"") + ending.load() + "\", \"words\": \"\"}"); for (const int64_t t = now_ms() + 200; line.full() && now_ms() < t && line.push();) usleep(5000); }
