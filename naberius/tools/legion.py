@@ -1934,7 +1934,7 @@ def bytes_of(n):
 # ------------------------------------------------------------------ the PC in the middle
 class Desk:
     """The PC's side of looking: passes questions on to the devices and answers back, keeps the copies going and the book."""
-    PICK, QUIET = 3, 10                         # seconds until a question has to be taken, and until its answer moves
+    PICK, QUIET, SLOW = 3, 10, 8                # seconds until a question has to be taken, until its answer moves, and as long as "still at it" counts (whoever asks hangs up after 20)
     SMALL, LARGE, EACH, MOST = 6, 4, 14, 24     # questions a device works on at once, small and large. Requests of one device at once. Pieces held here at once
 
     def __init__(self, box):
@@ -2148,9 +2148,12 @@ class Desk:
 
     def next(self, who, q, hold=25, gone=None):
         """The second line of a device: brings it the questions."""
-        end, has, me = time.monotonic() + hold, set(q.get("has", "").split(",")), object()
+        begun, has, me = time.monotonic(), set(q.get("has", "").split(",")), object(); end = begun + hold
         with self.lock:
             self.lines[who] += 1; self.line[who] = me
+            for a in self.asks:                 # it's alive and still at it: a big folder on a slow card
+                if a.id in has and a.head == who and not a.big and begun - a.made < self.SLOW:
+                    a.moved = begun
             try:
                 while True:
                     now, mine = time.monotonic(), [a for a in self.asks if a.head == who and a.answer is None]
@@ -2171,7 +2174,7 @@ class Desk:
                         while free > 0 and waiting:             # in turn from everybody who reads
                             a = min(waiting, key=lambda a: (load[a.who], a.made))
                             waiting.remove(a); load[a.who] += 1; free -= 1; a.taken = now; out.append(a)
-                    left = end - now
+                    left = (min(end, begun + 4) if mine else end) - now             # while it works, it says so every few seconds
                     if out or left <= 0 or self.box.bye.is_set() or who not in self.box.keys:
                         return {"asks": [{"id": a.id, "big": a.big, **a.what} for a in out]}
                     self.lock.wait(min(left, 1) if mine else left)

@@ -360,6 +360,11 @@ class Guest:
             raise out[0][1]
         return out[0][0]
 
+    def which(self, a, words):
+        """The name in front, when it's about one file of many."""
+        name = self.L.shows(os.path.basename(str(a.get("from") or a.get("to") or "").rstrip("/"))) if a.get("do") in ("up", "down", "put", "mkdir") else ""
+        return f"{name}: {words}" if name and words and name not in words else words
+
     def stay(self):
         try:
             with self.c:
@@ -372,7 +377,7 @@ class Guest:
                     try:
                         getattr(self, "do_" + a["do"])(a)
                     except self.L.No as n:
-                        self.say(no="nothing" if n.what in ("nothing", "gone", "place") else n.what, words=n.words or f"The mother box said no, without a reason (\"{n.what}\"). Try once more. If it stays so, tell Naberius that word.")
+                        self.say(no="nothing" if n.what in ("nothing", "gone", "place") else n.what, words=self.which(a, n.words) or f"The mother box said no, without a reason (\"{n.what}\"). Try once more. If it stays so, tell Naberius that word.")
                     except self.L.Away as away:
                         self.say(no="away", words=self.door.away(away.why))
                     except Stop:
@@ -380,7 +385,7 @@ class Guest:
                     except FileExistsError:
                         self.say(no="exists")
                     except OSError as problem:
-                        self.say(no="broken", words="There is no room for it on this Go." if problem.errno in (28, 122) else "This Go couldn't read or write that.")
+                        self.say(no="broken", words=self.which(a, "There is no room for it on this Go." if problem.errno in (28, 122) else "This Go couldn't read or write that."))
         except (Stop, OSError, ValueError):
             pass
         except Exception as problem:            # no names of files in the log

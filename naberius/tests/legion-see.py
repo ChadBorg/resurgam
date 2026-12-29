@@ -179,6 +179,7 @@ def lines():
             sent.append(1); raise L.Away()
         return r
     w.heads["go"].ask = lossy; box.about("go:/a.txt"); time.sleep(.05); r, t = took(box.about, "go:/a.txt"); want("a question that got lost on the way is asked again", (r["name"], len(sent), t < 2.9), ("a.txt", 1, True)); w.heads["go"].ask = ask
+    eyes.about = lambda a: time.sleep(13) or {"name": "slow"}; r, t = took(box.about, "go:/a.txt"); del eyes.about; want("a slow card: the device is still at it, so nobody gives up after ten seconds", (r["name"] if isinstance(r, dict) else r, t < 15), ("slow", True))
     lost = []
     def torn(method, path_, *a, **k):
         if path_.startswith("/look/piece") and len(lost) < 2:
