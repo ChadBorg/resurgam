@@ -55,6 +55,14 @@ def gone():
     want("the app is gone without a word: 1.2 s later he's here, and nobody had to ask", (until(lambda: one(w)["at"] == "", 5), 1 < time.monotonic() - began < 2.2), (True, True))
     # as long as its line is open he stays there
     r = wait(app); app2.ask("POST", "/he", {"at": "thor"}); r = wait(app); out = held(app, r, "&live=1&sight=0"); time.sleep(2); want("with an open line he stays", (one(w)["at"], out), ("thor", []))
+    # A window that is killed can't let him go any more, and its line hangs open at the PC
+    window = subprocess.Popen([sys.executable, "-I", "-c", """if 1:
+        import importlib.util, sys
+        made = importlib.util.spec_from_file_location("legion", sys.argv[1]); L = importlib.util.module_from_spec(made); sys.modules["legion"] = L; made.loader.exec_module(L)
+        me = L.here_on_pc(sys.argv[2]); me.box = "127.0.0.1:" + sys.argv[3]; look = L.Look(me, own=True); look.he(True); print("here", flush=True); r = look.copies(one=True)
+        while True: r = look.copies(after=r["now"], of=r["of"], hold=True, one=True)""", path, f"{w.at}/box/state", str(w.port)], stdout=subprocess.PIPE, text=True, env={**os.environ, "NABERIUS_LEGION": f"{w.at}/box/state"})
+    want("a window has him", (window.stdout.readline(), until(lambda: one(w)["at"] == "box")), ("here\n", True)); time.sleep(1.5); want("and keeps him while it's open", (one(w)["at"], w.box.one.lines["box", True]), ("box", 1))
+    window.kill(); window.wait(); began = time.monotonic(); want("it's killed: he's here some seconds later, not after a minute", (until(lambda: one(w)["at"] == "", 20), time.monotonic() - began < 8), (True, True))
     w.off(); want("the PC goes: he's here", until(lambda: one(w)["at"] == "", 8)); w.on(); want("it's back and knows nothing: he's here", (until(lambda: w.heads["go"].known["online"], 20), one(w)["at"]), (True, ""))
     app = w.app(); app.ask("POST", "/he", {"at": "thor"}); r = wait(app); keep_ = held(app, r, "&live=1&sight=0"); want("away again", until(lambda: one(w)["at"] == "thor", 15)); w.sleep("go"); want("the Go's own service ends: he's here", one(w)["at"], "")
     # The Go has him, and then a game begins, or Game Mode

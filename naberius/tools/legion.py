@@ -2190,7 +2190,7 @@ class Desk:
                 raise No(404, "nothing")
             return self.next(who, q, gone=gone) if what == "next" and not post else self.answered(who, q.get("id", ""), body, None)
         if what == "copies" and not post:
-            return self.copies(who, q)
+            return self.copies(who, q, gone=gone)
         if what == "copy" and id_ and not post:
             return self.one(who, id_, self.number(q.get("after") or "0"))
         with self.lock:
@@ -2510,7 +2510,7 @@ class Desk:
         """What this device has to fetch."""
         return [{"id": j["id"], "from": f"store:/{j['id']}" if j["store"] else j["from"], "to": j["to"], "name": j["as"], "call": j["call"], "asked": j["asked"]} for j in self.jobs.values() if j["state"] in self.OPEN and split(j["to"])[0] == who and not j["own"]]
 
-    def copies(self, who, q, hold=HOLD):
+    def copies(self, who, q, hold=HOLD, gone=None):
         after, key = self.number(q.get("after") or "0"), self.box.keys.get(who)
         if q.get("of") != self.box.of or after > self.box.turn:
             after = 0
@@ -2518,7 +2518,9 @@ class Desk:
         one, him = q.get("one") == "1", self.box.one
         with self.box.news, him.line((who, True), one):
             while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and not (one and him.due(who, after)) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
-                self.box.news.wait(him.nap(left) if one else left)
+                if gone and gone():             # the window was ended, not closed: he's soon free again
+                    raise ConnectionAbortedError
+                self.box.news.wait(min(him.nap(left) if one else left, 4))
             if self.box.keys.get(who) is not key:
                 raise No(401, "signature", "This device isn't linked with the mother box any more.")
             if not after:
