@@ -111,5 +111,10 @@ module.exports = async t => {
     await share("two.jpg"); await until(async () => /two\.jpg/.test(await card(m)), 4); await screen("first", false); want("not answered yet when the game comes: asked below", await until(async () => /two\.jpg/.test(await card(t.cave)), 8), await card(t.cave));
     await screen("first", true); await wait(300); want("and above again when it's over", /two\.jpg/.test(await card(m)), await card(m)); await t.button("b"); await until(async () => !await card(m), 3);
     await screen("first", false); await until(async () => is(await lower(), false), 8); await wait(300); want("answered for good", !await card(t.cave), await card(t.cave)); await screen("first", true); await until(async () => is(await lower(), true), 8);
+    // "Save data on a hotspot": the line is there as soon as the shell can do it, and what it says is what the shell keeps
+    const sparing = () => m.evaluate(() => Shell.state().set.sparing ?? null), was = await sparing(), row = () => m.evaluate(() => { const p = main.page; for (let i = 0; i < p.count(); i++) { const r = document.createElement("div"); p.draw(r, i); if (/Save data on a hotspot/.test(r.textContent)) return [i, r.textContent.replace(/^.*hotspot\s*/s, ""), p.side(i).textContent.length > 40]; } return null; });
+    await m.evaluate(() => main.open(main.settingsPage()));
+    want("the settings have a line for the hotspot, if the shell knows it", JSON.stringify(await row()) === (was === null ? "null" : JSON.stringify([(await row())?.[0], "on", true])), JSON.stringify([was, await row()]));
+    if (was !== null) for (const on of [false, true]) { await m.evaluate(i => main.page.press("a", i), (await row())[0]); want(on ? "on again" : "pressed: off", await until(async () => await sparing() === on && (await row())[1] === (on ? "on" : "off"), 3), JSON.stringify(await row())); }
     want("nothing went wrong on the pages", t.errors.length === 0, t.errors);
 };
