@@ -180,21 +180,3 @@ export function arm({from = [27, -76], elbow, wrist, what = "hold", tap = -1} = 
   }
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
-// The staff alone: a crescent over a ring that holds an eye. It leans on the chair, and he can take it in his hand.
-export function staff(lean = 0, long = 150) {
-  const s = new Sheet(120, 200, 60, 190); s.turn(0, 0, lean, 1)
-  s.group(() => {
-    s.line([[0, 2], [0, -long + 20]], 3.4, M.wood, {tone: (x, y) => (soft(x * .7, y * .16) > .62 ? -.8 : 0)})
-    s.line([[-1, 0], [-1, -long + 20]], 1, M.wood, {lift: 1})
-    for (const y of [-40, -44, -78, -long + 26]) s.line([[-2.6, y], [2.6, y]], 3, M.gold)
-    s.poly([[-2.6, 0], [2.6, 0], [0, 7]], M.iron, {puff: 2, lift: 1})
-  })
-  const o = -long + 22, c = o - 11, R = 12.6, pt = (a, r) => [r * Math.cos(a), c + r * Math.sin(a)]
-  s.group(() => {
-    s.poly(smooth([[-11, o - 41], [-12.6, o - 32], [-8, o - 26], [0, o - 23.6], [8, o - 26], [12.6, o - 32], [11, o - 41], [9.2, o - 33.6], [5.4, o - 30], [0, o - 28.4], [-5.4, o - 30], [-9.2, o - 33.6]], 4), M.gold, {puff: 2.5})
-    const ring = []; for (let i = 0; i <= 40; i++) ring.push(pt(i / 20 * Math.PI, R)); s.line(ring, 3, M.gold, {tone: (x, y) => ((x * 3 + y) % 7 === 0 ? -1 : 0)}); s.poly([[-2.6, o + 2], [2.6, o + 2], [3.6, o + 7], [-3.6, o + 7]], M.gold, {puff: 2})
-  })
-  s.group(() => { s.poly(smooth([[-11, c], [-5, c - 5.4], [0, c - 6.8], [5, c - 5.4], [11, c], [5, c + 5.4], [0, c + 6.8], [-5, c + 5.4]], 4), M.dark, {flat: true, lift: 1.6}); s.line(smooth([[-11, c], [-5, c - 5.4], [0, c - 6.8], [5, c - 5.4], [11, c], [5, c + 5.4], [0, c + 6.8], [-5, c + 5.4]], 4).concat([[-11, c]]), 1.2, M.gold, {lift: .6}) }, 0)
-  s.poly(smooth([[-4.6, c], [0, c - 4.8], [4.6, c], [0, c + 4.8]], 5), M.eye, {flat: true, lift: 0}); s.poly([[-1.2, c], [0, c - 4.4], [1.2, c], [0, c + 4.4]], M.dark, {flat: true}); s.dot(-3, c - 3, M.eye, 3.4, 2, 1)
-  return s
-}
