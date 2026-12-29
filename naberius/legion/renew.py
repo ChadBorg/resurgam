@@ -63,7 +63,7 @@ class Renew:
             try:
                 if self.number and time.monotonic() >= due:             # not on somebody's own trial: that one stays as it is
                     self.look(); due = time.monotonic() + (EVERY if self.looked else AGAIN)
-                if (self.number and self.by_itself() or self.wanted == self.ready()) and self.ready() and self.box.free():
+                if self.ready() and self.box.free() and (self.number and self.by_itself() or self.wanted == self.ready()):     # the switch last: it may have been turned while the rest was looked at
                     self.say(f"putting number {self.ready()} in")
                     return self.box.leave(keep.RENEW)
             except Exception as problem:        # whatever it is, Legion goes on without a new version

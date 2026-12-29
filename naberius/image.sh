@@ -12,5 +12,7 @@ got="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
 
 cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 ninja -C /tmp/build
-tests/run.sh /tmp/build/naberius
+# As an ordinary user: for root no folder is locked, and some checks are about just that. This copy is thrown away afterwards
+mkdir /tmp/tester && chown -R nobody: /tmp/tester . /tmp/build
+setpriv --reuid=nobody --regid=nobody --clear-groups env HOME=/tmp/tester tests/run.sh /tmp/build/naberius
 DESTDIR=/out cmake --install /tmp/build --strip
