@@ -137,7 +137,7 @@ def strangers():
     bin_ = f"{top}/bin"; os.makedirs(bin_, exist_ok=True); real = os.path.realpath(sys.executable)
     for n in ("kioworker", "dolphin", "kioclient", "claude", "gwenview", "kio-fuse"):
         shutil.copy(real, f"{bin_}/{n}")
-    worker = "import socket, json, sys; c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); f = c.makefile('rb'); c.sendall(json.dumps({'do': 'list', 'at': sys.argv[2]}).encode() + b'\\n'); o = json.loads(f.readline()); print(o.get('no') or [i['name'] for i in o['items']])"
+    worker = "import socket, json, sys; c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); f = c.makefile('rb'); c.sendall(json.dumps({'do': 'put', 'to': sys.argv[2][1:]} if sys.argv[2][0] == '>' else {'do': 'list', 'at': sys.argv[2]}).encode() + b'\\n'); o = json.loads(f.readline()); print(o.get('no') or [i['name'] for i in o['items']])"
     app_ = "import socket, subprocess, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[4]); s.listen(); print(subprocess.run([sys.argv[1], '-I', '-c', sys.argv[2], sys.argv[3], sys.argv[6], 'local:' + sys.argv[5]], capture_output=True, text=True).stdout.strip())"
     def visit(app, by=None, socket_=None, where="/box"):
         at = f"{run}/{app}{time.monotonic_ns()}.1.kioworker.socket"; line = [f"{bin_}/{app}", "-I", "-c", app_, f"{bin_}/kioworker", worker, w.door.at, at, socket_ or at, where]
@@ -146,7 +146,7 @@ def strangers():
         r = subprocess.run(line, capture_output=True, text=True, env={**os.environ, "PYTHONHOME": sys.base_prefix}); return r.stdout.strip() or r.stderr[-300:]
     above = L.above; L.above = lambda pid: [p for n, p in enumerate(above(pid)) if os.getpid() not in [q for q, _ in above(pid)[:n + 1]]]         # a Claude may have started this test
     good = "['Downloads', 'a.txt', '+CARD']"
-    want("the file manager", visit("dolphin"), good); want("what is opened from it", visit("gwenview"), good); want("the program for commands", visit("kioclient"), "stranger"); want("a file manager that a Claude started", visit("dolphin", "claude"), "stranger"); put(w.home("box", "Films/f.srt"), "x"); want("the way for programs that know nothing of KDE leads only where the owner has been", (visit("kio-fuse", where="/box/Films"), visit("dolphin", where="/box/Films"), visit("kio-fuse", where="/box/Films"), visit("kio-fuse", where="/box/Downloads")), ("nothing", "['f.srt']", "['f.srt']", "nothing")); want("a socket of nobody", visit("dolphin", socket_="/nowhere.1.kioworker.socket"), "stranger"); w.close()
+    want("the file manager", visit("dolphin"), good); want("what is opened from it", visit("gwenview"), good); want("the program for commands", visit("kioclient"), "stranger"); want("a file manager that a Claude started", visit("dolphin", "claude"), "stranger"); put(w.home("box", "Films/f.srt"), "x"); want("the way for programs that know nothing of KDE leads only where the owner has been", (visit("kio-fuse", where="/box/Films"), visit("dolphin", where="/box/Films"), visit("kio-fuse", where="/box/Films"), visit("kio-fuse", where="/box/Downloads")), ("nothing", "['f.srt']", "['f.srt']", "nothing")); want("nor does it leave empty files there", (visit("kio-fuse", where=">/box/Films/new.txt"), os.listdir(w.home("box", "Films"))), ("stays", ["f.srt"])); want("a socket of nobody", visit("dolphin", socket_="/nowhere.1.kioworker.socket"), "stranger"); w.close()
 
 
 def beside():

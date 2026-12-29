@@ -664,6 +664,8 @@ class Guest:
 
     def do_put(self, a):
         """A program saves right into another device. It comes here first: how long it is shows only at the end."""
+        if self.name.startswith("kio-fuse"):    # it makes an empty file first and writes over it then, and that is refused. The empty one would stay
+            raise self.L.No(422, "stays", "Save it on this Go first, then copy it over.")
         folder, name = self.goal(a)
         store = os.path.join(self.door.me.at, "door"); os.makedirs(store, mode=0o700, exist_ok=True)
         path, size = os.path.join(store, secrets.token_hex(8)), 0
