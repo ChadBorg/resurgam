@@ -210,7 +210,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away sights shown end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away sights shown one end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -223,6 +223,7 @@ public final class Check {
                     case "papers": papers(); break;
                     case "sights": sights(); break;
                     case "shown": shown(); break;
+                    case "one": one(); break;
                     case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
@@ -990,6 +991,36 @@ public final class Check {
         want("closed by the owner: nobody is even asked", until(() -> window().optString("printed").contains("closed to being seen"), 8) && fake.screen == u);
         top.ask("set", "shown", true);
         until(() -> false, 1);
+    }
+
+    static JSONObject last(Leaf l, String on) {
+        List<JSONObject> all = l.all(on);
+        return all.isEmpty() ? new JSONObject() : all.get(all.size() - 1).optJSONObject("with");
+    }
+
+    /** There is only one of him: what the PC says about it, and that he is never nowhere. */
+    static void one() throws Exception {
+        top.clear();
+        low.clear();
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"he\":\"go\"}"), false));
+        want("he's on the Go: the chair is empty, on both pages", until(() -> last(low, "he").toString().equals("{\"here\":false,\"at\":\"go\"}") && !top.all("he").isEmpty(), 3));
+        low.tell("come");
+        want("called: here at once", until(() -> last(low, "he").optBoolean("here"), 1));
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"he\":\"go\"}"), false));
+        until(() -> !last(low, "he").optBoolean("here"), 2);
+        world.ask("bend", "how", Text.object("dead", true));
+        want("the line is gone: he is here", until(() -> last(low, "he").optBoolean("here"), 15));
+        world.ask("bend", "how", Text.object("dead", false));
+        want("online again", until(() -> shell.state().optBoolean("online"), 15));
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\"}"), false));
+        want("a PC that knows nothing of it: he is here", until(() -> false, .3) || last(low, "he").optBoolean("here"));
+
+        double at = shell.clock();
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"clock\":5000000,\"tears\":[{\"id\":\"0123456789ab\",\"from\":\"app\",\"to\":\"go\",\"at_ms\":5000400},{\"id\":\"1123456789ab\",\"from\":\"go\",\"to\":\"app\",\"at_ms\":4990000}]}"), false));
+        want("a tear, by the pages' own clock", until(() -> top.all("tear").size() == 1, 2) && Math.abs(last(top, "tear").optDouble("at") - at - 400) < 100);
+        want("from here to there, and the old one isn't told", last(top, "tear").optString("from") + " " + last(top, "tear").optString("to"), "thor go");
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"clock\":5000100,\"tears\":[{\"id\":\"0123456789ab\",\"from\":\"app\",\"to\":\"go\",\"at_ms\":5000400}]}"), false));
+        want("told twice, heard once", !until(() -> top.all("tear").size() > 1, .5));
     }
 
     static boolean eyes() {

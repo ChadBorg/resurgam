@@ -202,6 +202,15 @@ The PC and the Go can look at the Thor's upper screen. The shell does all of it:
 The first time there is one more thing to allow, the sign over other apps, and one to answer, the sound of the apps (Android calls it "record audio"; the microphone is never opened). The shell leads there by itself.
 A look from outside while the app is shut: Termux rings, a touch on its message opens the app and Android's question, and after the yes the app steps back again.
 
+## There is only one Naberius
+While he is on the Go's desktop he isn't here, and the other way round. **In doubt he is here:** he is only away while the PC says so and is there to say it. Without a line, with an older PC, with a device that has gone, he sits in his chair.
+
+    Shell.onHe = h => {...}         // {here: false, at: "go" | "box"}: the chair is empty, the book still open. {here: true, at: ""}: he is back. Shell.he() is now
+    Shell.come()                    // calls him back: a touch on the empty chair, or anything that needs him (a letter to burn). He's here at once, nobody waits for the network
+    Shell.onTear = t => {...}       // {id, from: "thor", to: "go", at}: a letter is on its way. At the moment `at` (Shell.clock()) the air tears open on BOTH devices: here the bat flies in, over there the same one comes out. Or the other way round, when `to` is "thor"
+
+Opening the app calls him here, leaving it lets him go; the shell does that. `at` lies a little ahead when all is well, or up to 1.5 seconds back: then begin at once.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it

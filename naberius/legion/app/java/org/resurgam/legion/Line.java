@@ -146,6 +146,11 @@ final class Line {
         return host;
     }
 
+    /** How far the PC's clock is ahead, as far as it had to be known. */
+    synchronized long skew() {
+        return skew;
+    }
+
     synchronized int port() {
         return port;
     }
