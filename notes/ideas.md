@@ -136,3 +136,15 @@ Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did 
 | - | - |
 | 3 Steady beat | On `main` since `c4d9c7b` (`nab-steady`). Tried in Hollow Knight held at 37 frames: an even 30, free again after "stop" and after a hard kill. **Not tested:** 120 Hz (the TV, with the owner in front of it), voice, a heavy game, changing the screen while it holds. Held frames wait longer (100 ms instead of 47 at 30), see `findings.md` |
 | 4 PyroWave for Steam Remote Play | Not measured. The PC wants the Go approved with a code first, which the owner types in there. The setting is `enable_video_pyrowave` (field 35) in `SetStreamingClientConfig` |
+
+## Workbench: for later, don't start (2026-12-28)
+
+- **Hear me from across the room.** The Go sits in the dock at the TV, the owner lies in bed with the controllers and doesn't want to shout. Wanted: he notices by himself whether they are near or far and listens harder when they are far.
+  - How it is now (`voice.cpp`): he already goes by the room's own noise, but anything under a fixed loudness never counts (`.008`), and the recording goes to the speech program as quiet as it is. The microphone's own gain is at 100 percent.
+  - Ideas, all guesses until measured: drop the fixed floor and make quiet speech louder before it is written down; take the game's own sound out of the microphone (PipeWire's echo cancel), since the TV is probably louder than a voice from the bed; turn the game down while he listens; a second try with the bigger speech model when the first understood nothing.
+  - Measure first, with the owner: the same five sentences from the bed and from the couch, TV on and off.
+  - The phone page of Legion would do it too: the phone is in bed with them.
+
+## Legion (2026-12-28)
+
+The owner's own idea: every Naberius shares one memory, and the PC works for all of them. All six extras liked (fetch, errands, watchdogs, council, make room, get it ready). First draft on the local branch `legion`, nothing on the PC or the Thor yet.

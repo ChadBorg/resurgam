@@ -277,3 +277,20 @@ Tried on the Go in Hollow Knight's menu: "hold on" and back, also after killing 
 - A build that fails after a push isn't tried again by the daily run.
 - An open Moonlight window is enough to refuse "hold on" and "take over", even without a stream.
 - **Not tried live:** "hold on" and "take over" in FPS mode with the real mouse half, leaving FPS mode while cool tune runs, apps opened by voice on the desktop, a microphone that breaks off.
+
+## Dead tiles, and a fine comb (2026-12-28)
+
+What they saw: "Mother Box" and the five PC games in the Steam library did nothing. Cause, proven: the entries started a trial copy in the home folder that was removed after the move into the image. Put right through Steam, and `nab-play --mend` does it by itself from now on, also after an old save is put back.
+
+Then two agents searched (the Go as it is; every promise to its end) and one repaired: 32 findings, 28 fixed on `main` (`7657e24`..`c8df88f`). The ones that mattered most:
+- "Connect to the mother box" failed whenever the PC slept or the Go was away from home: looking up the PC's name took longer than he waited.
+- Brightness did nothing in Game Mode.
+- A setup that broke off, or signing out of Claude, left no way back in.
+- No internet: three minutes of nothing.
+- "Take over" with both controllers off gave a wrong reason.
+- FPS mode looked at the charger and the desktop only once.
+- Two-player mode ended with the wrong controller (`0732173`).
+
+Still open: Steam's switch for Wi-Fi power saving fails (cause only visible as root); taking over with both controllers off; calling him in two-player mode. Not tried on the real Go: brightness, a sleeping PC, FPS mode with the charger pulled, "hold on" with a Bluetooth controller.
+
+Steam talks to him only while its debugging port is open, which Decky's installer switches on. It is open to every program on the device, so `nab-setup` asks for it.
