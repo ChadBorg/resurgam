@@ -7,6 +7,7 @@ import {Life, GROWN} from "./room-life.js"
 import {born} from "./birth.js"
 import * as E from "./errand.js"
 import {about} from "./about.js"
+import {Ear} from "./heard.js"
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300, READS = [70, 160]          // seconds without anybody doing anything until he falls asleep, and how long he reads before he gets up
 export class Cave {
   constructor(root) {
@@ -20,7 +21,7 @@ export class Cave {
   async start(now) {
     let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     let fresh = true; try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
-    const l = this.life = new Life(seed, {born: busy || !fresh}); l.onSound = n => this.sound(n); l.onFeel = n => Shell.feel?.(n); this.wire()
+    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); this.wire()
     if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
@@ -34,7 +35,7 @@ export class Cave {
   goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
-    const l = this.life; l.step(); if (this.hurry && this.jobs.size) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes) { this.until ||= Shell.clock() + 1000 * l.between(...READS); if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (Shell.clock() > this.until && this.heat < 2 && !this.low) this.roams() }
+    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes) { this.until ||= Shell.clock() + 1000 * l.between(...READS); if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (Shell.clock() > this.until && this.heat < 2 && !this.low) this.roams() }
     const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
   }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
@@ -72,5 +73,4 @@ export class Cave {
     const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep; this.wakes(); if (slept || this.busy) return
     const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else l.poked(x, y)
   }
-  sound(name) { this.heard?.(name) }
 }

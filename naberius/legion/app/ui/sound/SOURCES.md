@@ -1,0 +1,7 @@
+# The cave's sounds
+Made by our own code out of noise and four recordings that belong to everybody, from Wikimedia Commons:
+- "Dry grass burning in open fireplace.ogg", public domain: the crackle in `fire` and `burns`
+- "Looking up a word in the dictionary.ogg", public domain: `page1` to `page3`, `paper`
+- "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `staff*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, a little of `slam`
+
+Which one belongs to what he does, how loud and from which side: `../heard.js`. One channel, 22050 Hz, 16 bit; nothing above 6 kHz worth the name, no pure tones, no hard beginnings.

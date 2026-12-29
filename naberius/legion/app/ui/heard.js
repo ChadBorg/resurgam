@@ -9,3 +9,22 @@ export const HOW = {
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .17, -.55, .97], ["fire", .15, .55, 1.04], ["room", .1, 0, 1]], BURNS = ["burns", .2, .35, 1]
 export const FILES = [...new Set([...Object.values(HOW).flatMap(h => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+// The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
+export class Ear {
+  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {} }
+  async start() { try { const r = await Shell.sounds?.(FILES); this.ready = !!r?.ok } catch { this.ready = false } if (this.ready && !this.life.asleep) this.fills() }
+  fills() { if (!this.ready || this.loops.length) return; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
+  empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
+  cools(fade = 700) { if (this.burning != null) Shell.hush(this.burning, fade); this.burning = null }
+  says(name, more = 1, side) {
+    const how = HOW[name]; if (!this.ready || !how) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
+    Shell.sound(of[i], {volume: v * more, pan: side ?? pan, rate: 1 + wander * (this.rand() * 2 - 1)})
+    if (name === "lit" && this.burning == null) { const [n, volume, p, rate] = BURNS; this.burning = Shell.sound(n, {volume, pan: p, rate, loop: true, fade: 900}) }
+  }
+  // Once in every moment of the cave (24 a second)
+  moment() {
+    if (!this.ready) return; const l = this.life; if (l.asleep) { if (this.loops.length) this.empties(); return } if (!this.loops.length) this.fills()
+    if (this.burning != null && !(l.s.fire > 0)) { if (++this.out > 12) this.cools() } else this.out = 0
+    const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (--this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
+  }
+}
