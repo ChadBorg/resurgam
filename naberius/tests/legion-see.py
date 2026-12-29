@@ -97,6 +97,13 @@ def lists():
     # Looking for something
     put(f"{H}/Pictures/2024/Holiday Rome 2024.JPG", "x"); put(f"{H}/Pictures/2024/holiday.txt", "x"); put(f"{w.at}/thor/card/Holiday 2024/x", "x")
     want("both words, in any order", [h["at"] for r in look.find("go:/", "2024 holiday") for h in r["hits"]], ["go:/Pictures/2024/Holiday Rome 2024.JPG"])
+    names = lambda words, at="go:/": sorted(h["name"] for r in look.find(at, words) for h in r["hits"])
+    for n in ("Star/clip 1.mp4", "Star/clip 12.mp4", "Star/clip 1.mp4.txt", "Star/a[1] b.mp4", "Star/really?.txt"): put(f"{H}/{n}", "x")
+    want("with a star, as Windows does it", (names("*.mp4", "go:/Star"), names("clip *.mp4", "go:/Star"), names("clip?1.*", "go:/Star"), names("a[1]*", "go:/Star"), names("*.MP4 12", "go:/Star")), (["a[1] b.mp4", "clip 1.mp4", "clip 12.mp4"], ["clip 1.mp4", "clip 12.mp4"], ["clip 1.mp4", "clip 1.mp4.txt"], ["a[1] b.mp4"], ["clip 12.mp4"]))
+    try: look.copy(["go:/Star/really?.txt"] * 101, "box:"); more = "copied"
+    except L.No as n: more = n.words
+    want("too many at once, said as it is", more, "That's more than 100 things in one go. Send them in parts.")
+    want("a question mark that is one", names("really?", "go:/Star"), ["really?.txt"])
     want("on the card, too", [h["at"] for r in look.find("thor:/", "holiday") for h in r["hits"]], ["thor:/+CARD/Holiday 2024"])
     r = list(look.find("go:/Many", "part")); want("a thousand and no more", (sum(len(x["hits"]) for x in r), r[-1].get("cut"), len({h["at"] for x in r for h in x["hits"]})), (1000, True, 1000))
     put(f"{H}/Wish/old.mp4", "x" * 500, 1_000_000); put(f"{H}/Wish/new.mp4", "x" * 500, 2_000_000); put(f"{H}/Wish/big new.mp4", "x" * 5000, 2_000_000); put(f"{H}/Wish/new.txt", "x" * 500, 2_000_000); hits = lambda words, **wish: sorted(h["name"] for r in look.find("go:/Wish", words, wish) for h in r["hits"])

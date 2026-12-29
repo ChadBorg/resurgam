@@ -638,6 +638,13 @@ def sort_key(name):
     return [int(p) if n % 2 else p for n, p in enumerate(re.split(r"([0-9]{1,18})", name.casefold()))]
 
 
+def named(words):
+    """Whether a name has all these words in it. A word with * or ? in it may also be a pattern for the whole name, as on Windows: *.mp4"""
+    like = lambda w: re.compile(fnmatch.translate(w.replace("[", "[[]"))).match if "*" in w or "?" in w else lambda name: None
+    all_, whole = [(w, like(w)) for w in words], like(" ".join(words))
+    return lambda name: whole(name) is not None or all(w in name or p(name) is not None for w, p in all_)
+
+
 def spelled_out(path):
     """Windows knows long names by a short one, too: PASSWO~1.TXT is passwords.txt."""
     if WINDOWS and "~" in path:
@@ -993,7 +1000,7 @@ class Eyes:
 
     def walk(self, real, parts, words, fits=lambda i: True):
         """Goes through everything below, the near ones first. Links aren't followed: they can go in circles."""
-        todo = collections.deque([(real, parts)])
+        todo, fit = collections.deque([(real, parts)]), named(words)
         if not parts:
             todo += [(p, ["+" + n]) for n, (p, _) in self.disks().items() if not p.startswith(real + os.sep)]
         while todo:
@@ -1005,7 +1012,7 @@ class Eyes:
                 continue
             for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
                 low = unicodedata.normalize("NFC", name).casefold()
-                hit = {"at": join(at, name), **self.entry(name, folder, e)} if all(w in low for w in words) else None
+                hit = {"at": join(at, name), **self.entry(name, folder, e)} if fit(low) else None
                 yield hit if hit and fits(hit) else None, at
                 if folder and not e.is_symlink() and len(parts) < 60 and not (WINDOWS and e.stat(follow_symlinks=False).st_reparse_tag == 0xA0000003):
                     todo.append((os.path.join(real, name), [*parts, name]))
@@ -1222,8 +1229,9 @@ class Book:
         head, way_, kind = q.get("head") or "", q.get("way") or "", q.get("kind") or ""
         with self.lock:
             rows = list(self.all.values())
+        has = named(words)
         fit = [e for e in rows if (not head or head in ((e["to"],) if way_ == "to" else (e["from"],) if way_ == "from" else (e["from"], e["to"]))) and (not kind or e["kind"] == kind)
-               and (not words or all(w in unicodedata.normalize("NFC", e["name"]).casefold() for w in words))]
+               and (not words or has(unicodedata.normalize("NFC", e["name"]).casefold()))]
         page = [e for e in reversed(fit) if e["n"] < before][:most]
         since = min((e["time"] for e in rows[:50]), default=0)
         return {"entries": [self.told(e) for e in page], "total": len(fit), "since": since, "more": bool(page) and page[-1]["n"] > fit[0]["n"], "late": 0, "says": self.says(rows, since)}
@@ -2254,8 +2262,10 @@ class Desk:
     def copy(self, who, body):
         """Begins copies. The device they go to does the work."""
         what, to, by = body.get("from"), body.get("to"), body.get("by") if body.get("by") in Book.WAYS else "app" if who == "app" else "terminal"
-        if not isinstance(what, list) or not 0 < len(what) <= 100 or not all(isinstance(w, str) for w in what):
+        if not isinstance(what, list) or not what or not all(isinstance(w, str) for w in what):
             raise No(400, "place", "What should I copy?")
+        if len(what) > 100:
+            raise No(400, "place", "That's more than 100 things in one go. Send them in parts.")
         goal, parts = split(to)
         if goal == "store" or goal == "app" and who != "app":
             raise No(400, "place", "That isn't a place I know.")

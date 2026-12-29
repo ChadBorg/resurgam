@@ -260,7 +260,7 @@ class Wish:
         self.told.append((3, "on the " + " or ".join(CALLED[h] for h in ORDER if h in self.heads)))
 
     def size(self, over, n, unit):
-        n = int((1 if n[0] == "a" else float(n.replace(",", "."))) * 1000 ** (1 + "kmgt".index(unit)))
+        n = min(10 ** 15 - 1, int((1 if n[0] == "a" else float(n.replace(",", "."))) * 1000 ** (1 + "kmgt".index(unit))))        # more than that no device takes, and none has
         self.least, self.most = (n, None) if over else (None, n)
         self.told.append((2, f"{'over' if over else 'under'} {big(n).replace('.0 ', ' ')}"))
 
@@ -1958,6 +1958,12 @@ def shown(item):
     return safe(item.get("show") or item.get("name") or "?")
 
 
+def renamed(j):
+    """What a copy is called where it lies, if that isn't what it was called here: the name was taken, or can't be used there."""
+    new = above(j.get("at") or "")[1]
+    return f", as {safe(new)}" if new and unicodedata.normalize("NFC", new) != unicodedata.normalize("NFC", j.get("name") or new) else ""
+
+
 def is_folder(item):
     return item.get("kind") in ("folder", "disk")
 
@@ -2211,7 +2217,7 @@ class Work:
             if self.view == "home":
                 self.go(self.news, self.told_news)
             if j["state"] == "done":
-                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now. " + (safe(j["words"]) if j.get("words") else f"The original is still on the {CALLED.get(split(j['from'])[0], 'other device')}."), COLD, 8)
+                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now{renamed(j)}. " + (safe(j["words"]) if j.get("words") else f"The original is still on the {CALLED.get(split(j['from'])[0], 'other device')}."), COLD, 8)
             elif j["state"] == "failed":
                 self.say(f"{name}: {safe(j.get('words') or 'the copy broke off.')} J, then G tries it again.", RED, 12)
             else:
@@ -4705,7 +4711,7 @@ def do_copy(look, froms, to, line=None):
         last = ""
         lies = j.get("at") or to
         if j["state"] == "done":
-            tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now." + (f" {safe(j['words'])}" if j.get("words") else ""))
+            tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now{renamed(j)}." + (f" {safe(j['words'])}" if j.get("words") else ""))
         else:
             tell(f"{shown(j)}: {safe(j.get('words') or 'stopped.')}")
         return j["state"] != "done"
