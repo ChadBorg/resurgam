@@ -396,6 +396,7 @@ def claude_sees_nothing():
         L.by_claude = was
     # another device is on the Go's screen: Naberius gets no picture of it, and keeps his hands off
     at = f"{top}/his"; os.makedirs(at); put(f"{at}/spectacle", f"#!/bin/sh\ntouch {at}/taken\n"); os.chmod(f"{at}/spectacle", 0o700); shutil.copy("/usr/bin/sleep", f"{at}/legion-glass")
+    put(f"{at}/pgrep", f"#!/bin/sh\nexec /usr/bin/pgrep -P {os.getpid()} \"$@\"\n"); os.chmod(f"{at}/pgrep", 0o700)      # only what was started here: a real one, or that of a second run beside this, is none of its business
     look = lambda: subprocess.run(["bash", os.path.join(here, "../tools/nab"), "look"], capture_output=True, text=True, env={**os.environ, "PATH": f"{at}:/usr/bin:/bin", "XDG_RUNTIME_DIR": at})
     streams = "import importlib.machinery as m, importlib.util as u, sys; l = m.SourceFileLoader('spirit', sys.argv[1]); s = u.module_from_spec(u.spec_from_loader('spirit', l)); l.exec_module(s); print(s.streams())"
     p = subprocess.Popen([f"{at}/legion-glass", "30"]); time.sleep(.2); r = look()
