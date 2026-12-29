@@ -111,6 +111,16 @@ public final class Sun {
         Check.want("what it came to: " + Check.sums(), Check.sums().size() == 2 && Check.sums().get(0).matches(".*PC seen here.*Got: \\w+ 1280x720\\. [1-9]\\d+ came, \\d{1,2} lost, [1-9]\\d+ shown.*Ended: another quality\\."));
     }
 
+    /** So many bytes of film come in 2 s, once it has settled. */
+    private static int much() throws InterruptedException {
+        Thread.sleep(1000);
+        ByteArrayOutputStream film = new ByteArrayOutputStream();
+        Check.fake.glass.film = film;
+        Thread.sleep(2000);
+        Check.fake.glass.film = null;
+        return film.size();
+    }
+
     private static boolean busy() {
         try {
             return !run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("SERVER_FREE");
@@ -129,6 +139,24 @@ public final class Sun {
             Check.top.tell("unsee");
             is("none", 3);
         }
+        int far = Sight.LONG;
+        Check.top.ask("sight", "quality", "even");
+        Sight.LONG = -1;                                // as if the PC were at the other end of the world
+        Check.top.ask("see", "head", "box");
+        Check.want("a long way to the PC: less, and it says so: " + now().optString("note"), is("on", 10) && now().optString("quality").equals("quick") && now().optString("note").startsWith("The way to your PC is long"));
+        int less = much();
+        Check.top.tell("unsee");
+        is("none", 3);
+        Check.want("60 a second and 3.6 Mbit/s", Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("60 a second, 3.6 Mbit/s"), 3));
+        Check.fake.keep("lan", "127.0.0.77");
+        Check.top.ask("see", "head", "box");
+        Check.want("the same slow answers in the PC's own Wi-Fi: it isn't far, it has only just woken up", is("on", 10) && !now().optString("quality").equals("quick") && now().optString("note").isEmpty());
+        int all = much();
+        Check.want("and it really is less: " + less / 1000 + " KB in 2 s instead of " + all / 1000 + " of the same film", less > 50000 && less < all / 2);
+        Check.top.tell("unsee");
+        is("none", 3);
+        Check.fake.keep("lan", "");
+        Sight.LONG = far;
         Check.top.ask("see", "head", "box");
         is("on", 10);
         Check.top.clear();

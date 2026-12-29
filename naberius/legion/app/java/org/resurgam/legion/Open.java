@@ -59,6 +59,10 @@ public final class Open extends Service implements DisplayManager.DisplayListene
             if (o != null) o.work(() -> o.go(can, kbps));
         }
 
+        @Override public boolean costs() {
+            return Cost.metered(droid.app);
+        }
+
         private Film film() {
             Open o = open;
             return o == null ? null : o.film;

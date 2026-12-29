@@ -151,10 +151,12 @@ final class Shown {
                 Ray r = Ray.call(host, port, id, key, by.equals("box") ? "/sight/line?id=" + id : "", halt);
                 ray = r;
                 why = "broken";
-                tell("on", "Seen on " + your(by) + ".");
+                boolean costs = !home.kept("sparing").equals("off") && scene.costs();
+                tell("on", "Seen on " + your(by) + (costs ? ". This line costs data, so the picture uses less." : "."));
                 hands.execute(this::clock);
                 synchronized (this) {
                     going = true;
+                    if (costs) quality = "quick";       // until the other one wishes for something else
                     rate = most = kbps();
                 }
                 tally.asked(can.optInt("w", 1920), can.optInt("h", 1080), can.optInt("fps", 60), rate);

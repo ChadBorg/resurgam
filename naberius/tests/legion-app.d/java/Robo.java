@@ -973,6 +973,25 @@ public class Robo {
         c.destroy();
     }
 
+    /** A line that costs data is known as one, also below a tunnel that knows nothing of it. */
+    @Test public void whatCosts() throws Exception {
+        android.net.ConnectivityManager m = app.getSystemService(android.net.ConnectivityManager.class);
+        org.robolectric.shadows.ShadowConnectivityManager all = shadowOf(m);
+        all.clearAllNetworks();
+        want("no line, no cost", !Cost.metered(app));
+        for (int i = 0; i < 3; i++) {
+            android.net.Network net = org.robolectric.shadows.ShadowNetwork.newInstance(50 + i);
+            android.net.NetworkCapabilities can = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();
+            shadowOf(can).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            if (i == 1) shadowOf(can).addTransportType(android.net.NetworkCapabilities.TRANSPORT_VPN);
+            if (i == 2) shadowOf(can).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            all.clearAllNetworks();
+            all.addNetwork(net, org.robolectric.shadows.ShadowNetworkInfo.newInstance(android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true, android.net.NetworkInfo.State.CONNECTED));
+            all.setNetworkCapabilities(net, can);
+            want(new String[] {"a phone's hotspot costs", "a tunnel alone says nothing", "the line at home costs nothing"}[i], Cost.metered(app), i == 0);
+        }
+    }
+
     /** What is pressed over there, as gestures of Android's. */
     @Test public void pressedFromAfar() throws Exception {
         org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();

@@ -120,6 +120,10 @@ final class Eye implements Lens, SurfaceHolder.Callback {
         return Text.object("codecs", codecs, "w", w, "h", h, "fps", fps);
     }
 
+    @Override public boolean costs() {
+        return Cost.metered(droid.app);
+    }
+
     // ---------------------------------------------------------------- pictures
 
     @Override public void open(String codec, int w, int h, int fps, int turn) {

@@ -3,6 +3,8 @@
 
     <!-- To the PC, inside Tailscale. Nothing else is ever called: Line.java -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether this line costs the owner's data: then a screen begins with less (Cost.java). Android asks nobody for this one -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Copies go on when the screen is off: a service that can be seen, its notification, and no sleep meanwhile -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
