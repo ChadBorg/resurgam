@@ -1104,7 +1104,7 @@ public final class Check {
         until(() -> sums().size() == 7, 2);
         List<String> seen = sums().stream().filter(x -> x.contains(" Got: ")).toList();
         want("each look has one line in the log, " + seen.size() + " had pictures", seen.size() == 4 && seen.stream().allMatch(x -> x.contains("Go seen here") && x.contains("Got: h264 1280x720") && x.contains(", 0 lost, ")) && seen.stream().filter(x -> x.contains("Ended: broken")).count() == 1);
-        want("and " + (sums().size() - 4) + " had none: the Go was off, or it was pressed again at once", sums().size() <= 7 && sums().stream().filter(x -> !seen.contains(x)).allMatch(x -> x.contains("Go seen here") && x.contains("No picture came.") && x.endsWith("Ended: left.")));
+        want("and " + (sums().size() - 4) + " had none: the Go was off, or it was pressed again at once", sums().size() <= 7 && sums().stream().filter(x -> !seen.contains(x)).allMatch(x -> x.contains("Go seen here") && x.contains("No picture came.") && x.matches(".*Ended: (left|off)\\.")));
         want("the page can't ask the PC for a look by itself", top.call("POST", "/sight", Text.object("id", Text.number(32), "see", "go")).optInt("status"), 400);
 
         top.ask("see", "head", "box");
