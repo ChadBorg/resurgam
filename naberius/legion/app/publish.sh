@@ -6,7 +6,7 @@
 #   LEGION_KEY     where the signing key lies, as in build.sh. The same key signs the app and the list
 #   LEGION_PARTS   as in build.sh
 #   OUT            where the app is left for a look or for putting it on by hand (default: here)
-#   REMOTE         instead of origin, for trying this
+#   REMOTE         instead of origin, for trying this. Then with a key of its own, since the last number is kept beside the key
 set -euo pipefail
 push=; [ "${1:-}" != --push ] || { push=1; shift; }
 [ $# -ge 1 ] && [ $# -le 3 ] || { sed -n '2,4p' "$0" >&2; exit 1; }
