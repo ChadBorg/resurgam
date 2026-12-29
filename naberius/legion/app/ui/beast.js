@@ -25,7 +25,8 @@ export const CLAW = {
 CLAW.F = [LEG.end[0][0], LEG.end[0][1], ...LEG.end[0].slice(2)]
 
 // o: a pose. seeps: the light in the cracks of the crystal. m: which way its head looks, -1 to the left. t: something that runs, for what trembles
-export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, lit = 0, beat = 0} = {}) {
+// behind: pieces of the tail, [from, to] of its whole length, that lie behind his hand: part "tail" draws just those, part "all" everything else
+export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, lit = 0, beat = 0, behind = [], part: which = "all"} = {}) {
   const s = new Sheet(210, 200, 105, 175), C = course(o.way), palm = C(1)[0], W = o.wing, shown = (x, y, mat, lift = 0, nx = 0, ny = 0) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, mat, nx, ny, lift), red = [M.eye, v => v]
   const long = o.way.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - o.way[i - 1][0], p[1] - o.way[i - 1][1]) : 0), 0), crown = (at = [0, 0], deg = 0, big = 1) => { const a = o.tilt * R, c = Math.cos(a), n = Math.sin(a); s.turn(0, 0, o.tilt + deg, o.size * big, palm[0] + (at[0] * c - at[1] * n) * o.size, palm[1] + (at[0] * n + at[1] * c) * o.size) }
   // ---- the crown, measured from the middle of the palm
@@ -52,19 +53,21 @@ export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, l
       for (const [j, q] of w.skin.entries()) s.line([q[0], mids[j], tips[j]], rag > .7 ? 1 : [1.8, 1.4, 1], M.batArm, {lift: mix(.6, -.6, rag)})
     }, M.batRim, mix(-.4, -1.4, rag))
   }
-  finger(B, 3, .4 * W); web(L); web(Q); s.straight()
+  if (which === "all") { finger(B, 3, .4 * W); web(L); web(Q) } s.straight()
   // ---- the wood, or the spine. Where it splits one sees how it glows inside; then each piece is a vertebra with a thorn, and the last one is the iron
   const step = .5 / Math.max(long, 1), piece = mix(12, 5.6, part(o.bone, 0, .8)), spine = () => {
     for (let k = o.iron * 2 / TOP; k <= 1.0001; k += step) {
+      if (behind.some(([a, b]) => k > a && k < b) !== (which === "tail")) continue
       const u = k * TOP, [w0, w1] = wood(-u), [[cx, cy], [vx, vy]] = C(k), nx = -vy, ny = vx, far = (1 - k) * long, seg = far / piece, i = Math.floor(seg), f = seg - i, slim = mix(1, .45 + .75 * k, o.bone) * o.thick
       const gap = o.crack > 0 && (o.bone < .3 ? Math.abs(f - .5 - .22 * (grain(i, 5) - .5)) * piece < 1.3 * o.crack * (.5 + grain(i, 6)) : f > 1 - .34 * o.crack), half = Math.max(.6, w1 / 2 * slim * mix(1, gap ? .5 : .8 + .55 * Math.sin(Math.PI * Math.min(1, f / .72)), o.bone))
       for (let a = -half; a <= half; a += .5) { const x = cx + nx * (a + w0 * (1 - o.bone * .7)), y = cy + ny * (a + w0 * (1 - o.bone * .7)), edge = a < -half + 1.1
         if (gap) shown(x, y, M.eye, Math.abs(a) < half * .5 ? .6 : -1.6 + .5 * beat); else if (o.bone > .45) shown(x, y, M.claw, (a < -half * .2 ? .6 : -1.4) - 1.2 * (1 - k) + (f < .2 ? .7 : 0), a / half * .8, 0); else shown(x, y, M.pelt, edge ? 2.2 : grain(Math.floor(w0 + a) >> 1, Math.floor(-u) >> 2) > .8 ? -1.4 : 0, a / half * .8, 0) }
     }
-    if (o.bone > .3) for (let i = 1; i * piece < long - 6; i++) { const k = 1 - (i + .4) * piece / long; if (k < .06) break; const [[x, y], [vx, vy]] = C(k), h = (3.4 * (.4 + .6 * k)) * part(o.bone, .3, 1); s.line([[x, y], [x - vy * h * face - vx * h * .7, y + vx * h * face - vy * h * .7]], [1.6, .8], M.claw, {lift: .2 - (1 - k)}) }
+    if (o.bone > .3) for (let i = 1; i * piece < long - 6; i++) { const k = 1 - (i + .4) * piece / long; if (k < .06) break; if (behind.some(([a, b]) => k > a && k < b) !== (which === "tail")) continue; const [[x, y], [vx, vy]] = C(k), h = (3.4 * (.4 + .6 * k)) * part(o.bone, .3, 1); s.line([[x, y], [x - vy * h * face - vx * h * .7, y + vx * h * face - vy * h * .7]], [1.6, .8], M.claw, {lift: .2 - (1 - k)}) }
   }
   const on = (u, a) => { const [[x, y], [vx, vy]] = C(u / TOP); return [x - vy * a, y + vx * a] }, twig = (p, big) => { for (let i = 1; i < p.length; i++) for (let k = 0; k <= 1; k += .08) { const [x, y] = two(p[i - 1], p[i], k), w = (1.1 - .35 * (i - 1 + k)) * big; for (let a = -w; a <= w; a += .5) shown(...on(-y, x + a), M.pelt, .6) } }
   s.group(() => { spine(); const big = 1 - part(o.bone, 0, .4); if (big > .2) for (const [y, , p] of TWIGS) twig([[wood(y)[0], y], ...p], big) }, M.rim, .2 * o.bone)
+  if (which === "tail") return s
   { const [[x, y], v] = C(0), n = [-v[1], v[0]], q = (a, b) => [x + n[0] * a + v[0] * b, y + n[1] * a + v[1] * b], g = mix(1, 1.35, o.bone); s.group(() => s.poly([q(-2 * g, 3), q(2 * g, 3), q(.6, -5 * g), q(-.6, -5 * g)], M.iron, {puff: 1.6, lift: .6 + .8 * o.bone}), M.dark) }
   const tie = 1 - part(o.bone + o.crack, .1, .9); if (tie > 0) { const at = (u, a) => { const [[x, y], [vx, vy]] = C(u / TOP); return [x - vy * (a + wood(-u)[0]), y + vx * (a + wood(-u)[0])] }          // the sinews where he holds it: they snap first
     for (const [x, k] of [[-1.8, .9], [1.6, 1], [.2, .8]]) for (let y = 94; y > 94 - 24 * k * tie; y -= .5) shown(...at(y, x * (1 - .3 * (94 - y) / 24) + .8 * Math.sin(-y * .3 + x)), M.coat, x < 0 ? 1 : -.4)
@@ -89,7 +92,7 @@ export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, l
   if (q < .3) visage(s, 1 - q, {mouth: o.jaw, blink: o.lid, nick: 0, wide: .6 * (1 - o.lid), beat, red}); else skull(s, face, {jaw: o.jaw, ear: o.ear, lid: o.lid, q: part(q, .3, .8)})
   // the crystal, and the ribs that hold it
   crown(o.heart); { const [x, y] = s.map([0, 0]), k = crystal({size: o.gem * o.size, turn, lit, s0: seeps[0], s1: seeps[1], s2: seeps[2], s3: seeps[3], s4: seeps[4]}); s.straight(); s.more = {heart: [x - s.ox, y - s.oy], palm, tail: C(0)[0]}; crown(); if (o.ribs < .05) { finger(F, 3); s.straight(); s.lay(k, Math.round(x - s.ox), Math.round(y - s.oy)) } else { finger(F, 3, .4 * W); s.straight(); s.lay(k, Math.round(x - s.ox), Math.round(y - s.oy)) } }
-  if (o.ribs > .05) { crown(); const r = o.ribs; for (const d of [-1, 1]) for (const [j, [y, l]] of [[-4, 8], [.4, 7.6], [4.8, 6]].entries()) { const reach = part(r, .1 * j, .7 + .1 * j); s.line([[d * l, y - 1.4], [d * (l - .4), y + .8], [d * mix(l, 1.8, reach), y + 2.6]], [2, 1.8, 1.2], M.claw, {lift: 1.6 - .5 * j}) } }
+  if (o.ribs > .05) { crown(); const r = o.ribs; for (const d of [-1, 1]) for (const [j, [y, l]] of [[-4, 8.6], [.4, 8], [4.8, 6.4]].entries()) { const reach = part(r, .1 * j, .7 + .1 * j); s.line([[d * l, y - 2], [d * (l - .2), y + .6], [d * mix(l, 5, reach), y + 2.6], [d * mix(l, 1.4, reach), y + 2.2]], [2, 2, 1.8, 1.2], M.claw, {lift: 1.6 - .5 * j}) } }
   s.straight(); return s
 }
 // Its head from the side: a long skull with horns that were twigs, drawn as if it looked to the left. 0,0 is where the neck begins
@@ -109,6 +112,19 @@ function skull(s, face, {jaw, ear, lid, q}) {
   for (const [x, l] of [[-14, 3.6], [-11, 2.4], [-8.2, 2]]) s.line(low([[x, 2.4], [x - .2, 2.4 - l]]), [1.6, 1], M.bone, {lift: 2})
   if (lid < .5) { s.poly(f([[-7.6, -2.8], [-6, -5], [-1.6, -5.4], [-2.4, -2.6], [-5, -2]]), M.dark, {flat: true}); s.poly(f([[-6.8, -3.2], [-2.4, -4.8], [-2.6, -3], [-5, -2.4]]), M.eye, {flat: true, lift: 1.6}); s.dot(...f([[-5.4, -4.2]])[0], M.eye, 3) } else s.line(f([[-7, -3], [-3, -4]]), 1.2, M.eye, {lift: -1})
 }
+// What is left of it on his finger: the tail wound round it, hard and tight, two wings as the claws that hold the stone. 0,0 is the middle of the finger. deg: how the finger leans
+export function ring({deg = 0, seeps = [0, 0, 0, 0, 0], turn = 0, lit = 0, size = 1, wide = 6} = {}) {
+  const s = new Sheet(44, 44, 22, 22), w = wide / 2 + .8; s.turn(0, 0, deg, 1)
+  s.group(() => { for (const [i, y] of [-2, 1.4].entries()) s.line([[-w, y - 1], [-w * .4, y + .2], [w * .4, y + .2], [w, y - 1]], 1.8, M.claw, {lift: 1 - i * .8, tone: x => (Math.floor(x + 20) % 3 ? 0 : -1.6)}) }, M.dark, 0)
+  const [x, y] = s.map([0, -.6]), k = crystal({size: .58 * size, turn, lit, s0: seeps[0], s1: seeps[1], s2: seeps[2], s3: seeps[3], s4: seeps[4]}); s.straight(); s.lay(k, Math.round(x - s.ox), Math.round(y - s.oy)); s.more = {heart: [x - s.ox, y - s.oy]}; s.turn(0, 0, deg, 1)
+  for (const d of [-1, 1]) { s.line([[d * (w - .4), 1.6], [d * (w + .8), -1.4], [d * (w - .2), -4], [d * 1.6, -5]], [1.6, 1.4, 1, .6], M.claw, {lift: 1.4}); s.line([[d * (w - .8), 1.8], [d * 2, 3.4]], [1.4, .8], M.claw, {lift: .4}) }
+  s.straight(); return s
+}
+// The blow of his fist reaches the floor without him: a red thread jumps from the stone on his finger to the ground. from there down, long: how far, k: 0 to 1 how much of it is still there
+export function lash({long = 50, k = 1, n = 0} = {}) {
+  const s = new Sheet(40, 90, 20, 4), p = Array.from({length: 8}, (_, i) => [i && i < 7 ? 9 * (grain(i, n + 3) - .5) : 0, long * i / 7]); s.line(p, k > .6 ? 2.4 : 1.2, M.eye, {lift: k > .6 ? 1 : -1}); if (k > .6) s.line(p, 1, M.eye, {lift: 4})
+  for (const [i, d] of [[2, -1], [4, 1], [5, -1]]) s.line([p[i], [p[i][0] + d * 5, p[i][1] + 4], [p[i][0] + d * 8, p[i][1] + 11]], [1.2, .7], M.eye, {lift: -1 + k}); return s
+}
 // ---- the poses on the way. Everything they don't name is as in the claw
 const pose = o => ({...CLAW, ...o})
 export const KEY = {
@@ -117,6 +133,14 @@ export const KEY = {
   writhes: pose({way: [[-13, -4], [-4, -11], [9, -21], [14, -36], [8, -51], [2, -66], [-5, -78], [-6, -91], [1, -103]], crack: 1, bone: .2, tilt: 12, raw: .5, L: {arm: [[12, 13], [48, 12]], nail: [[66, 10], [84, 8], [112, 6]], skin: END[0].skin}, Q: {arm: [[4, 12], [34, 11]], nail: [[60, 8], [84, 7], [118, 5]], skin: END[1].skin}, web: .12, heart: [-1, -20], lid: 0, jaw: .9, big: .95, blow: 40}),
   // it tears itself out: the fingers have become arms with skin between them, the head comes out to the side on its neck, the crystal falls into the hole it leaves
   tears: pose({way: [[-40, -34], [-32, -22], [-18, -20], [-6, -29], [0, -44], [3, -60], [2, -76], [-1, -92], [2, -106]], crack: 1, bone: .75, tilt: 6, raw: 1, wing: .7, web: .55, L: {arm: [[38, 16], [64, 17]], nail: [[96, 5], [84, 4], [70, 2]], skin: [[16, 25], [-18, 27], [-52, 24]]}, Q: {arm: [[30, 16], [58, 16]], nail: [[92, 5], [80, 4], [66, 2]], skin: [[12, 24], [-22, 25], [-55, 23]]}, F: [[-40, 7], [-96, 7], [-80, 3], [-70, 2], [-60, 1.6]], B: [[-36, 7], [-90, 7], [-76, 3], [-66, 2], [-56, 1.6]], heart: [0, -9], gem: .82, hole: 1, ribs: .25, head: [-11, -14], nod: 30, big: .95, out: 1, jaw: 1, lid: 0, blow: 70}),
+  // over his hand, measured from his wrist: its feet and its teeth are in it, its wings beat to get further in, and the tail is round the finger already
+  bites: pose({way: [[-11, -31], [-10, -24], [-2, -19], [5, -22], [-1, -27], [-14, -29], [-21, -41], [-15, -55], [-3, -60]], crack: .5, bone: 1, thick: .9, tilt: -8, size: .8, raw: .35, wing: 1, web: 1, L: {arm: [[62, 16], [30, 19]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[24, 29], [-16, 31], [-58, 26]]}, Q: {arm: [[66, 16], [36, 19]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[30, 29], [-10, 31], [-52, 26]]}, F: [[-70, 8], [-100, 9], [-80, 3], [-60, 2], [-40, 1.6]], B: [[-50, 8], [-84, 9], [-70, 3], [-50, 2], [-30, 1.6]], heart: [0, 1], gem: .7, hole: 1, ribs: 1, head: [-13, 9], nod: -62, big: 1, out: 1, jaw: .7, lid: 0, blow: 40, slips: .8}),
+  // it gets smaller and harder: the tail is round the finger, and the wings close about it like a coat
+  winds: pose({way: [[-9, -30], [-6, -27], [1, -26], [4, -24], [-2, -22], [-9, -20], [-7, -17], [2, -18], [-3, -25]], crack: .4, bone: 1, thick: .7, tilt: -10, size: .54, raw: 0, wing: 1, web: 1, L: {arm: [[58, 15], [20, 12]], nail: [[100, 4], [80, 3], [60, 2]], skin: [[-70, 26], [-86, 30], [-104, 28]]}, Q: {arm: [[58, 15], [20, 12]], nail: [[100, 4], [80, 3], [60, 2]], skin: [[-70, 26], [-86, 30], [-104, 28]]}, F: [[-70, 6], [-100, 6], [-80, 3], [-60, 2], [-40, 1.6]], B: [[-70, 6], [-100, 6], [-80, 3], [-60, 2], [-40, 1.6]], heart: [0, 1], gem: .9, hole: 1, ribs: 1, head: [-7, -19], nod: 20, big: 1.05, out: 1, jaw: 1, lid: 0, blow: 0, slips: 0}),
+  // back: it has torn itself off the finger, only the tail still holds on. Measured from the wrist
+  parts: pose({way: [[-9, -20], [-2, -18], [4, -22], [-4, -25], [-13, -26], [-20, -32], [-22, -42], [-18, -53], [-13, -63]], crack: .8, bone: 1, thick: .85, tilt: -22, size: .8, raw: .8, wing: 1, web: 1, L: {arm: [[50, 17], [24, 20]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[16, 30], [-28, 31], [-66, 27]]}, Q: {arm: [[70, 17], [44, 20]], nail: [[90, 4], [70, 3], [40, 2]], skin: [[34, 30], [-10, 31], [-50, 27]]}, F: [[-60, 7], [-104, 7], [-70, 3], [-60, 2], [-50, 1.6]], B: [[-20, 8], [-50, 9], [-40, 3], [-30, 2], [-20, 1.6]], heart: [0, 1], gem: .7, hole: 1, ribs: 1, head: [-9, -19], nod: 30, big: 1, out: 1, jaw: 1, lid: 0, blow: 30, slips: .7}),
+  // the iron is in the stone again, and from there up it is wood already. Measured from the foot, like the claw
+  stands: pose({way: [[0, 0], [.4, -12], [1.4, -25], [4, -37], [6, -49], [3, -61], [-1, -72], [0, -83], [4, -94]], crack: .9, bone: .4, tilt: 9, raw: .9, wing: .45, web: .4, L: {arm: [[40, 14], [70, 15]], nail: [[92, 7], [98, 6], [110, 4]], skin: [[-10, 18], [-40, 20], [-70, 17]]}, Q: {arm: [[30, 14], [58, 14]], nail: [[88, 6], [98, 5], [112, 3]], skin: [[-14, 18], [-44, 19], [-74, 16]]}, F: [[-20, 6], [20, 5], [60, 3], [90, 2], [100, 1.2]], B: [[0, 9], [30, 9], [60, 6], [90, 5], [120, 4]], heart: [-1, -12], gem: .88, hole: .8, ribs: .1, head: [-9, -3], nod: 20, big: .95, out: .8, jaw: 1, lid: 0, blow: 50}),
   // whole
-  flies: pose({way: [[8, -58], [15, -66], [8, -74], [-2, -70], [-1, -62], [9, -64], [14, -78], [9, -92], [2, -104]], crack: .7, bone: 1, tilt: -4, raw: .2, wing: 1, web: 1, L: {arm: [[42, 17], [20, 20]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[6, 30], [-38, 31], [-74, 27]]}, Q: {arm: [[42, 17], [20, 20]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[6, 30], [-38, 31], [-74, 27]]}, F: [[-60, 7], [-104, 7], [-70, 3], [-60, 2], [-50, 1.6]], B: [[-56, 7], [-100, 7], [-66, 3], [-56, 2], [-46, 1.6]], heart: [0, 1], gem: .68, hole: 1, ribs: 1, head: [-9, -20], nod: 14, big: 1, out: 1, jaw: 1, lid: 0, blow: 30})
+  flies: pose({way: [[-9, -72], [-6, -80], [5, -84], [9, -88], [0, -91], [-8, -88], [-14, -98], [-13, -116], [-3, -134]], crack: .7, bone: 1, tilt: -4, raw: .2, wing: 1, web: 1, L: {arm: [[42, 17], [20, 20]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[6, 30], [-38, 31], [-74, 27]]}, Q: {arm: [[42, 17], [20, 20]], nail: [[80, 4], [60, 3], [30, 2]], skin: [[6, 30], [-38, 31], [-74, 27]]}, F: [[-60, 7], [-104, 7], [-70, 3], [-60, 2], [-50, 1.6]], B: [[-56, 7], [-100, 7], [-66, 3], [-56, 2], [-46, 1.6]], heart: [0, 1], gem: .68, hole: 1, ribs: 1, head: [-9, -20], nod: 14, big: 1, out: 1, jaw: 1, lid: 0, blow: 30})
 }

@@ -292,6 +292,21 @@ function grips(s, [x, y]) {
     h.finger([[0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
   }, {up: true})
 }
+// Held up with its back to us, for the thing that comes to sit on it. Three ways to hold it, and everything between: 0 thrown open and stiff, 1 cramped like a talon, 2 a fist
+const PALM = [[-4, 3], [-5, -3], [-9, -9], [-9.4, -15], [-4, -18.4], [3, -19], [8.6, -16.6], [10.4, -11], [8, -5], [4.4, 0], [4, 3]]
+const WAYS = [[[[8, -16], [13, -23], [16, -28.6], [20, -35]], [[2.6, -18], [4.4, -27], [5.4, -33.6], [7, -41]], [[-3.6, -17.4], [-6, -26], [-7.6, -32], [-9.4, -39]], [[-8, -14], [-13, -20.6], [-16.4, -25], [-21, -30]], [[7, -7], [13.6, -10.6], [18.6, -12.6], [25, -12]]],
+  [[[8.4, -15], [12.6, -22], [11.6, -26.6], [7.4, -31.4]], [[2.6, -17.4], [4, -26], [2.4, -30.6], [-1.6, -35]], [[-3.4, -17], [-5.4, -25], [-8, -28.6], [-12.4, -31.4]], [[-8, -13.6], [-13, -18.6], [-16.8, -20.4], [-21.6, -19.6]], [[7, -7], [13, -12], [15, -17], [12.4, -23]]],
+  [[[8, -14.6], [9.4, -20], [8.6, -21.4], [7.4, -20.6]], [[2.6, -16.6], [3, -22.6], [2.4, -24], [1.4, -23]], [[-3.4, -16.4], [-4, -22], [-4.4, -23.4], [-5, -22.4]], [[-8, -13.6], [-9.6, -18.4], [-10, -19.6], [-10.4, -18.6]], [[8, -6], [11.4, -11], [10.6, -15], [6.4, -17]]]]
+export const cramped = how => { const i = Math.min(1, Math.floor(how)), k = how - i; return WAYS[i].map((f, j) => f.map((p, n) => p.map((v, m) => v + (WAYS[i + 1][j][n][m] - v) * k))) }
+function cramps(s, [x, y], how, roll) {
+  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how), fist = how > 1.6
+  solid(s, 1, () => {
+    if (how <= 1.3) h.finger(F[4], 5, {across: how < .5})
+    h.plane(PALM); h.plane([[-6, -10], [-3, -15.6], [3, -16.4], [7, -13], [4, -7], [-3, -6]], 2); h.plane([[-4, 3], [-4.6, -1.6], [2, -1], [7.6, -5.4], [4.4, 0], [4, 3]], -1.4)
+    F.slice(0, 4).forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {claw: !fist, line: .6})); for (const [[u, v], [p, q]] of F.slice(0, 4)) { h.knuckle(u, v + 1); if (!fist) h.knuckle(p, q) }
+    if (how > 1.3) h.finger(F[4], 5, {claw: !fist}); if (how > .3) for (const [a, b] of [[-5, -4.4], [.2, .4], [5.4, 5]]) h.seam([[a, -15.6], [b, -9.4]])          // the sinews on its back
+  }, {gap: 3})
+}
 // Under the fire: the same bowl, turned up. k: 0 closed round a letter, 1 open and waiting for it
 function cups(s, [x, y], k) {
   const h = hand(s, Math.round(x), Math.round(y), false), o = ([a, b], i) => [a + (a - 6) * .1 * i * k, b + .5 * i * k], F = [[[0, -6], [-.6, -13], [0, -19], [1.6, -25]], [[6, -5], [6.8, -13], [7.8, -20], [8, -26.6]], [[12, -6], [14.2, -13], [15.4, -19.6], [14, -26]], [[17.6, -8], [21, -14], [22.4, -19], [20, -25]]]
@@ -312,10 +327,10 @@ function pushes(s, [x, y], press = 0) {
   }, {up: true})
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
-function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false} = {}) {
+function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
-    let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
+    let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
     if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
@@ -327,7 +342,7 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0} = {}) {          // holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0} = {}) {          // holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
   const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
@@ -346,6 +361,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "rests") rests(s, wrist, loose)
   if (what === "perch") perches(s, wrist)
   if (what === "staff") grips(s, wrist)
+  if (what === "cramp") cramps(s, wrist, how, roll)
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
   if (what === "turn") turns(s, wrist, roll)
