@@ -195,7 +195,7 @@ final class Shell implements Carrier.Home {
     }
 
     private double volume() {
-        String v = phone.kept("loud");
+        String v = phone.kept("cave");
         return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.7;
     }
 
@@ -771,7 +771,7 @@ final class Shell implements Carrier.Home {
                     phone.keep("swapab", buttons.swapab ? "1" : "");
                 }
                 if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
-                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("loud", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
+                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("cave", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
                 sounds.set(!phone.kept("sound").equals("off"), volume());
                 phone.hear(sounds);
                 if (w.has("drives")) {

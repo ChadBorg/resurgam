@@ -1015,6 +1015,22 @@ public final class Check {
         until(() -> shell.state().optBoolean("online"), 12);
         want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "waits", false, "new", new JSONArray()).toString());
         want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
+
+        // it comes over 1.0.2, with everything that one kept, word for word
+        Map<String, String> now = new java.util.HashMap<>(fake.kept);
+        for (String[] k : new String[][] {{"volume", "0.3"}, {"loud", "1"}, {"swapab", "1"}, {"feel", "off"}, {"sharp", "quick"}, {"mute", "1"}, {"drives", "off"}, {"shown", "off"}, {"second", "presentation"}}) fake.kept.put(k[0], k[1]);
+        anew();
+        until(() -> shell.state().optBoolean("online"), 12);
+        JSONObject set = shell.state().optJSONObject("set");
+        want("over 1.0.2: linked as before", shell.state().optBoolean("linked") && shell.state().optBoolean("online"));
+        want("its settings stay", set.optBoolean("swapab") + " " + set.optBoolean("feel", true) + " " + set.optBoolean("drives", true) + " " + set.optBoolean("shown", true) + " " + set.optString("second") + " " + fake.kept("sharp") + " " + fake.kept("mute"), "true false false false presentation quick 1");
+        want("how loud the cave is begins at 7 of 10, since it means something else now, and saving data is on", set.optDouble("volume") + " " + set.optBoolean("sound") + " " + set.optBoolean("sparing"), "0.7 true true");
+        top.ask("set", "volume", 1);
+        want("what is louder is only the cave, not the PC's own speakers", shell.state().optJSONObject("set").optDouble("volume") + " " + fake.kept("loud"), "1.0 1");
+        fake.kept.clear();
+        fake.kept.putAll(now);
+        anew();
+        until(() -> shell.state().optBoolean("online"), 12);
         fake.may = fake.allows = false;
         want("the right to renew itself is missing, and nothing newer is out: the page knows", version().optBoolean("may"), false);
         fake.asked.clear();
