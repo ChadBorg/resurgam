@@ -1014,12 +1014,7 @@ class Eyes:
     def goal(self, at):
         """The folder something may be put into."""
         parts = split(at)[1]
-        try:
-            real = self.usual() if parts is None else self.real(parts, True)
-        except No as n:
-            if n.what != "nothing" or not parts:
-                raise
-            raise No(404, "nowhere", f"There's no folder \"{shows(parts[-1])}\" on {YOUR[self.head]} to put it in.")
+        real = self.usual() if parts is None else self.real(parts, True)
         if self.head == "box" and any(p.casefold() in PROFILES for p in real.split(os.sep)):
             raise No(422, "stays", "What lies there runs by itself on the PC, so I put nothing in it.")
         return real
@@ -1734,7 +1729,12 @@ class Porter:
             return self.done(j, at, half["whole"], half)
         if self.closed() and j.get("asked") != me.head:         # whatever the PC thinks
             raise No(403, "closed", f"{cap(YOUR[me.head])} is closed to looking.")
-        folder = me.goal(j["to"])
+        try:
+            folder = me.goal(j["to"])
+        except No as n:
+            if n.what != "nothing":
+                raise
+            raise No(404, "nowhere", f"There's no folder \"{shows((split(j['to'])[1] or [''])[-1])}\" on {YOUR[me.head]} to put it in.")
         what = self.look.about(j["from"])
         name = me.fresh(str(j.get("name") or what["name"]), what["kind"] == "folder")
         words = ""
