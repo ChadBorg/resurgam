@@ -771,8 +771,23 @@ def old_ones():
     w.close()
 
 
+def just_waking():
+    """A device that has just called and not yet said what it can: nobody knows whether it's an old one."""
+    w = World("waking"); w.link("go"); app = w.app(); go = w.head("go"); x = w.box.sights
+    news = lambda me, says: me.ask("GET", f"/wait?after=0&of=&v=1&quick=1{says}")
+    asks = lambda: (no(window, w, app), no(window, w, app, by="claude"), no(lambda: (setattr(x, "pressed", -1e9), app.ask("POST", "/sight/show", {"on": "go"}))))
+    L.keep(x.switch, {"until": time.time() + 86400}); w.box.code = None; news(app, "&sight=1")
+    want("the Go is off", asks(), ("off",) * 3)
+    go.ask("GET", "/heads"); want("it calls, but hasn't said yet what it can: not called an old one", (w.box.desk.there("go"), asks()), (True, ("off",) * 3))
+    news(go, ""); want("an old one, by its own word", asks(), ("old",) * 3)
+    news(go, "&sight=0"); want("closed there", asks()[:2], ("closed",) * 2)
+    news(go, "&sight=1"); want("open, but it would take a Claude for the owner", (no(window, w, app, by="claude"), [d["state"] for d in app.ask("GET", "/sight")["devices"]][1]), ("old", "on"))
+    w.box.unpair("go", True); w.link("go"); w.box.code = None; go = w.head("go"); go.ask("GET", "/heads"); want("linked anew: what was said before doesn't count", asks(), ("off",) * 3)
+    w.close()
+
+
 def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, just_waking, left_alone], "every device sees every screen, and nobody else does")
