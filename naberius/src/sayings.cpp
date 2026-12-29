@@ -41,6 +41,7 @@ QVariantMap Sayings::sheet(const QString &topic, const Now &now) {
         const qsizetype most = topic.isEmpty() ? 6 : 8; QVariantList lines = here + later; if (lines.size() > most) lines = lines.mid(0, most);
         if (!lines.isEmpty()) groups << QVariantMap{{"name", g["name"].toString()}, {"lines", lines}, {"fits", int(here.size())}, {"later", here.isEmpty() ? QStringLiteral("with a game open") : QString()}};
     }
+    if (groups.isEmpty() && !topic.isEmpty()) return sheet({}, now);           // about Legion, without Legion
     // The groups with the most that works right now come first. Equal ones stay as they are.
     std::stable_sort(groups.begin(), groups.end(), [](const QVariant &a, const QVariant &b) { return (a.toMap()["fits"].toInt() > 0) > (b.toMap()["fits"].toInt() > 0); });
     return {{"title", topic.isEmpty() ? QStringLiteral("What you can say") : "About " + all()["topics"][topic]["name"].toString()}, {"topic", topic}, {"groups", groups}};
