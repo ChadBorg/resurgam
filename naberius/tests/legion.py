@@ -1,5 +1,5 @@
 """Tries the Legion with a pretend PC, Go, Thor and phone on this computer: linking, errands, files, the shared memory, and what can go wrong on the way."""
-import hashlib, http.client, importlib.util, itertools, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, types, urllib.parse
+import contextlib, hashlib, http.client, importlib.util, io, itertools, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, types, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../tools/legion.py")
 top = tempfile.mkdtemp(prefix="legion-core-")
 os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips",
@@ -677,8 +677,50 @@ def service():
     want("the service is never given up", [w in unit for w in ("StartLimitIntervalSec=0\n", "Restart=on-failure\n", "StartLimitBurst")], [True, True, False])
 
 
+def landing():
+    """Where on the PC everything lands: never where OneDrive would take it along without being asked."""
+    me = f"{top}/landing"; one, old = f"{me}/OneDrive", (L.documents, L.downloads, os.environ["HOME"])
+    for d in ("Documents", "Downloads", "OneDrive/Documents", "OneDrive/Downloads", "Else/Legion"): os.makedirs(f"{me}/{d}")
+    os.environ["HOME"] = me
+    def lands(docs, down="Downloads", **settings):
+        L.documents, L.downloads = lambda: f"{me}/{docs}", lambda: f"{me}/{down}"
+        folder, chosen = L.landing(settings)
+        return folder[len(me) + 1:], chosen, L.called(folder).replace(me, "~")
+    try:
+        want("without a cloud: Documents", lands("Documents"), ("Documents/Legion", False, "Documents, Legion"))
+        os.environ["OneDriveConsumer"] = one
+        want("Documents aren't in the cloud: Documents", lands("Documents"), ("Documents/Legion", False, "Documents, Legion"))
+        want("Documents in OneDrive: Downloads", lands("OneDrive/Documents"), ("Downloads/Legion", False, "Downloads, Legion"))
+        want("Downloads in it as well: his own folder", lands("OneDrive/Documents", "OneDrive/Downloads"), ("Legion", False, "your user folder, Legion"))
+        want("set up by an older version, into OneDrive: Downloads", lands("OneDrive/Documents", folder=f"{one}/Documents/Legion"), ("Downloads/Legion", False, "Downloads, Legion"))
+        want("chosen by hand by an older version: stays", lands("OneDrive/Documents", folder=f"{one}/Stuff"), ("OneDrive/Stuff", True, "~/OneDrive/Stuff"))
+        want("chosen by hand, even the usual one in OneDrive: stays", lands("OneDrive/Documents", folder=f"{one}/Documents/Legion", chosen=True)[:2], ("OneDrive/Documents/Legion", True))
+        want("OneDrive took Documents later: what is outside stays where it is", lands("OneDrive/Documents", folder=f"{me}/Downloads/Legion", chosen=False)[:2], ("Downloads/Legion", False))
+        want("and Downloads after that: not into the cloud", lands("OneDrive/Documents", "OneDrive/Downloads", folder=f"{one}/Downloads/Legion", chosen=False)[:2], ("Legion", False))
+        os.symlink(f"{one}/Documents", f"{me}/Link"); want("Documents is a way into OneDrive", lands("Link")[0], "Downloads/Legion")
+        want("a folder that only begins the same isn't in it", (os.makedirs(f"{me}/OneDriveOld"), lands("OneDriveOld"))[1][0], "OneDriveOld/Legion")
+        # the PC of somebody who has it already: the service moves by itself, what lies in the old folder is still found
+        at, was = f"{me}/state", f"{one}/Documents/Legion"; os.makedirs(at); os.makedirs(was); L.documents, L.downloads = lambda: f"{one}/Documents", lambda: f"{me}/Downloads"
+        open(f"{was}/before.txt", "w").write("before"); L.keep(f"{at}/settings.json", {"head": "box", "folder": was, "mac": "m", "look_at": me})
+        box = L.Box(at, port=0, mind=brain, alone=True).start()
+        try:
+            want("the service moves", (box.folder, json.load(open(f"{at}/settings.json"))), (f"{me}/Downloads/Legion", {"head": "box", "folder": f"{me}/Downloads/Legion", "chosen": False, "mac": "m", "look_at": me}))
+            want("commands agree with it", L.here_on_pc(at).downloads, box.folder)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said): L.do_status(L.here_on_pc(at), as_json=True)
+            want("Status says where", [json.loads(said.getvalue())[k] for k in ("lands", "cloud")], ["Downloads, Legion", True])
+            want("a place from before still counts", box.desk.eyes.answer({"do": "about", "at": "box:/OneDrive/Documents/Legion/before.txt"})["size"], 6)
+            got = box.receive("go", {"id": "ab" * 8, "to": "box", "at": "0", "size": "3", "name": "new.txt"}, b"new")
+            want("what is sent lands there", (got["done"], os.listdir(box.folder + "/From your Go")), (True, ["new.txt"]))
+            want("an errand's folder, too", box.place({**box.ERRAND, "id": "cd" * 8, "words": "my lease", "folder": ""}).startswith(f"{me}/Downloads/Legion/"), True)
+        finally:
+            box.close()
+    finally:
+        os.environ.pop("OneDriveConsumer", None); L.documents, L.downloads, os.environ["HOME"] = old
+
+
 begun = time.monotonic()
-for test in (service, where, linking, signing, errands, queue, away, killed, files, vessel, phone):
+for test in (service, landing, where, linking, signing, errands, queue, away, killed, files, vessel, phone):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         t = time.monotonic()
         try:

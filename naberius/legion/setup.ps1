@@ -542,7 +542,9 @@ function Show-State($at) {
     if (Test-Claude $at) { Done 'Claude Code is here and signed in.' } else { Oops "Claude isn't ready. Pick 'Sign in to Claude'." }
     if (Test-Mine $at (Find-Legion)) { Done 'Typing legion in a terminal looks into your devices.' } elseif (Add-Command $at) { Done 'Typing legion in a terminal looks into your devices. That was missing, it is there now.' }
     $names = @{ go = 'Go'; thor = 'Thor'; phone = 'phone'; app = 'Legion app on the Thor' }
-    try { $heads = @((Get-Legion $at 'status', '--json' | ConvertFrom-Json).heads | Where-Object { $_.head -ne 'box' }) } catch { $heads = @() }
+    try { $state = Get-Legion $at 'status', '--json' | ConvertFrom-Json } catch { $state = $null }
+    if ($state.lands) { Done "What your devices send here lands in $($state.lands).$(if ($state.cloud) { ' Not in Documents, because OneDrive would take it along.' })" }
+    $heads = @($state.heads | Where-Object { $_.head -and $_.head -ne 'box' })
     if (-not $heads) { Oops "No device is linked yet. Pick 'Link a device'." }
     foreach ($head in $heads | Where-Object { $names[$_.head] }) { Done "Your $($names[$head.head]) is linked, and $(if ($head.on) { 'on' } else { 'off or asleep' }) right now." }
     $version = Join-Path $at.app 'version.txt'; $given = Get-Version $at
@@ -588,7 +590,7 @@ function Remove-Legion($at) {
     if ($all) { Remove-Folder $at.state }
     if (-not (Get-ChildItem -LiteralPath $at.base -Force)) { Remove-Folder $at.base }
     Done 'He is gone from this PC.'
-    Say 'What he made for you is still in Documents, in the folder Legion. Claude Code and Tailscale are still here too.'
+    Say 'What he made for you is still in the folder Legion, in your Downloads or your Documents. Claude Code and Tailscale are still here too.'
     $true
 }
 

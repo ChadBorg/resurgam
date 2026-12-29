@@ -699,6 +699,8 @@ class Errand:
             return self._back(False, NOT_THERE)
         os.makedirs(self.folder, exist_ok=True)
         self.guard = Guard(self.folder)
+        if self.guard.same(own := os.path.join(self.guard.home, "Legion")) == self.guard.same(os.path.dirname(self.folder)):
+            self.guard.places["Legion"] = own   # what the devices sent lands there when all the others belong to OneDrive
         self.guard.private = self.resume        # what he had seen before is still in his head
         text, again = (self._go_on() if self.resume else self._first()), 1
         while True:

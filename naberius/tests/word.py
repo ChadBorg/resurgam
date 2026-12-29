@@ -56,6 +56,10 @@ try:
                 break
         if not sent and b"\x1b[?1049h" in seen and len(seen) > 3000:
             sent = True; os.write(me, b"q")
+    try:
+        p.wait(5)                       # its last picture is out a moment before it is
+    except subprocess.TimeoutExpired:
+        pass
     want("legion alone opens the window, and q closes it", sent and p.poll() is not None, seen[-300:])
     if p.poll() is None:
         p.kill()

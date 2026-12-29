@@ -110,6 +110,46 @@ def documents():
     return os.path.expanduser("~/Documents")
 
 
+def downloads():
+    return (known_folder("374DE290-123F-4565-9164-39C4925E467B") if WINDOWS else "") or os.path.expanduser("~/Downloads")
+
+
+def folded(path):
+    return os.path.normcase(os.path.realpath(path)).rstrip(os.sep) + os.sep
+
+
+def clouded(path):
+    """Whether OneDrive, or another service like it, takes along what lies there."""
+    if any(folded(path).startswith(folded(at)) for n in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial") if (at := os.environ.get(n))):
+        return True
+    if WINDOWS:                                 # Windows itself knows each folder that belongs to a cloud
+        import ctypes
+        with contextlib.suppress(OSError, AttributeError):
+            at, known, size = os.path.realpath(path), ctypes.create_string_buffer(8), ctypes.c_uint32()
+            while not os.path.isdir(at) and os.path.dirname(at) != at:
+                at = os.path.dirname(at)
+            return ctypes.windll.cldapi.CfGetSyncRootInfoByPath(ctypes.c_wchar_p(at), 0, known, 8, ctypes.byref(size)) == 0
+    return False
+
+
+def landing(settings):
+    """(the PC's folder for all that arrives, whether it was chosen by hand). Documents, Legion, but never where a cloud would take it along unasked."""
+    usual, own = os.path.join(documents(), "Legion"), settings.get("folder")
+    chosen = bool(own) and settings.get("chosen", folded(own) != folded(usual))         # older versions didn't write down who chose
+    if own and (chosen or not clouded(own)):
+        return own, chosen
+    return next((at for at in (usual, os.path.join(downloads(), "Legion")) if not clouded(at)), os.path.join(os.path.expanduser("~"), "Legion")), False
+
+
+def called(folder):
+    """That folder, the way its owner finds it."""
+    above, name = folded(os.path.dirname(folder)), os.path.basename(folder)
+    for where, at in (("Documents", documents()), ("Downloads", downloads()), ("your user folder", os.path.expanduser("~"))):
+        if above == folded(at):
+            return f"{where}, {name}"
+    return folder
+
+
 def keep(path, what, safe=True):
     """Writes a file so that it is there whole or not at all, also after a power cut."""
     new = f"{path}.{secrets.token_hex(4)}.new"
@@ -130,16 +170,27 @@ def keep(path, what, safe=True):
         raise
 
 
-def read(path, other=None):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except OSError:
-        return other
-    except ValueError:                  # broken: put aside, so the rest goes on
-        with contextlib.suppress(OSError):
-            os.replace(path, path + ".broken")
-        return other
+def read(path, other=None, must=False):
+    """What a file of ours holds, or `other`. must: one that is there and can't be read is no reason to begin anew."""
+    for left in range(20, -1, -1):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:         # Windows: somebody is just writing it, or looks for viruses in it
+            if not left or not WINDOWS:
+                if must:
+                    raise
+                return other
+            time.sleep(.05)
+        except OSError as problem:
+            if must and problem.errno != errno.ENOENT:
+                raise
+            return other
+        except ValueError:              # broken: put aside, so the rest goes on
+            with contextlib.suppress(OSError):
+                os.replace(path, path + ".broken")
+            return other
+    return other
 
 
 def gone(path):
@@ -470,8 +521,8 @@ class Vessel:
     def __init__(self, at):
         self.path, self.changed = os.path.join(at, "vessel.json"), lambda ids: None         # vessel.txt beside it is for Claude's instructions
 
-    def notes(self):
-        return [n for n in map(note, read(self.path, None) or []) if n]
+    def notes(self, must=False):
+        return [n for n in map(note, read(self.path, None, must) or []) if n]
 
     def alive(self):
         return sorted((n for n in self.notes() if not n["gone"]), key=lambda n: -n["time"])
@@ -479,7 +530,7 @@ class Vessel:
     def join(self, other):
         """Takes over another one's notes. Gives the ids that are new or changed."""
         with held(self.path + ".lock"):
-            before = {n["id"]: n for n in self.notes()}
+            before = {n["id"]: n for n in self.notes(must=True)}          # not readable right now isn't empty: nothing would be left of them
             after = joined(before.values(), filter(None, map(note, other if isinstance(other, list) else [])))
             new = [n["id"] for n in after if before.get(n["id"]) != n]
             if new or len(after) != len(before):
@@ -1635,14 +1686,24 @@ class Porter:
         """Halves that nobody wants any more."""
         for n in listed(self.at):
             if n[:-5] not in now and n[:-5] not in self.running:
-                half = read(os.path.join(self.at, n), {})
-                self.throw(half.get("part") if isinstance(half, dict) else None); gone(os.path.join(self.at, n))
+                self.forget(n[:-5])
 
     @staticmethod
     def throw(part):
-        """Away with a half. Only what looks like one of ours."""
+        """Away with a half. Only what looks like one of ours. False: its card was pulled out, so it's still there when the card is."""
         if isinstance(part, str) and re.fullmatch(r"\.legion-[0-9a-z]{12,40}\.part", os.path.basename(part)):
             shutil.rmtree(part, ignore_errors=True) if os.path.isdir(part) and not os.path.islink(part) else gone(part)
+            return os.path.isdir(os.path.dirname(part))
+        return True
+
+    def forget(self, id_, age=30 * 86400):
+        """A half and the note about it. While the half can't be reached the note stays, a month at most."""
+        at = os.path.join(self.at, id_ + ".json"); half = read(at, {})
+        if self.throw(half.get("part") if isinstance(half, dict) else None) or time.time() - (half.get("lost") or time.time()) > age:
+            gone(at)
+        elif not half.get("lost"):
+            with contextlib.suppress(OSError):
+                keep(at, {"part": half["part"], "lost": time.time()}, safe=False)
 
     def run(self):
         while True:
@@ -1681,7 +1742,7 @@ class Porter:
         try:
             self.bring(j, halt)
         except No as n:
-            if n.what in ("off", "asleep", "busy", "old", "closed", "closing") or n.what == "changed" and self.tries.get(id_, 0) < 3 or n.status in (401, 426):
+            if n.what in ("off", "asleep", "busy", "old", "closed", "closing", "cloud") or n.what == "changed" and self.tries.get(id_, 0) < 3 or n.status in (401, 426):
                 self.say(j, state="waiting", words=f"{ended(n.words)} It goes on by itself when that works again." if n.words else "")
                 pause = 5
             else:
@@ -1715,8 +1776,7 @@ class Porter:
         return True
 
     def over(self, j, why, words):
-        half = read(os.path.join(self.at, j["id"] + ".json"), {})
-        self.throw(half.get("part") if isinstance(half, dict) else None); gone(os.path.join(self.at, j["id"] + ".json"))
+        self.forget(j["id"])
         self.end(j)
         self.say(j, state="failed", why=why, words=words)
 
@@ -1749,7 +1809,7 @@ class Porter:
         if me.head == "box" and _TRAPS.match(name.casefold()):
             raise No(422, "stays", "Windows reads such a file by itself as soon as it sees it, so I don't put it there.")
         if what["kind"] != "folder" and ending(name) in PLANTS | {"desktop"} and not (folder + os.sep).startswith(me.usual() + os.sep):
-            folder, words = me.usual(), f"Programs always land in {'Documents' if me.head == 'box' else 'Downloads'}, Legion, so nothing can slip one in beside your games."
+            folder, words = me.usual(), f"Programs always land in {called(me.downloads) if me.head == 'box' else 'Downloads, Legion'}, so nothing can slip one in beside your games."
         folder = deep(folder)
         part = os.path.join(folder, f".legion-{j['id']}.part")
         if half.get("part") != part:
@@ -1981,7 +2041,7 @@ class Desk:
     def __init__(self, box):
         self.box, self.lock = box, threading.Condition()
         self.asks, self.busy, self.sight, self.missed, self.lines = [], collections.Counter(), {}, {}, collections.defaultdict(int)
-        self.line, self.called, self.coming, self.cut = {}, {}, {}, {}
+        self.line, self.called, self.coming, self.cut, self.kept = {}, {}, {}, {}, {}
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
@@ -2106,15 +2166,24 @@ class Desk:
         except No as n:
             if n.what == "cloud":
                 self.bring(a["at"])
+                if time.monotonic() - self.kept.get(a["at"], -1e9) < 60:
+                    raise No(502, "broken", "That file lies only in OneDrive, and OneDrive doesn't bring it. Look at OneDrive on the PC.") from None
             raise
 
     def bring(self, at):
         """Has OneDrive bring a file down, beside everything else. Whoever asked asks again."""
         def go():
-            with contextlib.suppress(OSError, No), self.eyes.open(split(at)[1] or []) as f:
-                while f.read(1 << 20) and not self.box.bye.is_set():
-                    self.box.carried = time.monotonic()
+            try:
+                with self.eyes.open(split(at)[1] or []) as f:
+                    while f.read(1 << 20) and not self.box.bye.is_set():
+                        self.box.carried = time.monotonic()
+                self.kept.pop(at, None)
+            except (OSError, No):               # OneDrive is off, or signed out, or the internet is gone
+                self.kept[at] = time.monotonic()
             self.coming.pop(at, None)
+        with self.box.news:                     # who copies it sees why nothing moves
+            for j in [j for j in self.jobs.values() if j["from"] == at and j["state"] in self.OPEN and j["words"] != self.CLOUD]:
+                self.change(j, state="waiting", words=self.CLOUD)
         with self.lock:
             if at in self.coming or len(self.coming) >= 4:
                 return
@@ -2258,6 +2327,7 @@ class Desk:
     # copies
     JOB = {"id": "", "name": "", "kind": "other", "from": "", "to": "", "at": "", "size": -1, "done": 0, "files": 1, "here": 0, "left": 0, "state": "waiting", "problem": "", "words": "", "asked": "", "by": "", "made": 0, "ended": None, "call": 0, "store": "", "group": "", "names": [], "as": "", "own": "", "part": ""}         # own: who does it himself and only tells. part: one file of such a one
     OPEN = ("waiting", "going")
+    CLOUD = "The PC gets it out of OneDrive first."
 
     def copy(self, who, body):
         """Begins copies. The device they go to does the work."""
@@ -2684,10 +2754,14 @@ class Box:
         self.at, self.alone, self.mind = at, alone, mind
         for d in ("", "errands", "files"):
             os.makedirs(os.path.join(at, d), mode=0o700, exist_ok=True)
-        self.settings = read(os.path.join(at, "settings.json"), {})
+        self.settings = read(os.path.join(at, "settings.json"), {}, must=True)
         first = Ears(("127.0.0.1", self.settings.get("port", PORT) if port is None else port), Ear)       # before anything is touched: there may be another one
         self.port = first.server_address[1]
-        self.folder = folder or self.settings.get("folder") or os.path.join(documents(), "Legion")
+        self.folder, chosen = (folder, True) if folder else landing(self.settings)
+        if not folder and self.settings.get("head") and self.settings.get("folder") != self.folder:           # what lies in the old one stays there and is still found
+            self.settings.update(folder=self.folder, chosen=chosen)
+            keep(os.path.join(at, "settings.json"), self.settings)
+        self.lands = called(self.folder)
         self.lock = threading.RLock(); self.news = threading.Condition(self.lock)
         self.bye, self.ears = threading.Event(), {"127.0.0.1": first}
         self.of, self.turn = secrets.token_hex(6), 1            # after a restart everybody asks for everything once
@@ -2697,7 +2771,7 @@ class Box:
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
         self.spoken = 0
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
-        self.keys = read(self.path("keys"), {})
+        self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
             self.keys["box"] = {"key": secrets.token_hex(32), "since": time.time()}
             keep(self.path("keys"), self.keys)
@@ -3016,7 +3090,7 @@ class Box:
                 self.finish(e, out)
         except Exception:
             self.log(traceback.format_exc())
-            self.change(e, state="failed", ended=time.time(), question=None, doing="", problem="The work is done, but handing it over broke. It is on the mother box, in Documents, Legion.")
+            self.change(e, state="failed", ended=time.time(), question=None, doing="", problem="The work is done, but handing it over broke. It is on the mother box, in " + self.lands + ".")
         with self.lock:
             self.running.pop(e["id"], None); self.stopping.discard(e["id"])
         self.next()
@@ -3201,7 +3275,7 @@ class Box:
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
-                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live),
+                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live),
                         **({"fresh": self.renew.about()["number"]} if app and self.renew else {})}
             finally:
                 if ticket in self.polls[who]:
@@ -3841,7 +3915,7 @@ class Head:
                 with self.lock:
                     self.known.update(ledger=self.own_book.turn, ledger_at=time.time())
                     self.remember()
-            except (Away, No, KeyError, TypeError, ValueError):
+            except (Away, No, KeyError, TypeError, ValueError, OSError):
                 pass
             finally:
                 self.syncing, self.synced = False, time.monotonic()
@@ -4059,7 +4133,8 @@ class Head:
     # what Naberius should hear
     def news(self, id_, kind, words, short="", **more):
         item = {"id": id_, "kind": kind, "words": words, "short": short or brief(words, 180), "errand": "", "from": "box", "files": [], "question": "", "time": time.time(), **more}
-        keep(self.path("news", id_), item)
+        with contextlib.suppress(OSError):      # no room for a note: he hears it now, or not at all
+            keep(self.path("news", id_), item)
         self.push(item)
 
     def push(self, item):
@@ -4078,7 +4153,8 @@ class Head:
         at = self.path("news", clean(id_))
         item = read(at)
         if item and item.get("kind") == "question":
-            keep(at, {**item, "told": True})
+            with contextlib.suppress(OSError):
+                keep(at, {**item, "told": True})
         else:
             gone(at)
 
@@ -4097,7 +4173,8 @@ class Head:
     def remember(self):
         with self.lock:
             if self.key and os.path.exists(self.path("settings")):
-                keep(self.path("known"), self.known, safe=False)
+                with contextlib.suppress(OSError):          # the disk is full: everything goes on, or nobody could look what to throw out
+                    keep(self.path("known"), self.known, safe=False)
 
     # what the PC says
     def take(self, r):
@@ -4115,13 +4192,14 @@ class Head:
             for e in closed[:-30]:
                 if self.settled(e):
                     del k["errands"][e["id"]]
-            k.update(of=r["of"], now=r["now"], heads=r["heads"], files=r["files"], wake=r.get("wake") if (r.get("wake") or {}).get("mac") else k["wake"])
+            k.update(of=r["of"], now=r["now"], heads=r["heads"], files=r["files"], wake=r.get("wake") if (r.get("wake") or {}).get("mac") else k["wake"], lands=tidy(r.get("lands"), 200))
             for f in r.get("sent", []):
                 self.arrived(f)
             if gist() != before:                # nothing is written while nothing happens
                 self.remember()
         if r["vessel"]:
-            self.vessel.join(r["vessel"])
+            with contextlib.suppress(OSError):
+                self.vessel.join(r["vessel"])
         if any(f["id"] not in self.full for f in r["files"]):
             self.work.set()
 
@@ -4147,7 +4225,7 @@ class Head:
                 there.append(h + "!")
                 self.news(f"{f['id']}-{h}-full", "problem", f"{cap(YOUR[h])} has no room for {f['name']}. Make room there, then it comes by itself." if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
         if new := [h for h in there if h in HEADS]:
-            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} is on {row(YOUR[h] for h in new)} now." if new != ["box"] else f"{f['name']} is on the mother box now, in Documents, Legion.")
+            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} is on {row(YOUR[h] for h in new)} now." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
         if f["gone"] and "gone" not in was and set(f["to"]) - set(f["took"]):
             there.append("gone")
             self.news(f"{f['id']}-gone", "problem", f"{f['name']} never got to {row(YOUR[h] for h in f['to'] if h not in f['took'])}, so I stopped keeping it. Send it again if you still want it there.")
@@ -4223,11 +4301,14 @@ class Head:
         me, got = self.head, [self.got(f["id"]) for f in here if self.got(f["id"])]
         answer, say = " ".join(ended(t) for t in (e["answer"], e["problem"]) if t) or ("It's done." if e["state"] == "done" else "The mother box couldn't do that."), []
         if len(answer) > 400:
-            with contextlib.suppress(OSError):
+            at = ""
+            try:
                 at = spot(self.downloads, clean(f"Answer, {brief(e['words'], 50)}".rstrip(" …") + ".txt"))
                 with open(at, "w", encoding="utf-8") as f:
                     f.write(answer + "\n")
                 got.append(at); answer = brief(answer, 300)
+            except OSError:
+                gone(at)
         if got:
             say.append(self.place(got))
         if missing:
@@ -4250,7 +4331,7 @@ class Head:
             if h != "phone":
                 e["noted"].append("late:" + h)
         if "box" in e["to"] and any("box" in f["to"] for f in e["files"]):
-            say.append("It's on the mother box, in Documents, Legion.")
+            say.append(f"It's on the mother box, in {self.known.get('lands') or 'Documents, Legion'}.")
         if e["from"] != me:
             answer = "From the mother box: " + answer
         self.known["last"] = " ".join([answer, *say])
@@ -4561,7 +4642,7 @@ class Head:
                     if tries or why in ("unlinked", "version"):                 # once is only a hiccup
                         self.state(False, why)
                     tries += 1
-                    pause = min(60 if self.small() else 180, 2 ** min(tries, 8))
+                    pause = min(30, 2 ** min(tries, 8))          # it costs a few bytes. He has just switched the PC on and waits
                     if why in ("unlinked", "version"):
                         pause = 600
                         if self.known.get("trouble") != why:
@@ -4631,7 +4712,7 @@ def here_on_pc(at):
     """On the PC the commands ask its own service."""
     me = Head(at)
     me.head, me.box, me.key, me.speed = "box", f"127.0.0.1:{me.settings.get('port', PORT)}", read(me.path("keys"), {}).get("box", {}).get("key", ""), 1e6
-    me.downloads = me.settings.get("folder") or os.path.join(documents(), "Legion")
+    me.downloads = landing(me.settings)[0]
     return me
 
 
@@ -4719,6 +4800,8 @@ def state_heads(me):
 
 def do_status(me, fresh=True, as_json=False):
     s = state_of(me, fresh)
+    if me.head == "box":
+        s.update(lands=called(me.downloads), cloud=not clouded(me.downloads) and clouded(documents()))
     if as_json:
         print(json.dumps(s)); return 0
     say = []
@@ -4729,6 +4812,8 @@ def do_status(me, fresh=True, as_json=False):
     else:
         others = [h for h in s["heads"] if h["head"] not in (me.head, "box", "phone")]
         say.append("The mother box is on." + "".join(f" {cap(YOUR[h['head']])} is {'on' if h['on'] else 'off'}." for h in others))
+    if me.head == "box":
+        say.append(f"What your devices send here lands in {s['lands']}." + (" Not in Documents, because OneDrive would take it along." if s["cloud"] else ""))
     going = [e for e in s["errands"] if e["state"] in OPEN]
     for e in going if s["online"] else []:
         what = f"\"{brief(e['words'], 90)}\""
@@ -4845,7 +4930,7 @@ def do_send(me, what, words):
         at, errand, here = together(me)
         here = here if not path or at >= os.path.getmtime(path) else {}
         path = next(iter(here.values()), path)
-    if path and me.head == "box" and (why := closed(brain(), path, read(os.path.join(me.at, "settings.json"), {}).get("folder"))):
+    if path and me.head == "box" and (why := closed(brain(), path, me.downloads)):
         print(why); return 1
     if not path:
         print("There is nothing to send yet."); return 1
@@ -5069,9 +5154,10 @@ def main(args):
     if what == "setup" and args[:1] == ["box"]:
         os.makedirs(at, mode=0o700, exist_ok=True)
         mac = flag(args, "--mac", True) or settings.get("mac", "")
-        folder = flag(args, "--folder", True) or settings.get("folder") or os.path.join(documents(), "Legion")
+        hand = flag(args, "--folder", True)
+        folder, chosen = (hand, True) if hand else landing(settings)
         os.makedirs(folder, exist_ok=True)
-        keep(os.path.join(at, "settings.json"), {**settings, "head": "box", "folder": folder, "mac": mac})
+        keep(os.path.join(at, "settings.json"), {**settings, "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
         print("This PC is the mother box now."); return 0
     if what == "whom":
         to, sure = whom(" ".join(args), settings.get("head") or who_am_i() or "go")
@@ -5154,3 +5240,7 @@ if __name__ == "__main__":
         print(n.words or "The mother box didn't take that."); sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(1)
+    except OSError as problem:
+        if problem.errno not in (errno.ENOSPC, errno.EDQUOT):
+            raise
+        print("There is no room left on this device, so I couldn't write that down. Make some room, then say it again."); sys.exit(1)
