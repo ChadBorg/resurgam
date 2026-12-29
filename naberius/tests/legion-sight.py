@@ -361,13 +361,17 @@ def claude_sees_nothing():
 def old_ones():
     """A device that hasn't been updated, and a PC that hasn't."""
     w = World("old", "go", "thor"); app = w.app()
-    w.heads["go"].sight, before = None, w.heads["go"].sight; w.heads["go"].poke(); w.sleep("go"); w.wake("go"); w.heads["go"].sight = None
-    w.box.sights.able["go"] = None
-    want("an old Go", no(window, w, app), "old")
+    w.sleep("go"); says, S.Shown.says = S.Shown.says, lambda self: ""; real, L.sight.Shown.says = L.sight.Shown.says, lambda self: ""; w.wake("go")
+    until(lambda: w.box.sights.able.get("go") is None and w.box.desk.there("go"))
+    want("an old Go", no(window, w, app), "old"); S.Shown.says, L.sight.Shown.says = says, real
     sights, w.box.sights = w.box.sights, None
     want("an old PC", no(app.ask, "GET", "/sight"), "nothing")
     w.box.sights = sights
     w.close()
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, strangers, claude_sees_nothing, broken_part, old_ones], "every device sees every screen, and nobody else does")
+def left_alone():
+    want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
+
+
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, strangers, claude_sees_nothing, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
