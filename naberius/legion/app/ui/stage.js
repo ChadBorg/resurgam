@@ -2,7 +2,20 @@
 import {MAT as M} from "./paint.js"
 import * as L from "./light.js"
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-const LOW = 24, KEEP = 48e6
+const LOW = 24
+// So much of what was drawn stays in memory, in bytes. Reading, his habits and seven different rounds are about 31 MB, one round alone is up to 17
+export const KEEP = 32e6
+// How a part lies in the store: every row only from its first to its last point, and every point as a number in the list of the part's colours. That's four tenths of what it is on the sheet
+export function packs(s) {
+  const {w, h} = s, d = new Uint32Array(s.data.buffer, s.data.byteOffset, w * h), rows = new Uint16Array(h * 2), at = new Map([[0, 0]]); let all = 0
+  for (let y = 0; y < h; y++) { let a = 0, z = w; while (a < w && !d[y * w + a]) a++; while (z > a && !d[y * w + z - 1]) z--; rows[y * 2] = a; rows[y * 2 + 1] = z; all += z - a; for (let i = y * w + a, e = y * w + z; i < e; i++) if (!at.has(d[i])) at.set(d[i], at.size) }
+  const list = Uint32Array.from(at.keys()), dots = new (list.length > 256 ? Uint16Array : Uint8Array)(all); for (let y = 0, k = 0; y < h; y++) for (let i = y * w + rows[y * 2], e = y * w + rows[y * 2 + 1]; i < e; i++) dots[k++] = at.get(d[i])
+  return {w, h, ox: s.ox, oy: s.oy, more: s.more, rows, list, dots, bytes: rows.byteLength + list.byteLength + dots.byteLength}
+}
+export function opens({w, h, ox, oy, more, rows, list, dots}) {
+  const d = new Uint32Array(w * h); for (let y = 0, k = 0; y < h; y++) for (let i = y * w + rows[y * 2], e = y * w + rows[y * 2 + 1]; i < e; i++) d[i] = list[dots[k++]]
+  return {w, h, ox, oy, more, data: new Uint8Array(d.buffer)}
+}
 export class Stage {
   constructor(canvas, w, h) {
     this.canvas = canvas; this.kept = new Map(); this.bytes = 0; canvas.width = w; canvas.height = h; this.w = w; this.h = h
@@ -19,15 +32,19 @@ export class Stage {
   layer(name, sheet) { if (this.layers[name]) this.g.deleteTexture(this.layers[name]); this.layers[name] = this.texture(sheet.w, sheet.h, sheet.data); this.wide = sheet.w }
   // The sheet of parts: big ones in rows from the top, small ones (flames, sparks, fingers) in low rows from the bottom, so that they don't take the room of a wing
   empties() { this.parts = new Map(); this.shelf = {x: 0, y: 0, h: 0}; this.low = {x: 0, y: this.atlasSize - LOW} }
-  // Whatever was drawn stays in memory too, up to KEEP bytes, what wasn't needed for the longest time goes first. So a full sheet of parts is only laid out anew, nothing is drawn twice, and how he looks on his way can be drawn before he gets up.
+  // Whatever was drawn stays in memory too, up to KEEP bytes. So a full sheet of parts is only laid out anew, and how he looks on his way can be drawn before he gets up.
+  // When there's too much of it, what wasn't needed for the longest time goes first: whoever will need something soon says so by asking for it, though it's there already.
   // once: it never comes again just like this, so it isn't kept
   drawn(key, make, once) {
-    const was = this.kept.get(key); if (was) { this.kept.delete(key); this.kept.set(key, was); return was }
-    const s = make().trimmed(); if (once) return s; this.kept.set(key, s); this.bytes += s.data.length; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.data.length } return s
+    const was = this.needs(key); if (was) return opens(was)
+    const s = make().trimmed(); if (once) return s; const p = packs(s); this.kept.set(key, p); this.bytes += p.bytes; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.bytes } return s
   }
+  needs(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
+  // The memory is wanted for something else. What's on the sheet stays there
+  lets() { this.kept.clear(); this.bytes = 0 }
   // A part on the sheet, laid there once. make gives how it's drawn
   part(key, make, once) {
-    const was = this.parts.get(key); if (was) return was
+    const was = this.parts.get(key); if (was) { this.needs(key); return was }
     const s = this.drawn(key, make, once), {w, h} = s, small = h <= LOW, a = small ? this.low : this.shelf, all = this.atlasSize; if (a.x + w > all) { a.x = 0; if (small) a.y -= LOW; else { a.y += a.h; a.h = 0 } }
     if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; return this.part(key, () => ({trimmed: () => s}), once) }
     const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, s.data)

@@ -42,20 +42,22 @@ export class Cave {
   wire() {
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.heat = s.heat || 0; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
+    Shell.onTight = () => this.lets(600e3)
     this.hands = new Hands(this.root); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
   // ends: whoever hangs something in here says how it's taken away again
   stop() { for (const f of this.ends.splice(0)) tries(f); this.rests(); this.ear?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
   // ---- the clock of the cave
-  goes() { if (this.timer) return; if (this.until) this.until = Math.max(this.until, Shell.clock() + 9000); this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
-  rests() { clearTimeout(this.timer); this.timer = 0 }
+  goes() { clearTimeout(this.lies); if (this.timer) return; if (this.until) this.until = Math.max(this.until, Shell.clock() + 9000); this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
+  // Nobody looks. If that lasts longer than a minute, the memory is somebody else's
+  rests() { clearTimeout(this.timer); clearTimeout(this.lies); this.timer = 0; this.lies = setTimeout(() => this.lets(), 60e3) }
   moment() {
     const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); this.reads(); const whim = this.whims?.moment(); if (whim) this.own((l, o) => this.whims.plays(whim, o.called))
     const warm = this.heat > 1 || this.low, own = l.up || l.quirk, every = l.asleep ? 8 : !this.busy || warm && l.quirk ? (warm ? 4 : 2) : this.heat > 2 || own && (warm || l.calm) ? 2 : 1; if (this.n % every === 0) this.paint(); else if (this.ahead) this.bites()
   }
   // Does he only read just now, so that something may be painted for later? Not when somebody wants something, and not when it costs too much. warm: also when it's warm, for what only the warmth brings
-  idle(warm) { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || !warm && this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
+  idle(warm) { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || Shell.clock() < (this.tight || 0) || !warm && this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
   // May he do something of his own? One place says it for everything he does besides reading: when he's idle, and has read for a while since the last thing, whatever that was (pace.js)
   free(warm) { return this.idle(warm) && Shell.clock() >= (this.rested || 0) }
   // He reads, and when it has been long enough he gets up: to the shelf, about the room. until: when that is, by the shell's clock. He waits until what he'll look like is painted.
@@ -70,6 +72,8 @@ export class Cave {
   roams() { this.walked = true; this.own(about) }
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
+  // What was painted for later is let go. pause: and so many milliseconds nothing is painted for later either, because the device needs its memory for something else. So he stays in his chair and reads
+  lets(pause = 0) { this.stage?.lets(); this.ahead = this.drawn = null; if (this.whims) this.whims.made = null; if (pause) this.tight = Shell.clock() + pause }
   // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list
   bites() { if (!this.idle()) return; this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }

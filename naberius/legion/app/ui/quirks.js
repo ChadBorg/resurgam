@@ -198,7 +198,7 @@ export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}         
 // Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
 const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|lace)/
 export function* rehearses(stage, piece) {
-  const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], seen = new Set(), none = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}, part = (key, make) => { if (HIS.test(key) && !seen.has(key) && !stage.kept.has(key)) todo.push([key, make]); seen.add(key); return stage.kept.get(key) || none }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
+  const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], seen = new Set(), none = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}, part = (key, make) => { if (HIS.test(key) && !seen.has(key) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return none }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
   for (let i = 0; i < 8; i++) { writes(i); yield 0 }          // what's written on the pages
   // Each moment breathed in and breathed out, for nobody knows which it will be. And what's new of the book on each of its four pages: he may have turned to any of them by then
   const {s} = l, b = s.book; for (let i = 0; !act.over && i < 2000; i++) {
