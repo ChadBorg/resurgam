@@ -50,7 +50,8 @@ export class Cave {
     const warm = this.heat > 1 || this.low, own = l.up || l.quirk, every = l.asleep ? 8 : !this.busy ? (warm ? 4 : 2) : this.heat > 2 || own && (warm || l.calm) ? 2 : 1; if (this.n % every === 0) this.paint(); else if (this.ahead) this.bites()
   }
   // May he do something of his own just now? One place says it for everything he does besides reading. Not when somebody wants something, and not when it costs too much
-  free() { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
+  // warm: also when it's warm, for what only the warmth brings
+  free(warm) { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || !warm && this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
   // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list

@@ -17,25 +17,31 @@ export const smooth = (p, n = 6, closed = true) => {
   return out
 }
 
+// A shape and a row of it: where its edge crosses the height y, and whether x lies inside. And how far it is to the nearest side, in blocks
+const cuts = (p, y) => { const out = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y) out.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) } return out }
+const within = (row, x) => { let c = false; for (let i = 0; i < row.length; i++) if (x < row[i]) c = !c; return c }
+const edges = p => { const out = new Float64Array(5 * p.length); for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1]; out.set([a[0], a[1], dx, dy, dx * dx + dy * dy || 1], 5 * i) } return out }
+const near = (q, x, y) => { let m = 1e18, X = 0, Y = 0; for (let i = 0; i < q.length; i += 5) { const ax = x - q[i], ay = y - q[i + 1], dx = q[i + 2], dy = q[i + 3], t = Math.max(0, Math.min(1, (ax * dx + ay * dy) / q[i + 4])), ex = ax - t * dx, ey = ay - t * dy, d = ex * ex + ey * ey; if (d < m) { m = d; X = ex; Y = ey } } return Math.hypot(X, Y) }
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
+  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = this.box = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
     d[i] = mat; d[i + 1] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, nx))); d[i + 2] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, ny))); d[i + 3] = Math.max(1, Math.min(255, Math.round(128 + lift * 16)))
     if (this.mask) this.mask[y * this.w + x] = 1
+    const b = this.box; if (b) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y }
   }
   has(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.data[(y * this.w + x) * 4 + 3] > 0 }
   // Everything drawn inside gets one thin edge around it, over what was there before.
   group(draw, rim = MAT.rim, lift = 0) {
-    const was = this.mask, mask = this.mask = new Uint8Array(this.w * this.h); draw(); this.mask = null
-    if (rim) for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      if (mask[y * this.w + x]) continue
-      const at = (a, b) => a >= 0 && b >= 0 && a < this.w && b < this.h && mask[b * this.w + a], l = at(x - 1, y), r = at(x + 1, y), u = at(x, y - 1), d = at(x, y + 1)
+    const {w, h, mask: was, box: wide} = this, mask = this.mask = new Uint8Array(w * h), box = this.box = [w, h, -1, -1]; draw(); this.mask = null; const [x0, y0, x1, y1] = box          // only where something was drawn
+    if (rim) for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x1 + 1); x++) {
+      const i = y * w + x; if (mask[i]) continue; const l = x > 0 && mask[i - 1], r = x < w - 1 && mask[i + 1], u = y > 0 && mask[i - w], d = y < h - 1 && mask[i + w]
       if (l || r || u || d) this.put(x, y, rim, (l ? 1 : 0) - (r ? 1 : 0), (u ? 1 : 0) - (d ? 1 : 0), lift)
     }
-    if (was) for (let i = 0; i < mask.length; i++) if (mask[i]) was[i] = 1
-    this.mask = was; return this
+    if (was) for (let y = y0; y <= y1; y++) for (let i = y * w + x0, e = y * w + x1; i <= e; i++) if (mask[i]) was[i] = 1
+    if (wide && x1 >= 0) { wide[0] = Math.min(wide[0], x0); wide[1] = Math.min(wide[1], y0); wide[2] = Math.max(wide[2], x1); wide[3] = Math.max(wide[3], y1) }
+    this.box = wide; this.mask = was; return this
   }
   turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c]; return this }
   straight() { this.s = 1; this.m = [1, 0, 0, 1, 0, 0]; return this }
@@ -45,13 +51,15 @@ export class Sheet {
     puff *= this.s; const p = pts.map(q => this.map(q)); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
     for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
     x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(this.w - 1, Math.ceil(x1) + 1); y1 = Math.min(this.h - 1, Math.ceil(y1) + 1)
-    const inside = (x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
-    const near = (x, y) => { let m = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)) } return m }
-    const high = (x, y) => { const b = bump ? bump(x - this.ox, y - this.oy) : 0; if (flat) return b; const d = inside(x, y) ? near(x, y) : 0, k = Math.min(1, d / puff); return puff * Math.sqrt(1 - (1 - k) * (1 - k)) + b }
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const cx = x + .5, cy = y + .5; if (!inside(cx, cy)) continue
-      const e = .7, gx = (high(cx + e, cy) - high(cx - e, cy)) / (2 * e), gy = (high(cx, cy + e) - high(cx, cy - e)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
-      this.put(x, y, mat, -gx / l + tilt[0], -gy / l + tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0))
+    if (flat && !bump) { for (let y = y0; y <= y1; y++) { const row = cuts(p, y + .5); for (let x = x0; x <= x1; x++) if (within(row, x + .5)) this.put(x, y, mat, tilt[0], tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0)) } return this }
+    const sides = flat ? null : edges(p), high = (x, y, row) => { const b = bump ? bump(x - this.ox, y - this.oy) : 0; if (flat) return b; const d = within(row, x) ? near(sides, x, y) : 0, k = Math.min(1, d / puff); return puff * Math.sqrt(1 - (1 - k) * (1 - k)) + b }, e = .7
+    for (let y = y0; y <= y1; y++) {
+      const cy = y + .5, row = cuts(p, cy); if (!row.length) continue; const over = cuts(p, cy - e), under = cuts(p, cy + e)
+      for (let x = x0; x <= x1; x++) {
+        const cx = x + .5; if (!within(row, cx)) continue
+        const gx = (high(cx + e, cy, row) - high(cx - e, cy, row)) / (2 * e), gy = (high(cx, cy + e, under) - high(cx, cy - e, over)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
+        this.put(x, y, mat, -gx / l + tilt[0], -gy / l + tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0))
+      }
     }
     return this
   }
