@@ -76,7 +76,7 @@ Everything that was copied stands in "Passed through Legion", on all of them, fo
 
 Each of the three can show the screen of the other two, and you can use that device from there.
 
-- **On the Go,** say "show me my Thor" or "connect to the mother box", on the desktop or in a game's place in Game Mode. Holding both small menu buttons, or Esc, leaves.
+- **On the Go,** say "show me my Thor" or "connect to the mother box", on the desktop or in Game Mode. Holding both small menu buttons, or Esc, leaves.
 - **On the PC,** type `legion sight go` or `legion sight thor`.
 - **On the Thor,** in the Legion app.
 
