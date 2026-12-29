@@ -89,7 +89,7 @@ export function stands({half = 0} = {}) {
 // The lap. We look a little down on him: of each thigh one sees the upper side running back under the coat, then the edge of the knee, then its front. Between them the red cloth lies in a hollow,
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
 // sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him
-export function lap({sag = 0, tap = -1, hem: blow = 0} = {}) {
+export function lap({sag = 0, tap = -1, hem: blow = 0, kick = 0} = {}) {          // kick: how far his other foot is up from the stone, 0 to 1, its toes hanging
   const s = new Sheet(120, 76, 60, 60)
   const leg = (x0, x1, y0, y1) => s.group(() => s.line([[x0, y0], [x1, y1 - 5], [x1, y1]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}))
   const foot = (x, y, toes) => s.group(() => {
@@ -97,7 +97,7 @@ export function lap({sag = 0, tap = -1, hem: blow = 0} = {}) {
     s.poly([[x - 3.4, y - 8], [x + 3.4, y - 8], [x + 3.6, y - 2.4], [x - 3.6, y - 2.4]], M.claw, {puff: 3})
   })
   leg(-22, -18, -22, -6); foot(-18, 1, [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
-  leg(27, 27.6, -22, -1); foot(27.6, 5, [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
+  leg(27, 27.6, -22, -1 - 9 * kick); foot(27.6, 5 - 9 * kick, [[-10 + 2 * kick, 2.6 + 2 * kick, -6], [-2, 5 + kick, -1.6], [6, 4.6 + kick, 4], [12 - 2 * kick, .6 + 2.6 * kick, 7]])
   // the hollow: it falls from both thighs to the middle, comes forward and hangs over the edge of the seat in one wide bow
   s.group(() => {
     s.poly([[-14, -50], [20, -50], [19, -38], [16, -31], [11, -26 + sag], [6, -23.6 + sag], [-1, -23.6 + sag], [-6, -26 + sag], [-11, -31], [-13, -38]], M.lining, {flat: true, lift: 0})

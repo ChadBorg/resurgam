@@ -194,6 +194,16 @@ function lifts(s, [x, y]) {
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v + 1); h.knuckle(p, q) }
   }, {floor: Math.round(y) + 7 + s.oy, open: true})
 }
+// Up behind an ear, and scratching: four crooked fingers in the fur, we see the back of the hand. k: 0 to 1, how far they've pulled the fur down towards the wrist
+function scratches(s, [x, y], k) {
+  const h = hand(s, Math.round(x), Math.round(y), false), o = (p, i) => p.map(([a, b], j) => [a + (j > 1 ? 1.4 * k * (j - 1) : 0), b + (j ? 1.5 * k * j : 0) + (i % 2 ? .6 * k : 0)])
+  const F = [[[-6, -9], [-11, -14.6], [-14, -18.6], [-18.6, -23]], [[-3, -12.6], [-7.6, -19.4], [-11, -24], [-16.4, -28.6]], [[2, -14], [-1, -21.6], [-4.4, -26.6], [-10, -31.6]], [[6.4, -12], [5.6, -18.6], [3, -23.4], [-2, -28.6]]]
+  solid(s, 1, () => {
+    h.finger([[-3, -3], [-8.6, -4.4], [-12.6, -7.4], [-17, -12]], 5)
+    h.plane([[-4, 2], [-5, -3], [-8.4, -7.6], [-6.4, -12.4], [-1, -15], [4.4, -15], [8.6, -11.6], [9, -5], [6.6, 0], [3, 2.6]]); h.plane([[-5.4, -8.6], [-3, -12], [2, -13], [5.4, -10.6], [4, -5], [-1, -3.4]], 2); h.plane([[-4, 2], [-4, -2], [2, -1.6], [8, -4], [6.6, 0], [3, 2.6]], -1.4)
+    F.forEach((f, i) => h.finger(o(f, i), i === 3 ? 4 : 5)); for (const f of F) { const [a, b] = o(f, F.indexOf(f)); h.knuckle(...a); h.knuckle(...b) }
+  }, {floor: Math.round(y) - 12 + s.oy, up: true})
+}
 // The turn, from the back of the hand to its palm: the forearm stands, and we see the hand on edge, the little finger towards us, the others behind it, one a little higher than the next
 function edges(s, [x, y]) {
   const h = hand(s, Math.round(x), Math.round(y), false)
@@ -256,6 +266,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "perch") perches(s, wrist)
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
+  if (what === "scratch") scratches(s, wrist, half)
   if (what === "slide") slides(s, wrist)
   if (what === "grip" || what === "take") { cups(front, wrist, what === "take" ? 1 - half : 0); s.front = front }
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s

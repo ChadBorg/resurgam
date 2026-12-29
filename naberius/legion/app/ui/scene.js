@@ -78,7 +78,7 @@ export function draw(stage, s) {
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0); if (!s.away) {
   him("trunk" + br, () => trunk({breath: br}), X + chest, U)
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie"}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
-  him("yoke" + br, () => yoke({breath: br}), X + chest, U); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0)}; if (s.stands != null) him("stands" + s.stands, () => stands({half: s.stands}), X, Y); else him("lap" + pose(o), () => lap(o), X, Y) }
+  him("yoke" + br, () => yoke({breath: br}), X + chest, U); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.kick && {kick: q(s.kick, 4)})}; if (s.stands != null) him("stands" + s.stands, () => stands({half: s.stands}), X, Y); else him("lap" + pose(o), () => lap(o), X, Y) }
   }
   const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
