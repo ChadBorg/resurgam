@@ -19,7 +19,8 @@ const c = {
   [M.page]: "080405 0e0707 170c0b 22120f 341c16 50301f 7d5134 b98455", [M.tome]: "070406 10070b 1d0b12 2e1119 471a21 6b2d28 98492f cf7c48",
   [M.cwax]: "1c040a 3a0813 5e0d1d 8a1428 b51d30 d6382f f26a3c ffa75e", [M.fossil]: "0b090b 191416 2b2325 433739 5f4f4b 8a6c50 bd9264 e8c28c",
   [M.mist]: "0a070c 110d15 1a141f 251d2b 33293b 47394e 60506a 83728a", [M.breath]: "1a1620 2a2431 3d3546 574d62 7a6e86 a297ab c9c0cf ece6ef",
-  [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc"}
+  [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc",
+  [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c"}
 // The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
 // By a coloured fire the steps above are used, so that he still lights up in it.
 c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
@@ -115,11 +116,14 @@ void main(){
     float hot = 0., other = 0.;
     for (int i = 0; i < count; i++) { vec3 L = vec3(lamp[i].xy - q, lamp[i].z - z); float d = length(L), r = lamp[i].w, e = 1. + d * d / (r * r), k = how[i].x * max(0., dot(N, L / d) * .82 + .18) / (e * sqrt(e)); hot += k * (1. - how[i].y); other += k * how[i].y; }
     if (fire.w > .02) {
-      vec3 L = vec3(fire.xy - q, fire.z - z); float d = length(L), k = fire.w * max(0., dot(N, L / d) * .9 + .1) * 1.1 / (1. + d * d / 2700.);
+      vec3 L = vec3(fire.xy - q, fire.z - z); float d = length(L), k = fire.w * max(0., dot(N, L / d) * .9 + .1) * 1.25 / (1. + d * d / 1500.);
       if (layer < 3 && q.y < floorY) {                      // he throws his shadow on the rock behind him
         float e = (fire.z - 8.) / (fire.z - (layer == 2 ? -4. : layer == 1 ? -14. : -20.)); ivec2 i = ivec2(floor(fire.xy + (q - fire.xy) * e));
         if (i.x >= 0 && i.y >= 0 && i.x < int(size.x) && i.y < int(size.y)) { vec4 w = texelFetch(live, ivec2(i.x, int(size.y) - 1 - i.y), 0); int wm = int(w.r * 255. + .5); if (w.a > 0. && wm != 25 && wm != 31 && wm != 40 && wm != 42 && wm != 255 && wm != 14 && wm != 26) k *= .12; } }
       other += k; }
+    // The colour of a fire belongs to the cave: the wall, the posts, the floor. He keeps his black and his red, and so do the bats; only the edge that looks into the flame gets a thin line of it.
+    if (layer == 3 && other > 0. && (m <= 4 || m == 6 || m == 7 || m == 9 || m == 10 || m == 18 || (m >= 20 && m <= 22) || m == 24 || m == 45 || m == 46 || m == 17 || m == 23)) {
+      vec2 way = fire.xy - q; bool edge = (m == 17 || m == 23) && fire.w > .02 && length(way) < 62. && dot(n, normalize(way)) > .45; if (!edge) { hot += min(other, .24); other = 0.; } else other = max(other, .6); }
     if (m >= 20 && m <= 24) hot *= .55;
     if (m == 14 || m == 28) { other *= .42; hot *= .8; }
     if (m == 15 || m == 16 || m == 35) other *= m == 35 ? .6 : .42;      // the stone drinks the fire: only what is cut into it glows
@@ -145,6 +149,7 @@ void main(){
       float lean = (fbm(vec2(time * 1.7, 3.)) - .5) * 1.1 * u.y * u.y, body = 1. - abs(u.x - lean) / (1.06 * pow(max(0., 1.04 - u.y), .56) + .03), foot = smoothstep(-.16, .04, u.y);
       float v = body * 1.15 * foot + (a - .52) * 1.5 * (.25 + u.y) + (c2 - .5) * .55 - u.y * .34;
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
+      if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
   o = vec4(col * (1. - gone), 1);
 }`

@@ -2,7 +2,7 @@
 export const SIGN = {
   folder: ["...........", ".####......", "#----#####.", "#---------#", "###########", "#.........#", "#....+....#", "#...+.+...#", "#....+....#", "#.........#", "###########"],
   picture: ["...........", "###########", "#.........#", "#......++.#", "#......++.#", "#..-......#", "#.---..-..#", "#-----.---#", "#---------#", "###########", "..........."],
-  video: ["###########", "#.#.#.#.#.#", "###########", "#...+.....#", "#...+++...#", "#...+++++.#", "#...+++...#", "#...+.....#", "###########", "#.#.#.#.#.#", "###########"],
+  video: ["###########", "#.#.#.#.#.#", "###########", "#...+.....#", "#...++....#", "#...+++...#", "#...++....#", "#...+.....#", "###########", "#.#.#.#.#.#", "###########"],
   sound: [".....####..", ".....#..##.", ".....#...#.", ".....#...#.", ".....#.....", ".....#.....", "..+++#.....", ".+++++.....", ".+++++.....", "..+++......", "..........."],
   text: [".########..", ".#......#..", ".#.----.#..", ".#......#..", ".#.----.#..", ".#......#..", ".#.---..#..", ".#......#..", ".#...++.#..", ".########..", "..........."],
   document: [".#######...", ".#.....##..", ".#.....###.", ".#.---...#.", ".#.......#.", ".#.-----.#.", ".#.......#.", ".#.---++.#.", ".#....++.#.", ".#########.", "..........."],
@@ -29,9 +29,11 @@ const two = n => String(n).padStart(2, "0")
 export const clock = t => { const d = new Date(t * 1000); return two(d.getHours()) + ":" + two(d.getMinutes()) }
 export const day = (t, now = Date.now() / 1000) => { const d = new Date(t * 1000), n = new Date(now * 1000), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()) / 1000; if (t >= a && t < a + DAY) return "today"; if (t >= a - DAY && t < a) return "yesterday"; return MONTH[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() === n.getFullYear() ? "" : ", " + d.getFullYear()) }
 export const long = t => { const d = new Date(t * 1000); return `${MONTH[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${clock(t)}` }
+export const brief = t => { const d = new Date(t * 1000), now = new Date(); return `${MONTH[d.getMonth()].slice(0, 3)} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear()}, ${clock(t)}` }
 export const month = t => { const d = new Date(t * 1000); return MONTH[d.getMonth()] + " " + d.getFullYear() }
 export const left = s => s < 60 ? Math.max(1, Math.round(s)) + " s left" : s < 3600 ? Math.round(s / 60) + " min left" : (s / 3600).toFixed(1) + " h left"
 export const count = (n, one, many = one + "s") => (n === 1 ? "1 " + one : n.toLocaleString("en-US") + " " + many)
 // The end of a name is always to be seen: "Holiday in the mou…tains.mp4"
 export const ends = name => { const c = [...name], k = c.length > 14 ? Math.min(9, Math.max(6, c.length - c.lastIndexOf(".") + 2)) : 0; return [c.slice(0, c.length - k).join(""), c.slice(c.length - k).join("")] }
 export const KIND = {folder: "Folder", picture: "Picture", video: "Video", sound: "Sound", text: "Text", document: "Document", archive: "Packed files", program: "Program", disk: "Disk", other: "File"}
+export const MANY = {folder: "folders", picture: "pictures", video: "videos", sound: "sound files", text: "text files", document: "documents", archive: "packed files", program: "programs"}

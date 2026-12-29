@@ -3,6 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 bat="${1:-build/naberius}"; bad=0
+export PATH="${PWD}/tests/apart:${PATH}"          # no test reaches the real services of whoever runs this
 wrong() { echo "WRONG: $*"; bad=1; }
 
 # What he understands: expected|spoken

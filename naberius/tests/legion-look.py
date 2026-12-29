@@ -1,6 +1,7 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
 import contextlib, ctypes, fcntl, http.client, io, itertools, json, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
+os.environ["PATH"] = f"{here}/apart:{os.environ['PATH']}"          # never the real services of whoever runs this
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(path))
 import look as T
@@ -96,7 +97,7 @@ class World:
             raise Away()
         if head not in self.tree or self.state.get(head) == "none":
             raise No(404, "nothing", "That isn't there.")
-        state = self.state[head]
+        state = "asleep" if head == "thor" and time.time() - NOW < self.plan.get("nap", 0) else self.state[head]       # nap: it's gone, and nobody has noticed
         if state != "on":
             time.sleep(.02)
             raise No({"off": 503, "asleep": 503, "closed": 403, "old": 505}[state], state, {"off": "Your Thor is off or out of reach.", "asleep": "Your Thor doesn't answer. It may be asleep.", "closed": "Your Thor is closed to looking. On it, \"legion look on\" opens it.",
@@ -123,7 +124,7 @@ class World:
         return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
 
     def echo(self, head):
-        time.sleep(.03); return 14.2
+        time.sleep(.03); self.at(head + ":/"); return 14.2
 
     def list(self, at, first=0, most=500, sort="name", down=False):
         self.wait()
@@ -359,7 +360,7 @@ class Tube:
         begin = [os.path.realpath(__file__), "--pretend", json.dumps(plan or {})] if real is None else [path]
         full.update({} if real is None else {"NABERIUS_LEGION": real, "NABERIUS_LEGION_ALONE": "1"})
         self.p = subprocess.Popen([sys.executable, "-B", *begin, *args], stdin=slave, stdout=slave, stderr=slave, env=full, start_new_session=True, cwd=top,
-                                  preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+                                  preexec_fn=lambda: (fcntl.ioctl(0, termios.TIOCSCTTY, 0), signal.signal(signal.SIGINT, signal.SIG_DFL)))    # a test begun in the background would hand down "no Ctrl+C"
         self.main, self.alt, self.modes, self.odd, self.raw, self.rest = self.blank(), self.blank(), set(), [], bytearray(), ""
         self.x = self.y = 0; self.style = (None, None, 0); self.title = ""; self.last = time.monotonic()
         import codecs
@@ -751,9 +752,10 @@ b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("
 
 # ------------------------------------------------ news that come late
 said = []; job = {"id": "j", "name": "x.zip", "from": "go:/x.zip", "to": "box:/", "state": "going", "ended": None}
-app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
+app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, ended={}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
 T.App.moved(app, [{**job, "state": "stopped", "ended": 5.}]); want("the stop from before it went on again", (app.jobs["j"]["state"], said), ("going", []))
 T.App.moved(app, [{**job, "state": "stopped", "ended": 6.}]); want("and a new one", (app.jobs["j"]["state"], said), ("stopped", ["Stopped."]))
+app.ended["j"] = time.monotonic(); T.App.moved(app, [job]); want("how it was before the stop", app.jobs["j"]["state"], "stopped"); app.ended["j"] -= 3; T.App.moved(app, [job]); want("somebody else let it go on", app.jobs["j"]["state"], "going")
 
 # ------------------------------------------------ searching as one says it
 TUESDAY = time.mktime((2026, 12, 29, 1, 0, 0, 0, 0, -1))
@@ -967,6 +969,8 @@ def states():
         t = Tube({"state": {"thor": state}}, ["thor"], 100, 30); want(state + " is said in words", t.see(words)); t.send("c"); t.pump(.1); want("and copying from there does no harm", t.see("nothing to copy here")); t.send("esc"); want("on the first page, too", t.see({"off": "off or asleep", "asleep": "asleep", "closed": "closed to looking", "old": "needs an update"}[state])); t.send("q"); t.end(); t.close()
     t = Tube({"away": 1}, [], 80, 24); want("no Legion on this PC", t.see("Legion isn't running on this PC.")); t.send("1"); t.pump(.3); want("and still no hanging", t.p.poll(), None); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"state": {"thor": "none"}}, [], 80, 24); want("a device that isn't linked", t.see("not linked yet")); t.send("3"); want("and how to change that", t.see("isn't linked yet. Open Legion in the Start menu")); t.send("q"); t.end(); t.close()
+    t = Tube({"nap": 3}, ["thor"], 100, 30); want("gone so briefly that the list never knew", t.see("It may be asleep") and "3 Thor ●" in t.text()); want("and it still opens by itself", t.see("Movies", seconds=22)); t.send("q"); t.end(); t.close()
+    t = Tube(args=["thor"], w=100, h=30); t.see("Movies"); t.send("down", "enter"); t.see("Thor ► Download"); t.pump(.2); t.send("back"); t.see("Movies"); t.pump(.2); t.send("1"); t.see("SD card"); t.send("3"); want("back to where one was last, not to an older place", t.see("Movies", "DCIM")); t.send("q"); t.end(); t.close()
     t = Tube({"slow": 1.2}, ["go"], 100, 30); want("a slow one is being asked", t.see("Asking the Legion Go", seconds=1.1)); want("and answers", t.see("Pictures")); t.send("q"); t.end(); t.close()
 
 
@@ -977,9 +981,9 @@ def copies():
     t.send("down"); want("one can go on meanwhile", t.see("controller-layout.png  "))
     want("it arrives and is seen on the other side", t.see("is on the Mother Box now. The original is still on the Legion Go.", seconds=8) and t.text().count("Clip 12-24 boss.mp4") >= 3)
     t.send("space", "space"); want("two marked", t.see("2 marked")); t.send("c"); want("both go", t.see("Copying 2 files")); t.send("j"); want("the list of copies", t.see("Copies", "Done.")); t.send("esc")
-    t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.")); t.pump(.3)
-    want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box"))
-    t.click("setup-tool.exe", move=(t.text().index("3 Thor") + 2, 0)); want("onto a device at the top", t.see("Copying setup-tool.exe to Thor"))
+    t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.") or t.see("is on the Thor now")); t.pump(.3)
+    want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box", seconds=2) or t.see("soundtrack.flac is on the Mother Box now") or "=♫ soundtrack.flac" in t.text())
+    t.click("setup-tool.exe", move=(t.text().index("3 Thor") + 2, 0)); want("onto a device at the top", t.see("Legion Go ► Thor", " setup-tool.exe  ", "% ·"))
     t.send("j"); t.pump(.2); t.send("x"); want("stopped", t.see("Stopped.")); t.send("g"); want("and on again", t.see("goes on.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"size": 30e6, "speed": 60e6, "fail": 1}, ["go:/Downloads"], 100, 30); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); want("no room", t.see("There is no room on your Thor.", "tries it again")); t.send("j", "g"); want("another try", t.see("Done.")); t.send("q"); t.end(); t.close()
 
@@ -1041,7 +1045,7 @@ def commands():
     want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
     code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
-    t = Tube(args=["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
+    t = Tube({"size": 2e9}, ["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
 
 
 def throne():
@@ -1096,8 +1100,8 @@ def real():
     at = top + "/three"; os.makedirs(at)
     three_ = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--three", at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={"PATH": os.environ["PATH"], "HOME": top, "XDG_STATE_HOME": top + "/x", "NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere"})
     def do(words): three_.stdin.write(words + "\n"); three_.stdin.flush(); return three_.stdout.readline()
-    def run(*args, **env):
-        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/box/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", **ZONE, "NABERIUS_LEGION": f"{at}/box/state", "NABERIUS_LEGION_ALONE": "1", **env})
+    def run(*args, here="box", **env):
+        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/{here}/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", **ZONE, "NABERIUS_LEGION": f"{at}/{here}/state", "NABERIUS_LEGION_ALONE": "1", **env})
         return r.returncode, r.stdout + r.stderr
     try:
         want("three services", three_.stdout.readline(), "ready\n")
@@ -1115,9 +1119,14 @@ def real():
         want("real: a copy between the two others", t.see("is on the Legion Go now. The original is still on the Thor.", seconds=15)); want("real: whole, too", same("thor/home/Downloads/from the thor.bin", "go/home/Downloads/from the thor.bin")); want("and it shows up over there", t.see("from the thor.bin"))
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
+        code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
+        want("real: once more, and it says what that one is called now", run("copy", "pc:/Downloads/from the box.bin", ".", here="go"), (0, "from the box.bin is in Legion Go ► Pictures now, as from the box (2).bin.\n"))
+        code, out = run("find", "from the b*.bin", here="go"); want("real: found with a star", (code, "go:/Pictures/from the box (2).bin" in out, "the go.bin" in out), (0, True, False))
+        want("real: a size nobody has", run("find", "over 99999999999999999999 TB", here="go")[1].count("number"), 0)
+        g = Tube(args=["thor"], w=120, h=32, real=f"{at}/go/state"); want("real: on the Go: the window", g.see("big film.mkv")); g.click(" LEGION "); want("real: on the Go: he knows where he is", any(re.search(r"1  Legion Go(?s:.{0,400})you are here(?s:.*)2  Mother Box", g.text()) or g.pump(.1) for _ in range(100))); want("real: on the Go: nothing odd", g.odd, []); g.send("q"); want("real: on the Go: clean", g.end(), (0, True)); g.close()
         do("off thor"); t.send("3"); t.pump(.2); t.send("r"); want("real: the Thor goes off", t.see("Your Thor", "R tries again", seconds=12)); do("on thor"); want("real: and comes back by itself", t.see("big film.mkv", seconds=25))
         do("shut go"); t.send("1"); t.pump(.3); t.send("r"); want("real: the Go is closed to looking", t.see("closed to looking", seconds=10))
-        do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); t.send("r"); want("real: and is there again", t.see("big film.mkv", seconds=30) or bool(t.send("r")) or t.see("big film.mkv", seconds=8))
+        do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); want("real: and it's noticed by itself", t.see("3 Thor ●", seconds=30)); t.send("3"); want("real: and is there again", t.see("big film.mkv", seconds=30))
         want("real: nothing odd", t.odd, []); t.send("q"); want("real: clean", t.end(), (0, True)); t.close()
         want("real: legion log", (lambda r: (r[0], "from the go.bin, copied from your Go to the mother box" in r[1]))(run("log")), (0, True))
     finally:

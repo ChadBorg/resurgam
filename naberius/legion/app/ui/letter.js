@@ -31,6 +31,7 @@ export function letter(count = 1) {
   // later dots lie over earlier ones: only the uppermost counts
   const top = new Map(); for (const d of dots) top.set(d[0] + 999 * d[1], d); const all = [...top.values()]
   const how = ([x, y, , , , , late]) => { const u = x + off / 2, v = y - off / 2 + (n > 1 ? 1 : 0), e = Math.min(u, W - 1 - u, (v + 2) * 1.25, (H - 1 - v) * 1.4); return e + 7 * (soft(x * .24 + 5, y * .24) - .5) + 1.5 * grain(x, y) + (late ? 60 + (y - wy) * -1.4 : 0) }
-  all.map(d => [how(d), d]).sort((a, b) => a[0] - b[0]).forEach(([, d], i) => { d[6] = i })
+  // The paper is gone when 95 of 100 are there. The seal takes the rest, and half of it is left in the end: it breaks (see errand.js)
+  const late = all.filter(d => d[6]).length, paper = all.length - late; all.map(d => [how(d), d]).sort((a, b) => a[0] - b[0]).forEach(([, d], i) => { d[6] = all.length * (i < paper ? .95 * i / paper : .95 + .1 * (i - paper) / late) })
   const out = {w: W, h: H, dots: all, whole: all.length}; done.set(n, out); return out
 }

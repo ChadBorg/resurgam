@@ -639,6 +639,13 @@ def sort_key(name):
     return [int(p) if n % 2 else p for n, p in enumerate(re.split(r"([0-9]{1,18})", name.casefold()))]
 
 
+def named(words):
+    """Whether a name has all these words in it. A word with * or ? in it may also be a pattern for the whole name, as on Windows: *.mp4"""
+    like = lambda w: re.compile(fnmatch.translate(w.replace("[", "[[]"))).match if "*" in w or "?" in w else lambda name: None
+    all_, whole = [(w, like(w)) for w in words], like(" ".join(words))
+    return lambda name: whole(name) is not None or all(w in name or p(name) is not None for w, p in all_)
+
+
 def spelled_out(path):
     """Windows knows long names by a short one, too: PASSWO~1.TXT is passwords.txt."""
     if WINDOWS and "~" in path:
@@ -994,7 +1001,7 @@ class Eyes:
 
     def walk(self, real, parts, words, fits=lambda i: True):
         """Goes through everything below, the near ones first. Links aren't followed: they can go in circles."""
-        todo = collections.deque([(real, parts)])
+        todo, fit = collections.deque([(real, parts)]), named(words)
         if not parts:
             todo += [(p, ["+" + n]) for n, (p, _) in self.disks().items() if not p.startswith(real + os.sep)]
         while todo:
@@ -1006,7 +1013,7 @@ class Eyes:
                 continue
             for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
                 low = unicodedata.normalize("NFC", name).casefold()
-                hit = {"at": join(at, name), **self.entry(name, folder, e)} if all(w in low for w in words) else None
+                hit = {"at": join(at, name), **self.entry(name, folder, e)} if fit(low) else None
                 yield hit if hit and fits(hit) else None, at
                 if folder and not e.is_symlink() and len(parts) < 60 and not (WINDOWS and e.stat(follow_symlinks=False).st_reparse_tag == 0xA0000003):
                     todo.append((os.path.join(real, name), [*parts, name]))
@@ -1223,8 +1230,9 @@ class Book:
         head, way_, kind = q.get("head") or "", q.get("way") or "", q.get("kind") or ""
         with self.lock:
             rows = list(self.all.values())
+        has = named(words)
         fit = [e for e in rows if (not head or head in ((e["to"],) if way_ == "to" else (e["from"],) if way_ == "from" else (e["from"], e["to"]))) and (not kind or e["kind"] == kind)
-               and (not words or all(w in unicodedata.normalize("NFC", e["name"]).casefold() for w in words))]
+               and (not words or has(unicodedata.normalize("NFC", e["name"]).casefold()))]
         page = [e for e in reversed(fit) if e["n"] < before][:most]
         since = min((e["time"] for e in rows[:50]), default=0)
         return {"entries": [self.told(e) for e in page], "total": len(fit), "since": since, "more": bool(page) and page[-1]["n"] > fit[0]["n"], "late": 0, "says": self.says(rows, since)}
@@ -1735,7 +1743,12 @@ class Porter:
             return self.done(j, at, half["whole"], half)
         if self.closed() and j.get("asked") != me.head:         # whatever the PC thinks
             raise No(403, "closed", f"{cap(YOUR[me.head])} is closed to looking.")
-        folder = me.goal(j["to"])
+        try:
+            folder = me.goal(j["to"])
+        except No as n:
+            if n.what != "nothing":
+                raise
+            raise No(404, "nowhere", f"There's no folder \"{shows((split(j['to'])[1] or [''])[-1])}\" on {YOUR[me.head]} to put it in.")
         what = self.look.about(j["from"])
         name = me.fresh(str(j.get("name") or what["name"]), what["kind"] == "folder")
         words = ""
@@ -2255,8 +2268,10 @@ class Desk:
     def copy(self, who, body):
         """Begins copies. The device they go to does the work."""
         what, to, by = body.get("from"), body.get("to"), body.get("by") if body.get("by") in Book.WAYS else "app" if who == "app" else "terminal"
-        if not isinstance(what, list) or not 0 < len(what) <= 100 or not all(isinstance(w, str) for w in what):
+        if not isinstance(what, list) or not what or not all(isinstance(w, str) for w in what):
             raise No(400, "place", "What should I copy?")
+        if len(what) > 100:
+            raise No(400, "place", "That's more than 100 things in one go. Send them in parts.")
         goal, parts = split(to)
         if goal == "store" or goal == "app" and who != "app":
             raise No(400, "place", "That isn't a place I know.")
@@ -4854,8 +4869,8 @@ def do_do(me, words, by="owner"):
         why = why_away(me, a.why)
         asleep = a.why != "tailscale" and "Your PC is on" not in why and me.alarm()
         print("The mother box is asleep. I'm waking it up, then it gets to work." if asleep else f"{why} I keep this and hand it over when it's back. Say \"stop the errand\" to take it back.")
-        if not runs:
-            begin_service()
+        if not runs and (problem := begin_service(me)):
+            print(problem.strip())
         return 0
     if name:
         me.drop(name)
@@ -5039,8 +5054,8 @@ def do_send(me, what, words):
     else:
         me.leave(one(path, to))
     if me.head != "box":
-        if not me.poke():
-            begin_service()
+        if not me.poke() and (problem := begin_service(me)):
+            print(problem.strip())
     on = {h["head"]: h["on"] for h in me.known["heads"]}
     if me.head != "box" and not me.known["online"]:
         print(f"{why_away(me, me.known['why'])} I send {name} as soon as it's back."); return 0
@@ -5072,10 +5087,18 @@ def do_vessel(me, what, words, by="owner"):
     return 0 if good else 1
 
 
-def begin_service(what="start"):
-    if not WINDOWS and shutil.which("systemctl"):
-        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            quiet(["systemctl", "--user", what, "--no-block", "naberius-legion.service"], timeout=10)
+def begin_service(me, what="start"):
+    """Starts or stops the service that looks after this device, and says so if it doesn't come up. A test and a Legion in a folder of its own have none: that one belongs to the owner."""
+    if WINDOWS or ALONE or os.path.realpath(me.at) != os.path.realpath(usual_home()) or not shutil.which("systemctl"):
+        return ""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        quiet(["systemctl", "--user", what, "naberius-legion.service"], timeout=10)
+    end = time.monotonic() + 5
+    while what != "stop" and not me.poke():
+        if time.monotonic() > end:
+            return f" But my line to it doesn't start here. Restart {YOUR[me.head]}, then it comes by itself."
+        time.sleep(.1)
+    return ""
 
 
 def nearby():
@@ -5121,8 +5144,7 @@ def do_join(at, words, name):
                 keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
                 gone(os.path.join(at, "known.json"))
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()
-                begin_service()
-                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now."); return 0
+                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}"); return 0
         except (OSError, http.client.HTTPException, ValueError, AttributeError):
             words = "The connection to the mother box broke off. Try it once more." if asked else "I can't reach Legion on the PC. Is somebody signed in there, and is Tailscale on here and there?"
     print(words)
@@ -5136,7 +5158,7 @@ def do_leave(me):
         me.ask("POST", "/unpair", {"head": me.head}, 3)
     except (Away, No):
         said = " The mother box doesn't know yet. On the PC, take this device off its list, too."
-    begin_service("stop"); me.poke()
+    begin_service(me, "stop"); me.poke()
     if me.head == "go" and os.path.exists(os.path.join(HERE, "legion_door.py")):
         door_part().hide(me.path("door"))
     gone(me.path("known")); gone(os.path.join(me.at, "ledger.txt"))

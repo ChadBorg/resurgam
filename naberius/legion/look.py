@@ -1,4 +1,4 @@
-"""Legion in the terminal: looks into the Go, the Thor and this PC, and copies between them.
+"""Legion in the terminal: looks into the Go, the Thor and the PC, and copies between them.
 
     legion                              opens it: two sides, with keys and mouse
     legion go                           the same, right at the Go. Also: thor, pc
@@ -260,7 +260,7 @@ class Wish:
         self.told.append((3, "on the " + " or ".join(CALLED[h] for h in ORDER if h in self.heads)))
 
     def size(self, over, n, unit):
-        n = int((1 if n[0] == "a" else float(n.replace(",", "."))) * 1000 ** (1 + "kmgt".index(unit)))
+        n = min(10 ** 15 - 1, int((1 if n[0] == "a" else float(n.replace(",", "."))) * 1000 ** (1 + "kmgt".index(unit))))        # more than that no device takes, and none has
         self.least, self.most = (n, None) if over else (None, n)
         self.told.append((2, f"{'over' if over else 'under'} {big(n).replace('.0 ', ' ')}"))
 
@@ -1958,6 +1958,12 @@ def shown(item):
     return safe(item.get("show") or item.get("name") or "?")
 
 
+def renamed(j):
+    """What a copy is called where it lies, if that isn't what it was called here: the name was taken, or can't be used there."""
+    new = above(j.get("at") or "")[1]
+    return f", as {safe(new)}" if new and unicodedata.normalize("NFC", new) != unicodedata.normalize("NFC", j.get("name") or new) else ""
+
+
 def is_folder(item):
     return item.get("kind") in ("folder", "disk")
 
@@ -2073,7 +2079,7 @@ class Work:
         self.done, self.lock = queue.SimpleQueue(), threading.Semaphore(8)
         self.bye = threading.Event()
         self.devices, self.known, self.away, self.asked = {}, False, None, -1e9
-        self.jobs, self.past, self.first, self.seen_job, self.over_at = {}, {}, True, {}, -1e9
+        self.jobs, self.past, self.ended, self.first, self.seen_job, self.over_at = {}, {}, {}, True, {}, -1e9
         self.note, self.note_ink, self.note_from, self.note_until = "", BONE, 0, 0
         self.spots, self.click, self.drag, self.pointer = [], (0, None), None, (0, 0)
         self.born = time.monotonic()
@@ -2133,6 +2139,9 @@ class Work:
                     for p in self.panes:        # it's back: what was asked for comes by itself
                         if before and p.trouble and p.at and split(p.at)[0] == h and self.view == "files":
                             self.visit(p, p.at)
+            for p in self.panes:                # it was gone so briefly that nobody saw it: the bat calls, and an echo opens it
+                if p.trouble and p.trouble.what in ("off", "asleep"):
+                    self.call(split(p.at)[0])
         self.go(self.look.devices, then)
         if self.view == "home":
             self.go(self.news, self.told_news)
@@ -2159,6 +2168,9 @@ class Work:
 
         def then(got, bad):
             self.echoes[head] = None if bad else got
+            for p in () if bad or self.view != "files" else self.panes:
+                if p.trouble and p.trouble.what in ("off", "asleep") and not p.loading and split(p.at)[0] == head:
+                    self.visit(p, p.at)
         self.go(lambda: float(self.look.echo(head)), then)
 
     def call_all(self):
@@ -2195,6 +2207,8 @@ class Work:
             old = self.jobs.get(j["id"])
             if j.get("ended") and self.past.get(j["id"]) == j["ended"]:       # how it broke off before G was pressed: old news
                 continue
+            if j["state"] in BUSY and time.monotonic() - self.ended.get(j["id"], -99) < 2:         # how it was before X was pressed
+                continue
             self.jobs[j["id"]] = {**j, "told": time.monotonic()}
             if j["state"] in BUSY or old and old["state"] == j["state"] or not old and not fresh:
                 continue
@@ -2203,7 +2217,7 @@ class Work:
             if self.view == "home":
                 self.go(self.news, self.told_news)
             if j["state"] == "done":
-                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now. " + (safe(j["words"]) if j.get("words") else f"The original is still on the {CALLED.get(split(j['from'])[0], 'other device')}."), COLD, 8)
+                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now{renamed(j)}. " + (safe(j["words"]) if j.get("words") else f"The original is still on the {CALLED.get(split(j['from'])[0], 'other device')}."), COLD, 8)
             elif j["state"] == "failed":
                 self.say(f"{name}: {safe(j.get('words') or 'the copy broke off.')} J, then G tries it again.", RED, 12)
             else:
@@ -2235,6 +2249,7 @@ class Work:
         """Opens a folder on this side."""
         same_ = at == pane.at
         if pane.at and pane.item() and pane.hits is None:
+            pane.last.pop(pane.at, None)        # the latest one stands last
             pane.last[pane.at] = shown(pane.item()), pane.top
         if not same_:
             pane.marks, pane.items, pane.shown, pane.info, pane.cursor, pane.top = set(), [], [], {}, 0, 0
@@ -2559,6 +2574,7 @@ class Work:
         def then(got, bad):
             if bad:
                 return self.oops(bad)
+            self.ended[job["id"]] = time.monotonic()
             self.moved([got] if isinstance(got, dict) and got.get("id") else [])
         self.go(lambda: self.look.stop(job["id"]), then)
 
@@ -2571,7 +2587,7 @@ class Work:
             if bad:
                 return self.oops(bad)
             self.jobs[got["id"]] = {**got, "told": time.monotonic()}
-            self.past[got["id"]] = job.get("ended")
+            self.past[got["id"]] = job.get("ended"); self.ended.pop(got["id"], None)
             self.say(f"{shown(got)} goes on.", SKIN)
         self.go(lambda: self.look.again(job["id"]), then)
 
@@ -4436,7 +4452,7 @@ HELP = (
     ("", ""),
     ("Mouse", "click, twice to open, right button marks, wheel scrolls."),
     ("", "Drag a file to the other side, or onto a device at the top."),
-    ("", "A file dragged in from a Windows folder can be copied, too."))
+    ("", "A file dragged in from " + ("a Windows folder" if WINDOWS else "the file manager") + " can be copied, too."))
 
 
 # ------------------------------------------------------------------ the plain commands
@@ -4695,7 +4711,7 @@ def do_copy(look, froms, to, line=None):
         last = ""
         lies = j.get("at") or to
         if j["state"] == "done":
-            tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now." + (f" {safe(j['words'])}" if j.get("words") else ""))
+            tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now{renamed(j)}." + (f" {safe(j['words'])}" if j.get("words") else ""))
         else:
             tell(f"{shown(j)}: {safe(j.get('words') or 'stopped.')}")
         return j["state"] != "done"

@@ -2,7 +2,8 @@
 import hashlib, http.client, importlib.util, itertools, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, types, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../tools/legion.py")
 top = tempfile.mkdtemp(prefix="legion-core-")
-os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips")
+os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips",
+                  PATH=f"{here}/apart:{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
 sys.dont_write_bytecode = True
 made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L)
 bad, only, cries = 0, sys.argv[1:], []
@@ -460,7 +461,7 @@ def files():
     go = w.heads["go"]; go.GATHER = 1; go.free = lambda: 100 << 20; w.told["go"].clear(); w.say("go", "do", "the huge one")
     want("no room: he hears it", until(lambda: w.news("go")) and w.news("go")[0]["words"], "Here it is. There is no room here for huge.bin. Make room, then it comes by itself.")
     want("the PC knows", until(lambda: list(w.box.files.values())[-1]["stuck"]), {"go": "full"})
-    del go.free; go.work.set()
+    del go.free, go.GATHER; go.work.set()
     want("room again", until(lambda: w.news("go", "file")) and w.news("go", "file")[0]["words"], "huge.bin is here now, in Downloads, Legion."); want("said once each", len(w.news("go")), 2)
     # Odd names
     names = ["CON.txt", "a:b?c*.txt", "..hidden", "-rf", "日" * 80 + ".mp4", "gnp\u202egpj.exe", "new\nline.txt", "nul", "end.", "ok.tar.gz", "Aux.c", "😀.png", "big.bin"]
@@ -656,8 +657,28 @@ def where():
     want("two devices, said in every way", n, 0)
 
 
+def service():
+    """The service on the Go: only for the owner's own Legion, however often it's asked for, and not silent when it doesn't come up."""
+    said, own = os.environ["SYSTEMCTL_SAID"], L.usual_home()
+    asked = lambda: open(said).read().split("\n")[:-1] if os.path.exists(said) else []
+    want("no test ever asked for a service", asked(), [])
+    os.makedirs(own, exist_ok=True); runs = [False, False, True]
+    me = types.SimpleNamespace(at=own, head="go", poke=lambda: runs.pop(0) if len(runs) > 1 else runs[0])
+    want("nor does it when it is alone", (L.begin_service(me), asked()), ("", []))
+    L.ALONE = False
+    try:
+        want("a Legion in another folder leaves the owner's alone", (L.begin_service(types.SimpleNamespace(at=f"{top}/another", head="go", poke=lambda: False)), asked()), ("", []))
+        want("started, and it came up", (L.begin_service(me), asked()), ("", ["--user start naberius-legion.service"]))
+        runs[:] = [False]; t = time.monotonic(); want("it doesn't come up: said", L.begin_service(me), " But my line to it doesn't start here. Restart your Go, then it comes by itself."); want("after a moment", 4 < time.monotonic() - t < 9)
+        want("stopped, without waiting", (L.begin_service(me, "stop"), asked()[-1]), ("", "--user stop naberius-legion.service"))
+    finally:
+        L.ALONE = True; os.unlink(said)
+    unit = open(os.path.join(here, "../data/naberius-legion.service")).read()
+    want("the service is never given up", [w in unit for w in ("StartLimitIntervalSec=0\n", "Restart=on-failure\n", "StartLimitBurst")], [True, True, False])
+
+
 begun = time.monotonic()
-for test in (where, linking, signing, errands, queue, away, killed, files, vessel, phone):
+for test in (service, where, linking, signing, errands, queue, away, killed, files, vessel, phone):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         t = time.monotonic()
         try:
@@ -668,6 +689,7 @@ for test in (where, linking, signing, errands, queue, away, killed, files, vesse
             print(f"---- {test.__name__}: {time.monotonic() - t:.1f} s")
 logs = "".join(open(os.path.join(r, n)).read() for r, _, names in os.walk(top) for n in names if n == "log.txt")
 want("nothing broke that wasn't meant to", cries + [t for t in re.split(r"(?m)^(?=\d{4}-)", logs) if "Traceback" in t and "ZeroDivisionError" not in t and "No space left" not in t], [])
+want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 shutil.rmtree(top, ignore_errors=True)
 if not bad:
     print(f"Legion: four devices, {time.monotonic() - begun:.0f} seconds, everything arrived.")
