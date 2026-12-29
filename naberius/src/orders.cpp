@@ -122,6 +122,10 @@ QString Orders::meant(const QString &words, bool legion) {
         two(R"(\b(two|2)[ -]*play(er|ers|a)\b|^\W*(?:(?:hey|ok|okay|naberius|please|start|stop|end|quit|switch|go|turn|on|off)\W+)*(to|too)[ -]*play(er|ers|a)\b|\bsplit (up )?(the |my )?(controllers|arms)\b)", i), one(R"(\b(one|won|1|single)[ -]*play(er|ers|a)\b)", i),
         light(R"(\b(joystick|joy stick|stick|sticks|controller|controllers|thumbstick)s?[ -]*(ring )?lights?\b|^\W*(turn |switch |put )?(on |off )?(the |your )?lights?( on| off)?\W*$)", i),
         box(R"(\b(mother|mothers|mutter|mudder)[ -]*(box|boxes|bucks|books|fox|blocks|bot|bach)\b)", i), other(R"(\b(other|brother|another)[ -]*box\b)", i),        // the second one only right after "connect to"
+        // Misheard names only where "screen" makes it sure. The whole sentence has to be that, so an errand about files on the Thor stays one.
+        thor(R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|i want to|i wanna|now|and|let's|lets)\W+)*(?:(?:connect|link|jack|hook|put|take|bring|get|switch)(?: me)?(?: up| over| on| back)?(?: in)?(?: on| to| onto| into)+|(?:show|open|give|see|view|watch|mirror|control|steer|use|stream|let me (?:see|use|control|steer|look at)|look at|leave|close|disconnect(?: me)?(?: from)?|get(?: me)? (?:off|out of|back from)|stop (?:showing|watching|mirroring|controlling|streaming|looking at)|unlink from)(?: me)?(?: on)?) )"
+             R"((?:(?:my|the) )?(?:ayn )?(?:thor(?:'?s)?(?: screen)?|(?:tour|door|store|tor|torr|tore|thaw|sore|four|thorn)(?:'?s)? screen)(?:[ ,]+(?:here|again|now|please|over here|on (?:this|the|my) (?:go|legion go|screen|tv)))*\W*$)", i),
+        leaves(R"(\b(?:leave|close|disconnect|off|out of|back from|stop|unlink)\b)", i),
         to(R"(\b(connect|boot|link|stream|jack)( me)?( up)?( in)?( to| into)?\b)", i), go(R"(\b(connect|boot|link|stream|jack|go|take|open|start|launch|show|switch|bring|get|wake)\b)", i),
         leave(R"(\b(disconnect|leave|close|stop|quit|exit|end|off|out|unlink)\b|\bback\b.*\bfrom\b)", i),
         clips(R"(^\W*((hey|ok|okay|yo|naberius|please|can you|could you|go ahead and|and|now)\W+)*(clip|klip|clipped)\W+(it|that|this|dat|the last|last|the past|past)\b)"
@@ -147,6 +151,7 @@ QString Orders::meant(const QString &words, bool legion) {
     if (const QString f = Cool::fastMeant(words); !f.isEmpty()) return "fast " + f;
     if (const QString s = Cool::steadyMeant(words); !s.isEmpty()) return "steady " + s;
     if (question.match(words).hasMatch()) return {};
+    if (thor.match(words).hasMatch()) return leaves.match(words).hasMatch() ? QStringLiteral("thor off") : QStringLiteral("thor on");
     if (const bool sure = box.match(words).hasMatch(); sure || (other.match(words).hasMatch() && to.match(words).hasMatch())) {
         if (leave.match(words).hasMatch()) return QStringLiteral("box off");
         return go.match(words).hasMatch() || (sure && words.split(' ', Qt::SkipEmptyParts).size() <= 3) ? QStringLiteral("box on") : QString();
@@ -213,6 +218,7 @@ QString Orders::ask(const QString &job, const QString &what) {
     if (job == "lights") return lights->ask(what);
     if (legion && (job == "legion" || job == "sheet")) return legion->ask(job, what);
     if (job == "box") return box(what);
+    if (job == "thor") return thor(what);
     if (job == "clip") return clip(what);
     if (job == "phone") return phone(what);
     if (job == "battery") return battery(what);
@@ -315,6 +321,7 @@ QString Orders::phone(const QString &what) {
 QString Orders::box(const QString &what) {
     QProcess p; p.start(tool("nab-box"), {"status"}); p.waitForFinished(4500);
     const QString now = QString::fromLatin1(p.readAllStandardOutput()).trimmed();
+    if (now == "thor") return what == "off" ? thor(what) : QStringLiteral("You are on your Thor right now. Leave it first, then ask again.");
     if (now == "unpaired") return QStringLiteral("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.");
     if (now.isEmpty() && what == "on") { QProcess::startDetached(tool("nab-box"), {"go"}); return QStringLiteral("Connecting to the mother box. That can take a moment."); }        // it says itself what is wrong
     if (now.isEmpty()) return QStringLiteral("I couldn't look for the mother box. Ask me on the desktop to look into it.");
@@ -331,6 +338,18 @@ QString Orders::box(const QString &what) {
     QProcess::startDetached(tool("nab-box"), now == "asleep" ? QStringList{"go", "told"} : QStringList{"go"});
     if (now == "away") return QStringLiteral("Connecting to the mother box from afar. The picture is a bit lighter so it keeps up.");
     return now == "ready" ? QStringLiteral("Connecting to the mother box.") : QStringLiteral("The mother box is asleep. I'm waking it up. That can take a minute.");
+}
+// The Thor's screen on this Go, through Legion.
+QString Orders::thor(const QString &what) {
+    QProcess p; p.start(tool("nab-box"), {"status"}); p.waitForFinished(4500);
+    const QString now = QString::fromLatin1(p.readAllStandardOutput()).trimmed();
+    if (what == "off") { if (now != "thor") return QStringLiteral("We aren't on your Thor."); QProcess::startDetached(tool("nab-box"), {"leave"}); return QStringLiteral("Leaving your Thor. It keeps running."); }
+    if (what == "status") return now == "thor" ? QStringLiteral("You are on your Thor.") : QStringLiteral("We aren't on your Thor.");
+    if (what != "on") return QStringLiteral("on, off or status");
+    if (now == "thor") return QStringLiteral("You are already on your Thor.");
+    if (now == "here" || now == "open" || now == "waking") return QStringLiteral("The mother box has the screen. Leave it first, then ask again.");
+    if (!Legion::paired()) return QStringLiteral("That goes through Legion, and this Go isn't linked yet. Open Legion on your PC and pick \"Link a device\".");
+    QProcess::startDetached(tool("nab-box"), {"go", "thor"}); return QStringLiteral("Reaching for your Thor. If it asks something, touch yes on it.");
 }
 void Orders::read(QProcess &from) {
     while (from.canReadLine()) {

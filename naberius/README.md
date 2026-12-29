@@ -30,6 +30,8 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Stop the errand", "Cancel the errand" | The PC drops it. What it made so far stays on the PC (needs Legion) |
 | "Connect to the mother box", "Mother box" | Shows your PC here, through Moonlight. Wakes it up if it sleeps at home |
 | "Leave the mother box", "Disconnect from the mother box" | Ends the picture. The PC keeps running |
+| "Show me my Thor", "Connect to my Thor" | Shows your Thor's screen here, and you can use it from here. Say yes on the Thor if it asks (needs Legion) |
+| "Leave my Thor", "Disconnect from my Thor" | Ends the picture. The Thor keeps running (needs Legion) |
 | "Send that to my Thor", "Send that to the mother box", "Send that everywhere" | The newest result or clip goes there. The Go, the mother box, "both" and "everywhere" work too. A device that is off gets it when it wakes up (needs Legion) |
 | "Send that to my phone", "Show my clips" | Shows a code that opens your clips on the phone |
 | "Remember that my sister's birthday is on May 3rd", "What do you remember?", "Forget that my sister's birthday is on May 3rd" | Every Naberius knows it from then on. No passwords or codes (needs Legion) |

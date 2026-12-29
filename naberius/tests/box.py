@@ -123,18 +123,48 @@ open(T + "/yes", "w").close(); want("or is closed there first", way(silent), (0,
 os.remove(T + "/go/legion-glass"); want("without a curtain Moonlight asks it itself", way("[ $QT_QPA_PLATFORM ] && sleep 20; exit 0")[:2], (0, ["offscreen", "seen"]))
 door.shutdown()
 
+# The Thor's screen instead. The window is Legion's; here it only has to start, be told apart, and end properly
+with open(T + "/go/legion.py", "w") as f: f.write(f"""import os, sys, time
+open("{T}/sign", "a").write(" ".join(sys.argv[1:]) + "\\n")
+if os.path.exists("{T}/fails"): print("One moment.\\nYour Thor isn't linked with the mother box yet."); sys.exit(1)
+try: time.sleep(20)
+except KeyboardInterrupt: open("{T}/sign", "a").write("over\\n")
+""")
+go = T + "/go/nab-box"
+for n in ("did", "said", "sign"): told(n)
+def there(*a, **more): p = start(*a, path=go, **more); time.sleep(.8); return p
+def asks_(*a, **more): p = start(*a, path=go, **more); out = p.communicate(timeout=20)[0].strip(); time.sleep(.3); return out
+p = there("thor"); want("the Thor's screen is here", (asks_("status"), told("sign")), ("thor", "sight thor"))
+asks_(); want("not both at once", told("said"), "You are on your Thor. Leave it first, then try again.")
+asks_("go", "thor"); want("nor twice", told("said"), "You are on another device already. Leave it first, then ask again.")
+asks_("leave"); want("leaving it", (p.wait(5), told("sign"), waits := asks_("status") != "thor"), (0, "over", True))
+open(T + "/fails", "w").close(); asks_("thor"); want("what the window can't say, he says", told("said"), "Your Thor isn't linked with the mother box yet."); os.remove(T + "/fails"); told("sign")
+with open(T + "/go/nab-play", "w") as f: f.write('#!/bin/bash\n[ "$1" = --tile ] && echo 17179869184\n')
+asks_("go", "thor", GAMESCOPE_WAYLAND_DISPLAY="gamescope-0"); want("in Game Mode Steam starts it", told("did"), "steam steam://rungameid/17179869184")
+p = there(); want("and the tile knows that the Thor is meant", (told("sign"), asks_("status")), ("sight thor", "thor")); asks_("leave"); p.wait(5); told("sign")
+open(T + "/run/naberius-box-thor", "w").close(); os.utime(T + "/run/naberius-box-thor", (1, 1)); p = there(); want("an old note doesn't count, nor does one count twice", ("thor" in told("sign"), os.path.exists(T + "/run/naberius-box-thor")), (False, False)); p.terminate(); p.wait(5)
+
 # What Naberius makes of it, with a pretend helper that says how things are
 os.makedirs(T + "/his/bin"); os.makedirs(T + "/his/tools"); shutil.copy(sys.argv[1], T + "/his/bin/naberius")
 for name in ("nab-cool", "nab-play", "nab-box"):
     with open(f"{T}/his/tools/{name}", "w") as f: f.write(f'#!/bin/bash\ncase "$1" in status) [ -n "$IS" ] || sleep 9; echo "$IS" ;; go|leave) echo "$*" >> {T}/did ;; esac\n')
     os.chmod(f"{T}/his/tools/{name}", 0o755)
 told("did")
-def order(what, now):
-    said = subprocess.run([T + "/his/bin/naberius", "--check-order", "desktop", "box", what], env={**env, "IS": now}, capture_output=True, text=True, timeout=20).stdout.strip(); time.sleep(.3); return said, told("did")
+def order(what, now, job="box", **more):
+    said = subprocess.run([T + "/his/bin/naberius", "--check-order", "desktop", job, what], env={**env, "IS": now, **more}, capture_output=True, text=True, timeout=20).stdout.strip(); time.sleep(.3); return said, told("did")
 want("the look takes too long: he tries anyway", order("on", ""), ("Connecting to the mother box. That can take a moment.", "go"))
 want("asleep", order("on", "asleep"), ("The mother box is asleep. I'm waking it up. That can take a minute.", "go told"))
 want("asked twice", order("on", "waking"), ("I'm still waking it up. That can take a minute.", ""))
 want("never mind", order("off", "waking"), ("Fine, I'm not waiting for it any more.", "leave"))
 want("only the window", order("on", "open"), ("Moonlight is open already. Pick your PC there, or close it and ask me again.", ""))
 want("and away with it", order("off", "open"), ("Leaving the mother box. It keeps running.", "leave"))
+want("the Thor, without Legion", order("on", "ready", "thor")[1], "")
+os.makedirs(T + "/.local/state/naberius/legion"); open(T + "/.local/state/naberius/legion/settings.json", "w").write("{}")
+want("the Thor", order("on", "ready", "thor"), ("Reaching for your Thor. If it asks something, touch yes on it.", "go thor"))
+want("the PC may be asleep for him, Legion wakes it", order("on", "asleep", "thor")[1], "go thor")
+want("the mother box is on the screen", order("on", "here", "thor"), ("The mother box has the screen. Leave it first, then ask again.", ""))
+want("already there", order("on", "thor", "thor"), ("You are already on your Thor.", ""))
+want("the other way round", order("on", "thor"), ("You are on your Thor right now. Leave it first, then ask again.", ""))
+want("leave the Thor", order("off", "thor", "thor"), ("Leaving your Thor. It keeps running.", "leave"))
+want("nothing to leave", order("off", "ready", "thor"), ("We aren't on your Thor.", ""))
 shutil.rmtree(T); sys.exit(bad)

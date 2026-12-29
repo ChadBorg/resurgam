@@ -5,8 +5,9 @@
     nab-box play G   the same, but straight into the game G
     nab-box games    the games it offers, one per line
     nab-box go       the same, started the right way: through Steam in Game Mode. "go told": you know already that the PC sleeps
+    nab-box go thor  shows the Thor's screen instead, through Legion. In Game Mode the same tile does it, because Steam has to start it
     nab-box leave    closes it here. The PC keeps running
-    nab-box status   here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
+    nab-box status   thor (its screen is here), here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
                      away (reachable, but you are not at home), asleep, far (not at home and not reachable) or unpaired
 
 Away from home the PC is reached through Tailscale, a private link between your own devices.
@@ -152,25 +153,26 @@ def here():
     return "here" if "stream" in jobs else "open" if set(jobs) - {"list", "pair", "quit"} else None
 
 
-def alone():
-    """The note that this one waits for the PC or shows it, or nothing if another one does. It counts as long as it is open."""
+def alone(what=""):
+    """The note that this one waits for the PC or shows it, or nothing if another one does. It counts as long as it is open. what: "thor"."""
     f = open(LOCK, "a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return None
-    f.truncate(0); f.write(str(os.getpid())); f.flush()
+    f.truncate(0); f.write(f"{os.getpid()} {what}"); f.flush()
     return f
 
 
-def waiting():
-    """The number of the one that holds the note, if there is one."""
+def waiting(thor=False):
+    """The number of the one that holds the note, if there is one. thor: only if it shows the Thor."""
     try:
         with open(LOCK) as f:
             try:
                 fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
-                return int(f.read() or 0)
+                who, _, what = f.read().partition(" ")
+                return int(who or 0) if what == "thor" or not thor else None
     except (OSError, ValueError):
         pass
     return None
@@ -317,7 +319,7 @@ def show(app="Desktop"):
         tell("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.")
         return 1
     if not (note := alone()):
-        tell("You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
+        tell("You are on your Thor. Leave it first, then try again." if waiting(thor=True) else "You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
         return 0
     curtain, shown = Curtain("The way to the mother box opens."), None
     try:
@@ -376,6 +378,28 @@ def show(app="Desktop"):
             shown.stdin.close()
 
 
+def thor():
+    """The Thor's screen, through Legion's own window. It says itself what goes wrong, but not when it can't even open: then he does."""
+    if not (note := alone("thor")):
+        tell("You are on another device already. Leave it first, then try again.")
+        return 1
+    p = subprocess.Popen([sys.executable, "-I", f"{HERE}/legion.py", "sight", "thor"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    signal.signal(signal.SIGTERM, lambda *_: p.send_signal(signal.SIGINT))
+    words = p.stdout.read().strip().rpartition("\n")[2]; code = p.wait()
+    if code not in (0, 3):
+        tell(words or "The Thor's screen didn't open. Ask me on the desktop to look into it.")
+    return code
+
+
+def for_thor():
+    """Whether this start through Steam is meant for the Thor. Steam passes nothing on to what it starts, so there is a note, good once."""
+    try:
+        fresh = time.time() - os.stat(LOCK + "-thor").st_mtime < 45; os.unlink(LOCK + "-thor")
+        return fresh
+    except OSError:
+        return False
+
+
 def in_steam():
     """The number Steam gave the Mother Box in the library."""
     for path in glob.glob(f"{HOME}/.local/share/Steam/userdata/*/config/shortcuts.vdf"):
@@ -385,7 +409,10 @@ def in_steam():
     return None
 
 
-def go(told=False):
+def go(told=False, see=""):
+    if see and (here() or waiting()):
+        tell("You are on another device already. Leave it first, then ask again.")
+        return 1
     if told:                        # Steam passes nothing on to what it starts
         open(LOCK + "-told", "w").close()
     playing = bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"))
@@ -400,9 +427,11 @@ def go(told=False):
         tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
         return 1
     if game:                        # so Steam gives it the screen and the controller
+        if see:
+            open(LOCK + "-thor", "w").close()
         what = ["steam", f"steam://rungameid/{game}"]
     else:
-        what = [f"{HERE}/nab-box"]
+        what = [f"{HERE}/nab-box", *[see] * bool(see)]
     subprocess.Popen(what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -413,6 +442,8 @@ def check():
 
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what == "thor" or what == "" and for_thor():
+        return thor()
     if what == "":
         return show()
     if what == "play" and len(sys.argv) > 2:
@@ -422,13 +453,16 @@ def main():
         print("\n".join(found or []))
         return 0 if found is not None else 1
     if what == "go":
-        return go(sys.argv[2:] == ["told"])
+        return go(sys.argv[2:] == ["told"], "thor" if sys.argv[2:] == ["thor"] else "")
     if what == "leave":
         if not here() and (who := waiting()):
             os.kill(who, signal.SIGTERM)
             return 0
         return subprocess.run(["pkill", "-INT", "-x", "moonlight"]).returncode
     if what == "status":
+        if waiting(thor=True):
+            print("thor")
+            return 0
         box = pc()
         print("unpaired" if not box else state if (state := here()) else "waking" if waiting() else {"home": "ready", "away": "away"}.get(find(box)[0]) or ("asleep" if home(box) else "far"))
         return 0

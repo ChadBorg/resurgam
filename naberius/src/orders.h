@@ -42,6 +42,6 @@ signals:
     void nudged();                                                      // a button was pressed while the game stands still
     void instead(const QString &words, const QString &code);            // takes the place of what he just answered; code is an address for your phone's camera
 private:
-    static QString tool(const char *name); QString box(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words), freeze(const QString &what), notNow() const; void read(QProcess &from); QString chained(const QString &job, const QString &what, const QString &words); static bool streaming();
+    static QString tool(const char *name); QString box(const QString &what), thor(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words), freeze(const QString &what), notNow() const; void read(QProcess &from); QString chained(const QString &job, const QString &what, const QString &words); static bool streaming();
     Cool *cool, *fast, *steady; Lights *lights; QProcess players, clipper, page, spirit, learner, ice; QElapsedTimer called, wondered; QString onward; bool playing = false, toPhone = false, holding = false, watches = false, still = false;
 };

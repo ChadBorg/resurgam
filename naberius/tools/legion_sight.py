@@ -896,7 +896,7 @@ def look(L, me, see, glass, own):
                 threading.Thread(target=follow, args=(id_,), daemon=True).start()
             except (L.No, L.Away) as n:
                 words = (n.words if isinstance(n, L.No) else L.why_away(me, n.why)) or "That didn't work."
-                say(over=words); print(words); code = 1
+                say(over=words); print(words); code = 3                    # our window says it
         if not now["id"]:
             print("The window didn't open.")
         return code
