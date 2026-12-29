@@ -71,6 +71,17 @@ def put_back(patience=0):
             time.sleep(1)                               # SteamOS Manager may still be starting
 
 
+LONG = 90                       # seconds to go on trying
+
+
+def settle(put_back, patience, what):
+    """Puts it back at the end. Naberius has said already that it is, so when it isn't, he has to know."""
+    if put_back(patience):
+        return
+    tell(say=f"I couldn't put {what} back yet. I keep trying.")
+    tell(say=f"Now {what} is back as it was." if put_back(LONG) else f"I couldn't put {what} back. Restart the Go, then I try again.")
+
+
 def playing():
     for p in glob.glob("/proc/[0-9]*/cmdline"):
         try:
@@ -335,7 +346,7 @@ def main():
     except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so the power is back to normal.")
     finally:
-        put_back(2)
+        settle(put_back, 2, "the power")
         tell(state="off")
 
 

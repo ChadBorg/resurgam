@@ -84,6 +84,15 @@ r = after_a_crash(0, cool.main); expect("used once more after a crash", r[:2] ==
 r = after_a_crash(1, cool.main); expect("the power doesn't answer: nothing begins, and 30 watts stay written down", r[:2] == (12, True) and "right now" in r[3], r)
 r = after_a_crash(1, lambda: cool.put_back(5)); expect("tries again", r[:3] == (30, False, True), r)
 r = after_a_crash(99, cool.put_back); expect("can't put it back", r[:3] == (12, True, False), r)
+class Stops(Uses):
+    """The same, but afterwards the power doesn't answer for a while."""
+    def run(self):
+        self.go.set(9); put("deaf", 4); raise cool.Over
+
+
+cool.Tuner = Stops; r = after_a_crash(0, cool.main); lines = [json.loads(x).get("say", "") for x in r[3].splitlines()]
+expect("it isn't back at once: he says so, goes on trying, and says when it is", r[:2] == (30, False) and any("keep trying" in x for x in lines) and "back as it was" in "".join(lines[-2:]), r)
+put("deaf", 99); cool.LONG = 1; r = after_a_crash(99, lambda: (open(cool.SAVED), cool.settle(cool.put_back, 0, "the power"))); expect("it never comes back, and he says what helps", r[:2] == (12, True) and "Restart the Go" in r[3], r)
 os.remove(cool.SAVED); expect("nothing noted", cool.put_back() is True)
 held = cool.alone(0, cool.SAVED); expect("only one at a time", cool.alone(0, cool.SAVED) is None); held.close()
 

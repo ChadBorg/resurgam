@@ -365,7 +365,7 @@ def main():
     except (OSError, subprocess.SubprocessError):
         tell(say="I lost sight of the frame rate, so the game runs free again.")
     finally:
-        put_back(2)
+        cool.settle(put_back, 2, "the frame rate")
         tell(state="off")
 
 
