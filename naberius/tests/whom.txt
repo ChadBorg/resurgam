@@ -1,0 +1,139 @@
+# Where a result goes: device they speak on | devices, "-" if they did not say (then it comes back here and Claude may choose) | what they said
+go|thor|use the mother box to find the pictures from last summer and send them to my Thor
+go|go|have the mother box write me a packing list and bring it here
+go|go|have the mother box write me a packing list and bring it back to me
+thor|thor|have the mother box write me a packing list and send it back to this one
+go|-|use the mother box to find my resume
+go|thor|have it do all of this and find the files, and then after it creates it, send it down the chain to the one on my Thor
+thor|go|send it down the chain to Naberius on Go
+thor|go|send it to Nebris on Go
+go|go|send it to the Naberius on my Legion Go
+go|phone|find the Thor wallpaper and send it to my phone
+go|-|find my Thor Ragnarok movie
+go|-|find a guide for the Thor fight in God of War
+go|-|go through my downloads and tell me what is big
+go|-|make me a playlist for on the go
+go|-|let it go through the folder and count the files
+phone|go|send it to the go
+phone|go|send it to my legion go
+phone|go|put it on the legion
+go|thor|take the file from my computer and put it on my Thor
+thor|thor|find the save on my PC and bring it here
+go|thor|don't send it to my phone, send it to my Thor
+go|-|send it to my sister
+go|phone,thor|send it to both my Thor and my phone
+phone|go,thor|send it to both
+phone|go,thor|send it to both of them
+go|box,go,phone,thor|send it to all of them
+go|box,go,phone,thor|send it everywhere
+go|thor|send it to the other one
+thor|go|send it to the other one
+go|thor|put it on the other one
+go|thor|send it to my Thor please
+go|thor|Send that to my Thor.
+go|thor|send that to the AYN Thor
+go|phone|send that to my iPhone
+go|phone|send it to my i phone
+go|go|send it to me
+go|go|show it to me here
+go|go|put it on this one
+go|go|put it on this device
+thor|thor|put it on this one
+go|box|save it on my computer
+go|box|put it on my PC
+go|box|leave it on the mother box
+go|go,thor|send it to my Thor and keep a copy here
+go|go,thor|send it to my Go and my Thor
+go|thor|use the mother box to look on my PC for my resume and then send it to the Thor
+go|thor|have the mother box find the manual for the go and send it to my Thor
+go|-|find the manual for my Legion Go
+go|-|look up when the new Thor comes out
+go|-|look up whether my phone can do that
+go|-|find the photos I took with my phone
+go|thor|find the photos I took with my phone and send them to my Thor
+go|-|find out what is on my Thor
+go|thor|get it over to my Thor
+go|thor|make a list and I want it on my Thor
+go|thor|copy that over to the Thor
+go|thor|hand it to the Naberius on the Thor
+go|-|tell me how both endings of the game work
+go|-|write a story about the other one ring
+go|-|look everywhere for my resume
+go|-|search all of them for the word invoice
+go|-|find everything about the Legion of Doom
+go|thor|I need the file from my Go on my Thor
+go|-|use the mother box to do this
+go|-|look up how to connect a controller to my Thor
+go|-|how do I send files to my Thor
+go|phone|don't put it on the PC but on my phone
+go|thor|not on the Go, put it on the Thor
+go|thor|send this to the mother box and have it make a gif, then send it to my Thor
+go|go|send this to the mother box and have it make a gif, then send it back
+go|go|send this to the mother box and have it make a gif and send it back to me
+go|box|send this to the mother box
+go|box|back up my screenshots to the mother box
+go|thor|have the mother box send my Thor the list
+go|go|send me the list
+go|phone|give it to me on my phone
+go|thor|put the video on my computer on my Thor
+go|thor|compress the video on my PC and send it to my Thor
+go|-|compress the video on my computer
+go|-|find out how much space is left on my Thor
+go|-|what's on my computer
+go|-|find a case for my Thor
+go|thor|send it to my door
+go|-|make a sign to put on my door
+go|thor|my thor
+go|go,phone|this one and my phone
+phone|-|the other one
+box|-|the other one
+go|go,thor|both
+go|box,go,phone,thor|everywhere
+go|thor|the one on my Thor
+go|thor|no, the Thor
+go|phone,thor|send the list to my Thor and the pictures to my phone
+go|phone,thor|send the list to my Thor and put the pictures on my phone
+go|thor|use the mother box to make a wallpaper and put it on my Thor
+go|-|use the mother box to rename the files on my desktop
+go|-|ask the mother box to tell me the weather
+go|-|tell the mother box to clean up my downloads
+go|-|assign the taxes to my mother box
+go|-|get the mother box to find my resume
+go|-|give the mother box the job of sorting my photos
+go|-|hand this to the mother box: find the receipts from March
+thor|go|have the mother box find the receipts and send them to neighbors on go
+go|-|find the song called send it to my heart
+go|phone|text it to me on my phone
+go|-|look up when the Legion Go 2 comes out
+go|-|is there an update for my Thor
+go|-|download the newest emulator for my Thor
+go|thor|download the newest emulator and get it onto my Thor
+go|-|search my PC for the word invoice
+go|go|bring that back to the Go
+go|thor|when it's done send it to my Thor
+go|thor|find the files and once you have them send them over to the Thor
+go|phone|I want that on my phone
+go|phone|I need the pictures on my phone
+go|-|I need the save game on my PC
+go|thor|pass it down the daisy chain to my Thor
+go|go,thor|make a list and send it to both devices
+go|-|check both of my drives for big files
+go|thor|copy the pictures from my computer to my Thor
+go|phone|show it to me on my phone
+go|-|show me the biggest files on my computer
+go|-|read me the last mail on my PC
+go|-|find my notes about the box in the attic
+go|-|what's the best game on the Thor
+go|-|let me know when it's done
+go|phone|let me know on my phone when it's done
+go|thor|I want it on my Thor, not on my phone
+go|go|keep it here
+go|box|leave it on the PC
+go|-|go to my downloads and delete the old installers
+thor|go|please send that to the other one
+thor|thor|put it here
+go|-|find the phone bill from last month
+go|phone|find the phone bill from last month and send it to my phone
+go|-|find a computer science book
+go|-|find me the manual of my computer
+go|thor|shoot it over to the Thor
