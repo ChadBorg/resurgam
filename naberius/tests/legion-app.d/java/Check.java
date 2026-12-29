@@ -248,6 +248,11 @@ public final class Check {
         want("the roles", hello.optJSONObject("screens").optString("role") + " " + low.ask("hello").optJSONObject("screens").optString("role"), "main cave");
         want("a question without a link", Check.top.list("go:/").toString().contains("\"why\":\"unlinked\""));
         want("an address outside", Check.top.ask("link", "code", "ABCDEFGH", "at", "8.8.8.8").optString("words").startsWith("That isn't an address in Tailscale"));
+        fake.key = new byte[32];
+        fake.keep("box", "127.0.0.1:" + world.port);
+        want("just started: it's calling, not \"doesn't answer\"", new Shell(fake, fake, fake).state().optString("why"), "asking");
+        fake.forget();
+        fake.asked.clear();
         String code = (String) world.ask("pair"), wrong = code.substring(1) + code.charAt(0);
         want("a wrong code", Check.top.ask("link", "code", wrong, "at", "127.0.0.1:" + world.port).toString(), Text.object("ok", false, "words", "That code isn't right.").toString());
         want("nothing stays of it", fake.key == null);

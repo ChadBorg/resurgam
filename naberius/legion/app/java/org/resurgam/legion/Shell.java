@@ -103,7 +103,7 @@ final class Shell implements Carrier.Home {
 
     JSONObject state() {
         boolean linked = line.linked();
-        String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "silent" : this.why;
+        String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
                 "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"),

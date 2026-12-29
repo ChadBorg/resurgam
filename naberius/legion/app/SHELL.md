@@ -56,6 +56,7 @@ As in LINK's protocol (`notes/LOOK-PROTOCOL.md`, "Places"): `go:/Downloads/a b.t
 | `unknown` | the PC says it doesn't know this app any more, but nobody can prove that: something else may answer there. The key stays, the shell goes on trying (20 s). Say `words`, offer "Link again" second, not first |
 | `locked` | Android's store for keys doesn't answer just now. It is tried again, nothing is lost |
 | `tailscale` | Tailscale is off on this device |
+| `asking` | only in `state()`: the first question is under way, at the start and right after linking. Nothing is wrong, so nothing red |
 | `silent` | the PC doesn't answer: off, asleep, or Legion isn't running there. Offer `wake()` |
 | `stranger` | something answered that isn't our PC. Nothing of it was taken |
 | `clock` | the clocks don't fit, also after a correction |

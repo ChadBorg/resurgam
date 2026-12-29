@@ -12,6 +12,7 @@ final class Away extends Exception {
     /** For the owner. */
     static String words(String why) {
         switch (why) {
+            case "asking": return "Calling the mother box ...";
             case "unlinked": return "This app isn't linked with the mother box.";
             case "unknown": return "The mother box doesn't know this app any more, or something else answers there. If it stays like this, ask for a new code on the PC.";
             case "locked": return "Android's key store doesn't answer right now. Try it again in a moment.";
