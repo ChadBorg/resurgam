@@ -40,7 +40,7 @@ final class Film {
     private static MediaCodecInfo encoder(String type) {
         MediaCodecInfo best = null;
         for (MediaCodecInfo i : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
-            if (!i.isEncoder() || !java.util.Arrays.asList(i.getSupportedTypes()).contains(type)) continue;
+            if (!i.isEncoder() || i.isAlias() || !java.util.Arrays.asList(i.getSupportedTypes()).contains(type) || Eye.special(i, type)) continue;
             if (best == null || i.isHardwareAccelerated() && !best.isHardwareAccelerated()) best = i;
         }
         return best;

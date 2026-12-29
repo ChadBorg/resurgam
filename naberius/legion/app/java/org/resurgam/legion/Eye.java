@@ -28,7 +28,7 @@ import org.json.JSONObject;
 
 /** The picture of another screen, under the page: from the line straight into the chip that decodes, and from there to the glass. And its sound. One for each look. */
 final class Eye implements Lens, SurfaceHolder.Callback {
-    private static final int COMING = 1500, PATIENCE = 100;     // so long the surface may take, and a free place in the decoder
+    private static final int COMING = 1500, PATIENCE = 100, SILENT = 60;       // ms the surface may take, and a free place in the decoder; pictures without one coming out
     private final Droid droid;
     final Picture view;
     private Surface surface;
@@ -38,6 +38,8 @@ final class Eye implements Lens, SurfaceHolder.Callback {
     private int w = 1920, h = 1080, fps = 60, turn, slot = -1;
     private long time;
     private boolean first, closed;
+    private volatile int given;                         // pictures it has got while none has come out, or -1
+    private int from;                                   // which way to begin a decoder
     private ByteBuffer begins;                          // the first key picture, before there is a decoder
     private final ArrayBlockingQueue<short[]> heard = new ArrayBlockingQueue<>(6);
     private Thread ear;
@@ -73,15 +75,20 @@ final class Eye implements Lens, SurfaceHolder.Callback {
     private static MediaCodecInfo decoder(String type) {
         MediaCodecInfo best = null;
         for (MediaCodecInfo i : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
-            if (i.isEncoder() || !java.util.Arrays.asList(i.getSupportedTypes()).contains(type)) continue;
+            if (i.isEncoder() || i.isAlias() || !java.util.Arrays.asList(i.getSupportedTypes()).contains(type) || special(i, type)) continue;
             if (best == null || good(i, type) > good(best, type)) best = i;
         }
         return best;
     }
 
+    /** One that only takes protected films, or goes past the app to the screen. */
+    static boolean special(MediaCodecInfo i, String type) {
+        MediaCodecInfo.CodecCapabilities c = i.getCapabilitiesForType(type);
+        return c.isFeatureRequired(MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback) || c.isFeatureRequired(MediaCodecInfo.CodecCapabilities.FEATURE_TunneledPlayback);
+    }
+
     private static int good(MediaCodecInfo i, String type) {
-        int n = 0;
-        if (Build.VERSION.SDK_INT >= 29 && i.isHardwareAccelerated()) n += 2;
+        int n = i.isHardwareAccelerated() ? 2 : 0;
         if (Build.VERSION.SDK_INT >= 30 && i.getCapabilitiesForType(type).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) n++;
         return n;
     }
@@ -183,6 +190,12 @@ final class Eye implements Lens, SurfaceHolder.Callback {
             }
             if (codec == null || slot < 0) return false;
             codec.queueInputBuffer(slot, 0, size, time, first ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+            if (given >= 0 && ++given > SILENT && from < 2) {           // it took all the switches and shows nothing: the plainer way then
+                droid.log("eye: nothing comes out with " + from);
+                from++;
+                shut();
+                return false;
+            }
             return true;
         } catch (IllegalStateException e) {
             broke(e);
@@ -214,13 +227,15 @@ final class Eye implements Lens, SurfaceHolder.Callback {
 
     private boolean begin(byte[][] sets) {
         MediaCodecInfo info = decoder(type(kind));
-        for (int go = 0; go < 3 && info != null; go++) {                        // all switches, then none, then whatever Android picks
+        for (int go = from; go < 3 && info != null; go++) {                     // all switches, then none, then whatever Android picks
             MediaCodec c = null;
             try {
                 c = go < 2 ? MediaCodec.createByCodecName(info.getName()) : MediaCodec.createDecoderByType(type(kind));
                 c.configure(format(sets, go == 0), surface, null, 0);
                 c.start();
                 codec = shows = c;
+                from = go;
+                given = 0;
                 final MediaCodec mine = c;
                 new Thread(() -> show(mine), "legion-eye").start();
                 return true;
@@ -243,6 +258,7 @@ final class Eye implements Lens, SurfaceHolder.Callback {
                 long t = i.presentationTimeUs;
                 for (int m; (m = c.dequeueOutputBuffer(i, 0)) >= 0; n = m, t = i.presentationTimeUs) c.releaseOutputBuffer(n, false);
                 c.releaseOutputBuffer(n, System.nanoTime());                    // with a time, a second one in the same beat of the screen replaces the first
+                given = -1;
                 droid.shell.sight.shown(t);
             }
         } catch (IllegalStateException e) {
