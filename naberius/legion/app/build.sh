@@ -31,7 +31,8 @@ if [ ! -s "$key/legion.p12" ]; then
     chmod 600 "$key"/*
 fi
 run make make -e "DEBUG=${DEBUG:-}" -e "PLAIN=${PLAIN:-}"
-run sign sign -v "$key:/key:ro"
+run sign sign -v "$key:/key:ro" -e "PLAIN=${PLAIN:-}" -e "DEBUG=${DEBUG:-}"
+[ -z "${DEBUG:-}" ] || echo "DEBUG: whoever has this device on a cable can look into this one. Not for every day." >&2
 cp "$work/Legion.apk" "$out"
 echo "$out"
 sha256sum "$out"
