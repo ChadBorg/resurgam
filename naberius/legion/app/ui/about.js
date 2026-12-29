@@ -192,13 +192,16 @@ function* hears(me, called) {
   me.onSound?.("cloth"); yield* tosses(me); const b = {x: g.x - d * beside(g), y: g.y ?? -FAR}; g.turn = .62; me.stop("stone"); light(me, 1); flaps(me, .4); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - x) < 40) me.run((function* () { o.wake = 1; yield 50; o.wake = 0 })()); s.blow = [b.x, b.y]
   g.near = -4; g.tip = -5; yield* waits(34, called); for (let i = 9; i >= 0; i--) { light(me, i / 10); yield 2 } rests(me); g.near = g.tip = g.ear = 0; g.turn = .4; yield* waits(12, called); g.jaw = .3; yield 5; g.jaw = 0; g.turn = null; yield* waits(8, called)
 }
-// Where his heads come, a bat hangs already. It wakes, shuffles along its beam until it bumps into the next one, and comes back when he's gone
+// Where his heads come, a bat hangs already. It wakes, shuffles along the spar and pushes the next one before it, and comes back when he's gone
+const SPAR = [[56, 21], [54, 20], [46, 18], [43, 17], [24, 16], [22, 17]], spar = x => SPAR.find(([a]) => Math.abs(x) >= a)?.[1] ?? 18          // the spar isn't level: how high it is at x
+const moves = (o, x) => { o.aside = x; o.climb = x ? spar(o.r.x + x) - o.r.y : 0 }
 export function* shuffles(me, o) {
   const {s} = me, d = o.r.x < 0 ? 1 : -1, by = me.flock.filter(b => b !== o && (b.r.x - o.r.x) * d > 0 && b.r.on).sort((a, b) => Math.abs(a.r.x - o.r.x) - Math.abs(b.r.x - o.r.x))[0], here = () => { const g = s.goer, x = s.shelf ? SHELF : g && (g.y ?? -FAR) < -9 && g.t == null ? g.x : 999; return Math.abs(x - o.r.x) < 17 }
-  const steps = function* (list) { for (const [i, x] of list.entries()) { if (o.mode !== "hang") return; o.aside = d * x; o.push = i % 2 ? 1 : -1; yield 3 } o.push = 0 }
-  for (;;) {
-    while (!here() || o.mode !== "hang") yield 2; yield 5; if (!here()) continue; o.wake = 1; o.nod = -d; yield 7; o.nod = d; yield* steps([2, 4, 6, 9, 11, 13]); if (by?.mode === "hang") me.run((function* () { by.wake = .5; for (const [v, n] of [[2, 2], [3, 3], [1, 2], [-1, 3], [0, 12]]) { by.push = v * d; yield n } by.wake = 0 })()); o.nod = 0; yield 14; o.wake = .5; yield 10; o.wake = 0
-    while (here() && o.mode === "hang") yield 4; yield 24; if (o.mode === "hang" && o.aside) { o.wake = .5; yield* steps([11, 9, 6, 4, 2, 0]); yield 8; o.wake = 0 }
+  const steps = function* (list) { for (const [i, x] of list.entries()) { if (o.mode !== "hang") return; moves(o, d * x); o.push = i % 2 ? 1 : -1; if (by?.mode === "hang") { const was = by.aside || 0; moves(by, d * Math.max(0, x - 10)); if (by.aside !== was) by.push = i % 2 ? 2 * d : d } yield 3 } o.push = 0; if (by) by.push = 0 }
+  while (me.up || o.aside) {
+    if (o.mode === "hang" && !o.aside && here()) { yield 5; if (!here()) continue; o.wake = 1; o.nod = -d; yield 7; o.nod = d; yield* steps([2, 5, 8, 10]); if (by?.mode === "hang") by.wake = .5; yield* steps([12, 14, 17, 20]); o.nod = 0; yield 8; if (by) by.wake = 0; yield 6; o.wake = .5; yield 10; o.wake = 0 }
+    else if (o.mode === "hang" && o.aside && !here()) { yield 24; if (here()) continue; o.wake = .5; yield* steps([17, 14, 11, 8, 5, 2, 0]); yield 8; o.wake = 0 }
+    else yield 2
   }
 }
 // ---- walking about. Every one of them ends at once when he's called
@@ -231,11 +234,11 @@ export const DO = {
 function follows(me, g, i) { const {s} = me; if (i === 0) flaps(me, .12); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) me.run((function* () { for (const [v, n] of [[g.flip ? 1 : -1, 5], [0, 4], [g.flip ? -1 : 1, 3], [0, 1]]) { s.draught[k] = v; yield n } })()) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  const {s} = me; me.wanted = called; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; const bats = me.flock.filter(o => o.r.on === "a" || o.r.on === "b").map(o => me.run(shuffles(me, o))); yield* arrives(me); if (!called()) yield* shelves(me)
+  const {s} = me; me.wanted = called; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; for (const o of me.flock) if (o.r.on === "a" || o.r.on === "b") { me.stop("shuffle" + o.i); me.run(shuffles(me, o), "shuffle" + o.i) } yield* arrives(me); if (!called()) yield* shelves(me)
   for (let n = rounds || me.between(1, 2), i = 0; i < n && !called(); i++) {
     const first = i || me.rand() < .7, does = [...(i ? ["book"] : []), first ? "front" : "behind", "candle", first ? "behind" : "front", ...(i < n - 1 || i ? [] : ["book"])]
     for (const what of does) { if (called()) break; yield* DO[what](me, called); yield* waits(me.between(10, 30), called) }
   }
-  if (!called()) { yield* fetches(me); yield 6 } for (const a of bats) me.stopIt(a); for (const o of me.flock) o.aside = 0; yield* back(me, {quick: called()}); if (!called()) { yield P(20); yield* E.opens(me); yield* E.resumes(me) }
+  if (!called()) { yield* fetches(me); yield 6 } yield* back(me, {quick: called()}); if (!called()) { yield P(20); yield* E.opens(me); yield* E.resumes(me) }
 }
 export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 1}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* back(l, {quick: true}); yield 40 })(), "show")}
