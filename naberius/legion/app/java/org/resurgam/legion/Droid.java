@@ -305,7 +305,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     // ---------------------------------------------------------------- another device's screen on this one
 
-    private volatile Eye eye;
+    volatile Eye eye;
 
     /** The picture lies behind the page with the work, wherever that is. */
     private void place() {

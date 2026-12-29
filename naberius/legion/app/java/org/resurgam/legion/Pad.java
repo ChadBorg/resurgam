@@ -13,7 +13,7 @@ final class Pad {
 
     Pad(Shell shell) {
         this.shell = shell;
-        hand = new Hand(shell.sight);
+        hand = new Hand(shell);
     }
 
     private static String name(int code) {

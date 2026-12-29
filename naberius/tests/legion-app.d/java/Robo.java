@@ -119,6 +119,29 @@ public class Robo {
         @Override public void engineLoad(InputStream in, char[] word) { }
     }
 
+    /** A key that is made in there. */
+    public static final class Makes extends javax.crypto.KeyGeneratorSpi {
+        private String alias;
+
+        @Override protected void engineInit(java.security.spec.AlgorithmParameterSpec spec, java.security.SecureRandom chance) {
+            android.security.keystore.KeyGenParameterSpec s = (android.security.keystore.KeyGenParameterSpec) spec;
+            if (s.getKeySize() != 256 || !String.join(" ", s.getBlockModes()).equals("GCM")) throw new IllegalArgumentException();
+            alias = s.getKeystoreAlias();
+        }
+
+        @Override protected void engineInit(java.security.SecureRandom chance) { }
+
+        @Override protected void engineInit(int size, java.security.SecureRandom chance) { }
+
+        @Override protected javax.crypto.SecretKey engineGenerateKey() {
+            byte[] b = new byte[32];
+            new java.security.SecureRandom().nextBytes(b);
+            javax.crypto.SecretKey k = new javax.crypto.spec.SecretKeySpec(b, "AES");
+            Keys.ALL.put(alias, k);
+            return k;
+        }
+    }
+
     static void want(String what, Object got, Object right) {
         boolean ok = String.valueOf(got).equals(String.valueOf(right));
         System.out.println((ok ? "ok    " : "WRONG ") + what);
@@ -138,6 +161,11 @@ public class Robo {
         if (Security.getProvider("Pretend") == null) Security.addProvider(new Provider("Pretend", "1", "") {
             {
                 put("KeyStore.AndroidKeyStore", Keys.class.getName());
+            }
+        });
+        if (Security.getProvider("AndroidKeyStore") == null) Security.addProvider(new Provider("AndroidKeyStore", "1", "") {
+            {
+                put("KeyGenerator.AES", Makes.class.getName());
             }
         });
         app = (App) RuntimeEnvironment.getApplication();
@@ -647,6 +675,117 @@ public class Robo {
     private JSONObject offer(RoboWebMessagePort p) throws InterruptedException {
         until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("shared")), 5);
         return heard(p).stream().filter(m -> m.optString("on").equals("shared")).reduce((a, b) -> b).map(m -> m.optJSONObject("with")).orElse(new JSONObject());
+    }
+
+    private static android.view.SurfaceHolder glass(android.view.Surface on) {
+        return (android.view.SurfaceHolder) java.lang.reflect.Proxy.newProxyInstance(Robo.class.getClassLoader(), new Class<?>[] {android.view.SurfaceHolder.class}, (p, m, args) -> m.getName().equals("getSurface") ? on : null);
+    }
+
+    private static android.view.MotionEvent finger(int what, float x, float y, int from) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(now, now, what, x, y, 0);
+        e.setSource(from);
+        return e;
+    }
+
+    private boolean pressed(Check.World w, String what) throws InterruptedException {
+        return until(() -> {
+            try {
+                return w.ask("pressed").toString().contains(what);
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        }, 4);
+    }
+
+    /** The screen of a pretend Go behind the page: SIGHT's rig sends, Robolectric's pretend decoder hands through. */
+    @Test public void anotherScreen() throws Exception {
+        android.media.MediaFormat avc = android.media.MediaFormat.createVideoFormat("video/avc", 1920, 1080);
+        avc.setInteger("feature-low-latency", 1);
+        org.robolectric.shadows.ShadowMediaCodecList.addCodec(org.robolectric.shadows.MediaCodecInfoBuilder.newBuilder().setName("c2.pretend.avc.decoder").setIsHardwareAccelerated(true).setIsVendor(true)
+                .setCapabilities(org.robolectric.shadows.MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(avc).setColorFormats(new int[] {android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface}).setProfileLevels(new android.media.MediaCodecInfo.CodecProfileLevel[0]).build()).build());
+        List<android.media.MediaFormat> formats = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger decoded = new java.util.concurrent.atomic.AtomicInteger();
+        org.robolectric.shadows.ShadowMediaCodec.addDecoder("c2.pretend.avc.decoder", new org.robolectric.shadows.ShadowMediaCodec.CodecConfig(1 << 20, 1 << 20, new org.robolectric.shadows.ShadowMediaCodec.CodecConfig.Codec() {
+            @Override public void process(java.nio.ByteBuffer in, java.nio.ByteBuffer out) {
+                decoded.incrementAndGet();
+                out.put(in);
+            }
+
+            @Override public void onConfigured(android.media.MediaFormat f, android.view.Surface s, android.media.MediaCrypto c, int flags) {
+                formats.add(f);
+            }
+        }));
+        Line.alone = true;
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+        idle(0);
+        Sheet top = main.get().sheet;
+        RoboWebMessagePort p = page(top), q = page(cave.get().sheet);
+        for (File f : new File[] {app.getCacheDir(), android.os.Environment.getExternalStorageDirectory()}) org.robolectric.shadows.ShadowStatFs.registerStats(f, 100 << 20, 90 << 20, 90 << 20);
+        try (Check.World world = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", ask(p, "link", "code", world.ask("pair"), "at", "127.0.0.1:" + world.port).optBoolean("ok"));
+            until(() -> droid.shell.state().optBoolean("online"), 10);
+            want("two pages", role(p) + " " + role(q), "main cave");
+            want("asked for from the cave", ask(q, "see", "head", "go").optBoolean("ok"));
+            want("its place is behind the page on top", until(() -> droid.eye != null && top.getChildAt(0) == droid.eye.view && top.getChildAt(1) instanceof WebView, 3));
+            Eye eye = droid.eye;
+            want("what this device can take", eye.can().toString(), "{\"codecs\":[\"h264\"],\"w\":" + (top.getWidth() & ~1) + ",\"h\":" + (top.getHeight() & ~1) + ",\"fps\":60}");
+            android.view.Surface glass = new android.view.Surface(new android.graphics.SurfaceTexture(1));
+            eye.surfaceCreated(glass(glass));
+            want("it's there", until(() -> droid.shell.sight.on(), 10));
+            want("decoded without a wait: " + formats.get(0), formats.get(0).getInteger("low-latency") == 1 && formats.get(0).getInteger("priority") == 0 && formats.get(0).getInteger("width") == 1280);
+            want("picture after picture", until(() -> decoded.get() > 60, 5));
+            int shown = decoded.get();
+            want("and each is said to be shown, or no more would come", until(() -> decoded.get() > shown + 90, 4));
+            top.measure(android.view.View.MeasureSpec.makeMeasureSpec(1922, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1200, android.view.View.MeasureSpec.EXACTLY));
+            top.layout(0, 0, 1922, 1200);
+            want("in the middle, not pulled out of shape", eye.view.getLeft() + " " + eye.view.getTop() + " " + eye.view.getWidth() + " " + eye.view.getHeight(), "0 59 1922 1081");
+
+            top.dispatchTouchEvent(finger(android.view.MotionEvent.ACTION_DOWN, 961, 599.5f, android.view.InputDevice.SOURCE_TOUCHSCREEN));
+            top.dispatchTouchEvent(finger(android.view.MotionEvent.ACTION_UP, 1922, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN));
+            want("a finger", pressed(world, "17 000080008000") || pressed(world, "17 00007fff7fff") || pressed(world, "17 000080007fff"));
+            want("and gone again", pressed(world, "17 0200ffff0000"));
+            KeyEvent a = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+            clear(p);
+            main.get().dispatchKeyEvent(a);
+            want("a button goes over there", pressed(world, "16 00000001"));
+            want("and not to the page", heard(p).stream().noneMatch(m -> m.optString("on").equals("button")));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+            cave.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_Y));
+            want("also when the other screen was touched last", pressed(world, "16 00000008"));
+            cave.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_Y));
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", true)).toString()));
+            until(() -> droid.shell.veiled, 3);
+            main.get().dispatchKeyEvent(a);
+            want("unless the page has something over it", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("button") && m.optJSONObject("with").optString("name").equals("a")), 3));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+
+            int before = formats.size();
+            eye.surfaceDestroyed(glass(glass));
+            int then = decoded.get();
+            Thread.sleep(300);
+            want("no glass: nothing is decoded any more", decoded.get(), then);
+            eye.surfaceCreated(glass(glass));
+            want("it's back: a new decoder from the next whole picture on", until(() -> formats.size() == before + 1 && decoded.get() > then + 20, 6));
+
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            want("Back, once: it's gone", until(() -> droid.eye == null && top.getChildCount() == 1 && droid.shell.sight.state().optString("state").equals("none"), 5));
+            want("the PC knows", until(() -> {
+                try {
+                    return ((Number) world.ask("eyes")).intValue() == 0;
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, 5));
+            want("a key and papers for Apollo stay locked", droid.own().certificate().equals(droid.own().certificate()) && !app.getSharedPreferences("legion", Context.MODE_PRIVATE).getString("paperkey", "").contains(Text.hex(droid.own().key().getEncoded()).substring(100, 140)));
+        }
+        cave.pause().stop().destroy();
+        main.pause().stop().destroy();
+        idle(0);
+        Line.alone = false;
     }
 
     @Test public void share() throws Exception {

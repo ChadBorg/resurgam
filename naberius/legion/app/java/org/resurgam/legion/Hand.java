@@ -7,14 +7,22 @@ import android.view.View;
 
 /** While another screen is on this one, what is pressed here belongs to it: buttons, sticks, fingers, a mouse, a keyboard. Only Back stays ours, and ends it. */
 final class Hand {
+    private final Shell shell;
     private final Sight sight;
     private int buttons, clicks, x, y;
 
-    Hand(Sight sight) {
-        this.sight = sight;
+    Hand(Shell shell) {
+        this.shell = shell;
+        sight = shell.sight;
     }
 
-    private static int bit(int code) {
+    /** The owner has said that the letters are printed the other way round here: then they are, over there as well. */
+    private int bit(int code) {
+        int b = bit(code, 0);
+        return b != 0 && b < 16 && shell.buttons.swapab ? (b & 5) != 0 ? b << 1 : b >> 1 : b;
+    }
+
+    private static int bit(int code, int none) {
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_A: return 1;
             case KeyEvent.KEYCODE_BUTTON_B: return 1 << 1;
@@ -33,7 +41,7 @@ final class Hand {
             case KeyEvent.KEYCODE_DPAD_RIGHT: return 1 << 14;
             case KeyEvent.KEYCODE_BUTTON_L2: return 1 << 15;                    // not everybody has a trigger that says how far
             case KeyEvent.KEYCODE_BUTTON_R2: return 1 << 16;
-            default: return 0;
+            default: return none;
         }
     }
 

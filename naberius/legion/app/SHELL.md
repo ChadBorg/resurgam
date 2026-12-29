@@ -148,6 +148,48 @@ An app can't make itself the assistant, the owner does that once. The page needs
 `state().set.hold` is true when it's done. It can't be set from the page.
 His heads are drawn out of `ui/naberius.js` by `held/heads.js`. When he changes there, make them anew (the first lines of that file say how).
 
+## Another device's screen
+The picture of the PC or the Go lies **behind the page that has the work** (`role` "main" or "only"), as large as it fits, in the middle, in its own shape. It is there from `see()` on, but nobody sees it as long as the page is opaque. So the tear is the page's: when the state is `on`, cut a hole into everything the page draws (a `mask`, or `clearRect` on the canvas, and no background on `html` and `body` below it), let it grow, and the other screen is really behind it. Closing goes the other way: paint it shut, then `unsee()`.
+
+    Shell.see("box" | "go")         // {ok, words}. From either page. A new one ends the old one
+    Shell.unsee()                   // it's over. Also right for closing a message ("over")
+    Shell.sight()                   // now, no waiting. Shell.ready has it, too
+    Shell.onSight = s => {...}      // both pages, each time something changes
+
+    {state: "none"}                                         // nothing
+    {state, see: "box", why, words, note, digits,           // words: ready to be shown. digits: four of them, only in "digits"
+     w: 1920, h: 1080, fps: 120, codec: "hevc",
+     steer: ["pad", "touch", "mouse", "keys", "text"],      // what it lets itself be steered with. Empty: look, but don't touch, and note says why
+     where: "desktop" | "game" | "top", sound: true, loud: false, quality: "sharp" | "even" | "quick",
+     poor: false, note: ""}                                 // poor: the network doesn't keep up. note: something to know while it runs ("Your Go is locked. Unlock it here."), "" when it's over
+
+| state | what is to be seen |
+|---|---|
+| `calling` | he reaches for it. Usually under a second |
+| `asking` | somebody has to say yes over there: `words` |
+| `digits` | only once, with the PC: show `digits` BIG, and `words` (where to type them). `why` is "wrong" when the ones before were mistyped: these are new ones |
+| `opening` | the first picture is on its way: begin the tear here |
+| `on` | the picture is there. Hands, buttons and sticks belong to it now, `onButton` is silent |
+| `again` | the line broke, it's tried again for ten seconds. The last picture stays; close the tear halfway, or let it flicker |
+| `over` | it ended, or didn't work: `words`. If `why` is `off` or `asleep` and it's the PC, offer `wake()` |
+
+**One press ends it: Back** (the key and the gesture). The shell does that by itself in every state, so say it once where it's seen: "Back closes it". When the app is left, the look ends as well, and comes back by itself when they return within half an hour.
+
+    Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
+    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once
+    Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
+    Shell.veil(true)                // the page has something of its own over the picture (a menu, a question): touches and buttons are the page's until veil(false)
+
+**The lower screen while it's on** is the place for the hands that a picture doesn't have. A pad for the pointer, the keyboard, quality, sound, numbers, "Close":
+
+    Shell.steer.move(dx, dy)        // the pointer, in points: finger movement times 1.5 to 2 feels right, more when it's fast
+    Shell.steer.wheel(dx, dy)       // 120 is one notch. Up is positive
+    Shell.steer.click(0, true)      // 0 left, 1 right, 2 middle. true down, false up; without it: a click
+    Shell.steer.key(28)             // a key by its number: Escape 1, Backspace 14, Tab 15, Enter 28, Ctrl 29, Shift 42, Alt 56, F1 59 to F10 68, F11 87, F12 88, Home 102, Up 103, Page up 104, Left 105, Right 106, End 107, Down 108, Page down 109, Delete 111, Windows 125. (code, true) down, (code, false) up
+    Shell.steer.text("Grüße")       // letters as they are. For a text field: send what was added in "beforeinput", then empty it
+
+One finger taps: left. Two fingers tap: right. Two fingers move: the wheel. Hold, then move: pull. That is what the owner knows from their own REDLINE.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
