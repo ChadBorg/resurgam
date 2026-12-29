@@ -1,10 +1,10 @@
 """Fetches new versions of Legion on the PC: its own files, and the app for the Thor. legion.py asks it, keep.py puts its own files in.
 
-They lie in the branch "updates" of the repo, and app/publish.sh puts them there: latest.json says what there is, with the size and the sha256 of each file, and
-latest.sig is the signature under it (keep.py has the public half of the key). So whoever can write to the repo, or sits on the line, can only bring nothing at all.
+They lie in the branch "updates" of the repo, and app/publish.sh puts them there: the file "latest" says what there is, with the size and the sha256 of each file, and
+begins with the signature under it (keep.py has the public half of the key). Each version has a folder of its own, named after its number, so GitHub's memory of a few
+minutes can never mix two of them. Whoever can write to the repo, or sits on the line, can only bring nothing at all.
 Never an older one, never one that didn't run here before. Half a file, a wrong one: nothing is touched, and the log has one line about it.
 """
-import base64
 import contextlib
 import hashlib
 import http.client
@@ -45,7 +45,7 @@ class Renew:
         self.box, self.at, self.lock, self.nudge = box, os.path.join(box.at, "updates"), threading.Lock(), threading.Event()
         os.makedirs(self.at, mode=0o700, exist_ok=True)
         self.own = keep.read(os.path.join(HERE, "version.json"))
-        self.number, self.kept, self.said, self.wanted, self.looked = keep.number(HERE), bool(os.environ.get("NABERIUS_KEEPER")), "", False, None
+        self.number, self.kept, self.said, self.wanted, self.looked = keep.number(HERE), bool(os.environ.get("NABERIUS_KEEPER")), "", 0, None
         self.apk = self.app_there()
 
     def start(self):
@@ -53,17 +53,17 @@ class Renew:
         return self
 
     def by_itself(self):
-        """Switched on, and one that was given out. Somebody's own trial stays as it is."""
-        return self.number > 0 and keep.read(os.path.join(self.box.at, "settings.json")).get("update") is not False
+        """Whether the owner lets new ones in without a word."""
+        return keep.read(os.path.join(self.box.at, "settings.json")).get("update") is not False
 
     def run(self):
         due = time.monotonic() + FIRST
         while not self.box.bye.is_set():
             self.nudge.wait(TICK); self.nudge.clear()
             try:
-                if self.by_itself() and time.monotonic() >= due:
+                if self.number and time.monotonic() >= due:             # not on somebody's own trial: that one stays as it is
                     self.look(); due = time.monotonic() + (EVERY if self.looked else AGAIN)
-                if (self.wanted or self.by_itself()) and self.ready() and self.box.free():
+                if (self.number and self.by_itself() or self.wanted == self.ready()) and self.ready() and self.box.free():
                     self.say(f"putting number {self.ready()} in")
                     return self.box.leave(keep.RENEW)
             except Exception as problem:        # whatever it is, Legion goes on without a new version
@@ -84,7 +84,7 @@ class Renew:
     def ready(self):
         """The number that can go in now, or 0."""
         now = self.swap()
-        n = keep.read(self.path("new", "version.json")).get("number", 0) if self.kept and os.path.exists(self.path("new", "latest.sig")) else 0
+        n = keep.read(self.path("new", "version.json")).get("number", 0) if self.kept and os.path.exists(self.path("new", "latest")) else 0
         return n if n > self.number and now["step"] == "" and now["later"] < time.time() else 0
 
     def app_there(self):
@@ -113,10 +113,10 @@ class Renew:
                     return r.stdout
         raise Not("it can't be reached")
 
-    def file(self, name, f):
+    def file(self, n, name, f):
         if shutil.disk_usage(self.at).free < 3 * f["size"] + (200 << 20):
             raise Not("the disk is full")
-        data = self.get(name, f["size"])
+        data = self.get(f"{n}/{name}", f["size"])
         if len(data) != f["size"] or hashlib.sha256(data).hexdigest() != f["sha256"]:
             raise Not(f"{name} isn't what was signed")
         return data
@@ -134,12 +134,8 @@ class Renew:
             return self.looked
 
     def fetch(self):
-        data, line = self.get("latest.json", 1 << 20), self.get("latest.sig", 4096)
-        try:
-            signature = base64.b64decode(line.strip(), validate=True)
-        except ValueError:
-            signature = b""
-        what = keep.latest(data, signature)
+        data = self.get("latest", 1 << 20)
+        what = keep.latest(data)
         if not what:
             raise Not("the signature isn't ours")
         n, files = what["number"], what["files"]
@@ -153,15 +149,15 @@ class Renew:
             os.makedirs(self.path("part"))
             for name, f in files.items():
                 if name.startswith("pc/"):
-                    keep.safe(self.path("part", name[3:]), self.file(name, f))
-            keep.safe(self.path("part", "latest.json"), data); keep.safe(self.path("part", "latest.sig"), signature)
+                    keep.safe(self.path("part", name[3:]), self.file(n, name, f))
+            keep.safe(self.path("part", "latest"), data)
             if not keep.whole(self.path("part")):
                 raise Not("it isn't whole")
             os.replace(self.path("part"), self.path("new"))
             self.say(f"number {n} is fetched")
         f = files.get(APK)
         if f and (not self.apk or n > self.apk["number"]):
-            keep.safe(self.path(f"Legion-{n}.apk"), self.file(APK, f))
+            keep.safe(self.path(f"Legion-{n}.apk"), self.file(n, APK, f))
             self.apk = {"number": n, "date": what.get("date"), "size": f["size"], "sha256": f["sha256"]}
             keep.safe(self.path("app.json"), json.dumps(self.apk).encode())
             for name in os.listdir(self.at):
@@ -194,12 +190,18 @@ class Renew:
         return f"This PC has version {self.number}, from {date(self.own.get('date'))}." if self.number else "This PC has a trial version, that one isn't renewed by itself."
 
     def ask(self, who):
-        """Somebody wants to know now. On the PC itself it is a wish, too."""
+        """Somebody wants to know now. On the PC itself it is a wish, too: for the one that is there now, not for any later one."""
         self.look()
         if who == "box":
-            self.wanted = bool(self.looked)
+            self.wanted = self.ready()
         self.nudge.set()
         return {"words": self.words(), **self.about()}
+
+    def wish(self, on):
+        """The switch was turned."""
+        self.wanted = 0
+        self.nudge.set()
+        return {}
 
     def about(self):
         """For the app: the newest one that lies here for it."""

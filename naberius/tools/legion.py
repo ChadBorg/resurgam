@@ -3625,7 +3625,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["pair"] and head == "box":
                 return box.pair()
             if part == ["renew"] and self.who in ("app", "box") and box.renew:
-                return box.renew.ask(self.who)
+                return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who)
         else:
             if part == ["wait"]:
                 return box.wait(self.who, self.key, q)
@@ -5019,7 +5019,9 @@ def do_update(at, me, words):
         settings = read(os.path.join(at, "settings.json"), {})
         settings.pop("update", None)
         keep(os.path.join(at, "settings.json"), settings if words == "on" else {**settings, "update": False})
-        print("New versions go in by themselves, when nothing is under way." if words == "on" else "New versions stay out until you say: legion update"); return 0
+        with contextlib.suppress(Away, No):
+            me.ask("POST", "/renew", {"wish": words == "on"}, patience=4)       # a wish from before doesn't count any more
+        print("New versions go in by themselves, when nothing is under way." if words == "on" else "New versions stay out of this PC until you say: legion update. The app on the Thor still gets its own."); return 0
     print(me.ask("POST", "/renew", {}, patience=300)["words"]); return 0
 
 

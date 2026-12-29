@@ -240,33 +240,36 @@ function Test-Files([string]$new, [string]$python) {
     if ($good -ne '1') { throw "Naberius didn't arrive in one piece. Try it again in a few minutes." }
 }
 
-function Test-Signed($at, [string]$file, [string]$signature) {
-    # Whether our own key has signed this file
+function Test-Signed($at, [string]$file) {
+    # Whether our own key has signed this file: its first line is the signature, all the rest is what is signed
     try {
+        $all = [IO.File]::ReadAllBytes($file); $end = [Array]::IndexOf($all, [byte]10)
+        $signature = [Convert]::FromBase64String([Text.Encoding]::ASCII.GetString($all, 0, $end))
+        $signed = New-Object byte[] ($all.Length - $end - 1)
+        [Array]::Copy($all, $end + 1, $signed, 0, $signed.Length)
         $key = New-Object Security.Cryptography.RSAParameters
         $key.Modulus = [Convert]::FromBase64String($at.signer); $key.Exponent = [byte[]](1, 0, 1)
         $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
         $rsa.ImportParameters($key)
-        $rsa.VerifyData([IO.File]::ReadAllBytes($file), 'SHA256', [Convert]::FromBase64String([IO.File]::ReadAllText($signature).Trim()))
+        $rsa.VerifyData($signed, 'SHA256', $signature)
     } catch { $false }
 }
 
 function Get-Signed($at, [string]$new) {
     # The newest version that was given out. Whoever else can write to the repo can bring nothing in here
     $from = "https://raw.githubusercontent.com/$($at.from)/updates"
-    $list = Join-Path $new 'latest.json'; $signature = Join-Path $new 'latest.sig'
-    Get-Web "$from/latest.json" $list
-    Get-Web "$from/latest.sig" $signature
-    if (-not (Test-Signed $at $list $signature)) { throw "What came isn't signed by us, so nothing was changed. Try it again later." }
-    $all = [IO.File]::ReadAllText($list) | ConvertFrom-Json
+    $list = Join-Path $new 'latest'
+    Get-Web "$from/latest" $list
+    if (-not (Test-Signed $at $list)) { throw "What came isn't signed by us, so nothing was changed. Try it again later." }
+    $all = [IO.File]::ReadAllText($list).Split([char[]]"`n", 2)[1] | ConvertFrom-Json
     if ($all.what -ne 'legion-updates' -or $all.number -lt (Get-Number $at)) { throw 'What came is older than what is here, so nothing was changed. Try it again later.' }
     foreach ($file in $all.files.PSObject.Properties) {
         if ($file.Name -notmatch '\Apc/[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9]+)+\z') { continue }
         $to = Join-Path $new $file.Name.Substring(3)
-        Get-Web "$from/$($file.Name)" $to
+        Get-Web "$from/$($all.number)/$($file.Name)" $to
         if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash -ne $file.Value.sha256) { throw "Naberius didn't arrive in one piece. Try it again in a few minutes." }
     }
-    Remove-Item -LiteralPath $list, $signature
+    Remove-Item -LiteralPath $list
 }
 
 function Get-Version($at) {

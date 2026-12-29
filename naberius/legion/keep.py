@@ -6,6 +6,7 @@ It also puts a new version in, which renew.py has fetched, and looks after it fo
 the old one comes back and that number is never tried again. Whenever the power goes: at the next start it is the whole old one or the whole new one.
 Needs none of the other files, since any of them may be the one that is broken.
 """
+import base64
 import contextlib
 import hashlib
 import hmac
@@ -44,11 +45,12 @@ def good(data, signature):
     return hmac.compare_digest(pow(int.from_bytes(signature, "big"), 65537, KEY).to_bytes(size, "big"), b"\0\1" + b"\xff" * (size - 3 - len(ours)) + b"\0" + ours)
 
 
-def latest(data, signature):
-    """What a signed list says, or nothing: {number, date, python, new, files: {name: {size, sha256}}}"""
-    if not good(data, signature):
-        return None
+def latest(blob):
+    """What a signed list says, or nothing: {number, date, python, new, files: {name: {size, sha256}}}. The first line of the file is the signature, all the rest is what is signed."""
+    line, _, data = blob.partition(b"\n")
     try:
+        if not good(data, base64.b64decode(line, validate=True)):
+            return None
         what = json.loads(data)
         files = what["files"]
         if what["what"] != "legion-updates" or type(what["number"]) is not int or what["number"] < 1 or not files:
@@ -106,8 +108,8 @@ def size_and_sum(path):
 def whole(folder):
     """The signed list of a fetched version, if every file of it is there as it was signed. Else nothing."""
     try:
-        with open(os.path.join(folder, "latest.json"), "rb") as a, open(os.path.join(folder, "latest.sig"), "rb") as b:
-            what = latest(a.read(), b.read())
+        with open(os.path.join(folder, "latest"), "rb") as f:
+            what = latest(f.read())
         return what if what and all(size_and_sum(os.path.join(folder, name[3:])) == {"size": f["size"], "sha256": f["sha256"]} for name, f in what["files"].items() if name.startswith("pc/")) else None
     except OSError:
         return None

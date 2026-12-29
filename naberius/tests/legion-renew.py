@@ -106,14 +106,17 @@ def listed(all_, number, apk=None, **more):
     return json.dumps({**what, **more}).encode()
 
 
+def blob(data, signature=None):
+    return base64.b64encode(signature or sign(data)) + b"\n" + data
+
+
 def publish(all_, number, apk=None, data=None, signature=None, **more):
-    shutil.rmtree(repo, ignore_errors=True); os.makedirs(f"{repo}/pc")
+    shutil.rmtree(repo, ignore_errors=True); os.makedirs(f"{repo}/{number}/pc")
     for k, v in all_.items():
-        put(f"{repo}/pc/{k}", v)
+        put(f"{repo}/{number}/pc/{k}", v)
     if apk:
-        put(f"{repo}/Legion.apk", apk)
-    data = data or listed(all_, number, apk, **more)
-    put(f"{repo}/latest.json", data); put(f"{repo}/latest.sig", base64.b64encode(signature or sign(data)))
+        put(f"{repo}/{number}/Legion.apk", apk)
+    put(f"{repo}/latest", blob(data or listed(all_, number, apk, **more), signature))
 
 
 def put(at, data):
@@ -165,7 +168,7 @@ APK = random.randbytes(300_000)
 # ------------------------------------------------ the signature
 app, state = place(one); K = load("k1", f"{app}/keep.py")
 data = listed(two, 2); s = sign(data)
-want("our signature", (K.good(data, s), bool(K.latest(data, s))), (True, True))
+want("our signature", (K.good(data, s), bool(K.latest(blob(data)))), (True, True))
 other = pair()
 want("not ours: another key, another text, a changed one, none, a longer one, one that is too large",
      [K.good(data, sign(data, *other)), K.good(data + b" ", s), K.good(data, bytes([s[0] ^ 1]) + s[1:]), K.good(data, b""), K.good(data, b"\0" + s), K.good(data, (int.from_bytes(s, "big") + N).to_bytes(129, "big"))], [False] * 6)
@@ -174,11 +177,11 @@ short = b"\0\1" + b"\xff" * 8 + b"\0" + SUM + hashlib.sha256(data).digest(); sho
 want("a short padding, signed by us", K.good(data, pow(int.from_bytes(short, "big"), D, N).to_bytes(128, "big")), False)
 f = {"size": 1, "sha256": "0" * 64}
 for name in ("../keep.py", "pc/../../x.py", "/etc/x.py", "C:x.py", "pc/C:\\x.py", "pc\\x.py", "pc/a/b.py", "pc/.x.py", "pc/", "", "pc/x.py\n", "pc/con.py", "NUL.txt", "pc/x.py:y.py", "x", "pc/ü.py", "pc/x..py"):
-    d = json.dumps({"what": "legion-updates", "number": 2, "files": {name: f}}).encode(); want(f"even signed, no such name: {name!r}", K.latest(d, sign(d)), None)
+    d = json.dumps({"what": "legion-updates", "number": 2, "files": {name: f}}).encode(); want(f"even signed, no such name: {name!r}", K.latest(blob(d)), None)
 for wrong in ({"what": "else"}, {"number": "2"}, {"number": 0}, {"number": True}, {"number": 2.0}, {"files": {}}, {"files": []}, {"files": {"pc/x.py": {"size": 1}}}, {"files": {"pc/x.py": {"size": "1", "sha256": "0" * 64}}}, {"files": {"pc/x.py": {"size": 1, "sha256": "0" * 63}}}):
-    d = json.dumps({"what": "legion-updates", "number": 2, "files": {"pc/x.py": f}, **wrong}).encode(); want(f"even signed, no such list: {wrong}", K.latest(d, sign(d)), None)
+    d = json.dumps({"what": "legion-updates", "number": 2, "files": {"pc/x.py": f}, **wrong}).encode(); want(f"even signed, no such list: {wrong}", K.latest(blob(d)), None)
 for d in (b"[]", b"null", b"{", b"\xff"):
-    want(f"no list at all: {d}", K.latest(d, sign(d)), None)
+    want(f"no list at all: {d}", K.latest(blob(d)), None)
 real = load("kreal", os.path.join(near, "legion/keep.py"))
 want("the key built in is one of 3072 bits", (real.KEY.bit_length(), real.KEY % 2), (3072, 1))
 with open(os.path.join(near, "legion/setup.ps1")) as f:
@@ -197,9 +200,9 @@ def pc(all_=one, **settings):
 
 
 p = pc(); publish(two, 2, APK); got = p.r.look()
-want("fetched: its files, the signed list, the app", ({k: v for k, v in p.new().items() if not k.startswith("latest")} == two, p.r.ready(), p.r.about(), p.box.news), (True, 2, {"number": 2, "date": "2026-12-29", "size": len(APK), "sha256": hashlib.sha256(APK).hexdigest(), "pc": 1}, 1))
+want("fetched: its files, the signed list, the app", ({k: v for k, v in p.new().items() if k != "latest"} == two, p.r.ready(), p.r.about(), p.box.news), (True, 2, {"number": 2, "date": "2026-12-29", "size": len(APK), "sha256": hashlib.sha256(APK).hexdigest(), "pc": 1}, 1))
 want("the app goes out in pieces", (b"".join(p.r.piece(n, 100_000)[0] for n in range(0, 300_000, 100_000)) == APK, p.r.piece(200_000, 4 << 20)[1]), (True, "200000 100000 300000 2"))
-asked.clear(); p.r.look(); want("the next look fetches only the list", asked, ["latest.json", "latest.sig"])
+asked.clear(); p.r.look(); want("the next look fetches only the list", asked, ["latest"])
 want("what is there after a restart", (lambda r: (r.about()["number"], r.about()["size"]))(p.R.Renew(p.box)), (2, len(APK)))
 os.truncate(f"{p.state}/updates/Legion-2.apk", 5); want("an app that lost its end isn't handed out", p.R.Renew(p.box).about()["number"], 0)
 want("nothing was put in without the keeper", tree(p.app) == one)
@@ -217,12 +220,13 @@ def refused(name, words, before=None, p=None, **settings):
 publish(two, 2, APK, signature=sign(listed(two, 2, APK), *other)); refused("signed by somebody else", "isn't ours")
 publish(two, 2, APK, data=listed(two, 3, APK), signature=sign(listed(two, 2, APK))); refused("a changed list", "isn't ours")
 publish(two, 2, APK, signature=sign(two["legion.py"])); refused("a signature that belongs to another file", "isn't ours")
-publish(two, 2, APK); put(f"{repo}/latest.sig", b"\xff\xfe no base64 "); refused("no signature at all", "isn't ours")
-publish(two, 2, APK); os.unlink(f"{repo}/latest.sig"); refused("the signature is missing", "can't be reached")
-publish(two, 2, APK); put(f"{repo}/pc/legion.py", two["legion.py"].replace(b"HOLD = 50", b"HOLD = 51")); refused("a changed file", "isn't what was signed")
-publish(two, 2, APK); put(f"{repo}/pc/legion.py", one["legion.py"]); refused("files of two signed versions mixed", "isn't what was signed")
-publish(two, 2, APK); put(f"{repo}/pc/page.html", two["page.html"] + b"x" * 99); refused("a file that is longer", "larger than it should be")
-publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "Nothing was touched"); Repo.half = "latest.json"; refused("half a list", "Nothing was touched"); Repo.half = ""
+publish(two, 2, APK); put(f"{repo}/latest", b"\xff\xfe no base64 \n" + listed(two, 2, APK)); refused("no signature at all", "isn't ours")
+publish(two, 2, APK); put(f"{repo}/latest", listed(two, 2, APK)); refused("the signature is missing", "isn't ours")
+publish(two, 2, APK); put(f"{repo}/latest", b""); refused("an empty list", "isn't ours")
+publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", two["legion.py"].replace(b"HOLD = 50", b"HOLD = 51")); refused("a changed file", "isn't what was signed")
+publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", one["legion.py"]); refused("files of two signed versions mixed", "isn't what was signed")
+publish(two, 2, APK); put(f"{repo}/2/pc/page.html", two["page.html"] + b"x" * 99); refused("a file that is longer", "larger than it should be")
+publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "Nothing was touched"); Repo.half = "latest"; refused("half a list", "Nothing was touched"); Repo.half = ""
 publish(two, 2, APK); Repo.gone = True; refused("nobody there", "can't be reached"); Repo.gone = False
 publish(files(3), 3); refused("an old one that was signed once", "older", p=pc(files(4))); publish(two, 2, APK)
 p = pc(); p.r.look(); publish(files(1), 1); p.box.said.clear(); refused("older than what was fetched", "older", p=p)
@@ -237,9 +241,11 @@ publish(two, 2, data=(d := listed(two, 2, python="2.7.1")), signature=sign(d)); 
 publish(two, 2, APK); Repo.half = "Legion.apk"; p = pc(); p.r.look(); want("half an app isn't handed out, and the PC's own files don't mind", (p.r.about()["number"], p.r.ready()), (0, 2)); Repo.half = ""
 p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
-publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); time.sleep(.5); want("switched off: nothing is asked and nothing goes in", (asked, p.box.left), ([], None))
-p.r.ask("app"); time.sleep(.4); want("the app asks: fetched for it, but the PC stays as it is", (p.r.about()["number"], p.box.left), (2, None))
+publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
+p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
+publish(one, 1); p = pc(update=False); p.r.start(); p.r.ask("box"); publish(two, 2, APK); p.r.ask("app"); time.sleep(.4); want("a wish while there was nothing newer doesn't count for a later one", (p.r.ready(), p.box.left), (2, None))
+p.box.idle = False; p.r.ask("box"); p.r.wish(False); p.box.idle = True; time.sleep(.4); want("a wish ends with the switch", p.box.left, None); p.box.bye.set()
 p = pc(files(0)); asked.clear(); p.r.start(); time.sleep(.5); want("somebody's own trial is left alone", (asked, p.box.left), ([], None)); p.box.bye.set()
 p = pc(); p.box.idle = False; p.r.start(); want("fetched by itself", bool(until(p.r.ready))); time.sleep(.5); want("while something is under way it waits", p.box.left, None); p.box.idle = True; want("and then goes in", until(lambda: p.box.left), K.RENEW)
 want("what the log says about all that", p.box.said, ["number 2 is fetched", "putting number 2 in"])
@@ -252,7 +258,7 @@ class Cut(BaseException):
 
 def fetched(old=one, new=two, number=2):
     app, state = place(old); d = listed(new, number)
-    for k, v in {**new, "latest.json": d, "latest.sig": sign(d)}.items():
+    for k, v in {**new, "latest": blob(d)}.items():
         put(f"{state}/updates/new/{k}", v)
     return app, state
 
@@ -321,10 +327,10 @@ def in_trial(app, state):
 cut_everywhere("going back", lambda s: s.back("broke off"), in_trial)
 app, state = fetched(one, three, 3); M, s = fresh(app, state); s.put(); s.back("broke off")
 want("gone back: that number never again, and what it brought along is gone", (tree(app) == one, s.now()["never"], s.now()["step"]), (True, [3], ""))
-for k, v in {**three, "latest.json": listed(three, 3), "latest.sig": sign(listed(three, 3))}.items(): put(f"{state}/updates/new/{k}", v)
+for k, v in {**three, "latest": blob(listed(three, 3))}.items(): put(f"{state}/updates/new/{k}", v)
 s.put(); want("not even when it lies there again", (tree(app) == one, os.path.exists(f"{state}/updates/new")), (True, False))
 
-for what, change in (("a changed file", lambda at: put(f"{at}/legion.py", b"evil")), ("a missing file", lambda at: os.unlink(f"{at}/legion.py")), ("another list", lambda at: put(f"{at}/latest.json", listed(three, 9))), ("no signature", lambda at: os.unlink(f"{at}/latest.sig"))):
+for what, change in (("a changed file", lambda at: put(f"{at}/legion.py", b"evil")), ("a missing file", lambda at: os.unlink(f"{at}/legion.py")), ("another list", lambda at: put(f"{at}/latest", blob(listed(three, 9)))), ("no signature", lambda at: put(f"{at}/latest", listed(two, 2)))):
     app, state = fetched(); change(f"{state}/updates/new"); M, s = fresh(app, state); s.put(); want(f"looked at once more before it goes in: {what}", (tree(app) == one, s.now()["step"], os.path.exists(f"{state}/updates/new")), (True, "", False))
 app, state = fetched(files(5)); M, s = fresh(app, state); s.put(); want("never an older one", K.number(app), 5)
 broken = files(2, keep_py=b"import nowhere\n"); app, state = fetched(one, broken); M, s = fresh(app, state); s.put(); want("a keeper that doesn't run isn't let in", (tree(app) == one, s.now()["never"]), (True, [2]))
@@ -381,7 +387,7 @@ r = Real().on(); want("version 1 runs", until(lambda: r.hello().get("number")), 
 publish(two, 2, APK); want("version 2 comes by itself", until(lambda: r.hello().get("number") == 2), True)
 want("and stays", (until(lambda: "number 2 runs" in r.log()), tree(r.app) == two, r.now()["step"], r.p.poll(), os.path.exists(f"{r.state}/updates/old")), (True, True, "", None, False))
 want("asked by hand", (r.do("update"), r.do("update", "off"), json.load(open(f"{r.state}/settings.json"))["update"], r.do("update", "on"), "update" in json.load(open(f"{r.state}/settings.json"))),
-     ("Nothing newer. This PC has version 2, from 29 December.", "New versions stay out until you say: legion update", False, "New versions go in by themselves, when nothing is under way.", False))
+     ("Nothing newer. This PC has version 2, from 29 December.", "New versions stay out of this PC until you say: legion update. The app on the Thor still gets its own.", False, "New versions go in by themselves, when nothing is under way.", False))
 want("nothing broke off meanwhile", os.path.getsize(f"{r.state}/broke-off.txt"), 0)
 
 dies = lambda n, how: {**files(n), "legion.py": files(n)["legion.py"].replace(b'    if what == "run":\n', b'    if what == "run":\n' + how, 1)}
