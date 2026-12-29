@@ -9,13 +9,14 @@ const ear = rate => {
     const n = Math.tan(Math.PI * 38.13547087602444 / rate), p = .5003270373238773, b = 1 + n / p + n * n;
     return [[(g + w * k / q + k * k) / a, 2 * (k * k - g) / a, (g - w * k / q + k * k) / a, 2 * (k * k - 1) / a, (1 - k / q + k * k) / a], [1, -2, 1, 2 * (n * n - 1) / b, (1 - n / p + n * n) / b]];
 };
-// sides: one or two lists of samples from -1 to 1. {all, most}: LUFS over all of it, and of its loudest 0.4 s
+// sides: one or two lists of samples from -1 to 1. {all, most, calm}: LUFS over all of it, of its loudest 0.4 s, and of one that three quarters of it are louder than: that's the room between what he does
 exports.left = (sides, rate, from = FROM) => {
     const heard = sides.map(x => [...(from ? [high(rate, from, .5412), high(rate, from, 1.3066)] : []), ...ear(rate)].reduce(run, x)), n = heard[0].length, sum = new Float64Array(n + 1), win = Math.min(n, Math.round(.4 * rate));
     for (let i = 0; i < n; i++) { let s = 0; for (const x of heard) s += x[i] * x[i]; sum[i + 1] = sum[i] + s; }
-    const db = p => -.691 + 10 * Math.log10(p + 1e-14); let most = 0;
-    for (let i = 0; i + win <= n; i += Math.round(rate / 50)) most = Math.max(most, sum[i + win] - sum[i]);
-    return {all: db(sum[n] / n), most: db(most / Math.round(.4 * rate))};
+    const db = p => -.691 + 10 * Math.log10(p + 1e-14); const of = [];
+    for (let i = 0; i + win <= n; i += Math.round(rate / 50)) of.push(sum[i + win] - sum[i]);
+    of.sort((a, b) => a - b);
+    return {all: db(sum[n] / n), most: db(of[of.length - 1] / Math.round(.4 * rate)), calm: db(of[of.length >> 2] / win)};
 };
 // 16 bit samples of a file, `wide` channels in turn
 exports.sides = (b, wide) => Array.from({length: wide}, (_, s) => Float64Array.from({length: Math.floor(b.length / 2 / wide)}, (_, i) => b.readInt16LE(2 * (i * wide + s)) / 32768));
