@@ -6,6 +6,12 @@ export const grain = (x, y) => { let h = Math.imul(x + 64 | 0, 374761393) + Math
 export const soft = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (grain(a, b) * (1 - s) + grain(a + 1, b) * s) * (1 - t) + (grain(a, b + 1) * (1 - s) + grain(a + 1, b + 1) * s) * t }
 export const cloud = (x, y, n = 3) => { let v = 0, a = .5, sum = 0; for (let i = 0; i < n; i++) { v += a * soft(x, y); sum += a; x = x * 2.03 + 17; y = y * 2.03 + 5; a *= .5 } return v / sum }
 
+// A shape and a row of it: where its edge crosses the height y, and whether x lies inside. And how far it is to the nearest side, in blocks
+const cuts = (p, y) => { const out = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y) out.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) } return out }
+const within = (row, x) => { let c = false; for (let i = 0; i < row.length; i++) if (x < row[i]) c = !c; return c }
+const edges = p => { const out = new Float64Array(5 * p.length); for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1]; out.set([a[0], a[1], dx, dy, dx * dx + dy * dy || 1], 5 * i) } return out }
+const near = (q, x, y) => { let m = 1e18, X = 0, Y = 0; for (let i = 0; i < q.length; i += 5) { const ax = x - q[i], ay = y - q[i + 1], dx = q[i + 2], dy = q[i + 3], t = Math.max(0, Math.min(1, (ax * dx + ay * dy) / q[i + 4])), ex = ax - t * dx, ey = ay - t * dy, d = ex * ex + ey * ey; if (d < m) { m = d; X = ex; Y = ey } } return Math.hypot(X, Y) }
+
 // A smooth line through all points.
 export const smooth = (p, n = 6, closed = true) => {
   const out = [], m = p.length, at = i => closed ? p[(i + m) % m] : p[Math.max(0, Math.min(m - 1, i))]
@@ -17,13 +23,8 @@ export const smooth = (p, n = 6, closed = true) => {
   return out
 }
 
-// A shape and a row of it: where its edge crosses the height y, and whether x lies inside. And how far it is to the nearest side, in blocks
-const cuts = (p, y) => { const out = []; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y) out.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) } return out }
-const within = (row, x) => { let c = false; for (let i = 0; i < row.length; i++) if (x < row[i]) c = !c; return c }
-const edges = p => { const out = new Float64Array(5 * p.length); for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1]; out.set([a[0], a[1], dx, dy, dx * dx + dy * dy || 1], 5 * i) } return out }
-const near = (q, x, y) => { let m = 1e18, X = 0, Y = 0; for (let i = 0; i < q.length; i += 5) { const ax = x - q[i], ay = y - q[i + 1], dx = q[i + 2], dy = q[i + 3], t = Math.max(0, Math.min(1, (ax * dx + ay * dy) / q[i + 4])), ex = ax - t * dx, ey = ay - t * dy, d = ex * ex + ey * ey; if (d < m) { m = d; X = ex; Y = ey } } return Math.hypot(X, Y) }
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = this.box = null; this.straight() }
+  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
