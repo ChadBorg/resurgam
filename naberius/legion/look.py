@@ -726,6 +726,8 @@ class Keys:
             return ("can", set(int(p) for p in numbers.split(";") if p.isdigit()))
         if end == "t" and n[:1] == [6] and len(n) >= 3:
             return ("cell", n[2], n[1])
+        if mark == "?" and end == "R" and len(n) > 1:
+            return ("tall", n[0])
         if mark:
             return None
         if end == "n" and n == [0]:
@@ -751,7 +753,7 @@ class Keys:
 BEGIN = "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[0m\x1b[2J"
 # How many dots a letter has, and what it can do. 4 in the answer: real pictures (Sixel). Then a picture without a dot, three lines of six, each ten times as high as wide: where the cursor stands after it tells whether the terminal knows such dots
 ASK = "\x1b[16t\x1b[c"
-TALL = "\x1b[2;1H\x1bP0;1;0q\"10;1;1;18?-?-?\x1b\\\x1b[6n"
+TALL = "\x1b[2;1H\x1bP0;1;0q\"10;1;1;18?-?-?\x1b\\\x1b[?6n"          # with the ?: Windows takes the answer without it for the key F3, and that opened a device
 STILL = "\x1b[5n"                               # "are you there?": it answers when it has shown what came before
 FINISH = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[0m\x1b[2J\x1b[?25h\x1b[?1049l"
 TITLE = "\x1b]0;Legion\x07"
@@ -946,7 +948,7 @@ class Windows:
     def wait(self, seconds):
         both = (self.c.c_void_p * 2)(self.i, self.event)
         seconds = 1 if seconds is None else min(1, max(0, seconds))         # the old console doesn't always tell when it gets another size
-        got = self.k.WaitForMultipleObjects(2, both, 0, math.ceil(seconds * 1000))
+        got = self.k.WaitForMultipleObjects(2, both, 0, math.ceil((min(seconds, .05) if self.keys.rest else seconds) * 1000))
         if self.gone:
             return [("bye",)]
         if got == 0:
@@ -959,7 +961,7 @@ class Windows:
         if got == 0xFFFFFFFF:
             self.gone = True
             return [("bye",)]
-        return []
+        return self.keys.late() if got == 0x102 else []         # an answer of the terminal can come in two halves
 
     def together(self, records):
         """What came at once. Many letters in one moment are pasted, not typed: no key may take them for an order."""
@@ -968,7 +970,7 @@ class Windows:
         for n, r in enumerate(down):
             more = next((d[0] == 1 and d[14:16] == b"[\0" for d in down[n + 1:n + 4] if d[0] != 1 or d[14:16] != b"\0\0"), False)     # on some keyboards the [ comes with Alt and Ctrl
             out += self.keys.feed("\x1b") if r[0] == 1 and r[14:16] == b"\x1b\0" and more else self.record(r)
-        out, found = [], out + self.keys.late()
+        found, out = out, []
         for typed, some in itertools.groupby(found, lambda e: e[0] == "key" and (len(e[1]) == 1 or e[1] in ("enter", "tab"))):
             some = list(some)
             many = typed and len(some) > 3 and len({e[1] for e in some}) > 2
@@ -1796,13 +1798,21 @@ RATE = 24                                       # drawn moments in a second, as 
 LEVELS = 16                                     # how finely the letter burns as far as the copy is
 LIVE = "\x02"                                   # a cell that belongs to the cave: it is told what to show by the cave itself
 Film = collections.namedtuple("Film", "like family long round first ticks free page")
-_SIGNS, _TIMES = {}, {}
+_SIGNS, _TIMES, _SPREAD = {}, {}, {}
+_EMPTY = re.compile(r"\$?#\d+[!\d?]+(?![^$])")          # a colour without a dot in this line
 
 
 def times_(sign, n):
     if (sign, n) not in _TIMES:
         _TIMES[sign, n] = sign * n if n < 4 else f"!{n}{sign}"
     return _TIMES[sign, n]
+
+
+def spread(line, k, rows=6):
+    """A line of six rows of points, each row k dots high, for a terminal that only knows dots as high as wide: k lines, or fewer if not all six rows are there."""
+    if k not in _SPREAD:
+        _SPREAD[k] = [{63 + bits: 63 + sum(1 << i for i in range(6) if bits >> (6 * n + i) // k & 1) for bits in range(64)} for n in range(k)]
+    return "-".join([_EMPTY.sub("", line.translate(table)).removeprefix("$") for table in _SPREAD[k][:-(-rows * k // 6)]])
 
 
 def big_dots(lines, k, tall, said):
@@ -2039,7 +2049,7 @@ class Picture:
 
     def only(self, now, space, differs):
         """Just the points that have changed, as a picture without the others. It lies over what stands there."""
-        W, band, bit, (x0, _), k, signs, high = self.cave.w, self.band, self.bit, self.first, self.k, {}, self.k if self.tall else 1
+        W, band, bit, (x0, _), k, signs, tall = self.cave.w, self.band, self.bit, self.first, self.k, {}, self.tall or self.k == 1
         for m in re.finditer(rb"[^\0]+", differs):
             for p in range(*m.span()):
                 line = signs.setdefault(band[p] + now[p], {})
@@ -2047,12 +2057,10 @@ class Picture:
                 line[x] = line.get(x, 0) | bit[p]
         if not signs:
             return ""
-        said = self.said[space]
-        out, row, more = [f'\x1b[{self.top + 1};{self.left + 1}H\x1bP0;1;0q"{high};1;{(self.columns[-1][1] - x0) * k};{self.high}', *[said[c] for c in {key & 255 for key in signs}]], 0, ""
+        said, lines = self.said[space], [[] for _ in range((self.high + 5) // 6)]
         for key in sorted(signs):
-            if key >> 8 != row:
-                out.append("-" * ((key >> 8) - row)); row, more = key >> 8, ""
-            out.append(f"{more}#{key & 255}"); more = "$"
+            out = lines[key >> 8]
+            out.append(f"{'$' if out else ''}#{key & 255}")
             at, n, last = x0, 0, 0              # how far it is written, and what comes again
             for x, bits in sorted(signs[key].items()):
                 if bits == last and x == at + n:
@@ -2064,8 +2072,11 @@ class Picture:
                     out.append(times_("?", (x - at - n) * k))
                 at, n, last = x, 1, bits
             out.append(times_(chr(63 + last), n * k))
-        out.append("\x1b\\")
-        return "".join(out)
+        lines = ["".join(line) for line in lines]
+        if not tall:
+            lines = [spread(line, k, min(6, self.high - 6 * n)) for n, line in enumerate(lines)]
+        return (f'\x1b[{self.top + 1};{self.left + 1}H\x1bP0;1;0q"{k if tall else 1};1;{(self.columns[-1][1] - x0) * k};{self.high * (1 if tall else k)}' +
+                "".join([said[c] for c in {key & 255 for key in signs}]) + "-".join(lines).rstrip("-") + "\x1b\\")
 
     def points(self, now, space, changed):
         """Pieces of the picture, whole points each. Pieces that lie one under the other and are about as wide become one: the colours are said once for each."""
@@ -4691,8 +4702,10 @@ class App(Work):
 
     def has_cell(self, tall):
         """The terminal draws real pictures. tall: also of dots that are higher than wide."""
-        self.cell, self.tall, self.cell_at, self.screen.out = self.dots, tall, None, None
-        self.over_it = tall and os.environ.get("LEGION_PICTURES") != "whole"         # one that takes them so seriously also leaves alone what a picture doesn't say
+        how = os.environ.get("LEGION_PICTURES")                                     # whole, holes, tall: for trying a terminal out
+        self.cell, self.tall, self.cell_at, self.screen.out = self.dots, (tall or how == "tall") and how != "holes", None, None
+        # Whether it leaves alone what a picture doesn't say: one that takes the dots so seriously does, and so does Windows Terminal
+        self.over_it = how != "whole" and (self.tall or how == "holes" or bool(os.environ.get("WT_SESSION") and not os.environ.get("TERM_PROGRAM")))
 
     def has_cave(self, cave, bad):
         """Without the drawing the first page is the plain one."""
@@ -4714,7 +4727,7 @@ class App(Work):
         self.ask_devices()
         self.go(Cave, self.has_cave)
         self.term.write(ASK)
-        fresh, beat = True, Beat(self.term)
+        fresh, beat, begun = True, Beat(self.term), time.monotonic()
         try:
             while not self.over:
                 w, h = self.term.size()
@@ -4749,11 +4762,13 @@ class App(Work):
                     if e[0] == "can":
                         if 4 in e[1] and self.screen.colours == 24 and os.environ.get("LEGION_PICTURES", "1") != "0":
                             self.cell_at = now + .5
-                            self.term.write(TALL)
+                            self.term.write(TALL + ("" if WINDOWS or os.environ.get("SSH_CONNECTION") else "\x1b[6n"))
                         continue
                     if e[0] == "tall":
-                        if self.cell_at:
+                        if self.cell_at or self.cell and e[1] > 6 and not self.tall:
                             self.has_cell(e[1] > 6)
+                        continue
+                    if e == ("key", "f3") and now < begun + 3:      # still an answer, not somebody's finger
                         continue
                     fresh, self.touched = True, time.monotonic()
                     if e[0] == "bye":
@@ -4780,7 +4795,7 @@ class App(Work):
             self.bye.set()
             if path := os.environ.get("LEGION_NUMBERS"):
                 with contextlib.suppress(OSError):
-                    beat.numbers(path, f"{self.screen.w}x{self.screen.h}, " + ("in blocks" if not self.cell else f"real pictures, a letter {self.cell[0]}x{self.cell[1]}, " + ("dots as high as they should be" if self.tall else "dots as wide as high")))
+                    beat.numbers(path, f"{self.screen.w}x{self.screen.h}, " + ("in blocks" if not self.cell else f"real pictures, a letter {self.cell[0]}x{self.cell[1]}, " + ("dots as high as they should be" if self.tall else "dots as wide as high") + (", only what has changed" if self.over_it else ", whole pieces")))
             with contextlib.suppress(OSError):
                 self.taskbar("0;0")
             for p in self.panes:

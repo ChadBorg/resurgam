@@ -479,8 +479,10 @@ class Tube:
         elif (mark, end, n) == ("", "n", [5]):
             if self.still == "slow": self.owed.append(time.monotonic() + .3)
             elif self.still: os.write(self.master, b"\x1b[0n")
-        elif (mark, end, n) == ("", "n", [6]):
-            os.write(self.master, b"\x1b[%d;%dR" % (self.y + 1, self.x + 1))
+        elif (mark, end, n) == ("", "n", [6]):      # Windows makes the key F3 out of its own answer
+            os.write(self.master, b"\x1bOR" if self.tall == "windows" else b"\x1b[%d;%dR" % (self.y + 1, self.x + 1))
+        elif (mark, end, n) == ("?", "n", [6]):
+            if self.tall != "windows": os.write(self.master, b"\x1b[?%d;%d;1R" % (self.y + 1, self.x + 1))
         elif (mark, end, n) == ("", "t", [16]):
             if self.can: os.write(self.master, b"\x1b[6;20;10t")
         elif (mark, end) == ("", "c"):
@@ -708,6 +710,7 @@ want("many at once are pasted, no orders", came(*typed('"C:\\Users\\x\\q c.txt"'
 want("a key held down isn't", came(*[press(0x4A, 106)] * 8), key(*["j"] * 8))
 want("keys that come as a sequence", came(*typed("\x1b[A")), key("up"))
 want("the console's answer, on a keyboard where the [ needs Alt", came(*typed("\x1b"), press(0x11), press(0x12), *typed("[?61;4;22c")), [("can", {61, 4, 22})])
+want("an answer in two halves", (came(*typed("\x1b[?8;")), came(*typed("5;1R")), came(*typed("\x1b")), came(*typed("[?8;5R")), came(*typed("\x1b")), came()), ([], [("tall", 8)], [], [("tall", 8)], [], key("esc")))
 want("the mouse, wherever the window stands", came(mouse(5, 103, 1), mouse(9, 104, 1, 1), mouse(9, 104, 0), mouse(9, 104, 0, 1), mouse(1, 101, 2), mouse(1, 101, 0), mouse(1, 101, 0xFF880000, 4), mouse(1, 101, 0x00780000, 4), mouse(5, 103, 1, 2)),
      [("mouse", "down", 5, 3, 0), ("mouse", "drag", 9, 4, 0), ("mouse", "up", 9, 4, 0), ("mouse", "down", 1, 1, 2), ("mouse", "up", 1, 1, 2), ("mouse", "wheel", 1, 1, 1), ("mouse", "wheel", 1, 1, -1), ("mouse", "down", 5, 3, 0)])
 con.said = ""; w.write("🏔" * 9001 + "\udc80"); want("long writing, never through the middle of a letter", con.said[:9001] == "🏔" * 9001 and "\ufffd" not in con.said and len(con.said) == 9002)
@@ -1132,8 +1135,8 @@ def fluid():
     want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
     t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 12", 9 <= (pictures(t) - n) / 3 <= 17)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
-    for tall in (True, False):                  # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not
-        t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall); t.see("answers in"); n, end = -1, time.monotonic() + 25
+    for tall in (True, False, "windows"):       # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
+        t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall, env={"WT_SESSION": "1"} if tall == "windows" else None); t.see("answers in"); n, end = -1, time.monotonic() + 25
         while n != len(t.raw) and time.monotonic() < end: n = len(t.raw); t.pump(1.5)
         cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, 33, (10, 20), 77), 33, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
         for (x, y), cell in t.pics.items():
@@ -1142,7 +1145,7 @@ def fluid():
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
                         if Y < y0 + p.high and X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]]; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
-        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd), (0, [])); t.send("q"); t.end(); t.close()
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) < 6e6) == bool(tall)); t.send("q"); t.end(); t.close()
 
 
 def other_versions():
