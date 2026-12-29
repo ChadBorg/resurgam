@@ -4,8 +4,8 @@ import {MAT as M, Sheet, grain, soft, cloud, smooth} from "./paint.js"
 import {MARKS} from "./marks.js"
 export const BOOK = {far: -67, near: -38, half: 43, farHalf: 34}
 // What stands on a page, as many dots as it has blocks in the picture: 0 nothing, 1 black writing, 2 red ink, 3 bright red. Eight pages, then again.
-const PW = 38, PH = 27, pages = new Map()
-function page(n) {
+export const PW = 38, PH = 27; const pages = new Map()
+export function page(n) {
   n = ((n % 8) + 8) % 8; if (pages.has(n)) return pages.get(n)
   const a = new Uint8Array(PW * PH), put = (x, y, v) => { x = Math.round(x); y = Math.round(y); if (x >= 1 && y >= 1 && x < PW - 1 && y < PH - 1) a[y * PW + x] = v }, line = (p, v) => { for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], m = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 1.4)); for (let k = 0; k <= m; k++) put(ax + (bx - ax) * k / m, ay + (by - ay) * k / m, v) } }
   const ring = (cx, cy, r, v, ry = r) => { for (let i = 0; i < 90; i++) { const t = i / 45 * Math.PI; put(cx + r * Math.cos(t), cy + ry * Math.sin(t), v) } }, clear = (cx, cy, r) => { for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (Math.hypot(x - cx, y - cy) < r) a[y * PW + x] = 0 }
