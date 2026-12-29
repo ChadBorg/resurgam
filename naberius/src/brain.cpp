@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
@@ -295,9 +296,16 @@ void Brain::read(const QJsonObject &m) {
         if (harmless(tool, in, mending) || (mending && !weighty(tool, in))) return answer(id, true);
         const QString detail = tool == "Bash" ? in["command"].toString() : tool == "WebFetch" ? in["url"].toString() : in["file_path"].toString();
         emit question(id, plain(tool, in), detail);
+    } else if (type == "system" && m["subtype"] == "api_retry" && m["attempt"].toInt() >= 3) {        // it goes on trying for three minutes
+        if (!m["error_status"].isNull()) emit doing("Claude is busy, I keep trying");
+        else if (mending) emit doing("No internet, I keep trying");         // a repair isn't thrown away for that
+        else if (!stopping && limit.isEmpty()) { limit = "I can't reach Claude. Check the Wi-Fi, then ask me again."; interrupt(); }
     } else if (type == "rate_limit_event") {
         const QJsonObject r = m["rate_limit_info"].toObject();
-        if (r["status"] == "rejected") limit = "Your Claude plan is used up until " + QDateTime::fromSecsSinceEpoch(r["resetsAt"].toInteger()).toString("h:mm AP") + ".";
+        if (r["status"] == "rejected") {
+            const QDateTime end = QDateTime::fromSecsSinceEpoch(r["resetsAt"].toInteger()); const qint64 hours = QDateTime::currentDateTime().secsTo(end) / 3600;       // a week is one of the limits too
+            limit = "Your Claude plan is used up until " + QLocale::c().toString(end, hours < 18 ? "h:mm AP" : hours < 24 * 6 ? "dddd, h:mm AP" : "dddd, MMMM d, h:mm AP") + ".";
+        }
     } else if (type == "result") {
         session = m["session_id"].toString();
         QFile f(dataDir() + "/session"); if (!gaming && f.open(QIODevice::WriteOnly)) f.write(session.toUtf8());

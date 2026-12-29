@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 bat, bad = os.path.abspath(sys.argv[1]), 0
 TOOLS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools")
@@ -87,10 +88,16 @@ want("something else", (h.ask(), h.click()), ("Something went wrong on Claude's 
 h.claude("Not logged in", wrong=True); h.ask(); h.claude("Hello.")
 want("signed in by hand", (h.ask(), h.click()), ("answered", "nothing"))
 
-# The same while he plays for you: he says why he lets go.
+# When the plan is used up he says until when, with the day if it isn't soon.
+for hours, right in ((3, "%-I:%M %p"), (24 * 3, "%A, %-I:%M %p"), (24 * 6 + 12, "%A, %B %-d, %-I:%M %p")):
+    end = int(time.time()) + hours * 3600
+    h.claude("You've hit your limit", wrong=True, first={"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": end}})
+    want(f"used up for {hours} hours", h.ask(), "Your Claude plan is used up until " + time.strftime(right, time.localtime(end)) + ".")
+
 sys.path.insert(0, TOOLS); sys.dont_write_bytecode = True
 import spirit
 
+# Signed out while he plays for you: he says why he lets go.
 for words, right in (("Failed to authenticate: this login reached its time limit · Sign in again to continue", "signed out"), ("Not logged in · Please run /login", "signed out"), ("You've hit your limit · resets 3pm", "plan needs a rest"), ("Overloaded", "")):
     h = Home(); h.claude(words, wrong=True); os.environ["HOME"] = h.at; os.environ.pop("XDG_DATA_HOME", None)
     m = spirit.Mind("somebody", "low")
