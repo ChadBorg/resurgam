@@ -23,9 +23,10 @@ function Get-Places {
         name     = 'Naberius Legion'
         rule     = 'Naberius-Legion'
         port     = 47632
+        mine     = 'Naberius: looks into your devices'      # stands in legion.cmd, so nobody else's is ever touched
         from     = 'ChadBorg/resurgam'
         branch   = $(if ($env:LEGION_BRANCH) { $env:LEGION_BRANCH } else { 'main' })
-        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png'
+        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/app/ui/marks.js'
         # Python's own small package without an installer. A new version: change all three
         version  = '3.14.11'
         amd64    = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
@@ -248,6 +249,61 @@ function Add-StartMenu($at) {
     } catch { Set-Content -LiteralPath (Join-Path $at.links 'Legion.cmd') -Value "@`"$($at.shell)`" $words" -Encoding ASCII }
 }
 
+function Get-CommandPlaces {
+    # Folders that every terminal on this PC searches already, and that belong to this person: nobody has to change a setting or be asked.
+    # The first one is there on every Windows 10 and 11, for the apps of the store
+    $own = $env:USERPROFILE.TrimEnd('\', '/')
+    $searched = @("$env:PATH" -split [IO.Path]::PathSeparator | ForEach-Object { $_.Trim().Trim('"').TrimEnd('\', '/') } | Where-Object { $_ })
+    foreach ($place in (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'), (Join-Path $own '.local\bin'), (Join-Path $own 'bin')) {
+        if ($searched -contains $place -and (Test-Path -LiteralPath $place -PathType Container)) { $place }
+    }
+}
+
+function Test-Mine($at, [string]$file) {
+    if (-not $file -or -not (Test-Path -LiteralPath $file -PathType Leaf)) { return $false }
+    try { @(Get-Content -LiteralPath $file -TotalCount 5 -ErrorAction Stop) -match [regex]::Escape($at.mine) -as [bool] } catch { $false }
+}
+
+function Find-Legion {
+    # What a terminal would start for "legion", or nothing
+    $found = @(Get-Command 'legion' -CommandType Application -ErrorAction SilentlyContinue)
+    if ($found.Count) { $found[0].Source }
+}
+
+function Add-Command($at) {
+    # "legion" in every terminal. Gives the file, or says why not. The paths are worked out when it runs, so odd letters in the user's name do no harm
+    $there = Find-Legion
+    if ($there -and -not (Test-Mine $at $there)) {
+        Oops "Another program on this PC is called legion already: $there"
+        Say 'So typing "legion" opens that one. Number 8 in this menu looks into your devices all the same.'
+        return
+    }
+    $lines = '@echo off', "rem $($at.mine). Belongs to Legion in the Start menu, `"Remove`" there takes it away", '"%LOCALAPPDATA%\Naberius\python\python.exe" -I -X utf8 "%LOCALAPPDATA%\Naberius\app\look.py" %*'
+    foreach ($place in Get-CommandPlaces) {
+        $file = Join-Path $place 'legion.cmd'
+        if ((Test-Path -LiteralPath $file) -and -not (Test-Mine $at $file)) { continue }
+        try { [IO.File]::WriteAllLines($file, [string[]]$lines, [Text.Encoding]::ASCII) } catch { continue }
+        if ((Find-Legion) -eq $file) { return $file }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    }
+    Oops 'I found no place for the command "legion". Number 8 in this menu looks into your devices all the same.'
+}
+
+function Remove-Command($at) {
+    # Only our own, wherever it was put
+    foreach ($place in @(Get-CommandPlaces) + @("$env:PATH" -split [IO.Path]::PathSeparator | Where-Object { $_.Trim() })) {
+        try { $file = Join-Path $place.Trim().Trim('"') 'legion.cmd' -ErrorAction Stop } catch { continue }
+        if (Test-Mine $at $file) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Open-Look($at) {
+    # In this window, until the person leaves it
+    $how = New-Object Diagnostics.ProcessStartInfo (Join-Path $at.python 'python.exe'), "-I -X utf8 `"$(Join-Path $at.app 'look.py')`""
+    $how.UseShellExecute = $false; $how.WorkingDirectory = $env:USERPROFILE
+    [Diagnostics.Process]::Start($how).WaitForExit()
+}
+
 function Add-SignIn($at) {
     if (-not (Test-Path $at.signin)) { $null = New-Item -Path $at.signin -Force }
     Set-ItemProperty -Path $at.signin -Name $at.name -Value "`"$(Join-Path $at.python 'pythonw.exe')`" -I `"$(Join-Path $at.app 'keep.py')`""
@@ -378,6 +434,9 @@ function Install-Legion($at, [bool]$first) {
     foreach ($folder in $at.app, $at.python) { try { Remove-Folder "$folder.old" } catch { Say 'Some old files stay until the next update.' } }
     Done 'He is running, and he starts by himself when you sign in to Windows.'
 
+    Step 'Looking into your devices'
+    if (Add-Command $at) { Done 'Type legion in any terminal, and you look into the Go, the Thor and this PC. It is also number 8 in this menu.' }
+
     Step 'Tailscale, the private line between your devices'
     Show-Tailscale
 
@@ -424,10 +483,11 @@ function Show-State($at) {
     if (Test-Rule $at) { Done 'The firewall lets your devices in.' }
     else { Oops 'The firewall has no rule for him.'; if (Ask 'Shall I make it now?') { Add-Rule $at } }
     if (Test-Claude $at) { Done 'Claude Code is here and signed in.' } else { Oops "Claude isn't ready. Pick 'Sign in to Claude'." }
-    $names = @{ go = 'Go'; thor = 'Thor'; phone = 'phone' }
+    if (Test-Mine $at (Find-Legion)) { Done 'Typing legion in a terminal looks into your devices.' } elseif (Add-Command $at) { Done 'Typing legion in a terminal looks into your devices. That was missing, it is there now.' }
+    $names = @{ go = 'Go'; thor = 'Thor'; phone = 'phone'; app = 'Legion app on the Thor' }
     try { $heads = @((Get-Legion $at 'status', '--json' | ConvertFrom-Json).heads | Where-Object { $_.head -ne 'box' }) } catch { $heads = @() }
     if (-not $heads) { Oops "No device is linked yet. Pick 'Link a device'." }
-    foreach ($head in $heads) { Done "Your $($names[$head.head]) is linked, and $(if ($head.on) { 'on' } else { 'off or asleep' }) right now." }
+    foreach ($head in $heads | Where-Object { $names[$_.head] }) { Done "Your $($names[$head.head]) is linked, and $(if ($head.on) { 'on' } else { 'off or asleep' }) right now." }
     $version = Join-Path $at.app 'version.txt'
     if (Test-Path -LiteralPath $version) { Say "This version is from $((Get-Content -LiteralPath $version -TotalCount 1).Substring(0, 10))." }
 }
@@ -444,7 +504,7 @@ function Update-Legion($at) {
 
 function Remove-Link($at) {
     Step 'Unlink a device'
-    $which = @{ '1' = 'go'; '2' = 'thor'; '3' = 'phone' }["$(Read-Host '  1 the Go, 2 the Thor, 3 the phone, Enter none')".Trim()]
+    $which = @{ '1' = 'go'; '2' = 'thor'; '3' = 'phone'; '4' = 'app' }["$(Read-Host '  1 the Go, 2 the Thor and its Legion app, 3 the phone, 4 only the Legion app on the Thor, Enter none')".Trim()]
     if ($which) { Say (Get-Legion $at 'unpair', $which) 'White' }
 }
 
@@ -454,6 +514,7 @@ function Remove-Legion($at) {
     $all = Ask 'Also forget the links and what he remembers? "n" keeps that for later.'
     Stop-Legion $at
     Remove-ItemProperty -Path $at.signin -Name $at.name -ErrorAction SilentlyContinue
+    Remove-Command $at
     foreach ($name in 'Legion.lnk', 'Legion.cmd') { Remove-Item -LiteralPath (Join-Path $at.links $name) -Force -ErrorAction SilentlyContinue }
     if (Test-Rule $at) {
         Wait-Enter 'Windows asks once more, to take the rule out of the firewall. Press Enter, then say Yes'
@@ -481,6 +542,7 @@ function Show-Menu($at) {
         Say $(if ($on) { '5  Stop him until the next sign-in' } else { '5  Start him' }) 'White'
         Say '6  Unlink a device' 'White'
         Say '7  Remove Legion from this PC' 'White'
+        Say '8  Look into your devices (or type legion in any terminal)' 'White'
         Write-Host ''
         $pick = "$(Read-Host '  A number, or Enter to close')".Trim()
         if (-not $pick) { return }
@@ -496,6 +558,7 @@ function Show-Menu($at) {
                 }
                 '6' { Remove-Link $at }
                 '7' { if (Remove-Legion $at) { Wait-Enter 'Press Enter to close'; return } }
+                '8' { Open-Look $at }
             }
         } catch { Show-Problem $_ }
     }
