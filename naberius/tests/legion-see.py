@@ -305,7 +305,7 @@ def copies():
     j = w.copied(box, "go:/Y", "box:/Downloads"); want("nor inside of another one", (j["state"], j["left"], [f for f in tree(B) if "profile" in f or "hell/" in f], len([f for f in tree(f"{B}/Downloads/Y") if f.endswith(".txt")])), ("done", 2, [], 2))
     want("nor made or filled there", (no(w.look("go").folder, "box:/Downloads", "PowerShell"), os.makedirs(f"{B}/Documents/PowerShell") or w.copied(box, "go:/Film.mp4", "box:/Documents/PowerShell")["state"], os.listdir(f"{B}/Documents/PowerShell"), os.rmdir(f"{B}/Documents/PowerShell")), ("stays", "failed", [], None))
     # Stopped, cut off, changed, no room
-    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 20e6
+    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 5e6
     i = box.copy("go:/big.bin", "thor:/")[0]["id"]; want("under way", until(lambda: w.desk.jobs[i]["done"] > 1_000_000 and w.desk.view(w.desk.jobs[i])["speed"] > 0)); want("a hidden half", [f for f in os.listdir(T) if f.endswith(".part")], [f".legion-{i}.part"])
     box.stop(i); want("stopped, nothing left", until(lambda: not [f for f in os.listdir(T) if "legion" in f or "big" in f]) and w.desk.jobs[i]["state"], "stopped")
     eyes = w.heads["go"].eyes; read = eyes.read; box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000 and w.desk.jobs[i]["state"] == "going"); eyes.read = lambda a: time.sleep(5) or read(a); time.sleep(.3); box.stop(i); t = time.monotonic(); until(lambda: not [f for f in os.listdir(T) if "legion" in f]); want("stopped while a piece is slow to come: nothing left, and at once", time.monotonic() - t < 2); eyes.read = read
@@ -528,6 +528,13 @@ def hiding():
     # Unlinked and linked again
     hide = settings("thor")["hide"]; w.sleep("thor"); quietly(L.do_leave, w.head("thor")); want("unlinked", os.path.exists(f"{w.at}/thor/state/settings.json"), False); L.keep(f"{w.at}/thor/state/settings.json", {"look_at": w.home("thor")})
     quietly(L.do_join, f"{w.at}/thor/state", [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor"); want("linked again, and still hidden", (settings("thor")["head"], settings("thor")["hide"]), ("thor", hide))
+    # Something is hidden just when the PC's setup or its service writes the settings
+    late, was = f"{w.at}/late", (L.landing, os.environ.get("NABERIUS_LEGION")); os.makedirs(late); os.environ["NABERIUS_LEGION"] = late; file = f"{late}/settings.json"
+    def meanwhile(settings): L.keep(file, {**L.read(file, {}), "hide": [*L.read(file, {}).get("hide", []), f"n{len(L.read(file, {}).get('hide', []))}"]}); return f"{late}/Legion", False
+    L.landing = meanwhile
+    with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())): L.main(["setup", "box"])
+    one_ = L.read(file); L.keep(file, {**one_, "folder": f"{late}/before"}); L.Box(late, port=0, mind=w.mind, alone=True).start().close(); two_ = L.read(file); L.landing = was[0]; os.environ.pop("NABERIUS_LEGION"); was[1] is None or os.environ.update(NABERIUS_LEGION=was[1])
+    want("hidden while the setup or the service writes", ((one_["head"], one_["hide"]), (two_["folder"], two_["hide"])), (("box", ["n0"]), (f"{late}/Legion", ["n0", "n1"])))
     # The PC: the same, and its brain knows
     B = w.home("box"); [put(f"{B}/{n}", "HIDDEN") for n in ("Documents/Taxes/t.txt", "Documents/plain.txt", "Documents/Legion/one/r.txt", "Films/f.txt")]; see = w.look("go")
     want("on the PC", (type_("box", "hide", "taxes")[0], type_("box", "hide", f"{B}/Films")[0], [i["name"] for i in see.all("box:/Documents")], no(see.read, "box:/Films/f.txt")), (0, 0, ["Legion", "plain.txt"], "nothing"))

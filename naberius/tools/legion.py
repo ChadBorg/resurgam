@@ -3066,8 +3066,9 @@ class Box:
         self.port = first.server_address[1]
         self.folder, chosen = (folder, True) if folder else landing(self.settings)
         if not folder and self.settings.get("head") and self.settings.get("folder") != self.folder:           # what lies in the old one stays there and is still found
-            self.settings.update(folder=self.folder, chosen=chosen)
-            keep(os.path.join(at, "settings.json"), self.settings)
+            with held(os.path.join(at, "settings.lock")):       # read again: something may have been hidden meanwhile
+                self.settings = {**read(os.path.join(at, "settings.json"), {}, must=True), "folder": self.folder, "chosen": chosen}
+                keep(os.path.join(at, "settings.json"), self.settings)
         self.lands = called(self.folder)
         self.lock = threading.RLock(); self.news = threading.Condition(self.lock)
         self.bye, self.ears = threading.Event(), {"127.0.0.1": first}
@@ -5481,11 +5482,12 @@ def do_join(at, words, name):
                     raise OSError
                 if status != 200:
                     words = what.get("words") or f"The mother box said no, without a reason (number {status}). Get a new code there and try that."; continue
-                old = read(os.path.join(at, "settings.json"), {})
-                if hide := read(os.path.join(at, "hidden.json")):
-                    old.setdefault("hide", hide)
                 os.makedirs(at, mode=0o700, exist_ok=True)
-                keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
+                with held(os.path.join(at, "settings.lock")):
+                    old = read(os.path.join(at, "settings.json"), {})
+                    if hide := read(os.path.join(at, "hidden.json")):
+                        old.setdefault("hide", hide)
+                    keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
                 gone(os.path.join(at, "known.json")); gone(os.path.join(at, "hidden.json"))
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()
                 print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}"); return 0
@@ -5496,10 +5498,11 @@ def do_join(at, words, name):
 
 
 def do_leave(me):
-    said, hide = "", read(me.path("settings"), {}).get("hide")
-    if hide:                                    # linked again some day, it is still hidden
-        keep(me.path("hidden"), hide)
-    gone(me.path("settings"))                   # first, so the service ends without a word
+    said = ""
+    with held(os.path.join(me.at, "settings.lock")):
+        if hide := read(me.path("settings"), {}).get("hide"):   # linked again some day, it is still hidden
+            keep(me.path("hidden"), hide)
+        gone(me.path("settings"))               # first, so the service ends without a word
     try:
         me.ask("POST", "/unpair", {"head": me.head}, 3)
     except (Away, No):
@@ -5652,7 +5655,8 @@ def main(args):
         hand = flag(args, "--folder", True)
         folder, chosen = (hand, True) if hand else landing(settings)
         os.makedirs(folder, exist_ok=True)
-        keep(os.path.join(at, "settings.json"), {**settings, "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
+        with held(os.path.join(at, "settings.lock")):
+            keep(os.path.join(at, "settings.json"), {**read(os.path.join(at, "settings.json"), {}), "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
         print("This PC is the mother box now."); return 0
     if what == "whom":
         to, sure = whom(" ".join(args), settings.get("head") or who_am_i() or "go")
