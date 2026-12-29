@@ -145,14 +145,14 @@ export class Main {
   // One slab for what went well and one for what didn't; a new word takes the place of the old one. It never lies on the name of the place: if there's no room beside that,
   // the short form, and if that doesn't fit either, a course lower. While a question is asked it waits
   say(words, bad, wax, short) {
-    if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.held ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
+    if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.untold ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
     const e = S[k].e, put = w => fill(e, wax && drop(line(wax)), el("span", {}, w)), way = this.head.firstElementChild, room = this.layers.top ? 1e4 : this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 14 * this.u; this.says.classList.remove("low"); put(words); if (short && e.offsetWidth > room) put(short); this.says.classList.toggle("low", this.says.offsetWidth > room)
     S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) this.broke = []; else this.landed.clear() }, bad ? 7000 : 3600)
   }
-  unheld() { const h = this.held; if (!h || this.layers.asking) return; this.held = null; for (const w of Object.values(h)) this.say(...w) }
+  unheld() { const h = this.untold; if (!h || this.layers.asking) return; this.untold = null; for (const w of Object.values(h)) this.say(...w) }
   // Copies that arrive while one still reads of the last one are counted together: "20 pictures are on your Go."
   arrived(j) {
-    if (!this.saying?.good && !this.held?.good) this.landed.clear(); const to = headOf(j.to) in YOUR ? headOf(j.to) : "thor", l = this.landed.get(to) || {n: 0, kinds: new Set()}; l.n += j.kind === "folder" ? 1 : j.files || 1; l.kinds.add(j.files > 1 && j.kind !== "folder" ? "other" : j.kind); l.name = j.name; l.as = renamed(j.name, j.at); this.landed.set(to, l)
+    if (!this.saying?.good && !this.untold?.good) this.landed.clear(); const to = headOf(j.to) in YOUR ? headOf(j.to) : "thor", l = this.landed.get(to) || {n: 0, kinds: new Set()}; l.n += j.kind === "folder" ? 1 : j.files || 1; l.kinds.add(j.files > 1 && j.kind !== "folder" ? "other" : j.kind); l.name = j.name; l.as = renamed(j.name, j.at); this.landed.set(to, l)
     const all = [...this.landed], n = all.reduce((a, [, l]) => a + l.n, 0); this.say(all.map(([h, l], i) => `${l.n === 1 ? l.name : `${l.n.toLocaleString("en-US")} ${l.kinds.size === 1 && MANY[[...l.kinds][0]] || "things"}`}${i ? "" : l.n === 1 ? " is" : " are"} on ${YOUR[h]}${l.n === 1 && l.as ? `, as ${l.as}` : ""}`).join(", ") + ".", false, headOf(j.from), n > 1 ? `${n.toLocaleString("en-US")} things have arrived.` : "It has arrived.")
   }
   visit() { this.onVisit ? this.onVisit() : this.say("He sits on the other screen.") }
@@ -247,7 +247,7 @@ export class Main {
   // What was sent leaves the wall: the drops of wax come off, the bat lets go and falls with them, down to him
   falls(n) {
     const t = this.root.getBoundingClientRect(), u = this.u, drops = [...this.root.querySelectorAll("#mid .drop, #side .drop")].map(d => { const r = d.getBoundingClientRect(); return [Math.round((r.left - t.left) / u), Math.round((r.top - t.top) / u)] }).filter(([x, y]) => y > this.geo.head - 4 && y < this.geo.H - this.geo.foot), h = this.headNow
-    this.bat.fall(this.geo, u, drops.slice(0, 24), line(h), at => Shell.tell?.({fell: {at, n, of: h}}))
+    this.bat.fall(this.geo, u, drops.slice(0, 24), line(h), (at, speed) => Shell.tell?.({fell: {at, n, of: h, speed: Math.round(speed), when: Shell.clock?.()}}))
   }
   copied(j) {
     const was = this.jobs.get(j.id); this.jobs.set(j.id, j); this.stirred(j); if (was?.state === j.state) return

@@ -11,7 +11,8 @@ export function colours(key, img) {
   const e = {t: side(n => (x, y) => y < 3 && col(n)(x)), b: side(n => (x, y) => y > 4 && col(n)(x)), l: side(n => (x, y) => x < 3 && row(n)(y)), r: side(n => (x, y) => x > 8 && row(n)(y))}
   kept.set(key, e); if (kept.size > 1200) kept.delete(kept.keys().next().value); return e
 }
-const flat = (c, k, low, high) => { const m = Math.max(...c), v = Math.max(low, Math.min(high, m * k)) / (m || 1), mean = (c[0] + c[1] + c[2]) / 3, [r, g, b] = c.map(x => Math.min(255, Math.round(Math.max(0, mean + (x - mean) * 1.25) * v))); return b << 16 | g << 8 | r }
+// One flat tone. There's a ceiling: the purer a colour, the less of it goes on the stone, so that an all red picture is a glow and no fire
+const flat = (c, k, low, high) => { const m = Math.max(...c) || 1, pure = (m - Math.min(...c)) / m, over = Math.max(0, pure - .62), mean = (c[0] + c[1] + c[2]) / 3, much = 1.2 - 1.5 * over, v = Math.max(low, Math.min(high * (1 - 1.1 * over), m * k * (1 - .9 * over))) / m, [r, g, b] = c.map(x => Math.min(255, Math.round(Math.max(0, mean + (x - mean) * much) * v))); return b << 16 | g << 8 | r }
 let rough = null                                             // two kinds of unevenness, 128 by 128 points, worked out once
 const uneven = () => { if (!rough) { rough = [new Float32Array(16384), new Float32Array(16384)]; for (let i = 0; i < 16384; i++) { const x = i & 127, y = i >> 7; rough[0][i] = grain(x, y); rough[1][i] = soft(x * .3, y * .3) - .5 } } return rough }
 // w, h: the picture. up, side, down: how far it shines. x, y: where the picture's corner is on the wall. near: which neighbours look at it and how far off they hang, {l, r, t, b}
