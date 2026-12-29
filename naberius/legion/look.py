@@ -1,4 +1,4 @@
-"""Legion in the terminal: looks into the Go, the Thor and this PC, and copies between them.
+"""Legion in the terminal: looks into the Go, the Thor and the PC, and copies between them.
 
     legion                              opens it: two sides, with keys and mouse
     legion go                           the same, right at the Go. Also: thor, pc
@@ -4436,7 +4436,7 @@ HELP = (
     ("", ""),
     ("Mouse", "click, twice to open, right button marks, wheel scrolls."),
     ("", "Drag a file to the other side, or onto a device at the top."),
-    ("", "A file dragged in from a Windows folder can be copied, too."))
+    ("", "A file dragged in from " + ("a Windows folder" if WINDOWS else "the file manager") + " can be copied, too."))
 
 
 # ------------------------------------------------------------------ the plain commands

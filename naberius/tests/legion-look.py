@@ -1096,8 +1096,8 @@ def real():
     at = top + "/three"; os.makedirs(at)
     three_ = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--three", at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={"PATH": os.environ["PATH"], "HOME": top, "XDG_STATE_HOME": top + "/x", "NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere"})
     def do(words): three_.stdin.write(words + "\n"); three_.stdin.flush(); return three_.stdout.readline()
-    def run(*args, **env):
-        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/box/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", **ZONE, "NABERIUS_LEGION": f"{at}/box/state", "NABERIUS_LEGION_ALONE": "1", **env})
+    def run(*args, here="box", **env):
+        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/{here}/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", **ZONE, "NABERIUS_LEGION": f"{at}/{here}/state", "NABERIUS_LEGION_ALONE": "1", **env})
         return r.returncode, r.stdout + r.stderr
     try:
         want("three services", three_.stdout.readline(), "ready\n")
@@ -1115,6 +1115,8 @@ def real():
         want("real: a copy between the two others", t.see("is on the Legion Go now. The original is still on the Thor.", seconds=15)); want("real: whole, too", same("thor/home/Downloads/from the thor.bin", "go/home/Downloads/from the thor.bin")); want("and it shows up over there", t.see("from the thor.bin"))
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
+        code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
+        g = Tube(args=["thor"], w=120, h=32, real=f"{at}/go/state"); want("real: on the Go: the window", g.see("big film.mkv")); g.click(" LEGION "); want("real: on the Go: he knows where he is", g.see("you are here") and re.search(r"1  Legion Go(?s:.{0,400})you are here(?s:.*)2  Mother Box", g.text()) is not None); want("real: on the Go: nothing odd", g.odd, []); g.send("q"); want("real: on the Go: clean", g.end(), (0, True)); g.close()
         do("off thor"); t.send("3"); t.pump(.2); t.send("r"); want("real: the Thor goes off", t.see("Your Thor", "R tries again", seconds=12)); do("on thor"); want("real: and comes back by itself", t.see("big film.mkv", seconds=25))
         do("shut go"); t.send("1"); t.pump(.3); t.send("r"); want("real: the Go is closed to looking", t.see("closed to looking", seconds=10))
         do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); t.send("r"); want("real: and is there again", t.see("big film.mkv", seconds=30) or bool(t.send("r")) or t.see("big film.mkv", seconds=8))
