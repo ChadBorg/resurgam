@@ -25,6 +25,7 @@ import itertools
 import math
 import os
 import queue
+import random
 import re
 import select
 import shutil
@@ -1797,7 +1798,8 @@ def title(ink=BLOOD, low=WINE):
 RATE = 24                                       # drawn moments in a second, as in the app
 LEVELS = 16                                     # how finely the letter burns as far as the copy is
 LIVE = "\x02"                                   # a cell that belongs to the cave: it is told what to show by the cave itself
-Film = collections.namedtuple("Film", "like family long round first ticks free page")
+Film = collections.namedtuple("Film", "half like family long round first ticks free page then skip ways branch")
+Half = collections.namedtuple("Half", "runs news on long new")
 _SIGNS, _TIMES, _SPREAD = {}, {}, {}
 _EMPTY = re.compile(r"\$?#\d+[!\d?]+(?![^$])")          # a colour without a dot in this line
 
@@ -1849,39 +1851,58 @@ def big_dots(lines, k, tall, said):
 class Cave:
     """Naberius in his cave, just as the app on the Thor moves him: its own moments, 24 in a second, recorded piece by piece. cave.bin is made from it by cave/make.sh.
 
-    Of each moment only that is kept which differs from the one before (or from the same one of the piece it is like)."""
+    Of each moment only that is kept which differs from the one before (or from the same one of the piece it is like). A way back begins where the piece it leaves is at that moment.
+    The file has two halves: what belongs to a copy, and what he does when nobody asks for anything. The second one is only unpacked when the first page stands."""
     def __init__(self):
-        import json, lzma
         with open(os.path.join(HERE, "cave.bin"), "rb") as f:
             raw = f.read()
-        if raw[:8] != b"LEGCAVE2":
+        if raw[:8] != b"LEGCAVE3":
             raise ValueError("not a cave")
-        raw = lzma.decompress(raw[8:])
+        n = 12 + struct.unpack(">I", raw[8:12])[0]
+        self.films, self.rest, self.whole = {}, raw[n:], False
+        about, raw, at = self.unpack(raw[12:n])
+        self.w, self.h, self.pace = about["w"], about["h"], about["pace"]
+        inks, self.base = raw[at:at + about["inks"]], raw[at + about["inks"]:at + about["inks"] + self.w * self.h]
+        self.inks = [[int.from_bytes(inks[n + 3 * i:n + 3 * i + 3], "big") for i in range(256)] for n in range(0, len(inks), 768)]          # each kind of piece in the three colours of the fire
+        self.takes(about, raw, at + len(inks) + len(self.base))
+        if {"read", "lays", "call", "away", "letter", "done", "wake", *(f"{n}{i}" for n, many in (("shut", 4), ("nod", 4), ("burn", LEVELS), ("broke", len(Tale.STUBS))) for i in range(many))} - set(self.films):
+            raise ValueError("pieces are missing")          # one of another version, in the middle of an update: then without him
+        self.chain, self.left, self.waste = ("", -1, b"", b""), ("", -1, b"", b""), bytearray(self.w * self.h)
+
+    def more(self):
+        """The second half. Without it he only reads."""
+        about, raw, at = self.unpack(self.rest)
+        self.rest = b""
+        self.takes(about, raw, at)
+        self.whole = True
+
+    @staticmethod
+    def unpack(raw):
+        import json, lzma
+        raw = lzma.decompress(raw)
         at = 4 + struct.unpack(">I", raw[:4])[0]
-        about = json.loads(raw[4:at])
-        self.w, self.h = about["w"], about["h"]
+        return json.loads(raw[4:at]), raw, at
+
+    def takes(self, about, raw, at):
         parts = []
-        for n in (about["sizes"][0], self.w * self.h, about["sizes"][1], about["sizes"][2], about["sizes"][2], about["sizes"][3]):
+        for n in about["sizes"]:
             parts.append(raw[at:at + n]); at += n
-        inks, self.base, many, self.on, self.long, self.new = parts
-        self.inks = [[int.from_bytes(inks[768 * f + 3 * i:768 * f + 3 * i + 3], "big") for i in range(256)] for f in range(6)]          # two kinds of pieces, each in the three colours of the fire
-        self.films, self.runs, self.news, at = {}, [0], [0], 0
-        for name, like, family, long_, round_, n in about["films"]:
+        many, runs, news, films, at = parts[0], [0], [0], {}, 0
+        half = Half(runs, news, *parts[1:])
+        for name, like, family, long_, round_, n, then, skip, ways, branch in about["films"]:
             for a, b in struct.iter_unpack("<HH", many[at:at + 4 * n]):
-                self.runs.append(self.runs[-1] + a); self.news.append(self.news[-1] + b)
+                runs.append(runs[-1] + a); news.append(news[-1] + b)
             at += 4 * n
             steps, flags = many[at:at + 2 * n:2], many[at + 1:at + 2 * n:2]
             at += 2 * n
-            self.films[name] = Film(like, family, long_, round_, len(self.runs) - 1 - n, [t - 1 for t in itertools.accumulate(steps)], [bool(f & 1) for f in flags], [f >> 1 for f in flags])
-        if {"read", "call", "away", "letter", "done", "wake", *(f"{n}{i}" for n, many in (("shut", 4), ("nod", 4), ("burn", LEVELS), ("broke", len(Tale.STUBS))) for i in range(many))} - set(self.films):
-            raise ValueError("pieces are missing")          # one of another version, in the middle of an update: then without him
-        self.chain, self.waste = ("", -1, b"", b""), bytearray(self.w * self.h)
+            films[name] = Film(half, like, family, long_, round_, len(runs) - 1 - n, [t - 1 for t in itertools.accumulate(steps)], [bool(f & 1) for f in flags], [f >> 1 for f in flags], then, skip, ways, branch)
+        self.films = {**self.films, **films}
 
-    def step(self, m, now, before):
+    def step(self, half, m, now, before):
         """From one moment to the next. A point often only goes back to what it was before: the light of a candle does that."""
-        at, v, new = 0, self.news[m], self.new
-        a, b = self.runs[m], self.runs[m + 1]
-        for gap, n in zip(self.on[a:b], self.long[a:b]):
+        at, v, new = 0, half.news[m], half.new
+        a, b = half.runs[m], half.runs[m + 1]
+        for gap, n in zip(half.on[a:b], half.long[a:b]):
             at += gap
             if n == 3:
                 now[at], before[at] = before[at], now[at]; at += 1
@@ -1900,13 +1921,20 @@ class Cave:
         f = self.films[name]
         if f.like:
             now = self.frame(f.like, k)
-            self.step(f.first + k, now, self.waste)
+            self.step(f.half, f.first + k, now, self.waste)
             return now
         if self.chain[0] != name or self.chain[1] > k:
-            self.chain = name, -1, bytearray(self.base), bytearray(self.base)
+            if self.left[0] == name and self.left[1] <= k:         # back in the piece he had left
+                self.chain, self.left = self.left, ("", -1, b"", b"")
+            elif f.branch:
+                self.frame(*f.branch)
+                self.left = self.chain
+                self.chain = name, -1, bytearray(self.left[2]), bytearray(self.left[3])
+            else:
+                self.chain = name, -1, bytearray(self.base), bytearray(self.base)
         _, n, now, before = self.chain
         for m in range(n + 1, k + 1):
-            self.step(f.first + m, now, before)
+            self.step(f.half, f.first + m, now, before)
         self.chain = name, k, now, before
         return bytearray(now)
 
@@ -2153,16 +2181,50 @@ class Picture:
 class Tale:
     """What he does, told by the clock and never by counted pictures: he reads, and when something is copied he sends one of the flock for it, and burns the letter as far as the copy is. The app tells the same (app/ui/below.js)."""
     HURRY, STUBS = 2.75 / RATE, (1, 5, 9, 13)   # how fast the fire may go from one step to the next; how far the letter is in each of the pieces in which it breaks off
+    # When nobody asks for anything he has habits, and now and then he gets up and goes about his cave. How often says the recording: it has the numbers from the app (app/ui/pace.js).
+    # Whatever is sent goes first. From every second of these pieces there's a way back, and what lies before the next one goes four times as fast
 
     def __init__(self, cave, jobs, share, sleepy):
         self.cave, self.jobs, self.share, self.sleepy = cave, jobs, share, sleepy         # the last three are asked: what is copied, how far one is, whether he may sleep
         self.told, self.last = set(), {}        # the copies he has fetched, and how those in his hand were when they were last seen
-        self.name, self.at, self.level, self.level_at, self.fire, self.seen = "", 0, 0, 0, 0, -99
+        self.name, self.at, self.k, self.level, self.level_at, self.fire, self.seen = "", 0, 0, 0, 0, 0, -99
+        self.sat, self.rests, self.poke, self.past, self.tended = 0, 0, -99, [], ""      # how long he has read by now, until when he does nothing of his own, when somebody touched him, and what he has done last
+        self.next, self.walked = None, False
+        self.habit, self.walk = self.when("SOON", 0), None       # when it's time for the next habit, by what he has read; when he gets up, by the clock
 
-    def begin(self, name, at):
-        self.name, self.at = name, at
+    def when(self, pace, now):
+        a, b = self.cave.pace[pace]
+        return now + a, now + random.uniform(a, b), now + b
+
+    def begin(self, name, at, skip=0):
+        if self.name and name == "read":
+            self.rests = at + self.cave.pace["APART"]
+        if name == "tend0":                     # another thing at the candles each time
+            name = self.tended = random.choice([n for n in self.cave.films if n.startswith("tend") and "." not in n and n != self.tended])
+        self.name, self.at, self.k = name, at - skip / RATE, skip
         if name == "letter":
             self.take()
+        if name.startswith(("shut", "nod", "rises")):
+            self.walk, self.walked = None, self.walked or name == "rises"
+
+    def habits(self):
+        return [n for n, f in self.cave.films.items() if f.ways and not re.match("read|rises|tend|walks|lost", n)]
+
+    def whim(self, now):
+        """What he does of his own now, if anything: get up, or one of his habits, rather one that hasn't been for long."""
+        self.walk = self.walk or self.when("LATER" if self.walked else "FIRST", now)
+        if now < self.rests:
+            return None
+        long_ = self.cave.films["read"].long / RATE              # it only begins on its own page, and that comes once in a round
+        due = lambda t, x: x >= t[1] or x >= t[0] and x + long_ > t[2]
+        if "rises" in self.cave.films and due(self.walk, now):
+            return "rises"
+        if due(self.habit, self.sat) and (all_ := self.habits()):
+            late = [n for n in all_ if n not in self.past[-(len(all_) // 2):]]
+            if self.next not in late:
+                self.next = random.choice(late)
+            return self.next
+        return None
 
     def take(self):
         """One letter stands for everything that is under way from the same device."""
@@ -2186,14 +2248,12 @@ class Tale:
         weigh = [j.get("size") or 0 for j in some] if all(j.get("size") for j in some) else [1] * len(some)
         return min(.999, sum(n * (self.share(j) if j["state"] in BUSY else 1) for n, j in zip(weigh, some)) / sum(weigh))
 
-    def goal(self, page, tick, now):
-        """Where he goes from a piece that goes round and round, if anywhere."""
+    def goal(self, tick, now):
+        """Where he goes from a piece that goes round and round, if anywhere. {}: on whatever page he is."""
         if self.name == "read":
-            return f"shut{page}" if self.wanted() else f"nod{page}" if self.sleepy() else None
+            return "shut{}" if self.wanted() else "nod{}" if self.sleepy() else "lost{}" if now - self.poke < 4 and "lost0" in self.cave.films else self.whim(now)
         if self.name == "away":                 # it's away until something has really begun
             return "letter" if tick >= 20 and self.begun() else None
-        if self.name == "asleep":
-            return "wake" if self.wanted() or not self.sleepy() else None
         far = self.far()
         if far is None:
             return f"broke{min(range(len(self.STUBS)), key=lambda n: abs(self.STUBS[n] - self.level))}"
@@ -2206,8 +2266,12 @@ class Tale:
         some = [j for j in self.jobs().values() if j["id"] not in self.told]
         return not some or any(j["state"] not in BUSY or j["state"] == "going" and self.share(j) > 0 for j in some)
 
-    def after(self):
-        return {"shut": "call", "call": "away", "letter": "burn", "nod": "asleep"}.get(self.name.rstrip("0123456789"), "read")
+    def after(self, f):
+        """What comes when a piece is over, or was left. Touched while he was at something of his own: he looks up."""
+        then = f if isinstance(f, str) else f.then
+        if then.startswith("shut") and not self.wanted() and then.replace("shut", "lost") in self.cave.films:
+            return then.replace("shut", "lost")
+        return then or {"shut": "lays", "lays": "call", "call": "away", "letter": "burn", "nod": "asleep"}.get(self.name.rstrip("0123456789"), "read")
 
     def film(self):
         return f"burn{self.level}" if self.name == "burn" else "nod0" if self.name == "asleep" else self.name
@@ -2218,41 +2282,62 @@ class Tale:
         if gone > 2:                            # nobody has looked for a while: if a copy is under way he has been at it, else he goes on where he was
             if any(j["state"] == "going" and self.share(j) > .1 for j in self.jobs().values()) and self.name != "burn":
                 self.take()
-                self.name, self.at, self.level, self.level_at = "burn", now, min(LEVELS - 1, int((self.far() or 0) * LEVELS)), now
+                self.begin("burn", now)
+                self.level, self.level_at = min(LEVELS - 1, int((self.far() or 0) * LEVELS)), now
             elif not self.name:
                 self.begin("asleep" if self.sleepy() else "read", now)
             else:
-                self.at += gone
+                self.at += gone; self.rests = max(self.rests, now + 9)
             gone = 0
+        self.sat += gone if self.name == "read" else 0
         for _ in range(99):
             if self.name == "asleep":
-                if not (goal := self.goal(0, 0, now)):
+                if not self.wanted() and self.sleepy():
                     return "nod0", len(self.cave.films["nod0"].ticks) - 1, self.fire
-                self.begin(goal, now)
+                self.begin("wake", now)
                 continue
             f, tick = self.cave.films[self.film()], (now - self.at) * RATE
             if tick >= f.long:
                 if f.round < 0:
-                    before, name = self.name, self.after()
-                    self.begin(name, self.at + f.long / RATE)
+                    name = self.after(f)
+                    if self.name in self.habits():
+                        self.over()
+                    self.begin(name, self.at + f.long / RATE, f.skip)
                     if name == "burn":
                         self.level, self.level_at = 0, self.at
                     continue
-                self.at += (f.long - f.round) / RATE
+                self.at += (f.long - f.round) / RATE; self.k = f.round
                 continue
             k = bisect.bisect_right(f.ticks, tick) - 1
+            new = range(min(self.k, k), k + 1)  # the moments since he was last looked at: a slow window may have left some out
+            if self.cave.whole and f.ways and (self.wanted() or now - self.poke < 4 and self.name in self.habits()):
+                if way := next((w for w in f.ways if w[0] in new and (w[2] != "shut4" or self.wanted())), None):
+                    if self.name in self.habits():
+                        self.over()
+                    self.begin(way[1] or self.after(way[2]), now)
+                    continue
+                if gone:
+                    self.at -= 3 * gone; gone = 0
+                    continue
             if f.round >= 0:
-                goal = self.goal(f.page[k], tick, now)
+                goal = self.goal(tick, now)
                 if self.name == "burn":
                     f = self.cave.films[self.film()]
-                if goal and f.free[k]:
-                    self.begin(goal, now)
+                own = goal and self.name == "read" and "{" not in goal
+                here = [n for n in new if f.free[n] and (not own or f.page[n] == self.cave.films[goal].page[0])] if goal else []
+                if here:
+                    self.begin(goal.format(f.page[here[-1]]), now)
                     continue
-                if goal and gone:               # he finishes his page first, twice as quickly
-                    self.at -= gone; gone = 0
+                if goal and gone and not own:   # he finishes his page first, twice as quickly
+                    self.at -= gone * (3 if goal == "lost{}" else 1); gone = 0
                     continue
             break
+        self.k = k
         return self.film(), k, self.fire
+
+    def over(self):
+        """That was one of his habits. The next one comes when he has read for a while."""
+        self.past, self.habit = [*self.past, self.name][-9:], self.when("HABITS", self.sat)
 
     def due(self):
         """When the next moment begins."""
@@ -2428,7 +2513,7 @@ class Sheet:
 
 
 FRAME = 1 / 30                                  # between two pictures, while a bar grows or the bat flies
-CANDLE, CALM = 1 / 12, 150                      # the flames on the small first page, and how long after the last key they still burn and he still reads
+CANDLE, CALM = 1 / 12, 300                      # the flames on the small first page, and how long after the last key they still burn and he still reads
 BUSY = ("waiting", "going")
 # There is only one of him for all devices
 THERE = {"go": "on the Legion Go", "thor": "on the Thor", "box": "on the mother box", "desktop": "on your desktop"}
@@ -2542,6 +2627,11 @@ class Work:
                 if p.trouble and p.trouble.what in ("off", "asleep") and not p.loading and split(p.at)[0] == head:
                     self.visit(p, p.at)
         self.go(lambda: float(self.look.echo(head)), then)
+
+    def touch(self):
+        """A click on him: he looks up, and then he has lost his place."""
+        self.tale.poke = time.monotonic()
+        self.call_all()
 
     def call_all(self):
         for h in ORDER:
@@ -3517,7 +3607,7 @@ class App(Work):
         if not self.picture or self.picture.form != form:
             self.picture = Picture(self.cave, *form, s.code)
         s.live(self.picture, self.tale.now(now))
-        self.spot(0, top, wide_, room, lambda *_: self.call_all())
+        self.spot(0, top, wide_, room, lambda *_: self.touch())
         side = min(84, w - wide_ - 3)
         x = wide_ + 2 + (w - wide_ - 3 - side) // 2
         wide_, end = side, x + side
@@ -4814,6 +4904,7 @@ class App(Work):
         if cave:
             self.cave, self.tale = cave, Tale(cave, lambda: self.jobs, self.share, self.sleepy)
             self.tale.told |= {i for i, j in self.jobs.items() if j["state"] not in BUSY}
+            self.go(cave.more, lambda *_: None)
 
     def quit(self):
         if not self.backlog:

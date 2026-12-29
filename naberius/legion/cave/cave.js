@@ -121,9 +121,15 @@ function ways(make, n) {
 }
 const made = {}, main = name => made[name] ||= (() => { const {make, film} = OWN[name], f = film ? film(make()) : back(make), again = () => make(f.luck); return {make: again, film: () => ({...f, l: again()}), n: f.n, ways: ways(again, f.n)} })()
 for (const name in OWN) FILMS[name] = () => { const m = main(name); return {...m.film(), ways: m.ways.map(([k, film, then]) => [k, film && name + film, then])} }
-const film_of = name => { if (FILMS[name]) return FILMS[name](); const [of, k] = name.split("."), {make} = main(of), {n, then} = way(make, +k), l = go(make(), +k + 1); l.calls = true; return {l, n, then, goal: then === "call" ? TELL() : shapes(calm()), from: [of, +k]} }
+// And from every second of his reading: he shuts the book just as he sits there, whatever his three heads are at
+const slams = k => { const l = go(Object.assign(reading(), {at: 0, cuts: {}}), k + 1); l.run((function* () { yield* E.shuts(l); l.cuts.lays = l.at })(), "show"); return l }, SLAMS = []
+{ const l = reading(); let next = 0; for (let k = 0; k < READ.n; k++) { l.step(); if (k >= next && !l.busy.leaf && l.s.armR.what === "lie") { SLAMS.push([k, "read." + k, "lays"]); next = k + EVERY } } }
+const film_of = name => {
+  if (name === "read") return {...FILMS.read(), ways: SLAMS}; if (FILMS[name]) return FILMS[name](); const [of, k] = name.split("."), {make} = of === "read" ? {} : main(of), {n, then} = make ? way(make, +k) : {}, l = make && go(make(), +k + 1); if (of === "read") return {l: slams(+k), n: until(slams(+k), "lays").at - k - 1, then: "lays", goal: shapes(until(begun(), "lays")), from: [of, +k]}
+  l.calls = true; return {l, n, then, goal: then === "call" ? TELL() : shapes(calm()), from: [of, +k]}
+}
 // All films there are, or only those of some names, with their ways back. without: his round isn't in it
-window.list = (only, without) => { const some = n => (!only || only.includes(n)) && !(without && /^(rises|tend|walks)/.test(n)); return [...Object.keys(FILMS).filter(some), ...Object.keys(OWN).filter(some).flatMap(n => main(n).ways.filter(w => w[1]).map(w => n + w[1]))] }
+window.list = (only, without) => { const some = n => (!only || only.includes(n)) && !(without && /^(rises|tend|walks)/.test(n)); return [...Object.keys(FILMS).filter(some), ...Object.keys(OWN).filter(some).flatMap(n => main(n).ways.filter(w => w[1]).map(w => n + w[1])), ...SLAMS.map(w => w[1]).filter(() => some("read"))] }
 // Every point of what has just been drawn, four bytes each
 const flat = Object.assign(document.createElement("canvas"), {width: W, height: H}).getContext("2d", {willReadFrequently: true})
 function points() { flat.drawImage(c, 0, 0); const d = flat.getImageData(0, 0, W, H).data; let t = ""; for (let i = 0; i < d.length; i += 24576) t += String.fromCharCode(...d.subarray(i, i + 24576)); return btoa(t) }
