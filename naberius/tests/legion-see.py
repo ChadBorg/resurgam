@@ -305,21 +305,21 @@ def copies():
     j = w.copied(box, "go:/Y", "box:/Downloads"); want("nor inside of another one", (j["state"], j["left"], [f for f in tree(B) if "profile" in f or "hell/" in f], len([f for f in tree(f"{B}/Downloads/Y") if f.endswith(".txt")])), ("done", 2, [], 2))
     want("nor made or filled there", (no(w.look("go").folder, "box:/Downloads", "PowerShell"), os.makedirs(f"{B}/Documents/PowerShell") or w.copied(box, "go:/Film.mp4", "box:/Documents/PowerShell")["state"], os.listdir(f"{B}/Documents/PowerShell"), os.rmdir(f"{B}/Documents/PowerShell")), ("stays", "failed", [], None))
     # Stopped, cut off, changed, no room
-    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 5e6
+    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); w.heads["thor"].pace.most = lambda: 5e6
     i = box.copy("go:/big.bin", "thor:/")[0]["id"]; want("under way", until(lambda: w.desk.jobs[i]["done"] > 1_000_000 and w.desk.view(w.desk.jobs[i])["speed"] > 0)); want("a hidden half", [f for f in os.listdir(T) if f.endswith(".part")], [f".legion-{i}.part"])
     box.stop(i); want("stopped, nothing left", until(lambda: not [f for f in os.listdir(T) if "legion" in f or "big" in f]) and w.desk.jobs[i]["state"], "stopped")
     eyes = w.heads["go"].eyes; read = eyes.read; box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000 and w.desk.jobs[i]["state"] == "going"); eyes.read = lambda a: time.sleep(5) or read(a); time.sleep(.3); box.stop(i); t = time.monotonic(); until(lambda: not [f for f in os.listdir(T) if "legion" in f]); want("stopped while a piece is slow to come: nothing left, and at once", time.monotonic() - t < 2); eyes.read = read
     box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000); seen = []; w.off(); until(lambda: not w.heads["thor"].known["online"] or True, 1); time.sleep(.5); half = os.path.getsize(f"{T}/.legion-{i}.part")
-    stream = L.Look.stream; L.Look.stream = lambda self, at, first=0, *a, **k: seen.append(first) or stream(self, at, first, *a, **k); w.on(); [h.poke() for h in w.heads.values()]; porter.brake = lambda: 0
+    stream = L.Look.stream; L.Look.stream = lambda self, at, first=0, *a, **k: seen.append(first) or stream(self, at, first, *a, **k); w.on(); [h.poke() for h in w.heads.values()]; w.heads["thor"].pace.most = lambda: 0
     t = time.monotonic(); j = w.job(i, seconds=60); L.Look.stream = stream; want("the PC was gone in the middle: it goes on where it was, and soon", (j["state"], get(f"{T}/big.bin") == big, bool(seen and max(seen) >= min(half, 4_000_000) > 0), time.monotonic() - t < 15), ("done", True, True, True))
     # A device whose service was killed: its old lines still seem to be open at the PC, and nobody reads them
     for d in ("go", "thor"):
-        porter = w.heads["thor"].porter; porter.brake = lambda: 20e6; i = box.copy("go:/big.bin", "thor:/One")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); key, dead = w.heads[d].key, []
+        w.heads["thor"].pace.most = lambda: 20e6; i = box.copy("go:/big.bin", "thor:/One")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); key, dead = w.heads[d].key, []
         w.sleep(d)
         for where in ("/wait?after=999999&of=" + w.box.of + "&v=1&look=1", "/look/next?small=4&big=4"):
             c = http.client.HTTPConnection("127.0.0.1", w.port); c.request("GET", where, headers=signed(w, d, key, "GET", where)); dead.append(c)
-        time.sleep(1); t = time.monotonic(); w.wake(d); w.heads["thor"].porter.brake = lambda: 0; j = w.job(i, seconds=60); t = time.monotonic() - t; want(f"the {d}'s service was killed in the middle: it goes on by itself, and soon", (j["state"], t < 15), ("done", True)); [c.close() for c in dead]; shutil.rmtree(f"{T}/One"); os.makedirs(f"{T}/One")
-    porter = w.heads["thor"].porter; porter.brake = lambda: 20e6; i = box.copy("go:/big.bin", "thor:/")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); put(f"{H}/big.bin", big[::-1]); porter.brake = lambda: 0; j = w.job(i)
+        time.sleep(1); t = time.monotonic(); w.wake(d); w.heads["thor"].pace.most = lambda: 0; j = w.job(i, seconds=60); t = time.monotonic() - t; want(f"the {d}'s service was killed in the middle: it goes on by itself, and soon", (j["state"], t < 15), ("done", True)); [c.close() for c in dead]; shutil.rmtree(f"{T}/One"); os.makedirs(f"{T}/One")
+    w.heads["thor"].pace.most = lambda: 20e6; i = box.copy("go:/big.bin", "thor:/")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); put(f"{H}/big.bin", big[::-1]); w.heads["thor"].pace.most = lambda: 0; j = w.job(i)
     want("changed in the middle: begun anew, never a mixture", (j["state"], get(f"{T}/big (2).bin") == big[::-1]), ("done", True))
     room, L.room = L.room, lambda at: 1000 if at.startswith(T) else room(at); j = w.copied(box, "go:/big.bin", "thor:/"); L.room = room
     want("no room", (j["state"], j["problem"], j["words"]), ("failed", "full", "There isn't enough room on your Thor: it needs 40 MB, and 1.0 KB is free.")); want("and nothing left of it", tree(T).count("big (3).bin") + sum(".part" in f for f in tree(T)), 0)
@@ -337,6 +337,43 @@ def copies():
     want("it waits, and says for what", {k: box.copies()["copies"][-1][k] for k in ("state", "words")}, {"state": "waiting", "words": "Your Thor is off. It goes on when it's back."}); w.back("thor"); want("and goes on", w.job(i)["state"], "done")
     L.keep(f"{w.at}/thor/state/settings.json", {**L.read(f"{w.at}/thor/state/settings.json"), "look": False}); w.desk.sight["thor"] = "1"; i = box.copy("go:/cut.txt", "thor:/Downloads")[0]["id"]; w.heads["thor"].porter.take([{"id": i, "from": "go:/cut.txt", "to": "thor:/Downloads", "call": 0, "asked": "box"}])
     want("a closed device takes nothing in, whatever the PC says", (until(lambda: "closed" in w.desk.jobs[i]["words"]) is not None, [f for f in tree(f"{T}/Downloads") if "cut (2)" in f]), (True, [])); box.stop(i); w.close()
+
+
+def brake():
+    """The owner plays on the Go: whatever is copied stays under the brake, all of it together, and nobody makes up for a line that stood still."""
+    w = World("brake", "go", "thor"); H, T, MOST = w.home("go"), w.home("thor"), 20e6; at, big = f"{w.at}/go/state/settings.json", random.randbytes(50_000_000); put(f"{H}/long.bin", big); put(f"{T}/long.bin", big); [put(f"{T}/three/{n}.bin", big[n:16_000_000]) for n in range(3)]
+    L.keep(at, {**L.read(at), "speed": MOST / 1e6}); w.sleep("go"); w.wake("go"); came, slow, read, answer = [], [], L.Look.read, L.Eyes.read; thor = w.look("thor")
+    def reading(self, *a, **k):
+        r = read(self, *a, **k); came.append((time.monotonic(), len(r[0]))); return r
+    def late(self, a):
+        if slow and a.get("first", 0) >= slow[0][0]: time.sleep(slow.pop(0)[1])
+        return answer(self, a)
+    def worst(what):
+        """The most that came within one second. What has just come when it begins was paid for before."""
+        until(what, 30); got = list(came); most = max(sum(n for t, n in got if t0 < t <= t0 + 1) for t0, _ in got) / 1e6; return most < 1.6 * MOST / 1e6 or f"{most:.0f} MB in a second"
+    def copied(name, *what, stops=(), of=45_000_000):
+        came.clear(); slow[:] = stops; ids = [thor.copy(a, b)[0]["id"] for a, b in what]; want(f"{name}: never above the brake", worst(lambda: sum(n for _, n in came) >= of or all(w.desk.jobs[i]["state"] in ("done", "failed") for i in ids)), True)
+        t = time.monotonic(); [thor.stop(i) for i in ids]; want(f"{name}: stopped at once, though it is held back", until(lambda: not w.heads["go"].porter.running and not w.heads["thor"].porter.running, 5) and time.monotonic() - t < 1.5, True); return ids
+    L.Look.read, L.Eyes.read = reading, late
+    try:
+        copied("the first piece comes late", ("thor:/long.bin", "go:/Downloads"), stops=[(0, 3)]); copied("the line stands still in the middle", ("thor:/long.bin", "go:/Downloads"), stops=[(8_000_000, 3)])
+        copied("three at once", *[(f"thor:/three/{n}.bin", "go:/Downloads") for n in range(3)], of=40_000_000); copied("from here to another one", ("go:/long.bin", "thor:/Downloads"))
+        # The file manager on the Go fetches by itself
+        came.clear(); t = threading.Thread(target=w.look("go").save, args=("thor:/long.bin", f"{H}/saved.bin"), daemon=True); t.start(); want("the Go's file manager: never above the brake", worst(lambda: not t.is_alive()), True); want("and whole", get(f"{H}/saved.bin") == big)
+        # A game begins in the middle of a copy: the last look for one is some seconds old
+        L.keep(at, {k: v for k, v in L.read(at).items() if k != "speed"}); w.heads["go"].load(); listdir = os.listdir; seen = list(L.SEEN_GAME); L.open = lambda p, *a, **k: io.BytesIO(b"reaper\0SteamLaunch\0AppId=1\0") if str(p) == "/proc/1/cmdline" else open(p, *a, **k); os.listdir = lambda p=".": ["1"] if p == "/proc" else listdir(p); L.SEEN_GAME[:] = time.monotonic() - 3, False
+        try: came.clear(); i = thor.copy("thor:/long.bin", "go:/Downloads")[0]["id"]; w.job(i); took = came[-1][0] - came[0][0]; want("a game has begun: it's noticed within seconds, not after twenty", took > .9 or f"{took:.1f} s for 50 MB", True)
+        finally: os.listdir = listdir; del L.open; L.SEEN_GAME[:] = seen
+    finally: L.Look.read, L.Eyes.read = read, answer
+    # What is sent, and what comes back from an errand: a stop in the middle isn't made up for either
+    me, blocks = w.head("go"), []; me.speed = MOST / 1e6
+    class Slow:
+        status, headers, left = 200, {"X-Sum": "s"}, 30_000_000
+        def read(self, n):
+            if len(blocks) == 20: time.sleep(2)
+            n = min(n, self.left); self.left -= n; blocks.append((time.monotonic(), n)); return bytes(n)
+    me.request = lambda *a, **k: (types.SimpleNamespace(close=lambda: None), Slow(), "")
+    me.pull({"id": "x", "size": 30_000_000, "sha": "s"}, f"{H}/pulled", 0); came[:] = blocks; want("something sent comes in after a stop: never above its limit", worst(lambda: True), True); w.close()
 
 
 def ledger():
@@ -528,6 +565,25 @@ def hiding():
     # Unlinked and linked again
     hide = settings("thor")["hide"]; w.sleep("thor"); quietly(L.do_leave, w.head("thor")); want("unlinked", os.path.exists(f"{w.at}/thor/state/settings.json"), False); L.keep(f"{w.at}/thor/state/settings.json", {"look_at": w.home("thor")})
     quietly(L.do_join, f"{w.at}/thor/state", [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor"); want("linked again, and still hidden", (settings("thor")["head"], settings("thor")["hide"]), ("thor", hide))
+    # Somebody else hides something, in a program of its own, just between reading and writing. It has to wait for its turn
+    read, own, began, st = L.read, f"{w.at}/thor/state", [], f"{w.at}/thor/state/settings.json"
+    def between(when, what):
+        def reading(at_, *a, **k):
+            got = read(at_, *a, **k)
+            if at_ == f"{own}/{when}" and not began and threading.current_thread() is threading.main_thread():
+                p = subprocess.Popen([sys.executable, "-I", path, "look", "hide", what], env={**env, "NABERIUS_LEGION": own}, stdout=subprocess.PIPE); began.append(p)
+                with contextlib.suppress(subprocess.TimeoutExpired): p.wait(2)
+            return got
+        L.read = reading
+    between("hidden.json", "While linking"); w.sleep("thor"); L.keep(f"{own}/hidden.json", ["Before"])
+    try: quietly(L.do_join, own, [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor")
+    finally: L.read = read
+    want("hidden just while it's linked: not lost, nor what was hidden before", (began[0].wait(20), {"While linking", "Before", *hide} - set(settings("thor")["hide"])), (0, set()))
+    me = w.head("thor"); began.clear(); between("settings.json", "While unlinking")
+    try: quietly(L.do_leave, me)
+    finally: L.read = read
+    code = began[0].wait(20); quietly(L.do_join, own, [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor"); now = set(settings("thor")["hide"])
+    want("hidden just while it's unlinked: linked again, all of it still is", (code, {"While unlinking", "While linking", "Before", *hide} - now), (0, set()))
     # Something is hidden just when the PC's setup or its service writes the settings
     late, was = f"{w.at}/late", (L.landing, os.environ.get("NABERIUS_LEGION")); os.makedirs(late); os.environ["NABERIUS_LEGION"] = late; file = f"{late}/settings.json"
     def meanwhile(settings): L.keep(file, {**L.read(file, {}), "hide": [*L.read(file, {}).get("hide", []), f"n{len(L.read(file, {}).get('hide', []))}"]}); return f"{late}/Legion", False
@@ -606,7 +662,7 @@ def hard():
     finally:
         L.keep = keep; w.wake("thor")
     # A card is pulled out in the middle: what was half there goes when the card is back
-    card, gone_ = f"{w.at}/go/card", f"{w.at}/go/pulled"; put(w.home("box", "Pictures/long.mp4"), os.urandom(12 << 20)); me.porter.brake = lambda: 4e6
+    card, gone_ = f"{w.at}/go/card", f"{w.at}/go/pulled"; put(w.home("box", "Pictures/long.mp4"), os.urandom(12 << 20)); me.pace.most = lambda: 4e6
     j = pc.copy("box:/Pictures/long.mp4", "go:/+CARD")[0]; until(lambda: any(n.endswith(".part") for n in os.listdir(card)) and w.desk.jobs[j["id"]]["done"] > 1 << 20); os.rename(card, gone_); me.eyes.found = -1e9, {}
     pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running)
     with me.porter.lock: os.rename(gone_, card)                 # it has cleared up as far as it can
@@ -633,4 +689,4 @@ def no_file(what, *args, **more):
     except OSError as n: return type(n).__name__
 
 
-go((guard, lists, reading, lines, killed, copies, ledger, app, claude, hiding, idle, hard), "every device looked into the others")
+go((guard, lists, reading, lines, killed, copies, brake, ledger, app, claude, hiding, idle, hard), "every device looked into the others")

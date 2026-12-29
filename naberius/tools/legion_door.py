@@ -630,6 +630,7 @@ class Guest:
                 f.seek(at); block = f.read(min(self.L.PIECE, size - at))
                 if self.L.Eyes.stamp(os.fstat(f.fileno())) != stamp:
                     raise self.L.No(409, "changed", "That file has just changed. Try again.")
+                self.look.pace.wait(len(block), self.left)
                 try:
                     r = self.patiently(self.look.ask, "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "name": name, "to": folder, "part": self.batch}), block)
                 except self.L.No as n:
