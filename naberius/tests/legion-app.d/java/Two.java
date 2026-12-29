@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** A PC with two monitors: a red one of 1280x720, Windows' DISPLAY2, and right of it an upright blue one of 800x1000, DISPLAY1. The real shell, the real legion.py, Moonlight's engine, a real Sunshine (legion-app.sh monitors). */
 public final class Two {
-    /** As on the owner's own PC: a wide one of 2560x1440, and right of it and a bit lower one of 1920x1080, which Apollo begins with. */
+    /** As on a real desk: a wide one of 2560x1440, and right of it and a bit lower one of 1920x1080, which Apollo begins with. */
     private static final boolean REAL = "real".equals(System.getenv("TWO"));
     private static final int[] RED = REAL ? new int[] {1279, 719} : new int[] {639, 359}, BLUE = REAL ? new int[] {3519, 625} : new int[] {1679, 499};       // the middle of each
 
@@ -125,7 +125,7 @@ public final class Two {
             Check.bad++;
             e.printStackTrace(System.out);
         }
-        System.out.println(Check.bad == 0 ? "The PC's monitors" + (REAL ? " as on the owner's own" : "") + ": all checks passed." : "WRONG: " + Check.bad);
+        System.out.println(Check.bad == 0 ? "The PC's monitors" + (REAL ? " as on a real desk" : "") + ": all checks passed." : "WRONG: " + Check.bad);
         System.exit(Check.bad == 0 ? 0 : 1);
     }
 
@@ -223,10 +223,10 @@ public final class Two {
         rights.set(l, -1);
         press();
         Check.want("back", at(RED, 5));
-        run("xrandr", "--output", "DUMMY1", "--off");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY1", "--off");
         press();
         Check.want("only one monitor: it says so", says("Your PC has only one monitor.", 5));
-        run("xrandr", "--output", "DUMMY1", "--mode", "800x1000", "--pos", "1280x0");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY1", "--mode", "800x1000", "--pos", "1280x0");
         Thread.sleep(500);
     }
 
@@ -249,18 +249,18 @@ public final class Two {
         Thread.sleep(300);
         Check.want("the black beside it is known there, too", at(BLUE, .1));
         run("xrandr", "--addmode", "DUMMY1", "1280x720");
-        run("xrandr", "--output", "DUMMY1", "--mode", "1280x720");
+        run("xrandr", "--fb", "2560x1000", "--output", "DUMMY1", "--mode", "1280x720");         // this Sunshine only notices when the whole desk changes
         Thread.sleep(1500);
         int before = clicks();                          // where it lands isn't asked: this Sunshine reckons with the old size then
         Check.shell.sight.point(9, 0, 6000, 30000);
         Check.shell.sight.point(10, 0, 6000, 30000);
         Thread.sleep(400);
         Check.want("a game makes it wide in between: there is no black any more, and a tap at the side counts", clicks() - before, 1);
-        run("xrandr", "--output", "DUMMY1", "--mode", "800x1000");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY1", "--mode", "800x1000");
         Thread.sleep(1500);
         leave();
         run("xrandr", "--addmode", "DUMMY0", "800x1000");
-        run("xrandr", "--output", "DUMMY0", "--mode", "800x1000", "--pos", "1280x0", "--output", "DUMMY1", "--mode", "1280x720", "--pos", "0x0");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY0", "--mode", "800x1000", "--pos", "1280x0", "--output", "DUMMY1", "--mode", "1280x720", "--pos", "0x0");
         look();
         Thread.sleep(2500);
         Check.want("the two have changed places and shapes since: it's the same device, and all of it is there", colours().equals("red red red") && at(RED, .1));
@@ -270,12 +270,13 @@ public final class Two {
         Thread.sleep(400);
         Check.want("and a tap at its side counts", clicks() - count, 1);
         leave();
-        run("xrandr", "--output", "DUMMY0", "--mode", "1280x720", "--pos", "0x0", "--output", "DUMMY1", "--mode", "800x1000", "--pos", "1280x0");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY0", "--mode", "1280x720", "--pos", "0x0", "--output", "DUMMY1", "--mode", "800x1000", "--pos", "1280x0");
         look();
         Check.want("the blue one once more", at(BLUE, 5));
         Thread.sleep(700);
+        int whole = Check.fake.glass.whole;
         press();
-        Thread.sleep(120);
+        Check.until(() -> Check.fake.glass.whole > whole, 5);
         Check.world.ask("bend", "how", Text.object("dead", true));
         Check.want("the PC's Legion falls silent in the middle of it: nobody says that it stays", !Check.until(() -> now().optString("note").contains("stays"), 7) && colours().equals("red red red"));
         Check.world.ask("bend", "how", Text.object("dead", false));
@@ -283,7 +284,7 @@ public final class Two {
         press();
         Check.want("and it goes on", at(BLUE, 5) && Check.until(() -> last() == 1, 2));
         leave();
-        run("xrandr", "--output", "DUMMY1", "--off");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY1", "--off");
         look();
         Thread.sleep(1500);
         Check.want("that monitor is gone: it begins with the main one, without a word", colours().equals("red red red") && now().optString("note").isEmpty());
@@ -297,11 +298,11 @@ public final class Two {
     }
 
     private static void mode(String red) throws Exception {
-        run("xrandr", "--fb", "4480x1440", "--output", "DUMMY1", "--mode", red);
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY1", "--mode", red);
         Thread.sleep(1200);
     }
 
-    /** The owner's own two, and Apollo begins with the second. */
+    /** Apollo begins with the one that isn't the main one, and gives the main one another size. */
     private static void real() throws Exception {
         Check.want("the first look: Apollo begins with the second one, and it goes to the main one by itself", at(RED, 5));
         Thread.sleep(700);
@@ -367,7 +368,7 @@ public final class Two {
         leave();
         run("xrandr", "--newmode", "1280x720", "74.5", "1280", "1344", "1472", "1664", "720", "723", "728", "748");
         run("xrandr", "--addmode", "DUMMY2", "1280x720");
-        run("xrandr", "--fb", "4480x2160", "--output", "DUMMY2", "--mode", "1280x720", "--pos", "0x1440");
+        run("xrandr", "--fb", "4480x2200", "--output", "DUMMY2", "--mode", "1280x720", "--pos", "0x1440");
         Thread.sleep(1200);
         look();
         Check.want("three of them: it begins with the main one", at(RED, 5));
