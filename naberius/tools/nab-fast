@@ -368,7 +368,7 @@ def main():
         tell(say="I lost sight of the frame rate, so everything is back to normal.")
     finally:
         comparing(False)
-        put_back(6)
+        cool.settle(put_back, 6, "everything")
         tell(state="off")
 
 

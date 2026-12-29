@@ -4,11 +4,35 @@ import json
 import os
 import socket
 import struct
+import subprocess
+import time
 import urllib.request
+
+STEAM = os.path.expanduser("~/.local/share/Steam")
+DOOR = f"{STEAM}/.cef-enable-remote-debugging"          # Steam only opens the door if this is there when it starts
+
+
+class Shut(OSError):
+    """Steam can't be asked, and what to do about it. The door is open to every program on this device, so only the person opens it: nab-setup asks."""
+    def __init__(self):
+        super().__init__("Steam's door is shut")
+        self.say = "Steam isn't answering. Open Steam and try again."
+        try:
+            if os.path.isdir(STEAM) and not os.path.exists(DOOR):
+                self.say = "I'm not allowed to talk to Steam yet. On the desktop, open Konsole and type /usr/libexec/naberius/nab-setup, then I'll ask you."
+                return
+            ran = subprocess.run(["ps", "-C", "steam", "-o", "etimes="], capture_output=True, text=True).stdout.split()
+            if ran and max(map(int, ran)) >= time.time() - os.stat(DOOR).st_mtime:
+                self.say = "Steam has to start anew once before I can do that. Restart the Go, then ask me again."
+        except (OSError, ValueError):
+            pass
 
 
 def run(js, wait=8):
-    pages = json.load(urllib.request.urlopen("http://127.0.0.1:8080/json", timeout=3))
+    try:
+        pages = json.load(urllib.request.urlopen("http://127.0.0.1:8080/json", timeout=3))
+    except OSError:
+        raise Shut from None
     page = next((p for p in pages if p["title"] == "SharedJSContext"), None)
     if not page:
         raise OSError("Steam is still starting")

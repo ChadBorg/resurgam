@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrl>
@@ -16,6 +17,8 @@ static QString dataDir() {
     const QString d = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/naberius";
     QDir().mkpath(d); return d;
 }
+static QString outNote() { return dataDir() + "/signed-out"; }
+bool Brain::signedOut() { return QFile::exists(outNote()); }
 static QString toolsDir() {
     const QString here = QCoreApplication::applicationDirPath();
     for (const QString &d : {here + "/../tools", here + "/../libexec/naberius"}) if (QFileInfo::exists(d + "/nab")) return QDir(d).canonicalPath();
@@ -37,7 +40,7 @@ Brain::Brain(QObject *parent) : QObject(parent) {
         setBusy(false);
         qWarning("claude stopped (%d): %s", code, errors.constData());
         if (!session.isEmpty()) forget();       // an old conversation that can't be reopened must not block the next one
-        emit finished(stopping, stopping ? QString() : "I lost the connection to Claude. Try asking again.");
+        emit finished(stopping, stopping ? QString() : limit.isEmpty() ? QStringLiteral("I lost the connection to Claude. Try asking again.") : limit);
     });
     connect(&p, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart) return;
@@ -76,7 +79,7 @@ void Brain::start() {
 void Brain::send(const QJsonObject &o) { p.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'); }
 
 void Brain::ask(const QString &words, const QString &picture) {
-    rest.stop(); limit.clear(); spoke = stopping = false; mended = mending = false; emit mendedChanged();
+    rest.stop(); limit.clear(); ++asks; spoke = stopping = false; mended = mending = false; emit mendedChanged();
     if (p.state() == QProcess::NotRunning) start();
     setBusy(true);
     QString text = words;
@@ -97,8 +100,11 @@ void Brain::stop() {
     if (!busy) return;
     stopping = true;
     for (const QString &id : asked.keys()) answer(id, false);
+    interrupt();
+}
+void Brain::interrupt() {
     send({{"type", "control_request"}, {"request_id", QString("stop-%1").arg(++counter)}, {"request", QJsonObject{{"subtype", "interrupt"}}}});
-    QTimer::singleShot(4000, this, [this] { if (busy && stopping) p.kill(); });     // it must stop, even if it doesn't answer
+    QTimer::singleShot(4000, this, [this, now = asks] { if (busy && now == asks) p.kill(); });     // it must stop, even if it doesn't answer
 }
 void Brain::forget() { session.clear(); QFile::remove(dataDir() + "/session"); if (!busy) p.closeWriteChannel(); }
 
@@ -299,17 +305,29 @@ void Brain::read(const QJsonObject &m) {
         if (harmless(tool, in, mending) || (mending && !weighty(tool, in))) return answer(id, true);
         const QString detail = tool == "Bash" ? in["command"].toString() : tool == "WebFetch" ? in["url"].toString() : in["file_path"].toString();
         emit question(id, plain(tool, in), detail);
+    } else if (type == "system" && m["subtype"] == "api_retry" && m["attempt"].toInt() >= 3) {        // it goes on trying for three minutes
+        if (!m["error_status"].isNull()) emit doing("Claude is busy, I keep trying");
+        else if (mending) emit doing("No internet, I keep trying");         // a repair isn't thrown away for that
+        else if (!stopping && limit.isEmpty()) { limit = "I can't reach Claude. Check the Wi-Fi, then ask me again."; interrupt(); }
     } else if (type == "rate_limit_event") {
         const QJsonObject r = m["rate_limit_info"].toObject();
-        if (r["status"] == "rejected") limit = "Your Claude plan is used up until " + QDateTime::fromSecsSinceEpoch(r["resetsAt"].toInteger()).toString("h:mm AP") + ".";
+        if (r["status"] == "rejected") {
+            const QDateTime end = QDateTime::fromSecsSinceEpoch(r["resetsAt"].toInteger()); const qint64 hours = QDateTime::currentDateTime().secsTo(end) / 3600;       // a week is one of the limits too
+            limit = "Your Claude plan is used up until " + QLocale::c().toString(end, hours < 18 ? "h:mm AP" : hours < 24 * 6 ? "dddd, h:mm AP" : "dddd, MMMM d, h:mm AP") + ".";
+        }
     } else if (type == "result") {
         session = m["session_id"].toString();
         QFile f(dataDir() + "/session"); if (!gaming && f.open(QIODevice::WriteOnly)) f.write(session.toUtf8());
         const bool ok = !m["is_error"].toBool() && m["subtype"] == "success";
         if (!ok || stopping) { mended = false; emit mendedChanged(); }
         steps.clear(); asked.clear(); setBusy(false); rest.start();
-        QString why = limit;
-        if (!ok && !stopping && why.isEmpty()) why = m["result"].toString().contains("login", Qt::CaseInsensitive) ? "Claude Code needs you to sign in again." : "Something went wrong on Claude's side. Try asking again.";
+        QString why = limit; static const QRegularExpression out(R"(\blog ?in\b|\bsign(ed)?[ -]in\b|authenticat|\boauth\b)", QRegularExpression::CaseInsensitiveOption);
+        if (ok) QFile::remove(outNote());
+        if (!ok && !stopping && why.isEmpty() && out.match(m["result"].toString()).hasMatch()) {
+            why = "I'm signed out of Claude. Go to the desktop and click Naberius in the app menu to sign in again.";
+            if (QFile note(outNote()); note.open(QIODevice::WriteOnly)) p.closeWriteChannel();         // the next question starts Claude anew
+        }
+        if (!ok && !stopping && why.isEmpty()) why = "Something went wrong on Claude's side. Try asking again.";
         emit finished(ok || stopping, ok || stopping ? QString() : why);
     }
 }

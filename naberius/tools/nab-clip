@@ -189,8 +189,8 @@ def main():
             path, say = clip(max(5, min(LONGEST, int(what))), ago)
         else:
             sys.exit(__doc__)
-    except OSError:
-        say = "Steam isn't answering. Open Steam and try again."
+    except OSError as e:
+        say = getattr(e, "say", "Steam isn't answering. Open Steam and try again.")
     print(json.dumps({"path": path, "say": say}) if "--json" in sys.argv else say + (f"\n{path}" if path else ""))
 
 

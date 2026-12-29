@@ -121,7 +121,7 @@ Window {
         if (bat.casting) return;                // the spell is landing
         if (voice.listening) { voice.finish(); return; }
         const wasAway = away || !win.visible;
-        nap.stop(); fade.stop(); going = brief = false;
+        nap.stop(); fade.stop(); going = brief = visiting = false;
         if (wasAway) comeBack();
         else if (bat.perched && !talking) { bat.mood = "awake"; hop(); }
         calm.restart();
@@ -168,15 +168,19 @@ Window {
     property bool going: false                  // he sits down first
     function leave() { if (!bat.perched && !bat.hound) { going = true; return; } going = false; away = true; nap.stop(); bat.beTaken(); }
     function openMenu() { nap.stop(); voice.cancel(); bubble.mode = "menu"; bubble.visible = true; bubble.open = true; talking = true; if (bat.mood === "asleep") bat.mood = "calm"; fade.restart(); }
-    function tell(text) {                       // speaks up by itself
+    property string later: ""                   // something to tell once the bubble is free
+    property bool visiting: false               // you sent him away, and he only came to tell you something
+    function tell(text, tip) {                  // speaks up by itself. A tip can also stay unsaid
         if (quick.on) { quick.speakUp(text); return; }
-        if (talking || sent) return;
+        if (tip && (talking || sent)) return;
+        if (talking || bat.casting) { later = text; return; }
+        later = ""; if (sent) visiting = true;
         bubble.mode = "talk"; bubble.you = ""; bubble.says = text; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = bubble.file = ""; bubble.plainly = false;
         bubble.visible = true; bubble.open = true; talking = true; if (away) comeBack(); else { bat.mood = "awake"; hop(); } calm.restart(); bat.speak(2); fade.restart();
     }
     // What the mother box found, and what it asks. Only when nothing else is going on, and only his emblem while he is away or a game is open.
     function news() {
-        if (sent || talking || quick.on || pages.active || going || peeking || lapping || brain.busy || voice.listening || bat.casting || bat.turning || orders.wondering()) return;
+        if (talking || later !== "" || quick.on || pages.active || going || peeking || lapping || brain.busy || voice.listening || bat.casting || bat.turning || orders.wondering()) return;
         if (away || !visible || legion.playing()) { quick.deliver(); return; }
         const n = legion.next(true); if (n.id === undefined) return;
         tell(n.ask ? "The mother box asks:" : n.words); bubble.plainly = true; bubble.code = n.code || ""; bubble.file = n.files && n.files.length ? n.files[0] : "";
@@ -224,7 +228,7 @@ Window {
         bubble.you = text; bubble.says = ""; bubble.shot = bubble.code = ""; bubble.status = "Thinking"; bat.mood = "working"; think.restart();
         brain.ask(text);
     }
-    function shut() { if (brain.busy || bat.casting) return; bat.darken(); voice.cancel(); fade.stop(); bubble.open = false; talking = false; gone.restart(); settle(); nap.restart(); }
+    function shut() { if (brain.busy || bat.casting) return; bat.darken(); voice.cancel(); fade.stop(); bubble.open = false; talking = false; gone.restart(); settle(); nap.restart(); if (visiting) { visiting = false; sent = true; leave(); } }
 
     Timer { id: calm; interval: 1100; onTriggered: if (bat.mood === "awake" || bat.mood === "happy") bat.mood = "calm" }
     Timer { id: think; interval: 2500; onTriggered: if (brain.busy && !bubble.ask && !bat.casting) win.hover() }      // a longer job: it takes off and flutters while it works
@@ -232,7 +236,8 @@ Window {
     Timer { id: fade; interval: win.brief ? 3000 : bubble.ask ? 120000 : 30000; onTriggered: if (!brain.busy && !voice.listening) win.shut() }
     Timer { id: nap; interval: Math.min(45, host.patience / 2) * 1000; onTriggered: if (!win.talking) bat.mood = "asleep" }
     Timer { id: bye; interval: host.patience * 1000; onTriggered: if (win.visible && !win.away) { if (bat.perched && !win.talking && !brain.busy && !bat.casting && !bat.turning) win.leave(); else restart(); } }
-    onTalkingChanged: bye.restart()             // counted from the last time you had something to do with him
+    onTalkingChanged: { bye.restart(); if (!talking && later !== "") again.restart(); }             // counted from the last time you had something to do with him
+    Timer { id: again; interval: 600; onTriggered: if (win.later !== "") win.tell(win.later) }
     Timer { id: gone; interval: 220; onTriggered: if (!bubble.open) bubble.visible = false }
     Timer { id: unhide; interval: 2500; onTriggered: bubble.lookingAway = false }
 
@@ -244,8 +249,9 @@ Window {
     }
     Connections {
         target: orders; enabled: !quick.on
-        function onInstead(words, code) { if (win.talking) { if (!brain.busy) { bubble.says = words; bat.speak(1); } fade.restart(); } else win.tell(words); bubble.code = code; }
-        function onSaid(words) { if (win.talking && !brain.busy && !voice.listening) { bubble.says = words; bat.speak(1); fade.restart(); } else win.tell(words); }
+        function onInstead(words, code) { if (win.talking) { if (!brain.busy) { bubble.says = words; bat.speak(1); } else win.later = words; fade.restart(); } else win.tell(words); bubble.code = code; }
+        function onTips(words) { win.tell(words, true); }
+        function onSaid(words) { if (win.talking && bubble.mode === "talk" && !brain.busy && !voice.listening) { bubble.says = words; bat.speak(1); fade.restart(); } else win.tell(words); }
     }
     Connections {
         target: brain; enabled: !quick.on
@@ -297,7 +303,7 @@ Window {
         function onQuickly() { win.quickly(); }
         function onLetGo(held) { if (held > 600 && voice.listening) voice.finish(); }        // hold to talk
         function onFlying() { win.lap(); }
-        function onLowBattery(percent) { if (keep.batteryTips) win.tell("Battery is at " + percent + "%. Good time to plug me in."); }
+        function onLowBattery(percent) { if (keep.batteryTips) win.tell("Battery is at " + percent + "%. Good time to plug me in.", true); }
         function onAskFor(text) { if (quick.on) { voice.cancel(); if (!brain.busy) quick.answer(text); return; } if (!brain.busy && !bat.casting) { voice.cancel(); win.call(true); win.ask(text); } }
         function onScreensChanged() {           // a TV was plugged in or pulled out
             const shown = win.visible;

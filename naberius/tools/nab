@@ -2,8 +2,18 @@
 # Small jobs Naberius can do on the desktop.
 set -u
 say() { printf '%s\n' "$*"; }
-screen() { kscreen-doctor -j 2>/dev/null | jq -r '[.outputs[]|select(.enabled)]|sort_by(.priority)[0].name'; }
 order() { gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order "$1" "$2" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])'; }
+playing() { [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]; }       # in Game Mode
+# The screen in use. kscreen-doctor only knows the desktop's, and crashes in Game Mode.
+screen() {
+    playing || { kscreen-doctor -j 2>/dev/null | jq -r '[.outputs[]|select(.enabled)]|sort_by(.priority)[0].name'; return; }
+    DISPLAY="${NABERIUS_X:-:0}" xprop -root GAMESCOPE_DISPLAY_IS_EXTERNAL GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK 2>/dev/null | awk '/EXTERNAL.*= 1/{s="TV"} /FEEDBACK.*= /{hz=", "$NF" Hz"} END{print (s ? s : "the Go\047s own") hz}'
+}
+# What the brightness is after it was set, from 0 to 1. Steam and the desktop both say "done" to everything.
+light() {
+    if playing; then python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import steamtalk; print(steamtalk.run("new Promise(done=>{const d=SteamClient.System.Display;d.SetBrightness("+sys.argv[2]+");setTimeout(()=>{const h=d.RegisterForBrightnessChanges(e=>{setTimeout(()=>h?.unregister?.(),0);done(e.flBrightness)})},400);setTimeout(()=>done(-1),3000)})"))' "$(dirname "$(readlink -f "$0")")" "$(printf '%d.%02d' $(($1 / 100)) $(($1 % 100)))"
+    else local on; on=$(screen); kscreen-doctor "output.$on.brightness.$1" >/dev/null; kscreen-doctor -j | jq --arg on "$on" '.outputs[]|select(.name == $on).brightness'; fi 2>/dev/null
+}
 case "${1:-}" in
 look)
     # Each picture replaces the last one, in a folder only this person can read.
@@ -19,7 +29,7 @@ web)
 volume)
     s=@DEFAULT_AUDIO_SINK@
     case "${2:-}" in
-        up) wpctl set-volume -l 1 $s 10%+ ;; down) wpctl set-volume $s 10%- ;;
+        up) wpctl set-mute $s 0; wpctl set-volume -l 1 $s 10%+ ;; down) wpctl set-volume $s 10%- ;;
         mute) wpctl set-mute $s 1 ;; unmute) wpctl set-mute $s 0 ;;
         *[!0-9]*|'') say "Use a number from 0 to 100."; exit 1 ;;
         *) wpctl set-mute $s 0; wpctl set-volume -l 1 $s "$2%" ;;
@@ -27,7 +37,8 @@ volume)
 brightness)
     case "${2:-}" in *[!0-9]*|'') say "Use a number from 0 to 100."; exit 1 ;; esac
     n=$2; ((n > 100)) && n=100; ((n < 5)) && n=5
-    kscreen-doctor "output.$(screen).brightness.$n" >/dev/null 2>&1 && say "Brightness is $n%." ;;
+    playing && [[ "$(screen)" == TV* ]] && { say "A TV or monitor sets its own brightness, with its remote or its buttons."; exit 1; }
+    awk -v is="$(light "$n")" -v want="$n" 'BEGIN{d = is * 100 - want; exit !(is != "" && d < 3 && d > -3)}' && say "Brightness is $n%." || { say "That didn't work. There is a slider in Steam's quick menu, and on the desktop behind the battery symbol."; exit 1; } ;;
 cool|fast|steady|two|lights|box|battery|freeze)
     case "${2:-status}" in on|off|status) ;; *) say "nab $1 on | off | status"; exit 1 ;; esac
     gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order "$1" "${2:-status}" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])' ;;

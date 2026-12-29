@@ -1,10 +1,11 @@
 [Unit]
-Description=Quick resume for emulators, and a report if the Go last stopped suddenly
+Description=Quick resume for emulators, a report if the Go last stopped suddenly, and what FPS mode could not put back
 
 [Service]
 Type=oneshot
 ExecStart=-/usr/libexec/resurgam/quick-resume
 ExecStart=-/usr/libexec/resurgam/what-went-wrong start
+ExecStart=-/usr/bin/systemctl --user --no-block start resurgam-fps-mode.service
 Nice=10
 
 [Install]

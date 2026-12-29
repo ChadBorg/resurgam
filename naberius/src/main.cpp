@@ -155,6 +155,24 @@ static int checkVoice(int argc, char **argv, const QByteArray &folder) {
     voice.listen(); return app.exec();
 }
 
+// What he says when Claude answers like the pretend one in this home folder.
+static int checkClaude(int argc, char **argv) {
+    QCoreApplication app(argc, argv); Brain brain;
+    auto say = [&](const QString &s) { std::printf("%s\n", qPrintable(s)); app.quit(); };
+    QObject::connect(&brain, &Brain::finished, &app, [&](bool ok, const QString &why) { say(ok ? QStringLiteral("answered") : why); }, Qt::QueuedConnection);
+    QTimer::singleShot(5000, &app, [&] { say("stuck"); });
+    brain.ask("Hello"); return app.exec();
+}
+
+// What he answers to orders, each after the last has settled, and what he says by himself. With the helpers beside this program.
+static int checkOrders(int argc, char **argv) {
+    QCoreApplication app(argc, argv); Lights lights; const bool gaming = QByteArray(argv[2]) == "game";
+    Cool cool, fast(Cool::Fast), steady(Cool::Steady); Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, gaming ? &steady : nullptr, &lights);
+    QObject::connect(&orders, &Orders::said, &app, [](const QString &s) { std::printf("by himself: %s\n", qPrintable(s)); });
+    for (int i = 3; i + 1 < argc; i += 2) { std::printf("%s\n", qPrintable(orders.ask(argv[i], argv[i + 1]))); QElapsedTimer t; for (t.start(); t.elapsed() < 600;) app.processEvents(QEventLoop::WaitForMoreEvents, 50); }
+    return 0;
+}
+
 // He is part of every Resurgam, but does nothing until somebody sets him up: he needs Claude, and something to hear with.
 static bool settledIn() { return Brain::there() && !Voice::model().isEmpty(); }
 
@@ -167,6 +185,9 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
     if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
     if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
+    if (argc > 3 && QByteArray(argv[1]) == "--check-order") return checkOrders(argc, argv);
+    if (argc > 2 && QByteArray(argv[1]) == "--check-entry") { QStringList what; for (int i = 2; i < argc; ++i) what << QString::fromUtf8(argv[i]); std::puts(qPrintable(Hold::entry(what))); return 0; }
+    if (argc > 1 && QByteArray(argv[1]) == "--check-claude") return checkClaude(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
     app.setOrganizationName("resurgam"); app.setOrganizationDomain("resurgam.org");
@@ -179,8 +200,10 @@ int main(int argc, char **argv) {
     host.recording = r > 0; host.growTest = a.contains("--grow"); host.gateTest = a.contains("--gate"); host.spellTest = host.growTest || host.gateTest || !host.armsTest.isEmpty() || a.contains("--spell"); host.demo = host.spellTest || a.contains("--demo");
     const bool gaming = a.contains("--game"), test = host.recording || host.demo;
     if (!test && (gaming || a.contains("--at-login")) && !settledIn()) return 0;
-    if (!test && !gaming && !Brain::there()) {              // clicked for the first time
-        QProcess::startDetached("konsole", {"-e", QFileInfo(Cool::program()).path() + "/nab-setup"}); return 0;
+    // Clicked for the first time, after a setup that broke off, or signed out of Claude. Without his ears one can still type to him.
+    if (!test && !gaming && (!Brain::there() || (a.size() == 1 && (!Voice::there() || Brain::signedOut())))) {
+        QProcess::startDetached("konsole", {"-e", QFileInfo(Cool::program()).path() + "/nab-setup"});
+        if (!Brain::there() || Brain::signedOut()) return 0;
     }
     if (!test) {
         QDBusConnection bus = QDBusConnection::sessionBus();
@@ -207,7 +230,7 @@ int main(int argc, char **argv) {
         QObject::connect(&voice, &Voice::listeningChanged, &orders, [&] { if (voice.isListening()) orders.begin(); });
         QObject::connect(&brain, &Brain::busyChanged, &lights, [&] { lights.set("thinking", brain.isBusy()); });
         QObject::connect(&orders, &Orders::changed, &lights, [&] { lights.set("two", orders.isTwo()); if (mayswitch) arms.allow(!orders.isTwo()); });      // the two pads replace the one Xbox controller
-        QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.said(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
+        QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.tips(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
         lights.start();
         for (auto from : {&Orders::said, &Orders::asks}) QObject::connect(&orders, from, &legion, &Legion::spoke);
         legion.begin();
@@ -256,7 +279,7 @@ int main(int argc, char **argv) {
     if (gaming && !test) {
         QObject::connect(&newcomer, &QTimer::timeout, &app, [&] {
             const QString game = Hold::playing(); if (game != last) { last = game; seen = 0; return; }
-            if (game.isEmpty() || ++seen != 3 || game.contains(" (in ") || game.contains("nab-box") || game.contains("moonlight", Qt::CaseInsensitive)) return;
+            if (game.isEmpty() || ++seen != 3 || game.contains(" (in ") || game.contains("mother box") || game.contains("moonlight", Qt::CaseInsensitive)) return;
             const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius"; QDir().mkpath(dir); QFile met(dir + "/met-games");
             if (!met.open(QIODevice::ReadWrite)) return;
             if (met.readAll().split('\n').contains(game.toUtf8())) return;

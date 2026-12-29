@@ -36,7 +36,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Open Legion on my phone" | Shows a code. With it your phone can give the PC errands too (needs Legion) |
 | "Play Hades", "Play Hades on the mother box" | Starts a game here, or streams it from your PC |
 | "Will this run?", "Does Elden Ring run on this?" | Judges a game before you buy it |
-| "Two-player mode", "One player" | Each controller of the Go becomes one player's |
+| "Two-player mode", "One player" | Each controller of the Go becomes one player's. Clip one back on to stop. Until then he can't be called with Y1 |
 | "Protect the battery", "Charge to full" | Stops charging at 80%, or not |
 | "Louder", "Make the screen darker", "How much battery is left?" | Volume, brightness, and how much battery is left |
 | "Stick lights off", "Lights on" | Turns off the rings around the sticks |

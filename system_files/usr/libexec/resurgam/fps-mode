@@ -7,7 +7,12 @@ in_fps() { grep -qsx 6185 /sys/bus/usb/devices/*/idProduct; }
 charging() { grep -qx 1 /sys/class/power_supply/AC*/online 2>/dev/null; }
 number() { grep -oE '[0-9]+$'; }
 
-undo=()
+theirs=""       # the owner's power limit while ours is higher
+kwin=(busctl --user) face=org.kde.KWin.InputDevice
+undo=()         # what to put back on the desktop: "screen <size and speed>" or "aim <name of the device>"
+plug="" desk="" # what the charger and the desktop were like when it was last set up
+# The desktop keeps its settings for good, so what to put back there also survives a restart.
+note="${XDG_STATE_HOME:-${HOME:-}/.local/state}/resurgam/fps-before"
 
 # While cool tune holds a lower limit, the owner's own one is written down here, and cool tune goes back to it.
 cool="${XDG_STATE_HOME:-${HOME:-}/.local/state}/naberius/power-before"
@@ -18,53 +23,118 @@ limit() {
 }
 
 power() {
-    local now max own
-    charging || return 0
-    now="$(steamosctl get-tdp-limit 2>/dev/null | number)" || return 0
-    max="$(steamosctl get-tdp-limit-max 2>/dev/null | number)" || return 0
+    local now max before
+    now="$(steamosctl get-tdp-limit 2>/dev/null | number)" || return 1
+    max="$(steamosctl get-tdp-limit-max 2>/dev/null | number)" || return 1
     (( now < max )) || return 0
-    own="$(number 2>/dev/null < "${cool}")" || own="${now}"
-    limit "${max}" && undo+=("limit ${own}") && echo "Power ${now} to ${max} W."
+    before="$(number 2>/dev/null < "${cool}")" || before="${now}"
+    limit "${max}" || return 1
+    theirs="${before}"; echo "Power ${now} to ${max} W."
+}
+
+power_back() {
+    [[ -n "${theirs}" ]] || return 0
+    limit "${theirs}" || return 1
+    echo "Power back to ${theirs} W."; theirs=""
+}
+
+desktop() { pgrep -x kwin_wayland >/dev/null && "${kwin[@]}" tree --list org.kde.KWin 2>/dev/null | grep -qE '/InputDevice/event[0-9]+$'; }
+# This may have been started in Game Mode, so it asks where the desktop is now.
+kscreen() { env $(systemctl --user show-environment 2>/dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XDG_SESSION_TYPE)=') kscreen-doctor "$@"; }
+remember() {
+    if (( ${#undo[@]} )); then mkdir -p "${note%/*}" && printf '%s\n' "${undo[@]}" > "${note}"; else rm -f "${note}"; fi
 }
 
 screen() {
     local modes now best
-    modes="$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/{on=/eDP-1/} on && /Modes:/')"
+    modes="$(kscreen -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/{on=/eDP-1/} on && /Modes:/')"
     now="$(grep -oE '[0-9]+x[0-9]+@[0-9.]+\*' <<< "${modes}" | tr -d '*')"
     [[ -n "${now}" ]] || return 0
     best="$(grep -oE '[0-9]+x[0-9]+@[0-9.]+' <<< "${modes}" | grep "^${now%@*}@" | sort -t@ -k2 -rn | head -1)"
     [[ "${best}" != "${now}" ]] || return 0
-    # It lists 144.00 but only accepts 144.
-    kscreen-doctor "output.eDP-1.mode.$(printf '%s@%.0f' "${best%@*}" "${best#*@}")" &&
-        undo+=("kscreen-doctor output.eDP-1.mode.$(printf '%s@%.0f' "${now%@*}" "${now#*@}")") && echo "Screen ${now} to ${best}."
+    show "${best}" && undo+=("screen ${now}") && echo "Screen ${now} to ${best}."
 }
+# It lists 144.00 but only accepts 144.
+show() { kscreen "output.eDP-1.mode.$(printf '%s@%.0f' "${1%@*}" "${1#*@}")"; }
 
 # "Flat" means the pointer always moves the same distance for the same hand movement.
-aim() {
-    local item kwin=(busctl --user) face=org.kde.KWin.InputDevice
+get() { "${kwin[@]}" get-property org.kde.KWin "$1" "${face}" "$2" 2>/dev/null; }
+mice() {
+    local item
     for item in $("${kwin[@]}" tree --list org.kde.KWin 2>/dev/null | grep -E '/InputDevice/event[0-9]+$'); do
-        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" vendor)" == "u 6127" ]] || continue
-        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" supportsPointerAccelerationProfileFlat)" == "b true" ]] || continue
-        [[ "$("${kwin[@]}" get-property org.kde.KWin "${item}" "${face}" pointerAccelerationProfileFlat)" == "b false" ]] || continue
+        [[ "$(get "${item}" vendor)" == "u 6127" ]] && echo "${item}"
+    done
+}
+aim() {
+    local item
+    for item in $(mice); do
+        [[ "$(get "${item}" supportsPointerAccelerationProfileFlat)" == "b true" ]] || continue
+        [[ "$(get "${item}" pointerAccelerationProfileFlat)" == "b false" ]] || continue
         "${kwin[@]}" set-property org.kde.KWin "${item}" "${face}" pointerAccelerationProfileFlat b true &&
-            undo+=("busctl --user set-property org.kde.KWin ${item} ${face} pointerAccelerationProfileAdaptive b true") &&
-            echo "Steady aim on."
+            undo+=("aim $(get "${item}" name)") && echo "Steady aim on."
+    done
+}
+aim_back() {            # one that isn't there any more needs nothing
+    local item
+    for item in $(mice); do
+        [[ "$(get "${item}" name)" == "$1" ]] || continue
+        "${kwin[@]}" set-property org.kde.KWin "${item}" "${face}" pointerAccelerationProfileAdaptive b true || return 1
     done
 }
 
-put_back() {
-    local line
-    for line in "${undo[@]}"; do ${line} || true; done
-    undo=()
-    echo "FPS mode off. Settings put back."
+# Asked again and again: the charger comes and goes, and so does the desktop.
+set_up() {
+    local now=no
+    if charging; then now=yes; fi
+    if [[ "${now}" != "${plug}" ]]; then
+        if [[ "${now}" == yes ]]; then power; else power_back; fi && plug="${now}"
+    fi
+    if ! pgrep -x kwin_wayland >/dev/null; then desk=""
+    elif [[ -z "${desk}" ]] && desktop; then screen; aim; remember; desk=yes; fi
 }
 
-# FPS mode and cool tune at the same time, with a made-up power limit: whoever ends first or last, the owner's own limit comes back.
+# What can't be put back now, because the desktop isn't there, stays on the list.
+put_back() {
+    local line left=()
+    power_back; plug="" desk=""
+    (( ${#undo[@]} )) || return 0
+    desktop || return 0
+    for line in "${undo[@]}"; do
+        case "${line}" in
+            screen\ *) show "${line#screen }" ;;
+            aim\ *) aim_back "${line#aim }" ;;
+        esac || left+=("${line}")
+    done
+    undo=("${left[@]}"); remember
+    (( ${#undo[@]} )) || echo "The desktop is as it was."
+}
+
+# With a made-up charger, power limit, screen and mouse: everything is as the owner had it afterwards, whatever ends or comes first.
 check() {
-    local watts own bad=0
-    cool="$(mktemp -d)/power-before"
-    charging() { true; }
-    steamosctl() { case "$1" in get-tdp-limit) echo "TDP limit: ${watts}" ;; get-tdp-limit-max) echo "TDP limit max: 30" ;; set-tdp-limit) watts="$2" ;; esac; }
+    local watts own there="" hz=60 flat=false plugged=yes deaf="" bad=0
+    cool="$(mktemp -d)/power-before" note="${cool%/*}/kept/fps-before"
+    charging() { [[ "${plugged}" == yes ]]; }
+    pgrep() { [[ -n "${there}" ]]; }
+    kscreen() {
+        case "$1" in
+            -o) printf 'Output: 1 eDP-1\n Modes: 1:2560x1600@60.00%s 2:2560x1600@144.00%s\n' "$([[ ${hz} == 60 ]] && echo '*')" "$([[ ${hz} == 144 ]] && echo '*')" ;;
+            *) hz="${1##*@}" ;;
+        esac
+    }
+    kwin=(bus)
+    bus() {
+        case "$1 ${5:-}" in
+            "tree "*) echo /org/kde/KWin/InputDevice/event4 ;;
+            "get-property vendor") echo "u 6127" ;;
+            "get-property name") echo 's "  A  Mouse"' ;;
+            "get-property supports"*) echo "b true" ;;
+            "get-property "*) echo "b ${flat}" ;;
+            "set-property "*Flat) flat=true ;;
+            "set-property "*Adaptive) flat=false ;;
+        esac
+    }
+    desk_is() { [[ "${hz} ${flat}" == "$1" ]] || { echo "WRONG: $2: ${hz} Hz, steady aim ${flat}, instead of $1" >&2; bad=1; }; }
+    steamosctl() { case "$1" in get-tdp-limit) echo "TDP limit: ${watts}" ;; get-tdp-limit-max) echo "TDP limit max: 30" ;; set-tdp-limit) [[ -z "${deaf}" ]] && watts="$2" ;; esac; }
     cool_on() { echo "${watts}" > "${cool}"; watts=12; }
     cool_off() { watts="$(< "${cool}")"; rm "${cool}"; }
     is() { [[ "${watts}" == "$1" ]] || { echo "WRONG: $2: ${watts} W instead of $1" >&2; bad=1; }; }
@@ -75,6 +145,17 @@ check() {
         watts="${own}"; power; cool_on; put_back; cool_off; is "${own}" "cool tune came later and stays longer"
         watts="${own}"; power; cool_on; cool_off; put_back; is "${own}" "cool tune only while FPS mode is on"
     done > /dev/null
+    {
+        watts=15; set_up; is 30 "on the charger"
+        plugged=no; set_up; is 15 "the charger is pulled"; plugged=yes; set_up; is 30 "the charger is back"
+        watts=20; set_up; is 20 "you picked less in Steam meanwhile"
+        deaf=yes; put_back; deaf=""; put_back; is 15 "putting it back failed once"
+        there=yes; set_up; desk_is "144 true" "at the desktop"; there=""; set_up; there=yes; set_up; put_back; desk_is "60 false" "off at the desktop"
+        there=""; set_up; there=yes; set_up; desk_is "144 true" "on in Game Mode, then to the desktop"
+        there=""; set_up; put_back; there=yes; put_back; desk_is "60 false" "off in Game Mode, then to the desktop"
+        [[ ! -e "${note}" ]] || { echo "WRONG: the note is still there" >&2; bad=1; }
+        set_up; there=""; put_back; undo=(); mapfile -t undo < "${note}"; there=yes; put_back; desk_is "60 false" "the Go was restarted in between"
+    } > /dev/null
     rm -r "${cool%/*}"
     return "${bad}"
 }
@@ -82,10 +163,17 @@ check() {
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 if [[ "${1:-}" == "--check" ]]; then check; exit; fi
 sleep 2
-in_fps || exit 0
+in_fps || [[ -s "${note}" ]] || exit 0            # started with the Go too: something may be left from last time
 trap 'put_back; exit 0' TERM INT
-echo "FPS mode on."
-power
-if pgrep -x kwin_wayland >/dev/null; then screen; aim; fi
-while in_fps; do sleep 3 & wait $!; done
-put_back
+if [[ -s "${note}" ]]; then mapfile -t undo < "${note}"; fi
+on=""
+while in_fps || [[ -n "${on}${theirs}" ]] || (( ${#undo[@]} )); do           # afterwards it stays until all is as it was
+    if in_fps; then
+        [[ -n "${on}" ]] || echo "FPS mode on."
+        on=yes; set_up
+    else
+        [[ -z "${on}" ]] || echo "FPS mode off."
+        on=""; put_back
+    fi
+    sleep 3 & wait $!
+done

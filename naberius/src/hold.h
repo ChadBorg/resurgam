@@ -23,6 +23,7 @@ public:
     explicit Hold(QObject *parent = nullptr);
     ~Hold() override;
     static QString playing();               // the game or emulator that is running, by name
+    static QString entry(const QStringList &what);       // the name for what a library entry starts, for one that Steam knows no name for
     bool inGames = false;                   // Y1 also works while playing (Ctrl never does)
 signals:
     void began(bool keyboard);              // held long enough that it is no quick press

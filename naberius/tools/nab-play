@@ -4,13 +4,18 @@
     nab-play <game>            starts it. "on the mother box" at the end asks for the PC
     nab-play --quick <game>    the same, but silently gives up (exit 3) if no game is called that
     nab-play --sync            puts the PC's games into the Steam library, with their pictures
+    nab-play --tile            puts the PC itself into the Steam library and prints the number to start it by
+    nab-play --mend [seconds]  entries for the mother box that lead nowhere start the one in the system again. Waits that long for Steam
 """
 import difflib
+import glob
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -81,6 +86,29 @@ def start(number):
     steamtalk.run(f"SteamClient.Apps.RunGame({json.dumps(str(number))}, '', -1, 100)")
 
 
+def dead():
+    """Entries that start a nab-box which is gone: from a trial copy, or brought back by an old save. Steam shows nothing at all when one is pressed."""
+    found = []
+    for path in glob.glob(os.path.expanduser("~/.local/share/Steam/userdata/*/config/shortcuts.vdf")):
+        with open(path, "rb") as f:
+            found += [struct.unpack("<I", n)[0] for n, exe in re.findall(rb'\x02appid\x00(.{4})\x01AppName\x00[^\x00]*\x00\x01Exe\x00"?([^"\x00]*/nab-box)"?\x00', f.read(), re.S | re.I) if not os.path.exists(exe)]
+    return found
+
+
+def mend(patience=0):
+    end = time.monotonic() + patience
+    while gone := dead():
+        try:
+            for n in gone:                      # one that Steam doesn't know belongs to somebody else who plays here
+                steamtalk.run(f"appStore.GetAppOverviewByAppID({n})&&(SteamClient.Apps.SetShortcutExe({n},{json.dumps(chr(34) + BOX + chr(34))}),SteamClient.Apps.SetShortcutStartDir({n},{json.dumps(chr(34) + os.path.dirname(BOX) + '/' + chr(34))}),1)")
+            break
+        except OSError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(5)
+    return True
+
+
 def play(said, quick):
     box = bool(m := re.search(r"\W*\b(on|from|through|via) (the |my )?(mother ?box|pc|computer)\W*$", said, re.I))
     said = said[:m.start()] if m else said
@@ -88,11 +116,21 @@ def play(said, quick):
     here = {n: g for n, g in lib["here"].items() if not SKIP.search(n) and n not in streams}
     pick = best(said, streams if box else [*here, *(s for s in streams if flat(s) not in map(flat, here))])
     if not pick:
-        if other := best(said, lib["pc"]):
-            return f"{other} is on the mother box, but it isn't set up for streaming yet."
-        if other := best(said, lib["own"]):
+        if other := best(said, lib["pc"]):              # new there: it comes into the library now
+            if quick:
+                return None                             # that takes longer than the quick way may
+            offered = offers()
+            if offered is None:
+                return f"{other} is on the mother box, and I can't reach it right now."
+            if not (pick := next((g for g in offered if flat(g) == flat(other)), None)):        # Hades II isn't Hades
+                return f"{other} is on the mother box, but not among the games it streams. Add it to Apollo there, then ask me again."
+            streams = saved()
+            if pick not in streams:
+                streams[pick] = add(pick, streams)[0]
+        elif other := best(said, lib["own"]):
             return None if quick and len(flat(said)) < 6 else f"You own {other}, but it isn't installed here or on the mother box."
-        return None
+        else:
+            return None
     if busy := [r for r in lib["running"] if r != "Wallpaper Engine"]:
         return f"{pick} is running already." if pick in busy else f"Close {busy[0]} first, so you don't lose anything. Then ask me again."
     if not box and pick in here:
@@ -103,6 +141,11 @@ def play(said, quick):
         return f"{pick} is on the mother box, and I can't reach it from here. It's off or asleep."
     if now == "here":
         return "You are on the mother box already. Leave it first, then ask me again."
+    if now == "open":
+        return f"Moonlight is open already. Close it, then ask me for {pick} again."
+    if now == "waking":
+        return "I'm still waking the mother box up. One moment."
+    mend()
     start(int(streams[pick]) << 32 | 0x02000000)
     return f"{pick}, from the mother box." + (" It's asleep, so I'm waking it up first." if now == "asleep" else " The picture is a bit lighter from out here." if now == "away" else "")
 
@@ -121,6 +164,7 @@ ADD = """(async()=>{
   let c=collectionStore.userCollections.find(c=>c.displayName===SHELF); if(!c){c=collectionStore.NewUnsavedCollection(SHELF,undefined,[]);await c.Save()}
   const o=appStore.GetAppOverviewByAppID(id); if(o)c.AsDragDropCollection().AddApps([o]); await c.Save?.();
   return [id,art]})()"""
+TILE = """(async()=>{const NAME=%s,EXE=%s,has=collectionStore.allAppsCollection.allApps.find(a=>a.app_type==1073741824&&a.display_name===NAME);if(has)return has.appid;const id=await SteamClient.Apps.AddShortcut(NAME,EXE,'','');for(let i=0;i<40&&!appStore.GetAppOverviewByAppID(id);i++)await new Promise(r=>setTimeout(r,100));SteamClient.Apps.SetShortcutName(id,NAME);return id})()"""
 FLAT_JS = "(s=>{const N=%s;return s.toLowerCase().replace(/['’™®]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>N[w]??w).join(' ')})" % json.dumps(NUMBER)
 
 
@@ -134,12 +178,29 @@ def in_store(name):
         return None
 
 
-def sync():
+def offers():
+    """The games the PC streams, or nothing if it can't be asked."""
     r = subprocess.run([f"{HERE}/nab-box", "games"], capture_output=True, text=True, timeout=60)
-    if r.returncode:
+    return None if r.returncode else [g for g in r.stdout.split("\n") if g]
+
+
+def add(g, known):
+    """Puts one of them into the library. Gives its number and how many pictures were found."""
+    number, art = steamtalk.run(ADD % (json.dumps(g), json.dumps(BOX), FLAT_JS, json.dumps(SHELF), json.dumps(in_store(g))), 40)
+    known[g] = number; keep(known)
+    return number, art
+
+
+def tile():
+    """The entry for the PC itself, a new one if there is none. Game Mode only shows what Steam started, so without one nothing would appear."""
+    mend()
+    return steamtalk.run(TILE % (json.dumps(SHELF), json.dumps(BOX)), 20) << 32 | 0x02000000
+
+
+def sync():
+    offered, known, new = offers(), saved(), []
+    if offered is None:
         return "I can't reach the mother box right now, so the library stays as it is."
-    offered, known, new = r.stdout.split("\n"), saved(), []
-    offered = [g for g in offered if g]
     there = set(steamtalk.run("collectionStore.allAppsCollection.allApps.filter(a=>a.app_type==1073741824).map(a=>a.appid)") or [])
     known = {g: n for g, n in known.items() if n in there}       # entries somebody removed by hand
     for g in [g for g in known if g not in offered]:             # only ever its own entries
@@ -147,8 +208,7 @@ def sync():
     for g in offered:
         if g in known:
             continue
-        number, art = steamtalk.run(ADD % (json.dumps(g), json.dumps(BOX), FLAT_JS, json.dumps(SHELF), json.dumps(in_store(g))), 40)
-        known[g] = number; new.append((g, art)); keep(known)
+        new.append((g, add(g, known)[1]))
     keep(known)
     return f"The mother box has {len(known)} games in your library" + (", new: " + ", ".join(f"{g} ({a} pictures)" for g, a in new) if new else "") + "."
 
@@ -159,10 +219,12 @@ def main():
     a = a[1:] if quick else a
     if not a:
         sys.exit(__doc__)
+    if a[0] == "--mend":
+        sys.exit(not mend(int(a[1]) if a[1:] else 0))
     try:
-        say = sync() if a == ["--sync"] else play(" ".join(a), quick)
-    except OSError:
-        say = None if quick else "Steam isn't answering. Open Steam and try again."
+        say = sync() if a == ["--sync"] else tile() if a == ["--tile"] else play(" ".join(a), quick)
+    except OSError as e:
+        say = None if quick else getattr(e, "say", "Steam isn't answering. Open Steam and try again.")
     if say is None:
         if not quick:
             print("No game with that name, here or on the mother box.")

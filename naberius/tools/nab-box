@@ -4,27 +4,34 @@
     nab-box          wakes the PC if it is asleep, waits for it, and shows it until you leave
     nab-box play G   the same, but straight into the game G
     nab-box games    the games it offers, one per line
-    nab-box go       the same, started the right way: through Steam in Game Mode
+    nab-box go       the same, started the right way: through Steam in Game Mode. "go told": you know already that the PC sleeps
     nab-box leave    closes it here. The PC keeps running
-    nab-box status   here, ready, away (reachable, but you are not at home), asleep, far (not at home and
-                     not reachable) or unpaired
+    nab-box status   here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
+                     away (reachable, but you are not at home), asleep, far (not at home and not reachable) or unpaired
 
 Away from home the PC is reached through Tailscale, a private link between your own devices.
 """
 import concurrent.futures as cf
+import fcntl
 import glob
 import json
 import os
+import queue
 import re
+import signal
 import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("NABERIUS_MOONLIGHT", f"{HOME}/.var/app/com.moonlight_stream.Moonlight/config/Moonlight Game Streaming Project/Moonlight.conf")
 NAME = "Mother Box"
+APP = "com.moonlight_stream.Moonlight"
+HERE = os.path.dirname(os.path.realpath(__file__))
+LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-box")      # held by the one that waits for the PC or shows it
 WAIT = int(os.environ.get("NABERIUS_BOX_WAIT", "100"))      # seconds for the PC to wake up
 TAILSCALE = os.environ.get("NABERIUS_TAILSCALE", "tailscale")
 LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # about 7 GB an hour; at home your own settings count
@@ -65,6 +72,18 @@ def answers(at, port, patience):
         return False
 
 
+def any_answers(box, patience):
+    """Whether one of the PC's addresses answers. Looking up its name takes 5 seconds when it is off, and nobody waits for that."""
+    came = queue.SimpleQueue()
+    for at in box["at"]:
+        threading.Thread(target=lambda at=at: came.put(answers(at, box["port"], patience)), daemon=True).start()
+    end = time.monotonic() + patience + 0.3
+    try:
+        return any(came.get(timeout=max(0, end - time.monotonic())) for _ in box["at"])
+    except queue.Empty:
+        return False
+
+
 def linked(box):
     """The PC's address in Tailscale, if both are signed in and it is on."""
     try:
@@ -78,16 +97,13 @@ def linked(box):
     return next((a for a in mine[0]["TailscaleIPs"] if "." in a), None) if len(mine) == 1 else None
 
 
-def find(box, patience=0.7):
-    """Where the PC answers: ("home", None), ("away", its address), or nowhere."""
-    with cf.ThreadPoolExecutor(5) as pool:
-        near = [pool.submit(answers, at, box["port"], patience) for at in box["at"]]
-        link = pool.submit(linked, box)
-        if any(n.result() for n in near):
+def find(box):
+    """Where the PC answers: ("home", None), ("away", its address), or nowhere. Never takes much longer than 3 seconds."""
+    with cf.ThreadPoolExecutor(1) as pool:
+        link = pool.submit(lambda: (at := linked(box)) and answers(at, box["port"], 1.2) and at)
+        if any_answers(box, 2 if home(box) else 0.7):           # a hiccup in the Wi-Fi isn't being away
             return "home", None
-        if home(box) and any(pool.map(lambda at: answers(at, box["port"], 2), box["at"])):      # a hiccup in the Wi-Fi isn't being away
-            return "home", None
-        if (at := link.result()) and answers(at, box["port"], 1.2):
+        if at := link.result():
             return "away", at
     return None, None
 
@@ -118,11 +134,44 @@ def wake(box):
 
 
 def tell(words):
-    subprocess.run(["gdbus", "call", "--session", "--dest", "org.resurgam.Naberius", "--object-path", "/Naberius", "--method", "org.resurgam.Naberius.say", words], capture_output=True, timeout=10)
+    """Naberius says it. If he isn't there, a plain message does, on the desktop and in Game Mode."""
+    for how in (["gdbus", "call", "--session", "--dest", "org.resurgam.Naberius", "--object-path", "/Naberius", "--method", "org.resurgam.Naberius.say", words], ["notify-send", "-a", NAME, NAME, words]):
+        try:
+            if subprocess.run(how, capture_output=True, timeout=10).returncode == 0:
+                return
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def here():
-    return subprocess.run(["pgrep", "-x", "moonlight"], capture_output=True).returncode == 0
+    """ "here" while Moonlight shows the PC, "open" when it is only open. From its window it can show the PC too, which looks the same from outside."""
+    r = subprocess.run(["pgrep", "-xa", "moonlight"], capture_output=True, text=True)
+    jobs = [(line.split() + [""])[2] for line in r.stdout.splitlines()]
+    return "here" if "stream" in jobs else "open" if set(jobs) - {"list", "pair", "quit"} else None
+
+
+def alone():
+    """The note that this one waits for the PC or shows it, or nothing if another one does. It counts as long as it is open."""
+    f = open(LOCK, "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    f.truncate(0); f.write(str(os.getpid())); f.flush()
+    return f
+
+
+def waiting():
+    """The number of the one that holds the note, if there is one."""
+    try:
+        with open(LOCK) as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return int(f.read() or 0)
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def games(box):
@@ -130,7 +179,7 @@ def games(box):
     place = find(box)
     if not place[0]:
         return None
-    r = subprocess.run(["flatpak", "run", "--command=moonlight", "com.moonlight_stream.Moonlight", "list", place[1] or box["name"]], capture_output=True, text=True, timeout=25, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    r = subprocess.run(["flatpak", "run", "--command=moonlight", APP, "list", place[1] or box["name"]], capture_output=True, text=True, timeout=25, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
     return [g for line in r.stdout.splitlines() if (g := line.strip()) and g not in ("Desktop", "Virtual Display", "Steam Big Picture")] if r.returncode == 0 else None
 
 
@@ -139,7 +188,14 @@ def show(app="Desktop"):
     if not box:
         tell("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.")
         return 1
-    end = time.monotonic() + WAIT
+    if not (note := alone()):
+        tell("You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
+        return 0
+    begun = time.monotonic(); end, told = begun + WAIT, 0
+    try:
+        told = int(time.time() - os.stat(LOCK + "-told").st_mtime < 20)
+    except OSError:
+        pass
     while not (place := find(box))[0]:
         if not home(box):
             tell("I can't reach the mother box from here. It is off, asleep, or not signed in to Tailscale.")
@@ -147,9 +203,18 @@ def show(app="Desktop"):
         if time.monotonic() > end:
             tell("The mother box didn't wake up. Turn the PC on, or allow waking it over the network.")
             return 1
+        if told < 2 and time.monotonic() >= begun + told * WAIT / 2:            # there is nothing to look at until the PC is there
+            tell(("The mother box is asleep. I'm waking it up. That can take a minute.", "The mother box is still waking up.")[told]); told += 1
         wake(box)
         time.sleep(3)
-    os.execvp("flatpak", ["flatpak", "run", "--command=moonlight", "com.moonlight_stream.Moonlight", "stream", *([box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT])])
+    begun = time.monotonic()
+    p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *([box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT])])
+    signal.signal(signal.SIGTERM, lambda *_: p.terminate())
+    code = p.wait()
+    if 0 < code < 128 and time.monotonic() - begun < 5:          # it says itself what went wrong on the way, but not when it can't even start
+        gone = subprocess.run(["flatpak", "info", APP], capture_output=True).returncode
+        tell("Moonlight isn't installed any more, and it shows the mother box. Get it back from Bazaar, then ask me again." if gone else "Moonlight couldn't start. Ask me on the desktop to look into it.")
+    return code
 
 
 def in_steam():
@@ -161,12 +226,24 @@ def in_steam():
     return None
 
 
-def go():
-    game = in_steam() if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") else None
+def go(told=False):
+    if told:                        # Steam passes nothing on to what it starts
+        open(LOCK + "-told", "w").close()
+    playing = bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"))
+    game = None
+    if playing:                     # Game Mode shows nothing that Steam didn't start
+        said = subprocess.run([f"{HERE}/nab-play", "--tile"], capture_output=True, text=True).stdout.strip()
+        game = int(said) if said.isdigit() else in_steam()
+        if not game:
+            tell(said or "I couldn't put the mother box into your Steam library. Ask me on the desktop to look into it.")
+            return 1
+    if game and not said.isdigit() and subprocess.run([f"{HERE}/nab-play", "--mend"]).returncode:
+        tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
+        return 1
     if game:                        # so Steam gives it the screen and the controller
         what = ["steam", f"steam://rungameid/{game}"]
     else:
-        what = [os.path.realpath(__file__)]
+        what = [f"{HERE}/nab-box"]
     subprocess.Popen(what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -186,12 +263,15 @@ def main():
         print("\n".join(found or []))
         return 0 if found is not None else 1
     if what == "go":
-        return go()
+        return go(sys.argv[2:] == ["told"])
     if what == "leave":
+        if not here() and (who := waiting()):
+            os.kill(who, signal.SIGTERM)
+            return 0
         return subprocess.run(["pkill", "-INT", "-x", "moonlight"]).returncode
     if what == "status":
         box = pc()
-        print("unpaired" if not box else "here" if here() else {"home": "ready", "away": "away"}.get(find(box)[0]) or ("asleep" if home(box) else "far"))
+        print("unpaired" if not box else state if (state := here()) else "waking" if waiting() else {"home": "ready", "away": "away"}.get(find(box)[0]) or ("asleep" if home(box) else "far"))
         return 0
     if what == "--check":
         return check()

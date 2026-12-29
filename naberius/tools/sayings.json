@@ -113,7 +113,7 @@
      "also": {"Does Elden Ring run on this?": ""}},
     {"group": "go", "say": "Two-player mode", "is": "two on", "when": ["game mode"], "about": ["two"], "nab": ["two"],
      "does": "Each controller becomes one player",
-     "more": "Each controller of the Go becomes one player's",
+     "more": "Each controller of the Go becomes one player's. Clip one back on to stop. Until then he can't be called with Y1",
      "also": {"One player": "two off"}},
     {"group": "go", "say": "Protect the battery", "is": "battery on", "about": ["battery"], "nab": ["battery"],
      "does": "Stops charging at 80 percent",

@@ -15,6 +15,7 @@ public:
     explicit Brain(QObject *parent = nullptr);
     ~Brain() override;
     static bool there() { return !program().isEmpty(); }           // whether Claude Code is installed
+    static bool signedOut();                // Claude said so the last time. nab-setup asks for the sign-in then
     bool isBusy() const { return busy; }
     Q_INVOKABLE void ask(const QString &text, const QString &picture = {});
     bool gaming = false;                    // answering over a game: he only looks things up, and nothing can ask a question
@@ -36,12 +37,12 @@ signals:
     void finished(bool ok, const QString &problem);
 private:
     static QString program();
-    void start();
+    void start(), interrupt();
     void send(const QJsonObject &o);
     void read(const QJsonObject &m);
     void setBusy(bool b) { if (b != busy) { busy = b; emit busyChanged(); } }
     static QString plain(const QString &tool, const QJsonObject &input);
     QProcess p; QTimer rest; QByteArray pending, errors;
     QHash<QString, QJsonObject> asked; QHash<QString, QString> steps;
-    QString session, limit, known; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0;
+    QString session, limit, known; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0, asks = 0;
 };

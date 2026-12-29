@@ -120,7 +120,7 @@ class Possession:
         try:
             end = self.run()
         except Tired as e:
-            print(repr(e), file=sys.stderr); end = "Your Claude plan needs a rest, so I let go. Try again later."
+            print(repr(e), file=sys.stderr); end = e.say
         except Exception as e:
             print(repr(e), file=sys.stderr); self.write(wrong=repr(e)); end = "I lost my grip. The controller is yours again."
         finally:
@@ -248,7 +248,7 @@ class Possession:
 def main():
     a = sys.argv[1:]
     if a[:1] == ["release"]:
-        Time.mend(); Hands().release(); return
+        Time.mend(); Hands(watch=False).release(); return
     if a[:1] != ["play"] or "--" not in a:
         sys.exit(__doc__)
     cut = a.index("--"); game, wish = " ".join(a[1:cut]), " ".join(a[cut + 1:]).strip() or "Play on from here and get ahead."
@@ -259,7 +259,7 @@ def main():
         hands, eyes = Hands(), Eyes()
     except OSError as e:
         print(repr(e), file=sys.stderr)
-        tell(say="I can only do that in Game Mode, with a game open."); return
+        tell(say=getattr(e, "say", "I can only do that in Game Mode, with a game open.")); return
     signal.signal(signal.SIGTERM, lambda *_: hands.touched.set())
     ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)         # if Naberius himself goes, this ends too, and lets go
     Time.mend(); hands.release()

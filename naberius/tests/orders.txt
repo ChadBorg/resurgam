@@ -238,3 +238,273 @@ two on|to players
 |the charge attack does eighty damage
 battery off|charge my battery back to full
 battery on|only charge it to 80
+|is this game two player
+|can I play this two player
+two status|is two player mode on
+|two player mode did not work
+|why did two player mode stop
+two on|can you start two player mode
+two on|could you turn on two player mode please
+cool status|is cool tune on
+cool status|hey Naberius, is cool tune still running
+cool status|how is cool tune
+|should I use cool tune
+|why is cool tune so slow
+|I like cool tune
+cool on|hey naberius can you start the cool tune now please
+cool on|put the game in cool tune
+cool on|cool tune this game
+cool off|turn cool tune off again
+|should I make it sharper
+|why did you make it sharper
+sharp status|is the sharper picture on
+sharp on|can you make it sharper
+|did you turn clips off
+|why did you turn off clips
+clip status|are clips on
+clip status|are my clips still running
+lights status|are the stick lights on
+|why are the controller lights off
+battery status|is the battery limit on
+fast status|is turbo mode running
+|is the game running
+|are you on
+|is the light on in the hallway
+box off|switch off the mother box
+box off|turn the mother box off
+box off|take me off the mother box
+box off|get me off the mother box
+box off|I want to go back from the mother box
+box off|go back to the Go from the mother box
+box off|get me out of the mother box
+|did the mother box go to sleep
+box status|is the mother box on
+box on|go back to the mother box
+box on|stream from the mother box
+box on|switch back on the mother box
+box on|get back on the mother box
+box on|take me to the mother box
+errand do|use the mother box to find my resume
+errand do|Use the mother box to do this: find all my save files and send them to my Thor
+errand do|hey Naberius, use the mother box to look up the best route for the first boss
+errand do|neighbors, use the mother box to find the pictures from last summer
+errand do|have the mother box find my tax papers and send them to my Thor
+errand do|have the mother box open my resume and make it shorter
+errand do|have my mother box go through my downloads and tell me what's old
+errand do|tell the mother box to look up when the next Zelda comes out
+errand do|tell my mother box to look up a good pizza place
+errand do|ask the mother box how much room is left
+errand do|ask the mother box to make a list of all my games
+errand do|get the mother box to find my resume
+errand do|get the mother box to download the manual for my headset
+errand do|let the mother box compare the two spreadsheets on my desktop
+errand do|can you have the mother box write a packing list for the trip
+errand do|I want you to use the mother box to sort my screenshots by game
+errand do|I need the mother box to find the video from my birthday
+errand do|mother box, find the pictures from last summer
+errand do|Mother box, show me the pictures from last summer
+errand do|mother box find my resume
+errand do|mother box, get me my tax file
+errand do|mother box, how much space is left on the big drive
+errand do|assign this to my mother box: find the invoice from March and send it to my phone
+errand do|I assigned the work to my mother box, find the files and make a list of them
+errand do|Assign the work to my mother box. Have it do all of this and find the files, and then after it creates it, send it down the chain to my Thor
+errand do|give the mother box a job: rename all my clips by date
+errand do|send the mother box to look for my old save games
+errand do|on the mother box, find my resume and send it to my Thor
+errand do|go on the mother box and look up how to craft the best sword
+errand do|go to my computer and find the picture of the cat
+errand do|find my tax papers on the mother box
+errand do|find my tax papers on the mother box for me
+errand do|find my resume on the mother box and send it to my Thor
+errand do|look for my old essays on my PC and send them here
+errand do|search the mother box for my save files
+errand do|search my computer for the photo with the red car
+errand do|get my tax file from the mother box
+errand do|grab the newest screenshot from my PC
+errand do|make a list of my movies on the mother box and put it on both
+errand do|find my resume and send it down the chain to my Thor
+errand do|use the mutter box to find my resume
+errand do|have the mother books find my resume
+errand do|use the motherbox to look through my documents for the lease
+errand do|use the mother fox to make a playlist for the gym
+errand do|find my resume on the mother blocks and send it to my door
+errand do|use the mother box to take my clips and put them together into one video
+errand do|use the mother box to play around with some ideas for my birthday party and write them down
+errand do|use my home computer to find out when the store opens tomorrow
+errand do|have the mother box start the download of the newest drivers and tell me when it's there
+errand status|what's the mother box doing
+errand status|What is the mother box working on right now?
+errand status|is the mother box done yet
+errand status|how is the errand going
+errand status|any news from the mother box
+errand status|did the mother box find it
+errand status|how long will the mother box take
+errand last|what did the mother box say
+errand last|what did the mother box find
+errand maybe|is it done
+errand maybe|are you done yet
+errand stop|stop the errand
+errand stop|cancel the errand please
+errand stop|tell the mother box to forget it
+errand stop|never mind the errand
+errand answer|tell the mother box the second one
+errand answer|say yes to the mother box
+send thor|send that to my Thor
+send thor|send it to my tour
+send thor|send that to my door
+send thor|send this to my four
+send thor|send it to the one on my store
+send thor|Send that down the chain to my Thor, please
+send thor|send it to Naberius on my Thor
+send thor|send that clip to my Thor
+send thor|give that to my Thor
+send box|send that to the mother box
+send box|put this on my computer
+send go|send that to the Go
+send both|send it to both of them
+send all|send that everywhere
+send other|send it to the other one
+phone on|send that to my phone
+vessel keep|remember that my sister's birthday is on May third
+vessel keep|remember my sister's birthday is on May third
+vessel keep|don't forget that I like my coffee black
+vessel keep|keep in mind that I play with inverted controls
+vessel ask|what do you remember
+vessel ask|what do you remember about my sister
+vessel ask|what do you know about me
+vessel ask|what's in the brass vessel
+vessel drop|forget that my sister's birthday is on May third
+vessel drop|forget what I said about my sister
+sheet on|what can I say
+sheet on|What can I say?
+sheet on|what can you do
+sheet on|help
+sheet on|show me the commands
+sheet on|naberius, what were the commands again
+sheet on|what were the code words again
+sheet clips|what can I say about clips
+sheet clips|what's the command for recording
+sheet box|what can I say about the mother box
+legion phone|open legion on my phone
+legion join|join KTRW MPXV
+legion join|join legion with the code K T R W M P X V
+box on|get me on the mother box
+box on|open the mother box
+box on|show me the mother box
+box on|bring up the mother box
+box on|switch to the mother box
+box on|wake up the mother box
+box on|start the mother box
+box on|get the mother box
+box on|can you get the mother box
+box on|start Hades on the mother box
+box on|get the mother box to wake up
+box off|stop the mother box
+box off|get off the mother box
+clip 60|clip that and send it to my Thor
+|play Hades on the mother box
+|have the mother box play Hades
+|tell the mother box to play Hades
+|use the mother box
+|use the mother box for that
+|use the mother box to do this
+|have the mother box do it
+|don't use the mother box for that
+|what is a mother box in this game
+|where do I find the mother box
+|how do I open the mother box
+|how do I use the mother box to find the key
+|should I use the mother box to find the key or the map
+|there is a mother box on the roof, find a way up
+|use the mother box on the gate
+|look at the mother box
+|find the mother box
+|do I have to bring it to the store
+|bring it to the door
+|take it to the store
+|give that to Thor
+|how do I send that to Thor
+|where is the tour guide
+|open the door
+|send help to the village
+|put it on the door
+|is this the door for the store
+|which one of the four do I send it to
+|remember that boss, where was he
+|do you remember where the key was
+|remember to save
+|remember that
+|remember this
+|remember me
+|I remember that my sword was better
+|remember that one time we beat the dragon
+|what do I have to remember for this puzzle
+|do you remember my sword
+|forget it
+|forget that
+|never mind
+|forget about it
+|forget that quest, what else is there
+|yes
+|yes, where do I go now
+|no
+|no, the other door
+|is the boss done
+|is the quest done yet
+|stop the job
+|what is the box doing there
+|did the boss find me
+|help me
+|help me beat this boss
+|help with this boss
+|what can I do here
+|what can I say to the merchant
+|what can I say about the king
+|show me the controls
+|show me the way
+|what can you do about this boss
+|join the party
+|join them
+|how do I join the legion
+|the errand for the witch, where do I go
+|how do I finish the errand for the smith
+|find me the best armor on the web
+|take the elevator on the left and open the box
+|look on the other side
+|can I play this on my phone
+errand do|get the pictures from last summer on my computer and send them to my Thor
+errand do|move my save file from my PC to the Go
+errand do|use the mother bugs to find my resume
+errand do|mother box, is there a newer version of my headset software, look it up
+errand do|look up the weather for Saturday using the mother box
+errand do|copy my newest video from the mother box to my phone
+errand status|check on the mother box
+errand status|how is my errand coming along
+sheet battery|what can I say about charging
+sheet picture|what can I say about the picture
+sheet legion|what can I say about my Thor
+send box|put that on the mother box
+send thor|send the result to my Thor
+|use the computer to open the door
+|hack the computer
+|put the battery in the computer
+|find the exit
+|have my PC ready
+|let the mother box sleep
+|put the mother box to sleep
+|tell the mother box to shut down
+show again|do that again on the mother box
+|give the sword to Thor
+|send Thor to the gate
+|hold the door for me
+|forget about the main quest
+|remember to buy milk
+|watch out for the tour
+|find a way to the mother box
+|help me find the mother box in this cave
+|turn off my computer
+|my computer is so loud today
+|I left my sword in the store
+errand do|use the mother box to find out when the store opens
+errand do|use the mother box to back up my saves from the old drive
