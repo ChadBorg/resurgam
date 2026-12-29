@@ -263,7 +263,7 @@ import json, os, subprocess, sys, time
 at, args = os.environ["PRETEND"], sys.argv[1:]
 if args[:2] == ["auth", "status"]: sys.exit(int(os.environ.get("PRETEND_AUTH", "0")))
 plans = json.load(open(at + "/plan.json")); n = sum(1 for f in os.listdir(at) if f.startswith("run")); note = open(f"{at}/run{n}.jsonl", "w", buffering=1)
-plan = plans[min(n, len(plans) - 1)]; note.write(json.dumps({"args": args, "env": {k: v for k, v in os.environ.items() if k.startswith(("CLAUDE", "ANTHROPIC", "ENABLE"))}, "cwd": os.getcwd()}) + "\n")
+plan = plans[min(n, len(plans) - 1)]; note.write(json.dumps({"me": os.getpid(), "args": args, "env": {k: v for k, v in os.environ.items() if k.startswith(("CLAUDE", "ANTHROPIC", "ENABLE"))}, "cwd": os.getcwd()}) + "\n")
 session = args[args.index("--resume" if "--resume" in args else "--session-id") + 1]
 out = lambda m: (sys.stdout.write(json.dumps(m) + "\n"), sys.stdout.flush())
 if plan and plan[0].get("no_session"): sys.stderr.write("No conversation found with session ID: x\n"); sys.exit(1)
@@ -401,11 +401,13 @@ def living(pid):
     try:
         with open(f"/proc/{pid}/stat") as f: return f.read().rpartition(")")[2].split()[0] != "Z"
     except OSError: return False
+e = b.Errand({"words": "x", "from": "go"}, f"{H}/Documents/Legion/early", Hooks()); e.stop(); want("stopped before it began", e.run()["problem"], "Stopped.")
 begun = time.time(); r, h = errand({"child": True}, {"child": False}, {"sleep": 60}, after=1.0); pids = [x["pid"] for x in r["runs"][0] if "pid" in x]; time.sleep(.2)
 want("stop: at once, and nothing goes on running", (r["ok"], r["problem"], time.time() - begun < 5, len(pids), [living(p) for p in pids]), (False, "Stopped.", True, 2, [False, False]))
 gate = threading.Event(); begun = time.time(); r, h = errand({"use": ["recycle", {"files": [f"{H}/Desktop/a.txt"]}]}, {"say": "x"}, answers=[lambda: gate.wait(3) and "yes" or "yes"], after=.8); time.sleep(3)
 want("stopped while a question waits: a late yes does nothing", (r["problem"], os.path.exists(f"{H}/Desktop/a.txt")), ("Stopped.", True))
-r, h = errand({"use": ["recycle", {"files": [f"{H}/Desktop/a.txt"]}]}, {"say": "x"}, more=[[{"sleep": 2}, {"say": "x"}]], answers=[lambda: os.system("pkill -f legion-box-.*/claude") and "yes" or time.sleep(1.5) or "yes"]); want("a yes from before he fell over does nothing", (r["ok"], len(r["runs"]), os.path.exists(f"{H}/Desktop/a.txt")), (True, 2, True))
+def fell(): os.kill(json.loads(open(f"{top}/pretend{turn}/run0.jsonl").readline())["me"], 9)
+r, h = errand({"use": ["recycle", {"files": [f"{H}/Desktop/a.txt"]}]}, {"say": "x"}, more=[[{"sleep": 2}, {"say": "x"}]], answers=[lambda: fell() or time.sleep(1.5) or "yes"]); want("a yes from before he fell over does nothing", (r["ok"], len(r["runs"]), os.path.exists(f"{H}/Desktop/a.txt")), (True, 2, True))
 begun = time.time(); r, h = errand({"use": ["run", {"command": "sleep 77", "why": "x"}]}, answers=["yes"], after=1.2); want("a command is stopped too", (time.time() - begun < 5, os.system("pgrep -f 'sleep 7[7]' > /dev/null") != 0), (True, True))
 
 # cut off, and going on

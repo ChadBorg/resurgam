@@ -503,7 +503,7 @@ class Cage:
     def end(self, p):
         """Ends one program with all it started."""
         if WIN:
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], creationflags=0x08000000, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            subprocess.run([system("taskkill.exe"), "/T", "/F", "/PID", str(p.pid)], creationflags=0x08000000, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         else:
             for pid in self.below(p.pid) if p.poll() is None else []:
                 try:
@@ -538,6 +538,11 @@ class Cage:
                         pipe.close()
                 except OSError:
                     pass
+
+
+def system(*names):
+    """One of Windows' own programs, by its full path: another one of that name may lie around."""
+    return os.path.join(os.environ.get("SystemRoot") or "C:\\Windows", "System32", *names)
 
 
 def find_claude():
@@ -721,6 +726,8 @@ class Errand:
                 with open(at, encoding="utf-8") as f:
                     who = f.read()
                 break
+        if not who:
+            raise FileNotFoundError("box.md is missing")
         model = self._model()
         rules = {"permissions": {"ask": list(NATIVE)}, "enableArtifact": False, "autoMemoryEnabled": False}        # "ask" sends every use to the guard, also those Claude Code would let pass
         a = [exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
@@ -741,7 +748,12 @@ class Errand:
         if self.stopping.is_set():
             return "cut", {}
         try:
-            self.p = p = self.cage.start(self._command(exe), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.folder, env=env)
+            command = self._command(exe)
+        except OSError as e:
+            log.error("%s", e)
+            return "broken", {"result": "incomplete"}
+        try:
+            self.p = p = self.cage.start(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.folder, env=env)
         except OSError as e:
             log.error("claude: %s", e)
             return "broken", {"result": "not there"}
@@ -1041,7 +1053,7 @@ class Errand:
                 top = next((r for r in roots if path.startswith(r)), "")
                 sums[os.path.join(top, *path[len(top):].strip(os.sep).split(os.sep)[:-1][:1])] += s.st_size
             if len(found) < 20000:
-                found.append((path, s, folder, sum(w in base for w in words)))
+                found.append((path, s, folder, sum((w in base) + bool(re.search(r"(?<![^\W_])" + re.escape(w), base)) for w in words)))         # "lease" is rather in "my lease" than in "release"
         order = {"newest": lambda f: -f[1].st_mtime, "oldest": lambda f: f[1].st_mtime, "biggest": lambda f: -f[1].st_size, "name": lambda f: f[0].casefold()}
         found.sort(key=order.get(sort, lambda f: (-f[3], -f[1].st_mtime)))
         self.last = [f[0] for f in found if not f[2]] or [f[0] for f in found]
@@ -1258,7 +1270,7 @@ class Errand:
         self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *texts]), hint)
         self.guard.private = True
         self._doing(plain(a.get("why") or "Running a command", 80))
-        line = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+        line = [system("WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
                 base64.b64encode(("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue'\n" + command).encode("utf-16-le")).decode()] if WIN else ["bash", "-c", command]
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
@@ -1395,6 +1407,7 @@ class Errand:
         for look, say in (
             (r"unguarded", "Claude Code on your PC works differently now, and my guard doesn't fit it. I did nothing. Legion on the PC needs an update."),
             (r"not there", NOT_THERE),
+            (r"incomplete", "Legion on your PC isn't complete. Open Legion in the Start menu there and pick Update."),
             (r"unknown option|unknown argument", "Claude Code on your PC is too old. Open Legion in the Start menu there and pick Update."),
             (r"credit balance|billing", "Your Claude account has no credit left."),
             (r"organi[sz]ation has been disabled|does not have access|not have access to claude", "Claude says this account can't be used here. Look at claude.ai on the PC."),
