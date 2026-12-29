@@ -32,7 +32,7 @@ export class Main {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
     const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
   }
-  screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both; this.railed() }
+  screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
   // --- how things stand
   state(s) {
     const was = this.st; this.st = s; if (!s.linked && !this.unlink) { let done; const p = this.layers.link({must: true, shut: f => { done = f }}); this.unlink = () => done?.(); p.then(() => { this.unlink = null; this.devices(); this.reload() }) } else if (s.linked && this.unlink) this.unlink()
@@ -183,11 +183,11 @@ export class Main {
       none: () => bad ? {words: M.slept && P.wakes() ? "It still doesn't answer. Is it plugged in, and at home in the same Wi-Fi?" : bad.words || "That didn't work.", ...P.wakes() ? M.waking ? {name: "Waking it ...", less: "That can take a minute"} : {name: "Wake it"} : {name: "Try again"}} : {words: loaded ? `Nothing in “${last(at) || NAME[h]}” on ${YOUR[h]}.` : `Looking into ${YOUR[h]} ...`},
       wakes: () => bad && !M.st.online && M.st.can.wake && M.st.why !== "unknown",
       draw(r, i, on) {
-        const f = items[i], mk = !!f && M.marked.has(f.at); if (!f) { r.key = ""; r.sign = null; fill(r, el("span", {class: "txt"}, "...")); if (loaded) P.more(i); return }
-        const key = at + f.at + f.time + mk + !!P.wall; if (r.key === key) return; r.key = key; const pic = f.kind === "picture" && !f.cloud, mine = () => sign(iconOf(f), h), wax = mk && drop(line(h)); r.sign = pic ? null : mine()
-        const img = pic && el("img", {class: "pic", crossorigin: "anonymous", decoding: "async", src: Shell.small(f.at, f), alt: "", draggable: "false", onload: () => { if (P.wall && items[M.list.i] === f) M.glow() }, onerror: e => { const s = mine(); e.target.previousSibling?.remove(); e.target.replaceWith(s); if (r.key === key) { r.sign = s; M.list.shade(r, i) } }})
-        if (P.wall) return fill(r, pic ? nail(M.list.cell - 6, 6) : "", el("div", {class: "hang" + (pic ? "" : " thing")}, img || r.sign, !pic && label(nameOf(f))), wax)
-        fill(r, el("span", {class: "icon", "data-part": "mark"}, pic && nail(19, 5), img || r.sign, wax), el("div", {class: "txt"}, label(nameOf(f))), el("div", {class: "end"}, f.disk ? size(f.free) + " free" : f.kind === "folder" ? "" : size(f.size), !f.disk && !f.quick && f.time ? [f.kind !== "folder" && el("br"), day(f.time)] : ""))
+        const f = items[i], mk = !!f && M.marked.has(f.at); if (!f) { r.key = ""; r.sign = r.nail = null; fill(r, el("span", {class: "txt"}, "...")); if (loaded) P.more(i); return }
+        const key = at + f.at + f.time + mk + !!P.wall; if (r.key === key) return; r.key = key; const pic = f.kind === "picture" && !f.cloud, mine = () => sign(iconOf(f), h), wax = mk && drop(line(h)); r.sign = pic ? null : mine(); r.nail = pic ? P.wall ? nail(M.list.cell - 6, 6) : nail(19, 5) : null
+        const img = pic && el("img", {class: "pic", crossorigin: "anonymous", decoding: "async", src: Shell.small(f.at, f), alt: "", draggable: "false", onload: () => { if (P.wall && items[M.list.i] === f) M.glow() }, onerror: e => { const s = mine(); e.target.parentNode?.classList.remove("dim"); e.target.replaceWith(s); if (r.key === key) { r.nail?.remove(); r.nail = null; r.sign = s; M.list.shade(r, i) } }})
+        if (P.wall) return fill(r, r.nail, el("div", {class: "hang" + (pic ? " dim" : " thing")}, img || r.sign, !pic && label(nameOf(f))), wax)
+        fill(r, el("span", {class: "icon" + (pic ? " dim" : ""), "data-part": "mark"}, r.nail, img || r.sign, wax), el("div", {class: "txt"}, label(nameOf(f))), el("div", {class: "end"}, f.disk ? size(f.free) + " free" : f.kind === "folder" ? "" : size(f.size), !f.disk && !f.quick && f.time ? [f.kind !== "folder" && el("br"), day(f.time)] : ""))
       },
       now: i => items[i]?.kind === "folder" && !P.wall, mark(i) { const f = items[i]; if (!f || f.disk) return; M.marked.has(f.at) ? M.marked.delete(f.at) : M.marked.set(f.at, f); Shell.feel?.("stamp"); M.list.redraw(i); M.sided() },
       info: i => { const f = items[i]; return f && [M.marked.size > 0 && el("span", {class: "wax"}, drop(line(headOf([...M.marked.keys()][0]))), `${M.marked.size} marked`), el("div", {class: "bright"}, label(nameOf(f))), !M.marked.size && [...nameOf(f)].length < 24 && el("span", {}, f.time ? brief(f.time) : size(f.size))] },

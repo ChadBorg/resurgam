@@ -3,6 +3,7 @@
 import {el} from "./dom.js"
 import {ROW, unit} from "./wall.js"
 import {shine} from "./small.js"
+import {hold} from "./fall.js"
 const WIDE = 60
 export class List {
   // draw(cell, i, on): fills one. on: {move, tap(i), hold(i), part(i, name), scroll, glide}
@@ -22,7 +23,7 @@ export class List {
   long() { this.all.style.height = Math.ceil(this.n / this.cols) * this.tall * unit() + "px" }
   get scroll() { return Math.round(this.box.scrollTop / unit()) }
   get seen() { return this.see }
-  lay(r, i) { const u = unit(), [x, y] = this.spot(i); r.style.transform = `translate(${x * u}px, ${y * u}px)`; r.style.width = this.cell * u + "px" }
+  lay(r, i) { const u = unit(), [x, y] = this.spot(i); r.style.left = x * u + "px"; r.style.top = y * u + "px"; r.style.width = this.cell * u + "px" }
   // Where one stands, in points from the beginning of the list
   spot(i = this.i) { return [i % this.cols * this.cell, Math.floor(i / this.cols) * this.tall] }
   clear() { for (const r of this.rows.values()) { r.remove(); this.spare.push(r) } this.rows.clear() }
@@ -33,7 +34,7 @@ export class List {
     for (const [i, r] of this.rows) if (i < first || i >= end) { r.remove(); this.rows.delete(i); this.spare.push(r) }
     for (let i = first; i < end; i++) { let r = this.rows.get(i); if (r && !again) continue; if (!r) { r = this.spare.pop() || el("div", {class: "row", role: "option"}); r.dataset.i = i; this.lay(r, i); this.rows.set(i, r); this.all.append(r) } this.draw(r, i, i === this.i); this.shade(r, i) }
   }
-  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2) }
+  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2); if (r.nail) hold(r.nail, !far) }
   // What one has just left stays warm for a breath, then it's as dark as the rest
   left(r) { if (!r) return; r.classList.add("warm"); clearTimeout(r.warmT); r.warmT = setTimeout(() => r.classList.remove("warm"), 260) }
   redraw(i) { const r = this.rows.get(i); if (r) { r.key = ""; this.draw(r, i, i === this.i); this.shade(r, i) } }

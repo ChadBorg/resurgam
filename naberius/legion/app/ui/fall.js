@@ -1,7 +1,7 @@
 // The light a picture throws on the stone it hangs on: its own colours, taken once from its four edges, in two flat tones, broken up.
 import {grain, soft} from "./paint.js"
 import {stones, TALL} from "./wall.js"
-import {canvas} from "./small.js"
+import {canvas, stamp} from "./small.js"
 const kept = new Map(), little = document.createElement("canvas"); little.width = 12; little.height = 8; const G = little.getContext("2d", {willReadFrequently: true})
 // The colours of a picture along its four edges, four to each: what shines counts more than what's dark, and an edge takes something of the whole
 export function colours(key, img) {
@@ -30,7 +30,8 @@ export function fall(e, w, h, {up = 4, side = 4, down = 12, x = 0, y = 0, near =
   g.putImageData(out, 0, 0); c.off = [L, T]; return c
 }
 // What a picture hangs on: a nail in the joint above it, and two threads. w: how wide the picture is, h: how far below the nail it begins
-export function nail(w, h, lit = false) {
-  const c = canvas(w, h, "nail"), g = c.getContext("2d"), m = w >> 1, dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }, thread = lit ? "#8d7f78" : "#3b343f", reach = Math.min(m - 2, 4 * (h - 1))
-  for (let i = 1; i <= reach; i++) { const y = 1 + Math.round(i / reach * (h - 2)); for (const d of [m - 1 - i, m + i]) dot(d, y, thread) } dot(m - 1, 0, lit ? "#efe3cf" : "#8d7f9c"); dot(m, 0, lit ? "#c3a87c" : "#5f536b"); dot(m - 1, 1, lit ? "#8a5f2c" : "#352b3d"); dot(m, 1, "#040306"); return c
-}
+export const nail = (w, h, lit = false) => hold(canvas(w, h, "nail"), lit)
+export const hold = (c, lit) => c.lit === lit ? c : (c.lit = lit, stamp(c, `nail${c.width},${c.height},${lit}`, g => {
+  const w = c.width, h = c.height, m = w >> 1, dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }, thread = lit ? "#8d7f78" : "#3b343f", reach = Math.min(m - 2, 4 * (h - 1))
+  for (let i = 1; i <= reach; i++) { const y = 1 + Math.round(i / reach * (h - 2)); for (const d of [m - 1 - i, m + i]) dot(d, y, thread) } dot(m - 1, 0, lit ? "#efe3cf" : "#8d7f9c"); dot(m, 0, lit ? "#c3a87c" : "#5f536b"); dot(m - 1, 1, lit ? "#8a5f2c" : "#352b3d"); dot(m, 1, "#040306")
+}))

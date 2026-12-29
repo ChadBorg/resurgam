@@ -13,13 +13,14 @@ export const line = head => FIRE[head]?.line || BONE
 const tone = (head, n) => "#" + (LIT[head] || LIT[""])[n]
 // A groove in the wall: above and left of each line the stone throws its shadow into it, below and right its lip catches a little light.
 // Where the candle stands its light comes from the left: three points of bone, then the colour. lit: 0 dark, 1 beside the light, 2 in it
-// Each is worked out once and then only stamped
-const cuts = new Map()
+// Whatever is drawn often is worked out once and then only stamped
+const cuts = new Map(), keep = (name, c) => { const k = document.createElement("canvas"); k.width = c.width; k.height = c.height; k.getContext("2d").drawImage(c, 0, 0); cuts.set(name, k) }
+export const stamp = (c, name, paint) => { const g = c.getContext("2d"), was = cuts.get(name); g.clearRect(0, 0, c.width, c.height); if (was) g.drawImage(was, 0, 0); else { paint(g); keep(name, c) } return c }
 function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
-  const g = c.getContext("2d"), was = cuts.get(name); if (was) { g.clearRect(0, 0, c.width, c.height); g.drawImage(was, 0, 0); return c } const at = (x, y) => { const k = r[y]?.[x]; return k && key[k] ? k : "" }, w = Math.max(...r.map(q => q.length)), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1) }, lip = lit > 1 ? tone(head, 3) : lit ? "#2a2530" : "#1d1a23"
+  if (cuts.has(name)) return stamp(c, name); const g = c.getContext("2d"), at = (x, y) => { const k = r[y]?.[x]; return k && key[k] ? k : "" }, w = Math.max(...r.map(q => q.length)), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1) }, lip = lit > 1 ? tone(head, 3) : lit ? "#2a2530" : "#1d1a23"
   g.clearRect(0, 0, c.width, c.height)
   for (let y = -1; y <= r.length; y++) for (let x = -1; x <= w; x++) { const k = at(x, y); if (k) dot(x, y, lit > 1 && x < 3 && k !== "-" ? BONE : key[k]); else if (at(x + 1, y) || at(x, y + 1)) dot(x, y, "#030204"); else if (at(x - 1, y) || at(x, y - 1)) dot(x, y, lip) }
-  const kept = document.createElement("canvas"); kept.width = c.width; kept.height = c.height; kept.getContext("2d").drawImage(c, 0, 0); cuts.set(name, kept); return c
+  keep(name, c); return c
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
 // The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
@@ -38,10 +39,10 @@ const SHAPES = [["...1...", "...1...", "..12...", "..22...", "..232..", ".2333..
 export const DOWN = 4, UP = 5, RIGHT = 6, LEFT = 7
 const WAX = [".abba..", ".bccd..", ".bccd..", ".bcdd..", ".bccd..", ".bcdd..", ".bccd..", "abccdd.", "bbccddd"], COLD = {a: "#5c2c2e", b: "#4a2126", c: "#35171d", d: "#210f15"}, tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
 export const candle = () => canvas(9, 24, "candle")
-export const burn = (c, i, from) => rows(c, [...SHAPES[i], "...k...", ...WAX], {...tones(from), k: "#1b1016", a: "#ff9a55", b: "#f2693a", c: "#d43a30", d: "#8f1c2c"}, 1, 5)
+export const burn = (c, i, from) => { const name = "fire" + i + from; if (c.now === name) return c; c.now = name; if (cuts.has(name)) return stamp(c, name); rows(c, [...SHAPES[i], "...k...", ...WAX], {...tones(from), k: "#1b1016", a: "#ff9a55", b: "#f2693a", c: "#d43a30", d: "#8f1c2c"}, 1, 5); keep(name, c); return c }
 // Out: the wax is cold, a thread of smoke comes off the wick. ember: 0 to 3, how much it glows while somebody blows on it
 export function smoke(c, n, ember = 0) {
-  rows(c, ["...k...", ...WAX], {...COLD, k: "#4a3f48"}, 1, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
+  c.now = ""; rows(c, ["...k...", ...WAX], {...COLD, k: "#4a3f48"}, 1, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
   for (let k = 0; k < 12; k++) { const x = 4 + Math.round((.3 + k * .13) * Math.sin(k * .62 - n * .7)), thin = k > 7 && (k + n) % 3 === 0; if (!thin) dot(x, 13 - k - (ember ? 1 : 0), k < 4 ? "#5a525e" : k < 8 ? "#3f3945" : "#2a2630") }
   if (ember) { dot(4, 14, ["", "#8e2a12", "#e0581a", "#ffa033"][ember]); if (ember > 1) dot(4, 13, ["", "", "#7a1d08", "#e0581a"][ember]) } return c
 }
