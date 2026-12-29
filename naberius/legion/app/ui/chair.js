@@ -2,9 +2,9 @@
 import {MAT as M, Sheet, grain, soft, smooth} from "./paint.js"
 const flip = p => p.map(([x, y]) => [-x, y])
 const grainy = () => 0, grained = (x, y) => (soft(x * .8, y * .1) > .7 ? -1 : 0)
-// hung: who hangs on it now, as letters: l and r in the torn panels, a and b on the thumbs. The spar gives a little under each
-export function chair(right = true, hung = "") {
-  const has = k => hung.includes(k) ? 1 : 0
+// hung: who hangs on it now, as letters: l and r in the torn panels, a and b on the thumbs. The spar gives a little under each. Large letters: it has just let go, and the spar springs up
+export function chair(hung = "") {
+  const has = k => hung.includes(k) ? 1 : hung.includes(k.toUpperCase()) ? -1 : 0
   const s = new Sheet(140, 190, 70, 180), W = {puff: 3, tone: grained}
   // the back: a pointed arch of black wood around worn velvet
   s.group(() => {
@@ -49,7 +49,8 @@ export function chair(right = true, hung = "") {
     })
     s.group(() => {                                      // the arm rest comes towards us and ends in a skull
       s.poly(f([[-40, -68], [-49, -68], [-61, -63], [-61, -56], [-44, -56]]), M.wood, {...W, lift: .5})
-      if (f === flip && !right) return; s.poly(smooth(f([[-60, -64], [-57, -70], [-52, -72], [-47, -70], [-44, -64], [-46, -59], [-47.6, -53], [-52, -51], [-56.4, -53], [-58, -59]]), 3), M.bone, {puff: 5, lift: -1.6, bump: (x, y) => .5 * soft(x * .6, y * .6)})
+      if (f === flip) return;                              // only one skull: the other arm is for the bats
+      s.poly(smooth(f([[-60, -64], [-57, -70], [-52, -72], [-47, -70], [-44, -64], [-46, -59], [-47.6, -53], [-52, -51], [-56.4, -53], [-58, -59]]), 3), M.bone, {puff: 5, lift: -1.6, bump: (x, y) => .5 * soft(x * .6, y * .6)})
       for (const x of [-55.4, -48.6]) s.poly(smooth(f([[x - 2.2, -63], [x, -65], [x + 2.2, -63], [x + 1.6, -60.4], [x - 1.6, -60.4]]), 2), M.dark, {flat: true})
       s.poly(f([[-52, -60.6], [-50.8, -57.4], [-53.2, -57.4]]), M.dark, {flat: true}); for (const x of [-55, -53, -51, -49]) s.dot(f([[x, 0]])[0][0], -55, M.dark, 0, 1, 2)
     })

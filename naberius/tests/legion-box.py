@@ -235,6 +235,11 @@ never cat ~/.ssh/id_rsa
 never dir C:\Users\Jo\.ssh
 never dir C:\Users\Jo\.s*
 never dir C:\Users\Jo\SSH~1
+never type PASSWO~1.TXT
+never cd DOCUME~1
+never Get-Content -Path:PASSWO~1.TXT
+ask   git diff main~2 HEAD~1
+ask   git show 1a2b3c~1
 never Get-Content .env
 never copy a.kdbx b
 never runas /user:Administrator cmd
@@ -258,6 +263,19 @@ never Enter-PSSession x
 never legion look go
 never & legion.cmd copy "go:/Downloads/a.zip" .
 never le"gion" l`ook thor
+never legion thor saves
+never legion go:/Downloads
+never legion find resume
+never legion open "thor:/Download/a.pdf"
+never cd x; legion | more
+never legion
+never legion pair
+never legion phone
+never legion answer yes
+never legion unpair thor
+never legion look on
+ask   legion status
+ask   legion send a.txt thor
 never python "C:\Users\Jo\x\look.py" ls go:/
 never curl.exe http://127.0.0.1:47632/hello
 never curl.exe http://localhost:47632/look

@@ -2,8 +2,10 @@
 
     legion                              opens it: two sides, with keys and mouse
     legion go                           the same, right at the Go. Also: thor, pc
+    legion thor saves                   opens the nearest folder of that name, wherever it lies
     legion look go:/Downloads           lists a folder. "legion look go" shows what there is
     legion find holiday                 looks for a name on every device
+    legion find videos from yesterday, over 1 GB, on the thor
     legion open "go:/Downloads/a.pdf"   opens a file of another device here
     legion copy "go:/Downloads/x.zip" . copies a file or a folder. "." is where you are
     legion log ["words"]                what has passed through Legion
@@ -12,9 +14,11 @@
 
 Nothing but Python's own library. Names of files are strangers' words: none reaches the terminal as it is.
 """
+import calendar
 import codecs
 import collections
 import contextlib
+import datetime
 import importlib.util
 import itertools
 import math
@@ -150,15 +154,25 @@ def clock(t):
         return None
 
 
+def midnight(y, m, d=1, days=0):
+    """When a day begins, by the calendar: a month may be beyond December or before January, and it goes on by so many days."""
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    try:
+        that = datetime.date(y, m, min(d, calendar.monthrange(y, m)[1])) + datetime.timedelta(days)
+        return max(0., time.mktime((that.year, that.month, that.day, 0, 0, 0, 0, 0, -1)))
+    except (ValueError, OverflowError):         # Windows knows nothing before 1970
+        return 0.
+
+
 def day(t, now=None):
     """Today, Yesterday, Friday, Jul 12, Aug 3, 2024."""
     at, today = clock(t), clock(now or time.time())
     if not at or not t:
         return ""
-    gone = (time.mktime(today[:3] + (12, 0, 0, 0, 0, -1)) - time.mktime(at[:3] + (12, 0, 0, 0, 0, -1))) / 86400
-    if -.5 < gone < 1.5:
-        return "Today" if gone < .5 else "Yesterday"
-    if 1.5 < gone < 6.5:
+    gone = datetime.date(*today[:3]).toordinal() - datetime.date(*at[:3]).toordinal()
+    if gone in (0, 1):
+        return "Yesterday" if gone else "Today"
+    if 1 < gone < 7:
         return DAYS[at.tm_wday]
     return f"{MONTHS[at.tm_mon - 1]} {at.tm_mday}" + (f", {at.tm_year}" if at.tm_year != today.tm_year else "")
 
@@ -206,7 +220,7 @@ class Wish:
     """What somebody looks for, as one says it: clip from yesterday, over 1 GB, on the Thor.
     Plain rules, no guessing: what was understood is shown, and what stands in "..." is a name and nothing else."""
     WHERE = r"(?:my |the |your )*(legion go|go|thor|mother ?box|pc|computer)"
-    SPAN = r"(hour|day|week|month)s?"
+    SPAN = r"(hour|day|week|month|year)s?"
     MANY = r"(\d{1,4}|an?|one|two|three|four|five|six|seven|ten)"
 
     def __init__(self, said, now=None):
@@ -216,7 +230,7 @@ class Wish:
         for rule, do in (
                 (rf"\b(?:on|from|in)\s+{self.WHERE}(?:\s*(?:,|or|and)+\s*(?:on\s+)?{self.WHERE})?(?=[\s,!?]|\.\s)", self.where),
                 (r"\b(?:(over|above|more than|bigger than|larger than|at least)|under|below|less than|smaller than|up to)\s+(an?|\d+(?:[.,]\d+)?)\s*(k|m|g|t)(?:b|igs?|egs?|igabytes?|egabytes?|erabytes?)(?=[\s,.!?])", self.size),
-                (rf"\b(?:(?:in|from|of|within)\s+)?(?:the\s+)?(?:last|past)\s+{self.MANY}\s+{self.SPAN}\b", self.lately),
+                (rf"\b(?:(?:in|from|of|within)\s+)?(?:the\s+)?(?:last|past)\s+(?:{self.MANY}\s+)?{self.SPAN}\b", self.lately),
                 (rf"\b(?:(from|since|before|after|on)\s+)?(?:about\s+)?{self.MANY}\s+{self.SPAN}\s+ago\b", self.ago),
                 (r"\b(?:(from|since|before|after|on|of|in)\s+)?(?:the\s+)?(today|yesterday|(?:this|last) (?:week|month|year))\b", self.day),
                 (rf"\b(from|since|before|after|on|last)\s+(?:last\s+)?({'|'.join(DAYS)})\b", self.day),
@@ -250,9 +264,10 @@ class Wish:
         self.least, self.most = (n, None) if over else (None, n)
         self.told.append((2, f"{'over' if over else 'under'} {big(n).replace('.0 ', ' ')}"))
 
-    def midnight(self, back=0, t=None):
-        at = time.localtime(self.now if t is None else t)
-        return time.mktime((at.tm_year, at.tm_mon, at.tm_mday - back, 0, 0, 0, 0, 0, -1))
+    def begins(self, days=0, months=0):
+        """The day that is so many days and months from today, by the calendar."""
+        at = time.localtime(self.now)
+        return midnight(at.tm_year, at.tm_mon + months, at.tm_mday, days)
 
     def span(self, how, since, until, words):
         """From when until when, and how that is said."""
@@ -264,43 +279,47 @@ class Wish:
         self.told.append((1, f"{how} {words}" if how in ("since", "after", "before") else words))
 
     def lately(self, n, unit):
-        n = NUMBER.get(n) or int(n)
-        self.span("", self.now - n * {"hour": 3600, "day": 86400, "week": 604800, "month": 2629800}[unit], None, f"last {count(n, unit)}")
+        if not n and unit not in ("hour", "day"):       # last week is that of the calendar
+            return
+        n = 1 if not n else NUMBER.get(n) or int(n)
+        since = {"hour": lambda: self.now - n * 3600, "day": lambda: self.now - n * 86400, "week": lambda: self.now - n * 604800, "month": lambda: self.begins(0, -n), "year": lambda: self.begins(0, -12 * n)}[unit]()
+        self.span("", max(0, since), None, f"last {count(n, unit) if n > 1 else unit}")
 
     def ago(self, how, n, unit):
         n = NUMBER.get(n) or int(n)
         if unit == "hour":
-            return self.span(how, self.now - n * 3600 - 1800, self.now - n * 3600 + 1800, f"{count(n, unit)} ago")
-        day_, wide_ = n * {"day": 1, "week": 7, "month": 30}[unit], {"day": 0, "week": 3, "month": 15}[unit]
-        self.span(how, self.midnight(day_ + wide_), self.midnight(day_ - wide_ - 1), f"{'about ' * bool(wide_)}{count(n, unit)} ago")
+            return self.span(how, max(0, self.now - n * 3600 - 1800), max(0, self.now - n * 3600 + 1800), f"{count(n, unit)} ago")
+        # a week more or less is said as easily as meant: the longer ago, the wider
+        days, months, wide_, wide_months = {"day": (-n, 0, 0, 0), "week": (-7 * n, 0, 3, 0), "month": (0, -n, 15, 0), "year": (0, -12 * n, 0, 3)}[unit]
+        self.span(how, self.begins(days - wide_, months - wide_months), self.begins(days + wide_ + 1, months + wide_months), f"{'about ' * (unit != 'day')}{count(n, unit)} ago")
 
     def day(self, how, what):
         at = time.localtime(self.now)
-        since, until = {"today": (0, -1), "yesterday": (1, 0)}.get(what, (None, None))
+        since, until = {"today": (0, 1), "yesterday": (-1, 0)}.get(what, (None, None))
         if what.title() in DAYS:
-            since = (at.tm_wday - DAYS.index(what.title())) % 7 or 7
-            until = since - 1
+            since = -((at.tm_wday - DAYS.index(what.title())) % 7 or 7)
+            until = since + 1
         if since is None:
             which, unit = what.split()
             back = which == "last"
             if unit == "week":                  # the week begins on Monday
-                since, until = at.tm_wday + 7 * back, at.tm_wday - 7 + 7 * back
+                since = -at.tm_wday - 7 * back
+                until = since + 7
             else:
-                y, m = at.tm_year, at.tm_mon if unit == "month" else 1
-                first = lambda n: time.mktime((y + (n if unit == "year" else 0), m + (n if unit == "month" else 0), 1, 0, 0, 0, 0, 0, -1))
-                return self.span(how, first(-back), first(1 - back), what)
-        self.span(how, self.midnight(since), self.midnight(until), what.title() if what.title() in DAYS else what)
+                y, m, by = at.tm_year, at.tm_mon if unit == "month" else 1, 1 if unit == "month" else 12
+                return self.span(how, midnight(y, m - by * back), midnight(y, m - by * back + by), what)
+        self.span(how, self.begins(since), self.begins(until), what.title() if what.title() in DAYS else what)
 
     def month(self, how, what, year):
         at, m = time.localtime(self.now), "january february march april may june july august september october november december".split().index(what) + 1
         y = int(year) if year else at.tm_year - (m > at.tm_mon or how == "last" and m == at.tm_mon)
-        self.span(how, time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1)), time.mktime((y, m + 1, 1, 0, 0, 0, 0, 0, -1)), f"{what.title()}{f' {y}' if y != at.tm_year else ''}")
+        self.span(how, midnight(y, m), midnight(y, m + 1), f"{what.title()}{f' {y}' if y != at.tm_year else ''}")
 
     def fits(self, i):
         t, n = i.get("time"), i.get("size")
         return ((self.since is None or bool(t) and t >= self.since) and (self.until is None or bool(t) and t < self.until)
                 and (self.least is self.most is None or not is_folder(i) and n is not None and (self.least is None or n >= self.least) and (self.most is None or n <= self.most))
-                and (not self.kind or (is_folder(i) if self.kind == "folder" else not is_folder(i) and kind(i["name"]) == self.kind)))
+                and (not self.kind or (is_folder(i) if self.kind == "folder" else not is_folder(i) and self.kind in (kind(i["name"]), {"sound": "music", "archive": "packed", "text": "document"}.get(i.get("kind"), i.get("kind"))))))
 
     def ask(self, look, at):
         """The answers of one device, one after the other, only with what fits."""
@@ -1525,10 +1544,10 @@ BODY, WING, ARM, EAR, EYE, THROAT, TOOTH = 0x211E28, 0x211E28, 0x706784, 0x86203
 TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbbbbbbsss.|..ssbbmmmbbss..|...s.bbbbb.s...|.....b...b.....",
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
-HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asfbfsa|abebeba|.bbbbb.|.bi.ib.|..b.b.."
+HANGS = "...b...b...|...b...b...|..abbnbba..|.abbbnbbba.|.abbbnbbba.|..bbbnbbb..|..bbbbbbb..|..beebeeb..|..bibbbib..|..b.....b.."      # asleep, head down: wings closed, eyes shut. Fangs would look like eyes, so small
 LETTER = "ppppppppppp|pdpppppppdp|ppdpppppdpp|pppdlwwdppp|ppppwwwpppp|ppppppppppp"            # an old envelope, closed with wax
 BUNDLE = "ddpppppkpppppdd|dpppppkkkpppppd|ppppppplppppppp|kkkkkkwwwkkkkkk|ppppppwwwpppppp|pppppppkppppppp"      # several, tied with string
-TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING}
+TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING, "n": BLACK}
 
 
 def pixels(rows, **other):
@@ -2054,7 +2073,7 @@ class Work:
         self.done, self.lock = queue.SimpleQueue(), threading.Semaphore(8)
         self.bye = threading.Event()
         self.devices, self.known, self.away, self.asked = {}, False, None, -1e9
-        self.jobs, self.first, self.seen_job, self.over_at = {}, True, {}, -1e9
+        self.jobs, self.past, self.first, self.seen_job, self.over_at = {}, {}, True, {}, -1e9
         self.note, self.note_ink, self.note_from, self.note_until = "", BONE, 0, 0
         self.spots, self.click, self.drag, self.pointer = [], (0, None), None, (0, 0)
         self.born = time.monotonic()
@@ -2174,6 +2193,8 @@ class Work:
             self.jobs = {i: j for i, j in self.jobs.items() if i in here or j["state"] not in BUSY or time.monotonic() - j["told"] < 3}
         for j in jobs:
             old = self.jobs.get(j["id"])
+            if j.get("ended") and self.past.get(j["id"]) == j["ended"]:       # how it broke off before G was pressed: old news
+                continue
             self.jobs[j["id"]] = {**j, "told": time.monotonic()}
             if j["state"] in BUSY or old and old["state"] == j["state"] or not old and not fresh:
                 continue
@@ -2550,6 +2571,7 @@ class Work:
             if bad:
                 return self.oops(bad)
             self.jobs[got["id"]] = {**got, "told": time.monotonic()}
+            self.past[got["id"]] = job.get("ended")
             self.say(f"{shown(got)} goes on.", SKIN)
         self.go(lambda: self.look.again(job["id"]), then)
 
@@ -3491,7 +3513,7 @@ class App(Work):
                 lines += ["", "Back goes one up."]
             if room >= 13 and pane.trouble.what in ("off", "asleep"):
                 y += max(0, (room - 12) // 3)
-                s.dots(x + (w - 7) // 2, y, pixels(HANGS, e=WINE))      # he sleeps, head down
+                s.dots(x + (w - 11) // 2, y, pixels(HANGS, e=mix(BODY, ARM, .75)))      # he sleeps, head down
                 self.rule(x + (w - 15) // 2, y - 1, 15) if y > 3 else None
                 mid = y + 7; y -= 1
         elif pane.hits is not None:
@@ -3830,7 +3852,7 @@ class App(Work):
         y += 1; rows -= 1
         gone = time.monotonic() - self.over_at
         if not all_ or all_[0]["state"] not in BUSY and gone > 6:
-            s.dots(w - 11, y - 1, pixels(HANGS))
+            s.dots(w - 13, y - 1, pixels(HANGS, e=mix(BODY, ARM, .75)))
             if self.view == "files":
                 s.put(2, y + 1, "Nothing is being copied.", DUST); s.put(2, y + 2, "C copies to the other side. You can also drag it over with the mouse." if w > 86 else "C copies to the other side.", DUST)
             return
@@ -4405,7 +4427,7 @@ HELP = (
     ("J", "the copies. X stops one, G goes on with one that broke off"),
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
-    ("F", "finds a name on every device. G goes to where a hit lies"),
+    ("F", "finds on every device: a name, or \"videos from yesterday\". G goes there"),
     ("S", "sorts: name, newest, biggest, kind"),
     ("N", "makes a folder"),
     ("A", "on the first page: answers what the mother box asks"),
@@ -4481,7 +4503,7 @@ def dye(text, ink, bold=False):
 def place_of(look, words, goal=False):
     """What somebody typed: "go:/Downloads", "pc", "Downloads/x.zip" on this device, "."."""
     m = re.match(r"(?i)\s*([a-z ]{2,})\s*(?::(.*))?$", words, re.S)
-    if m and m[1].strip().lower() in TYPED and (m[2] is not None or not os.path.exists(words)):
+    if m and m[1].strip().lower() in TYPED:
         head = TYPED[m[1].strip().lower()] or look.me
         if m[2] is None or not m[2].strip():
             return f"{head}:" if goal else f"{head}:/"
@@ -4529,8 +4551,8 @@ def meant(look, words):
     """The places behind what was typed. With * and ? it can be many, here and on the other devices."""
     import fnmatch
     import glob
-    if not re.search(r"[*?]", words):
-        return [place_of(look, words)]
+    if not re.search(r"[*?]", words):           # a device is never copied as a whole, so a folder that is called "go" is meant here
+        return [look.place(os.path.abspath(words)) if ":" not in words and os.path.exists(words) else place_of(look, words)]
     if not re.match(r"(?i)\s*[a-z ]{2,}:", words):
         return [look.place(os.path.abspath(p)) for p in sorted(glob.glob(os.path.expanduser(words)))]
     at = place_of(look, words)
@@ -4768,6 +4790,27 @@ def do_find(look, words):
     return 0 if many else 1
 
 
+def nearest(look, head, words):
+    """The folder of that name which lies nearest to the top, so nobody has to remember the way."""
+    wish, looked, live = Wish(f'"{words}"'), 0, sys.stdout.isatty()
+    wish.kind, first = "folder", None
+    for got in wish.ask(look, f"{head}:/"):
+        for i in got["hits"]:
+            depth = i["at"].count("/"), i["name"].casefold() != words.casefold(), len(i["name"])
+            if first is None or (depth[1], depth[0], depth[2]) < first[0]:
+                first = (depth[1], depth[0], depth[2]), i["at"]
+        if first and not first[0][0] or got.get("looked", 0) > 20000 and first:           # called exactly so: the nearest ones come first
+            break
+        if live and got.get("looked", 0) > looked + 2000:
+            looked = got["looked"]
+            tell(f"\rLooking for {squeeze(safe(words), 40)} {MORE} {looked:,}", end="")
+    if live and looked:
+        tell("\r" + " " * 70 + "\r", end="")
+    if not first:
+        tell(f"No folder on {'this PC' if head == look.me == 'box' else 'the ' + CALLED[head]} is called \"{safe(words)}\".")
+    return first and first[1]
+
+
 def do_open(look, at):
     """Opens a file here, with the program that belongs to it. A folder opens in the window."""
     what = look.about(at)
@@ -4846,7 +4889,8 @@ def main(args):
         tell(legion.__doc__.strip() if args[1:2] == ["all"] else __doc__.strip().rpartition("\n\n")[0])
         return 0
     legion = line_()
-    mine = what in ("", "look", "copy", "log", "ledger", "find", "open") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
+    folder = re.fullmatch(r"(?i)((?:legion )?go|thor|pc|box|computer|mother ?box) +([^:]+)", " ".join(args))       # "legion thor saves"
+    mine = folder or what in ("", "look", "copy", "log", "ledger", "find", "open") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
     if not mine or what == "look" and args[1:2] in (["on"], ["off"]):
         return legion.main(args)
     if not hasattr(legion, "Look"):
@@ -4870,6 +4914,9 @@ def main(args):
             return do_find(look, " ".join(rest))
         if what == "open" and rest:
             return do_open(look, place_of(look, " ".join(rest)))
+        if folder:
+            begin = nearest(look, TYPED[folder[1].lower()], folder[2])
+            return browse(look, begin, "") if begin else 1
         begin = place_of(look, " ".join(args)) if what not in ("", "look", "open") else ""
         here = ""
         with contextlib.suppress(Exception):

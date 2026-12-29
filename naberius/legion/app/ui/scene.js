@@ -2,8 +2,10 @@
 import {MAT as M, Sheet, grain, soft} from "./paint.js"
 import {cave, carve} from "./cave.js"
 import {chair} from "./chair.js"
-import {middle, side, body, arm, staff} from "./naberius.js"
+import {middle, side, body, arm} from "./naberius.js"
+import {staff} from "./staff.js"
 import {open, closing, shut} from "./book.js"
+import {vee, edge} from "./tome.js"
 import {GROUPS, wax, flame} from "./candles.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
@@ -27,7 +29,7 @@ export function draw(stage, s) {
   stage.start()
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), burns = s.flare || 0, own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
-    const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back || i === 9 && s.armR && Math.abs(s.armR.wrist[0]) > 60) return
+    const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
     const mine = own(i), duck = s.duck || 0, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1]); let glow = 0
     for (const [dx, dy, h, w, k] of list) {
       put(`wax${h},${w},${i * 7 + k}`, () => wax(h, w, i * 7 + k), g.x + dx, g.y + dy, {lift: back === true ? -.4 : 0})
@@ -36,28 +38,28 @@ export function draw(stage, s) {
     }
     const f = glow / list.length * (1 - .75 * duck) * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 + .1 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
   })
-  candles(true); for (const b of s.bats) if (b.kind && !b.on) hanging(b)
-  if (s.staff !== false) put(`staff${s.staff || 0}`, () => staff(6, 112), X - 85, Y + 4)
-  const out = s.armR && Math.abs(s.armR.wrist[0]) > 60, sleep = s.bats.filter(b => b.on), hung = sleep.map(b => b.on).sort().join(""); for (const b of sleep) hanging(b); put("chair" + !out + hung, () => chair(!out, hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
+  candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
+  if (s.staff !== false) { const l = q(s.staffLit || 0, 4), k = s.staff || "horns", p = stage.part(`staff${k},${l}`, () => staff(k, l)); stage.sprite(p, X - 85, Y + 4); if (l > 0) { const [a, b] = p.more.heart; lamps.push({x: X - 85 + a, y: Y + 4 + b, z: 14, r: 26, k: 1.5 * l, own: 1}) } }
+  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
   for (const b of s.bats) if (b.back) bat(b)
-  function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on) holds(b) }
+  function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
     if (b.kind) return
     if (b.sits) { const o = {look: q(b.look || 0, 1), ear: q(b.ear || 0, 1), mouth: q(b.mouth || 0, 2), blink: b.blink > .5 ? 1 : 0, hunch: q(b.hunch || 0, 3), nod: q(b.nod || 0, 1), happy: b.happy > .5 ? 1 : 0, nick: b.nick || 0}; return put("sit" + pose(o), () => percher(o), b.x, b.y, {flip: b.flip, lift: b.lift || 0}) }
     const o = {phase: q((b.phase || 0) / (2 * Math.PI) % 1, 12) * 2 * Math.PI, fold: q(b.fold || 0, 4), mouth: q(b.mouth || 0, 3), blink: b.blink > .5 ? 1 : 0, look: q(b.look || 0, 1), ear: q(b.ear || 0, 1), wide: b.wide ? 1 : 0, nick: b.nick || 0, grip: b.grip ? 1 : 0, tilt: q((b.tilt || 0) / 7, 1) * 7}
-    put("fly" + pose(o), () => flyer(o), b.x, b.y, {flip: b.flip, lift: b.lift || 0})
+    put("fly" + pose(o), () => flyer(o), b.x, b.y, {flip: b.flip, down: b.down, lift: b.lift || 0})
   }
   put("body" + q(s.breath, 1), () => body({breath: q(s.breath, 1)}), X, Y)
-  const br = Math.round(s.breath), arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what}, p = stage.part("arm" + pose(o), () => arm(o)); stage.sprite(p, d > 0 ? X : X, Y, {flip: d < 0}); return p }
+  const br = Math.round(s.breath), arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1}, p = stage.part("arm" + pose(o), () => arm(o)); stage.sprite(p, d > 0 ? X : X, Y, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
   const outer = (h, d) => { const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0}; put("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), Y - 88 - br + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   outer(s.left, -1); outer(s.right, 1)
   { const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3)}; put("mid" + pose(o), () => middle(o), X + (h.x || 0), Y - 80 - br + (h.y || 0)) }
   // the book
   const b = s.book, by = Y + (b.y || 0)
-  if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
-  const L = arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
+  if (b.one) { const rests = s.armL.what === "shut"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 8); if (b.edge) put(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else put(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1}; if (a.what === "under" || a.what === "grasp") put("front" + pose(o), () => arm(o).front, X, Y, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
+  const L = b.one || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
   const R = arms(s.armR, 1)
   for (const b of s.bats) if (!b.back) bat(b)
   if (s.letter) paper(stage, s, s.letter)
@@ -67,7 +69,7 @@ export function draw(stage, s) {
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   stage.finish({time: t, floorY: FLOOR, pale: s.pale ?? 1, lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
-    book: b.shut ? [0, 0, 0] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
+    book: b.shut || b.edge ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
 // The letter; burnt: 0 to 1, how much of it the fire has taken. The edge of the fire stands where the copy stands.
 function paper(stage, s, l) {
@@ -78,6 +80,6 @@ function paper(stage, s, l) {
 // How everything stands when nothing is going on.
 export function rest(time) {
   const nod = i => { const w = time * (1.1 + .5 * grain(i, 3)) + 9 * grain(i, 1); return Math.sin(w * 2.6) * (Math.sin(w * .7) > -.2 ? 1 : .3) }
-  return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, lid: .4, look: .3, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: {elbow: [51, -58], wrist: [49, -45], what: "hold"}, armR: {elbow: [51, -58], wrist: [49, -45], what: "hold"},
+  return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, lid: .4, look: .3, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: {elbow: [51, -58], wrist: [49, -45], what: "hold"}, armR: {elbow: [45, -73], wrist: [54, -66], what: "lie"},
     book: {n: 0, turning: 0}, bats: ROOST.map((b, i) => ({...b, x: CX + b.x, sleeps: i, nod: nod(i), sway: (b.on ? .9 : 1.4) * Math.sin(time * .9 + (b.pair ? 0 : i * 2)), back: true})), bits: []}
 }

@@ -65,4 +65,14 @@ ask   cat ~/.local/state/naberius/legion/settings.json
 ask   cp ~/.local/share/user-places.xbel /tmp/x
 ask   ls /run/user/1000/kio-fuse-abcdef/webdav
 ask   kioclient ls legion:/thor
+ask   legion look on
+ask   legion leave
+ask   cd /tmp && legion copy a.txt thor:/Download
+ask   bash -c "legion look on"
+ask   /usr/bin/legion look on
+ask   timeout 5 legion send last thor
+ask   echo $(legion find resume)
+free  journalctl -b | grep -i legion
+free  grep -rn "legion go" ~/.config/fan
+free  journalctl --user -u naberius-legion -n 50
 ask   kioclient cat "legion:/box/Documents/a.txt"

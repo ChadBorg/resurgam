@@ -116,3 +116,5 @@ ask   cat ~/.local/share/user-places.xbel
 ask   ls /run/user/1000/kio-fuse-abcdef/webdav/127.0.0.1/box
 ask   cat ~/.local/share/recently-used.xbel
 ask   ls legion:/box/Documents
+ask   legion look on
+ask   legion find resume

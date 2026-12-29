@@ -19,6 +19,7 @@ class Away(Exception):
 
 KINDS = {"picture": "jpg png gif bmp heic webp", "video": "mp4 mkv", "sound": "mp3 flac", "text": "txt md log csv", "document": "pdf docx", "archive": "zip 7z", "program": "exe"}
 NOW = time.time()
+ZONE = {"TZ": os.environ["TZ"]} if "TZ" in os.environ else {}
 
 
 def dot(w, h, colour):
@@ -354,7 +355,7 @@ class Tube:
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
         self.slave = slave
-        full = {"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "C.UTF-8", **(env or {})}
+        full = {"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "C.UTF-8", **ZONE, **(env or {})}
         begin = [os.path.realpath(__file__), "--pretend", json.dumps(plan or {})] if real is None else [path]
         full.update({} if real is None else {"NABERIUS_LEGION": real, "NABERIUS_LEGION_ALONE": "1"})
         self.p = subprocess.Popen([sys.executable, "-B", *begin, *args], stdin=slave, stdout=slave, stderr=slave, env=full, start_new_session=True, cwd=top,
@@ -615,6 +616,8 @@ want("lines", T.folded("one two three\nfour\r\n\ta\x1b[1m", 8), ["one two", "thr
 class Known: me = "box"; place = staticmethod(lambda p: "here " + os.path.basename(p))
 want("places as they are typed", [T.place_of(Known, w) for w in ("go", "Thor", "pc", "PC:Downloads", "go:/Downloads/a b.zip", "go:Downloads/", "box:\\Films\\x", "go:/a\\b", "x.zip", "legion go:/x", "C:\\x")],
      ["go:/", "thor:/", "box:/", "box:/Downloads", "go:/Downloads/a b.zip", "go:/Downloads", "box:/Films/x", "go:/a\\b", "here x.zip", "go:/x", "here C:\\x"])
+with contextlib.chdir(top):                     # where something here is called like a device
+    os.mkdir("go"); want("a device is a device, only what is copied can be a folder of that name", (T.place_of(Known, "go"), T.place_of(Known, "go", True), T.meant(Known, "go"), T.meant(Known, "thor"), T.meant(Known, "go:/x")), ("go:/", "go:", ["here go"], ["thor:/"], ["go:/x"])); os.rmdir("go")
 want("a goal without a folder", [T.place_of(Known, w, True) for w in ("thor", "go:", "go:/")], ["thor:", "go:", "go:/"])
 
 # ------------------------------------------------ keys
@@ -746,6 +749,12 @@ def cleared(paper, n):
     if n == 3: paper.rows = [[[" ", 7] for _ in range(paper.w)] for _ in paper.rows]; paper.y = 0
 b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("the window was wiped: nothing is coloured any more", [c[1] for r in b.paper.rows for c in r if c[1] != 7], [])
 
+# ------------------------------------------------ news that come late
+said = []; job = {"id": "j", "name": "x.zip", "from": "go:/x.zip", "to": "box:/", "state": "going", "ended": None}
+app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
+T.App.moved(app, [{**job, "state": "stopped", "ended": 5.}]); want("the stop from before it went on again", (app.jobs["j"]["state"], said), ("going", []))
+T.App.moved(app, [{**job, "state": "stopped", "ended": 6.}]); want("and a new one", (app.jobs["j"]["state"], said), ("stopped", ["Stopped."]))
+
 # ------------------------------------------------ searching as one says it
 TUESDAY = time.mktime((2026, 12, 29, 1, 0, 0, 0, 0, -1))
 def wish(said): w = T.Wish(said, TUESDAY); return w.words, str(w), sorted(w.heads), w.kind, w.least, w.most
@@ -757,10 +766,34 @@ for said, right in {
         "holiday": ("holiday", '"holiday"', [], "", None, None), "Pictures": ("Pictures", '"Pictures"', [], "", None, None), "yesterday": ("yesterday", '"yesterday"', [], "", None, None), "last month": ("last month", '"last month"', [], "", None, None),
         "on the thor": ("on the thor", '"on the thor"', [], "", None, None), "party on the go.mp4": ("party on the go.mp4", '"party on the go.mp4"', [], "", None, None), "the last of us": ("the last of us", '"the last of us"', [], "", None, None),
         '"over 1 GB" today': ("over 1 GB", '"over 1 GB" · today', [], "", None, None), "": ("", "", [], "", None, None)}.items(): want(f"said: {said}", wish(said), right)
-def spans(said): w = T.Wish("x " + said, TUESDAY); return [t and time.strftime("%y-%m-%d %H", time.localtime(t)) for t in (w.since, w.until)]
-for said, *right in (("yesterday", "26-12-28 00", "26-12-29 00"), ("today", "26-12-29 00", "26-12-30 00"), ("since monday", "26-12-28 00", None), ("on tuesday", "26-12-22 00", "26-12-23 00"), ("before yesterday", None, "26-12-28 00"), ("last week", "26-12-21 00", "26-12-28 00"), ("this week", "26-12-28 00", "27-01-04 00"),
-                     ("last month", "26-11-01 00", "26-12-01 00"), ("this year", "26-01-01 00", "27-01-01 00"), ("from 3 days ago", "26-12-26 00", "26-12-27 00"), ("after 3 days ago", "26-12-27 00", None), ("in the last 24 hours", "26-12-28 01", None), ("in december", "26-12-01 00", "27-01-01 00"), ("last december", "25-12-01 00", "26-01-01 00"), ("from july 2025", "25-07-01 00", "25-08-01 00")):
-    want(f"when: {said}", spans(said), right)
+WHEN = (("yesterday", "26-12-28 00", "26-12-29 00"), ("today", "26-12-29 00", "26-12-30 00"), ("since monday", "26-12-28 00", None), ("on tuesday", "26-12-22 00", "26-12-23 00"), ("before yesterday", None, "26-12-28 00"), ("last week", "26-12-21 00", "26-12-28 00"), ("this week", "26-12-28 00", "27-01-04 00"),
+        ("last month", "26-11-01 00", "26-12-01 00"), ("this year", "26-01-01 00", "27-01-01 00"), ("last year", "25-01-01 00", "26-01-01 00"), ("from 3 days ago", "26-12-26 00", "26-12-27 00"), ("after 3 days ago", "26-12-27 00", None), ("in december", "26-12-01 00", "27-01-01 00"), ("last december", "25-12-01 00", "26-01-01 00"),
+        ("from july 2025", "25-07-01 00", "25-08-01 00"), ("last 2 years", "24-12-29 00", None), ("last 3 months", "26-09-29 00", None), ("from a year ago", "25-09-29 00", "26-03-30 00"), ("from a month ago", "26-11-14 00", "26-12-15 00"), ("from two weeks ago", "26-12-12 00", "26-12-19 00"))
+def spans(said, now): w = T.Wish("x " + said, now); return [t and time.strftime("%y-%m-%d %H", time.localtime(t)) for t in (w.since, w.until)]
+at_ = lambda *when: time.mktime((*when, *(0,) * (6 - len(when)), 0, 0, -1))
+real_clock, real_mktime, real_zone = time.localtime, time.mktime, os.environ.get("TZ")
+def old_mktime(t):                              # Windows' own: nothing before 1970
+    if real_mktime(t) < 0: raise OverflowError("mktime argument out of range")
+    return real_mktime(t)
+def old_clock(t=None):
+    if t is not None and t < 0: raise OSError(22, "Invalid argument")
+    return real_clock(t)
+try:
+    for zone in ("UTC", "America/Los_Angeles", "America/New_York", "Asia/Tokyo", "Australia/Lord_Howe"):
+        os.environ["TZ"] = zone; time.tzset(); time.localtime, time.mktime = old_clock, old_mktime
+        for clock_ in ((0, 0, 0), (0, 0, 1), (1, 0, 0), (12, 30, 0), (23, 59, 59)):
+            for said, *right in WHEN: want(f"when: {said}, {clock_} in {zone}", spans(said, at_(2026, 12, 29, *clock_)), right)
+        want(f"hours in {zone}", (spans("in the last 24 hours", at_(2026, 12, 29, 1)), spans("from the last hour", at_(2026, 12, 29, 1))), (["26-12-28 01", None], ["26-12-29 00", None]))
+        want(f"the 29th of February in {zone}", [spans(w, at_(2028, 2, 29, 23)) for w in ("today", "from a year ago", "last month", "last 12 months")], [["28-02-29 00", "28-03-01 00"], ["26-11-29 00", "27-05-30 00"], ["28-01-01 00", "28-02-01 00"], ["27-02-28 00", None]])
+        want(f"a year with such a day in it, in {zone}", spans("from a year ago", at_(2028, 12, 29, 9)), ["27-09-29 00", "28-03-30 00"])
+        for m, d in ((3, 8), (3, 9), (11, 1), (11, 2), (4, 5), (10, 4)): want(f"the clocks change, {m}-{d} in {zone}", [spans(w, at_(2026, m, d, 12))[0] for w in ("today", "yesterday")], [f"26-{m:02}-{d:02} 00", time.strftime("%y-%m-%d 00", real_clock(at_(2026, m, d - 1, 12)))])
+        want(f"long before there were clocks, in {zone}", [spans(w, at_(2026, 12, 29))[0] and T.Wish("x " + w, at_(2026, 12, 29)).since for w in ("last 90 years", "from 9999 months ago", "last 9999 weeks")], [0, 0, 0])
+        for n in (0, 1, 2, 6, 7): want(f"{n} days, around midnight in {zone}", {T.day(at_(2026, 12, 29 - n, *a), at_(2026, 12, 29, *b)) for a in ((0, 0, 0), (23, 59, 59)) for b in ((0, 0, 0), (23, 59, 59))}, {["Today", "Yesterday", "Sunday", 0, 0, 0, "Wednesday", "Dec 22"][n]})
+        want(f"a file from the first hours of 1970 in {zone}", [isinstance(T.when(t), str) and isinstance(T.day(t), str) for t in (0, 1, 3600, 86400, -5, 1e12, None)], [True] * 7)
+finally:
+    time.localtime, time.mktime = real_clock, real_mktime
+    os.environ.pop("TZ") if real_zone is None else os.environ.update(TZ=real_zone)
+    time.tzset()
 w = T.Wish("videos from yesterday over 1 gb", TUESDAY); film = {"name": "a.mp4", "kind": "file", "size": 2 * 10**9, "time": TUESDAY - 7200}
 want("what fits", [w.fits({**film, **other}) for other in ({}, {"size": 5}, {"size": None}, {"time": TUESDAY}, {"time": None}, {"name": "a.txt"}, {"kind": "folder"})], [True] + [False] * 6)
 class Knows:
@@ -981,7 +1014,7 @@ def mouse_():
 
 
 def plain(args, plan=None, env=None, tty=False):
-    r = subprocess.run([sys.executable, "-B", os.path.realpath(__file__), "--pretend", json.dumps(plan or {}), *args], stdin=subprocess.DEVNULL, capture_output=True, env={"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "LANG": "C.UTF-8", **(env or {})}, cwd=top)
+    r = subprocess.run([sys.executable, "-B", os.path.realpath(__file__), "--pretend", json.dumps(plan or {}), *args], stdin=subprocess.DEVNULL, capture_output=True, env={"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "LANG": "C.UTF-8", **ZONE, **(env or {})}, cwd=top)
     return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
 
@@ -999,6 +1032,8 @@ def commands():
     code, out, err = plain(["copy", "x"]); want("half a command", (code, "For example" in out), (1, True))
     code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
     code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))
+    t = Tube(args=["go", "games"], w=100, h=24); want("a folder by its name alone", t.see("Legion Go ► Downloads ► Games", "save-1.dat")); t.send("q"); t.end(); t.close()
+    want("a folder that isn't there", (plain(["thor", "no", "such"])[:2], plain(["thor", "games"], {"state": {"thor": "off"}})[:2]), ((1, 'No folder on the Thor is called "no such".\n'), (1, "Your Thor is off or out of reach.\n")))
     code, out, err = plain(["find", "holiday"]); want("legion find", (code, sorted(l.split("  ")[-1].strip() for l in out.strip().split("\n"))), (0, ["box:/Pictures/Holiday/", "go:/Downloads/Holiday in the mountains 2026.mp4"]))
     want("said as one says it", plain(["find", "videos", "over", "30", "MB", "on", "the", "go"])[1].count(".mp4\n"), 2); want("and nothing that fits", plain(["find", "holiday from july 1999 on the go"])[:2], (1, 'Nothing anywhere fits: "holiday" · July 1999 · on the Legion Go. A name in "..." is taken as it is.\n'))
     want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing anywhere is called "nothing like it".\nYour Thor is off or out of reach.\n'))
@@ -1062,7 +1097,7 @@ def real():
     three_ = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--three", at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={"PATH": os.environ["PATH"], "HOME": top, "XDG_STATE_HOME": top + "/x", "NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere"})
     def do(words): three_.stdin.write(words + "\n"); three_.stdin.flush(); return three_.stdout.readline()
     def run(*args, **env):
-        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/box/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", "NABERIUS_LEGION": f"{at}/box/state", "NABERIUS_LEGION_ALONE": "1", **env})
+        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/box/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", **ZONE, "NABERIUS_LEGION": f"{at}/box/state", "NABERIUS_LEGION_ALONE": "1", **env})
         return r.returncode, r.stdout + r.stderr
     try:
         want("three services", three_.stdout.readline(), "ready\n")
@@ -1072,6 +1107,8 @@ def real():
         code, out = run("copy", "go:/Downloads/from the go.bin", "."); want("real: legion copy to here", (code, "from the go.bin is in Mother Box ► Pictures now." in out), (0, True))
         same = lambda a, b: open(f"{at}/{a}", "rb").read() == open(f"{at}/{b}", "rb").read()
         want("real: whole", same("go/home/Downloads/from the go.bin", "box/home/Pictures/from the go.bin"))
+        code, out = run("find", "documents from the last hour on the go"); want("real: found by kind, time and device, without a name", (code, "go:/Downloads/words of the go.txt" in out, ".bin" in out, "box:" in out), (0, True, False, False))
+        code, out = run("find", "over 200 mb"); want("real: and by size", (code, [l.rpartition("  ")[2] for l in out.strip().split("\n")]), (0, ["thor:/big film.mkv"]))
         code, out = run("copy", "Downloads/nothing.txt", "go"); want("real: what isn't there", (code, out.count("\n")), (1, 1))
         t = Tube(args=["go:/Downloads"], w=110, h=34, real=f"{at}/box/state"); want("real: the window", t.see("from the go.bin", "Legion Go ► Downloads")); want("and how long the echo took", t.send("esc") or t.see("answers in")); t.send("esc"); t.see("from the go.bin")
         t.send("/", "words", "esc", "/", "words of", "enter"); t.see("1 hit"); t.pump(.2); t.send("enter"); want("real: a text from the Go", t.see("Written on the go, naïve and Größe.")); t.send("esc", "esc", "tab", "3"); want("real: the Thor on the other side", t.see("big film.mkv")); t.send("/", "from", "enter"); want("real: the search", t.see("1 hit", "from the thor.bin")); t.send("esc", "home", "enter"); t.see("Thor ► Downloads"); t.send("c")

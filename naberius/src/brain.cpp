@@ -228,7 +228,7 @@ static QString withoutOwnDeletes(const QString &cmd) {
 // While he mends something he has a free hand: look, edit, run and test. These
 // few still ask, because they can't be taken back or they leave this computer.
 bool Brain::weighty(const QString &tool, const QJsonObject &input) {
-    static const QRegularExpression own(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|config/gh\b|/shadow|Login Data|cookies|libexec/naberius|bin/nab|org\.resurgam\.Naberius|naberius/legion|user-places|recently-used|kio-fuse|\blegion:)", QRegularExpression::CaseInsensitiveOption);     // private things, his own rules, and the way into the other devices
+    static const QRegularExpression own(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|config/gh\b|/shadow|Login Data|cookies|libexec/naberius|bin/nab|org\.resurgam\.Naberius|naberius/legion|user-places|recently-used|kio-fuse|\blegion:|bin/legion\b|(?:^|[;&|(`{\n]\s*|-c\s*['"]\s*|\b(?:sudo|env|exec|nohup|time|xargs|command|timeout\s+\S+)\s+)legion(?:\s|$))", QRegularExpression::CaseInsensitiveOption);     // private things, his own rules, and the way into the other devices
     if (tool == "WebFetch" || tool == "WebSearch" || tool == "Glob" || tool == "Grep") return false;
     if (tool == "Edit" || tool == "Write" || tool == "Read") {
         const QFileInfo f(input["file_path"].toString()); const QString folder = QFileInfo(f.absolutePath()).canonicalFilePath(), full = f.exists() ? f.canonicalFilePath() : (folder.isEmpty() ? f.absolutePath() : folder) + "/" + f.fileName();

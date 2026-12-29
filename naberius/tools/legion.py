@@ -17,8 +17,10 @@
     legion look on|off              whether your other devices may look into this one
     legion sight go|thor|box        shows that device's screen here. "stop" closes it. on|off: whether this one's screen may be seen
 
+    legion                          the window into the other devices, on the PC and the Go. Also: legion thor  ·
+                                    look  ·  find <words>  ·  copy <from> <to>  ·  open  ·  log      (legion/look.py)
+
     On the PC as well:  legion setup box [--folder F] [--mac M]  ·  pair  ·  unpair go|thor|app|phone
-                        legion look  ·  copy <from> <to>  ·  log      into the other devices (legion/look.py)
 
 Only the PC listens, on its Tailscale address and for itself. Every request is signed with the device's own key.
 Runs on Linux, in Termux and on Windows, with nothing but Python 3.9.
@@ -566,6 +568,7 @@ RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "
         "asi", "ocx", "drv", "pyd", "pth", "msu", "sct", "wsc", "ps1xml", "mof"}
 PLANTS = RUNS - {"iso", "img", "vhd", "vhdx"}           # a program could be tricked into running these when they lie beside it. Pictures of disks only lie there
 PROFILES = ("windowspowershell", "powershell")          # in Documents. What lies in them runs with every PowerShell
+JUNK = {"desktop.ini", "thumbs.db", ".ds_store", ".directory", ".nomedia", ".thumbnails"}         # nobody misses these when they stay behind
 TRAPS = ("desktop.ini", "autorun.inf", "folder.htt", "*.lnk", "*.url", "*.scf", "*.library-ms", "*.search-ms", "*.searchconnector-ms", "*.settingcontent-ms")
 _FILES, _TRAPS = (re.compile("|".join(map(fnmatch.translate, p))) for p in (SECRET_FILES, TRAPS))
 _NOT_NT = re.compile(r'[<>:"|?*\\\x00-\x1f]|[. ]$|(?i:^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$))')
@@ -769,8 +772,8 @@ class Eyes:
             raise No(400, "place", "That isn't a place I know.") from None
 
     def seen(self, real, parts):
-        """What of a folder may be seen: (name, whether it is a folder, the entry of the disk)."""
-        disk, out, odd = bool(parts and parts[0][:1] == "+" and parts[0][1:] in self.disks()), [], 0
+        """What of a folder may be seen: (name, whether it is a folder, the entry of the disk). How many have names nobody can write, and how many are private."""
+        private, disk, out, odd = 0, bool(parts and parts[0][:1] == "+" and parts[0][1:] in self.disks()), [], 0
         names = parts[1:] if disk else parts
         with os.scandir(real) as all_:
             for e in all_:
@@ -781,9 +784,11 @@ class Eyes:
                     if WINDOWS:
                         s = e.stat(follow_symlinks=False)
                         if s.st_file_attributes & 6:                                            # hidden, system
+                            private += e.name.casefold() not in JUNK
                             continue
                         link = link or s.st_reparse_tag == 0xA0000003                           # a junction
                     if len(names) < 2 and not self.fits([*names, e.name], disk, folder) or secret(e.name, folder):
+                        private += e.name.casefold() not in JUNK
                         continue
                     if link or os.path.join(real, e.name) == self.at:
                         self.real([*parts, e.name])
@@ -796,7 +801,7 @@ class Eyes:
                 out.append((e.name, folder, e))
                 if len(out) >= self.FULL:       # nobody reads that many, and this device has a game to run
                     break
-        return out, odd
+        return out, odd, private
 
     @staticmethod
     def entry(name, folder, e):
@@ -823,7 +828,7 @@ class Eyes:
         with self.lock:                         # the next page is of the same list
             kept = self.pages.get(key) if first else None
         if not kept or now - kept[0] > 60:
-            all_, odd = self.seen(real, parts)
+            all_, *odd = self.seen(real, parts)
             size = lambda t: self.entry(*t).get("size", 0)
             by = {"time": lambda t: self.entry(*t).get("time", 0), "size": size, "kind": lambda t: (kind_of(t[0]), ending(t[0]))}.get(sort)
             all_.sort(key=lambda t: (sort_key(t[0]), t[0]), reverse=down and not by)
@@ -837,7 +842,7 @@ class Eyes:
                     for old in sorted(self.pages, key=lambda k: self.pages[k][0])[:-4]:
                         del self.pages[old]
         top = not parts
-        return {"at": a["at"], "name": shows(self.called(parts)), "up": "" if top else self.over(parts), "free": room(real), "total": len(kept[1]), "first": first, "odd": kept[2],
+        return {"at": a["at"], "name": shows(self.called(parts)), "up": "" if top else self.over(parts), "free": room(real), "total": len(kept[1]), "first": first, "odd": kept[2][0], "private": kept[2][1],
                 "items": [self.entry(*t) for t in kept[1][first:first + most]], "disks": self.shelf() if top and not first else [], "quick": self.quick() if top and not first else []}
 
     def over(self, parts):
@@ -996,7 +1001,7 @@ class Eyes:
             real, parts = todo.popleft()
             at = f"{self.head}:/" + "/".join(parts)
             try:
-                all_, _ = self.seen(real, parts)
+                all_, *_ = self.seen(real, parts)
             except OSError:
                 continue
             for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
@@ -1858,7 +1863,7 @@ class Porter:
                     out.append((join(at, i["name"]), path, -1 if folder else i["size"], i.get("time") or 0))
                     if folder:
                         todo.append((join(at, i["name"]), path))
-                first += len(r["items"]); left += r["odd"] if first >= r["total"] else 0
+                first += len(r["items"]); left += r["odd"] + r.get("private", 0) if first >= r["total"] else 0           # what stays is told, never swallowed
                 if halt.is_set():
                     raise Away("stopped")
                 if len(out) > 50000 or below.count(os.sep) > 60:
@@ -4970,7 +4975,8 @@ def do_look(at, me, on):
         with contextlib.suppress(Away, No):
             me.ask("GET", "/heads", patience=2)
     here = cap(YOUR.get(me.head, "this device").replace("your", "this"))
-    print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works.")
+    word = "legion" if me.head == "box" or shutil.which("legion") else f'python3 -I "{os.path.abspath(__file__)}"'
+    print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works. To open it again: {word} look on")
     return 0
 
 
@@ -5001,15 +5007,20 @@ def flag(args, name, value=False):
     return (args.pop(n) if n < len(args) else "") if value else True
 
 
+def window():
+    """look.py, the window in the terminal: beside this file on the PC, elsewhere in the repo and on the Go."""
+    return next((p for p in (os.path.join(HERE, *way, "look.py") for way in ((), ("..", "legion"), ("..", "..", "share", "naberius", "legion"))) if os.path.exists(p)), None)
+
+
 def main(args):
     for stream in (sys.stdout, sys.stderr):
         if stream:
             stream.reconfigure(errors="replace", line_buffering=True)
     by = "owner" if flag(args, "--by", True) in ("", "owner") else "claude"
     at, what, args = home(), args[0] if args else "", args[1:]
-    if what in ("", "help", "-h", "--help"):
-        print(__doc__.strip()); return 0 if what else 1
     settings = read(os.path.join(at, "settings.json"), {})
+    if what in ("help", "-h", "--help") or not what and not (settings.get("head") and sys.stdin and sys.stdin.isatty() and window()):
+        print(__doc__.strip()); return 0 if what else 1
     if what == "setup" and args[:1] == ["box"]:
         os.makedirs(at, mode=0o700, exist_ok=True)
         mac = flag(args, "--mac", True) or settings.get("mac", "")
@@ -5050,15 +5061,14 @@ def main(args):
         return do_look(at, me, words == "on")
     if what == "sight" and sight:
         return sight.command(me_(), at, me, words)
-    if what in ("look", "copy", "log", "ledger"):
+    if what in ("", "look", "copy", "log", "ledger", "find", "open") or re.fullmatch(r"(?i)(go|thor|pc|box)(:.*)?", what):
         Look(me)                                # says no to Claude, before anything else happens
-        window = next((p for p in (os.path.join(HERE, "look.py"), os.path.join(HERE, "..", "legion", "look.py")) if os.path.exists(p)), None)
-        if not window:
+        if not window():
             print("This device has no window for that. Your PC has: open a terminal there and type legion look."); return 1
         import importlib.util
         sys.modules.setdefault("legion", sys.modules[__name__])
-        made = importlib.util.spec_from_file_location("legion_look", window); see = importlib.util.module_from_spec(made); made.loader.exec_module(see)
-        return see.main([what] + args)
+        made = importlib.util.spec_from_file_location("legion_look", window()); see = importlib.util.module_from_spec(made); made.loader.exec_module(see)
+        return see.main([what] * bool(what) + args)
     if what == "do":
         return do_do(me, words, by)
     if what == "status":

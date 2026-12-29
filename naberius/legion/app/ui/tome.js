@@ -1,0 +1,93 @@
+// The spell book in ONE hand. Open it stands like a V, its spine deep in his palm, and the red light comes out of it; shut it shows the long side of its
+// pages: cracked like old bone, with signs of their own cut across all of them. They only join up when it's shut, and then they can burn.
+import {MAT as M, Sheet, grain, soft, cloud} from "./paint.js"
+import {page, PW, PH} from "./book.js"
+const T = 6.4, DEEP = 19                                       // how thick one half is, and how far the book reaches back towards him
+// 0,0 is the back of the book in his hand. wide: 1 stands open to read, 0 is shut. turning: a leaf on its way from one half to the other
+export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
+  const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
+  const P = (d, u, v, up = 0) => { const a = phi(d), r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * (hump + up) * .8), -Math.cos(a) * r - (1 - v) * DEEP * (.55 + .45 * wide) - Math.sin(a) * (hump + up)] }
+  const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper
+    const a = page(m), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
+      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4, px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x + s.ox), Y = Math.floor(y + s.oy), k = X + Y * s.w, e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
+      let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
+    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
+  }
+  s.group(() => {
+    for (const d of [-1, 1]) {
+      const a = phi(d), nx = d * Math.cos(a), ny = Math.sin(a), e = [d * Math.sin(a) * R, -Math.cos(a) * R], q = (x, y, k) => [x + nx * k, y + ny * k]
+      s.poly([q(0, 0, T), q(...e, T), q(...e, T + 3), q(d * .5, 1, T + 3.4)], M.tome, {flat: true, lift: 1}); s.line([q(0, 1, T + 3), q(...e, T + 3)], 1, M.tome, {lift: -1.4})                    // the cover, edge on
+      for (let j = 0; j <= 60; j++) for (let k = 0; k <= 14; k++) { const u = j / 60, c = k / 14, [x, y] = P(d, u, 1), w = Math.floor(c * 5.99); s.dot(x * (1 - c) + (e[0] * u + nx * T) * c, y * (1 - c) + (e[1] * u + ny * T) * c, M.page, (w % 2 ? -1.8 : 1.2) + (grain(j >> 3, w + d * 9) > .8 ? -2 : 0)) }          // the heads of all the pages, layer on layer
+      s.poly([q(e[0] - d * Math.sin(a) * 5, e[1] + Math.cos(a) * 5, T - .4), q(...e, T - .4), q(...e, T + 3.4), q(e[0] - d * Math.sin(a) * 7, e[1] + Math.cos(a) * 7, T + 3.4)], M.gold, {flat: true, lift: -1})          // worn metal at the corners
+    }
+    s.poly([[-T - 2, 1], [-3, T + 2], [3, T + 2], [T + 2, 1], [2, 3], [-2, 3]], M.tome, {flat: true, lift: .4})                                               // its back
+  })
+  if (wide > .12) for (const d of [-1, 1]) lay(d, d > 0 ? 2 * n : 2 * n + 1, (u, v) => P(d, u, v))
+  // Paper and covers catch the light of the writing where they end; that's what makes them leaves and not a hole
+  if (wide > .12) for (const d of [-1, 1]) { s.line([.12, .4, .7, 1].map(u => P(d, u, 0)), 1, M.sheet, {lift: -4.2}); s.line([0, .5, 1].map(v => P(d, 1, v)), 1, M.sheet, {lift: -4}) }
+  if (turning > 0 && turning < 1) {                             // one leaf on its way: his claw has it by the corner, so the rest hangs back
+    const b = -phi(-1) + (phi(1) + phi(-1)) * (1 - turning), late = 1.25 * Math.sin(Math.min(1, turning * 1.35) * Math.PI), bend = [[0, 0]]; for (let i = 0; i < 24; i++) { const c = b + late * (i / 24), [x, y] = bend[i]; bend.push([x + Math.sin(c) * R * .97 / 24, y - Math.cos(c) * R * .97 / 24]) }
+    const f = (u, v) => { const k = Math.min(23.999, u * 24), i = Math.floor(k), w = k - i, [x, y] = bend[i], [X, Y] = bend[i + 1]; return [x + (X - x) * w, y + (Y - y) * w - (1 - v) * DEEP - 3] }
+    s.group(() => lay(turning < .5 ? 1 : -1, 2 * n + 2, f, 1.4), M.dark, -1); s.line([0, .3, .6, 1].map(v => f(1, v)), 1, M.sheet, {lift: -.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 1)), 1, M.sheet, {lift: -1.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 0)), 1, M.sheet, {lift: -2}); s.more = {corner: f(1, .4)}
+  }
+  return s
+}
+// Shut, the long side of its pages to us. 0,0 is the middle of its lower end. k: how many of the six signs burn (3.4: the fourth is catching). hot: 0 asleep, 1 burns, 2 flares
+export const SIGNS = 5
+const CUT = [`
+#....#....#
+.#..###..#.
+..##.#.##..
+.....#.....
+..##.#.##..
+.#..###..#.
+#....#....#`, `
+.....#.....
+....#.#....
+...#...#...
+..#..#..#..
+.#..###..#.
+#....#....#
+###########`, `
+....###....
+..##...##..
+.#...#...#.
+#...###...#
+.#...#...#.
+..##...##..
+....###....`, `
+#.........#
+##.......##
+.##..#..##.
+..#######..
+.....#.....
+...#####...
+.....#.....`, `
+#....#....#
+#....#....#
+.#...#...#.
+..#######..
+.....#.....
+...##.##...
+...#####...`].map(t => t.trim().split("\n"))
+// lies: on its side in his lap, the leaves along it. The same book, turned: what was below is on the left now
+export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
+  const s = new Sheet(80, 84, 40, 70), H = 55, half = 8, B = half + 5, dx = y => Math.round(lean * -y / H), at = (x, y, m, l, nx = 0) => (lies ? s.put(-y - 28 + s.ox, x - B + s.oy, m, 0, nx, l) : s.put(x + dx(y) + s.ox, y + s.oy, m, nx, 0, l))
+  if (lies) s.group(() => {                                    // the upper cover, going back towards him, and the clasp that hangs over
+    for (let j = 1; j <= 11; j++) for (let x = -27 + (j >> 2); x < 27 - (j >> 2); x++) { const e = Math.min(x + 27 - (j >> 2), 26 - (j >> 2) - x), r = Math.hypot(x / 2.5, (j - 6) * 1.05); s.put(x + s.ox, s.oy - 2 * B - j, e < 5 && (j < 4 || j > 8) ? M.gold : Math.abs(r - 4.2) < .55 ? M.gold : M.tome, 0, -.6, e < 5 && (j < 4 || j > 8) ? -1.4 : Math.abs(r - 4.2) < .55 ? -2.6 : (grain(x >> 1, j) > .8 ? -.8 : .4)) } })
+  if (lies) for (let x = -25; x < 26; x++) for (let j = 0; j < (Math.abs(x) < 22 ? 3 : 2); j++) s.put(x + s.ox, s.oy + j, M.dark, 0, 0, 0)          // it lies heavy: its shadow on the cloth
+  // each leaf, or a few baked together, is as long as it is: broken off, sunk in, standing out. Breaks run across several of them
+  const leaf = x => 1 + Math.floor(grain(x + 40, 2) * 3), high = (x, y) => { const seg = Math.floor((y + 60 + 9 * grain(x, 4)) / (6 + 11 * grain(x, 9))), g = grain(x * 7 + seg, seg + 3); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
+  const crack = (x, y) => [[-6, .5], [-17, -.6], [-27, .45], [-38, -.5], [-48, .6]].some(([c, a]) => Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .7)
+  s.group(() => {
+    for (let y = -H; y < 0; y++) for (let x = -half - 5; x < half + 5; x++) {
+      const c = Math.abs(x + .5) > half, a = Math.abs(x + .5) - half
+      if (c) at(x, y, M.tome, a > 4 ? 2 : a < 1 ? -2.4 : a < 2 ? -1 : .4 + (grain(x, y >> 1) > .82 ? -1.2 : 0), Math.sign(x) * .4)
+      else { const top = -H + 2 + Math.round(3.4 * grain(x >> 1, 3)), low = -3 - Math.round(2.6 * grain(x >> 1, 8)); if (y < top || y > low) { at(x, y, M.dark, 0); continue } const h = high(x, y), edgeUp = high(x, y - 1) !== h; if (h === -3) at(x, y, M.dark, 0); else at(x, y, M.wood, -.6 + h * .9 + (x & 1 ? .7 : -.7) + (edgeUp ? 1 : 0) - (a > -1 ? 1.4 : 0)) } }
+    for (const y of [-H, -7]) for (const d of [-1, 1]) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (i + (y < -9 ? j : 6 - j) < 8) at(d > 0 ? half + i : -half - 1 - i, y + j, M.gold, i === 4 ? .8 : -1)
+  })
+  const on = i => hot > .1 && i < k
+  for (let y = -H + 4; y < -3; y++) for (let x = -half; x < half; x++) if (crack(x, y)) { const i = (-y - 8) / 10, fire = hot > .1 && i < k - .4; at(x, y, fire ? M.ember : grain(x, y) > .8 ? M.eye : M.dark, fire ? -1.6 + hot + (flick && grain(x + flick, y) > .5 ? -1 : 0) : -2) }
+  for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
+  s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
+}
