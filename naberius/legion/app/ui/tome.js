@@ -4,7 +4,8 @@ import {MAT as M, Sheet, grain, soft, cloud} from "./paint.js"
 import {page, PW, PH} from "./book.js"
 const T = 6.4, DEEP = 19                                       // how thick one half is, and how far the book reaches back towards him
 // 0,0 is the back of the book in his hand. wide: 1 stands open to read, 0 is shut. turning: a leaf on its way from one half to the other
-export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
+// own: a leaf that somebody else has lifted, 24 angles from the spine to its edge. part: 1 the book without it, 2 only the leaf, so that a snout fits between them
+export function vee({n = 0, wide = 1, turning = 0, lean = 0, own = null, part = 0} = {}) {
   const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
   const P = (d, u, v, up = 0) => { const a = phi(d), r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * (hump + up) * .8), -Math.cos(a) * r - (1 - v) * DEEP * (.55 + .45 * wide) - Math.sin(a) * (hump + up)] }
   const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper
@@ -13,7 +14,7 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
       let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
     for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
   }
-  s.group(() => {
+  if (part < 2) s.group(() => {
     for (const d of [-1, 1]) {
       const a = phi(d), nx = d * Math.cos(a), ny = Math.sin(a), e = [d * Math.sin(a) * R, -Math.cos(a) * R], q = (x, y, k) => [x + nx * k, y + ny * k]
       s.poly([q(0, 0, T), q(...e, T), q(...e, T + 3), q(d * .5, 1, T + 3.4)], M.tome, {flat: true, lift: 1}); s.line([q(0, 1, T + 3), q(...e, T + 3)], 1, M.tome, {lift: -1.4})                    // the cover, edge on
@@ -22,12 +23,12 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
     }
     s.poly([[-T - 2, 1], [-3, T + 2], [3, T + 2], [T + 2, 1], [2, 3], [-2, 3]], M.tome, {flat: true, lift: .4})                                               // its back
   })
-  if (wide > .12) for (const d of [-1, 1]) lay(d, d > 0 ? 2 * n + (turning > 0 ? 2 : 0) : 2 * n + 1, (u, v) => P(d, u, v))          // under a leaf that's lifted lies the next one already
+  if (part < 2 && wide > .12) for (const d of [-1, 1]) lay(d, d > 0 ? 2 * n + (turning > 0 || part ? 2 : 0) : 2 * n + 1, (u, v) => P(d, u, v))          // under a leaf that's lifted lies the next one already
   // Paper and covers catch the light of the writing where they end; that's what makes them leaves and not a hole
-  if (wide > .12) for (const d of [-1, 1]) { s.line([.12, .4, .7, 1].map(u => P(d, u, 0)), 1, M.sheet, {lift: -4.2}); s.line([0, .5, 1].map(v => P(d, 1, v)), 1, M.sheet, {lift: -4}) }
-  if (turning > 0 && turning < 1) {                             // one leaf on its way: his claw has it by the corner, so the rest hangs back
-    const b = -phi(-1) + (phi(1) + phi(-1)) * (1 - turning), late = 1.25 * Math.sin(Math.min(1, turning * 1.35) * Math.PI), bend = [[0, 0]]; for (let i = 0; i < 24; i++) { const c = b + late * (i / 24), [x, y] = bend[i]; bend.push([x + Math.sin(c) * R * .97 / 24, y - Math.cos(c) * R * .97 / 24]) }
-    const f = (u, v) => { const k = Math.min(23.999, u * 24), i = Math.floor(k), w = k - i, [x, y] = bend[i], [X, Y] = bend[i + 1]; return [x + (X - x) * w, y + (Y - y) * w - (1 - v) * DEEP - 3.4 * Math.sin(turning * Math.PI)] }
+  if (part < 2 && wide > .12) for (const d of [-1, 1]) { s.line([.12, .4, .7, 1].map(u => P(d, u, 0)), 1, M.sheet, {lift: -4.2}); s.line([0, .5, 1].map(v => P(d, 1, v)), 1, M.sheet, {lift: -4}) }
+  if (part !== 1 && (own || turning > 0 && turning < 1)) {                             // one leaf on its way: his claw has it by the corner, so the rest hangs back
+    const b = -phi(-1) + (phi(1) + phi(-1)) * (1 - turning), late = 1.25 * Math.sin(Math.min(1, turning * 1.35) * Math.PI), bend = [[0, 0]]; for (let i = 0; i < 24; i++) { const c = own ? own[i] : b + late * (i / 24), [x, y] = bend[i]; bend.push([x + Math.sin(c) * R * .97 / 24, y - Math.cos(c) * R * .97 / 24]) }
+    const f = (u, v) => { const k = Math.min(23.999, u * 24), i = Math.floor(k), w = k - i, [x, y] = bend[i], [X, Y] = bend[i + 1]; return [x + (X - x) * w, y + (Y - y) * w - (1 - v) * DEEP - (own ? 4 : 3.4 * Math.sin(turning * Math.PI))] }
     s.group(() => lay(turning < .5 ? 1 : -1, turning < .5 ? 2 * n : 2 * n + 3, f, 1.4), M.dark, -1); s.line([0, .3, .6, 1].map(v => f(1, v)), 1, M.sheet, {lift: -.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 1)), 1, M.sheet, {lift: -1.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 0)), 1, M.sheet, {lift: -2}); s.more = {corner: f(1, .4)}
   }
   return s

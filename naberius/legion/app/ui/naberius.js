@@ -54,9 +54,9 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
 }
 
 // An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K} = {}) {
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false} = {}) {          // bare: only the head, its neck is a drawing of its own (necks.js)
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
-  s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
+  if (!bare) s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
     s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
     for (const [q, l] of [[[[4, 4], [14, 2], [18, 6], [16, 14], [13, 9], [10, 16], [8, 9], [5, 13]], .9], [[[9, 13], [17, 11], [18, 20], [15, 17], [12, 21]], .5]]) s.poly(q, M.muzzle, {flat: true, lift: l})
   })
