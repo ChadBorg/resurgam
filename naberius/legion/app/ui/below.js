@@ -20,7 +20,7 @@ export class Cave {
     let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     let fresh = true; try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
     const l = this.life = new Life(seed, {born: busy || !fresh}); l.onSound = n => this.sound(n); l.onFeel = n => Shell.feel?.(n); this.wire()
-    if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants()
+    if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
   wire() {
@@ -42,26 +42,27 @@ export class Cave {
   wakes() { this.active = Shell.clock(); if (this.life?.asleep) { const l = this.life; this.act(() => E.wakes(l)) } }
   sleeps() { const l = this.life; this.act(() => E.sleeps(l)) }
   // ---- what the shell tells
-  copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: was?.told && over(was) === over(j)}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants() }
+  copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants() }
   told(w) { if (!w) return; this.active = Shell.clock(); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
-  wants() { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; yield* me.errand() }) }
+  wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; yield* me.errand(midway) }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
   sum(ids) {                                                 // how far they are together, 0 to 1. null: nothing of it moves any more
     const all = ids.map(id => this.jobs.get(id)).filter(Boolean); if (!all.length || all.every(j => over(j) && j.state !== "done")) return null; const known = all.every(j => j.size > 0), whole = known ? all.reduce((n, j) => n + j.size, 0) : all.length
     return all.reduce((n, j) => n + (j.state === "done" ? 1 : clamp(j.part || 0, 0, .999)) * (known ? j.size : 1), 0) / whole
   }
-  *errand() {
-    const l = this.life; let b = null, home = null; const fell = this.fell && Shell.clock() - this.fell.when < 2500 ? this.fell : null; this.fell = null
-    if (fell) { b = E.stranger(l, fell); l.run(E.circles(l, b), "circles") } else b = l.pick(l.flock.filter(o => o.mode === "hang" && Math.abs(o.r.x) < 115)) || l.flock.find(o => o.mode === "hang")
-    if (!l.s.book.edge) { yield* E.shuts(l); yield* E.lays(l) }
+  *errand(midway) {
+    const l = this.life; let b = null; const pick = () => l.pick(l.flock.filter(o => o.mode === "hang" && Math.abs(o.r.x) < 115)) || l.flock.find(o => o.mode === "hang"), fell = this.fell && Shell.clock() - this.fell.when < 2500 ? this.fell : null; this.fell = null
+    if (fell) { b = E.stranger(l, fell); l.run(E.circles(l, b), "circles") } else b = pick()
+    if (midway) { const {from, ids} = this.next(); E.midway(l, ids.length, from, Math.min(.98, this.sum(ids) || 0)); yield* E.burns(l, from, () => this.sum(ids)); yield* E.cools(l) }
+    else if (!l.s.book.edge) { yield* E.shuts(l); yield* E.lays(l) }
     for (let first = true; ; first = false) {
-      const {from, ids} = this.next(); if (!ids.length) break; if (home) yield* l.until(home)
+      const {from, ids} = this.next(); if (!ids.length) break; if (!l.flock.includes(b)) b = pick()          // the one that fell in here is back up again
       yield* E.comes(l, b, fell && first); yield* E.tells(l, b); yield* E.leaves(l, b); l.busy.armR = true
       for (let i = 0; i < 20 || this.sum(ids) === 0; i++) yield 1          // it's away until something has really begun
-      yield* E.brings(l, b, ids.length, from, Math.min(.9, this.sum(ids) || 0)); home = l.run(E.returns(l, b)); yield 3; yield* E.burns(l, from, () => this.sum(ids)); yield* E.cools(l)
+      yield* E.brings(l, b, ids.length, from, Math.min(.9, this.sum(ids) || 0)); yield* E.returns(l, b); yield 4; yield* E.burns(l, from, () => this.sum(ids)); yield* E.cools(l)
     }
-    this.asked = false; yield* E.opens(l); if (home) yield* l.until(home); yield* E.resumes(l); if ([...this.jobs.values()].some(j => !j.told)) this.wants()
+    this.asked = false; yield* E.opens(l); yield* E.resumes(l); if ([...this.jobs.values()].some(j => !j.told)) this.wants()
   }
   // ---- being touched
   touch(e) {

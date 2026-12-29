@@ -75,6 +75,17 @@ export function yoke({breath: b = 0} = {}) {
   return s
 }
 
+// Standing: what's below the belt. The coat falls to his ankles and is open in front; 0,0 is the ground. half: he's only just coming up, his knees are still bent
+export function stands({half = 0} = {}) {
+  const s = new Sheet(110, 92, 55, 84), h = half * 9, leg = (x, y, toes) => s.group(() => { s.line([[x, -34], [x + 1, y - 8], [x, y - 3]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}); for (const [a, b] of toes) { s.line([[x, y - 5], [x + a * .6, y - 3], [x + a, y + b - 2]], [3.4, 2.8, 2], M.claw); s.line([[x + a, y + b - 2], [x + a * 1.25, y + b + 1]], [2.2, 1], M.nose, {lift: 1.8}) } })
+  leg(-14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); leg(17, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
+  s.group(() => { s.poly([[-16, -78 + h], [16, -78 + h], [17, -44], [14, -27], [6, -22], [1, -40], [-4, -22], [-13, -25], [-17, -44]], M.pelt, {flat: true}); s.poly([[-13, -70 + h], [-3, -72 + h], [-3, -48], [-8, -36], [-14, -46]], M.pelt, {flat: true, lift: 1.7}); s.poly([[5, -70 + h], [14, -70 + h], [15, -46], [10, -38], [4, -50]], M.pelt, {flat: true, lift: 0}); s.line([[1, -74 + h], [1, -40]], 1.4, M.pelt, {lift: -5}) }, M.dark, 0)
+  for (const d of [-1, 1]) s.group(() => { const g = d < 0 ? flip : p => p, out = 38 + h * .6; s.poly(g([[9, -82 + h], [27, -82 + h], [33, -58], [out, -30], [out + 3, -10], ...ragged([out + 3, -10], [15, -8], 6, 4.6, .4, 4 + d), [15, -8], [14, -30], [12, -54]]), M.coat, {puff: 8, bump: (x, y) => 1.6 * Math.sin((x * d + (y + 60) * -.16) * .6) * Math.min(1, Math.max(0, (y + 74) / 26))})
+    s.line(g([[9, -80 + h], [12, -54], [14, -30], [15, -9]]), 1.5, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)}); s.line(g(ragged([out + 2, -12], [16, -10.6], 6, 0)), 1, M.gold, {lift: -.5}); fold(s, g([[24, -76]])[0], g([[30, -52]])[0], 1); fold(s, g([[20, -70]])[0], g([[24, -34]])[0], .9)
+    for (const p of [[[out - 5, -16], [out - 5, -25], [out - 8, -29], [out - 8, -38]], [[out - 11, -15], [out - 11, -21]]]) s.line(g(p), 1, M.gold, {lift: -.3}) })
+  return s
+}
+
 // The lap. We look a little down on him: of each thigh one sees the upper side running back under the coat, then the edge of the knee, then its front. Between them the red cloth lies in a hollow,
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
 // sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him

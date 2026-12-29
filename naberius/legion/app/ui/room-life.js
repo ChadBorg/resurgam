@@ -85,7 +85,9 @@ export class Life extends Play {
   *line() { const h = this.s.mid; h.look = -1; yield this.between(12, 20); h.look = 0; yield this.between(9, 16); h.look = 1; yield this.between(10, 18); if (this.rand() < .3) { h.lid = 1; yield 3; h.lid = .4 } }
   // Turning a page: his hand comes up from the chair, takes the leaf by its corner, carries it to the middle and lets go. It falls by itself, and its tip comes last
   *leaf() {
-    const a = this.s.armR, b = this.s.book; if (this.busy.armR || b.none || b.edge || b.tip != null || a.what !== "lie") return
+    const a = this.s.armR, b = this.s.book; if (this.busy.armR || b.none || b.edge || b.tip != null || a.what !== "lie") return; this.busy.leaf = true; try { yield* this.turnsLeaf(a, b) } finally { this.busy.leaf = false }          // who wants the book meanwhile waits until the leaf has fallen
+  }
+  *turnsLeaf(a, b) {
     // the elbow first, then the forearm swings, the hand comes last and opens on the way
     for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], [[61, -58], [52, -53], "lie", 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]]) { set(a, e, w, what, {wide: wide || 0}); yield P(n) }
     for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 4], [.3, [58, -54], [31, -65], 2], [.5, [58, -55], [22, -73], 2]]) { b.turning = t; set(a, e, w, "pinch"); yield n }

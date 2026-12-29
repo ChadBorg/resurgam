@@ -149,7 +149,7 @@ void main(){
       float lean = (fbm(vec2(time * 1.7, 3.)) - .5) * 1.1 * u.y * u.y, body = 1. - abs(u.x - lean) / (1.06 * pow(max(0., 1.04 - u.y), .56) + .03), foot = smoothstep(-.16, .04, u.y);
       float v = body * 1.15 * foot + (a - .52) * 1.5 * (.25 + u.y) + (c2 - .5) * .55 - u.y * .34;
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
-      if (layer == 3 && (m == 45 || m == 7 || m == 17)) v -= .55;                                     // and his fingers stand before it
+      if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
   o = vec4(col * (1. - gone), 1);
 }`
