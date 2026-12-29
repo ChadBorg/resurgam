@@ -172,6 +172,89 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return papers;
     }
 
+    /** A made screen: 60 pictures a second, a number each. */
+    static final class Screen implements Scene {
+        volatile String by = "", codec = "";
+        volatile int most, rate, pictures, keys;
+        volatile boolean on, held, slow, ended;
+        final List<String> did = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile Hears who;
+
+        @Override public void ask(String by, Hears who) {
+            this.by = by;
+            this.who = who;
+        }
+
+        @Override public void go(JSONObject can, int kbps) {
+            on = true;
+            rate = most = kbps;
+            who.shape("h264", 1280, 720, 60, true, new JSONArray().put("touch").put("text").put("keys"));
+            Thread t = new Thread(() -> {
+                boolean key = true;
+                for (int n = 0; !ended; n++) {
+                    if (!held) {
+                        who.picture(java.nio.ByteBuffer.allocate(key || keys > 0 ? 60000 : 9000).putInt(0, n), key || keys > 0, System.nanoTime() / 1000);
+                        if (keys > 0) keys = 0;
+                        key = false;
+                        pictures++;
+                        who.sound(new byte[100], 100, System.nanoTime() / 1000);
+                    }
+                    try {
+                        Thread.sleep(16);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            });
+            t.setDaemon(true);
+            t.start();
+        }
+
+        @Override public void key() {
+            keys++;
+        }
+
+        @Override public void rate(int kbps) {
+            rate = kbps;
+        }
+
+        @Override public void hold(boolean yes) {
+            held = yes;
+            if (yes) did.add("hold");
+        }
+
+        @Override public void hush(boolean yes) {
+            did.add("hush " + yes);
+        }
+
+        @Override public void touch(int what, int finger, int x, int y) {
+            did.add("touch " + what + " " + finger + " " + x + " " + y);
+        }
+
+        @Override public void press(int code, boolean down) {
+            did.add("press " + code + " " + down);
+        }
+
+        @Override public void type(String words) {
+            did.add("type " + words);
+        }
+
+        @Override public void end() {
+            ended = true;
+        }
+    }
+
+    volatile Screen screen;
+
+    @Override public Scene scene() {
+        return screen = new Screen();
+    }
+
+    @Override public void allow(String what, Later then) {
+        asked.add("allow " + what);
+        then.got(Text.object("ok", true, "words", ""));
+    }
+
     @Override public void assistant(Later then) {
         then.got(Text.object("ok", true, "words", ""));
     }

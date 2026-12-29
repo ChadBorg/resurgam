@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.view.Display;
 import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.webkit.WebMessage;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -788,6 +789,144 @@ public class Robo {
         Line.alone = false;
     }
 
+    private static android.media.MediaCodecInfo chip(String name, String type, boolean encodes) {
+        android.media.MediaFormat f = android.media.MediaFormat.createVideoFormat(type, 1920, 1088);
+        return org.robolectric.shadows.MediaCodecInfoBuilder.newBuilder().setName(name).setIsEncoder(encodes).setIsHardwareAccelerated(true).setIsVendor(true)
+                .setCapabilities(org.robolectric.shadows.MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(f).setIsEncoder(encodes).setColorFormats(new int[] {android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface})
+                        .setProfileLevels(new android.media.MediaCodecInfo.CodecProfileLevel[0]).build()).build();
+    }
+
+    /** What the one who looks would hear. */
+    private static final class Looker implements Scene.Hears {
+        final List<String> all = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override public void yes() {
+            all.add("yes");
+        }
+
+        @Override public void shape(String codec, int w, int h, int fps, boolean sound, org.json.JSONArray steer) {
+            all.add("shape " + codec + " " + w + "x" + h + " " + fps + " " + sound + " " + steer);
+        }
+
+        @Override public void picture(java.nio.ByteBuffer data, boolean key, long us) {
+            all.add("picture " + key + " " + data.remaining());
+        }
+
+        @Override public void sound(byte[] opus, int size, long us) {
+            all.add("sound");
+        }
+
+        @Override public void word(String state, String words) {
+            all.add("word " + state);
+        }
+
+        @Override public void ended(String why) {
+            all.add("ended " + why);
+        }
+    }
+
+    /** Somebody wants to see this screen: what the owner is asked, in which order, and that the sign is there before anything else. */
+    @Test public void thisScreen() throws Exception {
+        org.robolectric.shadows.ShadowMediaCodecList.addCodec(chip("c2.pretend.avc.encoder", "video/avc", true));
+        android.app.Application a = app;
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class, new Intent(Intent.ACTION_VIEW, Uri.parse("legion://sight"))));
+        idle(0);
+        shadowOf(main.get()).getNextStartedActivity();
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        Looker who = new Looker();
+        Scene s = droid.scene();
+        s.ask("your PC", who);
+        idle(0);
+        Intent i = shadowOf(main.get()).getNextStartedActivity();
+        want("first the sign has to be allowed, once", i.getAction() + " " + i.getData(), "android.settings.action.MANAGE_OVERLAY_PERMISSION package:org.resurgam.legion");
+        want("and why, in words", String.valueOf(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).contains("sign over other apps"));
+        idle(1500);
+        want("nothing else meanwhile", shadowOf(main.get()).getNextStartedActivity() == null && who.all.isEmpty());
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        idle(500);
+        ShadowActivity.PermissionsRequest r = shadowOf(main.get()).getLastRequestedPermission();
+        want("then the sound of the apps", r != null && r.requestedPermissions[0].equals("android.permission.RECORD_AUDIO"));
+        main.get().onRequestPermissionsResult(r.requestCode, r.requestedPermissions, new int[] {-1});
+        idle(0);
+        ShadowActivity.IntentForResult ask = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("then Android's own question", ask != null && ask.intent.toString().contains("MediaProjectionPermissionActivity"));
+        shadowOf(main.get()).receiveResult(ask.intent, android.app.Activity.RESULT_CANCELED, null);
+        idle(0);
+        want("no is no", who.all.toString(), "[ended refused]");
+        want("and nothing began", shadowOf(a).getNextStartedService() == null);
+        s.end();
+
+        Looker two = new Looker();
+        Scene t = droid.scene();
+        t.ask("your PC", two);
+        idle(0);
+        ask = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("the second time only Android's question", ask != null && ask.intent.toString().contains("MediaProjectionPermissionActivity"));
+        shadowOf(main.get()).receiveResult(ask.intent, android.app.Activity.RESULT_OK, new Intent().putExtra("made", 1));
+        idle(0);
+        Intent begins = shadowOf(a).getNextStartedService();
+        want("yes: the service that can be seen", begins == null ? "" : begins.getComponent().getShortClassName(), ".Open");
+
+        // Android's own part of the projection doesn't exist here: so from the sign on by hand
+        Mark mark = Mark.show(app, "your PC", () -> two.ended("stopped"));
+        want("the sign", mark != null && mark.getContentDescription().toString().equals("Seen on your PC  ·  touch to close"));
+        WindowManager.LayoutParams at = (WindowManager.LayoutParams) mark.getLayoutParams();
+        want("over everything, without taking buttons or touches from others", at.type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY && (at.flags & (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)) == (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL));
+        int wide = at.width;
+        idle(7000);
+        want("after a while only the eye", ((WindowManager.LayoutParams) mark.getLayoutParams()).width < wide);
+        mark.performClick();
+        want("one touch ends it", two.all.toString(), "[ended stopped]");
+        mark.gone();
+        t.end();
+
+        Film f = Film.begin(1921, 1079, 60, 8000, new org.json.JSONArray().put("hevc").put("h264"), two);
+        want("the encoder: " + (f == null ? "" : f.codec + " " + f.w + "x" + f.h), f != null && f.codec.equals("h264") && f.w % 2 == 0 && f.h % 2 == 0 && f.w <= 1921);
+        want("without the owner's yes no sound", Tape.begin(app, null, two) == null);
+        want("without the service in Android's settings nobody presses anything", !Touch.on());
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** What is pressed over there, as gestures of Android's. */
+    @Test public void pressedFromAfar() throws Exception {
+        org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
+        Touch t = c.get();
+        int[] told = new int[1];
+        Touch.changed = () -> told[0]++;
+        t.onServiceConnected();
+        want("on, and whoever looks hears it", Touch.on() && told[0] == 1);
+        org.robolectric.shadows.ShadowAccessibilityService sh = shadowOf(t);
+        Touch.point(0, 1, 32768, 32768);
+        Touch.point(1, 1, 40000, 32768);
+        Touch.point(2, 1, 50000, 32768);
+        idle(0);
+        want("a finger goes down", sh.getGesturesDispatched().size(), 1);
+        want("and stays there", sh.getGesturesDispatched().get(0).description().getStroke(0).willContinue());
+        sh.getGesturesDispatched().get(0).callback().onCompleted(null);
+        idle(0);
+        want("the rest of the way in one piece, and up", sh.getGesturesDispatched().size() == 2 && !sh.getGesturesDispatched().get(1).description().getStroke(0).willContinue());
+        sh.getGesturesDispatched().get(1).callback().onCompleted(null);
+        idle(0);
+        Touch.press(158, true);
+        Touch.press(158, false);
+        Touch.press(172, true);
+        Touch.press(116, true);
+        idle(0);
+        want("Back and Home, once each, and never the power button", sh.getGlobalActionsPerformed().toString(), "[" + Touch.GLOBAL_ACTION_BACK + ", " + Touch.GLOBAL_ACTION_HOME + "]");
+        android.accessibilityservice.AccessibilityServiceInfo about = null;
+        android.content.pm.ServiceInfo own = app.getPackageManager().getServiceInfo(new android.content.ComponentName(app, Touch.class), android.content.pm.PackageManager.GET_META_DATA);
+        want("only Android itself may call it", own.exported && "android.permission.BIND_ACCESSIBILITY_SERVICE".equals(own.permission));
+        try (android.content.res.XmlResourceParser x = own.loadXmlMetaData(app.getPackageManager(), "android.accessibilityservice")) {
+            while (x.next() != org.xmlpull.v1.XmlPullParser.START_TAG);
+            want("it can't read the screen", x.getAttributeBooleanValue("http://schemas.android.com/apk/res/android", "canRetrieveWindowContent", true), false);
+        }
+        t.onUnbind(null);
+        want("off again", !Touch.on() && told[0] == 2);
+        Touch.changed = null;
+        c.destroy();
+    }
+
     @Test public void share() throws Exception {
         Robolectric.setupContentProvider(Gallery.class, "gallery");
         android.content.pm.ActivityInfo a = app.getPackageManager().getActivityInfo(new android.content.ComponentName(app, "org.resurgam.legion.Share"), 0);
@@ -857,8 +996,7 @@ public class Robo {
             android.content.pm.ServiceInfo i = all.getServiceInfo(new android.content.ComponentName(app, "org.resurgam.legion." + n), 0);
             want("only Android itself may call " + n, i.exported && "android.permission.BIND_VOICE_INTERACTION".equals(i.permission));
         }
-        want("the one that has to listen can't be called, and can't hear", !all.getServiceInfo(new android.content.ComponentName(app, Deaf.class), 0).exported
-                && !java.util.Arrays.asList(all.getPackageInfo(app.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions).contains("android.permission.RECORD_AUDIO"));
+        want("the one that has to listen can't be called", !all.getServiceInfo(new android.content.ComponentName(app, Deaf.class), 0).exported);
         want("what Android keeps alive all the time is a small process without the app", all.getServiceInfo(new android.content.ComponentName(app, Hold.class), 0).processName.endsWith(":hold"));
 
         Held service = Robolectric.setupService(Held.class);

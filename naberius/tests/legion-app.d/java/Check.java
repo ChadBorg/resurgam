@@ -210,7 +210,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away sights end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away sights shown end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -222,6 +222,7 @@ public final class Check {
                     case "away": away(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
+                    case "shown": shown(); break;
                     case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
@@ -919,6 +920,76 @@ public final class Check {
         want("the PC without Apollo: " + shell.sight.state(), until(() -> sight().equals("over"), 12) && shell.sight.state().optString("words").contains("Apollo"));
         top.tell("unsee");
         until(() -> sight().equals("none"), 2);
+    }
+
+    static JSONObject window() {
+        try {
+            return (JSONObject) world.ask("glass");
+        } catch (IOException e) {
+            return new JSONObject();
+        }
+    }
+
+    static String seen() {
+        return shell.shown.state().optString("state");
+    }
+
+    /** The Go looks at this device. */
+    static void shown() throws Exception {
+        top.clear();
+        world.ask("look");
+        want("asked for from the Go: the owner here is asked", until(() -> seen().equals("asking") && fake.screen != null && fake.screen.who != null, 10) && fake.screen.by.equals("your Go"));
+        want("both pages know who", !low.all("seen").isEmpty() && shell.shown.state().optString("words").equals("Your Go wants to see this screen."));
+        want("over there it says where to say yes", until(() -> String.valueOf(window().opt("said")).contains("Say yes on your Thor."), 5));
+        Fake.Screen s = fake.screen;
+        want("nothing is taken before the yes", !s.on);
+        s.who.yes();
+        want("then the screen is there", until(() -> window().optInt("pictures") > 100, 8) && seen().equals("on"));
+        JSONObject w = window();
+        want("what comes over there: " + w.optJSONObject("shape"), w.optJSONObject("shape").optString("where") + " " + w.optJSONObject("shape").optJSONArray("steer"), "top [\"touch\",\"text\",\"keys\"]");
+        want("quick: " + w.optDouble("lag") + " ms, the slow ones " + w.optDouble("lag of the slow ones"), w.optDouble("lag of the slow ones") < 60);
+        want("nothing was held back", !s.did.contains("hold"));
+
+        world.ask("glass", "tell", Text.object("kind", 17, "hex", "000180004000" + "0201ffff0000"));
+        world.ask("glass", "tell", Text.object("kind", 20, "hex", "009e01"));
+        world.ask("glass", "tell", Text.object("kind", 21, "hex", Text.hex(Text.bytes("Grüße"))));
+        world.ask("glass", "tell", Text.object("kind", 23, "hex", Text.hex(Text.bytes("{\"sound\":false,\"quality\":\"quick\"}"))));
+        want("what is pressed over there arrives", until(() -> s.did.containsAll(Arrays.asList("touch 0 1 32768 16384", "touch 2 1 65535 0", "press 158 true", "type Grüße", "hush true")), 4));
+        want("another quality", until(() -> s.rate < s.most / 2, 3));
+        s.who.word("locked", "The Thor is locked. Unlock it there.");
+        want("a word for the other side", until(() -> window().optJSONArray("words").toString().contains("locked"), 3));
+
+        world.ask("glass", "tell", Text.object("slow", .05));
+        want("the other side can't keep up: less is taken, and it doesn't pile up", until(() -> s.did.contains("hold"), 8) && until(() -> s.rate < 1500 || s.rate < s.most / 3, 8));
+        Thread.sleep(3000);
+        world.ask("glass", "tell", Text.object("slow", 0));
+        int then = s.pictures;
+        want("and it goes on when it can again", until(() -> s.pictures > then + 100, 8));
+
+        shell.shown.end();
+        want("one press here ends it", until(() -> s.ended && seen().equals("none"), 3));
+        want("and the other side reads why", until(() -> !window().optBoolean("runs") && window().optString("over").equals("Your Thor closed its screen."), 8));
+
+        world.ask("look");
+        want("asked for again", until(() -> fake.screen != s && fake.screen.who != null, 10));
+        Fake.Screen t = fake.screen;
+        t.who.ended("refused");
+        want("no: nothing was taken, and the other side knows", until(() -> t.ended && !t.on && window().optString("over").equals("Somebody said no on your Thor."), 8));
+
+        world.ask("look");
+        until(() -> fake.screen != t && fake.screen.who != null, 10);
+        Fake.Screen u = fake.screen;
+        u.who.yes();
+        until(() -> window().optInt("pictures") > 20, 8);
+        world.ask("blind");
+        want("the window over there dies: everything here ends", until(() -> u.ended && seen().equals("none"), 8));
+
+        top.ask("set", "shown", false);
+        until(() -> false, 1);
+        world.ask("look");
+        want("closed by the owner: nobody is even asked", until(() -> window().optString("printed").contains("closed to being seen"), 8) && fake.screen == u);
+        top.ask("set", "shown", true);
+        until(() -> false, 1);
     }
 
     static boolean eyes() {

@@ -22,6 +22,12 @@
     <string name="held_none">Android gave him no picture this time. Hold Home once more.</string>
     <string name="held_off">Android doesn\'t show him the screen. In the settings where you chose Legion, turn on "Use screenshot" and the switch above it.</string>
     <string name="held_unlinked">Link this app with your PC first. Then he can send what is on the screen.</string>
+    <string name="seen">Somebody sees this screen</string>
+    <string name="seen_by">Seen on %1$s</string>
+    <string name="seen_more">It is shown there as long as the bat\'s eye is open at the upper edge.</string>
+    <string name="seen_touch">touch to close</string>
+    <string name="seen_stop">Close it</string>
+    <string name="touch">Presses on this screen what you press on your PC or your Go while you look at it from there. Only then, and only while the bat\'s eye is open at the upper edge. It can\'t read what is on the screen.</string>
     <color name="ground">#0b080c</color>
     <style name="Legion" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>

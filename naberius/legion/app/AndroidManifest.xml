@@ -6,6 +6,10 @@
     <!-- Copies go on when the screen is off: a service that can be seen, its notification, and no sleep meanwhile -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- This screen for the PC and the Go: Android asks each time. The sound of the apps goes with it if the owner allows it (Tape; the microphone is never opened), and the sign lies over other apps (Mark) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -45,6 +49,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Termux rings: somebody wants to see this screen. It only opens the app. Not for web pages: those need BROWSABLE -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="legion" android:host="sight" />
+            </intent-filter>
         </activity>
 
         <!-- "Share" in other apps. It only shows what they give; the owner says on the page whether it goes anywhere -->
@@ -68,6 +78,16 @@
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <service android:name=".Carry" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <service android:name=".Open" android:exported="false" android:foregroundServiceType="mediaProjection" />
+
+        <!-- Presses here what is pressed over there. The owner turns it on once; only Android itself may bind it -->
+        <service android:name=".Touch" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="@string/name">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/touch" />
+        </service>
 
         <!-- A tile in the quick settings. Only Android itself may bind it -->
         <service android:name=".Wake" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:label="@string/wake" android:icon="@drawable/small">

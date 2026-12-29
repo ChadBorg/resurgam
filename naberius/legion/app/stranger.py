@@ -2,11 +2,11 @@
 import re, struct, subprocess, sys, zipfile
 
 apk, aapt2, plain = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
-MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE"}
+MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "FOREGROUND_SERVICE_MEDIA_PROJECTION", "RECORD_AUDIO", "SYSTEM_ALERT_WINDOW", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE"}
 # what others can reach, and the right they need for it: Android's own ones, which no app gets
 OPEN = {"org.resurgam.legion.Main": "", "org.resurgam.legion.Share": "", "org.resurgam.legion.Wake": "android.permission.BIND_QUICK_SETTINGS_TILE", "org.resurgam.legion.Drives": "android.permission.MANAGE_DOCUMENTS",
-        "org.resurgam.legion.Hold": "android.permission.BIND_VOICE_INTERACTION", "org.resurgam.legion.Held": "android.permission.BIND_VOICE_INTERACTION"}
-SHUT = {"org.resurgam.legion.Cave", "org.resurgam.legion.Carry", "org.resurgam.legion.Give", "org.resurgam.legion.Deaf"}
+        "org.resurgam.legion.Touch": "android.permission.BIND_ACCESSIBILITY_SERVICE", "org.resurgam.legion.Hold": "android.permission.BIND_VOICE_INTERACTION", "org.resurgam.legion.Held": "android.permission.BIND_VOICE_INTERACTION"}
+SHUT = {"org.resurgam.legion.Cave", "org.resurgam.legion.Carry", "org.resurgam.legion.Give", "org.resurgam.legion.Open", "org.resurgam.legion.Deaf"}
 bad = []
 
 
@@ -42,7 +42,7 @@ for name, (t, a) in parts.items():
     want("single files only:", t != "provider" or a.get("grantUriPermissions") == "true", name)
 sdk = next(a for t, a, _ in elements if t == "uses-sdk")
 want("made for", (sdk.get("minSdkVersion"), sdk.get("targetSdkVersion")) == ("29", "33"), str(sdk))
-want("addresses that open the app", not any(a.get("scheme") for t, a, _ in elements if t == "data"))
+want("addresses that open the app", [(a["scheme"], a.get("host")) for t, a, _ in elements if t == "data" and "scheme" in a] == [("legion", "sight")] and not any("BROWSABLE" in a.get("name", "") for t, a, _ in elements if t == "category"))
 
 rules = subprocess.run([aapt2, "dump", "xmltree", "--file", "res/xml/network.xml", apk], capture_output=True, text=True, check=True).stdout
 want("unencrypted lines", "cleartextTrafficPermitted" in rules and "true" not in rules)

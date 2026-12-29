@@ -70,6 +70,11 @@ abstract class Screen extends Activity {
         droid.result(request, result == RESULT_OK ? data : null);
     }
 
+    @Override public void onRequestPermissionsResult(int request, String[] what, int[] how) {
+        super.onRequestPermissionsResult(request, what, how);
+        droid.answered(request);
+    }
+
     /** The display it is on: "default" means this window's own here. */
     @SuppressWarnings("deprecation")
     Display where() {

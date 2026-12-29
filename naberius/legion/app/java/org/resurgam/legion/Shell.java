@@ -49,6 +49,7 @@ final class Shell implements Carrier.Home {
     final Buttons buttons;
     final Sounds sounds;
     final Sight sight;
+    final Shown shown;
     volatile boolean veiled;                            // the page has something of its own over the picture: the hands are for that
     private String later = "";                          // whose screen was looked at when they went
     private long gone;
@@ -104,6 +105,23 @@ final class Shell implements Carrier.Home {
                 phone.log(words);
             }
         });
+        shown = new Shown(line, hands, new Shown.Home() {
+            @Override public Scene scene() {
+                return phone.scene();
+            }
+
+            @Override public void shown(JSONObject state) {
+                all("seen", state, 0);
+            }
+
+            @Override public String kept(String name) {
+                return phone.kept(name);
+            }
+
+            @Override public void log(String words) {
+                phone.log(words);
+            }
+        });
         buttons = new Buttons((name, down, again) -> {
             Stage.Side s = stage.main();
             if (s != null && s.page != null && s.ready) s.page.send(event("button", Text.object("name", name, "down", down, "again", again), 0));
@@ -140,7 +158,7 @@ final class Shell implements Carrier.Home {
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "hold", facts.optBoolean("held"),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -338,7 +356,7 @@ final class Shell implements Carrier.Home {
             try {
                 long free = phone.free(false) / 1000000000L;
                 int battery = phone.battery();
-                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1" + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free, (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
+                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free, (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
                 if (halt.on()) return;
                 all |= !n.optString("of").equals(of);
                 of = n.optString("of");
@@ -388,6 +406,7 @@ final class Shell implements Carrier.Home {
         changed();
         carrier.look(jobs);
         carrier.files(waiting);
+        shown.take(Text.list(n, "sights"));
         if (back) carrier.go();
     }
 
@@ -487,7 +506,7 @@ final class Shell implements Carrier.Home {
                 from.ready = true;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
-                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state()));
+                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state()));
                 stage.tell();
                 synchronized (shares) {                 // "Share" often is what started the app, long before there is a page
                     for (JSONObject[] s : shares.values()) from.page.send(event("shared", s[0], 0));
@@ -515,6 +534,8 @@ final class Shell implements Carrier.Home {
             case "assistant": phone.assistant(then); break;
             case "see": then.got(see(w.optString("head"))); break;
             case "unsee": sight.end(); break;
+            case "hide": shown.end(); break;
+            case "allow": phone.allow(w.optString("what"), then); break;
             case "sight": sight.set(w); then.got(sight.state()); break;
             case "veil": veiled = w.optBoolean("on"); break;
             case "steer": steer(w); break;
@@ -578,6 +599,11 @@ final class Shell implements Carrier.Home {
                     phone.keep("drives", w.optBoolean("drives") ? "" : "off");
                     if (!drives()) fars.close();
                     phone.drives();
+                }
+                if (w.has("shown")) {
+                    phone.keep("shown", w.optBoolean("shown") ? "" : "off");
+                    if (!shown.open()) shown.end();
+                    again();                            // the PC hears it with the next question
                 }
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
@@ -938,6 +964,7 @@ final class Shell implements Carrier.Home {
             why = mac = lan = "";
         }
         sight.end();
+        shown.end();
         fars.close();
         carrier.end();
         jobs.clear();

@@ -146,6 +146,10 @@ final class Line {
         return host;
     }
 
+    synchronized int port() {
+        return port;
+    }
+
     synchronized Key key() {
         return key;
     }

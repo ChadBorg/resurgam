@@ -53,7 +53,7 @@ import org.json.JSONObject;
 /** What the shell needs of Android, and who is on which screen. */
 final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayManager.DisplayListener {
     static final String FOCUS = "org.resurgam.legion.FOCUS";
-    private static final int SPEAK = 1, PICK = 2;
+    private static final int SPEAK = 1, PICK = 2, SHOW = 3, EAR = 10;
     private static final long WAIT = 3000;              // so long an activity may take to come up on the other screen
 
     final App app;
@@ -366,6 +366,87 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
     }
 
+    // ---------------------------------------------------------------- this screen for another device
+
+    private boolean rung, back;                         // the app was only opened to say yes. It has to come to the front again
+    private Runnable answered;
+
+    @Override public Scene scene() {
+        return new Open.Showing(this);
+    }
+
+    /** Termux has rung (legion://sight): the owner comes only to say yes. */
+    void rung() {
+        rung = true;
+    }
+
+    /** What the owner has to allow, one after the other: the sign over other apps (once), the sound (asked once), and Android's own question (every time). */
+    void consent(Open.Showing s) {
+        if (s.over) return;
+        Screen h = host();
+        if (!Mark.may(app)) {
+            if (h != null && !back) {
+                back = true;
+                say("Somebody wants to see this screen. For that Legion has to show its sign over other apps: turn that on here once.");
+                settings(h, new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
+            }
+            main.postDelayed(() -> consent(s), 400);    // until it's allowed, or nobody waits any more
+            return;
+        }
+        if (h == null) {
+            if (back) app.startActivity(new Intent(app, Main.class).setAction(FOCUS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            back = false;
+            main.postDelayed(() -> consent(s), 400);
+            return;
+        }
+        back = false;
+        if (Engine.THERE && kept("ear").isEmpty() && app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            keep("ear", "asked");
+            answered = () -> consent(s);
+            h.requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, EAR);
+            return;
+        }
+        ask(SHOW, app.getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(), got -> {
+            if (!got.optBoolean("ok")) s.who.ended("refused");
+        }, Text.object("ok", false));
+        showing = s;
+    }
+
+    private Open.Showing showing;
+
+    private void consented(Intent data) {
+        Open.Showing s = showing;
+        showing = null;
+        if (data == null || s == null || s.over) return;
+        Open.asked = s;
+        app.startForegroundService(new Intent(app, Open.class).putExtra("yes", data));
+        if (rung && front != null) front.moveTaskToBack(true);      // back to what they were doing
+        rung = false;
+    }
+
+    void answered(int request) {
+        Runnable r = answered;
+        answered = null;
+        if (request == EAR && r != null) r.run();
+    }
+
+    private static boolean settings(Screen h, Intent where) {
+        try {
+            h.startActivity(where);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
+    }
+
+    @Override public void allow(String what, Later then) {
+        main.post(() -> {
+            Screen h = host();
+            boolean touch = what.equals("touch"), ok = h != null && (touch || what.equals("sign")) && settings(h, touch ? new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) : new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
+            then.got(Text.object("ok", ok, "words", !ok ? "Android's settings don't open from here." : touch ? "Pick Legion there and turn it on. If Android says no: Settings, Apps, Legion, the three dots on top, Allow restricted settings. Then once more." : ""));
+        });
+    }
+
     // ---------------------------------------------------------------- how it is held
 
     @Override public void tilt(boolean on) {
@@ -433,7 +514,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
         return Text.object("app", own, "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
                 "speak", new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager()) != null,
-                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "hold", roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT), "held", roles.isRoleHeld(RoleManager.ROLE_ASSISTANT), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
+                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "hold", roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT), "held", roles.isRoleHeld(RoleManager.ROLE_ASSISTANT), "touch", Touch.on(), "sign", Mark.may(app), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
     }
 
     @Override public String kept(String name) {
@@ -455,7 +536,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify", "shown", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
@@ -527,6 +608,11 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     void result(int request, Intent data) {
         Later then = waiting.remove(request);
         if (then == null) return;
+        if (request == SHOW) {
+            then.got(Text.object("ok", data != null));
+            consented(data);
+            return;
+        }
         if (request == SPEAK) {
             List<String> said = data == null ? null : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             String text = said == null || said.isEmpty() || said.get(0) == null ? "" : said.get(0);
