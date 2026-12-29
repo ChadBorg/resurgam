@@ -294,3 +294,11 @@ Then two agents searched (the Go as it is; every promise to its end) and one rep
 Still open: Steam's switch for Wi-Fi power saving fails (cause only visible as root); taking over with both controllers off; calling him in two-player mode. Not tried on the real Go: brightness, a sleeping PC, FPS mode with the charger pulled, "hold on" with a Bluetooth controller.
 
 Steam talks to him only while its debugging port is open, which Decky's installer switches on. It is open to every program on the device, so `nab-setup` asks for it.
+
+## 2026-12-29, 02:50: the Go helper went silent for eight minutes
+- **What he saw:** the chat went offline while the Go itself went on working. He went to the desktop and restarted the service by hand.
+- **Cause, proven:** one of our own jobs (packing a film in Python) wanted about 10 GB. The service had `MemoryHigh=5G` from Dec 27. That setting only brakes, and the chat sat in the same cgroup as its jobs, so it was braked too: memory pressure over 90 % from 02:51 until the restart at 02:57:37. Nothing had ended, so `Restart=always` had nothing to do.
+- **Not known:** why `systemd-oomd` marked the service for killing more than twenty times and never killed it.
+- **Fixed on the Go, 03:10, with his yes:** `go/claude-remote.sh` runs every command of the chat in a scope of its own (3 GB each, 5 GB together in `claudejobs.slice`, containers too), the service has `MemoryMax=3G`, `OOMPolicy=continue` and no `MemoryHigh`. Tried for real: a job of 4 GB is ended with 137 and the chat goes on; with a pretend chat, a killed one was back after 5.2 s.
+- **For the repo:** both files in `go/` are changed on the branch `look` and come to `main` with it.
+- **To know:** `systemd-run` fills in `${...}` in commands by itself; `--expand-environment=no` is needed.
