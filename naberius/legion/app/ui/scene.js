@@ -14,6 +14,7 @@ import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
 import {tear} from "./tear.js"
+import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
 import {bookcase} from "./room.js"
 const GAP = [-94, -125]                                      // the place of the book he takes out
@@ -32,7 +33,9 @@ const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.ma
 export function draw(stage, s) {
   const put = (key, make, x, y, o) => stage.sprite(stage.part(key, make), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. ink: how far the dark has climbed up him, thin: how much of it has thinned out again. His eyes are the last to go
-  const dark = s.ink || s.thin ? `|${q(s.ink || 0, 9)},${q(s.thin || 0, 6)}` : "", him = (key, make, x, y, o) => { const p = stage.part(key + dark + (dark ? y - U : ""), () => (dark ? inked(make(), y, s.foot ?? Y, s.head ?? 170, q(s.ink || 0, 9), q(s.thin || 0, 6), s.lids) : make())); stage.sprite(p, x, y, o); return p }
+  const dark = s.ink || s.thin ? `|${q(s.ink || 0, 9)},${q(s.thin || 0, 6)}` : "", him = (key, make, x, y, o) => { if (heap) { let p = stage.raw.get(key); if (!p) stage.raw.set(key, p = make()); heap.push([p, x - X, y - Y, o && o.flip, o && o.lift]); is += `${key}@${x},${y};`; return p } const p = stage.part(key + dark + (dark ? y - U : ""), () => (dark ? inked(make(), y, s.foot ?? Y, s.head ?? 170, q(s.ink || 0, 9), q(s.thin || 0, 6), s.lids) : make())); stage.sprite(p, x, y, o); return p }
+  // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
+  const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let heap = null, is = ""; if (!hole?.open) stage.raw = null; const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
   stage.start()
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
@@ -53,9 +56,13 @@ export function draw(stage, s) {
     if (g.k !== 0) { const {up = 0, ...h} = g, c = {k: 1, turn: 0, lit, ...h}; him("stone" + pose(c), () => crystal(c), X - 85 + a, Y + 4 + b - up); const k = Math.max(shine, .4 * lit); if (k > 0) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: Y + 4 + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null) staffs()
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3); candles("arms")
+  if (s.seat && !s.seat.front) seat(s.seat)
+  if (hole) { const e = {...hole, own: s.rent.own ?? 1, beat: Math.floor(t * 8) % 4}; put("beyond" + pose(e), () => beyond(e), X, Y); if (hole.open > .5) lamps.push({x: X + 43, y: Y - 128, z: 17, r: 26, k: 1.1 * (.94 + .06 * Math.sin(t * 9)), own: 1}); if (s.rent.holds) { heap = []; stage.raw ||= new Map() } else seam() }
   for (const b of s.bats) if (b.back && !b.under) bat(b)
   if (s.tear) { const {x, y, bat: who, ...o} = s.tear, w = who && {...who, x: Math.round(who.x), y: Math.round(who.y), phase: q((who.phase || 0) / 2 / Math.PI % 1, 12) * 2 * Math.PI, fold: q(who.fold || 0, 4), big: q(who.big || .92, 12), gone: q(who.gone || 0, 4)}, e = {...o, down: q(o.down ?? 1, 12), open: q(o.open ?? 1, 10), beat: Math.floor(t * 8) % 4}
     put("tear" + pose(e) + (w ? JSON.stringify(w) : ""), () => tear({...e, bat: w}), X + x, Y + y); if (e.open > .3) lamps.push({x: X + x + 1, y: Y + y + 6, z: 17, r: 19, k: 1.1 * Math.min(1, e.open) * (.94 + .06 * Math.sin(t * 9)), own: e.own ? 1 : 0}) }
+  // The book where he left it: on the seat, or on its way there. front: it falls out of the tear, before its edges. And a letter that a bat has laid on it
+  function seat({x = -1, y = SEAT, tip, up, letter: l}) { if (up) put(`edge0,0,${up},0,false`, () => edge({lean: up}), X + x, Y + y); else if (tip != null) put(`tipped${tip}`, () => tipped(tip), X + x, Y + y); else put("edge0,0,0,0,true", () => edge({lean: 0, lies: true}), X + x, Y + y); if (l) paper(stage, s, {...l, x: X + l.x, y: Y + l.y}) }
   function hanging(b) { const o = {sway: q(b.sway || 0, 2), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0, breath: b.breath || 0, turn: b.turn || 0, ear: b.ear || 0, shiver: b.shiver || 0, yawn: b.yawn || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
@@ -77,12 +84,17 @@ export function draw(stage, s) {
   if (!s.away) { outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0}; him("mid" + pose(o), () => middle(o), X + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0)
+  if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) }          // his hand, just as the book leaves it
   if (b.none || s.away) {} else if (b.one) { const rests = s.armL.what === "rests" || s.armL.what === "slide" || b.lies && s.armL.what === "swing"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 16); if (b.tip != null) him(`tipped${b.tip}`, () => tipped(b.tip), X + b.x, by); else if (b.edge) him(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else him(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under" || a.what === "grasp") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
   const L = s.away || b.one || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
   if (!s.away) arms(s.armR, 1)
+  if (heap && s.letter?.within) paper(null, s, s.letter, him)
+  if (heap && sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; him("front" + pose(o), () => arm(o).front, X, U) }
+  if (heap) { const list = heap; heap = null; put(`in${pose(hole)};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, hole) }, X, Y); seam() }
+  if (s.seat?.front) seat(s.seat)
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
-  if (s.letter && !s.letter.broke) paper(stage, s, s.letter)
-  if (sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
+  if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
+  if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   candles(false)
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
@@ -92,11 +104,12 @@ export function draw(stage, s) {
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
 // The letter; burnt: 0 to 1, how much of it the fire has taken. The edge of the fire stands where the copy stands.
-function paper(stage, s, l) {
+function paper(stage, s, l, him) {          // him: it's in his hand, on the other side of the tear
   const p = letter(l.count || 1), n = Math.round(q(l.burnt || 0, 60) * p.whole), key = `letter${l.count || 1},${q(l.burnt || 0, 60)},${s.fire > 0 ? 1 : 0}`
-  const part = stage.part(key, () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, rank] of p.dots) { const d = rank - n; if (m === M.wax) { if (d >= 0 || !n) e.put(Math.round(x - p.w / 2 + 30), Math.round(y - p.h / 2 + 25), n && d < 8 ? M.ember : m, nx, ny, n && d < 8 ? 1.4 : lift); continue } if (d < 0 && n) { if (d > -26) e.put(x - p.w / 2 + 30, y - p.h / 2 + 25, M.char, 0, 0, grain(x, y) > .5 ? -.5 : .4); continue } const X = Math.round(x - p.w / 2 + 30), Y = Math.round(y - p.h / 2 + 25); if (n && d < 12) e.put(X, Y, M.ember, 0, 0, d < 5 ? 2 : .5); else if (n && d < 48) e.put(X, Y, M.char, 0, 0, d < 26 ? 1 : 2.4); else e.put(X, Y, m, nx, ny, lift) } return e })
-  stage.sprite(part, l.x, l.y)
+  const make = () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, rank] of p.dots) { const d = rank - n; if (m === M.wax) { if (d >= 0 || !n) e.put(Math.round(x - p.w / 2 + 30), Math.round(y - p.h / 2 + 25), n && d < 8 ? M.ember : m, nx, ny, n && d < 8 ? 1.4 : lift); continue } if (d < 0 && n) { if (d > -26) e.put(x - p.w / 2 + 30, y - p.h / 2 + 25, M.char, 0, 0, grain(x, y) > .5 ? -.5 : .4); continue } const X = Math.round(x - p.w / 2 + 30), Y = Math.round(y - p.h / 2 + 25); if (n && d < 12) e.put(X, Y, M.ember, 0, 0, d < 5 ? 2 : .5); else if (n && d < 48) e.put(X, Y, M.char, 0, 0, d < 26 ? 1 : 2.4); else e.put(X, Y, m, nx, ny, lift) } return e }
+  if (him) him(key, make, l.x, l.y); else stage.sprite(stage.part(key, make), l.x, l.y)
 }
+export const SEAT = -32                                       // where the seat of his chair is, if something lies on it
 export const LIE = {elbow: [60, -55], wrist: [54, -46], what: "lie"}, UNDER = {elbow: [59, -52], wrist: [22, -40], what: "under"}
 // How everything stands when nothing is going on.
 export function rest(time) {
@@ -104,6 +117,9 @@ export function rest(time) {
   return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, read: 1, lid: .4, look: 0, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: UNDER, armR: LIE,
     book: {one: true, n: 0, wide: 1, x: -9, y: -49}, bats: ROOST.map((b, i) => ({...b, x: CX + b.x, sleeps: i, nod: nod(i), sway: (b.on ? .9 : 1.4) * Math.sin(time * .9 + (b.pair ? 0 : i * 2)), back: true})), bits: []}
 }
+
+// One sheet laid into another, to where it stands in the picture
+function into(to, p, x, y, flip, lift = 0) { for (let b = 0; b < p.h; b++) for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (p.data[i + 3]) to.put(Math.round(x) + (flip ? p.ox - a - 1 : a - p.ox) + to.ox, Math.round(y) + b - p.oy + to.oy, p.data[i], (p.data[i + 1] / 127.5 - 1) * (flip ? -1 : 1), p.data[i + 2] / 127.5 - 1, (p.data[i + 3] - 128) / 16 + lift) } }
 
 // The dark climbs up him from the floor, in tongues, and what it has reached is black. Then it thins out from the edges in. Only his eyes stay, until he shuts them
 function inked(s, y, foot, high, ink, gone, lids = 0) {
