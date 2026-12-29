@@ -127,6 +127,8 @@ class World:
     def list(self, at, first=0, most=500, sort="name", down=False):
         self.wait()
         here = self.at(at)
+        if "time" in here:
+            raise No(404, "nothing", "That isn't a folder.")
         items = [self.item(n, f) for n, f in here.items()]
         key = {"name": lambda i: i["name"].casefold(), "time": lambda i: i["time"], "size": lambda i: i.get("size", 0), "kind": lambda i: i["kind"]}[sort]
         items.sort(key=key, reverse=down); items.sort(key=lambda i: i["kind"] != "folder")
@@ -429,6 +431,9 @@ class Tube:
                     self.x, self.y = getattr(self, "kept", (0, 0))
         elif end == "H":
             self.y, self.x = min(self.h, (n or [1])[0] or 1) - 1, min(self.w, (n + [1, 1])[1] or 1) - 1
+        elif end == "t" and n in ([22, 0], [23, 0]):
+            self.titles = [*getattr(self, "titles", []), self.title] if n[0] == 22 else self.titles
+            self.title = self.title if n[0] == 22 else self.titles.pop()
         elif end == "J" and n == [2]:
             self.grid[:] = self.blank()
         elif end == "m":
@@ -591,6 +596,8 @@ class Console:
     def GetConsoleMode(self, h, n): n._obj.value = self.modes[h]; return 1
     def SetConsoleMode(self, h, n): self.modes[h] = n; self.log.append(h); return 1
     def CreateEventW(self, *a): return 7
+    def GetConsoleTitleW(self, room, n): room.value = "cmd"; return 1
+    def SetConsoleTitleW(self, t): self.log.append(f"title {t.value}"); return 1
     def SetEvent(self, e): self.log.append("wake"); return 1
     def SetConsoleCtrlHandler(self, f, on): self.log.append(f"handler {on}"); return 1
     def WriteConsoleW(self, h, text, n, wrote, _):
@@ -615,7 +622,7 @@ want("the mouse, wherever the window stands", came(mouse(5, 103, 1), mouse(9, 10
      [("mouse", "down", 5, 3, 0), ("mouse", "drag", 9, 4, 0), ("mouse", "up", 9, 4, 0), ("mouse", "down", 1, 1, 2), ("mouse", "up", 1, 1, 2), ("mouse", "wheel", 1, 1, 1), ("mouse", "wheel", 1, 1, -1), ("mouse", "down", 5, 3, 0)])
 con.said = ""; w.write("🏔" * 9001 + "\udc80"); want("long writing, never through the middle of a letter", con.said[:9001] == "🏔" * 9001 and "\ufffd" not in con.said and len(con.said) == 9002)
 w.close(); w.close()
-want("and back as it was", (con.modes, con.said.endswith(T.FINISH), con.log[-1]), ({1: 0x1F7, 2: 0x3}, True, "handler 0"))
+want("and back as it was", (con.modes, con.said.endswith(T.FINISH), con.log[-1], "title cmd" in con.log), ({1: 0x1F7, 2: 0x3}, True, "handler 0", True))
 class Old(Console):
     def SetConsoleMode(self, h, n): return 0 if n & 4 else super().SetConsoleMode(h, n)
 try: T.Windows(Old()).open(); want("a console that is too old", False)
@@ -704,7 +711,7 @@ def at_home():
     t.send("esc"); want("Esc goes back", t.see("Passed through Legion"))
     t.send("esc"); want("and again", t.see("DCIM"))
     t.send("?"); want("the keys", t.see("All keys", "Backspace")); t.send("esc"); want("and away", t.see("All keys", gone=True))
-    t.send("q"); want("Q leaves the terminal as it was", t.end(), (0, True)); t.close()
+    t.send("q"); want("Q leaves the terminal as it was", (*t.end(), t.title), (0, True, "")); t.close()
 
 
 def ends():
@@ -841,6 +848,8 @@ def commands():
     code, out, err = plain(["copy", "go:/Downloads/patch notes.txt", "."]); want("legion copy", (code, out), (0, "patch notes.txt is in Mother Box ► Downloads now.\n"))
     want("two at once", plain(["copy", "go:/Downloads/patch notes.txt", "go:/Pictures/tiny.png", "thor"])[0], 0)
     want("a copy that fails", plain(["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"], {"fail": 1, "speed": 2e8})[:2], (1, "Clip 12-24 boss.mp4: There is no room on your Thor.\n"))
+    code, out, err = plain(["copy", "go:/Many/*.jpg", "thor"], {"many": 230, "speed": 1e9}); want("many at once, with a star", (code, out.count(" now."), len(set(out.split("\n")))), (0, 230, 231))
+    want("a star that hits nothing", plain(["copy", "go:/Many/*.xyz", "thor"])[:2], (1, "Nothing is called go:/Many/*.xyz.\n")); want("one file in the list", plain(["look", "go:/Documents/trip.txt"])[1].endswith("  go:/Documents/trip.txt\n"))
     code, out, err = plain(["copy", "x"]); want("half a command", (code, "For example" in out), (1, True))
     code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
     code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))

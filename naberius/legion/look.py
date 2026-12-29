@@ -440,6 +440,7 @@ class Keys:
 BEGIN = "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[0m\x1b[2J"
 FINISH = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[0m\x1b[2J\x1b[?25h\x1b[?1049l"
 TITLE = "\x1b]0;Legion\x07"
+KEEP, BACK = "\x1b[22;0t", "\x1b[23;0t"          # the terminal remembers its title, and takes it back
 
 
 class Unix:
@@ -461,7 +462,7 @@ class Unix:
         for name, do in (("SIGWINCH", False), ("SIGCONT", False), ("SIGHUP", True), ("SIGTERM", True), ("SIGINT", True)):
             self.old[name] = signal.signal(getattr(signal, name), lambda n, f, end=do: self.called(end))
         termios.tcsetattr(0, termios.TCSAFLUSH, raw)
-        self.write(BEGIN + TITLE)
+        self.write(KEEP + BEGIN + TITLE)
 
     def called(self, end):
         self.gone = self.gone or end
@@ -474,7 +475,7 @@ class Unix:
             before, self.before = self.before, None
         import termios
         with contextlib.suppress(OSError):
-            self.write(FINISH)
+            self.write(FINISH + BACK)
         with contextlib.suppress(OSError, termios.error):
             termios.tcsetattr(0, termios.TCSAFLUSH, before)
         for name, old in self.old.items():
@@ -558,6 +559,7 @@ class Windows:
             self.k.WaitForMultipleObjects.argtypes = [ctypes.c_uint32, handle, ctypes.c_int, ctypes.c_uint32]
             self.k.WaitForMultipleObjects.restype = ctypes.c_uint32
             self.k.SetConsoleCtrlHandler.argtypes = [handle, ctypes.c_int]
+            self.k.GetConsoleTitleW.argtypes, self.k.SetConsoleTitleW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32], [ctypes.c_wchar_p]
 
     def mode(self, h):
         n = self.c.c_uint32()
@@ -574,6 +576,8 @@ class Windows:
             self.before = None
             raise OSError("too old")
         self.k.SetConsoleMode(self.i, 0x8 | 0x10 | 0x80)            # sizes, mouse, and no marking with the mouse
+        self.title = self.c.create_unicode_buffer(1024)
+        self.k.GetConsoleTitleW(self.title, 1024)
         kind = getattr(self.c, "WINFUNCTYPE", self.c.CFUNCTYPE)(self.c.c_int, self.c.c_uint32)
         self.handler = kind(self.called)
         self.k.SetConsoleCtrlHandler(self.c.cast(self.handler, self.c.c_void_p), 1)
@@ -594,6 +598,7 @@ class Windows:
             before, self.before = self.before, None
         with contextlib.suppress(OSError):
             self.write(FINISH)
+        self.k.SetConsoleTitleW(self.title)
         self.k.SetConsoleMode(self.i, before[0]); self.k.SetConsoleMode(self.o, before[1])
         self.k.SetConsoleCtrlHandler(self.c.cast(self.handler, self.c.c_void_p), 0)
 
@@ -1529,6 +1534,7 @@ class Sheet:
 FRAME = .11                                     # seconds between two pictures while the bat flies
 CANDLE, CALM = .17, 150                         # between two flickers of a flame, and how long after the last key they still do
 BUSY = ("waiting", "going")
+READ = 2 << 20                                  # so much of a text is shown
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
 BY = {"app": "in the app", "terminal": "in the terminal", "files": "in the file manager", "send": "with Naberius", "errand": "an errand", "phone": "on the phone"}
@@ -1584,6 +1590,7 @@ class Work:
         def then(got, bad):
             self.away = bad
             if bad:
+                self.devices = {}
                 return
             before, self.devices, self.known = self.devices, {d["head"]: d for d in got if d.get("head") in ORDER}, True
             for h, d in self.devices.items():
@@ -1620,15 +1627,18 @@ class Work:
                 if of and got["of"] != of:
                     after, of = 0, ""
                     continue
-                after, of = got["now"], got["of"]
-                self.done.put((self.moved, (got["copies"], None)))
+                fresh, after, of = not of, got["now"], got["of"]
+                self.done.put((lambda jobs, _, fresh=fresh: self.moved(jobs, fresh), (got["copies"], None)))
                 self.term.wake()
             except Exception:
                 if self.bye.wait(4):
                     return
 
-    def moved(self, jobs, _):
+    def moved(self, jobs, all_=False):
         fresh, self.first = not self.first, False
+        if all_:                                # what the mother box doesn't know any more isn't under way
+            here = {j["id"] for j in jobs}
+            self.jobs = {i: j for i, j in self.jobs.items() if i in here or j["state"] not in BUSY or time.monotonic() - j["told"] < 3}
         for j in jobs:
             old = self.jobs.get(j["id"])
             self.jobs[j["id"]] = {**j, "told": time.monotonic()}
@@ -1911,7 +1921,7 @@ class Work:
         def then(got, bad):
             if bad:
                 return self.oops(bad)
-            self.moved([got] if isinstance(got, dict) and got.get("id") else [], None)
+            self.moved([got] if isinstance(got, dict) and got.get("id") else [])
         self.go(lambda: self.look.stop(job["id"]), then)
 
     def again(self, job):
@@ -2032,7 +2042,7 @@ class Work:
 
     def read_on(self, p):
         """The next piece of a long text, when the end comes into sight."""
-        if p["more"] <= 0 or p.get("reading") or len(p["raw"]) >= 8 << 20:
+        if p["more"] <= 0 or p.get("reading") or len(p["raw"]) >= READ:
             return
         p["reading"] = True
 
@@ -2419,7 +2429,7 @@ class App(Work):
             if y + 1 < top + room:
                 self.middle(y + 1, "what went from here to there, and when", DUST)
         if self.away:
-            words = folded(self.away.words, min(76, w - 4))
+            words = folded("Legion isn't running on this PC. Enter starts it." if WINDOWS and self.away.words == START else self.away.words, min(76, w - 4))
             at = max(top, min(y + 2, top + room - len(words)))
             for n, line in enumerate(words):
                 s.fill(0, at + n, w, 1, BLACK)
@@ -2428,7 +2438,7 @@ class App(Work):
     def about(self, head, d):
         """Two lines under a mark."""
         if not d:
-            return [(("asking ..." if self.away is None else "") if not self.known else "not linked yet", DUST)]
+            return [("" if self.away else "not linked yet" if self.known else "asking ...", DUST)]
         state = d.get("state")
         if state == "on":
             free = f"{big(d['free'])} free" if d.get("free") else ""
@@ -2641,6 +2651,8 @@ class App(Work):
         if kind_ == "text":
             if p["for"] != w:
                 p["lines"], p["for"] = folded(p["text"], w - 3), w
+                if p["more"] > 0 and len(p["raw"]) >= READ:
+                    p["lines"] += ["", f"{MORE} and {big(p['more'])} more. O opens all of it."]
             p["room"] = room
             last = max(0, len(p["lines"]) - room)
             p["top"] = max(0, min(p["top"], last))
@@ -2983,12 +2995,16 @@ class App(Work):
             return not self.peek["kind"] or self.peek["drawing"] and not self.peek["dots"]
         return bool(self.view == "book" and self.book["loading"] and not self.book["rows"])
 
+    def pause(self):
+        """Seconds until it is asked again who is there."""
+        return 4 if self.away else 5 if self.view == "home" else 15
+
     def rest(self):
         """How long nothing has to be drawn."""
         now = time.monotonic()
         if self.lively():
             return FRAME
-        ends = [t for t in (self.note_until, self.over_at + 6, self.asked + (5 if self.view == "home" else 15), self.next_try, *self.stale.values()) if t > now]
+        ends = [t for t in (self.note_until, self.over_at + 6, self.asked + self.pause(), self.next_try, *self.stale.values()) if t > now]
         if self.view == "home" and not self.sheet and now - self.touched < CALM and any(d.get("state") == "on" for d in self.devices.values()):
             return CANDLE                       # the flames, until nobody has touched anything for a while
         return max(.05, min(ends, default=now + 15) - now)
@@ -3030,7 +3046,7 @@ class App(Work):
                 return self.choose(1) if self.pick == 3 else None
             self.choose(self.pick + step)
         elif k == "enter":
-            if self.away and not self.known and self.me == "box" and self.pick < 3:
+            if self.away and WINDOWS and self.away.words == START and self.pick < 3:
                 return self.wake_up()
             self.device(self.pick)
         elif k == "space" and self.pick < 3:
@@ -3344,7 +3360,7 @@ class App(Work):
                 self.draw()
                 if out := self.screen.changes():
                     self.term.write("\x1b[?2026h" + out + "\x1b[?2026l")
-                if time.monotonic() - self.asked > (5 if self.view == "home" else 15):
+                if time.monotonic() - self.asked > self.pause():
                     self.ask_devices()
                 for e in self.term.wait(self.rest()):
                     self.touched = time.monotonic()
@@ -3433,6 +3449,34 @@ def tell(*words, end="\n"):
     sys.stdout.flush()
 
 
+INKS = [0]
+
+
+def ready():
+    """Makes the plain commands' way out fit: colours only for eyes, and letters that whoever reads along knows."""
+    INKS[0] = 0
+    if not sys.stdout:
+        return
+    seen = sys.stdout.isatty()
+    if WINDOWS:
+        with contextlib.suppress(Exception):
+            import ctypes
+            k, n = ctypes.WinDLL("kernel32"), ctypes.c_uint32()
+            k.GetStdHandle.restype = ctypes.c_void_p
+            if not seen:                        # into a file or another program: the letters this console is set to
+                sys.stdout.reconfigure(encoding=f"cp{k.GetConsoleOutputCP() or 65001}", errors="replace")
+            else:
+                h = ctypes.c_void_p(k.GetStdHandle(0xFFFFFFF5))
+                seen = k.GetConsoleMode(h, ctypes.byref(n)) and k.SetConsoleMode(h, n.value | 5)
+    INKS[0] = colours() if seen else 0
+
+
+def dye(text, ink, bold=False):
+    if not INKS[0] or not text:
+        return text
+    return f"\x1b[{'1;' * bold}38;" + (f"2;{ink >> 16};{ink >> 8 & 255};{ink & 255}m" if INKS[0] == 24 else f"5;{near(ink)}m") + f"{text}\x1b[0m"
+
+
 def place_of(look, words, goal=False):
     """What somebody typed: "go:/Downloads", "pc", "Downloads/x.zip" on this device, "."."""
     m = re.match(r"(?i)\s*([a-z ]{2,})\s*(?::(.*))?$", words, re.S)
@@ -3445,55 +3489,120 @@ def place_of(look, words, goal=False):
     return look.place(os.path.abspath(os.path.expanduser(words)))
 
 
+def row(i, name):
+    """One line of a list."""
+    folder = is_folder(i)
+    tell(f"{pad(big(i.get('size')) if not folder else '', 8, True)}  " + dye(pad(when(i.get("time")) if i.get("time") else "", 8), DUST) + "  " + (dye(name + "/", RED, True) if folder else name))
+
+
 def do_list(look, at):
-    first = look.list(at, first=0, most=1000)
-    rows = list(first.get("disks") or [])
-    items = first.get("items", [])
+    try:
+        first = look.list(at, first=0, most=1000)
+    except line_().No as n:
+        if n.what != "nothing":
+            raise
+        what = look.about(at)                   # one file
+        if is_folder(what):
+            raise
+        row(what, safe(at))
+        return 0
+    tell(dye(trail(at), BONE, True) + (dye(f"   {big(first['free'])} free", DUST) if first.get("free") else ""))
+    disks, items, n = first.get("disks") or [], first.get("items", []), 0
+    for i in disks:
+        row({**i, "kind": "disk"}, f"{shown(i)}  ({safe(i.get('at', ''))})")
     while items:
-        rows += items
-        if len(rows) - len(first.get("disks") or []) >= first.get("total", 0):
+        for i in items:
+            row(i, shown(i))
+        n += len(items)
+        if n >= first.get("total", 0):
             break
-        items = look.list(at, first=len(rows) - len(first.get("disks") or []), most=1000).get("items", [])
-    tell(f"{trail(at)}" + (f"   {big(first['free'])} free" if first.get("free") else ""))
-    for i in rows:
-        folder = is_folder(i)
-        tell(f"{pad(big(i.get('size')) if not folder else '', 8, True)}  {pad(when(i.get('time')) if i.get('time') else '', 8)}  {shown(i)}{'/' if folder else ''}")
-    if not rows:
+        items = look.list(at, first=n, most=1000).get("items", [])
+    if not disks and not n:
         tell("Nothing to show in here.")
     if first.get("odd"):
         tell(f"{count(first['odd'], 'name')} here can't be read.")
     return 0
 
 
+def meant(look, words):
+    """The places behind what was typed. With * and ? it can be many, here and on the other devices."""
+    import fnmatch
+    import glob
+    if not re.search(r"[*?]", words):
+        return [place_of(look, words)]
+    if not re.match(r"(?i)\s*[a-z ]{2,}:", words):
+        return [look.place(os.path.abspath(p)) for p in sorted(glob.glob(os.path.expanduser(words)))]
+    at = place_of(look, words)
+    up, name = above(at)
+    if re.search(r"[*?]", up):
+        return [at]
+    found, n = [], 0
+    while True:
+        got = look.list(up, first=n, most=1000)
+        found += [join(up, i["name"]) for i in got.get("items", []) if fnmatch.fnmatch(i["name"].casefold(), name.casefold())]
+        n += len(got.get("items", []))
+        if not got.get("items") or n >= got.get("total", 0):
+            return found
+
+
 def do_copy(look, froms, to):
     """Copies, and shows how far it is. Ctrl+C stops it. A window that is simply closed doesn't."""
-    goal = place_of(look, to, goal=True)
-    jobs = {j["id"]: j for j in look.copy([place_of(look, f) for f in froms], goal, by="terminal")}
-    live, last, bad = sys.stdout.isatty(), "", 0
+    goal, wait = place_of(look, to, goal=True), []
+    for f in froms:
+        some = meant(look, f)
+        if not some:
+            tell(f"Nothing is called {safe(f)}.")
+            return 1
+        wait += some
+    seen = look.copies()
+    after, of, jobs, last, bad, live = seen["now"], seen["of"], {}, "", 0, sys.stdout.isatty()
+
+    def over(j):
+        """One is through."""
+        nonlocal last
+        if live and last:
+            tell("\r" + " " * long(last) + "\r", end="")
+        last = ""
+        lies = j.get("at") or to
+        if j["state"] == "done":
+            tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now." + (f" {safe(j['words'])}" if j.get("words") else ""))
+        else:
+            tell(f"{shown(j)}: {safe(j.get('words') or 'stopped.')}")
+        return j["state"] != "done"
     try:
         while True:
-            for j in look.copies()["copies"]:
+            going = [j for j in jobs.values() if j["state"] in BUSY]
+            if wait and len(going) < 100:
+                try:
+                    jobs.update({j["id"]: j for j in look.copy(wait[:100], goal, by="terminal")})
+                    del wait[:100]
+                except line_().No as n:
+                    if n.what not in ("many", "busy"):
+                        raise
+            got = look.copies(after=after, of=of)
+            after, of = got["now"], got["of"]
+            for j in got["copies"]:
                 if j["id"] in jobs:
-                    old, jobs[j["id"]] = jobs[j["id"]], j
-                    if j["state"] not in BUSY and not old.get("told"):
+                    before, jobs[j["id"]] = jobs[j["id"]], j
+                    if j["state"] not in BUSY and not before.get("told"):
+                        bad += over(j)
                         j["told"] = True
-                        if live:
-                            tell("\r" + " " * long(last) + "\r", end="")
-                        last = ""
-                        lies = j.get("at") or to
-                        tell(f"{shown(j)} is in {trail(above(lies)[0] or lies)} now." + (f" {safe(j['words'])}" if j.get("words") else "") if j["state"] == "done" else f"{shown(j)}: {safe(j.get('words') or 'stopped.')}")
-                        bad += j["state"] != "done"
-                    elif old.get("told"):
-                        j["told"] = True
-            open_ = [j for j in jobs.values() if j["state"] in BUSY]
-            if not open_:
+            going = [j for j in jobs.values() if j["state"] in BUSY]
+            if not going and not wait:
                 return 1 if bad else 0
-            j = open_[0]
-            size, done = j.get("size") or 0, j.get("done") or 0
-            now = f"{squeeze(shown(j), 36)}  " + (safe(j.get("words")) or "waiting" if j["state"] == "waiting" else f"{100 * done // size if size else 0} %  {big(j.get('speed') or 0)}/s")
-            now = cut(now, max(20, shutil.get_terminal_size().columns - 2))
-            if live and now != last:
-                tell("\r" + now + " " * max(0, long(last) - long(now)), end="")
+            if live and going:
+                j = min(going, key=lambda j: (j["state"] != "going", j.get("made") or 0))
+                size, done, more = j.get("size") or 0, j.get("done") or 0, len(going) + len(wait) - 1
+                part = min(1, done / size) if size > 0 else 0
+                words = safe(j.get("words")) or "waiting" if j["state"] == "waiting" else f"{int(100 * part)} %  {big(j.get('speed') or 0)}/s"
+                words += f"  and {more:,} more" if more else ""
+                wide_ = shutil.get_terminal_size().columns - 2
+                bar = 16 if wide_ > 70 else 0
+                name = squeeze(shown(j), max(10, wide_ - bar - long(words) - 6))
+                now = cut(f"{name}  {' ' * bar}  {words}", wide_)
+                full, fire = round(bar * part), FIRE.get(split(j["from"])[0], FIRE["thor"])
+                paint = f"{name}  " + dye("█" * full, fire[2]) + dye("░" * (bar - full), LINE) + f"  {words}" if bar else now
+                tell("\r" + paint + " " * max(0, long(last) - long(now)), end="")
                 last = now
             time.sleep(.3)
     except KeyboardInterrupt:
@@ -3527,10 +3636,13 @@ def do_find(look, words):
         waiting += 1
         threading.Thread(target=one, args=(d["head"],), daemon=True).start()
     while waiting:
-        head, got, bad = came.get()
+        try:
+            head, got, bad = came.get(timeout=.3)           # so Ctrl+C gets through on Windows, too
+        except queue.Empty:
+            continue
         for i in (got or {}).get("hits", []):
             many += 1
-            tell(f"{pad(big(i.get('size')) if not is_folder(i) else '', 8, True)}  {pad(when(i.get('time')) if i.get('time') else '', 8)}  {safe(i.get('at') or '')}{'/' if is_folder(i) else ''}")
+            row(i, safe(i.get("at") or ""))
         if not got:
             waiting -= 1
             silent += [bad.words] if bad else []
@@ -3627,6 +3739,7 @@ def main(args):
         return 1
     look = None
     try:
+        ready()
         look = legion.Look()
         rest = args[1:]
         if what == "look" and rest:
