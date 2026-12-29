@@ -163,7 +163,7 @@ export class Below {
     yield* taps(T.taps[0]); const {left: x, mid: m, right: y} = s; Object.assign(y, {ear: .8, lid: 1}); x.ear = .8; yield 3; y.lid = 0; yield 4; Object.assign(y, {look: 2, tip: 2, ear: 0}); yield 4; Object.assign(x, {tip: -4, look: 2, ear: 0}); yield 3; m.read = 0; m.down = .67; yield 2; m.down = .33; yield 1; m.down = 0; m.lid = 0; yield 12
     // Is it that? He does it once more, quite softly
     m.down = .67; yield 1; m.down = 1; m.read = 1; yield 2; y.look = -1; y.tip = 10; x.look = -1; x.tip = -12; yield* taps(T.taps[1]); y.ear = x.ear = .8; yield 5; y.ear = x.ear = 0
-    for (const [e, w, what, t] of [[[59, -55], [40, -62], "swing", 2], [[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield t } set(a, LIE.elbow, LIE.wrist, "lie"); yield* waits(this, T.end - 1); l.run(E.resumes(l)); yield 2
+    for (const [e, w, what, t] of [[[59, -55], [40, -62], "swing", 2], [[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield t } set(a, LIE.elbow, LIE.wrist, "lie"); yield* waits(this, T.end - 1); l.up = false; l.run(E.resumes(l)); yield 2          // he went, and nobody but him says that he sits again
   }
   // His claws, from behind round both edges. Two of each hand hold, one rests and moves now and then, the lowest is turned away
   hands() {
