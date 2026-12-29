@@ -2,21 +2,21 @@
 // One set of bones from the bat to the claw: arm and forearm stay arm and forearm, the thumb's claw grows into the talon, his legs become the two other fingers,
 // and his face sinks into the palm. Nothing is taken away and nothing is put in its place; the numbers below only move.
 import {MAT as M, Sheet, grain, soft, cloud} from "./paint.js"
-const R = Math.PI / 180, STANDS = 2.6, mix = (a, b, k) => a + (b - a) * k, ease = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)), part = (m, a, b) => ease((m - a) / (b - a)), two = (a, b, k) => a.map((v, i) => mix(v, b[i], k))
+export const STANDS = 2.6; const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, ease = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)), part = (m, a, b) => ease((m - a) / (b - a)), two = (a, b, k) => a.map((v, i) => mix(v, b[i], k))
 const WAY = [[0, 0, 3], [1.4, -14, 3.4], [-2, -31, 4], [2.6, -49, 3.8], [-1.4, -67, 4.4], [2, -85, 4.2], [-.4, -98, 4.6], [1.6, -109, 3.2], [1, -120, .8]], POINT = 120      // the stick, bent as it grew: x, y, how thick
-const wood = y => { let i = 0; while (i < WAY.length - 2 && -y > -WAY[i + 1][1]) i++; const a = WAY[i], b = WAY[i + 1], k = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1]))), s = k * k * (3 - 2 * k); return [mix(a[0], b[0], s), mix(a[2], b[2], k)] }
-const TWIGS = [[-31, -1, [[-6, -35], [-8, -40], [-10.4, -42]]], [-49, 1, [[6.6, -54], [8, -58], [10.4, -59.6]]], [-85, -1, [[-4, -88], [-7.8, -90]]], [-76, 1, [[3.4, -79], [5.4, -79.4]]]]
+export const wood = y => { let i = 0; while (i < WAY.length - 2 && -y > -WAY[i + 1][1]) i++; const a = WAY[i], b = WAY[i + 1], k = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1]))), s = k * k * (3 - 2 * k); return [mix(a[0], b[0], s), mix(a[2], b[2], k)] }
+export const TWIGS = [[-31, -1, [[-6, -35], [-8, -40], [-10.4, -42]]], [-49, 1, [[6.6, -54], [8, -58], [10.4, -59.6]]], [-85, -1, [[-4, -88], [-7.8, -90]]], [-76, 1, [[3.4, -79], [5.4, -79.4]]]]
 export const ORB = [-1.6, -123.6]
 // The strips of paper: where the thread is tied, how long thread and strip are, which signs, how it hangs, how many points it is wide
-const SLIPS = [{x: -7.6, y: -90, thread: 4, long: 21, sign: 0, off: -5, w: 5}, {x: 5, y: -79, thread: 5, long: 17, sign: 1, off: 7, w: 5}, {x: 10, y: -59, thread: 3, long: 24, sign: 2, off: 3, w: 5}, {x: -10, y: -42, thread: 3, long: 16, sign: 3, off: -4, w: 5}]
-const SIGN = ["#.# .#. ### .#. #.# ... .#. ### .#. .#. #.# ... ##. .## .#.", "### #.# .#. .#. ### ... #.# .#. #.#", ".#. #.# #.# .#. ... ### ..# ### #.. ### ... .#. ### #.# .#. .#.", "#.# ### .#. ... .## ##. .#. .#."].map(t => t.split(" "))
+export const SLIPS = [{x: -7.6, y: -90, thread: 4, long: 21, sign: 0, off: -5, w: 5}, {x: 5, y: -79, thread: 5, long: 17, sign: 1, off: 7, w: 5}, {x: 10, y: -59, thread: 3, long: 24, sign: 2, off: 3, w: 5}, {x: -10, y: -42, thread: 3, long: 16, sign: 3, off: -4, w: 5}]
+export const SIGN = ["#.# .#. ### .#. #.# ... .#. ### .#. .#. #.# ... ##. .## .#.", "### #.# .#. .#. ### ... #.# .#. #.#", ".#. #.# #.# .#. ... ### ..# ### #.. ### ... .#. ### #.# .#. .#.", "#.# ### .#. ... .## ##. .#. .#."].map(t => t.split(" "))
 
 // Wings. Angles in degrees, 0 out to the side, 90 up, and how long the bone is: arm, forearm, three pieces of the thumb, then the three long fingers with the skin between them
 const FLY = {arm: [[49, 9.1], [41, 7.8]], nail: [[100, 1.7], [95, 1.4], [90, .8]], skin: [[-25, 15.3], [-68, 20.2], [-93, 22]]}
 const HIT = {arm: [[60, 9.4], [57, 9]], nail: [[118, 1.8], [100, 1.5], [90, .8]], skin: [[22, 21], [-14, 24], [-52, 22]]}
 const SAG = {arm: [[2, 9], [-24, 8.6]], nail: [[60, 1.8], [40, 1.5], [20, .8]], skin: [[-62, 17], [-82, 19], [-99, 18]]}
-const END = [{arm: [[21, 11.6], [69, 10.4]], nail: [[88, 10.4], [110, 7], [150, 6]], skin: [[-70, 8], [-86, 7.4], [-101, 5.4]]}, {arm: [[11, 10.6], [52, 9]], nail: [[82, 6.4], [112, 6], [150, 4]], skin: [[-66, 7], [-86, 8.6], [-99, 5]]}]
-const LEG = {fly: [[-84, 3], [-90, 2.4], [-90, 1], [-90, .8], [-90, .6]], hit: [[-52, 5.4], [-108, 4.6], [-96, 1.6], [-90, 1], [-84, .6]], end: [[[74, 5.2], [101, 3], [116, 2], [120, 1.2], [120, .5]], [[48, 14.8], [82, 13], [104, 9.4], [138, 7.2], [172, 6.4]]]}
+export const END = [{arm: [[21, 11.6], [69, 10.4]], nail: [[88, 10.4], [110, 7], [150, 6]], skin: [[-70, 8], [-86, 7.4], [-101, 5.4]]}, {arm: [[11, 10.6], [52, 9]], nail: [[82, 6.4], [112, 6], [150, 4]], skin: [[-66, 7], [-86, 8.6], [-99, 5]]}]
+export const LEG = {fly: [[-84, 3], [-90, 2.4], [-90, 1], [-90, .8], [-90, .6]], hit: [[-52, 5.4], [-108, 4.6], [-96, 1.6], [-90, 1], [-84, .6]], end: [[[74, 5.2], [101, 3], [116, 2], [120, 1.2], [120, .5]], [[48, 14.8], [82, 13], [104, 9.4], [138, 7.2], [172, 6.4]]]}
 const chain = (p, bones, d) => { const out = [p]; for (const [a, l] of bones) { const [x, y] = out[out.length - 1]; out.push([x + d * Math.cos(a * R) * l, y - Math.sin(a * R) * l]) } return out }
 
 // Bones don't flow, they crack: every limb has its own way from the bat to the claw, 0 to 1. mL, mR: his arms, sL, sR: the skin on them, mH: head and trunk, mF: the leg that comes over
@@ -112,7 +112,7 @@ export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, li
   function spot(p) { return s.map(p).map((v, i) => v - [s.ox, s.oy][i]) }
 }
 // His face. k: 0 as every one of them looks, 1 as it is in the palm: smaller, flat, the ears laid back between the fingers, the eyes shut, the fangs still there
-function visage(s, k, {mouth, blink, nick, wide, beat, red}) {
+export function visage(s, k, {mouth, blink, nick, wide, beat, red}) {
   const p = (a, b) => a.map((v, i) => two(v, b[i], k)), m = (l, d) => l.map(([x, y]) => [d * x, y])
   s.group(() => {
     for (const d of [-1, 1]) { const cut = nick === d ? 2.6 : 0; s.poly(m(p([[.8, -8], [6.2, -8], [7, -13], [7.4, -20 + cut], [5, -18.4 + cut], [2.8, -14.6], [1.2, -11.6]], [[1, -8], [6.4, -6.4], [9.4, -8.6], [11.6, -14 + cut], [8, -13.4 + cut], [4.6, -11.6], [2, -10.4]]), d), M.bat, {puff: 2, lift: .8 * k}); s.poly(m(p([[2.6, -9.6], [5.2, -9.4], [6, -17], [3.8, -14]], [[4.6, -8.8], [7, -8], [10.2, -12.2], [7.4, -11.4]]), d), M.batEar, {flat: true, lift: -1.4 * k}) }
