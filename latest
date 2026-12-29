@@ -1,18 +1,16 @@
-MTbDDYtrA8y7xs51OYyJE8GCb2PqhCiTtldd3pzsA03BWjid76z8k4+oU8xI33oEk1cON00xAK3Jd2q8SorFLtycJbEsMPgNP0B3dH5OMQVWEtyi9WGTv5P9bSFFnzbe+oNFzF3PNBtpVsHamrejwbmuOJGRfO9Ei8RKcREAqudtoE3ngao5VoChaCXy4WF5/P/ATRlOsY1i0mKaPlb6hBofe4/1OoltRNN2sfy/n1oCZbFGp5jgE9FyNXV9n4p1cyU+6MUxxHfavumWlwFJfQ7gCGXrghTnhY2sVdDC3qtLkwlPhvIYikiCjewggXffHZ5iUkan19hOCorj4WFlWP25x4w8In/OnArZUYZ5wZiw1ECDDaT9+kYKePJ070cjJt4ETxRUeevJH5HdWSnSP34mDWal2wTdnNS0J6DaZw+PeRV5O3rfCQ412HYtZQJop5ViMldIv2+qUl0jzq3F4384RoyCNA9C0ricD9Jw6RWB1Leywbt25vH3P+8k8nU6
+OXQ5+5kCXMc/plKIt8Jrq1+tGO3Dw1oKhuPow/TZMYBJAd/eps876IwnrdsCwG1yv6LsZpnxE3L8cqEuIGs6VwAYPSgz2o/0bwnrNtif6Z8OeqiI744iDYGRD1n2uCliU8VIkIPhbM3bRcyhUETTjVNj/xM8kcfKqznzm2Zsm1fielHsd/EG3iZKD0c5QWyyI8YetxASsOpfLfGs3uOcqgW7NqD260MNNcM+6VwOTbBER63P+hN+MGc0YoODtGTfW7tReu/Gn4wyrWLHDzv6SUCL6YlDHa2mwqbriNWHMtXIaJTdB0Rw9DeZo+vpupMrTTjqvlM+dEpLc9Nkvjgylg1WBsqYOKbuqJpl9vmy9CY30ZsNH97mOkL0mJJY9wA7oHwrl/cG0PUvXe3CTGu22JtfrrEnJy5ZUvgMQzykbIT6K/WeFXPSdrr3wuUyQyKG9JWvvsT8AwWGFFvUZuP/PsY5sWp7DMotNXLIhRg+JffVx5zWDiVLfz3NeB8usjWq
 {
  "what": "legion-updates",
- "number": 5,
+ "number": 15,
  "date": "2026-12-29",
  "python": "3.14.11",
  "new": [
-  "He lives in his room now: he gets up, his staff turns into a bat and then a ring on his finger, and he walks about. His cave is louder, too, and \u201cHow loud\u201d stands on 7 of 10 again.",
-  "While you see your PC's screen, \u201cOther monitor\u201d takes you to its next one. On a phone's hotspot screens start at \u201cfastest\u201d to save data. The settings have a switch for that.",
-  "What you send arrives once, even when the line breaks, and \u201cStop all\u201d stops all of it. The files are on the lower screen at every game now, not only at the first."
+  "Touching the screen or pressing a button doesn't close Legion any more while you're controlling your Go."
  ],
  "files": {
   "Legion.apk": {
-   "size": 5503565,
-   "sha256": "624df02ce605c883927e5d1f439fe677760c91fecda47134353279bb288e916f"
+   "size": 5503145,
+   "sha256": "ce8a7b260138a49b42ce07454a68b6f54ee643b2ec21f6f2967e69f385fcd00d"
   },
   "pc/box.md": {
    "size": 3947,
@@ -23,8 +21,8 @@ MTbDDYtrA8y7xs51OYyJE8GCb2PqhCiTtldd3pzsA03BWjid76z8k4+oU8xI33oEk1cON00xAK3Jd2q8
    "sha256": "e95de8c22d0dc0da182d560034d3f42f3f801ec64935794d6c00e41ae99d3a1e"
   },
   "pc/keep.py": {
-   "size": 16994,
-   "sha256": "e08f4ad7b76a4cf931de53f3b39741126377ccafa9ba4650621637845954fc04"
+   "size": 17032,
+   "sha256": "0aa1dff5c0df8ed31e141f8b3bc5d5dd91c4cb65d2a71f4282d6bd777bc6a8e1"
   },
   "pc/legion.py": {
    "size": 322138,
@@ -59,16 +57,16 @@ MTbDDYtrA8y7xs51OYyJE8GCb2PqhCiTtldd3pzsA03BWjid76z8k4+oU8xI33oEk1cON00xAK3Jd2q8
    "sha256": "d845147eb4287d642c45491223c057ef0029cf391b010393aa2e22d70124aef7"
   },
   "pc/setup.ps1": {
-   "size": 38127,
-   "sha256": "71805591e2fab32da820824ba63e5856bc4d7e2696f342a4c4d51ea46cf8315d"
+   "size": 38167,
+   "sha256": "6df70aeacfb3013fd1417bd6155538c800a9154f80aab1cc1714576a50f72b1e"
   },
   "pc/sight.html": {
    "size": 21537,
    "sha256": "925e93a98678c3d2bf7bb43fd56c6ca237ff10acfcfb87d22ff44c2e42569c59"
   },
   "pc/version.json": {
-   "size": 611,
-   "sha256": "1275faafdcebe8119e1b14a55a7baa0ae50163980c3018383715a886dd902097"
+   "size": 153,
+   "sha256": "e9fdc35f0e8483b79c7cfb4b86cdff431d4baa51bfbdbbbcb813c0ffd06b9ecd"
   }
  }
 }

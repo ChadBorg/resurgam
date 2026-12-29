@@ -66,8 +66,8 @@ def latest(blob):
 
 
 def called(n):
-    """What people read. The number itself is a whole one everywhere else."""
-    return f"1.0.{n}"
+    """What people read: 5 is 1.0.5, 15 is 1.1.5. The number itself is a whole one everywhere else."""
+    return f"1.{n // 10}.{n % 10}"
 
 
 def number(app):
