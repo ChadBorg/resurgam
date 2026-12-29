@@ -1048,6 +1048,17 @@ public class Robo {
         want("nonsense does nothing", heard(p).stream().noneMatch(m -> m.optString("on").equals("shared")));
         want("that nothing of it can be read stands on the page", heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optBoolean("bad") && m.optJSONObject("with").optString("words").equals("Legion can't read what was shared.")));
         want("and the page is still the same", shadowOf(web(main.get().sheet)).getLastLoadedUrl(), "https://legion.local/");
+
+        // Android needs memory
+        clear(p);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE);
+        idle(0);
+        want("only left for a moment: nothing is given back", heard(p).stream().noneMatch(m -> m.optString("on").equals("tight")));
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND);
+        idle(0);
+        want("Android runs out of memory: the page hears it", heard(p).stream().filter(m -> m.optString("on").equals("tight")).count(), 2L);
         main.pause().stop().destroy();
         idle(0);
     }

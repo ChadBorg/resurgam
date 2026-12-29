@@ -435,6 +435,11 @@ final class Shell implements Carrier.Home {
         all("sense", what, 0);
     }
 
+    /** Android needs memory. */
+    void tight() {
+        all("tight", new JSONObject(), 0);
+    }
+
     // ---------------------------------------------------------------- the news
 
     /** Keeps the one question open while somebody looks, or for a while after they have begun something. None otherwise. */

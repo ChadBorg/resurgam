@@ -300,6 +300,8 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
                                     // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
                                     // saver: the owner has Android's battery saver on. Then nothing moves that needn't
 
+    Shell.onTight = () => {...}     // Android runs out of memory: whatever is only kept to be quicker goes. Not after every short look at another app
+
 ## Settings the shell keeps
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
