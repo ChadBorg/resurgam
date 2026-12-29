@@ -520,8 +520,11 @@ public class Robo {
             this.world = world;
             drives(p);
 
+            ask(p, "set", "sparing", false);
             r = ask(p, "unlink");
             want("no drives any more", drive.queryRoots(null).getCount(), 0);
+            want("what the owner has set stays: \"Save data on a hotspot\" is still off", droid.shell.state().optJSONObject("set").optBoolean("sparing", true), false);
+            ask(p, "set", "sparing", true);
             want("and the old addresses open nothing", closed(kept));
             want("unlinked, the Keystore is empty", r.optBoolean("ok") && Keys.ALL.isEmpty());
             want("and nothing that was fetched stays", until(() -> {
