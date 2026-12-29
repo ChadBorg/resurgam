@@ -37,7 +37,7 @@ export function draw(stage, s) {
     const f = glow / list.length * (1 - .75 * duck) * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 + .1 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
   })
   candles(true); for (const b of s.bats) if (b.kind && !b.on) hanging(b)
-  if (s.staff !== false) put(`staff${s.staff || 0}`, () => staff(6, 112), X - 85, Y + 3)
+  if (s.staff !== false) put(`staff${s.staff || 0}`, () => staff(6, 112), X - 85, Y + 4)
   const out = s.armR && Math.abs(s.armR.wrist[0]) > 60, sleep = s.bats.filter(b => b.on), hung = sleep.map(b => b.on).sort().join(""); for (const b of sleep) hanging(b); put("chair" + !out + hung, () => chair(!out, hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
   for (const b of s.bats) if (b.back) bat(b)
   function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on) holds(b) }
@@ -78,6 +78,6 @@ function paper(stage, s, l) {
 // How everything stands when nothing is going on.
 export function rest(time) {
   const nod = i => { const w = time * (1.1 + .5 * grain(i, 3)) + 9 * grain(i, 1); return Math.sin(w * 2.6) * (Math.sin(w * .7) > -.2 ? 1 : .3) }
-  return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, lid: .4, look: .3, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: {elbow: [45, -58], wrist: [42, -43], what: "hold"}, armR: {elbow: [45, -58], wrist: [42, -43], what: "hold"},
+  return {time, breath: .8 + .8 * Math.sin(time * 1.1), left: {tip: -12, lid: .5, x: 5, y: -3}, mid: {down: 1, lid: .4, look: .3, tip: 0}, right: {tip: 8, lid: 0, x: 3, y: -1}, armL: {elbow: [51, -58], wrist: [49, -45], what: "hold"}, armR: {elbow: [51, -58], wrist: [49, -45], what: "hold"},
     book: {n: 0, turning: 0}, bats: ROOST.map((b, i) => ({...b, x: CX + b.x, sleeps: i, nod: nod(i), sway: (b.on ? .9 : 1.4) * Math.sin(time * .9 + (b.pair ? 0 : i * 2)), back: true})), bits: []}
 }

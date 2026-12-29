@@ -67,6 +67,10 @@ export function cave(W, H, {cx, floorY, groundY, room}) {
     else if (inSlab(x + .5, y - 5.5, 13) <= 1) rock.put(X, y, M.rock, grain(x >> 3, 5) * .2, -.6, (stone(x, y * 3, 19, 77).crack < .9 ? -1.1 : 0) - .1)
     else if (y > ey && inSlab(x + .5, y - 10.5, 13) <= 1) rock.put(X, y, M.rock, (x - cx) / rx * .7, .1, -1 + (x % 11 === 0 ? -.8 : 0))
   }
+  // two ledges of stone for the candles at the walls, and the crack in the slab the staff stands in
+  const ledge = (x0, x1, y, d) => { for (let x = x0; x <= x1; x++) { const in1 = d < 0 ? x1 - x : x - x0, deep = Math.min(9, 2 + Math.round(in1 * .55 + wob(x, .5, 71))), top = y + (in1 < 2 ? 1 : 0); for (let v = top; v < y + deep; v++) rock.put(x + pad, v, M.rock, -d * .3, v === top ? -.9 : .1, v === top ? 2.6 : v === top + 1 ? 1 : -.9 - (v - y) * .2); for (let v = y + deep; v < y + deep + 2; v++) rock.put(x + pad, v, M.dark, 0, 0, 0) } }
+  ledge(-pad, cx - 98, 130, -1); ledge(cx + 102, W + pad - 1, 118, 1)
+  for (const [x, y, w] of [[-90, 193, 3], [-88, 194, 8], [-85, 195, 9], [-79, 196, 5]]) for (let i = 0; i < w; i++) rock.put(cx + x + i + pad, y, M.dark, 0, 0, 0)
   // --- near: black stones along the lower edge and the end of a rib, out of the light
   for (let x = -pad; x < W + pad; x++) { const d = Math.abs(x - cx) / (W / 2), e = H - 1 - 22 * step(.78, 1.1, d) - 4 * wob(x, .1, 17) * step(.6, .9, d) - 2 * wob(x, .37, 18) * step(.55, .8, d); for (let y = Math.max(0, Math.round(e)); y < H; y++) face(near, x, y, M.rock, {size: 10, seed: 61, ny: -.5 * clamp(1 - (y - e) / 6, 0, 1), lift: -1.3 - .4 * clamp((y - e) / 8, 0, 1)}) }
   near.group(() => near.line(smooth([[-9, -8], [-1, 30], [2, 70], [-4, 118], [-12, 150]], 8, false), [17, 14, 12, 10, 7], M.fossil, {lift: -2.6}), M.dark, -3)

@@ -127,7 +127,7 @@ void main(){
     float moon = pale * (max(0., dot(N, normalize(vec3(-.12, -.85, .3)))) * .3 + max(0., 1. - N.z * 1.25) * .25); if (layer < 3) moon *= 1.35;
     if (cut > -46.) { float r = max(0., 1. + cut / 46.) * (which == rift ? tear.x : tear.y); r *= layer < 3 ? r * r : r * r * .13; red += r * .3; moon += r * .16; }
     if (layer == 4) { moon *= .5; red *= .4; }
-    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
+    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; if (m == 6) red *= .08; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
     if (layer < 2) { float mist = fbm(vec2(q.x * .021 - time * .045 + float(layer) * 9., q.y * .055)) * smoothstep(size.y * .4, size.y * .72, q.y) * 1.5; if (layer == 0) { lev = lift + 2.3 * pale + b * .22 + all * 1.2; } lev += floor(mist * 3. + b * .3) * .5; }
     if (m == 19 && ring.y > 0.) {                        // fire in the grooves, as far as it has got
       float w = ring.z > .5 ? 1. - t : t, on = step(w, ring.x), f = fbm(vec2(q.x * .11 + time * .9, q.y * .2 - time * .5)), head = smoothstep(.05, 0., abs(w - ring.x)) * step(.002, ring.x) * step(ring.x, .998);

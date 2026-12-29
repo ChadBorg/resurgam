@@ -111,7 +111,7 @@ export function body({breath = 0} = {}) {
     s.poly([[-12, -84 + B], [12, -84 + B], [12, -58], [10, -46], [-10, -46], [-12, -58]], M.pelt, {puff: 6, lift: -.2})
     for (let y = -66; y < -46; y += 6) s.dot(-1, y, M.gold, .8, 2, 2)
     for (const x of [-7, 6]) s.line([[x, -68], [x * .95, -46]], 1, M.gold, {lift: -1.4})
-    const falls = x => { const v = ((Math.floor(x) + 41) % 4 + 4) % 4; return v === 0 ? -1.8 : v === 2 ? 1 : 0 }; for (const [p, l] of [[[[-6, -70 + B], [6, -70 + B], [5, -65 + B], [2.4, -64 + B], [0, -60 + B], [-2.4, -64 + B], [-5, -65 + B]], -.4], [[[-7, -83 + B], [7, -83 + B], [9, -76 + B], [7, -71.6 + B], [4, -70 + B], [1.4, -71.6 + B], [-1.4, -70 + B], [-4, -71.6 + B], [-7, -70.6 + B], [-9, -76 + B]], .3]]) { s.poly(p.map(([x, y]) => [x, y + 1]), M.lace, {flat: true, lift: -3.4}); s.poly(p, M.lace, {flat: true, lift: l, tone: falls}) }
+    const falls = (x, y) => { const v = ((Math.floor(x) + 41) % 4 + 4) % 4; return (v === 0 ? -1.8 : v === 2 ? 1 : 0) - (y < -78 + B ? 2.4 : y < -75 + B ? 1.4 : .5) }          // his chin throws its shadow on it; for (const [p, l] of [[[[-6, -70 + B], [6, -70 + B], [5, -65 + B], [2.4, -64 + B], [0, -60 + B], [-2.4, -64 + B], [-5, -65 + B]], -.4], [[[-7, -83 + B], [7, -83 + B], [9, -76 + B], [7, -71.6 + B], [4, -70 + B], [1.4, -71.6 + B], [-1.4, -70 + B], [-4, -71.6 + B], [-7, -70.6 + B], [-9, -76 + B]], .3]]) { s.poly(p.map(([x, y]) => [x, y + 1]), M.lace, {flat: true, lift: -3.4}); s.poly(p, M.lace, {flat: true, lift: l, tone: falls}) }
   }, 0)
   for (const d of [-1, 1]) {
     const f = d < 0 ? p => p : flip
@@ -129,7 +129,7 @@ export function body({breath = 0} = {}) {
       s.line(f(ragged([-35, -68 + B], [-13, -66 + B], 4, 0, 0, 1)), 1, M.gold, {lift: -.7})
     }
   })
-  s.line([[-13, -76 + B], [-7, -72.6 + B], [0, -71.6 + B], [7, -72.6 + B], [13, -76 + B]], 1.4, M.gold, {tone: x => (x % 2 ? .5 : -.8)})
+  s.line([[-13, -76 + B], [-7, -72.6 + B], [0, -71.6 + B], [7, -72.6 + B], [13, -76 + B]], 1.4, M.gold, {tone: x => (x % 2 ? .5 : -.8) - (Math.abs(x) < 9 ? 2.6 : 0)})
   for (const x of [-14, 13]) s.poly([[x - 2.6, -79 + B], [x + 3, -79 + B], [x + 3, -74 + B], [x - 2.6, -74 + B]], M.gold, {puff: 2, lift: .6})
   return s
 }
@@ -161,7 +161,11 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 export function arm({from = [27, -76], elbow, wrist, what = "hold"} = {}) {
   const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = sleeve(s, from, elbow, wrist, 1, what)
   const F = (...p) => p.map(([u, w]) => at(u, w))
-  if (what === "hold") { s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -4], [15, -5.4], [19, -4.6], [22, -3]), F([11, -1], [17, -1.6], [21, -.6], [24, .8]), F([11, 2], [16, 2.4], [20, 3], [23, 4.2]), F([9, 4.4], [13, 6], [16, 7], [18, 8.4])]) }, M.rim, -1.6) }
+  if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
+    const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
+    s.group(() => { fingers(s, [H([[1, 8], [-4, 13.6], [-9, 14.4], [-11.6, 11.6]]), H([[-2, 8], [-8, 12.6], [-14, 13.8], [-17, 10.6]]), H([[-4, 7], [-12, 11], [-19, 12.6], [-22, 9.4]])], 3) }, M.rim, -1.6)
+    s.group(() => { s.poly(H([[4, -3], [-3, -4], [-8, -1], [-8.6, 4], [-6, 8.6], [-1, 11], [4, 8], [6, 2]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[2, -1], [-4, -2], [-6.4, 2], [-4, 6], [0, 3]]), M.pelt, {flat: true, lift: 1.6}); fingers(s, [H([[-4, 0], [-9, -3], [-13.6, -4.4], [-18.6, -3.4]])], 3.4) }, M.rim, -1.6)
+  }
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
   if (what === "shut") s.group(() => { s.poly(F([3, -5.6], [9, -7], [13, -6], [14, 0], [13, 6], [9, 7], [3, 5.6]), M.pelt, {puff: 5, lift: .6}); for (const w of [-4, 0, 4]) s.line([at(6, w * .8), at(12, w)], 1, M.pelt, {lift: 2.2}); fingers(s, [F([11, -5.4], [17, -9], [22.4, -10.8], [28, -11.4]), F([13, -2], [20, -3.4], [25, -3.8], [30.6, -3.2]), F([13, 1.8], [20, 2.8], [25, 4], [30, 6]), F([11.6, 5.4], [16.6, 9], [20.4, 11.4], [24.6, 14.4])], 3.4) }, M.rim, -1.6)
   if (what === "perch") s.group(() => { s.poly(F([3, -5], [8, -6], [12.6, -4], [13, 3], [9, 5.6], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([9, 4.4], [12, 9], [13, 13], [11.6, 17.6]), F([12, 2.4], [18.4, 4.4], [22.4, 8], [23, 12.6]), F([12.6, -1], [20, -1], [25, 1.6], [27.4, 6]), F([11.6, -4.4], [18, -6.8], [23.6, -6.2], [27.6, -2.6])], 3.4) })
@@ -178,7 +182,7 @@ export function staff(lean = 0, long = 150) {
   s.group(() => {
     s.line([[0, 2], [0, -long + 20]], 3.4, M.wood, {tone: (x, y) => (soft(x * .7, y * .16) > .62 ? -.8 : 0)})
     s.line([[-1, 0], [-1, -long + 20]], 1, M.wood, {lift: 1})
-    for (const y of [-4, -40, -44, -78, -long + 26]) s.line([[-2.6, y], [2.6, y]], 3, M.gold)
+    for (const y of [-40, -44, -78, -long + 26]) s.line([[-2.6, y], [2.6, y]], 3, M.gold)
     s.poly([[-2.6, 0], [2.6, 0], [0, 7]], M.iron, {puff: 2, lift: 1})
   })
   const o = -long + 22, c = o - 11, R = 12.6, pt = (a, r) => [r * Math.cos(a), c + r * Math.sin(a)]
