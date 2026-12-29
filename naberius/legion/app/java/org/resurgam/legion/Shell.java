@@ -48,6 +48,7 @@ final class Shell implements Carrier.Home {
     final Buttons buttons;
     final Sounds sounds;
     private final AtomicBoolean beating = new AtomicBoolean();
+    volatile boolean covered;                           // the last touch went through another app's window
     private JSONObject facts;
 
     private Halt listening;                             // the one long question, while the app is seen
@@ -187,6 +188,7 @@ final class Shell implements Carrier.Home {
     }
 
     void key(String name, String from, boolean down) {
+        covered = false;                                // a button can't be pressed through a window
         buttons.set(name, from, down, ms());
         tick();
     }
@@ -410,7 +412,12 @@ final class Shell implements Carrier.Home {
         final Phone.Later then = what -> {
             if (from.page != null && n > 0) from.page.send(Text.object("n", n, "got", what).toString());
         };
-        switch (m.optString("do")) {
+        String what = m.optString("do");
+        if (covered && (what.matches("copy|again|give|link|unlink|forget") || what.equals("call") && !w.optString("method").equals("GET"))) {
+            then.got(Text.object("ok", false, "status", 403, "problem", "covered", "copies", new JSONArray(), "words", "Another app lies over Legion there, so that touch didn't count. Press the button A instead."));
+            return;
+        }
+        switch (what) {
             case "clock": then.got(Text.object("clock", clock())); break;
             case "hello":
                 from.ready = true;

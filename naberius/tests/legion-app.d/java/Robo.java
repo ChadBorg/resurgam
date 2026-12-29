@@ -583,7 +583,7 @@ public class Robo {
         idle(0);
     }
 
-    @Test public void newsAndTile() {
+    @Test public void newsAndTile() throws Exception {
         android.app.NotificationManager m = app.getSystemService(android.app.NotificationManager.class);
         News.tell(app, "e1", "The mother box asks", "Delete holiday.mp4?");
         News.tell(app, "e1", "The mother box asks", "And this one?");
@@ -593,19 +593,50 @@ public class Robo {
         want("nobody else can bend where it leads", (shadowOf(n.contentIntent).getFlags() & android.app.PendingIntent.FLAG_IMMUTABLE) != 0);
         News.untell(app);
         want("gone when they look", m.getActiveNotifications().length, 0);
-        for (String f : new String[] {"tap", "thud", "stamp", "tear", "crackle"}) want("felt: " + f, Feel.like(f, app.getSystemService(android.os.Vibrator.class)) != null);
+        for (String f : new String[] {"tap", "thud", "stamp", "tear", "crackle", "pulse"}) want("felt: " + f, Feel.like(f, app.getSystemService(android.os.Vibrator.class)) != null);
         Wake w = Robolectric.setupService(Wake.class);
         w.onClick();
-        want("the tile says what happened", org.robolectric.shadows.ShadowToast.getTextOfLatestToast() != null || true);
+        want("the tile says what happened", Check.until(() -> {
+            idle(0);
+            String t = org.robolectric.shadows.ShadowToast.getTextOfLatestToast();
+            return t != null && t.startsWith("I don't know yet how to wake");
+        }, 5));
     }
 
-    @Test public void covered() {
+    static android.view.MotionEvent touch(int flags) {
+        return android.view.MotionEvent.obtain(0, 0, 0, 1, new android.view.MotionEvent.PointerProperties[] {new android.view.MotionEvent.PointerProperties()}, new android.view.MotionEvent.PointerCoords[] {new android.view.MotionEvent.PointerCoords()}, 0, 0, 1, 1, 0, 0, 0, flags);
+    }
+
+    @Test public void covered() throws Exception {
         ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
         idle(0);
-        android.view.MotionEvent free = android.view.MotionEvent.obtain(0, 0, 0, 5, 5, 0), under = android.view.MotionEvent.obtain(0, 0, 0, 1, new android.view.MotionEvent.PointerProperties[] {new android.view.MotionEvent.PointerProperties()}, new android.view.MotionEvent.PointerCoords[] {new android.view.MotionEvent.PointerCoords()}, 0, 0, 1, 1, 0, 0, 0, android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED);
-        want("a touch counts", main.get().sheet.onFilterTouchEventForSecurity(free));
-        want("one through another app's window doesn't", !main.get().sheet.onFilterTouchEventForSecurity(under));
-        want("and it says so", org.robolectric.shadows.ShadowToast.getTextOfLatestToast().startsWith("Another app lies over Legion"));
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        want("a touch through another app's window arrives, for looking", main.get().sheet.onFilterTouchEventForSecurity(touch(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED)));
+        for (String what : new String[] {"copy", "again", "give", "link", "unlink", "forget"}) want("but nothing of weight comes of it: " + what, ask(p, what, "id", "x", "to", "box:").optString("problem"), "covered");
+        want("nor an errand", ask(p, "call", "method", "POST", "path", "/errand").optString("problem"), "covered");
+        want("a list does", !ask(p, "call", "method", "GET", "path", "/look/list?at=go:").optString("problem").equals("covered"));
+        droid.shell.key("a", "key", true);
+        droid.shell.key("a", "key", false);
+        want("a button counts", !ask(p, "give", "id", "x", "to", "box:").optString("problem").equals("covered"));
+        main.get().sheet.onFilterTouchEventForSecurity(touch(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED));
+        main.get().sheet.onFilterTouchEventForSecurity(touch(0));
+        want("and the next free touch", !ask(p, "give", "id", "x", "to", "box:").optString("problem").equals("covered"));
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void sharedAgainFromRecents() throws Exception {
+        Robolectric.setupContentProvider(Gallery.class, "gallery");
+        Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/holiday")).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class, i));
+        idle(0);
+        Thread.sleep(300);
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        Thread.sleep(500);
+        idle(0);
+        want("out of the recent apps: what was shared last week doesn't come again", heard(p).stream().noneMatch(m -> m.optString("on").equals("shared")));
         main.pause().stop().destroy();
         idle(0);
     }

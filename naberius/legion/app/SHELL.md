@@ -62,6 +62,7 @@ As in LINK's protocol (`notes/LOOK-PROTOCOL.md`, "Places"): `go:/Downloads/a b.t
 | `slow` | it took longer than `patience` |
 | `stopped` | the page was left meanwhile, or the shell is closing |
 
+`problem: "covered"` (403) comes from the shell itself: the last touch went through a window of another app, so nothing of weight happens by it (sending, errands, answers, linking). Say `words`; the button A does it. Looking and scrolling always work.
 A bad call (a path with a line break, a method that doesn't exist) is `status: 400, problem: "call"`.
 
 ## What is new

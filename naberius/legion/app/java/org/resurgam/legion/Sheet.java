@@ -191,11 +191,10 @@ final class Sheet extends FrameLayout implements Stage.Page {
         broken = 0;
     }
 
-    /** Another app lies over this one just there, and a touch through it may be meant for something else. Android tells, and it doesn't count. */
+    /** Another app lies over this one just there: a filter for the light, or somebody who wants the owner to press something they don't see. Looking goes on, the shell lets nothing of weight happen by it. */
     @Override public boolean onFilterTouchEventForSecurity(MotionEvent e) {
-        if ((e.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) == 0) return super.onFilterTouchEventForSecurity(e);
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) droid.say("Another app lies over Legion there, so that touch didn't count.");
-        return false;
+        droid.shell.covered = (e.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0;
+        return super.onFilterTouchEventForSecurity(e);
     }
 
     /** Back closes the keyboard first. */
