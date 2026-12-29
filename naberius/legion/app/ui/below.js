@@ -94,7 +94,7 @@ export class Cave {
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
   sum(ids) { return together(ids.map(id => this.jobs.get(id)).filter(Boolean)) }
   *errand(midway) {
-    if (this.life.s.away) { yield* this.alone(midway); this.asked = false; if (this.gone && [...this.jobs.values()].some(j => !j.told)) this.wants(); return }
+    if (this.life.s.away) { yield* this.alone(midway); this.asked = false; if ([...this.jobs.values()].some(j => !j.told)) this.wants(); return }
     const l = this.life; let b = null; const pick = () => l.pick(l.flock.filter(o => o.mode === "hang" && Math.abs(o.r.x) < 115)) || l.flock.find(o => o.mode === "hang"), fell = this.fell && Shell.clock() - this.fell.when < 2500 ? this.fell : null; this.fell = null
     if (fell) { b = E.stranger(l, fell); l.run(E.circles(l, b), "circles") } else b = pick()
     if (midway) { const {from, ids} = this.next(); E.midway(l, ids.length, from, Math.min(.98, this.sum(ids) || 0)); if (yield* E.burns(l, from, () => this.sum(ids))) return yield* this.leftover(ids); yield* E.cools(l) }
