@@ -2,6 +2,7 @@
 
     legion                              opens it: two sides, with keys and mouse
     legion go                           the same, right at the Go. Also: thor, pc
+    legion thor saves                   opens the nearest folder of that name, wherever it lies
     legion look go:/Downloads           lists a folder. "legion look go" shows what there is
     legion find holiday                 looks for a name on every device
     legion find videos from yesterday, over 1 GB, on the thor
@@ -4774,6 +4775,27 @@ def do_find(look, words):
     return 0 if many else 1
 
 
+def nearest(look, head, words):
+    """The folder of that name which lies nearest to the top, so nobody has to remember the way."""
+    wish, looked, live = Wish(f'"{words}"'), 0, sys.stdout.isatty()
+    wish.kind, first = "folder", None
+    for got in wish.ask(look, f"{head}:/"):
+        for i in got["hits"]:
+            depth = i["at"].count("/"), i["name"].casefold() != words.casefold(), len(i["name"])
+            if first is None or (depth[1], depth[0], depth[2]) < first[0]:
+                first = (depth[1], depth[0], depth[2]), i["at"]
+        if first and not first[0][0] or got.get("looked", 0) > 20000 and first:           # called exactly so: the nearest ones come first
+            break
+        if live and got.get("looked", 0) > looked + 2000:
+            looked = got["looked"]
+            tell(f"\rLooking for {squeeze(safe(words), 40)} {MORE} {looked:,}", end="")
+    if live and looked:
+        tell("\r" + " " * 70 + "\r", end="")
+    if not first:
+        tell(f"No folder on {'this PC' if head == look.me == 'box' else 'the ' + CALLED[head]} is called \"{safe(words)}\".")
+    return first and first[1]
+
+
 def do_open(look, at):
     """Opens a file here, with the program that belongs to it. A folder opens in the window."""
     what = look.about(at)
@@ -4852,7 +4874,8 @@ def main(args):
         tell(legion.__doc__.strip() if args[1:2] == ["all"] else __doc__.strip().rpartition("\n\n")[0])
         return 0
     legion = line_()
-    mine = what in ("", "look", "copy", "log", "ledger", "find", "open") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
+    folder = re.fullmatch(r"(?i)((?:legion )?go|thor|pc|box|computer|mother ?box) +([^:]+)", " ".join(args))       # "legion thor saves"
+    mine = folder or what in ("", "look", "copy", "log", "ledger", "find", "open") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
     if not mine or what == "look" and args[1:2] in (["on"], ["off"]):
         return legion.main(args)
     if not hasattr(legion, "Look"):
@@ -4876,6 +4899,9 @@ def main(args):
             return do_find(look, " ".join(rest))
         if what == "open" and rest:
             return do_open(look, place_of(look, " ".join(rest)))
+        if folder:
+            begin = nearest(look, TYPED[folder[1].lower()], folder[2])
+            return browse(look, begin, "") if begin else 1
         begin = place_of(look, " ".join(args)) if what not in ("", "look", "open") else ""
         here = ""
         with contextlib.suppress(Exception):

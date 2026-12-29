@@ -1007,6 +1007,8 @@ def commands():
     code, out, err = plain(["copy", "x"]); want("half a command", (code, "For example" in out), (1, True))
     code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
     code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))
+    t = Tube(args=["go", "games"], w=100, h=24); want("a folder by its name alone", t.see("Legion Go ► Downloads ► Games", "save-1.dat")); t.send("q"); t.end(); t.close()
+    want("a folder that isn't there", (plain(["thor", "no", "such"])[:2], plain(["thor", "games"], {"state": {"thor": "off"}})[:2]), ((1, 'No folder on the Thor is called "no such".\n'), (1, "Your Thor is off or out of reach.\n")))
     code, out, err = plain(["find", "holiday"]); want("legion find", (code, sorted(l.split("  ")[-1].strip() for l in out.strip().split("\n"))), (0, ["box:/Pictures/Holiday/", "go:/Downloads/Holiday in the mountains 2026.mp4"]))
     want("said as one says it", plain(["find", "videos", "over", "30", "MB", "on", "the", "go"])[1].count(".mp4\n"), 2); want("and nothing that fits", plain(["find", "holiday from july 1999 on the go"])[:2], (1, 'Nothing anywhere fits: "holiday" · July 1999 · on the Legion Go. A name in "..." is taken as it is.\n'))
     want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing anywhere is called "nothing like it".\nYour Thor is off or out of reach.\n'))
