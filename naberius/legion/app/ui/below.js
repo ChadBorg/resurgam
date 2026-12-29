@@ -47,8 +47,8 @@ export class Cave {
   goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
-    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (this.busy || l.asleep || l.dozes || l.s.away) this.until = 0; else this.until ||= Shell.clock() + 1000 * l.between(...READS)
-    if (!this.busy && !l.asleep && !l.dozes) { if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (this.until && Shell.clock() > this.until && this.heat < 2 && !this.low && !l.quirk) this.roams() }
+    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (this.busy || l.asleep || l.dozes || l.s.away) this.until = 0; else { this.until ||= Shell.clock() + 1000 * l.between(...READS); if (l.quirk) this.until = Math.max(this.until, Shell.clock() + 9000) }          // after something odd he reads on for a moment
+    if (!this.busy && !l.asleep && !l.dozes) { if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (this.until && Shell.clock() > this.until && this.heat < 2 && !this.low) this.roams() }
     const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
   }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }

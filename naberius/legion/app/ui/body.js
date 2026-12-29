@@ -47,25 +47,26 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false} 
 export function back({elbow, wrist, b = 0, towards = false}) { const s = new Sheet(84, 84, -14, 102); sleeve(s, elbow, wrist, {b, towards}); return s }
 
 // The trunk: the coat's sides, and between its lapels a black chest
-export function trunk({breath: b = 0} = {}) {
+export function trunk({breath: b = 0, bare = false} = {}) {          // bare: without the belt, it belongs to his lap then
   const s = new Sheet(80, 60, 40, 98)
   for (const d of [-1, 1]) { const g = d < 0 ? flip : p => p; s.poly(g([[8, -84 - b], [28, -82 - b], [33, -70 - b], [31, -58], [27, -40], [7, -40]]), M.coat, {puff: 9, lift: -1.4}) }
   s.poly([[-15, -86 - b], [15, -86 - b], [13, -64 - b], [8, -40], [-8, -40], [-13, -64 - b]], M.pelt, {flat: true, lift: -1.4})
   s.poly([[-13, -82 - b], [-1, -80 - b], [-1, -69 - b], [-5, -65 - b], [-10, -66 - b], [-13, -72 - b]], M.pelt, {flat: true, lift: 1.7}); s.poly([[1, -80 - b], [13, -82 - b], [13, -72 - b], [10, -66 - b], [5, -65 - b], [1, -69 - b]], M.pelt, {flat: true, lift: 0})
-  s.poly([[-13, -54], [13, -54], [13, -50], [-13, -50]], M.dark, {flat: true, lift: 1}); s.line([[-13, -53.6], [13, -53.6]], 1, M.gold, {lift: -1.6}); s.poly([[-2.6, -54.6], [2.6, -54.6], [2.6, -49.6], [-2.6, -49.6]], M.gold, {puff: 1.6, lift: -.4}); s.poly([[-1, -53], [1, -53], [1, -51], [-1, -51]], M.dark, {flat: true})
+  if (!bare) { s.poly([[-13, -54], [13, -54], [13, -50], [-13, -50]], M.dark, {flat: true, lift: 1}); s.line([[-13, -53.6], [13, -53.6]], 1, M.gold, {lift: -1.6}); s.poly([[-2.6, -54.6], [2.6, -54.6], [2.6, -49.6], [-2.6, -49.6]], M.gold, {puff: 1.6, lift: -.4}); s.poly([[-1, -53], [1, -53], [1, -51], [-1, -51]], M.dark, {flat: true}) }
   s.poly([[-8, -62 - b], [-1, -63 - b], [-1, -52], [-6, -52]], M.pelt, {flat: true, lift: 0}); s.line([[0, -82 - b], [0, -56]], 1, M.pelt, {lift: -5})
   return s
 }
 // What lies over the shoulders: the lapels with their gold edge, the necks, and the mane they come out of
 // hunch: he bends forward, and behind his heads the back of his neck comes into sight, 0 to 1
-export function yoke({breath: b = 0, bare = false, hunch = 0} = {}) {          // bare: without the lapels; on his feet they belong to the coat
+// belt: the lapels end at it, 0 as he sits, 1 as he'll be when he leaves the seat
+export function yoke({breath: b = 0, bare = false, hunch = 0, belt = null} = {}) {          // bare: without the lapels; on his feet they belong to the coat
   const s = new Sheet(80, 90, 40, 128)
   if (hunch) s.group(() => { const u = y => -88 - b - y * hunch; s.poly([[-31, u(0)], [-30, u(12)], [-25, u(21)], [-20, u(26)], [-17, u(26)], [-13, u(31)], [-9, u(31)], [-5, u(34)], [0, u(33)], [4, u(35)], [9, u(32)], [14, u(31)], [18, u(26)], [24, u(22)], [30, u(11)], [31, u(0)]], M.pelt, {flat: true, lift: 0}); for (const [x, y] of [[-18, 21], [-9, 26], [0, 28], [9, 26], [18, 21]]) s.line([[x, u(y)], [x + x * .1, u(y - 8)]], 1.6, M.pelt, {lift: 1.8}) }, M.rim, -1.6)
   if (!bare) for (const d of [-1, 1]) {
-    const g = d < 0 ? flip : p => p, B = p => g(p.map(([x, y]) => [x, y - b])), notch = d < 0 ? -66 : -67.5
-    s.line(B([[29.4, -83], [27, notch + 1], [22, notch + 3], [23, notch + 6], [11.6, -43]]), 1.4, M.coat, {lift: -3})
-    s.poly(B([[13, -88], [24, -88], [28.6, -84], [26, notch], [20.6, notch + 2.4], [22, notch + 5], [10, -43], [7, -43], [11, -62], [14, -74]]), M.lining, {puff: 5, lift: 1, tilt: [d * .1, -.1]})
-    s.line(B([[28.6, -84], [26, notch], [20.6, notch + 2.4], [22, notch + 5], [10, -43]]), 1.4, M.gold, {tone: (x, y) => (y % 5 === 0 ? -1.2 : 0)}); s.line(B([[13.6, -80], [11, -62], [7, -43]]), 1, M.lining, {lift: -2.4})
+    const g = d < 0 ? flip : p => p, c = belt ?? 0, B = p => g(p.map(([x, y]) => [x, y - b])), notch = (d < 0 ? -66 : -67.5) - 4 * c, end = belt == null ? -43 : -55 - 2 * c + b, last = belt == null ? 10 : 9.6
+    s.line(B([[29.4, -83], [27, notch + 1], [22, notch + 3], [23, notch + 6], [last + 1.6, end]]), 1.4, M.coat, {lift: -3})
+    s.poly(B([[13, -88], [24, -88], [28.6, -84], [26, notch], [20.6, notch + 2.4], [22, notch + 5], [last, end], [7, end], belt == null ? [11, -62] : [10.6, -66], [14, -74]]), M.lining, {puff: 5, lift: 1, tilt: [d * .1, -.1]})
+    s.line(B([[28.6, -84], [26, notch], [20.6, notch + 2.4], [22, notch + 5], [last, end]]), 1.4, M.gold, {tone: (x, y) => (y % 5 === 0 ? -1.2 : 0)}); s.line(B([[13.6, -80], belt == null ? [11, -62] : [10.6, -66], [7, end]]), 1, M.lining, {lift: -2.4})
   }
   for (const d of [-1, 1]) {                                // the outer necks bend outwards from the middle one's; 13 thick, all in shadow
     const g = d < 0 ? flip : p => p
@@ -93,7 +94,9 @@ export function stands({half = 0} = {}) {
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
 // sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him
 // in: how far each foot is drawn back under him, before he gets up: [the left one, the right one], 1 is where he'll stand
-export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0], taut = 0} = {}) {
+// bare: nothing presses it down any more, the hollow comes up to the straight edge of the seat; 1: what lay over his lap is gone, and one sees him down to where his legs part
+// belt: it's round his coat, 0 as he sits, 1 as he'll be when he leaves the seat. slide: the tails of his coat glide off his thighs. give: his knees go down and come together, his weight is over his feet
+export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0], bare = 0, belt = null, slide = 0, give = 0} = {}) {
   const s = new Sheet(120, 76, 60, 60)
   const leg = (x0, x1, y0, y1) => s.group(() => s.line([[x0, y0], [x1, y1 - 5], [x1, y1]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}))
   const foot = (x, y, toes) => s.group(() => {
@@ -101,42 +104,58 @@ export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0], taut 
     s.poly([[x - 3.4, y - 8], [x + 3.4, y - 8], [x + 3.6, y - 2.4], [x - 3.6, y - 2.4]], M.claw, {puff: 3})
   })
   const [p, r] = drawn, off = k => -3 * Math.sin(Math.PI * k), l = -18 + 4 * p, m = 27.6 - 6.6 * r
-  leg(-22 + 2 * p, l, -22, -6 + off(p)); foot(l, 1 + off(p), [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
-  leg(27 - 3 * r, m, -22, -1 - 2 * r + off(r)); foot(m, 5 - 2 * r + off(r), [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
-  // nothing lies in it any more: from knee to knee it's nearly a straight line, and the cloth falls down from there in folds
-  if (taut) s.group(() => { const e = lerp(-27, -34, taut), low = lerp(-23, -13, taut)
-    s.poly([[-12, e - 1], [18, e - 1], [21, low], ...ragged([21, low], [-16, low], 6, 3, 0, 5), [-16, low]], M.lining, {flat: true, lift: -1.4})
-    for (const [x, w] of [[-7.4, 1.8], [2, 2.2], [11.4, 1.8]]) { s.poly([[x - .5, e], [x + .5, e], [x + w * 1.3, low + 1], [x - w * .4, low + 1]], M.lining, {flat: true, lift: .8}); s.poly([[x - .6, e], [x - .2, e], [x - w * .3, low + 1], [x - w * 1.6, low + 1]], M.lining, {flat: true, lift: -2.6}) }
-    s.poly([[-14, -50], [20, -50], [19.4, -39], [18, e], [12, e + 1], [3, e + 1.6], [-6, e + 1], [-12, e], [-13.4, -39]], M.lining, {flat: true, lift: 0}); s.poly([[-13, -50], [19, -50], [15, -43], [3, -41], [-8, -43]], M.lining, {flat: true, lift: -2})
-    s.line([[-12, e + .4], [-6, e + 1.4], [3, e + 2], [12, e + 1.4], [18, e + .4]], 1, M.gold, {lift: -.8})
-  }, M.dark, 0); else
+  leg(-22 + 2 * p + 4 * give, l, -22, -6 + off(p)); foot(l, 1 + off(p), [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
+  leg(27 - 3 * r - 3 * give, m, -22, -1 - 2 * r + off(r)); foot(m, 5 - 2 * r + off(r), [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
+  if (bare < 1) {
   // the hollow: it falls from both thighs to the middle, comes forward and hangs over the edge of the seat in one wide bow
+  const F = (y, to = -26.4) => lerp(y, to, bare)
   s.group(() => {
-    s.poly([[-14, -50], [20, -50], [19, -38], [16, -31], [11, -26 + sag], [6, -23.6 + sag], [-1, -23.6 + sag], [-6, -26 + sag], [-11, -31], [-13, -38]], M.lining, {flat: true, lift: 0})
+    s.poly([[-14, -50], [20, -50], [19, -38], [16, F(-31, -27)], [11, F(-26 + sag)], [6, F(-23.6 + sag)], [-1, F(-23.6 + sag)], [-6, F(-26 + sag)], [-11, F(-31, -27)], [-13, -38]], M.lining, {flat: true, lift: 0})
     s.poly([[-14, -50], [-9, -50], [-5, -41 + sag], [-4, -34 + sag], [-8, -32 + sag], [-12, -37]], M.lining, {flat: true, lift: 1.2}); s.poly([[20, -50], [14, -50], [10, -41 + sag], [9, -34 + sag], [13, -32 + sag], [18, -37]], M.lining, {flat: true, lift: -1.2})
     s.poly([[-8, -50], [13, -50], [9, -42 + sag], [2, -39.6 + sag], [-4, -42 + sag]], M.lining, {flat: true, lift: -2}); s.poly([[-6, -36 + sag], [2, -34 + sag], [11, -36 + sag], [8, -30 + sag], [2, -29 + sag], [-3, -30 + sag]], M.lining, {flat: true, lift: .9})
-    for (const [p, l] of [[[[-9, -40], [-3, -36.6 + sag], [3, -35.8 + sag], [9, -37 + sag], [14, -41]], -2.6], [[[-9, -33], [-3, -29.4 + sag], [3, -28.6 + sag], [9, -29.8 + sag], [14, -33]], -2.6]]) s.line(p, 1, M.lining, {lift: l})
-    s.line([[-10, -29], [-6, -25.4 + sag], [-1, -23.8 + sag], [6, -23.8 + sag], [11, -25.6 + sag], [15, -29.4]], 1, M.gold, {lift: -.8})
+    for (const [p, l] of [[[[-9, -40], [-3, -36.6 + sag], [3, -35.8 + sag], [9, -37 + sag], [14, -41]], -2.6], [[[-9, -33], [-3, F(-29.4 + sag)], [3, F(-28.6 + sag)], [9, F(-29.8 + sag)], [14, -33]], -2.6]]) s.line(p, 1, M.lining, {lift: l})
+    s.line([[-10, F(-29, -26)], [-6, F(-25.4 + sag, -26)], [-1, F(-23.8 + sag, -26)], [6, F(-23.8 + sag, -26)], [11, F(-25.6 + sag, -26)], [15, F(-29.4, -26)]], 1, M.gold, {lift: -.8})
   }, M.dark, 0)
-  const thigh = (x, y, w, o) => s.group(() => {                       // x, y: the middle of the knee's edge; o: which way it's turned
+  } else {
+  // he himself: from the belt down to where his legs part, the inner sides of both thighs in shadow; and between them, what he sits on
+  s.poly([[-14, -46], [20, -46], [20, -30.6], [-15, -30.6]], M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
+  s.group(() => {
+    s.poly([[-15, -52], [18, -52], [21, -44], [21, -28.6], [15, -31], [10, -36], [5, -41.4], [2, -42.6], [-1, -41.8], [-5, -37], [-10, -31.4], [-16, -28.6], [-17, -44]], M.pelt, {flat: true, lift: -1.4})
+    s.poly([[-12, -51], [-2, -51], [-1, -45], [-4, -42.6], [-9, -45]], M.pelt, {flat: true, lift: 1.2}); s.poly([[2, -51], [14, -51], [11, -45.4], [6, -43], [2, -45]], M.pelt, {flat: true, lift: 0}); s.poly([[-16, -44], [-8, -43], [-5, -39], [-10, -33], [-16, -31]], M.pelt, {flat: true, lift: 0})
+    s.line([[0, -51], [1, -43]], 1, M.pelt, {lift: -5}); s.line([[-9, -46], [-4, -42]], 1, M.pelt, {lift: -5}); s.line([[12, -46.6], [6, -42.6]], 1, M.pelt, {lift: -5})
+  }, M.dark, 0)
+  }
+  if (give) for (const d of [-1, 1]) s.poly([[d * 14, -50], [d * 32, -47], [d * 35, -40], [d * 34, -32], [d * 16, -31]], M.lining, {flat: true, lift: -2.6})
+  const thigh = (x, y, w, o, out) => s.group(() => {                       // x, y: the middle of the knee's edge; o: which way it's turned; out: its outer side
+    // where it goes back to: under the coat as he sits; as he leans over his feet one sees it round up to his hip, and no light falls on it from above any more
+    const g = give, up = (a, h, b, k) => [x + lerp(w * a - o * .6, w * b, g), y - lerp(h, k, g)], [l0, r0, m0] = out < 0 ? [up(-.9, 13, -.2, 17.4), up(.84, 13, .84, 17.8), up(.4, 13, .5, 17.6)] : [up(-.9, 13, -.84, 17.8), up(.84, 13, .2, 17.4), up(.4, 13, -.1, 17.6)], round = g ? [up(out * .92, 11, out * .74, 14), up(out * .97, 7, out * .98, 8.6)] : []
     const F = [[x - w, y - 1], [x - w * .5, y + 1], [x + w * .3, y + 1.4], [x + w, y - .6], [x + w * 1.02, y + 6], [x + w * .84, y + 12], [x + w * .56 + o, y + 17], ...[.4, .1, -.24, -.54].flatMap((a, i) => [[x + w * a + o, y + 21.6 - i % 2 * 1.4], [x + w * (a - .14) + o, y + 18]]), [x - w * .74 + o * .6, y + 13], [x - w * .98, y + 7]]
     s.poly(F, M.pelt, {flat: true, lift: 0}); s.poly([[x + w * .5, y + 3], [x + w * 1.02, y], [x + w * 1.02, y + 6], [x + w * .84, y + 12], [x + w * .5 + o, y + 17], [x + w * .3 + o, y + 15], [x + w * .66, y + 9]], M.pelt, {flat: true, lift: -1.4})
     s.poly([[x - w * .5, y + 9], [x - w * .1, y + 8], [x + w * .1, y + 12], [x - w * .1 + o, y + 16], [x - w * .44 + o, y + 14]], M.pelt, {flat: true, lift: 1.7}); for (const [a, b, l] of [[-.7, 9, 4], [-.2, 12, 4.4], [.3, 11, 4], [.6, 8, 3]]) s.line([[x + w * a, y + b], [x + w * (a - .06) + o * .4, y + b + l]], 1, M.pelt, {lift: -5})
-    s.poly([[x - w * .9 - o * .6, y - 13], [x + w * .84 - o * .6, y - 13], [x + w * .98, y - 4], [x + w, y - .6], [x + w * .3, y + 1.4], [x - w * .5, y + 1], [x - w, y - 1], [x - w * .98, y - 4]], M.snout, {flat: true, lift: -.9})
-    s.poly([[x + w * .4 - o * .6, y - 13], [x + w * .84 - o * .6, y - 13], [x + w * .98, y - 4], [x + w, y - .8], [x + w * .6, y + .4]], M.pelt, {flat: true, lift: 1.7}); s.line([[x - w, y - 1], [x - w * .5, y + 1], [x + w * .3, y + 1.4], [x + w * .6, y + .6]], 1, M.snout, {lift: .9})
+    s.poly([l0, r0, ...(out > 0 ? round : []), [x + w * .98, y - 4], [x + w, y - .6], [x + w * .3, y + 1.4], [x - w * .5, y + 1], [x - w, y - 1], [x - w * .98, y - 4], ...(out < 0 ? [...round].reverse() : [])], g > .7 ? M.pelt : M.snout, {flat: true, lift: g > .7 ? 1.7 : -.9 - .8 * g})
+    s.poly([m0, r0, ...(out > 0 ? round : []), [x + w * .98, y - 4], [x + w, y - .8], [x + w * .6, y + .4]], M.pelt, {flat: true, lift: g > .7 ? .2 : 1.7 - g}); s.line([[x - w, y - 1], [x - w * .5, y + 1], [x + w * .3, y + 1.4], [x + w * .6, y + .6]], 1, M.snout, {lift: .9})
     s.poly([[x - w * 1.02, y + 4.6 - o * .4], [x - w * .3, y + 7.4 - o * .2], [x + w * .5, y + 6.4 + o * .2], [x + w * 1.04, y + 2.6 + o * .4], [x + w * 1.04, y + 4.8 + o * .4], [x + w * .5, y + 8.8 + o * .2], [x - w * .3, y + 9.8 - o * .2], [x - w * 1, y + 7 - o * .4]], M.gold, {flat: true, lift: -.7, tone: u => (u % 6 === 0 ? -1 : 0)}); s.poly([[x - w * .5, y + 5.4], [x - w * .1, y + 6.4], [x - w * .1, y + 10.6], [x - w * .5, y + 9.8]], M.gold, {puff: 1.6, lift: .5})
-  }, M.rim, -1.4)
-  thigh(-24, -38, 11.4, 3); thigh(28, -36.6, 11.4, -1)
+  }, give > .7 ? M.dark : M.rim, give > .7 ? 0 : -1.4)
+  thigh(-24 + 5 * give, -38 + 5 * give, 11.4 + give, 3, -1); thigh(28 - 6 * give, -36.6 + 4.6 * give, 11.4 + .6 * give, -1, 1)
   // the coat: over the outer half of the thighs, and down outside the knees, with its gold lines
   for (const d of [-1, 1]) {
     const L = d < 0, hem = L ? ragged([-49, -8], [-34, -9], 4, 4.4, .4, 4) : ragged([50, -7], [38, -9], 4, 4.6, -.4, 6); if (blow) for (const [i, p] of hem.entries()) { p[0] += d * blow * (i % 2 ? 2.4 : 1.4); p[1] -= Math.abs(blow) * (i % 2 ? 1 : 0) }
+    // on their way off his thighs they swing out, and they get shorter: they're drawn up behind him
+    const off = slide && (p => p.map(([x, y]) => { const f = Math.max(0, Math.min(1, (y + 46) / 26)); return [x + d * f * 5 * Math.sin(Math.PI * slide) + (y > -49 && y < -40 ? d * slide : 0), y > -46 ? -46 + (y + 46) * (1 - .6 * slide) - 2 * slide : y - 2 * slide * Math.min(1, Math.max(0, (-46 - y) / 2 + 1))] }))
+    if (slide) { const {poly, line, dot} = Sheet.prototype; s.poly = (p, ...o) => poly.call(s, off(p), ...o); s.line = (p, ...o) => line.call(s, off(p), ...o); s.dot = (x, y, ...o) => dot.call(s, ...off([[x, y]])[0], ...o) }
     s.group(() => {
       s.poly(L ? [[-12, -52], [-25, -53], [-38, -47], [-44.6, -36], [-47, -20], ...hem, [-35.6, -20], [-35.6, -31], [-33, -38], [-26, -44], [-15, -47.6]] : [[14, -52], [28, -52.4], [41, -46], [47.4, -35], [49, -20], ...hem, [39.6, -19], [40, -30], [37, -37], [29, -43.6], [18, -47]], M.coat, {puff: 6, bump: (x, y) => 1.4 * Math.sin((x * -d + (y + 50) * .24) * .62 + 1) * Math.min(1, Math.max(0, (y + 40) / 14))})
       const f = L ? [[[-33, -44], [-40, -39]], [[-36, -38], [-42, -28]], [[-37, -32], [-41, -19]]] : [[[37, -43], [43, -37]], [[40, -37], [45, -27]], [[41.6, -31], [43.6, -18]]]; for (const [a, c] of f) fold(s, a, c, .8)
       s.line(L ? [[-15, -47.6], [-26, -44], [-33, -38], [-35.6, -31], [-35.6, -20], [-34, -9]] : [[18, -47], [29, -43.6], [37, -37], [40, -30], [39.6, -19], [38, -9]], 1.5, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
       s.line(L ? ragged([-48.4, -10.5], [-35, -11.4], 4, 0) : ragged([49.4, -9.6], [39, -11.4], 4, 0), 1, M.gold, {lift: -.5})
-      for (const p of L ? [[[-44, -14], [-44, -21], [-41, -25], [-41, -32]], [[-39, -14], [-39, -18], [-38, -20], [-38, -26]]] : [[[45.6, -13], [45.6, -22], [43, -25], [43, -32]], [[41.6, -14], [41.6, -19]]]) { s.line(p, 1, M.gold, {lift: -.3}); const q = p[p.length - 1]; for (const [a, c] of [[0, -2], [-1, -1], [1, -1], [0, 0]]) s.dot(Math.round(q[0]) + a, Math.round(q[1]) + c, M.gold, .6) }
-    })
+      if (slide < .4) for (const p of L ? [[[-44, -14], [-44, -21], [-41, -25], [-41, -32]], [[-39, -14], [-39, -18], [-38, -20], [-38, -26]]] : [[[45.6, -13], [45.6, -22], [43, -25], [43, -32]], [[41.6, -14], [41.6, -19]]]) { s.line(p, 1, M.gold, {lift: -.3}); const q = p[p.length - 1]; for (const [a, c] of [[0, -2], [-1, -1], [1, -1], [0, 0]]) s.dot(Math.round(q[0]) + a, Math.round(q[1]) + c, M.gold, .6) }
+    }); if (slide) for (const f of ["poly", "line", "dot"]) delete s[f]
+  }
+  // the belt, over the coat, as it lies when he stands. Its clasp glides to where it will be then, and as he leans over we see it from above: it gets narrow
+  if (belt != null) {
+    const L = lerp(-54.6, -56.8, belt), R = lerp(-54.6, -53.4, belt), at = x => lerp(L, R, (x + 31) / 62), w = lerp(4.6, 2.8, belt), x = -7 * belt, h = lerp(6.4, 4, belt), y = at(x) + .6 - (1 - belt)
+    s.group(() => { s.poly([[-31, at(-31)], [0, at(0) + 1], [31, at(31)], [31, at(31) + w], [0, at(0) + 1.2 + w], [-31, at(-31) + w]], M.dark, {flat: true, lift: 1}); s.line([[-31, at(-31) + .6], [0, at(0) + 1.6], [31, at(31) + .6]], 1, M.gold, {lift: -1.6}); s.line([[-31, at(-31) + w - .6], [0, at(0) + .4 + w], [31, at(31) + w - .6]], 1, M.gold, {lift: -2.4}) }, M.dark, 0)
+    s.group(() => { s.poly([[x - 3.5, y], [x + 3.5, y], [x + 3.5, y + h], [x - 3.5, y + h]], M.gold, {puff: 1.6, lift: -.4}); s.poly([[x - 1.5, y + h * .3], [x + 1.5, y + h * .3], [x + 1.5, y + h * .72], [x - 1.5, y + h * .72]], M.dark, {flat: true}) }, M.dark, 0)
   }
   return s
 }
