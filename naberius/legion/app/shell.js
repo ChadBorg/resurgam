@@ -4,12 +4,13 @@
 (() => {
     for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
-    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Sense"];
+    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Sense", "Sight", "Numbers"];
     const mark = Math.random().toString(36).slice(2, 10);
     let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false, hold: false},
         set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true, hold: false}, app: "", webview: "", android: 0, fake: false};
     let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
+    let sight = {state: "none"};
     const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
     let begun;
     const ready = new Promise(done => { begun = done; });
@@ -41,7 +42,8 @@
         state = now.state;
         screens = now.screens;
         for (const job of now.copies) jobs.set(job.id, job);
-        begun({state, screens, copies: copies()});
+        if (now.sight.state !== "none") say("Sight", sight = now.sight);
+        begun({state, screens, copies: copies(), sight});
         for (const what of early.splice(0)) post(what);
     }
 
@@ -79,13 +81,15 @@
             case "stick": say("Stick", m.with); break;
             case "sense": say("Sense", m.with); break;
             case "tilt": say("Tilt", m.with); break;
+            case "sight": say("Sight", sight = m.with); break;
+            case "numbers": say("Numbers", m.with); break;
         }
     }
 
     // ------------------------------------------------ events
 
     // What comes before there is somebody to hear it waits. Of the things that only count now, the newest.
-    const only = {State: 1, Screens: 1, Stick: 1, Tilt: 1, Sense: 1};
+    const only = {State: 1, Screens: 1, Stick: 1, Tilt: 1, Sense: 1, Sight: 1, Numbers: 1};
 
     function say(name, what, when) {
         if (hears[name]) return call(hears[name], what, when);
@@ -138,6 +142,21 @@
         give: (id, to) => ask("give", {id: String(id), to: String(to)}),
         refuse: id => ask("refuse", {id: String(id)}),
         assistant: () => ask("assistant"),
+        see: head => ask("see", {head: String(head)}),
+        unsee: () => tell("unsee"),
+        sight: () => sight,
+        seeing: how => ask("sight", how),
+        veil: on => tell("veil", {on: !!on}),
+        steer: Object.freeze({
+            move: (x, y) => tell("steer", {what: "move", x: Math.round(x), y: Math.round(y)}),
+            wheel: (x, y) => tell("steer", {what: "wheel", x: Math.round(x), y: Math.round(y)}),
+            click: (button, down) => {
+                if (down !== false) tell("steer", {what: "click", button, down: true});
+                if (down !== true) tell("steer", {what: "click", button, down: false});
+            },
+            key: (code, down) => tell("steer", {what: "key", key: code, down: down === undefined ? -1 : down ? 1 : 0}),
+            text: words => tell("steer", {what: "text", text: String(words).slice(0, 4000)})
+        }),
         speak: () => ask("speak"),
         feel: what => tell("feel", {what: String(what)}),
         sounds: names => ask("sounds", {names: [...names].map(String)}),

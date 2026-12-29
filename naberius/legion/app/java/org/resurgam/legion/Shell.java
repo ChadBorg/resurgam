@@ -48,6 +48,10 @@ final class Shell implements Carrier.Home {
     final Carrier carrier;
     final Buttons buttons;
     final Sounds sounds;
+    final Sight sight;
+    volatile boolean veiled;                            // the page has something of its own over the picture: the hands are for that
+    private String later = "";                          // whose screen was looked at when they went
+    private long gone;
     private final AtomicBoolean beating = new AtomicBoolean();
     volatile boolean covered;                           // the last touch went through another app's window
     private volatile JSONObject facts;
@@ -70,6 +74,36 @@ final class Shell implements Carrier.Home {
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
+        sight = new Sight(line, hands, new Sight.Home() {
+            @Override public void sight(JSONObject state) {
+                if (state.optString("state").equals("calling")) veiled = false;
+                all("sight", state, 0);
+            }
+
+            @Override public void numbers(JSONObject n) {
+                all("numbers", n, 0);
+            }
+
+            @Override public Lens lens() {
+                return phone.lens();
+            }
+
+            @Override public Apollo.Own own() throws java.security.GeneralSecurityException {
+                return phone.own();
+            }
+
+            @Override public String kept(String name) {
+                return phone.kept(name);
+            }
+
+            @Override public void keep(String name, String value) {
+                phone.keep(name, value);
+            }
+
+            @Override public void log(String words) {
+                phone.log(words);
+            }
+        });
         buttons = new Buttons((name, down, again) -> {
             Stage.Side s = stage.main();
             if (s != null && s.page != null && s.ready) s.page.send(event("button", Text.object("name", name, "down", down, "again", again), 0));
@@ -149,8 +183,13 @@ final class Shell implements Carrier.Home {
         if (before == stage.seen()) return;
         sounds.seen(!before);
         phone.hear(sounds);
-        if (before) left = ms();
-        else {
+        if (before) {
+            left = gone = ms();
+            later = sight.what();                       // nobody looks: then nothing has to come, and nobody over there is shown for nothing
+            sight.end();
+        } else {
+            if (!later.isEmpty() && ms() - gone < WATCH) sight.see(later);
+            later = "";
             phone.untell();
             facts = phone.facts();                      // the owner may come from Android's settings
             tellState();
@@ -448,7 +487,7 @@ final class Shell implements Carrier.Home {
                 from.ready = true;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
-                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock())));
+                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state()));
                 stage.tell();
                 synchronized (shares) {                 // "Share" often is what started the app, long before there is a page
                     for (JSONObject[] s : shares.values()) from.page.send(event("shared", s[0], 0));
@@ -474,6 +513,11 @@ final class Shell implements Carrier.Home {
             case "pick": pick(w.optString("to"), then); break;
             case "speak": phone.speak(then); break;
             case "assistant": phone.assistant(then); break;
+            case "see": then.got(see(w.optString("head"))); break;
+            case "unsee": sight.end(); break;
+            case "sight": sight.set(w); then.got(sight.state()); break;
+            case "veil": veiled = w.optBoolean("on"); break;
+            case "steer": steer(w); break;
             case "give": hands.execute(() -> then.got(give(w.optString("id"), w.optString("to")))); break;
             case "refuse":
                 synchronized (shares) {
@@ -584,7 +628,7 @@ final class Shell implements Carrier.Home {
 
     /** Every place of the PC's that the page may ask for, and nothing that could be mistaken for something else. */
     private static boolean good(String method, String path) {
-        return (method.equals("GET") || method.equals("POST")) && path.matches("/[a-z]+(/[0-9A-Za-z_-]+)*(\\?[!-\"$-~]*)?") && path.length() < 12000 && !path.matches("/(pair|unpair|wait|file|phone)\\b.*");
+        return (method.equals("GET") || method.equals("POST")) && path.matches("/[a-z]+(/[0-9A-Za-z_-]+)*(\\?[!-\"$-~]*)?") && path.length() < 12000 && !path.matches("/(pair|unpair|wait|file|phone|sight)\\b.*");
     }
 
     private JSONObject call(JSONObject w) {
@@ -741,6 +785,43 @@ final class Shell implements Carrier.Home {
         return Text.object("ok", true, "copies", up(files, to), "words", "");
     }
 
+    // ---------------------------------------------------------------- another device's screen
+
+    private JSONObject see(String head) {
+        if (!Sight.known(head)) return Text.object("ok", false, "words", "There is no such screen.");
+        if (!line.linked()) return Text.object("ok", false, "words", Away.words("unlinked"));
+        sight.see(head);
+        return Text.object("ok", true, "words", "");
+    }
+
+    /** What is pressed on the page itself, on the lower screen: the pointer, its buttons, the wheel, letters. */
+    private void steer(JSONObject w) {
+        int x = w.optInt("x"), y = w.optInt("y");
+        switch (w.optString("what")) {
+            case "move": sight.roll(0, x, y); break;
+            case "wheel": sight.roll(1, x, y); break;
+            case "click":
+                int b = w.optInt("button");
+                if (b >= 0 && b < 3) sight.click(b, w.optBoolean("down"));
+                break;
+            case "key":
+                int code = w.optInt("key");
+                if (code <= 0 || code > 767) break;
+                if (w.optInt("down", -1) != 0) sight.key(code, true);
+                if (w.optInt("down", -1) != 1) sight.key(code, false);
+                break;
+            case "text": sight.text(w.optString("text")); break;
+            default:
+        }
+    }
+
+    /** Back on the device: the one press that always ends it, whatever the page does. true: it did. */
+    boolean leaves() {
+        if (!sight.busy()) return false;
+        on(sight::end);
+        return true;
+    }
+
     private JSONObject echo(String head) {
         if (!head.matches("go|thor|box")) return Text.object("ok", false, "ms", 0, "words", "");
         long best = -1;
@@ -856,6 +937,7 @@ final class Shell implements Carrier.Home {
             online = false;
             why = mac = lan = "";
         }
+        sight.end();
         fars.close();
         carrier.end();
         jobs.clear();

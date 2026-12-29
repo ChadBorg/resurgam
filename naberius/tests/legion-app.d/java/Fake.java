@@ -102,6 +102,65 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         System.err.println("    log: " + words);
     }
 
+    /** Counts what would be to be seen and heard. */
+    static final class Glass implements Lens {
+        volatile String shape = "";
+        volatile int whole, some, sounds, closed;
+        volatile boolean blind;                         // nothing can be shown just now
+        volatile Shell shell;
+        private long time;
+        private boolean key;
+
+        @Override public JSONObject can() {
+            return Text.object("codecs", new JSONArray().put("hevc").put("h264"), "w", 1920, "h", 1080, "fps", 120);
+        }
+
+        @Override public void open(String codec, int w, int h, int fps, int turn) {
+            shape = codec + " " + w + "x" + h + " " + fps + " " + turn;
+        }
+
+        @Override public java.nio.ByteBuffer room(int size, boolean key, long time) {
+            this.time = time;
+            this.key = key;
+            return blind ? null : java.nio.ByteBuffer.allocateDirect(size);
+        }
+
+        @Override public boolean sent(int size) {
+            if (key) whole++;
+            else some++;
+            shell.sight.shown(time);
+            return true;
+        }
+
+        @Override public void sound(short[] pcm, int frames) {
+            sounds += frames;
+        }
+
+        @Override public void rumble(int low, int high) { }
+
+        @Override public void close() {
+            closed++;
+        }
+    }
+
+    volatile Glass glass;
+    volatile Shell shell;
+    private Papers papers;
+
+    @Override public Lens lens() {
+        Glass g = new Glass();
+        g.shell = shell;
+        return glass = g;
+    }
+
+    @Override public synchronized Apollo.Own own() throws java.security.GeneralSecurityException {
+        if (papers == null) {
+            byte[][] made = Papers.make();
+            papers = new Papers(made[0], made[1]);
+        }
+        return papers;
+    }
+
     @Override public void assistant(Later then) {
         then.got(Text.object("ok", true, "words", ""));
     }

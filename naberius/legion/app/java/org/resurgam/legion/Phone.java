@@ -56,6 +56,12 @@ interface Phone {
     /** Android's settings, where the owner says who comes when Home is held. {ok, words} */
     void assistant(Later then);
 
+    /** For one look at another screen: where its pictures go. */
+    Lens lens();
+
+    /** Who this device is for Apollo on the PC. Made the first time. */
+    Apollo.Own own() throws java.security.GeneralSecurityException;
+
     /** Which other devices show up as drives in Android's own "open a file" may have changed. */
     void drives();
 

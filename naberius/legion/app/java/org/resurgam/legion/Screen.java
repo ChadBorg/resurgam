@@ -62,7 +62,7 @@ abstract class Screen extends Activity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        return droid.pad.motion(e) || super.dispatchGenericMotionEvent(e);
+        return droid.pad.motion(e, sheet) || super.dispatchGenericMotionEvent(e);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {

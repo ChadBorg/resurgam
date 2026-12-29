@@ -62,10 +62,14 @@ final class Sight {
         return told;
     }
 
-    synchronized void see(String head) {
-        end();
-        final Look l = now = new Look(head);
-        l.tell("calling", "", head.equals("box") ? "Calling your PC." : "Calling your " + name(head) + ".");
+    void see(String head) {
+        Lens lens = home.lens();                        // outside the lock: the main thread makes it, and may be waiting for that lock
+        final Look l;
+        synchronized (this) {
+            if (now != null) now.leave();
+            l = now = new Look(head, lens);
+        }
+        l.tell("calling", "", "Calling your " + name(head) + ".");
         hands.execute(() -> {
             one.acquireUninterruptibly();
             try {
@@ -83,6 +87,9 @@ final class Sight {
     /** They have seen enough. */
     synchronized void end() {
         if (now != null) now.leave();
+        if (told.optString("state").equals("none")) return;
+        told = Text.object("state", "none");
+        home.sight(told);
     }
 
     /** Whether hands and buttons belong to the other screen now. */
@@ -172,7 +179,7 @@ final class Sight {
         final String see;
         final Halt halt = new Halt();
         private Halt round = new Halt();                // this try
-        private final Lens lens = home.lens();
+        private final Lens lens;
         private final AtomicBoolean ended = new AtomicBoolean();
         volatile boolean on;
         private String id = "", state = "calling", why = "", words = "", note = "", digits = "", engine = "", codec = "", where = "";
@@ -186,8 +193,9 @@ final class Sight {
         private long ear;
         private final short[] pcm = new short[5760 * 2];
 
-        Look(String see) {
+        Look(String see, Lens lens) {
             this.see = see;
+            this.lens = lens;
         }
 
         // ------------------------------------------------------------ what the pages know
@@ -223,7 +231,9 @@ final class Sight {
             if (!ended.compareAndSet(false, true)) return;
             if (on) loose();
             on = false;
-            tell("over", "left", "");
+            synchronized (this) {
+                state = "over";                         // nobody has to be told: they have pressed it themselves
+            }
             halt.stop();
             stop();
         }
@@ -833,6 +843,23 @@ final class Sight {
     void shown(long time) {
         Look l = now;
         if (l != null) l.shown(time);
+    }
+
+    /** The glass was gone for a moment: the next picture has to be a whole one. */
+    void blind() {
+        Look l = now;
+        if (l != null && l.on) l.wish(Text.object("key", true));
+    }
+
+    /** Whether there is something to come out of. */
+    boolean busy() {
+        Look l = now;
+        return l != null && !l.ended.get();
+    }
+
+    String what() {
+        Look l = now;
+        return l != null && !l.ended.get() ? l.see : "";
     }
 
     /** The app isn't seen any more: nothing has to come here for a while. */

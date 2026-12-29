@@ -86,6 +86,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         speaker = new Speaker(app.getSystemService(AudioManager.class), main, this);
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
+        shell.stage.moved = () -> main.post(this::place);
         room = new Room(app, main, what -> shell.on(() -> shell.sense(what)));
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
     }
@@ -300,6 +301,69 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             if (cave != null) cave.finishAndRemoveTask();
             if (front != null) front.finish();
         });
+    }
+
+    // ---------------------------------------------------------------- another device's screen on this one
+
+    private volatile Eye eye;
+
+    /** The picture lies behind the page with the work, wherever that is. */
+    private void place() {
+        Sheet a = front == null ? null : front.sheet, b = show != null ? show.sheet : cave != null ? cave.sheet : null, there = shell.stage.main() == shell.stage.second ? b : a;
+        Eye e = eye;
+        if (a != null && a != there) a.picture(null);
+        if (b != null && b != there) b.picture(null);
+        if (there != null) there.picture(e);
+    }
+
+    /** Asked for on any thread but the main one, which has to make it. */
+    @Override public Lens lens() {
+        final java.util.concurrent.FutureTask<Eye> made = new java.util.concurrent.FutureTask<>(() -> {
+            Eye e = eye = new Eye(this, app);
+            place();
+            return e;
+        });
+        if (Looper.myLooper() == Looper.getMainLooper()) made.run();
+        else main.post(made);
+        try {
+            return made.get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    void unsee(Eye old) {
+        main.post(() -> {
+            if (eye == old) eye = null;
+            place();
+            if (old.view.getParent() instanceof Sheet) ((Sheet) old.view.getParent()).picture(null);
+        });
+    }
+
+    /** The screen a picture would be on. */
+    Display glass() {
+        Main m = front;
+        return m != null ? m.where() : app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+    }
+
+    @Override public Apollo.Own own() throws java.security.GeneralSecurityException {
+        try {
+            if (!kept("paper").isEmpty()) return new Papers(Text.unhex(kept("paper")), Vault.unwrap(Text.unhex(kept("paperkey"))));
+        } catch (Exception e) {
+            log("papers: " + e.getClass().getSimpleName());     // new ones, and the digits once more
+        }
+        try {
+            byte[][] made = Papers.make();
+            String locked = Text.hex(Vault.wrap(made[1]));
+            keep("paper", Text.hex(made[0]));
+            keep("paperkey", locked);
+            keep("apollo", "");
+            return new Papers(made[0], made[1]);
+        } catch (java.security.GeneralSecurityException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new java.security.GeneralSecurityException(e);
+        }
     }
 
     // ---------------------------------------------------------------- how it is held
