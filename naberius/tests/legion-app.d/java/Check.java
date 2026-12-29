@@ -605,6 +605,19 @@ public final class Check {
         want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
         want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
 
+        // it becomes another one while it's being sent
+        world.ask("bend", "how", Text.object("rate", 3_000_000));
+        String torn = first(top.ask("pick", "to", "go:/Pictures")).optString("id");
+        until(() -> job(torn) != null && job(torn).optLong("done") > 2_000_000, 10);
+        new java.util.Random(2).nextBytes(b);
+        Files.write(pick.toPath(), b);
+        world.ask("bend", "how", Text.object("rate", 0));
+        want("another one while it's being sent: never put together from two", over(torn, 30) && job(torn).optString("state").equals("failed"));
+        want("and it says so", job(torn).optString("words"), "holiday.jpg changed while it was being sent. Send it once more.");
+        want("nothing of it arrives", world.ask("there", "at", "go:/Pictures/holiday (2).jpg"), false);
+        new java.util.Random(1).nextBytes(b);
+        Files.write(pick.toPath(), b);
+
         // shared by another app: shown, and nothing happens before the owner says where to
         fake.asked.clear();
         shell.on(() -> shell.shared(new JSONArray().put(Text.object("name", "../../evil\n.jpg", "size", b.length, "ref", "pick/holiday.jpg")).put(Text.object("name", "note.txt", "size", 3, "ref", "pick/note.txt"))));
@@ -745,7 +758,26 @@ public final class Check {
         String ch = first(r).optString("id");
         until(() -> job(ch) != null && job(ch).optLong("done") > 3000000, 10);
         world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 6, "size", 31_000_000);
-        want("it changed in between: " + (over(ch, 60) ? job(ch).optString("state") : "?"), job(ch).optString("state").equals("done") ? sum(landed("changing.bin")).equals(world.ask("sum", "at", "go:/Downloads/changing.bin")) : !landed("changing.bin").exists());
+        want("it changed in between: " + (over(ch, 60) ? job(ch).optString("state") : "?") + ", " + job(ch).optLong("size") / 1000000 + " MB", job(ch).optString("state").equals("done") ? sum(landed("changing.bin")).equals(world.ask("sum", "at", "go:/Downloads/changing.bin")) : !landed("changing.bin").exists());
+        for (String when : new String[] {"in the middle", "before it begins"}) {
+            world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 5, "size", 30_000_000);
+            if (when.startsWith("before")) world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 7, "size", 29_000_000, "empty", 2);
+            String saved = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/changing.bin"), "to", "app:")).optString("id");
+            if (when.startsWith("in")) {
+                until(() -> job(saved) != null && job(saved).optLong("done") > 3000000, 10);
+                world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 7, "size", 29_000_000, "empty", 2);
+            }
+            want("emptied " + when + ", and filled again: " + (over(saved, 60) ? job(saved).optString("state") : "?") + ", " + job(saved).optLong("size") / 1000000 + " MB",
+                    sum(landed(Text.name(job(saved).optString("at")))), world.ask("sum", "at", "go:/Downloads/changing.bin"));
+        }
+        Carrier.WRITES = 100;
+        String never = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/changing.bin"), "to", "app:")).optString("id");
+        for (int i = 0; i < 120 && (job(never) == null || !Jobs.over(job(never))); i++) {
+            world.ask("write", "at", "go:/Downloads/changing.bin", "seed", i, "size", 30_000_000);
+            Thread.sleep(200);
+        }
+        Carrier.WRITES = 1500;
+        want("somebody writes to it all the time: never done", job(never).optString("state") + " " + job(never).optString("words"), "failed Something still writes to that file. Copy it again when that's over.");
         world.ask("bend", "how", Text.object("rate", 0));
 
         // no room
@@ -809,7 +841,8 @@ public final class Check {
         want("six questions at once", open() >= 5);
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
-        want("and none of their lines is left", until(() -> open() == 0, 3));
+        if (!until(() -> open() == 0, 3)) System.out.println("    " + shell.dump());
+        want("and none of their lines is left", open(), 0);
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
@@ -860,6 +893,21 @@ public final class Check {
         want("the copy ended in the meantime: they hear it all the same", until(() -> fake.asked.stream().anyMatch(a -> a.startsWith("tell late") && a.endsWith("It's on your PC now.")), 25));
         want("and that was the last of it", until(() -> shell.begun() == 0 && !shell.busy(), 5));
         world.ask("bend", "of", "go", "how", Text.object("rate", 0));
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+        until(() -> shell.state().optBoolean("online"), 5);
+
+        // they leave while the app itself carries something, and it ends without them
+        world.ask("bend", "how", Text.object("rate", 30_000_000));
+        String alone = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/late.bin"), "to", "app:")).optString("id");
+        until(() -> job(alone) != null && job(alone).optLong("done") > 5_000_000, 20);
+        fake.asked.clear();
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        want("nobody looks: it arrives all the same", over(alone, 30) && fake.asked.contains("tell late.bin | It's here now, in Download, Legion."));
+        until(() -> open() == 0, 3);
+        want("then its lines are closed, too", open(), 0);
+        world.ask("bend", "how", Text.object("rate", 0));
         shell.on(() -> shell.seen(shell.stage.first, true));
         shell.on(() -> shell.seen(shell.stage.second, true));
         until(() -> shell.state().optBoolean("online"), 5);

@@ -784,6 +784,7 @@ class Hidden:
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
     FULL = 100000                               # so many of a folder at most
+    EMPTY = 3                                   # so long an empty file counts as one that is just being written, in seconds
     def __init__(self, head, at, downloads):
         self.head, self.at, self.downloads = head, os.path.realpath(at), downloads
         self.lock, self.pages, self.walks, self.found, self.resting = threading.Lock(), {}, {}, (-1e9, {}), False
@@ -1101,6 +1102,8 @@ class Eyes:
             if getattr(s, "st_file_attributes", 0) & 0x401000 and s.st_size:
                 raise No(503, "cloud", "That file is still in OneDrive. The PC is fetching it now.")
             if a.get("stamp") and a["stamp"] != stamp:
+                raise No(409, "changed", "That file has just changed.")
+            if not s.st_size and 0 <= time.time() - s.st_mtime < self.EMPTY:         # many programs empty a file and then fill it: that's not what's in it
                 raise No(409, "changed", "That file has just changed.")
             if first < 0 or size < 1 or first >= s.st_size and (first or s.st_size):
                 raise No(416, "range", "The file ends before that.")
@@ -2034,6 +2037,10 @@ class Porter:
         if half.get("part") != part:
             self.throw(half.get("part")); half = {"part": part}
             keep(at, half)
+        if what["kind"] != "folder" and half.get("stamp") not in (None, what["stamp"]):
+            half["anew"] = True                 # somebody writes to it. Empty now, and it wasn't before: they aren't done
+            if not what["size"] and half["stamp"].split("-")[1] != "0":
+                raise No(409, "changed", "That file has just changed.")
         meter = Meter(self, j, halt)
         if what["kind"] == "folder":
             files, left = self.whole(j["from"], halt)
@@ -2126,6 +2133,8 @@ class Porter:
             raise Away("stopped")
         if meter.done != what["size"]:
             raise Away()
+        if half.get("anew") and self.look.about(source).get("stamp") != what["stamp"]:
+            raise No(409, "changed", "That file has just changed.")
         meter.here = 1
         with contextlib.suppress(OSError):
             os.utime(part, (time.time(), what["time"]))
@@ -2183,11 +2192,13 @@ class Porter:
         def one(f):
             at, path, size, when = f
             path = os.path.join(part, path)
-            if os.path.isfile(path) and os.path.getsize(path) == size and abs(os.path.getmtime(path) - when) < 3:        # from the last time
+            if os.path.isfile(path) and os.path.getsize(path) == size and abs((had := os.path.getmtime(path)) - when) < (.1 if had % 1 else 3):        # from the last time. Some cards only know every second second
                 meter.add(size, True)
                 return
             for again in (2, 1, 0):
                 done, facts = 0, {}
+                if again < 2 and halt.wait(6 - 3 * again):              # somebody writes to it: they get a moment
+                    raise Away("stopped")
                 try:
                     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o644), "wb") as out:
                         blocks = self.look.stream(at, facts=facts, halt=halt)
@@ -2200,6 +2211,8 @@ class Porter:
                             out.flush(); os.fsync(out.fileno())
                     if done != facts["size"]:
                         raise Away()
+                    if size and not done or again < 2 and self.look.about(at).get("stamp") != facts["stamp"]:
+                        raise No(409, "changed", "That file has just changed.")
                     with contextlib.suppress(OSError):
                         os.utime(path, (time.time(), when))
                     meter.add(0, True)

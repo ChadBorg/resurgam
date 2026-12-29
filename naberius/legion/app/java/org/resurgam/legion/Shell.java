@@ -58,7 +58,7 @@ final class Shell implements Carrier.Home {
     volatile boolean covered;                           // the last touch went through another app's window
     private volatile JSONObject facts;
 
-    private Halt listening;                             // the one long question, while the app is seen
+    private volatile Halt listening;                             // the one long question, while the app is seen
     private boolean quiet;                              // or while something the owner began here is still under way: then it asks with long pauses
     private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
@@ -253,6 +253,10 @@ final class Shell implements Carrier.Home {
         return begun.size();
     }
 
+    private synchronized int asked() {
+        return errands.size();
+    }
+
     /** Whether something is under way that the owner began here and would want to hear about. */
     private synchronized boolean watching() {
         return line.linked() && !stage.seen() && ms() - left < WATCH && !(errands.isEmpty() && begun.isEmpty());
@@ -282,6 +286,7 @@ final class Shell implements Carrier.Home {
     @Override public void idle() {
         phone.carry(quiet ? 1 : 0, quiet ? "Looking after what you began" : "", -1);
         fresh.idle();
+        if (listening == null) line.sheds();            // they left while it was still under way: only now nobody needs the lines any more
     }
 
     // ---------------------------------------------------------------- there is only one Naberius
@@ -795,7 +800,7 @@ final class Shell implements Carrier.Home {
         StringBuilder b = new StringBuilder("Legion: ");
         for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
             b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
-        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).toString();
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", lines ").append(line.free()).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {

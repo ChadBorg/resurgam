@@ -62,8 +62,17 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return next;
     }
 
+    private static final class Picked extends FileInputStream {
+        final File of;
+
+        Picked(File of) throws IOException {
+            super(of);
+            this.of = of;
+        }
+    }
+
     @Override public InputStream open(String path) throws IOException {
-        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new FileInputStream(at(path));
+        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new Picked(at(path));
         return path.equals("shell.js") ? new FileInputStream(new File(own, path)) : new FileInputStream(new File(ui, path.substring(3)));
     }
 
@@ -386,6 +395,14 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public long have(String ref) {
         return at(ref).isFile() ? at(ref).length() : -1;
+    }
+
+    @Override public String version(InputStream in) {
+        try {
+            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toString() + "-" + ((Picked) in).of.length() : "";
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     @Override public OutputStream append(String ref) throws IOException {
