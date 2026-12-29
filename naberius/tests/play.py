@@ -30,7 +30,7 @@ def world(offers, code=0):
     m.library = lambda: {"here": {}, "pc": {"Elden Ring": 1}, "own": {}, "running": []}
     m.subprocess = type("p", (), {"run": staticmethod(lambda a, **k: Ran("ready\n") if a[1] == "status" else Ran(offers, code))}); m.in_store = lambda n: None; m.mend = lambda: True
     m.steamtalk.run = lambda js, wait=8: (asked.append(js), [4000000009, 2] if "SetCustomArtwork" in js else 4000000009 if "AddShortcut" in js else None)[1]
-for name, offers, code, quick, right, added in (("on offer", "Elden Ring\nPortal\n", 0, False, "Elden Ring, from the mother box.", 1), ("not on offer", "Portal\n", 0, False, "Add it to Apollo", 0), ("can't be asked", "", 1, False, "can't reach", 0), ("the quick way leaves it to Claude", "Elden Ring\n", 0, True, None, 0)):
+for name, offers, code, quick, right, added in (("on offer", "Elden Ring\nPortal\n", 0, False, "Elden Ring, from the mother box.", 1), ("not on offer", "Portal\n", 0, False, "Add it to Apollo", 0), ("only the next part is on offer", "Elden Ring 2\nPortal\n", 0, False, "Add it to Apollo", 0), ("written another way", "ELDEN RING™\n", 0, False, "ELDEN RING™, from the mother box.", 1), ("can't be asked", "", 1, False, "can't reach", 0), ("the quick way leaves it to Claude", "Elden Ring\n", 0, True, None, 0)):
     world(offers, code); got = m.play("elden ring", quick)
     if (got is not None if right is None else right not in (got or "")) or sum("AddShortcut" in a for a in asked) != added or (added and "RunGame" not in asked[-1]): bad += 1; print("WRONG", name + ":", got, len(asked))
 world(""); got = m.tile()

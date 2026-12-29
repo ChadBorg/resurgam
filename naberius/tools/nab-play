@@ -122,7 +122,7 @@ def play(said, quick):
             offered = offers()
             if offered is None:
                 return f"{other} is on the mother box, and I can't reach it right now."
-            if not (pick := best(other, offered)):
+            if not (pick := next((g for g in offered if flat(g) == flat(other)), None)):        # Hades II isn't Hades
                 return f"{other} is on the mother box, but not among the games it streams. Add it to Apollo there, then ask me again."
             streams = saved()
             if pick not in streams:
@@ -164,7 +164,7 @@ ADD = """(async()=>{
   let c=collectionStore.userCollections.find(c=>c.displayName===SHELF); if(!c){c=collectionStore.NewUnsavedCollection(SHELF,undefined,[]);await c.Save()}
   const o=appStore.GetAppOverviewByAppID(id); if(o)c.AsDragDropCollection().AddApps([o]); await c.Save?.();
   return [id,art]})()"""
-TILE = """(async()=>{const NAME=%s,id=await SteamClient.Apps.AddShortcut(NAME,%s,'','');for(let i=0;i<40&&!appStore.GetAppOverviewByAppID(id);i++)await new Promise(r=>setTimeout(r,100));SteamClient.Apps.SetShortcutName(id,NAME);return id})()"""
+TILE = """(async()=>{const NAME=%s,EXE=%s,has=collectionStore.allAppsCollection.allApps.find(a=>a.app_type==1073741824&&a.display_name===NAME);if(has)return has.appid;const id=await SteamClient.Apps.AddShortcut(NAME,EXE,'','');for(let i=0;i<40&&!appStore.GetAppOverviewByAppID(id);i++)await new Promise(r=>setTimeout(r,100));SteamClient.Apps.SetShortcutName(id,NAME);return id})()"""
 FLAT_JS = "(s=>{const N=%s;return s.toLowerCase().replace(/['’™®]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>N[w]??w).join(' ')})" % json.dumps(NUMBER)
 
 
@@ -192,7 +192,8 @@ def add(g, known):
 
 
 def tile():
-    """The entry for the PC itself. Game Mode only shows what Steam started, so without one nothing would appear."""
+    """The entry for the PC itself, a new one if there is none. Game Mode only shows what Steam started, so without one nothing would appear."""
+    mend()
     return steamtalk.run(TILE % (json.dumps(SHELF), json.dumps(BOX)), 20) << 32 | 0x02000000
 
 
