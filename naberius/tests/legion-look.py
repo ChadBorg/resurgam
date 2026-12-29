@@ -746,6 +746,12 @@ def cleared(paper, n):
     if n == 3: paper.rows = [[[" ", 7] for _ in range(paper.w)] for _ in paper.rows]; paper.y = 0
 b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("the window was wiped: nothing is coloured any more", [c[1] for r in b.paper.rows for c in r if c[1] != 7], [])
 
+# ------------------------------------------------ news that come late
+said = []; job = {"id": "j", "name": "x.zip", "from": "go:/x.zip", "to": "box:/", "state": "going", "ended": None}
+app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
+T.App.moved(app, [{**job, "state": "stopped", "ended": 5.}]); want("the stop from before it went on again", (app.jobs["j"]["state"], said), ("going", []))
+T.App.moved(app, [{**job, "state": "stopped", "ended": 6.}]); want("and a new one", (app.jobs["j"]["state"], said), ("stopped", ["Stopped."]))
+
 # ------------------------------------------------ searching as one says it
 TUESDAY = time.mktime((2026, 12, 29, 1, 0, 0, 0, 0, -1))
 def wish(said): w = T.Wish(said, TUESDAY); return w.words, str(w), sorted(w.heads), w.kind, w.least, w.most
