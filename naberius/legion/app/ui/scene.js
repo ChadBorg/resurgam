@@ -24,6 +24,7 @@ import {MARKS} from "./marks.js"
 import {bookcase, NICHE, AT} from "./room.js"
 const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
+const BACK = -9          // whoever stands further back than this is behind his chair, and so is the light he brings: a lamp with z below 0, see light.js
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
 // Where the flock sleeps. x, y: the upper edge of what each one holds on to; deep: how thick that is; on: the place on the throne (see chair.js), else it's rock or bone (see cave.js).
 export const ROOST = [
@@ -50,7 +51,7 @@ export function draw(stage, s) {
   stage.start()
   // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
   if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: [6, 7].some(i => s.own?.(i) > .5) ? 1 : 0}) }          // it's the light of the two pairs in front, so it has their colour
-  for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: 34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
+  for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: y < BACK ? -34 : 34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
@@ -83,7 +84,7 @@ export function draw(stage, s) {
   // What he has between his claws at the candles: a drop of wax that's still hot, or a little fire. x, y: from the ground before his chair
   function held({x, y, burns, tip = 0}) { if (!burns) { stage.dot(X + x, Y + y, M.flame, -.4, 3, 3); return stage.dot(X + x, Y + y, M.flame, .8, 1, 2) } put("held" + burns + tip, () => burning({size: 1, high: burns, tip}), X + x, Y + y); lamps.push({x: X + x, y: Y + y - 3, z: 14, r: 12, k: .7}) }
   // He himself on his feet, back there, and the ring on his hand: always the same hand, so it's the one ahead when he goes to the left, and the one on our side when he goes to the right
-  function goer(g) { const {x, y = -27, flip} = g, [key, make] = walks(s), p = him(key, make, X + x, Y + y, {flip}), at = s.band && p.more?.[flip ? "near" : "ahead"]; if (!at) return; const l = q(s.band.lit || 0, 3), a = X + x + (flip ? -1 : 1) * at[0], b = Y + y + at[1]; him("spark" + l, () => spot(l), a, b, {}); lamps.push({x: a, y: b, z: 9, r: 5 + 11 * l, k: .25 + .6 * l, own: 1}); if (s.lash) put(`lash${s.lash.n},${s.lash.k},${Math.round(b)}`, () => lash({...s.lash, long: Y + y + 6 - b}), a, b, {}, true) }
+  function goer(g) { const {x, y = -27, flip} = g, [key, make] = walks(s), p = him(key, make, X + x, Y + y, {flip}), at = s.band && p.more?.[flip ? "near" : "ahead"]; if (!at) return; const l = q(s.band.lit || 0, 3), a = X + x + (flip ? -1 : 1) * at[0], b = Y + y + at[1]; him("spark" + l, () => spot(l), a, b, {}); lamps.push({x: a, y: b, z: y < BACK ? -9 : 9, r: 5 + 11 * l, k: .25 + .6 * l, own: 1}); if (s.lash) put(`lash${s.lash.n},${s.lash.k},${Math.round(b)}`, () => lash({...s.lash, long: Y + y + 6 - b}), a, b, {}, true) }
   // The book where he left it: on the seat, or on its way there. front: it falls out of the tear, before its edges. And a letter that a bat has laid on it
   function seat({x = -1, y = SEAT, tip, up, letter: l}) { if (up) put(`edge0,0,${up},0,false`, () => edge({lean: up}), X + x, Y + y); else if (tip != null) put(`tipped${tip}`, () => tipped(tip), X + x, Y + y); else put("edge0,0,0,0,true", () => edge({lean: 0, lies: true}), X + x, Y + y); if (l) paper(stage, s, {...l, x: X + l.x, y: Y + l.y}) }
   function hanging(b) { const o = {sway: q(b.sway || 0, 2), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0, breath: b.breath || 0, turn: b.turn || 0, ear: b.ear || 0, shiver: b.shiver || 0, yawn: b.yawn || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }

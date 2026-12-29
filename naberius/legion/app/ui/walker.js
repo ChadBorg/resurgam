@@ -32,7 +32,7 @@ const LEAF = [null, {elbow: [49, -53], wrist: [51, -44], what: "lift", kind: "ha
 const push = "push"
 export const TENDS = [null, {elbow: [48, -52], wrist: [55, -42], what: "lift"}, {elbow: [42, -51], wrist: [47, -43], what: push, loose: .6}, {elbow: [43, -51], wrist: [51, -43], what: push, loose: 2.2}, {elbow: [53, -54], wrist: [56, -62], what: "edge"}, {elbow: [54, -56], wrist: [51, -66], what: "edge"}, {elbow: [44, -52], wrist: [47, -53], what: push, loose: 1}, {elbow: [40, -51], wrist: [41, -48], what: push, loose: 1},
   {elbow: [51, -55], wrist: [55, -68], what: push}, {elbow: [51, -55], wrist: [55, -67], what: push, loose: 1.3}, {elbow: [56, -53], wrist: [70, -66], what: push}, {elbow: [56, -53], wrist: [70, -65], what: push, loose: 1.3},
-  {elbow: [57, -62], wrist: [62, -78], what: "cramp", how: 1.2}, {elbow: [60, -72], wrist: [66, -96], what: "cramp", how: 2}, {elbow: [58, -57], wrist: [70, -45], what: "cramp", how: 2, roll: 172, kind: "leans"}]
+  {elbow: [57, -62], wrist: [62, -78], what: "cramp", how: 1.2}, {elbow: [60, -72], wrist: [66, -96], what: "cramp", how: 2}, {elbow: [58, -57], wrist: [70, -45], what: "cramp", how: 2, roll: 172, kind: "leans"}, {elbow: [54, -56], wrist: [72, -62], what: "cramp", how: .9, roll: 62}]
 const SH = [41, -78], about = ([x, y], deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return [SH[0] + (x - SH[0]) * c - (y - SH[1]) * n, SH[1] + (x - SH[0]) * n + (y - SH[1]) * c] }
 // Naberius on his feet at the back of the room: the very same body as before his chair, seen from a little further away.
 // t: where he is in his round of two steps, 0 to 1. null: he stands. turn: how far his body is turned to where he goes, 0 he looks straight at us, 1.4 we see him from the side

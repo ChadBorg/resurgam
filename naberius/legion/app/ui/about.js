@@ -155,7 +155,7 @@ export function* fetches(me) {
 // ---- back to his chair, from wherever he is
 export function* back(me) {
   const {s} = me; if (s.shelf) yield* fromBooks(me); const g = s.goer ||= {x: BY}; if (g.flip) yield* round(me); const x = g.x, Y = g.y ?? -FAR, seal = {x, y: 6 + Y, rx: Math.round(38 * large(g)), ry: 9, k: .1, heat: 1, inside: true}; Object.assign(g, {t: null, turn: null, does: 0, also: 0, round: 0}); if (g.arm !== "tome") g.arm = "swing"; s.gap = null
-  glows(me, 1); for (const [d, n] of [[1, 2], [12, 3], [13, 6]]) { g.does = d; g.tip = d - 9; yield n } g.does = 14; g.tip = 0; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); shakes(me, x, .6); dust(me, x, Y + 7, 18, 8); s.blow = [x, Y - 3]; s.wind = 2; s.seals = [seal]
+  glows(me, 1); for (const [d, tip, n] of [[1, -4, 2], [15, 0, 1], [12, 3, 3], [13, 4, 6]]) { g.does = d; g.tip = tip; yield n } g.does = 14; g.tip = 0; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); shakes(me, x, .6); dust(me, x, Y + 7, 18, 8); s.blow = [x, Y - 3]; s.wind = 2; s.seals = [seal]
   const long = 20, runs = s.runs = shadows([x, 6 + Y]).filter((_, i) => i !== 6); for (let t = 0; t <= long; t++) { seal.k = Math.min(1.2, .3 + t * .25); s.pale = 1 + .6 * Math.min(1, t / 5); runs.forEach((o, i) => { o.k = clamp((t - i * .3) / (long * .6), 0, 1); o.tail = o.k < 1 ? .5 : .25 }); s.grown = Math.round(24 * clamp((t - 1) / (long - 2), 0, 1) ** .9) / 24; s.flame = t >> 1 & 3; yield 1 }
   s.grown = 1; yield 5; s.runs = null; me.onSound?.("gone"); for (const k of [3, 7, 11]) { s.poured = k / 12; yield 1 }
   yield* seated(me, seal, 16); yield 8; yield* returns(me)
