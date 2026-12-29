@@ -3,6 +3,7 @@ package org.resurgam.legion;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -28,12 +29,14 @@ final class Shown {
         void log(String words);
     }
 
-    private static final int ASK = 60000, LATE = 150000, FIRST = 1000000;       // ms for a yes; microseconds that may be under way, and at the beginning
+    private static final int ASK = 60000, LATE = 150, FIRST = 1000, AGAIN = 60000;     // ms: for a yes; a picture may be under way, and at the beginning; how long a broken line is remembered
     private final Line line;
     private final ExecutorService hands;
     private final Home home;
     private final Set<String> known = new LinkedHashSet<>();
     private volatile One now;
+    private volatile String broke = "";                 // who saw this screen when the line broke, and when (ms)
+    private volatile long brokeAt;
     private volatile JSONObject told = Text.object("state", "none");
 
     Shown(Line line, ExecutorService hands, Home home) {
@@ -94,7 +97,9 @@ final class Shown {
         private volatile Ray ray;
         private boolean yes, going, held, resting;
         private byte[] room = new byte[1 << 18];
-        private long sent, seen, begun, heldSince, calm;     // microseconds of this device's clock; the last two in ms
+        private final ArrayDeque<long[]> way = new ArrayDeque<>();      // sent and not yet seen over there: the picture's time, and when it left (ms)
+        private long begun, heldSince, calm;            // ms
+        private final Tally tally;
         private int most, rate, area = 1920 * 1080;
         private String quality = "even";
 
@@ -103,6 +108,7 @@ final class Shown {
             this.sight = sight;
             by = sight.optString("by");
             can = sight.optJSONObject("can") == null ? new JSONObject() : sight.optJSONObject("can");
+            tally = new Tally("Thor shown to " + your(by), true);
         }
 
         private void tell(String state, String words) {
@@ -126,7 +132,9 @@ final class Shown {
                     finish("refused", true);
                     return;
                 }
-                tell("asking", "Your" + your(by).substring(4) + " wants to see this screen.");
+                boolean again = broke.equals(by) && System.nanoTime() / 1000000 - brokeAt < AGAIN;      // a new line is a new look, and Android asks for each
+                broke = "";
+                tell("asking", again ? "The line to " + your(by) + " broke. Android asks once more, because every look needs your yes." : "Your" + your(by).substring(4) + " wants to see this screen.");
                 hands.execute(() -> say(Text.object("state", "asking")));
                 scene.ask(your(by), this);
                 synchronized (this) {
@@ -148,6 +156,7 @@ final class Shown {
                     going = true;
                     rate = most = kbps();
                 }
+                tally.asked(can.optInt("w", 1920), can.optInt("h", 1080), can.optInt("fps", 60), rate);
                 scene.go(can, rate);                    // only now, when the other one has proven itself
                 r.hear(this);
             } catch (IOException | RuntimeException e) {
@@ -171,6 +180,11 @@ final class Shown {
             }
             halt.stop();
             if (r != null) r.close();
+            if (r != null) home.log(tally.line() + " Ended: " + why + ".");
+            if (r != null && why.equals("broken")) {
+                brokeAt = System.nanoTime() / 1000000;
+                broke = by;
+            }
             synchronized (this) {
                 notifyAll();
             }
@@ -211,6 +225,7 @@ final class Shown {
 
         @Override public void shape(String codec, int w, int h, int fps, boolean sound, JSONArray steer) {
             send(Ray.SHAPE, Text.object("codec", codec, "w", w, "h", h, "fps", fps, "turn", 0, "sound", sound, "steer", steer, "where", "top"));
+            tally.got(codec, w, h);
             synchronized (this) {
                 area = w * h;
                 if (most != (most = kbps())) scene.rate(rate = most);
@@ -222,20 +237,27 @@ final class Shown {
             int size = data.remaining();
             if (size > room.length) room = new byte[size * 2];
             data.get(room, 0, size);
+            tally.came(us, size);
+            synchronized (this) {                       // before it goes: the answer may be here sooner than this thread
+                long t = System.nanoTime() / 1000000;
+                if (begun == 0) begun = t;
+                way.add(new long[] {us, t});
+            }
             send(Ray.PICTURE, key ? 1 : 0, us, room, size);
             synchronized (this) {
-                if (begun == 0) begun = seen = us;
-                sent = us;
-                if (held || sent - seen <= (us - begun < 2 * FIRST ? FIRST : LATE)) return;
-                held = true;                            // too much under way already: nothing new until it has arrived, and less from then on
-                heldSince = calm = System.nanoTime() / 1000000;
+                long t = System.nanoTime() / 1000000;
+                if (held || way.isEmpty() || t - way.peek()[1] <= (t - begun < 2 * FIRST ? FIRST : LATE)) return;
+                held = true;                            // the oldest one has been under way for too long: nothing new until it has arrived, and less from then on
+                heldSince = calm = t;
                 rate = Math.max(most / 8, rate * 7 / 10);
+                tally.held(true);
             }
             scene.hold(true);
             scene.rate(rate);
         }
 
         @Override public void sound(byte[] opus, int size, long us) {
+            tally.sound(480);
             send(Ray.SOUND, 0, us, opus, size);
         }
 
@@ -271,7 +293,8 @@ final class Shown {
             synchronized (this) {
                 if (!held || resting) return;
                 held = false;
-                if (key) seen = sent;
+                tally.held(false);
+                if (key) way.clear();
                 calm = System.nanoTime() / 1000000;
             }
             scene.hold(false);
@@ -291,8 +314,9 @@ final class Shown {
                     boolean free;
                     synchronized (this) {
                         long t = b.getLong();
-                        if (t <= sent) seen = Math.max(seen, t);
-                        free = held && sent - seen < LATE / 2;
+                        tally.seen(t);
+                        while (!way.isEmpty() && way.peek()[0] <= t) way.poll();
+                        free = held && (way.isEmpty() || System.nanoTime() / 1000000 - way.peek()[1] < LATE / 2);
                     }
                     if (free) free(false);
                     break;

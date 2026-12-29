@@ -888,6 +888,39 @@ public class Robo {
         idle(0);
     }
 
+    /** Legion's page on the upper screen or on the lower one: what goes out, and where a press from afar lands, is always the upper one in its own size. */
+    @Test public void sizeOfTheUpper() throws Exception {
+        android.app.WindowConfiguration at = app.getResources().getConfiguration().windowConfiguration;
+        android.graphics.Point top = new android.graphics.Point(), small = new android.graphics.Point(), says = new android.graphics.Point();
+        display(0).getRealSize(top);
+        display(low).getRealSize(small);
+        want("two screens of two sizes: " + top + " " + small, top.x > 1900 && small.x < 1250);
+        Open o = Robolectric.buildService(Open.class).create().get();
+        org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
+        c.get().onServiceConnected();
+        for (android.graphics.Point page : new android.graphics.Point[] {top, small}) {
+            at.setMaxBounds(new android.graphics.Rect(0, 0, page.x, page.y));                   // so Android tells the app which screen its page is on
+            display(0).getRealSize(says);
+            want("what Android itself says about the upper one then", says, page);
+            want("pressed on the " + (page == top ? "upper" : "lower") + " one: the film is as big as the upper one", o.size(), top);
+            int before = shadowOf(c.get()).getGesturesDispatched().size();
+            Touch.point(0, 1, 32768, 32768);
+            idle(0);
+            android.graphics.RectF where = new android.graphics.RectF();
+            shadowOf(c.get()).getGesturesDispatched().get(before).description().getStroke(0).getPath().computeBounds(where, true);
+            want("and a press in the middle lands in its middle: " + where.left, Math.abs(where.left - top.x / 2f) < 1 && Math.abs(where.top - top.y / 2f) < 1);
+            shadowOf(c.get()).getGesturesDispatched().get(before).callback().onCancelled(null);
+            idle(0);
+        }
+        at.setMaxBounds(new android.graphics.Rect());
+        org.robolectric.shadows.ShadowDisplay turned = shadowOf(display(0));
+        turned.setRotation(android.view.Surface.ROTATION_90);
+        want("held upright", Wide.of(display(0)), new android.graphics.Point(top.y, top.x));
+        turned.setRotation(android.view.Surface.ROTATION_0);
+        c.get().onUnbind(null);
+        c.destroy();
+    }
+
     /** What is pressed over there, as gestures of Android's. */
     @Test public void pressedFromAfar() throws Exception {
         org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();

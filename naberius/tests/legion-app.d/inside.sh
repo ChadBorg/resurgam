@@ -41,7 +41,7 @@ END
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Engine Apollo Line Ray Codes Nal Papers Lens Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
+plain=(Away No Key Text Code Halt Tally Engine Apollo Line Ray Codes Nal Papers Lens Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app

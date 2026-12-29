@@ -191,11 +191,8 @@ public final class Open extends Service implements DisplayManager.DisplayListene
 
     // ---------------------------------------------------------------- pictures
 
-    private Point size() {
-        Point p = new Point();
-        Display d = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
-        if (d != null) d.getRealSize(p);
-        return p;
+    Point size() {
+        return Wide.of(getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY));        // Android's film is always of the upper one
     }
 
     private void go(JSONObject can, int kbps) {
