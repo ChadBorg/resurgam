@@ -136,6 +136,9 @@ class World:
             quick[3] = {"name": "Pictures", "at": "box:/OneDrive/Pictures", "kind": "folder"}
         return {"at": at, "name": at.rpartition("/")[2], "quick": quick, "free": 88e9, "total": len(items), "first": first, "odd": 0, "items": items[first:first + most], "disks": disks}
 
+    def about(self, at):
+        return self.item(at.rpartition("/")[2], self.at(at))
+
     def find(self, at, words):
         found = []
         def walk(at, here):
@@ -421,7 +424,9 @@ class Tube:
                 off = v in (25, 7)              # what is on in a fresh terminal: noted when it is switched off
                 (self.modes.add if (end == "h") != off else self.modes.discard)(v)
                 if v == 1049 and end == "h":
-                    self.alt = self.blank()
+                    self.alt = self.blank(); self.kept = self.x, self.y
+                elif v == 1049:
+                    self.x, self.y = getattr(self, "kept", (0, 0))
         elif end == "H":
             self.y, self.x = min(self.h, (n or [1])[0] or 1) - 1, min(self.w, (n + [1, 1])[1] or 1) - 1
         elif end == "J" and n == [2]:
@@ -745,6 +750,15 @@ def files():
     want("nothing odd", t.odd, []); t.send("q"); want("clean", t.end(), (0, True)); t.close()
 
 
+def finds():
+    t = Tube({"state": {"thor": "off"}}, w=120, h=30); t.see("answers in"); t.send("f"); want("find everywhere", t.see("Find on every device", "Legion Go, Mother Box: all their folders.")); t.send("holi", "enter")
+    want("hits from both, and who wasn't asked", t.see('"holi" on every device', "2 hits", "Where", "Holiday in the mountains 2026.mp4", "Not looked at: the Thor.") and re.search(r"Holiday +Mother Box", t.text()) is not None)
+    t.pump(1.3); t.send("down"); want("and where they lie", t.see(". G goes there")); t.send("s"); want("sorted right here", t.see("Newest first.", "2 hits"))
+    t.send("esc"); want("Esc goes to where one came from", t.see("one look into every device") or t.see("LEGION", "answers in")); t.send("f", "patch", "enter"); t.see("1 hit"); t.pump(.2); t.send("g"); want("G goes there", t.see("Legion Go ► Downloads", "▌ ≡ patch notes.txt")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    t = Tube(args=["go:/Downloads"], w=120, h=30); t.see("Clip 12-24"); t.send("/", "patch", "enter"); t.see("1 hit"); t.pump(.2); t.send("c"); want("a copy", t.see("is on the Mother Box now")); t.send("esc"); t.see("= ≡ patch notes.txt") or want("the same on both sides is marked with =", "=≡ patch notes.txt" in t.text())
+    t.send("m"); want("what is missing over there", t.see("12 things marked that the other side doesn't have", "12 marked")); t.send("c"); want("and goes over", t.see("Copying 12 things")); t.send("q"); t.end(); t.close()
+
+
 def odd_names():
     t = Tube(args=["go:/Odd"], w=90, h=30); want("odd names", t.see("a?[2J", "Größe.txt", "photogpj.exe", "日本語", "zalgo"))
     want("none of them gets through", (t.odd, t.title, b"\x1b]0;evil" in t.raw, b"\xe2\x80\xae" in t.raw), ([], "Legion", False, False))
@@ -830,6 +844,9 @@ def commands():
     code, out, err = plain(["copy", "x"]); want("half a command", (code, "For example" in out), (1, True))
     code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
     code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))
+    code, out, err = plain(["find", "holiday"]); want("legion find", (code, sorted(l.split("  ")[-1].strip() for l in out.strip().split("\n"))), (0, ["box:/Pictures/Holiday/", "go:/Downloads/Holiday in the mountains 2026.mp4"]))
+    want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing is called "nothing like it".\nYour Thor is off or out of reach.\n'))
+    want("legion open", [plain(["open", f"go:/{n}"], env={"LEGION_OPENER": "/bin/true"})[:2] for n in ("Documents/trip.txt", "Downloads/setup-tool.exe")], [(0, ""), (1, "setup-tool.exe could start something, so I don't open it. legion copy brings it here.\n")])
     want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
     code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
@@ -882,7 +899,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

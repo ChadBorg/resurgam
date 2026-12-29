@@ -3,6 +3,8 @@
     legion                              opens it: two sides, with keys and mouse
     legion go                           the same, right at the Go. Also: thor, pc
     legion look go:/Downloads           lists a folder. "legion look go" shows what there is
+    legion find holiday                 looks for a name on every device
+    legion open "go:/Downloads/a.pdf"   opens a file of another device here
     legion copy "go:/Downloads/x.zip" . copies a file or a folder. "." is where you are
     legion log ["words"]                what has passed through Legion
     legion look off                     the others can't look into this device any more. "legion look on" opens it again
@@ -53,7 +55,8 @@ BONE, SKIN, DUST = 0xEFE6D4, 0xCFC3B4, 0xA99C93                         # what i
 COLD = 0x8FE3E0                                                         # only for what is alive right now: a device that answers, his echo, something that just arrived
 # The fire tells where a file comes from, as in the app (ui/light.js). Beside it the words always say it, too
 FIRE = {"box": (0x4A0614, 0xB80F2A, 0xFF2F3E, 0xFF8A68, 0xFFF1DE), "go": (0x0B1550, 0x1C3FD0, 0x3A8DFF, 0x96D8FF, 0xF0FBFF), "thor": (0x06321F, 0x0C8450, 0x2FD884, 0xA8FFC6, 0xF6FFF0)}
-PAPER, FOLD = 0xD9C39A, 0xA98B5C
+WARM = 0x5A1E08, 0xC8501A, 0xFF9A2E, 0xFFD27A, 0xFFF4D6     # an ordinary flame
+PAPER, FOLD, STRING = 0xD9C39A, 0xA98B5C, 0x6B4326
 
 # Only signs that the fonts of the old console have, too
 MARK, UP, DOWN, FOLDER, DOT, ON, OFF, MORE = "√", "▲", "▼", "■", "·", "●", "○", "…"
@@ -1199,7 +1202,8 @@ TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbb
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
 HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asfbfsa|abebeba|.bbbbb.|.bi.ib.|..b.b.."
 LETTER = "ppppppppp|pdpppppdp|ppdlwwdpp|pppwwwppp"            # an old envelope, closed with wax
-TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD}
+BUNDLE = "ddppppkppppdd|ppppppkpppppp|kkkkklwwkkkkk|pppppwwwppppp"      # several, tied with string
+TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING}
 
 
 def pixels(rows, **other):
@@ -1255,6 +1259,18 @@ def flame(t, fire, w=7, h=8):
             if (up := h - 1 - y) < tall:
                 k = 1 - up / max(1, tall) - off * .45
                 out[y][x] = fire[4 if k > .78 else 3 if k > .5 else 2 if k > .2 else 1]
+    return out
+
+
+def candle(t, fire=None, high=False):
+    """A red wax candle, 5 wide and 11 high. fire: the colours it burns in, nothing: it is out."""
+    out = [[None] * 5 for _ in range(4)] + pixels("..k..|.aba.|.abb.|.abb.|cabb.|cabbc|ccbbc", a=0xD1364E, b=0x8E1A2E, c=0x5F1020, k=0x2A1A1A)
+    if fire:
+        tall = 5 if high else 4
+        for y, row in enumerate(flame(t, fire, 5 if high else 3, tall)):
+            for x, c in enumerate(row):
+                if c is not None and (high or y != tall - 1 or x == 1):
+                    out[5 - tall + y][x + (0 if high else 1)] = c
     return out
 
 
@@ -1471,6 +1487,7 @@ class Pane:
         self.cursor = self.top = self.turn = 0
         self.marks, self.find, self.hits, self.trouble, self.loading, self.want = set(), "", None, None, 0., None
         self.sort, self.down, self.last, self.quick, self.tail = "name", False, {}, {}, False
+        self.known, self.everywhere, self.fresh, self.arranged = (None, 0, ()), False, False, False
         self.halt = threading.Event()
 
     def item(self):
@@ -1510,6 +1527,7 @@ class Sheet:
 
 
 FRAME = .11                                     # seconds between two pictures while the bat flies
+CANDLE, CALM = .17, 150                         # between two flickers of a flame, and how long after the last key they still do
 BUSY = ("waiting", "going")
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
@@ -1532,7 +1550,7 @@ class Work:
         self.born = time.monotonic()
         self.pick, self.echoes, self.calls = 0 if start == "" else ORDER.index(split(start)[0]) if start else 0, {}, {}
         self.book, self.peek, self.opening, self.at_job = None, None, None, ""
-        self.stale_at = 0
+        self.stale_at, self.touched = 0, time.monotonic()
         self.backlog, self.sending, self.next_try, self.stale = [], False, 0, {}
         self.panes[1].at = here or f"{self.me}:/"
         if start:
@@ -1586,6 +1604,12 @@ class Work:
         def then(got, bad):
             self.echoes[head] = None if bad else got
         self.go(lambda: float(self.look.echo(head)), then)
+
+    def call_all(self):
+        for h in ORDER:
+            self.calls.pop(h, None); self.echoes.pop(h, None)
+            self.call(h)
+        self.ask_devices()
 
     def follow(self):
         """Watches the copies. They are the mother box's work: they go on when this window is closed."""
@@ -1648,7 +1672,7 @@ class Work:
         if not same_:
             pane.marks, pane.items, pane.shown, pane.info, pane.cursor, pane.top = set(), [], [], {}, 0, 0
         pane.halt.set(); pane.halt = halt = threading.Event()
-        pane.at, pane.find, pane.hits, pane.trouble, pane.loading = at, "", None, None, time.monotonic()
+        pane.at, pane.find, pane.hits, pane.trouble, pane.loading, pane.everywhere, pane.fresh = at, "", None, None, time.monotonic(), False, False
         pane.turn += 1
         turn, sort, down = pane.turn, pane.sort, pane.down
         pane.want = name or pane.last.get(at, (None,))[0]
@@ -1703,8 +1727,12 @@ class Work:
     def leave(self, pane):
         """One up. From the top to the devices."""
         if pane.hits is not None or pane.find:
-            pane.halt.set(); pane.hits, pane.find, pane.loading = None, "", 0
+            pane.halt.set(); pane.hits, pane.find, pane.loading, pane.everywhere = None, "", 0, False
+            pane.turn += 1
             pane.sift()
+            if pane.fresh:                      # the search came before any folder
+                pane.fresh = False
+                self.show_home()
             return
         up, name = above(pane.at)
         if not up:
@@ -1739,45 +1767,75 @@ class Work:
         if not pane.at or split(pane.at)[0] != head or pane.trouble or not pane.items:
             self.visit(pane, next((at for at in reversed(pane.last) if split(at)[0] == head), f"{head}:/"))
 
-    def search(self, pane, words):
-        """Below this folder, by name. The hits come in one after the other."""
+    def search(self, pane, words, everywhere=False):
+        """By name: below this folder, or on every device that is on. The hits come in one after the other."""
         words = words.strip()
         if not words:
             pane.find = ""; pane.sift()
             return
         pane.halt.set(); pane.halt = halt = threading.Event()
         pane.turn += 1
-        turn, at = pane.turn, pane.at
-        pane.find, pane.hits, pane.shown, pane.cursor, pane.top, pane.trouble, pane.loading = words, [], [], 0, 0, None, time.monotonic()
-        pane.marks = set()
+        turn, ats = pane.turn, [f"{h}:/" for h in self.goals() if self.devices[h].get("state") == "on"] if everywhere else [pane.at]
+        pane.find, pane.hits, pane.shown, pane.cursor, pane.top, pane.trouble, pane.loading, pane.everywhere = words, [], [], 0, 0, None, time.monotonic(), everywhere
+        pane.marks, pane.info, pane.arranged, open_ = set(), {**pane.info, "looked": 0}, False, set(ats)
+        silent = [f"the {CALLED[h]}" for h in ORDER if h in self.devices and f"{h}:/" not in open_] if everywhere else []
+        looked = {}
 
-        def add_(got, bad):
+        def add_(at, got, bad):
             if turn != pane.turn:
                 return
-            if bad:
-                pane.loading = 0
-                return self.oops(bad)
-            if got is None:
-                pane.loading = 0
-                self.say(f"Nothing here is called \"{words}\"." if not pane.hits else f"{count(len(pane.hits), 'hit')} for \"{words}\".")
+            if got:
+                looked[at] = max(looked.get(at, 0), got.get("looked") or 0)
+                pane.info["looked"] = sum(looked.values())
+                pane.hits += [h for h in got.get("hits", []) if h.get("name")]
+                pane.sift()
+                if got.get("cut"):
+                    self.say("These are the first 1,000. More words find it sooner.")
                 return
-            pane.info = {**pane.info, "in": got.get("in", ""), "looked": got.get("looked", 0)}
-            pane.hits += [h for h in got.get("hits", []) if h.get("name")]
-            pane.sift()
-            if got.get("cut"):
-                self.say("These are the first 1,000. More words find it sooner.")
+            open_.discard(at)
+            if bad and everywhere:
+                silent.append(f"the {CALLED[split(at)[0]]}")
+            if open_:
+                return
+            pane.loading = 0
+            if bad and not everywhere:
+                return self.oops(bad)
+            left_ = f" Not looked at: {' and '.join(silent)}." if silent else ""
+            self.say((f"{count(len(pane.hits), 'hit')} for \"{words}\"." if pane.hits else f"Nothing {'anywhere' if everywhere else 'here'} is called \"{words}\".") + left_, SKIN, 8)
 
-        def run():
+        def run(at):
             try:
                 for got in self.look.find(at, words):
                     if halt.is_set() or self.bye.is_set():
                         return
-                    self.done.put((add_, (got, None))); self.term.wake()
-                self.done.put((add_, (None, None)))
+                    self.done.put((lambda *_, got=got: add_(at, got, None), (None, None))); self.term.wake()
+                self.done.put((lambda *_: add_(at, None, None), (None, None)))
             except Exception as problem:
-                self.done.put((add_, (None, trouble(problem, self.look))))
+                bad = trouble(problem, self.look)
+                self.done.put((lambda *_: add_(at, None, bad), (None, None)))
             self.term.wake()
-        threading.Thread(target=run, daemon=True).start()
+        for at in ats:
+            threading.Thread(target=run, args=(at,), daemon=True).start()
+        if not ats:
+            pane.loading = 0
+
+    def find_all(self):
+        """One question to every device."""
+        def go(words):
+            if not words.strip():
+                return
+            pane = self.panes[self.active]
+            for p in self.panes:
+                if not p.at:
+                    p.at = f"{self.me}:/"
+                if p is not pane and not (p.items or p.trouble or p.loading):
+                    self.visit(p, p.at)
+            pane.fresh = not pane.items
+            self.view = "files"
+            for h in self.goals():
+                self.calls.pop(h, None); self.call(h)
+            self.search(pane, words, True)
+        self.sheet = Sheet("Find on every device", ["A name, or parts of it, in any order."], line="", done=go, note=", ".join(CALLED[h] for h in ORDER if self.devices.get(h, {}).get("state") == "on") + ": all their folders.", low=True)
 
     # ---- copying
     def goals(self, away_from=""):
@@ -2213,7 +2271,7 @@ class App(Work):
         s.fill(0, 0, s.w, 1, DEEP)
         x = s.put(0, 0, " LEGION ", BONE, BLOOD, BOLD | PICK)
         self.spot(0, 0, x, 1, lambda b, *_: self.show_home())
-        now = "" if self.view == "home" else "book" if self.view == "book" else split(self.panes[self.active].at)[0]
+        now = "" if self.view == "home" or self.view == "files" and self.panes[self.active].everywhere else "book" if self.view == "book" else split(self.panes[self.active].at)[0]
         short = s.w < 100
         for n, head in enumerate((*ORDER, "book")):
             d = self.devices.get(head, {})
@@ -2243,9 +2301,9 @@ class App(Work):
             p = self.panes[self.active]
             if marked := [i for i in p.items if p.place(i) in p.marks] if p.marks else []:
                 return s.put(1, y, cut(f"{len(marked):,} marked" + (f", {big(sum(i.get('size') or 0 for i in marked))}" if any(i.get("size") for i in marked) else "") + ". C copies them.", s.w - 2), SKIN)
-            said = " · ".join(filter(None, ["" if is_folder(i) else big(i.get("size")), self.full_time(i.get("time")), "lies in OneDrive, not on the PC" if i.get("cloud") else ""]))
+            said = " · ".join(filter(None, ["" if is_folder(i) else big(i.get("size")), self.full_time(i.get("time")), "also on the other side" if self.twin(i) in self.twins(p) else "", "lies in OneDrive, not on the PC" if i.get("cloud") else ""]))
             if self.panes[self.active].hits is not None:
-                said = trail(above(self.panes[self.active].place(i))[0], max(20, s.w // 2 - 4))
+                said = "in " + trail(above(self.panes[self.active].place(i))[0], max(20, s.w // 2 - 4)) + ". G goes there"
             x = s.put(1, y, squeeze(shown(i), max(10, s.w - long(said) - 5)), BONE)
             s.put(x + 2, y, said, DUST)
 
@@ -2254,12 +2312,14 @@ class App(Work):
         return f"{day(t)}, {time.strftime('%H:%M', at)}" if t and at else ""
 
     KEYS = {
-        "home": (("←→", "choose", "right"), ("Enter", "open", "enter"), ("Space", "call it", "space"), ("4", "passed through", "4"), ("?", "all keys", "?"), ("Q", "quit", "q")),
-        "files": (("Enter", "open", "enter"), ("C", "copy", "c"), ("Back", "up", "back"), ("Tab", "side", "tab"), ("/", "search", "/"), ("Space", "mark", "space"), ("S", "sort", "s"), ("O", "open here", "o"), ("T", "copy to ...", "t"),
+        "home": (("←→", "choose", "right"), ("Enter", "open", "enter"), ("Space", "call it", "space"), ("F", "find a file", "f"), ("4", "passed through", "4"), ("?", "all keys", "?"), ("Q", "quit", "q")),
+        "files": (("Enter", "open", "enter"), ("C", "copy", "c"), ("Back", "up", "back"), ("Tab", "side", "tab"), ("/", "search", "/"), ("Space", "mark", "space"), ("S", "sort", "s"), ("O", "open here", "o"), ("F", "find everywhere", "f"), ("T", "copy to ...", "t"),
                   ("N", "new folder", "n"), ("?", "keys", "?"), ("Q", "quit", "q")),
         "look": (("←→", "next one", "right"), ("↑↓", "scroll", "pgdn"), ("O", "open here", "o"), ("C", "copy", "c"), ("Esc", "back", "esc"), ("Q", "quit", "q")),
         "book": (("Enter", "where is it", "enter"), ("/", "search", "/"), ("D", "device", "d"), ("I", "in or out", "i"), ("K", "kind", "k"), ("X", "clear", "x"), ("Esc", "back", "esc"), ("Q", "quit", "q")),
         "jobs": (("↑↓", "choose", "down"), ("X", "stop it", "x"), ("G", "go on", "g"), ("Esc", "back", "esc"), ("Q", "quit", "q"))}
+
+    HITS = ("Enter", "open", "enter"), ("C", "copy", "c"), ("G", "go there", "g"), ("Esc", "back", "esc"), ("Space", "mark", "space"), ("Tab", "side", "tab"), ("S", "sort", "s"), ("O", "open here", "o"), ("?", "keys", "?"), ("Q", "quit", "q")
 
     def keys_line(self, y):
         s = self.screen
@@ -2268,6 +2328,8 @@ class App(Work):
         keys = self.KEYS[self.view]
         if sheet:
             keys = (("Enter", "go on", "enter"), ("Esc", "leave it", "esc")) if sheet.line is not None else (("↑↓", "choose", "down"), ("Enter", "take it", "enter"), ("Esc", "leave it", "esc")) if sheet.options else (("Esc", "back", "esc"),)
+        elif self.view == "files" and self.panes[self.active].hits is not None:
+            keys = self.HITS
         elif self.view == "files" and self.jobs and (self.busy() or time.monotonic() - self.over_at < 60):
             keys = keys[:2] + (("J", "copies", "j"),) + keys[2:]
         elif self.view == "look" and self.peek["kind"] != "text":
@@ -2303,6 +2365,7 @@ class App(Work):
             s.dots(x + 42, y + 3, name)
             self.middle(y + 6, "one look into every device", DUST, x=x + 42, w=34)
             s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
+            self.spot(x, y, 28, 8, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 27, y, echo((time.monotonic() * .9) % 1))
             y += 9
@@ -2310,6 +2373,7 @@ class App(Work):
             x = (w - 15 - 12 - 34) // 2
             s.dots(x + 27, y, name)
             s.dots(x, y, tiny(int(beat) if self.lively() else 1, talk))
+            self.spot(x, y, 15, 4, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 11, y - 1 if y > top else y, echo((time.monotonic() * .9) % 1, 2))
             y += 5
@@ -2322,7 +2386,7 @@ class App(Work):
             m = mark(head, big_, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto)
             wide_ = len(m[0])
             if n < 2:                           # a line engraved between them, and the echo runs along it
-                a, b = x + (third + wide_) // 2 + 2, x + third + (third - wide_) // 2 - 2
+                a, b = x + (third + wide_) // 2 + (9 if third - wide_ >= 14 else 2), x + third + (third - wide_) // 2 - 2
                 self.rule(a, y + rows // 2, b - a)
                 other = ORDER[2 if n else 0]
                 gone = time.monotonic() - self.calls.get(other, -99)
@@ -2332,6 +2396,9 @@ class App(Work):
                     s.put(a + at, y + rows // 2, "■", COLD)
             s.dots(x + (third - wide_) // 2, y, m)
             under = y + rows
+            if third - wide_ >= 14 or big_ > 40:        # its candle: lit while it is on, and in its own fire while something leaves it
+                gives = any(split(j["from"])[0] == head and j["state"] == "going" for j in self.jobs.values())
+                s.dots(x + (third + wide_) // 2 + (2 if big_ < 40 else -6 if third - wide_ < 14 else 2), under - 6, candle(time.monotonic() + n * 1.7, (FIRE[head] if gives else WARM) if good else None, gives), (0, top, w, room))
             label = f" {n + 1}  {CALLED[head]} "
             self.middle(under, label, BONE if good or on else DUST, BOLD | PICK if on else 0, x, third, WINE if on else None)
             if on:
@@ -2400,19 +2467,19 @@ class App(Work):
         many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{n:,}" if (n := max(pane.info.get("total", 0), len(pane.items))) and not pane.trouble else ""
         if pane.marks:
             many = f"{len(pane.marks):,} marked · {many}"
-        where = f"\"{safe(pane.find)}\" in {trail(pane.at, max(10, w - 24 - long(pane.find)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
+        where = f"\"{safe(pane.find)}\" on every device" if pane.everywhere else f"\"{safe(pane.find)}\" in {trail(pane.at, max(10, w - 24 - long(pane.find)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
         s.put(x + 1, y, where, BONE if mine else SKIN, None, (BOLD | PICK) if mine else 0, x + w - long(many) - 2)
         s.put(x + w - long(many) - 1, y, many, SKIN if mine else DUST)
         self.spot(x, y, w, room, lambda b, *_: self.to_side(pane))
         self.spot(x, y, w, 1, lambda b, *_: (self.to_side(pane), self.leave(pane)))
         y += 1; room -= 1
         # Columns: as many as there is room for
-        cols = [("size", 8)] + ([("time", 9)] if w >= 42 else []) if w >= 28 else []
+        cols = ([("size", 8)] if w >= (52 if pane.everywhere else 28) else []) + ([("where", 12)] if pane.everywhere else [("time", 9)] if w >= 42 else [])
         name_w = w - 5 - sum(c for _, c in cols)
-        for key, words, at, n in (("name", "Name", x + 4, name_w), *((k, {"size": "Size", "time": "Changed"}[k], None, c) for k, c in cols)):
+        for key, words, at, n in (("name", "Name", x + 4, name_w), *((k, {"size": "Size", "time": "Changed", "where": "Where"}[k], None, c) for k, c in cols)):
             if at is None:
                 at = x + 4 + name_w + sum(c for k, c in cols[:[k for k, _ in cols].index(key)])
-            on = pane.sort == key
+            on = pane.sort == key and (pane.hits is None or pane.arranged)
             text = words + ((UP if not pane.down else DOWN) if on else "")
             s.put(at, y, pad(text, n - 1, key != "name"), SKIN if on else DUST)
             self.spot(at, y, n, 1, lambda b, *_, key=key: self.order(pane, key))
@@ -2422,6 +2489,7 @@ class App(Work):
         if not pane.shown:
             return self.nothing(pane, x, y, w, room)
         typing = pane.find.casefold().split() if pane.find else []
+        twins = self.twins(pane)
         for n in range(pane.top, min(len(pane.shown), pane.top + room)):
             i, at = pane.shown[n], y + n - pane.top
             on, marked = n == pane.cursor, pane.place(i) in pane.marks
@@ -2430,7 +2498,7 @@ class App(Work):
                 s.fill(x, at, w, 1, WINE if mine else NIGHT)
             how = (PICK if on and mine else 0) | (BOLD if folder else 0)
             s.put(x, at, "▌" if on and mine else " ", RED, None, how & PICK)
-            s.put(x + 1, at, MARK if marked else " ", RED, None, BOLD | how & PICK)
+            s.put(x + 1, at, MARK if marked else "=" if twins and self.twin(i) in twins else " ", RED if marked else DUST, None, (BOLD if marked else 0) | how & PICK)
             s.put(x + 2, at, OFF if i.get("kind") == "disk" else FOLDER if folder else SIGN.get(kind(i["name"]), DOT), BLOOD if folder and not on else RED if folder else DUST, None, how)
             ink = RED if marked and not on else BONE if folder or on else SKIN
             name = squeeze(shown(i), name_w - 1)
@@ -2442,6 +2510,11 @@ class App(Work):
                     s.put(begin + long(name[:k]), at, name[k:k + len(word)], COLD, None, how | BOLD, begin + name_w - 1)
             c = x + 4 + name_w
             for key, wide_ in cols:
+                if key == "where":
+                    head = split(pane.place(i))[0]
+                    s.put(c, at, pad(CALLED.get(head, ""), wide_ - 1, True), FIRE.get(head, FIRE["thor"])[2] if not on else BONE, None, how & PICK)
+                    c += wide_
+                    continue
                 text = big(i.get("size")) if key == "size" and not folder else when(i.get("time")) if key == "time" else f"{big(i['free'])}" if key == "size" and i.get("free") else ""
                 s.put(c, at, pad(text, wide_ - 1, True), SKIN if on else DUST, None, how & PICK)
                 c += wide_
@@ -2451,6 +2524,28 @@ class App(Work):
             at = (room - size) * pane.top // max(1, len(pane.shown) - room)
             for n in range(size):
                 s.put(x + w - 1, y + at + n, "█", LINE if not mine else BLOOD)
+
+    def twin(self, i):
+        """What makes two of them the same, as far as one can tell from outside."""
+        return i["name"].casefold(), None if is_folder(i) else i.get("size")
+
+    def twins(self, pane):
+        """What lies on the other side, too."""
+        other = self.panes[1 - self.panes.index(pane)]
+        if other.at == pane.at or not other.items or other.hits is not None or not split(other.at)[1] or not (pane.hits is not None or split(pane.at)[1]):
+            return ()
+        if other.known[0] is not other.items or other.known[1] != len(other.items):
+            other.known = other.items, len(other.items), {self.twin(i) for i in other.items}
+        return other.known[2]
+
+    def missing(self, pane):
+        """Marks what the other side doesn't have yet."""
+        other = self.panes[1 - self.panes.index(pane)]
+        if not other.at or other.trouble or other.loading or other.hits is not None or other.at == pane.at:
+            return self.say("Open the folder to compare with on the other side first.")
+        there = {self.twin(i) for i in other.items}
+        pane.marks = {pane.place(i) for i in pane.shown if i.get("kind") != "disk" and self.twin(i) not in there}
+        self.say(f"{count(len(pane.marks), 'thing')} marked that the other side doesn't have. C copies {'it' if len(pane.marks) == 1 else 'them'}." if pane.marks else "The other side has all of it.", COLD if not pane.marks else SKIN)
 
     def nothing(self, pane, x, y, w, room):
         """An empty side says why."""
@@ -2479,7 +2574,7 @@ class App(Work):
                 self.rule(x + (w - 15) // 2, y - 1, 15) if y > 3 else None
                 mid = y + 7; y -= 1
         elif pane.hits is not None:
-            lines = [f"Nothing here is called \"{safe(pane.find)}\"."]
+            lines = [f"Nothing {'anywhere' if pane.everywhere else 'here'} is called \"{safe(pane.find)}\"."]
         elif pane.find:
             lines = [f"Nothing begins or goes on like \"{safe(pane.find)}\" here.", "Enter searches the folders below, too."]
         elif pane.info.get("odd"):
@@ -2495,10 +2590,20 @@ class App(Work):
         self.active = self.panes.index(pane)
 
     def order(self, pane, key):
-        pane.down = not pane.down if pane.sort == key else dict((k, d) for k, d, _ in SORTS)[key]
-        pane.sort = key
         self.to_side(pane)
-        self.visit(pane, pane.at, pane.item() and pane.item()["name"])
+        if key == "where":
+            pane.hits.sort(key=lambda i: ORDER.index(split(pane.place(i))[0]) if split(pane.place(i))[0] in ORDER else 9)
+            return pane.sift()
+        self.sorted_(pane, key, not pane.down if pane.sort == key else dict((k, d) for k, d, _ in SORTS)[key])
+
+    def sorted_(self, pane, key, down):
+        pane.sort, pane.down = key, down
+        if pane.hits is None:
+            return self.visit(pane, pane.at, pane.item() and pane.item()["name"])
+        rank = {"name": lambda i: shown(i).casefold(), "time": lambda i: i.get("time") or 0, "size": lambda i: i.get("size") or 0, "kind": lambda i: str(i.get("kind"))}[key]     # hits are sorted here
+        pane.hits.sort(key=rank, reverse=down)
+        pane.arranged = True
+        pane.sift()
 
     def hit(self, pane, n, button):
         """A click on a name. Twice opens it, the right button marks it."""
@@ -2788,9 +2893,10 @@ class App(Work):
             s.dots(x0, y, mark(a, 8, SKIN))
         s.dots(x1, y, mark(b, 8, BONE if state == "done" else SKIN))
         l, r = x0 + (11 if w >= 100 else 0), x1 - 2
-        at, going, now = l + round((r - l - 15) * self.share(j)), state == "going", time.monotonic()
+        two = 14 if (j.get("size") or 0) >= 4e9 and r - l > 44 else 0            # a heavy one takes two of them
+        at, going, now = l + round((r - l - 15 - two) * self.share(j)), state == "going", time.monotonic()
         for n in range(l, r):
-            behind = n < at + 7
+            behind = n < at + 7 + two // 2
             s.put(n, y + 1, "─" if behind else DOT if n % 2 else " ", (fire[2] if state in ("going", "done") else LINE) if behind else DUST)
         if state == "done" and gone < 3.2:          # handed over: it burns, and that's it sent
             high = 2 * min(rows, 5)
@@ -2799,12 +2905,15 @@ class App(Work):
         beat = int(now * 9) if going else 1
         s.fill(at + 3, y + 1, 9, 1, BLACK)
         place = 0, y, x1 - 1, rows
-        s.dots(at, y, tiny(beat, going and beat % 6 < 4, {"e": WINE} if state == "waiting" else None), place)
+        for n in range(0, two + 1, 14):
+            s.dots(at + n, y, tiny(beat + n // 14, going and (beat + n // 5) % 6 < 4, {"e": WINE} if state == "waiting" else None), place)
         if state in BUSY and rows > 4:
-            s.dots(at + 3, y + 3, pixels(LETTER, w=fire[1], l=mix(fire[1], fire[3], .7)), place)
-            s.dots(at + 5, y + 3, [[None] * 5, [BODY, None, None, None, BODY]], place)          # his claws
+            many = BUNDLE if (j.get("files") or 1) > 1 or is_folder(j) else LETTER
+            s.dots(at + 7 + two // 2 - many.index("|") // 2, y + 3, pixels(many, w=fire[1], l=mix(fire[1], fire[3], .7)), place)
+            for n in (5, 9) if not two else (9, 19):
+                s.dots(at + n, y + 3, [[None], [BODY]], place)          # his claws
         if going:
-            s.dots(at + 13, y - 1, echo(now * .9 % 1, 2), place)
+            s.dots(at + 13 + two, y - 1, echo(now * .9 % 1, 2), place)
 
     def show_jobs(self):
         self.view, self.at_job, self.sheet = "jobs", "", None
@@ -2866,8 +2975,8 @@ class App(Work):
         now = time.monotonic()
         if any(j["state"] == "going" for j in self.jobs.values()) or self.opening:
             return True
-        if self.view == "home":
-            return self.since() < 2 or any(now - t < 1.2 for t in self.calls.values())
+        if self.view == "home" and (self.since() < 2 or any(now - t < 1.2 for t in self.calls.values())):
+            return True
         if self.view == "files":
             return any(p.loading and not p.shown and now - p.loading > .1 for p in self.panes)
         if self.view == "look":
@@ -2877,8 +2986,12 @@ class App(Work):
     def rest(self):
         """How long nothing has to be drawn."""
         now = time.monotonic()
+        if self.lively():
+            return FRAME
         ends = [t for t in (self.note_until, self.over_at + 6, self.asked + (5 if self.view == "home" else 15), self.next_try, *self.stale.values()) if t > now]
-        return FRAME if self.lively() else max(.05, min(ends, default=now + 15) - now)
+        if self.view == "home" and not self.sheet and now - self.touched < CALM and any(d.get("state") == "on" for d in self.devices.values()):
+            return CANDLE                       # the flames, until nobody has touched anything for a while
+        return max(.05, min(ends, default=now + 15) - now)
 
     def key(self, k):
         if time.monotonic() - self.note_from > 1.2:     # it has been read
@@ -2931,6 +3044,8 @@ class App(Work):
                 self.say(f"No echo from the {CALLED[head]}." if head in self.devices else f"The {CALLED[head]} isn't linked yet.")
         elif k == "r":
             self.ask_devices()
+        elif k in ("/", "f"):
+            self.find_all() if self.known else self.oops(self.away or Trouble("", "One moment, I'm still asking who is there."))
         elif k in ("esc", "back") and any(p.items or p.trouble for p in self.panes):
             self.view = "files"
 
@@ -2983,6 +3098,8 @@ class App(Work):
         elif k == "a":
             all_ = {p.place(i) for i in p.shown if i.get("kind") != "disk"}
             p.marks = set() if p.marks >= all_ else all_
+        elif k == "m":
+            self.missing(p)
         elif k == "c":
             self.copy(p, p.chosen())
         elif k == "t":
@@ -2992,15 +3109,20 @@ class App(Work):
             self.new_folder(p)
         elif k == "s":
             n = next((n for n, x in enumerate(SORTS) if x[0] == p.sort), 0)
-            p.sort, p.down, words = SORTS[(n + 1) % len(SORTS)]
-            self.visit(p, p.at, p.item() and p.item()["name"])
+            key, down, words = SORTS[(n + 1) % len(SORTS)]
+            self.sorted_(p, key, down)
             self.say(words, SKIN, 3)
         elif k == "r":
             self.visit(p, p.at, p.item() and p.item()["name"]); self.ask_devices()
         elif k == "o":
             if p.item():
                 self.open_here(p.place(p.item()), p.item()["name"], p.item().get("size") or 0) if not is_folder(p.item()) else self.enter(p)
-        elif k in ("/", "f"):
+        elif k == "f":
+            self.find_all()
+        elif k == "g" and p.hits is not None and p.item():
+            up, name = above(p.place(p.item()))
+            self.visit(p, up or p.place(p.item()), name)
+        elif k == "/":
             if p.trouble or not p.at:
                 return self.say("Open a folder first.")
             if p.hits is not None:
@@ -3225,6 +3347,7 @@ class App(Work):
                 if time.monotonic() - self.asked > (5 if self.view == "home" else 15):
                     self.ask_devices()
                 for e in self.term.wait(self.rest()):
+                    self.touched = time.monotonic()
                     if e[0] == "bye":
                         self.over = True
                     elif e[0] == "key":
@@ -3260,11 +3383,13 @@ HELP = (
     ("Enter", "opens a folder, looks at a file"),
     ("Backspace", "one folder up, and from the top to the devices"),
     ("Space", "marks, for copying several. A marks all"),
+    ("M", "marks what the other side doesn't have. = is what it has"),
     ("C", "copies to the other side"),
     ("T", "copies to somewhere else"),
     ("J", "the copies. X stops one, G goes on with one that broke off"),
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
+    ("F", "finds a name on every device. G goes to where a hit lies"),
     ("S", "sorts: name, newest, biggest, kind"),
     ("N", "makes a folder"),
     ("R", "looks again"),
@@ -3379,6 +3504,69 @@ def do_copy(look, froms, to):
         return 1
 
 
+def do_find(look, words):
+    """Every device that is on, each in its own time."""
+    if not words.strip():
+        tell("What should I look for? For example: legion find holiday")
+        return 1
+    came, waiting, many, silent = queue.SimpleQueue(), 0, 0, []
+
+    def one(head):
+        try:
+            for got in look.find(f"{head}:/", words):
+                came.put((head, got, None))
+            came.put((head, None, None))
+        except Exception as problem:
+            came.put((head, None, trouble(problem, look)))
+    for d in look.devices():
+        if d.get("head") not in ORDER:
+            continue
+        if d.get("state") != "on":
+            silent.append(safe(d.get("words")) or f"The {CALLED[d['head']]} is off.")
+            continue
+        waiting += 1
+        threading.Thread(target=one, args=(d["head"],), daemon=True).start()
+    while waiting:
+        head, got, bad = came.get()
+        for i in (got or {}).get("hits", []):
+            many += 1
+            tell(f"{pad(big(i.get('size')) if not is_folder(i) else '', 8, True)}  {pad(when(i.get('time')) if i.get('time') else '', 8)}  {safe(i.get('at') or '')}{'/' if is_folder(i) else ''}")
+        if not got:
+            waiting -= 1
+            silent += [bad.words] if bad else []
+    if not many:
+        tell(f"Nothing is called \"{safe(words)}\".")
+    for words in silent:
+        tell(words)
+    return 0 if many else 1
+
+
+def do_open(look, at):
+    """Opens a file here, with the program that belongs to it. A folder opens in the window."""
+    what = look.about(at)
+    if is_folder(what):
+        return browse(look, at)
+    name = what["name"]
+    if runs(name):
+        tell(f"{safe(name)} could start something, so I don't open it. legion copy brings it here.")
+        return 1
+    if split(at)[0] == look.me:
+        path = look.path(at)
+    else:
+        path, live = os.path.join(own_folder(), line_().clean(name)), sys.stdout.isatty()
+        look.save(at, path, lambda done, size: tell(f"\rFetching {squeeze(safe(name), 40)}  {100 * done // size if size else 100} %", end="") if live else None)
+        tell() if live else None
+    if runs(path):
+        tell("That could start something, so I don't open it.")
+        return 1
+    try:
+        start(path)
+    except OSError:
+        tell("There is no program here for this kind of file.")
+        return 1
+    return 0
+
+
 def do_log(look, words):
     got = look.ledger(most=40, words=words)
     for e in reversed(got.get("entries", [])):
@@ -3431,7 +3619,7 @@ def main(args):
         tell(legion.__doc__.strip() if args[1:2] == ["all"] else __doc__.strip().rpartition("\n\n")[0])
         return 0
     legion = line_()
-    mine = what in ("", "look", "copy", "log", "ledger") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
+    mine = what in ("", "look", "copy", "log", "ledger", "find", "open") or re.split(":", " ".join(args).lower())[0].strip() in TYPED
     if not mine or what == "look" and args[1:2] in (["on"], ["off"]):
         return legion.main(args)
     if not hasattr(legion, "Look"):
@@ -3450,12 +3638,18 @@ def main(args):
             return do_copy(look, rest[:-1], rest[-1])
         if what in ("log", "ledger"):
             return do_log(look, " ".join(rest))
-        begin = place_of(look, " ".join(args)) if what not in ("", "look") else ""
+        if what == "find":
+            return do_find(look, " ".join(rest))
+        if what == "open" and rest:
+            return do_open(look, place_of(look, " ".join(rest)))
+        begin = place_of(look, " ".join(args)) if what not in ("", "look", "open") else ""
         here = ""
         with contextlib.suppress(Exception):
             here = look.place(os.getcwd())
         return browse(look, begin, here)
-    except (legion.No, legion.Away) as problem:
+    except (legion.No, legion.Away, Trouble, OSError) as problem:
+        if isinstance(problem, BrokenPipeError):
+            raise
         tell(trouble(problem, look).words)
         return 1
 
