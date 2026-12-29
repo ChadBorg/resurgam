@@ -277,7 +277,7 @@ export function* makes(stage, life) {
   const want = (key, make, ...first) => { if (!seen.has(key)) { seen.add(key); if (!stage.needs(key)) list.push([key, make, first]) } }, part = (key, make, once) => { if (!once && !/^(hang|toes|fl|spark|wax|stone|staff|chair|skull|feet)/.test(key) || !once && s.staffX != null && key.startsWith("staff")) want(key, make); return nothing }, dry = {part, drawn: part, start() {}, sprite() {}, dot() {}, finish() {}}
   me.run((function* () { yield* about(me); lap(s); s.band = {lit: 1, crack: 3}; s.gone_staff = me.up = true; yield* snaps(me); me.up = false })(), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
     me.step(); if (!me.up) continue; const {breath} = s; for (s.breath of new Set([0, 1, breath])) { if (s.goer) want(...walks(s)); if (s.shelf) want(...shelved(s)); if (!s.goer && !s.shelf || s.seals || s.column || s.kept) draw(dry, me.state) } s.breath = breath; 
-    while (list.length) { const [key, make, first] = list.shift(); for (const f of first) { f(); yield key } stage.drawn(key, make); yield key } if (n % 16 === 0) yield
+    while (list.length) { const [key, make, first] = list.shift(); for (const f of first) { f(); yield key } stage.drawn(key, make); yield key } yield
   }
 }
 export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 1}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l, yield* becomes(l)); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l, yield* becomes(l)); yield 8; yield* arrives(l); yield* home(l); yield 40 })(), "show")}

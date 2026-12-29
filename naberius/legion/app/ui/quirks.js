@@ -3,6 +3,7 @@
 import {P} from "./play.js"
 import {Life, set} from "./room-life.js"
 import {CX, GY, LIE, draw} from "./scene.js"
+import {closes, opens, shuts} from "./errand.js"
 import {page as writes} from "./book.js"
 import {MAT as M} from "./paint.js"
 import {HABITS, SOON} from "./pace.js"
@@ -196,18 +197,18 @@ function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); 
 // Which ones there are. Each is in here once it's finished
 export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}          // the second ones don't take turns: they have a reason of their own
 // Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
-const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|lace)/
+const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|edge|yoke|lace)/
 export function* rehearses(stage, piece) {
   const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], seen = new Set(), none = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}, part = (key, make) => { if (HIS.test(key) && !seen.has(key) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return none }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
   for (let i = 0; i < 8; i++) { writes(i); yield 0 }          // what's written on the pages
   // Each moment breathed in and breathed out, for nobody knows which it will be. And what's new of the book on each of its four pages, straight as at first and leaning as he picks it up again: it may be any of them by then
   const {s} = l, b = s.book; for (let i = 0; !act.over && i < 2000; i++) {
-    l.step(); const {breath} = s, {n, bitten, lean} = b, was = seen.size; for (s.breath of new Set([0, 1, breath])) { draw(dry, l.state); while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } s.breath = breath
-    if (seen.size > was && [...seen].slice(was).some(k => k.startsWith("vee"))) { for (let k = 1; k < 8; k++) { b.lean = k & 4 ? 2 : 0; b.n = n + k % 4; if (bitten != null) b.bitten = bitten + k % 4; draw(dry, l.state); while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } Object.assign(b, {n, bitten, lean}) } if (i % 4 === 3) yield 0
+    l.step(); const {breath} = s, {n, bitten, lean} = b, was = seen.size; for (s.breath of new Set([0, 1, breath])) { draw(dry, l.state); yield 0; while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } s.breath = breath
+    if (seen.size > was && [...seen].slice(was).some(k => k.startsWith("vee"))) { for (let k = 1; k < 8; k++) { b.lean = k & 4 ? 2 : 0; b.n = n + k % 4; if (bitten != null) b.bitten = bitten + k % 4; draw(dry, l.state); yield 0; while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } Object.assign(b, {n, bitten, lean}) }
   }
 }
 // Turning a page as he always does: a page that's painted for the first time while it turns holds up the picture
-const turns = gone => function* (me) { const b = me.s.book; me.stop("mid"); me.busy.leaf = true; if (gone) { b.bitten = b.n; b.bite = 1 } for (let i = 0; i <= gone; i++) { yield 2; yield* me.turnsLeaf(me.s.armR, b); yield 2 } }          // gone: the corner is, and it goes with its page and is missing from the next one's back
+const turns = gone => function* (me) { const b = me.s.book; me.stop("mid"); me.busy.leaf = true; if (gone) { b.bitten = b.n; b.bite = 1 } for (let i = 0; i <= gone; i++) { yield 2; yield* me.turnsLeaf(me.s.armR, b); yield 2 } me.busy.leaf = false; if (!gone) { yield* closes(me); yield* opens(me); yield 2; yield* shuts(me) } }          // and shutting the book, opening it, and shutting it with a slam because a letter comes: he may be at any page then. gone: the corner is, and it goes with its page and is missing from the next one's back
 // When one of them has its turn (how often: pace.js), never the same twice in a row, and rather one that hasn't been for long. Whether he may at all, the cave says (idle, free in below.js).
 // While the Thor is hot there's none of them, only the lace, once
 export class Whims {
