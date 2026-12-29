@@ -8,7 +8,8 @@ import {atShelf} from "./shelf.js"
 import {staff, crystal, sides} from "./staff.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped} from "./tome.js"
-import {GROUPS, wax, flame, gust, blown, spark} from "./candles.js"
+import {GROUPS, wax, spark} from "./candles.js"
+import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
@@ -36,15 +37,13 @@ export function draw(stage, s) {
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
-    const mine = own(i), list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1]), age = s.wind; let glow = 0, tilt = 0
+    const mine = own(i), hot = mine > .5, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1])
     for (const [dx, dy, h, w, k] of list) {
       put(`wax${h},${w},${i * 7 + k}`, () => wax(h, w, i * 7 + k), g.x + dx, g.y + dy, {lift: back === true ? -.4 : 0})
-      const beat = Math.floor(t * 9 + 3 * grain(i, k)) + Math.floor(5 * grain(k, i)), n = Math.floor(grain(beat, k * 13 + i) * 12), hot = mine > .5, at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], air = s.draught && s.draught[i]
-      const b = age >= 0 && gust(age, g.x + dx - X + 9, g.y + dy - h - Y + 60, i * 7 + k) || air && {lean: air, light: .95} || null, size = b && b.low ? 0 : hot ? 2 : w > 5 && h > 12 ? 2 : 1
-      if (b && b.spark) put(`spark${n % 6},${hot}`, () => spark(n % 6, hot), ...at); else if (b && b.lean) put(`blown${b.lean},${n % 3},${hot}`, () => blown(b.lean, n % 3, hot), ...at); else put(`flame${size},${n % 12},${hot}`, () => flame(size, n % 12, hot), ...at)
-      glow += (.8 + .2 * grain(beat, i)) * (b ? b.light : 1); tilt += b && b.lean || 0
+      const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
+      if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
     }
-    const f = glow / list.length * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x + 2 * tilt / list.length, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
+    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
@@ -57,7 +56,7 @@ export function draw(stage, s) {
   for (const b of s.bats) if (b.back && !b.under) bat(b)
   if (s.tear) { const {x, y, bat: who, ...o} = s.tear, w = who && {...who, x: Math.round(who.x), y: Math.round(who.y), phase: q((who.phase || 0) / 2 / Math.PI % 1, 12) * 2 * Math.PI, fold: q(who.fold || 0, 4), big: q(who.big || .92, 12), gone: q(who.gone || 0, 4)}, e = {...o, down: q(o.down ?? 1, 12), open: q(o.open ?? 1, 10), beat: Math.floor(t * 8) % 4}
     put("tear" + pose(e) + (w ? JSON.stringify(w) : ""), () => tear({...e, bat: w}), X + x, Y + y); if (e.open > .3) lamps.push({x: X + x + 1, y: Y + y + 6, z: 17, r: 19, k: 1.1 * Math.min(1, e.open) * (.94 + .06 * Math.sin(t * 9)), own: e.own ? 1 : 0}) }
-  function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
+  function hanging(b) { const o = {sway: q(b.sway || 0, 2), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0, breath: b.breath || 0, turn: b.turn || 0, ear: b.ear || 0, shiver: b.shiver || 0, yawn: b.yawn || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
     if (b.kind) return
