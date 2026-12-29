@@ -3,8 +3,8 @@
 // Started by the Legion service (tools/legion_sight.py), which writes one line about the look to standard input: whom to call
 // and the key that is good for this one time. It opens no port, writes no file and gives nothing out here: the picture goes to
 // the one who proves that the PC introduced it, or nowhere. As long as it looks, the bat's open eye is on the screen; without
-// the sign there is no picture. KDE's desktop gives its picture through its own screencast protocol (allowed by
-// data/legion-eye.desktop), Game Mode through gamescope's own picture command. Never through PipeWire from gamescope: that ends
+// the sign there is no picture. KDE's desktop gives its picture through its own screencast protocol (as it
+// does to every program outside a sandbox), Game Mode through gamescope's own picture command. Never through PipeWire from gamescope: that ends
 // Game Mode when the one who looks leaves (measured: at the 5th, 10th, 16th and 31st time).
 #include "font.h"
 #include "line.h"
