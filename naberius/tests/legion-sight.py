@@ -207,10 +207,10 @@ def pc_is_seen():
     want("the sign on the PC, once", signs, ["Seen on your Thor"])
     w.box.sights.SAY = .2; time.sleep(.4); app.ask("GET", "/sight")
     want("nobody says that they still look: the sign goes", signs, ["Seen on your Thor", ""])
-    at = f"{w.at}/box/state/settings.json"; L.keep(at, {**L.read(at), "sight": False})
     pages, L.sight.show_page = [], lambda at: pages.append(at)
     r = app.ask("POST", "/sight/pair", {"pin": "0417", "name": "x"})
     want("Apollo's page opens on the PC, with the digits said", (pages, "0417" in r["words"], no(app.ask, "POST", "/sight/pair", {"pin": "0417"}), no(app.ask, "POST", "/sight/pair", {"pin": "4 & calc"})), (["https://localhost:2/pin"], True, "busy", "pin"))
+    at = f"{w.at}/box/state/settings.json"; L.keep(at, {**L.read(at), "sight": False})
     want("the PC closed", no(app.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "box"}), "closed")
     os.environ.pop("NABERIUS_APOLLO"); ear.close(); w.close()
 
