@@ -3483,11 +3483,13 @@ class Box:
         talk, swept = logging.Handler(logging.INFO), time.monotonic()
         talk.emit = lambda r: self.log(r.getMessage())
         logging.getLogger("legion").addHandler(talk); logging.getLogger("legion").setLevel(logging.INFO)
+        if part := beside("renew"):             # before the first question can come in, or somebody hears that there is no such thing here
+            self.renew = part.Renew(self)
         self.start()
         with contextlib.suppress(OSError):
             keep(os.path.join(self.at, "service.json"), {"pid": os.getpid()}, safe=False)
-        if part := beside("renew"):
-            self.renew = part.Renew(self).start()
+        if self.renew:
+            self.renew.start()
         while not self.bye.wait(15):
             if WINDOWS:                         # or it falls asleep in the middle, since nobody touches it
                 import ctypes
