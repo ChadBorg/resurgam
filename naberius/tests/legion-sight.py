@@ -306,7 +306,9 @@ class Thor:
         tell(state="coming"); tell(state="asking"); time.sleep(.2)
         if not self.yes:
             return tell(state="over", why="refused")
-        host, port = s["at"].split(":"); sock = socket.create_connection((host, int(port)), 5); self.socks.append(sock)
+        host, port = (s["at"] or self.app.box).split(":"); sock = socket.create_connection((host, int(port)), 5); self.socks.append(sock)
+        if not s["at"]:                         # to the PC, through its usual door
+            R.door(sock, {"door": f"/sight/line?id={s['id']}", "host": host, "port": port})
         with contextlib.suppress(OSError, ValueError):
             R.seen(sock, s["id"], S.folded(bytes.fromhex(s["seal"]), self.app.key, s["id"], "app"), tell)
 
@@ -584,6 +586,56 @@ def claude_is_kept_out():
     thor.stop = True; os.environ.pop("NABERIUS_RIG_JOBS"); w.close()
 
 
+def thor_brings_it():
+    """"Show this screen on": whoever holds the Thor presses there, and the window opens on the other device."""
+    glass, box, ran, held, browser = (f"{top}/{n}" for n in ("glass2", "box.py", "ran", "held", "browser"))
+    put(glass); put(box, f"import sys; print(open({held!r}).read().strip() if sys.argv[1:] == ['held'] else '')"); put(held, ""); os.environ.update(NABERIUS_GLASS=glass, NABERIUS_BOX=box, SYSTEMD_RUN_SAID=ran)
+    at = f"{top}/bus"; put(f"{at}/gdbus", f"#!/bin/sh\ncat {at}/says\n"); os.chmod(f"{at}/gdbus", 0o700); put(f"{at}/says", "(false,)"); path, os.environ["PATH"] = os.environ["PATH"], f"{at}:{os.environ['PATH']}"
+    w = World("brings", "go", "thor"); app = w.app(); thor = Thor(app); x = w.box.sights; until(lambda: x.shown.get("go") == "1" and "app" in x.able); seen, L.SEEN_GAME[:] = [False], [0, False]
+    plays, L.sight.here_on_go = L.playing, (lambda real: lambda l: real(types.SimpleNamespace(**{**vars(l), "playing": lambda: seen[0]})))(L.sight.here_on_go)
+    def press(on, me=app):
+        x.pressed = -1e9
+        try:
+            return me.ask("POST", "/sight/show", {"on": on}, patience=25)["words"]
+        except L.No as n:
+            return n.status, n.what, n.words
+    runs = lambda: (get(ran) or b"").decode().strip().split("\n")
+    # the Go
+    want("on the Go's desktop: beside the service, on the screen that lives", (press("go"), runs()[-1].endswith(f"-p UnsetEnvironment=GAMESCOPE_WAYLAND_DISPLAY --setenv=WAYLAND_DISPLAY=wayland-1 {sys.executable} -I {box} thor")), ("Your Go opens it now. Say yes here when Android asks.", True))
+    os.environ["NABERIUS_RIG_WORLD"] = '{"world": "gamescope-0", "game": true}'
+    want("in Game Mode: through Steam's tile", (press("go")[:7], runs()[-1].endswith(f"--wait -p KillMode=process --setenv=GAMESCOPE_WAYLAND_DISPLAY=gamescope-0 {sys.executable} -I {box} go thor")), ("Your Go", True))
+    many = len(runs()); os.environ["SYSTEMD_RUN_ENDS"] = "1"; want("the tile can't be opened", press("go"), (503, "off", "It didn't open on your Go. Look there, it says why.")); os.environ.pop("SYSTEMD_RUN_ENDS"); many += 1
+    os.environ["NABERIUS_RIG_WORLD"] = '{"world": "", "game": false}'; want("between Game Mode and the desktop", press("go")[:2], (503, "off")); os.environ.pop("NABERIUS_RIG_WORLD")
+    seen[0] = True; want("a game isn't covered from afar", press("go")[:2], (409, "busy")); seen[0] = False
+    put(f"{at}/says", "(true,)"); want("locked", press("go"), (423, "locked", "Your Go is locked. Unlock it first, then try again.")); put(f"{at}/says", "(false,)")
+    for n, words in (("thor", "your Thor"), ("here", "your PC")):
+        put(held, n); want(f"it shows {words} already", (press("go")[1], words in press("go")[2]), ("busy", True))
+    put(held, ""); want("and nothing was started by all that", len(runs()), many)
+    # who may, and when
+    want("Termux, the Go, the PC and the phone may not", (press("box", w.heads["thor"])[1], press("box", w.heads["go"])[1], press("go", w.boxed())[1], no(lambda: x.request("phone", True, ["sight", "show"], {}, {"on": "go"}, ""))), ("app", "app", "app", "phone"))
+    want("somewhere else", (press("thor")[1], press("")[1]), ("on", "on"))
+    want("twice in a row", (press("go")[:7], no(app.ask, "POST", "/sight/show", {"on": "go"})), ("Your Go", "busy"))
+    want("the app knows where there is a button", [(d["head"], d["shows"]) for d in app.ask("GET", "/sight")["devices"]], [("box", False), ("go", True)])
+    w.heads["go"].sight.bring = lambda s: None; x.PATIENCE = 1, 1; want("it fell asleep in between", press("go")[:2], (503, "asleep")); del w.heads["go"].sight.bring, x.PATIENCE
+    x.shown["go"] = None; want("an older Go", press("go")[:2], (505, "old")); x.shown["go"] = "1"
+    w.vanish("go"); w.box.last.pop("go", None); want("off", press("go")[1], "off"); w.back("go")
+    # the PC
+    want("no window on the PC", press("box")[1], "nowhere")
+    put(browser, f"#!/bin/sh\nfor a; do case $a in --app=file://*) cp \"${{a#--app=file://}}\" {top}/opened;; esac; done\nexec sleep 20\n"); os.chmod(browser, 0o700); os.environ["NABERIUS_BROWSER"] = browser
+    want("on the PC", press("box"), "Your PC opens it now. Say yes here when Android asks." if L.YOUR["box"] == "your PC" else f"{L.cap(L.YOUR['box'])} opens it now. Say yes here when Android asks.")
+    word = until(lambda: re.search(rb"/sight#([\w-]+)", get(f"{top}/opened") or b"")); p = Page(w, word[1].decode())
+    def shows():
+        kind, data = p.hear(); p.say(S.record(S.PING, bytes(8)))
+        return kind == 2 and data[0] == S.PICTURE
+    want("and the Thor's picture comes there", until(shows, 10), True)
+    want("pressed again: it's there already, and nobody is asked twice", (press("box").endswith("already."), len(thor.socks)), (True, 1))
+    p.s.close(); until(lambda: not x.open()); thor.stop = True; L.keep(f"{w.box.at}/x.json", {}); w.box.sights.able["app"] = "0"; want("the Thor is closed to being seen", press("box")[1], "closed")
+    L.sight.here_on_go = L.sight.here_on_go.__closure__[0].cell_contents; os.environ["PATH"] = path
+    for n in ("NABERIUS_GLASS", "NABERIUS_BOX", "SYSTEMD_RUN_SAID", "NABERIUS_BROWSER"):
+        os.environ.pop(n)
+    w.close()
+
+
 def old_ones():
     """A device that hasn't been updated, and a PC that hasn't."""
     w = World("old", "go", "thor"); app = w.app()
@@ -600,4 +652,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")

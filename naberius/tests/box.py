@@ -48,10 +48,10 @@ def told(name):
 def runs(what):
     with open(T + "/runs", "w") as f: f.write(what)
 for what, word in (("", "asleep"), ("7 moonlight stream Some-PC Desktop\n", "here"), ("7 moonlight\n", "open"), ("7 /app/bin/moonlight list Some-PC\n", "asleep"), ("7 moonlight\n8 moonlight stream Some-PC Desktop\n", "here")):
-    runs(what); want("status: " + (what.strip() or "nothing runs"), ask("status"), word)
+    runs(what); want("status: " + (what.strip() or "nothing runs"), (ask("status"), ask("held")), (word, "" if word == "asleep" else word))
 runs(""); first = start(); time.sleep(1)
 want("asleep: he says so at once", told("said"), "The mother box is asleep. I'm waking it up. That can take a minute.")
-want("somebody waits for it", ask("status"), "waking")
+want("somebody waits for it", (ask("status"), ask("held")), ("waking", "waking"))
 ask(); want("asked again, nothing starts twice", told("said"), "I'm still waking the mother box up. One moment.")
 ask("leave"); want("changed your mind", (first.wait(5) != 0, ask("status"), told("did")), (True, "asleep", ""))
 open(T + "/run/naberius-box-told", "w").close(); first = start(); time.sleep(1); want("Naberius said it already", (told("said"), ask("status")), ("", "waking")); ask("leave"); first.wait(5); os.remove(T + "/run/naberius-box-told")
@@ -134,7 +134,7 @@ go = T + "/go/nab-box"
 for n in ("did", "said", "sign"): told(n)
 def there(*a, **more): p = start(*a, path=go, **more); time.sleep(.8); return p
 def asks_(*a, **more): p = start(*a, path=go, **more); out = p.communicate(timeout=20)[0].strip(); time.sleep(.3); return out
-p = there("thor"); want("the Thor's screen is here", (asks_("status"), told("sign")), ("thor", "sight thor"))
+p = there("thor"); want("the Thor's screen is here", (asks_("status"), asks_("held"), told("sign")), ("thor", "thor", "sight thor"))
 asks_(); want("not both at once", told("said"), "You are on your Thor. Leave it first, then try again.")
 asks_("go", "thor"); want("nor twice", told("said"), "You are on another device already. Leave it first, then ask again.")
 asks_("leave"); want("leaving it", (p.wait(5), told("sign"), waits := asks_("status") != "thor"), (0, "over", True))
