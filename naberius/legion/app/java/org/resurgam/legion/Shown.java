@@ -30,6 +30,7 @@ final class Shown {
     }
 
     private static final int ASK = 60000, LATE = 150, FIRST = 1000, AGAIN = 60000;     // ms: for a yes; a picture may be under way, and at the beginning; how long a broken line is remembered
+    private static final int CROWD = 3;                 // so many under way are no jam, however old they are: a decoder may keep one back until the next one comes, through a whole still moment
     private final Line line;
     private final ExecutorService hands;
     private final Home home;
@@ -246,8 +247,8 @@ final class Shown {
             send(Ray.PICTURE, key ? 1 : 0, us, room, size);
             synchronized (this) {
                 long t = System.nanoTime() / 1000000;
-                if (held || way.isEmpty() || t - way.peek()[1] <= (t - begun < 2 * FIRST ? FIRST : LATE)) return;
-                held = true;                            // the oldest one has been under way for too long: nothing new until it has arrived, and less from then on
+                if (held || way.size() <= CROWD || t - way.peek()[1] <= (t - begun < 2 * FIRST ? FIRST : LATE)) return;
+                held = true;                            // many are under way, and the oldest one for too long: nothing new until it has arrived, and less from then on
                 heldSince = calm = t;
                 rate = Math.max(most / 8, rate * 7 / 10);
                 tally.held(true);

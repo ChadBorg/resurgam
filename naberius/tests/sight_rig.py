@@ -212,7 +212,9 @@ class Glass:
                 self.lag.append((now() - when) / 1000); self.count += 1
                 if self.last:
                     self.gaps.append((t - self.last) / 1000)
-                self.last = t; self.say(S.SEEN, struct.pack(">Q", when))
+                self.last = t
+                back, self.back = getattr(self, "back", when), when         # "behind": a decoder that gives a picture out only when the next one comes
+                self.say(S.SEEN, struct.pack(">Q", back if getattr(self, "behind", False) else when))
                 if keep:
                     keep(flags, when, data)
             elif kind == S.SHAPE:

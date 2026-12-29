@@ -1238,6 +1238,15 @@ public final class Check {
         s.pause = 16;
         until(() -> false, 1);
         want("nor when it moves again", !s.did.contains("hold") && s.rate == full);
+        world.ask("glass", "tell", Text.object("behind", true));
+        for (int i = 0; i < 4; i++) {
+            s.pause = 500;
+            until(() -> false, 1.2);
+            s.pause = 16;
+            until(() -> false, .4);
+        }
+        want("the other side keeps one picture back until the next one comes: four still moments, no jam", !s.did.contains("hold") && s.rate == full);
+        world.ask("glass", "tell", Text.object("behind", false));
 
         world.ask("glass", "tell", Text.object("kind", 17, "hex", "000180004000" + "0201ffff0000"));
         world.ask("glass", "tell", Text.object("kind", 20, "hex", "009e01"));
