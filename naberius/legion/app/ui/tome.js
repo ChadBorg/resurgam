@@ -8,7 +8,7 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
   const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
   const P = (d, u, v, up = 0) => { const a = phi(d), r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * (hump + up) * .8), -Math.cos(a) * r - (1 - v) * DEEP * (.55 + .45 * wide) - Math.sin(a) * (hump + up)] }
   const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper
-    const a = page(m), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
+    const a = page(m % 8), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
       const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4, px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x + s.ox), Y = Math.floor(y + s.oy), k = X + Y * s.w, e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
       let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
     for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
@@ -22,13 +22,13 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
     }
     s.poly([[-T - 2, 1], [-3, T + 2], [3, T + 2], [T + 2, 1], [2, 3], [-2, 3]], M.tome, {flat: true, lift: .4})                                               // its back
   })
-  if (wide > .12) for (const d of [-1, 1]) lay(d, d > 0 ? 2 * n : 2 * n + 1, (u, v) => P(d, u, v))
+  if (wide > .12) for (const d of [-1, 1]) lay(d, d > 0 ? 2 * n + (turning > 0 ? 2 : 0) : 2 * n + 1, (u, v) => P(d, u, v))          // under a leaf that's lifted lies the next one already
   // Paper and covers catch the light of the writing where they end; that's what makes them leaves and not a hole
   if (wide > .12) for (const d of [-1, 1]) { s.line([.12, .4, .7, 1].map(u => P(d, u, 0)), 1, M.sheet, {lift: -4.2}); s.line([0, .5, 1].map(v => P(d, 1, v)), 1, M.sheet, {lift: -4}) }
   if (turning > 0 && turning < 1) {                             // one leaf on its way: his claw has it by the corner, so the rest hangs back
     const b = -phi(-1) + (phi(1) + phi(-1)) * (1 - turning), late = 1.25 * Math.sin(Math.min(1, turning * 1.35) * Math.PI), bend = [[0, 0]]; for (let i = 0; i < 24; i++) { const c = b + late * (i / 24), [x, y] = bend[i]; bend.push([x + Math.sin(c) * R * .97 / 24, y - Math.cos(c) * R * .97 / 24]) }
-    const f = (u, v) => { const k = Math.min(23.999, u * 24), i = Math.floor(k), w = k - i, [x, y] = bend[i], [X, Y] = bend[i + 1]; return [x + (X - x) * w, y + (Y - y) * w - (1 - v) * DEEP - 3] }
-    s.group(() => lay(turning < .5 ? 1 : -1, 2 * n + 2, f, 1.4), M.dark, -1); s.line([0, .3, .6, 1].map(v => f(1, v)), 1, M.sheet, {lift: -.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 1)), 1, M.sheet, {lift: -1.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 0)), 1, M.sheet, {lift: -2}); s.more = {corner: f(1, .4)}
+    const f = (u, v) => { const k = Math.min(23.999, u * 24), i = Math.floor(k), w = k - i, [x, y] = bend[i], [X, Y] = bend[i + 1]; return [x + (X - x) * w, y + (Y - y) * w - (1 - v) * DEEP - 3.4 * Math.sin(turning * Math.PI)] }
+    s.group(() => lay(turning < .5 ? 1 : -1, turning < .5 ? 2 * n : 2 * n + 3, f, 1.4), M.dark, -1); s.line([0, .3, .6, 1].map(v => f(1, v)), 1, M.sheet, {lift: -.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 1)), 1, M.sheet, {lift: -1.4}); s.line([.15, .3, .45, .6, .75, .9, 1].map(u => f(u, 0)), 1, M.sheet, {lift: -2}); s.more = {corner: f(1, .4)}
   }
   return s
 }
@@ -88,4 +88,15 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
   for (let y = -H + 4; y < -3; y++) for (let x = -half; x < half; x++) if (crack(x, y) && y > ends(x)[0] && y < ends(x)[1]) { const i = (-y - 8) / 10, fire = hot > .1 && i < k - .4; at(x, y, fire ? M.ember : grain(x, y) > .8 ? M.eye : M.dark, fire ? -1.6 + hot + (flick && grain(x + flick, y) > .5 ? -1 : 0) : -2) }
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
+}
+// The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
+export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle
+export function tipped(deg) {
+  const e = edge({lean: 0}), s = new Sheet(96, 96, 48, 48), a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), deep = 11 * n * n
+  const back = (X, Y) => { const x = X * c + Y * n, y = -X * n + Y * c; return [Math.floor(x + e.ox), Math.floor(y - HALF + e.oy)] }
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const X = x - s.ox + .5, Y = y - s.oy + .5, [u, v] = back(X, Y); if (e.has(u, v)) { const i = (v * e.w + u) * 4, j = (y * s.w + x) * 4; s.data.set(e.data.subarray(i, i + 4), j); continue }
+    let k = 0; for (let d = 1; d <= deep; d++) { const [p, q] = back(X, Y + d); if (e.has(p, q)) { k = d; break } } if (!k) continue; const w = Math.abs(X * c - 0) / HALF
+    s.put(x, y, k > deep - 1 || w > .82 && (k < 4 || k > 8) ? M.gold : M.tome, 0, -.6, k > deep - 1 ? -1.4 : w > .82 ? -1.4 : grain(x >> 1, y) > .8 ? -.8 : .4) }
+  return s
 }

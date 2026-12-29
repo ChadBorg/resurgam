@@ -20,7 +20,7 @@ export class Stage {
   part(key, make) {
     const was = this.parts.get(key); if (was) return was
     const s = make(); let x0 = s.w, x1 = 0, y0 = s.h, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1) }
-    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), a = this.shelf; if (a.x + w > this.atlasSize) { a.x = 0; a.y += a.h; a.h = 0 } if (a.y + h > this.atlasSize) { this.parts.clear(); a.x = a.y = a.h = 0 }
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), a = this.shelf; if (a.x + w > this.atlasSize) { a.x = 0; a.y += a.h; a.h = 0 } if (a.y + h > this.atlasSize) { this.parts.clear(); a.x = a.y = a.h = 0; this.spilled = this.n > 0 }
     const d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) d.set(s.data.subarray(((y + y0) * s.w + x0) * 4, ((y + y0) * s.w + x0 + w) * 4), y * w * 4)
     const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, d)
     const p = {u: a.x, v: a.y, w, h, ox: s.ox - x0, oy: s.oy - y0, more: s.more}; a.x += w; a.h = Math.max(a.h, h); this.parts.set(key, p); return p

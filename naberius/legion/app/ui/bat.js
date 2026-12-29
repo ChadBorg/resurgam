@@ -61,11 +61,11 @@ export function head(s, x, y, {look = 0, ear = 0, mouth = 0, blink = 0, nick = 0
   if (mouth > .1) s.poly([[face - 2.8, y - 3.4], [face + 2.8, y - 3.4], [face + 2 , y - 2.4 + 3.4 * mouth], [face - 2, y - 2.4 + 3.4 * mouth]], M.throat, {flat: true, lift: .6})
   for (const d of [-1, 1]) s.dot(face + d * 2 - .5, y - 3, M.white, 1, 1, mouth > .4 ? 2 : 1)
 }
-// In flight. 0,0 is the middle of his body. phase: where the wings are, fold: 1 has them at his sides, grip: he holds something
-export function flyer({phase = 0, fold = 0, look = 0, mouth = 0, blink = 0, grip = 0, nick = 0, ear = 0, wide = 0, tilt = 0, big = .92} = {}) {
-  const s = new Sheet(96, 80, 48, 42), a = Math.sin(phase), l = Math.sin(phase - .75), up = Math.max(0, Math.cos(phase)); s.turn(0, 0, tilt, big)
+// In flight. 0,0 is the middle of his body. phase: where the wings are, fold: 1 has them at his sides, near: the wing on the left folds before the other, grip: he holds something
+export function flyer({phase = 0, fold = 0, look = 0, mouth = 0, blink = 0, grip = 0, nick = 0, ear = 0, wide = 0, tilt = 0, near = 0, big = .92} = {}) {
+  const all = fold, s = new Sheet(96, 80, 48, 42), a = Math.sin(phase), l = Math.sin(phase - .75), up = Math.max(0, Math.cos(phase)); s.turn(0, 0, tilt, big)
   for (const d of [-1, 1]) {
-    const span = (1 - .24 * up) * (1 - .62 * fold), P = (x, y) => [d * (4 + (x - 4) * span), y + fold * (x - 4) * .35], S = P(4, -5), W = P(17, -7 - 11 * a), T = P(32, -1 - 14 * l), A = P(25, 9 - 9 * l), B = P(15.5, 11 - 5 * a), C = P(4, 6), mid = (p, q, k, o = 0) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k + o]
+    const fold = d < 0 ? Math.min(1, all + near) : all, span = (1 - .24 * up) * (1 - .62 * fold), P = (x, y) => [d * (4 + (x - 4) * span), y + fold * (x - 4) * .35], S = P(4, -5), W = P(17, -7 - 11 * a), T = P(32, -1 - 14 * l), A = P(25, 9 - 9 * l), B = P(15.5, 11 - 5 * a), C = P(4, 6), mid = (p, q, k, o = 0) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k + o]
     s.group(() => {
       s.poly([S, mid(S, W, .5, -1), W, mid(W, T, .5, -2.4), T, mid(T, A, .5, -4.4), A, mid(A, B, .5, -4), B, mid(B, C, .5, -3.4), C], M.batSkin, {puff: 3, tilt: [d * -.12, .1 + .22 * a]})
       for (const e of [A, B]) s.line([W, mid(W, e, .5, -.6), e], .9, M.batArm, {lift: -.6})

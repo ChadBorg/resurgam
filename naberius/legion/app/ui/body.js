@@ -77,8 +77,8 @@ export function yoke({breath: b = 0} = {}) {
 
 // The lap. We look a little down on him: of each thigh one sees the upper side running back under the coat, then the edge of the knee, then its front. Between them the red cloth lies in a hollow,
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
-// sag: how far the cloth gives way under a weight. tap: a claw that is up
-export function lap({sag = 0, tap = -1} = {}) {
+// sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him
+export function lap({sag = 0, tap = -1, hem: blow = 0} = {}) {
   const s = new Sheet(120, 76, 60, 60)
   const leg = (x0, x1, y0, y1) => s.group(() => s.line([[x0, y0], [x1, y1 - 5], [x1, y1]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}))
   const foot = (x, y, toes) => s.group(() => {
@@ -106,7 +106,7 @@ export function lap({sag = 0, tap = -1} = {}) {
   thigh(-24, -38, 11.4, 3); thigh(28, -36.6, 11.4, -1)
   // the coat: over the outer half of the thighs, and down outside the knees, with its gold lines
   for (const d of [-1, 1]) {
-    const L = d < 0, hem = L ? ragged([-49, -8], [-34, -9], 4, 4.4, .4, 4) : ragged([50, -7], [38, -9], 4, 4.6, -.4, 6)
+    const L = d < 0, hem = L ? ragged([-49, -8], [-34, -9], 4, 4.4, .4, 4) : ragged([50, -7], [38, -9], 4, 4.6, -.4, 6); if (blow) for (const [i, p] of hem.entries()) { p[0] += d * blow * (i % 2 ? 2.4 : 1.4); p[1] -= Math.abs(blow) * (i % 2 ? 1 : 0) }
     s.group(() => {
       s.poly(L ? [[-12, -52], [-25, -53], [-38, -47], [-44.6, -36], [-47, -20], ...hem, [-35.6, -20], [-35.6, -31], [-33, -38], [-26, -44], [-15, -47.6]] : [[14, -52], [28, -52.4], [41, -46], [47.4, -35], [49, -20], ...hem, [39.6, -19], [40, -30], [37, -37], [29, -43.6], [18, -47]], M.coat, {puff: 6, bump: (x, y) => 1.4 * Math.sin((x * -d + (y + 50) * .24) * .62 + 1) * Math.min(1, Math.max(0, (y + 40) / 14))})
       const f = L ? [[[-33, -44], [-40, -39]], [[-36, -38], [-42, -28]], [[-37, -32], [-41, -19]]] : [[[37, -43], [43, -37]], [[40, -37], [45, -27]], [[41.6, -31], [43.6, -18]]]; for (const [a, c] of f) fold(s, a, c, .8)
