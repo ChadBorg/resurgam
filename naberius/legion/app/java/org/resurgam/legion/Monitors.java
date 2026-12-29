@@ -55,11 +55,13 @@ final class Monitors {
 
     /**
      * Apollo lays a monitor of another shape into the middle of the picture, with black beside it or above and below. Where a finger at x, y (0 to 65535 over the
-     * picture of w times h) is on it: {x, y, 0}, one dot inside at the edges, because the outermost one can be the neighbour's already. {.., 1}: it's on the black.
+     * picture of w times h) is on it: {x, y, 0}, one dot inside where the black begins, because the outermost one can be the neighbour's already. {.., 1}: it's on the black.
      */
     static int[] inside(int x, int y, int w, int h, int[] m) {
         double z = Math.min(w / (double) m[0], h / (double) m[1]), left = (w - m[0] * z) / 2, top = (h - m[1] * z) / 2, px = x * (double) w / 65535, py = y * (double) h / 65535;
-        boolean black = px < left || px > w - left || py < top || py > h - top;
-        return new int[] {(int) Math.round(Math.max(left + 1, Math.min(w - left - 2, px)) * 65535 / w), (int) Math.round(Math.max(top + 1, Math.min(h - top - 2, py)) * 65535 / h), black ? 1 : 0};
+        boolean black = left > .5 && (px < left || px > w - left) || top > .5 && (py < top || py > h - top);
+        if (left > .5) px = Math.max(left + 1, Math.min(w - left - 2, px));
+        if (top > .5) py = Math.max(top + 1, Math.min(h - top - 2, py));
+        return new int[] {(int) Math.round(px * 65535 / w), (int) Math.round(py * 65535 / h), black ? 1 : 0};
     }
 }

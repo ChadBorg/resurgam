@@ -1154,7 +1154,7 @@ public final class Check {
         want("the PC's monitors", two.size() + " " + two.seen()[0] + " " + two.alike() + " " + two.find("2560x1440")[1] + " " + two.find("1x1"), "2 1080 null 1440 null");
         want("a PC that doesn't say, or says nonsense", Monitors.of(new JSONObject()) + " " + Monitors.of(new JSONObject("{\"monitors\": [[0, 5]]}")) + " " + Monitors.of(new JSONObject("{\"monitors\": [[800, 600]], \"pointer\": 7}")).at, "null null -1");
         want("an upright one in a wide picture: its middle, its edge, the black beside it", at(32768, 32768, two.seen()) + ", " + at(656 * 65535 / 1920 + 40, 32768, two.seen()) + ", " + at(655 * 65535 / 1920, 32768, two.seen()), "960 540 0, 657 540 0, 657 540 1");
-        want("one of the same shape has no black, and its corners stay its own", at(0, 0, two.find("2560x1440")) + ", " + at(65535, 65535, two.find("2560x1440")), "1 1 0, 1918 1078 0");
+        want("one of the same shape has no black, and every corner can be reached", at(0, 0, two.find("2560x1440")) + ", " + at(65535, 65535, two.find("2560x1440")), "0 0 0, 1920 1080 0");
         want("a very wide one: above and below", at(32768, 100, new int[] {3440, 1440}) + ", " + at(100, 32768, new int[] {3440, 1440}), "960 139 1, 3 540 0");
         want("the keyboard", Codes.windows(30) + " " + Codes.windows(28) + " " + Codes.windows(105) + " " + Codes.windows(250), (int) 'A' + " 13 37 0");
     }

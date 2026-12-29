@@ -1124,19 +1124,18 @@ final class Sight {
                 if (may(what > 7 ? "mouse" : "touch")) send(Ray.POINT, ByteBuffer.allocate(6).put((byte) what).put((byte) which).putShort((short) x).putShort((short) y).array());
                 return;
             }
-            int[] m = frame;
-            if (m != null && what != 3) {               // beside the monitor there is nothing to touch
-                int[] at = Monitors.inside(x, y, w, h, m);
-                x = at[0];
-                y = at[1];
-                int bit = 1 << (what < 8 ? which & 15 : 31 - (what - 9 >> 1 & 3));
-                boolean down = what == 0 || what > 8 && what % 2 == 1;
-                synchronized (this) {
-                    if (down) black = at[2] != 0 ? black | bit : black & ~bit;
-                    boolean none = what != 8 && (black & bit) != 0;
-                    if (what == 2 || what > 8 && !down) black &= ~bit;
-                    if (none) return;
-                }
+            int[] m = frame;                            // beside the monitor there is nothing to touch
+            int[] at = m == null || what == 3 ? new int[] {x, y, 0} : Monitors.inside(x, y, w, h, m);
+            x = at[0];
+            y = at[1];
+            boolean down = what == 0 || what > 8 && what % 2 == 1, up = what == 2 || what > 8 && !down;
+            int bit = 1 << (what < 8 ? which & 15 : 31 - (what - 9 >> 1 & 3));
+            synchronized (this) {
+                if (what == 3) black &= ~0xffff;
+                else if (down) black = at[2] != 0 ? black | bit : black & ~bit;
+                boolean none = what != 3 && what != 8 && (black & bit) != 0;
+                if (up) black &= ~bit;
+                if (none) return;
             }
             if (what < 8 && fingers) {
                 Engine.touch(what == 0 ? Engine.DOWN : what == 1 ? Engine.MOVE : what == 2 ? Engine.UP : Engine.NONE, which, x / 65535f, y / 65535f);
