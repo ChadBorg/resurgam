@@ -7,7 +7,7 @@ const kept = new Map(), little = document.createElement("canvas"); little.width 
 export function colours(key, img) {
   const was = kept.get(key); if (was || !img?.naturalWidth) return was; let d; try { G.fillStyle = "#1b1920"; G.fillRect(0, 0, 12, 8); G.drawImage(img, 0, 0, 12, 8); d = G.getImageData(0, 0, 12, 8).data } catch { return }
   const sum = test => { let r = 0, g = 0, b = 0, n = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 12; x++) { if (!test(x, y)) continue; const i = (y * 12 + x) * 4, p = d[i] + 4, q = d[i + 1] + 4, s = d[i + 2] + 5, hi = Math.max(p, q, s), k = 1 + hi * hi * hi / 90000 + (hi - Math.min(p, q, s)) * hi / 500; r += p * k; g += q * k; b += s * k; n += k } return [r / n, g / n, b / n] }
-  const all = sum(() => true), side = test => [0, 1, 2, 3].map(n => sum(test(n)).map((v, i) => v * .62 + all[i] * .38)), row = n => y => y >> 1 === n, col = n => x => Math.floor(x / 3) === n
+  const all = sum(() => true), side = test => [0, 1, 2, 3].map(n => sum(test(n)).map((v, i) => v * .84 + all[i] * .16)), row = n => y => y >> 1 === n, col = n => x => Math.floor(x / 3) === n
   const e = {t: side(n => (x, y) => y < 3 && col(n)(x)), b: side(n => (x, y) => y > 4 && col(n)(x)), l: side(n => (x, y) => x < 3 && row(n)(y)), r: side(n => (x, y) => x > 8 && row(n)(y))}
   kept.set(key, e); if (kept.size > 1200) kept.delete(kept.keys().next().value); return e
 }
