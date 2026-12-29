@@ -56,6 +56,7 @@ final class Sheet extends FrameLayout implements Stage.Page {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    @SuppressWarnings("deprecation")
     private void fill() {
         removeAllViews();
         web = new WebView(getContext());
@@ -70,6 +71,8 @@ final class Sheet extends FrameLayout implements Stage.Page {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setBlockNetworkLoads(true);                   // what isn't answered here fails, whatever it is
         s.setGeolocationEnabled(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -146,7 +149,10 @@ final class Sheet extends FrameLayout implements Stage.Page {
             if (yes) web.onResume();
             else web.onPause();
         } else if (yes) again();
-        droid.shell.on(() -> droid.shell.seen(side, yes));
+        droid.shell.on(() -> {
+            if (yes) side.owner = this;
+            if (side.owner == this) droid.shell.seen(side, yes);
+        });
     }
 
     void end() {
@@ -154,10 +160,8 @@ final class Sheet extends FrameLayout implements Stage.Page {
         final WebMessagePort old = port;
         port = null;
         droid.shell.on(() -> {
-            if (side.page == this) {
-                droid.shell.gone(side);
-                droid.shell.seen(side, false);
-            }
+            if (side.page == this) droid.shell.gone(side);
+            if (side.owner == this) droid.shell.seen(side, false);
         });
         if (old != null) old.close();
         if (web != null) {
@@ -236,7 +240,7 @@ final class Sheet extends FrameLayout implements Stage.Page {
             if (view != web) return true;
             boolean was = seen;
             end();
-            seen = was;
+            seen = was;                                 // the screen is still there, only its page isn't
             droid.shell.on(() -> droid.shell.seen(side, was));
             if (was) droid.main.postDelayed(() -> {
                 if (web == null && seen && isAttachedToWindow()) again();

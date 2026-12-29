@@ -1,0 +1,550 @@
+package org.resurgam.legion;
+
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.ActivityOptions;
+import android.app.Notification;
+import android.content.Context;
+import android.content.Intent;
+import android.hardware.display.DisplayManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.Display;
+import android.view.KeyEvent;
+import android.webkit.WebMessage;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.security.Key;
+import java.security.KeyStoreSpi;
+import java.security.Provider;
+import java.security.Security;
+import java.security.cert.Certificate;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.fakes.RoboWebMessagePort;
+import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowDisplayManager;
+
+/** The real activities on Robolectric's pretend Android 13, two screens like the Thor's. The page isn't there: what the page would say, the test says. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33, qualifiers = "w833dp-h468dp-land-369dpi")
+public class Robo {
+    /** Android's Keystore doesn't exist here: one that keeps keys in memory and doesn't give them out. */
+    public static final class Keys extends KeyStoreSpi {
+        static final Map<String, Key> ALL = new HashMap<>();
+
+        @Override public Key engineGetKey(String alias, char[] word) {
+            return ALL.get(alias);
+        }
+
+        @Override public void engineSetEntry(String alias, java.security.KeyStore.Entry e, java.security.KeyStore.ProtectionParameter p) {
+            if (!(p instanceof android.security.keystore.KeyProtection) || ((android.security.keystore.KeyProtection) p).getPurposes() != android.security.keystore.KeyProperties.PURPOSE_SIGN) throw new IllegalArgumentException();
+            ALL.put(alias, ((java.security.KeyStore.SecretKeyEntry) e).getSecretKey());
+        }
+
+        @Override public void engineDeleteEntry(String alias) {
+            ALL.remove(alias);
+        }
+
+        @Override public Certificate[] engineGetCertificateChain(String alias) {
+            return null;
+        }
+
+        @Override public Certificate engineGetCertificate(String alias) {
+            return null;
+        }
+
+        @Override public Date engineGetCreationDate(String alias) {
+            return null;
+        }
+
+        @Override public void engineSetKeyEntry(String alias, Key key, char[] word, Certificate[] chain) { }
+
+        @Override public void engineSetKeyEntry(String alias, byte[] key, Certificate[] chain) { }
+
+        @Override public void engineSetCertificateEntry(String alias, Certificate c) { }
+
+        @Override public Enumeration<String> engineAliases() {
+            return Collections.enumeration(ALL.keySet());
+        }
+
+        @Override public boolean engineContainsAlias(String alias) {
+            return ALL.containsKey(alias);
+        }
+
+        @Override public int engineSize() {
+            return ALL.size();
+        }
+
+        @Override public boolean engineIsKeyEntry(String alias) {
+            return ALL.containsKey(alias);
+        }
+
+        @Override public boolean engineIsCertificateEntry(String alias) {
+            return false;
+        }
+
+        @Override public String engineGetCertificateAlias(Certificate c) {
+            return null;
+        }
+
+        @Override public void engineStore(java.io.OutputStream out, char[] word) { }
+
+        @Override public void engineLoad(InputStream in, char[] word) { }
+    }
+
+    static void want(String what, Object got, Object right) {
+        boolean ok = String.valueOf(got).equals(String.valueOf(right));
+        System.out.println((ok ? "ok    " : "WRONG ") + what);
+        if (!ok) throw new AssertionError(what + "\n        got " + got + "\n        not " + right);
+    }
+
+    static void want(String what, boolean ok) {
+        want(what, ok, true);
+    }
+
+    private App app;
+    private Droid droid;
+    private int low;
+
+    @Before public void before() {
+        Keys.ALL.clear();
+        if (Security.getProvider("Pretend") == null) Security.addProvider(new Provider("Pretend", "1", "") {
+            {
+                put("KeyStore.AndroidKeyStore", Keys.class.getName());
+            }
+        });
+        app = (App) RuntimeEnvironment.getApplication();
+        droid = app.droid();
+        low = ShadowDisplayManager.addDisplay("w538dp-h468dp-land-369dpi", "Screen-2");
+        shadowOf(display(low)).setFlags(Display.FLAG_PRESENTATION);
+        idle(0);
+    }
+
+    @After public void after() {
+        idle(0);
+    }
+
+    private Display display(int id) {
+        return app.getSystemService(DisplayManager.class).getDisplay(id);
+    }
+
+    private void idle(long ms) {
+        // the shell has a thread of its own: let both come to rest
+        for (int i = 0; i < 4; i++) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(i == 0 ? ms : 0));
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            droid.shell.on(done::countDown);
+            try {
+                done.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private boolean until(BooleanSupplier what, double seconds) throws InterruptedException {
+        for (long end = System.nanoTime() + (long) (seconds * 1e9); System.nanoTime() < end; Thread.sleep(10)) {
+            idle(0);
+            if (what.getAsBoolean()) return true;
+        }
+        return what.getAsBoolean();
+    }
+
+    // ---------------------------------------------------------------- a page
+
+    private static WebView web(Sheet s) {
+        return (WebView) s.getChildAt(0);
+    }
+
+    private static WebResourceRequest request(String url, Map<String, String> heads) {
+        return new WebResourceRequest() {
+            @Override public Uri getUrl() {
+                return Uri.parse(url);
+            }
+
+            @Override public boolean isForMainFrame() {
+                return false;
+            }
+
+            @Override public boolean isRedirect() {
+                return false;
+            }
+
+            @Override public boolean hasGesture() {
+                return false;
+            }
+
+            @Override public String getMethod() {
+                return "GET";
+            }
+
+            @Override public Map<String, String> getRequestHeaders() {
+                return heads;
+            }
+        };
+    }
+
+    private static WebResourceResponse get(Sheet s, String url) {
+        return shadowOf(web(s)).getWebViewClient().shouldInterceptRequest(web(s), request(url, Collections.emptyMap()));
+    }
+
+    /** The page's end of the line, after the page has said it is there. */
+    private RoboWebMessagePort page(Sheet s) {
+        int before = shadowOf(web(s)).getCreatedPorts().size();
+        want("the page says it's there", get(s, "https://legion.local/hello").getStatusCode() < 300);
+        idle(0);
+        List<RoboWebMessagePort[]> all = shadowOf(web(s)).getCreatedPorts();
+        want("and gets its line", all.size(), before + 1);
+        RoboWebMessagePort p = all.get(all.size() - 1)[1];
+        p.setWebMessageCallback(new android.webkit.WebMessagePort.WebMessageCallback() { });
+        return p;
+    }
+
+    private int number;
+
+    private List<JSONObject> heard(RoboWebMessagePort p) {
+        List<JSONObject> out = new ArrayList<>();
+        List<String> all = p.getReceivedMessages();
+        for (String m : all.subList(old.getOrDefault(p, 0), all.size())) out.add(Check.json(m));
+        return out;
+    }
+
+    private final Map<RoboWebMessagePort, Integer> old = new HashMap<>();
+
+    /** What it has heard so far doesn't count any more. */
+    private void clear(RoboWebMessagePort p) {
+        old.put(p, p.getReceivedMessages().size());
+    }
+
+    private JSONObject ask(RoboWebMessagePort p, String what, Object... with) throws InterruptedException {
+        int n = ++number;
+        p.postMessage(new WebMessage(Text.object("do", what, "n", n, "with", Text.object(with)).toString()));
+        JSONObject[] got = new JSONObject[1];
+        until(() -> {
+            for (JSONObject m : heard(p)) if (m.optInt("n") == n) got[0] = m.optJSONObject("got");
+            return got[0] != null;
+        }, 20);
+        return got[0];
+    }
+
+    private String role(RoboWebMessagePort p) throws InterruptedException {
+        return ask(p, "hello").optJSONObject("screens").optString("role");
+    }
+
+    /** What Android does when Droid asks for the second activity. */
+    private ActivityController<Cave> cave(ShadowActivity by) {
+        ShadowActivity.IntentForResult i = by.getNextStartedActivityForResult();
+        want("the second activity is asked for", i == null ? "" : i.intent.getComponent().getShortClassName(), ".Cave");
+        want("on the other screen", ActivityOptions.fromBundle(i.options).getLaunchDisplayId(), low);
+        return Robolectric.buildActivity(Cave.class, i.intent, i.options);
+    }
+
+    private static <T extends android.app.Activity> ActivityController<T> up(ActivityController<T> c) {
+        return c.create().start().postCreate(null).resume().visible().topActivityResumed(true).windowFocusChanged(true);
+    }
+
+    // ---------------------------------------------------------------- the tests
+
+    @Test public void bothScreens() throws Exception {
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        Sheet top = main.get().sheet;
+        WebSettings s = web(top).getSettings();
+        want("the page is the app's own", shadowOf(web(top)).getLastLoadedUrl(), "https://legion.local/");
+        want("no files, no contents, no network for it", s.getAllowFileAccess() + " " + s.getAllowContentAccess() + " " + s.getBlockNetworkLoads() + " " + s.getAllowFileAccessFromFileURLs() + " " + s.getAllowUniversalAccessFromFileURLs(), "false false true false false");
+        want("no bridge that every page could use", shadowOf(web(top)).getJavascriptInterface("Shell") == null);
+        for (String url : new String[] {"https://legion.local/index.html", "https://example.com/", "file:///data/data/org.resurgam.legion/shared_prefs/legion.xml", "content://media/external", "http://100.64.0.1:47632/hello"}) {
+            WebResourceResponse r = get(top, url);
+            want("always an answer, never the network: " + url, r != null && (url.contains("index") ? r.getStatusCode() == 200 : r.getStatusCode() >= 400));
+        }
+        want("a link leads nowhere", shadowOf(web(top)).getWebViewClient().shouldOverrideUrlLoading(web(top), request("https://example.com/", Collections.emptyMap())));
+
+        RoboWebMessagePort up = page(top);
+        ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+        idle(0);
+        ShadowActivity.IntentForResult back = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("the buttons go back to the page on top", back != null && Droid.FOCUS.equals(back.intent.getAction()) && back.intent.getComponent().getShortClassName().equals(".Main"));
+        want("which isn't a new wish for the second screen", quiet(() -> main.newIntent(back.intent), main));
+        RoboWebMessagePort down = page(cave.get().sheet);
+        want("the roles", role(up) + " " + role(down), "main cave");
+        want("each knows the size of the other", ask(up, "hello").optJSONObject("screens").optJSONObject("other") != null);
+        clear(up);
+        ask(up, "clock");
+        up.postMessage(new WebMessage("{\"do\":\"tell\",\"with\":{\"what\":{\"fly\":1},\"when\":5}}"));
+        want("a word to the other page", until(() -> heard(down).stream().anyMatch(m -> m.optString("on").equals("tell")), 3));
+
+        // buttons, whichever window has them
+        for (ActivityController<? extends Screen> c : java.util.Arrays.asList(main, cave)) {
+            clear(up);
+            clear(down);
+            c.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+            c.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
+            idle(0);
+            want("X, pressed on " + c.get().getClass().getSimpleName(), heard(up).toString() + heard(down), "[{\"on\":\"button\",\"with\":{\"name\":\"x\",\"down\":true,\"again\":false}}, {\"on\":\"button\",\"with\":{\"name\":\"x\",\"down\":false,\"again\":false}}][]");
+        }
+        want("volume stays Android's", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP), top));
+        want("home, too", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME), top));
+
+        // a game takes the lower one
+        cave.pause().stop();
+        idle(1000);
+        want("the lower one is taken: alone", role(up), "only");
+        want("and it isn't taken back", quiet(() -> {
+            main.get().onConfigurationChanged(main.get().getResources().getConfiguration());
+            droid.settle();
+        }, main));
+        while (shadowOf(main.get()).getNextStartedActivity() != null);
+        main.newIntent(new Intent(Intent.ACTION_MAIN));
+        idle(0);
+        want("only when the app is opened once more", shadowOf(main.get()).getNextStartedActivity() != null);
+        cave.start().resume();
+        idle(0);
+        want("both again", role(up) + " " + role(down), "main cave");
+
+        // a game takes the upper one
+        main.pause().stop();
+        idle(0);
+        want("the upper one is taken: the lower one does everything", role(down), "only");
+        want("somebody still looks", droid.shell.seen());
+        cave.pause().stop();
+        idle(0);
+        want("nobody looks", !droid.shell.seen());
+        while (shadowOf(main.get()).getNextStartedActivity() != null);
+        main.restart().start().resume();
+        idle(0);
+        want("the upper one comes back alone, then asks for the other", shadowOf(main.get()).getNextStartedActivity() != null);
+
+        // leaving takes both
+        down.postMessage(new WebMessage("{\"do\":\"leave\"}"));
+        idle(0);
+        want("leaving closes both", main.get().isFinishing() && cave.get().isFinishing());
+        main.pause().stop().destroy();
+        cave.destroy();
+        idle(0);
+    }
+
+    /** Whether nothing is started by it. */
+    private boolean quiet(Runnable what, ActivityController<Main> main) {
+        while (shadowOf(main.get()).getNextStartedActivity() != null);
+        what.run();
+        idle(0);
+        return shadowOf(main.get()).getNextStartedActivity() == null;
+    }
+
+    @Test public void theOtherWay() throws Exception {
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        want("asked for an activity", shadowOf(main.get()).getNextStartedActivity() != null);
+        RoboWebMessagePort up = page(main.get().sheet);
+        want("until it's there or not, the page on top stays what it will be", role(up), "main");
+        idle(3100);
+        want("it doesn't come: a window instead", ShadowDialog.getLatestDialog() instanceof Show);
+        Show show = (Show) ShadowDialog.getLatestDialog();
+        want("on the other screen", show.getDisplay().getDisplayId() + " " + show.isShowing(), low + " true");
+        want("that leaves the buttons on top", (show.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+        RoboWebMessagePort down = page(show.sheet);
+        want("the roles", role(up) + " " + role(down), "main cave");
+
+        main.pause().stop();
+        idle(0);
+        want("the app isn't seen: the window goes, too", !droid.shell.seen() && show.getWindow().getDecorView().getVisibility() == android.view.View.GONE);
+        main.restart().start().resume();
+        idle(0);
+        want("and comes back, the same page", show == ShadowDialog.getLatestDialog() && role(up).equals("main") && show.getWindow().getDecorView().getVisibility() == android.view.View.VISIBLE);
+
+        ask(up, "set", "second", "off");
+        idle(0);
+        want("switched off", role(up) + " " + show.isShowing(), "only false");
+        ask(up, "set", "second", "presentation");
+        idle(0);
+        want("switched on, as a window at once", role(up) + " " + (ShadowDialog.getLatestDialog() != show && ShadowDialog.getLatestDialog().isShowing()), "main true");
+        shadowOf(main.get()).getNextStartedActivity();
+        ask(up, "set", "second", "activity");
+        idle(0);
+        want("as an activity", !ShadowDialog.getLatestDialog().isShowing() && shadowOf(main.get()).getNextStartedActivity() != null);
+        idle(3100);
+        want("none comes: one screen, and no second try", role(up) + " " + (shadowOf(main.get()).getNextStartedActivity() == null), "only true");
+        idle(10000);
+        want("not later either", shadowOf(main.get()).getNextStartedActivity() == null);
+        ask(up, "set", "second", "presentation");
+        idle(0);
+        ShadowDisplayManager.removeDisplay(low);
+        idle(0);
+        want("the screen is gone", role(up) + " " + ShadowDialog.getLatestDialog().isShowing(), "only false");
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void startedBelow() throws Exception {
+        Bundle there = ActivityOptions.makeBasic().setLaunchDisplayId(low).toBundle();
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class, new Intent(Intent.ACTION_MAIN), there));
+        idle(0);
+        want("started on the lower screen", main.get().where().getDisplayId(), low);
+        want("the upper one is left alone", shadowOf(main.get()).getNextStartedActivity() == null);
+        main.get().sheet.layout(0, 0, 1240, 1080);
+        idle(0);
+        RoboWebMessagePort p = page(main.get().sheet);
+        want("alone, and it knows where", role(p) + " " + ask(p, "hello").optJSONObject("screens").optString("place"), "only bottom");
+        ask(p, "set", "second", "auto");
+        idle(0);
+        ShadowActivity.IntentForResult i = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("until the owner wants both", i != null && ActivityOptions.fromBundle(i.options).getLaunchDisplayId() == Display.DEFAULT_DISPLAY);
+        ActivityController<Cave> cave = up(Robolectric.buildActivity(Cave.class, i.intent, i.options));
+        cave.get().sheet.layout(0, 0, 1920, 1080);
+        idle(0);
+        want("then the upper one is the main one", role(p) + " " + role(page(cave.get().sheet)), "cave main");
+        main.pause().stop().destroy();
+        cave.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void oneScreen() throws Exception {
+        ShadowDisplayManager.removeDisplay(low);
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(3100);
+        want("no second screen: nothing is asked for", shadowOf(main.get()).getNextStartedActivity() == null && ShadowDialog.getLatestDialog() == null);
+        RoboWebMessagePort p = page(main.get().sheet);
+        want("alone", role(p), "only");
+        shadowOf(app).checkActivities(true);
+        want("without speech input it says so", ask(p, "speak").optString("words"), "This device has no speech input.");
+        want("without a picker, too", !ask(p, "pick", "to", "box:").optString("words").isEmpty());
+        shadowOf(app).checkActivities(false);
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void wrongScreen() {
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        shadowOf(main.get()).getNextStartedActivity();
+        ActivityController<Cave> cave = up(Robolectric.buildActivity(Cave.class));      // Android puts it over the first page
+        idle(0);
+        want("the second page on the first screen closes itself", cave.get().isFinishing());
+        want("and the window comes", ShadowDialog.getLatestDialog() instanceof Show && ShadowDialog.getLatestDialog().isShowing());
+        cave.pause().stop().destroy();
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void linkedForReal() throws Exception {
+        Line.alone = true;
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        shadowOf(main.get()).getNextStartedActivity();
+        RoboWebMessagePort p = page(main.get().sheet);
+        for (File f : new File[] {app.getCacheDir(), android.os.Environment.getExternalStorageDirectory()}) org.robolectric.shadows.ShadowStatFs.registerStats(f, 100 << 20, 90 << 20, 90 << 20);
+        try (Check.World world = new Check.World(System.getProperty("world").split(" "))) {
+            JSONObject r = ask(p, "link", "code", world.ask("pair"), "at", "127.0.0.1:" + world.port);
+            want("the app links with the real legion.py: " + r.optString("words"), r.optBoolean("ok"));
+            want("the key lies in the Keystore, and nowhere else", Keys.ALL.size() == 1 && !app.getSharedPreferences("legion", Context.MODE_PRIVATE).getAll().toString().matches("(?s).*[0-9a-f]{64}.*"));
+            want("online", until(() -> droid.shell.state().optBoolean("online"), 10));
+            want("a list", until(() -> {
+                try {
+                    return ask(p, "call", "method", "GET", "path", "/look/list?at=go%3A%2FDocuments").optInt("status") == 200;
+                } catch (InterruptedException e) {
+                    return false;
+                }
+            }, 15));
+            WebResourceResponse t = get(main.get().sheet, "https://files.legion.local/text?w=" + Text.encode("go:/Documents/notes.txt"));
+            want("a text through the WebView's client", new String(t.getData().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).startsWith("Grüße, 100 %"));
+            want("with its rules", t.getResponseHeaders().get("X-Content-Type-Options") + " " + t.getMimeType(), "nosniff text/plain");
+
+            // opened by another app: fetched, handed over by Give
+            r = ask(p, "open", "what", "go:/Documents/notes.txt");
+            want("opening", r.optBoolean("ok"));
+            Intent[] view = new Intent[1];
+            want("Android is asked to show it", until(() -> (view[0] = shadowOf(main.get()).getNextStartedActivity()) != null, 10));
+            want("by address, read only", view[0].getAction() + " " + view[0].getData().getScheme() + " " + view[0].getData().getAuthority() + " " + (view[0].getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)),
+                    Intent.ACTION_VIEW + " content org.resurgam.legion.give " + Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Give give = Robolectric.setupContentProvider(Give.class, Give.NAME);
+            want("and Give has it", give.openFile(view[0].getData(), "r").getStatSize() > 100);
+            want("its type and name", give.getType(view[0].getData()) + " " + view[0].getData().getLastPathSegment(), "text/plain notes.txt");
+            r = ask(p, "unlink");
+            want("unlinked, the Keystore is empty", r.optBoolean("ok") && Keys.ALL.isEmpty());
+            want("and nothing that was fetched stays", until(() -> {
+                File[] left = new File(app.getCacheDir(), "open").listFiles();
+                return left == null || left.length == 0;
+            }, 3));
+        }
+        main.pause().stop().destroy();
+        idle(0);
+        Line.alone = false;
+    }
+
+    @Test public void provider() throws Exception {
+        Give give = Robolectric.setupContentProvider(Give.class, Give.NAME);
+        File f = new File(app.getCacheDir(), "open/0123456789abcdef/a b.txt");
+        want("a file to give", f.getParentFile().mkdirs());
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(65);
+        }
+        String base = "content://" + Give.NAME + "/";
+        want("the right one", give.openFile(Uri.parse(base + "0123456789abcdef/a%20b.txt"), "r").getStatSize(), 1);
+        for (String bad : new String[] {"0123456789abcdef/..%2F..%2F..%2Fshared_prefs%2Flegion.xml", "../shared_prefs/legion.xml", "0123456789abcdef/../../../shared_prefs/legion.xml", "%2e%2e/%2e%2e", "0123456789abcdef", "0123456789abcdef/a b.txt/x", "x/a b.txt", "0123456789ABCDEF/a b.txt", ""}) {
+            boolean no = false;
+            try {
+                give.openFile(Uri.parse(base + bad), "r");
+            } catch (java.io.FileNotFoundException e) {
+                no = true;
+            }
+            want("not given: " + bad, no);
+        }
+        for (String mode : new String[] {"w", "rw", "rwt", "wa"}) {
+            boolean no = false;
+            try {
+                give.openFile(Uri.parse(base + "0123456789abcdef/a%20b.txt"), mode);
+            } catch (java.io.FileNotFoundException e) {
+                no = true;
+            }
+            want("never to be written: " + mode, no);
+        }
+        android.content.pm.ProviderInfo i = app.getPackageManager().getProviderInfo(new android.content.ComponentName(app, Give.class), 0);
+        want("closed to others", !i.exported && i.grantUriPermissions);
+    }
+
+    @Test public void service() {
+        org.robolectric.android.controller.ServiceController<Carry> c = Robolectric.buildService(Carry.class);
+        Carry.show(app, 1, "secret plans.pdf", 40);
+        want("the service is started so that Android sees it", shadowOf(app).getNextStartedService() != null);
+        c.create().startCommand(0, 1);
+        Notification n = shadowOf(c.get()).getLastForegroundNotification();
+        want("with its notification", n != null && n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().equals("secret plans.pdf") && n.extras.getInt(Notification.EXTRA_PROGRESS) == 40);
+        want("on the lock screen without the name", n.visibility == Notification.VISIBILITY_PRIVATE && n.publicVersion != null && !n.publicVersion.extras.toString().contains("secret"));
+        want("nothing runs: it stops itself", shadowOf(c.get()).isStoppedBySelf());
+        c.destroy();
+    }
+
+    @Test public void tilt() {
+        want("lying as it was built", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_0)), "[1.0, 2.0]");
+        want("turned by a quarter", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_90)), "[-2.0, 1.0]");
+        want("by three", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_270)), "[2.0, -1.0]");
+    }
+}

@@ -116,6 +116,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         main.post(() -> {
             taken = plain = false;
             asked = true;
+            if (opening) unopen();
             settle();
         });
     }
@@ -126,8 +127,11 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         if (own == null) return null;
         DisplayManager all = app.getSystemService(DisplayManager.class);
         if (own.getDisplayId() != Display.DEFAULT_DISPLAY) return all.getDisplay(Display.DEFAULT_DISPLAY);
-        for (Display d : all.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
-            if (d.getDisplayId() != own.getDisplayId() && d.isValid() && (d.getFlags() & Display.FLAG_PRIVATE) == 0 && (best == null || d.getDisplayId() < best.getDisplayId())) best = d;
+        for (Display d : all.getDisplays()) {
+            if (d.getDisplayId() == own.getDisplayId() || !d.isValid() || (d.getFlags() & Display.FLAG_PRIVATE) != 0) continue;
+            boolean made = (d.getFlags() & Display.FLAG_PRESENTATION) != 0, was = best != null && (best.getFlags() & Display.FLAG_PRESENTATION) != 0;
+            if (best == null || made && !was || made == was && d.getDisplayId() < best.getDisplayId()) best = d;
+        }
         return best;
     }
 
@@ -180,11 +184,18 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }, WAIT);
     }
 
-    /** No activity came up over there: from now on the other way. */
-    private void missed() {
+    /** Nobody waits for an activity over there any more. */
+    private void unopen() {
         opening = false;
-        plain = true;
+        turn++;
         shell.on(() -> shell.coming(false));
+    }
+
+    /** None came up: from now on the other way. */
+    private void missed() {
+        unopen();
+        if (kept("second").equals("activity")) taken = true;    // nothing else is wanted: then one screen, and no trying for ever
+        else plain = true;
         if (cave != null && !cave.started) cave.finishAndRemoveTask();
         log("screens: no activity on the second one");
         settle();

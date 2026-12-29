@@ -11,6 +11,7 @@ final class Stage {
     static final class Side {
         volatile String place;                          // top or bottom: the display it is on right now
         volatile Page page;
+        Object owner;                                   // who fills this side now: an old one that ends later has nothing to say any more
         volatile boolean seen, ready;
         int w, h;
         double density = 1, hz = 60;

@@ -3,7 +3,6 @@ package org.resurgam.legion;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -69,7 +68,9 @@ abstract class Screen extends Activity {
         droid.result(request, result == RESULT_OK ? data : null);
     }
 
+    /** The display it is on: "default" means this window's own here. */
+    @SuppressWarnings("deprecation")
     Display where() {
-        return Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+        return getWindowManager().getDefaultDisplay();
     }
 }
