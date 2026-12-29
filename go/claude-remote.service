@@ -1,11 +1,20 @@
 [Unit]
 Description=Claude helper, reachable from the PC
+StartLimitIntervalSec=0
 
 [Service]
 WorkingDirectory=%h/resurgam
 ExecStart=%h/.local/bin/claude-go-helper
+# What it runs has boxes of its own (claude-go-helper says how). They end with it
+ExecStopPost=-/usr/bin/systemctl --user stop claudejobs.slice
 Restart=always
-RestartSec=20
+RestartSec=5
+TimeoutStopSec=10
+# The chat alone needs well under 1 GB. No MemoryHigh here: that only brakes, and once braked it to a standstill for minutes
+MemoryMax=3G
+MemorySwapMax=1G
+OOMPolicy=continue
+ManagedOOMPreference=avoid
 
 [Install]
 WantedBy=default.target
