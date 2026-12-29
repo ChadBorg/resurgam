@@ -152,6 +152,7 @@
         sight: () => sight,
         seen: () => seen,
         hide: () => tell("hide"),
+        show: head => ask("show", {head}),
         he: () => he,
         come: () => tell("come"),
         allow: what => ask("allow", {what: String(what)}),

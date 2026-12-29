@@ -63,9 +63,11 @@ final class Shell implements Carrier.Home {
     private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
     private final Map<String, JSONObject[]> shares = new LinkedHashMap<>();    // what other apps gave, until the owner says where to: as the pages see it, and with the way to the files
-    private boolean online, look = true, whole = true;
-    private String why = "", told = "";
-    private String mac = "", lan = "";
+    private volatile boolean online;
+    private boolean look = true, whole = true;
+    private volatile String why = "";
+    private String told = "";
+    String mac = "", lan = "";                          // the PC's, for waking it
 
     Shell(Phone phone, Files.Shelf shelf, Pictures pictures) {
         this.phone = phone;
@@ -89,6 +91,14 @@ final class Shell implements Carrier.Home {
 
             @Override public Lens lens() {
                 return phone.lens();
+            }
+
+            @Override public boolean silent() {
+                return !online && why.equals("silent");
+            }
+
+            @Override public JSONObject wake() {
+                return Shell.this.wake();
             }
 
             @Override public Apollo.Own own() throws java.security.GeneralSecurityException {
@@ -174,7 +184,7 @@ final class Shell implements Carrier.Home {
         boolean linked = line.linked();
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
-                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
+                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "far", tooFar(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
                 "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "version", fresh.state(), "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
@@ -614,6 +624,7 @@ final class Shell implements Carrier.Home {
             case "see": then.got(see(w.optString("head"))); break;
             case "unsee": sight.end(); break;
             case "hide": shown.end(); break;
+            case "show": hands.execute(() -> then.got(show(w.optString("head")))); break;
             case "come": call(true); break;
             case "allow": phone.allow(w.optString("what"), then); break;
             case "sight": sight.set(w); then.got(sight.state()); break;
@@ -949,24 +960,38 @@ final class Shell implements Carrier.Home {
 
     // ---------------------------------------------------------------- waking the PC
 
+    static int KNOCK = 9;
+
     private boolean canWake() {
-        String mac = this.mac.replaceAll("[^0-9a-fA-F]", "");
-        if (mac.length() != 12 || !lan.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return false;
+        return tooFar().isEmpty();
+    }
+
+    /** Why the PC can't be woken from here. "" if it can. */
+    private String tooFar() {
+        if (mac.replaceAll("[^0-9a-fA-F]", "").length() != 12 || !lan.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return "I don't know yet how to wake your PC. It has to be on once while this app is open.";
         InetAddress own = Line.way(lan);
-        return own != null && own.getHostAddress().substring(0, own.getHostAddress().lastIndexOf('.') + 1).equals(lan.substring(0, lan.lastIndexOf('.') + 1));
+        if (own == null) return "Your PC is off or asleep. To wake it, this device has to be in the Wi-Fi at home.";
+        return own.getHostAddress().substring(0, own.getHostAddress().lastIndexOf('.') + 1).equals(lan.substring(0, lan.lastIndexOf('.') + 1)) ? "" : "Your PC is off or asleep, and it can only be woken from the Wi-Fi at home.";
+    }
+
+    /** From here on: "Show this screen on". The PC tells that device, and then asks for the picture as always. */
+    private JSONObject show(String head) {
+        if (!Sight.known(head)) return Text.object("ok", false, "words", "There is no such screen.");
+        JSONObject r = answered(() -> line.ask("POST", "/sight/show", Text.object("on", head), 25, new Halt()));
+        int status = r.optInt("status");
+        return Text.object("ok", status == 200, "words", status == 404 && r.optString("words").isEmpty() ? OLD : r.optString("words"));
     }
 
     JSONObject wake() {
-        String mac = this.mac.replaceAll("[^0-9a-fA-F]", "");
-        if (mac.length() != 12) return Text.object("ok", false, "words", "I don't know yet how to wake the mother box. It has to be on once while this app is open.");
-        if (!canWake()) return Text.object("ok", false, "words", "The mother box can only be woken from the same Wi-Fi at home.");
+        String mac = this.mac.replaceAll("[^0-9a-fA-F]", ""), no = tooFar();
+        if (!no.isEmpty()) return Text.object("ok", false, "words", no);
         byte[] call = new byte[102];
         for (int i = 0; i < 102; i++) call[i] = i < 6 ? (byte) 0xff : (byte) Integer.parseInt(mac.substring((i - 6) % 6 * 2, (i - 6) % 6 * 2 + 2), 16);
         boolean sent = false;
         for (String to : new String[] {"255.255.255.255", lan.substring(0, lan.lastIndexOf('.')) + ".255", lan}) {
             try (DatagramSocket s = new DatagramSocket()) {
                 s.setBroadcast(true);
-                s.send(new DatagramPacket(call, call.length, new InetSocketAddress(to, 9)));
+                s.send(new DatagramPacket(call, call.length, new InetSocketAddress(to, KNOCK)));
                 sent = true;
             } catch (Exception e) {
                 // one of the three is enough

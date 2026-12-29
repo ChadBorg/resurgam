@@ -30,6 +30,12 @@ final class Sight {
 
         Lens lens();
 
+        /** Whether it's known already that the PC doesn't answer. */
+        boolean silent();
+
+        /** Calls the sleeping PC: {ok, words}. Not ok: it can't be woken from here, and why. */
+        JSONObject wake();
+
         Apollo.Own own() throws GeneralSecurityException;
 
         String kept(String name);
@@ -41,6 +47,8 @@ final class Sight {
 
     /** What an app says to the PC every so often while it looks, and how long a broken line is tried again. */
     private static final int STILL = 10000, AGAIN = 10000, QUICK = 5000;
+    /** So long a PC may take to wake up, and what's on it may take after that. */
+    static int WAKE = 100000, STIR = 30000;
     private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
@@ -187,7 +195,8 @@ final class Sight {
         private long bytes, since = System.nanoTime();
         private boolean poor, sound, broke, fingers, fresh, needs, came, renew;
         private Apollo ours;                            // we have begun the desktop there, so we end it
-        private long began;
+        private long began, awake;                      // when the picture came; when the PC was awake after it was called
+        private boolean called;
         private JSONArray steer = new JSONArray();
         private volatile Ray ray;
         private long ear;
@@ -259,6 +268,7 @@ final class Sight {
                 }
                 String why = "broken", words = "";
                 boolean worth = false;                  // whether another try could help
+                if (!called && !came && home.silent() && !wake(false)) break;
                 try {
                     if (see.equals("box")) pc();
                     else own();
@@ -271,6 +281,10 @@ final class Sight {
                     why = "away";
                     words = Away.words(a.why);
                     worth = true;
+                    if (a.why.equals("silent") && !called && broken == 0 && !halt.on()) {        // it sleeps, and nobody has to press again for that
+                        if (!wake(true)) break;
+                        continue;
+                    }
                 } catch (IOException e) {
                     worth = true;
                     if (e instanceof java.net.SocketTimeoutException && !came) {
@@ -288,6 +302,11 @@ final class Sight {
                     continue;
                 }
                 long t = System.nanoTime() / 1000000;
+                if (awake > 0 && broken == 0 && !came && worth && t - awake < STIR) {       // the PC is up, but not everything on it yet, and the Go has to find it first
+                    tell("waking", "", "Your PC is awake. One moment, the screen isn't ready yet.");
+                    halt.sleep(1500);
+                    continue;
+                }
                 if (came && (broken == 0 || t - began > QUICK)) broken = t;       // it did run: the line broke
                 if (broken == 0 || !worth || t - broken > AGAIN) {
                     finish(why, words.isEmpty() ? "The line to your " + name(see) + " broke." : words);
@@ -298,6 +317,40 @@ final class Sight {
             }
             lens.close();
             if (ours != null) quit(ours);
+        }
+
+        /** Calls the PC and waits until it answers. False: it doesn't, and everything is said. sure: it was asked just now. */
+        private boolean wake(boolean sure) {
+            JSONObject r = home.wake();
+            if (!r.optBoolean("ok") && !sure) return true;      // it may have been switched on since, so it's asked first
+            called = true;
+            if (!r.optBoolean("ok")) {
+                finish("asleep", r.optString("words"));
+                return false;
+            }
+            tell("waking", "", "Your PC is asleep. I'm waking it, that can take a minute. Then " + (see.equals("box") ? "its screen" : "the screen of your " + name(see)) + " comes by itself.");
+            long begun = System.nanoTime() / 1000000, last = begun;
+            while (!halt.on()) {
+                long t = System.nanoTime() / 1000000;
+                if (t - begun > WAKE) {
+                    finish("asleep", "Your PC didn't wake up. Maybe it's switched off, somebody has to sign in there first, or this isn't the Wi-Fi at home.");
+                    return false;
+                }
+                if (t - last > 10000) {                 // the first call can get lost
+                    last = t;
+                    home.wake();
+                }
+                try {
+                    line.ask("GET", "/look/echo?head=box", (JSONObject) null, 4, halt);
+                    break;
+                } catch (No n) {
+                    break;                              // whatever it says: it's awake
+                } catch (Away a) {
+                    halt.sleep(1000);
+                }
+            }
+            awake = System.nanoTime() / 1000000;
+            return !halt.on();
         }
 
         /** It ends by itself, or from over there. */

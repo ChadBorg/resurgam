@@ -210,7 +210,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away fresh sights shown one end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away fresh sights shown one asleep end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -225,6 +225,7 @@ public final class Check {
                     case "sights": sights(); break;
                     case "shown": shown(); break;
                     case "one": one(); break;
+                    case "asleep": asleep(); break;
                     case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
@@ -1077,6 +1078,65 @@ public final class Check {
         want("the PC without Apollo: " + shell.sight.state(), until(() -> sight().equals("over"), 12) && shell.sight.state().optString("words").contains("Apollo"));
         top.tell("unsee");
         until(() -> sight().equals("none"), 2);
+    }
+
+    /** A PC that sleeps: one press wakes it, waits and shows the picture. And one that doesn't wake up, or can't be woken from here. */
+    static void asleep() throws Exception {
+        world.ask("on", "who", "go");
+        want("online", until(() -> shell.state().optBoolean("online"), 20));
+        world.ask("off", "who", "box");
+        want("the PC sleeps, and it shows", until(() -> !shell.state().optBoolean("online"), 20));
+        shell.mac = "";
+        want("why it can't be woken stands there before anybody waits", !shell.state().optJSONObject("can").optBoolean("wake") && shell.state().optJSONObject("can").optString("far").contains("on once while this app is open"));
+        long begun = System.nanoTime();
+        top.ask("see", "head", "box");
+        want("it never told its address: said at once: " + shell.sight.state(), until(() -> sight().equals("over"), 8) && shell.sight.state().optString("words").contains("on once while this app is open") && shell.sight.state().optString("why").equals("asleep"));
+        shell.mac = "02:00:5e:00:53:07";
+        shell.lan = "10.99.77.5";
+        top.ask("see", "head", "box");
+        want("away from home: said at once", until(() -> sight().equals("over") && shell.sight.state().optString("words").contains("at home"), 8) && System.nanoTime() - begun < 16e9);
+
+        int port = Shell.KNOCK, wait = Sight.WAKE;
+        try (java.net.DatagramSocket bed = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.5"))) {
+            bed.setSoTimeout(3000);
+            Shell.KNOCK = bed.getLocalPort();
+            shell.lan = "127.0.0.5";
+            want("it can be woken", shell.state().optJSONObject("can").optBoolean("wake") && shell.state().optJSONObject("can").optString("far").isEmpty());
+            top.clear();
+            top.ask("see", "head", "go");
+            java.net.DatagramPacket p = new java.net.DatagramPacket(new byte[200], 200);
+            bed.receive(p);
+            want("it's called: " + p.getLength(), Text.hex(Arrays.copyOf(p.getData(), p.getLength())), "ffffffffffff" + "02005e005307".repeat(16));
+            want("and the owner reads what happens", until(() -> sight().equals("waking"), 1) && shell.sight.state().optString("words").contains("I'm waking it, that can take a minute. Then the screen of your Go comes by itself."));
+            want("it waits as long as it sleeps", !until(() -> !sight().equals("waking"), 9));
+            world.ask("on", "who", "box");
+            want("awake: the picture comes by itself, without another press: " + shell.sight.state(), until(() -> sight().equals("on"), 30));
+            want("no word of a mistake on the way", top.all("sight").stream().map(m -> m.optJSONObject("with").optString("state")).noneMatch(x -> x.equals("over") || x.equals("again")));
+            top.tell("unsee");
+            until(() -> sight().equals("none"), 3);
+
+            world.ask("off", "who", "box");
+            until(() -> !shell.state().optBoolean("online"), 20);
+            shell.mac = "02:00:5e:00:53:07";
+            shell.lan = "127.0.0.5";
+            Sight.WAKE = 5000;
+            top.ask("see", "head", "box");
+            until(() -> sight().equals("waking"), 8);
+            begun = System.nanoTime();
+            want("it never wakes up: words after the wait: " + shell.sight.state(), until(() -> sight().equals("over"), 12) && shell.sight.state().optString("words").startsWith("Your PC didn't wake up.") && System.nanoTime() - begun > 4e9);
+            want("and nothing goes on after that", !until(() -> !sight().equals("over"), 3));
+            Sight.WAKE = wait;
+            top.ask("see", "head", "box");
+            until(() -> sight().equals("waking"), 8);
+            top.tell("unsee");
+            want("Never mind while it wakes: over at once", until(() -> sight().equals("none"), 1));
+            want("the page can ask for waking alone, too", top.ask("wake").optBoolean("ok"));
+        } finally {
+            Shell.KNOCK = port;
+            Sight.WAKE = wait;
+        }
+        world.ask("on", "who", "box");
+        want("online again", until(() -> shell.state().optBoolean("online"), 30));
     }
 
     static JSONObject window() {
