@@ -360,7 +360,11 @@ class Sights:
         if not s or who not in (s["who"], s["to"]) and who != "box":
             raise L.No(404, "nothing", "That look is over.")
         if post:
-            return self.tell(who, s, body) if s["id"] == part[1] or who != s["to"] else self.view(s)        # a late word about a line that has been asked for again
+            said = self.tell(who, s, body) if s["id"] == part[1] or who != s["to"] else self.view(s)        # a late word about a line that has been asked for again
+            if body.get("monitors") is True and who == s["who"] and not s["key"] and s["state"] == "on":        # only for the one who sees this PC's screen anyway, and only meanwhile
+                sizes, pointer = monitors()
+                said.update({"monitors": sizes, "pointer": pointer} if sizes else {})
+            return said
         after = int(q["after"]) if re.fullmatch(r"\d{1,9}", q.get("after", "")) else 0
         end = time.monotonic() + 20
         with self.news:
@@ -944,6 +948,36 @@ def grab(w, h):
         if was:
             user.SetThreadDpiAwarenessContext(was)
     return png(w, h, dots.raw) if unlocked() else None
+
+
+def monitors():
+    """([[wide, high], ...], which of them the pointer is on). -1: nobody knows, or something there holds the pointer, as games do. Nothing, when Windows doesn't say."""
+    if os.name != "nt":                         # only a pretend PC in a test
+        try:
+            all_, at, held = json.loads(subprocess.run([os.environ["NABERIUS_MONITORS"]], capture_output=True, timeout=5).stdout)
+        except (KeyError, OSError, ValueError, subprocess.TimeoutExpired):
+            return [], -1
+    else:
+        import ctypes
+        from ctypes import wintypes as t
+        user = ctypes.WinDLL("user32"); each = ctypes.WINFUNCTYPE(t.BOOL, t.HMONITOR, t.HDC, ctypes.POINTER(t.RECT), t.LPARAM); all_, was, at, held = [], None, None, None
+        user.EnumDisplayMonitors.argtypes, user.GetCursorPos.argtypes, user.GetClipCursor.argtypes = (t.HDC, t.LPVOID, each, t.LPARAM), (ctypes.POINTER(t.POINT),), (ctypes.POINTER(t.RECT),)
+        def one(_, __, r, ___):
+            all_.append([r[0].left, r[0].top, r[0].right, r[0].bottom]); return True
+        with contextlib.suppress(AttributeError):       # real dots, however large Windows draws things
+            user.SetThreadDpiAwarenessContext.restype, user.SetThreadDpiAwarenessContext.argtypes = t.HANDLE, (t.HANDLE,); was = user.SetThreadDpiAwarenessContext(t.HANDLE(-4))
+        try:
+            p, c = t.POINT(), t.RECT()
+            if not user.EnumDisplayMonitors(None, None, each(one), 0):
+                return [], -1
+            if user.GetCursorPos(ctypes.byref(p)) and user.GetClipCursor(ctypes.byref(c)):          # neither of them on the lock screen
+                at, held = [p.x, p.y], [c.left, c.top, c.right, c.bottom]
+        finally:
+            if was:
+                user.SetThreadDpiAwarenessContext(was)
+    all_ = [m for i, m in enumerate(all_) if m not in all_[:i]]         # two that show the same are one
+    free = at and held and all(held[0] <= l and held[1] <= o and held[2] >= r and held[3] >= u for l, o, r, u in all_)
+    return [[r - l, u - o] for l, o, r, u in all_], next((i for i, (l, o, r, u) in enumerate(all_) if free and l <= at[0] < r and o <= at[1] < u), -1)
 
 
 def show_page(address):

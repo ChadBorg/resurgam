@@ -1,7 +1,8 @@
 #!/usr/bin/bash
-# Runs in the container without a network: inside.sh check | desk SCRIPT [words] | android | sun
+# Runs in the container without a network: inside.sh check | desk SCRIPT [words] | android | sun | monitors
 #   check, desk   the parts of the app that need no Android, beside the real legion.py
 #   sun           the PC's screen: the same parts with Moonlight's engine beside a real Sunshine
+#   monitors      the same, and that PC has two of them
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
@@ -41,7 +42,7 @@ END
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
+plain=(Away No Key Text Code Halt Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Monitors Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Swiped,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app
@@ -49,6 +50,10 @@ sun)    # in the container with Sunshine
     bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Sun.java
     export APOLLO=47989 DISPLAY=:7; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Sun /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /work/fake/app/film.* /out/ 2>/dev/null || true; exit "$r" ;;
+monitors)
+    TWO=1 bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
+    export APOLLO=47989 DISPLAY=:7 MONITORS=/tests/sun/monitors.py; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Two /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
+    cp /tmp/*.log /out/ 2>/dev/null || true; exit "$r" ;;
 check) exec java -Xmx256m -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 desk) exec node /tests/desk.js "${@:2}" ;;
 esac

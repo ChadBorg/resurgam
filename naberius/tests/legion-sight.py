@@ -223,6 +223,11 @@ def pc_is_seen():
     id_ = secrets.token_hex(16); r = app.ask("POST", "/sight", {"id": id_, "see": "box"})
     want("Moonlight's engine, and no key", (r["engine"], r["state"], "seal" in r), ("moonlight", "ready", False))
     app.ask("POST", f"/sight/{id_}", {"state": "on"}); app.ask("POST", f"/sight/{id_}", {"state": "on"})
+    two, real2 = ([[1280, 720], [800, 1000]], 1), L.sight.monitors; L.sight.monitors = lambda: two; ask = lambda d=app, **more: d.ask("POST", f"/sight/{id_}", {"state": "on", **more})
+    want("the PC's monitors, asked for by the one who looks", [ask(monitors=True).get(k) for k in ("monitors", "pointer", "state")], [*two, "on"])
+    want("nobody asked, or not like that", ["monitors" in ask(), "monitors" in ask(monitors=1), "monitors" in app.ask("GET", f"/sight/{id_}")], [False] * 3)
+    L.sight.monitors = lambda: ([], -1); want("Windows doesn't say", "monitors" in ask(monitors=True), False); L.sight.monitors = lambda: two
+    want("another device, and the PC itself, don't get them", [no(ask, w.heads["thor"], monitors=True), "monitors" in w.boxed().ask("GET", f"/sight/{id_}")], ["nothing", False]); L.sight.monitors = real2
     sends[0] = True; time.sleep(.2)
     want("the sign on the PC, once", signs, ["", "Seen on your Thor"])
     x.SAY = .2; time.sleep(.4); app.ask("GET", "/sight"); time.sleep(.2)
@@ -238,6 +243,35 @@ def pc_is_seen():
     at = f"{w.at}/box/state/settings.json"; L.keep(at, {**L.read(at), "sight": False})
     want("the PC closed", no(app.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "box"}), "closed")
     os.environ.pop("NABERIUS_APOLLO"); ear.close(); w.close(); t.join(2); L.sight.streaming = real
+
+
+def pc_counts():
+    """What Windows says about its monitors, with a Windows made of paper: the right shapes go in and out, more it can't prove."""
+    import ctypes
+    from ctypes import wintypes as t
+    class Call:
+        def __init__(self, run): self.run = run
+        def __call__(self, *a): return self.run(*a)
+    here = types.SimpleNamespace(all=[], at=(0, 0), clip=None, dpi=[])
+    def each(_, __, one, x):
+        return all(one(None, None, ctypes.byref(t.RECT(*m)), x) for m in here.all) or 1
+    def cursor(p):
+        if here.at: p._obj.x, p._obj.y = here.at
+        return bool(here.at)
+    def clip(p):
+        l, o, r, u = here.clip or (min(m[0] for m in here.all), min(m[1] for m in here.all), max(m[2] for m in here.all), max(m[3] for m in here.all)); p._obj.left, p._obj.top, p._obj.right, p._obj.bottom = l, o, r, u
+        return 1
+    user = types.SimpleNamespace(EnumDisplayMonitors=Call(each), GetCursorPos=Call(cursor), GetClipCursor=Call(clip), SetThreadDpiAwarenessContext=Call(lambda x: here.dpi.append(x.value if hasattr(x, "value") else x) or 7))
+    S, was = L.sight, L.sight.os; S.os = types.SimpleNamespace(**{**vars(os), "name": "nt"}); ctypes.WinDLL, ctypes.WINFUNCTYPE = lambda name: user, ctypes.CFUNCTYPE
+    try:
+        here.all = [(0, 0, 2560, 1440), (-1080, -200, 0, 1720)]; here.at = (100, 100); want("two, one of them upright and left of the other", S.monitors(), ([[2560, 1440], [1080, 1920]], 0))
+        here.at = (-1, 1500); want("the pointer on the other", S.monitors()[1], 1); here.at = (0, 1439); want("the last row", S.monitors()[1], 0); here.at = (50, 1600); want("where there is none", S.monitors()[1], -1)
+        here.at, here.clip = (100, 100), (0, 0, 2560, 1440); want("a game holds the pointer on one", S.monitors(), ([[2560, 1440], [1080, 1920]], -1)); here.clip = None
+        here.at = None; want("the lock screen: how many, and no more", S.monitors(), ([[2560, 1440], [1080, 1920]], -1)); here.at = (5, 5)
+        here.all = [(0, 0, 1920, 1080)] * 2; want("both show the same: one", S.monitors(), ([[1920, 1080]], 0)); here.dpi.clear(); S.monitors(); want("in real dots, and set back", (len(here.dpi), here.dpi[1]), (2, 7))
+        user.EnumDisplayMonitors.run = lambda *a: 0; want("Windows says nothing", S.monitors(), ([], -1))
+    finally:
+        S.os = was; del ctypes.WinDLL, ctypes.WINFUNCTYPE
 
 
 def pc_looks():
@@ -736,4 +770,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
