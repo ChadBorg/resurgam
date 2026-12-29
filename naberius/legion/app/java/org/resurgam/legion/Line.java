@@ -149,6 +149,24 @@ final class Line {
         }
     }
 
+    /** Where the PC is, and the key: only for Sight, which goes on from there by itself. */
+    synchronized String host() {
+        return host;
+    }
+
+    /** How far the PC's clock is ahead, as far as it had to be known. */
+    synchronized long skew() {
+        return skew;
+    }
+
+    synchronized int port() {
+        return port;
+    }
+
+    synchronized Key key() {
+        return key;
+    }
+
     // ---------------------------------------------------------------- one question
 
     /** One question, unsigned: only for linking. */

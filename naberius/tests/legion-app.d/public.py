@@ -70,6 +70,7 @@ def has(cls, kind, name, n, seen=()):
     return any(has(u if u in api else cls.rpartition(".")[0] + "." + u, kind, name, n, (*seen, cls)) for u in up | {"java.lang.Object"})
 
 
+MICROPHONE = {"android.media.MediaRecorder", "android.speech.SpeechRecognizer"}      # nobody opens it. What apps play is heard by Tape alone, and only by way of the owner's yes
 bad = count = 0
 for top, _, files in os.walk(sys.argv[1]):
     for f in files:
@@ -80,10 +81,14 @@ for top, _, files in os.walk(sys.argv[1]):
                 if not cls.startswith(("android.", "com.android.", "dalvik.")):     # Java's own are held to Java 8 by the compiler
                     continue
                 count += 1
+                if cls in MICROPHONE or name in ("setAudioSource", "RECOGNIZE_SPEECH_ON_DEVICE") or cls.startswith("android.media.AudioRecord") and f[:-6].split("$")[0] != "Tape":
+                    bad += 1; print(f"WRONG {f[:-6]}: {cls}.{name} could be the microphone")
                 n = words(what) if kind == "method" else 0
                 if not has(cls.replace("$", "."), kind, name, n):
                     bad += 1; print(f"WRONG {f[:-6]}: {cls}.{name}{what} isn't promised")
 if len(api) < 3000 or count < 250:
     sys.exit(f"WRONG: that can't be right, {len(api)} classes known, {count} calls looked at")
+want = b"setAudioPlaybackCaptureConfig" in open(os.path.join(sys.argv[1], "org/resurgam/legion/Tape.class"), "rb").read()
+print("ok    the microphone is never opened" if want else "WRONG the sound of the apps isn't what is taken"); bad += not want
 print(f"{'ok    ' if not bad else 'WRONG '}{count} calls of Android looked up, {bad} aren't promised")
 sys.exit(bool(bad))

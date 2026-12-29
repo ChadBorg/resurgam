@@ -7,11 +7,13 @@ import android.view.MotionEvent;
 /** The device's buttons, as names. Whichever of our windows has them. */
 final class Pad {
     private final Shell shell;
+    private final Hand hand;
     private float x, y;
     private boolean moved;
 
     Pad(Shell shell) {
         this.shell = shell;
+        hand = new Hand(shell);
     }
 
     private static String name(int code) {
@@ -38,6 +40,11 @@ final class Pad {
 
     /** true: it was one of ours, nobody else gets it. */
     boolean key(KeyEvent e, Sheet sheet) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && shell.sight.busy()) {
+            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled() && (sheet == null || !sheet.unkeyboard())) shell.leaves();
+            return true;
+        }
+        if (!shell.veiled && hand.key(e)) return true;
         final String name = name(e.getKeyCode());
         if (name == null) return false;
         if (e.getRepeatCount() > 0 || e.getAction() == KeyEvent.ACTION_MULTIPLE) return true;
@@ -55,7 +62,13 @@ final class Pad {
         return r != null && Math.abs(v) <= r.getFlat() ? 0 : v;
     }
 
-    boolean motion(MotionEvent e) {
+    /** A finger on the page. true: it was for the picture behind it. */
+    boolean touch(MotionEvent e, android.view.View picture) {
+        return !shell.veiled && hand.touch(e, picture);
+    }
+
+    boolean motion(MotionEvent e, Sheet sheet) {
+        if (!shell.veiled && hand.motion(e, sheet.picture())) return true;
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         final float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y), sx = value(e, MotionEvent.AXIS_X), sy = value(e, MotionEvent.AXIS_Y);
         final float l = Math.max(value(e, MotionEvent.AXIS_BRAKE), value(e, MotionEvent.AXIS_LTRIGGER)), r = Math.max(value(e, MotionEvent.AXIS_GAS), value(e, MotionEvent.AXIS_RTRIGGER));

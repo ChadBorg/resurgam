@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, sound, `why: "unknown"` and `"locked"`.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, sound, `why: "unknown"` and `"locked"`, holding Home, another device's screen (`see`), this screen on another device (`onSeen`), and that there is only one of him (`onHe`, `onTear`).
 
 ## Beginning
 
@@ -78,8 +78,8 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
     Shell.onState = s => {...}      // each time it changes
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
-     can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true},     // see "Settings"
+     can: {speak: true, wake: true, notify: true, tilt: true, hold: true},       // wake: the shell knows how, and the PC is on this network
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true, hold: false},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -137,6 +137,79 @@ Android's quick settings have a tile "Wake the PC" if the owner puts it there.
 
 ## The PC and the Go in every app
 In Android's own "open a file", whichever app opens it, there are two more drives, "My PC" and "Legion Go". What the owner picks there is read piece by piece while that app has it open, nothing is copied and nothing can be written. The page does nothing for that; it only has the switch: `Shell.set({drives: false})`.
+
+## Holding Home
+When the owner has chosen Legion as Android's assistant, holding Home brings his three heads up from below, over whatever is there: he looks at the screen, and "To my PC" or "To my Go" sends the picture. That is the shell's own small window (`Held`, `Glass`), without the page; the copy is one like all others. "Choose a folder" opens the app with `onShared`.
+An app can't make itself the assistant, the owner does that once. The page needs one line for it, where `state().can.hold` is true and `state().set.hold` isn't:
+
+    Shell.assistant()               // {ok, words}. Opens the right place in Android's settings
+    // "Hold Home and he sees your screen. Touch here, then Digital assistant app, then Legion."
+
+`state().set.hold` is true when it's done. It can't be set from the page.
+His heads are drawn out of `ui/naberius.js` by `held/heads.js`. When he changes there, make them anew (the first lines of that file say how).
+
+## Another device's screen
+The picture of the PC or the Go lies **behind the page that has the work** (`role` "main" or "only"), as large as it fits, in the middle, in its own shape. It is there from `see()` on, but nobody sees it as long as the page is opaque. So the tear is the page's: when the state is `on`, cut a hole into everything the page draws (a `mask`, or `clearRect` on the canvas, and no background on `html` and `body` below it), let it grow, and the other screen is really behind it. Closing goes the other way: paint it shut, then `unsee()`.
+
+    Shell.see("box" | "go")         // {ok, words}. From either page. A new one ends the old one
+    Shell.unsee()                   // it's over. Also right for closing a message ("over")
+    Shell.sight()                   // now, no waiting. Shell.ready has it, too
+    Shell.onSight = s => {...}      // both pages, each time something changes
+
+    {state: "none"}                                         // nothing
+    {state, see: "box", why, words, note, digits,           // words: ready to be shown. digits: four of them, only in "digits"
+     w: 1920, h: 1080, fps: 120, codec: "hevc",
+     steer: ["pad", "touch", "mouse", "keys", "text"],      // what it lets itself be steered with. Empty: look, but don't touch, and note says why
+     where: "desktop" | "game" | "top", sound: true, loud: false, quality: "sharp" | "even" | "quick",
+     poor: false, note: ""}                                 // poor: the network doesn't keep up. note: something to know while it runs ("Your Go is locked. Unlock it here."), "" when it's over
+
+| state | what is to be seen |
+|---|---|
+| `calling` | he reaches for it. Usually under a second |
+| `asking` | somebody has to say yes over there: `words` |
+| `digits` | only once, with the PC: show `digits` BIG, and `words` (where to type them). `why` is "wrong" when the ones before were mistyped: these are new ones |
+| `opening` | the first picture is on its way: begin the tear here |
+| `on` | the picture is there. Hands, buttons and sticks belong to it now, `onButton` is silent |
+| `again` | the line broke, it's tried again for ten seconds. The last picture stays; close the tear halfway, or let it flicker |
+| `over` | it ended, or didn't work: `words`. If `why` is `off` or `asleep` and it's the PC, offer `wake()` |
+
+**One press ends it: Back** (the key and the gesture). The shell does that by itself in every state, so say it once where it's seen: "Back closes it". When the app is left, the look ends as well, and comes back by itself when they return within half an hour.
+
+    Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
+    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once
+    Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
+    Shell.veil(true)                // the page has something of its own over the picture (a menu, a question): touches and buttons are the page's until veil(false)
+
+**The lower screen while it's on** is the place for the hands that a picture doesn't have. A pad for the pointer, the keyboard, quality, sound, numbers, "Close":
+
+    Shell.steer.move(dx, dy)        // the pointer, in points: finger movement times 1.5 to 2 feels right, more when it's fast
+    Shell.steer.wheel(dx, dy)       // 120 is one notch. Up is positive
+    Shell.steer.click(0, true)      // 0 left, 1 right, 2 middle. true down, false up; without it: a click
+    Shell.steer.key(28)             // a key by its number: Escape 1, Backspace 14, Tab 15, Enter 28, Ctrl 29, Shift 42, Alt 56, F1 59 to F10 68, F11 87, F12 88, Home 102, Up 103, Page up 104, Left 105, Right 106, End 107, Down 108, Page down 109, Delete 111, Windows 125. (code, true) down, (code, false) up
+    Shell.steer.text("Grüße")       // letters as they are. For a text field: send what was added in "beforeinput", then empty it
+
+One finger taps: left. Two fingers tap: right. Two fingers move: the wheel. Hold, then move: pull. That is what the owner knows from their own REDLINE.
+
+## This screen on another device
+The PC and the Go can look at the Thor's upper screen. The shell does all of it: the PC asks, Android asks the owner here (**every time**, that can't be switched off and shouldn't be), a bat's open eye lies at the upper edge over every app as long as it lasts and says who, one touch on it ends it. The page is told, and shows what it likes, nothing has to be:
+
+    Shell.onSeen = s => {...}       // {state: "none" | "asking" | "on", by: "box" | "go", words}. Shell.seen() is now
+    Shell.hide()                    // ends it from the page
+    Shell.set({shown: false})       // for the settings, on at first: "My PC and my Go may look at this screen". Off: nobody is even asked
+    Shell.allow("touch")            // {ok, words}. Opens Android's settings, where the owner turns on that the others may also press here. state().set.touch says whether it's on
+                                    // "Let my PC and my Go press here, too. Touch here, then Legion, then on."
+
+The first time there is one more thing to allow, the sign over other apps, and one to answer, the sound of the apps (Android calls it "record audio"; the microphone is never opened). The shell leads there by itself.
+A look from outside while the app is shut: Termux rings, a touch on its message opens the app and Android's question, and after the yes the app steps back again.
+
+## There is only one Naberius
+While he is on the Go's desktop he isn't here, and the other way round. **In doubt he is here:** he is only away while the PC says so and is there to say it. Without a line, with an older PC, with a device that has gone, he sits in his chair.
+
+    Shell.onHe = h => {...}         // {here: false, at: "go" | "box"}: the chair is empty, the book still open. {here: true, at: ""}: he is back. Shell.he() is now
+    Shell.come()                    // calls him back: a touch on the empty chair, or anything that needs him (a letter to burn). He's here at once, nobody waits for the network
+    Shell.onTear = t => {...}       // {id, from: "thor", to: "go", at}: a letter is on its way. At the moment `at` (Shell.clock()) the air tears open on BOTH devices: here the bat flies in, over there the same one comes out. Or the other way round, when `to` is "thor"
+
+Opening the app calls him here, leaving it lets him go; the shell does that. `at` lies a little ahead when all is well, or up to 1.5 seconds back: then begin at once.
 
 ## Speaking, feeling, notes
 

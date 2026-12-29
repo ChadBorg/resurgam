@@ -192,7 +192,7 @@ class World:
                 name = at.rpartition("/")[2]; f = self.item(name, self.at(at))
                 self.at(to)
                 self.now += 1
-                j = {"id": f"j{self.now}", "name": name, "kind": f["kind"], "from": at, "to": to, "at": "", "size": f.get("size", 5000), "done": 0, "files": 1, "here": 0, "speed": self.speed, "state": "going", "problem": "", "words": "", "by": by, "made": time.time(), "ended": None, "turn": self.now}
+                j = {"id": f"j{self.now}", "name": name, "kind": f["kind"], "from": at, "to": to, "at": "", "size": f.get("size", 5000), "done": 0, "files": 1, "here": 0, "speed": self.speed, "state": "going", "problem": "", "words": "", "by": by, "asked": self.me, "made": time.time(), "ended": None, "turn": self.now}
                 self.jobs[j["id"]] = j; out.append(dict(j))
                 self.done.append((at, to))
         return out
@@ -210,16 +210,38 @@ class World:
                         j.update(state="done", at=T.join(j["to"], j["name"]), ended=time.time())
                         self.at(j["to"])[j["name"]] = self.at(j["from"])
 
-    def copies(self, after=0, of="", hold=False):
+    # Who has Naberius. In the plan: "he", [[seconds, "thor" or "" or "dead"], ...], and "tears", [[seconds, from, to], ...]
+    has, turned, torn = "", 0, ()
+
+    def he(self, here, patience=8):
+        if "he" not in self.plan:
+            raise No(404, "nothing")
+        with self.lock:
+            self.now += 1; self.turned, self.has = self.now, self.me if here else ""
+            with open(os.path.join(os.environ["HOME"], "he.txt"), "a") as f:
+                f.write(("here" if here else "gone") + "\n")
+            return {"he": self.has}
+
+    def one(self):
+        since = time.time() - NOW
+        for what in ("he", "tears"):
+            while self.plan.get(what) and since > self.plan[what][0][0]:
+                _, *it = self.plan[what].pop(0)
+                self.now += 1; self.turned = self.now
+                if what == "he": self.has = it[0]
+                else: self.torn = {"id": f"tear{self.now}", "from": it[0], "to": it[1], "at_ms": time.time() * 1000 + 400},
+
+    def copies(self, after=0, of="", hold=False, one=False):
         end = time.time() + (5 if hold else 0)
         while True:
             if self.plan.get("away"): raise Away()
-            self.tick()
+            self.tick(); self.one()
+            if self.has == "dead": raise Away()
             with self.lock:
                 new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
-            if new or time.time() >= end:
+            if new or time.time() >= end or one and self.turned > after:
                 time.sleep(.1)
-                return {"of": "w1", "now": now, "copies": new}
+                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {})}
             time.sleep(.05)
 
     def stop(self, id_):
@@ -1191,6 +1213,23 @@ def tale():
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
 
 
+def alone():
+    """There is only one Naberius: while he's on another device the chair is empty and the book lies open on it, and N calls him."""
+    he = os.path.join(top, "he.txt"); said = lambda: open(he).read().split() if os.path.exists(he) else []
+    if os.path.exists(he): os.unlink(he)
+    t = Tube({"he": [[4, "thor"], [11, ""]]}, w=120, h=32); t.see("answers in"); want("opened: he's called here", said(), ["here"]); want("he's here, and nothing is said about it", "Naberius is" in t.text(), False)
+    want("called on the Thor", t.see("Naberius is on the Thor. N calls him here.", "N  call him", seconds=12)); t.pump(1.6); empty = [r[:58] for r in t.grid[1:-2]]; t.send("n"); want("one key calls him", t.see("Q  quit") and not t.pump(.6) and "Naberius is" not in t.text()); t.pump(1.6)
+    chair = [r[:58] for r in t.grid[1:-2]]; want("and he's to be seen", sum(a[c][:3] != b[c][:3] for a, b in zip(empty, chair) for c in range(58)) > 200); want("the others heard it", said(), ["here", "here"])
+    t.pump(4); want("nobody has him any more: this window still does", (said()[-1], "Naberius is" in t.text()), ("here", False)); t.send("q"); want("clean", t.end(), (0, True)); want("closed: the others may have him", said()[-1], "gone"); t.close()
+    t = Tube({"he": [[3, "go"], [8, "dead"]]}, w=120, h=32); want("he's on the Go", t.see("Naberius is on the Legion Go.", seconds=12)); n = len(said()); want("the mother box is gone: he's here", (lambda: (t.pump(7), "Naberius is" in t.text())[1])(), False); t.send("q"); t.end(); t.close(); want("and nothing was let go that isn't here", said()[n:].count("gone"), 0)
+    t = Tube({"he": [[3, "thor"]]}, w=80, h=24); want("a small window says it as well", t.see("Naberius is on the Thor. N calls him here.", seconds=12)); t.click("call him"); t.pump(.6); want("a click calls him, too", "Naberius is" in t.text(), False); t.send("q"); t.end(); t.close()
+    t = Tube({"he": [[3, "thor"]], "size": 60e6, "speed": 30e6}, ["go:/Downloads"], 120, 32); t.see("Clip 12-24"); t.pump(3.5); n = len(said()); t.send("down", "down", "down", "c"); t.see("MB/s"); t.pump(.5); want("a letter to burn calls him", said()[n:], ["here"]); t.send("q"); t.end(); t.close()
+    t = Tube(w=120, h=32); t.see("answers in"); t.pump(2); want("an older mother box: he's here", "Naberius is" in t.text(), False); t.send("n"); t.pump(.3); t.send("q"); want("and nothing goes wrong", t.end(), (0, True)); t.close()
+    a = T.App(types.SimpleNamespace(me="box", line=None, he=lambda here, patience=8: {"he": "box"}), types.SimpleNamespace(wake=lambda: None), T.Screen(120, 32)); a.has_cave(T.Cave(), None)
+    want("he sits there", a.has_throne()); a.whereabouts({"he": "thor"}); want("he's away: never him in a chair that should be empty", (a.absent, a.has_throne()), ("thor", False)); a.whereabouts({"he": ""}); want("back", (a.absent, a.has_throne()), ("", True))
+    a.me = "go"; a.whereabouts({"he": "go"}); want("in the window on the Go: he's on the desktop", a.absent, "desktop"); a.whereabouts({"he": "go", "in": "window"}); want("or in here", (a.absent, a.mine), ("", True)); a.whereabouts({}); want("a mother box that knows nothing of it", a.absent, "")
+
+
 def burning():
     """The name is the bar. And when the mother box goes away."""
     t = Tube({"size": 100e6, "speed": 25e6}, ["go:/Downloads"], 120, 32); t.see("Clip 12-24"); want("what the other side doesn't have says itself", t.see("13 here that the Mother Box doesn't have. M marks them")); t.send("down", "down", "down", "c")
@@ -1238,6 +1277,8 @@ def real():
         want("real: a copy between the two others", t.see("is on the Legion Go now. The original is still on the Thor.", seconds=15)); want("real: whole, too", same("thor/home/Downloads/from the thor.bin", "go/home/Downloads/from the thor.bin")); want("and it shows up over there", t.see("from the thor.bin"))
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
+        t.click(" LEGION "); want("real: this window has him", t.see("4  Passed through") and "Naberius is" not in t.text()); o = Tube(w=120, h=32, real=f"{at}/go/state"); want("real: a window opens on the Go: he goes there", t.see("Naberius is on the Legion Go. N calls him here.") and "Naberius is" not in o.text())
+        t.send("n"); want("real: called back", o.see("Naberius is on the mother box. N calls him here.") and "Naberius is" not in t.text()); o.send("n"); want("real: and there again", t.see("Naberius is on the Legion Go.")); o.send("q"); o.end(); o.close(); t.pump(1.5); want("real: that window closes, he isn't there any more", "Naberius is" in t.text(), False); t.send("4")
         code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
         want("real: once more, and it says what that one is called now", run("copy", "pc:/Downloads/from the box.bin", ".", here="go"), (0, "from the box.bin is in Legion Go ► Pictures now, as from the box (2).bin.\n"))
         code, out = run("find", "from the b*.bin", here="go"); want("real: found with a star", (code, "go:/Pictures/from the box (2).bin" in out, "the go.bin" in out), (0, True, False))
@@ -1254,7 +1295,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, other_versions, tale, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, other_versions, tale, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

@@ -15,6 +15,9 @@
     legion run                      the service: on the PC it listens, elsewhere it keeps asking the PC what is new
 
     legion look on|off              whether your other devices may look into this one
+    legion sight go|thor|box        shows that device's screen here. "stop" closes it. on|off: whether this one's screen may be seen
+    legion sight claude on|off|?    whether a Claude that looks for a fault may take single pictures of the screens. On: only on the PC
+    legion sight picture go|thor|box [--every 2 --for 20]        such a picture, for a Claude. Prints where it lies
 
     legion                          the window into the other devices, on the PC and the Go. Also: legion thor  ·
                                     look  ·  find <words>  ·  copy <from> <to>  ·  open  ·  log      (legion/look.py)
@@ -1331,7 +1334,7 @@ class Book:
 
     @classmethod
     def told(cls, e):
-        return {**{k: v for k, v in e.items() if k not in ("c", "names")}, "say": sentence(e), "who": cls.WAYS.get(e["by"], "")}
+        return {**{k: v for k, v in e.items() if k not in ("c", "names")}, "say": sentence(e), "who": cls.WAYS.get(e["by"], "Claude" if e["by"] == "claude" else "")}
 
     # the copies on the other devices
     def news(self, after, of, most=1000):
@@ -1367,6 +1370,8 @@ def device(head):
 
 def sentence(e):
     """"Film.mp4, copied from your Go to your Thor"."""
+    if e["by"] == "claude":                     # nothing went anywhere: "Claude looked at the Legion Go's screen"
+        return shows(e["name"])
     many = f" ({count(e['files'], 'file')})" if e["files"] != 1 and not re.match(r"[\d,]+ (file|thing)s\b", e["name"]) else ""
     what = {"done": ", copied", "failed": " didn't make it", "stopped": ", stopped on the way"}.get(e["state"], ", on the way")
     return f"{shows(e['name'])}{many}{what} from {device(e['from'])} to {device(e['to'])}"
@@ -1632,8 +1637,13 @@ class Look:
     def copy(self, what, to, by="terminal", id_=None):
         return self.ask("POST", "/look/copy", {"from": [what] if isinstance(what, str) else list(what), "to": to, "by": by, "id": id_ or secrets.token_hex(8)})["copies"]
 
-    def copies(self, after=0, of="", hold=False):
-        return self.ask("GET", self.to("copies", after=after, of=of, hold=int(hold)), hold=HOLD + 10 if hold else 0)
+    def copies(self, after=0, of="", hold=False, one=False):
+        """one: with who has Naberius, and the tears."""
+        return self.ask("GET", self.to("copies", after=after, of=of, hold=int(hold), one=int(one)), hold=HOLD + 10 if hold else 0)
+
+    def he(self, here, patience=8):
+        """Calls Naberius into this window, or lets him go."""
+        return self.line.ask("POST", "/he", {"at": self.me if here else "", "in": "window"}, patience=patience)
 
     def stop(self, id_):
         return self.ask("POST", f"/look/copy/{id_}/stop", {})
@@ -2505,15 +2515,16 @@ class Desk:
         if q.get("of") != self.box.of or after > self.box.turn:
             after = 0
         end = time.monotonic() + (hold if q.get("hold") == "1" and after else 0)
-        with self.box.news:
-            while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
-                self.box.news.wait(left)
+        one, him = q.get("one") == "1", self.box.one
+        with self.box.news, him.line((who, True), one):
+            while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and not (one and him.due(who, after)) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
+                self.box.news.wait(him.nap(left) if one else left)
             if self.box.keys.get(who) is not key:
                 raise No(401, "signature", "This device isn't linked with the mother box any more.")
             if not after:
                 closed_ = [j["id"] for j in self.jobs.values() if j["state"] not in self.OPEN and not j["part"]][:-30]
                 new = [j for j in new if j["id"] not in closed_]
-            return {"of": self.box.of, "now": self.box.turn, "copies": [self.view(j) for j in new]}
+            return {"of": self.box.of, "now": self.box.turn, "copies": [self.view(j) for j in new], **(him.give(who, after) if one else {})}
 
     def one(self, who, id_, after, hold=20):
         """One copy, as soon as there is something new about it."""
@@ -2532,7 +2543,7 @@ class Desk:
             if not j or (j["own"] or split(j["to"])[0]) != who:
                 raise No(404, "nothing", "That copy isn't known here any more.")
             self.box.carried = time.monotonic()
-            state, what = body.get("state"), {}
+            state, what, before = body.get("state"), {}, j["state"]
             if j["state"] not in self.OPEN and not (j["own"] and j["state"] != "stopped"):          # one more file may come
                 return self.view(j)
             if j["own"]:
@@ -2573,6 +2584,9 @@ class Desk:
                 raise No(400, "state")
             if j["state"] not in self.OPEN:
                 self.speeds.pop(id_, None)
+                row_ = [o for o in self.jobs.values() if o["group"] == j["group"]] if j["group"] else [j]       # many that began together tear the air once, when the last one is over
+                if before != "done" and not j["part"] and any(o["state"] == "done" for o in row_) and not any(o["state"] in self.OPEN for o in row_):
+                    self.box.one.went(split(j["from"])[0], split(j["to"])[0])
                 if j["state"] == "done":
                     self.unstore(j)
             return self.view(j)
@@ -2705,6 +2719,8 @@ class Desk:
         if not e or end not in ("from", "to"):
             raise No(404, "nothing", "That isn't in the list any more.")
         at = e[end + "_at"]
+        if e["by"] == "claude":
+            raise No(410, "gone", "That was only a look. The pictures of it aren't kept.")
         if not at:
             raise No(410, "gone", f"I don't know where it is on {device(e[end])}. An older version of Legion moved it, or it never arrived.")
         try:
@@ -2821,6 +2837,106 @@ class Hooks:
         return self.box.heads()
 
 
+class One:
+    """There is only one Naberius. Who has him now, and the tear in the air when something goes from one device to another: both ends open it at the same moment, by the PC's clock.
+    Only those that know what to do with it (one=1) hear of it. Nothing of it is stored or logged: after a restart nobody has him, and then everybody shows him."""
+    GONE, AHEAD, LATE, PAUSE = 30, 400, 1500, 5     # seconds a device may be out of reach and keep him. ms: how early a tear is told, and how late it's still worth it. Seconds between two on the same way
+
+    def __init__(self, box):
+        self.box, self.lock = box, box.news
+        self.place, self.turn = None, 0             # place: (who, whether it's the window in the terminal). On the Go he can sit on the desktop or in there
+        self.lines, self.last, self.tears, self.torn = collections.Counter(), {}, [], {}
+
+    @staticmethod
+    def knows(who, q):
+        return q.get("one") == "1" or who == "app" and "sight" in q
+
+    @staticmethod
+    def whose(who):
+        return "thor" if who == "app" else who
+
+    def set(self, place):
+        with self.lock:
+            self.box.turn += 1; self.place, self.turn = place, self.box.turn
+            self.lock.notify_all()
+
+    def call(self, who, body):
+        """He's called there, or that device lets him go. The last call counts, and only the one that has him can let go."""
+        at, me = body.get("at"), (who, body.get("in") == "window")
+        if at not in ("", self.whose(who)) or self.whose(who) not in ("go", "box", "thor"):
+            raise No(400, "he")
+        with self.lock:
+            self.left()
+            if at:
+                self.last[me] = time.monotonic()
+                if self.place != me:
+                    self.set(me)
+            elif self.place == me:
+                self.set(None)
+            return self.where(who)
+
+    @contextlib.contextmanager
+    def line(self, me, knows):
+        """As long as one of these is open, its device is there. To be used with the lock held."""
+        if not knows:
+            yield
+            return
+        self.lines[me] += 1
+        try:
+            yield
+        finally:
+            self.lines[me] -= 1; self.last[me] = time.monotonic()
+
+    def left(self):
+        """Seconds until he's nobody's, because the device that has him is gone. None: it's there."""
+        if not self.place or self.lines[self.place] > 0:
+            return None
+        left = self.last.get(self.place, -1e9) + self.GONE - time.monotonic()
+        if left <= 0:
+            self.set(None)
+            return None
+        return left
+
+    def nap(self, seconds):
+        """So long an open line may sleep and not miss that he's free again."""
+        left = self.left()
+        return seconds if left is None else min(seconds, left + .02)
+
+    def due(self, who, after):
+        self.left()
+        return self.turn > after or any(t["turn"] > after for t in self.mine(who))
+
+    def mine(self, who):
+        now = self.box.clock()
+        return [t for t in self.tears if self.whose(who) in (t["from"], t["to"]) and t["at_ms"] > now - self.LATE]
+
+    def where(self, who):
+        self.left()
+        at = self.whose(self.place[0]) if self.place else ""
+        return {"he": at, **({"in": "window"} if at == who == "go" and self.place[1] else {})}
+
+    def give(self, who, after):
+        return {"clock": self.box.clock(), "tears": [{k: t[k] for k in ("id", "from", "to", "at_ms")} for t in self.mine(who) if t["turn"] > after], **self.where(who)}
+
+    def went(self, source, goal):
+        """Something has just gone from here to there. A long row of files is one tear every few seconds, not one each."""
+        source, goal = self.whose(source), self.whose(goal)
+        if source == goal or not {source, goal} <= {"go", "box", "thor"}:
+            return
+        with self.lock:
+            now = time.monotonic()
+            if now - self.torn.get((source, goal), -1e9) < self.PAUSE:
+                return
+            self.torn[source, goal] = now
+            self.box.turn += 1; at = self.box.clock()
+            self.tears = [t for t in self.tears if t["at_ms"] > at - self.LATE] + [{"id": secrets.token_hex(6), "from": source, "to": goal, "at_ms": at + self.AHEAD, "turn": self.box.turn}]
+            self.lock.notify_all()
+
+    def forget(self, off):
+        if self.place and self.place[0] in off:
+            self.set(None)
+
+
 class Box:
     """The one on the PC: takes errands, has them done, keeps files for the devices until they come for them."""
     ASK = 12 * 3600                             # a question waits this long
@@ -2861,7 +2977,8 @@ class Box:
             all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
             return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
         self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
-        self.desk = Desk(self)
+        self.one, self.desk = One(self), Desk(self)
+        self.sights = sight and sight.Sights(self, me_())
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
             if e["state"] in ("working", "asking"):
@@ -2976,7 +3093,10 @@ class Box:
             self.code = {"code": "".join(secrets.choice(LETTERS) for _ in range(8)), "long": "", "until": time.monotonic() + 600, "tries": 5}
             if at := next((a for a in self.ears if linked(a)), None) if self.port == PORT else None:
                 self.code["long"] = packed(at)
-            return {"code": self.code["code"], "long": self.code["long"], "at": [f"{a}:{self.port}" for a in self.ears if self.alone or a != "127.0.0.1"]}
+            what = {"code": self.code["code"], "long": self.code["long"], "at": [f"{a}:{self.port}" for a in self.ears if self.alone or a != "127.0.0.1"]}
+        if self.sights:
+            self.sights.quiet()                 # no Claude looks while a code is to be seen. It's told only after that
+        return what
 
     def join(self, body):
         head, code, once = body.get("head"), re.sub(r"[^A-Z]", "", str(body.get("code", "")).upper()), str(body.get("once", ""))
@@ -3011,13 +3131,17 @@ class Box:
             self.keys = keys
             for h in off:
                 self.info.pop(h, None); self.last.pop(h, None); self.desk.sight.pop(h, None)
+            self.one.forget(off)
             if head == "phone":
                 self.links.clear()
             self.news.notify_all()              # an open question for news ends now
         with self.desk.lock:
             self.desk.lock.notify_all()
+        if self.sights:
+            self.sights.forget(off)
         self.log(f"{' and '.join(off)} unlinked")
-        return {"words": f"Done. {'The Legion app' if head == 'app' else cap(YOUR[head])} isn't part of the Legion any more." + (" Neither is the Legion app on it." if head != "app" and "app" in off else "")}
+        first = self.sights.farewell(off) if self.sights else ""
+        return {"words": first + f"Done. {'The Legion app' if head == 'app' else cap(YOUR[head])} isn't part of the Legion any more." + (" Neither is the Legion app on it." if head != "app" and "app" in off else "")}
 
     def link(self):
         """An address for the phone, good for ten minutes."""
@@ -3028,6 +3152,8 @@ class Box:
             now = time.monotonic()
             self.links = {k: t for k, t in self.links.items() if t > now}
             key = secrets.token_urlsafe(24); self.links[key] = now + 600
+        if self.sights:
+            self.sights.quiet()
         return {"link": f"http://{at}:{self.port}/?k={key}"}
 
     def visit(self, key):
@@ -3325,9 +3451,12 @@ class Box:
         if number("v") not in (None, V):
             raise No(426, "version", "The mother box needs an update. Run Legion's setup on the PC again." if number("v") > V else "Naberius here is older than the one on the mother box. Update this device.")
         end, now, ticket = time.monotonic() + (0 if q.get("quick") else hold), time.time(), object()
-        with self.news:
+        one = self.one.knows(who, q)
+        with self.news, self.one.line((who, False), one):
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k in ("battery", "free") if (v := number(k)) is not None}}
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
+            if self.sights:
+                self.sights.heard(who, q)
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
             most = 5 if who == "phone" else 1       # pages that were closed: the oldest makes room. A device has one line, so an older one is dead
             if len(self.polls[who]) > most:         # for good: a dead one must not be the newest again when this one is answered
@@ -3347,19 +3476,19 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after)
-                    if fresh or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
+                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after) or self.sights and self.sights.due(who)
+                    if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     if gone and gone():         # its Legion was ended, or this line is an old one: soon it counts as off, not after more than a minute
                         lost = 15; raise ConnectionAbortedError
-                    self.news.wait(min(left, 4))
+                    self.news.wait(min(self.one.nap(left) if one else left, 4))
                 last = [e["id"] for e in self.errands.values() if e["state"] not in OPEN][-30:]
                 recent = lambda e: e["state"] in OPEN or e["id"] in last or e["state"] != "stopped" and head in e["to"] + [e["from"]] and head not in e["seen"]
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
-                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live),
-                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {})}
+                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
+                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
             finally:
                 if ticket in self.polls[who]:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic() - lost
@@ -3384,6 +3513,8 @@ class Box:
                     self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head})
                     if f["own"] and set(f["to"]) <= set(f["took"]):
                         gone(f["path"])
+                    if not (f["errand"] and any(o["errand"] == f["errand"] and head in o["to"] and head not in o["took"] and not o["gone"] for o in self.files.values())):
+                        self.one.went(f["from"], head)
             elif e := self.errands.get(id_):
                 if head not in e["seen"] and e["state"] not in OPEN:
                     self.change(e, seen=heads(e["seen"] + [head]))
@@ -3462,6 +3593,8 @@ class Box:
             with self.lock:
                 keep(self.path("files", id_), f)
                 self.files[id_] = f; self.moved(f)
+            if "box" in to:
+                self.one.went(head, "box")
         finally:
             self.landing.discard(id_)
         return {"have": size, "done": True}
@@ -3499,7 +3632,9 @@ class Box:
 
     # new versions (legion/renew.py)
     def free(self):
-        """Whether it can stop for a moment to be renewed: no errand, no copy, nobody reads anything or is just being linked."""
+        """Whether it can stop for a moment to be renewed: no errand, no copy, nobody reads anything, looks at a screen or is just being linked."""
+        if self.sights and self.sights.open():
+            return False
         with self.lock:
             if self.running or any(e["state"] in ("working", "asking") for e in self.errands.values()) or self.code and time.monotonic() < self.code["until"]:
                 return False
@@ -3541,6 +3676,8 @@ class Box:
     def close(self):
         """Ends at once, like a power cut. Work in the middle goes on at the next start."""
         self.bye.set()
+        if self.sights:
+            self.sights.close()
         for run in [r for r in self.running.values() if r]:
             with contextlib.suppress(Exception):
                 run.stop()
@@ -3697,6 +3834,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
             return self.answer(200, box.join(self.body()))
         if not post and part == [""] and "k" in q and not line:
             return self.page(200, "One moment.", box.visit(q["k"]))
+        if box.sights and part[0] == "sight" and not line and box.sights.raw(self, part, q):
+            return None
         if line:
             self.who, self.key, number, claimed = box.signed(self.command, self.path, line)
             self.head, self.proof = "thor" if self.who == "app" else self.who, (self.key, number)
@@ -3725,6 +3864,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
             what = box.desk.request(self.who, post, part, q, data if post and part[1:] == ["give"] else self.body(data), gone=self.hung_up)
             return self.piece(*what) if isinstance(what, tuple) else self.answer(200, what)
+        if box.sights and part[0] == "sight":
+            return self.answer(200, box.sights.request(self.who, post, part, q, self.body(data), self.client_address[0], self.hung_up))
         return self.answer(200, self.route(post, part, q, self.body(data)))
 
     def whole(self, ask):
@@ -3779,6 +3920,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 now = time.time()               # a device whose clock is years ahead
                 box.vessel.join([dict(n, time=min(n["time"], now)) for n in map(note, body.get("notes") if isinstance(body.get("notes"), list) else []) if n])
                 return {"notes": box.vessel.notes()}
+            if part == ["he"]:
+                return box.one.call(self.who, body)
             if part == ["phone"] and head != "phone":
                 return box.link()
             if part == ["unpair"] and (head == "box" or body.get("head") == self.who != "phone"):
@@ -3933,6 +4076,61 @@ def playing():
     return SEEN_GAME[1]
 
 
+def at_home():
+    """Whether the Naberius of the desktop runs here. In Game Mode there is only his emblem."""
+    with contextlib.suppress(OSError):
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                with contextlib.suppress(OSError), open(f"/proc/{d}/cmdline", "rb") as f:
+                    a = f.read(4096).split(b"\0")
+                    if os.path.basename(a[0]) == b"naberius" and b"--game" not in a:
+                        return True
+    return False
+
+
+class Here:
+    """The Go's end of One. one.json tells the Naberius of the desktop (src/legion.cpp) whether he's somewhere else: {"at": "", "go", "thor", "box" or "window", "tears": [{"id", "from", "to", "ms"}]}, ms by this device's clock.
+    It says so only while the PC does, over a line that is alive. In doubt he's here."""
+    def __init__(self, me):
+        self.me, self.at, self.told, self.leaving = me, me.path("one"), None, False
+        self.tell("")
+
+    def tell(self, at, tears=()):
+        if tears or self.told != at:
+            self.told = at
+            with contextlib.suppress(OSError):
+                keep(self.at, {"at": at, "tears": list(tears)}, safe=False)
+
+    def take(self, r):
+        at = "window" if r.get("in") == "window" else r.get("he") if r.get("he") in ("go", "thor", "box") else ""
+        tears = [t for t in r.get("tears") or [] if isinstance(t, dict) and "go" in (t.get("from"), t.get("to"))]
+        if (tears or at == "go") and playing():
+            tears = []
+            self.let_go(at)
+        elif at == "go" and not at_home():
+            self.let_go(at)                     # Game Mode, or he was closed: then the others may have him
+        now = time.time() * 1000
+        self.tell(at, [{"id": str(t.get("id"))[:40], "from": t["from"], "to": t["to"], "ms": round(now + t["at_ms"] - r["clock"])} for t in tears if isinstance(t.get("at_ms"), (int, float)) and isinstance(r.get("clock"), (int, float))])
+
+    def let_go(self, at):
+        if at != "go" or self.leaving:
+            return
+
+        def go():
+            try:
+                self.me.ask("POST", "/he", {"at": ""})
+            except (Away, No):
+                pass
+            finally:
+                self.leaving = False
+        self.leaving = True
+        threading.Thread(target=go, daemon=True).start()
+
+    def lost(self):
+        """No line, so nobody can say that he's somewhere else."""
+        self.tell("")
+
+
 class Head:
     """A device that isn't the PC. Used by the service and by every command; what they share is on disk."""
     GATHER = 15                                 # so long a result waits for its files, to be told in one go
@@ -3949,6 +4147,7 @@ class Head:
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
         self.landed, self.sums, self.shown = {}, {}, True       # shown: what the PC knows about being open to looking
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
+        self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
 
     def path(self, *parts):
@@ -4123,7 +4322,7 @@ class Head:
                 return
             if ready:                           # a command left something to send
                 self.drain(); self.work.set()
-                if self.small() or self.open_to_look() != self.shown:
+                if self.small() or self.open_to_look() != self.shown or self.sight and self.sight.says() != self.saw:
                     raise Away("poked")
             if slept() - before > 3:
                 raise Away("slept")
@@ -4694,6 +4893,7 @@ class Head:
         self.porter = Porter(self.eyes, Look(self, own=True), self.at, lambda id_, what: self.ask("POST", f"/look/copy/{id_}", what), lambda: not self.open_to_look())
         self.porter.brake = lambda: float(self.settings["speed"]) * 1e6 if self.settings.get("speed") else 40e6 if self.head == "go" and playing() else 0
         self.known["online"], self.door = False, self.opened()
+        here = Here(self) if self.head == "go" else None
         tries, waking, spoke, quick = 0, 0, -1e9, collections.deque(maxlen=20)
         try:
             while not self.bye.is_set() and os.path.exists(self.path("settings")):
@@ -4701,10 +4901,14 @@ class Head:
                     self.load()                 # it may have been linked anew
                     self.flush()
                     # After a break the answer comes at once, so everybody knows that the PC is back
-                    self.shown = self.open_to_look()
-                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}", hold=HOLD + 15)
+                    self.shown, self.saw = self.open_to_look(), self.sight.says() if self.sight else ""
+                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}{'&one=1' if here else ''}", hold=HOLD + 15)
+                    if here:
+                        here.take(r)
                     if r.get("look") is True:   # first of all: somebody sits there and waits
                         self.looker.begin()
+                    if self.sight:
+                        self.sight.take(r.get("sights"))
                     if r["of"] != self.known["of"]:             # the PC has started anew
                         self.porter.hurry()
                     self.take(r)
@@ -4724,6 +4928,8 @@ class Head:
                         self.looker.cut(); self.idle.clear()
                     if why in ("poked", "slept"):
                         continue
+                    if here:
+                        here.lost()
                     if not os.path.exists(self.path("settings")):
                         break
                     if tries or why in ("unlinked", "version"):                 # once is only a hiccup
@@ -4748,6 +4954,10 @@ class Head:
                     spoke = time.monotonic(); self.retell()
         finally:
             self.bye.set(); self.work.set(); self.looker.cut(); self.porter.close()
+            if here:
+                here.lost()
+            if self.sight:
+                self.sight.close()
             if self.door:
                 self.door.close()
             porter.join(5)
@@ -4777,6 +4987,29 @@ def beside(name):
         return None
     made = importlib.util.spec_from_file_location(f"legion_{name}", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
     return part
+
+
+def me_():
+    """All of this file, for the parts that lie beside it."""
+    return types.SimpleNamespace(**globals())
+
+
+def sight_part():
+    """Seeing screens. An older setup doesn't have the file yet, and a broken one must not take the rest of Legion down with it."""
+    import importlib.util
+    at = os.path.join(HERE, "legion_sight.py")
+    if not os.path.exists(at):
+        return None
+    try:
+        made = importlib.util.spec_from_file_location("legion_sight", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+        part.Sights, part.Shown, part.command
+        return part
+    except Exception as e:
+        logging.getLogger("legion").warning("seeing screens doesn't work: %s: %s", type(e).__name__, e)
+        return None
+
+
+sight = sight_part()
 
 
 def complain(words):
@@ -5017,6 +5250,8 @@ def do_send(me, what, words):
         at, errand, here = together(me)
         here = here if not path or at >= os.path.getmtime(path) else {}
         path = next(iter(here.values()), path)
+    if path and sight and sight.kept(me.at, path):
+        print("That's a picture a Claude took to look for a fault. It stays on this device."); return 1
     if path and me.head == "box" and (why := closed(brain(), path, me.downloads)):
         print(why); return 1
     if not path:
@@ -5282,6 +5517,8 @@ def main(args):
         return do_look(at, me, words == "on")
     if what == "update":
         return do_update(at, me, words)
+    if what == "sight" and sight:
+        return sight.command(me_(), at, me, words)
     if what in ("", "look", "copy", "log", "ledger", "find", "open") or re.fullmatch(r"(?i)(go|thor|pc|box)(:.*)?", what):
         Look(me)                                # says no to Claude, before anything else happens
         if not window():
@@ -5314,6 +5551,10 @@ def main(args):
         print(json.dumps({"open": me.going(), "news": items}) if as_json else "\n".join(i["words"] for i in items if not i.get("told"))); return 0
     if what == "told" and words:
         me.tick(words); return 0
+    if what == "he" and head == "go":           # for src/legion.cpp: he's called here, or he has gone to sleep
+        with contextlib.suppress(Away, No):     # then he's here anyway
+            me.ask("POST", "/he", {"at": "go" if words == "here" else ""})
+        return 0
     if what == "last":
         print(me.known["last"] or "Nothing from the mother box yet."); return 0
     print(__doc__.strip(), file=sys.stderr)

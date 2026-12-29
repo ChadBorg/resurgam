@@ -32,7 +32,7 @@ static void drawStump(Pen &pen, const Flyer &f, const QTransform &base, const QT
         pen.quad(qx - .01, qy - .01, .52, .52, hex(!end ? (abs(v) > .85 ? 0x6d6079 : 0x1b171f) : abs(v) < .3 ? 0xf1e8d5 : grain(i, j + 7) > .6 ? 0xb8334a : 0x8c1a2f)); }
     if (loose) { pen.quad(-2.1, 1.5, .9, .7, hex(0xf1e8d5)); pen.quad(-2.4, 1.2, .5, .5, hex(0xc9b99c)); }
     static constexpr quint32 col[6] = {0xf6dcc8, 0xb8334a, 0xe0b5a0, 0x8c1a2f, 0xf6dcc8, 0xb8334a}; static constexpr qreal size[6] = {.34, .5, .32, .55, .34, .42};
-    const qreal k = f.spell == Flyer::Taken ? gate::dog::stretch(f.castT) : 1 - .6 * anatomy::part(1 - f.regrow, .5, .85);
+    const qreal k = f.isDragged() ? gate::dog::stretch(f.castT) : 1 - .6 * anatomy::part(1 - f.regrow, .5, .85);
     for (int i = 0; i < 6; ++i) {
         const QPointF a(-1.7 + .32 * i, 1.0 + .5 * i);
         if (head) { const QPointF b = head->map(QPointF(.1 + .55 * i, 3.5)); if (i % 3 == 1 && k > .62 && f.spell == Flyer::Taken) thread(pen, a, a + QPointF(-.8, .7), a + QPointF(-1.2, 1.5 + .4 * sin(f.time * 9 + i)), size[i], hex(col[i])); else thread(pen, a, (a + b) / 2 + QPointF(.2 * sin(f.time * 50 + i), .5 * sin(i * 2.) + .8 * (1 - k)), b, size[i] * (1.25 - .55 * k), hex(col[i])); }
@@ -62,7 +62,7 @@ static void drawChest(Pen &pen, const Flyer &f, const QTransform &base) {
 
 // Where an outer head is while they pull at it, or while it goes for them. In his own blocks.
 static QTransform houndHead(const Flyer &f, int s) {
-    using namespace gate; QTransform t; const qreal dir = s ? 1 : -1, x = 5 + dir * 5, now = f.castT; if (f.spell != Flyer::Taken && f.regrow <= 0) return t;
+    using namespace gate; QTransform t; const qreal dir = s ? 1 : -1, x = 5 + dir * 5, now = f.castT; if (!f.isDragged() && f.regrow <= 0) return t;
     if (f.spell != Flyer::Taken) {                      // hauled back up by its sinews
         if (s) return t; const qreal q = clamp((1 - f.regrow) / .8, 0., 1.), pull = clamp(q * q * (3 - 2 * q) + .07 * sin(q * 5 * M_PI) * (1 - q), 0., 1.);
         t.translate(x + dir * 4.5 * (1 - pull), 1 + 8 * (1 - pull)); t.rotate(dir * 70 * (1 - pull)); t.translate(-x, -1); return t;
@@ -78,7 +78,7 @@ static QTransform houndHead(const Flyer &f, int s) {
 // m: how far he has changed, from the bat without wings (0) to all of him (1).
 // lone: only the head on the left, wherever it is.
 static void drawHound(Pen &pen, const Flyer &f, const QTransform &base, qreal m, const QTransform *lone = nullptr) {
-    const bool fight = f.spell == Flyer::Taken && f.castT > gate::grabAt - .1; const qreal fury = fight ? gate::dog::fury(f.castT) : 0;
+    const bool fight = f.isDragged() && f.castT > gate::grabAt - .1; const qreal fury = fight ? gate::dog::fury(f.castT) : 0;
     using namespace hound; using anatomy::grain; using anatomy::part;
     const qreal roar = f.burst < 1.1 && f.hound ? clamp(1.6 - f.burst * 1.5, 0., 1.) : 0, tide = 14 - 21 * f.pale, build = f.form;
     const bool whole = m >= 1 && build >= 1;

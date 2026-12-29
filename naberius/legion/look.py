@@ -2430,6 +2430,8 @@ class Sheet:
 FRAME = 1 / 30                                  # between two pictures, while a bar grows or the bat flies
 CANDLE, CALM = 1 / 12, 150                      # the flames on the small first page, and how long after the last key they still burn and he still reads
 BUSY = ("waiting", "going")
+# There is only one of him for all devices
+THERE = {"go": "on the Legion Go", "thor": "on the Thor", "box": "on the mother box", "desktop": "on your desktop"}
 READ = 2 << 20                                  # so much of a text is shown
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
@@ -2461,6 +2463,7 @@ class Work:
         self.cell = None                        # how big a letter is, once the terminal has said that it can draw real pictures
         self.dots, self.fine_marks = CELL, {}
         self.row, self.lines = None, 0            # which line of the list on the first page is chosen
+        self.absent, self.mine, self.calling = "", False, False       # where he is when he isn't here; whether the others know that this window has him
         self.bar = "0;0" if os.environ.get("WT_SESSION") else None
         self.clip, self.taking = Clip() if WINDOWS else None, None
         self.panes[1].at = here or f"{self.me}:/"
@@ -2551,19 +2554,63 @@ class Work:
         after, of = 0, ""
         while not self.bye.is_set():
             try:
-                got = self.look.copies(after=after, of=of, hold=bool(of))
+                got = self.look.copies(after=after, of=of, hold=bool(of), one=True)
                 if of and got["of"] != of:
                     after, of = 0, ""
                     continue
                 fresh, after, of = not of, got["now"], got["of"]
-                self.done.put((lambda jobs, _, fresh=fresh: self.moved(jobs, fresh), (got["copies"], None)))
+                self.done.put((lambda jobs, _, fresh=fresh: (self.letter(jobs), self.moved(jobs, fresh)), (got["copies"], None)))
+                self.done.put((lambda one, _: self.whereabouts(one), ({k: got[k] for k in ("he", "in") if k in got}, None)))
                 self.term.wake()
             except Exception:                   # this line is always open, so it notices first that the mother box is gone
+                if self.absent:                 # nobody there who could say that he's somewhere else
+                    self.done.put((lambda *_: self.turn_up(""), (None, None)))
+                    self.term.wake()
                 if of and not self.away:
                     self.done.put((lambda *_: self.ask_devices(), (None, None)))
                     self.term.wake()
                 if self.bye.wait(2):
                     return
+
+    # ---- there is only one Naberius
+    def whereabouts(self, one):
+        """What the mother box says about him: who has him. An older one says nothing, and then he's here."""
+        at = one.get("he") or ""
+        if self.calling:                        # he's here already, and it may not have heard it yet
+            return
+        if at == self.me and (self.me == "box" or one.get("in") == "window"):
+            self.mine, at = True, ""
+        elif self.mine and "he" in one and not at:      # the line was gone for a while, or the mother box has started anew: he's still here
+            return self.call_him()
+        else:
+            self.mine = False
+        self.turn_up("desktop" if at == self.me else at if at in THERE else "")
+
+    def turn_up(self, at):
+        """He's here (""), or there: then the first page is the one without a throne, never him in two places."""
+        self.absent = at
+
+    def call_him(self):
+        """He's here at once, nobody waits for the others to hear it."""
+        self.calling = True
+        self.turn_up("")
+
+        def then(got, bad):
+            self.calling = False
+            if not bad:                         # an older mother box, or none: then he's here anyway
+                self.whereabouts(got)
+        self.go(lambda: self.look.he(True), then)
+
+    def letter(self, jobs):
+        """Somebody begins a copy here: there's a letter to burn, and that's his work."""
+        if self.absent and not self.first and any(j["id"] not in self.jobs and j.get("state") in BUSY and j.get("asked") == self.me and j.get("by") == "terminal" for j in jobs):
+            self.call_him()
+
+    def let_go(self):
+        """The window closes, so the others may have him."""
+        if self.mine:
+            with contextlib.suppress(Exception):
+                self.look.he(False, patience=1)
 
     def moved(self, jobs, all_=False):
         fresh, self.first = not self.first, False
@@ -2831,6 +2878,7 @@ class Work:
                 if left_:
                     self.say(f"{bad.words} {count(left_, 'more file')} didn't begin either.", RED, 12)
                 return
+            self.letter(got)
             for j in got:
                 self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
         self.go(lambda: self.look.copy(some, to, by="terminal"), then)
@@ -2863,6 +2911,7 @@ class Work:
             if bad:
                 return self.oops(bad)
             self.taking = {"ids": {j["id"] for j in got}, "then": there}
+            self.letter(got)
             for j in got:
                 self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
             self.taken()
@@ -2897,6 +2946,7 @@ class Work:
             def then(got, bad):
                 if bad:
                     return self.oops(bad)
+                self.letter(got)
                 for j in got:
                     self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
                 self.say(f"Copying {what} to {where}.", SKIN)
@@ -3378,6 +3428,8 @@ class App(Work):
             return s.put(1, y, cut(f"Fetching {squeeze(o['name'], 40)}{part} to open it here. Esc stops.", s.w - 2), COLD)
         if self.note and time.monotonic() < self.note_until:
             return s.put(1, y, cut(self.note, s.w - 2), self.note_ink)
+        if self.view == "home" and self.absent and not self.has_throne() and not self.away:
+            return s.put(1, y, cut(f"Naberius is {THERE[self.absent]}. N calls him here.", s.w - 2), SKIN)
         if self.view == "files" and (i := self.panes[self.active].item()):
             p = self.panes[self.active]
             if marked := [i for i in p.items if p.place(i) in p.marks] if p.marks else []:
@@ -3432,6 +3484,8 @@ class App(Work):
             keys = keys[:2] + (("J", "copies", "j"),) + keys[2:]
         elif self.view == "home" and any(e["state"] == "asking" for e in self.errands):
             keys = (("A", "answer", "a"),) + keys
+        elif self.view == "home" and self.absent:
+            keys = (("N", "call him", "n"),) + keys
         elif self.view == "look" and self.peek["kind"] != "text":
             keys = keys[:1] + keys[2:]
         need = [long(k) + long(t) + 4 for k, t, _ in keys]
@@ -3448,7 +3502,7 @@ class App(Work):
 
     # ---- the devices, and he in his cave
     def has_throne(self):
-        return bool(self.cave and self.screen.w >= 96 and self.screen.h >= 27 and self.screen.colours and not self.screen.plain)
+        return bool(self.cave and not self.absent and self.screen.w >= 96 and self.screen.h >= 27 and self.screen.colours and not self.screen.plain)
 
     def sleepy(self):
         return bool(self.away) or time.monotonic() - self.touched > CALM
@@ -3557,9 +3611,10 @@ class App(Work):
             return [(line, RED, "enter") for line in folded(self.gone_words("Enter"), w)[:3]]
         if ask := next((e for e in self.errands if e["state"] == "asking" and e.get("question")), None):
             return [("The mother box asks. A answers.", RED, "a")] + [(line, BONE, "a") for line in folded(safe(str(ask["question"].get("what", ""))), w)[:3]]
+        absent = [(cut(f"Naberius is {THERE[self.absent]}. N calls him here.", w), SKIN, "n")] if self.absent else []
         if at := [e for e in self.errands if e["state"] == "working"]:
-            return [(cut(f"The mother box is at it: \"{safe(str(at[0].get('words', '')))}\"", w), SKIN, "")]
-        return []
+            return [(cut(f"The mother box is at it: \"{safe(str(at[0].get('words', '')))}\"", w), SKIN, "")] + absent
+        return absent
 
     def gone_words(self, key):
         """Why there is nothing to see, and what helps."""
@@ -3600,7 +3655,8 @@ class App(Work):
             wide_ = 28 + 12 + 2 + 34
             x = (w - wide_) // 2
             s.dots(x + 42, y + 3, name)
-            s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
+            if talk or not self.absent:
+                s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
             self.spot(x, y, 28, 8, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 27, y, echo((time.monotonic() * .9) % 1))
@@ -3608,7 +3664,8 @@ class App(Work):
         else:
             x = (w - 15 - 12 - 34) // 2
             s.dots(x + 27, y, name)
-            s.dots(x, y, tiny(int(beat) if self.lively() else 1, talk))
+            if talk or not self.absent:
+                s.dots(x, y, tiny(int(beat) if self.lively() else 1, talk))
             self.spot(x, y, 15, 4, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 11, y - 1 if y > top else y, echo((time.monotonic() * .9) % 1, 2))
@@ -4377,6 +4434,8 @@ class App(Work):
         getattr(self, "keys_" + self.view)(k)
 
     def keys_home(self, k):
+        if k == "n":
+            return self.call_him() if self.absent else None
         if self.has_throne():                   # here all of it stands in one column: the devices, the list, its lines
             if self.row is not None:
                 if k in ("up", "down"):
@@ -4725,6 +4784,7 @@ class App(Work):
     def run(self):
         threading.Thread(target=self.follow, daemon=True).start()
         self.ask_devices()
+        self.call_him()                         # like opening the app on the Thor
         self.go(Cave, self.has_cave)
         self.term.write(ASK)
         fresh, beat, begun = True, Beat(self.term), time.monotonic()
@@ -4798,6 +4858,7 @@ class App(Work):
                     beat.numbers(path, f"{self.screen.w}x{self.screen.h}, " + ("in blocks" if not self.cell else f"real pictures, a letter {self.cell[0]}x{self.cell[1]}, " + ("dots as high as they should be" if self.tall else "dots as wide as high") + (", only what has changed" if self.over_it else ", whole pieces")))
             with contextlib.suppress(OSError):
                 self.taskbar("0;0")
+            self.let_go()
             for p in self.panes:
                 p.halt.set()
             if self.peek:
@@ -4825,7 +4886,7 @@ HELP = (
     ("/", "searches: this folder while you type, all below with Enter"),
     ("F", "finds on every device: a name, or \"videos from yesterday\". G goes there"),
     ("S", "sorts: name, newest, biggest, kind"),
-    ("N", "makes a folder"),
+    ("N", "makes a folder. On the first page: calls Naberius here"),
     ("A", "on the first page: answers what the mother box asks"),
     ("R", "looks again"),
     ("Q", "leaves. Copies go on by themselves"),

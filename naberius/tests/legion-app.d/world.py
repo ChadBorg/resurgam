@@ -32,7 +32,7 @@ class Dev:
 
     def env(self):
         keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
-        return {**keep, "LANG": "C.UTF-8", "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
@@ -137,6 +137,11 @@ class World:
         shutil.rmtree(TOP, ignore_errors=True); os.makedirs(TOP)
         with open(TOP + "/brain.py", "w") as f:
             f.write(BRAIN)
+        with open(TOP + "/eye", "w") as f:                          # the pretend screen of SIGHT's tests
+            f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py' eye\n")
+        with open(TOP + "/window", "w") as f:
+            f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.abspath(__file__))}/glass.py' '{TOP}' '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py'\n")
+        os.chmod(TOP + "/eye", 0o700); os.chmod(TOP + "/window", 0o700)
         self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor")
         self.port = port()
         self.box.do("setup", "box", "--folder", self.box.home + "/Documents/Legion"); self.box.set(port=self.port); self.box.on()
@@ -206,6 +211,43 @@ class World:
         got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2}
         self.line.through = self.line.calls = 0
         return got
+
+    def pressed(self, o):
+        return open(TOP + "/pressed").read() if os.path.exists(TOP + "/pressed") else ""
+
+    def _eyes(self):
+        return [int(p) for p in os.listdir("/proc") if p.isdigit() and (c := self._line(p)) and c[-1] == b"eye" and c[-2].endswith(b"sight_rig.py")]
+
+    def _line(self, p):
+        with contextlib.suppress(OSError):
+            with open(f"/proc/{p}/cmdline", "rb") as f:
+                return f.read().rstrip(b"\0").split(b"\0")
+
+    def eyes(self, o):
+        return len(self._eyes())
+
+    def look(self, o):
+        """The Go looks at the Thor."""
+        for n in ("glass", "do"):
+            with contextlib.suppress(OSError):
+                os.unlink(f"{TOP}/{n}")
+        self.looks = subprocess.Popen(self.go.line("sight", "thor"), env=self.go.env(), cwd=self.go.home, stdin=subprocess.DEVNULL, stdout=open(TOP + "/looks", "w"), stderr=subprocess.STDOUT)
+
+    def glass(self, o):
+        if "tell" in o:
+            with open(TOP + "/do", "a") as f:
+                f.write(json.dumps(o["tell"]) + "\n")
+        return {**(json.load(open(TOP + "/glass")) if os.path.exists(TOP + "/glass") else {}), "printed": open(TOP + "/looks").read(), "runs": self.looks.poll() is None}
+
+    def blind(self, o):
+        """The Go's window dies."""
+        for p in os.listdir("/proc"):
+            if p.isdigit() and (c := self._line(p)) and any(a.endswith(b"/glass.py") for a in c):
+                os.kill(int(p), signal.SIGKILL)
+
+    def blink(self, o):
+        for p in self._eyes():
+            os.kill(p, signal.SIGKILL)
 
     def path(self, at):
         head, _, rest = at.partition(":"); d = getattr(self, head)

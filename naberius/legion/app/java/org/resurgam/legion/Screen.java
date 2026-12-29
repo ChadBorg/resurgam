@@ -62,12 +62,17 @@ abstract class Screen extends Activity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        return droid.pad.motion(e) || super.dispatchGenericMotionEvent(e);
+        return droid.pad.motion(e, sheet) || super.dispatchGenericMotionEvent(e);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         droid.result(request, result == RESULT_OK ? data : null);
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] what, int[] how) {
+        super.onRequestPermissionsResult(request, what, how);
+        droid.answered(request);
     }
 
     /** The display it is on: "default" means this window's own here. */

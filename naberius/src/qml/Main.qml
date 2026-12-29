@@ -72,7 +72,7 @@ Window {
         id: bat
         cell: win.cell
         onLanded: { win.lapping = false; if (win.going) win.leave(); }
-        onSwallowed: if (host.gateTest) quitter.start(); else if (win.away) { win.visible = false; bat.place(win.perchX, win.perchY, true); bat.mood = "calm"; }
+        onSwallowed: if (host.gateHow.endsWith("slip")) slip(true); else if (host.gateTest) quitter.start(); else if (win.away) { win.visible = false; bat.place(win.perchX, win.perchY, true); bat.mood = "calm"; if (win.lent) back.restart(); }
         onResolved: win.reveal()
         onFaded: win.reveal()
         onTurned: { win.settle(); if (!win.talking) nap.restart(); }
@@ -123,8 +123,8 @@ Window {
         const wasAway = away || !win.visible;
         nap.stop(); fade.stop(); going = brief = visiting = false;
         if (wasAway) comeBack();
-        else if (bat.perched && !talking) { bat.mood = "awake"; hop(); }
-        calm.restart();
+        else if (bat.perched && !talking && !bat.taken) { bat.mood = "awake"; hop(); }
+        claim(true); calm.restart();
         bubble.mode = "talk"; bubble.you = ""; bubble.says = ""; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = bubble.file = ""; bubble.plainly = false; bubble.clearField();
         bubble.visible = true; bubble.open = true; talking = true; bubble.focusField();
         if (typed) return;
@@ -136,7 +136,7 @@ Window {
         if (host.demo || host.recording) return;
         if (talking || bat.casting) { call(); return; }
         if (!quick.on && visible && !away && !bat.taken) { inside = true; nap.stop(); lapping = false; visible = false; }
-        quick.summon();
+        quick.summon(); claim(true);
     }
     function outAgain() {
         if (!inside) return;
@@ -159,14 +159,44 @@ Window {
         bubble.visible = true; bubble.open = true; talking = true;
     }
     function comeBack() {
-        away = sent = false;
+        const through = lent; away = sent = lent = false;
         if (bat.taken && bat.breakFree()) { shade = 1; touchable(); bat.mood = "awake"; return; }       // just in time
+        if (through) { comeOut(); return; }
         if (bat.hound) { bat.place(perchX, perchY, true); follow(); win.visible = true; touchable(); bat.mood = "awake"; fadeBack.restart(); return; }
         shade = 1; enter(); follow(); win.visible = true; touchable(); bat.mood = "awake"; bat.go([{ x: perchX - 14 * cell, y: perchY - 30 * cell }, perch], true);
     }
     // Nobody has needed him for a while, or you sent him away: a door opens behind him and he is dragged through it.
     property bool going: false                  // he sits down first
-    function leave() { if (!bat.perched && !bat.hound) { going = true; return; } going = false; away = true; nap.stop(); bat.beTaken(); }
+    function leave() { if (!bat.perched && !bat.hound) { going = true; return; } going = false; away = true; nap.stop(); bat.beTaken(); claim(false); }
+    // There is only one of him for all devices. While the mother box says that he's on another one, he isn't here: he goes through a door by himself, and comes out of one when he's needed here.
+    // In doubt he's here, and while a game runs nothing of this is to be seen.
+    property bool lent: false                   // that's why he's away
+    function claim(here) { if (!host.demo && !host.recording) legion.claim(here); }
+    function free() { return !talking && !peeking && !inside && !going && !lapping && !quick.on && !pages.active && later === "" && !brain.busy && !voice.listening && !bat.casting && !bat.turning && !bat.taken && !legion.playing(); }
+    function comeOut() { away = false; shade = 1; bat.place(perchX, perchY, true); bat.slip(true); follow(); win.visible = true; touchable(); bat.mood = "awake"; calm.restart(); nap.restart(); bye.restart(); }
+    function goOver() { nap.stop(); away = lent = true; bat.mood = "calm"; bat.slip(false); }
+    function whereabouts() {
+        if (host.demo || host.recording) return;
+        if (legion.elsewhere === "") { if (lent && free()) { lent = false; comeOut(); } }
+        else if (visible && !away && !stay.running && (bat.perched || bat.hound) && free()) goOver();
+    }
+    Timer { interval: 5000; repeat: true; running: legion.elsewhere === "" ? win.lent : win.visible && !win.away; onTriggered: win.whereabouts() }
+    Timer { id: back; interval: 900; onTriggered: win.whereabouts() }
+    // Something goes from one device to another, and the air tears open on both at the same moment. Here he takes it through his door, or comes out of it with what has arrived.
+    function carry(from, to) {
+        if (sent || !free()) return;
+        if (from === "go" && visible && !away && (bat.perched || bat.hound)) goOver();
+        else if (to === "go" && away) { stay.restart(); lent = false; comeOut(); bringer = from; brings.restart(); }
+    }
+    property string bringer: ""
+    Timer { id: rip; property string from; property string to; onTriggered: win.carry(from, to) }
+    Timer { id: stay; interval: 7000; onTriggered: win.whereabouts() }
+    Timer { id: brings; interval: 2800; onTriggered: if (!win.talking && !win.away && !legion.waits) { win.tell("Something came from " + (win.bringer === "box" ? "the mother box." : "your Thor.")); win.brief = true; fade.restart(); } }
+    Connections {
+        target: legion; enabled: !host.demo && !host.recording
+        function onMoved() { win.whereabouts(); }
+        function onTear(from, to, wait) { rip.from = from; rip.to = to; rip.interval = Math.max(1, wait); rip.restart(); }
+    }
     function openMenu() { nap.stop(); voice.cancel(); bubble.mode = "menu"; bubble.visible = true; bubble.open = true; talking = true; if (bat.mood === "asleep") bat.mood = "calm"; fade.restart(); }
     property string later: ""                   // something to tell once the bubble is free
     property bool visiting: false               // you sent him away, and he only came to tell you something
@@ -176,7 +206,7 @@ Window {
         if (talking || bat.casting) { later = text; return; }
         later = ""; if (sent) visiting = true;
         bubble.mode = "talk"; bubble.you = ""; bubble.says = text; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = bubble.file = ""; bubble.plainly = false;
-        bubble.visible = true; bubble.open = true; talking = true; if (away) comeBack(); else { bat.mood = "awake"; hop(); } calm.restart(); bat.speak(2); fade.restart();
+        bubble.visible = true; bubble.open = true; talking = true; if (away) comeBack(); else { bat.mood = "awake"; if (!bat.taken) hop(); } calm.restart(); bat.speak(2); fade.restart();
     }
     // What the mother box found, and what it asks. Only when nothing else is going on, and only his emblem while he is away or a game is open.
     function news() {
@@ -234,7 +264,7 @@ Window {
         bubble.you = text; bubble.says = ""; bubble.shot = bubble.code = ""; bubble.status = "Thinking"; bat.mood = "working"; think.restart();
         brain.ask(text);
     }
-    function shut() { if (brain.busy || bat.casting) return; bat.darken(); voice.cancel(); fade.stop(); bubble.open = false; talking = false; gone.restart(); settle(); nap.restart(); if (visiting) { visiting = false; sent = true; leave(); } }
+    function shut() { if (brain.busy || bat.casting) return; bat.darken(); voice.cancel(); fade.stop(); bubble.open = false; talking = brief = false; gone.restart(); settle(); nap.restart(); if (visiting) { visiting = false; sent = true; leave(); } }
 
     Timer { id: calm; interval: 1100; onTriggered: if (bat.mood === "awake" || bat.mood === "happy") bat.mood = "calm" }
     Timer { id: think; interval: 2500; onTriggered: if (brain.busy && !bubble.ask && !bat.casting) win.hover() }      // a longer job: it takes off and flutters while it works
@@ -325,7 +355,7 @@ Window {
         target: button
         enabled: !host.demo && !host.recording && !quick.on
         function onBegan() {
-            if (win.away && bat.taken && bat.breakFree()) { win.away = win.sent = false; bye.restart(); return; }       // just in time
+            if (win.away && bat.taken && bat.breakFree()) { win.away = win.sent = win.lent = false; bye.restart(); return; }       // just in time
             if (win.away) {                     // he grows from bones where he always sits
                 win.away = false; win.peeking = true; bat.place(win.perchX, win.perchY, true); bat.mood = "calm"; bat.grow(button.seconds - .5); win.follow(); win.visible = true; win.touchable(); return;
             }
@@ -336,7 +366,7 @@ Window {
             if (win.peeking) { win.peeking = false; win.away = true; win.visible = false; bat.beHound(bat.hound); return; }
             bat.mendUp(); if (!win.talking) nap.restart();
         }
-        function onHeld() { win.peeking = win.sent = false; bat.whole(); win.call(); }
+        function onHeld() { win.peeking = win.sent = win.lent = false; bat.whole(); win.call(); }
     }
 
     // Which shape he has follows the Go's arms.
@@ -369,6 +399,7 @@ Window {
             return;
         }
         if (host.gateTest) {
+            if (host.gateHow.endsWith("slip")) { if (scene === 0 && clock > .4) { scene = 1; if (host.gateHow === "houndslip") bat.beHound(true); bat.slip(false); } if (clock > 7.6) quitter.start(); return; }
             if (scene === 0 && clock > .4) { scene = 1; if (host.gateHow.startsWith("hound")) bat.beHound(true); win.leave(); }
             if (scene === 1 && clock > .4 + parseFloat(host.gateHow.replace("hound", ""))) { scene = 2; win.comeBack(); }
             if (clock > 17) quitter.start();

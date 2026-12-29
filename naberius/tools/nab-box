@@ -5,8 +5,9 @@
     nab-box play G   the same, but straight into the game G
     nab-box games    the games it offers, one per line
     nab-box go       the same, started the right way: through Steam in Game Mode. "go told": you know already that the PC sleeps
+    nab-box go thor  shows the Thor's screen instead, through Legion. In Game Mode the same tile does it, because Steam has to start it
     nab-box leave    closes it here. The PC keeps running
-    nab-box status   here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
+    nab-box status   thor (its screen is here), here, open (only Moonlight's window), waking (one of these is waiting for the PC), ready,
                      away (reachable, but you are not at home), asleep, far (not at home and not reachable) or unpaired
 
 Away from home the PC is reached through Tailscale, a private link between your own devices.
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("NABERIUS_MOONLIGHT", f"{HOME}/.var/app/com.moonlight_stream.Moonlight/config/Moonlight Game Streaming Project/Moonlight.conf")
@@ -34,6 +36,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-box")      # held by the one that waits for the PC or shows it
 WAIT = int(os.environ.get("NABERIUS_BOX_WAIT", "100"))      # seconds for the PC to wake up
 TAILSCALE = os.environ.get("NABERIUS_TAILSCALE", "tailscale")
+SILENT = 9              # so many seconds without a word from Moonlight while something is open on the PC: it asks something
 LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # about 7 GB an hour; at home your own settings count
 PLAIN = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "0": 0, '"': 34, "\\": 92}
 
@@ -150,25 +153,26 @@ def here():
     return "here" if "stream" in jobs else "open" if set(jobs) - {"list", "pair", "quit"} else None
 
 
-def alone():
-    """The note that this one waits for the PC or shows it, or nothing if another one does. It counts as long as it is open."""
+def alone(what=""):
+    """The note that this one waits for the PC or shows it, or nothing if another one does. It counts as long as it is open. what: "thor"."""
     f = open(LOCK, "a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return None
-    f.truncate(0); f.write(str(os.getpid())); f.flush()
+    f.truncate(0); f.write(f"{os.getpid()} {what}"); f.flush()
     return f
 
 
-def waiting():
-    """The number of the one that holds the note, if there is one."""
+def waiting(thor=False):
+    """The number of the one that holds the note, if there is one. thor: only if it shows the Thor."""
     try:
         with open(LOCK) as f:
             try:
                 fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
-                return int(f.read() or 0)
+                who, _, what = f.read().partition(" ")
+                return int(who or 0) if what == "thor" or not thor else None
     except (OSError, ValueError):
         pass
     return None
@@ -183,38 +187,218 @@ def games(box):
     return [g for line in r.stdout.splitlines() if (g := line.strip()) and g not in ("Desktop", "Virtual Display", "Steam Big Picture")] if r.returncode == 0 else None
 
 
+class Curtain:
+    """Our own window over everything there is to wait for: his cave with a tear in it, and words. Without it, he says the words himself."""
+    def __init__(self, words):
+        self.p = None
+        if os.path.exists(at := f"{HERE}/legion-glass") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            try:
+                self.p = subprocess.Popen([at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); self.write(curtain=words)
+            except OSError:
+                pass
+
+    def write(self, **what):
+        try:
+            if self.p and self.p.poll() is None:
+                self.p.stdin.write(json.dumps(what) + "\n"); self.p.stdin.flush()
+                return True
+        except (OSError, ValueError):
+            pass
+        return False
+
+    def say(self, words):
+        return self.write(words=words) or tell(words)
+
+    def ask(self, words, yes, no):
+        """True or False, or None if nobody can be asked here."""
+        try:
+            return json.loads(self.p.stdout.readline() or '{"yes": false}')["yes"] if self.write(ask=words, yes=yes, no=no) else None
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def left(self):
+        """Closed by the one who waits."""
+        return bool(self.p) and self.p.poll() == 3
+
+    def wait(self, seconds):
+        """False: left meanwhile."""
+        end = time.monotonic() + seconds
+        while not self.left() and time.monotonic() < end:
+            time.sleep(.05)
+        return not self.left()
+
+    def over(self, words):
+        """The last words, for as long as it takes to read them."""
+        if self.write(over=words):
+            self.p.wait(12)
+        elif not self.left():
+            tell(words)
+        self.close()
+
+    def close(self):
+        if self.p:
+            try:
+                self.p.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.p.wait(2)
+            except subprocess.TimeoutExpired:
+                self.p.kill(); self.p.wait()
+
+
+WRONG = ((r"Failed to find application", "The mother box doesn't offer {app} any more."), (r"Host returned error: (?P<why>.*?)(?: \(Error \d+\))?$", "The mother box couldn't start {app}: {why}."), (r"has not been paired", "The mother box doesn't know this Go any more. Open Moonlight and connect them again."), (r"Connection terminated", "The line to the mother box broke off."))
+
+
+def busy(at, port):
+    """Whether something is open on the PC already, or None. It tells everybody who asks at Moonlight's door."""
+    try:
+        with urllib.request.urlopen(f"http://{at}:{port}/serverinfo?uniqueid=0123456789ABCDEF", timeout=3) as r:
+            m = re.search(rb"<currentgame>(\d+)</currentgame>", r.read(20000))
+            return int(m[1]) > 0 if m else None
+    except (OSError, ValueError):
+        return None
+
+
+def stream(what, app, curtain, port, shown):
+    """One time Moonlight, without its pages: they are drawn nowhere, only the picture gets a window. So its questions and complaints are
+    read here. How it ended: a number, words, "broken", or "ask" when it wants to know something that only its own pages can ask:
+    whether what is open on the PC may be closed. It says nothing about that, so the PC is asked."""
+    p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    signal.signal(signal.SIGTERM, lambda *_: p.terminate())
+    state, begun = {"asked": False, "there": False, "wrong": "", "patience": 20}, time.monotonic()
+    threading.Thread(target=lambda: state.update(patience={None: 20, True: SILENT, False: 40}[busy(what[0], port)]), daemon=True).start()
+
+    def listen():
+        for line in p.stdout:
+            sys.stderr.write(line)
+            if "Launch response" in line or "Resume response" in line:
+                state["asked"] = True
+            elif "Received first video packet" in line:
+                state["there"] = True
+            elif (m := re.search(r"Qt Critical: (.*)", line)) and not state["wrong"]:
+                state["wrong"] = next((words.format(app=app if app != "Desktop" else "its desktop", **{"why": "", **w.groupdict()}) for look, words in WRONG if (w := re.search(look, m[1].strip()))), "The mother box's picture didn't come. " + m[1].strip())
+    t = threading.Thread(target=listen, daemon=True); t.start(); closed, since = False, 0
+    end = None
+    while p.poll() is None and end is None:
+        time.sleep(.05); waited = time.monotonic() - begun
+        if state["there"] and not closed:
+            closed, since = True, time.monotonic(); threading.Timer(.4, curtain.close).start()           # the picture's own window lies over it by now
+        if state["wrong"]:
+            end = "broken" if state["there"] else state["wrong"]
+        elif not state["there"] and curtain.left():
+            end = 0
+        elif shown and shown.poll() == 4:
+            end = shown.stdout.read().strip() or "The mother box closed its screen."
+        elif not state["there"] and (waited > state["patience"] and not state["asked"] or waited > 40):
+            end = "ask"
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    if end is None:
+        t.join(1)
+        return state["wrong"] if state["wrong"] and not state["there"] else p.returncode
+    time.sleep(max(0, .7 - (time.monotonic() - since)) if closed else 0)        # hung up on sooner, the PC's side answers nobody for 10 s
+    p.terminate()
+    try:
+        p.wait(4)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["pkill", "-KILL", "-x", "moonlight"]); p.kill(); p.wait()
+    return end
+
+
+def sign():
+    """Legion shows a small sign on the PC for as long as somebody sees its screen, and hears when the PC ends it (4). Nothing waits for that."""
+    at = f"{HERE}/legion.py"
+    try:
+        return subprocess.Popen([sys.executable, "-I", at, "sight", "sign"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) if os.path.exists(at) else None
+    except OSError:
+        return None
+
+
 def show(app="Desktop"):
     box = pc()
     if not box:
         tell("The mother box isn't connected to this Go yet. Open Moonlight and add your PC first.")
         return 1
     if not (note := alone()):
-        tell("You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
+        tell("You are on your Thor. Leave it first, then try again." if waiting(thor=True) else "You are on the mother box already. Leave it first, then try again." if here() else "I'm still waking the mother box up. One moment.")
         return 0
-    begun = time.monotonic(); end, told = begun + WAIT, 0
+    curtain, shown = Curtain("The way to the mother box opens."), None
     try:
-        told = int(time.time() - os.stat(LOCK + "-told").st_mtime < 20)
-    except OSError:
-        pass
-    while not (place := find(box))[0]:
-        if not home(box):
-            tell("I can't reach the mother box from here. It is off, asleep, or not signed in to Tailscale.")
+        for again in range(3):
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            begun = time.monotonic(); end, told = begun + WAIT, 0
+            try:
+                told = int(time.time() - os.stat(LOCK + "-told").st_mtime < 20)
+            except OSError:
+                pass
+            while not (place := find(box))[0]:
+                if curtain.left():
+                    return 0
+                if not home(box):
+                    curtain.over("I can't reach the mother box from here. It is off, asleep, or not signed in to Tailscale.")
+                    return 1
+                if time.monotonic() > end:
+                    curtain.over("The mother box didn't wake up. Turn the PC on, or allow waking it over the network.")
+                    return 1
+                if told < 2 and time.monotonic() >= begun + told * WAIT / 2:            # there is nothing to look at until the PC is there
+                    curtain.say(("The mother box is asleep. I'm waking it up. That can take a minute.", "The mother box is still waking up.")[told]); told += 1
+                wake(box)
+                if not curtain.wait(3):
+                    return 0
+            begun, what = time.monotonic(), [box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT]
+            shown = shown or sign(); code = stream(what, app, curtain, box["port"], shown)
+            if code == "ask" and busy(what[0], box["port"]) and (yes := curtain.ask("Something else is open on the mother box. Close it there? What isn't saved is lost.", "Close it", "Leave it")) is not None:
+                if not yes:
+                    return 0
+                curtain.say("Closing it there.")
+                try:
+                    subprocess.run(["flatpak", "run", "--command=moonlight", APP, "quit", what[0]], stdin=subprocess.DEVNULL, capture_output=True, timeout=25, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+                except subprocess.TimeoutExpired:
+                    subprocess.run(["pkill", "-KILL", "-x", "moonlight"])
+                curtain.say("The way to the mother box opens."); code = stream(what, app, curtain, box["port"], shown)
+            if code == "ask":           # its own pages, as it always was
+                curtain.close(); p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what])
+                signal.signal(signal.SIGTERM, lambda *_: p.terminate())
+                while (code := p.poll()) is None:
+                    time.sleep(.2)
+                    if shown and shown.poll() == 4:
+                        p.terminate()
+            if code != "broken" or again == 2:
+                break
+            curtain = Curtain("The line broke. Trying once more.")
+        if isinstance(code, str):
+            curtain.over("The line to the mother box broke off." if code == "broken" else code)
             return 1
-        if time.monotonic() > end:
-            tell("The mother box didn't wake up. Turn the PC on, or allow waking it over the network.")
-            return 1
-        if told < 2 and time.monotonic() >= begun + told * WAIT / 2:            # there is nothing to look at until the PC is there
-            tell(("The mother box is asleep. I'm waking it up. That can take a minute.", "The mother box is still waking up.")[told]); told += 1
-        wake(box)
-        time.sleep(3)
-    begun = time.monotonic()
-    p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *([box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT])])
-    signal.signal(signal.SIGTERM, lambda *_: p.terminate())
-    code = p.wait()
-    if 0 < code < 128 and time.monotonic() - begun < 5:          # it says itself what went wrong on the way, but not when it can't even start
-        gone = subprocess.run(["flatpak", "info", APP], capture_output=True).returncode
-        tell("Moonlight isn't installed any more, and it shows the mother box. Get it back from Bazaar, then ask me again." if gone else "Moonlight couldn't start. Ask me on the desktop to look into it.")
+        if 0 < code < 128 and time.monotonic() - begun < 5:          # it says itself what went wrong on the way, but not when it can't even start
+            gone = subprocess.run(["flatpak", "info", APP], capture_output=True).returncode
+            curtain.over("Moonlight isn't installed any more, and it shows the mother box. Get it back from Bazaar, then ask me again." if gone else "Moonlight couldn't start. Ask me on the desktop to look into it.")
+        return code
+    finally:
+        curtain.close()
+        if shown:
+            shown.stdin.close()
+
+
+def thor():
+    """The Thor's screen, through Legion's own window. It says itself what goes wrong, but not when it can't even open: then he does."""
+    if not (note := alone("thor")):
+        tell("You are on another device already. Leave it first, then try again.")
+        return 1
+    p = subprocess.Popen([sys.executable, "-I", f"{HERE}/legion.py", "sight", "thor"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    signal.signal(signal.SIGTERM, lambda *_: p.send_signal(signal.SIGINT))
+    words = p.stdout.read().strip().rpartition("\n")[2]; code = p.wait()
+    if code not in (0, 3):
+        tell(words or "The Thor's screen didn't open. Ask me on the desktop to look into it.")
     return code
+
+
+def for_thor():
+    """Whether this start through Steam is meant for the Thor. Steam passes nothing on to what it starts, so there is a note, good once."""
+    try:
+        fresh = time.time() - os.stat(LOCK + "-thor").st_mtime < 45; os.unlink(LOCK + "-thor")
+        return fresh
+    except OSError:
+        return False
 
 
 def in_steam():
@@ -226,7 +410,10 @@ def in_steam():
     return None
 
 
-def go(told=False):
+def go(told=False, see=""):
+    if see and (here() or waiting()):
+        tell("You are on another device already. Leave it first, then ask again.")
+        return 1
     if told:                        # Steam passes nothing on to what it starts
         open(LOCK + "-told", "w").close()
     playing = bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"))
@@ -241,9 +428,11 @@ def go(told=False):
         tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
         return 1
     if game:                        # so Steam gives it the screen and the controller
+        if see:
+            open(LOCK + "-thor", "w").close()
         what = ["steam", f"steam://rungameid/{game}"]
     else:
-        what = [f"{HERE}/nab-box"]
+        what = [f"{HERE}/nab-box", *[see] * bool(see)]
     subprocess.Popen(what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -254,6 +443,8 @@ def check():
 
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what == "thor" or what == "" and for_thor():
+        return thor()
     if what == "":
         return show()
     if what == "play" and len(sys.argv) > 2:
@@ -263,13 +454,16 @@ def main():
         print("\n".join(found or []))
         return 0 if found is not None else 1
     if what == "go":
-        return go(sys.argv[2:] == ["told"])
+        return go(sys.argv[2:] == ["told"], "thor" if sys.argv[2:] == ["thor"] else "")
     if what == "leave":
         if not here() and (who := waiting()):
             os.kill(who, signal.SIGTERM)
             return 0
         return subprocess.run(["pkill", "-INT", "-x", "moonlight"]).returncode
     if what == "status":
+        if waiting(thor=True):
+            print("thor")
+            return 0
         box = pc()
         print("unpaired" if not box else state if (state := here()) else "waking" if waiting() else {"home": "ready", "away": "away"}.get(find(box)[0]) or ("asleep" if home(box) else "far"))
         return 0

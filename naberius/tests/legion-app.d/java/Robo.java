@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.view.Display;
 import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.webkit.WebMessage;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -119,6 +120,29 @@ public class Robo {
         @Override public void engineLoad(InputStream in, char[] word) { }
     }
 
+    /** A key that is made in there. */
+    public static final class Makes extends javax.crypto.KeyGeneratorSpi {
+        private String alias;
+
+        @Override protected void engineInit(java.security.spec.AlgorithmParameterSpec spec, java.security.SecureRandom chance) {
+            android.security.keystore.KeyGenParameterSpec s = (android.security.keystore.KeyGenParameterSpec) spec;
+            if (s.getKeySize() != 256 || !String.join(" ", s.getBlockModes()).equals("GCM")) throw new IllegalArgumentException();
+            alias = s.getKeystoreAlias();
+        }
+
+        @Override protected void engineInit(java.security.SecureRandom chance) { }
+
+        @Override protected void engineInit(int size, java.security.SecureRandom chance) { }
+
+        @Override protected javax.crypto.SecretKey engineGenerateKey() {
+            byte[] b = new byte[32];
+            new java.security.SecureRandom().nextBytes(b);
+            javax.crypto.SecretKey k = new javax.crypto.spec.SecretKeySpec(b, "AES");
+            Keys.ALL.put(alias, k);
+            return k;
+        }
+    }
+
     static void want(String what, Object got, Object right) {
         boolean ok = String.valueOf(got).equals(String.valueOf(right));
         System.out.println((ok ? "ok    " : "WRONG ") + what);
@@ -138,6 +162,11 @@ public class Robo {
         if (Security.getProvider("Pretend") == null) Security.addProvider(new Provider("Pretend", "1", "") {
             {
                 put("KeyStore.AndroidKeyStore", Keys.class.getName());
+            }
+        });
+        if (Security.getProvider("AndroidKeyStore") == null) Security.addProvider(new Provider("AndroidKeyStore", "1", "") {
+            {
+                put("KeyGenerator.AES", Makes.class.getName());
             }
         });
         app = (App) RuntimeEnvironment.getApplication();
@@ -649,6 +678,255 @@ public class Robo {
         return heard(p).stream().filter(m -> m.optString("on").equals("shared")).reduce((a, b) -> b).map(m -> m.optJSONObject("with")).orElse(new JSONObject());
     }
 
+    private static android.view.SurfaceHolder glass(android.view.Surface on) {
+        return (android.view.SurfaceHolder) java.lang.reflect.Proxy.newProxyInstance(Robo.class.getClassLoader(), new Class<?>[] {android.view.SurfaceHolder.class}, (p, m, args) -> m.getName().equals("getSurface") ? on : null);
+    }
+
+    private static android.view.MotionEvent finger(int what, float x, float y, int from) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(now, now, what, x, y, 0);
+        e.setSource(from);
+        return e;
+    }
+
+    private boolean pressed(Check.World w, String what) throws InterruptedException {
+        return until(() -> {
+            try {
+                return w.ask("pressed").toString().contains(what);
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        }, 4);
+    }
+
+    /** The screen of a pretend Go behind the page: SIGHT's rig sends, Robolectric's pretend decoder hands through. */
+    @Test public void anotherScreen() throws Exception {
+        android.media.MediaFormat avc = android.media.MediaFormat.createVideoFormat("video/avc", 1920, 1080);
+        avc.setInteger("feature-low-latency", 1);
+        org.robolectric.shadows.ShadowMediaCodecList.addCodec(org.robolectric.shadows.MediaCodecInfoBuilder.newBuilder().setName("c2.pretend.avc.decoder").setIsHardwareAccelerated(true).setIsVendor(true)
+                .setCapabilities(org.robolectric.shadows.MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(avc).setColorFormats(new int[] {android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface}).setProfileLevels(new android.media.MediaCodecInfo.CodecProfileLevel[0]).build()).build());
+        List<android.media.MediaFormat> formats = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger decoded = new java.util.concurrent.atomic.AtomicInteger();
+        org.robolectric.shadows.ShadowMediaCodec.addDecoder("c2.pretend.avc.decoder", new org.robolectric.shadows.ShadowMediaCodec.CodecConfig(1 << 20, 1 << 20, new org.robolectric.shadows.ShadowMediaCodec.CodecConfig.Codec() {
+            @Override public void process(java.nio.ByteBuffer in, java.nio.ByteBuffer out) {
+                decoded.incrementAndGet();
+                out.put(in);
+            }
+
+            @Override public void onConfigured(android.media.MediaFormat f, android.view.Surface s, android.media.MediaCrypto c, int flags) {
+                formats.add(f);
+            }
+        }));
+        Line.alone = true;
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+        idle(0);
+        Sheet top = main.get().sheet;
+        RoboWebMessagePort p = page(top), q = page(cave.get().sheet);
+        for (File f : new File[] {app.getCacheDir(), android.os.Environment.getExternalStorageDirectory()}) org.robolectric.shadows.ShadowStatFs.registerStats(f, 100 << 20, 90 << 20, 90 << 20);
+        try (Check.World world = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", ask(p, "link", "code", world.ask("pair"), "at", "127.0.0.1:" + world.port).optBoolean("ok"));
+            until(() -> droid.shell.state().optBoolean("online"), 10);
+            want("two pages", role(p) + " " + role(q), "main cave");
+            want("asked for from the cave", ask(q, "see", "head", "go").optBoolean("ok"));
+            want("its place is behind the page on top", until(() -> droid.eye != null && top.getChildAt(0) == droid.eye.view && top.getChildAt(1) instanceof WebView, 3));
+            Eye eye = droid.eye;
+            want("what this device can take", eye.can().toString(), "{\"codecs\":[\"h264\"],\"w\":" + (top.getWidth() & ~1) + ",\"h\":" + (top.getHeight() & ~1) + ",\"fps\":60}");
+            android.view.Surface glass = new android.view.Surface(new android.graphics.SurfaceTexture(1));
+            eye.surfaceCreated(glass(glass));
+            want("it's there", until(() -> droid.shell.sight.on(), 10));
+            want("decoded without a wait: " + formats.get(0), formats.get(0).getInteger("low-latency") == 1 && formats.get(0).getInteger("priority") == 0 && formats.get(0).getInteger("width") == 1280);
+            want("picture after picture", until(() -> decoded.get() > 60, 5));
+            int shown = decoded.get();
+            want("and each is said to be shown, or no more would come", until(() -> decoded.get() > shown + 90, 4));
+            top.measure(android.view.View.MeasureSpec.makeMeasureSpec(1922, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1200, android.view.View.MeasureSpec.EXACTLY));
+            top.layout(0, 0, 1922, 1200);
+            want("in the middle, not pulled out of shape", eye.view.getLeft() + " " + eye.view.getTop() + " " + eye.view.getWidth() + " " + eye.view.getHeight(), "0 59 1922 1081");
+
+            top.dispatchTouchEvent(finger(android.view.MotionEvent.ACTION_DOWN, 961, 599.5f, android.view.InputDevice.SOURCE_TOUCHSCREEN));
+            top.dispatchTouchEvent(finger(android.view.MotionEvent.ACTION_UP, 1922, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN));
+            want("a finger", pressed(world, "17 000080008000") || pressed(world, "17 00007fff7fff") || pressed(world, "17 000080007fff"));
+            want("and gone again", pressed(world, "17 0200ffff0000"));
+            KeyEvent a = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+            clear(p);
+            main.get().dispatchKeyEvent(a);
+            want("a button goes over there", pressed(world, "16 00000001"));
+            want("and not to the page", heard(p).stream().noneMatch(m -> m.optString("on").equals("button")));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+            cave.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_Y));
+            want("also when the other screen was touched last", pressed(world, "16 00000008"));
+            cave.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_Y));
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", true)).toString()));
+            until(() -> droid.shell.veiled, 3);
+            main.get().dispatchKeyEvent(a);
+            want("unless the page has something over it", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("button") && m.optJSONObject("with").optString("name").equals("a")), 3));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+
+            int before = formats.size();
+            eye.surfaceDestroyed(glass(glass));
+            int then = decoded.get();
+            Thread.sleep(300);
+            want("no glass: nothing is decoded any more", decoded.get(), then);
+            eye.surfaceCreated(glass(glass));
+            want("it's back: a new decoder from the next whole picture on", until(() -> formats.size() == before + 1 && decoded.get() > then + 20, 6));
+
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            want("Back, once: it's gone", until(() -> droid.eye == null && top.getChildCount() == 1 && droid.shell.sight.state().optString("state").equals("none"), 5));
+            want("the PC knows", until(() -> {
+                try {
+                    return ((Number) world.ask("eyes")).intValue() == 0;
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, 5));
+            want("a key and papers for Apollo stay locked", droid.own().certificate().equals(droid.own().certificate()) && !app.getSharedPreferences("legion", Context.MODE_PRIVATE).getString("paperkey", "").contains(Text.hex(droid.own().key().getEncoded()).substring(100, 140)));
+        }
+        cave.pause().stop().destroy();
+        main.pause().stop().destroy();
+        idle(0);
+        Line.alone = false;
+    }
+
+    private static android.media.MediaCodecInfo chip(String name, String type, boolean encodes) {
+        android.media.MediaFormat f = android.media.MediaFormat.createVideoFormat(type, 1920, 1088);
+        return org.robolectric.shadows.MediaCodecInfoBuilder.newBuilder().setName(name).setIsEncoder(encodes).setIsHardwareAccelerated(true).setIsVendor(true)
+                .setCapabilities(org.robolectric.shadows.MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(f).setIsEncoder(encodes).setColorFormats(new int[] {android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface})
+                        .setProfileLevels(new android.media.MediaCodecInfo.CodecProfileLevel[0]).build()).build();
+    }
+
+    /** What the one who looks would hear. */
+    private static final class Looker implements Scene.Hears {
+        final List<String> all = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override public void yes() {
+            all.add("yes");
+        }
+
+        @Override public void shape(String codec, int w, int h, int fps, boolean sound, org.json.JSONArray steer) {
+            all.add("shape " + codec + " " + w + "x" + h + " " + fps + " " + sound + " " + steer);
+        }
+
+        @Override public void picture(java.nio.ByteBuffer data, boolean key, long us) {
+            all.add("picture " + key + " " + data.remaining());
+        }
+
+        @Override public void sound(byte[] opus, int size, long us) {
+            all.add("sound");
+        }
+
+        @Override public void word(String state, String words) {
+            all.add("word " + state);
+        }
+
+        @Override public void ended(String why) {
+            all.add("ended " + why);
+        }
+    }
+
+    /** Somebody wants to see this screen: what the owner is asked, in which order, and that the sign is there before anything else. */
+    @Test public void thisScreen() throws Exception {
+        org.robolectric.shadows.ShadowMediaCodecList.addCodec(chip("c2.pretend.avc.encoder", "video/avc", true));
+        android.app.Application a = app;
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class, new Intent(Intent.ACTION_VIEW, Uri.parse("legion://sight"))));
+        idle(0);
+        shadowOf(main.get()).getNextStartedActivity();
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        Looker who = new Looker();
+        Scene s = droid.scene();
+        s.ask("your PC", who);
+        idle(0);
+        Intent i = shadowOf(main.get()).getNextStartedActivity();
+        want("first the sign has to be allowed, once", i.getAction() + " " + i.getData(), "android.settings.action.MANAGE_OVERLAY_PERMISSION package:org.resurgam.legion");
+        want("and why, in words", String.valueOf(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).contains("sign over other apps"));
+        idle(1500);
+        want("nothing else meanwhile", shadowOf(main.get()).getNextStartedActivity() == null && who.all.isEmpty());
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        idle(500);
+        ShadowActivity.PermissionsRequest r = shadowOf(main.get()).getLastRequestedPermission();
+        want("then the sound of the apps", r != null && r.requestedPermissions[0].equals("android.permission.RECORD_AUDIO"));
+        main.get().onRequestPermissionsResult(r.requestCode, r.requestedPermissions, new int[] {-1});
+        idle(0);
+        ShadowActivity.IntentForResult ask = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("then Android's own question", ask != null && ask.intent.toString().contains("MediaProjectionPermissionActivity"));
+        shadowOf(main.get()).receiveResult(ask.intent, android.app.Activity.RESULT_CANCELED, null);
+        idle(0);
+        want("no is no", who.all.toString(), "[ended refused]");
+        want("and nothing began", shadowOf(a).getNextStartedService() == null);
+        s.end();
+
+        Looker two = new Looker();
+        Scene t = droid.scene();
+        t.ask("your PC", two);
+        idle(0);
+        ask = shadowOf(main.get()).getNextStartedActivityForResult();
+        want("the second time only Android's question", ask != null && ask.intent.toString().contains("MediaProjectionPermissionActivity"));
+        shadowOf(main.get()).receiveResult(ask.intent, android.app.Activity.RESULT_OK, new Intent().putExtra("made", 1));
+        idle(0);
+        Intent begins = shadowOf(a).getNextStartedService();
+        want("yes: the service that can be seen", begins == null ? "" : begins.getComponent().getShortClassName(), ".Open");
+
+        // Android's own part of the projection doesn't exist here: so from the sign on by hand
+        Mark mark = Mark.show(app, "your PC", () -> two.ended("stopped"));
+        want("the sign", mark != null && mark.getContentDescription().toString().equals("Seen on your PC  ·  touch to close"));
+        WindowManager.LayoutParams at = (WindowManager.LayoutParams) mark.getLayoutParams();
+        want("over everything, without taking buttons or touches from others", at.type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY && (at.flags & (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)) == (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL));
+        int wide = at.width;
+        idle(7000);
+        want("after a while only the eye", ((WindowManager.LayoutParams) mark.getLayoutParams()).width < wide);
+        mark.performClick();
+        want("one touch ends it", two.all.toString(), "[ended stopped]");
+        mark.gone();
+        t.end();
+
+        Film f = Film.begin(1921, 1079, 60, 8000, new org.json.JSONArray().put("hevc").put("h264"), two);
+        want("the encoder: " + (f == null ? "" : f.codec + " " + f.w + "x" + f.h), f != null && f.codec.equals("h264") && f.w % 2 == 0 && f.h % 2 == 0 && f.w <= 1921);
+        want("without the owner's yes no sound", Tape.begin(app, null, two) == null);
+        want("without the service in Android's settings nobody presses anything", !Touch.on());
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** What is pressed over there, as gestures of Android's. */
+    @Test public void pressedFromAfar() throws Exception {
+        org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
+        Touch t = c.get();
+        int[] told = new int[1];
+        Touch.changed = () -> told[0]++;
+        t.onServiceConnected();
+        want("on, and whoever looks hears it", Touch.on() && told[0] == 1);
+        org.robolectric.shadows.ShadowAccessibilityService sh = shadowOf(t);
+        Touch.point(0, 1, 32768, 32768);
+        Touch.point(1, 1, 40000, 32768);
+        Touch.point(2, 1, 50000, 32768);
+        idle(0);
+        want("a finger goes down", sh.getGesturesDispatched().size(), 1);
+        want("and stays there", sh.getGesturesDispatched().get(0).description().getStroke(0).willContinue());
+        sh.getGesturesDispatched().get(0).callback().onCompleted(null);
+        idle(0);
+        want("the rest of the way in one piece, and up", sh.getGesturesDispatched().size() == 2 && !sh.getGesturesDispatched().get(1).description().getStroke(0).willContinue());
+        sh.getGesturesDispatched().get(1).callback().onCompleted(null);
+        idle(0);
+        Touch.press(158, true);
+        Touch.press(158, false);
+        Touch.press(172, true);
+        Touch.press(116, true);
+        idle(0);
+        want("Back and Home, once each, and never the power button", sh.getGlobalActionsPerformed().toString(), "[" + Touch.GLOBAL_ACTION_BACK + ", " + Touch.GLOBAL_ACTION_HOME + "]");
+        android.accessibilityservice.AccessibilityServiceInfo about = null;
+        android.content.pm.ServiceInfo own = app.getPackageManager().getServiceInfo(new android.content.ComponentName(app, Touch.class), android.content.pm.PackageManager.GET_META_DATA);
+        want("only Android itself may call it", own.exported && "android.permission.BIND_ACCESSIBILITY_SERVICE".equals(own.permission));
+        try (android.content.res.XmlResourceParser x = own.loadXmlMetaData(app.getPackageManager(), "android.accessibilityservice")) {
+            while (x.next() != org.xmlpull.v1.XmlPullParser.START_TAG);
+            want("it can't read the screen", x.getAttributeBooleanValue("http://schemas.android.com/apk/res/android", "canRetrieveWindowContent", true), false);
+        }
+        t.onUnbind(null);
+        want("off again", !Touch.on() && told[0] == 2);
+        Touch.changed = null;
+        c.destroy();
+    }
+
     @Test public void share() throws Exception {
         Robolectric.setupContentProvider(Gallery.class, "gallery");
         android.content.pm.ActivityInfo a = app.getPackageManager().getActivityInfo(new android.content.ComponentName(app, "org.resurgam.legion.Share"), 0);
@@ -686,6 +964,185 @@ public class Robo {
         want("and the page is still the same", shadowOf(web(main.get().sheet)).getLastLoadedUrl(), "https://legion.local/");
         main.pause().stop().destroy();
         idle(0);
+    }
+
+    // ---------------------------------------------------------------- holding Home
+
+    private static android.graphics.Bitmap screen(int color) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(640, 360, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(color);
+        return b;
+    }
+
+    private static void press(android.view.View all, String words) {
+        ArrayList<android.view.View> found = new ArrayList<>();
+        all.findViewsWithText(found, words, android.view.View.FIND_VIEWS_WITH_TEXT);
+        want("there is: " + words, found.size() == 1 && found.get(0).getVisibility() == android.view.View.VISIBLE && found.get(0).isClickable());
+        found.get(0).performClick();
+    }
+
+    private static boolean reads(android.view.View all, String words) {
+        ArrayList<android.view.View> found = new ArrayList<>();
+        all.findViewsWithText(found, words, android.view.View.FIND_VIEWS_WITH_TEXT);
+        return found.stream().anyMatch(v -> v.getVisibility() == android.view.View.VISIBLE);
+    }
+
+    private static final int BOTH = android.service.voice.VoiceInteractionSession.SHOW_WITH_ASSIST | android.service.voice.VoiceInteractionSession.SHOW_WITH_SCREENSHOT;
+
+    @Test public void heldHome() throws Exception {
+        Line.alone = true;
+        android.content.pm.PackageManager all = app.getPackageManager();
+        for (String n : new String[] {"Hold", "Held"}) {
+            android.content.pm.ServiceInfo i = all.getServiceInfo(new android.content.ComponentName(app, "org.resurgam.legion." + n), 0);
+            want("only Android itself may call " + n, i.exported && "android.permission.BIND_VOICE_INTERACTION".equals(i.permission));
+        }
+        want("the one that has to listen can't be called", !all.getServiceInfo(new android.content.ComponentName(app, Deaf.class), 0).exported);
+        want("what Android keeps alive all the time is a small process without the app", all.getServiceInfo(new android.content.ComponentName(app, Hold.class), 0).processName.endsWith(":hold"));
+
+        Held service = Robolectric.setupService(Held.class);
+        Held.Glance g = (Held.Glance) service.onNewSession(new Bundle());
+        org.robolectric.shadows.ShadowVoiceInteractionSession shadow = org.robolectric.shadow.api.Shadow.extract(g);
+        shadow.create();
+        Glass glass = (Glass) g.onCreateContentView();
+        g.onShow(new Bundle(), BOTH);
+        want("not linked: he says so", reads(glass, "Link this app"));
+        g.onHandleScreenshot(screen(0xff336699));
+        want("and nothing can be sent", !reads(glass, "To my PC"));
+        press(glass, "Open Legion");
+        want("one press opens the app", shadow.getLastAssistantActivityIntent().getComponent().getShortClassName(), ".Main");
+
+        for (File f : new File[] {app.getCacheDir(), android.os.Environment.getExternalStorageDirectory()}) org.robolectric.shadows.ShadowStatFs.registerStats(f, 100 << 20, 90 << 20, 90 << 20);
+        try (Check.World world = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", droid.shell.link(String.valueOf(world.ask("pair")), "127.0.0.1:" + world.port).optBoolean("ok"));
+            g.onShow(new Bundle(), BOTH);
+            want("nothing to press before there is a picture", !reads(glass, "To my PC"));
+            g.onHandleScreenshot(null);
+            want("an app forbids it: he says so, and there is nothing to send", reads(glass, "doesn't let anybody") && !reads(glass, "To my PC") && reads(glass, "Close"));
+            g.onHide();
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(screen(0xff000000));
+            want("one black field is the same", reads(glass, "doesn't let anybody"));
+            g.onHide();
+            g.onShow(new Bundle(), 0);
+            want("no picture was asked for", reads(glass, "Hold Home once more"));
+            g.onHide();
+
+            android.graphics.Bitmap b = screen(0xff336699);
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            want("he asks, and nothing has gone anywhere", reads(glass, "Send this picture?") && droid.shell.jobs.list(0).length() == 0);
+            File open = new File(app.getCacheDir(), "open");
+            want("nothing was written down", open.list() == null || open.list().length == 0);
+            press(glass, "Close");
+            g.onHide();
+            want("closed: nothing happens", droid.shell.jobs.list(0).length() == 0 && (open.list() == null || open.list().length == 0));
+
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            press(glass, "To my PC");
+            want("he says where it goes", reads(glass, "On its way to your PC."));
+            g.onHide();
+            want("it is there", until(() -> {
+                org.json.JSONArray there = droid.shell.look("/look/list?at=box%3A%2FDocuments%2FLegion", 10).optJSONArray("items");
+                for (int i = 0; there != null && i < there.length(); i++) if (there.optJSONObject(i).optString("name").matches("Thor 20\\d\\d-.*\\.png")) return true;
+                return false;
+            }, 20));
+            want("and nothing of it is left here", until(() -> open.list() == null || open.list().length == 0, 5));
+            android.app.NotificationManager m = app.getSystemService(android.app.NotificationManager.class);
+            want("nobody has the app open: he tells when it has arrived", until(() -> {
+                for (android.service.notification.StatusBarNotification x : m.getActiveNotifications()) if (String.valueOf(x.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT)).equals("It's on your PC now.")) return true;
+                return false;
+            }, 20));
+
+            g.onShow(new Bundle(), BOTH);
+            g.onHandleScreenshot(b);
+            press(glass, "Choose a folder");
+            ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+            idle(0);
+            RoboWebMessagePort p = page(main.get().sheet);
+            ask(p, "hello");
+            JSONObject o = offer(p);
+            want("the page gets it like something shared", o.optJSONArray("files").optJSONObject(0).optString("kind"), "picture");
+            want("they don't want to: gone", ask(p, "refuse", "id", o.optString("id")).optBoolean("ok") && until(() -> open.list().length == 0, 5));
+
+            shadowOf(app.getSystemService(android.app.role.RoleManager.class)).addAvailableRole(android.app.role.RoleManager.ROLE_ASSISTANT);
+            while (shadowOf(main.get()).getNextStartedActivity() != null);
+            want("the way to Android's settings", ask(p, "assistant").optBoolean("ok") && shadowOf(main.get()).getNextStartedActivity().getAction().equals(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS));
+            want("not chosen yet", droid.shell.state().optJSONObject("set").optBoolean("hold"), false);
+            main.pause().stop();
+            shadowOf(app.getSystemService(android.app.role.RoleManager.class)).addHeldRole(android.app.role.RoleManager.ROLE_ASSISTANT);
+            main.restart().start().resume();
+            want("chosen: the page knows when the owner comes back", until(() -> droid.shell.state().optJSONObject("set").optBoolean("hold") && droid.shell.state().optJSONObject("can").optBoolean("hold"), 5));
+            main.pause().stop().destroy();
+            idle(0);
+            droid.shell.unlink();
+        } finally {
+            Line.alone = false;
+            Robolectric.buildService(Carry.class).create().destroy();
+        }
+        want("his heads", Glass.pose(0, -1) + " " + Glass.pose(200, -1) + " " + Glass.pose(1000, -1) + " " + Glass.pose(260 + 3300, -1) + " " + Glass.pose(1000, 50), "0 1 2 3 4");
+    }
+
+    /** What it looks like, drawn by Android's own code: glass-*.png beside the results. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) public void heldToLookAt() throws Exception {
+        File in = new File("/work/screen.png");
+        android.graphics.Bitmap below = in.isFile() ? android.graphics.BitmapFactory.decodeFile(in.getPath()) : null;
+        if (below == null) {
+            below = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(below);
+            android.graphics.Paint p = new android.graphics.Paint();
+            p.setShader(new android.graphics.LinearGradient(0, 0, 1920, 1080, 0xff2a6f97, 0xffd98c5f, android.graphics.Shader.TileMode.CLAMP));
+            c.drawPaint(p);
+        }
+        int n = 0;
+        for (String what : new String[] {"ask", "no", "sent", "unlinked"}) {
+            Glass g = new Glass(new android.view.ContextThemeWrapper(app, R.style.Legion), new Glass.Hand() {
+                @Override public void send(String to) { }
+
+                @Override public void open() { }
+
+                @Override public void close() { }
+            });
+            g.begin(!what.equals("unlinked"));
+            if (what.equals("no")) g.say(R.string.held_no);
+            if (what.equals("ask") || what.equals("sent")) g.show(below);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(out);
+            c.drawBitmap(below, null, new android.graphics.RectF(0, 0, 1920, 1080), null);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(900));
+            if (what.equals("sent")) {
+                g.go("box:");
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(520));
+            }
+            g.measure(android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY));
+            g.layout(0, 0, 1920, 1080);
+            g.draw(c);
+            try (FileOutputStream f = new FileOutputStream("/work/glass-" + ++n + "-" + what + ".png")) {
+                out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+            }
+            want("the step of stone is there: " + what, out.getPixel(1900, 1075) == 0xff09070b);
+        }
+
+        // the sign on this screen while somebody sees it: at first, then only the eye
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        c.drawBitmap(below, null, new android.graphics.RectF(0, 0, 1920, 1080), null);
+        Mark mark = Mark.show(app, "your PC", () -> { });
+        for (int i = 0; i < 2; i++) {
+            WindowManager.LayoutParams at = (WindowManager.LayoutParams) mark.getLayoutParams();
+            mark.layout(0, 0, at.width, at.height);
+            c.save();
+            c.translate((1920 - at.width) / 2f, at.y + i * 200);
+            mark.draw(c);
+            c.restore();
+            want("the sign is dark behind its eye", android.graphics.Color.red(out.getPixel((1920 - at.width) / 2 + at.width - at.height / 5, at.y + i * 200 + at.height / 2)) < 90);
+            idle(7000);
+        }
+        mark.gone();
+        try (FileOutputStream f = new FileOutputStream("/work/glass-5-sign.png")) {
+            out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+        }
     }
 
     @Test public void newsAndTile() throws Exception {

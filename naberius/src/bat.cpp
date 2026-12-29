@@ -74,15 +74,15 @@ void Flyer::tick(qreal dt) {
     }
 
     // Wings work harder to climb or speed up, and rest while it drops.
-    const bool dragged = spell == Taken && castT > gate::grabAt, still = (perched && !dragged) || wingless();
+    const bool dragged = isDragged() && castT > gate::grabAt, flits = spell == Taken && slips && castT > 2.3 && castT < gate::shutAt, still = (perched && !dragged && !flits) || wingless();
     const qreal effort = still ? 0 : clamp((-ay * .8 - vy * 1.1) / (1500 * u) + hypot(ax, ay) / (5200 * u), -.6, 1.4);
-    beat = mix(beat, dragged ? 6.5 : perched ? 2 : 3.1 + 1.7 * effort, 7, dt);
+    beat = mix(beat, dragged || flits ? 6.5 : perched ? 2 : 3.1 + 1.7 * effort, 7, dt);
     power = mix(power, still ? 0 : max(.22, .82 + .42 * effort), perched ? 16 : 8, dt);
     phase = std::fmod(phase + dt * beat * 2 * M_PI, 200 * M_PI);
 
     // Soft parts follow on springs, so nothing starts or stops dead.
     const qreal settle = landing && route.size() == 1 ? max(0., 1 - dist / (70 * u)) * .35 : 0;
-    spring(fold, foldV, dragged ? (haul > .3 ? .95 : castT > 5.05 ? .04 : .25) : (spread || torn()) && perched ? 0 : perched && growFor > 0 && form < 1 ? .4 : perched || crouch > 0 ? 1 : settle, growFor > 0 ? 60 : 210, growFor > 0 ? 15 : 23, dt);       // half open while he is built, so all of it shows
+    spring(fold, foldV, flits ? .15 : dragged ? (haul > .3 ? .95 : castT > 5.05 ? .04 : .25) : (spread || torn()) && perched ? 0 : perched && growFor > 0 && form < 1 ? .4 : perched || crouch > 0 ? 1 : settle, growFor > 0 ? 60 : 210, growFor > 0 ? 15 : 23, dt);       // half open while he is built, so all of it shows
     spring(tilt, tiltV, perched || torn() ? lean : clamp(vx / (30 * u) + ax / (210 * u), -24., 24.), 120, 17, dt);
     spring(ear, earV, perched ? 0 : clamp(-vx / (42 * u) - ax / (260 * u), -17., 17.), 190, 13, dt);
     spring(foot, footV, perched ? 0 : clamp(-vx / (420 * u) - ax / (2400 * u), -1.4, 1.4), 90, 8, dt);
@@ -91,7 +91,7 @@ void Flyer::tick(qreal dt) {
     // Face
     qreal lx = clamp(vx / (420 * u), -1., 1.), ly = clamp(vy / (520 * u), -1., 1.);
     if (gazing && hypot(vx, vy) < 160 * u) { lx = clamp((gaze.x() - px) / (260 * u), -1., 1.); ly = clamp((gaze.y() - py) / (260 * u), -1., 1.); }
-    if (spell == Taken) { lx = castT > 1.7 && castT < 2.4 ? .8 * sin(castT * 9) : 0; ly = castT < .5 ? 0 : dragged ? .8 : -1.5; }      // up at what is behind him, then back at you
+    if (isDragged()) { lx = castT > 1.7 && castT < 2.4 ? .8 * sin(castT * 9) : 0; ly = castT < .5 ? 0 : dragged ? .8 : -1.5; }      // up at what is behind him, then back at you
     lookX = mix(lookX, lx, 9, dt); lookY = mix(lookY, ly, 9, dt);
     blinkIn -= dt; blinkT += dt;
     if (blinkIn < 0) { auto *r = QRandomGenerator::global(); blinkT = 0; blinkIn = r->bounded(1.) < .18 ? .28 : 2.2 + r->bounded(3.6); }
@@ -152,12 +152,17 @@ void Flyer::beHound(bool yes) {
 }
 void Flyer::beTaken() {
     if (spell != None) return;
-    spell = Taken; castT = 0; haul = 0; route.clear(); vx = vy = 0; emit shapeChanged(); emit moved();
+    spell = Taken; slips = false; castT = 0; haul = 0; route.clear(); vx = vy = 0; emit shapeChanged(); emit moved();
+}
+void Flyer::slip(bool out) {
+    if (spell != None) return;
+    spell = Taken; slips = true; comes = out; castT = .18; endT = 0; haul = out; route.clear(); vx = vy = 0; emit shapeChanged(); emit moved();
 }
 bool Flyer::breakFree() {
     if (spell != Taken) return false;
-    const bool there = castT < gate::goneAt; spell = None; emit shapeChanged();
-    if (there && hound && castT > gate::dog::off) regrow = 1;        // so does the head
+    if (slips && comes) return true;        // he's on his way
+    const bool there = slips ? endT < .6 : castT < gate::goneAt; spell = None; emit shapeChanged();
+    if (there && !slips && hound && castT > gate::dog::off) regrow = 1;        // so does the head
     if (!there) { haul = flay = 0; limb[0] = limb[1] = {}; return false; }
     for (Limb &l : limb) { if (l.state == Tearing) l = l.t < snapAt ? Limb{} : Limb{Off, 0}; if (l.state == Off) l = {Healing, 0}; }        // his wings string themselves back on
     for (int i = 0; i < 60; ++i) { const qreal a = dice(0, 2 * M_PI), v = dice(8, 34); mote(cos(a) * dice(2, 8), sin(a) * dice(2, 9) - 5, cos(a) * v, sin(a) * v - 6, dice(.5, 1.2), dice(.4, 1.1), false); motes.back().ash = true; }
@@ -184,7 +189,15 @@ void Flyer::limbs(qreal dt) {
         }
     }
     if (spell == Rite) hurt = max(hurt, .7 * clamp(1 - castT / 1.2, 0., 1.));
-    if (spell == Taken) {
+    if (spell == Taken && slips) {              // the door opens, he's through, and it slams
+        using namespace gate; const qreal t = castT; auto at = [&](qreal when) { return t < when && castT >= when; };
+        if (castT < ajar) castT = min(ajar, castT + dt * 2.6);
+        else if (endT < 1) { endT = min(1., endT + dt / through); const qreal k = endT * endT * (3 - 2 * endT); haul = comes ? 1 - k : k; if (endT >= 1) { castT = shutAt - .13; if (comes) { squashV += 2.4; blinkT = 0; } } }
+        else castT += dt * 1.15;
+        if (at(1.22)) { squashV += 1.6; for (int i = 0; i < 22; ++i) { mote(dice(-11, 11), ground, dice(-8, 8), dice(-8, -1), dice(.4, .9), dice(.3, .8), false); motes.back().ash = true; } }
+        if (at(shutAt)) for (int i = 0; i < 40; ++i) { const bool low = i % 2; mote(low ? dice(-11, 11) : dice(-.6, .6), low ? ground : dice(-24, 4), dice(-11, 11), low ? dice(-9, -1) : dice(-3, 2), dice(.5, 1.3), dice(.3, .9), false); motes.back().ash = true; }
+        if (castT >= over) { spell = None; slips = false; haul = 0; emit shapeChanged(); if (!comes) emit swallowed(); }
+    } else if (spell == Taken) {
         const qreal t = castT; dt *= hound ? gate::dog::pace(castT) : gate::pace(castT); castT += dt; haul = gate::haul(castT, hound); auto at = [&](qreal when) { return t < when && castT >= when; };
         const qreal hx = 0, hy = haul * gate::holeY, angry = hound ? gate::dog::fury(castT) : gate::rage(castT);
         auto spray = [&](int n, qreal x, qreal y, qreal dir, qreal up, qreal force, bool ooze) { for (int i = 0; i < n; ++i) { mote(hx + x + dice(-1.6, 1.6), hy + y + dice(-1.4, 1.4), (dir + dice(-.7, .7)) * force, (up + dice(-.7, .5)) * force, dice(.45, 1.1), dice(.35, .85), false); (ooze ? motes.back().ash : motes.back().gore) = true; } };

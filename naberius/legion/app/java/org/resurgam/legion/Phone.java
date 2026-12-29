@@ -54,6 +54,21 @@ interface Phone {
     /** {files: [{name, size, ref}]} */
     void pick(Later then);
 
+    /** Android's settings, where the owner says who comes when Home is held. {ok, words} */
+    void assistant(Later then);
+
+    /** For one look at another screen: where its pictures go. */
+    Lens lens();
+
+    /** For somebody who looks at this device's screen. */
+    Scene scene();
+
+    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps). {ok, words} */
+    void allow(String what, Later then);
+
+    /** Who this device is for Apollo on the PC. Made the first time. */
+    Apollo.Own own() throws java.security.GeneralSecurityException;
+
     /** Which other devices show up as drives in Android's own "open a file" may have changed. */
     void drives();
 

@@ -1,0 +1,4 @@
+# A real Sunshine, only to try our client against, in a container without a network. Nothing of it gets into the app.
+FROM registry.fedoraproject.org/fedora:45
+RUN curl -fsSL -o /etc/yum.repos.d/lb.repo https://copr.fedorainfracloud.org/coprs/lizardbyte/stable/repo/fedora-45/lizardbyte-stable-fedora-45.repo \
+ && dnf -y install --setopt=install_weak_deps=False Sunshine xorg-x11-server-Xvfb pulseaudio-utils pipewire pipewire-pulseaudio wireplumber dbus-daemon ffmpeg-free java-latest-openjdk-devel xdotool procps-ng openssl curl python3 xset && rpm -qi Sunshine | head -20

@@ -36,7 +36,10 @@ fi
 if [ -e "$out" ] || ! claude auth status >/dev/null 2>&1; then
     say "3 of 3: sign in to Claude"
     : > "$out"                                  # until it worked, a click in the app menu comes back here
-    claude auth login || stop "The sign-in didn't work."
+    hush="${XDG_STATE_HOME:-$HOME/.local/state}/naberius/legion/hush"       # meanwhile no Claude gets a picture of this screen: there may be a code on it
+    [ -d "${hush%/*}" ] && : > "$hush"
+    claude auth login; signed=$?; rm -f "$hush"
+    [ "$signed" = 0 ] || stop "The sign-in didn't work."
     rm -f "$out"
 fi
 # Steam only talks to him if this file is there when it starts: for clips, starting games and their settings. It talks to every other program too then.

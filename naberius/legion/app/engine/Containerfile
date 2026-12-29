@@ -1,0 +1,3 @@
+# What compiles libengine.so: Fedora's own compilers, nothing of Google's.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -y install --setopt=install_weak_deps=False clang lld llvm python3 tar gzip bzip2 file gcc java-latest-openjdk-devel && dnf clean all

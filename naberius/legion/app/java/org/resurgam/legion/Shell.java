@@ -49,13 +49,18 @@ final class Shell implements Carrier.Home {
     final Buttons buttons;
     final Sounds sounds;
     final Fresh fresh;
+    final Sight sight;
+    final Shown shown;
+    volatile boolean veiled;                            // the page has something of its own over the picture: the hands are for that
+    private String later = "";                          // whose screen was looked at when they went
+    private long gone;
     private final AtomicBoolean beating = new AtomicBoolean();
     volatile boolean covered;                           // the last touch went through another app's window
-    private JSONObject facts;
+    private volatile JSONObject facts;
 
     private Halt listening;                             // the one long question, while the app is seen
     private boolean quiet;                              // or while something the owner began here is still under way: then it asks with long pauses
-    private long left;                                  // when they went
+    private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
     private final Map<String, JSONObject[]> shares = new LinkedHashMap<>();    // what other apps gave, until the owner says where to: as the pages see it, and with the way to the files
     private boolean online, look = true, whole = true;
@@ -71,6 +76,55 @@ final class Shell implements Carrier.Home {
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
+        sight = new Sight(line, hands, new Sight.Home() {
+            @Override public void sight(JSONObject state) {
+                if (state.optString("state").equals("calling")) veiled = false;
+                all("sight", state, 0);
+                Shell.this.fresh.idle();
+            }
+
+            @Override public void numbers(JSONObject n) {
+                all("numbers", n, 0);
+            }
+
+            @Override public Lens lens() {
+                return phone.lens();
+            }
+
+            @Override public Apollo.Own own() throws java.security.GeneralSecurityException {
+                return phone.own();
+            }
+
+            @Override public String kept(String name) {
+                return phone.kept(name);
+            }
+
+            @Override public void keep(String name, String value) {
+                phone.keep(name, value);
+            }
+
+            @Override public void log(String words) {
+                phone.log(words);
+            }
+        });
+        shown = new Shown(line, hands, new Shown.Home() {
+            @Override public Scene scene() {
+                return phone.scene();
+            }
+
+            @Override public void shown(JSONObject state) {
+                all("seen", state, 0);
+                Shell.this.fresh.idle();
+            }
+
+            @Override public String kept(String name) {
+                return phone.kept(name);
+            }
+
+            @Override public void log(String words) {
+                phone.log(words);
+            }
+        });
         buttons = new Buttons((name, down, again) -> {
             Stage.Side s = stage.main();
             if (s != null && s.page != null && s.ready) s.page.send(event("button", Text.object("name", name, "down", down, "again", again), 0));
@@ -88,7 +142,7 @@ final class Shell implements Carrier.Home {
             }
 
             @Override public boolean busy() {
-                return Shell.this.busy() || phone.lent();
+                return Shell.this.busy() || phone.lent() || sight.busy() || shown.busy();     // whoever looks at a screen isn't cut off either
             }
 
             @Override public void changed() {
@@ -120,8 +174,8 @@ final class Shell implements Carrier.Home {
         boolean linked = line.linked();
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
-                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"),
+                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "version", fresh.state(), "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -165,9 +219,19 @@ final class Shell implements Carrier.Home {
         sounds.seen(!before);
         phone.hear(sounds);
         if (before) {
-            left = ms();
+            left = gone = ms();
+            later = sight.what();                       // nobody looks: then nothing has to come, and nobody over there is shown for nothing
+            sight.end();
+            call(false);
             fresh.left();
-        } else phone.untell();
+        } else {
+            call(true);
+            if (!later.isEmpty() && ms() - gone < WATCH) sight.see(later);
+            later = "";
+            phone.untell();
+            facts = phone.facts();                      // the owner may come from Android's settings
+            tellState();
+        }
         again();
     }
 
@@ -202,9 +266,59 @@ final class Shell implements Carrier.Home {
         fresh.idle();
     }
 
+    // ---------------------------------------------------------------- there is only one Naberius
+
+    private JSONObject he = Text.object("here", true, "at", "");
+    private boolean alone;                              // this PC doesn't know yet that he can be somewhere: then he is here
+    private boolean mine;                               // the PC knows that this app has him
+    private final java.util.Set<String> torn = new java.util.LinkedHashSet<>();
+
+    /** Where he is. In doubt here: he may be away only while the PC says so, and is there to say it. */
+    private void he(String at) {
+        boolean here = !at.matches("go|box");
+        JSONObject now = Text.object("here", here, "at", here ? "" : at);
+        synchronized (this) {
+            if (now.toString().equals(he.toString())) return;
+            he = now;
+        }
+        all("he", now, 0);
+    }
+
+    /** He is called here, or this device has no more use for him. The others hear it from the PC. */
+    private void call(boolean here) {
+        if (here) he("");
+        if (alone || !line.linked()) return;
+        hands.execute(() -> {
+            try {
+                line.ask("POST", "/he", Text.object("at", here ? "thor" : ""), 8, new Halt());
+            } catch (No n) {
+                alone = n.status == 404;
+            } catch (Away a) {
+                // then he is here anyway
+            }
+        });
+    }
+
+    /** The same tear on two devices: the PC says the moment by its own clock, the pages get it by theirs. */
+    private void tears(JSONObject n) {
+        JSONArray tears = Text.list(n, "tears");
+        double pc = n.optDouble("clock", System.currentTimeMillis() + line.skew());
+        for (int i = 0; i < tears.length(); i++) {
+            JSONObject t = tears.optJSONObject(i);
+            if (t == null || !t.optString("id").matches("[0-9a-z]{8,40}") || !torn.add(t.optString("id"))) continue;
+            while (torn.size() > 100) torn.remove(torn.iterator().next());
+            double in = t.optDouble("at_ms", pc) - pc;
+            if (in < -1500 || in > 10000) continue;     // that was long ago: nobody would see that they belong together
+            String from = t.optString("from").equals("app") ? "thor" : t.optString("from"), to = t.optString("to").equals("app") ? "thor" : t.optString("to");
+            if (from.equals(to) || !from.matches("go|thor|box") || !to.matches("go|thor|box")) continue;
+            all("tear", Text.object("id", t.optString("id"), "from", from, "to", to, "at", Math.round(clock() + in)), 0);
+        }
+    }
+
     /** From now on these are the PC's. */
     @Override public void begun(JSONArray jobs) {
         news(new JSONArray(), jobs, false);
+        listen();
     }
 
     /** The second screen was asked for, or it didn't come. */
@@ -313,7 +427,7 @@ final class Shell implements Carrier.Home {
             try {
                 long free = phone.free(false) / 1000000000L;
                 int battery = phone.battery();
-                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1" + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free, (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
+                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free, (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
                 if (halt.on()) return;
                 all |= !n.optString("of").equals(of);
                 of = n.optString("of");
@@ -342,7 +456,7 @@ final class Shell implements Carrier.Home {
         }
     }
 
-    private void heard(JSONObject n, boolean all) {
+    void heard(JSONObject n, boolean all) {
         JSONArray jobs = Text.list(n, "jobs"), waiting = Text.list(n, "files");
         JSONObject wake = n.optJSONObject("wake");
         synchronized (this) {
@@ -363,6 +477,13 @@ final class Shell implements Carrier.Home {
         changed();
         carrier.look(jobs);
         carrier.files(waiting);
+        shown.take(Text.list(n, "sights"));
+        String has = n.optString("he");
+        he(has);
+        boolean lost = mine && has.isEmpty() && n.has("he") && stage.seen();        // the PC has started anew, after a renewal, say, and forgot
+        mine = has.matches("thor|app");
+        if (lost) call(true);
+        tears(n);
         if (back || all) carrier.go();                          // all: somebody looks again
         fresh.heard(n.optInt("fresh"));
     }
@@ -414,6 +535,7 @@ final class Shell implements Carrier.Home {
             this.online = online;
             this.why = why;
         }
+        if (!online) he("");
         tellState();
     }
 
@@ -463,7 +585,7 @@ final class Shell implements Carrier.Home {
                 from.ready = true;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
-                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock())));
+                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he));
                 stage.tell();
                 synchronized (shares) {                 // "Share" often is what started the app, long before there is a page
                     for (JSONObject[] s : shares.values()) from.page.send(event("shared", s[0], 0));
@@ -488,10 +610,21 @@ final class Shell implements Carrier.Home {
             case "open": hands.execute(() -> then.got(open(w.optString("what"), w.optBoolean("share")))); break;
             case "pick": pick(w.optString("to"), then); break;
             case "speak": phone.speak(then); break;
+            case "assistant": phone.assistant(then); break;
+            case "see": then.got(see(w.optString("head"))); break;
+            case "unsee": sight.end(); break;
+            case "hide": shown.end(); break;
+            case "come": call(true); break;
+            case "allow": phone.allow(w.optString("what"), then); break;
+            case "sight": sight.set(w); then.got(sight.state()); break;
+            case "veil": veiled = w.optBoolean("on"); break;
+            case "steer": steer(w); break;
             case "give": hands.execute(() -> then.got(give(w.optString("id"), w.optString("to")))); break;
             case "refuse":
                 synchronized (shares) {
-                    then.got(Text.object("ok", shares.remove(w.optString("id")) != null));
+                    JSONObject[] s = shares.remove(w.optString("id"));
+                    drop(s);
+                    then.got(Text.object("ok", s != null));
                 }
                 break;
             case "feel":
@@ -553,6 +686,11 @@ final class Shell implements Carrier.Home {
                     if (!drives()) fars.close();
                     phone.drives();
                 }
+                if (w.has("shown")) {
+                    phone.keep("shown", w.optBoolean("shown") ? "" : "off");
+                    if (!shown.open()) shown.end();
+                    again();                            // the PC hears it with the next question
+                }
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
                     phone.keep("second", w.optString("second"));
@@ -602,7 +740,7 @@ final class Shell implements Carrier.Home {
 
     /** Every place of the PC's that the page may ask for, and nothing that could be mistaken for something else. */
     private static boolean good(String method, String path) {
-        return (method.equals("GET") || method.equals("POST")) && path.matches("/[a-z]+(/[0-9A-Za-z_-]+)*(\\?[!-\"$-~]*)?") && path.length() < 12000 && !path.matches("/(pair|unpair|wait|file|phone)\\b.*");
+        return (method.equals("GET") || method.equals("POST")) && path.matches("/[a-z]+(/[0-9A-Za-z_-]+)*(\\?[!-\"$-~]*)?") && path.length() < 12000 && !path.matches("/(pair|unpair|wait|file|phone|sight)\\b.*");
     }
 
     private JSONObject call(JSONObject w) {
@@ -726,11 +864,25 @@ final class Shell implements Carrier.Home {
             size += Math.max(0, f.optLong("size"));
         }
         synchronized (shares) {
-            while (shares.size() > 4) shares.remove(shares.keySet().iterator().next());
+            while (shares.size() > 4) drop(shares.remove(shares.keySet().iterator().next()));
             shares.put(id, new JSONObject[] {Text.object("id", id, "files", out, "size", size, "more", Math.max(0, files.length() - MANY)), Text.object("files", files)});
         }
         this.files.share(id, files);
         all("shared", shares.get(id)[0], 0);
+    }
+
+    /** What was only written down here for that goes with it. */
+    private void drop(JSONObject[] share) {
+        JSONArray files = share == null ? new JSONArray() : Text.list(share[1], "files");
+        for (int i = 0; i < files.length(); i++) if (files.optJSONObject(i).optString("ref").startsWith("open/")) phone.drop(files.optJSONObject(i).optString("ref"));
+    }
+
+    /** Without a question: the owner has pressed something with the name of that device on it. */
+    void send(JSONArray files, String to) {
+        synchronized (this) {
+            if (!stage.seen()) left = ms();             // begun now, though the app itself isn't open: so it is looked after
+        }
+        up(files, to);
     }
 
     private JSONObject give(String id, String to) {
@@ -743,6 +895,43 @@ final class Shell implements Carrier.Home {
         }
         if (files == null) return Text.object("ok", false, "copies", new JSONArray(), "words", "That isn't there any more. Share it once more.");
         return Text.object("ok", true, "copies", up(files, to), "words", "");
+    }
+
+    // ---------------------------------------------------------------- another device's screen
+
+    private JSONObject see(String head) {
+        if (!Sight.known(head)) return Text.object("ok", false, "words", "There is no such screen.");
+        if (!line.linked()) return Text.object("ok", false, "words", Away.words("unlinked"));
+        sight.see(head);
+        return Text.object("ok", true, "words", "");
+    }
+
+    /** What is pressed on the page itself, on the lower screen: the pointer, its buttons, the wheel, letters. */
+    private void steer(JSONObject w) {
+        int x = w.optInt("x"), y = w.optInt("y");
+        switch (w.optString("what")) {
+            case "move": sight.roll(0, x, y); break;
+            case "wheel": sight.roll(1, x, y); break;
+            case "click":
+                int b = w.optInt("button");
+                if (b >= 0 && b < 3) sight.click(b, w.optBoolean("down"));
+                break;
+            case "key":
+                int code = w.optInt("key");
+                if (code <= 0 || code > 767) break;
+                if (w.optInt("down", -1) != 0) sight.key(code, true);
+                if (w.optInt("down", -1) != 1) sight.key(code, false);
+                break;
+            case "text": sight.text(w.optString("text")); break;
+            default:
+        }
+    }
+
+    /** Back on the device: the one press that always ends it, whatever the page does. true: it did. */
+    boolean leaves() {
+        if (!sight.busy()) return false;
+        on(sight::end);
+        return true;
     }
 
     private JSONObject echo(String head) {
@@ -856,10 +1045,13 @@ final class Shell implements Carrier.Home {
         synchronized (this) {
             if (listening != null) listening.stop();
             listening = null;
+            alone = false;
             line.link("", 0, null);
             online = false;
             why = mac = lan = "";
         }
+        sight.end();
+        shown.end();
         fars.close();
         carrier.end();
         jobs.clear();
