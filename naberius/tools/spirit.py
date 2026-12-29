@@ -204,7 +204,7 @@ class Beside:
     """What is plugged in beside the Go's own controller: another one over Bluetooth, mice and keyboards. In FPS mode the right half of the Go is a mouse.
     What Steam and the controller's service made up themselves is left out, there every press comes a second time."""
     def __init__(self):
-        self.seen, self.fds, self.loose = {}, {}, set()         # loose: mice and keyboards, which nobody holds back
+        self.seen, self.fds = {}, {}
 
     def look(self):
         """Opens what is new."""
@@ -226,15 +226,13 @@ class Beside:
                 if keys(304) and not its or loose:              # an A button, a mouse button, or letters
                     fd = self.seen[e] = os.open(f"{DEVICES}/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
                     self.fds[fd] = e
-                    if loose:
-                        self.loose.add(fd)
                 else:
                     self.seen[e] = None
             except (OSError, ValueError):
                 pass                                            # not ready yet
 
     def drop(self, fd):
-        self.seen.pop(self.fds.pop(fd), None); self.loose.discard(fd); os.close(fd)
+        self.seen.pop(self.fds.pop(fd), None); os.close(fd)
 
     def read(self, fd):
         """(kind, code, value) of everything that happened there."""

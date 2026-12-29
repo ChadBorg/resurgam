@@ -137,7 +137,7 @@ f.note([], ["/pad", 1])
 assert f.thaw() and pad["mode"] == 1 and f.thaw(), "the controller stays dead"
 f.bus = lambda *a: None
 
-# Beside the Go's own controller: in FPS mode its right half is a mouse and a keyboard, and nobody else holds those back.
+# Beside the Go's own controller: in FPS mode its right half is a mouse and a keyboard, and you may play with another controller. Nobody else holds those back.
 sys.path.insert(0, HERE)
 from plug import plug
 
@@ -163,9 +163,9 @@ def ioctl(fd, what, arg):
 
 f.fcntl.ioctl, real_ioctl = ioctl, f.fcntl.ioctl
 p = f.Pad(); p.listen()
-assert sorted(p.beside.fds.values()) == ["event2", "event3", "event4", "event8"] and held == [("event2", 1)], f"{p.beside.fds} {held}"
+assert sorted(p.beside.fds.values()) == ["event2", "event3", "event4", "event8"] and sorted(held) == [("event2", 1), ("event4", 1), ("event8", 1)], f"{p.beside.fds} {held}"
 down.clear(); p.listen(); p.listen()
-assert held == [("event2", 1), ("event3", 1)], f"a key that was down: {held}"
+assert len(held) == 4 and held[3] == ("event3", 1), f"a key that was down: {held}"
 
 
 def happens(where, *events):

@@ -154,11 +154,11 @@ class Pad:
         return bool(self.ears) and bus("set-property", PLUMBER, self.path, FACE, "InterceptMode", "u", "2") is not None
 
     def listen(self):
-        """What is beside the Go's own controller. Mice and keyboards are held back too, each as soon as nothing on it is down: the game would never
+        """What is beside the Go's own controller. All of it is held back too, each as soon as nothing on it is down: the game would never
         see that key come up. The system gives them back by itself when this program ends."""
-        self.held &= self.beside.loose                  # what was unplugged meanwhile
+        self.held &= self.beside.fds.keys()             # what was unplugged meanwhile
         self.beside.look()
-        for fd in self.beside.loose - self.held:
+        for fd in self.beside.fds.keys() - self.held:
             try:
                 if not any(fcntl.ioctl(fd, EVIOCGKEY, bytes(96))):
                     fcntl.ioctl(fd, EVIOCGRAB, 1)
