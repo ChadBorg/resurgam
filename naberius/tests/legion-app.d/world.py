@@ -63,7 +63,7 @@ class Line:
     """Between the app and the PC."""
     def __init__(self, to):
         self.to, self.rate, self.cut, self.flip, self.dead, self.through, self.calls, self.open = to, 0, 0, 0, False, 0, 0, set()
-        self.port = port(); self.lose = self.slow = self.orders = 0
+        self.port = port(); self.lose = self.slow = self.late = self.orders = 0; self.due = set()
         while len(str(self.port)) != len(str(to)):
             self.port = port()
         self.s = socket.socket(); self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.s.bind(("127.0.0.1", self.port)); self.s.listen(50)
@@ -97,7 +97,9 @@ class Line:
                     if self.cut and self.through >= self.cut:
                         self.cut = 0; self.hang(); break
                 if up and b"POST /look/copy HTTP" in d:
-                    self.orders += 1; time.sleep(self.slow)
+                    self.orders += 1; time.sleep(self.slow); self.due.add(y)
+                if not up and x in self.due:    # the order's answer stays away for a while: the news may overtake it
+                    self.due.discard(x); time.sleep(self.late)
                 y.sendall(d)
                 if up and self.lose and b"POST /look/copy HTTP" in d:      # the order arrives, its answer never does, and the line is gone for a while
                     self.lose -= 1; self.dead = True; self.shut(x); time.sleep(.5); self.hang(); threading.Timer(5, lambda: setattr(self, "dead", False)).start(); break

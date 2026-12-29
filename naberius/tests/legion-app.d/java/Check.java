@@ -199,6 +199,12 @@ public final class Check {
     }
 
 
+    /** What has gone over the line since it was asked last, and how many are open. */
+    private static String went() throws Exception {
+        JSONObject c = (JSONObject) world.ask("count");
+        return c.optInt("through") + " bytes, " + c.optInt("calls") + " questions, " + c.optInt("open") + " lines";
+    }
+
     private static String ids(JSONObject r) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < Text.list(r, "copies").length(); i++) b.append(Text.list(r, "copies").optJSONObject(i).optString("id")).append(' ');
@@ -554,6 +560,11 @@ public final class Check {
         JSONObject twice = top.ask("copy", "from", three, "to", "box:", "id", "0123456789abcdef");
         want("asked again with the page's own number: the same copies, not two more", first(r).optString("id") + " " + ids(twice), "0123456789abcdef " + ids(r));
         want("anything else isn't taken for a number", first(top.ask("copy", "from", new JSONArray().put("go:/Videos/empty.mp4"), "to", "box:", "id", "../x")).optString("id").matches("[0-9a-f]{16}"));
+        world.ask("bend", "how", Text.object("late", 2));
+        String small = first(top.ask("copy", "from", new JSONArray().put("go:/Videos/empty.mp4"), "to", "box:", "id", "fedcba9876543210")).optString("state");
+        world.ask("bend", "how", Text.object("late", 0));
+        want("it has arrived before the answer to its order: done it is, and done it stays", small + " " + job("fedcba9876543210").optString("state"), "done done");
+        want("and nothing is left to be looked after", until(() -> shell.begun() == 0, 5));
         Jobs many = new Jobs((job, when) -> { });
         JSONArray lots = new JSONArray();
         for (int i = 0; i < 900; i++) lots.put(Text.object("id", "lot" + (10000 + i), "state", "done", "size", 1, "done", 1));
@@ -802,7 +813,7 @@ public final class Check {
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
-        want("not seen: no question, no open line", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        want("not seen: no question, no open line", went(), "0 bytes, 0 questions, 0 lines");
         top.clear();
         shell.on(() -> shell.seen(shell.stage.first, true));
         want("back: everything once more", until(() -> top.all("news").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("all")), 5));
@@ -831,11 +842,26 @@ public final class Check {
         Thread.sleep(500);
         world.ask("count");
         Thread.sleep(2500);
-        want("no line, no question", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        want("no line, no question", went(), "0 bytes, 0 questions, 0 lines");
         world.ask("bend", "of", "go", "how", Text.object("rate", 0));
         shell.on(() -> shell.seen(shell.stage.first, true));
         shell.on(() -> shell.seen(shell.stage.second, true));
         want("they look: what was told goes", until(() -> fake.asked.contains("untell"), 3));
+        until(() -> shell.state().optBoolean("online"), 5);
+        world.ask("bend", "of", "go", "how", Text.object("rate", 30_000_000));
+        top.ask("copy", "from", new JSONArray().put("go:/Downloads/late.bin"), "to", "box:");
+        fake.asked.clear();
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        world.ask("bend", "how", Text.object("dead", true));
+        Thread.sleep(6000);
+        want("the PC can't be reached, and nothing is said about it", fake.asked.stream().noneMatch(a -> a.startsWith("tell ")) && shell.begun() == 1);
+        world.ask("bend", "how", Text.object("dead", false));
+        want("the copy ended in the meantime: they hear it all the same", until(() -> fake.asked.stream().anyMatch(a -> a.startsWith("tell late") && a.endsWith("It's on your PC now.")), 25));
+        want("and that was the last of it", until(() -> shell.begun() == 0 && !shell.busy(), 5));
+        world.ask("bend", "of", "go", "how", Text.object("rate", 0));
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
         until(() -> shell.state().optBoolean("online"), 5);
 
         // the PC goes
