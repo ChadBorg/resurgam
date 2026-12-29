@@ -122,6 +122,8 @@ export function ring({deg = 0, lit = 0, crack = 3} = {}) {
   if (lit > 3 && crack > 2) for (const [x, y] of [[-5, -5], [5, -4], [-5, 2], [5, 3], [0, -7]]) s.put(12 + x, 12 + y * flip, M.eye, 0, 0, -.6)
   return s
 }
+// The same from further off, when he walks about: the stone, three points wide, and the band. lit: 0 to 1
+export function spot(lit = 0) { const s = new Sheet(7, 7, 3, 3), l = lit > .7 ? [4, 1] : lit > .4 ? [2, .6] : lit > .1 ? [.6, -.6] : [-.6, -1.6]; for (const [x, y, m, v] of [[0, -1, M.eye, l[1]], [-1, 0, M.eye, l[1]], [1, 0, M.eye, l[1]], [0, 0, M.eye, l[0]], [-1, 1, M.claw, 1], [1, 1, M.claw, 0], [0, 1, M.eye, l[1] - .6]]) s.put(3 + x, 3 + y, m, 0, 0, v); return s }
 // The blow of his fist reaches the floor without him: a red thread jumps from the stone on his finger to the ground. from there down, long: how far, k: 0 to 1 how much of it is still there
 export function lash({long = 50, k = 1, n = 0} = {}) {
   const s = new Sheet(40, 90, 20, 4), p = Array.from({length: 8}, (_, i) => [i && i < 7 ? 9 * (grain(i, n + 3) - .5) : 0, long * i / 7]); s.line(p, k > .6 ? 2.4 : 1.2, M.eye, {lift: k > .6 ? 1 : -1}); if (k > .6) s.line(p, 1, M.eye, {lift: 4})

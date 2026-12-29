@@ -80,9 +80,22 @@ export function* strikes(me, H = Hand(me)) {
   return H
 }
 export const struck = (me, H, d) => { H.a.elbow = [59, -61 + d]; H.a.wrist = [73, -48 + d]; H.a.roll = 172; H.a.how = 2; H.put() }          // d: how far his knees give
+// ---- somebody waits: off the finger, into the crack, staff. Seven pictures, while the rest of him does something else already. It also begins with whatever it is just then
+export function* snaps(me) {
+  const {s} = me, f = s.staff, rests = s.armL.what === "rests" && !s.beast, above = foot(KEY.dives, [OX, OY - 26]), down = foot(KEY.dives, [OX, OY]), stands = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]); let i = 0; me.stop("stone")
+  const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: i, id: rests ? "snap" + i : null}; i++ }, dusts = () => { for (let i = 0; i < 9; i++) { const d = me.rand() < .5 ? -1 : 1; me.puff(OX + d * 6 * me.rand(), 5, {vx: d * (.4 + 1.4 * me.rand()), vy: -.3 - me.rand(), g: .03, slow: .9, life: 10 + Math.floor(14 * me.rand()), m: M.bone, lift: -1.6, fade: .16}) } }
+  lit(me, 1, 1, 1, .6, .6); let from = s.beast?.pose
+  if (!from) { const r = ringAt(s.armL), at0 = [-Math.abs(r.x), r.y - (s.up || 0)]; s.ring = {lit: 1, crack: 3}; me.onSound?.("wings"); yield 1; s.ring = null; splits(me, ...at0, 6, .9); const o = at(finer(KEY.flies), at0); from = {...o, size: .62, tilt: 14}; show(flap(from, -.4, -.7)); yield 1 }
+  const mid = mixed(from, above, .55); mid.way = mid.way.map(([x, y]) => [x, y - 10]); mid.size = 1; show(flap(mid, .55, .8)); yield 1; show(flap(above, .9, 1.1)); yield 1
+  me.onSound?.("stone"); me.onFeel?.("thud"); dusts(); show(flap({...down, way: down.way.map(([x, y], n) => [x + 4 * Math.sin(Math.PI * n / 16) * (n / 32), y * (1 - .14 * n / 32)])}, -.5, .3), true); yield 2
+  show({...stands, hard: .3, crack: 1, bone: 1, heal: 1}, true); me.onSound?.("splinter"); yield 2; const p = between(stands, {...claw, hard: 1.02}, .62, {}, soft); Object.assign(p, {hard: .85, heal: 1, bone: 1}); show(p, true); yield 2; show({...claw, tilt: claw.tilt + .5}, true); yield 2
+  stood(me)
+}
+// It's his staff again, and stands where it always stands
+function stood(me) { const {s} = me; Object.assign(s, {beast: null, ring: null, gone_staff: false, staffX: null, staffY: null}); Object.assign(s.staff, {fly: [0, 0, 0, 0], one: -1, close: 0, drop: -1, bend: 0}); lit(me, 0, 0, 0, 0, 0); me.stop("stone"); me.run(me.alive(), "stone") }
 // ---- back in his chair: it wants off his finger. n: how long the hand is still
 export function* returns(me) {
-  const {s} = me, {left: l, right: r, mid: m, armL: L, staff: f} = s, H = Hand(me), {a} = H, clasps = finer(KEY.clasps), winds = finer(KEY.winds), parts = finer(KEY.parts), stone = [OX, OY]; let t = 0; me.up = true; me.hush?.("left", "right", "mid"); me.stop("stone")
+  const {s} = me, {left: l, right: r, mid: m, armL: L} = s, H = Hand(me), {a} = H, clasps = finer(KEY.clasps), winds = finer(KEY.winds), parts = finer(KEY.parts), stone = [OX, OY]; let t = 0; me.up = true; me.hush?.("left", "right", "mid"); me.stop("stone")
   const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: t++} }, ring = v => { s.ring = {lit: v, crack: 3} }
   // it burns, and pulls the hand off the book and out to the side
   for (const v of [.3, 1, .4]) { ring(v); yield 2 } ring(1); me.onSound?.("split"); L.loose = 3; Object.assign(l, {look: -1, ear: .6, lid: 0}); m.look = -1; yield 2; L.loose = 4; yield 1
@@ -106,5 +119,5 @@ export function* returns(me) {
   // the head goes back into the palm, the claw closes round the stone, and what was bone is wood
   back(5); me.onSound?.("coils"); const wide = s.beast.pose, shut = {...claw, hard: 1.02}; Object.assign(l, {jaw: 0, ear: 0}); for (let i = 1; i <= 11; i++) { const k = i / 11, p = between(wide, shut, k, {way: [0, .9], head: [0, .55], big: [0, .55], out: [.1, .6], nod: [0, .5], hole: [.2, .6], ribs: [0, .3], heart: [.05, .6], gem: [.05, .6], web: [0, .7], wing: [0, .8], L: [.2, .9], Q: [.3, 1], F: [.3, 1], B: [.4, 1], lid: [.7, .72], jaw: [.5, .75], bone: [.3, .8], crack: [.4, 1], slips: [0, .8], blow: [.2, 1]}, soft); p.hard = lerp(.5, 1.2, k); p.heal = 1; p.bone = 1; show(p, true); lit(me, ...[1, .6, 1, .5, .5].map(v => v * (1 - .5 * k))); if (i === 9) { me.onFeel?.("tap"); me.onSound?.("ring") } yield 1 }
   for (const v of [.5, -.35, .2]) { show({...claw, tilt: claw.tilt + v, L: {...claw.L, arm: claw.L.arm.map(([a, b]) => [a - 4 * v, b])}}, true); yield 1 }
-  Object.assign(s, {beast: null, gone_staff: false, staffX: null, staffY: null}); Object.assign(f, {fly: [0, 0, 0, 0], one: -1, close: 0, drop: -1, bend: 0}); lit(me, 0, 0, 0, 0, 0); me.stop("stone"); me.run(me.alive(), "stone"); m.look = 0; l.look = 0; me.up = false
+  stood(me); m.look = 0; l.look = 0; me.up = false
 }
