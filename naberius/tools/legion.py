@@ -565,6 +565,7 @@ RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "
         "asi", "ocx", "drv", "pyd", "pth", "msu", "sct", "wsc", "ps1xml", "mof"}
 PLANTS = RUNS - {"iso", "img", "vhd", "vhdx"}           # a program could be tricked into running these when they lie beside it. Pictures of disks only lie there
 PROFILES = ("windowspowershell", "powershell")          # in Documents. What lies in them runs with every PowerShell
+JUNK = {"desktop.ini", "thumbs.db", ".ds_store", ".directory", ".nomedia", ".thumbnails"}         # nobody misses these when they stay behind
 TRAPS = ("desktop.ini", "autorun.inf", "folder.htt", "*.lnk", "*.url", "*.scf", "*.library-ms", "*.search-ms", "*.searchconnector-ms", "*.settingcontent-ms")
 _FILES, _TRAPS = (re.compile("|".join(map(fnmatch.translate, p))) for p in (SECRET_FILES, TRAPS))
 _NOT_NT = re.compile(r'[<>:"|?*\\\x00-\x1f]|[. ]$|(?i:^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$))')
@@ -768,8 +769,8 @@ class Eyes:
             raise No(400, "place", "That isn't a place I know.") from None
 
     def seen(self, real, parts):
-        """What of a folder may be seen: (name, whether it is a folder, the entry of the disk)."""
-        disk, out, odd = bool(parts and parts[0][:1] == "+" and parts[0][1:] in self.disks()), [], 0
+        """What of a folder may be seen: (name, whether it is a folder, the entry of the disk). How many have names nobody can write, and how many are private."""
+        private, disk, out, odd = 0, bool(parts and parts[0][:1] == "+" and parts[0][1:] in self.disks()), [], 0
         names = parts[1:] if disk else parts
         with os.scandir(real) as all_:
             for e in all_:
@@ -780,9 +781,11 @@ class Eyes:
                     if WINDOWS:
                         s = e.stat(follow_symlinks=False)
                         if s.st_file_attributes & 6:                                            # hidden, system
+                            private += e.name.casefold() not in JUNK
                             continue
                         link = link or s.st_reparse_tag == 0xA0000003                           # a junction
                     if len(names) < 2 and not self.fits([*names, e.name], disk, folder) or secret(e.name, folder):
+                        private += e.name.casefold() not in JUNK
                         continue
                     if link or os.path.join(real, e.name) == self.at:
                         self.real([*parts, e.name])
@@ -795,7 +798,7 @@ class Eyes:
                 out.append((e.name, folder, e))
                 if len(out) >= self.FULL:       # nobody reads that many, and this device has a game to run
                     break
-        return out, odd
+        return out, odd, private
 
     @staticmethod
     def entry(name, folder, e):
@@ -822,7 +825,7 @@ class Eyes:
         with self.lock:                         # the next page is of the same list
             kept = self.pages.get(key) if first else None
         if not kept or now - kept[0] > 60:
-            all_, odd = self.seen(real, parts)
+            all_, *odd = self.seen(real, parts)
             size = lambda t: self.entry(*t).get("size", 0)
             by = {"time": lambda t: self.entry(*t).get("time", 0), "size": size, "kind": lambda t: (kind_of(t[0]), ending(t[0]))}.get(sort)
             all_.sort(key=lambda t: (sort_key(t[0]), t[0]), reverse=down and not by)
@@ -836,7 +839,7 @@ class Eyes:
                     for old in sorted(self.pages, key=lambda k: self.pages[k][0])[:-4]:
                         del self.pages[old]
         top = not parts
-        return {"at": a["at"], "name": shows(self.called(parts)), "up": "" if top else self.over(parts), "free": room(real), "total": len(kept[1]), "first": first, "odd": kept[2],
+        return {"at": a["at"], "name": shows(self.called(parts)), "up": "" if top else self.over(parts), "free": room(real), "total": len(kept[1]), "first": first, "odd": kept[2][0], "private": kept[2][1],
                 "items": [self.entry(*t) for t in kept[1][first:first + most]], "disks": self.shelf() if top and not first else [], "quick": self.quick() if top and not first else []}
 
     def over(self, parts):
@@ -995,7 +998,7 @@ class Eyes:
             real, parts = todo.popleft()
             at = f"{self.head}:/" + "/".join(parts)
             try:
-                all_, _ = self.seen(real, parts)
+                all_, *_ = self.seen(real, parts)
             except OSError:
                 continue
             for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
@@ -1857,7 +1860,7 @@ class Porter:
                     out.append((join(at, i["name"]), path, -1 if folder else i["size"], i.get("time") or 0))
                     if folder:
                         todo.append((join(at, i["name"]), path))
-                first += len(r["items"]); left += r["odd"] if first >= r["total"] else 0
+                first += len(r["items"]); left += r["odd"] + r.get("private", 0) if first >= r["total"] else 0           # what stays is told, never swallowed
                 if halt.is_set():
                     raise Away("stopped")
                 if len(out) > 50000 or below.count(os.sep) > 60:
