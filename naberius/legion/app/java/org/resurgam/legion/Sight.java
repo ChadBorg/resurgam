@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -50,7 +51,14 @@ final class Sight {
     /** So long a PC may take to wake up, and what's on it may take after that. */
     static int WAKE = 100000, STIR = 30000;
     private static final int GOODBYE = 3000;
+    /** So long the PC may take for a first picture of another monitor, then until the pointer is there, and so long a short sentence about that stays. */
+    private static final int TURN = 2500, SEEN = 1000, SAY = 6000;
+    /** So long after the opening Apollo may still be setting the PC's monitors. */
+    private static final int EARLY = 8000;
     private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
+    private static final String NO_KEYS = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.",
+            STAYS = "Your PC stays on this monitor. Perhaps the other one is switched off.", ONE = "Your PC has only one monitor.", DEAF = "Legion on your PC doesn't answer just now, so the monitor stays. Try again in a moment.",
+            BLIND = "I've asked your PC for its other monitor. If you still see the same one, Legion on the PC needs its update first.";
     private static final String LESS = ", so the picture begins with \"fastest\". You can choose another one below.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
@@ -114,7 +122,7 @@ final class Sight {
         return q.matches("sharp|quick") ? q : "even";
     }
 
-    /** {quality: "sharp" "even" "quick", sound: true, loud: false}. */
+    /** {quality: "sharp" "even" "quick", sound: true, loud: false, monitor: true}. The last one isn't a switch: it goes on to the PC's next monitor. */
     void set(JSONObject w) {
         Look l = now;
         boolean open = l != null && !l.ended.get();
@@ -128,6 +136,7 @@ final class Sight {
             if (open) l.wish(Text.object("sound", w.optBoolean("sound")));
         }
         if (w.has("loud")) home.keep("loud", w.optBoolean("loud") ? "1" : "");
+        if (w.optBoolean("monitor") && open) l.monitor();
         if (l != null) l.again();
     }
 
@@ -146,35 +155,53 @@ final class Sight {
         this.lt = lt;
         this.rt = rt;
         Look l = now;
-        if (l != null && l.on) l.pad();
+        if (l != null && l.on) {
+            l.touched = true;
+            l.pad();
+        }
     }
 
     /** x and y: 0 to 65535 over the picture. what: as in the line (0 finger down, 1 moves, 2 up, 3 all up, 8 mouse, 9 to 14 its buttons). */
     void point(int what, int finger, int x, int y) {
         Look l = now;
-        if (l != null && l.on) l.point(what, finger, Math.max(0, Math.min(65535, x)), Math.max(0, Math.min(65535, y)));
+        if (l != null && l.on) {
+            l.touched = true;
+            l.point(what, finger, Math.max(0, Math.min(65535, x)), Math.max(0, Math.min(65535, y)));
+        }
     }
 
     /** what 0: the pointer moves by so much. 1: the wheel, in 1/120. */
     void roll(int what, int x, int y) {
         Look l = now;
-        if (l != null && l.on && (x != 0 || y != 0)) l.roll(what, Math.max(-32000, Math.min(32000, x)), Math.max(-32000, Math.min(32000, y)));
+        if (l != null && l.on && (x != 0 || y != 0)) {
+            l.touched = true;
+            l.roll(what, Math.max(-32000, Math.min(32000, x)), Math.max(-32000, Math.min(32000, y)));
+        }
     }
 
     /** A button of the mouse, wherever its pointer is now. button: 0 left, 1 right, 2 middle. */
     void click(int button, boolean down) {
         Look l = now;
-        if (l != null && l.on) l.click(button, down);
+        if (l != null && l.on) {
+            l.touched = true;
+            l.click(button, down);
+        }
     }
 
     void key(int code, boolean down) {
         Look l = now;
-        if (l != null && l.on) l.key(code, down);
+        if (l != null && l.on) {
+            l.touched = true;
+            l.key(code, down);
+        }
     }
 
     void text(String words) {
         Look l = now;
-        if (l != null && l.on) l.text(words);
+        if (l != null && l.on) {
+            l.touched = true;
+            l.text(words);
+        }
     }
 
     /** Nothing stays pressed over there. */
@@ -223,6 +250,19 @@ final class Sight {
         private boolean called;
         private volatile int anew;                              // how often the PC was asked once more since the line broke
         private JSONArray steer = new JSONArray();
+        private final Object turning = new Object();    // one change of the monitor at a time
+        private final AtomicInteger presses = new AtomicInteger();
+        private final AtomicBoolean checks = new AtomicBoolean();
+        private volatile Monitors known;                // what the PC said last about its monitors
+        private volatile boolean pressing, asked, touched;      // a change is under way; a whole picture was asked for; somebody has touched something since it opened
+        private int brought;                            // how often the monitor was brought back because Apollo had begun anew
+        private int turn;                               // Apollo's key for the monitor that is seen, as far as we know: 0 is F1
+        private volatile int[] frame;                   // how large that one is. Nothing: not proved, and then nobody guesses where the black beside it is
+        private volatile int rights = -1;
+        private int whole;                              // whole pictures from the PC so far
+        private String said = "";                       // a sentence that stands in the note's place for a moment
+        private long until;
+        private int black;                              // fingers that went down beside the monitor. The mouse is number 31
         private volatile Ray ray;
         private long ear;
         private final short[] pcm = new short[5760 * 2];
@@ -289,7 +329,7 @@ final class Sight {
 
         synchronized void again() {
             if (now != this || gone) return;
-            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "sound", sound && home.kept("mute").isEmpty(),
+            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", !said.isEmpty() ? said : note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "sound", sound && home.kept("mute").isEmpty(),
                     "quality", quality(), "loud", home.kept("loud").equals("1"), "poor", poor);
             told = s;
             home.sight(s);
@@ -449,6 +489,9 @@ final class Sight {
             String id = this.id;
             this.id = "";
             round.stop();
+            synchronized (this) {
+                notifyAll();                            // whoever waits for another monitor's picture
+            }
             Ray r = ray;
             ray = null;
             if (r != null) {
@@ -526,6 +569,13 @@ final class Sight {
             synchronized (Sight.this) {
                 buttons = lx = ly = rx = ry = lt = rt = 0;
             }
+            touched = false;
+            brought = 0;
+            if (see.equals("box")) hands.execute(() -> {
+                synchronized (turning) {
+                    back();
+                }
+            });
         }
 
         /** Every second: an echo, the numbers, and now and then a word to the PC that we still look. */
@@ -540,6 +590,12 @@ final class Sight {
                     r.close();
                 }
                 numbers();
+                synchronized (this) {
+                    if (!said.isEmpty() && System.nanoTime() - until > 0) {
+                        said = "";
+                        again();
+                    }
+                }
                 String id = this.id;
                 if (n % (STILL / 1000) == 0 && on && see.equals("box") && !id.isEmpty()) hands.execute(() -> {
                     try {
@@ -616,6 +672,7 @@ final class Sight {
                     steer = new JSONArray().put("pad").put("touch").put("mouse").put("keys").put("text");
                     where = "desktop";
                     if (i.rights >= 0 && (i.rights & Apollo.HANDS) == 0) note = LOOK;
+                    rights = i.rights;
                 }
                 again();
                 synchronized (this) {                   // until it ends: over(), stop(), or another quality is wanted
@@ -653,6 +710,282 @@ final class Sight {
         private int kbps(int w, int h, int fps) {
             double much = w * (double) h / (1920 * 1080) * (fps > 60 ? 1 + (fps - 60) / 90.0 : fps / 60.0);
             return (int) Math.max(3000, Math.min(150000, much * (least() ? 8000 : quality().equals("sharp") ? 60000 : quality().equals("quick") ? 14000 : 30000)));
+        }
+
+        // ------------------------------------------------------------ the PC's monitors
+
+        private void say(String words) {
+            synchronized (this) {
+                said = words;
+                until = System.nanoTime() + (words.length() > 100 ? 2 : 1) * SAY * 1000000L;       // the long ones tell somebody to do something
+            }
+            again();
+        }
+
+        /** The next one, please. Pressed quickly, two of them wait, and more would only be a surprise later on. */
+        void monitor() {
+            if (!see.equals("box") || !on) return;
+            if (presses.incrementAndGet() > 2) presses.decrementAndGet();
+            else hands.execute(() -> {
+                synchronized (turning) {
+                    try {
+                        next();
+                    } finally {
+                        presses.decrementAndGet();
+                    }
+                }
+            });
+        }
+
+        private boolean lets(int right) {
+            return rights < 0 || (rights & right) != 0;
+        }
+
+        /** What its own Legion says about them. Nothing: it's older and doesn't know the question. */
+        private Monitors ask(Halt round) throws Away, No {
+            String id = this.id;
+            if (id.isEmpty() || round.on()) throw new Away("broken");
+            return Monitors.of(line.ask("POST", "/sight/" + id, Text.object("state", "on", "monitors", true), 5, round));
+        }
+
+        private void middle() {
+            Engine.points(16383, 16383, 32767, 32767);
+        }
+
+        /** Lays the pointer into the middle of the picture and asks on which monitor that is. Nobody else knows which one Apollo shows. */
+        private Monitors look(Halt round) throws Away, No {
+            middle();
+            round.sleep(60 + Math.max(0, Math.min(500, Engine.echo())));
+            return ask(round);
+        }
+
+        private void next() {
+            Halt round;
+            synchronized (this) {
+                round = this.round;
+            }
+            if (!on || round.on()) return;
+            if (!lets(Apollo.KEYS)) {
+                say(NO_KEYS);
+                return;
+            }
+            boolean mouse = lets(Apollo.MOUSE);
+            Monitors m;
+            try {
+                m = mouse ? look(round) : ask(round);
+            } catch (Away | No e) {
+                if (!round.on()) say(DEAF);
+                return;
+            }
+            known = m;
+            if (m != null && m.size() == 1) {
+                frame = m.alike();
+                say(ONE);
+            } else if (m == null) {
+                if (press(turn == 0 ? 1 : 0, round)) {
+                    if (mouse) middle();
+                    say(BLIND);
+                } else if (!round.on()) say(STAYS);
+            } else if (turns(m, -1, mouse, round)) keep();
+            else if (!round.on()) say(STAYS);
+        }
+
+        /**
+         * What is remembered about the PC's monitors: {last: the one seen last, begins: the one Apollo began with, keys: [2, 1]}. Those are Windows'
+         * own numbers, and the first key is Apollo's F1. Which key is which one only shows when it's pressed: Apollo has an order of its own, and begins where it wants.
+         */
+        private JSONObject memory() {
+            try {
+                return new JSONObject(home.kept("monitor"));
+            } catch (JSONException e) {
+                return new JSONObject();
+            }
+        }
+
+        /** The key of that monitor, or -1: it never was pressed. */
+        private int key(int number) {
+            JSONArray keys = Text.list(memory(), "keys");
+            for (int k = 0; k < keys.length(); k++) if (number >= 0 && keys.optInt(k, -1) == number) return k;
+            return -1;
+        }
+
+        private void learn(int k, int number) {
+            if (number < 0 || key(number) == k) return;
+            JSONArray old = Text.list(memory(), "keys"), keys = new JSONArray();
+            for (int i = 0; i < Math.max(old.length(), k + 1); i++) keys.put(i == k ? number : old.optInt(i, -1) == number ? -1 : old.optInt(i, -1));
+            remember("keys", keys);
+        }
+
+        private void remember(String what, Object how) {
+            JSONObject w = memory();
+            Text.put(w, what, how);
+            home.keep("monitor", w.toString());
+        }
+
+        /** The next look begins there. */
+        private void keep() {
+            Monitors m = known;
+            int number = m == null ? -1 : m.here();
+            remember("last", number >= 0 ? number : Text.list(memory(), "keys").optInt(turn, -1));
+        }
+
+        /** The keys in the order in which they are worth a try. want -1: any other monitor, so round and round, and the one that's seen comes last. */
+        private int[] order(Monitors m, int want) {
+            int n = m.size(), here = key(m.here()), at = 0;
+            int[] out = new int[n];
+            if (want < 0) {
+                for (int i = 1; i <= n; i++) out[at++] = ((here < 0 ? turn : here) + i) % n;
+                return out;
+            }
+            int first = key(want);
+            if (first >= 0 && first < n) out[at++] = first;
+            for (int k = 0; k < n; k++) if (k != first && k != here) out[at++] = k;        // the main one is the first one in Apollo's list, as a rule
+            if (here >= 0 && here < n && here != first) out[at] = here;                    // one was unplugged, and its key may belong to another one now
+            return out;
+        }
+
+        /** Goes to another monitor, or to that one. m: what the PC said just now, with the pointer in the middle of the picture. False: it's the same as before. */
+        private boolean turns(Monitors m, int want, boolean mouse, Halt round) {
+            for (int k : order(m, want)) {
+                boolean went = go(k, m, mouse, round);
+                if (round.on()) return false;
+                if (!went) continue;
+                Monitors now = known;
+                if (want < 0 || now == null || now.here() < 0 || now.here() == want) return true;
+                m = now;
+            }
+            return false;
+        }
+
+        /** One key. True: it's another monitor than before. The frame is only what is proved: a tap must never be swallowed because of a guess. */
+        private boolean go(int k, Monitors m, boolean mouse, Halt round) {
+            pressing = true;
+            try {
+                boolean came = press(k, round);
+                frame = m.alike();
+                if (!mouse || m.here() < 0) {           // a game over there holds the pointer: then it has to be believed
+                    if (came && mouse) middle();
+                    return came;
+                }
+                try {
+                    // a whole picture can also be one of the old monitor, just asked for: so the other one gets a moment
+                    for (long end = System.nanoTime() + (came ? SEEN : 0) * 1000000L; !round.on(); round.sleep(100)) {
+                        Monitors now = look(round);
+                        if (now == null || now.here() != m.here()) {
+                            known = now;
+                            turn = k;
+                            frame = now == null ? null : now.here() < 0 ? now.alike() : now.seen();
+                            if (now != null) learn(k, now.here());
+                            return true;
+                        }
+                        if (System.nanoTime() > end) break;
+                    }
+                } catch (Away | No e) {
+                    return came;                        // if the picture did come, only its Legion says no more: nothing to complain about
+                }
+                if (round.on()) return false;
+                frame = m.seen();
+                if (came) learn(k, m.here());
+                return false;
+            } finally {
+                pressing = false;
+            }
+        }
+
+        /** A new stream begins where Apollo wants. Then the one that was seen last comes back, or else the main one. */
+        private void back() {
+            Halt round;
+            synchronized (this) {
+                round = this.round;
+            }
+            boolean mouse = lets(Apollo.MOUSE);
+            frame = null;
+            known = null;
+            try {
+                Monitors m = ask(round);
+                if (m == null) return;
+                known = m;
+                frame = m.alike();
+                if (m.size() == 1 || !lets(Apollo.KEYS)) return;
+                int want = memory().optInt("last", -1), begins = memory().optInt("begins", -1);
+                if (!m.has(want)) want = m.main();
+                turn = Math.max(0, key(begins));
+                if (m.game) return;                     // somebody may be playing there: they'd feel the pointer jump. Then it stays where Apollo begins
+                if (mouse) m = look(round);
+                if (m == null) return;
+                known = m;
+                if (m.here() < 0) {                     // nobody can prove it, so only what is known from before
+                    int k = key(want);
+                    if (begins >= 0 && begins != want && k >= 0 && k < m.size()) go(k, m, mouse, round);
+                    return;
+                }
+                begins = m.here();
+                remember("begins", begins);
+                turn = Math.max(0, key(begins));
+                frame = m.seen();
+                if (begins != want) turns(m, want, mouse, round);
+            } catch (Away | No e) {
+                // then it begins where it is
+            }
+        }
+
+        /**
+         * The PC sent a whole picture that nobody here asked for: Apollo has begun anew over there, because a monitor has got another size (a game does that, and Apollo
+         * itself at the beginning), and perhaps it shows another one now. As long as nobody has touched anything, it's brought back. Later on nobody moves the owner's
+         * pointer for that: only what was known about the black goes. sure false: something was lost on the way, and that's why it came.
+         */
+        private void check(boolean sure) {
+            synchronized (turning) {
+                checks.set(false);
+                Halt round;
+                synchronized (this) {
+                    round = this.round;
+                }
+                if (!on || round.on()) return;
+                if (sure && !touched && brought < 3 && System.nanoTime() / 1000000 - began < EARLY) {
+                    brought++;
+                    back();
+                    return;
+                }
+                Monitors before = known;
+                try {
+                    Monitors m = ask(round);
+                    if (!sure && m != null && before != null && m.same(before)) return;
+                    known = m;
+                    frame = m == null ? null : m.alike();
+                } catch (Away | No e) {
+                    frame = null;
+                }
+            }
+        }
+
+        /**
+         * Ctrl, Alt and Shift with F1, F2 ...: Apollo takes the last one for itself and shows that monitor. The other three do reach the PC, for a moment and let go
+         * again: those on the right, which games leave alone. False: no picture came of it.
+         */
+        private boolean press(int k, Halt round) {
+            int before, f = k < 10 ? 59 + k : 77 + k;
+            synchronized (this) {
+                before = whole;
+            }
+            if (!on || round.on()) return false;
+            frame = null;                               // until it's known which one it is
+            int[] with = {97, 54, 100};
+            for (int code : with) key(code, true);
+            key(f, true);
+            key(f, false);
+            for (int i = with.length - 1; i >= 0; i--) key(with[i], false);
+            long end = System.nanoTime() + TURN * 1000000L, left;
+            synchronized (this) {
+                try {
+                    while (whole == before && !round.on() && (left = (end - System.nanoTime()) / 1000000) > 0) wait(left);
+                } catch (InterruptedException e) {
+                    return false;
+                }
+                boolean came = whole != before && !round.on();
+                if (came) turn = k;
+                return came;
+            }
         }
 
         /** Four digits, once in the life of this app: Apollo wants to know a new device. */
@@ -823,7 +1156,10 @@ final class Sight {
             } catch (IOException e) {
                 r.close();
             }
-            else if (engine.equals("moonlight") && on && what.optBoolean("key")) Engine.key();
+            else if (engine.equals("moonlight") && on && what.optBoolean("key")) {
+                asked = true;
+                Engine.key();
+            }
         }
 
         void sharper() {
@@ -851,14 +1187,25 @@ final class Sight {
         }
 
         @Override public ByteBuffer room(int size, boolean key, long us, int number) {
+            boolean gap = this.number >= 0 && number - this.number > 1;
             if (this.number >= 0) tally.lost(number - this.number - 1);
             this.number = number;
+            if (key) {
+                synchronized (this) {
+                    whole++;
+                    notifyAll();
+                }
+                boolean sure = !asked && !gap;
+                asked = false;
+                if (!pressing && on && (sure || frame != null) && checks.compareAndSet(false, true)) hands.execute(() -> check(sure));
+            }
             tally.came(us, size);
             return lens.room(size, key, us);
         }
 
         @Override public boolean sent(int size) {
             boolean taken = size > 0 && lens.sent(size);
+            if (!taken) asked = true;                   // the engine asks for a whole one then
             if (taken && fresh) {
                 fresh = false;
                 there();
@@ -933,6 +1280,19 @@ final class Sight {
             if (ray != null) {
                 if (may(what > 7 ? "mouse" : "touch")) send(Ray.POINT, ByteBuffer.allocate(6).put((byte) what).put((byte) which).putShort((short) x).putShort((short) y).array());
                 return;
+            }
+            int[] m = frame;                            // beside the monitor there is nothing to touch
+            int[] at = m == null || what == 3 ? new int[] {x, y, 0} : Monitors.inside(x, y, w, h, m);
+            x = at[0];
+            y = at[1];
+            boolean down = what == 0 || what > 8 && what % 2 == 1, up = what == 2 || what > 8 && !down;
+            int bit = 1 << (what < 8 ? which & 15 : 31 - (what - 9 >> 1 & 3));
+            synchronized (this) {
+                if (what == 3) black &= ~0xffff;
+                else if (down) black = at[2] != 0 ? black | bit : black & ~bit;
+                boolean none = what != 3 && what != 8 && (black & bit) != 0;
+                if (up) black &= ~bit;
+                if (none) return;
             }
             if (what < 8 && fingers) {
                 Engine.touch(what == 0 ? Engine.DOWN : what == 1 ? Engine.MOVE : what == 2 ? Engine.UP : Engine.NONE, which, x / 65535f, y / 65535f);

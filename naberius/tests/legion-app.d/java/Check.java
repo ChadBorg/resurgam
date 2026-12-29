@@ -1147,6 +1147,12 @@ public final class Check {
 
     // ---------------------------------------------------------------- the screens of the others
 
+    /** Where a finger on a picture of 1920x1080 lands, in its dots. */
+    private static String at(int x, int y, int[] monitor) {
+        int[] r = Monitors.inside(x, y, 1920, 1080, monitor);
+        return Math.round(r[0] * 1920 / 65535.0) + " " + Math.round(r[1] * 1080 / 65535.0) + " " + r[2];
+    }
+
     static void papers() throws Exception {
         byte[][] made = Papers.make();
         Papers p = new Papers(made[0], made[1]);
@@ -1160,6 +1166,13 @@ public final class Check {
         film = new byte[] {0, 0, 0, 1, 0x40, 1, 1, 0, 0, 0, 1, 0x42, 1, 2, 0, 0, 1, 0x44, 1, 3, 0, 0, 1, 0x26, 1, 9, 9, 9};
         sets = Nal.sets("hevc", java.nio.ByteBuffer.wrap(film));
         want("and in the other kind", Text.hex(sets[0]) + " " + sets[1].length, "00000001400101" + "00000001420102" + "00000001440103" + " 0");
+        Monitors two = Monitors.of(new JSONObject("{\"monitors\": [[2560, 1440, 2], [1080, 1920, 1]], \"pointer\": 1, \"main\": 0}"));
+        want("the PC's monitors", two.size() + " " + two.here() + " " + two.main() + " " + two.seen()[0] + " " + two.alike() + " " + two.has(2) + two.has(3), "2 1 2 1080 null truefalse");
+        want("two of the same shape: the black is the same on both", Monitors.of(new JSONObject("{\"monitors\": [[2560, 1440, 2], [1920, 1080, 1]]}")).alike()[0], 2560);
+        want("a PC that doesn't say, or says nonsense", Monitors.of(new JSONObject()) + " " + Monitors.of(new JSONObject("{\"monitors\": [[0, 5, 1]]}")) + " " + Monitors.of(new JSONObject("{\"monitors\": [[800, 600]]}")) + " " + Monitors.of(new JSONObject("{\"monitors\": [[800, 600, 1]], \"pointer\": 7, \"main\": 9}")).here(), "null null null -1");
+        want("an upright one in a wide picture: its middle, its edge, the black beside it", at(32768, 32768, two.seen()) + ", " + at(656 * 65535 / 1920 + 40, 32768, two.seen()) + ", " + at(655 * 65535 / 1920, 32768, two.seen()), "960 540 0, 657 540 0, 657 540 1");
+        want("one of the same shape has no black, and every corner can be reached", at(0, 0, new int[] {2560, 1440}) + ", " + at(65535, 65535, new int[] {2560, 1440}), "0 0 0, 1920 1080 0");
+        want("a very wide one: above and below", at(32768, 100, new int[] {3440, 1440}) + ", " + at(100, 32768, new int[] {3440, 1440}), "960 139 1, 3 540 0");
         want("the keyboard", Codes.windows(30) + " " + Codes.windows(28) + " " + Codes.windows(105) + " " + Codes.windows(250), (int) 'A' + " 13 37 0");
     }
 
