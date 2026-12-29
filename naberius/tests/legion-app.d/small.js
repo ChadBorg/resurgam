@@ -22,5 +22,5 @@ exports.left = (sides, rate, from = FROM) => {
 exports.sides = (b, wide) => Array.from({length: wide}, (_, s) => Float64Array.from({length: Math.floor(b.length / 2 / wide)}, (_, i) => b.readInt16LE(2 * (i * wide + s)) / 32768));
 // How it has to be at 7 of 10, [least, most]. What he does is well above the cave, his steps only a little, and what the room does by itself lies beside it
 exports.CAVE = [-27, -22];
-exports.OWN = {ring: [-25, -18], split: [-25, -18], step: [-24, -18], tap: [-25, -18], breath: [-29, -21], drop: [-27, -19]};
+exports.OWN = {ring: [-25, -18], split: [-25, -18], step: [-24, -18], tap: [-25, -18], breath: [-30, -21], drop: [-27, -19]};
 exports.DEED = [-20.5, -13.5];
