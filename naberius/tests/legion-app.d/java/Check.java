@@ -205,12 +205,13 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds link looks pieces copies breaks away end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds link looks pieces far copies breaks away end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
                     case "looks": looks(); break;
                     case "pieces": pieces(); break;
+                    case "far": far(); break;
                     case "copies": copies(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
@@ -367,6 +368,99 @@ public final class Check {
 
     static void begin2(String what, Supplier<Boolean> does) {
         want(what, does.get());
+    }
+
+    // ---------------------------------------------------------------- a file that stays over there and is read here
+
+    static String far(Far f, long at, int size, byte[] right) {
+        byte[] b = new byte[size];
+        try {
+            int n = f.read(at, b, size);
+            return n + " " + Arrays.equals(Arrays.copyOf(b, n), at >= right.length || at < 0 ? new byte[0] : Arrays.copyOfRange(right, (int) at, (int) Math.min(right.length, at + size)));
+        } catch (Away e) {
+            return e.why;
+        } catch (No e) {
+            return e.status + " " + e.what;
+        }
+    }
+
+    static void far() throws Exception {
+        for (String good : new String[] {"box:", "go:", "box:/+D/Films/a b.mkv", "go:/a\\b", "go:/.hidden/x..y", "box:/x./y", "go:/a\nb"}) want("a place: " + Text.line(good), Far.place("m1/" + good, "m1"), good);
+        for (String no : new String[] {"thor:/x", "app:/x", "share:/x", "box:/..", "box:/a/../b", "go:/a/./b", "box:/a/.. /b", "box:/a/.../b", "box:/ /b", "box:/a//b", "box:/a/", "go:/", "box:/a\\..\\b", "box", "", "box:x", "go:/a\0b", "/etc/passwd", "file:///x"})
+            want("not one: " + no.replace("\0", "0"), Far.place("m1/" + no, "m1"), null);
+        want("with the mark of another link", String.valueOf(Far.place("m2/box:/x", "m1")) + Far.place("box:/x", "m1") + Far.place("/box:/x", ""), "nullnullnull");
+        want("inside a folder", Far.inside("box:", "box:/x") && Far.inside("box:/a", "box:/a/b/c"));
+        want("not inside", !Far.inside("box:/a", "box:/ab") && !Far.inside("box:/a", "box:/a") && !Far.inside("box:/a", "go:/a/b") && !Far.inside("box:/a", "box:/a/") && !Far.inside("box:/a/b", "box:/a"));
+
+        byte[] film = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Videos/film.mp4").toPath());
+        Far f = shell.far("go:/Videos/film.mp4");
+        want("its size", f.size, film.length);
+        want("the beginning", far(f, 0, 64, film), "64 true");
+        want("over the edge of a block", far(f, Far.BLOCK - 10, 100, film), "100 true");
+        want("over many blocks at once", far(f, 1000, 5 * Far.BLOCK, film), 5 * Far.BLOCK + " true");
+        want("the end: only then fewer", far(f, film.length - 100, 4096, film), "100 true");
+        want("behind the end", far(f, film.length, 10, film) + " " + far(f, film.length + 5L, 10, film) + " " + far(f, -5, 10, film), "0 true 0 true 0 true");
+        java.util.Random by = new java.util.Random(7);
+        int fine = 0;
+        for (int i = 0; i < 300; i++) {
+            int at = by.nextInt(film.length), size = 1 + by.nextInt(200000);
+            if (far(f, at, size, film).equals(Math.min(size, film.length - at) + " true")) fine++;
+        }
+        want("three hundred jumps", fine, 300);
+        long begun = System.nanoTime();
+        boolean all = true;
+        for (int at = 0; at < film.length; at += 65536) all &= far(f, at, 65536, film).endsWith("true");
+        want("from end to end in small pieces, every byte right", all);
+
+        world.ask("write", "at", "go:/Downloads/game.iso", "seed", 5, "size", 80_000_000);
+        byte[] game = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Downloads/game.iso").toPath());
+        Far g = shell.far("go:/Downloads/game.iso");
+        begun = System.nanoTime();
+        for (int at = 0; at < 60_000_000; at += 65536) all &= far(g, at, 65536, game).equals("65536 true");
+        System.out.printf("      60 MB of a game in pieces of 64 KB, none of it here before: %.0f MB/s%n", 60 / ((System.nanoTime() - begun) / 1e9));
+        want("a game", all);
+        begun = System.nanoTime();
+        for (int i = 0; i < 20; i++) far(g, 1_000_000 + i * 2_900_000L, 2048, game);
+        System.out.printf("      one jump: %.1f ms%n", (System.nanoTime() - begun) / 2e7);
+        world.ask("write", "at", "go:/Downloads/game.iso", "seed", 6, "size", 80_000_000);
+        want("changed over there meanwhile: no mixture of old and new", far(g, 70_000_000, 1000, game).startsWith("409"));
+        g.close();
+
+        Far h = shell.far("go:/Downloads/game.iso");
+        far(h, 0, 1000, game);
+        world.ask("bend", "how", Text.object("dead", true));
+        begun = System.nanoTime();
+        String got = far(h, 60_000_000, 1000, game);
+        double took = (System.nanoTime() - begun) / 1e9;
+        want("the PC is gone: an error, not a wait for ever (" + Math.round(took * 10) / 10. + " s)", got.equals("silent") && took < 14);
+        begun = System.nanoTime();
+        for (int i = 0; i < 50; i++) far(h, 30_000_000 + i * 600_000, 1000, game);
+        want("then at once", (System.nanoTime() - begun) / 1e9 < 1);
+        world.ask("bend", "how", Text.object("dead", false));
+        want("there again", until(() -> far(h, 60_000_000, 1000, new byte[80_000_000]).startsWith("1000"), 15));
+        world.ask("bend", "how", Text.object("rate", 1));                  // the line stands, and nothing comes through it
+        begun = System.nanoTime();
+        got = far(h, 10_000_000, 1000, game);
+        took = (System.nanoTime() - begun) / 1e9;
+        want("the PC says nothing at all: an error after " + Math.round(took * 10) / 10. + " s", !got.endsWith("true") && took < 14);
+        world.ask("bend", "how", Text.object("rate", 0));
+        world.ask("hang");
+        want("back again: it reads on by itself", until(() -> far(h, 60_000_000, 1000, new byte[80_000_000]).startsWith("1000"), 15));
+        h.close();
+        want("closed", far(h, 20_000_000, 10, game), "stopped");
+        for (String no : new String[] {"go:/Downloads", "go:/Downloads/nothing.iso", "go:/.ssh/id_ed25519"}) {
+            String why = "";
+            try {
+                shell.far(no);
+            } catch (No n) {
+                why = "no";
+            } catch (Away a) {
+                why = a.why;
+            }
+            want("can't be opened: " + no, why, "no");
+        }
+        want("every hand came back", until(() -> shell.turns.pieces.availablePermits() == 4 && shell.turns.lists.availablePermits() == 2, 10));
+        want("switched on, and off by the owner", shell.drives());
     }
 
     static void copies() throws Exception {

@@ -53,6 +53,9 @@ interface Phone {
     /** {files: [{name, size, ref}]} */
     void pick(Later then);
 
+    /** Which other devices show up as drives in Android's own "open a file" may have changed. */
+    void drives();
+
     void leave();
 
     void tilt(boolean on);

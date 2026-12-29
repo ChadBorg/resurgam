@@ -70,6 +70,8 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     private Sheet typing;
     private final Map<Integer, Later> waiting = new HashMap<>();
     private volatile boolean tilts;
+    private int running, percent = -1, reads;           // what the notification is about
+    private String carried = "", read = "";
     private boolean sensing;
     private float[] level, last;
 
@@ -376,8 +378,9 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     @Override public void forget() {
         Vault.forget();
-        String second = kept("second"), swapab = kept("swapab");
-        kept.edit().clear().putString("second", second).putString("swapab", swapab).apply();
+        SharedPreferences.Editor e = kept.edit().clear();
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
     }
@@ -465,8 +468,33 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     // ---------------------------------------------------------------- files
 
+    private synchronized void notice() {
+        if (running > 0 || reads == 0) Carry.show(app, running, carried, percent);
+        else Carry.show(app, reads, "Another app reads " + read, -1);           // the device may sleep meanwhile
+    }
+
+    boolean busy() {
+        return shell.busy() || reads > 0;
+    }
+
+    /** Files of other devices that other apps have open (Drives). Android mustn't put this one to sleep under them. */
+    synchronized void reading(int by, String name) {
+        reads += by;
+        if (by > 0) read = name;
+        notice();
+    }
+
+    @Override public void drives() {
+        Drives.changed(app);
+    }
+
     @Override public void carry(int running, String words, int percent) {
-        Carry.show(app, running, words, percent);
+        synchronized (this) {
+            this.running = running;
+            carried = words;
+            this.percent = percent;
+            notice();
+        }
         if (running > 0 && Build.VERSION.SDK_INT >= 33 && kept("notify").isEmpty() && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) main.post(() -> {
             Activity h = host();
             if (h == null || !kept("notify").isEmpty()) return;

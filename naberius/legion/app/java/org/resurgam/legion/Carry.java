@@ -84,7 +84,7 @@ public final class Carry extends Service {
             here = this;
             locks();
         }
-        if (!((App) getApplication()).droid().shell.busy()) stopSelf(id);      // it was over before this began
+        if (!((App) getApplication()).droid().busy()) stopSelf(id);      // it was over before this began
         return START_NOT_STICKY;
     }
 

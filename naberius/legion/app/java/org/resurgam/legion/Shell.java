@@ -105,7 +105,7 @@ final class Shell implements Carrier.Home {
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "silent" : this.why;
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -159,6 +159,21 @@ final class Shell implements Carrier.Home {
     }
 
     /** Whether Android has a reason to let the app live. */
+    // ---------------------------------------------------------------- for other apps, through Android's own "open a file" (Drives)
+
+    boolean drives() {
+        return line.linked() && !phone.kept("drives").equals("off");
+    }
+
+    /** As a page's question, for whoever may only look. */
+    JSONObject look(String path, double patience) {
+        return call(Text.object("method", "GET", "path", path, "patience", patience));
+    }
+
+    Far far(String where) throws Away, No {
+        return new Far(line, turns, hands, where);
+    }
+
     boolean busy() {
         return carrier.busy() || quiet;
     }
@@ -501,6 +516,10 @@ final class Shell implements Carrier.Home {
                 if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("volume", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
                 sounds.set(!phone.kept("sound").equals("off"), volume());
                 phone.hear(sounds);
+                if (w.has("drives")) {
+                    phone.keep("drives", w.optBoolean("drives") ? "" : "off");
+                    phone.drives();
+                }
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
                     phone.keep("second", w.optString("second"));
@@ -775,6 +794,7 @@ final class Shell implements Carrier.Home {
                 return Text.object("ok", false, "words", "This device couldn't lock the key away, so nothing was linked.");
             }
             phone.keep("box", host + ":" + port);
+            phone.keep("mark", Text.number(8));
             line.link(host, port, kept);
             synchronized (this) {
                 online = false;
@@ -782,6 +802,7 @@ final class Shell implements Carrier.Home {
                 look = true;
             }
             tellState();
+            phone.drives();
             again();
             return Text.object("ok", true, "words", "Done. This app and the mother box are linked now.");
         } catch (Away a) {
@@ -810,6 +831,7 @@ final class Shell implements Carrier.Home {
         jobs.clear();
         files.clear();
         phone.forget();
+        phone.drives();
         tellState();
         return Text.object("ok", true, "words", words);
     }

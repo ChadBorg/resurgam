@@ -78,7 +78,7 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
      can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5},     // see "Settings"
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -133,6 +133,9 @@ When the app isn't linked it comes all the same: say that first.
 ## When nobody looks
 What the owner has begun here (a copy, an errand) is looked after for up to half an hour when they leave the app, and an ordinary notification says when the mother box asks something, when it's done, or when it didn't work. The page does nothing for that. At rest nothing runs.
 Android's quick settings have a tile "Wake the PC" if the owner puts it there.
+
+## The PC and the Go in every app
+In Android's own "open a file", whichever app opens it, there are two more drives, "My PC" and "Legion Go". What the owner picks there is read piece by piece while that app has it open, nothing is copied and nothing can be written. The page does nothing for that; it only has the switch: `Shell.set({drives: false})`.
 
 ## Speaking, feeling, notes
 
@@ -209,9 +212,10 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
     Shell.set({sound: true, volume: 0.5})       // one switch, one volume (0 to 1, felt evenly). On and quiet at the beginning
+    Shell.set({drives: true})       // "My PC and my Go in other apps' file boxes". Off: also what was allowed before opens nothing
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
 All are in `state().set`.
 
 ## What stays when the app is closed
-The link, the swap, the settings above, `localStorage`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.
+The link, the swap, the settings above, `localStorage`. The settings also survive `unlink()`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

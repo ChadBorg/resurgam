@@ -487,7 +487,13 @@ public class Robo {
             Give give = Robolectric.setupContentProvider(Give.class, Give.NAME);
             want("and Give has it", give.openFile(view[0].getData(), "r").getStatSize() > 100);
             want("its type and name", give.getType(view[0].getData()) + " " + view[0].getData().getLastPathSegment(), "text/plain notes.txt");
+
+            this.world = world;
+            drives(p);
+
             r = ask(p, "unlink");
+            want("no drives any more", drive.queryRoots(null).getCount(), 0);
+            want("and the old addresses open nothing", closed(kept));
             want("unlinked, the Keystore is empty", r.optBoolean("ok") && Keys.ALL.isEmpty());
             want("and nothing that was fetched stays", until(() -> {
                 File[] left = new File(app.getCacheDir(), "open").listFiles();
@@ -497,6 +503,95 @@ public class Robo {
         main.pause().stop().destroy();
         idle(0);
         Line.alone = false;
+    }
+
+    private Drives drive;
+    private Check.World world;
+    private String kept;
+
+    /** Whether nothing at all comes of an id. */
+    private boolean closed(String id) {
+        try {
+            drive.queryDocument(id, null);
+            return false;
+        } catch (java.io.FileNotFoundException e) {
+            // so it should be
+        }
+        try {
+            if (drive.queryChildDocuments(id, null, (String) null).getCount() > 0) return false;      // empty, with a sentence
+        } catch (java.io.FileNotFoundException e) {
+            // so it should be
+        }
+        try {
+            drive.openDocument(id, "r", null);
+            return false;
+        } catch (java.io.FileNotFoundException e) {
+            return true;
+        }
+    }
+
+    private static List<String> column(android.database.Cursor c, String name) {
+        List<String> all = new ArrayList<>();
+        while (c.moveToNext()) all.add(c.getString(c.getColumnIndexOrThrow(name)));
+        return all;
+    }
+
+    /** The PC and the Go in Android's own "open a file". */
+    private void drives(RoboWebMessagePort p) throws Exception {
+        android.content.pm.ProviderInfo info = app.getPackageManager().getProviderInfo(new android.content.ComponentName(app, Drives.class), 0);
+        want("the drives are for Android itself, nobody else", info.exported && "android.permission.MANAGE_DOCUMENTS".equals(info.readPermission) && "android.permission.MANAGE_DOCUMENTS".equals(info.writePermission) && info.grantUriPermissions);
+        drive = Robolectric.buildContentProvider(Drives.class).create(info).get();
+        android.database.Cursor c = drive.queryRoots(null);
+        want("two drives", column(c, android.provider.DocumentsContract.Root.COLUMN_TITLE), "[My PC, Legion Go]");
+        c.moveToPosition(-1);
+        String go = column(c, android.provider.DocumentsContract.Root.COLUMN_DOCUMENT_ID).get(1);
+        want("nothing can be written: no such flag", c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow(android.provider.DocumentsContract.Root.COLUMN_FLAGS)) == android.provider.DocumentsContract.Root.FLAG_SUPPORTS_IS_CHILD);
+        c = drive.queryChildDocuments(go, null, (String) null);
+        List<String> ids = column(c, android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+        want("its folders, each once, nothing private", ids.contains(go + "/Documents") && ids.contains(go + "/Videos") && ids.size() == new java.util.HashSet<>(ids).size() && ids.stream().noneMatch(i -> i.contains(".ssh")));
+        c = drive.queryChildDocuments(go + "/Documents", null, (String) null);
+        want("its files, whatever they are called", column(c, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME).contains("50% & more + ünï 🦇?#.txt"));
+        kept = go + "/Documents/notes.txt";
+        c = drive.queryDocument(kept, null);
+        want("one file", c.moveToFirst() && c.getString(c.getColumnIndexOrThrow("_display_name")).equals("notes.txt") && c.getLong(c.getColumnIndexOrThrow("_size")) == 920 && c.getLong(c.getColumnIndexOrThrow("last_modified")) > 1.6e12);
+        want("inside its folder", drive.isChildDocument(go, kept) && drive.isChildDocument(go + "/Documents", kept));
+        for (String no : new String[] {go + "/Documents/../.ssh/id_ed25519", go.replace("go:", "box:") + "/x", go.substring(1) + "/Documents/notes.txt", go + "/Documentsx/y", go}) want("not inside: " + no.substring(no.indexOf('/')), !drive.isChildDocument(go + "/Documents", no));
+        for (String no : new String[] {go + "/Documents/../.ssh/id_ed25519", go + "/.ssh/id_ed25519", "go:/Documents/notes.txt", "0" + kept, go.replace("go:", "thor:") + "/DCIM/1.txt", go.replace("go:", "app:"), "", "/"}) want("opens nothing: " + no.replaceFirst("^\\w{8}", "mark"), closed(no));
+        for (String mode : new String[] {"w", "rw", "wt", "rwt", ""}) {
+            boolean no = false;
+            try {
+                drive.openDocument(kept, mode, null);
+            } catch (java.io.FileNotFoundException e) {
+                no = true;
+            }
+            want("never to be written: " + mode, no);
+        }
+        java.util.concurrent.atomic.AtomicInteger over = new java.util.concurrent.atomic.AtomicInteger();
+        Drives.Reader r = new Drives.Reader(droid.shell.far("go:/Documents/notes.txt"), over::incrementAndGet);
+        byte[] b = new byte[4096];
+        want("read as Android asks for it", r.onGetSize() + " " + r.onRead(0, 4096, b) + " " + new String(b, 0, 7, java.nio.charset.StandardCharsets.UTF_8) + " " + r.onRead(920, 10, b), "920 920 Grüße 0");
+        r.onRelease();
+        want("and let go", over.get(), 1);
+        try {
+            drive.openDocument(kept, "r", null);        // the pretend Android has no such open files: that must leave nothing behind
+        } catch (java.io.FileNotFoundException e) {
+            want("not to be had: nothing stays open", !droid.busy());
+        }
+        droid.reading(1, "game.iso");
+        want("while another app reads, Android sees a service", shadowOf(app).getNextStartedService() != null);
+        org.robolectric.android.controller.ServiceController<Carry> service = Robolectric.buildService(Carry.class).create().startCommand(0, 1);
+        want("and the owner what is going on", String.valueOf(shadowOf(service.get()).getLastForegroundNotification().extras.getCharSequence(Notification.EXTRA_TEXT)), "Another app reads game.iso");
+        want("it stays as long as that", !shadowOf(service.get()).isStoppedBySelf());
+        droid.reading(-1, "");
+        want("then it goes", !droid.busy() && shadowOf(app).getNextStoppedService() != null);
+        service.destroy();
+        ask(p, "set", "drives", false);
+        want("switched off: no drives, and what was allowed is closed", drive.queryRoots(null).getCount() == 0 && closed(kept));
+        ask(p, "set", "drives", true);
+        want("and on again", drive.queryRoots(null).getCount(), 2);
+        world.ask("off", "who", "go");
+        c = drive.queryChildDocuments(go + "/Documents", null, (String) null);
+        want("the Go is off: a sentence, not an empty folder: " + c.getExtras().getString("error"), c.getCount() == 0 && String.valueOf(c.getExtras().getString("error")).length() > 10);
     }
 
     /** Another app's files. */

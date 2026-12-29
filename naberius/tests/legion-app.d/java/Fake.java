@@ -110,6 +110,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         then.got(Text.object("files", picks, "words", ""));
     }
 
+    @Override public void drives() {
+        asked.add("drives");
+    }
+
     @Override public void leave() {
         asked.add("leave");
         leaves.run();

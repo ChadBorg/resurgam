@@ -1,5 +1,5 @@
 """Does the app call only what Android promises to have? android-all, which it is built against, also holds the inner parts, and Android refuses
-some of those at run time. public.py FOLDER-WITH-CLASSES CURRENT.TXT...  (one list of the framework, one each of Wi-Fi and the store of files)"""
+some of those at run time. public.py FOLDER-WITH-CLASSES CURRENT.TXT...  (one list of the framework, one each of Wi-Fi, the store of files and Java's own part)"""
 import os, re, struct, sys
 
 

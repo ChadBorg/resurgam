@@ -6,6 +6,8 @@
     <string name="wake">Wake the PC</string>
     <string name="news">Questions and finished copies</string>
     <string name="something">Legion has news for you</string>
+    <string name="box">My PC</string>
+    <string name="go">Legion Go</string>
     <string name="copies">Copying files</string>
     <color name="ground">#0b080c</color>
     <style name="Legion" parent="@android:style/Theme.DeviceDefault.NoActionBar">
