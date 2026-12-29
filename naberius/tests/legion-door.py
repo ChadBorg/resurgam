@@ -67,7 +67,7 @@ def looking():
     v.ask("open", at="/box/Films/big.mp4"); seek((3 << 30) - 100); piece(100); v.last("close"); time.sleep(.1); want("a film of 3 GB doesn't come over as a whole", sum(reads) < 20 << 20); w.desk.eyes.read = read
     want("changed while it's open", (v.ask("open", at="/box/Films/f.bin")[0][0]["size"], put(f"{B}/Films/f.bin", "short") and v.last("read", size=10)), (9_000_000, "changed")); v.last("close")
     # The PC goes away
-    v.names("/passed"); v.last("down", **{"from": "/box/a b#c%.txt", "to": f"{H}/one.txt"}); until(lambda: len(w.heads["go"].own_book.all) == 1 and next(iter(w.heads["go"].own_book.all.values()))["state"] == "done"); w.off(); t = time.monotonic(); o = v.ask("list", at="/box")[0][-1]
+    v.names("/passed"); v.last("down", **{"from": "/box/a b#c%.txt", "to": f"{H}/one.txt"}); until(lambda: len(w.heads["go"].own_book.all) == 1 and next(iter(w.heads["go"].own_book.all.values()))["state"] == "done"); w.door.text = (-1e9, b""); w.off(); t = time.monotonic(); o = v.ask("list", at="/box")[0][-1]
     want("the PC is off: said at once, in words", (o["no"], o["words"], time.monotonic() - t < 3), ("away", "I can't reach the mother box right now. If it's asleep, tell Naberius: wake up the mother box.", True)); want("the devices are still there", v.names("/"), ["Mother Box", "Thor", "Passed through Legion"]); want("and the list can be read", v.ask("get", at="/passed/List.txt")[1].startswith(b"Passed through Legion\n") and b"a b#c%.txt, copied" in v.ask("get", at="/passed/List.txt")[1])
     v.gone(); w.sleep("go", "thor")
 

@@ -512,7 +512,7 @@ class Guest:
         if at.partition(":")[0] == self.door.me.head:
             bring(None)                         # it was here already
         else:
-            self.carry(("down", at.partition(":")[0], self.door.me.head), at, eyes.place(folder), os.path.basename(path), facts["size"], bring)
+            self.carry(("down", at.partition(":")[0], self.door.me.head), at, eyes.place(folder), facts["name"], facts["size"], bring)
         self.say(end=1)
 
     def carry(self, key, source, folder, name, size, bring):
