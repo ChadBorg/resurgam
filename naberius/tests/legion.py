@@ -5,8 +5,8 @@ top = tempfile.mkdtemp(prefix="legion-")
 os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips")
 sys.dont_write_bytecode = True
 made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L)
-L.complain = lambda words: None
-bad, only = 0, sys.argv[1:]
+bad, only, cries = 0, sys.argv[1:], []
+L.complain = lambda words: cries.append(words) if "Traceback" in words else None
 
 
 def want(name, got, right=True):
@@ -378,11 +378,11 @@ def away():
     want("asked again", until(lambda: len(w.news("go", "question")) == 2)); w.say("go", "answer", "yes")
     want("and answered", until(lambda: w.news("go", "done")) and w.news("go", "done")[0]["words"], "yes it was.")
     # Asleep in the middle: it takes the call and says nothing. He doesn't wait for that
-    deaf = socket.create_server(("127.0.0.1", 0)); set_ = L.read(f"{w.at}/go/settings.json"); L.keep(f"{w.at}/go/settings.json", {**set_, "box": f"127.0.0.1:{deaf.getsockname()[1]}"})
+    w.sleep("go"); deaf = socket.create_server(("127.0.0.1", 0)); set_ = L.read(f"{w.at}/go/settings.json"); L.keep(f"{w.at}/go/settings.json", {**set_, "box": f"127.0.0.1:{deaf.getsockname()[1]}"})
     t = time.monotonic(); said = w.say("go", "do", "later, deaf one")[1]; want("a PC that says nothing", (said[:43], time.monotonic() - t < 5), ("I can't reach the mother box right now. I k", True))
     L.keep(f"{w.at}/go/settings.json", set_)
     # Nothing is lost when Naberius isn't there
-    w.sleep("go"); there = []; go = w.another("go"); go.tell = lambda item: bool(there) and (w.told["go"].append(item) or True)
+    there = []; go = w.another("go"); go.tell = lambda item: bool(there) and (w.told["go"].append(item) or True)
     w.told["go"].clear(); threading.Thread(target=go.run, daemon=True).start(); until(lambda: go.known["online"] and not go.going()); [go.tick(i["id"]) for i in go.untold()]
     w.say("go", "do", "later without him"); until(lambda: json.loads(w.say("go", "news", "--json")[1])["news"])
     listed = json.loads(w.say("go", "news", "--json")[1])["news"]
@@ -413,8 +413,9 @@ def killed():
         box = start()
         if box.poll() is None:
             break
+    L.keep(f"{at}/box/errands/{'a' * 16}.json", {"id": "a" * 16, "state": "working"})
     second = subprocess.run([sys.executable, "-I", path, "run"], env=env, timeout=10)
-    want("a second one ends quietly", second.returncode, 0)
+    want("a second one ends quietly, and touches nothing", (second.returncode, L.read(f"{at}/box/errands/{'a' * 16}.json")["state"]), (0, "working")); os.unlink(f"{at}/box/errands/{'a' * 16}.json")
     ask = lambda *a: subprocess.run([sys.executable, "-I", path, *a], env=env, capture_output=True, text=True, timeout=10).stdout
     code = re.search(r"[A-Z]{4}-[A-Z]{4}", ask("pair"))[0]
     L.keep(f"{at}/go/settings.json", {"downloads": f"{at}/down"})
@@ -521,9 +522,9 @@ def files():
     plans["twenty"] = lambda e: {"ok": True, "words": "Twenty.", "files": [result(e, f"{n}.dat")["files"][0] for n in range(20)]}
     thor = w.heads["thor"]; w.told["thor"].clear(); thor.GATHER = 1; thor.free = lambda: 0; w.told["go"].clear(); w.say("go", "do", "send twenty files to my Thor")
     want("the Thor has no room", until(lambda: [n for n in w.news("go") if n["words"].endswith("Your Thor has no room for 20 files. Make room there, then it comes by itself.")]) and len(w.news("go")), 1)
-    want("said there, too, once", until(lambda: w.news("thor")) and [n["words"] for n in w.news("thor")], ["From the mother box: Twenty. There is no room here for 20 files. Make room, then it comes by itself."])
+    want("said there, too, once", until(lambda: w.news("thor", "done")) and [n["words"] for n in w.news("thor") if n["kind"] != "delivered"], ["From the mother box: Twenty. There is no room here for 20 files. Make room, then it comes by itself."])
     w.sleep("thor"); w.told["thor"].clear(); w.wake("thor")
-    want("room again, all arrive", until(lambda: len([n for n in w.files("thor") if "twenty" in n]) == 20 and w.news("go", "delivered")) and [n["words"] for n in w.news("thor")], ["20 files are here now, in Downloads, Legion, send twenty files to my Thor."])
+    want("room again, all arrive", until(lambda: len([n for n in w.files("thor") if "twenty" in n]) == 20 and w.news("go", "delivered")) and [n["words"] for n in w.news("thor") if n["kind"] != "delivered"], ["20 files are here now, in Downloads, Legion, send twenty files to my Thor."])
     want("nothing half is left", [n for d in ("go", "thor") for n in w.files(d) if ".part" in n], [])
     w.close()
 
@@ -635,6 +636,8 @@ for test in (where, linking, signing, errands, queue, away, killed, files, vesse
             want(f"{test.__name__} broke off", traceback.format_exc(), "")
         if "-v" in only:
             print(f"---- {test.__name__}: {time.monotonic() - t:.1f} s")
+logs = "".join(open(os.path.join(r, n)).read() for r, _, names in os.walk(top) for n in names if n == "log.txt")
+want("nothing broke that wasn't meant to", cries + [t for t in re.split(r"(?m)^(?=\d{4}-)", logs) if "Traceback" in t and "ZeroDivisionError" not in t and "No space left" not in t], [])
 shutil.rmtree(top, ignore_errors=True)
 if not bad:
     print(f"Legion: four devices, {time.monotonic() - begun:.0f} seconds, everything arrived.")
