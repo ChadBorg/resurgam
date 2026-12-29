@@ -613,7 +613,7 @@ final class Shell implements Carrier.Home {
                 if (there) other.page.send(Text.object("on", "tell", "with", w.opt("what"), "when", w.optDouble("when")).toString());
                 break;
             case "call": hands.execute(() -> then.got(call(w))); break;
-            case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to")))); break;
+            case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to"), w.optString("id")))); break;
             case "stop": hands.execute(() -> then.got(stop(w.optString("id")))); break;
             case "again": hands.execute(() -> then.got(repeat(w.optString("id")))); break;
             case "forget":
@@ -796,8 +796,9 @@ final class Shell implements Carrier.Home {
         });
     }
 
-    private JSONObject copy(JSONArray from, String to) {
-        final String id = Text.number(16);
+    /** given: the page's own number for it, if it means to ask again when no answer came. */
+    private JSONObject copy(JSONArray from, String to, String given) {
+        final String id = given.matches("[0-9a-f]{16}") ? given : Text.number(16);
         JSONObject r = answered(() -> {
             for (int go = 0; ; go++) {
                 try {

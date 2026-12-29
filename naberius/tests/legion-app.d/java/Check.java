@@ -198,6 +198,13 @@ public final class Check {
         return new File(fake.top, "Download/Legion/" + name);
     }
 
+
+    private static String ids(JSONObject r) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Text.list(r, "copies").length(); i++) b.append(Text.list(r, "copies").optJSONObject(i).optString("id")).append(' ');
+        return b.toString();
+    }
+
     static JSONObject first(JSONObject r) {
         JSONArray a = r.optJSONArray("copies");
         return a == null || a.length() == 0 ? new JSONObject() : a.optJSONObject(0);
@@ -541,6 +548,18 @@ public final class Check {
 
         r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:");
         want("a second one gets another name", over(first(r).optString("id"), 20) && landed("big (2).bin").length() == 40000000);
+        JSONArray three = new JSONArray().put("go:/Videos/empty.mp4").put("go:/Documents/50% & more + ünï 🦇?#.txt");
+        r = top.ask("copy", "from", three, "to", "box:", "id", "0123456789abcdef");
+        JSONObject twice = top.ask("copy", "from", three, "to", "box:", "id", "0123456789abcdef");
+        want("asked again with the page's own number: the same copies, not two more", first(r).optString("id") + " " + ids(twice), "0123456789abcdef " + ids(r));
+        want("anything else isn't taken for a number", first(top.ask("copy", "from", new JSONArray().put("go:/Videos/empty.mp4"), "to", "box:", "id", "../x")).optString("id").matches("[0-9a-f]{16}"));
+        Jobs many = new Jobs((job, when) -> { });
+        JSONArray lots = new JSONArray();
+        for (int i = 0; i < 900; i++) lots.put(Text.object("id", "lot" + (10000 + i), "state", "done", "size", 1, "done", 1));
+        many.take(lots, true, 0);
+        many.forget("");
+        many.take(lots, true, 0);
+        want("900 taken off the list: the PC still tells of them, and none comes back", many.list(0).length(), 0);
         r = top.ask("copy", "from", new JSONArray().put("go:/Videos/empty.mp4"), "to", "app:");
         want("an empty one", over(first(r).optString("id"), 20) && landed("empty.mp4").isFile());
         r = top.ask("copy", "from", new JSONArray().put("go:/Documents/50% & more + ünï 🦇?#.txt"), "to", "app:");

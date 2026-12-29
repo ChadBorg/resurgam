@@ -63,7 +63,7 @@ class Line:
     """Between the app and the PC."""
     def __init__(self, to):
         self.to, self.rate, self.cut, self.flip, self.dead, self.through, self.calls, self.open = to, 0, 0, 0, False, 0, 0, set()
-        self.port = port()
+        self.port = port(); self.lose = self.slow = self.orders = 0
         while len(str(self.port)) != len(str(to)):
             self.port = port()
         self.s = socket.socket(); self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.s.bind(("127.0.0.1", self.port)); self.s.listen(50)
@@ -96,7 +96,11 @@ class Line:
                         self.flip -= 1; d = d[:3000] + bytes([d[3000] ^ 1]) + d[3001:]
                     if self.cut and self.through >= self.cut:
                         self.cut = 0; self.hang(); break
+                if up and b"POST /look/copy HTTP" in d:
+                    self.orders += 1; time.sleep(self.slow)
                 y.sendall(d)
+                if up and self.lose and b"POST /look/copy HTTP" in d:      # the order arrives, its answer never does, and the line is gone for a while
+                    self.lose -= 1; self.dead = True; self.shut(x); time.sleep(.5); self.hang(); threading.Timer(5, lambda: setattr(self, "dead", False)).start(); break
         self.shut(x); self.shut(y)
 
     def shut(self, s):
@@ -216,7 +220,7 @@ class World:
         self.line.hang()
 
     def count(self, o):
-        got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2}
+        got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2, "lose": self.line.lose, "orders": self.line.orders}
         self.line.through = self.line.calls = 0
         return got
 

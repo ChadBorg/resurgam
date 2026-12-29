@@ -152,7 +152,7 @@ final class Jobs {
             all.remove(g);
             away.add(g);
         }
-        while (away.size() > 200) away.remove(away.iterator().next());
+        while (away.size() > 3000) away.remove(away.iterator().next());         // the PC goes on telling of all it still has; whoever sends hundreds takes hundreds off the list
         return gone;
     }
 
