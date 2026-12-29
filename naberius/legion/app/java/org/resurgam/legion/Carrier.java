@@ -93,7 +93,12 @@ final class Carrier {
         } catch (Exception e) {
             // the first start
         }
-        for (Load l : loads.values()) queue.add(l);
+        Set<String> keep = new HashSet<>();
+        for (Load l : loads.values()) {
+            queue.add(l);
+            if (!l.ref.isEmpty()) keep.add(l.ref);
+        }
+        hands.execute(() -> phone.sweep(keep));
     }
 
     private synchronized void write() {

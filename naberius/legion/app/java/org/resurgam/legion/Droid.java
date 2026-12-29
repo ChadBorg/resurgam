@@ -1,0 +1,505 @@
+package org.resurgam.legion;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.ActivityOptions;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.hardware.display.DisplayManager;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.OpenableColumns;
+import android.speech.RecognizerIntent;
+import android.util.Log;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowManager;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebStorage;
+import android.webkit.WebView;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** What the shell needs of Android, and who is on which screen. */
+final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayManager.DisplayListener {
+    static final String FOCUS = "org.resurgam.legion.FOCUS";
+    private static final int SPEAK = 1, PICK = 2;
+    private static final long WAIT = 3000;              // so long an activity may take to come up on the other screen
+
+    final App app;
+    final Handler main = new Handler(Looper.getMainLooper());
+    private final SharedPreferences kept;
+    private final Store store;
+    final Shell shell;
+    final Pad pad;
+
+    // the screens, only on the main thread
+    private Main front;
+    private Cave cave;
+    private Show show;
+    private boolean opening, taken, asked, plain;       // taken: something else has the other screen now. asked: the owner wants both. plain: an activity doesn't come up there
+    private int turn;
+    private Sheet typing;
+    private final Map<Integer, Later> waiting = new HashMap<>();
+    private volatile boolean tilts;
+    private boolean sensing;
+    private float[] level, last;
+
+    Droid(App app) {
+        this.app = app;
+        kept = app.getSharedPreferences("legion", Context.MODE_PRIVATE);
+        store = new Store(app);
+        shell = new Shell(this, this, new Shrink());
+        pad = new Pad(shell);
+        app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
+    }
+
+    // ---------------------------------------------------------------- the page's own files
+
+    @Override public InputStream open(String path) throws IOException {
+        return path.startsWith("content:") || path.startsWith("open/") ? store.open(path) : app.getAssets().open(path);
+    }
+
+    static WebResourceResponse response(Files.Answer a) {
+        return new WebResourceResponse(a.type, a.type.startsWith("text/") || a.type.endsWith("/json") ? "utf-8" : null, a.status, a.reason, a.heads, a.body);
+    }
+
+    // ---------------------------------------------------------------- the two screens
+
+    void front(Main m) {
+        front = m;
+        taken = false;
+        asked = false;
+    }
+
+    void back(Main m) {
+        if (front != m) return;
+        front = null;
+        unshow();
+        if (m.isFinishing() && cave != null) cave.finishAndRemoveTask();
+    }
+
+    /** The owner started the app once more: then both screens are wanted again. */
+    void wanted() {
+        taken = false;
+        settle();
+    }
+
+    /** From the settings of the page. */
+    @Override public void arrange() {
+        main.post(() -> {
+            taken = plain = false;
+            asked = true;
+            settle();
+        });
+    }
+
+    /** The other screen, if there is one. The one that has always been there comes first, then what was plugged in later. */
+    private Display other() {
+        Display own = front == null ? null : front.where(), best = null;
+        if (own == null) return null;
+        DisplayManager all = app.getSystemService(DisplayManager.class);
+        if (own.getDisplayId() != Display.DEFAULT_DISPLAY) return all.getDisplay(Display.DEFAULT_DISPLAY);
+        for (Display d : all.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (d.getDisplayId() != own.getDisplayId() && d.isValid() && (d.getFlags() & Display.FLAG_PRIVATE) == 0 && (best == null || d.getDisplayId() < best.getDisplayId())) best = d;
+        return best;
+    }
+
+    /** Opens or closes the second page, as it should be now. May be called at any time. */
+    void settle() {
+        sense();
+        String how = kept("second");
+        Display there = other();
+        boolean off = how.equals("off"), up = front != null && front.started;
+        // started on the lower screen: what is on the upper one may be a game, so it's only taken when asked for
+        boolean home = up && front.where() != null && front.where().getDisplayId() == Display.DEFAULT_DISPLAY;
+        boolean want = up && !off && there != null && there.getState() != Display.STATE_OFF && !taken && (home || asked);
+        boolean window = home && (how.equals("presentation") || plain && !how.equals("activity"));
+        if (cave != null && (off || window && up)) cave.finishAndRemoveTask();
+        if (show != null && (off || !window && up || there == null || show.getDisplay().getDisplayId() != there.getDisplayId())) unshow();
+        if (window) {
+            if (want && show == null) {
+                try {
+                    show = new Show(front, there, this);
+                    show.seen(true);
+                } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException e) {
+                    log("screens: " + e.getClass().getSimpleName());
+                    if (show != null) show.sheet.end();
+                    show = null;
+                    taken = true;                       // no second screen then
+                }
+            } else if (show != null) show.seen(up);
+        } else if (want && !opening && (cave == null || !cave.started)) launch(there);
+        if (!up && show != null) show.seen(false);
+    }
+
+    private void unshow() {
+        if (show != null) show.end();
+        show = null;
+    }
+
+    private void launch(Display there) {
+        opening = true;
+        final int mine = ++turn;
+        shell.on(() -> shell.coming(true));
+        try {
+            front.startActivity(new Intent(front, Cave.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), ActivityOptions.makeBasic().setLaunchDisplayId(there.getDisplayId()).toBundle());
+        } catch (RuntimeException e) {
+            log("screens: " + e.getClass().getSimpleName());
+            missed();
+            return;
+        }
+        main.postDelayed(() -> {
+            if (opening && mine == turn) missed();
+        }, WAIT);
+    }
+
+    /** No activity came up over there: from now on the other way. */
+    private void missed() {
+        opening = false;
+        plain = true;
+        shell.on(() -> shell.coming(false));
+        if (cave != null && !cave.started) cave.finishAndRemoveTask();
+        log("screens: no activity on the second one");
+        settle();
+    }
+
+    void cave(Cave c) {
+        cave = c;
+    }
+
+    void came(Cave c) {
+        Display own = c.where(), first = front == null ? null : front.where();
+        if (own != null && first != null && own.getDisplayId() == first.getDisplayId()) {       // Android put it over the first page
+            c.finishAndRemoveTask();
+            if (opening) missed();
+            return;
+        }
+        opening = taken = false;
+        shell.on(() -> shell.coming(false));
+        sense();
+    }
+
+    void went(Cave c) {
+        sense();
+        if (c.isFinishing()) return;
+        main.postDelayed(() -> {                        // a game, or the owner, has that screen: it isn't taken back
+            Display d = c.where();
+            if (cave == c && !c.started && front != null && front.started && d != null && d.getState() == Display.STATE_ON) taken = true;
+        }, 700);
+    }
+
+    void uncave(Cave c) {
+        if (cave == c) cave = null;
+    }
+
+    @Override public void onDisplayAdded(int id) {
+        settle();
+    }
+
+    @Override public void onDisplayRemoved(int id) {
+        settle();
+    }
+
+    @Override public void onDisplayChanged(int id) {
+        settle();
+    }
+
+    /** The one that can start other things: where the work is, if it is to be seen. */
+    private Screen host() {
+        Screen a = front != null && front.started ? front : null, b = cave != null && cave.started ? cave : null;
+        return a == null ? b : b != null && shell.stage.main() == shell.stage.second ? b : a;
+    }
+
+    private void bring(Screen s) {
+        Display d = s.where();
+        try {
+            Intent i = new Intent(s, s.getClass()).setAction(FOCUS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            s.startActivity(i, d == null ? null : ActivityOptions.makeBasic().setLaunchDisplayId(d.getDisplayId()).toBundle());
+        } catch (RuntimeException e) {
+            log("focus: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** The page on the other screen came up and took the focus with it: back to where the work is. */
+    void refocus() {
+        Screen h = host();
+        if (h != null && h != cave) bring(h);
+    }
+
+    @Override public void focus(boolean first) {
+        main.post(() -> {
+            if (!first && show != null) {               // that window can't have a keyboard as it is
+                return;
+            }
+            Screen s = first ? front : cave;
+            if (s == null || !s.started) return;
+            if (s.hasWindowFocus()) s.sheet.keyboard();
+            else {
+                typing = s.sheet;
+                bring(s);
+            }
+        });
+    }
+
+    void focused(Sheet s) {
+        if (typing == s) s.post(s::keyboard);
+        typing = null;
+    }
+
+    @Override public void leave() {
+        main.post(() -> {
+            unshow();
+            if (cave != null) cave.finishAndRemoveTask();
+            if (front != null) front.finish();
+        });
+    }
+
+    // ---------------------------------------------------------------- how it is held
+
+    @Override public void tilt(boolean on) {
+        tilts = on;
+        main.post(this::sense);
+    }
+
+    private void sense() {
+        boolean want = tilts && host() != null;
+        if (want == sensing) return;
+        sensing = want;
+        SensorManager m = app.getSystemService(SensorManager.class);
+        level = last = null;
+        if (want) m.registerListener(this, sensor(m), 33000, main);
+        else m.unregisterListener(this);
+    }
+
+    private static Sensor sensor(SensorManager m) {
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_GRAVITY);
+        return s == null ? m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) : s;
+    }
+
+    /** Where up is, in the direction of the screen as it is turned now. */
+    static float[] turned(float x, float y, int rotation) {
+        switch (rotation) {
+            case Surface.ROTATION_90: return new float[] {-y, x};
+            case Surface.ROTATION_180: return new float[] {-x, -y};
+            case Surface.ROTATION_270: return new float[] {y, -x};
+            default: return new float[] {x, y};
+        }
+    }
+
+    @Override public void onSensorChanged(SensorEvent e) {
+        Screen h = host();
+        Display d = h == null ? null : h.where();
+        if (d == null) return;
+        float[] now = turned(e.values[0], e.values[1], d.getRotation());
+        if (level == null) level = now;
+        // about 30 degrees are all of it. x: right side down, y: near side down
+        float x = Math.max(-1, Math.min(1, (level[0] - now[0]) / 4.9f)), y = Math.max(-1, Math.min(1, (now[1] - level[1]) / 4.9f));
+        if (last != null && Math.abs(last[0] - x) + Math.abs(last[1] - y) < .01f) return;
+        last = new float[] {x, y};
+        shell.on(() -> shell.tilt(Math.round(x * 1000) / 1000.0, Math.round(y * 1000) / 1000.0));
+    }
+
+    @Override public void onAccuracyChanged(Sensor s, int accuracy) { }
+
+    // ---------------------------------------------------------------- facts and small things
+
+    @Override public JSONObject facts() {
+        String web = "", own = "";
+        try {
+            android.content.pm.PackageInfo i = WebView.getCurrentWebViewPackage();
+            web = i == null ? "" : i.versionName;
+            own = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            log("facts: " + e.getClass().getSimpleName());
+        }
+        return Text.object("app", own, "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
+                "speak", new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager()) != null,
+                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
+    }
+
+    @Override public String kept(String name) {
+        return kept.getString(name, "");
+    }
+
+    @Override public void keep(String name, String value) {
+        kept.edit().putString(name, value).apply();
+    }
+
+    @Override public Key lock(byte[] key) throws Exception {
+        return Vault.lock(key);
+    }
+
+    @Override public Key key() {
+        return Vault.key();
+    }
+
+    @Override public void forget() {
+        Vault.forget();
+        String second = kept("second"), swapab = kept("swapab");
+        kept.edit().clear().putString("second", second).putString("swapab", swapab).apply();
+        store.empty();
+        main.post(() -> WebStorage.getInstance().deleteAllData());
+    }
+
+    @Override public int battery() {
+        int n = app.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        return n >= 0 && n <= 100 ? n : -1;
+    }
+
+    @Override public void vibrate(int ms) {
+        Vibrator v = app.getSystemService(Vibrator.class);
+        if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+
+    @Override public void log(String words) {
+        Log.i("Legion", words);
+    }
+
+    // ---------------------------------------------------------------- Android's own windows
+
+    private void ask(int what, Intent i, Later then, JSONObject no) {
+        main.post(() -> {
+            Screen h = host();
+            Later before = waiting.remove(what);
+            if (before != null) before.got(Text.object("ok", false, "words", ""));
+            if (h == null) {
+                then.got(no);
+                return;
+            }
+            waiting.put(what, then);
+            try {
+                h.startActivityForResult(i, what);
+            } catch (ActivityNotFoundException | SecurityException e) {
+                waiting.remove(what);
+                then.got(no);
+            }
+        });
+    }
+
+    @Override public void speak(Later then) {
+        ask(SPEAK, new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM), then,
+                Text.object("ok", false, "text", "", "words", "This device has no speech input."));
+    }
+
+    @Override public void pick(Later then) {
+        ask(PICK, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), then,
+                Text.object("ok", false, "files", new JSONArray(), "words", "Android's file picker doesn't open here."));
+    }
+
+    /** data: nothing if it was closed. */
+    void result(int request, Intent data) {
+        Later then = waiting.remove(request);
+        if (then == null) return;
+        if (request == SPEAK) {
+            List<String> said = data == null ? null : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            String text = said == null || said.isEmpty() || said.get(0) == null ? "" : said.get(0);
+            then.got(Text.object("ok", !text.isEmpty(), "text", text.substring(0, Math.min(4000, text.length())), "words", ""));
+            return;
+        }
+        final List<Uri> all = new ArrayList<>();
+        if (data != null && data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) all.add(data.getClipData().getItemAt(i).getUri());
+        else if (data != null && data.getData() != null) all.add(data.getData());
+        shell.hands.execute(() -> {
+            JSONArray files = new JSONArray();
+            for (Uri u : all) {
+                if (u == null || !ContentResolver.SCHEME_CONTENT.equals(u.getScheme())) continue;
+                String name = "";
+                long size = -1;
+                try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        name = c.isNull(0) ? "" : c.getString(0);
+                        size = c.isNull(1) ? -1 : c.getLong(1);
+                    }
+                } catch (RuntimeException e) {
+                    log("picker: " + e.getClass().getSimpleName());
+                }
+                if (size < 0) size = store.have(u.toString());
+                files.put(Text.object("name", name.isEmpty() ? "file" : name, "size", size, "ref", u.toString()));
+            }
+            then.got(Text.object("files", files, "words", ""));
+        });
+    }
+
+    // ---------------------------------------------------------------- files
+
+    @Override public void carry(int running, String words, int percent) {
+        Carry.show(app, running, words, percent);
+        if (running > 0 && Build.VERSION.SDK_INT >= 33 && kept("notify").isEmpty() && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) main.post(() -> {
+            Activity h = host();
+            if (h == null || !kept("notify").isEmpty()) return;
+            keep("notify", "asked");                    // once, when there is something to be told
+            h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 9);
+        });
+    }
+
+    @Override public long free(boolean hidden) {
+        return store.free(hidden);
+    }
+
+    @Override public String begin(String name, boolean hidden) throws IOException {
+        return store.begin(name, hidden);
+    }
+
+    @Override public long have(String ref) {
+        return store.have(ref);
+    }
+
+    @Override public OutputStream append(String ref) throws IOException {
+        return store.append(ref);
+    }
+
+    @Override public String finish(String ref, String name) throws IOException {
+        return store.finish(ref, name);
+    }
+
+    @Override public void drop(String ref) {
+        store.drop(ref);
+    }
+
+    @Override public void sweep(Set<String> keep) {
+        store.sweep(keep);
+    }
+
+    @Override public String show(String ref, String name, boolean share) {
+        Uri u = store.address(ref);
+        String type = Give.type(name);
+        Intent i = share ? new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, type);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("", u));       // the right to read goes with this one address
+        Screen h = host();
+        if (h == null) return "Open the app first.";
+        try {
+            h.startActivity(share ? Intent.createChooser(i, null) : i);
+            return "";
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return "Nothing on this device opens this kind of file. Copy it instead.";
+        }
+    }
+}

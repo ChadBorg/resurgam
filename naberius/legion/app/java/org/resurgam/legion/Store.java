@@ -1,0 +1,192 @@
+package org.resurgam.legion;
+
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.os.StatFs;
+import android.provider.MediaStore;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Set;
+
+/**
+ * Where files land here: Download/Legion, through Android's own store of files, which needs no right to look at anything else. And a hidden
+ * folder for what is only opened once. A file has a name for the program: "content://..." or "open/number/name".
+ */
+final class Store {
+    private static final String FOLDER = "Download/Legion/";
+    private static final Uri ALL = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+    private static final long KEEP = 24 * 3600 * 1000L;
+    private final Context app;
+    private final long begun = System.currentTimeMillis();
+
+    Store(Context app) {
+        this.app = app;
+    }
+
+    private ContentResolver files() {
+        return app.getContentResolver();
+    }
+
+    private static boolean hidden(String ref) {
+        return ref.startsWith("open/");
+    }
+
+    private File file(String ref) throws IOException {
+        File f = Give.file(app.getCacheDir(), ref.substring(5));
+        if (f == null) throw new IOException("name");
+        return f;
+    }
+
+    long free(boolean hidden) {
+        try {
+            return new StatFs((hidden ? app.getCacheDir() : Environment.getExternalStorageDirectory()).getPath()).getAvailableBytes();
+        } catch (IllegalArgumentException e) {
+            return 0;
+        }
+    }
+
+    String begin(String name, boolean hidden) throws IOException {
+        if (hidden) {
+            String ref = "open/" + Text.number(16) + "/" + name;
+            File f = file(ref);
+            if (!f.getParentFile().mkdirs() || !f.createNewFile()) throw new IOException("folder");
+            return ref;
+        }
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER);
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        try {
+            Uri u = files().insert(ALL, v);
+            if (u == null) throw new IOException("store");
+            return u.toString();
+        } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
+            throw new IOException(e.getClass().getSimpleName());
+        }
+    }
+
+    long have(String ref) {
+        try {
+            if (hidden(ref)) return file(ref).isFile() ? file(ref).length() : -1;
+            try (ParcelFileDescriptor d = files().openFileDescriptor(Uri.parse(ref), "r")) {
+                return d == null ? -1 : d.getStatSize();
+            }
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
+    }
+
+    OutputStream append(String ref) throws IOException {
+        if (hidden(ref)) return new FileOutputStream(file(ref), true);
+        try {
+            OutputStream out = files().openOutputStream(Uri.parse(ref), "wa");
+            if (out == null) throw new IOException("store");
+            return out;
+        } catch (RuntimeException e) {
+            throw new IOException(e.getClass().getSimpleName());
+        }
+    }
+
+    InputStream open(String ref) throws IOException {
+        if (hidden(ref)) return new FileInputStream(file(ref));
+        try {
+            InputStream in = files().openInputStream(Uri.parse(ref));
+            if (in == null) throw new IOException("store");
+            return in;
+        } catch (RuntimeException e) {
+            throw new IOException(e.getClass().getSimpleName());
+        }
+    }
+
+    /** Now others can see it. The store itself finds a free name, so nothing is overwritten; this gives the one it got. */
+    String finish(String ref, String name) throws IOException {
+        if (hidden(ref)) return file(ref).getName();
+        Uri u = Uri.parse(ref);
+        for (int n = 1; ; n++) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            if (n > 1) v.put(MediaStore.MediaColumns.DISPLAY_NAME, Text.again(name, n));
+            try {
+                if (files().update(u, v, null, null) < 1) throw new IOException("store");
+                break;
+            } catch (RuntimeException e) {              // the name is taken by somebody else's file
+                if (n > 30) throw new IOException(e.getClass().getSimpleName());
+            }
+        }
+        try (Cursor c = files().query(u, new String[] {MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+            return c != null && c.moveToFirst() && !c.isNull(0) ? c.getString(0) : name;
+        } catch (RuntimeException e) {
+            return name;
+        }
+    }
+
+    void drop(String ref) {
+        try {
+            if (ref.isEmpty()) return;
+            if (hidden(ref)) {
+                File f = file(ref);
+                if (f.delete()) f.getParentFile().delete();
+            } else files().delete(Uri.parse(ref), null, null);
+        } catch (IOException | RuntimeException e) {
+            // it's gone already
+        }
+    }
+
+    /** At the start: halves that nobody goes on with, and what was opened long ago. */
+    void sweep(Set<String> keep) {
+        String own = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.IS_PENDING + "=1 AND " + MediaStore.MediaColumns.DATE_ADDED + "<?";
+        String[] with = {FOLDER, String.valueOf(begun / 1000 - 5)};
+        try (Cursor c = pending(own, with)) {
+            while (c != null && c.moveToNext()) {
+                Uri u = ContentUris.withAppendedId(ALL, c.getLong(0));
+                if (!keep.contains(u.toString())) files().delete(u, null, null);
+            }
+        } catch (RuntimeException e) {
+            // next time
+        }
+        old(System.currentTimeMillis() - KEEP);
+    }
+
+    @SuppressWarnings("deprecation")
+    private Cursor pending(String own, String[] with) {
+        String[] want = {MediaStore.MediaColumns._ID};
+        if (Build.VERSION.SDK_INT < 30) return files().query(MediaStore.setIncludePending(ALL), want, own, with, null);
+        Bundle b = new Bundle();
+        b.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, own);
+        b.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, with);
+        b.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
+        return files().query(ALL, want, b, null);
+    }
+
+    void empty() {
+        old(Long.MAX_VALUE);
+    }
+
+    private void old(long before) {
+        File[] all = new File(app.getCacheDir(), "open").listFiles();
+        if (all == null) return;
+        for (File folder : all) {
+            if (folder.lastModified() >= before) continue;
+            File[] in = folder.listFiles();
+            if (in != null) for (File f : in) f.delete();
+            folder.delete();
+        }
+    }
+
+    Uri address(String ref) {
+        return hidden(ref) ? new Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority(Give.NAME).appendEncodedPath(Uri.encode(ref.substring(5), "/")).build() : Uri.parse(ref);
+    }
+}

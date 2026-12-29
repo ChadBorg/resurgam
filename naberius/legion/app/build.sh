@@ -1,12 +1,15 @@
 #!/usr/bin/bash
 # Builds and signs the app: build.sh [out.apk]. Needs podman and, once, the network. Nothing of Google's SDK, no licence to accept: see parts.txt.
 #   LEGION_PARTS   where the pieces are kept (default ~/.cache/legion-app)
-#   LEGION_KEY     where the signing key lies (default ~/.local/share/legion-app-key). Made once. Whoever loses it can't make updates any more
+#   PLAIN=1        with the small page of the tests instead of the real one
+#   LEGION_KEY     where the signing key lies (default ~/.local/state/claude-go/kept/app-key). Whoever loses it can't make updates any more:
+#                  Android takes them only from the same one. So a new one is made only with NEWKEY=1, and signer.txt says which one it is
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$(realpath -m "${1:-Legion.apk}")"
-parts="${LEGION_PARTS:-$HOME/.cache/legion-app}" key="${LEGION_KEY:-$HOME/.local/share/legion-app-key}"
+parts="${LEGION_PARTS:-$HOME/.cache/legion-app}" key="${LEGION_KEY:-$HOME/.local/state/claude-go/kept/app-key}"
 image=legion-app-build
+tests="$(realpath "$here/../../tests/legion-app.d")"
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-app-XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
@@ -19,14 +22,15 @@ while read -r sum _ url; do
 done <"$here/parts.txt"
 
 podman image exists "$image" || podman build -q -t "$image" "$here" >/dev/null
-run() { podman run --rm --name "legion-app-$1-$$" --network none --security-opt label=disable --cap-drop all -v "$here:/app:ro" -v "$parts:/parts:ro" -v "$work:/work" "${@:3}" "$image" bash "/app/inside.sh" $2; }
+run() { podman run --rm --name "legion-app-$1-$$" --network none --security-opt label=disable --cap-drop all -v "$here:/app:ro" -v "$tests:/tests:ro" -v "$parts:/parts:ro" -v "$work:/work" "${@:3}" "$image" bash "/app/inside.sh" $2; }
 
 if [ ! -s "$key/legion.p12" ]; then
+    [ -n "${NEWKEY:-}" ] || { echo "The signing key isn't in $key. Nothing was built." >&2; exit 1; }
     mkdir -p "$key" && chmod 700 "$key"
     run key key -v "$key:/key"
     chmod 600 "$key"/*
 fi
-run make make -e "DEBUG=${DEBUG:-}"
+run make make -e "DEBUG=${DEBUG:-}" -e "PLAIN=${PLAIN:-}"
 run sign sign -v "$key:/key:ro"
 cp "$work/Legion.apk" "$out"
 echo "$out"

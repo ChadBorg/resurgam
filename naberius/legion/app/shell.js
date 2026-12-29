@@ -1,0 +1,172 @@
+// The page's side of the shell: window.Shell. What it can do stands in SHELL.md. The other side is Shell.java; between them runs one
+// line that Android gives to this page alone.
+"use strict";
+(() => {
+    const FILES = "https://files.legion.local", MOST = 256 * 1024;
+    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot"];
+    let line = null, shift = 0, best = Infinity, number = 0, version = 0;
+    let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
+        set: {swapab: false, second: "auto"}, app: "", webview: "", android: 0, fake: false};
+    let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
+    const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
+    let begun;
+    const ready = new Promise(done => { begun = done; });
+
+    // ------------------------------------------------ the line
+
+    const post = what => { if (line) line.postMessage(JSON.stringify(what)); else early.push(what); };
+
+    const ask = (what, more) => new Promise(done => {
+        const n = ++number;
+        waiting.set(n, done);
+        post({do: what, n, with: more || {}});
+    });
+
+    const tell = (what, more) => post({do: what, with: more || {}});
+
+    addEventListener("message", e => {
+        if (e.data !== "legion" || !e.ports || !e.ports.length) return;
+        e.stopImmediatePropagation();
+        line = e.ports[0];
+        line.onmessage = heard;
+        begin();
+    });
+
+    async function begin() {
+        for (let i = 0; i < 8; i++) await clocked();
+        const now = await ask("hello");
+        version = now.version;
+        state = now.state;
+        screens = now.screens;
+        for (const job of now.copies) jobs.set(job.id, job);
+        begun({state, screens, copies: copies()});
+        for (const what of early.splice(0)) post(what);
+    }
+
+    // The quickest of some questions tells best what the time is on the other side.
+    async function clocked() {
+        const a = performance.now(), there = (await ask("clock")).clock, b = performance.now();
+        if (b - a > best) return;
+        best = b - a;
+        shift = there - (a + b) / 2;
+    }
+
+    addEventListener("visibilitychange", () => {
+        if (document.hidden || !line) return;
+        best = Infinity;                    // the clocks may have stood still for different times
+        (async () => { for (let i = 0; i < 6; i++) await clocked(); })();
+    });
+
+    function heard(e) {
+        const m = JSON.parse(e.data);
+        if (m.n) {
+            const done = waiting.get(m.n);
+            waiting.delete(m.n);
+            if (done) done(m.got);
+            return;
+        }
+        switch (m.on) {
+            case "news": say("News", m.with); break;
+            case "state": say("State", state = m.with); break;
+            case "screens": say("Screens", screens = m.with); break;
+            case "copy": jobs.set(m.with.id, m.with); say("Copy", m.with, m.when); break;
+            case "forgot": for (const id of m.with) jobs.delete(id); say("Forgot", m.with); break;
+            case "tell": say("Tell", m.with, m.when); break;
+            case "button": say("Button", m.with); break;
+            case "stick": say("Stick", m.with); break;
+            case "tilt": say("Tilt", m.with); break;
+        }
+    }
+
+    // ------------------------------------------------ events
+
+    // What comes before there is somebody to hear it waits. Of the things that only count now, the newest.
+    const only = {State: 1, Screens: 1, Stick: 1, Tilt: 1};
+
+    function say(name, what, when) {
+        if (hears[name]) return call(hears[name], what, when);
+        const q = kept[name] = kept[name] || [];
+        if (only[name] || name === "News" && what.all) q.length = 0;
+        if (name === "Copy") {              // of each copy the last word
+            const old = q.findIndex(x => x[0].id === what.id);
+            if (old >= 0) q.splice(old, 1);
+        }
+        q.push([what, when]);
+        if (q.length > 500) q.shift();
+    }
+
+    // A mistake in the page's own function doesn't stop the line.
+    function call(f, what, when) {
+        try {
+            f(what, when);
+        } catch (e) {
+            setTimeout(() => { throw e; });
+        }
+    }
+
+    // ------------------------------------------------ what the page uses
+
+    const copies = () => [...jobs.values()].sort((a, b) => b.made - a.made);
+    const well = s => { s = String(s); return s.toWellFormed ? s.toWellFormed() : s; };
+    const file = (kind, where, item) => FILES + "/" + kind + "?w=" + encodeURIComponent(well(where)) + (item ? "&v=" + encodeURIComponent(typeof item === "object" ? (item.time || 0) + "-" + (item.size || 0) : well(item)) : "");
+
+    const Shell = {
+        get version() { return version || 3; },
+        ready,
+        state: () => state,
+        screens: () => screens,
+        copies,
+        clock: () => performance.now() + shift,
+        call: (method, path, body, more) => ask("call", {method: String(method), path: String(path), body: body || undefined, patience: more && more.patience || 15}),
+        wake: () => ask("wake"),
+        echo: head => ask("echo", {head: String(head)}),
+        at: (where, item) => file("at", where, item),
+        picture: (where, item) => file("picture", where, item),
+        small: (where, item) => file("small", where, item),
+        text: (where, item) => file("text", where, item),
+        copy: (from, to) => ask("copy", {from: (Array.isArray(from) ? from : [from]).map(String), to: String(to)}),
+        stop: id => ask("stop", {id: String(id)}),
+        again: id => ask("again", {id: String(id)}),
+        forget: id => ask("forget", {id: id === undefined ? "" : String(id)}),
+        open: what => ask("open", {what: String(what)}),
+        share: what => ask("open", {what: String(what), share: true}),
+        pick: to => ask("pick", {to: String(to)}),
+        speak: () => ask("speak"),
+        vibrate: ms => tell("vibrate", {ms: Math.round(ms)}),
+        log: words => tell("log", {words: String(words).slice(0, 500)}),
+        leave: () => tell("leave"),
+        link: (code, address) => ask("link", {code: String(code), at: address ? String(address) : ""}),
+        unlink: async () => {
+            const r = await ask("unlink");
+            jobs.clear();
+            try { localStorage.clear(); } catch (e) { /* there was none */ }
+            return r;
+        },
+        swap: () => tell("swap"),
+        tilt: on => tell("tilt", {on: !!on}),
+        set: more => ask("set", more),
+        tell: what => {
+            const words = JSON.stringify(what);
+            if (!screens.both || words === undefined || words.length > MOST) return false;
+            tell("tell", {what, when: Shell.clock()});
+            return true;
+        }
+    };
+    for (const name of events) Object.defineProperty(Shell, "on" + name, {
+        enumerable: true,
+        get: () => hears[name] || null,
+        set: f => {
+            hears[name] = typeof f === "function" ? f : null;
+            if (hears[name] && kept[name]) for (const [what, when] of kept[name].splice(0)) call(hears[name], what, when);
+        }
+    });
+    Object.defineProperty(window, "Shell", {value: Object.freeze(Shell)});
+
+    // A text field needs the keyboard, and that belongs to the screen that was touched last. The shell brings it here.
+    addEventListener("focusin", e => {
+        const t = e.target;
+        if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || t.tagName === "INPUT" && !/^(button|checkbox|radio|range|color|file|image|reset|submit)$/.test(t.type))) tell("focus");
+    });
+
+    fetch("/hello");                        // here I am
+})();

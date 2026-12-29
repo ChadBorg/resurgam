@@ -16,18 +16,18 @@ import android.os.PowerManager;
 public final class Carry extends Service {
     private static final String ROOM = "copies";
     private static final int NUMBER = 1;
-    static volatile boolean on;
+    private static boolean on, begun;                   // on: asked for. begun: Android knows by now that it can be seen
     private static volatile String words = "";
     private static volatile int percent = -1;
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
     /** From any thread. */
-    static void show(Context c, int running, String what, int far) {
+    static synchronized void show(Context c, int running, String what, int far) {
         words = what;
         percent = far;
-        if (running == 0) {
-            if (on) c.stopService(new Intent(c, Carry.class));
+        if (running == 0) {                             // stopped before it began, Android would end the whole app: then it stops itself
+            if (on && begun) c.stopService(new Intent(c, Carry.class));
             return;
         }
         try {
@@ -60,6 +60,9 @@ public final class Carry extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         startForeground(NUMBER, notice(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        synchronized (Carry.class) {
+            on = begun = true;
+        }
         if (awake == null) {
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legion:copies");
             awake.setReferenceCounted(false);
@@ -73,7 +76,9 @@ public final class Carry extends Service {
     }
 
     @Override public void onDestroy() {
-        on = false;
+        synchronized (Carry.class) {
+            on = begun = false;
+        }
         if (awake != null) {
             awake.release();
             wifi.release();

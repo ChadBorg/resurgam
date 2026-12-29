@@ -30,8 +30,9 @@ final class Shell implements Carrier.Home {
         t.setDaemon(true);
         return t;
     });
-    private final ScheduledExecutorService beat = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "legion-beat");
+    /** Everything about the pages happens here, one after the other. Nothing on it waits for the network. */
+    private final ScheduledExecutorService one = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "legion-pages");
         t.setDaemon(true);
         return t;
     });
@@ -57,7 +58,7 @@ final class Shell implements Carrier.Home {
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
         buttons = new Buttons((name, down, again) -> {
             Stage.Side s = stage.main();
-            if (s != null && s.page != null) s.page.send(event("button", Text.object("name", name, "down", down, "again", again), 0));
+            if (s != null && s.page != null && s.ready) s.page.send(event("button", Text.object("name", name, "down", down, "again", again), 0));
         });
         buttons.swapab = phone.kept("swapab").equals("1");
         stage.swapped = phone.kept("swapped").equals("1");
@@ -83,7 +84,7 @@ final class Shell implements Carrier.Home {
 
     private void all(String name, Object with, double when) {
         String words = event(name, with, when);
-        for (Stage.Side s : new Stage.Side[] {stage.top, stage.bottom}) if (s.page != null && s.ready) s.page.send(words);
+        for (Stage.Side s : new Stage.Side[] {stage.first, stage.second}) if (s.page != null && s.ready) s.page.send(words);
     }
 
     JSONObject state() {
@@ -100,13 +101,24 @@ final class Shell implements Carrier.Home {
         String now = state().toString();
         if (now.equals(told)) return;
         told = now;
-        for (Stage.Side s : new Stage.Side[] {stage.top, stage.bottom}) if (s.page != null && s.ready) s.page.send("{\"on\":\"state\",\"with\":" + now + "}");
+        for (Stage.Side s : new Stage.Side[] {stage.first, stage.second}) if (s.page != null && s.ready) s.page.send("{\"on\":\"state\",\"with\":" + now + "}");
     }
 
     // ---------------------------------------------------------------- when it is seen
 
     @Override public boolean seen() {
         return stage.seen();
+    }
+
+    /** From the device, whichever thread it is on. */
+    void on(Runnable what) {
+        one.execute(() -> {
+            try {
+                what.run();
+            } catch (RuntimeException e) {
+                phone.log("pages: " + e.getClass().getSimpleName() + " in " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?"));
+            }
+        });
     }
 
     /** One of the screens came or went. */
@@ -116,6 +128,58 @@ final class Shell implements Carrier.Home {
         stage.tell();
         listen();
     }
+
+    /** The second screen was asked for, or it didn't come. */
+    void coming(boolean yes) {
+        stage.coming = yes;
+        stage.tell();
+    }
+
+    // ---------------------------------------------------------------- the device's buttons
+
+    private boolean ticking;
+
+    private long ms() {
+        return System.nanoTime() / 1000000;
+    }
+
+    void key(String name, String from, boolean down) {
+        buttons.set(name, from, down, ms());
+        tick();
+    }
+
+    /** hat and stick: four directions. l2 and r2: axes, too, 0 to 1. */
+    void axes(String from, float x, float y) {
+        buttons.axes(from, x, y, ms());
+        tick();
+    }
+
+    void trigger(String name, float v) {
+        buttons.axis(name, "axis", v, .5f, .3f, ms());
+    }
+
+    private void tick() {
+        if (ticking) return;
+        long next = buttons.tick(ms());
+        if (next < 0) return;
+        ticking = true;
+        one.schedule(() -> {
+            ticking = false;
+            tick();
+        }, next, TimeUnit.MILLISECONDS);
+    }
+
+    /** The right stick: only for the page that has the buttons. */
+    void stick(double x, double y) {
+        Stage.Side s = stage.main();
+        if (s != null && s.page != null && s.ready) s.page.send(event("stick", Text.object("x", x, "y", y), 0));
+    }
+
+    void tilt(double x, double y) {
+        all("tilt", Text.object("x", x, "y", y), 0);
+    }
+
+    // ---------------------------------------------------------------- the news
 
     /** Keeps the one question open while somebody looks, and none otherwise. */
     synchronized void listen() {
@@ -227,7 +291,7 @@ final class Shell implements Carrier.Home {
     /** The even steps of the copies: only while something moves and somebody looks. */
     @Override public void changed() {
         if (!beating.compareAndSet(false, true)) return;
-        beat.schedule(this::steps, Jobs.STEP, TimeUnit.MILLISECONDS);
+        one.schedule(this::steps, Jobs.STEP, TimeUnit.MILLISECONDS);
     }
 
     private void steps() {
@@ -284,6 +348,7 @@ final class Shell implements Carrier.Home {
             case "vibrate": phone.vibrate(Math.max(1, Math.min(200, w.optInt("ms")))); break;
             case "log": phone.log("page: " + Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…")); break;
             case "leave": phone.leave(); break;
+            case "focus": phone.focus(from == stage.first); break;
             case "link": hands.execute(() -> then.got(link(w.optString("code"), w.optString("at")))); break;
             case "unlink": hands.execute(() -> then.got(unlink())); break;
             case "wake": hands.execute(() -> then.got(wake())); break;

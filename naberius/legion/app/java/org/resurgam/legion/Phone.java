@@ -45,6 +45,9 @@ interface Phone {
 
     void tilt(boolean on);
 
+    /** Letters are to be typed on this page: its screen has to have the keyboard. */
+    void focus(boolean first);
+
     /** The second screen is wanted, not wanted, or in another way. */
     void arrange();
 
@@ -68,6 +71,9 @@ interface Phone {
     String finish(String ref, String name) throws IOException;
 
     void drop(String ref);
+
+    /** What was begun once and isn't among these any more goes. */
+    void sweep(java.util.Set<String> keep);
 
     /** Opens it, or shows the share sheet. Gives a sentence if that doesn't work, else "". */
     String show(String ref, String name, boolean share);

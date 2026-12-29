@@ -1,0 +1,75 @@
+package org.resurgam.legion;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Display;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+
+/** What both activities have in common: a page, its buttons, and saying when it can be seen. */
+abstract class Screen extends Activity {
+    Droid droid;
+    Sheet sheet;
+    boolean started;
+
+    abstract Stage.Side side();
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        droid = ((App) getApplication()).droid();
+        sheet = new Sheet(this, droid, side());
+        setContentView(sheet);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        started = true;
+        sheet.whole();
+        sheet.seen(true);
+    }
+
+    @Override protected void onStop() {
+        started = false;
+        sheet.seen(false);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        sheet.end();
+        super.onDestroy();
+    }
+
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) {
+            sheet.whole();
+            droid.focused(sheet);
+        } else droid.shell.on(() -> droid.shell.buttons.none());
+    }
+
+    @Override public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        sheet.post(sheet::measure);
+        droid.settle();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        return droid.pad.key(e, sheet) || super.dispatchKeyEvent(e);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        return droid.pad.motion(e) || super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        droid.result(request, result == RESULT_OK ? data : null);
+    }
+
+    Display where() {
+        return Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+    }
+}

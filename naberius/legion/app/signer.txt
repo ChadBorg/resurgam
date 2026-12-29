@@ -1,0 +1,2 @@
+The certificate every version of the app has to be signed with (its sha256). Android takes updates only from the same one.
+c96cc2ad8b310ffdaa9158f4005b810ec59558f55c7f5d305b44a029273a6290

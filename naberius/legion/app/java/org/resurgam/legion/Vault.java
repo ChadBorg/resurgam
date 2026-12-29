@@ -19,11 +19,21 @@ final class Vault {
         return s;
     }
 
+    /** One after the other: Android's Keystore throws signatures out when too many are under way. And it is sometimes busy, so a few tries. */
     private static Key signs(final SecretKey key) {
         return text -> {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
-            return mac.doFinal(text);
+            for (int go = 0; ; go++) {
+                try {
+                    synchronized (NAME) {
+                        Mac mac = Mac.getInstance("HmacSHA256");
+                        mac.init(key);
+                        return mac.doFinal(text);
+                    }
+                } catch (java.security.GeneralSecurityException | RuntimeException e) {
+                    if (go > 3) throw e;
+                    Thread.sleep(40L << go);
+                }
+            }
         };
     }
 

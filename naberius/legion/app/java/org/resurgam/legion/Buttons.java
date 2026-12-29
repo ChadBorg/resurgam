@@ -24,9 +24,9 @@ final class Buttons {
         this.hears = hears;
     }
 
-    /** from: key, hat, stick or axis. */
+    /** from: key, back, hat, stick or axis. */
     void set(String name, String from, boolean down, long now) {
-        if (swapab) name = name.equals("a") ? "b" : name.equals("b") ? "a" : name;
+        if (swapab && !from.equals("back")) name = name.equals("a") ? "b" : name.equals("b") ? "a" : name;
         Set<String> by = held.get(name);
         if (by == null) held.put(name, by = new HashSet<>());
         boolean before = !by.isEmpty();
