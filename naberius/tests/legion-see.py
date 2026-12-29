@@ -295,6 +295,7 @@ def copies():
     room, L.room = L.room, lambda at: 1000 if at.startswith(T) else room(at); j = w.copied(box, "go:/big.bin", "thor:/"); L.room = room
     want("no room", (j["state"], j["problem"], j["words"]), ("failed", "full", "There isn't enough room on your Thor: it needs 40 MB, and 1.0 KB is free.")); want("and nothing left of it", tree(T).count("big (3).bin") + sum(".part" in f for f in tree(T)), 0)
     # The power goes between the name and the note
+    until(lambda: not w.heads["thor"].porter.later)          # it has cleared up behind the last one
     note = f"{w.at}/thor/state/copies/{'12' * 8}.json"; put(f"{T}/Power/cut.txt", "cut"); put(f"{H}/cut.txt", "cut"); os.makedirs(os.path.dirname(note), exist_ok=True); L.keep(note, {"part": f"{T}/Power/.legion-{'12' * 8}.part", "new": f"{T}/Power/cut.txt", "size": 3, "done": 3, "files": 1, "here": 1})
     j = w.job(box.copy("go:/cut.txt", "thor:/Power", id_="12" * 8)[0]["id"]); want("after a power cut it isn't there twice", (j["state"], j["at"], tree(f"{T}/Power")), ("done", "thor:/Power/cut.txt", ["cut.txt"]))
     # A device that is off, and one that closes
@@ -442,7 +443,11 @@ def idle():
     """What it costs when nobody looks."""
     w = World("idle", "go", "thor"); put(w.home("go", "a"), "a"); w.look("box").list("go:/"); w.heads["go"].looker.LAST = 0; until(lambda: not w.heads["go"].looker.on or w.heads["go"].looker.cut())
     asked = []; signed_ = w.box.signed; w.box.signed = lambda m, p, l: asked.append(p) or signed_(m, p, l); time.sleep(3)
-    want("three seconds without a question", len(asked) <= 1); want("no threads are kept for looking", [t.name for t in threading.enumerate() if "one" in t.name], []); w.close()
+    want("three seconds without a question", len(asked) <= 1); want("no threads are kept for looking", [t.name for t in threading.enumerate() if "one" in t.name], [])
+    # A folder with very much in it, looked at once: the memory belongs to the game again, a minute later
+    w.heads["go"].looker.LAST = 90; eyes = w.heads["go"].eyes; [put(w.home("go", f"Much/{n:04}.jpg")) for n in range(1200)]; look = w.look("box"); look.list("go:/Much", most=100, sort="time"); [look.once("find", "go:/", words=f"nothing{n}") or None for n in range(3)]
+    want("what is kept of it is names", ([len(p[1]) for p in eyes.pages.values()], {type(t[2]) for p in eyes.pages.values() for t in p[1]}), ([1200], {type(None)})); want("the next page is of the same list", look.list("go:/Much", 1100, 100, sort="time")["items"][0]["size"], 1)
+    eyes.pages = {k: (p[0] - 61, *p[1:]) for k, p in eyes.pages.items()}; [x.update(last=x["last"] - 61) for x in eyes.walks.values()]; eyes.rest(); want("a minute later nothing", (eyes.pages, eyes.walks, eyes.resting), ({}, {}, False)); w.close()
 
 
 def hard():

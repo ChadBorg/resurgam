@@ -707,12 +707,25 @@ def spelled_out(path):
     return path
 
 
+class Again:
+    """One thing in a folder, asked anew each time. What the disk gives for a whole folder remembers so much that 100,000 of them fill the memory a game needs."""
+    __slots__ = ("path",)
+    def __init__(self, path):
+        self.path = path
+
+    def is_symlink(self):
+        return os.path.islink(self.path)
+
+    def stat(self, follow_symlinks=True):
+        return os.stat(self.path, follow_symlinks=follow_symlinks)
+
+
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
     FULL = 100000                               # so many of a folder at most
     def __init__(self, head, at, downloads):
         self.head, self.at, self.downloads = head, os.path.realpath(at), downloads
-        self.lock, self.pages, self.walks, self.found = threading.Lock(), {}, {}, (-1e9, {})
+        self.lock, self.pages, self.walks, self.found, self.resting = threading.Lock(), {}, {}, (-1e9, {}), False
         given = read(os.path.join(at, "settings.json"), {})
         self.home = os.path.realpath(given.get("look_at") or ("/sdcard" if head == "thor" else os.path.expanduser("~")))
         self.given = given.get("look_disks")            # for tests
@@ -812,6 +825,20 @@ class Eyes:
         os.makedirs(self.downloads, exist_ok=True)
         return os.path.realpath(self.downloads)
 
+    def rest(self, first=False):
+        """Lists and searches nobody goes on with are let go after a minute. One with 100,000 names in it is large, and a game wants that memory."""
+        with self.lock:
+            if first and self.resting:
+                return
+            now = time.monotonic()
+            self.pages = {k: p for k, p in self.pages.items() if now - p[0] <= 60}
+            self.walks = {k: w for k, w in self.walks.items() if now - w["last"] <= 60 or w["on"]}
+            self.resting = bool(self.pages or self.walks)
+        if self.resting:
+            again = threading.Timer(20, self.rest); again.daemon = True; again.start()
+        else:
+            slim()
+
     # looking
     def answer(self, a):
         """One question. Gives a dict, or (bytes, facts)."""
@@ -855,14 +882,15 @@ class Eyes:
                     e.name.encode()
                 except UnicodeEncodeError:
                     odd += 1; continue
-                out.append((e.name, folder, e))
+                out.append((e.name, folder, e if WINDOWS else None))         # there the disk has told everything already, elsewhere it would only be kept
                 if len(out) >= self.FULL:       # nobody reads that many, and this device has a game to run
                     break
         return out, odd, private
 
     @staticmethod
-    def entry(name, folder, e):
+    def entry(real, name, folder, e):
         """How one thing stands in a list. A dead one has no size."""
+        e = e or Again(os.path.join(real, name))
         out = {"name": name, "kind": "folder" if folder else kind_of(name)}
         if (show := shows(name)) != name:
             out["show"] = show
@@ -886,8 +914,8 @@ class Eyes:
             kept = self.pages.get(key) if first else None
         if not kept or now - kept[0] > 60:
             all_, *odd = self.seen(real, parts)
-            size = lambda t: self.entry(*t).get("size", 0)
-            by = {"time": lambda t: self.entry(*t).get("time", 0), "size": size, "kind": lambda t: (kind_of(t[0]), ending(t[0]))}.get(sort)
+            size = lambda t: self.entry(real, *t).get("size", 0)
+            by = {"time": lambda t: self.entry(real, *t).get("time", 0), "size": size, "kind": lambda t: (kind_of(t[0]), ending(t[0]))}.get(sort)
             all_.sort(key=lambda t: (sort_key(t[0]), t[0]), reverse=down and not by)
             if by:
                 all_.sort(key=by, reverse=down)
@@ -898,9 +926,10 @@ class Eyes:
                     self.pages[key] = kept
                     for old in sorted(self.pages, key=lambda k: self.pages[k][0])[:-4]:
                         del self.pages[old]
+                self.rest(True)
         top = not parts
         return {"at": a["at"], "name": shows(self.called(parts)), "up": "" if top else self.over(parts), "free": room(real), "total": len(kept[1]), "first": first, "odd": kept[2][0], "private": kept[2][1],
-                "items": [self.entry(*t) for t in kept[1][first:first + most]], "disks": self.shelf() if top and not first else [], "quick": self.quick() if top and not first else []}
+                "items": [self.entry(real, *t) for t in kept[1][first:first + most]], "disks": self.shelf() if top and not first else [], "quick": self.quick() if top and not first else []}
 
     def over(self, parts):
         return f"{self.head}:/" + "/".join(parts[:-1])
@@ -1020,7 +1049,7 @@ class Eyes:
                 parts = split(a["at"])[1] or []
                 w = {"at": a["at"], "walk": self.walk(self.real(parts, True), parts, words, fits or (lambda i: True)), "hits": 0, "looked": 0, "in": a["at"]}
                 more = secrets.token_hex(8)
-                while len(self.walks) >= 8:
+                while len(self.walks) >= (8 if self.head == "box" else 4):
                     del self.walks[min(self.walks, key=lambda k: self.walks[k]["last"])]
                 self.walks[more] = w
             w.update(on=True, last=now)
@@ -1038,6 +1067,8 @@ class Eyes:
         if over or cut:
             with self.lock:
                 self.walks.pop(more, None)
+        else:
+            self.rest(True)
         return {"at": a["at"], "words": str(a.get("words") or ""), "hits": hits, "more": "" if over or cut else more, "looked": w["looked"], "in": shows(w["in"]), **({"cut": True} if cut else {})}
 
     @staticmethod
@@ -1061,11 +1092,13 @@ class Eyes:
                 all_, *_ = self.seen(real, parts)
             except OSError:
                 continue
-            for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
+            all_.sort(key=lambda t: t[0].casefold(), reverse=True)
+            while all_:
+                name, folder, e = all_.pop()
                 low = unicodedata.normalize("NFC", name).casefold()
-                hit = {"at": join(at, name), **self.entry(name, folder, e)} if fit(low) else None
+                hit = {"at": join(at, name), **self.entry(real, name, folder, e)} if fit(low) else None
                 yield hit if hit and fits(hit) else None, at
-                if folder and not e.is_symlink() and len(parts) < 60 and not (WINDOWS and e.stat(follow_symlinks=False).st_reparse_tag == 0xA0000003):
+                if folder and len(parts) < 60 and not (e or Again(os.path.join(real, name))).is_symlink() and not (WINDOWS and e.stat(follow_symlinks=False).st_reparse_tag == 0xA0000003):
                     todo.append((os.path.join(real, name), [*parts, name]))
 
     # making room for something new
@@ -1428,6 +1461,7 @@ class Look:
             me = here_on_pc(at) if settings["head"] == "box" else Head(at)
         self.line, self.me, self.eyes = me, me.head, me.eyes
         self.turns = threading.BoundedSemaphore(8)  # so many pieces at once, and the lists still get through
+        self.streams = set()                        # the files being read right now
 
     # the three ways to ask
     def ask(self, method, path, body=None, hold=0):
@@ -1545,10 +1579,12 @@ class Look:
         if next_ >= end:
             return
         pool = concurrent.futures.ThreadPoolExecutor(self.AHEAD)
+        me = object(); self.streams.add(me)
         try:
             while next_ < end or ahead:
-                size = min(BIG, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
-                while next_ < end and len(ahead) < self.AHEAD:
+                few = len(self.streams) < 3              # many at once: each of them with less in its hands
+                size = min(BIG if few else BIG // 4, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
+                while next_ < end and len(ahead) < (self.AHEAD if few else 1):
                     ahead.append(pool.submit(one, next_, min(size, end - next_)))
                     next_ += min(size, end - next_)
                 while halt and not halt.is_set() and not ahead[0].done():
@@ -1558,6 +1594,7 @@ class Look:
                 data, f, took = ahead.popleft().result()
                 yield data
         finally:                                # who doesn't want any more doesn't wait for what is under way
+            self.streams.discard(me)
             pool.shutdown(wait=False, cancel_futures=True)
 
     def save(self, at, path, tell=None, over=True, when=None):
@@ -1644,6 +1681,15 @@ def rename_new(old, new):
     return os.rename(old, new)
 
 
+def slim():
+    """Gives memory back that is free again. Without the first call the C library keeps every large piece it ever had, on the chance that it is needed once more."""
+    with contextlib.suppress(Exception):
+        import ctypes
+        c = ctypes.CDLL("libc.so.6")
+        c.mallopt(-3, 1 << 18); c.mallopt(-1, 1 << 18); c.mallopt(-8, 2)               # large pieces on their own, little kept, few heaps
+        c.malloc_trim(0)
+
+
 def deep(path):
     """Windows takes long paths only when they are written like this."""
     return "\\\\?\\" + os.path.abspath(path) if WINDOWS and not path.startswith("\\\\") else path
@@ -1711,6 +1757,7 @@ class Porter:
                 now = time.monotonic()
                 if self.shut or not self.jobs and not self.running:
                     self.on = False
+                    slim()
                     return
                 for id_, j in self.jobs.items():
                     if len(self.running) >= self.ATONCE:
@@ -2654,7 +2701,7 @@ class Desk:
 class Within(Look):
     """The PC's service looks without a detour through the network."""
     def __init__(self, desk):
-        self.desk, self.me, self.eyes = desk, "box", desk.eyes
+        self.desk, self.me, self.eyes, self.streams = desk, "box", desk.eyes, set()
 
     def ask(self, method, path, body=None, hold=0):
         return self.go(method, path, body)
@@ -5180,6 +5227,7 @@ def main(args):
                 with open(os.path.join(at, "log.txt"), "a", encoding="utf-8") as f:         # nobody sees what it prints
                     f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + traceback.format_exc())
                 raise
+        slim()
         return Head(at).run() if head else 0
     if not head:
         print("The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
