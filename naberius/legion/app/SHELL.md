@@ -224,7 +224,8 @@ Opening the app calls him here, leaving it lets him go; the shell does that. `at
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
     Shell.feel(what)                // "tap" "thud" (the slam) "stamp" (the wax) "tear" "crackle" (the fire): once each, right when it's to be seen. "pulse": one beat of his heart
     Shell.vibrate(ms)               // 1 to 200, for anything else
-    Shell.log(words)                // for finding mistakes. Never names of files or what was said
+    Shell.log(words)                // for finding mistakes. Never names of files or what was said, and whatever has a : or a / in it is left out.
+                                    // "round reads 0.6 2.8 0, ahead 1.7 14 17, up 0.6 15 6" (small letters, numbers, commas): what his last way through the room cost; the last one stands in `dumpsys` as well
     Shell.leave()                   // closes the app, as Back does at the beginning
 
 ## Sound

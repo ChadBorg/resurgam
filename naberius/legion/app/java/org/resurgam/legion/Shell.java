@@ -67,6 +67,7 @@ final class Shell implements Carrier.Home {
     private boolean look = true, whole = true;
     private volatile String why = "";
     private String told = "";
+    private volatile String round = "";                 // what Naberius's last way through the room cost, as the page has said it
     private final Map<String, Word> lately = new LinkedHashMap<>();         // what the PC's news told last of each copy
     private long turn;                                  // so many news with copies have come. Under lately
     String mac = "", lan = "";                          // the PC's, for waking it
@@ -729,7 +730,11 @@ final class Shell implements Carrier.Home {
             case "tune": sounds.tune(w.optString("id"), w.optDouble("volume"), w.optDouble("pan"), w.optDouble("rate"), w.optDouble("over")); break;
             case "hush": sounds.hush(w.optString("id"), w.optDouble("fade")); break;
             case "vibrate": phone.vibrate(Math.max(1, Math.min(200, w.optInt("ms")))); break;
-            case "log": phone.log("page: " + Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…")); break;
+            case "log":
+                String said = Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…");
+                phone.log("page: " + said);
+                if (said.matches("round [a-z0-9 .,]{1,200}")) round = said;
+                break;
             case "leave": phone.leave(); break;
             case "focus": phone.focus(from == stage.first); break;
             case "link": hands.execute(() -> then.got(link(w.optString("code"), w.optString("at")))); break;
@@ -800,7 +805,7 @@ final class Shell implements Carrier.Home {
         StringBuilder b = new StringBuilder("Legion: ");
         for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
             b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
-        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", lines ").append(line.free()).toString();
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", lines ").append(line.free()).append(round.isEmpty() ? "" : ", " + round).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {

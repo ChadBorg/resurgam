@@ -578,6 +578,7 @@ public final class Check {
         want("a name that can't be here", over(first(r).optString("id"), 20) && landed("50% & more + ünï 🦇_#.txt").isFile());
 
         // between two others
+        even();
         world.ask("write", "at", "go:/Downloads/two.bin", "seed", 3, "size", 90_000_000);
         world.ask("bend", "of", "go", "how", Text.object("rate", 25_000_000));
         top.clear();
@@ -677,8 +678,36 @@ public final class Check {
             if (same) same = a.get(i)[1] == b.get(i)[1] && a.get(i)[2] == b.get(i)[2];
         }
         double took = a.size() > 6 ? (a.get(a.size() - 3)[0] - a.get(3)[0]) / 1000 : 0, each = took > 0 ? moves / took : 0;
-        want(String.format("%s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()), each >= 10 && longest < 400);
-        want(what + ": never backwards, the same on both pages", up && same);
+        System.out.println(String.format("    %s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()));       // a busy computer counts here
+        want(what + ": never backwards, the same on both pages", up && same && a.size() > 6);
+    }
+
+    /** The steps between the PC's words, on a clock of their own: how busy this computer is doesn't count. The PC speaks twice a second, now and then later. */
+    static void even() {
+        List<double[]> seen = new ArrayList<>();
+        Jobs jobs = new Jobs((job, when) -> seen.add(new double[] {when, job.optDouble("done")}));
+        java.util.Random rnd = new java.util.Random(4);
+        long size = 90_000_000, rate = 25_000;           // bytes a millisecond
+        double word = 0;
+        for (double now = 0; now < 6000; now += Jobs.STEP) {
+            if (now >= word) {
+                long done = Math.min(size, (long) (now * rate));
+                jobs.take(new JSONArray().put(Text.object("id", "even", "state", done == size ? "done" : "going", "size", size, "done", done)), false, now);
+                word = now + 430 + rnd.nextInt(5) * 60;
+            }
+            jobs.step(now);
+        }
+        double longest = 0, jump = 0;
+        boolean up = true;
+        int first = 4, last = 0;
+        while (last < seen.size() - 1 && seen.get(last)[1] < size) last++;
+        for (int i = first; i <= last; i++) {
+            longest = Math.max(longest, seen.get(i)[0] - seen.get(i - 1)[0]);
+            jump = Math.max(jump, seen.get(i)[1] - seen.get(i - 1)[1]);
+            up &= seen.get(i)[1] >= seen.get(i - 1)[1];
+        }
+        double each = (last - first) / (seen.get(last)[0] - seen.get(first)[0]) * 1000;
+        want(String.format("on a clock of its own: %.1f steps a second, longest pause %.0f ms, largest step %.0f %%", each, longest, jump / size * 100), each >= 10 && longest < 400 && jump < size * .2 && up && seen.get(seen.size() - 1)[1] == size);
     }
 
     static void breaks() throws Exception {
@@ -821,6 +850,10 @@ public final class Check {
     }
 
     static void away() throws Exception {
+        top.tell("log", "words", "round reads 0.6 2.8 0, up 0.6 15 6");
+        low.tell("log", "words", "round go:/Pictures/me.jpg");
+        want("what a round has cost stands in the dump, and nothing else does", until(() -> shell.dump().endsWith(", round reads 0.6 2.8 0, up 0.6 15 6"), 2));
+
         // the clocks
         world.ask("on", "who", "box", "clock", 9000);
         want("the PC's clock is 2.5 hours ahead", until(() -> {
