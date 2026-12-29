@@ -61,9 +61,9 @@ cat > /dev/null''')
             subprocess.run(["sleep", ".05"])
         return "nothing"
 
-    def setup(self):
+    def setup(self, steam=""):
         self.program("bin/setsid", "true"); self.program("bin/sleep", "true"); self.program("bin/brew", "exit 1"); self.program("bin/curl", "exit 1")
-        r = subprocess.run([TOOLS + "/nab-setup"], env=self.env, input="\n\n", capture_output=True, text=True, timeout=20)
+        r = subprocess.run([TOOLS + "/nab-setup"], env=self.env, input=f"\n{steam}\n\n", capture_output=True, text=True, timeout=20)
         return r.returncode, os.path.exists(self.at + "/signed-in")
 
 
@@ -71,6 +71,8 @@ want("clicked for the first time", Home().click(), "setup")
 want("the setup broke off after Claude", Home("claude").click(), "setup")
 h = Home("claude", "ears")
 want("all there", (h.click(), h.ask(), h.setup()), ("nothing", "answered", (0, False)))
+door = h.at + "/.local/share/Steam/.cef-enable-remote-debugging"; os.makedirs(os.path.dirname(door))
+want("Steam opens to other programs only after a yes", [(h.setup(said)[0], os.path.exists(door)) for said in ("", "n", "y", "")], [(0, False), (0, False), (0, True), (0, True)])
 for words in ("Not logged in · Please run /login", "Failed to authenticate: OAuth session expired and could not be refreshed", "Failed to authenticate: this login reached its time limit · Sign in again to continue"):
     h.claude(words, wrong=True)
     said = h.ask()

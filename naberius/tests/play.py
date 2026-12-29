@@ -1,5 +1,5 @@
 """Which game is meant by what was said, and entries in the library that lead nowhere. With a pretend Steam."""
-import importlib.machinery, importlib.util, os, struct, sys, tempfile
+import importlib.machinery, importlib.util, os, struct, sys, tempfile, time
 p = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../tools/nab-play"); l = importlib.machinery.SourceFileLoader("play", p); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("play", l)); l.exec_module(m)
 G = ["Hades II", "Hollow Knight", "No, I'm not a Human", "Alice: Madness Returns", "Silent Hill F", "Final Fantasy VII Rebirth", "Devil May Cry 5", "Dark Souls 3", "The Outer Worlds 2", "Cyberpunk 2077", "Fear & Hunger", "Fear & Hunger 2: Termina", "Risk of Rain 2", "PEAK", "Path of Exile 2"]
 bad = 0
@@ -35,7 +35,7 @@ for name, offers, code, quick, right, added in (("on offer", "Elden Ring\nPortal
     if (got is not None if right is None else right not in (got or "")) or sum("AddShortcut" in a for a in asked) != added or (added and "RunGame" not in asked[-1]): bad += 1; print("WRONG", name + ":", got, len(asked))
 world(""); got = m.tile()
 if got != 4000000009 << 32 | 0x02000000 or m.BOX not in asked[0] or "Mother Box" not in asked[0]: bad += 1; print("WRONG the entry for the PC:", got, asked)
-# Steam only listens when a certain file was there at its start. Without it he makes it, and says that Steam has to start anew.
+# Steam only listens when a certain file was there at its start. Without it he says where to allow it, and never makes it himself.
 with tempfile.TemporaryDirectory() as T:
     os.environ["HOME"] = T; os.environ["PATH"] = T + ":/usr/bin"; talk = importlib.reload(sys.modules["steamtalk"]); door = T + "/.local/share/Steam/.cef-enable-remote-debugging"
     def shut(*a, **k): raise ConnectionRefusedError
@@ -45,9 +45,9 @@ with tempfile.TemporaryDirectory() as T:
         os.chmod(T + "/ps", 0o755)
         try: talk.run("1")
         except OSError as e: return getattr(e, "say", "nothing")
-    for name, there, age, right, made in (("no Steam at all", False, "", "Open Steam", False), ("Steam runs without it", True, "  900", "Restart the Go", True), ("asked again", True, "  900", "Restart the Go", True), ("Steam is just starting", True, "    3", "Open Steam", True), ("Steam is closed", True, "", "Open Steam", True)):
+    for name, there, allowed, age, right in (("no Steam at all", False, None, "", "Open Steam"), ("never allowed", True, None, "  900", "nab-setup"), ("allowed since Steam started", True, 0, "  900", "Restart the Go"), ("Steam is just starting", True, 60, "    3", "Open Steam"), ("Steam is closed", True, 60, "", "Open Steam")):
         if there: os.makedirs(T + "/.local/share/Steam", exist_ok=True)
-        if age.strip() == "3": os.utime(door, (1, 1))
+        if allowed is not None: open(door, "w").close(); os.utime(door, (time.time() - allowed,) * 2)
         said = why(age)
-        if right not in said or os.path.exists(door) != made: bad += 1; print("WRONG", name + ":", said, os.path.exists(door))
+        if right not in said or os.path.exists(door) != (allowed is not None): bad += 1; print("WRONG", name + ":", said, os.path.exists(door))
 print("names and entries:", "all right" if not bad else f"{bad} wrong"); sys.exit(bad)

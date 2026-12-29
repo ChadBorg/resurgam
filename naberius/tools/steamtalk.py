@@ -13,13 +13,14 @@ DOOR = f"{STEAM}/.cef-enable-remote-debugging"          # Steam only opens the d
 
 
 class Shut(OSError):
-    """Steam can't be asked, and what to do about it. Without the file it is made here, so the next start of Steam helps."""
+    """Steam can't be asked, and what to do about it. The door is open to every program on this device, so only the person opens it: nab-setup asks."""
     def __init__(self):
         super().__init__("Steam's door is shut")
         self.say = "Steam isn't answering. Open Steam and try again."
         try:
-            if not os.path.exists(DOOR):
-                open(DOOR, "x").close()
+            if os.path.isdir(STEAM) and not os.path.exists(DOOR):
+                self.say = "I'm not allowed to talk to Steam yet. On the desktop, open Konsole and type /usr/libexec/naberius/nab-setup, then I'll ask you."
+                return
             ran = subprocess.run(["ps", "-C", "steam", "-o", "etimes="], capture_output=True, text=True).stdout.split()
             if ran and max(map(int, ran)) >= time.time() - os.stat(DOOR).st_mtime:
                 self.say = "Steam has to start anew once before I can do that. Restart the Go, then ask me again."

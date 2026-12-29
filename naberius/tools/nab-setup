@@ -39,9 +39,14 @@ if [ -e "$out" ] || ! claude auth status >/dev/null 2>&1; then
     claude auth login || stop "The sign-in didn't work."
     rm -f "$out"
 fi
-# Steam only talks to him if this file is there when it starts: for clips, starting games and their settings.
+# Steam only talks to him if this file is there when it starts: for clips, starting games and their settings. It talks to every other program too then.
 door="$HOME/.local/share/Steam/.cef-enable-remote-debugging"
-if [ -d "${door%/*}" ] && [ ! -e "$door" ] && : > "$door"; then echo "Restart the Go once when you have a moment. Then he can talk to Steam too, for clips and for starting games."; fi
+if [ -d "${door%/*}" ] && [ ! -e "$door" ]; then
+    say "One question: may he control Steam?"
+    echo "He needs that for clips, for starting games and for their settings. Steam can only allow it to every program on this device, not just to him."
+    read -rp "Type y and Enter to allow it, or just Enter for no. " yes || yes=""
+    case "$yes" in [Yy]*) : > "$door" && echo "Restart the Go once when you have a moment, then it works." ;; *) echo "Fine. Everything else works. Run this again if you change your mind." ;; esac
+fi
 say "Done. Naberius is on his way."
 echo "On the desktop, hold Ctrl for 5 seconds to call him. On the Legion Go, press the Y1 back button three times, also in games."
 setsid -f naberius >/dev/null 2>&1
