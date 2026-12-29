@@ -329,9 +329,9 @@ def copies():
     j = w.job(box.copy("go:/cut.txt", "thor:/Power", id_="12" * 8)[0]["id"]); want("after a power cut it isn't there twice", (j["state"], j["at"], tree(f"{T}/Power")), ("done", "thor:/Power/cut.txt", ["cut.txt"]))
     # and in the middle of a folder: what came last has its size and its time, but nothing in it
     for n in range(12): put(f"{H}/Cut/{n}.txt", f"number {n}", 1_600_000_000 + n)
-    half = f"{T}/Power/.legion-{'34' * 8}.part"; L.keep(os.path.join(w.heads["thor"].porter.at, "34" * 8 + ".json"), {"part": half})
+    w.vanish("thor"); half = f"{T}/Power/.legion-{'34' * 8}.part"; L.keep(os.path.join(w.heads["thor"].porter.at, "34" * 8 + ".json"), {"part": half})
     for n in range(8): put(f"{half}/{n}.txt", bytes(len(f"number {n}")), 1_600_000_000 + n)
-    j = w.job(w.box.desk.copy("box", {"from": ["go:/Cut"], "to": "thor:/Power", "id": "34" * 8})["copies"][0]["id"]); want("a folder that was half there: no file full of zeros stays", (j["state"], [get(f"{T}/Power/Cut/{n}.txt") for n in range(12)]), ("done", [f"number {n}".encode() for n in range(12)]))
+    i = w.box.desk.copy("box", {"from": ["go:/Cut"], "to": "thor:/Power", "id": "34" * 8})["copies"][0]["id"]; w.back("thor"); j = w.job(i); want("a folder that was half there: no file full of zeros stays", (j["state"], [get(f"{T}/Power/Cut/{n}.txt") for n in range(12)]), ("done", [f"number {n}".encode() for n in range(12)]))
     # A device that is off, and one that closes
     w.vanish("thor"); i = box.copy("go:/cut.txt", "thor:/Downloads")[0]["id"]
     want("it waits, and says for what", {k: box.copies()["copies"][-1][k] for k in ("state", "words")}, {"state": "waiting", "words": "Your Thor is off. It goes on when it's back."}); w.back("thor"); want("and goes on", w.job(i)["state"], "done")
