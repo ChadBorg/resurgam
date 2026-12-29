@@ -244,6 +244,7 @@ def copies():
     put(f"{H}/A/B/f.txt", "f")
     want("a folder into itself, a whole device, nothing", [no(box.copy, *c) for c in (("go:/A", "go:/A/B"), ("go:/A", "go:/A"), ("go:/", "thor:/"), ("go:", "thor:/"), ([], "thor:/"), ("go:/A", "store:/x"), ("go:/A", "app:"))], ["stays", "stays", "place", "place", "place", "place", "place"])
     want("what isn't there or may not be seen", {(j["state"], j["problem"], j["words"]) for j in (w.copied(box, "go:/none.txt", "thor:/"), w.copied(box, "go:/" + put(f"{H}/.x/y", "SECRET")[len(H) + 1:], "thor:/"))}, {("failed", "gone", "It isn't there any more.")})
+    want("a folder that isn't there: it says that, not that the file is gone", {(j["state"], j["problem"], j["words"]) for j in (w.copied(box, "go:/A/B/f.txt", "thor:/New name.txt"),)}, {("failed", "broken", "There's no folder \"New name.txt\" on your Thor to put it in.")})
     want("into a private folder, or under a private name", [w.copied(box, "go:/A/B/f.txt", to)["state"] for to in ("thor:/.hidden", "box:/AppData/Roaming")] + [w.job(box.ask("POST", "/look/copy", {"from": ["go:/A/B/f.txt"], "to": "thor:/", "name": "passwords.txt"})["copies"][0]["id"])["words"]], ["failed", "failed", "Things with such a name stay where they are."])
     # Programs on the PC
     for n in ("version.dll", "game.EXE", "Desktop.ini", "x.lnk"):

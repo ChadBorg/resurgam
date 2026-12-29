@@ -1014,7 +1014,12 @@ class Eyes:
     def goal(self, at):
         """The folder something may be put into."""
         parts = split(at)[1]
-        real = self.usual() if parts is None else self.real(parts, True)
+        try:
+            real = self.usual() if parts is None else self.real(parts, True)
+        except No as n:
+            if n.what != "nothing" or not parts:
+                raise
+            raise No(404, "nowhere", f"There's no folder \"{shows(parts[-1])}\" on {YOUR[self.head]} to put it in.")
         if self.head == "box" and any(p.casefold() in PROFILES for p in real.split(os.sep)):
             raise No(422, "stays", "What lies there runs by itself on the PC, so I put nothing in it.")
         return real
