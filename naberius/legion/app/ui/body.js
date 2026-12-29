@@ -56,9 +56,9 @@ export function trunk({breath: b = 0} = {}) {
   return s
 }
 // What lies over the shoulders: the lapels with their gold edge, the necks, and the mane they come out of
-export function yoke({breath: b = 0} = {}) {
+export function yoke({breath: b = 0, bare = false} = {}) {          // bare: without the lapels; on his feet they belong to the coat
   const s = new Sheet(80, 74, 40, 112)
-  for (const d of [-1, 1]) {
+  if (!bare) for (const d of [-1, 1]) {
     const g = d < 0 ? flip : p => p, B = p => g(p.map(([x, y]) => [x, y - b])), notch = d < 0 ? -66 : -67.5
     s.line(B([[29.4, -83], [27, notch + 1], [22, notch + 3], [23, notch + 6], [11.6, -43]]), 1.4, M.coat, {lift: -3})
     s.poly(B([[13, -88], [24, -88], [28.6, -84], [26, notch], [20.6, notch + 2.4], [22, notch + 5], [10, -43], [7, -43], [11, -62], [14, -74]]), M.lining, {puff: 5, lift: 1, tilt: [d * .1, -.1]})

@@ -85,9 +85,9 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 }
 
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
-function cuff(s, elbow, wrist, what) {
-  sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
-  const v = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
+function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
+  if (!way) sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
+  const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
     s.group(() => { s.poly(O(10, 4.6), M.gold, {flat: true, lift: -1.6, tone: (u, v) => (v > y ? .4 : -.4)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const a of [-5, 0, 5]) s.dot(x + a - 1, y - 7.4, M.gold, -1.6, 2, 1); return at
@@ -143,6 +143,16 @@ function keeps(s, [x, y], loose = 0) {
     const F = [[[36.4, -23], [33.2, -23.2], [29.6, -21.8], [24, -18.4]], [[38.4, -17.4], [34, -17.6], [29.2, -16.6], [22.8, -14.2]], [[37.8, -11.8], [33.8, -11.8], [29.4, -11.2], [23.4, -9.8]], [[35.8, -6.6], [32.8, -6.6], [29.8, -6.4], [25.2, -5.8]]].map((f, i) => (i < loose ? f.map(([a, b], k) => [a + [0, .6, 1.6, 4.6][k], b + [0, -1, -2.4, -4][k]]) : f))
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true, round: true})); for (const [[u, v]] of F) h.knuckle(u - 2, v)
     h.finger([[9.6, -2], [6.4, -8], [6.8, -13], [10.6, -18.6]], 6); h.knuckle(6.6, -7.4)
+  }, {up: true})
+}
+// The shut book lying on one hand, as he stands: the heel and the palm are under the lower cover, the four fingers come up from there and set their claws on the edge of the cut, the thumb closes it from the other side
+function bearsIt(s, [x, y]) {
+  const h = hand(s, Math.round(x), Math.round(y), true)
+  solid(s, 0, () => {
+    h.plane([[-1, -4], [2, -7.6], [5, -10], [9, -9.6], [16, -8.6], [23, -7.4], [25.6, -6.4], [26, -4], [22.6, -1], [17, 1.4], [11, 3.6], [6, 4.6], [2, 3.8], [-1, 2.6]]); h.plane([[-1, .4], [5, 1.8], [11, 1], [18, -1], [25, -4.4], [26, -4], [22.6, -1], [17, 1.4], [11, 3.6], [6, 4.6], [2, 3.8], [-1, 2.6]], -1.4); h.plane([[1.6, -4.6], [4, -7.6], [7, -7.4], [8.6, -5], [7, -2], [3, -1.6]], 2)
+    const F = [[[8.4, -5], [8.6, -10.4], [9.2, -13.4], [10.6, -18.4]], [[13.6, -4.6], [14, -10.6], [14.8, -14], [16.4, -19.2]], [[18.8, -4], [19.6, -9.4], [20.4, -12.6], [22, -17.4]], [[23.4, -3.4], [24.4, -7.6], [25.2, -10], [26.6, -14.2]]]
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v + 1); h.knuckle(p, q) }
+    h.finger([[3.6, -6], [1.6, -12], [2, -17], [5, -22.4]], 6); h.knuckle(1.8, -12)
   }, {up: true})
 }
 // The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
@@ -259,8 +269,8 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0} = {}) {
-  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what)
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null} = {}) {
+  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
@@ -268,6 +278,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
     s.group(() => { s.poly(H([[4, -3], [-3, -4], [-8, -1], [-8.6, 4], [-6, 8.6], [-1, 11], [4, 8], [6, 2]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[2, -1], [-4, -2], [-6.4, 2], [-4, 6], [0, 3]]), M.pelt, {flat: true, lift: 1.6}); fingers(s, [H([[-4, 0], [-9, -3], [-13.6, -4.4], [-18.6, -3.4]])], 3.4) }, M.rim, -1.6)
   }
   if (what === "under" || what === "grasp") { carries(front, what === "grasp", wrist, {half, loose}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
+  if (what === "bears") bearsIt(s, wrist)
   if (what === "keep") { keeps(front, wrist, loose); s.front = front }
   if (what === "lie") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)

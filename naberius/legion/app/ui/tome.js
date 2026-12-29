@@ -91,8 +91,8 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
 }
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
 export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle
-export function tipped(deg) {
-  const e = edge({lean: 0}), s = new Sheet(96, 96, 48, 48), a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), deep = 11 * n * n
+export function tipped(deg, top = 11) {          // top: how much of the upper cover we see when it lies, less when he holds it higher
+  const e = edge({lean: 0}), s = new Sheet(96, 96, 48, 48), a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), deep = top * n * n
   const back = (X, Y) => { const x = X * c + Y * n, y = -X * n + Y * c; return [Math.floor(x + e.ox), Math.floor(y - HALF + e.oy)] }
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const X = x - s.ox + .5, Y = y - s.oy + .5, [u, v] = back(X, Y); if (e.has(u, v)) { const i = (v * e.w + u) * 4, j = (y * s.w + x) * 4; s.data.set(e.data.subarray(i, i + 4), j); continue }
