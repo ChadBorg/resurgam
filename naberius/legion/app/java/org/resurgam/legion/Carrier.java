@@ -20,6 +20,7 @@ import org.json.JSONObject;
 /** Brings files from the other devices to this one, and takes files from here to them. Whole or not at all; after a break it goes on where it was. */
 final class Carrier {
     private static final int ATONCE = 2;
+    static long WRITES = 1500;                                  // milliseconds, twice as long each time: for whoever writes to a file that is being copied
     static long LONG = 20 * 60 * 1000;                          // so long it waits for the PC, or for the device it comes from, while nobody is looking
     static final Set<String> PROGRAMS = new HashSet<>(java.util.Arrays.asList(("apk apks xapk aab exe msi bat cmd com scr pif ps1 psm1 vbs vbe js jse wsf wsh hta lnk url reg dll cpl jar "
             + "sh bash desktop appimage flatpakref run").split(" ")));
@@ -30,6 +31,7 @@ final class Carrier {
         long size, done;
         double made;
         boolean share, reported;
+        int changed;                                    // so often it became another file while it was copied
         final Halt halt = new Halt();
 
         JSONObject note() {
@@ -334,9 +336,11 @@ final class Carrier {
                     waited += pause;
                     pause = Math.min(15000, pause * 2);
                 } catch (No n) {
-                    if (n.status == 409 && n.what.equals("changed") && !l.reported) {   // another file now: once from the beginning
-                        l.reported = true;
+                    boolean writes = n.status == 409 && n.what.equals("changed");
+                    if (writes && !l.kind.equals("give") && ++l.changed < 4) {      // somebody writes to it: once more from the beginning, when they may be done
                         again(l);
+                        say(l, "waiting", "changed", "It changed while it was being copied. It goes on by itself.");
+                        l.halt.sleep(WRITES << l.changed);
                         continue;
                     }
                     if (n.status == 503 || n.status == 429 || n.status == 502 && waited < 5000) {
@@ -358,7 +362,8 @@ final class Carrier {
                         continue;
                     }
                     why = n.status == 404 || n.status == 410 ? "gone" : n.status == 507 ? "full" : "broken";
-                    words = n.words.isEmpty() ? n.status == 404 ? "It isn't there any more." : "That didn't work." : n.words;
+                    words = writes ? l.kind.equals("give") ? l.name + " changed while it was being sent. Send it once more." : "Something still writes to that file. " + (l.kind.equals("copy") ? "Copy it again" : "Try again") + " when that's over."
+                            : n.words.isEmpty() ? n.status == 404 ? "It isn't there any more." : "That didn't work." : n.words;
                     break;
                 } catch (IOException e) {
                     boolean full = phone.free(l.kind.equals("open")) < Math.max(1, l.size - l.done) + (50 << 20);
@@ -427,6 +432,7 @@ final class Carrier {
             } else {
                 pull = l.done > 0 && l.done == l.size ? null : new Pull(line, turns, hands, halt, l.where, l.stamp, l.done, -1, 3, 65);
                 if (pull != null) {
+                    if (pull.size == 0 && l.size > 0) throw new No(409, "changed", "");           // just emptied: whoever did that is about to fill it
                     l.size = pull.size;
                     l.stamp = pull.stamp;
                 }
@@ -465,6 +471,7 @@ final class Carrier {
                 }
             }
             if (phone.have(l.ref) != l.size) throw new IOException("size");
+            if (l.changed > 0 && !old) line.piece(l.where, 0, 1, l.stamp, 20, halt);        // still the same one as when it began?
             if (old && !Text.same(Text.hex(sum.digest()), l.sha)) {
                 again(l);
                 if (l.reported) throw new No(422, "sum", l.name + " arrived broken. It is still on the mother box.");
@@ -544,6 +551,14 @@ final class Carrier {
                     int n = 0;
                     for (int m; n < b.length && (m = in.read(b, n, b.length - n)) > 0; ) n += m;
                     if (l.size < 0) throw new IOException("size");
+                    String now = phone.version(in);                 // of what was just read, so nothing that changes meanwhile is ever put together from two
+                    if (l.stamp.isEmpty() && !now.isEmpty()) {
+                        l.stamp = now;
+                        synchronized (this) {
+                            write();
+                        }
+                    }
+                    if (!now.isEmpty() && !now.equals(l.stamp)) throw new No(409, "changed", "");
                     long since = home.turn();
                     JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to), java.util.Arrays.copyOf(b, n), 60, l.halt);
                     at = l.done = r.optLong("have", at + n);

@@ -12,6 +12,10 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.StatFs;
 import android.provider.MediaStore;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.system.StructStat;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -97,6 +101,17 @@ final class Store {
             return out;
         } catch (RuntimeException e) {
             throw new IOException(e.getClass().getSimpleName());
+        }
+    }
+
+    /** When it was written last and how long it is, if there is a file behind it. */
+    static String version(InputStream in) {
+        if (!(in instanceof FileInputStream)) return "";
+        try {
+            StructStat s = Os.fstat(((FileInputStream) in).getFD());
+            return OsConstants.S_ISREG(s.st_mode) ? s.st_mtim.tv_sec + "." + s.st_mtim.tv_nsec + "-" + s.st_size : "";
+        } catch (ErrnoException | IOException e) {
+            return "";
         }
     }
 

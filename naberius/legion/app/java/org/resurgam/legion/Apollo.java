@@ -50,6 +50,7 @@ final class Apollo {
     }
 
     static final int HANDS = 0x1f00;                    // of the rights: controller, touch, pen, mouse, keyboard
+    static int late;                                    // ms a goodbye takes longer: only the test of that sets it
     private static final int MOST = 1 << 20;
     private static final SecureRandom CHANCE = new SecureRandom();
     private final String host;
@@ -259,6 +260,7 @@ final class Apollo {
 
     /** Ends what start() began, so that the next device finds everything free. */
     void quit() throws Away, No {
+        if (late > 0) new Halt().sleep(late);
         ask(true, "cancel", "", 15000);
     }
 

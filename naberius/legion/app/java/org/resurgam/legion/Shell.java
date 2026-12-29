@@ -58,7 +58,7 @@ final class Shell implements Carrier.Home {
     volatile boolean covered;                           // the last touch went through another app's window
     private volatile JSONObject facts;
 
-    private Halt listening;                             // the one long question, while the app is seen
+    private volatile Halt listening;                             // the one long question, while the app is seen
     private boolean quiet;                              // or while something the owner began here is still under way: then it asks with long pauses
     private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
@@ -67,6 +67,7 @@ final class Shell implements Carrier.Home {
     private boolean look = true, whole = true;
     private volatile String why = "";
     private String told = "";
+    private volatile String round = "";                 // what Naberius's last way through the room cost, as the page has said it
     private final Map<String, Word> lately = new LinkedHashMap<>();         // what the PC's news told last of each copy
     private long turn;                                  // so many news with copies have come. Under lately
     String mac = "", lan = "";                          // the PC's, for waking it
@@ -188,7 +189,7 @@ final class Shell implements Carrier.Home {
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "far", tooFar(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "sparing", sight.sparing(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "version", fresh.state(), "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -253,6 +254,10 @@ final class Shell implements Carrier.Home {
         return begun.size();
     }
 
+    private synchronized int asked() {
+        return errands.size();
+    }
+
     /** Whether something is under way that the owner began here and would want to hear about. */
     private synchronized boolean watching() {
         return line.linked() && !stage.seen() && ms() - left < WATCH && !(errands.isEmpty() && begun.isEmpty());
@@ -282,6 +287,7 @@ final class Shell implements Carrier.Home {
     @Override public void idle() {
         phone.carry(quiet ? 1 : 0, quiet ? "Looking after what you began" : "", -1);
         fresh.idle();
+        if (listening == null) line.sheds();            // they left while it was still under way: only now nobody needs the lines any more
     }
 
     // ---------------------------------------------------------------- there is only one Naberius
@@ -427,6 +433,11 @@ final class Shell implements Carrier.Home {
 
     void sense(JSONObject what) {
         all("sense", what, 0);
+    }
+
+    /** Android needs memory. */
+    void tight() {
+        all("tight", new JSONObject(), 0);
     }
 
     // ---------------------------------------------------------------- the news
@@ -724,7 +735,11 @@ final class Shell implements Carrier.Home {
             case "tune": sounds.tune(w.optString("id"), w.optDouble("volume"), w.optDouble("pan"), w.optDouble("rate"), w.optDouble("over")); break;
             case "hush": sounds.hush(w.optString("id"), w.optDouble("fade")); break;
             case "vibrate": phone.vibrate(Math.max(1, Math.min(200, w.optInt("ms")))); break;
-            case "log": phone.log("page: " + Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…")); break;
+            case "log":
+                String said = Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…");
+                phone.log("page: " + said);
+                if (said.matches("round [a-z0-9 .,]{1,200}")) round = said;
+                break;
             case "leave": phone.leave(); break;
             case "focus": phone.focus(from == stage.first); break;
             case "link": hands.execute(() -> then.got(link(w.optString("code"), w.optString("at")))); break;
@@ -769,6 +784,7 @@ final class Shell implements Carrier.Home {
                     if (!shown.open()) shown.end();
                     again();                            // the PC hears it with the next question
                 }
+                if (w.has("sparing")) sight.sparing(w.optBoolean("sparing"));
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
                     phone.keep("second", w.optString("second"));
@@ -795,7 +811,7 @@ final class Shell implements Carrier.Home {
         StringBuilder b = new StringBuilder("Legion: ");
         for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
             b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
-        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).toString();
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", lines ").append(line.free()).append(round.isEmpty() ? "" : ", " + round).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {

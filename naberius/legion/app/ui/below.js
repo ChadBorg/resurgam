@@ -11,9 +11,9 @@ import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
 import {Whims} from "./quirks.js"
-import {FIRST, LATER, APART} from "./pace.js"
+import {APART, FIRST, LATER, SLEEP} from "./pace.js"
 import {slip, tries} from "./dom.js"
-const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300          // seconds without anybody doing anything until he falls asleep
+const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state)
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
 // What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
 // It has to end in 1 or null each time: the fire waits for that, and nothing else gets its scene before.
@@ -116,7 +116,7 @@ export class Cave {
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
   sum(ids) { return together(ids.map(id => this.jobs.get(id)).filter(Boolean)) }
   *errand(midway) {
-    if (this.life.s.away) { yield* this.alone(midway); this.asked = false; if (this.gone && [...this.jobs.values()].some(j => !j.told)) this.wants(); return }
+    if (this.life.s.away) { yield* this.alone(midway); this.asked = false; if ([...this.jobs.values()].some(j => !j.told)) this.wants(); return }
     const l = this.life; let b = null; const pick = () => l.pick(l.flock.filter(o => o.mode === "hang" && Math.abs(o.r.x) < 115)) || l.flock.find(o => o.mode === "hang"), fell = this.fell && Shell.clock() - this.fell.when < 2500 ? this.fell : null; this.fell = null
     if (fell) { b = E.stranger(l, fell); l.run(E.circles(l, b), "circles") } else b = pick()
     if (midway) { const {from, ids} = this.next(); E.midway(l, ids.length, from, Math.min(.98, this.sum(ids) || 0)); if (yield* E.burns(l, from, () => this.sum(ids))) return yield* this.leftover(ids); yield* E.cools(l) }

@@ -49,13 +49,16 @@ final class Sight {
     private static final int STILL = 10000, AGAIN = 10000, QUICK = 5000;
     /** So long a PC may take to wake up, and what's on it may take after that. */
     static int WAKE = 100000, STIR = 30000;
+    private static final int GOODBYE = 3000;
     private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
+    private static final String LESS = ", so the picture begins with \"fastest\". You can choose another one below.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
     private final ExecutorService hands;
     private final Home home;
     private final Semaphore one = new Semaphore(1);     // the engine can only do one at a time, and the old one has to be gone first
     private volatile Look now;
+    private volatile boolean free;                      // on such a line the owner has chosen themselves: that holds until they're home again
     private volatile JSONObject told = Text.object("state", "none");
 
     Sight(Line line, ExecutorService hands, Home home) {
@@ -114,13 +117,15 @@ final class Sight {
     /** {quality: "sharp" "even" "quick", sound: true, loud: false}. */
     void set(JSONObject w) {
         Look l = now;
-        if (w.optString("quality").matches("sharp|even|quick") && !w.optString("quality").equals(quality())) {
-            home.keep("sharp", w.optString("quality").equals("even") ? "" : w.optString("quality"));
-            if (l != null) l.sharper();
+        boolean open = l != null && !l.ended.get();
+        String q = w.optString("quality");
+        if (q.matches("sharp|even|quick") && !q.equals(open ? l.quality() : quality())) {
+            home.keep("sharp", q.equals("even") ? "" : q);
+            if (open) l.chosen();
         }
         if (w.has("sound")) {
             home.keep("mute", w.optBoolean("sound") ? "" : "1");
-            if (l != null) l.wish(Text.object("sound", w.optBoolean("sound")));
+            if (open) l.wish(Text.object("sound", w.optBoolean("sound")));
         }
         if (w.has("loud")) home.keep("loud", w.optBoolean("loud") ? "1" : "");
         if (l != null) l.again();
@@ -181,6 +186,19 @@ final class Sight {
         held = 0;
     }
 
+    /** "Save data on a hotspot", in the settings. Off: nobody looks what kind of line it is, neither when this device looks nor when it is looked at (Shown). */
+    boolean sparing() {
+        return !home.kept("sparing").equals("off");
+    }
+
+    /** It holds from the next look on. In an open one only the words about it go. */
+    void sparing(boolean on) {
+        home.keep("sparing", on ? "" : "off");
+        free = false;
+        Look l = now;
+        if (l != null) l.again();
+    }
+
     // ---------------------------------------------------------------- one look
 
     private final class Look implements Engine.Eye, Ray.Ear {
@@ -194,8 +212,13 @@ final class Sight {
         private int w, h, fps, ms = -1, number = -1;
         private long since = System.nanoTime();
         private volatile Tally tally = new Tally("", false);
+        private volatile String thin;                   // Road's word for this line: why a look should begin with less. "": nothing special. Nothing: not known yet
+        private volatile Road road;
+        private volatile boolean picked;                // the owner has chosen a quality themselves: then that counts, whatever the line is like
+        private boolean gone;                           // the owner has left it: no page hears of it any more
         private boolean poor, sound, broke, fingers, fresh, needs, came, renew;
         private Apollo ours;                            // we have begun the desktop there, so we end it
+        private final Halt bye = new Halt();
         private long began, awake;                      // when the picture came; when the PC was awake after it was called
         private boolean called;
         private volatile int anew;                              // how often the PC was asked once more since the line broke
@@ -209,6 +232,51 @@ final class Sight {
             this.lens = lens;
         }
 
+        /** On such a line less is sent. */
+        private boolean less() {
+            String t = thin;
+            return t != null && !t.isEmpty();
+        }
+
+        String quality() {
+            return less() && !picked ? "quick" : Sight.this.quality();
+        }
+
+        /** "Fastest" is less on such a line than at home, whoever has chosen it. */
+        private boolean least() {
+            return less() && quality().equals("quick");
+        }
+
+        /** The owner has chosen a quality. On such a line it counts for the next looks, too; also when it isn't known yet that it is one. */
+        void chosen() {
+            synchronized (this) {
+                picked = true;
+                if (thin == null || less()) free = true;
+            }
+            sharper();
+        }
+
+        /** Once for each try: what kind of line it is. That can take a moment, and the rest goes on meanwhile. */
+        private void weigh() {
+            if (thin != null) return;
+            if (sparing()) road = new Road(line, hands, round, home.kept("lan"), lens.costs());
+            else thin = "";
+        }
+
+        /** Just before it has to be known. */
+        private void settle() {
+            Road r = road;
+            if (thin != null || r == null) return;
+            String why = r.why();
+            synchronized (this) {
+                if (!sparing()) why = "";               // switched off meanwhile
+                if (thin != null || why == null) return;
+                thin = why;
+                if (why.isEmpty()) free = false;        // at home again
+                else if (free) picked = true;
+            }
+        }
+
         // ------------------------------------------------------------ what the pages know
 
         synchronized void tell(String state, String why, String words) {
@@ -220,9 +288,9 @@ final class Sight {
         }
 
         synchronized void again() {
-            if (now != this) return;
-            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "sound", sound && home.kept("mute").isEmpty(),
-                    "quality", Sight.this.quality(), "loud", home.kept("loud").equals("1"), "poor", poor);
+            if (now != this || gone) return;
+            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "sound", sound && home.kept("mute").isEmpty(),
+                    "quality", quality(), "loud", home.kept("loud").equals("1"), "poor", poor);
             told = s;
             home.sight(s);
         }
@@ -238,6 +306,9 @@ final class Sight {
         }
 
         void leave() {
+            synchronized (this) {
+                gone = true;
+            }
             if (!ended.compareAndSet(false, true)) return;
             if (on) loose();
             on = false;
@@ -265,6 +336,7 @@ final class Sight {
                 synchronized (this) {
                     round = new Halt();
                     if (halt.on()) break;
+                    if (!renew && !picked) thin = null;     // the line broke: it may be another one now
                     broke = needs = renew = came = false;
                     note = "";
                 }
@@ -326,7 +398,7 @@ final class Sight {
             }
             if (!quiet.isEmpty()) home.log(quiet);
             lens.close();
-            if (ours != null) quit(ours);
+            if (ours != null) quit();
         }
 
         /** Calls the PC and waits until it answers. False: it doesn't, and everything is said. sure: it was asked just now. */
@@ -407,7 +479,9 @@ final class Sight {
 
         private JSONObject begin(int port) throws Away, No {
             String id = Text.number(32);
-            JSONObject can = lens.can(), q = Text.object("id", id, "see", see, "can", can);
+            JSONObject can = lens.can();
+            weigh();
+            JSONObject q = Text.object("id", id, "see", see, "can", can);
             tally.asked(can.optInt("w"), can.optInt("h"), can.optInt("fps"), 0);
             if (port > 0) Text.put(q, "port", port);
             JSONObject r = ask("/sight", q, 12);
@@ -489,6 +563,7 @@ final class Sight {
             Apollo.Own own = home.own();
             Apollo a = new Apollo(line.host(), r.optInt("port", 47989), own, known.length == 0 ? null : known, round);
             Apollo.Info i;
+            settle();                                   // before Apollo says what runs there: that must not be old when we begin
             try {
                 i = a.info();
             } catch (Away e) {
@@ -508,6 +583,7 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
+            if (least()) fps = Math.min(60, fps);
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
                 String c = codecs.optString(k);
@@ -526,7 +602,7 @@ final class Sight {
             } catch (No n) {
                 throw n.status == 403 || n.words.toLowerCase(java.util.Locale.ROOT).contains("permission") ? new No(403, "rights", "Apollo knows this Thor, but doesn't let it do anything yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.") : n;
             }
-            if (!i.busy) ours = a.again(new Halt());
+            if (!i.busy) ours = a.again(bye);
             tally.asked(w, h, fps, kbps(w, h, fps));
             number = -1;
             int wrong = Engine.begin(this, line.host(), i.version, i.gfe.isEmpty() ? null : i.gfe, url.isEmpty() ? null : url, i.codecs, w, h, fps, kbps(w, h, fps), 1184, formats, 1, (formats & Engine.HEVC) != 0, key, iv);
@@ -555,19 +631,28 @@ final class Sight {
             }
         }
 
-        private void quit(Apollo a) {
-            hands.execute(() -> {
+        /**
+         * We have begun it: nobody else finds it in their way. The next look waits until that is answered (see), or it would want to go on with what is just being
+         * taken away, or be ended by a goodbye that comes late. Not for ever: a PC that is gone doesn't answer.
+         */
+        private void quit() {
+            java.util.concurrent.Future<?> said = hands.submit(() -> {
                 try {
-                    a.quit();                           // we have begun it: nobody else finds it in their way
+                    ours.quit();
                 } catch (Away | No e) {
                     // then it waits there for the next look
                 }
             });
+            try {
+                said.get(GOODBYE, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                bye.stop();
+            }
         }
 
         private int kbps(int w, int h, int fps) {
             double much = w * (double) h / (1920 * 1080) * (fps > 60 ? 1 + (fps - 60) / 90.0 : fps / 60.0);
-            return (int) Math.max(3000, Math.min(150000, much * (Sight.this.quality().equals("sharp") ? 60000 : Sight.this.quality().equals("quick") ? 14000 : 30000)));
+            return (int) Math.max(3000, Math.min(150000, much * (least() ? 8000 : quality().equals("sharp") ? 60000 : quality().equals("quick") ? 14000 : 30000)));
         }
 
         /** Four digits, once in the life of this app: Apollo wants to know a new device. */
@@ -626,7 +711,8 @@ final class Sight {
             }
             ray = r;
             fresh = true;
-            r.say(Ray.WISH, Text.object("quality", Sight.this.quality(), "sound", home.kept("mute").isEmpty()));
+            settle();
+            r.say(Ray.WISH, Text.object("quality", quality(), "sound", home.kept("mute").isEmpty()));
             try {
                 r.hear(this);
             } finally {
@@ -741,7 +827,7 @@ final class Sight {
         }
 
         void sharper() {
-            if (ray != null) wish(Text.object("quality", Sight.this.quality()));
+            if (ray != null) wish(Text.object("quality", quality()));
             else if (engine.equals("moonlight") && on) synchronized (this) {       // Moonlight's engine can't change it on the way
                 renew = broke = true;
                 notifyAll();

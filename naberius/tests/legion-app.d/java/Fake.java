@@ -62,8 +62,17 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return next;
     }
 
+    private static final class Picked extends FileInputStream {
+        final File of;
+
+        Picked(File of) throws IOException {
+            super(of);
+            this.of = of;
+        }
+    }
+
     @Override public InputStream open(String path) throws IOException {
-        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new FileInputStream(at(path));
+        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new Picked(at(path));
         return path.equals("shell.js") ? new FileInputStream(new File(own, path)) : new FileInputStream(new File(ui, path.substring(3)));
     }
 
@@ -116,6 +125,8 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     static final class Glass implements Lens {
         volatile String shape = "";
         static int[] size = {1920, 1080, 120};
+        static volatile boolean costs;                  // a phone's hotspot
+        static volatile int asked;                      // how often somebody wanted to know that
         volatile int whole, some, sounds, closed, opened;
         volatile java.io.ByteArrayOutputStream film;
         volatile boolean blind;                         // nothing can be shown just now
@@ -126,6 +137,11 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
         @Override public JSONObject can() {
             return Text.object("codecs", new JSONArray().put("hevc").put("h264"), "w", size[0], "h", size[1], "fps", size[2]);
+        }
+
+        @Override public boolean costs() {
+            asked++;
+            return costs;
         }
 
         @Override public void open(String codec, int w, int h, int fps, int turn) {
@@ -194,6 +210,11 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         @Override public void ask(String by, Hears who) {
             this.by = by;
             this.who = who;
+        }
+
+        @Override public boolean costs() {
+            Glass.asked++;
+            return Glass.costs;
         }
 
         @Override public void go(JSONObject can, int kbps) {
@@ -386,6 +407,14 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public long have(String ref) {
         return at(ref).isFile() ? at(ref).length() : -1;
+    }
+
+    @Override public String version(InputStream in) {
+        try {
+            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toString() + "-" + ((Picked) in).of.length() : "";
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     @Override public OutputStream append(String ref) throws IOException {
