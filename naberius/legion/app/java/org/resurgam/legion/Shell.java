@@ -239,6 +239,10 @@ final class Shell implements Carrier.Home {
         all("tilt", Text.object("x", x, "y", y), 0);
     }
 
+    void sense(JSONObject what) {
+        all("sense", what, 0);
+    }
+
     // ---------------------------------------------------------------- the news
 
     /** Keeps the one question open while somebody looks, or for a while after they have begun something. None otherwise. */
@@ -500,6 +504,7 @@ final class Shell implements Carrier.Home {
             case "wake": hands.execute(() -> then.got(wake())); break;
             case "echo": hands.execute(() -> then.got(echo(w.optString("head")))); break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
+            case "sense": phone.sense(w.optBoolean("on")); break;
             case "swap":
                 stage.swapped = !stage.swapped;
                 phone.keep("swapped", stage.swapped ? "1" : "");

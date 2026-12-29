@@ -69,7 +69,8 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     private int turn;
     private Sheet typing;
     private final Map<Integer, Later> waiting = new HashMap<>();
-    private volatile boolean tilts;
+    private volatile boolean tilts, senses;
+    private final Room room;
     private int running, percent = -1, reads;           // what the notification is about
     private String carried = "", read = "";
     private boolean sensing;
@@ -82,6 +83,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         speaker = new Speaker(app.getSystemService(AudioManager.class), main, this);
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
+        room = new Room(app, main, what -> shell.on(() -> shell.sense(what)));
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
     }
 
@@ -304,7 +306,13 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         main.post(this::sense);
     }
 
+    @Override public void sense(boolean on) {
+        senses = on;
+        main.post(this::sense);
+    }
+
     private void sense() {
+        room.set(senses && host() != null);
         boolean want = tilts && host() != null;
         if (want == sensing) return;
         sensing = want;

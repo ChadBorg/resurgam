@@ -821,6 +821,39 @@ public class Robo {
         idle(0);
     }
 
+    @Test public void senses() throws Exception {
+        android.hardware.SensorManager m = app.getSystemService(android.hardware.SensorManager.class);
+        android.hardware.Sensor light = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_LIGHT);
+        shadowOf(m).addSensor(light);
+        List<String> told = new ArrayList<>();
+        Room room = new Room(app, new android.os.Handler(android.os.Looper.getMainLooper()), what -> told.add(what.toString()));
+        java.util.function.IntConsumer shine = lux -> {
+            android.hardware.SensorEvent e = org.robolectric.shadows.SensorEventBuilder.newBuilder().setSensor(light).setValues(new float[] {lux}).build();
+            shadowOf(m).sendSensorEventToListeners(e);
+        };
+        room.set(true);
+        idle(0);
+        told.clear();
+        shine.accept(300);
+        want("the lamp", told.size() == 1 && Check.json(told.get(0)).optInt("lux") == 300);
+        shine.accept(320);
+        want("a little brighter: nobody notices", told.size(), 1);
+        shine.accept(2);
+        want("the lamp goes off", told.size() == 2 && Check.json(told.get(1)).optInt("lux") == 2);
+        app.sendBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_SCALE, 200).putExtra(android.os.BatteryManager.EXTRA_LEVEL, 126).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, 1));
+        idle(0);
+        JSONObject last = Check.json(told.get(told.size() - 1));
+        want("on the charger", last.optInt("battery") + " " + last.optBoolean("plugged"), "63 true");
+        shadowOf(app.getSystemService(android.os.PowerManager.class)).setCurrentThermalStatus(2);
+        idle(0);
+        want("it gets hot", Check.json(told.get(told.size() - 1)).optInt("heat"), 2);
+        room.set(false);
+        int n = told.size();
+        shine.accept(5000);
+        idle(0);
+        want("nobody looks: nobody listens", told.size() == n && !shadowOf(m).hasListener(room));
+    }
+
     @Test public void tilt() {
         want("lying as it was built", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_0)), "[1.0, 2.0]");
         want("turned by a quarter", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_90)), "[-2.0, 1.0]");

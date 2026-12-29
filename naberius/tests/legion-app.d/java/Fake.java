@@ -123,6 +123,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("tilt " + on);
     }
 
+    @Override public void sense(boolean on) {
+        asked.add("sense " + on);
+    }
+
     @Override public void focus(boolean first) {
         asked.add("focus " + first);
     }

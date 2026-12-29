@@ -60,6 +60,9 @@ interface Phone {
 
     void tilt(boolean on);
 
+    /** How bright the room is, how warm and how full the device. */
+    void sense(boolean on);
+
     /** Letters are to be typed on this page: its screen has to have the keyboard. */
     void focus(boolean first);
 

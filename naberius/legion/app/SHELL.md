@@ -207,6 +207,11 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
     Shell.tilt(true)                // from now on: Shell.onTilt = t => {...}, {x, y} from -1 to 1, about 30 a second, only while it moves. false: stops
                                     // x: right side down, y: near side down, against how it was held at the beginning. Needs no permission
 
+    Shell.sense(true)               // from now on, when something changes: Shell.onSense = s => {...}. false: stops. Needs no permission, runs only while the app is seen
+                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false}
+                                    // lux: how bright the room is (bed at night 0 to 5, a lamp 50 to 300, daylight 1000 and up); null: this device can't tell
+                                    // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
+
 ## Settings the shell keeps
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
