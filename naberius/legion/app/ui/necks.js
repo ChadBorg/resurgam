@@ -31,3 +31,8 @@ export function faces({dip = 0, lid = 0} = {}) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const from = y < crown ? Math.round(crown - (crown - y) / .8) : y; if (from < 0) continue; const i = (from * s.w + x) * 4, k = (y * s.w + x) * 4; s.data.set(a.data.subarray(i, i + 4), k); s.data[k] = HIS[a.data[i]] || a.data[i] }
   return s
 }
+// The lace of his shirt, which one never sees: pulled out from under the fur when it gets too warm for him. k: 1 a corner of it, 2 both ends hang, 3 he has just pulled
+export function lace(k) {
+  const s = new Sheet(40, 34, 20, 96), end = (x, y, long, d) => s.group(() => { s.poly([[x - 2, y], [x + 2, y - .6], [x + 2.6 + d, y + long * .6], [x + 3 + d, y + long - 1], [x + 1 + d, y + long + .8], [x - .4 + d, y + long - .6], [x - 2.4 + d, y + long + .6], [x - 2.6 + d * .6, y + long * .5]], M.lace, {flat: true, lift: 1.6}); s.line([[x, y + 1], [x + d * .7, y + long - 2]], 1, M.lace, {lift: -2}) }, M.dark, -1)
+  if (k > 1) end(-12, -85, k > 2 ? 14 : 13, -1); end(-4, -85, k > 2 ? 17 : k > 1 ? 14 : 9, k > 2 ? 4 : 1); return s
+}

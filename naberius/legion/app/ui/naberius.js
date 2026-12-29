@@ -54,7 +54,7 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
 }
 
 // An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null} = {}) {          // bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0} = {}) {          // bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   if (!bare) s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
     s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
@@ -66,6 +66,10 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
     s.poly(t([[-25, 8], [-14, 8], [0, 7], [6, 9], [0, 14], [-10, 13.5], [-20, 13], [-25, 11]]), M.muzzle, {flat: true, lift: -1}); s.line(t([[-24, 8.6], [-12, 8.6], [-2, 8]]), 1, M.muzzle, {lift: .8})
     for (const x of [-23, -16, -11]) { const [q] = t([[x, 6.5]]); s.dot(q[0], q[1], M.bone, .8, 1, 2) }
   })
+  if (tongue) {                                            // it lies on the lower jaw, goes over the teeth and hangs down, broader towards its end
+    const [[ax, ay], [bx, by]] = t([[-22.6, 7.4], [-15.4, 7.6]]), L = 6 + 3.4 * tongue; s.line(t([[-4, 6.4], [-12, 6], [-19, 6.6]]), 3, M.throat, {lift: 1.4})
+    s.group(() => { s.poly([[ax, ay], [bx, by], [bx + .8, by + L * .5], [bx + .8, by + L * .85], [bx - 1.6, by + L + 1.4], [ax + 2, by + L + 1.6], [ax - 1, by + L * .85], [ax - .6, by + L * .45]], M.throat, {flat: true, lift: 2}); s.line([[(ax + bx) / 2 + .4, by + 1], [(ax + bx) / 2, by + L * .8]], 1, M.throat, {lift: .4}) }, M.dark, 0)
+  }
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
     s.poly(ears ? ears[0] : lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear

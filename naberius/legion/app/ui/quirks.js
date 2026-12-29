@@ -67,20 +67,47 @@ export function* page(me, {called = () => false} = {}) {
     me.stop("mid"); m.lid = .4; m.jaw = .2; me.onSound?.("breath", 2); yield 9; n.look = -1; yield 13; yield* goes([[8, 4], [7, 4]]); m.jaw = 0; yield* goes([[6, 4], [5, 5], [4, 2], [3, 2], [2, 2], [1, 2]]); dips(me, 0); lines(); yield 2
     n.look = -1; n.ear = .66; yield* up([[12, 2], [18, 2], [22, 30]]); n.look = 1; yield 22; n.look = -1; yield 10; for (const e of [0, .66]) { n.ear = e; yield 3 } yield 16; n.ear = 0; yield* up([[18, 2], [12, 2], [8, 7]])          // a beautiful ceiling
     yield* goes([[1, 1], [2, 2], [3, 1], [4, 2], [5, 2], [6, 1], [7, 1], [8, 1], [9, 4]]); for (const [i, k] of [[0, 2], [1, 1], [2, 1], [3, 1], [4, 2]]) { flips(i); yield k } yield* goes([[2, 2], [1, 1]]); dips(me, 0); n.look = -1; n.ear = .66; yield* up([[12, 1], [18, 2], [22, 4]])
-    // the Marquis reads on. A whole line, and most of the next
-    me.stop("mid"); m.lid = .4; yield* me.line(); m.look = -1; yield 15; m.look = 0; yield 20; m.lid = 1; yield 3; m.lid = .4; yield 13; m.look = -1; yield 12; m.look = 0; yield 9; m.look = -1; yield 16; n.ear = 1; n.look = 1; yield 6
+    // the Marquis reads on. A whole line, and half of the next
+    me.stop("mid"); m.lid = .4; for (const [l, k] of [[-1, 14], [0, 10], [1, 12], [-1, 12], [0, 9]]) { m.look = l; yield k }
+    me.held = true; yield 13; Object.assign(m, {read: 0, lid: 0, y: -2}); n.ear = 1; n.look = 1; yield 10; me.held = false; m.look = 1; yield 2; m.look = -1; yield 5; Object.assign(m, {read: 1, lid: .4, y: 0})          // he stops, and all of him with him. What? His eyes go back to where it began
     for (let i = 1; i < BACK.length; i++) { backs(me, i); yield i < 3 ? P(3) : i === 6 ? 7 : i < TAKES ? 2 : i < 9 ? 3 : i < 11 ? 2 : i < 13 ? 3 : i === 13 ? 4 : 2 } me.back = 0          // he turns it back. It hasn't happened
     n.look = -1; yield 8; Object.assign(m, {read: 0, look: 1, lid: .4}); for (const d of [.66, .33]) { m.down = d; yield 2 } yield 26; n.ear = .66; for (const d of [.66, 1]) { m.down = d; yield 2 } m.read = 1; m.look = -1; yield 2; lines(); yield 46          // one look from the side is enough
     n.look = 1; yield 14; yield* up([[18, 2], [12, 14]]); me.stop("mid"); m.lid = .4; m.jaw = .2; me.onSound?.("breath", 1.6); yield 5; n.look = -1; yield* up([[18, 1], [22, 12]]); m.jaw = 0; yield 2; lines(); yield 40; n.look = 0; n.ear = 0; yield* up([[18, 2], [12, 2], [8, 10]])
   })()
   const ends = function* () {
-    m.jaw = 0; for (;;) { if (me.back >= BACK.length - 1) me.back = 0; const nose = n.tip !== 8 || n.y !== -1, mid = m.down < 1; if (!me.tossed && !me.dipped && !me.back && !nose && !mid) return
+    m.jaw = 0; for (;;) { if (me.back >= BACK.length - 1) me.back = 0; const nose = n.tip !== 8 || n.y !== -1, mid = m.down < 1 || m.y; if (!me.tossed && !me.dipped && !me.back && !nose && !mid) return
       if (me.tossed) flips(me.tossed); else if (me.dipped) dips(me, me.dipped - 1)
       else if (me.back && me.back < TAKES) backs(me, me.back - 1)
-      else { const late = me.back; if (late) { backs(me, late + (late === 11 ? 2 : 1)) } if (late && late < 13) { yield 1; continue } if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(6, Math.abs(8 - n.tip)); n.y = -1; n.ear = 0 } else if (mid) m.down = m.down > .6 ? 1 : m.down + .34 } yield 1 }
+      else { const late = me.back; if (late) { backs(me, late + (late === 11 ? 2 : 1)) } if (late && late < 13) { yield 1; continue } if (nose) { n.tip += Math.sign(8 - n.tip) * Math.min(6, Math.abs(8 - n.tip)); n.y = -1; n.ear = 0 } else if (mid) { m.down = m.down > .6 ? 1 : m.down + .34; Object.assign(m, {y: 0, lid: .4, read: 1}) } } yield 1 }
   }
-  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0}); rests(me) }
+  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, y: 0}); me.held = false; rests(me) }
+}
+// 3. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
+// so nothing here stands shorter than four, and it looks the same whether four, twelve or twenty-four pictures are drawn in a second. Nothing is drawn more often for it
+export function* pants(me, who) {
+  const h = me.s[who], old = who === "left", need = old ? 3 : 2, hot = () => me.hot >= need && !me.asleep, was = {tip: h.tip, y: h.y}; let snap = false
+  const stays = function* (n) { for (; n > 0; n--) { if (!hot()) return true; yield 1 } return !hot() }, at = function* (tongue, jaw, n) { h.tongue = tongue; h.jaw = jaw; return yield* stays(n) }
+  try {
+    if (old) { Object.assign(h, {tip: -14, y: -2, lid: 1}); if (yield* stays(24)) return } else { h.lid = 0; h.ear = .33 }
+    if (yield* at(0, .2, 8)) return; if (yield* at(1, .4, 8)) return; snap = true
+    for (;;) {
+      for (let i = me.between(8, 14); i > 0; i--) for (const [t, j] of old ? [[2, .4], [3, .6]] : [[1, .4], [2, .6], [3, .8], [2, .6]]) if (yield* at(t, j, old ? 16 : 4)) return
+      if (old) continue; if (yield* at(1, .2, 4)) return; if (yield* at(0, 0, 16)) return; h.look = me.pick([2, -1, 0]); if (yield* at(0, .2, 4)) return          // he swallows, and has to begin again at once
+    }
+  } finally { h.tongue = 0; h.jaw = 0; Object.assign(h, was, {ear: 0, look: 0, lid: old ? .5 : 0}); me.cooled = snap }
+}
+// It has cooled down: snap, all shut at the same moment, and nobody did anything. The Nose looks at the ceiling
+export function* innocent(me) { const n = me.s.right; n.ear = -.6; yield 8; n.ear = 0; n.look = -1; for (const [t, k] of [[14, 4], [22, 44]]) { n.tip = t; yield k } n.look = 1; yield 16; n.look = 0; for (const [t, k] of [[14, 4], [8, 8]]) { n.tip = t; yield k } }
+// And the Marquis doesn't pant. He only pulls at his lace, with one claw, and goes on reading. It hangs out until it's cooler
+const AIR = [[LIE.elbow, LIE.wrist, "lie"], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [38, -66], "turn"], [[58, -55], [19, -67], "pinch"], [[58, -55], [22, -64], "pinch"]]
+export function* airs(me, {called = () => false} = {}) {
+  const {s} = me; while (me.busy.leaf) yield 1; me.hush("armR"); me.airing = 0; const goes = i => { const [e, w, what, wide = 0] = AIR[i]; set(s.armR, e, w, what, {wide}); me.airing = i }
+  const piece = (function* () { for (let i = 1; i < 5; i++) { goes(i); yield 4 } yield 4; for (const [i, k, n] of [[5, 1, 8], [4, 1, 8], [5, 3, 8], [4, 2, 4], [5, 3, 4], [4, 2, 12]]) { goes(i); s.lace = k; if (k > 2) me.onSound?.("cloth", .4); yield n } for (const i of [3, 2, 1, 0]) { goes(i); yield 4 } })()
+  const ends = function* () { if (me.airing === 5) goes(4); while (me.airing) { yield 1; goes(me.airing - 1) } }
+  try { yield* until(me, piece, called, ends) } finally { set(s.armR, LIE.elbow, LIE.wrist, "lie"); s.lace = me.hot > 1 ? 2 : 0; me.busy.armR = false; me.over = me.n; me.run(me.drumming(), "armR") }
 }
 // As always: each of them goes on with his own
 function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); me.run(me.drumming(), "armR") }
-export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show")}
+export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"),
+  airs: (l, o) => { l.hot = 2; return l.run(airs(l, o), "show") },
+  heat: l => l.run((function* () { l.hot = 2; yield 60; yield* airs(l); yield 150; l.hot = 3; yield 330; l.hot = 1 })(), "show")}

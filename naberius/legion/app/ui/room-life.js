@@ -8,13 +8,14 @@ import {seen} from "./staff.js"
 import {GROUPS} from "./candles.js"
 import {Air} from "./flames.js"
 import {lives} from "./roost.js"
+import {pants, innocent} from "./quirks.js"
 const TURN = Math.PI * 2, BOOK = {one: true, none: false, edge: false, lies: false, tip: null, n: 0, wide: 1, turning: 0, x: -9, y: -49, k: 0, hot: 0, glow: 1}
 export const SIT = [63, -76]                                    // where a bat sits on his arm, from the ground between his feet
 export const GROWN = {down: 1, up: 1, bat: true, hit: 1, sag: 1, m: 1, blink: 1}                    // the staff as it is in the end
 export const set = (a, elbow, wrist, what = a.what, more) => Object.assign(a, {elbow: [...elbow], wrist: [...wrist], what, tap: -1, wide: 0, half: 0, loose: 0}, more)
 export class Life extends Play {
   constructor(seed, {born = false} = {}) {
-    super(seed); this.busy = {}; this.bits = []; this.held = false
+    super(seed); this.busy = {}; this.bits = []; this.held = false; this.hot = 0          // hot: how warm the Thor says it is, 0 to 5
     this.s = {time: 0, breath: 1, lowL: 0, lowR: 0, chest: 0, sag: 0, hem: 0, left: {tip: -10, lid: .5, x: 5, y: -4, br: 1}, mid: {down: 1, read: 1, lid: .4, look: 0, br: 1}, right: {tip: 8, x: 3, y: -1, lid: 0, look: 0, br: 1}, armL: set({}, UNDER.elbow, UNDER.wrist, "under"), armR: set({}, LIE.elbow, LIE.wrist, "lie"),
       book: {...BOOK}, bats: [], bits: this.bits, wind: -1, draught: {}, spring: "", staff: {down: 0, up: 0, bat: false, hit: 0, sag: 0, m: 0, stir: 0, fly: [0, 0, 0, 0], close: 0, one: -1, drop: -1, mouth: 0, blink: 0, bend: 0}, stone: {k: 0, turn: .3, up: 0, s0: 0, s1: 0, s2: 0, s3: 0, s4: 0}, tint: [], own: i => this.s.tint[i] || 0}
     this.air = new Air(CX, GY, dice(seed + 4711)); this.s.flames = this.air.flames; this.s.glow = this.air.glow; this.flock = ROOST.map((r, i) => ({i, r, mode: "hang", sway: 0, push: 0, nod: 0, wake: 0}))
@@ -28,7 +29,7 @@ export class Life extends Play {
       return {...b, x: CX + b.x, y: GY + b.y, sits: b.mode === "sit" || undefined, nick: r.nick || 0} }).filter(b => !b.away); return s
   }
   step() {
-    super.step(); if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1; this.air.step(this)
+    super.step(); if (this.s.lace && this.hot < 2) this.s.lace = 0; if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1; this.air.step(this)
     const b = this.bits; for (let i = b.length - 1; i >= 0; i--) { const p = b[i]; p.vy += p.g; p.vx *= p.slow; p.vy *= p.slow; p.x += p.vx; p.y += p.vy; if (p.floor && p.y > p.floor) { p.y = p.floor; p.vx = p.vy = p.g = 0 } if (p.fade) p.lift -= p.fade; if (--p.life < 1) b.splice(i, 1) }
   }
   puff(x, y, o) { this.bits.push({x: CX + x, y: GY + y, vx: 0, vy: 0, g: .04, slow: .86, life: 16, m: M.rim, lift: 0, w: 1, h: 1, ...o}) }
@@ -43,6 +44,7 @@ export class Life extends Play {
     else if (Math.abs(x) < 17 && y < -84 && y > -140) this.run((function* () { const m = s.mid; if (m.poked) return; m.poked = true; const {read, down} = m; m.read = 0; m.down = .5; yield 3; m.down = 0; yield 40; m.down = down; m.read = read; m.poked = false })())          // he looks up. That's all
     else { const g = GROUPS(0, 0).findIndex(g => Math.hypot(g.x - x, (g.y > 60 ? g.y - GY : g.y) - 14 - y) < 18); if (g >= 0) this.run((function* () { for (const [l, n] of [[2, 4], [1, 3], [-1, 4], [1, 3], [0, 1]]) { s.draught[g] = l * (g % 2 ? 1 : -1); yield n } })()) }          // a flame leans away from a finger
   }
+  *unless(hot, n) { for (; n > 0 && this.hot < hot; n--) yield 1; yield 1 }          // waits, unless it gets too warm for him
   hush(...who) { for (const w of who) { this.stop(w); this.busy[w] = true } }
   // --- at rest: nobody keeps the same beat as another
   *breathing() {                                            // chest and shoulders by one point, and the heads follow, each a little later than the one before. When he breathes out, the skull's flame leans away
@@ -55,7 +57,7 @@ export class Life extends Play {
   *dozing() {                                               // the left one means to read along and falls asleep over it
     const h = this.s.left
     for (;;) {
-      yield this.between(40, 110); for (const lid of [1, .5]) { h.lid = lid; yield 3 } yield this.between(20, 60)
+      yield* this.unless(3, this.between(40, 110)); if (this.hot > 2) { yield* pants(this, "left"); continue } for (const lid of [1, .5]) { h.lid = lid; yield 3 } yield this.between(20, 60)
       for (const [tip, y, n] of [[-12, -4, 16], [-12, -3, 20], [-14, -3, 26]]) { h.tip = tip; h.y = y; h.lid = y > -4 ? 1 : .5; yield n }
       for (let i = this.between(2, 5); i > 0; i--) { h.y = -2; yield 26; h.y = -3; yield 22 }                                     // asleep: he breathes through his nose
       h.y = -2; h.tip = -16; yield 5; h.y = -5; h.tip = -6; h.lid = 0; h.ear = -.6; yield 5; h.ear = 0; h.y = -4; h.look = 2; yield 12; h.look = 0; h.tip = -10; yield 16; h.lid = .5
@@ -68,7 +70,7 @@ export class Life extends Play {
       function* () { h.tip = 6; h.y = -2; yield 3; h.tip = 2; h.y = -3; yield 46; h.tip = 6; h.y = -2; yield 3; h.tip = 8; h.y = -1 },
       function* () { for (let i = 0; i < 3; i++) { h.y = -2; yield 3; h.y = -1; yield 3 } },
       function* () { h.tip = 6; yield 6; h.lid = .5; for (const j of [.2, .4, .8, 1]) { h.jaw = j; yield 3 } h.lid = 1; h.ear = .6; yield 15; for (const j of [.6, .2, 0]) { h.jaw = j; yield 2 } h.ear = 0; yield 2; h.lid = 0; h.tip = 8 }]
-    for (;;) { yield this.between(50, 150); h.lid = 1; yield 3; h.lid = 0; yield 10; yield* acts[this.rand() < .1 ? 4 : Math.floor(this.rand() * 4)]() }
+    for (;;) { yield* this.unless(2, this.between(50, 150)); if (this.hot > 1) { yield* pants(this, "right"); if (this.cooled) yield* innocent(this); continue } h.lid = 1; yield 3; h.lid = 0; yield 10; yield* acts[this.rand() < .1 ? 4 : Math.floor(this.rand() * 4)]() }
   }
   *drumming() {                                             // four claws on old wood, always from the little one inwards, always one time too often
     const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap"); yield 5 } a.tap = -1 }

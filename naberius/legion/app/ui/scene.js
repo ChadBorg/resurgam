@@ -3,7 +3,7 @@ import {MAT as M, Sheet, grain, soft} from "./paint.js"
 import {cave, carve} from "./cave.js"
 import {chair, skull} from "./chair.js"
 import {middle, side, arm} from "./naberius.js"
-import {DIPS, neck, reached, faces, bend} from "./necks.js"
+import {DIPS, neck, reached, faces, bend, lace} from "./necks.js"
 import {trunk, yoke, lap, back, stands} from "./body.js"
 import {atShelf} from "./shelf.js"
 import {staff, crystal, sides} from "./staff.js"
@@ -79,11 +79,11 @@ export function draw(stage, s) {
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0); if (!s.away) {
   him("trunk" + br, () => trunk({breath: br}), X + chest, U)
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie"}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
-  him("yoke" + br, () => yoke({breath: br}), X + chest, U); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.kick && {kick: q(s.kick, 4)})}; if (s.stands != null) him("stands" + s.stands, () => stands({half: s.stands}), X, Y); else him("lap" + pose(o), () => lap(o), X, Y) }
+  him("yoke" + br, () => yoke({breath: br}), X + chest, U); if (s.lace) him("lace" + s.lace, () => lace(s.lace), X + chest, U - br); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.kick && {kick: q(s.kick, 4)})}; if (s.stands != null) him("stands" + s.stands, () => stands({half: s.stands}), X, Y); else him("lap" + pose(o), () => lap(o), X, Y) }
   }
   const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
-  const dips = s.away ? null : s.right?.dip, outer = (h, d) => { if (d > 0 && dips != null) { const o = {dip: dips, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X, U); const f = DIPS[dips].front; if (f) { const e = {dip: dips, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + f[0], U + f[1] - o.br, {lift: .9}) } return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0}; him("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
+  const dips = s.away ? null : s.right?.dip, outer = (h, d) => { if (d > 0 && dips != null) { const o = {dip: dips, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X, U); const f = DIPS[dips].front; if (f) { const e = {dip: dips, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + f[0], U + f[1] - o.br, {lift: .9}) } return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue})}; him("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   if (!s.away) { outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0}; him("mid" + pose(o), () => middle(o), X + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0)
