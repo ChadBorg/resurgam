@@ -147,4 +147,10 @@ Turned down: test night, slow time, sigils, a Quake level, bat sonar, "what did 
 
 ## Legion (2026-12-28)
 
-The owner's own idea: every Naberius shares one memory, and the PC works for all of them. All six extras liked (fetch, errands, watchdogs, council, make room, get it ready). First draft on the local branch `legion`, nothing on the PC or the Thor yet.
+The owner's own idea: every Naberius shares one memory, and the PC works for all of them. All six extras liked (fetch, errands, watchdogs, council, make room, get it ready).
+
+On `main` since `055f84d`: errands for the PC, results and files to the right device, the shared memory, the phone page, "What can I say?", and the installer for the PC (`naberius/legion/setup.ps1`). Four agents built it, one of them only broke and fixed: 17 bugs, all fixed.
+
+- **Only proven with pretend devices** on one computer, three real Claude runs with made-up files, and Windows programs under Wine. Not tried: a real Windows PC, Tailscale between the devices, the Thor, an iPhone, his voice.
+- The Thor has no setup yet; the Thor chat makes it.
+- Later, on the same line: the hound that fetches, watchdogs, council, make room, get it ready.
