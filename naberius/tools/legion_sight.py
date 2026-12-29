@@ -219,7 +219,7 @@ class Sights:
             raise L.No(403, "phone", "The phone's page can't look at screens.")
         if len(part) == 1 and not post:
             return {"devices": [{"head": h, "name": {"box": "Mother Box", "go": "Legion Go", "thor": "Thor"}[h], "state": s, "words": w} for h in ("box", "go", "thor") if (h == "box" or self.box.linked(h)) and h != head for s, w, _ in [self.state(h)]],
-                    "sights": [self.view(s) for s in self.all.values() if s["state"] != "over"]}
+                    "sights": [self.view(s) for i, s in self.all.items() if s["state"] != "over" and i == s["id"]]}
         if len(part) == 1:
             return self.ask(who, head, body, address)
         if post and part[1:] == ["pair"]:
@@ -228,7 +228,7 @@ class Sights:
         if not s or who not in (s["who"], s["to"]) and who != "box":
             raise L.No(404, "nothing", "That look is over.")
         if post:
-            return self.tell(who, s, body)
+            return self.tell(who, s, body) if s["id"] == part[1] or who != s["to"] else self.view(s)        # a late word about a line that has been asked for again
         after = int(q["after"]) if re.fullmatch(r"\d{1,9}", q.get("after", "")) else 0
         end = time.monotonic() + 20
         with self.news:
@@ -259,7 +259,7 @@ class Sights:
                     self.over(s, "taken" if s["who"] != who else "left")
             self.all[id_] = s = {"id": id_, "see": see, "by": head, "who": who, "to": to, "at": "" if who == "box" or see == "box" else f"{address}:{port}", "key": None if see == "box" else secrets.token_bytes(32),
                                  "can": wishes(body.get("can")), "state": "ready" if see == "box" else "calling", "why": "", "words": "" if see == "box" else f"{L.cap(L.YOUR[see])} is opening its screen.", "made": time.monotonic(), "life": time.monotonic(),
-                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None}
+                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None, "tries": 0}
             if to == "thor":                    # Termux can only ring there
                 s.update(state="asking", words="Look at your Thor and touch the message there.")
             self.news.notify_all()
@@ -305,6 +305,8 @@ class Sights:
             s["life"] = time.monotonic()
             if state == "coming" and who == s["to"]:
                 s["got"] = True
+            elif state == "over" and why == "broken" and who == s["to"] and s["web"] and s["line"]:
+                pass                            # the line to our page is just ending: again() sees to it
             elif state == "over":
                 self.over(s, why if why in ("stopped", "refused", "unreached", "broken", "late", "left") and who == s["to"] else "left" if who == s["who"] else "stopped")
             elif state in ("asking", "on") and (who == s["to"] or s["see"] == "box" and who == s["who"] and state == "on"):
@@ -327,9 +329,8 @@ class Sights:
             self.change(s, state="over", why="late" if why == "quiet" else why, words=self.WHY[why].format(your=self.L.cap(your), the=your), page="", life=time.monotonic())
             if s["see"] == "box":
                 self.show(None)
-            for sock in (s["line"], s["web"]):
-                with contextlib.suppress(OSError, AttributeError):
-                    sock.shutdown(socket.SHUT_RDWR)
+            with contextlib.suppress(OSError, AttributeError):
+                s["line"].shutdown(socket.SHUT_RDWR)            # our page hears the last words first: whisper()
 
     def tidy(self):
         """What nobody speaks for any more is over."""
@@ -339,7 +340,7 @@ class Sights:
                 age, still = now - s["made"], now - s["life"]
                 if s["state"] == "over":
                     if still > self.KEPT:
-                        del self.all[s["id"]]
+                        self.all = {i: x for i, x in self.all.items() if x is not s}
                 elif s["state"] == "calling" and age > (self.CALL if s["got"] else self.HEAR):
                     self.over(s, "broken" if s["got"] else "quiet")
                 elif s["state"] == "asking" and still > self.ASK:
@@ -409,11 +410,11 @@ class Sights:
             s = next((s for s in self.all.values() if s["page"] and hmac.compare_digest(s["page"], word)), None)
             if not s or s["state"] == "over" or s["web"]:
                 return web.send(b'{"state": "over", "words": "This window is too old. Ask for the screen again."}', text=True)
-            s["page"], s["web"] = "", sock
+            s["page"], s["web"] = "", web
             if can:
                 s["can"] = wishes(can)
             self.news.notify_all()
-        threading.Thread(target=self.whisper, args=(s, web), daemon=True).start()
+        threading.Thread(target=self.whisper, args=(s, web, sock), daemon=True).start()
         try:
             sock.settimeout(QUIET * 4)          # the page says something every second, also while it waits
             while (data := web.hear()) is not None:
@@ -426,23 +427,26 @@ class Sights:
         finally:
             self.over(s, "left")
 
-    def whisper(self, s, web):
+    def whisper(self, s, web, sock):
         """Tells our page how it's going, until it's over."""
         turn = 0
         with contextlib.suppress(OSError):
-            while s["state"] != "over" and not self.box.bye.is_set():
+            while turn == 0 or what["state"] != "over" and not self.box.bye.is_set():
                 with self.news:
                     while s["turn"] <= turn and not self.box.bye.is_set():
                         self.news.wait(2); self.tidy()
                     turn, what = s["turn"], {k: s[k] for k in ("state", "why", "words", "see")}
                 web.send(json.dumps(what).encode(), text=True)
+            time.sleep(.3)
+        with contextlib.suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
 
     def line(self, ear, id_):
         """The seen one calls. It isn't answered before our page is there, and then it has to prove itself."""
         L, sock = self.L, ear.connection
         with self.news:
             s = self.all.get(id_) if ID.fullmatch(id_) else None
-            if not s or s["who"] != "box" or s["line"] or s["state"] == "over":
+            if not s or s["id"] != id_ or s["who"] != "box" or s["line"] or s["state"] == "over":
                 raise L.No(404, "nothing")
             end = time.monotonic() + 20
             while not s["web"] and s["state"] != "over" and time.monotonic() < end:
@@ -463,15 +467,30 @@ class Sights:
             s["line"], s["life"] = sock, time.monotonic()
             if s["state"] != "on":
                 self.change(s, state="on", words="")
+        bye = False
         try:
-            sock.settimeout(QUIET); page_ = Web(web)
-            while True:
+            sock.settimeout(QUIET)
+            while not bye:
                 kind, flags, when, data = hear(sock, SENT)
-                page_.send(HEAD.pack(kind, flags, 0, len(data), when), data); s["life"] = time.monotonic()
+                web.send(HEAD.pack(kind, flags, 0, len(data), when), data); s["life"] = time.monotonic(); bye = kind == WORD and b'"bye"' in data
         except (OSError, struct.error):
             pass
         finally:
-            self.over(s, "broken")
+            self.again(s, sock, bye)
+
+    def again(self, s, sock, bye):
+        """The line to our page is gone. When nobody ended it, the page stays and the other one is asked once more, under a new name and with a new key."""
+        end = time.monotonic() + 1.2
+        with self.news:
+            while s["state"] != "over" and time.monotonic() < end and not self.box.bye.is_set():         # it may still tell why
+                self.news.wait(max(.01, end - time.monotonic()))
+            if s["state"] == "over" or s["line"] is not sock:
+                return
+            if bye or s["tries"] >= 3 or self.box.bye.is_set() or self.state(s["see"])[2] != 200:
+                return self.over(s, "stopped" if bye else "broken")
+            s.update(id=secrets.token_hex(16), key=secrets.token_bytes(32), line=None, given=0, got=s["to"] == "thor", made=time.monotonic(), life=time.monotonic(), tries=s["tries"] + 1)
+            self.all[s["id"]] = s                # and under its old name for whoever asks how it's going
+            self.change(s, state="calling", words="The line broke. Trying once more.")
 
 
 def wishes(can):
@@ -732,14 +751,14 @@ def window(at, address, word):
     url = "file:///" + path.replace("\\", "/").lstrip("/").replace(" ", "%20").replace("#", "%23")
     for exe in browsers():
         with contextlib.suppress(OSError):
-            subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={os.path.join(folder, 'browser')}", "--start-fullscreen", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-networking",
+            p = subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={os.path.join(folder, 'browser')}", "--start-fullscreen", "--no-first-run", "--no-default-browser-check", "--hide-crash-restore-bubble", "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
                               "--disable-features=Translate,msEdgeSidebarV2,msHubApps", "--autoplay-policy=no-user-gesture-required"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return path
+            return path, p
     if os.name == "nt":
         os.startfile(path)
-        return path
+        return path, None
     os.unlink(path)
-    return None
+    return None, None
 
 
 def command(L, at, me, words):
@@ -772,7 +791,7 @@ def on_pc(L, at, me, see):
         print("There is no window for that here."); return 1
     id_ = secrets.token_hex(16)
     r = me.ask("POST", "/sight", {"id": id_, "see": see})
-    path = window(at, me.box, r["page"])
+    path, p = window(at, me.box, r["page"])
     if not path:
         me.ask("POST", f"/sight/{id_}", {"state": "over"}); print("No browser opened, and the window needs one: Edge, Chrome or Firefox."); return 1
     print(r["words"] or "One moment.", flush=True)
@@ -791,6 +810,11 @@ def on_pc(L, at, me, see):
     finally:
         if path:
             L.gone(path)
+        if p:                                   # it closes itself. If it can't: a browser of its own, with nothing else in it
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                p.wait(12)
+            if p.poll() is None:
+                p.terminate()
     return 0
 
 

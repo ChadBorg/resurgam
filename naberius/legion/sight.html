@@ -1,1 +1,223 @@
-<!doctype html><title>Legion</title><script>1</script>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Legion</title>
+<style>html,body{margin:0;height:100%;background:#09070b;overflow:hidden;touch-action:none;user-select:none}canvas{position:fixed;inset:0;width:100%;height:100%;outline:0}#rock{pointer-events:none}</style>
+<body><canvas id="pic" tabindex="0"></canvas><canvas id="rock"></canvas>
+<script>
+"use strict";
+// The PC's window onto the Go and the Thor. Legion on this PC serves it on 127.0.0.1 and hands the other screen's pictures through; nothing
+// is kept. The same cave and the same tear as in sight/glass.cpp. What the records mean: tools/legion_sight.py.
+const SHAPE = 1, PICTURE = 2, SOUND = 3, WORD = 4, ECHO = 5, PAD = 16, POINT = 17, ROLL = 18, PING = 19, KEY = 20, TEXT = 21, SEEN = 22, WISH = 23, BYE = 24;
+const pic = document.getElementById("pic"), rock = document.getElementById("rock"), light = pic.getContext("2d", {alpha: false, desynchronized: true}), stone = rock.getContext("2d");
+const secret = location.hash.slice(1), now = () => performance.now(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+history.replaceState(null, "", "/sight");                               // it's good only once, and stands nowhere any more
+const LETTERS = "00000004444404aa0000000000000000000000000000000004480000248884284222480000000044v4400000c48000v00000000cc11248ggehjlphe4c4444eeh168gvu11e11u26aiv22vgu11he68guhhev124888ehhehheehhf12c0cc0cc00000000000000000000000000000eh164040000000ehhvhhhuhhuhhuehgggheuhhhhhuvgguggvvggugggehgnhhfhhhvhhhe44444e72222ichikokihggggggvhrllhhhhpljhhhehhhhheuhhugggehhhliduhhukihfgge11uv444444hhhhhhehhhhha4hhhllrhhha4ahhhha4444v1248gv00000000000000000000000000000000000000000000e1fhfgguhhhu00egghe11fhhhf00ehvge698s8880fhhf1egguhhhh40c444e20622icggikokic44444e00qllll00uhhhh00ehhhe0uhhugg0fhhf1100mpggg00fge1u88s889600hhhjd00hhha400hhlla00ha4ah0hhhf1e00v248v0000000000000000000000000000";
+const EYE = ["...rrrrr...", "..rkkkkkr..", ".rkkoookkr.", "rkkoowookkr", ".rkkoookkr.", "..rkkkkkr..", "...rrrrr..."], INK = {r: "#8e1e2a", k: "#09070b", o: "#d03b2f", w: "#f0e6d6"};
+const LEAVING = "Hold Esc, or both menu buttons, to leave";
+let shape = {w: 0, h: 0, turn: 0, steer: []}, line = null, open_ = false, on = false, over = false, words = "One moment.", small = LEAVING, state = "", said = "", wide = 0, drew = now(), begun = now(), heard = now(), hint = 0, frame = null, shown = false;
+
+// ------------------------------------------------------------------ what one sees
+let W = 0, H = 0, b = 8;
+const fill = (c, x, y, w, h) => { stone.fillStyle = c; stone.fillRect(x, y, w, h); };
+function say(text, y, z, colour, ground) {
+    const most = Math.max(10, Math.floor(W * .9 / (6 * z))), lines = [""];
+    for (const w of String(text).split(" ")) { if (lines.at(-1) && lines.at(-1).length + 1 + w.length > most) lines.push(""); lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
+    for (const l of lines) {
+        const wide_ = l.length * 6 * z; let x = Math.floor((W - wide_) / 2); if (ground) fill("rgba(9,7,11,.82)", x - 3 * z, y - 2 * z, wide_ + 5 * z, 12 * z);
+        stone.fillStyle = colour;
+        for (const ch of l) { const k = ch.charCodeAt(0) - 32; if (k >= 0 && k < 95) for (let j = 0; j < 7; ++j) { const row = parseInt(LETTERS[k * 7 + j], 32); for (let i = 0; i < 5; ++i) if (row >> 4 - i & 1) stone.fillRect(x + i * z, y + (j + ("gpqy".includes(ch) ? 1 : 0)) * z, z, z); } x += 6 * z; }
+        y += 12 * z;
+    }
+}
+let queued = false, later = 0;
+function again() { clearTimeout(later); if (!queued) { queued = true; requestAnimationFrame(draw); } }
+function draw() {
+    queued = false;
+    const t = now(), step = (t - drew) / 420; drew = t;
+    const w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio);
+    if (w !== W || h !== H) { W = rock.width = pic.width = w; H = rock.height = pic.height = h; b = Math.max(2, Math.floor(H / 120)); paint(); }
+    const thin = on && open_ && t - heard > 900, goal = open_ && shown ? thin ? .55 : 1 : 0; wide = wide < goal ? Math.min(goal, wide + step) : Math.max(goal, wide - step);
+    let low = small, high = words;
+    if (open_ && !over) {
+        high = thin ? "The line is thin. Holding on." : state && !["ok", "still", "bye"].includes(state) ? said : "";
+        low = high ? "" : t - hint < 5000 ? LEAVING : t - hint < 13000 && !shape.steer.length ? "You can look, but not touch: turn on Legion under Accessibility there." : t - hint < 10000 && shape.where === "game" ? "Click to catch the mouse for the game" : "";
+    }
+    stone.clearRect(0, 0, W, H);
+    if (thin && wide > 0) fill("rgba(9,7,11,.55)", 0, 0, W, H);
+    if (wide < 1) tear(t);
+    if (high) say(high, Math.floor(H * .74), Math.floor(b * 2 / 3) + 1, "#f0e6d6", wide > 0);
+    if (low) say(low, Math.floor(H * .74) + 13 * b, Math.max(2, Math.floor(b / 2)), "#9a8c88", wide > 0);
+    if (wide !== goal || wide === 0 || thin) again(); else later = setTimeout(again, 120);
+}
+// The rock on both sides of the tear, in blocks, with blood along its edges. Shut, it is a slit that breathes.
+function tear(t) {
+    const e = 1 - (1 - wide) ** 2, rows = Math.floor(H / b) + 1, breath = .5 + .5 * Math.sin((t - begun) / 700), fl = Math.floor;
+    for (let y = 0; y < rows; ++y) {
+        const v = y / rows * 2 - 1, body = Math.max(0, 1 - v * v), n = (y * 7919 + y * y * 31) % 13 / 13, slit = Math.abs(v) < .5 ? (1 - Math.abs(v) * 2) * (1.2 + breath * 1.6) * b : 0;
+        const half = fl((slit + e * (W * .5 + 14 * b) * (e * .5 + body * (1 - e * .5)) + (e > 0 ? n * 5 * b * body : 0)) / b) * b, mid = W / 2 + fl((Math.sin(y * .9) * 1.5 + (n - .5) * 3) * (1 - e)) * b, l = mid - half, r = mid + half, top = y * b;
+        if (l > 0) fill("#09070b", 0, top, l, b);
+        if (r < W) fill("#09070b", r, top, W - r, b);
+        if (half <= 0) continue;
+        if (e === 0) { fill(breath > .55 && Math.abs(v) < .3 ? "#d03b2f" : "#8e1e2a", l, top, r - l, b); continue; }
+        fill(y % 3 ? "#8e1e2a" : "#d03b2f", l - b, top, b * 2, b); fill(y % 4 ? "#8e1e2a" : "#d03b2f", r - b, top, b * 2, b); fill("#3a1016", l - 2 * b, top, b, b); fill("#3a1016", r + b, top, b, b);
+    }
+}
+function place() {                                                      // where the picture lies in the window
+    const f = frame, turned = shape.turn % 180, fw = f ? turned ? f.displayHeight : f.displayWidth : 0, fh = f ? turned ? f.displayWidth : f.displayHeight : 0; if (!fw || !fh) return null;
+    const z = Math.min(W / fw, H / fh); return {x: (W - fw * z) / 2, y: (H - fh * z) / 2, w: fw * z, h: fh * z};
+}
+let laid = "";
+function paint() {
+    const p = place(); if (!p) return;
+    const how = `${W} ${H} ${p.x} ${p.y} ${shape.turn}`; if (how !== laid) { laid = how; light.setTransform(1, 0, 0, 1, 0, 0); light.fillStyle = "#09070b"; light.fillRect(0, 0, W, H); }
+    if (!shape.turn) return light.drawImage(frame, p.x, p.y, p.w, p.h);
+    const turned = shape.turn % 180; light.setTransform(1, 0, 0, 1, W / 2, H / 2); light.rotate(shape.turn * Math.PI / 180); light.drawImage(frame, -(turned ? p.h : p.w) / 2, -(turned ? p.w : p.h) / 2, turned ? p.h : p.w, turned ? p.w : p.h); light.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ------------------------------------------------------------------ pictures and sound
+const NAMES = {hevc: "hev1.1.6.L153.B0", h264: "avc1.640033", av1: "av01.0.13M.08"}, how = c => ({codec: NAMES[c], optimizeForLatency: true, colorSpace: {primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false}});
+let decoder = null, falls = 0, waiting = true, begged = 0, whole = null;
+function decode(codec) {
+    if (decoder && decoder.state !== "closed") decoder.close();
+    waiting = true;
+    decoder = new VideoDecoder({
+        output(f) { if (frame) frame.close(); frame = f; shown = true; if (!open_ && !over) { open_ = true; hint = now(); again(); } paint(); const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(f.timestamp)); tell(SEEN, d); },
+        error() { if (++falls > 5) return leave("This browser can't show that picture."); decode(codec); beg(); }});
+    decoder.configure(how(codec));
+}
+function beg() { if (now() - begged > 300) { begged = now(); tell(WISH, new TextEncoder().encode('{"key": true}')); } }
+let ears = null, sound = null, next = 0;
+function hear(data) {
+    if (!ears) {
+        sound = new AudioContext({latencyHint: "interactive", sampleRate: 48000});
+        ears = new AudioDecoder({error() { ears = null; }, output(a) {
+            const buf = sound.createBuffer(2, a.numberOfFrames, 48000); for (let c = 0; c < 2; ++c) a.copyTo(buf.getChannelData(c), {planeIndex: Math.min(c, a.numberOfChannels - 1), format: "f32-planar"}); a.close();
+            const t = sound.currentTime; if (next < t + .005) next = t + .03; if (next > t + .15) return;           // too much lies there already: it would only get later
+            const s = sound.createBufferSource(); s.buffer = buf; s.connect(sound.destination); s.start(next); next += buf.duration; }});
+        ears.configure({codec: "opus", sampleRate: 48000, numberOfChannels: 2});
+    }
+    ears.decode(new EncodedAudioChunk({type: "key", timestamp: Math.round(now() * 1000), data}));
+}
+
+// ------------------------------------------------------------------ the line, through Legion on this PC
+function tell(kind, data) {
+    if (!line || line.readyState !== 1) return;
+    const d = data ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(0), r = new Uint8Array(16 + d.length); r[0] = kind; new DataView(r.buffer).setUint32(4, d.length); r.set(d, 16); line.send(r);
+}
+function come(e) {
+    heard = now();
+    if (typeof e.data === "string") {
+        const m = JSON.parse(e.data), was = on; on = m.state === "on";
+        if (m.state === "over") return leave(m.words || "");
+        if (!on) { words = m.words || "One moment."; small = LEAVING; if (was) { open_ = shown = false; state = ""; drop(); } }
+        again(); return;
+    }
+    const v = new DataView(e.data), kind = v.getUint8(0), data = new Uint8Array(e.data, 16);
+    if (kind === PICTURE) {
+        const key = v.getUint8(1) & 1; if (!decoder || decoder.state !== "configured") return;
+        if (waiting && !key || decoder.decodeQueueSize > 8) { waiting = true; return beg(); }
+        waiting = false; decoder.decode(new EncodedVideoChunk({type: key ? "key" : "delta", timestamp: Number(v.getBigUint64(8)), data}));
+    } else if (kind === SHAPE) {
+        const s = JSON.parse(new TextDecoder().decode(data)); if (!NAMES[s.codec]) return;
+        const other = s.codec !== shape.codec || !decoder || decoder.state === "closed"; shape = {...s, turn: [90, 180, 270].includes(s.turn) ? s.turn : 0, steer: Array.isArray(s.steer) ? s.steer : []}; if (other) decode(s.codec); else waiting = true;
+        if (shape.where !== "game" && document.pointerLockElement) document.exitPointerLock();
+    } else if (kind === SOUND) hear(data);
+    else if (kind === WORD) { const m = JSON.parse(new TextDecoder().decode(data)); state = m.state; said = m.words || ""; }
+}
+let ended = 0;
+function leave(why) {
+    if (over) return;
+    over = true; on = open_ = false; words = why; small = why ? "Press any key" : ""; ended = now(); drop(); if (line) { tell(BYE); line.close(); } if (document.pointerLockElement) document.exitPointerLock();
+    again(); setTimeout(() => window.close(), why ? 8000 : 480);
+}
+
+// ------------------------------------------------------------------ hands
+const CODES = {Escape: 1, Digit1: 2, Digit2: 3, Digit3: 4, Digit4: 5, Digit5: 6, Digit6: 7, Digit7: 8, Digit8: 9, Digit9: 10, Digit0: 11, Minus: 12, Equal: 13, Backspace: 14, Tab: 15, KeyQ: 16, KeyW: 17, KeyE: 18, KeyR: 19, KeyT: 20, KeyY: 21, KeyU: 22, KeyI: 23, KeyO: 24, KeyP: 25, BracketLeft: 26, BracketRight: 27, Enter: 28, ControlLeft: 29,
+    KeyA: 30, KeyS: 31, KeyD: 32, KeyF: 33, KeyG: 34, KeyH: 35, KeyJ: 36, KeyK: 37, KeyL: 38, Semicolon: 39, Quote: 40, Backquote: 41, ShiftLeft: 42, Backslash: 43, KeyZ: 44, KeyX: 45, KeyC: 46, KeyV: 47, KeyB: 48, KeyN: 49, KeyM: 50, Comma: 51, Period: 52, Slash: 53, ShiftRight: 54, NumpadMultiply: 55, AltLeft: 56, Space: 57, CapsLock: 58,
+    F1: 59, F2: 60, F3: 61, F4: 62, F5: 63, F6: 64, F7: 65, F8: 66, F9: 67, F10: 68, NumLock: 69, ScrollLock: 70, Numpad7: 71, Numpad8: 72, Numpad9: 73, NumpadSubtract: 74, Numpad4: 75, Numpad5: 76, Numpad6: 77, NumpadAdd: 78, Numpad1: 79, Numpad2: 80, Numpad3: 81, Numpad0: 82, NumpadDecimal: 83, IntlBackslash: 86, F11: 87, F12: 88,
+    NumpadEnter: 96, ControlRight: 97, NumpadDivide: 98, AltRight: 100, Home: 102, ArrowUp: 103, PageUp: 104, ArrowLeft: 105, ArrowRight: 106, End: 107, ArrowDown: 108, PageDown: 109, Insert: 110, Delete: 111, MetaLeft: 125, MetaRight: 126, ContextMenu: 127};
+const can = what => on && shape.steer.includes(what), top_ = () => shape.where === "top", down = new Set(), fingers = new Map();
+const key = (code, press) => { const d = new DataView(new ArrayBuffer(3)); d.setUint16(0, code); d.setUint8(2, press ? 1 : 0); tell(KEY, d); if (press) down.add(code); else down.delete(code); };
+const type = text => tell(TEXT, new TextEncoder().encode(text));
+function drop() { for (const c of [...down]) key(c, false); const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, 3); if (fingers.size || held) tell(POINT, d); fingers.clear(); if (held) for (const n of [10, 12, 14]) point(n, 0, last); held = 0; if (pads) { pads = ""; tell(PAD, new Uint8Array(14)); } escape = 0; }
+let held = 0, last = null, escape = 0, menu = 0, pads = "", was = 0;
+function point(what, finger, at) {
+    const p = place(); if (!p || !at) return false;
+    const u = (at.x * devicePixelRatio - p.x) / p.w, v = (at.y * devicePixelRatio - p.y) / p.h, x = clamp(u, 0, 1), y = clamp(v, 0, 1), t = shape.turn; if ((u !== x || v !== y) && (what === 0 || what === 9 || what === 11 || what === 13)) return false;
+    const a = t === 90 ? y : t === 180 ? 1 - x : t === 270 ? 1 - y : x, c = t === 90 ? 1 - x : t === 180 ? 1 - y : t === 270 ? x : y, d = new DataView(new ArrayBuffer(6));
+    d.setUint8(0, what); d.setUint8(1, finger); d.setUint16(2, Math.round(a * 65535)); d.setUint16(4, Math.round(c * 65535)); tell(POINT, d); return true;
+}
+const roll = (what, x, y) => { const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, what); d.setInt16(2, clamp(Math.round(x), -32768, 32767)); d.setInt16(4, clamp(Math.round(y), -32768, 32767)); tell(ROLL, d); };
+const at = e => last = {x: e.clientX, y: e.clientY};
+async function whole_() {                                               // the whole screen, and with it the keys Windows would keep for itself
+    if (document.fullscreenElement || over) return;
+    try { await document.documentElement.requestFullscreen({navigationUI: "hide"}); await navigator.keyboard?.lock(); } catch { /* then without */ }
+}
+addEventListener("pointerdown", e => {
+    e.preventDefault(); pic.focus(); if (over) return window.close(); whole_(); if (sound?.state === "suspended") sound.resume();
+    if (e.pointerType === "touch") { if (!can("touch")) return; let n = 0; while ([...fingers.values()].includes(n)) ++n; if (n < 10 && point(0, n, at(e))) fingers.set(e.pointerId, n); return; }
+    if (can("mouse")) {
+        if (shape.where === "game" && !document.pointerLockElement) { pic.requestPointerLock({unadjustedMovement: true})?.catch?.(() => pic.requestPointerLock()); return; }
+        const n = [0, 2, 1][e.button]; if (n !== undefined && point(9 + n * 2, 0, document.pointerLockElement ? middle() : at(e))) held |= 1 << n;
+    } else if (can("touch")) { if (e.button === 2) { key(158, true); key(158, false); } else if (e.button === 0 && point(0, 0, at(e))) held = 1; }
+});
+const middle = () => ({x: innerWidth / 2, y: innerHeight / 2});
+addEventListener("pointermove", e => {
+    if (e.pointerType === "touch") { if (fingers.has(e.pointerId)) point(1, fingers.get(e.pointerId), at(e)); return; }
+    if (e.buttons !== undefined && held && can("mouse")) press(e);
+    if (document.pointerLockElement) { let x = 0, y = 0; for (const m of e.getCoalescedEvents?.() ?? [e]) { x += m.movementX; y += m.movementY; } if ((x || y) && can("mouse")) roll(0, x, y); }
+    else if (can("mouse")) point(8, 0, at(e)); else if (held && can("touch")) point(1, 0, at(e));
+});
+function press(e) { for (const [n, bit] of [[0, 1], [1, 2], [2, 4]]) { const want = !!(e.buttons & bit), have = !!(held & 1 << n); if (want === have) continue; if (want) { if (point(9 + n * 2, 0, document.pointerLockElement ? middle() : at(e))) held |= 1 << n; } else { point(10 + n * 2, 0, document.pointerLockElement ? middle() : at(e)); held &= ~(1 << n); } } }
+addEventListener("pointerup", e => { if (e.pointerType === "touch") { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } return; } if (!held) return; if (can("mouse")) press(e); else { point(2, 0, at(e)); held = 0; } });
+addEventListener("pointercancel", e => { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } });
+addEventListener("contextmenu", e => e.preventDefault());
+let pulled = 0;
+addEventListener("wheel", e => {
+    e.preventDefault(); const z = e.deltaMode === 1 ? 40 : 1.2; if (can("mouse")) return roll(1, e.deltaX * z, -e.deltaY * z);
+    if (can("touch") && !held && now() - pulled > 220) { pulled = now(); const go = clamp(-e.deltaY / 100, -1, 1) * .22, x = last?.x ?? innerWidth / 2; for (let i = 0; i <= 6; ++i) point(i ? 1 : 0, 9, {x, y: innerHeight * (.5 + go * (i - 3) / 3)}); point(2, 9, {x, y: innerHeight * (.5 + go)}); }
+}, {passive: false});
+addEventListener("keydown", e => {
+    e.preventDefault(); if (over) { if (now() - ended > 700) window.close(); return; }
+    if (e.code === "Escape") { if (!e.repeat) escape = now(); return; }
+    if (top_() || !can("keys")) { if (can("text")) { if (e.key === "Enter") type("\n"); else if (e.key === "Backspace") type("\b"); else if ([...e.key].length === 1 && !e.ctrlKey && !e.metaKey) type(e.key); } return; }
+    if (!e.repeat && CODES[e.code]) key(CODES[e.code], true);
+});
+addEventListener("keyup", e => {
+    e.preventDefault();
+    if (e.code === "Escape") { if (escape && now() - escape < 700 && on) { const c = top_() ? 158 : 1; if (can("keys")) { key(c, true); key(c, false); } } escape = 0; return; }
+    if (down.has(CODES[e.code])) key(CODES[e.code], false);
+});
+function buttons() {
+    const t = now(); let bits = 0; const a = [0, 0, 0, 0], z = [0, 0];
+    if (document.hasFocus()) for (const g of navigator.getGamepads()) if (g?.connected && g.mapping === "standard") {
+        [0, 1, 2, 3, 4, 5, 8, 9, 16, 10, 11, 12, 13, 14, 15].forEach((n, i) => { if (g.buttons[n]?.pressed) bits |= 1 << i; });
+        for (let i = 0; i < 4; ++i) if (Math.abs(g.axes[i]) > Math.abs(a[i])) a[i] = g.axes[i];
+        for (const i of [0, 1]) z[i] = Math.max(z[i], g.buttons[6 + i]?.value || 0);
+    }
+    const both = bits >> 6 & bits >> 7 & 1; if (!both) menu = 0; else if (!menu) menu = t;
+    if (!over && (menu && t - menu > 700 || escape && t - escape > 700)) return leave("");
+    if (over && bits && t - ended > 700) return window.close();
+    if (can("pad")) {
+        const d = new DataView(new ArrayBuffer(14)); d.setUint32(0, both ? bits & ~0xc0 : bits); a.forEach((v, i) => d.setInt16(4 + i * 2, Math.round(clamp(v, -1, 1) * 32767))); z.forEach((v, i) => d.setUint8(12 + i, Math.round(v * 255)));
+        const s = new Uint8Array(d.buffer).join(); if (s !== pads && (pads || bits || a.some(v => Math.abs(v) > .08) || z.some(v => v > .02))) { pads = s; tell(PAD, d); }
+    } else if (top_() && can("keys")) { const fresh = bits & ~was, gone = was & ~bits; if (fresh & 2) { key(158, true); key(158, false); } if (gone & 128 && !(was & 64)) { key(172, true); key(172, false); } }       // B goes back, START home
+    was = bits;
+}
+addEventListener("blur", drop);
+document.addEventListener("visibilitychange", () => { drop(); tell(WISH, new TextEncoder().encode(`{"rest": ${document.hidden}}`)); });
+addEventListener("pagehide", () => tell(BYE));
+
+// ------------------------------------------------------------------ begin
+(async () => {
+    again();
+    if (!secret) return leave("This window is opened with \"legion sight go\".");
+    if (typeof VideoDecoder === "undefined") return leave("This browser is too old for that. Edge can do it.");
+    const codecs = []; for (const c of ["hevc", "h264", "av1"]) try { if ((await VideoDecoder.isConfigSupported({...how(c), codedWidth: 1920, codedHeight: 1200})).supported) codecs.push(c); } catch { /* not that one */ }
+    if (!codecs.length) return leave("This browser can't show films. Edge can do it.");
+    line = new WebSocket(`ws://${location.host}/sight/page`); line.binaryType = "arraybuffer"; line.onmessage = come; line.onclose = () => leave("Legion on this PC has ended. Start it again and ask once more.");
+    line.onopen = () => {
+        line.send(JSON.stringify({page: secret, can: {codecs, w: Math.round(screen.width * devicePixelRatio), h: Math.round(screen.height * devicePixelRatio), fps: 60}}));
+        setInterval(() => { const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); }, 500); setInterval(buttons, 4);
+    };
+})();
+</script>

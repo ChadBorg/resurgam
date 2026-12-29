@@ -5,7 +5,7 @@
     sight_rig.py glass [seconds]            opens a port and prints {"port", "id", "key"} for a source to call. Then measures what comes
     sight_rig.py call <port> <id> <key>     a made screen that calls that port
 
-NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running clock in it, else only numbers. NABERIUS_RIG_LOG: a file for what the eye was told to press.
+NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running clock in it; a file: that film; else only numbers. NABERIUS_RIG_LOG: a file for what the eye was told to press.
 """
 import importlib.util
 import json
@@ -51,6 +51,19 @@ def film(fps, over, size="1280x720"):
         p.kill(); p.wait()
 
 
+def tape(at):
+    """A film out of a file, over and over: where there is no ffmpeg."""
+    with open(at, "rb") as f:
+        parts = f.read().split(b"\0\0\0\1\x09")[1:]
+    def play(fps, over):
+        begun, n = time.monotonic(), 0
+        while not over.is_set():
+            one = b"\0\0\0\1\x09" + parts[n % len(parts)]; n += 1
+            yield b"\0\0\1\x67" in one, now(), one
+            over.wait(max(0, begun + n / fps - time.monotonic()))
+    return play
+
+
 def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, shape=None):
     """The end that is seen, as every source has to do it."""
     try:
@@ -62,7 +75,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     def say(kind, data=b"", flags=0, when=0):
         with lock:
             sock.sendall(S.record(kind, data, flags, when))
-    say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or {})}).encode())
+    say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or json.loads(os.environ.get("NABERIUS_RIG_SHAPE", "{}")))}).encode())
     tell(state="on")
     def listen():
         try:
@@ -86,7 +99,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     threading.Thread(target=listen, daemon=True).start()
     skipped = whole = 0; wait_key = False
     try:
-        for key_, when, data in (pictures or {"film": film}.get(os.environ.get("NABERIUS_RIG"), numbers))(60, over):
+        for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(60, over):
             if over.is_set():
                 break
             if sent[0] and sent[0] - acked[0] > 150000 and when - sent[0] < 1000000 or wait_key and not key_:        # too much under way: left out until the next key picture
