@@ -5,7 +5,7 @@
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
-[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui; }
+[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/about.mjs /app/ui; }
 android=(/parts/android-all-13-*.jar)
 if [ "$1" = android ]; then
     # numbers 2 and 1 of the app, really built and signed, with keys that only this test knows. Number 2 also by somebody else, and as another app

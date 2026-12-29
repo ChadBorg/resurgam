@@ -19,14 +19,29 @@ const dust = (me, x, y, n, wide, up = 1) => { const r = me.rand; for (let i = 0;
 const shakes = (me, x, much = 1) => { const {s} = me; me.run((function* () { for (const [v, n] of [[1, 1], [2, 1], [1, 1], [0, 2], [1, 1], [0, 1]]) { s.hop = much > .6 ? v : v > 1 ? 1 : 0; yield n } })()); for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < x ? -1 : 1; me.run((function* () { yield 1 + Math.round(Math.abs(o.r.x - x) / 40); o.wake = 1; for (const [v, n] of [[2, 2], [3, 3], [1, 2], [-2, 4], [1, 4], [0, 1]]) { o.push = Math.round(v * d * much); yield n } yield 20; o.wake = .5; yield 8; o.wake = 0 })()) } }
 // What he'll do on his round he draws from dice of his own, so it's settled before he gets up: see makes()
 const mind = me => (me.mind ||= new Play(me.plan ?? Math.floor(me.rand() * 1e9)))
-function* waits(n, called) { for (let i = 0; i < n && !called(); i++) yield 1 }
+function* waits(n, called) { for (let i = 0; i < n && !called(); i += 2) yield Math.min(2, n - i) }
 const light = (me, v) => { for (let i = 0; i < 5; i++) me.s.stone["s" + i] = v }
 // The crystal is its own again
 const rests = me => { me.stop("stone"); light(me, 0); me.run(me.alive(), "stone") }
 // ---- up from the chair
 // Does g, but ends it in the very moment he's called, and with it everything that ran beside it. Gives whether that happened
+// me.calm: this picture stands for a while, so nobody has to paint every moment
 function* unless(me, called, g) {
-  for (;;) { const r = called() ? null : g.next(); if (r?.done) return false; for (let i = r ? r.value || 1 : 0; i > 0; i--) { if (called()) break; yield 1 } if (called()) { g.return(); me.stop("beside"); return true } }
+  const {s} = me; for (let by = null; ;) {          // by: what he does in between, because somebody has touched him
+    if (!by && me.seen && stands_so(me)) by = gazes(me); const r = called() ? null : (by || g).next(); if (r?.done) { if (!by) return false; by = null; me.seen = false; continue }
+    const n = r ? r.value || 1 : 0; me.calm = n > 1 && !!(s.goer || s.shelf) && !quick(me) && me.bits.length < 9; for (let i = n; i > 0; i--) { if (called()) break; yield 1 } if (called()) { by?.return(); g.return(); me.stop("beside"); me.calm = me.seen = me.flies = false; return true }
+  }
+}
+// ---- a finger on him while he's about. x, y: from the ground before his chair. He stops as soon as both his feet are down, looks at you, and goes on with what he was doing. Gives whether it was on him
+const quick = me => me.flies || me.s.seals || me.s.column || me.s.grown > 0 || me.s.poured != null, stands_so = me => { const {goer: g, shelf: h} = me.s; return !quick(me) && (g ? !g.round && (g.t == null || g.t * 2 % 1 === 0) : h && !h.round) }
+function touches(me, x, y) {
+  const {s} = me, g = s.goer || s.shelf; if (g) { const k = large(g), a = Math.abs(x - (g.x ?? SHELF)) / k, b = (y - (g.y ?? -FAR)) / k; if (!(b < 6 && b > -128 && a < (b < -78 ? 46 : 27)) || (g.y ?? -FAR) < -9 && Math.abs(x) < 44) return false; if (!me.seen && !(me.time - me.gazed < 3)) me.seen = true; return true }          // where the chair hides him nobody can touch him
+  if (s.away || s.stands == null || Math.abs(x) > 62 || y > 4 || y < -150) return false; for (const h of [s.left, s.right]) if (!h.ear) me.run((function* () { h.ear = .9; yield 3; h.ear = -.6; yield 5; h.ear = 0 })()); return true          // he's just getting up, or has his staff over his head: his ears have heard it
+}
+function* gazes(me) {
+  const {s} = me, g = s.goer, h = s.shelf; me.gazed = me.time; me.onSound?.("tap"); if (h) { const {look, lid, tilt} = h; h.tilt = 0; h.look = 2; h.lid = 0; yield P(40); Object.assign(h, {look, lid, tilt}); yield 5; return }
+  const {near = 0, ear = 0, turn, nlid = 0, down = 0} = g, a = turn ?? (g.t == null ? .3 : .22 + .5 * (g.sx ?? 1)), to = Math.min(a, .2); g.ear = -1; g.nlid = 0; g.near = 3; if (down) g.down = .5; yield 3; g.turn = lerp(a, to, .6); g.near = -2; g.down = 0; yield 2; g.turn = to; g.near = -4; yield 4; g.ear = 0; yield P(36)
+  g.near = 0; g.turn = lerp(a, to, .5); yield 3; Object.assign(g, {near, ear, turn, nlid, down}); yield 3
 }
 // Slowly down to where all of his weight is, a stop, then up: hardly at first, a catch where his arm gives its last push, and then all of him. Everything that isn't body comes after him: the fur, the coat, the papers, the arm with the book, last of all his other two heads
 // Beside what the hands do his eyes go along with them; a row of [how long, what then]
@@ -125,9 +140,9 @@ function* faces(me, list, each = 1) { const g = me.s.goer; for (const a of list)
 const hurry = me => !!me.wanted?.()
 // The staff goes by itself: it hops. to: where it stands and waits, or null: into his hand
 function* hops(me, to) {
-  const {s} = me, g = s.goer, hand = {x: g.x + (g.flip ? 1 : -1) * beside(g), y: g.y ?? -FAR, size: .84 * large(g)}, a = to && !s.waits ? hand : {size: .84, ...s.waits}, b = to || hand, n = Math.max(2, Math.round(Math.abs(b.x - a.x) / 26)); g.staff = null; if (to) me.run((function* () { for (const h of [2, 1]) { g.hold = h; yield 3 } g.hold = 0 })(), "beside")          // his hand opens and sinks
+  const {s} = me, g = s.goer, hand = {x: g.x + (g.flip ? 1 : -1) * beside(g), y: g.y ?? -FAR, size: .84 * large(g)}, a = to && !s.waits ? hand : {size: .84, ...s.waits}, b = to || hand, n = Math.max(2, Math.round(Math.abs(b.x - a.x) / 26)); g.staff = null; me.flies = true; if (to) me.run((function* () { for (const h of [2, 1]) { g.hold = h; yield 3 } g.hold = 0 })(), "beside")          // his hand opens and sinks
   for (let h = 0; h < n && !hurry(me); h++) { for (let i = 1; i <= 6 && !hurry(me); i++) { const k = (h + i / 6) / n, up = Math.round(9 * Math.sin(Math.PI * i / 6)); s.waits = {x: Math.round(lerp(a.x, b.x, k)), y: Math.round(lerp(a.y, b.y, k)) - up, size: Math.round(50 * lerp(a.size, b.size, k)) / 50, lean: [4, 8, 4, -2, -5, 0][i - 1] * Math.sign(b.x - a.x || 1)}; if (!to && h === n - 1) g.hold = i > 4 ? 2 : i > 1 ? 1 : 0; yield i === 6 ? 2 : 1 } me.onSound?.("staff"); dust(me, s.waits.x, s.waits.y, 4, 3) }
-  if (to) s.waits = {...to}; else { s.waits = null; g.hold = undefined; g.staff = {...STILL} }
+  me.flies = false; if (to) s.waits = {...to}; else { s.waits = null; g.hold = undefined; g.staff = {...STILL} }
 }
 const WAITS = {x: -24, y: -2, size: .9, lean: -3}, THERE = {x: 25, y: -2, size: .9, lean: 3}
 // He turns round where he stands, over the side that looks at us. The staff can't change hands, so it hops round him to the other one
@@ -216,9 +231,9 @@ const TEND = {
   }}
 // In front of his chair there's room: he throws it from one hand into the other behind his back, and has turned round
 function* tosses(me, each = 1) {
-  const {s} = me, g = s.goer, d = g.flip ? 1 : -1, a = g.x + d * beside(g), b = g.x - d * beside(g), y = g.y ?? -FAR; g.staff = null; g.hold = 1
+  const {s} = me, g = s.goer, d = g.flip ? 1 : -1, a = g.x + d * beside(g), b = g.x - d * beside(g), y = g.y ?? -FAR; g.staff = null; me.flies = true; g.hold = 1
   for (const [t, up, lean] of [[.2, 9, 14], [.55, 13, -4], [.85, 7, -16]]) { s.waits = {x: Math.round(lerp(a, b, t)), y: y - up, size: Math.round(42 * large(g)) / 50, lean: lean * d, behind: true}; if (t > .5) { g.flip = d < 0; g.hold = 2 } g.turn = t < .5 ? .12 : .2; yield each }
-  s.waits = null; g.hold = undefined; g.staff = {...STILL}; g.turn = .3; me.onSound?.("staff"); dust(me, b, y, 5, 4)
+  me.flies = false; s.waits = null; g.hold = undefined; g.staff = {...STILL}; g.turn = .3; me.onSound?.("staff"); dust(me, b, y, 5, 4)
 }
 // Something falls behind him. In the same moment his ears are up, the staff flies over into his other hand, and he stands the other way round. Then it was only a stone
 function* hears(me, called) {
@@ -268,7 +283,7 @@ export const DO = {
 function follows(me, g, i) { const {s} = me; if (i === 0) flaps(me, .12); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) me.run((function* () { for (const [v, n] of [[g.flip ? 1 : -1, 5], [0, 4], [g.flip ? -1 : 1, 3], [0, 1]]) { s.draught[k] = v; yield n } })()) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  me.mind = null; mind(me); me.plan = null; me.up = true; me.wanted = called; yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
+  me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
   if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
   yield* waits(P(20), called); if (called()) return; yield* E.opens(me); yield* E.resumes(me)
 }
