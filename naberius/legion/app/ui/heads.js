@@ -42,5 +42,5 @@ export function away({lid = 0, low = 0, tip = 0, big = K} = {}) {
 export function three(place, at, {lid = .5, tip = 0} = {}) {
   if (at === 1) { place(away({big: .72, low: .22}), -13, -87); place(quarter({tip}), -5, -84); place(quarter({big: .74, low: .3, lid}), 13, -83, true) }
   if (at === 2) { place(nape({big: .7}), 9, -87); place(side({big: .9, low: -.22, tip}), -10, -90); place(middle({big: .72, lid}), 6, -82) }
-  if (at === 3) { place(away({big: .72, low: .22}), 14, -87, true); place(away({tip}), 1, -84); place(quarter({big: .74, low: .3, lid}), -12, -83) }
+  if (at === 3) { place(away({big: .72, low: .22}), 14, -87, true); place(away({tip}), 1, -84); place(side({big: .84, low: -.1, tip, pair: true}), -11, -88) }
 }

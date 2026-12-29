@@ -10,7 +10,7 @@ import {middle} from "./rent.js"
 const TURN = Math.PI * 2, LAP = -34
 const rent = (me, o) => { me.s.rent = {down: 1, open: 1, hang: 0, own: 1, holds: 0, ...me.s.rent, ...o} }
 // The threads pull it together, and black scraps of it sink down
-const scraps = me => { const r = me.rand; for (let i = 0; i < 34; i++) { const [x, y] = middle(r()); if (y < 4) me.puff(x + 9 * (r() - .5), y, {vx: 1.6 * (r() - .5), vy: -.3 * r(), g: .025, slow: .92, floor: 4 + 12 * r(), life: 18 + Math.floor(30 * r()), m: M.pelt, lift: 1.7, fade: 0, w: r() < .4 ? 2 : 1}) } }
+const scraps = me => { const r = me.rand; for (let i = 0; i < 34; i++) { const [x, y] = middle(r()); if (y < 4) me.puff(x + 9 * (r() - .5), y, {vx: 1.6 * (r() - .5), vy: -.3 * r(), g: .025, slow: .92, floor: 194 + 12 * r(), life: 18 + Math.floor(30 * r()), m: M.pelt, lift: 1.7, fade: 0, w: r() < .4 ? 2 : 1}) } }
 // Every flame leans to where the air goes, and those who hang near it sway
 const draught = (me, much) => { const {s} = me; for (let i = 0; i < 9; i++) s.draught[i] = much * [1, -1, 1, -1, 1, -1, -1, -1, 1][i] }
 const sways = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < 0 ? 1 : -1; me.run((function* () { yield 1 + Math.round(Math.abs(o.r.x) / 40); for (const [v, n] of [[2, 2], [4, 3], [2, 2], [-1, 3], [-2, 4], [1, 4], [0, 1]]) { o.push = v * d; yield n } })()) } }

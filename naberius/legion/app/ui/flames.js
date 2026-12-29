@@ -59,9 +59,9 @@ export class Air {
     groups.forEach((g, i) => { const own = (s.tint && s.tint[i] || 0) > .5, push = s.draught && s.draught[i] || 0; for (const f of g) {
       let a = this.feels(f) + Math.sign(push) * (Math.abs(push) > 1.5 ? .95 : .42 * Math.abs(push)), spark = false, low = false; f.gust = null
       for (const [x, y, vx, vy] of wings) { const d = Math.hypot(f.x - x, (f.y - y) * 1.2); if (d < 44) a += (vx + Math.sign(f.x - x) * vy) * (1 - d / 44) }
-      const [bx, by] = s.blow || [-9, -60], b = s.wind >= 0 ? gust(s.wind, f.x - this.cx - bx, f.y + 3 - this.gy - by, f.seed) : null
+      const w = s.wicks && s.wicks[i + "," + g.indexOf(f)]; f.out = w === "out"; const [bx, by] = s.blow || [-9, -60], b = s.wind >= 0 ? gust(s.wind, f.x - this.cx - bx, f.y + 3 - this.gy - by, f.seed) : null
       if (b) { f.gust = b; spark = b.spark && (b.light < .3 || f.spark); low = !!b.low; if (b.light < .75 && !low) a = Math.sign(b.lean) * (Math.abs(b.lean) > 1 ? 1.4 : .7); else a += .3 * b.lean }
-      this.one(f, clamp(a, -1.5, 1.5), own ? 2 : f.big, spark, low)
+      if (w === "spark") spark = true; if (w === "low") low = true; if (f.out) { f.h = f.vH = 0; f.high = 0; continue } this.one(f, clamp(a, -1.5, 1.5), own ? 2 : f.big, spark, low, w === "tall" ? 1.35 : 1)          // wicks: what he does to a single one, see about.js
     } this.shines(g, this.glow[i]) })
   }
   // What a group gives: one sees it on wax, floor and wall. It follows its flames, but slower, as light in a big room does: never a jump. When he slams the book it follows the wind itself, at once
@@ -72,9 +72,9 @@ export class Air {
     l.k += clamp((to - l.k) * .3, -SLOW, SLOW); l.x += clamp((x - l.x) * .25, -.65, .65); l.y += clamp((sum(f => (f.h - 1) * REST[f.size]) - l.y) * .3, -.5, .5)
   }
   // One flame, one moment: pulled up by its own heat, pushed by the air, and it can't stop at once
-  one(f, a, size, spark, low) {
+  one(f, a, size, spark, low, up = 1) {
     const n = this.n, t = n * f.pace, s = f.seed, hard = Math.abs(a), wander = (soft(t * .07 + s * 31, s * 7.7) - .5) * .56 * f.mood, breath = (soft(t * .085 + s * 53 + 400, s * 3.1) - .5) * .42 * f.mood + (soft(t * .021 + s * 17, s * 5.3) - .5) * .36 + (soft(n * .046 - f.x * .011, 5.5) - .5) * .2          // the last: the air of the whole cave, that goes through it like a slow wave
-    const goal = a + wander * (1 - .6 * Math.min(1, hard)), tall = f.own * (low ? .5 : 1 + breath + .24 * ramp(hard / .4) - .8 * ramp((hard - .45) / .85))
+    const goal = a + wander * (1 - .6 * Math.min(1, hard)), tall = up * f.own * (low ? .5 : 1 + breath + .24 * ramp(hard / .4) - .8 * ramp((hard - .45) / .85))
     f.vLean += (goal - f.lean) * .30 - f.vLean * .34; f.lean += f.vLean; f.vH += (tall - f.h) * .20 - f.vH * .36; f.h += f.vH
     if (size !== f.size) { f.h *= REST[f.size] / REST[size]; f.size = size; f.was = 0; f.high = 0 }
     if (spark) { f.h = Math.min(f.h, .3); f.vH = 0 } f.spark = spark

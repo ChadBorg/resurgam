@@ -86,11 +86,11 @@ export function* leaves(me, {quick = false} = {}) {
   s.grown = 1; if (!quick) { for (const [h, n] of [[l, 4], [r, 5]]) { h.lid = 1; yield n } }          // their eyes go out one after the other, and the last ones look at you
   // gone: down through the ring, and the light with it
   s.hands = null; s.runs = null; s.wind = 0; s.blow = [0, 0]; me.onSound?.("gone"); me.onFeel?.("thud"); for (const k of [2, 5, 8, 11]) { s.poured = k / 12; if (k > 5) s.pale = .8; yield 1 } Object.assign(s, {poured: null, grown: 0, away: 1, up: 0, stands: null, staffX: null, staffLit: 0, pale: .7, gone_staff: true}); light(me, 0); f.fly = [0, 0, 0, 0]; l.ear = r.ear = l.lid = r.lid = 0; s.book = {...s.book, none: true}; set(L, HOME.elbow, HOME.wrist, "lie"); set(s.armR, LIE.elbow, LIE.wrist, "lie")
-  const q = me.rand; for (let i = 0; i < 16; i++) me.puff(34 * (q() - .5), -30 - 90 * q(), {vx: .6 * (q() - .5), vy: -.2 * q(), g: .02, slow: .95, floor: 2 + 8 * q(), life: 40 + Math.floor(40 * q()), m: M.dark, lift: 1.6, fade: 0, w: q() < .4 ? 2 : 1}); for (let i = 0; i < 7; i++) me.puff(12 + (i % 3), -58 + (i >> 1), {vx: .12, vy: .1, g: .012, slow: .985, floor: 6 + (i >> 1), life: 90, m: i % 2 ? M.eye : M.wood, lift: i % 2 ? .4 : -.6})          // scraps of black, and a torn-off corner of a paper with its sign
+  const q = me.rand; for (let i = 0; i < 16; i++) me.puff(34 * (q() - .5), -30 - 90 * q(), {vx: .6 * (q() - .5), vy: -.2 * q(), g: .02, slow: .95, floor: 192 + 8 * q(), life: 40 + Math.floor(40 * q()), m: M.dark, lift: 1.6, fade: 0, w: q() < .4 ? 2 : 1}); for (let i = 0; i < 7; i++) me.puff(12 + (i % 3), -58 + (i >> 1), {vx: .12, vy: .1, g: .012, slow: .985, floor: 196 + (i >> 1), life: 90, m: i % 2 ? M.eye : M.wood, lift: i % 2 ? .4 : -.6})          // scraps of black, and a torn-off corner of a paper with its sign
   me.run((function* () { for (let i = 0; i <= 20; i++) { seal.heat = 1 - i / 20; s.pale = Math.min(1, .7 + .3 * i / 16); yield 1 } s.seals = s.seals?.filter(o => o !== seal) })())
 }
 // Where he stands before his books, and one whole walk from there: before the candles at the other wall
-const SHELF = -58, BY = -47, CANDLES = SHELF + 108, large = g => (g.size || K) / K, beside = g => Math.round(-STILL.x * large(g))
+const SHELF = -58, BY = -47, CANDLES = 57, large = g => (g.size || K) / K, beside = g => Math.round(-STILL.x * large(g))
 // He comes out where he wants to be, in the middle of a step, the staff first. x: where he stops
 export function* arrives(me, x = BY) {
   const {s} = me, seal = {x: x + 4, y: 6 - FAR, rx: 38, ry: 9, k: .1, heat: 1, inside: true}; s.seals = [...s.seals || [], seal]; for (const k of [.3, .55, .8, 1, 1.2]) { seal.k = k; yield 1 }
@@ -110,10 +110,10 @@ function* hops(me, to) {
   for (let h = 0; h < n && !hurry(me); h++) { for (let i = 1; i <= 6 && !hurry(me); i++) { const k = (h + i / 6) / n, up = Math.round(9 * Math.sin(Math.PI * i / 6)); s.waits = {x: Math.round(lerp(a.x, b.x, k)), y: Math.round(lerp(a.y, b.y, k)) - up, size: Math.round(50 * lerp(a.size, b.size, k)) / 50, lean: [4, 8, 4, -2, -5, 0][i - 1] * Math.sign(b.x - a.x || 1)}; if (!to && h === n - 1) g.hold = i > 4 ? 2 : i > 1 ? 1 : 0; yield i === 6 ? 2 : 1 } me.onSound?.("staff"); dust(me, s.waits.x, s.waits.y, 4, 3) }
   if (to) s.waits = {...to}; else { s.waits = null; g.hold = undefined; g.staff = {...STILL} }
 }
-const WAITS = {x: -24, y: -2, size: .9, lean: -3}
+const WAITS = {x: -24, y: -2, size: .9, lean: -3}, THERE = {x: 25, y: -2, size: .9, lean: 3}
 // He turns round where he stands, over the side that looks at us. The staff can't change hands, so it hops round him to the other one
 function* round(me) {
-  const {s} = me, g = s.goer, flip = !g.flip, look = function* () { yield* faces(me, [.2, .1], 2); g.flip = flip; yield* faces(me, [.1, .2], 2) }; if (!g.staff) return yield* look()
+  const {s} = me, g = s.goer, flip = !g.flip, look = function* () { yield* faces(me, [.2, .1], 2); g.flip = flip; yield* faces(me, [.1, .2], 2) }; if (!g.staff) return yield* look(); if (large(g) > 1.1) { yield* faces(me, [.2], 2); yield* tosses(me, 2); g.turn = null; return }
   const to = {x: g.x + (g.flip ? -1 : 1) * beside(g), y: g.y ?? -FAR, size: .84 * large(g), lean: 0}; me.run((function* () { yield 4; yield* look() })()); yield* hops(me, to); if (!hurry(me)) for (const h of [1, 2]) { g.hold = h; yield 2 } g.flip = flip; s.waits = null; g.hold = undefined; g.staff = {...STILL}
 }
 // Walks to x: first he looks that way, then he goes. staff: he wants it with him
@@ -131,16 +131,16 @@ function* fromBooks(me, arm = "swing", {to = BY, each = 2} = {}) {
 }
 // ---- his book has its place
 export function* shelves(me) {
-  const {s} = me; yield* hops(me, WAITS); const h = yield* toBooks(me, {reach: 5}); yield 4; h.tilt = 3; for (const [r, n] of [[6, 2], [7, 2], [8, 5]]) { h.reach = r; yield n } h.tilt = 5; const k = s.kept = {out: 1, lit: 5}; h.reach = 9; yield 3; h.reach = 4; h.sniff = 1; yield P(10)
-  for (const [out, press, n] of [[.8, 0, 3], [.6, 0, 2], [.4, 1, 2], [.2, 1, 3], [0, 0, 5]]) { k.out = out; h.press = press; yield n } me.onSound?.("laid"); me.onFeel?.("tap"); dust(me, -96, -80, 7, 5, .3); for (let i = 4; i >= 0; i--) { k.lit = i; yield 3 } for (const r of [1, 0]) { h.reach = r; yield 3 } h.tilt = 0; h.sniff = 0; yield P(16)
+  const {s} = me; yield* hops(me, WAITS); const h = yield* toBooks(me, {reach: 5}); yield 4; h.tilt = 3; for (const [r, n] of [[6, 3], [7, 6]]) { h.reach = r; yield n } h.tilt = 5; h.sniff = 1; const k = s.kept = {out: 1, lit: 5}
+  for (const [out, r, press, n] of [[.66, 8, 0, 4], [.33, 9, 0, 4], [.12, 4, 1.4, 3], [0, 4, 0, 5]]) { k.out = out; h.reach = r; h.press = press; yield n } me.onSound?.("laid"); me.onFeel?.("tap"); dust(me, -96, -80, 7, 5, .3); for (let i = 4; i >= 0; i--) { k.lit = i; yield 3 } for (const r of [1, 0]) { h.reach = r; yield 3 } h.tilt = 0; h.sniff = 0; yield P(16)
 }
 export function* fetches(me) {
-  const {s} = me; if (s.goer) { yield* goes(me, BY, {each: 2}); if (s.goer.staff) yield* hops(me, WAITS); yield* toBooks(me) } const h = s.shelf; yield 4; for (const r of [1, 9]) { h.reach = r; yield 3 } h.reach = 4; h.tilt = 5; h.sniff = 1; const k = s.kept = {out: 0, lit: 0}; yield 5; for (const [out, lit, n] of [[.2, 1, 3], [.4, 2, 2], [.6, 3, 2], [.8, 4, 2], [1, 5, 6]]) { k.out = out; k.lit = lit; yield n }
-  h.reach = 9; yield 3; s.kept = null; for (const [r, n] of [[8, 4], [7, 2], [6, 2], [5, 3]]) { h.reach = r; yield n } h.tilt = h.sniff = 0; yield* fromBooks(me, "tome"); yield 6; if (s.waits) yield* hops(me, null)
+  const {s} = me; if (s.goer) { yield* goes(me, BY, {each: 2}); if (s.goer.staff) yield* hops(me, WAITS); yield* toBooks(me) } const h = s.shelf; yield 4; for (const [r, n] of [[1, 3], [11, 4], [12, 3]]) { h.reach = r; yield n } h.reach = 4; h.tilt = 5; h.sniff = 1; const k = s.kept = {out: 0, lit: 0}; yield 4; for (const [out, r, lit, n] of [[.12, 4, 1, 3], [.12, 4, 2, 3], [.33, 9, 3, 4], [.66, 8, 4, 4]]) { k.out = out; h.reach = r; k.lit = lit; yield n }
+  s.kept = null; for (const [r, n] of [[7, 5], [6, 3], [5, 4]]) { h.reach = r; yield n } h.tilt = h.sniff = 0; yield* fromBooks(me, "tome"); yield 6; if (s.waits) yield* hops(me, null)
 }
 // ---- back to his chair, from wherever he is. quick: somebody has sent something; then the book flies to him out of the shelf
 export function* back(me, {quick = false} = {}) {
-  const {s} = me; if (s.shelf) yield* fromBooks(me, "swing", {each: quick ? 1 : 2}); if (!quick && s.waits) yield* hops(me, null); s.goer ||= {x: BY}; const g = s.goer, x = g.x, Y = g.y ?? -FAR, seal = {x, y: 6 + Y, rx: Math.round(38 * large(g)), ry: 9, k: .1, heat: 1, inside: true}; g.t = null; g.hold = undefined; g.turn = null; if (g.arm !== "tome") g.arm = "swing"; s.waits = null; g.staff ||= {...STILL}; s.gap = null
+  const {s} = me; if (s.shelf) yield* fromBooks(me, "swing", {each: quick ? 1 : 2}); if (!quick && s.waits) yield* hops(me, null); s.goer ||= {x: BY}; const g = s.goer, x = g.x, Y = g.y ?? -FAR, seal = {x, y: 6 + Y, rx: Math.round(38 * large(g)), ry: 9, k: .1, heat: 1, inside: true}; g.t = null; g.hold = undefined; g.turn = null; g.does = g.also = g.round = 0; if (g.arm !== "tome") g.arm = "swing"; s.waits = null; g.staff ||= {...STILL}; s.gap = null
   if (quick && s.kept) { s.kept = null; dust(me, -96, -80, 9, 6); g.arm = "tome" } me.stop("stone"); light(me, 1); if (!quick) { for (const y of [2, 5, 6, 6]) { g.staff = {...STILL, y}; yield 2 } } g.staff = {...STILL}; me.onSound?.("strike"); me.onFeel?.("thud"); shakes(me, x, .6); dust(me, x, Y + 7, 18, 8); flaps(me, .7); s.blow = [x, Y - 3]; s.wind = 2; s.seals = [seal]
   const long = quick ? 9 : 20, runs = s.runs = shadows([x, 6 + Y]).filter((_, i) => i !== 6); for (let t = 0; t <= long; t++) { seal.k = Math.min(1.2, .3 + t * .25); s.pale = 1 + .6 * Math.min(1, t / 5); runs.forEach((o, i) => { o.k = clamp((t - i * .3) / (long * .6), 0, 1); o.tail = o.k < 1 ? .5 : .25 }); s.grown = Math.round(24 * clamp((t - 1) / (long - 2), 0, 1) ** .9) / 24; s.flame = t >> 1 & 3; yield 1 }
   s.grown = 1; yield quick ? 1 : 5; s.runs = null; me.onSound?.("gone"); for (const k of [3, 7, 11]) { s.poured = k / 12; yield 1 }
@@ -151,24 +151,77 @@ export function* back(me, {quick = false} = {}) {
 }
 // One leaf, standing: his free hand comes up, takes it by the corner and carries it over the middle. The rest it does alone
 function* turns(me, g) {
-  for (const n of [1, 2, 3]) { g.takes = n; yield P(2) } for (const [n, l, k] of [[3, .12, 4], [4, .3, 2], [5, .5, 2]]) { g.takes = n; g.leaf = l; yield k }
-  me.onSound?.("page"); g.leaf = .72; yield 1; g.takes = 4; g.leaf = .88; yield 1; g.leaf = 0; g.n = (g.n || 0) + 1; yield 2; for (const n of [3, 2, 1, 0]) { g.takes = n; yield P(2) }
+  for (const n of [1, 2, 3]) { g.takes = n; yield P(2) } for (const [n, l, k] of [[3, .12, 4], [4, .3, 2], [5, .5, 2], [6, .72, 2]]) { g.takes = n; g.leaf = l; yield k }
+  me.onSound?.("page"); g.takes = 5; g.leaf = .88; yield 1; g.leaf = 0; g.n = (g.n || 0) + 1; yield 1; for (const n of [4, 3, 2, 1, 0]) { g.takes = n; yield P(2) }
+}
+// ---- at the candles. The tall one on the bracket is 3,1, the short one beside it 3,0
+const TALL = "3,1", TOP = [114, -90], LOW = [108, -84]
+const TEND = {
+  // a run of wax: he breaks a drop off, looks at it, and flicks it away
+  *wax(me, g, called) {
+    const {s} = me; g.tip = 5; for (const [d, n] of [[1, 3], [2, 9]]) { g.does = d; yield n } if (called()) return; s.draught[3] = 1; g.does = 3; yield 5; me.onSound?.("tap"); s.held = {x: 110, y: -84}; s.draught[3] = 0; yield 4; for (const [d, x, y, n] of [[6, 111, -91, 3], [4, 99, -123, 3]]) { g.does = d; Object.assign(s.held, {x, y}); yield n }
+    g.tip = -3; g.near = 3; yield* waits(30, called); const q = s.held; s.held = null; if (called()) return; g.jaw = .25; g.does = 1; me.puff(q.x, q.y, {vx: 1.5, vy: -1.1, g: .13, slow: .99, floor: 166, life: 40, m: M.cwax, lift: 1, w: 2, h: 2}); yield 3; g.jaw = 0; yield 5; g.does = 0; g.tip = g.near = 0
+  },
+  // a wick that smokes and flickers: he wets two claws and sets it straight. Then it burns taller than before
+  *wick(me, g, called) {
+    const {s} = me, bad = me.run((function* () { for (;;) for (const [w, d, n] of [["low", 1, 5], ["spark", 0, 3], ["low", -1, 6], ["low", 1, 4], ["spark", 0, 4]]) { s.wicks = {[TALL]: w}; s.draught[3] = d; yield n } })(), "wick")
+    try { g.tip = 4; g.look = 1; yield* waits(26, called); if (called()) return; for (const [d, jaw, n] of [[1, 0, 3], [4, .2, 3], [5, .4, 4], [4, .2, 3], [5, .4, 4], [4, 0, 3], [1, 0, 2], [6, 0, 5]]) { g.does = d; g.jaw = jaw; yield n } } finally { me.stop("wick") }
+    s.draught[3] = 0; s.wicks = {[TALL]: "spark"}; me.puff(TOP[0], TOP[1] - 3, {vx: .1, vy: -.5, g: 0, slow: .99, life: 26, m: M.mist, lift: 1}); yield 6; if (called()) return; s.wicks = {[TALL]: "tall"}; me.onSound?.("lit"); g.does = 1; g.tip = -2; yield 3; g.does = 0; yield* waits(34, called)
+  },
+  // it's cold in a cave: one hand over the flame, then the other
+  *warm(me, g, called) {
+    const {s} = me, from = g.x; for (const [i, [a, r]] of [[.7, 1], [.9, 1], [1.1, 2]].entries()) { g.turn = a; g.round = r; g.x = Math.round(lerp(from, 64, (i + 1) / 3)); yield 2 }
+    const fingers = function* (key, a) { for (const n of [16, 9, 12, 7, 14]) { g[key] = g[key] === a ? a + 1 : a; s.draught[3] = g[key] === a ? 0 : .5; yield* waits(n, called) } }
+    g.does = 1; yield 4; g.does = 8; yield 4; yield* fingers("does", 8); if (called()) return; g.also = 1; yield 4; g.does = 1; g.also = 10; yield 4; g.does = 0; yield* fingers("also", 10); if (called()) return; g.also = 1; yield 4; g.also = 0; yield 4; for (const [a, r, x] of [[.9, 1, 62], [.7, 1, 59], [.5, 0, 57]]) { g.turn = a; g.round = r; g.x = x; yield 2 }
+  },
+  // one has gone out, with the draught of his coat. He fetches the fire from the one beside it, on the tip of a claw
+  *lights(me, g, called) {
+    const {s} = me; s.draught[3] = 2; yield 4; s.wicks = {[TALL]: "spark"}; yield 5; s.draught[3] = 0; yield 12; s.wicks = {[TALL]: "out"}; g.tip = 4; g.jaw = .2; yield 6; g.jaw = 0; g.near = 4; yield* waits(16, called); if (called()) return
+    for (const [d, n] of [[1, 3], [7, 7]]) { g.does = d; yield n } me.onSound?.("lit"); s.held = {x: LOW[0] - 2, y: LOW[1] - 2, burns: 2}; yield 4; g.does = 6; Object.assign(s.held, {x: TOP[0] - 3, y: TOP[1], burns: 4, tip: -1}); yield 3; s.held.tip = 0; yield 5; if (called()) return
+    s.wicks = {[TALL]: "low"}; me.onSound?.("lit"); yield 6; s.wicks = {[TALL]: "tall"}; yield 3; Object.assign(s.held, {x: 108, y: -92, burns: 2, tip: -2}); yield 3; s.held = null; me.puff(108, -93, {vx: -.1, vy: -.5, g: 0, slow: .99, life: 18, m: M.mist, lift: 1}); yield 4; g.does = 1; g.tip = g.near = 0; yield 3; g.does = 0; yield* waits(26, called)
+  }}
+// In front of his chair there's room: he throws it from one hand into the other and has turned round
+function* tosses(me, each = 1) {
+  const {s} = me, g = s.goer, d = g.flip ? 1 : -1, a = g.x + d * beside(g), b = g.x - d * beside(g), y = g.y ?? -FAR; g.staff = null; g.hold = 1
+  for (const [t, up, lean] of [[.2, 9, 14], [.55, 13, -4], [.85, 7, -16]]) { s.waits = {x: Math.round(lerp(a, b, t)), y: y - up, size: Math.round(42 * large(g)) / 50, lean: lean * d}; if (t > .5) { g.flip = d < 0; g.hold = 2 } g.turn = t < .5 ? .12 : .2; yield each }
+  s.waits = null; g.hold = undefined; g.staff = {...STILL}; g.turn = .3; me.onSound?.("staff"); dust(me, b, y, 5, 4)
+}
+// Something falls behind him. In the same moment his ears are up, the staff flies over into his other hand, and he stands the other way round. Then it was only a stone
+function* hears(me, called) {
+  const {s} = me, g = s.goer; if (!g?.staff) return; me.heard = true; const d = g.flip ? 1 : -1, x = -d * 88; yield* faces(me, [.3], 2); for (let i = 0; i < 5; i++) me.puff(x + [0, 7, -9, 4, -3][i], -184 - [0, 11, 16, 27, 40][i], {vx: .12 * (i - 2), vy: 1.4, g: .3, slow: 1, floor: 186 + 3 * (i % 3), life: 60 + 6 * i, m: M.bone, lift: i % 2 ? -1 : -2.4, w: i ? 2 : 4, h: i ? 2 : 3}); yield 30; me.onSound?.("crack"); dust(me, x, -4, 12, 6); g.ear = -1; g.lid = 0; yield 2; if (called()) return
+  me.onSound?.("cloth"); yield* tosses(me); const b = {x: g.x - d * beside(g), y: g.y ?? -FAR}; g.turn = .62; me.stop("stone"); light(me, 1); flaps(me, .4); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - x) < 40) me.run((function* () { o.wake = 1; yield 50; o.wake = 0 })()); s.blow = [b.x, b.y]
+  g.near = -4; g.tip = -5; yield* waits(34, called); for (let i = 9; i >= 0; i--) { light(me, i / 10); yield 2 } rests(me); g.near = g.tip = g.ear = 0; g.turn = .4; yield* waits(12, called); g.jaw = .3; yield 5; g.jaw = 0; g.turn = null; yield* waits(8, called)
+}
+// Where his heads come, a bat hangs already. It wakes, shuffles along its beam until it bumps into the next one, and comes back when he's gone
+export function* shuffles(me, o) {
+  const {s} = me, d = o.r.x < 0 ? 1 : -1, by = me.flock.filter(b => b !== o && (b.r.x - o.r.x) * d > 0 && b.r.on).sort((a, b) => Math.abs(a.r.x - o.r.x) - Math.abs(b.r.x - o.r.x))[0], here = () => { const g = s.goer, x = s.shelf ? SHELF : g && (g.y ?? -FAR) < -9 && g.t == null ? g.x : 999; return Math.abs(x - o.r.x) < 17 }
+  const steps = function* (list) { for (const [i, x] of list.entries()) { if (o.mode !== "hang") return; o.aside = d * x; o.push = i % 2 ? 1 : -1; yield 3 } o.push = 0 }
+  for (;;) {
+    while (!here() || o.mode !== "hang") yield 2; yield 5; if (!here()) continue; o.wake = 1; o.nod = -d; yield 7; o.nod = d; yield* steps([2, 4, 6, 9, 11, 13]); if (by?.mode === "hang") me.run((function* () { by.wake = .5; for (const [v, n] of [[2, 2], [3, 3], [1, 2], [-1, 3], [0, 12]]) { by.push = v * d; yield n } by.wake = 0 })()); o.nod = 0; yield 14; o.wake = .5; yield 10; o.wake = 0
+    while (here() && o.mode === "hang") yield 4; yield 24; if (o.mode === "hang" && o.aside) { o.wake = .5; yield* steps([11, 9, 6, 4, 2, 0]); yield 8; o.wake = 0 }
+  }
 }
 // ---- walking about. Every one of them ends at once when he's called
 export const DO = {
-  // to the candles at the other wall. He looks at one until it stands straight
+  // the candles at the other wall: he came for something there, another thing each time
   *candle(me, called) {
-    const {s} = me; yield* goes(me, CANDLES, {on: (g, i) => follows(me, g, i), stop: called}); const g = s.goer; if (!g || called()) return; yield* waits(10, called); g.tip = -4; for (const v of [2, 1, 2, 1]) { s.draught[3] = v; yield* waits(5, called) } g.near = 6; yield* waits(16, called); for (const v of [0, -1, 0]) { s.draught[3] = v; yield* waits(4, called) } g.tip = 0; g.near = 0; yield* waits(40, called) },
-  // round his chair to the front, as large as he is when he sits there. In the middle he stops and has a look at you, then he goes out of the picture and comes back at the other end of the cave
+    const {s} = me, g = s.goer; if (!g) return; if (g.staff) yield* hops(me, THERE); if (called()) return; if (!g.flip) yield* round(me); yield* faces(me, [.4], 2); g.turn = .5; yield* waits(8, called)
+    let what; do what = me.pick(Object.keys(TEND)); while (what === me.tended); if (called()) return; me.tended = what; try { yield* TEND[what](me, g, called) } finally { s.wicks = s.held = null; s.draught[3] = 0; g.does = g.also = g.round = 0; g.tip = g.near = g.look = g.jaw = 0; g.x = CANDLES }
+    yield* waits(16, called) },
+  // in front of his chair, from one side of the cave to the other, as large as he is when he sits there. In the middle he stops. Then he goes out of the picture, and behind the chair he's back at the other end
   *front(me, called) {
-    const {s} = me, o = {on: (g, i) => follows(me, g, i), stop: called}; if (s.goer?.x > 0) yield* goes(me, BY, o); if (called()) return; yield* goes(me, {x: -84, y: 0, size: 1}, o); if (called()) return; yield* goes(me, {x: -4, y: 3, size: 1}, o); if (called()) return; yield* DO.you(me, called)
-    if (called()) return; yield* goes(me, {x: 168, y: 0, size: 1}, o); if (called()) return; const g = s.goer; yield* waits(me.between(20, 50), called); Object.assign(g, {x: 150, y: undefined, size: undefined, flip: false}); if (called()) return; yield* goes(me, CANDLES, o) },
+    const {s} = me; if (s.shelf) yield* fromBooks(me); const g = s.goer, d = g.x < 0 ? 1 : -1, o = {on: (g, i) => follows(me, g, i), stop: called}; if (g.staff) yield* hops(me, d > 0 ? WAITS : THERE); if (called()) return
+    yield* goes(me, {x: -72 * d, y: 0, size: 1}, {...o, staff: false}); if (called()) return; if (!!g.flip !== d > 0) yield* round(me); if (called()) return; yield* goes(me, {x: -4 * d, y: 3, size: 1}, o); if (called()) return
+    yield* DO[me.between(0, 2) ? "you" : "flock"](me, called); if (called()) return; if (!me.heard || me.rand() < .5) yield* hears(me, called); if (called()) return
+    yield* goes(me, {x: 168 * d, y: 0, size: 1}, o); if (called()) return; yield* waits(me.between(16, 40), called); delete g.y; delete g.size; Object.assign(g, {x: 150 * d, flip: d < 0}); if (called()) return; yield* goes(me, d > 0 ? CANDLES : BY, o) },
+  // the same way behind it
+  *behind(me, called) { const {s} = me; if (s.shelf) yield* fromBooks(me); yield* goes(me, s.goer.x < 0 ? CANDLES : BY, {on: (g, i) => follows(me, g, i), stop: called}) },
   // up at the flock. Whoever he looks at pretends to be asleep
   *flock(me, called) { const {s} = me, g = s.goer; if (!g) return; for (const t of [4, 8, 12]) { g.tip = t; yield 2 } const o = me.flock.filter(b => b.mode === "hang").sort((a, b) => Math.abs(a.r.x - g.x) - Math.abs(b.r.x - g.x))[0]; if (o) { o.wake = 1; yield* waits(12, called); o.wake = .5; yield* waits(4, called); o.wake = 0; o.push = 1; yield* waits(3, called); o.push = 0 } yield* waits(34, called); g.jaw = .2; yield* waits(5, called); g.jaw = 0; for (const t of [8, 4, 0]) { g.tip = t; yield 2 } },
   // a book from the shelf, another one each time. He leafs through it standing, and puts it back
 *book(me, called) {
-    const {s} = me; if (s.goer) { yield* goes(me, BY, {staff: !s.waits, on: (g, i) => follows(me, g, i), stop: called}); if (called()) return; if (s.goer.staff) yield* hops(me, WAITS); if (called()) return; yield* toBooks(me) } const h = s.shelf; for (const [x, t, n] of [[-1, 0, 8], [-2, 6, 12], [-1, -4, 14]]) { h.sniff = x; h.tilt = t; yield* waits(n, called) }
-    if (called()) return; for (const [q, n] of [[1, 4], [2, 9]]) { h.reach = q; yield n } s.gap = true; h.reach = 3; h.book = true; me.onSound?.("page"); dust(me, -101, -66, 6, 4, .3); yield 8; h.reach = 10; yield 4
+    const {s} = me; if (s.goer) { yield* goes(me, BY, {staff: !s.waits, on: (g, i) => follows(me, g, i), stop: called}); if (called()) return; if (s.goer.staff) yield* hops(me, WAITS); if (called()) return; yield* toBooks(me) } const h = s.shelf; for (const [q, x, t, n] of [[0, -1, 0, 5], [1, -1, 0, 3], [11, -2, 6, 6], [12, -1, 5, 5], [13, 0, 3, 7], [12, -1, 5, 4], [11, -2, 6, 5]]) { h.reach = q; h.sniff = x; h.tilt = t; if (q === 13) me.onSound?.("tap"); yield* waits(n, called) }          // one claw goes along the backs: which one was it
+    if (called()) return; for (const [q, n] of [[2, 9]]) { h.reach = q; yield n } s.gap = true; h.reach = 3; h.book = true; me.onSound?.("page"); dust(me, -101, -66, 6, 4, .3); yield 8; h.reach = 10; yield 4
     const g = yield* fromBooks(me, "small", {to: -69}); yield* faces(me, [.2, 0], 2); Object.assign(g, {flip: true, turn: 0, arm: "read", up: 0, wide: 0, down: 0}); yield 2; for (const [up, wide, down] of [[.4, .1, .3], [.8, .35, .7], [1, .7, 1], [1, 1, 1]]) { Object.assign(g, {up, wide, down, turn: up * .25}); yield 2 } g.nlid = .4
     for (let i = me.between(2, 4); i > 0 && !called(); i--) { yield* waits(me.between(22, 44), called); yield* turns(me, g); if (i === 2) { g.near = 6; yield* waits(14, called); g.near = 0 } }
     if (called()) return; g.nlid = 0; for (const [up, wide, down] of [[1, .7, .7], [.8, .35, .3], [.4, .1, 0], [0, 0, 0]]) { Object.assign(g, {up, wide, down, turn: up * .25}); yield 2 } Object.assign(g, {flip: false, arm: "small", turn: 0}); yield 2; const o = yield* toBooks(me, {reach: 10, book: true}); yield 3; o.reach = 3; yield 5; o.book = false; s.gap = null; o.reach = 2; me.onSound?.("laid"); yield 4; for (const r of [1, 0]) { o.reach = r; yield 3 } yield* waits(14, called) },
@@ -176,13 +229,13 @@ export const DO = {
   *you(me, called) { const {s} = me, g = s.goer; if (!g) return; yield* faces(me, [.2, .1], 2); g.turn = .02; g.near = -4; yield* waits(30, called); if (g.staff) for (let i = 0; i < 2 && !called(); i++) { for (const y of [2, 3, 0]) { g.staff = {...STILL, y}; yield y ? 2 : 1 } me.onSound?.("staff"); dust(me, g.x + STILL.x, -26, 3, 3); yield 6 } yield* waits(50, called); g.near = 0; yield* faces(me, [.1, .2], 2) }}
 // The flock's heads go with him where he walks, also when the chair hides him; the flames bow a little
 function follows(me, g, i) { const {s} = me; if (i === 0) flaps(me, .12); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) me.run((function* () { for (const [v, n] of [[g.flip ? 1 : -1, 5], [0, 4], [g.flip ? -1 : 1, 3], [0, 1]]) { s.draught[k] = v; yield n } })()) }
-// The whole of it. rounds: how many things he does before he takes his book again
+// The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  const {s} = me; me.wanted = called; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; yield* arrives(me); if (!called()) yield* shelves(me); let last = ""
-  for (let n = rounds || me.between(3, 6); n > 0 && !called(); n--) {
-    let what; do what = me.pick(["candle", "book", "front", "front", "flock", "you"]); while (what === last); last = what
-    if (s.shelf && what !== "book") { yield* fromBooks(me); yield* hops(me, null) } yield* DO[what](me, called); yield* waits(me.between(20, 70), called)
+  const {s} = me; me.wanted = called; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; const bats = me.flock.filter(o => o.r.on === "a" || o.r.on === "b").map(o => me.run(shuffles(me, o))); yield* arrives(me); if (!called()) yield* shelves(me)
+  for (let n = rounds || me.between(1, 2), i = 0; i < n && !called(); i++) {
+    const first = i || me.rand() < .7, does = [...(i ? ["book"] : []), first ? "front" : "behind", "candle", first ? "behind" : "front", ...(i < n - 1 || i ? [] : ["book"])]
+    for (const what of does) { if (called()) break; yield* DO[what](me, called); yield* waits(me.between(10, 30), called) }
   }
-  if (!called()) { yield* fetches(me); yield 6 } yield* back(me, {quick: called()}); if (!called()) { yield P(20); yield* E.opens(me); yield* E.resumes(me) }
+  if (!called()) { yield* fetches(me); yield 6 } for (const a of bats) me.stopIt(a); for (const o of me.flock) o.aside = 0; yield* back(me, {quick: called()}); if (!called()) { yield P(20); yield* E.opens(me); yield* E.resumes(me) }
 }
-export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 2}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* back(l, {quick: true}); yield 40 })(), "show")}
+export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 1}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* back(l, {quick: true}); yield 40 })(), "show")}

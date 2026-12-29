@@ -24,7 +24,7 @@ export class Life extends Play {
   // What the picture needs to know about this moment
   get state() {
     const s = this.s; s.time = this.time; s.bats = this.flock.filter(b => b.mode !== "given").map(b => {
-      const r = b.r; if (b.mode === "hang") return {...r, x: CX + r.x, y: r.y + (b.drop || 0), sway: b.sway + b.push, nod: b.nod, wake: b.wake, breath: b.breath, turn: b.turn, ear: b.ear, shiver: b.shiver, yawn: b.yawn, loose: b.loose, back: true}
+      const r = b.r; if (b.mode === "hang") return {...r, x: CX + r.x + (b.aside || 0), y: r.y + (b.drop || 0), sway: b.sway + b.push, nod: b.nod, wake: b.wake, breath: b.breath, turn: b.turn, ear: b.ear, shiver: b.shiver, yawn: b.yawn, loose: b.loose, back: true}
       return {...b, x: CX + b.x, y: GY + b.y, sits: b.mode === "sit" || undefined, nick: r.nick || 0} }).filter(b => !b.away); return s
   }
   step() {
@@ -114,7 +114,7 @@ export class Life extends Play {
   // It falls the length of its body, head first, faster every moment, then the wings catch it
   *drop(b) {
     const r = b.r, on = r.on, h = r.deep || 4; b.loose = true; b.wake = 1; b.push = 0; if (on) this.run(this.springs(on)); for (const d of [1, 3, 7, 13]) { b.drop = d; yield 1 }
-    Object.assign(b, {mode: "fly", loose: false, drop: 0, x: r.x, y: r.y + h + 34 - GY, fold: 1, near: 0, big: .68, lift: -2.6, phase: 1.6, down: true, tilt: 0, look: 0, back: false, grip: false, wide: false, mouth: 0, blink: 0, ear: 0}); yield 1; b.y += 11; b.big = .8; b.lift = -1.4; yield 1
+    Object.assign(b, {mode: "fly", loose: false, drop: 0, x: r.x + (b.aside || 0), aside: 0, y: r.y + h + 34 - GY, fold: 1, near: 0, big: .68, lift: -2.6, phase: 1.6, down: true, tilt: 0, look: 0, back: false, grip: false, wide: false, mouth: 0, blink: 0, ear: 0}); yield 1; b.y += 11; b.big = .8; b.lift = -1.4; yield 1
     b.y += 9; b.big = .92; b.lift = 0; b.down = false; b.tilt = r.x > 40 ? -98 : 98; b.fold = .75; yield 1; b.y += 6; b.tilt *= .5; b.fold = .25; yield 1; b.y += 3; b.tilt *= .4; b.fold = 0; b.phase = 1.2; yield 2
   }
   *springs(on) { const s = this.s; s.spring += on.toUpperCase(); yield 3; s.spring = s.spring.replace(on.toUpperCase(), ""); yield 2 }
