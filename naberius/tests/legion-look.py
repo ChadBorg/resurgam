@@ -1,5 +1,5 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
-import contextlib, ctypes, fcntl, http.client, io, itertools, json, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
+import contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
 os.environ["PATH"] = f"{here}/apart:{os.environ['PATH']}"          # never the real services of whoever runs this
 sys.dont_write_bytecode = True
@@ -275,6 +275,7 @@ def pretend(plan):
     legion.state_of = lambda line, fresh=True: {"errands": plan.get("errands", [])}
     world.line = types.SimpleNamespace(deliver=lambda item, patience: plan.update(errands=[]) or {"words": f"You said {item['words']}, I go on."})
     T.CALM, T.RATE = plan.get("calm", T.CALM), plan.get("rate", T.RATE)          # rate: how many moments of the cave go in a second
+    T.HERE = plan.get("drawing", T.HERE)         # another folder for his drawing
     for name, gone in (("gone", True), ("back", False)):        # the mother box goes away in the middle, and comes back
         if name in plan: threading.Timer(plan[name], lambda gone=gone: plan.update(away=gone)).start()
     sys.modules["legion"] = legion
@@ -1004,7 +1005,7 @@ def many():
 
 def states():
     for state, words in (("off", "off or out of reach"), ("asleep", "It may be asleep"), ("closed", "closed to looking"), ("old", "older Legion")):
-        t = Tube({"state": {"thor": state}}, ["thor"], 100, 30); want(state + " is said in words", t.see(words)); t.send("c"); t.pump(.1); want("and copying from there does no harm", t.see("nothing to copy here")); t.send("esc"); want("on the first page, too", t.see({"off": "off or asleep", "asleep": "asleep", "closed": "closed to looking", "old": "needs an update"}[state])); t.send("q"); t.end(); t.close()
+        t = Tube({"state": {"thor": state}}, ["thor"], 100, 30); want(state + " is said in words", t.see(words)); t.send("c"); t.pump(.1); want("and copying from there does no harm", t.see("nothing to copy here")); t.send("esc"); want("on the first page, too", t.see({"off": "off or asleep", "asleep": "asleep", "closed": "closed to looking", "old": "older Legion"}[state])); t.send("q"); t.end(); t.close()
     t = Tube({"away": 1}, [], 80, 24); want("no Legion on this PC", t.see("Legion isn't running on this PC.")); t.send("1"); t.pump(.3); want("and still no hanging", t.p.poll(), None); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"state": {"thor": "none"}}, [], 80, 24); want("a device that isn't linked", t.see("not linked yet")); t.send("3"); want("and how to change that", t.see("isn't linked yet. Open Legion in the Start menu")); t.send("q"); t.end(); t.close()
     t = Tube({"nap": 3}, ["thor"], 100, 30); want("gone so briefly that the list never knew", t.see("It may be asleep") and "3 Thor ●" in t.text()); want("and it still opens by itself", t.see("Movies", seconds=22)); t.send("q"); t.end(); t.close()
@@ -1144,6 +1145,15 @@ def fluid():
         want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd), (0, [])); t.send("q"); t.end(); t.close()
 
 
+def other_versions():
+    """In the middle of an update the drawing can be an older or a newer one, or half a one: then the first page is the plain one."""
+    whole = open(os.path.join(os.path.dirname(path), "cave.bin"), "rb").read(); raw = lzma.decompress(whole[8:]); n = 4 + struct.unpack(">I", raw[:4])[0]; about = json.loads(raw[4:n]); about["films"][-1][0] = "another"
+    head = json.dumps(about).encode(); less = b"LEGCAVE2" + lzma.compress(struct.pack(">I", len(head)) + head + raw[n:], preset=0)
+    for why, data in (("the old one", b"LEGCAVE1" + zlib.compress(b"\0\0\0\2{}")), ("a newer one", b"LEGCAVE3" + whole[8:]), ("half of it", whole[:len(whole) // 2]), ("nothing", b""), ("no file", None), ("a piece is missing", less)):
+        at = tempfile.mkdtemp(dir=top); data is None or open(at + "/cave.bin", "wb").write(data)
+        t = Tube({"drawing": at}, w=120, h=32, can=True); want(why + ": the plain page", t.see("answers in 14 ms", "what went from here to there")); t.pump(.6); want(why + ": and it works", (t.p.poll(), t.send("enter") or t.see("SD card"), t.odd), (None, True, [])); t.send("q"); want(why + ": clean", t.end(), (0, True)); t.close()
+
+
 def tale():
     """What he does, with a clock of our own: what is copied never waits for him, and he never runs ahead of it."""
     cave = T.Cave()
@@ -1241,7 +1251,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, tale, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, other_versions, tale, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

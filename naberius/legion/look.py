@@ -1863,6 +1863,8 @@ class Cave:
             steps, flags = many[at:at + 2 * n:2], many[at + 1:at + 2 * n:2]
             at += 2 * n
             self.films[name] = Film(like, family, long_, round_, len(self.runs) - 1 - n, [t - 1 for t in itertools.accumulate(steps)], [bool(f & 1) for f in flags], [f >> 1 for f in flags])
+        if {"read", "call", "away", "letter", "done", "wake", *(f"{n}{i}" for n, many in (("shut", 4), ("nod", 4), ("burn", LEVELS), ("broke", len(Tale.STUBS))) for i in range(many))} - set(self.films):
+            raise ValueError("pieces are missing")          # one of another version, in the middle of an update: then without him
         self.chain, self.waste = ("", -1, b"", b""), bytearray(self.w * self.h)
 
     def step(self, m, now, before):
@@ -3609,7 +3611,8 @@ class App(Work):
             gives = any(split(j["from"])[0] == head and j["state"] == "going" for j in self.jobs.values())
             fire = (FIRE[head] if gives else WARM) if good else None
             real = self.seal(head, rows, good) if self.cell and big_ == 16 and lines_of(head) else None
-            m = None if real else wax((time.monotonic() if self.lively() else 0) + n * 1.7, (100 if (d or {}).get("battery") is None else d["battery"]) / 100, fire) if big_ == 16 else mark(head, big_, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto)
+            own = time.monotonic() * (.83 + .13 * n) + n * 1.7          # each flame has its own clock, so no two go in step
+            m = None if real else wax(own if state == "on" else 0, (100 if (d or {}).get("battery") is None else d["battery"]) / 100, fire) if big_ == 16 else mark(head, big_, ink, BLOOD if good else mix(BLACK, BLOOD, .4), upto=upto)
             wide_ = real.w if real else len(m[0])
             if n < 2:                           # a line engraved between them, and the echo runs along it
                 a, b = x + (third + wide_) // 2 + (9 if third - wide_ >= 14 else 2), x + third + (third - wide_) // 2 - 2
@@ -3626,7 +3629,7 @@ class App(Work):
             else:                               # in blocks a candle each: it burns while the device is on, and in its own fire while something leaves it
                 s.dots(x + (third - wide_) // 2, y, m)
                 if big_ > 40:
-                    s.dots(x + (third + wide_) // 2 + (-6 if third - wide_ < 14 else 2), under - 6, candle(time.monotonic() + n * 1.7, fire, gives), (0, top, w, room))
+                    s.dots(x + (third + wide_) // 2 + (-6 if third - wide_ < 14 else 2), under - 6, candle(own * 1.07, fire, gives), (0, top, w, room))
             label = f" {n + 1}  {CALLED[head]} "
             self.middle(under, label, BONE if good or on else DUST, BOLD | PICK if on else 0, x, third, WINE if on else None)
             if on:
