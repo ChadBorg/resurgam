@@ -78,6 +78,12 @@ def line_proves_both():
     t = threading.Thread(target=lambda: met.append(no2(S.welcome, a, id_, key, 1))); t.start()
     b.sendall(f"LEGION SIGHT 1 {id_} {'a' * 32}\n".encode()); mac = S.one_line(b).split()[1]; b.sendall(mac.encode() + b"\n"); t.join(3)
     want("the window's own proof sent back", met, ["Broken"])
+    # a letter now and then doesn't keep the window busy: the time counts for the whole greeting
+    for side in (S.welcome, S.greet):
+        a, b = socket.socketpair(); met = []; begun = time.monotonic(); t = threading.Thread(target=lambda: met.append(no2(side, a, id_, key, 1))); t.start()
+        while t.is_alive() and time.monotonic() - begun < 4:
+            b.sendall(b"L"); t.join(.3)
+        want(f"a slow stranger ({side.__name__})", (len(met), time.monotonic() - begun < 1.6), (1, True)); a.close(); b.close()
 
 
 def no2(what, *args):

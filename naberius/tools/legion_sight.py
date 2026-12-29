@@ -52,12 +52,16 @@ def proof(key, side, id_, a, b):
     return hmac.new(key, f"{side}\n1\n{id_}\n{a}\n{b}".encode(), hashlib.sha256).hexdigest()
 
 
-def one_line(sock, most=300):
-    """A line of text, and not a byte behind it."""
+def one_line(sock, most=300, until=None):
+    """A line of text, and not a byte behind it. until: when all of it has to be there, however slowly it comes."""
     got = b""
     while not got.endswith(b"\n"):
         if len(got) >= most:
             raise Broken("too long")
+        if until is not None:
+            if (left := until - time.monotonic()) <= 0:
+                raise Broken("too slow")
+            sock.settimeout(left)
         c = sock.recv(1)
         if not c:
             raise Broken("hung up")
@@ -67,9 +71,9 @@ def one_line(sock, most=300):
 
 def greet(sock, id_, key, patience=5):
     """The seen one's side: proves itself to the one that looks, and checks that one first."""
-    sock.settimeout(patience); a = secrets.token_hex(16)
+    sock.settimeout(patience); until, a = time.monotonic() + patience, secrets.token_hex(16)
     sock.sendall(f"LEGION SIGHT 1 {id_} {a}\n".encode())
-    b, _, mac = one_line(sock).partition(" ")
+    b, _, mac = one_line(sock, until=until).partition(" "); sock.settimeout(patience)
     if not re.fullmatch(r"[0-9a-f]{32}", b) or not hmac.compare_digest(mac.encode(), proof(key, "viewer", id_, a, b).encode()):
         raise Broken("a stranger")
     sock.sendall(f"{proof(key, 'seen', id_, a, b)}\n".encode())
@@ -77,13 +81,14 @@ def greet(sock, id_, key, patience=5):
 
 def welcome(sock, id_, key, patience=5):
     """The side of the one that looks."""
-    sock.settimeout(patience); b = secrets.token_hex(16)
-    m = re.fullmatch(r"LEGION SIGHT 1 ([0-9a-f]{32}) ([0-9a-f]{32})", one_line(sock))
+    sock.settimeout(patience); until, b = time.monotonic() + patience, secrets.token_hex(16)
+    m = re.fullmatch(r"LEGION SIGHT 1 ([0-9a-f]{32}) ([0-9a-f]{32})", one_line(sock, until=until))
     if not m or m[1] != id_:
         raise Broken("a stranger")
     sock.sendall(f"{b} {proof(key, 'viewer', id_, m[2], b)}\n".encode())
-    if not hmac.compare_digest(one_line(sock).encode(), proof(key, "seen", id_, m[2], b).encode()):
+    if not hmac.compare_digest(one_line(sock, until=until).encode(), proof(key, "seen", id_, m[2], b).encode()):
         raise Broken("a stranger")
+    sock.settimeout(patience)
 
 
 def record(kind, data=b"", flags=0, when=0):
@@ -293,7 +298,7 @@ class Sights:
             return self.allow(who, post, body)
         if len(part) == 1 and not post:
             return {"devices": [{"head": h, "name": {"box": "Mother Box", "go": "Legion Go", "thor": "Thor"}[h], "state": s, "words": w, **({"shows": self.shows_it(h)} if who == "app" else {})} for h in ("box", "go", "thor") if (h == "box" or self.box.linked(h)) and h != head for s, w, _ in [self.state(h)]],
-                    "sights": [self.view(s) for i, s in self.all.items() if s["state"] != "over" and i == s["id"]]}
+                    "sights": [self.view(s) for i, s in list(self.all.items()) if s["state"] != "over" and i == s["id"]]}
         if len(part) == 1:
             return self.ask(who, head, body, address)
         if post and part[1:] == ["pair"]:
