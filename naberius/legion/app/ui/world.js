@@ -23,7 +23,7 @@ void main(){ vec2 q = vec2(uv.x, 1. - uv.y) * size; vec4 A = texture(g0, uv), B 
   for (int i = 0; i < count; i++) { vec3 L = vec3(lamp[i].xy - q, lamp[i].z - z); float d2 = dot(L, L), r = lamp[i].w, k = 1. / (1. + d2 / (r * r)); k *= k; if (k < .0022) continue; L *= inversesqrt(d2); float nl = dot(N, L), dif = max(0., (nl + .18) / 1.18), sh = 1.;
     if (i < casts) sh = shade[i];
     vec3 H = normalize(L + vec3(0, 0, 1)); float sp = pow(max(0., dot(N, H)), rough) * (gloss * gloss * gloss * 2.8 + .012) * step(0., nl);
-    lit += glow[i] * k * (c * (dif * sh + fuzz * .5 * max(0., nl + .4) * sh + thru * (.35 + .65 * max(0., -nl * .7 + .3))) + shine * sp * sh * .5); }
+    sp = min(sp, 1.6); lit += glow[i] * k * (c * (dif * sh + fuzz * .5 * max(0., nl + .4) * sh + thru * (.35 + .65 * max(0., -nl * .7 + .3))) + shine * sp * sh * .5); }
   float rim = pow(1. - N.z, 2.6) * smoothstep(-.1, .8, dot(N.xy, from)); lit += back * rim * (.03 + c * 2.6 + .05 * gloss); lit += c * own * 2.6;
   if (veil > 0.) { float f = n1(vec2(q.x * .006 - time * .03, q.y * .014)) * .6 + .4 * n1(vec2(q.x * .015 + time * .02, q.y * .03 + 7.)); lit = mix(lit, haze * (.55 + .9 * f), veil * mist); }
   o = vec4(lit, 1); }`

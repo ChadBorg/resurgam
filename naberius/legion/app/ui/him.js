@@ -34,14 +34,14 @@ const face = (x, y, P, s) => { const {yaw, pitch, tip} = P, M = 40, ca = Math.co
 export function midHead(w, x, y, s, o, z = 0, breath = 0) {
   const at = face(x, y, o, s); w.put("mid.mane", lay(x, y - 6 * s, o.tip * .4, s * .86 * (1 + .014 * breath), s * .92, {yaw: o.yaw * .4}), {z})
   for (const d of [-1, 1]) { const e = d < 0 ? o.ear : o.ear2; w.put(d < 0 ? "mid.ear" : "mid.ear2", at(d * (38 + 8 * Math.max(0, e)), -164 + 12 * Math.max(0, e), 6, d * (.13 + e * .7), -d * 1.22, 1.22 * (1 - .18 * Math.max(0, e)), 5), {z: z + 4}) }
-  w.put("mid.mouth", at(0, 0, 96, 0, 1, 1, 24), {z: z + 20}); w.put("mid.jaw", at(0, o.jaw * 24, 84, 0, 1, 1 + o.jaw * .1, 62), {z: z + 22}); w.put("mid.skull", at(0, 0, 40), {z: z + 24})
+  if (o.jaw > .03) w.put("mid.mouth", at(0, 0, 96, 0, 1, Math.min(1, .8 + o.jaw), 24), {z: z + 20}); w.put("mid.jaw", at(0, 3 + o.jaw * 26, 84, 0, 1, 1 + o.jaw * .1, 62), {z: z + 22}); w.put("mid.skull", at(0, 0, 40), {z: z + 24})
   for (const d of [-1, 1]) { w.put("mid.eye", at(d * 36 + o.look * 2.4, -138, 58, -d * .349, d, 1, 12), {z: z + 60}); if (o.lid > .02) w.put("mid.lid", at(d * 36, -138 - 9 * (1 - o.lid), 60, -d * .349, d, o.lid, 14), {z: z + 62}) }
 }
 // The outer ones: old is the one on our right. The neck runs from the collar to the back of the skull.
 export function sideHead(w, base, x, y, s, o, old = false, z = 0) {
   const d = old ? -1 : 1, n = old ? "old" : "left", tip = o.tip * d, ca = Math.cos(tip), sa = Math.sin(tip), p = (px, py, a = 0, sx = 1, sy = 1, yaw = 0) => lay(x + (px * d * ca - py * sa) * s, y + (px * d * sa + py * ca) * s, tip + a * d, sx * s * d, sy * s, {yaw: (o.yaw * d + yaw), pitch: o.pitch, mid: 20})
   w.put("side.neck", limb({x: x + 2 * d * s, y: y + 4 * s, z: z - 6, f: s}, {...base, f: s}, 130, 1, d), {z}); const e = o.ear
-  w.put(n + ".ear", p(6 + 10 * e, -44 + 6 * e, .5 + e * .7, -.95, .98), {z: z + 2}); w.put(n + ".jaw", p(-46, 24, -o.jaw * .5), {z: z + 6}); w.put(n + ".skull", p(0, 0), {z: z + 12}); w.put(n + ".ear", p(-20 + 12 * e, -46 + 6 * e, .1 + e * .8, 1.05, 1.05), {z: z + 30})
+  w.put(n + ".ear", p(6 + 10 * e, -44 + 6 * e, .5 + e * .7, -.95, .98), {z: z + 2}); w.put(n + ".ear", p(-22 + 12 * e, -42 + 6 * e, .02 + e * .8, 1.05, 1.1), {z: z + 8}); w.put(n + ".jaw", p(-46, 24, -o.jaw * .5), {z: z + 6}); w.put(n + ".skull", p(0, 0), {z: z + 12})
   w.put(n + ".eye", p(-66 + o.look * 2, -30, -.18), {z: z + 44}); if (o.lid > .02) w.put("mid.lid", p(-66, -30 - 6.6 * (1 - o.lid), -.18, -.8, .86 * o.lid), {z: z + 46})
 }
 // A hand at its wrist. a: which way it points, 0 is down. side -1: his arm on our left. show: 0 all, 1 only the back of it, 2 only the fingers

@@ -16,7 +16,7 @@ export const round = (d, r) => { const t = Math.min(1, d / r); return r * Math.s
 
 export class Art {
   // w and h in dots of the screen, 0,0 lies at ox,oy. Everything is worked out twice as fine and made smaller at the end.
-  constructor(w, h, ox, oy, S = 2) { Object.assign(this, {w, h, ox, oy, S, W: w * S, H: h * S}); const n = this.W * this.H, f = () => new Float32Array(n); this.z = f(); this.a = f(); this.c = [f(), f(), f()]; this.g = f(); this.t = f(); this.e = f() }
+  constructor(w, h, ox, oy, S = 2) { Object.assign(this, {w, h, ox, oy, S, W: Math.round(w * S), H: Math.round(h * S)}); const n = this.W * this.H, f = () => new Float32Array(n); this.z = f(); this.a = f(); this.c = [f(), f(), f()]; this.g = f(); this.t = f(); this.e = f() }
   X(i) { return (i + .5) / this.S - this.ox } Y(j) { return (j + .5) / this.S - this.oy }
   at(x, y) { const i = Math.floor((x + this.ox) * this.S), j = Math.floor((y + this.oy) * this.S); return i < 0 || j < 0 || i >= this.W || j >= this.H ? -1 : j * this.W + i }
   // Which dots lie inside a shape and how far from its edge.
@@ -42,7 +42,7 @@ export class Art {
     return this
   }
   // One hair. It follows flow(x, y) => [dx, dy], is thickest near its root and ends in nothing.
-  hair(x, y, flow, {len = 12, w = 1.1, lift = 1.2, root, tip, g = .3, stiff = .8, bend = 0, a = 1, drop = 1.5, t: thru = 0, ds = 1.5}) {
+  hair(x, y, flow, {len = 12, w = 1.1, lift = 1.2, root, tip, g = .3, stiff = .8, bend = 0, a = 1, drop = 1.5, t: thru = 0, ds = .6}) {
     const S = this.S, n = Math.max(3, Math.round(len / ds)), c = Math.cos(bend), s = Math.sin(bend), dir = (x, y) => { const [fx, fy] = flow(x, y), l = Math.hypot(fx, fy) || 1; return [(fx * c - fy * s) / l, (fx * s + fy * c) / l] }; let [dx, dy] = dir(x, y); const i0 = this.at(x, y); let base = i0 >= 0 && this.zero[i0] > -1e8 ? this.zero[i0] : null, was = base, fall = drop; if (base == null) return
     for (let i = 0; i <= n; i++) {
       const t = i / n, r = w * (t < .15 ? .6 + t * 2.7 : Math.pow(1 - (t - .15) / .85, .7)) * S, here = this.at(x, y); if (here < 0) return; const z0 = this.zero[here]; if (z0 > -1e8) { if (i) fall = clamp(mix(fall, (was - z0) / ds, .5), drop * .4, 2.6); was = z0; base = mix(base, z0, .6) } else { base -= fall * ds; fall *= .97 }
@@ -61,12 +61,13 @@ export class Art {
   // Darker where little light gets in: hollows, folds, the ground between hairs.
   hollow(list = [[2, .5], [8, .35], [24, .25]]) { for (const [r, k] of list) { const b = blur(this.z, this.a, this.W, this.H, Math.max(1, Math.round(r * this.S))); for (let n = 0; n < b.length; n++) if (this.a[n] > .02) { const d = (b[n] - this.z[n]) / (r * .4 + .6), v = d > 0 ? 1 - k * (1 - Math.exp(-d * 1.8)) : 1 + Math.min(.25, -d * .2) * k; for (let q = 0; q < 3; q++) this.c[q][n] *= v } } return this }
   // The finished part. col: colour and edge. map: side x, side y, gloss, special (under 128 light goes through it, over that it glows by itself). high: the height, coarse, for turning it.
-  done({steep = 1, grid = 8} = {}) {
-    const {w, h, W, H, S, z, a} = this, col = new Uint8Array(w * h * 4), map = new Uint8Array(w * h * 4), Z = (i, j, o) => { i = clamp(i, 0, W - 1); j = clamp(j, 0, H - 1); const n = j * W + i; return a[n] > .05 ? z[n] : o }
+  done({steep = 1, grid} = {}) {
+    grid ||= 8; const {w, h, W, H, S, z, a} = this, col = new Uint8Array(w * h * 4), map = new Uint8Array(w * h * 4), Z = (i, j, o) => { i = clamp(i, 0, W - 1); j = clamp(j, 0, H - 1); const n = j * W + i; return a[n] > .05 ? z[n] : o }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let A = 0, R = 0, G = 0, B = 0, nx = 0, ny = 0, nz = 0, g = 0, t = 0, e = 0
-      for (let j = y * S; j < y * S + S; j++) for (let i = x * S; i < x * S + S; i++) { const n = j * W + i, k = a[n]; if (k <= .004) continue; const o = z[n], gx = (Z(i + 1, j, o) - Z(i - 1, j, o)) * S / 2 * steep, gy = (Z(i, j + 1, o) - Z(i, j - 1, o)) * S / 2 * steep, l = 1 / Math.sqrt(gx * gx + gy * gy + 1); A += k; R += this.c[0][n] * k; G += this.c[1][n] * k; B += this.c[2][n] * k; nx -= gx * l * k; ny -= gy * l * k; nz += l * k; g += this.g[n] * k; t += this.t[n] * k; e += this.e[n] * k }
-      if (A <= 0) continue; const q = (y * w + x) * 4, l = 1 / (Math.hypot(nx, ny, nz) || 1), u = v => Math.round(255 * Math.pow(clamp(v / A), 1 / 2.2)); col[q] = u(R); col[q + 1] = u(G); col[q + 2] = u(B); col[q + 3] = Math.round(255 * clamp(A / S / S)); map[q] = Math.round(127.5 + 127.5 * nx * l); map[q + 1] = Math.round(127.5 + 127.5 * ny * l); map[q + 2] = Math.round(255 * clamp(g / A)); e /= A; t /= A; map[q + 3] = e > .02 ? 128 + Math.round(127 * clamp(e)) : Math.round(127 * clamp(t)) }
-    const gw = Math.ceil(w / grid) + 1, gh = Math.ceil(h / grid) + 1, high = []; for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let v = 0, k = 0; for (let q = -grid; q <= grid; q += 2) for (let p = -grid; p <= grid; p += 2) { const n = this.at(i * grid - this.ox + p, j * grid - this.oy + q); if (n >= 0 && a[n] > .3) { v += z[n]; k++ } } high.push(k ? Math.round(v / k) : null) }
+      const j1 = Math.min(H, Math.ceil(y * S + S)), i1 = Math.min(W, Math.ceil(x * S + S)); let N = 0
+      for (let j = Math.floor(y * S); j < j1; j++) for (let i = Math.floor(x * S); i < i1; i++) { const n = j * W + i, k = a[n]; N++; if (k <= .004) continue; const o = z[n], gx = (Z(i + 1, j, o) - Z(i - 1, j, o)) * S / 2 * steep, gy = (Z(i, j + 1, o) - Z(i, j - 1, o)) * S / 2 * steep, l = 1 / Math.sqrt(gx * gx + gy * gy + 1); A += k; R += this.c[0][n] * k; G += this.c[1][n] * k; B += this.c[2][n] * k; nx -= gx * l * k; ny -= gy * l * k; nz += l * k; g += this.g[n] * k; t += this.t[n] * k; e += this.e[n] * k }
+      if (A <= 0) continue; const q = (y * w + x) * 4, l = 1 / (Math.hypot(nx, ny, nz) || 1), u = v => Math.round(255 * Math.pow(clamp(v / A), 1 / 2.2)); col[q] = u(R); col[q + 1] = u(G); col[q + 2] = u(B); col[q + 3] = Math.round(255 * clamp(A / N)); map[q] = Math.round(127.5 + 127.5 * nx * l); map[q + 1] = Math.round(127.5 + 127.5 * ny * l); map[q + 2] = Math.round(255 * clamp(g / A * Math.pow(Math.hypot(nx, ny, nz) / A, 6))); e /= A; t /= A; map[q + 3] = e > .02 ? 128 + Math.round(127 * clamp(e)) : Math.round(127 * clamp(t)) }
+    const gw = Math.ceil(w / grid) + 1, gh = Math.ceil(h / grid) + 1, high = []; for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let v = 0, k = 0; const G = Math.min(grid, 12); for (let q = -G; q <= G; q += 2) for (let p = -G; p <= G; p += 2) { const n = this.at(i * grid - this.ox + p, j * grid - this.oy + q); if (n >= 0 && a[n] > .3) { v += z[n]; k++ } } high.push(k ? Math.round(v / k) : null) }
     return {w, h, ox: this.ox, oy: this.oy, col, map, grid, gw, gh, high}
   }
 }
