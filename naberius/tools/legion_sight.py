@@ -764,6 +764,8 @@ def window(at, address, word):
 
 def command(L, at, me, words):
     """legion sight <go|thor|box|stop|on|off>"""
+    if words.strip() == "sign":
+        return only_sign(L, me)
     if L.by_claude(at):
         print("Only the owner can look at a screen, not Claude."); return 1
     what = words.strip().lower()
@@ -785,6 +787,33 @@ def command(L, at, me, words):
     if me.head == "thor":
         print("Open the Legion app on this Thor for that. Here is no window for it."); return 1
     return on_pc(L, at, me, see) if me.head == "box" else on_go(L, at, me, see)
+
+
+def only_sign(L, me):
+    """For nab-box: the PC knows that the Go sees its screen, and shows its sign for that long. This opens nothing and shows nothing, so everybody may.
+    It ends when its input closes. Does the PC end the look, it prints why and ends with 4. Everything else is no reason to stop a game."""
+    gone, id_ = threading.Event(), None
+    threading.Thread(target=lambda: (sys.stdin.buffer.read(), gone.set()), daemon=True).start()
+    while not gone.is_set():
+        try:
+            if not id_:
+                id_ = secrets.token_hex(16); me.ask("POST", "/sight", {"id": id_, "see": "box"})
+            r = me.ask("POST", f"/sight/{id_}", {"state": "on"})
+            if r["state"] == "over":
+                id_ = None
+                if r["why"] in ("stopped", "taken", "unlinked"):
+                    print(r["words"], flush=True); return 4
+        except L.No as n:
+            id_ = None
+            if n.what == "closed":
+                print(n.words, flush=True); return 4
+        except L.Away:
+            pass
+        gone.wait(10 if id_ else 5)
+    if id_:
+        with contextlib.suppress(L.No, L.Away):
+            me.ask("POST", f"/sight/{id_}", {"state": "over"})
+    return 0
 
 
 def on_pc(L, at, me, see):

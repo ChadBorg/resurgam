@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-box")      # held by the one that waits for the PC or shows it
 WAIT = int(os.environ.get("NABERIUS_BOX_WAIT", "100"))      # seconds for the PC to wake up
 TAILSCALE = os.environ.get("NABERIUS_TAILSCALE", "tailscale")
+SILENT = 9              # so many seconds without a word from Moonlight while something is open on the PC: it asks something
 LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # about 7 GB an hour; at home your own settings count
 PLAIN = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "0": 0, '"': 34, "\\": 92}
 
@@ -240,24 +241,24 @@ class Curtain:
 WRONG = ((r"Failed to find application", "The mother box doesn't offer {app} any more."), (r"Host returned error: (?P<why>.*?)(?: \(Error \d+\))?$", "The mother box couldn't start {app}: {why}."), (r"has not been paired", "The mother box doesn't know this Go any more. Open Moonlight and connect them again."), (r"Connection terminated", "The line to the mother box broke off."))
 
 
-def busy(at, port):
-    """Whether something is open on the PC already, or None if it doesn't say. It tells everybody who asks at Moonlight's door."""
+def busy(at, port, state):
+    """Notes whether something is open on the PC already. It tells everybody who asks at Moonlight's door."""
     try:
         with urllib.request.urlopen(f"http://{at}:{port}/serverinfo?uniqueid=0123456789ABCDEF", timeout=3) as r:
-            m = re.search(rb"<currentgame>(\d+)</currentgame>", r.read(20000))
-            return int(m[1]) > 0 if m else None
+            if m := re.search(rb"<currentgame>(\d+)</currentgame>", r.read(20000)):
+                state["patience"] = SILENT if int(m[1]) else 40
     except (OSError, ValueError):
-        return None
+        pass
 
 
-def stream(what, app, curtain, port):
+def stream(what, app, curtain, port, shown):
     """One time Moonlight, without its pages: they are drawn nowhere, only the picture gets a window. So its questions and complaints are
     read here. How it ended: a number, words, "broken", or "ask" when it wants to know something that only its own pages can ask:
     whether what is open on the PC may be closed. It says nothing about that, so the PC is asked."""
-    patience = {None: 20, True: 9, False: 40}[busy(what[0], port)]
     p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
     signal.signal(signal.SIGTERM, lambda *_: p.terminate())
-    state, begun = {"asked": False, "there": False, "wrong": ""}, time.monotonic()
+    state, begun = {"asked": False, "there": False, "wrong": "", "patience": 20}, time.monotonic()
+    threading.Thread(target=busy, args=(what[0], port, state), daemon=True).start()
 
     def listen():
         for line in p.stdout:
@@ -278,7 +279,9 @@ def stream(what, app, curtain, port):
             end = "broken" if state["there"] else state["wrong"]
         elif not state["there"] and curtain.left():
             end = 0
-        elif not state["there"] and (waited > patience and not state["asked"] or waited > 40):
+        elif shown and shown.poll() == 4:
+            end = shown.stdout.read().strip() or "The mother box closed its screen."
+        elif not state["there"] and (waited > state["patience"] and not state["asked"] or waited > 40):
             end = "ask"
     if end is None:
         t.join(1)
@@ -292,10 +295,10 @@ def stream(what, app, curtain, port):
 
 
 def sign():
-    """Legion shows a small sign on the PC for as long as somebody sees its screen. Nothing waits for that."""
+    """Legion shows a small sign on the PC for as long as somebody sees its screen, and hears when the PC ends it (4). Nothing waits for that."""
     at = f"{HERE}/legion.py"
     try:
-        return subprocess.Popen([sys.executable, "-I", at, "sight", "sign"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if os.path.exists(at) else None
+        return subprocess.Popen([sys.executable, "-I", at, "sight", "sign"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) if os.path.exists(at) else None
     except OSError:
         return None
 
@@ -311,6 +314,7 @@ def show(app="Desktop"):
     curtain, shown = Curtain("The way to the mother box opens."), None
     try:
         for again in range(3):
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
             begun = time.monotonic(); end, told = begun + WAIT, 0
             try:
                 told = int(time.time() - os.stat(LOCK + "-told").st_mtime < 20)
@@ -331,10 +335,14 @@ def show(app="Desktop"):
                 if not curtain.wait(3):
                     return 0
             begun, what = time.monotonic(), [box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT]
-            shown = shown or sign(); code = stream(what, app, curtain, box["port"])
+            shown = shown or sign(); code = stream(what, app, curtain, box["port"], shown)
             if code == "ask":           # its own pages, as it always was: something else is still open there, and only the owner may close that
                 curtain.close(); p = subprocess.Popen(["flatpak", "run", "--command=moonlight", APP, "stream", *what])
-                signal.signal(signal.SIGTERM, lambda *_: p.terminate()); code = p.wait()
+                signal.signal(signal.SIGTERM, lambda *_: p.terminate())
+                while (code := p.poll()) is None:
+                    time.sleep(.2)
+                    if shown and shown.poll() == 4:
+                        p.terminate()
             if code != "broken" or again == 2:
                 break
             curtain = Curtain("The line broke. Trying once more.")

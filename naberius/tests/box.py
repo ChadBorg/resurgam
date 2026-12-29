@@ -35,10 +35,10 @@ for name, does in {"gdbus": f'[ -e {T}/alone ] && exit 1; echo "${{@: -1}}" >> {
                    "flatpak": f'case "$1" in info) [ ! -e {T}/gone ] ;; *) echo "$*" >> {T}/did; [ ! -e {T}/gone ] ;; esac'}.items():
     with open(f"{T}/{name}", "w") as f: f.write("#!/bin/bash\n" + does + "\n")
     os.chmod(f"{T}/{name}", 0o755)
-env = {**{k: v for k, v in os.environ.items() if not k.startswith("GAMESCOPE")}, "PATH": T + ":/usr/bin:/bin", "HOME": T, "XDG_RUNTIME_DIR": T + "/run", "NABERIUS_MOONLIGHT": T + "/conf", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_BOX_WAIT": "30", "NABERIUS_RUN": "/nowhere"}
-start = lambda *a: subprocess.Popen([sys.executable, "-I", "-c", """import importlib.machinery, importlib.util, sys
+env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GAMESCOPE", "XDG_", "DISPLAY", "WAYLAND"))}, "PATH": T + ":/usr/bin:/bin", "HOME": T, "XDG_RUNTIME_DIR": T + "/run", "NABERIUS_MOONLIGHT": T + "/conf", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_BOX_WAIT": "30", "NABERIUS_RUN": "/nowhere"}
+start = lambda *a, path=path, **more: subprocess.Popen([sys.executable, "-I", "-c", """import importlib.machinery, importlib.util, sys
 l = importlib.machinery.SourceFileLoader("box", sys.argv[1]); box = importlib.util.module_from_spec(importlib.util.spec_from_loader("box", l)); l.exec_module(box)
-box.home = lambda b: True; sys.argv = sys.argv[1:]; sys.exit(box.main())""", path, *a], env=env, stdout=subprocess.PIPE, text=True)
+box.home = lambda b: True; box.SILENT = 1; sys.argv = sys.argv[1:]; sys.exit(box.main())""", path, *a], env={**env, **more}, stdout=subprocess.PIPE, text=True)
 def ask(*a): p = start(*a); return p.communicate(timeout=20)[0].strip()
 def told(name):
     try:
@@ -64,6 +64,58 @@ for tells, right in (("17179869184", ("", "steam steam://rungameid/17179869184")
     subprocess.run([T + "/go/nab-box", "go"], env={**env, "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}, timeout=20); time.sleep(.3); want("Game Mode without an entry: " + tells, (told("said"), told("did")), right)
 told("said"); open(T + "/gone", "w").close(); ask(); want("Moonlight is gone, and he says so", "isn't installed" in told("said"), True)
 open(T + "/alone", "w").close(); ask(); want("without Naberius it is a plain message", told("said").startswith("note: Moonlight isn't"), True)
+
+# Our curtain in front, Moonlight's pages nowhere: what it writes is read, and becomes plain words. The curtain, Legion and Moonlight are pretend ones.
+for name in ("gone", "alone", "runs"):
+    if os.path.exists(f"{T}/{name}"): os.remove(f"{T}/{name}")
+with open(T + "/go/legion-glass", "w") as f: f.write(f"""#!/usr/bin/python3 -I
+import json, os, select, sys, time
+log = lambda w: open("{T}/curtain", "a").write(w + "\\n")
+while True:
+    if select.select([0], [], [], .05)[0]:
+        line = b""
+        while not line.endswith(b"\\n"):
+            c = os.read(0, 1)
+            if not c: log("closed"); sys.exit(0)
+            line += c
+        for k, v in json.loads(line).items(): log(k + ": " + v)
+        if b'"over"' in line: sys.exit(0)
+    if os.path.exists("{T}/escape"): os.remove("{T}/escape"); log("left"); sys.exit(3)
+""")
+with open(T + "/go/legion.py", "w") as f: f.write(f"""import os, select, sys
+open("{T}/sign", "a").write(" ".join(sys.argv[1:]) + "\\n")
+while not select.select([0], [], [], .05)[0]:
+    if os.path.exists("{T}/shut"): os.remove("{T}/shut"); print("Your PC closed its screen."); sys.exit(4)
+open("{T}/sign", "a").write("over\\n")
+""")
+with open(T + "/flatpak", "w") as f: f.write(f"""#!/bin/bash
+[ "$1" = info ] && exit 0
+n=$(cat {T}/times 2>/dev/null || echo 0); echo $((n + 1)) > {T}/times; echo "${{QT_QPA_PLATFORM:-seen}}" >> {T}/did; . {T}/moon
+""")
+os.chmod(T + "/go/legion-glass", 0o755)
+ready = 'echo "00:00:01 - SDL Info (0): Launch response: x"; echo "00:00:02 - SDL Info (0): Received first video packet"'
+def way(moon, during=lambda: None, *a):
+    for n in ("did", "said", "curtain", "sign", "times"): told(n)
+    with open(T + "/moon", "w") as f: f.write(moon + "\n")
+    p = start(*a, path=T + "/go/nab-box", DISPLAY=":none"); during(); code = p.wait(20); time.sleep(.2); return code, told("did").split(), told("curtain").split("\n")[1:], told("said")
+opens = "curtain: The way to the mother box opens."
+want("the picture comes, the curtain goes, leaving ends it", way(ready + "; sleep 1; exit 0"), (0, ["offscreen"], ["closed"], ""))
+want("the PC knows for that long", told("sign").split("\n"), ["sight sign", "over"])
+want("a game that isn't there any more", way('echo "00:00:10 - Qt Critical: Failed to find application Some Game"; sleep 20', lambda: None, "play", "Some Game"), (1, ["offscreen"], ["over: The mother box doesn't offer Some Game any more."], ""))
+want("the PC says no", way('echo "00:00:03 - Qt Critical: Host returned error: Out of luck (Error 503)"; sleep 20'), (1, ["offscreen"], ["over: The mother box couldn't start its desktop: Out of luck."], ""))
+want("it doesn't know this Go any more", way('echo "00:00:03 - Qt Critical: Computer X has not been paired. Please"; sleep 20')[2], ["over: The mother box doesn't know this Go any more. Open Moonlight and connect them again."])
+want("the line breaks once", way(f'if [ $n = 0 ]; then {ready}; sleep .6; echo "00:00:09 - Qt Critical: Connection terminated"; sleep 20; else {ready}; sleep .6; fi'), (0, ["offscreen"] * 2, ["closed", "curtain: The line broke. Trying once more.", "closed"], ""))
+want("it breaks every time", way(ready + '; sleep .6; echo "00:00:09 - Qt Critical: Connection terminated"; sleep 20'), (1, ["offscreen"] * 3, ["closed", "curtain: The line broke. Trying once more."] * 2 + ["closed"], "The line to the mother box broke off."))
+want("left while it opens", way("sleep 20", lambda: (time.sleep(1), open(T + "/escape", "w").close())), (0, ["offscreen"], ["left"], ""))
+want("the PC closes its screen in the middle", way(ready + "; sleep 20", lambda: (time.sleep(1.5), open(T + "/shut", "w").close())), (1, ["offscreen"], ["closed"], "Your PC closed its screen."))
+# Something is open there already. Moonlight asks on its own page then, so that page has to be seen
+import http.server, threading
+class Door(http.server.BaseHTTPRequestHandler):
+    def do_GET(self): self.send_response(200); self.end_headers(); self.wfile.write(b"<root><currentgame>7</currentgame></root>")
+    def log_message(self, *a): pass
+shut.close(); door = http.server.ThreadingHTTPServer(("127.0.0.1", port), Door); threading.Thread(target=door.serve_forever, daemon=True).start()
+want("something else is open there", way("[ $QT_QPA_PLATFORM ] && sleep 20; exit 0"), (0, ["offscreen", "seen"], ["closed"], ""))
+door.shutdown()
 
 # What Naberius makes of it, with a pretend helper that says how things are
 os.makedirs(T + "/his/bin"); os.makedirs(T + "/his/tools"); shutil.copy(sys.argv[1], T + "/his/bin/naberius")
