@@ -213,6 +213,16 @@ function slides(s, [x, y]) {
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true})); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v); h.knuckle(p, q) }
   }, {up: true})
 }
+// Round the staff, held out to the side: its palm looks at us, the shaft lies in it, and the four fingers come round from behind, over the front and back towards the palm. The thumb closes the ring from above
+function grips(s, [x, y]) {
+  const h = hand(s, Math.round(x), Math.round(y), false)
+  solid(s, 1, () => {
+    h.plane([[-3, -4.6], [2, -8], [8, -9.4], [16, -8], [19.6, -4], [20, 4], [18, 11], [11, 13], [4, 11], [-3, 5]], -1.4); h.plane([[-3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [-3, 4.6]]); h.plane([[-1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [0, 2.6]], 2)
+    const F = [[[20, -5.4], [15, -6.6], [9.4, -5.6], [4, -2.2]], [[21, .2], [15.6, -.8], [9.6, .2], [4, 3.4]], [[20.4, 5.8], [15, 5], [9.6, 5.8], [4.6, 9]], [[18, 10.8], [13.6, 10.2], [9, 10.8], [5, 13.6]]]
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true})); for (const [[u, v], [p, q]] of F) { h.knuckle(u - 1.6, v); h.knuckle(p, q) }
+    h.finger([[0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
+  }, {up: true})
+}
 // Under the fire: the same bowl, turned up. k: 0 closed round a letter, 1 open and waiting for it
 function cups(s, [x, y], k) {
   const h = hand(s, Math.round(x), Math.round(y), false), o = ([a, b], i) => [a + (a - 6) * .1 * i * k, b + .5 * i * k], F = [[[0, -6], [-.6, -13], [0, -19], [1.6, -25]], [[6, -5], [6.8, -13], [7.8, -20], [8, -26.6]], [[12, -6], [14.2, -13], [15.4, -19.6], [14, -26]], [[17.6, -8], [21, -14], [22.4, -19], [20, -25]]]
@@ -254,6 +264,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "hang") lies(s, [wrist[0], wrist[1] + 1], tap, 0)
   if (what === "rests") rests(s, wrist, loose)
   if (what === "perch") perches(s, wrist)
+  if (what === "staff") grips(s, wrist)
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
   if (what === "slide") slides(s, wrist)
