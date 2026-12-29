@@ -70,9 +70,14 @@ abstract class Screen extends Activity {
         droid.result(request, result == RESULT_OK ? data : null);
     }
 
-    @Override public void onRequestPermissionsResult(int request, String[] what, int[] how) {
-        super.onRequestPermissionsResult(request, what, how);
-        droid.answered(request);
+    @Override protected void onResume() {
+        super.onResume();
+        droid.question();
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        droid.answered(request, results);
     }
 
     /** The display it is on: "default" means this window's own here. */

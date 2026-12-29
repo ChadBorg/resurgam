@@ -192,7 +192,7 @@ final class Shell implements Carrier.Home {
 
     private double volume() {
         String v = phone.kept("volume");
-        return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.5;
+        return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.7;
     }
 
     private synchronized void tellState() {
@@ -858,6 +858,14 @@ final class Shell implements Carrier.Home {
         }
         if (!refs.isEmpty()) phone.hold(refs);
         return made;
+    }
+
+    /** Something the owner should read now. False: there is no page that could show it. */
+    boolean words(String words, boolean bad) {
+        Stage.Side s = stage.main();
+        if (s.page == null || !s.ready || !s.seen) return false;
+        s.page.send(event("words", Text.object("words", words, "bad", bad), 0));
+        return true;
     }
 
     // ---------------------------------------------------------------- "Share" in another app

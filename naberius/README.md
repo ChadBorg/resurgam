@@ -123,3 +123,8 @@ An honest word: a Claude that may run any command on a device works with your ow
 - `tools/legion_sight.py` introduces the one who looks to the one who is seen. `sight/eye.cpp` shows the Go's screen, `sight/glass.cpp` is the Go's window onto another one, `legion/sight.html` the PC's. `tests/legion-sight.py` checks them with pretend screens, `tests/legion-sight.sh` the PC's window in a real browser.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
+
+## What comes from others
+
+- The app's fonts, Chakra Petch and Jacquard 24: SIL Open Font License 1.1, the texts lie beside them in `legion/app/ui/fonts/`.
+- The sounds of his cave are made by our own code. Some of them grow out of three recordings on Wikimedia Commons, all public domain: "Dry grass burning in open fireplace.ogg", "Looking up a word in the dictionary.ogg" and "Pausoak harrizko korridore batean.wav". Which sound comes from which: `legion/app/ui/sound/SOURCES.md`.

@@ -1155,18 +1155,18 @@ def fluid():
         while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
         slow.append(time.monotonic() - began); t.pump(.03)
     want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
-    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 12", 9 <= (pictures(t) - n) / 3 <= 17)
+    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 24, as the rest", 17 <= (pictures(t) - n) / 3 <= 27)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
-    for tall in (True, False, "windows"):       # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
-        t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall, env={"WT_SESSION": "1"} if tall == "windows" else None); t.see("answers in"); n, end = -1, time.monotonic() + 25
+    for tall, h in (True, 36), (True, 34), (False, 32), ("windows", 34):       # at 34 and 32 a bit is left at the bottom that is too low for a point: point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
+        t = Tube({"calm": 1, "rate": 240}, w=130, h=h, can=True, tall=tall, env={"WT_SESSION": "1"} if tall == "windows" else None); t.see("answers in"); n, end = -1, time.monotonic() + 25
         while n != len(t.raw) and time.monotonic() < end: n = len(t.raw); t.pump(1.5)
-        cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, 33, (10, 20), 77), 33, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
+        cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, h - 3, (10, 20), 77), h - 3, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
         for (x, y), cell in t.pics.items():
-            if x < p.w and 1 <= y < 34:
+            if x < p.w and 1 <= y < h - 2:
                 for j, line in enumerate(cell):
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
-                        if Y < y0 + p.high and X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]]; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
+                        if X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]] if Y < y0 + p.high else 0x0F0D12; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
         want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) < 6e6) == bool(tall)); t.send("q"); t.end(); t.close()
 
 

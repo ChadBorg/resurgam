@@ -961,6 +961,7 @@ public class Robo {
         Thread.sleep(300);
         idle(0);
         want("nonsense does nothing", heard(p).stream().noneMatch(m -> m.optString("on").equals("shared")));
+        want("that nothing of it can be read stands on the page", heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optBoolean("bad") && m.optJSONObject("with").optString("words").equals("Legion can't read what was shared.")));
         want("and the page is still the same", shadowOf(web(main.get().sheet)).getLastLoadedUrl(), "https://legion.local/");
         main.pause().stop().destroy();
         idle(0);
@@ -1184,6 +1185,58 @@ public class Robo {
         main.get().sheet.onFilterTouchEventForSecurity(touch(android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED));
         main.get().sheet.onFilterTouchEventForSecurity(touch(0));
         want("and the next free touch", !ask(p, "give", "id", "x", "to", "box:").optString("problem").equals("covered"));
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** Nothing is carried any more, and the service that was asked for came and went: for the next test all is as before. */
+    private void rested() {
+        droid.carry(0, "", -1);
+        Robolectric.buildService(Carry.class).create().startCommand(0, 1).destroy();
+        while (shadowOf(app).getNextStartedService() != null);
+    }
+
+    /** As Android hands over what became of its question. Nothing in it: it went away by itself. */
+    private static void answer(android.app.Activity a, int request, Intent what) {
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(android.app.Activity.class, a, "dispatchRequestPermissionsResult", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, request), org.robolectric.util.ReflectionHelpers.ClassParameter.from(Intent.class, what));
+    }
+
+    /** Whether Legion may show notifications: it's asked after the first copy, however short, and it only counts when somebody has answered. */
+    @Test public void question() throws Exception {
+        droid.carry(1, "tiny.txt", -1);
+        droid.carry(0, "", -1);                         // over before there is a page
+        idle(0);
+        want("not asked without a page", droid.kept("notify"), "");
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        ShadowActivity s = shadowOf(main.get());
+        ShadowActivity.PermissionsRequest first = s.getLastRequestedPermission();
+        want("asked as soon as there is one", first != null && first.requestedPermissions[0].equals("android.permission.POST_NOTIFICATIONS"));
+        answer(main.get(), first.requestCode, null);
+        want("taken away unseen: it doesn't count as asked", droid.kept("notify"), "");
+        main.pause().resume();
+        ShadowActivity.PermissionsRequest second = s.getLastRequestedPermission();
+        want("asked again the next time the page is there", second != first);
+        main.pause().resume();
+        want("never twice at the same time", s.getLastRequestedPermission() == second);
+        answer(main.get(), second.requestCode, new Intent().putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_NAMES", second.requestedPermissions).putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS", new int[] {android.content.pm.PackageManager.PERMISSION_DENIED}));
+        droid.carry(1, "more.txt", -1);
+        idle(0);
+        main.pause().resume();
+        want("no is no", s.getLastRequestedPermission() == second && droid.kept("notify").equals("answered"));
+        rested();
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** The first version wrote "asked" before anybody had seen the question. */
+    @Test public void questionOfTheFirstVersion() throws Exception {
+        droid.keep("notify", "asked");
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        droid.carry(1, "tiny.txt", -1);
+        idle(0);
+        want("asked once more", shadowOf(main.get()).getLastRequestedPermission() != null);
+        rested();
         main.pause().stop().destroy();
         idle(0);
     }

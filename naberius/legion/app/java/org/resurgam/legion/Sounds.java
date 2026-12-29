@@ -38,7 +38,7 @@ final class Sounds {
     private final List<Voice> voices = new ArrayList<>();
     private int held;
     private boolean on = true, seen, aside;
-    private double volume = 0.5, master;
+    private double volume = 0.7, master;
 
     Sounds(Files.Shelf shelf) {
         this.shelf = shelf;
@@ -171,7 +171,7 @@ final class Sounds {
     /** From the settings. Loops stay in mind while it is off. */
     synchronized void set(boolean on, double volume) {
         this.on = on;
-        this.volume = within(volume, 0, 1, 0.5);
+        this.volume = within(volume, 0, 1, 0.7);
     }
 
     /** Nobody looks: silent at once. Loops go on when they are back, the rest is over. */

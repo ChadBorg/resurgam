@@ -79,7 +79,7 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
      can: {speak: true, wake: true, notify: true, tilt: true, hold: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true, hold: false},     // see "Settings"
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.7, drives: true, hold: false},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -127,6 +127,7 @@ In the gallery, the browser, a file app: Share, "Send with Legion". The app open
     Shell.onShared = s => {...}     // {id, files: [{name, size, kind, at}], size, more}      more: so many beyond the first 100 were left out
     Shell.give(id, to)              // {ok, copies, words}. to: a folder or "box:", "go:". From then on they are copies like all others
     Shell.refuse(id)                // {ok}. They don't want to
+    Shell.onWords = w => {...}      // {words, bad}: something to be read now, whatever page is open. Only the page with the work on it gets it, e.g. when nothing of what was shared can be read
 
 **Nothing goes anywhere before the owner has pressed something for it on the page**: any app could send that. Show what it is and ask where to; the usual places (`box:`, `go:`) are one press. For pictures `Shell.small(file.at)` and `Shell.picture(file.at)` work, for nothing else. An offer lives as long as the app does, the last five are kept. Words shared (a link, a note) come as a small text file.
 When the app isn't linked it comes all the same: say that first.
@@ -290,7 +291,7 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
-    Shell.set({sound: true, volume: 0.5})       // one switch, one volume (0 to 1, felt evenly). On and quiet at the beginning
+    Shell.set({sound: true, volume: 0.7})       // one switch, one volume (0 to 1, felt evenly). On and at 7 of 10 at the beginning: as loud as the sample the owner liked
     Shell.set({drives: true})       // "My PC and my Go in other apps' file boxes". Off: also what was allowed before opens nothing
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 

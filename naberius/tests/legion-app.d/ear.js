@@ -1,0 +1,23 @@
+// Whether the cave can really be heard: the real page, the real shell and what the Thor would play, in heard.wav. At rest, during a send, switched off, and when nobody looks.
+"use strict";
+const fs = require("fs"), path = require("path");
+module.exports = async t => {
+    const {main, cave, want, until, wait, desk, shot} = t, on = (p, f, a) => p.evaluate(f, a), clock = () => on(main, () => Shell.clock());
+    await on(main, () => Shell.ready); await on(cave, () => Shell.ready); const began = (await desk("began")).clock;
+    // how loud it was between two moments of the shared clock: [left, right], in dB below the loudest there is. -120: nothing at all
+    const loud = async (from, to) => { await until(async () => await clock() > to + 700, 30); const b = fs.readFileSync(path.join(t.out, "heard.wav")), at = ms => 44 + 4 * Math.max(0, Math.round((ms - began) * 48)), s = [0, 0]; let n = 0; for (let i = at(from); i + 4 <= Math.min(b.length, at(to)); i += 4, n++) for (const k of [0, 1]) s[k] += b.readInt16LE(i + 2 * k) ** 2; return n < 48 ? [0, 0] : s.map(v => Math.round(Math.max(-120, 10 * Math.log10(v / n / 32768 ** 2 + 1e-12)))); };
+    const next = async ms => { const from = await clock(); await wait(ms); return loud(from, from + ms); }, both = (l, ok) => l.every(ok);
+    want("linked", (await desk("link")).ok); want("online", await until(() => on(main, () => Shell.state().online)));
+    want("it's on, at 7 of 10", await on(cave, () => Shell.state().set.sound === true && Shell.state().set.volume === .7));
+    const row = async name => main.evaluate(n => [...document.querySelectorAll("#mid *")].map(e => e.textContent).filter(x => x.startsWith(n) && x.length > n.length).sort((a, b) => a.length - b.length)[0], name);
+    await on(main, () => document.querySelector("[aria-label=Settings]").click()); want("in the settings: the switch", await until(async () => /on/.test(await row("Sound of the cave") || ""), 5), await row("Sound of the cave")); want("and how loud", /7 of 10/.test(await row("How loud") || ""), await row("How loud")); await wait(600); await shot(main, "settings");
+    await wait(12000); const rest = await next(5000); want(`at rest: two fires, one on each side (${rest} dB)`, both(rest, v => v > -52 && v < -20), rest);
+    const sent = await clock(); want("a copy", (await on(main, () => Shell.copy("go:/Downloads/big.bin", "box:/Documents"))).status === 200);
+    let most = [-120, -120]; for (let i = 0; i < 40; i++) { const l = await loud(sent + 500 * i, sent + 500 * i + 500); most = most.map((v, k) => Math.max(v, l[k])); } want(`during a send he is heard over the fires (${most} dB)`, most[0] > rest[0] + 5 && most[0] < -6, most);
+    await wait(8000); await on(main, () => Shell.set({sound: false})); await wait(500); const off = await next(1500); want("switched off: nothing", both(off, v => v < -100), off);
+    await on(main, () => Shell.set({sound: true})); await wait(1500); const again = await next(2500); want(`and on again (${again} dB)`, both(again, v => v > -55), again);
+    await on(main, () => Shell.set({volume: .2})); await wait(800); const low = await next(2500); want(`2 of 10 is much quieter (${low} dB)`, both(low, (v, k) => v < again[k] - 12), low); await on(main, () => Shell.set({volume: .7}));
+    for (const [side, size] of [["first", t.TOP], ["second", t.LOW]]) await desk("screen", {side, ...size, seen: false}); await wait(600); const gone = await next(1500); want("nobody looks: nothing", both(gone, v => v < -100), gone);
+    for (const [side, size] of [["first", t.TOP], ["second", t.LOW]]) await desk("screen", {side, ...size, seen: true}); await wait(1500); const back = await next(2500); want(`they're back (${back} dB)`, both(back, v => v > -55), back);
+    want("nothing went wrong on the way", !t.errors.length, t.errors);
+};

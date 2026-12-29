@@ -73,6 +73,14 @@ with zipfile.ZipFile(apk) as z, open(apk, "rb") as raw:
                 want("an address outside:", far in (b"https://legion.local", b"https://files.legion.local", b"http://www.w3.org"), f"{n}: {far.decode()}")
             want("the ways of the tests:", not re.search(rb"/desk/|localhost|127\.0\.0\.1", data), n)
     if not plain:
+        # the cave was mute once and nobody noticed: every recording that heard.js names is in here, and no other
+        ear = re.search(rb"const HOW = .*?const FILES", z.read("assets/ui/heard.js") if "assets/ui/heard.js" in names else b"", re.S)
+        plays = {w.decode() for w in re.findall(rb'"([a-z0-9-]+)"', ear[0])} if ear else set()
+        there = {n.removeprefix("assets/ui/sound/").removesuffix(".wav") for n in names if n.startswith("assets/ui/sound/")}
+        want("the cave can't be heard:", bool(plays) and bool(there), f"{len(plays)} recordings are named, {len(there)} are here")
+        want("recordings that are missing:", plays <= there, " ".join(sorted(plays - there)))
+        want("recordings that nobody plays:", there <= plays, " ".join(sorted(there - plays)))
+        want("nothing in a recording:", all(z.getinfo(f"assets/ui/sound/{n}.wav").file_size > 8000 for n in there & plays))
         page = z.read("assets/ui/index.html")
         want("the page loads the shell first", b"/shell.js" in page and not re.search(rb"<script(?![^>]*\bsrc=)[^>]*>|\son\w+=", page), "and has no script of its own inside")
 

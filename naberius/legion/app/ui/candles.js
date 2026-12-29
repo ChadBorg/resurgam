@@ -43,9 +43,4 @@ export function gust(age, dx, dy, seed) {
   let b = a - dark; const swing = [[-1, 4], [1, 3 + Math.round(2 * r)], [0, 3], [-1, r > .4 ? 3 : 0], [0, 2], [1, r > .7 ? 2 : 0]]; for (const [l, n] of swing) { if (b < n) return {lean: l * away, light: nearly && a - dark < 5 ? .5 : .8 + .08 * (b % 3), low: nearly && a - dark < 6}; b -= n }
   return null
 }
-const LAID = {1: [["....1.", "..22..", ".232..", "2432..", ".131.."], ["...1..", "...21.", "..232.", ".2432.", ".131.."], ["....1.", "...21.", ".232..", "2343..", ".131.."]], 2: [["......11", ".122321.", "134332..", ".131...."], [".......1", "..12231.", "1343321.", ".131...."], [".....11.", ".1223..1", "2433321.", ".131...."]]}
-export function blown(lean, i, own) {
-  const s = new Sheet(21, 11, 10, 10), m = own ? M.ember : M.flame, d = Math.sign(lean), rows = LAID[Math.abs(lean)][i % 3]
-  rows.forEach((r, j) => [...r].forEach((c, k) => { if (c !== ".") { const x = k - 2; s.put((d > 0 ? x : -x) + 10, 10 - rows.length + j, m, 0, 0, VALUE[c]) } })); return s
-}
 export function spark(i, own) { const s = new Sheet(9, 14, 4, 13), m = own ? M.ember : M.flame; s.put(4, 12, m, 0, 0, i % 3 ? 1.6 : .4); if (i % 2) s.put(4, 11, m, 0, 0, -1); for (let j = 2; j < 8; j++) if (grain(i, j) > .45) s.put(4 + Math.round(1.3 * Math.sin(j * .8 + i)), 11 - j, M.mist, 0, 0, j < 5 ? 0 : -1); return s }

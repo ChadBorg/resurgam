@@ -5,7 +5,7 @@
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
-[ "$1" != check ] || node /tests/together.mjs /app/ui
+[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui; }
 android=(/parts/android-all-13-*.jar)
 if [ "$1" = android ]; then
     # numbers 2 and 1 of the app, really built and signed, with keys that only this test knows. Number 2 also by somebody else, and as another app
@@ -26,7 +26,7 @@ data[i.header_offset + 200] ^= 1
 open(sys.argv[2], "wb").write(data)
 END
     tool/aapt2 link -o other.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code 2 --version-name 2 --replace-version --rename-manifest-package org.resurgam.other res.zip
-    python3 -I /app/pack.py other.apk dex.zip packed.apk && signed two-other ours
+    python3 -I /app/pack.py other.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE && signed two-other ours
     NUMBER=1 PLAIN=1 NEW='["The first one."]' DATE=2026-12-29 bash /app/inside.sh make
     signed one ours
     python3 -I /tests/public.py classes /parts/current-13*.txt
