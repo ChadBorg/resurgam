@@ -28,6 +28,7 @@ def run(js, wait=8):
             "kscreen-doctor": f'''echo "$*" >> {T}/calls
 [ -n "$KWIN" ] || {{ echo crashed >> {T}/calls; exit 134; }}
 case "$1" in -j) echo '{{"outputs":[{{"name":"eDP-1","enabled":true,"priority":1,"brightness":'"$(cat {T}/desk)"'}}]}}' ;; output.eDP-1.brightness.*) [ "$KWIN" = deaf ] || awk "BEGIN{{print ${{1##*.}}/100}}" > {T}/desk ;; esac''',
+            "wpctl": f"""case "$1" in set-mute) echo "$3" > {T}/mute ;; get-volume) echo "Volume: 0.50$(grep -qx 1 {T}/mute && echo ' [MUTED]')" ;; esac""",
             "df": "echo a; echo 1 2", "free": "echo Mem: 1 2", "ps": "echo"}
     for name, does in fake.items():
         with open(f"{T}/bin/{name}", "w") as f:
@@ -65,6 +66,10 @@ case "$1" in -j) echo '{{"outputs":[{{"name":"eDP-1","enabled":true,"priority":1
     for around, line in (({**game, "TV": "1", "HZ": "60"}, "Screen TV, 60 Hz"), (game, "Screen the Go's own, 144 Hz"), ({"KWIN": "well"}, "Screen eDP-1")):
         code, said, _, _, calls = nab("status", **around)
         want("the screen in his status", (line in said.split("\n"), "crashed" in calls), (True, False))
+    for what, muted in (("up", False), ("50", False), ("unmute", False), ("down", True), ("mute", True)):          # "louder" on a muted TV has to be heard, like on its remote
+        with open(f"{T}/mute", "w") as o:
+            o.write("1\n")
+        want("muted, then volume " + what, "MUTED" in nab("volume", what)[1], muted)
     # and what "set this up" goes by
     sys.dont_write_bytecode = True
     loader = importlib.machinery.SourceFileLoader("tune", f"{TOOLS}/nab-tune"); tune = importlib.util.module_from_spec(importlib.util.spec_from_loader("tune", loader)); loader.exec_module(tune)
