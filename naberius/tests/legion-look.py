@@ -359,7 +359,7 @@ class Tube:
         begin = [os.path.realpath(__file__), "--pretend", json.dumps(plan or {})] if real is None else [path]
         full.update({} if real is None else {"NABERIUS_LEGION": real, "NABERIUS_LEGION_ALONE": "1"})
         self.p = subprocess.Popen([sys.executable, "-B", *begin, *args], stdin=slave, stdout=slave, stderr=slave, env=full, start_new_session=True, cwd=top,
-                                  preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+                                  preexec_fn=lambda: (fcntl.ioctl(0, termios.TIOCSCTTY, 0), signal.signal(signal.SIGINT, signal.SIG_DFL)))    # a test begun in the background would hand down "no Ctrl+C"
         self.main, self.alt, self.modes, self.odd, self.raw, self.rest = self.blank(), self.blank(), set(), [], bytearray(), ""
         self.x = self.y = 0; self.style = (None, None, 0); self.title = ""; self.last = time.monotonic()
         import codecs
@@ -1044,7 +1044,7 @@ def commands():
     want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
     code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
-    t = Tube(args=["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
+    t = Tube({"size": 2e9}, ["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
 
 
 def throne():
@@ -1119,7 +1119,7 @@ def real():
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
         code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
-        g = Tube(args=["thor"], w=120, h=32, real=f"{at}/go/state"); want("real: on the Go: the window", g.see("big film.mkv")); g.click(" LEGION "); want("real: on the Go: he knows where he is", g.see("you are here") and re.search(r"1  Legion Go(?s:.{0,400})you are here(?s:.*)2  Mother Box", g.text()) is not None); want("real: on the Go: nothing odd", g.odd, []); g.send("q"); want("real: on the Go: clean", g.end(), (0, True)); g.close()
+        g = Tube(args=["thor"], w=120, h=32, real=f"{at}/go/state"); want("real: on the Go: the window", g.see("big film.mkv")); g.click(" LEGION "); want("real: on the Go: he knows where he is", any(re.search(r"1  Legion Go(?s:.{0,400})you are here(?s:.*)2  Mother Box", g.text()) or g.pump(.1) for _ in range(100))); want("real: on the Go: nothing odd", g.odd, []); g.send("q"); want("real: on the Go: clean", g.end(), (0, True)); g.close()
         do("off thor"); t.send("3"); t.pump(.2); t.send("r"); want("real: the Thor goes off", t.see("Your Thor", "R tries again", seconds=12)); do("on thor"); want("real: and comes back by itself", t.see("big film.mkv", seconds=25))
         do("shut go"); t.send("1"); t.pump(.3); t.send("r"); want("real: the Go is closed to looking", t.see("closed to looking", seconds=10))
         do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); want("real: and it's noticed by itself", t.see("3 Thor ●", seconds=30)); t.send("3"); want("real: and is there again", t.see("big film.mkv", seconds=30))
