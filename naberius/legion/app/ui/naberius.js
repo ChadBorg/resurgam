@@ -115,10 +115,10 @@ function hand(s, X, Y, over) {
   const T = p => p.map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X - x - 1 : X + x) + s.ox, Y + y + s.oy, m, 0, 0, l)
   return {plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (x, y) => { for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
     // way: knuckle, bends, the last one is where the claw begins, then its tip. Set row by row (or across: column by column), so that it keeps its thickness
-    finger(way, w, {across = false, claw = true, round = false} = {}) {
+    finger(way, w, {across = false, claw = true, round = false, line = null} = {}) {          // line: a lighter one down its left side, where a hand is small and dark on dark
       const A = across ? 0 : 1, C = 1 - A, n = way.length, a0 = way[0][A], a1 = way[claw ? n - 2 : n - 1][A], d = Math.sign(a1 - a0) || -1, dot = (a, c, m, l) => (across ? put(a, c, m, l) : put(c, a, m, l)), bends = way.slice(1, claw ? n - 2 : n - 1).map(p => Math.round(p[A]))
       const mid = a => { let i = 0; while (i < n - 2 && (a - way[i + 1][A]) * d > 0) i++; const p = way[i], q = way[i + 1], k = (a - p[A]) / (q[A] - p[A] || 1); return p[C] + (q[C] - p[C]) * k }, len = Math.abs(a1 - a0)
-      for (let e = 0; e <= len; e++) { const a = Math.round(a0 + d * e), left = len - e, thin = w > 5 && left < 5 ? 1 : 0, l = Math.round(mid(a) - w / 2) + (w > 5 && left < 2 ? 1 : 0), cut = claw ? (round && e < 1 ? 1 : 0) : left < 1 ? 1 : 0; for (let i = cut; i < w - thin - cut; i++) dot(a, l + i, M.pelt, i === 0 && e > 1 && !bends.includes(a) ? 2 : i === w - 1 ? -1.4 : 0) }
+      for (let e = 0; e <= len; e++) { const a = Math.round(a0 + d * e), left = len - e, thin = w > 5 && left < 5 ? 1 : 0, l = Math.round(mid(a) - w / 2) + (w > 5 && left < 2 ? 1 : 0), cut = claw ? (round && e < 1 ? 1 : 0) : left < 1 ? 1 : 0; for (let i = cut; i < w - thin - cut; i++) line && i === 0 && e > 0 ? dot(a, l + i, M.snout, bends.includes(a) ? line - 1 : line) : dot(a, l + i, M.pelt, i === 0 && e > 1 && !bends.includes(a) ? 2 : i === w - 1 ? -1.4 : 0) }
       if (!claw) return; const tip = way[n - 1], root = mid(a1), long = Math.abs(tip[A] - a1); for (let j = 1; j <= long; j++) { const c = [3, 3, 2, 2, 1, 1][Math.min(5, Math.floor((j - 1) * 6 / long))], l = Math.round(root + (tip[C] - root) * (j / long) ** 1.5 - c / 2); for (let i = 0; i < c; i++) dot(Math.round(a1 + d * j), l + i, M.claw, i === c - 1 && c > 1 ? -1 : j === 1 ? -.6 : 1) }
     }}
 }
@@ -167,7 +167,7 @@ function clamps(s, [x, y]) {
   solid(s, 1, () => {
     h.plane([[-4.6, 2], [4.6, 2], [7, 3.4], [11, 5], [13.6, 8], [13, 11], [8, 11.4], [3, 12], [-3, 12], [-9, 11.4], [-11, 8.4], [-11, 6.4], [-8, 4.4]]); h.plane([[-3.6, 2.6], [3, 2.6], [5, 4.6], [4, 6], [-.6, 6.4], [-6.6, 6.4], [-6.4, 5.2]], 2); h.plane([[7, 3.4], [11, 5], [13.6, 8], [13, 11], [10.8, 8], [7.6, 6]], -1.4)
     const F = [[[-7.6, 8.6], [-8.6, 13.4], [-8.2, 17.6], [-6.8, 23]], [[-1.4, 9], [-1.8, 15], [-1.4, 19.6], [-.2, 25.6]], [[4.6, 8.8], [5, 14.2], [5.2, 18.6], [6, 24.4]], [[10.4, 8], [11.6, 12], [11.6, 15.4], [11.4, 20.4]]]
-    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v - .6); h.knuckle(p, q) }
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {line: .1})); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v - .6); h.knuckle(p, q) }
   }, {floor: Math.round(y) + 8 + s.oy, open: 2, hard: [Math.round(x) - 6 + s.ox, Math.round(x) + 6 + s.ox, Math.round(y) + 4 + s.oy]})
 }
 // The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
