@@ -237,6 +237,14 @@ def pc_looks():
     want("it goes on", (words, bool(shape), count > 100), (["calling", "on"], True, True))
     want("quick through the PC", sorted(lag)[len(lag) // 2] < 15000, True)
     want("the same secret again", json.loads(Page(w, r["page"]).hear()[1])["state"], "over")
+    subprocess.run(["pkill", "-9", "-f", f"{here}/sight_rig.py eye"])
+    def on_page():
+        kind, data = p.hear(); p.say(S.record(S.PING, bytes(8)))
+        if kind == 1:
+            words.append(json.loads(data)["state"])
+        return words[-2:] == ["calling", "on"] and len(words) > 2
+    want("the line breaks: asked for again, the page stays", (until(on_page, 12), words), (True, ["calling", "on", "calling", "on"]))
+    want("the command still knows it under its first name", me.ask("GET", f"/sight/{id_}")["state"], "on")
     p.say(S.record(S.PICTURE, b"x"))        # a page that does what no page of ours does
     want("a wrong word ends it", until(lambda: me.ask("GET", f"/sight/{id_}")["state"] == "over"), True)
     want("no eye is left", until(lambda: not eyes()), True)

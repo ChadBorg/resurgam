@@ -420,8 +420,9 @@ class Sights:
             while (data := web.hear()) is not None:
                 if len(data) < HEAD.size or (size := len(data) - HEAD.size) != HEAD.unpack_from(data)[3]:
                     raise Broken("half a record")
-                if allowed(data[0], size, WANTED) and s["line"]:
-                    s["line"].sendall(data)
+                if allowed(data[0], size, WANTED) and (to := s["line"]):
+                    with contextlib.suppress(OSError):          # that line is just breaking. The page stays: again()
+                        to.sendall(data)
         except (OSError, struct.error):
             pass
         finally:
@@ -812,7 +813,7 @@ def on_pc(L, at, me, see):
             L.gone(path)
         if p:                                   # it closes itself. If it can't: a browser of its own, with nothing else in it
             with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                p.wait(12)
+                p.wait(12 if r["words"] else 3)
             if p.poll() is None:
                 p.terminate()
     return 0

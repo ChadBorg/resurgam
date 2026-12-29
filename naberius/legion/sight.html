@@ -127,7 +127,7 @@ let ended = 0;
 function leave(why) {
     if (over) return;
     over = true; on = open_ = false; words = why; small = why ? "Press any key" : ""; ended = now(); drop(); if (line) { tell(BYE); line.close(); } if (document.pointerLockElement) document.exitPointerLock();
-    again(); setTimeout(() => window.close(), why ? 8000 : 480);
+    again(); setTimeout(() => { window.close(); setTimeout(() => { words = "You can close this window now."; small = ""; again(); }, 900); }, why ? 8000 : 480);
 }
 
 // ------------------------------------------------------------------ hands
