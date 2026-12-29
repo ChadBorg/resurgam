@@ -7,8 +7,11 @@ import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [38, -67], "swing"], [[58, -55], [31, -71], "scratch"], [[58, -55], [30, -73], "scratch"]]
 const hand = (me, i) => { const [e, w, what, wide = 0] = UP[i]; set(me.s.armR, e, w, what, {wide}); me.raised = i }
-// Runs a piece until it's over or somebody calls. ends: how he gets out of it from wherever he is
-function* until(me, piece, called, ends) { for (;;) { if (called()) return yield* ends(); const r = piece.next(); if (r.done) return; for (let i = r.value || 1; i > 0; i--) { yield 1; if (called()) return yield* ends() } } }
+// Runs a piece until it's over or somebody calls. ends: how he gets out of it from wherever he is. For that half second the other two hold their breath with him: one thing after the other, nothing at once
+function* until(me, piece, called, ends) {
+  const out = function* () { me.hush("left"); me.stop("mid"); me.held = true; try { yield* ends() } finally { me.held = false; me.busy.left = false; me.run(me.dozing(), "left") } }
+  for (;;) { if (called()) return yield* out(); const r = piece.next(); if (r.done) return; for (let i = r.value || 1; i > 0; i--) { yield 1; if (called()) return yield* out() } }
+}
 const HEAD = {tip: 8, x: 3, y: -1, lid: 0, look: 0, ear: 0, jaw: 0}
 // 1. The itch. It itches behind the Nose's ear, and the hand goes up and scratches it. That wakes something under the coat that a marquis hasn't got: a hind leg
 export function* itch(me, {called = () => false} = {}) {
