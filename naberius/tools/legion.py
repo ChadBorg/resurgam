@@ -5508,6 +5508,11 @@ def do_leave(me):
     return 0
 
 
+def typed(me):
+    """How a command begins here."""
+    return "legion" if me.head == "box" or shutil.which("legion") else f'python3 -I "{os.path.abspath(__file__)}"'
+
+
 def do_look(at, me, on):
     """Opens or closes this device to the others. What it says holds here, whatever the PC thinks."""
     if by_claude(at):
@@ -5521,7 +5526,7 @@ def do_look(at, me, on):
         with contextlib.suppress(Away, No):
             me.ask("GET", "/heads", patience=2)
     here = cap(YOUR.get(me.head, "this device").replace("your", "this"))
-    word = "legion" if me.head == "box" or shutil.which("legion") else f'python3 -I "{os.path.abspath(__file__)}"'
+    word = typed(me)
     print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works. To open it again: {word} look on")
     return 0
 
@@ -5529,6 +5534,7 @@ def do_look(at, me, on):
 def do_hide(at, me, what, words):
     """Hides folders and files of this device from all the others, by name or by path. Anybody may hide something, a Claude too. Only the owner's own hand shows it again."""
     file, eyes, here = os.path.join(at, "settings.json"), me.eyes, YOUR[me.head].replace("your", "this")
+    word = typed(me)
     kept = read(file, {}).get("hide") or []
     kept = [str(o) for o in (kept if isinstance(kept, list) else [kept])]
     if what == "hidden":
@@ -5539,7 +5545,7 @@ def do_hide(at, me, what, words):
         print("That needs your own hand at the keys: type it in a terminal on this device."); return 1
     words = words.strip().strip("\"'").strip()
     if not words or not is_path(words) and not re.search(r"[^\s.]", words):
-        print(f"Which one? legion look {what} \"Tax papers\", or only one of them, by its path: legion look {what} ~/Documents/Taxes"); return 1
+        print(f"Which one? {word} look {what} \"Tax papers\", or only one of them, by its path: {word} look {what} ~/Documents/Taxes"); return 1
     if m := re.match(r"(?i)(go|thor|pc|box):", words):          # as the window writes it
         head = {"pc": "box"}.get(m[1].lower(), m[1].lower())
         if head != me.head:
@@ -5556,7 +5562,7 @@ def do_hide(at, me, what, words):
     alike = lambda o: bool(meant(o) & meant(words))
     if what == "hide":
         if is_path(words) and any(steps(eyes.home)[:len(w)] == w for w in meant(words)):
-            print(f"That would hide everything on {here}. To close it as a whole: legion look off"); return 1
+            print(f"That would hide everything on {here}. To close it as a whole: {word} look off"); return 1
         if not any(map(alike, kept)):
             keep(file, {**read(file, {}), "hide": [*kept, words]})
         if not is_path(words):
@@ -5570,10 +5576,10 @@ def do_hide(at, me, what, words):
     if len(out) > 1 and not any(map(alike, out)):
         print("\n".join(["Which of them?", *(f"  {shows(o)}" for o in out)])); return 1
     if not out:
-        print(f"You haven't hidden \"{shows(words)}\" on {here}." + (" Legion hides that by itself, always." if secret(os.path.basename(words), True) else " This shows what you have hidden: legion look hidden")); return 1
+        print(f"You haven't hidden \"{shows(words)}\" on {here}." + (" Legion hides that by itself, always." if secret(os.path.basename(words), True) else f" This shows what you have hidden: {word} look hidden")); return 1
     settings = read(file, {}); left = [o for o in kept if o not in out]; settings.pop("hide", None)
     keep(file, {**settings, "hide": left} if left else settings)
-    print(f"{shows(out[0])} can be seen from your other devices again." if not is_path(out[0]) or not eyes.hidden(os.path.join(eyes.home, os.path.expanduser(out[0]))) else f"{shows(out[0])} is off the list, but something else you have hidden still covers it: legion look hidden"); return 0
+    print(f"{shows(out[0])} can be seen from your other devices again." if not is_path(out[0]) or not eyes.hidden(os.path.join(eyes.home, os.path.expanduser(out[0]))) else f"{shows(out[0])} is off the list, but something else you have hidden still covers it: {word} look hidden"); return 0
 
 
 def do_update(at, me, words):

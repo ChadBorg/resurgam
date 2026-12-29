@@ -64,7 +64,7 @@ Once Go, PC and Thor are linked, Naberius is on one of them at a time. Open the 
 
 ### Looking into each other
 
-Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden.
+Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden. To hide something of your own as well, type `legion look hide "Tax papers"` in a terminal on that device, or give a path; only you can show it again, with `legion look unhide "Tax papers"`.
 
 - **On the Go,** open Dolphin on the desktop: Mother Box and Thor stand on the left. Drag files in and out as usual. A film plays from over there without being copied first.
 - **On the PC,** type `legion` in any terminal, or take number 8 of "Legion" in the Start menu. Two sides, keys and mouse. `legion copy "go:/Downloads/x.zip" .` works too, and `legion help` shows the rest. If the PC was linked before this came, take number 3, Update, first. On the Go's desktop the same word opens the same window.
