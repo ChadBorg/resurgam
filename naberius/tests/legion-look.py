@@ -1172,16 +1172,17 @@ def fluid():
 
 def other_versions():
     """In the middle of an update the drawing can be an older or a newer one, or half a one: then the first page is the plain one."""
-    whole = open(os.path.join(os.path.dirname(path), "cave.bin"), "rb").read(); raw = lzma.decompress(whole[8:]); n = 4 + struct.unpack(">I", raw[:4])[0]; about = json.loads(raw[4:n]); about["films"][-1][0] = "another"
-    head = json.dumps(about).encode(); less = b"LEGCAVE2" + lzma.compress(struct.pack(">I", len(head)) + head + raw[n:], preset=0)
-    for why, data in (("the old one", b"LEGCAVE1" + zlib.compress(b"\0\0\0\2{}")), ("a newer one", b"LEGCAVE3" + whole[8:]), ("half of it", whole[:len(whole) // 2]), ("nothing", b""), ("no file", None), ("a piece is missing", less)):
+    whole = open(os.path.join(os.path.dirname(path), "cave.bin"), "rb").read(); cut = 12 + struct.unpack(">I", whole[8:12])[0]; raw = lzma.decompress(whole[12:cut]); n = 4 + struct.unpack(">I", raw[:4])[0]; about = json.loads(raw[4:n]); about["films"][-1][0] = "another"
+    head = json.dumps(about).encode(); less = lzma.compress(struct.pack(">I", len(head)) + head + raw[n:], preset=0); less = b"LEGCAVE3" + struct.pack(">I", len(less)) + less + whole[cut:]
+    for why, data in (("the old one", b"LEGCAVE1" + zlib.compress(b"\0\0\0\2{}")), ("the last one", b"LEGCAVE2" + whole[12:cut]), ("a newer one", b"LEGCAVE4" + whole[8:]), ("a part of it", whole[:cut // 2]), ("nothing", b""), ("no file", None), ("a piece is missing", less)):
         at = tempfile.mkdtemp(dir=top); data is None or open(at + "/cave.bin", "wb").write(data)
         t = Tube({"drawing": at}, w=120, h=32, can=True); want(why + ": the plain page", t.see("answers in 14 ms", "what went from here to there")); t.pump(.6); want(why + ": and it works", (t.p.poll(), t.send("enter") or t.see("SD card"), t.odd), (None, True, [])); t.send("q"); want(why + ": clean", t.end(), (0, True)); t.close()
+    at = tempfile.mkdtemp(dir=top); open(at + "/cave.bin", "wb").write(whole[:cut + (len(whole) - cut) // 2]); t = Tube({"drawing": at}, w=120, h=32, can=True); t.see("answers in"); t.pump(1.5); want("only his habits are broken: he still sits there", (len(t.pics) > 500, t.odd), (True, [])); t.send("q"); want("and it ends clean", t.end(), (0, True)); t.close()
 
 
 def tale():
     """What he does, with a clock of our own: what is copied never waits for him, and he never runs ahead of it."""
-    cave = T.Cave()
+    cave = T.Cave(); cave.more()
     def play(jobs, seconds, change=lambda t, jobs: None, begin="", sleepy=lambda: False):
         teller = T.Tale(cave, lambda: jobs, lambda j: j["part"], sleepy); teller.now(1000.); now, seen = 1000., []
         for step in range(int(seconds * 30)):
@@ -1191,18 +1192,18 @@ def tale():
             if not seen or seen[-1][0] != (name if base != "burn" else base): seen.append((name if base != "burn" else base, round(now - 1000, 1), fire))
         return seen, teller
     job = lambda **more: {"id": "a", "from": "go:/x", "to": "box:/", "state": "going", "size": 10, "part": 0., **more}
-    names = lambda seen: [re.sub(r"(shut|nod|broke)\d", r"\1", s[0]) for s in seen]
+    names = lambda seen: [re.sub(r"(shut|nod|broke)\d", r"\1", re.sub(r"read\.\d+", "shut", s[0])) for s in seen]
     def grow(long_, end="done"):
         def change(t, jobs):
             j = jobs["a"]
             if j["state"] == "going": j["part"] = min(1, t / long_) if end == "done" else min(.5, t / long_)
             if t >= long_: j["state"] = end
         return change
-    whole = ["shut", "call", "away", "letter", "burn", "done", "read"]
-    seen, _ = play({"a": job()}, 45, grow(2)); want("a small one: all of it, once", (names(seen), {s[2] for s in seen[3:6]}), (whole, {1}))
-    seen, _ = play({"a": job()}, 330, grow(300)); want("a long one: the letter burns all the time", (names(seen), 290 < seen[5][1] < 306), (whole, True))
-    seen, _ = play({"a": job()}, 60, grow(25, "failed")); want("it breaks off", names(seen), whole[:5] + ["broke", "read"])
-    seen, _ = play({"a": job()}, 60, grow(5, "stopped")); want("stopped before the letter is there", names(seen), whole[:4] + ["broke", "read"])
+    whole = ["shut", "lays", "call", "away", "letter", "burn", "done", "read"]
+    seen, _ = play({"a": job()}, 45, grow(2)); want("a small one: all of it, once", (names(seen), {s[2] for s in seen[4:7]}), (whole, {1}))
+    seen, _ = play({"a": job()}, 330, grow(300)); want("a long one: the letter burns all the time", (names(seen), 290 < seen[6][1] < 306), (whole, True))
+    seen, _ = play({"a": job()}, 60, grow(25, "failed")); want("it breaks off", names(seen), whole[:6] + ["broke", "read"])
+    seen, _ = play({"a": job()}, 60, grow(5, "stopped")); want("stopped before the letter is there", names(seen), whole[:5] + ["broke", "read"])
     seen, _ = play({"a": job(state="waiting")}, 20); want("its device is off: he goes on reading", names(seen), ["read"])
     seen, _ = play({"a": job(part=.6)}, 6); want("opened in the middle: he has been at it", names(seen), ["burn"])
     two = {"a": job(), "b": {**job(), "id": "b"}, "c": {**job(), "id": "c", "from": "thor:/y"}}
@@ -1211,6 +1212,40 @@ def tale():
     seen, _ = play(two, 80, all_); want("one letter for each device", (names(seen), [s[2] for s in seen if s[0] == "done"]), (whole[:-1] + whole, [1, 2]))
     seen, _ = play({}, 30, sleepy=lambda: True); want("nobody there: he sleeps", names(seen), ["nod"])
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
+
+
+def habits():
+    """What he does when nobody asks for anything: as often as in the app. And whatever is sent calls him away from it at once."""
+    cave, pace = T.Cave(), T.Cave().pace; long_ = cave.films["read"].long / T.RATE; want("he falls asleep after as long as in the app", T.CALM, pace["SLEEP"])
+    def live(seconds, at=None, poke=None, fps=24, seed=1):          # what he did, and when it began. at: something is sent
+        random.seed(seed); jobs, now, seen = {}, 1000., []; teller = T.Tale(cave, lambda: jobs, lambda j: .5, lambda: False); teller.now(now)
+        for step in range(int(seconds * fps)):
+            now += 1 / fps
+            if at and now - 1000 > at: jobs["a"] = {"id": "a", "from": "go:/x", "to": "box:/", "state": "going", "size": 10}
+            if poke and now - 1000 > poke: teller.poke, poke = now, None
+            name, k, _ = teller.now(now); f = cave.films[name]; bad = not 0 <= k < len(f.ticks)
+            if bad: want("a moment that exists", (name, k), None)
+            if not seen or seen[-1][0] != name and not (name[:4] == "burn" == seen[-1][0][:4]): seen.append((name, now - 1000))
+        return seen
+    want("before the second half is there he only reads", [n for n, _ in live(600)], ["read"]); cave.more(); some = {n for n, f in cave.films.items() if f.ways and "." not in n}; mine = [n for n in some if not re.match("read|rises|tend|walks|lost", n)]
+    want("every way back is there", [w for n in some for w in cave.films[n].ways if w[1] and w[1] not in cave.films or w[2] not in cave.films], []); want("he has four of them", sorted(mine), ["eats", "itch", "page", "shoulder"])
+    for fps in 24, 9:
+        did = live(7200, fps=fps); own = [(n, t, did[i + 1][1]) for i, (n, t) in enumerate(did[:-1]) if n in mine or n == "rises"]; small = [n for n, _, _ in own if n in mine]
+        want(f"each has its turn, none twice in a row ({fps})", (set(small), any(a == b for a, b in zip(small, small[1:]))), (set(mine), False))
+        want(f"and in between he reads ({fps})", all(b[1] - a[2] > pace["APART"] - 1 for a, b in zip(own, own[1:])))
+        want(f"the first one comes soon ({fps})", [t for n, t, _ in own if n in mine][0] <= pace["SOON"][1] + (long_ if "rises" in some else 1)); gaps = [b - a for a, b in zip([t for n, t, _ in own if n in mine], [t for n, t, _ in own if n in mine][1:])]
+        want(f"not too often, not too seldom ({fps})", (min(gaps) >= pace["HABITS"][0], sum(gaps) / len(gaps) < pace["HABITS"][1] + 200), (True, True))
+        ups = [t for n, t, _ in own if n == "rises"]; want(f"now and then he gets up ({fps})", not ups or pace["FIRST"][0] <= ups[0] <= pace["FIRST"][1] + pace["APART"] + 2 * long_ and all(b - a >= pace["LATER"][0] for a, b in zip(ups, ups[1:])))
+        late, last = {}, 0
+        for seed in range(150):
+            at = random.Random(seed).uniform(20, 600); seen = live(at + 5, at=at, fps=fps, seed=seed); was = [n for n, t in seen if t <= at][-1]; then = [(n, t) for n, t in seen if t > at]
+            late.setdefault(was.split(".")[0].rstrip("0123456789"), []).append(then[0][1] - at); names = [n.split(".")[0] for n, _ in then]; want("he goes for the letter", "call" in names or "lays" in names, True)
+        slow = {n: round(max(v), 2) for n, v in late.items() if max(v) > (.75 if n in ("read", "rises") else .5) + 1 / fps}; want(f"called: he turns to it at once ({fps})", slow, {}); want("tried from his book and from his habits", {"read", *mine} <= set(late))
+    seen = [n for n, _ in live(40, poke=10)]; want("touched: he looks up, and has lost his place", [re.sub(r"\d", "", n) for n in seen], ["read", "lost", "read"])
+    for n in mine:                              # touched in the middle of something: he stops, looks up, and never shuts his book for it
+        for seed in range(12):
+            did = live(400, seed=seed); at = next((t for m, t in did if m == n), None)
+            if at: seen = [m for m, t in live(at + 40, poke=at + 2 + seed, seed=seed) if t > at + 2]; want(f"touched while he's at it: {n}", any(m.startswith("lost") for m in seen) and not any(m.startswith(("shut", "lays", "call")) for m in seen) or "eats" == n and seen[:1] == ["read"], True); break
 
 
 def screens_():
@@ -1319,7 +1354,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, habits, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:
