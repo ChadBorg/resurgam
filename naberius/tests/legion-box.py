@@ -171,6 +171,7 @@ never C:\\Program Files\\x\\a.dll
 never D:\\Program Files\\x\\a.dll
 never C:\\Windows\\x.txt
 never {ME}\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\x.bat
+never {ME}\\AppData\\Local\\Microsoft\\WindowsApps\\legion.cmd
 never {OWN}\\.claude\\settings.json
 never {OWN}\\.mcp.json
 never {OWN}\\x.txt:hidden

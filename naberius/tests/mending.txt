@@ -64,3 +64,5 @@ free  cat ~/.config/k*rc
 ask   cat ~/.local/state/naberius/legion/settings.json
 ask   cp ~/.local/share/user-places.xbel /tmp/x
 ask   ls /run/user/1000/kio-fuse-abcdef/webdav
+ask   kioclient ls legion:/thor
+ask   kioclient cat "legion:/box/Documents/a.txt"

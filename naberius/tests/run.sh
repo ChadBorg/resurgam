@@ -46,8 +46,10 @@ python3 -I tests/small.py || wrong "the small jobs"
 python3 -I tests/open.py || wrong "opening things"
 python3 -I tests/sharp.py || wrong "the sharper picture"
 python3 -I tests/freeze.py || wrong "holding the game still"
-for f in tools/legion.py tools/legion_brain.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
+for f in tools/legion.py tools/legion_brain.py legion/look.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
 python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
+python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
+python3 -I tests/legion-look.py || wrong "Legion: the window on the PC"
 python3 -I tests/legion-box.py || wrong "Legion: the brain on the PC and its guard"
 python3 -I tests/legion-go.py "${bat}" || wrong "Legion: what he shows and hands over"
 

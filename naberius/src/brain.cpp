@@ -154,7 +154,7 @@ bool Brain::harmless(const QString &tool, const QJsonObject &input, bool mending
     static const QRegularExpression web(R"(^nab web https?://[A-Za-z0-9.-]+(/[A-Za-z0-9@._/-]{0,60})?$)");
     if (web.match(cmd).hasMatch()) return true;
     // private places, and anything that writes, substitutes or hides another command
-    static const QRegularExpression secret(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|/gh/|secret|token|passw|credential|cookie|login|shadow|environ|\.env|\.var/app|history|key|naberius/legion|user-places|recently-used|kio-fuse|(^|[\s/])\.[^/\s]*[*?[])", QRegularExpression::CaseInsensitiveOption);          // naberius/legion and the rest: the way into the other devices
+    static const QRegularExpression secret(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|/gh/|secret|token|passw|credential|cookie|login|shadow|environ|\.env|\.var/app|history|key|naberius/legion|user-places|recently-used|kio-fuse|\blegion:|(^|[\s/])\.[^/\s]*[*?[])", QRegularExpression::CaseInsensitiveOption);          // naberius/legion and the rest: the way into the other devices
     if (secret.match(cmd).hasMatch()) return false;
     cmd.remove(QRegularExpression(R"(\s2>\s?/dev/null|\s2>&1)"));
     static const QRegularExpression risky(R"([`$><\\\n\r(){}&])");
@@ -228,7 +228,7 @@ static QString withoutOwnDeletes(const QString &cmd) {
 // While he mends something he has a free hand: look, edit, run and test. These
 // few still ask, because they can't be taken back or they leave this computer.
 bool Brain::weighty(const QString &tool, const QJsonObject &input) {
-    static const QRegularExpression own(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|config/gh\b|/shadow|Login Data|cookies|libexec/naberius|bin/nab|org\.resurgam\.Naberius|naberius/legion|user-places|recently-used|kio-fuse)", QRegularExpression::CaseInsensitiveOption);     // private things, his own rules, and the way into the other devices
+    static const QRegularExpression own(R"(\.ssh|\.gnupg|\.claude|kwallet|\.mozilla|\.netrc|config/gh\b|/shadow|Login Data|cookies|libexec/naberius|bin/nab|org\.resurgam\.Naberius|naberius/legion|user-places|recently-used|kio-fuse|\blegion:)", QRegularExpression::CaseInsensitiveOption);     // private things, his own rules, and the way into the other devices
     if (tool == "WebFetch" || tool == "WebSearch" || tool == "Glob" || tool == "Grep") return false;
     if (tool == "Edit" || tool == "Write" || tool == "Read") {
         const QFileInfo f(input["file_path"].toString()); const QString folder = QFileInfo(f.absolutePath()).canonicalFilePath(), full = f.exists() ? f.canonicalFilePath() : (folder.isEmpty() ? f.absolutePath() : folder) + "/" + f.fileName();
