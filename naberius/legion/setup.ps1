@@ -26,7 +26,7 @@ function Get-Places {
         mine     = 'Naberius: looks into your devices'      # stands in legion.cmd, so nobody else's is ever touched
         from     = 'ChadBorg/resurgam'
         branch   = $(if ($env:LEGION_BRANCH) { $env:LEGION_BRANCH } else { 'main' })
-        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/app/ui/marks.js'
+        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/cave.bin', 'legion/app/ui/marks.js'
         # Python's own small package without an installer. A new version: change all three
         version  = '3.14.11'
         amd64    = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'

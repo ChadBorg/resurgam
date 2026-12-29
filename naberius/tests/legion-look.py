@@ -831,7 +831,7 @@ def book():
 
 def mouse_():
     t = Tube(w=120, h=36); t.see("answers in"); t.click("Legion Go", 1); t.pump(.1); t.click("1  Legion Go", 2); want("two clicks open a device", t.see("SD card")); t.click("■ Downloads", 2); want("and a folder", t.see("Legion Go ► Downloads")); t.click("patch notes.txt", button=2); want("the right button marks", t.see("1 marked"))
-    t.click("Legion Go ► Downloads"); want("a click on the way goes up", t.see("SD card")); t.click("4 Passed through"); want("the top line", t.see("Today")); t.click(" LEGION "); want("home", t.see("one look into every device")); t.click(" quit"); want("the last line can be clicked", t.end(), (0, True)); t.close()
+    t.click("Legion Go ► Downloads"); want("a click on the way goes up", t.see("SD card")); t.click("4 Passed through"); want("the top line", t.see("Today")); t.click(" LEGION "); want("home", t.see("answers in 14 ms", "Passed through Legion")); t.click(" quit"); want("the last line can be clicked", t.end(), (0, True)); t.close()
 
 
 def plain(args, plan=None, env=None, tty=False):
