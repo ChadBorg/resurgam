@@ -200,7 +200,7 @@ public final class Check {
 
 
     /** What has gone over the line since it was asked last, and how many are open. */
-    private String went() throws Exception {
+    private static String went() throws Exception {
         JSONObject c = (JSONObject) world.ask("count");
         return c.optInt("through") + " bytes, " + c.optInt("calls") + " questions, " + c.optInt("open") + " lines";
     }
