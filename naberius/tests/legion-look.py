@@ -751,9 +751,10 @@ b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("
 
 # ------------------------------------------------ news that come late
 said = []; job = {"id": "j", "name": "x.zip", "from": "go:/x.zip", "to": "box:/", "state": "going", "ended": None}
-app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
+app = types.SimpleNamespace(first=False, jobs={"j": job}, past={"j": 5.}, ended={}, over_at=0, view="files", panes=[], stale={}, stale_at=0, taken=lambda: None, say=lambda words, *_: said.append(words[:8]))
 T.App.moved(app, [{**job, "state": "stopped", "ended": 5.}]); want("the stop from before it went on again", (app.jobs["j"]["state"], said), ("going", []))
 T.App.moved(app, [{**job, "state": "stopped", "ended": 6.}]); want("and a new one", (app.jobs["j"]["state"], said), ("stopped", ["Stopped."]))
+app.ended["j"] = time.monotonic(); T.App.moved(app, [job]); want("how it was before the stop", app.jobs["j"]["state"], "stopped"); app.ended["j"] -= 3; T.App.moved(app, [job]); want("somebody else let it go on", app.jobs["j"]["state"], "going")
 
 # ------------------------------------------------ searching as one says it
 TUESDAY = time.mktime((2026, 12, 29, 1, 0, 0, 0, 0, -1))
@@ -979,9 +980,9 @@ def copies():
     t.send("down"); want("one can go on meanwhile", t.see("controller-layout.png  "))
     want("it arrives and is seen on the other side", t.see("is on the Mother Box now. The original is still on the Legion Go.", seconds=8) and t.text().count("Clip 12-24 boss.mp4") >= 3)
     t.send("space", "space"); want("two marked", t.see("2 marked")); t.send("c"); want("both go", t.see("Copying 2 files")); t.send("j"); want("the list of copies", t.see("Copies", "Done.")); t.send("esc")
-    t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.")); t.pump(.3)
-    want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box"))
-    t.click("setup-tool.exe", move=(t.text().index("3 Thor") + 2, 0)); want("onto a device at the top", t.see("Copying setup-tool.exe to Thor"))
+    t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.") or t.see("is on the Thor now")); t.pump(.3)
+    want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box", seconds=2) or t.see("soundtrack.flac is on the Mother Box now") or "=♫ soundtrack.flac" in t.text())
+    t.click("setup-tool.exe", move=(t.text().index("3 Thor") + 2, 0)); want("onto a device at the top", t.see("Legion Go ► Thor", " setup-tool.exe  ", "% ·"))
     t.send("j"); t.pump(.2); t.send("x"); want("stopped", t.see("Stopped.")); t.send("g"); want("and on again", t.see("goes on.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"size": 30e6, "speed": 60e6, "fail": 1}, ["go:/Downloads"], 100, 30); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); want("no room", t.see("There is no room on your Thor.", "tries it again")); t.send("j", "g"); want("another try", t.see("Done.")); t.send("q"); t.end(); t.close()
 

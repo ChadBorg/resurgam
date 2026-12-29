@@ -2073,7 +2073,7 @@ class Work:
         self.done, self.lock = queue.SimpleQueue(), threading.Semaphore(8)
         self.bye = threading.Event()
         self.devices, self.known, self.away, self.asked = {}, False, None, -1e9
-        self.jobs, self.past, self.first, self.seen_job, self.over_at = {}, {}, True, {}, -1e9
+        self.jobs, self.past, self.ended, self.first, self.seen_job, self.over_at = {}, {}, {}, True, {}, -1e9
         self.note, self.note_ink, self.note_from, self.note_until = "", BONE, 0, 0
         self.spots, self.click, self.drag, self.pointer = [], (0, None), None, (0, 0)
         self.born = time.monotonic()
@@ -2200,6 +2200,8 @@ class Work:
         for j in jobs:
             old = self.jobs.get(j["id"])
             if j.get("ended") and self.past.get(j["id"]) == j["ended"]:       # how it broke off before G was pressed: old news
+                continue
+            if j["state"] in BUSY and time.monotonic() - self.ended.get(j["id"], -99) < 2:         # how it was before X was pressed
                 continue
             self.jobs[j["id"]] = {**j, "told": time.monotonic()}
             if j["state"] in BUSY or old and old["state"] == j["state"] or not old and not fresh:
@@ -2566,6 +2568,7 @@ class Work:
         def then(got, bad):
             if bad:
                 return self.oops(bad)
+            self.ended[job["id"]] = time.monotonic()
             self.moved([got] if isinstance(got, dict) and got.get("id") else [])
         self.go(lambda: self.look.stop(job["id"]), then)
 
@@ -2578,7 +2581,7 @@ class Work:
             if bad:
                 return self.oops(bad)
             self.jobs[got["id"]] = {**got, "told": time.monotonic()}
-            self.past[got["id"]] = job.get("ended")
+            self.past[got["id"]] = job.get("ended"); self.ended.pop(got["id"], None)
             self.say(f"{shown(got)} goes on.", SKIN)
         self.go(lambda: self.look.again(job["id"]), then)
 
