@@ -297,10 +297,11 @@ function* goes_round(me, rounds, called) {
   }
   yield* fetches(me); yield 6; yield* back(me)
 }
-// How he'll look on his next round, drawn while he still sits and reads: a small piece for each yield, whoever asks takes as many as there's time for. A second one of him walks through it on a stage that shows nothing. He may be taken away in the middle of it, then the rest is drawn on the way
+// How he'll look on his next round, drawn while he still sits and reads: a small piece for each yield, whoever asks takes as many as there's time for. A second one of him walks through it on a stage that shows nothing. He may be taken away in the middle of it, then the rest is drawn on the way.
+// What's there already is asked for as well, so that it isn't let go of just before it's needed
 export function* makes(stage, life) {
   life.plan ??= Math.floor(life.rand() * 1e9); const me = new Life(1, {born: true}), {s} = me, seen = new Set(), list = [], nothing = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}; Object.assign(me, {plan: life.plan, tended: life.tended, heard: life.heard, rand: me.rand})
-  const want = (key, make, ...first) => { if (!seen.has(key)) { seen.add(key); if (!stage.kept.has(key)) list.push([key, make, first]) } }, part = (key, make, once) => { if (!once && !/^(hang|toes|fl|spark|wax|stone|staff|chair|skull|feet)/.test(key) || !once && s.staffX != null && key.startsWith("staff")) want(key, make); return nothing }, dry = {part, drawn: part, start() {}, sprite() {}, dot() {}, finish() {}}
+  const want = (key, make, ...first) => { if (!seen.has(key)) { seen.add(key); if (!stage.needs(key)) list.push([key, make, first]) } }, part = (key, make, once) => { if (!once && !/^(hang|toes|fl|spark|wax|stone|staff|chair|skull|feet)/.test(key) || !once && s.staffX != null && key.startsWith("staff")) want(key, make); return nothing }, dry = {part, drawn: part, start() {}, sprite() {}, dot() {}, finish() {}}
   const calm = {...s.staff, one: -1, close: 0, fly: [0, 0, 0, 0]}; me.run(about(me), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
     me.step(); if (!me.up) continue; const {breath} = s; for (s.breath of new Set([0, 1, breath])) { if (s.goer) want(...walks(s)); if (s.shelf) want(...shelved(s)); if (!s.goer && !s.shelf || s.seals || s.column || s.kept) draw(dry, me.state) } s.breath = breath; for (const c of quick(me) ? canes(s.staff, s, Math.round(3 * shines(s.stone)) / 3) : canes(calm, s)) want(...c)
     while (list.length) { const [key, make, first] = list.shift(); for (const f of first) { f(); yield key } stage.drawn(key, make); yield key } if (n % 16 === 0) yield

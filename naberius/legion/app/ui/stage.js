@@ -21,6 +21,8 @@ export class Stage {
   empties() { this.parts = new Map(); this.shelf = {x: 0, y: 0, h: 0}; this.low = {x: 0, y: this.atlasSize - LOW} }
   // Whatever was drawn stays in memory too, up to KEEP bytes, what wasn't needed for the longest time goes first. So a full sheet of parts is only laid out anew, nothing is drawn twice, and how he looks on his way can be drawn before he gets up.
   // once: it never comes again just like this, so it isn't kept
+  // Will be needed soon, so it isn't among the first to go. Gives whether it's there
+  needs(key) { const was = this.kept.get(key); if (was) { this.kept.delete(key); this.kept.set(key, was) } return !!was }
   drawn(key, make, once) {
     const was = this.kept.get(key); if (was) { this.kept.delete(key); this.kept.set(key, was); return was }
     const s = make().trimmed(); if (once) return s; this.kept.set(key, s); this.bytes += s.data.length; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.data.length } return s
