@@ -84,10 +84,10 @@ export function sleeper({nod = 0, sway = 0, wake = 0, big = 1, nick = 0, ear = 1
   const s = new Sheet(50, 56, 25, 4); s.turn(0, 0, sway, big)
   const n = nod * .8 + turn, hx = n, hy = 14 + Math.abs(nod) * .4, W = p => p.map(([x, y]) => [x * fat, y])
   s.group(() => {                                        // a drop of folded wings, narrow at the feet, widest at the shoulders; one lies over the other
-    for (const d of [-1, 1]) { s.line([[d * 1.8, 5], [d * 1.6, 1]], 1.6, M.bat); for (const x of [-1, 0, 1]) s.dot(d * 1.8 + x * 1.2 - .5, -.6, M.claw, -1, 1, 2) }
+    for (const d of [-1, 1]) { s.line([[d * 1.8, 5], [d * 1.6, 1]], 1.6, M.bat); for (const x of [-1, 0, 1]) s.dot(d * 1.8 + x * 1.2 - .5, -.6, M.batArm, 0, 1, 2) }
     s.poly(W([[-1.6, 3], [1.6, 3], [4, 6], [6.4, 10.6], [8, 15], [7.2, 18.6], [4, 20], [-4, 20], [-7.2, 18.6], [-8, 15], [-6.4, 10.6], [-4, 6]]), M.batSkin, {flat: true, lift: -1.2})
     s.poly(W([[.4, 3.4], [2, 3.4], [4.4, 7.4], [6.6, 13], [6.4, 17.4], [3, 19], [-.6, 17], [-1, 9]]), M.batSkin, {flat: true, lift: 0})
-    for (const d of [-1, 1]) { s.line(W([[d * 1.4, 3.6], [d * 4, 7.4], [d * 6.8, 13], [d * 7, 17]]), 1.6, M.batArm, {lift: d > 0 ? .4 : -.8}); s.poly(W([[d * 6.8, 13], [d * 9.6, 11], [d * 8.4, 15]]), M.claw, {flat: true, lift: -1}) }
+    for (const d of [-1, 1]) { s.line(W([[d * 1.4, 3.6], [d * 4, 7.4], [d * 6.8, 13], [d * 7, 17]]), 1.6, M.batArm, {lift: d > 0 ? .4 : -.8}); s.poly(W([[d * 6.8, 13], [d * 9.6, 11], [d * 8.4, 15]]), M.batArm, {flat: true, lift: 0}) }
     for (const p of [[[2.4, 6.4], [3.4, 11], [3, 17]], [[-.6, 5], [-1, 10], [-.4, 16.4]], [[-3, 8], [-3.8, 13], [-3.4, 17]]]) s.line(W(p), 1, M.batSkin, {lift: -2.8})
   }, M.batRim, -1)
   s.group(() => {                                        // the head hangs out of them

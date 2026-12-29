@@ -20,6 +20,15 @@ const c = {
   [M.cwax]: "1c040a 3a0813 5e0d1d 8a1428 b51d30 d6382f f26a3c ffa75e", [M.fossil]: "0b090b 191416 2b2325 433739 5f4f4b 8a6c50 bd9264 e8c28c",
   [M.mist]: "0a070c 110d15 1a141f 251d2b 33293b 47394e 60506a 83728a", [M.breath]: "1a1620 2a2431 3d3546 574d62 7a6e86 a297ab c9c0cf ece6ef",
   [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc"}
+// The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
+// By a coloured fire the steps above are used, so that he still lights up in it.
+c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
+const BLACK = {
+  [M.pelt]: ["09070b 0f0d12 17141b 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 211e28 211e28 211e28 211e28 211e28"], [M.muzzle]: ["09070b 0f0d12 1b1821 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 1b1821 211e28 211e28 211e28 211e28 211e28"],
+  [M.bat]: ["09070b 0f0d12 17141b 17141b 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 17141b 211e28 211e28 211e28 211e28"], [M.batSkin]: ["09070b 0f0d12 17141b 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 211e28 211e28 211e28 211e28 211e28"], [M.batArm]: ["0f0d12 17141b 211e28 211e28 211e28 211e28 4a3029 7a4a34", "0f0d12 17141b 211e28 211e28 211e28 211e28 211e28 211e28"],
+  [M.rock]: ["070509 0a080c 110d10 1d1514 33211a 5a3524 85502f b87044", "070509 0a080c 0f0d12 13111a 17141b 1b1821 211e28 211e28"], [M.moss]: ["070509 0a080c 0f0c0f 18120f 281a15 452a1e 683f28 96603d", "070509 0a080c 0d0b10 0f0d12 17141b 17141b 1b1821 1b1821"],
+  [M.fossil]: ["09070b 100c0e 1b1214 2e1d1a 4e3027 7d5238 b0845a e0b884", "09070b 0f0d12 13111a 17141b 1b1821 211e28 211e28 211e28"], [M.wood]: ["09070b 100c0e 1d1310 331e17 522f1f 7a4630 a86848 dc9a68", "09070b 0f0d12 17141b 1c161a 241a1b 2a1e1d 2a1e1d 2a1e1d"],
+  [M.mist]: ["070509 09070b 0b090e 0f0d12 13111a 17141b 17141b 1b1821", "070509 09070b 0b090e 0f0d12 13111a 17141b 17141b 1b1821"]}
 const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
 // The fire tells where a file comes from. These three are the only place where that is written down.
 export const FIRE = {
@@ -36,7 +45,9 @@ export function palette() {                              // 8 steps wide; MATS r
     set(m + MATS, i, mix([x, y, z], [g * 168, g * 160, g * 214], .3 + .5 * k))                                                    // pale, a little violet
     set(m + 2 * MATS, i, i < 2 ? r[i] : mix(mix(r[i], r[Math.min(4, i)], .7), [60 + 235 * g, 6 + 70 * g, 20 + 66 * g], .12 + .1 * i))       // the red ink of the book
     LIGHTS.forEach((n, l) => { const f = FIRE[n].tones.map(rgb), own = r[Math.min(4, i)], lum = Math.pow(g, .8) * 1.12, tint = lum < .3 ? mix([0, 0, 0], f[1], lum / .3) : lum < .62 ? mix(f[1], f[2], (lum - .3) / .32) : lum < .85 ? mix(f[2], f[3], (lum - .62) / .23) : mix(f[3], f[4], Math.min(1, (lum - .85) / .15)); set(m + MATS * (3 + l), i, mix(i < 4 ? r[i] : mix(r[i], own, .5), tint, Math.min(.92, Math.max(0, i - 1.4) * .175))) })
-  } }
+  }
+    if (BLACK[m]) BLACK[m].forEach((row, k) => row.split(" ").map(rgb).forEach((v, i) => set(m + k * MATS, i, v)))
+  }
   return d
 }
 export const spriteV = `#version 300 es
@@ -121,6 +132,7 @@ void main(){
     if (m == 19 && ring.y > 0.) {                        // fire in the grooves, as far as it has got
       float w = ring.z > .5 ? 1. - t : t, on = step(w, ring.x), f = fbm(vec2(q.x * .11 + time * .9, q.y * .2 - time * .5)), head = smoothstep(.05, 0., abs(w - ring.x)) * step(.002, ring.x) * step(ring.x, .998);
       int s = int((on * ring.y * (.5 + .6 * f) + head * ring.y) * 5. + b * .8); if (s > 0) { o = vec4(tone[min(4, s - 1)], 1); return; } }
+    if ((m == 45 || m == 46 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
     int i = int(clamp(floor(lev), 0., 7.)), row = other > max(hot, red) * .8 && other > .04 ? 3 + light : red > hot * .8 && red > .12 && (q.y < book.y - 4. || cut > -46.) ? 2 : hot * dim > moon * .8 && hot > .05 ? 0 : 1;
     if (m == 255) col = min(vec3(1), g.gba * (.42 + .13 * floor(lev)));
     else col = texelFetch(ramp, ivec2(i, m + ${MATS} * row), 0).rgb;
@@ -132,7 +144,7 @@ void main(){
       vec2 w = vec2(q.x * .13, q.y * .085 + time * 5.2); float a = fbm(w), c2 = fbm(w * 1.9 + 11.);
       float lean = (fbm(vec2(time * 1.7, 3.)) - .5) * 1.1 * u.y * u.y, body = 1. - abs(u.x - lean) / (1.06 * pow(max(0., 1.04 - u.y), .56) + .03), foot = smoothstep(-.16, .04, u.y);
       float v = body * 1.15 * foot + (a - .52) * 1.5 * (.25 + u.y) + (c2 - .5) * .55 - u.y * .34;
-      bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
+      bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
   o = vec4(col * (1. - gone), 1);
 }`

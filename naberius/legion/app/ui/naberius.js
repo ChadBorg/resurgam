@@ -50,29 +50,29 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, big = K} 
 export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, big = K} = {}) {
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
-    s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.fur, {flat: true, lift: -.4})
-    for (const [q, l] of [[[[4, 4], [14, 2], [18, 6], [16, 14], [13, 9], [10, 16], [8, 9], [5, 13]], .9], [[[9, 13], [17, 11], [18, 20], [15, 17], [12, 21]], .5]]) s.poly(q, M.mane, {flat: true, lift: l})
+    s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
+    for (const [q, l] of [[[[4, 4], [14, 2], [18, 6], [16, 14], [13, 9], [10, 16], [8, 9], [5, 13]], .9], [[[9, 13], [17, 11], [18, 20], [15, 17], [12, 21]], .5]]) s.poly(q, M.muzzle, {flat: true, lift: l})
   })
   const a = -jaw * 24, hinge = [1, 8], t = p => p.map(([x, y]) => { const r = a * Math.PI / 180, X = x - hinge[0], Y = y - hinge[1]; return [hinge[0] + X * Math.cos(r) - Y * Math.sin(r), hinge[1] + X * Math.sin(r) + Y * Math.cos(r)] })
   if (jaw > .05) { s.poly([[-26, 5], [2, 6], ...t([[2, 10], [-22, 9]])], M.throat, {flat: true, lift: -2.4}); s.line(t([[-1, 7.4], [-10, 6.6], [-18, 7.2]]), 2, M.throat, {lift: .6}) }
   s.group(() => {
-    s.poly(t([[-25, 8], [-14, 8], [0, 7], [6, 9], [0, 14], [-10, 13.5], [-20, 13], [-25, 11]]), M.snout, {flat: true, lift: -1}); s.line(t([[-24, 8.6], [-12, 8.6], [-2, 8]]), 1, M.snout, {lift: .8})
+    s.poly(t([[-25, 8], [-14, 8], [0, 7], [6, 9], [0, 14], [-10, 13.5], [-20, 13], [-25, 11]]), M.muzzle, {flat: true, lift: -1}); s.line(t([[-24, 8.6], [-12, 8.6], [-2, 8]]), 1, M.muzzle, {lift: .8})
     for (const x of [-23, -16, -11]) { const [q] = t([[x, 6.5]]); s.dot(q[0], q[1], M.bone, .8, 1, 2) }
   })
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + ear * Math.max(0, -8 - y) * .22])
-    s.poly(lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.fur, {puff: 3})      // the ear
+    s.poly(lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
     s.poly(lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: (x, y) => y > -14 ? -1 : 0})
-    s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.fur, {flat: true, lift: 0})
-    s.poly([[-3, -13], [4, -15], [14, -12.4], [13, -9], [3, -11], [-6, -8.4]], M.fur, {flat: true, lift: 1.4})           // the light on his crown
-    s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.snout, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.snout, {flat: true, lift: 1.4})
+    s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
+    s.poly([[-3, -13], [4, -15], [14, -12.4], [13, -9], [3, -11], [-6, -8.4]], M.pelt, {flat: true, lift: 1.4})           // the light on his crown
+    s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.muzzle, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.muzzle, {flat: true, lift: 1.4})
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {flat: true, lift: -.4}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
     if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
     else { s.poly([[-10.4, -5.6 + lid * 2], [-.4, -8.6 + lid * 3], [-.6, -3], [-5, -1.4]], M.dark, {flat: true, lift: -1}); s.poly([[-9.5, -6 + lid * 2], [-1, -8.6 + lid * 3], [-1.2, -4], [-5, -2.4]], M.eye, {flat: true, lift: 1}); if (lid < .5) s.dot(-5 + look, -6, M.eye, 3.4, 1, 2) }
-    s.line([[-11, -8], [-1, -10.6]], 2, M.fur, {lift: 1.4})
-    s.poly([[3, -3], [11, -6], [15, 2], [12, 5], [9.4, 1.6], [7.6, 8], [5.4, 2.4]], M.mane, {flat: true, lift: .9})                   // the cheek
+    s.line([[-11, -8], [-1, -10.6]], 2, M.pelt, {lift: 1.4})
+    s.poly([[3, -3], [11, -6], [15, 2], [12, 5], [9.4, 1.6], [7.6, 8], [5.4, 2.4]], M.muzzle, {flat: true, lift: .9})                   // the cheek
   })
   return s.straight()
 }
@@ -94,7 +94,7 @@ export function body({breath = 0} = {}) {
     // the leg: a thigh that comes towards us, a black shin, the leg and the claws of a crow
     const x = d * 19
     s.group(() => {
-      s.poly(f([[-25, -36], [-13, -36], [-13, -27], [-16, -19], [-18, -14], [-21.5, -14], [-24, -20], [-26, -28]]), M.fur, {puff: 5, bump: fur(1.6, .8, .2)})
+      s.poly(f([[-25, -36], [-13, -36], [-13, -27], [-16, -19], [-18, -14], [-21.5, -14], [-24, -20], [-26, -28]]), M.pelt, {puff: 5, bump: fur(1.6, .8, .2)})
       s.line([[x, -17], [x - d * .4, -10], [x, -5]], [3.6, 3, 3.6], M.claw, {tone: (a, b) => (b % 3 === 0 ? -1 : 0)})
     })
     s.group(() => {
@@ -102,13 +102,13 @@ export function body({breath = 0} = {}) {
       s.poly([[x - 3.4, -8], [x + 3.4, -8], [x + 3.6, -2.4], [x - 3.6, -2.4]], M.claw, {puff: 3})
     })
     s.group(() => {
-      s.poly(smooth(f([[-9, -50], [-18, -56], [-28, -52], [-31, -42], [-28, -33], [-20, -30], [-12, -32], [-7, -40]]), 3), M.fur, {puff: 8, bump: fur(1), lift: .1})
+      s.poly(smooth(f([[-9, -50], [-18, -56], [-28, -52], [-31, -42], [-28, -33], [-20, -30], [-12, -32], [-7, -40]]), 3), M.pelt, {puff: 8, bump: fur(1), lift: .1})
       s.line(f([[-28.6, -34.4], [-20, -31.6], [-12, -33.4]]), 1.6, M.gold, {lift: -.2}); s.poly(f([[-22, -35], [-18, -35], [-18, -30.6], [-22, -30.6]]), M.gold, {puff: 1.6, lift: .8})
     })
   }
   // waistcoat and lace
   s.group(() => {
-    s.poly([[-12, -84 + B], [12, -84 + B], [12, -58], [10, -46], [-10, -46], [-12, -58]], M.fur, {puff: 6, lift: -.2})
+    s.poly([[-12, -84 + B], [12, -84 + B], [12, -58], [10, -46], [-10, -46], [-12, -58]], M.pelt, {puff: 6, lift: -.2})
     for (let y = -66; y < -46; y += 6) s.dot(-1, y, M.gold, .8, 2, 2)
     for (const x of [-7, 6]) s.line([[x, -68], [x * .95, -46]], 1, M.gold, {lift: -1.4})
     const falls = x => { const v = ((Math.floor(x) + 41) % 4 + 4) % 4; return v === 0 ? -1.8 : v === 2 ? 1 : 0 }; for (const [p, l] of [[[[-6, -70 + B], [6, -70 + B], [5, -65 + B], [2.4, -64 + B], [0, -60 + B], [-2.4, -64 + B], [-5, -65 + B]], -.4], [[[-7, -83 + B], [7, -83 + B], [9, -76 + B], [7, -71.6 + B], [4, -70 + B], [1.4, -71.6 + B], [-1.4, -70 + B], [-4, -71.6 + B], [-7, -70.6 + B], [-9, -76 + B]], .3]]) { s.poly(p.map(([x, y]) => [x, y + 1]), M.lace, {flat: true, lift: -3.4}); s.poly(p, M.lace, {flat: true, lift: l, tone: falls}) }
@@ -153,7 +153,7 @@ function sleeve(s, from, elbow, wrist, d, what) {
 }
 
 // Fingers: a list of lines out of the palm, each ending in a talon.
-const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.fur, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.fur, 2.6); s.line(p.slice(n - 2), [w * .62, .6], M.claw, {lift: 2.2}) }, M.dark, -1) }
+const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.pelt, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.pelt, 2.6); s.line(p.slice(n - 2), [w * .66, .8], M.claw, {lift: 1.6}) }, M.dark, -1) }
 
 // One arm, sleeve and hand, for one moment. d: 1 is the arm on the right of the picture, -1 the other one.
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "shut" flat on the closed book,
@@ -161,12 +161,12 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 export function arm({from = [27, -76], elbow, wrist, what = "hold"} = {}) {
   const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = sleeve(s, from, elbow, wrist, 1, what)
   const F = (...p) => p.map(([u, w]) => at(u, w))
-  if (what === "hold") { s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([10, -4], [15, -5.4], [19, -4.6], [22, -3]), F([11, -1], [17, -1.6], [21, -.6], [24, .8]), F([11, 2], [16, 2.4], [20, 3], [23, 4.2]), F([9, 4.4], [13, 6], [16, 7], [18, 8.4])]) }, M.rim, -1.6) }
-  if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
-  if (what === "shut") s.group(() => { s.poly(F([3, -5.6], [9, -7], [13, -6], [14, 0], [13, 6], [9, 7], [3, 5.6]), M.fur, {puff: 5, lift: .6}); for (const w of [-4, 0, 4]) s.line([at(6, w * .8), at(12, w)], 1, M.fur, {lift: 2.2}); fingers(s, [F([6, -6], [9, -11.4], [13.4, -13], [17.4, -11.6]), F([12, -5], [19, -8.6], [24.6, -8], [28, -4.4]), F([13.6, -1.4], [21.6, -2.4], [26.8, -.6], [29, 3.4]), F([13, 2.6], [20, 4.6], [24.4, 7.4], [25.4, 11.6]), F([10.6, 6.2], [14.6, 10.4], [17, 14], [16.6, 18.4])], 3.6) }, M.rim, -1.6)
-  if (what === "perch") s.group(() => { s.poly(F([3, -5], [8, -6], [12.6, -4], [13, 3], [9, 5.6], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([9, 4.4], [12, 9], [13, 13], [11.6, 17.6]), F([12, 2.4], [18.4, 4.4], [22.4, 8], [23, 12.6]), F([12.6, -1], [20, -1], [25, 1.6], [27.4, 6]), F([11.6, -4.4], [18, -6.8], [23.6, -6.2], [27.6, -2.6])], 3.4) })
+  if (what === "hold") { s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -4], [15, -5.4], [19, -4.6], [22, -3]), F([11, -1], [17, -1.6], [21, -.6], [24, .8]), F([11, 2], [16, 2.4], [20, 3], [23, 4.2]), F([9, 4.4], [13, 6], [16, 7], [18, 8.4])]) }, M.rim, -1.6) }
+  if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
+  if (what === "shut") s.group(() => { s.poly(F([3, -5.6], [9, -7], [13, -6], [14, 0], [13, 6], [9, 7], [3, 5.6]), M.pelt, {puff: 5, lift: .6}); for (const w of [-4, 0, 4]) s.line([at(6, w * .8), at(12, w)], 1, M.pelt, {lift: 2.2}); fingers(s, [F([11, -5.4], [17, -9], [22.4, -10.8], [28, -11.4]), F([13, -2], [20, -3.4], [25, -3.8], [30.6, -3.2]), F([13, 1.8], [20, 2.8], [25, 4], [30, 6]), F([11.6, 5.4], [16.6, 9], [20.4, 11.4], [24.6, 14.4])], 3.4) }, M.rim, -1.6)
+  if (what === "perch") s.group(() => { s.poly(F([3, -5], [8, -6], [12.6, -4], [13, 3], [9, 5.6], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([9, 4.4], [12, 9], [13, 13], [11.6, 17.6]), F([12, 2.4], [18.4, 4.4], [22.4, 8], [23, 12.6]), F([12.6, -1], [20, -1], [25, 1.6], [27.4, 6]), F([11.6, -4.4], [18, -6.8], [23.6, -6.2], [27.6, -2.6])], 3.4) })
   if (what === "grip" || what === "take") {                   // the hand opens upwards: palm and thumb here, the fingers in front come later
-    const u = wrist, k = what === "take" ? 1 : 0; s.group(() => { s.poly([[-6, 1], [6, 1], [9.4, -5], [8.6, -10], [2, -11.6], [-6.6, -10.4], [-8.6, -4.4]].map(([x, y]) => [u[0] + x, u[1] + y - 2]), M.fur, {puff: 5, bump: fur(.8)}); fingers(s, [[[-7, -8], [-11.4 - 2 * k, -14], [-11 - 3 * k, -19], [-8.4 - 4 * k, -23]], [[7, -8], [12.6 + 2 * k, -14], [12.6 + 3 * k, -19], [10 + 4 * k, -23]]].map(p => p.map(([x, y]) => [u[0] + x, u[1] + y]))) })
+    const u = wrist, k = what === "take" ? 1 : 0; s.group(() => { s.poly([[-6, 1], [6, 1], [9.4, -5], [8.6, -10], [2, -11.6], [-6.6, -10.4], [-8.6, -4.4]].map(([x, y]) => [u[0] + x, u[1] + y - 2]), M.pelt, {puff: 5, bump: fur(.8)}); fingers(s, [[[-7, -8], [-11.4 - 2 * k, -14], [-11 - 3 * k, -19], [-8.4 - 4 * k, -23]], [[7, -8], [12.6 + 2 * k, -14], [12.6 + 3 * k, -19], [10 + 4 * k, -23]]].map(p => p.map(([x, y]) => [u[0] + x, u[1] + y]))) })
     front.group(() => fingers(front, [-6.4, -1.8, 3, 7.4].map((x, i) => { const lean = (x - .6) * (.18 + .2 * k), y = [1, -1.4, -1.4, 1][i] + 3 * k; return [[x, -4], [x + lean, y - 10], [x + lean * 1.5, y - 14], [x + lean * 1.1 - .4, y - 18.6]].map(([a, b]) => [u[0] + a, u[1] + b]) }), 4))
     s.front = front
   }
