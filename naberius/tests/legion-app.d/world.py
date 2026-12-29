@@ -123,7 +123,7 @@ def fill(go, box, thor):
         with open(at, "wb") as f:
             f.write(data)
     put(go.home + "/Videos/film.mp4", r.randbytes(12_345_678))
-    put(go.home + "/Videos/empty.mp4", b"")
+    put(go.home + "/Videos/empty.mp4", b""); os.utime(go.home + "/Videos/empty.mp4", (time.time() - 60,) * 2)          # empty for long: a new one counts as not yet written
     put(go.home + "/Downloads/big.bin", r.randbytes(40_000_000))
     put(go.home + "/Downloads/save game.zip", r.randbytes(300_000))
     put(go.home + "/Downloads/setup.exe", b"MZ" + r.randbytes(5000))
