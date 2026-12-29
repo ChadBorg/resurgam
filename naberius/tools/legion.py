@@ -635,6 +635,17 @@ def sort_key(name):
     return [int(p) if n % 2 else p for n, p in enumerate(re.split(r"([0-9]{1,18})", name.casefold()))]
 
 
+def spelled_out(path):
+    """Windows knows long names by a short one, too: PASSWO~1.TXT is passwords.txt."""
+    if WINDOWS and "~" in path:
+        import ctypes
+        out = ctypes.create_unicode_buffer(32768)
+        if not 0 < ctypes.windll.kernel32.GetLongPathNameW(path, out, 32768) < 32768:
+            raise nothing()
+        path = out.value
+    return path
+
+
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
     FULL = 100000                               # so many of a folder at most
@@ -721,7 +732,7 @@ class Eyes:
         if WINDOWS and any(_NOT_NT.search(p) for p in rest) or not self.fits(rest, bool(disk)):
             raise nothing()
         try:
-            real = os.path.realpath(os.path.join(root, *rest))
+            real = spelled_out(os.path.realpath(os.path.join(root, *rest)))
             st = os.lstat(real)
         except (OSError, ValueError):
             raise nothing() from None
@@ -732,7 +743,7 @@ class Eyes:
 
     def place(self, path):
         """The place of one of this device's own paths, or nothing if it isn't for the others."""
-        real = os.path.realpath(os.path.expanduser(path))
+        real = spelled_out(os.path.realpath(os.path.expanduser(path)))
         return self.inside(real, os.path.isdir(real))
 
     def usual(self):
