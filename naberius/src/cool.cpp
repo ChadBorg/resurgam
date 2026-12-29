@@ -20,7 +20,7 @@ Cool::Cool(Kind which, QObject *parent) : QObject(parent), kind(which) {
     const QString left = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius/" + text("power-before", "fast-before", "steady-before");
     if (QFileInfo::exists(left)) QProcess::startDetached(tool(), {"--put-back"});         // it was cut off last time
 }
-Cool::~Cool() { p.disconnect(this); if (isOn()) { p.closeWriteChannel(); if (!p.waitForFinished(3000)) p.terminate(), p.waitForFinished(1000); } }
+Cool::~Cool() { p.disconnect(this); if (runs()) { p.closeWriteChannel(); if (!p.waitForFinished(3000)) p.terminate(), p.waitForFinished(1000); } }
 
 QString Cool::meant(const QString &words) {
     static const QRegularExpression sure(R"(\bcool(ed|ing)?[ -]*(tun(e|es|ed|ing|a)?|toon|tone)\b)", QRegularExpression::CaseInsensitiveOption),
@@ -62,12 +62,13 @@ QString Cool::steadyMeant(const QString &words) {
 }
 QString Cool::tool() const { return kind == Tune ? program() : QFileInfo(program()).path() + text("", "/nab-fast", "/nab-steady"); }
 QString Cool::ask(const QString &what) {
-    if (what == "off") { if (!isOn()) return text("Cool tune isn't running. The power is as you set it.", "Full speed isn't on.", "Steady isn't on. The game runs free."); p.closeWriteChannel(); return text("Cool tune is off. The power is back to what it was.", "Full speed is off. Everything is back as it was, clips too.", "Steady is off. The game runs free again."); }
+    if (what == "off") { if (!isOn()) return text("Cool tune isn't running. The power is as you set it.", "Full speed isn't on.", "Steady isn't on. The game runs free."); ending = true; p.closeWriteChannel(); return text("Cool tune is off. The power is back to what it was.", "Full speed is off. Everything is back as it was, clips too.", "Steady is off. The game runs free again."); }
     if (what == "status") return !isOn() ? text("Cool tune is off. Say cool tune and I'll start.", "Full speed is off. Say full speed and I'll start.", "Steady is off. Say steady and I'll start.") : state.isEmpty() ? QStringLiteral("Still trying things out. Keep playing.") : "It's running. " + state + ".";
     if (what != "on") return QStringLiteral("on, off or status");
     if (isOn()) return state.isEmpty() ? QStringLiteral("Already on it. Keep playing.") : "Already on it. " + state + ".";
+    if (runs()) return QStringLiteral("I'm still putting the last one back. Try again in a moment.");
     if (Hold::playing().isEmpty()) return QStringLiteral("Start a game first, then ask me again.");
-    state.clear(); p.start(tool(), QStringList());
+    ending = false; state.clear(); p.start(tool(), QStringList());
     if (!p.waitForStarted(2000)) return text("Cool tune didn't start. Ask me on the desktop to look into it.", "Full speed didn't start. Ask me on the desktop to look into it.", "Steady didn't start. Ask me on the desktop to look into it.");
     emit changed();
     return text("On it. Keep playing while I try less power. It may stutter for a moment.", "On it. Keep playing for a minute or two while I try things.", "On it. Keep playing for a moment while I watch.");

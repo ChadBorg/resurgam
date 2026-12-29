@@ -9,7 +9,7 @@ bad = 0
 with tempfile.TemporaryDirectory() as T:
     os.makedirs(T + "/bin"); os.makedirs(T + "/tools"); shutil.copy(sys.argv[1], T + "/bin/naberius")
     waits = "while read -r _; do :; done"               # they end when he lets go of them
-    for name, does in {"nab-cool": f'''echo '{{"state":"Cool"}}'; {waits}''', "nab-fast": f'''echo '{{"state":"Fast"}}'; {waits}''', "nab-steady": f'''echo '{{"state":"Even"}}'; {waits}''', "nab-play": "true", "nab-two": f'''echo '{{"state":"on"}}'; {waits}''',
+    for name, does in {"nab-cool": f'''echo '{{"state":"Cool"}}'; {waits}; sleep 3''', "nab-fast": f'''echo '{{"state":"Fast"}}'; {waits}''', "nab-steady": f'''echo '{{"state":"Even"}}'; {waits}''', "nab-play": "true", "nab-two": f'''echo '{{"state":"on"}}'; {waits}''',
                        "nab-freeze": f'''[ "$1" = --thaw ] || {{ echo '{{"state":"frozen"}}'; {waits}; echo '{{"state":"off"}}'; }}''', "nab-possess": '''echo "possess $*" >> "$HOME/did"''', "nab-show": '''[ "$1" = list ] && echo one || echo "show $*" >> "$HOME/did"'''}.items():
         with open(f"{T}/tools/{name}", "w") as f:
             f.write("#!/bin/bash\n" + does + "\n")
@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory() as T:
     for what in ("possess on", "show on", "show again"):
         want("the game stands still: " + what, "freeze on, " + what, "stands still", "button", "not possess play", "not show")
     want("cool tune ends the other two, and says so", "fast on, steady on, cool on", "Full speed and steady are off for that. On it.")
+    want("it needs a while to put things back", "cool on, cool off, cool status", "Cool tune is off.")
+    want("and is wanted again meanwhile", "cool on, cool off, cool on", "still putting the last one back")
     want("one of them", "steady on, cool on", "Steady is off for that. On it.")
     want("and the other way round", "cool on, fast on", "Cool tune is off for that. On it.")
     want("those two get along", "fast on, steady on", "On it.", "not off for that")

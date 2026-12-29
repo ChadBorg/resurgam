@@ -14,7 +14,7 @@ public:
     enum Kind { Tune, Fast, Steady };
     explicit Cool(Kind kind = Tune, QObject *parent = nullptr);
     ~Cool() override;
-    bool isOn() const { return p.state() != QProcess::NotRunning; }
+    bool isOn() const { return runs() && !ending; }
     static QString meant(const QString &words);                 // on, off or status, or nothing if it was about something else
     Q_INVOKABLE QString heard(const QString &words) { const QString what = meant(words); return what.isEmpty() ? QString() : ask(what); }
     QString ask(const QString &what);                           // does it, and gives the answer
@@ -26,7 +26,7 @@ signals:
     void changed();
     void said(const QString &words);                            // something worth telling, a while later
 private:
-    void read();
+    void read(); bool runs() const { return p.state() != QProcess::NotRunning; }
     QString text(const char *cool, const char *quick, const char *even) const { return QString::fromUtf8(kind == Fast ? quick : kind == Steady ? even : cool); }
-    const Kind kind; QProcess p; QString state;
+    const Kind kind; QProcess p; QString state; bool ending = false;         // ending: told to stop, and still putting things back
 };
