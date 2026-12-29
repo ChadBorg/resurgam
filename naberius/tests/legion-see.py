@@ -7,7 +7,7 @@ def quietly(what, *args):
         return what(*args)
 
 
-SECRET = (".ssh/id_ed25519", ".bashrc", ".env", ".var/app/x/config/y", "Documents/passwords.txt", "Documents/My Passwords/list.txt", "Documents/x.kdbx", "Documents/id_rsa", "Documents/server.pem", "AppData/Roaming/x.txt",
+SECRET = (".ssh/id_ed25519", ".bashrc", ".env", ".var/app/x/config/y", "Documents/passwords.txt", "Documents/My Passwords/list.txt", "Documents/x.kdbx", "Emulation/prod.keys", "Emulation/aes_keys.txt", "Emulation/keys.txt", "Documents/id_rsa", "Documents/server.pem", "AppData/Roaming/x.txt",
           "Pictures/.hidden/x.jpg", "Documents/logins.xlsx", "keystore/a.txt", "Documents/KeePass/db.txt", "Documents/recovery codes.txt", "Desktop/PASSWÖRTER.docx")
 
 
