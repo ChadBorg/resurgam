@@ -1,6 +1,6 @@
 // The cave itself: four layers of rock, from the wall far behind to the stones right in front.
 // This is the "background" of the bottom screen. Whatever stands here instead only has to give the same four layers (see scenes/README).
-import {MAT as M, Sheet, grain, soft, cloud, smooth} from "/paint.js"
+import {MAT as M, Sheet, grain, soft, cloud, smooth} from "./paint.js"
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 // Broken stone: every piece is a small plane that leans its own way, with a crack between two of them.

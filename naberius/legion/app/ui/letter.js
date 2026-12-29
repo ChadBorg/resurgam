@@ -1,6 +1,6 @@
 // The letter every file travels as: old thick paper with worn edges, closed with a drop of wax.
 // letter(count) gives its blocks once worked out: [x, y, material, lift, nx, ny, rank]. rank says in which order the fire takes them.
-import {MAT as M, grain, soft, cloud} from "/paint.js"
+import {MAT as M, grain, soft, cloud} from "./paint.js"
 const W = 38, H = 27, done = new Map()
 // What is pressed into the wax: wings and a ring, out of the seal of the one who carries things.
 const CREST = ["..#...#..", ".#.#.#.#.", "#...#...#", "#.#.#.#.#", "#..###..#", ".#..#..#.", "..#.#.#..", "...###..."]

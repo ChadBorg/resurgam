@@ -1,5 +1,6 @@
 // Naberius' standard bat, out of src/bat.cpp: same blocks, same colours. The body is 10 blocks wide and starts at 0,0.
 // bat(pose) gives a list of blocks [x, y, w, h, tone], tone being one of the names in TONE.
+import {MAT as M, Sheet} from "./paint.js"
 export const TONE = {rim: "#6d6079", body: "#1b171f", skin: "#2b2531", arm: "#443b4d", ear: "#c4213b", eye: "#ff2f49", lid: "#8e1f33", throat: "#b81a33", tooth: "#ffffff"}
 const chord = [6.2, 6.4, 6, 5.6, 5.6, 4.9, 4.2, 3.9, 2.7], notch = [.2, -.5, .2, 1.1, -.35, .1, 1.05, -.25, .6]
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -48,3 +49,67 @@ export function bat({phase = 0, power = 1, fold = 0, wrap = 0, mouth = 0, blink 
 }
 // The echo that leaves his mouth: three bent bars like a Wi-Fi sign, one after the other.
 export const echoBars = (t, slant = -38) => [0, 1, 2].map(i => { const k = clamp((t * 1.6 - i * .22) % 1.5, 0, 1.5); return {r: 4 + i * 3.2 + k * 1.5, lit: k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0, from: slant - 34, to: slant + 34} })
+// --- the same bat as blocks for the cave, larger, every block knowing its material
+// His head from the front. x and y: the middle of its lower edge.
+function head(s, x, y, {look = 0, ear = 0, mouth = 0, blink = 0, nick = 0, wide = 0, happy = 0}) {
+  const face = x + look * 1.6
+  s.group(() => {
+    for (const d of [-1, 1]) { const c = nick === d ? 2.6 : 0, e = p => p.map(([a, b]) => [x + d * a + ear * (b < -11 ? 1.6 : .5), b + y + (b < -17 ? c : 0)]); s.poly(e([[.8, -8], [6.2, -8], [7, -13], [7.4, -20], [5, -18.4], [2.8, -14.6], [1.2, -11.6]]), M.bat, {puff: 2}); s.poly(e([[2.6, -9.6], [5.2, -9.4], [6, -17], [3.8, -14]]), M.batEar, {flat: true}) }
+    s.poly([[x - 5, y - 11], [x + 5, y - 11], [x + 7, y - 9], [x + 7, y - 2], [x + 5.4, y], [x - 5.4, y], [x - 7, y - 2], [x - 7, y - 9]], M.bat, {puff: 3, lift: .3})
+  }, M.batRim)
+  for (const d of [-1, 1]) { const e = face + d * 3.3; if (happy > .5) s.line([[e - 1.6, y - 5], [e, y - 6.8], [e + 1.6, y - 5]], 1, M.eye, {lift: 1}); else if (blink > .5) s.dot(e - 1, y - 5, M.eye, -2, 2, 1); else s.poly([[e - 1.05, y - 7.4 - wide], [e + 1.05, y - 7.4 - wide], [e + 1.05, y - 4.2], [e - 1.05, y - 4.2]], M.eye, {flat: true, lift: 1}) }
+  if (mouth > .1) s.poly([[face - 2.8, y - 3.4], [face + 2.8, y - 3.4], [face + 2 , y - 2.4 + 3.4 * mouth], [face - 2, y - 2.4 + 3.4 * mouth]], M.throat, {flat: true, lift: .6})
+  for (const d of [-1, 1]) s.dot(face + d * 2 - .5, y - 3, M.white, 1, 1, mouth > .4 ? 2 : 1)
+}
+// In flight. 0,0 is the middle of his body. phase: where the wings are, fold: 1 has them at his sides, grip: he holds something
+export function flyer({phase = 0, fold = 0, look = 0, mouth = 0, blink = 0, grip = 0, nick = 0, ear = 0, wide = 0, tilt = 0, big = .92} = {}) {
+  const s = new Sheet(96, 80, 48, 42), a = Math.sin(phase), l = Math.sin(phase - .75), up = Math.max(0, Math.cos(phase)); s.turn(0, 0, tilt, big)
+  for (const d of [-1, 1]) {
+    const span = (1 - .24 * up) * (1 - .62 * fold), P = (x, y) => [d * (4 + (x - 4) * span), y + fold * (x - 4) * .35], S = P(4, -5), W = P(17, -7 - 11 * a), T = P(32, -1 - 14 * l), A = P(25, 9 - 9 * l), B = P(15.5, 11 - 5 * a), C = P(4, 6), mid = (p, q, k, o = 0) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k + o]
+    s.group(() => {
+      s.poly([S, mid(S, W, .5, -1), W, mid(W, T, .5, -2.4), T, mid(T, A, .5, -4.4), A, mid(A, B, .5, -4), B, mid(B, C, .5, -3.4), C], M.batSkin, {puff: 3, tilt: [d * -.12, .1 + .22 * a]})
+      for (const e of [A, B]) s.line([W, mid(W, e, .5, -.6), e], .9, M.batArm, {lift: -.6})
+      s.line([S, mid(S, W, .5, -1), W], 2.4, M.batArm, {lift: .5}); s.line([W, mid(W, T, .5, -2.2), T], [2, 1.4, 1], M.batArm, {lift: .3}); s.line([W, [W[0] + d * .6, W[1] - 3.4]], 1.4, M.claw, {lift: .6})
+    }, M.batRim)
+  }
+  s.group(() => {
+    for (const d of [-1, 1]) { const y = grip ? 11 : 9; s.line([[d * 2.4, 5], [d * (grip ? 3.4 : 2.8), y]], 1.8, M.bat); for (const x of [-1.4, .2, 1.8]) s.line([[d * 3 + x, y], [d * 3 + x * 1.2, y + 2.2]], 1, M.claw, {lift: .8}) }
+    s.poly([[-5, -5], [5, -5], [5.6, 1], [3.6, 6.4], [0, 8], [-3.6, 6.4], [-5.6, 1]], M.bat, {puff: 4})
+  }, M.batRim)
+  head(s, 0, -2.4, {look, ear, mouth, blink, nick, wide}); s.straight(); return s
+}
+// Asleep: head down, wings closed around him, eyes shut, fangs showing. 0,0 is where his claws hold on. nod: the head bobs, wake: 0 to 1
+export function sleeper({nod = 0, sway = 0, wake = 0, big = 1, nick = 0} = {}) {
+  const s = new Sheet(44, 50, 22, 4); s.turn(0, 0, sway, big)
+  const n = nod * .8, hx = n, hy = 14 + Math.abs(nod) * .4
+  s.group(() => {                                        // a drop of folded wings, narrow at the feet, widest at the shoulders
+    for (const d of [-1, 1]) { s.line([[d * 1.8, 5], [d * 1.6, 1]], 1.6, M.bat); for (const x of [-1, 0, 1]) s.dot(d * 1.8 + x * 1.2 - .5, -.6, M.claw, 0, 1, 2) }
+    s.poly([[-1.6, 3], [1.6, 3], [4, 6], [6.4, 10.6], [8, 15], [7.2, 18.6], [4, 20], [-4, 20], [-7.2, 18.6], [-8, 15], [-6.4, 10.6], [-4, 6]], M.batSkin, {puff: 5, lift: .3})
+    for (const d of [-1, 1]) { s.line([[d * 1.4, 3.6], [d * 4, 7.4], [d * 6.8, 13], [d * 7, 17]], 1.6, M.batArm, {lift: .8}); s.line([[d * 2.2, 5.6], [d * 3.6, 10], [d * 4, 14]], .9, M.batSkin, {lift: -1.5}); s.poly([[d * 6.8, 13], [d * 9.6, 11], [d * 8.4, 15]], M.claw, {puff: 1}) }
+    s.line([[.4, 4], [-.5, 9], [0, 15]], .9, M.batSkin, {lift: -2})
+  }, M.batRim)
+  s.group(() => {                                        // the head hangs out of them
+    for (const d of [-1, 1]) { const c = nick === d ? 2.6 : 0, e = p => p.map(([x, y]) => [hx + d * x + n * .5, hy + y - (y > 14 ? c : 0)]); s.poly(e([[.8, 6], [5.8, 6], [6.8, 11], [7.6, 17.4], [5.2, 16], [3, 12.6], [1.2, 9.6]]), M.bat, {puff: 2}); s.poly(e([[2.4, 8], [4.9, 7.6], [6.2, 14.6], [3.8, 11.8]]), M.batEar, {flat: true}) }
+    s.poly([[hx - 4, hy], [hx + 4, hy], [hx + 5.6, hy + 2], [hx + 5.6, hy + 6.4], [hx + 4.4, hy + 8.4], [hx - 4.4, hy + 8.4], [hx - 5.6, hy + 6.4], [hx - 5.6, hy + 2]], M.bat, {puff: 3})
+  }, M.batRim)
+  for (const d of [-1, 1]) {
+    s.dot(hx + d * 2.2 - .5, hy + .6, M.white, 1, 1, 2)                 // his fangs point up: he hangs
+    if (wake > .3) s.poly([[hx + d * 3.1 - 1, hy + 4], [hx + d * 3.1 + 1, hy + 4], [hx + d * 3.1 + 1, hy + 4.4 + 2.2 * wake], [hx + d * 3.1 - 1, hy + 4.4 + 2.2 * wake]], M.eye, {flat: true, lift: 1}); else s.dot(hx + d * 3.1 - 1, hy + 4.6, M.eye, -1, 2, 1)
+  }
+  s.straight(); return s
+}
+// Sitting upright on an arm like a falcon, wings folded around him. 0,0 is between his feet. look: -1 to 1, ear: how far they turn, hunch: weight after landing
+export function percher({look = 0, ear = 0, mouth = 0, blink = 0, happy = 0, hunch = 0, nod = 0, big = .95, nick = 0} = {}) {
+  const s = new Sheet(60, 60, 30, 50), H = hunch * 3; s.turn(0, 0, 0, big)
+  s.group(() => {
+    for (const d of [-1, 1]) for (const x of [-1.4, 0, 1.4]) s.line([[d * 3.4 + x, -1], [d * 3.4 + x * 1.3, 2]], 1.2, M.claw, {lift: .6})
+    s.poly([[-6.4, -14 + H], [6.4, -14 + H], [8.6, -9 + H], [8.4, -4], [6, 0], [2.4, 1], [-2.4, 1], [-6, 0], [-8.4, -4], [-8.6, -9 + H]], M.bat, {puff: 5})
+  }, M.batRim)
+  s.group(() => {                                        // the folded wings: shoulder high, tips crossed behind his feet
+    for (const d of [-1, 1]) {
+      s.poly([[d * 5, -15 + H], [d * 8.4, -14 + H], [d * 10, -9 + H], [d * 9, -2], [d * 6.4, 4.4], [d * 5.2, 3], [d * 5, -3], [d * 3.4, -9 + H]], M.batSkin, {puff: 3, lift: .3})
+      s.line([[d * 5.4, -14.4 + H], [d * 8.6, -13 + H], [d * 9.4, -8 + H], [d * 8.2, -1], [d * 6.2, 3.8]], 1.5, M.batArm, {lift: .8}); s.line([[d * 6, -11 + H], [d * 6.6, -5], [d * 5.8, 1]], .9, M.batSkin, {lift: -1.4})
+    }
+  }, M.batRim)
+  head(s, 0, -13 + H + nod, {look, ear, mouth, blink, nick, happy}); s.straight(); return s
+}

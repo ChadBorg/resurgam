@@ -1,6 +1,6 @@
 // Draws shapes into blocks. Every block knows what it is made of and which way it faces,
 // so the light in the cave can fall on it later.
-export const MAT = {none: 0, fur: 1, mane: 2, coat: 3, lining: 4, gold: 5, lace: 6, claw: 7, bone: 8, nose: 9, ear: 10, throat: 11, wood: 12, iron: 13, sheet: 14, rock: 15, moss: 16, rim: 17, snout: 18, groove: 19, bat: 20, batSkin: 21, batArm: 22, batRim: 23, batEar: 24, eye: 25, char: 26, dark: 27, ink: 28, water: 29, white: 30, echo: 31, ember: 40, wax: 41, picture: 255}
+export const MAT = {none: 0, fur: 1, mane: 2, coat: 3, lining: 4, gold: 5, lace: 6, claw: 7, bone: 8, nose: 9, ear: 10, throat: 11, wood: 12, iron: 13, sheet: 14, rock: 15, moss: 16, rim: 17, snout: 18, groove: 19, bat: 20, batSkin: 21, batArm: 22, batRim: 23, batEar: 24, eye: 25, char: 26, dark: 27, ink: 28, water: 29, white: 30, echo: 31, page: 32, tome: 33, cwax: 34, fossil: 35, mist: 36, breath: 37, ember: 40, wax: 41, flame: 42, glyph: 43, gloss: 44, picture: 255}
 
 export const grain = (x, y) => { let h = Math.imul(x + 64 | 0, 374761393) + Math.imul(y + 64 | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 1023) / 1023 }
 export const soft = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (grain(a, b) * (1 - s) + grain(a + 1, b) * s) * (1 - t) + (grain(a, b + 1) * (1 - s) + grain(a + 1, b + 1) * s) * t }
@@ -18,7 +18,7 @@ export const smooth = (p, n = 6, closed = true) => {
 }
 
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.m = [1, 0, 0, 1, 0, 0] }
+  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
@@ -37,12 +37,12 @@ export class Sheet {
     if (was) for (let i = 0; i < mask.length; i++) if (mask[i]) was[i] = 1
     this.mask = was; return this
   }
-  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c]; return this }
-  straight() { this.m = [1, 0, 0, 1, 0, 0]; return this }
+  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c]; return this }
+  straight() { this.s = 1; this.m = [1, 0, 0, 1, 0, 0]; return this }
   map([x, y]) { const m = this.m; return [m[0] * x + m[2] * y + m[4] + this.ox, m[1] * x + m[3] * y + m[5] + this.oy] }
   // A shape, blown up like a cushion: puff says how far from the edge it goes on rising. bump adds folds and fur.
   poly(pts, mat, {puff = 4, bump = null, lift = 0, tilt = [0, 0], flat = false, tone = null} = {}) {
-    const p = pts.map(q => this.map(q)); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
+    puff *= this.s; const p = pts.map(q => this.map(q)); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
     for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
     x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(this.w - 1, Math.ceil(x1) + 1); y1 = Math.min(this.h - 1, Math.ceil(y1) + 1)
     const inside = (x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
@@ -57,7 +57,7 @@ export class Sheet {
   }
   // A line with a width, from point to point. w may be a list.
   line(pts, w, mat, opt = {}) {
-    const p = pts.map(q => this.map(q)), W = i => Array.isArray(w) ? w[Math.min(i, w.length - 1)] : w, seen = new Map()
+    const p = pts.map(q => this.map(q)), W = i => (Array.isArray(w) ? w[Math.min(i, w.length - 1)] : w) * this.s, seen = new Map()
     for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1e-6, r = Math.max(W(i), W(i + 1)) / 2 + 1
       for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r)); y <= Math.min(this.h - 1, Math.ceil(Math.max(ay, by) + r)); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - r)); x <= Math.min(this.w - 1, Math.ceil(Math.max(ax, bx) + r)); x++) {

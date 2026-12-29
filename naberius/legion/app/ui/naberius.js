@@ -1,8 +1,9 @@
 // Naberius in his real shape, large: three dog heads, a nobleman's coat, a crow's feet, after
 // the engraving of 1863 and src/hound.h. Drawn as shapes, so every block has a side the light can hit.
-// 0,0 is the ground between his feet, up is minus.
-import {MAT as M, Sheet, grain, soft, cloud, smooth} from "/paint.js"
+// He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
+import {MAT as M, Sheet, grain, soft, cloud, smooth} from "./paint.js"
 
+const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
 const fur = (k = 1.1, sx = .55, sy = .2) => (x, y) => k * soft(x * sx + 40, y * sy + 9) + k * .5 * soft(x * 1.3 + 7, y * .5)
 const cloth = (k, f) => (x, y) => k * Math.sin(f(x, y))
@@ -10,39 +11,42 @@ const cloth = (k, f) => (x, y) => k * Math.sin(f(x, y))
 const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let i = 0; i < n; i++) { const t = i / n, u = (i + .55) / n, d = deep * (.6 + .7 * grain(i, seed)); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * u + lean, a[1] + (b[1] - a[1]) * u + d]) } out.push(b); return out }
 
 // The head in the middle. look: -1 to 1, jaw: 0 to 1, tip: degrees
-export function middle({look = 0, jaw = 0, tip = 0} = {}) {
-  const s = new Sheet(60, 84, 30, 72), L = Math.round(look * 2); s.turn(0, 0, tip)
-  const j = jaw * 5
+// lid: 0 open, 1 shut. down: 1 reads what lies in front of him
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, big = K} = {}) {
+  const s = new Sheet(60, 84, 30, 72), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
+  const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))])          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
     for (const f of [p => p, flip]) {
-      s.poly(f([[-19, -36], [-20, -62], [-17, -64], [-14, -61], [-12, -56], [-9, -51], [-6, -45], [-3, -40]]), M.fur, {puff: 3, bump: fur(.8)})
-      s.poly(f([[-16, -40], [-17, -57], [-14, -56], [-11, -50], [-8, -43]]), M.ear, {puff: 3, tone: (x, y) => y > -46 ? -1 : 0})
+      s.poly(f([[-19, -36], [-21, -62], [-18, -65], [-14, -61], [-11, -55], [-8, -50], [-5, -45], [-3, -40]]), M.fur, {puff: 3, bump: fur(.8)})
+      s.poly(f([[-16, -40], [-18, -58], [-14.5, -57], [-11, -50], [-8, -43]]), M.ear, {puff: 3, tone: (x, y) => y > -38 ? -1.4 : y > -42 ? -.7 : 0})
     }
-    s.poly([[-19, -38], [-15, -43], [-6, -45], [6, -45], [15, -43], [19, -38], [21, -28], [22, -20], [25, -13], [20, -13], [22, -6], [16, -8], [16, -2], [10, -5], [-10, -5], [-16, -2], [-16, -8], [-22, -6], [-20, -13], [-25, -13], [-22, -20], [-21, -28]], M.fur, {puff: 9, bump: fur(1.5)})
-    for (const f of [p => p, flip]) s.poly(f([[-19, -26], [-15, -30], [-13, -20], [-16, -10], [-19, -13], [-21, -18]]), M.mane, {puff: 3, bump: fur(1.6, .9, .25)})      // lighter at the cheeks
+    s.poly([[-18, -39], [-14, -44], [-6, -46], [6, -46], [14, -44], [18, -39], [20, -30], [20.5, -22], [25, -14], [20, -14.5], [22, -6], [16, -8.5], [16, -1.5], [11, -5], [7, 0], [-7, 0], [-11, -5], [-16, -1.5], [-16, -8.5], [-22, -6], [-20, -14.5], [-25, -14], [-20.5, -22], [-20, -30]], M.fur, {puff: 9, bump: fur(1.5)})
+    for (const f of [p => p, flip]) s.poly(f([[-19, -26], [-14, -29], [-12, -20], [-15, -9], [-18.5, -12], [-20, -18]]), M.mane, {puff: 3, bump: fur(1.6, .9, .25)})      // lighter at the cheeks
   })
   s.group(() => {                                        // brow and the long nose
-    s.poly([[-5 + L, -40], [5 + L, -40], [6 + L, -30], [8 + L, -22], [9 + L, -13], [6 + L, -7], [-6 + L, -7], [-9 + L, -13], [-8 + L, -22], [-6 + L, -30]], M.fur, {puff: 6, lift: .35, bump: fur(.7)})
-    if (jaw > .05) { s.poly([[-7 + L, -10], [7 + L, -10], [5 + L, -3 + j], [-5 + L, -3 + j]], M.throat, {flat: true, lift: -.6}); s.poly([[-6 + L, -4 + j], [6 + L, -4 + j], [4 + L, 0 + j], [-4 + L, 0 + j]], M.snout, {puff: 2}); for (const x of [-5, 4]) s.dot(x + L, -7 + j, M.bone, 1, 1, 3) }
-    else s.poly([[-6 + L, -9], [6 + L, -9], [4 + L, -2], [-4 + L, -2]], M.snout, {puff: 2, lift: -.8})
-    s.poly([[-7 + L, -23], [7 + L, -23], [10 + L, -16], [9 + L, -9], [4 + L, -7], [-4 + L, -7], [-9 + L, -9], [-10 + L, -16]], M.snout, {puff: 5, lift: .2})
-    s.poly([[-5 + L, -23], [5 + L, -23], [4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4 + L, -18]], M.nose, {puff: 2}); s.dot(-3 + L, -22, M.white, -1.5, 2, 1)
-    s.line([[L, -16], [L, -10]], 1, M.nose)
-    for (const x of [-7, 5]) { s.dot(x + L, -9, M.bone, 1.2, 2, 3); s.dot(x + L + (x < 0 ? 0 : 1), -6, M.bone, .6, 1, 2) }
-    for (const [x, y] of [[-6, -13], [-4, -11], [5, -13], [3, -11]]) s.dot(x + L, y, M.nose)
+    s.poly(d([[-4 + L * .5, -43], [4 + L * .5, -43], [6 + L, -31], [8 + L, -22], [9 + L, -13], [6 + L, -7], [-6 + L, -7], [-9 + L, -13], [-8 + L, -22], [-6 + L, -31]]), M.fur, {puff: 6, lift: .35, bump: fur(.7)})
+    if (jaw > .05) { s.poly(d([[-7 + L, -10], [7 + L, -10], [5 + L, -3 + j], [-5 + L, -3 + j]]), M.throat, {flat: true, lift: -.6}); s.poly(d([[-6 + L, -4 + j], [6 + L, -4 + j], [4 + L, 0 + j], [-4 + L, 0 + j]]), M.snout, {puff: 2}); for (const x of [-5, 4]) s.dot(x + L, -7 + j + D, M.bone, 1, 1, 3) }
+    else s.poly(d([[-6 + L, -9], [6 + L, -9], [4 + L, -2], [-4 + L, -2]]), M.snout, {puff: 2, lift: -.8})
+    s.poly(d([[-6 + L, -24], [6 + L, -24], [9.5 + L, -16], [9 + L, -9], [4 + L, -6.6], [-4 + L, -6.6], [-9 + L, -9], [-9.5 + L, -16]]), M.snout, {puff: 5, lift: .2})
+    s.poly(d([[-5 + L, -23], [5 + L, -23], [4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4 + L, -18]]), M.nose, {puff: 2}); s.dot(-3 + L, -22 + D, M.white, -1.5, 2, 1)
+    s.line(d([[L, -16], [L, -10]]), 1, M.nose)
+    for (const x of [-7, 5]) { s.dot(x + L, -9 + D, M.bone, 1.2, big > .9 ? 2 : 1, 3); s.dot(x + L + (x < 0 ? 0 : 1), -6 + D, M.bone, .6, 1, 2) }
+    for (const [x, y] of [[-6, -13], [-4, -11], [5, -13], [3, -11]]) s.dot(x + L, y + D, M.nose)
   }, M.dark)
-  for (const d of [-1, 1]) {                             // slanted eyes under a heavy brow
-    const x = d * 12 + L * .6
-    s.line([[x + d * 5, -34], [x - d * 5, -29]], 2.4, M.fur, {lift: .5})
-    s.poly([[x + d * 4.4, -32], [x - d * 3.4, -27.6], [x - d * 3, -24.6], [x + d * 1, -24.6], [x + d * 4, -27.5]], M.eye, {flat: true, lift: 1})
-    s.dot(Math.round(x + L * .5) - (d < 0 ? 1 : 0), -29, M.eye, 3.4, 1, 3)
+  for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
+    const x = e * 12 + L * .6, y = D * .5, open = 1 - lid, eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
+    if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: .4}); continue }
+    s.poly(eye.map(([a, b]) => [a + e * .8 * (a > x === e > 0 ? 1 : -1), b + .9]), M.dark, {flat: true, lift: -1})
+    s.poly(eye, M.eye, {flat: true, lift: 1})
+    s.line([[x + e * 6, -35 + y], [x - e * 5, -29.4 + y]], 2.8, M.fur, {lift: .6})
+    if (lid < .5) s.dot(x + L * .5 - (e < 0 ? 1 : 0), -29.5 + y + D * .3, M.eye, 3.4, 1, 2)
   }
   return s.straight()
 }
 
-// An outer head, looking left. jaw 0 to 1, tip in degrees around the neck
-export function side({jaw = 0, tip = 0, look = 0} = {}) {
-  const s = new Sheet(76, 76, 54, 50); s.turn(8, 8, tip)
+// An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, big = K} = {}) {
+  const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   s.group(() => {                                        // the neck, with the mane hanging from it
     s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [6, 24], [3, 16], [-1, 13], [1, 7], [-3, 4]], M.fur, {puff: 7, bump: fur(1.8, .3, .6)})
     s.poly([[2, 8], [10, 4], [15, 12], [14, 22], [8, 20], [6, 15], [3, 15]], M.mane, {puff: 4, bump: fur(2, .5, .5)})
@@ -54,139 +58,129 @@ export function side({jaw = 0, tip = 0, look = 0} = {}) {
     for (const x of [-23, -16, -11]) { const [q] = t([[x, 6.5]]); s.dot(q[0], q[1], M.bone, .8, 1, 2) }
   })
   s.group(() => {
-    s.poly([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]], M.fur, {puff: 3, bump: fur(.8)})      // the ear
-    s.poly([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]], M.ear, {puff: 3, tone: (x, y) => y > -17 ? -1 : 0})
+    const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + ear * Math.max(0, -8 - y) * .22])
+    s.poly(lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.fur, {puff: 3, bump: fur(.8)})      // the ear
+    s.poly(lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {puff: 3, tone: (x, y) => y > -12 ? -1 : 0})
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.fur, {puff: 8, bump: fur(1.2, .25, .6)})
     s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.snout, {puff: 5, lift: .1})
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {puff: 2}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
     s.line([[-11, -8], [-1, -10]], 2, M.fur, {lift: .5})
-    s.poly([[-9.5, -6], [-1, -8.6], [-1.5, -4], [-5, -2.6]], M.eye, {flat: true, lift: 1}); s.dot(-5 + look, -6, M.eye, 3.4, 1, 3)
+    if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
+    else { s.poly([[-9.5, -6 + lid * 2], [-1, -8.6 + lid * 3], [-1.2, -4], [-5, -2.4]], M.eye, {flat: true, lift: 1}); if (lid < .5) s.dot(-5 + look, -6, M.eye, 3.4, 1, 2) }
     s.poly([[4, -2], [11, -5], [15, 3], [10, 6], [7, 4], [4, 6]], M.mane, {puff: 3, bump: fur(1.4, .4, .5)})
   })
   return s.straight()
 }
 
-// Coat, waistcoat, lace, legs and feet. sway moves the tails of the coat.
-export function trunk({sway = 0, breath = 0} = {}) {
-  const s = new Sheet(110, 118, 55, 112), B = -breath, w = (x, y) => [x + sway * Math.max(0, (y + 60) / 40) * 3, y]
-  const T = p => p.map(([x, y]) => w(x, y))
-  // legs of a crow
-  for (const [x, d, f] of [[-13, -1, -2], [12, 1, 1]]) {
+// Coat, waistcoat, lace, legs and feet of the seated body.
+export function body({breath = 0} = {}) {
+  const s = new Sheet(130, 118, 65, 106), B = -breath
+  // the coat's tails hang over the seat on both sides; between the legs one sees its lining
+  s.poly([[-20, -44], [20, -44], [17, -14], [9, -9], [0, -15], [-9, -9], [-17, -14]], M.lining, {puff: 6, bump: cloth(1.5, x => x * .9), lift: -1})
+  for (const d of [-1, 1]) {
+    const f = d < 0 ? p => p : flip, hem = ragged([-47, -7], [-22, -10], 5, 4.6, .4, 5 + d)
     s.group(() => {
-      s.poly([[x - 7, -46], [x + 7, -46], [x + 5, -30], [x + 1, -22], [x - 2, -22], [x - 6, -31]], M.fur, {puff: 5, bump: fur(1.6, .8, .2)})
-      s.line([[x, -26], [x + d, -15], [x, f - 4]], [4, 3.4, 4], M.claw, {tone: (a, b) => (b % 3 === 0 ? -1 : 0)})
+      s.poly(f([[-14, -62], [-28, -60], [-37, -52], [-42, -38], [-45, -22], ...hem, [-19, -24], [-14, -44]]), M.coat, {puff: 7, bump: (x, y) => 2.4 * Math.sin((x * -d + (y + 60) * .28) * .55 + 1) + .4 * soft(x * .5, y * .5)})
+      s.line(f([[-22, -10], [-19, -24], [-16, -38]]), 1.6, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
+      const low = f(ragged([-46.4, -9.5], [-22.6, -12], 5, 0, .4, 5 + d)); s.line(low, 1, M.gold, {lift: -.5})
+      // the trim is a circuit: it ends in the same small rings as the lines of the seals
+      for (const p of [[[-41, -14], [-41, -24], [-37, -28], [-37, -37]], [[-35, -14], [-35, -20], [-31, -24], [-31, -31]], [[-28, -14], [-28, -18], [-25, -21]]]) { s.line(f(p), 1, M.gold, {lift: -.3}); const q = f([p[p.length - 1]])[0]; for (const [a, b] of [[0, -2], [-1, -1], [1, -1], [0, 0]]) s.dot(Math.round(q[0]) + a - (d > 0 ? 1 : 0), Math.round(q[1]) + b, M.gold, .6) }
+    })
+    // the leg: a thigh that comes towards us, a black shin, the leg and the claws of a crow
+    const x = d * 19
+    s.group(() => {
+      s.poly(f([[-25, -36], [-13, -36], [-13, -27], [-16, -19], [-18, -14], [-21.5, -14], [-24, -20], [-26, -28]]), M.fur, {puff: 5, bump: fur(1.6, .8, .2)})
+      s.line([[x, -17], [x - d * .4, -10], [x, -5]], [3.6, 3, 3.6], M.claw, {tone: (a, b) => (b % 3 === 0 ? -1 : 0)})
     })
     s.group(() => {
-      for (const [a, b, m] of [[-13, 3, -8], [-5, 5, -3], [5, 5, 3], [12, 2, 7]]) { s.line([[x, f - 5], [x + m, f - 3], [x + a, f + b - 2]], [4, 3.6, 2.4], M.claw, {tone: (p, q) => ((p + q) % 4 === 0 ? -.8 : 0)}); s.line([[x + a, f + b - 2], [x + a + Math.sign(a) * 2.6, f + b + 1]], [2.4, 1], M.nose, {lift: 1.6}) }
-      s.poly([[x - 4, f - 8], [x + 4, f - 8], [x + 4, f - 2], [x - 4, f - 2]], M.claw, {puff: 3})
+      for (const [a, b, m] of [[-11.5, 1, -7], [-4.5, 4, -3], [4.5, 4, 3], [10.5, 1, 6]]) { s.line([[x, -5], [x + m, -3], [x + a, b - 2]], [3.6, 3.2, 2.2], M.claw, {tone: (p, q) => ((p + q) % 4 === 0 ? -.8 : 0)}); s.line([[x + a, b - 2], [x + a + Math.sign(a) * 2.4, b + 1]], [2.2, 1], M.nose, {lift: 1.8}) }
+      s.poly([[x - 3.4, -8], [x + 3.4, -8], [x + 3.6, -2.4], [x - 3.6, -2.4]], M.claw, {puff: 3})
+    })
+    s.group(() => {
+      s.poly(smooth(f([[-9, -50], [-18, -56], [-28, -52], [-31, -42], [-28, -33], [-20, -30], [-12, -32], [-7, -40]]), 3), M.fur, {puff: 8, bump: fur(1), lift: .1})
+      s.line(f([[-28.6, -34.4], [-20, -31.6], [-12, -33.4]]), 1.6, M.gold, {lift: -.2}); s.poly(f([[-22, -35], [-18, -35], [-18, -30.6], [-22, -30.6]]), M.gold, {puff: 1.6, lift: .8})
     })
   }
-  // the inside of the coat, seen between the tails
-  s.poly(T([[-16, -70], [16, -70], [24, -30], [12, -26], [0, -34], [-12, -26], [-25, -30]]), M.lining, {puff: 6, bump: cloth(1.4, (x, y) => x * .8), lift: -.7})
   // waistcoat and lace
   s.group(() => {
-    s.poly([[-11, -102 + B], [11, -102 + B], [10, -60], [6, -50], [0, -46], [-6, -50], [-10, -60]], M.fur, {puff: 6, lift: -.2})
-    for (let y = -84; y < -52; y += 7) { s.dot(-1, y, M.gold, .8, 2, 2) }
-    for (const x of [-7, 6]) s.line([[x, -84], [x * .9, -56]], 1, M.gold, {lift: -1.4})
-    s.poly([[-7, -103 + B], [7, -103 + B], [9, -96 + B], [6, -93 + B], [7, -87 + B], [3, -83 + B], [0, -78 + B], [-3, -83 + B], [-7, -87 + B], [-6, -93 + B], [-9, -96 + B]], M.lace, {puff: 4, bump: (x, y) => 1.5 * Math.sin(x * 1.5 + y * .4)})
+    s.poly([[-12, -84 + B], [12, -84 + B], [12, -58], [10, -46], [-10, -46], [-12, -58]], M.fur, {puff: 6, lift: -.2})
+    for (let y = -66; y < -46; y += 6) s.dot(-1, y, M.gold, .8, 2, 2)
+    for (const x of [-7, 6]) s.line([[x, -68], [x * .95, -46]], 1, M.gold, {lift: -1.4})
+    s.poly([[-7, -82 + B], [7, -82 + B], [9, -77 + B], [7, -74 + B], [8, -69 + B], [4, -66 + B], [0, -60 + B], [-4, -66 + B], [-8, -69 + B], [-7, -74 + B], [-9, -77 + B]], M.lace, {puff: 4, bump: (x, y) => 1.5 * Math.sin(x * 1.5 + y * .4)})
   }, 0)
-  // the two halves of the coat
   for (const d of [-1, 1]) {
-    const f = d < 0 ? p => p : flip, o = d < 0 ? 0 : 1.7
-    const hem = ragged([-34, -23], [-8, -20], 6, 4.5, 0, 3 + d)
+    const f = d < 0 ? p => p : flip
     s.group(() => {
-      s.poly(T(f([[-9, -101 + B], [-20, -99 + B], [-29, -93 + B], [-31, -84 + B], [-26, -76], [-20, -64], [-21, -52], [-27, -38], ...hem, [-7, -40], [-9, -58], [-13, -74], [-11, -90 + B]])), M.coat, {puff: 9, bump: (x, y) => { const k = Math.max(0, Math.min(1, (y + 66) / 34)); return 2.6 * k * Math.sin((x - (y + 60) * .22 * d) * .62 + o) + .5 * soft(x * .5, y * .5) }})
-      // the lapel, turned back, and the braid along the edge
-      s.poly(T(f([[-8, -102 + B], [-15, -100 + B], [-21, -88 + B], [-17, -84 + B], [-18, -78], [-12, -66], [-10, -80], [-10, -92 + B]])), M.lining, {puff: 3, lift: .5, tilt: [d * .2, -.1]})
-      const edge = T(f([[-8, -102 + B], [-10, -92 + B], [-10, -80], [-11, -66], [-9, -56], [-7, -40], [-9, -21]]))
-      s.line(edge, 2.2, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
-      s.line(T(f([[-9, -21], [-20, -19.5], [-33, -23]])), 1, M.gold, {lift: -.6})
-      // the trim is a circuit: it ends in the same small rings as the lines of the seals
-      const path = [[-14, -38], [-14, -46], [-18, -50], [-18, -58]], twig = [[-18, -34], [-23, -39], [-23, -45]], low = [[-13, -28], [-20, -28], [-25, -33]]
-      for (const p of [path, twig, low]) { s.line(T(f(p)), 1, M.gold, {lift: -.3}); const q = T(f([p[p.length - 1]]))[0]; for (const [a, b] of [[0, -2], [-1, -1], [1, -1], [0, 0]]) s.dot(Math.round(q[0]) + a - (d > 0 ? 1 : 0), Math.round(q[1]) + b, a || b === -2 || b === 0 ? M.gold : M.coat, .6) }
+      s.poly(f([[-8, -84 + B], [-20, -82 + B], [-28, -74 + B], [-29, -62], [-23, -50], [-11, -46], [-12, -60], [-10, -74 + B]]), M.coat, {puff: 8, bump: (x, y) => .6 * soft(x * .5, y * .5)})
+      s.poly(f([[-8, -84 + B], [-14, -83 + B], [-20, -72 + B], [-16.5, -69 + B], [-17, -64], [-12.5, -54], [-11, -66], [-10, -76 + B]]), M.lining, {puff: 3, lift: .6, tilt: [d * .2, -.1]})
+      s.line(f([[-8, -84 + B], [-10, -76 + B], [-11, -66], [-12.5, -54], [-11, -46]]), 1.8, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
     })
   }
   // a short cape over the shoulders, torn at the edge, held by a chain
   s.group(() => {
-    for (const f of [p => p, flip]) {
-      const e = ragged([-33, -82 + B], [-12, -80 + B], 4, 5, -1, 11)
-      s.poly(f([[-6, -106 + B], [-16, -106 + B], [-27, -100 + B], [-34, -90 + B], ...e, [-12, -90 + B], [-9, -98 + B]]), M.coat, {puff: 7, lift: .25, bump: (x, y) => 1.6 * Math.sin(Math.abs(x) * .75 + y * .22)})
-      s.line(f([[-34, -90 + B], [-33, -83 + B]]), 1, M.gold, {lift: -.6})
+    for (const d of [-1, 1]) {
+      const f = d < 0 ? p => p : flip, e = ragged([-35, -66 + B], [-13, -64 + B], 4, 5, -1, 11 + d)
+      s.poly(f([[-6, -89 + B], [-16, -89 + B], [-28, -84 + B], [-36, -74 + B], ...e, [-13, -74 + B], [-9, -82 + B]]), M.coat, {puff: 7, lift: .3, bump: (x, y) => 1.6 * Math.sin(Math.abs(x) * .75 + y * .22)})
+      s.line(f(ragged([-35, -68 + B], [-13, -66 + B], 4, 0, 0, 1)), 1, M.gold, {lift: -.7})
     }
   })
-  s.line([[-12, -92 + B], [-6, -88 + B], [0, -87 + B], [6, -88 + B], [12, -92 + B]], 1.4, M.gold, {tone: x => (x % 2 ? .5 : -.8)})
-  for (const x of [-13, 12]) s.poly([[x - 2.6, -95 + B], [x + 3, -95 + B], [x + 3, -90 + B], [x - 2.6, -90 + B]], M.gold, {puff: 2, lift: .6})
+  s.line([[-13, -76 + B], [-7, -72.6 + B], [0, -71.6 + B], [7, -72.6 + B], [13, -76 + B]], 1.4, M.gold, {tone: x => (x % 2 ? .5 : -.8)})
+  for (const x of [-14, 13]) s.poly([[x - 2.6, -79 + B], [x + 3, -79 + B], [x + 3, -74 + B], [x - 2.6, -74 + B]], M.gold, {puff: 2, lift: .6})
   return s
 }
 
 // His hand: black fingers with talons, coming out of lace and a cuff with braid.
 function sleeve(s, from, elbow, wrist, d) {
   s.group(() => {
-    s.line([from, elbow, wrist], [16, 13, 11], M.coat, {tone: (x, y) => 1.1 * Math.sin((x + y) * .55)})
+    s.line([from, elbow, wrist], [14, 11.5, 9.5], M.coat, {tone: (x, y) => 1.1 * Math.sin((x + y) * .55)})
   })
   const v = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   s.group(() => {                                        // the lace first, then the cuff turned back over it
-    s.poly([at(0, -7), at(5, -8), at(4, -5), at(7, -4), at(5, -1), at(7.5, 1), at(5, 3), at(6, 6), at(3, 6), at(0, 7)], M.lace, {puff: 3, bump: (x, y) => 1.4 * Math.sin((x * n[0] + y * n[1]) * 1.7)})
-    s.poly([at(-9, -8.5), at(1, -8), at(1.5, 8), at(-9, 9)], M.coat, {puff: 5, lift: .4})
-    s.line([at(1, -8), at(1.5, 8)], 2, M.gold); s.line([at(-8.5, -8.5), at(-8.5, 8.5)], 1, M.gold, {lift: -.8})
-    for (const w of [-4.5, 0, 4.5]) s.dot(...at(-4, w), M.gold, .8, 2, 2)
+    s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {puff: 3, bump: (x, y) => 1.4 * Math.sin((x * n[0] + y * n[1]) * 1.7)})
+    s.poly([at(-8, -7.4), at(1, -7), at(1.4, 7), at(-8, 7.8)], M.coat, {puff: 5, lift: .4})
+    s.line([at(1, -7), at(1.4, 7)], 1.8, M.gold); s.line([at(-7.6, -7.4), at(-7.6, 7.4)], 1, M.gold, {lift: -.8})
+    for (const w of [-4, 0, 4]) s.dot(...at(-4, w), M.gold, .8, 2, 2)
   })
   return at
 }
 
-// The arm that carries the staff. The staff stands in the hand: the thumb and the palm behind it, the fingers around it.
-export function staffArm() {
-  const s = new Sheet(110, 212, 90, 200), X = -52
-  const shaft = () => {
-    s.group(() => {
-      s.line([[X, 8], [X, -150]], 3.6, M.wood, {tone: (x, y) => (soft(x * .7, y * .16) > .62 ? -.8 : 0) + (x === X - 2 ? .5 : 0)})
-      for (const y of [4, -30, -96, -140]) { s.poly([[X - 3, y - 3], [X + 3, y - 3], [X + 3, y + 1], [X - 3, y + 1]], M.gold, {puff: 2}) }
-      s.poly([[X - 3, 5], [X + 3, 5], [X, 12]], M.iron, {puff: 2, lift: 1})
-    })
+// Fingers: a list of lines out of the palm, each ending in a talon.
+const fingers = (s, list, w = 3.6) => { for (const p of list) { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.fur, {lift: .3, tone: (x, y) => (grain(x, y) > .9 ? .5 : 0)}); s.line(p.slice(n - 2), [w * .7, 1], M.claw, {lift: 1}) } }
+
+// One arm, sleeve and hand, for one moment. d: 1 is the arm on the right of the picture, -1 the other one.
+// what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "shut" flat on the closed book,
+// "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
+export function arm({from = [27, -76], elbow, wrist, what = "hold"} = {}) {
+  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = sleeve(s, from, elbow, wrist, 1)
+  const F = (...p) => p.map(([u, w]) => at(u, w))
+  if (what === "hold") { s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([10, -4], [15, -5.4], [19, -4.6], [22, -3]), F([11, -1], [17, -1.6], [21, -.6], [24, .8]), F([11, 2], [16, 2.4], [20, 3], [23, 4.2]), F([9, 4.4], [13, 6], [16, 7], [18, 8.4])]) }) }
+  if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) })
+  if (what === "shut") s.group(() => { s.poly(F([3, -5.6], [9, -7], [13, -5], [13, 5], [9, 7], [3, 5.6]), M.fur, {puff: 4}); fingers(s, [F([11, -5.4], [17, -9], [22, -11], [26, -11.6]), F([13, -2], [20, -3.6], [25, -4], [29, -3.6]), F([13, 1.6], [20, 2], [25, 2.6], [29, 3.6]), F([12, 5], [17, 7.6], [21, 9], [25, 10.4]), F([5, -6], [7, -11], [10, -14], [13, -16])]) })
+  if (what === "perch") s.group(() => { s.poly(F([3, -5], [8, -6], [12.6, -4], [13, 3], [9, 5.6], [3, 5]), M.fur, {puff: 4}); fingers(s, [F([11, -4], [17, -6], [22, -5], [26, -2]), F([12, -1], [19, -1.6], [24, .4], [27, 4]), F([12, 2], [17, 3], [21, 5.6], [23, 9.4]), F([9, 4], [12, 8], [13, 12], [12, 16])], 3.4) })
+  if (what === "grip" || what === "take") {                   // the hand opens upwards: palm and thumb here, the fingers in front come later
+    const u = wrist, k = what === "take" ? 1 : 0; s.group(() => { s.poly([[-6, 1], [6, 1], [9.4, -5], [8.6, -10], [2, -11.6], [-6.6, -10.4], [-8.6, -4.4]].map(([x, y]) => [u[0] + x, u[1] + y - 2]), M.fur, {puff: 5, bump: fur(.8)}); fingers(s, [[[-7, -8], [-11.4 - 2 * k, -14], [-11 - 3 * k, -19], [-8.4 - 4 * k, -23]], [[7, -8], [12.6 + 2 * k, -14], [12.6 + 3 * k, -19], [10 + 4 * k, -23]]].map(p => p.map(([x, y]) => [u[0] + x, u[1] + y]))) })
+    front.group(() => fingers(front, [-6.4, -1.8, 3, 7.4].map((x, i) => { const lean = (x - .6) * (.18 + .2 * k), y = [1, -1.4, -1.4, 1][i] + 3 * k; return [[x, -4], [x + lean, y - 10], [x + lean * 1.5, y - 14], [x + lean * 1.1 - .4, y - 18.6]].map(([a, b]) => [u[0] + a, u[1] + b]) }), 4))
+    s.front = front
   }
-  const palm = [X + 1, -73]
-  s.group(() => { s.poly([[palm[0] - 6, -79], [palm[0] + 7, -80], [palm[0] + 9, -72], [palm[0] + 6, -66], [palm[0] - 5, -67]], M.fur, {puff: 4}) })
-  shaft()
-  const at = sleeve(s, [-24, -90], [-36, -62], [-46, -70], -1)
-  s.group(() => { for (let i = 0; i < 4; i++) { const y = -80 + i * 4.2; s.line([[X + 6, y + 1], [X - 1, y - .5], [X - 5.4, y + 1.4]], [4, 4, 3], M.fur, {lift: .5}); s.line([[X - 5, y + 1.5], [X - 4, y + 4]], [2.2, 1], M.claw, {lift: 1}) } }, M.rim)
-  return s
+  s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
-
-// The arm he raises. up: 0 hangs at his side, 1 holds the hand high, palm upwards.
-export function handArm({up = 1, close = 0} = {}) {
-  const s = new Sheet(110, 130, 6, 122), e = up * up * (3 - 2 * up)
-  const mix = (a, b) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e], swing = 6 * Math.sin(e * Math.PI)
-  const from = [25, -90], elbow = mix([36, -66], [45, -72]), wrist = mix([37, -46], [58, -86]); elbow[0] += swing * .6; wrist[0] += swing * 1.6
-  const at = sleeve(s, from, elbow, wrist, 1); s.wrist = wrist
-  s.at = at; s.up = e
-  return s
-}
-// Palm and fingers are two pictures: the file lies between them.
-export function hand({close = 1} = {}) {
-  const back = new Sheet(44, 40, 20, 26), front = new Sheet(44, 40, 20, 26)
-  back.group(() => {
-    back.poly([[-6, 6], [6, 6], [10, -1], [9, -6], [2, -7], [-7, -6], [-9, 0]], M.fur, {puff: 5, bump: fur(.8)})
-    for (const [x, y, u, v] of [[-7, -4, -11, -12], [8, -4, 13, -11]]) { back.line([[x, y], [u, v]], [4.4, 3.4], M.fur); back.line([[u, v], [u + (u < 0 ? 2 : -2.4), v - 6]], [3, 1], M.claw, {lift: 1}) }
-  })
-  front.group(() => { for (const [i, x] of [-7, -2, 3.4, 8.6].entries()) {
-    const lean = (x - 1) * .22, k = close, y = [1, -1, -1, 1][i]
-    front.line([[x, 5], [x + lean, y - 4 * k], [x + lean * 1.6, y - 9 * k]], [4.6, 4.2, 3.4], M.fur, {lift: .4})
-    front.line([[x + lean * 1.6, y - 9 * k], [x + lean * 1.2 - .4, y - 15 * k]], [2.8, 1], M.claw, {lift: 1.4})
-  } })
-  return {back, front}
-}
-
-// The head of his staff: a ring with Seere's sign, a crescent on it, after the staffs on the last plate of the same book.
-export function staffHead(marks) {
-  const s = new Sheet(56, 72, 28, 60), R = 15
+// The staff alone: a crescent over a ring that holds an eye. It leans on the chair, and he can take it in his hand.
+export function staff(lean = 0, long = 150) {
+  const s = new Sheet(120, 200, 60, 190); s.turn(0, 0, lean, 1)
   s.group(() => {
-    s.poly(smooth([[-13, -45], [-14.5, -36], [-9, -29], [0, -26.5], [9, -29], [14.5, -36], [13, -45], [10.5, -37], [6, -33], [0, -31.5], [-6, -33], [-10.5, -37]], 4), M.gold, {puff: 2.5})
-    const ring = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 2 * Math.PI; ring.push([R * Math.cos(a), -11 + R * Math.sin(a)]) }
-    s.line(ring, 3.4, M.gold, {tone: (x, y) => ((x * 3 + y) % 7 === 0 ? -1 : 0)})
-    s.poly([[-3, 4], [3, 4], [4, 9], [-4, 9]], M.gold, {puff: 2})
+    s.line([[0, 2], [0, -long + 20]], 3.4, M.wood, {tone: (x, y) => (soft(x * .7, y * .16) > .62 ? -.8 : 0)})
+    s.line([[-1, 0], [-1, -long + 20]], 1, M.wood, {lift: 1})
+    for (const y of [-4, -40, -44, -78, -long + 26]) s.line([[-2.6, y], [2.6, y]], 3, M.gold)
+    s.poly([[-2.6, 0], [2.6, 0], [0, 7]], M.iron, {puff: 2, lift: 1})
   })
-  for (const q of marks) s.line(q.map(([x, y]) => [x * 17.4, -11 + y * 17.4]), 1, M.iron, {lift: 2.2})
+  const o = -long + 22, c = o - 11, R = 12.6, pt = (a, r) => [r * Math.cos(a), c + r * Math.sin(a)]
+  s.group(() => {
+    s.poly(smooth([[-11, o - 41], [-12.6, o - 32], [-8, o - 26], [0, o - 23.6], [8, o - 26], [12.6, o - 32], [11, o - 41], [9.2, o - 33.6], [5.4, o - 30], [0, o - 28.4], [-5.4, o - 30], [-9.2, o - 33.6]], 4), M.gold, {puff: 2.5})
+    const ring = []; for (let i = 0; i <= 40; i++) ring.push(pt(i / 20 * Math.PI, R)); s.line(ring, 3, M.gold, {tone: (x, y) => ((x * 3 + y) % 7 === 0 ? -1 : 0)}); s.poly([[-2.6, o + 2], [2.6, o + 2], [3.6, o + 7], [-3.6, o + 7]], M.gold, {puff: 2})
+  })
+  s.group(() => { s.poly(smooth([[-11, c], [-5, c - 5.4], [0, c - 6.8], [5, c - 5.4], [11, c], [5, c + 5.4], [0, c + 6.8], [-5, c + 5.4]], 4), M.dark, {flat: true, lift: 1.6}); s.line(smooth([[-11, c], [-5, c - 5.4], [0, c - 6.8], [5, c - 5.4], [11, c], [5, c + 5.4], [0, c + 6.8], [-5, c + 5.4]], 4).concat([[-11, c]]), 1.2, M.gold, {lift: .6}) }, 0)
+  s.poly(smooth([[-4.6, c], [0, c - 4.8], [4.6, c], [0, c + 4.8]], 5), M.eye, {flat: true, lift: 0}); s.poly([[-1.2, c], [0, c - 4.4], [1.2, c], [0, c + 4.4]], M.dark, {flat: true}); s.dot(-3, c - 3, M.eye, 3.4, 2, 1)
   return s
 }
