@@ -166,7 +166,7 @@ export class Main {
   say(words, bad, wax, short) {
     if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.untold ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
     const e = S[k].e, put = w => fill(e, wax && drop(line(wax)), el("span", {}, w)), way = this.head.firstElementChild, room = this.layers.top ? 1e4 : this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 14 * this.u; this.says.classList.remove("low"); put(words); if (short && e.offsetWidth > room) put(short); this.says.classList.toggle("low", this.says.offsetWidth > room)
-    S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) this.broke = []; else this.landed.clear() }, bad ? 7000 : 3600)
+    S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) { this.broke = []; this.unborn = 0 } else this.landed.clear() }, bad ? 7000 : 3600)
   }
   unheld() { const h = this.untold; if (!h || this.layers.asking) return; this.untold = null; for (const w of Object.values(h)) this.say(...w) }
   // Copies that arrive while one still reads of the last one are counted together: "20 pictures are on your Go."
@@ -262,6 +262,10 @@ export class Main {
   set row(l) { row.list = l }
   get behind() { return row.list.length + (this.below || 0) }           // with those of the lower page
   pour(first) { return row.pour(first) }
+  stops() { return row.stop(this.open_().map(j => j.id)) }
+  // n that were sent haven't even begun. They come in one breath with those that broke off, or one sentence would wipe out the other
+  refused(words, n) { this.unborn = (this.unborn || 0) + n; this.fails(words) }
+  fails(words) { const n = this.broke.length, u = this.unborn ? `${n ? this.unborn.toLocaleString("en-US") : count(this.unborn, "copy", "copies")} didn't begin.` : ""; this.say(n > 1 || n && u ? `${count(n, "copy", "copies")} broke off${u ? ", " + u : "."} “Copies” says why.` : u ? `${words} ${u}` : words, true) }
   // What was sent leaves the wall: the drops of wax come off, the bat lets go and falls with them, down to him
   falls(n) {
     const t = this.root.getBoundingClientRect(), u = this.u, drops = [...this.root.querySelectorAll("#mid .drop, #side .drop")].map(d => { const r = d.getBoundingClientRect(); return [Math.round((r.left - t.left) / u), Math.round((r.top - t.top) / u)] }).filter(([x, y]) => y > this.geo.head - 4 && y < this.geo.H - this.geo.foot), h = this.headNow
@@ -269,7 +273,7 @@ export class Main {
   }
   copied(j) {
     const was = this.jobs.get(j.id); this.jobs.set(j.id, j); this.stirred(j); if (was?.state === j.state) return
-    if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.say(this.broke.length > 1 ? `${this.broke.length} copies broke off. “Copies” says why.` : j.words || "The copy broke off.", true) }
+    if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.fails(j.words || "The copy broke off.") }
     if (this.row.length) this.pour()
   }
   // However many copies tell something in one moment, the page is drawn once for it

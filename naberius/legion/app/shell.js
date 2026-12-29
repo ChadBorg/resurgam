@@ -144,7 +144,7 @@
         picture: (where, item) => file("picture", where, item),
         small: (where, item) => file("small", where, item),
         text: (where, item) => file("text", where, item),
-        copy: (from, to) => ask("copy", {from: (Array.isArray(from) ? from : [from]).map(String), to: String(to)}),
+        copy: (from, to, id) => ask("copy", {from: (Array.isArray(from) ? from : [from]).map(String), to: String(to), id: String(id || "")}),
         stop: id => ask("stop", {id: String(id)}),
         again: id => ask("again", {id: String(id)}),
         forget: id => ask("forget", {id: id === undefined ? "" : String(id)}),

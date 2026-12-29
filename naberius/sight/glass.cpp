@@ -67,13 +67,14 @@ private:
 class Speaker {
 public:
     ~Speaker() { if (out) SDL_DestroyAudioStream(out); if (opus) opus_decoder_destroy(opus); }
-    void play(const char *p, size_t n) {
-        if (!out) { int e; const SDL_AudioSpec s{SDL_AUDIO_S16, 2, 48000}; opus = opus_decoder_create(48000, 2, &e); SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480"); out = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &s, nullptr, nullptr); if (!out || !opus) return; }
-        int16_t pcm[5760 * 2]; const int got = opus_decode(opus, reinterpret_cast<const uint8_t *>(p), opus_int32(n), pcm, 5760, 0); if (got <= 0) return;
+    int play(const char *p, size_t n) {                                         // how much of it goes to the ear, in 1/48000 s
+        if (!out) { int e; const SDL_AudioSpec s{SDL_AUDIO_S16, 2, 48000}; opus = opus_decoder_create(48000, 2, &e); SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480"); out = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &s, nullptr, nullptr); if (!out || !opus) return 0; }
+        int16_t pcm[5760 * 2]; const int got = opus_decode(opus, reinterpret_cast<const uint8_t *>(p), opus_int32(n), pcm, 5760, 0); if (got <= 0) return 0;
         const int waiting = SDL_GetAudioStreamQueued(out) / 4;                  // more than it needs lies there: it would only get later and later
-        if (waiting > 48 * 120) SDL_ClearAudioStream(out);
+        const bool much = waiting > 48 * 120; if (much) SDL_ClearAudioStream(out);
         SDL_PutAudioStreamData(out, pcm, got * 4);
         if (!running && waiting + got > 48 * 30) { running = true; SDL_ResumeAudioStreamDevice(out); }
+        return got - (much ? waiting : 0);
     }
 private:
     OpusDecoder *opus = nullptr; SDL_AudioStream *out = nullptr; bool running = false;
@@ -85,7 +86,7 @@ class Ear {
 public:
     explicit Ear(const std::string &at) : at(at) {}
     ~Ear() { quit = true; poke(); if (t.joinable()) t.join(); if (door >= 0) close(door); close(bell); }
-    Line line{Shape, Echo}; Decoder eyes; Speaker sound;
+    Line line{Shape, Echo}; Decoder eyes; Speaker sound; Tally sum;
     std::atomic<bool> on{false}, over{false}, left{false}; std::atomic<int64_t> heard{0};       // on: the other end is there. over: it was, and is gone. left: it said goodbye
     int open() {                                                                // only on that one address, only for one, only for as long as it waits
         door = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0); sockaddr_in a{}; a.sin_family = AF_INET; socklen_t n = sizeof a;
@@ -116,7 +117,7 @@ private:
             if (eyes.bad) { if (++broken > 3 || !eyes.start(shape().codec)) break; line.tell(Wish, "{\"key\": true}"); }
         }
         if (quit) { line.tell(Bye); for (const int64_t e = now_ms() + 200; line.full() && now_ms() < e && line.push();) usleep(3000); }
-        over = true; nudge();
+        puts(sum.json().c_str()); over = true; nudge();
     }
     void come(uint8_t kind, uint8_t flags, uint64_t when, const char *b, size_t n) {
         if (kind == Shape) {
@@ -125,10 +126,10 @@ private:
             const size_t at = s.find("\"steer\""), a = at == std::string::npos ? at : s.find('[', at), z = a == std::string::npos ? a : s.find(']', a); const std::string can = z == std::string::npos ? "" : s.substr(a, z - a);
             auto has = [&](const char *w) { return can.find(std::string("\"") + w + "\"") != std::string::npos; }; x.pad = has("pad"); x.touch = has("touch"); x.mouse = has("mouse"); x.keys = has("keys"); x.text = has("text"); x.any = can.find('"') != std::string::npos;
             if (x.codec != "h264" && x.codec != "hevc" && x.codec != "av1") return;
-            const bool other = x.codec != shape().codec; { const std::lock_guard l(lock); shown = x; } if (other && !eyes.start(x.codec)) eyes.bad = true;
+            const bool other = x.codec != shape().codec; { const std::lock_guard l(lock); shown = x; } sum.shape(x.codec, x.w, x.h); if (other && !eyes.start(x.codec)) eyes.bad = true;
             nudge();
-        } else if (kind == Picture) { if (!eyes.give(b, n, flags & 1, when) && now_ms() - begged > 300) { begged = now_ms(); line.tell(Wish, "{\"key\": true}"); } }
-        else if (kind == Sound) sound.play(b, n);
+        } else if (kind == Picture) { sum.came(int64_t(when), n); if (!eyes.give(b, n, flags & 1, when) && now_ms() - begged > 300) { begged = now_ms(); line.tell(Wish, "{\"key\": true}"); } }
+        else if (kind == Sound) { sum.sound(480); sum.heard(sound.play(b, n)); }
         else if (kind == Word) { Flat f; if (!flat(std::string(b, n), f)) return; const std::string s = word(f, "state"); { const std::lock_guard l(lock); state = s; words = word(f, "words"); } if (s == "bye") left = true; nudge(); }
     }
     const std::string at; std::string id; Bytes key; int door = -1, bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC), broken = 0; std::thread t; std::atomic<bool> quit{false}; std::mutex lock; Shown shown; std::string state, words; int64_t begged = 0;
@@ -358,7 +359,7 @@ int main(int argc, char **argv) {
     auto ask = [&] {
         hands.ear = nullptr; ear = std::make_unique<Ear>(at); hands.ear = ear.get(); hands.drop(); began = now_ms(); touched = false; const int port = ear->open(); if (!port) return false;
         const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(look.win)); const int w = m ? int(float(m->w) * m->pixel_density) : 1920, h = m ? int(float(m->h) * m->pixel_density) : 1200;
-        printf("{\"port\": %d, \"can\": {\"codecs\": [%s], \"w\": %d, \"h\": %d, \"fps\": 60}}\n", port, Decoder::can().c_str(), std::clamp(w, 640, 3840), std::clamp(h, 480, 2400)); return true;
+        ear->sum.asked(std::clamp(w, 640, 3840), std::clamp(h, 480, 2400), 60); printf("{\"port\": %d, \"can\": {\"codecs\": [%s], \"w\": %d, \"h\": %d, \"fps\": 60}}\n", port, Decoder::can().c_str(), std::clamp(w, 640, 3840), std::clamp(h, 480, 2400)); return true;
     };
     auto shut = [&](const std::string &words) { look.words = words; look.small = ""; look.open_ = false; closing = true; until = now_ms() + (words.empty() ? 450 : 7000); };
     look.words = "Looking for " + see; look.small = LEAVING; if (!ask()) return 1;
@@ -374,7 +375,7 @@ int main(int argc, char **argv) {
             if (f.count("over") && !closing && (!ear->on || ear->over)) shut(word(f, "over"));
         }
         const int64_t t = now_ms(); const Shown shown = ear->shape(); bool fresh = false;
-        if (GstSample *p = ear->eyes.newest()) { if (look.take(p)) { fresh = true; seen = t; Bytes b; put64(b, GST_BUFFER_PTS(gst_sample_get_buffer(p)) / 1000); if (!look.open_ && !closing) { look.open_ = true; hint = t; } gst_sample_unref(p); moving = look.draw(shown.turn); ear->line.tell(Seen, b); } else gst_sample_unref(p); }
+        if (GstSample *p = ear->eyes.newest()) { if (look.take(p)) { fresh = true; seen = t; Bytes b; put64(b, GST_BUFFER_PTS(gst_sample_get_buffer(p)) / 1000); if (!look.open_ && !closing) { look.open_ = true; hint = t; } gst_sample_unref(p); moving = look.draw(shown.turn); ear->sum.seen(int64_t(get64(b.data())), 50); ear->line.tell(Seen, b); } else gst_sample_unref(p); }
         if (!closing) {
             look.thin = ear->on && look.open_ && t - ear->heard > 900;
             const auto [state, words] = ear->word_(); look.dark = state == "locked" ? false : state == "hidden";

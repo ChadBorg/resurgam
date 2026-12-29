@@ -9,8 +9,8 @@ final class Engine {
         /** The kind of picture is decided. 0: fine. */
         int setup(int format, int w, int h, int fps);
 
-        /** Room for one picture, where it goes on from to the decoder, or nothing: then a key picture comes next. host: how long the PC took for it, in tenths of a ms. */
-        ByteBuffer room(int size, boolean key, long us, int host);
+        /** Room for one picture, where it goes on from to the decoder, or nothing: then a key picture comes next. number: the PC counts its pictures, so a gap says how many got lost. */
+        ByteBuffer room(int size, boolean key, long us, int number);
 
         /** It lies there now. false: a key picture, please. */
         boolean sent(int size);

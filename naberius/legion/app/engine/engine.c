@@ -58,7 +58,7 @@ static int video_setup(int format, int w, int h, int fps, void *_, int flags) {
 
 static int video_take(PDECODE_UNIT u) {
     JNIEnv *env = here();
-    jobject room = (*env)->CallObjectMethod(env, eye, on_room, u->fullLength, (jboolean)(u->frameType == FRAME_TYPE_IDR), (jlong)u->presentationTimeUs, (jint)u->frameHostProcessingLatency);
+    jobject room = (*env)->CallObjectMethod(env, eye, on_room, u->fullLength, (jboolean)(u->frameType == FRAME_TYPE_IDR), (jlong)u->presentationTimeUs, (jint)u->frameNumber);
     if (threw(env) || !room) return DR_NEED_IDR;
     char *to = (*env)->GetDirectBufferAddress(env, room);
     int ok = to && (*env)->GetDirectBufferCapacity(env, room) >= u->fullLength, at = 0;

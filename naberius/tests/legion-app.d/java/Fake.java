@@ -187,6 +187,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         volatile String by = "", codec = "";
         volatile int most, rate, pictures, keys;
         volatile boolean on, held, slow, ended;
+        volatile int pause = 16;                        // ms from one picture to the next
         final List<String> did = new java.util.concurrent.CopyOnWriteArrayList<>();
         volatile Hears who;
 
@@ -210,7 +211,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
                         who.sound(new byte[100], 100, System.nanoTime() / 1000);
                     }
                     try {
-                        Thread.sleep(16);
+                        Thread.sleep(pause);
                     } catch (InterruptedException e) {
                         return;
                     }

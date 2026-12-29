@@ -888,6 +888,91 @@ public class Robo {
         idle(0);
     }
 
+    /** Legion's page on the upper screen or on the lower one: what goes out, and where a press from afar lands, is always the upper one in its own size. */
+    @Test public void sizeOfTheUpper() throws Exception {
+        android.app.WindowConfiguration at = app.getResources().getConfiguration().windowConfiguration;
+        android.graphics.Point top = new android.graphics.Point(), small = new android.graphics.Point(), says = new android.graphics.Point();
+        display(0).getRealSize(top);
+        display(low).getRealSize(small);
+        org.robolectric.shadows.ShadowDisplay turned = shadowOf(display(0));
+        turned.setRotation(android.view.Surface.ROTATION_0);                                    // built wide and held so. Robolectric calls every wide screen a turned one
+        want("two screens of two sizes: " + top + " " + small, top.x > 1900 && small.x < 1250);
+        Open o = Robolectric.buildService(Open.class).create().get();
+        org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
+        c.get().onServiceConnected();
+        for (android.graphics.Point page : new android.graphics.Point[] {top, small}) {
+            at.setMaxBounds(new android.graphics.Rect(0, 0, page.x, page.y));                   // so Android tells the app which screen its page is on
+            display(0).getRealSize(says);
+            want("what Android itself says about the upper one then", says, page);
+            want("pressed on the " + (page == top ? "upper" : "lower") + " one: the film is as big as the upper one", o.size(), top);
+            int before = shadowOf(c.get()).getGesturesDispatched().size();
+            Touch.point(0, 1, 32768, 32768);
+            idle(0);
+            android.graphics.RectF where = new android.graphics.RectF();
+            shadowOf(c.get()).getGesturesDispatched().get(before).description().getStroke(0).getPath().computeBounds(where, true);
+            want("and a press in the middle lands in its middle: " + where.left, Math.abs(where.left - top.x / 2f) < 1 && Math.abs(where.top - top.y / 2f) < 1);
+            shadowOf(c.get()).getGesturesDispatched().get(before).callback().onCancelled(null);
+            idle(0);
+        }
+        turned.setRotation(android.view.Surface.ROTATION_90);
+        at = app.getResources().getConfiguration().windowConfiguration;
+        at.setMaxBounds(new android.graphics.Rect(0, 0, small.x, small.y));
+        want("held upright", Wide.of(display(0)), new android.graphics.Point(top.y, top.x));
+        at.setMaxBounds(new android.graphics.Rect(0, 0, top.y, top.x));
+        want("and Android knows it itself", Wide.of(display(0)), new android.graphics.Point(top.y, top.x));
+        at.setMaxBounds(new android.graphics.Rect());
+        c.get().onUnbind(null);
+        c.destroy();
+    }
+
+    /** The same with the numbers of the real Thor: both panels are built in upright and used turned, so a mode says it the other way around. */
+    @Test public void sizeOnTheThor() throws Exception {
+        android.hardware.display.DisplayManagerGlobal all = android.hardware.display.DisplayManagerGlobal.getInstance();
+        int[][] built = {{0, 1080, 1920, 1, 60, 120, 2}, {low, 1080, 1240, 3, 120, 60, 3}};      // which, its panel, its first mode, what its two modes do, the one in use
+        for (int[] b : built) {
+            android.view.DisplayInfo i = all.getDisplayInfo(b[0]);
+            i.rotation = android.view.Surface.ROTATION_90;
+            i.logicalWidth = i.appWidth = b[2];
+            i.logicalHeight = b[1];
+            i.appHeight = 1025;
+            i.supportedModes = new Display.Mode[] {new Display.Mode(b[3], b[1], b[2], b[4]), new Display.Mode(b[3] + 1, b[1], b[2], b[5])};
+            i.modeId = i.defaultModeId = b[6];
+            i.type = Display.TYPE_INTERNAL;             // both of them: only the number tells them apart
+            i.installOrientation = android.view.Surface.ROTATION_0;
+            i.logicalDensityDpi = 369;
+            i.state = Display.STATE_ON;
+            java.lang.reflect.Method change = org.robolectric.shadows.ShadowDisplayManagerGlobal.class.getDeclaredMethod("changeDisplay", int.class, android.view.DisplayInfo.class);
+            change.setAccessible(true);
+            change.invoke(org.robolectric.shadow.api.Shadow.<Object>extract(all), b[0], i);
+        }
+        android.app.WindowConfiguration at = app.getResources().getConfiguration().windowConfiguration;
+        org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
+        c.get().onServiceConnected();
+        Open o = Robolectric.buildService(Open.class).create().get();
+        for (int[] page : built) {
+            at.setMaxBounds(new android.graphics.Rect(0, 0, page[2], page[1]));
+            android.graphics.Point says = new android.graphics.Point();
+            display(0).getRealSize(says);
+            want("Legion on the " + (page[0] == 0 ? "upper" : "lower") + " one: mode " + display(0).getMode().getPhysicalWidth() + "x" + display(0).getMode().getPhysicalHeight() + ", rotation " + display(0).getRotation() + ", Android says " + says,
+                    display(0).getMode().getPhysicalWidth() == 1080 && display(0).getMode().getPhysicalHeight() == 1920 && display(0).getRotation() == 1 && says.x == page[2] && says.y == 1080);
+            want("the film is 1920x1080", o.size(), new android.graphics.Point(1920, 1080));
+            want("and the lower one would be 1240x1080", Wide.of(display(low)), new android.graphics.Point(1240, 1080));
+            for (int[] press : new int[][] {{0, 0}, {65535, 65535}, {49152, 16384}}) {
+                int before = shadowOf(c.get()).getGesturesDispatched().size();
+                Touch.point(0, 1, press[0], press[1]);
+                idle(0);
+                android.graphics.RectF where = new android.graphics.RectF();
+                shadowOf(c.get()).getGesturesDispatched().get(before).description().getStroke(0).getPath().computeBounds(where, true);
+                want("a press lands at " + Math.round(where.left) + ", " + Math.round(where.top), Math.abs(where.left - Math.min(1919, press[0] * 1920 / 65536f)) < 1 && Math.abs(where.top - Math.min(1079, press[1] * 1080 / 65536f)) < 1);
+                shadowOf(c.get()).getGesturesDispatched().get(before).callback().onCancelled(null);
+                idle(0);
+            }
+        }
+        at.setMaxBounds(new android.graphics.Rect());
+        c.get().onUnbind(null);
+        c.destroy();
+    }
+
     /** What is pressed over there, as gestures of Android's. */
     @Test public void pressedFromAfar() throws Exception {
         org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
