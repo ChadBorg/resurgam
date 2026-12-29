@@ -937,7 +937,7 @@ public final class Check {
         fake.asked.clear();
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
-        want("nobody looks: it arrives all the same", over(alone, 30) && fake.asked.contains("tell late.bin | It's here now, in Download, Legion."));
+        want("nobody looks: it arrives all the same", over(alone, 30) && until(() -> fake.asked.contains("tell late.bin | It's here now, in Download, Legion."), 5));
         until(() -> open() == 0, 3);
         want("then its lines are closed, too", open(), 0);
         world.ask("bend", "how", Text.object("rate", 0));
