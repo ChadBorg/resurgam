@@ -127,4 +127,4 @@ export function* about(me, {called = () => false, rounds = 0} = {}) {
   }
   if (!called()) { yield* fetches(me); yield 6 } yield* back(me, {quick: called()}); if (!called()) { yield P(20); yield* E.opens(me); yield* E.resumes(me) }
 }
-export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 3}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* back(l, {quick: true}); yield 40 })(), "show")}
+export const plays = {about: l => l.run((function* () { yield 20; yield* about(l, {rounds: 2}); yield 40 })(), "show"), teleport: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* shelves(l); yield 30 })(), "show"), called: l => l.run((function* () { yield* rises(l); yield* grasps(l); yield* leaves(l); yield 8; yield* arrives(l); yield* back(l, {quick: true}); yield 40 })(), "show")}
