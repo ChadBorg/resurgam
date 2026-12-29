@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, sound, `why: "unknown"` and `"locked"`.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, sound, `why: "unknown"` and `"locked"`, holding Home, another device's screen (`see`), this screen on another device (`onSeen`), and that there is only one of him (`onHe`, `onTear`).
 
 ## Beginning
 
