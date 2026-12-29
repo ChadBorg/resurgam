@@ -15,6 +15,7 @@
     legion run                      the service: on the PC it listens, elsewhere it keeps asking the PC what is new
 
     legion look on|off              whether your other devices may look into this one
+    legion sight go|thor|box        shows that device's screen here. "stop" closes it. on|off: whether this one's screen may be seen
 
     On the PC as well:  legion setup box [--folder F] [--mac M]  ·  pair  ·  unpair go|thor|app|phone
                         legion look  ·  copy <from> <to>  ·  log      into the other devices (legion/look.py)
@@ -2687,6 +2688,7 @@ class Box:
             return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
         self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
         self.desk = Desk(self)
+        self.sights = sight and sight.Sights(self, me_())
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
             if e["state"] in ("working", "asking"):
@@ -2841,6 +2843,8 @@ class Box:
             self.news.notify_all()              # an open question for news ends now
         with self.desk.lock:
             self.desk.lock.notify_all()
+        if self.sights:
+            self.sights.forget(off)
         self.log(f"{' and '.join(off)} unlinked")
         return {"words": f"Done. {'The Legion app' if head == 'app' else cap(YOUR[head])} isn't part of the Legion any more." + (" Neither is the Legion app on it." if head != "app" and "app" in off else "")}
 
@@ -3152,6 +3156,8 @@ class Box:
         with self.news:
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k in ("battery", "free") if (v := number(k)) is not None}}
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
+            if self.sights:
+                self.sights.heard(who, q)
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
             most = 5 if who == "phone" else 1       # pages that were closed: the oldest makes room. A device has one line, so an older one is dead
             if len(self.polls[who]) > most:         # for good: a dead one must not be the newest again when this one is answered
@@ -3171,7 +3177,7 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and "ledger" in q and number("ledger") != self.desk.book.turn
+                        or jobs() or app and "ledger" in q and number("ledger") != self.desk.book.turn or self.sights and self.sights.due(who)
                     if fresh or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     self.news.wait(left)
@@ -3180,7 +3186,7 @@ class Box:
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
-                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live)}
+                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
             finally:
                 if ticket in self.polls[who]:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic()
@@ -3339,6 +3345,8 @@ class Box:
     def close(self):
         """Ends at once, like a power cut. Work in the middle goes on at the next start."""
         self.bye.set()
+        if self.sights:
+            self.sights.close()
         for run in [r for r in self.running.values() if r]:
             with contextlib.suppress(Exception):
                 run.stop()
@@ -3495,6 +3503,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
             return self.answer(200, box.join(self.body()))
         if not post and part == [""] and "k" in q and not line:
             return self.page(200, "One moment.", box.visit(q["k"]))
+        if box.sights and part[0] == "sight" and not line and box.sights.raw(self, part, q):
+            return None
         if line:
             self.who, self.key, number, claimed = box.signed(self.command, self.path, line)
             self.head, self.proof = "thor" if self.who == "app" else self.who, (self.key, number)
@@ -3518,6 +3528,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
             what = box.desk.request(self.who, post, part, q, data if post and part[1:] == ["give"] else self.body(data), gone=self.hung_up)
             return self.piece(*what) if isinstance(what, tuple) else self.answer(200, what)
+        if box.sights and part[0] == "sight":
+            return self.answer(200, box.sights.request(self.who, post, part, q, self.body(data), self.client_address[0], self.hung_up))
         return self.answer(200, self.route(post, part, q, self.body(data)))
 
     def whole(self, ask):
@@ -3736,6 +3748,7 @@ class Head:
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
         self.landed, self.sums, self.shown = {}, {}, True       # shown: what the PC knows about being open to looking
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
+        self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
 
     def path(self, *parts):
@@ -3910,7 +3923,7 @@ class Head:
                 return
             if ready:                           # a command left something to send
                 self.drain(); self.work.set()
-                if self.small() or self.open_to_look() != self.shown:
+                if self.small() or self.open_to_look() != self.shown or self.sight and self.sight.says() != self.saw:
                     raise Away("poked")
             if slept() - before > 3:
                 raise Away("slept")
@@ -4481,10 +4494,12 @@ class Head:
                     self.load()                 # it may have been linked anew
                     self.flush()
                     # After a break the answer comes at once, so everybody knows that the PC is back
-                    self.shown = self.open_to_look()
-                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}", hold=HOLD + 15)
+                    self.shown, self.saw = self.open_to_look(), self.sight.says() if self.sight else ""
+                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}", hold=HOLD + 15)
                     if r.get("look") is True:   # first of all: somebody sits there and waits
                         self.looker.begin()
+                    if self.sight:
+                        self.sight.take(r.get("sights"))
                     if r["of"] != self.known["of"]:             # the PC has started anew
                         self.porter.hurry()
                     self.take(r)
@@ -4528,6 +4543,8 @@ class Head:
                     spoke = time.monotonic(); self.retell()
         finally:
             self.bye.set(); self.work.set(); self.looker.cut(); self.porter.close()
+            if self.sight:
+                self.sight.close()
             if self.door:
                 self.door.close()
             porter.join(5)
@@ -4547,6 +4564,24 @@ def door_part():
     import importlib.util
     made = importlib.util.spec_from_file_location("legion_door", os.path.join(HERE, "legion_door.py")); door = importlib.util.module_from_spec(made); made.loader.exec_module(door)
     return door
+
+
+def me_():
+    """All of this file, for the parts that lie beside it."""
+    return types.SimpleNamespace(**globals())
+
+
+def sight_part():
+    """Seeing screens. An older setup doesn't have the file yet."""
+    import importlib.util
+    at = os.path.join(HERE, "legion_sight.py")
+    if not os.path.exists(at):
+        return None
+    made = importlib.util.spec_from_file_location("legion_sight", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+    return part
+
+
+sight = sight_part()
 
 
 def complain(words):
@@ -5013,6 +5048,8 @@ def main(args):
     words = " ".join(args).strip()
     if what == "look" and words in ("on", "off"):
         return do_look(at, me, words == "on")
+    if what == "sight" and sight:
+        return sight.command(me_(), at, me, words)
     if what in ("look", "copy", "log", "ledger"):
         Look(me)                                # says no to Claude, before anything else happens
         window = next((p for p in (os.path.join(HERE, "look.py"), os.path.join(HERE, "..", "legion", "look.py")) if os.path.exists(p)), None)
