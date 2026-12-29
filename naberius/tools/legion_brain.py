@@ -55,7 +55,8 @@ PROGRAMS = {"program files", "program files (x86)"}
 SECRET_FOLDERS = {"appdata", "application data", "local settings", "keychains", "keyrings", "keystore", "wallets", "1password", "bitwarden", "lastpass", "keepass", "keepassxc", "dashlane", "nordpass", "personal vault", "persönlicher tresor"}
 SECRET_FILES = ("*.kdb", "*.kdbx", "*.pem", "*.key", "*.ppk", "*.pfx", "*.p12", "*.jks", "*.keystore", "*.ovpn", "*.1pif", "*.1pux", "*.agilekeychain", "*.opvault", "*.psafe3", "*.gpg", "*.wallet", "*.rdp", "*.env", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "wallet.dat", "utc--*",
                 "_netrc", "credentials", "credentials.*", "secrets.*", "logins.json", "key3.db", "key4.db", "login data*", "web data", "cookies", "cookies.txt", "cookies.sqlite*", "ntuser.dat*", "local state")
-SECRET_WORDS = re.compile(r"pass(word|wort|code|phrase)|kennw(o|ö|oe)rt|credential|seed[ _-]?phrase|recovery[ _-]?(code|key|phrase)|backup[ _-]?code|2fa|private[ _-]?key|mnemonic|1password|bitwarden|lastpass|keepass|dashlane|nordpass|zugangsdaten")
+SECRET_WORDS = re.compile(r"passw(or[dt]|ö|oe|d)|pass(code|phrase|key)|kennw(o|ö|oe)rt|credential|seed[ _-]?phrase|recovery[ _-]?(code|key|phrase)|backup[ _-]?code|2fa|private[ _-]?key|mnemonic|1password|bitwarden|lastpass|keepass|dashlane|nordpass|zugangsdaten")
+LISTS = re.compile(r"(?<![a-z])(log-?ins?|pwd?s?|pins?|accounts? (info|data|list|details))(?![a-z])")       # the way people name such lists; in pictures these words mean other things
 WORDY = {"", "txt", "md", "csv", "tsv", "json", "xml", "yml", "yaml", "ini", "cfg", "conf", "log", "html", "htm", "rtf", "doc", "docx", "odt", "pages", "xls", "xlsx", "ods", "numbers", "pdf", "zip", "7z", "rar", "gz", "bak", "old", "png", "jpg", "jpeg", "heic", "webp", "one"}
 DEVICES = {"con", "prn", "aux", "nul", "conin$", "conout$", "clock$", *(f"{d}{n}" for d in ("com", "lpt") for n in "0123456789¹²³")}
 RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "pif", "hta", "cpl", "msc", "jar", "reg", "lnk", "url", "appref-ms", "application", "gadget", "inf", "dll", "sys", "py", "pyw", "sh", "settingcontent-ms", "xll", "xlam", "appx", "msix", "appinstaller", "diagcab", "chm", "iso", "vhd", "vhdx", "img"}
@@ -77,7 +78,7 @@ def secret(name, folder=False):
     if n in SECRET_FOLDERS or (folder and SECRET_WORDS.search(n)):
         return True
     ending = n.rpartition(".")[2] if "." in n else ""
-    return any(fnmatch.fnmatchcase(n, p) for p in SECRET_FILES) or (ending in WORDY and bool(SECRET_WORDS.search(n)))
+    return any(fnmatch.fnmatchcase(n, p) for p in SECRET_FILES) or ending in WORDY and bool(SECRET_WORDS.search(n) or ending not in ("png", "jpg", "jpeg", "heic", "webp") and LISTS.search(n[:len(n) - len(ending)]))
 
 
 # In commands, written small, with \\ for every slash and without quotes. A list like this can be got around, so the person sees every command as it is.
@@ -1108,6 +1109,7 @@ class Errand:
 
     def do_about_pc(self, a):
         import platform
+        self.guard.private = True
         out = [f"{platform.system()} {platform.release()} ({platform.version()})"]
         for name, path in self.guard.places.items():
             out.append(f"{name}: {path}")
@@ -1128,7 +1130,8 @@ class Errand:
         return path
 
     def _keep(self, full):
-        """A copy of what was there before, in the errand's folder."""
+        """A copy of what was there before, in the errand's folder. It stays theirs."""
+        self.guard.private = True
         to = os.path.join(self.folder, "Before")
         os.makedirs(to, exist_ok=True)
         shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
@@ -1206,6 +1209,8 @@ class Errand:
             verb = "Copy" if copy else "Rename" if one and folders == {os.path.dirname(pairs[0][0])} else "Move"
             detail = "\n".join(f"{plain(s, 200)} -> {plain(t, 200)}" for s, t in pairs[:15]) + (f"\n... and {len(pairs) - 15} more" if len(pairs) > 15 else "")
             self._yes(f"{verb} {what} to {goal}?", detail, " ".join(sorted(hints)))
+        if not all(self.guard.ours(s) for s, _ in pairs):
+            self.guard.private = True           # it may come into his own folder, where he reads freely
         self._doing(f"{'Copying' if copy else 'Moving'} {len(pairs)} {'file' if len(pairs) == 1 else 'files'}")
         done, bad = 0, []
         for src, to in pairs:
