@@ -14,14 +14,13 @@ const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let
 // The head in the middle. look: -1 to 1, jaw: 0 to 1, tip: degrees
 // lid: 0 open, 1 shut. down: 1 reads what lies in front of him
 // read: his eyes are on the page, not on you
-export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0} = {}) {          // paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always, or one number for each
-  const s = new Sheet(60, 84, 30, 72), E = (p, k) => k === 1 ? p : p.map(([x, y]) => [x, y < -40 ? -40 + (y + 40) * k : y]), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0} = {}) {          // paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
+  const s = new Sheet(60, 84, 30, 72), E = p => short === 1 ? p : p.map(([x, y]) => [x, y < -40 ? -40 + (y + 40) * short : y]), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
   const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))]), both = [p => p, flip]          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
     for (const f of both) {
-      const k = short[+(f === flip)] ?? short
-      s.poly(f(E([[-19, -36], [-21, -62], [-18, -65], [-14, -61], [-11, -55], [-8, -50], [-5, -45], [-3, -40]], k)), M.fur, {puff: 3})
-      s.poly(f(E([[-16, -40], [-18, -58], [-14.5, -57], [-11, -50], [-8, -43]], k)), M.ear, {flat: true, lift: -.4, tone: (x, y) => y > -43 ? -1.4 : Math.abs(x) > 14.4 + (y + 57) * -.14 ? 0 : 1})
+      s.poly(f(E([[-19, -36], [-21, -62], [-18, -65], [-14, -61], [-11, -55], [-8, -50], [-5, -45], [-3, -40]])), M.fur, {puff: 3})
+      s.poly(f(E([[-16, -40], [-18, -58], [-14.5, -57], [-11, -50], [-8, -43]])), M.ear, {flat: true, lift: -.4, tone: (x, y) => y > -43 ? -1.4 : Math.abs(x) > 14.4 + (y + 57) * -.14 ? 0 : 1})
     }
     s.poly([[-18, -39], [-14, -44], [-6, -46], [6, -46], [14, -44], [18, -39], [20, -30], [20.5, -22], [25, -14], [20, -14.5], [22, -6], [16, -8.5], [16, -1.5], [11, -5], [7, 0], [-7, 0], [-11, -5], [-16, -1.5], [-16, -8.5], [-22, -6], [-20, -14.5], [-25, -14], [-20.5, -22], [-20, -30]], M.fur, {flat: true, lift: 0})
     for (const f of both) {                              // few planes: the cheek with its three points, the temple, the side of the forehead
@@ -34,12 +33,12 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   s.group(() => {
     if (jaw > .05) { s.poly(d([[-7 + L, -10], [7 + L, -10], [5 + L, -3 + j], [-5 + L, -3 + j]]), M.throat, {flat: true, lift: -.6}); s.poly(d([[-6 + L, -4 + j], [6 + L, -4 + j], [4 + L, 0 + j], [-4 + L, 0 + j]]), M.snout, {puff: 2}); for (const x of [-5, 4]) s.dot(x + L, -7 + j + D, M.bone, 1, 1, 3) }
     else s.poly(d([[-6 + L, -9], [6 + L, -9], [4 + L, -1.6], [-4 + L, -1.6]]), M.snout, {flat: true, lift: -1.4})
-    if (paper) {                                            // it sticks out at the corner of his mouth, and what's written on it still glows
-      const k = [0, .42, .72, 1][paper], q = p => d(p.map(([x, y]) => [5 + (x - 5) * k + L, y + j * .05 * (x - 5)])), edge = [[7, -12], [11, -14.6], [17, -16], [20.4, -8], [17.4, -9], [15, -5.6], [9, -6.6]]
-      s.poly(q([[4, -11], ...edge, [4, -7]]), M.page, {flat: true, lift: 1.4}); s.line(q(edge), 1, M.sheet, {lift: -.6}); for (const [x, y, w] of [[9, -11, 2], [12, -12.4, 3], [12.6, -9.4, 3], [16, -13, 1], [16.4, -10.6, 1], [10, -8.6, 1]]) if (k > .5 || x < 13) { const [[a, b]] = q([[x, y]]); s.dot(a, b, M.glyph, 1.4, w, 1) }
-    }
     s.poly(d([[-6 + L, -24], [6 + L, -24], [9.5 + L, -16], [9 + L, -9], [4 + L, -6.6], [-4 + L, -6.6], [-9 + L, -9], [-9.5 + L, -16]]), M.snout, {flat: true, lift: 0}); for (const e of [-1, 1]) { s.poly(d([[e * 5 + L, -20], [e * 8.4 + L, -16], [e * 7.6 + L, -13], [e * 3 + L, -14.6]]), M.snout, {flat: true, lift: 1.4}); s.line(d([[L + e, -7.6], [e * 4 + L, -6.8], [e * 9 + L, -9.4]]), 1, M.nose) }
   }, M.dark)
+  if (paper) {                                              // it sticks out at the corner of his mouth, with everything that's written on it. The less there is of it, the further it has gone in
+    const in_ = 6 * (3 - paper), q = p => d(p.map(([x, y]) => [Math.max(7.4, x - in_) + L, y + j * .06 * (x - 5)])); s.group(() => s.poly(q([[7.4, -10], [11, -19], [22.6, -21.4], [25.6, -11.4], [21.4, -10.4], [19, -7.4], [15.4, -9], [11, -6.6]]), M.page, {flat: true, lift: 1}), M.sheet, 0)
+    for (const [x, y, w] of [[13, -18, 4], [19, -19, 2], [12, -14.4, 2], [16.4, -15, 5], [14, -11, 3], [20, -12.4, 2]]) if (x - in_ > 8.4) { const [[a, b]] = q([[x, y]]); s.dot(a, b, M.glyph, 1.4, w, 1) }
+  }
   s.poly(d([[-5.4 + L, -23.4], [5.4 + L, -23.4], [4.4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4.4 + L, -18]]), M.nose, {flat: true, lift: -.6}); s.line(d([[-3.4 + L, -22.8], [1.4 + L, -22.8]]), 1, M.nose, {lift: 5}); s.line(d([[L, -16], [L, -9]]), 1, M.nose)
   for (const e of [-1, 1]) { s.line([[e * 6 + L, -8.4 + D], [e * 6 + L, -3.4 + D]], [2, 1], M.bone, {lift: .6}); s.dot(e * 5 + L - .5, -12 + D, M.nose) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
@@ -79,14 +78,15 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
     s.poly(ears ? ears[0] : lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
-    s.poly(ears ? ears[1] : lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
+    if (ears && !ears[1]) s.line([[10, -9], [17, -18.6], [24, -25]], 1, M.muzzle, {lift: 1.6}); else s.poly(ears ? ears[1] : lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
     s.poly([[-3, -13], [4, -15], [14, -12.4], [13, -9], [3, -11], [-6, -8.4]], M.pelt, {flat: true, lift: 1.4})           // the light on his crown
     s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.muzzle, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.muzzle, {flat: true, lift: 1.4})
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {flat: true, lift: -.4}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
-    if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
+    if (lid > 1) s.line([[-11, -5.4], [-8, -3], [-4, -2.4], [.6, -5.4]], 1.6, M.rim, {lift: 3})          // fast asleep: a clear line
+    else if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
     else { s.poly([[-10.4, -5.6 + lid * 2], [-.4, -8.6 + lid * 3], [-.6, -3], [-5, -1.4]], M.dark, {flat: true, lift: -1}); s.poly([[-9.5, -6 + lid * 2], [-1, -8.6 + lid * 3], [-1.2, -4], [-5, -2.4]], M.eye, {flat: true, lift: 1}); if (lid < .5) s.dot(-5 + look, -6, M.eye, 3.4, 1, 2) }
     s.line([[-11, -8], [-1, -10.6]], 2, M.pelt, {lift: 1.4})
     s.poly([[3, -3], [11, -6], [15, 2], [12, 5], [9.4, 1.6], [7.6, 8], [5.4, 2.4]], M.muzzle, {flat: true, lift: .9})                   // the cheek

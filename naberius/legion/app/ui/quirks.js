@@ -3,7 +3,6 @@
 import {P} from "./play.js"
 import {Life, set} from "./room-life.js"
 import {CX, GY, LIE, draw} from "./scene.js"
-import {LEANS} from "./necks.js"
 import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
@@ -84,9 +83,9 @@ export function* page(me, {called = () => false} = {}) {
   try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); b.turning = 0; set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, y: 0}); me.held = false; rests(me) }
 }
 // 8. The shoulder. The Old One nods off, deeper each time, until his head has nowhere to go but the shoulder beside it. The Marquis says nothing. He reads on with his head bent aside, for as long as it takes; and when the other one starts up, his stays bent a moment longer
-// SINKS: where the Old One's head is. The first four from the side, as he always is, then round to the front and over (necks.js)
-const SINKS = [{tip: -10, y: -4, lid: .5}, {tip: -12, y: -4, lid: .5}, {tip: -12, y: -3, lid: 1}, {tip: -14, y: -2, lid: 1}, {dip: LEANS}, {dip: LEANS + 1}, {dip: LEANS + 2}, {dip: LEANS + 3}], TOUCH = 6
-const sinks = (me, i, o = {}) => { Object.assign(me.s.left, {dip: null, x: 5, tip: -14, y: -2, lid: 1, jaw: 0, ear: 0, look: 0}, SINKS[i], o); me.sunk = i }
+// SINKS: where the Old One's head is. The first four as he always nods; then on, inwards and down, in front of the Marquis and the corner of the book, until his cheek lies on something
+const SINKS = [{tip: -10, y: -4, lid: .5}, {tip: -12, y: -4, lid: .5}, {tip: -12, y: -3, lid: 1}, {tip: -14, y: -2, lid: 1}, {tip: -22, y: -1, x: 3, lid: 1}, {tip: -30, y: 0, x: 0, lid: 2, over: true}, {tip: -40, y: 1, x: -3, lid: 2, over: true}, {tip: -42, y: 2, x: -4, lid: 2, over: true}], TOUCH = 6
+const sinks = (me, i, o = {}) => { Object.assign(me.s.left, {over: false, x: 5, tip: -14, y: -2, lid: 1, jaw: 0, ear: 0, look: 0}, SINKS[i], o); me.sunk = i }
 // he starts up: wide awake, and has been the whole time
 function* starts(me, from) { const o = me.s.left; for (const [i, k, x] of [...from, [3, 1, {lid: 0}]]) { sinks(me, i, x); yield k } Object.assign(o, {tip: -6, y: -5, ear: -.6}); yield 5; o.ear = 0; o.y = -4; yield 8; sinks(me, 0); yield 1 }
 export function* shoulder(me, {called = () => false} = {}) {
@@ -127,10 +126,10 @@ export function* eats(me, {called = () => false} = {}) {
     yield* goes([[1, 4], [2, 4], [3, 4]]); n.ear = -.6; m.look = 1; yield 3; n.ear = 0; yield 16; m.look = 0; yield* goes([[4, 5], [5, 5], [HAS, 9]])          // the hand goes up by itself, as it were. An ear moved: it stands still, in the middle of the air
     b.bitten = b.n; for (const [v, l] of [[.5, -1], [.8, 1]]) { b.bite = v; nips(me, 7); me.onSound?.("paper", .25); yield 3; nips(me, HAS); m.look = l; yield 15 } b.bite = 1; me.onSound?.("paper", .4); m.look = 0; yield* goes([[8, 12]])
     m.look = 1; m.jaw = .4; yield* goes([[9, 3]]); m.x = 1; yield 1; m.jaw = .6; yield* goes([[10, 3]]); m.x = 2; yield 3; m.paper = 3; m.jaw = .2; yield* goes([[11, 4]]); m.x = 1; m.look = -1; yield* goes([[5, 2], [4, 2]]); m.x = 0; yield* goes([[3, 2], [2, 2], [1, 2], [0, 6]])
-    chews(); stares(me); m.look = 0; yield 24; m.paper = 2; m.look = 1; yield 14; m.look = -1; yield 22          // and reads on, more or less
+    chews(); stares(me); m.look = 0; yield 24; m.look = 1; yield 14; m.look = -1; yield 22          // and reads on, more or less
     Object.assign(m, {read: 0, look: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 13; me.stop("chew"); Object.assign(m, {lid: 0, jaw: .2, y: 0}); yield 20          // there's somebody
     for (const b of hung(me)) { if (b.r.kind === "tiny") yield 16; shies(b); yield 6 } yield 20; n.look = -1; yield 16
-    m.jaw = 0; m.paper = 1; yield 5; m.paper = 0; yield 7; m.y = -1; yield 4; m.y = 1; yield 3; m.y = 0; yield 14; m.lid = .4; for (const d of [.33, .66, 1]) { m.down = d; yield 3 } m.read = 1; lines(); yield 34          // down it goes, and it hasn't happened
+    for (const p of [2, 1, 0]) { m.jaw = p ? .2 : 0; m.paper = p; yield p ? 3 : 8 } m.y = -1; yield 4; m.y = 1; yield 3; m.y = 0; yield 14; m.lid = .4; for (const d of [.33, .66, 1]) { m.down = d; yield 3 } m.read = 1; lines(); yield 34          // down it goes, and it hasn't happened
     n.look = 0; unshy(me); for (const y of [-2, -1, -2, -1, -2, -1]) { n.y = y; yield 3 } n.look = -1; yield 20; n.look = 0; yield* starts(me, []); yield 20          // what smells of paper here?
   })()
   const ends = function* () {
@@ -203,7 +202,7 @@ export class Whims {
   makes() { const g = this.stage(); if (!g || g === this.made) return; if (g !== this.on) { this.on = g; this.todo = (function* (all) { for (const p of all) yield* rehearses(g, p) })([lost, this.all[this.next]]) } if (this.todo.next().done) { this.made = g; this.on = null } }
   // Once in every moment. busy: something else is going on. Gives the name of the one whose turn it is
   moment(busy) {
-    const l = this.life, {s} = l, lately = l.n - l.lost < 3; l.lost = null; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
+    const l = this.life, {s} = l, lately = l.lost != null && l.n - l.lost < 3; l.lost = null; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
     if (lately && l.hot < 2) return "lost"; if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (l.n % 4 === 1) this.makes(); if (--this.left > 0) return null
     const name = this.next, names = Object.keys(this.all); this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
   }
