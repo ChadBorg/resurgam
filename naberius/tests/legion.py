@@ -361,7 +361,7 @@ def away():
     w = World("away", "go"); w.wake("go")
     held = threading.Event()
     plans.update({"halfway": lambda e: {"ok": True, "words": "Went on."} if e.job["again"] else (held.set(), e.halt.wait(20), {})[-1], "always cut": lambda e: (held.set(), e.halt.wait(20), {})[-1], "later": lambda e: {"ok": True, "words": "Later is now."}, "bye": lambda e: {"ok": True, "words": e.hooks.ask("Really") + " it was."}})
-    w.say("go", "do", "halfway there"); held.wait(10)
+    w.say("go", "do", "halfway there"); held.wait(10); until(lambda: w.heads["go"].known["errands"])       # the Go has heard of it, too
     w.off(); before = len(runs)
     want("the Go notices", until(lambda: not w.heads["go"].known["online"], 15))
     said = w.say("go", "do", "do it later")
