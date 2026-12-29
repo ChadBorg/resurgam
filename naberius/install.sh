@@ -6,7 +6,7 @@ here="$(dirname "$(readlink -f "$0")")"; p="$HOME/.local"
 if [ "${1:-}" = remove ]; then
     rm -rf "$p/bin/naberius" "$p/libexec/naberius" "$p/share/icons/hicolor/256x256/apps/naberius.png" "$p/share/applications/naberius.desktop" "$HOME/.config/autostart/naberius.desktop" \
         "$HOME/.config/systemd/user/naberius-game.service" "$HOME"/.config/systemd/user/gamescope-session-plus@*.service.wants/naberius-game.service "$HOME/.config/systemd/user/app-naberius@autostart.service.d"
-    systemctl --user --quiet disable --now naberius-legion.service 2>/dev/null; rm -f "$HOME/.config/systemd/user/naberius-legion.service"
+    systemctl --user --quiet disable --now naberius-legion.service 2>/dev/null || true; rm -f "$HOME/.config/systemd/user/naberius-legion.service"
     systemctl --user daemon-reload; systemctl --user start naberius-legion.service 2>/dev/null || true; echo "The one in the system is back."; exit
 fi
 install -Dm755 "$here/build/naberius" "$p/bin/naberius"
@@ -24,3 +24,4 @@ mkdir -p "$HOME/.config/systemd/user/app-naberius@autostart.service.d"
 install -m644 "$here/data/limit.conf" "$HOME/.config/systemd/user/app-naberius@autostart.service.d/limit.conf"
 systemctl --user daemon-reload
 systemctl --user --quiet enable naberius-game.service naberius-legion.service
+systemctl --user restart naberius-legion.service || true         # it ends by itself while this Go isn't linked
