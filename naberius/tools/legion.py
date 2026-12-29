@@ -637,6 +637,7 @@ def sort_key(name):
 
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
+    FULL = 100000                               # so many of a folder at most
     def __init__(self, head, at, downloads):
         self.head, self.at, self.downloads = head, os.path.realpath(at), downloads
         self.lock, self.pages, self.walks, self.found = threading.Lock(), {}, {}, (-1e9, {})
@@ -781,6 +782,8 @@ class Eyes:
                 except UnicodeEncodeError:
                     odd += 1; continue
                 out.append((e.name, folder, e))
+                if len(out) >= self.FULL:       # nobody reads that many, and this device has a game to run
+                    break
         return out, odd
 
     @staticmethod
@@ -856,7 +859,8 @@ class Eyes:
         parts = split(a["at"])[1] or []
         real = self.real(parts); s = os.stat(real)
         if stat.S_ISDIR(s.st_mode):
-            return {"at": a["at"], "name": self.called(parts), "kind": "folder", "time": round(s.st_mtime), "free": room(real)}
+            use = shutil.disk_usage(real)
+            return {"at": a["at"], "name": self.called(parts), "kind": "folder", "time": round(s.st_mtime), "free": use.free, "disk": use.total}
         return {"at": a["at"], "name": parts[-1], "kind": kind_of(parts[-1]), "size": s.st_size, "time": s.st_mtime, "stamp": self.stamp(s), **({"cloud": True} if getattr(s, "st_file_attributes", 0) & 0x401000 else {})}
 
     @staticmethod
@@ -984,7 +988,7 @@ class Eyes:
         """The folder something may be put into."""
         parts = split(at)[1]
         real = self.usual() if parts is None else self.real(parts, True)
-        if WINDOWS and any(p.casefold() in PROFILES for p in real.split(os.sep)):
+        if self.head == "box" and any(p.casefold() in PROFILES for p in real.split(os.sep)):
             raise No(422, "stays", "What lies there runs by itself on the PC, so I put nothing in it.")
         return real
 
@@ -1248,12 +1252,17 @@ def sentence(e):
     return f"{shows(e['name'])}{many}, {what} from {device(e['from'])} to {device(e['to'])}"
 
 
+def day_of(when, now=None):
+    """today, yesterday, December 24."""
+    t, n = time.localtime(when), time.localtime(now)
+    days = (time.mktime((n.tm_year, n.tm_mon, n.tm_mday, 12, 0, 0, 0, 0, -1)) - time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 12, 0, 0, 0, 0, -1))) / 86400
+    return {0: "today", 1: "yesterday"}.get(round(days), time.strftime("%B", t) + f" {t.tm_mday}" + (f", {t.tm_year}" if t.tm_year != n.tm_year else ""))
+
+
 def said(e, now=None):
     """One line of the list, with the day."""
-    t, n = time.localtime(e["time"]), time.localtime(now)
-    days = (time.mktime((n.tm_year, n.tm_mon, n.tm_mday, 12, 0, 0, 0, 0, -1)) - time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 12, 0, 0, 0, 0, -1))) / 86400
-    day = {0: "today", 1: "yesterday"}.get(round(days), time.strftime("%B", t) + f" {t.tm_mday}" + (f", {t.tm_year}" if t.tm_year != n.tm_year else ""))
-    return f"{sentence(e)}, {day} {t.tm_hour:02}:{t.tm_min:02}" + (f". {e['why']}" if e.get("why") else "")
+    t = time.localtime(e["time"])
+    return f"{sentence(e)}, {day_of(e['time'], now)} {t.tm_hour:02}:{t.tm_min:02}" + (f". {e['why']}" if e.get("why") else "")
 
 
 # ------------------------------------------------------------------ who asks: only the owner's own programs
@@ -1692,11 +1701,10 @@ class Porter:
         what = self.look.about(j["from"])
         name = me.fresh(str(j.get("name") or what["name"]), what["kind"] == "folder")
         words = ""
-        if me.head == "box":
-            if _TRAPS.match(name.casefold()):
-                raise No(422, "stays", "Windows reads such a file by itself as soon as it sees it, so I don't put it there.")
-            if what["kind"] != "folder" and ending(name) in PLANTS and not (folder + os.sep).startswith(me.usual() + os.sep):
-                folder, words = me.usual(), "Programs always land in Documents, Legion, so nothing can slip one in beside your games."
+        if me.head == "box" and _TRAPS.match(name.casefold()):
+            raise No(422, "stays", "Windows reads such a file by itself as soon as it sees it, so I don't put it there.")
+        if what["kind"] != "folder" and ending(name) in PLANTS | {"desktop"} and not (folder + os.sep).startswith(me.usual() + os.sep):
+            folder, words = me.usual(), f"Programs always land in {'Documents' if me.head == 'box' else 'Downloads'}, Legion, so nothing can slip one in beside your games."
         folder = deep(folder)
         part = os.path.join(folder, f".legion-{j['id']}.part")
         if half.get("part") != part:
@@ -1928,7 +1936,7 @@ class Desk:
     def __init__(self, box):
         self.box, self.lock = box, threading.Condition()
         self.asks, self.busy, self.sight, self.missed, self.lines = [], collections.Counter(), {}, {}, collections.defaultdict(int)
-        self.line, self.called, self.coming = {}, {}, {}
+        self.line, self.called, self.coming, self.cut = {}, {}, {}, {}
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
@@ -1981,15 +1989,15 @@ class Desk:
             raise No(status, state, words, head=head)
 
     # one request
-    def request(self, who, post, part, q, body):
-        """What stands behind /look. Gives a dict, or (bytes, facts)."""
+    def request(self, who, post, part, q, body, gone=None):
+        """What stands behind /look. Gives a dict, or (bytes, facts). gone: tells whether the one who asks has hung up."""
         what, id_, act = (part[1:] + ["", "", ""])[:3]
         if who == "phone":
             raise No(403, "phone", "The phone's page can't look into the devices.")
         if what in ("next", "answer", "piece"):
             if who not in ("go", "thor"):
                 raise No(404, "nothing")
-            return self.next(who, q) if what == "next" and not post else self.answered(who, q.get("id", ""), body, None)
+            return self.next(who, q, gone=gone) if what == "next" and not post else self.answered(who, q.get("id", ""), body, None)
         if what == "copies" and not post:
             return self.copies(who, q)
         if what == "copy" and id_ and not post:
@@ -2079,19 +2087,21 @@ class Desk:
         if not line:
             with self.box.news:                 # its one long question returns, and it opens the second line
                 self.box.news.notify_all()
-        nudged = False
+        nudged = ask.made
         try:
             while ask.answer is None:
                 now = time.monotonic()
                 if ask.taken and not ask.got and not ask.moved and now - ask.taken > 1:         # what brought it got lost
                     ask.taken = 0
-                if not ask.taken and now - ask.made > 1 and not nudged:         # its second line may be dead: once more through the first
-                    nudged = True
+                if not ask.taken and now - max(nudged, ask.made) > 1:           # its second line may be dead: once more through the first
+                    nudged = now
                     with self.box.news:
                         self.box.news.notify_all()
                 with self.lock:
                     waiting = sum(o.taken and o.answer is None and o.big == big for o in self.asks if o.head == head) >= (self.LARGE if big else self.SMALL)
                     end = max(ask.taken, ask.moved) + self.QUIET if ask.taken else ask.made + (self.QUIET if waiting else self.PICK)
+                    if ask.taken and not self.lines[head] and self.cut.get(head, 0) > ask.taken:            # whoever took it has hung up
+                        end = min(end, self.cut[head] + self.PICK - 1)
                     if ask.answer is not None:
                         break
                     if self.box.bye.is_set():
@@ -2132,7 +2142,7 @@ class Desk:
             return {"look": wakes, "fetch": self.fetch(who) if q["look"] == "1" else [], "ledger": self.book.turn}
         return {}
 
-    def next(self, who, q, hold=25):
+    def next(self, who, q, hold=25, gone=None):
         """The second line of a device: brings it the questions."""
         end, has, me = time.monotonic() + hold, set(q.get("has", "").split(",")), object()
         with self.lock:
@@ -2140,6 +2150,10 @@ class Desk:
             try:
                 while True:
                     now, mine = time.monotonic(), [a for a in self.asks if a.head == who and a.answer is None]
+                    if mine and self.line[who] is me and gone and gone():           # its service ended. Nothing more into this line
+                        self.cut[who] = now; self.line[who] = None
+                    if self.line[who] is not me:
+                        return {"asks": []}
                     for a in mine:
                         if a.id in has:
                             a.got = True
@@ -2154,7 +2168,7 @@ class Desk:
                             a = min(waiting, key=lambda a: (load[a.who], a.made))
                             waiting.remove(a); load[a.who] += 1; free -= 1; a.taken = now; out.append(a)
                     left = end - now
-                    if out or left <= 0 or self.box.bye.is_set() or self.line[who] is not me or who not in self.box.keys:
+                    if out or left <= 0 or self.box.bye.is_set() or who not in self.box.keys:
                         return {"asks": [{"id": a.id, "big": a.big, **a.what} for a in out]}
                     self.lock.wait(min(left, 1) if mine else left)
             finally:
@@ -2349,7 +2363,7 @@ class Desk:
                     what["size"] = max(j["size"], what.get("done", 0))
                 self.change(j, **{**what, "done": what["size"], "at": at}, state="done", ended=time.time(), words=words, problem="")
             elif state == "failed":
-                self.change(j, **what, state="failed", ended=time.time(), problem=body.get("why") if body.get("why") in ("full", "gone", "broken", "stays", "many") else "broken", words=words or "That didn't work.")
+                self.change(j, **what, state="failed", ended=time.time(), problem=body.get("why") if body.get("why") in ("full", "gone", "broken", "stays", "many") else "broken", words=words or f"{cap(YOUR['thor' if who == 'app' else who])} couldn't finish it and didn't say why. \"Again\" tries once more.")
             elif state == "stopped" and j["own"]:
                 self.change(j, **what, state="stopped", ended=time.time(), words=words)
             elif state in self.OPEN:
@@ -2384,6 +2398,8 @@ class Desk:
     def back(self, who):
         """This one is there again: what waited for it goes on at once."""
         with self.lock:
+            self.line[who] = None               # its older line may be dead. If it isn't, it's opened again
+            self.lock.notify_all()
             for a in self.asks:                 # it may have been started anew and know nothing of them. If not, it leaves them out by itself
                 if a.head == who and a.answer is None:
                     a.taken, a.got, a.moved, a.made = 0, False, 0, time.monotonic()
@@ -3108,7 +3124,8 @@ class Box:
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
             most = 5 if who == "phone" else 1       # pages that were closed: the oldest makes room. A device has one line, so an older one is dead
-            if len(self.polls[who]) > most:
+            if len(self.polls[who]) > most:         # for good: a dead one must not be the newest again when this one is answered
+                del self.polls[who][:-most]
                 self.news.notify_all()
             if (away or q.get("quick") or q.get("back")) and who in ("go", "thor"):
                 self.desk.back(who)
@@ -3125,7 +3142,7 @@ class Box:
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
                         or jobs() or app and "ledger" in q and number("ledger") != self.desk.book.turn
-                    if fresh or not after or left <= 0 or ticket not in self.polls[who][-most:] or (wakes := looked()):
+                    if fresh or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     self.news.wait(left)
                 last = [e["id"] for e in self.errands.values() if e["state"] not in OPEN][-30:]
@@ -3135,7 +3152,8 @@ class Box:
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live)}
             finally:
-                self.polls[who].remove(ticket); self.last[who] = time.monotonic()
+                if ticket in self.polls[who]:
+                    self.polls[who].remove(ticket); self.last[who] = time.monotonic()
 
     # files
     def took(self, head, id_, body):
@@ -3468,7 +3486,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
         if part[0] == "look":
             if post and part[1:] == ["piece"] and self.who in ("go", "thor"):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
-            what = box.desk.request(self.who, post, part, q, data if post and part[1:] == ["give"] else self.body(data))
+            what = box.desk.request(self.who, post, part, q, data if post and part[1:] == ["give"] else self.body(data), gone=self.hung_up)
             return self.piece(*what) if isinstance(what, tuple) else self.answer(200, what)
         return self.answer(200, self.route(post, part, q, self.body(data)))
 
@@ -3480,6 +3498,13 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if ask and left:
                 self.box.desk.moving(self.who, ask)
         return b"".join(blocks)
+
+    def hung_up(self):
+        """Whether the one who asked is gone."""
+        try:
+            return bool(select.select([self.connection], [], [], 0)[0]) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
 
     def body(self, data=None):
         if data is None:
@@ -4830,7 +4855,7 @@ def do_join(at, words, name):
                 else:
                     raise OSError
                 if status != 200:
-                    words = what.get("words") or "That didn't work."; continue
+                    words = what.get("words") or f"The mother box said no, without a reason (number {status}). Get a new code there and try that."; continue
                 old = read(os.path.join(at, "settings.json"), {})
                 os.makedirs(at, mode=0o700, exist_ok=True)
                 keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
@@ -4895,7 +4920,7 @@ def do_box(at, what, words):
             print(me.ask("POST", "/unpair", {"head": words})["words"])
         return 0
     except No as n:
-        print(n.words or "That didn't work."); return 1
+        print(n.words or f"The mother box said no, without a reason (\"{n.what}\"). If it happens again, tell Naberius that word."); return 1
 
 
 def flag(args, name, value=False):

@@ -55,6 +55,7 @@ def looking():
     w = house("looking"); B, T, H = w.home("box"), w.home("thor"), w.home("go"); v = Visitor(w)
     put(f"{B}/Films/f.bin", random.randbytes(9_000_000), 1_600_000_000); put(f"{B}/a b#c%.txt", "hello"); put(f"{B}/two\nlines.txt", "x"); put(f"{B}/.ssh/id", "SECRET"); put(f"{w.at}/box/card/Games/g.zip", "g")
     want("the top", v.names("/"), ["Mother Box", "Thor", "Passed through Legion"]); want("the PC, with its other disk", sorted(v.names("/box")), sorted(["Downloads", "Films", "a b#c%.txt", "two lines.txt", "CARD"])); want("on the disk", v.names("/box/+CARD/Games"), ["g.zip"])
+    want("how full it really is", v.ask("free", at="/box/Films")[0][0]["total"], shutil.disk_usage(B).total); about = w.desk.eyes.about; w.desk.eyes.about = lambda a: {k: x for k, x in about(a).items() if k != "disk"}; want("one that doesn't say how big its disk is: no bar", v.last("free", at="/box/Films"), "other way"); w.desk.eyes.about = about
     want("one thing", v.ask("stat", at="/box/Films/f.bin")[0][0], {"name": "f.bin", "folder": False, "size": 9_000_000, "time": 1_600_000_000}); want("a device", (v.ask("stat", at="/thor")[0][0]["show"], v.ask("stat", at="/")[0][0]["folder"]), ("Thor", True))
     want("what isn't there, what is private, and what is no device", [v.last("stat", at=p) or v.names(p) for p in ("/box/none", "/box/.ssh/id", "/go/x", "/../etc/passwd", "/box/../../x")], ["nothing"] * 5); want("nor listed", [v.names(p) for p in ("/box/.ssh", "/nobody", "/box/a b#c%.txt")], ["nothing"] * 3)
     out, data = v.ask("get", at="/box/a b#c%.txt"); want("read", (out[0], data, out[-1]), ({"size": 5}, b"hello", {"end": 1})); want("a folder isn't read", v.last("get", at="/box/Films"), "folder")
@@ -86,6 +87,7 @@ def copying():
     D.Guest.do_up = watched; want("up", v.last("up", **{"from": f"{H}/up.bin", "to": "/thor/Movies/up.bin"}), "done"); D.Guest.do_up = end; want("whole before that is said", at_end, [True])
     want("never over another one", (v.last("up", **{"from": f"{H}/up.bin", "to": "/thor/Movies/up.bin"}), v.last("up", **{"from": f"{H}/f.bin", "to": "/thor/Movies/up.bin", "over": True}), get(f"{T}/Movies/up.bin") == data), ("exists", "stays", True))
     put(f"{H}/.private/x", "from a hidden folder"); want("one that lies where the others can't look", (v.last("up", **{"from": f"{H}/.private/x", "to": "/thor/Movies/given.txt"}), get(f"{T}/Movies/given.txt"), os.listdir(f"{w.at}/box/state/store")), ("done", b"from a hidden folder", []))
+    put(f"{H}/mod.dll", "x"); os.makedirs(f"{B}/Games"); o = v.ask("up", **{"from": f"{H}/mod.dll", "to": "/box/Games/mod.dll"})[0][-1]; want("a program lands in Legion's folder, and the file manager doesn't believe it's beside the game", (o.get("no"), o.get("words"), get(f"{B}/Documents/Legion/mod.dll")), ("stays", "Programs only go into Legion's own folder over there, so nothing can slip one in beside your games. It has arrived, in Mother Box/Documents/Legion, and yours is still here.", b"x")); want("and the list knows that it arrived", until(lambda: rows()[0][:4] == ("mod.dll", "go", "box", "done")))
     want("the top is no place for files", v.last("up", **{"from": f"{H}/up.bin", "to": "/up.bin"}), "stays"); want("nor a private one", v.last("up", **{"from": f"{H}/up.bin", "to": "/box/.ssh/up.bin"}) in ("nothing", "stays", "gone")); want("nor a private name", v.last("up", **{"from": f"{H}/up.bin", "to": "/box/passwords.txt"}), "stays")
     # No room, off in the middle, stopped: never "done"
     room, L.room = L.room, lambda at: 1000 if at.startswith(T) else room(at); o = v.ask("up", **{"from": f"{H}/up.bin", "to": "/thor/Movies/full.bin"})[0][-1]; L.room = room; want("no room", (o.get("no"), "isn't enough room" in o.get("words", ""), "full.bin" in os.listdir(f"{T}/Movies")), ("full", True, False))
@@ -123,7 +125,7 @@ def passed():
     items = {i["name"]: i for o in v.ask("list", at="/passed")[0] for i in o.get("items", [])}
     want("what can be had, and the list", sorted(items), ["List.txt", "Set", "mine (2).txt", "mine.txt", "theirs.txt", "x[2J.txt"]); want("a click leads to where it is, here first", (items["mine.txt"]["to"], items["theirs.txt"]["to"], items["Set"]["to"]), (f"file://{H}/mine.txt", "legion:/thor/Downloads/theirs.txt", f"file://{H}/Downloads/Set"))
     want("and can be read and copied from there", (v.ask("get", at="/passed/theirs.txt")[1], v.last("down", **{"from": "/passed/theirs.txt", "to": f"{H}/t.txt"}), get(f"{H}/t.txt")), (b"theirs", "done", b"theirs"))
-    text = v.ask("get", at="/passed/List.txt")[1].decode(); want("the list in words, newest first", [l.rpartition(", today")[0] for l in text.split("\n")[3:-1]][:5], ["x[2J.txt, copied from the mother box to your Go", "mine.txt, copied from your Go to your Thor", "Set (1 file), copied from the mother box to your Go" if "Set (1 file)" in text else "Set, copied from the mother box to your Go", "theirs.txt, copied from the mother box to your Thor", "mine.txt, copied from your Go to the mother box"])
+    text = v.ask("get", at="/passed/List.txt")[1].decode(); want("the list in words, newest first", (text.split("\n")[2:4], [l[9:] for l in text.split("\n")[4:-1]][:5]), (["", "Today"], ["x[2J.txt, copied from the mother box to your Go", "mine.txt, copied from your Go to your Thor", "Set (1 file), copied from the mother box to your Go" if "Set (1 file)" in text else "Set, copied from the mother box to your Go", "theirs.txt, copied from the mother box to your Thor", "mine.txt, copied from your Go to the mother box"]))
     os.unlink(f"{T}/Downloads/theirs.txt"); os.unlink(f"{B}/theirs.txt"); want("what is gone isn't shown", "theirs.txt" in v.names("/passed"), False); w.door.text = (-1e9, b""); want("but still in the list", "theirs.txt" in v.ask("get", at="/passed/List.txt")[1].decode()); v.gone(); w.close()
 
 
@@ -132,18 +134,18 @@ def strangers():
     w = house("strangers"); put(w.home("box", "a.txt"), "x"); w.door.close(); w.door = D.Door(w.heads["go"], L, f"{run}/s/door").open(); v = Visitor(w); want("any other program", v.ask("list", at="/")[0][-1]["no"], "stranger"); v.gone()
     want("only the owner's account can reach it", (oct(os.stat(w.door.at).st_mode & 0o777), oct(os.stat(D.os.path.dirname(w.door.at)).st_mode & 0o777)), ("0o600", "0o700"))
     bin_ = f"{top}/bin"; os.makedirs(bin_, exist_ok=True); real = os.path.realpath(sys.executable)
-    for n in ("kioworker", "dolphin", "kioclient", "claude", "gwenview"):
+    for n in ("kioworker", "dolphin", "kioclient", "claude", "gwenview", "kio-fuse"):
         shutil.copy(real, f"{bin_}/{n}")
-    worker = "import socket, json, sys; c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); f = c.makefile('rb'); c.sendall(b'{\"do\": \"list\", \"at\": \"/box\"}\\n'); o = json.loads(f.readline()); print(o.get('no') or [i['name'] for i in o['items']])"
-    app_ = "import socket, subprocess, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[4]); s.listen(); print(subprocess.run([sys.argv[1], '-I', '-c', sys.argv[2], sys.argv[3], 'local:' + sys.argv[5]], capture_output=True, text=True).stdout.strip())"
-    def visit(app, by=None, socket_=None):
-        at = f"{run}/{app}{time.monotonic_ns()}.1.kioworker.socket"; line = [f"{bin_}/{app}", "-I", "-c", app_, f"{bin_}/kioworker", worker, w.door.at, at, socket_ or at]
+    worker = "import socket, json, sys; c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); f = c.makefile('rb'); c.sendall(json.dumps({'do': 'list', 'at': sys.argv[2]}).encode() + b'\\n'); o = json.loads(f.readline()); print(o.get('no') or [i['name'] for i in o['items']])"
+    app_ = "import socket, subprocess, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[4]); s.listen(); print(subprocess.run([sys.argv[1], '-I', '-c', sys.argv[2], sys.argv[3], sys.argv[6], 'local:' + sys.argv[5]], capture_output=True, text=True).stdout.strip())"
+    def visit(app, by=None, socket_=None, where="/box"):
+        at = f"{run}/{app}{time.monotonic_ns()}.1.kioworker.socket"; line = [f"{bin_}/{app}", "-I", "-c", app_, f"{bin_}/kioworker", worker, w.door.at, at, socket_ or at, where]
         if by:
             line = [f"{bin_}/{by}", "-I", "-c", "import subprocess, sys; print(subprocess.run(sys.argv[1:], capture_output=True, text=True).stdout.strip())", *line]
         r = subprocess.run(line, capture_output=True, text=True, env={**os.environ, "PYTHONHOME": sys.base_prefix}); return r.stdout.strip() or r.stderr[-300:]
     above = L.above; L.above = lambda pid: [p for n, p in enumerate(above(pid)) if os.getpid() not in [q for q, _ in above(pid)[:n + 1]]]         # a Claude may have started this test
     good = "['Downloads', 'a.txt', '+CARD']"
-    want("the file manager", visit("dolphin"), good); want("what is opened from it", visit("gwenview"), good); want("the program for commands", visit("kioclient"), "stranger"); want("a file manager that a Claude started", visit("dolphin", "claude"), "stranger"); want("a socket of nobody", visit("dolphin", socket_="/nowhere.1.kioworker.socket"), "stranger"); w.close()
+    want("the file manager", visit("dolphin"), good); want("what is opened from it", visit("gwenview"), good); want("the program for commands", visit("kioclient"), "stranger"); want("a file manager that a Claude started", visit("dolphin", "claude"), "stranger"); put(w.home("box", "Films/f.srt"), "x"); want("the way for programs that know nothing of KDE leads only where the owner has been", (visit("kio-fuse", where="/box/Films"), visit("dolphin", where="/box/Films"), visit("kio-fuse", where="/box/Films"), visit("kio-fuse", where="/box/Downloads")), ("nothing", "['f.srt']", "['f.srt']", "nothing")); want("a socket of nobody", visit("dolphin", socket_="/nowhere.1.kioworker.socket"), "stranger"); w.close()
 
 
 def beside():

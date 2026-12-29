@@ -99,7 +99,7 @@ class Legion : public KIO::WorkerBase {
         if (why == QLatin1String("folder")) return WorkerResult::fail(KIO::ERR_IS_DIRECTORY, path);
         if (why == QLatin1String("other way")) return WorkerResult::fail(KIO::ERR_UNSUPPORTED_ACTION, path);
         const QString words = o[QLatin1String("words")].toString();
-        return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, words.isEmpty() ? QStringLiteral("That didn't work.") : words);
+        return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, words.isEmpty() ? QStringLiteral("Legion on this Go said no, without a reason. Try once more. If it stays so, ask Naberius to look at Legion.") : words);
     }
 
     static KIO::UDSEntry entry(const QJsonObject &o) {

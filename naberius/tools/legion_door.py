@@ -18,7 +18,7 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-NAMES = {"box": ("Mother Box", "computer"), "thor": ("Thor", "input-gaming"), "passed": ("Passed through Legion", "document-open-recent")}
+NAMES = {"box": ("Mother Box", "legion-box"), "thor": ("Thor", "legion-thor"), "passed": ("Passed through Legion", "legion-letter")}          # their own signs, data/icons
 KEPT_OUT = re.compile(r"(?i)(kio-?client|kde-?open|python|perl|ruby|node|bash|sh|claude|naberius)[\d.]*$")       # what somebody would use who isn't looking at a window
 PLUGIN = ("/usr/lib64/qt6/plugins/kf6/kio/legion.so", "/usr/lib/qt6/plugins/kf6/kio/legion.so")
 
@@ -142,6 +142,7 @@ class Door:
         self.me, self.L, self.at, self.check = me, legion, at or door_at(), check
         self.look, self.beside_ = legion.Look(me, own=True), None
         self.renamed, self.listed, self.batches, self.text, self.lock = {}, {}, {}, (-1e9, b""), threading.Lock()
+        self.shown = {}                         # {folder: when}: where the owner has been
 
     # coming and going
     def open(self):
@@ -176,24 +177,34 @@ class Door:
             threading.Thread(target=Guest(self, c).stay, daemon=True).start()
 
     def stranger(self, c):
-        """Why this one doesn't get in, or nothing. An honest program can't go wrong here; one that lies to get in runs as the owner anyway and finds the key itself."""
+        """(why this one doesn't get in or nothing, which program it is). An honest program can't go wrong here; one that lies to get in runs as the owner anyway and finds the key itself."""
         pid, uid, _ = struct.unpack("3i", c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
         if uid != os.getuid():
-            return "This isn't your Go."
+            return "This isn't your Go.", ""
         if not self.check:
-            return ""
+            return "", "test"
         no = "Only the file manager and what you open from it gets in here."
         try:
             with open(f"/proc/{pid}/cmdline", "rb") as f:
                 line = f.read().rstrip(b"\0").split(b"\0")
             if not re.fullmatch(r"kioworker(6)?", os.path.basename(os.readlink(f"/proc/{pid}/exe"))) or b"kioworker.socket" not in line[-1]:
-                return no
+                return no, ""
             app = owner_of(line[-1].decode().partition(":")[2])
-            if not app or KEPT_OUT.match(os.path.basename(os.readlink(f"/proc/{app}/exe"))) or any(n == "claude" for _, n in self.L.above(app)):
-                return no
+            name = os.path.basename(os.readlink(f"/proc/{app}/exe")) if app else ""
+            if not name or KEPT_OUT.match(name) or any(n == "claude" for _, n in self.L.above(app)):
+                return no, name
         except (OSError, ValueError, IndexError):
-            return no
-        return ""
+            return no, ""
+        return "", name
+
+    def been(self, folder, look=False):
+        """The owner sees this folder in the file manager. look: only ask whether they have, in the last hour."""
+        with self.lock:
+            now = time.monotonic()
+            self.shown = {f: t for f, t in self.shown.items() if now - t < 3600}
+            if not look or folder in self.shown:
+                self.shown[folder] = now
+            return folder in self.shown or look and any(f.startswith(folder.rstrip("/") + "/") for f in self.shown)
 
     def away(self, why):
         """Why the PC can't be reached, and what helps."""
@@ -278,13 +289,16 @@ class Door:
         """The whole list, for reading."""
         when, text = self.text
         if time.monotonic() - when > 10:
-            lines, before = [], None
+            lines, before, day = [], None, ""
             while True:
                 r = self.look.ledger(most=1000, before=before)
                 if not lines:
                     age = r["late"]
-                    lines = ["Passed through Legion", r["says"]] + ([f"The mother box is off. This is what I knew {'a moment' if age < 120 else self.L.count(round(age / 60), 'minute') if age < 7200 else self.L.count(round(age / 3600), 'hour') if age < 172800 else self.L.count(round(age / 86400), 'day')} ago."] if age else []) + [""]
-                lines += [self.L.said(e) for e in r["entries"]]
+                    lines = ["Passed through Legion", r["says"]] + ([f"The mother box is off. This is what I knew {'a moment' if age < 120 else self.L.count(round(age / 60), 'minute') if age < 7200 else self.L.count(round(age / 3600), 'hour') if age < 172800 else self.L.count(round(age / 86400), 'day')} ago."] if age else [])
+                for e in r["entries"]:
+                    if (now := self.L.day_of(e["time"])) != day:
+                        day = now; lines += ["", self.L.cap(day)]
+                    lines.append(f"  {time.strftime('%H:%M', time.localtime(e['time']))}  {self.L.sentence(e)}" + (f". {e['why']}" if e.get("why") else ""))
                 if not r["more"] or not r["entries"]:
                     break
                 before = r["entries"][-1]["n"]
@@ -310,7 +324,7 @@ class Guest:
     """One program at the door. It asks one thing after the other."""
     def __init__(self, door, c):
         self.door, self.look, self.L, self.c, self.file, self.lock = door, door.look, door.L, c, None, threading.Lock()
-        self.ears = c.makefile("rb")
+        self.ears, self.name = c.makefile("rb"), ""
 
     def say(self, _data=b"", **what):
         try:
@@ -349,7 +363,8 @@ class Guest:
     def stay(self):
         try:
             with self.c:
-                if no := self.door.stranger(self.c):
+                no, self.name = self.door.stranger(self.c)
+                if no:
                     self.ears.readline(1 << 16); self.say(no="stranger", words=no)
                     return
                 while line := self.ears.readline(1 << 16):
@@ -357,7 +372,7 @@ class Guest:
                     try:
                         getattr(self, "do_" + a["do"])(a)
                     except self.L.No as n:
-                        self.say(no="nothing" if n.what in ("nothing", "gone", "place") else n.what, words=n.words or "That didn't work.")
+                        self.say(no="nothing" if n.what in ("nothing", "gone", "place") else n.what, words=n.words or f"The mother box said no, without a reason (\"{n.what}\"). Try once more. If it stays so, tell Naberius that word.")
                     except self.L.Away as away:
                         self.say(no="away", words=self.door.away(away.why))
                     except Stop:
@@ -386,8 +401,16 @@ class Guest:
         name, icon = NAMES[head]
         return {"name": head, "show": name, "folder": True, "icon": icon, "fixed": head == "passed"}
 
+    def known(self, path):
+        """Programs that know nothing of KDE see an opened file in a folder under /run/user, and so does every other program, for as long as the owner is signed in.
+        So that way leads only where they have just been in the file manager, not through the whole PC."""
+        path = path.strip("/")
+        if self.name.startswith("kio-fuse") and path and not self.door.been(path, True) and not self.door.been(path.rpartition("/")[0], True):
+            raise self.L.nothing()
+
     def real(self, path):
         """A place of a file, also of one in "Passed through Legion"."""
+        self.known(path)
         head, _, name = path.strip("/").partition("/")
         if head != "passed" or not name:
             return self.door.place(path)
@@ -400,11 +423,19 @@ class Guest:
     # looking
     def do_list(self, a):
         path = a["at"].strip("/")
+        if self.name.startswith("kio-fuse"):
+            if path and not self.door.been(path, True):
+                raise self.L.nothing()
+        else:
+            self.door.been(path)
         if not path:
             self.say(items=[self.top(h) for h in [*self.door.heads(), "passed"]])
         elif path == "passed":
-            text = self.door.list_txt()
-            self.say(items=[{"name": "List.txt", "folder": False, "size": len(text), "time": round(time.time())}, *self.patiently(self.door.passed)])
+            text, items = self.door.list_txt(), self.patiently(self.door.passed)
+            for i in items:                     # one click opens them where they are
+                if i["to"].startswith("legion:/") and not self.name.startswith("kio-fuse"):
+                    self.door.been(urllib.parse.unquote(i["to"][8:]))
+            self.say(items=[{"name": "List.txt", "folder": False, "size": len(text), "time": round(time.time())}, *items])
         else:
             at, first, seen = self.door.place(path), 0, set()
             while True:
@@ -434,8 +465,9 @@ class Guest:
     def do_free(self, a):
         at = self.door.place(a["at"])
         r = self.patiently(self.look.about, at) if at else {}
-        free = r.get("free") or 0
-        self.say(free=free, total=free)
+        if not r.get("disk") or r.get("free") is None:          # an older Legion over there doesn't say it. A wrong bar is worse than none
+            raise self.L.No(501, "other way")
+        self.say(free=r["free"], total=r["disk"])
 
     def do_get(self, a):
         if a["at"].strip("/") == "passed/List.txt":
@@ -533,6 +565,7 @@ class Guest:
                 raise self.L.No(410, "stopped", "This copy was stopped on another device.")
             ok = True
             batch.end(n, size, at)
+            return at
         except Stop:
             batch.end(n, size, cut=True)
             raise
@@ -566,7 +599,13 @@ class Guest:
             raise self.L.No(400, "folder", "That is no file.")
         folder, name = self.goal(a)
         self.say(size=st.st_size)
-        self.send(path, st.st_size, folder, name, self.look.eyes.place(path) if self.door.me.open_to_look() else "")
+        self.arrived(folder, self.send(path, st.st_size, folder, name, self.look.eyes.place(path) if self.door.me.open_to_look() else ""), "yours is still here")
+
+    def arrived(self, folder, at, mine):
+        """It's whole over there. The file manager looks for it where it was put. A program lies somewhere else, and then the owner's own must not be deleted now."""
+        if at.rpartition("/")[0] != folder.rstrip("/") and self.L.ending(at) in self.L.PLANTS | {"desktop"}:
+            head, _, rest = at.partition(":")
+            raise self.L.No(422, "stays", f"Programs only go into Legion's own folder over there, so nothing can slip one in beside your games. It has arrived, in {NAMES[head][0] if head in NAMES else head}{rest.rpartition('/')[0]}, and {mine}.")
         self.say(end=1)
 
     def send(self, path, size, folder, name, source):
@@ -577,7 +616,7 @@ class Guest:
             else:                               # it lies where the others may not look, but the owner gives it away
                 id_ = self.push(path, size, folder, name, tell)
             return self.follow(id_, tell)
-        self.carry(("up", self.door.me.head, head), source, folder, name, size, bring)
+        return self.carry(("up", self.door.me.head, head), source, folder, name, size, bring)
 
     def push(self, path, size, folder, name, tell):
         id_, at, stamp = secrets.token_hex(8), 0, self.L.Eyes.stamp(os.stat(path))
@@ -638,8 +677,7 @@ class Guest:
                         f.write(b); left -= len(b); size += len(b)
                     if left:
                         raise Stop
-            self.send(path, size, folder, name, "")
-            self.say(end=1)
+            self.arrived(folder, self.send(path, size, folder, name, ""), "nothing is lost")
         finally:
             with contextlib.suppress(OSError):
                 os.unlink(path)
