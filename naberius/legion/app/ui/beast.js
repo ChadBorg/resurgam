@@ -10,7 +10,14 @@ const straight = [Math.sin(STANDS * R), -Math.cos(STANDS * R)]
 export const upright = (x = 0, y = 0, long = 1) => Array.from({length: NODES}, (_, i) => { const u = TOP * i / (NODES - 1) * long; return [x + straight[0] * u, y + straight[1] * u] })
 const chain = (p, bones, d) => { const out = [p]; for (const [a, l] of bones) { const [x, y] = out[out.length - 1]; out.push([x + d * Math.cos(a * R) * l, y - Math.sin(a * R) * l]) } return out }
 // Where the spine runs, k from 0 (the iron) to 1 (the palm), and which way it goes there
-const course = way => { const n = way.length - 1, at = i => way[clamp(i, 0, n)], ends = i => (i < 0 ? two(way[0], way[1], -1) : i > n ? two(way[n], way[n - 1], -1) : at(i)); return k => { const f = clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), t = f - i, [a, b, c, d] = [ends(i - 1), at(i), at(i + 1), ends(i + 2)], p = [0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)), v = [0, 1].map(j => .5 * (c[j] - a[j] + 2 * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t + 3 * (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t)), l = Math.hypot(...v) || 1; return [p, [v[0] / l, v[1] / l]] } }
+const course = way => {
+  const n = way.length - 1, first = two(way[0], way[1], -1), last = two(way[n], way[n - 1], -1), at = i => (i < 0 ? first : i > n ? last : way[i]); let was = null, is = null
+  return k => {          // asked for the same place many times one after the other
+    if (k === was) return is; const f = clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), t = f - i, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2), p = [0, 0], v = [0, 0]
+    for (let j = 0; j < 2; j++) { const A = a[j], B = b[j], C = c[j], D = d[j]; p[j] = .5 * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t * t + (3 * B - A - 3 * C + D) * t ** 3); v[j] = .5 * (C - A + 2 * (2 * A - 5 * B + 4 * C - D) * t + 3 * (3 * B - A - 3 * C + D) * t * t) }
+    const l = Math.hypot(v[0], v[1]) || 1; v[0] /= l; v[1] /= l; was = k; return is = [p, v]
+  }
+}
 
 // The claw as staff.js leaves it: every pose starts from here or ends here
 export const CLAW = {
@@ -45,9 +52,10 @@ export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, l
     const [S, E, H] = w.p, tips = w.skin.map(q => q[2]), mids = w.skin.map(q => q[1]), hip = [w.d * mix(3, 4.6, W), mix(2, 9, W)], rag = 1 - part(o.web, 0, .5), dip = (a, b, k) => two(two(a, b, .5), H, k)
     s.group(() => {
       const edge = [S, E, H, mids[0], tips[0], dip(tips[0], tips[1], mix(.3, .22, rag)), tips[1], dip(tips[1], tips[2], mix(.3, .22, rag)), tips[2], dip(tips[2], hip, mix(.34, .16, rag)), hip], seen = new Sheet(s.w, s.h, s.ox, s.oy); seen.m = s.m; seen.s = s.s; seen.poly(edge, M.batSkin, {puff: 3 + W, tilt: [w.d * -.12, .2]})
-      const bones = [[S, E], [E, H], ...w.skin.map((q, j) => [q[0], tips[j]])].map(q => q.map(v => s.map(v))), [ax, ay] = s.map(H), scale = .2 / o.size
-      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (!seen.data[i + 3]) continue
-        const near = Math.min(...bones.map(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - a[0] - q * dx, y - a[1] - q * dy) })), away = Math.hypot(x - ax, y - ay) / (30 * o.size)
+      const bones = [[S, E], [E, H], ...w.skin.map((q, j) => [q[0], tips[j]])].flatMap(q => { const [a, b] = q.map(v => s.map(v)), dx = b[0] - a[0], dy = b[1] - a[1]; return [a[0], a[1], dx, dy, dx * dx + dy * dy || 1] }), [ax, ay] = s.map(H), scale = .2 / o.size
+      const on = edge.map(v => s.map(v)), side = (i, max) => [Math.max(0, Math.floor(Math.min(...on.map(v => v[i]))) - 1), Math.min(max - 1, Math.ceil(Math.max(...on.map(v => v[i]))) + 1)], [x0, x1] = side(0, s.w), [y0, y1] = side(1, s.h)
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * s.w + x) * 4; if (!seen.data[i + 3]) continue
+        let least = 1e9; for (let j = 0; j < bones.length; j += 5) { const X = x - bones[j], Y = y - bones[j + 1], dx = bones[j + 2], dy = bones[j + 3], q = Math.max(0, Math.min(1, (X * dx + Y * dy) / bones[j + 4])), u = X - q * dx, v = Y - q * dy, d = u * u + v * v; if (d < least) least = d } const near = Math.sqrt(least), away = Math.hypot(x - ax, y - ay) / (30 * o.size)
         if (near > mix(1.2, .8, rag) && cloud((x - ax) * mix(scale, .23, rag) + 40, (y - ay) * mix(scale, .23, rag) + 9 * w.d + 40, 2) < mix(.3 + .22 * clamp(away - .5, 0, 1) + .5 * (1 - o.web) - .02 * near, .85 + .03 * near, rag)) continue; if (rag > .7) { s.put(x, y, M.batSkin, seen.data[i + 1] / 127.5 - 1, seen.data[i + 2] / 127.5 - 1, (seen.data[i + 3] - 128) / 16 - 1.2); continue }
         const vein = cloud((x - ax) * scale * 2.4 + 7, (y - ay) * scale * 2.4 + 90, 2); s.put(x, y, M.lining, seen.data[i + 1] / 127.5 - 1, seen.data[i + 2] / 127.5 - 1, 1.6 - 1.4 * away + (Math.abs(vein - .5) < .035 ? 1.4 : 0) + (near < 1.6 ? -1.6 : 0)) }
       for (const [j, q] of w.skin.entries()) s.line([q[0], mids[j], tips[j]], rag > .7 ? 1 : [1.8, 1.4, 1], M.batArm, {lift: mix(.6, -.6, rag)})
