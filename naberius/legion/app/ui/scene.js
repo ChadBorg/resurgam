@@ -36,6 +36,7 @@ export function build(stage) {
 }
 const falls = a => a.what === "case" && a.wrist[1] - a.elbow[1] > 4          // the arm hangs by its own weight
 const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.map(n => q(n, 2)).join("_") : typeof v === "number" ? q(v, 100) : v)).join(",")
+const even = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? q(v, 100) : v]))          // the numbers as pose() writes them: one name, one picture
 // s says how everything stands. See rest() for what there is.
 export function draw(stage, s) {
   const put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
@@ -72,7 +73,7 @@ export function draw(stage, s) {
   const before = s.goer && s.goer.y > -10; if (s.goer && !before) goer(s.goer); if (s.held) held(s.held)          // before: he has come round his chair and is in front of it
   him_all(-27, 134)
   const staffs = () => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
-    if (g.k !== 0) { const {up = 0, ...h} = g, c = {k: 1, turn: 0, lit, ...h}; him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
+    if (g.k !== 0) { const {up = 0, ...h} = g, c = even({k: 1, turn: 0, lit, ...h}); him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null) staffs()
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); if (before) goer(s.goer); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms")
   if (s.seat && !s.seat.front) seat(s.seat)
