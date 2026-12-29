@@ -1,0 +1,28 @@
+{
+    "KDE-KIO-Protocols": {
+        "legion": {
+            "Class": ":internet",
+            "Icon": "naberius",
+            "X-DocPath": "",
+            "copyFromFile": true,
+            "copyToFile": true,
+            "defaultMimetype": "application/octet-stream",
+            "deleting": false,
+            "exec": "kf6/kio/legion",
+            "input": "none",
+            "linking": false,
+            "listing": ["Name", "Type", "Size", "Date", "Access"],
+            "makedir": true,
+            "maxInstances": 8,
+            "maxInstancesPerHost": 8,
+            "moving": false,
+            "opening": true,
+            "output": "filesystem",
+            "protocol": "legion",
+            "reading": true,
+            "source": true,
+            "truncating": true,
+            "writing": true
+        }
+    }
+}

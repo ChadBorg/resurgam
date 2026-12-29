@@ -1,0 +1,11 @@
+# The part that KDE's programs load. Also builds by itself: cmake -S naberius/legion/door -B build
+cmake_minimum_required(VERSION 3.22)
+project(legion-door LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+find_package(KF6KIO REQUIRED)
+add_library(legion-door MODULE legion.cpp)
+set_target_properties(legion-door PROPERTIES PREFIX "" OUTPUT_NAME legion)
+target_link_libraries(legion-door PRIVATE Qt6::Core KF6::KIOCore)
+install(TARGETS legion-door LIBRARY DESTINATION lib64/qt6/plugins/kf6/kio)

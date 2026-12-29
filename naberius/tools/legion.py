@@ -561,8 +561,10 @@ SECRET_FILES = ("*.kdb", "*.kdbx", "*.pem", "*.key", "*.ppk", "*.pfx", "*.p12", 
 SECRET_WORDS = re.compile(r"passw(or[dt]|ö|oe|d)|pass(code|phrase|key)|kennw(o|ö|oe)rt|credential|seed[ _-]?phrase|recovery[ _-]?(code|key|phrase)|backup[ _-]?code|2fa|private[ _-]?key|mnemonic|1password|bitwarden|lastpass|keepass|dashlane|nordpass|zugangsdaten")
 LISTS = re.compile(r"(?<![a-z])(log-?ins?|pwd?s?|pins?|accounts? (info|data|list|details))(?![a-z])")
 WORDY = {"", "txt", "md", "csv", "tsv", "json", "xml", "yml", "yaml", "ini", "cfg", "conf", "log", "html", "htm", "rtf", "doc", "docx", "odt", "pages", "xls", "xlsx", "ods", "numbers", "pdf", "zip", "7z", "rar", "gz", "bak", "old", "png", "jpg", "jpeg", "heic", "webp", "one"}
-RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "pif", "hta", "cpl", "msc", "jar", "reg", "lnk", "url", "appref-ms", "application", "gadget", "inf", "dll", "sys", "py", "pyw", "sh", "settingcontent-ms", "xll", "xlam", "appx", "msix", "appinstaller", "diagcab", "chm", "iso", "vhd", "vhdx", "img"}
+RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "pif", "hta", "cpl", "msc", "jar", "reg", "lnk", "url", "appref-ms", "application", "gadget", "inf", "dll", "sys", "py", "pyw", "sh", "settingcontent-ms", "xll", "xlam", "appx", "msix", "appinstaller", "diagcab", "chm", "iso", "vhd", "vhdx", "img",
+        "asi", "ocx", "drv", "pyd", "pth", "msu", "sct", "wsc", "ps1xml", "mof"}
 PLANTS = RUNS - {"iso", "img", "vhd", "vhdx"}           # a program could be tricked into running these when they lie beside it. Pictures of disks only lie there
+PROFILES = ("windowspowershell", "powershell")          # in Documents. What lies in them runs with every PowerShell
 TRAPS = ("desktop.ini", "autorun.inf", "folder.htt", "*.lnk", "*.url", "*.scf", "*.library-ms", "*.search-ms", "*.searchconnector-ms", "*.settingcontent-ms")
 _FILES, _TRAPS = (re.compile("|".join(map(fnmatch.translate, p))) for p in (SECRET_FILES, TRAPS))
 _NOT_NT = re.compile(r'[<>:"|?*\\\x00-\x1f]|[. ]$|(?i:^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$))')
@@ -912,8 +914,9 @@ class Eyes:
                 if little := inner_picture(data):
                     return little, f"0 {len(little)} {len(little)} {self.stamp(s)}"
         if not WINDOWS and self.head != "thor":
-            name = hashlib.md5(b"file://" + urllib.parse.quote(os.fsencode(self.real(parts)), safe="/~!$&'()*+,;=:@-._").encode(), usedforsecurity=False).hexdigest() + ".png"
-            for size in ("large", "x-large", "normal"):
+            real = self.real(parts); ways = {real, os.path.expanduser("~") + real[len(self.home):] if real.startswith(self.home + os.sep) else real, real.replace("/var/home/", "/home/", 1)}        # as the file manager saw it
+            names = [hashlib.md5(b"file://" + urllib.parse.quote(os.fsencode(p), safe="/~!$&'()*+,;=:@-._").encode(), usedforsecurity=False).hexdigest() + ".png" for p in ways]
+            for size, name in ((size, n) for size in ("large", "x-large", "normal") for n in names):
                 with contextlib.suppress(OSError), open(os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "thumbnails", size, name), "rb") as f:
                     data = f.read(300001)
                     if len(data) <= 300000 and f"Thumb::MTime\0{int(s.st_mtime)}".encode() in data:
@@ -981,7 +984,7 @@ class Eyes:
         """The folder something may be put into."""
         parts = split(at)[1]
         real = self.usual() if parts is None else self.real(parts, True)
-        if WINDOWS and any(p.casefold() in ("windowspowershell", "powershell") for p in real.split(os.sep)):
+        if WINDOWS and any(p.casefold() in PROFILES for p in real.split(os.sep)):
             raise No(422, "stays", "What lies there runs by itself on the PC, so I put nothing in it.")
         return real
 
@@ -990,9 +993,13 @@ class Eyes:
         new = fits_there(name)
         if secret(new, folder):
             raise No(422, "stays", "Things with such a name stay where they are.")
+        if self.head == "box" and new.casefold() in PROFILES:
+            raise No(422, "stays", "What lies in a folder of that name runs by itself on the PC, so I don't make one.")
         return new
 
     def folder(self, a):
+        if not re.search(r"[^\s./\\-]", a["name"]):
+            raise No(422, "name", "That name doesn't work.")
         real, name = self.goal(a["at"]), self.fresh(a["name"], True)
         for n in range(1, 1000):
             new = name if n == 1 else f"{name} ({n})"
@@ -1075,7 +1082,7 @@ class Book:
     BLANK = {"n": 0, "c": 0, "id": "", "time": 0, "name": "", "kind": "other", "size": -1, "files": 1, "from": "", "from_at": "", "to": "", "to_at": "", "by": "", "asked": "", "errand": "", "state": "waiting", "why": "", "names": []}
 
     def __init__(self, path):
-        self.path, self.lock = path, threading.RLock()
+        self.path, self.lock, self.size, self.base = path, threading.RLock(), 0, 0
         self.of, self.all, self.turn, self.next, self.lines, self.day = secrets.token_hex(6), {}, 0, 1, 0, (-1e9, 0)
         self.fresh = True
         with contextlib.suppress(OSError), open(path, encoding="utf-8", errors="replace") as f:
@@ -1087,7 +1094,7 @@ class Book:
                         self.of, self.fresh, self.next, self.turn = str(e["of"]), False, int(e.get("next", 1)), int(e.get("turn", 0))
                     elif "first" in e:
                         self.cut(int(e["first"])); self.turn = max(self.turn, int(e.get("turn", 0)))
-                    elif e := self.fit(e):
+                    elif e := self.fit(e if "names" in e or e.get("id") not in self.all else {**e, "names": self.all[e["id"]]["names"]}):
                         self.all[e["id"]] = e
                         self.turn, self.next = max(self.turn, e["c"]), max(self.next, e["n"] + 1)
         self.all = {e["id"]: e for e in sorted(self.all.values(), key=lambda e: e["n"])}
@@ -1121,8 +1128,8 @@ class Book:
             if end and (f.seek(end - 1), f.read(1))[1] != b"\n":        # torn off by a power cut
                 f.write(b"\n")
             f.write("".join(json.dumps({k: v for k, v in w.items() if v != ""}, separators=(",", ":")) + "\n" for w in what).encode())
-            self.lines += len(what)
-        if self.lines > 2 * len(self.all) + 2000:
+            self.lines += len(what); self.size = f.tell()
+        if self.lines > 2 * len(self.all) + 2000 or self.size > 2 * self.base + (1 << 20):
             self.whole()
 
     def whole(self):
@@ -1132,7 +1139,7 @@ class Book:
             with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                 f.write(json.dumps({"of": self.of, "next": self.next, "turn": self.turn}) + "\n")
                 f.writelines(json.dumps({k: v for k, v in e.items() if v != ""}, separators=(",", ":")) + "\n" for e in self.all.values())
-                f.flush(); os.fsync(f.fileno())
+                f.flush(); os.fsync(f.fileno()); self.size = self.base = f.tell()
             os.replace(new, self.path)
             self.lines = len(self.all) + 1
 
@@ -1145,7 +1152,7 @@ class Book:
                 return False
             self.turn += 1; e["c"] = self.turn
             self.next = max(self.next, e["n"] + 1)
-            self.all[id_] = e; self.add(e)
+            self.all[id_] = e; self.add({k: v for k, v in e.items() if k != "names" or not old or old["names"] != v})        # they are written once
             if not old:
                 self.trim()
             return True
@@ -1236,7 +1243,7 @@ def device(head):
 
 def sentence(e):
     """"Film.mp4, copied from your Go to your Thor"."""
-    many = f" ({count(e['files'], 'file')})" if e["files"] != 1 else ""
+    many = f" ({count(e['files'], 'file')})" if e["files"] != 1 and not re.match(r"[\d,]+ (file|thing)s\b", e["name"]) else ""
     what = {"done": "copied", "failed": "didn't get", "stopped": "stopped on the way"}.get(e["state"], "on the way")
     return f"{shows(e['name'])}{many}, {what} from {device(e['from'])} to {device(e['to'])}"
 
@@ -1441,22 +1448,21 @@ class Look:
         next_, end = first + len(data), whole if last is None else min(whole, last + 1)
         if next_ >= end:
             return
-        with concurrent.futures.ThreadPoolExecutor(self.AHEAD) as pool:
-            try:
-                while next_ < end or ahead:
-                    size = min(BIG, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
-                    while next_ < end and len(ahead) < self.AHEAD:
-                        ahead.append(pool.submit(one, next_, min(size, end - next_)))
-                        next_ += min(size, end - next_)
-                    data, f, took = ahead.popleft().result()
-                    yield data
-            finally:
-                for a in ahead:
-                    a.cancel()
+        pool = concurrent.futures.ThreadPoolExecutor(self.AHEAD)
+        try:
+            while next_ < end or ahead:
+                size = min(BIG, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
+                while next_ < end and len(ahead) < self.AHEAD:
+                    ahead.append(pool.submit(one, next_, min(size, end - next_)))
+                    next_ += min(size, end - next_)
+                data, f, took = ahead.popleft().result()
+                yield data
+        finally:                                # who doesn't want any more doesn't wait for what is under way
+            pool.shutdown(wait=False, cancel_futures=True)
 
-    def save(self, at, path, tell=None):
+    def save(self, at, path, tell=None, over=True, when=None):
         """Puts a file somewhere on this device, to open or show it here. Whole or not at all, and not a copy for the Ledger."""
-        part, facts, done = f"{path}.{secrets.token_hex(4)}.part", {}, 0
+        part, facts, done = os.path.join(os.path.dirname(path), f".legion-{secrets.token_hex(8)}.part"), {}, 0
         try:
             with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb") as f:
                 blocks = self.stream(at, facts=facts)
@@ -1467,7 +1473,9 @@ class Look:
                             return None
             if done != facts["size"]:
                 raise Away()
-            os.replace(part, path)
+            if when:
+                os.utime(part, (time.time(), when))
+            os.replace(part, path) if over else rename_new(part, path)
             return path
         finally:
             gone(part)
@@ -1534,6 +1542,11 @@ def rename_new(old, new):
     if os.path.lexists(new):                    # a card that doesn't know how
         raise FileExistsError(errno.EEXIST, "taken")
     return os.rename(old, new)
+
+
+def deep(path):
+    """Windows takes long paths only when they are written like this."""
+    return "\\\\?\\" + os.path.abspath(path) if WINDOWS and not path.startswith("\\\\") else path
 
 
 class Porter:
@@ -1623,7 +1636,7 @@ class Porter:
                 self.say(j, state="waiting", words=f"{ended(n.words)} It goes on by itself when that works again." if n.words else "")
                 pause = 5
             else:
-                self.over(j, n.what if n.what in ("full", "gone") else "gone" if n.what == "nothing" else "broken", "It isn't there any more." if n.what == "nothing" else n.words)
+                self.over(j, n.what if n.what in ("full", "gone", "stays", "many") else "gone" if n.what == "nothing" else "broken", "It isn't there any more." if n.what == "nothing" else n.words)
         except Away:
             pause = 2                           # the PC is off, or the line broke
         except OSError as problem:
@@ -1639,7 +1652,7 @@ class Porter:
                     self.scrap(self.jobs)
                 if pause:
                     n = self.tries[id_] = self.tries.get(id_, 0) + 1
-                    self.later[id_] = time.monotonic() + min(pause * 2 ** min(n - 1, 5), 60)
+                    self.later[id_] = time.monotonic() + min(pause * 2 ** min(n - 1, 5), 15 if pause == 2 else 60)
             with self.wake:
                 self.wake.notify_all()
 
@@ -1684,6 +1697,7 @@ class Porter:
                 raise No(422, "stays", "Windows reads such a file by itself as soon as it sees it, so I don't put it there.")
             if what["kind"] != "folder" and ending(name) in PLANTS and not (folder + os.sep).startswith(me.usual() + os.sep):
                 folder, words = me.usual(), "Programs always land in Documents, Legion, so nothing can slip one in beside your games."
+        folder = deep(folder)
         part = os.path.join(folder, f".legion-{j['id']}.part")
         if half.get("part") != part:
             self.throw(half.get("part")); half = {"part": part}
@@ -1727,7 +1741,7 @@ class Porter:
     def done(self, j, at, new, half):
         for _ in range(5):                      # the file is there: nothing may begin anew now
             try:
-                self.tell(j["id"], {"state": "done", "at": self.eyes.place(new), **{k: half.get(k) for k in ("done", "here", "files", "size", "left", "words")}})
+                self.tell(j["id"], {"state": "done", "at": self.eyes.place(new[4:] if WINDOWS and new.startswith("\\\\?\\") else new), **{k: half.get(k) for k in ("done", "here", "files", "size", "left", "words")}})
                 break
             except No as n:
                 if n.status == 404:
@@ -1797,7 +1811,7 @@ class Porter:
                     left += 1; break            # one folder that can't be read, among the others
                 for i in r["items"]:
                     name, folder = fits_there(i["name"]), i["kind"] == "folder"
-                    if i.get("link") or secret(name, folder) or self.eyes.head == "box" and _TRAPS.match(name.casefold()) or "size" not in i and not folder:
+                    if i.get("link") or secret(name, folder) or self.eyes.head == "box" and (_TRAPS.match(name.casefold()) or name.casefold() in PROFILES) or "size" not in i and not folder:
                         left += 1; continue
                     stem, dot, end = name.rpartition(".")
                     new, n = name, 1
@@ -1978,6 +1992,8 @@ class Desk:
             return self.next(who, q) if what == "next" and not post else self.answered(who, q.get("id", ""), body, None)
         if what == "copies" and not post:
             return self.copies(who, q)
+        if what == "copy" and id_ and not post:
+            return self.one(who, id_, self.number(q.get("after") or "0"))
         with self.lock:
             if self.busy[who] >= self.EACH:
                 raise No(429, "busy", "That's too much at once.")
@@ -2111,7 +2127,7 @@ class Desk:
     def also(self, who, q, after, wakes, live):
         """What stands in the news besides, for those who know what to do with it."""
         if who == "app":
-            return {"jobs": [self.view(j) for j in self.jobs.values() if j["turn"] > after], "ledger": self.book.turn}
+            return {"jobs": [self.view(j) for j in self.jobs.values() if j["turn"] > after and not j["part"]], "ledger": self.book.turn}
         if who in ("go", "thor") and q.get("look"):
             return {"look": wakes, "fetch": self.fetch(who) if q["look"] == "1" else [], "ledger": self.book.turn}
         return {}
@@ -2178,7 +2194,7 @@ class Desk:
         return {"head": head, "ms": ms}
 
     # copies
-    JOB = {"id": "", "name": "", "kind": "other", "from": "", "to": "", "at": "", "size": -1, "done": 0, "files": 1, "here": 0, "left": 0, "state": "waiting", "problem": "", "words": "", "asked": "", "by": "", "made": 0, "ended": None, "call": 0, "store": "", "group": "", "names": [], "as": ""}
+    JOB = {"id": "", "name": "", "kind": "other", "from": "", "to": "", "at": "", "size": -1, "done": 0, "files": 1, "here": 0, "left": 0, "state": "waiting", "problem": "", "words": "", "asked": "", "by": "", "made": 0, "ended": None, "call": 0, "store": "", "group": "", "names": [], "as": "", "own": "", "part": ""}         # own: who does it himself and only tells. part: one file of such a one
     OPEN = ("waiting", "going")
 
     def copy(self, who, body):
@@ -2189,15 +2205,15 @@ class Desk:
         goal, parts = split(to)
         if goal == "store" or goal == "app" and who != "app":
             raise No(400, "place", "That isn't a place I know.")
-        id_, name = body.get("id") or secrets.token_hex(8), body.get("name") or ""
-        if not isinstance(id_, str) or not ID.fullmatch(id_) or not isinstance(name, str) or name and len(what) > 1:
+        id_, name, own, part = body.get("id") or secrets.token_hex(8), body.get("name") or "", who if body.get("own") is True else "", body.get("part") or ""
+        if not isinstance(id_, str) or not ID.fullmatch(id_) or not isinstance(name, str) or name and len(what) > 1 or part and (part not in self.jobs or self.jobs[part]["own"] != who):
             raise No(400, "id")
         out = []
         for n, at in enumerate(what):
             head, names = split(at)
-            if head in ("app", "store") or not names:
+            if head in ("app", "store") or not names and not (own and head == who and name):
                 raise No(400, "place", "That's a whole device. Take a folder in it." if names is not None and head in NAMES else "That isn't a place I know.")
-            if goal == head and parts is not None and names == parts[:len(names)]:
+            if goal == head and parts is not None and names and names == parts[:len(names)]:
                 raise No(422, "stays", "I can't copy a folder into itself.")
         for h in {goal, *(split(at)[0] for at in what)} - {"app"}:
             state, words, status = self.state(h)
@@ -2209,12 +2225,14 @@ class Desk:
             for n, at in enumerate(what):
                 mine = id_ if not n else hashlib.sha256(f"{id_} {n}".encode()).hexdigest()[:16]
                 if mine not in self.jobs:
-                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", **{"as": name[:300]})
+                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", own=own, part=part, **{"as": name[:300]})
                 out.append(self.view(self.jobs[mine]))
         return {"copies": out}
 
     def new(self, id_, at, to, who, by, **more):
-        name = split(at)[1][-1]
+        name = more["as"] if more.get("own") and more["as"] else split(at)[1][-1]
+        for old in [o for o in self.jobs.values() if o["part"] and o["ended"] and time.time() - o["ended"] > 60]:
+            del self.jobs[old["id"]]; gone(self.box.path("copies", old["id"]))
         self.jobs[id_] = j = {**self.JOB, "id": id_, "name": name, "kind": kind_of(name), "from": at, "to": to, "asked": who, "by": by, "made": time.time(), "turn": 0, "loud": 0, **more}
         self.change(j)
         return j
@@ -2236,6 +2254,8 @@ class Desk:
 
     def enter(self, j):
         """A copy, into the book. More than 5 that began together are one entry."""
+        if j["part"]:
+            return
         (goal, _), (source, _), name = split(j["to"]), split(j["from"]), j["name"]
         all_ = [o for o in self.jobs.values() if o["group"] == j["group"]] if j["group"] else [j]
         states = {o["state"] for o in all_}
@@ -2250,7 +2270,7 @@ class Desk:
 
     def view(self, j):
         """A copy as it is shown: when an end is away, it waits, whatever was said last."""
-        out = {k: j[k] for k in self.JOB if k not in ("call", "store", "group", "names", "as")}
+        out = {k: j[k] for k in self.JOB if k not in ("call", "store", "group", "names", "as", "own", "part")}
         if out.get("problem") == "" and j["state"] in self.OPEN:
             goal, source = split(j["to"])[0], split(j["from"])[0]
             for h in (goal, source):
@@ -2264,7 +2284,7 @@ class Desk:
 
     def fetch(self, who):
         """What this device has to fetch."""
-        return [{"id": j["id"], "from": f"store:/{j['id']}" if j["store"] else j["from"], "to": j["to"], "name": j["as"], "call": j["call"], "asked": j["asked"]} for j in self.jobs.values() if j["state"] in self.OPEN and split(j["to"])[0] == who]
+        return [{"id": j["id"], "from": f"store:/{j['id']}" if j["store"] else j["from"], "to": j["to"], "name": j["as"], "call": j["call"], "asked": j["asked"]} for j in self.jobs.values() if j["state"] in self.OPEN and split(j["to"])[0] == who and not j["own"]]
 
     def copies(self, who, q, hold=HOLD):
         after, key = self.number(q.get("after") or "0"), self.box.keys.get(who)
@@ -2272,25 +2292,42 @@ class Desk:
             after = 0
         end = time.monotonic() + (hold if q.get("hold") == "1" and after else 0)
         with self.box.news:
-            while not (new := [j for j in self.jobs.values() if j["turn"] > after]) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
+            while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
                 self.box.news.wait(left)
             if self.box.keys.get(who) is not key:
                 raise No(401, "signature", "This device isn't linked with the mother box any more.")
             if not after:
-                closed_ = [j["id"] for j in self.jobs.values() if j["state"] not in self.OPEN][:-30]
+                closed_ = [j["id"] for j in self.jobs.values() if j["state"] not in self.OPEN and not j["part"]][:-30]
                 new = [j for j in new if j["id"] not in closed_]
             return {"of": self.box.of, "now": self.box.turn, "copies": [self.view(j) for j in new]}
+
+    def one(self, who, id_, after, hold=20):
+        """One copy, as soon as there is something new about it."""
+        end, key = time.monotonic() + hold, self.box.keys.get(who)
+        with self.box.news:
+            while (j := self.jobs.get(id_)) and j["turn"] <= after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
+                self.box.news.wait(left)
+            if not j:
+                raise No(404, "nothing", "I don't know that copy any more.")
+            return {**self.view(j), "turn": j["turn"]}
 
     def progress(self, who, id_, body):
         """What the one who fetches says about it."""
         with self.box.news:
             j = self.jobs.get(id_)
-            if not j or split(j["to"])[0] != who:
+            if not j or (j["own"] or split(j["to"])[0]) != who:
                 raise No(404, "nothing", "That copy isn't known here any more.")
             self.box.carried = time.monotonic()
-            if j["state"] not in self.OPEN:
-                return self.view(j)
             state, what = body.get("state"), {}
+            if j["state"] not in self.OPEN and not (j["own"] and j["state"] != "stopped"):          # one more file may come
+                return self.view(j)
+            if j["own"]:
+                for k in ("from", "at"):
+                    with contextlib.suppress(No):
+                        if body.get(k) and split(body[k])[0] == split(j[k if k == "from" else "to"])[0] and len(body[k]) < 2000:
+                            what[k] = body[k]
+                if isinstance(body.get("name"), str) and body["name"]:
+                    what["name"] = body["name"][:300]
             for k in ("done", "size", "files", "here", "left"):
                 if isinstance(v := body.get(k), int) and not isinstance(v, bool) and -1 <= v < 1 << 60:
                     what[k] = v
@@ -2310,12 +2347,14 @@ class Desk:
                     at = at if len(at) < 2000 and split(at)[0] == ("thor" if who == "app" else who) else ""
                 if what.get("size", -1) < 0:
                     what["size"] = max(j["size"], what.get("done", 0))
-                self.change(j, **{**what, "done": what["size"]}, state="done", ended=time.time(), at=at, words=words, problem="")
+                self.change(j, **{**what, "done": what["size"], "at": at}, state="done", ended=time.time(), words=words, problem="")
             elif state == "failed":
                 self.change(j, **what, state="failed", ended=time.time(), problem=body.get("why") if body.get("why") in ("full", "gone", "broken", "stays", "many") else "broken", words=words or "That didn't work.")
+            elif state == "stopped" and j["own"]:
+                self.change(j, **what, state="stopped", ended=time.time(), words=words)
             elif state in self.OPEN:
                 loud = state != j["state"] or what.get("size", j["size"]) != j["size"] or "names" in what or state == "waiting" and words != j["words"]
-                self.change(j, loud, **what, state=state, words=words)
+                self.change(j, loud, **{"ended": None, **what}, state=state, words=words)
             else:
                 raise No(400, "state")
             if j["state"] not in self.OPEN:
@@ -2344,6 +2383,11 @@ class Desk:
 
     def back(self, who):
         """This one is there again: what waited for it goes on at once."""
+        with self.lock:
+            for a in self.asks:                 # it may have been started anew and know nothing of them. If not, it leaves them out by itself
+                if a.head == who and a.answer is None:
+                    a.taken, a.got, a.moved, a.made = 0, False, 0, time.monotonic()
+        self.called.pop(who, None)
         with self.box.news:
             for j in self.jobs.values():
                 if j["state"] in self.OPEN and split(j["from"])[0] == who:
@@ -2354,13 +2398,13 @@ class Desk:
             gone(j["store"]); j["store"] = ""
 
     def give(self, who, q, body):
-        """One piece of a file that Android handed to the app. When it is here, it becomes a copy like the others."""
-        id_, name = q.get("id", ""), clean(q.get("name", ""))
+        """One piece of a file that Android handed to the app, or the Go's file manager to Legion. When it is here, it becomes a copy like the others."""
+        id_, name = q.get("id", ""), fits_there(q.get("name", ""))
         if not ID.fullmatch(id_) or not isinstance(body, bytes):
             raise No(400, "file")
         at, size, part = self.number(q.get("at")), self.number(q.get("size")), os.path.join(self.box.at, "store", id_)
-        goal, _ = split(q.get("to"))
-        if goal not in NAMES:
+        (goal, _), batch = split(q.get("to")), q.get("part", "")
+        if goal not in NAMES or batch and (batch not in self.jobs or self.jobs[batch]["own"] != who):
             raise No(400, "place", "That isn't a place I know.")
         state, words, status = self.state(goal)
         if state in ("closed", "old", "unlinked"):
@@ -2381,7 +2425,7 @@ class Desk:
             if have + len(body) < size:
                 return {"have": have + len(body)}
         with self.box.news:
-            j = self.new(id_, "app:/" + name, q["to"], who, "app", store=part, size=size)
+            j = self.new(id_, f"{who}:/{name}", q["to"], who, "app" if who == "app" else "files", store=part, size=size, part=batch)
         return {"have": size, "done": True, "copies": [self.view(j)]}
 
     def stored(self, who, a):
@@ -3063,12 +3107,13 @@ class Box:
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k in ("battery", "free") if (v := number(k)) is not None}}
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
-            if len(self.polls[who]) > 5:        # pages that were closed: the oldest makes room
+            most = 5 if who == "phone" else 1       # pages that were closed: the oldest makes room. A device has one line, so an older one is dead
+            if len(self.polls[who]) > most:
                 self.news.notify_all()
-            if away and who in ("go", "thor"):
+            if (away or q.get("quick") or q.get("back")) and who in ("go", "thor"):
                 self.desk.back(who)
             app = who == "app" and live
-            jobs = lambda: any(j["turn" if app else "loud"] > after and (app or self.desk.goes(j, who)) for j in self.desk.jobs.values()) if app or q.get("look") else False
+            jobs = lambda: any(j["turn" if app else "loud"] > after and (app and not j["part"] or not app and self.desk.goes(j, who)) for j in self.desk.jobs.values()) if app or q.get("look") else False
             wakes, looked = False, lambda: q.get("look") == "1" and self.desk.calls(who)
             try:
                 while True:
@@ -3080,7 +3125,7 @@ class Box:
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
                         or jobs() or app and "ledger" in q and number("ledger") != self.desk.book.turn
-                    if fresh or not after or left <= 0 or ticket not in self.polls[who][-5:] or (wakes := looked()):
+                    if fresh or not after or left <= 0 or ticket not in self.polls[who][-most:] or (wakes := looked()):
                         break
                     self.news.wait(left)
                 last = [e["id"] for e in self.errands.values() if e["state"] not in OPEN][-30:]
@@ -3630,7 +3675,7 @@ class Head:
         self.known = {"of": "", "now": 0, "online": False, "why": "", "heads": [], "errands": {}, "files": [], "wake": {}, "last": "", "said": [], **read(self.path("known"), {})}
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
         self.landed, self.sums, self.shown = {}, {}, True       # shown: what the PC knows about being open to looking
-        self.looker, self.porter, self.idle, self.syncing = Looker(self), None, collections.deque(), False
+        self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
 
     def path(self, *parts):
@@ -3653,12 +3698,25 @@ class Head:
     def book(self):
         return self.own_book
 
+    def opened(self):
+        """The door in the Go's file manager. If it can't be opened, everything else goes on."""
+        if self.head != "go" or not os.path.exists(os.path.join(HERE, "legion_door.py")):
+            return None
+        if ALONE and os.environ.get("XDG_RUNTIME_DIR", "/run/user/").startswith("/run/user/"):         # a test never takes the place of the real one
+            return None
+        try:
+            return door_part().Door(self, types.SimpleNamespace(**globals())).open()
+        except Exception as problem:
+            complain(f"the door in the file manager doesn't open: {type(problem).__name__}")
+            return None
+
     def open_to_look(self):
         return read(self.path("settings"), {}).get("look") is not False
 
-    def sync(self, turn):
+    def sync(self, turn, now=False):
         """Brings the copy of the Ledger up to date, now and then."""
-        if self.syncing or turn is None or turn == self.known.get("ledger") or time.monotonic() - getattr(self, "synced", -1e9) < 30:
+        self.synced = -1e9 if now else getattr(self, "synced", -1e9)
+        if self.syncing or turn is None or turn == self.known.get("ledger") or time.monotonic() - self.synced < 30:
             if turn == self.known.get("ledger"):
                 self.known["ledger_at"] = time.time()
             return
@@ -4355,7 +4413,7 @@ class Head:
         porter = threading.Thread(target=self.carry, daemon=True); porter.start()
         self.porter = Porter(self.eyes, Look(self, own=True), self.at, lambda id_, what: self.ask("POST", f"/look/copy/{id_}", what), lambda: not self.open_to_look())
         self.porter.brake = lambda: float(self.settings["speed"]) * 1e6 if self.settings.get("speed") else 40e6 if self.head == "go" and playing() else 0
-        self.known["online"] = False
+        self.known["online"], self.door = False, self.opened()
         tries, waking, spoke, quick = 0, 0, -1e9, collections.deque(maxlen=20)
         try:
             while not self.bye.is_set() and os.path.exists(self.path("settings")):
@@ -4364,7 +4422,7 @@ class Head:
                     self.flush()
                     # After a break the answer comes at once, so everybody knows that the PC is back
                     self.shown = self.open_to_look()
-                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}", hold=HOLD + 15)
+                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}", hold=HOLD + 15)
                     if r.get("look") is True:   # first of all: somebody sits there and waits
                         self.looker.begin()
                     if r["of"] != self.known["of"]:             # the PC has started anew
@@ -4374,6 +4432,8 @@ class Head:
                         self.porter.take(r["fetch"])
                     self.sync(r.get("ledger"))
                     self.state(True); self.sort()
+                    if self.door:
+                        self.door.beside()
                     tries = waking = 0
                     quick.append(time.monotonic())
                     if len(quick) == 20 and quick[-1] - quick[0] < 10:          # at most one a second, whatever goes wrong over there
@@ -4407,7 +4467,10 @@ class Head:
                 if time.monotonic() - spoke > 240:
                     spoke = time.monotonic(); self.retell()
         finally:
-            self.bye.set(); self.work.set(); self.looker.cut(); self.porter.close(); porter.join(5)
+            self.bye.set(); self.work.set(); self.looker.cut(); self.porter.close()
+            if self.door:
+                self.door.close()
+            porter.join(5)
             os.close(self.pokes); self.pokes = None
             with self.lock:
                 self.known["online"] = False
@@ -4417,6 +4480,13 @@ class Head:
 
     def close(self):
         self.bye.set(); self.poke()
+
+
+def door_part():
+    """The part that only the Go has."""
+    import importlib.util
+    made = importlib.util.spec_from_file_location("legion_door", os.path.join(HERE, "legion_door.py")); door = importlib.util.module_from_spec(made); made.loader.exec_module(door)
+    return door
 
 
 def complain(words):
@@ -4782,7 +4852,9 @@ def do_leave(me):
     except (Away, No):
         said = " The mother box doesn't know yet. On the PC, take this device off its list, too."
     begin_service("stop"); me.poke()
-    gone(me.path("known"))
+    if me.head == "go" and os.path.exists(os.path.join(HERE, "legion_door.py")):
+        door_part().hide(me.path("door"))
+    gone(me.path("known")); gone(os.path.join(me.at, "ledger.txt"))
     for d in ("out", "news", "got"):
         for n in listed(os.path.join(me.at, d)):
             gone(os.path.join(me.at, d, n))
