@@ -1,0 +1,3 @@
+# What the app is built with: a JDK, nothing else. Everything of Android's comes as open pieces from Maven, see parts.txt.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -y --setopt=install_weak_deps=False install java-25-openjdk-devel python3 unzip zip && dnf clean all

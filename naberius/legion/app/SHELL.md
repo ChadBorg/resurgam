@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 1. `Shell.version` says it.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it.
 
 ## Beginning
 
@@ -16,28 +16,29 @@ Version 1. `Shell.version` says it.
     const now = await Shell.ready        // {state, screens, copies}
 
 Calls made earlier wait until then. Everything with an answer gives a Promise that **never rejects**: refusals are answers.
-Events are functions you put there: `Shell.onNews = n => ...`. One each. What comes before you put one there is lost, but `ready` brings everything that matters.
+Events are functions you put there: `Shell.onNews = n => ...`. One each. What comes before you put one there waits for you.
 
 **The same page runs twice** when there are two screens: once on each, as two pages that know nothing of each other but `tell`.
 
 ## What the page may do
 The page comes from `https://legion.local/`, and nothing else exists for it: no network, no files. The rules it is served with:
 
-    default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:;
-    font-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';
-    require-trusted-types-for 'script'; trusted-types 'none'
+    default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://files.legion.local data: blob:;
+    media-src https://files.legion.local blob:; font-src 'self'; connect-src 'self' https://files.legion.local; worker-src 'self';
+    base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 
 So: scripts only as files, no inline `<script>`, no `onclick=""`, no `eval`. `innerHTML = "..."` **throws**; build with `createElement` and `textContent` (a file name is a stranger's text). Styles may be inline. Shaders as text are fine. Everything in `ui/` is served with its right type; `ui/x/y.woff2` is `/x/y.woff2`.
 `localStorage` works, both pages share it, and `unlink()` empties it. Use it for settings and what was open last. Nothing in there may matter if it's gone.
+The WebView on the Thor is 134.
 
 ## Where a file is
-As in LINK's protocol: `device:/path`, plain text, not encoded: `go:/Downloads/a b.txt`, `box:/D/Films/x.mkv`, `thor:/DCIM/1.jpg`. How folders and drives look inside is LINK's (`notes/LOOK-PROTOCOL.md`).
-`here:` is this device's own folder Download/Legion, straight through the app. It only works as the goal of a copy, and it always works, also when Legion in Termux isn't running (then `thor:` is off, though the app is running on it: say it like that).
+As in LINK's protocol (`notes/LOOK-PROTOCOL.md`, "Places"): `go:/Downloads/a b.txt`, `box:/+D/Films/x.mkv`, `thor:/DCIM/1.jpg`. Plain text, letter for letter, not encoded. `go:` or `box:` alone is that device's usual place, good for "throw it at the device".
+`app:` is the Thor's own folder Download/Legion, straight through the app. It only works as the goal of a copy, and it works also when Legion in Termux isn't running (then `thor` is `off`, though the app is running on it: say it like that, "Legion in Termux isn't running").
 
 ## Asking the PC
 
-    const r = await Shell.call("GET", "/look?at=go:/Downloads")          // {status: 200, ...}: what the PC said, plus status
-    const r = await Shell.call("POST", "/errand", {id, words}, {patience: 20})      // seconds, else 30
+    const r = await Shell.call("GET", "/look/list?at=" + encodeURIComponent("go:/Downloads"))      // {status: 200, ...}: what the PC said, plus status
+    const r = await Shell.call("POST", "/errand", {id, words}, {patience: 20})                      // seconds, else 15
 
 `method` is GET or POST. `path` is what LINK's protocol says, encoded as in an address (`encodeURIComponent`). The shell signs, checks the answer and puts the clock right by itself.
 
@@ -64,55 +65,56 @@ A bad call (a path with a line break, a method that doesn't exist) is `status: 4
 ## What is new
 The shell keeps the one long question (`/wait?live=1`) open while the app is seen, and both pages get every answer:
 
-    Shell.onNews = n => {...}       // {all, of, now, errands, files, sent, vessel, heads, wake, ...}: the PC's answer to /wait, plus all
+    Shell.onNews = n => {...}       // {all, of, now, errands, files, sent, vessel, heads, ledger, ...}: the PC's answer to /wait, plus all
 
-`all: true`: this is everything, forget what you had. `all: false`: only what changed since; put it in by `id`. A page that starts gets one with `all: true` by itself. Don't ask `/wait` yourself.
+`all: true`: this is everything, forget what you had. `all: false`: only what changed since; put it in by `id`. A page that starts gets one with `all: true` by itself. Don't ask `/wait` yourself. The copies in it (`jobs`) come through `onCopy`, take them from there.
 Nothing is asked while the app isn't seen. On coming back there is a new one with `all: true`.
 
     Shell.state()                   // what is known now, no waiting
     Shell.onState = s => {...}      // each time it changes
 
-    {linked: true, online: true, why: "", words: "",             // why and words as above when online is false
-     heads: [{head: "go", on: true, battery: 80, free: 212, ...}],      // from the last news
-     can: {speak: true, wake: true, notify: true},               // wake: the shell knows how, and the PC is on this network
-     device: "thor", version: "1.0", fake: false}
+    {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
+     can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
+     set: {swapab: false, second: "auto"},                           // see "Settings"
+     app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
+`Shell.echo(head)` → `{ok, ms, words}`. The whole way from here to that device and back, measured.
 
 ## Pictures, sound, video, text
-Three makers of addresses. They give text at once and ask nothing; use them in `src`, `fetch` and `background`:
+Four makers of addresses. They give text at once and ask nothing; use them in `src`, `fetch` and `background`. They all lead to `https://files.legion.local`, which the shell answers and which is never the page's own place:
 
-    Shell.at(where, mtime)          // the file itself, in pieces, so a video can be skipped through
-    Shell.small(where, mtime)       // a small picture (at most 320 px) for lists. 404 if it can't be made one
-    Shell.text(where, mtime)        // the first 256 KB as clean UTF-8, always as plain text. X-More: 1 if there is more
+    Shell.at(where, item)           // sound and video, in pieces, so it can be skipped through. Anything else: the bytes as they are, up to 64 MB
+    Shell.picture(where, item)      // a picture made to fit the big screen (at most 2560 px), also HEIC from an iPhone. Moving ones (gif, webp) keep moving
+    Shell.small(where, item)        // a small picture (at most 320 px) for lists. 404 if it can't be made one: then show the sign of its kind
+    Shell.text(where, item)         // the first 256 KB as clean UTF-8, always as plain text. X-More: 1 if there is more
 
-`mtime` is any text that changes with the file (its time and size), so an old picture isn't kept for a new file.
-Pictures (jpg png gif webp avif bmp ico heic), sound (mp3 m4a aac ogg opus flac wav) and video (mp4 m4v webm mkv mov 3gp) have their right type; whether the device can play it shows in the element's `error`. Everything else, also SVG and HTML, comes as `application/octet-stream` or plain text and is never a page.
+`item` is the file's entry out of a list (or any text): its time and size go into the address, so an old picture isn't shown for a new file. Pictures and small ones may be put into WebGL and canvas (`crossOrigin = "anonymous"`), and `fetch` works.
+Sound (mp3 m4a aac ogg opus flac wav) and video (mp4 m4v webm mkv mov 3gp) have their right type; whether the device can play it shows in the element's `error`. Everything else, also SVG and HTML, comes as `application/octet-stream` or plain text and is never a page.
 When it doesn't work the element gets `error`, and `fetch` gets a status as in the table (0 is 504 here) with the same JSON.
-At most 6 of these run at once, the rest waits. Take away `src` when a picture isn't seen any more.
+Lists go first; at most four of these run at once, the rest waits in the order they came. Ask for small ones only for what is to be seen. No preview by itself for an item with `cloud`.
 
 ## Copying
 
-    const c = await Shell.copy(from, to)            // to: a folder ("go:/Downloads", "here:"). {ok, id, words}
-    Shell.stop(id)                                  // {ok, words}
-    Shell.again(id)                                 // a broken one goes on where it was. {ok, words}
-    Shell.clear(id)                                 // away from the list (not a running one). Without id: all that are over
-    Shell.copies()                                  // the list now, no waiting
-    Shell.onCopy = c => {...}                       // a change, at most 5 a second for each
+    const r = await Shell.copy(from, to)            // from: one place or a list, to: a folder ("go:/Downloads", "box:", "app:")
+                                                    // {status, copies: [job, ...], words}, as LINK's POST /look/copy
+    Shell.stop(id)                                  // {status, words}
+    Shell.again(id)                                 // a broken or stopped one goes on. {status, words}
+    Shell.forget(id)                                // away from the list here (not a running one). Without id: all that are over. {ok}
+    Shell.copies()                                  // the list now, newest first, no waiting
+    Shell.onCopy = (job, when) => {...}             // a change; while it runs ten times a second
 
-    {id, from: "box:/Films/a.mkv", to: "here:", name: "a.mkv", size: 734003200, done: 1048576, speed: 41000000,
-     state: "waiting" | "going" | "paused" | "done" | "broken" | "stopped",
-     as: "a (2).mkv", words: "", folder: false, opens: false}
-
-One call for each file or folder; the shell and the PC put them in a row. The list and the running ones are the same on both pages.
-`speed` in bytes a second, 0 when unknown. `size` 0 or -1: not known yet. `paused`: the line is gone, it goes on by itself; `words` says what it waits for. `broken`: it won't by itself; `words` says why, `again` tries once more. `as`: the name it got, once it's done.
-To `here:` the shell fetches it itself, with a notification, also when the app isn't seen. Everything else happens between the devices and the PC, and goes on without the app.
+A job is LINK's (`id name kind from to at size done files here speed state problem words made ended left`), `state`: `waiting going done failed stopped`. What the shell puts to it: `opens: true` when it was fetched to be opened, `part` (0 to 1, how much of it is done, for the fire), and `half: true` when a stopped or failed one can go on.
+**How the numbers run:** the PC tells how far it is four times a second at most. The shell passes that on in steps, ten a second, a quarter of a second late, so it moves evenly and never says more than what has really arrived. Both pages get the same numbers with the same `when` (the shared clock, below). Nothing comes when nothing moves: a copy that stands still sends no steps.
+Both pages see the same list. Everything goes on without the app, with one exception: what goes to `app:` the shell fetches itself, with a notification, also when the app isn't seen; when it was killed it goes on at the next start.
+`app:` takes only single files. For a folder on the Thor use `thor:/...`.
 
     Shell.open(where)               // {ok, words}. Opens it here with the app that Android has for it
     Shell.share(where)              // {ok, words}. Android's share sheet
-    Shell.pick(to)                  // {ok, ids, words}. Android's file picker; what is picked goes to that folder
+    Shell.pick(to)                  // {ok, copies, words}. Android's file picker; what is picked goes to that folder
 
-A file from another device is copied to `here:` first (it shows up in the copies with `opens: true`) and opened when it's whole. `where` may also be the `id` of a copy that is done.
+A file from another device is copied to `app:` first (it shows up in the copies with `opens: true`) and opened when it's whole; the answer comes when that begins. `where` may also be the `id` of a job to `app:` that is done: then at once. If it's gone from the folder: `ok: false`, "It's no longer there."
+Programs (apk, exe, ...) are never opened, only copied; `words` says so.
 
 ## Speaking, feeling, notes
 
@@ -123,18 +125,18 @@ A file from another device is copied to `here:` first (it shows up in the copies
 
 ## Linking
 
-    Shell.link(code, address)       // {ok, words}. 8 letters, and the PC's address as the PC shows it: 100.x.y.z or 100.x.y.z:port
+    Shell.link(code)                // {ok, words}. The 14 letters the PC shows for the app: the address is in them
+    Shell.link(code, address)       // or the 8 letters, and the address as the PC shows it: 100.x.y.z or 100.x.y.z:port
     Shell.unlink()                  // {ok, words}. Always works here; words says so if the PC couldn't be told
 
-`words` is always a sentence: "That code isn't right.", "Tailscale is off on this device.", "I can't reach Legion on the PC. ...". The key never comes to the page. After both, `onState` comes.
+Only the letters `ABCDEFGHJKMNPRSTVWXYZ` occur (no I L O Q U), so a pad needs 21 keys. Spaces and small letters don't matter. `words` is always a sentence: "That code isn't right.", "Tailscale is off on this device.", ... The key never comes to the page. After both, `onState` comes.
 
 ## Buttons
 
     Shell.onButton = b => {...}     // {name, down, again}
 
-`name`: `up down left right a b x y l1 r1 l2 r2 l3 r3 start select`. `down: false` when it's let go. `again: true` while held (after 400 ms, then every 60 ms, only the four directions and the shoulders). The left stick and the D-pad are the same four directions, the shell makes one out of two. Android's Back is `b`.
-What the letters mean goes by what is printed on the Thor: A is A.
-Buttons go to **one** page, the one with the work (`role` "work" or "only"), whichever screen was touched last. The right stick: `Shell.onStick = s => {...}`, `{x, y}` from -1 to 1, only while it's moved, and once 0,0 at the end.
+`name`: `up down left right a b x y l1 r1 l2 r2 l3 r3 start select`. `down: false` when it's let go. `again: true` while held (after 400 ms, then every 60 ms, only the four directions, l1 and r1). The left stick and the D-pad are the same four directions, the shell makes one out of two. Android's own Back key and gesture is `b` as well.
+Buttons go to **one** page, the one with the work (`role` "main" or "only"), **whichever screen was touched last**. The right stick: `Shell.onStick = s => {...}`, `{x, y}` from -1 to 1, only while it's moved, and once 0,0 at the end.
 While a text field has the keyboard, letters go there as usual; `b` closes the keyboard first and only then comes to the page.
 In a browser (tests) the pretend shell should make them from the keys: arrows, Enter a, Escape b, x, y, q w l1 r1.
 
@@ -143,22 +145,36 @@ In a browser (tests) the pretend shell should make them from the keys: arrows, E
     Shell.screens()                 // now, no waiting
     Shell.onScreens = s => {...}    // each time something changes: a page came or went, turned, swapped
 
-    {role: "show" | "work" | "only",        // what this page is for
+    {role: "main" | "cave" | "only",        // what this page is for
      place: "top" | "bottom",               // where this page is
      both: true,                            // the other page is there and listens
-     me: {w: 1920, h: 1080, density: 2, hz: 120}, other: {w: 1240, h: 1080, density: 2, hz: 60} | null,
-     swapped: false, way: "activity"}
+     me: {w: 1920, h: 1080, density: 2.306, hz: 120}, other: {w: 1240, h: 1080, density: 2.306, hz: 120} | null,
+     hinge: {side: "bottom", from: 340, to: 1580},     // where the other screen joins this one, in this screen's pixels. A guess: middle on middle
+     swapped: false}
 
-At first the top one (the big one) has `show` and the bottom one `work`. `Shell.swap()` changes the two, and that is remembered. If a game or the owner takes one of the screens away, the other page gets `role: "only"` and must be able to do everything; when it comes back, the roles come back. Don't load anew: the same page lives on with another role. All pictures in `screens` are pixels; the page's own `innerWidth` is in its units.
+The top one (the big one) is `main`, the bottom one the `cave`. `Shell.swap()` changes the two, and that is remembered. If a game or the owner takes one of the screens away, the other page gets `role: "only"` and must be able to do everything; when it comes back, the roles come back. Don't load anew: the same page lives on with another role. `w h` and `hinge` are real pixels; the page's own `innerWidth` is in its units (the Thor: 833 x 468 on top, 538 x 468 below, about 24 less if Android shows its bar).
 
     Shell.tell(anything)            // to the other page, as JSON, up to 256 KB. false: nobody is there
-    Shell.onTell = what => {...}
+    Shell.onTell = (what, when) => {...}
+    Shell.clock()                   // milliseconds, the same on both pages to about a millisecond, runs on evenly
 
-`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in about 5 ms. Something that moves across the hinge: send the beginning and the time it takes, not every step.
+`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.
+**A bat over the hinge:** decide on one page, say when it begins, a little ahead, and let both draw by the clock:
 
-    Shell.second("auto" | "activity" | "presentation" | "off")       // how the second screen is opened. For the settings, under something like "Second screen": on, off
+    const begin = Shell.clock() + 60; Shell.tell({fly: id, begin, over: 700}); fly(id, begin, 700)
+    // both: in requestAnimationFrame, t = (Shell.clock() - begin) / 700
 
 When neither page is seen (screen off, another app) nothing runs: `document.hidden` is true, animations stop, no question is open. On coming back `onNews` has `all: true`.
 
+    Shell.tilt(true)                // from now on: Shell.onTilt = t => {...}, {x, y} from -1 to 1, about 30 a second, only while it moves. false: stops
+                                    // x: right side down, y: near side down, against how it was held at the beginning. Needs no permission
+
+## Settings the shell keeps
+
+    Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
+    Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
+
+Both are in `state().set`.
+
 ## What stays when the app is closed
-The link, the swap and the way of the second screen, the list of copies of the last 7 days, `localStorage`. Not: pictures, texts and lists of other devices.
+The link, the swap, the settings above, `localStorage`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.
