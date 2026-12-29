@@ -83,3 +83,8 @@ The PC and the app on the Thor fetch new versions by themselves and put them in 
 - `legion/app/publish.sh "What is new."` gives out a new version of the PC's half and the app, signed, on the branch `updates`. `legion/renew.py` fetches it, `legion/keep.py` checks the signature and puts it in.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
+
+## What comes from others
+
+- The app's fonts, Chakra Petch and Jacquard 24: SIL Open Font License 1.1, the texts lie beside them in `legion/app/ui/fonts/`.
+- The sounds of his cave are made by our own code. Some of them grow out of three recordings on Wikimedia Commons, all public domain: "Dry grass burning in open fireplace.ogg", "Looking up a word in the dictionary.ogg" and "Pausoak harrizko korridore batean.wav". Which sound comes from which: `legion/app/ui/sound/SOURCES.md`.

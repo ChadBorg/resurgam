@@ -31,10 +31,10 @@ module.exports = async t => {
     const heard = require("fs").readFileSync(require("path").join(t.out, "heard.wav")).subarray(44), knock = [];
     for (let i = 0; i + 4 <= heard.length; i += 4) if (Math.abs(heard.readInt16LE(i)) > 60) { knock.push(began + i / 4 / 48, heard.readInt16LE(i + 2)); break; }
     want(`heard ${(knock[0] - when).toFixed(2)} ms beside the moment, on the left only`, Math.abs(knock[0] - when) < 1 && knock[1] === 0, knock);
-    want("on, and not loud", await on(main, () => Shell.state().set.sound === true && Shell.state().set.volume === 0.5));
+    want("on, and as loud as it was liked", await on(main, () => Shell.state().set.sound === true && Shell.state().set.volume === 0.7));
     await on(main, () => Shell.set({sound: false, volume: 0.25}));
     want("off, on both pages", await until(() => on(cave, () => Shell.state().set.sound === false && Shell.state().set.volume === 0.25)));
-    await on(main, () => Shell.set({sound: true, volume: 0.5}));
+    await on(main, () => Shell.set({sound: true, volume: 0.7}));
 
     // "Share" in another app
     for (const p of [main, cave]) await on(p, () => { window.given = []; Shell.onShared = s => given.push(s); });
