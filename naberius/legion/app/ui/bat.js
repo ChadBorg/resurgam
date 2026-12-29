@@ -51,7 +51,7 @@ export function bat({phase = 0, power = 1, fold = 0, wrap = 0, mouth = 0, blink 
 export const echoBars = (t, slant = -38) => [0, 1, 2].map(i => { const k = clamp((t * 1.6 - i * .22) % 1.5, 0, 1.5); return {r: 4 + i * 3.2 + k * 1.5, lit: k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0, from: slant - 34, to: slant + 34} })
 // --- the same bat as blocks for the cave, larger, every block knowing its material
 // His head from the front. x and y: the middle of its lower edge.
-function head(s, x, y, {look = 0, ear = 0, mouth = 0, blink = 0, nick = 0, wide = 0, happy = 0}) {
+export function head(s, x, y, {look = 0, ear = 0, mouth = 0, blink = 0, nick = 0, wide = 0, happy = 0}) {
   const face = x + look * 1.6
   s.group(() => {
     for (const d of [-1, 1]) { const c = nick === d ? 2.6 : 0, e = p => p.map(([a, b]) => [x + d * a + ear * (b < -11 ? 1.6 : .5), b + y + (b < -17 ? c : 0)]); s.poly(e([[.8, -8], [6.2, -8], [7, -13], [7.4, -20], [5, -18.4], [2.8, -14.6], [1.2, -11.6]]), M.bat, {puff: 2}); s.poly(e([[2.6, -9.6], [5.2, -9.4], [6, -17], [3.8, -14]]), M.batEar, {flat: true}) }
