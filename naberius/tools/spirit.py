@@ -723,6 +723,10 @@ class SignedOut(Tired):
         open(f"{folder}/signed-out", "w").close()       # so the click opens the sign-in, see Brain::signedOut
 
 
+class Offline(Tired):
+    say = "I can't reach Claude any more, so I let go. Check the Wi-Fi, then ask me again."
+
+
 class Mind:
     def __init__(self, who, effort, tools=""):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE") or k == "CLAUDE_CONFIG_DIR"}
@@ -745,6 +749,8 @@ class Mind:
             raise RuntimeError("Claude isn't there")
         for line in self.p.stdout:
             o = json.loads(line)
+            if o.get("subtype") == "api_retry" and o.get("error_status") is None and o.get("attempt", 0) >= 6:       # half a minute. A short gap is no reason to end
+                raise Offline("no internet")
             if o.get("type") == "result":
                 text = o.get("result") or ""
                 if o.get("is_error"):

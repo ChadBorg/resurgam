@@ -37,12 +37,12 @@ signals:
     void finished(bool ok, const QString &problem);
 private:
     static QString program();
-    void start();
+    void start(), interrupt();
     void send(const QJsonObject &o);
     void read(const QJsonObject &m);
     void setBusy(bool b) { if (b != busy) { busy = b; emit busyChanged(); } }
     static QString plain(const QString &tool, const QJsonObject &input);
     QProcess p; QTimer rest; QByteArray pending, errors;
     QHash<QString, QJsonObject> asked; QHash<QString, QString> steps;
-    QString session, limit; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0;
+    QString session, limit; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0, asks = 0;
 };

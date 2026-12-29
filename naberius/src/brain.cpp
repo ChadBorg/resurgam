@@ -39,7 +39,7 @@ Brain::Brain(QObject *parent) : QObject(parent) {
         setBusy(false);
         qWarning("claude stopped (%d): %s", code, errors.constData());
         if (!session.isEmpty()) forget();       // an old conversation that can't be reopened must not block the next one
-        emit finished(stopping, stopping ? QString() : "I lost the connection to Claude. Try asking again.");
+        emit finished(stopping, stopping ? QString() : limit.isEmpty() ? QStringLiteral("I lost the connection to Claude. Try asking again.") : limit);
     });
     connect(&p, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart) return;
@@ -76,7 +76,7 @@ void Brain::start() {
 void Brain::send(const QJsonObject &o) { p.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'); }
 
 void Brain::ask(const QString &text, const QString &picture) {
-    rest.stop(); limit.clear(); spoke = stopping = false; mended = mending = false; emit mendedChanged();
+    rest.stop(); limit.clear(); ++asks; spoke = stopping = false; mended = mending = false; emit mendedChanged();
     if (p.state() == QProcess::NotRunning) start();
     setBusy(true);
     QJsonValue content = text;
@@ -95,8 +95,11 @@ void Brain::stop() {
     if (!busy) return;
     stopping = true;
     for (const QString &id : asked.keys()) answer(id, false);
+    interrupt();
+}
+void Brain::interrupt() {
     send({{"type", "control_request"}, {"request_id", QString("stop-%1").arg(++counter)}, {"request", QJsonObject{{"subtype", "interrupt"}}}});
-    QTimer::singleShot(4000, this, [this] { if (busy && stopping) p.kill(); });     // it must stop, even if it doesn't answer
+    QTimer::singleShot(4000, this, [this, now = asks] { if (busy && now == asks) p.kill(); });     // it must stop, even if it doesn't answer
 }
 void Brain::forget() { session.clear(); QFile::remove(dataDir() + "/session"); if (!busy) p.closeWriteChannel(); }
 

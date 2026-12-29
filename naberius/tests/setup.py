@@ -93,9 +93,24 @@ for hours, right in ((3, "%-I:%M %p"), (24 * 3, "%A, %-I:%M %p"), (24 * 6 + 12, 
     end = int(time.time()) + hours * 3600
     h.claude("You've hit your limit", wrong=True, first={"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": end}})
     want(f"used up for {hours} hours", h.ask(), "Your Claude plan is used up until " + time.strftime(right, time.localtime(end)) + ".")
-
+# Without internet Claude tries again for three minutes. He doesn't let you wait for that.
+retry = lambda n: json.dumps({"type": "system", "subtype": "api_retry", "attempt": n, "max_retries": 10, "error_status": None})
+failed = json.dumps({"type": "result", "subtype": "error_during_execution", "is_error": True, "result": "", "session_id": "1"})
+h.program(".local/bin/claude", f"read -r _; echo '{retry(1)}'; echo '{retry(2)}'; echo '{retry(3)}'; read -r stop; [[ $stop == *interrupt* ]] && echo '{failed}'; cat > /dev/null")
+want("no internet", h.ask(), "I can't reach Claude. Check the Wi-Fi, then ask me again.")
+os.environ["HOME"] = h.at
+h.program(".local/bin/claude", "read -r _; " + "; ".join(f"echo '{retry(n)}'" for n in range(1, 8)) + "; cat > /dev/null")
 sys.path.insert(0, TOOLS); sys.dont_write_bytecode = True
 import spirit
+
+m = spirit.Mind("somebody", "low")
+try:
+    m.ask("Hello"); got = "nothing"
+except RuntimeError as e:
+    got = getattr(e, "say", "")
+m.stop(); want("no internet while he plays", "Check the Wi-Fi" in got, True)
+h.program(".local/bin/claude", f"read -r _; echo '{retry(1)}'; echo '{json.dumps({'type': 'result', 'subtype': 'success', 'is_error': False, 'result': 'Hello.', 'session_id': '1'})}'; cat > /dev/null")
+want("a short gap doesn't matter", h.ask(), "answered")
 
 # Signed out while he plays for you: he says why he lets go.
 for words, right in (("Failed to authenticate: this login reached its time limit · Sign in again to continue", "signed out"), ("Not logged in · Please run /login", "signed out"), ("You've hit your limit · resets 3pm", "plan needs a rest"), ("Overloaded", "")):
