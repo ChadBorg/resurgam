@@ -199,6 +199,12 @@ public final class Check {
     }
 
 
+    /** What has gone over the line since it was asked last, and how many are open. */
+    private String went() throws Exception {
+        JSONObject c = (JSONObject) world.ask("count");
+        return c.optInt("through") + " bytes, " + c.optInt("calls") + " questions, " + c.optInt("open") + " lines";
+    }
+
     private static String ids(JSONObject r) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < Text.list(r, "copies").length(); i++) b.append(Text.list(r, "copies").optJSONObject(i).optString("id")).append(' ');
@@ -802,7 +808,7 @@ public final class Check {
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
-        want("not seen: no question, no open line", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        want("not seen: no question, no open line", went(), "0 bytes, 0 questions, 0 lines");
         top.clear();
         shell.on(() -> shell.seen(shell.stage.first, true));
         want("back: everything once more", until(() -> top.all("news").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("all")), 5));
@@ -831,7 +837,7 @@ public final class Check {
         Thread.sleep(500);
         world.ask("count");
         Thread.sleep(2500);
-        want("no line, no question", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        want("no line, no question", went(), "0 bytes, 0 questions, 0 lines");
         world.ask("bend", "of", "go", "how", Text.object("rate", 0));
         shell.on(() -> shell.seen(shell.stage.first, true));
         shell.on(() -> shell.seen(shell.stage.second, true));
