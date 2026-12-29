@@ -6,7 +6,8 @@ import {RATE, clamp} from "./play.js"
 import {Life, GROWN} from "./room-life.js"
 import {born} from "./birth.js"
 import * as E from "./errand.js"
-const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300          // seconds without anybody doing anything until he falls asleep
+import {about} from "./about.js"
+const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300, READS = [70, 160]          // seconds without anybody doing anything until he falls asleep, and how long he reads before he gets up
 export class Cave {
   constructor(root) {
     this.root = root; const c = this.c = document.createElement("canvas"); c.style.cssText = "position:absolute;image-rendering:pixelated;background:#050308"; root.replaceChildren(c); this.setUp()
@@ -33,13 +34,15 @@ export class Cave {
   goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
-    const l = this.life; l.step(); if (this.hurry && this.jobs.size) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps()
+    const l = this.life; l.step(); if (this.hurry && this.jobs.size) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes) { this.until ||= Shell.clock() + 1000 * l.between(...READS); if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (Shell.clock() > this.until && this.heat < 2 && !this.low) this.roams() }
     const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
   }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
   // One play after the other. Whatever is asked for meanwhile waits its turn
   act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) yield* me.plays.shift()(); me.busy = false })(), "show") }
   wakes() { this.active = Shell.clock(); if (this.life?.asleep) { const l = this.life; this.act(() => E.wakes(l)) } }
+  // He has read enough: up, to the shelf, about the room. Whoever sends something meanwhile has him back in his chair within a second
+  roams() { const l = this.life, me = this; this.until = 0; this.act(() => about(l, {called: () => !!me.asked})) }
   sleeps() { const l = this.life; this.act(() => E.sleeps(l)) }
   // ---- what the shell tells
   copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants() }

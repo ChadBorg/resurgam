@@ -2,6 +2,7 @@
 // The staff is in the hand on the far side: it stands behind him, his snout is before it. .more.grip is where it goes through that hand.
 import {MAT as M, Sheet, grain} from "./paint.js"
 import {side, middle} from "./naberius.js"
+import {kept} from "./shelf.js"
 export const K = .82, PACE_OUT = 48                         // how large he is back there, and how far one full round of two steps carries him, in points of the picture
 const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k, unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, wrap = t => (t % 1 + 1) % 1
 const ragged = (a, b, n, deep, seed = 1) => { const out = []; for (let i = 0; i < n; i++) { const t = i / n, u = (i + .55) / n; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + deep * (.6 + .7 * grain(i, seed))]) } out.push(b); return out }
@@ -58,6 +59,7 @@ export function walker({t = null, arm = "swing", staff = 0, tip = 0, near = 0, f
   })
   // his near arm, and what it holds
   const S = B([[7, -86]])[0]
+  if (arm === "tome") { const E = B([[12, -67]])[0], W = B([[-1, -58]])[0]; over(s, () => lay(s, kept({out: 1}), -12, -78 - b, false)); sleeve(s, S, E, W); hangs(s, [W[0], W[1] + 1], 0, true) }          // his own book, under his arm
   if (arm === "swing") { const q = goes ? -6.4 * Math.sin(w * TAU + .4) : 0, E = B([[10.6 + q * .5, -66]])[0], W = B([[5 + q * 1.3, -51.6]])[0]; sleeve(s, S, E, W); hangs(s, W, q) }
   // necks and mane
   lay(s, side({big: .47, tip: -4 + far, look: 1, lid: .5, ear: .1}), 14 - bow, -108 - b, true, -1)

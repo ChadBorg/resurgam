@@ -51,15 +51,15 @@ export function grown(s, y, foot, high, k, seed = 0, cx = 0) {
   return s
 }
 // He's pulled through. all: everything of him in one sheet; it runs down through the middle of the seal like a cloth through a ring, and his ears and eyes are the last of it. k: 0 he still stands, 1 it's all gone
-export function poured(all, k) {
-  const s = new Sheet(all.w, all.h, all.ox, all.oy), e = k ** 1.7, TOP = -172, sink = y => 178 * e * (.62 + .38 * (y - TOP) / -TOP), W = all.w; let y = TOP
+export function poured(all, k, foot = 0, high = 168, mid = 0) {
+  const s = new Sheet(all.w, all.h, all.ox, all.oy), e = k ** 1.7, TOP = -high - 4, sink = y => (high + 10) * e * (.62 + .38 * (y - TOP) / -TOP), W = all.w; let y = TOP
   for (let Y = TOP; Y <= 3; Y++) {
     while (y < 6 && y + sink(y) < Y) y += .25; if (y + sink(y) > Y + 1.2) continue
     const t = clamp((Y - TOP * (1 - e)) / (-TOP * (1 - e) || 1), 0, 1), p = mix(1, .03 + .97 * (1 - t) ** 1.15 * (1 - .3 * k), Math.min(1, k * 2.2)), c = 13 * k * Math.sin(t * 5 + .4) * Math.sin(Math.PI * t)          // how narrow it is there, and how it's twisted
-    for (let x = -all.ox; x < W - all.ox; x++) { const X = (x + .5 - c) / p, a = Math.floor(X) + all.ox, b = Math.round(y) + all.oy; if (a < 0 || a >= W || b < 0 || b >= all.h) continue; const i = (b * W + a) * 4; if (!all.data[i + 3]) continue; s.put(x + s.ox, Y + s.oy, all.data[i], 0, 0, (all.data[i + 3] - 128) / 16) }
+    for (let x = -all.ox; x < W - all.ox; x++) { const X = (x + .5 - c - mid) / p + mid, a = Math.floor(X) + all.ox, b = Math.round(y) + foot + all.oy; if (a < 0 || a >= W || b < 0 || b >= all.h) continue; const i = (b * W + a) * 4; if (!all.data[i + 3]) continue; s.put(x + s.ox, Y + foot + s.oy, all.data[i], 0, 0, (all.data[i + 3] - 128) / 16) }
   }
   // it's under strain: every line in it runs to the one point, and its edge has the red of the seal
-  const has = (a, b) => a >= 0 && b >= 0 && a < W && b < s.h && s.data[(b * W + a) * 4 + 3] > 0; for (let b = 0; b < s.h; b++) for (let a = 0; a < W; a++) { const i = (b * W + a) * 4; if (!s.data[i + 3] || s.data[i] === M.eye && s.data[i + 3] > 128) continue; const Y = b - s.oy, low = clamp((Y + 110) / 110, 0, 1); if (!has(a - 1, b) || !has(a + 1, b) || !has(a, b - 1)) s.put(a, b, M.eye, 0, 0, -2.4 + 2.6 * low); else if (Y > -70 && s.data[i] !== M.eye && grain(Math.round((a - s.ox) / (1.4 - low)), 5) > .7) s.put(a, b, M.eye, 0, 0, -3.4 + 2 * low * low) }
+  const has = (a, b) => a >= 0 && b >= 0 && a < W && b < s.h && s.data[(b * W + a) * 4 + 3] > 0; for (let b = 0; b < s.h; b++) for (let a = 0; a < W; a++) { const i = (b * W + a) * 4; if (!s.data[i + 3] || s.data[i] === M.eye && s.data[i + 3] > 128) continue; const Y = b - s.oy - foot, low = clamp((Y + .64 * high) / (.64 * high), 0, 1); if (!has(a - 1, b) || !has(a + 1, b) || !has(a, b - 1)) s.put(a, b, M.eye, 0, 0, -2.4 + 2.6 * low); else if (Y > -.41 * high && s.data[i] !== M.eye && grain(Math.round((a - s.ox) / (1.4 - low)), 5) > .7) s.put(a, b, M.eye, 0, 0, -3.4 + 2 * low * low) }
   return s
 }
 // He comes out: the dark stands up out of the ring and tears open down the middle, like a coat. open: 0 to 1; high: how high it stands
