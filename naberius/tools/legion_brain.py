@@ -564,8 +564,8 @@ def clean_env():
     return env
 
 
-NOT_THERE = "Claude Code isn't on your PC yet. Open Legion in the Start menu there, it gets it for you."
-SIGN_IN = "Claude needs you to sign in again on your PC. Open Legion in the Start menu there."
+NOT_THERE = "Claude Code isn't on your PC yet. Open Legion in the Start menu there and pick Sign in to Claude, that gets it."
+SIGN_IN = "Claude needs you to sign in again on your PC. Open Legion in the Start menu there and pick Sign in to Claude."
 
 
 def check_claude():
@@ -742,7 +742,7 @@ class Errand:
     def _talk(self, exe, text):
         """One run of Claude Code: (answer, result) or why there is none."""
         env = {**clean_env(), "ENABLE_TOOL_SEARCH": "false", "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "CLAUDE_CODE_DISABLE_ARTIFACT": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
-               "CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1", "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0", "DISABLE_AUTOUPDATER": "1", "PWD": self.folder}
+               "CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1", "DISABLE_AUTOUPDATER": "1", "PWD": self.folder}
         if self.cage:
             self.cage.close()
         self.cage, self.over = Cage(), threading.Event()

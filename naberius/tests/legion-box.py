@@ -442,6 +442,37 @@ class Broken(Hooks):
 r, h = errand({"use": ["recycle", {"files": [f"{H}/Desktop/a.txt"]}]}, {"say": "x"}, hooks=Broken()); want("no answer is a no", (ok(r), os.path.exists(f"{H}/Desktop/a.txt")), ([False], True))
 
 want("may a file go out", [b.may_send(f"{H}/{p}", H + "/Documents/Legion/e1") == "" for p in ("Documents/Flat/Scan0007 lease.txt", "Documents/passwords.txt", "Games/readme.txt", "Documents/none.txt")], [True, False, False, False])
+
+# ------------------------------------------------ the page, the setup and the keeper
+near = os.path.join(here, "../legion/")
+page, setup = open(near + "page.html", encoding="utf-8").read(), open(near + "setup.ps1", "rb").read()
+code = re.sub(r"data:image/[^\"')]+", "", page)
+want("the page fetches nothing from elsewhere", re.findall(r"(?:https?:)?//[\w.-]+\.[a-z]{2,}|@import|<link[^>]+href=\"http", code), [])
+want("the page never takes text for markup", re.findall(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(", code), [])
+want("setup.ps1: plain letters only, or the old PowerShell misreads it", [n for n, line in enumerate(setup.split(b"\n"), 1) if any(c > 126 or c < 32 and c not in (9, 13) for c in line)], [])
+setup = setup.decode()
+want("setup.ps1: nothing the old PowerShell doesn't know", re.findall(r"&&|\|\||\?\?|\?\.|-Parallel|Join-String|-SkipCertificateCheck", setup), [])
+want("setup.ps1 fetches files that exist", [f for f in re.search(r"files += (.+)", setup)[1].replace("'", "").split(", ") if not os.path.exists(os.path.join(here, "..", f))], [])
+want("setup.ps1 has Python's own checksums", len(re.findall(r"(?:amd64|arm64) += '[0-9a-f]{64}'", setup)), 2)
+want("setup.ps1 and legion.py use the same door", re.search(r"port += (\d+)", setup)[1], re.search(r"^PORT = (\d+)", open(os.path.join(here, "../tools/legion.py")).read(), re.M)[1])
+picks = set(re.findall(r"^        Say '\d  ([^(']+?)(?: \(.*)?'", setup, re.M)); brain = open(os.path.join(here, "../tools/legion_brain.py"), encoding="utf-8").read()
+want("what he says to pick is in the menu", ({"Update", "Sign in to Claude"} <= picks, set(re.findall(r"Start menu there and pick ([A-Z][a-z]+(?: [a-z]+)* ?(?:Claude)?)", brain)) - picks), (True, set()))
+want("without Git on the PC Claude Code needs its PowerShell tool, or it won't start", "USE_POWERSHELL_TOOL" in brain, False)
+
+spec = importlib.util.spec_from_file_location("legion_keep", near + "keep.py"); k = importlib.util.module_from_spec(spec); spec.loader.exec_module(k)
+def kept(*ends, steady=600):
+    at = tempfile.mkdtemp(dir=top); open(at + "/ends", "w").write(" ".join(map(str, ends))); waits = []
+    k.keep([sys.executable, "-I", "-c", "import sys; p = sys.argv[1]; first, *rest = open(p).read().split(); open(p, 'w').write(' '.join(rest)); sys.exit(int(first) and 'broken ' + first)", at + "/ends"], at + "/state", wait=waits.append, steady=steady)
+    return waits, open(at + "/state/broke-off.txt").read().count("broken"), open(at + "/ends").read()
+want("Legion ends by itself: so does the keeper", kept(0, 1), ([], 0, "1"))
+want("Legion breaks off: again, soon at first, then less often", kept(1, 1, 1, 1, 1, 1, 0), ([3, 10, 30, 60, 300, 300], 6, ""))
+want("it ran long enough before: soon again", kept(1, 1, 1, 0, steady=-1), ([3, 3, 3], 3, ""))
+class Enough(Exception): pass
+def enough(_): raise Enough
+try: k.keep([top + "/nowhere"], top + "/state2", wait=enough)
+except Enough: pass
+want("a program that can't be started is tried again", "nowhere" in open(top + "/state2/broke-off.txt").read(), True)
+
 shutil.rmtree(top)
 print(f"{'WRONG' if bad else 'ok'}: {tried - bad} of {tried}")
 sys.exit(bool(bad))
