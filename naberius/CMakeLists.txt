@@ -31,6 +31,7 @@ install(PROGRAMS ${tools} DESTINATION ${helpers})
 install(FILES tools/frames.py tools/steamtalk.py tools/spirit.py tools/naberius.md tools/naberius-game.md tools/naberius-legion.md tools/legion.py tools/legion_door.py DESTINATION ${helpers})
 install(FILES tools/legion_brain.py legion/box.md legion/page.html legion/setup.ps1 legion/keep.py legion/look.py legion/cave.bin legion/app/ui/marks.js DESTINATION share/naberius/legion)         # for the PC: legion/setup.ps1 puts them there, beside legion.py
 install(FILES data/naberius.png DESTINATION share/icons/hicolor/256x256/apps)
+install(DIRECTORY data/icons/ DESTINATION share/icons/hicolor/scalable/places)          # the devices' signs in the file manager
 install(FILES data/naberius.desktop DESTINATION share/applications)
 install(FILES data/naberius-autostart.desktop DESTINATION /etc/xdg/autostart RENAME naberius.desktop)
 set(BIN ${CMAKE_INSTALL_PREFIX}/bin/naberius)
