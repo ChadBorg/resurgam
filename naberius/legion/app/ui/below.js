@@ -37,7 +37,7 @@ export class Cave {
   }
   wire() {
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
-    Shell.onSense = s => { this.heat = s.heat || 0; this.low = !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
+    Shell.onSense = s => { this.heat = s.heat || 0; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     this.hands = new Hands(this.root); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
@@ -47,8 +47,14 @@ export class Cave {
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
     const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps()
-    const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
+    const warm = this.heat > 1 || this.low, own = l.up || l.quirk, every = l.asleep ? 8 : !this.busy ? (warm ? 4 : 2) : this.heat > 2 || own && (warm || l.calm) ? 2 : 1; if (this.n % every === 0) this.paint(); else if (this.ahead) this.bites()
   }
+  // May he do something of his own just now? One place says it for everything he does besides reading. Not when somebody wants something, and not when it costs too much
+  free() { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
+  // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
+  own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
+  // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list
+  bites() { if (!this.free()) return; this.stage.start(); const t = performance.now(); do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
   // One play after the other. Whatever is asked for meanwhile waits its turn
   act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) yield* me.plays.shift()(); me.busy = false })(), "show") }
@@ -106,7 +112,7 @@ export class Cave {
   }
   // ---- being touched
   touch(e) {
-    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep; this.wakes(); if (slept || this.busy) return
-    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (l.s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else l.poked(x, y)
+    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep, out = l.up && !l.s.away && !l.called; this.wakes(); if (slept || this.busy && !out) return
+    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (out) l.touched?.(x, y) || l.poked(x, y); else if (l.s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else l.poked(x, y)
   }
 }

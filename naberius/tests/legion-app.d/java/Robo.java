@@ -1649,6 +1649,11 @@ public class Robo {
         shadowOf(app.getSystemService(android.os.PowerManager.class)).setCurrentThermalStatus(2);
         idle(0);
         want("it gets hot", Check.json(told.get(told.size() - 1)).optInt("heat"), 2);
+        want("nobody saves the battery", Check.json(told.get(told.size() - 1)).optBoolean("saver", true), false);
+        shadowOf(app.getSystemService(android.os.PowerManager.class)).setIsPowerSaveMode(true);
+        app.sendBroadcast(new Intent(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
+        idle(0);
+        want("now it's to be saved", Check.json(told.get(told.size() - 1)).optBoolean("saver"));
         room.set(false);
         int n = told.size();
         shine.accept(5000);

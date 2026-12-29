@@ -293,9 +293,10 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
                                     // x: right side down, y: near side down, against how it was held at the beginning. Needs no permission
 
     Shell.sense(true)               // from now on, when something changes: Shell.onSense = s => {...}. false: stops. Needs no permission, runs only while the app is seen
-                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false}
+                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false, saver: false}
                                     // lux: how bright the room is (bed at night 0 to 5, a lamp 50 to 300, daylight 1000 and up); null: this device can't tell
                                     // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
+                                    // saver: the owner has Android's battery saver on. Then nothing moves that needn't
 
 ## Settings the shell keeps
 
