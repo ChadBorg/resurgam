@@ -1707,13 +1707,14 @@ def deep(path):
 
 class Porter:
     """Fetches what is to be copied to this device, whole or not at all. The list of jobs is the PC's; what is half done lies here."""
-    ATONCE, SPARE = 3, 100 << 20
+    ATONCE, SPARE, SURE = 3, 100 << 20, 8 << 20
 
     def __init__(self, eyes, look, at, tell, closed=lambda: False):
         self.eyes, self.look, self.at, self.tell, self.closed = eyes, look, os.path.join(at, "copies"), tell, closed
         self.lock, self.wake = threading.Lock(), threading.Condition()
         self.jobs, self.running, self.later, self.tries, self.on, self.shut, self.first = {}, {}, {}, {}, False, False, True
         self.ended = {}                         # {id: call}: old news about a finished one must not begin it again
+        self.known = set()                      # folders begun since this program runs
         self.brake = lambda: 0                  # bytes a second at most, 0 for as fast as it goes
 
     def take(self, jobs):
@@ -1803,7 +1804,7 @@ class Porter:
                 self.say(j, state="waiting", words=f"{ended(n.words)} It goes on by itself when that works again." if n.words else "")
                 pause = 5
             else:
-                self.over(j, n.what if n.what in ("full", "gone", "stays", "many") else "gone" if n.what == "nothing" else "broken", "It isn't there any more." if n.what == "nothing" else n.words)
+                self.over(j, n.what if n.what in ("full", "gone", "stays", "many") else "gone" if n.what == "nothing" else "broken", {"nothing": "It isn't there any more.", "changed": "Something still writes to that file. Copy it again when that's over."}.get(n.what, n.words))
         except Away:
             pause = 2                           # the PC is off, or the line broke
         except OSError as problem:
@@ -1839,7 +1840,7 @@ class Porter:
 
     def end(self, j):
         with self.lock:
-            self.jobs.pop(j["id"], None)
+            self.jobs.pop(j["id"], None); self.known.discard(j["id"])
             self.ended[j["id"]] = j.get("call")
             while len(self.ended) > 2000:
                 del self.ended[next(iter(self.ended))]
@@ -1879,6 +1880,8 @@ class Porter:
             meter.more = {"kind": "folder", "names": [shows(f[1])[:120] for f in files if f[2] >= 0][:200]}
             meter.tell(True)
             os.makedirs(part, exist_ok=True)
+            if j["id"] not in self.known:
+                self.doubt(part); self.known.add(j["id"])
             have = sum(os.path.getsize(p) for r, _, names in os.walk(part) for n in names if os.path.isfile(p := os.path.join(r, n)))
             self.space(folder, meter.size - have)
             left += self.folder(part, files, meter, halt)
@@ -2001,6 +2004,18 @@ class Porter:
                     break
         return out, left
 
+    def doubt(self, part):
+        """After a power cut a file can have its size and nothing but zeros in it. Large ones are made sure of as they come in; of the small ones, those of the last minutes are fetched again."""
+        new = {}
+        for r, _, names in os.walk(part):
+            for n in names:
+                with contextlib.suppress(OSError):
+                    s = os.stat(os.path.join(r, n), follow_symlinks=False); new[os.path.join(r, n)] = getattr(s, "st_birthtime", s.st_ctime), s.st_size
+        last = max((t for t, _ in new.values()), default=0)
+        for path, (t, size) in new.items():
+            if size < self.SURE and t > last - 120:
+                gone(path)
+
     def folder(self, part, files, meter, halt):
         """All files of a folder, three at a time. Gives how many couldn't be copied."""
         left = []
@@ -2020,6 +2035,8 @@ class Porter:
                                 if halt.is_set():
                                     raise Away("stopped")
                                 out.write(block); done += len(block); meter.add(len(block))
+                        if done >= self.SURE:
+                            out.flush(); os.fsync(out.fileno())
                     if done != facts["size"]:
                         raise Away()
                     with contextlib.suppress(OSError):
@@ -3686,7 +3703,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 raise No(403, "origin")
             if not post and part == [""]:
                 return self.page(200)
-        data = self.whole(q.get("id", "") if part == ["look", "piece"] else ""); self.left = 0
+        data = self.whole(q.get("id", "") if part == ["look", "piece"] and self.who in ("go", "thor") else ""); self.left = 0
         if len(data) != int(length) or claimed and not same(hashlib.sha256(data).hexdigest(), claimed):
             raise No(400, "sum")
         if post and part == ["file"]:
