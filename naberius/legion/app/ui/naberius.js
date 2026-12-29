@@ -19,7 +19,7 @@ const leans = (p, deg, x, y) => { const c = Math.cos(deg * Math.PI / 180), n = M
 function scrap(s, q, from = -1e9) {
   const cut = P => P.flatMap((p, i) => { const o = P[(i + 1) % P.length], a = p[0] >= from, b = o[0] >= from, k = (from - p[0]) / (o[0] - p[0]); return [...(a ? [p] : []), ...(a !== b ? [[from, p[1] + (o[1] - p[1]) * k]] : [])] })
   const line = (P, m, lift) => { for (let i = 1; i < P.length; i++) { const l = cut([P[i - 1], P[i]]); if (l.length > 1) s.line(l.slice(0, 2), 1, m, {lift}) } }, torn = [[-16.4, 0], [-14.6, 2.8], [-16, 5], [-13.6, 6.6], [-14, 9.6], [-9.4, 9.6], [-8, 12.6], [-4, 11.4], [0, 13]]
-  s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -3)
+  s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -1.4)
   for (const [y, ...runs] of [[3.4, [-12, -9], [-7.4, -2.6]], [6.4, [-10, -6.4], [-4.8, -2.6]], [9.2, [-7, -2.8]]]) for (const [a, b] of runs) line(q([[a, y], [b, y]]), M.glyph, -.6)
 }
 export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0} = {}) {          // ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
