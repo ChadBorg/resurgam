@@ -62,7 +62,7 @@ Go, PC and Thor can see each other's files once they are linked. You can look, o
 
 - **On the Go,** open Dolphin on the desktop: Mother Box and Thor stand on the left. Drag files in and out as usual. A film plays from over there without being copied first.
 - **On the PC,** type `legion` in any terminal, or take number 8 of "Legion" in the Start menu. Two sides, keys and mouse. `legion copy "go:/Downloads/x.zip" .` works too, and `legion help` shows the rest. If the PC was linked before this came, take number 3, Update, first.
-- **On the Thor,** the Legion app. Files on the top screen, and Naberius at home on the bottom one. For its code take number 1, then 4, in the Start menu's "Legion". "Share" in other apps can send to it.
+- **On the Thor,** the Legion app. Files on the top screen, and Naberius at home on the bottom one. To link it, take number 1 of "Legion" in the PC's Start menu and type the twelve letters it shows for the app. "Share" in other apps can send to it.
 
 Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
 
