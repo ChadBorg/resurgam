@@ -1133,7 +1133,7 @@ def fluid():
         while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
         slow.append(time.monotonic() - began); t.pump(.03)
     want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
-    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 12", 9 <= (pictures(t) - n) / 3 <= 17)
+    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 24, as the rest", 17 <= (pictures(t) - n) / 3 <= 27)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     for tall in (True, False, "windows"):       # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
         t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall, env={"WT_SESSION": "1"} if tall == "windows" else None); t.see("answers in"); n, end = -1, time.monotonic() + 25
