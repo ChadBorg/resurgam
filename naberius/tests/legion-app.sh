@@ -10,9 +10,10 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; nab="$(dirname "${here}")"
 parts="${LEGION_PARTS:-${HOME}/.cache/legion-app}"; bad=0
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-app-test-XXXXXX")"; trap 'rm -rf "${work}"' EXIT
 podman image exists legion-app-desk || podman build -q -t legion-app-desk -f "${here}/legion-app.d/Containerfile" "${here}/legion-app.d" >/dev/null || exit 1
+engine="$(bash "${nab}/legion/app/engine/build.sh" here "${parts}")" || exit 1; engine="$(dirname "${engine}")"
 run() {
     podman run --rm --init --name "legion-app-$1-$$" --network none --security-opt label=disable --cap-drop all -e LC_ALL=C.UTF-8 -e PARTS -e PAGE -e LOUD -e OUT=/out \
-        -v "${nab}:/nab:ro" -v "${nab}/legion/app:/app:ro" -v "${here}/legion-app.d:/tests:ro" -v "${parts}:/parts:ro" -v "${work}:/work" "${@:2}"
+        -v "${nab}:/nab:ro" -v "${nab}/legion/app:/app:ro" -v "${here}/legion-app.d:/tests:ro" -v "${parts}:/parts:ro" -v "${engine}:/engine:ro" -v "${work}:/work" "${@:2}"
 }
 fetch() {       # a list of parts, as app/build.sh does it; "?format=TEXT" is Google's way to show one file of the source
     while read -r sum _ url name; do

@@ -28,6 +28,7 @@
         android:dataExtractionRules="@xml/nothing"
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network"
+        android:extractNativeLibs="false"
         android:resizeableActivity="true"
         android:supportsRtl="false">
 

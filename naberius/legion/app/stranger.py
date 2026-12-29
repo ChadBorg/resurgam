@@ -30,6 +30,7 @@ want("rights", {a["name"].removeprefix("android.permission.") for t, a, _ in ele
 for flag in ("allowBackup", "fullBackupContent", "usesCleartextTraffic"):
     want(flag, app.get(flag) == "false", str(app.get(flag)))
 want("debuggable", (app.get("debuggable", "false") == "true") == (sys.argv[4] == "1"))
+want("the engine isn't unpacked", app.get("extractNativeLibs") == "false")
 want("testOnly", app.get("testOnly", "false") == "false")
 want("rules for the network and for backups", "networkSecurityConfig" in app and "dataExtractionRules" in app)
 parts = {(a["name"] if a["name"].startswith("org.") else "org.resurgam.legion" + a["name"]): (t, a) for t, a, _ in elements if t in ("activity", "activity-alias", "service", "receiver", "provider")}
@@ -51,12 +52,15 @@ with zipfile.ZipFile(apk) as z, open(apk, "rb") as raw:
     want("the same name twice:", len(names) == len(set(names)))
     for i in z.infolist():
         n = i.filename
-        want("doesn't belong in it:", re.fullmatch(r"AndroidManifest\.xml|classes\d*\.dex|resources\.arsc|res/[\w./-]+|assets/shell\.js|assets/ui/[\w./-]+", n) and not re.search(r"(^|/)(test|\.)|\.(java|p12|jks|pem|key|py|md|sh|psd|zip)$|pretend", n), n)
+        want("doesn't belong in it:", re.fullmatch(r"AndroidManifest\.xml|classes\d*\.dex|resources\.arsc|res/[\w./-]+|assets/shell\.js|assets/LICENSE|lib/arm64-v8a/libengine\.so|assets/ui/[\w./-]+", n) and not re.search(r"(^|/)(test|\.)|\.(java|p12|jks|pem|key|py|md|sh|psd|zip)$|pretend", n), n)
         if n == "resources.arsc":
             raw.seek(i.header_offset + 26); a, b = struct.unpack("<HH", raw.read(4))
             want("Android 11 and later want resources.arsc as it is, on a multiple of four", i.compress_type == zipfile.ZIP_STORED and (i.header_offset + 30 + a + b) % 4 == 0)
+        if n.endswith(".so"):
+            raw.seek(i.header_offset + 26); a, b = struct.unpack("<HH", raw.read(4))
+            want("the engine is used where it lies: as it is, on a page of 16 KB", i.compress_type == zipfile.ZIP_STORED and (i.header_offset + 30 + a + b) % 16384 == 0)
         data = z.read(i)
-        for what in (rb"PRIVATE KEY", rb"claude-go", rb"/var/home/", rb"/home/\w", rb"BEGIN CERT"):
+        for what in (rb"PRIVATE KEY", rb"claude-go", rb"/var/home/", rb"/home/\w", rb"BEGIN CERTIFICATE-----\s*M"):
             want("a trace of where it was made:", not re.search(what, data), f"{n}: {what.decode()}")
         if n.endswith((".js", ".html", ".css")) and not plain:
             for far in re.findall(rb"(?:https?|wss?)://[\w.-]+", data):

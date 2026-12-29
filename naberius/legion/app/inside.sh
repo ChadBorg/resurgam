@@ -24,7 +24,7 @@ make)
     tool/aapt2 link -o plain.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml --java gen -A assets --min-sdk-version 29 --target-sdk-version 33 ${DEBUG:+--debug-mode} res.zip
     javac -encoding UTF-8 --release 8 -classpath "${android[0]}" -Xlint:all,-options,-serial,-classfile,-deprecation -Werror -d classes $(find /app/java gen -name '*.java' | sort)
     java -cp "${r8[0]}" com.android.tools.r8.D8 --release --min-api 29 --lib "$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")" --lib "${android[0]}" --output dex.zip $(find classes -name '*.class' | sort)
-    python3 -I /app/pack.py plain.apk dex.zip packed.apk
+    python3 -I /app/pack.py plain.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE
     ;;
 sign)
     java -cp "${sig[0]}" /app/Sign.java packed.apk Legion.apk /key/legion.p12 /key/word /app/signer.txt

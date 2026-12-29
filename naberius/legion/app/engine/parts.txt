@@ -1,0 +1,14 @@
+# What libengine.so is made of: checksum, kind (see fetch.py), name, address, licence. Android's headers and lists of names take the place of Google's NDK, so there is
+# no licence to accept. The engine is Moonlight's (moonlight-common-c with ENet and nanors in it), out of the source package that F-Droid publishes with its build.
+77790a376fbbcba0d1b8c5d2f82f3488cef9521299c38f143b7d43e92e85f626 file moonlight.tar.gz https://f-droid.org/repo/com.limelight_315_src.tar.gz GPL-3.0
+bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b file mbedtls.tar.bz2 https://src.fedoraproject.org/repo/pkgs/rpms/mbedtls/mbedtls-3.6.8.tar.bz2/sha512/3d306b704a1bc95497e40998678a99c8a68aee79997092cd43f844ac02933c1ca164ac8d81976a36b607f7905d1d71d29eb062533c57ea6d77e1aec8956dc3a1/mbedtls-3.6.8.tar.bz2 Apache-2.0-or-GPL-2.0+
+b7637334527201fdfd6dd6a02e67aceffb0e5e60155bbd89175647a80301c92c file opus.tar.gz https://src.fedoraproject.org/repo/pkgs/rpms/opus/opus-1.6.tar.gz/sha512/23a71d6ed610d35742c990902eb2c7b17f28fb8d38677193f984e3ad7ed506c816062f241af5d8ab901cc91d0ddb890b774efac3867a7cef2d53d26464ea7df3/opus-1.6.tar.gz BSD-3-Clause
+4c6ff5d8833e1e3853b87d98a556d7ded061f56cc4a796fe3f67f27466f0d157 tree libc-include.tgz https://android.googlesource.com/platform/bionic/+archive/refs/tags/android-10.0.0_r47/libc/include.tar.gz BSD
+62bd17ea3d71b6da90a430bf182c3ca407b91630fd9c5edf16549c3d4a060846 tree kernel-uapi.tgz https://android.googlesource.com/platform/bionic/+archive/refs/tags/android-10.0.0_r47/libc/kernel.tar.gz GPL-2.0-with-Linux-syscall-note
+24dea06f2040da0fb74f2c9f6f2cf09943bc2716abaffca7c37428110073d45e tree arch-common.tgz https://android.googlesource.com/platform/bionic/+archive/refs/tags/android-10.0.0_r47/libc/arch-common/bionic.tar.gz BSD
+0ee0af667d81a73c4aedebb7114f8770193b031f1e9ac46e5f961c4a08cd43bb tree private.tgz https://android.googlesource.com/platform/bionic/+archive/refs/tags/android-10.0.0_r47/libc/private.tar.gz BSD
+d9a746e071f43a58c55ab5bb402e1df9a98f1c05527ee1eccc9593e0856b255d tree jni.tgz https://android.googlesource.com/platform/libnativehelper/+archive/refs/tags/android-10.0.0_r47/include_jni.tar.gz Apache-2.0
+0c14d8f2fe8fed9b97f88722684af501b35e3ac606e9d6b38eeca4ca26b5b9dc tree liblog.tgz https://android.googlesource.com/platform/system/core/+archive/refs/tags/android-10.0.0_r47/liblog.tar.gz Apache-2.0
+3a6952ef51885679848602c27ec2cdec284f485a91dddb184b7341315a3b825f text libc.map.txt https://android.googlesource.com/platform/bionic/+/refs/tags/android-10.0.0_r47/libc/libc.map.txt?format=TEXT BSD
+576b156401a63f5243777cbf8ce8b0a56d1d83d3f8b994cc16bcf6b45757e727 text libm.map.txt https://android.googlesource.com/platform/bionic/+/refs/tags/android-10.0.0_r47/libm/libm.map.txt?format=TEXT BSD
+13c970343a3f10e3f0ecff1239d94b3ff0169602e0ddc2c494255bb66557da61 text libdl.map.txt https://android.googlesource.com/platform/bionic/+/refs/tags/android-10.0.0_r47/libdl/libdl.map.txt?format=TEXT BSD
