@@ -1513,7 +1513,7 @@ FRAME = .11                                     # seconds between two pictures w
 BUSY = ("waiting", "going")
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
-BY = {"app": "in the app", "terminal": "in the terminal", "files": "in the file manager"}
+BY = {"app": "in the app", "terminal": "in the terminal", "files": "in the file manager", "send": "with Naberius", "errand": "an errand", "phone": "on the phone"}
 
 
 class Work:
@@ -2677,7 +2677,7 @@ class App(Work):
                 c += way_w
             s.put(c, at, pad(big(e.get("size")), 8, True), DUST if not on else SKIN, None, how)
             if who_w:
-                s.put(c + 10, at, cut(safe(e.get("who") or BY.get(e.get("by"), "")), who_w), DUST, None, how)
+                s.put(c + 10, at, cut(BY.get(e.get("by")) or safe(e.get("who", "")), who_w), DUST, None, how)
             self.spot(0, at, w, 1, lambda _, *__, n=n: self.hit_book(n))
 
     def hit_book(self, n):

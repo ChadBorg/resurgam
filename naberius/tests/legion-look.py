@@ -1,5 +1,5 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
-import contextlib, ctypes, fcntl, io, itertools, json, math, os, pty, random, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
+import contextlib, ctypes, fcntl, http.client, io, itertools, json, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(path))
@@ -278,18 +278,75 @@ if sys.argv[1:2] == ["--pretend"]:              # what runs inside the pty
     sys.exit(T.main(sys.argv[3:]))
 
 
+def three(at):
+    """The real thing: a PC, a Go and a Thor in folders of their own, on 127.0.0.1. Does what it is told, line by line."""
+    legion = T.line_(); legion.complain = lambda words: None; heads = {}
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        port = s.getsockname()[1]
+    for d in ("box", "go", "thor"):
+        os.makedirs(f"{at}/{d}/state", mode=0o700); os.makedirs(f"{at}/{d}/home/Downloads"); os.makedirs(f"{at}/{d}/home/Pictures"); os.makedirs(f"{at}/{d}/home/.secret")
+        legion.keep(f"{at}/{d}/state/settings.json", {"head": d, "port": port, "look_at": f"{at}/{d}/home", "look_disks": {}, "speed": 25, "folder": f"{at}/{d}/home/Documents/Legion", "downloads": f"{at}/{d}/home/Downloads/Legion"})
+        with open(f"{at}/{d}/home/Downloads/from the {d}.bin", "wb") as f:
+            f.write(random.Random(d).randbytes(3 << 20))
+        with open(f"{at}/{d}/home/Downloads/words of the {d}.txt", "w") as f:
+            f.write(f"Written on the {d}, naïve and Größe.\n" * 40)
+    with open(f"{at}/go/home/Pictures/evening.png", "wb") as f:
+        f.write(dot(160, 100, dusk))
+    with open(os.path.join(os.fsencode(f"{at}/go/home/Pictures"), b"odd \x1b[2J\n\xff.png"), "wb") as f:
+        f.write(b"x")
+    with open(f"{at}/thor/home/big film.mkv", "wb") as f:
+        f.truncate(300 << 20)
+    mind = types.SimpleNamespace(Errand=None)
+    box = legion.Box(f"{at}/box/state", port=port, mind=mind, folder=f"{at}/box/home/Documents/Legion", alone=True).start()
+
+    def on(d):                                  # a program of its own, so it can really be gone
+        heads[d] = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--head", f"{at}/{d}/state"], stdout=subprocess.PIPE, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL); heads[d].stdout.readline()
+    for d in ("go", "thor"):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("POST", "/pair", json.dumps({"code": box.pair()["code"], "head": d, "once": "ab" * 8}), {"Content-Type": "application/json"}); r = json.loads(c.getresponse().read()); c.close()
+        legion.keep(f"{at}/{d}/state/settings.json", {**legion.read(f"{at}/{d}/state/settings.json"), "box": f"127.0.0.1:{port}", "key": r["key"]}); on(d)
+    print("ready", flush=True)
+    for line in sys.stdin:
+        do, d = line.split()
+        if d == "box" and do == "off":
+            box.close()
+        elif d == "box":
+            box = legion.Box(f"{at}/box/state", port=port, mind=mind, folder=f"{at}/box/home/Documents/Legion", alone=True).start()
+        elif do == "off":
+            heads[d].kill(); heads[d].wait()
+        elif do == "shut":
+            legion.keep(f"{at}/{d}/state/settings.json", {**legion.read(f"{at}/{d}/state/settings.json"), "look": False}); heads[d].stdin.write(b"x"); heads[d].stdin.flush()
+        else:
+            on(d)
+        print("done", flush=True)
+
+
+if sys.argv[1:2] == ["--head"]:
+    me = T.line_().Head(sys.argv[2], tell=lambda item: True); threading.Thread(target=me.run, daemon=True).start()
+    while not me.known["online"]:
+        time.sleep(.01)
+    print("on", flush=True)
+    while sys.stdin.buffer.read(1):             # ends with the one who started it
+        me.poke()
+    sys.exit()
+if sys.argv[1:2] == ["--three"]:
+    sys.exit(three(sys.argv[2]))
+
+
 # ---- a small terminal, that takes it exactly: what it doesn't know is a mistake
 class Tube:
     missed = threading.local()
 
-    def __init__(self, plan=None, args=(), w=80, h=24, env=None, pipe=False):
+    def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None):
         self.w, self.h = w, h
         self.master, slave = pty.openpty()
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
         self.slave = slave
         full = {"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "C.UTF-8", **(env or {})}
-        self.p = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--pretend", json.dumps(plan or {}), *args], stdin=slave, stdout=slave, stderr=slave, env=full, start_new_session=True, cwd=top,
+        begin = [os.path.realpath(__file__), "--pretend", json.dumps(plan or {})] if real is None else [path]
+        full.update({} if real is None else {"NABERIUS_LEGION": real, "NABERIUS_LEGION_ALONE": "1"})
+        self.p = subprocess.Popen([sys.executable, "-B", *begin, *args], stdin=slave, stdout=slave, stderr=slave, env=full, start_new_session=True, cwd=top,
                                   preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
         self.main, self.alt, self.modes, self.odd, self.raw, self.rest = self.blank(), self.blank(), set(), [], bytearray(), ""
         self.x = self.y = 0; self.style = (None, None, 0); self.title = ""; self.last = time.monotonic()
@@ -739,7 +796,7 @@ def looks():
 
 
 def book():
-    t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Today", "► ", "you, in the app", "Goes back to February 19", "(broke off)"))
+    t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Today", "► ", "in the app", "Goes back to February 19", "(broke off)"))
     t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".\d\d:", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
 
     t.send("esc"); t.see("D every device"); t.send("/", "manual", "enter"); want("searched", t.see('"manual"')); t.pump(.2); want("only those", "holiday" not in t.text()); t.send("esc"); t.see("holiday")
@@ -792,9 +849,40 @@ def rests():
     before, wrote = used(), len(t.raw); t.pump(3); want("it rests", (used() - before < .1, len(t.raw) - wrote < 200), (True, True)); t.send("q"); t.end(); t.close()
 
 
+def real():
+    """The whole way: this window, the PC's service, and two devices behind it."""
+    at = top + "/three"; os.makedirs(at)
+    three_ = subprocess.Popen([sys.executable, "-B", os.path.realpath(__file__), "--three", at], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={"PATH": os.environ["PATH"], "HOME": top, "XDG_STATE_HOME": top + "/x", "NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere"})
+    def do(words): three_.stdin.write(words + "\n"); three_.stdin.flush(); return three_.stdout.readline()
+    def run(*args, **env):
+        r = subprocess.run([sys.executable, "-B", path, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=f"{at}/box/home/Pictures", env={"PATH": os.environ["PATH"], "HOME": top, "LANG": "C.UTF-8", "NABERIUS_LEGION": f"{at}/box/state", "NABERIUS_LEGION_ALONE": "1", **env})
+        return r.returncode, r.stdout + r.stderr
+    try:
+        want("three services", three_.stdout.readline(), "ready\n")
+        code, out = run("look", "go"); want("real: legion look go", (code, "Downloads/" in out, "secret" in out, at in out), (0, True, False, False))
+        code, out = run("look", "go:/Pictures"); want("real: odd names", (code, "\x1b" in out, "evening.png" in out), (0, False, True))
+        want("real: what is hidden isn't there", run("look", "go:/.secret")[0], 1)
+        code, out = run("copy", "go:/Downloads/from the go.bin", "."); want("real: legion copy to here", (code, "from the go.bin is in Mother Box ► Pictures now." in out), (0, True))
+        same = lambda a, b: open(f"{at}/{a}", "rb").read() == open(f"{at}/{b}", "rb").read()
+        want("real: whole", same("go/home/Downloads/from the go.bin", "box/home/Pictures/from the go.bin"))
+        code, out = run("copy", "Downloads/nothing.txt", "go"); want("real: what isn't there", (code, out.count("\n")), (1, 1))
+        t = Tube(args=["go:/Downloads"], w=110, h=34, real=f"{at}/box/state"); want("real: the window", t.see("from the go.bin", "Legion Go ► Downloads")); want("and how long the echo took", t.send("esc") or t.see("answers in")); t.send("esc"); t.see("from the go.bin")
+        t.send("/", "words", "esc", "/", "words of", "enter"); t.see("1 hit"); t.pump(.2); t.send("enter"); want("real: a text from the Go", t.see("Written on the go, naïve and Größe.")); t.send("esc", "esc", "tab", "3"); want("real: the Thor on the other side", t.see("big film.mkv")); t.send("/", "from", "enter"); want("real: the search", t.see("1 hit", "from the thor.bin")); t.send("esc", "home", "enter"); t.see("Thor ► Downloads"); t.send("c")
+        want("real: a copy between the two others", t.see("is on the Legion Go now. The original is still on the Thor.", seconds=15)); want("real: whole, too", same("thor/home/Downloads/from the thor.bin", "go/home/Downloads/from the thor.bin")); want("and it shows up over there", t.see("from the thor.bin"))
+        t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
+        t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
+        do("off thor"); t.send("3"); t.pump(.2); t.send("r"); want("real: the Thor goes off", t.see("Your Thor", "R tries again", seconds=12)); do("on thor"); want("real: and comes back by itself", t.see("big film.mkv", seconds=25))
+        do("shut go"); t.send("1"); t.pump(.3); t.send("r"); want("real: the Go is closed to looking", t.see("closed to looking", seconds=10))
+        do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); t.send("r"); want("real: and is there again", t.see("big film.mkv", seconds=30) or bool(t.send("r")) or t.see("big film.mkv", seconds=8))
+        want("real: nothing odd", t.odd, []); t.send("q"); want("real: clean", t.end(), (0, True)); t.close()
+        want("real: legion log", (lambda r: (r[0], "from the go.bin, copied from your Go to the mother box" in r[1]))(run("log")), (0, True))
+    finally:
+        three_.kill(); three_.wait()
+
+
 import concurrent.futures
 only = sys.argv[1:]
-parts = [at_home, ends, sizes, files, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
+parts = [real, at_home, ends, sizes, files, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:
