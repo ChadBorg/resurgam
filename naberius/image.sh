@@ -6,7 +6,10 @@ cd "$(dirname "$(readlink -f "$0")")"
 have="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
 dnf5 -y --setopt=install_weak_deps=False install gcc-c++ cmake ninja-build extra-cmake-modules \
     qt6-qtbase-devel qt6-qtdeclarative-devel layer-shell-qt-devel kf6-kglobalaccel-devel kf6-kio-devel \
-    wayland-devel wayland-protocols-devel wlr-protocols-devel plasma-wayland-protocols pipewire-devel gstreamer1-devel gstreamer1-plugins-base-devel opus-devel SDL3-devel libxcb-devel
+    wayland-devel wayland-protocols-devel wlr-protocols-devel plasma-wayland-protocols pipewire-devel gstreamer1-devel orc-devel libdrm-devel opus-devel libxcb-devel
+# These two ask for Fedora's graphics packages, which Bazzite shuts out because it has its own. Only their headers are needed here, so they go in without.
+dnf5 -y download --destdir=/tmp/headers --arch="$(uname -m)" gstreamer1-plugins-base-devel SDL3-devel
+rpm -i --nodeps /tmp/headers/*.rpm
 got="$(rpm -q --qf '%{VERSION}' qt6-qtbase)"
 # Fedora can be a little ahead of Bazzite. A newer third number is fine, a newer second one wouldn't start.
 [[ "${have%.*}" == "${got%.*}" ]] || { echo "::error::Naberius needs Qt ${have%.*}, but only ${got} is offered. Wait for the next Bazzite release."; exit 1; }
