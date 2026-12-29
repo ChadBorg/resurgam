@@ -4649,8 +4649,8 @@ def do_do(me, words, by="owner"):
         why = why_away(me, a.why)
         asleep = a.why != "tailscale" and "Your PC is on" not in why and me.alarm()
         print("The mother box is asleep. I'm waking it up, then it gets to work." if asleep else f"{why} I keep this and hand it over when it's back. Say \"stop the errand\" to take it back.")
-        if not runs:
-            begin_service()
+        if not runs and (problem := begin_service(me)):
+            print(problem.strip())
         return 0
     if name:
         me.drop(name)
@@ -4834,8 +4834,8 @@ def do_send(me, what, words):
     else:
         me.leave(one(path, to))
     if me.head != "box":
-        if not me.poke():
-            begin_service()
+        if not me.poke() and (problem := begin_service(me)):
+            print(problem.strip())
     on = {h["head"]: h["on"] for h in me.known["heads"]}
     if me.head != "box" and not me.known["online"]:
         print(f"{why_away(me, me.known['why'])} I send {name} as soon as it's back."); return 0
@@ -4867,10 +4867,18 @@ def do_vessel(me, what, words, by="owner"):
     return 0 if good else 1
 
 
-def begin_service(what="start"):
-    if not WINDOWS and shutil.which("systemctl"):
-        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-            quiet(["systemctl", "--user", what, "--no-block", "naberius-legion.service"], timeout=10)
+def begin_service(me, what="start"):
+    """Starts or stops the service that looks after this device, and says so if it doesn't come up. A test and a Legion in a folder of its own have none: that one belongs to the owner."""
+    if WINDOWS or ALONE or os.path.realpath(me.at) != os.path.realpath(usual_home()) or not shutil.which("systemctl"):
+        return ""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        quiet(["systemctl", "--user", what, "naberius-legion.service"], timeout=10)
+    end = time.monotonic() + 5
+    while what != "stop" and not me.poke():
+        if time.monotonic() > end:
+            return f" But my line to it doesn't start here. Restart {YOUR[me.head]}, then it comes by itself."
+        time.sleep(.1)
+    return ""
 
 
 def nearby():
@@ -4916,8 +4924,7 @@ def do_join(at, words, name):
                 keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
                 gone(os.path.join(at, "known.json"))
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()
-                begin_service()
-                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now."); return 0
+                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}"); return 0
         except (OSError, http.client.HTTPException, ValueError, AttributeError):
             words = "The connection to the mother box broke off. Try it once more." if asked else "I can't reach Legion on the PC. Is somebody signed in there, and is Tailscale on here and there?"
     print(words)
@@ -4931,7 +4938,7 @@ def do_leave(me):
         me.ask("POST", "/unpair", {"head": me.head}, 3)
     except (Away, No):
         said = " The mother box doesn't know yet. On the PC, take this device off its list, too."
-    begin_service("stop"); me.poke()
+    begin_service(me, "stop"); me.poke()
     if me.head == "go" and os.path.exists(os.path.join(HERE, "legion_door.py")):
         door_part().hide(me.path("door"))
     gone(me.path("known")); gone(os.path.join(me.at, "ledger.txt"))

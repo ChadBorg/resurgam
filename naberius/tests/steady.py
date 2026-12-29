@@ -49,7 +49,7 @@ def got(name):
 # gamescope keeps one limit for the Go's own screen (limit-0) and one for a screen outside (limit-1). Its command only reaches the one that shows the picture.
 os.mkdir(T + "/bin")
 for name, text in (("xprop", 'echo "GAMESCOPE_DISPLAY_REFRESH_RATE_FEEDBACK(CARDINAL) = $(cat $T/hz)"; echo "GAMESCOPE_DISPLAY_IS_EXTERNAL(CARDINAL) = $(cat $T/outside)"'),
-                   ("gamescopectl", '[ -e $T/broken ] && { echo "no answer" >&2; exit 1; }; echo "$2" > $T/limit-$(cat $T/outside)')):
+                   ("gamescopectl", '[ -e $T/broken ] && { echo "no answer" >&2; exit 1; }; echo "$2" > $T/asked.$$; mv $T/asked.$$ $T/limit-$(cat $T/outside)')):
     with open(f"{T}/bin/{name}", "w") as f:
         f.write(f"#!/bin/sh\nT={T}\n{text}\n")
     os.chmod(f"{T}/bin/{name}", 0o755)

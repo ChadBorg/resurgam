@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands first in PATH while the tests run, so none of them ever reaches the real services of whoever runs them. It only writes down what was asked.
+echo "$*" >> "${SYSTEMCTL_SAID:-/dev/null}"

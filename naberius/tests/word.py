@@ -32,7 +32,7 @@ try:
     want("there is a word \"legion\"", word and os.access(word, os.X_OK), done.stderr[-300:] or "no bin/legion in what gets installed")
     want("it leads into the image, not out of the build", word and not os.readlink(word).startswith("/"), word and os.readlink(word))
     at = tmp + "/legion"; os.makedirs(at); kept = at + "/settings.json"
-    env = {"HOME": tmp + "/home", "PATH": "/usr/bin:/bin", "NABERIUS_LEGION": at, "NABERIUS_LEGION_ALONE": "1", "XDG_RUNTIME_DIR": tmp, "TERM": "xterm-256color", "LANG": "C.UTF-8"}
+    env = {"HOME": tmp + "/home", "PATH": os.path.join(os.path.dirname(os.path.realpath(__file__)), "apart") + ":/usr/bin:/bin", "NABERIUS_LEGION": at, "NABERIUS_LEGION_ALONE": "1", "XDG_RUNTIME_DIR": tmp, "TERM": "xterm-256color", "LANG": "C.UTF-8"}
     os.makedirs(env["HOME"])
     say = lambda *words: subprocess.run([word or "false", *words], env=env, cwd="/", capture_output=True, text=True, timeout=60)
     r = say("look", "off"); want("not linked yet: he says so", r.returncode == 2 and "isn't part of Legion yet" in r.stdout, r)
