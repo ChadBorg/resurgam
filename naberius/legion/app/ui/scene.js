@@ -39,7 +39,7 @@ export function draw(stage, s) {
     const f = glow / list.length * (1 - .75 * duck) * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
-  if (s.staff !== false) { const o = {lit: q(s.staffLit || 0, 4), ...s.staff}, p = stage.part("staff" + pose(o), () => staff(o)); stage.sprite(p, X - 85, Y + 4); if (o.lit > 0) { const [a, b] = p.more.heart; lamps.push({x: X - 85 + a, y: Y + 4 + b, z: 14, r: 26, k: 1.5 * o.lit, own: 1}) } }
+  if (s.staff !== false) { const o = {lit: q(s.staffLit || 0, 4), ...s.staff}, p = stage.part("staff" + pose(o), () => staff(o)); stage.sprite(p, X - 85, Y + 4); if (o.lit > 0) { const [a, b] = p.more.heart; lamps.push({x: X - 85 + a, y: Y + 4 + b, z: 14, r: 20, k: .9 * o.lit, own: 1}) } }
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
   for (const b of s.bats) if (b.back) bat(b)
   function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }

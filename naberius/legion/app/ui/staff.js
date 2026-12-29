@@ -22,7 +22,7 @@ const chain = (p, bones, d) => { const out = [p]; for (const [a, l] of bones) { 
 // s.down: how far the blood has run down, s.up: how far it has come back, both 0 to 1. hit: his wings thrown open, sag: they sink, m: from the bat to the claw. orb: 0 nothing, .55 it hangs there wet, 1 hard.
 // lit: something burns, and it burns with it. turn: how the crystal stands, beat: the blood in it, close: his fingers, one: which finger moves, stir: the draught in the papers, fly: they're thrown up
 export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, orb = 1, lit = 0, turn = 0, beat = 0, close = 0, one = -1, stir = 0, fly = 0, drop = -1, mouth = 0, blink = 1, nick = 0} = {}) {
-  const s = new Sheet(116, 178, 58, 164); s.turn(0, 0, LEAN, 1); const red = lit > .1 ? [M.ember, l => l + 1 + 3 * lit] : [M.eye, l => l], put = (x, y, mat, lift = 0, nx = 0, ny = 0) => { const [a, b] = s.map([x, y]); s.put(Math.floor(a), Math.floor(b), mat, nx, ny, lift) }
+  const s = new Sheet(116, 178, 58, 164); s.turn(0, 0, LEAN, 1); const red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, mat, lift = 0, nx = 0, ny = 0) => { const [a, b] = s.map([x, y]); s.put(Math.floor(a), Math.floor(b), mat, nx, ny, lift) }
   const top = -mix(POINT, 101, bat ? part(m, .06, .36) : 0), body = [mix(.6, 0, m), -103], END0 = -104
   const G = {left: [], right: []}
   // ---- the bones, wherever they are just now
@@ -112,7 +112,7 @@ function visage(s, k, {mouth, blink, nick, wide, beat, red}) {
     s.poly(p([[-5, -11], [5, -11], [7, -9], [7, -2], [5.4, 0], [-5.4, 0], [-7, -2], [-7, -9]], [[-4, -11], [4, -11], [6.8, -9], [6, -3], [3, 1.6], [-3, 1.6], [-6, -3], [-6.8, -9]]), M.bat, {puff: 3, lift: .3 + .9 * k})
   }, M.batRim, -.6 * k)
   for (const d of [-1, 1]) {
-    if (blink > .5) { s.line([[d * (1.6 + .2 * k), -4.7 + k], [d * (4.4 + .8 * k), -4.7 - 2 * k]], mix(1, 1.6, k), k > .8 ? M.dark : M.eye, {lift: k > .8 ? 0 : -2}); if (k > .8 && beat > .4) s.dot(d * 3.4 - .5, -5.4, red[0], red[1](-1.6)) } else s.poly([[d * 3.3 - 1.05, -7.4 - wide], [d * 3.3 + 1.05, -7.4 - wide], [d * 3.3 + 1.05, -4.2], [d * 3.3 - 1.05, -4.2]], M.eye, {flat: true, lift: 1})
+    if (blink > .5) { s.line([[d * (1.6 + .2 * k), -4.7 + k], [d * (4.4 + .8 * k), -4.7 - 2 * k]], mix(1, 1.6, k), k > .8 ? red[0] : M.eye, {lift: k > .8 ? red[1](-2 + 1.4 * beat) : -2}) } else s.poly([[d * 3.3 - 1.05, -7.4 - wide], [d * 3.3 + 1.05, -7.4 - wide], [d * 3.3 + 1.05, -4.2], [d * 3.3 - 1.05, -4.2]], M.eye, {flat: true, lift: 1})
   }
   if (mouth > .1) s.poly([[-2.8, -3.4], [2.8, -3.4], [2, -2.4 + 3.4 * mouth], [-2, -2.4 + 3.4 * mouth]], M.throat, {flat: true, lift: -.6})
   for (const d of [-1, 1]) s.dot(d * 2 - .5, -3 + 1.4 * k, k > .6 ? M.claw : M.white, k > .6 ? 2 : 1, 1, 2)
@@ -129,7 +129,7 @@ function crystal(s, k, turn, [mat, l], beat) {
     const z = Math.sqrt(1 - d * d), p = [x / r, y / r, z]
     if (!(hard > 0 && (p[1] + 1) / 2 > 1 - hard * 1.1)) { const g = -.5 * p[0] - .6 * p[1] + .5 * z; s.put(X, Y, mat, 0, 0, l(g > .82 ? 2 : g > .3 ? -.4 : -1.8)); continue }
     let b = 9, b2 = 9, f = 0; seeds.forEach((t, i) => { const e = Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]); if (e < b) { b2 = b; b = e; f = i } else if (e < b2) b2 = e })
-    const t = seeds[f], face = -.62 * t[0] - .62 * t[1] + .34 * t[2] + .34 * (grain(f, 5) - .5), line = b2 - b < .085 && d < .93
+    const t = seeds[f], face = -.62 * t[0] - .62 * t[1] + .3 * t[2] + .3 * (grain(f, 5) - .5) - (t[2] > .5 ? .34 : 0), line = b2 - b < .085 && d < .93
     if (line) s.put(X, Y, mat, 0, 0, l((face > .3 ? 1.6 : face > -.1 ? 0 : -1.4) + .8 * beat)); else if (face > .78) s.put(X, Y, mat, 0, 0, l(2.6)); else if (face > .5) s.put(X, Y, mat, 0, 0, l(0)); else if (face > .27) s.put(X, Y, mat, 0, 0, l(-1)); else if (face > .02) s.put(X, Y, mat, 0, 0, l(-2)); else s.put(X, Y, d > .84 ? mat : M.dark, 0, 0, d > .84 ? l(-2) : 1)
   }
 }
