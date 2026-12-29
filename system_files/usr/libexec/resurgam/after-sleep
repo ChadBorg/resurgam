@@ -6,7 +6,10 @@ SETTLE="${SETTLE:-6}"
 say() { echo "$*"; }
 
 controller_attached() { lsusb | grep -E '17ef:618[2-5]' >/dev/null; }
+SHOWN=/sys/devices/virtual/input
 controller_ok() {
+    # In two-player mode InputPlumber's own is hidden on purpose, see nab-two.
+    grep -qs '^resurgam/two-player/' "${SHOWN}"/input*/phys && return
     timeout 5 busctl get-property org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/Manager \
         org.shadowblip.InputManager GamepadOrder 2>/dev/null | grep CompositeDevice >/dev/null
 }
