@@ -347,6 +347,11 @@ def queue():
     want("Claude's plan is used up: he hears it, and it waits", (until(lambda: w.news("go", "problem")) and w.news("go", "problem")[0]["words"].startswith("Claude's plan is used up until "), w.errand("used up")["state"]), (True, "waiting"))
     w.box.errands[w.errand("used up")["id"]]["until"] = 1; w.box.next()
     want("then it goes on where it was", (w.done("used up"), runs[-1]["again"], runs[-1]["session"] == runs[-2]["session"]), (True, True, True))
+    # Two waited for the PC to come on: they begin at the same moment, and the part that works with Claude isn't there yet
+    slow, had = f"{top}/slow_brain.py", os.environ.get("NABERIUS_LEGION_BRAIN"); open(slow, "w").write("import time\ntime.sleep(.3)\nErrand = 1\n"); os.environ["NABERIUS_LEGION_BRAIN"] = slow; got = []
+    both = [threading.Thread(target=lambda: got.append(hasattr(L.brain(), "Errand"))) for _ in range(2)]
+    [t.start() for t in both]; [t.join() for t in both]; sys.modules.pop("legion_brain", None); os.environ.pop("NABERIUS_LEGION_BRAIN") if had is None else os.environ.update(NABERIUS_LEGION_BRAIN=had)
+    want("two that begin at once", got, [True, True])
     # Many at once from everywhere
     free.set(); w.wake("thor")
     many = [threading.Thread(target=w.say, args=(d, "do", f"slow {d} {n}")) for d in ("go", "thor") for n in range(8)]

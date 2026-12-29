@@ -521,18 +521,22 @@ class Vessel:
 
 
 # ------------------------------------------------------------------ the PC
+READING = threading.Lock()
+
+
 def brain():
     """The part that works with Claude."""
-    if "legion_brain" not in sys.modules:
-        import importlib.util
-        made = importlib.util.spec_from_file_location("legion_brain", os.environ.get("NABERIUS_LEGION_BRAIN") or os.path.join(HERE, "legion_brain.py"))
-        sys.modules["legion_brain"] = mind = importlib.util.module_from_spec(made)
-        try:
-            made.loader.exec_module(mind)
-        except BaseException:
-            del sys.modules["legion_brain"]
-            raise
-    return sys.modules["legion_brain"]
+    with READING:                               # two errands may begin at the same moment
+        if "legion_brain" not in sys.modules:
+            import importlib.util
+            made = importlib.util.spec_from_file_location("legion_brain", os.environ.get("NABERIUS_LEGION_BRAIN") or os.path.join(HERE, "legion_brain.py"))
+            sys.modules["legion_brain"] = mind = importlib.util.module_from_spec(made)
+            try:
+                made.loader.exec_module(mind)
+            except BaseException:
+                del sys.modules["legion_brain"]
+                raise
+        return sys.modules["legion_brain"]
 
 
 def closed(mind, path, folder=None):
