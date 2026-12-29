@@ -1030,6 +1030,20 @@ class Box:
                 threading.Thread(target=self.halt, args=(e, run), daemon=True).start()
         return self.view(e)
 
+    def also(self, id_, body):
+        """What came of an errand goes to one more device."""
+        with self.news:
+            e, ids = self.errands.get(id_), body.get("files")
+            files = [f for i in ids[:1000] if (f := self.files.get(str(i))) and f["errand"] == id_ and not f["gone"]] if isinstance(ids, list) else []
+            if not e or e["state"] in OPEN or not files or len(files) < len(ids):
+                raise No(404, "files")          # not all of them. The device has its own
+            if not (to := [h for h in heads(body.get("to")) if h != "box" and self.linked(h)]):
+                raise No(400, "strange", "That device isn't linked with the mother box yet.")
+            for f in files:
+                self.moved(f, False, to=heads(f["to"] + to))
+            self.change(e, to=heads(e["to"] + to))
+        return self.view(e)
+
     def halt(self, e, run):
         with contextlib.suppress(Exception):
             if run:
@@ -1403,6 +1417,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return box.stop(id_)
             if first == "errand" and len(part) == 3 and act == "answer":
                 return box.answer(id_, body)
+            if first == "errand" and len(part) == 3 and act == "also":
+                return box.also(id_, body)
             if first == "took" and len(part) == 2:
                 return box.took(head, id_, body)
             if part == ["vessel"]:
@@ -1600,6 +1616,21 @@ class Head:
         if kind == "vessel":
             got = self.ask("POST", "/vessel", {"notes": self.vessel.notes()}, patience)
             self.vessel.join(got.get("notes"))
+            return got
+        if kind == "also":
+            try:
+                got = self.ask("POST", f"/errand/{item['errand']}/also", {"to": item["to"], "files": item["files"]}, patience)
+            except No as n:
+                if n.status != 404:
+                    raise
+                for path in item["paths"]:      # the PC doesn't have them any more
+                    self.leave(one(path, item["to"]))
+                self.work.set()
+                return {}
+            with self.lock:
+                if (e := self.known["errands"].get(item["errand"])) and "done" in e["noted"]:
+                    e["noted"] += [n for n in ("late:" + h for h in item["to"] if h != "phone") if n not in e["noted"]]        # he hears it when it's there
+                    self.remember()
             return got
         raise No(400, "kind")
 
@@ -2352,6 +2383,20 @@ def do_answer(me, words, question=""):
     return 0
 
 
+def one(path, to):
+    return {"kind": "file", "id": secrets.token_hex(8), "path": path, "name": os.path.basename(path), "to": to}
+
+
+def together(me):
+    """The last errand that brought files: when, which one, and its files here."""
+    last = 0, None, {}
+    for e in me.known["errands"].values():
+        here = {f["id"]: p for f in e["files"] if me.head in f["to"] and (p := me.got(f["id"])) and os.path.isfile(p)}
+        if here and (at := max(map(os.path.getmtime, here.values())) + 5) > last[0]:         # a long answer is written right after them
+            last = at, e, here
+    return last
+
+
 def newest(me):
     """What "that" is in "send that to my phone": the last result, file or words, or the last clip."""
     found = []
@@ -2375,7 +2420,11 @@ def do_send(me, what, words):
     to = [h for h in to if h != me.head]
     if not sure or not to:
         print("Where to? Say my Go, my Thor, my phone or the mother box."); return 1
-    path = newest(me) if what == "last" else os.path.abspath(os.path.expanduser(what))
+    path, here = newest(me) if what == "last" else os.path.abspath(os.path.expanduser(what)), {}
+    if what == "last":                          # several files of one errand are all meant
+        at, errand, here = together(me)
+        here = here if not path or at >= os.path.getmtime(path) else {}
+        path = next(iter(here.values()), path)
     if path and me.head == "box" and (why := closed(brain(), path, read(os.path.join(me.at, "settings.json"), {}).get("folder"))):
         print(why); return 1
     if not path:
@@ -2388,19 +2437,30 @@ def do_send(me, what, words):
         to = [h for h in to if h not in new]
         if not to:
             return 1
-    item = {"kind": "file", "id": secrets.token_hex(8), "path": path, "name": os.path.basename(path), "to": to}
-    name = clean(item["name"])
-    if me.head == "box":
-        me.upload(item)
+    name = clean(os.path.basename(path))
+    if len(here) > 1:
+        name = count(len(here), "file")
+        if to == ["box"]:
+            print(f"Those {name} came from the mother box. They are there already."); return 0
+        to = [h for h in to if h != "box"]
+        new = [h for h in to if h not in (errand["seen"] or [])]
+        if new:                                 # the PC has them all
+            me.leave({"kind": "also", "id": secrets.token_hex(8), "errand": errand["id"], "to": new, "files": list(here), "paths": list(here.values())})
+        if old := [h for h in to if h not in new]:          # once more
+            for p in here.values():
+                me.leave(one(p, old))
+    elif me.head == "box":
+        me.upload(one(path, to))
     else:
-        me.leave(item)
+        me.leave(one(path, to))
+    if me.head != "box":
         if not me.poke():
             begin_service()
     on = {h["head"]: h["on"] for h in me.known["heads"]}
     if me.head != "box" and not me.known["online"]:
         print(f"{why_away(me, me.known['why'])} I send {name} as soon as it's back."); return 0
     off = [h for h in to if h in ("go", "thor") and on.get(h) is False]
-    print(f"Sending {name} to {row(YOUR[h] for h in to)}." + (f" {cap(row(YOUR[h] for h in off))} {'is' if len(off) == 1 else 'are'} off and {'gets' if len(off) == 1 else 'get'} it on waking up." if off else "") + (f" {OPENING}" if "phone" in to and "phone" not in on else ""))
+    print(f"Sending {name} to {row(YOUR[h] for h in to)}." + (f" {cap(row(YOUR[h] for h in off))} {'is' if len(off) == 1 else 'are'} off and {'gets' if len(off) == 1 else 'get'} {'them' if len(here) > 1 else 'it'} on waking up." if off else "") + (f" {OPENING}" if "phone" in to and "phone" not in on else ""))
     return 0
 
 

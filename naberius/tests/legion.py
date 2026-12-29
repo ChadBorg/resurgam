@@ -480,6 +480,18 @@ def files():
     want("the PC keeps no copy", until(lambda: not [n for n in os.listdir(f"{w.at}/box/files") if not n.endswith(".json")]))
     w.say("thor", "send", clip, "the mother box"); want("to the PC", until(lambda: os.path.exists(f"{w.at}/Documents/Legion/From your Thor/My clip.mp4")))
     want("nowhere, a folder, nothing", [w.say("go", "send", f, t)[0] for f, t in ((clip, "my sister"), (top, "my Thor"), (f"{top}/none", "my Thor"), (clip, "my Go"))], [1] * 4)
+    # Several files came of an errand: "send them to my Thor" means all of them
+    for n, more in (3, []), (8, ["long"]):
+        plans[f"make {n}"] = lambda e, n=n, more=more: {"ok": True, "words": "Made. " * (99 if more else 1), "files": [result(e, f"{n}-{i}.pic", b"%d" % i)["files"][0] for i in range(n)]}
+        w.sleep("thor"); w.told["go"].clear(); w.told["thor"].clear(); w.say("go", "do", f"make {n}"); until(lambda: w.news("go", "done")); os.utime(clip, (1, 1))
+        want(f"{n} files: all are meant", w.say("go", "send", "last", "send them to my Thor")[1].startswith(f"Sending {n} files to your Thor."))
+        until(lambda: not go.out()); w.wake("thor")
+        want("the Thor hears it once", until(lambda: w.news("thor", "done")) and ([len(x["files"]) for x in w.news("thor")], sorted(f for f in w.files("thor") if f"{n}-" in f and "Answer" not in f)), ([n + len(more)], [(f"make {n}/" if n > 5 else "") + f"{n}-{i}.pic" for i in range(n)]))
+        want("the Go hears it once", until(lambda: w.news("go", "delivered")) and [x["words"] for x in w.news("go", "delivered")], [f"Your Thor has it now: make {n}"])
+    want("they came from there", w.say("go", "send", "last", "the mother box"), (0, "Those 8 files came from the mother box. They are there already."))
+    want("once more: they go one by one", (w.say("go", "send", "last", "my Thor"), until(lambda: len(w.news("thor", "file")) == 8)), ((0, "Sending 8 files to your Thor."), True))
+    w.box.sweep(); keys = list(w.box.files); [w.box.files.pop(k) for k in keys if w.box.files[k]["errand"]]; w.told["thor"].clear(); w.told["go"].clear(); w.say("go", "do", "make 3 again"); until(lambda: w.news("go", "done")); [w.box.files.pop(k) for k in list(w.box.files) if k not in keys]
+    want("the PC doesn't have them any more: the Go sends its own", (w.say("go", "send", "last", "my Thor")[0], until(lambda: len(w.news("thor", "file")) == 3)), (0, True))
     # An upload in pieces that were cut
     w.sleep("thor")
     go = w.another("go"); up = lambda at, block, id_="c" * 16, size=10, name="n.txt", **k: go.ask("POST", "/file?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "to": "thor", "name": name, **k}), block)
