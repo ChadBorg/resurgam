@@ -56,6 +56,16 @@ Several of him can share one memory and hand work to your PC, the mother box. No
 
 It finds and reads by itself. Before it changes, moves or deletes something, it asks you, and shows exactly what it would do. The devices talk only through your own Tailscale. On the PC, "Legion" in the Start menu links, unlinks, updates and removes it.
 
+### Looking into each other
+
+Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden.
+
+- **On the Go,** open Dolphin on the desktop: Mother Box and Thor stand on the left. Drag files in and out as usual. A film plays from over there without being copied first.
+- **On the PC,** type `legion` in any terminal, or take number 8 of "Legion" in the Start menu. Two sides, keys and mouse. `legion copy "go:/Downloads/x.zip" .` works too, and `legion help` shows the rest. If the PC was linked before this came, take number 3, Update, first.
+- **On the Thor,** the Legion app. Files on the top screen, and Naberius at home on the bottom one. For its code take number 1, then 4, in the Start menu's "Legion". "Share" in other apps can send to it.
+
+Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
+
 ## Working on him
 
 `./build.sh` builds him in a container (once: `podman build -t naberius-build .`), `tests/run.sh` checks him, and `./install.sh` puts him into the home folder to try. There he takes the place of the one in the system until `./install.sh remove`.
@@ -65,5 +75,6 @@ It finds and reads by itself. Before it changes, moves or deletes something, it 
 - `tools/nab-possess` plays, `tools/nab-show` repeats what you showed him, and `spirit.py` is what both share: seeing, pressing, following.
 - `tools/sayings.json` is the one list of what you can say. The sheet on the screen and the table above come from it: `tests/sayings.py build/naberius --write`.
 - `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
+- `tools/legion_door.py` and `legion/door/` are the way in for the Go's file manager, `legion/look.py` is the window on the PC, `legion/app/` the app for the Thor (`legion/app/SHELL.md`, `tests/legion-app.sh`).
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
