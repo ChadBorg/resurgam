@@ -25,8 +25,13 @@ function Get-Places {
         port     = 47632
         mine     = 'Naberius: looks into your devices'      # stands in legion.cmd, so nobody else's is ever touched
         from     = 'ChadBorg/resurgam'
-        branch   = $(if ($env:LEGION_BRANCH) { $env:LEGION_BRANCH } else { 'main' })
-        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/cave.bin', 'legion/app/ui/marks.js'
+        branch   = $env:LEGION_BRANCH                       # only for trying something: the files of that branch as they are, and no new versions by themselves
+        # What is given out lies in the branch "updates", signed. The public half of the key, the same as in keep.py
+        signer   = ('oP4QPZgi+nsGa/4pOCREGFCON6B6RQ2qD7bkYMRciJA4jtPfGVXC7qJybNBQhWWRIR3CL3JkkziDzlENmf1d8LKUXxAP63db80Ndd1hede7FShAlzVWE9A+UiRH9NtBz' +
+                   'hG2uqYjara9w9bvfn+hiJti6wVFncz2rCbUspRKlYgHUM+2qZtyfdeYpt6h19OqsTVUs/RgcqYkpTZOlCnYnzO0I83RvQlgm2H6vZU+HGnw59zgGFRVqW8wyPtYYuLAA' +
+                   'xxPhe2COXgBZL/bcZJc5kZ2ubQAk/FqTLMtCl8riGWU8RVOF18P3R2FyQKkE2fTvcIEfMnxL7fLJg/bCSNGNWeXBXOppntpa0ZulZWDjnwP58Ad0YaChVVNR97Fj9Mf3' +
+                   'hb5cZ6xcxYrGZZWAZxGs91dFLL7G63WLNpelhKU1DjeapNCfeEjpADyn6MZaK1Pkhzq5eIdnHOqllXpvF5acvfcVl3FxlXOLomIfQfIqpud3kbpbFFMgSTU6NEr8wm8N')
+        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/renew.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/cave.bin', 'legion/app/ui/marks.js'
         # Python's own small package without an installer. A new version: change all three
         version  = '3.14.11'
         amd64    = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
@@ -220,14 +225,62 @@ function Get-Files($at, [string]$python) {
     $new = "$($at.app).new"
     Remove-Folder $new
     $null = New-Item -ItemType Directory -Force -Path $new
+    if (-not $at.branch) { Get-Signed $at $new; Test-Files $new $python; return $new }
     $moment = $at.branch
     try { $moment = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$($at.from)/commits/$($at.branch)" -TimeoutSec 20).sha } catch { $moment = $at.branch }
     foreach ($file in $at.files) { Get-Web "https://raw.githubusercontent.com/$($at.from)/$moment/naberius/$file" (Join-Path $new (Split-Path $file -Leaf)) }
-    $programs = @($at.files | Where-Object { $_ -like '*.py' } | ForEach-Object { Join-Path $new (Split-Path $_ -Leaf) })
-    $good = Get-Said $python (@('-I', '-c', 'import ast, sys; [ast.parse(open(f, encoding=''utf-8'').read()) for f in sys.argv[1:]]; print(1)') + $programs)
-    if ($good -ne '1') { throw "Naberius didn't arrive in one piece. Try it again in a few minutes." }
+    Test-Files $new $python
     Set-Content -LiteralPath (Join-Path $new 'version.txt') -Value "$(Get-Date -Format 'yyyy-MM-dd') $moment" -Encoding ASCII
     $new
+}
+
+function Test-Files([string]$new, [string]$python) {
+    $programs = @(Get-ChildItem -LiteralPath $new -Filter '*.py' | ForEach-Object { $_.FullName })
+    $good = Get-Said $python (@('-I', '-c', 'import ast, sys; [ast.parse(open(f, encoding=''utf-8'').read()) for f in sys.argv[1:]]; print(1)') + $programs)
+    if ($good -ne '1') { throw "Naberius didn't arrive in one piece. Try it again in a few minutes." }
+}
+
+function Test-Signed($at, [string]$file, [string]$signature) {
+    # Whether our own key has signed this file
+    try {
+        $key = New-Object Security.Cryptography.RSAParameters
+        $key.Modulus = [Convert]::FromBase64String($at.signer); $key.Exponent = [byte[]](1, 0, 1)
+        $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
+        $rsa.ImportParameters($key)
+        $rsa.VerifyData([IO.File]::ReadAllBytes($file), 'SHA256', [Convert]::FromBase64String([IO.File]::ReadAllText($signature).Trim()))
+    } catch { $false }
+}
+
+function Get-Signed($at, [string]$new) {
+    # The newest version that was given out. Whoever else can write to the repo can bring nothing in here
+    $from = "https://raw.githubusercontent.com/$($at.from)/updates"
+    $list = Join-Path $new 'latest.json'; $signature = Join-Path $new 'latest.sig'
+    Get-Web "$from/latest.json" $list
+    Get-Web "$from/latest.sig" $signature
+    if (-not (Test-Signed $at $list $signature)) { throw "What came isn't signed by us, so nothing was changed. Try it again later." }
+    $all = [IO.File]::ReadAllText($list) | ConvertFrom-Json
+    if ($all.what -ne 'legion-updates' -or $all.number -lt (Get-Number $at)) { throw 'What came is older than what is here, so nothing was changed. Try it again later.' }
+    foreach ($file in $all.files.PSObject.Properties) {
+        if ($file.Name -notmatch '\Apc/[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9]+)+\z') { continue }
+        $to = Join-Path $new $file.Name.Substring(3)
+        Get-Web "$from/$($file.Name)" $to
+        if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash -ne $file.Value.sha256) { throw "Naberius didn't arrive in one piece. Try it again in a few minutes." }
+    }
+    Remove-Item -LiteralPath $list, $signature
+}
+
+function Get-Version($at) {
+    try { [IO.File]::ReadAllText((Join-Path $at.app 'version.json')) | ConvertFrom-Json } catch { return }
+}
+
+function Get-Number($at) {
+    $version = Get-Version $at
+    if ($version) { [int]$version.number } else { 0 }
+}
+
+function Test-Itself($at) {
+    # Whether new versions go in by themselves
+    try { ([IO.File]::ReadAllText((Join-Path $at.state 'settings.json')) | ConvertFrom-Json).update -ne $false } catch { $true }
 }
 
 function New-Picture($at) {
@@ -413,6 +466,7 @@ function Install-Legion($at, [bool]$first) {
     $app = Get-Files $at (Join-Path $(if ($python) { $python } else { $at.python }) 'python.exe')
     Stop-Legion $at
     if ($python) { Switch-Folder $python $at.python }
+    Remove-Item -LiteralPath (Join-Path $at.state 'updates/now.json') -Force -ErrorAction SilentlyContinue       # half an update by itself: this one is whole
     Switch-Folder $app $at.app
     try { New-Picture $at } catch { Say 'Without his picture, though.' }
     $card = Get-Card
@@ -488,17 +542,24 @@ function Show-State($at) {
     try { $heads = @((Get-Legion $at 'status', '--json' | ConvertFrom-Json).heads | Where-Object { $_.head -ne 'box' }) } catch { $heads = @() }
     if (-not $heads) { Oops "No device is linked yet. Pick 'Link a device'." }
     foreach ($head in $heads | Where-Object { $names[$_.head] }) { Done "Your $($names[$head.head]) is linked, and $(if ($head.on) { 'on' } else { 'off or asleep' }) right now." }
-    $version = Join-Path $at.app 'version.txt'
-    if (Test-Path -LiteralPath $version) { Say "This version is from $((Get-Content -LiteralPath $version -TotalCount 1).Substring(0, 10))." }
+    $version = Join-Path $at.app 'version.txt'; $given = Get-Version $at
+    if ($given) { Say "This is version $($given.number), from $($given.date). New ones $(if (Test-Itself $at) { 'go in by themselves' } else { 'stay out until you pick Update' })." }
+    elseif (Test-Path -LiteralPath $version) { Say "This version is from $((Get-Content -LiteralPath $version -TotalCount 1).Substring(0, 10))." }
 }
 
 function Update-Legion($at) {
     # The newest version of this file knows best how
     Step 'Update'
-    $new = Join-Path $env:TEMP 'naberius-setup.ps1'
-    Get-Web "https://raw.githubusercontent.com/$($at.from)/$($at.branch)/naberius/legion/setup.ps1" $new
-    $text = Get-Content -LiteralPath $new -Raw
-    Remove-Item -LiteralPath $new
+    if ($at.branch) {
+        $new = Join-Path $env:TEMP 'naberius-setup.ps1'
+        Get-Web "https://raw.githubusercontent.com/$($at.from)/$($at.branch)/naberius/legion/setup.ps1" $new
+        $text = Get-Content -LiteralPath $new -Raw
+        Remove-Item -LiteralPath $new
+    } else {
+        $new = Get-Files $at (Join-Path $at.python 'python.exe')
+        $text = Get-Content -LiteralPath (Join-Path $new 'setup.ps1') -Raw
+        Remove-Folder $new
+    }
     & ([scriptblock]::Create($text)) update
 }
 
@@ -543,6 +604,7 @@ function Show-Menu($at) {
         Say '6  Unlink a device' 'White'
         Say '7  Remove Legion from this PC' 'White'
         Say '8  Look into your devices (or type legion in any terminal)' 'White'
+        Say $(if (Test-Itself $at) { '9  Keep new versions out (now they go in by themselves)' } else { '9  Let new versions in by themselves' }) 'White'
         Write-Host ''
         $pick = "$(Read-Host '  A number, or Enter to close')".Trim()
         if (-not $pick) { return }
@@ -559,6 +621,7 @@ function Show-Menu($at) {
                 '6' { Remove-Link $at }
                 '7' { if (Remove-Legion $at) { Wait-Enter 'Press Enter to close'; return } }
                 '8' { Open-Look $at }
+                '9' { Say (Get-Legion $at 'update', $(if (Test-Itself $at) { 'off' } else { 'on' })) 'White' }
             }
         } catch { Show-Problem $_ }
     }

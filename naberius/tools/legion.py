@@ -19,7 +19,7 @@
     legion                          the window into the other devices, on the PC and the Go. Also: legion thor  ·
                                     look  ·  find <words>  ·  copy <from> <to>  ·  open  ·  log      (legion/look.py)
 
-    On the PC as well:  legion setup box [--folder F] [--mac M]  ·  pair  ·  unpair go|thor|app|phone
+    On the PC as well:  legion setup box [--folder F] [--mac M]  ·  pair  ·  unpair go|thor|app|phone  ·  update [on|off]
 
 Only the PC listens, on its Tailscale address and for itself. Every request is signed with the device's own key.
 Runs on Linux, in Termux and on Windows, with nothing but Python 3.9.
@@ -2696,6 +2696,7 @@ class Box:
         self.given, self.early, self.carried, self.landing = {}, [], -1e9, set()
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
         self.spoken = 0
+        self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
         self.keys = read(self.path("keys"), {})
         if "box" not in self.keys:
             self.keys["box"] = {"key": secrets.token_hex(32), "since": time.time()}
@@ -3191,7 +3192,7 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and "ledger" in q and number("ledger") != self.desk.book.turn
+                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after)
                     if fresh or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     self.news.wait(left)
@@ -3200,7 +3201,8 @@ class Box:
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
-                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live)}
+                        "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), **self.desk.also(who, q, after, wakes, live),
+                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {})}
             finally:
                 if ticket in self.polls[who]:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic()
@@ -3338,6 +3340,24 @@ class Box:
         with self.lock:
             return any(e["state"] in ("waiting", "working") and (e.get("until") or 0) < now + 600 or e["state"] == "asking" and now - e["question"]["time"] < 1800 for e in self.errands.values()) or time.monotonic() - self.carried < 90
 
+    # new versions (legion/renew.py)
+    def free(self):
+        """Whether it can stop for a moment to be renewed: no errand, no copy, nobody reads anything or is just being linked."""
+        with self.lock:
+            if self.running or any(e["state"] in ("working", "asking") for e in self.errands.values()) or self.code and time.monotonic() < self.code["until"]:
+                return False
+        with self.desk.lock:
+            return time.monotonic() - self.carried > 90 and not self.landing and not self.desk.asks and not any(j["state"] == "going" for j in self.desk.jobs.values())
+
+    def told(self):
+        """There is a new app for the Thor."""
+        with self.news:
+            self.turn += 1; self.renewed = self.turn
+            self.news.notify_all()
+
+    def leave(self, code):
+        self.over = code; self.close()
+
     def run(self):
         talk, swept = logging.Handler(logging.INFO), time.monotonic()
         talk.emit = lambda r: self.log(r.getMessage())
@@ -3345,6 +3365,8 @@ class Box:
         self.start()
         with contextlib.suppress(OSError):
             keep(os.path.join(self.at, "service.json"), {"pid": os.getpid()}, safe=False)
+        if part := beside("renew"):
+            self.renew = part.Renew(self).start()
         while not self.bye.wait(15):
             if WINDOWS:                         # or it falls asleep in the middle, since nobody touches it
                 import ctypes
@@ -3355,6 +3377,7 @@ class Box:
                     self.save(e)
             if time.monotonic() - swept > 6 * 3600:
                 swept = time.monotonic(); self.sweep()
+        return self.over
 
     def close(self):
         """Ends at once, like a power cut. Work in the middle goes on at the next start."""
@@ -3508,7 +3531,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
         if int(length) > (PIECE if part[0] in ("file", "look") else 1 << 20):
             raise No(413, "size", "That's too much at once.")
         if not post and part == ["hello"]:
-            return self.answer(200, {"legion": V, "head": "box", "look": 1})
+            return self.answer(200, {"legion": V, "head": "box", "look": 1, **({"number": box.renew.number} if box.renew else {})})
         if post and part == ["pair"] and not line:
             if self.headers.get("Origin") or int(length) > 1000 or self.headers.get("Content-Type") != "application/json":
                 raise No(403, "origin")
@@ -3533,6 +3556,11 @@ class Ear(http.server.BaseHTTPRequestHandler):
             return self.answer(200, box.receive(self.head, q, data))
         if not post and part[0] == "file" and len(part) == 2:
             return self.send(part[1])
+        if not post and part == ["app", "file"] and self.who == "app" and box.renew:        # the newest app, piece by piece
+            first, size, there = box.desk.number(q.get("first")), box.desk.number(q.get("size")), box.renew.about()["size"]
+            if not 0 <= first < there or size < 1:
+                raise No(416, "range", "The file ends before that.")
+            return self.piece(*box.renew.piece(first, size))
         if part[0] == "look":
             if post and part[1:] == ["piece"] and self.who in ("go", "thor"):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
@@ -3596,6 +3624,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return box.unpair(body.get("head"), head != "box")
             if part == ["pair"] and head == "box":
                 return box.pair()
+            if part == ["renew"] and self.who in ("app", "box") and box.renew:
+                return box.renew.ask(self.who)
         else:
             if part == ["wait"]:
                 return box.wait(self.who, self.key, q)
@@ -3607,6 +3637,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return {"notes": box.vessel.alive()}
             if part == ["heads"]:
                 return {"heads": box.heads()}
+            if part == ["app"] and self.who == "app" and box.renew:
+                return box.renew.about()
         raise No(404, "nothing")
 
     def send(self, id_):
@@ -4569,6 +4601,16 @@ def door_part():
     return door
 
 
+def beside(name):
+    """One of the parts in legion/ that lie beside this file on the PC, or nothing."""
+    import importlib.util
+    at = next((p for p in (os.path.join(HERE, name + ".py"), os.path.join(HERE, "..", "legion", name + ".py")) if os.path.exists(p)), None)
+    if not at:
+        return None
+    made = importlib.util.spec_from_file_location(f"legion_{name}", at); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+    return part
+
+
 def complain(words):
     with contextlib.suppress(OSError, AttributeError):
         print(words.rstrip(), file=sys.stderr, flush=True)
@@ -4967,6 +5009,20 @@ def do_look(at, me, on):
     return 0
 
 
+def do_update(at, me, words):
+    """New versions of Legion, on the PC. The app on the Thor gets its own from there."""
+    if me.head != "box":
+        print("The PC renews itself and the app on the Thor. This device gets new versions " + ("with its system." if me.head == "go" else "when Legion is put on it again.")); return 1
+    if by_claude(at):
+        print("Only the owner can do that, not Claude."); return 1
+    if words in ("on", "off"):
+        settings = read(os.path.join(at, "settings.json"), {})
+        settings.pop("update", None)
+        keep(os.path.join(at, "settings.json"), settings if words == "on" else {**settings, "update": False})
+        print("New versions go in by themselves, when nothing is under way." if words == "on" else "New versions stay out until you say: legion update"); return 0
+    print(me.ask("POST", "/renew", {}, patience=300)["words"]); return 0
+
+
 def do_box(at, what, words):
     """What only the PC can do."""
     me = here_on_pc(at)
@@ -5046,6 +5102,8 @@ def main(args):
     words = " ".join(args).strip()
     if what == "look" and words in ("on", "off"):
         return do_look(at, me, words == "on")
+    if what == "update":
+        return do_update(at, me, words)
     if what in ("", "look", "copy", "log", "ledger", "find", "open") or re.fullmatch(r"(?i)(go|thor|pc|box)(:.*)?", what):
         Look(me)                                # says no to Claude, before anything else happens
         if not window():

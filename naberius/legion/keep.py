@@ -1,18 +1,256 @@
 """Keeps Legion running on the PC. Starts with the sign-in, has no window.
 
 When Legion breaks off, it is started again: soon at first, then less often. When it ends by itself, there is one already, and this one ends too.
+
+It also puts a new version in, which renew.py has fetched, and looks after it for its first ten minutes. When that one doesn't answer or breaks off,
+the old one comes back and that number is never tried again. Whenever the power goes: at the next start it is the whole old one or the whole new one.
+Needs none of the other files, since any of them may be the one that is broken.
 """
 import contextlib
+import hashlib
+import hmac
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAUSES = (3, 10, 30, 60, 300)           # seconds before the next try
 STEADY = 600                            # after so long it counts as running again
+RENEW = 75                              # Legion ends with this when a new version lies ready and nothing is under way
+HIDDEN = 0x08000000 if os.name == "nt" else 0
+
+# The public half of the key that signs the app, too (app/signer.txt). The other half isn't in the repo, and nothing gets past this without it
+KEY = int("A0FE103D9822FA7B066BFE2938244418508E37A07A450DAA0FB6E460C45C8890388ED3DF1955C2EEA2726CD050856591211DC22F7264933883CE510D99FD5DF0"
+          "B2945F100FEB775BF3435D77585E75EEC54A1025CD5584F40F948911FD36D073846DAEA988DAADAF70F5BBDF9FE86226D8BAC15167733DAB09B52CA512A56201"
+          "D433EDAA66DC9F75E629B7A875F4EAAC4D552CFD181CA989294D93A50A7627CCED08F3746F425826D87EAF654F871A7C39F7380615156A5BCC323ED618B8B000"
+          "C713E17B608E5E00592FF6DC649739919DAE6D0024FC5A932CCB4297CAE219653C455385D7C3F747617240A904D9F4EF70811F327C4BEDF2C983F6C248D18D59"
+          "E5C15CEA699EDA5AD19BA56560E39F03F9F0077461A0A1555351F7B163F4C7F785BE5C67AC5CC58AC66595806711ACF757452CBEC6EB758B3697A584A5350E37"
+          "9AA4D09F7848E9003CA7E8C65A2B53E4873AB97887671CEAA5957A6F17969CBDF71597717195738BA2621F41F22AA6E77791BA5B14532049353A344AFCC26F0D", 16)
+SUM = bytes.fromhex("3031300d060960864801650304020105000420")       # "a sha256 follows", as every RSA signature says it
 
 
+# ------------------------------------------------------------------ what a new version has to be
+def good(data, signature):
+    """Whether the holder of the key has signed exactly this. The whole number is compared, so there is nothing in it to play with."""
+    size = (KEY.bit_length() + 7) // 8
+    if len(signature) != size or int.from_bytes(signature, "big") >= KEY:
+        return False
+    ours = SUM + hashlib.sha256(data).digest()
+    return hmac.compare_digest(pow(int.from_bytes(signature, "big"), 65537, KEY).to_bytes(size, "big"), b"\0\1" + b"\xff" * (size - 3 - len(ours)) + b"\0" + ours)
+
+
+def latest(data, signature):
+    """What a signed list says, or nothing: {number, date, python, new, files: {name: {size, sha256}}}"""
+    if not good(data, signature):
+        return None
+    try:
+        what = json.loads(data)
+        files = what["files"]
+        if what["what"] != "legion-updates" or type(what["number"]) is not int or what["number"] < 1 or not files:
+            return None
+        for name, f in files.items():           # plain names: never a way out of the folder, a drive or a device
+            if not re.fullmatch(r"(pc/)?[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9]+)+", name) or re.match(r"(?i)(pc/)?(con|prn|aux|nul|com\d|lpt\d)\.", name) \
+                    or type(f["size"]) is not int or not re.fullmatch(r"[0-9a-f]{64}", f["sha256"]):
+                return None
+        return what
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def number(app):
+    """Which one lies in this folder. 0: one that was never given out, somebody is trying something."""
+    n = read(os.path.join(app, "version.json")).get("number")
+    return n if type(n) is int else 0
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            what = json.load(f)
+        return what if isinstance(what, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def safe(path, data):
+    """There whole or not at all, also after a power cut."""
+    with open(path + ".part", "wb") as f:
+        f.write(data)
+        f.flush(); os.fsync(f.fileno())
+    move(path + ".part", path)
+
+
+def move(a, b):
+    for left in range(40, -1, -1):
+        try:
+            return os.replace(a, b)
+        except PermissionError:         # the virus scanner is just reading it
+            if not left or os.name != "nt":
+                raise
+            time.sleep(.25)
+
+
+def size_and_sum(path):
+    sha, size = hashlib.sha256(), 0
+    with open(path, "rb") as f:
+        while block := f.read(1 << 20):
+            sha.update(block); size += len(block)
+    return {"size": size, "sha256": sha.hexdigest()}
+
+
+def whole(folder):
+    """The signed list of a fetched version, if every file of it is there as it was signed. Else nothing."""
+    try:
+        with open(os.path.join(folder, "latest.json"), "rb") as a, open(os.path.join(folder, "latest.sig"), "rb") as b:
+            what = latest(a.read(), b.read())
+        return what if what and all(size_and_sum(os.path.join(folder, name[3:])) == {"size": f["size"], "sha256": f["sha256"]} for name, f in what["files"].items() if name.startswith("pc/")) else None
+    except OSError:
+        return None
+
+
+# ------------------------------------------------------------------ putting it in
+class Swap:
+    """updates/ in Legion's own folder: new (fetched), old (what was replaced), now.json (how far it is). step: "" nothing, in, trial, back.
+    What the way back needs is written before anything is touched, so a full disk can't close it. From then on files are only moved."""
+    def __init__(self, app, folder, port=None, steady=STEADY, pause=3):
+        self.app, self.folder, self.at, self.steady, self.pause = app, folder, os.path.join(folder, "updates"), steady, pause
+        self.port = port or read(os.path.join(folder, "settings.json")).get("port", 47632)
+        self.mine = self.only()
+
+    def only(self):
+        """Of two keepers only one may touch anything."""
+        try:
+            os.makedirs(self.at, exist_ok=True)
+            self.held = open(self.path("lock"), "a+b")
+            if os.name == "nt":
+                import msvcrt
+                self.held.seek(0); msvcrt.locking(self.held.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+
+    def path(self, *parts):
+        return os.path.join(self.at, *parts)
+
+    def now(self):
+        return {"step": "", "number": 0, "added": [], "never": [], "later": 0, **read(self.path("now.json"))}
+
+    def note(self, name="now", **what):
+        safe(self.path(name + ".json"), json.dumps({**self.now(), **what}).encode())
+
+    def log(self, words):
+        with contextlib.suppress(OSError), open(os.path.join(self.folder, "log.txt"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + words + "\n")
+
+    def mend(self):
+        """At the start: it was cut off in the middle. Then the old one comes back."""
+        now = self.now()
+        if self.mine and now["step"] in ("in", "back"):
+            self.home()
+        elif self.mine and now["step"] == "trial" and now["number"] != number(self.app):        # the setup has put another one here meanwhile
+            self.note(step="")
+
+    def put(self):
+        """The new one in place of the old one. Whatever goes wrong, the old one stays."""
+        what, never = whole(self.path("new")), self.now()["never"]
+        if not self.mine or not what or what["number"] <= number(self.app) or what["number"] in never:
+            shutil.rmtree(self.path("new"), ignore_errors=True)
+            return
+        n, names = what["number"], [name[3:] for name in what["files"] if name.startswith("pc/")]
+        try:
+            # its own keeper has to run here, or nothing would start at the next sign-in
+            said = subprocess.run([sys.executable, "-I", self.path("new", "keep.py"), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=HIDDEN).stdout
+            if said.strip() != f"keeper {n}":
+                self.note(never=never + [n])
+                return self.log(f"number {n} doesn't run on this PC. It stays out")
+            shutil.rmtree(self.path("old"), ignore_errors=True)
+            os.makedirs(self.path("old"), exist_ok=True)
+            have = [name for name in os.listdir(self.app) if os.path.isfile(os.path.join(self.app, name)) and not name.endswith(".part")]
+            for name in have:
+                with open(os.path.join(self.app, name), "rb") as f:
+                    safe(self.path("old", name), f.read())
+            about = {"number": n, "added": [name for name in names if name not in have], "later": 0}
+            self.note("trial", step="trial", **about); self.note("back", step="back", **about, never=never + [n]); self.note("over", step="", never=never + [n])
+            self.note(step="in", **about)
+        except (OSError, subprocess.SubprocessError) as problem:
+            return self.later(n, problem)
+        try:
+            for name in names:
+                move(self.path("new", name), os.path.join(self.app, name))
+            move(self.path("trial.json"), self.path("now.json"))
+        except OSError as problem:
+            self.home()
+            return self.later(n, problem)
+        shutil.rmtree(self.path("new"), ignore_errors=True)
+        self.log(f"number {n} is in. Now it has to show that it runs")
+
+    def later(self, n, problem):
+        self.log(f"number {n} couldn't be put in ({type(problem).__name__}). The old one stays, and it is tried again in an hour")
+        shutil.rmtree(self.path("new"), ignore_errors=True)
+        with contextlib.suppress(OSError):
+            self.note(later=time.time() + 3600)
+
+    def home(self, why=""):
+        """Back, however long something holds on to one of the files."""
+        while True:
+            try:
+                return self.back(why)
+            except OSError as problem:
+                self.log(f"the way back waits: {type(problem).__name__}")
+                time.sleep(10)
+
+    def back(self, why=""):
+        """The old one again. Cut off anywhere, it is simply gone through once more."""
+        now = self.now()
+        if why and os.path.exists(self.path("back.json")):
+            move(self.path("back.json"), self.path("now.json"))
+        for name in now["added"]:
+            with contextlib.suppress(OSError):
+                os.unlink(os.path.join(self.app, name))
+        for name in os.listdir(self.path("old")) if os.path.isdir(self.path("old")) else []:
+            if not name.endswith(".part"):
+                move(self.path("old", name), os.path.join(self.app, name))
+        if os.path.exists(self.path("over.json")) and now["number"] in read(self.path("now.json")).get("never", []):
+            move(self.path("over.json"), self.path("now.json"))
+        else:
+            with contextlib.suppress(OSError):  # else it is gone through once more at the next start, with nothing left to do
+                self.note(step="")
+        self.log(f"number {now['number']} {why or 'was cut off on its way in'}. The old one is back" + (", and that number isn't tried again" if why else ""))
+
+    def answers(self, n):
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{self.port}/hello", timeout=self.pause) as r:
+                return json.loads(r.read(10000)).get("number") == n
+        except (OSError, ValueError, AttributeError):
+            return False
+
+    def watch(self, p):
+        """The first ten minutes of a new one. Why it can't stay, or nothing."""
+        n, begun, missed = self.now()["number"], time.monotonic(), 0
+        while time.monotonic() - begun < self.steady or missed:
+            missed = 0 if self.answers(n) else missed + 1
+            if missed >= 20:
+                return "didn't answer"
+            for _ in range(6):
+                if p.poll() is not None:
+                    return "" if p.returncode in (0, RENEW) else "broke off"
+                time.sleep(self.pause / 6)
+        with contextlib.suppress(OSError):
+            self.note(step="", number=0)
+            shutil.rmtree(self.path("old"), ignore_errors=True)
+        self.log(f"number {n} runs")
+        return ""
+
+
+# ------------------------------------------------------------------ keeping it running
 def said(folder):
     """What Legion says while it breaks off. Its own log can't hold that when it didn't even begin."""
     at = os.path.join(folder, "broke-off.txt")
@@ -23,23 +261,35 @@ def said(folder):
     return open(os.devnull, "wb")
 
 
-def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep):
+def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=None):
     tries = 0
+    if swap:
+        swap.mend()
     while True:
-        begun = time.monotonic()
+        begun, why = time.monotonic(), ""
         with said(folder) as out:
             try:
-                code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=out, check=False, creationflags=0x08000000 if os.name == "nt" else 0).returncode
+                p = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=out, creationflags=HIDDEN, env={**os.environ, "NABERIUS_KEEPER": "1"} if swap and swap.mine else None)
+                if swap and swap.mine and swap.now()["step"] == "trial" and (why := swap.watch(p)):
+                    p.kill()
+                code = p.wait()
             except OSError as problem:  # the virus scanner is just looking at it, or it is being replaced
                 code = 1
                 out.write(f"{problem}\n".encode(errors="replace"))
-            if code == 0:
+            if code == 0 and not why:
                 return
-            out.write(time.strftime("%Y-%m-%d %H:%M:%S ").encode() + f"ended with {code}\n\n".encode())
+            if why or code != RENEW:
+                out.write(time.strftime("%Y-%m-%d %H:%M:%S ").encode() + f"ended with {code}\n\n".encode())
+        if swap and (why or code == RENEW):
+            swap.home(why) if why else swap.put()
+            tries = 0
+            continue
         tries = 0 if time.monotonic() - begun > steady else tries + 1
         wait(pauses[min(max(tries - 1, 0), len(pauses) - 1)])
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["check"]:       # a new one is asked whether it runs here at all
+        print("keeper", number(HERE)); sys.exit()
     base = os.environ.get("NABERIUS_LEGION") or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Naberius", "Legion")
-    keep([sys.executable, "-I", os.path.join(HERE, "legion.py"), "run"], base)
+    keep([sys.executable, "-I", os.path.join(HERE, "legion.py"), "run"], base, swap=Swap(HERE, base))
