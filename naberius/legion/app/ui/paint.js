@@ -17,8 +17,11 @@ export const smooth = (p, n = 6, closed = true) => {
   return out
 }
 
+// Everything drawn inside comes out smaller, as he is at the back of the room. It's drawn anew, not shrunk: a line of one block stays one block
+let zoom = 1
+export const zoomed = (z, draw) => { const was = zoom; zoom = z; try { return draw() } finally { zoom = was } }
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
+  constructor(w, h, ox = 0, oy = 0) { this.z = zoom; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
@@ -37,8 +40,8 @@ export class Sheet {
     if (was) for (let i = 0; i < mask.length; i++) if (mask[i]) was[i] = 1
     this.mask = was; return this
   }
-  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c]; return this }
-  straight() { this.s = 1; this.m = [1, 0, 0, 1, 0, 0]; return this }
+  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale * this.z; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c].map(v => v * this.z); return this }
+  straight() { this.s = this.z; this.m = [this.z, 0, 0, this.z, 0, 0]; return this }
   map([x, y]) { const m = this.m; return [m[0] * x + m[2] * y + m[4] + this.ox, m[1] * x + m[3] * y + m[5] + this.oy] }
   // A shape, blown up like a cushion: puff says how far from the edge it goes on rising. bump adds folds and fur.
   poly(pts, mat, {puff = 4, bump = null, lift = 0, tilt = [0, 0], flat = false, tone = null} = {}) {

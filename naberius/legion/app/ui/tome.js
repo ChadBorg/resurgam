@@ -3,15 +3,16 @@
 import {MAT as M, Sheet, grain, soft, cloud} from "./paint.js"
 import {page, PW, PH} from "./book.js"
 const T = 6.4, DEEP = 19                                       // how thick one half is, and how far the book reaches back towards him
+// plain: any other book out of the shelf, with light old paper, and nothing in it glows
 // 0,0 is the back of the book in his hand. wide: 1 stands open to read, 0 is shut. turning: a leaf on its way from one half to the other
-export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
+export function vee({n = 0, wide = 1, turning = 0, lean = 0, plain = false} = {}) {
   const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
   const P = (d, u, v, up = 0) => { const a = phi(d), r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * (hump + up) * .8), -Math.cos(a) * r - (1 - v) * DEEP * (.55 + .45 * wide) - Math.sin(a) * (hump + up)] }
   const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper
     const a = page(m % 8), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
-      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4, px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x + s.ox), Y = Math.floor(y + s.oy), k = X + Y * s.w, e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
+      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4, px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x * s.z + s.ox), Y = Math.floor(y * s.z + s.oy), k = X + Y * s.w, e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
       let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
-    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
+    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (plain) s.put(X, Y, M.sheet, 0, -.5, l + more - 1.2 - (black + red + lit > all * .5 ? 2 : 0)); else if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
   }
   s.group(() => {
     for (const d of [-1, 1]) {
@@ -94,13 +95,13 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
 // k: 1 at his side, 0 seen straight from the front, as it comes out of his lap. lean: how far its lower end swings aside
 const LEAF = 1
 export function carried({k = 1, lean = -2, under = true} = {}) {
-  const s = new Sheet(84, 60, 42, 10), H = 37, TOP = 4, w = Math.round(lerp(50, 28, k)), leaves = Math.round(6 * k), all = w + leaves + (k > .4 ? 2 : 0), L = -Math.round(all / 2) + Math.round(k), dx = y => Math.round(lean * y / H), at = (x, y, m, l, nx = 0, ny = 0) => s.put(L + x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
+  const s = new Sheet(84, 60, 42, 10), z = s.z, H = Math.round(37 * z), TOP = Math.round(4 * z), w = Math.round(lerp(50, 28, k) * z), leaves = Math.round(6 * k * z), all = w + leaves + (k > .4 ? 2 : 0), L = -Math.round(all / 2) + Math.round(k), dx = y => Math.round(lean * y / H), at = (x, y, m, l, nx = 0, ny = 0) => s.put(L + x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
   s.group(() => {
   // the back: round, on top, two ribs across it
   for (let y = 0; y < TOP; y++) for (let x = [2, 1, 0, 0][y]; x < w - [2, 1, 0, 0][y]; x++) { const rib = x > 3 && x < 6 || x > w - 5 && x < w - 2; at(x, y, rib ? M.gold : M.tome, [1.6, 1, 0, -2][y] - (rib ? 1 : 0), 0, -.6) }
   for (let y = 2; y < TOP; y++) for (let x = w; x < all - 1; x++) at(x, y, M.tome, y === 2 ? .4 : -1.6, .3, -.4)          // the back goes on round the corner
   // the cover: leather, a gold line all round it, gold corners, one sign
-  const cx = w / 2 - .5, cy = 23.5, foot = H - 1
+  const cx = w / 2 - .5, cy = z < 1 ? 19.5 : 23.5, foot = H - 1
   for (let y = TOP; y < H; y++) for (let x = 0; x < w; x++) {
     const e = Math.min(x, w - 1 - x), f = foot - y, corner = e + f < 7, line = e === 3 && f >= 3 && y > TOP + 2 || f === 3 && e >= 3 || y === TOP + 3 && e >= 3, worn = grain(x >> 1, y) > .86 ? -.7 : grain(x, y >> 1) > .9 ? .6 : 0
     at(x, y, corner || line ? M.gold : M.tome, corner ? (e + f === 6 ? -2 : e === 0 || f === 0 ? -.2 : -1) : line ? -1.8 - (grain(x, y) > .8 ? 1 : 0) : 1.1 + worn + (e === 0 && x === 0 ? 1 : 0) - (f === 0 ? 1.4 : 0) - (y === TOP ? 1 : 0), x < 2 ? -.4 : 0, 0) }

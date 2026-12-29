@@ -36,7 +36,7 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false} 
       if (k.tight) fold(s, at(W, m, -5.6, f, -1), at(E, c, -2), 1.4, .4); else if (!towards) for (const [w, l] of [[-.8, 6], [0, 7], [.8, 5.6]]) fold(s, crease, [crease[0] + (c[0] * Math.cos(w) - c[1] * Math.sin(w)) * l, crease[1] + (c[1] * Math.cos(w) + c[0] * Math.sin(w)) * l], .8)          // and it's pushed together inside the elbow
       s.dot(...at(E, c, 5), M.coat, 2.4, 2, 2); s.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], arm], 1, M.coat, {lift: -2})
     })
-    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = x - s.ox + .5, Y = y - s.oy + .5, i = (y * s.w + x) * 4; if (s.data[i] !== M.rim && !front) continue
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = (x - s.ox + .5) / s.z, Y = (y - s.oy + .5) / s.z, i = (y * s.w + x) * 4; if (s.data[i] !== M.rim && !front) continue
       if (front ? !inside(k.fore, X, Y) : X < 33 && Y < -66 - b) s.data.fill(0, i, i + 4); else if (!front && Y > -68 - b && Y < crease[1] + 1 && X < S[0] + (Y - S[1]) * u[0] / u[1]) s.put(x, y, M.coat, 0, 0, -3) }          // its inner edge is a dark line, not a light one
   }
   if (towards) s.group(() => {                               // a short thick piece, nearer than the rest, with a hard shadow where it leaves the elbow

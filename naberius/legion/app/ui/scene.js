@@ -19,7 +19,7 @@ import {tear} from "./tear.js"
 import {MARKS} from "./marks.js"
 import {bookcase, NICHE} from "./room.js"
 const BACK = .84          // how large the staff is back there
-const GAP = [-94, -125]                                      // the place of the book he takes out
+const GAP = [-98, -73]                                      // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
 // Where the flock sleeps. x, y: the upper edge of what each one holds on to; deep: how thick that is; on: the place on the throne (see chair.js), else it's rock or bone (see cave.js).
@@ -59,27 +59,28 @@ export function draw(stage, s) {
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
-  if (s.gap) { put("gap", () => { const e = new Sheet(6, 14, 0, 0); for (let i = 0; i < 6; i++) for (let j = 0; j < 14; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
+  if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
   if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X - 80 + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
-  if (s.shelf) { const {x = -57, y = -27, ...o} = s.shelf; him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
+  if (s.shelf) { const {x = -47, y = -27, ...o} = s.shelf; o.breath = Math.round(s.breath || 0); him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
   if (s.column) { const {x = 0, y = 0, ...o} = s.column; put("column" + pose(o), () => column(o), X + x, Y + y) }
   if (s.goer) goer(s.goer)
-  him_all(-27, 116)
+  him_all(-27, 134); if (s.waits && s.waits.y < -20) waits()
   const staffs = () => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
     if (g.k !== 0) { const {up = 0, ...h} = g, c = {k: 1, turn: 0, lit, ...h}; him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null && !s.goer?.staff && !s.waits) staffs()
-  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); if (s.waits) { const {x = -24, y = -2, size = .9, ...st} = s.waits; wand(X + x, Y + y, {...st, size}) } put("skull", skull, X - 66, Y + 3 - (s.hop || 0));          // waits: the staff stands by itself, near him candles("arms")
+  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); if (s.waits && !(s.waits.y < -20)) waits(); put("skull", skull, X - 66, Y + 3 - (s.hop || 0));          // waits: the staff stands by itself, near him candles("arms")
   for (const [i, r] of (s.runs || []).entries()) if (r.k > .06) { const o = {...r, k: q(r.k ?? 1, 24)}; put("run" + i + JSON.stringify(o), () => runner(o), X, Y) }
   for (const b of s.bats) if (b.back && !b.under) bat(b)
   if (s.tear) { const {x, y, bat: who, ...o} = s.tear, w = who && {...who, x: Math.round(who.x), y: Math.round(who.y), phase: q((who.phase || 0) / 2 / Math.PI % 1, 12) * 2 * Math.PI, fold: q(who.fold || 0, 4), big: q(who.big || .92, 12), gone: q(who.gone || 0, 4)}, e = {...o, down: q(o.down ?? 1, 12), open: q(o.open ?? 1, 10), beat: Math.floor(t * 8) % 4}
     put("tear" + pose(e) + (w ? JSON.stringify(w) : ""), () => tear({...e, bat: w}), X + x, Y + y); if (e.open > .3) lamps.push({x: X + x + 1, y: Y + y + 6, z: 17, r: 19, k: 1.1 * Math.min(1, e.open) * (.94 + .06 * Math.sin(t * 9)), own: e.own ? 1 : 0}) }
+  function waits() { const {x = -24, y = -2, size = .9, ...st} = s.waits; wand(X + x, Y + y, {...st, size}) }
   // The staff back there, its foot at x, y. st: {y: how far it's up, lean: degrees}
   function wand(x, y, st, flip) {
     const d = flip ? -1 : 1, g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), T = {...s.staff, stir: 0, size: st.size || BACK, bend: q(((st.lean || 0) - 2.6) / .4775, 1), shine: q(shine, 3)}; y -= st.y || 0; const p = him("staff" + pose(T), () => staff(T), x, y, {flip}), [a, b] = p.more.heart, c = {size: st.size || BACK, k: 1, turn: g.turn || 0, lit: 0, s0: g.s0 || 0, s1: g.s1 || 0, s2: g.s2 || 0, s3: g.s3 || 0, s4: g.s4 || 0}
     const hx = x + d * a, hy = y + b - (g.up || 0); him("stone" + pose(c), () => crystal(c), hx, hy); if (Math.abs(x - X) > 50) lamps.push({x: hx, y: hy + 2, z: 10, r: 9 + 7 * shine, k: .35 + .6 * shine, own: 1})
   }
   // He himself on his feet, back there. staff: {x: where its foot stands before him, y, lean}
-  function goer({x, y = -27, flip, staff: st, ...o}) { if (st) wand(X + x + (flip ? -1 : 1) * st.x, Y + y, st, flip); him("goer" + pose({...o, staff: st ? 1 : 0}), () => walker({...o, staff: st ? 1 : 0}), X + x, Y + y, {flip}) }
+  function goer({x, y = -27, flip, staff: st, ...o}) { if (o.t == null) o.breath = Math.round(s.breath || 0); for (const k in o) if (o[k] == null) delete o[k]; if (st) wand(X + x + (flip ? -1 : 1) * st.x, Y + y, st, flip); him("goer" + pose({...o, staff: st ? 1 : 0}), () => walker({...o, staff: st ? 1 : 0}), X + x, Y + y, {flip}) }
   function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
