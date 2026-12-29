@@ -1569,7 +1569,7 @@ public class Robo {
         byte[] hum = Check.wav(48000, 1, i -> .5 * Math.sin(i / 20.), 48000);
         Sounds s = new Sounds(path -> new java.io.ByteArrayInputStream(hum));
         s.load("hum");
-        s.set(true, 1);
+        s.set(true, .7);
         s.seen(true);
         java.util.concurrent.atomic.AtomicInteger loud = new java.util.concurrent.atomic.AtomicInteger(), pieces = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicReference<android.media.AudioTrack> track = new java.util.concurrent.atomic.AtomicReference<>();
@@ -1582,6 +1582,22 @@ public class Robo {
         Speaker speaker = new Speaker(all, new android.os.Handler(android.os.Looper.getMainLooper()), app.droid());
         speaker.start(s);
         want("nothing to hear: no line", track.get() == null);
+        // Another app plays when ours begins, and stops 0 to 50 ms later. Android's word about it gets lost
+        android.media.AudioAttributes film = new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build();
+        for (int after : new int[] {0, 12, 50}) {
+            shadowOf(all).setActivePlaybackConfigurationsFor(java.util.List.of(film), false);
+            s.play("p", "other" + after, "hum", 0, 1, 0, 1, true, 0);
+            long from = System.nanoTime();
+            loud.set(0);
+            speaker.start(s);
+            want("it begins at once", Check.until(() -> loud.get() > 3, 5) && System.nanoTime() - from < 1e9);
+            want("another app plays: a whisper", loud.get() < 25);
+            Thread.sleep(after);
+            shadowOf(all).setActivePlaybackConfigurationsFor(java.util.List.of(Speaker.OURS), false);
+            want("it stopped " + after + " ms later, and nobody said so: ours is no whisper for good", Check.until(() -> { idle(0); return loud.get() > 35; }, 4));
+            s.hush("", 5);
+            Thread.sleep(900);
+        }
         s.play("p", "1", "hum", 0, 1, 0, 1, true, 0);
         speaker.start(s);
         want("it's heard", Check.until(() -> loud.get() > 30, 5));

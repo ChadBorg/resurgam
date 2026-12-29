@@ -74,6 +74,7 @@ final class Shell implements Carrier.Home {
         facts = phone.facts();
         files = new Files(line, turns, hands, shelf, pictures);
         sounds = new Sounds(shelf);
+        phone.keep("volume", "");                       // up to 1.0.2, when 10 of 10 was as loud as 3 is now. Everybody begins at 7 again, so nobody gets a fright
         sounds.set(!phone.kept("sound").equals("off"), volume());
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
@@ -191,7 +192,7 @@ final class Shell implements Carrier.Home {
     }
 
     private double volume() {
-        String v = phone.kept("volume");
+        String v = phone.kept("loud");
         return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.7;
     }
 
@@ -690,7 +691,7 @@ final class Shell implements Carrier.Home {
                     phone.keep("swapab", buttons.swapab ? "1" : "");
                 }
                 if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
-                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("volume", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
+                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("loud", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
                 sounds.set(!phone.kept("sound").equals("off"), volume());
                 phone.hear(sounds);
                 if (w.has("drives")) {
