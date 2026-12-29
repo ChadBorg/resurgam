@@ -514,14 +514,10 @@ function Remove-Link($at) {
 function Test-Seeing($at) { (Get-Legion $at 'sight', 'claude', '?') -like 'Claude may see*' }
 
 function Switch-Seeing($at) {
-    # Only here, by the person at the keys. Off goes everywhere
+    # On: legion.py says what it means and asks, with the person at the keys
     Step "Claude and your screens"
-    if (Test-Seeing $at) { Say (Get-Legion $at 'sight', 'claude', 'off') 'White'; return }
-    Say 'When something looks wrong, a Claude you talk to can take single pictures of the screens of your PC, Go and Thor.'
-    Say 'The screen says "Claude is looking" each time, and "legion log" shows it afterwards. It can''t press or type anything, and it hears nothing.'
-    Say 'What it sees goes into that chat, so to Anthropic, like a picture you attach. So nothing private on the screens meanwhile.'
-    Say 'It ends by itself after a week, or here, or with "legion sight claude off" on any device.'
-    if (Ask 'Allow it?') { Say (Get-Legion $at 'sight', 'claude', 'on') 'White' }
+    if (Test-Seeing $at) { Say (Get-Legion $at 'sight', 'claude', 'off') 'White' }
+    else { Invoke-Here (Join-Path $at.python 'python.exe') "-I -X utf8 `"$(Join-Path $at.app 'legion.py')`" sight claude on" }
 }
 
 function Remove-Legion($at) {

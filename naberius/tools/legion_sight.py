@@ -382,6 +382,8 @@ class Sights:
                         why = "stopped"; return
                     if not (got := grab(s["can"]["w"], s["can"]["h"])):
                         why = "locked"; return
+                    if s["state"] == "over":    # a code was opened meanwhile, or somebody closed it
+                        return
                     if not n:
                         w, h = struct.unpack(">II", got[16:24]); put(SHAPE, json.dumps({"codec": "png", "w": w, "h": h, "fps": 1, "turn": 0, "sound": False, "steer": [], "where": "desktop"}).encode())
                     put(PICTURE, got, 1, time.monotonic_ns() // 1000); s["life"] = time.monotonic()
@@ -1102,12 +1104,23 @@ def allow(L, at, me, what):
         print("legion sight claude on, off or ?"); return 1
     if what == "on" and L.by_claude(at):
         print("Only the owner can open the screens to Claude, with their own hand."); return 1
+    if what == "on" and me.head == "box":       # elsewhere the PC says no
+        if not (sys.stdin and sys.stdin.isatty()):
+            print("That needs your own hand at the keys: type it in a terminal on your PC, or take number 9 of Legion in the Start menu."); return 1
+        print("When something looks wrong, a Claude you talk to can then take single pictures of the screens of your PC, Go and Thor.\n"
+              "The screen says \"Claude is looking\" each time, and \"legion log\" shows it afterwards. It can't press or type anything, and it hears nothing.\n"
+              "What it sees goes into that chat, so to Anthropic, like a picture you attach. So nothing private on your screens meanwhile.\n"
+              "It ends by itself after a week, or with \"legion sight claude off\" on any device.")
+        try:
+            said = input("Type yes to allow it: ")
+        except (EOFError, KeyboardInterrupt):
+            said = ""
+        if said.strip().lower() not in ("yes", "y"):
+            print("Nothing has changed."); return 1
     try:
         print(me.ask("POST", "/sight/claude", {"on": what == "on"})["words"] if what in ("on", "off") else me.ask("GET", "/sight/claude")["words"])
     except L.Away as a:
         print(f"{L.why_away(me, a.why)} Without it nobody gets a picture either."); return 1
-    if what == "on":
-        print("It takes single pictures when it looks for a fault, and the screen says \"Claude is looking\" each time. What it sees goes into that chat, so to Anthropic, like a picture you attach. So nothing private on your screens meanwhile.")
     return 0
 
 
@@ -1121,6 +1134,14 @@ def his(L, at):
     return False
 
 
+def understood(L, me, r):
+    """A PC that doesn't know "by" would take this for the owner's own look."""
+    if r.get("claude") is not True and r.get("state") != "over":
+        me.ask("POST", f"/sight/{r['id']}", {"state": "over"})
+        raise L.No(505, "old", "The mother box needs an update first.")
+    return r
+
+
 class Port:
     """A Claude's end of a look, on the Go and in Termux: a port for this one call, open only until it has come."""
     def __init__(self, L, me, ask):
@@ -1129,7 +1150,7 @@ class Port:
             raise L.Away("tailscale")
         self.sock = None; self.ear = socket.create_server((own, 0))
         try:
-            r = me.ask("POST", "/sight", {**ask, "port": self.ear.getsockname()[1]})
+            r = understood(L, me, me.ask("POST", "/sight", {**ask, "port": self.ear.getsockname()[1]}))
         except BaseException:
             self.ear.close()
             raise
@@ -1166,7 +1187,7 @@ class Port:
 class Mine:
     """The same on the PC, where the call comes in at Legion's own door: the line of our page, without a page."""
     def __init__(self, L, me, ask):
-        r = me.ask("POST", "/sight", ask); host, _, port = me.box.rpartition(":"); own, key = f"127.0.0.1:{port}", base64.b64encode(os.urandom(16)).decode()
+        r = understood(L, me, me.ask("POST", "/sight", ask)); host, _, port = me.box.rpartition(":"); own, key = f"127.0.0.1:{port}", base64.b64encode(os.urandom(16)).decode()
         self.lock = threading.Lock(); self.sock = socket.create_connection((host, int(port)), 5)
         self.sock.sendall(f"GET /sight/page HTTP/1.1\r\nHost: {own}\r\nOrigin: http://{own}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
         if " 101 " not in one_line(self.sock, 500):

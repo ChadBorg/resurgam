@@ -436,8 +436,17 @@ def claude(w, d, words, **more):
     return said(L.sight.command, types.SimpleNamespace(**{**vars(L), "ALONE": True, "by_claude": lambda at: True, "parents": lambda: [(77, "claude")], **more}), f"{w.at}/{d}/state", me, words)
 
 
-def owner(w, d, words):
-    me = w.boxed() if d == "box" else w.heads[d]
+def owner(w, d, words, answer="yes"):
+    """The owner at the keys. answer: what they type, nothing: nobody sits there."""
+    import io
+    me = w.boxed() if d == "box" else w.heads[d]; was, sys.stdin = sys.stdin, io.StringIO(f"{answer}\n"); sys.stdin.isatty = lambda: answer is not None
+    try:
+        return at_the_keys(w, d, me, words)
+    finally:
+        sys.stdin = was
+
+
+def at_the_keys(w, d, me, words):
     return said(L.sight.command, types.SimpleNamespace(**{**vars(L), "ALONE": True}), f"{w.at}/{d}/state", me, words)
 
 
@@ -478,6 +487,7 @@ def claude_is_let_in():
     want("a Claude on the PC can't allow it itself", (claude(w, "box", "claude on")[0], w.box.sights.may()), (1, 0))
     for d in ("go", "thor"):
         want(f"nor anybody on the {d}", (no(w.heads[d].ask, "POST", "/sight/claude", {"on": True}), owner(w, d, "claude on")[:2], w.box.sights.may()), ("box", (1, "That is opened on your PC only: type \"legion sight claude on\" there, or take number 9 of Legion in the Start menu."), 0))
+    want("nobody at the keys", (owner(w, "box", "claude on", None)[0], owner(w, "box", "claude on", "")[0], owner(w, "box", "claude on", "no")[0], w.box.sights.may()), (1, 1, 1, 0))
     code, out, _ = owner(w, "box", "claude on")
     want("the owner on the PC can, and hears what it means", (code, "until" in out, "to Anthropic" in out), (0, True, True))
     want("for a week", 6.9 * 86400 < w.box.sights.may() - time.time() < 7.1 * 86400, True)
@@ -563,6 +573,9 @@ def claude_is_kept_out():
     # the PC itself
     L.sight.grab = lambda *_: None; code, out, err = claude(w, "go", "picture box"); want("the PC is locked", (code, out, "is locked" in err or err), (1, "", True))
     w.pane.works = False; L.sight.grab = lambda *_: w.grabs.append(1); n = len(w.grabs); want("its sign can't be shown: no picture is even taken", (claude(w, "go", "picture box")[0], len(w.grabs) - n), (1, 0)); w.pane.works = True
+    # a PC that knows nothing of it yet would take the question for the owner's
+    view, x.view = x.view, lambda s, who=None: {k: v for k, v in view(s, who).items() if k != "claude"}
+    want("a PC that doesn't understand who asks", (claude(w, "go", "picture go")[:2], [s["state"] for s in x.all.values() if s["state"] != "over"]), ((1, "The mother box needs an update first."), [])); x.view = view
     x.sign = None; want("no sign at all", ask(see="box"), "nowhere")
     # as many as there may be
     want("at most", [S.series(q) for q in ({}, {"every": 1, "count": 900}, {"every": 0, "count": -4}, {"every": 90, "count": 30}, {"every": True, "count": "9"}, {"every": 5, "count": 30})], [(1, 1), (1, 30), (1, 1), (20, 7), (1, 1), (5, 25)])

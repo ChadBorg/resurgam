@@ -2934,13 +2934,14 @@ class Box:
             return [{"head": h, "on": self.on(h), "battery": None, "free": None, **(info(h) if h != "box" else {"free": room(self.folder) // 10**9})} for h in known]
 
     def pair(self):
-        if self.sights:
-            self.sights.quiet()                 # no Claude looks while a code is to be seen
         with self.lock:
             self.code = {"code": "".join(secrets.choice(LETTERS) for _ in range(8)), "long": "", "until": time.monotonic() + 600, "tries": 5}
             if at := next((a for a in self.ears if linked(a)), None) if self.port == PORT else None:
                 self.code["long"] = packed(at)
-            return {"code": self.code["code"], "long": self.code["long"], "at": [f"{a}:{self.port}" for a in self.ears if self.alone or a != "127.0.0.1"]}
+            what = {"code": self.code["code"], "long": self.code["long"], "at": [f"{a}:{self.port}" for a in self.ears if self.alone or a != "127.0.0.1"]}
+        if self.sights:
+            self.sights.quiet()                 # no Claude looks while a code is to be seen. It's told only after that
+        return what
 
     def join(self, body):
         head, code, once = body.get("head"), re.sub(r"[^A-Z]", "", str(body.get("code", "")).upper()), str(body.get("once", ""))
@@ -2992,12 +2993,12 @@ class Box:
         at = next((a for a in self.ears if a != "127.0.0.1"), "127.0.0.1" if self.alone else None)
         if not at:
             raise No(503, "tailscale", "Tailscale is off on the PC, so the phone couldn't get there.")
-        if self.sights:
-            self.sights.quiet()
         with self.lock:
             now = time.monotonic()
             self.links = {k: t for k, t in self.links.items() if t > now}
             key = secrets.token_urlsafe(24); self.links[key] = now + 600
+        if self.sights:
+            self.sights.quiet()
         return {"link": f"http://{at}:{self.port}/?k={key}"}
 
     def visit(self, key):
