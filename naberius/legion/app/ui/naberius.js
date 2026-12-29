@@ -38,11 +38,16 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   s.poly(d([[-5.4 + L, -23.4], [5.4 + L, -23.4], [4.4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4.4 + L, -18]]), M.nose, {flat: true, lift: -.6}); s.line(d([[-3.4 + L, -22.8], [1.4 + L, -22.8]]), 1, M.nose, {lift: 5}); s.line(d([[L, -16], [L, -9]]), 1, M.nose)
   for (const e of [-1, 1]) { s.line([[e * 6 + L, -8.4 + D], [e * 6 + L, -3.4 + D]], [2, 1], M.bone, {lift: .6}); s.dot(e * 5 + L - .5, -12 + D, M.nose) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
-    const x = e * 12 + L * .6, y = D * .5 + 2 * read, open = (1 - lid) * (1 - .62 * read), eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
+    const x = e * 12 + L * .6, y = D * .5, open = 1 - lid, eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
     if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: 1.4}); continue }
+    if (read) {                                            // the lid is down to the lower third, and what's left of the red lies on the lower edge
+      s.poly([[x + e * 5.6, -33 + y], [x - e * 4.6, -28.4 + y], [x - e * 4.4, -24.6 + y], [x + e * 1.4, -23.6 + y], [x + e * 5.4, -26.6 + y]], M.dark, {flat: true, lift: -1})
+      s.poly([[x + e * 5.4, -32.6 + y], [x - e * 4.4, -28 + y], [x - e * 4.2, -26.8 + y], [x + e * .6, -26.6 + y], [x + e * 5.2, -29 + y]], M.fur, {flat: true, lift: 1.7})
+      s.poly([[x + e * 4.6, -28.6 + y], [x + e * .6, -26.4 + y], [x - e * 3.8, -26.4 + y], [x - e * 3, -24.8 + y], [x + e * 1, -24.6 + y], [x + e * 4, -26.4 + y]], M.eye, {flat: true, lift: 1}); s.line([[x + e * 5.6, -33.4 + y], [x + e * .4, -31 + y], [x - e * 4.8, -28.6 + y]], 1, M.dark, {lift: 0}); continue
+    }
     s.poly(eye.map(([a, b]) => [a + e * .8 * (a > x === e > 0 ? 1 : -1), b + 1.2]), M.dark, {flat: true, lift: -1})
     s.poly(eye, M.eye, {flat: true, lift: 1})
-    s.poly([[x + e * 7, -36.6 + y], [x + e * 6, -33.6 + y], [x - e * 5, -27.6 + y + read], [x - e * 6, -30 + y], [x + e * 1, -33.6 + y - read]], M.fur, {flat: true, lift: 1.7})
+    s.poly([[x + e * 7, -36.6 + y], [x + e * 6, -33.6 + y], [x - e * 5, -27.6 + y], [x - e * 6, -30 + y], [x + e * 1, -33.6 + y]], M.fur, {flat: true, lift: 1.7})
     if (lid < .5 && !read) s.dot(x + L * .5 - (e < 0 ? 1 : 0), -29.5 + y + D * .3, M.eye, 3.4, 1, 2)
   }
   return s.straight()
@@ -113,22 +118,23 @@ function carries(s, shut, [x, y]) {
   solid(s, 0, () => {
     if (shut) {
       h.plane([...wrist, [22, -4.4], [27, -5], [30.4, -9], [31, -27], [37, -27], [40.4, -23], [42, -14], [42, -5], [39.6, 5], ...under]); h.plane([...dark, [39, 3], [41.4, -4], [39.6, 5], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
-      for (const [K, Y] of [[37, -25], [39, -19], [39, -13], [37, -7]]) h.finger([[K, Y + 1], [K - 3, Y], [32, Y], [26, Y + 1.4]], Y < -8 ? 5 : 4, {across: true}); for (const Y of [-22, -16, -10]) h.seam([[31, Y + .5], [39, Y + .8]]); for (const p of [[38, -25], [40, -19], [40, -13], [38, -7]]) h.knuckle(...p)
+      for (const [K, Y] of [[37, -25], [39, -19], [39, -13], [37, -7]]) h.finger([[K, Y + 1], [K - 3, Y], [33, Y], [25.6, Y + 1.6]], Y < -8 ? 5 : 4, {across: true}); for (const Y of [-22, -16, -10]) h.seam([[31, Y + .5], [39, Y + .8]]); for (const p of [[38, -25], [40, -19], [40, -13], [38, -7]]) h.knuckle(...p)
       h.finger([[9, 0], [3.4, -7], [1.6, -12], [3.6, -18]], 6)
     } else {
       const F = [[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]]]
       h.plane([...wrist, [19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9], ...under]); h.plane([...dark, [38.4, 6.8], [38, 9], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
       F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger([[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]], 6)
     }
-  }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut})
+  }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut && [Math.round(x) + 3 - 35 + s.ox, Math.round(x) + 3 - 8 + s.ox, Math.round(y) + 4 + s.oy]})
 }
 // The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
 function pinches(s, [x, y]) {
   const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
-    h.plane([[2.6, -3.4], [-2.6, 2.6], [-7, 0], [-9, -6], [-9.6, -13], [-7, -18.4], [0, -21], [5, -18.6], [7, -12.6], [4, -7]]); h.plane([[2.6, -3.4], [-2.6, 2.6], [-4, 1.4], [1, -5], [4.4, -12.6], [7, -12.6], [4, -7]], -1.4)
-    for (const [f, w] of [[[[4, -13], [5.6, -17], [6, -20]], 4], [[[-.4, -16], [.4, -21], [.4, -24]], 5], [[[-5.8, -16], [-5.6, -22], [-5.8, -25]], 5]]) h.finger(f, w, {claw: false}); h.seam([[-3, -24], [-2.6, -17]]); h.seam([[3, -23], [3, -16]])
-    for (const p of [[-5.4, -23], [.6, -22], [5.6, -18]]) h.knuckle(...p); h.finger([[-7, -14], [-12, -18.6], [-16, -19.6], [-21, -17]], 5, {across: true}); h.finger([[-4, -4], [-10, -8.4], [-15, -9.6], [-21, -11]], 6, {across: true}); h.knuckle(-8, -15)
+    for (const [f, w] of [[[[4, -14], [6.4, -18], [5.4, -22], [1, -23]], 4], [[[.4, -16], [1.6, -22], [-1, -26], [-5, -26]], 5]]) h.finger(f.slice(0, 3), w, {claw: false})                    // folded away
+    h.plane([[3, -3.4], [-3, 2.6], [-6.4, 0], [-8, -5], [-8.6, -11], [-7, -16], [-2, -19], [4, -18], [7, -13], [4.6, -7]]); h.plane([[-6, -13], [-3, -16.6], [2, -16], [4, -12], [0, -6], [-4, -6]], 2); h.plane([[3, -3.4], [-3, 2.6], [-4.4, 1.6], [1, -5], [4.4, -12.6], [7, -13], [4.6, -7]], -1.4)
+    h.finger([[-4, -14], [-9, -19], [-14, -20.4], [-20, -18]], 5, {across: true}); h.finger([[-3, -4], [-9, -9], [-14, -11], [-20, -12.6]], 5, {across: true}); h.seam([[-2, -16], [-8, -21]]); h.seam([[-8, -5.6], [-7.6, -13]])
+    for (const p of [[-5, -15], [0, -18], [5, -16], [-9.4, -18.4], [-9.4, -8.6]]) h.knuckle(...p)
   }, {rim: -1, up: true})
 }
 // Flat on the shut book in his lap, the knuckles at the edge of the cover. His claws come down between the signs: he's holding them shut
@@ -164,7 +170,7 @@ function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = fals
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
-    if (over || l && r) { if (open && [1, -1, 2, -2].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && [1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) s.put(x, y, M.dark, 0, 0, 0); else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
+    if (over || l && r) { if (open && [1, -1, 2, -2].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
 }
