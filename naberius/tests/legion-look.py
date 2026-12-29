@@ -96,7 +96,7 @@ class World:
             raise Away()
         if head not in self.tree or self.state.get(head) == "none":
             raise No(404, "nothing", "That isn't there.")
-        state = self.state[head]
+        state = "asleep" if head == "thor" and time.time() - NOW < self.plan.get("nap", 0) else self.state[head]       # nap: it's gone, and nobody has noticed
         if state != "on":
             time.sleep(.02)
             raise No({"off": 503, "asleep": 503, "closed": 403, "old": 505}[state], state, {"off": "Your Thor is off or out of reach.", "asleep": "Your Thor doesn't answer. It may be asleep.", "closed": "Your Thor is closed to looking. On it, \"legion look on\" opens it.",
@@ -123,7 +123,7 @@ class World:
         return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
 
     def echo(self, head):
-        time.sleep(.03); return 14.2
+        time.sleep(.03); self.at(head + ":/"); return 14.2
 
     def list(self, at, first=0, most=500, sort="name", down=False):
         self.wait()
@@ -967,6 +967,8 @@ def states():
         t = Tube({"state": {"thor": state}}, ["thor"], 100, 30); want(state + " is said in words", t.see(words)); t.send("c"); t.pump(.1); want("and copying from there does no harm", t.see("nothing to copy here")); t.send("esc"); want("on the first page, too", t.see({"off": "off or asleep", "asleep": "asleep", "closed": "closed to looking", "old": "needs an update"}[state])); t.send("q"); t.end(); t.close()
     t = Tube({"away": 1}, [], 80, 24); want("no Legion on this PC", t.see("Legion isn't running on this PC.")); t.send("1"); t.pump(.3); want("and still no hanging", t.p.poll(), None); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     t = Tube({"state": {"thor": "none"}}, [], 80, 24); want("a device that isn't linked", t.see("not linked yet")); t.send("3"); want("and how to change that", t.see("isn't linked yet. Open Legion in the Start menu")); t.send("q"); t.end(); t.close()
+    t = Tube({"nap": 3}, ["thor"], 100, 30); want("gone so briefly that the list never knew", t.see("It may be asleep") and "3 Thor ●" in t.text()); want("and it still opens by itself", t.see("Movies", seconds=22)); t.send("q"); t.end(); t.close()
+    t = Tube(args=["thor"], w=100, h=30); t.see("Movies"); t.send("down", "enter"); t.see("Thor ► Download"); t.pump(.2); t.send("back"); t.see("Movies"); t.pump(.2); t.send("1"); t.see("SD card"); t.send("3"); want("back to where one was last, not to an older place", t.see("Movies", "DCIM")); t.send("q"); t.end(); t.close()
     t = Tube({"slow": 1.2}, ["go"], 100, 30); want("a slow one is being asked", t.see("Asking the Legion Go", seconds=1.1)); want("and answers", t.see("Pictures")); t.send("q"); t.end(); t.close()
 
 
@@ -1119,7 +1121,7 @@ def real():
         g = Tube(args=["thor"], w=120, h=32, real=f"{at}/go/state"); want("real: on the Go: the window", g.see("big film.mkv")); g.click(" LEGION "); want("real: on the Go: he knows where he is", g.see("you are here") and re.search(r"1  Legion Go(?s:.{0,400})you are here(?s:.*)2  Mother Box", g.text()) is not None); want("real: on the Go: nothing odd", g.odd, []); g.send("q"); want("real: on the Go: clean", g.end(), (0, True)); g.close()
         do("off thor"); t.send("3"); t.pump(.2); t.send("r"); want("real: the Thor goes off", t.see("Your Thor", "R tries again", seconds=12)); do("on thor"); want("real: and comes back by itself", t.see("big film.mkv", seconds=25))
         do("shut go"); t.send("1"); t.pump(.3); t.send("r"); want("real: the Go is closed to looking", t.see("closed to looking", seconds=10))
-        do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); t.send("r"); want("real: and is there again", t.see("big film.mkv", seconds=30) or bool(t.send("r")) or t.see("big film.mkv", seconds=8))
+        do("off box"); t.send("2", "3"); t.send("r"); want("real: Legion stops on this PC", t.see("Legion isn't running on this PC", seconds=12)); do("on box"); want("real: and it's noticed by itself", t.see("3 Thor ●", seconds=30)); t.send("3"); want("real: and is there again", t.see("big film.mkv", seconds=30))
         want("real: nothing odd", t.odd, []); t.send("q"); want("real: clean", t.end(), (0, True)); t.close()
         want("real: legion log", (lambda r: (r[0], "from the go.bin, copied from your Go to the mother box" in r[1]))(run("log")), (0, True))
     finally:

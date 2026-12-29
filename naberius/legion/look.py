@@ -2133,6 +2133,9 @@ class Work:
                     for p in self.panes:        # it's back: what was asked for comes by itself
                         if before and p.trouble and p.at and split(p.at)[0] == h and self.view == "files":
                             self.visit(p, p.at)
+            for p in self.panes:                # it was gone so briefly that nobody saw it: the bat calls, and an echo opens it
+                if p.trouble and p.trouble.what in ("off", "asleep"):
+                    self.call(split(p.at)[0])
         self.go(self.look.devices, then)
         if self.view == "home":
             self.go(self.news, self.told_news)
@@ -2159,6 +2162,9 @@ class Work:
 
         def then(got, bad):
             self.echoes[head] = None if bad else got
+            for p in () if bad or self.view != "files" else self.panes:
+                if p.trouble and p.trouble.what in ("off", "asleep") and not p.loading and split(p.at)[0] == head:
+                    self.visit(p, p.at)
         self.go(lambda: float(self.look.echo(head)), then)
 
     def call_all(self):
@@ -2235,6 +2241,7 @@ class Work:
         """Opens a folder on this side."""
         same_ = at == pane.at
         if pane.at and pane.item() and pane.hits is None:
+            pane.last.pop(pane.at, None)        # the latest one stands last
             pane.last[pane.at] = shown(pane.item()), pane.top
         if not same_:
             pane.marks, pane.items, pane.shown, pane.info, pane.cursor, pane.top = set(), [], [], {}, 0, 0
