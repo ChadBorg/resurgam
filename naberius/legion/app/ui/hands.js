@@ -7,13 +7,14 @@ export class Hands {
   show(s) {
     if (s.state !== "on" && s.state !== "again") { this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     if (!this.box) {
-      this.had = ""; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.pad = el("div", {class: "pad_"}, this.says); this.track(this.pad)
-      this.line = el("input", {placeholder: "What you type goes over there", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
-      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.keys = el("div", {class: "keys"}, btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line))
+      this.had = this.noted = ""; this.used = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.pad = el("div", {class: "pad_"}, this.says); this.track(this.pad)
+      this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
+      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line)]; this.keys = el("div", {class: "keys"}, this.other, this.letters)
       this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.pad, this.keys); this.root.append(this.box)
     }
-    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.keys.hidden = !can("keys") && !can("text"); this.pad.dataset.on = can("mouse") ? "1" : ""
+    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); this.keys.hidden = this.other.hidden && this.letters[0].hidden; this.pad.dataset.on = can("mouse") ? "1" : ""
     this.says.textContent = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || (can("mouse") ? "Move the pointer here. A tap clicks, two fingers tap for the right button or scroll, hold and move to pull." : "")
+    if (this.noted !== (s.note || "")) { this.noted = s.note || ""; this.says.hidden = !this.noted && !!this.used }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
   }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}, ${Math.round(n.ms)} ms` }
   // Only what's new goes over: what was taken back first, then the letters. Whole ones: an emoji is two halves in here and one letter over there
@@ -23,7 +24,7 @@ export class Hands {
     const all = new Map(); let begun = 0, far = 0, most = 0, held = false, wait = 0
     e.addEventListener("pointerdown", p => {
       if (!e.dataset.on) return; e.setPointerCapture(p.pointerId); all.set(p.pointerId, [p.clientX, p.clientY]); if (all.size > 1) { most = Math.max(most, all.size); return clearTimeout(wait) }
-      this.says.hidden = true; begun = performance.now(); far = 0; most = 1; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
+      this.says.hidden = this.used = true; begun = performance.now(); far = 0; most = 1; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
     })
     e.addEventListener("pointermove", p => {
       const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
