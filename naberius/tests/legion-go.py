@@ -39,6 +39,11 @@ def put(path, text, run=False):
     with open(path, "w") as f: f.write(text)
     if run: os.chmod(path, stat.S_IRWXU)
 put(f"{tmp}/tools/nab-legion", FAKE, True); put(f"{tmp}/home/.local/bin/claude", CLAUDE, True); put(f"{tmp}/home/.local/share/naberius/voice/small.en.bin", "x")
+for f, state in ("nab-possess", "on"), ("nab-show", "watching"), ("nab-freeze", "frozen"):        # as long as there is no file called "over"
+    put(f"{tmp}/tools/{f}", f'''#!/bin/sh
+case "$1" in release|list|--thaw) exit 0;; esac
+echo '{{"state":"{state}"}}'; while [ ! -e "$PRETEND/over" ]; do /usr/bin/sleep .1; done; echo '{{"state":"off"}}'
+''', True)
 put(f"{tmp}/nothing/bash", "#!/bin/sh\nexit 0\n", True)          # takes no picture of the game, and there is nothing else: no microphone, no Steam
 for f in ("nab", "nab-cool", "naberius-game.md", "naberius.md", "naberius-legion.md"): shutil.copy(f"{real}/{f}", f"{tmp}/tools/{f}")
 os.makedirs(f"{tmp}/bin"); shutil.copy(bat, f"{tmp}/bin/naberius"); os.makedirs(f"{tmp}/run", 0o700)
@@ -113,7 +118,15 @@ try:
     # nothing to stop, nothing to be done: then "is it done" is about the game
     news(open_=0); time.sleep(.6); n = len(calls()); bus_call("ask", "is it done"); came("claude", since=n)
     bus_call("ask", "what can I say"); time.sleep(2.5); news(dict(done, id="n6")); n = len(calls()); never("told", "n6", since=n, seconds=2, name="a result came over the sheet")
-    bus_call("ask", "what can I say about the mother box"); time.sleep(2.5)
+    bus_call("ask", "what can I say about the mother box"); time.sleep(2.5); end(him)
+    # while he plays, while you show him something and while the game stands still, nothing comes in between. Afterwards it does
+    env["NABERIUS_PLAYING"] = "Some Game"; news(); him = begin()
+    for i, (words, job, state) in enumerate((("take over", "possess", "I have the controller"), ("watch me", "show", "watching"), ("hold on", "freeze", "stands still"))):
+        if os.path.exists(f"{tmp}/over"): os.unlink(f"{tmp}/over")
+        bus_call("ask", words); time.sleep(1); n = len(calls()); news(dict(done, id=f"m{i}"))
+        if state not in (now := bus_call("order", job, "status").stdout): wrong(words, "did nothing:", now)
+        never("told", f"m{i}", since=n, seconds=12, name=f'a result came in between after "{words}"')
+        put(f"{tmp}/over", ""); came("told", f"m{i}", since=n, seconds=30, name=f'the result got lost after "{words}"')
 finally:
     if him and him.poll() is None: end(him)
     bus.kill(); bus.wait(); shutil.rmtree(tmp, ignore_errors=True)
