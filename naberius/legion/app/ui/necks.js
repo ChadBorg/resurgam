@@ -8,7 +8,7 @@ export const DIPS = [
   {at: [30, -88], front: [28, -81, 1]}, {at: [36, -88], front: [31, -80, -1]}, {at: [46, -91], tip: -12}, {at: [55, -87], tip: -28}, {at: [55, -84.6], tip: -34},          // round, and to the edge of the page
   {at: [49, -86], tip: -33, leaf: [[57, 18], [15, 6]]}, {at: [43, -85], tip: -33, leaf: [[57, 13], [15, 9], [57, 2]]}, {at: [38, -84], tip: -33, leaf: [[57, 8], [15, 11], [57, 5]]}, {at: REACH, tip: -33, leaf: [[22, 15], [57, 9]]},          // under it
   {at: [31, -86], tip: -22, leaf: [[10, 12], [28, 12]]}, {at: [34, -91], tip: -8},          // and up with it
-  {at: [32, -87], front: [30, -80, 1], tilt: -4}, {at: [32, -85], front: [31, -78, 0], tilt: -14, over: true}, {at: [31, -83], front: [31, -75, 0], tilt: -26, over: true}, {at: [31, -82], front: [31, -74, 0], tilt: -28, over: true}]          // asleep, and over to the side until he lies on something
+  {at: [32, -87], front: [30, -80, 1], tilt: -4}, {at: [32, -85], front: [31, -78, 0], tilt: -14, over: true}, {at: [32, -84], front: [33, -78, 0], tilt: -26, over: true, near: .3}, {at: [32, -83], front: [33, -77, 0], tilt: -28, over: true, near: .3}]          // asleep, and over to the side until he lies on something
 export const SNIFF = 4, LIES = 8, TOSS = 9, LEANS = 11
 // The neck: it stands on the shoulder and goes with the head, the upper part all the way, the lower one not at all. [x, y, how much]. Its hair hangs from the back of the skull over the coat, in points, row over row
 const HAIR = [
@@ -28,7 +28,7 @@ export function bend(dip) { const out = []; for (const [deg, n] of DIPS[dip].lea
 // He looks at us on the way round: the head of the one in the middle, but smaller, with his own fur and shorter ears
 const HIS = {[M.fur]: M.pelt, [M.mane]: M.muzzle, [M.snout]: M.muzzle}
 export function faces({dip = 0, lid = 0, jaw = 0} = {}) {
-  const {front: f, tilt = 0} = DIPS[dip], s = middle({look: f[2], lid, jaw, tip: tilt, down: .4, big: .68, short: .72}); for (let i = 0; i < s.data.length; i += 4) s.data[i] = HIS[s.data[i]] || s.data[i]; return s
+  const {front: f, tilt = 0, near = .72} = DIPS[dip], s = middle({look: f[2], lid, jaw, tip: tilt, down: .4, big: .68, short: [near, .72]}); for (let i = 0; i < s.data.length; i += 4) s.data[i] = HIS[s.data[i]] || s.data[i]; return s
 }
 // The lace of his shirt, which one never sees: pulled out from under the fur when it gets too warm for him. k: 1 a corner of it, 2 both ends hang, 3 he has just pulled, 4 they slip back up
 export function lace(k) {
