@@ -1,8 +1,8 @@
 // What he does in his chair when nobody asks anything of him. The three of them are somebody: on the left the Old One, who reads along and nods off; in the middle the Marquis, who reads and notices nothing, on principle;
 // on the right the Nose, awake, greedy, the first to look at you. Each piece ends at once when called() says so: within half a second he sits there as if nothing had been.
 import {P} from "./play.js"
-import {set} from "./room-life.js"
-import {CX, GY, LIE} from "./scene.js"
+import {Life, set} from "./room-life.js"
+import {CX, GY, LIE, draw} from "./scene.js"
 import {LEANS} from "./necks.js"
 import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
@@ -87,18 +87,18 @@ export function* page(me, {called = () => false} = {}) {
 // SINKS: where the Old One's head is. The first four from the side, as he always is, then round to the front and over (necks.js)
 const SINKS = [{tip: -10, y: -4, lid: .5}, {tip: -12, y: -4, lid: .5}, {tip: -12, y: -3, lid: 1}, {tip: -14, y: -2, lid: 1}, {dip: LEANS}, {dip: LEANS + 1}, {dip: LEANS + 2}, {dip: LEANS + 3}], TOUCH = 6
 const sinks = (me, i, o = {}) => { Object.assign(me.s.left, {dip: null, x: 5, tip: -14, y: -2, lid: 1, jaw: 0, ear: 0, look: 0}, SINKS[i], o); me.sunk = i }
+// he starts up: wide awake, and has been the whole time
+function* starts(me, from) { const o = me.s.left; for (const [i, k, x] of [...from, [3, 1, {lid: 0}]]) { sinks(me, i, x); yield k } Object.assign(o, {tip: -6, y: -5, ear: -.6}); yield 5; o.ear = 0; o.y = -4; yield 8; sinks(me, 0); yield 1 }
 export function* shoulder(me, {called = () => false} = {}) {
   const {s} = me, o = s.left, m = s.mid, n = s.right, lines = () => me.run((function* () { for (;;) yield* me.line() })(), "mid"); while (me.busy.leaf) yield 1; me.hush("left", "right", "mid"); Object.assign(n, HEAD); sinks(me, 0)
   const goes = function* (list) { for (const [i, k, x] of list) { sinks(me, i, x); yield k } }, bends = function* (list) { for (const [t, x, k] of list) { m.tip = t; m.x = x; yield k } }
-  // he starts up: wide awake, and has been the whole time
-  const starts = function* (from) { yield* goes([...from, [3, 1, {lid: 0}]]); Object.assign(o, {tip: -6, y: -5, ear: -.6}); yield 5; o.ear = 0; o.y = -4; yield 8; sinks(me, 0); yield 1 }
   const piece = (function* () {
-    lines(); yield 20; yield* goes([[1, 18], [2, 20], [3, 30]]); yield* starts([]); yield 26          // once, as so often
-    yield* goes([[1, 12], [2, 14], [3, 12], [4, 7], [5, 24]]); n.look = -1; yield 10; yield* starts([[4, 2, {lid: .5}]]); yield 34; n.look = 0          // twice, and further
+    lines(); yield 20; yield* goes([[1, 18], [2, 20], [3, 30]]); yield* starts(me, []); yield 26          // once, as so often
+    yield* goes([[1, 12], [2, 14], [3, 12], [4, 7], [5, 24]]); n.look = -1; yield 10; yield* starts(me, [[4, 2, {lid: .5}]]); yield 34; n.look = 0          // twice, and further
     yield* goes([[1, 10], [2, 12], [3, 10], [4, 7], [5, 9]]); me.stop("mid"); m.lid = .4; sinks(me, TOUCH); m.tip = 2; yield 3; m.look = 0; n.look = -1; n.ear = .66; yield 26          // and there he lies. The Marquis's eyes have stopped in the middle of the line. He knows. He says nothing
     yield* bends([[4, 1, 4], [6, 1, 4], [8, 2, 4]]); sinks(me, 7); yield 12; lines(); yield 40; n.ear = 0; yield 20; n.look = 0          // he makes room, and reads on
     for (let i = 0; i < 5; i++) { sinks(me, 7, {jaw: .2}); yield 30; sinks(me, 7); yield 34; if (i === 2) { n.look = -1; yield 30; n.look = 1; yield 20; n.look = 0 } }
-    yield* starts([[6, 2, {lid: 0}], [5, 1, {lid: 0}], [4, 1, {lid: 0}]]); o.look = 2; yield 14; o.look = 0; yield 20          // was something? Nothing was. Only the other one's head is still where it was, and there's nobody lying there any more
+    yield* starts(me, [[6, 2, {lid: 0}], [5, 1, {lid: 0}], [4, 1, {lid: 0}]]); o.look = 2; yield 14; o.look = 0; yield 20          // was something? Nothing was. Only the other one's head is still where it was, and there's nobody lying there any more
     me.stop("mid"); m.lid = .4; m.look = -1; yield 12; yield* bends([[6, 2, 4], [4, 1, 4], [2, 1, 4], [0, 0, 6]]); lines(); yield 50
   })()
   const ends = function* () {
@@ -108,7 +108,56 @@ export function* shoulder(me, {called = () => false} = {}) {
   }
   try { yield* until(me, piece, called, ends) } finally { sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, tip: 0, x: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
 }
-// 3. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
+// 4. He eats a page. Is the Old One asleep? Is the Nose looking elsewhere? Then he tears a corner off, very quietly, and eats it, reading. And looks up, and there you are. He stops chewing. Over his head nine bats look somewhere else, one after the other
+const NIPS = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -56], [47, -58], "swing"], [[59, -55], [42, -65], "swing"], [[58, -55], [39, -69], "pinch"], [[58, -55], [37, -71], "pinch"], [[58, -55], [38, -70], "pinch"],
+  [[58, -55], [40, -69], "pinch", 0, 1], [[58, -55], [35, -71], "pinch", 0, 1], [[58, -55], [32, -70], "pinch", 0, 1], [[58, -55], [34, -70], "pinch"]], HAS = 6          // from HAS on he has the corner, from 8 on it's off
+const nips = (me, i) => { const [e, w, what, wide = 0, holds = 0] = NIPS[i]; set(me.s.armR, e, w, what, {wide, holds}); me.nipped = i }
+// All nine have woken and watch him eat. Then they look somewhere else, the one next to his head first, then to both sides outwards, and last of all the little one, who hasn't understood yet that one has to
+const SHY = [3, 4, 2, 5, 8, 1, 7, 0, 6], hung = me => SHY.map(i => me.flock[i]).filter(b => b.mode === "hang")
+const stares = me => me.run((function* () { try { for (const b of [...hung(me)].reverse()) { const big = b.r.kind === "tiny"; b.wake = big ? 2 : .5; yield 4; if (!big) b.wake = 1; yield 3 } yield 9999 } finally { for (const b of hung(me)) if (b.turns == null) b.wake = 0 } })(), "shy")
+const shies = b => { b.wake = 0; b.turns = (b.r.x < 0 ? -1 : 1) * (b.r.flip ? -1 : 1) * 3 }
+const unshy = me => { me.stop("shy"); SHY.forEach((i, k) => { const b = me.flock[i]; if (b.turns != null) me.run((function* () { yield 1 + 2 * k; b.turns = null })()) }) }
+export function* eats(me, {called = () => false} = {}) {
+  const {s} = me, o = s.left, m = s.mid, n = s.right, b = s.book, lines = () => me.run((function* () { for (;;) yield* me.line() })(), "mid"); while (me.busy.leaf) yield 1; me.hush("left", "right", "armR", "mid"); Object.assign(n, HEAD); sinks(me, 0); me.nipped = 0
+  const goes = function* (list) { for (const [i, k] of list) { nips(me, i); yield k } }, looks = function* (list) { for (const [l, k] of list) { m.look = l; yield k } }
+  const chews = () => me.run((function* () { for (;;) for (const [j, y, k] of [[.2, 0, 2], [.6, 0, 3], [.4, 0, 2], [.2, 1, 3], [0, 1, 2]]) { m.jaw = j; m.y = y; yield k } })(), "chew")          // his whole head goes with it
+  const piece = (function* () {
+    lines(); for (const [i, k] of [[1, 12], [2, 14], [3, 8]]) { sinks(me, i); yield k } n.look = 2; yield 16; me.stop("mid"); m.lid = .4; m.look = 0; yield 14          // he has stopped reading
+    Object.assign(m, {read: 0, down: .66}); yield* looks([[-1, 20], [0, 2], [1, 20], [0, 2]]); Object.assign(m, {read: 1, down: 1}); yield 14          // asleep. And that one is counting candles. Nobody has seen anything
+    yield* goes([[1, 4], [2, 4], [3, 4]]); n.ear = -.6; m.look = 1; yield 3; n.ear = 0; yield 16; m.look = 0; yield* goes([[4, 5], [5, 5], [HAS, 9]])          // the hand goes up by itself, as it were. An ear moved: it stands still, in the middle of the air
+    b.bitten = b.n; for (const [v, l] of [[.5, -1], [.8, 1]]) { b.bite = v; nips(me, 7); me.onSound?.("paper", .25); yield 3; nips(me, HAS); m.look = l; yield 15 } b.bite = 1; me.onSound?.("paper", .4); m.look = 0; yield* goes([[8, 12]])
+    m.look = 1; m.jaw = .4; yield* goes([[9, 3]]); m.x = 1; yield 1; m.jaw = .6; yield* goes([[10, 3]]); m.x = 2; yield 3; m.paper = 3; m.jaw = .2; yield* goes([[11, 4]]); m.x = 1; m.look = -1; yield* goes([[5, 2], [4, 2]]); m.x = 0; yield* goes([[3, 2], [2, 2], [1, 2], [0, 6]])
+    chews(); stares(me); m.look = 0; yield 24; m.paper = 2; m.look = 1; yield 14; m.look = -1; yield 22          // and reads on, more or less
+    Object.assign(m, {read: 0, look: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 13; me.stop("chew"); Object.assign(m, {lid: 0, jaw: .2, y: 0}); yield 20          // there's somebody
+    for (const b of hung(me)) { if (b.r.kind === "tiny") yield 16; shies(b); yield 6 } yield 20; n.look = -1; yield 16
+    m.jaw = 0; m.paper = 1; yield 5; m.paper = 0; yield 7; m.y = -1; yield 4; m.y = 1; yield 3; m.y = 0; yield 14; m.lid = .4; for (const d of [.33, .66, 1]) { m.down = d; yield 3 } m.read = 1; lines(); yield 34          // down it goes, and it hasn't happened
+    n.look = 0; unshy(me); for (const y of [-2, -1, -2, -1, -2, -1]) { n.y = y; yield 3 } n.look = -1; yield 20; n.look = 0; yield* starts(me, []); yield 20          // what smells of paper here?
+  })()
+  const ends = function* () {
+    me.stop("chew"); unshy(me); if (b.bitten === b.n && b.bite < 1) b.bitten = null
+    for (let k = 0; ; k++) { const head = m.down < 1 || m.x || m.y || m.paper || m.jaw; if (!me.nipped && !me.sunk && !head) return
+      if (me.nipped && (k % 2 === 0 || !head && !me.sunk)) nips(me, me.nipped > 5 ? 5 : me.nipped === 2 ? 0 : me.nipped - 1)
+      else if (m.paper || m.jaw) Object.assign(m, {paper: 0, jaw: 0, lid: .4}); else if (head) Object.assign(m, {down: m.down > .6 ? 1 : m.down + .34, read: 1, x: 0, y: 0, lid: .4, look: 0}); else sinks(me, 0)
+      yield 1 }
+  }
+  try { yield* until(me, piece, called, ends) } finally { me.stop("chew"); unshy(me); if (b.bite < 1) b.bitten = null; set(s.armR, LIE.elbow, LIE.wrist, "lie", {holds: 0}); me.nipped = 0; sinks(me, 0); Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, jaw: 0, paper: 0, x: 0, y: 0}); me.stop("left"); me.busy.left = false; me.run(me.dozing(), "left"); rests(me) }
+}
+// 5. He has lost his place. Somebody touched him and he looked up; down again, and where was he? The Nose, who can't read, knows it. He looks at where the snout is pointing, and reads on somewhere else, out of pride
+export function* lost(me, {called = () => false, sure = false} = {}) {
+  const {s} = me, m = s.mid, n = s.right; me.hush("right", "mid"); Object.assign(n, HEAD); me.dipped = 0; Object.assign(m, {read: 1, down: 1, lid: .4, look: 0})
+  const looks = function* (list) { for (const [l, k] of list) { m.look = l; yield k } }, goes = function* (list) { for (const [i, k] of list) { dips(me, i); yield k } }
+  const piece = (function* () {
+    yield 6; yield* looks([[-1, 5], [0, 2], [1, 5], [-1, 3], [0, 2], [1, 3], [-1, 3], [0, 6]]); m.y = 1; yield 14          // twice over all the lines, quicker the second time. He bends down to it: it was here somewhere
+    if (sure || me.rand() < .7) {
+      yield* goes([[1, 2], [2, 2], [3, 2], [4, 4], [3, 3], [4, 12]]); m.look = 1; yield 15; m.y = 0; m.look = 0; yield 3; m.look = -1; yield 3; m.tip = -2; yield 24          // there. No, thank you
+      yield* goes([[3, 3], [2, 2], [1, 2]]); dips(me, 0); n.ear = .33; n.tip = 12; yield 14; n.ear = 0; n.tip = 8; m.tip = 0
+    } else { yield* looks([[1, 9], [0, 2], [-1, 4]]); m.y = 0; yield 6 }          // or he pretends to have found it by himself
+    me.run((function* () { for (;;) yield* me.line() })(), "mid"); yield 24
+  })()
+  const ends = function* () { for (;;) { const nose = n.tip !== 8, mid = m.y || m.tip; if (!me.dipped && !nose && !mid) return; if (me.dipped) dips(me, me.dipped - 1); else if (nose) { n.tip = 8; n.ear = 0 } else Object.assign(m, {y: 0, tip: 0}); yield 1 } }
+  try { yield* until(me, piece, called, ends) } finally { n.dip = null; Object.assign(n, HEAD); Object.assign(m, {read: 1, down: 1, lid: .4, y: 0, tip: 0}); rests(me) }
+}
+// 6. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
 // so nothing here stands shorter than four, and it looks the same whether four, twelve or twenty-four pictures are drawn in a second. Nothing is drawn more often for it
 export function* pants(me, who) {
   const h = me.s[who], old = who === "left", need = old ? 3 : 2, hot = () => me.hot >= need && !me.asleep, was = {tip: h.tip, y: h.y}, base = old ? -2 : h.y; let snap = false
@@ -135,22 +184,32 @@ export function* airs(me, {called = () => false} = {}) {
 // As always: each of them goes on with his own
 function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); if (!me.acts.some(a => a.name === "armR" && !a.over)) me.run(me.drumming(), "armR") }
 // Which ones there are. Each is in here once it's finished
-export const QUIRKS = {itch, page, shoulder}
+export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}          // the second ones don't take turns: they have a reason of their own
+// Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
+const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|lace)/
+export function* rehearses(stage, piece) {
+  const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], other = {}, seen = {start() {}, dot() {}, sprite() {}, finish() {}, part(key, make) { if (HIS.test(key) && !stage.parts.has(key) && !todo.some(t => t[0] === key)) todo.push([key, make]); return stage.parts.get(key) || other }}; other.more = {heart: [0, 0]}
+  for (let i = 0; !act.over && i < 2000; i++) { l.step(); draw(seen, l.state); if (i % 12 === 11) yield 0; while (todo.length) { stage.part(...todo.shift()); yield 1 } }
+}
 // When one of them has its turn: every one to three minutes, never the same twice in a row, and rather one that hasn't been for long. Not in the first twenty seconds after something was sent, not when he sleeps, is away or on his way (me.up),
 // and none while the Thor is hot: then only the lace, once
 export class Whims {
-  constructor(life, all = QUIRKS) { this.life = life; this.all = all; this.past = []; try { this.past = JSON.parse(sessionStorage.getItem("quirks") || "[]") } catch { /* then he has no memory of it */ } this.waits(30, 90) }
-  waits(least = 60, most = 180) { this.left = 24 * this.life.between(least, most) }
+  constructor(life, all = QUIRKS, stage = () => null) { this.stage = stage; this.life = life; this.all = all; this.past = []; try { this.past = JSON.parse(sessionStorage.getItem("quirks") || "[]") } catch { /* then he has no memory of it */ } this.waits(30, 90) }
+  waits(least = 60, most = 180) { this.left = 24 * this.life.between(least, most); this.next = this.picks(); this.made = null }
+  picks() {
+    const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
+  }
+  // While he only reads, what the next one needs is drawn, a part at a time; and what he needs when somebody touches him
+  makes() { const g = this.stage(); if (!g || g === this.made) return; if (g !== this.on) { this.on = g; this.todo = (function* (all) { for (const p of all) yield* rehearses(g, p) })([lost, this.all[this.next]]) } if (this.todo.next().done) { this.made = g; this.on = null } }
   // Once in every moment. busy: something else is going on. Gives the name of the one whose turn it is
   moment(busy) {
-    const l = this.life, {s} = l; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
-    if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (--this.left > 0) return null
-    const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2), name = l.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
-    this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
+    const l = this.life, {s} = l, lately = l.n - l.lost < 3; l.lost = null; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
+    if (lately && l.hot < 2) return "lost"; if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (l.n % 4 === 1) this.makes(); if (--this.left > 0) return null
+    const name = this.next, names = Object.keys(this.all); this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
   }
   // called: somebody wants something of him
-  *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (name === "airs" ? airs : this.all[name])(l, {called}) } finally { l.quirk = null; this.waits() } }
+  *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (WHEN[name] || this.all[name])(l, {called}) } finally { l.quirk = null; this.waits() } }
 }
-export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"), shoulder: (l, o) => l.run(shoulder(l, o), "show"),
+export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"), shoulder: (l, o) => l.run(shoulder(l, o), "show"), eats: (l, o) => l.run(eats(l, o), "show"), lost: (l, o) => { l.run(l.looksUp()); l.later(47, () => l.run(lost(l, o), "show")) },
   airs: (l, o) => { l.hot = 2; return l.run(airs(l, o), "show") },
   heat: l => l.run((function* () { l.hot = 2; yield 60; yield* airs(l); yield 150; l.hot = 3; yield 330; l.hot = 1 })(), "show")}

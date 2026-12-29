@@ -35,6 +35,7 @@ export function* lives(me, b) {
     // breathing: in, a moment full, out, and a long pause
     air = (air + 1) % breathes; const k = air / breathes, full = k < .3 ? soft(k / .3) : k < .42 ? 1 : k < .74 ? 1 - soft((k - .42) / .32) : 0; b.breath = me.held ? b.breath || 0 : Math.round(full * 3)
     const R = me.roost, over = () => { act = null; b.ear = b.shiver = b.yawn = 0; if (R.name === "dream") b.nod = 0; plan(me, b) }
+    if (b.turns != null) { if (act) over(); if (me.n % 2 && (b.turn || 0) !== b.turns) b.turn = (b.turn || 0) + Math.sign(b.turns - (b.turn || 0)); continue }          // it has a reason to look somewhere else (quirks.js)
     if (b.wake || b.awake || b.loose) { if (act) over(); if (b.turn && me.n % 2) b.turn -= Math.sign(b.turn); continue }
     if (act) { if (--hold > 0) continue; const s = act.next(); if (s.done) over(); else hold = s.value; continue }
     if (b.turn) { if (me.n % 3 === 0) b.turn -= Math.sign(b.turn); continue } if (me.held || me.asleep || me.n < R.at) continue

@@ -229,8 +229,8 @@ const YAWN = {
   front: [[-1, "...qqqqqqq...|...:w:::w:..."], [-3, "....OOOOO....|...qqqqqqq...|..q::TTT::q..|..q:w:::w:q..|.ooow:::wooo."], [-4, "...OOOOOOO...|..qqqqqqqqq..|.q:::TTT:::q.|.q::::T::::q.|.q::w:::w::q.|.oo:w:::w:oo."]],
   small: [[-1, "..qqqqqqq..|..:w:::w:.."], [-3, "...OOOOO...|..qqqqqqq..|.q::TTT::q.|.q:w:::w:q.|.oow:::woo."], [-4, "...OOOOO...|..qqqqqqq..|.q::TTT::q.|.q:::T:::q.|.q:w:::w:q.|.oow:::woo."]]}
 for (const k in YAWN) YAWN[k] = YAWN[k].map(([y, t]) => [y, t.split("|")])
-// How far a head is turned, 0 to 3: a point to the side, half, quite. What hangs there sideways anyway can only turn half towards you
-const TURNED = {front: ["front", "front", "front3", "front4"], small: ["small", "small", "small3", "small4"], side: ["side", "side", "front3", "front3"]}
+// How far a head is turned, 0 to 3: a point to the side, half, quite. What hangs there sideways anyway turns half towards you, and with 3 over to the other side
+const TURNED = {front: ["front", "front", "front3", "front4"], small: ["small", "small", "small3", "small4"], side: ["side", "side", "front3", "front4"]}
 // The head, turned by one or two points: what is on it moves, the outline stays. ear: one ear twitches outwards
 function facing(rows, mid, {turn, ear}) {
   const n = rows.length; return rows.map((r, j) => {
@@ -242,11 +242,14 @@ export function hang(kind, {sway = 0, nod = 0, wake = 0, deep = 3, lean = 0, bre
   const k = KIND[kind], s = new Sheet(64, 52, 32, 8), rows = ([mid, r], x, y, more) => r.forEach((q, j) => { const Y = y + j, dx = Math.round((sway / 28 + (k.lean || 0) + lean) * (Y + deep)) + (more ? more(j, r.length) : 0); [...q].forEach((c, i) => { const m = KEY[c]; if (m) s.put(x + i - mid + dx + 32, Y + deep + 8, m[0], 0, 0, m[1]) }) })
   let [mid, body] = PART[k.body]; const n = body.length, wide = Math.min(breath, k.little ? 1 : 3)
   if (wide) body = body.map((r, j) => { const d = Math.abs(j - n * (k.head ? .55 : .42)); if (d > .6 + wide * n * .085) return r; const l = r.slice(0, mid), m = r.slice(mid); return (l[0] === "." ? l.slice(1) + (l[mid - 1] === "." ? "#" : l[mid - 1]) : l) + (m[m.length - 1] === "." && kind !== "slack" ? m[0] + m.slice(0, -1) : m) })
+  // two of them have no head of their own to turn: the one under its wing draws it in still further, the little one turns its face
+  if (turn && !k.head) { const far = Math.abs(turn); body = k.little ? [...body.slice(0, 6), ...facing(body.slice(6), mid, {turn: Math.sign(turn) * Math.min(2, far), ear: 0})] : [...body.slice(0, n - 8), ...body.slice(n - 8 + far)] }
   if (ear && !k.head) body = body.map((r, j) => (j < n - 2 - 2 * Math.abs(ear) ? r : ear < 0 ? (r[0] === "." ? r.slice(1) + "." : r) : r[r.length - 1] === "." ? "." + r.slice(0, -1) : r))
-  rows([mid, body], 0, 0, shiver ? (j, n) => { const at = (shiver - .5) / 5 * n; return Math.abs(j - at) < 2 ? (shiver % 2 ? 1 : -1) : 0 } : null); if (!k.head) return s
+  rows([mid, body], 0, 0, shiver ? (j, n) => { const at = (shiver - .5) / 5 * n; return Math.abs(j - at) < 2 ? (shiver % 2 ? 1 : -1) : 0 } : null); if (k.little && wake > 1) for (const a of [-2, 1]) for (let i = 0; i < 4; i++) s.put(a + i % 2 + 32 + Math.round((sway / 28 + lean) * (8 + deep)), 8 + (i >> 1) + deep + 8, M.eye, 0, 0, 1)          // 2: the little one makes big eyes
+  if (!k.head) return s
   const [h, x, hy] = k.head, side = h === "side", way = Math.sign(turn), far = Math.abs(turn), y = hy + (wide > 2 ? 1 : 0), to = TURNED[h][far]; let [m, r] = HEAD[to]; if (far === 1 || ear) r = facing(r, m, {turn: far === 1 ? side ? 1 : way : 0, ear})
   if (yawn && !side) { const [from, t] = YAWN[h][yawn - 1]; r = [...t.slice(0, -from), ...r]; t.slice(-from).forEach((q, i) => { r[i - from] = q }); rows([m, r], x + nod, y + Math.abs(nod) + from) }
-  else { if (to !== h && !side && way > 0) { m = r[0].length - 1 - m; r = r.map(q => [...q].reverse().join("")) } rows([m, r], x + nod, y + Math.abs(nod)) }
+  else { if (to !== h && (side ? far > 2 : way > 0)) { m = r[0].length - 1 - m; r = r.map(q => [...q].reverse().join("")) } rows([m, r], x + nod, y + Math.abs(nod)) }
   if (wake > .3 && far < 2) { const e = h === "front" ? [[-4, 4], [2, 4]] : h === "small" ? [[-3, 3], [2, 3]] : [[-3, 4]], dx = Math.round((sway / 28 + (k.lean || 0) + lean) * (y + 4 + deep)); for (const [a, b] of e) for (let j = 0; j < (wake > .7 ? 2 : 1); j++) for (let i = 0; i < 2; i++) s.put(x + nod + a + i + dx + 32, y + Math.abs(nod) + b + j + deep + 8, M.eye, 0, 0, 1) }
   return s
 }

@@ -9,8 +9,8 @@ const cave = async (kept = {}) => { store = {born: "1", ...kept}; globalThis.She
 const J = o => ({id: "a", from: "go:/x", to: "box:", state: "going", size: 100, part: .3, ...o}), begin = (c, name) => { c.whims.left = 1e9; c.act(() => c.whims.plays(name, () => c.plays.length > 0 || !!c.life.called)) }
 // As always: the book open in his hand, the other one on the chair or at a leaf, all three heads where they belong
 const wrong = c => {
-  const l = c.life, {right: n, left: o, mid: m, armR: a, armL: L, book: b} = l.s, w = []; if (l.quirk || c.busy) w.push("it isn't over"); if (n.dip != null || n.tongue || o.tongue || o.jaw || m.jaw) w.push("a head is still out"); if (n.x !== 3 || Math.abs(n.y + 1) > 2 || m.tip || m.y || m.down !== 1 || !m.read) w.push("a head hangs askew: " + JSON.stringify([n, m]))
-  if (l.s.kick) w.push("a foot in the air"); if (b.edge || b.none || !b.one || L.what !== "under") w.push("the book"); if (!["lie", "pinch", "swing"].includes(a.what)) w.push("the hand: " + a.what); if (l.held) w.push("nobody breathes"); if (Object.values(l.busy).some(Boolean) && !l.busy.leaf) w.push("somebody is kept from his own: " + JSON.stringify(l.busy))
+  const l = c.life, {right: n, left: o, mid: m, armR: a, armL: L, book: b} = l.s, w = []; if (l.quirk || c.busy) w.push("it isn't over"); if (n.dip != null || o.dip != null || n.tongue || o.tongue || o.jaw || m.jaw || m.paper || a.holds) w.push("a head is still out"); if (n.x !== 3 || Math.abs(n.y + 1) > 2 || m.tip || m.x || m.y || m.down !== 1 || !m.read) w.push("a head hangs askew: " + JSON.stringify([n, m]))
+  if (l.s.kick) w.push("a foot in the air"); if (l.flock.some(b => b.turns != null || b.wake && !b.awake)) w.push("a bat still looks away"); if (b.bitten != null && b.bite !== 1) w.push("a page half torn"); if (b.edge || b.none || !b.one || L.what !== "under") w.push("the book"); if (!["lie", "pinch", "swing"].includes(a.what)) w.push("the hand: " + a.what); if (l.held) w.push("nobody breathes"); if (Object.values(l.busy).some(Boolean) && !l.busy.leaf) w.push("somebody is kept from his own: " + JSON.stringify(l.busy))
   const acts = l.acts.map(x => x.name).filter(x => ["mid", "left", "right", "armR"].includes(x)); if (acts.length !== 4 || new Set(acts).size !== 4) w.push("what they do by themselves: " + acts); return w
 }
 { // two hours in which nobody wants anything but he's looked at
@@ -19,18 +19,22 @@ const wrong = c => {
   if (names.some((n, i) => i && n === names[i - 1])) bad.push("the same one twice in a row"); for (const n of Object.keys(QUIRKS)) if (names.filter(x => x === n).length < names.length / Object.keys(QUIRKS).length / 2) bad.push(`${n} hardly ever comes`); tried += when.length
   if (Object.keys(QUIRKS).length > 1) { const last = JSON.parse(store.quirks).at(-1), d = await cave({quirks: store.quirks}); while (!d.life.quirk) run(d, 1); if (d.life.quirk === last) bad.push("opened again, and he has forgotten what he did last") }
 }
-for (const name of [...Object.keys(QUIRKS), "airs"]) { // somebody wants something, at every seventh moment of it
+for (const name of [...Object.keys(QUIRKS), "airs", "lost"]) { // somebody wants something, at every seventh moment of it
   const whole = await cave(); run(whole, 130); begin(whole, name); let long = 0; while (whole.busy) { run(whole, 1); long++ } if (long > 45 * S) bad.push(`${name} takes ${Math.round(long / S)} seconds`)
   for (let a = 1; a < long; a += 7) for (const what of ["a letter", "a call", "a touch"]) {
     const c = await cave(); run(c, 130); begin(c, name); run(c, a); if (!c.life.quirk) continue; tried++; const leaf = c.life.busy.leaf
     if (what === "a letter") Shell.onCopy(J()); else if (what === "a call") Shell.onHe({here: false, at: "go"}); else c.touch({clientX: 124 * 5, clientY: 80 * 5}); let n = 0; while (c.life.quirk && n < 200) { run(c, 1); n++ } if (n > 13 && !leaf) bad.push(`${name}, ${what} after ${a}: he needs ${n} moments`)
     if (what === "a letter") { run(c, 500); Shell.onCopy(J({state: "done", part: 1})); for (n = 0; c.busy && n < 3000; n++) run(c, 1); if (n > 2999) bad.push(`${name}, ${what} after ${a}: the letter never ends`) } else if (what === "a call") { for (n = 0; c.busy && n < 900; n++) run(c, 1); if (!c.life.s.away) bad.push(`${name}, ${what} after ${a}: he doesn't go`); continue }
-    if (c.life.quirk) bad.push(`${name}, ${what} after ${a}: another one at once`); run(c, 80); const w = wrong(c); if (w.length) bad.push(`${name}, ${what} after ${a}: ${w}`) }
+    if (c.life.quirk) bad.push(`${name}, ${what} after ${a}: another one at once`); run(c, 80); while (what === "a touch" && c.life.quirk) run(c, 1); const w = wrong(c); if (w.length) bad.push(`${name}, ${what} after ${a}: ${w}`) }
 }
 { // never at the wrong time
   const none = async (what, set, secs = 600, awake = true) => { const c = await cave(); run(c, 50); await set(c); c.whims.left = 1; let seen = 0; for (let i = 0; i < secs * S; i++) { run(c, 1, awake); if (c.life.quirk) seen++ } if (seen) bad.push(`${what}: ${seen} moments of a quirk`); tried++ }
   await none("asleep", c => { c.sleeps(); run(c, 600) }, 600, false); await none("away", c => { Shell.onHe({here: false, at: "go"}); run(c, 300) }); await none("he's getting up", c => { c.life.up = true })
   const c = await cave(); run(c, 50); Shell.onCopy(J()); run(c, 500); Shell.onCopy(J({state: "done", part: 1})); while (c.busy) run(c, 1); c.whims.left = Math.min(c.whims.left, 24 * 20); let n = 0; while (!c.life.quirk && n < 9999) { run(c, 1); n++ } if (n < 20 * S - 2) bad.push(`${n} moments after a letter he's at it again`)
+}
+{ // touched on the head that reads: he looks up, and then he has lost his place. Not when a letter came meanwhile, and not from the others
+  const touched = async (x, y, then) => { const c = await cave(); run(c, 130); c.whims.left = 1e9; c.touch({clientX: x * 5, clientY: y * 5}); then?.(); const names = new Set(); for (let i = 0; i < 400; i++) { run(c, 1); if (c.life.quirk) names.add(c.life.quirk) } tried++; return [[...names].join(), c] }
+  const [a, c] = await touched(124, 80); if (a !== "lost") bad.push("touched, and he does " + a); const w = wrong(c); if (w.length) bad.push("after he has lost his place: " + w); for (const [x, y, then] of [[90, 90], [158, 90], [30, 120], [124, 80, () => Shell.onCopy(J())]]) { const [b] = await touched(x, y, then); if (b) bad.push(`touched at ${x}, ${y}, and he does ${b}`) }
 }
 { // the Thor is hot: only that, at once and painted no more often, and when it's over everything is gone at the same moment
   const c = await cave(); run(c, 200); Shell.onSense({heat: 2}); c.whims.left = 1; let lace = 0, names = new Set(), n = 0; painted = 0; for (; n < 60 * S; n++) { run(c, 1); if (c.life.quirk) names.add(c.life.quirk); if (c.life.s.lace) lace++; if (c.life.s.left.tongue) bad.push("the Old One pants too early") }

@@ -41,15 +41,20 @@ export class Life extends Play {
   poked(x, y) {
     const {s} = this, near = (h, d) => Math.abs(x - d * 34) < 24 && Math.abs(y + 98) < 16, flick = h => this.run((function* () { if (h.poked) return; h.poked = true; const {lid, look} = h; h.ear = .9; h.lid = 1; yield 3; h.lid = 0; h.look = 2; h.ear = -.6; yield 5; h.ear = 0; yield 26; h.look = look; h.lid = lid; h.poked = false })())
     if (near(s.left, -1)) flick(s.left); else if (near(s.right, 1)) flick(s.right)
-    else if (Math.abs(x) < 17 && y < -84 && y > -140) this.run((function* () { const m = s.mid; if (m.poked) return; m.poked = true; const {read, down} = m; m.read = 0; m.down = .5; yield 3; m.down = 0; yield 40; m.down = down; m.read = read; m.poked = false })())          // he looks up. That's all
+    else if (Math.abs(x) < 17 && y < -84 && y > -140) this.run(this.looksUp())
     else { const g = GROUPS(0, 0).findIndex(g => Math.hypot(g.x - x, (g.y > 60 ? g.y - GY : g.y) - 14 - y) < 18); if (g >= 0) this.run((function* () { for (const [l, n] of [[2, 4], [1, 3], [-1, 4], [1, 3], [0, 1]]) { s.draught[g] = l * (g % 2 ? 1 : -1); yield n } })()) }          // a flame leans away from a finger
+  }
+  // He looks up, and that's all. But he was reading, and where was he? (lost, in quirks.js)
+  *looksUp() {
+    const m = this.s.mid; if (m.poked) return; m.poked = true; const {read, down} = m, stops = read && !this.busy.mid && !this.busy.leaf && !this.asleep; if (stops) { this.stop("mid"); m.look = 0 }
+    m.read = 0; m.down = .5; yield 3; m.down = 0; yield 40; const on = stops && !this.busy.mid; if (on) { m.down = .5; yield 2 } m.down = down; m.read = read; m.poked = false; if (on) { this.run(this.reading(), "mid"); this.lost = this.n }
   }
   *unless(hot, n) { for (; n > 0 && this.hot < hot; n--) yield 1; yield 1 }          // waits, unless it gets too warm for him
   hush(...who) { for (const w of who) { this.stop(w); this.busy[w] = true } }
   // --- at rest: nobody keeps the same beat as another
   *breathing() {                                            // chest and shoulders by one point, and the heads follow, each a little later than the one before. When he breathes out, the skull's flame leans away
     const {s} = this; for (;;) for (const [v, n] of [[0, 62], [1, 46]]) {
-      while (this.held) yield 2; s.breath = v; for (const [h, late] of [["mid", 5], ["left", 9], ["right", 13]]) this.later(late, () => { s[h].br = v })
+      while (this.held) yield 2; s.breath = v; for (const [h, late] of [["mid", 5], ["left", 9], ["right", 13]]) this.run((function* (me) { yield late; while (me.held) { while (me.held) yield 1; yield late - 4 } s[h].br = v })(this))          // if all held their breath meanwhile, they don't breathe on at the same moment either
       if (!v) this.run((function* () { yield 14; for (const [l, k] of [[-1, 9], [0, 2], [-1, 4], [0, 1]]) { s.draught[8] = l; yield k } })())
       yield n + this.between(-7, 9) }
   }
