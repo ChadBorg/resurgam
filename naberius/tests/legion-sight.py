@@ -786,8 +786,29 @@ def just_waking():
     w.close()
 
 
+def back_again():
+    """What a device said of itself before it went away doesn't count when it's back: it may be another version by now, or closed. A short gap in the line is no going away."""
+    w = World("again"); w.link("go"); app = w.app(); w.box.code = None; go = w.head("go"); x = w.box.sights; L.keep(x.switch, {"until": time.time() + 86400})
+    news = lambda me, says, **more: me.ask("GET", f"/wait?after=0&of=&v=1&quick=1{says}", **more)
+    def asks():
+        states = [next(d["state"] for d in app.ask("GET", at)["devices"] if d["head"] == "go") for at in ("/sight", "/look")]; x.pressed = -1e9; news(app, "&sight=1")
+        return (*states, x.state("go", True)[0], x.shows_it("go"))
+    def away(seconds):
+        w.box.last["go"] -= seconds; go.ask("GET", "/heads")
+    old, off, on, closed = ("old", "old", "old", False), ("off", "off", "off", False), ("on", "on", "on", True), ("closed", "closed", "closed", True)
+    new = "&sight=1&claude=1&shows=1&look=1"; shut = "&sight=0&claude=1&shows=1&look=0"
+    news(go, ""); want("an old one", asks(), old); away(10); want("a short gap: still the old one", asks(), old)
+    away(60); want("it was off, and may be new by now", asks(), off); news(go, new); want("it is", asks(), on)
+    away(10); want("a short gap: still there", asks(), on); away(60); want("it was off: nobody knows whether it's still open", asks(), off)
+    news(go, shut); want("closed", asks(), closed); away(10); want("a short gap: still closed", asks(), closed); away(60); want("it was off: not open either", asks(), off)
+    # its long question stands open all the while: it's there, however long ago that began, and whatever it left unanswered
+    r = news(go, new); t = threading.Thread(target=lambda: no(go.ask, "GET", f"/wait?after={r['now']}&of={r['of']}&v=1{new}", hold=60), daemon=True); t.start(); until(lambda: w.box.polls["go"])
+    w.desk.missed["go"] = time.monotonic(); away(60); want("an open line is no gap", (bool(w.box.polls["go"]), asks()), (True, on))
+    w.close(); t.join(5)
+
+
 def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, just_waking, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, just_waking, back_again, left_alone], "every device sees every screen, and nobody else does")

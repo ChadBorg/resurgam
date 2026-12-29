@@ -3361,6 +3361,9 @@ class Box:
             if number in known:
                 raise No(401, "repeated", proof=(key, number))
             known[number] = int(when)
+            if not self.polls[head] and time.monotonic() - self.last.get(head, -1e9) >= 20:         # it was away: what it said of itself before that is no longer its word
+                for said in (self.desk.sight, *((self.sights.able, self.sights.sees, self.sights.shown) if self.sights else ())):
+                    said.pop(head, None)
             self.last[head] = self.heard[head] = time.monotonic()
         return head, key, number, body
 
