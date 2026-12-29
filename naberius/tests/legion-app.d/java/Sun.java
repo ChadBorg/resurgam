@@ -111,6 +111,16 @@ public final class Sun {
         Check.want("what it came to: " + Check.sums(), Check.sums().size() == 2 && Check.sums().get(0).matches(".*PC seen here.*Got: \\w+ 1280x720\\. [1-9]\\d+ came, \\d{1,2} lost, [1-9]\\d+ shown.*Ended: another quality\\."));
     }
 
+    /** So many bytes of film come in 2 s, once it has settled. */
+    private static int much() throws InterruptedException {
+        Thread.sleep(1000);
+        ByteArrayOutputStream film = new ByteArrayOutputStream();
+        Check.fake.glass.film = film;
+        Thread.sleep(2000);
+        Check.fake.glass.film = null;
+        return film.size();
+    }
+
     private static boolean busy() {
         try {
             return !run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("SERVER_FREE");
@@ -129,6 +139,40 @@ public final class Sun {
             Check.top.tell("unsee");
             is("none", 3);
         }
+        Apollo.late = 250;                              // a goodbye over a phone's line, and the owner opens it again at once
+        int before = Check.sums().size();
+        for (int i = 0; i < 5; i++) {
+            Check.top.ask("see", "head", "box");
+            Check.want("closed and opened again at once: it comes", is("on", 10));
+            Check.want("and stays", !Check.until(() -> !now().optString("state").equals("on"), 1.2));
+            Check.top.tell("unsee");
+        }
+        is("none", 3);
+        Check.until(() -> Check.sums().size() == before + 5, 5);
+        Check.want("five looks, none is ended by the goodbye of the one before", Check.sums().size() == before + 5 && Check.sums().subList(before, before + 5).stream().allMatch(x -> x.endsWith("Ended: left.") && x.contains(" Got: ")));
+        Apollo.late = 0;
+        Check.want("and the PC is free once more", Check.until(() -> !busy(), 8));
+        int far = Road.LONG;
+        Road.LONG = -1;                                 // as if the PC were at the other end of the world
+        int less = 0;
+        for (String own : new String[] {"quick", "even"}) {
+            Check.top.ask("sight", "quality", own);
+            Check.top.ask("see", "head", "box");
+            Check.want("a long way to the PC, the owner's own quality is \"" + own + "\": less, and it says so", is("on", 10) && now().optString("quality").equals("quick") && now().optString("note").startsWith("The way home is long"));
+            less = much();
+            Check.top.tell("unsee");
+            is("none", 3);
+            Check.want("60 a second and 3.6 Mbit/s", Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("60 a second, 3.6 Mbit/s"), 3));
+        }
+        Check.fake.keep("lan", "127.0.0.77");
+        Check.top.ask("see", "head", "box");
+        Check.want("the same slow answers in the PC's own Wi-Fi: it isn't far, it has only just woken up", is("on", 10) && !now().optString("quality").equals("quick") && now().optString("note").isEmpty());
+        int all = much();
+        Check.want("and it really is less: " + less / 1000 + " KB in 2 s instead of " + all / 1000 + " of the same film", less > 50000 && less < all / 2);
+        Check.top.tell("unsee");
+        is("none", 3);
+        Check.fake.keep("lan", "");
+        Road.LONG = far;
         Check.top.ask("see", "head", "box");
         is("on", 10);
         Check.top.clear();
@@ -140,13 +184,13 @@ public final class Sun {
     /** Somebody else on the PC's port. */
     private static void strangers() throws Exception {
         new ProcessBuilder("bash", "-c", "export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run; cd $HOME/.config/sunshine && rm -rf credentials sunshine_state.json && sunshine --creds legion legion; sunshine").redirectErrorStream(true).redirectOutput(new java.io.File("/tmp/other.log")).start();
-        Check.until(() -> {
+        Check.want("another one is there", Check.until(() -> {
             try {
                 return run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("appversion");
             } catch (Exception e) {
                 return false;
             }
-        }, 20);
+        }, 60));
         Check.top.ask("see", "head", "box");
         Check.want("another Apollo than before: it isn't believed, the digits are asked for", is("digits", 12));
         Check.top.tell("unsee");

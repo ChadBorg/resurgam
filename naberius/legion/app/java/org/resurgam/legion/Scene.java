@@ -31,6 +31,11 @@ interface Scene {
     /** Begins to take pictures. can: what the other one can show. */
     void go(JSONObject can, int kbps);
 
+    /** Whether the line costs the owner's data: then it begins with less. Only asked while they want that (Sight.sparing). */
+    default boolean costs() {
+        return false;
+    }
+
     /** A whole picture, please. */
     void key();
 

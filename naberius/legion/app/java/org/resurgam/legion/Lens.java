@@ -9,6 +9,11 @@ interface Lens {
     /** What it can take, the best first, and how much fits here: {codecs: ["hevc", "h264"], w, h, fps}. */
     JSONObject can();
 
+    /** Whether the line costs the owner's data: then a screen begins with less. Only asked while they want that (Sight.sparing). */
+    default boolean costs() {
+        return false;
+    }
+
     /** Pictures of this kind come now. turn: by how many degrees they have to be turned, clockwise. */
     void open(String codec, int w, int h, int fps, int turn);
 

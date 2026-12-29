@@ -2,7 +2,7 @@
 import re, struct, subprocess, sys, zipfile
 
 apk, aapt2, plain = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
-MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE",
+MAY = {"INTERNET", "ACCESS_NETWORK_STATE", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE",
        # to renew itself. Android asks the owner once whether it may, takes only what the same key has signed, and puts other apps in only with a question each time
        "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION",
        # to show this screen to the owner's other devices: Android asks each time, the open eye lies over everything meanwhile, and only what other apps play is heard, never the microphone
