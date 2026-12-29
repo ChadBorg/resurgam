@@ -3,7 +3,7 @@ import {MAT as M, Sheet, grain, soft} from "./paint.js"
 import {cave, carve} from "./cave.js"
 import {chair} from "./chair.js"
 import {middle, side, body, arm} from "./naberius.js"
-import {staff} from "./staff.js"
+import {staff, crystal} from "./staff.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge} from "./tome.js"
 import {GROUPS, wax, flame} from "./candles.js"
@@ -39,9 +39,11 @@ export function draw(stage, s) {
     const f = glow / list.length * (1 - .75 * duck) * (.92 + .08 * Math.sin(t * 7 + i * 2)); lamps.push({x: g.x, y: g.y - 20, z: g.z * .5 + 9, r: g.r * (1 - .3 * mine), k: g.k * f * (1 - .5 * mine), own: mine > .5 ? 1 : 0})
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
-  if (s.staff !== false) { const o = {lit: q(s.staffLit || 0, 4), ...s.staff}, p = stage.part("staff" + pose(o), () => staff(o)); stage.sprite(p, X - 85, Y + 4); if (o.lit > 0) { const [a, b] = p.more.heart; lamps.push({x: X - 85 + a, y: Y + 4 + b, z: 14, r: 20, k: .9 * o.lit, own: 1}) } }
+  for (const b of s.bats) if (b.under) bat(b)
+  if (s.staff !== false) { const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, shine = Math.max(...[0, 1, 2, 3, 4].map(i => g["s" + i] || 0)), o = {lit, ...s.staff, shine: q(shine, 3)}, p = stage.part("staff" + pose(o), () => staff(o)), [a, b] = p.more.heart; stage.sprite(p, X - 85, Y + 4)
+    if (g.k !== 0) { const c = {k: 1, turn: 0, lit, ...g}; put("stone" + pose(c), () => crystal(c), X - 85 + a, Y + 4 + b); const k = Math.max(shine, .4 * lit); if (k > 0) lamps.push({x: X - 85 + a, y: Y + 4 + b, z: 14, r: 20, k: .9 * k, own: 1}) } }
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); candles("arms")
-  for (const b of s.bats) if (b.back) bat(b)
+  for (const b of s.bats) if (b.back && !b.under) bat(b)
   function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
@@ -61,7 +63,7 @@ export function draw(stage, s) {
   if (b.one) { const rests = s.armL.what === "rests"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 8); if (b.edge) put(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else put(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1}; if (a.what === "under" || a.what === "grasp") put("front" + pose(o), () => arm(o).front, X, Y, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
   const L = b.one || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
   const R = arms(s.armR, 1)
-  for (const b of s.bats) if (!b.back) bat(b)
+  for (const b of s.bats) if (!b.back && !b.under) bat(b)
   if (s.letter) paper(stage, s, s.letter)
   if (sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what}; put("front" + pose(o), () => arm(o).front, X, Y) }
   candles(false)

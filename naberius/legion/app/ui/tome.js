@@ -72,22 +72,20 @@ const CUT = [`
 ...#####...`].map(t => t.trim().split("\n"))
 // lies: on its side in his lap, the leaves along it. The same book, turned: what was below is on the left now
 export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
-  const s = new Sheet(80, 84, 40, 70), H = 55, half = 8, B = half + 5, dx = y => Math.round(lean * -y / H), at = (x, y, m, l, nx = 0) => (lies ? s.put(-y - 28 + s.ox, x - B + s.oy, m, 0, nx, l) : s.put(x + dx(y) + s.ox, y + s.oy, m, nx, 0, l))
+  const s = new Sheet(80, 84, 40, 70), H = 55, half = 9, B = half + 3, dx = y => Math.round(lean * -y / H), at = (x, y, m, l, nx = 0) => (lies ? s.put(-y - 28 + s.ox, x - B + s.oy, m, 0, nx, l) : s.put(x + dx(y) + s.ox, y + s.oy, m, nx, 0, l))
   if (lies) s.group(() => {                                    // the upper cover, going back towards him, and the clasp that hangs over
     for (let j = 1; j <= 11; j++) for (let x = -27 + (j >> 2); x < 27 - (j >> 2); x++) { const e = Math.min(x + 27 - (j >> 2), 26 - (j >> 2) - x), r = Math.hypot(x / 2.5, (j - 6) * 1.05); s.put(x + s.ox, s.oy - 2 * B - j, e < 5 && (j < 4 || j > 8) ? M.gold : Math.abs(r - 4.2) < .55 ? M.gold : M.tome, 0, -.6, e < 5 && (j < 4 || j > 8) ? -1.4 : Math.abs(r - 4.2) < .55 ? -2.6 : (grain(x >> 1, j) > .8 ? -.8 : .4)) } })
   if (lies) for (let x = -25; x < 26; x++) for (let j = 0; j < (Math.abs(x) < 22 ? 3 : 2); j++) s.put(x + s.ox, s.oy + j, M.dark, 0, 0, 0)          // it lies heavy: its shadow on the cloth
-  // each leaf, or a few baked together, is as long as it is: broken off, sunk in, standing out. Breaks run across several of them
-  const leaf = x => 1 + Math.floor(grain(x + 40, 2) * 3), high = (x, y) => { const seg = Math.floor((y + 60 + 9 * grain(x, 4)) / (6 + 11 * grain(x, 9))), g = grain(x * 7 + seg, seg + 3); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
+  // Two boards, and between them the leaves, two or three points shorter: at both ends it's open. Each leaf is as long as it is: broken off, sunk in, standing out
+  const high = (x, y) => { const seg = Math.floor((y + 60 + 9 * grain(x, 4)) / (6 + 11 * grain(x, 9))), g = grain(x * 7 + seg, seg + 3); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
   const crack = (x, y) => [[-6, .5], [-17, -.6], [-27, .45], [-38, -.5], [-48, .6]].some(([c, a]) => Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .7)
-  s.group(() => {
-    for (let y = -H; y < 0; y++) for (let x = -half - 5; x < half + 5; x++) {
-      const c = Math.abs(x + .5) > half, a = Math.abs(x + .5) - half
-      if (c) at(x, y, M.tome, a > 4 ? 2 : a < 1 ? -2.4 : a < 2 ? -1 : .4 + (grain(x, y >> 1) > .82 ? -1.2 : 0), Math.sign(x) * .4)
-      else { const top = -H + 2 + Math.round(3.4 * grain(x >> 1, 3)), low = -3 - Math.round(2.6 * grain(x >> 1, 8)); if (y < top || y > low) { at(x, y, M.dark, 0); continue } const h = high(x, y), edgeUp = high(x, y - 1) !== h; if (h === -3) at(x, y, M.dark, 0); else at(x, y, M.wood, -.6 + h * .9 + (x & 1 ? .7 : -.7) + (edgeUp ? 1 : 0) - (a > -1 ? 1.4 : 0)) } }
-    for (const y of [-H, -7]) for (const d of [-1, 1]) for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (i + (y < -9 ? j : 6 - j) < 8) at(d > 0 ? half + i : -half - 1 - i, y + j, M.gold, i === 4 ? .8 : -1)
-  })
+  const ends = x => { const g = x >> 1; return [-H + 3 + Math.floor(2.4 * grain(g, 3)) - (g === -2 ? 6 : 0) + (g === 3 ? 4 : 0), -4 - Math.floor(2.2 * grain(g, 8)) - (g === 1 ? 3 : 0)] }          // one hangs out, one is torn
+  for (let y = -H; y < 0; y++) for (let x = -half; x < half; x++) at(x, y, M.dark, -1)
+  s.group(() => { for (const d of [-1, 1]) for (let y = -H; y < 0; y++) for (let i = 0; i < 3; i++) { if (i === 2 && (y === -H || y === -1)) continue; const g = y < -H + 5 || y > -6; at(d > 0 ? half + i : -half - 1 - i, y, g ? M.gold : M.tome, (i === 2 ? .8 : i === 1 ? .2 : -1.6) - (g ? .8 : grain(y >> 1, i + d) > .85 ? 1 : 0), d * (i - .6) * .5) } })
+  for (let x = -half; x < half; x++) { const [a, b] = ends(x); for (let y = a; y <= b; y++) { const h = high(x, y), over = high(x, y - 1) !== h; if (h === -3) at(x, y, M.dark, 0); else at(x, y, M.stick, -2.3 + h * .6 + (x & 1 ? .5 : -.5) + (over ? .6 : 0) - (x < 2 - half || x > half - 3 ? 1.2 : 0)) } }
+  if (lies) for (let j = -2; j < 13; j++) for (const i of [0, 1]) if (!(j > 11 && i)) s.put(28 + i + Math.round(1.1 * Math.sin(j * .4)) + s.ox, s.oy - 8 + j, M.coat, 0, 0, i ? -.4 : 1)          // the ribbon
   const on = i => hot > .1 && i < k
-  for (let y = -H + 4; y < -3; y++) for (let x = -half; x < half; x++) if (crack(x, y)) { const i = (-y - 8) / 10, fire = hot > .1 && i < k - .4; at(x, y, fire ? M.ember : grain(x, y) > .8 ? M.eye : M.dark, fire ? -1.6 + hot + (flick && grain(x + flick, y) > .5 ? -1 : 0) : -2) }
+  for (let y = -H + 4; y < -3; y++) for (let x = -half; x < half; x++) if (crack(x, y) && y > ends(x)[0] && y < ends(x)[1]) { const i = (-y - 8) / 10, fire = hot > .1 && i < k - .4; at(x, y, fire ? M.ember : grain(x, y) > .8 ? M.eye : M.dark, fire ? -1.6 + hot + (flick && grain(x + flick, y) > .5 ? -1 : 0) : -2) }
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
 }

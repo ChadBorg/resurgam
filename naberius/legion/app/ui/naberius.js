@@ -153,60 +153,69 @@ function sleeve(s, from, elbow, wrist, d, what) {
 }
 
 // Fingers: a list of lines out of the palm, each ending in a talon.
-// The hand under the book. Wrist, the back of the hand getting wider up to four knuckles in a slanted row, and out of it: the thumb alone, short and thick,
-// up the one side; four fingers up the other one, two bends each, no two as long as each other. The claw is what a finger ends in, never a thing of its own.
-// Drawn as one sees it and then turned over, because this arm is drawn turned over too. Everything is measured from the wrist.
-// One finger: p runs from the knuckle over two bends to the point of the claw. It is laid over what is there with a dark seam, so that two fingers side by side stay two
-function digit(s, p, w, claw = 2.6) {
-  const t = new Sheet(s.w, s.h, s.ox, s.oy), bone = p.slice(0, -1), n = bone.length, side = i => { const a = bone[Math.max(0, i - 1)], b = bone[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] }
-  t.line(bone, bone.map((_, i) => w * (1 - .08 * i)), M.pelt, {lift: 0}); t.line(bone.map(([x, y], i) => [x - side(i)[0] * w * .36, y - side(i)[1] * w * .36]), 1, M.pelt, {lift: -1.4})      // the side away from the light
-  for (let i = 1; i < n; i++) { const a = bone[i - 1], b = bone[i], o = side(i), q = k => [a[0] + (b[0] - a[0]) * k + o[0] * w * .2, a[1] + (b[1] - a[1]) * k + o[1] * w * .2]; t.line([q(i > 1 ? .24 : .1), q(.76)], 1.6, M.pelt, {lift: 2}) }          // a plane of light on each piece
-  for (const [i, [x, y]] of bone.entries()) if (i && i < n - 1) { const o = side(i); t.line([[x + o[0] * w * .4, y + o[1] * w * .4], [x - o[0] * w * .1, y - o[1] * w * .1]], 1, M.rim, {lift: -2.6}) }          // and a fold where it bends
-  const [a, b] = p.slice(-2), mid = [a[0] + (b[0] - a[0]) * .5 + side(n - 1)[0] * .5, a[1] + (b[1] - a[1]) * .5 + side(n - 1)[1] * .5]; t.line([a, mid, b], [claw, claw * .72, .6], M.claw, {lift: .6}); t.dot(a[0] - side(n - 1)[0], a[1] - side(n - 1)[1], M.claw, -1.6)
-  const at = (x, y) => t.has(x, y), root = p[0].map((v, k) => v + [s.ox, s.oy][k])
-  for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < s.w - 1; x++) { const k = y * s.w + x; if (at(x, y)) { const i = k * 4; s.data.set(t.data.subarray(i, i + 4), i); s.mask[k] = 1 } else if (s.mask[k] && Math.hypot(x - root[0], y - root[1]) > w * .9 && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) s.put(x, y, M.dark, 0, 0, 0) }
+// His hands. Each one is built the same way: a wrist narrower than the hand, one palm, four knuckles in a row, a thumb that goes its own way and four fingers with two bends,
+// none as long as the next. A finger is five points thick, the little one four, and the claw is what it ends in. Everything is measured from the end of the cuff, right and down.
+// over: this arm is drawn turned over, so the hand has to be as well.
+function hand(s, X, Y, over) {
+  const T = p => p.map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X - x - 1 : X + x) + s.ox, Y + y + s.oy, m, 0, 0, l)
+  return {plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (x, y) => { for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
+    // way: knuckle, bends, the last one is where the claw begins, then its tip. Set row by row (or across: column by column), so that it keeps its thickness
+    finger(way, w, {across = false, claw = true} = {}) {
+      const A = across ? 0 : 1, C = 1 - A, n = way.length, a0 = way[0][A], a1 = way[claw ? n - 2 : n - 1][A], d = Math.sign(a1 - a0) || -1, dot = (a, c, m, l) => (across ? put(a, c, m, l) : put(c, a, m, l)), bends = way.slice(1, claw ? n - 2 : n - 1).map(p => Math.round(p[A]))
+      const mid = a => { let i = 0; while (i < n - 2 && (a - way[i + 1][A]) * d > 0) i++; const p = way[i], q = way[i + 1], k = (a - p[A]) / (q[A] - p[A] || 1); return p[C] + (q[C] - p[C]) * k }, len = Math.abs(a1 - a0)
+      for (let e = 0; e <= len; e++) { const a = Math.round(a0 + d * e), left = len - e, thin = w > 5 && left < 5 ? 1 : 0, l = Math.round(mid(a) - w / 2) + (w > 5 && left < 2 ? 1 : 0), cut = claw ? 0 : left < 1 ? 1 : 0; for (let i = cut; i < w - thin - cut; i++) dot(a, l + i, M.pelt, i === 0 && e > 1 && !bends.includes(a) ? 2 : i === w - 1 ? -1.4 : 0) }
+      if (!claw) return; const tip = way[n - 1], root = mid(a1), long = Math.abs(tip[A] - a1); for (let j = 1; j <= long; j++) { const c = [3, 3, 2, 2, 1, 1][Math.min(5, Math.floor((j - 1) * 6 / long))], l = Math.round(root + (tip[C] - root) * (j / long) ** 1.5 - c / 2); for (let i = 0; i < c; i++) dot(Math.round(a1 + d * j), l + i, M.claw, i === c - 1 && c > 1 ? -1 : j === 1 ? -.6 : 1) }
+    }}
 }
-function carries(s, shut, wrist) {
-  const [WX, WY] = [Math.round(wrist[0]) + 3, Math.round(wrist[1]) + 1], T = p => p.map(([x, y]) => [WX - x, WY + y]), P = (p, o) => s.poly(T(p), M.pelt, {flat: true, ...o}), put = (x, y, m, l) => s.put(WX - x - 1 + s.ox, WY + y + s.oy, m, 0, 0, l)
-  // Fingers are set row by row, so that each keeps its width: the side towards the glow light, the other one dark. way: knuckle, bend, bend with the root of the claw, tip
-  const row = (way, w, claw) => { const at = y => { let i = 0; while (i < way.length - 2 && y < way[i + 1][1]) i++; const [a, b] = [way[i], way[i + 1]], k = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * k }, [, y1] = way[way.length - 2], tip = way[way.length - 1]
-    for (let y = way[0][1]; y >= y1; y--) { const c = w > 5 && y < y1 + 5 ? 1 : 0, l = Math.round(at(y) - w / 2) + (w > 5 && y < y1 + 2 ? 1 : 0); for (let i = 0; i < w - c; i++) put(l + i, y, M.pelt, i === 0 && y < way[0][1] - 1 && y !== way[1][1] ? 2 : i === w - 1 ? -1.4 : 0) }
-    const root = at(y1), n = y1 - tip[1]; for (let j = 1; j <= n; j++) { const c = [3, 3, 2, 2, 1, 1][Math.min(5, Math.floor((j - 1) * 6 / n))] + (claw && j < n / 2 ? 1 : 0), l = Math.round(root + (tip[0] - root) * (j / n) ** 1.5 - c / 2); for (let i = 0; i < c; i++) put(l + i, y1 - j, M.claw, i === c - 1 && c > 1 ? -1 : j === 1 ? -.6 : 1) } }
-  const F = [[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[31.8, 4], [35.4, -4], [38.8, -10], [36.8, -16]], [[36.8, 7], [41.4, 0], [44, -7], [42.2, -13]]]
+// Under the book. The heel stands up on one side, the knuckles on the other, and in the hollow between them its back lies two points deep. shut: the same hand, closed round it
+function carries(s, shut, [x, y]) {
+  const h = hand(s, Math.round(x) + 3, Math.round(y) + 1, true), wrist = [[1, -3.4], [4.4, -3.6], [6, -7], [10, -7.4], [12, -5], [15, -4], [18, -4.6]], under = [[34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [5.4, 1.6], [1, 1.6]], dark = [[1, .4], [5.6, .4], [9.6, 3.8], [16.6, 7], [25, 9.4], [33, 9.6]]
   solid(s, 0, () => {
-    // the palm: the heel stands up on the left, the knuckles on the right, and in the hollow between them the back of the book lies two points deep
-    P([[1, -3.4], [4.4, -3.6], [6, -7], [10, -7.4], [12, -5], [15, -4], [18, -4.6], [19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9], [34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [4.4, 3.4], [1, 3.8]])
-    P([[1, 2], [5, 2], [9, 4], [16, 6.8], [25, 9.4], [33, 9.6], [38.4, 6.8], [38, 9], [34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [4.4, 3.4], [1, 3.8]], {lift: -1.4}); P([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], {lift: 2})
-    for (const [i, f] of F.entries()) row(f, i === 3 ? 4 : 5)
-    for (const [[x, y]] of F) for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, y + 1 + (i > 2 ? 1 : 0), M.pelt, 2)
-    row([[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]], 6)
-  }, -1.8, WY - 5 + s.oy)
+    if (shut) {
+      h.plane([...wrist, [22, -4.4], [27, -5], [30.4, -9], [31, -27], [37, -27], [40.4, -23], [42, -14], [42, -5], [39.6, 5], ...under]); h.plane([...dark, [39, 3], [41.4, -4], [39.6, 5], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
+      for (const [K, Y] of [[37, -25], [39, -19], [39, -13], [37, -7]]) h.finger([[K, Y + 1], [K - 3, Y], [32, Y], [26, Y + 1.4]], Y < -8 ? 5 : 4, {across: true}); for (const Y of [-22, -16, -10]) h.seam([[31, Y + .5], [39, Y + .8]]); for (const p of [[38, -25], [40, -19], [40, -13], [38, -7]]) h.knuckle(...p)
+      h.finger([[9, 0], [3.4, -7], [1.6, -12], [3.6, -18]], 6)
+    } else {
+      const F = [[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]]]
+      h.plane([...wrist, [19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9], ...under]); h.plane([...dark, [38.4, 6.8], [38, 9], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
+      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger([[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]], 6)
+    }
+  }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut})
 }
-// The other hand on a leaf: thumb behind the corner, the first claw before it, the other three curled out of the way
-function pinches(s, [X, Y]) {
-  const T = p => p.map(([x, y]) => [X + x, Y + y])
+// The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
+function pinches(s, [x, y]) {
+  const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
-    digit(s, T([[-7, -4], [-12.4, -9.6], [-15.6, -12.4], [-17, -14.6]]), 5, 2.4)
-    s.poly(T([[2.6, -3], [-3.4, 3.4], [-8.4, -1.6], [-12, -8.6], [-11, -15], [-5, -18], [0, -16.6], [3.4, -10.6]]), M.pelt, {flat: true, lift: 0}); s.poly(T([[-3, -1], [-7, -4], [-9.4, -10], [-6, -13], [-2, -8]]), M.pelt, {flat: true, lift: 2}); s.poly(T([[2.6, -3], [-3.4, 3.4], [-5, 1.6], [0, -4], [1, -12], [3.4, -10.6]]), M.pelt, {flat: true, lift: -1.4})
-    for (const [p, w] of [[[[2.4, -11.4], [4.6, -16.8], [8, -15.8], [7.6, -12]], 3.6], [[[-.6, -15.6], [-.6, -22], [3.8, -22.4], [4.8, -18]], 4], [[[-5, -17], [-6.4, -24], [-1.8, -25.6], [-.4, -21.4]], 4.2], [[[-10, -14.4], [-14.4, -22], [-19.6, -23], [-20.6, -16.4]], 4.4]]) digit(s, T(p), w, 2.4)
-    for (const [x, y] of [[-10, -14.4], [-5.2, -16.8], [-.6, -15.4]]) s.poly(T([[x - 1.8, y + .4], [x + .2, y - 1.8], [x + 2, y - .2], [x, y + 1.8]]), M.pelt, {flat: true, lift: 2})
-  })
+    h.plane([[2.6, -3.4], [-2.6, 2.6], [-7, 0], [-9, -6], [-9.6, -13], [-7, -18.4], [0, -21], [5, -18.6], [7, -12.6], [4, -7]]); h.plane([[2.6, -3.4], [-2.6, 2.6], [-4, 1.4], [1, -5], [4.4, -12.6], [7, -12.6], [4, -7]], -1.4)
+    for (const [f, w] of [[[[4, -13], [5.6, -17], [6, -20]], 4], [[[-.4, -16], [.4, -21], [.4, -24]], 5], [[[-5.8, -16], [-5.6, -22], [-5.8, -25]], 5]]) h.finger(f, w, {claw: false}); h.seam([[-3, -24], [-2.6, -17]]); h.seam([[3, -23], [3, -16]])
+    for (const p of [[-5.4, -23], [.6, -22], [5.6, -18]]) h.knuckle(...p); h.finger([[-7, -14], [-12, -18.6], [-16, -19.6], [-21, -17]], 5, {across: true}); h.finger([[-4, -4], [-10, -8.4], [-15, -9.6], [-21, -11]], 6, {across: true}); h.knuckle(-8, -15)
+  }, {rim: -1, up: true})
 }
-// Flat on the shut book in his lap: fingers together, only the claws go over the edge
-function rests(s, [X, Y]) {
-  const T = p => p.map(([x, y]) => [X - x, Y + y])
+// Flat on the shut book in his lap, the knuckles at the edge of the cover. His claws come down between the signs: he's holding them shut
+function rests(s, [x, y]) {
+  const h = hand(s, Math.round(x), Math.round(y), true)
   solid(s, 0, () => {
-    digit(s, T([[8, -3], [14, -8], [19.6, -9], [24.4, -7.4]]), 4.4, 2.4)
-    s.poly(T([[-3, -3.6], [4, -3.4], [10, -5.4], [17, -4.6], [21, -1], [20, 4], [15, 7.6], [8, 6.4], [3, 4], [-3, 4]]), M.pelt, {flat: true, lift: 0}); s.poly(T([[4, -2.4], [10, -4], [16, -3], [17, 0], [9, 1], [4, .6]]), M.pelt, {flat: true, lift: 2}); s.poly(T([[-3, 2.4], [4, 2.6], [12, 5.6], [15, 7.6], [8, 6.4], [3, 4], [-3, 4]]), M.pelt, {flat: true, lift: -1.4})
-    for (const [p, w] of [[[[18.6, -3], [27, -3.6], [32.6, -.4], [35.6, 5.4]], 4.2], [[[19.4, -.4], [27.4, 1], [31.6, 5], [33, 11.4]], 4.4], [[[17.6, 2.8], [24.4, 5], [27.4, 8.8], [28.2, 14.8]], 4.2], [[[14.4, 5.4], [19.8, 8], [22, 11], [22.4, 16.4]], 3.8]]) digit(s, T(p), w, 2.4)
-    for (const [x, y] of [[18.6, -3], [19.6, -.2], [17.8, 2.8], [14.6, 5.4]]) s.poly(T([[x - 1.8, y + .4], [x + .2, y - 1.8], [x + 2, y - .2], [x, y + 1.8]]), M.pelt, {flat: true, lift: 2})
+    h.finger([[23, 1], [29, 3], [33, 5], [38, 9]], 5, {across: true})
+    h.plane([[0, -4], [6, -5.4], [15, -5.4], [22, -2], [26.6, 3], [27.6, 9], [22, 11], [12, 11.6], [2, 11.4], [-6.4, 9.6], [-6, 5], [-3, 3], [0, 2.6]]); h.plane([[4, -3], [13, -3.6], [19, -1], [17, 2.4], [8, 2]], 2)
+    const F = [[[-3, 8], [-4.6, 12], [-5, 15], [-4.4, 21]], [[5, 9], [4.8, 13], [5, 17], [5.4, 23]], [[14, 9], [15, 13], [15, 17], [15, 23]], [[22.6, 8], [24.8, 12], [25, 16], [24.4, 22]]]
+    F.forEach((f, i) => h.finger(f, i ? 5 : 4)); for (const [[u, v]] of F) h.knuckle(u, v - 1); for (const p of [[[1, 11.4], [1, 5]], [[9.6, 11.4], [9, 5]], [[18.4, 11], [17, 5]]]) h.seam(p)
   })
 }
-// A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles
-function solid(s, right, draw, rim = -1.8, floor = 1e9) {
-  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); draw(); s.mask = null
-  for (let y = 2; y < s.h - 2; y++) for (let x = 2; x < s.w - 2; x++) { const k = y * s.w + x; if (mine[k] || y <= floor && !(mine[k - 1] || mine[k + 1] || mine[k - s.w] || mine[k + s.w])) continue
-    let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } if (l && r) { if (mine[k + (right ? -1 : 1)]) s.put(x, y, M.pelt, 0, 0, -5); else if (mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!(mine[k - 1] || mine[k + 1] || mine[k - s.w] || mine[k + s.w])) continue; else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - s.w] ? 1 : 0) - (mine[k + s.w] ? 1 : 0), rim); if (was) was[k] = 1 }
+// Under the fire: the same bowl, turned up. k: 0 closed round a letter, 1 open and waiting for it
+function cups(s, [x, y], k) {
+  const h = hand(s, Math.round(x), Math.round(y), false), o = ([a, b], i) => [a + (a - 6) * .1 * i * k, b + .5 * i * k], F = [[[0, -6], [-.6, -13], [0, -19], [1.6, -25]], [[6, -5], [6.8, -13], [7.8, -20], [8, -26.6]], [[12, -6], [14.2, -13], [15.4, -19.6], [14, -26]], [[17.6, -8], [21, -14], [22.4, -19], [20, -25]]]
+  solid(s, 1, () => {
+    h.finger([[-4, -5], [-9.4, -12], [-10.6, -17], [-7.6, -24]].map(o), 6)
+    h.plane([[-4, 1], [-4.6, -3], [-9, -8], [-7, -11], [-3, -8], [2, -7], [9, -7], [15, -9.6], [19.6, -12], [22, -9.6], [20, -5], [14, 0], [6, 2.4]]); h.plane([[-1, 1.4], [6, .4], [13, -2], [19, -6.6], [21.4, -10], [22, -9.6], [20, -5], [14, 0], [6, 2.4]], -1.4)
+    F.forEach((f, i) => h.finger(f.map(o), i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1)
+  }, {floor: Math.round(y) - 12 + s.oy})
+}
+// A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
+function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false} = {}) {
+  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
+  for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
+    let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
+    if (over || l && r) { if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && [1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) s.put(x, y, M.dark, 0, 0, 0); else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
 }
@@ -233,10 +242,6 @@ export function arm({from = [27, -76], elbow, wrist, what = "hold", tap = -1} = 
   if (what === "pinch") pinches(s, wrist)
   if (what === "rests") rests(s, wrist)
   if (what === "perch") s.group(() => { s.poly(F([3, -5], [8, -6], [12.6, -4], [13, 3], [9, 5.6], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([9, 4.4], [12, 9], [13, 13], [11.6, 17.6]), F([12, 2.4], [18.4, 4.4], [22.4, 8], [23, 12.6]), F([12.6, -1], [20, -1], [25, 1.6], [27.4, 6]), F([11.6, -4.4], [18, -6.8], [23.6, -6.2], [27.6, -2.6])], 3.4) })
-  if (what === "grip" || what === "take") {                   // the hand opens upwards: palm and thumb here, the fingers in front come later
-    const u = wrist, k = what === "take" ? 1 : 0; s.group(() => { s.poly([[-6, 1], [6, 1], [9.4, -5], [8.6, -10], [2, -11.6], [-6.6, -10.4], [-8.6, -4.4]].map(([x, y]) => [u[0] + x, u[1] + y - 2]), M.pelt, {puff: 5, bump: fur(.8)}); fingers(s, [[[-7, -8], [-11.4 - 2 * k, -14], [-11 - 3 * k, -19], [-8.4 - 4 * k, -23]], [[7, -8], [12.6 + 2 * k, -14], [12.6 + 3 * k, -19], [10 + 4 * k, -23]]].map(p => p.map(([x, y]) => [u[0] + x, u[1] + y]))) })
-    front.group(() => fingers(front, [-6.4, -1.8, 3, 7.4].map((x, i) => { const lean = (x - .6) * (.18 + .2 * k), y = [1, -1.4, -1.4, 1][i] + 3 * k; return [[x, -4], [x + lean, y - 10], [x + lean * 1.5, y - 14], [x + lean * 1.1 - .4, y - 18.6]].map(([a, b]) => [u[0] + a, u[1] + b]) }), 4))
-    s.front = front
-  }
+  if (what === "grip" || what === "take") { cups(front, wrist, what === "take" ? 1 : 0); s.front = front }
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
