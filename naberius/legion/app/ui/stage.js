@@ -18,7 +18,7 @@ export function opens({w, h, ox, oy, more, rows, list, dots}) {
 }
 export class Stage {
   constructor(canvas, w, h) {
-    this.canvas = canvas; this.kept = new Map(); this.bytes = 0; canvas.width = w; canvas.height = h; this.w = w; this.h = h
+    this.canvas = canvas; this.kept = new Map(); this.soon = new Set(); this.bytes = 0; canvas.width = w; canvas.height = h; this.w = w; this.h = h
     const g = this.g = canvas.getContext("webgl2", {antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true, powerPreference: "low-power"}); if (!g) throw new Error("no webgl2")
     const prog = (v, f, names) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x) } names.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const a = g.getActiveUniform(p, i), n = a.name.replace("[0]", ""); u[n] = g.getUniformLocation(p, a.name) } return {p, u} }
     this.sprites = prog(L.spriteV, L.spriteF, ["a", "b"]); this.light = prog(L.lightV, L.lightF, ["a"])
@@ -33,19 +33,21 @@ export class Stage {
   // The sheet of parts: big ones in rows from the top, small ones (flames, sparks, fingers) in low rows from the bottom, so that they don't take the room of a wing
   empties() { this.parts = new Map(); this.shelf = {x: 0, y: 0, h: 0}; this.low = {x: 0, y: this.atlasSize - LOW} }
   // Whatever was drawn stays in memory too, up to KEEP bytes. So a full sheet of parts is only laid out anew, and how he looks on his way can be drawn before he gets up.
-  // When there's too much of it, what wasn't needed for the longest time goes first: whoever will need something soon says so by asking for it, though it's there already.
+  // When there's too much of it, what wasn't used for the longest time goes first, but nothing that somebody will need soon (needs), as long as there's anything else.
   // once: it never comes again just like this, so it isn't kept
   drawn(key, make, once) {
-    const was = this.needs(key); if (was) return opens(was)
-    const s = make().trimmed(); if (once) return s; const p = packs(s); this.kept.set(key, p); this.bytes += p.bytes; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.bytes } return s
+    const was = this.used(key); if (was) return opens(was)
+    const s = make().trimmed(); if (once) return s; const p = packs(s); this.kept.set(key, p); this.bytes += p.bytes; let n = this.kept.size; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); if (n-- > 0 && this.soon.has(k)) this.kept.set(k, o); else this.bytes -= o.bytes } return s
   }
-  // Will be needed soon, so it isn't among the first to go. Gives whether it's there
-  needs(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
+  used(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
+  // Will be needed soon, so it's among the last to go. Gives whether it's there. over: what it was needed for is over
+  needs(key) { this.soon.add(key); return !!this.used(key) }
+  over() { this.soon.clear() }
   // The memory is wanted for something else. What's on the sheet stays there
   lets() { this.kept.clear(); this.bytes = 0 }
   // A part on the sheet, laid there once. make gives how it's drawn
   part(key, make, once) {
-    const was = this.parts.get(key); if (was) { this.needs(key); return was }
+    const was = this.parts.get(key); if (was) { this.used(key); return was }
     const s = this.drawn(key, make, once), {w, h} = s, small = h <= LOW, a = small ? this.low : this.shelf, all = this.atlasSize; if (a.x + w > all) { a.x = 0; if (small) a.y -= LOW; else { a.y += a.h; a.h = 0 } }
     if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; return this.part(key, () => ({trimmed: () => s}), once) }
     const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, s.data)

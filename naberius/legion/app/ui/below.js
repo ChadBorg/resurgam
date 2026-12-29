@@ -73,7 +73,7 @@ export class Cave {
     if (now > this.until && !round && this.free()) this.roams()
   }
   *rounds() { const l = this.life, plan = l.plan ??= Math.floor(l.rand() * 1e9); try { yield* makes(this.stage, l) } finally { this.drawn = plan } }
-  roams() { const me = this; this.walked = true; this.own(function* (l, o) { try { yield* about(l, o) } finally { me.says() } }) }
+  roams() { const me = this; this.walked = true; this.own(function* (l, o) { try { yield* about(l, o) } finally { me.says(); me.stage?.over(); if (me.whims) me.whims.made = null } }) }
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
   // What was painted for later is let go. pause: and so many milliseconds nothing is painted for later either, because the device needs its memory for something else. So he stays in his chair and reads
