@@ -1712,11 +1712,11 @@ class Look:
 
     def stream(self, at, first=0, last=None, stamp="", facts=None, halt=None):
         """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp. halt: an event that ends it, also while a piece is slow to come."""
-        size, ahead, whole, ended = 1 << 18, collections.deque(), None, []
-        off = lambda: bool(ended or halt and halt.is_set())
-        def one(first, size, sure=True):
+        size, ahead, whole, turn = 1 << 18, collections.deque(), None, [0]
+        off = lambda of=0: turn[0] != of or bool(halt and halt.is_set())        # nobody wants that piece any more
+        def one(first, size, of=None):
             for left in (1, 0):
-                if sure and not self.pace.wait(size, off):
+                if of is not None and not self.pace.wait(size, lambda: off(of)):
                     return None
                 begun = time.monotonic()
                 try:
@@ -1726,7 +1726,7 @@ class Look:
                         raise
                     time.sleep(.3)
             return None
-        data, f, took = one(first, size if last is None else min(size, last - first + 1), sure=False)
+        data, f, took = one(first, size if last is None else min(size, last - first + 1))
         self.pace.wait(len(data), off)          # how long a file is shows only now, and many are tiny
         stamp, whole = f["stamp"], f["size"]
         if facts is not None:
@@ -1743,7 +1743,7 @@ class Look:
                 few = len(self.streams) < 3              # many at once: each of them with less in its hands
                 size = min(BIG if few else BIG // 4, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
                 while next_ < end and len(ahead) < (self.AHEAD if few else 1):
-                    ahead.append((size, pool.submit(one, next_, min(size, end - next_))))
+                    ahead.append((size, pool.submit(one, next_, min(size, end - next_), turn[0])))
                     next_ += min(size, end - next_)
                 asked, first_ = ahead[0]
                 while halt and not halt.is_set() and not first_.done():
@@ -1755,12 +1755,12 @@ class Look:
                 except Away:
                     if asked <= 1 << 18:
                         raise
-                    ahead.clear(); next_, size, took = at_, 1 << 18, 1      # again from here, in small ones
+                    turn[0] += 1; ahead.clear(); next_, size, took = at_, 1 << 18, 1      # again from here, in small ones
                     continue
                 ahead.popleft(); at_ += len(data)
                 yield data
         finally:                                # who doesn't want any more doesn't wait for what is under way
-            ended.append(1); self.streams.discard(me)
+            turn[0] += 1; self.streams.discard(me)
             pool.shutdown(wait=False, cancel_futures=True)
 
     def save(self, at, path, tell=None, over=True, when=None):
