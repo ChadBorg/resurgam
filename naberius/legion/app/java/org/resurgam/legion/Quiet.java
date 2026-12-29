@@ -7,10 +7,10 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Android wakes this a few minutes after the app was left: if nobody has come back, a new version that waits goes in. */
+/** Android wakes this a minute after the app was left: if nobody has come back, a new version that waits goes in. */
 public final class Quiet extends JobService {
     private static final int NUMBER = 1;
-    private static final long WAIT = 5 * 60 * 1000;
+    private static final long WAIT = 60 * 1000;
 
     static void ask(Context c) {
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(NUMBER, new ComponentName(c, Quiet.class)).setMinimumLatency(WAIT).setBackoffCriteria(WAIT, JobInfo.BACKOFF_POLICY_LINEAR).build());

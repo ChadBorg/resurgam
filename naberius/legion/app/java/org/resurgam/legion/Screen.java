@@ -17,6 +17,12 @@ abstract class Screen extends Activity {
 
     abstract Stage.Side side();
 
+    /** adb shell dumpsys activity org.resurgam.legion: how it stands, in numbers. */
+    @Override public void dump(String before, java.io.FileDescriptor to, java.io.PrintWriter out, String[] args) {
+        super.dump(before, to, out, args);
+        if (droid != null) out.println(before + droid.shell.dump());
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         droid = ((App) getApplication()).droid();

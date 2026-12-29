@@ -4,7 +4,7 @@ import contextlib, json, os, re, subprocess, sys, threading, time, types
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from legion_rig import *
 
-L.playing, L.at_home = (lambda: False), (lambda: True)
+L.playing, L.at_home = (lambda *_: False), (lambda: True)
 NEW = {"clock", "tears", "he", "in"}
 
 
@@ -67,7 +67,7 @@ def gone():
     app = w.app(); app.ask("POST", "/he", {"at": "thor"}); r = wait(app); keep_ = held(app, r, "&live=1&sight=0"); want("away again", until(lambda: one(w)["at"] == "thor", 15)); w.sleep("go"); want("the Go's own service ends: he's here", one(w)["at"], "")
     # The Go has him, and then a game begins, or Game Mode
     for name, what in (("a game runs", "playing"), ("Game Mode, only the emblem is there", "at_home")):
-        w.wake("go"); go_ = w.heads["go"]; go_.ask("POST", "/he", {"at": "go"}); time.sleep(.3); want("the Go has him", w.box.one.place, ("go", False)); old = getattr(L, what); setattr(L, what, lambda: what == "playing")
+        w.wake("go"); go_ = w.heads["go"]; go_.ask("POST", "/he", {"at": "go"}); time.sleep(.3); want("the Go has him", w.box.one.place, ("go", False)); old = getattr(L, what); setattr(L, what, lambda *_: what == "playing")
         w.box.one.went("box", "go"); want(f"{name}: he's let go", until(lambda: w.box.one.place is None)); setattr(L, what, old); w.sleep("go"); w.box.one.torn.clear()
     L.One.GONE = 30; w.close()
 
@@ -93,7 +93,7 @@ def tears():
     w.box.one.torn.clear(); w.box.one.tears.clear(); L.do_send(w.heads["go"], w.home("go", "Secret name.txt"), "thor"); want("sent from the Go to the Thor", until(lambda: [(t["from"], t["to"]) for t in w.box.one.tears], 15), [("go", "thor")])
     w.box.one.torn.clear(); w.box.one.tears.clear(); L.do_send(w.heads["go"], w.home("go", "Secret name.txt"), "my pc"); want("sent to the PC", until(lambda: [(t["from"], t["to"]) for t in w.box.one.tears], 15), [("go", "box")])
     # Never while a game runs
-    time.sleep(.6); L.playing = lambda: True; before = [t["id"] for t in one(w).get("tears", [])]; w.box.one.torn.clear(); w.box.one.went("thor", "go"); time.sleep(.6); want("a game runs on the Go: it hears of none", [t["id"] for t in one(w).get("tears", []) if t["id"] not in before], []); want("though there was one", w.box.one.tears[-1]["to"], "go"); L.playing = lambda: False
+    time.sleep(.6); L.playing = lambda *_: True; before = [t["id"] for t in one(w).get("tears", [])]; w.box.one.torn.clear(); w.box.one.went("thor", "go"); time.sleep(.6); want("a game runs on the Go: it hears of none", [t["id"] for t in one(w).get("tears", []) if t["id"] not in before], []); want("though there was one", w.box.one.tears[-1]["to"], "go"); L.playing = lambda: False
     w.box.one.torn.clear(); w.box.one.went("thor", "go"); want("afterwards it does", until(lambda: any(t["to"] == "go" for t in one(w).get("tears", []))))
     L.One.went = old; logs = b"".join(get(os.path.join(r_, n)) or b"" for r_, _, names in os.walk(w.at) for n in names if n == "log.txt"); want("nothing of it in the log", [x for x in (b"tear", b'"he"', b"/he") if x in logs], []); w.close()
 

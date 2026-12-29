@@ -14,7 +14,7 @@ import android.os.PowerManager;
 
 import org.json.JSONObject;
 
-/** What the device feels of the world around it, for the cave: how bright the room is, how warm it is itself, how full, and whether it hangs on the charger. Android tells it when it changes, and only while somebody looks. */
+/** What the device feels of the world around it, for the cave: how bright the room is, how warm it is itself, how full, whether it hangs on the charger, and whether the owner has it save the battery. Android tells it when it changes, and only while somebody looks. */
 final class Room extends BroadcastReceiver implements SensorEventListener, PowerManager.OnThermalStatusChangedListener {
     interface Hears {
         void sense(JSONObject what);
@@ -26,7 +26,7 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
     private boolean on;
     private float lux = -1;
     private int heat, percent = -1;
-    private boolean plugged;
+    private boolean plugged, saver;
     private String told = "";
 
     Room(Context app, Handler main, Hears hears) {
@@ -46,7 +46,10 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
             lux = -1;
             Sensor light = m.getDefaultSensor(Sensor.TYPE_LIGHT);
             if (light != null) m.registerListener(this, light, 500000, main);
-            app.registerReceiver(this, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, main);
+            saver = p.isPowerSaveMode();
+            IntentFilter power = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            power.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            app.registerReceiver(this, power, null, main);
             try {
                 p.addThermalStatusListener(this);
             } catch (RuntimeException e) {          // a device that doesn't tell how warm it is
@@ -65,7 +68,7 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
 
     private void tell() {
         if (!on) return;
-        JSONObject now = Text.object("lux", lux < 0 ? null : (Object) Math.round(lux), "heat", heat, "battery", percent < 0 ? null : (Object) percent, "plugged", plugged);
+        JSONObject now = Text.object("lux", lux < 0 ? null : (Object) Math.round(lux), "heat", heat, "battery", percent < 0 ? null : (Object) percent, "plugged", plugged, "saver", saver);
         if (now.toString().equals(told)) return;
         told = now.toString();
         hears.sense(now);
@@ -87,6 +90,11 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
     }
 
     @Override public void onReceive(Context c, Intent i) {
+        if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(i.getAction())) {
+            saver = app.getSystemService(PowerManager.class).isPowerSaveMode();
+            tell();
+            return;
+        }
         if (!Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) return;
         int all = i.getIntExtra(BatteryManager.EXTRA_SCALE, 0), have = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         percent = all > 0 && have >= 0 ? have * 100 / all : -1;

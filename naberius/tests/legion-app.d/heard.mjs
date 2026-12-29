@@ -1,6 +1,8 @@
 // The cave's sounds: everything the page calls has a recording, every recording lies there and can be read, and none lies there that nobody plays. heard.mjs FOLDER_OF_UI
 import {readFileSync, readdirSync, existsSync} from "node:fs"
 import {pathToFileURL} from "node:url"
+import {createRequire} from "node:module"
+const small = createRequire(import.meta.url)("./small.js"), left = {}
 const ui = process.argv[2], bad = [], want = (what, ok, more = "") => { if (!ok) bad.push(`${what} ${more}`.trim()) }
 const {HOW, ALWAYS, BURNS, FILES, Ear} = await import(pathToFileURL(ui + "/heard.js"))
 const code = readdirSync(ui).filter(f => f.endsWith(".js")), called = new Map(), dir = ui + "/sound", there = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith(".wav")).map(f => f.slice(0, -4)) : []
@@ -16,6 +18,11 @@ let all = 0; for (const n of there) {
   const b = readFileSync(`${dir}/${n}.wav`), s = new Int16Array(b.buffer.slice(b.byteOffset + 44, b.byteOffset + b.length - b.length % 2)), most = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0); all += b.length
   want("not 16 bit PCM with one channel:", b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 36, 40) === "data" && b.readUInt16LE(20) === 1 && b.readUInt16LE(22) === 1 && b.readUInt16LE(34) === 16, n); want("nothing to hear in it:", most > 1500, n); want("begins or ends with a crack:", ["fire", "room", "burns"].includes(n) || Math.abs(s[0]) < 400 && Math.abs(s[s.length - 1]) < 400, n)
 }
+for (const n of there) left[n] = small.left(small.sides(readFileSync(`${dir}/${n}.wav`).subarray(44), 1), 22050)
+// what a small loudspeaker can give of them at 7 of 10, where the shell adds nothing and takes nothing away
+const db = v => 20 * Math.log10(v), within = (v, [a, z]) => v > a && v < z
+for (const [n, [of, v]] of Object.entries(HOW)) for (const f of of) if (left[f]) { const l = left[f].most + db(v); want("too little or too much of it above 300 Hz:", within(l, small.OWN[n] || small.DEED), `${f} ${l.toFixed(1)} LUFS`) }
+{ const l = 10 * Math.log10(ALWAYS.reduce((s, [n, v]) => s + 10 ** (((left[n]?.all ?? -99) + db(v)) / 10), 0)); want("the cave by itself, above 300 Hz:", within(l, small.CAVE), `${l.toFixed(1)} LUFS`) }
 want("too much for the app:", all < 6e6, `${(all / 1e6).toFixed(1)} MB`)
 for (const l of [...ALWAYS, BURNS]) want("a loop:", FILES.includes(l[0]) && l[1] > 0 && l[1] <= 1, l[0])
 // the ear itself, with a shell that only writes down

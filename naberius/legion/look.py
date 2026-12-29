@@ -4503,15 +4503,17 @@ class App(Work):
                 with open(at, encoding="utf-8", errors="replace") as said:
                     p = subprocess.Popen([sys.executable, "-I", "-X", "utf8", self.program(), "sight", head], stdin=subprocess.DEVNULL, stdout=put, stderr=subprocess.DEVNULL,
                                          **({"creationflags": 0x08000200} if WINDOWS else {"start_new_session": True}))
-                    os.close(put); put, last, open_ = None, "", True
+                    os.close(put); put, last, calm, open_ = None, "", 0, True
                     while open_:
                         open_ = p.poll() is None
                         for words in said.read().splitlines():
                             if words.strip():
-                                last = words.strip(); tell(last, p.returncode not in (None, 0))
+                                last, bad = words.strip(), p.returncode not in (None, 0); tell(last, bad); calm = 0 if bad else time.monotonic()
                         time.sleep(.2 if open_ else 0)
                     if p.returncode and not last:
                         tell("It didn't open. Try it once more.", True)
+                    elif p.returncode and calm and time.monotonic() - calm < 1:      # it had just said why, and was still there while it was read
+                        tell(last, True)
             except OSError:
                 tell("It didn't open. Try it once more.", True)
             finally:

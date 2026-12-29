@@ -15,7 +15,9 @@ export class Play {
   run(g, name = "") { const a = {g, wait: 0, name, over: false}; this.acts.push(a); return a }
   stop(name) { for (const a of this.acts) if (a.name === name) { a.over = true; a.g.return?.() } this.acts = this.acts.filter(a => !a.over) }
   stopIt(a) { a.over = true; a.g.return?.(); this.acts = this.acts.filter(x => x !== a) }
-  step() { this.n++; for (const a of [...this.acts]) { if (a.over || --a.wait > 0) continue; const r = a.g.next(); if (r.done) a.over = true; else a.wait = r.value || 1 } if (this.acts.some(a => a.over)) this.acts = this.acts.filter(a => !a.over) }
+  step() { this.n++; for (const a of [...this.acts]) { if (a.over || --a.wait > 0) continue; const r = this.next(a.g); if (r.done) a.over = true; else a.wait = r.value || 1 } if (this.acts.some(a => a.over)) this.acts = this.acts.filter(a => !a.over) }
+  // onSlip: whoever wants everything else to go on when one movement has a mistake in it
+  next(g) { if (!this.onSlip) return g.next(); try { return g.next() } catch (e) { this.onSlip(e); return {done: true} } }
   // Does something later, beside everything else. Not while something has just hit: then everybody holds his breath
   later(n, f) { const me = this; return this.run((function* () { yield Math.max(1, n); while (me.held) yield 2; f() })()) }
   *until(...list) { while (list.some(a => !a.over)) yield 1 }

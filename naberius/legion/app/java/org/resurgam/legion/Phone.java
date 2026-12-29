@@ -110,7 +110,7 @@ interface Phone {
     /** Puts it in. That ends the app. seen: somebody is looking, so it's to come back. If it doesn't work out, Fresh hears about it. */
     void put(File apk, boolean seen) throws IOException;
 
-    /** In a few minutes Fresh is to be asked whether it's quiet now, also when the app has been put to sleep. */
+    /** In a minute Fresh is to be asked whether it's quiet now, also when the app has been put to sleep. */
     void quiet();
 
     // the folder Download/Legion, and a hidden one for what is only opened

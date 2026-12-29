@@ -1,11 +1,12 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
-import {el, fill} from "./dom.js"
+import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
 import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
 import {colours, fall, nail} from "./fall.js"
 import {Sleeper} from "./hung.js"
+import {row} from "./row.js"
 import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
 export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
 export const headOf = at => at.split(":")[0], join = (at, n) => at + (at.endsWith("/") || at.endsWith(":") ? "" : "/") + n, last = at => at.split("/").pop().replace(/^\+/, "")
@@ -22,7 +23,7 @@ const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos"
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.row = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.ends = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); return {h, s, name, less, b} })
@@ -31,12 +32,15 @@ export class Main {
     this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => this.place()})
     this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper()
     this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
-    new ResizeObserver(() => this.sized()).observe(root)
+    this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
     const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
   }
+  // The cave takes its place: nothing of it goes on
+  // ends: whoever hangs something in here says how it's taken away again
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
@@ -71,7 +75,7 @@ export class Main {
   }
   // Every place in the rail has a course of its own; between the devices and the tools one stays free if there's room
   shelved() { const G = this.geo; if (!G) return; const all = Math.floor((G.H - G.head + ROW) / ROW), gap = this.places.length < all ? 1 : 0; this.places.forEach((p, i) => { p.y = G.head - ROW + (i + (i > 2 ? gap : 0)) * ROW; const t = p.y * this.u + "px"; if (p.b.style.top !== t) p.b.style.top = t }) }
-  badges() { const run = this.open_().length + this.row.length, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
+  badges() { const run = this.open_().length + this.behind, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
@@ -120,7 +124,7 @@ export class Main {
     burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : dy > 5 ? DOWN : dy < -5 ? UP : dx > 6 ? RIGHT : dx < -6 ? LEFT : [0, 1, 0, 2, 3, 1, 2, 0, 3][n % 9], this.colour())
   }
   flicker() {                                                // it burns while somebody's there, then it stands still: no work for a picture nobody looks at
-    this.lit = performance.now(); if (this.beat) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); if (n % 3 === 0 && !this.cold()) this.wall.flick([0, .16, -.14, .08, -.2, .12, -.06][n / 3 % 7]) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
+    this.lit = performance.now(); if (this.beat || this.over) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); if (n % 3 === 0 && !this.cold()) this.wall.flick([0, .16, -.14, .08, -.2, .12, -.06][n / 3 % 7]) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
   }
   // The PC is there again: the flame stands up, and the light runs over the wall from the left to the right
   dawn() { this.dawning = false; this.slept = false; this.risen = performance.now(); this.wall.dawn(this.colour()); setTimeout(() => this.bat.blink(), 440); this.top.classList.remove("dawn"); void this.top.offsetWidth; this.top.classList.add("dawn"); setTimeout(() => this.top.classList.remove("dawn"), 900); const s = this.spot(); if (s && this.said === null && this.zone === "list") { this.pos = [s[0], s[1] + ROW]; this.shown(); setTimeout(() => this.glide(), 340) } let n = 0; const up = () => { if (!this.going) this.lights(); if (n++ < 24) requestAnimationFrame(up) }; up(); this.flicker() }
@@ -157,13 +161,13 @@ export class Main {
     if (b === "l2" || b === "r2") { const d = b === "l2" ? -1 : 1, to = p.jump ? p.jump(L.i, d) : L.i + d * L.seen * L.cols; L.go(to); return this.passing(p.word?.(L.i)) }
     if (b === "r3" && p.files && !this.pick) return this.see(p.head); if (b === "select") return this.search(); if (p.press(b, L.i) !== false) return; if (b === "b") { if (this.pick) return this.unpick(); if (!this.back()) this.leave() }
   }
-  async leave() { const n = this.row.length, c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: n ? `What has begun goes on. ${n} ${n === 1 ? "hasn't" : "haven't"} begun yet and won't go` : "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
+  async leave() { const n = this.behind, c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: n ? `What has begun goes on. ${n} ${n === 1 ? "hasn't" : "haven't"} begun yet and won't go` : "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
   // One slab for what went well and one for what didn't; a new word takes the place of the old one. It never lies on the name of the place: if there's no room beside that,
   // the short form, and if that doesn't fit either, a course lower. While a question is asked it waits
   say(words, bad, wax, short) {
     if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.untold ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
     const e = S[k].e, put = w => fill(e, wax && drop(line(wax)), el("span", {}, w)), way = this.head.firstElementChild, room = this.layers.top ? 1e4 : this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 14 * this.u; this.says.classList.remove("low"); put(words); if (short && e.offsetWidth > room) put(short); this.says.classList.toggle("low", this.says.offsetWidth > room)
-    S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) this.broke = []; else this.landed.clear() }, bad ? 7000 : 3600)
+    S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) { this.broke = []; this.unborn = 0 } else this.landed.clear() }, bad ? 7000 : 3600)
   }
   unheld() { const h = this.untold; if (!h || this.layers.asking) return; this.untold = null; for (const w of Object.values(h)) this.say(...w) }
   // Copies that arrive while one still reads of the last one are counted together: "20 pictures are on your Go."
@@ -249,19 +253,20 @@ export class Main {
   }
   async put(at) { const p = this.pick; this.pick = null; this.copy(p.files, at); this.device(this.trailWas) }
   unpick() { this.pick = null; this.device(this.trailWas) }
-  // The PC takes a hundred at once and 300 waiting at most. So it goes in hundreds, and the next hundred when fewer than a hundred are open
   async copy(files, to) {
     const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row.push(...mine); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
     this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); this.burnt()
   }
   open_() { return [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting") }
-  // first: straight from copy(), which then says itself what didn't work
-  async pour(first) {
-    if (this.pouring || !this.row.length || this.open_().length >= 100) return; const to = this.row[0].to, some = []; for (const x of this.row) { if (x.to !== to || some.length === 100) break; some.push(x) }
-    this.pouring = true; const r = await Shell.copy(some.map(x => x.at), to); this.pouring = false; const again = () => { clearTimeout(this.pourT); this.pourT = setTimeout(() => this.pour(), 2000) }
-    if (r.status === 429 || r.problem === "busy" || r.problem === "many" && r.status !== 200 || r.status === 0 && !first) { again(); return {...r, later: true} } if (r.status !== 200) { if (!first) { const n = this.row.filter(x => x.to === to).length; this.row = this.row.filter(x => x.to !== to); this.burnt(); this.say(`${r.words || "That didn't work."} ${count(n, "copy", "copies")} didn't begin.`, true); this.pour() } return r }
-    this.row = this.row.filter(x => !some.includes(x)); for (const c of r.copies) this.copied(c); this.pour(); return r
-  }
+  // What waits for its turn: row.js
+  get row() { return row.list }
+  set row(l) { row.list = l }
+  get behind() { return row.list.length + (this.below || 0) }           // with those of the lower page
+  pour(first) { return row.pour(first) }
+  stops() { return row.stop(this.open_().map(j => j.id)) }
+  // n that were sent haven't even begun. They come in one breath with those that broke off, or one sentence would wipe out the other
+  refused(words, n) { this.unborn = (this.unborn || 0) + n; this.fails(words) }
+  fails(words) { const n = this.broke.length, u = this.unborn ? `${n ? this.unborn.toLocaleString("en-US") : count(this.unborn, "copy", "copies")} didn't begin.` : ""; this.say(n > 1 || n && u ? `${count(n, "copy", "copies")} broke off${u ? ", " + u : "."} “Copies” says why.` : u ? `${words} ${u}` : words, true) }
   // What was sent leaves the wall: the drops of wax come off, the bat lets go and falls with them, down to him
   falls(n) {
     const t = this.root.getBoundingClientRect(), u = this.u, drops = [...this.root.querySelectorAll("#mid .drop, #side .drop")].map(d => { const r = d.getBoundingClientRect(); return [Math.round((r.left - t.left) / u), Math.round((r.top - t.top) / u)] }).filter(([x, y]) => y > this.geo.head - 4 && y < this.geo.H - this.geo.foot), h = this.headNow
@@ -269,7 +274,7 @@ export class Main {
   }
   copied(j) {
     const was = this.jobs.get(j.id); this.jobs.set(j.id, j); this.stirred(j); if (was?.state === j.state) return
-    if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.say(this.broke.length > 1 ? `${this.broke.length} copies broke off. “Copies” says why.` : j.words || "The copy broke off.", true) }
+    if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.fails(j.words || "The copy broke off.") }
     if (this.row.length) this.pour()
   }
   // However many copies tell something in one moment, the page is drawn once for it

@@ -36,6 +36,8 @@ try:
             w = json.loads(line)
             if "slow" in w:
                 slow[0] = w["slow"]
+            if "behind" in w:
+                g.behind = w["behind"]
             if "kind" in w:
                 g.say(w["kind"], bytes.fromhex(w["hex"]))
         done = len(orders)

@@ -1,5 +1,6 @@
 // The line between a screen that is seen and the one who looks: the same as in tools/legion_sight.py, for eye.cpp and glass.cpp.
 #pragma once
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstdint>
@@ -125,6 +126,31 @@ inline bool welcome(int fd, const std::string &id, const Bytes &key) {
     const std::string a = l.substr(first.size());
     return hexes(a, 32) && say(fd, b + " " + proof(key, "viewer", id, a, b) + "\n", until) && one_line(fd, l, until) && same(l, proof(key, "seen", id, a, b));
 }
+
+// ------------------------------------------------------------------ what it came to
+// What one look came to, for the log: numbers only, the words are made in tools/legion_sight.py. From any thread.
+class Tally {
+public:
+    void asked(int w, int h, int fps, int kbps = 0) { const std::lock_guard l(lock); wish = std::to_string(w) + "x" + std::to_string(h) + ", " + std::to_string(fps) + " a second"; if (kbps) { char s[32]; snprintf(s, sizeof s, ", %.1f Mbit/s", kbps / 1000.); wish += s; } }
+    void shape(const std::string &codec, int w, int h) { const std::lock_guard l(lock); const std::string now = codec + " " + std::to_string(w) + "x" + std::to_string(h); if (got.size() < 90 && (got.size() < now.size() || got.compare(got.size() - now.size(), now.size(), now))) got += (got.empty() ? "" : ", then ") + now; }
+    void came(int64_t when, size_t size) { const std::lock_guard l(lock); const int64_t t = now_us(); if (!count++) first = t; bytes += int64_t(size); way.emplace_back(when, t); if (way.size() > 512) way.pop_front(); }
+    void seen(int64_t when, int64_t limit) {                                    // each one counts once. What was left out before it never comes any more
+        const std::lock_guard l(lock); while (!way.empty() && way.front().first < when) way.pop_front();
+        if (way.empty() || way.front().first != when) return;
+        const int64_t us = now_us() - way.front().second; way.pop_front(); ++shown; sum += us; most = std::max(most, us); late += us > limit * 1000;
+    }
+    void gave(long all, long out) { const std::lock_guard l(lock); from = all; left = out; }
+    void sound(int frames) { const std::lock_guard l(lock); sounds += frames; }
+    void heard(int frames) { const std::lock_guard l(lock); played += frames; }
+    std::string json() {
+        const std::lock_guard l(lock); const int64_t t = now_us(); char s[900];
+        snprintf(s, sizeof s, "{\"tally\": {\"asked\": \"%s\", \"got\": \"%s\", \"s\": %.1f, \"on\": %.3f, \"came\": %ld, \"gave\": %ld, \"left\": %ld, \"seen\": %ld, \"late\": %ld, \"bytes\": %lld, \"first\": %.0f, \"avg\": %.1f, \"most\": %.1f, \"sound\": %.1f, \"heard\": %.1f}}",
+                 wish.c_str(), got.c_str(), double(t - begun) / 1e6, first ? double(t - first) / 1e6 : 0., count, from, left, shown, late, static_cast<long long>(bytes), first ? double(first - begun) / 1e3 : 0., shown ? double(sum) / 1e3 / double(shown) : 0., double(most) / 1e3, double(sounds) / 48000., double(played) / 48000.);
+        return s;
+    }
+private:
+    std::mutex lock; std::string wish, got; std::deque<std::pair<int64_t, int64_t>> way; const int64_t begun = now_us(); int64_t first = 0, bytes = 0, sum = 0, most = 0, sounds = 0, played = 0; long count = 0, from = 0, left = 0, shown = 0, late = 0;
+};
 
 // ------------------------------------------------------------------ records, both ways, without ever waiting for the other end
 class Line {

@@ -1,5 +1,5 @@
 // New versions of this app: what's new, once; the one question Android has; and the line in the settings. The shell does the rest by itself (SHELL.md, "version").
-import {Main} from "./main.js"
+import {Main, store} from "./main.js"
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], EARLY = 8000
 export const called = n => "1.0." + n
 const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${+d[2]} ${MONTHS[d[1] - 1]}` : "" }
@@ -7,14 +7,14 @@ Object.assign(Main.prototype, {
   // Called with every change of how things stand
   async newer() {
     const v = this.st?.version; if (!v || !this.st.linked || this.telling) return
-    const news = v.new?.length && !this.told, once = v.step === "ready" && !v.may && !this.offered && performance.now() - this.began < EARLY; if (!news && !once) return
+    const news = v.new?.length && !this.told, once = v.step === "ready" && (!v.may || v.waits) && !this.offered && performance.now() - this.began < EARLY; if (!news && !once) return
     this.telling = true; while (this.layers.asking || this.torn) await new Promise(r => setTimeout(r, 500))
-    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen") }
+    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen"); if (this.st.can.notify === false && !store("bell")) { store("bell", 1); this.say("Next time it can tell you by itself: allow Legion's notifications in Android's settings.") } }
     else { this.offered = true; await this.renew() }
     this.telling = false; this.newer()
   },
   async renew() {
-    const v = this.st.version, c = await this.layers.choose(`Version ${called(v.there)} is here`, [{name: "Later", less: v.may ? "It goes in by itself when you've left Legion" : ""}, {name: "Now", less: v.may ? "Legion closes. If it doesn't come back by itself, open it again" : ""}], {text: v.may ? "" : "Android asks you once if Legion may renew itself. Switch that on and go back. From then on it does it alone."})
+    const v = this.st.version, c = await this.layers.choose(`Version ${called(v.there)} is here`, [{name: "Later", less: v.may ? "It goes in by itself a minute after you've left Legion with Home" : ""}, {name: "Now", less: v.may ? "Legion closes. If it doesn't come back by itself, open it again" : ""}], {text: v.may ? "" : "Android asks you once if Legion may renew itself. Switch that on and go back. From then on it does it alone."})
     if (c?.name === "Now") { const r = await Shell.update("now"); if (r.words) this.say(r.words, !r.ok) }
   },
   versionRow() {

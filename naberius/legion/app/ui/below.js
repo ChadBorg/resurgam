@@ -6,10 +6,11 @@ import {RATE, clamp} from "./play.js"
 import {Life, GROWN} from "./room-life.js"
 import {born} from "./birth.js"
 import * as E from "./errand.js"
-import {about} from "./about.js"
+import {about, makes} from "./about.js"
 import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
+import {slip, tries} from "./dom.js"
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300, READS = [70, 160]          // seconds without anybody doing anything until he falls asleep, and how long he reads before he gets up
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
 // What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
@@ -24,39 +25,52 @@ export class Cave {
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.stage = null }); c.addEventListener("webglcontextrestored", () => { this.setUp(); this.paint() })
     this.fits = () => { const k = devicePixelRatio || 1, n = Math.max(1, Math.round(Math.min(innerWidth * k / W, innerHeight * k / H))), w = W * n / k, h = H * n / k; Object.assign(c.style, {width: w + "px", height: h + "px", left: Math.round((innerWidth - w) / 2 * k) / k + "px", bottom: "0"}); this.k = n / k }; this.fits(); addEventListener("resize", this.fits)
     this.seen = () => { if (document.hidden) this.rests(); else this.goes() }; document.addEventListener("visibilitychange", this.seen); this.touched = e => this.touch(e); c.addEventListener("pointerdown", this.touched)
-    this.jobs = new Map(); this.last = 0; this.n = 0; this.heat = 0; this.low = false
+    this.jobs = new Map(); this.last = 0; this.n = 0; this.heat = 0; this.low = false; this.ends = []
   }
-  setUp() { this.stage = new Stage(this.c, W, H); build(this.stage) }
+  setUp() { this.stage = new Stage(this.c, W, H); this.drawn = this.ahead = null; build(this.stage) }
   async start(now) {
     let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     const h = Shell.he?.(), gone = !!h && !h.here          // he's on another device just now: the chair is empty. How his staff came to be is told another time
     let fresh = !gone; if (fresh) try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
-    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); this.wire()
+    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); l.onSlip = slip; this.wire()
     if (gone) { this.at = h.at; this.gone = true; A.empty(l, h.at) }
     if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
   wire() {
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = () => this.wakes(); Shell.onHe = h => this.he(h); Shell.onState = () => {}
-    Shell.onSense = s => { this.heat = s.heat || 0; this.low = !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
+    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
+    Shell.onSense = s => { this.heat = s.heat || 0; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     this.hands = new Hands(this.root); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
-  stop() { this.rests(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
+  // ends: whoever hangs something in here says how it's taken away again
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.rests(); this.ear?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
   // ---- the clock of the cave
-  goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
+  goes() { if (this.timer) return; if (this.until) this.until = Math.max(this.until, Shell.clock() + 9000); this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
-    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (this.busy || l.asleep || l.dozes || l.s.away) this.until = 0; else { this.until ||= Shell.clock() + 1000 * l.between(...READS); if (l.quirk) this.until = Math.max(this.until, Shell.clock() + 9000) }          // after something odd he reads on for a moment
-    if (!this.busy && !l.asleep && !l.dozes) { if (Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); else if (this.until && Shell.clock() > this.until && this.heat < 2 && !this.low) this.roams() }
-    const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
+    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); this.reads()
+    const warm = this.heat > 1 || this.low, own = l.up || l.quirk, every = l.asleep ? 8 : !this.busy ? (warm ? 4 : 2) : this.heat > 2 || own && (warm || l.calm) ? 2 : 1; if (this.n % every === 0) this.paint(); else if (this.ahead) this.bites()
   }
+  // May he do something of his own just now? One place says it for everything he does besides reading. Not when somebody wants something, and not when it costs too much
+  // warm: also when it's warm, for what only the warmth brings
+  free(warm) { const l = this.life; return !(!l || !this.stage || this.busy || this.asked || this.gone || this.low || !warm && this.heat > 1 || this.ear.quiet || l.asleep || l.dozes || l.called || l.up || l.quirk || l.s.away) }
+  // He reads, and when it has been long enough he gets up: to the shelf, about the room. until: when that is, by the shell's clock. After something odd he reads on for a moment, and he waits until what he'll look like is painted
+  reads() {
+    const l = this.life, now = Shell.clock(); if (this.busy && !l.quirk || l.asleep || l.dozes || l.s.away) { this.until = 0; return }
+    this.until ||= now + 1000 * l.between(...READS); if (l.quirk) this.until = Math.max(this.until, now + 9000); if (!this.free() || this.ahead) return
+    if (l.plan == null || this.drawn !== l.plan) { this.drawn = l.plan ??= Math.floor(l.rand() * 1e9); this.ahead = makes(this.stage, l) } else if (now > this.until) this.roams()
+  }
+  roams() { this.own(about) }
+  // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
+  own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
+  // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list
+  bites() { if (!this.free()) return; this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
-  // One play after the other. Whatever is asked for meanwhile waits its turn
-  act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) yield* me.plays.shift()(); me.busy = false })(), "show") }
+  // One play after the other. Whatever is asked for meanwhile waits its turn.
+  // If one has a mistake in it, that goes into the log, he sits in his chair as if nothing had been (or it's empty, if he's called away), and the next one comes
+  act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) try { yield* me.plays.shift()() } catch (e) { slip(e); l.sits(); if (me.gone && !me.plays.length) A.empty(l, me.at) } me.busy = false })(), "show") }
   wakes() { this.active = Shell.clock(); if (this.life?.asleep) { const l = this.life; if (l.s.away) l.asleep = false; else this.act(() => E.wakes(l)) } }
-  // He has read enough: up, to the shelf, about the room. Whoever sends something meanwhile has him back in his chair within a second
-  roams() { const l = this.life, me = this; this.act(() => about(l, {called: () => !!me.asked || !!l.called})) }
   sleeps() { const l = this.life; if (l.s.away) l.asleep = true; else this.act(() => E.sleeps(l)) }
   // ---- there's only one of him: he goes when another device calls him, and comes back. What he's doing goes on a little faster until he can go; a letter that burns he leaves to one of them at once
   he(h) { if (!h || !this.life) return; this.at = h.at || this.at; const gone = !h.here; if (gone === !!this.gone) return; this.gone = gone; this.active = Shell.clock(); const early = this.life.n < 120, me = this; const calls = () => { const s = this.life.s; this.life.called = this.gone && !(s.away && s.seat) }; if (early) this.life.later(36, calls); else calls(); this.act(function* () { if (early) yield 36; yield* me.settles() }) }          // just opened: the first news may say he's away, and a moment later he's called here. Between two seals nobody is in the picture either, but then his chair has no book on it
@@ -83,7 +97,7 @@ export class Cave {
   // ---- what the shell tells
   copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants(); if (this.gone && this.lying?.includes(j.id) && this.sum(this.lying) === null && !this.busy) this.act(() => this.broken()) }
   told(w) { if (!w) return; this.active = Shell.clock(); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
-  wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; yield* me.errand(midway) }) }
+  wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; try { yield* me.errand(midway) } catch (e) { me.asked = false; throw e } }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
   sum(ids) { return together(ids.map(id => this.jobs.get(id)).filter(Boolean)) }
@@ -110,7 +124,7 @@ export class Cave {
   }
   // ---- being touched
   touch(e) {
-    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep; this.wakes(); if (slept || this.busy) return
-    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (l.s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else l.poked(x, y)
+    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep, s = l.s, out = l.up && !l.called && !!(!s.away || s.goer || s.shelf); this.wakes(); if (slept || this.busy && !out) return
+    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (out) l.touched?.(x, y) || l.poked(x, y); else if (s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else l.poked(x, y)
   }
 }

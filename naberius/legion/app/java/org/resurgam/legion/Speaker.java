@@ -24,6 +24,7 @@ final class Speaker extends AudioManager.AudioPlaybackCallback {
     private final Phone phone;
     private Sounds sounds;
     private boolean runs;
+    private volatile int told = -1;                     // what was last written down. 1: a whisper
 
     Speaker(AudioManager all, Handler main, Phone phone) {
         this.all = all;
@@ -36,6 +37,7 @@ final class Speaker extends AudioManager.AudioPlaybackCallback {
         if (runs || !what.any()) return;
         runs = true;
         all.registerAudioPlaybackCallback(this, main);
+        told = -1;
         onPlaybackConfigChanged(all.getActivePlaybackConfigurations());
         new Thread(this::run, "legion-sound").start();
     }
@@ -49,6 +51,18 @@ final class Speaker extends AudioManager.AudioPlaybackCallback {
             others |= !ours && a.getUsage() != AudioAttributes.USAGE_ASSISTANCE_SONIFICATION;
         }
         sounds.aside(others);
+        int state = others ? 1 : 0;
+        if (told != state) phone.log("sound: " + (others ? "another app plays, so it's a whisper" : "as loud as it's set"));
+        told = state;
+    }
+
+    /** Android's word that another app has stopped may come while ours begins, and get lost. So it's asked again and again, always on the same thread, and the last answer counts. */
+    private void ask() {
+        main.post(() -> {
+            synchronized (this) {
+                if (runs) onPlaybackConfigChanged(all.getActivePlaybackConfigurations());
+            }
+        });
     }
 
     private synchronized boolean over(boolean broken) {
@@ -91,6 +105,7 @@ final class Speaker extends AudioManager.AudioPlaybackCallback {
             track.play();
             for (int n = 0; ; n++) {
                 double now = System.nanoTime() / 1e6;
+                if (n % 50 == 5) ask();                 // every second
                 if (n < 50 ? n % 5 == 0 : n % 100 == 0) {       // when this piece will be heard. Android knows it exactly after a moment
                     double guess = track.getTimestamp(at) && at.framePosition > 0 ? at.nanoTime / 1e6 + (given - at.framePosition) * 1000.0 / Sounds.RATE
                             : now + (given - (track.getPlaybackHeadPosition() & 0xffffffffL)) * 1000.0 / Sounds.RATE + 40;
