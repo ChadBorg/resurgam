@@ -1,10 +1,10 @@
-// Puts the pieces of the cave together, block by block, and lights them. One block is five dots of the Thor's screen.
-import {MAT as M} from "./paint.js"
+// Puts the pieces of the cave together, point by point, and lights them. One point is two by two dots of the Thor's lower screen.
+import {MAT as M, F, tidy} from "./paint.js"
 import * as L from "./light.js"
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
 export class Stage {
   constructor(canvas, w, h) {
-    this.canvas = canvas; canvas.width = w; canvas.height = h; this.w = w; this.h = h
+    w *= F; h *= F; this.canvas = canvas; canvas.width = w; canvas.height = h; this.w = w; this.h = h
     const g = this.g = canvas.getContext("webgl2", {antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true, powerPreference: "low-power"}); if (!g) throw new Error("no webgl2")
     const prog = (v, f, names) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x) } names.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const a = g.getActiveUniform(p, i), n = a.name.replace("[0]", ""); u[n] = g.getUniformLocation(p, a.name) } return {p, u} }
     this.sprites = prog(L.spriteV, L.spriteF, ["a", "b"]); this.light = prog(L.lightV, L.lightF, ["a"])
@@ -15,11 +15,11 @@ export class Stage {
     this.v = new Float32Array(8 * 6 * 6000); this.n = 0
   }
   texture(w, h, data) { const g = this.g, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, data); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t }
-  layer(name, sheet) { if (this.layers[name]) this.g.deleteTexture(this.layers[name]); this.layers[name] = this.texture(sheet.w, sheet.h, sheet.data); this.wide = sheet.w }
+  layer(name, sheet) { tidy(sheet); if (this.layers[name]) this.g.deleteTexture(this.layers[name]); this.layers[name] = this.texture(sheet.w, sheet.h, sheet.data); this.wide = sheet.w }
   // A drawn part, kept once it was drawn. make gives the sheet; only what is on it is kept.
   part(key, make) {
     const was = this.parts.get(key); if (was) return was
-    const s = make(); let x0 = s.w, x1 = 0, y0 = s.h, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1) }
+    const s = tidy(make()); let x0 = s.w, x1 = 0, y0 = s.h, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1) }
     const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), a = this.shelf; if (a.x + w > this.atlasSize) { a.x = 0; a.y += a.h; a.h = 0 } if (a.y + h > this.atlasSize) { this.parts.clear(); a.x = a.y = a.h = 0 }
     const d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) d.set(s.data.subarray(((y + y0) * s.w + x0) * 4, ((y + y0) * s.w + x0 + w) * 4), y * w * 4)
     const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, d)
@@ -27,8 +27,8 @@ export class Stage {
   }
   start() { this.n = 0 }
   push(x0, y0, x1, y1, u0, v0, u1, v1, b) { if (this.n + 48 > this.v.length) return; const v = this.v; let n = this.n; for (const [x, y, s, t] of [[x0, y0, u0, v0], [x1, y0, u1, v0], [x0, y1, u0, v1], [x1, y0, u1, v0], [x1, y1, u1, v1], [x0, y1, u0, v1]]) { v[n++] = x; v[n++] = y; v[n++] = s; v[n++] = t; v[n++] = b[0]; v[n++] = b[1]; v[n++] = b[2]; v[n++] = b[3] } this.n = n }
-  sprite(p, x, y, {flip = false, down = false, lift = 0} = {}) { x = Math.round(x); y = Math.round(y); const X = flip ? x - (p.w - p.ox) : x - p.ox, Y = down ? y - (p.h - p.oy) : y - p.oy; this.push(X, Y, X + p.w, Y + p.h, flip ? p.u + p.w : p.u, down ? p.v + p.h : p.v, flip ? p.u : p.u + p.w, down ? p.v : p.v + p.h, [-1, flip ? -1 : 1, down ? -1 : 1, lift]) }
-  dot(x, y, mat, lift = 0, w = 1, h = 1, nx = 0, ny = 0) { x = Math.round(x); y = Math.round(y); this.push(x, y, x + w, y + h, 0, 0, 0, 0, [mat, nx, ny, lift]) }
+  sprite(p, x, y, {flip = false, down = false, lift = 0} = {}) { x = Math.round(x * F); y = Math.round(y * F); const X = flip ? x - (p.w - p.ox) : x - p.ox, Y = down ? y - (p.h - p.oy) : y - p.oy; this.push(X, Y, X + p.w, Y + p.h, flip ? p.u + p.w : p.u, down ? p.v + p.h : p.v, flip ? p.u : p.u + p.w, down ? p.v : p.v + p.h, [-1, flip ? -1 : 1, down ? -1 : 1, lift]) }
+  dot(x, y, mat, lift = 0, w = 1, h = 1, nx = 0, ny = 0) { x = Math.round(x * F); y = Math.round(y * F); this.push(x, y, x + Math.round(w * F), y + Math.round(h * F), 0, 0, 0, 0, [mat, nx, ny, lift]) }
   finish(s) {
     const g = this.g, A = this.sprites, B = this.light, u = B.u
     g.bindFramebuffer(g.FRAMEBUFFER, this.fb); g.viewport(0, 0, this.w, this.h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(A.p); g.uniform2f(A.u.size, this.w, this.h); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.atlas); g.uniform1i(A.u.atlas, 0)
