@@ -14,13 +14,13 @@ const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let
 // The head in the middle. look: -1 to 1, jaw: 0 to 1, tip: degrees
 // lid: 0 open, 1 shut. down: 1 reads what lies in front of him
 // read: his eyes are on the page, not on you
-export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K} = {}) {
-  const s = new Sheet(60, 84, 30, 72), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1} = {}) {          // short: how long his ears are, 1 is as always
+  const s = new Sheet(60, 84, 30, 72), E = p => short === 1 ? p : p.map(([x, y]) => [x, y < -40 ? -40 + (y + 40) * short : y]), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
   const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))]), both = [p => p, flip]          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
     for (const f of both) {
-      s.poly(f([[-19, -36], [-21, -62], [-18, -65], [-14, -61], [-11, -55], [-8, -50], [-5, -45], [-3, -40]]), M.fur, {puff: 3})
-      s.poly(f([[-16, -40], [-18, -58], [-14.5, -57], [-11, -50], [-8, -43]]), M.ear, {flat: true, lift: -.4, tone: (x, y) => y > -43 ? -1.4 : Math.abs(x) > 14.4 + (y + 57) * -.14 ? 0 : 1})
+      s.poly(f(E([[-19, -36], [-21, -62], [-18, -65], [-14, -61], [-11, -55], [-8, -50], [-5, -45], [-3, -40]])), M.fur, {puff: 3})
+      s.poly(f(E([[-16, -40], [-18, -58], [-14.5, -57], [-11, -50], [-8, -43]])), M.ear, {flat: true, lift: -.4, tone: (x, y) => y > -43 ? -1.4 : Math.abs(x) > 14.4 + (y + 57) * -.14 ? 0 : 1})
     }
     s.poly([[-18, -39], [-14, -44], [-6, -46], [6, -46], [14, -44], [18, -39], [20, -30], [20.5, -22], [25, -14], [20, -14.5], [22, -6], [16, -8.5], [16, -1.5], [11, -5], [7, 0], [-7, 0], [-11, -5], [-16, -1.5], [-16, -8.5], [-22, -6], [-20, -14.5], [-25, -14], [-20.5, -22], [-20, -30]], M.fur, {flat: true, lift: 0})
     for (const f of both) {                              // few planes: the cheek with its three points, the temple, the side of the forehead

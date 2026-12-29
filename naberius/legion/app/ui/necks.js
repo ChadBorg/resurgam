@@ -7,8 +7,9 @@ const REACH = [33, -82.6]
 export const DIPS = [
   {at: [30, -88], front: [28, -81, 1]}, {at: [36, -88], front: [31, -80, -1]}, {at: [46, -91], tip: -12}, {at: [55, -87], tip: -28}, {at: [55, -84.6], tip: -34},          // round, and to the edge of the page
   {at: [49, -86], tip: -33, leaf: [[57, 18], [15, 6]]}, {at: [43, -85], tip: -33, leaf: [[57, 13], [15, 9], [57, 2]]}, {at: [38, -84], tip: -33, leaf: [[57, 8], [15, 11], [57, 5]]}, {at: REACH, tip: -33, leaf: [[22, 15], [57, 9]]},          // under it
-  {at: [31, -86], tip: -22, leaf: [[10, 12], [28, 12]]}, {at: [34, -91], tip: -8}]          // and up with it
-export const SNIFF = 4, LIES = 8, TOSS = 9
+  {at: [31, -86], tip: -22, leaf: [[10, 12], [28, 12]]}, {at: [34, -91], tip: -8},          // and up with it
+  {at: [32, -87], front: [30, -80, 1], tilt: -4}, {at: [32, -85], front: [31, -78, 0], tilt: -14, over: true}, {at: [31, -83], front: [31, -75, 0], tilt: -26, over: true}, {at: [31, -82], front: [31, -74, 0], tilt: -28, over: true}]          // asleep, and over to the side until he lies on something
+export const SNIFF = 4, LIES = 8, TOSS = 9, LEANS = 11
 // The neck: it stands on the shoulder and goes with the head, the upper part all the way, the lower one not at all. [x, y, how much]. Its hair hangs from the back of the skull over the coat, in points, row over row
 const HAIR = [
   [[22, -99, 1], [36, -97, 1], [41, -94, 1], [44, -90, .9], [50, -87.4, .8], [46, -84, .7], [52, -79, .5], [47, -77.6, .4], [51, -70, .2], [45, -72, .2], [45, -64, 0], [40, -69, 0], [37, -61, 0], [33, -68, 0], [28, -62, 0], [25, -70, 0], [15, -72, 0], [14, -92, .5]],
@@ -26,10 +27,8 @@ export const reached = ({dip = 0, ear = 0, ...o} = {}) => side({...o, tip: DIPS[
 export function bend(dip) { const out = []; for (const [deg, n] of DIPS[dip].leaf) for (let i = 0; i < n; i++) out.push(deg * Math.PI / 180); return out.map((v, i) => (v + (out[i - 1] ?? v) + (out[i + 1] ?? v)) / 3) }
 // He looks at us on the way round: the head of the one in the middle, but smaller, with his own fur and shorter ears
 const HIS = {[M.fur]: M.pelt, [M.mane]: M.muzzle, [M.snout]: M.muzzle}
-export function faces({dip = 0, lid = 0} = {}) {
-  const a = middle({look: DIPS[dip].front[2], lid, down: .4, big: .68}), s = new Sheet(a.w, a.h, a.ox, a.oy), crown = a.oy - 31
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const from = y < crown ? Math.round(crown - (crown - y) / .8) : y; if (from < 0) continue; const i = (from * s.w + x) * 4, k = (y * s.w + x) * 4; s.data.set(a.data.subarray(i, i + 4), k); s.data[k] = HIS[a.data[i]] || a.data[i] }
-  return s
+export function faces({dip = 0, lid = 0, jaw = 0} = {}) {
+  const {front: f, tilt = 0} = DIPS[dip], s = middle({look: f[2], lid, jaw, tip: tilt, down: .4, big: .68, short: .72}); for (let i = 0; i < s.data.length; i += 4) s.data[i] = HIS[s.data[i]] || s.data[i]; return s
 }
 // The lace of his shirt, which one never sees: pulled out from under the fur when it gets too warm for him. k: 1 a corner of it, 2 both ends hang, 3 he has just pulled
 export function lace(k) {
