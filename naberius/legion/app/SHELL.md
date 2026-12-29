@@ -190,6 +190,18 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 
 One finger taps: left. Two fingers tap: right. Two fingers move: the wheel. Hold, then move: pull. That is what the owner knows from their own REDLINE.
 
+## This screen on another device
+The PC and the Go can look at the Thor's upper screen. The shell does all of it: the PC asks, Android asks the owner here (**every time**, that can't be switched off and shouldn't be), a bat's open eye lies at the upper edge over every app as long as it lasts and says who, one touch on it ends it. The page is told, and shows what it likes, nothing has to be:
+
+    Shell.onSeen = s => {...}       // {state: "none" | "asking" | "on", by: "box" | "go", words}. Shell.seen() is now
+    Shell.hide()                    // ends it from the page
+    Shell.set({shown: false})       // for the settings, on at first: "My PC and my Go may look at this screen". Off: nobody is even asked
+    Shell.allow("touch")            // {ok, words}. Opens Android's settings, where the owner turns on that the others may also press here. state().set.touch says whether it's on
+                                    // "Let my PC and my Go press here, too. Touch here, then Legion, then on."
+
+The first time there is one more thing to allow, the sign over other apps, and one to answer, the sound of the apps (Android calls it "record audio"; the microphone is never opened). The shell leads there by itself.
+A look from outside while the app is shut: Termux rings, a touch on its message opens the app and Android's question, and after the yes the app steps back again.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it

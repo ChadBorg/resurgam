@@ -1122,6 +1122,27 @@ public class Robo {
             }
             want("the step of stone is there: " + what, out.getPixel(1900, 1075) == 0xff09070b);
         }
+
+        // the sign on this screen while somebody sees it: at first, then only the eye
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(1920, 1080, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        c.drawBitmap(below, null, new android.graphics.RectF(0, 0, 1920, 1080), null);
+        Mark mark = Mark.show(app, "your PC", () -> { });
+        for (int i = 0; i < 2; i++) {
+            WindowManager.LayoutParams at = (WindowManager.LayoutParams) mark.getLayoutParams();
+            mark.layout(0, 0, at.width, at.height);
+            c.save();
+            c.translate((1920 - at.width) / 2f, at.y + i * 200);
+            mark.draw(c);
+            c.restore();
+            want("the sign is dark behind its eye", android.graphics.Color.red(out.getPixel((1920 - at.width) / 2 + at.width - at.height / 5, at.y + i * 200 + at.height / 2)) < 90);
+            idle(7000);
+        }
+        mark.gone();
+        try (FileOutputStream f = new FileOutputStream("/work/glass-5-sign.png")) {
+            out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+        }
     }
 
     @Test public void newsAndTile() throws Exception {
