@@ -13,20 +13,22 @@ export const line = head => FIRE[head]?.line || BONE
 const tone = (head, n) => "#" + (LIT[head] || LIT[""])[n]
 // A groove in the wall: above and left of each line the stone throws its shadow into it, below and right its lip catches a little light.
 // Where the candle stands its light comes from the left: three points of bone, then the colour. lit: 0 dark, 1 beside the light, 2 in it
-function carve(c, r, key, {lit = 0, head = ""} = {}) {
-  const g = c.getContext("2d"), at = (x, y) => { const k = r[y]?.[x]; return k && key[k] ? k : "" }, w = Math.max(...r.map(q => q.length)), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1) }, lip = lit > 1 ? tone(head, 3) : lit ? "#2a2530" : "#1d1a23"
+// Each is worked out once and then only stamped
+const cuts = new Map()
+function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
+  const g = c.getContext("2d"), was = cuts.get(name); if (was) { g.clearRect(0, 0, c.width, c.height); g.drawImage(was, 0, 0); return c } const at = (x, y) => { const k = r[y]?.[x]; return k && key[k] ? k : "" }, w = Math.max(...r.map(q => q.length)), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1) }, lip = lit > 1 ? tone(head, 3) : lit ? "#2a2530" : "#1d1a23"
   g.clearRect(0, 0, c.width, c.height)
   for (let y = -1; y <= r.length; y++) for (let x = -1; x <= w; x++) { const k = at(x, y); if (k) dot(x, y, lit > 1 && x < 3 && k !== "-" ? BONE : key[k]); else if (at(x + 1, y) || at(x, y + 1)) dot(x, y, "#030204"); else if (at(x - 1, y) || at(x, y - 1)) dot(x, y, lip) }
-  return c
+  const kept = document.createElement("canvas"); kept.width = c.width; kept.height = c.height; kept.getContext("2d").drawImage(c, 0, 0); cuts.set(name, kept); return c
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
 // The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
 export const sign = (name, head = "") => { const c = cut(11, 11, "sign"); c.dataset.sign = SIGN[name] ? name : "other"; c.dataset.head = head; return shine(c, 0) }
-export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h}) }
+export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h, name: c.dataset.sign + h + lit}) }
 const HOT = {box: "#e0665c", go: "#74aef0", thor: "#5fd09a"}
 // The seal of a device. how: "off", "" for there, "open" for the one whose files these are, "lit" where the candle stands
 export const seal = (head, how = "") => { const b = MARKS[head].blocks, c = cut(Math.max(...b.map(r => r.length)), b.length, "seal"); c.dataset.head = head; return ink(c, how) }
-export const ink = (c, how) => { if (c.how === how) return c; c.how = how; const h = c.dataset.head; return carve(c, MARKS[h].blocks, {off: {"#": "#3a3342", "+": "#2a2530"}, "": {"#": "#6a5e74", "+": "#4a4152"}, open: {"#": tone(h, 4), "+": BONE}, lit: {"#": HOT[h], "+": BONE}}[how], {lit: how === "lit" ? 2 : 0, head: h}) }
+export const ink = (c, how) => { if (c.how === how) return c; c.how = how; const h = c.dataset.head; return carve(c, MARKS[h].blocks, {off: {"#": "#3a3342", "+": "#2a2530"}, "": {"#": "#6a5e74", "+": "#4a4152"}, open: {"#": tone(h, 4), "+": BONE}, lit: {"#": HOT[h], "+": BONE}}[how], {lit: how === "lit" ? 2 : 0, head: h, name: "seal" + h + how}) }
 // A drop of wax: this one is marked
 export const drop = colour => rows(canvas(5, 5, "drop"), [".##..", "#++#.", "#+##.", "####.", ".##.."], {"#": colour, "+": "#ffe9e4"})
 // The candle: red wax, a sister of his, its foot on the joint of the wall. Five colours from the edge of its flame to the heart

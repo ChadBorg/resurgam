@@ -9,21 +9,23 @@ import {Sleeper} from "./hung.js"
 import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
 export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
 export const headOf = at => at.split(":")[0], join = (at, n) => at + (at.endsWith("/") || at.endsWith(":") ? "" : "/") + n, last = at => at.split("/").pop().replace(/^\+/, "")
+// What a copy is called where it lies now, if that's another name than it had: "same (2).txt"
+export const renamed = (name, at) => { const n = at ? at.slice(Math.max(at.lastIndexOf("/"), at.indexOf(":")) + 1) : ""; return n && n !== name ? n : "" }
 const q = encodeURIComponent, wayOf = at => [NAME[headOf(at)], ...at.slice(at.indexOf(":") + 1).split("/").filter(Boolean).map(x => x.replace(/^\+/, ""))]
 export const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)) } catch { return null } }
 const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos", "Music", "folder", "picture", "video", "sound", "text", "document", "archive", "program", "disk", "other"])
 const iconOf = f => { const n = f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.row = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"); return {h, s, name, less, b: item("dev", s, el("span", {class: "who"}, name, less), () => this.device(h), NAME[h])} })
-    this.tools = [["search", "Search", () => this.search()], ["archive", "Copies", () => this.open(this.copiesPage())], ["ledger", "Passed through", () => this.open(this.ledgerPage())], ["box", "Errands", () => this.open(this.errandsPage())], ["gear", "Settings", () => this.open(this.settingsPage())], ["other", "Naberius", () => this.visit()]].map(([s, name, run]) => ({s, name, run, badge: el("i", {hidden: true}), less: el("small"), pic: sign(s)})); for (const t of this.tools) t.b = item("tool", t.pic, [el("span", {class: "who"}, t.name, t.less), t.badge], t.run, t.name)
+    this.tools = [["search", "Search", () => this.search()], ["archive", "Copies", () => this.open(this.copiesPage())], ["ledger", "Passed through", () => this.open(this.ledgerPage())], ["box", "Errands", () => this.open(this.errandsPage())], ["gear", "Settings", () => this.open(this.settingsPage())], ["other", "Naberius", () => this.visit()]].map(([s, name, run]) => ({s, name, run, badge: el("i", {hidden: true}), pic: sign(s)})); for (const t of this.tools) t.b = item("tool", t.pic, [el("span", {class: "who"}, t.name), t.badge], t.run, t.name)
     this.rail = el("nav", {id: "rail"}, this.dev.map(d => d.b), this.tools.map(t => t.b)); this.cursor = el("div", {id: "cursor"}, this.fire = candle())
     this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: () => this.glide(), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => this.place()})
     this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper()
-    this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top)
+    this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
     new ResizeObserver(() => this.sized()).observe(root)
   }
   async start({state, copies}) {
@@ -35,7 +37,7 @@ export class Main {
   state(s) {
     const was = this.st; this.st = s; if (!s.linked && !this.unlink) { let done; const p = this.layers.link({must: true, shut: f => { done = f }}); this.unlink = () => done?.(); p.then(() => { this.unlink = null; this.devices(); this.reload() }) } else if (s.linked && this.unlink) this.unlink()
     if (s.online && was && !was.online) { this.dawning = !!this.page?.broken?.(); this.waking = 0 }
-    this.offline(); if (s.online && (!was || !was.online)) { this.devices(); if (was) this.reload() }
+    this.offline(); if (s.online && (!was || !was.online)) { this.pour(); this.devices(); if (was) this.reload() }
   }
   offline() {                                               // a moment of silence at the beginning is no trouble
     const s = this.st, quiet = s.why === "asking"; clearTimeout(this.offT); if (s.online || !s.linked) { this.off.hidden = true; return } if (quiet && performance.now() - this.began < 2000) { this.offT = setTimeout(() => this.offline(), 2100); return }
@@ -56,7 +58,7 @@ export class Main {
   }
   // Every place in the rail has a course of its own; between the devices and the tools one stays free if there's room
   shelved() { const G = this.geo; if (!G) return; const all = Math.floor((G.H - G.head + ROW) / ROW), gap = this.places.length < all ? 1 : 0; this.places.forEach((p, i) => { p.y = G.head - ROW + (i + (i > 2 ? gap : 0)) * ROW; const t = p.y * this.u + "px"; if (p.b.style.top !== t) p.b.style.top = t }) }
-  badges() { const run = [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting").length, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
+  badges() { const run = this.open_().length + this.row.length, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
@@ -139,13 +141,19 @@ export class Main {
     if (b === "l2" || b === "r2") { const d = b === "l2" ? -1 : 1, to = p.jump ? p.jump(L.i, d) : L.i + d * L.seen * L.cols; L.go(to); return this.passing(p.word?.(L.i)) }
     if (b === "select") return this.search(); if (p.press(b, L.i) !== false) return; if (b === "b") { if (this.pick) return this.unpick(); if (!this.back()) this.leave() }
   }
-  async leave() { const c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
-  // One slab for what went well and one for what didn't; a new word takes the place of the old one
-  say(words, bad, wax) { if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} } fill(S[k].e, wax && drop(line(wax)), el("span", {}, words)); S[k].t = setTimeout(() => { S[k].e.remove(); S[k] = null; if (bad) this.broke = []; else this.landed.clear() }, bad ? 7000 : 3600) }
+  async leave() { const n = this.row.length, c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: n ? `What has begun goes on. ${n} ${n === 1 ? "hasn't" : "haven't"} begun yet and won't go` : "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
+  // One slab for what went well and one for what didn't; a new word takes the place of the old one. It never lies on the name of the place: if there's no room beside that,
+  // the short form, and if that doesn't fit either, a course lower. While a question is asked it waits
+  say(words, bad, wax, short) {
+    if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.held ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
+    const e = S[k].e, put = w => fill(e, wax && drop(line(wax)), el("span", {}, w)), way = this.head.firstElementChild, room = this.layers.top ? 1e4 : this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 14 * this.u; this.says.classList.remove("low"); put(words); if (short && e.offsetWidth > room) put(short); this.says.classList.toggle("low", this.says.offsetWidth > room)
+    S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) this.broke = []; else this.landed.clear() }, bad ? 7000 : 3600)
+  }
+  unheld() { const h = this.held; if (!h || this.layers.asking) return; this.held = null; for (const w of Object.values(h)) this.say(...w) }
   // Copies that arrive while one still reads of the last one are counted together: "20 pictures are on your Go."
   arrived(j) {
-    if (!this.saying?.good) this.landed.clear(); const to = headOf(j.to) in YOUR ? headOf(j.to) : "thor", l = this.landed.get(to) || {n: 0, kinds: new Set()}; l.n += j.kind === "folder" ? 1 : j.files || 1; l.kinds.add(j.files > 1 && j.kind !== "folder" ? "other" : j.kind); l.name = j.name; this.landed.set(to, l)
-    this.say([...this.landed].map(([h, l], i) => `${l.n === 1 ? l.name : `${l.n} ${l.kinds.size === 1 && MANY[[...l.kinds][0]] || "things"}`}${i ? "" : l.n === 1 ? " is" : " are"} on ${YOUR[h]}`).join(", ") + ".", false, headOf(j.from))
+    if (!this.saying?.good && !this.held?.good) this.landed.clear(); const to = headOf(j.to) in YOUR ? headOf(j.to) : "thor", l = this.landed.get(to) || {n: 0, kinds: new Set()}; l.n += j.kind === "folder" ? 1 : j.files || 1; l.kinds.add(j.files > 1 && j.kind !== "folder" ? "other" : j.kind); l.name = j.name; l.as = renamed(j.name, j.at); this.landed.set(to, l)
+    const all = [...this.landed], n = all.reduce((a, [, l]) => a + l.n, 0); this.say(all.map(([h, l], i) => `${l.n === 1 ? l.name : `${l.n.toLocaleString("en-US")} ${l.kinds.size === 1 && MANY[[...l.kinds][0]] || "things"}`}${i ? "" : l.n === 1 ? " is" : " are"} on ${YOUR[h]}${l.n === 1 && l.as ? `, as ${l.as}` : ""}`).join(", ") + ".", false, headOf(j.from), n > 1 ? `${n.toLocaleString("en-US")} things have arrived.` : "It has arrived.")
   }
   visit() { this.onVisit ? this.onVisit() : this.say("He sits on the other screen.") }
   // --- files
@@ -155,7 +163,7 @@ export class Main {
   }
   keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
   filesPage(at) {
-    const M = this, h = headOf(at), S = store("sort") || {by: "", down: 0}, items = [], loading = new Set(), top = at === h + ":/"; let total = 0, bad = null, loaded = false, free = null, sort = S.by ? S : {by: "name", down: 0}
+    const M = this, h = headOf(at), S = store("sort") || {by: "", down: 0}, items = [], loading = new Map(), top = at === h + ":/"; let total = 0, bad = null, loaded = false, free = null, sort = S.by ? S : {by: "name", down: 0}
     const get = first => Shell.call("GET", `/look/list?at=${q(at)}&first=${first}&most=500&sort=${sort.by}&down=${sort.down}`, null, {patience: 20})
     const P = {
       files: true, at, head: h, by: () => sort.by, broken: () => !!bad, items, item: i => items[i], count: () => total,
@@ -168,13 +176,16 @@ export class Main {
           free = r.free; const quick = (r.quick || []).map(f => ({...f, quick: f.name})), have = new Set(quick.map(f => f.at)), rest = r.items.filter(f => !have.has(join(at, f.name))), list = [...quick, ...(r.disks || []).map(d => ({...d, kind: "folder", disk: true})), ...rest].map(f => ({...f, at: f.at || join(at, f.name)})); items.length = 0; items.push(...list); total = r.total + list.length - r.items.length; P.off = total - r.total }
         if (M.page === P) { M.refresh(); if (M.dawning && !bad) M.dawn(); if (P.want) { const i = items.findIndex(f => f?.name === P.want); P.want = ""; if (i >= 0) M.list.go(i) } M.sided() }
       },
-      async more(i) { const first = Math.floor((i - P.off) / 500) * 500; if (loading.has(first)) return; loading.add(first); const r = await get(first); loading.delete(first); if (r.status !== 200) return; r.items.forEach((f, k) => { items[first + k + P.off] = {...f, at: join(at, f.name)} }); if (M.page === P) { M.list.fill(true); M.sided() } },
+      more(i) { const first = Math.floor((i - P.off) / 500) * 500; if (!loading.has(first)) loading.set(first, (async () => { const r = await get(first); loading.delete(first); if (r.status !== 200) return r; r.items.forEach((f, k) => { items[first + k + P.off] = {...f, at: join(at, f.name)} }); if (M.page === P) { M.list.fill(true); M.sided() } return r })()); return loading.get(first) },
+      // All there is, also what nobody has seen yet. Gives "" or why it didn't work
+      async whole() { for (let k = 0; k < total; k++) if (!items[k]) { const r = await P.more(k); if (!items[k]) return r?.words || "The folder has just changed. Try again." } return "" },
+      async all() { const t = setTimeout(() => M.say("Marking ..."), 250), why = await P.whole(); clearTimeout(t); if (why) return M.say(why, true); for (const f of items) if (f && !f.disk) M.marked.set(f.at, f); if (M.page === P) { M.list.fill(true); M.sided() } },
       none: () => bad ? {words: M.slept && P.wakes() ? "It still doesn't answer. Is it plugged in, and at home in the same Wi-Fi?" : bad.words || "That didn't work.", ...P.wakes() ? M.waking ? {name: "Waking it ...", less: "That can take a minute"} : {name: "Wake it"} : {name: "Try again"}} : {words: loaded ? `Nothing in “${last(at) || NAME[h]}” on ${YOUR[h]}.` : `Looking into ${YOUR[h]} ...`},
       wakes: () => bad && !M.st.online && M.st.can.wake && M.st.why !== "unknown",
       draw(r, i, on) {
         const f = items[i], mk = !!f && M.marked.has(f.at); if (!f) { r.key = ""; r.sign = null; fill(r, el("span", {class: "txt"}, "...")); if (loaded) P.more(i); return }
         const key = at + f.at + f.time + mk + !!P.wall; if (r.key === key) return; r.key = key; const pic = f.kind === "picture" && !f.cloud, mine = () => sign(iconOf(f), h), wax = mk && drop(line(h)); r.sign = pic ? null : mine()
-        const img = pic && el("img", {class: "pic", crossorigin: "anonymous", decoding: "async", src: Shell.small(f.at, f), alt: "", draggable: "false", onload: e => { colours(f.at + f.time, e.target); if (P.wall && items[M.list.i] === f) M.glow() }, onerror: e => { const s = mine(); e.target.previousSibling?.remove(); e.target.replaceWith(s); if (r.key === key) { r.sign = s; M.list.shade(r, i) } }})
+        const img = pic && el("img", {class: "pic", crossorigin: "anonymous", decoding: "async", src: Shell.small(f.at, f), alt: "", draggable: "false", onload: () => { if (P.wall && items[M.list.i] === f) M.glow() }, onerror: e => { const s = mine(); e.target.previousSibling?.remove(); e.target.replaceWith(s); if (r.key === key) { r.sign = s; M.list.shade(r, i) } }})
         if (P.wall) return fill(r, pic ? nail(M.list.cell - 6, 6) : "", el("div", {class: "hang" + (pic ? "" : " thing")}, img || r.sign, !pic && label(nameOf(f))), wax)
         fill(r, el("span", {class: "icon", "data-part": "mark"}, pic && nail(19, 5), img || r.sign, wax), el("div", {class: "txt"}, label(nameOf(f))), el("div", {class: "end"}, f.disk ? size(f.free) + " free" : f.kind === "folder" ? "" : size(f.size), !f.disk && !f.quick && f.time ? [f.kind !== "folder" && el("br"), day(f.time)] : ""))
       },
@@ -214,27 +225,47 @@ export class Main {
   async openWith(f) { const here = headOf(f.at) === "thor"; if (!here) { const c = await this.layers.choose(nameOf(f), [{name: "Fetch it and open it", less: "It's copied to the Thor's Download folder first", sign: f.kind}, {name: "Send it somewhere else", sign: "Downloads"}], {text: size(f.size)}); if (!c) return; if (c.name.startsWith("Send")) return this.send([f]) } const r = await Shell.open(f.at); this.say(r.ok ? here ? "" : "On its way. It opens when it's here." : r.words, !r.ok) }
   // --- sending
   async send(files) {
-    if (!files.length) return; const from = headOf(files[0].at), words = files.length > 1 ? `these ${files.length}` : nameOf(files[0]), all = files.reduce((a, f) => a + (f.size || 0), 0), to = HEADS.filter(h => h !== from)
-    const c = await this.layers.choose(files.length > 1 ? `Send ${files.length} things to` : `Send “${words}” to`, [...to.map(h => ({name: NAME[h], less: {off: "It's off. The copy waits for it.", unknown: "Can't be asked without your PC", silent: "It doesn't answer just now", old: "It needs an update first"}[this.how(h)] || PLACE[h], head: h, to: h + ":"})), ...to.map(h => ({name: `A folder on ${YOUR[h]}`, less: "You choose it", sign: "folder", of: h, folder: h}))], {text: all ? size(all) : ""}); if (!c) return
-    if (c.folder) { this.pick = {files, words}; this.trailWas = this.last; await this.device(c.folder); return } this.copy(files, c.to)
+    if (!files.length) return; const from = new Set(files.map(f => headOf(f.at))), words = files.length > 1 ? `these ${files.length}` : nameOf(files[0]), all = files.reduce((a, f) => a + (f.size || 0), 0), dirs = files.filter(f => f.kind === "folder").length, to = HEADS.filter(h => from.size > 1 || !from.has(h))
+    const c = await this.layers.choose(files.length > 1 ? `Send ${count(files.length, "thing")} to` : `Send “${words}” to`, [...to.map(h => ({name: NAME[h], less: {off: "It's off. The copy waits for it.", unknown: "Can't be asked without your PC", silent: "It doesn't answer just now", old: "It needs an update first"}[this.how(h)] || PLACE[h], head: h, to: h + ":"})), ...to.map(h => ({name: `A folder on ${YOUR[h]}`, less: "You choose it", sign: "folder", of: h, folder: h}))], {text: all ? size(all) + (dirs ? dirs > 1 ? ", and what's in the folders" : ", and what's in the folder" : "") : ""}); if (!c) return
+    if (c.folder) { this.pick = {files, words}; this.trailWas = this.last; await this.device(c.folder); return } this.copy(files.filter(f => headOf(f.at) + ":" !== c.to), c.to)
   }
   async put(at) { const p = this.pick; this.pick = null; this.copy(p.files, at); this.device(this.trailWas) }
   unpick() { this.pick = null; this.device(this.trailWas) }
-  async copy(files, to) { const r = await Shell.copy(files.map(f => f.at), to); if (r.status !== 200) return this.say(r.words || "That didn't work.", true); this.falls(r.copies.length); for (const c of r.copies) this.copied(c); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); if (r.words) this.say(r.words) }
+  // The PC takes a hundred at once and 300 waiting at most. So it goes in hundreds, and the next hundred when fewer than a hundred are open
+  async copy(files, to) {
+    const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row.push(...mine); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
+    this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); this.burnt()
+  }
+  open_() { return [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting") }
+  // first: straight from copy(), which then says itself what didn't work
+  async pour(first) {
+    if (this.pouring || !this.row.length || this.open_().length >= 100) return; const to = this.row[0].to, some = []; for (const x of this.row) { if (x.to !== to || some.length === 100) break; some.push(x) }
+    this.pouring = true; const r = await Shell.copy(some.map(x => x.at), to); this.pouring = false; const again = () => { clearTimeout(this.pourT); this.pourT = setTimeout(() => this.pour(), 2000) }
+    if (r.status === 429 || r.problem === "busy" || r.problem === "many" && r.status !== 200 || r.status === 0 && !first) { again(); return {...r, later: true} } if (r.status !== 200) { if (!first) { const n = this.row.filter(x => x.to === to).length; this.row = this.row.filter(x => x.to !== to); this.burnt(); this.say(`${r.words || "That didn't work."} ${count(n, "copy", "copies")} didn't begin.`, true); this.pour() } return r }
+    this.row = this.row.filter(x => !some.includes(x)); for (const c of r.copies) this.copied(c); this.pour(); return r
+  }
   // What was sent leaves the wall: the drops of wax come off, the bat lets go and falls with them, down to him
   falls(n) {
     const t = this.root.getBoundingClientRect(), u = this.u, drops = [...this.root.querySelectorAll("#mid .drop, #side .drop")].map(d => { const r = d.getBoundingClientRect(); return [Math.round((r.left - t.left) / u), Math.round((r.top - t.top) / u)] }).filter(([x, y]) => y > this.geo.head - 4 && y < this.geo.H - this.geo.foot), h = this.headNow
     this.bat.fall(this.geo, u, drops.slice(0, 24), line(h), at => Shell.tell?.({fell: {at, n, of: h}}))
   }
-  copied(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, j); if (was?.state !== j.state) { this.badges(); if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.say(this.broke.length > 1 ? `${this.broke.length} copies broke off. “Copies” says why.` : j.words || "The copy broke off.", true) } } this.burnt(); if (this.page?.tool === "archive") this.page.changed(j) }
+  copied(j) {
+    const was = this.jobs.get(j.id); this.jobs.set(j.id, j); this.stirred(j); if (was?.state === j.state) return
+    if (j.state === "done" && was) { this.arrived(j); this.peeks?.clear(); this.wents?.clear(); const p = this.page; if (p.files && j.at && j.at.startsWith(p.at)) { clearTimeout(this.landT); this.landT = setTimeout(() => this.page === p && p.load(true), 350) } } if (j.state === "failed" && was) { this.broke.push(j); this.say(this.broke.length > 1 ? `${this.broke.length} copies broke off. “Copies” says why.` : j.words || "The copy broke off.", true) }
+    if (this.row.length) this.pour()
+  }
+  // However many copies tell something in one moment, the page is drawn once for it
+  stirred(j) { this.stir ||= requestAnimationFrame(() => { this.stir = 0; this.badges(); this.burnt(); if (this.page?.tool === "archive") this.page.changed(j) }) }
   forgot(ids) { for (const i of ids) this.jobs.delete(i); this.badges(); this.burnt(); if (this.page?.tool === "archive") this.refresh() }
-  burnt(again) {                                             // the copy at the foot of the wall: a fuse in the joint that burns down to its end
-    const go = [...this.jobs.values()].filter(j => j.state === "going"), t = this.tools[1].less; if (!go.length) { if (this.burning.firstChild) { fill(this.burning); t.textContent = ""; this.bat.home() } this.fuse.burn(-1); return } const j = go[0], all = go.reduce((a, j) => a + j.size, 0), part = all ? go.reduce((a, j) => a + (j.part ?? j.done / j.size) * j.size, 0) / all : 0
-    if (!this.burning.firstChild) fill(this.burning, this.burnText = el("span"), this.burnP = el("b")); const w = Math.floor(100 * part) + " %", say = go.length > 1 ? `${go.length} copies` : `${j.name}, ${SHORT[headOf(j.from)] || "Thor"} to ${SHORT[headOf(j.to)] || "Thor"}`; if (this.burnText.textContent !== say) this.burnText.textContent = say; if (this.burnP.textContent !== w) this.burnP.textContent = t.textContent = w; this.fuse.burn(part, headOf(j.from), again)
+  // The copies at the foot of the wall: a fuse in the last joint that burns down to its end. What was sent together burns as one, also when some of it has arrived
+  burnt(again) {
+    const lot = this.lot ||= new Set(); let on = null; for (const j of this.jobs.values()) if (j.state === "going" || j.state === "waiting") { lot.add(j.id); if (!on || on.state !== "going") on = j }
+    if (!on) { if (this.row.length) return this.pour(); lot.clear(); if (this.burning.firstChild) { fill(this.burning); this.bat.home() } this.fuse.burn(-1); return } const all = [...lot].map(id => this.jobs.get(id)).filter(j => j && j.state !== "stopped" && j.state !== "failed"), whole = all.reduce((a, j) => a + (j.size || 1), 0) + this.row.reduce((a, x) => a + (x.size || 1), 0), n = all.length + this.row.length, part = all.reduce((a, j) => a + (j.state === "done" ? 1 : j.part ?? (j.size ? j.done / j.size : 0)) * (j.size || 1), 0) / whole
+    if (!this.burning.firstChild) fill(this.burning, this.burnText = el("span"), this.burnP = el("b")); const w = Math.floor(100 * part) + " %", way = `${SHORT[headOf(on.from)] || "Thor"} to ${SHORT[headOf(on.to)] || "Thor"}`, say = n > 1 ? `${n.toLocaleString("en-US")} copies, ${way}` : way; if (this.burnText.textContent !== say) this.burnText.textContent = say; if (this.burnP.textContent !== w) this.burnP.textContent = w; this.fuse.burn(part, headOf(on.from), again)
   }
   async folder(P) { const n = await this.layers.ask("New folder", {hint: "Name", ok: "Make it"}); if (!n) return; const r = await Shell.call("POST", "/look/folder", {at: P.at, name: n}); if (r.status !== 200) return this.say(r.words, true); P.want = r.name; P.load(true) }
   async menu(P, f, S) {
-    const by = [["name", 0, "By name"], ["time", 1, "Newest first"], ["size", 1, "Largest first"], ["kind", 0, "By kind"]], picks = [{name: "Mark all", sign: "tick", run: () => { for (const f of P.items) if (f && !f.disk) this.marked.set(f.at, f); this.list.fill(true); this.sided() }}, this.marked.size && {name: "Unmark all", sign: "tick", run: () => { this.marked.clear(); this.list.fill(true); this.sided() }}, {name: "New folder here", sign: "folder", run: () => this.folder(P)}, ...by.map(([k, d, name]) => ({name, less: P.by() === k ? "now" : "", sign: "every", run: () => { store("sort", {by: k, down: d}); const n = this.filesPage(P.at); this.pages[this.pages.length - 1] = n; this.trail = {}; this.show(); n.load() }})), f && f.kind !== "folder" && headOf(f.at) === "thor" && {name: "Share it with another app", sign: "Downloads", run: async () => { const r = await Shell.share(f.at); if (!r.ok) this.say(r.words, true) }}, {name: "Bring files in from other apps", less: "Android's own file picker", sign: "Downloads", run: async () => { const r = await Shell.pick(P.at); if (r.words) this.say(r.words, !r.ok) }}].filter(Boolean)
+    const by = [["name", 0, "By name"], ["time", 1, "Newest first"], ["size", 1, "Largest first"], ["kind", 0, "By kind"]], picks = [{name: "Mark all", sign: "tick", run: () => P.all()}, this.marked.size && {name: "Unmark all", sign: "tick", run: () => { this.marked.clear(); this.list.fill(true); this.sided() }}, {name: "New folder here", sign: "folder", run: () => this.folder(P)}, ...by.map(([k, d, name]) => ({name, less: P.by() === k ? "now" : "", sign: "every", run: () => { store("sort", {by: k, down: d}); const n = this.filesPage(P.at); this.pages[this.pages.length - 1] = n; this.trail = {}; this.show(); n.load() }})), f && f.kind !== "folder" && headOf(f.at) === "thor" && {name: "Share it with another app", sign: "Downloads", run: async () => { const r = await Shell.share(f.at); if (!r.ok) this.say(r.words, true) }}, {name: "Bring files in from other apps", less: "Android's own file picker", sign: "Downloads", run: async () => { const r = await Shell.pick(P.at); if (r.words) this.say(r.words, !r.ok) }}].filter(Boolean)
     const c = await this.layers.choose(P.title().name, picks); c?.run()
   }
 }

@@ -34,10 +34,12 @@ export class List {
     for (let i = first; i < end; i++) { let r = this.rows.get(i); if (r && !again) continue; if (!r) { r = this.spare.pop() || el("div", {class: "row", role: "option"}); r.dataset.i = i; this.lay(r, i); this.rows.set(i, r); this.all.append(r) } this.draw(r, i, i === this.i); this.shade(r, i) }
   }
   shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2) }
+  // What one has just left stays warm for a breath, then it's as dark as the rest
+  left(r) { if (!r) return; r.classList.add("warm"); clearTimeout(r.warmT); r.warmT = setTimeout(() => r.classList.remove("warm"), 260) }
   redraw(i) { const r = this.rows.get(i); if (r) { r.key = ""; this.draw(r, i, i === this.i); this.shade(r, i) } }
   // Where the list has to go so that the chosen one is seen, with one row more beyond it
   near() { const y = this.spot()[1], t = Math.round(this.goal / this.tall) * this.tall, H = this.see * this.tall, room = this.wall || this.see < 3 ? 0 : this.tall, most = Math.max(0, Math.ceil(this.n / this.cols) * this.tall - H); let to = t; if (y < t + room) to = y - room; else if (y + this.tall > t + H - room) to = y + this.tall + room - H; return Math.max(0, Math.min(most, to)) }
   jump(t) { this.goal = t; this.put(t) }
   put(t) { const px = t * unit(); if (Math.abs(this.box.scrollTop - px) < .2) return; const was = this.box.scrollTop; this.mine = true; this.box.scrollTop = px; if (this.box.scrollTop === was) this.mine = false }
-  go(i) { i = Math.max(0, Math.min(this.n - 1, i)); if (i === this.i || !this.n) return false; const was = this.i; this.i = i; this.goal = this.near(); const s = this.scroll; if (Math.abs(this.goal - s) > 1.5 * this.h) this.put(this.goal - Math.sign(this.goal - s) * this.tall * 2); this.fill(); for (const [k, r] of this.rows) { if (k === was || k === i) this.draw(r, k, k === i); this.shade(r, k) } this.on.glide?.(); this.on.move?.(i); return true }
+  go(i) { i = Math.max(0, Math.min(this.n - 1, i)); if (i === this.i || !this.n) return false; const was = this.i; this.i = i; this.goal = this.near(); const s = this.scroll; if (Math.abs(this.goal - s) > 1.5 * this.h) this.put(this.goal - Math.sign(this.goal - s) * this.tall * 2); this.fill(); for (const [k, r] of this.rows) { if (k === was || k === i) this.draw(r, k, k === i); this.shade(r, k) } this.rows.get(i)?.classList.remove("warm"); this.left(this.rows.get(was)); this.on.glide?.(); this.on.move?.(i); return true }
 }

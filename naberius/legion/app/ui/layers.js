@@ -8,7 +8,9 @@ export const label = name => { const [a, b] = ends(name); return el("div", {clas
 export class Layers {
   constructor(host) { this.host = host; this.stack = [] }
   get top() { return this.stack[this.stack.length - 1] }
-  open(e, press, closed) { const l = {e, press, closed}; this.stack.push(l); this.host.append(e); return () => { const i = this.stack.indexOf(l); if (i < 0) return; this.stack.splice(i, 1); e.remove(); l.closed?.() } }
+  open(e, press, closed) { const l = {e, press, closed}; this.stack.push(l); this.host.append(e); return () => { const i = this.stack.indexOf(l); if (i < 0) return; this.stack.splice(i, 1); e.remove(); l.closed?.(); this.shut?.() } }
+  // Is something asked just now? A picture seen large asks nothing
+  get asking() { return !!this.top && !this.top.e.classList.contains("viewer") }
   // choose(words, [{name, less, sign, head}]) gives the chosen one, or null. A piece of the same wall, and the candle stands where one is
   choose(title, picks, {text = "", at = 0} = {}) {
     return new Promise(done => {
