@@ -73,8 +73,11 @@ export function draw(stage, s) {
 }
 // The letter; burnt: 0 to 1, how much of it the fire has taken. The edge of the fire stands where the copy stands.
 function paper(stage, s, l) {
-  const p = letter(l.count || 1), n = Math.round((l.burnt || 0) * p.whole), key = `letter${l.count || 1},${Math.round((l.burnt || 0) * 48)},${s.fire > 0 ? 1 : 0}`
-  const part = stage.part(key, () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, rank] of p.dots) { const d = rank - n; if (d < 0 && n) { if (d > -26) e.put(x - p.w / 2 + 30, y - p.h / 2 + 25, M.char, 0, 0, grain(x, y) > .5 ? -.5 : .4); continue } const X = Math.round(x - p.w / 2 + 30), Y = Math.round(y - p.h / 2 + 25); if (n && d < 12) e.put(X, Y, M.ember, 0, 0, d < 5 ? 2 : .5); else if (n && d < 48) e.put(X, Y, M.char, 0, 0, d < 26 ? 1 : 2.4); else e.put(X, Y, m, nx, ny, lift) } return e })
+  const p = letter(l.count || 1), step = Math.round((l.burnt || 0) * 64), key = `letter${l.count || 1},${step}`, cut = step ? p.order[Math.min(p.whole - 1, Math.round(step / 64 * p.whole))] : -1e9
+  const part = stage.part(key, () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, when] of p.dots) {
+    const d = when - cut, X = Math.round(x - p.w / 2) + e.ox, Y = Math.round(y - p.h / 2) + e.oy
+    if (step === 64 || d < 0) { if (step < 64 && d > -2.4 && grain(X >> 1, Y >> 1) > .35) e.put(X, Y, M.char, 0, 0, grain(X >> 1, Y) > .5 ? -.5 : .8); continue }
+    if (d < 1.3) e.put(X, Y, M.ember, 0, 0, 2); else if (d < 2.6) e.put(X, Y, M.ember, 0, 0, .5); else if (d < 5.4) e.put(X, Y, M.char, 0, 0, d < 4 ? 0 : 1.6); else e.put(X, Y, m, nx, ny, lift - (m === M.sheet && d < 10 ? 2.6 : 0)) } return e })
   stage.sprite(part, l.x, l.y)
 }
 // How everything stands when nothing is going on.
