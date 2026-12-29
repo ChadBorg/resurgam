@@ -217,10 +217,11 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away fresh sights shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh sights shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
+                    case "tally": tally(); break;
                     case "looks": looks(); break;
                     case "pieces": pieces(); break;
                     case "far": far(); break;
@@ -1073,7 +1074,7 @@ public final class Check {
         want("the pictures go to the glass: " + g.shape, until(() -> g.whole > 0 && g.some > 40, 3) && g.shape.equals("h264 1280x720 60 0"));
         JSONObject now = shell.sight.state();
         want("what the page knows", now.optString("see") + " " + now.optInt("w") + "x" + now.optInt("h") + " " + now.optJSONArray("steer") + " " + now.optString("where") + " " + now.optString("quality"), "go 1280x720 [\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"] desktop even");
-        want("numbers for whoever wants them", until(() -> top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 50 && m.optJSONObject("with").optInt("ms") >= 0), 4));
+        want("numbers for whoever wants them", until(() -> top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 50 && m.optJSONObject("with").optInt("ms") >= 0 && m.optJSONObject("with").optInt("want") == 60 && !m.optJSONObject("with").optBoolean("still", true)), 4));
         shell.sight.pad(1 | 1 << 11, 100, -200, 0, 0, 255, 0);
         shell.sight.point(0, 1, 32768, 70000);
         shell.sight.key(30, true);
@@ -1119,6 +1120,10 @@ public final class Check {
         want("pressed three times: one look", until(() -> sight().equals("on"), 10) && !until(() -> !sight().equals("on"), 3));
         top.tell("unsee");
         want("over", until(() -> sight().equals("none") && !eyes(), 5));
+        until(() -> sums().size() == 7, 2);
+        List<String> seen = sums().stream().filter(x -> x.contains(" Got: ")).toList();
+        want("each look has one line in the log, " + seen.size() + " had pictures", seen.size() == 4 && seen.stream().allMatch(x -> x.contains("Go seen here") && x.contains("Got: h264 1280x720") && x.contains(", 0 lost, ")) && seen.stream().filter(x -> x.contains("Ended: broken")).count() == 1);
+        want("and " + (sums().size() - 4) + " had none: the Go was off, or it was pressed again at once", sums().size() <= 7 && sums().stream().filter(x -> !seen.contains(x)).allMatch(x -> x.contains("Go seen here") && x.contains("No picture came.") && x.matches(".*Ended: (left|off)\\.")));
         want("the page can't ask the PC for a look by itself", top.call("POST", "/sight", Text.object("id", Text.number(32), "see", "go")).optInt("status"), 400);
 
         top.ask("see", "head", "box");
@@ -1198,6 +1203,55 @@ public final class Check {
         return shell.shown.state().optString("state");
     }
 
+    /** The line in the log: what a look came to. */
+    static void tally() throws Exception {
+        Tally t = new Tally("PC seen here", false);
+        t.asked(1920, 1080, 60, 30000);
+        t.got("hevc", 1920, 1080);
+        t.got("hevc", 1920, 1080);
+        want("nothing yet", t.line().contains("Asked: 1920x1080, 60 a second, 30.0 Mbit/s. No picture came."));
+        for (int i = 0; i < 60; i++) t.came(i * 16667L, 9000);
+        for (int i = 0; i < 59; i++) t.seen(i * 16667L);
+        t.seen(16667L);                                 // twice the same one, and one that never came
+        t.seen(5);
+        t.lost(2);
+        long[] n = t.second();
+        want("a second with everything in it", n[0] == 61 && n[1] == 540000 && n[2] == 0);
+        Thread.sleep(60);
+        t.seen(59 * 16667L);
+        t.sound(48000);
+        t.heard(24000);
+        String line = t.line();
+        want(line, line.contains("Got: hevc 1920x1080. 60 came, 2 lost, 60 shown, 1 late;") && line.contains(" at most.") && line.endsWith("Sound: 1.0 s came, 0.5 s played."));
+        t.second();
+        for (int i = 100; i < 124; i++) {
+            t.came(i, 300);
+            t.seen(i);
+        }
+        want("24 small ones and none missing: nothing moves", t.second()[2] == 1);
+        for (int i = 200; i < 224; i++) {
+            t.came(i, 20000);
+            t.seen(i);
+        }
+        want("24 large ones: it moves, only slowly", t.second()[2] == 0);
+        for (int i = 300; i < 324; i++) t.came(i, 300);
+        want("small, but not shown", t.second()[2] == 0);
+        want("nothing at all comes, and nothing is missing", t.second()[2] == 1);
+        Tally s = new Tally("Thor shown to your PC", true);
+        s.asked(1920, 1080, 60, 12000);
+        s.got("h264", 1920, 1080);
+        s.came(1, 100);
+        s.seen(1);
+        s.held(true);
+        s.held(true);
+        s.held(false);
+        want(s.line(), s.line().contains("Given: h264 1920x1080. 1 sent, 1 seen over there, 0 late, held back 1 times for ") && s.line().contains("there and back "));
+    }
+
+    static List<String> sums() {
+        return fake.asked.stream().filter(x -> x.startsWith("log look: ")).collect(java.util.stream.Collectors.toList());
+    }
+
     /** The Go looks at this device. */
     static void shown() throws Exception {
         top.clear();
@@ -1213,6 +1267,22 @@ public final class Check {
         want("what comes over there: " + w.optJSONObject("shape"), w.optJSONObject("shape").optString("where") + " " + w.optJSONObject("shape").optJSONArray("steer"), "top [\"touch\",\"text\",\"keys\"]");
         want("quick: " + w.optDouble("lag") + " ms, the slow ones " + w.optDouble("lag of the slow ones"), w.optDouble("lag of the slow ones") < 60);
         want("nothing was held back", !s.did.contains("hold"));
+        int full = s.rate;
+        s.pause = 400;                                  // hardly anything moves: each picture is alone on the way, and that's no jam
+        until(() -> false, 4);
+        want("a pause between two pictures isn't a jam", !s.did.contains("hold") && s.rate == full);
+        s.pause = 16;
+        until(() -> false, 1);
+        want("nor when it moves again", !s.did.contains("hold") && s.rate == full);
+        world.ask("glass", "tell", Text.object("behind", true));
+        for (int i = 0; i < 4; i++) {
+            s.pause = 500;
+            until(() -> false, 1.2);
+            s.pause = 16;
+            until(() -> false, .4);
+        }
+        want("the other side keeps one picture back until the next one comes: four still moments, no jam", !s.did.contains("hold") && s.rate == full);
+        world.ask("glass", "tell", Text.object("behind", false));
 
         world.ask("glass", "tell", Text.object("kind", 17, "hex", "000180004000" + "0201ffff0000"));
         world.ask("glass", "tell", Text.object("kind", 20, "hex", "009e01"));
@@ -1232,6 +1302,8 @@ public final class Check {
 
         shell.shown.end();
         want("one press here ends it", until(() -> s.ended && seen().equals("none"), 3));
+        String sum = sums().get(sums().size() - 1);
+        want(sum, sum.contains("Thor shown to your Go") && sum.contains("Given: h264 1280x720") && sum.matches(".* [1-9]\\d+ sent, [1-9]\\d+ seen over there.* held back [1-9]\\d* times for [1-9].*Ended: stopped\\."));
         want("and the other side reads why", until(() -> !window().optBoolean("runs") && window().optString("over").equals("Your Thor closed its screen."), 8));
 
         world.ask("look");

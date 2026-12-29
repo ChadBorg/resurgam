@@ -72,10 +72,8 @@ public final class Touch extends AccessibilityService {
     }
 
     private void finger(int what, int id, int x, int y) {
-        Point p = new Point();
-        Display d = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
-        if (d == null) return;
-        d.getRealSize(p);
+        Point p = Wide.of(getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY));
+        if (p.x == 0) return;
         float px = Math.min(p.x - 1, x * p.x / 65536f), py = Math.min(p.y - 1, y * p.y / 65536f);
         if (what == 3) {
             for (Finger f : fingers.values()) f.up = true;

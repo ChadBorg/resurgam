@@ -25,7 +25,7 @@ final class Sight {
         /** Something changed: for the pages. */
         void sight(JSONObject state);
 
-        /** Once a second: {hz, ms, mbit}. */
+        /** Once a second: {hz, ms, mbit, want, still}. want: pictures a second that were asked for. still: nothing moves over there, so few pictures aren't a fault. */
         void numbers(JSONObject n);
 
         Lens lens();
@@ -191,8 +191,9 @@ final class Sight {
         private final AtomicBoolean ended = new AtomicBoolean();
         volatile boolean on;
         private String id = "", state = "calling", why = "", words = "", note = "", digits = "", engine = "", codec = "", where = "";
-        private int w, h, fps, shown, ms = -1;
-        private long bytes, since = System.nanoTime();
+        private int w, h, fps, ms = -1, number = -1;
+        private long since = System.nanoTime();
+        private volatile Tally tally = new Tally("", false);
         private boolean poor, sound, broke, fingers, fresh, needs, came, renew;
         private Apollo ours;                            // we have begun the desktop there, so we end it
         private long began, awake;                      // when the picture came; when the PC was awake after it was called
@@ -232,9 +233,8 @@ final class Sight {
             since = System.nanoTime();
             if (now != this || !on || passed <= 0) return;
             if (engine.equals("moonlight")) ms = Engine.echo();
-            home.numbers(Text.object("hz", Math.round(shown / passed), "ms", ms, "mbit", Math.round(bytes * 8 / passed / 1e5) / 10.0));
-            shown = 0;
-            bytes = 0;
+            long[] n = tally.second();
+            home.numbers(Text.object("hz", Math.round(n[0] / passed), "ms", ms, "mbit", Math.round(n[1] * 8 / passed / 1e5) / 10.0, "want", fps, "still", n[2] == 1 && !poor));
         }
 
         void leave() {
@@ -259,6 +259,7 @@ final class Sight {
 
         void run() {
             long broken = 0;
+            String quiet = "";
             hands.execute(this::clock);
             while (true) {
                 synchronized (this) {
@@ -267,6 +268,7 @@ final class Sight {
                     broke = needs = renew = came = false;
                     note = "";
                 }
+                tally = new Tally(name(see) + " seen here", false);
                 String why = "broken", words = "";
                 boolean worth = false;                  // whether another try could help
                 if (!called && !came && home.silent() && !wake(false)) break;
@@ -296,6 +298,9 @@ final class Sight {
                     home.log("sight: " + e.getClass().getSimpleName());
                 }
                 on = false;
+                String last = tally.line() + " Ended: " + (halt.on() ? "left" : renew ? "another quality" : why) + ".";
+                if (came) home.log(last);               // the others only when nothing follows: a PC that has just woken up is asked again and again
+                quiet = came ? "" : last;
                 over();
                 if (halt.on()) break;
                 if (renew) {                            // another quality was wanted: at once, without a word
@@ -319,6 +324,7 @@ final class Sight {
                 tell("again", why, "The line broke. Trying once more.");
                 halt.sleep(700);
             }
+            if (!quiet.isEmpty()) home.log(quiet);
             lens.close();
             if (ours != null) quit(ours);
         }
@@ -401,7 +407,8 @@ final class Sight {
 
         private JSONObject begin(int port) throws Away, No {
             String id = Text.number(32);
-            JSONObject q = Text.object("id", id, "see", see, "can", lens.can());
+            JSONObject can = lens.can(), q = Text.object("id", id, "see", see, "can", can);
+            tally.asked(can.optInt("w"), can.optInt("h"), can.optInt("fps"), 0);
             if (port > 0) Text.put(q, "port", port);
             JSONObject r = ask("/sight", q, 12);
             this.id = id;
@@ -435,9 +442,8 @@ final class Sight {
         }
 
         private void there() {
+            tally.second();
             synchronized (this) {
-                shown = 0;
-                bytes = 0;
                 since = System.nanoTime();
                 began = System.nanoTime() / 1000000;
                 came = on = true;
@@ -521,6 +527,8 @@ final class Sight {
                 throw n.status == 403 || n.words.toLowerCase(java.util.Locale.ROOT).contains("permission") ? new No(403, "rights", "Apollo knows this Thor, but doesn't let it do anything yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.") : n;
             }
             if (!i.busy) ours = a.again(new Halt());
+            tally.asked(w, h, fps, kbps(w, h, fps));
+            number = -1;
             int wrong = Engine.begin(this, line.host(), i.version, i.gfe.isEmpty() ? null : i.gfe, url.isEmpty() ? null : url, i.codecs, w, h, fps, kbps(w, h, fps), 1184, formats, 1, (formats & Engine.HEVC) != 0, key, iv);
             long up = System.nanoTime();
             try {
@@ -645,6 +653,7 @@ final class Sight {
                         for (int i = 0; i < Math.min(8, may.length()); i++) if (may.optString(i).matches("pad|touch|mouse|keys|text")) steer.put(may.optString(i));
                         sound = s.optBoolean("sound");
                     }
+                    tally.got(codec, w, h);
                     if (other) {
                         lens.open(codec, w, h, fps, s.optInt("turn"));
                         needs = true;
@@ -654,9 +663,7 @@ final class Sight {
                     break;
                 case Ray.PICTURE:
                     boolean first = (flags & 1) != 0;
-                    synchronized (this) {
-                        bytes += size;
-                    }
+                    tally.came(time, size);
                     if (needs && !first) break;
                     ByteBuffer room = lens.room(size, first, time);
                     boolean taken = room != null && room.remaining() >= size;
@@ -680,6 +687,7 @@ final class Sight {
                     synchronized (pcm) {
                         if (ear == 0) ear = Engine.ear();
                         int n = ear == 0 ? 0 : Engine.hear(ear, data, size, pcm);
+                        tally.sound(Math.max(0, n));
                         if (n > 0) lens.sound(pcm, n);
                     }
                     break;
@@ -713,9 +721,7 @@ final class Sight {
 
         /** The picture of this time is on the screen. */
         void shown(long time) {
-            synchronized (this) {
-                shown++;
-            }
+            tally.seen(time);
             Ray r = ray;
             if (r != null) try {
                 r.say(Ray.SEEN, time);
@@ -752,15 +758,16 @@ final class Sight {
                 this.fps = fps;
                 sound = true;
             }
+            tally.got(codec, w, h);
             fresh = true;
             lens.open(codec, w, h, fps, 0);
             return 0;
         }
 
-        @Override public ByteBuffer room(int size, boolean key, long us, int host) {
-            synchronized (this) {
-                bytes += size;
-            }
+        @Override public ByteBuffer room(int size, boolean key, long us, int number) {
+            if (this.number >= 0) tally.lost(number - this.number - 1);
+            this.number = number;
+            tally.came(us, size);
             return lens.room(size, key, us);
         }
 
@@ -774,6 +781,7 @@ final class Sight {
         }
 
         @Override public void sound(short[] pcm, int frames) {
+            tally.sound(frames);
             if (home.kept("mute").isEmpty() && Engine.waiting() < 60) lens.sound(pcm, frames);
         }
 
@@ -904,6 +912,12 @@ final class Sight {
     void shown(long time) {
         Look l = now;
         if (l != null) l.shown(time);
+    }
+
+    /** So much of the sound has gone to the ear, in 1/48000 s. */
+    void heard(int frames) {
+        Look l = now;
+        if (l != null) l.tally.heard(frames);
     }
 
     /** The glass was gone for a moment: the next picture has to be a whole one. */

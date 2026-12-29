@@ -108,6 +108,7 @@ public final class Sun {
         Check.want("another quality: a blink, and it goes on", Check.until(() -> now().optString("quality").equals("quick") && now().optString("state").equals("on"), 1) && Check.until(() -> g.opened == 2, 10) && is("on", 5));
         Check.shell.leaves();
         Check.want("Back ends it", is("none", 2) && Check.until(() -> g.closed == 1, 5));
+        Check.want("what it came to: " + Check.sums(), Check.sums().size() == 2 && Check.sums().get(0).matches(".*PC seen here.*Got: \\w+ 1280x720\\. [1-9]\\d+ came, \\d{1,2} lost, [1-9]\\d+ shown.*Ended: another quality\\."));
     }
 
     private static boolean busy() {
