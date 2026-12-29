@@ -40,19 +40,20 @@ const bent = (s, k, sway, tails) => {
 // The same body, no longer straight towards us: at each height he's an oval, half as wide again as he is deep, and that is turned by a (in radians) to the left of the picture. The hips turn further than the shoulders.
 // stir: what a step does to the coat's hem: [the far front, the near front, the back], each to the right
 const ROUND = [[-124, 24], [-112, 39], [-99, 39], [-86, 35], [-73, 31], [-62, 34], [-40, 43], [-8, 52]], DEEP = .62
-export const turned = (a, stir = null) => (x, y) => {
+// lean: how far his shoulders are ahead of his hips
+export const turned = (a, stir = null, lean = 0) => (x, y) => {
   const r = between(ROUND, y), u = Math.max(-1, Math.min(1, x / r)), w = a * between([[-112, .86], [-74, 1], [-8, 1.12]], y), f = stir && y > -68 ? ((y + 68) / 60) ** 1.3 * between([[-40, stir[0]], [-12, stir[0]], [10, stir[1]], [48, stir[2]]], x) : 0
-  return [x * Math.cos(w) - DEEP * r * Math.sqrt(1 - u * u) * Math.sin(w) + f, y]
+  return [x * Math.cos(w) - DEEP * r * Math.sqrt(1 - u * u) * Math.sin(w) + f - (lean && y < -40 ? lean * Math.min(1, (-40 - y) / 66) : 0), y]
 }
 const far = (a, y) => between(ROUND, y) * Math.hypot(Math.cos(a), DEEP * Math.sin(a))          // how far his outline goes from the middle
 // Round the corner it's still the same cloth: no light line there, a dark one. d: on which side the corner is
 const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || (x - s.ox) * d < 0) continue; let out = 0; for (let k = 1; k < 5; k++) if (!s.has(x + k * d, y)) out = 1; if (!out && s.data[i + 4] === M.coat && s.data[i - 4] === M.coat) s.put(x, y, M.coat, 0, 0, -3) } }
-export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null} = {}) {
-  const s = new Sheet(132, 128, 66, 122), cloth = turn ? aside(s, turned(turn, stir)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0} = {}) {
+  const s = new Sheet(132, 128, 66, 122), cloth = turn ? aside(s, turned(turn, stir, lean)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   cloth(false, true)
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
-  if (turn) { cloth(0, 0, true); s.poly([[far(turn, -108) - 3, -108], [far(turn, -99), -99], [far(turn, -86), -86], [far(turn, -73) - 1, -73], [far(turn, -60), -60], [far(turn, -40) + (stir ? stir[2] * .4 : 0), -40], [far(turn, -9) + (stir ? stir[2] : 0), -9], ...ragged([far(turn, -9) + (stir ? stir[2] : 0), -9], [4, -8], 5, 4.6, 0, 8), [4, -8], [6, -60], [8, -108]], M.coat, {puff: 6, lift: -.9}) }
+  if (turn) { cloth(0, 0, true); const lie = p => p.map(([x, y]) => [x - (y < -40 ? lean * Math.min(1, (-40 - y) / 66) : 0), y]); s.poly(lie([[far(turn, -108) - 3, -108], [far(turn, -99), -99], [far(turn, -86), -86], [far(turn, -73) - 1, -73], [far(turn, -60), -60], [far(turn, -40) + (stir ? stir[2] * .4 : 0), -40], [far(turn, -9) + (stir ? stir[2] : 0), -9], ...ragged([far(turn, -9) + (stir ? stir[2] : 0), -9], [4, -8], 5, 4.6, 0, 8), [4, -8], [6, -60], [8, -108]]), M.coat, {puff: 6, lift: -.9}) }
   if (legs) { cloth(0, 0, true); legs(s); cloth(false) } else { cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
   leg(s, [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], 1.5); leg(s, [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]], 2.6) }
   cloth(true)
@@ -77,7 +78,7 @@ export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway =
   // the belt lies round all of it, a little lower on the side of the free leg; its clasp as we know it
   const at = x => lerp(BELT[0], BELT[1], (x + 29) / 58); s.group(() => { s.poly([[-29, at(-29)], [0, at(0) + 1], [29, at(29)], [29, at(29) + 4.6], [0, at(0) + 5.8], [-29, at(-29) + 4.6]], M.dark, {flat: true, lift: 1}); s.line([[-29, at(-29) + .6], [0, at(0) + 1.6], [29, at(29) + .6]], 1, M.gold, {lift: -1.6}); s.line([[-29, at(-29) + 4], [0, at(0) + 5], [29, at(29) + 4]], 1, M.gold, {lift: -2.4}) }, M.dark, 0)
   { const x = -6, y = at(x) + .6; s.group(() => { s.poly([[x - 3.4, y], [x + 3.4, y], [x + 3.4, y + 7], [x - 3.4, y + 7]], M.gold, {puff: 1.6, lift: -.4}); s.poly([[x - 1.4, y + 2], [x + 1.4, y + 2], [x + 1.4, y + 5], [x - 1.4, y + 5]], M.dark, {flat: true}) }, M.dark, 0) }          // a little aside: his hand is over the middle
-  if (turn) { cloth(0, 0, true); const e = far(turn, -72) - 2, x0 = turned(turn)(29, BELT[1])[0]
+  if (turn) { cloth(0, 0, true); const e = far(turn, -72) - 2 - lean * .5, x0 = turned(turn, null, lean)(29, BELT[1])[0]
     s.poly([[x0 - 1, BELT[1] - .2], [e, BELT[1] - 1.4], [e, BELT[1] + 3], [x0 - 1, BELT[1] + 4.6]], M.dark, {flat: true, lift: .4}); s.line([[x0 - 1, BELT[1] + .6], [e, BELT[1] - .6]], 1, M.gold, {lift: -2}); s.line([[x0 - 1, BELT[1] + 4], [e, BELT[1] + 2.6]], 1, M.gold, {lift: -2.8}); cloth(true) }
   // the lapels: the coat's lining turned over, from the neck to the belt; their gold edge is the one that runs down to the hem
   for (const d of [-1, 1]) { const g = p => up(d < 0 ? mirror(p) : p), notch = d < 0 ? -90 : -91.5
