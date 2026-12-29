@@ -15,6 +15,7 @@
     legion run                      the service: on the PC it listens, elsewhere it keeps asking the PC what is new
 
     legion look on|off              whether your other devices may look into this one
+    legion look hide <name|path>    hides it on this device, with all that is in it. "unhide" shows it again, "hidden" lists them
     legion sight go|thor|box        shows that device's screen here. "stop" closes it. on|off: whether this one's screen may be seen
     legion sight claude on|off|?    whether a Claude that looks for a fault may take single pictures of the screens. On: only on the PC
     legion sight picture go|thor|box [--every 2 --for 20]        such a picture, for a Claude. Prints where it lies
@@ -723,6 +724,56 @@ class Again:
         return os.stat(self.path, follow_symlinks=follow_symlinks)
 
 
+def same_name(name):
+    """A name as it is compared: big and small letters are the same, and Windows forgets dots and spaces at the end."""
+    return unicodedata.normalize("NFKC", name).casefold().rstrip(". ") or name
+
+
+def steps(path):
+    """The names in a path, one below the other."""
+    return tuple(same_name(p) for p in (re.split(r"[\\/]", path[4:] if path.startswith("\\\\?\\") else path) if WINDOWS else path.split("/")) if p)
+
+
+def is_path(text):
+    return "/" in text or WINDOWS and ("\\" in text or re.fullmatch(r"[a-zA-Z]:", text) is not None) or text in (".", "..", "~")
+
+
+class Hidden:
+    """What the owner has hidden on this device ("hide" in settings.json): names, wherever they lie, and paths. All that is in them is hidden with them."""
+    def __init__(self, given, home):
+        self.names, self.paths = set(), set()
+        for one in given if isinstance(given, list) else [given]:
+            one = str(one).strip()
+            one = one.rstrip("\\/" if WINDOWS else "/") or one
+            if is_path(one):                    # "Taxes/" is a name
+                self.paths |= self.ways(one, home)
+            elif one:
+                self.names.add(same_name(one))
+        self.mark = frozenset(self.names), frozenset(self.paths)
+
+    @staticmethod
+    def ways(path, home):
+        """Both: as it is written, and where it leads."""
+        path = os.path.abspath(os.path.join(home, os.path.expanduser(path + "\\" * (path[1:] == ":"))))
+        out = {steps(path)}
+        with contextlib.suppress(OSError, ValueError, No):
+            out.add(steps(spelled_out(os.path.realpath(path))))
+        return out
+
+    def named(self, names):
+        return bool(self.names) and not self.names.isdisjoint(map(same_name, names))
+
+    def holds(self, way, above=0):
+        """Whether one of the paths leads to these steps or to something above them. above: so many of the first don't count."""
+        return any(len(p) > above and way[:len(p)] == p for p in self.paths)
+
+    def here(self, folder):
+        """A test for the names in that folder: whether this one isn't shown."""
+        way = steps(folder)
+        here = self.names | {p[-1] for p in self.paths if p and p[:-1] == way}
+        return lambda name: bool(here) and same_name(name) in here
+
+
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
     FULL = 100000                               # so many of a folder at most
@@ -732,6 +783,46 @@ class Eyes:
         given = read(os.path.join(at, "settings.json"), {})
         self.home = os.path.realpath(given.get("look_at") or ("/sdcard" if head == "thor" else os.path.expanduser("~")))
         self.given = given.get("look_disks")            # for tests
+        self.hiding = None                              # (which settings, when, the list, what it means)
+
+    # what the owner has hidden
+    def hides(self):
+        """The list, read again as soon as the settings have changed. If they are gone or broken, what was hidden stays hidden."""
+        at, now, old = os.path.join(self.at, "settings.json"), time.monotonic(), self.hiding
+        try:
+            s = os.stat(at); stamp = s.st_mtime_ns, s.st_size, s.st_ino
+        except OSError:
+            stamp = None
+        if old and old[0] == stamp and now - old[1] < 5:            # links and cards may lead somewhere else by then
+            return old[3]
+        given = old[2] if old else []
+        if stamp and (not old or old[0] != stamp):
+            try:
+                what = read(at, None, must=True)
+            except OSError:
+                if not old:
+                    raise
+                return old[3]
+            given = what.get("hide") or [] if isinstance(what, dict) else given
+        self.hiding = stamp, now, given, Hidden(given, self.home)
+        return self.hiding[3]
+
+    def hidden(self, path, own=""):
+        """Whether the owner has hidden that path of this device. own: a folder of ours, of which only what lies in it counts."""
+        way, hides = steps(spelled_out(os.path.realpath(path))), self.hides()
+        roots = [steps(os.path.realpath(own))] * bool(own) + sorted((steps(r) for r, _ in self.roots()), key=len, reverse=True)
+        root = next((r for r in roots if way[:len(r)] == r), ())
+        return not hides.names.isdisjoint(way[len(root):]) or hides.holds(way, len(root) if own and root == roots[0] else 0)
+
+    def above(self, path):
+        """Whether something hidden by its path lies in there. Moved along with that folder, it would come to light."""
+        way = steps(spelled_out(os.path.realpath(path)))
+        return any(p[:len(way)] == way for p in self.hides().paths)
+
+    def mentions(self, command):
+        """Whether a command on the PC, written small and with \\ for every slash, names something hidden as part of a path."""
+        text = unicodedata.normalize("NFKC", command); hides = self.hides()
+        return any(re.search(rf"\\{n}(?!\w)|(?<!\w){n}\\", text) for n in map(re.escape, hides.names | {p[-1] for p in hides.paths if p}))
 
     # where things are
     def disks(self):
@@ -781,7 +872,7 @@ class Eyes:
 
     def fits(self, parts, disk, folder=False):
         """Whether these names, below one of the roots, are for the others to see. folder: the last one is one, too."""
-        if any(secret(p, i < len(parts) - 1 or folder) for i, p in enumerate(parts)):
+        if any(secret(p, i < len(parts) - 1 or folder) for i, p in enumerate(parts)) or self.hides().named(parts):
             return False
         low = [p.casefold() for p in parts[:2]]
         if disk and low[:1] and low[0] in SYSTEM | PROGRAMS:
@@ -792,6 +883,8 @@ class Eyes:
         """The place of a real path, or nothing if nobody may see it."""
         fold = os.path.normcase
         if fold(real) == fold(self.at) or fold(real).startswith(fold(self.at) + os.sep):         # the keys lie there
+            return ""
+        if self.hides().holds(steps(real)):
             return ""
         for root, name in sorted(self.roots(), key=lambda r: -len(r[0])):
             stem = root.rstrip(os.sep) + os.sep
@@ -861,7 +954,10 @@ class Eyes:
     def seen(self, real, parts):
         """What of a folder may be seen: (name, whether it is a folder, the entry of the disk). How many have names nobody can write, and how many are private."""
         private, disk, out, odd = 0, bool(parts and parts[0][:1] == "+" and parts[0][1:] in self.disks()), [], 0
-        names = parts[1:] if disk else parts
+        names, hides = parts[1:] if disk else parts, self.hides()
+        if hides.holds(steps(real)):            # hidden while somebody was searching
+            return [], 0, 0
+        here = hides.here(real)
         with os.scandir(real) as all_:
             for e in all_:
                 try:
@@ -874,7 +970,7 @@ class Eyes:
                             private += e.name.casefold() not in JUNK
                             continue
                         link = link or s.st_reparse_tag == 0xA0000003                           # a junction
-                    if len(names) < 2 and not self.fits([*names, e.name], disk, folder) or secret(e.name, folder):
+                    if len(names) < 2 and not self.fits([*names, e.name], disk, folder) or secret(e.name, folder) or here(e.name):
                         private += e.name.casefold() not in JUNK
                         continue
                     if link or os.path.join(real, e.name) == self.at:
@@ -912,7 +1008,7 @@ class Eyes:
         parts = split(a["at"])[1] or []
         real, sort, down = self.real(parts, True), a.get("sort") or "name", bool(a.get("down"))
         first, most = max(0, int(a.get("first") or 0)), max(1, min(1000, int(a.get("most") or 500)))
-        key, now = (real, sort, down), time.monotonic()
+        key, now = (real, sort, down, self.hides().mark), time.monotonic()
         with self.lock:                         # the next page is of the same list
             kept = self.pages.get(key) if first else None
         if not kept or now - kept[0] > 60:
@@ -947,6 +1043,8 @@ class Eyes:
     def shelf(self):
         out = []
         for name, (path, called) in self.disks().items():
+            if self.hides().holds(steps(path)):
+                continue
             with contextlib.suppress(OSError):
                 use = shutil.disk_usage(path)
                 out.append({"name": called, "at": f"{self.head}:/+{name}", "kind": "disk", "size": use.total, "free": use.free})
@@ -1043,7 +1141,7 @@ class Eyes:
                 del self.walks[old]
             if more:
                 w = self.walks.get(more)
-                if not w or w["on"] or w["at"] != a["at"]:
+                if not w or w["on"] or w["at"] != a["at"] or w["hides"] != self.hides().mark:
                     raise No(410, "gone", "That search is over. Begin again.")
             else:
                 words = unicodedata.normalize("NFC", str(a.get("words") or "")).casefold().split()[:12]
@@ -1051,7 +1149,7 @@ class Eyes:
                 if not words and not fits:
                     raise No(400, "words", "What should I look for?")
                 parts = split(a["at"])[1] or []
-                w = {"at": a["at"], "walk": self.walk(self.real(parts, True), parts, words, fits or (lambda i: True)), "hits": 0, "looked": 0, "in": a["at"]}
+                w = {"at": a["at"], "walk": self.walk(self.real(parts, True), parts, words, fits or (lambda i: True)), "hits": 0, "looked": 0, "in": a["at"], "hides": self.hides().mark}
                 more = secrets.token_hex(8)
                 while len(self.walks) >= (8 if self.head == "box" else 4):
                     del self.walks[min(self.walks, key=lambda k: self.walks[k]["last"])]
@@ -1114,11 +1212,13 @@ class Eyes:
             raise No(422, "stays", "What lies there runs by itself on the PC, so I put nothing in it.")
         return real
 
-    def fresh(self, name, folder=False):
+    def fresh(self, name, folder=False, into=""):
         """A name for something new here."""
         new = fits_there(name)
         if secret(new, folder):
             raise No(422, "stays", "Things with such a name stay where they are.")
+        if self.hides().named([new]) or into and self.hides().holds(steps(os.path.join(into, new))):
+            raise No(422, "stays", f"\"{shows(new)}\" is hidden on {YOUR[self.head]}, so nothing new goes there.")
         if self.head == "box" and new.casefold() in PROFILES:
             raise No(422, "stays", "What lies in a folder of that name runs by itself on the PC, so I don't make one.")
         return new
@@ -1126,7 +1226,7 @@ class Eyes:
     def folder(self, a):
         if not re.search(r"[^\s./\\-]", a["name"]):
             raise No(422, "name", "That name doesn't work.")
-        real, name = self.goal(a["at"]), self.fresh(a["name"], True)
+        real = self.goal(a["at"]); name = self.fresh(a["name"], True, real)
         for n in range(1, 1000):
             new = name if n == 1 else f"{name} ({n})"
             try:
@@ -1874,7 +1974,7 @@ class Porter:
                 raise
             raise No(404, "nowhere", f"There's no folder \"{shows((split(j['to'])[1] or [''])[-1])}\" on {YOUR[me.head]} to put it in.")
         what = self.look.about(j["from"])
-        name = me.fresh(str(j.get("name") or what["name"]), what["kind"] == "folder")
+        name = me.fresh(str(j.get("name") or what["name"]), what["kind"] == "folder", folder)
         words = ""
         if me.head == "box" and _TRAPS.match(name.casefold()):
             raise No(422, "stays", "Windows reads such a file by itself as soon as it sees it, so I don't put it there.")
@@ -1983,7 +2083,7 @@ class Porter:
 
     def whole(self, at, halt):
         """Everything in a folder: (place, path below, size or -1 for a folder, time). And how much has to stay."""
-        out, todo, left = [], collections.deque([(at, "")]), 0
+        out, todo, left, hides = [], collections.deque([(at, "")]), 0, self.eyes.hides()
         while todo:
             at, below = todo.popleft()
             used, first = set(), 0
@@ -1996,7 +2096,7 @@ class Porter:
                     left += 1; break            # one folder that can't be read, among the others
                 for i in r["items"]:
                     name, folder = fits_there(i["name"]), i["kind"] == "folder"
-                    if i.get("link") or secret(name, folder) or self.eyes.head == "box" and (_TRAPS.match(name.casefold()) or name.casefold() in PROFILES) or "size" not in i and not folder:
+                    if i.get("link") or secret(name, folder) or hides.named([name]) or self.eyes.head == "box" and (_TRAPS.match(name.casefold()) or name.casefold() in PROFILES) or "size" not in i and not folder:
                         left += 1; continue
                     stem, dot, end = name.rpartition(".")
                     new, n = name, 1
@@ -2794,8 +2894,10 @@ def brain():
         return sys.modules["legion_brain"]
 
 
-def closed(mind, path, folder=None):
-    """Why this file may not leave the PC, or nothing. What was made in the errand's own folder always may."""
+def closed(mind, path, folder=None, eyes=None):
+    """Why this file may not leave the PC, or nothing. What was made in the errand's own folder always may, unless it is hidden."""
+    if eyes and eyes.hidden(path, folder or ""):
+        return "That is hidden on this PC, so it stays here."
     real = lambda p: os.path.normcase(os.path.realpath(p))
     with contextlib.suppress(ValueError):       # another drive
         if folder and os.path.commonpath([real(path), real(folder)]) == real(folder):
@@ -2819,7 +2921,7 @@ def plain(words):
 class Hooks:
     """What the brain may do while it works on one errand."""
     def __init__(self, box, errand):
-        self.box, self.errand, self.single = box, errand, threading.Lock()
+        self.box, self.errand, self.single, self.eyes = box, errand, threading.Lock(), box.desk.eyes
 
     def ask(self, what, detail=""):
         with self.single:
@@ -3326,7 +3428,7 @@ class Box:
             try:
                 own = named(f.get("to"))
                 own = [h for h in own if h in to] or to if e["sure"] else own or to
-                if why := closed(self.mind, f["path"], e["folder"]):
+                if why := closed(self.mind, f["path"], e["folder"], self.desk.eyes):
                     raise ValueError(why)
                 files.append(self.offer(f["path"], own, "box", e["id"]))
             except (OSError, KeyError, TypeError, ValueError) as why:
@@ -5254,6 +5356,8 @@ def do_send(me, what, words):
         path = next(iter(here.values()), path)
     if path and sight and sight.kept(me.at, path):
         print("That's a picture a Claude took to look for a fault. It stays on this device."); return 1
+    if any(me.eyes.hidden(p, me.downloads) for p in {path, *here.values()} - {None, ""}):
+        print(f"That is hidden on {YOUR[me.head].replace('your', 'this')}, so it stays here."); return 1
     if path and me.head == "box" and (why := closed(brain(), path, me.downloads)):
         print(why); return 1
     if not path:
@@ -5371,9 +5475,11 @@ def do_join(at, words, name):
                 if status != 200:
                     words = what.get("words") or f"The mother box said no, without a reason (number {status}). Get a new code there and try that."; continue
                 old = read(os.path.join(at, "settings.json"), {})
+                if hide := read(os.path.join(at, "hidden.json")):
+                    old.setdefault("hide", hide)
                 os.makedirs(at, mode=0o700, exist_ok=True)
                 keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
-                gone(os.path.join(at, "known.json"))
+                gone(os.path.join(at, "known.json")); gone(os.path.join(at, "hidden.json"))
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()
                 print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}"); return 0
         except (OSError, http.client.HTTPException, ValueError, AttributeError):
@@ -5383,7 +5489,9 @@ def do_join(at, words, name):
 
 
 def do_leave(me):
-    said = ""
+    said, hide = "", read(me.path("settings"), {}).get("hide")
+    if hide:                                    # linked again some day, it is still hidden
+        keep(me.path("hidden"), hide)
     gone(me.path("settings"))                   # first, so the service ends without a word
     try:
         me.ask("POST", "/unpair", {"head": me.head}, 3)
@@ -5416,6 +5524,56 @@ def do_look(at, me, on):
     word = "legion" if me.head == "box" or shutil.which("legion") else f'python3 -I "{os.path.abspath(__file__)}"'
     print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works. To open it again: {word} look on")
     return 0
+
+
+def do_hide(at, me, what, words):
+    """Hides folders and files of this device from all the others, by name or by path. Anybody may hide something, a Claude too. Only the owner's own hand shows it again."""
+    file, eyes, here = os.path.join(at, "settings.json"), me.eyes, YOUR[me.head].replace("your", "this")
+    kept = read(file, {}).get("hide") or []
+    kept = [str(o) for o in (kept if isinstance(kept, list) else [kept])]
+    if what == "hidden":
+        print("\n".join([f"Hidden on {here}:", *(f"  {shows(o)}" for o in kept)]) if kept else f"You have hidden nothing on {here}. Folders with passwords, keys and private data always are."); return 0
+    if what == "unhide" and by_claude(at):
+        print("Only the owner can show something again, not Claude."); return 1
+    if what == "unhide" and not (sys.stdin and sys.stdin.isatty()):
+        print("That needs your own hand at the keys: type it in a terminal on this device."); return 1
+    words = words.strip().strip("\"'").strip()
+    if not words or not is_path(words) and not re.search(r"[^\s.]", words):
+        print(f"Which one? legion look {what} \"Tax papers\", or only one of them, by its path: legion look {what} ~/Documents/Taxes"); return 1
+    if m := re.match(r"(?i)(go|thor|pc|box):", words):          # as the window writes it
+        head = {"pc": "box"}.get(m[1].lower(), m[1].lower())
+        if head != me.head:
+            print(f"That lies on {YOUR[head]}. It can only be done there."); return 1
+        parts = split(head + (words[m.end() - 1:].replace("\\", "/") if WINDOWS else words[m.end() - 1:]))[1]
+        disk = eyes.disks().get(parts[0][1:]) if parts and parts[0][:1] == "+" else None
+        if parts and parts[0][:1] == "+" and not disk and not os.path.lexists(os.path.join(eyes.home, parts[0])):
+            print("That card or disk isn't in right now. Put it in first."); return 1
+        words = me.downloads if parts is None else os.path.join(disk[0] if disk else eyes.home, *parts[bool(disk):], "")
+    if is_path(words):
+        words = os.path.expanduser(words)
+        words = os.path.abspath(words if os.path.lexists(words) else os.path.join(eyes.home, words))
+    meant = lambda o: Hidden.ways(o, eyes.home) if is_path(o) else {("", same_name(o))}
+    alike = lambda o: bool(meant(o) & meant(words))
+    if what == "hide":
+        if is_path(words) and any(steps(eyes.home)[:len(w)] == w for w in meant(words)):
+            print(f"That would hide everything on {here}. To close it as a whole: legion look off"); return 1
+        if not any(map(alike, kept)):
+            keep(file, {**read(file, {}), "hide": [*kept, words]})
+        if not is_path(words):
+            print(f"Everything called \"{shows(words)}\" on {here} is hidden now, wherever it lies, with all that is in it.")
+        elif os.path.lexists(words):
+            print(f"{shows(words)} is hidden now, with all that is in it.")
+        else:
+            print(f"There is no {shows(words)} on {here} right now. Look whether it's written right. As soon as there is one, it's hidden.")
+        return 0
+    out = [o for o in kept if alike(o)] or [o for o in kept if not is_path(words) and is_path(o) and steps(o)[-1:] == (same_name(words),)]
+    if len(out) > 1 and not any(map(alike, out)):
+        print("\n".join(["Which of them?", *(f"  {shows(o)}" for o in out)])); return 1
+    if not out:
+        print(f"You haven't hidden \"{shows(words)}\" on {here}." + (" Legion hides that by itself, always." if secret(os.path.basename(words), True) else " This shows what you have hidden: legion look hidden")); return 1
+    settings = read(file, {}); left = [o for o in kept if o not in out]; settings.pop("hide", None)
+    keep(file, {**settings, "hide": left} if left else settings)
+    print(f"{shows(out[0])} can be seen from your other devices again." if not is_path(out[0]) or not eyes.hidden(os.path.join(eyes.home, os.path.expanduser(out[0]))) else f"{shows(out[0])} is off the list, but something else you have hidden still covers it: legion look hidden"); return 0
 
 
 def do_update(at, me, words):
@@ -5517,6 +5675,8 @@ def main(args):
     words = " ".join(args).strip()
     if what == "look" and words in ("on", "off"):
         return do_look(at, me, words == "on")
+    if what == "look" and args[:1] in (["hide"], ["unhide"], ["hidden"]):
+        return do_hide(at, me, args[0], " ".join(args[1:]))
     if what == "update":
         return do_update(at, me, words)
     if what == "sight" and sight:
