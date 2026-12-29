@@ -20,7 +20,7 @@ import org.json.JSONObject;
 /** Brings files from the other devices to this one, and takes files from here to them. Whole or not at all; after a break it goes on where it was. */
 final class Carrier {
     private static final int ATONCE = 2;
-    private static final long LONG = 20 * 60 * 1000;            // so long it waits for the PC while nobody is looking
+    static long LONG = 20 * 60 * 1000;                          // so long it waits for the PC, or for the device it comes from, while nobody is looking
     static final Set<String> PROGRAMS = new HashSet<>(java.util.Arrays.asList(("apk apks xapk aab exe msi bat cmd com scr pif ps1 psm1 vbs vbe js jse wsf wsh hta lnk url reg dll cpl jar "
             + "sh bash desktop appimage flatpakref run").split(" ")));
 
@@ -340,6 +340,12 @@ final class Carrier {
                     if (n.status == 503 || n.status == 429 || n.status == 502 && waited < 5000) {
                         say(l, "waiting", n.what, n.words.isEmpty() ? "The other device doesn't answer." : n.words + (n.words.endsWith(".") ? "" : ".") + " It goes on by itself.");
                         if (waited > LONG && !home.seen()) {
+                            if (l.kind.equals("copy") || l.kind.equals("old")) {    // the other device is off for the night: no reason to forget it
+                                synchronized (this) {
+                                    parked.add(l);
+                                }
+                                return;
+                            }
                             why = n.what;
                             words = n.words;
                             break;

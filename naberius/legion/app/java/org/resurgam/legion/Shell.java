@@ -363,7 +363,7 @@ final class Shell implements Carrier.Home {
         changed();
         carrier.look(jobs);
         carrier.files(waiting);
-        if (back) carrier.go();
+        if (back || all) carrier.go();                          // all: somebody looks again
         fresh.heard(n.optInt("fresh"));
     }
 

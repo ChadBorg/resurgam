@@ -806,7 +806,19 @@ public final class Check {
         begun = System.nanoTime();
         r = top.list("go:/");
         want("the Go is off: " + r + " after " + (System.nanoTime() - begun) / 1000000 + " ms", r.optInt("status") == 503 && System.nanoTime() - begun < 11e9);
+        // and stays off, longer than the app waits when nobody looks
+        long usual = Carrier.LONG;
+        Carrier.LONG = 1500;
+        String night = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/late.bin"), "to", "app:")).optString("id");
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        want("it's off for the night: the app rests", until(() -> !shell.carrier.busy(), 30));
+        want("and the copy still waits", job(night).optString("state"), "waiting");
         world.ask("on", "who", "go");
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+        want("the next day it goes on by itself", over(night, 60) && job(night).optString("state").equals("done"));
+        Carrier.LONG = usual;
     }
 
     // ---------------------------------------------------------------- a new version of the app
