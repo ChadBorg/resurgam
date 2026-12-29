@@ -21,8 +21,8 @@ def run(*a, cwd=f"{top}/repo", data=None):
     return r.stdout.strip()
 
 
-def publish(*words):
-    r = subprocess.run(["bash", f"{top}/repo/naberius/legion/app/publish.sh", *words], cwd=top, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+def publish(*words, **more):
+    r = subprocess.run(["bash", f"{top}/repo/naberius/legion/app/publish.sh", *words], cwd=top, env={**env, **more}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
     return r.returncode == 0, r.stdout + r.stderr
 
 
@@ -85,6 +85,12 @@ run("git", "update-ref", "refs/heads/updates", good + "~1", cwd=f"{top}/there")
 ok, said = publish("--push", "The third."); want("put back to the first: no number is given twice", (ok, "somebody has put it back" in said, out()), (True, True, (3, True)))
 run("git", "update-ref", "-d", "refs/heads/updates", cwd=f"{top}/there")
 ok, said = publish("--push", "The fourth."); want("the branch is gone: also then", (ok, "is gone" in said, out()), (True, True, (4, True)))
+was = run("git", "rev-parse", "updates", cwd=f"{top}/there")
+for name, wish in (("one that is out already", "4"), ("an older one", "2"), ("far too high, which would end the updates for good", "44"), ("no number", "1.0.7"), ("with a zero before it", "08")):
+    ok, said = publish("--push", "Skips.", AS=wish); want(f"asked for {name}: nothing goes out, and it says why", (ok, "AS=" in said, run("git", "rev-parse", "updates", cwd=f"{top}/there")), (False, True, was))
+ok, said = publish("--push", "Something.", "AS=7"); want("the wish behind the command isn't taken for a sentence", (ok, "before the command" in said, run("git", "rev-parse", "updates", cwd=f"{top}/there")), (False, True, was))
+ok, said = publish("--push", "Skips two.", AS="7"); want("asked for 1.0.7 after 1.0.4: that's the one", (ok, "Version 1.0.7," in said, out()), (True, True, (7, True))); ok or print(said)
+ok, said = publish("--push", "The one after."); want("and the next one goes on from there", (ok, out()), (True, (8, True)))
 want("the key stays where it is", [p for p in run("git", "log", "--all", "--name-only", "--format=", cwd=f"{top}/there").split() if "p12" in p or "word" in p], [])
 
 shutil.rmtree(top, ignore_errors=True)
