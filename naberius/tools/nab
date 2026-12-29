@@ -18,6 +18,7 @@ case "${1:-}" in
 look)
     # Each picture replaces the last one, in a folder only this person can read.
     out="$XDG_RUNTIME_DIR/naberius-look"; mkdir -p -m 700 "$out"
+    pgrep -x legion-glass >/dev/null && { say "Their screen shows another of their devices right now. Only they get to see that."; exit 1; }
     sleep .35                                    # the bat and its bubble step out of the picture first
     stamp=$(date +%s%N); spectacle -b -n -m -o "$out/screen.png" >/dev/null 2>&1
     for _ in {1..30}; do [ "$(stat -c %.9Y "$out/screen.png" 2>/dev/null | tr -d .)" -gt "$stamp" ] 2>/dev/null && ok=1 && break; sleep .1; done

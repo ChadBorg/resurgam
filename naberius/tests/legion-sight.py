@@ -259,6 +259,25 @@ def pc_looks():
     w.close()
 
 
+def go_plays_there():
+    """nab-box keeps this running beside Moonlight: the PC knows that it is seen, and can end it."""
+    w = World("signs", "go"); go = w.heads["go"]; S.APOLLO = L.sight.APOLLO = apollo = socket.create_server(("127.0.0.1", 0)); S.APOLLO = L.sight.APOLLO = apollo.getsockname()[1]
+    on = lambda: [(x["see"], x["by"], x["state"]) for x in w.heads["go"].ask("GET", "/sight")["sights"]]
+    def beside():
+        r, close = os.pipe(); out, said = [], []
+        t = threading.Thread(target=lambda: out.append(S.only_sign(L, go, os.fdopen(r, "rb"), lambda words, **_: said.append(words), .5))); t.start(); return t, close, out, said
+    try:
+        t, close, out, said = beside(); want("the PC knows who sees it", until(lambda: on() == [("box", "go", "on")]), True)
+        os.close(close); t.join(5); want("and when it's over", (out, on(), said), ([0], [], []))
+        t, close, out, said = beside(); until(lambda: on() and on()[0][2] == "on"); id_ = go.ask("GET", "/sight")["sights"][0]["id"]
+        w.box.sights.over(w.box.sights.all[id_], "stopped"); t.join(5)
+        want("the PC ends it: with its words", (out, said), ([4], ["The mother box closed its screen."])); os.close(close)
+        L.keep(f"{w.box.at}/settings.json", {**L.read(f"{w.box.at}/settings.json", {}), "sight": False})
+        t, close, out, said = beside(); t.join(5); want("the PC is closed to being seen", (out, "closed to being seen" in "".join(said)), ([4], True)); os.close(close)
+    finally:
+        apollo.close(); S.APOLLO = L.sight.APOLLO = 1; w.close()
+
+
 class Thor:
     """The app, as the one that is seen: hears of it in its news, calls, and shows a made picture."""
     def __init__(self, app):
@@ -360,6 +379,14 @@ def claude_sees_nothing():
         want("and doesn't open the device for him", L.sight.command(types.SimpleNamespace(**{**vars(L), "by_claude": lambda at: True}), f"{w.at}/go/state", w.heads["go"], "on"), 1)
     finally:
         L.by_claude = was
+    # another device is on the Go's screen: Naberius gets no picture of it, and keeps his hands off
+    at = f"{top}/his"; os.makedirs(at); put(f"{at}/spectacle", f"#!/bin/sh\ntouch {at}/taken\n"); os.chmod(f"{at}/spectacle", 0o700); shutil.copy("/usr/bin/sleep", f"{at}/legion-glass")
+    look = lambda: subprocess.run(["bash", os.path.join(here, "../tools/nab"), "look"], capture_output=True, text=True, env={**os.environ, "PATH": f"{at}:/usr/bin:/bin", "XDG_RUNTIME_DIR": at})
+    streams = "import importlib.machinery as m, importlib.util as u, sys; l = m.SourceFileLoader('spirit', sys.argv[1]); s = u.module_from_spec(u.spec_from_loader('spirit', l)); l.exec_module(s); print(s.streams())"
+    p = subprocess.Popen([f"{at}/legion-glass", "30"]); time.sleep(.2); r = look()
+    want("no picture of another device's screen", (r.returncode, "Only they" in r.stdout + r.stderr, os.path.exists(f"{at}/taken")), (1, True, False))
+    want("and no hands on it", subprocess.run([sys.executable, "-I", "-c", streams, os.path.join(here, "../tools/spirit.py")], capture_output=True, text=True).stdout.strip(), "True")
+    p.kill(); p.wait(); look(); want("afterwards as ever", os.path.exists(f"{at}/taken"), True)
     told = "".join((get(os.path.join(here, "../tools", n)) or b"").decode() for n in ("naberius.md", "naberius-game.md", "naberius-legion.md")) + (get(os.path.join(here, "../legion/box.md")) or b"").decode()
     want("no helper's text speaks of it", re.findall(r"(?i)legion sight|legion-eye|legion-glass|/sight\b", told), [])
     want("an errand can't call it", [w_ for w_ in ("legion sight go", "python legion_sight.py", "legion.cmd sight thor", "/usr/libexec/naberius/legion-eye", "legion-glass") if not any(re.search(look, w_.replace("/", "\\")) for look, _ in guard_list())], [])
@@ -382,4 +409,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, strangers, claude_sees_nothing, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")

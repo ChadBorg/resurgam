@@ -789,11 +789,11 @@ def command(L, at, me, words):
     return on_pc(L, at, me, see) if me.head == "box" else on_go(L, at, me, see)
 
 
-def only_sign(L, me):
+def only_sign(L, me, ends=None, say=print, every=10):
     """For nab-box: the PC knows that the Go sees its screen, and shows its sign for that long. This opens nothing and shows nothing, so everybody may.
     It ends when its input closes. Does the PC end the look, it prints why and ends with 4. Everything else is no reason to stop a game."""
     gone, id_ = threading.Event(), None
-    threading.Thread(target=lambda: (sys.stdin.buffer.read(), gone.set()), daemon=True).start()
+    threading.Thread(target=lambda: ((ends or sys.stdin.buffer).read(), gone.set()), daemon=True).start()
     while not gone.is_set():
         try:
             if not id_:
@@ -802,14 +802,16 @@ def only_sign(L, me):
             if r["state"] == "over":
                 id_ = None
                 if r["why"] in ("stopped", "taken", "unlinked"):
-                    print(r["words"], flush=True); return 4
+                    say(r["words"], flush=True); return 4
         except L.No as n:
             id_ = None
             if n.what == "closed":
-                print(n.words, flush=True); return 4
+                say(n.words, flush=True); return 4
+            if n.what == "old":
+                return 0
         except L.Away:
             pass
-        gone.wait(10 if id_ else 5)
+        gone.wait(every if id_ else every / 2)
     if id_:
         with contextlib.suppress(L.No, L.Away):
             me.ask("POST", f"/sight/{id_}", {"state": "over"})
