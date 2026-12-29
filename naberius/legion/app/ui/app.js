@@ -3,6 +3,7 @@ import "./pages.js"
 import "./screen.js"
 import {Main, PLACE} from "./main.js"
 import {row} from "./row.js"
+import {Upper} from "./rare/upper.js"
 const page = document.getElementById("page")
 // What the PC told last. It stays when the cave and the files take turns in this page
 const news = {errands: [], vessel: [], ledger: 0}
@@ -11,14 +12,14 @@ const take = n => {
   for (const e of n.errands || []) { const i = news.errands.findIndex(x => x.id === e.id); i < 0 ? news.errands.unshift(e) : news.errands[i] = e } if (n.vessel) news.vessel = n.vessel
 }
 const boot = async () => {
-  await Shell.ready; let main = null, cave = null, Cave = null, next = null, busy = null, began
+  await Shell.ready; let main = null, cave = null, Cave = null, Lower = null, next = null, busy = null, began
   const one = async s => {
     if (s.role === "cave") {                          // what is only for the files, and old by the time they come, isn't kept for them
-      if (cave) return cave.screens(s); if (!Cave) { ({Cave} = await import("./below.js")); if (next) return }
-      main?.stop(); main = window.main = row.page = null; page.replaceChildren(); document.documentElement.dataset.role = s.role; for (const k of ["Button", "Shared", "Words"]) Shell["on" + k] = () => {}; Shell.onSeen = null; cave = new Cave(page); cave.heard = take; await cave.start({state: Shell.state(), copies: Shell.copies()}); return waits(cave)
+      if (cave) return cave.screens(s); if (!Cave) { [{Cave}, {Lower}] = await Promise.all([import("./below.js"), import("./rare/lower.js")]); if (next) return }
+      main?.stop(); main = window.main = row.page = null; page.replaceChildren(); document.documentElement.dataset.role = s.role; for (const k of ["Button", "Shared", "Words"]) Shell["on" + k] = () => {}; Shell.onSeen = null; cave = new Cave(page); cave.heard = take; await cave.start({state: Shell.state(), copies: Shell.copies()}); new Lower(cave); return waits(cave)
     }
     document.documentElement.dataset.role = s.role; if (main) return main.screens(s)
-    const was = !!cave; cave?.stop(); cave = null; for (const k of ["Tell", "Sense", "Numbers", "He", "Tear"]) Shell["on" + k] = null; page.replaceChildren(); main = window.main = new Main(page); main.news = news; row.page = main; wire(main); began = main.start({state: Shell.state(), copies: Shell.copies()}); const see = Shell.sight(); if (was && see.state !== "none") main.sight(see)
+    const was = !!cave; cave?.stop(); cave = null; for (const k of ["Tell", "Sense", "Numbers", "He", "Tear"]) Shell["on" + k] = null; page.replaceChildren(); main = window.main = new Main(page); main.news = news; row.page = main; wire(main); began = main.start({state: Shell.state(), copies: Shell.copies()}); new Upper(main, {again: was}); const see = Shell.sight(); if (was && see.state !== "none") main.sight(see)
     if (was) { if (row.untold) main.refused(...row.untold); row.untold = null; for (const s of Shell.shares()) main.shared(s) }
   }
   // One after the other. The screens may change while the cave is still being fetched: then only the last word counts
