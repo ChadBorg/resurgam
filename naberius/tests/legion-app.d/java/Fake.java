@@ -105,27 +105,38 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     /** Counts what would be to be seen and heard. */
     static final class Glass implements Lens {
         volatile String shape = "";
-        volatile int whole, some, sounds, closed;
+        static int[] size = {1920, 1080, 120};
+        volatile int whole, some, sounds, closed, opened;
+        volatile java.io.ByteArrayOutputStream film;
         volatile boolean blind;                         // nothing can be shown just now
         volatile Shell shell;
         private long time;
         private boolean key;
+        private java.nio.ByteBuffer room;
 
         @Override public JSONObject can() {
-            return Text.object("codecs", new JSONArray().put("hevc").put("h264"), "w", 1920, "h", 1080, "fps", 120);
+            return Text.object("codecs", new JSONArray().put("hevc").put("h264"), "w", size[0], "h", size[1], "fps", size[2]);
         }
 
         @Override public void open(String codec, int w, int h, int fps, int turn) {
+            opened++;
             shape = codec + " " + w + "x" + h + " " + fps + " " + turn;
         }
 
         @Override public java.nio.ByteBuffer room(int size, boolean key, long time) {
             this.time = time;
             this.key = key;
-            return blind ? null : java.nio.ByteBuffer.allocateDirect(size);
+            return room = blind ? null : java.nio.ByteBuffer.allocateDirect(size);
         }
 
         @Override public boolean sent(int size) {
+            java.io.ByteArrayOutputStream f = film;
+            if (f != null) {
+                byte[] b = new byte[size];
+                room.position(0);
+                room.get(b);
+                f.write(b, 0, size);
+            }
             if (key) whole++;
             else some++;
             shell.sight.shown(time);

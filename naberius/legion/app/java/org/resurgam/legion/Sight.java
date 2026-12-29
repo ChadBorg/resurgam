@@ -41,7 +41,7 @@ final class Sight {
 
     /** What an app says to the PC every so often while it looks, and how long a broken line is tried again. */
     private static final int STILL = 10000, AGAIN = 10000, QUICK = 5000;
-    private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Legion under the devices and allow it everything.";
+    private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
     private final ExecutorService hands;
@@ -460,10 +460,11 @@ final class Sight {
             try {
                 url = a.start(i.busy, app, w, h, fps, key, number, home.kept("loud").equals("1"), Engine.wishes());
             } catch (No n) {
-                throw n.status == 403 || n.words.toLowerCase(java.util.Locale.ROOT).contains("permission") ? new No(403, "rights", "Apollo knows this Thor, but doesn't let it do anything yet. On the PC, on Apollo's page, pick Legion under the devices and allow it everything.") : n;
+                throw n.status == 403 || n.words.toLowerCase(java.util.Locale.ROOT).contains("permission") ? new No(403, "rights", "Apollo knows this Thor, but doesn't let it do anything yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.") : n;
             }
             if (!i.busy) ours = a.again(new Halt());
             int wrong = Engine.begin(this, line.host(), i.version, i.gfe.isEmpty() ? null : i.gfe, url.isEmpty() ? null : url, i.codecs, w, h, fps, kbps(w, h, fps), 1184, formats, 1, (formats & Engine.HEVC) != 0, key, iv);
+            long up = System.nanoTime();
             try {
                 if (round.on()) return;
                 if (wrong != 0) throw new IOException("engine");
@@ -482,6 +483,8 @@ final class Sight {
                 // then it ends here
             } finally {
                 on = false;
+                // hung up before it has heard our second knock for the sound, Apollo waits ten seconds for that and answers nobody meanwhile
+                if (wrong == 0) new Halt().sleep(700 - (System.nanoTime() - up) / 1000000);
                 Engine.end();
             }
         }
