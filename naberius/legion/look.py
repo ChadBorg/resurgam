@@ -148,7 +148,7 @@ def clock(t):
 
 
 def day(t, now=None):
-    """Today, Yesterday, Friday, 12 Jul, 3 Aug 2024."""
+    """Today, Yesterday, Friday, Jul 12, Aug 3, 2024."""
     at, today = clock(t), clock(now or time.time())
     if not at or not t:
         return ""
@@ -157,11 +157,11 @@ def day(t, now=None):
         return "Today" if gone < .5 else "Yesterday"
     if 1.5 < gone < 6.5:
         return DAYS[at.tm_wday]
-    return f"{at.tm_mday} {MONTHS[at.tm_mon - 1]}" + (f" {at.tm_year}" if at.tm_year != today.tm_year else "")
+    return f"{MONTHS[at.tm_mon - 1]} {at.tm_mday}" + (f", {at.tm_year}" if at.tm_year != today.tm_year else "")
 
 
 def when(t):
-    """Short enough for a column: 21:14, 12 Jul, 2024."""
+    """Short enough for a column: 21:14, Fri, Jul 12, Aug 2024."""
     said, at = day(t), clock(t)
     if said == "Today":
         return time.strftime("%H:%M", at)
@@ -179,7 +179,7 @@ def left(seconds):
 
 
 def count(n, one, many=None):
-    return f"{n:,} {one if n == 1 else many or one + 's'}".replace(",", " " if n > 9999 else "")
+    return f"{n:,} {one if n == 1 else many or one + 's'}"
 
 
 KINDS = {
@@ -236,9 +236,18 @@ class Screen:
     def clear(self):
         self.rows = [[(" ", BONE, BLACK, 0)] * self.w for _ in range(self.h)]
 
+    def halve(self, row, a, b):
+        """Before something is written from a to b: a wide sign at the edge that loses its half goes whole."""
+        if 0 < a < self.w and not row[a][0]:
+            row[a - 1] = (" ", *row[a - 1][1:])
+        if 0 < b < self.w and not row[b][0]:
+            row[b] = (" ", *row[b][1:])
+
     def fill(self, x, y, w, h, back):
+        a, b = max(0, min(self.w, x)), max(0, min(self.w, x + w))
         for row in self.rows[max(0, y):max(0, y + h)]:
-            row[max(0, x):max(0, x + w)] = [(" ", BONE, back, 0)] * (min(self.w, x + w) - max(0, x))
+            self.halve(row, a, b)
+            row[a:b] = [(" ", BONE, back, 0)] * (b - a)
 
     def put(self, x, y, text, ink=BONE, back=None, how=0, end=None):
         """Writes, and gives the place after it. back None: what is behind stays."""
@@ -256,13 +265,10 @@ class Screen:
                 break
             if x >= 0:
                 ground = row[x][2] if back is None else back
-                if not row[x][0] and x:         # half of a wide one is overwritten
-                    row[x - 1] = (" ", *row[x - 1][1:])
+                self.halve(row, x, x + w)
                 row[x] = (c, ink, ground, how)
                 if w == 2:
                     row[x + 1] = ("", ink, ground, how)
-                if x + w < self.w and not row[x + w][0]:
-                    row[x + w] = (" ", *row[x + w][1:])
             x += w
         return x
 
@@ -286,6 +292,7 @@ class Screen:
                 if (one is None and two is None) or not l <= x + i < r:
                     continue
                 back = row[x + i][2]
+                self.halve(row, x + i, x + i + 1)
                 if self.plain:
                     row[x + i] = (" ", BONE, one if two is None else two if one is None else mix(one, two, .5), PICK if not self.colours else 0)
                 elif one == two:
@@ -329,11 +336,12 @@ class Screen:
                     say.append(f"\x1b[{y + 1};{x + 1}H")
                 if style != cell[1:]:
                     style = cell[1:]; say.append(self.code(*style))
-                sign = cell[0].translate(PLAIN) if self.plain else cell[0]
-                if self.plain and not sign.isascii() and sign[0] in OWN:
-                    sign = "?"
-                say.append(sign)
                 double = x + 1 < self.w and not row[x + 1][0]
+                sign = cell[0]
+                if self.plain:                  # only letters that every console has
+                    sign = "".join(c for c in unicodedata.normalize("NFKD", sign.translate(PLAIN)) if c.isascii())[:1] or "?"
+                    sign += " " * double
+                say.append(sign)
                 x += 2 if double else 1
                 at = (x, y) if x < self.w and (sign < "\u0300" or sign in OWN) else None
         self.out = [list(row) for row in self.rows]
@@ -630,7 +638,7 @@ class Windows:
 
     def together(self, records):
         """What came at once. Many letters in one moment are pasted, not typed: no key may take them for an order."""
-        down = [r for r in records if r[0] != 1 or r[4]]
+        down = [r for r in records if r[0] != 1 or r[4] or r[10] == 0x12 and r[14:16] != b"\0\0"]          # Alt and numbers give their letter when Alt is let go
         out = []
         for n, r in enumerate(down):
             more = n + 1 < len(down) and down[n + 1][0] == 1 and down[n + 1][14:16] == b"[\0"
@@ -1422,7 +1430,8 @@ def is_folder(item):
 
 def runs(name):
     """Whether opening it would start something, whatever it calls itself."""
-    return ending(line_().clean(name)) in RUNS
+    name = "".join(c for c in name if unicodedata.category(c) not in ("Cf", "Cc")).rstrip(". ")
+    return "." in name and name.rpartition(".")[2].casefold() in RUNS
 
 
 def words_in(data, whole=True):
@@ -1461,7 +1470,7 @@ class Pane:
         self.at, self.items, self.shown, self.info = "", [], [], {}
         self.cursor = self.top = self.turn = 0
         self.marks, self.find, self.hits, self.trouble, self.loading, self.want = set(), "", None, None, 0., None
-        self.sort, self.down, self.last, self.quick = "name", False, {}, {}
+        self.sort, self.down, self.last, self.quick, self.tail = "name", False, {}, {}, False
         self.halt = threading.Event()
 
     def item(self):
@@ -1518,11 +1527,13 @@ class Work:
         self.bye = threading.Event()
         self.devices, self.known, self.away, self.asked = {}, False, None, -1e9
         self.jobs, self.first, self.seen_job, self.over_at = {}, True, {}, -1e9
-        self.note, self.note_ink, self.note_until = "", BONE, 0
+        self.note, self.note_ink, self.note_from, self.note_until = "", BONE, 0, 0
         self.spots, self.click, self.drag, self.pointer = [], (0, None), None, (0, 0)
         self.born = time.monotonic()
         self.pick, self.echoes, self.calls = 0 if start == "" else ORDER.index(split(start)[0]) if start else 0, {}, {}
         self.book, self.peek, self.opening, self.at_job = None, None, None, ""
+        self.stale_at = 0
+        self.backlog, self.sending, self.next_try, self.stale = [], False, 0, {}
         self.panes[1].at = here or f"{self.me}:/"
         if start:
             self.view = "files"
@@ -1543,7 +1554,7 @@ class Work:
         threading.Thread(target=run, daemon=True).start()
 
     def say(self, words, ink=BONE, seconds=6):
-        self.note, self.note_ink, self.note_until = safe(words), ink, time.monotonic() + seconds
+        self.note, self.note_ink, self.note_from, self.note_until = safe(words), ink, time.monotonic(), time.monotonic() + seconds
 
     def oops(self, t, seconds=9):
         if t.words:
@@ -1609,9 +1620,21 @@ class Work:
                 self.say(f"Stopped. Nothing of {name} was left behind. In the copies (J), G begins it again.")
             for p in self.panes:                # a folder that is open here got something
                 if j["state"] == "done" and p.at and p.hits is None and self.view != "home" and p.at.rstrip("/") in (above(str(j.get("at") or ""))[0].rstrip("/"), str(j.get("to", "")).rstrip("/")):
-                    self.visit(p, p.at)
+                    self.stale.setdefault(id(p), max(time.monotonic(), self.stale_at + 1.5))
         for old in sorted((i for i in self.jobs if self.jobs[i]["state"] not in BUSY), key=lambda i: self.jobs[i].get("ended") or 0)[:-40]:
             del self.jobs[old]
+
+    def look_again(self):
+        """What is due by now: folders that got something, and the next files of a long row."""
+        now = time.monotonic()
+        for p in self.panes:
+            if now >= self.stale.get(id(p), now + 1) and not p.loading:
+                del self.stale[id(p)]
+                self.stale_at = now
+                if p.hits is None and not (self.sheet and self.sheet.change) and self.view != "home":
+                    self.visit(p, p.at)
+        if self.backlog and now >= self.next_try:
+            self.send()
 
     def busy(self):
         return [j for j in self.jobs.values() if j["state"] in BUSY]
@@ -1657,6 +1680,8 @@ class Work:
                         pane.cursor = 0
                 elif old:
                     pane.cursor = next((n for n, i in enumerate(pane.shown) if i is old), 0)
+                if pane.tail:                   # End was pressed before all of it was here
+                    pane.cursor = max(0, len(pane.shown) - 1)
                 there = first + len(got.get("items", []))
                 if got.get("items") and there < got.get("total", 0) and there < 50000:
                     page(there)
@@ -1771,19 +1796,36 @@ class Work:
             if not other.at or other.trouble or other.at == pane.at or other.hits is not None:
                 return self.copy_to(pane, items)
             to = other.at
-        if len(ats) > 100:
-            ats, rest = ats[:100], len(ats) - 100
-            self.say(f"The first 100 go now, {rest} stay marked.")
         pane.marks -= set(ats)
         what = shown(items[0]) if len(ats) == 1 else count(len(ats), "file" if not any(map(is_folder, items)) else "thing")
 
+        self.backlog += [(at, to) for at in ats]
+        self.send()
+        self.say(f"Copying {what} to {trail(to) if to[-1:] != ':' else CALLED[split(to)[0]]}. You can go on here.", SKIN)
+
+    def send(self):
+        """Hands over what is to be copied, up to 100 at once and never too many: the mother box takes 300 at most."""
+        if not self.backlog or self.sending or len(self.busy()) > 100:
+            return
+        to = self.backlog[0][1]
+        some = [at for at, goal in itertools.takewhile(lambda b: b[1] == to, self.backlog[:100])]
+        self.sending = True
+
         def then(got, bad):
+            self.sending = False
+            if bad and bad.what in ("busy", "many"):
+                self.next_try = time.monotonic() + 2
+                return
+            del self.backlog[:len(some)]
             if bad:
-                return self.oops(bad)
+                left_, self.backlog = len(self.backlog), []
+                self.oops(bad)
+                if left_:
+                    self.say(f"{bad.words} {count(left_, 'more file')} didn't begin either.", RED, 12)
+                return
             for j in got:
                 self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
-        self.go(lambda: self.look.copy(ats, to, by="terminal"), then)
-        self.say(f"Copying {what} to {trail(to) if to[-1:] != ':' else CALLED[split(to)[0]]}. You can go on here.", SKIN)
+        self.go(lambda: self.look.copy(some, to, by="terminal"), then)
 
     def copy_to(self, pane, items):
         other = self.panes[1 - self.panes.index(pane)]
@@ -2200,7 +2242,7 @@ class App(Work):
         if self.view == "files" and (i := self.panes[self.active].item()):
             p = self.panes[self.active]
             if marked := [i for i in p.items if p.place(i) in p.marks] if p.marks else []:
-                return s.put(1, y, cut(f"{len(marked)} marked" + (f", {big(sum(i.get('size') or 0 for i in marked))}" if any(i.get("size") for i in marked) else "") + ". C copies them.", s.w - 2), SKIN)
+                return s.put(1, y, cut(f"{len(marked):,} marked" + (f", {big(sum(i.get('size') or 0 for i in marked))}" if any(i.get("size") for i in marked) else "") + ". C copies them.", s.w - 2), SKIN)
             said = " · ".join(filter(None, ["" if is_folder(i) else big(i.get("size")), self.full_time(i.get("time")), "lies in OneDrive, not on the PC" if i.get("cloud") else ""]))
             if self.panes[self.active].hits is not None:
                 said = trail(above(self.panes[self.active].place(i))[0], max(20, s.w // 2 - 4))
@@ -2310,8 +2352,11 @@ class App(Work):
             if y + 1 < top + room:
                 self.middle(y + 1, "what went from here to there, and when", DUST)
         if self.away:
-            for n, line in enumerate(folded(self.away.words, min(60, w - 4))):
-                self.middle(min(top + room - 1, y + 2 + n), line, RED)
+            words = folded(self.away.words, min(76, w - 4))
+            at = max(top, min(y + 2, top + room - len(words)))
+            for n, line in enumerate(words):
+                s.fill(0, at + n, w, 1, BLACK)
+                self.middle(at + n, line, RED)
 
     def about(self, head, d):
         """Two lines under a mark."""
@@ -2352,7 +2397,9 @@ class App(Work):
         s, mine = self.screen, pane is self.panes[self.active]
         back = WINE if mine else NIGHT
         s.fill(x, y, w, 1, back)
-        many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{max(pane.info.get('total', 0), len(pane.items)) or ''}" if not pane.trouble else ""
+        many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{n:,}" if (n := max(pane.info.get("total", 0), len(pane.items))) and not pane.trouble else ""
+        if pane.marks:
+            many = f"{len(pane.marks):,} marked · {many}"
         where = f"\"{safe(pane.find)}\" in {trail(pane.at, max(10, w - 24 - long(pane.find)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
         s.put(x + 1, y, where, BONE if mine else SKIN, None, (BOLD | PICK) if mine else 0, x + w - long(many) - 2)
         s.put(x + w - long(many) - 1, y, many, SKIN if mine else DUST)
@@ -2659,6 +2706,9 @@ class App(Work):
         s, (y, room), w = self.screen, self.body, self.screen.w
         s.fill(0, y, w, 1, WINE)
         s.put(1, y, "Copies", BONE, None, BOLD | PICK)
+        if self.backlog:
+            words = f"{len(self.backlog):,} more after these"
+            s.put(w - long(words) - 1, y, words, SKIN)
         all_ = self.listed()
         if not all_:
             return self.middle(y + room // 2, "Nothing is being copied.", DUST)
@@ -2725,11 +2775,11 @@ class App(Work):
         fire = self.fire(j)
         self.spot(0, y, w, rows, lambda *_: self.show_jobs())
         words = max(40, w * 2 // 5) if w >= 72 else w
-        more = len(self.busy()) - (j["state"] in BUSY)
+        more = len(self.busy()) - (j["state"] in BUSY) + len(self.backlog)
         s.put(1, y, squeeze(shown(j), words - 3), BONE, None, BOLD)
         self.progress(j, 1, y + 1, words - 3)
         s.put(1, y + 2, cut(self.route(j, words - 3), words - 3), DUST)
-        s.put(1, y + 3, f"{more} more. J shows them all." if more else "", DUST)
+        s.put(1, y + 3, f"{more:,} more. J shows them all." if more else "", DUST)
         if w < 72:
             return
         a, b = (h if h in ORDER else "thor" for h in (split(j["from"])[0], split(j["to"])[0]))
@@ -2827,12 +2877,15 @@ class App(Work):
     def rest(self):
         """How long nothing has to be drawn."""
         now = time.monotonic()
-        ends = [t for t in (self.note_until, self.over_at + 6, self.asked + (5 if self.view == "home" else 15)) if t > now]
+        ends = [t for t in (self.note_until, self.over_at + 6, self.asked + (5 if self.view == "home" else 15), self.next_try, *self.stale.values()) if t > now]
         return FRAME if self.lively() else max(.05, min(ends, default=now + 15) - now)
 
     def key(self, k):
-        if k == "ctrl+c" or k == "ctrl+q":
-            return self.quit()
+        if time.monotonic() - self.note_from > 1.2:     # it has been read
+            self.note_until = 0
+        if k == "ctrl+c" or k == "ctrl+q":              # the hard way out always works
+            self.over = True
+            return
         if self.sheet:
             return self.sheet_key(k)
         if self.opening and k == "esc":
@@ -2905,6 +2958,7 @@ class App(Work):
         p = self.panes[self.active]
         room = getattr(p, "room", 10)
         moves = {"up": p.cursor - 1, "down": p.cursor + 1, "pgup": p.cursor - room + 1, "pgdn": p.cursor + room - 1, "home": 0, "end": len(p.shown) - 1}
+        p.tail = k == "end" and bool(p.loading)
         if k in moves:
             p.move(moves[k], room)
         elif k in ("tab", "backtab"):
@@ -3149,7 +3203,12 @@ class App(Work):
         self.copy(drag["pane"], drag["items"], to)
 
     def quit(self):
-        self.over = True
+        if not self.backlog:
+            self.over = True
+            return
+        n = len(self.backlog)
+        self.sheet = Sheet("Leave?", [f"{count(n, 'file')} of the row {'has' if n == 1 else 'have'}n't begun yet. They only go while this is open. What has begun goes on by itself."],
+                           [("Stay", lambda: None), (f"Leave, without {'it' if n == 1 else 'them'}", lambda: setattr(self, "over", True))])
 
     # ---- from the beginning to the end
     def run(self):
@@ -3181,6 +3240,7 @@ class App(Work):
                 while not self.done.empty():
                     then, got = self.done.get()
                     then(*got)
+                self.look_again()
         finally:
             self.bye.set()
             for p in self.panes:

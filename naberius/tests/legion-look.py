@@ -70,7 +70,7 @@ class World:
         for n in range(plan.get("book", 60)):
             a, b = random.Random(n).sample(["go", "thor", "box"], 2)
             name = ["holiday.mp4", "save game.dat", "wallpaper red.jpg", "manual.pdf", "songs.zip"][n % 5]
-            self.book.append({"n": n + 1, "id": f"b{n}", "time": NOW - (60 - n) * 9000, "name": name, "kind": self.kind(name), "size": 3700000 * (n + 1), "files": 1, "from": a, "from_at": f"{a}:/Downloads/{name}", "to": b, "to_at": "thor:/Movies/gone.mp4" if n % 7 == 3 else "go:/Downloads/patch notes.txt",
+            self.book.append({"n": n + 1, "id": f"b{n}", "time": NOW - (plan.get("book", 60) - n) * 9000, "name": name, "kind": self.kind(name), "size": 3700000 * (n + 1), "files": 1, "from": a, "from_at": f"{a}:/Downloads/{name}", "to": b, "to_at": "thor:/Movies/gone.mp4" if n % 7 == 3 else "go:/Downloads/patch notes.txt",
                               "by": "app", "state": "failed" if n % 9 == 4 else "done", "say": f"{name}, copied from your {a} to your {b}", "who": "you, in the app"})
 
     def zip(self):
@@ -112,7 +112,7 @@ class World:
     def item(self, name, f):
         if "time" not in f:
             return {"name": name, "kind": "folder", "time": NOW - 86400 * len(name)}
-        plain = "".join(c if c.isprintable() else " " for c in name)
+        plain = name if name.isprintable() else name + "\x1b[8m"          # not even what is meant to be shown is trusted
         return {"name": name, "kind": self.kind(name), "size": len(f["data"]) if "data" in f else f["size"], "time": f["time"], **({"show": plain} if plain != name else {})}
 
     def devices(self):
@@ -280,6 +280,8 @@ if sys.argv[1:2] == ["--pretend"]:              # what runs inside the pty
 
 # ---- a small terminal, that takes it exactly: what it doesn't know is a mistake
 class Tube:
+    missed = threading.local()
+
     def __init__(self, plan=None, args=(), w=80, h=24, env=None, pipe=False):
         self.w, self.h = w, h
         self.master, slave = pty.openpty()
@@ -407,6 +409,7 @@ class Tube:
             self.pump(.02)
             if all((w in self.text()) != gone for w in words):
                 return True
+        self.missed.shown = self.text()         # so a mistake can be looked at
         return False
 
     def text(self):
@@ -415,7 +418,7 @@ class Tube:
     def send(self, *keys):
         for k in keys:
             os.write(self.master, KEYS.get(k, k).encode())
-            self.pump(.03)
+            self.pump(.09 if k == "esc" else .03)              # Esc and a letter at once would be Alt and that letter
 
     def click(self, words, times=1, button=0, move=None):
         """On the first place where this stands."""
@@ -461,3 +464,343 @@ class Tube:
 
 KEYS = {"up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "enter": "\r", "esc": "\x1b", "back": "\x7f", "tab": "\t", "pgdn": "\x1b[6~", "pgup": "\x1b[5~", "home": "\x1b[H", "end": "\x1b[F", "space": " "}
 top = tempfile.mkdtemp(prefix="legion-look-")
+
+
+# ---- the checks
+bad = tried = 0
+
+
+def want(name, got, right=True):
+    global bad, tried
+    tried += 1
+    if got != right:
+        bad += 1; print("WRONG", name, "\n   got  ", str(got)[:1500], "\n   right", str(right)[:600], *(["\n" + Tube.missed.shown] if got is False and getattr(Tube.missed, "shown", "") else []), flush=True); Tube.missed.shown = ""
+
+
+# ------------------------------------------------ words
+ODD = ["a\x1b[2J\x1b]0;evil\x07b.txt", "line\nbreak\r.txt", "photo\u202egpj.exe", "\u2066a\u2069\u200b", "\x9b2J", "\udcff\udcfe raw", "e" + "\u0301" * 40, "👨‍👩‍👧‍👦 trip", "日本語", "\x7f\x00", "\u2028x\u2029", "\ufeffname", "\U000e0041tag", "a\u0f73b"]
+for name in ODD:
+    s = T.safe(name)
+    want("safe " + ascii(name), all(c.isprintable() and unicodedata.category(c)[0] != "C" for c in s) and T.safe(s) == s, True)
+want("accents stay", T.safe("Gro\u0308ße"), "Größe")
+want("not many of them", len(T.safe("e" + "\u0301" * 40)) <= 3)
+want("the width of names", [T.long(T.safe(n)) for n in ("abc", "Größe", "日本語", "👨‍👩‍👧‍👦", "e\u0323\u0301")], [3, 5, 6, 8, 1])
+rnd = random.Random(7)
+for _ in range(400):
+    name = T.safe("".join(rnd.choice("abc .日本🏔é\u0301ß—") for _ in range(rnd.randrange(60)))); n = rnd.randrange(1, 50)
+    if T.long(T.squeeze(name, n)) > n or T.long(T.pad(name, n)) != n or T.long(T.cut(name, n)) > n: want("cutting " + ascii(name) + f" to {n}", False)
+want("the ending stays", T.squeeze("a very long name of a holiday film 2026.mp4", 24), "a very long nam…2026.mp4")
+want("sizes", [T.big(n) for n in (0, 999, 1000, 1500, 999499, 999500, 1.5e6, 12e6, 734003200, 5e12, None)], ["0 B", "999 B", "1 KB", "2 KB", "999 KB", "1.0 MB", "1.5 MB", "12 MB", "734 MB", "5.0 TB", ""])
+noon = time.mktime((2026, 12, 28, 12, 0, 0, 0, 0, -1))
+want("days", [T.day(noon - 86400 * n, noon) for n in (0, 1, 3, 40, 400)], ["Today", "Yesterday", "Friday", "Nov 18", "Nov 23, 2025"])
+want("no time, or a mad one", [T.day(t) for t in (None, 0, "x")] + [bool(T.day(1e30)), T.when(None)], ["", "", "", True, ""])
+want("the way there", [T.trail("go:/Downloads/Games"), T.trail("box:/+D/Films"), T.trail("go:/a/b/c/d/e/f", 24), T.above("go:/a/b"), T.above("go:/a"), T.above("go:/")], ["Legion Go ► Downloads ► Games", "Mother Box ► D ► Films", "Legion Go ► … ► e ► f", ("go:/a", "b"), ("go:/", "a"), ("", "")])
+pretend({})
+want("what starts something isn't opened", [T.runs(n) for n in ("a.exe", "photo.jpg.exe", "A.LNK ", "x.bat.", "a.hta", "x.html", "photo\u202egpj.scr", "a.jpg", "film.mp4", "readme", ".bat")], [True] * 7 + [False] * 3 + [True])
+want("text or not", [T.words_in(b) is not None for b in (b"abc\n", "Größe".encode(), "Größe".encode("cp1252"), "abc".encode("utf-16"), b"", b"\x00\x01\x02\x03" * 9, bytes(range(256)))], [True] * 5 + [False] * 2)
+want("cut in the middle of a letter", T.words_in("abcé".encode()[:-1], False), "abc")
+want("lines", T.folded("one two three\nfour\r\n\ta\x1b[1m", 8), ["one two", "three", "four", "    a?[1", "m"])
+class Known: me = "box"; place = staticmethod(lambda p: "here " + os.path.basename(p))
+want("places as they are typed", [T.place_of(Known, w) for w in ("go", "Thor", "pc", "PC:Downloads", "go:/Downloads/a b.zip", "go:Downloads/", "box:\\Films\\x", "go:/a\\b", "x.zip", "legion go:/x", "C:\\x")],
+     ["go:/", "thor:/", "box:/", "box:/Downloads", "go:/Downloads/a b.zip", "go:/Downloads", "box:/Films/x", "go:/a\\b", "here x.zip", "go:/x", "here C:\\x"])
+want("a goal without a folder", [T.place_of(Known, w, True) for w in ("thor", "go:", "go:/")], ["thor:", "go:", "go:/"])
+
+# ------------------------------------------------ keys
+def keys(*parts):
+    k = T.Keys(); out = []
+    for p in parts: out += k.feed(p)
+    return out + k.late()
+key = lambda *n: [("key", x) for x in n]
+want("keys", keys("a\r\t\x7f\x1b[A\x1b[1;2B\x1bOC\x1b[5~\x1b[Z\x1b[15~\x03 é"), key("a", "enter", "tab", "back", "up", "shift+down", "right", "pgup", "backtab", "f5", "ctrl+c", " ", "é"))
+want("a key in pieces", keys("\x1b", "[", "1", ";2", "A") + keys("\x1b[<0;1", "0;5M"), key("shift+up") + [("mouse", "down", 9, 4, 0)])
+want("Esc alone", [keys("\x1b"), keys("\x1b\x1b"), keys("\x1b\x1b[A")], [key("esc"), key("esc", "esc"), key("esc", "up")])
+want("the mouse", keys("\x1b[<0;3;4M\x1b[<32;5;4M\x1b[<0;5;4m\x1b[<64;1;1M\x1b[<65;1;1M\x1b[<2;1;1M"), [("mouse", "down", 2, 3, 0), ("mouse", "drag", 4, 3, 0), ("mouse", "up", 4, 3, 0), ("mouse", "wheel", 0, 0, -1), ("mouse", "wheel", 0, 0, 1), ("mouse", "down", 0, 0, 2)])
+want("pasted, also in pieces", [keys("\x1b[200~quit\nq\x1b[201~x"), keys("\x1b[200~a", "b\x1b[2", "01~"), keys("\x1b[200~never ended")], [[("text", "quit\nq"), ("key", "x")], [("text", "ab")], []])
+want("answers of the terminal are no keys", keys("\x1b]11;rgb:0/0/0\x07\x1b[?62;4c\x1bP1$r0m\x1b\\\x1b[?1;2$y\x1b[Iq"), key("q"))
+for n in range(300):
+    try: keys(*("".join(rnd.choice("\x1b[]<;0129~Mm?OPq\x07\\é\0") for _ in range(rnd.randrange(30))) for _ in range(3)))
+    except Exception as e: want("odd input", repr(e)); break
+
+# ------------------------------------------------ the console of Windows, with a pretend one behind it
+class Console:
+    """What of Windows is asked. Everything written is kept."""
+    def __init__(self): self.said, self.modes, self.events, self.log = "", {1: 0x1F7, 2: 0x3}, [], []
+    def GetStdHandle(self, n): return {0xFFFFFFF6: 1, 0xFFFFFFF5: 2}[n]
+    def GetConsoleMode(self, h, n): n._obj.value = self.modes[h]; return 1
+    def SetConsoleMode(self, h, n): self.modes[h] = n; self.log.append(h); return 1
+    def CreateEventW(self, *a): return 7
+    def SetEvent(self, e): self.log.append("wake"); return 1
+    def SetConsoleCtrlHandler(self, f, on): self.log.append(f"handler {on}"); return 1
+    def WriteConsoleW(self, h, text, n, wrote, _):
+        want("as many letters as said", len(text.encode("utf-16-le")) // 2, n); self.said += text; return 1
+    def GetConsoleScreenBufferInfo(self, h, b): b[:] = [120, 9000, 0, 0, 7, 0, 100, 119, 129, 120, 30]; return 1
+    def WaitForMultipleObjects(self, *a): return 0 if self.events else 0x102
+    def ReadConsoleInputW(self, h, room, n, got):
+        now, self.events = self.events[:n], self.events[n:]
+        ctypes.memmove(room, b"".join(now), 20 * len(now)); got._obj.value = len(now); return 1
+def press(key=0, letter=0, down=1, times=1, held=0): return struct.pack("<HHiHHHHI", 1, 0, down, times, key, 0, letter, held)
+def mouse(x, y, buttons=0, flags=0): return struct.pack("<HHhhIII", 2, 0, x, y, buttons, 0, flags)
+def typed(text): return [r for c in text.encode("utf-16-le")[::2] and struct.unpack(f"<{len(text.encode('utf-16-le')) // 2}H", text.encode("utf-16-le")) for r in (press(0, c), press(0, c, 0))]
+con = Console(); w = T.Windows(con); w.open()
+want("the console is switched over", (con.modes[2] & 7, con.modes[1], w.size(), T.BEGIN in con.said), (7, 0x98, (120, 30), True))
+def came(*events): con.events = list(events); return w.wait(1)
+want("keys of the console", came(press(0x26), press(0x26, down=0), press(0x0D, 13), press(0x09, 9, held=0x10), press(0x1B, 27), press(0x08, 8), press(0x43, 3, held=8), press(0x10), press(0x28, times=3)), key("up", "enter", "backtab", "esc", "back", "ctrl+c", "down", "down", "down"))
+want("odd letters", came(*typed("é")) + came(*typed("🏔")) + came(press(0x12, 0x20AC, 0)), key("é", "🏔", "€"))
+want("many at once are pasted, no orders", came(*typed('"C:\\Users\\x\\q c.txt"')), [("text", '"C:\\Users\\x\\q c.txt"')])
+want("a key held down isn't", came(*[press(0x4A, 106)] * 8), key(*["j"] * 8))
+want("keys that come as a sequence", came(*typed("\x1b[A")), key("up"))
+want("the mouse, wherever the window stands", came(mouse(5, 103, 1), mouse(9, 104, 1, 1), mouse(9, 104, 0), mouse(9, 104, 0, 1), mouse(1, 101, 2), mouse(1, 101, 0), mouse(1, 101, 0xFF880000, 4), mouse(1, 101, 0x00780000, 4), mouse(5, 103, 1, 2)),
+     [("mouse", "down", 5, 3, 0), ("mouse", "drag", 9, 4, 0), ("mouse", "up", 9, 4, 0), ("mouse", "down", 1, 1, 2), ("mouse", "up", 1, 1, 2), ("mouse", "wheel", 1, 1, 1), ("mouse", "wheel", 1, 1, -1), ("mouse", "down", 5, 3, 0)])
+con.said = ""; w.write("🏔" * 9001 + "\udc80"); want("long writing, never through the middle of a letter", con.said[:9001] == "🏔" * 9001 and "\ufffd" not in con.said and len(con.said) == 9002)
+w.close(); w.close()
+want("and back as it was", (con.modes, con.said.endswith(T.FINISH), con.log[-1]), ({1: 0x1F7, 2: 0x3}, True, "handler 0"))
+class Old(Console):
+    def SetConsoleMode(self, h, n): return 0 if n & 4 else super().SetConsoleMode(h, n)
+try: T.Windows(Old()).open(); want("a console that is too old", False)
+except OSError: want("a console that is too old says so and stays as it is", True)
+
+# ------------------------------------------------ pictures
+def png(w, h, colour, depth, rows, table=b"", clear=b"", laced=0):
+    part = lambda n, d: struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, colour, 0, 0, laced)) + (part(b"PLTE", table) if table else b"") + (part(b"tRNS", clear) if clear else b"") + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+def filtered(rows, step):
+    """The five ways PNG packs a row, one after the other."""
+    out, before = b"", bytes(len(rows[0]))
+    for n, r in enumerate(rows):
+        how = n % 5; left = bytes(step) + r[:-step]; up = before; corner = bytes(step) + before[:-step]
+        def near(a, b, c): p = a + b - c; return min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+        guess = [bytes(len(r)), left, up, bytes((a + b) // 2 for a, b in zip(left, up)), bytes(near(*t) for t in zip(left, up, corner))][how]
+        out += bytes([how]) + bytes((x - g) & 255 for x, g in zip(r, guess)); before = r
+    return out
+def close(a, b, by=40): return all(abs((a >> s & 255) - (b >> s & 255)) <= by for s in (0, 8, 16))
+R, G, B = 0xC81E28, 0x1EA03C, 0x1428B4
+rgb = [b"".join(bytes(((x * 9) & 255, (y * 12) & 255, (x * y) & 255)) for x in range(24)) for y in range(20)]
+got = T.draw(png(24, 20, 2, 8, filtered(rgb, 3)), 24, 20)
+want("PNG, packed in all five ways", got, [[r[x * 3] << 16 | r[x * 3 + 1] << 8 | r[x * 3 + 2] for x in range(24)] for r in rgb])
+rgba = [b"".join(r[x * 3:x * 3 + 3] + b"\xff" for x in range(24)) for r in rgb]
+want("PNG with alpha", T.draw(png(24, 20, 6, 8, filtered(rgba, 4)), 24, 20) == got)
+want("what one can see through", T.draw(png(8, 8, 6, 8, (b"\0" + b"\xff\xff\xff\0" * 8) * 8), 8, 8)[0][0], 0x151016)
+want("PNG with few colours", T.draw(png(8, 8, 3, 1, b"\0\xf0" * 8, bytes((200, 30, 40, 20, 40, 180))), 8, 8)[3], [0x1428B4] * 4 + [0xC81E28] * 4)
+want("PNG in grey, 16 bits", T.draw(png(8, 8, 0, 16, (b"\0" + b"\x80\0" * 8) * 8), 8, 8)[0][0], 0x808080)
+import base64
+JPEG = {"plain": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAgADADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUG/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABYBAQEBAAAAAAAAAAAAAAAAAAUEBv/EABsRAQACAgMAAAAAAAAAAAAAAAAFgULBBEFD/9oADAMBAAIRAxEAPwCGAhbAS1RLOQ2dbAzfnegA4BaUBhRQzTSs0dhc62r43YAdVP/Z",
+        "late": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wgARCAAgADADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAQF/8QAFgEBAQEAAAAAAAAAAAAAAAAABAMF/9oADAMBAAIQAxAAAAGEQ2EtUrgA4GkMIjN0s11gfX//xAAUEAEAAAAAAAAAAAAAAAAAAABA/9oACAEBAAEFAkf/xAAYEQACAwAAAAAAAAAAAAAAAAAAEAMEQv/aAAgBAwEBPwEu5ca//8QAFxEAAwEAAAAAAAAAAAAAAAAABBBBAP/aAAgBAgEBPwHB1hVf/8QAFBABAAAAAAAAAAAAAAAAAAAAQP/aAAgBAQAGPwJH/8QAFBABAAAAAAAAAAAAAAAAAAAAQP/aAAgBAQABPyFH/9oADAMBAAIAAwAAABAAAD2oD//EABcRAAMBAAAAAAAAAAAAAAAAAAAQwUH/2gAIAQMBAT8QLR7X/8QAFhEBAQEAAAAAAAAAAAAAAAAAwRAA/9oACAECAQE/EMbRZ//EABQQAQAAAAAAAAAAAAAAAAAAAED/2gAIAQEAAT8QR//Z",
+        "grey": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//wAALCAAgADABAREA/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUG/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAAPwCGCWCoCWDSgzQNKDNA/9k="}
+JPEG = {k: base64.b64decode(v) for k, v in JPEG.items()}
+got = T.draw(JPEG["plain"], 48, 32); want("a photo", (len(got[0]), len(got), close(got[4][6], R), close(got[4][40], B), close(got[28][6], G), close(got[28][40], B)), (48, 32) + (True,) * 4)
+got = T.draw(JPEG["late"], 48, 32); h, w_ = len(got), len(got[0]); want("a photo that comes in rounds", (close(got[1][1], R, 60), close(got[1][w_ - 2], B, 60), close(got[h - 1][1], G, 60)), (True,) * 3)
+got = T.draw(JPEG["grey"], 48, 32); want("a grey photo", got[2][2] >> 16 == got[2][2] >> 8 & 255 == got[2][2] & 255)
+GIF = b"GIF89a\x02\0\x02\0\x80\0\0\xc8\x1e\x28\x14\x28\xb4,\0\0\0\0\x02\0\x02\0\0\x02\x03\x44\x02\x05\0;"
+want("a GIF", T.draw(GIF, 4, 4)[0][0] in (R, B))
+BMP = b"BM" + struct.pack("<IHHI", 0, 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, 4, 4, 1, 24, 0, 0, 0, 0, 0, 0) + bytes((0x28, 0x1E, 0xC8)) * 4 * 2 + bytes((0xB4, 0x28, 0x14)) * 4 * 2
+want("a BMP, from below", [T.draw(BMP, 4, 4)[0][0], T.draw(BMP, 4, 4)[3][0]], [B, R])
+begun, wrong = time.monotonic(), []
+for name, data in [("png", png(24, 20, 2, 8, filtered(rgb, 3))), ("gif", GIF), ("bmp", BMP), *JPEG.items()]:
+    for n in range(260):
+        d = bytearray(data)
+        for _ in range(rnd.randrange(1, 9)): d[rnd.randrange(len(d))] = rnd.randrange(256)
+        d = bytes(d[:rnd.randrange(len(d))]) if n % 3 == 0 else bytes(d)
+        try: T.draw(d, 40, 30, 1)
+        except T.Cannot: pass
+        except Exception as e: wrong.append((name, n, repr(e)))
+want("broken pictures only say so", wrong[:5], []); want("and don't hold anything up", time.monotonic() - begun < 40)
+def says(data, *a):
+    try: T.draw(data, 40, 30, *a); return "drawn"
+    except T.Cannot as c: return str(c)
+want("a picture like a bomb", [says(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">IIBBBBB", 60000, 60000, 8, 6, 0, 0, 0) + bytes(40)), says(b"RIFF1234WEBP")], ["This picture is too big to be drawn here (60000 x 60000).", "This kind of picture can't be drawn in a terminal."])
+begun = time.monotonic(); says(png(4000, 3000, 2, 8, (b"\4" + bytes(12000)) * 3000), 2); want("a big one takes no longer than it may", time.monotonic() - begun < 4)
+
+# ------------------------------------------------ the picture in memory, against a terminal
+class Paper(Tube):
+    """Only the terminal, without a program."""
+    def __init__(self, w, h):
+        self.w, self.h = w, h; self.main, self.alt, self.modes, self.odd, self.raw, self.rest = self.blank(), self.blank(), {7}, [], bytearray(), ""
+        self.x = self.y = 0; self.style = (None, None, 0); self.title = ""
+        import codecs
+        self.text_ = codecs.getincrementaldecoder("utf-8")("replace")
+for colours in (24, 8, 0):
+    p, s = Paper(50, 12), T.Screen(50, 12, colours)
+    for n in range(120):
+        for _ in range(rnd.randrange(1, 6)):
+            s.put(rnd.randrange(-4, 52), rnd.randrange(-1, 13), T.safe("".join(rnd.choice("ab ─■日本🏔é—x") for _ in range(rnd.randrange(12)))), rnd.randrange(1 << 24), rnd.choice((None, rnd.randrange(1 << 24))), rnd.randrange(4))
+        if n % 7 == 0: s.dots(rnd.randrange(50), rnd.randrange(12), T.tiny(n), None)
+        if n % 11 == 0: s.fill(rnd.randrange(50), rnd.randrange(12), rnd.randrange(50), 3, 0x112233)
+        if n % 40 == 39: s.size(50, 12)
+        p.feed(s.changes().encode("utf-8"))
+        same = [[c[0] for c in r] for r in p.grid] == [[c[0] for c in r] for r in s.rows] and (colours != 24 or all(c[:3] == d[:3] or c[0] == "" for r, t in zip(p.grid, s.rows) for c, d in zip(r, t)))
+        if not same or p.odd: want(f"what is drawn arrives ({colours} colours, step {n})", (same, p.odd), (True, [])); break
+want("nothing new, nothing written", s.changes(), "")
+
+
+# ------------------------------------------------ the whole thing, with keys and mouse
+def at_home():
+    t = Tube(w=80, h=24)
+    want("it opens with the three devices", t.see("Legion Go", "Mother Box", "Thor", "you are here", "Passed through Legion", "answers in 14 ms", "choose", "quit"), True)
+    want("nothing but what a terminal knows", (t.odd, t.title), ([], "Legion"))
+    t.send("right", "right", "enter"); want("the third is the Thor", t.see("DCIM", "Movies", "Download"))
+    want("this PC on the other side", "Mother Box ► Downloads" in t.text())
+    t.send("esc"); want("Esc goes back", t.see("Passed through Legion"))
+    t.send("esc"); want("and again", t.see("DCIM"))
+    t.send("?"); want("the keys", t.see("All keys", "Backspace")); t.send("esc"); want("and away", t.see("All keys", gone=True))
+    t.send("q"); want("Q leaves the terminal as it was", t.end(), (0, True)); t.close()
+
+
+def ends():
+    for name, do in (("Ctrl+C", lambda t: t.send("\x03")), ("SIGTERM", lambda t: t.p.send_signal(signal.SIGTERM)), ("SIGHUP", lambda t: t.p.send_signal(signal.SIGHUP)), ("SIGINT", lambda t: t.p.send_signal(signal.SIGINT))):
+        t = Tube(args=["go:/Downloads"]); want("before " + name, t.see("patch notes.txt")); do(t); want(name + " leaves it clean", t.end(), (0, True)); t.close()
+    t = Tube({"crash": 1}, ["go"]); code, clean = t.end(); t.pump(.1)
+    want("a bug of ours leaves it clean, too, and says so", (code, clean, "that's a bug: RuntimeError" in t.text(), "on purpose" not in t.text()), (1, True, True, True)); t.close()
+    t = Tube({"size": 4e9}, ["go:/Downloads"]); t.see("Clip 12-24"); t.send("/", "clip", "esc", "down", "down", "down", "c"); want("a copy runs", t.see("MB/s"))
+    os.close(t.master); os.close(t.slave); begun = time.monotonic()
+    try: code = t.p.wait(6)
+    except subprocess.TimeoutExpired: code = "still there"
+    want("a window that is closed in the middle ends it at once", (code, time.monotonic() - begun < 4), (0, True))
+    t = Tube({"size": 4e9}, ["go:/Downloads"]); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s"); t.send("q"); code, clean = t.end(); t.pump(.1)
+    want("leaving during a copy says that it goes on", (code, clean, "1 copy is still going on" in t.text().replace("\n", "")), (0, True, True)); t.close()
+
+
+def sizes():
+    t = Tube({"size": 4e9}, ["go:/Downloads"], 120, 30); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s")
+    for w, h in ((80, 24), (39, 10), (40, 12), (71, 20), (72, 16), (100, 34), (230, 70), (300, 20), (20, 5), (1, 1), (60, 100), (120, 30)):
+        for view in ("", "j", "4", "esc", "?"):
+            if view: t.send(view)
+            if view in ("", "?"):
+                t.resize(w, h); t.p.send_signal(signal.SIGWINCH); t.pump(.12)
+                if t.p.poll() is not None or t.odd or 7 not in t.modes: want(f"{w} x {h} {view}", (t.p.poll(), t.odd[:3], t.text()[-300:]), None); return t.close()
+        t.send("esc")
+    t.send("1"); want("still there after all sizes", t.see("Clip 12-24", "MB/s")); t.send("q"); want("clean after all sizes", t.end(), (0, True)); t.close()
+
+
+def files():
+    t = Tube(args=["go"], w=100, h=30); want("the top of a device", t.see("SD card", "Documents", "100 GB"))
+    want("the usual folders first, then cards, then the rest", re.findall(r"^. [■○] (\w+)", t.text(), re.M), ["Downloads", "Documents", "Pictures", "Videos", "SD", "Empty", "Many", "Odd"])
+    t.send("enter"); want("a folder", t.see("Legion Go ► Downloads", "boss-rush-guide.pdf", "13"))
+    t.send("s"); want("newest first", t.see("Newest first.", "Changed▼")); lines = [r for r in t.text().split("\n") if "mp4" in r or "pdf" in r]; want("and it is", "Holiday" in lines[0])
+    t.send("s", "s", "s"); want("round to the names", t.see("By name.", "Name▲"))
+    t.click("Size"); want("a click on a heading sorts", t.see("Size▼")); t.click("Name"); t.see("Name▲")
+    t.send("/", "no"); want("letters sift", t.see("patch notes.txt", "1 of 13") and "boss" not in t.text().split("Search")[0]); t.send("esc"); want("Esc brings all back", t.see("boss-rush-guide.pdf"))
+    t.send("/", "boss", "enter"); want("the search below", t.see("2 hits", "Clip 12-24 boss.mp4")); t.send("esc"); want("back in the folder", t.see("setup-tool.exe"))
+    t.send("/", "nothing like it", "enter"); want("nothing found is said", t.see('Nothing here is called "nothing like it".')); t.send("back")
+    t.send("back"); want("up again, with the cursor where one came from", t.see("SD card") and "▌ ■ Downloads" in t.text())
+    t.send("n", "New Größe", "enter"); want("a new folder", t.see("New Größe is there.", "▌ ■ New Größe"))
+    t.send("home", "down", "down", "down", "down", "down", "enter"); want("an empty folder", t.see("Legion Go ► Empty", "Nothing to show in here."))
+    t.send("\x1b[200~quit\nq\x1b[201~"); t.pump(.2); want("pasted words are no orders", t.p.poll(), None)
+    want("nothing odd", t.odd, []); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+
+
+def odd_names():
+    t = Tube(args=["go:/Odd"], w=90, h=30); want("odd names", t.see("a?[2J", "Größe.txt", "photogpj.exe", "日本語", "zalgo"))
+    want("none of them gets through", (t.odd, t.title, b"\x1b]0;evil" in t.raw, b"\xe2\x80\xae" in t.raw), ([], "Legion", False, False))
+    rows = t.text().split("\n"); want("the middle line stays straight", {T.long(r[:r.index("│", 1)]) for r in rows[2:20] if "│" in r}, {44})
+    for _ in range(14): t.send("down", "enter"); t.pump(.12); t.send("esc")
+    want("looked into, too", (t.odd, t.title, t.p.poll()), ([], "Legion", None)); t.send("a", "c"); want("and copied", t.see("Copying 12 files"))
+    t.send("j"); t.pump(.3); want("in the list of copies as well", (t.odd, t.title), ([], "Legion")); t.send("q"); t.end(); t.close()
+    out = plain(["look", "go:/Odd"]); want("the plain list", ("\x1b" in out[1], "\u202e" in out[1], out[0], "a?[2J" in out[1]), (False, False, 0, True))
+
+
+def many():
+    t = Tube({"many": 6000, "speed": 1e6}, ["go:/Many"], 120, 40); want("6,000 files", t.see("photo 0000.jpg", seconds=2)); t.send("end"); want("all of them", t.see("6,000", seconds=6))
+    want("the last one", t.see("photo 5999.jpg")); begun = time.monotonic(); t.send(*["pgup"] * 30); t.pump(.1); want("quick to leaf through", time.monotonic() - begun < 2.5)
+    t.send("a"); want("all marked", t.see("6,000 marked")); t.send("c"); want("they go in a row", t.see("Copying 6,000 files to Mother Box")); want("a hundred at a time", t.see("5,999 more. J shows"))
+    t.send("q"); want("leaving now asks", t.see("Leave?", "They only go while this is open")); t.send("down", "enter"); want("and then goes", t.end(), (0, True)); t.close()
+
+
+def states():
+    for state, words in (("off", "off or out of reach"), ("asleep", "It may be asleep"), ("closed", "closed to looking"), ("old", "older Legion")):
+        t = Tube({"state": {"thor": state}}, ["thor"], 100, 30); want(state + " is said in words", t.see(words)); t.send("c"); t.pump(.1); want("and copying from there does no harm", t.see("nothing to copy here")); t.send("esc"); want("on the first page, too", t.see({"off": "off or asleep", "asleep": "asleep", "closed": "closed to looking", "old": "needs an update"}[state])); t.send("q"); t.end(); t.close()
+    t = Tube({"away": 1}, [], 80, 24); want("no Legion on this PC", t.see("Legion isn't running on this PC.")); t.send("1"); t.pump(.3); want("and still no hanging", t.p.poll(), None); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    t = Tube({"state": {"thor": "none"}}, [], 80, 24); want("a device that isn't linked", t.see("not linked yet")); t.send("3"); want("and how to change that", t.see("isn't linked yet. Open Legion in the Start menu")); t.send("q"); t.end(); t.close()
+    t = Tube({"slow": 1.2}, ["go"], 100, 30); want("a slow one is being asked", t.see("Asking the Legion Go", seconds=1.1)); want("and answers", t.see("Pictures")); t.send("q"); t.end(); t.close()
+
+
+def copies():
+    t = Tube({"size": 30e6, "speed": 15e6}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("down", "down", "down", "c")
+    want("a copy, with both devices named", t.see("Legion Go ► Mother Box ► Downloads", "MB/s", "%", "left"))
+    t.pump(.6); blue = {c[1] for r in t.grid for c in r if c[0] in "█▓"}; want("in the blue of the Go", any(isinstance(c, int) and c & 255 > 180 and c >> 16 < 120 for c in blue))
+    t.send("down"); want("one can go on meanwhile", t.see("controller-layout.png  "))
+    want("it arrives and is seen on the other side", t.see("is on the Mother Box now. The original is still on the Legion Go.", seconds=8) and t.text().count("Clip 12-24 boss.mp4") >= 3)
+    t.send("space", "space"); want("two marked", t.see("2 marked")); t.send("c"); want("both go", t.see("Copying 2 files")); t.send("j"); want("the list of copies", t.see("Copies", "Done.")); t.send("esc")
+    t.send("t"); want("somewhere else", t.see("Copy to", "Thor: its folder for Legion", "The original stays") and "Legion Go: its" not in t.text()); t.send("down", "down", "enter"); want("into its folder", t.see("to Thor.")); t.pump(.3)
+    want("drag it over", t.click("soundtrack.flac", move=(90, 12))); want("while it is dragged", "soundtrack.flac" in t.dragging); want("and it goes", t.see("Copying soundtrack.flac to Mother Box"))
+    t.click("setup-tool.exe", move=(52, 0)); want("onto a device at the top", t.see("Copying setup-tool.exe to Thor"))
+    t.send("j"); t.pump(.2); t.send("x"); want("stopped", t.see("Stopped.")); t.send("g"); want("and on again", t.see("goes on.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    t = Tube({"size": 30e6, "speed": 60e6, "fail": 1}, ["go:/Downloads"], 100, 30); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); want("no room", t.see("There is no room on your Thor.", "tries it again")); t.send("j", "g"); want("another try", t.see("Done.")); t.send("q"); t.end(); t.close()
+
+
+def looks():
+    t = Tube(args=["go:/Pictures"], w=100, h=30); t.see("tiny.png"); t.send("down", "down", "enter"); want("a picture", t.see("sunset over the lake.png", "▀", "3 of 4"))
+    want("in its colours", len({c[1] for r in t.grid for c in r if c[0] == "▀"}) > 40)
+    t.send("right"); want("the next one", t.see("tiny.png", "4 of 4")); t.send("right"); want("the end is said", t.see("That was the last one.")); t.send("left", "left", "left"); want("a broken one", t.see("broken.png", "This picture is damaged."))
+    t.send("right", "right", "right", "esc"); t.see("IMG_0001.heic"); t.send("home", "down", "enter"); want("one that can't be drawn", t.see("can't be drawn in a terminal", "O opens it")); t.send("esc", "q"); t.end(); t.close()
+    t = Tube(args=["go:/Documents"], w=90, h=24, env={"LEGION_OPENER": "/bin/true"}); t.see("trip.txt"); t.send("down", "down", "enter"); want("a text", t.see("A list for the trip", "naïve café")); t.send("end"); want("to its end", t.see("399. something")); t.send("esc", "home", "enter"); want("into a zip", t.see("12 files inside", "levels/level 3.map")); t.send("esc", "down", "enter"); want("an empty file", t.see("This file is empty."))
+    t.send("esc", "end", "o"); want("open it here", t.see("trip.txt is open on this PC.")); t.send("q"); t.end(); t.close()
+    t = Tube({"fetch": 1}, ["go:/Downloads"], 100, 30); t.see("setup-tool"); t.send("/", "setup", "enter"); t.see("1 hit"); t.pump(.3); t.send("o"); want("a program isn't opened", t.see("could start something, so I don't open it"))
+    t.send("esc", "/", "patch", "enter"); t.see("1 hit"); t.pump(.3); t.send("o"); want("fetching it", t.see("Fetching patch notes.txt")); t.send("esc"); want("Esc stops that", t.see("Stopped.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+
+
+def book():
+    t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Today", "► ", "you, in the app", "Goes back to February 19", "(broke off)"))
+    t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".\d\d:", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
+
+    t.send("esc"); t.see("D every device"); t.send("/", "manual", "enter"); want("searched", t.see('"manual"')); t.pump(.2); want("only those", "holiday" not in t.text()); t.send("esc"); t.see("holiday")
+    t.send("end"); t.pump(.4); t.send("end"); t.pump(.3); t.send("end"); want("all the way back", t.see("songs.zip")); t.send("home")
+    t.click("songs.zip", 2); want("where is it?", t.see("Show it on the")); t.send("enter"); want("there", t.see("patch notes.txt"))
+    t.send("4", "x"); want("clearing asks first", t.see("Clear the list?", "No file is touched")); t.send("enter"); t.pump(.2); want("no is the first answer", t.see("450 entries")); t.send("x", "down", "enter"); want("then it is empty", t.see("The list is empty. No file was touched.", "Nothing has passed through yet")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    t = Tube(args=["go"], w=100, h=30); t.see("SD card"); t.send("4"); t.see("Today"); n = next(i for i in range(60) if i % 7 == 3 and i > 45)
+    for r in t.text().split("\n"): pass
+    t.close()
+
+
+def mouse_():
+    t = Tube(w=120, h=36); t.see("answers in"); t.click("Legion Go", 1); t.pump(.1); t.click("1  Legion Go", 2); want("two clicks open a device", t.see("SD card")); t.click("■ Downloads", 2); want("and a folder", t.see("Legion Go ► Downloads")); t.click("patch notes.txt", button=2); want("the right button marks", t.see("1 marked"))
+    t.click("Legion Go ► Downloads"); want("a click on the way goes up", t.see("SD card")); t.click("4 Passed through"); want("the top line", t.see("Today")); t.click(" LEGION "); want("home", t.see("one look into every device")); t.click(" quit"); want("the last line can be clicked", t.end(), (0, True)); t.close()
+
+
+def plain(args, plan=None, env=None, tty=False):
+    r = subprocess.run([sys.executable, "-B", os.path.realpath(__file__), "--pretend", json.dumps(plan or {}), *args], stdin=subprocess.DEVNULL, capture_output=True, env={"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "LANG": "C.UTF-8", **(env or {})}, cwd=top)
+    return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+
+def commands():
+    code, out, err = plain(["look", "go"]); want("legion look go", (code, "Legion Go" in out, "Downloads/" in out, "SD card" in out, err), (0, True, True, True, ""))
+    code, out, err = plain(["look", "go:/Downloads"]); want("legion look go:/Downloads", (code, "patch notes.txt" in out, out.count("\n")), (0, True, 14))
+    want("what isn't there", plain(["look", "go:/no such"])[:2], (1, "That isn't there, or it isn't to be seen.\n"))
+    want("off", plain(["look", "thor"], {"state": {"thor": "off"}})[:2], (1, "Your Thor is off or out of reach.\n"))
+    want("no service", plain(["look", "thor"], {"away": 1})[:2], (1, T.START + "\n"))
+    code, out, err = plain(["copy", "go:/Downloads/patch notes.txt", "."]); want("legion copy", (code, out), (0, "patch notes.txt is in Mother Box ► Downloads now.\n"))
+    want("two at once", plain(["copy", "go:/Downloads/patch notes.txt", "go:/Pictures/tiny.png", "thor"])[0], 0)
+    want("a copy that fails", plain(["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"], {"fail": 1, "speed": 2e8})[:2], (1, "Clip 12-24 boss.mp4: There is no room on your Thor.\n"))
+    code, out, err = plain(["copy", "x"]); want("half a command", (code, "For example" in out), (1, True))
+    code, out, err = plain(["log"]); want("legion log", (code, out.count("copied from your"), "Goes back to" in out), (0, 40, True)); want("searched", "manual" not in plain(["log", "holiday"])[1])
+    code, out, err = plain(["help"]); want("legion help", (code, "legion copy" in out, "Python's own" in out), (0, True, False))
+    want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
+    want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
+    code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
+    t = Tube(args=["copy", "go:/Downloads/Clip 12-24 boss.mp4", "thor"]); want("a copy in the terminal shows how far it is", t.see(" %", "MB/s")); t.p.send_signal(signal.SIGINT); code, clean = t.end(); t.pump(.1); want("Ctrl+C stops it", (code, "Stopped." in t.text()), (1, True)); t.close()
+
+
+def terminals():
+    t = Tube(args=["go:/Downloads"], env={"TERM": "xterm-256color", "COLORTERM": ""}); t.see("patch notes"); want("256 colours", (t.odd, b"38;5;" in t.raw, b"38;2;" in t.raw), ([], True, False)); t.send("q"); t.end(); t.close()
+    t = Tube(args=["go:/Downloads"], env={"NO_COLOR": "1"}); want("without colours one still sees where one is", t.see("patch notes") and b"38;" not in t.raw and [r[5][3] & 2 for r in t.grid[2:7]] == [0, 2, 0, 0, 0]); t.send("q"); t.end(); t.close()
+    t = Tube(args=["go:/Odd"], env={"LANG": "C", "LC_ALL": "C", "PYTHONIOENCODING": "ascii", "PYTHONUTF8": "0"}); want("a terminal that knows only plain letters", t.see("Gro?e.txt", "x.txt", "> =")); want("gets only those", bytes(t.raw).isascii()); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+
+
+def rests():
+    """Nothing to do, nothing drawn."""
+    t = Tube(args=["go:/Downloads"], w=120, h=36); t.see("patch notes"); t.pump(2.5)
+    used = lambda: sum(int(v) for v in open(f"/proc/{t.p.pid}/stat").read().rpartition(")")[2].split()[11:13]) / os.sysconf("SC_CLK_TCK")
+    before, wrote = used(), len(t.raw); t.pump(3); want("it rests", (used() - before < .1, len(t.raw) - wrote < 200), (True, True)); t.send("q"); t.end(); t.close()
+
+
+import concurrent.futures
+only = sys.argv[1:]
+parts = [at_home, ends, sizes, files, odd_names, many, states, copies, looks, book, mouse_, commands, terminals, rests]
+def one(part):
+    try: part()
+    except Exception as e:
+        import traceback
+        want(part.__name__, traceback.format_exc()[-900:], "no mistake")
+with concurrent.futures.ThreadPoolExecutor(4) as pool: list(pool.map(one, [p for p in parts if not only or p.__name__ in only]))
+shutil.rmtree(top, ignore_errors=True)
+print(f"Legion in the terminal: {tried} checks, {bad} wrong.") if bad or only else None
+sys.exit(bool(bad))
