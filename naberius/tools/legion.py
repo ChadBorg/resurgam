@@ -3421,7 +3421,7 @@ class Box:
             if self.running or any(e["state"] in ("working", "asking") for e in self.errands.values()) or self.code and time.monotonic() < self.code["until"]:
                 return False
         with self.desk.lock:
-            return time.monotonic() - self.carried > 90 and not self.landing and not self.desk.asks and not any(j["state"] == "going" for j in self.desk.jobs.values())
+            return time.monotonic() - self.carried > 90 and not self.landing and not self.desk.asks and not self.desk.coming and not any(j["state"] == "going" for j in self.desk.jobs.values())
 
     def told(self):
         """There is a new app for the Thor."""
@@ -5169,7 +5169,9 @@ def main(args):
     if what == "run":
         if head == "box":
             try:
-                return Box(at).run()
+                if code := Box(at).run():       # to be renewed: gone at once, also when something in it still waits for an answer
+                    os._exit(code)
+                return 0
             except Exception as problem:
                 if isinstance(problem, OSError) and problem.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013):
                     with contextlib.suppress(Away, No):

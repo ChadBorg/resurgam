@@ -399,6 +399,17 @@ publish(dies(4, b"        import threading; threading.Timer(1.5, lambda: os._exi
 want("version 4 answers and breaks off later: 2 is back", (until(lambda: 4 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2)), (True, True))
 publish(dies(5, b"        time.sleep(1000)\n"), 5)
 want("version 5 never answers: 2 is back", (until(lambda: 5 in r.now().get("never", []), 40), until(lambda: r.hello().get("number") == 2), "number 5 didn't answer" in r.log()), (True, True, True))
+publish(dies(51, b"        return 0\n"), 51)
+want("version 51 simply ends, as if there were another one: 2 is back", (until(lambda: 51 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), r.p.poll()), (True, True, None))
+publish(dies(52, b"        open(at + '/starts', 'a').write('x'); sys.exit(75)\n"), 52)
+want("version 52 wants to be renewed again and again: 2 is back, no mad circle", (until(lambda: 52 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), os.path.getsize(f"{r.state}/starts")), (True, True, 1))
+cannot = files(53); cannot["keep.py"] = cannot["keep.py"].replace(b"def keep(command, folder,", b"def keep(command, folder, nonsense,", 1); publish(cannot, 53)
+want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting number 53 in")), (True, True, True, 1))
+r.off(); r = Real(dies(1, b"        import threading; threading.Thread(target=time.sleep, args=(90,)).start()\n")).on(); publish(two, 2)
+want("something in the old one doesn't come to an end: the new one goes in all the same", until(lambda: r.hello().get("number") == 2), True); r.off()
+r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
+want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting number 5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
+r = Real(two).on(); until(lambda: r.hello().get("number"))
 publish(files(6), 6, APK); want("version 6 is fine again", (until(lambda: r.hello().get("number") == 6), until(lambda: "number 6 runs" in r.log())), (True, True))
 
 # something is under way

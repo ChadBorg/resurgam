@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -105,6 +106,13 @@ def size_and_sum(path):
     return {"size": size, "sha256": sha.hexdigest()}
 
 
+def same(a, b):
+    try:
+        return size_and_sum(a) == size_and_sum(b)
+    except OSError:
+        return False
+
+
 def whole(folder):
     """The signed list of a fetched version, if every file of it is there as it was signed. Else nothing."""
     try:
@@ -171,7 +179,7 @@ class Swap:
             # its own keeper has to run here, or nothing would start at the next sign-in
             said = subprocess.run([sys.executable, "-I", self.path("new", "keep.py"), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=HIDDEN).stdout
             if said.strip() != f"keeper {n}":
-                self.note(never=never + [n])
+                self.note(never=never + [n]); shutil.rmtree(self.path("new"), ignore_errors=True)
                 return self.log(f"number {n} doesn't run on this PC. It stays out")
             shutil.rmtree(self.path("old"), ignore_errors=True)
             os.makedirs(self.path("old"), exist_ok=True)
@@ -218,7 +226,7 @@ class Swap:
             with contextlib.suppress(OSError):
                 os.unlink(os.path.join(self.app, name))
         for name in os.listdir(self.path("old")) if os.path.isdir(self.path("old")) else []:
-            if not name.endswith(".part"):
+            if not name.endswith(".part") and not same(self.path("old", name), os.path.join(self.app, name)):          # what was never replaced needs no way back, even in a folder that lets nobody write
                 move(self.path("old", name), os.path.join(self.app, name))
         if os.path.exists(self.path("over.json")) and now["number"] in read(self.path("now.json")).get("never", []):
             move(self.path("over.json"), self.path("now.json"))
@@ -227,23 +235,25 @@ class Swap:
                 self.note(step="")
         self.log(f"number {now['number']} {why or 'was cut off on its way in'}. The old one is back" + (", and that number isn't tried again" if why else ""))
 
-    def answers(self, n):
+    def hello(self):
+        """What the Legion on this PC says about itself, whichever it is. {}: there is none."""
         try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{self.port}/hello", timeout=self.pause) as r:
-                return json.loads(r.read(10000)).get("number") == n
-        except (OSError, ValueError, AttributeError):
-            return False
+                what = json.loads(r.read(10000))
+            return what if isinstance(what, dict) else {}
+        except (OSError, ValueError):
+            return {}
 
     def watch(self, p):
         """The first ten minutes of a new one. Why it can't stay, or nothing."""
         n, begun, missed = self.now()["number"], time.monotonic(), 0
         while time.monotonic() - begun < self.steady or missed:
-            missed = 0 if self.answers(n) else missed + 1
+            missed = 0 if self.hello().get("number") == n else missed + 1
             if missed >= 20:
                 return "didn't answer"
             for _ in range(6):
                 if p.poll() is not None:
-                    return "" if p.returncode in (0, RENEW) else "broke off"
+                    return "" if p.returncode == 0 and self.hello().get("legion") else "broke off"          # it only may end by itself when there is another one
                 time.sleep(self.pause / 6)
         with contextlib.suppress(OSError):
             self.note(step="", number=0)
@@ -264,14 +274,14 @@ def said(folder):
 
 
 def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=None):
-    tries = 0
+    tries, idle = 0, 0                      # idle: how often it ended to be renewed, and nothing came of it
     if swap:
         swap.mend()
     while True:
         begun, why = time.monotonic(), ""
         with said(folder) as out:
             try:
-                p = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=out, creationflags=HIDDEN, env={**os.environ, "NABERIUS_KEEPER": "1"} if swap and swap.mine else None)
+                p = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=out, creationflags=HIDDEN, env={**os.environ, "NABERIUS_KEEPER": "1"} if swap and swap.mine and idle < 3 else None)
                 if swap and swap.mine and swap.now()["step"] == "trial" and (why := swap.watch(p)):
                     p.kill()
                 code = p.wait()
@@ -284,14 +294,28 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
                 out.write(time.strftime("%Y-%m-%d %H:%M:%S ").encode() + f"ended with {code}\n\n".encode())
         if swap and (why or code == RENEW):
             swap.home(why) if why else swap.put()
-            tries = 0
+            tries, idle = 0, 0 if why or swap.now()["step"] == "trial" else idle + 1
             continue
         tries = 0 if time.monotonic() - begun > steady else tries + 1
         wait(pauses[min(max(tries - 1, 0), len(pauses) - 1)])
 
 
+def check():
+    """A new keeper shows what it can before it is let in, in a folder of its own: nobody would be there to bring the old one back. It mends a swap that was cut off, and starts again what breaks off."""
+    with tempfile.TemporaryDirectory() as at:
+        app, old = os.path.join(at, "app"), os.path.join(at, "updates", "old")
+        os.makedirs(app); os.makedirs(old)
+        for path, what in ((os.path.join(app, "a"), b"new"), (os.path.join(app, "b"), b"new"), (os.path.join(old, "a"), b"old"), (os.path.join(at, "updates", "now.json"), b'{"step": "in", "number": 2, "added": ["b"]}')):
+            safe(path, what)
+        swap, once = Swap(app, at, port=1), os.path.join(at, "once")
+        keep([sys.executable, "-I", "-c", "import os, sys; there = os.path.exists(sys.argv[1]); open(sys.argv[1], 'w').close(); sys.exit(not there)", once], at, pauses=(0,), swap=swap)
+        swap.held.close()                   # or Windows doesn't let go of the folder
+        with open(os.path.join(app, "a"), "rb") as f:
+            return f.read() == b"old" and os.listdir(app) == ["a"] and swap.now()["step"] == "" and os.path.exists(once)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["check"]:       # a new one is asked whether it runs here at all
-        print("keeper", number(HERE)); sys.exit()
+    if sys.argv[1:] == ["check"]:       # the old one asks whether this one runs here at all
+        print("keeper" if check() else "no keeper", number(HERE)); sys.exit()
     base = os.environ.get("NABERIUS_LEGION") or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Naberius", "Legion")
     keep([sys.executable, "-I", os.path.join(HERE, "legion.py"), "run"], base, swap=Swap(HERE, base))
