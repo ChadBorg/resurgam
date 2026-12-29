@@ -1264,6 +1264,15 @@ def window(at, address, word):
 
 def command(L, at, me, words):
     """legion sight <go|thor|box|stop|on|off>, and for a Claude: picture <go|thor|box>, claude <on|off|?>"""
+    try:
+        return does(L, at, me, words)
+    except L.No as n:
+        if n.status == 404 and not n.words:     # so says a PC that has never heard of screens
+            raise L.No(505, "old", "The mother box needs an update first.") from None
+        raise
+
+
+def does(L, at, me, words):
     what = words.strip().lower()
     if what == "sign":
         return only_sign(L, me)
@@ -1560,6 +1569,7 @@ def on_pc(L, at, me, see, front=lambda p: None):
 def on_go(L, at, me, see):
     """The Go looks. The PC's screen comes through nab-box as ever, the Thor's through a window of our own."""
     if see == "box":
+        print("The way to the mother box opens. If something is in the way, your Go says it on its screen.", flush=True)
         return subprocess.run([os.path.join(HERE, "nab-box"), "go"]).returncode
     if not (at_glass := glass()):
         print("This Go needs an update first: the window for that is missing."); return 1

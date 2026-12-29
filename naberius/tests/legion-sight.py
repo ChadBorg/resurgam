@@ -3,7 +3,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from legion_rig import *
-import base64, secrets, signal
+import base64, io, secrets, signal
 import sight_rig as R
 S = R.S
 os.environ["NABERIUS_EYE"] = os.path.join(here, "sight_rig.py")
@@ -592,6 +592,30 @@ def claude_is_kept_out():
     thor.stop = True; os.environ.pop("NABERIUS_RIG_JOBS"); w.close()
 
 
+def the_command_says_it():
+    w = World("says", "go"); me = w.heads["go"]; own = types.SimpleNamespace(**{**vars(L), "by_claude": lambda at: False}); at = f"{w.at}/go/state"
+    def says(words):
+        out = io.StringIO()
+        with contextlib.suppress(L.No), contextlib.redirect_stdout(out):
+            L.sight.command(own, at, me, words); return out.getvalue().strip()
+    want("a PC that knows about screens", bool(says("claude ?")), True)
+    was, w.box.sights.request = w.box.sights.request, None
+    def old(*a, **k):
+        raise L.No(404, "nothing")
+    w.box.sights.request = old
+    for words in ("claude ?", "picture thor", "stop"):
+        want(f"an older PC: {words}", no3(L.sight.command, own, at, me, words), (505, "old", "The mother box needs an update first."))
+    w.box.sights.request = was
+    here_, L.sight.HERE = L.sight.HERE, f"{top}/tile"; put(f"{top}/tile/nab-box", f"#!/bin/sh\necho \"$*\" > {top}/tile/did\n"); os.chmod(f"{top}/tile/nab-box", 0o700)
+    want("the PC's screen on the Go: it says that it's on its way", (says("box").startswith("The way to the mother box opens."), get(f"{top}/tile/did")), (True, b"go\n")); L.sight.HERE = here_
+    w.close()
+
+
+def no3(what, *args):
+    try: what(*args)
+    except L.No as n: return n.status, n.what, n.words
+
+
 def stuck_eye():
     """An eye that doesn't listen any more. It isn't our child but systemd's, so ending the one that started it isn't enough."""
     at = f"{top}/stuck"; put(f"{at}/legion-eye", "#!/bin/sh\necho '{\"state\": \"on\"}'\ntrap '' TERM HUP PIPE\nexec sleep 77\n"); os.chmod(f"{at}/legion-eye", 0o700)
@@ -691,4 +715,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
