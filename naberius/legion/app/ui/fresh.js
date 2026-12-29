@@ -1,5 +1,5 @@
 // New versions of this app: what's new, once; the one question Android has; and the line in the settings. The shell does the rest by itself (SHELL.md, "version").
-import {Main} from "./main.js"
+import {Main, store} from "./main.js"
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], EARLY = 8000
 export const called = n => "1.0." + n
 const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${+d[2]} ${MONTHS[d[1] - 1]}` : "" }
@@ -9,7 +9,7 @@ Object.assign(Main.prototype, {
     const v = this.st?.version; if (!v || !this.st.linked || this.telling) return
     const news = v.new?.length && !this.told, once = v.step === "ready" && !v.may && !this.offered && performance.now() - this.began < EARLY; if (!news && !once) return
     this.telling = true; while (this.layers.asking || this.torn) await new Promise(r => setTimeout(r, 500))
-    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen") }
+    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen"); if (this.st.can.notify === false && !store("bell")) { store("bell", 1); this.say("Next time it can tell you by itself: allow Legion's notifications in Android's settings.") } }
     else { this.offered = true; await this.renew() }
     this.telling = false; this.newer()
   },

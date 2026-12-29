@@ -273,6 +273,10 @@ The top one (the big one) is `main`, the bottom one the `cave`. `Shell.swap()` c
     Shell.onTell = (what, when) => {...}
     Shell.clock()                   // milliseconds, the same on both pages to about a millisecond, runs on evenly
 
+The cave says `Shell.sense(true)` when it begins and `Shell.sense(false)` when it ends. So the shell can count them: `adb shell dumpsys activity org.resurgam.legion | grep Legion:` names the role of each page, how many caves live in it (one, or there's a mistake) and how many sounds go on and on.
+
+**Text fields** go through `asks()` in dom.js: a form that looks like a search. Any other field Chromium's Autofill reports to a server of Google's as soon as it stands there.
+
 **Started on the lower screen** (its own launcher) the app takes only that one, `role: "only"`: on the upper one may be a game. `Shell.set({second: "auto"})` then takes both, a good thing for a button "Use both screens" whenever `role` is `only` and `state().set.second` isn't `off`. It also brings the cave back after something else had that screen.
 
 `both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.

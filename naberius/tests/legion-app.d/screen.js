@@ -58,6 +58,13 @@ module.exports = async t => {
     await t.world("on", {who: "box"});
     want("awake: the list is back", await until(async () => /Documents/.test(await words()), 30));
 
+    // It has renewed itself, and Android may show nothing of it: said once, in the line, after what's new
+    const said = () => m.evaluate(() => document.getElementById("says").innerText), renewed = () => m.evaluate(() => { main.st.version.new = ["The fire crackles."]; main.st.can.notify = false; main.told = false; main.newer(); });
+    await renewed(); want("what's new", await until(async () => /The fire crackles/.test(await words()), 3)); await t.button("a");
+    want("and that it could tell by itself", await until(async () => /allow Legion's notifications/.test(await said()), 3), await said());
+    await until(async () => !/allow/.test(await said()), 15); await renewed(); await until(async () => /The fire crackles/.test(await words()), 3); await t.button("a");
+    want("only once", !await until(async () => /allow Legion's notifications/.test(await said()), 1.5), await said());
+
     // The two screens come and go: the lower page is the cave, and all of the files while something else has the upper one
     const load = side => (side === "second" ? t.cave : m).goto("https://legion.local/?side=" + side), dump = async () => (await t.desk("dump")).dump;
     const screen = (side, seen, more = 0) => t.desk("screen", {side, w: (side === "second" ? t.LOW.w : t.TOP.w) + more, h: 1080, density: t.SCALE, seen});
