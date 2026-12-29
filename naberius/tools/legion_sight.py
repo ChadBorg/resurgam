@@ -285,7 +285,7 @@ class Sights:
             self.paged = time.monotonic()
         name = {"thor": "Thor", "app": "Thor", "go": "Go"}[head]; known = self.L.read(self.guests, {}); self.L.keep(self.guests, {**known, "thor" if head == "app" else head: True})
         show_page(f"https://localhost:{APOLLO + 1}/pin")
-        return {"words": f"On the PC, Apollo's page has opened. Type {pin} there, {name} as the name, and press Send. Then pick {name} in the list below it and allow it everything under Input, or you can only look."}
+        return {"words": f"On the PC, Apollo's page has opened. Type {pin} there, {name} as the name, and press Send. Then pick {name} in the list below it and allow it everything there. Otherwise it may only look, or not even that."}
 
     def view(self, s, who=None):
         out = {k: s[k] for k in ("id", "see", "by", "state", "why", "words", "turn")}

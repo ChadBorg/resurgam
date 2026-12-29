@@ -278,12 +278,12 @@ def stream(what, app, curtain, port, shown):
                 state["there"] = True
             elif (m := re.search(r"Qt Critical: (.*)", line)) and not state["wrong"]:
                 state["wrong"] = next((words.format(app=app if app != "Desktop" else "its desktop", **{"why": "", **w.groupdict()}) for look, words in WRONG if (w := re.search(look, m[1].strip()))), "The mother box's picture didn't come. " + m[1].strip())
-    t = threading.Thread(target=listen, daemon=True); t.start(); closed = False
+    t = threading.Thread(target=listen, daemon=True); t.start(); closed, since = False, 0
     end = None
     while p.poll() is None and end is None:
         time.sleep(.05); waited = time.monotonic() - begun
         if state["there"] and not closed:
-            closed = True; threading.Timer(.4, curtain.close).start()           # the picture's own window lies over it by now
+            closed, since = True, time.monotonic(); threading.Timer(.4, curtain.close).start()           # the picture's own window lies over it by now
         if state["wrong"]:
             end = "broken" if state["there"] else state["wrong"]
         elif not state["there"] and curtain.left():
@@ -296,6 +296,7 @@ def stream(what, app, curtain, port, shown):
     if end is None:
         t.join(1)
         return state["wrong"] if state["wrong"] and not state["there"] else p.returncode
+    time.sleep(max(0, .7 - (time.monotonic() - since)) if closed else 0)        # hung up on sooner, the PC's side answers nobody for 10 s
     p.terminate()
     try:
         p.wait(4)

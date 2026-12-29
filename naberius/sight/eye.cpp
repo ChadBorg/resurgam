@@ -415,6 +415,7 @@ public:
             const int x = int16_t(get16(p + 2)), y = int16_t(get16(p + 4));
             if (p[0] == 0) { send(mouse, EV_REL, REL_X, x); send(mouse, EV_REL, REL_Y, y); }
             else if (p[0] == 1) { notch(REL_WHEEL_HI_RES, REL_WHEEL, y, wheelY); notch(REL_HWHEEL_HI_RES, REL_HWHEEL, x, wheelX); }
+            else if (p[0] <= 7) { const int b = (p[0] - 2) / 2; send(mouse, EV_KEY, b == 0 ? BTN_LEFT : b == 1 ? BTN_RIGHT : BTN_MIDDLE, p[0] % 2 == 0); }          // where the pointer stands
             send(mouse, EV_SYN, SYN_REPORT, 0);
         }
     }
