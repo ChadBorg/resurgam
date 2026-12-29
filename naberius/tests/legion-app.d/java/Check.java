@@ -874,8 +874,9 @@ public final class Check {
         want("six questions at once", open() >= 5);
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
-        if (!until(() -> open() == 0, 3)) System.out.println("    " + shell.dump());
-        want("and none of their lines is left", open(), 0);
+        boolean none = until(() -> open() == 0, 3);     // that it stays so, the next one proves
+        if (!none) System.out.println("    " + shell.dump());
+        want("and none of their lines is left", none);
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
