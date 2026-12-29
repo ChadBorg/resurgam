@@ -11,7 +11,7 @@ const MEETS = {4: [3, -1], 5: [5, 1], 6: [7, 3], 7: [9, 4]}, meets = (me, i) => 
 const hand = (me, i) => { const [e, w, what, wide = 0] = UP[i]; set(me.s.armR, e, w, what, {wide}); me.raised = i }
 // Runs a piece until it's over or somebody calls. ends: how he gets out of it from wherever he is. For that half second the other two hold their breath with him: one thing after the other, nothing at once
 function* until(me, piece, called, ends) {
-  const out = function* () { me.hush("left"); me.stop("mid"); me.held = true; try { yield* ends() } finally { me.held = false; me.busy.left = false; me.run(me.dozing(), "left") } }
+  const out = function* () { me.hush("left"); me.stop("mid"); me.held = true; try { yield* ends() } finally { me.held = false; me.busy.left = false; me.run(me.dozing(), "left"); me.run(me.reading(), "mid") } }
   for (;;) { if (called()) return yield* out(); const r = piece.next(); if (r.done) return; for (let i = r.value || 1; i > 0; i--) { yield 1; if (called()) return yield* out() } }
 }
 const HEAD = {tip: 8, x: 3, y: -1, lid: 0, look: 0, ear: 0, jaw: 0}
@@ -108,6 +108,23 @@ export function* airs(me, {called = () => false} = {}) {
 }
 // As always: each of them goes on with his own
 function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); me.run(me.drumming(), "armR") }
+// Which ones there are. Each is in here once it's finished
+export const QUIRKS = {itch, page}
+// When one of them has its turn: every one to three minutes, never the same twice in a row, and rather one that hasn't been for long. Not in the first twenty seconds after something was sent, not when he sleeps, is away or on his way (me.up),
+// and none while the Thor is hot: then only the lace, once
+export class Whims {
+  constructor(life, all = QUIRKS) { this.life = life; this.all = all; this.past = []; try { this.past = JSON.parse(sessionStorage.getItem("quirks") || "[]") } catch { /* then he has no memory of it */ } this.waits(30, 90) }
+  waits(least = 60, most = 180) { this.left = 24 * this.life.between(least, most) }
+  // Once in every moment. busy: something else is going on. Gives the name of the one whose turn it is
+  moment(busy) {
+    const l = this.life, {s} = l; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
+    if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (--this.left > 0) return null
+    const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2), name = l.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
+    this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
+  }
+  // called: somebody wants something of him
+  *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (name === "airs" ? airs : this.all[name])(l, {called}) } finally { l.quirk = null; this.waits() } }
+}
 export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"),
   airs: (l, o) => { l.hot = 2; return l.run(airs(l, o), "show") },
   heat: l => l.run((function* () { l.hot = 2; yield 60; yield* airs(l); yield 150; l.hot = 3; yield 330; l.hot = 1 })(), "show")}

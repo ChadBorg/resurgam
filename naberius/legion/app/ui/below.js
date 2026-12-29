@@ -9,6 +9,7 @@ import * as E from "./errand.js"
 import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
+import {Whims} from "./quirks.js"
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300          // seconds without anybody doing anything until he falls asleep
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
 // What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
@@ -30,14 +31,14 @@ export class Cave {
     let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     const h = Shell.he?.(), gone = !!h && !h.here          // he's on another device just now: the chair is empty. How his staff came to be is told another time
     let fresh = !gone; if (fresh) try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
-    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); this.wire()
+    const l = this.life = new Life(seed, {born: busy || !fresh}); l.hot = this.heat; this.whims = new Whims(l); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); this.wire()
     if (gone) { this.at = h.at; this.gone = true; A.empty(l, h.at) }
     if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
   wire() {
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = () => this.wakes(); Shell.onHe = h => this.he(h); Shell.onState = () => {}
-    Shell.onSense = s => { this.heat = s.heat || 0; this.low = !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
+    Shell.onSense = s => { this.heat = s.heat || 0; if (this.life) this.life.hot = this.heat; this.low = !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     this.hands = new Hands(this.root); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
@@ -47,7 +48,8 @@ export class Cave {
   rests() { clearTimeout(this.timer); this.timer = 0 }
   moment() {
     const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps()
-    const every = this.busy ? (this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
+    const whim = !this.low && this.whims.moment(this.busy); if (whim) this.act(() => this.whims.plays(whim, () => this.plays.length > 0 || !!l.called))
+    const every = this.busy ? (this.heat > 1 && l.quirk ? 4 : this.heat > 2 ? 2 : 1) : l.asleep ? 8 : this.heat > 1 || this.low ? 4 : 2; if (this.n % every === 0) this.paint()
   }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
   // One play after the other. Whatever is asked for meanwhile waits its turn
@@ -106,7 +108,7 @@ export class Cave {
   }
   // ---- being touched
   touch(e) {
-    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep; this.wakes(); if (slept || this.busy) return
-    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (l.s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else l.poked(x, y)
+    const r = this.c.getBoundingClientRect(), x = (e.clientX - r.left) / this.k - CX, y = (e.clientY - r.top) / this.k - GY, l = this.life; if (!l) return; const slept = l.asleep; this.wakes(); if (slept || this.busy && !l.quirk) return
+    const b = l.flock.filter(o => o.mode === "hang").map(o => [Math.hypot(o.r.x - x, o.r.y + 16 - GY - y), o]).sort((p, q) => p[0] - q[0])[0]; Shell.feel?.("tap"); if (b && b[0] < 17) l.run(l.noticed(b[1])); else if (l.s.away && Math.abs(x) < 62 && y > -172 && y < 6) Shell.come?.(); else if (l.quirk) this.act(function* () { l.poked(x, y) }); else l.poked(x, y)          // caught at it: he stops at once, and only then looks up
   }
 }
