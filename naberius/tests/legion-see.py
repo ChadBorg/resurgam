@@ -179,6 +179,12 @@ def lines():
             sent.append(1); raise L.Away()
         return r
     w.heads["go"].ask = lossy; box.about("go:/a.txt"); time.sleep(.05); r, t = took(box.about, "go:/a.txt"); want("a question that got lost on the way is asked again", (r["name"], len(sent), t < 2.9), ("a.txt", 1, True)); w.heads["go"].ask = ask
+    lost = []
+    def torn(method, path_, *a, **k):
+        if path_.startswith("/look/piece") and len(lost) < 2:
+            lost.append(1); raise L.No(400, "sum") if len(lost) == 1 else L.Away()
+        return ask(method, path_, *a, **k)
+    w.heads["go"].ask = torn; r, t = took(box.read, "go:/big.bin", 0, 1000); w.heads["go"].ask = ask; want("a piece that got damaged on the way is sent again at once", (len(r[0]), len(lost), t < 2), (1000, 2, True))
     # The line is dead, but nobody knows
     looker = w.heads["go"].looker; run = L.Looker.run; looker.cut(); until(lambda: not looker.on or looker.sock)
     want("a cut line comes back", took(box.about, "go:/a.txt")[0]["name"], "a.txt")
@@ -261,6 +267,7 @@ def copies():
     big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 20e6
     i = box.copy("go:/big.bin", "thor:/")[0]["id"]; want("under way", until(lambda: w.desk.jobs[i]["done"] > 1_000_000 and w.desk.view(w.desk.jobs[i])["speed"] > 0)); want("a hidden half", [f for f in os.listdir(T) if f.endswith(".part")], [f".legion-{i}.part"])
     box.stop(i); want("stopped, nothing left", until(lambda: not [f for f in os.listdir(T) if "legion" in f or "big" in f]) and w.desk.jobs[i]["state"], "stopped")
+    eyes = w.heads["go"].eyes; read = eyes.read; box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000 and w.desk.jobs[i]["state"] == "going"); eyes.read = lambda a: time.sleep(5) or read(a); time.sleep(.3); box.stop(i); t = time.monotonic(); until(lambda: not [f for f in os.listdir(T) if "legion" in f]); want("stopped while a piece is slow to come: nothing left, and at once", time.monotonic() - t < 2); eyes.read = read
     box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000); seen = []; w.off(); until(lambda: not w.heads["thor"].known["online"] or True, 1); time.sleep(.5); half = os.path.getsize(f"{T}/.legion-{i}.part")
     stream = L.Look.stream; L.Look.stream = lambda self, at, first=0, *a, **k: seen.append(first) or stream(self, at, first, *a, **k); w.on(); [h.poke() for h in w.heads.values()]; porter.brake = lambda: 0
     t = time.monotonic(); j = w.job(i, seconds=60); L.Look.stream = stream; want("the PC was gone in the middle: it goes on where it was, and soon", (j["state"], get(f"{T}/big.bin") == big, bool(seen and max(seen) >= min(half, 4_000_000) > 0), time.monotonic() - t < 15), ("done", True, True, True))

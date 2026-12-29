@@ -1436,8 +1436,8 @@ class Look:
         first, length, whole, stamp = facts.split(" ")
         return data, {"first": int(first), "length": int(length), "size": int(whole), "stamp": stamp}
 
-    def stream(self, at, first=0, last=None, stamp="", facts=None):
-        """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp."""
+    def stream(self, at, first=0, last=None, stamp="", facts=None, halt=None):
+        """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp. halt: an event that ends it, also while a piece is slow to come."""
         size, ahead, whole = 1 << 18, collections.deque(), None
         def one(first, size):
             begun = time.monotonic()
@@ -1464,6 +1464,10 @@ class Look:
                 while next_ < end and len(ahead) < self.AHEAD:
                     ahead.append(pool.submit(one, next_, min(size, end - next_)))
                     next_ += min(size, end - next_)
+                while halt and not halt.is_set() and not ahead[0].done():
+                    concurrent.futures.wait([ahead[0]], .2)
+                if halt and halt.is_set():
+                    return
                 data, f, took = ahead.popleft().result()
                 yield data
         finally:                                # who doesn't want any more doesn't wait for what is under way
@@ -1784,7 +1788,7 @@ class Porter:
                 keep(at, half, safe=False)
             try:
                 if have < what["size"] or not have:
-                    blocks = self.look.stream(source, have, stamp=what["stamp"])
+                    blocks = self.look.stream(source, have, stamp=what["stamp"], halt=halt)
                     with contextlib.closing(blocks):
                         for block in blocks:
                             out.write(block); meter.add(len(block))
@@ -1852,7 +1856,7 @@ class Porter:
                 done, facts = 0, {}
                 try:
                     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o644), "wb") as out:
-                        blocks = self.look.stream(at, facts=facts)
+                        blocks = self.look.stream(at, facts=facts, halt=halt)
                         with contextlib.closing(blocks):
                             for block in blocks:
                                 if halt.is_set():
@@ -3659,11 +3663,16 @@ class Looker:
             except Exception as problem:
                 complain(f"a question broke: {type(problem).__name__} in line {traceback.extract_tb(problem.__traceback__)[-1].lineno}")       # no names of files in the log
                 what = {"problem": "broken", "words": "Something in me broke there.", "status": 502}
-            with contextlib.suppress(Away, No):
-                if isinstance(what, tuple):
-                    self.me.ask("POST", f"/look/piece?id={a['id']}&" + urllib.parse.urlencode({"facts": what[1]}), what[0])
-                else:
-                    self.me.ask("POST", f"/look/answer?id={a['id']}", what)
+            for again in range(3):              # damaged on the way, or the line broke: once more, somebody waits for it
+                try:
+                    if isinstance(what, tuple):
+                        self.me.ask("POST", f"/look/piece?id={a['id']}&" + urllib.parse.urlencode({"facts": what[1]}), what[0])
+                    else:
+                        self.me.ask("POST", f"/look/answer?id={a['id']}", what)
+                    break
+                except (Away, No):
+                    if self.me.bye.wait(.1 + again * .4):
+                        break
         finally:
             self.has.discard(a["id"])
 
