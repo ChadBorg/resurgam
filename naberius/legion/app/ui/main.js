@@ -6,6 +6,7 @@ import {Layers, label, nameOf} from "./layers.js"
 import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
 import {colours, fall, nail} from "./fall.js"
 import {Sleeper} from "./hung.js"
+import {row} from "./row.js"
 import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
 export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
 export const headOf = at => at.split(":")[0], join = (at, n) => at + (at.endsWith("/") || at.endsWith(":") ? "" : "/") + n, last = at => at.split("/").pop().replace(/^\+/, "")
@@ -22,7 +23,7 @@ const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos"
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.row = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); return {h, s, name, less, b} })
@@ -73,7 +74,7 @@ export class Main {
   }
   // Every place in the rail has a course of its own; between the devices and the tools one stays free if there's room
   shelved() { const G = this.geo; if (!G) return; const all = Math.floor((G.H - G.head + ROW) / ROW), gap = this.places.length < all ? 1 : 0; this.places.forEach((p, i) => { p.y = G.head - ROW + (i + (i > 2 ? gap : 0)) * ROW; const t = p.y * this.u + "px"; if (p.b.style.top !== t) p.b.style.top = t }) }
-  badges() { const run = this.open_().length + this.row.length, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
+  badges() { const run = this.open_().length + this.behind, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
@@ -159,7 +160,7 @@ export class Main {
     if (b === "l2" || b === "r2") { const d = b === "l2" ? -1 : 1, to = p.jump ? p.jump(L.i, d) : L.i + d * L.seen * L.cols; L.go(to); return this.passing(p.word?.(L.i)) }
     if (b === "r3" && p.files && !this.pick) return this.see(p.head); if (b === "select") return this.search(); if (p.press(b, L.i) !== false) return; if (b === "b") { if (this.pick) return this.unpick(); if (!this.back()) this.leave() }
   }
-  async leave() { const n = this.row.length, c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: n ? `What has begun goes on. ${n} ${n === 1 ? "hasn't" : "haven't"} begun yet and won't go` : "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
+  async leave() { const n = this.behind, c = await this.layers.choose("Close Legion?", [{name: "Stay"}, {name: "Close", less: n ? `What has begun goes on. ${n} ${n === 1 ? "hasn't" : "haven't"} begun yet and won't go` : "Copies go on"}]); if (c?.name === "Close") Shell.leave() }
   // One slab for what went well and one for what didn't; a new word takes the place of the old one. It never lies on the name of the place: if there's no room beside that,
   // the short form, and if that doesn't fit either, a course lower. While a question is asked it waits
   say(words, bad, wax, short) {
@@ -251,19 +252,16 @@ export class Main {
   }
   async put(at) { const p = this.pick; this.pick = null; this.copy(p.files, at); this.device(this.trailWas) }
   unpick() { this.pick = null; this.device(this.trailWas) }
-  // The PC takes a hundred at once and 300 waiting at most. So it goes in hundreds, and the next hundred when fewer than a hundred are open
   async copy(files, to) {
     const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row.push(...mine); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
     this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); this.burnt()
   }
   open_() { return [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting") }
-  // first: straight from copy(), which then says itself what didn't work
-  async pour(first) {
-    if (this.pouring || !this.row.length || this.open_().length >= 100) return; const to = this.row[0].to, some = []; for (const x of this.row) { if (x.to !== to || some.length === 100) break; some.push(x) }
-    this.pouring = true; const r = await Shell.copy(some.map(x => x.at), to); this.pouring = false; const again = () => { clearTimeout(this.pourT); this.pourT = setTimeout(() => this.pour(), 2000) }
-    if (r.status === 429 || r.problem === "busy" || r.problem === "many" && r.status !== 200 || r.status === 0 && !first) { again(); return {...r, later: true} } if (r.status !== 200) { if (!first) { const n = this.row.filter(x => x.to === to).length; this.row = this.row.filter(x => x.to !== to); this.burnt(); this.say(`${r.words || "That didn't work."} ${count(n, "copy", "copies")} didn't begin.`, true); this.pour() } return r }
-    this.row = this.row.filter(x => !some.includes(x)); for (const c of r.copies) this.copied(c); this.pour(); return r
-  }
+  // What waits for its turn: row.js
+  get row() { return row.list }
+  set row(l) { row.list = l }
+  get behind() { return row.list.length + (this.below || 0) }           // with those of the lower page
+  pour(first) { return row.pour(first) }
   // What was sent leaves the wall: the drops of wax come off, the bat lets go and falls with them, down to him
   falls(n) {
     const t = this.root.getBoundingClientRect(), u = this.u, drops = [...this.root.querySelectorAll("#mid .drop, #side .drop")].map(d => { const r = d.getBoundingClientRect(); return [Math.round((r.left - t.left) / u), Math.round((r.top - t.top) / u)] }).filter(([x, y]) => y > this.geo.head - 4 && y < this.geo.H - this.geo.foot), h = this.headNow

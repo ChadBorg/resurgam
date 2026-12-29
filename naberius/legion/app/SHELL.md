@@ -124,6 +124,8 @@ Programs (apk, exe, ...) are never opened, only copied; `words` says so.
 ## "Share" in other apps
 In the gallery, the browser, a file app: Share, "Send with Legion". The app opens (or comes forward) and both pages get
 
+    Shell.onGiven = id => {...}     // that one is answered, on this page or on the other: whoever still asks about it stops asking
+    Shell.shares()                  // those nobody has answered yet
     Shell.onShared = s => {...}     // {id, files: [{name, size, kind, at}], size, more}      more: so many beyond the first 100 were left out
     Shell.give(id, to)              // {ok, copies, words}. to: a folder or "box:", "go:". From then on they are copies like all others
     Shell.refuse(id)                // {ok}. They don't want to
@@ -313,7 +315,7 @@ await Shell.update("may")     // {ok, words}: Android's page for the one right t
 await Shell.update("now")     // {ok, words}: puts it in. The app closes with that
 await Shell.update("seen")    // what is new has been read
 ```
-The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in five minutes after the app was left, never while a copy runs. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
+The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in a minute after the app was left, never while a copy runs. Swiping the app out of the list of recent apps ends all of it, that minute too: then `waits` is true at the next opening, and the page asks. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
 
 ## What stays when the app is closed
 The link, the swap, the settings above, `localStorage`. The settings also survive `unlink()`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

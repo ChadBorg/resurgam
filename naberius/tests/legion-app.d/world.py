@@ -164,6 +164,14 @@ class World:
     def pair(self, o):
         return re.search(r"\b([A-Z]{4})[- ]?([A-Z]{4})\b", self.box.do("pair")).expand(r"\1\2")
 
+    def told(self, o):
+        """What the PC tells the Go. Asked as the Go asks, or the PC would think it an old one."""
+        import importlib.util
+        if not hasattr(self, "L"):
+            spec = importlib.util.spec_from_file_location("legion", CODE); self.L = importlib.util.module_from_spec(spec); sys.modules["legion"] = self.L; spec.loader.exec_module(self.L)
+        head = self.L.Head(self.go.state)
+        return {"he": head.ask("GET", f"/wait?after=0&of=&v={self.L.V}&quick=1&free=50&look=1&sight=1&one=1").get("he", ""), "copies": head.ask("GET", "/look/copies?after=0").get("copies", [])}
+
     def packed(self, o):
         import importlib.util
         spec = importlib.util.spec_from_file_location("legion", CODE); m = importlib.util.module_from_spec(spec); sys.modules["legion"] = m; spec.loader.exec_module(m)

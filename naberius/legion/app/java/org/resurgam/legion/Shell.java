@@ -641,6 +641,7 @@ final class Shell implements Carrier.Home {
                     drop(s);
                     then.got(Text.object("ok", s != null));
                 }
+                all("given", w.optString("id"), 0);
                 break;
             case "feel":
                 if (!phone.kept("feel").equals("off") && w.optString("what").matches("tap|thud|stamp|tear|crackle|pulse")) phone.feel(w.optString("what"));
@@ -930,6 +931,7 @@ final class Shell implements Carrier.Home {
             files = s == null ? null : s[1].optJSONArray("files");
         }
         if (files == null) return Text.object("ok", false, "copies", new JSONArray(), "words", "That isn't there any more. Share it once more.");
+        all("given", id, 0);                            // the other page needn't ask any more
         return Text.object("ok", true, "copies", up(files, to), "words", "");
     }
 

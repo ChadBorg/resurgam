@@ -2,6 +2,7 @@
 import "./pages.js"
 import "./screen.js"
 import {Main, PLACE} from "./main.js"
+import {row} from "./row.js"
 const page = document.getElementById("page")
 // What the PC told last. It stays when the cave and the files take turns in this page
 const news = {errands: [], vessel: [], ledger: 0}
@@ -10,18 +11,24 @@ const take = n => {
   for (const e of n.errands || []) { const i = news.errands.findIndex(x => x.id === e.id); i < 0 ? news.errands.unshift(e) : news.errands[i] = e } if (n.vessel) news.vessel = n.vessel
 }
 const boot = async () => {
-  await Shell.ready; let main = null, cave = null, Cave = null, next = null, busy = false, began
+  await Shell.ready; let main = null, cave = null, Cave = null, next = null, busy = null, began
   const one = async s => {
     if (s.role === "cave") {                          // what is only for the files, and old by the time they come, isn't kept for them
       if (cave) return cave.screens(s); if (!Cave) { ({Cave} = await import("./below.js")); if (next) return }
-      main?.stop(); main = window.main = null; page.replaceChildren(); document.documentElement.dataset.role = s.role; for (const k of ["Button", "Shared", "Words"]) Shell["on" + k] = () => {}; Shell.onSeen = null; cave = new Cave(page); cave.heard = take; return cave.start({state: Shell.state(), copies: Shell.copies()})
+      main?.stop(); main = window.main = row.page = null; page.replaceChildren(); document.documentElement.dataset.role = s.role; for (const k of ["Button", "Shared", "Words"]) Shell["on" + k] = () => {}; Shell.onSeen = null; cave = new Cave(page); cave.heard = take; await cave.start({state: Shell.state(), copies: Shell.copies()}); return waits(cave)
     }
     document.documentElement.dataset.role = s.role; if (main) return main.screens(s)
-    const was = !!cave; cave?.stop(); cave = null; for (const k of ["Tell", "Sense", "Numbers", "He", "Tear"]) Shell["on" + k] = null; page.replaceChildren(); main = window.main = new Main(page); main.news = news; wire(main); began = main.start({state: Shell.state(), copies: Shell.copies()}); const see = Shell.sight(); if (was && see.state !== "none") main.sight(see)
+    const was = !!cave; cave?.stop(); cave = null; for (const k of ["Tell", "Sense", "Numbers", "He", "Tear"]) Shell["on" + k] = null; page.replaceChildren(); main = window.main = new Main(page); main.news = news; row.page = main; wire(main); began = main.start({state: Shell.state(), copies: Shell.copies()}); const see = Shell.sight(); if (was && see.state !== "none") main.sight(see)
+    if (was) { if (row.untold) main.say(row.untold, true); row.untold = ""; for (const s of Shell.shares()) main.shared(s) }
   }
   // One after the other. The screens may change while the cave is still being fetched: then only the last word counts
-  const roles = async s => { next = s; if (busy) return; busy = true; try { while (next) { s = next; next = null; await one(s) } } finally { busy = false } }
+  const roles = s => { next = s; return busy ||= (async () => { try { while (next) { const s = next; next = null; await one(s) } } finally { busy = null } })() }
   Shell.onScreens = roles; await roles(Shell.screens()); await began; document.documentElement.dataset.ready = "1"
 }
-const wire = m => { Shell.onState = s => m.state(s); Shell.onCopy = j => m.copied(j); Shell.onForgot = ids => m.forgot(ids); Shell.onButton = b => m.button(b); Shell.onShared = s => { if (m.torn || m.waits) Shell.unsee(); m.shared(s) }; Shell.onSight = s => m.sight(s); Shell.onSeen = s => m.watched(s); Shell.onWords = w => m.say(w.words, w.bad); Shell.onNews = n => { take(n); if (!n.all) { for (const e of n.errands || []) if (e.state === "done" && e.said && m.page?.tool !== "box") m.say(e.said); if (n.heads) m.devices() } m.badges(); if (m.page?.tool === "box") m.page.changed() } }
+// While he sits here, what the files of this page have sent goes on: the next hundred, when there's room. The page above knows how many still wait, and can stop them
+const waits = cave => {
+  let told = -1; const goes = () => { row.pour(); if (row.list.length !== told) Shell.tell({row: told = row.list.length}) }, also = (k, f) => { const g = Shell["on" + k]; Shell["on" + k] = (...a) => { f(...a); g?.(...a) } }
+  also("Copy", goes); also("State", goes); also("Tell", w => { if (w?.stop) { row.list = []; goes() } }); goes()
+}
+const wire = m => { Shell.onTell = w => { if (w?.row != null) { m.below = w.row; m.badges() } }; Shell.onGiven = id => m.given(id); Shell.onState = s => m.state(s); Shell.onCopy = j => m.copied(j); Shell.onForgot = ids => m.forgot(ids); Shell.onButton = b => m.button(b); Shell.onShared = s => { if (m.torn || m.waits) Shell.unsee(); m.shared(s) }; Shell.onSight = s => m.sight(s); Shell.onSeen = s => m.watched(s); Shell.onWords = w => m.say(w.words, w.bad); Shell.onNews = n => { take(n); if (!n.all) { for (const e of n.errands || []) if (e.state === "done" && e.said && m.page?.tool !== "box") m.say(e.said); if (n.heads) m.devices() } m.badges(); if (m.page?.tool === "box") m.page.changed() } }
 boot()

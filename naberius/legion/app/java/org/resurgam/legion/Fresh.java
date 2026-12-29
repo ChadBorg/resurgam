@@ -38,7 +38,7 @@ final class Fresh {
     private String step = "", words = "";               // "", fetching, ready, asks, putting
     private boolean wanted;                             // the owner said now, and something was still under way
     private long later;
-    private boolean begun;
+    private boolean begun, waits;                       // waits: it lay here already when the app was opened, so leaving didn't bring it in
     private final Object one = new Object();
 
     Fresh(Line line, Phone phone, ExecutorService hands, Home home, JSONObject facts) {
@@ -59,7 +59,7 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "new", news);
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "waits", waits && step.equals("ready"), "new", news);
     }
 
     private void step(String step, String words) {
@@ -97,6 +97,7 @@ final class Fresh {
             if (best == 0) return;
             synchronized (this) {
                 have = best;
+                waits = true;
             }
             step("ready", "");
         }
@@ -200,6 +201,7 @@ final class Fresh {
             synchronized (this) {
                 old = have;
                 have = n;
+                waits = false;
                 later = 0;
             }
             if (old > 0) file(old).delete();
@@ -211,12 +213,12 @@ final class Fresh {
 
     // ---------------------------------------------------------------- putting it in
 
-    /** Nobody looks any more: then in a few minutes, if it stays like that. */
+    /** Nobody looks any more: then in a minute, if it stays like that. Whoever swipes the app out of the list before that stops it, and Android forgets the minute: they are asked at the next opening. */
     void left() {
         if (step().equals("ready")) phone.quiet();
     }
 
-    /** These few minutes are over. Gives whether to ask again in a few minutes, because something was under way. */
+    /** That minute is over. Gives whether to ask again in a minute, because something was under way. */
     boolean quiet() {
         begin();                                        // Android may have started the app only for this
         if (home.seen() || !step().equals("ready") || !phone.may()) return false;
