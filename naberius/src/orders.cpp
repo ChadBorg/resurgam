@@ -169,7 +169,6 @@ QString Orders::heard(const QString &words) {
     }
     if (m.isEmpty()) return play(words);
     if (m.size() != 2) return {};
-    if ((m[0] == "cool" || m[0] == "fast" || m[0] == "steady") && !cool) return {};         // on the desktop Claude answers that
     if (m[0] == "freeze" && (!cool || (m[1] == "off" && !still))) return {};        // nothing stands still, so "go on" was about something else
     if (m[0] == "possess" && m[1] == "on") return possess(words);
     if (m[0] == "show" && m[1] == "again") return repeat(words);

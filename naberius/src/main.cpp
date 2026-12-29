@@ -169,7 +169,7 @@ static int checkOrders(int argc, char **argv) {
     QCoreApplication app(argc, argv); Lights lights; const bool gaming = QByteArray(argv[2]) == "game";
     Cool cool, fast(Cool::Fast), steady(Cool::Steady); Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, gaming ? &steady : nullptr, &lights);
     QObject::connect(&orders, &Orders::said, &app, [](const QString &s) { std::printf("by himself: %s\n", qPrintable(s)); });
-    for (int i = 3; i + 1 < argc; i += 2) { std::printf("%s\n", qPrintable(orders.ask(argv[i], argv[i + 1]))); QElapsedTimer t; for (t.start(); t.elapsed() < 600;) app.processEvents(QEventLoop::WaitForMoreEvents, 50); }
+    for (int i = 3; i + 1 < argc; i += 2) { std::printf("%s\n", qPrintable(QByteArray(argv[i]) == "say" ? orders.heard(QString(argv[i + 1]).replace('_', ' ')) : orders.ask(argv[i], argv[i + 1]))); QElapsedTimer t; for (t.start(); t.elapsed() < 600;) app.processEvents(QEventLoop::WaitForMoreEvents, 50); }
     return 0;
 }
 

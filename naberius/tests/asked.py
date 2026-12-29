@@ -44,5 +44,9 @@ with tempfile.TemporaryDirectory() as T:
     want("one of them", "steady on, cool on", "Steady is off for that. On it.")
     want("and the other way round", "cool on, fast on", "Cool tune is off for that. On it.")
     want("those two get along", "fast on, steady on", "On it.", "not off for that")
+    for words in ("cool_tune", "full_speed", "steady"):          # on the desktop he says where that works, instead of leaving it to Claude
+        out = subprocess.run([T + "/bin/naberius", "--check-order", "desk", "say", words], env=env, capture_output=True, text=True, timeout=30).stdout
+        if "Game Mode" not in out:
+            bad = 1; print(f"WRONG: {words} on the desktop: {out!r}")
     want("nothing stands still", "possess on", "Give me that", "did possess play Some Game")
 sys.exit(bad)
