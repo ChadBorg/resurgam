@@ -30,6 +30,12 @@ with tempfile.TemporaryDirectory() as T:
             if (p[4:] in did + out[-1]) if p.startswith("not ") else (p[4:] not in did) if p.startswith("did ") else p not in out[-1]:
                 bad = 1; print(f"WRONG: {name}: {out[-1]!r} / {did!r}, not {p!r}")
 
+    # What he calls an entry of the library that Steam knows no name for
+    for what, name in ("/usr/libexec/naberius/nab-box play Silent Hill F", "Silent Hill F (from the mother box)"), ("/usr/libexec/naberius/nab-box", "the mother box"), ("/usr/bin/flatpak run com.moonlight_stream.Moonlight", "Moonlight"), \
+            ("/usr/bin/flatpak run --branch=stable --command=sm64 io.github.some.Game --x", "Game"), ("/home/x/Games/Red.Fox.exe", "Red.Fox"), ("", "a game"):
+        got = subprocess.run([T + "/bin/naberius", "--check-entry", *what.split(" ")], env=env, capture_output=True, text=True).stdout.strip()
+        if got != name:
+            bad = 1; print(f"WRONG: {what} is called {got!r}")
     for what in ("possess on", "show on", "show again"):
         want("the game stands still: " + what, "freeze on, " + what, "stands still", "button", "not possess play", "not show")
     want("cool tune ends the other two, and says so", "fast on, steady on, cool on", "Full speed and steady are off for that. On it.")

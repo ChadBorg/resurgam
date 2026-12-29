@@ -185,6 +185,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
     if (argc > 2 && QByteArray(argv[1]) == "--check-voice") return checkVoice(argc, argv, argv[2]);
     if (argc > 3 && QByteArray(argv[1]) == "--check-order") return checkOrders(argc, argv);
+    if (argc > 2 && QByteArray(argv[1]) == "--check-entry") { QStringList what; for (int i = 2; i < argc; ++i) what << QString::fromUtf8(argv[i]); std::puts(qPrintable(Hold::entry(what))); return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-claude") return checkClaude(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("naberius"); app.setApplicationDisplayName("Naberius"); app.setDesktopFileName("naberius");
@@ -274,7 +275,7 @@ int main(int argc, char **argv) {
     if (gaming && !test) {
         QObject::connect(&newcomer, &QTimer::timeout, &app, [&] {
             const QString game = Hold::playing(); if (game != last) { last = game; seen = 0; return; }
-            if (game.isEmpty() || ++seen != 3 || game.contains(" (in ") || game.contains("nab-box") || game.contains("moonlight", Qt::CaseInsensitive)) return;
+            if (game.isEmpty() || ++seen != 3 || game.contains(" (in ") || game.contains("mother box") || game.contains("moonlight", Qt::CaseInsensitive)) return;
             const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/naberius"; QDir().mkpath(dir); QFile met(dir + "/met-games");
             if (!met.open(QIODevice::ReadWrite)) return;
             if (met.readAll().split('\n').contains(game.toUtf8())) return;

@@ -121,6 +121,13 @@ static QString steamName(const QString &id) {
     for (const QString &p : std::as_const(places)) { QFile g(p + "/steamapps/appmanifest_" + id + ".acf"); if (g.open(QIODevice::ReadOnly)) if (const auto m = name.match(QString::fromUtf8(g.readAll())); m.hasMatch()) return m.captured(1); }
     return {};
 }
+// What an entry of the library that isn't from Steam's shop starts: the PC or a game on it, an app from Flatpak, or a program.
+QString Hold::entry(const QStringList &what) {
+    const QString program = QFileInfo(what.value(0)).completeBaseName();
+    if (program == "nab-box") return what.value(1) == "play" ? what.mid(2).join(' ').trimmed() + " (from the mother box)" : QStringLiteral("the mother box");
+    if (program == "flatpak") for (const QString &w : what.mid(2)) if (!w.startsWith('-') && w.count('.') >= 2) return w.section('.', -1);
+    return program.isEmpty() ? QStringLiteral("a game") : program;
+}
 QString Hold::playing() {
     static const QRegularExpression emulator("^(duckstation|pcsx2|retroarch|dolphin-emu|rpcs3|ryujinx|eden|citron|cemu|ppsspp|azahar|melonds|xemu|xenia|vita3k|shadps4|mgba|mame|scummvm|flycast)", QRegularExpression::CaseInsensitiveOption);
     if (qEnvironmentVariableIsSet("NABERIUS_PLAYING")) return qEnvironmentVariable("NABERIUS_PLAYING");         // a pretend game, for tests
@@ -137,7 +144,8 @@ QString Hold::playing() {
         for (const QByteArray &x : a) if (x.startsWith("AppId=") && x != "AppId=431960") {            // that one is Wallpaper Engine
             const QString n = steamName(QString::fromUtf8(x.mid(6)));
             if (!n.isEmpty()) return n;
-            const int cut = a.lastIndexOf("--"); found = cut >= 0 && cut + 1 < a.size() ? QFileInfo(QString::fromUtf8(a[cut + 1])).completeBaseName() : QStringLiteral("a game");
+            QStringList what; if (const int cut = a.lastIndexOf("--"); cut >= 0) for (const QByteArray &w : a.mid(cut + 1)) if (!w.isEmpty()) what << QString::fromUtf8(w);
+            found = entry(what);
         }
     }
     return found;
