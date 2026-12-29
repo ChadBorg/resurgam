@@ -141,10 +141,10 @@ export function draw(stage, s) {
 }
 // What he looks like back there, and at his books: [its name, how it's drawn, and what of it can be drawn before, piece by piece]. Only what isn't as always is in the name, so the same picture never has two
 export function walks({goer: {x, y, flip, staff, ...g}, breath = 0}) { const o = {}; g.staff = staff ? 1 : 0; g.breath = g.t == null ? Math.round(breath) : 0; if (g.hold === 3 * g.staff) g.hold = null; for (const k in PLAIN) if (g[k] != null && g[k] !== PLAIN[k]) o[k] = g[k]; return ["goer" + pose(o), () => walker(o), ...["body", ...(o.arm === "read" ? ["book"] : [])].map(half => () => walker({...o, half}))] }
-// The staff back there. rare: a finger moves, a paper flies, the light comes out of the crystal; that never comes again just like this
+// The staff back there. rare: a finger moves or a paper flies; that never comes again just like this
 const carries = ({size = PLAIN.size, staff: st}) => ({...st, y: st.y * size / PLAIN.size, size: Math.round(50 * BACK * size / PLAIN.size) / 50})
-export function cane(f, st, shine = 0) { const T = {...f, stir: 0, drop: -1, size: st.size || BACK, bend: Math.round(((st.lean || 0) - 2.6) / .4775), shine}; return [T, "staff" + pose(T), () => staff(T), shine > 0 || T.one >= 0 || T.close > 0 || (T.fly || []).some(v => v)] }
-export const canes = (f, {goer: g, waits: w}) => [g?.staff && carries(g), w].filter(Boolean).map(st => cane(f, st).slice(1, 3))
+export function cane(f, st, shine = 0) { const T = {...f, stir: 0, drop: -1, size: st.size || BACK, bend: Math.round(((st.lean || 0) - 2.6) / .4775), shine}; return [T, "staff" + pose(T), () => staff(T), T.one >= 0 || T.close > 0 || (T.fly || []).some(v => v)] }
+export const canes = (f, {goer: g, waits: w}, shine) => [g?.staff && carries(g), w].filter(Boolean).map(st => cane(f, st, shine).slice(1, 3)), shines = c => Math.min(1, [0, 1, 2, 3, 4].reduce((a, i) => a + (c["s" + i] || 0), 0) * .32)
 export function shelved({shelf: {x, y, ...o}, breath = 0}) { o.breath = Math.round(breath); return ["shelf" + pose(o), () => atShelf(o)] }
 // The marks of his claws in the slab, each toe a scratch with a lighter lower edge. They lie where his feet do, so with him there one doesn't see them
 function feet() {
