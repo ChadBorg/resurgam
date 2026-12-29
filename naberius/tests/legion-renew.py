@@ -404,7 +404,7 @@ want("version 51 simply ends, as if there were another one: 2 is back", (until(l
 publish(dies(52, b"        open(at + '/starts', 'a').write('x'); sys.exit(75)\n"), 52)
 want("version 52 wants to be renewed again and again: 2 is back, no mad circle", (until(lambda: 52 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), os.path.getsize(f"{r.state}/starts")), (True, True, 1))
 cannot = files(53); cannot["keep.py"] = cannot["keep.py"].replace(b"def keep(command, folder,", b"def keep(command, folder, nonsense,", 1); publish(cannot, 53)
-want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting 1.0.53 in")), (True, True, True, 1))
+want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting 1.5.3 in")), (True, True, True, 1))
 r.off(); r = Real(dies(1, b"        import threading; threading.Thread(target=time.sleep, args=(90,)).start()\n")).on(); publish(two, 2)
 want("something in the old one doesn't come to an end: the new one goes in all the same", until(lambda: r.hello().get("number") == 2), True); r.off()
 r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)

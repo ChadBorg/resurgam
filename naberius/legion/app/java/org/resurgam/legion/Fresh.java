@@ -53,9 +53,9 @@ final class Fresh {
         else if (!was.equals(String.valueOf(number)) && facts.optJSONArray("new") != null) news = facts.optJSONArray("new");
     }
 
-    /** What people read. The number itself is a whole one everywhere else. */
+    /** What people read: 5 is 1.0.5, 15 is 1.1.5. The number itself is a whole one everywhere else. */
     static String name(int number) {
-        return "1.0." + number;
+        return "1." + number / 10 + "." + number % 10;
     }
 
     synchronized JSONObject state() {

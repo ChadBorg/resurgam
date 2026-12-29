@@ -1,7 +1,7 @@
 // New versions of this app: what's new, once; the one question Android has; and the line in the settings. The shell does the rest by itself (SHELL.md, "version").
 import {Main, store} from "./main.js"
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], EARLY = 8000
-export const called = n => "1.0." + n
+export const called = n => `1.${Math.floor(n / 10)}.${n % 10}`           // 5 is 1.0.5, 15 is 1.1.5
 const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${+d[2]} ${MONTHS[d[1] - 1]}` : "" }
 Object.assign(Main.prototype, {
   // Called with every change of how things stand

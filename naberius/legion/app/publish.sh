@@ -6,8 +6,8 @@
 #   LEGION_KEY     where the signing key lies, as in build.sh. The same key signs the app and the list
 #   LEGION_PARTS   as in build.sh
 #   OUT            where the app is left for a look or for putting it on by hand (default: here)
-#   What people read is 1.0. and the number, 1.0.2 for number 2. Inside it stays a whole number that is never given twice
-#   AS             the number it shall have, 5 for 1.0.5, when some are to be left out. Only upwards, and at most ten at once: a slip far up couldn't be taken back
+#   What people read is made of the number: 5 is 1.0.5, 15 is 1.1.5. Inside it stays a whole number that is never given twice
+#   AS             the number it shall have, 15 for 1.1.5, when some are to be left out. Only upwards, and at most ten at once: a slip far up couldn't be taken back
 #   REMOTE         instead of origin, for trying this. Then with a key of its own, since the last number is kept beside the key
 set -euo pipefail
 push=; [ "${1:-}" != --push ] || { push=1; shift; }
@@ -19,6 +19,7 @@ for s; do [ -n "$s" ] && [ ${#s} -lt 200 ] || { echo "Each sentence needs fewer 
 for s; do [[ ! $s =~ ^[A-Z_]+= ]] || { echo "\"$s\" belongs before the command, not behind it. Nothing was made." >&2; exit 1; }; done
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-publish-XXXXXX")"; trap 'rm -rf "$work"' EXIT
 g() { git -C "$repo" "$@"; }
+called() { echo "1.$(($1 / 10)).$(($1 % 10))"; }
 
 # which number: one more than the last one that is out. What lies there counts only if we have signed it, else whoever can write to the repo would choose our numbers:
 # one too high ends all updates for good, one that was there before is never taken by anybody. So the last one is also kept beside the key
@@ -31,18 +32,18 @@ if [ "$got" = 0 ]; then
     there="$({ g show "$parent:latest" 2>/dev/null || :; } | python3 -I -c 'import importlib.util, sys
 made = importlib.util.spec_from_file_location("keep", sys.argv[1]); keep = importlib.util.module_from_spec(made); made.loader.exec_module(keep)
 what = keep.latest(sys.stdin.buffer.read()); sys.exit("What lies on the branch updates was never signed by us. Somebody else has written there. Nothing was made.") if not what else print(what["number"])' "$here/../keep.py")"
-    [ "$there" -ge "$was" ] || echo "1.0.$was was given out from here, but 1.0.$there lies on the branch updates: somebody has put it back." >&2
+    [ "$there" -ge "$was" ] || echo "$(called "$was") was given out from here, but $(called "$there") lies on the branch updates: somebody has put it back." >&2
     number=$(((there > was ? there : was) + 1))
 elif [ "$got" != 2 ]; then echo "I can't ask $remote what is out already. Nothing was made." >&2; exit 1
-elif [ "$was" -gt 0 ]; then number=$((was + 1)); echo "1.0.$was was given out from here, but the branch updates is gone." >&2; fi
+elif [ "$was" -gt 0 ]; then number=$((was + 1)); echo "$(called "$was") was given out from here, but the branch updates is gone." >&2; fi
 if [ -n "${AS:-}" ]; then
     [[ $AS =~ ^[1-9][0-9]{0,8}$ ]] && [ "$AS" -ge "$number" ] && [ "$AS" -le $((number + 9)) ] || { echo "AS=$AS can't be: the next one is $number, and it goes up to $((number + 9)). Nothing was made." >&2; exit 1; }
     number=$AS
 fi
 new="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@")" date="$(date +%F)"
-echo "Version 1.0.$number, from $(g log -1 --format='%h %s' HEAD)"
+echo "Version $(called "$number"), from $(g log -1 --format='%h %s' HEAD)"
 # whoever has the key signs what others have written, too: so these want to be looked at
-if [ -n "$of" ] && g merge-base --is-ancestor "$of" HEAD 2>/dev/null; then echo "Since 1.0.$was:"; g log --format='  %h %an: %s' "$of..HEAD" -- naberius; fi
+if [ -n "$of" ] && g merge-base --is-ancestor "$of" HEAD 2>/dev/null; then echo "Since $(called "$was"):"; g log --format='  %h %an: %s' "$of..HEAD" -- naberius; fi
 left="$(g status --porcelain -- naberius)"; [ -z "$left" ] || printf 'Not in it, since it is not committed:\n%s\n' "$left"
 
 # exactly what is committed, nothing that lies around
@@ -87,11 +88,11 @@ what = keep.whole(sys.argv[1]); sys.exit(0 if what and what["number"] == int(sys
 # one commit, without touching what is checked out
 export GIT_INDEX_FILE="$work/index"
 (cd "$work/to" && find . -type f -printf '%P\0') | while IFS= read -r -d '' f; do g update-index --add --cacheinfo "100644,$(g hash-object -w --no-filters "$work/to/$f"),$f"; done
-commit="$(g -c user.name="Go helper" -c user.email="go-helper@users.noreply.github.com" commit-tree "$(g write-tree)" ${parent:+-p "$parent"} -m "Legion 1.0.$number" -m "$(printf '%s\n' "$@")")"
+commit="$(g -c user.name="Go helper" -c user.email="go-helper@users.noreply.github.com" commit-tree "$(g write-tree)" ${parent:+-p "$parent"} -m "Legion $(called "$number")" -m "$(printf '%s\n' "$@")")"
 unset GIT_INDEX_FILE
-cp "$to/Legion.apk" "$out/Legion-1.0.$number.apk"
+cp "$to/Legion.apk" "$out/Legion-$(called "$number").apk"
 echo "In the commit $commit: latest, $number/Legion.apk and $(find "$to/pc" -type f | wc -l) files for the PC"
-sha256sum "$out/Legion-1.0.$number.apk"
+sha256sum "$out/Legion-$(called "$number").apk"
 if [ -z "$push" ]; then echo "Nothing is out yet. The same with --push gives it out."; exit; fi
 printf '%s %s\n' "$number" "$(g rev-parse HEAD)" >"$key/out"
 g push -q "$remote" "$commit:refs/heads/updates"
@@ -106,7 +107,7 @@ while True:
     try:
         what = renew.keep.latest(get("latest", 1 << 20))
         if what and what["number"] == number and all(hashlib.sha256(get(f"{number}/{name}", f["size"])).hexdigest() == f["sha256"] for name, f in what["files"].items()):
-            print(f"Every PC can fetch version 1.0.{number} now."); break
+            print(f"Every PC can fetch version {renew.keep.called(number)} now."); break
     except renew.Not:
         pass
     if time.monotonic() > end:
