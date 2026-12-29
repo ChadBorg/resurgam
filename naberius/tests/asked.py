@@ -27,10 +27,14 @@ with tempfile.TemporaryDirectory() as T:
         out = [line for line in out if not line.startswith("by himself")]
         did = open(T + "/did").read() if os.path.exists(T + "/did") else ""
         for p in parts:
-            if (p[4:] in did) if p.startswith("not ") else (p[4:] not in did) if p.startswith("did ") else p not in out[-1]:
+            if (p[4:] in did + out[-1]) if p.startswith("not ") else (p[4:] not in did) if p.startswith("did ") else p not in out[-1]:
                 bad = 1; print(f"WRONG: {name}: {out[-1]!r} / {did!r}, not {p!r}")
 
     for what in ("possess on", "show on", "show again"):
         want("the game stands still: " + what, "freeze on, " + what, "stands still", "button", "not possess play", "not show")
+    want("cool tune ends the other two, and says so", "fast on, steady on, cool on", "Full speed and steady are off for that. On it.")
+    want("one of them", "steady on, cool on", "Steady is off for that. On it.")
+    want("and the other way round", "cool on, fast on", "Cool tune is off for that. On it.")
+    want("those two get along", "fast on, steady on", "On it.", "not off for that")
     want("nothing stands still", "possess on", "Give me that", "did possess play Some Game")
 sys.exit(bad)

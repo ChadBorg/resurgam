@@ -191,8 +191,10 @@ QString Orders::ask(const QString &job, const QString &what) {
         Cool *mine = job == "fast" ? fast : job == "steady" ? steady : cool;
         if (!mine) return QStringLiteral("That works in Game Mode, while a game is open.");
         // Cool tune goes by the frame rate, which the other two change. Those two get along.
-        if (what == "on") for (Cool *rival : {cool, fast, steady}) if (rival != mine && (rival == cool || mine == cool) && rival->isOn()) rival->ask("off");
-        return mine->ask(what);
+        QStringList ended;
+        if (what == "on") for (Cool *rival : {cool, fast, steady}) if (rival != mine && (rival == cool || mine == cool) && rival->isOn()) { rival->ask("off"); ended << (rival == cool ? QStringLiteral("cool tune") : rival == fast ? QStringLiteral("full speed") : QStringLiteral("steady")); }
+        QString first; if (!ended.isEmpty()) { first = ended.join(" and ") + (ended.size() > 1 ? " are" : " is") + " off for that. "; first[0] = first[0].toUpper(); }
+        return first + mine->ask(what);
     }
     if (job == "lights") return lights->ask(what);
     if (job == "box") return box(what);
