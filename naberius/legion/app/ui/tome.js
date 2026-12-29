@@ -89,6 +89,15 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
 }
+// The shut book hanging by its back, its narrow end towards us. 0,0 is the top of the back, which is round and thinner than the rest: the leaves pull the boards apart. The boards are longer than the leaves,
+// two points below, one here in front. lean: how far its lower end is aside
+export function narrow({lean = -2} = {}) {
+  const s = new Sheet(48, 52, 24, 8), H = 36, J = 5, dx = y => Math.round(lean * y / H), wide = y => (y < J ? [5, 7, 8, 8, 8][y] : 9 + 2.4 * (y - J) / (H - J)), at = (x, y, m, l, nx = 0, ny = 0) => s.put(x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
+  s.group(() => {
+    for (let y = 0; y < H; y++) { const w = Math.round(wide(y)); for (let x = -w; x < w; x++) { if (y >= J - 1 && x >= 3 - w && x < w - 3) continue; const end = y > H - 6; at(x, y, end ? M.gold : M.tome, (y < J ? .6 - y * .4 : x === -w ? .8 : x === w - 1 ? -1 : -.2) - (end ? .8 : y === J - 1 ? 1.6 : grain(y >> 1, x > 0 ? 7 : 3) > .85 ? 1 : 0), x < 0 ? -.4 : .4, y < J ? -.6 : 0) } }          // the round back, a groove, the boards with their gold corners
+    for (let y = J - 1; y < H - 2; y++) { const w = Math.round(wide(Math.max(J, y))) - 3; for (let x = -w; x < w; x++) { const u = Math.round((x + .5) / w * 9), g = grain(u * 7 + Math.floor((y + 40 * grain(u, 4)) / 9), u); if (y > H - 5 + 2.4 * grain(u, 8) || y < J + (Math.abs(x) > w - 3 ? 1 : 0)) { if (y < J + 1) at(x, y, M.dark, 0); continue } at(x, y, M.stick, -2.3 + (x & 1 ? .5 : -.5) + (g > .85 ? -1.2 : g > .7 ? .6 : 0) - (y < J + 3 ? 1.4 : 0) - (x === -w || x === w - 1 ? 1.4 : 0)) } }
+  }); return s
+}
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
 export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle
 export function tipped(deg, top = 11) {          // top: how much of the upper cover we see when it lies, less when he holds it higher

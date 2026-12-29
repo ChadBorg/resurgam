@@ -25,7 +25,8 @@ function leg(s, way, light) {
 // A fold: begins thin at the belt, gets wider as it falls. A dark valley, and on the side of the light the ridge beside it
 const fall = (s, way, wide, side) => { const n = way.length - 1, w = i => .5 + wide * (i / n); s.poly([...way.map(([x, y], i) => [x - side * w(i) * .9, y]), ...way.map(([x, y], i) => [x + side * w(i) * .5, y]).reverse()], M.coat, {flat: true, lift: -1.9}); s.poly([...way.map(([x, y], i) => [x + side * w(i) * .5, y]), ...way.map(([x, y], i) => [x + side * w(i) * 1.3, y]).reverse()], M.coat, {flat: true, lift: .9}) }
 
-export function figure({breath: b = 0, hem: blow = 0, black = false} = {}) {
+// drop: how far the shoulder on the right is pulled down by what hangs from that hand
+export function figure({breath: b = 0, hem: blow = 0, drop = 0} = {}) {
   const s = new Sheet(116, 128, 58, 122), up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
@@ -38,7 +39,7 @@ export function figure({breath: b = 0, hem: blow = 0, black = false} = {}) {
   s.line(up([[0, -106], [0, -75]]), 1, M.pelt, {lift: -5}); s.line([[0, -66], [0, -50], [2, -42]], 1, M.pelt, {lift: -5})
   for (const side of ["l", "r"]) { const d = side === "l" ? -1 : 1, open = OPEN[side], outer = OUTER[side], hem = HEM[side]
     s.group(() => {
-      s.poly(wind(up([[d * 14, -112], [d * 27, -112], [d * 40, -108], ...outer, ...hem, ...[...open].reverse(), [d * 12, -92], [d * 15, -102]])), M.coat, {puff: 9})
+      s.poly(wind(up([[d * 14, -112], ...(d > 0 && drop ? [[20, -112 + drop * .4], [28, -112 + drop * 1.1], [40, -108 + drop * 1.3]] : [[d * 27, -112], [d * 40, -108]]), ...outer, ...hem, ...[...open].reverse(), [d * 12, -92], [d * 15, -102]])), M.coat, {puff: 9})
       // gathered at the belt, and from there it falls
       const F = d < 0 ? [[[[-24, -67], [-31, -50], [-37, -28], [-41, -8]], 2.6], [[[-19, -67], [-24, -48], [-29, -26], [-33, -7]], 2.8], [[[-13.6, -67], [-17.6, -48], [-22, -26], [-25.6, -7]], 2.2]] : [[[[25, -65], [32, -50], [38, -28], [43, -7]], 2.6], [[[19.6, -65], [28, -48], [34, -28], [37.6, -6]], 2.4], [[[13, -65], [20.6, -53], [27, -42]], 1.8]]
       for (const [way, w] of F) fall(s, wind(way), w, d)
@@ -68,10 +69,12 @@ export function reach([ex, ey], [wx, wy], b = 0) {
   const bend = crossing(at(E, n, 7.6), u, at(E, low, -6), f)
   return {bend, u, n, f, low, E, W, at, all: [...CAP.map(([x, y]) => [x, y - b]), at(S, n, 10, u, 6), bend, at(W, low, -5.4), at(W, low, 5.4), at(W, low, 6.6, f, -9), at(E, low, 8.8, f, 8), at(E, low, 9.4, f, 1), at(E, u, 7.6, n, -5), at(E, n, -7.4, u, 0), at(S, n, -7, u, 11), ...PIT.map(([x, y]) => [x, y - b])]}
 }
-// at his side: the arm hangs by its own weight, a little bent at the elbow. What it carries pulls the shoulder down a little
+// at his side: the arm hangs by its own weight. The upper arm falls straight, below the elbow it comes towards us and a little inwards, so there's only a short piece of it to see.
+// What it carries pulls the shoulder down
+const LOW = [[23, -86.4], [29, -85.6], [33, -84.8], [37.6, -83.6], [43, -81.4], [47.6, -77.8]]
 export function hangs([ex, ey], [wx, wy], b = 0) {
   const g = (x, y) => [ex + x, ey + y], w = (x, y) => [wx + x, wy + y]
-  return {g, w, bend: g(-7.6, 1), all: [...CAP.map(([p, q]) => [p, q + 1.4 - b]), [51 + (ex - 47) * .2, -73 - b], g(5.2, -12), g(7.6, -4), g(7.8, 1), g(7, 6), w(7.2, -10), w(6, 0), w(-6, 0), w(-6.8, -9), g(-7.6, 7), g(-7.4, 0), g(-9, -9), [34.6, -67 - b], [28, -74 - b]]}
+  return {g, w, bend: g(-8, 1), all: [...LOW.map(([p, q]) => [p, q - b]), [50.6, -72 - b], g(5.8, -12), g(7.4, -5), g(8.8, 0), g(7.6, 3), w(8, -6), w(6, -2), w(-6, -2), w(-6.8, -5), g(-9.6, 3), g(-9.4, -2), g(-10.4, -10), [34.2, -67 - b], [28, -74 - b]]}
 }
 
 // One sleeve as a picture. The hand and its cuff come later, they lie in front of what he holds
@@ -83,10 +86,10 @@ export function sleeved({kind, elbow, wrist, b = 0, front = false}) {
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
     else {
-      const {g, w} = k; for (const [p, q, z] of [[g(-7.4, -.6), g(4, -4), 1.1], [g(-7.4, 2), g(4.6, 1.6), 1.3], [w(-6.4, -7), w(4, -10.6), 1.1], [w(6.4, -5), w(-3.4, -7), 1.1], [w(-6, -2.6), w(3, -4.4), .9], [g(1, -8), [44, -76 - b], 1.3]]) wedge(p, q, z)
-      s.line([g(6, -7), g(6.4, 0), g(5.6, 6)], 1, M.coat, {lift: 1.2})
+      const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(6.4, -7), w(-4, -8.6), 1]]) wedge(p, q, z)          // pushed together above the cuff
+      s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(7.6, 1.6), g(1, 1.4), g(-5, -1)], 1, M.coat, {lift: 1.2})
     }
-    s.line([[30, -88 - b], [32.6, -81 - b], [31.6, -74 - b], [31, -67 - b]], 1, M.coat, {lift: -2})
+    s.line([[30, (kind === "reach" ? -88 : -84) - b], [32.6, -81 - b], [31.6, -74 - b], [31, -67 - b]], 1, M.coat, {lift: -2})
   })
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = x - s.ox + .5, Y = y - s.oy + .5, i = (y * s.w + x) * 4; if (s.data[i] === M.rim && (X < 33 && Y < -66 - b || Y < k.bend[1] - 1 && Y > -72 - b && X < 41)) s.data[i + 3] ? X < 33 && Y < -66 - b ? s.data.fill(0, i, i + 4) : s.put(x, y, M.coat, 0, 0, -3) : 0; }
   if (front) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (y - s.oy < -73) s.data.fill(0, (y * s.w + x) * 4, (y * s.w + x) * 4 + 4)
