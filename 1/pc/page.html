@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120f16">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<title>Legion</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC">
+<style>
+:root{--night:#120f16;--card:#1c1722;--deep:#0c0a0f;--edge:#3a3244;--words:#f3edf5;--quiet:#a79db0;--red:#b81a33;--dark:#8f1b2d;--eye:#ff2d4a;--good:#7fc99a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--words);font:17px/1.42 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+#all{position:fixed;inset:0 0 auto;height:100%;max-width:680px;margin:auto;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:11px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--edge)}
+header img{width:38px;height:38px;image-rendering:pixelated;flex:none}
+h1{font-size:19px;line-height:1.2;margin:0;letter-spacing:-.01em}
+#heads{color:var(--quiet);font-size:14px;line-height:1.35}#heads b{font-weight:400;white-space:nowrap}#heads b.on{color:var(--words)}#heads b.on::before{content:"";display:inline-block;width:7px;height:7px;background:var(--good);margin-right:5px;vertical-align:1px}
+#line{background:var(--dark);padding:9px 16px;font-size:15px}
+main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 16px 8px;display:flex;flex-direction:column}
+main>:first-child{margin-top:auto}
+article{background:var(--card);border:1px solid var(--edge);margin:0 0 14px;padding:13px 14px;overflow-wrap:anywhere}
+article.asks{border-color:var(--eye)}
+.when.note{margin:0 0 10px}
+.said{color:var(--quiet);font-size:15px;margin:0 0 7px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.said.all{display:block}
+.when{color:var(--quiet);font-size:13px;margin:9px 0 0}
+p{margin:0 0 6px;white-space:pre-wrap}p:last-child{margin-bottom:0}
+.wrong{color:#ffb3bd}
+.now{display:flex;align-items:center;gap:10px}.now span{flex:1;min-width:0}.pair+.now,.own+.now{margin-top:10px}.now .when{margin:0}
+.now i{flex:none;width:9px;height:9px;background:var(--eye);animation:eye 1.4s steps(2,jump-none) infinite}@keyframes eye{to{opacity:.25}}
+.what{font-size:18px;font-weight:600;margin-bottom:9px}
+pre{margin:0 0 11px;padding:10px 11px;background:var(--deep);border:1px solid var(--edge);font:13.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:9.2em;overflow:hidden}pre.all{max-height:none}
+button,.save{appearance:none;border:0;border-radius:0;font:600 16px/1.2 -apple-system,system-ui,sans-serif;color:#fff;background:var(--red);padding:12px 17px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;white-space:nowrap;flex:none}
+button:active,.save:active{background:var(--dark)}button:disabled{opacity:.45}
+button.calm{background:#352d3f}button.calm:active{background:#282130}
+button.more{background:none;color:var(--quiet);font-weight:400;font-size:15px;padding:0 0 9px;min-height:34px}
+.pair{display:flex;gap:10px}.pair button{flex:1 1 0;min-height:52px;font-size:18px}
+.own{display:flex;gap:8px;margin-top:10px}
+input,textarea{appearance:none;border:1px solid var(--edge);border-radius:0;background:var(--deep);color:var(--words);font:17px/1.35 -apple-system,system-ui,sans-serif;padding:11px 12px;min-height:46px;width:100%;min-width:0;outline:none;resize:none}input:focus,textarea:focus{border-color:var(--eye)}
+::placeholder{color:#8b8094;opacity:1}
+.file{display:flex;align-items:center;gap:12px;border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}.file div{flex:1;min-width:0}.file .name{font-weight:600;font-size:16px}.file .where{color:var(--quiet);font-size:14px}
+.file .save{flex:none;min-width:78px}
+figure{margin:11px 0 0}figure img{display:block;width:100%}figcaption{color:var(--quiet);font-size:14px;margin-top:6px}
+footer{border-top:1px solid var(--edge);background:var(--card);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.typing footer{padding-bottom:10px}
+#to{display:flex;gap:8px;align-items:center;margin:0 0 9px;color:var(--quiet);font-size:14px}#to button{background:none;border:1px solid var(--edge);color:var(--quiet);font-size:15px;font-weight:400;padding:8px 13px;min-height:44px}#to button[aria-pressed=true]{border-color:var(--eye);color:var(--words)}
+#say{display:flex;gap:9px;align-items:flex-end}#words{max-height:34vh;overflow-y:auto}
+#none{color:var(--quiet)}#none p{margin:0 0 10px}#none button{display:flex;width:100%;justify-content:flex-start;text-align:left;background:var(--card);border:1px solid var(--edge);font-weight:400;margin:0 0 9px}
+#out{position:fixed;inset:0;background:var(--night);padding:calc(90px + env(safe-area-inset-top)) 28px;z-index:2}#out img{width:96px;image-rendering:pixelated}#out h2{margin:16px 0 8px}
+@media(prefers-reduced-motion:reduce){.now i{animation:none}}
+</style>
+<body>
+<div id="all">
+<header><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><div><h1>The mother box</h1><div id="heads">One moment</div></div></header>
+<div id="line" role="status" hidden></div>
+<main id="list" aria-live="polite"></main>
+<footer><div id="to" role="group" aria-label="Where it goes"><span>Goes to</span></div>
+<form id="say"><textarea id="words" rows="1" maxlength="4000" placeholder="What should it do?" aria-label="What should the mother box do?" enterkeyhint="send" autocapitalize="sentences"></textarea><button id="go">Do it</button></form></footer>
+</div>
+<div id="out" hidden><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><h2>This page is closed</h2><p>Ask Naberius on the Go for the phone page, then point this phone's camera at the code he shows.</p></div>
+<script>
+"use strict";
+// Everything that is shown goes in as text, never as markup: file names and answers are written by strangers.
+const $ = id => document.getElementById(id)
+const el = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside.filter(x => x != null && x !== "")); return e }
+const button = (words, cls, act) => { const b = el("button", cls, words); b.type = "button"; b.onclick = () => act(b); return b }
+const YOUR = {phone: "this phone", go: "your Go", thor: "your Thor", box: "the PC"}, NAME = {box: "PC", go: "Go", thor: "Thor"}
+const kept = {get(k) { try { return JSON.parse(localStorage.getItem("legion-" + k)) } catch { return null } }, set(k, v) { try { v == null ? localStorage.removeItem("legion-" + k) : localStorage.setItem("legion-" + k, JSON.stringify(v)) } catch {} }}
+const and = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1)
+const size = n => n < 1e3 ? n + " bytes" : n < 1e6 ? Math.round(n / 1e3) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : (n / 1e9).toFixed(1) + " GB"
+const when = t => { const s = Date.now() / 1000 - t, d = new Date(t * 1000); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 43200 ? d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : d.toLocaleDateString([], {weekday: "long"}) + (s > 6 * 86400 ? ", " + d.toLocaleDateString([], {month: "short", day: "numeric"}) : "") }
+const PICTURE = {jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic"}
+const ending = name => name.includes(".") ? name.split(".").pop().toLowerCase() : ""
+
+let of = "", turn = 0, errands = new Map(), loose = new Map(), heads = [], pending = kept.get("pending") || [], picked = [], cut = null, lost = 0, shut = false
+const cards = new Map(), typed = {}, open = new Set(), busy = {}, pictures = {}, got = new Set(kept.get("got") || [])
+
+async function call(path, body, most = 20000, signal) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), most); signal?.addEventListener("abort", () => stop.abort())
+  try {
+    const r = await fetch(path, {method: body ? "POST" : "GET", headers: body ? {"Content-Type": "application/json"} : {}, body: body && JSON.stringify(body), signal: stop.signal, cache: "no-store", credentials: "same-origin"})
+    if (r.status == 401) { close(); throw Object.assign(new Error(), {status: 401}) }
+    let what = {}; try { what = await r.json() } catch {}
+    if (!r.ok) throw Object.assign(new Error(), {status: r.status, words: typeof what.words == "string" ? what.words : ""})
+    return what
+  } finally { clearTimeout(t) }
+}
+function close() { shut = true; cut?.abort(); $("out").hidden = false; $("all").inert = true }
+function tell(words) { $("line").textContent = words || ""; $("line").hidden = !words }
+
+// One question for news stays open at the PC. A phone that slept has lost it without knowing, so on waking it is asked afresh.
+async function listen() {
+  for (const me = cut = new AbortController(); !shut && cut === me;) {
+    try {
+      const m = await call(`/wait?after=${turn}&of=${encodeURIComponent(of)}&live=1`, null, turn ? 70000 : 15000, me.signal)
+      if (cut !== me) return
+      if (m.of !== of) { errands.clear(); loose.clear(); of = m.of }
+      turn = m.now; lost = 0; tell("")
+      for (const e of m.errands || []) errands.set(e.id, e)
+      for (const f of m.files || []) if (!f.errand) loose.set(f.id, f)
+      heads = m.heads || heads; chips(); draw(); send()
+      await new Promise(r => setTimeout(r, 400))
+    } catch (e) {
+      if (cut !== me || shut) return
+      lost++; if (lost > 1 || !turn) tell(e.status ? e.words || "The mother box stumbled. Trying again." : "I can't reach the mother box. Is Tailscale on, and the PC? Trying again.")
+      draw()
+      await new Promise(r => setTimeout(r, Math.min(15000, 700 * 2 ** Math.min(lost, 5))))
+    }
+  }
+}
+const wake = () => { if (!document.hidden && !shut) { lost = 0; cut?.abort(); listen() } }
+document.addEventListener("visibilitychange", wake); addEventListener("pageshow", e => e.persisted && wake()); addEventListener("online", wake)
+
+// What was said is kept on the phone until the PC has it. The number is made first, so sending twice never does it twice.
+let sending = false
+async function send() {
+  if (sending || shut) return
+  sending = true
+  try {
+    while (pending.length) {
+      const p = pending[0]
+      try { await call("/errand", {id: p.id, words: p.words, ...(p.to.length ? {to: p.to} : {})}); pending = pending.filter(x => x !== p) }
+      catch (e) {
+        if (!e.status || e.status >= 500 || e.status == 401) { if (!shut) setTimeout(send, 5000); break }
+        pending = pending.filter(x => x !== p); if (!$("words").value) { $("words").value = p.words; grow() } tell(e.words || "That didn't work. Say it another way.")
+      }
+      kept.set("pending", pending); draw()
+    }
+  } finally { sending = false; draw() }
+}
+const number = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("")
+$("say").onsubmit = ev => {
+  ev.preventDefault(); const words = $("words").value.trim(); if (!words) return $("words").focus()
+  pending.push({id: number(), words, to: picked, made: Date.now() / 1000}); kept.set("pending", pending); $("words").value = ""; kept.set("draft", null); picked = []; chips(); grow(); draw(true); send()
+}
+const grow = () => { const w = $("words"); w.style.height = "auto"; w.style.height = w.scrollHeight + 2 + "px" }
+$("words").oninput = () => { kept.set("draft", $("words").value); grow() }
+$("words").onkeydown = e => { if (e.key == "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("say").requestSubmit() } }
+let shown = ""
+function chips() {                              // only devices that are linked can be picked
+  const can = ["go", "thor"].filter(h => heads.some(x => x.head == h)), now = JSON.stringify([can, picked = picked.filter(h => can.includes(h))])
+  if (shown == now) return
+  shown = now; $("to").hidden = !can.length
+  $("to").replaceChildren($("to").firstElementChild, ...["phone", ...can].map(h => {
+    const b = button({phone: "This phone", go: "Go", thor: "Thor"}[h], "", () => { picked = h == "phone" ? [] : picked.includes(h) ? picked.filter(x => x != h) : [...picked, h]; chips() })
+    b.setAttribute("aria-pressed", h == "phone" ? !picked.length : picked.includes(h)); return b
+  }))
+}
+
+// The cards. Only those that changed are made anew, so nothing jumps while something is being typed or read.
+function draw(down) {
+  if (shut) return
+  const list = $("list"), low = down || list.scrollHeight - list.scrollTop - list.clientHeight < 60, all = [
+    ...[...errands.values()].map(e => [e.made || 0, "e" + e.id, e, errand]), ...[...loose.values()].map(f => [f.made || 0, "f" + f.id, f, lone]),
+    ...pending.filter(p => !errands.has(p.id)).map(p => [p.made, "p" + p.id, p, waiting])].sort((a, b) => (asks(a[2]) - asks(b[2])) || a[0] - b[0]).slice(-40)
+  const now = new Set(all.map(a => a[1])); let changed = !cards.size
+  for (const [k, c] of cards) if (!now.has(k)) { c.at.remove(); cards.delete(k); changed = true }
+  let before = null
+  for (const [t, key, what, make] of all.reverse()) {
+    const mark = JSON.stringify([what, [...open].filter(o => o.startsWith(what.id)), busy[what.id], (what.files || [what]).map(f => [got.has(f.id), busy[f.id], !!pictures[f.id]]), when(t), heads.map(h => h.on), lost > 1])
+    let c = cards.get(key)
+    if (!c || c.mark !== mark) {
+      const at = make(what), had = c?.at.contains(document.activeElement) && document.activeElement.tagName == "INPUT" ? document.activeElement : null
+      if (c) c.at.replaceWith(at)
+      if (had) { const n = at.querySelector("input"); if (n) { n.focus(); n.setSelectionRange(had.selectionStart, had.selectionEnd) } }
+      cards.set(key, c = {at, mark}); changed = true
+    }
+    if (c.at.nextElementSibling !== before || !c.at.isConnected) list.insertBefore(c.at, before)
+    before = c.at
+  }
+  hints(!all.length && !!turn)
+  $("heads").replaceChildren(...(lost > 1 ? ["Not connected"] : heads.length ? heads.filter(h => h.head != "phone").flatMap((h, i) => [i ? " · " : "", el("b", h.on ? "on" : "", (NAME[h.head] || "?") + (h.on ? h.battery != null ? ` ${h.battery}%` : "" : " off"))]) : ["One moment"]))
+  if (changed && low) list.scrollTop = list.scrollHeight
+  if (!document.hidden) for (const e of errands.values()) if ((e.state == "done" || e.state == "failed") && !(e.seen || []).includes("phone") && !busy["seen" + e.id]) { busy["seen" + e.id] = 1; call(`/took/${e.id}`, {}).catch(() => delete busy["seen" + e.id]) }
+}
+const asks = e => e.state == "asking" && e.question ? 1 : 0
+function hints(show) {
+  let n = $("none"); if (!show) return n?.remove(); if (n) return
+  n = el("div", "", el("p", "", "Tell your PC what to do. It works on it alone, and the result comes back here, or to the Go or the Thor."), ...["Find my lease and tell me until when it runs", "Send my newest clip to this phone", "How much room is left on my drives?"].map(t => button(t, "", () => { $("words").value = t; grow(); $("words").focus() })))
+  n.id = "none"; $("list").append(n)
+}
+const said = (words, id) => { const p = el("p", "said" + (open.has(id + "said") ? " all" : ""), words); p.onclick = () => { open.has(id + "said") ? open.delete(id + "said") : open.add(id + "said"); p.classList.toggle("all") }; return p }
+function waiting(p) {
+  return el("article", "", said(p.words, p.id), el("div", "now", el("i"), el("span", "", lost > 1 ? "Waits on this phone until the mother box is there" : "Sending"), button("Take back", "calm", () => { pending = pending.filter(x => x !== p); kept.set("pending", pending); if (!$("words").value) { $("words").value = p.words; grow() } draw() })))
+}
+function errand(e) {
+  const c = el("article", asks(e) ? "asks" : "", said(e.words, e.id)), going = ["waiting", "working", "asking"].includes(e.state)
+  const stop = () => button(busy[e.id] == "stop" ? "Stopping" : "Stop", "calm", b => { b.disabled = true; busy[e.id] = "stop"; act(e.id, `/errand/${e.id}/stop`, {}) })
+  if (e.from == "phone" && (e.strange || []).length) {
+    const who = e.strange.map(h => YOUR[h]).join(" and ")
+    c.append(el("p", "when note", `${who[0].toUpperCase() + who.slice(1)} ${e.strange.length > 1 ? "aren't" : "isn't"} linked with the PC yet, so ${(e.to || []).includes("phone") ? "this comes back here" : "it doesn't go there"}.`))
+  }
+  if (asks(e)) {
+    const q = e.question, free = q.open ?? !q.detail, answer = words => { busy[e.id] = "answer"; act(e.id, `/errand/${e.id}/answer`, {question: q.id, words}); draw() }
+    c.append(el("p", "what", q.what))
+    if (q.detail) { const pre = el("pre", open.has(e.id + "detail") ? "all" : "", q.detail); c.append(pre); if (!open.has(e.id + "detail") && (q.detail.split("\n").length > 6 || q.detail.length > 260)) c.append(button("Show all of it", "more", () => { open.add(e.id + "detail"); draw() })) }
+    const yes = button("Yes", "", () => answer("yes")), no = button("No", "calm", () => answer("no")); yes.disabled = no.disabled = !!busy[e.id]
+    if (!free) c.append(el("div", "pair", no, yes))
+    else {
+      const f = el("form", "own"), i = el("input"); i.placeholder = "Your answer"; i.enterKeyHint = "send"; i.maxLength = 1000; i.value = typed[q.id] || ""; i.oninput = () => typed[q.id] = i.value
+      f.append(i, Object.assign(el("button", "", "Send"), {disabled: !!busy[e.id]})); f.onsubmit = ev => { ev.preventDefault(); if (i.value.trim()) answer(i.value.trim()) }
+      c.append(el("div", "pair", no, yes), f)
+    }
+    c.append(el("div", "now", el("span", "when", busy[e.id] == "answer" ? "Sending your answer" : "It waits for you"), stop()))
+  } else if (going) {
+    const words = e.state == "working" ? e.doing || "Working" : e.until && e.until > Date.now() / 1000 ? "Goes on at " + new Date(e.until * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : e.before ? `Waits its turn, ${e.before} before it` : "About to start"
+    c.append(el("div", "now", el("i"), el("span", "", words), stop()))
+  } else {
+    if (e.answer) c.append(el("p", "", e.answer))
+    if (e.state == "stopped") c.append(el("p", "wrong", "Stopped."))
+    else if (e.problem) c.append(el("p", "wrong", e.problem))
+    else if (!e.answer) c.append(el("p", e.state == "failed" ? "wrong" : "", e.state == "failed" ? "That didn't work." : "Done."))
+    for (const f of (e.files || []).slice(0, open.has(e.id + "files") ? 1000 : 5)) c.append(file(f))
+    if ((e.files || []).length > 5 && !open.has(e.id + "files")) c.append(button(`Show all ${e.files.length} files`, "more", () => { open.add(e.id + "files"); draw() }))
+  }
+  if (!asks(e)) c.append(el("div", "when", when(e.ended || e.made)))
+  return c
+}
+async function act(id, path, body) {
+  try { await call(path, body); tell("") } catch (e) { if (e.status != 409) tell(e.words || "That didn't get through. Try again.") }
+  delete busy[id]; draw()
+}
+const lone = f => el("article", "", el("p", "said", f.from && f.from != "phone" ? `From ${YOUR[f.from] || "Legion"}` : "For this phone"), file(f))
+
+function file(f) {
+  const mine = (f.to || []).includes("phone"), others = (f.to || []).filter(h => h != "phone" && h != "box"), took = f.took || [], here = others.filter(h => took.includes(h)), later = others.filter(h => !took.includes(h))
+  const where = [size(f.size || 0), here.length ? `on ${and(here.map(h => YOUR[h]))}` : "", later.length ? `waits for ${and(later.map(h => YOUR[h]))}` : "", !others.length && !mine ? "on the PC" : "", mine && got.has(f.id) && !PICTURE[ending(f.name || "")] ? "saved here" : ""].filter(Boolean).join(" · ")
+  const row = el("div", "file", el("div", "", el("div", "name", f.name || "file"), el("div", "where", f.gone ? "It isn't on the PC any more" : where)))
+  if (!mine || f.gone) return row
+  const kind = PICTURE[ending(f.name || "")], b = button(busy[f.id] || (kind && f.size < 3e7 ? "Show" : got.has(f.id) ? "Again" : "Save"), "", () => fetchIt(f, kind)); b.className = "save"; b.disabled = !!busy[f.id]
+  if (!pictures[f.id]) row.append(b)
+  if (!pictures[f.id]) return row
+  const i = el("img"); i.src = pictures[f.id]; i.alt = f.name || ""
+  i.onload = () => { if (busy["show" + f.id]) { delete busy["show" + f.id]; i.closest("figure").scrollIntoView({block: "end"}) } }
+  return el("div", "", row, el("figure", "", i, el("figcaption", "", "Hold your finger on it to put it in Photos.")))
+}
+// Up to 80 MB the page fetches it itself, so it knows whether all of it arrived. Bigger ones are left to Safari, which goes on by itself after a break.
+async function fetchIt(f, kind) {
+  const took = () => { got.add(f.id); kept.set("got", [...got].slice(-300)); call(`/took/${f.id}`, {}).catch(() => {}); draw() }
+  if (f.size > 8e7) { save(`/file/${f.id}`, f.name); return setTimeout(took, Math.max(120000, f.size / 500)) }
+  try {
+    busy[f.id] = "0%"; draw()
+    const r = await fetch(`/file/${f.id}`, {cache: "no-store"}); if (r.status == 401) return close(); if (!r.ok) throw new Error()
+    const parts = [], from = r.body.getReader(); let have = 0, shown = 0
+    for (let x; !(x = await from.read()).done;) { parts.push(x.value); have += x.value.length; const p = Math.floor(have / f.size * 100); if (p > shown + 9) { shown = p; busy[f.id] = p + "%"; draw() } }
+    if (have !== f.size) throw new Error()
+    const url = URL.createObjectURL(new Blob(parts, {type: kind || "application/octet-stream"}))
+    delete busy[f.id]
+    if (kind) { pictures[f.id] = url; busy["show" + f.id] = 1 } else { save(url, f.name); setTimeout(() => URL.revokeObjectURL(url), 600000) }
+    took()
+  } catch { delete busy[f.id]; tell("The file didn't come through. Tap it again."); draw() }
+}
+function save(url, name) { const a = el("a"); a.href = url; a.download = name || "file"; document.body.append(a); a.click(); a.remove() }
+
+// The keyboard lies over the page on an iPhone, so the page makes itself as small as what is left.
+const view = window.visualViewport, fit = () => { const low = $("list").scrollHeight - $("list").scrollTop - $("list").clientHeight < 90; $("all").style.height = view.height + "px"; $("all").style.top = view.offsetTop + "px"; document.body.classList.toggle("typing", view.height < innerHeight - 120); if (low) $("list").scrollTop = $("list").scrollHeight }
+if (view) { view.addEventListener("resize", fit); view.addEventListener("scroll", fit) }
+setInterval(() => document.hidden || draw(), 30000)
+$("words").value = kept.get("draft") || ""; chips(); grow(); draw(); listen(); send()
+</script>
+</html>
