@@ -490,7 +490,7 @@ def claude_is_let_in():
     want("nobody at the keys", (owner(w, "box", "claude on", None)[0], owner(w, "box", "claude on", "")[0], owner(w, "box", "claude on", "no")[0], w.box.sights.may()), (1, 1, 1, 0))
     code, out, _ = owner(w, "box", "claude on")
     want("the owner on the PC can, and hears what it means", (code, "until" in out, "to Anthropic" in out), (0, True, True))
-    want("for a week", 6.9 * 86400 < w.box.sights.may() - time.time() < 7.1 * 86400, True)
+    want("for five months, and it says the day", (150 < (w.box.sights.may() - time.time()) / 86400 < 153, time.strftime("%B %Y", time.localtime(time.time() + 152 * 86400)) in out, "five months" in out), (True, True, True))
     # every device from every device
     put(jobs, ""); want("the Go from the Go", fine(claude(w, "go", "picture go")), True)
     job = json.loads(get(jobs).split(b"\n")[0])
@@ -532,8 +532,8 @@ def claude_is_kept_out():
     w, thor = looks_world("keptout"); x = w.box.sights; go = w.heads["go"]; owner(w, "box", "claude on"); jobs = f"{top}/jobs2"; put(jobs, ""); os.environ["NABERIUS_RIG_JOBS"] = jobs
     ask = lambda me=go, **more: no(me.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "go", "port": 2000, "by": "claude", **more})
     # the switch
-    L.keep(x.switch, {"until": time.time() + 40 * 86400}); want("nobody writes \"for ever\" into it", ask(), "claude")
-    L.keep(x.switch, {"until": time.time() - 1}); want("after a week", ask(), "claude")
+    L.keep(x.switch, {"until": time.time() + 160 * 86400}); want("nobody writes \"for ever\" into it", ask(), "claude")
+    L.keep(x.switch, {"until": time.time() - 1}); want("after five months", ask(), "claude")
     for odd in ([], {"until": True}, {"until": "x"}, {"until": None}, 7):
         L.keep(x.switch, odd); want(f"broken: {odd}", ask(), "claude")
     owner(w, "box", "claude on"); want("a wrong word for who asks", ask(by="Claude"), "by")
