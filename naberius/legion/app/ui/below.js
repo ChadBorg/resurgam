@@ -36,12 +36,12 @@ export class Cave {
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
   wire() {
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = () => this.wakes(); Shell.onHe = h => this.he(h); Shell.onState = () => {}
+    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.heat = s.heat || 0; this.low = !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     this.hands = new Hands(this.root); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
-  stop() { this.rests(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
+  stop() { this.rests(); this.ear?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
   // ---- the clock of the cave
   goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }

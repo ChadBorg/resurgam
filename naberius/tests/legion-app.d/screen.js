@@ -21,6 +21,8 @@ module.exports = async t => {
     want("a finger moves the pointer", await until(async () => /18 0000/.test(await pressed()), 4), await pressed());
     await t.cave.locator(".hands input").focus(); await t.cave.keyboard.type("Hi"); await t.cave.keyboard.press("Backspace"); await t.cave.keyboard.press("Enter");
     want("what is typed goes over, and what is taken back, too", await until(async () => { const p = await pressed(); return /21 48/.test(p) && /21 69/.test(p) && /20 000e01/.test(p) && /20 001c01/.test(p); }, 4), await pressed());
+    const fields = p => p.evaluate(() => { const f = [...document.querySelectorAll("input, textarea")]; return f.length > 0 && f.every(e => /\/search(\/|((\w*\.\w+)?$))/.test(e.form ? new URL(e.form.action).pathname : "")); });
+    want("Google isn't asked what kind of field it is: it looks like a search", await fields(t.cave));
     const after = async f => { const was = (await pressed()).length; await f(); await wait(400); return (await pressed()).slice(was - 2); }, input = v => t.cave.evaluate(v => { const i = document.querySelector(".hands input"); i.value = v; i.dispatchEvent(new Event("input")); }, v);
     await input("ab\u{1F600}"); const back = await after(() => input("ab"));
     want("an emoji taken back is one letter", (back.match(/20 000e01/g) || []).length === 1, back);
@@ -39,6 +41,7 @@ module.exports = async t => {
 
     await t.button("r3"); await t.button("b");
     want("R3 and Back right away: nothing comes, and nothing is asked", await until(async () => await state() === "none", 4) && !await until(async () => /Close Legion/.test(await words()) || await state() === "on", 1.5), await words());
+    await m.evaluate(() => { main.search(); }); want("the same where one writes on the upper page", await until(() => fields(m), 3)); await t.button("b");
     await m.evaluate(() => main.device("thor"));
     want("the Thor's own page: on which one it's to be shown", await until(() => m.evaluate(() => main.page.head === "thor" && main.page.items.filter(f => f?.run).map(f => f.name).join("|") === "Show this screen on your PC|Show this screen on your Go"), 6));
     await m.evaluate(() => main.list.go(0)); await t.button("start");
@@ -54,5 +57,54 @@ module.exports = async t => {
     want("down leads from one to the other", await m.evaluate(() => document.querySelector(".nothing .pick.on").innerText.startsWith("Wake it")));
     await t.world("on", {who: "box"});
     want("awake: the list is back", await until(async () => /Documents/.test(await words()), 30));
+
+    // It has renewed itself, and Android may show nothing of it: said once, in the line, after what's new
+    const said = () => m.evaluate(() => document.getElementById("says").innerText), renewed = () => m.evaluate(() => { main.st.version.new = ["The fire crackles."]; main.st.can.notify = false; main.told = false; main.newer(); });
+    await renewed(); want("what's new", await until(async () => /The fire crackles/.test(await words()), 3)); await t.button("a");
+    want("and that it could tell by itself", await until(async () => /allow Legion's notifications/.test(await said()), 3), await said());
+    await until(async () => !/allow/.test(await said()), 15); await renewed(); await until(async () => /The fire crackles/.test(await words()), 3); await t.button("a");
+    want("only once", !await until(async () => /allow Legion's notifications/.test(await said()), 1.5), await said());
+
+    // A new version lay here already when the app was opened, because it was swiped away before the minute was over: it asks, once
+    const lay = waits => m.evaluate(w => { Object.assign(main.st.version, {step: "ready", may: true, there: 9, waits: w, new: []}); main.offered = false; main.began = performance.now(); main.newer(); }, waits);
+    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is here/.test(await words()), 1));
+    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is here/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
+
+    // The two screens come and go: the lower page is the cave, and all of the files while something else has the upper one
+    const load = side => (side === "second" ? t.cave : m).goto("https://legion.local/?side=" + side), dump = async () => (await t.desk("dump")).dump;
+    const screen = (side, seen, more = 0) => t.desk("screen", {side, w: (side === "second" ? t.LOW.w : t.TOP.w) + more, h: 1080, density: t.SCALE, seen});
+    const lower = () => low(() => ({role: Shell.screens().role, caves: document.querySelectorAll("#page > canvas").length, files: !!document.querySelector("#top"), rows: window.main?.page?.items?.length || 0})), is = (o, cave) => cave ? o.role === "cave" && o.caves === 1 && !o.files : o.role === "only" && !o.caves && o.files && o.rows > 0;
+    const slow = async r => { await wait(400); await r.continue(); }, caves = async n => (await dump()).split("bottom ")[1].startsWith(`${n ? "cave" : "only"} seen, caves ${n};`), begins = () => until(() => low(() => window.Shell?.version && document.readyState !== "loading").catch(() => false), 5);
+    await t.context.route("**/below.js", slow);
+    const first = load("second"); await begins(); for (let i = 1; i < 6; i++) { await screen("second", true, i % 2); await wait(60); } await first;
+    want("the size changes while the cave is being fetched: one cave", await until(async () => is(await lower(), true) && await caves(1), 6), [await lower(), await dump()]);
+    await wait(700); want("and it stays at one, with three sounds that go on", await caves(1) && await until(async () => /loops 3,/.test(await dump()), 5), await dump());
+    const second = load("second"); await begins(); await screen("first", false); await second;
+    want("the upper screen is taken while the cave is being fetched: the files are there", await until(async () => is(await lower(), false) && await caves(0), 8), [await lower(), await dump()]);
+    await t.context.unroute("**/below.js"); await screen("first", true); want("and back: the cave", await until(async () => is(await lower(), true) && await caves(1), 6), [await lower(), await dump()]);
+    for (const n of ["first", "second", "third"]) {
+        await screen("first", false); want(`the ${n} game on the upper screen: the files are on the lower one`, await until(async () => is(await lower(), false) && await caves(0), 8), [await lower(), await dump()]);
+        want("and the fires are silent", await until(async () => /loops 0,/.test(await dump()), 3), await dump());
+        await t.button("down"); want("they do what the buttons say", await until(() => low(() => main.list.i > 0), 3)); if (n === "second") await t.shot(t.cave, "files-below");
+        await screen("first", true); want("back: one cave, with its fires", await until(async () => is(await lower(), true) && await caves(1) && /loops 3,/.test(await dump()), 8), [await lower(), await dump()]);
+    }
+    // What was sent below and waits for its turn goes on under the cave, and the page above knows of it (bugs/25)
+    const all = () => m.evaluate(() => { const j = Shell.copies().filter(x => /lot/.test(x.from)); return [j.length, j.filter(x => x.state === "done").length]; }), many = n => t.cave.evaluate(n => { main.copy(Array.from({length: n}, (_, i) => ({at: `go:/Downloads/lot/${i}.bin`, size: 20000, kind: "other", name: i + ".bin"})), "app:"); }, n);
+    for (let i = 0; i < 230; i++) await t.world("write", {at: `go:/Downloads/lot/${i}.bin`, seed: i, size: 20000});
+    await screen("first", false); await until(async () => is(await lower(), false), 8); await t.world("bend", {how: {rate: 1_000_000}}); many(230); await until(() => low(() => main.row.length > 0 && main.jobs.size >= 100), 8);
+    await screen("first", true); want("the game ends while many still wait: the page above counts them", await until(() => m.evaluate(() => main.below > 0), 4), await all());
+    await t.world("bend", {how: {rate: 0}}); want("230 were sent, 230 arrive", await until(async () => (await all())[1] === 230, 60), await all()); want("and none waits any more", await until(() => m.evaluate(() => main.below === 0), 4));
+    await m.evaluate(() => Shell.forget()); await screen("first", false); await until(async () => is(await lower(), false), 8); await t.world("bend", {how: {rate: 300_000}}); many(230); await until(() => low(() => main.row.length > 0 && main.jobs.size >= 100), 8); await screen("first", true);
+    await until(() => m.evaluate(() => main.below > 0), 4); await m.evaluate(() => main.open(main.copiesPage())); await t.button("start"); await until(async () => /Stop all/.test(await words()), 3); await t.button("down"); await t.button("a");
+    want("\"Stop all\" above stops those, too", await until(() => m.evaluate(() => main.below === 0 && !main.open_().length), 30), await all()); const then = await all(); await wait(1500); want("and none begins after that", (await all())[0] === then[0] && !await m.evaluate(() => main.open_().length), [then, await all()]);
+    await t.world("bend", {how: {rate: 0}}); await t.button("b");
+
+    // Something shared while a game has the upper screen: answered below, it isn't asked above again. Not answered, it's asked wherever the files are (bugs/26)
+    const card = p => p.evaluate(() => document.querySelector(".layer .card")?.innerText || ""), share = name => t.desk("share", {files: [{name, size: 1000, ref: "x"}]});
+    await screen("first", false); await until(async () => is(await lower(), false), 8); await share("one.jpg"); want("shared during a game: asked below", await until(async () => /one\.jpg/.test(await card(t.cave)), 4), await card(t.cave));
+    await low(() => [...document.querySelectorAll(".layer .pick")].find(b => /Don't/.test(b.innerText)).click()); await screen("first", true); want("answered below: not asked above", await until(async () => !await card(m), 3), await card(m));
+    await share("two.jpg"); await until(async () => /two\.jpg/.test(await card(m)), 4); await screen("first", false); want("not answered yet when the game comes: asked below", await until(async () => /two\.jpg/.test(await card(t.cave)), 8), await card(t.cave));
+    await screen("first", true); await wait(300); want("and above again when it's over", /two\.jpg/.test(await card(m)), await card(m)); await t.button("b"); await until(async () => !await card(m), 3);
+    await screen("first", false); await until(async () => is(await lower(), false), 8); await wait(300); want("answered for good", !await card(t.cave), await card(t.cave)); await screen("first", true); await until(async () => is(await lower(), true), 8);
     want("nothing went wrong on the pages", t.errors.length === 0, t.errors);
 };

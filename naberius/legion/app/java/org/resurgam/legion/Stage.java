@@ -13,7 +13,7 @@ final class Stage {
         volatile Page page;
         Object owner;                                   // who fills this side now: an old one that ends later has nothing to say any more
         volatile boolean seen, ready;
-        int w, h;
+        int w, h, caves;                                // how many caves live in its page: one, or there's a mistake
         double density = 1, hz = 60;
         private String told = "";
 

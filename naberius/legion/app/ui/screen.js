@@ -53,6 +53,8 @@ Object.assign(Main.prototype, {
     const again = s?.state === "again", words = !s ? "" : again ? s.words || "The line broke. Trying once more ..." : s.note || "", key = again + words; if (this.overs === key) return; this.overs = key; clearTimeout(this.overT)
     fill(over, words && el("div", {class: "slab" + (again ? " dark" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(over), 8000)
   },
+  // The cave takes the page's place: the wall is whole again
+  mended() { clearTimeout(this.tearT); this.overlaid(null); page.style.clipPath = page.style.visibility = ""; html.remove("hole") },
   // ---- this screen, seen on another device
   watched(s) {
     const p = this.page; if (p?.files && p.at === "thor:/" && p.items.length) { const f = p.items[this.list.i]; p.load(true).then(() => { if (this.page === p) this.list.go(f?.run ? 0 : Math.max(0, p.items.findIndex(x => x?.at === f?.at))) }) }       // the rows above the folders become more or fewer: the candle stays with its own

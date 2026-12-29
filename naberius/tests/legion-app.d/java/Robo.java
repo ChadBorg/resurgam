@@ -1559,12 +1559,12 @@ public class Robo {
             idle(0);
             want("not allowed there: it waits", version().optString("step").equals("ready") && Session.said.isEmpty());
 
-            // they leave. In a few minutes Android asks
+            // they leave. In a minute Android asks
             JSONObject[] none = new JSONObject[1];
             main.pause().stop();
             idle(0);
             android.app.job.JobInfo job = app.getSystemService(android.app.job.JobScheduler.class).getAllPendingJobs().get(0);
-            want("Android is to ask in five minutes", job.getService().getShortClassName() + " " + job.getMinLatencyMillis(), ".Quiet 300000");
+            want("Android is to ask in a minute", job.getService().getShortClassName() + " " + job.getMinLatencyMillis(), ".Quiet 60000");
             quiet();
             want("not allowed, nobody there to ask: nothing", Session.said.isEmpty());
             shadowOf(m).setCanRequestPackageInstalls(true);
@@ -1629,7 +1629,7 @@ public class Robo {
         n.cancelAll();
     }
 
-    /** What Android does when the few minutes are over. */
+    /** What Android does when that minute is over. */
     private void quiet() throws Exception {
         org.robolectric.android.controller.ServiceController<Quiet> c = Robolectric.buildService(Quiet.class).create();
         want("Android asks", c.get().onStartJob(org.robolectric.util.ReflectionHelpers.newInstance(android.app.job.JobParameters.class)));

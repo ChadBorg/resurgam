@@ -54,6 +54,13 @@ final class Sounds {
         Arrays.fill(brakes, 1);
     }
 
+    /** How many go on and on. */
+    synchronized int loops() {
+        int n = 0;
+        for (Voice v : voices) if (v.loop && !v.dying) n++;
+        return n;
+    }
+
     // ---------------------------------------------------------------- the files
 
     /** ui/sound/name.wav, 16 bit, one or two channels. false: there is no such sound. Reads, so not for the thread of the pages. */

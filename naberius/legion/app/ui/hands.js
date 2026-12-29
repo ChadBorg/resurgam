@@ -1,5 +1,5 @@
 // The lower screen while another device's screen is on the upper one: a pad for the pointer, letters, and the few switches. He goes on reading behind it.
-import {el, fill} from "./dom.js"
+import {asks, el, fill} from "./dom.js"
 const QUALITY = {sharp: "even", even: "quick", quick: "sharp"}, NAMES = {sharp: "Picture: sharpest", even: "Picture: balanced", quick: "Picture: fastest"}
 const btn = (words, run) => el("button", {class: "btn", onclick: () => { Shell.feel?.("tap"); run() }}, words)
 export class Hands {
@@ -9,13 +9,13 @@ export class Hands {
     if (!this.box) {
       this.had = ""; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.pad = el("div", {class: "pad_"}, this.says); this.track(this.pad)
       this.line = el("input", {placeholder: "What you type goes over there", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
-      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.keys = el("div", {class: "keys"}, btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), this.line)
+      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.keys = el("div", {class: "keys"}, btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line))
       this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.pad, this.keys); this.root.append(this.box)
     }
     this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.keys.hidden = !can("keys") && !can("text"); this.pad.dataset.on = can("mouse") ? "1" : ""
     this.says.textContent = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || (can("mouse") ? "Move the pointer here. A tap clicks, two fingers tap for the right button or scroll, hold and move to pull." : "")
   }
-  numbers(n) { if (this.box) this.how.textContent = `${Math.round(n.hz)}/s, ${Math.round(n.ms)} ms` }
+  numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}, ${Math.round(n.ms)} ms` }
   // Only what's new goes over: what was taken back first, then the letters. Whole ones: an emoji is two halves in here and one letter over there
   typed() { const now = [...this.line.value], had = [...this.had]; let same = 0; while (same < had.length && same < now.length && had[same] === now[same]) same++; for (let i = same; i < had.length; i++) Shell.steer.key(14); if (now.length > same) Shell.steer.text(now.slice(same).join("")); this.had = this.line.value }
   // One finger moves the pointer, a tap is a click, two fingers are the wheel or the right button, hold and then move pulls

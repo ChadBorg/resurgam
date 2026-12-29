@@ -210,7 +210,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh sights shown one asleep end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh sights shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -228,6 +228,7 @@ public final class Check {
                     case "one": one(); break;
                     case "asleep": asleep(); break;
                     case "sounds": sounds(); break;
+                    case "swiped": swiped(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
                 }
@@ -748,6 +749,15 @@ public final class Check {
         ((Halt) f.get(load)).stop();
     }
 
+    /** Lines to the PC just now. */
+    static int open() {
+        try {
+            return ((JSONObject) world.ask("count")).optInt("open");
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     static void away() throws Exception {
         // the clocks
         world.ask("on", "who", "box", "clock", 9000);
@@ -761,9 +771,15 @@ public final class Check {
         world.ask("on", "who", "box", "clock", 0);
         until(() -> shell.state().optBoolean("online"), 15);
 
-        // nobody looks: nothing is asked
+        // nobody looks: nothing is asked, and the lines are closed at once, not when the PC has had enough of them
+        List<Thread> six = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) six.add(new Thread(() -> shell.look("/look", 5)));
+        for (Thread a : six) a.start();
+        for (Thread a : six) a.join();
+        want("six questions at once", open() >= 5);
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
+        want("and none of their lines is left", until(() -> open() == 0, 3));
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
@@ -871,7 +887,7 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "new", new JSONArray()).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "waits", false, "new", new JSONArray()).toString());
         want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
         fake.may = fake.allows = false;
         want("the right to renew itself is missing, and nothing newer is out: the page knows", version().optBoolean("may"), false);
@@ -892,7 +908,7 @@ public final class Check {
         shell.fresh.quiet();
         want("not even when Android asks just then", fake.put == null);
         for (Leaf l : new Leaf[] {top, low}) shell.on(() -> shell.seen(l.side, false));
-        want("they leave: Android is to ask in a few minutes", until(() -> fake.asked.contains("quiet"), 3));
+        want("they leave: Android is to ask in a minute", !version().optBoolean("waits") && until(() -> fake.asked.contains("quiet"), 3));
         want("not at once", fake.put == null);
         fake.lent = true;
         want("a game reads its file through here: not now, but it's asked again", shell.fresh.quiet() && fake.put == null);
@@ -963,6 +979,7 @@ public final class Check {
         fake.keep("now", String.valueOf(System.currentTimeMillis() - 3_600_000));
         anew();
         want("an hour later that doesn't count any more", until(() -> step().equals("ready"), 5) && !fake.asked.toString().contains("put"));
+        want("it lay here when the app was opened: the page may ask", version().optBoolean("waits"));
 
         // never while something is copied
         until(() -> shell.state().optBoolean("online"), 12);
@@ -1494,6 +1511,72 @@ public final class Check {
         for (int i = 0; i < 6; i++) s.play("p", "f" + i, "fire", 0, .5, i / 3. - 1, 1 + i / 50., true, 0);
         heard(s, 0, 20000);
         System.out.printf("      six fires at once for 20 s: %.0f ms of work, %.1f %% of one core%n", (System.nanoTime() - begun) / 1e6, (System.nanoTime() - begun) / 2e8);
+    }
+
+    /** What the PC tells the Go about this device: who has Naberius, and how the copies stand. */
+    static JSONObject told() {
+        try {
+            return (JSONObject) world.ask("told");
+        } catch (IOException e) {
+            return new JSONObject();
+        }
+    }
+
+    static JSONObject copy(String id) {
+        for (JSONObject j : each(told().optJSONArray("copies"))) if (j.optString("id").equals(id)) return j;
+        return new JSONObject();
+    }
+
+    /** Swiped out of the list of recent apps, the app is dead from one moment to the next, and Android starts nothing of it until it's opened again. So it runs in a process of its own here and is killed in the middle of everything. */
+    static void swiped() throws Exception {
+        shell.on(() -> {
+            shell.seen(shell.stage.first, false);
+            shell.seen(shell.stage.second, false);
+        });
+        Thread.sleep(300);
+        Shell old = shell;
+        fake = fake.killed();
+        old.line.link("", 0, null);
+        world.ask("hang");
+        world.ask("write", "at", "go:/Downloads/long.bin", "seed", 8, "size", 60_000_000);
+        world.ask("bend", "how", Text.object("rate", 4_000_000));
+        String id;
+        try (Swiped.App a = new Swiped.App(fake)) {
+            want("opened", a.until("online", 12));
+            a.ask("come");
+            want("he is called to the Thor, and the Go hears it", until(() -> told().optString("he").equals("thor"), 5));
+            id = a.ask("copy", "from", "go:/Downloads/long.bin");
+            want("a copy is under way", until(() -> copy(id).optString("state").equals("going") && copy(id).optLong("done") > 3_000_000, 20));
+            world.ask("look");
+            want("and the Go looks at this screen", a.until("asking", 10) && a.ask("yes").equals("true") && until(() -> window().optInt("pictures") > 30, 10));
+            long from = System.nanoTime();
+            a.kill();
+            want("the window on the Go doesn't stand there with an old picture", until(() -> !window().optBoolean("runs"), 12));
+            System.out.printf("    after %.1f s: %s%n", (System.nanoTime() - from) / 1e9, String.valueOf(window().opt("printed")).strip());
+            want("the copy isn't given up", !Arrays.asList("failed", "stopped", "done").contains(copy(id).optString("state")));
+            want("he isn't on a Thor that isn't there", until(() -> !told().optString("he").equals("thor"), 40));
+            System.out.printf("    after %.1f s. The copy stands at: %s, %s%n", (System.nanoTime() - from) / 1e9, copy(id).optString("state"), copy(id).optString("words"));
+        }
+        world.ask("bend", "how", Text.object("rate", 0));
+        try (Swiped.App a = new Swiped.App(fake)) {
+            want("opened again", a.until("online", 12));
+            want("nobody is looking, and it looks at nobody", a.ask("sights"), "none none");
+            want("the copy goes on by itself and is whole", until(() -> copy(id).optString("state").equals("done"), 40) && sum(landed("long.bin")).equals(world.ask("sum", "at", "go:/Downloads/long.bin")));
+            want("nothing half is left", until(() -> fake.halves().stream().noneMatch(s -> s.startsWith("in/")), 5));
+            a.ask("see");
+            boolean on = a.until("on", 12);
+            want("it looks at the Go: " + (on ? "" : a.ask("words")), on && eyes());
+            a.kill();
+            want("swiped away: the Go's eye shuts", until(() -> !eyes(), 12));
+        }
+        try (Swiped.App a = new Swiped.App(fake)) {
+            want("and the next look works", a.until("online", 12) && a.ask("see").equals("true") && a.until("on", 12));
+        }
+        until(() -> !eyes(), 12);
+        begin();
+        top.ask("hello");
+        low.ask("hello");
+        want("all as before", until(() -> shell.state().optBoolean("online"), 12));
     }
 
     static void end() throws Exception {
