@@ -7,6 +7,7 @@
 #   LEGION_PARTS   as in build.sh
 #   OUT            where the app is left for a look or for putting it on by hand (default: here)
 #   What people read is 1.0. and the number, 1.0.2 for number 2. Inside it stays a whole number that is never given twice
+#   AS             the number it shall have, 5 for 1.0.5, when some are to be left out. Only upwards, and at most ten at once: a slip far up couldn't be taken back
 #   REMOTE         instead of origin, for trying this. Then with a key of its own, since the last number is kept beside the key
 set -euo pipefail
 push=; [ "${1:-}" != --push ] || { push=1; shift; }
@@ -33,6 +34,10 @@ what = keep.latest(sys.stdin.buffer.read()); sys.exit("What lies on the branch u
     number=$(((there > was ? there : was) + 1))
 elif [ "$got" != 2 ]; then echo "I can't ask $remote what is out already. Nothing was made." >&2; exit 1
 elif [ "$was" -gt 0 ]; then number=$((was + 1)); echo "1.0.$was was given out from here, but the branch updates is gone." >&2; fi
+if [ -n "${AS:-}" ]; then
+    [[ $AS =~ ^[1-9][0-9]{0,8}$ ]] && [ "$AS" -ge "$number" ] && [ "$AS" -le $((number + 9)) ] || { echo "AS=$AS can't be: the next one is $number, and it goes up to $((number + 9)). Nothing was made." >&2; exit 1; }
+    number=$AS
+fi
 new="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@")" date="$(date +%F)"
 echo "Version 1.0.$number, from $(g log -1 --format='%h %s' HEAD)"
 # whoever has the key signs what others have written, too: so these want to be looked at
