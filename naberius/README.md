@@ -72,6 +72,22 @@ Go, PC and Thor can see each other's files once they are linked. You can look, o
 
 Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
 
+### Seeing each other's screens
+
+Each of the three can show the screen of the other two, and you can use that device from there.
+
+- **On the Go,** say "show me my Thor" or "connect to the mother box", on the desktop or in a game's place in Game Mode. Holding both small menu buttons, or Esc, leaves.
+- **On the PC,** type `legion sight go` or `legion sight thor`.
+- **On the Thor,** in the Legion app.
+
+Good to know:
+
+- **Go and PC can be seen from the first day,** without a question on them, by your linked devices only. A small open eye on the screen that is being seen says who looks, all the time. A press on it (on the Go's desktop) or `legion sight stop` ends it. `legion sight off` closes a device until `legion sight on`, and `legion look off` closes the screen together with the files.
+- **The Thor asks each time.** That's Android's rule. It can be seen, touched and typed on. Its games can't be played from afar with a controller, and its small lower screen can't be seen.
+- **The PC's screen comes from Apollo,** through Moonlight on the Go and inside the app on the Thor. Apollo keeps its own list of devices. When you unlink a device that you no longer have, Legion opens that list, and you take it out there too. Until then it could still get in.
+- No Claude sees or steers a screen this way. While another device's screen is on your Go, Naberius gets no picture of it.
+- Go and Thor find each other through the PC, so it has to be on. Pictures and sound then go straight from one to the other.
+
 ## Working on him
 
 `./build.sh` builds him in a container (once: `podman build -t naberius-build .`), `tests/run.sh` checks him, and `./install.sh` puts him into the home folder to try. There he takes the place of the one in the system until `./install.sh remove`.
@@ -83,5 +99,6 @@ Everything that was copied stands in "Passed through Legion", on all of them, fo
 - `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
 - Where he is: the PC knows (`One` in `tools/legion.py`), the Go's service writes it to `legion/one.json` in his state folder, and the bat reads it there. In doubt he is here. `tests/legion-one.py` checks the line, `tests/legion-bat.py` the desktop.
 - `tools/legion_door.py` and `legion/door/` are the way in for the Go's file manager, `legion/look.py` is the window on the PC, `legion/app/` the app for the Thor (`legion/app/SHELL.md`, `tests/legion-app.sh`).
+- `tools/legion_sight.py` introduces the one who looks to the one who is seen. `sight/eye.cpp` shows the Go's screen, `sight/glass.cpp` is the Go's window onto another one, `legion/sight.html` the PC's. `tests/legion-sight.py` checks them with pretend screens, `tests/legion-sight.sh` the PC's window in a real browser.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
