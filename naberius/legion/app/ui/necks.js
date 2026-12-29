@@ -30,8 +30,8 @@ const HIS = {[M.fur]: M.pelt, [M.mane]: M.muzzle, [M.snout]: M.muzzle}
 export function faces({dip = 0, lid = 0, jaw = 0} = {}) {
   const {front: f, tilt = 0} = DIPS[dip], s = middle({look: f[2], lid, jaw, tip: tilt, down: .4, big: .68, short: .72}); for (let i = 0; i < s.data.length; i += 4) s.data[i] = HIS[s.data[i]] || s.data[i]; return s
 }
-// The lace of his shirt, which one never sees: pulled out from under the fur when it gets too warm for him. k: 1 a corner of it, 2 both ends hang, 3 he has just pulled
+// The lace of his shirt, which one never sees: pulled out from under the fur when it gets too warm for him. k: 1 a corner of it, 2 both ends hang, 3 he has just pulled, 4 they slip back up
 export function lace(k) {
   const s = new Sheet(40, 34, 20, 96), end = (x, y, long, d) => s.group(() => { s.poly([[x - 2, y], [x + 2, y - .6], [x + 2.6 + d, y + long * .6], [x + 3 + d, y + long - 1], [x + 1 + d, y + long + .8], [x - .4 + d, y + long - .6], [x - 2.4 + d, y + long + .6], [x - 2.6 + d * .6, y + long * .5]], M.lace, {flat: true, lift: 1.6}); s.line([[x, y + 1], [x + d * .7, y + long - 2]], 1, M.lace, {lift: -2}) }, M.dark, -1)
-  if (k > 1) end(-12, -85, k > 2 ? 14 : 13, -1); end(-4, -85, k > 2 ? 17 : k > 1 ? 14 : 9, k > 2 ? 4 : 1); return s
+  const [a, b, d] = [[], [0, 9, 1], [13, 14, 1], [14, 17, 4], [8, 11, 1]][k]; if (a) end(-12, -85, a, -1); end(-4, -85, b, d); return s
 }

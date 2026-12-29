@@ -66,9 +66,10 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
     s.poly(t([[-25, 8], [-14, 8], [0, 7], [6, 9], [0, 14], [-10, 13.5], [-20, 13], [-25, 11]]), M.muzzle, {flat: true, lift: -1}); s.line(t([[-24, 8.6], [-12, 8.6], [-2, 8]]), 1, M.muzzle, {lift: .8})
     for (const x of [-23, -16, -11]) { const [q] = t([[x, 6.5]]); s.dot(q[0], q[1], M.bone, .8, 1, 2) }
   })
-  if (tongue) {                                            // it lies on the lower jaw, goes over the teeth and hangs down, broader towards its end
-    const [[ax, ay], [bx, by]] = t([[-22.6, 7.4], [-15.4, 7.6]]), L = 6 + 3.4 * tongue; s.line(t([[-4, 6.4], [-12, 6], [-19, 6.6]]), 3, M.throat, {lift: 1.4})
-    s.group(() => { s.poly([[ax, ay], [bx, by], [bx + .8, by + L * .5], [bx + .8, by + L * .85], [bx - 1.6, by + L + 1.4], [ax + 2, by + L + 1.6], [ax - 1, by + L * .85], [ax - .6, by + L * .45]], M.throat, {flat: true, lift: 2}); s.line([[(ax + bx) / 2 + .4, by + 1], [(ax + bx) / 2, by + L * .8]], 1, M.throat, {lift: .4}) }, M.dark, 0)
+  if (tongue) {                                            // in one piece: it begins far back in the mouth, lies on the lower jaw, bends over its edge beside the fang and hangs from there
+    const [[ax, ay], [bx, by]] = t([[-22.8, 7.6], [-15.2, 8]]), L = 4.6 + 3 * tongue, back = [[ax - .8, ay + L * .45], [ax - .8, ay + L * .8], [ax + 1.4, ay + L], [bx - 1.6, by + L], [bx + .6, by + L * .8], [bx + .4, by + L * .4]]
+    s.group(() => s.poly([[ax, ay + 1], ...back, [bx, by + 1]], M.tongue, {flat: true, lift: 1}), M.dark, 0)
+    s.poly([...t([[-3, 5], [-14, 3.6], [-22, 4.6]]), [ax, ay], ...back, [bx, by], ...t([[-9, 8], [-3, 7.4]])], M.tongue, {flat: true, lift: 1}); s.line([[(ax + bx) / 2, (ay + by) / 2 - .6], [(ax + bx) / 2 - .2, (ay + by) / 2 + L * .72]], 1, M.tongue, {lift: -1.6})
   }
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is

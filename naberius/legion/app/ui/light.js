@@ -20,11 +20,13 @@ const c = {
   [M.cwax]: "1c040a 3a0813 5e0d1d 8a1428 b51d30 d6382f f26a3c ffa75e", [M.fossil]: "0b090b 191416 2b2325 433739 5f4f4b 8a6c50 bd9264 e8c28c",
   [M.mist]: "0a070c 110d15 1a141f 251d2b 33293b 47394e 60506a 83728a", [M.breath]: "1a1620 2a2431 3d3546 574d62 7a6e86 a297ab c9c0cf ece6ef",
   [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc",
+  [M.tongue]: "2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c",
   [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c"}
 // The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
 // By a coloured fire the steps above are used, so that he still lights up in it.
 c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
 const BLACK = {
+  [M.tongue]: Array(4).fill("2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c"),          // the same in every light but a coloured one, or a drop of blood seems to hang from it
   [M.pelt]: ["09070b 0f0d12 17141b 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 211e28 211e28 211e28 211e28 211e28"], [M.muzzle]: ["09070b 0f0d12 1b1821 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 1b1821 211e28 211e28 211e28 211e28 211e28"],
   [M.bat]: ["09070b 0f0d12 17141b 17141b 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 17141b 211e28 211e28 211e28 211e28"], [M.batSkin]: ["09070b 0f0d12 17141b 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 211e28 211e28 211e28 211e28 211e28"], [M.batArm]: ["0f0d12 17141b 211e28 211e28 211e28 211e28 4a3029 7a4a34", "0f0d12 17141b 211e28 211e28 211e28 211e28 211e28 211e28"],
   [M.rock]: ["070509 0a080c 110d10 1d1514 33211a 5a3524 85502f b87044", "070509 0a080c 0f0d12 13111a 17141b 1b1821 211e28 211e28"], [M.moss]: ["070509 0a080c 0f0c0f 18120f 281a15 452a1e 683f28 96603d", "070509 0a080c 0d0b10 0f0d12 17141b 17141b 1b1821 1b1821"],

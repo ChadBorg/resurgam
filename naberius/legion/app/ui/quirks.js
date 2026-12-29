@@ -85,14 +85,14 @@ export function* page(me, {called = () => false} = {}) {
 // 3. They pant. Not a scene but how it is while the Thor is really hot (me.hot, as the system counts it: from 2 on the Nose, from 3 on the Old One as well, asleep). Hot means that only every fourth moment is painted;
 // so nothing here stands shorter than four, and it looks the same whether four, twelve or twenty-four pictures are drawn in a second. Nothing is drawn more often for it
 export function* pants(me, who) {
-  const h = me.s[who], old = who === "left", need = old ? 3 : 2, hot = () => me.hot >= need && !me.asleep, was = {tip: h.tip, y: h.y}; let snap = false
-  const stays = function* (n) { for (; n > 0; n--) { if (!hot()) return true; yield 1 } return !hot() }, at = function* (tongue, jaw, n) { h.tongue = tongue; h.jaw = jaw; return yield* stays(n) }
+  const h = me.s[who], old = who === "left", need = old ? 3 : 2, hot = () => me.hot >= need && !me.asleep, was = {tip: h.tip, y: h.y}, base = old ? -2 : h.y; let snap = false
+  const stays = function* (n) { for (; n > 0; n--) { if (!hot()) return true; yield 1 } return !hot() }, at = function* (tongue, jaw, n, nod = 0) { h.tongue = tongue; h.jaw = jaw; h.y = base + nod; return yield* stays(n) }
   try {
     if (old) { Object.assign(h, {tip: -14, y: -2, lid: 1}); if (yield* stays(24)) return } else { h.lid = 0; h.ear = .33 }
     if (yield* at(0, .2, 8)) return; if (yield* at(1, .4, 8)) return; snap = true
     for (;;) {
-      for (let i = me.between(8, 14); i > 0; i--) for (const [t, j] of old ? [[2, .4], [3, .6]] : [[1, .4], [2, .6], [3, .8], [2, .6]]) if (yield* at(t, j, old ? 16 : 4)) return
-      if (old) continue; if (yield* at(1, .2, 4)) return; if (yield* at(0, 0, 16)) return; h.look = me.pick([2, -1, 0]); if (yield* at(0, .2, 4)) return          // he swallows, and has to begin again at once
+      for (let i = me.between(8, 14); i > 0; i--) for (const [t, j, nod, n] of old ? [[2, .4, 0, 4], [2, .4, -1, 12], [3, .6, 0, 4], [3, .6, 1, 12]] : [[1, .4, -1, 4], [2, .6, 0, 4], [3, .8, 1, 4], [2, .6, 0, 4]]) if (yield* at(t, j, n, nod)) return          // and his whole head nods with it
+      if (old) continue; if (yield* at(1, .4, 4, -1)) return; if (yield* at(0, 0, 16)) return; h.look = me.pick([2, -1, 0]); if (yield* at(0, .2, 4)) return          // he swallows, and has to begin again at once
     }
   } finally { h.tongue = 0; h.jaw = 0; Object.assign(h, was, {ear: 0, look: 0, lid: old ? .5 : 0}); me.cooled = snap }
 }
