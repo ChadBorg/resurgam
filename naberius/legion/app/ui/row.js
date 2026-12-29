@@ -35,6 +35,6 @@ export const row = {
       if (!first) { const n = row.list.filter(x => x.to === o.to).length; row.list = row.list.filter(x => x.to !== o.to); row.page?.burnt(); row.refused(r.words || "That didn't work.", n); row.pour() }
       return r
     }
-    row.list = row.list.filter(x => !o.some.includes(x)); for (const c of r.copies) row.page?.copied(c); row.pour(); return r
+    row.list = row.list.filter(x => !o.some.includes(x)); for (const c of r.copies) if (runs(Shell.copies().find(j => j.id === c.id) || c)) row.page?.copied(c); row.pour(); return r
   }
 }
