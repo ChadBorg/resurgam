@@ -189,8 +189,9 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return new FileOutputStream(at(ref), true);
     }
 
-    @Override public String finish(String ref, String name) throws IOException {
+    @Override public String finish(String ref, String name, long time) throws IOException {
         if (dead) throw new IOException("dead");
+        if (time > 0) at(ref).setLastModified(time);
         if (ref.startsWith("open/")) return at(ref).getName();
         for (int n = 1; ; n++) {
             File to = new File(top, "Download/Legion/" + Text.again(name, n));

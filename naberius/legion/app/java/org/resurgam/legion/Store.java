@@ -112,9 +112,10 @@ final class Store {
     }
 
     /** Now others can see it. The store itself finds a free name, so nothing is overwritten; this gives the one it got. */
-    String finish(String ref, String name) throws IOException {
+    String finish(String ref, String name, long time) throws IOException {
         if (hidden(ref)) return file(ref).getName();
         Uri u = Uri.parse(ref);
+        if (time > 0) date(u, time);
         for (int n = 1; ; n++) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -130,6 +131,15 @@ final class Store {
             return c != null && c.moveToFirst() && !c.isNull(0) ? c.getString(0) : name;
         } catch (RuntimeException e) {
             return name;
+        }
+    }
+
+    /** The file's own date, or a photo from years ago would be from today. Before it can be seen, since Android reads the date just then. Where that isn't allowed it stays as it is. */
+    private void date(Uri u, long time) {
+        try (Cursor c = files().query(u, new String[] {MediaStore.MediaColumns.DATA}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) new File(c.getString(0)).setLastModified(time);
+        } catch (RuntimeException e) {
+            // then it is from today
         }
     }
 

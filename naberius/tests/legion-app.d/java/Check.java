@@ -472,6 +472,7 @@ public final class Check {
             }
         }, 10);
         // to the app itself, slowly enough to look at the steps
+        new File(System.getProperty("world") + "/go/home/Downloads/big.bin").setLastModified(1600000000000L);
         world.ask("bend", "how", Text.object("rate", 12_000_000));
         top.clear();
         low.clear();
@@ -480,6 +481,7 @@ public final class Check {
         want("a copy to the app", r.optInt("status") + " " + first(r).optString("to"), "200 app:");
         want("it's here", over(id, 30) && job(id).optString("state").equals("done"));
         want("the same bytes", sum(landed("big.bin")), world.ask("sum", "at", "go:/Downloads/big.bin"));
+        want("with the date it has over there", landed("big.bin").lastModified() / 1000, 1600000000L);
         want("the PC knows where", until(() -> job(id).optString("at").equals("thor:/Download/Legion/big.bin"), 3));
         Thread.sleep(300);
         steps("to the app");

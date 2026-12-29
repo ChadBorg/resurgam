@@ -107,6 +107,15 @@ final class Carrier {
         hands.execute(() -> phone.sweep(keep));
     }
 
+    /** How old the file is over there, in milliseconds, or 0. */
+    private long date(String where) {
+        try {
+            return line.ask("GET", "/look/about?at=" + Text.encode(where), (JSONObject) null, 5, new Halt()).optLong("time") * 1000;
+        } catch (Away | No e) {
+            return 0;                                   // whole is whole, with or without its date
+        }
+    }
+
     private synchronized void write() {
         JSONArray a = new JSONArray(), b = new JSONArray();
         for (Load l : loads.values()) a.put(l.note());
@@ -459,7 +468,7 @@ final class Carrier {
             halt.stop();
             if (pull != null) pull.stop();
         }
-        String name = phone.finish(l.ref, Text.clean(l.name)), at = hidden ? "" : "thor:/Download/Legion/" + name;
+        String name = phone.finish(l.ref, Text.clean(l.name), hidden || old ? 0 : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + name;
         synchronized (this) {
             loads.remove(l.id);
             if (unlinked) return;
