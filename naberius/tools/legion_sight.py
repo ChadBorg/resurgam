@@ -156,7 +156,7 @@ class Sights:
 
     def __init__(self, box, L):
         self.box, self.L, self.news = box, L, box.news
-        self.all, self.able, self.turn = {}, {}, 1
+        self.all, self.able, self.turn, self.paged = {}, {}, 1, -1e9
         self.sign = Sign() if L.WINDOWS and not box.alone else None
 
     # who can be seen
@@ -221,6 +221,8 @@ class Sights:
                     "sights": [self.view(s) for s in self.all.values() if s["state"] != "over"]}
         if len(part) == 1:
             return self.ask(who, head, body, address)
+        if post and part[1:] == ["pair"]:
+            return self.pair(head, body)
         s = self.all.get(part[1])
         if not s or who not in (s["who"], s["to"]) and who != "box":
             raise L.No(404, "nothing", "That look is over.")
@@ -262,6 +264,22 @@ class Sights:
             self.news.notify_all()
         self.box.log(f"{who} looks at the screen of {see}")
         return self.view(s, who)
+
+    def pair(self, head, body):
+        """Apollo wants to know a new device once: opens its own page on the PC, where the owner types the four digits. Nothing of its login is known here."""
+        L, pin = self.L, str(body.get("pin"))
+        if head == "box" or not re.fullmatch(r"[0-9]{4}", pin):
+            raise L.No(400, "pin")
+        what, words, status = self.state("box")
+        if status != 200:
+            raise L.No(status, what, words, head="box")
+        with self.news:
+            if time.monotonic() - self.paged < 10:          # one page is enough
+                raise L.No(429, "busy", "The page is open on the PC already.")
+            self.paged = time.monotonic()
+        name = {"thor": "Thor", "go": "Go"}[head]
+        show_page(f"https://localhost:{APOLLO + 1}/pin")
+        return {"words": f"On the PC, Apollo's page has opened. Type {pin} there, {name} as the name, and press Send. Then pick {name} in the list below it and allow it everything under Input, or you can only look."}
 
     def view(self, s, who=None):
         out = {k: s[k] for k in ("id", "see", "by", "state", "why", "words", "turn")}
@@ -451,6 +469,12 @@ def wishes(can):
     number = lambda k, low, high, other: min(high, max(low, int(can[k]))) if isinstance(can.get(k), (int, float)) and can[k] == can[k] and abs(can[k]) < 1e6 else other
     codecs = [c for c in can.get("codecs", []) if c in ("h264", "hevc", "av1")][:3] if isinstance(can.get("codecs"), list) else []
     return {"codecs": list(dict.fromkeys(codecs + ["h264"])), "w": number("w", 320, 3840, 1920), "h": number("h", 240, 2400, 1200), "fps": number("fps", 10, 120, 60)}
+
+
+def show_page(address):
+    """Opens Apollo's own page in the owner's browser on the PC."""
+    if os.name == "nt":
+        os.startfile(address)
 
 
 def apollo():
