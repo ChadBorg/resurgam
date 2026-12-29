@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.resurgam.legion" android:versionCode="1" android:versionName="1.0">
+
+    <!-- To the PC, inside Tailscale. Nothing else is ever called: Line.java -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Copies go on when the screen is off: a service that can be seen, its notification, and no sleep meanwhile -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
+    <!-- No backup, or what is known here would go to Google. No unencrypted lines: the one to the PC is signed by ourselves and runs inside Tailscale -->
+    <application
+        android:name=".App"
+        android:label="@string/name"
+        android:icon="@mipmap/icon"
+        android:theme="@style/Legion"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/nothing"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network"
+        android:resizeableActivity="true"
+        android:supportsRtl="false">
+
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+
+        <activity
+            android:name=".Main"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|touchscreen|colorMode"
+            android:windowSoftInputMode="stateHidden|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The page on the second screen -->
+        <activity
+            android:name=".Cave"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.resurgam.legion.cave"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|touchscreen|colorMode"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <service android:name=".Carry" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <!-- Hands one file to the one app the owner picked, and only to read it -->
+        <provider android:name=".Give" android:authorities="org.resurgam.legion.give" android:exported="false" android:grantUriPermissions="true" />
+    </application>
+</manifest>

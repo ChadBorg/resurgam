@@ -1,0 +1,568 @@
+package org.resurgam.legion;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Brings files from the other devices to this one, and takes files from here to them. Whole or not at all; after a break it goes on where it was. */
+final class Carrier {
+    private static final int ATONCE = 2;
+    private static final long LONG = 20 * 60 * 1000;            // so long it waits for the PC while nobody is looking
+    static final Set<String> PROGRAMS = new HashSet<>(java.util.Arrays.asList(("apk apks xapk aab exe msi bat cmd com scr pif ps1 psm1 vbs vbe js jse wsf wsh hta lnk url reg dll cpl jar "
+            + "sh bash desktop appimage flatpakref run").split(" ")));
+
+    /** kind: copy (a job of the PC to "app:"), old (a file that waits for the Thor), open (only to be looked at), give (from here to another device). */
+    private static final class Load {
+        String id, kind, where, name, sha = "", ref = "", stamp = "", to = "app:";
+        long size, done;
+        double made;
+        boolean share, reported;
+        final Halt halt = new Halt();
+
+        JSONObject note() {
+            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share);
+        }
+
+        static Load read(JSONObject o) {
+            Load l = new Load();
+            l.id = o.optString("id");
+            l.kind = o.optString("kind");
+            l.where = o.optString("where");
+            l.name = o.optString("name");
+            l.sha = o.optString("sha");
+            l.ref = o.optString("ref");
+            l.stamp = o.optString("stamp");
+            l.to = o.optString("to", "app:");
+            l.size = o.optLong("size");
+            l.made = o.optDouble("made", 0);
+            l.share = o.optBoolean("share");
+            return l;
+        }
+    }
+
+    interface Home {
+        boolean seen();
+
+        double clock();
+
+        void changed();                                 // something moves: the steps have to run
+
+        void lost();                                    // the PC didn't answer
+    }
+
+    private final Line line;
+    private final Turns turns;
+    private final ExecutorService hands;
+    private final Phone phone;
+    private final Jobs jobs;
+    private final Home home;
+    private final Map<String, Load> loads = new LinkedHashMap<>();      // waiting and running
+    private final Map<String, JSONObject> landed = new LinkedHashMap<>();       // what is here, for opening it
+    private final ArrayDeque<Load> queue = new ArrayDeque<>(), parked = new ArrayDeque<>();
+    private int running;
+    private boolean unlinked;
+
+    Carrier(Line line, Turns turns, ExecutorService hands, Phone phone, Jobs jobs, Home home) {
+        this.line = line;
+        this.turns = turns;
+        this.hands = hands;
+        this.phone = phone;
+        this.jobs = jobs;
+        this.home = home;
+        try {
+            JSONObject all = Text.parse(phone.kept("carry"));
+            for (int i = 0; i < Text.list(all, "loads").length(); i++) {
+                Load l = Load.read(Text.list(all, "loads").getJSONObject(i));
+                if (l.kind.equals("copy") || l.kind.equals("old")) loads.put(l.id, l);
+                else phone.drop(l.ref);                 // a look isn't worth going on with, and what was picked may not be read any more
+            }
+            for (int i = 0; i < Text.list(all, "landed").length(); i++) landed.put(Text.list(all, "landed").getJSONObject(i).getString("id"), Text.list(all, "landed").getJSONObject(i));
+        } catch (Exception e) {
+            // the first start
+        }
+        for (Load l : loads.values()) queue.add(l);
+    }
+
+    private synchronized void write() {
+        JSONArray a = new JSONArray(), b = new JSONArray();
+        for (Load l : loads.values()) a.put(l.note());
+        while (landed.size() > 60) landed.remove(landed.keySet().iterator().next());
+        for (JSONObject o : landed.values()) b.put(o);
+        phone.keep("carry", Text.object("loads", a, "landed", b).toString());
+    }
+
+    // ---------------------------------------------------------------- what comes in
+
+    /** Jobs of the PC. Those that go to the app are ours. */
+    void look(JSONArray all) {
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject j = all.optJSONObject(i);
+            if (j == null || !j.optString("to").startsWith("app:") || j.optString("id").isEmpty()) continue;
+            synchronized (this) {
+                Load l = loads.get(j.optString("id"));
+                if (Jobs.over(j)) {
+                    if (l != null && j.optString("state").equals("stopped")) l.halt.stop();
+                    continue;
+                }
+                if (l != null) continue;
+                if (landed.containsKey(j.optString("id"))) {
+                    tellAgain(landed.get(j.optString("id")));
+                    continue;
+                }
+                l = new Load();
+                l.kind = "copy";
+                l.id = j.optString("id");
+                l.where = j.optString("from");
+                l.name = j.optString("name");
+                l.size = j.optLong("size");
+                l.made = j.optDouble("made", 0);
+                add(l);
+            }
+        }
+    }
+
+    /** It's here, but the PC doesn't know: it was cut off just then. */
+    private void tellAgain(JSONObject o) {
+        hands.execute(() -> quietly("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at"))));
+    }
+
+    /** Files that wait for the Thor and that Termux doesn't fetch. */
+    void files(JSONArray all) {
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject f = all.optJSONObject(i);
+            if (f == null || !f.optString("id").matches("[0-9a-z]{12,40}") || f.optBoolean("gone")) continue;
+            synchronized (this) {
+                String id = f.optString("id");
+                if (loads.containsKey(id) || landed.containsKey(id)) continue;
+                Load l = new Load();
+                l.kind = "old";
+                l.id = id;
+                l.where = f.optString("from", "box") + ":";
+                l.name = f.optString("name");
+                l.size = f.optLong("size");
+                l.sha = f.optString("sha");
+                l.made = System.currentTimeMillis() / 1000.0;
+                add(l);
+            }
+        }
+    }
+
+    /** Fetches it to be opened or shared. */
+    String open(String where, boolean share) {
+        Load l = new Load();
+        l.kind = "open";
+        l.id = Text.number(16);
+        l.where = where;
+        l.name = Text.name(where);
+        l.made = System.currentTimeMillis() / 1000.0;
+        l.share = share;
+        synchronized (this) {
+            add(l);
+        }
+        return l.id;
+    }
+
+    JSONObject landed(String id) {
+        synchronized (this) {
+            return landed.get(id);
+        }
+    }
+
+    /** Takes a file from here to a folder of another device. */
+    JSONObject give(String ref, String name, long size, String to) {
+        Load l = new Load();
+        l.kind = "give";
+        l.id = Text.number(16);
+        l.name = name;
+        l.where = "app:/" + name;
+        l.ref = ref;
+        l.size = size;
+        l.to = to;
+        l.made = System.currentTimeMillis() / 1000.0;
+        synchronized (this) {
+            add(l);
+        }
+        return job(l, "waiting", "", "");
+    }
+
+    /** Stops one of ours. false: it isn't. */
+    boolean stop(String id) {
+        Load l;
+        synchronized (this) {
+            l = loads.get(id);
+        }
+        if (l == null) return false;
+        l.halt.stop();
+        return !l.kind.equals("copy");
+    }
+
+    synchronized boolean busy() {
+        return running > 0;
+    }
+
+    /** The PC is there (again): what waited goes on. */
+    synchronized void go() {
+        unlinked = false;
+        queue.addAll(parked);
+        parked.clear();
+        for (Load l : loads.values()) l.halt.nudge();
+        next();
+    }
+
+    /** The app was unlinked: everything ends and nothing half stays. */
+    synchronized void end() {
+        unlinked = true;
+        for (Load l : loads.values()) l.halt.stop();
+        queue.addAll(parked);
+        for (Load l : queue) if (!l.ref.isEmpty() && !l.kind.equals("give")) phone.drop(l.ref);
+        queue.clear();
+        parked.clear();
+        loads.clear();
+        landed.clear();
+        write();
+    }
+
+    // ---------------------------------------------------------------- the work
+
+    private void add(Load l) {
+        loads.put(l.id, l);
+        queue.add(l);
+        write();
+        say(l, "waiting", "", "");
+        next();
+    }
+
+    private synchronized void next() {
+        while (running < ATONCE && !queue.isEmpty() && !unlinked) {
+            final Load l = queue.poll();
+            running++;
+            hands.execute(() -> {
+                try {
+                    carry(l);
+                } finally {
+                    synchronized (Carrier.this) {
+                        running--;
+                        next();
+                        if (running == 0) phone.carry(0, "", 0);
+                    }
+                }
+            });
+        }
+    }
+
+    private JSONObject job(Load l, String state, String problem, String words) {
+        JSONObject before = jobs.get(l.id);
+        JSONObject j = before == null ? Text.object("id", l.id, "kind", kind(l.name), "from", l.where, "to", l.to, "files", 1, "here", 0, "asked", "app", "by", "app", "made", l.made) : before;
+        Text.put(j, "name", l.name, "size", l.size, "done", l.done, "state", state, "problem", problem, "words", words, "at", state.equals("done") ? l.where : "", "ended", state.equals("going") || state.equals("waiting") ? null : System.currentTimeMillis() / 1000.0);
+        if (!j.has("speed")) Text.put(j, "speed", 0);
+        if (l.kind.equals("open")) Text.put(j, "opens", true);
+        return j;
+    }
+
+    static String kind(String name) {
+        String t = Files.type(name);
+        return t.startsWith("image/") ? "picture" : t.startsWith("video/") ? "video" : t.startsWith("audio/") ? "sound" : PROGRAMS.contains(Text.ending(name)) ? "program" : "other";
+    }
+
+    private void say(Load l, String state, String problem, String words) {
+        jobs.put(job(l, state, problem, words), true, home.clock());
+        home.changed();
+    }
+
+    private void carry(Load l) {
+        long waited = 0, pause = 1000;
+        String why = "", words = "";
+        try {
+            while (true) {
+                try {
+                    if (l.kind.equals("give")) up(l);
+                    else down(l);
+                    return;
+                } catch (Away a) {
+                    if (l.halt.on() || a.why.equals("stopped")) break;
+                    if (a.why.equals("unlinked") && !line.linked()) break;
+                    say(l, "waiting", "", Away.words(a.why) + " It goes on by itself.");
+                    phone.carry(1, "Waiting for the mother box", -1);
+                    home.lost();
+                    if (!home.seen() && waited > LONG || a.why.equals("unlinked")) {
+                        if (!l.kind.equals("copy") && !l.kind.equals("old")) {
+                            why = "away";
+                            words = "The mother box didn't come back.";
+                            break;
+                        }
+                        synchronized (this) {           // again when the PC is back and the app is open
+                            parked.add(l);
+                        }
+                        return;
+                    }
+                    l.halt.sleep(pause);
+                    waited += pause;
+                    pause = Math.min(15000, pause * 2);
+                } catch (No n) {
+                    if (n.status == 409 && n.what.equals("changed") && !l.reported) {   // another file now: once from the beginning
+                        l.reported = true;
+                        again(l);
+                        continue;
+                    }
+                    if (n.status == 503 || n.status == 429 || n.status == 502 && waited < 5000) {
+                        say(l, "waiting", n.what, n.words.isEmpty() ? "The other device doesn't answer." : n.words + (n.words.endsWith(".") ? "" : ".") + " It goes on by itself.");
+                        if (waited > LONG && !home.seen()) {
+                            why = n.what;
+                            words = n.words;
+                            break;
+                        }
+                        l.halt.sleep(pause);
+                        waited += pause;
+                        pause = Math.min(15000, pause * 2);
+                        continue;
+                    }
+                    why = n.status == 404 || n.status == 410 ? "gone" : n.status == 507 ? "full" : "broken";
+                    words = n.words.isEmpty() ? n.status == 404 ? "It isn't there any more." : "That didn't work." : n.words;
+                    break;
+                } catch (IOException e) {
+                    boolean full = phone.free(l.kind.equals("open")) < Math.max(1, l.size - l.done) + (50 << 20);
+                    why = full ? "full" : "broken";
+                    words = full ? "There is no room here for " + l.name + " (" + Text.size(l.size) + ")." : l.name + " couldn't be saved here.";
+                    break;
+                }
+            }
+        } catch (RuntimeException e) {
+            why = "broken";
+            words = "Something in the app broke.";
+            phone.log("carrier: " + e.getClass().getSimpleName());
+        }
+        if (!l.kind.equals("give") && !l.ref.isEmpty()) phone.drop(l.ref);
+        boolean stopped = l.halt.on();
+        synchronized (this) {
+            loads.remove(l.id);
+            if (unlinked) return;
+            write();
+        }
+        jobs.put(job(l, stopped ? "stopped" : "failed", stopped ? "" : why, stopped ? "" : words), l.kind.equals("open") || l.kind.equals("give") || l.kind.equals("old"), home.clock());
+        home.changed();
+        if (l.kind.equals("copy")) tell(l, Text.object("state", stopped ? "stopped" : "failed", "why", why, "words", words, "done", l.done));
+        if (l.kind.equals("old") && why.equals("full")) quietly("/took/" + l.id, Text.object("problem", "full"));
+    }
+
+    private void tell(Load l, JSONObject what) {
+        if (l.halt.on()) quietly("/look/copy/" + l.id + "/stop", new JSONObject());
+        else quietly("/look/copy/" + l.id, what);
+    }
+
+    private void quietly(String path, JSONObject what) {
+        try {
+            line.ask("POST", path, what, 10, new Halt());
+        } catch (Away | No e) {
+            // the PC hears it with the next one
+        }
+    }
+
+    private void again(Load l) {
+        if (!l.ref.isEmpty()) phone.drop(l.ref);
+        l.ref = l.stamp = "";
+        l.done = 0;
+    }
+
+    /** From another device to here. */
+    private void down(Load l) throws Away, No, IOException {
+        boolean hidden = l.kind.equals("open"), old = l.kind.equals("old");
+        if (hidden && PROGRAMS.contains(Text.ending(l.name))) throw new No(422, "program", "Programs aren't opened from here. Copy it instead.");
+        l.done = l.ref.isEmpty() ? 0 : Math.max(0, phone.have(l.ref));
+        if (!l.ref.isEmpty() && phone.have(l.ref) < 0) again(l);
+        if (!l.stamp.isEmpty() && l.done > l.size) again(l);
+        Halt halt = new Halt();                         // of this one try; l.halt ends the whole thing
+        Closeable both = halt::stop;
+        l.halt.holds(both);
+        MessageDigest sum = old ? Text.sha() : null;
+        Pull pull = null;
+        try {
+            if (old) {
+                if (l.done > 0) try (InputStream in = phone.open(l.ref)) {
+                    byte[] b = new byte[1 << 16];
+                    for (int n; (n = in.read(b)) > 0; ) sum.update(b, 0, n);
+                }
+            } else {
+                pull = l.done > 0 && l.done == l.size ? null : new Pull(line, turns, hands, halt, l.where, l.stamp, l.done, -1, 3, 65);
+                if (pull != null) {
+                    l.size = pull.size;
+                    l.stamp = pull.stamp;
+                }
+            }
+            if (phone.free(hidden) < l.size - l.done + (200 << 20)) throw new No(507, "full", "There is no room here for " + l.name + " (" + Text.size(l.size) + ").");
+            if (l.ref.isEmpty()) l.ref = phone.begin(Text.clean(l.name), hidden);
+            synchronized (this) {
+                write();
+            }
+            if (l.kind.equals("copy")) report(l, "going");
+            say(l, "going", "", "");
+            Pace pace = new Pace(l.done);
+            try (OutputStream out = phone.append(l.ref)) {
+                while (l.done < l.size) {
+                    if (l.halt.on()) throw new Away("stopped");
+                    byte[] b;
+                    int n;
+                    if (old) {
+                        b = line.file(l.id, l.done, (int) Math.min(Pull.BIG, l.size - l.done), 65, halt);
+                        n = b.length;
+                        sum.update(b, 0, n);
+                    } else {
+                        Line.Piece p = pull.next();
+                        b = p == null ? null : p.bytes;
+                        n = p == null ? 0 : p.length;
+                    }
+                    if (n == 0) throw new Away("silent");
+                    out.write(b, 0, n);
+                    l.done += n;
+                    if (!pace.on(l.done)) continue;
+                    say(l, pace);
+                    if (l.kind.equals("copy") && pace.report() && report(l, "going").equals("stopped")) {
+                        l.halt.stop();
+                        throw new Away("stopped");
+                    }
+                }
+            }
+            if (phone.have(l.ref) != l.size) throw new IOException("size");
+            if (old && !Text.same(Text.hex(sum.digest()), l.sha)) {
+                again(l);
+                if (l.reported) throw new No(422, "sum", l.name + " arrived broken. It is still on the mother box.");
+                l.reported = true;
+                throw new Away("silent");
+            }
+        } finally {
+            l.halt.drops(both);
+            halt.stop();
+            if (pull != null) pull.stop();
+        }
+        String name = phone.finish(l.ref, Text.clean(l.name)), at = hidden ? "" : "thor:/Download/Legion/" + name;
+        synchronized (this) {
+            loads.remove(l.id);
+            if (unlinked) return;
+            landed.remove(l.id);
+            landed.put(l.id, Text.object("id", l.id, "ref", l.ref, "name", name, "size", l.size, "at", at));
+            write();
+        }
+        l.name = name;
+        l.done = l.size;
+        String where = l.where;
+        l.where = at;
+        JSONObject j = job(l, "done", "", "");
+        l.where = where;
+        jobs.put(j, hidden || old, home.clock());
+        home.changed();
+        if (old) quietly("/took/" + l.id, Text.object("at", at));
+        else if (!hidden) report(l, "done", at);
+        if (hidden && home.seen()) {
+            String words = phone.show(l.ref, name, l.share);
+            if (!words.isEmpty()) {
+                Text.put(j, "words", words);
+                jobs.put(j, true, home.clock());
+                home.changed();
+            }
+        }
+    }
+
+    private String report(Load l, String state, String... at) throws Away, No {
+        JSONObject what = Text.object("done", l.done, "state", state);
+        if (at.length > 0) Text.put(what, "at", at[0]);
+        for (int go = 0; ; go++) {
+            try {
+                return line.ask("POST", "/look/copy/" + l.id, what, 10, l.halt).optString("state");
+            } catch (Away a) {
+                if (!state.equals("done")) throw a;
+                if (go > 3 || l.halt.on()) return "";           // it stays in "landed", so the PC hears it later
+                l.halt.sleep(1000L << go);
+            } catch (No n) {
+                if (n.status == 404) return state.equals("done") ? "" : "stopped";       // the PC has forgotten it
+                if (state.equals("done")) return "";
+                throw n;
+            }
+        }
+    }
+
+    private void say(Load l, Pace pace) {
+        JSONObject j = job(l, "going", "", "");
+        Text.put(j, "speed", (long) pace.speed);
+        jobs.put(j, true, home.clock());
+        home.changed();
+        if (pace.report) phone.carry(1, l.name, l.size > 0 ? (int) (l.done * 100 / l.size) : 0);
+    }
+
+    /** From here to a folder of another device. */
+    private void up(Load l) throws Away, No, IOException {
+        long at = l.done;
+        Pace pace = new Pace(at);
+        while (true) {
+            try (InputStream in = phone.open(l.ref)) {
+                for (long left = at, n; left > 0; left -= n) if ((n = in.skip(left)) <= 0) throw new IOException("short");
+                byte[] b = new byte[1 << 20];
+                while (true) {
+                    if (l.halt.on()) throw new Away("stopped");
+                    int n = 0;
+                    for (int m; n < b.length && (m = in.read(b, n, b.length - n)) > 0; ) n += m;
+                    if (l.size < 0) throw new IOException("size");
+                    JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to), java.util.Arrays.copyOf(b, n), 60, l.halt);
+                    at = l.done = r.optLong("have", at + n);
+                    if (r.optBoolean("done")) {
+                        synchronized (this) {
+                            loads.remove(l.id);
+                            write();
+                        }
+                        JSONArray more = Text.list(r, "copies");
+                        for (int i = 0; i < more.length(); i++) jobs.put(more.optJSONObject(i), false, home.clock());     // from now on it's a job of the PC
+                        home.changed();
+                        return;
+                    }
+                    if (n == 0) throw new IOException("short");
+                    if (pace.on(at)) say(l, pace);
+                }
+            } catch (No n) {
+                long have = n.all.optLong("have", -1);
+                if (n.status != 409 || have < 0 || have == at || have > l.size) throw n;
+                at = l.done = have;
+            }
+        }
+    }
+
+    /** How fast, and when to say so. */
+    private static final class Pace {
+        private long said = System.nanoTime(), told = said, last;
+        double speed;
+        private double heard = said;
+        boolean report;
+
+        Pace(long at) {
+            last = at;
+        }
+
+        /** Ten times a second is enough. */
+        boolean on(long at) {
+            long now = System.nanoTime();
+            if (now - said < 90000000) return false;
+            double one = (at - last) / ((now - heard) / 1e9);
+            speed = speed == 0 ? one : speed * .8 + one * .2;
+            heard = now;
+            last = at;
+            said = now;
+            report = now - told > 500000000;
+            if (report) told = now;
+            return true;
+        }
+
+        boolean report() {
+            return report;
+        }
+    }
+}

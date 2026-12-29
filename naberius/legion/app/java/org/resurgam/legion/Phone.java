@@ -1,0 +1,74 @@
+package org.resurgam.legion;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import org.json.JSONObject;
+
+/** What only the device can do. The app does it with Android, the tests do it their own way. */
+interface Phone {
+    interface Later {
+        void got(JSONObject what);
+    }
+
+    /** {app, webview, android, speak, notify, tilt} */
+    JSONObject facts();
+
+    // small things that stay
+    String kept(String name);
+
+    void keep(String name, String value);
+
+    /** Puts the key where nobody can read it. */
+    Key lock(byte[] key) throws Exception;
+
+    /** The one that is there, or nothing. */
+    Key key();
+
+    /** The key, the page's own storage and everything that was fetched for a look. */
+    void forget();
+
+    /** Percent, or -1. */
+    int battery();
+
+    void vibrate(int ms);
+
+    void log(String words);
+
+    void speak(Later then);
+
+    /** {files: [{name, size, ref}]} */
+    void pick(Later then);
+
+    void leave();
+
+    void tilt(boolean on);
+
+    /** The second screen is wanted, not wanted, or in another way. */
+    void arrange();
+
+    /** Shows that something is being carried, so Android lets the app live. running 0: nothing any more. */
+    void carry(int running, String words, int percent);
+
+    // the folder Download/Legion, and a hidden one for what is only opened
+    long free(boolean hidden);
+
+    /** A new file, not to be seen by others yet. Gives a name for the program. */
+    String begin(String name, boolean hidden) throws IOException;
+
+    /** How much of it is there, -1 if it is gone. */
+    long have(String ref);
+
+    OutputStream append(String ref) throws IOException;
+
+    InputStream open(String ref) throws IOException;
+
+    /** Now everybody can see it. Gives the name it got: nothing is overwritten. */
+    String finish(String ref, String name) throws IOException;
+
+    void drop(String ref);
+
+    /** Opens it, or shows the share sheet. Gives a sentence if that doesn't work, else "". */
+    String show(String ref, String name, boolean share);
+}
