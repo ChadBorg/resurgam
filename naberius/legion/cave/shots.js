@@ -11,12 +11,13 @@ const TYPES = {html: "text/html", js: "text/javascript"}, stopped = () => fs.exi
 const serve = () => new Promise(r => { const s = http.createServer((q, a) => {
   const u = decodeURIComponent(q.url.split("?")[0]), root = u.startsWith("/cave/") ? HERE : APP, f = path.join(root, u.startsWith("/cave/") ? u.slice(6) : u); if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { a.writeHead(404); return a.end() }
   a.writeHead(200, {"Content-Type": TYPES[f.split(".").pop()] || "application/octet-stream"}); fs.createReadStream(f).pipe(a) }); s.listen(0, "127.0.0.1", () => r(s)) })
-async function open(port, i) {
-  const profile = path.join(OUT, "profile-" + i); fs.rmSync(profile, {recursive: true, force: true})
-  const b = await chromium.launchPersistentContext(profile, {executablePath: CHROME, headless: true, viewport: {width: 320, height: 240}, args: ["--mute-audio", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...(process.platform === "linux" ? ["--no-sandbox"] : [])]})
-  const p = b.pages()[0] || await b.newPage(); p.wrong = []; p.on("pageerror", e => p.wrong.push(e.message)); p.on("console", m => m.text().includes("moments") && say("  " + p.film, m.text()))
+async function open(port) {
+  const b = await chromium.launch({executablePath: CHROME, headless: true, args: ["--mute-audio", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...(process.platform === "linux" ? ["--no-sandbox"] : [])]})
+  const p = await b.newPage({viewport: {width: 320, height: 240}}); p.wrong = []; p.on("pageerror", e => p.wrong.push(e.message)); p.on("console", m => m.text().includes("moments") && say("  " + p.film, m.text()))
   await p.goto(`http://127.0.0.1:${port}/cave/cave.html`); await p.waitForFunction("window.ready", null, {timeout: 180000}).catch(() => { throw Error("the page isn't ready: " + p.wrong.join(" | ")) }); if (PNG) await p.evaluate(() => { window.png = true }); return {b, p}
 }
+// A browser that doesn't end within ten seconds isn't waited for: it's ended with this program
+const shut = b => new Promise(r => { const t = setTimeout(() => { say("a browser doesn't close"); r() }, 10000); b.close().catch(() => {}).then(() => { clearTimeout(t); r() }) })
 async function record(p, film) {
   const raw = path.join(OUT, film + ".raw"), t = Date.now(); p.film = film; const about = await p.evaluate(f => begin(f), film); if (typeof about === "string") throw Error(film + ": " + about)
   const list = [], file = QUICK ? 0 : fs.openSync(raw + ".part", "w")
@@ -29,9 +30,9 @@ async function record(p, film) {
   if (!QUICK) fs.renameSync(raw + ".part", raw); fs.writeFileSync(path.join(OUT, film + ".json"), JSON.stringify(list)); say(film, list.length, "moments in", Math.round((Date.now() - t) / 1000), "s"); return true
 }
 ;(async () => {
-  if (!CHROME) throw Error("no Chrome found: set CHROME to its path"); fs.mkdirSync(OUT, {recursive: true}); const s = await serve(), first = await open(s.address().port, 0); let halt = false
+  if (!CHROME) throw Error("no Chrome found: set CHROME to its path"); fs.mkdirSync(OUT, {recursive: true}); const s = await serve(), first = await open(s.address().port); let halt = false
   films = await first.p.evaluate(([only, stays]) => list(only, stays), [films.length ? films : null, STAYS]); const line = films.filter(f => !fs.existsSync(path.join(OUT, f + ".json")))
   say(`${line.length} of ${films.length} films to make, ${Math.min(WORKERS, line.length)} at once`)
-  await Promise.all(Array.from({length: Math.min(WORKERS, line.length)}, async (_, i) => { const {b, p} = i ? await open(s.address().port, i) : first; try { for (let f; !halt && (f = line.shift());) if (!await record(p, f)) halt = true } catch (e) { halt = true; throw e } finally { await b.close(); fs.rmSync(path.join(OUT, "profile-" + i), {recursive: true, force: true, maxRetries: 5, retryDelay: 400}) } }))
-  if (!line.length && !halt) await first.b.close().catch(() => {}); s.close(); if (halt) { say("STOPPED. The same command goes on; take the file STOP away first."); process.exit(3) }
+  await Promise.all(Array.from({length: Math.min(WORKERS, line.length)}, async (_, i) => { const {b, p} = i ? await open(s.address().port) : first; try { for (let f; !halt && (f = line.shift());) if (!await record(p, f)) halt = true } catch (e) { halt = true; throw e } finally { await shut(b) } }))
+  await shut(first.b); if (halt) say("STOPPED. The same command goes on; take the file STOP away first."); else say("all recorded"); process.exit(halt ? 3 : 0)
 })().catch(e => { console.error("FAILED:", e.message); process.exit(1) })

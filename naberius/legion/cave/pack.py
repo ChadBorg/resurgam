@@ -2,12 +2,16 @@
 Python's standard library is enough. Nothing is held in memory longer than it's needed: the films lie on the disk.
 
 pack.py folder out [workers]"""
-import collections, json, lzma, multiprocessing, os, re, struct, sys, zlib
+import collections, json, lzma, multiprocessing, os, re, struct, sys, time, zlib
 W, H = 248, 216; SIZE = W * H
 DARK, BLACK = 254, 0x0F0D12                      # the last colour is the dark beside the picture; 255 is none at all
 FAMILY = lambda n: 1 if n.startswith(("letter", "burn", "done", "broke")) else 2 if n.startswith(("rises", "tend", "walks")) else 0         # the ones in which something burns have their own colours, three times, and so has his round
 LIKE = lambda n: "" if not (m := re.fullmatch(r"(shut|nod|broke|burn)(\d+)", n)) or m[2] == "0" else m[1] + (str(int(m[2]) - 1) if m[1] == "burn" else "0")
 part = lambda some, size: [some[i:i + size] for i in range(0, len(some), size)]
+
+
+def say(*words):
+    print(time.strftime("%H:%M:%S"), *words, flush=True)
 
 
 def known(D):
@@ -75,14 +79,14 @@ def differs(a, b, before=None):
 
 
 def main(D, OUT, workers=3):
-    films, about = known(D); alone = multiprocessing.get_context("spawn")
+    say("packs"); films, about = known(D); alone = multiprocessing.get_context("spawn")
     votes, tmp = [collections.Counter() for _ in range(max(map(FAMILY, films)) + 1)], os.path.join(D, "frames"); os.makedirs(tmp, exist_ok=True)
     with alone.Pool(workers) as p:
         for f, c in p.imap(count, [(D, n, about[n][k]) for n in films for k in range(0, len(about[n]), 6 if n.startswith("burn") else 3)], 8): votes[f].update(c)
     most = [[c for c, _ in v.most_common(DARK)] for v in votes]
     both = [c for c in most[0] if all(c in set(m) for m in most[1:])]
     order = [both + [c for c in m if c not in set(both)] for m in most]          # what all have has the same number in all, so that nothing has to be drawn anew where one goes over into the other
-    print([len(v) for v in votes], "colours,", len(both), "in all. Rare:", [round(1 - sum(v[c] for c in o) / sum(v.values()), 5) for v, o in zip(votes, order)], flush=True)
+    say([len(v) for v in votes], "colours,", len(both), "in all. Rare:", [round(1 - sum(v[c] for c in o) / sum(v.values()), 5) for v, o in zip(votes, order)])
     inks = b"".join(b"".join((c[i] & 0xFFFFFF).to_bytes(3, "little") for c in o).ljust(3 * DARK, b"\0") + BLACK.to_bytes(3, "big") + b"\0\0\0" for o in order for i in range(3))
     with alone.Pool(workers, takes, (D, order)) as p:                            # every moment as numbers of colours, on the disk
         for n in films:
@@ -101,14 +105,14 @@ def main(D, OUT, workers=3):
                     on += a; long_ += b; new += c; many += struct.pack("<HH", len(a), len(c)); was = now; sizes += len(a) + len(c)
                     if k in leaves: was_at[n, k] = now, before
             table.append([n, LIKE(n), FAMILY(n), about[n][-1]["long"], about[n][0]["round"], len(about[n]), more["then"], more["skip"], ways, more.get("from")])
-            if "." not in n: print(n, len(about[n]), "moments,", sizes // len(about[n]), "each, free", sum(m["free"] for m in about[n]), "ways", len(ways), flush=True)
+            if "." not in n: say(n, len(about[n]), "moments,", sizes // len(about[n]), "each, free", sum(m["free"] for m in about[n]), "ways", len(ways))
             for m, o in zip(about[n], [{"at": -1}] + about[n]): many += bytes([m["at"] - o["at"], m["free"] | m["page"] << 1])
         head = {"films": table, "sizes": [len(many), len(on), len(long_), len(new)], **({} if own else {"w": W, "h": H, "inks": len(inks), "pace": about["read"][0]["about"]["pace"]})}
         data = json.dumps(head, separators=(",", ":")).encode()
-        halves.append(lzma.compress(struct.pack(">I", len(data)) + data + (b"" if own else inks + base) + many + on + long_ + new, preset=9 | lzma.PRESET_EXTREME)); print("half", len(halves[-1]), "bytes,", sum(head["sizes"]), "unpacked,", sum(t[5] for t in table), "moments", flush=True)
+        halves.append(lzma.compress(struct.pack(">I", len(data)) + data + (b"" if own else inks + base) + many + on + long_ + new, preset=9 | lzma.PRESET_EXTREME)); say("half", len(halves[-1]), "bytes,", sum(head["sizes"]), "unpacked,", sum(t[5] for t in table), "moments")
     out = b"LEGCAVE3" + struct.pack(">I", len(halves[0])) + b"".join(halves)
     with open(OUT, "wb") as f: f.write(out)
-    print(len(out), "bytes", flush=True); proves(tmp, OUT)
+    say(len(out), "bytes"); proves(tmp, OUT)
 
 
 def proves(tmp, OUT):
@@ -125,7 +129,7 @@ def proves(tmp, OUT):
                 if k in leaves: reads(leaves[k])
     for n, film in cave.films.items():
         if not film.branch: reads(n)
-    print(f"read again: {seen} moments, {wrong} wrong", flush=True)
+    say(f"read again: {seen} moments, {wrong} wrong")
     if wrong: sys.exit(1)
 
 
