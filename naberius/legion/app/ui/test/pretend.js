@@ -4,7 +4,7 @@
   const ask = new URLSearchParams(location.search), get = (k, d) => ask.get(k) ?? d, num = (k, d) => +get(k, d), role = get("role", "main"), slow = num("slow", 30), wait = ms => new Promise(r => setTimeout(r, ms)), now = () => performance.timeOrigin + performance.now(), T0 = Date.UTC(2026, 11, 28, 21, 0) / 1000
   const line = new BroadcastChannel("pretend"), late = {}, S = {version: 3}, rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
   // events wait until somebody listens
-  for (const k of ["News", "State", "Copy", "Forgot", "Screens", "Tell", "Button", "Stick", "Tilt", "Shared", "Sense"]) { let f = null; late[k] = []; Object.defineProperty(S, "on" + k, {get: () => f, set: v => { f = v; if (v) while (late[k].length) v(...late[k].shift()) }}) }
+  for (const k of ["News", "State", "Copy", "Forgot", "Screens", "Tell", "Button", "Stick", "Tilt", "Shared", "Words", "Sense"]) { let f = null; late[k] = []; Object.defineProperty(S, "on" + k, {get: () => f, set: v => { f = v; if (v) while (late[k].length) v(...late[k].shift()) }}) }
   const say = (k, ...a) => S["on" + k] ? S["on" + k](...a) : late[k].push(a)
   // --- invented files
   const F = (name, kind, size, days, more) => ({name, kind, size, time: T0 - days * 86400 - rnd(name.length + days) * 40000, ...more}), D = (name, days = 20) => ({name, kind: "folder", time: T0 - days * 86400})

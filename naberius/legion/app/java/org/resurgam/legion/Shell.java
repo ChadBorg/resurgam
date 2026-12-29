@@ -711,6 +711,14 @@ final class Shell implements Carrier.Home {
         return made;
     }
 
+    /** Something the owner should read now. False: there is no page that could show it. */
+    boolean words(String words, boolean bad) {
+        Stage.Side s = stage.main();
+        if (s.page == null || !s.ready || !s.seen) return false;
+        s.page.send(event("words", Text.object("words", words, "bad", bad), 0));
+        return true;
+    }
+
     // ---------------------------------------------------------------- "Share" in another app
 
     /** Shows the pages what another app wants to give. That is all that happens: whatever goes on from here, the owner says it. */

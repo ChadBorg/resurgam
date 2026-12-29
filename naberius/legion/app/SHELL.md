@@ -127,6 +127,7 @@ In the gallery, the browser, a file app: Share, "Send with Legion". The app open
     Shell.onShared = s => {...}     // {id, files: [{name, size, kind, at}], size, more}      more: so many beyond the first 100 were left out
     Shell.give(id, to)              // {ok, copies, words}. to: a folder or "box:", "go:". From then on they are copies like all others
     Shell.refuse(id)                // {ok}. They don't want to
+    Shell.onWords = w => {...}      // {words, bad}: something to be read now, whatever page is open. Only the page with the work on it gets it, e.g. when nothing of what was shared can be read
 
 **Nothing goes anywhere before the owner has pressed something for it on the page**: any app could send that. Show what it is and ask where to; the usual places (`box:`, `go:`) are one press. For pictures `Shell.small(file.at)` and `Shell.picture(file.at)` work, for nothing else. An offer lives as long as the app does, the last five are kept. Words shared (a link, a note) come as a small text file.
 When the app isn't linked it comes all the same: say that first.

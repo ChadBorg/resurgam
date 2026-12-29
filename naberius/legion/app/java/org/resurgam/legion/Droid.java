@@ -73,6 +73,9 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     private final Map<Integer, Later> waiting = new HashMap<>();
     private volatile boolean tilts, senses;
     private final Room room;
+    private static final int ASK = 9;
+    private boolean told, asking;                       // told: something was carried, so there is something to be told. asking: Android's question is up
+    private int tries;
     private int running, percent = -1, reads;           // what the notification is about
     private String carried = "", read = "";
     private boolean sensing;
@@ -110,6 +113,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     void back(Main m) {
         if (front != m) return;
         front = null;
+        asking = false;                                 // no answer comes to a window that's gone
         unshow();
         if (m.isFinishing() && cave != null) cave.finishAndRemoveTask();
     }
@@ -575,12 +579,32 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             this.percent = percent;
             notice();
         }
-        if (running > 0 && Build.VERSION.SDK_INT >= 33 && kept("notify").isEmpty() && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) main.post(() -> {
-            Activity h = host();
-            if (h == null || !kept("notify").isEmpty()) return;
-            keep("notify", "asked");                    // once, when there is something to be told
-            h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 9);
+        if (running > 0) main.post(() -> {
+            told = true;
+            question();
         });
+    }
+
+    /** Whether Legion may show notifications. Asked once something was carried, however short that was, and as soon as there is a page to ask on. It counts as asked when somebody has answered, not before. */
+    void question() {
+        if (!told || asking || tries > 2 || Build.VERSION.SDK_INT < 33 || kept("notify").equals("answered") || app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        Activity h = host();
+        if (h == null) return;
+        // the first version wrote down "asked" before anybody had seen the question. Android knows whether somebody said no
+        if (!kept("notify").isEmpty() && h.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            keep("notify", "answered");
+            return;
+        }
+        asking = true;
+        tries++;                                        // Android may take the question away again by itself: not for ever
+        h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK);
+    }
+
+    /** What came of it. Nothing at all in it: the question was taken away before anybody could answer. */
+    void answered(int request, int[] results) {
+        if (request != ASK) return;
+        asking = false;
+        if (results.length > 0) keep("notify", "answered");
     }
 
     @Override public void hold(List<String> refs) {
@@ -623,7 +647,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             } catch (IOException e) {
                 log("share: " + e.getClass().getSimpleName());
             }
-            if (files.length() == 0) main.post(() -> say("Legion can't read what was shared."));
+            if (files.length() == 0) shell.on(() -> {
+                String why = "Legion can't read what was shared.";
+                if (!shell.words(why, true)) main.post(() -> say(why));
+            });
             else shell.on(() -> shell.shared(files));
         });
     }

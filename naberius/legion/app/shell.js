@@ -4,7 +4,7 @@
 (() => {
     for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
-    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Sense"];
+    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Words", "Sense"];
     const mark = Math.random().toString(36).slice(2, 10);
     let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
@@ -73,6 +73,7 @@
             case "screens": say("Screens", screens = m.with); break;
             case "copy": jobs.set(m.with.id, m.with); say("Copy", m.with, m.when); break;
             case "shared": say("Shared", m.with); break;
+            case "words": say("Words", m.with); break;
             case "forgot": for (const id of m.with) jobs.delete(id); say("Forgot", m.with); break;
             case "tell": say("Tell", m.with, m.when); break;
             case "button": say("Button", m.with); break;
