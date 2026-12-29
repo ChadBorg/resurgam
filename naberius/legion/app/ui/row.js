@@ -3,16 +3,29 @@
 // Each hundred has a number of its own and keeps it until the PC has answered: the same number twice is the same copy, so an answer that gets lost on the way doubles nothing.
 const runs = j => j.state === "going" || j.state === "waiting", number = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("")
 const same = (a, b) => a && a.to === b.to && a.some.length === b.some.length && a.some.every((x, i) => x.at === b.some[i].at), asks = o => Shell.copy(o.some.map(x => x.at), o.to, o.id)
-let busy = false, timer = 0, unsure = null, orders = [], owed = [], hunt = 0, looks = 0
-// Stopped has to hold, also when the line breaks at that moment. owed: copies the PC hasn't heard it of. orders: what the PC may have been asked for, only its answer never came; they're stopped when they turn up. For two minutes, every two seconds
-const later = () => { looks = 60; clearTimeout(hunt); hunt = setTimeout(hunts, 2000) }
+let busy = false, timer = 0, unsure = null, orders = [], owed = [], hunt = 0, looks = 0, hunting = false, heard = 0
+// Stopped has to hold, also when the line breaks at that moment. owed: copies the PC hasn't heard it of. orders: what the PC may have been asked for, only its answer never came. It's told as soon as it can be reached, for two minutes, every two seconds
+const later = () => { looks = 60; clearTimeout(hunt); hunt = setTimeout(hunts, 2000) }, live = id => Shell.copies().some(j => j.id === id && runs(j))
 const hunts = async () => {
-  if (Shell.state().online) {
-    const ids = owed; owed = []; await ends(ids); for (const o of [...orders]) if (Shell.copies().some(j => j.id === o.id)) { const r = await asks(o); if (r.status !== 200) continue; orders = orders.filter(x => x !== o); await ends(r.copies.map(c => c.id)) }
-  }
+  if (hunting) return; hunting = true
+  try { if (Shell.state().online) {
+    const ids = owed; owed = []; await ends(ids)
+    for (const o of [...orders]) {
+      let r = await Shell.stop(o.id, true), done = !!r.ids           // stopped, or it will be as soon as it gets there
+      if (!done && r.status && Shell.copies().some(j => j.id === o.id)) { r = await asks(o); done = r.status === 200; if (done) await ends(r.copies.map(c => c.id)) }         // an older PC: when it turns up
+      if (done) orders = orders.filter(x => x !== o)
+    }
+  } } finally { hunting = false }
   clearTimeout(hunt); if (!owed.length && !orders.length || --looks < 1) { owed = []; orders = [] } else hunt = setTimeout(hunts, 2000)
 }
-const ends = async ids => { for (let i = 0; i < ids.length; i++) { if (!Shell.copies().some(j => j.id === ids[i] && runs(j))) continue; if ((await Shell.stop(ids[i])).status === 0) { owed.push(...ids.slice(i)); return later() } } }
+// What was asked for in one go is stopped in one go, by any one of its copies. An older PC only stops the one: then six at once
+const ends = async ids => {
+  for (let left = ids.filter(live), n = 1; left.length;) {
+    const some = left.slice(0, n), got = await Promise.all(some.map(id => Shell.stop(id, true))), gone = new Set(got.flatMap(r => r.ids || [])), lost = some.filter((id, i) => got[i].status === 0)
+    left = left.slice(n).filter(id => !gone.has(id) && live(id)); if (lost.length) { owed.push(...lost, ...left); return later() }
+    n = gone.size > 1 ? 1 : 6
+  }
+}
 export const row = {
   list: [],                                             // {at, to, size}
   order: null,                                          // {id, to, some, off}: what the PC was asked for and hasn't answered yet. off: stopped meanwhile
@@ -20,8 +33,10 @@ export const row = {
   untold: null,                                         // [words, how many]: what didn't begin while nobody was there to hear it
   refused(words, n) { if (row.page) row.page.refused(words, n); else if (!Shell.tell({refused: [words, n]})) row.untold = [words, n] },
   // Nothing of it comes any more, also what is just being asked for. ids: copies that run already and are to stop as well
-  stop(ids = []) { row.list = []; const o = row.order; if (o) { o.off = true; if (!busy) row.leaves(o) } return ends(ids) },
+  stop(ids = []) { row.list = []; const o = row.order; if (o) { o.off = true; if (busy) Shell.stop(o.id, true); else row.leaves(o) } return ends(ids) },
   leaves(o) { row.order = null; orders.push(o); later() },
+  // The line is there again, or something moves
+  heard() { if ((orders.length || owed.length) && !hunting && Shell.state().online && performance.now() - heard > 500) { heard = performance.now(); looks++; hunts() } },
   // first: straight from copy(), which then says itself what didn't work
   async pour(first) {
     if (busy) return; let o = row.order; const there = o && Shell.copies().some(j => j.id === o.id), open = row.page ? row.page.open_().length : Shell.copies().filter(runs).length; if (!there && (!row.list.length || open >= 100)) return

@@ -2289,7 +2289,7 @@ class Desk:
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
-        self.jobs, self.spoken, self.speeds = {}, 0, {}
+        self.jobs, self.spoken, self.speeds, self.early = {}, 0, {}, []
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
             if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
@@ -2374,7 +2374,7 @@ class Desk:
                 if what == "copy" and not id_:
                     return self.copy(who, body)
                 if what == "copy" and act in ("stop", "again"):
-                    return self.stop(id_) if act == "stop" else self.again(id_)
+                    return self.stop(id_, body.get("all") is True) if act == "stop" else self.again(id_)
                 if what == "copy":
                     return self.progress(who, id_, body)
                 if what == "give":
@@ -2605,11 +2605,16 @@ class Desk:
             if sum(j["state"] in self.OPEN for j in self.jobs.values()) + len(what) > 300:
                 raise No(429, "many", "There are 300 copies waiting already. Stop some first.")
             for n, at in enumerate(what):
-                mine = id_ if not n else hashlib.sha256(f"{id_} {n}".encode()).hexdigest()[:16]
+                mine = self.nth(id_, n)
                 if mine not in self.jobs:
-                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", own=own, part=part, **{"as": name[:300]})
+                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", own=own, part=part, **{"as": name[:300]}, **({"state": "stopped", "ended": time.time()} if id_ in self.early else {}))
                 out.append(self.view(self.jobs[mine]))
         return {"copies": out}
+
+    @staticmethod
+    def nth(id_, n):
+        """The number of the nth thing of one order. The first one has the order's own."""
+        return id_ if not n else hashlib.sha256(f"{id_} {n}".encode()).hexdigest()[:16]
 
     def new(self, id_, at, to, who, by, **more):
         name = more["as"] if more.get("own") and more["as"] else split(at)[1][-1]
@@ -2751,13 +2756,20 @@ class Desk:
                     self.unstore(j)
             return self.view(j)
 
-    def stop(self, id_):
+    def stop(self, id_, whole=False):
+        """whole: with everything that was asked for in the same go, also if that order is still on its way here. ids: which ones those are."""
         with self.box.news:
-            if not (j := self.jobs.get(id_)):
+            j = self.jobs.get(id_); mine = {self.nth(id_, n) for n in range(100)} if whole else {id_}
+            row_ = [o for o in self.jobs.values() if o["id"] in mine or whole and j and j["group"] and o["group"] == j["group"]]
+            if not row_ and whole and ID.fullmatch(id_):
+                self.early = self.early[-99:] + [id_]
+                return {"ids": []}
+            if not row_:
                 raise No(404, "nothing", "I don't know that copy any more.")
-            if j["state"] in self.OPEN:
-                self.change(j, state="stopped", ended=time.time(), words="")
-            return self.view(j)
+            for o in row_:
+                if o["state"] in self.OPEN:
+                    self.change(o, state="stopped", ended=time.time(), words="")
+            return {**self.view(j or row_[0]), **({"ids": [o["id"] for o in row_]} if whole else {})}
 
     def again(self, id_):
         with self.box.news:

@@ -682,7 +682,7 @@ final class Shell implements Carrier.Home {
                 break;
             case "call": hands.execute(() -> then.got(call(w))); break;
             case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to"), w.optString("id")))); break;
-            case "stop": hands.execute(() -> then.got(stop(w.optString("id")))); break;
+            case "stop": hands.execute(() -> then.got(stop(w.optString("id"), w.optBoolean("all")))); break;
             case "again": hands.execute(() -> then.got(repeat(w.optString("id")))); break;
             case "forget":
                 List<String> gone = jobs.forget(w.optString("id"));
@@ -889,11 +889,14 @@ final class Shell implements Carrier.Home {
         return r;
     }
 
-    private JSONObject stop(String id) {
+    /** all: with everything that was asked for in the same go, also if that is still on its way to the PC. */
+    private JSONObject stop(String id, boolean all) {
         if (!id.matches("[0-9a-z]{8,40}")) return Text.object("status", 400, "problem", "call", "words", "");
         if (carrier.stop(id)) return Text.object("status", 200);
         long since = turn();
-        JSONObject r = answered(() -> line.ask("POST", "/look/copy/" + id + "/stop", new JSONObject(), 10, new Halt()));
+        JSONObject r = answered(() -> line.ask("POST", "/look/copy/" + id + "/stop", all ? Text.object("all", true) : new JSONObject(), 10, new Halt()));
+        JSONArray ids = Text.list(r, "ids");
+        for (int i = 0; i < ids.length(); i++) carrier.stop(ids.optString(i));       // the news say it, too, but later
         if (r.optInt("status") == 200 && r.has("id")) {
             taken(new JSONArray().put(r), since, false);
             changed();
