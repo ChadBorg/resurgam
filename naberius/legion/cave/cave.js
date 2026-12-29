@@ -50,22 +50,21 @@ const fire = (k, more = {}) => { const l = until(away({burnt: k / LEVELS, many: 
 const ends = l => { for (let i = 0; i < 400 && !again(l); i++) go(l); return l.at }
 const length = (l, a, b) => { until(l, b); return l.cuts[b] - l.cuts[a] }
 const FILMS = {
-  read: () => ({l: reading(), n: READ.n, round: 0, half: true}),
+  read: () => ({l: reading(), n: READ.n, round: 0, lies: true}),
   ...Object.fromEntries([0, 1, 2, 3].map(p => ["shut" + p, () => ({l: go(begun(p), 0), n: length(begun(p), "shut", "call")})])),
   call: () => ({l: until(begun(), "call"), n: length(begun(), "call", "away")}),
   away: () => ({l: until(begun(), "away"), n: AWAY.from + AWAY.n, round: AWAY.from}),
   letter: () => ({l: away({many: FIRE.n / 5}), n: length(away(), "letter", "fire") + FIRE.from, own: true}),
   ...Object.fromEntries(Array.from({length: LEVELS}, (_, k) => ["burn" + k, () => ({l: go(fire(k), FIRE.from), n: FIRE.n, round: 0, own: true})])),
   done: () => { const make = () => { const l = go(fire(LEVELS - 1), FIRE.from + FIRE.n); l.how = () => 1; return l }, a = make(), b = until(make(), "reads"); return {l: a, n: ends(b) - a.at, own: true} },
-  ...Object.fromEntries([0, 1, 2, 3].map(p => ["nod" + p, () => ({l: sleeper(p), n: until(sleeper(p), "asleep").at, half: true})])),
-  wake: () => { const make = () => { const l = until(sleeper(0), "asleep"); l.run((function* () { yield* E.wakes(l); l.cuts.reads = l.at })(), "show"); return l }, a = make(), b = until(make(), "reads"); return {l: a, n: ends(b) - a.at, half: true} },
+  ...Object.fromEntries([0, 1, 2, 3].map(p => ["nod" + p, () => ({l: sleeper(p), n: until(sleeper(p), "asleep").at, lies: true})])),
+  wake: () => { const make = () => { const l = until(sleeper(0), "asleep"); l.run((function* () { yield* E.wakes(l); l.cuts.reads = l.at })(), "show"); return l }, a = make(), b = until(make(), "reads"); return {l: a, n: ends(b) - a.at, lies: true} },
   ...Object.fromEntries(STUBS.map((k, i) => ["broke" + i, () => { const make = () => { const l = go(fire(k), FIRE.from + FIRE.n); l.how = () => null; return l }, a = make(), b = until(make(), "reads"); return {l: a, n: ends(b) - a.at, own: true} }])),
 }
 let film, at
 window.begin = name => { try { film = FILMS[name](); at = 0; console.log(film.n, "moments", name === "read" ? JSON.stringify([READ, AWAY, FIRE]) : ""); return "" } catch (e) { return "ERROR " + e.stack } }
 // The next moment: its pictures, one for each colour of the fire where that matters. free: here another film can take over. quick: without the pictures
 window.next = quick => { try {
-  if (at >= film.n) return null; at++; const l = go(film.l), s = l.state, out = {at: at - 1, long: film.n, free: [0, 1, 2, 3, 4].every(i => (l.s.stone["s" + i] || 0) < .15) && !l.busy.leaf && (film.half !== true || l.s.armR.what === "lie"), page: s.book.n % PAGES, round: film.round ?? -1, pics: []}
-  if (film.half && (at - 1) % 2 && !l.busy.leaf && at < film.n) return {skip: true}          // while he only reads, half of them are enough. A page falls in all of them
+  if (at >= film.n) return null; at++; const l = go(film.l), s = l.state, out = {at: at - 1, long: film.n, free: [0, 1, 2, 3, 4].every(i => (l.s.stone["s" + i] || 0) < .15) && !l.busy.leaf && (!film.lies || l.s.armR.what === "lie"), page: s.book.n % PAGES, round: film.round ?? -1, pics: []}
   if (!quick) for (const f of film.own ? LIGHTS : ["box"]) { s.from = f; draw(st, s); out.pics.push(c.toDataURL("image/png")) } s.from = "box"; return out } catch (e) { return "ERROR " + e.stack } }
 window.ready = !!st
