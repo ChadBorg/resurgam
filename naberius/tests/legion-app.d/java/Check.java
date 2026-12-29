@@ -1186,6 +1186,12 @@ public final class Check {
         return String.valueOf(world.ask("pressed"));
     }
 
+    static boolean inOrder(String all, String... parts) {
+        int at = 0;
+        for (String p : parts) if ((at = all.indexOf(p, at) + 1) == 0) return false;
+        return true;
+    }
+
     static void sights() throws Exception {
         top.clear();
         world.ask("off", "who", "go");
@@ -1212,6 +1218,9 @@ public final class Check {
         JSONObject now = shell.sight.state();
         want("what the page knows", now.optString("see") + " " + now.optInt("w") + "x" + now.optInt("h") + " " + now.optJSONArray("steer") + " " + now.optString("where") + " " + now.optString("quality"), "go 1280x720 [\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"] desktop even");
         want("numbers for whoever wants them", until(() -> top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 50 && m.optJSONObject("with").optInt("ms") >= 0 && m.optJSONObject("with").optInt("want") == 60 && !m.optJSONObject("with").optBoolean("still", true)), 4));
+        jdk.jfr.Recording net = new jdk.jfr.Recording();
+        net.enable("jdk.SocketWrite").withThreshold(java.time.Duration.ZERO).withStackTrace();
+        net.start();
         shell.sight.pad(1 | 1 << 11, 100, -200, 0, 0, 255, 0);
         shell.sight.point(0, 1, 32768, 70000);
         shell.sight.key(30, true);
@@ -1226,6 +1235,28 @@ public final class Check {
                 return false;
             }
         }, 3));
+        want("in the order they were pressed", inOrder(pressed(), "16 000008010064ff3800000000ff00", "17 00018000ffff", "20 001e01", "18 00000005fffd", "18 040000000000", "21 4772c3bcc39f65"));
+        for (int i = 0; i < 300; i++) shell.sight.key(48, i % 2 == 0);
+        shell.sight.click(0, true);
+        shell.sight.loose();
+        want("300 quick ones: none is left out, and everything is let go of", until(() -> {
+            try {
+                return pressed().split("20 003001", -1).length == 151 && pressed().split("20 003000", -1).length == 151 && pressed().contains("18 030000000000");
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        for (String q : new String[] {"sharp", "even"}) shell.sight.set(Text.object("quality", q));
+        until(() -> false, .2);
+        // Hands come on Android's main thread, and Android ends an app that writes to the network there. Here this thread stands for it.
+        File heard = File.createTempFile("net", ".jfr");
+        net.stop();
+        net.dump(heard.toPath());
+        net.close();
+        java.util.Map<Boolean, Long> wrote = jdk.jfr.consumer.RecordingFile.readAllEvents(heard.toPath()).stream()
+                .filter(e -> e.getStackTrace() != null && e.getStackTrace().getFrames().stream().anyMatch(f -> f.getMethod().getType().getName().equals("org.resurgam.legion.Ray")))
+                .collect(java.util.stream.Collectors.partitioningBy(e -> e.getThread().getJavaName().equals(Thread.currentThread().getName()), java.util.stream.Collectors.counting()));
+        want("no hand writes to the network itself: " + wrote.get(true) + " did, " + wrote.get(false) + " went another way", wrote.get(true) == 0 && wrote.get(false) > 300);
         want("a look goes on by itself for longer than the line's patience", !until(() -> !sight().equals("on"), 7));
         g.blind = true;
         until(() -> false, .3);

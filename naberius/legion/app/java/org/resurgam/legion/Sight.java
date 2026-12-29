@@ -1142,20 +1142,12 @@ final class Sight {
         void shown(long time) {
             tally.seen(time);
             Ray r = ray;
-            if (r != null) try {
-                r.say(Ray.SEEN, time);
-            } catch (IOException e) {
-                r.close();
-            }
+            if (r != null) r.later(Ray.SEEN, ByteBuffer.allocate(8).putLong(time).array());
         }
 
         void wish(JSONObject what) {
             Ray r = ray;
-            if (r != null) try {
-                r.say(Ray.WISH, what);
-            } catch (IOException e) {
-                r.close();
-            }
+            if (r != null) r.later(Ray.WISH, Text.bytes(what.toString()));
             else if (engine.equals("moonlight") && on && what.optBoolean("key")) {
                 asked = true;
                 Engine.key();
@@ -1258,11 +1250,7 @@ final class Sight {
 
         private void send(int kind, byte[] data) {
             Ray r = ray;
-            if (r != null) try {
-                r.say(kind, data);
-            } catch (IOException e) {
-                r.close();
-            }
+            if (r != null) r.later(kind, data);
         }
 
         void pad() {

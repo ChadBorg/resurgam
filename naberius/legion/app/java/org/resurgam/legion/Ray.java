@@ -11,6 +11,9 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -38,6 +41,12 @@ final class Ray implements Closeable {
     private final byte[] first = new byte[16 + 65536];
     private byte[] room = new byte[1 << 18];
     private final boolean seen;                         // whether this end is the one that is seen
+    // For later(): its thread begins with the first one. When thousands wait, the line is stuck: then it ends, and the other end lets go of everything
+    private final ThreadPoolExecutor hand = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(4096), r -> {
+        Thread t = new Thread(r, "hand");
+        t.setDaemon(true);
+        return t;
+    }, (r, all) -> close());
 
     private Ray(Socket socket, boolean seen) throws IOException {
         this.socket = socket;
@@ -161,7 +170,21 @@ final class Ray implements Closeable {
 
     // ---------------------------------------------------------------- records
 
-    /** From any thread; one record is never torn apart by another one. */
+    /**
+     * For whatever may come from Android's main thread, as every touch and button does: Android ends an app that writes to the network there. It goes out from a
+     * thread of its own, one after the other, and nothing is left out. If the line is gone, hear() notices.
+     */
+    void later(int kind, byte[] data) {
+        hand.execute(() -> {
+            try {
+                say(kind, data);
+            } catch (IOException e) {
+                close();
+            }
+        });
+    }
+
+    /** From any thread but the main one, see later(). One record is never torn apart by another one. */
     void say(int kind, int flags, long time, byte[] data, int from, int size) throws IOException {
         synchronized (out) {
             ByteBuffer.wrap(first).put((byte) kind).put((byte) flags).putShort((short) 0).putInt(size).putLong(time);
@@ -210,5 +233,6 @@ final class Ray implements Closeable {
 
     @Override public void close() {
         Halt.shut(socket);
+        hand.shutdown();
     }
 }
