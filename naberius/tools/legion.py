@@ -2432,6 +2432,8 @@ def do_send(me, what, words):
     if not os.path.isfile(path):
         print("I can't send a whole folder. Tell me which file." if os.path.isdir(path) else "That file isn't there."); return 1
     known = [h["head"] for h in me.known["heads"]]
+    if known and any(h not in known + ["phone"] for h in to):   # it may have been linked a moment ago
+        known = [h["head"] for h in state_heads(me)]
     if known and (new := [h for h in to if h not in known + ["phone"]]):
         print(f"{cap(row(YOUR[h] for h in new))} {'isn’t' if len(new) == 1 else 'aren’t'} linked with the mother box yet.".replace("’", "'"))
         to = [h for h in to if h not in new]
@@ -2569,7 +2571,7 @@ def do_box(at, what, words):
             code = r["code"][:4] + "-" + r["code"][4:]
             print(f"The code is {code}. It is good for 10 minutes, for one device.")
             print(f"On the Go, say or type: join {code}")
-            print(f"On the Thor: legion join {code} {r['at'][0]}" if r["at"] else "Tailscale is off on this PC. Turn it on, or no device can get here.")
+            print(f"On the Thor, give this line to your Claude there: legion join {code} {r['at'][0]}" if r["at"] else "Tailscale is off on this PC. Turn it on, or no device can get here.")
         else:
             print(me.ask("POST", "/unpair", {"head": words})["words"])
         return 0

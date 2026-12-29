@@ -479,6 +479,15 @@ def files():
     want("the Go hears it", until(lambda: w.news("go", "delivered")) and w.news("go")[0]["words"], "My clip.mp4 is on your Thor now.")
     want("the PC keeps no copy", until(lambda: not [n for n in os.listdir(f"{w.at}/box/files") if not n.endswith(".json")]))
     w.say("thor", "send", clip, "the mother box"); want("to the PC", until(lambda: os.path.exists(f"{w.at}/Documents/Legion/From your Thor/My clip.mp4")))
+    at = f"{w.at}/go/known.json"
+    with open(at, encoding="utf-8") as f:
+        before = json.load(f)
+    with open(at, "w", encoding="utf-8") as f:                  # as it was before the Thor was linked, a few seconds ago
+        json.dump({**before, "heads": [h for h in before["heads"] if h["head"] != "thor"]}, f)
+    w.told["go"].clear(); w.told["thor"].clear()
+    want("a device linked a moment ago", w.say("go", "send", clip, "my Thor"), (0, "Sending My clip.mp4 to your Thor."))
+    want("it arrives", until(lambda: w.news("thor", "file") and w.news("go", "delivered")) != [], True)
+    w.told["go"].clear(); w.told["thor"].clear()
     want("nowhere, a folder, nothing", [w.say("go", "send", f, t)[0] for f, t in ((clip, "my sister"), (top, "my Thor"), (f"{top}/none", "my Thor"), (clip, "my Go"))], [1] * 4)
     # Several files came of an errand: "send them to my Thor" means all of them
     for n, more in (3, []), (8, ["long"]):
