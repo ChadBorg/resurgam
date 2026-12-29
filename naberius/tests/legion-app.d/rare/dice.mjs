@@ -1,0 +1,25 @@
+// The dice of the rare ones: node dice.mjs UI. No browser. Ten thousand pretend openings, and the days of somebody who seldom comes.
+import {pathToFileURL} from "url"
+const {Dice} = await import(pathToFileURL(process.argv[2] + "/rare/dice.js")), DAY = 864e5
+let bad = 0; const want = (what, ok, more) => { if (!ok) bad++; console.log((ok ? "ok    " : "WRONG ") + what + (more === undefined ? "" : ": " + more)) }
+const chance = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const SETS = {a: {names: ["a1", "a2"], one: 60}, b: {names: ["b1", "b2", "b3"], one: 30}}
+// gap: ms between two openings; fails: how often one is taken away before its end
+function life({seed, gap, n, sets = SETS, fails = 0, until}) {
+  let mem = null, t = 1.8e12, i = 0; const rand = chance(seed), got = [], t0 = t
+  for (; i < n; i++) { const d = new Dice({load: () => mem && JSON.parse(mem), save: s => { mem = JSON.stringify(s) }, rand, now: () => t, sets: until ? until(i) : sets}), it = d.opened(); if (it) { d.begins(); const whole = rand() >= fails; got.push({...it, i, t, whole}); if (whole || rand() < .5) d.ends(whole) } t += gap * (.5 + rand()) }
+  return {got, t0}
+}
+const N = 10000, runs = Array.from({length: 12}, (_, s) => life({seed: s + 1, gap: DAY / 4, n: N})), all = runs.flatMap(r => r.got), of = k => all.filter(g => g.set === k), id = g => g.set + g.name
+// as long as there's something new
+{ const many = Array.from({length: 400}, (_, s) => life({seed: 1000 + s, gap: DAY / 4, n: 700})), first = many.map(r => r.got[0].i - 17), mean = l => l.reduce((a, v) => a + v, 0) / l.length; want("the first one comes about after twenty openings, once the first days are over", mean(first) > 12 && mean(first) < 28, mean(first).toFixed(1))
+  const next = many.flatMap(r => r.got.slice(1, 5).map((g, i) => g.i - r.got[i].i)); want("and so do the next, while there are new ones", mean(next) > 15 && mean(next) < 32, mean(next).toFixed(1)); want("the first five are five different ones", many.every(r => new Set(r.got.slice(0, 5).map(id)).size === Math.min(5, r.got.length))) }
+want("none in the first days", runs.every(r => r.got[0].t - r.t0 >= 4 * DAY)); want("never two in a day", runs.every(r => r.got.every((g, i, l) => !i || g.t - l[i - 1].t >= DAY)))
+// once everything was seen
+{ const late = runs.flatMap(r => { const seen = new Set(), l = []; for (const [i, g] of r.got.entries()) { if (seen.size === 5) l.push([g.i - r.got[i - 1].i, (g.t - r.got[i - 1].t) / DAY]); seen.add(id(g)) } return l }), m = late.reduce((a, v) => a + v[0], 0) / late.length; want("once everything was seen they get rarer", m > 38 && m < 75, m.toFixed(1)); want("and at least five days lie between two", late.every(l => l[1] >= 5), Math.min(...late.map(l => l[1])).toFixed(1)); want("a dry spell ends, in openings", Math.max(...late.map(l => l[0])) < 260, Math.max(...late.map(l => l[0]))) }
+for (const k of ["a", "b"]) want(`${k}: none twice before all the others`, runs.every(r => { const l = r.got.filter(g => g.set === k).map(g => g.name), all = SETS[k].names.length; return l.every((n, i) => { const j = l.indexOf(n, i + 1); return j < 0 || new Set(l.slice(i, j)).size === all }) }))
+for (const [words, gap, n] of [["once a day", DAY, 1500], ["every third day", 3 * DAY, 600], ["twenty times a day", DAY / 20, 20000]]) { const r = Array.from({length: 20}, (_, s) => life({seed: 99 + s, gap, n})), d = r.flatMap(x => x.got.map((g, i, l) => (g.t - (i ? l[i - 1].t : x.t0)) / DAY)); want(`who opens it ${words} never waits longer than 36 days`, Math.max(...d) < 36, Math.max(...d).toFixed(1)) }
+{ const r = life({seed: 5, gap: DAY / 4, n: N, fails: .4}); let ok = true; for (const [i, g] of r.got.entries()) if (!g.whole && r.got[i + 1] && r.got[i + 1].name !== g.name) ok = false; want("what was broken off comes again, on another day", ok && r.got.every((g, i, l) => !i || g.t - l[i - 1].t >= DAY)) }
+{ const r = life({seed: 8, gap: DAY / 4, n: 6000, until: i => (i < 2000 ? {a: {names: [], one: 60}, b: {names: ["b1", "b2"], one: 30}} : SETS)}); const k = r.got.findIndex(g => g.i >= 2000 && g.set === "b"), l = r.got.slice(k).filter(g => g.set === "b").slice(0, 1).map(g => g.name); want("a new one comes before those that were seen", l[0] === "b3", l.join()); want("an empty set never comes", r.got.filter(g => g.i < 2000).every(g => g.set === "b")) }
+for (const junk of [null, 7, "x", {}, {pile: 3, due: {set: "z", name: 1}}, {last: 9e15, first: 9e15, opened: 50}, {due: {set: "a", name: "gone"}}]) { let ok = true; try { let mem = junk; const d = new Dice({load: () => mem, save: s => { mem = s }, rand: chance(3), now: () => 1.8e12, sets: SETS}); for (let i = 0; i < 40; i++) d.opened(); ok = d.s.last <= 1.8e12 } catch { ok = false } want("a broken memory does no harm", ok, JSON.stringify(junk)) }
+console.log(bad ? `WRONG: ${bad}` : "The dice: all checks passed."); process.exit(bad ? 1 : 0)

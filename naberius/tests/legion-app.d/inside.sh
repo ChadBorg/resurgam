@@ -1,11 +1,17 @@
 #!/usr/bin/bash
 # Runs in the container without a network: inside.sh check | desk SCRIPT [words] | android | sun
 #   check, desk   the parts of the app that need no Android, beside the real legion.py
+#   rare [step]   both pages with the pretend shell, about half an hour
 #   sun           the PC's screen: the same parts with Moonlight's engine beside a real Sunshine
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
-[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/store.mjs /app/ui; }
+[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui; }
+if [ "$1" = rare ]; then
+    r=0; node /tests/rare/pages.mjs /app/ui || r=1; node /tests/rare/keys.mjs /app/ui || r=1
+    for it in a:02 a:04 b:01 b:03 b:05; do node /tests/rare/events.mjs /app/ui "${it%:*}" "${it#*:}" || r=1; node /tests/rare/breaks.mjs /app/ui "${it#*:}" "${2:-24}" || r=1; done
+    exit "$r"
+fi
 android=(/parts/android-all-13-*.jar)
 if [ "$1" = android ]; then
     # numbers 2 and 1 of the app, really built and signed, with keys that only this test knows. Number 2 also by somebody else, and as another app
