@@ -54,5 +54,8 @@ Object.assign(Main.prototype, {
     fill(over, words && el("div", {class: "slab" + (again ? " dark" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(over), 8000)
   },
   // ---- this screen, seen on another device
-  watched(s) { const p = this.page; if (p?.files && p.at === "thor:/") p.load(true); if (s.state === "none" && s.words) this.say(s.words, true) }
+  watched(s) {
+    const p = this.page; if (p?.files && p.at === "thor:/" && p.items.length) { const f = p.items[this.list.i]; p.load(true).then(() => { if (this.page === p) this.list.go(f?.run ? 0 : Math.max(0, p.items.findIndex(x => x?.at === f?.at))) }) }       // the rows above the folders become more or fewer: the candle stays with its own
+    if (s.state === "none" && s.words) this.say(s.words, true)
+  }
 })
