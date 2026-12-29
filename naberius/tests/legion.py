@@ -266,8 +266,10 @@ def errands():
     w.say("go", "do", "look up the weather and send it to my Thor")
     want("words only, both on", until(lambda: w.news("go", "done")[2:]) and w.news("go", "done")[2]["words"], "Sunny. It's on your Thor.")
 
-    w.say("go", "do", "say hello and send it to my phone"); want("to something that was never linked: he hears it at once, and it comes back here", w.heard("go", "say hello and send it to my phone")["words"], "Done.")
-    want("the sentence", w.say("go", "do", "say hey and send it to my phone")[1], "The mother box is on it. Your phone isn't linked with the mother box yet, so it comes back here.")
+    key = w.box.keys.pop("thor")
+    want("to a Thor that was never linked: he hears it at once", w.say("go", "do", "say hey and send it to my Thor")[1], "The mother box is on it. Your Thor isn't linked with the mother box yet, so it comes back here.")
+    want("and it does", w.heard("go", "say hey and send it to my Thor")["words"], "Done."); w.box.keys["thor"] = key
+    w.say("go", "do", "bring the summer to my phone"); want("to the phone", w.heard("go", "bring the summer to my phone")["words"], "Here it is. It's ready for your phone. Say \"open Legion on my phone\" and scan the code.")
 
     # Where it goes: he decides, and Claude only where he said nothing
     w.say("go", "do", "guess where this belongs"); w.done("guess where this belongs")
@@ -294,7 +296,7 @@ def errands():
     want("status", "It asks: Delete the 3 old videos" in w.say("go", "status")[1])
     want("an answer to another question", w.say("go", "answer", "yes", "--question", "beef")[0], 1)
     want("answered on the Thor", w.say("thor", "answer", "Yes, do it"), (0, "Okay, I told the mother box."))
-    want("the brain hears a plain yes", until(lambda: w.news("go", "done")) and w.news("go", "done")[0]["words"], "They said yes.")
+    want("the brain hears a plain yes", w.heard("go", "clear out the old videos")["words"], "They said yes.")
     want("it's off the list", until(lambda: not json.loads(w.say("go", "news", "--json")[1])["news"]))
     want("answering twice", w.say("go", "answer", "yes")[1], "The mother box isn't asking anything right now.")
     for said, heard in (("yes, do it", "yes"), ("go ahead", "yes"), ("yeah sure please", "yes"), ("nope", "no"), ("no, don't", "no"), ("yes but not the second", None), ("no yes", None), ("maybe", None), ("it", None)):
@@ -334,7 +336,7 @@ def queue():
     want("two at a time, the others hear it", said, ["The mother box is on it."] * 2 + ["The mother box is busy. Yours is next.", "The mother box is busy. 1 other is before yours."])
     want("the step", until(lambda: "Looking around" in w.say("go", "status")[1]))
     want("one is stopped", w.say("go", "stop")[1], "Stopped: slow 3. 3 others are still going.")
-    want("a running one", (w.box.stop(w.errand("slow 0")["id"])["doing"], w.done("slow 0", "stopped"), until(lambda: w.errand("slow 2")["state"]) and until(lambda: w.errand("slow 2")["state"] == "working")), ("Stopping", True, True))
+    want("a running one", (w.box.stop(w.errand("slow 0")["id"])["id"] == w.errand("slow 0")["id"], w.done("slow 0", "stopped"), until(lambda: w.errand("slow 2")["state"]) and until(lambda: w.errand("slow 2")["state"] == "working")), (True, True, True))
     want("all of them", (w.say("go", "stop", "all")[1], w.done("slow 1", "stopped"), w.done("slow 2", "stopped")), ("Stopped all 2.", True, True))
     want("nobody is told what he stopped himself", w.news("go"), [])
     for n in range(3):
@@ -376,7 +378,7 @@ def away():
     # A question is open when the PC goes off: nobody said no, so it's asked again
     w.told["go"].clear(); w.say("go", "do", "bye bye"); until(lambda: w.news("go", "question")); w.off(); w.on(); w.heads["go"].poke()
     want("asked again", until(lambda: len(w.news("go", "question")) == 2)); w.say("go", "answer", "yes")
-    want("and answered", until(lambda: w.news("go", "done")) and w.news("go", "done")[0]["words"], "yes it was.")
+    want("and answered", w.heard("go", "bye bye")["words"], "yes it was.")
     # Asleep in the middle: it takes the call and says nothing. He doesn't wait for that
     w.sleep("go"); deaf = socket.create_server(("127.0.0.1", 0)); set_ = L.read(f"{w.at}/go/settings.json"); L.keep(f"{w.at}/go/settings.json", {**set_, "box": f"127.0.0.1:{deaf.getsockname()[1]}"})
     t = time.monotonic(); said = w.say("go", "do", "later, deaf one")[1]; want("a PC that says nothing", (said[:43], time.monotonic() - t < 5), ("I can't reach the mother box right now. I k", True))
@@ -401,9 +403,9 @@ def killed():
     def start():
         p = subprocess.Popen([sys.executable, "-I", path, "run"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         def up():
-            try:
-                socket.create_connection(("127.0.0.1", port), 1).close(); return True
-            except OSError:
+            try:                                # with its own key, so it isn't somebody else's
+                L.here_on_pc(f"{at}/box").ask("GET", "/heads"); return True
+            except (L.Away, L.No):
                 return p.poll() is not None
         until(up); return p
     for _ in range(5):                          # a free place, and another one if somebody was quicker
@@ -413,9 +415,11 @@ def killed():
         box = start()
         if box.poll() is None:
             break
-    L.keep(f"{at}/box/errands/{'a' * 16}.json", {"id": "a" * 16, "state": "working"})
+    L.keep(f"{at}/box/errands/{'a' * 16}.json", {"id": "a" * 16, "from": "go", "words": "x", "state": "working"})
+    L.keep(f"{at}/box/errands/{'b' * 16}.json", {"id": "b" * 16}); open(f"{at}/box/errands/{'c' * 16}.json", "w").write('{"id": "ccc')
     second = subprocess.run([sys.executable, "-I", path, "run"], env=env, timeout=10)
-    want("a second one ends quietly, and touches nothing", (second.returncode, L.read(f"{at}/box/errands/{'a' * 16}.json")["state"]), (0, "working")); os.unlink(f"{at}/box/errands/{'a' * 16}.json")
+    want("a second one ends quietly, and touches nothing", (second.returncode, L.read(f"{at}/box/errands/{'a' * 16}.json")["state"]), (0, "working"))
+    box.kill(); box.wait(); os.unlink(f"{at}/box/errands/{'a' * 16}.json"); box = start(); want("broken notes on its disk don't stop it", box.poll(), None)
     ask = lambda *a: subprocess.run([sys.executable, "-I", path, *a], env=env, capture_output=True, text=True, timeout=10).stdout
     code = re.search(r"[A-Z]{4}-[A-Z]{4}", ask("pair"))[0]
     L.keep(f"{at}/go/settings.json", {"downloads": f"{at}/down"})
@@ -554,7 +558,7 @@ def vessel():
     w = World("vessel", "go", "thor"); w.wake("go", "thor")
     want("remembered", w.say("go", "remember", "that my sister's birthday is March 3"), (0, "I'll remember that."))
     want("the Thor knows", until(lambda: "March 3" in w.say("thor", "recall", "when is my sister's birthday")[1]))
-    want("as a text for Claude", "- my sister's birthday is March 3" in open(f"{w.at}/thor/vessel.txt").read())
+    want("as a text for Claude", until(lambda: os.path.exists(f"{w.at}/thor/vessel.txt")) and "- my sister's birthday is March 3" in open(f"{w.at}/thor/vessel.txt").read())
     want("a password isn't kept", w.say("go", "remember", "that my password is hunter2")[0], 1); want("nor written anywhere", w.written("hunter2"), [])
     # Both change something while the PC is away
     w.off(); until(lambda: not w.heads["go"].known["online"] and not w.heads["thor"].known["online"], 15)

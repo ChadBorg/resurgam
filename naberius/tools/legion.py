@@ -61,6 +61,7 @@ LATE = 60                               # seconds a signature is good for
 PIECE = 4 << 20                         # a file goes up in pieces of this size
 LETTERS = "ABCDEFGHJKMNPRSTVWXYZ"       # none that look alike
 ALONE = bool(os.environ.get("NABERIUS_LEGION_ALONE"))           # tests: only this computer, no Tailscale
+ONE = threading.RLock()
 ID = re.compile(r"[0-9a-z]{12,40}")
 
 
@@ -143,7 +144,7 @@ def listed(folder, end=".json"):
 @contextlib.contextmanager
 def held(path):
     """One at a time, also between the service and a command."""
-    with open(path, "a") as f:
+    with ONE, open(path, "a") as f:
         if fcntl:
             fcntl.flock(f, fcntl.LOCK_EX)
         yield
@@ -330,6 +331,7 @@ def whom(words, here):
     """Where something should go, from what he said on the device "here": (["thor"], True). False: he didn't say, so it's a guess."""
     said = re.sub(r"[‘’]", "'", unicodedata.normalize("NFKC", words or "")[:4000].lower())
     said = re.sub(r"\s+", " ", re.sub(r"[\"“”*_()\[\]@]", " ", said)).strip()
+    said = {"go": "my go", "box": "my pc", "other": "the other one", "all": "everywhere"}.get(said, said)
     said = _HEARD.sub(r"\1my thor", _BARE.sub(lambda m: m[0][:-2] + "the go", said))
     for token, pattern in DEVICES:
         said = pattern.sub(token, said)
@@ -583,6 +585,9 @@ class Box:
     ASK = 12 * 3600                             # a question waits this long
     WIDER = 180                                 # after this it is shown on every device
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
+    ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
+              "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "errand": None, "own": False, "made": 0}
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -606,14 +611,15 @@ class Box:
             keep(self.path("keys"), self.keys)
         self.vessel = Vessel(at); self.vessel.changed = self.filled
         self.poured = {n["id"]: 1 for n in self.vessel.notes()}
-        self.files = {f["id"]: dict(f, turn=1) for n in listed(os.path.join(at, "files")) if (f := read(os.path.join(at, "files", n))) and f.get("id")}
-        old = [e for n in listed(os.path.join(at, "errands")) if (e := read(os.path.join(at, "errands", n))) and e.get("id")]
-        self.errands = {e["id"]: dict(e, turn=1, loud=1) for e in sorted(old, key=lambda e: e.get("got", 0))}
+        def old(kind, blank):                   # one that isn't right doesn't stop the others
+            all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
+            return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
+        self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
             if e["state"] in ("working", "asking"):
                 e["question"], e["doing"] = None, ""
-                e["cut"] = e.get("cut", 0) + 1
+                e["cut"] += 1
                 if e["cut"] > 1:
                     e.update(state="failed", to=[e["from"]], ended=time.time(), problem="The mother box was switched off in the middle of this twice, so I stopped. Give it to me again if you still want it.")
                 else:
@@ -703,7 +709,7 @@ class Box:
         return head == "box" or bool(self.polls[head]) or time.monotonic() - self.last.get(head, -1e9) < 20
 
     def linked(self, head):
-        return head == "box" or head in self.keys
+        return head in ("box", "phone") or head in self.keys     # the phone's page can be opened later
 
     def heads(self):
         with self.lock:
@@ -842,10 +848,9 @@ class Box:
                 to = [h for h in to if self.linked(h)] or [head]
                 now, age = time.time(), body.get("age")
                 stopped = id_ in self.early     # stopped before it came here
-                e = {"id": id_, "words": words, "from": head, "to": to, "sure": sure, "state": "stopped" if stopped else "waiting", "made": now - (age if isinstance(age, (int, float)) and 0 < age < 1e8 else 0),
-                     "by": "claude" if body.get("by") == "claude" else "owner", "until": None, "cut": 0,
-                     "got": max([now] + [o["got"] + .001 for o in self.errands.values()]), "begun": None, "ended": now if stopped else None, "doing": "", "question": None, "answer": "", "problem": "",
-                     "files": [], "session": str(uuid.uuid4()), "again": False, "seen": [], "folder": "", "strange": strange}
+                e = {**self.ERRAND, "id": id_, "words": words, "from": head, "to": to, "sure": sure, "strange": strange, "by": "claude" if body.get("by") == "claude" else "owner", "seen": [], "files": [],
+                     "made": now - (age if isinstance(age, (int, float)) and 0 < age < 1e8 else 0), "got": max([now] + [o["got"] + .001 for o in self.errands.values()]), "session": str(uuid.uuid4()),
+                     "state": "stopped" if stopped else "waiting", "ended": now if stopped else None}
                 self.save(e, must=True)
                 self.errands[id_] = e; self.change(e)
         self.next()
@@ -1468,6 +1473,7 @@ def told_by_termux(item):
         return False
 
 
+OPENING = 'Say "open Legion on my phone" and scan the code.'
 UNLINKED = "This device isn't linked with the mother box any more. On the PC, ask for a new code."
 
 
@@ -1823,7 +1829,7 @@ class Head:
                 say.append(f"{cap(YOUR[h])} has no room for {few(stuck)}. Make room there, then it comes by itself.")
                 e["noted"] += ["full:" + h, "late:" + h]
                 continue
-            say.append(f"It's on {YOUR[h]}'s page." if h == "phone" else f"It's on its way to {YOUR[h]}." if on.get(h) else f"{cap(YOUR[h])} is off. It gets this when it wakes up.")
+            say.append(("It's on your phone's page." if h in on else f"It's ready for your phone. {OPENING}") if h == "phone" else f"It's on its way to {YOUR[h]}." if on.get(h) else f"{cap(YOUR[h])} is off. It gets this when it wakes up.")
             if h != "phone":
                 e["noted"].append("late:" + h)
         if "box" in e["to"] and any("box" in f["to"] for f in e["files"]):
@@ -2169,19 +2175,14 @@ def who_am_i():
 
 def here_on_pc(at):
     """On the PC the commands ask its own service."""
-    settings, keys = read(os.path.join(at, "settings.json"), {}), read(os.path.join(at, "keys.json"), {})
-    return Head_(at, {"head": "box", "box": f"127.0.0.1:{settings.get('port', PORT)}", "key": keys.get("box", {}).get("key", "")})
-
-
-def Head_(at, settings):
-    head = Head(at)
-    head.settings, head.head, head.key, head.box = settings, settings["head"], settings["key"], settings["box"]
-    return head
+    me = Head(at)
+    me.head, me.box, me.key, me.speed = "box", f"127.0.0.1:{me.settings.get('port', PORT)}", read(me.path("keys"), {}).get("box", {}).get("key", ""), 1e6
+    return me
 
 
 def since(t):
     s = max(0, time.time() - (t or time.time()))
-    return "just now" if s < 60 else f"for {count(int(s // 60), 'minute')}" if s < 3600 else f"for {count(int(s // 3600), 'hour')}"
+    return "" if s < 60 else f", for {count(int(s // 60), 'minute')}" if s < 3600 else f", for {count(int(s // 3600), 'hour')}"
 
 
 def state_of(me, fresh=True):
@@ -2197,6 +2198,12 @@ def state_of(me, fresh=True):
             "kept": [i for _, i in me.small() if i["kind"] == "errand"]}
 
 
+def up(me):
+    """Whether the PC is on, although Legion doesn't answer there."""
+    r = None if ALONE else tailscale("ping", "--c", "1", me.box.partition(":")[0], patience=2)
+    return bool(r) and r.returncode == 0
+
+
 def why_away(me, why):
     """Why the PC can't be reached, as exactly as that can be known."""
     here = YOUR.get(me.head, "this device").replace("your", "this")
@@ -2206,7 +2213,7 @@ def why_away(me, why):
         return f"Tailscale wants you to sign in again on {here}, so I can't reach the mother box." if network().get("BackendState") == "NeedsLogin" else f"Tailscale is off on {here}, so I can't reach the mother box."
     if why == "version":
         return "The mother box and this device have different versions of Legion. Update both."
-    if not ALONE and me.box and (r := tailscale("ping", "--c", "1", me.box.partition(":")[0], patience=2)) and r.returncode == 0:
+    if up(me):
         return "Your PC is on, but Legion isn't running there. Sign in to Windows once."
     return "I can't reach the mother box right now."
 
@@ -2226,8 +2233,9 @@ def do_do(me, words, by="owner"):
         if me.head == "box":
             print("The Legion isn't running on this PC."); return 1
         runs = me.poke()
-        asleep = a.why != "tailscale" and me.alarm()
-        print("The mother box is asleep. I'm waking it up, then it gets to work." if asleep else f"{why_away(me, a.why)} I keep this and hand it over when it's back. Say \"stop the errand\" to take it back.")
+        why = why_away(me, a.why)
+        asleep = a.why != "tailscale" and "Your PC is on" not in why and me.alarm()
+        print("The mother box is asleep. I'm waking it up, then it gets to work." if asleep else f"{why} I keep this and hand it over when it's back. Say \"stop the errand\" to take it back.")
         if not runs:
             begin_service()
         return 0
@@ -2241,6 +2249,8 @@ def do_do(me, words, by="owner"):
         say.append(f"It goes to {row(YOUR[h] for h in e['to'])}." if set(e["to"]) != set(HEADS) else "It goes everywhere.")
         if off := [h for h in e["to"] if h in ("go", "thor") and on.get(h) is False]:
             say.append(f"{cap(row(YOUR[h] for h in off))} {'is' if len(off) == 1 else 'are'} off and {'gets' if len(off) == 1 else 'get'} it on waking up.")
+        if e["to"] == ["phone"] and "phone" not in on:
+            say.append(OPENING)
     print(" ".join(say))
     return 0
 
@@ -2272,7 +2282,7 @@ def do_status(me, fresh=True, as_json=False):
         elif e["state"] == "asking" and e["question"]:
             say.append(f"It asks: {e['question']['what']} That's about {what}.")
         else:
-            say.append(f"Working on {what} {since(e['begun'])}{': ' + e['doing'] if e['doing'] else ''}.")
+            say.append(f"Working on {what}{since(e['begun'])}{': ' + e['doing'] if e['doing'] else ''}.")
     for i in s["kept"]:
         say.append(f"I keep this until the mother box is back: \"{brief(i['words'], 90)}\".")
     if s["online"] and not going and not s["kept"]:
@@ -2369,9 +2379,9 @@ def do_send(me, what, words):
     if not os.path.isfile(path):
         print("I can't send a whole folder. Tell me which file." if os.path.isdir(path) else "That file isn't there."); return 1
     known = [h["head"] for h in me.known["heads"]]
-    if known and (new := [h for h in to if h not in known]):
+    if known and (new := [h for h in to if h not in known + ["phone"]]):
         print(f"{cap(row(YOUR[h] for h in new))} {'isn’t' if len(new) == 1 else 'aren’t'} linked with the mother box yet.".replace("’", "'"))
-        to = [h for h in to if h in known]
+        to = [h for h in to if h not in new]
         if not to:
             return 1
     item = {"kind": "file", "id": secrets.token_hex(8), "path": path, "name": os.path.basename(path), "to": to}
@@ -2386,7 +2396,7 @@ def do_send(me, what, words):
     if me.head != "box" and not me.known["online"]:
         print(f"{why_away(me, me.known['why'])} I send {name} as soon as it's back."); return 0
     off = [h for h in to if h in ("go", "thor") and on.get(h) is False]
-    print(f"Sending {name} to {row(YOUR[h] for h in to)}." + (f" {cap(row(YOUR[h] for h in off))} {'is' if len(off) == 1 else 'are'} off and {'gets' if len(off) == 1 else 'get'} it on waking up." if off else ""))
+    print(f"Sending {name} to {row(YOUR[h] for h in to)}." + (f" {cap(row(YOUR[h] for h in off))} {'is' if len(off) == 1 else 'are'} off and {'gets' if len(off) == 1 else 'get'} it on waking up." if off else "") + (f" {OPENING}" if "phone" in to and "phone" not in on else ""))
     return 0
 
 
@@ -2486,7 +2496,7 @@ def do_leave(me):
     return 0
 
 
-def do_box(at, what, words, folder=None):
+def do_box(at, what, words):
     """What only the PC can do."""
     me = here_on_pc(at)
     try:
@@ -2538,9 +2548,13 @@ def main(args):
         if head == "box":
             try:
                 return Box(at).run()
-            except OSError as problem:          # there is one already
-                if problem.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013):
-                    return 0
+            except Exception as problem:
+                if isinstance(problem, OSError) and problem.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013):
+                    with contextlib.suppress(Away, No):
+                        here_on_pc(at).ask("GET", "/heads", patience=4)
+                        return 0                # there is one already
+                with open(os.path.join(at, "log.txt"), "a", encoding="utf-8") as f:         # nobody sees what it prints
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + traceback.format_exc())
                 raise
         return Head(at).run() if head else 0
     if not head:

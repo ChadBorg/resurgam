@@ -137,3 +137,10 @@ go|phone|find the phone bill from last month and send it to my phone
 go|-|find a computer science book
 go|-|find me the manual of my computer
 go|thor|shoot it over to the Thor
+go|thor|thor
+thor|go|go
+go|box|box
+go|phone|phone
+go|go,thor|both
+go|thor|other
+go|box,go,phone,thor|all
