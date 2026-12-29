@@ -229,8 +229,15 @@ def in_steam():
 def go(told=False):
     if told:                        # Steam passes nothing on to what it starts
         open(LOCK + "-told", "w").close()
-    game = in_steam() if os.environ.get("GAMESCOPE_WAYLAND_DISPLAY") else None
-    if game and subprocess.run([f"{HERE}/nab-play", "--mend"]).returncode:
+    playing = bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"))
+    game = in_steam() if playing else None
+    if playing and not game:        # Game Mode shows nothing that Steam didn't start
+        said = subprocess.run([f"{HERE}/nab-play", "--tile"], capture_output=True, text=True).stdout.strip()
+        if not said.isdigit():
+            tell(said or "I couldn't put the mother box into your Steam library. Ask me on the desktop to look into it.")
+            return 1
+        game = int(said)
+    elif game and subprocess.run([f"{HERE}/nab-play", "--mend"]).returncode:
         tell("The Mother Box entry in your Steam library leads nowhere, and I couldn't put it right. Ask me on the desktop to look into it.")
         return 1
     if game:                        # so Steam gives it the screen and the controller

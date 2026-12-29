@@ -56,6 +56,12 @@ ask(); want("asked again, nothing starts twice", told("said"), "I'm still waking
 ask("leave"); want("changed your mind", (first.wait(5) != 0, ask("status"), told("did")), (True, "asleep", ""))
 open(T + "/run/naberius-box-told", "w").close(); first = start(); time.sleep(1); want("Naberius said it already", (told("said"), ask("status")), ("", "waking")); ask("leave"); first.wait(5); os.remove(T + "/run/naberius-box-told")
 first = start("play", "Some", "Game"); time.sleep(.6); shut.listen(); want("it wakes up", (first.wait(10), told("did")), (0, "run --command=moonlight com.moonlight_stream.Moonlight stream 127.0.0.1 Some Game"))
+# Game Mode only shows what Steam started, so the entry is made when there is none
+os.mkdir(T + "/go"); shutil.copy(path, T + "/go/nab-box")
+for tells, right in (("17179869184", ("", "steam steam://rungameid/17179869184")), ("Steam isn't answering.", ("Steam isn't answering.", ""))):
+    with open(T + "/go/nab-play", "w") as f: f.write(f'#!/bin/bash\n[ "$1" = --tile ] && echo "{tells}"\n')
+    os.chmod(T + "/go/nab-play", 0o755); told("did"); told("said")
+    subprocess.run([T + "/go/nab-box", "go"], env={**env, "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}, timeout=20); time.sleep(.3); want("Game Mode without an entry: " + tells, (told("said"), told("did")), right)
 told("said"); open(T + "/gone", "w").close(); ask(); want("Moonlight is gone, and he says so", "isn't installed" in told("said"), True)
 open(T + "/alone", "w").close(); ask(); want("without Naberius it is a plain message", told("said").startswith("note: Moonlight isn't"), True)
 
