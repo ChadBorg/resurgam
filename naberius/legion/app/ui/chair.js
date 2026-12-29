@@ -43,13 +43,13 @@ export function chair(hung = "") {
   s.group(() => { s.poly([[-46, -26], [46, -26], [46, -19], [-46, -19]], M.wood, {flat: true, lift: -.2}); s.line([[-46, -22], [46, -22]], 1, M.gold, {lift: -.6}) }, M.dark, 0)          // its front edge
   for (const f of [p => p, flip]) {
     s.group(() => {                                      // the front posts end in a claw on a ball
-      s.poly(f([[-58, -49], [-46, -49], [-46.6, -14], [-49, -8], [-55, -8], [-57.4, -14]]), M.wood, W)
-      for (const [y, w] of [[-42, 7.4], [-32, 7], [-18, 6.6]]) s.poly(f([[-52 - w, y - 2.4], [-52 + w, y - 2.4], [-52 + w, y + 2.4], [-52 - w, y + 2.4]]), M.wood, {puff: 2, lift: 1})
-      s.line(f([[-58, -32], [-46, -32]]), 1.2, M.gold); s.line(f([[-52, -28], [-52, -21]]), 1, M.gold, {lift: -.4})
+      s.poly(f([[-58, -40], [-46, -40], [-46.6, -14], [-49, -8], [-55, -8], [-57.4, -14]]), M.wood, W)
+      for (const [y, w] of [[-33, 7], [-18, 6.6]]) s.poly(f([[-52 - w, y - 2.4], [-52 + w, y - 2.4], [-52 + w, y + 2.4], [-52 - w, y + 2.4]]), M.wood, {puff: 2, lift: 1})
+      s.line(f([[-58, -33], [-46, -33]]), 1.2, M.gold); s.line(f([[-52, -29], [-52, -21]]), 1, M.gold, {lift: -.4})
       s.poly(smooth(f([[-57, -5], [-52, -8], [-47, -5], [-47, 1], [-52, 4], [-57, 1]]), 3), M.gold, {puff: 4, lift: -.4})
       for (const x of [-57, -52, -47]) s.line(f([[-52, -11], [x, -7], [x * 1.004, 0]]), [3.4, 2.4, 1.4], M.wood, {lift: 1.2})
     })
-    s.poly(f([[-40, -57], [-49, -57], [-61, -52], [-61, -45], [-44, -45]]), M.wood, {...W, lift: .5})          // the arm rest comes towards us
+    s.poly(f([[-40, -47], [-50, -47], [-64, -42], [-64, -36], [-44, -36]]), M.wood, {...W, lift: .5})          // the arm rest comes towards us
   }
   // no two feet alike: a corner has broken off the one on the right, the other has lost its gold where he puts his foot
   s.poly([[52.6, 4.6], [53.4, 1], [55.4, .4], [56.4, -2], [59, -2.6], [59, 5]], M.wood, {flat: true, lift: -2}); s.line([[53, 1], [55, 0], [56.4, -2.4]], 1, M.gold, {lift: -3}); s.line([[49, -6], [50.4, -3], [49.6, 0]], 1, M.gold, {lift: -3}); s.dot(61, 3, M.gold, -2, 2, 1)

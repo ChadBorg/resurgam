@@ -42,8 +42,8 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
     if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: 1.4}); continue }
     if (read) {                                            // the lid is down to the lower third, and what's left of the red lies on the lower edge
       s.poly([[x + e * 5.6, -33 + y], [x - e * 4.6, -28.4 + y], [x - e * 4.4, -24.6 + y], [x + e * 1.4, -23.6 + y], [x + e * 5.4, -26.6 + y]], M.dark, {flat: true, lift: -1})
-      s.poly([[x + e * 5.4, -32.6 + y], [x - e * 4.4, -28 + y], [x - e * 4.2, -26.8 + y], [x + e * .6, -26.6 + y], [x + e * 5.2, -29 + y]], M.fur, {flat: true, lift: 1.7})
-      s.poly([[x + e * 4.6, -28.6 + y], [x + e * .6, -26.4 + y], [x - e * 3.8, -26.4 + y], [x - e * 3, -24.8 + y], [x + e * 1, -24.6 + y], [x + e * 4, -26.4 + y]], M.eye, {flat: true, lift: 1}); s.line([[x + e * 5.6, -33.4 + y], [x + e * .4, -31 + y], [x - e * 4.8, -28.6 + y]], 1, M.dark, {lift: 0}); continue
+      s.poly([[x + e * 5.4, -32.6 + y], [x - e * 4.4, -28 + y], [x - e * 4.2, -26.8 + y], [x + e * .6, -28 + y], [x + e * 5.2, -30.6 + y]], M.fur, {flat: true, lift: 1.7})
+      s.poly([[x + e * 5, -30.6 + y], [x + e * .8, -28.2 + y], [x - e * 4, -26.6 + y], [x - e * 3, -24.8 + y], [x + e * 1, -24.4 + y], [x + e * 4.6, -27.6 + y]], M.eye, {flat: true, lift: 1}); s.line([[x + e * 5.6, -33.4 + y], [x + e * .4, -31 + y], [x - e * 4.8, -28.6 + y]], 1, M.dark, {lift: 0}); continue
     }
     s.poly(eye.map(([a, b]) => [a + e * .8 * (a > x === e > 0 ? 1 : -1), b + 1.2]), M.dark, {flat: true, lift: -1})
     s.poly(eye, M.eye, {flat: true, lift: 1})
@@ -88,6 +88,10 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 function cuff(s, elbow, wrist, what) {
   sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
   const v = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
+  if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
+    const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
+    s.group(() => { s.poly(O(10.2, 4.8), M.gold, {flat: true, lift: .2, tone: (u, v) => (v > y ? 1 : -.6)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const [a, b] of [[-6, -7.4], [0, -8], [6, -7.4]]) s.dot(x + a - 1, y + b, M.gold, .4, 2, 2); return at
+  }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
     s.poly([at(-8, -7.4), at(1, -7), at(1.4, 7), at(-8, 7.8)], M.coat, {puff: 5, lift: .4})
@@ -151,8 +155,8 @@ function rests(s, [x, y]) {
 function lies(s, [x, y], tap) {
   const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
-    h.finger([[-6, 3], [-10.6, 7], [-11.4, 12], [-9.6, 19]], 5); h.plane([[-6, 0], [6, 0], [8.6, 3], [9.4, 7], [6, 8.6], [-4, 8.6], [-7.6, 6], [-7.6, 2]]); h.plane([[-5, 1], [4, .6], [7, 3], [6, 5], [2, 4], [-3, 5.4], [-5.6, 4]], 2); h.plane([[8.6, 3], [9.4, 7], [6, 8.6], [7, 5]], -1.4)
-    const F = [[[-5, 7], [-5.8, 12], [-5, 16], [-3, 23]], [[.6, 8], [1, 14], [1, 19], [2.4, 26]], [[6, 8], [7.4, 13], [7.2, 17.6], [8, 24.6]], [[10.4, 6], [12, 10], [11.8, 14], [11.4, 20.4]]]
+    h.finger([[-6, 4], [-9.6, 7], [-11, 11], [-10, 17]], 5); h.plane([[-6, -1], [6, -1], [8, 3], [9, 7], [6, 9], [-4, 9], [-7, 6.4], [-7, 2]]); h.plane([[-4.6, .4], [3.6, 0], [6, 3], [5.4, 5], [2, 4.4], [-3, 5.6], [-5.4, 4]], 2); h.plane([[8, 3], [9, 7], [6, 9], [6.6, 5]], -1.4)
+    const F = [[[-4.6, 7], [-5.6, 12], [-5.2, 16], [-3.6, 23]], [[.8, 8], [1, 14], [1.2, 19], [2.4, 26]], [[6.2, 8], [7.4, 13], [7.4, 17.6], [8, 24.6]], [[10, 6], [12.6, 10], [12.6, 14], [12, 20.4]]]
     F.forEach((f, i) => h.finger(f.map(([a, b], k) => [a, b - (i === tap ? k * 1.4 : 0)]), i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v + 1); h.knuckle(p, q) }
   }, {floor: Math.round(y) + 8 + s.oy, open: true})
 }
