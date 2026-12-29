@@ -4,6 +4,7 @@
     legion go                           the same, right at the Go. Also: thor, pc
     legion look go:/Downloads           lists a folder. "legion look go" shows what there is
     legion find holiday                 looks for a name on every device
+    legion find videos from yesterday, over 1 GB, on the thor
     legion open "go:/Downloads/a.pdf"   opens a file of another device here
     legion copy "go:/Downloads/x.zip" . copies a file or a folder. "." is where you are
     legion log ["words"]                what has passed through Legion
@@ -206,7 +207,7 @@ class Wish:
     """What somebody looks for, as one says it: clip from yesterday, over 1 GB, on the Thor.
     Plain rules, no guessing: what was understood is shown, and what stands in "..." is a name and nothing else."""
     WHERE = r"(?:my |the |your )*(legion go|go|thor|mother ?box|pc|computer)"
-    SPAN = r"(hour|day|week|month)s?"
+    SPAN = r"(hour|day|week|month|year)s?"
     MANY = r"(\d{1,4}|an?|one|two|three|four|five|six|seven|ten)"
 
     def __init__(self, said, now=None):
@@ -216,7 +217,7 @@ class Wish:
         for rule, do in (
                 (rf"\b(?:on|from|in)\s+{self.WHERE}(?:\s*(?:,|or|and)+\s*(?:on\s+)?{self.WHERE})?(?=[\s,!?]|\.\s)", self.where),
                 (r"\b(?:(over|above|more than|bigger than|larger than|at least)|under|below|less than|smaller than|up to)\s+(an?|\d+(?:[.,]\d+)?)\s*(k|m|g|t)(?:b|igs?|egs?|igabytes?|egabytes?|erabytes?)(?=[\s,.!?])", self.size),
-                (rf"\b(?:(?:in|from|of|within)\s+)?(?:the\s+)?(?:last|past)\s+{self.MANY}\s+{self.SPAN}\b", self.lately),
+                (rf"\b(?:(?:in|from|of|within)\s+)?(?:the\s+)?(?:last|past)\s+(?:{self.MANY}\s+)?{self.SPAN}\b", self.lately),
                 (rf"\b(?:(from|since|before|after|on)\s+)?(?:about\s+)?{self.MANY}\s+{self.SPAN}\s+ago\b", self.ago),
                 (r"\b(?:(from|since|before|after|on|of|in)\s+)?(?:the\s+)?(today|yesterday|(?:this|last) (?:week|month|year))\b", self.day),
                 (rf"\b(from|since|before|after|on|last)\s+(?:last\s+)?({'|'.join(DAYS)})\b", self.day),
@@ -264,14 +265,16 @@ class Wish:
         self.told.append((1, f"{how} {words}" if how in ("since", "after", "before") else words))
 
     def lately(self, n, unit):
-        n = NUMBER.get(n) or int(n)
-        self.span("", self.now - n * {"hour": 3600, "day": 86400, "week": 604800, "month": 2629800}[unit], None, f"last {count(n, unit)}")
+        if not n and unit not in ("hour", "day"):       # last week is that of the calendar
+            return
+        n = 1 if not n else NUMBER.get(n) or int(n)
+        self.span("", self.now - n * {"hour": 3600, "day": 86400, "week": 604800, "month": 2629800, "year": 31557600}[unit], None, f"last {count(n, unit) if n > 1 else unit}")
 
     def ago(self, how, n, unit):
         n = NUMBER.get(n) or int(n)
         if unit == "hour":
             return self.span(how, self.now - n * 3600 - 1800, self.now - n * 3600 + 1800, f"{count(n, unit)} ago")
-        day_, wide_ = n * {"day": 1, "week": 7, "month": 30}[unit], {"day": 0, "week": 3, "month": 15}[unit]
+        day_, wide_ = n * {"day": 1, "week": 7, "month": 30, "year": 365}[unit], {"day": 0, "week": 3, "month": 15, "year": 90}[unit]
         self.span(how, self.midnight(day_ + wide_), self.midnight(day_ - wide_ - 1), f"{'about ' * bool(wide_)}{count(n, unit)} ago")
 
     def day(self, how, what):
@@ -300,7 +303,7 @@ class Wish:
         t, n = i.get("time"), i.get("size")
         return ((self.since is None or bool(t) and t >= self.since) and (self.until is None or bool(t) and t < self.until)
                 and (self.least is self.most is None or not is_folder(i) and n is not None and (self.least is None or n >= self.least) and (self.most is None or n <= self.most))
-                and (not self.kind or (is_folder(i) if self.kind == "folder" else not is_folder(i) and kind(i["name"]) == self.kind)))
+                and (not self.kind or (is_folder(i) if self.kind == "folder" else not is_folder(i) and self.kind in (kind(i["name"]), {"sound": "music", "archive": "packed", "text": "document"}.get(i.get("kind"), i.get("kind"))))))
 
     def ask(self, look, at):
         """The answers of one device, one after the other, only with what fits."""
