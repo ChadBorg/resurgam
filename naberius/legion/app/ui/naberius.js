@@ -1,7 +1,8 @@
 // Naberius in his real shape, large: three dog heads, a nobleman's coat, a crow's feet, after
 // the engraving of 1863 and src/hound.h. Drawn as shapes, so every block has a side the light can hit.
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
-import {MAT as M, Sheet, grain, soft, cloud, smooth} from "./paint.js"
+import {MAT as M, Sheet, soft} from "./paint.js"
+import {sleeve} from "./body.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -12,7 +13,8 @@ const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let
 
 // The head in the middle. look: -1 to 1, jaw: 0 to 1, tip: degrees
 // lid: 0 open, 1 shut. down: 1 reads what lies in front of him
-export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, big = K} = {}) {
+// read: his eyes are on the page, not on you
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K} = {}) {
   const s = new Sheet(60, 84, 30, 72), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
   const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))]), both = [p => p, flip]          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
@@ -36,12 +38,12 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, big = K} 
   s.poly(d([[-5.4 + L, -23.4], [5.4 + L, -23.4], [4.4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4.4 + L, -18]]), M.nose, {flat: true, lift: -.6}); s.line(d([[-3.4 + L, -22.8], [1.4 + L, -22.8]]), 1, M.nose, {lift: 5}); s.line(d([[L, -16], [L, -9]]), 1, M.nose)
   for (const e of [-1, 1]) { s.line([[e * 6 + L, -8.4 + D], [e * 6 + L, -3.4 + D]], [2, 1], M.bone, {lift: .6}); s.dot(e * 5 + L - .5, -12 + D, M.nose) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
-    const x = e * 12 + L * .6, y = D * .5, open = 1 - lid, eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
+    const x = e * 12 + L * .6, y = D * .5 + 2 * read, open = (1 - lid) * (1 - .62 * read), eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
     if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: 1.4}); continue }
     s.poly(eye.map(([a, b]) => [a + e * .8 * (a > x === e > 0 ? 1 : -1), b + 1.2]), M.dark, {flat: true, lift: -1})
     s.poly(eye, M.eye, {flat: true, lift: 1})
-    s.poly([[x + e * 7, -36.6 + y], [x + e * 6, -33.6 + y], [x - e * 5, -27.6 + y], [x - e * 6, -30 + y], [x + e * 1, -33.6 + y]], M.fur, {flat: true, lift: 1.7})
-    if (lid < .5) s.dot(x + L * .5 - (e < 0 ? 1 : 0), -29.5 + y + D * .3, M.eye, 3.4, 1, 2)
+    s.poly([[x + e * 7, -36.6 + y], [x + e * 6, -33.6 + y], [x - e * 5, -27.6 + y + read], [x - e * 6, -30 + y], [x + e * 1, -33.6 + y - read]], M.fur, {flat: true, lift: 1.7})
+    if (lid < .5 && !read) s.dot(x + L * .5 - (e < 0 ? 1 : 0), -29.5 + y + D * .3, M.eye, 3.4, 1, 2)
   }
   return s.straight()
 }
@@ -77,71 +79,9 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
   return s.straight()
 }
 
-// Coat, waistcoat, lace, legs and feet of the seated body.
-export function body({breath = 0} = {}) {
-  const s = new Sheet(130, 118, 65, 106), B = -breath
-  // the coat's tails hang over the seat on both sides; between the legs one sees its lining
-  s.poly([[-20, -44], [20, -44], [17, -14], [9, -9], [0, -15], [-9, -9], [-17, -14]], M.lining, {puff: 6, bump: cloth(1.5, x => x * .9), lift: -1})
-  for (const d of [-1, 1]) {
-    const f = d < 0 ? p => p : flip, hem = ragged([-47, -7], [-22, -10], 5, 4.6, .4, 5 + d)
-    s.group(() => {
-      s.poly(f([[-14, -62], [-28, -60], [-37, -52], [-42, -38], [-45, -22], ...hem, [-19, -24], [-14, -44]]), M.coat, {puff: 7, bump: (x, y) => 2.4 * Math.sin((x * -d + (y + 60) * .28) * .55 + 1) + .4 * soft(x * .5, y * .5)})
-      s.line(f([[-22, -10], [-19, -24], [-16, -38]]), 1.6, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
-      const low = f(ragged([-46.4, -9.5], [-22.6, -12], 5, 0, .4, 5 + d)); s.line(low, 1, M.gold, {lift: -.5})
-      // the trim is a circuit: it ends in the same small rings as the lines of the seals
-      for (const p of [[[-41, -14], [-41, -24], [-37, -28], [-37, -37]], [[-35, -14], [-35, -20], [-31, -24], [-31, -31]], [[-28, -14], [-28, -18], [-25, -21]]]) { s.line(f(p), 1, M.gold, {lift: -.3}); const q = f([p[p.length - 1]])[0]; for (const [a, b] of [[0, -2], [-1, -1], [1, -1], [0, 0]]) s.dot(Math.round(q[0]) + a - (d > 0 ? 1 : 0), Math.round(q[1]) + b, M.gold, .6) }
-    })
-    // the leg: a thigh that comes towards us, a black shin, the leg and the claws of a crow
-    const x = d * 19
-    s.group(() => {
-      s.poly(f([[-25, -36], [-13, -36], [-13, -27], [-16, -19], [-18, -14], [-21.5, -14], [-24, -20], [-26, -28]]), M.pelt, {puff: 5, bump: fur(1.6, .8, .2)})
-      s.line([[x, -17], [x - d * .4, -10], [x, -5]], [3.6, 3, 3.6], M.claw, {tone: (a, b) => (b % 3 === 0 ? -1 : 0)})
-    })
-    s.group(() => {
-      for (const [a, b, m] of [[-11.5, 1, -7], [-4.5, 4, -3], [4.5, 4, 3], [10.5, 1, 6]]) { s.line([[x, -5], [x + m, -3], [x + a, b - 2]], [3.6, 3.2, 2.2], M.claw, {tone: (p, q) => ((p + q) % 4 === 0 ? -.8 : 0)}); s.line([[x + a, b - 2], [x + a + Math.sign(a) * 2.4, b + 1]], [2.2, 1], M.nose, {lift: 1.8}) }
-      s.poly([[x - 3.4, -8], [x + 3.4, -8], [x + 3.6, -2.4], [x - 3.6, -2.4]], M.claw, {puff: 3})
-    })
-    s.group(() => {
-      s.poly(smooth(f([[-9, -50], [-18, -56], [-28, -52], [-31, -42], [-28, -33], [-20, -30], [-12, -32], [-7, -40]]), 3), M.pelt, {puff: 8, bump: fur(1), lift: .1})
-      s.line(f([[-28.6, -34.4], [-20, -31.6], [-12, -33.4]]), 1.6, M.gold, {lift: -.2}); s.poly(f([[-22, -35], [-18, -35], [-18, -30.6], [-22, -30.6]]), M.gold, {puff: 1.6, lift: .8})
-    })
-  }
-  // waistcoat and lace
-  s.group(() => {
-    s.poly([[-12, -84 + B], [12, -84 + B], [12, -58], [10, -46], [-10, -46], [-12, -58]], M.pelt, {puff: 6, lift: -.2})
-    for (let y = -66; y < -46; y += 6) s.dot(-1, y, M.gold, .8, 2, 2)
-    for (const x of [-7, 6]) s.line([[x, -68], [x * .95, -46]], 1, M.gold, {lift: -1.4})
-    const falls = (x, y) => { const v = ((Math.floor(x) + 41) % 4 + 4) % 4; return (v === 0 ? -1.8 : v === 2 ? 1 : 0) - (y < -78 + B ? 2.4 : y < -75 + B ? 1.4 : .5) }          // his chin throws its shadow on it; for (const [p, l] of [[[[-6, -70 + B], [6, -70 + B], [5, -65 + B], [2.4, -64 + B], [0, -60 + B], [-2.4, -64 + B], [-5, -65 + B]], -.4], [[[-7, -83 + B], [7, -83 + B], [9, -76 + B], [7, -71.6 + B], [4, -70 + B], [1.4, -71.6 + B], [-1.4, -70 + B], [-4, -71.6 + B], [-7, -70.6 + B], [-9, -76 + B]], .3]]) { s.poly(p.map(([x, y]) => [x, y + 1]), M.lace, {flat: true, lift: -3.4}); s.poly(p, M.lace, {flat: true, lift: l, tone: falls}) }
-  }, 0)
-  for (const d of [-1, 1]) {
-    const f = d < 0 ? p => p : flip
-    s.group(() => {
-      s.poly(f([[-8, -84 + B], [-20, -82 + B], [-28, -74 + B], [-29, -62], [-23, -50], [-11, -46], [-12, -60], [-10, -74 + B]]), M.coat, {puff: 8, bump: (x, y) => .6 * soft(x * .5, y * .5)})
-      s.poly(f([[-8, -84 + B], [-14, -83 + B], [-20, -72 + B], [-16.5, -69 + B], [-17, -64], [-12.5, -54], [-11, -66], [-10, -76 + B]]), M.lining, {puff: 3, lift: .6, tilt: [d * .2, -.1]})
-      s.line(f([[-8, -84 + B], [-10, -76 + B], [-11, -66], [-12.5, -54], [-11, -46]]), 1.8, M.gold, {tone: (x, y) => (y % 4 === 0 ? -1.2 : 0)})
-    })
-  }
-  // a short cape over the shoulders, torn at the edge, held by a chain
-  s.group(() => {
-    for (const d of [-1, 1]) {
-      const f = d < 0 ? p => p : flip, e = ragged([-35, -66 + B], [-13, -64 + B], 4, 5, -1, 11 + d)
-      s.poly(f([[-6, -89 + B], [-16, -89 + B], [-28, -84 + B], [-36, -74 + B], ...e, [-13, -74 + B], [-9, -82 + B]]), M.coat, {puff: 7, lift: .3, bump: (x, y) => 1.6 * Math.sin(Math.abs(x) * .75 + y * .22)})
-      s.line(f(ragged([-35, -68 + B], [-13, -66 + B], 4, 0, 0, 1)), 1, M.gold, {lift: -.7})
-    }
-  })
-  s.line([[-13, -76 + B], [-7, -72.6 + B], [0, -71.6 + B], [7, -72.6 + B], [13, -76 + B]], 1.4, M.gold, {tone: x => (x % 2 ? .5 : -.8) - (Math.abs(x) < 9 ? 2.6 : 0)})
-  for (const x of [-14, 13]) s.poly([[x - 2.6, -79 + B], [x + 3, -79 + B], [x + 3, -74 + B], [x - 2.6, -74 + B]], M.gold, {puff: 2, lift: .6})
-  return s
-}
-
-// His hand: black fingers with talons, coming out of lace and a cuff with braid.
-function sleeve(s, from, elbow, wrist, d, what) {
-  s.group(() => {
-    const way = smooth([from, [from[0] * .5 + elbow[0] * .5 + 1, from[1] * .5 + elbow[1] * .5], elbow, wrist], 5, false), n = way.length; s.line(way, way.map((_, i) => 14.4 - 4.8 * i / (n - 1)), M.coat, {})
-    const [ex, ey] = elbow, ux = (from[0] + wrist[0]) / 2 - ex, uy = (from[1] + wrist[1]) / 2 - ey, ul = Math.hypot(ux, uy) || 1, I = [ex + ux / ul * 5, ey + uy / ul * 5], to = (p, k, o) => [I[0] + (p[0] - I[0]) * k + o * ux / ul, I[1] + (p[1] - I[1]) * k + o * uy / ul]
-    for (const p of what === "perch" ? [[I, to(from, .26, -5)], [I, to(wrist, .3, -4)]] : [[I, [ex - ux / ul * 1.6, ey - uy / ul * 1.6]]]) s.line(p, 1, M.coat, {lift: -2})
-    if (what === "perch") for (const o of [-5, 0, 5]) s.line([[wrist[0] - 8 + o, wrist[1] - 3.4], [wrist[0] - 7.4 + o * .7, wrist[1] - .6]], 1, M.coat, {lift: -2})      // his weight on i) }, M.rim, -1.6)(what === "perch") for (const o of [-5, 0, 5]) s.line([[wrist[0] - 8 + o, wrist[1] - 3.4], [wrist[0] - 7.4 + o * .7, wrist[1] - .6]], 1, M.coat, {lift: -2})      // his weight on it
-  })
+// From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
+function cuff(s, elbow, wrist, what) {
+  sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
   const v = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
@@ -195,11 +135,20 @@ function pinches(s, [x, y]) {
 function rests(s, [x, y]) {
   const h = hand(s, Math.round(x), Math.round(y), true)
   solid(s, 0, () => {
-    h.finger([[23, 1], [29, 3], [33, 5], [38, 9]], 5, {across: true})
-    h.plane([[0, -4], [6, -5.4], [15, -5.4], [22, -2], [26.6, 3], [27.6, 9], [22, 11], [12, 11.6], [2, 11.4], [-6.4, 9.6], [-6, 5], [-3, 3], [0, 2.6]]); h.plane([[4, -3], [13, -3.6], [19, -1], [17, 2.4], [8, 2]], 2)
-    const F = [[[-3, 8], [-4.6, 12], [-5, 15], [-4.4, 21]], [[5, 9], [4.8, 13], [5, 17], [5.4, 23]], [[14, 9], [15, 13], [15, 17], [15, 23]], [[22.6, 8], [24.8, 12], [25, 16], [24.4, 22]]]
-    F.forEach((f, i) => h.finger(f, i ? 5 : 4)); for (const [[u, v]] of F) h.knuckle(u, v - 1); for (const p of [[[1, 11.4], [1, 5]], [[9.6, 11.4], [9, 5]], [[18.4, 11], [17, 5]]]) h.seam(p)
+    h.finger([[34, -2], [40, 0], [44, 2], [48, 5]], 5, {across: true})
+    h.plane([[0, -4], [6, -5.4], [16, -6.4], [27, -6], [35, -3], [39.6, 2], [39, 6], [28, 7], [14, 7], [3, 6], [0, 3]]); h.plane([[5, -3.4], [15, -4.4], [26, -4], [32, -1], [27, 1.6], [16, 1.4], [7, .6]], 2)
+    const F = [[[6.4, 3], [5.4, 6], [5.4, 9], [5.8, 15]], [[15.6, 3], [15.4, 7], [15.6, 11], [16, 17]], [[25.6, 3], [26, 7], [26, 11], [25.8, 17]], [[34.6, 3], [36, 6], [36, 10], [35.4, 16]]]
+    F.forEach((f, i) => h.finger(f, i ? 5 : 4)); for (const [[u, v]] of F) h.knuckle(u, v); for (const p of [[[10.6, 6], [11.4, 1]], [[20.6, 6], [21, 1]], [[31, 6], [30, 1]]]) h.seam(p)
   })
+}
+// On the arm of his chair: the back of the hand comes towards us, the fingers hang over its edge. tap: the one that is up just now
+function lies(s, [x, y], tap) {
+  const h = hand(s, Math.round(x), Math.round(y), false)
+  solid(s, 1, () => {
+    h.finger([[-6, 3], [-10.6, 7], [-11.4, 12], [-9.6, 19]], 5); h.plane([[-6, 0], [6, 0], [8.6, 3], [9.4, 7], [6, 8.6], [-4, 8.6], [-7.6, 6], [-7.6, 2]]); h.plane([[-5, 1], [4, .6], [7, 3], [6, 5], [2, 4], [-3, 5.4], [-5.6, 4]], 2); h.plane([[8.6, 3], [9.4, 7], [6, 8.6], [7, 5]], -1.4)
+    const F = [[[-5, 7], [-5.8, 12], [-5, 16], [-3, 23]], [[.6, 8], [1, 14], [1, 19], [2.4, 26]], [[6, 8], [7.4, 13], [7.2, 17.6], [8, 24.6]], [[10.4, 6], [12, 10], [11.8, 14], [11.4, 20.4]]]
+    F.forEach((f, i) => h.finger(f.map(([a, b], k) => [a, b - (i === tap ? k * 1.4 : 0)]), i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v + 1); h.knuckle(p, q) }
+  }, {floor: Math.round(y) + 8 + s.oy, open: true})
 }
 // Under the fire: the same bowl, turned up. k: 0 closed round a letter, 1 open and waiting for it
 function cups(s, [x, y], k) {
@@ -211,11 +160,11 @@ function cups(s, [x, y], k) {
   }, {floor: Math.round(y) - 12 + s.oy})
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
-function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false} = {}) {
+function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false} = {}) {
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
-    if (over || l && r) { if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && [1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) s.put(x, y, M.dark, 0, 0, 0); else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
+    if (over || l && r) { if (open && [1, -1, 2, -2].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && [1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) s.put(x, y, M.dark, 0, 0, 0); else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
 }
@@ -225,8 +174,8 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // One arm, sleeve and hand, for one moment. d: 1 is the arm on the right of the picture, -1 the other one.
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
-export function arm({from = [27, -76], elbow, wrist, what = "hold", tap = -1} = {}) {
-  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = sleeve(s, from, elbow, wrist, 1, what)
+export function arm({elbow, wrist, what = "hold", tap = -1} = {}) {
+  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
@@ -234,10 +183,7 @@ export function arm({from = [27, -76], elbow, wrist, what = "hold", tap = -1} = 
     s.group(() => { s.poly(H([[4, -3], [-3, -4], [-8, -1], [-8.6, 4], [-6, 8.6], [-1, 11], [4, 8], [6, 2]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[2, -1], [-4, -2], [-6.4, 2], [-4, 6], [0, 3]]), M.pelt, {flat: true, lift: 1.6}); fingers(s, [H([[-4, 0], [-9, -3], [-13.6, -4.4], [-18.6, -3.4]])], 3.4) }, M.rim, -1.6)
   }
   if (what === "under" || what === "grasp") { carries(front, what === "grasp", wrist); s.front = front }          // the book in one hand: the whole hand stands before it, see below
-  if (what === "lie") {                                      // on the arm of his chair, the claws hang over its edge. tap: the finger that is up just now
-    const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y]), up = i => (i === tap ? 3 : 0)
-    s.group(() => { fingers(s, [[[-5, 3], [-6, 8], [-6.4, 12], [-5.4, 16.4]], [[-1, 4], [-1.4, 10], [-1.6, 14], [-.8, 19]], [[3, 4], [3.6, 10], [3.8, 14], [4.4, 18]], [[6.4, 2], [8.4, 7], [9, 10], [9.4, 14]]].map((p, i) => H(p.map(([x, y], k) => [x + (k > 1 && up(i) ? .6 : 0), y - up(i) * k * .5]))), 3); s.poly(H([[-6, -3], [4, -4.4], [8, -1], [8, 4], [3, 6], [-5, 5], [-7.4, 1]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[-3, -2], [3, -3], [6, 0], [2, 3], [-3, 2]]), M.pelt, {flat: true, lift: 1.6}) }, M.rim, -1.6)
-  }
+  if (what === "lie") lies(s, wrist, tap)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
   if (what === "pinch") pinches(s, wrist)
   if (what === "rests") rests(s, wrist)

@@ -39,21 +39,30 @@ export function chair(hung = "") {
   }
   // the seat, a carved board with the marks of the 72 on it
   s.group(() => { s.poly([[-46, -44], [46, -44], [46, -24], [-46, -24]], M.wood, W); s.line([[-46, -42], [46, -42]], 1.4, M.gold, {lift: -.4}); s.line([[-46, -26], [46, -26]], 1, M.gold, {lift: -.8}); for (let i = -6; i <= 6; i++) { s.line([[i * 6.4 - 2, -36], [i * 6.4, -32], [i * 6.4 + 2, -36]], 1, M.gold, {lift: -1}); s.dot(i * 6.4, -38, M.gold, -.8) } })
+  s.poly([[-46, -22], [46, -22], [44, -7], [22, -4.6], [-8, -5.4], [-44, -7]], M.dark, {flat: true, lift: -1})          // it's dark under it
+  s.group(() => { s.poly([[-46, -26], [46, -26], [46, -19], [-46, -19]], M.wood, {flat: true, lift: -.2}); s.line([[-46, -22], [46, -22]], 1, M.gold, {lift: -.6}) }, M.dark, 0)          // its front edge
   for (const f of [p => p, flip]) {
     s.group(() => {                                      // the front posts end in a claw on a ball
-      s.poly(f([[-58, -60], [-46, -60], [-46.6, -14], [-49, -8], [-55, -8], [-57.4, -14]]), M.wood, W)
-      for (const [y, w] of [[-52, 7.6], [-36, 7], [-18, 6.6]]) s.poly(f([[-52 - w, y - 2.4], [-52 + w, y - 2.4], [-52 + w, y + 2.4], [-52 - w, y + 2.4]]), M.wood, {puff: 2, lift: 1})
-      s.line(f([[-58, -36], [-46, -36]]), 1.2, M.gold); s.line(f([[-52, -31], [-52, -22]]), 1, M.gold, {lift: -.4}); s.line(f([[-52, -48], [-52, -41]]), 1, M.gold, {lift: -.4})
+      s.poly(f([[-58, -49], [-46, -49], [-46.6, -14], [-49, -8], [-55, -8], [-57.4, -14]]), M.wood, W)
+      for (const [y, w] of [[-42, 7.4], [-32, 7], [-18, 6.6]]) s.poly(f([[-52 - w, y - 2.4], [-52 + w, y - 2.4], [-52 + w, y + 2.4], [-52 - w, y + 2.4]]), M.wood, {puff: 2, lift: 1})
+      s.line(f([[-58, -32], [-46, -32]]), 1.2, M.gold); s.line(f([[-52, -28], [-52, -21]]), 1, M.gold, {lift: -.4})
       s.poly(smooth(f([[-57, -5], [-52, -8], [-47, -5], [-47, 1], [-52, 4], [-57, 1]]), 3), M.gold, {puff: 4, lift: -.4})
       for (const x of [-57, -52, -47]) s.line(f([[-52, -11], [x, -7], [x * 1.004, 0]]), [3.4, 2.4, 1.4], M.wood, {lift: 1.2})
     })
-    s.group(() => {                                      // the arm rest comes towards us and ends in a skull
-      s.poly(f([[-40, -68], [-49, -68], [-61, -63], [-61, -56], [-44, -56]]), M.wood, {...W, lift: .5})
-      if (f === flip) return;                              // only one skull: the other arm is for the bats
-      s.poly(smooth(f([[-60, -64], [-57, -70], [-52, -72], [-47, -70], [-44, -64], [-46, -59], [-47.6, -53], [-52, -51], [-56.4, -53], [-58, -59]]), 3), M.bone, {puff: 5, lift: -1.6, bump: (x, y) => .5 * soft(x * .6, y * .6)})
-      for (const x of [-55.4, -48.6]) s.poly(smooth(f([[x - 2.2, -63], [x, -65], [x + 2.2, -63], [x + 1.6, -60.4], [x - 1.6, -60.4]]), 2), M.dark, {flat: true})
-      s.poly(f([[-52, -60.6], [-50.8, -57.4], [-53.2, -57.4]]), M.dark, {flat: true}); for (const x of [-55, -53, -51, -49]) s.dot(f([[x, 0]])[0][0], -55, M.dark, 0, 1, 2)
-    })
+    s.poly(f([[-40, -57], [-49, -57], [-61, -52], [-61, -45], [-44, -45]]), M.wood, {...W, lift: .5})          // the arm rest comes towards us
   }
+  // no two feet alike: a corner has broken off the one on the right, the other has lost its gold where he puts his foot
+  s.poly([[52.6, 4.6], [53.4, 1], [55.4, .4], [56.4, -2], [59, -2.6], [59, 5]], M.wood, {flat: true, lift: -2}); s.line([[53, 1], [55, 0], [56.4, -2.4]], 1, M.gold, {lift: -3}); s.line([[49, -6], [50.4, -3], [49.6, 0]], 1, M.gold, {lift: -3}); s.dot(61, 3, M.gold, -2, 2, 1)
+  s.poly([[-50, -4], [-47.6, -5], [-46.6, -1], [-49.6, 1]], M.wood, {flat: true, lift: 0}); s.line([[-55, 1.6], [-51, 2.6]], 1, M.gold, {lift: -3})
+  return s
+}
+// A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on
+export function skull() {
+  const s = new Sheet(26, 28, 13, 24), at = p => p.map(([x, y]) => [x + 52, y + 51])
+  s.group(() => {
+    s.poly(smooth(at([[-60, -64], [-57, -70], [-52, -72], [-47, -70], [-44, -64], [-46, -59], [-47.6, -53], [-52, -51], [-56.4, -53], [-58, -59]]), 3), M.bone, {puff: 5, lift: -3.4, bump: (x, y) => .5 * soft(x * .6, y * .6)})
+    for (const x of [-55.4, -48.6]) s.poly(smooth(at([[x - 2.2, -63], [x, -65], [x + 2.2, -63], [x + 1.6, -60.4], [x - 1.6, -60.4]]), 2), M.dark, {flat: true})
+    s.poly(at([[-52, -60.6], [-50.8, -57.4], [-53.2, -57.4]]), M.dark, {flat: true}); for (const x of [-55, -53, -51, -49]) s.dot(x + 52, -4, M.dark, 0, 1, 2)
+  })
   return s
 }
