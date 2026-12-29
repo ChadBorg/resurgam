@@ -17,6 +17,7 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.display.DisplayManager;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -56,6 +57,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences kept;
     private final Store store;
+    final Speaker speaker;
     final Shell shell;
     final Pad pad;
 
@@ -75,6 +77,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         this.app = app;
         kept = app.getSharedPreferences("legion", Context.MODE_PRIVATE);
         store = new Store(app);
+        speaker = new Speaker(app.getSystemService(AudioManager.class), main, this);
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
@@ -392,6 +395,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void feel(String what) {
         Vibrator v = app.getSystemService(Vibrator.class);
         if (v != null && v.hasVibrator()) v.vibrate(Feel.like(what, v));
+    }
+
+    @Override public void hear(Sounds sounds) {
+        speaker.start(sounds);
     }
 
     @Override public void tell(String about, String title, String words) {

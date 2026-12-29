@@ -34,8 +34,11 @@ interface Phone {
 
     void vibrate(int ms);
 
-    /** Something that happens can be felt: tap, thud, stamp, tear, crackle. */
+    /** Something that happens can be felt: tap, thud, stamp, tear, crackle, pulse (one beat of a heart). */
     void feel(String what);
+
+    /** There is something to be heard: it is to be taken from there, piece by piece, until there is nothing more. */
+    void hear(Sounds sounds);
 
     /** For somebody who isn't looking. about: a newer one about the same takes the place of the old one. */
     void tell(String about, String title, String words);

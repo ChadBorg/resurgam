@@ -12,7 +12,7 @@ const until = async (what, seconds = 10) => { for (const end = Date.now() + seco
     const android = fs.readdirSync("/parts").find(f => /^android-all-13-.*\.jar$/.test(f)), page = process.env.PAGE || "/app/ui", out = process.env.OUT || "/work/out";
     fs.mkdirSync(out, {recursive: true});
     execFileSync("keytool", ["-genkeypair", "-keystore", "/work/desk.p12", "-storetype", "PKCS12", "-storepass", "legion", "-alias", "desk", "-keyalg", "EC", "-dname", "CN=legion.local", "-validity", "30"], {stdio: "ignore"});
-    const java = spawn("java", ["-cp", `/work/classes:/parts/${android}`, "org.resurgam.legion.Desk", "/app", page, "/work/fake", "/work/desk.p12", "python3", "-I", "/tests/world.py", "/nab/tools/legion.py", "/work/world"], {stdio: ["pipe", "pipe", "inherit"]});
+    const java = spawn("java", ["-cp", `/work/classes:/parts/${android}`, "org.resurgam.legion.Desk", "/app", page, "/work/fake", "/work/desk.p12", "python3", "-I", "/tests/world.py", "/nab/tools/legion.py", "/work/world"], {stdio: ["pipe", "pipe", "inherit"], env: {...process.env, HEARD: path.join(out, "heard.wav")}});
     const port = await new Promise((r, no) => { java.stdout.once("data", d => r(JSON.parse(d).port)); java.once("exit", () => no(new Error("the desk didn't start"))); });
     const desk = (what, more) => new Promise((r, no) => {
         const q = https.request({host: "127.0.0.1", port, path: "/desk/" + what, method: "POST", headers: {Host: "legion.local"}, rejectUnauthorized: false}, a => { let s = ""; a.on("data", d => s += d); a.on("end", () => { const g = JSON.parse(s); g.wrong ? no(new Error(g.wrong)) : r(what === "world" ? g.got : g); }); });

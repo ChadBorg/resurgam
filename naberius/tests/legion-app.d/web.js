@@ -23,6 +23,27 @@ module.exports = async t => {
     want("and it's heard soon", await until(() => on(cave, () => told.length === 1 && told[0][0].fly === "bat" && told[0][1] < 200)), await on(cave, () => told));
     want("too much isn't sent", !(await on(main, () => Shell.tell("x".repeat(300000)))));
 
+    // sound: one way out for both pages, at the moment it was asked for
+    const first = await on(main, () => Shell.sounds(["knock", "nothing"]));
+    want("sounds are loaded, and what's missing is named", !first.ok && first.missing.join() === "nothing", first);
+    const began = (await desk("began")).clock, when = await on(cave, () => { const at = Shell.clock() + 300; Shell.sound("knock", {at, pan: -1}); return at; });
+    await wait(900);
+    const heard = require("fs").readFileSync(require("path").join(t.out, "heard.wav")).subarray(44), knock = [];
+    for (let i = 0; i + 4 <= heard.length; i += 4) if (Math.abs(heard.readInt16LE(i)) > 60) { knock.push(began + i / 4 / 48, heard.readInt16LE(i + 2)); break; }
+    want(`heard ${(knock[0] - when).toFixed(2)} ms beside the moment, on the left only`, Math.abs(knock[0] - when) < 1 && knock[1] === 0, knock);
+    want("on, and not loud", await on(main, () => Shell.state().set.sound === true && Shell.state().set.volume === 0.5));
+    await on(main, () => Shell.set({sound: false, volume: 0.25}));
+    want("off, on both pages", await until(() => on(cave, () => Shell.state().set.sound === false && Shell.state().set.volume === 0.25)));
+    await on(main, () => Shell.set({sound: true, volume: 0.5}));
+
+    // "Share" in another app
+    for (const p of [main, cave]) await on(p, () => { window.given = []; Shell.onShared = s => given.push(s); });
+    await desk("share", {files: [{name: "a b.jpg", size: 5, ref: "pick/none"}, {name: "x.pdf", size: 7, ref: "pick/none"}]});
+    want("both pages hear what another app gives", await until(async () => await on(main, () => given.length === 1) && await on(cave, () => given.length === 1)));
+    const gift = await on(main, () => given[0]);
+    want("with names, sizes and kinds, and no way to the file", gift.files.map(f => f.name + " " + f.kind).join() === "a b.jpg picture,x.pdf other" && gift.size === 12 && !JSON.stringify(gift).includes("pick/"), gift);
+    want("they don't want to", (await on(cave, () => Shell.refuse(given[0].id))).ok && !(await on(main, () => Shell.give(given[0].id, "box:"))).ok);
+
     // the rules
     want("no markup out of text", await on(main, () => { try { document.body.innerHTML = "<b>x</b>"; return false; } catch (e) { return e instanceof TypeError; } }));
     want("no eval", await on(main, () => new Promise(r => setTimeout(() => { try { r((0, Function)("return 1")() !== 1); } catch (e) { r(true); } }))));

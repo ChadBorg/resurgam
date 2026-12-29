@@ -125,6 +125,8 @@ public final class Desk {
                 });
             } else if (what.equals("link")) got = shell.link((String) world.ask("pair"), "127.0.0.1:" + world.port).toString();
             else if (what.equals("pick")) fake.picks = o.optJSONArray("files") == null ? new JSONArray() : o.optJSONArray("files");
+            else if (what.equals("share")) shell.on(() -> shell.shared(o.optJSONArray("files")));
+            else if (what.equals("began")) got = Text.object("clock", began).toString();
             else if (what.equals("asked")) {
                 got = Text.object("asked", new JSONArray(new java.util.ArrayList<>(fake.asked))).toString();
                 fake.asked.clear();
@@ -134,6 +136,48 @@ public final class Desk {
         x.getResponseHeaders().set("Content-Type", "application/json");
         x.sendResponseHeaders(200, b.length);
         x.getResponseBody().write(b);
+    }
+
+    /** What the Thor would play, in real time, silence as well: a WAV that can be laid under a film of the pages. Its first sample is the moment "began". */
+    static double began;
+
+    static void record(File to) throws IOException {
+        java.io.RandomAccessFile f = new java.io.RandomAccessFile(to, "rw");
+        f.setLength(0);
+        f.write(head(0));
+        began = shell.clock();
+        Thread t = new Thread(() -> {
+            short[] piece = new short[1920];
+            try {
+                for (long n = 0; ; n++) {
+                    double when = began + n * 20;
+                    if (when > shell.clock() - 40) {
+                        Thread.sleep(10);
+                        n--;
+                        continue;
+                    }
+                    shell.sounds.fill(piece, when);
+                    java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(3840).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                    b.asShortBuffer().put(piece);
+                    f.write(b.array());
+                    if (n % 25 == 0) {
+                        long end = f.getFilePointer();
+                        f.seek(0);
+                        f.write(head((int) end - 44));
+                        f.seek(end);
+                    }
+                }
+            } catch (IOException | InterruptedException e) {
+                System.err.println("sound: " + e);
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static byte[] head(int bytes) {
+        return java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).put(Text.bytes("RIFF")).putInt(36 + bytes).put(Text.bytes("WAVEfmt ")).putInt(16).putShort((short) 1).putShort((short) 2)
+                .putInt(Sounds.RATE).putInt(Sounds.RATE * 4).putShort((short) 4).putShort((short) 16).put(Text.bytes("data")).putInt(bytes).array();
     }
 
     /** args: the app's folder, the page's folder, a folder to work in, the keystore, then how world.py is started. Says {"port": n} when it's ready. */
@@ -155,6 +199,7 @@ public final class Desk {
         s.createContext("/", Desk::answer);
         s.setExecutor(Executors.newCachedThreadPool());
         s.start();
+        if (System.getenv("HEARD") != null) record(new File(System.getenv("HEARD")));
         System.out.println("{\"port\":" + s.getAddress().getPort() + "}");
         System.out.flush();
         while (System.in.read() >= 0);                  // until whoever started it goes

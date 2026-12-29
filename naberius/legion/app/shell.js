@@ -5,9 +5,10 @@
     for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
     const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared"];
-    let line = null, shift = 0, best = Infinity, number = 0, version = 0;
+    const mark = Math.random().toString(36).slice(2, 10);
+    let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
-        set: {swapab: false, second: "auto", feel: true}, app: "", webview: "", android: 0, fake: false};
+        set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5}, app: "", webview: "", android: 0, fake: false};
     let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
     const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
     let begun;
@@ -137,6 +138,14 @@
         refuse: id => ask("refuse", {id: String(id)}),
         speak: () => ask("speak"),
         feel: what => tell("feel", {what: String(what)}),
+        sounds: names => ask("sounds", {names: [...names].map(String)}),
+        sound: (name, how) => {
+            const id = mark + ++played;
+            tell("sound", {...how, id, name: String(name)});
+            return id;
+        },
+        tune: (id, how) => tell("tune", {...how, id: String(id)}),
+        hush: (id, fade) => tell("hush", {id: id === undefined ? "" : String(id), fade}),
         vibrate: ms => tell("vibrate", {ms: Math.round(ms)}),
         log: words => tell("log", {words: String(words).slice(0, 500)}),
         leave: () => tell("leave"),

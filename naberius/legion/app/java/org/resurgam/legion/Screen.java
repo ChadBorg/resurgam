@@ -3,6 +3,7 @@ package org.resurgam.legion;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -21,6 +22,7 @@ abstract class Screen extends Activity {
         droid = ((App) getApplication()).droid();
         sheet = new Sheet(this, droid, side());
         setContentView(sheet);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
     }
 
     @Override protected void onStart() {

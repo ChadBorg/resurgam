@@ -653,6 +653,48 @@ public class Robo {
         c.destroy();
     }
 
+    @Test public void sound() throws Exception {
+        byte[] hum = Check.wav(48000, 1, i -> .5 * Math.sin(i / 20.), 48000);
+        Sounds s = new Sounds(path -> new java.io.ByteArrayInputStream(hum));
+        s.load("hum");
+        s.set(true, 1);
+        s.seen(true);
+        java.util.concurrent.atomic.AtomicInteger loud = new java.util.concurrent.atomic.AtomicInteger(), pieces = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<android.media.AudioTrack> track = new java.util.concurrent.atomic.AtomicReference<>();
+        org.robolectric.shadows.ShadowAudioTrack.addAudioDataListener((t, data, format) -> {
+            track.set(t);
+            pieces.incrementAndGet();
+            for (int i = 1; i < data.length; i += 2) loud.accumulateAndGet(Math.abs(data[i]), Math::max);
+        });
+        android.media.AudioManager all = app.getSystemService(android.media.AudioManager.class);
+        Speaker speaker = new Speaker(all, new android.os.Handler(android.os.Looper.getMainLooper()), app.droid());
+        speaker.start(s);
+        want("nothing to hear: no line", track.get() == null);
+        s.play("p", "1", "hum", 0, 1, 0, 1, true, 0);
+        speaker.start(s);
+        want("it's heard", Check.until(() -> loud.get() > 30, 5));
+        want("as a sound of a game: the media volume", Speaker.OURS.getVolumeControlStream(), android.media.AudioManager.STREAM_MUSIC);
+        want("and nobody was asked to be quiet", shadowOf(all).getLastAudioFocusRequest() == null);
+        s.seen(false);
+        want("nobody looks: the line goes", Check.until(() -> track.get().getState() == android.media.AudioTrack.STATE_UNINITIALIZED, 5));
+        int then = pieces.get();
+        Thread.sleep(200);
+        want("nothing runs any more", pieces.get(), then);
+        s.seen(true);
+        loud.set(0);
+        speaker.start(s);
+        want("they are back, and so is the loop", Check.until(() -> loud.get() > 30, 5));
+        s.hush("", 20);
+        Thread.sleep(900);
+        then = pieces.get();
+        Thread.sleep(200);
+        want("hushed: it ends by itself", pieces.get(), then);
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        want("the keys for the volume mean this one", main.get().getVolumeControlStream(), android.media.AudioManager.STREAM_MUSIC);
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
     @Test public void tilt() {
         want("lying as it was built", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_0)), "[1.0, 2.0]");
         want("turned by a quarter", java.util.Arrays.toString(Droid.turned(1, 2, android.view.Surface.ROTATION_90)), "[-2.0, 1.0]");

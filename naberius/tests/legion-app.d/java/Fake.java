@@ -136,6 +136,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("feel " + what);
     }
 
+    @Override public void hear(Sounds sounds) {
+        asked.add("hear");
+    }
+
     @Override public void tell(String about, String title, String words) {
         asked.add("tell " + title + " | " + words);
     }

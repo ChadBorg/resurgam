@@ -19,7 +19,7 @@ if [ "$1" = android ]; then
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Line Turns Pull Slice Pictures Files Phone Stage Buttons Jobs Carrier Shell)
+plain=(Away No Key Text Code Halt Line Turns Pull Slice Pictures Files Sounds Phone Stage Buttons Jobs Carrier Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Desk}.java
 case "$1" in

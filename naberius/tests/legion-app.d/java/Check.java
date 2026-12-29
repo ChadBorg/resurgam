@@ -205,7 +205,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "link looks pieces copies breaks away end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds link looks pieces copies breaks away end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -214,6 +214,7 @@ public final class Check {
                     case "copies": copies(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
+                    case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
                 }
@@ -673,6 +674,135 @@ public final class Check {
         r = top.list("go:/");
         want("the Go is off: " + r + " after " + (System.nanoTime() - begun) / 1000000 + " ms", r.optInt("status") == 503 && System.nanoTime() - begun < 11e9);
         world.ask("on", "who", "go");
+    }
+
+    // ---------------------------------------------------------------- what is to be heard
+
+    static byte[] wav(int rate, int wide, java.util.function.IntToDoubleFunction what, int frames) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(44 + frames * wide * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put(Text.bytes("RIFF")).putInt(36 + frames * wide * 2).put(Text.bytes("WAVEfmt ")).putInt(16).putShort((short) 1).putShort((short) wide).putInt(rate).putInt(rate * wide * 2).putShort((short) (wide * 2)).putShort((short) 16);
+        b.put(Text.bytes("data")).putInt(frames * wide * 2);
+        for (int i = 0; i < frames; i++) for (int s = 0; s < wide; s++) b.putShort((short) Math.round(32767 * what.applyAsDouble(i)));
+        return b.array();
+    }
+
+    static short[] heard(Sounds s, double from, double ms) {
+        short[] all = new short[(int) (ms / 20) * 1920], piece = new short[1920];
+        for (int i = 0; i < all.length / 1920; i++) {
+            s.fill(piece, from + i * 20);
+            System.arraycopy(piece, 0, all, i * 1920, 1920);
+        }
+        return all;
+    }
+
+    static int loudest(short[] a, int from, int to, int side) {
+        int most = 0;
+        for (int i = from * 48; i < to * 48; i++) most = Math.max(most, Math.abs(a[2 * i + side]));
+        return most;
+    }
+
+    static int jump(short[] a) {
+        int most = 0;
+        for (int i = 2; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - a[i - 2]));
+        return most;
+    }
+
+    static void sounds() throws Exception {
+        Map<String, byte[]> files = new ConcurrentHashMap<>();
+        java.util.Random by = new java.util.Random(1);
+        files.put("click", wav(48000, 1, i -> i < 4 ? .9 : 0, 4800));
+        files.put("hum", wav(24000, 1, i -> .5 * Math.sin(i * 2 * Math.PI * 220 / 24000), 24000 * 2 + 137));       // ends in the middle of a wave
+        files.put("both", wav(48000, 2, i -> .5, 48000));
+        files.put("loud", wav(48000, 1, i -> i < 480 ? i / 480. : 1, 48000));
+        files.put("fire", wav(22050, 1, i -> by.nextGaussian() * .1, 22050 * 3));
+        byte[] eight = wav(48000, 1, i -> 0, 100), lies = wav(48000, 1, i -> .1, 100), minus = lies.clone();
+        eight[34] = 8;
+        lies[43] = 0x7f;
+        minus[43] = (byte) 0xff;
+        files.put("eight", eight);
+        files.put("lies", lies);
+        files.put("minus", minus);
+        files.put("none", new byte[0]);
+        files.put("text", Text.bytes("RIFF is what it says, but there's nothing behind it at all, only words"));
+        Sounds s = new Sounds(path -> {
+            byte[] b = files.get(path.replaceAll("^ui/sound/|\\.wav$", ""));
+            if (b == null) throw new IOException("none");
+            return new java.io.ByteArrayInputStream(b);
+        });
+        for (String good : new String[] {"click", "hum", "both", "loud", "fire", "lies"}) want("a sound: " + good, s.load(good));
+        for (String no : new String[] {"eight", "minus", "none", "text", "nowhere", "../click", "", "a/b", "CLICK"}) want("not one: " + no, !s.load(no));
+        s.set(true, 1);
+        want("nobody looks: nothing begins", s.play("p", "0", "click", 0, 1, 0, 1, false, 0) && !s.any());
+        s.seen(true);
+        want("nothing there, nothing to do", !s.any() && !s.fill(new short[1920], 0));
+        want("one that isn't loaded", !s.play("p", "1", "nowhere", 0, 1, 0, 1, false, 0));
+
+        s.play("p", "1", "click", 1050.5, 1, 0, 1, false, 0);
+        short[] a = heard(s, 1000, 200);
+        int at = 0;
+        while (at < a.length / 2 && Math.abs(a[2 * at]) < 100) at++;
+        want("to the sample when it was asked for", Math.abs(at - 50.5 * 48) <= 2);
+        want("then it's over", !s.any());
+        s.play("p", "1", "click", 500, 1, 0, 1, false, 0);
+        want("much too late: not at all", loudest(heard(s, 1000, 100), 0, 100, 0), 0);
+
+        s.play("p", "1", "both", 0, 1, -1, 1, false, 0);
+        a = heard(s, 0, 200);
+        want("left only", loudest(a, 10, 200, 0) > 16000 && loudest(a, 0, 200, 1) == 0);
+        s.hush("", 10);
+        heard(s, 200, 100);
+        want("hushed", !s.any());
+
+        s.play("p", "h", "hum", 0, 1, 0, 1, true, 400);
+        a = heard(s, 0, 9000);
+        want("a loop goes on", s.any() && loudest(a, 8800, 9000, 0) > 9000);
+        want("without a seam", jump(a) < 32767 * .5 * 2 * Math.PI * 220 / 48000 * 1.5);
+        s.tune("h", .1, Double.NaN, Double.NaN, 200);
+        a = heard(s, 9000, 400);
+        want("softer, bit by bit", loudest(a, 300, 400, 0) < loudest(a, 0, 40, 0) / 7 && jump(a) < 700);
+        s.tune("h", 1, Double.NaN, Double.NaN, 5);
+        heard(s, 9400, 100);
+
+        s.aside(true);
+        heard(s, 9500, 300);
+        int low = loudest(heard(s, 9800, 100), 0, 100, 0);
+        s.aside(false);
+        heard(s, 9900, 1000);
+        int high = loudest(heard(s, 10900, 100), 0, 100, 0);
+        want("music plays: only a whisper", Math.abs(low / (double) high - .3) < .03);
+
+        s.play("p", "c", "both", 11050, 1, 0, 1, false, 0);
+        s.seen(false);
+        a = heard(s, 11000, 300);
+        want("nobody looks: silent within 120 ms", loudest(a, 0, 20, 0) > 1000 && loudest(a, 120, 300, 0) == 0 && loudest(a, 120, 300, 1) == 0);
+        want("and nothing to be asked for", !s.any());
+        s.seen(true);
+        want("they are back", s.any());
+        a = heard(s, 60000, 2000);
+        want("the loop comes back gently, the other doesn't", loudest(a, 0, 20, 0) < 800 && loudest(a, 1800, 2000, 0) > 9000 && loudest(a, 0, 2000, 0) < 12500);
+        s.set(false, 1);
+        heard(s, 70000, 300);
+        want("switched off", !s.any());
+        s.set(true, .5);
+        a = heard(s, 71000, 1000);
+        want("half is a quarter for the ear's sake", Math.abs(loudest(a, 900, 1000, 0) / (double) high - .25) < .03);
+        s.gone("q");
+        heard(s, 72000, 400);
+        want("another page's end changes nothing", s.any());
+        s.gone("p");
+        heard(s, 73000, 400);
+        want("the page is gone, its loop as well", !s.any());
+
+        s.set(true, 1);
+        for (int i = 0; i < 40; i++) s.play("p", "" + i, "loud", 0, 1, 0, 1, false, 0);
+        a = heard(s, 0, 600);
+        want("forty at once: full, never broken (" + loudest(a, 100, 500, 0) + ", steps of " + jump(a) + ")", loudest(a, 100, 500, 0) > 30000 && jump(a) < 6000);
+        s.hush("", 50);
+        heard(s, 600, 200);
+        long begun = System.nanoTime();
+        for (int i = 0; i < 6; i++) s.play("p", "f" + i, "fire", 0, .5, i / 3. - 1, 1 + i / 50., true, 0);
+        heard(s, 0, 20000);
+        System.out.printf("      six fires at once for 20 s: %.0f ms of work, %.1f %% of one core%n", (System.nanoTime() - begun) / 1e6, (System.nanoTime() - begun) / 2e8);
     }
 
     static void end() throws Exception {

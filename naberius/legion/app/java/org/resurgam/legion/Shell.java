@@ -46,6 +46,7 @@ final class Shell implements Carrier.Home {
     final Jobs jobs;
     final Carrier carrier;
     final Buttons buttons;
+    final Sounds sounds;
     private final AtomicBoolean beating = new AtomicBoolean();
     private JSONObject facts;
 
@@ -62,6 +63,8 @@ final class Shell implements Carrier.Home {
         this.phone = phone;
         facts = phone.facts();
         files = new Files(line, turns, hands, shelf, pictures);
+        sounds = new Sounds(shelf);
+        sounds.set(!phone.kept("sound").equals("off"), volume());
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
@@ -101,8 +104,14 @@ final class Shell implements Carrier.Home {
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "silent" : this.why;
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(),
+                        "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
+    }
+
+    private double volume() {
+        String v = phone.kept("volume");
+        return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.5;
     }
 
     private synchronized void tellState() {
@@ -136,6 +145,8 @@ final class Shell implements Carrier.Home {
         if (!yes) buttons.none();
         stage.tell();
         if (before == stage.seen()) return;
+        sounds.seen(!before);
+        phone.hear(sounds);
         if (before) left = ms();
         else phone.untell();
         again();
@@ -403,6 +414,7 @@ final class Shell implements Carrier.Home {
             case "clock": then.got(Text.object("clock", clock())); break;
             case "hello":
                 from.ready = true;
+                sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
                 then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock())));
                 stage.tell();
@@ -436,8 +448,27 @@ final class Shell implements Carrier.Home {
                 }
                 break;
             case "feel":
-                if (!phone.kept("feel").equals("off") && w.optString("what").matches("tap|thud|stamp|tear|crackle")) phone.feel(w.optString("what"));
+                if (!phone.kept("feel").equals("off") && w.optString("what").matches("tap|thud|stamp|tear|crackle|pulse")) phone.feel(w.optString("what"));
                 break;
+            case "sounds":
+                hands.execute(() -> {
+                    JSONArray missing = new JSONArray(), names = Text.list(w, "names");
+                    for (int i = 0; i < Math.min(200, names.length()); i++) if (!sounds.load(names.optString(i))) missing.put(names.optString(i));
+                    then.got(Text.object("ok", missing.length() == 0, "missing", missing));
+                });
+                break;
+            case "sound":
+                if (sound(from.page, w)) break;
+                final Object owner = from.page;         // not loaded yet: it comes a moment late, or not at all
+                hands.execute(() -> {
+                    if (sounds.load(w.optString("name"))) on(() -> {
+                        if (from.page == owner) sound(owner, w);
+                    });
+                    else phone.log("sound: there is none like that");
+                });
+                break;
+            case "tune": sounds.tune(w.optString("id"), w.optDouble("volume"), w.optDouble("pan"), w.optDouble("rate"), w.optDouble("over")); break;
+            case "hush": sounds.hush(w.optString("id"), w.optDouble("fade")); break;
             case "vibrate": phone.vibrate(Math.max(1, Math.min(200, w.optInt("ms")))); break;
             case "log": phone.log("page: " + Text.clean(w.optString("words")).replaceAll("\\S*[/:]\\S*", "…")); break;
             case "leave": phone.leave(); break;
@@ -459,6 +490,10 @@ final class Shell implements Carrier.Home {
                     buttons.swapab = w.optBoolean("swapab");
                     phone.keep("swapab", buttons.swapab ? "1" : "");
                 }
+                if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
+                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("volume", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
+                sounds.set(!phone.kept("sound").equals("off"), volume());
+                phone.hear(sounds);
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
                     phone.keep("second", w.optString("second"));
@@ -473,9 +508,17 @@ final class Shell implements Carrier.Home {
 
     /** The page is gone. */
     void gone(Stage.Side side) {
+        sounds.gone(side.page);
         side.ready = false;
         side.page = null;
         stage.tell();
+    }
+
+    private boolean sound(Object owner, JSONObject w) {
+        boolean loop = w.optBoolean("loop");
+        if (!sounds.play(owner, w.optString("id"), w.optString("name"), w.optDouble("at", 0), w.optDouble("volume"), w.optDouble("pan"), w.optDouble("rate"), loop, w.optDouble("fade", loop ? 400 : 2))) return false;
+        phone.hear(sounds);
+        return true;
     }
 
     private interface Asks {

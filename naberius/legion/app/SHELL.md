@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, `why: "unknown"` and `"locked"`.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, sound, `why: "unknown"` and `"locked"`.
 
 ## Beginning
 
@@ -77,7 +77,7 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
      can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true},                           // see "Settings"
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -136,10 +136,24 @@ Android's quick settings have a tile "Wake the PC" if the owner puts it there.
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
-    Shell.feel(what)                // "tap" "thud" (the slam) "stamp" (the wax) "tear" "crackle" (the fire): once each, right when it's to be seen
+    Shell.feel(what)                // "tap" "thud" (the slam) "stamp" (the wax) "tear" "crackle" (the fire): once each, right when it's to be seen. "pulse": one beat of his heart
     Shell.vibrate(ms)               // 1 to 200, for anything else
     Shell.log(words)                // for finding mistakes. Never names of files or what was said
     Shell.leave()                   // closes the app, as Back does at the beginning
+
+## Sound
+The cave's sounds go through the shell, not through `<audio>` or an AudioContext: one way out for both pages, on the shared clock, as loud as the Thor's media volume says, and Android isn't asked to silence anybody. While music or a film plays (also a film on the page), everything here is a whisper (a third).
+
+    Shell.sounds(["fire", "slam", ...])             // loads them. {ok, missing: [names]}. At the beginning, so nothing comes late
+    const id = Shell.sound("slam", {at, volume, pan, rate, loop, fade})      // all of it may be left out
+    Shell.tune(id, {volume, pan, rate, over})       // changes one that runs, evenly over `over` ms (100)
+    Shell.hush(id, fade)                            // ends it (300 ms). Without id: everything on both pages
+
+`at`: when it should be **heard**, by `Shell.clock()`. Ask 150 ms ahead or more and it fits the picture to a few milliseconds; without `at` it comes as soon as it can (about a tenth of a second). More than 400 ms late: not at all. `volume` 0 to 1, `pan` -1 (left) to 1, `rate` 0.25 to 4 (1.05 or 0.95 now and then, and no two steps sound the same), `fade` in ms at the beginning (2, a loop 400).
+A loop lays its last 0.4 seconds over its beginning: any even recording goes on without a seam. At most 24 at once, then the oldest goes.
+**The files:** `ui/sound/name.wav` (a-z 0-9 -), 16 bit PCM, one channel (or two), 8 to 48 kHz. For soft, dark sounds 22050 Hz and one channel are plenty: a minute is 2.6 MB. One file at most 6 MB, all of them 24 MB in memory; for the app's size better stay under 6 MB together.
+**Nobody looks: silent within 120 ms**, by itself. Loops go on when they come back, the rest is over. When he sleeps, `Shell.hush()`. When a page goes, what it began goes as well.
+In the tests (`legion-app.sh desk`) what the Thor would play is written to `heard.wav` beside the pictures, in real time with all the silence; `(await t.desk("began")).clock` is the clock of its first sample.
 
 ## Linking
 
@@ -193,6 +207,7 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
+    Shell.set({sound: true, volume: 0.5})       // one switch, one volume (0 to 1, felt evenly). On and quiet at the beginning
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
 All are in `state().set`.
