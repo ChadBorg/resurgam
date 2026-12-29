@@ -2,6 +2,10 @@
 <resources>
     <string name="name">Legion</string>
     <string name="broken">The picture of this app stopped working a few times in a row. Close it and open it again.</string>
+    <string name="share">Send with Legion</string>
+    <string name="wake">Wake the PC</string>
+    <string name="news">Questions and finished copies</string>
+    <string name="something">Legion has news for you</string>
     <string name="copies">Copying files</string>
     <color name="ground">#0b080c</color>
     <style name="Legion" parent="@android:style/Theme.DeviceDefault.NoActionBar">

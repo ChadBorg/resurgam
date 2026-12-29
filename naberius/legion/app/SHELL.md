@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started, `onShared`, `feel`, `why: "unknown"` and `"locked"`.
 
 ## Beginning
 
@@ -52,7 +52,9 @@ As in LINK's protocol (`notes/LOOK-PROTOCOL.md`, "Places"): `go:/Downloads/a b.t
 
 | why | what it means |
 |---|---|
-| `unlinked` | the app isn't linked (yet, or any more). Show linking |
+| `unlinked` | the app isn't linked (yet, or any more): there is no key. Show linking |
+| `unknown` | the PC says it doesn't know this app any more, but nobody can prove that: something else may answer there. The key stays, the shell goes on trying (20 s). Say `words`, offer "Link again" second, not first |
+| `locked` | Android's store for keys doesn't answer just now. It is tried again, nothing is lost |
 | `tailscale` | Tailscale is off on this device |
 | `silent` | the PC doesn't answer: off, asleep, or Legion isn't running there. Offer `wake()` |
 | `stranger` | something answered that isn't our PC. Nothing of it was taken |
@@ -75,7 +77,7 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
      can: {speak: true, wake: true, notify: true, tilt: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto"},                           // see "Settings"
+     set: {swapab: false, second: "auto", feel: true},                           // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -117,10 +119,25 @@ Both pages see the same list. Everything goes on without the app, with one excep
 A file from another device is copied to `app:` first (it shows up in the copies with `opens: true`) and opened when it's whole; the answer comes when that begins. `where` may also be the `id` of a job to `app:` that is done: then at once. If it's gone from the folder: `ok: false`, "It's no longer there."
 Programs (apk, exe, ...) are never opened, only copied; `words` says so.
 
+## "Share" in other apps
+In the gallery, the browser, a file app: Share, "Send with Legion". The app opens (or comes forward) and both pages get
+
+    Shell.onShared = s => {...}     // {id, files: [{name, size, kind, at}], size, more}      more: so many beyond the first 100 were left out
+    Shell.give(id, to)              // {ok, copies, words}. to: a folder or "box:", "go:". From then on they are copies like all others
+    Shell.refuse(id)                // {ok}. They don't want to
+
+**Nothing goes anywhere before the owner has pressed something for it on the page**: any app could send that. Show what it is and ask where to; the usual places (`box:`, `go:`) are one press. For pictures `Shell.small(file.at)` and `Shell.picture(file.at)` work, for nothing else. An offer lives as long as the app does, the last five are kept. Words shared (a link, a note) come as a small text file.
+When the app isn't linked it comes all the same: say that first.
+
+## When nobody looks
+What the owner has begun here (a copy, an errand) is looked after for up to half an hour when they leave the app, and an ordinary notification says when the mother box asks something, when it's done, or when it didn't work. The page does nothing for that. At rest nothing runs.
+Android's quick settings have a tile "Wake the PC" if the owner puts it there.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
-    Shell.vibrate(ms)               // 1 to 200
+    Shell.feel(what)                // "tap" "thud" (the slam) "stamp" (the wax) "tear" "crackle" (the fire): once each, right when it's to be seen
+    Shell.vibrate(ms)               // 1 to 200, for anything else
     Shell.log(words)                // for finding mistakes. Never names of files or what was said
     Shell.leave()                   // closes the app, as Back does at the beginning
 
@@ -175,9 +192,10 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
 ## Settings the shell keeps
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
+    Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
-Both are in `state().set`.
+All are in `state().set`.
 
 ## What stays when the app is closed
 The link, the swap, the settings above, `localStorage`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

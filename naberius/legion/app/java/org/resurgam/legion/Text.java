@@ -184,6 +184,12 @@ final class Text {
         return out.toString();
     }
 
+    /** A stranger's words for a notification: one line, not too long. */
+    static String line(String s) {
+        String one = s.replaceAll("[\\p{Cntrl}\\p{Cf}\\s]+", " ").trim();
+        return one.length() <= 200 ? one : one.substring(0, one.offsetByCodePoints(0, Math.min(190, one.codePointCount(0, one.length())))) + "…";
+    }
+
     /** Bytes in words. */
     static String size(long n) {
         return n < 1000 ? n + " bytes" : n < 1000000 ? Math.round(n / 1e3) + " KB" : n < 1000000000L ? String.format(Locale.ROOT, n < 10000000 ? "%.1f MB" : "%.0f MB", n / 1e6) : String.format(Locale.ROOT, "%.1f GB", n / 1e9);

@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Answers for the two addresses the page knows: its own files, and the files of the devices. Nothing else exists there. */
@@ -49,6 +50,7 @@ final class Files {
     private final Pictures pictures;
     private final LinkedHashMap<String, Pictures.Made> kept = new LinkedHashMap<>(64, .75f, true);
     private long weight;
+    private final LinkedHashMap<String, JSONArray> shared = new LinkedHashMap<>();
     private static final Pictures.Made NONE = new Pictures.Made(new byte[0], "");
 
     Files(Line line, Turns turns, ExecutorService hands, Shelf shelf, Pictures pictures) {
@@ -59,7 +61,39 @@ final class Files {
         this.pictures = pictures;
     }
 
+    /** What another app wants to give: only small pictures of it can be asked for, by a number that nobody can guess. */
+    void share(String id, JSONArray files) {
+        synchronized (shared) {
+            shared.put(id, files);
+            while (shared.size() > 5) shared.remove(shared.keySet().iterator().next());
+        }
+    }
+
+    private Pictures.Made shared(String where, int most) throws Away, No, IOException {
+        String[] p = where.split("/");
+        JSONObject f;
+        synchronized (shared) {
+            f = shared.get(p[1]) == null ? null : shared.get(p[1]).optJSONObject(Integer.parseInt(p[2]));
+        }
+        if (f == null) throw new No(404, "nothing", "");
+        String type = type(Text.clean(f.optString("name")));
+        if (!type.startsWith("image/") || f.optLong("size") > WHOLE) return NONE;
+        Turns.take(turns.pieces, new Halt());
+        try (InputStream in = shelf.open(f.optString("ref"))) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[1 << 16];
+            for (int n; (n = in.read(b)) > 0; out.write(b, 0, n)) if (out.size() > WHOLE) return NONE;
+            Pictures.Made made = pictures.fit(out.toByteArray(), most, type);
+            return made == null ? NONE : made;
+        } finally {
+            turns.pieces.release();
+        }
+    }
+
     void clear() {
+        synchronized (shared) {
+            shared.clear();
+        }
         synchronized (kept) {
             kept.clear();
             weight = 0;
@@ -118,7 +152,8 @@ final class Files {
 
     private void theirs(Answer a, String url, String range) throws Away, No, IOException {
         String what = url.replaceFirst("[?#].*$", ""), where = Text.query(url, "w"), key = url.substring(what.length());
-        if (!where.matches("(?s)(go|thor|box):/.+")) throw new No(400, "place", "");
+        boolean given = where.matches("share:/[0-9a-f]{16}/\\d{1,2}") && !what.equals("/at") && !what.equals("/text");
+        if (!given && !where.matches("(?s)(go|thor|box):/.+")) throw new No(400, "place", "");
         a.heads.put("Access-Control-Allow-Origin", PAGE);
         a.heads.put("Access-Control-Expose-Headers", "X-More, Content-Range");
         a.heads.put("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'none'");
@@ -128,7 +163,7 @@ final class Files {
         else if (what.equals("/picture") || what.equals("/small")) {
             boolean small = what.equals("/small");
             Pictures.Made made = kept(what + key);
-            if (made == null) keep(what + key, made = small ? small(where, type) : big(where, type));
+            if (made == null) keep(what + key, made = given ? shared(where, small ? 320 : 2560) : small ? small(where, type) : big(where, type));
             if (made == NONE) throw new No(404, "none", "");
             a.type = made.type;
             a.body = new ByteArrayInputStream(made.bytes);

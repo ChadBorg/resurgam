@@ -389,7 +389,7 @@ public final class Check {
         Thread.sleep(300);
         steps("to the app");
         world.ask("bend", "how", Text.object("rate", 0));
-        want("Android was told", fake.asked.stream().anyMatch(s -> s.startsWith("carry 1 big.bin")) && until(() -> fake.asked.contains("carry 0  0"), 3));
+        want("Android was told", fake.asked.stream().anyMatch(s -> s.startsWith("carry 1 big.bin")) && until(() -> fake.asked.contains("carry 0  -1"), 3));
 
         r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:");
         want("a second one gets another name", over(first(r).optString("id"), 20) && landed("big (2).bin").length() == 40000000);
@@ -425,6 +425,24 @@ public final class Check {
         String up = first(r).optString("id");
         want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
         want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
+
+        // shared by another app: shown, and nothing happens before the owner says where to
+        fake.asked.clear();
+        shell.on(() -> shell.shared(new JSONArray().put(Text.object("name", "../../evil\n.jpg", "size", b.length, "ref", "pick/holiday.jpg")).put(Text.object("name", "note.txt", "size", 3, "ref", "pick/note.txt"))));
+        Files.write(new File(fake.top, "pick/note.txt").toPath(), new byte[] {'a', 'b', 'c'});
+        want("shared from another app: both pages see it", until(() -> !top.all("shared").isEmpty() && !low.all("shared").isEmpty(), 3));
+        JSONObject sh = top.all("shared").get(0).optJSONObject("with");
+        want("what it is", sh.optJSONArray("files").optJSONObject(0).optString("name") + " " + sh.optJSONArray("files").optJSONObject(0).optString("kind") + " " + sh.optLong("size"), "evil.jpg picture " + (b.length + 3));
+        want("without the way to it", !sh.toString().contains("pick/"));
+        Thread.sleep(1200);
+        want("nothing goes by itself", shell.jobs.list(0).toString().contains("evil"), false);
+        r = top.ask("give", "id", "0000", "to", "box:");
+        want("only what is there", r.optBoolean("ok"), false);
+        r = top.ask("give", "id", sh.optString("id"), "to", "box:");
+        String g = first(r).optString("id");
+        want("the owner says where to", over(g, 30) && job(g).optString("state").equals("done"));
+        want("once", top.ask("give", "id", sh.optString("id"), "to", "box:").optBoolean("ok"), false);
+        want("Android was asked to keep it readable", fake.asked.contains("hold 2"));
 
         // opened, not copied
         fake.asked.clear();
@@ -529,7 +547,7 @@ public final class Check {
         });
         for (Object l : loads(old.carrier).values()) halt(l);
         Thread.sleep(500);
-        want("the half lies there", fake.halves().size() + " " + fake.halves(), "1 [in/two.bin]");
+        want("the half lies there", fake.halves().stream().filter(x -> x.startsWith("in/")).toList(), "[in/two.bin]");
         world.ask("bend", "how", Text.object("rate", 25_000_000));
         world.ask("count");
         begin();
@@ -557,6 +575,10 @@ public final class Check {
         String full = first(r).optString("id");
         want("no room", over(full, 20) && job(full).optString("words").contains("no room"));
         fake.free = 50L << 30;
+    }
+
+    static boolean stage(int seen) {
+        return (shell.stage.first.seen ? 1 : 0) + (shell.stage.second.seen ? 1 : 0) == seen;
     }
 
     static String state(String id) throws InterruptedException {
@@ -604,6 +626,35 @@ public final class Check {
         want("alone it does everything", until(() -> shell.stage.role(shell.stage.first).equals("only"), 2));
         shell.on(() -> shell.seen(shell.stage.second, true));
 
+        // they leave while something is under way that they began
+        world.ask("bend", "of", "go", "how", Text.object("rate", 30_000_000));
+        world.ask("write", "at", "go:/Downloads/late.bin", "seed", 9, "size", 90_000_000);
+        until(() -> stage(2), 3);
+        top.ask("copy", "from", new JSONArray().put("go:/Downloads/late.bin"), "to", "box:");
+        fake.asked.clear();
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        String errand = Text.number(16);
+        want("an errand", top.call("POST", "/errand", Text.object("id", errand, "words", "ask me something")).optInt("status"), 200);
+        want("they have left, it asks: they hear it", until(() -> fake.asked.contains("tell The mother box asks | Delete the 3 old videos?"), 15));
+        System.out.println("    " + fake.asked);
+        want("Android keeps the app alive for that", fake.asked.contains("carry 1 Looking after what you began -1") && shell.busy());
+        want("the copy ended: they hear it", until(() -> fake.asked.contains("tell late.bin | It's on your PC now."), 30));
+        JSONObject q = new JSONObject();
+        for (JSONObject e : each(top.call("GET", "/errands", null).optJSONArray("errands"))) if (e.optString("id").equals(errand)) q = e.optJSONObject("question");
+        top.call("POST", "/errand/" + errand + "/answer", Text.object("question", q.optString("id"), "words", "yes"));
+        want("it's done: they hear it", until(() -> fake.asked.contains("tell The mother box is done | Answer was yes"), 15));
+        want("then it rests", until(() -> !shell.busy(), 5) && fake.asked.get(fake.asked.size() - 1).equals("carry 0  -1"));
+        Thread.sleep(500);
+        world.ask("count");
+        Thread.sleep(2500);
+        want("no line, no question", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        world.ask("bend", "of", "go", "how", Text.object("rate", 0));
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+        want("they look: what was told goes", until(() -> fake.asked.contains("untell"), 3));
+        until(() -> shell.state().optBoolean("online"), 5);
+
         // the PC goes
         world.ask("bend", "how", Text.object("dead", true));
         long begun = System.nanoTime();
@@ -627,8 +678,9 @@ public final class Check {
     static void end() throws Exception {
         until(() -> shell.state().optBoolean("online"), 12);
         world.ask("do", "who", "box", "args", new JSONArray().put("unpair").put("app"));
-        want("thrown off by the PC", until(() -> !shell.state().optBoolean("linked"), 10) && shell.state().optString("why").equals("unlinked"));
-        want("the old key opens nothing", top.list("go:/").optString("why"), "unlinked");
+        want("thrown off by the PC", until(() -> shell.state().optString("why").equals("unknown"), 10) && !shell.state().optBoolean("online"));
+        want("the old key opens nothing", top.list("go:/").optString("why"), "unknown");
+        want("but it isn't thrown away because of that", shell.state().optBoolean("linked") && fake.key != null);
         String code = (String) world.ask("pair");
         want("linked anew", top.ask("link", "code", code, "at", "127.0.0.1:" + world.port).optBoolean("ok") && until(() -> shell.state().optBoolean("online"), 5));
         JSONObject r = top.ask("unlink");

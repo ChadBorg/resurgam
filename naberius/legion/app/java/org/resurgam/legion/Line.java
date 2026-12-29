@@ -256,7 +256,7 @@ final class Line {
             } catch (Exception e) {                     // the Keystore
                 halt.drops(s);
                 Halt.shut(s);
-                throw new Away("unlinked");
+                throw new Away("locked");
             }
         }
     }
@@ -289,7 +289,7 @@ final class Line {
         try {
             return key != null && Text.same(proof, Text.hex(key.sign(Text.bytes(text))));
         } catch (Exception e) {
-            throw new Away("unlinked");
+            throw new Away("locked");
         }
     }
 
@@ -308,7 +308,7 @@ final class Line {
             return;
         }
         if (ours && (what.optString("problem").equals("clock") || what.optString("problem").equals("repeated"))) throw new Away("clock");
-        if (r.status == 401) throw new Away("unlinked");
+        if (r.status == 401) throw new Away("unknown");         // it can't sign for somebody it doesn't know, so this may be anybody. The key stays
         if (!ours || r.status == 200) throw new Away("stranger");
         throw new No(r.status, what);
     }

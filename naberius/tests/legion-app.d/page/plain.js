@@ -12,6 +12,7 @@ addEventListener("DOMContentLoaded", async () => {
     Shell.onNews = n => log("news " + n.now + (n.all ? " all" : ""));
     Shell.onTell = (what, when) => { log("told " + JSON.stringify(what) + " after " + (Shell.clock() - when).toFixed(1) + " ms"); if (what.open) open(what.open); };
     Shell.onCopy = job => bar(job);
+    Shell.onShared = s => $("show").replaceChildren(make("b", s.files.map(f => f.name + " " + f.size).join(", ")), make("button", "to the PC", async () => log(JSON.stringify(await Shell.give(s.id, "box:")))), make("button", "to the Go", async () => log(JSON.stringify(await Shell.give(s.id, "go:")))), make("button", "no", () => Shell.refuse(s.id)));
     Shell.onForgot = ids => ids.forEach(id => { const e = $("c" + id); if (e) e.remove(); });
     Shell.onButton = button;
     Shell.onStick = s => log("stick " + s.x + " " + s.y);

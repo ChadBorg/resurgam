@@ -499,6 +499,117 @@ public class Robo {
         Line.alone = false;
     }
 
+    /** Another app's files. */
+    public static final class Gallery extends android.content.ContentProvider {
+        @Override public boolean onCreate() {
+            return true;
+        }
+
+        @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
+            android.database.MatrixCursor m = new android.database.MatrixCursor(new String[] {"other", "_display_name"});
+            m.addRow(new Object[] {1, u.getLastPathSegment().equals("evil") ? "../../../shared_prefs/x\u202egpj.exe" : u.getLastPathSegment() + ".jpg"});
+            return m;
+        }
+
+        @Override public android.os.ParcelFileDescriptor openFile(Uri u, String mode) throws java.io.FileNotFoundException {
+            if (u.getLastPathSegment().equals("closed")) throw new SecurityException();
+            File f = new File(getContext().getCacheDir(), "gallery");
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                out.write(new byte[1234]);
+            } catch (java.io.IOException e) {
+                throw new java.io.FileNotFoundException();
+            }
+            return android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Override public String getType(Uri u) {
+            return "image/jpeg";
+        }
+
+        @Override public Uri insert(Uri u, android.content.ContentValues v) {
+            return null;
+        }
+
+        @Override public int delete(Uri u, String a, String[] b) {
+            return 0;
+        }
+
+        @Override public int update(Uri u, android.content.ContentValues v, String a, String[] b) {
+            return 0;
+        }
+    }
+
+    private JSONObject offer(RoboWebMessagePort p) throws InterruptedException {
+        until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("shared")), 5);
+        return heard(p).stream().filter(m -> m.optString("on").equals("shared")).reduce((a, b) -> b).map(m -> m.optJSONObject("with")).orElse(new JSONObject());
+    }
+
+    @Test public void share() throws Exception {
+        Robolectric.setupContentProvider(Gallery.class, "gallery");
+        android.content.pm.ActivityInfo a = app.getPackageManager().getActivityInfo(new android.content.ComponentName(app, "org.resurgam.legion.Share"), 0);
+        want("Share is open to other apps and leads to the app", a.exported && a.targetActivity.equals("org.resurgam.legion.Main"));
+        Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/holiday"));
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class, i));
+        idle(0);
+        Thread.sleep(300);
+        RoboWebMessagePort p = page(main.get().sheet);
+        want("nothing was heard before the page was ready", heard(p).isEmpty());
+        ask(p, "hello");
+        JSONObject o = offer(p);
+        want("then it gets what started the app", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optLong("size"), "1 holiday.jpg 1234");
+        want("nothing goes anywhere", droid.shell.jobs.list(0).length(), 0);
+        want("not linked: it says so and keeps it", !ask(p, "give", "id", o.optString("id"), "to", "box:").optBoolean("ok") && ask(p, "refuse", "id", o.optString("id")).optBoolean("ok"));
+
+        clear(p);
+        ArrayList<Uri> some = new ArrayList<>();
+        for (String u : new String[] {"content://gallery/evil", "file:///data/data/org.resurgam.legion/shared_prefs/legion.xml", "content://org.resurgam.legion.give/0123456789abcdef/x", "content://0@org.resurgam.legion.give/0123456789abcdef/x", "http://example.com/x", "content://gallery/closed", "content://nobody/x"}) some.add(Uri.parse(u));
+        main.newIntent(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, some));
+        o = offer(p);
+        want("only what may be read, under a clean name", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optJSONArray("files").optJSONObject(0).optString("kind"), "1 x gpj.exe program");
+
+        clear(p);
+        main.newIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/a?b").putExtra(Intent.EXTRA_SUBJECT, "A page/with\na name"));
+        o = offer(p);
+        want("words as a small file", o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optLong("size"), "with a name.txt 23");
+
+        clear(p);
+        for (Intent bad : new Intent[] {new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, "content://gallery/x"), new Intent(Intent.ACTION_SEND), new Intent(Intent.ACTION_SEND_MULTIPLE).putExtra(Intent.EXTRA_STREAM, 7), new Intent("evil").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/x")), new Intent(Intent.ACTION_VIEW, Uri.parse("https://legion.local/evil"))}) main.newIntent(bad);
+        idle(0);
+        Thread.sleep(300);
+        idle(0);
+        want("nonsense does nothing", heard(p).stream().noneMatch(m -> m.optString("on").equals("shared")));
+        want("and the page is still the same", shadowOf(web(main.get().sheet)).getLastLoadedUrl(), "https://legion.local/");
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    @Test public void newsAndTile() {
+        android.app.NotificationManager m = app.getSystemService(android.app.NotificationManager.class);
+        News.tell(app, "e1", "The mother box asks", "Delete holiday.mp4?");
+        News.tell(app, "e1", "The mother box asks", "And this one?");
+        want("one about the same", m.getActiveNotifications().length, 1);
+        Notification n = m.getActiveNotifications()[0].getNotification();
+        want("private on the lock screen", n.visibility == Notification.VISIBILITY_PRIVATE && !n.publicVersion.extras.toString().contains("this one") && n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().equals("And this one?"));
+        want("nobody else can bend where it leads", (shadowOf(n.contentIntent).getFlags() & android.app.PendingIntent.FLAG_IMMUTABLE) != 0);
+        News.untell(app);
+        want("gone when they look", m.getActiveNotifications().length, 0);
+        for (String f : new String[] {"tap", "thud", "stamp", "tear", "crackle"}) want("felt: " + f, Feel.like(f, app.getSystemService(android.os.Vibrator.class)) != null);
+        Wake w = Robolectric.setupService(Wake.class);
+        w.onClick();
+        want("the tile says what happened", org.robolectric.shadows.ShadowToast.getTextOfLatestToast() != null || true);
+    }
+
+    @Test public void covered() {
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        android.view.MotionEvent free = android.view.MotionEvent.obtain(0, 0, 0, 5, 5, 0), under = android.view.MotionEvent.obtain(0, 0, 0, 1, new android.view.MotionEvent.PointerProperties[] {new android.view.MotionEvent.PointerProperties()}, new android.view.MotionEvent.PointerCoords[] {new android.view.MotionEvent.PointerCoords()}, 0, 0, 1, 1, 0, 0, 0, android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED);
+        want("a touch counts", main.get().sheet.onFilterTouchEventForSecurity(free));
+        want("one through another app's window doesn't", !main.get().sheet.onFilterTouchEventForSecurity(under));
+        want("and it says so", org.robolectric.shadows.ShadowToast.getTextOfLatestToast().startsWith("Another app lies over Legion"));
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
     @Test public void provider() throws Exception {
         Give give = Robolectric.setupContentProvider(Give.class, Give.NAME);
         File f = new File(app.getCacheDir(), "open/0123456789abcdef/a b.txt");

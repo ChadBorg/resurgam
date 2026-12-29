@@ -46,6 +46,16 @@
             </intent-filter>
         </activity>
 
+        <!-- "Share" in other apps. It only shows what they give; the owner says on the page whether it goes anywhere -->
+        <activity-alias android:name=".Share" android:targetActivity=".Main" android:exported="true" android:label="@string/share">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- The page on the second screen -->
         <activity
             android:name=".Cave"
@@ -57,6 +67,13 @@
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <service android:name=".Carry" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <!-- A tile in the quick settings. Only Android itself may bind it -->
+        <service android:name=".Wake" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:label="@string/wake" android:icon="@drawable/small">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Hands one file to the one app the owner picked, and only to read it -->
         <provider android:name=".Give" android:authorities="org.resurgam.legion.give" android:exported="false" android:grantUriPermissions="true" />

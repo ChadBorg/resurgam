@@ -389,6 +389,19 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
+    @Override public void feel(String what) {
+        Vibrator v = app.getSystemService(Vibrator.class);
+        if (v != null && v.hasVibrator()) v.vibrate(Feel.like(what, v));
+    }
+
+    @Override public void tell(String about, String title, String words) {
+        News.tell(app, about, title, words);
+    }
+
+    @Override public void untell() {
+        News.untell(app);
+    }
+
     @Override public void log(String words) {
         Log.i("Legion", words);
     }
@@ -438,22 +451,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         if (data != null && data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) all.add(data.getClipData().getItemAt(i).getUri());
         else if (data != null && data.getData() != null) all.add(data.getData());
         shell.hands.execute(() -> {
-            JSONArray files = new JSONArray();
-            for (Uri u : all) {
-                if (u == null || !ContentResolver.SCHEME_CONTENT.equals(u.getScheme())) continue;
-                String name = "";
-                long size = -1;
-                try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
-                    if (c != null && c.moveToFirst()) {
-                        name = c.isNull(0) ? "" : c.getString(0);
-                        size = c.isNull(1) ? -1 : c.getLong(1);
-                    }
-                } catch (RuntimeException e) {
-                    log("picker: " + e.getClass().getSimpleName());
-                }
-                if (size < 0) size = store.have(u.toString());
-                files.put(Text.object("name", name.isEmpty() ? "file" : name, "size", size, "ref", u.toString()));
-            }
+            JSONArray files = facts(all);
             then.got(Text.object("files", files, "words", ""));
         });
     }
@@ -468,6 +466,94 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             keep("notify", "asked");                    // once, when there is something to be told
             h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 9);
         });
+    }
+
+    @Override public void hold(List<String> refs) {
+        ClipData all = null;
+        for (String r : refs) {
+            if (!r.startsWith("content:")) continue;
+            if (all == null) all = ClipData.newRawUri("", Uri.parse(r));
+            else all.addItem(new ClipData.Item(Uri.parse(r)));
+        }
+        if (all != null) Carry.hold(app, all);
+    }
+
+    /** "Share" in another app. Only addresses of contents are taken from it, and words as a text file; what happens with them, the owner says on the page. */
+    void shared(Intent from) {
+        final List<Uri> all = new ArrayList<>();
+        String title = "", words = "";
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(from.getAction())) {
+                List<?> some = from.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (some != null) for (Object o : some) if (o instanceof Uri) all.add((Uri) o);
+            } else if (Intent.ACTION_SEND.equals(from.getAction())) {
+                Object one = from.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (one instanceof Uri) all.add((Uri) one);
+                CharSequence w = from.getCharSequenceExtra(Intent.EXTRA_TEXT), t = from.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+                if (all.isEmpty() && w != null) words = w.toString();
+                if (t != null) title = t.toString();
+            } else return;
+        } catch (RuntimeException e) {                  // whatever somebody packed in there
+            log("share: " + e.getClass().getSimpleName());
+        }
+        final String text = words.substring(0, Math.min(words.length(), 1 << 20)), name = Text.clean(Text.line(title.isEmpty() ? "Text" : title)) + ".txt";
+        shell.hands.execute(() -> {
+            JSONArray files = facts(all);
+            if (files.length() == 0 && !text.isEmpty()) try {
+                String ref = store.begin(name, true);
+                try (OutputStream out = store.append(ref)) {
+                    out.write(Text.bytes(text));
+                }
+                files.put(Text.object("name", name, "size", store.have(ref), "ref", ref));
+            } catch (IOException e) {
+                log("share: " + e.getClass().getSimpleName());
+            }
+            if (files.length() == 0) main.post(() -> say("Legion can't read what was shared."));
+            else shell.on(() -> shell.shared(files));
+        });
+    }
+
+    /** For what the page can't say itself. */
+    void say(String words) {
+        android.widget.Toast.makeText(app, words, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    /** Names and sizes. A stream that doesn't know how long it is gets written down first. */
+    private JSONArray facts(List<Uri> all) {
+        JSONArray files = new JSONArray();
+        for (Uri u : all) {
+            if (files.length() >= 1000 || u == null || !ContentResolver.SCHEME_CONTENT.equals(u.getScheme()) || String.valueOf(u.getAuthority()).endsWith(Give.NAME)) continue;
+            String name = "", ref = u.toString();
+            long size = -1;
+            try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME), s = c.getColumnIndex(OpenableColumns.SIZE);
+                    name = n < 0 || c.isNull(n) ? "" : c.getString(n);
+                    size = s < 0 || c.isNull(s) ? -1 : c.getLong(s);
+                }
+            } catch (RuntimeException e) {
+                log("facts: " + e.getClass().getSimpleName());
+            }
+            long real = store.have(ref);                // what stands in a list may be old
+            if (real >= 0) size = real;
+            name = Text.clean(name.isEmpty() ? "file" : name);
+            if (size < 0) try {
+                ref = store.begin(name, true);
+                try (InputStream in = store.open(u.toString()); OutputStream out = store.append(ref)) {
+                    byte[] b = new byte[1 << 16];
+                    size = 0;
+                    for (int n; (n = in.read(b)) > 0; size += n) {
+                        if (size > 2L << 30 || (size & 0xffffff) < n && store.free(true) < 500 << 20) throw new IOException("size");
+                        out.write(b, 0, n);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                store.drop(ref);
+                continue;
+            }
+            files.put(Text.object("name", name, "size", size, "ref", ref));
+        }
+        return files;
     }
 
     @Override public long free(boolean hidden) {

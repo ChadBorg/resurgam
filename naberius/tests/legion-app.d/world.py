@@ -4,7 +4,7 @@ import contextlib, hashlib, json, os, random, re, shutil, signal, socket, subpro
 
 CODE, TOP = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 CLOCK = "import runpy, sys, time\nreal, off = time.time, float(sys.argv[1])\ntime.time = lambda: real() + off\ntime.time_ns = lambda: int((real() + off) * 1e9)\nsys.argv = sys.argv[2:]\nsys.path.insert(0, sys.argv[0].rpartition('/')[0])\nrunpy.run_path(sys.argv[0], run_name='__main__')"
-BRAIN = "def may_send(path, folder): return ''\ndef check_claude(): return ''\nclass Errand:\n    def __init__(self, job, folder, hooks): self.job = job\n    def run(self): return {'ok': True, 'words': 'Did it.', 'files': [], 'to': [], 'session': self.job.get('session', ''), 'problem': ''}\n    def stop(self): pass\n"
+BRAIN = "def may_send(path, folder): return ''\ndef check_claude(): return ''\nclass Errand:\n    def __init__(self, job, folder, hooks): self.job, self.hooks = job, hooks\n    def run(self): return {'ok': True, 'words': 'Answer was ' + self.hooks.ask('Delete the 3 old videos?', 'a.mp4') if 'ask me' in self.job['words'] else 'Did it.', 'files': [], 'to': [], 'session': self.job.get('session', ''), 'problem': ''}\n    def stop(self): pass\n"
 
 
 def port():

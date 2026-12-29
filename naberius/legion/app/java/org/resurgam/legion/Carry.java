@@ -18,7 +18,9 @@ public final class Carry extends Service {
     private static final int NUMBER = 1;
     private static boolean on, begun;                   // on: asked for. begun: Android knows by now that it can be seen
     private static volatile String words = "";
+    private static boolean work;                        // files are really coming through here: only then the device stays awake
     private static volatile int percent = -1;
+    private static Carry here;
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
@@ -26,18 +28,33 @@ public final class Carry extends Service {
     static synchronized void show(Context c, int running, String what, int far) {
         words = what;
         percent = far;
+        work = far >= 0;
         if (running == 0) {                             // stopped before it began, Android would end the whole app: then it stops itself
             if (on && begun) c.stopService(new Intent(c, Carry.class));
             return;
         }
         try {
-            if (on) c.getSystemService(NotificationManager.class).notify(NUMBER, notice(c));
-            else {
+            if (on) {
+                c.getSystemService(NotificationManager.class).notify(NUMBER, notice(c));
+                if (here != null) here.locks();
+            } else {
                 on = true;
                 c.startForegroundService(new Intent(c, Carry.class));
             }
         } catch (RuntimeException e) {                  // not seen any more: it goes on as long as Android lets the app live, and later from there
             on = false;
+        }
+    }
+
+    /** Reading what another app gave is a right that ends with the window that got it. So this service gets it, too, and keeps it as long as it is there. */
+    static synchronized void hold(Context c, android.content.ClipData what) {
+        try {
+            Intent i = new Intent(c, Carry.class).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(what);
+            c.startForegroundService(i);
+            on = true;
+        } catch (RuntimeException e) {
+            // it goes on as long as the window is there
         }
     }
 
@@ -63,21 +80,35 @@ public final class Carry extends Service {
         synchronized (Carry.class) {
             on = begun = true;
         }
+        synchronized (Carry.class) {
+            here = this;
+            locks();
+        }
+        if (!((App) getApplication()).droid().shell.busy()) stopSelf(id);      // it was over before this began
+        return START_NOT_STICKY;
+    }
+
+    /** Files that come through here keep the device awake, waiting for news doesn't. */
+    private void locks() {
         if (awake == null) {
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legion:copies");
             awake.setReferenceCounted(false);
             wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "legion:copies");
             wifi.setReferenceCounted(false);
         }
-        awake.acquire(6 * 3600 * 1000L);
-        wifi.acquire();
-        if (!((App) getApplication()).droid().shell.carrier.busy()) stopSelf(id);      // it was over before this began
-        return START_NOT_STICKY;
+        if (work) {
+            awake.acquire(6 * 3600 * 1000L);
+            wifi.acquire();
+        } else {
+            awake.release();
+            wifi.release();
+        }
     }
 
     @Override public void onDestroy() {
         synchronized (Carry.class) {
             on = begun = false;
+            here = null;
         }
         if (awake != null) {
             awake.release();

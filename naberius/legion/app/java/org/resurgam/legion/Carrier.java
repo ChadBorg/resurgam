@@ -61,6 +61,12 @@ final class Carrier {
         void changed();                                 // something moves: the steps have to run
 
         void lost();                                    // the PC didn't answer
+
+        void idle();                                    // nothing is carried any more
+
+        void begun(JSONArray jobs);                     // copies the PC looks after
+
+        void over(JSONObject job);                      // one of ours ended
     }
 
     private final Line line;
@@ -261,7 +267,7 @@ final class Carrier {
                     synchronized (Carrier.this) {
                         running--;
                         next();
-                        if (running == 0) phone.carry(0, "", 0);
+                        if (running == 0) home.idle();
                     }
                 }
             });
@@ -302,7 +308,7 @@ final class Carrier {
                     say(l, "waiting", "", Away.words(a.why) + " It goes on by itself.");
                     phone.carry(1, "Waiting for the mother box", -1);
                     home.lost();
-                    if (!home.seen() && waited > LONG || a.why.equals("unlinked")) {
+                    if (!home.seen() && waited > LONG || a.why.equals("unlinked") || a.why.equals("unknown")) {
                         if (!l.kind.equals("copy") && !l.kind.equals("old")) {
                             why = "away";
                             words = "The mother box didn't come back.";
@@ -356,7 +362,9 @@ final class Carrier {
             if (unlinked) return;
             write();
         }
-        jobs.put(job(l, stopped ? "stopped" : "failed", stopped ? "" : why, stopped ? "" : words), l.kind.equals("open") || l.kind.equals("give") || l.kind.equals("old"), home.clock());
+        JSONObject end = job(l, stopped ? "stopped" : "failed", stopped ? "" : why, stopped ? "" : words);
+        home.over(end);
+        jobs.put(end, l.kind.equals("open") || l.kind.equals("give") || l.kind.equals("old"), home.clock());
         home.changed();
         if (l.kind.equals("copy")) tell(l, Text.object("state", stopped ? "stopped" : "failed", "why", why, "words", words, "done", l.done));
         if (l.kind.equals("old") && why.equals("full")) quietly("/took/" + l.id, Text.object("problem", "full"));
@@ -467,6 +475,7 @@ final class Carrier {
         l.where = where;
         jobs.put(j, hidden || old, home.clock());
         home.changed();
+        home.over(j);
         if (old) quietly("/took/" + l.id, Text.object("at", at));
         else if (!hidden) report(l, "done", at);
         if (hidden && home.seen()) {
@@ -527,6 +536,7 @@ final class Carrier {
                         }
                         JSONArray more = Text.list(r, "copies");
                         for (int i = 0; i < more.length(); i++) jobs.put(more.optJSONObject(i), false, home.clock());     // from now on it's a job of the PC
+                        home.begun(more);
                         home.changed();
                         return;
                     }

@@ -51,14 +51,16 @@ module.exports = async t => {
     const sound = await on(main, () => new Promise(r => { const a = document.createElement("audio"); a.preload = "auto"; a.onerror = () => r("error " + a.error.code); a.onloadedmetadata = () => { a.currentTime = 50; }; a.onseeked = () => r([Math.round(a.duration), a.currentTime]); a.src = Shell.at("go:/Downloads/tone.wav", {time: 1, size: 1}); document.body.append(a); }));
     want("sound, skipped to 50 s", sound[0] === 60 && sound[1] === 50, sound);
 
-    // copies: the same steps on both
+    // copies: the same steps on both, counted from the first byte (before it nothing moves)
     for (const p of [main, cave]) await on(p, () => { window.steps = []; Shell.onCopy = (job, when) => steps.push([job.id, job.part, job.state, when, Shell.clock()]); });
     await t.world("bend", {how: {rate: 15000000}});
     const r = await on(main, () => Shell.copy("go:/Downloads/big.bin", "app:"));
     want("copy", r.status === 200 && r.copies.length === 1, r);
     want("done on both", await until(async () => (await on(main, () => steps.length && steps[steps.length - 1][2] === "done")) && on(cave, () => steps.length && steps[steps.length - 1][2] === "done"), 30));
     const [a, b] = [await on(main, () => steps), await on(cave, () => steps)];
-    const middle = a.slice(3, -3), rate = (middle.length - 1) / ((middle[middle.length - 1][3] - middle[0][3]) / 1000);
+    const middle = a.filter(x => x[1] > 0 && x[2] === "going"), rate = (middle.length - 1) / ((middle[middle.length - 1][3] - middle[0][3]) / 1000);
+    const gaps = middle.slice(1).map((x, i) => x[3] - middle[i][3]).sort((x, y) => x - y);
+    console.log(`      between two steps: ${gaps[gaps.length >> 1].toFixed(0)} ms, the longest ${gaps.slice(-3).map(x => x.toFixed(0)).join(", ")} ms`);
     want(`${rate.toFixed(1)} steps a second, the same on both`, rate >= 10 && JSON.stringify(a.map(x => x.slice(0, 4))) === JSON.stringify(b.map(x => x.slice(0, 4))));
     want("never backwards, 1 at the end", a.every((x, i) => !i || x[1] >= a[i - 1][1]) && a[a.length - 1][1] === 1);
     await t.world("bend", {how: {rate: 0}});

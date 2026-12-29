@@ -34,6 +34,15 @@ interface Phone {
 
     void vibrate(int ms);
 
+    /** Something that happens can be felt: tap, thud, stamp, tear, crackle. */
+    void feel(String what);
+
+    /** For somebody who isn't looking. about: a newer one about the same takes the place of the old one. */
+    void tell(String about, String title, String words);
+
+    /** They look now: what was told goes. */
+    void untell();
+
     void log(String words);
 
     void speak(Later then);
@@ -53,6 +62,9 @@ interface Phone {
 
     /** Shows that something is being carried, so Android lets the app live. running 0: nothing any more. */
     void carry(int running, String words, int percent);
+
+    /** What was picked or shared stays readable as long as something is carried, also when the app is closed. */
+    void hold(java.util.List<String> refs);
 
     // the folder Download/Legion, and a hidden one for what is only opened
     long free(boolean hidden);

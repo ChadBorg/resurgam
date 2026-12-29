@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -188,6 +189,13 @@ final class Sheet extends FrameLayout implements Stage.Page {
         removeAllViews();
         addView(words, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         broken = 0;
+    }
+
+    /** Another app lies over this one just there, and a touch through it may be meant for something else. Android tells, and it doesn't count. */
+    @Override public boolean onFilterTouchEventForSecurity(MotionEvent e) {
+        if ((e.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) == 0) return super.onFilterTouchEventForSecurity(e);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) droid.say("Another app lies over Legion there, so that touch didn't count.");
+        return false;
     }
 
     /** Back closes the keyboard first. */

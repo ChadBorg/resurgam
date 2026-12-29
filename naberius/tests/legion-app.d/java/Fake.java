@@ -128,6 +128,22 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         arranges.run();
     }
 
+    @Override public void hold(List<String> refs) {
+        asked.add("hold " + refs.size());
+    }
+
+    @Override public void feel(String what) {
+        asked.add("feel " + what);
+    }
+
+    @Override public void tell(String about, String title, String words) {
+        asked.add("tell " + title + " | " + words);
+    }
+
+    @Override public void untell() {
+        asked.add("untell");
+    }
+
     @Override public void carry(int running, String words, int percent) {
         asked.add("carry " + running + " " + words + " " + percent);
     }

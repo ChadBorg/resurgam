@@ -4,10 +4,10 @@
 (() => {
     for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
-    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot"];
+    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared"];
     let line = null, shift = 0, best = Infinity, number = 0, version = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
-        set: {swapab: false, second: "auto"}, app: "", webview: "", android: 0, fake: false};
+        set: {swapab: false, second: "auto", feel: true}, app: "", webview: "", android: 0, fake: false};
     let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
     const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
     let begun;
@@ -71,6 +71,7 @@
             case "state": say("State", state = m.with); break;
             case "screens": say("Screens", screens = m.with); break;
             case "copy": jobs.set(m.with.id, m.with); say("Copy", m.with, m.when); break;
+            case "shared": say("Shared", m.with); break;
             case "forgot": for (const id of m.with) jobs.delete(id); say("Forgot", m.with); break;
             case "tell": say("Tell", m.with, m.when); break;
             case "button": say("Button", m.with); break;
@@ -132,7 +133,10 @@
         open: what => ask("open", {what: String(what)}),
         share: what => ask("open", {what: String(what), share: true}),
         pick: to => ask("pick", {to: String(to)}),
+        give: (id, to) => ask("give", {id: String(id), to: String(to)}),
+        refuse: id => ask("refuse", {id: String(id)}),
         speak: () => ask("speak"),
+        feel: what => tell("feel", {what: String(what)}),
         vibrate: ms => tell("vibrate", {ms: Math.round(ms)}),
         log: words => tell("log", {words: String(words).slice(0, 500)}),
         leave: () => tell("leave"),
