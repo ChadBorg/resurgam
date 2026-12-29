@@ -578,6 +578,7 @@ public final class Check {
         want("a name that can't be here", over(first(r).optString("id"), 20) && landed("50% & more + ünï 🦇_#.txt").isFile());
 
         // between two others
+        even();
         world.ask("write", "at", "go:/Downloads/two.bin", "seed", 3, "size", 90_000_000);
         world.ask("bend", "of", "go", "how", Text.object("rate", 25_000_000));
         top.clear();
@@ -604,6 +605,19 @@ public final class Check {
         String up = first(r).optString("id");
         want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
         want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
+
+        // it becomes another one while it's being sent
+        world.ask("bend", "how", Text.object("rate", 3_000_000));
+        String torn = first(top.ask("pick", "to", "go:/Pictures")).optString("id");
+        until(() -> job(torn) != null && job(torn).optLong("done") > 2_000_000, 10);
+        new java.util.Random(2).nextBytes(b);
+        Files.write(pick.toPath(), b);
+        world.ask("bend", "how", Text.object("rate", 0));
+        want("another one while it's being sent: never put together from two", over(torn, 30) && job(torn).optString("state").equals("failed"));
+        want("and it says so", job(torn).optString("words"), "holiday.jpg changed while it was being sent. Send it once more.");
+        want("nothing of it arrives", world.ask("there", "at", "go:/Pictures/holiday (2).jpg"), false);
+        new java.util.Random(1).nextBytes(b);
+        Files.write(pick.toPath(), b);
 
         // shared by another app: shown, and nothing happens before the owner says where to
         fake.asked.clear();
@@ -664,8 +678,36 @@ public final class Check {
             if (same) same = a.get(i)[1] == b.get(i)[1] && a.get(i)[2] == b.get(i)[2];
         }
         double took = a.size() > 6 ? (a.get(a.size() - 3)[0] - a.get(3)[0]) / 1000 : 0, each = took > 0 ? moves / took : 0;
-        want(String.format("%s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()), each >= 10 && longest < 400);
-        want(what + ": never backwards, the same on both pages", up && same);
+        System.out.println(String.format("    %s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()));       // a busy computer counts here
+        want(what + ": never backwards, the same on both pages", up && same && a.size() > 6);
+    }
+
+    /** The steps between the PC's words, on a clock of their own: how busy this computer is doesn't count. The PC speaks twice a second, now and then later. */
+    static void even() {
+        List<double[]> seen = new ArrayList<>();
+        Jobs jobs = new Jobs((job, when) -> seen.add(new double[] {when, job.optDouble("done")}));
+        java.util.Random rnd = new java.util.Random(4);
+        long size = 90_000_000, rate = 25_000;           // bytes a millisecond
+        double word = 0;
+        for (double now = 0; now < 6000; now += Jobs.STEP) {
+            if (now >= word) {
+                long done = Math.min(size, (long) (now * rate));
+                jobs.take(new JSONArray().put(Text.object("id", "even", "state", done == size ? "done" : "going", "size", size, "done", done)), false, now);
+                word = now + 430 + rnd.nextInt(5) * 60;
+            }
+            jobs.step(now);
+        }
+        double longest = 0, jump = 0;
+        boolean up = true;
+        int first = 4, last = 0;
+        while (last < seen.size() - 1 && seen.get(last)[1] < size) last++;
+        for (int i = first; i <= last; i++) {
+            longest = Math.max(longest, seen.get(i)[0] - seen.get(i - 1)[0]);
+            jump = Math.max(jump, seen.get(i)[1] - seen.get(i - 1)[1]);
+            up &= seen.get(i)[1] >= seen.get(i - 1)[1];
+        }
+        double each = (last - first) / (seen.get(last)[0] - seen.get(first)[0]) * 1000;
+        want(String.format("on a clock of its own: %.1f steps a second, longest pause %.0f ms, largest step %.0f %%", each, longest, jump / size * 100), each >= 10 && longest < 400 && jump < size * .2 && up && seen.get(seen.size() - 1)[1] == size);
     }
 
     static void breaks() throws Exception {
@@ -745,7 +787,26 @@ public final class Check {
         String ch = first(r).optString("id");
         until(() -> job(ch) != null && job(ch).optLong("done") > 3000000, 10);
         world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 6, "size", 31_000_000);
-        want("it changed in between: " + (over(ch, 60) ? job(ch).optString("state") : "?"), job(ch).optString("state").equals("done") ? sum(landed("changing.bin")).equals(world.ask("sum", "at", "go:/Downloads/changing.bin")) : !landed("changing.bin").exists());
+        want("it changed in between: " + (over(ch, 60) ? job(ch).optString("state") : "?") + ", " + job(ch).optLong("size") / 1000000 + " MB", job(ch).optString("state").equals("done") ? sum(landed("changing.bin")).equals(world.ask("sum", "at", "go:/Downloads/changing.bin")) : !landed("changing.bin").exists());
+        for (String when : new String[] {"in the middle", "before it begins"}) {
+            world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 5, "size", 30_000_000);
+            if (when.startsWith("before")) world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 7, "size", 29_000_000, "empty", 2);
+            String saved = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/changing.bin"), "to", "app:")).optString("id");
+            if (when.startsWith("in")) {
+                until(() -> job(saved) != null && job(saved).optLong("done") > 3000000, 10);
+                world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 7, "size", 29_000_000, "empty", 2);
+            }
+            want("emptied " + when + ", and filled again: " + (over(saved, 60) ? job(saved).optString("state") : "?") + ", " + job(saved).optLong("size") / 1000000 + " MB",
+                    sum(landed(Text.name(job(saved).optString("at")))), world.ask("sum", "at", "go:/Downloads/changing.bin"));
+        }
+        Carrier.WRITES = 100;
+        String never = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/changing.bin"), "to", "app:")).optString("id");
+        for (int i = 0; i < 120 && (job(never) == null || !Jobs.over(job(never))); i++) {
+            world.ask("write", "at", "go:/Downloads/changing.bin", "seed", i, "size", 30_000_000);
+            Thread.sleep(200);
+        }
+        Carrier.WRITES = 1500;
+        want("somebody writes to it all the time: never done", job(never).optString("state") + " " + job(never).optString("words"), "failed Something still writes to that file. Copy it again when that's over.");
         world.ask("bend", "how", Text.object("rate", 0));
 
         // no room
@@ -789,6 +850,10 @@ public final class Check {
     }
 
     static void away() throws Exception {
+        top.tell("log", "words", "round reads 0.6 2.8 0, up 0.6 15 6");
+        low.tell("log", "words", "round go:/Pictures/me.jpg");
+        want("what a round has cost stands in the dump, and nothing else does", until(() -> shell.dump().endsWith(", round reads 0.6 2.8 0, up 0.6 15 6"), 2));
+
         // the clocks
         world.ask("on", "who", "box", "clock", 9000);
         want("the PC's clock is 2.5 hours ahead", until(() -> {
@@ -809,7 +874,8 @@ public final class Check {
         want("six questions at once", open() >= 5);
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
-        want("and none of their lines is left", until(() -> open() == 0, 3));
+        if (!until(() -> open() == 0, 3)) System.out.println("    " + shell.dump());
+        want("and none of their lines is left", open(), 0);
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);
@@ -860,6 +926,21 @@ public final class Check {
         want("the copy ended in the meantime: they hear it all the same", until(() -> fake.asked.stream().anyMatch(a -> a.startsWith("tell late") && a.endsWith("It's on your PC now.")), 25));
         want("and that was the last of it", until(() -> shell.begun() == 0 && !shell.busy(), 5));
         world.ask("bend", "of", "go", "how", Text.object("rate", 0));
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+        until(() -> shell.state().optBoolean("online"), 5);
+
+        // they leave while the app itself carries something, and it ends without them
+        world.ask("bend", "how", Text.object("rate", 30_000_000));
+        String alone = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/late.bin"), "to", "app:")).optString("id");
+        until(() -> job(alone) != null && job(alone).optLong("done") > 5_000_000, 20);
+        fake.asked.clear();
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        want("nobody looks: it arrives all the same", over(alone, 30) && fake.asked.contains("tell late.bin | It's here now, in Download, Legion."));
+        until(() -> open() == 0, 3);
+        want("then its lines are closed, too", open(), 0);
+        world.ask("bend", "how", Text.object("rate", 0));
         shell.on(() -> shell.seen(shell.stage.first, true));
         shell.on(() -> shell.seen(shell.stage.second, true));
         until(() -> shell.state().optBoolean("online"), 5);
@@ -1150,6 +1231,96 @@ public final class Check {
         List<String> seen = sums().stream().filter(x -> x.contains(" Got: ")).toList();
         want("each look has one line in the log, " + seen.size() + " had pictures", seen.size() == 4 && seen.stream().allMatch(x -> x.contains("Go seen here") && x.contains("Got: h264 1280x720") && x.contains(", 0 lost, ")) && seen.stream().filter(x -> x.contains("Ended: broken")).count() == 1);
         want("and " + (sums().size() - 4) + " had none: the Go was off, or it was pressed again at once", sums().size() <= 7 && sums().stream().filter(x -> !seen.contains(x)).allMatch(x -> x.contains("Go seen here") && x.contains("No picture came.") && x.matches(".*Ended: (left|off)\\.")));
+        Fake.Glass.costs = true;
+        top.ask("see", "head", "go");
+        want("a line that costs data: it begins with the fastest, and says so", until(() -> sight().equals("on") && shell.sight.state().optString("note").startsWith("This line costs data"), 10) && shell.sight.state().optString("quality").equals("quick"));
+        want("and the Go has heard it", until(() -> {
+            try {
+                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true}")));
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        top.ask("sight", "quality", "sharp");
+        want("the owner chooses another one: that counts, and nothing more is said", until(() -> shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty(), 2) && pressed().contains("23 " + Text.hex(Text.bytes("{\"quality\":\"sharp\"}"))));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        want("and still counts the next time on such a line", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty());
+        top.ask("sight", "quality", "even");
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        Fake.Glass.costs = false;
+        fake.keep("lan", "127.0.0.77");
+        top.ask("see", "head", "go");
+        want("at home nothing of that", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("even") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        fake.keep("lan", "");
+        want("the switch is on from the beginning", shell.state().optJSONObject("set").optBoolean("sparing") && fake.kept("sparing").isEmpty());
+        Fake.Glass.costs = true;
+        top.ask("see", "head", "go");
+        want("begun with less once more", until(() -> shell.sight.state().optString("note").startsWith("This line costs data"), 10));
+        top.clear();
+        low.clear();
+        top.ask("set", "sparing", false);
+        want("switched off while a screen is open: the words go, the picture stays as it is", until(() -> shell.sight.state().optString("note").isEmpty(), 2) && sight().equals("on") && shell.sight.state().optString("quality").equals("quick"));
+        want("both pages know", until(() -> List.of(top, low).stream().allMatch(p -> !p.all("state").isEmpty() && !last(p, "state").optJSONObject("set").optBoolean("sparing", true)), 3));
+        int asked = Fake.Glass.asked;
+        world.ask("blink");
+        want("the line breaks, and it's back: nobody has asked what kind of line it is", until(() -> !sight().equals("on"), 5) && until(() -> sight().equals("on"), 10) && Fake.Glass.asked == asked && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        want("off: the next look begins as at home, and nobody has asked", until(() -> sight().equals("on"), 10) && Fake.Glass.asked == asked && shell.sight.state().optString("quality").equals("even") && shell.sight.state().optString("note").isEmpty());
+        top.ask("set", "sparing", true);
+        until(() -> false, .5);
+        want("switched on while a screen is open: that one stays as it is", Fake.Glass.asked == asked && shell.sight.state().optString("quality").equals("even") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        want("and the next one begins with less again", until(() -> shell.sight.state().optString("note").startsWith("This line costs data"), 10) && Fake.Glass.asked == asked + 1);
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("set", "sparing", false);
+        want("pressed with no screen open: none comes up from it", sight(), "none");
+        want("it's still off when the app starts anew", new Shell(fake, fake, fake).state().optJSONObject("set").optBoolean("sparing"), false);
+        top.ask("set", "sparing", true);
+        Fake.Glass.costs = false;
+
+        int far = Road.LONG;
+        Road.LONG = -1;                                 // a phone's hotspot of which Android knows nothing: only the way tells
+        top.ask("see", "head", "go");
+        want("a long way home: less from the Go, too", until(() -> shell.sight.state().optString("note").startsWith("The way home is long, so"), 10) && shell.sight.state().optString("quality").equals("quick") && until(() -> {
+            try {
+                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true}")));
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        top.ask("sight", "quality", "sharp");
+        want("chosen before that is known: it counts", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        want("and at the next look on such a line", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("sight", "quality", "even");
+        fake.keep("lan", "127.0.0.77");
+        top.ask("see", "head", "go");
+        want("in the PC's own Wi-Fi it's never long", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("even") && shell.sight.state().optString("note").isEmpty());
+        fake.keep("lan", "");
+        world.ask("blink");
+        want("the Wi-Fi goes, a hotspot comes: the same look goes on with less", until(() -> !sight().equals("on"), 5) && until(() -> shell.sight.state().optString("note").startsWith("The way home is long"), 10) && shell.sight.state().optString("quality").equals("quick"));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        Road.LONG = far;
+        for (String[] at : new String[][] {{"127.0.0.77", "true", "the PC's own Wi-Fi"}, {"127.0.1.77", "false", "another one"}, {"", "false", "the PC never said where it is"}, {"localhost", "false", "no address"}})
+            want(at[2], Road.near(at[0]), at[1].equals("true"));
         want("the page can't ask the PC for a look by itself", top.call("POST", "/sight", Text.object("id", Text.number(32), "see", "go")).optInt("status"), 400);
 
         top.ask("see", "head", "box");
@@ -1338,8 +1509,30 @@ public final class Check {
         t.who.ended("refused");
         want("no: nothing was taken, and the other side knows", until(() -> t.ended && !t.on && window().optString("over").equals("Somebody said no on your Thor."), 8));
 
+        int far = Road.LONG;
+        for (int how = 0; how < 3; how++) {
+            boolean on = how < 2, costs = how != 1;     // a line that costs data; only a long way; the switch off
+            top.ask("set", "sparing", on);
+            Fake.Glass.costs = costs;
+            Road.LONG = how == 1 ? -1 : far;
+            int asked = Fake.Glass.asked;
+            Fake.Screen last = fake.screen;
+            world.ask("look");
+            until(() -> fake.screen != last && fake.screen.who != null, 10);
+            Fake.Screen v = fake.screen;
+            v.who.yes();
+            want((on ? (costs ? "a line that costs data" : "a long way home") + ": less is sent, and it says so" : "the switch is off: as always, and nobody has asked") + ": " + v.most + " kbit/s, " + shell.shown.state().optString("words"),
+                    until(() -> v.on, 8) && v.most < full == on && Fake.Glass.asked == asked + (on ? 1 : 0) && shell.shown.state().optString("words").equals(on ? "Seen on your Go. " + (costs ? "This line costs data" : "The way home is long") + ", so the picture uses less." : "Seen on your Go."));
+            shell.shown.end();
+            until(() -> v.ended && seen().equals("none") && !window().optBoolean("runs"), 8);
+        }
+        top.ask("set", "sparing", true);
+        Fake.Glass.costs = false;
+        Road.LONG = far;
+
+        Fake.Screen before = fake.screen;
         world.ask("look");
-        until(() -> fake.screen != t && fake.screen.who != null, 10);
+        until(() -> fake.screen != before && fake.screen.who != null, 10);
         Fake.Screen u = fake.screen;
         u.who.yes();
         until(() -> window().optInt("pictures") > 20, 8);
@@ -1359,7 +1552,8 @@ public final class Check {
         top.ask("set", "shown", false);
         until(() -> false, 1);
         world.ask("look");
-        want("closed by the owner: nobody is even asked", until(() -> window().optString("printed").contains("closed to being seen"), 8) && fake.screen == u);
+        boolean closed = until(() -> window().optString("printed").contains("closed to being seen"), 8);
+        want("closed by the owner: nobody is even asked " + (closed ? "" : window()), closed && fake.screen == u);
         top.ask("set", "shown", true);
         until(() -> false, 1);
     }

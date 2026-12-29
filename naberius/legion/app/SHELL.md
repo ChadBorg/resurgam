@@ -79,7 +79,7 @@ Nothing is asked while the app isn't seen. On coming back there is a new one wit
 
     {linked: true, online: true, look: true, why: "", words: "",     // why and words as above when online is false. look false: the PC's Legion is too old, words says so
      can: {speak: true, wake: true, notify: true, tilt: true, hold: true},       // wake: the shell knows how, and the PC is on this network
-     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.7, drives: true, hold: false},     // see "Settings"
+     set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.7, drives: true, sparing: true, hold: false},     // see "Settings"
      app: "1.0", webview: "134.0.6998.39", android: 13, fake: false}
 
 `Shell.wake()` → `{ok, words}`. Sends the PC the waking call. `ok` means sent, not awake; `onState` tells when it's there (up to a minute).
@@ -224,7 +224,8 @@ Opening the app calls him here, leaving it lets him go; the shell does that. `at
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
     Shell.feel(what)                // "tap" "thud" (the slam) "stamp" (the wax) "tear" "crackle" (the fire): once each, right when it's to be seen. "pulse": one beat of his heart
     Shell.vibrate(ms)               // 1 to 200, for anything else
-    Shell.log(words)                // for finding mistakes. Never names of files or what was said
+    Shell.log(words)                // for finding mistakes. Never names of files or what was said, and whatever has a : or a / in it is left out.
+                                    // "round reads 0.6 2.8 0, ahead 1.7 14 17, up 0.6 15 6" (small letters, numbers, commas): what his last way through the room cost; the last one stands in `dumpsys` as well
     Shell.leave()                   // closes the app, as Back does at the beginning
 
 ## Sound
@@ -299,12 +300,15 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
                                     // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
                                     // saver: the owner has Android's battery saver on. Then nothing moves that needn't
 
+    Shell.onTight = () => {...}     // Android runs out of memory: whatever is only kept to be quicker goes. Not after every short look at another app
+
 ## Settings the shell keeps
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
     Shell.set({sound: true, volume: 0.7})       // one switch, one volume in ten steps by ear, 2 dB each. On and at 7 of 10 at the beginning, where a sound is as loud as it was made
     Shell.set({drives: true})       // "My PC and my Go in other apps' file boxes". Off: also what was allowed before opens nothing
+    Shell.set({sparing: true})      // "Save data on a hotspot": a screen starts at "fastest" when the line costs data or home is far away. Off: nobody looks what kind of line it is. The line on the page is only there if the shell has it
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
 All are in `state().set`.

@@ -127,7 +127,7 @@ def photo(turn=None, little=b"\xff\xd8\xff\xdblittle\xff\xd9"):
 
 def reading():
     w = World("reading", "go", "thor"); look, H = w.look("box"), w.home("go")
-    data = random.randbytes(9_000_001); put(f"{H}/f.bin", data); put(f"{H}/empty", "")
+    data = random.randbytes(9_000_001); put(f"{H}/f.bin", data); put(f"{H}/empty", "", 1_700_000_000)
     d, f = look.read("go:/f.bin", 100, 50); want("a piece", (d, f["first"], f["length"], f["size"]), (data[100:150], 100, 50, len(data)))
     want("the end", look.read("go:/f.bin", 9_000_000, 1000)[0], data[-1:]); want("behind it", no(look.read, "go:/f.bin", len(data), 5), "range"); want("an empty file", look.read("go:/empty")[1]["size"], 0)
     want("never more than 4 MB at once", len(look.read("go:/f.bin", 0, 1 << 30)[0]), 4 << 20)
@@ -321,6 +321,18 @@ def copies():
         time.sleep(1); t = time.monotonic(); w.wake(d); w.heads["thor"].pace.most = lambda: 0; j = w.job(i, seconds=60); t = time.monotonic() - t; want(f"the {d}'s service was killed in the middle: it goes on by itself, and soon", (j["state"], t < 15), ("done", True)); [c.close() for c in dead]; shutil.rmtree(f"{T}/One"); os.makedirs(f"{T}/One")
     w.heads["thor"].pace.most = lambda: 20e6; i = box.copy("go:/big.bin", "thor:/")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); put(f"{H}/big.bin", big[::-1]); w.heads["thor"].pace.most = lambda: 0; j = w.job(i)
     want("changed in the middle: begun anew, never a mixture", (j["state"], get(f"{T}/big (2).bin") == big[::-1]), ("done", True))
+    # As many programs save: the file is empty first, and what's in it comes later
+    new, porter = random.randbytes(3_000_000), w.heads["thor"].porter; put(f"{H}/save.bin", new); open(f"{H}/save.bin", "wb").close(); want("emptied a moment ago: that isn't what's in it", no(w.look("thor").read, "go:/save.bin", 0, 10), "changed")
+    os.utime(f"{H}/save.bin", (time.time() - 9, time.time() - 9)); want("empty for a while: then it is", w.look("thor").read("go:/save.bin", 0, 10)[0], b""); empty, L.Eyes.EMPTY = L.Eyes.EMPTY, 0         # from here on only the one who fetches it notices
+    put(f"{H}/save.bin", big); w.heads["thor"].pace.most = lambda: 20e6; i = box.copy("go:/save.bin", "thor:/")[0]["id"]; until(lambda: w.desk.jobs[i]["done"] > 3_000_000); open(f"{H}/save.bin", "wb").close(); w.heads["thor"].pace.most = lambda: 0; want("emptied in the middle: it waits", until(lambda: w.desk.jobs[i]["state"] == "waiting"))
+    until(lambda: i not in porter.running); porter.hurry(); time.sleep(.6); want("still empty: still not done", (w.desk.jobs[i]["state"], os.path.exists(f"{T}/save.bin")), ("waiting", False)); put(f"{H}/save.bin", new); until(lambda: i not in porter.running); porter.hurry(); j = w.job(i, seconds=30); want("filled again: that's what arrives", (j["state"], get(f"{T}/save.bin") == new), ("done", True))
+    for n in range(3): put(f"{H}/Saves/{n}.bin", new)
+    stream, once = L.Look.stream, []
+    def saves(self, at, *a, **k):
+        if at.endswith("/1.bin") and not once:
+            once.append(at); open(f"{H}/Saves/1.bin", "wb").close(); threading.Timer(1.5, put, (f"{H}/Saves/1.bin", big)).start()
+        return stream(self, at, *a, **k)
+    L.Look.stream = saves; j = w.job(box.copy("go:/Saves", "thor:/")[0]["id"], seconds=60); L.Look.stream, L.Eyes.EMPTY = stream, empty; want("one in a folder, emptied just as its turn comes: filled again it arrives", (j["state"], j["left"], [get(f"{T}/Saves/{n}.bin") == (big if n == 1 else new) for n in range(3)]), ("done", 0, [True] * 3))
     room, L.room = L.room, lambda at: 1000 if at.startswith(T) else room(at); j = w.copied(box, "go:/big.bin", "thor:/"); L.room = room
     want("no room", (j["state"], j["problem"], j["words"]), ("failed", "full", "There isn't enough room on your Thor: it needs 40 MB, and 1.0 KB is free.")); want("and nothing left of it", tree(T).count("big (3).bin") + sum(".part" in f for f in tree(T)), 0)
     # The power goes between the name and the note

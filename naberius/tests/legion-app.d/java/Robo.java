@@ -520,8 +520,11 @@ public class Robo {
             this.world = world;
             drives(p);
 
+            ask(p, "set", "sparing", false);
             r = ask(p, "unlink");
             want("no drives any more", drive.queryRoots(null).getCount(), 0);
+            want("what the owner has set stays: \"Save data on a hotspot\" is still off", droid.shell.state().optJSONObject("set").optBoolean("sparing", true), false);
+            ask(p, "set", "sparing", true);
             want("and the old addresses open nothing", closed(kept));
             want("unlinked, the Keystore is empty", r.optBoolean("ok") && Keys.ALL.isEmpty());
             want("and nothing that was fetched stays", until(() -> {
@@ -973,6 +976,25 @@ public class Robo {
         c.destroy();
     }
 
+    /** A line that costs data is known as one, also below a tunnel that knows nothing of it. */
+    @Test public void whatCosts() throws Exception {
+        android.net.ConnectivityManager m = app.getSystemService(android.net.ConnectivityManager.class);
+        org.robolectric.shadows.ShadowConnectivityManager all = shadowOf(m);
+        all.clearAllNetworks();
+        want("no line, no cost", !Cost.metered(app));
+        for (int i = 0; i < 3; i++) {
+            android.net.Network net = org.robolectric.shadows.ShadowNetwork.newInstance(50 + i);
+            android.net.NetworkCapabilities can = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance();
+            shadowOf(can).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            if (i == 1) shadowOf(can).addTransportType(android.net.NetworkCapabilities.TRANSPORT_VPN);
+            if (i == 2) shadowOf(can).addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            all.clearAllNetworks();
+            all.addNetwork(net, org.robolectric.shadows.ShadowNetworkInfo.newInstance(android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true, android.net.NetworkInfo.State.CONNECTED));
+            all.setNetworkCapabilities(net, can);
+            want(new String[] {"a phone's hotspot costs", "a tunnel alone says nothing", "the line at home costs nothing"}[i], Cost.metered(app), i == 0);
+        }
+    }
+
     /** What is pressed over there, as gestures of Android's. */
     @Test public void pressedFromAfar() throws Exception {
         org.robolectric.android.controller.ServiceController<Touch> c = Robolectric.buildService(Touch.class).create();
@@ -1048,6 +1070,17 @@ public class Robo {
         want("nonsense does nothing", heard(p).stream().noneMatch(m -> m.optString("on").equals("shared")));
         want("that nothing of it can be read stands on the page", heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optBoolean("bad") && m.optJSONObject("with").optString("words").equals("Legion can't read what was shared.")));
         want("and the page is still the same", shadowOf(web(main.get().sheet)).getLastLoadedUrl(), "https://legion.local/");
+
+        // Android needs memory
+        clear(p);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE);
+        idle(0);
+        want("only left for a moment: nothing is given back", heard(p).stream().noneMatch(m -> m.optString("on").equals("tight")));
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        app.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND);
+        idle(0);
+        want("Android runs out of memory: the page hears it", heard(p).stream().filter(m -> m.optString("on").equals("tight")).count(), 2L);
         main.pause().stop().destroy();
         idle(0);
     }

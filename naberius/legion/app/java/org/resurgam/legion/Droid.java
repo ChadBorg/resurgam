@@ -547,7 +547,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "loud", "drives", "notify", "version", "shown", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "loud", "drives", "notify", "version", "shown", "sparing", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
@@ -907,6 +907,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     @Override public OutputStream append(String ref) throws IOException {
         return store.append(ref);
+    }
+
+    @Override public String version(InputStream in) {
+        return Store.version(in);
     }
 
     @Override public String finish(String ref, String name, long time) throws IOException {

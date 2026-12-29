@@ -89,6 +89,7 @@
             case "stick": say("Stick", m.with); break;
             case "sense": say("Sense", m.with); break;
             case "tilt": say("Tilt", m.with); break;
+            case "tight": say("Tight"); break;
             case "sight": say("Sight", sight = m.with); break;
             case "seen": say("Seen", seen = m.with); break;
             case "he": say("He", he = m.with); break;

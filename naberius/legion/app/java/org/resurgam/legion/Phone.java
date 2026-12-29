@@ -126,6 +126,9 @@ interface Phone {
 
     InputStream open(String ref) throws IOException;
 
+    /** Which version of the file this comes from is there now. "" if that can't be told. */
+    String version(InputStream in);
+
     /** Now everybody can see it, with the date it had over there (milliseconds, or 0). Gives the name it got: nothing is overwritten. */
     String finish(String ref, String name, long time) throws IOException;
 
