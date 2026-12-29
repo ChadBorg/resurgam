@@ -14,7 +14,7 @@ const course = way => { const n = way.length - 1, at = i => way[clamp(i, 0, n)],
 
 // The claw as staff.js leaves it: every pose starts from here or ends here
 export const CLAW = {
-  way: upright(), crack: 0, bone: 0, thick: 1, iron: 1, hard: 0,          // crack: how far the wood has split between the pieces, bone: how far they are vertebrae
+  way: upright(), crack: 0, bone: 0, thick: 1, iron: 1, hard: 0, heal: 0,          // crack: how far the wood has split between the pieces, bone: how far they are vertebrae. hard: up to there, from the iron, it's still wood, or wood again; heal: 1 if it closes behind that
   tilt: STANDS, size: 1, raw: 0,          // the crown: how it leans, how large, how much of what's under its skin shows
   L: {arm: END[0].arm, nail: END[0].nail, skin: END[0].skin}, Q: {arm: END[1].arm, nail: END[1].nail, skin: END[1].skin}, web: 0,          // the two long fingers, or wings. web: how much skin there is between their bones
   F: LEG.end[0].map((v, i) => (i < 2 ? v : LEG.end[1][i])), B: LEG.end[1], wing: 0,          // the two others, or legs. wing: 0 thick as fingers, 1 thin as bones of a wing
@@ -55,28 +55,29 @@ export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, l
   }
   if (which === "all") { finger(B, 3, .4 * W); web(L); web(Q) } s.straight()
   // ---- the wood, or the spine. Where it splits one sees how it glows inside; then each piece is a vertebra with a thorn, and the last one is the iron
-  const deep = k => { if (!o.z) return false; const f = k * (o.z.length - 1), i = Math.min(o.z.length - 2, Math.floor(f)); return mix(o.z[i], o.z[i + 1], f - i) < 0 }, step = .5 / Math.max(long, 1), piece = mix(12, 5.6, part(o.bone, 0, .8)), spine = () => {
+  const deep = k => { if (!o.z) return false; const f = k * (o.z.length - 1), i = Math.min(o.z.length - 2, Math.floor(f)); return mix(o.z[i], o.z[i + 1], f - i) < 0 }, step = .5 / Math.max(long, 1), bones = mix(12, 5.6, part(o.bone, 0, .8)), spine = () => {
     for (let k = o.iron * 2 / TOP; k <= 1.0001; k += step) {
       if (deep(k) !== (which === "tail")) continue
-      const set = k < o.hard, bone = set ? 0 : o.bone, crack = set ? .5 * o.crack * clamp((k - o.hard + .3) / .3, 0, 1) : o.crack, u = k * TOP, [w0, w1] = wood(-u), [[cx, cy], [vx, vy]] = C(k), nx = -vy, ny = vx, far = (1 - k) * long, seg = far / piece, i = Math.floor(seg), f = seg - i, slim = mix(1, .45 + .75 * k, bone) * o.thick
+      const set = k < o.hard, bone = set ? 0 : o.bone, crack = set ? o.crack * mix(1, .5 * clamp((k - o.hard + .3) / .3, 0, 1), o.heal) : o.crack, piece = set ? 12 : bones, u = k * TOP, [w0, w1] = wood(-u), [[cx, cy], [vx, vy]] = C(k), nx = -vy, ny = vx, far = (1 - k) * long, seg = far / piece, i = Math.floor(seg), f = seg - i, slim = mix(1, .45 + .75 * k, bone) * o.thick
       const gap = crack > 0 && (bone < .3 ? Math.abs(f - .5 - .22 * (grain(i, 5) - .5)) * piece < 1.3 * crack * (.5 + grain(i, 6)) : f > 1 - .34 * crack), half = Math.max(.6, w1 / 2 * slim * mix(1, gap ? .5 : .8 + .55 * Math.sin(Math.PI * Math.min(1, f / .72)), bone))
       for (let a = -half; a <= half; a += .5) { const x = cx + nx * (a + w0 * (1 - bone * .7)), y = cy + ny * (a + w0 * (1 - bone * .7)), edge = a < -half + 1.1
         if (gap) shown(x, y, M.eye, Math.abs(a) < half * .5 ? .6 : -1.6 + .5 * beat); else if (bone > .45) shown(x, y, M.claw, (a < -half * .2 ? .6 : -1.4) - 1.2 * (1 - k) + (f < .2 ? .7 : 0), a / half * .8, 0); else shown(x, y, M.pelt, edge ? 2.2 : grain(Math.floor(w0 + a) >> 1, Math.floor(-u) >> 2) > .8 ? -1.4 : 0, a / half * .8, 0) }
     }
     if (o.hard > .02 && o.hard < .98) { const [[x, y], [vx, vy]] = C(o.hard); for (let a = -2.4; a <= 2.4; a += .5) shown(x - vy * a, y + vx * a, M.eye, Math.abs(a) < 1.2 ? 3 : 1) }          // where the wood has got to
-    if (o.bone > .3) for (let i = 1; i * piece < long - 6; i++) { const k = 1 - (i + .4) * piece / long; if (k < .06 || k < o.hard) break; if (deep(k) !== (which === "tail")) continue; const [[x, y], [vx, vy]] = C(k), h = (3.4 * (.4 + .6 * k)) * part(o.bone, .3, 1); s.line([[x, y], [x - vy * h * face - vx * h * .7, y + vx * h * face - vy * h * .7]], [1.6, .8], M.claw, {lift: .2 - (1 - k)}) }
+    if (o.bone > .3) for (let i = 1; i * bones < long - 6; i++) { const k = 1 - (i + .4) * bones / long; if (k < .06 || k < o.hard) break; if (deep(k) !== (which === "tail")) continue; const [[x, y], [vx, vy]] = C(k), h = (3.4 * (.4 + .6 * k)) * part(o.bone, .3, 1); s.line([[x, y], [x - vy * h * face - vx * h * .7, y + vx * h * face - vy * h * .7]], [1.6, .8], M.claw, {lift: .2 - (1 - k)}) }
   }
+  const dry = k => (o.hard > 0 ? o.bone * clamp((k - o.hard + .16) / .16, 0, 1) : o.bone)          // how much of a bone it is there
   const on = (u, a) => { const [[x, y], [vx, vy]] = C(u / TOP); return [x - vy * a, y + vx * a] }, twig = (p, big) => { for (let i = 1; i < p.length; i++) for (let k = 0; k <= 1; k += .08) { const [x, y] = two(p[i - 1], p[i], k), w = (1.1 - .35 * (i - 1 + k)) * big; for (let a = -w; a <= w; a += .5) shown(...on(-y, x + a), M.pelt, .6) } }
-  s.group(() => { spine(); const big = 1 - part(o.bone, 0, .4); if (big > .2) for (const [y, , p] of TWIGS) twig([[wood(y)[0], y], ...p], big) }, M.rim, .2 * o.bone)
+  s.group(() => { spine(); for (const [y, , p] of TWIGS) { const big = 1 - part(dry(-y / TOP), 0, .4); if (big > .2) twig([[wood(y)[0], y], ...p], big) } }, M.rim, .2 * o.bone)
   if (which === "tail") return s
   { const [[x, y], v] = C(0), n = [-v[1], v[0]], q = (a, b) => [x + n[0] * a + v[0] * b, y + n[1] * a + v[1] * b], g = mix(1, 1.35, o.bone); s.group(() => s.poly([q(-2 * g, 3), q(2 * g, 3), q(.6, -5 * g), q(-.6, -5 * g)], M.iron, {puff: 1.6, lift: .6 + .8 * o.bone}), M.dark) }
-  const tie = 1 - part(o.bone + o.crack, .1, .9); if (tie > 0) { const at = (u, a) => { const [[x, y], [vx, vy]] = C(u / TOP); return [x - vy * (a + wood(-u)[0]), y + vx * (a + wood(-u)[0])] }          // the sinews where he holds it: they snap first
+  const tie = 1 - part(dry(.96) + o.crack * (1 - o.heal), .1, .9); if (tie > 0) { const at = (u, a) => { const [[x, y], [vx, vy]] = C(u / TOP); return [x - vy * (a + wood(-u)[0]), y + vx * (a + wood(-u)[0])] }          // the sinews where he holds it: they snap first
     for (const [x, k] of [[-1.8, .9], [1.6, 1], [.2, .8]]) for (let y = 94; y > 94 - 24 * k * tie; y -= .5) shown(...at(y, x * (1 - .3 * (94 - y) / 24) + .8 * Math.sin(-y * .3 + x)), M.coat, x < 0 ? 1 : -.4)
     for (let i = 0; i < Math.floor(tie * 6.99); i++) { const y = 70 - i * 2.4; s.line([at(y, -2.8), at(y + 1.2, 2.8)], 1.4, M.coat, {lift: i % 2 ? -.6 : .8}) } }
   // ---- the papers go with it, and in the air they are the ribbons at its tail
-  for (const [i, p] of SLIPS.entries()) { const small = mix(1, .62, part(o.bone, 0, 1)) * o.slips; if (small < .2) continue
+  for (const [i, p] of SLIPS.entries()) { const bone = dry(-p.y / TOP), small = mix(1, .62, part(bone, 0, 1)) * o.slips; if (small < .2) continue
     const [[x0, y0], [vx, vy]] = C(-p.y / TOP), h = Math.round(p.long * small), w = small < .8 ? 3 : p.w, sign = SIGN[p.sign], mid = (w - 1) / 2; let a = -90 + p.off + o.blow * (i % 2 ? 1 : -1) * (.7 + .2 * i), x = x0 - vy * p.x * small, y = y0 + vx * p.x * small
-    let at0; const still = o.bone < .1 && Math.abs(o.blow) < 12; if (still) { let u = p.x, v = p.y; for (let j = 0; j < p.thread; j++) { shown(...on(-v, u), M.tome, .4); u += Math.cos(a * R); v -= Math.sin(a * R) } at0 = [u, v] } else for (let j = 0; j < p.thread * small; j++) { shown(x, y, M.tome, .4); x += Math.cos(a * R); y -= Math.sin(a * R) }
+    let at0; const still = bone < .1 && Math.abs(o.blow) < 12; if (still) { let u = p.x, v = p.y; for (let j = 0; j < p.thread; j++) { shown(...on(-v, u), M.tome, .4); u += Math.cos(a * R); v -= Math.sin(a * R) } at0 = [u, v] } else for (let j = 0; j < p.thread * small; j++) { shown(x, y, M.tome, .4); x += Math.cos(a * R); y -= Math.sin(a * R) }
     if (still) { const [u0, v0] = at0; s.group(() => { for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const X = u0 + Math.round(r * Math.tan((a + 90) * R)) + c - mid, rag = r - p.long + 4, out = c === 0 || c === w - 1; if (rag > 0 && grain(c + i * 5, 3) * 4 < rag || out && grain(r + i * 9, c) > .8) continue; const f = (sign[r - 2] || "")[c - Math.round(mid) + 1] === "#"; shown(...on(-v0 - r, X), f ? M.eye : M.tome, f ? -1.2 + .8 * beat : out ? .6 : -.8) } }, M.dark, 0); continue }
     s.group(() => { for (let j = 0; j < h; j += .4) { const nx = -Math.sin(a * R), ny = -Math.cos(a * R); for (let c = 0; c < w; c += .4) { const q = Math.floor(c), r = Math.floor(j / small), rag = r - p.long + 4, out = q === 0 || q === w - 1; if (rag > 0 && grain(q + i * 5, 3) * 4 < rag || out && grain(r + i * 9, q) > .8) continue; const f = (sign[r - 2] || "")[q - Math.round(mid) + 1] === "#"; shown(x + nx * (c - mid), y + ny * (c - mid), f ? M.eye : M.tome, f ? -1.2 + .8 * beat : out ? .6 : -.8) } x += Math.cos(a * R) * .4; y -= Math.sin(a * R) * .4; a += (i % 2 ? 1 : -1) * (1 + .1 * Math.abs(o.blow)) * j / p.long } }, M.dark, 0) }
   // ---- the body: the palm, which tears open to a breast
