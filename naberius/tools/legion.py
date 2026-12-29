@@ -1449,6 +1449,7 @@ def by_claude(at):
 class Look:
     """What the owner's programs look with: the terminal on the PC, the Go's file manager. Everything about it: LOOK-PROTOCOL in the README of Legion."""
     AHEAD = 3                                   # pieces under way at the same time
+    HICCUP = 5                              # seconds: what took longer than that and didn't come isn't asked for once more in the same size
 
     def __init__(self, me=None, own=False):
         at = me.at if me is not None else home()
@@ -1565,8 +1566,8 @@ class Look:
             for left in (1, 0):
                 try:
                     return *self.read(at, first, size, stamp), time.monotonic() - begun
-                except Away:                    # a hiccup
-                    if not left:
+                except Away:                    # a hiccup, or a line that has become too slow for pieces of this size
+                    if not left or time.monotonic() - begun > self.HICCUP:
                         raise
                     time.sleep(.3)
             return None
@@ -1575,7 +1576,8 @@ class Look:
         if facts is not None:
             facts.update(size=whole, stamp=stamp)
         yield data
-        next_, end = first + len(data), whole if last is None else min(whole, last + 1)
+        at_ = next_ = first + len(data)
+        end = whole if last is None else min(whole, last + 1)
         if next_ >= end:
             return
         pool = concurrent.futures.ThreadPoolExecutor(self.AHEAD)
@@ -1585,13 +1587,21 @@ class Look:
                 few = len(self.streams) < 3              # many at once: each of them with less in its hands
                 size = min(BIG if few else BIG // 4, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
                 while next_ < end and len(ahead) < (self.AHEAD if few else 1):
-                    ahead.append(pool.submit(one, next_, min(size, end - next_)))
+                    ahead.append((size, pool.submit(one, next_, min(size, end - next_))))
                     next_ += min(size, end - next_)
-                while halt and not halt.is_set() and not ahead[0].done():
-                    concurrent.futures.wait([ahead[0]], .2)
+                asked, first_ = ahead[0]
+                while halt and not halt.is_set() and not first_.done():
+                    concurrent.futures.wait([first_], .2)
                 if halt and halt.is_set():
                     return
-                data, f, took = ahead.popleft().result()
+                try:
+                    data, f, took = first_.result()
+                except Away:
+                    if asked <= 1 << 18:
+                        raise
+                    ahead.clear(); next_, size, took = at_, 1 << 18, 1      # again from here, in small ones
+                    continue
+                ahead.popleft(); at_ += len(data)
                 yield data
         finally:                                # who doesn't want any more doesn't wait for what is under way
             self.streams.discard(me)
@@ -2163,7 +2173,7 @@ class Desk:
                 if not what:
                     return self.seen()
                 if what in ("list", "about", "find", "read", "small"):
-                    return self.look(who, {"do": what, **{k: q[k] for k in ("at", "sort", "stamp", "words", "more", "kind") if k in q}, **{k: self.number(q[k]) for k in ("first", "most", "size", "down", "since", "until", "least") if q.get(k)}})
+                    return self.look(who, {"do": what, **{k: q[k] for k in ("at", "sort", "stamp", "words", "more", "kind") if k in q}, **{k: self.number(q[k]) for k in ("first", "most", "size", "down", "since", "until", "least") if q.get(k)}}, gone)
                 if what == "echo":
                     return self.echo(who, q.get("head", ""))
                 if what == "ledger":
@@ -2196,8 +2206,8 @@ class Desk:
             raise No(400, "size", "That isn't a number.")
         return int(text)
 
-    def look(self, who, a):
-        """A question about a place, answered here or over there."""
+    def look(self, who, a, gone=None):
+        """A question about a place, answered here or over there. gone: as in request()."""
         head, _ = split(a.get("at"))
         if head == "store":
             return self.stored(who, a)
@@ -2207,7 +2217,7 @@ class Desk:
         if a["do"] == "read":
             self.box.carried = time.monotonic()         # the PC stays awake while files run through it
         if head != "box":
-            return self.far(head, who, a, a["do"] in ("read", "small"))
+            return self.far(head, who, a, a["do"] in ("read", "small"), gone)
         try:
             return self.eyes.answer(a)
         except No as n:
@@ -2237,7 +2247,7 @@ class Desk:
             self.coming[at] = threading.Thread(target=go, daemon=True)
         self.coming[at].start()
 
-    def far(self, head, who, a, big=False):
+    def far(self, head, who, a, big=False, gone=None):
         """Hands a question to a device and waits for what it says."""
         ask = types.SimpleNamespace(id=secrets.token_hex(8), head=head, who=who, what=a, big=big, made=time.monotonic(), taken=0, got=False, moved=0, answer=None)
         with self.lock:
@@ -2258,6 +2268,8 @@ class Desk:
                     nudged = now
                     with self.box.news:
                         self.box.news.notify_all()
+                if gone and now - ask.made > 1 and gone():      # whoever asked has given up: the line there is for the next one
+                    raise ConnectionAbortedError
                 with self.lock:
                     waiting = sum(o.taken and o.answer is None and o.big == big for o in self.asks if o.head == head) >= (self.LARGE if big else self.SMALL)
                     end = max(ask.taken, ask.moved) + self.QUIET if ask.taken else ask.made + (self.QUIET if waiting else self.PICK)
@@ -2340,11 +2352,13 @@ class Desk:
                 self.box.last[who] = time.monotonic()
 
     def moving(self, who, id_):
-        """A piece is on its way in."""
+        """A piece is on its way in. Gives whether anybody still waits for it."""
         with self.lock:
             for a in self.asks:
                 if a.id == id_ and a.head == who:
                     a.moved = time.monotonic()
+                    return True
+        return False
 
     def answered(self, who, id_, body, facts):
         with self.lock:
@@ -3694,10 +3708,12 @@ class Ear(http.server.BaseHTTPRequestHandler):
     def whole(self, ask):
         """All of what was sent along. While a piece of a file comes in, whoever waits for it knows that it moves."""
         blocks, left = [], self.left
+        if ask and not self.box.desk.moving(self.who, ask):
+            raise ConnectionAbortedError
         while left > 0 and (block := self.rfile.read(min(left, 1 << 18 if ask else 1 << 23))):
             blocks.append(block); left -= len(block)
-            if ask and left:
-                self.box.desk.moving(self.who, ask)
+            if ask and left and not self.box.desk.moving(self.who, ask):      # 4 MB for nobody would block a slow line for a minute
+                raise ConnectionAbortedError
         return b"".join(blocks)
 
     def hung_up(self):

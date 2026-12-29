@@ -152,6 +152,15 @@ def reading():
     w.close()
 
 
+def hung_up(c):
+    try:
+        return c.recv(1) == b""
+    except ConnectionError:
+        return True
+    except TimeoutError:
+        return False
+
+
 def lines():
     """The line that is held open: quick, nobody waits for somebody else, and nothing hangs."""
     w = World("lines", "go", "thor"); box, thor, H = w.look("box"), w.look("thor"), w.home("go")
@@ -174,6 +183,20 @@ def lines():
     want("a list meanwhile, and for somebody else", max(took(box.list, "go:/")[1], took(thor.list, "go:/")[1], took(thor.about, "go:/a.txt")[1]) < .3)
     said = w.box.give("thor", {"id": "a" * 16, "words": "x"}); want("news go through, too", until(lambda: said["id"] in w.heads["thor"].known["errands"], 2) is not None)
     hold.set(); [t.join(10) for t in readers]; want("and each gets his piece", [len(g[0]) for g in got], [4 << 20] * 6); eyes.read = read
+    # Whoever asked gives up: the line there isn't kept busy with 4 MB for nobody
+    eyes.read = lambda a: hold.wait(8) and read(a); hold.clear(); c = http.client.HTTPConnection("127.0.0.1", w.box.port); where = "/look/read?" + urllib.parse.urlencode({"at": "go:/big.bin", "first": 0, "size": 4 << 20}); c.request("GET", where, headers=signed(w, "box", w.boxed().key, "GET", where))
+    ask = until(lambda: next((a for a in w.desk.asks if a.taken), None)); c.close(); want("somebody who gave up isn't waited for", (bool(ask), until(lambda: not w.desk.asks, 3)), (True, True))
+    sent = [0]; c = socket.create_connection(("127.0.0.1", w.box.port), timeout=5); where = f"/look/piece?id={ask.id}&facts=0"; body = bytes(4 << 20); head = signed(w, "go", w.heads["go"].key, "POST", where, body)
+    c.sendall(f"POST {where} HTTP/1.1\r\nHost: 127.0.0.1:{w.box.port}\r\nContent-Length: {len(body)}\r\n{''.join(f'{k}: {v}\r\n' for k, v in head.items())}\r\n".encode() + body[:1000]); want("and the piece for them is turned away at its first bytes", hung_up(c)); c.close(); hold.set(); eyes.read = read
+    # The Wi-Fi gets slow in the middle of a big file: 4 MB don't come in time any more, small ones do
+    whole, box.read = box.read, None; data, tries = random.randbytes(30 << 20), []; put(f"{H}/film.bin", data)
+    def tired(at, first=0, size=1 << 20, stamp=""):
+        tries.append((first, size))
+        if first > 9 << 20 and size > 1 << 20:
+            time.sleep(.3); raise L.Away()
+        return whole(at, first, size, stamp)
+    box.read, box.HICCUP = tired, .2; film = no(lambda: b"".join(box.stream("go:/film.bin"))); box.read = whole; del box.HICCUP
+    want("a line that gets slow: on in small pieces, and nothing big asked for twice", (film == data, len(tries) - len(set(tries))), (True, 0)); os.unlink(f"{H}/film.bin")
     # Somebody else's answer, and an answer that got lost
     eyes.find = lambda a: hold.wait(1) and None or time.sleep(.7) or {"at": a["at"], "words": "", "hits": [], "more": "", "looked": 1, "in": "true"}
     t = threading.Thread(target=lambda: got.append(list(box.find("go:/", "x")))); t.start(); ask = until(lambda: next((a for a in w.desk.asks if a.taken), None))
