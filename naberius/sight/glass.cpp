@@ -20,6 +20,7 @@
 
 static const bool loud = getenv("NABERIUS_LOUD");
 #define TALK(...) do { if (loud) { fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+static const char *const LEAVING = "Hold both menu buttons, or Esc, to leave";
 static uint32_t wake;                                                           // something new to be seen
 static void nudge() { SDL_Event e{}; e.type = wake; SDL_PushEvent(&e); }
 
@@ -178,8 +179,8 @@ public:
             SDL_RenderTextureRotated(r, picture, nullptr, &q, turn, nullptr, SDL_FLIP_NONE);
         }
         if (wide < 1) tear(t);
-        if (!words.empty()) say(words, float(W) / 2, float(H) * .74f, b * 2 / 3 + 1, 0xfff0e6d6, wide > 0);
-        if (!small.empty()) say(small, float(W) / 2, float(H) * .74f + 13.f * float(b), std::max(2, b / 2), 0xff9a8c88, wide > 0);
+        const float low = float(H) * .74f; const float end = words.empty() ? low : say(words, float(W) / 2, low, b * 2 / 3 + 1, 0xfff0e6d6, wide > 0, 2);
+        if (!small.empty()) say(small, float(W) / 2, std::max(low + 13.f * float(b), end + 3.f * float(b)), std::max(2, b / 2), 0xff9a8c88, wide > 0);
         if (t < bar) { const float w = 60.f * float(b); fill((float(W) - w) / 2, 0, w, 13.f * float(b), 0xe609070b); fill((float(W) - w) / 2, 13.f * float(b), w, float(b), 0xff8e1e2a); say("Leave", float(W) / 2, 3.f * float(b), b, 0xffd03b2f, false); }
         if (px >= 0 && wide >= 1) for (int y = 0; y < 7; ++y) for (int x = 0; x < 11; ++x) if (const uint32_t c = ink(EYE[y][x])) { const int s = std::max(2, b / 2); fill(px * float(W) + float((x - 5) * s), py * float(H) + float((y - 3) * s), float(s), float(s), c); }
         SDL_RenderPresent(r);
@@ -206,15 +207,17 @@ private:
             fill(l - B, top, B * 2, B, y % 3 ? 0xff8e1e2a : 0xffd03b2f); fill(q - B, top, B * 2, B, y % 4 ? 0xff8e1e2a : 0xffd03b2f); fill(l - 2 * B, top, B, B, 0xff3a1016); fill(q + B, top, B, B, 0xff3a1016);
         }
     }
-    void say(const std::string &s, float x, float y, int z, uint32_t c, bool ground) {
+    // Says it in as many lines as it takes and returns where they end. More than `most_low` lines push the first ones up.
+    float say(const std::string &s, float x, float y, int z, uint32_t c, bool ground, int most_low = 99) {
         std::vector<std::string> lines{""}; const size_t most = size_t(std::max(10, W * 9 / 10 / (6 * z)));
         for (size_t i = 0; i < s.size();) { size_t e = s.find(' ', i); if (e == std::string::npos) e = s.size(); const std::string w = s.substr(i, e - i); if (!lines.back().empty() && lines.back().size() + 1 + w.size() > most) lines.emplace_back(); lines.back() += (lines.back().empty() ? "" : " ") + w; i = e + 1; }
-        const float Z = float(z);
+        const float Z = float(z); y -= 12 * Z * float(std::max(0, int(lines.size()) - most_low));
         for (const auto &l : lines) {
             const float w = float(l.size()) * 6 * Z; float at = std::floor(x - w / 2); if (ground) fill(at - 3 * Z, y - 2 * Z, w + 5 * Z, 12 * Z, 0xd009070b);
             for (const char ch : l) { const uint8_t k = uint8_t(ch); if (k >= 32 && k < 127) for (int j = 0; j < 7; ++j) for (int i = 0; i < 5; ++i) if (LETTERS[k - 32][j] >> (4 - i) & 1) fill(at + float(i) * Z, y + float(j + hangs(k)) * Z, Z, Z, c); at += 6 * Z; }
             y += 12 * Z;
         }
+        return y;
     }
     SDL_Texture *picture = nullptr; int tw = 0, th = 0, W = 0, H = 0, b = 8; float wide = 0; int64_t born = 0, drew = 0;
 };
@@ -307,19 +310,35 @@ private:
     Look &look; float high = 0; SDL_FingerID fingers[10] = {}; bool held = false, thumb = false; int64_t escape = 0, menu = 0, before = 0, pulled = 0; uint32_t was = 0; Bytes sent;
 };
 
+// Only the cave and the tear, with words, while something else fetches the picture: nab-box and Moonlight. Lines on standard input:
+// {"words": ..}, {"over": ..} says it and closes after a while, end of input closes at once. Leaving it: number 3.
+static int curtain(const Flat &job) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return 1;
+    wake = SDL_RegisterEvents(1); fcntl(0, F_SETFL, O_NONBLOCK); Look look; if (!look.open("Legion")) return 1;
+    Hands hands(look); std::string in; int64_t until = 0; look.words = word(job, "curtain"); look.small = LEAVING;
+    while (!hands.leave && !(until && now_ms() > until)) {
+        SDL_Event e; for (bool got = SDL_WaitEventTimeout(&e, 1); got; got = SDL_PollEvent(&e)) { if (until && now_ms() > until - 6300 && (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) return 0; hands.take(e); }
+        hands.tick(); char c[4096]; const ssize_t n = read(0, c, sizeof c); if (n == 0) return 0;
+        if (n > 0) in.append(c, size_t(n));
+        for (size_t nl; (nl = in.find('\n')) != std::string::npos; in.erase(0, nl + 1)) { Flat f; if (!flat(in.substr(0, nl), f)) continue; if (f.count("words")) look.words = word(f, "words"); if (f.count("over")) { look.words = word(f, "over"); look.small = "Press any button"; until = now_ms() + 7000; } }
+        look.draw(0);
+    }
+    return until ? 0 : 3;
+}
+
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0);
-    if (below_claude()) { fputs("Only the owner can look at a screen, not Claude.\n", stderr); return 1; }
     std::string s; for (char c; s.size() < 4096 && read(0, &c, 1) == 1 && c != '\n';) s += c;
     Flat job; if (!flat(s, job)) return 1;
     const std::string at = word(job, "listen"), see = word(job, "see");
     for (const auto &[k, v] : {std::pair{SDL_HINT_TOUCH_MOUSE_EVENTS, "0"}, {SDL_HINT_MOUSE_TOUCH_EVENTS, "0"}, {SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0"}, {SDL_HINT_APP_NAME, "Legion"}, {SDL_HINT_APP_ID, "legion-glass"}, {SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0"}}) SDL_SetHint(k, v);
+    if (job.count("curtain")) return curtain(job);                              // nothing is seen through this one
+    if (below_claude()) { fputs("Only the owner can look at a screen, not Claude.\n", stderr); return 1; }
     gst_init(&argc, &argv); if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) { TALK("%s", SDL_GetError()); if (!SDL_Init(SDL_INIT_VIDEO)) return 1; }
     wake = SDL_RegisterEvents(1); fcntl(0, F_SETFL, O_NONBLOCK);
     Look look; if (!look.open("Legion")) return 1;
     SDL_StartTextInput(look.win);
     Hands hands(look); std::unique_ptr<Ear> ear; std::string in; bool closing = false, touched = false; int tries = 0; int64_t until = 0, began = 0, hint = 0, seen = 0;
-    const std::string leaving = "Hold both menu buttons, or Esc, to leave";
     // Opens the port and asks to be introduced. The one who started this has the PC do that, and tells the key.
     auto ask = [&] {
         hands.ear = nullptr; ear = std::make_unique<Ear>(at); hands.ear = ear.get(); hands.drop(); began = now_ms(); touched = false; const int port = ear->open(); if (!port) return false;
@@ -327,7 +346,7 @@ int main(int argc, char **argv) {
         printf("{\"port\": %d, \"can\": {\"codecs\": [%s], \"w\": %d, \"h\": %d, \"fps\": 60}}\n", port, Decoder::can().c_str(), std::clamp(w, 640, 3840), std::clamp(h, 480, 2400)); return true;
     };
     auto shut = [&](const std::string &words) { look.words = words; look.small = ""; look.open_ = false; closing = true; until = now_ms() + (words.empty() ? 450 : 7000); };
-    look.words = "Looking for " + see; look.small = leaving; if (!ask()) return 1;
+    look.words = "Looking for " + see; look.small = LEAVING; if (!ask()) return 1;
     for (bool moving = true; !hands.leave && !(closing && now_ms() > until);) {
         SDL_Event e; bool got = SDL_WaitEventTimeout(&e, moving ? 1 : 4);
         while (got) { if (closing && now_ms() > until - 6300 && (e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) hands.leave = true; hands.take(e); got = SDL_PollEvent(&e); }
@@ -347,13 +366,13 @@ int main(int argc, char **argv) {
             if (look.open_) {
                 if (look.thin) { look.words = "The line is thin. Holding on."; look.small = ""; }
                 else if (!state.empty() && state != "ok" && state != "still" && state != "bye") { look.words = words; look.small = ""; }
-                else if (t - hint < 5000) { look.words = ""; look.small = leaving; }
+                else if (t - hint < 5000) { look.words = ""; look.small = LEAVING; }
                 else if (t - hint < 13000 && !shown.any) { look.words = ""; look.small = "You can look, but not touch: turn on Legion under Accessibility there."; }
                 else look.words = look.small = "";
             }
             if (ear->over) {
                 if (ear->left) shut(ear->word_().second.empty() ? "It was closed over there." : ear->word_().second);
-                else if (ear->on && ++tries <= 3) { TALK("broken, once more"); look.open_ = false; look.words = "The line broke. Trying once more."; look.small = leaving; moving = true; if (!ask()) break; }       // the last picture is behind the rock, the tear is shut
+                else if (ear->on && ++tries <= 3) { TALK("broken, once more"); look.open_ = false; look.words = "The line broke. Trying once more."; look.small = LEAVING; moving = true; if (!ask()) break; }       // the last picture is behind the rock, the tear is shut
                 else shut(ear->on ? "The line broke." : "Nothing came. Try it again.");
             }
         }
