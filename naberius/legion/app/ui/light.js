@@ -67,7 +67,7 @@ in vec2 a; void main(){ gl_Position = vec4(a, 0, 1); }`
 export const lightF = `#version 300 es
 precision highp float; precision highp int; out vec4 o;
 uniform vec2 size; uniform sampler2D far, mid, rock, near, live, ramp; uniform vec2 shift; uniform float time, wide;
-uniform int count; uniform vec4 lamp[24]; uniform vec2 how[24];      // where a light is and how far it reaches; how strong, and 1 = burns in the letter's colour
+uniform int count; uniform vec4 lamp[24]; uniform vec2 how[24];      // where a light is and how far it reaches (below 0: right at somebody's coat); how strong, and 1 = burns in the letter's colour
 uniform vec4 blaze;     // the big flame: x, y of its foot, width, height
 uniform vec4 fire;      // its light: x, y, depth, strength
 uniform vec3 book;      // the red ink: x, y, strength
@@ -113,8 +113,11 @@ void main(){
     if (m == 19) { t = g.g; n = vec2(0, -.4); lift = -.8; }
     if (m == 255) { n = vec2(0); lift = 0.; }
     vec3 N = vec3(n, sqrt(max(0., 1. - min(1., dot(n, n)))));
-    float hot = 0., other = 0.;
-    for (int i = 0; i < count; i++) { vec3 L = vec3(lamp[i].xy - q, lamp[i].z - z); float d = length(L), r = lamp[i].w, e = 1. + d * d / (r * r), k = how[i].x * max(0., dot(N, L / d) * .82 + .18) / (e * sqrt(e)); hot += k * (1. - how[i].y); other += k * how[i].y; }
+    float hot = 0., other = 0.; bool cloth = layer == 3 && (m == 3 || m == 4 || m == 33);          // his coat, its lining, and the cover of his book
+    for (int i = 0; i < count; i++) {
+      vec3 L = vec3(lamp[i].xy - q, lamp[i].z - z); float fold = 1.;
+      if (cloth && lamp[i].w < 0.) { fold = (own > .5 ? 1. : own > -.5 ? .42 : .08) * (1. - smoothstep(14., 44., L.y)); L.z = 17.; L.y *= .55; }      // reach below 0: this candle stands right at his coat. It doesn't print its round light on it, that runs up the ridges of the folds from below, leaves the valleys dark and is gone at his belt
+      float d = length(L), r = lamp[i].w, e = 1. + d * d / (r * r), k = fold * how[i].x * max(0., dot(N, L / d) * .82 + .18) / (e * sqrt(e)); hot += k * (1. - how[i].y); other += k * how[i].y; }
     if (fire.w > .02) {
       vec3 L = vec3(fire.xy - q, fire.z - z); float d = length(L), k = fire.w * max(0., dot(N, L / d) * .9 + .1) * 1.25 / (1. + d * d / 1500.);
       if (layer < 3 && q.y < floorY) {                      // he throws his shadow on the rock behind him
