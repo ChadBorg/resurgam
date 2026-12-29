@@ -7,6 +7,13 @@ import {Life, GROWN} from "./room-life.js"
 import {born} from "./birth.js"
 import * as E from "./errand.js"
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300          // seconds without anybody doing anything until he falls asleep
+// How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
+// What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
+// It has to end in 1 or null each time: the fire waits for that, and nothing else gets its scene before.
+export function together(all) {
+  const live = all.filter(j => !/failed|stopped/.test(j.state)); if (!live.length || live.every(over) && all.some(j => j.state === "failed")) return null
+  const known = live.every(j => j.size > 0), size = j => known ? j.size : 1; return live.reduce((n, j) => n + (j.state === "done" ? 1 : clamp(j.part || 0, 0, .999)) * size(j), 0) / live.reduce((n, j) => n + size(j), 0)
+}
 export class Cave {
   constructor(root) {
     this.root = root; const c = this.c = document.createElement("canvas"); c.style.cssText = "position:absolute;image-rendering:pixelated;background:#050308"; root.replaceChildren(c); this.setUp()
@@ -47,10 +54,7 @@ export class Cave {
   wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; yield* me.errand(midway) }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
-  sum(ids) {                                                 // how far they are together, 0 to 1. null: nothing of it moves any more
-    const all = ids.map(id => this.jobs.get(id)).filter(Boolean); if (!all.length || all.every(j => over(j) && j.state !== "done")) return null; const known = all.every(j => j.size > 0), whole = known ? all.reduce((n, j) => n + j.size, 0) : all.length
-    return all.reduce((n, j) => n + (j.state === "done" ? 1 : clamp(j.part || 0, 0, .999)) * (known ? j.size : 1), 0) / whole
-  }
+  sum(ids) { return together(ids.map(id => this.jobs.get(id)).filter(Boolean)) }
   *errand(midway) {
     const l = this.life; let b = null; const pick = () => l.pick(l.flock.filter(o => o.mode === "hang" && Math.abs(o.r.x) < 115)) || l.flock.find(o => o.mode === "hang"), fell = this.fell && Shell.clock() - this.fell.when < 2500 ? this.fell : null; this.fell = null
     if (fell) { b = E.stranger(l, fell); l.run(E.circles(l, b), "circles") } else b = pick()
