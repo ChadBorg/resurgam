@@ -163,13 +163,13 @@ check() {
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 if [[ "${1:-}" == "--check" ]]; then check; exit; fi
 sleep 2
-in_fps || exit 0
+in_fps || [[ -s "${note}" ]] || exit 0            # started with the Go too: something may be left from last time
 trap 'put_back; exit 0' TERM INT
 if [[ -s "${note}" ]]; then mapfile -t undo < "${note}"; fi
-echo "FPS mode on."; on=yes
-while [[ -n "${on}${theirs}" ]] || (( ${#undo[@]} )); do           # afterwards it stays until all is as it was
+on=""
+while in_fps || [[ -n "${on}${theirs}" ]] || (( ${#undo[@]} )); do           # afterwards it stays until all is as it was
     if in_fps; then
-        [[ -n "${on}" ]] || echo "FPS mode on again."
+        [[ -n "${on}" ]] || echo "FPS mode on."
         on=yes; set_up
     else
         [[ -z "${on}" ]] || echo "FPS mode off."
