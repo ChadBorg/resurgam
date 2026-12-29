@@ -38,7 +38,7 @@ export function draw(stage, s) {
   const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let heap = null, is = ""; if (!hole?.open) stage.raw = null; const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
   stage.start()
   // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
-  if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: 0}) }
+  if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: [6, 7].some(i => s.own?.(i) > .5) ? 1 : 0}) }          // it's the light of the two pairs in front, so it has their colour
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
