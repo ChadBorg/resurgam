@@ -184,6 +184,7 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 
     Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
     Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once
+    Shell.seeing({monitor: true})   // only with the PC: its next monitor. What there is to say comes in `note`
     Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
     Shell.veil(true)                // the page has something of its own over the picture (a menu, a question): touches and buttons are the page's until veil(false)
 
