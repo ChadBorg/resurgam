@@ -217,6 +217,8 @@ export class Whims {
   picks() {
     const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
   }
+  // The first thing of all that's painted beforehand is his book: he turns a page after a quarter of a minute already, and a round takes a slow device longer than that. book: the stage that has it
+  *books(stage) { try { yield* rehearses(stage, turns(0)) } finally { this.book = stage } }
   // What the next one needs, what he needs for turning a page, and when somebody touches him: the cave has it drawn while he reads. stage: another one than last time, and everything is new
   *makes(stage) { const next = this.next; try { for (const p of [turns(0), lost, this.all[next], ...(next === "eats" ? [turns(1)] : [])]) yield* rehearses(stage, p) } finally { if (next === this.next) this.made = stage } }
   // Once in every moment. Gives the name of the one whose turn it is
