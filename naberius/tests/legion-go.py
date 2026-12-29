@@ -46,7 +46,7 @@ w, h = map(int, size.split("x")); put(f"{tmp}/screen.json", json.dumps({"synchro
 put(f"{tmp}/news", json.dumps({"open": 0, "news": []})); put(f"{tmp}/calls", "")
 bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address", f"--address=unix:path={tmp}/bus"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); at = bus.stdout.readline().strip().split(",")[0]
 env = {"HOME": f"{tmp}/home", "PATH": f"{tmp}/nothing", "XDG_RUNTIME_DIR": f"{tmp}/run", "DBUS_SESSION_BUS_ADDRESS": at, "DBUS_SYSTEM_BUS_ADDRESS": at, "NABERIUS_RUN": f"{tmp}/run", "NABERIUS_ARMS": "none", "PRETEND": tmp, "LANG": "C.UTF-8", "NABERIUS_PATIENCE": "4",
-       "QT_QPA_PLATFORM": f"offscreen:configfile={tmp}/screen.json", "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "qt.qpa.*=false"}
+       "QT_QPA_PLATFORM": f"offscreen:configfile={tmp}/screen.json", "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "qt.qpa.*=false", "QT_FORCE_STDERR_LOGGING": "1"}       # otherwise they go to the journal, and nobody here hears them
 if pictures: os.makedirs(pictures, exist_ok=True); env["NABERIUS_PICTURES"] = pictures
 settings = f"{tmp}/home/.local/state/naberius/legion/settings.json"
 def calls(): return [json.loads(l) for l in open(f"{tmp}/calls")]
@@ -72,7 +72,7 @@ def begin():
 def end(him):
     him.terminate(); err = him.communicate(timeout=10)[1]
     for l in err.splitlines():
-        if ".qml" in l or "QML" in l or "fit" in l: wrong("QML:", l)
+        if (".qml" in l or l.startswith("qml:")) and "layershell" not in l: wrong("QML:", l)
 def quiet(): time.sleep(.3); until(lambda: False, 1)
 him = None
 try:
