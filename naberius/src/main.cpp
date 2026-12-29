@@ -67,7 +67,7 @@ public:
         shot = dir + "/game.jpg"; QFile::remove(shot); QFile::remove(dir + "/game.png");
         if (camera.state() != QProcess::NotRunning) { camera.kill(); camera.waitForFinished(300); }
         camera.setWorkingDirectory(dir);
-        camera.start("bash", {"-c", "gamescopectl screenshot \"$PWD/game.png\" >/dev/null 2>&1; for i in {1..40}; do magick game.png -resize '1400x1400>' -quality 85 new.jpg 2>/dev/null && mv new.jpg game.jpg && rm -f game.png && exit 0; sleep .05; done"});
+        camera.start("bash", {"-c", "touch -c ../legion-eye/turn; gamescopectl screenshot \"$PWD/game.png\" >/dev/null 2>&1; for i in {1..40}; do magick game.png -resize '1400x1400>' -quality 85 new.jpg 2>/dev/null && mv new.jpg game.jpg && rm -f game.png && exit 0; sleep .05; done"});
     }
     Q_INVOKABLE void askAboutGame(const QString &words) {
         const QString game = Hold::playing();

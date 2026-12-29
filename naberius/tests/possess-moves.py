@@ -29,6 +29,15 @@ for events, yours in ((((2, 0, 3), (2, 1, -4)), False), (((2, 0, 70), (2, 1, 60)
         t = threading.Thread(target=h.guard, daemon=True); t.start(); time.sleep(.1)
         os.write(mouse, b"".join(p.KEY.pack(0, 0, *e) for e in events)); assert h.touched.wait(.3) == yours, events
         h.touched.set(); t.join(1); os.close(mouse)
+# You play from another device: what legion-eye plugs in are your hands, too. What Steam makes out of them isn't looked at a second time.
+for name, events, yours in (("Legion pad", ((1, 305, 1),), True), ("Legion pad", ((3, 0, 3000),), False), ("Legion pad", ((3, 0, -30000),), True), ("Legion pad", ((3, 17, -1),), True), ("Legion touch", ((3, 57, 4), (1, 330, 1)), True), ("Microsoft X-Box 360 pad 0", ((1, 305, 1),), False)):
+    with tempfile.TemporaryDirectory() as top:
+        far = plug(top, "event3", (330,) if "touch" in name else (304, 305), vendor="4c47", bus="0006", where="devices/virtual/input/input7"); p.INPUT, p.DEVICES = top + "/input", top + "/dev"
+        with open(top + "/input/event3/device/name", "w") as f: f.write(name + "\n")
+        h = Hands(); h.fd, quiet = os.pipe(); os.set_blocking(h.fd, False)
+        t = threading.Thread(target=h.guard, daemon=True); t.start(); time.sleep(.1)
+        os.write(far, b"".join(p.KEY.pack(0, 0, *e) for e in events)); assert h.touched.wait(.3) == yours, (name, events)
+        h.touched.set(); t.join(1); os.close(far)
 # While he repeats what you showed him, the sticks move all the time and the reports come a little late: none of that is you.
 import collections, importlib.machinery, importlib.util, random
 random.seed(3); h = Hands(); sent = collections.deque(); end = time.monotonic() + 1.5; strange = 0

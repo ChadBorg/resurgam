@@ -34,6 +34,7 @@
 #include <sys/wait.h>
 #include <thread>
 #include <wayland-client.h>
+#include <xcb/xcb.h>
 
 static const bool loud = getenv("NABERIUS_LOUD");
 #define TALK(...) do { if (loud) { fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -289,7 +290,7 @@ private:
 class Shots {
 public:
     Shots(Film &film, Line &line) : film(film), line(line) {}
-    ~Shots() { quit = true; if (t.joinable()) t.join(); for (auto &m : pages) if (m.fd >= 0) close(m.fd); for (auto &m : pages) unlink(m.path.c_str()); if (s >= 0) close(s); if (quiet) level("info"); }
+    ~Shots() { quit = true; if (t.joinable()) t.join(); for (auto &m : pages) if (m.fd >= 0) close(m.fd); for (auto &m : pages) unlink(m.path.c_str()); if (!turnfile.empty()) unlink(turnfile.c_str()); if (x) xcb_disconnect(x); if (s >= 0) close(s); if (quiet) level("info"); }
     bool open(const std::string &run, const std::string &name) {
         sockaddr_un a{}; a.sun_family = AF_UNIX; const std::string at = run + "/" + name; if (at.size() >= sizeof a.sun_path) return false; memcpy(a.sun_path, at.c_str(), at.size());
         if ((s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)) < 0 || connect(s, reinterpret_cast<sockaddr *>(&a), sizeof a)) return false;
@@ -299,10 +300,12 @@ public:
         for (const int64_t end = now_ms() + 1000; !w && now_ms() < end;) if (!hear(end)) return false;
         const std::string dir = run + "/legion-eye"; if (mkdir(dir.c_str(), 0700) && errno != EEXIST) return false;
         for (const char *f; GDir *d = g_dir_open(dir.c_str(), 0, nullptr);) { while ((f = g_dir_read_name(d))) if (const int p = atoi(f); p > 0 && kill(p, 0)) unlink((dir + "/" + f).c_str()); g_dir_close(d); break; }          // what one left behind that was ended the hard way
-        for (int i = 0; i < 2; ++i) {                                           // it wants a name that ends like this. The name leads to memory that has none
+        for (int i = 0; i < 3; ++i) {                                           // it wants a name that ends like this. The name leads to memory that has none
             pages[i].fd = memfd_create("legion-eye", MFD_CLOEXEC); pages[i].path = dir + "/" + std::to_string(getpid()) + char('a' + i) + ".nv12.bin";
             if (pages[i].fd < 0 || symlink(("/proc/" + std::to_string(getpid()) + "/fd/" + std::to_string(pages[i].fd)).c_str(), pages[i].path.c_str())) return false;
         }
+        turnfile = dir + "/turn"; if (const int fd = ::open(turnfile.c_str(), O_CREAT | O_WRONLY | O_CLOEXEC, 0600); fd >= 0) close(fd);
+        look_for_steam();
         level("error"); quiet = true;                                           // or it writes a line into the journal for every picture
         t = std::thread([this] { run_(); }); return true;
     }
@@ -316,7 +319,7 @@ private:
     bool hear(int64_t until) {
         if (!ready(s, POLLIN, until)) return now_ms() < until;
         char b[65536], room[256]; iovec v{b, sizeof b}; msghdr h{}; h.msg_iov = &v; h.msg_iovlen = 1; h.msg_control = room; h.msg_controllen = sizeof room;
-        const ssize_t n = recvmsg(s, &h, MSG_CMSG_CLOEXEC); if (n <= 0) return false;
+        const ssize_t n = recvmsg(s, &h, MSG_CMSG_CLOEXEC); if (n <= 0) { gone = true; return false; }
         for (cmsghdr *c = CMSG_FIRSTHDR(&h); c; c = CMSG_NXTHDR(&h, c)) if (c->cmsg_type == SCM_RIGHTS) for (size_t i = 0; i < (c->cmsg_len - CMSG_LEN(0)) / 4; ++i) { int fd; memcpy(&fd, CMSG_DATA(c) + i * 4, 4); close(fd); }
         in.append(b, size_t(n));
         while (in.size() >= 8) {
@@ -326,34 +329,49 @@ private:
                 const uint32_t len = num(1); if (len < 1 || len + 8 > body.size()) continue; const std::string face = body.substr(8, len - 1); const uint32_t v = num(2 + (len + 3) / 4);
                 if (face == "gamescope_control" && v >= 3) { ask(2, 0, {num(0)}, face, {std::min(v, 3u), 4}); control = 4; } else if (face == "wl_output" && !output) { ask(2, 0, {num(0)}, face, {1, 5}); output = 5; }
             } else if (w0[0] == 3) done = true;
-            else if (output && w0[0] == output && op == 1 && num(0) & 1) { w = int(num(1)); h_ = int(num(2)); }
-            else if (control && w0[0] == control && op == 2 && body.size() > 4) { const std::string p = body.substr(4, num(0) - 1); for (int i = 0; i < 2; ++i) if (pages[i].path == p) took = i; }
+            else if (output && w0[0] == output && op == 1 && num(0) & 1) { w = int(num(1)); h_ = int(num(2)); if (num(3)) hz = int(num(3)); TALK("gamescope: %dx%d at %d", w, h_, hz); }
+            else if (control && w0[0] == control && op == 2 && body.size() > 4) { const std::string p = body.substr(4, num(0) - 1); bool mine = false; for (int i = 0; i < 3; ++i) if (pages[i].path == p) { took = i; mine = true; } if (!mine) other = true; }
         }
         return true;
     }
+    // gamescope keeps room for one wish at a time: whoever asks later before the next picture wins, and the other one hears nothing.
+    // Steam and Naberius ask, too, and theirs count more. Steam's wish is written on the X display until it is fulfilled; Naberius
+    // touches a file just before he asks. Then this waits for them, one picture long.
+    bool others() {
+        if (x && !xcb_connection_has_error(x)) for (const xcb_atom_t a : wishes) if (a) if (auto *r = xcb_get_property_reply(x, xcb_get_property(x, 0, root, a, XCB_ATOM_ANY, 0, 1), nullptr)) { const bool there = r->type != XCB_ATOM_NONE; free(r); if (there) return true; }
+        struct stat st{}; if (stat(turnfile.c_str(), &st) || (st.st_mtim.tv_sec == touched.tv_sec && st.st_mtim.tv_nsec == touched.tv_nsec)) return false;
+        const bool first = !touched.tv_sec; touched = st.st_mtim; return !first;
+    }
+    void look_for_steam() {
+        const char *n = getenv("DISPLAY"); int screen = 0; x = xcb_connect(n && *n ? n : ":0", &screen); if (xcb_connection_has_error(x)) return;
+        root = xcb_setup_roots_iterator(xcb_get_setup(x)).data->root; const char *names[] = {"GAMESCOPECTRL_REQUEST_SCREENSHOT", "GAMESCOPECTRL_DEBUG_REQUEST_SCREENSHOT"};
+        for (int i = 0; i < 2; ++i) if (auto *r = xcb_intern_atom_reply(x, xcb_intern_atom(x, 0, uint16_t(strlen(names[i])), names[i]), nullptr)) { wishes[i] = r->atom; free(r); }
+    }
     void run_() {
-        int turn = 0, missed = 0; GstCaps *caps = nullptr; GstBuffer *before = nullptr; int cw = 0, ch = 0;
-        for (int64_t next = now_us(); !quit;) {
-            if (film.rest) { usleep(30000); next = now_us(); continue; }
-            next += 1000000 / film.pace(); if (const int64_t wait = next - now_us(); wait > 1500) usleep(useconds_t(wait - 1500)); else if (wait < -100000) next = now_us();
-            took = -1; const int64_t asked = now_us(); ask(4, 2, {}, pages[turn].path, {2, 0});             // 2: everything that is to be seen, menus too
-            const int64_t end = now_ms() + 250; while (took != turn && now_ms() < end && !quit) if (!hear(end)) { if (now_ms() < end) { over("broken"); return; } break; }
-            if (took != turn) { if (++missed == 5) line.tell(Word, "{\"state\": \"still\", \"words\": \"Nothing is on your Go's screen at the moment.\"}"); continue; }       // something else took a picture at that moment, or no window is there and it draws none
-            if (missed >= 5) line.tell(Word, "{\"state\": \"ok\", \"words\": \"\"}");
-            missed = 0; struct stat st{}; fstat(pages[turn].fd, &st); const size_t size = size_t(st.st_size), row = size_t((w + 255) & ~255), want = row * size_t(h_) * 3 / 2;
+        int turn = 0, missed = 0; GstCaps *caps = nullptr; GstBuffer *before = nullptr; int cw = 0, ch = 0; int64_t due = now_us(), came = 0;
+        while (!quit) {
+            if (film.rest) { usleep(30000); due = now_us(); continue; }
+            const int64_t beat = 1000000000LL / std::max(24000, std::min(500000, hz)), pace = 1000000 / film.pace(); due = std::max(due + pace, now_us() - 100000);
+            if (came) { int64_t at = came; while (at + beat < due - beat / 4) at += beat; while (now_us() < at && !quit) { hear(now_ms()); if (const int64_t left = at - now_us(); left > 0) usleep(useconds_t(std::min<int64_t>(left, 20000))); } } else if (const int64_t wait = due - now_us(); wait > 0) usleep(useconds_t(wait));
+            if (others()) { other = false; for (const int64_t end = now_ms() + 90; !other && now_ms() < end && !quit;) hear(std::min(end, now_ms() + 5)); came = now_us(); }
+            took = -1; other = false; const int64_t asked = now_us(); ask(4, 2, {}, pages[turn].path, {2, 0});               // 2: everything that is to be seen, menus too
+            for (int64_t end = asked + 250000; took != turn && now_us() < end && !quit;) { if (!hear(std::min(now_ms() + 5, end / 1000 + 1)) && gone) { over("broken"); return; } if (other) { other = false; end = std::min(end, now_us() + beat * 2 + 8000); } }
+            if (took != turn) { came = now_us(); turn = (turn + 1) % 3; if (++missed == 8) line.tell(Word, "{\"state\": \"still\", \"words\": \"Nothing is on your Go's screen at the moment.\"}"); continue; }          // no window is there, and it draws none
+            if (missed >= 8) line.tell(Word, "{\"state\": \"ok\", \"words\": \"\"}");
+            came = now_us(); missed = 0; struct stat st{}; fstat(pages[turn].fd, &st); const size_t size = size_t(st.st_size), row = size_t((w + 255) & ~255), want = row * size_t(h_) * 3 / 2;
             if (!w || size < want) { TALK("a picture of %zu for %dx%d", size, w, h_); w = 0; for (const int64_t e = now_ms() + 50; now_ms() < e;) hear(e); if (!w) { over("broken"); return; } continue; }
             void *p = mmap(nullptr, size, PROT_READ, MAP_SHARED, pages[turn].fd, 0); if (p == MAP_FAILED) continue;
             const bool same = before && cw == w && ch == h_ && gst_buffer_get_size(before) == want && !gst_buffer_memcmp(before, 0, p, want);
             GstBuffer *g = nullptr; if (!same) { g = gst_buffer_new_allocate(nullptr, want, nullptr); gst_buffer_fill(g, 0, p, want); }
-            munmap(p, size); (void)!ftruncate(pages[turn].fd, 0); turn ^= 1; if (same) continue;             // nothing of it stays there. Nothing moved: nothing is sent
+            munmap(p, size); (void)!ftruncate(pages[turn].fd, 0); turn = (turn + 1) % 3; if (same) continue;                  // nothing of it stays there. Nothing moved: nothing is sent
             if (cw != w || ch != h_) { if (caps) gst_caps_unref(caps); cw = w; ch = h_; caps = gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, "NV12", "width", G_TYPE_INT, w, "height", G_TYPE_INT, h_, "framerate", GST_TYPE_FRACTION, 0, 1, "colorimetry", G_TYPE_STRING, "2:4:5:1", nullptr); }
             gsize offset[4] = {0, row * size_t(h_)}; gint stride[4] = {gint(row), gint(row)}; gst_buffer_add_video_meta_full(g, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_NV12, guint(w), guint(h_), 2, offset, stride);
-            gst_buffer_replace(&before, g); film.take(g, caps, w, h_, asked + 1000);
+            gst_buffer_replace(&before, g); film.take(g, caps, w, h_, asked);
         }
         if (before) gst_buffer_unref(before);
         if (caps) gst_caps_unref(caps);
     }
-    Film &film; Line &line; int s = -1, w = 0, h_ = 0, took = -1; uint32_t control = 0, output = 0; bool done = false, quiet = false; std::string in; Page pages[2]; std::atomic<bool> quit{false}; std::thread t;
+    Film &film; Line &line; int s = -1, w = 0, h_ = 0, took = -1, hz = 60000; uint32_t control = 0, output = 0; bool done = false, quiet = false, other = false, gone = false; std::string in, turnfile; timespec touched{}; Page pages[3]; xcb_connection_t *x = nullptr; xcb_window_t root = 0; xcb_atom_t wishes[2] = {}; std::atomic<bool> quit{false}; std::thread t;
 };
 
 // ------------------------------------------------------------------ the hands: buttons of the one who looks, as things plugged into this Go
@@ -535,6 +553,24 @@ private:
     bool up = false, dn = false;
 };
 
+// The game on this Go comes first: a look costs the graphics chip up to 7 % at 60 pictures a second (counted by the kernel). While
+// the chip has nothing left to give and the one who looks only watches, 30 have to do. Whoever plays from there gets all of them.
+class Busy {
+public:
+    Busy() { for (int i = 0; i < 4 && fd < 0; ++i) fd = open(("/sys/class/drm/card" + std::to_string(i) + "/device/gpu_busy_percent").c_str(), O_RDONLY | O_CLOEXEC); }
+    ~Busy() { if (fd >= 0) close(fd); }
+    int64_t pressed = 0;
+    bool easy(int64_t t) {
+        if (t - looked < 250 || fd < 0) return now;
+        looked = t; char b[8] = {}; if (pread(fd, b, sizeof b - 1, 0) <= 0) return now;
+        level += (atoi(b) - level) / 8;                                         // about the last two seconds
+        if (now ? level < 88 || t - pressed < 10000 : level > 96 && t - pressed > 10000) { now = !now; TALK("%s", now ? "the game needs the chip: 30 a second" : "room again"); }
+        return now;
+    }
+private:
+    int fd = -1; int64_t looked = 0; double level = 50; bool now = false;
+};
+
 // ------------------------------------------------------------------ one look
 static bool alive(const std::string &run, const std::string &name) {            // a compositor that ended leaves its socket behind, but not its lock
     const int fd = open((run + "/" + name + ".lock").c_str(), O_RDONLY | O_CLOEXEC); if (fd < 0) return false;
@@ -571,7 +607,7 @@ int main(int argc, char **argv) {
     line.begin(fd);
     const char *r = getenv("XDG_RUNTIME_DIR"); const std::string run = r ? r : ""; const bool game = !alive(run, "wayland-0") && alive(run, "gamescope-0");
     Sign sign; sign.by = word(job, "by"); sign.game = game; if (!sign.open(game ? "gamescope-0" : "wayland-0")) { TALK("no sign"); return end("broken"); }
-    Hands hands; Volume volume;
+    Hands hands; Volume volume; Busy busy;
     int code = 0;
     {
         Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may; hands.ready_();
@@ -599,6 +635,7 @@ int main(int argc, char **argv) {
             if (wl_display_dispatch_pending(sign.d) < 0) over("broken");
             if (!line.push()) over("left");
             if (p[0].revents && !line.pull([&](uint8_t kind, uint8_t, uint64_t, const char *b, size_t n) {
+                if (kind == Pad || kind == Point || kind == Roll || kind == Key) busy.pressed = now_ms();
                 switch (kind) {
                 case Ping: if (n == 8) line.tell(Echo, b, 8); break;
                 case Seen: if (n == 8) film.seen(get64(b)); break;
@@ -613,7 +650,7 @@ int main(int argc, char **argv) {
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
             if (now_ms() - line.heard > QUIET) over("broken");
             while (g_main_context_iteration(nullptr, FALSE)) {}
-            film.tick(); hands.tick(); sign.tick();
+            film.easy = busy.easy(now_ms()); film.tick(); hands.tick(); sign.tick();
             if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures, %ld left out, %ld KB", film.count.made, film.count.left, film.count.bytes / 1024); film.count.bytes = 0; }
         }
         hands.let_go();
