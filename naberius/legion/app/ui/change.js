@@ -65,7 +65,7 @@ export function* binds(me, {H, show, now, pose: torn}) {
       const turn = coil({x: u, y: v, turns: lerp(1.2, 4.2, part(k, [0, .7])), wide: lerp(9, 3.6, out(k)), step: lerp(7, 1, out(k)), tall: lerp(3, 1, k), to: [u - .5, v - lerp(14, 1, soft(part(k, [.2, 1])))]}), goal = {...mixed(winds, clasps, soft(q)), ...turn}
       show(beat(between(from, goal, k, {way: [0, .62], z: [0, .3], size: [.15, 1], head: [.1, .6], nod: [.1, .5], L: [.2, .9], Q: [.3, 1], web: [.3, 1]}, soft), i * 1.1, .5 * (1 - k)), false); if (k > .8) lit(me, ...[1, .3, 1, .4, .3].map(v => v * (1 - k) * 5)); if (i === 8 || i === 15) { H.jerk(1 - .4 * k); me.onFeel?.("tap") } yield 1 }
   // the ring. For a moment nothing shines, then the stone cracks three times
-  s.beast = null; lit(me, 0, 0, 0, 0, 0); s.band = {lit: 0, crack: 0}; H.jerk(1.2); me.onSound?.("ring"); a.how = 1.15; H.put(); yield 1; for (let i = 0; i < 6; i++) { H.put(); yield 1 }
+  s.beast = null; lit(me, 0, 0, 0, 0, 0); s.stone.turn = 0; s.band = {lit: 0, crack: 0}; H.jerk(1.2); me.onSound?.("ring"); a.how = 1.15; H.put(); yield 1; for (let i = 0; i < 6; i++) { H.put(); yield 1 }
   for (const [c, much, n] of [[1, 1, 8], [2, 1.2, 6], [3, 1.6, 7]]) { me.onSound?.("split"); me.onFeel?.("tap"); s.band = {lit: 1, crack: c}; H.jerk(much); splits(me, ...H.ring, 3 + 2 * c, 1); Object.assign(l, {jaw: .4 + .2 * c, lid: 1, tip: 4 + 2 * c}); for (let i = 0; i < n; i++) { a.how = 1.15 + (i < 2 ? .15 : 0); H.put(); s.band.lit = i < 3 ? 1 : .6; yield 1 } }
   // the pain goes. The fingers open one after the other, and the one in the middle looks at it
   Object.assign(l, {jaw: .15, lid: .5, ear: .2, tip: -2, x: 0}); Object.assign(r, {ear: 0}); a.out = 0; m.lid = .2; m.look = -1; m.down = .1; for (let i = 1; i <= 14; i++) { a.how = lerp(1.15, -1, soft(i / 14)); H.put(); s.band.lit = .6 + .2 * Math.sin(i * .5); yield 1 } l.lid = 0; l.jaw = 0; for (let i = 0; i < P(30); i++) { H.put(); s.band.lit = .6 + .3 * Math.sin(i * .35); yield 1 }
@@ -83,7 +83,7 @@ export const struck = (me, H, d) => { H.a.elbow = [59, -61 + d]; H.a.wrist = [73
 // ---- somebody waits: off the finger, into the crack, staff. Seven pictures, while the rest of him does something else already. It also begins with whatever it is just then
 export function* snaps(me) {
   const {s} = me, f = s.staff, rests = s.armL.what === "rests" && !s.beast, above = foot(KEY.dives, [OX, OY - 26]), down = foot(KEY.dives, [OX, OY]), stands = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]); let i = 0; me.stop("stone")
-  const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: i, id: rests ? "snap" + i : null}; i++ }, dusts = () => { for (let i = 0; i < 9; i++) { const d = me.rand() < .5 ? -1 : 1; me.puff(OX + d * 6 * me.rand(), 5, {vx: d * (.4 + 1.4 * me.rand()), vy: -.3 - me.rand(), g: .03, slow: .9, life: 10 + Math.floor(14 * me.rand()), m: M.bone, lift: -1.6, fade: .16}) } }
+  const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: i, id: rests && !s.stone.turn ? "c" + i : null}; i++ }, dusts = () => { for (let i = 0; i < 9; i++) { const d = me.rand() < .5 ? -1 : 1; me.puff(OX + d * 6 * me.rand(), 5, {vx: d * (.4 + 1.4 * me.rand()), vy: -.3 - me.rand(), g: .03, slow: .9, life: 10 + Math.floor(14 * me.rand()), m: M.bone, lift: -1.6, fade: .16}) } }
   lit(me, 1, 1, 1, .6, .6); let from = s.beast?.pose
   if (!from) { const r = ringAt(s.armL), at0 = [-Math.abs(r.x), r.y - (s.up || 0)]; s.band = {lit: 1, crack: 3}; me.onSound?.("wings"); yield 1; s.band = null; splits(me, ...at0, 6, .9); const o = at(finer(KEY.flies), at0); from = {...o, size: .62, tilt: 14}; show(flap(from, -.4, -.7)); yield 1 }
   const mid = mixed(from, above, .55); mid.way = mid.way.map(([x, y]) => [x, y - 10]); mid.size = 1; show(flap(mid, .55, .8)); yield 1; show(flap(above, .9, 1.1)); yield 1
@@ -93,10 +93,10 @@ export function* snaps(me) {
 }
 // It's his staff again, and stands where it always stands
 function stood(me) { const {s} = me; Object.assign(s, {beast: null, band: null, gone_staff: false, staffX: null, staffY: null}); Object.assign(s.staff, {fly: [0, 0, 0, 0], one: -1, close: 0, drop: -1, bend: 0}); lit(me, 0, 0, 0, 0, 0); me.stop("stone"); me.run(me.alive(), "stone") }
-// ---- back in his chair: it wants off his finger. n: how long the hand is still
+// ---- back in his chair: it wants off his finger. id: nobody sees the stone while he wears it, and then it begins where it began the last time (turn 0). So all the pictures of the way back are the same each time, and are painted before he gets up
 export function* returns(me) {
   const {s} = me, {left: l, right: r, mid: m, armL: L} = s, H = Hand(me), {a} = H, clasps = finer(KEY.clasps), winds = finer(KEY.winds), parts = finer(KEY.parts), stone = [OX, OY]; let t = 0; me.up = true; me.hush?.("left", "right", "mid"); me.stop("stone")
-  const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: t++} }, ring = v => { s.band = {lit: v, crack: 3} }
+  const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t, id: s.stone.turn ? null : "b" + t}; t++ }, ring = v => { s.band = {lit: v, crack: 3} }
   // it burns, and pulls the hand off the book and out to the side
   for (const v of [.3, 1, .4]) { ring(v); yield 2 } ring(1); me.onSound?.("split"); L.loose = 3; Object.assign(l, {look: -1, ear: .6, lid: 0}); m.look = -1; yield 2; L.loose = 4; yield 1
   for (const [e, w, what, n] of [[[57, -57], [33, -71], "rests", 1], [[59, -59], [44, -68], "swing", 2]]) { set(L, e, w, what, {loose: 4, roll: 0, how: 0, out: 0}); yield n } me.onSound?.("cloth")
