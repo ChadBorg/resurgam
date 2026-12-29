@@ -141,6 +141,15 @@ final class Line {
         }
     }
 
+    /** Where the PC is, and the key: only for Sight, which goes on from there by itself. */
+    synchronized String host() {
+        return host;
+    }
+
+    synchronized Key key() {
+        return key;
+    }
+
     // ---------------------------------------------------------------- one question
 
     /** One question, unsigned: only for linking. */

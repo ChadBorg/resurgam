@@ -45,10 +45,11 @@ final class Apollo {
 
     static final class Info {
         String version, gfe, name;
-        int codecs, running;
+        int codecs, running, rights = -1;               // rights: only Apollo has them, and -1 is "doesn't say"
         boolean paired, busy;
     }
 
+    static final int HANDS = 0x1f00;                    // of the rights: controller, touch, pen, mouse, keyboard
     private static final int MOST = 1 << 20;
     private static final SecureRandom CHANCE = new SecureRandom();
     private final String host;
@@ -68,6 +69,13 @@ final class Apollo {
         secure = port - 5;
         name();
         if (known != null) this.known = certificate(known);
+    }
+
+    /** The same one for another errand: ending goes on when the look itself has been stopped. */
+    Apollo again(Halt halt) throws GeneralSecurityException {
+        Apollo a = new Apollo(host, port, own, known == null ? null : known.getEncoded(), halt);
+        a.secure = secure;
+        return a;
     }
 
     /** Only for this once: Apollo knows a device by its certificate. */
@@ -218,6 +226,7 @@ final class Apollo {
             try {
                 x = ask(true, "serverinfo", "", 7000);
                 i.paired = tag(x, "PairStatus").equals("1");
+                if (!tag(x, "Permission").isEmpty()) i.rights = number(tag(x, "Permission"));
             } catch (No n) {
                 if (n.status != 401) throw n;           // it has forgotten us, or it's another one
             }
