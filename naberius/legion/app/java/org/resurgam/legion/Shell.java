@@ -395,7 +395,10 @@ final class Shell implements Carrier.Home {
             quiet = watch;
             if (!carrier.busy()) idle();
         }
-        if (want == (listening != null)) return;
+        if (want == (listening != null)) {
+            if (!want && !carrier.busy()) line.sheds();          // they went away: the question is closed already, the lines beside it aren't
+            return;
+        }
         if (!want) {
             listening.stop();
             listening = null;

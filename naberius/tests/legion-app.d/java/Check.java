@@ -744,6 +744,15 @@ public final class Check {
         ((Halt) f.get(load)).stop();
     }
 
+    /** Lines to the PC just now. */
+    static int open() {
+        try {
+            return ((JSONObject) world.ask("count")).optInt("open");
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     static void away() throws Exception {
         // the clocks
         world.ask("on", "who", "box", "clock", 9000);
@@ -757,9 +766,15 @@ public final class Check {
         world.ask("on", "who", "box", "clock", 0);
         until(() -> shell.state().optBoolean("online"), 15);
 
-        // nobody looks: nothing is asked
+        // nobody looks: nothing is asked, and the lines are closed at once, not when the PC has had enough of them
+        List<Thread> six = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) six.add(new Thread(() -> shell.look("/look", 5)));
+        for (Thread a : six) a.start();
+        for (Thread a : six) a.join();
+        want("six questions at once", open() >= 5);
         shell.on(() -> shell.seen(shell.stage.second, false));
         shell.on(() -> shell.seen(shell.stage.first, false));
+        want("and none of their lines is left", until(() -> open() == 0, 3));
         Thread.sleep(1500);
         world.ask("count");
         Thread.sleep(6000);

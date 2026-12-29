@@ -103,6 +103,13 @@ final class Line {
     void rest() {
         synchronized (idle) {
             rests = true;
+            sheds();
+        }
+    }
+
+    /** Closes the lines that wait for more. New ones may stay: another app may read a file through here while nobody looks (Drives). */
+    void sheds() {
+        synchronized (idle) {
             for (Wire w : idle) Halt.shut(w.socket);
             idle.clear();
         }
