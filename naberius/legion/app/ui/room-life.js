@@ -24,7 +24,7 @@ export class Life extends Play {
   // What the picture needs to know about this moment
   get state() {
     const s = this.s; s.time = this.time; s.bats = this.flock.filter(b => b.mode !== "given").map(b => {
-      const r = b.r; if (b.mode === "hang") return {...r, x: CX + r.x, y: r.y + (b.drop || 0), sway: b.sway + b.push, nod: b.nod, wake: b.wake, loose: b.loose, back: true}
+      const r = b.r; if (b.mode === "hang") return {...r, x: CX + r.x, y: r.y + (b.drop || 0), sway: b.sway + b.push, nod: b.nod, wake: b.wake, breath: b.breath, turn: b.turn, ear: b.ear, shiver: b.shiver, yawn: b.yawn, loose: b.loose, back: true}
       return {...b, x: CX + b.x, y: GY + b.y, sits: b.mode === "sit" || undefined, nick: r.nick || 0} }).filter(b => !b.away); return s
   }
   step() {

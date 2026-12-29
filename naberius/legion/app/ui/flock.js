@@ -1,7 +1,7 @@
 // The flock asleep, each one set by hand, point for point: no two alike. 0,0 is the upper edge of what a bat holds on to.
 // The body hangs behind that edge and begins below it; the toes come over it from behind. So the wood or the stone runs between foot and body.
 import {MAT as M, Sheet} from "./paint.js"
-const KEY = {"#": [M.batSkin, 0], "+": [M.batSkin, 3], "-": [M.batSkin, -2], ":": [M.dark, 0], o: [M.bat, 0], O: [M.bat, 4], e: [M.batEar, 0], E: [M.batEar, -2], r: [M.batRim, 0], q: [M.batRim, -1.6], a: [M.batArm, 1.4], f: [M.white, 0], F: [M.claw, -2], l: [M.batArm, .4], t: [M.throat, .6], T: [M.throat, -1], u: [M.throat, 2.4], c: [M.batArm, 2], k: [M.batArm, -1]}
+const KEY = {"#": [M.batSkin, 0], "+": [M.batSkin, 3], "-": [M.batSkin, -2], ":": [M.dark, 0], o: [M.bat, 0], O: [M.bat, 4], e: [M.batEar, 0], E: [M.batEar, -2], r: [M.batRim, 0], q: [M.batRim, -1.6], a: [M.batArm, 1.4], f: [M.white, 0], F: [M.claw, -2], l: [M.batArm, .4], t: [M.throat, 1.7], T: [M.throat, .2], u: [M.throat, 3.2], c: [M.batArm, 2], k: [M.batArm, -1]}
 const PART = {
   // wings closed in front of him, one over the other
   front: [8, `
