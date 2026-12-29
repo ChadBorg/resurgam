@@ -33,6 +33,7 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
   return s
 }
 // Shut, the long side of its pages to us. 0,0 is the middle of its lower end. k: how many of the six signs burn (3.4: the fourth is catching). hot: 0 asleep, 1 burns, 2 flares
+const lerp = (a, b, k) => a + (b - a) * k
 export const SIGNS = 5
 const CUT = [`
 #....#....#
@@ -89,20 +90,26 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
 }
-// The shut book hanging by its back, its narrow end towards us. 0,0 is the top of the back, which is round and thinner than the rest: the leaves pull the boards apart. The boards are longer than the leaves,
-// two points below, one here in front. lean: how far its lower end is aside
-export function narrow({lean = -2} = {}) {
-  const s = new Sheet(48, 52, 24, 8), H = 36, J = 5, dx = y => Math.round(lean * y / H), wide = y => (y < J ? [5, 7, 8, 8, 8][y] : 9 + 2.4 * (y - J) / (H - J)), at = (x, y, m, l, nx = 0, ny = 0) => s.put(x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
-  s.group(() => {
-    for (let y = 0; y < H; y++) { const w = Math.round(wide(y)); for (let x = -w; x < w; x++) { const i = Math.min(x + w, w - 1 - x); if (y >= J - 1 && i > 2 || y === H - 1 && i === 2) continue; const end = y > H - 7, d = x < 0 ? -1 : 1        // the round back, a groove, the boards: their edge lighter than their face, their corners gold
-      at(x, y, end ? M.gold : M.tome, y < J ? .6 - y * .4 - (y === J - 1 ? 1 : 0) : (i === 0 ? 1.8 : i === 1 ? 1.2 : -1.6) - (d > 0 ? .5 : 0) - (end ? .7 + (y === H - 6 ? .8 : 0) : grain(y >> 1, d) > .85 ? 1 : 0), d * .3, y < J ? -.6 : 0) } }
-    // the leaves, as on the edge we know: each as long as it is, some gape, one bundle has sunk; and what broke the edge goes on here
-    const high = (x, y) => { const seg = Math.floor((y + 9 * grain(x + 40, 4)) / (6 + 11 * grain(x + 40, 9))), g = grain(x * 7 + seg + 3, seg + 5); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
-    const crack = (x, y) => [[22, -.6]].some(([c, a]) => x < 3 && Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .7)
-    for (let y = J - 1; y < H; y++) { const w = Math.round(wide(Math.max(J, y))) - 3; for (let x = -w; x < w; x++) { const sunk = x >= 1 && x < 4 ? 1 : 0; if (y > H - 4 + sunk - (grain(x, 8) > .7 ? 1 : 0)) continue
-      const h = high(x, y), hole = y < J + (Math.abs(x + .5) > w - 2 ? 1 : 0) + sunk || h === -3 && y > J + 3 && y < H - 8 || crack(x, y); at(x, y, hole ? M.dark : M.stick, hole ? 0 : -3.1 + h * .4 + (x & 1 ? .4 : -.4) + (high(x, y - 1) !== h ? .6 : 0) - (y < J + 3 ? 1.2 : 0) - (x === -w || x === w - 1 ? 1.2 : 0)) } }
-    for (const [n, y0] of [[2, 15]]) CUT[n].forEach((r, j) => [...r].forEach((c, x) => { if (c === "#" && grain(x + n, j) < .9) at(x - 5, y0 + j, M.eye, grain(x + n * 3, j) > .7 ? -2.6 : -2) }))          // one of its signs, cold
-  }); return s
+// The shut book hanging by its back: the cover to us, and beside it, on the outer side, the leaves. 0,0 is the top of the back where he has it.
+// k: 1 at his side, 0 seen straight from the front, as it comes out of his lap. lean: how far its lower end swings aside
+const LEAF = 1
+export function carried({k = 1, lean = -2} = {}) {
+  const s = new Sheet(84, 60, 42, 10), H = 37, TOP = 4, w = Math.round(lerp(50, 28, k)), leaves = Math.round(6 * k), all = w + leaves + (k > .4 ? 2 : 0), L = -Math.round(all / 2) + Math.round(k), dx = y => Math.round(lean * y / H), at = (x, y, m, l, nx = 0, ny = 0) => s.put(L + x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
+  // its shadow on what's behind it
+  for (let y = TOP - 1; y < H + 2; y++) for (let x = -1; x < all + 2; x++) at(x, y, M.dark, 0)
+  // the back: round, on top, two ribs across it
+  for (let y = 0; y < TOP; y++) for (let x = [2, 1, 0, 0][y]; x < w - [2, 1, 0, 0][y]; x++) { const rib = x > 3 && x < 6 || x > w - 5 && x < w - 2; at(x, y, rib ? M.gold : M.tome, [1.6, 1, 0, -2][y] - (rib ? 1 : 0), 0, -.6) }
+  for (let y = 2; y < TOP; y++) for (let x = w; x < all - 1; x++) at(x, y, M.tome, y === 2 ? .4 : -1.6, .3, -.4)          // the back goes on round the corner
+  // the cover: leather, a gold line all round it, gold corners, one sign
+  const cx = w / 2 - .5, cy = 21.5, foot = H - 1
+  for (let y = TOP; y < H; y++) for (let x = 0; x < w; x++) {
+    const e = Math.min(x, w - 1 - x), f = foot - y, corner = e + f < 7, line = e === 3 && f >= 3 && y > TOP + 2 || f === 3 && e >= 3 || y === TOP + 3 && e >= 3, worn = grain(x >> 1, y) > .86 ? -.7 : grain(x, y >> 1) > .9 ? .6 : 0
+    at(x, y, corner || line ? M.gold : M.tome, corner ? (e + f === 6 ? -2 : e === 0 || f === 0 ? -.2 : -1) : line ? -1.8 - (grain(x, y) > .8 ? 1 : 0) : 1.1 + worn + (e === 0 && x === 0 ? 1 : 0) - (f === 0 ? 1.4 : 0) - (y === TOP ? 1 : 0), x < 2 ? -.4 : 0, 0) }
+  CUT[2].forEach((r, j) => [...r].forEach((c, x) => { if (c === "#") at(Math.round(cx - 5 + x), Math.round(cy - 3 + j), M.eye, grain(x + 6, j) > .75 ? -2.2 : -1.4) }))
+  // the leaves, between the two boards and a little shorter
+  if (leaves) for (let y = TOP; y < H; y++) { for (let i = 0; i < leaves; i++) { const x = w + i, end = H - 4 - (grain(i, 5) > .6 ? 1 : 0); if (y > end || y === TOP) { at(x, y, M.dark, 0); continue } const g = grain(i * 7 + (y + 9 * grain(i, 2) >> 3), i + 3); at(x, y, M.stick, LEAF + [-2.2, .5, -1.3, .7, -.9, .2][i % 6] + (g > .8 ? -1.6 : g < .15 ? .7 : 0) - (y < TOP + 3 ? 1.4 : 0)) }
+    if (k > .4) at(all - 2, y, y > H - 6 ? M.gold : M.tome, y > H - 6 ? -.6 : 1.6, .5), y > TOP && y < H - 1 && at(all - 1, y, y > H - 6 ? M.gold : M.tome, y > H - 6 ? -1.4 : .2, .6) }
+  return s
 }
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
 export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle

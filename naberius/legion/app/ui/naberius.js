@@ -161,15 +161,14 @@ function cupped(s, [x, y]) {
     h.finger([[4, 9], [4.4, 1], [6, -4.4], [9.6, -9.6]], 6); h.knuckle(4.6, 1)
   }, {up: true})
 }
-// The shut book hanging from his hand like a case, its narrow end towards us. So we see the hand from its side: the thumb goes down the one cover, the first finger down the other, behind it a little of the next,
-// and between them its round back fills his fist
+// The shut book hanging from his hand like a case: the hand comes from above with its back to us, the four fingers go over the cover, the thumb is behind it
 function clamps(s, [x, y]) {
   const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
-    h.finger([[9.4, 9], [11.6, 11], [11.6, 18]], 4, {claw: false})
-    h.plane([[-4.4, 2], [4.4, 2], [4.8, 4], [8.6, 4.4], [12, 7], [13, 10.6], [10, 13], [8, 10.6], [6, 8.6], [0, 7.8], [-6, 8.6], [-8, 10.6], [-9, 14], [-13, 13], [-11.6, 9.4], [-7.6, 7], [-4.8, 5.4]]); h.plane([[-3.4, 2.4], [1.6, 2.4], [2.4, 6], [-2, 6.8], [-5.6, 8.4], [-9.6, 11.6], [-9, 9], [-5, 6.8], [-3.2, 5]], 2); h.plane([[5, 5.4], [8.4, 6], [10.6, 10], [9.6, 13], [8, 10.6], [5.4, 8]], -1.4); h.seam([[4, 5], [5.6, 8]])
-    h.finger([[-9.4, 9], [-10.6, 13], [-10.4, 17], [-9, 23.4]], 6); h.finger([[9, 6.4], [10.4, 10], [10.4, 18], [9.6, 25.2]], 5); h.knuckle(-10.4, 13); h.knuckle(9, 5.6); h.knuckle(10, 11.6)
-  }, {floor: Math.round(y) + 5 + s.oy, hard: [Math.round(x) - 11 + s.ox, Math.round(x) + 9 + s.ox, Math.round(y) + 26 + s.oy]})
+    h.plane([[-4.6, 2], [4.6, 2], [7, 3.4], [11, 5], [13.6, 8], [13, 11], [8, 11.4], [3, 12], [-3, 12], [-9, 11.4], [-11, 8.4], [-11, 6.4], [-8, 4.4]]); h.plane([[-3.6, 2.6], [3, 2.6], [5, 4.6], [4, 6], [-.6, 6.4], [-6.6, 6.4], [-6.4, 5.2]], 2); h.plane([[7, 3.4], [11, 5], [13.6, 8], [13, 11], [10.8, 8], [7.6, 6]], -1.4)
+    const F = [[[-7.6, 8.6], [-8.6, 13.4], [-8.2, 17.6], [-6.8, 23]], [[-1.4, 9], [-1.8, 15], [-1.4, 19.6], [-.2, 25.6]], [[4.6, 8.8], [5, 14.2], [5.2, 18.6], [6, 24.4]], [[10.4, 8], [11.6, 12], [11.6, 15.4], [11.4, 20.4]]]
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v - .6); h.knuckle(p, q) }
+  }, {floor: Math.round(y) + 8 + s.oy, open: 2, hard: [Math.round(x) - 6 + s.ox, Math.round(x) + 6 + s.ox, Math.round(y) + 4 + s.oy]})
 }
 // The other hand on a leaf: thumb and first finger have it from the side, in front of its glow, the other three are folded away
 function pinches(s, [x, y]) {
@@ -274,7 +273,7 @@ function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = fals
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
-    if (over || l && r) { if (open && [1, -1, 2, -2].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
+    if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
 }
