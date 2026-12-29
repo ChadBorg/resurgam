@@ -135,6 +135,9 @@ def reading():
     want("into a file here", look.save("go:/f.bin", f"{w.at}/here.bin") and get(f"{w.at}/here.bin") == data); want("stopped: nothing is left", (look.save("go:/f.bin", f"{w.at}/no.bin", lambda *_: False), [n for n in os.listdir(w.at) if "no.bin" in n]), (None, []))
     blocks = look.stream("go:/f.bin"); next(blocks); put(f"{H}/f.bin", data[::-1]); want("changed in the middle: never a mixture", no(lambda: sum(map(len, blocks))), "changed")
     want("a stamp of another version", no(look.read, "go:/f.bin", 0, 10, "1-1"), "changed")
+    was, first = os.stat(f"{H}/f.bin"), look.read("go:/f.bin", 0, 10)[1]["stamp"]; time.sleep(.02)
+    with open(f"{H}/f.bin", "r+b") as f: f.write(b"written over")
+    os.utime(f"{H}/f.bin", ns=(was.st_atime_ns, was.st_mtime_ns)); want("written over and its time set back: never a mixture", no(look.read, "go:/f.bin", 10, 10, first), "changed"); put(f"{H}/f.bin", data[::-1])
     # Somebody in between changes one letter
     me = w.head("thor"); eye = L.Look(me, own=True); call = me.call
     def turned(*a, **k):

@@ -66,6 +66,8 @@ Go, PC and Thor can see each other's files once they are linked. You can look, o
 
 Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
 
+A file that changes while it's copied arrives as it was before or as it is after, never as a mixture. One exception, only for files on the PC: a program that writes into a file and sets its date back, as VeraCrypt does with an open container. Windows doesn't tell us that. Close it before you copy it.
+
 The PC and the app on the Thor fetch new versions by themselves and put them in when nothing is under way. `legion update` on the PC looks at once, `legion update off` keeps the PC as it is. The Go gets its part with the system.
 
 ## Working on him

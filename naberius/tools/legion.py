@@ -968,7 +968,8 @@ class Eyes:
 
     @staticmethod
     def stamp(s):
-        return f"{s.st_mtime_ns:x}-{s.st_size:x}"
+        """Which version of a file this is. Whoever writes into it and sets its time back can't set back when that was; only Windows doesn't tell us that."""
+        return f"{s.st_mtime_ns:x}-{s.st_size:x}" + ("" if WINDOWS else f"-{s.st_ctime_ns:x}")
 
     def open(self, parts):
         """The file itself. What was checked and what is open must be the same."""

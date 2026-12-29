@@ -2,7 +2,7 @@
 import json, os, re, shutil, subprocess, sys, tempfile
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 if not shutil.which("git") or not shutil.which("openssl"):
-    print("Legion's publish.sh: not tried, git or openssl is missing here"); sys.exit()
+    sys.exit("WRONG: publish.sh can't be tried, git or openssl is missing here")
 top = tempfile.mkdtemp(prefix="legion-publish-"); bad = tried = 0
 env = {"PATH": os.environ["PATH"], "HOME": top, "TMPDIR": top, "LEGION_KEY": f"{top}/key", "REMOTE": f"{top}/there", "OUT": f"{top}/out", "GIT_CONFIG_NOSYSTEM": "1",
        **{f"GIT_{who}_{k}": v for who in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "Tester"), ("EMAIL", "tester@example.invalid"))}}

@@ -8,7 +8,7 @@ wrong() { echo "WRONG: $*"; bad=1; }
 
 # What he understands: expected|spoken
 while IFS='|' read -r want words; do
-    got="$("${bat}" --check-orders <<< "${words}")"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
+    got="$("${bat}" --check-orders <<< "${words}")" || wrong "\"${words}\" ended him"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
     [[ "${got}" == "${want}" ]] || wrong "\"${words}\" was taken as \"${got}\" instead of \"${want}\""
 done < tests/orders.txt
 # What counts as an answer to a question of the mother box: yes, no, later or nothing
