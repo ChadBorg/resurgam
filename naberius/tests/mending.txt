@@ -61,3 +61,6 @@ free  grep -rn "rm -f" ~/.config
 free  grep -r "sudo dnf" ~
 free  diff -r ~/.config/a ~/.config/b
 free  cat ~/.config/k*rc
+ask   cat ~/.local/state/naberius/legion/settings.json
+ask   cp ~/.local/share/user-places.xbel /tmp/x
+ask   ls /run/user/1000/kio-fuse-abcdef/webdav

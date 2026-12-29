@@ -110,3 +110,8 @@ ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff /usr/share/e
 ask   git -C /var/home/somebody/.local/share/naberius/resurgam diff ../../../.config x
 ask   git -C /var/home/somebody/.local/share/naberius/resurgam blame --contents=/var/home/somebody/x README.md
 free  git -C /var/home/somebody/.local/share/naberius/resurgam diff main..origin/main -- naberius/tools; git -C /var/home/somebody/.local/share/naberius/resurgam show HEAD:README.md
+ask   cat ~/.local/state/naberius/legion/settings.json
+ask   head -c 300 ~/.local/state/naberius/legion/ledger.txt
+ask   cat ~/.local/share/user-places.xbel
+ask   ls /run/user/1000/kio-fuse-abcdef/webdav/127.0.0.1/box
+ask   cat ~/.local/share/recently-used.xbel
