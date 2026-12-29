@@ -57,7 +57,7 @@ export function draw(stage, s) {
   const br = Math.round(s.breath); put("trunk" + br, () => trunk({breath: br}), X, Y)
   for (const [a, d] of [[s.armL, -1], [s.armR, 1]]) { const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br, towards: (a || LIE).what === "lie"}; put("sleeve" + pose(o), () => back(o), X, Y, {flip: d < 0}) }
   put("yoke" + br, () => yoke({breath: br}), X, Y); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1}; put("lap" + pose(o), () => lap(o), X, Y) }
-  const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1}, p = stage.part("arm" + pose(o), () => arm(o)); stage.sprite(p, d > 0 ? X : X, Y, {flip: d < 0}); return p }
+  const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0}, p = stage.part("arm" + pose(o), () => arm(o)); stage.sprite(p, d > 0 ? X : X, Y, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
   const outer = (h, d) => { const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0}; put("side" + pose(o), () => side(o), X + d * (17 + (h.x || 0)), Y - 92 - br + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   outer(s.left, -1); outer(s.right, 1)
