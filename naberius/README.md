@@ -81,8 +81,9 @@ The PC and the app on the Thor fetch new versions by themselves and put them in 
 Each of the three can show the screen of the other two, and you can use that device from there.
 
 - **On the Go,** say "show me my Thor" or "connect to the mother box", on the desktop or in Game Mode. Holding both small menu buttons, or Esc, leaves.
-- **On the PC,** type `legion sight go` or `legion sight thor`.
-- **On the Thor,** in the Legion app.
+- **On the PC,** type `legion`, choose the Go or the Thor and press S. `legion sight go` or `legion sight thor` does it in one line.
+- **On the Thor,** open the Legion app, pick the PC or the Go and press "See its screen". Back closes it. The lower screen has a pad for the pointer and a line to type in. On the Thor's own page, "Show this screen on your PC" or "on your Go" goes the other way.
+- **If the PC sleeps,** "See its screen" wakes it, waits, and goes on by itself. "Wake it" beside it only wakes it. That works in the Wi-Fi at home, and once the PC has been on while the app was open. Where it can't work, the page says why.
 
 Good to know:
 
