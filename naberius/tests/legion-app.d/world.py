@@ -63,7 +63,7 @@ class Line:
     """Between the app and the PC."""
     def __init__(self, to):
         self.to, self.rate, self.cut, self.flip, self.dead, self.through, self.calls, self.open = to, 0, 0, 0, False, 0, 0, set()
-        self.port = port()
+        self.port = port(); self.lose = self.slow = self.late = self.orders = 0; self.due = set()
         while len(str(self.port)) != len(str(to)):
             self.port = port()
         self.s = socket.socket(); self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.s.bind(("127.0.0.1", self.port)); self.s.listen(50)
@@ -96,7 +96,13 @@ class Line:
                         self.flip -= 1; d = d[:3000] + bytes([d[3000] ^ 1]) + d[3001:]
                     if self.cut and self.through >= self.cut:
                         self.cut = 0; self.hang(); break
+                if up and b"POST /look/copy HTTP" in d:
+                    self.orders += 1; time.sleep(self.slow); self.due.add(y)
+                if not up and x in self.due:    # the order's answer stays away for a while: the news may overtake it
+                    self.due.discard(x); time.sleep(self.late)
                 y.sendall(d)
+                if up and self.lose and b"POST /look/copy HTTP" in d:      # the order arrives, its answer never does, and the line is gone for a while
+                    self.lose -= 1; self.dead = True; self.shut(x); time.sleep(.5); self.hang(); threading.Timer(5, lambda: setattr(self, "dead", False)).start(); break
         self.shut(x); self.shut(y)
 
     def shut(self, s):
@@ -164,6 +170,14 @@ class World:
     def pair(self, o):
         return re.search(r"\b([A-Z]{4})[- ]?([A-Z]{4})\b", self.box.do("pair")).expand(r"\1\2")
 
+    def told(self, o):
+        """What the PC tells the Go. Asked as the Go asks, or the PC would think it an old one."""
+        import importlib.util
+        if not hasattr(self, "L"):
+            spec = importlib.util.spec_from_file_location("legion", CODE); self.L = importlib.util.module_from_spec(spec); sys.modules["legion"] = self.L; spec.loader.exec_module(self.L)
+        head = self.L.Head(self.go.state)
+        return {"he": head.ask("GET", f"/wait?after=0&of=&v={self.L.V}&quick=1&free=50&look=1&sight=1&one=1").get("he", ""), "copies": head.ask("GET", "/look/copies?after=0").get("copies", [])}
+
     def packed(self, o):
         import importlib.util
         spec = importlib.util.spec_from_file_location("legion", CODE); m = importlib.util.module_from_spec(spec); sys.modules["legion"] = m; spec.loader.exec_module(m)
@@ -208,7 +222,7 @@ class World:
         self.line.hang()
 
     def count(self, o):
-        got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2}
+        got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2, "lose": self.line.lose, "orders": self.line.orders}
         self.line.through = self.line.calls = 0
         return got
 

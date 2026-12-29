@@ -5,6 +5,7 @@ import {Life, set} from "./room-life.js"
 import {CX, GY, LIE, draw} from "./scene.js"
 import {page as writes} from "./book.js"
 import {MAT as M} from "./paint.js"
+import {HABITS, SOON} from "./pace.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
 // Where his head is while the hand is there: it comes to meet it, out and down
@@ -197,24 +198,29 @@ export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}         
 // Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
 const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|lace)/
 export function* rehearses(stage, piece) {
-  const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], other = {}, seen = {start() {}, dot() {}, sprite() {}, finish() {}, part(key, make) { if (HIS.test(key) && !stage.parts.has(key) && !todo.some(t => t[0] === key)) todo.push([key, make]); return stage.parts.get(key) || other }}; other.more = {heart: [0, 0]}
+  const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], seen = new Set(), none = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}, part = (key, make) => { if (HIS.test(key) && !seen.has(key) && !stage.kept.has(key)) todo.push([key, make]); seen.add(key); return stage.kept.get(key) || none }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
   for (let i = 0; i < 8; i++) { writes(i); yield 0 }          // what's written on the pages
-  for (let i = 0; !act.over && i < 2000; i++) { l.step(); draw(seen, l.state); if (i % 12 === 11) yield 0; while (todo.length) { stage.part(...todo.shift()); yield 1 } }
+  // Each moment breathed in and breathed out, for nobody knows which it will be. And what's new of the book on each of its four pages: he may have turned to any of them by then
+  const {s} = l, b = s.book; for (let i = 0; !act.over && i < 2000; i++) {
+    l.step(); const {breath} = s, {n, bitten} = b, was = seen.size; for (s.breath of new Set([0, 1, breath])) { draw(dry, l.state); while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } s.breath = breath
+    if (seen.size > was && [...seen].slice(was).some(k => k.startsWith("vee"))) { for (let k = 1; k < 4; k++) { b.n = n + k; if (bitten != null) b.bitten = bitten + k; draw(dry, l.state); while (todo.length) { stage.drawn(...todo.shift()); yield 1 } } b.n = n; b.bitten = bitten } if (i % 4 === 3) yield 0
+  }
 }
-// When one of them has its turn: every one to three minutes, never the same twice in a row, and rather one that hasn't been for long. Not in the first twenty seconds after something was sent, not when he sleeps, is away or on his way (me.up),
-// and none while the Thor is hot: then only the lace, once
+// When one of them has its turn (how often: pace.js), never the same twice in a row, and rather one that hasn't been for long. Whether he may at all, the cave says (idle, free in below.js).
+// While the Thor is hot there's none of them, only the lace, once
 export class Whims {
-  constructor(life, all = QUIRKS, stage = () => null) { this.stage = stage; this.life = life; this.all = all; this.past = []; try { this.past = JSON.parse(sessionStorage.getItem("quirks") || "[]") } catch { /* then he has no memory of it */ } this.waits(30, 90) }
-  waits(least = 60, most = 180) { this.left = 24 * this.life.between(least, most); this.next = this.picks(); this.made = null }
+  constructor(cave, all = QUIRKS) { this.cave = cave; this.life = cave.life; this.all = all; this.past = []; try { const was = JSON.parse(sessionStorage.getItem("quirks")); if (Array.isArray(was)) this.past = was.filter(n => Object.hasOwn(all, n)) } catch { /* then he has no memory of it */ } this.waits(SOON) }
+  waits(w = HABITS) { this.left = 24 * this.life.between(...w); this.next = this.picks(); this.made = null }
   picks() {
     const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
   }
-  // While he only reads, what the next one needs is drawn, a part at a time; and what he needs when somebody touches him
-  makes() { const g = this.stage(); if (!g || g === this.made) return; if (g !== this.on) { this.on = g; this.todo = (function* (all) { for (const p of all) yield* rehearses(g, p) })([lost, this.all[this.next]]) } if (this.todo.next().done) { this.made = g; this.on = null } }
-  // Once in every moment. busy: something else is going on. Gives the name of the one whose turn it is
-  moment(busy) {
-    const l = this.life, {s} = l, lately = l.lost != null && l.n - l.lost < 3; l.lost = null; if (busy) { if (!l.quirk) this.left = Math.max(this.left, 24 * 20); return null } if (l.up || l.asleep || s.away || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
-    if (lately && l.hot < 2) return "lost"; if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (l.n % 4 === 1) this.makes(); if (--this.left > 0) return null
+  // What the next one needs, and what he needs when somebody touches him: the cave has it drawn while he reads. stage: another one than last time, and everything is new
+  *makes(stage) { const next = this.next; try { for (const p of [lost, this.all[next]]) yield* rehearses(stage, p) } finally { if (next === this.next) this.made = stage } }
+  // Once in every moment. Gives the name of the one whose turn it is
+  moment() {
+    const c = this.cave, l = this.life, {s} = l, lately = l.lost != null && l.n - l.lost < 3; l.lost = null; if (!c.idle(true) || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
+    if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (!c.idle()) return null; if (lately) return "lost"
+    if (this.left > 0) this.left--; if (this.left > 0 || this.made !== c.stage || !c.free()) return null
     const name = this.next, names = Object.keys(this.all); this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
   }
   // called: somebody wants something of him

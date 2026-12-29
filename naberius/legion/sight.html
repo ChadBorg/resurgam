@@ -6,7 +6,7 @@
 "use strict";
 // The PC's window onto the Go and the Thor. Legion on this PC serves it on 127.0.0.1 and hands the other screen's pictures through; nothing
 // is kept. The same cave and the same tear as in sight/glass.cpp. What the records mean: tools/legion_sight.py.
-const SHAPE = 1, PICTURE = 2, SOUND = 3, WORD = 4, ECHO = 5, PAD = 16, POINT = 17, ROLL = 18, PING = 19, KEY = 20, TEXT = 21, SEEN = 22, WISH = 23, BYE = 24;
+const SHAPE = 1, PICTURE = 2, SOUND = 3, WORD = 4, ECHO = 5, PAD = 16, POINT = 17, ROLL = 18, PING = 19, KEY = 20, TEXT = 21, SEEN = 22, WISH = 23, BYE = 24, TOLD = 25;
 const pic = document.getElementById("pic"), rock = document.getElementById("rock"), light = pic.getContext("2d", {alpha: false, desynchronized: true}), stone = rock.getContext("2d");
 const secret = location.hash.slice(1), now = () => performance.now(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 history.replaceState(null, "", "/sight");                               // it's good only once, and stands nowhere any more
@@ -85,14 +85,14 @@ function decode(codec) {
     decoder.configure(how(codec));
 }
 function beg() { if (now() - begged > 300) { begged = now(); tell(WISH, new TextEncoder().encode('{"key": true}')); } }
-let ears = null, sound = null, next = 0;
+let ears = null, sound = null, next = 0, played = 0;
 function hear(data) {
     if (!ears) {
         sound = new AudioContext({latencyHint: "interactive", sampleRate: 48000});
         ears = new AudioDecoder({error() { ears = null; }, output(a) {
             const buf = sound.createBuffer(2, a.numberOfFrames, 48000); for (let c = 0; c < 2; ++c) a.copyTo(buf.getChannelData(c), {planeIndex: Math.min(c, a.numberOfChannels - 1), format: "f32-planar"}); a.close();
             const t = sound.currentTime; if (next < t + .005) next = t + .03; if (next > t + .15) return;           // too much lies there already: it would only get later
-            const s = sound.createBufferSource(); s.buffer = buf; s.connect(sound.destination); s.start(next); next += buf.duration; }});
+            const s = sound.createBufferSource(); s.buffer = buf; s.connect(sound.destination); s.start(next); next += buf.duration; played += buf.length; }});
         ears.configure({codec: "opus", sampleRate: 48000, numberOfChannels: 2});
     }
     ears.decode(new EncodedAudioChunk({type: "key", timestamp: Math.round(now() * 1000), data}));
@@ -217,7 +217,7 @@ addEventListener("pagehide", () => tell(BYE));
     line = new WebSocket(`ws://${location.host}/sight/page`); line.binaryType = "arraybuffer"; line.onmessage = come; line.onclose = () => leave("Legion on this PC has ended. Start it again and ask once more.");
     line.onopen = () => {
         line.send(JSON.stringify({page: secret, can: {codecs, w: Math.round(screen.width * devicePixelRatio), h: Math.round(screen.height * devicePixelRatio), fps: 60}}));
-        setInterval(() => { const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); }, 500); setInterval(buttons, 4);
+        setInterval(() => { const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); const p = new DataView(new ArrayBuffer(8)); p.setBigUint64(0, BigInt(Math.round(played))); tell(TOLD, p); }, 500); setInterval(buttons, 4);
     };
 })();
 </script>

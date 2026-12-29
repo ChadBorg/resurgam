@@ -67,6 +67,8 @@ final class Shell implements Carrier.Home {
     private boolean look = true, whole = true;
     private volatile String why = "";
     private String told = "";
+    private final Map<String, Word> lately = new LinkedHashMap<>();         // what the PC's news told last of each copy
+    private long turn;                                  // so many news with copies have come. Under lately
     String mac = "", lan = "";                          // the PC's, for waking it
 
     Shell(Phone phone, Files.Shelf shelf, Pictures pictures) {
@@ -74,6 +76,7 @@ final class Shell implements Carrier.Home {
         facts = phone.facts();
         files = new Files(line, turns, hands, shelf, pictures);
         sounds = new Sounds(shelf);
+        phone.keep("volume", "");                       // up to 1.0.2, when 10 of 10 was as loud as 3 is now. Everybody begins at 7 again, so nobody gets a fright
         sounds.set(!phone.kept("sound").equals("off"), volume());
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
@@ -191,7 +194,7 @@ final class Shell implements Carrier.Home {
     }
 
     private double volume() {
-        String v = phone.kept("volume");
+        String v = phone.kept("loud");
         return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.7;
     }
 
@@ -243,6 +246,11 @@ final class Shell implements Carrier.Home {
             tellState();
         }
         again();
+    }
+
+    /** So many copies begun from here that the PC looks after are under way. */
+    synchronized int begun() {
+        return begun.size();
     }
 
     /** Whether something is under way that the owner began here and would want to hear about. */
@@ -325,10 +333,45 @@ final class Shell implements Carrier.Home {
         }
     }
 
+    private static final class Word {
+        final long turn;
+        final JSONObject job;
+
+        Word(long turn, JSONObject job) {
+            this.turn = turn;
+            this.job = job;
+        }
+    }
+
+    @Override public long turn() {
+        synchronized (lately) {
+            return turn;
+        }
+    }
+
     /** From now on these are the PC's. */
-    @Override public void begun(JSONArray jobs) {
-        news(new JSONArray(), jobs, false);
+    @Override public void begun(JSONArray made, long since) {
+        taken(made, since, true);
         listen();
+    }
+
+    /**
+     * An answer about copies. What the news have told since turn "since" is newer: a small file may have arrived before the answer to its order is here,
+     * and would wait its turn on the pages for ever. Gives them as they are now. ours: the app has carried them until now, and that's over.
+     */
+    private JSONArray taken(JSONArray made, long since, boolean ours) {
+        JSONArray now = new JSONArray();
+        synchronized (lately) {
+            for (int i = 0; i < made.length(); i++) {
+                JSONObject job = made.optJSONObject(i);
+                Word w = job == null ? null : lately.get(job.optString("id"));
+                if (job != null) now.put(w != null && w.turn > since ? Text.copy(w.job) : job);
+            }
+            if (ours) for (int i = 0; i < now.length(); i++) jobs.put(now.optJSONObject(i), false, clock());
+            else jobs.take(now, false, clock());
+            news(new JSONArray(), now, false);
+        }
+        return now;
     }
 
     /** The second screen was asked for, or it didn't come. */
@@ -395,7 +438,10 @@ final class Shell implements Carrier.Home {
             quiet = watch;
             if (!carrier.busy()) idle();
         }
-        if (want == (listening != null)) return;
+        if (want == (listening != null)) {
+            if (!want && !carrier.busy()) line.sheds();          // they went away: the question is closed already, the lines beside it aren't
+            return;
+        }
         if (!want) {
             listening.stop();
             listening = null;
@@ -481,9 +527,21 @@ final class Shell implements Carrier.Home {
         set(true, "");
         n.remove("jobs");
         Text.put(n, "all", all);
-        news(Text.list(n, "errands"), jobs, all);
-        all("news", n, 0);
-        this.jobs.take(jobs, all, clock());
+        synchronized (lately) {
+            turn++;
+            for (int i = 0; i < jobs.length(); i++) if (jobs.optJSONObject(i) != null) {
+                String id = jobs.optJSONObject(i).optString("id");
+                lately.remove(id);                      // to the end of the line
+                lately.put(id, new Word(turn, jobs.optJSONObject(i)));
+            }
+            for (Iterator<String> i = lately.keySet().iterator(); lately.size() > 600; ) {
+                i.next();
+                i.remove();
+            }
+            news(Text.list(n, "errands"), jobs, all);
+            all("news", n, 0);
+            this.jobs.take(jobs, all, clock());
+        }
         changed();
         carrier.look(jobs);
         carrier.files(waiting);
@@ -522,13 +580,16 @@ final class Shell implements Carrier.Home {
             } else if (before != null && state.equals("done")) phone.tell("e" + id, "The mother box is done", Text.line(e.optString("answer")));
             else if (before != null && state.equals("failed")) phone.tell("e" + id, "The mother box couldn't do it", Text.line(e.optString("problem")));
         }
+        java.util.Set<String> there = new java.util.HashSet<>();
         for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.optJSONObject(i);
             if (j == null || !j.optString("by").equals("app") || j.optString("to").startsWith("app:")) continue;
             String id = j.optString("id");
+            there.add(id);
             if (!Jobs.over(j)) begun.put(id, j);
             else if (begun.remove(id) != null && away) over(j);
         }
+        if (all) begun.keySet().retainAll(there);       // the PC doesn't know the others any more
     }
 
     /** A copy ended while nobody looked. */
@@ -593,6 +654,7 @@ final class Shell implements Carrier.Home {
             case "clock": then.got(Text.object("clock", clock())); break;
             case "hello":
                 from.ready = true;
+                from.caves = 0;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
                 then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he));
@@ -608,7 +670,7 @@ final class Shell implements Carrier.Home {
                 if (there) other.page.send(Text.object("on", "tell", "with", w.opt("what"), "when", w.optDouble("when")).toString());
                 break;
             case "call": hands.execute(() -> then.got(call(w))); break;
-            case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to")))); break;
+            case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to"), w.optString("id")))); break;
             case "stop": hands.execute(() -> then.got(stop(w.optString("id")))); break;
             case "again": hands.execute(() -> then.got(repeat(w.optString("id")))); break;
             case "forget":
@@ -637,6 +699,7 @@ final class Shell implements Carrier.Home {
                     drop(s);
                     then.got(Text.object("ok", s != null));
                 }
+                all("given", w.optString("id"), 0);
                 break;
             case "feel":
                 if (!phone.kept("feel").equals("off") && w.optString("what").matches("tap|thud|stamp|tear|crackle|pulse")) phone.feel(w.optString("what"));
@@ -676,7 +739,10 @@ final class Shell implements Carrier.Home {
                 else then.got(Text.object("ok", how.equals("seen"), "words", ""));
                 break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
-            case "sense": phone.sense(w.optBoolean("on")); break;
+            case "sense":                               // each cave asks for it when it begins, and lets go when it ends
+                from.caves = Math.max(0, from.caves + (w.optBoolean("on") ? 1 : -1));
+                phone.sense(w.optBoolean("on"));
+                break;
             case "swap":
                 stage.swapped = !stage.swapped;
                 phone.keep("swapped", stage.swapped ? "1" : "");
@@ -690,7 +756,7 @@ final class Shell implements Carrier.Home {
                     phone.keep("swapab", buttons.swapab ? "1" : "");
                 }
                 if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
-                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("volume", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
+                if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("loud", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));
                 sounds.set(!phone.kept("sound").equals("off"), volume());
                 phone.hear(sounds);
                 if (w.has("drives")) {
@@ -720,7 +786,16 @@ final class Shell implements Carrier.Home {
         sounds.gone(side.page);
         side.ready = false;
         side.page = null;
+        side.caves = 0;
         stage.tell();
+    }
+
+    /** How it stands, for finding mistakes: adb shell dumpsys activity org.resurgam.legion. Numbers only, no names, no places. */
+    String dump() {
+        StringBuilder b = new StringBuilder("Legion: ");
+        for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
+            b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {
@@ -778,8 +853,10 @@ final class Shell implements Carrier.Home {
         });
     }
 
-    private JSONObject copy(JSONArray from, String to) {
-        final String id = Text.number(16);
+    /** given: the page's own number for it, if it means to ask again when no answer came. */
+    private JSONObject copy(JSONArray from, String to, String given) {
+        final String id = given.matches("[0-9a-f]{16}") ? given : Text.number(16);
+        long since = turn();
         JSONObject r = answered(() -> {
             for (int go = 0; ; go++) {
                 try {
@@ -789,9 +866,8 @@ final class Shell implements Carrier.Home {
                 }
             }
         });
-        JSONArray made = Text.list(r, "copies");
-        jobs.take(made, false, clock());
-        news(new JSONArray(), made, false);
+        JSONArray made = taken(Text.list(r, "copies"), since, false);
+        if (r.has("copies")) Text.put(r, "copies", made);
         changed();
         carrier.look(made);
         return r;
@@ -800,9 +876,10 @@ final class Shell implements Carrier.Home {
     private JSONObject stop(String id) {
         if (!id.matches("[0-9a-z]{8,40}")) return Text.object("status", 400, "problem", "call", "words", "");
         if (carrier.stop(id)) return Text.object("status", 200);
+        long since = turn();
         JSONObject r = answered(() -> line.ask("POST", "/look/copy/" + id + "/stop", new JSONObject(), 10, new Halt()));
         if (r.optInt("status") == 200 && r.has("id")) {
-            jobs.take(new JSONArray().put(r), false, clock());
+            taken(new JSONArray().put(r), since, false);
             changed();
         }
         return r;
@@ -817,11 +894,12 @@ final class Shell implements Carrier.Home {
             all("forgot", new JSONArray().put(id), 0);
             return Text.object("status", 200);
         }
+        long since = turn();
         JSONObject r = answered(() -> line.ask("POST", "/look/copy/" + id + "/again", new JSONObject(), 10, new Halt()));
         if (r.optInt("status") == 200 && r.has("id")) {
-            jobs.take(new JSONArray().put(r), false, clock());
+            JSONArray made = taken(new JSONArray().put(r), since, false);
             changed();
-            carrier.look(new JSONArray().put(r));
+            carrier.look(made);
         }
         return r;
     }
@@ -914,6 +992,7 @@ final class Shell implements Carrier.Home {
             files = s == null ? null : s[1].optJSONArray("files");
         }
         if (files == null) return Text.object("ok", false, "copies", new JSONArray(), "words", "That isn't there any more. Share it once more.");
+        all("given", id, 0);                            // the other page needn't ask any more
         return Text.object("ok", true, "copies", up(files, to), "words", "");
     }
 

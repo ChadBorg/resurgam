@@ -3,13 +3,25 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from legion_rig import *
-import base64, io, secrets, signal
+import base64, io, logging, secrets, signal
 import sight_rig as R
 S = R.S
 os.environ["NABERIUS_EYE"] = os.path.join(here, "sight_rig.py")
 GO = f"{top}/eye"                            # legion-eye, pretending
 put(GO, f"#!/bin/sh\nexec python3 -I '{here}/sight_rig.py' eye\n"); os.chmod(GO, 0o700); os.environ["NABERIUS_EYE"] = GO
 S.APOLLO = L.sight.APOLLO = 1                # none is running, until a test says so
+
+
+class Log(logging.Handler):
+    """What stands in the log of the Go: the service's, and the window's."""
+    def __init__(self):
+        super().__init__(); self.all = []; logging.getLogger("legion").addHandler(self); logging.getLogger("legion").setLevel(logging.INFO)
+
+    def emit(self, r):
+        self.all.append(r.getMessage())
+
+    def looks(self, of):
+        return [x for x in self.all if x.startswith(f"look: {of}")]
 
 
 def eyes():
@@ -229,7 +241,7 @@ def pc_is_seen():
 
 
 def pc_looks():
-    w = World("window", "go"); me = w.boxed()
+    w = World("window", "go"); me = w.boxed(); own = Log(); put(f"{top}/pressed", ""); os.environ["NABERIUS_RIG_LOG"] = f"{top}/pressed"
     r = me.ask("POST", "/sight", {"id": (id_ := secrets.token_hex(16)), "see": "go"})
     begun = time.monotonic(); p = Page(w, r["page"])
     want("our page gets its line", (" 101 " in p.first, p.right), (True, True))
@@ -243,6 +255,7 @@ def pc_looks():
             want("whole records", size, len(data) - S.HEAD.size) if size != len(data) - S.HEAD.size else None
             shape = shape or what == S.SHAPE and json.loads(data[S.HEAD.size:])
             if what == S.PICTURE:
+                p.say(S.record(S.TOLD, struct.pack(">Q", 96000))) if count == 9 else None
                 count += 1; lag.append(R.now() - when); p.say(S.record(S.SEEN, struct.pack(">Q", when))); p.say(S.record(S.PING, bytes(8)))
     want("it goes on", (words, bool(shape), count > 100), (["calling", "on"], True, True))
     want("quick through the PC", sorted(lag)[len(lag) // 2] < 15000, True)
@@ -258,6 +271,11 @@ def pc_looks():
     p.say(S.record(S.PICTURE, b"x"))        # a page that does what no page of ours does
     want("a wrong word ends it", until(lambda: me.ask("GET", f"/sight/{id_}")["state"] == "over"), True)
     want("no eye is left", until(lambda: not eyes()), True)
+    sums = lambda: [x.split(" ", 2)[2] for x in (get(f"{w.box.at}/log.txt") or b"").decode().split("\n") if " look: " in x]
+    until(lambda: len(sums()) == 2); want("the PC's log has a line for each, with the words of the page in it", (len(sums()), bool(re.fullmatch(r"look: Go seen here, [34]\.\d s\. Asked: 2560x1440, 60 a second\. Got: h264 1280x720\. \d{3} came, 0 lost, \d{3} shown, \d+ late; [3-6]\d\.\d a second, \d+\.\d Mbit/s\. First after \d+ ms, delay \d+\.\d ms, \d+\.\d ms at most\. Sound: 0\.0 s came, 2\.0 s played\. Ended: broken\.", sums()[0])) or sums()[0], sums()[1].endswith("Ended: left.")), (2, True, True))
+    want("and the Go's own log one from the other side", (until(lambda: own.looks("Go shown to your PC"), 5) or [""])[-1][:72], "look: Go shown to your PC, 2.0 s. Asked: 1920x1080, 60 a second. Given: ")
+    want("what is only meant for the log goes no further than the PC", b"25 " in (get(f"{top}/pressed") or b""), False); os.environ.pop("NABERIUS_RIG_LOG")
+    S.summed("x", True, {"came": "nan", "got": ["\n"], "asked": {"a": 1}}, "y"); want("numbers that aren't any", (S.summed("x", False, {"came": 5, "s": "much"}, "y"), "\n" in S.summed("x", False, {"came": 1, "got": "a\nb"}, "y")), ("look: x. Its numbers can't be read. Ended: y.", False))
     # the page itself
     code, data, heads_ = raw(w, "GET", "/sight", headers={"Host": f"127.0.0.1:{w.port}"})
     want("the page runs only its own script", (code, "'unsafe-inline'" in heads_["Content-Security-Policy"].split("script-src")[1].split(";")[0], "sha256-" in heads_["Content-Security-Policy"], heads_["X-Frame-Options"]), (200, False, True, "DENY"))
@@ -321,7 +339,7 @@ class Thor:
 
 def go_looks():
     """"legion sight thor" on the Go, with a pretend window."""
-    w = World("golooks", "go", "thor"); thor = Thor(w.app()); until(lambda: "app" in w.box.sights.able); log_ = f"{top}/told"
+    own = Log(); w = World("golooks", "go", "thor"); thor = Thor(w.app()); until(lambda: "app" in w.box.sights.able); log_ = f"{top}/told"
     glass = f"{top}/glass"; put(glass, f"#!/bin/sh\nNABERIUS_RIG_LOG='{log_}' exec python3 -I '{here}/sight_rig.py' window\n"); os.chmod(glass, 0o700); os.environ["NABERIUS_GLASS"] = glass
     told = lambda: [json.loads(l) for l in (get(log_) or b"").decode().split("\n") if l]
     out = []; t = threading.Thread(target=lambda: out.append(S.on_go(types.SimpleNamespace(**{**vars(L), "ALONE": True}), f"{w.at}/go/state", w.heads["go"], "thor"))); t.start()
@@ -330,6 +348,8 @@ def go_looks():
     want("it's on", until(lambda: on() == ["on"]), True)
     until(lambda: thor.socks); time.sleep(.4); thor.socks[0].shutdown(socket.SHUT_RDWR)
     want("the line breaks: asked for and there again", until(lambda: told().count({"in": "your Thor"}) == 2, 15), True)
+    want("and why Android asks again", (any("The line broke. Say yes on your Thor once more." in str(x.get("words")) for x in told()), [str(x.get("words")) for x in told()].count("Say yes on your Thor.")), (True, 1))
+    want("the look that broke has its line in the log", (own.looks("Thor seen here") or [""])[0][:73], "look: Thor seen here, 1.0 s. Asked: 1920x1200, 60 a second. Got: h264 128")
     until(lambda: len(thor.socks) == 2); thor.yes = False; time.sleep(.3); thor.socks[1].shutdown(socket.SHUT_RDWR)
     want("somebody says no there: said in the window, and it closes", (until(lambda: not t.is_alive(), 15), "Somebody said no on your Thor." in json.dumps(told())), (True, True))
     want("nothing is left open", until(lambda: "on" not in on()), True)
@@ -396,6 +416,7 @@ def claude_sees_nothing():
         L.by_claude = was
     # another device is on the Go's screen: Naberius gets no picture of it, and keeps his hands off
     at = f"{top}/his"; os.makedirs(at); put(f"{at}/spectacle", f"#!/bin/sh\ntouch {at}/taken\n"); os.chmod(f"{at}/spectacle", 0o700); shutil.copy("/usr/bin/sleep", f"{at}/legion-glass")
+    put(f"{at}/pgrep", f"#!/bin/sh\nexec /usr/bin/pgrep -P {os.getpid()} \"$@\"\n"); os.chmod(f"{at}/pgrep", 0o700)      # only what was started here: a real one, or that of a second run beside this, is none of its business
     look = lambda: subprocess.run(["bash", os.path.join(here, "../tools/nab"), "look"], capture_output=True, text=True, env={**os.environ, "PATH": f"{at}:/usr/bin:/bin", "XDG_RUNTIME_DIR": at})
     streams = "import importlib.machinery as m, importlib.util as u, sys; l = m.SourceFileLoader('spirit', sys.argv[1]); s = u.module_from_spec(u.spec_from_loader('spirit', l)); l.exec_module(s); print(s.streams())"
     p = subprocess.Popen([f"{at}/legion-glass", "30"]); time.sleep(.2); r = look()

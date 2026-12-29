@@ -324,7 +324,9 @@ final class Eye implements Lens, SurfaceHolder.Callback {
             t.play();
             while (!closed) {
                 short[] piece = heard.poll(200, TimeUnit.MILLISECONDS);
-                if (piece != null && t.write(piece, 0, piece.length) < 0) break;
+                if (piece == null) continue;
+                if (t.write(piece, 0, piece.length) < 0) break;
+                droid.shell.sight.heard(piece.length / 2);
             }
         } catch (InterruptedException | RuntimeException e) {
             droid.log("ear: " + e.getClass().getSimpleName());

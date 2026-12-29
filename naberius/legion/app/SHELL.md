@@ -102,6 +102,7 @@ Lists go first; at most four of these run at once, the rest waits in the order t
 
     const r = await Shell.copy(from, to)            // from: one place or a list, to: a folder ("go:/Downloads", "box:", "app:")
                                                     // {status, copies: [job, ...], words}, as LINK's POST /look/copy
+    Shell.copy(from, to, id)                        // id: a number of your own, 16 letters out of 0-9a-f. When no answer came, the same number with the same list asks again without copying twice
     Shell.stop(id)                                  // {status, words}
     Shell.again(id)                                 // a broken or stopped one goes on. {status, words}
     Shell.forget(id)                                // away from the list here (not a running one). Without id: all that are over. {ok}
@@ -124,6 +125,8 @@ Programs (apk, exe, ...) are never opened, only copied; `words` says so.
 ## "Share" in other apps
 In the gallery, the browser, a file app: Share, "Send with Legion". The app opens (or comes forward) and both pages get
 
+    Shell.onGiven = id => {...}     // that one is answered, on this page or on the other: whoever still asks about it stops asking
+    Shell.shares()                  // those nobody has answered yet
     Shell.onShared = s => {...}     // {id, files: [{name, size, kind, at}], size, more}      more: so many beyond the first 100 were left out
     Shell.give(id, to)              // {ok, copies, words}. to: a folder or "box:", "go:". From then on they are copies like all others
     Shell.refuse(id)                // {ok}. They don't want to
@@ -233,8 +236,8 @@ The cave's sounds go through the shell, not through `<audio>` or an AudioContext
     Shell.hush(id, fade)                            // ends it (300 ms). Without id: everything on both pages
 
 `at`: when it should be **heard**, by `Shell.clock()`. Ask 150 ms ahead or more and it fits the picture to a few milliseconds; without `at` it comes as soon as it can (about a tenth of a second). More than 400 ms late: not at all. `volume` 0 to 1, `pan` -1 (left) to 1, `rate` 0.25 to 4 (1.05 or 0.95 now and then, and no two steps sound the same), `fade` in ms at the beginning (2, a loop 400).
-A loop lays its last 0.4 seconds over its beginning: any even recording goes on without a seam. At most 24 at once, then the oldest goes.
-**The files:** `ui/sound/name.wav` (a-z 0-9 -), 16 bit PCM, one channel (or two), 8 to 48 kHz. For soft, dark sounds 22050 Hz and one channel are plenty: a minute is 2.6 MB. One file at most 6 MB, all of them 24 MB in memory; for the app's size better stay under 6 MB together.
+A loop lays its last 0.4 seconds over its beginning: any even recording goes on without a seam. At most 24 at once, then the oldest goes. Together they never go over -1 dB: a brake that sees peaks 5 ms ahead holds everything down for a moment, nothing is bent.
+**The files:** `ui/sound/name.wav` (a-z 0-9 -), 16 bit PCM, one channel (or two), 8 to 48 kHz. For soft, dark sounds 22050 Hz and one channel are plenty: a minute is 2.6 MB. **A handheld's loudspeaker gives next to nothing below 350 Hz**: what is to be heard on the Thor lies above it, the deep is for headphones. `heard.mjs` and `ear.js` measure what's left above 300 Hz. One file at most 6 MB, all of them 24 MB in memory; for the app's size better stay under 6 MB together.
 **Nobody looks: silent within 120 ms**, by itself. Loops go on when they come back, the rest is over. When he sleeps, `Shell.hush()`. When a page goes, what it began goes as well.
 In the tests (`legion-app.sh desk`) what the Thor would play is written to `heard.wav` beside the pictures, in real time with all the silence; `(await t.desk("began")).clock` is the clock of its first sample.
 
@@ -273,6 +276,10 @@ The top one (the big one) is `main`, the bottom one the `cave`. `Shell.swap()` c
     Shell.onTell = (what, when) => {...}
     Shell.clock()                   // milliseconds, the same on both pages to about a millisecond, runs on evenly
 
+The cave says `Shell.sense(true)` when it begins and `Shell.sense(false)` when it ends. So the shell can count them: `adb shell dumpsys activity org.resurgam.legion | grep Legion:` names the role of each page, how many caves live in it (one, or there's a mistake) and how many sounds go on and on.
+
+**Text fields** go through `asks()` in dom.js: a form that looks like a search. Any other field Chromium's Autofill reports to a server of Google's as soon as it stands there.
+
 **Started on the lower screen** (its own launcher) the app takes only that one, `role: "only"`: on the upper one may be a game. `Shell.set({second: "auto"})` then takes both, a good thing for a button "Use both screens" whenever `role` is `only` and `state().set.second` isn't `off`. It also brings the cave back after something else had that screen.
 
 `both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.
@@ -287,15 +294,16 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
                                     // x: right side down, y: near side down, against how it was held at the beginning. Needs no permission
 
     Shell.sense(true)               // from now on, when something changes: Shell.onSense = s => {...}. false: stops. Needs no permission, runs only while the app is seen
-                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false}
+                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false, saver: false}
                                     // lux: how bright the room is (bed at night 0 to 5, a lamp 50 to 300, daylight 1000 and up); null: this device can't tell
                                     // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
+                                    // saver: the owner has Android's battery saver on. Then nothing moves that needn't
 
 ## Settings the shell keeps
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
-    Shell.set({sound: true, volume: 0.7})       // one switch, one volume (0 to 1, felt evenly). On and at 7 of 10 at the beginning: as loud as the sample the owner liked
+    Shell.set({sound: true, volume: 0.7})       // one switch, one volume in ten steps by ear, 2 dB each. On and at 7 of 10 at the beginning, where a sound is as loud as it was made
     Shell.set({drives: true})       // "My PC and my Go in other apps' file boxes". Off: also what was allowed before opens nothing
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
@@ -309,7 +317,7 @@ await Shell.update("may")     // {ok, words}: Android's page for the one right t
 await Shell.update("now")     // {ok, words}: puts it in. The app closes with that
 await Shell.update("seen")    // what is new has been read
 ```
-The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in five minutes after the app was left, never while a copy runs. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
+The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in a minute after the app was left, never while a copy runs. Swiping the app out of the list of recent apps ends all of it, that minute too: then `waits` is true at the next opening, and the page asks. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
 
 ## What stays when the app is closed
 The link, the swap, the settings above, `localStorage`. The settings also survive `unlink()`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

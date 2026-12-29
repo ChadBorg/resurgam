@@ -142,7 +142,8 @@ def eye():
         if job.get("claude"):
             seen(sock, job["id"], bytes.fromhex(job["key"]), tell, job["by"], single(job), shape={"codec": "png", "w": 4, "h": 2, "steer": []})
             return tell(state="over", why="done")
-        seen(sock, job["id"], bytes.fromhex(job["key"]), tell, job["by"])
+        whole, skipped = seen(sock, job["id"], bytes.fromhex(job["key"]), tell, job["by"])
+        tell(tally={"asked": "1920x1080, 60 a second", "got": "h264 1280x720", "s": 2, "on": 1.9, "came": whole, "gave": whole + skipped, "left": skipped, "seen": whole, "bytes": 9000 * whole, "first": 100, "avg": 5, "most": 9})
         tell(state="over", why="left")
     except (OSError, ValueError):
         tell(state="over", why="broken")
@@ -211,7 +212,9 @@ class Glass:
                 self.lag.append((now() - when) / 1000); self.count += 1
                 if self.last:
                     self.gaps.append((t - self.last) / 1000)
-                self.last = t; self.say(S.SEEN, struct.pack(">Q", when))
+                self.last = t
+                back, self.back = getattr(self, "back", when), when         # "behind": a decoder that gives a picture out only when the next one comes
+                self.say(S.SEEN, struct.pack(">Q", back if getattr(self, "behind", False) else when))
                 if keep:
                     keep(flags, when, data)
             elif kind == S.SHAPE:
@@ -266,6 +269,7 @@ if __name__ == "__main__":
             try:
                 g.look(60)
             except OSError:
+                print(json.dumps({"tally": {"asked": "1920x1200, 60 a second", "got": "h264 1280x720", "s": 1, "on": 1, "came": g.count, "seen": g.count, "bytes": 9000}}), flush=True)
                 note({"broke": g.count > 0})
     elif what == "call" and len(sys.argv) > 4:
         s = socket.create_connection(("127.0.0.1", int(sys.argv[2])), 5); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)

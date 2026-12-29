@@ -55,6 +55,7 @@ public:
         for (size_t at = 0; at < codecs.size() && codec.empty();) { const size_t e = std::min(codecs.find(' ', at), codecs.size()); const std::string c = codecs.substr(at, e - at); at = e + 1; if (c == "av1" && w0 * h0 > 1920 * 1200 && codecs != c) continue;           // the chip makes only 26 of those a second in 4K
             if (GstElementFactory *f = c == "hevc" || c == "h264" || c == "av1" ? gst_element_factory_find(maker(c)) : nullptr) { codec = c; gst_object_unref(f); } }
         if (codec.empty()) codec = "h264";
+        sum.asked(w0, h0, fps, rate);
     }
     ~Film() { stop(); }
     std::string where = "desktop"; bool steers = false, sounds = false;
@@ -121,7 +122,7 @@ public:
         if (b) encode(b, held ? lastWhen : t, sharpen);
         if (t - judged > 400000) judge(t);
     }
-    void seen(uint64_t when) { const std::lock_guard l(lock); if (int64_t(when) <= sent && int64_t(when) > base) { late += now_us() - int64_t(when); ++shown; } while (!way.empty() && way.front().first <= int64_t(when)) way.pop_front(); }
+    void seen(uint64_t when) { sum.seen(int64_t(when), 150); const std::lock_guard l(lock); if (int64_t(when) <= sent && int64_t(when) > base) { late += now_us() - int64_t(when); ++shown; } while (!way.empty() && way.front().first <= int64_t(when)) way.pop_front(); }
     void wish(const Flat &f) {
         if (stills) return;
         const std::string q = word(f, "quality");
@@ -131,6 +132,7 @@ public:
         if (word(f, "key") == "true") key();
     }
     void key() { const std::lock_guard l(lock); wantKey = true; }
+    Tally sum;
     struct { std::atomic<long> came{0}, made{0}, left{0}, bytes{0}; } count; std::atomic<int64_t> late{0}, shown{0};               // how long until the other end had shown them
 private:
     static size_t most_(uint8_t k) { return ::most(k); }
@@ -149,7 +151,7 @@ private:
         const int mw = small ? std::min(w0, 1280) : w0, mh = small ? std::min(h0, 800) : h0;
         const double z = std::min({1., double(mw) / sourceW, double(mh) / sourceH}); const int w = std::max(64, int(sourceW * z + .5) & ~1), h = std::max(64, int(sourceH * z + .5) & ~1);
         if (w == width && h == height) return;
-        width = w; height = h;
+        width = w; height = h; sum.shape(codec, w, h);
         GstCaps *c = gst_caps_from_string(((stills ? "video/x-raw,format=RGBx,width=" : "video/x-raw(memory:VAMemory),format=NV12,colorimetry=bt709,width=") + std::to_string(w) + ",height=" + std::to_string(h)).c_str());
         g_object_set(size, "caps", c, nullptr); gst_caps_unref(c);
         line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(w) + ", \"h\": " + std::to_string(h) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"}");
@@ -179,7 +181,7 @@ private:
         if (gst_buffer_map(b, &m, GST_MAP_READ)) {
             constexpr GstClockTime ahead = 3600000 * GST_SECOND;                // GStreamer's encoders count from there, so that nothing falls below zero
             const int64_t when = base + int64_t((GST_BUFFER_PTS(b) >= ahead ? GST_BUFFER_PTS(b) - ahead : GST_BUFFER_PTS(b)) / 1000);
-            { const std::lock_guard l(lock); if (!count.made) TALK("the first picture is made"); way.emplace_back(when, now_us()); inside = std::max(0, inside - 1); ++count.made; count.bytes += long(m.size); spent += long(m.size); }
+            { const std::lock_guard l(lock); if (!count.made) TALK("the first picture is made"); sum.came(when, m.size); way.emplace_back(when, now_us()); inside = std::max(0, inside - 1); ++count.made; count.bytes += long(m.size); spent += long(m.size); }
             if (m.size > most_(Picture)) over("broken", "a picture that is too large"); else line.tell(Picture, m.data, m.size, !GST_BUFFER_FLAG_IS_SET(b, GST_BUFFER_FLAG_DELTA_UNIT), uint64_t(when)); gst_buffer_unmap(b, &m);
         }
         gst_sample_unref(a); return GST_FLOW_OK;
@@ -324,7 +326,7 @@ private:
             for (; pcm.size() - at >= 960; at += 960) {
                 bool any = false; for (size_t i = at; i < at + 960 && !any; ++i) any = std::abs(pcm[i]) > 1;
                 silence = any ? 0 : silence + 1; if (silence > 50) continue;                // nothing plays: nothing is sent
-                unsigned char o[1500]; const int n = opus_encode(opus, pcm.data() + at, 480, o, sizeof o); if (n > 0) line.tell(Sound, o, size_t(n), 0, uint64_t(t));
+                unsigned char o[1500]; const int n = opus_encode(opus, pcm.data() + at, 480, o, sizeof o); if (n > 0) { line.tell(Sound, o, size_t(n), 0, uint64_t(t)); film.sum.sound(480); }
             }
             pcm.erase(pcm.begin(), pcm.begin() + long(at));
         }
@@ -770,6 +772,7 @@ int main(int argc, char **argv) {
         hands.let_go();
         if (strcmp(ending, "left") && strcmp(ending, "broken")) { line.tell(Word, std::string("{\"state\": \"bye\", \"why\": \"") + ending.load() + "\", \"words\": \"\"}"); for (const int64_t t = now_ms() + 200; line.full() && now_ms() < t && line.push();) usleep(5000); }
         if (bus) g_object_unref(bus);
+        if (!claude) { film.sum.gave(film.count.came.load(), film.count.left.load()); puts(film.sum.json().c_str()); }
     }                                                                           // here the capture ends; the sign goes after it
     // After a Claude it stays long enough to be noticed, whoever hung up. Unless somebody here has just closed it.
     while (claude && strcmp(ending, "stopped") && now_ms() - sign.born < 3500 && wl_display_roundtrip(sign.d) >= 0) usleep(50000);

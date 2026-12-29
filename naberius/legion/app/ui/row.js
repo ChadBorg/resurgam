@@ -1,0 +1,40 @@
+// What was sent and hasn't begun yet. The PC takes a hundred at once and 300 waiting at most, so it goes in hundreds, and the next hundred when fewer than a hundred are open.
+// It belongs to neither the files nor the cave: the two take turns in this page, and what waits here goes on all the same.
+// Each hundred has a number of its own and keeps it until the PC has answered: the same number twice is the same copy, so an answer that gets lost on the way doubles nothing.
+const runs = j => j.state === "going" || j.state === "waiting", number = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("")
+const same = (a, b) => a && a.to === b.to && a.some.length === b.some.length && a.some.every((x, i) => x.at === b.some[i].at), asks = o => Shell.copy(o.some.map(x => x.at), o.to, o.id)
+let busy = false, timer = 0, unsure = null, orders = [], owed = [], hunt = 0, looks = 0
+// Stopped has to hold, also when the line breaks at that moment. owed: copies the PC hasn't heard it of. orders: what the PC may have been asked for, only its answer never came; they're stopped when they turn up. For two minutes, every two seconds
+const later = () => { looks = 60; clearTimeout(hunt); hunt = setTimeout(hunts, 2000) }
+const hunts = async () => {
+  if (Shell.state().online) {
+    const ids = owed; owed = []; await ends(ids); for (const o of [...orders]) if (Shell.copies().some(j => j.id === o.id)) { const r = await asks(o); if (r.status !== 200) continue; orders = orders.filter(x => x !== o); await ends(r.copies.map(c => c.id)) }
+  }
+  clearTimeout(hunt); if (!owed.length && !orders.length || --looks < 1) { owed = []; orders = [] } else hunt = setTimeout(hunts, 2000)
+}
+const ends = async ids => { for (let i = 0; i < ids.length; i++) { if (!Shell.copies().some(j => j.id === ids[i] && runs(j))) continue; if ((await Shell.stop(ids[i])).status === 0) { owed.push(...ids.slice(i)); return later() } } }
+export const row = {
+  list: [],                                             // {at, to, size}
+  order: null,                                          // {id, to, some, off}: what the PC was asked for and hasn't answered yet. off: stopped meanwhile
+  page: null,                                           // the files, if they stand here just now: they hear how it goes
+  untold: null,                                         // [words, how many]: what didn't begin while nobody was there to hear it
+  refused(words, n) { if (row.page) row.page.refused(words, n); else if (!Shell.tell({refused: [words, n]})) row.untold = [words, n] },
+  // Nothing of it comes any more, also what is just being asked for. ids: copies that run already and are to stop as well
+  stop(ids = []) { row.list = []; const o = row.order; if (o) { o.off = true; if (!busy) row.leaves(o) } return ends(ids) },
+  leaves(o) { row.order = null; orders.push(o); later() },
+  // first: straight from copy(), which then says itself what didn't work
+  async pour(first) {
+    if (busy) return; let o = row.order; const there = o && Shell.copies().some(j => j.id === o.id), open = row.page ? row.page.open_().length : Shell.copies().filter(runs).length; if (!there && (!row.list.length || open >= 100)) return
+    if (!o) { const to = row.list[0].to, some = []; for (const x of row.list) { if (x.to !== to || some.length === 100) break; some.push(x) } o = row.order = {id: number(), to, some}; if (same(unsure, o)) o.id = unsure.id; unsure = null }
+    busy = true; let r; try { r = await asks(o) } finally { busy = false }
+    if (o.off) { if (r.status === 200) { row.order = null; ends(r.copies.map(c => c.id)) } else if (r.status === 0) row.leaves(o); else row.order = null; if (row.list.length) row.pour(); return r }
+    if (r.status === 429 || r.problem === "busy" || r.problem === "many" && r.status !== 200 || r.status === 0 && !first) { clearTimeout(timer); timer = setTimeout(() => row.pour(), 2000); return {...r, later: true} }
+    row.order = null
+    if (r.status !== 200) {
+      if (r.status === 0) unsure = o          // sent once more by hand it's still the same
+      if (!first) { const n = row.list.filter(x => x.to === o.to).length; row.list = row.list.filter(x => x.to !== o.to); row.page?.burnt(); row.refused(r.words || "That didn't work.", n); row.pour() }
+      return r
+    }
+    row.list = row.list.filter(x => !o.some.includes(x)); for (const c of r.copies) if (runs(Shell.copies().find(j => j.id === c.id) || c)) row.page?.copied(c); row.pour(); return r
+  }
+}

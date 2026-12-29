@@ -1218,7 +1218,7 @@ def screens_():
     at = os.path.join(top, "legion.py"); done = os.path.join(top, "seen.txt")
     with open(at, "w") as f:
         f.write("import sys, time\nassert sys.argv[1] == 'sight'\nprint('One moment.', flush=True)\n"
-                "if sys.argv[2] == 'thor':\n    print('Your Thor is off or out of reach.'); sys.exit(1)\ntime.sleep(1.2); print(\"It's open. Größe.\", flush=True); time.sleep(1); print('later', flush=True)\nopen(" + repr(done) + ", 'w').write('whole')\n")
+                "if sys.argv[2] == 'thor':\n    print('Your Thor is off or out of reach.', flush=True); import os; time.sleep(float(os.environ['ENDS'])); sys.exit(1)\ntime.sleep(1.2); print(\"It's open. Größe.\", flush=True); time.sleep(1); print('later', flush=True); time.sleep(1.4)\nopen(" + repr(done) + ", 'w').write('whole'); sys.exit(1)\n")
     heard = []
     a = T.App(types.SimpleNamespace(me="box", line=None), types.SimpleNamespace(wake=lambda: None), T.Screen(120, 32)); a.program = lambda: at; a.say = lambda words, ink=0, seconds=0: heard.append((words, ink == T.RED))
     def until(what, seconds=8):
@@ -1229,8 +1229,9 @@ def screens_():
         return what()
     a.pick = T.ORDER.index("go"); a.keys_home("s"); want("S: it says at once that something happens", heard, [("The Legion Go's screen opens …", False)])
     want("and what comes of it", (until(lambda: ("It's open. Größe.", False) in heard), heard[1:]), (True, [("One moment.", False), ("It's open. Größe.", False)]))
-    want("it runs by itself, to its end", until(lambda: os.path.exists(done)), True); del heard[:]
-    a.pick = T.ORDER.index("thor"); a.keys_home("s"); want("it doesn't open: why", (until(lambda: any(bad for _, bad in heard)), heard[-1][0]), (True, "Your Thor is off or out of reach.")); del heard[:]
+    want("it runs by itself, to its end", until(lambda: os.path.exists(done)), True); until(lambda: False, .6); want("ended badly long after it was open: what it said last doesn't turn red", [w for w, bad in heard if bad], []); del heard[:]
+    for ends in ("0", ".3"):                    # it says why, and is gone at once or a moment later
+        os.environ["ENDS"] = ends; a.pick = T.ORDER.index("thor"); a.keys_home("s"); want(f"it doesn't open: why, in red ({ends})", (until(lambda: any(bad for _, bad in heard), 4), heard[-1][0]), (True, "Your Thor is off or out of reach.")); del heard[:]
     a.pick = T.ORDER.index("box"); a.keys_home("s"); want("this one's own", heard, [("That's the one you're sitting at.", False)]); del heard[:]
     a.pick = 3; a.keys_home("s"); want("not a device: nothing", heard, []); a.pick = 0; os.unlink(at); a.keys_home("s"); want("it can't be started", (until(lambda: any(bad for _, bad in heard)), heard[-1]), (True, ("It didn't open. Try it once more.", True)))
     t = Tube(w=120, h=32); t.see("answers in"); want("the key stands in the last line", t.see("S  see its screen")); t.send("s"); t.pump(.5); t.send("q"); want("and nothing breaks where there is no such command", t.end(), (0, True)); t.close()

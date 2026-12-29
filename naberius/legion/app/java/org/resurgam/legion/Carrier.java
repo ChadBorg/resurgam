@@ -64,7 +64,9 @@ final class Carrier {
 
         void idle();                                    // nothing is carried any more
 
-        void begun(JSONArray jobs);                     // copies the PC looks after
+        long turn();                                    // how far the PC's news are
+
+        void begun(JSONArray jobs, long since);         // copies the PC looks after from now on. since: how far the news were when it was asked
 
         void over(JSONObject job);                      // one of ours ended
     }
@@ -542,6 +544,7 @@ final class Carrier {
                     int n = 0;
                     for (int m; n < b.length && (m = in.read(b, n, b.length - n)) > 0; ) n += m;
                     if (l.size < 0) throw new IOException("size");
+                    long since = home.turn();
                     JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to), java.util.Arrays.copyOf(b, n), 60, l.halt);
                     at = l.done = r.optLong("have", at + n);
                     if (r.optBoolean("done")) {
@@ -550,9 +553,7 @@ final class Carrier {
                             loads.remove(l.id);
                             write();
                         }
-                        JSONArray more = Text.list(r, "copies");
-                        for (int i = 0; i < more.length(); i++) jobs.put(more.optJSONObject(i), false, home.clock());     // from now on it's a job of the PC
-                        home.begun(more);
+                        home.begun(Text.list(r, "copies"), since);
                         home.changed();
                         return;
                     }
