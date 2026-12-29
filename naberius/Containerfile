@@ -1,2 +1,2 @@
 FROM registry.fedoraproject.org/fedora:45
-RUN dnf -y --setopt=install_weak_deps=False install gcc-c++ cmake ninja-build extra-cmake-modules qt6-qtbase-devel qt6-qtdeclarative-devel layer-shell-qt-devel kf6-kglobalaccel-devel kf6-kstatusnotifieritem-devel kf6-kwindowsystem-devel && dnf clean all && rpm -q qt6-qtbase layer-shell-qt kf6-kglobalaccel
+RUN dnf -y --setopt=install_weak_deps=False install gcc-c++ cmake ninja-build extra-cmake-modules qt6-qtbase-devel qt6-qtdeclarative-devel layer-shell-qt-devel kf6-kglobalaccel-devel kf6-kio-devel kf6-kstatusnotifieritem-devel kf6-kwindowsystem-devel && dnf clean all && rpm -q qt6-qtbase layer-shell-qt kf6-kglobalaccel

@@ -59,7 +59,8 @@ SECRET_WORDS = re.compile(r"passw(or[dt]|ö|oe|d)|pass(code|phrase|key)|kennw(o|
 LISTS = re.compile(r"(?<![a-z])(log-?ins?|pwd?s?|pins?|accounts? (info|data|list|details))(?![a-z])")       # the way people name such lists; in pictures these words mean other things
 WORDY = {"", "txt", "md", "csv", "tsv", "json", "xml", "yml", "yaml", "ini", "cfg", "conf", "log", "html", "htm", "rtf", "doc", "docx", "odt", "pages", "xls", "xlsx", "ods", "numbers", "pdf", "zip", "7z", "rar", "gz", "bak", "old", "png", "jpg", "jpeg", "heic", "webp", "one"}
 DEVICES = {"con", "prn", "aux", "nul", "conin$", "conout$", "clock$", *(f"{d}{n}" for d in ("com", "lpt") for n in "0123456789¹²³")}
-RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "pif", "hta", "cpl", "msc", "jar", "reg", "lnk", "url", "appref-ms", "application", "gadget", "inf", "dll", "sys", "py", "pyw", "sh", "settingcontent-ms", "xll", "xlam", "appx", "msix", "appinstaller", "diagcab", "chm", "iso", "vhd", "vhdx", "img"}
+RUNS = {"exe", "com", "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp", "scr", "pif", "hta", "cpl", "msc", "jar", "reg", "lnk", "url", "appref-ms", "application", "gadget", "inf", "dll", "sys", "py", "pyw", "sh", "settingcontent-ms", "xll", "xlam", "appx", "msix", "appinstaller", "diagcab", "chm", "iso", "vhd", "vhdx", "img",
+        "asi", "ocx", "drv", "pyd", "pth", "msu", "sct", "wsc", "ps1xml", "mof"}
 TRAPS = ("desktop.ini", "autorun.inf", "folder.htt", "*.lnk", "*.url", "*.scf", "*.library-ms", "*.search-ms", "*.searchconnector-ms", "*.settingcontent-ms")      # Windows reads these by itself when it only shows the folder
 UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]")
 
