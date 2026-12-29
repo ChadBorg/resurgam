@@ -7,7 +7,7 @@
 #   ear     whether the cave can be heard: the real page with the real shell, about two minutes in real time
 #   android the whole app on Robolectric's pretend Android 13 with two screens, and whether it only calls what Android promises. With $OUT: what holding Home looks like
 #   sun     seeing the PC: the shell with Moonlight's engine against a real Sunshine in a container of its own (built the first time, 1.5 GB). $OUT: its logs, and what came
-#   monitors  the same with a PC that has two of them, of different shape: which one is seen, and where a tap lands. $OUT as with sun
+#   monitors  the same with a PC that has two of them, of different shape: which one is seen, and where a tap lands. Then two as on the owner's own PC, where Apollo begins with the second one. $OUT as with sun
 #   desk    app/ui in that browser with the real shell and the real legion.py, both screens: SCRIPT as in legion-app.d/look.js, pictures go to $OUT
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; nab="$(dirname "${here}")"
@@ -42,6 +42,7 @@ case "${1:-all}" in
     sun|monitors) out="$(realpath -m "${OUT:-${work}/out}")"; mkdir -p "${out}"; box=legion-app-sunshine
         podman image exists legion-app-sunshine || podman build -q -t legion-app-sunshine -f "${here}/legion-app.d/sun/Containerfile" "${here}/legion-app.d/sun" >/dev/null || exit 1
         [[ $1 == sun ]] || { box=legion-app-monitors; podman image exists "${box}" || podman build -q -t "${box}" -f "${here}/legion-app.d/sun/Monitors" "${here}/legion-app.d/sun" >/dev/null || exit 1; }
-        run "$1" -v "${out}:/out" "${box}" bash /tests/inside.sh "$1" || bad=1 ;;
+        [[ $1 == monitors ]] || { run sun -v "${out}:/out" "${box}" bash /tests/inside.sh sun || bad=1; }
+        [[ $1 == sun ]] || for two in upright real; do echo "--- ${two}"; mkdir -p "${out}/${two}"; run "monitors-${two}" -e TWO="${two}" -v "${out}/${two}:/out" "${box}" bash /tests/inside.sh monitors || bad=1; done ;;
 esac
 exit "${bad}"

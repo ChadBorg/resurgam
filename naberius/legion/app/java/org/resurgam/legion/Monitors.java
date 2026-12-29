@@ -5,15 +5,18 @@ import java.util.Arrays;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The PC's monitors, as its own Legion says: how large they are, and on which of them the pointer is just now. The order says nothing about Apollo's F1, F2. */
+/** The PC's monitors, as its own Legion says: how large they are, Windows' own number for each (DISPLAY2 is 2), which one is the main one, and on which the pointer is. The order says nothing about Apollo's F1, F2. */
 final class Monitors {
-    /** Which one the pointer is on. -1: nobody knows, or a game over there holds it. */
-    final int at;
-    private final int[][] all;
+    private final int[][] all;                          // wide, high, number
+    private final int at, main;
+    /** Something fills the whole screen over there: nobody moves the pointer without being asked. */
+    final boolean game;
 
-    private Monitors(int[][] all, int at) {
+    private Monitors(int[][] all, int at, int main, boolean game) {
         this.all = all;
-        this.at = at;
+        this.game = game;
+        this.at = at < 0 || at >= all.length ? -1 : at;
+        this.main = main < 0 || main >= all.length ? 0 : main;
     }
 
     /** Nothing: the PC doesn't say. Its Legion is older, or Windows doesn't tell it. */
@@ -23,41 +26,45 @@ final class Monitors {
         int[][] all = new int[n][];
         for (int i = 0; i < n; i++) {
             JSONArray m = a.optJSONArray(i);
-            if (m == null || m.length() != 2 || m.optInt(0) < 16 || m.optInt(1) < 16) return null;
-            all[i] = new int[] {m.optInt(0), m.optInt(1)};
+            if (m == null || m.length() != 3 || m.optInt(0) < 16 || m.optInt(1) < 16 || m.optInt(2, -1) < 0) return null;
+            all[i] = new int[] {m.optInt(0), m.optInt(1), m.optInt(2)};
         }
-        int at = answer.optInt("pointer", -1);
-        return n == 0 ? null : new Monitors(all, at < 0 || at >= n ? -1 : at);
+        return n == 0 ? null : new Monitors(all, answer.optInt("pointer", -1), answer.optInt("main", 0), answer.optBoolean("game"));
     }
 
     int size() {
         return all.length;
     }
 
-    /** {wide, high}, or nothing. */
+    /** The number of the one that the pointer is on. -1: nobody knows, or a game over there holds it. */
+    int here() {
+        return at < 0 ? -1 : all[at][2];
+    }
+
+    /** The number of the main one. */
+    int main() {
+        return all[main][2];
+    }
+
+    boolean has(int number) {
+        for (int[] m : all) if (m[2] == number) return true;
+        return false;
+    }
+
+    /** {wide, high} of the one that the pointer is on, or nothing. */
     int[] seen() {
         return at < 0 ? null : all[at];
     }
 
-    /** Whether they still have the same sizes, wherever the pointer is. */
+    /** Whether they are still the same, wherever the pointer is. */
     boolean same(Monitors other) {
         return Arrays.deepEquals(all, other.all);
     }
 
-    /** The size, if it's the same for all of them. */
+    /** One of them, if they all have the same shape: then it doesn't matter which one is seen, the black is the same. */
     int[] alike() {
-        for (int[] m : all) if (m[0] != all[0][0] || m[1] != all[0][1]) return null;
+        for (int[] m : all) if (Math.abs(m[0] * (double) all[0][1] / m[1] / all[0][0] - 1) > .001) return null;
         return all[0];
-    }
-
-    /** The size, if one of them has it: "800x1000". */
-    int[] find(String size) {
-        for (int[] m : all) if (size(m).equals(size)) return m;
-        return null;
-    }
-
-    static String size(int[] m) {
-        return m[0] + "x" + m[1];
     }
 
     /**

@@ -51,7 +51,7 @@ sun)    # in the container with Sunshine
     export APOLLO=47989 DISPLAY=:7; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Sun /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /work/fake/app/film.* /out/ 2>/dev/null || true; exit "$r" ;;
 monitors)
-    TWO=1 bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
+    export TWO="${TWO:-upright}"; bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
     export APOLLO=47989 DISPLAY=:7 MONITORS=/tests/sun/monitors.py; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Two /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /out/ 2>/dev/null || true; exit "$r" ;;
 check) exec java -Xmx256m -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;

@@ -8,9 +8,11 @@ import java.util.regex.Pattern;
 
 import org.json.JSONObject;
 
-/** A PC with two monitors: a red one of 1280x720, and right of it an upright blue one of 800x1000. The real shell, the real legion.py, Moonlight's engine, a real Sunshine (legion-app.sh monitors). */
+/** A PC with two monitors: a red one of 1280x720, Windows' DISPLAY2, and right of it an upright blue one of 800x1000, DISPLAY1. The real shell, the real legion.py, Moonlight's engine, a real Sunshine (legion-app.sh monitors). */
 public final class Two {
-    private static final int[] RED = {639, 359}, BLUE = {1679, 499};        // the middle of each
+    /** As on the owner's own PC: a wide one of 2560x1440, and right of it and a bit lower one of 1920x1080, which Apollo begins with. */
+    private static final boolean REAL = "real".equals(System.getenv("TWO"));
+    private static final int[] RED = REAL ? new int[] {1279, 719} : new int[] {639, 359}, BLUE = REAL ? new int[] {3519, 625} : new int[] {1679, 499};       // the middle of each
 
     private static String run(String... what) throws Exception {
         return new String(new ProcessBuilder(what).redirectErrorStream(true).start().getInputStream().readAllBytes()).trim();
@@ -53,7 +55,7 @@ public final class Two {
     private static String colours() throws Exception {
         ByteArrayOutputStream film = new ByteArrayOutputStream();
         Check.fake.glass.film = film;
-        Engine.key();
+        Check.shell.sight.blind();
         Thread.sleep(700);
         Check.fake.glass.film = null;
         byte[] all = film.toByteArray();
@@ -78,8 +80,25 @@ public final class Two {
         Check.want("closed", is("none", 3) && Check.shell.sight.gone(8000));
     }
 
+    /** The one that will be shown at the next look, by its number: DUMMY0 is DISPLAY2, DUMMY1 is DISPLAY1. */
+    private static int last() {
+        try {
+            return new JSONObject(Check.fake.kept("monitor")).optInt("last", -1);
+        } catch (org.json.JSONException e) {
+            return -1;
+        }
+    }
+
     private static int clicks() throws Exception {
-        return (int) Pattern.compile("RawButtonPress").matcher(java.nio.file.Files.readString(Path.of("/tmp/keys.log"))).results().count();
+        return count("RawButtonPress");
+    }
+
+    private static int keys() throws Exception {
+        return count("RawKeyPress");
+    }
+
+    private static int count(String what) throws Exception {
+        return (int) Pattern.compile(what).matcher(java.nio.file.Files.readString(Path.of("/tmp/keys.log"))).results().count();
     }
 
     public static void main(String[] args) throws Exception {
@@ -96,14 +115,17 @@ public final class Two {
             Matcher m = Pattern.compile("[0-9a-fA-F]{32}").matcher(run("curl", "-sk", "-u", "legion:legion", "https://localhost:47990/api/pin"));
             run("curl", "-sk", "-u", "legion:legion", "-H", "Content-Type: application/json", "-d", "{" + (m.find() ? "\"pairing_id\":\"" + m.group() + "\"," : "") + "\"pin\":\"" + now().optString("digits") + "\",\"name\":\"Thor\"}", "https://localhost:47990/api/pin");
             Check.want("let in", is("on", 15));
-            there();
-            words();
-            next();
+            if (REAL) real();
+            else {
+                there();
+                words();
+                next();
+            }
         } catch (Exception e) {
             Check.bad++;
             e.printStackTrace(System.out);
         }
-        System.out.println(Check.bad == 0 ? "The PC's monitors: all checks passed." : "WRONG: " + Check.bad);
+        System.out.println(Check.bad == 0 ? "The PC's monitors" + (REAL ? " as on the owner's own" : "") + ": all checks passed." : "WRONG: " + Check.bad);
         System.exit(Check.bad == 0 ? 0 : 1);
     }
 
@@ -211,7 +233,7 @@ public final class Two {
     /** The one that was seen last. */
     private static void next() throws Exception {
         press();
-        Check.want("the blue one", at(BLUE, 5) && Check.until(() -> Check.fake.kept("monitor").equals("1 800x1000"), 2));
+        Check.want("the blue one", at(BLUE, 5) && Check.until(() -> last() == 1, 2));
         Check.top.ask("sight", "quality", "quick");
         Check.want("another quality: it begins anew", Check.until(() -> Check.fake.glass.opened == 2, 10) && is("on", 5));
         Thread.sleep(1500);
@@ -241,16 +263,17 @@ public final class Two {
         run("xrandr", "--output", "DUMMY0", "--mode", "800x1000", "--pos", "1280x0", "--output", "DUMMY1", "--mode", "1280x720", "--pos", "0x0");
         look();
         Thread.sleep(2500);
-        Check.want("the two have changed places since: it's the blue one all the same", colours().equals("black blue blue") && at(BLUE, .1));
-        Check.want("which is Apollo's first one now", Check.fake.kept("monitor"), "");
-        Check.shell.sight.point(8, 0, (352 + 144) * 65535 / 1280, 180 * 65535 / 720);
-        Check.want("and a tap lands", at(new int[] {1480, 250}, 2));
+        Check.want("the two have changed places and shapes since: it's the same device, and all of it is there", colours().equals("red red red") && at(RED, .1));
+        int count = clicks();
+        Check.shell.sight.point(9, 0, 6000, 30000);
+        Check.shell.sight.point(10, 0, 6000, 30000);
+        Thread.sleep(400);
+        Check.want("and a tap at its side counts", clicks() - count, 1);
         leave();
         run("xrandr", "--output", "DUMMY0", "--mode", "1280x720", "--pos", "0x0", "--output", "DUMMY1", "--mode", "800x1000", "--pos", "1280x0");
         look();
+        Check.want("the blue one once more", at(BLUE, 5));
         Thread.sleep(700);
-        press();
-        Check.want("the blue one once more", at(BLUE, 5) && Check.until(() -> !Check.fake.kept("monitor").isEmpty(), 2));
         press();
         Thread.sleep(120);
         Check.world.ask("bend", "how", Text.object("dead", true));
@@ -258,12 +281,89 @@ public final class Two {
         Check.world.ask("bend", "how", Text.object("dead", false));
         Thread.sleep(2000);
         press();
-        Check.want("and it goes on", at(BLUE, 5) && Check.until(() -> !Check.fake.kept("monitor").isEmpty(), 2));
+        Check.want("and it goes on", at(BLUE, 5) && Check.until(() -> last() == 1, 2));
         leave();
         run("xrandr", "--output", "DUMMY1", "--off");
         look();
         Thread.sleep(1500);
         Check.want("that monitor is gone: it begins with the main one, without a word", colours().equals("red red red") && now().optString("note").isEmpty());
+        leave();
+    }
+
+    /** Somebody at the PC, or Apollo by itself: not through the app's own hands. */
+    private static void other(int k) {
+        for (int c : new int[] {97, 54, 100, 59 + k}) Engine.types(Codes.windows(c), true, 7);
+        for (int c : new int[] {59 + k, 100, 54, 97}) Engine.types(Codes.windows(c), false, 0);
+    }
+
+    private static void mode(String red) throws Exception {
+        run("xrandr", "--fb", "4480x1440", "--output", "DUMMY1", "--mode", red);
+        Thread.sleep(1200);
+    }
+
+    /** The owner's own two, and Apollo begins with the second. */
+    private static void real() throws Exception {
+        Check.want("the first look: Apollo begins with the second one, and it goes to the main one by itself", at(RED, 5));
+        Thread.sleep(700);
+        Check.want("which is seen", colours(), "red red red");
+        for (int i = 0; i < 2; i++) {
+            int before = keys();
+            long begun = System.nanoTime();
+            press();
+            Check.want("one press: the blue one", at(BLUE, 5));
+            System.out.println("      after " + (System.nanoTime() - begun) / 1000000 + " ms");
+            Check.want("seen, too", colours(), "blue blue blue");
+            Check.shell.sight.point(8, 0, 65535 / 4, 65535 / 4);
+            Check.want("a tap lands", at(new int[] {2560 + 480, 86 + 270}, 2));
+            press();
+            Check.want("one press: the main one", at(RED, 5) && colours().equals("red red red"));
+            Check.shell.sight.point(8, 0, 65535 / 4, 65535 / 4);
+            Check.want("a tap lands", at(new int[] {640, 360}, 2));
+            Thread.sleep(300);
+            Check.want("each time with one key only: the three beside it reached the PC twice", keys() - before, 6);
+        }
+        mode("1920x1080");
+        Check.want("the main one gets another size while it's seen: still that one, no word", colours().equals("red red red") && now().optString("note").isEmpty());
+        press();
+        Check.want("one press: the blue one", at(BLUE, 5) && colours().equals("blue blue blue"));
+        press();
+        Check.want("one press: the main one, in its new size", at(new int[] {959, 539}, 5) && colours().equals("red red red"));
+        Check.want("it's remembered", last(), 1);
+        other(0);
+        Thread.sleep(1500);
+        Check.want("somebody at the PC changes it later on: it's left to them", colours(), "blue blue blue");
+        press();
+        Check.want("and one press goes to the main one from there", at(new int[] {959, 539}, 5) && colours().equals("red red red"));
+        leave();
+        mode("2560x1440");
+        run("xdotool", "mousemove", "3000", "700");
+        look();
+        Check.want("the next look: the main one", at(RED, 5) && colours().equals("red red red"));
+        other(0);
+        Check.want("Apollo goes to the other one by itself at the beginning: it's brought back", Check.until(() -> pointer()[0] > 2560, .5) | at(RED, 5) && colours().equals("red red red"));
+        mode("1920x1080");
+        Thread.sleep(1500);
+        Check.want("and changes its size at the beginning: still the main one", colours().equals("red red red"));
+        press();
+        Check.want("the blue one", at(BLUE, 5) && Check.until(() -> last() == 2, 2));
+        leave();
+        mode("2560x1440");
+        int before = keys();
+        look();
+        Check.want("the next look: it's there already", at(BLUE, 5) && colours().equals("blue blue blue"));
+        Check.want("without a key", keys() - before, 0);
+        press();
+        Check.want("the main one", at(RED, 5) && Check.until(() -> last() == 1, 2));
+        leave();
+        how("game");
+        run("xdotool", "mousemove", "300", "300");
+        look();
+        Thread.sleep(2500);
+        Check.want("something fills the PC's screen: nobody moves the pointer or presses a key there", at(new int[] {300, 300}, .1) && keys() - before == 3);
+        Check.want("and it stays where Apollo begins", colours(), "blue blue blue");
+        press();
+        Check.want("until the owner presses it: one press, the main one", at(RED, 5) && colours().equals("red red red"));
+        how("");
         leave();
     }
 }
