@@ -152,13 +152,16 @@ class Web:
 # ------------------------------------------------------------------ the PC
 class Sights:
     """Introduces the one who looks to the one who is seen, and knows how it's going. It never sees a picture itself, unless the PC is the one that looks."""
+    OFTEN = 2                                           # seconds between two looks at what Apollo has open
     HEAR, CALL, ASK, SAY, KEPT = 5, 25, 75, 30, 40      # seconds: until the seen one has heard of it; until its screen is there; until somebody said yes; between two signs of life; in the list afterwards
 
     def __init__(self, box, L):
         self.box, self.L, self.news = box, L, box.news
         self.all, self.able, self.turn, self.paged = {}, {}, 1, -1e9
         self.guests = os.path.join(box.at, "apollo.json")               # who was ever let in to Apollo through Legion
-        self.sign = Sign() if L.WINDOWS and not box.alone else None
+        self.sign, self.known = Sign() if L.WINDOWS and not box.alone else None, ""
+        if self.sign:
+            threading.Thread(target=self.watch, daemon=True).start()
 
     # who can be seen
     def closed(self):
@@ -240,6 +243,8 @@ class Sights:
         L, see, id_, port = self.L, body.get("see"), body.get("id"), body.get("port")
         if see not in ("go", "thor", "box") or see == head:
             raise L.No(400, "see", "Which screen?")
+        if who == "thor":                       # Termux has no window, but a Claude may sit in it
+            raise L.No(403, "app", "Open the Legion app on the Thor for that.")
         if not isinstance(id_, str) or not ID.fullmatch(id_):
             raise L.No(400, "id")
         if see != "box" and who != "box" and not (type(port) is int and 1024 < port < 65536):
@@ -373,8 +378,20 @@ class Sights:
 
     def show(self, s):
         """The sign on the PC's own screen."""
-        if self.sign:
-            self.sign.set(f"Seen on {self.L.YOUR[s['by']]}" if s else "")
+        self.known = f"Seen on {self.L.YOUR[s['by']]}" if s else ""
+        if self.sign and self.known:            # and off again: watch(), when nobody gets a picture any more
+            self.sign.set(self.known)
+
+    def watch(self):
+        """Apollo gives its picture to everybody in its own list, and not all of them tell us. So the sign doesn't rely on anybody's word: it is there whenever Apollo has its doors for pictures open."""
+        last = time.monotonic()
+        while not self.box.bye.wait(self.OFTEN):
+            seen, now = streaming(), time.monotonic()
+            if seen or not self.known:
+                last = now; self.sign.set((self.known or "Seen from afar") if seen else "")
+            elif now - last > 60:               # it was said, but no picture ever came
+                self.sign.set("")
+        self.sign.set("")
 
     # the PC as the one that looks: the line comes in at one side, our page sits at the other
     def raw(self, ear, part, q):
@@ -515,6 +532,20 @@ def apollo():
         return True
     except OSError:
         return False
+
+
+def streaming():
+    """Whether Apollo sends a picture just now: it opens these three only for that, and Windows lists who has what open. Nothing is touched for it."""
+    import ctypes
+    ours = {APOLLO + 9, APOLLO + 10, APOLLO + 11}; list_ = ctypes.WinDLL("iphlpapi")
+    for ask, row, where in ((list_.GetUdpTable, 8, 4), (list_.GetUdp6Table, 24, 20)):
+        size = ctypes.c_ulong(0); ask(None, ctypes.byref(size), 0)
+        room = ctypes.create_string_buffer(size.value + 4096); size.value = len(room)         # a little more, for what opens in between
+        if ask(room, ctypes.byref(size), 0) == 0:
+            n = struct.unpack_from("<I", room)[0]
+            if any(struct.unpack_from(">H", room, 4 + i * row + where)[0] in ours for i in range(min(n, (len(room) - 4) // row))):
+                return True
+    return False
 
 
 def page_file():

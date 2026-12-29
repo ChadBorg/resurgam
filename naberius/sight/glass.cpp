@@ -342,7 +342,7 @@ static int curtain(const Flat &job) {
 }
 
 int main(int argc, char **argv) {
-    signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0);
+    leave_nothing(); signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0);
     std::string s; for (char c; s.size() < 4096 && read(0, &c, 1) == 1 && c != '\n';) s += c;
     Flat job; if (!flat(s, job)) return 1;
     const std::string at = word(job, "listen"), see = word(job, "see");

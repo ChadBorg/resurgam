@@ -592,7 +592,7 @@ static int call(const Flat &job) {
 }
 
 int main(int argc, char **argv) {
-    signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0); bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    leave_nothing(); signal(SIGPIPE, SIG_IGN); setvbuf(stdout, nullptr, _IOLBF, 0); bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     for (const int n : {SIGTERM, SIGINT, SIGHUP}) signal(n, [](int) { const char *none = nullptr; ending.compare_exchange_strong(none, "stopped"); const uint64_t one = 1; (void)!write(bell, &one, sizeof one); });
     auto end = [](const char *why) { printf("{\"state\": \"over\", \"why\": \"%s\"}\n", why); return 1; };
     if (below_claude()) { fputs("Only the owner can show or see a screen, not Claude.\n", stderr); return end("refused"); }

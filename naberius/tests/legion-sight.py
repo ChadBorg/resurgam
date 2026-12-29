@@ -200,13 +200,17 @@ def nobody_there():
 def pc_is_seen():
     """The PC's screen comes from Apollo. Legion only says where, and keeps the sign."""
     ear = socket.create_server(("127.0.0.1", 0)); os.environ["NABERIUS_APOLLO"] = str(ear.getsockname()[1])
-    w = World("pc", "thor"); app = w.app(); signs = []; w.box.sights.sign = types.SimpleNamespace(set=signs.append)
+    w = World("pc", "thor"); app = w.app(); signs = [""]; x = w.box.sights; x.sign = types.SimpleNamespace(set=lambda words: words == signs[-1] or signs.append(words)); x.OFTEN = .02
+    sends, real, L.sight.streaming = [False], L.sight.streaming, lambda: sends[0]; t = threading.Thread(target=x.watch, daemon=True); t.start()
     id_ = secrets.token_hex(16); r = app.ask("POST", "/sight", {"id": id_, "see": "box"})
     want("Moonlight's engine, and no key", (r["engine"], r["state"], "seal" in r), ("moonlight", "ready", False))
     app.ask("POST", f"/sight/{id_}", {"state": "on"}); app.ask("POST", f"/sight/{id_}", {"state": "on"})
-    want("the sign on the PC, once", signs, ["Seen on your Thor"])
-    w.box.sights.SAY = .2; time.sleep(.4); app.ask("GET", "/sight")
-    want("nobody says that they still look: the sign goes", signs, ["Seen on your Thor", ""])
+    sends[0] = True; time.sleep(.2)
+    want("the sign on the PC, once", signs, ["", "Seen on your Thor"])
+    x.SAY = .2; time.sleep(.4); app.ask("GET", "/sight"); time.sleep(.2)
+    want("nobody says that they still look, but Apollo still sends: the sign stays", signs, ["", "Seen on your Thor", "Seen from afar"])
+    sends[0] = False; want("no picture any more, no sign", until(lambda: signs[-1] == ""), True)
+    del signs[1:]; sends[0] = True; want("somebody out of Apollo's own list, who says nothing to us", until(lambda: signs == ["", "Seen from afar"]), True); sends[0] = False; until(lambda: signs[-1] == "")
     pages, L.sight.show_page = [], lambda at: pages.append(at)
     r = app.ask("POST", "/sight/pair", {"pin": "0417", "name": "x"})
     want("Apollo's page opens on the PC, with the digits said", (pages, "0417" in r["words"], no(app.ask, "POST", "/sight/pair", {"pin": "0417"}), no(app.ask, "POST", "/sight/pair", {"pin": "4 & calc"})), (["https://localhost:2/pin"], True, "busy", "pin"))
@@ -215,7 +219,7 @@ def pc_is_seen():
     app = w.app()
     at = f"{w.at}/box/state/settings.json"; L.keep(at, {**L.read(at), "sight": False})
     want("the PC closed", no(app.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "box"}), "closed")
-    os.environ.pop("NABERIUS_APOLLO"); ear.close(); w.close()
+    os.environ.pop("NABERIUS_APOLLO"); ear.close(); w.close(); t.join(2); L.sight.streaming = real
 
 
 def pc_looks():
@@ -329,6 +333,7 @@ def strangers():
     cookie = w.box.visit(w.box.link()["link"].split("k=")[1])
     want("the phone's page", raw(w, "GET", "/sight", headers={"Cookie": f"legion={cookie}", "Host": f"127.0.0.1:{w.port}"})[0], 200)      # only our page, with nothing in it
     want("the phone asks for a screen", raw(w, "POST", "/sight", b'{"see": "go"}', {"Cookie": f"legion={cookie}", "Host": f"127.0.0.1:{w.port}", "Origin": f"http://127.0.0.1:{w.port}"})[0], 403)
+    want("Termux on the Thor, where a Claude may sit", no(thor.ask, "POST", "/sight", {"id": "a" * 32, "see": "go", "port": 2000}), "app")
     want("oneself", no(app.ask, "POST", "/sight", {"id": "a" * 32, "see": "thor", "port": 2000}), "see")
     want("a port that isn't one", no(app.ask, "POST", "/sight", {"id": "a" * 32, "see": "go", "port": 22}), "port")
     g, _ = window(w, app)

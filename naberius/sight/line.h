@@ -19,6 +19,7 @@
 #include <string>
 #include <sys/eventfd.h>
 #include <sys/random.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
@@ -176,6 +177,8 @@ private:
     const uint8_t first, last; std::mutex lock; std::deque<Bytes> out; size_t at = 0, waits = 0; Bytes in;
 };
 
+// A crash must not leave a picture of a screen, or the key, in a file: systemd keeps no memory of a program with this limit.
+inline void leave_nothing() { const rlimit none{0, 0}; setrlimit(RLIMIT_CORE, &none); }
 // Whether a Claude stands anywhere above this program. He has no business with anybody's screen.
 inline bool below_claude() {
     for (const char *n : {"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NABERIUS_ERRAND"}) if (getenv(n)) return true;
