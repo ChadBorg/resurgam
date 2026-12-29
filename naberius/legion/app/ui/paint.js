@@ -17,8 +17,11 @@ export const smooth = (p, n = 6, closed = true) => {
   return out
 }
 
+// Everything drawn inside comes out smaller, as he is at the back of the room. It's drawn anew, not shrunk: a line of one block stays one block
+let zoom = 1
+export const zoomed = (z, draw) => { const was = zoom; zoom = z; try { return draw() } finally { zoom = was } }
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
+  constructor(w, h, ox = 0, oy = 0) { this.z = zoom; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
@@ -29,29 +32,34 @@ export class Sheet {
   // Everything drawn inside gets one thin edge around it, over what was there before.
   group(draw, rim = MAT.rim, lift = 0) {
     const was = this.mask, mask = this.mask = new Uint8Array(this.w * this.h); draw(); this.mask = null
-    if (rim) for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      if (mask[y * this.w + x]) continue
-      const at = (a, b) => a >= 0 && b >= 0 && a < this.w && b < this.h && mask[b * this.w + a], l = at(x - 1, y), r = at(x + 1, y), u = at(x, y - 1), d = at(x, y + 1)
+    const {w, h} = this
+    if (rim) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      if (mask[i]) continue
+      const l = x > 0 && mask[i - 1], r = x < w - 1 && mask[i + 1], u = y > 0 && mask[i - w], d = y < h - 1 && mask[i + w]
       if (l || r || u || d) this.put(x, y, rim, (l ? 1 : 0) - (r ? 1 : 0), (u ? 1 : 0) - (d ? 1 : 0), lift)
     }
     if (was) for (let i = 0; i < mask.length; i++) if (mask[i]) was[i] = 1
     this.mask = was; return this
   }
-  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c]; return this }
-  straight() { this.s = 1; this.m = [1, 0, 0, 1, 0, 0]; return this }
+  turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale * this.z; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c].map(v => v * this.z); return this }
+  straight() { this.s = this.z; this.m = [this.z, 0, 0, this.z, 0, 0]; return this }
   map([x, y]) { const m = this.m; return [m[0] * x + m[2] * y + m[4] + this.ox, m[1] * x + m[3] * y + m[5] + this.oy] }
   // A shape, blown up like a cushion: puff says how far from the edge it goes on rising. bump adds folds and fur.
   poly(pts, mat, {puff = 4, bump = null, lift = 0, tilt = [0, 0], flat = false, tone = null} = {}) {
     puff *= this.s; const p = pts.map(q => this.map(q)); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
     for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
     x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(this.w - 1, Math.ceil(x1) + 1); y1 = Math.min(this.h - 1, Math.ceil(y1) + 1)
-    const inside = (x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
-    const near = (x, y) => { let m = 1e9; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)) } return m }
-    const high = (x, y) => { const b = bump ? bump(x - this.ox, y - this.oy) : 0; if (flat) return b; const d = inside(x, y) ? near(x, y) : 0, k = Math.min(1, d / puff); return puff * Math.sqrt(1 - (1 - k) * (1 - k)) + b }
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const cx = x + .5, cy = y + .5; if (!inside(cx, cy)) continue
-      const e = .7, gx = (high(cx + e, cy) - high(cx - e, cy)) / (2 * e), gy = (high(cx, cy + e) - high(cx, cy - e)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
-      this.put(x, y, mat, -gx / l + tilt[0], -gy / l + tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0))
+    // Row by row: where the edge crosses this height, and which of its pieces are near enough to matter. Further in than puff it no longer rises
+    const n = p.length, row = y => { const cuts = [], near = []; for (let i = 0, j = n - 1; i < n; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y) cuts.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); if (!flat && Math.min(a[1], b[1]) - y < puff && y - Math.max(a[1], b[1]) < puff) { const dx = a[0] - b[0], dy = a[1] - b[1]; near.push(b[0], b[1], dx, dy, dx * dx + dy * dy || 1) } } return {y, cuts, near} }
+    const inside = (x, r) => { let c = false; for (const v of r.cuts) if (x < v) c = !c; return c }
+    const high = (x, r) => { const b = bump ? bump(x - this.ox, r.y - this.oy) : 0; if (flat) return b; let k = 0; if (inside(x, r)) { const e = r.near; let m = puff * puff; for (let i = 0; i < e.length; i += 5) { const X = x - e[i], Y = r.y - e[i + 1], t = Math.max(0, Math.min(1, (X * e[i + 2] + Y * e[i + 3]) / e[i + 4])), u = X - t * e[i + 2], v = Y - t * e[i + 3], d = u * u + v * v; if (d < m) m = d } k = Math.min(1, Math.sqrt(m) / puff) } return puff * Math.sqrt(1 - (1 - k) * (1 - k)) + b }
+    const e = .7, plain = flat && !bump; for (let y = y0; y <= y1; y++) {
+      const cy = y + .5, here = row(cy); if (!here.cuts.length) continue; const over = plain ? null : row(cy - e), under = plain ? null : row(cy + e)
+      for (let x = x0; x <= x1; x++) {
+        const cx = x + .5; if (!inside(cx, here)) continue
+        const gx = plain ? 0 : (high(cx + e, here) - high(cx - e, here)) / (2 * e), gy = plain ? 0 : (high(cx, under) - high(cx, over)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
+        this.put(x, y, mat, -gx / l + tilt[0], -gy / l + tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0))
+      }
     }
     return this
   }

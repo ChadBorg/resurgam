@@ -45,7 +45,7 @@ export function* lays(me) {
 export function* opens(me) {
   const {s} = me, b = s.book, L = s.armL; for (const i of [1, 2, 4]) { L.loose = i; yield 1 } for (const [e, w, n] of [[[55, -54], [21, -68], 2], [[56, -54], [31, -68], 2], [[58, -54], [44, -58], 2], [[59, -53], [50, -44], 1], [[60, -53], [47, -38], 1]]) { set(L, e, w, n > 1 ? "rests" : "slide", {loose: 4}); yield P(n) }
   Object.assign(b, {edge: false, lies: false, hot: 0, k: 0}); set(L, UNDER.elbow, [36, -34], "under"); s.mid.down = .5; for (const [tip, x, half, w, sag, n] of [[80, -2, 0, [36, -34], 3, 2], [60, -4, .1, [32, -32], 2, 2], [36, -6, .3, [28, -30], 2, 2], [16, -8, .5, [24, -29], 1, 2]]) { Object.assign(b, {tip, x, y: LAP - low(tip)}); L.half = half; L.wrist = w; s.sag = sag; yield n }
-  Object.assign(b, {tip: null, edge: true, lean: 2, x: -9}); L.what = "grasp"; L.half = 0; const at = y => { b.y = y; L.wrist = [22, y] }; at(-30); yield 2; s.sag = 0; for (const y of [-33, -37, -40, -41]) { at(y); yield 2 } at(-40); yield P(5); yield* unfolds(me)
+  Object.assign(b, {tip: null, edge: true, lean: 2, x: -9}); L.what = "grasp"; L.half = 0; const at = y => { b.y = y; L.wrist = [22, y] }; at(-30); yield 2; s.sag = 0; for (const y of [-33, -37, -40, -41]) { at(y); yield 2 } at(-40); yield P(5); yield* unfolds(me); me.up = false
 }
 // It wants to be open: a jerk, a little too far, and still
 export function* unfolds(me) {

@@ -10,7 +10,7 @@ import {middle} from "./rent.js"
 const TURN = Math.PI * 2, LAP = -34
 const rent = (me, o) => { me.s.rent = {down: 1, open: 1, hang: 0, own: 1, holds: 0, ...me.s.rent, ...o} }
 // The threads pull it together, and black scraps of it sink down
-const scraps = me => { const r = me.rand; for (let i = 0; i < 34; i++) { const [x, y] = middle(r()); if (y < 4) me.puff(x + 9 * (r() - .5), y, {vx: 1.6 * (r() - .5), vy: -.3 * r(), g: .025, slow: .92, floor: 4 + 12 * r(), life: 18 + Math.floor(30 * r()), m: M.pelt, lift: 1.7, fade: 0, w: r() < .4 ? 2 : 1}) } }
+const scraps = me => { const r = me.rand; for (let i = 0; i < 34; i++) { const [x, y] = middle(r()); if (y < 4) me.puff(x + 9 * (r() - .5), y, {vx: 1.6 * (r() - .5), vy: -.3 * r(), g: .025, slow: .92, floor: 194 + 12 * r(), life: 18 + Math.floor(30 * r()), m: M.pelt, lift: 1.7, fade: 0, w: r() < .4 ? 2 : 1}) } }
 // Every flame leans to where the air goes, and those who hang near it sway
 const draught = (me, much) => { const {s} = me; for (let i = 0; i < 9; i++) s.draught[i] = much * [1, -1, 1, -1, 1, -1, -1, -1, 1][i] }
 const sways = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < 0 ? 1 : -1; me.run((function* () { yield 1 + Math.round(Math.abs(o.r.x) / 40); for (const [v, n] of [[2, 2], [4, 3], [2, 2], [-1, 3], [-2, 4], [1, 4], [0, 1]]) { o.push = v * d; yield n } })()) } }
@@ -20,7 +20,7 @@ export function lap(s) {
   Object.assign(s.mid, {read: 0, down: .2, lid: .4, look: 0}); Object.assign(s.left, {lid: 0, ear: 0, look: 0, x: 5, y: -4, tip: -8, jaw: 0}); Object.assign(s.right, {lid: 0, ear: 0, look: 0, x: 3, y: -1, tip: 8, jaw: 0})
 }
 // Nobody in the chair, from the beginning on: somebody opens the page while he's elsewhere
-export function empty(me, at) { const {s} = me; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; s.lone = 1; Object.assign(s.book, {none: true, glow: 0}); s.seat = {} }
+export function empty(me, at) { const {s} = me; me.up = true; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; s.lone = 1; Object.assign(s.book, {none: true, glow: 0}); s.seat = {} }
 // It has slipped out of his hand: a moment in the air, down onto its end, over by its own weight, and it lies. flat: it lay in his lap
 function* drops(me, flat) {
   const {s} = me, S = s.seat; if (flat) { yield 1; for (const y of [-33, SEAT + 1]) { S.y = y; yield 1 } }
@@ -29,7 +29,7 @@ function* drops(me, flat) {
 }
 // at: where to. letter: he had one in his hand
 export function* goes(me, at, letter) {
-  const {s} = me, {left: l, right: r, mid: m} = s, b = s.book; me.asleep = false; me.hurry = false; while (me.busy.leaf) yield 1; me.hush("mid", "left", "right", "armR"); s.from = at || s.from; b.turning = 0; s.armR.tap = -1
+  const {s} = me, {left: l, right: r, mid: m} = s, b = s.book; me.up = true; me.asleep = false; me.hurry = false; while (me.busy.leaf) yield 1; me.hush("mid", "left", "right", "armR"); s.from = at || s.from; b.turning = 0; s.armR.tap = -1
   // he's called: the one who watches hears it first
   r.lid = 0; r.look = 2; r.ear = -.6; r.tip = 6; yield 3; m.read = 0; m.lid = 1; l.lid = 0; l.ear = -.6; l.tip = -8; yield 2; m.lid = .4; m.look = 0; m.down = b.edge ? .1 : .5; yield 1; m.down = 0; yield letter ? 1 : 4
   const flat = b.edge; if (!flat) { me.run(E.claps(me)); yield 11 }          // the wind out of the book hasn't settled yet when the air gives way

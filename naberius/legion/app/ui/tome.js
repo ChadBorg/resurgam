@@ -3,18 +3,19 @@
 import {MAT as M, Sheet, grain, soft, cloud} from "./paint.js"
 import {page, PW, PH} from "./book.js"
 const T = 6.4, DEEP = 19                                       // how thick one half is, and how far the book reaches back towards him
+// plain: any other book out of the shelf, with light old paper, and nothing in it glows
 // 0,0 is the back of the book in his hand. wide: 1 stands open to read, 0 is shut. turning: a leaf on its way from one half to the other
 // own: a leaf that somebody else has lifted, 24 angles from the spine to its edge. part: 1 the book without it, 2 only the leaf, so that a snout fits between them. bite: a corner is being torn off the page on the right (or off this leaf when it's on its way), up to 1: then it's gone. 2: it's the page on the left by now
-export function vee({n = 0, wide = 1, turning = 0, lean = 0, own = null, part = 0, bite = 0} = {}) {
+export function vee({n = 0, wide = 1, turning = 0, lean = 0, own = null, part = 0, bite = 0, plain = false} = {}) {
   const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
   const SIN = {[-1]: Math.sin(phi(-1)), 1: Math.sin(phi(1))}, COS = {[-1]: Math.cos(phi(-1)), 1: Math.cos(phi(1))}
   const P = (d, u, v, up = 0) => { const S = SIN[d], C = COS[d], r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (S * r * (1 - .08 * (1 - v)) - C * (hump + up) * .8), -C * r - (1 - v) * DEEP * (.55 + .45 * wide) - S * (hump + up)] }
   const lay = (d, m, f, more = 0, torn = 0) => {                                    // the writing, seen from the other side, bent with the paper. torn: the corner at its upper end. The tear runs from there outwards, and what still hangs on has come up a little. -1: nothing but that corner, of the page under it
     const a = page(m % 8), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
-      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4; if (torn < 0 && (1 - u) * 1.1 + v > .64) continue; const px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x + s.ox), Y = Math.floor(y + s.oy), k = X + Y * s.w; let e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
+      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4; if (torn < 0 && (1 - u) * 1.1 + v > .64) continue; const px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x * s.z + s.ox), Y = Math.floor(y * s.z + s.oy), k = X + Y * s.w; let e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
       if (torn > 0) { const r = (1 - u) * 1.1 + v + .1 * (soft(u * 40, v * 26) - .5); if (torn >= 1 && r < .5) continue; if (r < .56 && r > (torn < 1 ? .46 : 0) && v < .56 * torn) e = -9; else if (r < .5) e = 3 }
       let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < -5 ? torn < 1 ? 4 : -2 : e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
-    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
+    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (plain) s.put(X, Y, M.sheet, 0, -.5, l + more - 1.2 - (black + red + lit > all * .5 ? 2 : 0)); else if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
   }
   // The edge of the tear, light as torn paper is: k says how far it has got
   const rip = (f, k, lift) => { const p = []; for (let i = 0; i <= 8 * Math.min(1, k); i++) { const v = .53 * i / 8, e = .07 * (grain(i, 5) - .5); p.push(f(1 - (.53 - v) / 1.1 + (i && i < 8 ? e : 0), v + (i && i < 8 ? e : 0))) } s.line(p.map(([x, y]) => [x, y + 1]), 1, M.dark, {lift: -1}); s.line(p, 1, M.sheet, {lift}) }
@@ -42,6 +43,7 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0, own = null, part = 
   return s
 }
 // Shut, the long side of its pages to us. 0,0 is the middle of its lower end. k: how many of the six signs burn (3.4: the fourth is catching). hot: 0 asleep, 1 burns, 2 flares
+const lerp = (a, b, k) => a + (b - a) * k
 export const SIGNS = 5
 const CUT = [`
 #....#....#
@@ -98,10 +100,42 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
 }
+// The shut book hanging by its back: the cover to us, and beside it, on the outer side, the leaves. 0,0 is the top of the back where he has it.
+// k: 1 at his side, 0 seen straight from the front, as it comes out of his lap. lean: how far its lower end swings aside
+const LEAF = 1
+export function carried({k = 1, lean = -2, under = true} = {}) {
+  const s = new Sheet(84, 60, 42, 10), z = s.z, H = Math.round(37 * z), TOP = Math.round(4 * z), w = Math.round(lerp(50, 28, k) * z), leaves = Math.round(6 * k * z), all = w + leaves + (k > .4 ? 2 : 0), L = -Math.round(all / 2) + Math.round(k), dx = y => Math.round(lean * y / H), at = (x, y, m, l, nx = 0, ny = 0) => s.put(L + x + dx(y) + s.ox, y + s.oy, m, nx, ny, l)
+  s.group(() => {
+  // the back: round, on top, two ribs across it
+  for (let y = 0; y < TOP; y++) for (let x = [2, 1, 0, 0][y]; x < w - [2, 1, 0, 0][y]; x++) { const rib = x > 3 && x < 6 || x > w - 5 && x < w - 2; at(x, y, rib ? M.gold : M.tome, [1.6, 1, 0, -2][y] - (rib ? 1 : 0), 0, -.6) }
+  for (let y = 2; y < TOP; y++) for (let x = w; x < all - 1; x++) at(x, y, M.tome, y === 2 ? .4 : -1.6, .3, -.4)          // the back goes on round the corner
+  // the cover: leather, a gold line all round it, gold corners, one sign
+  const cx = w / 2 - .5, cy = z < 1 ? 19.5 : 23.5, foot = H - 1
+  for (let y = TOP; y < H; y++) for (let x = 0; x < w; x++) {
+    const e = Math.min(x, w - 1 - x), f = foot - y, corner = e + f < 7, line = e === 3 && f >= 3 && y > TOP + 2 || f === 3 && e >= 3 || y === TOP + 3 && e >= 3, worn = grain(x >> 1, y) > .86 ? -.7 : grain(x, y >> 1) > .9 ? .6 : 0
+    at(x, y, corner || line ? M.gold : M.tome, corner ? (e + f === 6 ? -2 : e === 0 || f === 0 ? -.2 : -1) : line ? -1.8 - (grain(x, y) > .8 ? 1 : 0) : 1.1 + worn + (e === 0 && x === 0 ? 1 : 0) - (f === 0 ? 1.4 : 0) - (y === TOP ? 1 : 0), x < 2 ? -.4 : 0, 0) }
+  CUT[2].forEach((r, j) => [...r].forEach((c, x) => { if (c === "#") at(Math.round(cx - 5 + x), Math.round(cy - 3 + j), M.eye, grain(x + 6, j) > .75 ? -2.2 : -1.4) }))
+  // the leaves, between the two boards and a little shorter
+  if (leaves) for (let y = TOP; y < H; y++) { for (let i = 0; i < leaves; i++) { const x = w + i, end = H - 4 - (grain(i, 5) > .6 ? 1 : 0); if (y > end || y === TOP) { at(x, y, M.dark, 0); continue } const g = grain(i * 7 + (y + 9 * grain(i, 2) >> 3), i + 3); at(x, y, M.stick, LEAF + [-2.2, .5, -1.3, .7, -.9, .2][i % 6] + (g > .8 ? -1.6 : g < .15 ? .7 : 0) - (y < TOP + 3 ? 1.4 : 0)) }
+    if (k > .4) at(all - 2, y, y > H - 6 ? M.gold : M.tome, y > H - 6 ? -.6 : 1.6, .5), y > TOP && y < H - 1 && at(all - 1, y, y > H - 6 ? M.gold : M.tome, y > H - 6 ? -1.4 : .2, .6) }
+  })
+  // below only the dark underside of the boards, and under that a little shadow on his coat and on the leg of the chair, none on the floor
+  for (let x = -1; x <= all; x++) { const X = L + x + dx(H) + s.ox; for (const y of [H, H - 1, H + 1]) if (s.data[((y + s.oy) * s.w + X) * 4] === M.rim && x >= 0 && x < all) s.put(X, y + s.oy, M.dark, 0, 0, 0) }
+  if (under) for (let x = 0; x < all; x++) { const X = L + x + dx(H); if (X > -13 && X < 14 && grain(X + 20, 3) > .4) s.put(X + s.ox, H + 1 + s.oy, M.dark, 0, 0, 0) }
+  return s
+}
+// Out of his lap: he has it by the back and it swings up on its lower edge. deg: 20 as it lies, 90 hanging. The cover opens up towards us, the leaves turn away under it
+export function lifted(deg) {
+  const s = new Sheet(84, 76, 42, 10), a = deg * Math.PI / 180, c = carried({k: 0, lean: 0, under: false}), e = edge({lies: true}), up = Math.max(4, Math.round(37 * Math.sin(a))), low = Math.round(24 * Math.cos(a))
+  const row = (from, y0, to, Y) => { for (let x = 0; x < s.w; x++) { const X = x - s.ox + from.ox; if (X < 0 || X >= from.w || y0 < 0 || y0 >= from.h) continue; const i = (y0 * from.w + X) * 4; if (from.data[i + 3]) s.data.set(from.data.subarray(i, i + 4), ((Y + s.oy) * s.w + x) * 4) } }
+  for (let y = 0; y < low; y++) row(e, Math.floor((y + .5) / low * 24) + e.oy - 24, s, up + y)
+  for (let y = -1; y < up; y++) row(c, y < 4 ? y + c.oy : Math.floor(4 + (y - 3.5) / (up - 4) * 33) + c.oy, s, y)
+  return s
+}
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
 export const HALF = 27.5, SIDE = 12, low = deg => { const a = deg * Math.PI / 180; return HALF * Math.cos(a) + SIDE * Math.sin(a) }          // how far its lowest corner is under its middle
-export function tipped(deg) {
-  const e = edge({lean: 0}), s = new Sheet(96, 96, 48, 48), a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), deep = 11 * n * n
+export function tipped(deg, top = 11) {          // top: how much of the upper cover we see when it lies, less when he holds it higher
+  const e = edge({lean: 0}), s = new Sheet(96, 96, 48, 48), a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), deep = top * n * n
   const back = (X, Y) => { const x = X * c + Y * n, y = -X * n + Y * c; return [Math.floor(x + e.ox), Math.floor(y - HALF + e.oy)] }
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const X = x - s.ox + .5, Y = y - s.oy + .5, [u, v] = back(X, Y); if (e.has(u, v)) { const i = (v * e.w + u) * 4, j = (y * s.w + x) * 4; s.data.set(e.data.subarray(i, i + 4), j); continue }
