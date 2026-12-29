@@ -4,6 +4,7 @@ import {side, middle, arm as arm_} from "./naberius.js"
 import {figure, sleeved, leg, bones} from "./stand.js"
 import {yoke, back} from "./body.js"
 import {carried, vee} from "./tome.js"
+import {three} from "./heads.js"
 export const K = .82, PACE_OUT = 54                         // how large he is back there, and how far one full round of two steps carries him, in points of the picture
 const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k, wrap = t => (t % 1 + 1) % 1
 // One picture laid into another
@@ -25,27 +26,30 @@ function strides(s, t, [hx, hy], dark, sx = 1, sy = 0, apart = 0) {          // 
 const stands = (s, a) => { const k = Math.max(.16, Math.cos(a * 1.1)), m = 6 * Math.sin(a), X = x => x * k - m, w = way => way.map(([x, y, r]) => [X(x), y, r]); bones(s, X(-13), X(-15), 1, [[-11, 1], [-6, 3.8], [1, 4], [8, 1]]); bones(s, X(16), X(17), 3, [[-10, 2], [-4, 4.6], [3, 4], [10, .6]]); leg(s, w([[-7, -62, 9.4], [-10, -47, 9.2], [-13, -34, 8], [-13, -26, 6.8], [-13, -17, 7]]), 1.5); leg(s, w([[7, -62, 9.4], [12, -47, 9.8], [16, -35, 9], [16, -26, 7], [16, -16, 7]]), 2.6) }
 // The hand that has the staff, from hanging to closed round it
 const HOLD = [{elbow: [47, -50], wrist: [46, -34], what: "hang"}, {elbow: [48, -52], wrist: [56, -38], what: "lift"}, {elbow: [47, -55], wrist: [57, -50], what: "lift"}, {elbow: [46, -56], wrist: [57, -60], what: "staff"}]
+// The free hand, while the other one holds the open book: it comes up, takes a leaf by its corner, carries it over and lets go
+const LEAF = [null, {elbow: [49, -53], wrist: [51, -44], what: "lift", kind: "hangs"}, {elbow: [51, -54], wrist: [45, -52], what: "lift", kind: "leans"}, {elbow: [52, -55], wrist: [38, -59], what: "pinch", kind: "leans"}, {elbow: [52, -56], wrist: [35, -66], what: "pinch", kind: "leans"}, {elbow: [52, -58], wrist: [30, -76], what: "pinch", kind: "leans"}]
 const SH = [41, -78], about = ([x, y], deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return [SH[0] + (x - SH[0]) * c - (y - SH[1]) * n, SH[1] + (x - SH[0]) * n + (y - SH[1]) * c] }
 // Naberius on his feet at the back of the room: the very same body as before his chair, seen from a little further away.
 // t: where he is in his round of two steps, 0 to 1. null: he stands. turn: how far his body is turned to where he goes, 0 he looks straight at us, 1.4 we see him from the side
 // arm: what the arm on our side does: "swing", "tome" his own book hangs from it, "small" one out of the shelf, "read" it only hangs, and the other hand holds that one open.
 // staff: the hand ahead has the staff. hold: how near it is to it, 0 it hangs, 3 it's closed. up: how far the open book has come up before him, wide: how far it's open, leaf: one is going over
+// round: his heads are already on their way to where he turns, see heads.js
 // tip, near, far: how his heads are held, the one that goes ahead, the one in the middle, the one that looks back
-export function walker({t = null, turn = null, arm = "swing", staff = 0, hold = staff ? 3 : 0, tip = 0, near = 0, far = 0, look = 0, jaw = 0, lid = 0, nlid = 0, ear = 0, breath = 0, lift = 0, leaf = 0, n = 0, down = 0, wide = 1, up = 1, sway = 0, size = K, sx = 1, sy = 0} = {}) {
+export function walker({t = null, turn = null, arm = "swing", staff = 0, hold = staff ? 3 : 0, tip = 0, near = 0, far = 0, look = 0, jaw = 0, lid = 0, nlid = 0, ear = 0, breath = 0, lift = 0, leaf = 0, n = 0, down = 0, wide = 1, up = 1, sway = 0, size = K, sx = 1, sy = 0, round = 0, takes = 0} = {}) {
   const goes = t != null, w = goes ? t : 0, a = turn ?? (goes ? .22 + .5 * Math.abs(sx) : .3), bob = goes ? 1.7 * Math.cos(w * 2 * TAU - .7) : 0, b = breath - bob, late = goes ? Math.sin(w * 2 * TAU - 1.9) : 0, twice = goes ? Math.sin(w * TAU - 1.2) : 0, ahead = goes ? Math.sin(w * TAU + .4) : 0, lean = goes ? 3.4 * Math.abs(sx) + 1.4 * Math.cos(w * TAU + .6) : 0          // he leans to where he goes, and over the foot he stands on
   const s = new Sheet(184, 196, 96, 180), place = (p, x, y, flip, still) => into(s, p, Math.round((x - (still ? 0 : lean)) * size), Math.round(y * size), flip), U = -24, reads = arm === "read", closer = 39 * (1 - Math.cos(a)), swings = (o, deg, x, y, flip, more) => {
-    const E = about(o.elbow, deg), W = about(o.wrist, deg), way = [W[0] - E[0], W[1] - E[1]]; place(sleeved({kind: o.what === "hang" || o.what === "case" ? "hangs" : "reach", elbow: o.elbow, wrist: o.wrist, b, deg}), x, y, flip); more?.(W); return () => place(arm_({elbow: E, wrist: W, what: o.what, way}), x, U, flip) }
+    const E = about(o.elbow, deg), W = about(o.wrist, deg), way = [W[0] - E[0], W[1] - E[1]]; place(sleeved({kind: o.kind || o.what === "hang" || o.what === "case" ? "hangs" : "reach", elbow: o.elbow, wrist: o.wrist, b, deg}), x, y, flip); more?.(W); return () => place(arm_({elbow: E, wrist: W, what: o.what, way}), x, U, flip) }
   zoomed(size, () => {
     // the arm ahead goes out from behind his chest
     const L = HOLD[hold], out = reads ? null : swings(L.what === "staff" ? {...L, wrist: [L.wrist[0], L.wrist[1] - 2.4 * lift]} : L, goes && !hold ? -9 * ahead : 0, closer, U, true); if (out && !hold) out()
     place(figure({breath: b, turn: a || .001, lean, stir: goes ? [-3 + 3.6 * late, 2.6 * twice, 6 * twice + 3 * late] : [sway, sway, sway], drop: arm === "tome" ? 2 : 0, legs: s => { if (goes) { const wide = 9 * (1 - Math.abs(sx)); strides(s, w + .5, [2 - wide, -62 - b * .5], -1.5 * Math.abs(sx), sx, sy, -wide); strides(s, w, [1 + wide, -62 - b * .5], 0, sx, sy, wide) } else stands(s, a) }}), 0, 0, false, true)
     // the arm on our side
-    const book = arm === "tome" || arm === "small", x = -closer - 2.4 * Math.sin(a); swings(book ? {elbow: [47, -50], wrist: [43, -36], what: "case"} : {elbow: [48, -50], wrist: [46, -34], what: "hang"}, goes ? (book ? 3 : 10) * ahead : 0, x, U + (a > .5 ? 1.4 : 0), false, W => { if (arm === "tome") place(carried({k: 1, lean: -2 - Math.round(2 * ahead), under: false}), x + W[0], U + W[1] + 8); if (arm === "small") place(taken(), x + W[0], U + W[1] + 19) })()
+    const book = arm === "tome" || arm === "small", x = -closer - 2.4 * Math.sin(a) - (!goes && a > 1.2 ? 9 : 0); const free = LEAF[takes] && swings(LEAF[takes], 0, x, U + 1.4, false); if (!free) swings(book ? {elbow: [47, -50], wrist: [43, -36], what: "case"} : {elbow: [48, -50], wrist: [46, -34], what: "hang"}, goes ? (book ? 3 : 10) * ahead : 0, x, U + (a > .5 ? 1.4 : 0), false, W => { if (arm === "tome") place(carried({k: 1, lean: -2 - Math.round(2 * ahead), under: false}), x + W[0], U + W[1] + 8); if (arm === "small") place(taken(), x + W[0], U + W[1] + 19) })()
     const hand = reads && {elbow: [51, -48], wrist: [23 + 9 * (1 - up), -42 + 9 * (1 - up)], what: "under"}; if (hand) place(back({...hand, b}), 0, U, true)          // the hand under the open book, as when he sits
     place(yoke({breath: Math.round(b), bare: true}), -7 * Math.sin(a), U)
     // his heads, as they always are
-    const H = -b, S = Math.sin(a); place(side({tip: Math.round(tip), look, jaw, lid, ear}), -17 - 6 * S, U - 92 + H, false); place(side({tip: Math.round(4 + far), look: 0, lid: .5, low: .24}), 17 - 13 * S, U - 93 + H, true); place(middle({tip: near, lid: nlid, down, read: down > .5 ? 1 : 0}), -6 * S, U - 84 + H, false)
-    if (hand) { const p = arm_(hand); place(p, 0, U, true); place(vee({n, wide, turning: leaf, plain: true}), -hand.wrist[0] + 13, U + hand.wrist[1] - 9); place(p.front, 0, U, true) }
+    const H = -b, S = Math.sin(a); if (round) three((p, x, y, flip) => place(p, x - 7 * S, U + y + H, flip), round, {tip: near}); else { const his = {tip: Math.round(tip), look, jaw, lid, ear}, other = {tip: Math.round(4 + far), look: 0, lid: .5, low: .24}, swap = arm === "read"; place(side(swap ? other : his), -17 - 6 * S, U - 92 + H, false); place(side(swap ? his : other), 17 - 13 * S, U - 93 + H, true); place(middle({tip: near, lid: nlid, down, read: down > .5 ? 1 : 0}), -6 * S, U - 84 + H, false) }
+    if (hand) { const p = arm_(hand); place(p, 0, U, true); place(vee({n, wide, turning: leaf, plain: true}), -hand.wrist[0] + 13, U + hand.wrist[1] - 9); place(p.front, 0, U, true) } free?.()
     if (out && hold) out()
   })
   return s

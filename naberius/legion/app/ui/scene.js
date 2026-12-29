@@ -19,9 +19,9 @@ import {letter} from "./letter.js"
 import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
-import {bookcase, NICHE} from "./room.js"
+import {bookcase, NICHE, AT} from "./room.js"
 const BACK = .84          // how large the staff is back there
-const GAP = [-98, -73]                                      // the place of the book he takes out
+const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
 // Where the flock sleeps. x, y: the upper edge of what each one holds on to; deep: how thick that is; on: the place on the throne (see chair.js), else it's rock or bone (see cave.js).
@@ -29,7 +29,7 @@ export const ROOST = [
   {kind: "aside", x: -110, y: 18, lean: -.05, flip: true, pair: 1}, {kind: "short", x: -96, y: 17, lean: -.14, pair: 1}, {kind: "slack", x: -58, y: 21, deep: 4, on: "a", flip: true}, {kind: "front", x: -34, y: 16, deep: 4, on: "l"},
   {kind: "cloak", x: 33, y: 16, deep: 4, on: "r"}, {kind: "short", x: 57, y: 21, deep: 4, on: "b"}, {kind: "tiny", x: 119, y: 26}, {kind: "front", x: 100, y: 20}, {kind: "cling", x: 94, y: 60, deep: 4, flip: true}]
 export function build(stage) {
-  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: s => bookcase(s, CX - 80, FLOOR + 3)}); carve(c.rock, c.slab, MARKS.seere.strokes)
+  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: s => bookcase(s, CX + AT, FLOOR + 3)}); carve(c.rock, c.slab, MARKS.seere.strokes)
   for (const n of ["far", "mid", "rock", "near"]) stage.layer(n, c[n]); return c
 }
 const falls = a => a.what === "case" && a.wrist[1] - a.elbow[1] > 4          // the arm hangs by its own weight
@@ -64,8 +64,8 @@ export function draw(stage, s) {
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
-  if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X - 80 + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
-  if (s.shelf) { const {x = -47, y = -27, ...o} = s.shelf; o.breath = Math.round(s.breath || 0); him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
+  if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X + AT + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
+  if (s.shelf) { const {x = -58, y = -27, ...o} = s.shelf; o.breath = Math.round(s.breath || 0); him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
   if (s.column) { const {x = 0, y = 0, ...o} = s.column; put("column" + pose(o), () => column(o), X + x, Y + y) }
   const before = s.goer && s.goer.y > -10; if (s.goer && !before) goer(s.goer)          // before: he has come round his chair and is in front of it
   him_all(-27, 134); if (s.waits && s.waits.y < -20 && !before) waits()

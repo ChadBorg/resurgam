@@ -7,6 +7,7 @@ import {yoke} from "./body.js"
 import {carried} from "./tome.js"
 import {K, into, taken} from "./walker.js"
 import {NICHE} from "./room.js"
+import {three} from "./heads.js"
 // His book on its way into its place. out: 1 it stands before the gap, 0 it's in. Its signs look at us, and go dark when it's home
 export function kept({out = 0, lit = 0} = {}) {
   const s = new Sheet(NICHE.w + 14, NICHE.h + 12, 0, 6), o = Math.round(5 * out), w = NICHE.w - 1, h = NICHE.h - 1, box = (a, b, c, d, m, l) => { for (let y = b; y < d; y++) for (let x = a; x < c; x++) s.put(x + s.ox, y + s.oy, m, 0, 0, l) }, x = o, y = Math.round(o * .6)
@@ -19,8 +20,9 @@ export function kept({out = 0, lit = 0} = {}) {
 export const REACH = [{elbow: [47, -50], wrist: [46, -34], what: "hang"}, {elbow: [38, -51], wrist: [54, -49], what: "lift"}, {elbow: [33, -50], wrist: [51, -42], what: "push"}, {elbow: [31, -51], wrist: [48, -46], what: "push", press: 2}, {elbow: [30, -51], wrist: [43, -46], what: "push"},
   {elbow: [47, -50], wrist: [43, -36], what: "case", k: 1}, {elbow: [43, -51], wrist: [50, -47], what: "case", k: 1.1}, {elbow: [42, -53], wrist: [55, -62], what: "case", k: 1.3}, {elbow: [42, -55], wrist: [58, -77], what: "case", k: 1.5},
   {elbow: [37, -53], wrist: [54, -58], what: "lift"}, {elbow: [45, -50], wrist: [48, -39], what: "case", small: true}]          // 9: between 8 and 4, 10: a book out of the shelf hangs from it
-export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, breath: b = 0, book = false, turn = .8, press = 0} = {}) {
-  const s = new Sheet(150, 160, 78, 148), place = (p, x, y, flip) => into(s, p, Math.round(x * K), Math.round(y * K), flip), U = -24, x = 39 * (1 - Math.cos(turn)), S = Math.sin(turn)
+export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, breath: b = 0, book = false, turn = .8, press = 0, round = 0, aside = 0} = {}) {
+  if (turn > 1.2) aside = 9          // quite from the side both his arms hang before the middle of him
+  const s = new Sheet(150, 160, 78, 148), place = (p, x, y, flip) => into(s, p, Math.round(x * K), Math.round(y * K), flip), U = -24, x = 39 * (1 - Math.cos(turn)) + aside, S = Math.sin(turn)
   zoomed(K, () => {
     place(sleeved({kind: "hangs", elbow: [48, -50], wrist: [46, -34], b}), -x, U); place(arm({elbow: [48, -50], wrist: [46, -34], what: "hang", way: [-2, 16]}), -x, U)          // the far arm only hangs
     place(behind({breath: b, turn}), 0, 0)
@@ -29,7 +31,7 @@ export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, brea
     if (R.k) place(carried({k: R.k, lean: 0, under: false}), x - R.wrist[0], U + R.wrist[1] + 8); if (book) place(taken(), x - R.wrist[0] - (R.small ? 0 : 25), U + R.wrist[1] + (R.small ? 19 : 2))
     place(arm({elbow: R.elbow, wrist: R.wrist, what: R.what, way, loose: R.press || press}), x, U, true)
     place(yoke({breath: b, bare: true}), 5 * S, U)
-    place(side({tip: Math.round(4 + tilt), look: -1, lid: lid || .5}), -17 - 4 * S + sniff, U - 92 - b, false); place(side({tip: 4, look, lid, low: .24}), 18, U - 93 - b, true); place(nape({tip: Math.round(tilt * .4)}), -3 * S, U - 84 - b)
+    if (round) three((p, x, y, flip) => place(p, x + 5 * S, U + y - b, flip), round, {tip: Math.round(tilt * .4)}); else place(side({tip: Math.round(4 + tilt), look: -1, lid: lid || .5, pair: true}), -17 - 4 * S + sniff, U - 92 - b, false), place(side({tip: 4, look, lid, low: .24, pair: true}), 18, U - 93 - b, true), place(nape({tip: Math.round(tilt * .4)}), -3 * S, U - 84 - b)
   })
   return s
 }

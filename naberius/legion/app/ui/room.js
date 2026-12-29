@@ -3,6 +3,8 @@ import {MAT as M} from "./paint.js"
 // Draws it into a sheet, its foot at x, y (the middle of it). half and high: its size. gap: the place of a book he has taken out
 export const CASE = {half: 23, high: 98, rows: [-82, -66, -50, -33, -14]}
 // A place as wide and as high as his own book, there from the first day on, and empty. He knows why. x, y: its corner, from the foot of the case
+// Where the foot of his bookcase is, from the middle of the picture: so far to the side that one sees what his hand does there
+export const AT = -89
 export const NICHE = {x: -18, y: -80, w: 16, h: 30}
 export function bookcase(s, x, y, {gap = -1} = {}) {
   const {half: W, high: H, rows} = CASE, box = (a, b, c, d, mat, lift, nx = 0, ny = 0) => { for (let j = b; j < d; j++) for (let i = a; i < c; i++) s.put(Math.round(x + i + s.ox), Math.round(y + j + s.oy), mat, nx, ny, lift) }

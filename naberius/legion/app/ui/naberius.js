@@ -66,7 +66,7 @@ export function nape({tip = 0, ear = 0, big = K} = {}) {
   })
   return s.straight()
 }
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K} = {}) {
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, pair = false} = {}) {          // pair: his other ear can be seen, too
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
     s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
@@ -80,6 +80,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
   })
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
+    if (pair) s.group(() => s.poly(lay([[-3, -11], [-6.4, -29], [-4.4, -32.6], [-.4, -29], [4, -18], [6, -10]]), M.pelt, {puff: 2, lift: -.6}))
     s.poly(lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
     s.poly(lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: (x, y) => y > -14 ? -1 : 0})
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
@@ -260,6 +261,16 @@ function cups(s, [x, y], k) {
     F.forEach((f, i) => h.finger(f.map(o), i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1)
   }, {floor: Math.round(y) - 12 + s.oy})
 }
+// Away from us, against the back of a book: we see the back of the hand, the four fingers lie short beside one another on the leather
+function pushes(s, [x, y], press = 0) {
+  const h = hand(s, Math.round(x), Math.round(y), false)
+  solid(s, 1, () => {
+    h.plane([[-1, -4], [4, -6.6], [10, -8.4], [16, -7.6], [19, -4], [19.4, 3], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]]); h.plane([[2.6, -4.4], [10, -6.6], [15.6, -5.6], [17.4, -1.6], [12, .4], [4, -.6]], 2); h.plane([[-1, 1.4], [5, 3.6], [12, 6], [18.4, 5], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]], -1.4)
+    const F = [[[15, -5.4], [20, -6.4], [23.4, -5.4], [28.4, -2.6]], [[16.4, -.8], [22, -1.4], [25.8, -.2], [31, 2.6]], [[16, 4], [21, 4], [24.4, 5], [29.4, 7.6]], [[13.6, 8], [18, 8.8], [21, 9.8], [25, 12]]].map(f => f.map(([a, b], k) => [a - press * k, b]))
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true, line: 1.6})); for (const [[u, v]] of F) h.knuckle(u, v)
+    h.finger([[4, -5], [8, -10.6], [13, -12.4], [18.6, -10.6]], 5, {across: true, line: 1.6})
+  }, {up: true})
+}
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
 function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false} = {}) {
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
@@ -297,6 +308,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
   if (what === "slide") slides(s, wrist)
+  if (what === "push") pushes(s, wrist, loose)
   if (what === "grip" || what === "take") { cups(front, wrist, what === "take" ? 1 - half : 0); s.front = front }
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
