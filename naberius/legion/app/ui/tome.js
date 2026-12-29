@@ -8,11 +8,13 @@ const T = 6.4, DEEP = 19                                       // how thick one 
 export function vee({n = 0, wide = 1, turning = 0, lean = 0, plain = false} = {}) {
   const s = new Sheet(110, 90, 55, 78), phi = d => (4 + 53 * wide + d * lean) * Math.PI / 180, R = 36
   const P = (d, u, v, up = 0) => { const a = phi(d), r = R * u, hump = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [d * (Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * (hump + up) * .8), -Math.cos(a) * r - (1 - v) * DEEP * (.55 + .45 * wide) - Math.sin(a) * (hump + up)] }
-  const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper
-    const a = page(m % 8), at = new Map(); for (let j = 0; j < PH * 4; j++) for (let i = 0; i < PW * 5; i++) {
-      const u = (i + .5) / PW / 5, v = (j + .5) / PH / 4, px = Math.floor((d > 0 ? 1 - u : u) * PW), py = Math.floor((1 - v) * PH), [x, y] = f(u, v), X = Math.floor(x * s.z + s.ox), Y = Math.floor(y * s.z + s.oy), k = X + Y * s.w, e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
-      let c = at.get(k); if (!c) at.set(k, c = [X, Y, (u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0), 0, 0, 0, 0]); c[3 + a[Math.min(PH - 1, py) * PW + Math.min(PW - 1, px)]]++ }
-    for (const [X, Y, l, none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (plain) s.put(X, Y, M.sheet, 0, -.5, l + more - 1.2 - (black + red + lit > all * .5 ? 2 : 0)); else if (lit > all * .26) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(X, Y, M.glyph, 0, 0, -.6); else s.put(X, Y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
+  const lay = (d, m, f, more = 0) => {                                    // the writing, seen from the other side, bent with the paper. f is straight along v, so two points of every column are enough
+    const a = page(m % 8), {w, h, z, ox, oy} = s, I = PW * 5, J = PH * 4, cell = new Int32Array(w * h), col = new Float64Array(I * 4), X = [], Y = [], L = [], N = []; for (let i = 0; i < I; i++) { const u = (i + .5) / PW / 5, [x0, y0] = f(u, 0), [x1, y1] = f(u, 1); col.set([x0, x1 - x0, y0, y1 - y0], i * 4) }
+    for (let j = 0; j < J; j++) { const v = (j + .5) / PH / 4, py = Math.floor((1 - v) * PH), low = Math.min(PH - 1, py) * PW; for (let i = 0; i < I; i++) {
+      const u = (i + .5) / PW / 5, px = Math.floor((d > 0 ? 1 - u : u) * PW), e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + m * 3, py) > .7) continue
+      const q = i * 4, x = Math.floor((col[q] + col[q + 1] * v) * z + ox), y = Math.floor((col[q + 2] + col[q + 3] * v) * z + oy); if (x < 0 || y < 0 || x >= w || y >= h) continue
+      let c = cell[x + y * w]; if (!c) { c = cell[x + y * w] = X.length + 1; X.push(x); Y.push(y); L.push((u < .1 ? -1.6 : u < .2 ? -.8 : 0) + 1.4 * (cloud(u * 5 + m, v * 5, 2) - .5) - (e < 1 ? .8 : 0)); N.push(0, 0, 0, 0) } N[c * 4 - 4 + a[low + Math.min(PW - 1, px)]]++ } }
+    for (let c = 0; c < X.length; c++) { const x = X[c], y = Y[c], l = L[c], [none, black, red, lit] = N.slice(c * 4, c * 4 + 4), all = none + black + red + lit; if (plain) s.put(x, y, M.sheet, 0, -.5, l + more - 1.2 - (black + red + lit > all * .5 ? 2 : 0)); else if (lit > all * .26) s.put(x, y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .3) s.put(x, y, M.glyph, 0, 0, -.6); else s.put(x, y, M.page, 0, -.5, l + more - (black > all * .45 ? 2.4 : 0)) }
   }
   s.group(() => {
     for (const d of [-1, 1]) {
