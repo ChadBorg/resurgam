@@ -13,6 +13,7 @@ push=; [ "${1:-}" != --push ] || { push=1; shift; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo="$(git -C "$here" rev-parse --show-toplevel)"
 remote="${REMOTE:-origin}" out="$(realpath -m "${OUT:-.}")" key="${LEGION_KEY:-$HOME/.local/state/claude-go/kept/app-key}"
 [ -s "$key/legion.p12" ] || { echo "The signing key isn't in $key. Nothing was made." >&2; exit 1; }
+for s; do [ -n "$s" ] && [ ${#s} -lt 200 ] || { echo "Each sentence needs fewer than 200 letters. Nothing was made." >&2; exit 1; }; done
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-publish-XXXXXX")"; trap 'rm -rf "$work"' EXIT
 g() { git -C "$repo" "$@"; }
 
