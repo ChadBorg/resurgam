@@ -1209,6 +1209,16 @@ public final class Check {
         world.ask("blind");
         want("the window over there dies: everything here ends", until(() -> u.ended && seen().equals("none"), 8));
 
+        JSONObject there = top.ask("show", "head", "go");
+        want("show this screen on the Go: " + there, there.optBoolean("ok") || !there.optString("words").isEmpty());
+        until(() -> false, 1);
+        want("and there is no third screen", top.ask("show", "head", "thor").optBoolean("ok"), false);
+        world.ask("off", "who", "go");
+        until(() -> false, 1);
+        JSONObject off = top.ask("show", "head", "go");
+        want("the Go is off: it says so: " + off, !off.optBoolean("ok") && off.optString("words").startsWith("Your Go"));
+        world.ask("on", "who", "go");
+        until(() -> false, 3);
         top.ask("set", "shown", false);
         until(() -> false, 1);
         world.ask("look");
