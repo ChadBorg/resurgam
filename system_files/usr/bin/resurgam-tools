@@ -13,14 +13,16 @@ save() {
 }
 
 restore() {
-    local file pick items=()
+    local file pick more="" items=()
     while read -r file; do
         items+=("${file}" "$(date -r "${file}" '+%A %d %B, %H:%M')  ($(size "${file}"))")
     done < <("${LIB}/save-spot" list)
     (( ${#items[@]} )) || { ask --msgbox "There are no saves yet."; return; }
     pick="$(ask --menu "Which one do you want back?" "${items[@]}")" || return
     ask --warningcontinuecancel "This puts your settings and emulator saves back to how they were then. Your current ones are saved first." || return
-    if message="$("${LIB}/save-spot" restore "${pick}" 2>&1)"; then ask --msgbox "Done. Restart the Go to see everything."
+    # Steam keeps its own copy of the library entries, and may write it over the ones from the save.
+    if pgrep -x steam >/dev/null; then more=" If something you added to your Steam library yourself is still missing then, close Steam and do this once more."; fi
+    if message="$("${LIB}/save-spot" restore "${pick}" 2>&1)"; then ask --msgbox "Done. Restart the Go to see everything.${more}"
     else ask --error "${message:-That did not work.}"; fi
 }
 
