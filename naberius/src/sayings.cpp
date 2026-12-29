@@ -39,7 +39,7 @@ QVariantMap Sayings::sheet(const QString &topic, const Now &now) {
             (fit ? here : later) << QVariantMap{{"say", s["say"].toString()}, {"does", s["does"].toString()}, {"more", s["more"].toString(s["does"].toString())}, {"also", also}, {"fits", fit}};
         }
         const qsizetype most = topic.isEmpty() ? 6 : 8; QVariantList lines = here + later; if (lines.size() > most) lines = lines.mid(0, most);
-        if (!lines.isEmpty()) groups << QVariantMap{{"name", g["name"].toString()}, {"lines", lines}, {"fits", int(here.size())}, {"later", here.isEmpty() ? QStringLiteral("with a game open") : QString()}};
+        if (!lines.isEmpty()) groups << QVariantMap{{"name", g["name"].toString()}, {"lines", lines}, {"fits", int(here.size())}, {"later", here.isEmpty() ? QStringLiteral("in a game") : QString()}};
     }
     if (groups.isEmpty() && !topic.isEmpty()) return sheet({}, now);           // about Legion, without Legion
     // The groups with the most that works right now come first. Equal ones stay as they are.

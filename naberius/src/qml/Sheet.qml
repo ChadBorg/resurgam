@@ -15,10 +15,14 @@ Item {
     signal closed()
     Behavior on shown { NumberAnimation { duration: sheet.on ? 260 : 180; easing.type: Easing.OutQuad } }
 
-    function open(what) { page = what; shrink = 1; age = 0; on = true; }
+    function open(what) { page = what; age = 0; afresh(); on = true; }
+    function afresh() { shrink = 1; all.was = all.implicitHeight; all.sizeWas = -1; all.looked = 0; }        // the page or the window around it is another one
+    onWidthChanged: afresh()
+    onHeightChanged: afresh()
+    onRoomRightChanged: afresh()
     function close() { if (on) { on = false; closed(); } }
     function pressed() { if (age > 1) close(); }          // not the button you still had a finger on
-    Timer { interval: 250; repeat: true; running: sheet.on; onTriggered: { sheet.age += .25; if (sheet.age > 75) sheet.close(); } }
+    Timer { interval: 250; repeat: true; running: sheet.on; onTriggered: { if ((sheet.age += .25) === 1 && all.implicitHeight > all.room + 1) console.warn("the sheet doesn't fit:", sheet.page.title, all.implicitHeight, all.room); if (sheet.age > 75) sheet.close(); } }
 
     readonly property color ink: "#f3edf5"
     readonly property color quiet: "#a79db0"
@@ -27,14 +31,15 @@ Item {
     property real shrink: 1                     // a page with more on it gets smaller letters, never less on it
     readonly property real size: Math.round(height * .0275 * shrink)
     readonly property int across: single ? 1 : width / height > 1.5 ? 3 : 2
-    // The groups in their order, cut where the longest column comes out shortest.
+    // Every group stays whole. Of all ways to share them out, the one whose longest column is shortest; their order counts when it's the same.
     readonly property var columns: {
         const g = page.groups, tall = g.map(x => x.lines.length + .9), n = Math.min(across, g.length); let best = [g], least = 1e9;
-        const cut = (from, left, out, most) => {
-            if (left === 1 || from >= g.length) { const last = tall.slice(from).reduce((s, x) => s + x, 0), all = Math.max(most, last); if (all < least - .01) { least = all; best = from < g.length ? out.concat([g.slice(from)]) : out; } return; }
-            for (let to = from + 1, sum = tall[from]; to <= g.length; sum += tall[to] || 0, ++to) cut(to, left - 1, out.concat([g.slice(from, to)]), Math.max(most, sum));
+        const put = (i, out, sums, cost) => {
+            if (i === g.length) { const all = Math.max(...sums, 0) + cost; if (all < least - .01) { least = all; best = out; } return; }
+            for (let c = Math.min(out.length, n - 1); c >= 0; --c)
+                put(i + 1, c < out.length ? out.map((x, k) => k === c ? x.concat([g[i]]) : x) : out.concat([[g[i]]]), c < out.length ? sums.map((x, k) => k === c ? x + tall[i] : x) : sums.concat([tall[i]]), cost + (c < out.length - 1 ? .1 : 0));
         };
-        cut(0, n, [], 0); return best;
+        put(0, [], [], 0); return best;
     }
 
     visible: shown > .001; opacity: shown
@@ -60,9 +65,15 @@ Item {
                 readonly property real gap: Math.round(sheet.height * .035)
                 readonly property real room: inside.height - y - foot.height - Math.round(sheet.height * .012)
                 y: under.y + Math.round(sheet.height * .022); spacing: gap
-                onImplicitHeightChanged: refit()
-                onRoomChanged: refit()
-                function refit() { if (implicitHeight > room && room > 0 && sheet.shrink > .62) Qt.callLater(() => { if (all.implicitHeight > all.room) sheet.shrink -= .03; }); }
+                property real was: 0; property real sizeWas: 0; property int looked: 0
+                Timer {                         // smaller letters until it fits, one step for each time the page was laid out again
+                    interval: 20; repeat: true; triggeredOnStart: true; running: sheet.on && all.implicitHeight > all.room && all.room > 0 && sheet.shrink > .55
+                    onTriggered: {
+                        if (all.implicitHeight === all.was && sheet.size !== all.sizeWas && ++all.looked < 25) return;
+                        all.was = all.implicitHeight; all.sizeWas = sheet.size; all.looked = 0;
+                        sheet.shrink = Math.max(.55, Math.min(sheet.shrink - .01, sheet.shrink * (.5 + .5 * all.room / all.implicitHeight)))         // half the way: with fewer line breaks it gets shorter than it looks;
+                    }
+                }
                 Repeater {
                     model: sheet.columns
                     Column {

@@ -72,7 +72,7 @@ def begin():
 def end(him):
     him.terminate(); err = him.communicate(timeout=10)[1]
     for l in err.splitlines():
-        if ".qml" in l or "QML" in l: wrong("QML:", l)
+        if ".qml" in l or "QML" in l or "fit" in l: wrong("QML:", l)
 def quiet(): time.sleep(.3); until(lambda: False, 1)
 him = None
 try:
