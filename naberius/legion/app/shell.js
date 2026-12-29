@@ -2,6 +2,7 @@
 // line that Android gives to this page alone.
 "use strict";
 (() => {
+    for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
     const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot"];
     let line = null, shift = 0, best = Infinity, number = 0, version = 0;

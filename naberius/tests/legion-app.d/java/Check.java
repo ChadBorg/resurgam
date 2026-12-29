@@ -68,9 +68,13 @@ public final class Check {
             port = json(first).optInt("port");
         }
 
-        synchronized Object ask(String what, Object... more) throws IOException {
+        Object ask(String what, Object... more) throws IOException {
             JSONObject o = Text.object(more);
             Text.put(o, "do", what);
+            return ask(o);
+        }
+
+        synchronized Object ask(JSONObject o) throws IOException {
             to.println(o);
             JSONObject got = json(from.readLine());
             if (got.has("wrong")) throw new IOException(got.optString("wrong"));

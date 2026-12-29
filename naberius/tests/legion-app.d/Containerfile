@@ -1,0 +1,4 @@
+# For the app's tests: the build's JDK, and a Chromium for the real page beside the real shell.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -y --setopt=install_weak_deps=False install java-25-openjdk-devel python3 unzip chromium-headless nodejs nodejs-npm mesa-dri-drivers mesa-libgbm vulkan-loader mesa-vulkan-drivers google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-fonts && dnf clean all
+RUN mkdir -p /opt/pw && cd /opt/pw && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund playwright-core@1.66.1

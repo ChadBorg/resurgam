@@ -83,13 +83,13 @@ final class Jobs {
             say(one, done, now);
         } else if (done > one.to || one.moving) {
             if (done > one.to) {
-                double since = Math.max(1, now - one.heard), speed = (done - one.to) / since, some = 1 - Math.exp(-since / 1500);
+                double since = Math.max(one.speed == 0 ? 300 : 1, now - one.heard), speed = (done - one.to) / since, some = 1 - Math.exp(-since / 1500);
                 one.speed = one.speed == 0 ? speed : one.speed + (speed - one.speed) * some;
                 one.from = at(one, now);
                 one.to = done;
                 one.begin = now;
-                // as fast as it has been coming, so the way there is only just over when the next jump is due
-                one.over = state.equals("done") ? 200 : Math.max(STEP, Math.min(2000, (done - one.from) / one.speed * 1.15));
+                // as fast as it has been coming, and a little slower, so it is still under way when the next jump comes
+                one.over = state.equals("done") ? 200 : Math.max(300, Math.min(2000, (done - one.from) / one.speed * 1.4));
                 one.heard = now;
                 one.moving = true;
             }                                           // "done" is said when the last step is

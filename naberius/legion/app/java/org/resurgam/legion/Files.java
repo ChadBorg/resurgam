@@ -18,7 +18,7 @@ final class Files {
     static final String PAGE = "https://legion.local", FILES = "https://files.legion.local";
     static final String RULES = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' " + FILES + " data: blob:; media-src " + FILES
             + " blob:; font-src 'self'; connect-src 'self' " + FILES + "; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; "
-            + "webrtc 'block'; require-trusted-types-for 'script'; trusted-types 'none'";
+            + "require-trusted-types-for 'script'; trusted-types 'none'";
     private static final int WHOLE = 64 << 20, SMALLEST = 8 << 20, KEPT = 16 << 20, TEXT = 256 << 10;
     private static final Map<String, String> TYPES = new HashMap<>();
 
