@@ -185,7 +185,7 @@ public final class Desk {
         Line.alone = true;
         fake = new Fake(new File(args[2]), new File(args[0]), new File(args[1]));
         world = new Check.World(java.util.Arrays.copyOfRange(args, 4, args.length));
-        shell = new Shell(fake, fake, fake);
+        shell = fake.shell = new Shell(fake, fake, fake);
         KeyStore keys = KeyStore.getInstance("PKCS12");
         try (FileInputStream in = new FileInputStream(args[3])) {
             keys.load(in, "legion".toCharArray());

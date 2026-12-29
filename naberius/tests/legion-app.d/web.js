@@ -98,6 +98,22 @@ module.exports = async t => {
     want("after the swap on the other, and held it repeats", /^downv (down\+ ?){3,}down\^$/.test(held), held);
     await on(main, () => Shell.swap());
 
+    // the Go's screen behind the page: a hole on top, hands below (page/see.js)
+    want("the page can't ask the PC for it by itself", (await on(main, () => Shell.call("POST", "/sight", {see: "go"}))).status === 400);
+    want("asked for", (await on(main, () => Shell.see("go"))).ok);
+    want("it's there, and the page on top is nothing but a hole", await until(() => on(main, () => Shell.sight().state === "on" && getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(document.getElementById("list")).visibility === "hidden")));
+    want("the hands are below", await until(() => on(cave, () => document.querySelectorAll("#pad, #sight input").length === 2)));
+    const spot = await on(cave, () => { const r = document.getElementById("pad").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await cave.mouse.move(spot[0], spot[1]); await cave.mouse.down(); await cave.mouse.move(spot[0] + 40, spot[1] - 20, {steps: 8}); await cave.mouse.up();
+    await cave.mouse.click(spot[0], spot[1]);
+    await cave.fill("#sight input", "Grüße"); await cave.fill("#sight input", "Grün"); await cave.press("#sight input", "Enter");
+    const pressed = await until(async () => { const p = (await t.world("pressed")).split("\n"); return p.includes("20 001c00") && p; });
+    want("the pointer moves right and up", pressed && pressed.some(x => /^18 000000[0-7]/.test(x) && /f[0-9a-f]{3}$/.test(x)), pressed);
+    want("a tap is a click", pressed && pressed.includes("18 020000000000") && pressed.includes("18 030000000000"));
+    want("what is typed goes over, and what is taken back, too", pressed && pressed.join(" ").includes("21 4772c3bcc39f65 20 000e01 20 000e00 20 000e01 20 000e00 21 6e 20 001c01"), pressed);
+    await on(cave, () => [...document.querySelectorAll("#sight button")].find(b => b.textContent === "close").click());
+    want("closed: the page is whole again", await until(() => on(main, () => Shell.sight().state === "none" && !document.documentElement.classList.contains("hole"))));
+
     // a screen goes and comes back; a page is loaded anew
     await desk("screen", {side: "second", ...t.LOW, seen: false});
     want("the cave is taken away: alone", await until(() => on(main, () => Shell.screens().role === "only" && !Shell.screens().both && !Shell.tell("x"))));

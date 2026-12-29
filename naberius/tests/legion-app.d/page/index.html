@@ -6,9 +6,13 @@
 body { background: #0b080c; color: #d8cbb8; font: 15px sans-serif; margin: 8px }
 button, input, li { font: inherit; color: inherit; background: #1b141c; border: 1px solid #4a2a34; border-radius: 4px; padding: 8px; margin: 2px }
 li { list-style: none } ul { padding: 0; max-height: 45vh; overflow: auto } .on { background: #5a1426 } progress { width: 100% } img, video { max-height: 30vh }
+.hole, .hole body { background: none } .hole body > :not(#sight) { visibility: hidden }
+#sight:not(:empty) { position: fixed; inset: 0; background: #0b080c; padding: 8px } .hole #sight { background: none; inset: auto 0 0 } .hole #sight p { background: #0b080cd9; padding: 8px } #sight h1 { font-size: 90px; margin: 0; letter-spacing: .2em }
+#pad { height: 60vh; border: 1px solid #4a2a34; border-radius: 8px; padding: 8px; color: #7d6f63 }
 </style>
 <script src="/shell.js"></script>
 <script src="/plain.js"></script>
+<script src="/see.js"></script>
 <body>
 <div id="top"></div><div id="tools"></div><ul id="list"></ul><div id="show"></div><div id="copies"></div><pre id="log"></pre>
 </body>
