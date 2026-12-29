@@ -3,6 +3,7 @@
 import {P} from "./play.js"
 import {Life, set} from "./room-life.js"
 import {CX, GY, LIE, draw} from "./scene.js"
+import {page as writes} from "./book.js"
 import {MAT as M} from "./paint.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
@@ -188,6 +189,7 @@ export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}         
 const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|lace)/
 export function* rehearses(stage, piece) {
   const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], other = {}, seen = {start() {}, dot() {}, sprite() {}, finish() {}, part(key, make) { if (HIS.test(key) && !stage.parts.has(key) && !todo.some(t => t[0] === key)) todo.push([key, make]); return stage.parts.get(key) || other }}; other.more = {heart: [0, 0]}
+  for (let i = 0; i < 8; i++) { writes(i); yield 0 }          // what's written on the pages
   for (let i = 0; !act.over && i < 2000; i++) { l.step(); draw(seen, l.state); if (i % 12 === 11) yield 0; while (todo.length) { stage.part(...todo.shift()); yield 1 } }
 }
 // When one of them has its turn: every one to three minutes, never the same twice in a row, and rather one that hasn't been for long. Not in the first twenty seconds after something was sent, not when he sleeps, is away or on his way (me.up),

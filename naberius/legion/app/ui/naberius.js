@@ -60,9 +60,11 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
 // An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
 export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0} = {}) {          // bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
+  const lies = ears && !ears[1]
   if (!bare) s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
-    s.poly([[2, -8], [14, -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]], M.pelt, {flat: true, lift: -.4})
-    for (const [q, l] of [[[[4, 4], [14, 2], [18, 6], [16, 14], [13, 9], [10, 16], [8, 9], [5, 13]], .9], [[[9, 13], [17, 11], [18, 20], [15, 17], [12, 21]], .5]]) s.poly(q, M.muzzle, {flat: true, lift: l})
+    const N = p => lies ? p.map(([x, y]) => [Math.min(x, 15.4), y]) : p          // where he lies on somebody there's only the edge of his head, not that of the neck beside it
+    s.poly(N([[2, -8], [14, lies ? -10 : -14], [19, 0], [19, 22], [15, 24], [13, 19], [10, 24], [7, 17], [4, 19], [3, 13], [-1, 13], [1, 7], [-3, 4]]), M.pelt, {flat: true, lift: -.4})
+    for (const [q, l] of [[[[4, 4], [14, 2], [18, 6], [16, 14], [13, 9], [10, 16], [8, 9], [5, 13]], .9], [[[9, 13], [17, 11], [18, 20], [15, 17], [12, 21]], .5]]) s.poly(N(q), M.muzzle, {flat: true, lift: l})
   })
   const a = -jaw * 24, hinge = [1, 8], t = p => p.map(([x, y]) => { const r = a * Math.PI / 180, X = x - hinge[0], Y = y - hinge[1]; return [hinge[0] + X * Math.cos(r) - Y * Math.sin(r), hinge[1] + X * Math.sin(r) + Y * Math.cos(r)] })
   if (jaw > .05) { s.poly([[-26, 5], [2, 6], ...t([[2, 10], [-22, 9]])], M.throat, {flat: true, lift: -2.4}); s.line(t([[-1, 7.4], [-10, 6.6], [-18, 7.2]]), 2, M.throat, {lift: .6}) }
@@ -78,14 +80,14 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
     s.poly(ears ? ears[0] : lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
-    if (ears && !ears[1]) s.line([[10, -9], [17, -18.6], [24, -25]], 1, M.muzzle, {lift: 1.6}); else s.poly(ears ? ears[1] : lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
+    if (lies) s.line([[10, -9], [17, -18.6], [24, -25]], 1, M.muzzle, {lift: 3}); else s.poly(ears ? ears[1] : lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
     s.poly([[-3, -13], [4, -15], [14, -12.4], [13, -9], [3, -11], [-6, -8.4]], M.pelt, {flat: true, lift: 1.4})           // the light on his crown
     s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.muzzle, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.muzzle, {flat: true, lift: 1.4})
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {flat: true, lift: -.4}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
-    if (lid > 1) s.line([[-11, -5.4], [-8, -3], [-4, -2.4], [.6, -5.4]], 1.6, M.rim, {lift: 3})          // fast asleep: a clear line
+    if (lid > 1) { const [x, y] = s.map([-.6, -6.3]).map(Math.floor); for (const [a, b] of tip > -36 ? [[-3, 1], [-2, 1], [-1, 1], [0, 0], [1, -1], [2, -2], [3, -3]] : [[-3, 2], [-2, 2], [-1, 1], [0, 0], [1, -1], [2, -2], [2, -3]]) s.put(x + a, y + b, M.lash) }          // fast asleep: a calm bow, dot by dot, far from every edge
     else if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
     else { s.poly([[-10.4, -5.6 + lid * 2], [-.4, -8.6 + lid * 3], [-.6, -3], [-5, -1.4]], M.dark, {flat: true, lift: -1}); s.poly([[-9.5, -6 + lid * 2], [-1, -8.6 + lid * 3], [-1.2, -4], [-5, -2.4]], M.eye, {flat: true, lift: 1}); if (lid < .5) s.dot(-5 + look, -6, M.eye, 3.4, 1, 2) }
     s.line([[-11, -8], [-1, -10.6]], 2, M.pelt, {lift: 1.4})
