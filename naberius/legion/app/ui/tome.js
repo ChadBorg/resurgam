@@ -101,6 +101,7 @@ export function narrow({lean = -2} = {}) {
     const crack = (x, y) => [[22, -.6]].some(([c, a]) => x < 3 && Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .7)
     for (let y = J - 1; y < H; y++) { const w = Math.round(wide(Math.max(J, y))) - 3; for (let x = -w; x < w; x++) { const sunk = x >= 1 && x < 4 ? 1 : 0; if (y > H - 4 + sunk - (grain(x, 8) > .7 ? 1 : 0)) continue
       const h = high(x, y), hole = y < J + (Math.abs(x + .5) > w - 2 ? 1 : 0) + sunk || h === -3 && y > J + 3 && y < H - 8 || crack(x, y); at(x, y, hole ? M.dark : M.stick, hole ? 0 : -3.1 + h * .4 + (x & 1 ? .4 : -.4) + (high(x, y - 1) !== h ? .6 : 0) - (y < J + 3 ? 1.2 : 0) - (x === -w || x === w - 1 ? 1.2 : 0)) } }
+    for (const [n, y0] of [[2, 15]]) CUT[n].forEach((r, j) => [...r].forEach((c, x) => { if (c === "#" && grain(x + n, j) < .9) at(x - 5, y0 + j, M.eye, grain(x + n * 3, j) > .7 ? -2.6 : -2) }))          // one of its signs, cold
   }); return s
 }
 // The shut book on its way from his hand into his lap: a drawing for each angle, 0 upright, 90 on its side. 0,0 is its middle. Its upper cover comes into sight the further it goes over
