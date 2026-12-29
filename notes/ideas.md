@@ -154,3 +154,17 @@ On `main` since `055f84d`: errands for the PC, results and files to the right de
 - **Only proven with pretend devices** on one computer, three real Claude runs with made-up files, and Windows programs under Wine. Not tried: a real Windows PC, Tailscale between the devices, the Thor, an iPhone, his voice.
 - The Thor has no setup yet; the Thor chat makes it.
 - Later, on the same line: the hound that fetches, watchdogs, council, make room, get it ready.
+
+## Legion, second part: looking into each other (since 2026-12-28, evening)
+
+Being built on a local branch, not on `main` yet. PC, Go and Thor have really been linked since that evening; one file went from the Go to the Thor.
+
+- **What it is:** an app "Legion" only for the Thor (files of Go and PC on the big screen, Naberius' cave on the lower one), `legion` in any terminal on the PC, the other devices in the Go's normal file manager (no app there), and a list "Passed through Legion": entries only, one year or 10,000, never a file touched.
+- **How:** not FTP. Only the PC listens, inside Tailscale, every request signed; looking goes through the PC live. Private places are never listed, and no Claude on any device gets a command for it.
+- **State:** connection, copying, list, the Go's file manager and the PC's terminal are built and tested with pretend devices on one computer. **Not tried:** a real Windows PC, a real Android, real Wi-Fi.
+- **The cave:** the owner decides picture by picture. Approved: the look, the hand with the book, the living staff (born from a bat, cracks that glow at intervals), the body, the light (the fire's colour only in flame and glow: PC red, Go blue, Thor green). Not yet: the whole send in motion, the big screen, sounds, icon.
+- **Third part, after that:** every device sees and steers the screen of every other, inside the same app. PC by Moonlight's engine from the Apollo that is there, Go and Thor by a line of our own. Decision written, being built. Turned down: a bat that watches a spot, the Thor as a second monitor, flicking a file out of a seen screen.
+- **Also wanted:** only one Naberius for all devices (he leaves one and comes out on the other), and holding Home on the Thor to call him.
+- **Later, only after the app is finished and known to work, and only after asking again:** Wallpaper Engine on the Thor.
+
+What the owner taught us about pictures: study a real reference first (hand, shoulders), judge in solid black, then show old and new side by side. Realistic was "hideous", brighter and finer was "far more AI".
