@@ -66,6 +66,9 @@ final class Film {
         try {
             MediaFormat f = MediaFormat.createVideoFormat(type(codec), w, h);
             f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+            f.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
+            f.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+            f.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
             f.setInteger(MediaFormat.KEY_BIT_RATE, kbps * 1000);
             f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
             f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10);                         // whole pictures come when they are asked for

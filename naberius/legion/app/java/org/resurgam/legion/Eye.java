@@ -216,6 +216,9 @@ final class Eye implements Lens, SurfaceHolder.Callback {
         for (int i = 0; i < 2; i++) if (sets[i].length > 0) f.setByteBuffer("csd-" + i, ByteBuffer.wrap(sets[i]));
         f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, Math.max(1 << 20, w * h));
         if (turn != 0) f.setInteger(MediaFormat.KEY_ROTATION, turn);
+        f.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);        // the stream may not say so, and then red looks orange
+        f.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+        f.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
         if (!tuned) return f;
         f.setInteger(MediaFormat.KEY_PRIORITY, 0);                              // no waiting for more than one picture, and full speed
         f.setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE);

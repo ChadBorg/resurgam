@@ -197,6 +197,7 @@ final class Sight {
         private Apollo ours;                            // we have begun the desktop there, so we end it
         private long began, awake;                      // when the picture came; when the PC was awake after it was called
         private boolean called;
+        private volatile int anew;                              // how often the PC was asked once more since the line broke
         private JSONArray steer = new JSONArray();
         private volatile Ray ray;
         private long ear;
@@ -307,8 +308,11 @@ final class Sight {
                     halt.sleep(1500);
                     continue;
                 }
-                if (came && (broken == 0 || t - began > QUICK)) broken = t;       // it did run: the line broke
-                if (broken == 0 || !worth || t - broken > AGAIN) {
+                if (came && (broken == 0 || t - began > QUICK)) {           // it did run: the line broke
+                    broken = t;
+                    anew = 0;
+                }
+                if (broken == 0 || !worth || anew >= 3 || t - broken > AGAIN) {     // the other end is asked three times at most: over there a sign comes up each time
                     finish(why, words.isEmpty() ? "The line to your " + name(see) + " broke." : words);
                     break;
                 }
@@ -401,6 +405,7 @@ final class Sight {
             if (port > 0) Text.put(q, "port", port);
             JSONObject r = ask("/sight", q, 12);
             this.id = id;
+            if (state.equals("again")) anew++;
             hands.execute(() -> follow(id, round));
             return r;
         }

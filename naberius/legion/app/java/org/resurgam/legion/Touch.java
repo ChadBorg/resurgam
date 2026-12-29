@@ -33,7 +33,6 @@ public final class Touch extends AccessibilityService {
 
     private final Map<Integer, Finger> fingers = new TreeMap<>();
     private boolean moving;
-    private int held;                                   // shift and ctrl
 
     static boolean on() {
         return here != null;
@@ -70,9 +69,6 @@ public final class Touch extends AccessibilityService {
 
     static void loose() {
         point(3, 0, 0, 0);
-        MAIN.post(() -> {
-            if (here != null) here.held = 0;
-        });
     }
 
     private void finger(int what, int id, int x, int y) {
@@ -132,50 +128,27 @@ public final class Touch extends AccessibilityService {
 
     // ---------------------------------------------------------------- keys and letters
 
+    /** Back, Home, and all open apps. Whatever else is typed comes as letters. */
     static void press(int code, boolean down) {
         MAIN.post(() -> {
             Touch t = here;
-            if (t == null) return;
             int own = code == 158 ? GLOBAL_ACTION_BACK : code == 172 ? GLOBAL_ACTION_HOME : code == 580 ? GLOBAL_ACTION_RECENTS : 0;
-            if (own != 0) {
-                if (down) t.performGlobalAction(own);
-                return;
-            }
-            int with = Codes.with(code), key = key(code);
-            t.held = down ? t.held | with : t.held & ~with;
-            if (key == 0 || Build.VERSION.SDK_INT < 33 || t.getInputMethod() == null || t.getInputMethod().getCurrentInputConnection() == null) return;
-            t.getInputMethod().getCurrentInputConnection().sendKeyEvent(new KeyEvent(0, 0, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, key, 0, ((t.held & 1) != 0 ? KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON : 0) | ((t.held & 2) != 0 ? KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON : 0)));
+            if (t != null && own != 0 && down) t.performGlobalAction(own);
         });
     }
 
-    /** The keys that letters don't cover. Never the power key, and none that Android itself listens to. */
-    private static int key(int code) {
-        switch (code) {
-            case 1: return KeyEvent.KEYCODE_ESCAPE;
-            case 14: return KeyEvent.KEYCODE_DEL;
-            case 15: return KeyEvent.KEYCODE_TAB;
-            case 28: case 96: return KeyEvent.KEYCODE_ENTER;
-            case 57: return KeyEvent.KEYCODE_SPACE;
-            case 102: return KeyEvent.KEYCODE_MOVE_HOME;
-            case 103: return KeyEvent.KEYCODE_DPAD_UP;
-            case 104: return KeyEvent.KEYCODE_PAGE_UP;
-            case 105: return KeyEvent.KEYCODE_DPAD_LEFT;
-            case 106: return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case 107: return KeyEvent.KEYCODE_MOVE_END;
-            case 108: return KeyEvent.KEYCODE_DPAD_DOWN;
-            case 109: return KeyEvent.KEYCODE_PAGE_DOWN;
-            case 111: return KeyEvent.KEYCODE_FORWARD_DEL;
-            default:
-                int c = code < 89 ? Codes.windows(code) : 0;        // letters and numbers have the same names there
-                return c >= 'A' && c <= 'Z' ? KeyEvent.KEYCODE_A + c - 'A' : c >= '0' && c <= '9' ? KeyEvent.KEYCODE_0 + c - '0' : code == 51 ? KeyEvent.KEYCODE_COMMA : code == 52 ? KeyEvent.KEYCODE_PERIOD : code == 12 ? KeyEvent.KEYCODE_MINUS : 0;
-        }
-    }
-
+    /** Letters as they are. Enter is a new line in it, Backspace a \b: those two are keys here, so that a search begins and a letter goes. */
     static void type(String words) {
         MAIN.post(() -> {
             Touch t = here;
-            if (t == null || Build.VERSION.SDK_INT < 33 || t.getInputMethod() == null || t.getInputMethod().getCurrentInputConnection() == null) return;
-            t.getInputMethod().getCurrentInputConnection().commitText(words, 1, null);
+            if (t == null || Build.VERSION.SDK_INT < 33 || t.getInputMethod() == null) return;
+            android.accessibilityservice.InputMethod.AccessibilityInputConnection to = t.getInputMethod().getCurrentInputConnection();
+            if (to == null) return;
+            for (String part : words.split("(?<=[\n\b])|(?=[\n\b])")) {
+                int key = part.equals("\n") ? KeyEvent.KEYCODE_ENTER : part.equals("\b") ? KeyEvent.KEYCODE_DEL : 0;
+                if (key == 0) to.commitText(part, 1, null);
+                else for (int down = 0; down < 2; down++) to.sendKeyEvent(new KeyEvent(down == 0 ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, key));
+            }
         });
     }
 }
