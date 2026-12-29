@@ -139,15 +139,18 @@ public final class Sun {
             Check.top.tell("unsee");
             is("none", 3);
         }
-        int far = Sight.LONG;
-        Check.top.ask("sight", "quality", "even");
-        Sight.LONG = -1;                                // as if the PC were at the other end of the world
-        Check.top.ask("see", "head", "box");
-        Check.want("a long way to the PC: less, and it says so: " + now().optString("note"), is("on", 10) && now().optString("quality").equals("quick") && now().optString("note").startsWith("The way to your PC is long"));
-        int less = much();
-        Check.top.tell("unsee");
-        is("none", 3);
-        Check.want("60 a second and 3.6 Mbit/s", Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("60 a second, 3.6 Mbit/s"), 3));
+        int far = Road.LONG;
+        Road.LONG = -1;                                 // as if the PC were at the other end of the world
+        int less = 0;
+        for (String own : new String[] {"quick", "even"}) {
+            Check.top.ask("sight", "quality", own);
+            Check.top.ask("see", "head", "box");
+            Check.want("a long way to the PC, the owner's own quality is \"" + own + "\": less, and it says so", is("on", 10) && now().optString("quality").equals("quick") && now().optString("note").startsWith("The way home is long"));
+            less = much();
+            Check.top.tell("unsee");
+            is("none", 3);
+            Check.want("60 a second and 3.6 Mbit/s", Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("60 a second, 3.6 Mbit/s"), 3));
+        }
         Check.fake.keep("lan", "127.0.0.77");
         Check.top.ask("see", "head", "box");
         Check.want("the same slow answers in the PC's own Wi-Fi: it isn't far, it has only just woken up", is("on", 10) && !now().optString("quality").equals("quick") && now().optString("note").isEmpty());
@@ -156,7 +159,7 @@ public final class Sun {
         Check.top.tell("unsee");
         is("none", 3);
         Check.fake.keep("lan", "");
-        Sight.LONG = far;
+        Road.LONG = far;
         Check.top.ask("see", "head", "box");
         is("on", 10);
         Check.top.clear();

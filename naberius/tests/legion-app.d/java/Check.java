@@ -1250,11 +1250,44 @@ public final class Check {
         top.tell("unsee");
         until(() -> sight().equals("none") && !eyes(), 5);
         top.ask("set", "sparing", false);
+        want("pressed with no screen open: none comes up from it", sight(), "none");
         want("it's still off when the app starts anew", new Shell(fake, fake, fake).state().optJSONObject("set").optBoolean("sparing"), false);
         top.ask("set", "sparing", true);
         Fake.Glass.costs = false;
+
+        int far = Road.LONG;
+        Road.LONG = -1;                                 // a phone's hotspot of which Android knows nothing: only the way tells
+        top.ask("see", "head", "go");
+        want("a long way home: less from the Go, too", until(() -> shell.sight.state().optString("note").startsWith("The way home is long, so"), 10) && shell.sight.state().optString("quality").equals("quick") && until(() -> {
+            try {
+                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true}")));
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        top.ask("sight", "quality", "sharp");
+        want("chosen before that is known: it counts", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("see", "head", "go");
+        want("and at the next look on such a line", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("sharp") && shell.sight.state().optString("note").isEmpty());
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        top.ask("sight", "quality", "even");
+        fake.keep("lan", "127.0.0.77");
+        top.ask("see", "head", "go");
+        want("in the PC's own Wi-Fi it's never long", until(() -> sight().equals("on"), 10) && shell.sight.state().optString("quality").equals("even") && shell.sight.state().optString("note").isEmpty());
+        fake.keep("lan", "");
+        world.ask("blink");
+        want("the Wi-Fi goes, a hotspot comes: the same look goes on with less", until(() -> !sight().equals("on"), 5) && until(() -> shell.sight.state().optString("note").startsWith("The way home is long"), 10) && shell.sight.state().optString("quality").equals("quick"));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        Road.LONG = far;
         for (String[] at : new String[][] {{"127.0.0.77", "true", "the PC's own Wi-Fi"}, {"127.0.1.77", "false", "another one"}, {"", "false", "the PC never said where it is"}, {"localhost", "false", "no address"}})
-            want(at[2], Sight.near(at[0]), at[1].equals("true"));
+            want(at[2], Road.near(at[0]), at[1].equals("true"));
         want("the page can't ask the PC for a look by itself", top.call("POST", "/sight", Text.object("id", Text.number(32), "see", "go")).optInt("status"), 400);
 
         top.ask("see", "head", "box");
@@ -1443,22 +1476,26 @@ public final class Check {
         t.who.ended("refused");
         want("no: nothing was taken, and the other side knows", until(() -> t.ended && !t.on && window().optString("over").equals("Somebody said no on your Thor."), 8));
 
-        for (boolean on : new boolean[] {true, false}) {
+        int far = Road.LONG;
+        for (int how = 0; how < 3; how++) {
+            boolean on = how < 2, costs = how != 1;     // a line that costs data; only a long way; the switch off
             top.ask("set", "sparing", on);
-            Fake.Glass.costs = true;
+            Fake.Glass.costs = costs;
+            Road.LONG = how == 1 ? -1 : far;
             int asked = Fake.Glass.asked;
             Fake.Screen last = fake.screen;
             world.ask("look");
             until(() -> fake.screen != last && fake.screen.who != null, 10);
             Fake.Screen v = fake.screen;
             v.who.yes();
-            want((on ? "a line that costs data: less is sent, and it says so" : "the switch is off: as always, and nobody has asked") + ": " + v.most + " kbit/s, " + shell.shown.state().optString("words"),
-                    until(() -> v.on, 8) && v.most < full == on && Fake.Glass.asked == asked + (on ? 1 : 0) && shell.shown.state().optString("words").equals(on ? "Seen on your Go. This line costs data, so the picture uses less." : "Seen on your Go."));
+            want((on ? (costs ? "a line that costs data" : "a long way home") + ": less is sent, and it says so" : "the switch is off: as always, and nobody has asked") + ": " + v.most + " kbit/s, " + shell.shown.state().optString("words"),
+                    until(() -> v.on, 8) && v.most < full == on && Fake.Glass.asked == asked + (on ? 1 : 0) && shell.shown.state().optString("words").equals(on ? "Seen on your Go. " + (costs ? "This line costs data" : "The way home is long") + ", so the picture uses less." : "Seen on your Go."));
             shell.shown.end();
             until(() -> v.ended && seen().equals("none") && !window().optBoolean("runs"), 8);
         }
         top.ask("set", "sparing", true);
         Fake.Glass.costs = false;
+        Road.LONG = far;
 
         Fake.Screen before = fake.screen;
         world.ask("look");

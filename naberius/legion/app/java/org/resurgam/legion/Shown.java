@@ -143,6 +143,7 @@ final class Shown {
                     if (!yes) why = "late";
                 }
                 if (over.get() || !yes) return;
+                Road road = home.kept("sparing").equals("off") ? null : new Road(line, hands, halt, home.kept("lan"), scene.costs());
                 byte[] key = Ray.open(line.key(), id, "app", sight.optString("seal"));
                 String at = sight.optString("at"), host = by.equals("box") ? line.host() : at.substring(0, Math.max(0, at.lastIndexOf(':')));
                 int port = by.equals("box") ? line.port() : Integer.parseInt(at.substring(host.length() + 1));
@@ -151,12 +152,13 @@ final class Shown {
                 Ray r = Ray.call(host, port, id, key, by.equals("box") ? "/sight/line?id=" + id : "", halt);
                 ray = r;
                 why = "broken";
-                boolean costs = !home.kept("sparing").equals("off") && scene.costs();
-                tell("on", "Seen on " + your(by) + (costs ? ". This line costs data, so the picture uses less." : "."));
+                String thin = road == null ? "" : road.why();
+                boolean less = thin != null && !thin.isEmpty() && !home.kept("sparing").equals("off");
+                tell("on", "Seen on " + your(by) + "." + (less ? " " + thin + ", so the picture uses less." : ""));
                 hands.execute(this::clock);
                 synchronized (this) {
                     going = true;
-                    if (costs) quality = "quick";       // until the other one wishes for something else
+                    if (less) quality = "quick";       // until the other one wishes for something else
                     rate = most = kbps();
                 }
                 tally.asked(can.optInt("w", 1920), can.optInt("h", 1080), can.optInt("fps", 60), rate);
