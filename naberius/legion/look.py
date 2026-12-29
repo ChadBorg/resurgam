@@ -3482,11 +3482,13 @@ class App(Work):
             keys = self.HITS
         elif self.view == "files" and self.jobs and (self.busy() or time.monotonic() - self.over_at < 60):
             keys = keys[:2] + (("J", "copies", "j"),) + keys[2:]
-        elif self.view == "home" and any(e["state"] == "asking" for e in self.errands):
+        elif self.view == "home" and self.pick < 3 and ORDER[self.pick] != self.me:
+            keys = keys[:2] + (("S", "see its screen", "s"),) + keys[2:]
+        if not sheet and self.view == "home" and any(e["state"] == "asking" for e in self.errands):
             keys = (("A", "answer", "a"),) + keys
-        elif self.view == "home" and self.absent:
+        elif not sheet and self.view == "home" and self.absent:
             keys = (("N", "call him", "n"),) + keys
-        elif self.view == "look" and self.peek["kind"] != "text":
+        elif not sheet and self.view == "look" and self.peek["kind"] != "text":
             keys = keys[:1] + keys[2:]
         need = [long(k) + long(t) + 4 for k, t, _ in keys]
         keep = list(range(len(keys)))
@@ -4472,6 +4474,8 @@ class App(Work):
                 self.call(head)
             else:
                 self.say(f"No echo from the {CALLED[head]}." if head in self.devices else f"The {CALLED[head]} isn't linked yet.")
+        elif k == "s" and self.pick < 3:
+            self.see_screen(ORDER[self.pick])
         elif k == "a":
             self.reply()
         elif k == "r":
@@ -4480,6 +4484,43 @@ class App(Work):
             self.find_all() if self.known else self.oops(self.away or Trouble("", "One moment, I'm still asking who is there."))
         elif k in ("esc", "back") and any(p.items or p.trouble for p in self.panes):
             self.view = "files"
+
+    @staticmethod
+    def program():
+        return getattr(line_(), "__file__", None) or os.path.join(HERE, "legion.py")
+
+    def see_screen(self, head):
+        """Another device's screen, in a window of its own. legion.py does all of it, as a program for itself: the window stays when this here is closed."""
+        if head == self.me:
+            return self.say("That's the one you're sitting at.")
+
+        def tell(words, bad=False):
+            self.done.put((lambda *_: self.say(words, RED if bad else COLD, 9), (None, None))); self.term.wake()
+
+        def run():
+            put, at = tempfile.mkstemp(prefix="legion-")        # no pipe: that would break when this ends, and the window with it
+            try:
+                with open(at, encoding="utf-8", errors="replace") as said:
+                    p = subprocess.Popen([sys.executable, "-I", "-X", "utf8", self.program(), "sight", head], stdin=subprocess.DEVNULL, stdout=put, stderr=subprocess.DEVNULL,
+                                         **({"creationflags": 0x08000200} if WINDOWS else {"start_new_session": True}))
+                    os.close(put); put, last, open_ = None, "", True
+                    while open_:
+                        open_ = p.poll() is None
+                        for words in said.read().splitlines():
+                            if words.strip():
+                                last = words.strip(); tell(last, p.returncode not in (None, 0))
+                        time.sleep(.2 if open_ else 0)
+                    if p.returncode and not last:
+                        tell("It didn't open. Try it once more.", True)
+            except OSError:
+                tell("It didn't open. Try it once more.", True)
+            finally:
+                if put is not None:
+                    os.close(put)
+                with contextlib.suppress(OSError):
+                    os.unlink(at)
+        self.say(f"The {CALLED[head]}'s screen opens …", COLD, 12)
+        threading.Thread(target=run, daemon=True).start()
 
     def wake_up(self):
         """Legion doesn't run on this PC: starts it, as signing in does."""
@@ -4885,9 +4926,10 @@ HELP = (
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
     ("F", "finds on every device: a name, or \"videos from yesterday\". G goes there"),
-    ("S", "sorts: name, newest, biggest, kind"),
     ("N", "makes a folder. On the first page: calls Naberius here"),
     ("A", "on the first page: answers what the mother box asks"),
+    ("S", "on the first page: that device's screen, to look at and to use"),
+    ("", "in a folder: sorts by name, newest, biggest, kind"),
     ("R", "looks again"),
     ("Q", "leaves. Copies go on by themselves"),
     ("", ""),

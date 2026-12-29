@@ -1213,6 +1213,29 @@ def tale():
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
 
 
+def screens_():
+    """S on the first page: another device's screen, by a legion.py of its own that lives on when the window here is closed."""
+    at = os.path.join(top, "legion.py"); done = os.path.join(top, "seen.txt")
+    with open(at, "w") as f:
+        f.write("import sys, time\nassert sys.argv[1] == 'sight'\nprint('One moment.', flush=True)\n"
+                "if sys.argv[2] == 'thor':\n    print('Your Thor is off or out of reach.'); sys.exit(1)\ntime.sleep(1.2); print(\"It's open. Größe.\", flush=True); time.sleep(1); print('later', flush=True)\nopen(" + repr(done) + ", 'w').write('whole')\n")
+    heard = []
+    a = T.App(types.SimpleNamespace(me="box", line=None), types.SimpleNamespace(wake=lambda: None), T.Screen(120, 32)); a.program = lambda: at; a.say = lambda words, ink=0, seconds=0: heard.append((words, ink == T.RED))
+    def until(what, seconds=8):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not what():
+            while not a.done.empty(): then, got = a.done.get(); then(*got)
+            time.sleep(.02)
+        return what()
+    a.pick = T.ORDER.index("go"); a.keys_home("s"); want("S: it says at once that something happens", heard, [("The Legion Go's screen opens …", False)])
+    want("and what comes of it", (until(lambda: ("It's open. Größe.", False) in heard), heard[1:]), (True, [("One moment.", False), ("It's open. Größe.", False)]))
+    want("it runs by itself, to its end", until(lambda: os.path.exists(done)), True); del heard[:]
+    a.pick = T.ORDER.index("thor"); a.keys_home("s"); want("it doesn't open: why", (until(lambda: any(bad for _, bad in heard)), heard[-1][0]), (True, "Your Thor is off or out of reach.")); del heard[:]
+    a.pick = T.ORDER.index("box"); a.keys_home("s"); want("this one's own", heard, [("That's the one you're sitting at.", False)]); del heard[:]
+    a.pick = 3; a.keys_home("s"); want("not a device: nothing", heard, []); a.pick = 0; os.unlink(at); a.keys_home("s"); want("it can't be started", (until(lambda: any(bad for _, bad in heard)), heard[-1]), (True, ("It didn't open. Try it once more.", True)))
+    t = Tube(w=120, h=32); t.see("answers in"); want("the key stands in the last line", t.see("S  see its screen")); t.send("s"); t.pump(.5); t.send("q"); want("and nothing breaks where there is no such command", t.end(), (0, True)); t.close()
+
+
 def alone():
     """There is only one Naberius: while he's on another device the chair is empty and the book lies open on it, and N calls him."""
     he = os.path.join(top, "he.txt"); said = lambda: open(he).read().split() if os.path.exists(he) else []
@@ -1295,7 +1318,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, other_versions, tale, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:
