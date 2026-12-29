@@ -2,7 +2,7 @@
 
 The app is a small shell in Java and the page in `ui/`. This is all they have in common. The shell is built by APP, the page by ART; whoever changes something here tells the other one.
 
-Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it.
+Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` says it. Since then: `onForgot`, 12 letters for linking, where the app was started.
 
 ## Beginning
 
@@ -101,6 +101,7 @@ Lists go first; at most four of these run at once, the rest waits in the order t
     Shell.stop(id)                                  // {status, words}
     Shell.again(id)                                 // a broken or stopped one goes on. {status, words}
     Shell.forget(id)                                // away from the list here (not a running one). Without id: all that are over. {ok}
+    Shell.onForgot = ids => {...}                   // these are off the list now, on both pages
     Shell.copies()                                  // the list now, newest first, no waiting
     Shell.onCopy = (job, when) => {...}             // a change; while it runs ten times a second
 
@@ -125,7 +126,7 @@ Programs (apk, exe, ...) are never opened, only copied; `words` says so.
 
 ## Linking
 
-    Shell.link(code)                // {ok, words}. The 14 letters the PC shows for the app: the address is in them
+    Shell.link(code)                // {ok, words}. The 12 letters the PC shows for the app (ABCD EFGH JKMN): the address is in them
     Shell.link(code, address)       // or the 8 letters, and the address as the PC shows it: 100.x.y.z or 100.x.y.z:port
     Shell.unlink()                  // {ok, words}. Always works here; words says so if the PC couldn't be told
 
@@ -157,6 +158,8 @@ The top one (the big one) is `main`, the bottom one the `cave`. `Shell.swap()` c
     Shell.tell(anything)            // to the other page, as JSON, up to 256 KB. false: nobody is there
     Shell.onTell = (what, when) => {...}
     Shell.clock()                   // milliseconds, the same on both pages to about a millisecond, runs on evenly
+
+**Started on the lower screen** (its own launcher) the app takes only that one, `role: "only"`: on the upper one may be a game. `Shell.set({second: "auto"})` then takes both, a good thing for a button "Use both screens" whenever `role` is `only` and `state().set.second` isn't `off`. It also brings the cave back after something else had that screen.
 
 `both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.
 **A bat over the hinge:** decide on one page, say when it begins, a little ahead, and let both draw by the clock:

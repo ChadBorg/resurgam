@@ -1,0 +1,226 @@
+"""A small Legion on 127.0.0.1 for the app's tests: the real legion.py as the PC, a Go and a Thor, each with a home of its own, and a line to the PC
+that can be slowed down, cut, bent or gone. Orders come as lines of JSON, each gets one line back. world.py LEGION.PY FOLDER"""
+import contextlib, hashlib, json, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
+
+CODE, TOP = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+CLOCK = "import runpy, sys, time\nreal, off = time.time, float(sys.argv[1])\ntime.time = lambda: real() + off\ntime.time_ns = lambda: int((real() + off) * 1e9)\nsys.argv = sys.argv[2:]\nsys.path.insert(0, sys.argv[0].rpartition('/')[0])\nrunpy.run_path(sys.argv[0], run_name='__main__')"
+BRAIN = "def may_send(path, folder): return ''\ndef check_claude(): return ''\nclass Errand:\n    def __init__(self, job, folder, hooks): self.job = job\n    def run(self): return {'ok': True, 'words': 'Did it.', 'files': [], 'to': [], 'session': self.job.get('session', ''), 'problem': ''}\n    def stop(self): pass\n"
+
+
+def port():
+    while True:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            if (p := s.getsockname()[1]) >= 10000:
+                return p
+
+
+def until(what, seconds=20):
+    end = time.monotonic() + seconds
+    while not (got := what()) and time.monotonic() < end:
+        time.sleep(.05)
+    return got
+
+
+class Dev:
+    def __init__(self, head):
+        self.head, self.top, self.p, self.clock = head, f"{TOP}/{head}", None, 0
+        self.home, self.state = self.top + "/home", self.top + "/state"
+        for d in ("Downloads", "Documents", "Pictures", "Videos"):
+            os.makedirs(f"{self.home}/{d}", exist_ok=True)
+        os.makedirs(self.state, exist_ok=True)
+
+    def env(self):
+        keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
+        return {**keep, "LANG": "C.UTF-8", "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+                **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
+
+    def line(self, *args):
+        return [sys.executable, "-I", "-c", CLOCK, str(self.clock), CODE, *args]
+
+    def do(self, *args):
+        r = subprocess.run(self.line(*args), env=self.env(), cwd=self.home, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise RuntimeError(f"{self.head} {args}: {r.stdout} {r.stderr}")
+        return r.stdout
+
+    def set(self, **new):
+        at = self.state + "/settings.json"
+        have = json.load(open(at)) if os.path.exists(at) else {}
+        with open(at, "w") as f:
+            json.dump({**have, **new}, f)
+
+    def on(self):
+        with open(self.top + "/said.txt", "a") as said:
+            self.p = subprocess.Popen(self.line("run"), env=self.env(), cwd=self.home, stdin=subprocess.DEVNULL, stdout=said, stderr=said)
+
+    def off(self):
+        if self.p:
+            self.p.kill(); self.p.wait(); self.p = None
+
+
+class Line:
+    """Between the app and the PC."""
+    def __init__(self, to):
+        self.to, self.rate, self.cut, self.flip, self.dead, self.through, self.calls, self.open = to, 0, 0, 0, False, 0, 0, set()
+        self.port = port()
+        while len(str(self.port)) != len(str(to)):
+            self.port = port()
+        self.s = socket.socket(); self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.s.bind(("127.0.0.1", self.port)); self.s.listen(50)
+        threading.Thread(target=self.go, daemon=True).start()
+
+    def go(self):
+        while True:
+            a, _ = self.s.accept()
+            try:
+                b = None if self.dead else socket.create_connection(("127.0.0.1", self.to), 5)
+            except OSError:
+                b = None
+            if not b:
+                a.close(); continue
+            b.settimeout(None)
+            self.open |= {a, b}
+            for x, y, up in ((a, b, True), (b, a, False)):
+                threading.Thread(target=self.pump, args=(x, y, up), daemon=True).start()
+
+    def pump(self, x, y, up):
+        with contextlib.suppress(OSError):
+            while d := x.recv(65536):
+                if self.rate:
+                    time.sleep(len(d) / self.rate)
+                if up:                          # the PC only listens to its own name
+                    d = d.replace(b"127.0.0.1:%d" % self.port, b"127.0.0.1:%d" % self.to); self.calls += d.count(b"\r\nLegion: ")
+                else:
+                    self.through += len(d)
+                    if self.flip and len(d) > 4000:
+                        self.flip -= 1; d = d[:3000] + bytes([d[3000] ^ 1]) + d[3001:]
+                    if self.cut and self.through >= self.cut:
+                        self.cut = 0; self.hang(); break
+                y.sendall(d)
+        self.shut(x); self.shut(y)
+
+    def shut(self, s):
+        self.open.discard(s)
+        with contextlib.suppress(OSError):
+            s.shutdown(socket.SHUT_RDWR)
+        s.close()
+
+    def hang(self):
+        for s in list(self.open):
+            self.shut(s)
+
+
+def fill(go, box, thor):
+    r = random.Random(7)
+    def put(at, data):
+        os.makedirs(os.path.dirname(at), exist_ok=True)
+        with open(at, "wb") as f:
+            f.write(data)
+    put(go.home + "/Videos/film.mp4", r.randbytes(12_345_678))
+    put(go.home + "/Videos/empty.mp4", b"")
+    put(go.home + "/Downloads/big.bin", r.randbytes(40_000_000))
+    put(go.home + "/Downloads/save game.zip", r.randbytes(300_000))
+    put(go.home + "/Downloads/setup.exe", b"MZ" + r.randbytes(5000))
+    put(go.home + "/Documents/notes.txt", "Grüße, 100 % + a&b=c\n".encode() * 40)
+    put(go.home + "/Documents/long.txt", b"0123456789abcdef" * 20000)
+    put(go.home + "/Documents/old.txt", "Grüße".encode("cp1252"))
+    put(go.home + "/Documents/page.html", b"<script>parent.Shell.unlink()</script>")
+    put(go.home + "/Documents/sign.svg", b"<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>")
+    put(go.home + "/Documents/50% & more + ünï 🦇?#.txt", b"found me")
+    put(go.home + "/.ssh/id_ed25519", b"secret")
+    put(box.home + "/Documents/from the PC.txt", b"hello from the PC")
+    put(thor.sd + "/DCIM/1.txt", b"on the Thor")
+
+
+class World:
+    def __init__(self):
+        shutil.rmtree(TOP, ignore_errors=True); os.makedirs(TOP)
+        with open(TOP + "/brain.py", "w") as f:
+            f.write(BRAIN)
+        self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor")
+        self.port = port()
+        self.box.do("setup", "box", "--folder", self.box.home + "/Documents/Legion"); self.box.set(port=self.port); self.box.on()
+        if not until(self.hello):
+            raise RuntimeError("the PC doesn't start: " + open(self.box.top + "/said.txt").read())
+        self.line, self.far = Line(self.port), Line(self.port)      # the app's, and the Go's
+        self.thor.sd = self.thor.top + "/sdcard"
+        os.makedirs(self.thor.sd + "/Download"); self.thor.set(downloads=self.thor.sd + "/Download/Legion", look_at=self.thor.sd)
+        fill(self.go, self.box, self.thor)
+        for d in (self.go, self.thor):
+            d.do("join", self.pair({}), f"127.0.0.1:{self.far.port if d is self.go else self.port}", "--as", d.head); d.on()
+
+    def hello(self):
+        try:
+            return json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/hello", timeout=3))
+        except (OSError, ValueError):
+            return None
+
+    # ---- orders
+    def pair(self, o):
+        return re.search(r"\b([A-Z]{4})[- ]?([A-Z]{4})\b", self.box.do("pair")).expand(r"\1\2")
+
+    def packed(self, o):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("legion", CODE); m = importlib.util.module_from_spec(spec); sys.modules["legion"] = m; spec.loader.exec_module(m)
+        return m.packed(o["address"])
+
+    def off(self, o):
+        getattr(self, o["who"]).off()
+
+    def on(self, o):
+        d = getattr(self, o["who"]); d.off(); d.clock = o.get("clock", 0); d.on()
+        if o["who"] == "box":
+            until(self.hello)
+
+    def bend(self, o):
+        line = self.far if o.get("of") == "go" else self.line
+        for k, v in o["how"].items():
+            setattr(line, k, v)
+        if o["how"].get("dead"):
+            line.hang()
+
+    def hang(self, o):
+        self.line.hang()
+
+    def count(self, o):
+        got = {"through": self.line.through, "calls": self.line.calls, "open": len(self.line.open) // 2}
+        self.line.through = self.line.calls = 0
+        return got
+
+    def path(self, at):
+        head, _, rest = at.partition(":"); d = getattr(self, head)
+        return (d.sd if head == "thor" else d.home) + rest
+
+    def sum(self, o):
+        try:
+            with open(self.path(o["at"]), "rb") as f:
+                return hashlib.file_digest(f, "sha256").hexdigest()
+        except OSError:
+            return ""
+
+    def write(self, o):
+        os.makedirs(os.path.dirname(self.path(o["at"])), exist_ok=True)
+        with open(self.path(o["at"]), "wb") as f:
+            f.write(bytes.fromhex(o["hex"]) if "hex" in o else random.Random(o["seed"]).randbytes(o["size"]))
+
+    def do(self, o):
+        return getattr(self, o["who"]).do(*o["args"])
+
+    def end(self):
+        for d in (self.go, self.thor, self.box):
+            d.off()
+
+
+w = World()
+signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+try:
+    print(json.dumps({"port": w.line.port, "direct": w.port, "top": TOP}), flush=True)
+    for order in sys.stdin:
+        o = json.loads(order)
+        try:
+            got = {"got": getattr(w, o["do"])(o)}
+        except Exception as problem:
+            got = {"wrong": f"{type(problem).__name__}: {problem}"}
+        print(json.dumps(got), flush=True)
+finally:
+    w.end()

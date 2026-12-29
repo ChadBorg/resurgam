@@ -1,0 +1,637 @@
+package org.resurgam.legion;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The real shell against the real legion.py: what a page asks and hears, files in pieces, lines that break, keys that are refused. */
+public final class Check {
+    static int bad;
+
+    static void want(String what, Object got, Object right) {
+        boolean ok = String.valueOf(got).equals(String.valueOf(right));
+        if (!ok) bad++;
+        System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : "\n        got " + got + "\n        not " + right));
+    }
+
+    static void want(String what, boolean ok) {
+        want(what, ok, true);
+    }
+
+    static JSONObject json(String words) {
+        try {
+            return new JSONObject(words);
+        } catch (org.json.JSONException e) {
+            throw new IllegalArgumentException(words);
+        }
+    }
+
+    static List<JSONObject> each(JSONArray a) {
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.optJSONObject(i));
+        return out;
+    }
+
+    static boolean until(BooleanSupplier what, double seconds) throws InterruptedException {
+        for (long end = System.nanoTime() + (long) (seconds * 1e9); System.nanoTime() < end; Thread.sleep(10)) if (what.getAsBoolean()) return true;
+        return what.getAsBoolean();
+    }
+
+    /** world.py on the other side of a pipe. */
+    static final class World implements AutoCloseable {
+        final Process p;
+        final PrintStream to;
+        final BufferedReader from;
+        final int port;
+
+        World(String... command) throws IOException {
+            p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            to = new PrintStream(p.getOutputStream(), true, StandardCharsets.UTF_8);
+            from = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+            String first = from.readLine();
+            if (first == null) throw new IOException("the world didn't begin");
+            port = json(first).optInt("port");
+        }
+
+        synchronized Object ask(String what, Object... more) throws IOException {
+            JSONObject o = Text.object(more);
+            Text.put(o, "do", what);
+            to.println(o);
+            JSONObject got = json(from.readLine());
+            if (got.has("wrong")) throw new IOException(got.optString("wrong"));
+            return got.opt("got");
+        }
+
+        @Override public void close() throws Exception {
+            to.close();
+            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) p.destroy();
+        }
+    }
+
+    /** A page without a browser: asks as shell.js does and keeps what it hears. */
+    static final class Leaf implements Stage.Page {
+        final Shell shell;
+        final Stage.Side side;
+        final List<JSONObject> heard = new ArrayList<>();
+        final Map<Integer, JSONObject> got = new ConcurrentHashMap<>();
+        final List<double[]> steps = new ArrayList<>();
+        int number;
+
+        Leaf(Shell shell, Stage.Side side, int w, int h) {
+            this.shell = shell;
+            this.side = side;
+            shell.on(() -> {
+                side.page = this;
+                side.w = w;
+                side.h = h;
+                side.density = 2.306;
+                shell.seen(side, true);
+            });
+        }
+
+        @Override public void send(String words) {
+            JSONObject m = json(words);
+            synchronized (heard) {
+                if (m.has("n")) got.put(m.optInt("n"), m.optJSONObject("got"));
+                else heard.add(m);
+                if (m.optString("on").equals("copy")) steps.add(new double[] {System.nanoTime() / 1e6, m.optJSONObject("with").optDouble("done"), m.optDouble("when")});
+            }
+        }
+
+        JSONObject ask(String what, Object... with) throws InterruptedException {
+            int n = ++number;
+            JSONObject w = Text.object(with);
+            shell.on(() -> shell.hear(side, Text.object("do", what, "n", n, "with", w).toString()));
+            until(() -> got.containsKey(n), 40);
+            JSONObject r = got.remove(n);
+            return r == null ? new JSONObject() : r;
+        }
+
+        JSONObject call(String method, String path, JSONObject body) throws InterruptedException {
+            return ask("call", "method", method, "path", path, "body", body);
+        }
+
+        JSONObject list(String at) throws InterruptedException {
+            return call("GET", "/look/list?at=" + Text.encode(at), null);
+        }
+
+        List<JSONObject> all(String on) {
+            List<JSONObject> out = new ArrayList<>();
+            synchronized (heard) {
+                for (JSONObject m : heard) if (m.optString("on").equals(on)) out.add(m);
+            }
+            return out;
+        }
+
+        void clear() {
+            synchronized (heard) {
+                heard.clear();
+                steps.clear();
+            }
+        }
+    }
+
+    /** What the WebView does with an answer: takes available() for the size, skips what isn't wanted, reads. */
+    static byte[] read(org.resurgam.legion.Files.Answer a, long first, long last) throws IOException {
+        try (InputStream in = a.body) {
+            for (long left = first; left > 0; ) {
+                long n = in.skip(left);
+                if (n <= 0) throw new IOException("skip");
+                left -= n;
+            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[32768];
+            for (int n; (last < 0 || out.size() <= last - first) && (n = in.read(b, 0, last < 0 ? b.length : (int) Math.min(b.length, last - first + 1 - out.size()))) > 0; ) out.write(b, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    static World world;
+    static Fake fake;
+    static Shell shell;
+    static Leaf top, low;
+
+    static void begin() {
+        shell = new Shell(fake, fake, fake);
+        top = new Leaf(shell, shell.stage.first, 1920, 1080);
+        low = new Leaf(shell, shell.stage.second, 1240, 1080);
+    }
+
+    static JSONObject job(String id) {
+        return shell.jobs.get(id);
+    }
+
+    static boolean over(String id, double seconds) throws InterruptedException {
+        return until(() -> job(id) != null && Jobs.over(job(id)), seconds);
+    }
+
+    static String sum(File f) throws IOException {
+        byte[] b = Files.readAllBytes(f.toPath());
+        return Text.sum(b, 0, b.length);
+    }
+
+    static File landed(String name) {
+        return new File(fake.top, "Download/Legion/" + name);
+    }
+
+    static JSONObject first(JSONObject r) {
+        JSONArray a = r.optJSONArray("copies");
+        return a == null || a.length() == 0 ? new JSONObject() : a.optJSONObject(0);
+    }
+
+    public static void main(String[] args) throws Exception {
+        // args: the app's folder, a folder for this test, then how world.py is started
+        Line.alone = true;
+        File top = new File(args[1]);
+        fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
+        try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
+            world = w;
+            for (String part : System.getProperty("parts", "link looks pieces copies breaks away end").split(" ")) {
+                System.out.println("--- " + part);
+                switch (part) {
+                    case "link": link(); break;
+                    case "looks": looks(); break;
+                    case "pieces": pieces(); break;
+                    case "copies": copies(); break;
+                    case "breaks": breaks(); break;
+                    case "away": away(); break;
+                    case "end": end(); break;
+                    default: throw new IllegalArgumentException(part);
+                }
+            }
+        } catch (Exception e) {
+            bad++;
+            e.printStackTrace(System.out);
+        }
+        System.out.println(bad == 0 ? "The app's shell: all checks passed." : "WRONG: " + bad);
+        System.exit(bad == 0 ? 0 : 1);
+    }
+
+    // ----------------------------------------------------------------
+
+    static void link() throws Exception {
+        Code c = Code.read(((String) world.ask("packed", "address", "100.101.102.103")).toLowerCase().replaceAll("(.{4})", "$1 "), "");
+        want("the address comes out of the 12 letters", c.at + " " + c.words, "100.101.102.103:47632 ");
+        want("and the letters go to the PC as they are", c.code.length(), 12);
+        String typo = c.code.substring(0, 11) + (c.code.endsWith("A") ? "B" : "A");
+        want("a mistyped letter is noticed", Code.read(typo, "").words.startsWith("That code isn't right"));
+        want("a letter that doesn't occur, too", Code.read("ABCDEFGHJKLM", "").words.startsWith("There is no L"));
+        want("8 letters need the address", Code.read("ABCDEFGH", "").words.startsWith("The address"));
+        want("8 letters and an address", Code.read("ABCD-EFGH", "http://100.64.0.9/x").at, "100.64.0.9:47632");
+        for (String at : new String[] {"100.63.255.255", "100.128.0.1", "192.168.1.5", "100.64.0.1.evil.com", "100.064.0.1", "evil.com"}) want("not an address in Tailscale: " + at, Line.inside(at), false);
+
+        begin();
+        JSONObject hello = Check.top.ask("hello");
+        low.ask("hello");
+        want("not linked at first", hello.optJSONObject("state").optString("why") + hello.optJSONObject("state").optBoolean("online"), "unlinkedfalse");
+        want("the roles", hello.optJSONObject("screens").optString("role") + " " + low.ask("hello").optJSONObject("screens").optString("role"), "main cave");
+        want("a question without a link", Check.top.list("go:/").toString().contains("\"why\":\"unlinked\""));
+        want("an address outside", Check.top.ask("link", "code", "ABCDEFGH", "at", "8.8.8.8").optString("words").startsWith("That isn't an address in Tailscale"));
+        String code = (String) world.ask("pair"), wrong = code.substring(1) + code.charAt(0);
+        want("a wrong code", Check.top.ask("link", "code", wrong, "at", "127.0.0.1:" + world.port).toString(), Text.object("ok", false, "words", "That code isn't right.").toString());
+        want("nothing stays of it", fake.key == null);
+        want("the right one", Check.top.ask("link", "code", code, "at", "127.0.0.1:" + world.port).optBoolean("ok"));
+        want("online", until(() -> shell.state().optBoolean("online"), 5));
+        want("both pages hear it", until(() -> low.all("state").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("online")), 3));
+        want("the news come to both, whole at first", until(() -> !low.all("news").isEmpty() && !Check.top.all("news").isEmpty(), 5) && Check.top.all("news").get(0).optJSONObject("with").optBoolean("all"));
+        want("the key isn't in anything the pages heard", !(Check.top.heard + "" + low.heard + shell.state()).contains(new String(fake.key)));
+    }
+
+    static void looks() throws Exception {
+        JSONObject r = top.call("GET", "/look", null);
+        want("the devices", r.optInt("status") + " " + r.optJSONArray("devices").length(), "200 3");
+        until(() -> {
+            try {
+                return top.list("go:/").optInt("status") == 200;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 10);
+        r = top.list("go:/Documents");
+        List<String> names = new ArrayList<>();
+        for (JSONObject o : each(r.optJSONArray("items"))) names.add(o.optString("name"));
+        want("a name with everything in it", names.contains("50% & more + ünï 🦇?#.txt"));
+        long begun = System.nanoTime();
+        top.list("go:/Documents");
+        double ms = (System.nanoTime() - begun) / 1e6;
+        want("a folder in under 0.3 s: " + Math.round(ms) + " ms", ms < 300);
+        want("private things aren't there", top.list("go:/.ssh").optInt("status"), 404);
+        want("the refusal has words", !top.list("go:/.ssh").optString("words").isEmpty());
+        want("making a folder", top.call("POST", "/look/folder", Text.object("at", "go:/Downloads", "name", "New")).optString("at"), "go:/Downloads/New");
+        r = top.call("GET", "/look/find?at=" + Text.encode("go:/") + "&words=film", null);
+        want("searching", r.optJSONArray("hits").optJSONObject(0).optString("at"), "go:/Videos/film.mp4");
+        for (String path : new String[] {"/pair", "/unpair", "/wait?after=0", "/file/abc", "/look/list?at=x\r\nEvil: 1", "/look/../pair", "//evil", "look", "/look/list?at=go:/ x", "/UNPAIR", "/pair/x"})
+            want("not for a page: " + path.replaceAll("\\s+", " "), top.call("GET", path, null).toString(), Text.object("status", 400, "problem", "call", "words", "").toString());
+        want("only GET and POST", top.call("DELETE", "/look/list", null).optInt("status"), 400);
+        JSONObject e = top.ask("echo", "head", "go");
+        want("the echo: " + e, e.optBoolean("ok") && e.optInt("ms") < 500);
+        low.clear();
+        top.ask("clock");
+        shell.on(() -> shell.hear(shell.stage.first, "{\"do\":\"tell\",\"with\":{\"what\":{\"fly\":\"x\"},\"when\":12.5}}"));
+        want("a word from page to page", until(() -> !low.all("tell").isEmpty(), 2) && low.all("tell").get(0).toString().contains("\"fly\":\"x\""));
+        want("speaking", top.ask("speak").optString("text"), "what the test says");
+    }
+
+    static org.resurgam.legion.Files.Answer get(String kind, String where, String range) {
+        return shell.files.answer("GET", "https://files.legion.local/" + kind + "?w=" + Text.encode(where) + "&v=1", range);
+    }
+
+    static void pieces() throws Exception {
+        byte[] film = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Videos/film.mp4").toPath());
+        String at = "go:/Videos/film.mp4";
+        org.resurgam.legion.Files.Answer a = get("at", at, "");
+        want("a whole film: status, type, size", a.status + " " + a.type + " " + a.body.available(), "200 video/mp4 " + film.length);
+        want("its bytes", Arrays.equals(read(a, 0, -1), film));
+        a = get("at", at, "bytes=5000000-");
+        want("from the middle", a.status + " " + a.heads.get("Content-Range"), "206 bytes 5000000-" + (film.length - 1) + "/" + film.length);
+        want("its bytes, the way the WebView reads", Arrays.equals(read(a, 5000000, -1), Arrays.copyOfRange(film, 5000000, film.length)));
+        a = get("at", at, "bytes=100-299");
+        want("a small part", a.heads.get("Content-Range") + " " + Arrays.equals(read(a, 100, 299), Arrays.copyOfRange(film, 100, 300)), "bytes 100-299/" + film.length + " true");
+        a = get("at", at, "bytes=-500");
+        want("the end of it", a.heads.get("Content-Range") + " " + Arrays.equals(read(a, film.length - 500, -1), Arrays.copyOfRange(film, film.length - 500, film.length)), "bytes " + (film.length - 500) + "-" + (film.length - 1) + "/" + film.length + " true");
+        want("behind the end", get("at", at, "bytes=99999999-").status, 416);
+        want("an empty one", get("at", "go:/Videos/empty.mp4", "bytes=0-").status, 200);
+        want("not there", get("at", "go:/Videos/no.mp4", "").status, 404);
+        want("private", get("at", "go:/.ssh/id_ed25519", "").status, 404);
+        for (String s : new String[] {"go:/Documents/page.html", "go:/Documents/sign.svg"}) {
+            a = get("at", s, "");
+            want("never a page: " + s, a.type + " " + a.heads.get("X-Content-Type-Options") + " " + a.heads.get("Content-Security-Policy").contains("sandbox"), "application/octet-stream nosniff true");
+            a.body.close();
+        }
+        a = get("text", "go:/Documents/page.html", "");
+        want("only as text", a.type, "text/plain");
+        a = get("text", "go:/Documents/50% & more + ünï 🦇?#.txt", "");
+        want("the one with the name", new String(a.body.readAllBytes(), StandardCharsets.UTF_8), "found me");
+        a = get("text", "go:/Documents/long.txt", "");
+        want("a long text is cut", a.heads.get("X-More") + " " + a.body.readAllBytes().length, "1 262144");
+        want("old letters", new String(get("text", "go:/Documents/old.txt", "").body.readAllBytes(), StandardCharsets.UTF_8), "Grüße");
+        want("text that is none", get("text", at, "").status, 415);
+        want("no small picture of a text", get("small", "go:/Documents/notes.txt", "").status, 404);
+        want("the big one can't be looked at whole", get("at", "app:/x", "").status, 400);
+
+        a = shell.files.answer("GET", "https://legion.local/shell.js", null);
+        want("the page's own files", a.status + " " + a.type + " " + a.heads.get("Content-Security-Policy").startsWith("default-src 'none'; script-src 'self';"), "200 text/javascript true");
+        for (String url : new String[] {"https://legion.local/../AndroidManifest.xml", "https://legion.local/.x", "https://legion.local/a//b", "https://legion.local/%2e%2e/x", "https://example.com/", "http://legion.local/", "https://legion.local.evil.com/", "https://files.legion.local/", "https://files.legion.local/at?w=file:/etc/passwd", "https://files.legion.local/at?w=box:"}) {
+            a = shell.files.answer("GET", url, null);
+            want("nothing there: " + url, a.status >= 400 && a.type.equals("application/json"));
+        }
+        want("only GET", shell.files.answer("POST", "https://legion.local/index.html", null).status, 405);
+
+        begin2("a film in many hands", () -> {
+            List<Thread> all = new ArrayList<>();
+            int[] fine = new int[1];
+            for (int i = 0; i < 12; i++) {
+                final int from = i * 1000000;
+                Thread t = new Thread(() -> {
+                    try {
+                        byte[] b = read(get("at", at, "bytes=" + from + "-" + (from + 99999)), from, from + 99999);
+                        synchronized (fine) {
+                            if (Arrays.equals(b, Arrays.copyOfRange(film, from, from + 100000))) fine[0]++;
+                        }
+                    } catch (IOException e) {
+                        // counts as wrong
+                    }
+                });
+                all.add(t);
+                t.start();
+            }
+            try {
+                for (Thread t : all) t.join();
+            } catch (InterruptedException e) {
+                return false;
+            }
+            return fine[0] == 12;
+        });
+        want("every hand came back", shell.turns.pieces.availablePermits() + " " + shell.turns.lists.availablePermits(), "4 2");
+    }
+
+    static void begin2(String what, Supplier<Boolean> does) {
+        want(what, does.get());
+    }
+
+    static void copies() throws Exception {
+        until(() -> {
+            try {
+                return top.list("thor:/").optInt("status") == 200 && top.list("go:/").optInt("status") == 200;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 10);
+        // to the app itself, slowly enough to look at the steps
+        world.ask("bend", "how", Text.object("rate", 12_000_000));
+        top.clear();
+        low.clear();
+        JSONObject r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:");
+        String id = first(r).optString("id");
+        want("a copy to the app", r.optInt("status") + " " + first(r).optString("to"), "200 app:");
+        want("it's here", over(id, 30) && job(id).optString("state").equals("done"));
+        want("the same bytes", sum(landed("big.bin")), world.ask("sum", "at", "go:/Downloads/big.bin"));
+        want("the PC knows where", until(() -> job(id).optString("at").equals("thor:/Download/Legion/big.bin"), 3));
+        Thread.sleep(300);
+        steps("to the app");
+        world.ask("bend", "how", Text.object("rate", 0));
+        want("Android was told", fake.asked.stream().anyMatch(s -> s.startsWith("carry 1 big.bin")) && until(() -> fake.asked.contains("carry 0  0"), 3));
+
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:");
+        want("a second one gets another name", over(first(r).optString("id"), 20) && landed("big (2).bin").length() == 40000000);
+        r = top.ask("copy", "from", new JSONArray().put("go:/Videos/empty.mp4"), "to", "app:");
+        want("an empty one", over(first(r).optString("id"), 20) && landed("empty.mp4").isFile());
+        r = top.ask("copy", "from", new JSONArray().put("go:/Documents/50% & more + ünï 🦇?#.txt"), "to", "app:");
+        want("a name that can't be here", over(first(r).optString("id"), 20) && landed("50% & more + ünï 🦇_#.txt").isFile());
+
+        // between two others
+        world.ask("write", "at", "go:/Downloads/two.bin", "seed", 3, "size", 90_000_000);
+        world.ask("bend", "of", "go", "how", Text.object("rate", 25_000_000));
+        top.clear();
+        low.clear();
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/two.bin"), "to", "box:");
+        String two = first(r).optString("id");
+        want("a copy between two others", r.optInt("status"), 200);
+        want("it arrives", over(two, 60) && job(two).optString("state").equals("done"));
+        want("the last word has part 1", until(() -> {
+            List<JSONObject> all = low.all("copy");
+            return !all.isEmpty() && all.get(all.size() - 1).optJSONObject("with").optDouble("part") == 1.0;
+        }, 3));
+        steps("between two others");
+        world.ask("bend", "of", "go", "how", Text.object("rate", 0));
+
+        // up from the app
+        File pick = new File(fake.top, "pick/holiday.jpg");
+        pick.getParentFile().mkdirs();
+        byte[] b = new byte[9_000_000];
+        new java.util.Random(1).nextBytes(b);
+        Files.write(pick.toPath(), b);
+        fake.picks = new JSONArray().put(Text.object("name", "holiday.jpg", "size", b.length, "ref", "pick/holiday.jpg"));
+        r = top.ask("pick", "to", "go:/Pictures");
+        String up = first(r).optString("id");
+        want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
+        want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
+
+        // opened, not copied
+        fake.asked.clear();
+        JSONObject o = top.ask("open", "what", "go:/Downloads/save game.zip");
+        want("opening", o.optBoolean("ok") && until(() -> fake.asked.contains("show save game.zip 300000"), 10));
+        want("it lies in no folder", !landed("save game.zip").exists());
+        want("again, without the line", top.ask("open", "what", o.optString("id")).optBoolean("ok"));
+        want("programs aren't opened", top.ask("open", "what", "go:/Downloads/setup.exe").optString("words").startsWith("Programs aren't opened"));
+        want("what was copied opens at once", top.ask("open", "what", id).optBoolean("ok"));
+        landed("big.bin").delete();
+        want("gone from the folder", top.ask("open", "what", id).optString("words"), "It's no longer there.");
+
+        JSONObject led = top.call("GET", "/look/ledger?most=50", null);
+        String said = led.optJSONArray("entries").toString();
+        want("the list of what passed through has them", said.contains("big (2).bin") && said.contains("holiday.jpg") && !said.contains("save game.zip"));
+        int before = top.ask("hello").optJSONArray("copies").length();
+        want("off the list", top.ask("forget", "id", two).optBoolean("ok") && top.ask("hello").optJSONArray("copies").length() == before - 1);
+        want("both pages hear that", until(() -> !low.all("forgot").isEmpty(), 2));
+    }
+
+    /** Ten steps a second at least, evenly, the same on both, never backwards. */
+    static void steps(String what) throws InterruptedException {
+        Thread.sleep(200);
+        List<double[]> a, b;
+        synchronized (top.heard) {
+            a = new ArrayList<>(top.steps);
+        }
+        synchronized (low.heard) {
+            b = new ArrayList<>(low.steps);
+        }
+        double longest = 0;
+        boolean up = true, same = a.size() == b.size();
+        int moves = 0;
+        for (int i = 1; i < a.size(); i++) {
+            up &= a.get(i)[1] >= a.get(i - 1)[1];
+            if (i > 3 && i < a.size() - 2) {
+                longest = Math.max(longest, a.get(i)[0] - a.get(i - 1)[0]);
+                moves++;
+            }
+            if (same) same = a.get(i)[1] == b.get(i)[1] && a.get(i)[2] == b.get(i)[2];
+        }
+        double took = a.size() > 6 ? (a.get(a.size() - 3)[0] - a.get(3)[0]) / 1000 : 0, each = took > 0 ? moves / took : 0;
+        want(String.format("%s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()), each >= 10 && longest < 400);
+        want(what + ": never backwards, the same on both pages", up && same);
+    }
+
+    static void breaks() throws Exception {
+        // cut in the middle: goes on where it was
+        world.ask("write", "at", "go:/Downloads/two.bin", "seed", 3, "size", 90_000_000);
+        until(() -> {
+            try {
+                return top.list("go:/").optInt("status") == 200;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 10);
+        world.ask("bend", "how", Text.object("rate", 20_000_000));
+        world.ask("count");
+        world.ask("bend", "how", Text.object("cut", 15_000_000));
+        JSONObject r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/two.bin"), "to", "app:");
+        String id = first(r).optString("id");
+        want("the line breaks, it arrives", over(id, 60) && job(id).optString("state").equals("done"));
+        want("whole", sum(landed("two.bin")), world.ask("sum", "at", "go:/Downloads/two.bin"));
+        long through = ((JSONObject) world.ask("count")).optLong("through");
+        want("without beginning anew: " + through / 1000000 + " MB for 90", through < 125_000_000);
+
+        // a byte that isn't the PC's
+        world.ask("bend", "how", Text.object("rate", 0, "flip", 3));
+        r = top.ask("copy", "from", new JSONArray().put("go:/Videos/film.mp4"), "to", "app:");
+        String bent = first(r).optString("id");
+        want("somebody bends the line: it still arrives whole", over(bent, 60) && landed("film.mp4").isFile());
+        want("", sum(landed("film.mp4")), world.ask("sum", "at", "go:/Videos/film.mp4"));
+        world.ask("bend", "how", Text.object("flip", 0));
+
+        // stopped by the owner
+        world.ask("bend", "how", Text.object("rate", 5_000_000));
+        landed("two.bin").delete();
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/two.bin"), "to", "app:");
+        String stop = first(r).optString("id");
+        until(() -> job(stop) != null && job(stop).optLong("done") > 1000000, 10);
+        top.ask("stop", "id", stop);
+        want("stopped", over(stop, 5) && job(stop).optString("state").equals("stopped"));
+        want("nothing half stays", until(() -> fake.halves().stream().noneMatch(s -> s.startsWith("in/")), 5) && !landed("two.bin").exists());
+        want("the PC knows", until(() -> {
+            try {
+                return state(stop).equals("stopped");
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 5));
+
+        // again, and the app dies in the middle
+        want("once more", top.ask("again", "id", stop).optInt("status"), 200);
+        until(() -> job(stop) != null && job(stop).optString("state").equals("going") && job(stop).optLong("done") > 8000000, 20);
+        Shell old = shell;
+        fake = fake.killed();
+        old.line.link("", 0, null);
+        world.ask("hang");
+        old.on(() -> {
+            old.seen(old.stage.first, false);
+            old.seen(old.stage.second, false);
+        });
+        for (Object l : loads(old.carrier).values()) halt(l);
+        Thread.sleep(500);
+        want("the half lies there", fake.halves().size() + " " + fake.halves(), "1 [in/two.bin]");
+        world.ask("bend", "how", Text.object("rate", 25_000_000));
+        world.ask("count");
+        begin();
+        top.ask("hello");
+        low.ask("hello");
+        want("after a new start it goes on by itself", over(stop, 30) && job(stop).optString("state").equals("done"));
+        if (job(stop) != null) System.out.println("    " + job(stop));
+        want("whole", sum(landed("two.bin")), world.ask("sum", "at", "go:/Downloads/two.bin"));
+        through = ((JSONObject) world.ask("count")).optLong("through");
+        want("only what was missing: " + through / 1000000 + " MB of 90", through < 88_000_000);
+
+        // the file changes meanwhile
+        world.ask("bend", "how", Text.object("rate", 10_000_000));
+        world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 5, "size", 30_000_000);
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/changing.bin"), "to", "app:");
+        String ch = first(r).optString("id");
+        until(() -> job(ch) != null && job(ch).optLong("done") > 3000000, 10);
+        world.ask("write", "at", "go:/Downloads/changing.bin", "seed", 6, "size", 31_000_000);
+        want("it changed in between: " + (over(ch, 60) ? job(ch).optString("state") : "?"), job(ch).optString("state").equals("done") ? sum(landed("changing.bin")).equals(world.ask("sum", "at", "go:/Downloads/changing.bin")) : !landed("changing.bin").exists());
+        world.ask("bend", "how", Text.object("rate", 0));
+
+        // no room
+        fake.free = 10 << 20;
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/two.bin"), "to", "app:");
+        String full = first(r).optString("id");
+        want("no room", over(full, 20) && job(full).optString("words").contains("no room"));
+        fake.free = 50L << 30;
+    }
+
+    static String state(String id) throws InterruptedException {
+        JSONArray all = Text.list(top.call("GET", "/look/copies?after=0", null), "copies");
+        for (JSONObject o : each(all)) if (o.optString("id").equals(id)) return o.optString("state");
+        return "";
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> loads(Carrier c) throws Exception {
+        java.lang.reflect.Field f = Carrier.class.getDeclaredField("loads");
+        f.setAccessible(true);
+        return (Map<String, Object>) f.get(c);
+    }
+
+    static void halt(Object load) throws Exception {
+        java.lang.reflect.Field f = load.getClass().getDeclaredField("halt");
+        f.setAccessible(true);
+        ((Halt) f.get(load)).stop();
+    }
+
+    static void away() throws Exception {
+        // the clocks
+        world.ask("on", "who", "box", "clock", 9000);
+        want("the PC's clock is 2.5 hours ahead", until(() -> {
+            try {
+                return top.call("GET", "/look", null).optInt("status") == 200;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 15));
+        world.ask("on", "who", "box", "clock", 0);
+        until(() -> shell.state().optBoolean("online"), 15);
+
+        // nobody looks: nothing is asked
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        Thread.sleep(1500);
+        world.ask("count");
+        Thread.sleep(6000);
+        want("not seen: no question, no open line", world.ask("count").toString(), Text.object("through", 0, "calls", 0, "open", 0).toString());
+        top.clear();
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        want("back: everything once more", until(() -> top.all("news").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("all")), 5));
+        want("alone it does everything", until(() -> shell.stage.role(shell.stage.first).equals("only"), 2));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+
+        // the PC goes
+        world.ask("bend", "how", Text.object("dead", true));
+        long begun = System.nanoTime();
+        JSONObject r = top.list("go:/");
+        want("the PC is gone: said within " + (System.nanoTime() - begun) / 1000000 + " ms", r.optInt("status") == 0 && r.optString("why").equals("silent") && (System.nanoTime() - begun) < 5e9);
+        want("the state says so", until(() -> !shell.state().optBoolean("online"), 5) && shell.state().optString("why").equals("silent"));
+        r = top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:");
+        want("a copy says so, too", r.optInt("status") + r.optString("why"), "0silent");
+        world.ask("bend", "how", Text.object("dead", false));
+        want("it comes back by itself", until(() -> shell.state().optBoolean("online"), 12));
+        want("no way to wake it here, but words", !top.ask("wake").optString("words").isEmpty());
+
+        // a device is off
+        world.ask("off", "who", "go");
+        begun = System.nanoTime();
+        r = top.list("go:/");
+        want("the Go is off: " + r + " after " + (System.nanoTime() - begun) / 1000000 + " ms", r.optInt("status") == 503 && System.nanoTime() - begun < 11e9);
+        world.ask("on", "who", "go");
+    }
+
+    static void end() throws Exception {
+        until(() -> shell.state().optBoolean("online"), 12);
+        world.ask("do", "who", "box", "args", new JSONArray().put("unpair").put("app"));
+        want("thrown off by the PC", until(() -> !shell.state().optBoolean("linked"), 10) && shell.state().optString("why").equals("unlinked"));
+        want("the old key opens nothing", top.list("go:/").optString("why"), "unlinked");
+        String code = (String) world.ask("pair");
+        want("linked anew", top.ask("link", "code", code, "at", "127.0.0.1:" + world.port).optBoolean("ok") && until(() -> shell.state().optBoolean("online"), 5));
+        JSONObject r = top.ask("unlink");
+        want("unlinked here: " + r.optString("words"), r.optBoolean("ok") && !shell.state().optBoolean("linked") && fake.key == null);
+        Thread.sleep(500);
+        want("the PC knows", !world.ask("do", "who", "box", "args", new JSONArray().put("status")).toString().contains("app is linked"));
+        shell.key("x", "key", true);
+        want("a button goes to the page with the work", until(() -> top.all("button").size() > 0, 2) && low.all("button").isEmpty());
+    }
+}

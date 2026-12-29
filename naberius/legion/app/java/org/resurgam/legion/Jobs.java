@@ -13,19 +13,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * The list of copies as the pages see it. The PC tells four times a second how far one is; the pages get even steps, ten a second,
- * a quarter of a second late, so they never show more than what has really arrived.
+ * The list of copies as the pages see it. How far one is comes in jumps: four times a second at most from the PC, a few megabytes at once when
+ * the app fetches it. The pages get even steps, twelve a second, a little late, so they never show more than what has really arrived.
  */
 final class Jobs {
     interface Hears {
         void job(JSONObject job, double when);
     }
 
-    static final int STEP = 100;
+    static final int STEP = 80;
 
     private static final class One {
         JSONObject job;                                 // as it was told last
-        double from, to, begin, over, heard, shown = -1;
+        double from, to, begin, over, heard, speed, shown = -1;      // speed: bytes in a millisecond, over the last seconds
         boolean moving, ours;
     }
 
@@ -78,14 +78,18 @@ final class Jobs {
         if (first || done < one.to || !(state.equals("going") || state.equals("done")) || over(before)) {
             one.moving = false;
             one.from = one.to = done;
+            one.speed = 0;
             one.heard = now;
             say(one, done, now);
         } else if (done > one.to || one.moving) {
             if (done > one.to) {
+                double since = Math.max(1, now - one.heard), speed = (done - one.to) / since, some = 1 - Math.exp(-since / 1500);
+                one.speed = one.speed == 0 ? speed : one.speed + (speed - one.speed) * some;
                 one.from = at(one, now);
                 one.to = done;
                 one.begin = now;
-                one.over = state.equals("done") ? 200 : Math.max(STEP, Math.min(1000, now - one.heard));
+                // as fast as it has been coming, so the way there is only just over when the next jump is due
+                one.over = state.equals("done") ? 200 : Math.max(STEP, Math.min(2000, (done - one.from) / one.speed * 1.15));
                 one.heard = now;
                 one.moving = true;
             }                                           // "done" is said when the last step is

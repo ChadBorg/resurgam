@@ -1,0 +1,223 @@
+package org.resurgam.legion;
+
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import javax.imageio.ImageIO;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** A device without Android: a folder instead of its store of files, a list of what it was asked for. Outlives the shell, as a device does. */
+final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
+    final File top, ui, own;
+    final Map<String, String> kept = new ConcurrentHashMap<>();
+    final List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile byte[] key;
+    volatile long free = 50L << 30;
+    volatile JSONArray picks = new JSONArray();
+    Runnable leaves = () -> { }, arranges = () -> { };
+
+    Fake(File top, File app, File page) {
+        this.top = top;
+        own = app;
+        ui = page;
+        new File(top, "Download/Legion").mkdirs();
+    }
+
+    private volatile boolean dead;
+
+    /** The app is killed: from now on this one does nothing any more, and the next one finds everything as it stood. */
+    Fake killed() {
+        Fake next = new Fake(top, own, ui);
+        next.kept.putAll(kept);
+        next.key = key;
+        dead = true;
+        return next;
+    }
+
+    @Override public InputStream open(String path) throws IOException {
+        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new FileInputStream(at(path));
+        return path.equals("shell.js") ? new FileInputStream(new File(own, path)) : new FileInputStream(new File(ui, path.substring(3)));
+    }
+
+    @Override public JSONObject facts() {
+        return Text.object("app", "test", "webview", "", "android", 13, "speak", true, "notify", true, "tilt", false);
+    }
+
+    @Override public String kept(String name) {
+        return kept.getOrDefault(name, "");
+    }
+
+    @Override public void keep(String name, String value) {
+        if (!dead) kept.put(name, value);
+    }
+
+    @Override public Key lock(byte[] key) {
+        this.key = key.clone();
+        return key();
+    }
+
+    @Override public Key key() {
+        final byte[] k = key;
+        return k == null ? null : text -> {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(k, "HmacSHA256"));
+            return mac.doFinal(text);
+        };
+    }
+
+    @Override public void forget() {
+        key = null;
+        kept.clear();
+        asked.add("forget");
+    }
+
+    @Override public int battery() {
+        return 63;
+    }
+
+    @Override public void vibrate(int ms) {
+        asked.add("vibrate " + ms);
+    }
+
+    @Override public void log(String words) {
+        asked.add("log " + words);
+        System.err.println("    log: " + words);
+    }
+
+    @Override public void speak(Later then) {
+        then.got(Text.object("ok", true, "text", "what the test says", "words", ""));
+    }
+
+    @Override public void pick(Later then) {
+        then.got(Text.object("files", picks, "words", ""));
+    }
+
+    @Override public void leave() {
+        asked.add("leave");
+        leaves.run();
+    }
+
+    @Override public void tilt(boolean on) {
+        asked.add("tilt " + on);
+    }
+
+    @Override public void focus(boolean first) {
+        asked.add("focus " + first);
+    }
+
+    @Override public void arrange() {
+        asked.add("arrange");
+        arranges.run();
+    }
+
+    @Override public void carry(int running, String words, int percent) {
+        asked.add("carry " + running + " " + words + " " + percent);
+    }
+
+    // ---- files: "in/number" are the ones still coming, their name lies beside them
+
+    File at(String ref) {
+        if (ref.startsWith("done/")) return new File(top, "Download/Legion/" + ref.substring(5));
+        String real = kept.get("where " + ref);
+        return real == null ? new File(top, ref) : new File(top, real);
+    }
+
+    @Override public long free(boolean hidden) {
+        return free;
+    }
+
+    @Override public String begin(String name, boolean hidden) throws IOException {
+        String ref = (hidden ? "open/" : "in/") + Text.number(16) + "/" + name;
+        File f = at(ref);
+        f.getParentFile().mkdirs();
+        if (!f.createNewFile()) throw new IOException("there");
+        return ref;
+    }
+
+    @Override public long have(String ref) {
+        return at(ref).isFile() ? at(ref).length() : -1;
+    }
+
+    @Override public OutputStream append(String ref) throws IOException {
+        if (dead || !at(ref).isFile()) throw new IOException("gone");
+        return new FileOutputStream(at(ref), true);
+    }
+
+    @Override public String finish(String ref, String name) throws IOException {
+        if (dead) throw new IOException("dead");
+        if (ref.startsWith("open/")) return at(ref).getName();
+        for (int n = 1; ; n++) {
+            File to = new File(top, "Download/Legion/" + Text.again(name, n));
+            if (to.exists()) continue;
+            Files.move(at(ref).toPath(), to.toPath());
+            kept.put("where " + ref, "Download/Legion/" + to.getName());
+            return to.getName();
+        }
+    }
+
+    @Override public void drop(String ref) {
+        if (!dead) at(ref).delete();
+    }
+
+    @Override public void sweep(Set<String> keep) {
+        asked.add("sweep " + keep.size());
+        File[] all = new File(top, "in").listFiles();
+        if (all != null) for (File folder : all) for (File f : folder.listFiles()) if (!keep.contains("in/" + folder.getName() + "/" + f.getName())) f.delete();
+    }
+
+    List<String> halves() {
+        List<String> out = new ArrayList<>();
+        for (String s : new String[] {"in", "open"}) {
+            File[] all = new File(top, s).listFiles();
+            if (all != null) for (File folder : all) for (File f : folder.listFiles()) out.add(s + "/" + f.getName());
+        }
+        return out;
+    }
+
+    @Override public String show(String ref, String name, boolean share) {
+        asked.add((share ? "share " : "show ") + name + " " + have(ref));
+        return "";
+    }
+
+    // ---- pictures, with Java's own means
+
+    @Override public Made fit(byte[] picture, int most, String type) {
+        try {
+            BufferedImage b = ImageIO.read(new ByteArrayInputStream(picture));
+            if (b == null) return null;
+            if (b.getWidth() <= most && b.getHeight() <= most) return new Made(picture, type);
+            double by = (double) most / Math.max(b.getWidth(), b.getHeight());
+            BufferedImage s = new BufferedImage(Math.max(1, (int) (b.getWidth() * by)), Math.max(1, (int) (b.getHeight() * by)), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = s.createGraphics();
+            g.drawImage(b, 0, 0, s.getWidth(), s.getHeight(), null);
+            g.dispose();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(s, "jpg", out);
+            return new Made(out.toByteArray(), "image/jpeg");
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    @Override public Made inner(byte[] beginning, int most) {
+        return null;
+    }
+}
