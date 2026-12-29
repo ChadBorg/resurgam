@@ -2,6 +2,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. A sleeve is always worked out for the arm on the right of the picture.
 import {MAT as M, Sheet, grain} from "./paint.js"
 const flip = p => p.map(([x, y]) => [-x, y])
+const lerp = (a, b, k) => a + (b - a) * k
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
 const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let i = 0; i < n; i++) { const t = i / n, u = (i + .55) / n, d = deep * (.6 + .7 * grain(i, seed)); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * u + lean, a[1] + (b[1] - a[1]) * u + d]) } out.push(b); return out }
 // A fold: a dark wedge that runs out into a point, and the lit edge of the cloth above it
@@ -56,8 +57,10 @@ export function trunk({breath: b = 0} = {}) {
   return s
 }
 // What lies over the shoulders: the lapels with their gold edge, the necks, and the mane they come out of
-export function yoke({breath: b = 0, bare = false} = {}) {          // bare: without the lapels; on his feet they belong to the coat
-  const s = new Sheet(80, 74, 40, 112)
+// hunch: he bends forward, and behind his heads the back of his neck comes into sight, 0 to 1
+export function yoke({breath: b = 0, bare = false, hunch = 0} = {}) {          // bare: without the lapels; on his feet they belong to the coat
+  const s = new Sheet(80, 90, 40, 128)
+  if (hunch) s.group(() => { const u = y => -88 - b - y * hunch; s.poly([[-31, u(0)], [-30, u(12)], [-25, u(21)], [-20, u(26)], [-17, u(26)], [-13, u(31)], [-9, u(31)], [-5, u(34)], [0, u(33)], [4, u(35)], [9, u(32)], [14, u(31)], [18, u(26)], [24, u(22)], [30, u(11)], [31, u(0)]], M.pelt, {flat: true, lift: 0}); for (const [x, y] of [[-18, 21], [-9, 26], [0, 28], [9, 26], [18, 21]]) s.line([[x, u(y)], [x + x * .1, u(y - 8)]], 1.6, M.pelt, {lift: 1.8}) }, M.rim, -1.6)
   if (!bare) for (const d of [-1, 1]) {
     const g = d < 0 ? flip : p => p, B = p => g(p.map(([x, y]) => [x, y - b])), notch = d < 0 ? -66 : -67.5
     s.line(B([[29.4, -83], [27, notch + 1], [22, notch + 3], [23, notch + 6], [11.6, -43]]), 1.4, M.coat, {lift: -3})
@@ -90,7 +93,7 @@ export function stands({half = 0} = {}) {
 // and that's where things lie. He doesn't sit straight: one foot is turned out, the other drawn back, with only its claws on the floor.
 // sag: how far the cloth gives way under a weight. tap: a claw that is up. hem: the wind blows the coat out at the bottom, both ways away from him
 // in: how far each foot is drawn back under him, before he gets up: [the left one, the right one], 1 is where he'll stand
-export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0]} = {}) {
+export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0], taut = 0} = {}) {
   const s = new Sheet(120, 76, 60, 60)
   const leg = (x0, x1, y0, y1) => s.group(() => s.line([[x0, y0], [x1, y1 - 5], [x1, y1]], [4.4, 3.6, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}))
   const foot = (x, y, toes) => s.group(() => {
@@ -100,6 +103,13 @@ export function lap({sag = 0, tap = -1, hem: blow = 0, in: drawn = [0, 0]} = {})
   const [p, r] = drawn, off = k => -3 * Math.sin(Math.PI * k), l = -18 + 4 * p, m = 27.6 - 6.6 * r
   leg(-22 + 2 * p, l, -22, -6 + off(p)); foot(l, 1 + off(p), [[-11, .6, -7], [-5, 3.6, -3.4], [2.6, 4, 1.6], [9, 1, 5.6]])
   leg(27 - 3 * r, m, -22, -1 - 2 * r + off(r)); foot(m, 5 - 2 * r + off(r), [[-10, 2.6, -6], [-2, 5, -1.6], [6, 4.6, 4], [12, .6, 7]])
+  // nothing lies in it any more: from knee to knee it's nearly a straight line, and the cloth falls down from there in folds
+  if (taut) s.group(() => { const e = lerp(-27, -34, taut), low = lerp(-23, -13, taut)
+    s.poly([[-12, e - 1], [18, e - 1], [21, low], ...ragged([21, low], [-16, low], 6, 3, 0, 5), [-16, low]], M.lining, {flat: true, lift: -1.4})
+    for (const [x, w] of [[-7.4, 1.8], [2, 2.2], [11.4, 1.8]]) { s.poly([[x - .5, e], [x + .5, e], [x + w * 1.3, low + 1], [x - w * .4, low + 1]], M.lining, {flat: true, lift: .8}); s.poly([[x - .6, e], [x - .2, e], [x - w * .3, low + 1], [x - w * 1.6, low + 1]], M.lining, {flat: true, lift: -2.6}) }
+    s.poly([[-14, -50], [20, -50], [19.4, -39], [18, e], [12, e + 1], [3, e + 1.6], [-6, e + 1], [-12, e], [-13.4, -39]], M.lining, {flat: true, lift: 0}); s.poly([[-13, -50], [19, -50], [15, -43], [3, -41], [-8, -43]], M.lining, {flat: true, lift: -2})
+    s.line([[-12, e + .4], [-6, e + 1.4], [3, e + 2], [12, e + 1.4], [18, e + .4]], 1, M.gold, {lift: -.8})
+  }, M.dark, 0); else
   // the hollow: it falls from both thighs to the middle, comes forward and hangs over the edge of the seat in one wide bow
   s.group(() => {
     s.poly([[-14, -50], [20, -50], [19, -38], [16, -31], [11, -26 + sag], [6, -23.6 + sag], [-1, -23.6 + sag], [-6, -26 + sag], [-11, -31], [-13, -38]], M.lining, {flat: true, lift: 0})

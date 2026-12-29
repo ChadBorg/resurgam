@@ -128,7 +128,7 @@ final class Shell implements Carrier.Home {
 
     private double volume() {
         String v = phone.kept("volume");
-        return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.5;
+        return v.matches("[01](\\.\\d{1,3})?") ? Math.min(1, Double.parseDouble(v)) : 0.7;
     }
 
     private synchronized void tellState() {

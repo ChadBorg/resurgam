@@ -28,16 +28,18 @@ const fall = (s, way, wide, side) => { const n = way.length - 1, w = i => .5 + w
 // drop: how far the shoulder on the right is pulled down by what hangs from that hand
 // bend: how far he's still down, 0 is upright, 1 half way out of the chair. It's the same drawing: his back comes forward and gets shorter, the hips go down, the thighs come towards us and the knees apart; his feet don't move
 const between = (list, v) => { if (v <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (v <= list[i][0]) return lerp(list[i - 1][1], list[i][1], (v - list[i - 1][0]) / (list[i][0] - list[i - 1][0])); return list[list.length - 1][1] }
-const bent = (s, k, sway) => {
+const bent = (s, k, sway, tails) => {
   const down = y => (y < -112 ? y + 12 * k : between([[-112, -112 + 12 * k], [-74, -74 + 9 * k], [-34, -34 - 2 * k], [-20, -20], [20, 20]], y)), wide = hem => y => between([[-112, 1], [-74, 1 + .04 * k], [-42, 1 + .26 * k], [-24, 1 + (hem ? .22 : .16) * k], [-8, 1 + (hem ? .14 : 0) * k]], y)
-  let out = wide(false); const at = p => p.map(([x, y]) => [x * out(y) + sway * between([[-112, 1], [-74, .7], [-34, 0]], y), down(y)]), {poly, line, dot} = Sheet.prototype
-  s.poly = (p, ...a) => poly.call(s, at(p), ...a); s.line = (p, ...a) => line.call(s, at(p), ...a); s.dot = (x, y, ...a) => dot.call(s, ...at([[x, y]])[0], ...a); return hem => { out = wide(hem) }
+  // tails: the coat hasn't come down yet, it swings after him: shorter, and out to both sides
+  let out = wide(false), hang = 0; const at = p => p.map(([x, y]) => { const f = hang && y > -70 ? hang * Math.min(1, (y + 70) / 30) : 0, Y = f ? y - (y + 70) * .34 * f : y; return [x * out(y) + (f ? Math.sign(x) * f * (hang > 0 ? 7 : 0) * Math.min(1, Math.abs(x) / 12) : 0) + sway * between([[-112, 1], [-74, .7], [-34, 0]], y), down(Y)] }), {poly, line, dot} = Sheet.prototype
+  s.poly = (p, ...a) => poly.call(s, at(p), ...a); s.line = (p, ...a) => line.call(s, at(p), ...a); s.dot = (x, y, ...a) => dot.call(s, ...at([[x, y]])[0], ...a); return (hem, cloth = hem) => { out = wide(hem); hang = cloth ? tails : 0 }
 }
-export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0} = {}) {
-  const s = new Sheet(132, 128, 66, 122), cloth = bend || sway ? bent(s, bend, sway) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0} = {}) {
+  const s = new Sheet(132, 128, 66, 122), cloth = bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
+  cloth(false, true)
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
-  bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
+  cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
   leg(s, [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], 1.5); leg(s, [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]], 2.6)
   cloth(true)
   // chest and belly: the black planes we know, going on down to where the legs part
