@@ -530,6 +530,12 @@ public class Robo {
         }
     }
 
+    private int flags(String id) throws java.io.FileNotFoundException {
+        android.database.Cursor c = drive.queryDocument(id, null);
+        c.moveToFirst();
+        return c.getInt(c.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_FLAGS));
+    }
+
     private static List<String> column(android.database.Cursor c, String name) {
         List<String> all = new ArrayList<>();
         while (c.moveToNext()) all.add(c.getString(c.getColumnIndexOrThrow(name)));
@@ -554,7 +560,11 @@ public class Robo {
         kept = go + "/Documents/notes.txt";
         c = drive.queryDocument(kept, null);
         want("one file", c.moveToFirst() && c.getString(c.getColumnIndexOrThrow("_display_name")).equals("notes.txt") && c.getLong(c.getColumnIndexOrThrow("_size")) == 920 && c.getLong(c.getColumnIndexOrThrow("last_modified")) > 1.6e12);
-        want("inside its folder", drive.isChildDocument(go, kept) && drive.isChildDocument(go + "/Documents", kept));
+        want("inside its folder", drive.isChildDocument(go + "/Documents", kept));
+        want("a whole device is nobody's folder", !drive.isChildDocument(go, kept) && !drive.isChildDocument(go.replace("go:", "box:"), go.replace("go:", "box:") + "/Documents/a.txt") && !drive.isChildDocument(go + "/+D", go + "/+D/x"));
+        int blocks = android.provider.DocumentsContract.Document.FLAG_DIR_BLOCKS_OPEN_DOCUMENT_TREE;
+        want("Android doesn't offer \"Use this folder\" there", flags(go) == blocks && flags(go.replace("go:", "box:")) == blocks);
+        want("but for a folder in it", flags(go + "/Documents"), 0);
         for (String no : new String[] {go + "/Documents/../.ssh/id_ed25519", go.replace("go:", "box:") + "/x", go.substring(1) + "/Documents/notes.txt", go + "/Documentsx/y", go}) want("not inside: " + no.substring(no.indexOf('/')), !drive.isChildDocument(go + "/Documents", no));
         for (String no : new String[] {go + "/Documents/../.ssh/id_ed25519", go + "/.ssh/id_ed25519", "go:/Documents/notes.txt", "0" + kept, go.replace("go:", "thor:") + "/DCIM/1.txt", go.replace("go:", "app:"), "", "/"}) want("opens nothing: " + no.replaceFirst("^\\w{8}", "mark"), closed(no));
         for (String mode : new String[] {"w", "rw", "wt", "rwt", ""}) {

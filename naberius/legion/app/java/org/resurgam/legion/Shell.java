@@ -30,6 +30,7 @@ final class Shell implements Carrier.Home {
     final Stage stage = new Stage();
     final Line line = new Line();
     final Turns turns = new Turns();
+    final Far.All fars = new Far.All();
     final ExecutorService hands = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "legion");
         t.setDaemon(true);
@@ -171,7 +172,7 @@ final class Shell implements Carrier.Home {
     }
 
     Far far(String where) throws Away, No {
-        return new Far(line, turns, hands, where);
+        return new Far(line, turns, hands, fars, where);
     }
 
     boolean busy() {
@@ -523,6 +524,7 @@ final class Shell implements Carrier.Home {
                 phone.hear(sounds);
                 if (w.has("drives")) {
                     phone.keep("drives", w.optBoolean("drives") ? "" : "off");
+                    if (!drives()) fars.close();
                     phone.drives();
                 }
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
@@ -832,6 +834,7 @@ final class Shell implements Carrier.Home {
             online = false;
             why = mac = lan = "";
         }
+        fars.close();
         carrier.end();
         jobs.clear();
         files.clear();

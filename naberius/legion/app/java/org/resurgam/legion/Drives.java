@@ -40,6 +40,7 @@ public final class Drives extends DocumentsProvider {
     private static final String[] ROOT = {Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY, Root.COLUMN_ICON, Root.COLUMN_FLAGS};
     private static final String[] ITEM = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS};
     private static final int MANY = 20000, FILES = 64;
+    private static final int BLOCKS_TREE = 1 << 15;     // Document.FLAG_DIR_BLOCKS_OPEN_DOCUMENT_TREE, from Android 11 on: "Use this folder" isn't offered there
     private static final AtomicInteger open = new AtomicInteger();
 
     static void changed(App app) {
@@ -79,7 +80,7 @@ public final class Drives extends DocumentsProvider {
         String name = Text.line(o.optString("show").isEmpty() ? o.optString("name") : o.optString("show")), kind = o.optString("kind");
         boolean folder = kind.equals("folder") || kind.equals("disk");
         MatrixCursor.RowBuilder r = c.newRow().add(Document.COLUMN_DOCUMENT_ID, droid().kept("mark") + "/" + where).add(Document.COLUMN_DISPLAY_NAME, name)
-                .add(Document.COLUMN_MIME_TYPE, folder ? Document.MIME_TYPE_DIR : Give.type(name)).add(Document.COLUMN_FLAGS, kind.equals("picture") && !o.optBoolean("cloud") ? Document.FLAG_SUPPORTS_THUMBNAIL : 0);
+                .add(Document.COLUMN_MIME_TYPE, folder ? Document.MIME_TYPE_DIR : Give.type(name)).add(Document.COLUMN_FLAGS, Far.whole(where) ? BLOCKS_TREE : kind.equals("picture") && !o.optBoolean("cloud") ? Document.FLAG_SUPPORTS_THUMBNAIL : 0);
         if (!folder) r.add(Document.COLUMN_SIZE, o.optLong("size"));
         if (o.optLong("time") > 0) r.add(Document.COLUMN_LAST_MODIFIED, o.optLong("time") * 1000);
     }
@@ -126,10 +127,11 @@ public final class Drives extends DocumentsProvider {
         return c;
     }
 
-    /** Android asks this before an app that got one folder may read something by its name. */
+    /** Android asks this before an app that got one folder may read something by its name. A whole device or disk is never given that way. */
     @Override public boolean isChildDocument(String parent, String id) {
         try {
-            return Far.inside(place(parent), place(id));
+            String folder = place(parent);
+            return !Far.whole(folder) && Far.inside(folder, place(id));     // also where Android is too old for the flag
         } catch (FileNotFoundException e) {
             return false;
         }

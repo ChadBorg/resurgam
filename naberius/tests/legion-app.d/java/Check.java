@@ -392,6 +392,8 @@ public final class Check {
         want("inside a folder", Far.inside("box:", "box:/x") && Far.inside("box:/a", "box:/a/b/c"));
         want("not inside", !Far.inside("box:/a", "box:/ab") && !Far.inside("box:/a", "box:/a") && !Far.inside("box:/a", "go:/a/b") && !Far.inside("box:/a", "box:/a/") && !Far.inside("box:/a/b", "box:/a"));
 
+        want("whole devices and disks", Far.whole("box:") && Far.whole("go:") && Far.whole("box:/+D") && Far.whole("go:/+SD CARD"));
+        want("and mere folders", !Far.whole("box:/Games") && !Far.whole("box:/+D/Games") && !Far.whole("go:/a+b"));
         byte[] film = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Videos/film.mp4").toPath());
         Far f = shell.far("go:/Videos/film.mp4");
         want("its size", f.size, film.length);
@@ -460,7 +462,36 @@ public final class Check {
             want("can't be opened: " + no, why, "no");
         }
         want("every hand came back", until(() -> shell.turns.pieces.availablePermits() == 4 && shell.turns.lists.availablePermits() == 2, 10));
-        want("switched on, and off by the owner", shell.drives());
+        // many at once: one room for all of them
+        List<Far> many = new ArrayList<>();
+        for (int i = 0; i < 60; i++) many.add(shell.far(i % 2 == 0 ? "go:/Videos/film.mp4" : "go:/Downloads/big.bin"));
+        byte[] big = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Downloads/big.bin").toPath());
+        java.util.concurrent.atomic.AtomicInteger right = new java.util.concurrent.atomic.AtomicInteger();
+        List<Thread> readers = new ArrayList<>();
+        int[] most = new int[1];
+        for (int i = 0; i < 60; i++) {
+            final int n = i;
+            Thread t = new Thread(() -> {
+                boolean ok = true;
+                for (int at = 0; at < 4_000_000; at += 400_000) ok &= far(many.get(n), at, 65536, n % 2 == 0 ? film : big).equals("65536 true");
+                if (ok) right.incrementAndGet();
+            });
+            readers.add(t);
+            t.start();
+        }
+        for (Thread t : readers) while (t.isAlive()) {
+            most[0] = Math.max(most[0], shell.fars.count()[1]);
+            t.join(5);
+        }
+        want("sixty files at once, each byte right", right.get(), 60);
+        want("in 48 MB for all of them (" + most[0] / 2 + ")", most[0] <= Far.All.KEEP && most[0] > 10);
+        top.ask("set", "drives", false);
+        want("the owner says no: what is open is shut", far(many.get(0), 0, 10, film) + " " + far(many.get(59), 0, 10, big) + " " + far(f, 0, 10, film), "stopped stopped stopped");
+        want("nothing left of it", Arrays.toString(shell.fars.count()), "[0, 0]");
+        want("and so it stays", !shell.drives());
+        top.ask("set", "drives", true);
+        want("yes again", shell.drives() && far(shell.far("go:/Videos/film.mp4"), 5, 10, film).equals("10 true"));
+        want("every hand came back again", until(() -> shell.turns.pieces.availablePermits() == 4, 10));
     }
 
     static void copies() throws Exception {
