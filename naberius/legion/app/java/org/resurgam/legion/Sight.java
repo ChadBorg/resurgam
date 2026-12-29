@@ -49,6 +49,7 @@ final class Sight {
     private static final int STILL = 10000, AGAIN = 10000, QUICK = 5000;
     /** So long a PC may take to wake up, and what's on it may take after that. */
     static int WAKE = 100000, STIR = 30000;
+    private static final int GOODBYE = 3000;
     private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
     private static final String LESS = ", so the picture begins with \"fastest\". You can choose another one below.";
     private static final SecureRandom CHANCE = new SecureRandom();
@@ -217,6 +218,7 @@ final class Sight {
         private boolean gone;                           // the owner has left it: no page hears of it any more
         private boolean poor, sound, broke, fingers, fresh, needs, came, renew;
         private Apollo ours;                            // we have begun the desktop there, so we end it
+        private final Halt bye = new Halt();
         private long began, awake;                      // when the picture came; when the PC was awake after it was called
         private boolean called;
         private volatile int anew;                              // how often the PC was asked once more since the line broke
@@ -396,7 +398,7 @@ final class Sight {
             }
             if (!quiet.isEmpty()) home.log(quiet);
             lens.close();
-            if (ours != null) quit(ours);
+            if (ours != null) quit();
         }
 
         /** Calls the PC and waits until it answers. False: it doesn't, and everything is said. sure: it was asked just now. */
@@ -561,6 +563,7 @@ final class Sight {
             Apollo.Own own = home.own();
             Apollo a = new Apollo(line.host(), r.optInt("port", 47989), own, known.length == 0 ? null : known, round);
             Apollo.Info i;
+            settle();                                   // before Apollo says what runs there: that must not be old when we begin
             try {
                 i = a.info();
             } catch (Away e) {
@@ -580,7 +583,6 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
-            settle();
             if (least()) fps = Math.min(60, fps);
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
@@ -600,7 +602,7 @@ final class Sight {
             } catch (No n) {
                 throw n.status == 403 || n.words.toLowerCase(java.util.Locale.ROOT).contains("permission") ? new No(403, "rights", "Apollo knows this Thor, but doesn't let it do anything yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.") : n;
             }
-            if (!i.busy) ours = a.again(new Halt());
+            if (!i.busy) ours = a.again(bye);
             tally.asked(w, h, fps, kbps(w, h, fps));
             number = -1;
             int wrong = Engine.begin(this, line.host(), i.version, i.gfe.isEmpty() ? null : i.gfe, url.isEmpty() ? null : url, i.codecs, w, h, fps, kbps(w, h, fps), 1184, formats, 1, (formats & Engine.HEVC) != 0, key, iv);
@@ -629,14 +631,23 @@ final class Sight {
             }
         }
 
-        private void quit(Apollo a) {
-            hands.execute(() -> {
+        /**
+         * We have begun it: nobody else finds it in their way. The next look waits until that is answered (see), or it would want to go on with what is just being
+         * taken away, or be ended by a goodbye that comes late. Not for ever: a PC that is gone doesn't answer.
+         */
+        private void quit() {
+            java.util.concurrent.Future<?> said = hands.submit(() -> {
                 try {
-                    a.quit();                           // we have begun it: nobody else finds it in their way
+                    ours.quit();
                 } catch (Away | No e) {
                     // then it waits there for the next look
                 }
             });
+            try {
+                said.get(GOODBYE, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                bye.stop();
+            }
         }
 
         private int kbps(int w, int h, int fps) {

@@ -139,6 +139,19 @@ public final class Sun {
             Check.top.tell("unsee");
             is("none", 3);
         }
+        Apollo.late = 250;                              // a goodbye over a phone's line, and the owner opens it again at once
+        int before = Check.sums().size();
+        for (int i = 0; i < 5; i++) {
+            Check.top.ask("see", "head", "box");
+            Check.want("closed and opened again at once: it comes", is("on", 10));
+            Check.want("and stays", !Check.until(() -> !now().optString("state").equals("on"), 1.2));
+            Check.top.tell("unsee");
+        }
+        is("none", 3);
+        Check.until(() -> Check.sums().size() == before + 5, 5);
+        Check.want("five looks, none is ended by the goodbye of the one before", Check.sums().size() == before + 5 && Check.sums().subList(before, before + 5).stream().allMatch(x -> x.endsWith("Ended: left.") && x.contains(" Got: ")));
+        Apollo.late = 0;
+        Check.want("and the PC is free once more", Check.until(() -> !busy(), 8));
         int far = Road.LONG;
         Road.LONG = -1;                                 // as if the PC were at the other end of the world
         int less = 0;
@@ -171,13 +184,13 @@ public final class Sun {
     /** Somebody else on the PC's port. */
     private static void strangers() throws Exception {
         new ProcessBuilder("bash", "-c", "export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run; cd $HOME/.config/sunshine && rm -rf credentials sunshine_state.json && sunshine --creds legion legion; sunshine").redirectErrorStream(true).redirectOutput(new java.io.File("/tmp/other.log")).start();
-        Check.until(() -> {
+        Check.want("another one is there", Check.until(() -> {
             try {
                 return run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("appversion");
             } catch (Exception e) {
                 return false;
             }
-        }, 20);
+        }, 60));
         Check.top.ask("see", "head", "box");
         Check.want("another Apollo than before: it isn't believed, the digits are asked for", is("digits", 12));
         Check.top.tell("unsee");
