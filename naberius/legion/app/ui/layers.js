@@ -1,7 +1,7 @@
 // What lies over the page: a choice, a line to write, the letters for linking, a picture seen large.
 import {el, fill} from "./dom.js"
-import {sign, tint, seal, ink, line, flame, burn, drop, BONE} from "./small.js"
-import {Wall} from "./wall.js"
+import {sign, shine, relief, seal, ink, line, candle, burn, drop, DOWN, UP} from "./small.js"
+import {Wall, ROW, unit} from "./wall.js"
 import {ends, size, long, KIND} from "./kinds.js"
 export const nameOf = f => f.show ?? f.name
 export const label = name => { const [a, b] = ends(name); return el("div", {class: "name"}, el("span", {}, el("bdi", {}, a)), el("span", {}, el("bdi", {}, b))) }
@@ -9,22 +9,30 @@ export class Layers {
   constructor(host) { this.host = host; this.stack = [] }
   get top() { return this.stack[this.stack.length - 1] }
   open(e, press, closed) { const l = {e, press, closed}; this.stack.push(l); this.host.append(e); return () => { const i = this.stack.indexOf(l); if (i < 0) return; this.stack.splice(i, 1); e.remove(); l.closed?.() } }
-  // choose(words, [{name, less, sign, head}]) gives the chosen one, or null. A piece of the same wall, and the flame stands where one is
+  // choose(words, [{name, less, sign, head}]) gives the chosen one, or null. A piece of the same wall, and the candle stands where one is
   choose(title, picks, {text = "", at = 0} = {}) {
     return new Promise(done => {
-      let i = at; const c = el("canvas", {class: "stone"}), wall = new Wall(c), fires = picks.map(() => flame()), rows = picks.map((p, k) => { const icon = p.head ? ink(seal(p.head), true, line(p.head)) : p.sign ? tint(sign(p.sign), p.colour || "#d9ae4f") : null; return el("button", {class: "pick", onclick: () => end(p)}, fires[k], icon && el("span", {class: "icon"}, icon), el("span", {}, el("bdi", {}, p.name), p.less && el("small", {}, p.less))) }), box = el("div", {class: "picks"}, rows)
-      const show = () => { rows.forEach((r, k) => { r.classList.toggle("on", k === i); if (k === i) { burn(fires[k], k, picks[k].head); if (r.offsetTop < box.scrollTop) box.scrollTop = r.offsetTop; else if (r.offsetTop + r.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = r.offsetTop + r.offsetHeight - box.clientHeight } }); lit() }, lit = () => { const a = card.getBoundingClientRect(), b = box.getBoundingClientRect(), r = rows[i].getBoundingClientRect(); wall.head = picks[i].head || ""; wall.light(b.left - a.left + 12, r.top - a.top + r.height * .5, {top: b.top - a.top, scroll: box.scrollTop, long: .7}) }, end = v => { shut(); done(v) }
-      const card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, el("bdi", {}, title)), text && el("p", {}, text), box); box.addEventListener("scroll", lit, {passive: true})
-      const shut = this.open(el("div", {class: "layer", onclick: e => e.target === e.currentTarget && end(null)}, card), b => { if (b === "up" || b === "down") { i = (i + (b === "up" ? -1 : 1) + picks.length) % picks.length; show() } else if (b === "a") end(picks[i]); else if (b === "b") end(null) }); show()
+      let i = at, y = null, n = 0, goal = 0, going = false; const u = unit(), c = el("canvas", {class: "stone"}), wall = new Wall(c), fire = candle(), signs = picks.map(p => p.head ? seal(p.head) : p.sign ? sign(p.sign, p.of || "") : null), rows = picks.map((p, k) => el("button", {class: "pick", onclick: () => { i = k; end(p) }}, signs[k] && el("span", {class: "icon"}, signs[k]), el("span", {}, el("bdi", {}, p.name), p.less && el("small", {}, p.less)))), box = el("div", {class: "picks"}, fire, rows)
+      const burning = shape => burn(fire, shape ?? [0, 1, 0, 2, 3, 1, 2, 0, 3][n % 9], picks[i].head || picks[i].of || ""), put = () => { fire.style.transform = `translateY(${Math.round(y) * u}px)`; const a = this.place; wall.lay(a.top - Math.round(box.scrollTop / u)); wall.light(a.left + 4, a.top - Math.round(box.scrollTop / u) + Math.round(y) + 10, {head: picks[i].head || picks[i].of || ""}) }
+      const go = () => { const d = goal - y; if (Math.abs(d) < .7) { y = goal; going = false; burning() } else { y += d * .4; burning(d > 0 ? DOWN : UP); requestAnimationFrame(go) } put() }
+      const show = () => { rows.forEach((r, k) => { const on = k === i; r.classList.toggle("on", on); const s = signs[k]; if (s) picks[k].head ? ink(s, on ? "lit" : "") : shine(s, on ? 2 : 0) }); goal = i * ROW - 3; const t = i * ROW * u, H = box.clientHeight; if (t < box.scrollTop) box.scrollTop = t; else if (t + ROW * u > box.scrollTop + H + 1) box.scrollTop = t + ROW * u - H; if (y == null) { y = goal; burning(); put() } else if (!going) { going = true; requestAnimationFrame(go) } }
+      const end = v => { shut(); done(v) }, card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, el("bdi", {}, title)), text && el("p", {}, text), box); box.addEventListener("scroll", () => y != null && put(), {passive: true})
+      const shut = this.open(el("div", {class: "layer", onclick: e => e.target === e.currentTarget && end(null)}, card), b => { if (b === "up" || b === "down") { i = (i + (b === "up" ? -1 : 1) + picks.length) % picks.length; show() } else if (b === "a") end(picks[i]); else if (b === "b") end(null) }, () => clearInterval(beat))
+      this.settle(card, box, picks.length); show(); let beat = setInterval(() => { if (++n > 190) return clearInterval(beat); if (!going) { burning(); if (n % 3 === 0) wall.flick([0, .16, -.14, .08, -.2][n / 3 % 5]) } }, 130)
     })
+  }
+  // The card stands on the points of the page, and its rows on the courses of its wall
+  settle(card, box, n) {
+    const u = unit(), H = this.host.clientHeight, head = box.offsetTop, most = Math.max(2, Math.floor((H * .97 - head - 7 * u) / (ROW * u))); box.style.height = Math.min(n, most) * ROW * u + "px"; card.style.height = Math.ceil((head + Math.min(n, most) * ROW * u + 6 * u) / u) * u + "px"; card.style.position = "absolute"; card.style.left = Math.round((this.host.clientWidth - card.offsetWidth) / 2 / u) * u + "px"; card.style.top = Math.round((H - card.offsetHeight) / 2 / u) * u + "px"
+    const a = card.getBoundingClientRect(), b = box.getBoundingClientRect(); this.place = {left: Math.round((b.left - a.left) / u) - 1, top: Math.round((b.top - a.top) / u) - 1}
   }
   // ask(words, {start, speak}) gives what was written, or null
   ask(title, {text = "", start = "", hint = "", ok = "Done", long: big = false, speak = false} = {}) {
     return new Promise(done => {
-      const box = el(big ? "textarea" : "input", {placeholder: hint, maxlength: 2000, spellcheck: "false", autocomplete: "off", onkeydown: e => { if (e.key === "Enter" && !big) end(box.value) }}); box.value = start; let i = 0
-      const say = async () => { const r = await Shell.speak(); if (r.ok) { box.value = (box.value ? box.value + " " : "") + r.text; i = btns.length - 1; show() } else if (r.words) box.placeholder = r.words }, btns = [speak && el("button", {class: "btn", onclick: say}, "Speak"), el("button", {class: "btn", onclick: () => end(null)}, "Cancel"), el("button", {class: "btn hot", onclick: () => end(box.value)}, ok)].filter(Boolean)
-      const show = () => btns.forEach((b, k) => b.classList.toggle("on", k === i)), end = v => { shut(); done(v == null || !v.trim() ? null : v.trim()) }; if (!speak) i = btns.length - 1
-      const shut = this.open(el("div", {class: "layer"}, el("div", {class: "card", role: "dialog"}, el("h2", {}, title), text && el("p", {}, text), box, el("div", {class: "line"}, btns))), b => { if (b === "left" || b === "right") { i = (i + (b === "left" ? -1 : 1) + btns.length) % btns.length; show() } else if (b === "a") btns[i].click(); else if (b === "b") end(null); else if (b === "up") box.focus(); else if (b === "x" && speak) say() }); show(); if (!speak) box.focus()
+      const box = el(big ? "textarea" : "input", {placeholder: hint, maxlength: 2000, spellcheck: "false", autocomplete: "off", onkeydown: e => { if (e.key === "Enter" && !big) end(box.value) }}); box.value = start; let i = 0; const fire = burn(candle(), 0, ""), c = el("canvas", {class: "stone"}), wall = new Wall(c)
+      const say = async () => { const r = await Shell.speak(); if (r.ok) { box.value = (box.value ? box.value + " " : "") + r.text; i = btns.length - 1; show() } else if (r.words) box.placeholder = r.words }, btns = [speak && el("button", {class: "pick", onclick: say}, "Speak"), el("button", {class: "pick", onclick: () => end(null)}, "Cancel"), el("button", {class: "pick", onclick: () => end(box.value)}, ok)].filter(Boolean)
+      const show = () => { btns.forEach((b, k) => { b.classList.toggle("on", k === i); if (k === i) b.prepend(fire) }); const p = this.place, u = unit(); wall.lay(p.top); wall.light(p.left + Math.round(btns[i].offsetLeft / u) + 4, p.top + 7) }, end = v => { shut(); done(v == null || !v.trim() ? null : v.trim()) }; if (!speak) i = btns.length - 1
+      const row = el("div", {class: "line"}, btns), card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, title), text && el("p", {}, text), box, row), shut = this.open(el("div", {class: "layer"}, card), b => { if (b === "left" || b === "right") { i = (i + (b === "left" ? -1 : 1) + btns.length) % btns.length; show() } else if (b === "a") btns[i].click(); else if (b === "b") end(null); else if (b === "up") box.focus(); else if (b === "x" && speak) say() }); this.settle(card, row, 1); show(); if (!speak) box.focus()
     })
   }
   // The 12 letters the PC shows. must: it can't be closed, because there is nothing behind it yet
@@ -40,8 +48,8 @@ export class Layers {
   view(first, {next, send, mark, marked}) {
     const l = el("div", {class: "layer viewer"}); let f = first, media = null, timer = 0
     const bar = el("div", {class: "bar"}), draw = () => {
-      media?.pause?.(); media = null; clearInterval(timer); const at = f.at, big = el("div", {class: "big"}, tint(sign(f.kind), line(at.split(":")[0]))); fill(bar, label(nameOf(f)), el("span", {}, [size(f.size), f.time && long(f.time)].filter(Boolean).join("   ")), marked(f) && drop(line(at.split(":")[0])))
-      const wrong = () => fill(l, big, el("div", {class: "nothing"}, "It can't be shown here. “Open” gives it to an app on this device, or to nothing if there is none."), bar)
+      media?.pause?.(); media = null; clearInterval(timer); const at = f.at, big = el("div", {class: "big"}, relief(f.kind, at.split(":")[0])); fill(bar, label(nameOf(f)), el("span", {}, [size(f.size), f.time && long(f.time)].filter(Boolean).join("   ")), marked(f) && drop(line(at.split(":")[0])))
+      const wrong = () => fill(l, big, el("p", {class: "cannot"}, "It can't be shown here."), bar)
       if (f.kind === "picture") { fill(l, el("img", {src: Shell.picture(at, f), alt: "", onerror: wrong, draggable: "false"}), bar) }
       else if (f.kind === "video" || f.kind === "sound") { const line2 = el("i"), t = el("div", {class: "time", onclick: e => { const r = t.getBoundingClientRect(); if (media.duration) media.currentTime = media.duration * (e.clientX - r.left) / r.width }}, line2); media = el(f.kind === "video" ? "video" : "audio", {src: Shell.at(at, f), autoplay: true, onerror: wrong, ontimeupdate: () => { line2.style.width = 100 * media.currentTime / (media.duration || 1) + "%" }}); fill(l, f.kind === "sound" && big, media, t, bar) }
       else if (f.kind === "text") { const pre = el("pre", {}, "..."); fill(l, pre, bar); const u = Shell.text(at, f); fetch(u).then(async r => { const w = await r.text(); if (!r.ok) throw 0; pre.textContent = w || "(empty)" }).catch(wrong) } else wrong()

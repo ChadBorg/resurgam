@@ -1,24 +1,59 @@
-// Small things out of points for the big screen: signs, seals, flames, the candle that shows where one is. One dot for each point, shown five times as large.
+// Small things out of points for the big screen: signs and seals cut into the stone, the candle that shows where one is, a drop of wax.
+// One dot of the canvas for each point, shown five times as large.
 import {SIGN} from "./kinds.js"
 import {MARKS} from "./marks.js"
 import {FIRE, CANDLE} from "./light.js"
-import {unit} from "./wall.js"
-export const BONE = "#efe3cf", LOW = "#5f536b"
+import {unit, LIT} from "./wall.js"
+export const BONE = "#efe3cf"
 const shown = (c, w, h) => { c.style.width = w * unit() + "px"; c.style.height = h * unit() + "px" }
 export const canvas = (w, h, cls = "") => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.className = "pt " + cls; shown(c, w, h); c.setAttribute("aria-hidden", "true"); return c }
 export const resize = root => { for (const c of root.querySelectorAll("canvas.pt")) shown(c, c.width, c.height) }
-const rows = (c, r, key) => { const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); r.forEach((q, y) => [...q].forEach((k, x) => { if (key[k]) { g.fillStyle = key[k]; g.fillRect(x, y, 1, 1) } })); return c }
-export const sign = name => { const c = canvas(11, 11, "sign"); c.dataset.sign = name; return c }
-export const tint = (c, colour, ink = BONE, dim = "#8d7f9c", name = c.dataset.sign) => { const key = name + colour + ink; if (c.dataset.tint === key) return c; c.dataset.tint = key; c.dataset.sign = name; return rows(c, SIGN[name] || SIGN.other, {"#": ink, "-": dim, "+": colour}) }
-export const seal = head => { const b = MARKS[head].blocks; const c = canvas(Math.max(...b.map(r => r.length)), b.length, "seal"); c.dataset.head = head; return c }
-export const ink = (c, on, colour) => rows(c, MARKS[c.dataset.head].blocks, {"#": on ? colour : LOW, "+": on ? BONE : "#3f3549"})
+const rows = (c, r, key, dx = 0, dy = 0) => { const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); r.forEach((q, y) => [...q].forEach((k, x) => { if (key[k]) { g.fillStyle = key[k]; g.fillRect(x + dx, y + dy, 1, 1) } })); return c }
+export const line = head => FIRE[head]?.line || BONE
+const tone = (head, n) => "#" + (LIT[head] || LIT[""])[n]
+// A groove in the wall: above and left of each line the stone throws its shadow into it, below and right its lip catches a little light.
+// Where the candle stands its light comes from the left: three points of bone, then the colour. lit: 0 dark, 1 beside the light, 2 in it
+function carve(c, r, key, {lit = 0, head = ""} = {}) {
+  const g = c.getContext("2d"), at = (x, y) => { const k = r[y]?.[x]; return k && key[k] ? k : "" }, w = Math.max(...r.map(q => q.length)), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1) }, lip = lit > 1 ? tone(head, 3) : lit ? "#2a2530" : "#1d1a23"
+  g.clearRect(0, 0, c.width, c.height)
+  for (let y = -1; y <= r.length; y++) for (let x = -1; x <= w; x++) { const k = at(x, y); if (k) dot(x, y, lit > 1 && x < 3 && k !== "-" ? BONE : key[k]); else if (at(x + 1, y) || at(x, y + 1)) dot(x, y, "#030204"); else if (at(x - 1, y) || at(x, y - 1)) dot(x, y, lip) }
+  return c
+}
+const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
+// The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
+export const sign = (name, head = "") => { const c = cut(11, 11, "sign"); c.dataset.sign = SIGN[name] ? name : "other"; c.dataset.head = head; return shine(c, 0) }
+export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h}) }
+const HOT = {box: "#e0665c", go: "#74aef0", thor: "#5fd09a"}
+// The seal of a device. how: "off", "" for there, "open" for the one whose files these are, "lit" where the candle stands
+export const seal = (head, how = "") => { const b = MARKS[head].blocks, c = cut(Math.max(...b.map(r => r.length)), b.length, "seal"); c.dataset.head = head; return ink(c, how) }
+export const ink = (c, how) => { if (c.how === how) return c; c.how = how; const h = c.dataset.head; return carve(c, MARKS[h].blocks, {off: {"#": "#3a3342", "+": "#2a2530"}, "": {"#": "#6a5e74", "+": "#4a4152"}, open: {"#": tone(h, 4), "+": BONE}, lit: {"#": HOT[h], "+": BONE}}[how], {lit: how === "lit" ? 2 : 0, head: h}) }
 // A drop of wax: this one is marked
 export const drop = colour => rows(canvas(5, 5, "drop"), [".##..", "#++#.", "#+##.", "####.", ".##.."], {"#": colour, "+": "#ffe9e4"})
-// A flame: five colours from its edge to its heart. from: whose colour, or an ordinary one
-const SHAPES = [["...1...", "...1...", "..12...", "..22...", "..232..", ".2333..", ".23432.", ".13431.", "..131.."], ["....1..", "...12..", "...22..", "..221..", "..232..", ".2343..", ".23432.", ".13431.", "..131.."], ["..1....", "..11...", "..22...", "..232..", ".1332..", ".2343..", ".23432.", ".13431.", "..131.."], ["...1...", "...11..", "..121..", "..222..", "..2332.", ".23432.", ".23432.", ".13431.", "..131.."]]
-const tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
-export const flame = () => canvas(7, 9, "flame"), burn = (c, i, from) => rows(c, SHAPES[i % 4], tones(from))
-// His candles have a sister up here: red wax, its foot on the joint of the wall
-const WAX = [".abba..", ".bccd..", ".bccd..", ".bcdd..", ".bccd..", ".bcdd..", ".bccd..", "abccdd.", "bbccddd"]
-export const candle = () => canvas(7, 19, "candle"), light = (c, i, from) => rows(c, [...SHAPES[i % 4], "...k...", ...WAX], {...tones(from), k: "#1b1016", a: "#ff9a55", b: "#f2693a", c: "#d43a30", d: "#8f1c2c"})
-export const line = head => FIRE[head]?.line || BONE
+// The candle: red wax, a sister of his, its foot on the joint of the wall. Five colours from the edge of its flame to the heart
+const SHAPES = [["...1...", "...1...", "..12...", "..22...", "..232..", ".2333..", ".23432.", ".13431.", "..131.."], ["....1..", "...12..", "...22..", "..221..", "..232..", ".2343..", ".23432.", ".13431.", "..131.."], ["..1....", "..11...", "..22...", "..232..", ".1332..", ".2343..", ".23432.", ".13431.", "..131.."], ["...1...", "...11..", "..121..", "..222..", "..2332.", ".23432.", ".23432.", ".13431.", "..131.."],
+  ["...1...", "...1...", "...2...", "...2...", "..23...", "..232..", "..343..", ".13431.", "..131.."], [".......", ".......", ".......", ".......", ".1...1.", ".12.21.", ".23332.", "1234321", ".13431."],      // going down it's drawn out, going up it ducks
+  ["1......", ".1.....", ".12....", "..22...", "..232..", "..2332.", ".23432.", ".13431.", "..131.."], ["......1", ".....1.", "....21.", "...22..", "..232..", ".2332..", ".23432.", ".13431.", "..131.."]]      // to the right, to the left
+export const DOWN = 4, UP = 5, RIGHT = 6, LEFT = 7
+const WAX = [".abba..", ".bccd..", ".bccd..", ".bcdd..", ".bccd..", ".bcdd..", ".bccd..", "abccdd.", "bbccddd"], COLD = {a: "#5c2c2e", b: "#4a2126", c: "#35171d", d: "#210f15"}, tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
+export const candle = () => canvas(9, 24, "candle")
+export const burn = (c, i, from) => rows(c, [...SHAPES[i], "...k...", ...WAX], {...tones(from), k: "#1b1016", a: "#ff9a55", b: "#f2693a", c: "#d43a30", d: "#8f1c2c"}, 1, 5)
+// Out: the wax is cold, a thread of smoke comes off the wick. ember: 0 to 3, how much it glows while somebody blows on it
+export function smoke(c, n, ember = 0) {
+  rows(c, ["...k...", ...WAX], {...COLD, k: "#4a3f48"}, 1, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
+  for (let k = 0; k < 12; k++) { const x = 4 + Math.round((.3 + k * .13) * Math.sin(k * .62 - n * .7)), thin = k > 7 && (k + n) % 3 === 0; if (!thin) dot(x, 13 - k - (ember ? 1 : 0), k < 4 ? "#5a525e" : k < 8 ? "#3f3945" : "#2a2630") }
+  if (ember) { dot(4, 14, ["", "#8e2a12", "#e0581a", "#ffa033"][ember]); if (ember > 1) dot(4, 13, ["", "", "#7a1d08", "#e0581a"][ember]) } return c
+}
+// The same sign, large, hewn into the wall at the right: three points deep and wide, dark in the ground, its lower lip a little lighter
+export function relief(name, head = "") {
+  const r = SIGN[name] || SIGN.other, c = canvas(35, 35, "relief"), g = c.getContext("2d"), at = (x, y) => { const k = r[Math.floor(y / 3)]?.[Math.floor(x / 3)]; return x < 0 || y < 0 || k === "." ? "" : k || "" }
+  for (let y = -1; y < 34; y++) for (let x = -1; x < 34; x++) { const k = at(x, y); g.fillStyle = k ? !at(x, y - 1) || !at(x - 1, y) ? "#020103" : k === "+" ? tone(head, 1) : k === "-" ? "#0b090e" : "#060508" : at(x, y - 1) || at(x - 1, y) ? "#2f2936" : at(x + 1, y) || at(x, y + 1) ? "#131017" : "#0000"; g.fillRect(x + 1, y + 1, 1, 1) }
+  return c
+}
+// A copy on its way: a cord in the last joint, burnt as far as the copy is
+export function fuse() {
+  const c = canvas(10, 5, "fuse"), g = c.getContext("2d"); let was = ""; c.hidden = true
+  c.burn = (part, head, again) => { const off = part < 0, n = Math.round(part * (c.width - 3)), now = off ? "" : n + head; if (now === was && !again) return; was = now; c.hidden = off; if (off) return; g.clearRect(0, 0, c.width, 5); const dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
+    for (let x = 0; x < c.width; x++) { if (x < n) { dot(x, 3, x > n - 9 ? tone(head, 4) : x > n - 26 ? tone(head, 3) : tone(head, 2)); if (x % 7 === 3 && x < n - 6) dot(x, 4, "#17141b") } else { dot(x, 3, x % 4 ? "#4a4152" : "#2a2530"); if (x % 4 === 2) dot(x, 4, "#2a2530") } }
+    const k = FIRE[head] ? FIRE[head].tones : CANDLE; dot(n, 3, "#" + k[4]); dot(n + 1, 3, "#" + k[3]); dot(n, 2, "#" + k[3]); dot(n, 4, "#" + k[2]); dot(n - 1, 2, "#" + k[2]); dot(n + (n % 2 ? 1 : -1), 1, "#" + k[2]); if (n % 3 === 0) dot(n + 2, 0, "#" + k[1]) }
+  return c
+}
