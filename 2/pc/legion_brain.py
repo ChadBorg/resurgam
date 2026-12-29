@@ -53,7 +53,7 @@ SYSTEM = {"windows", "programdata", "$recycle.bin", "system volume information",
 PROGRAMS = {"program files", "program files (x86)"}
 # Folders with sign-ins, keys and money in them, wherever they lie, also in a copy of an old disk.
 SECRET_FOLDERS = {"appdata", "application data", "local settings", "keychains", "keyrings", "keystore", "wallets", "1password", "bitwarden", "lastpass", "keepass", "keepassxc", "dashlane", "nordpass", "personal vault", "persönlicher tresor"}
-SECRET_FILES = ("*.kdb", "*.kdbx", "*.pem", "*.key", "*.ppk", "*.pfx", "*.p12", "*.jks", "*.keystore", "*.ovpn", "*.1pif", "*.1pux", "*.agilekeychain", "*.opvault", "*.psafe3", "*.gpg", "*.wallet", "*.rdp", "*.env", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "wallet.dat", "utc--*",
+SECRET_FILES = ("*.kdb", "*.kdbx", "*.pem", "*.key", "*.keys", "keys.txt", "*[_ -]keys.txt", "*.ppk", "*.pfx", "*.p12", "*.jks", "*.keystore", "*.ovpn", "*.1pif", "*.1pux", "*.agilekeychain", "*.opvault", "*.psafe3", "*.gpg", "*.wallet", "*.rdp", "*.env", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "wallet.dat", "utc--*",
                 "_netrc", "credentials", "credentials.*", "secrets.*", "logins.json", "key3.db", "key4.db", "login data*", "web data", "cookies", "cookies.txt", "cookies.sqlite*", "ntuser.dat*", "local state")
 SECRET_WORDS = re.compile(r"passw(or[dt]|ö|oe|d)|pass(code|phrase|key)|kennw(o|ö|oe)rt|credential|seed[ _-]?phrase|recovery[ _-]?(code|key|phrase)|backup[ _-]?code|2fa|private[ _-]?key|mnemonic|1password|bitwarden|lastpass|keepass|dashlane|nordpass|zugangsdaten")
 LISTS = re.compile(r"(?<![a-z])(log-?ins?|pwd?s?|pins?|accounts? (info|data|list|details))(?![a-z])")       # the way people name such lists; in pictures these words mean other things
@@ -88,7 +88,7 @@ FORBIDDEN = (
     (r"\b(cmdkey|vaultcmd|mimikatz|dpapi|protecteddata|get-credential|convertfrom-securestring|passwordvault|credential ?manager|secretmanagement|procdump|ntdsutil)\b|key=clear|\breg(\.exe)? +(save|export)\b.*\b(hklm|hkey_local)|\blsass\b", "that reads passwords"),
     (r"\brunas\b|\b(sudo|gsudo|pkexec|doas|psexec|elevate)\b|\bset-executionpolicy\b|\bnet1? +(user|localgroup)\b|\bschtasks\b.*\\(ru|rl)\b|\b(set|add)-mppreference\b|\bnetsh +(adv)?firewall\b|\bnew-(service|localuser)\b|\bsc(\.exe)? +(create|config)\b|\bbcdedit\b", "that wants administrator rights or lowers the PC's protection"),
     (r"(^|[^\w:\\])\\\\[\w.$@-]+\\[\w$%{]|\\\\\?\\|\\\\\.\\|::\\\\|\bnet1? +use\b|new-psdrive|new-smbmapping|(^|[;|&({]\s*)(ssh|scp|sftp|ftp|telnet|winrs)(\.exe)?\s|enter-pssession|-computername\b", "that reaches for another computer"),
-    (r"\blegion(\.(cmd|bat|py|ps1|exe))? +(look|copy|log|ledger|passed|find|open|go|thor|pc|box|computer)\b|(^|[;&|({])\s*legion(\.(cmd|bat|py|ps1|exe))?\s*($|[;&|)}>])|\blook\.py\b|\b47632\b|\b(go|thor|box):\\", "that looks into their other devices, and only they do that themselves"),
+    (r"\blegion(\.(cmd|bat|py|ps1|exe))? +(look|sight|copy|log|ledger|passed|find|open|go|thor|pc|box|computer)\b|(^|[;&|({])\s*legion(\.(cmd|bat|py|ps1|exe))?\s*($|[;&|)}>])|\blook\.py\b|\blegion[_-](sight|eye|glass)\b|\b47632\b|\b(go|thor|box):\\", "that looks into their other devices, and only they do that themselves"),
     (r"\blegion(\.(cmd|bat|py|ps1|exe))? +(answer|pair|unpair|join|leave|phone|setup|run|told)\b", "that decides who belongs to the Legion or answers for them, and only they do that themselves"),
     (r"(^|\s)[-\\]e(nc?|nco\w*)?\s+[a-z0-9+\\=]{16,}|frombase64string|\[char\]\s*\(?\d|-bxor|certutil\b.*-decode|\\[^\\\s]{1,6}~\d|(^|[\s=:,(])(?!(head|main|master|origin|develop|[0-9a-f]{4,6})~)[^\\\s~=:,(]{1,6}~\d", "that hides what it does"),
 )
@@ -109,8 +109,9 @@ class Guard:
     way, real and drives are stand-ins for the tests, which check Windows' paths on Linux.
     """
 
-    def __init__(self, folder, places=None, home=None, way=None, real=None, drives=None, find_host=None):
+    def __init__(self, folder, places=None, home=None, way=None, real=None, drives=None, find_host=None, eyes=None):
         self.way = way or os.path
+        self.eyes = eyes                        # knows what the person has hidden on this PC by hand (Eyes in legion.py)
         self.win = self.way is ntpath
         self.real_path = real or os.path.realpath
         self.find_host = find_host or addresses
@@ -216,10 +217,27 @@ class Guard:
         names = self.parts(full)
         return any(secret(n, folder=i < len(names) - 1) for i, n in enumerate(names))
 
+    def covered(self, full):
+        """Whether the person has hidden it."""
+        return bool(self.eyes) and self.eyes.hidden(full, self.folder if self.ours(full) else "")
+
+    def unseen(self, folder):
+        """A test for the names in a folder: whether nobody looks at that one."""
+        here = self.eyes.hides().here(folder) if self.eyes else lambda name: False
+        return lambda name, is_folder: secret(name, is_folder) or here(name)
+
+    def shown_places(self):
+        return {n: p for n, p in self.places.items() if not self.covered(p)}
+
+    def shown_drives(self):
+        return sorted(d for d in self.drives if not self.covered(d + ":\\"))
+
     def place(self, full):
         """free, ask or Refused, by where it lies."""
         if self.hidden(full):
             raise Refused("that is where passwords, keys or settings are kept")
+        if self.covered(full):
+            raise Refused("they have hidden that on this PC")
         if self.ours(full) or any(self.under(full, p) for p in (*self.places.values(), *self.opened)):
             return "free"
         if not self.win:
@@ -248,6 +266,8 @@ class Guard:
         """new: something is made there. Moving or deleting what they have themselves is no trap."""
         full = self.whole(path)
         self.place(full)
+        if not new and self.eyes and self.eyes.above(full):
+            raise Refused("they have hidden something in there, so that folder stays where it is")
         name = self.same(self.way.basename(full))
         if new and any(fnmatch.fnmatchcase(name, t) for t in TRAPS):
             raise Refused("Windows reads such a file by itself, that could be a trap")
@@ -306,6 +326,8 @@ class Guard:
         for look, why in FORBIDDEN:
             if re.search(look, bare, re.M):
                 raise Refused(why)
+        if self.eyes and self.eyes.mentions(bare.replace(self.folder.casefold().replace("/", "\\"), "")):          # its own folder may be named
+            raise Refused("that names something they have hidden on this PC")
         return "ask", t, " ".join(say for look, say in WARNINGS if re.search(look, bare, re.M))
 
 
@@ -698,7 +720,7 @@ class Errand:
         if not exe:
             return self._back(False, NOT_THERE)
         os.makedirs(self.folder, exist_ok=True)
-        self.guard = Guard(self.folder)
+        self.guard = Guard(self.folder, eyes=getattr(self.hooks, "eyes", None))
         if self.guard.same(own := os.path.join(self.guard.home, "Legion")) == self.guard.same(os.path.dirname(self.folder)):
             self.guard.places["Legion"] = own   # what the devices sent lands there when all the others belong to OneDrive
         self.guard.private = self.resume        # what he had seen before is still in his head
@@ -1011,6 +1033,7 @@ class Errand:
                 entries = list(os.scandir(at))
             except OSError:
                 continue
+            unseen = self.guard.unseen(at)
             for e in entries:
                 if time.monotonic() > until or self._late():
                     self.unfinished = True
@@ -1018,7 +1041,7 @@ class Errand:
                 try:
                     s = e.stat(follow_symlinks=False)
                     folder = e.is_dir(follow_symlinks=False)
-                    if e.is_symlink() or getattr(s, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C) or secret(e.name, folder) or getattr(s, "st_file_attributes", 0) & 4:         # links, junctions, secrets, Windows' own
+                    if e.is_symlink() or getattr(s, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C) or unseen(e.name, folder) or getattr(s, "st_file_attributes", 0) & 4:         # links, junctions, secrets, Windows' own
                         continue
                 except OSError:
                     continue
@@ -1030,8 +1053,9 @@ class Errand:
         if where:
             return [self._see(where)]
         self.guard.private = True               # names tell a lot too
-        roots = [p for p in self.guard.places.values() if not any(p != q and self.guard.under(p, q) for q in self.guard.places.values())]
-        return list(dict.fromkeys(roots)) + [d + ":\\" for d in sorted(self.guard.drives)]
+        places = self.guard.shown_places().values()
+        roots = [p for p in places if not any(p != q and self.guard.under(p, q) for q in places)]
+        return list(dict.fromkeys(roots)) + [d + ":\\" for d in self.guard.shown_drives()]
 
     def do_find(self, a):
         name, kind, sort = str(a.get("name") or ""), str(a.get("kind") or "").casefold().rstrip("s"), str(a.get("sort") or "")
@@ -1122,9 +1146,9 @@ class Errand:
         import platform
         self.guard.private = True
         out = [f"{platform.system()} {platform.release()} ({platform.version()})"]
-        for name, path in self.guard.places.items():
+        for name, path in self.guard.shown_places().items():
             out.append(f"{name}: {path}")
-        for d in {os.path.splitdrive(self.guard.home)[0] + os.sep, *(d + ":\\" for d in self.guard.drives)}:
+        for d in {os.path.splitdrive(self.guard.home)[0] + os.sep, *(d + ":\\" for d in self.guard.shown_drives())}:
             try:
                 u = shutil.disk_usage(d)
                 out.append(f"Drive {d} {size(u.free)} free of {size(u.total)}")
@@ -1235,7 +1259,7 @@ class Errand:
                 if not copy:
                     shutil.move(src, target)
                 elif os.path.isdir(src):
-                    shutil.copytree(src, target, ignore=lambda d, names: [n for n in names if secret(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
+                    shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
                     shutil.copy2(src, target)
                 if self.guard.ours(target) and os.path.isfile(target):
@@ -1388,7 +1412,7 @@ class Errand:
         out = [f"It is {time.strftime('%A, %d %B %Y, %H:%M')}.",
                f"They are speaking to you from {HEADS.get(self.came, 'one of their devices')}. " + (f"Files go to {' and '.join(HEADS[h] for h in self.to)}; that is settled." if self.to else "Files go back there, unless their words say otherwise."),
                f"Your folder for this errand: {self.folder}",
-               "Their folders: " + "; ".join(f"{n}: {p}" for n, p in self.guard.places.items()) + (f"; other drives: {', '.join(d + ':' for d in sorted(self.guard.drives))}" if self.guard.drives else "")]
+               "Their folders: " + "; ".join(f"{n}: {p}" for n, p in self.guard.shown_places().items()) + (f"; other drives: {', '.join(d + ':' for d in drives)}" if (drives := self.guard.shown_drives()) else "")]
         if notes:
             self.guard.noted = True
             left, some = 6000, []

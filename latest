@@ -1,41 +1,45 @@
-kcop8wWyh0yDONPIHoR1ZqK5kmDr/wInLsQw+yczzAp3aheoujVe95HjyhrO556BNyQSVTk1AiT3WvQ8g/MEaP/UGG2ZNLGDV4lrAuYtCOdOsF+2X47iTXEmylfo2rOt0ksv+cf1GCS1dmmjKjvT2MCP3vBNtmIWXTkO782TRXSVkB5BVKHVMDAViFtzDq/bdXsXDrUCwUReDhr2kQcz4lSMAWrd6fcFEa7tf3aOwlD7Ontjq/UILjPsnfykOsrP/kY66Df7+LmFtyhZ/QpfjekO1wqcsootaO1Wgtk5rQPp2ZdYvocIraQNjg/zgTB2xF1xyOzE7G2fdLPt4YqQuKO+2P75hlmpBFU1srMxfN5I6/ducvDLIFBavEfMEyTsBXCPNKU5cUDnsgAd4EfkJjjbVSUyQcZ7Zy3qGpQ17mAIfaKxIYarw4uRBy0nY0WF8ELNPanxf1w8TIpZE28GlJRELgHoqReIRl4e2/HN1jq4Ddu14MD7kL4u7ZSav8LY
+WE2DQiJDJME5RlKrDqsc4m026C6LUOHrrYcNt6rT/mCLogJRvgj0sETNNwrl7wOavM9zv+jXYc3sR9ULtRkxjUQWTXARn4bM9Y/O9UXPJ8NYaepFwlfFb/Id9t1q+wNG/d60h7B+egGC8q10LkT+9JqsgHFo7UZmhEZzIxGXy3qU46flJIiKAv5V8628KwAjNFsBkyODoXoYaeWSiD+UFMo+oTK2JBh/Zjq+oeszIl/u7u5iIezQLpn/wNbI2PXrBCgGsE29byGXjUN6a0C4bQ/w2leZFHcAAtgWtxnCQHMutpFtTpACAdcyjuyI02fWjs3axEEK8EEdlPgT1s4nX4tSCVmotpWS5PpZp872QhyI1zFziD7m/3c6i0AD8kZuQXFBW4Y9VttXUCTV5bn+cmnQCYj1/Y5GO8oSzhkQ98KdUF7AlZklWa6bgUCilGpFLLb3oasOJwQX9CDEGx/VJUrsFlR3TCwJZknM/xiEUHtIi7/8fRZ28Lo8oQXg2zF5
 {
  "what": "legion-updates",
- "number": 1,
+ "number": 2,
  "date": "2026-12-29",
  "python": "3.14.11",
  "new": [
-  "Legion is here.",
-  "From now on it renews itself."
+  "Legion 1.0.2: see and use the screens of your other devices, and wake the PC from afar.",
+  "You can hear Naberius now; the switch for it is in Settings. When you call him to another device, his chair is really empty."
  ],
  "files": {
   "Legion.apk": {
-   "size": 368078,
-   "sha256": "7fdd469f3a03d0c71f35da936369890b88a3d03ddda3b78c7b92b7531fc4b552"
+   "size": 4249350,
+   "sha256": "7e6bc663799f293cddc6e6081b5086a26446628df227daae69b74c7f856fb6bc"
   },
   "pc/box.md": {
    "size": 3947,
    "sha256": "fb831a18e1091e3d6a192f98230ef1c5796794fd3a13a99d068b920289588c9b"
   },
   "pc/cave.bin": {
-   "size": 4247260,
-   "sha256": "142c580993774aa1c49f7993aba81648b002d2187c9c8e1cb0f41b5291e9b3b1"
+   "size": 4513596,
+   "sha256": "de8ef80e05616f4ea70bed5fd5a6993c2b178cc10eab828ca99f4a2d24f66fce"
   },
   "pc/keep.py": {
-   "size": 16875,
-   "sha256": "048123fcbb31e84e38808cc7796094bb809a3e33d12b94eac001c3e20b638641"
+   "size": 16994,
+   "sha256": "e08f4ad7b76a4cf931de53f3b39741126377ccafa9ba4650621637845954fc04"
   },
   "pc/legion.py": {
-   "size": 293408,
-   "sha256": "4c97963317e99ca6e4d63df091cd9977b74cbfcb004b56a14a2fd98e50abfcd0"
+   "size": 317396,
+   "sha256": "b164fa2d3483182a30fb6cadbdb7e2598aeafdd44ed0a7e196c8a57f9f5954ad"
   },
   "pc/legion_brain.py": {
-   "size": 89360,
-   "sha256": "fbeeb650d946d5fcb6f14d37a57e9ffc6d604a60b4fde863003c776456777fc7"
+   "size": 90864,
+   "sha256": "3d5ca7df2d11c0777356bd4bec3f446e54e6962f26e0bd5355f3a6f53bddaefe"
+  },
+  "pc/legion_sight.py": {
+   "size": 93127,
+   "sha256": "6bb68a602b691a296ceca545584c1d28e2f431812e1c36ec4996192bbc685892"
   },
   "pc/look.py": {
-   "size": 279457,
-   "sha256": "dcdbd4a7739bada65776617ea08d418d90716a3602a882ea7172d55a4f24bbc0"
+   "size": 285389,
+   "sha256": "da4fbfb1b130fe4440bd016250bc3eaf3467b4a57ed27ed9372a8e014b065b0e"
   },
   "pc/marks.js": {
    "size": 70593,
@@ -50,16 +54,20 @@ kcop8wWyh0yDONPIHoR1ZqK5kmDr/wInLsQw+yczzAp3aheoujVe95HjyhrO556BNyQSVTk1AiT3WvQ8
    "sha256": "ba2e939ce98e0fabb37c9911a1265c8e2232af9ccfb476c1dbb4a9cd9b93153c"
   },
   "pc/renew.py": {
-   "size": 10825,
-   "sha256": "c99a6ec4dd6e5129338d77176464b16d5eadc3ec7ee4dd0800f84cc17f0e0ffb"
+   "size": 10965,
+   "sha256": "d845147eb4287d642c45491223c057ef0029cf391b010393aa2e22d70124aef7"
   },
   "pc/setup.ps1": {
-   "size": 37139,
-   "sha256": "76dcb98910921d47da4152e07c57a06429ff4a813cf841ab5cb1e6fde8ddbc70"
+   "size": 38127,
+   "sha256": "71805591e2fab32da820824ba63e5856bc4d7e2696f342a4c4d51ea46cf8315d"
+  },
+  "pc/sight.html": {
+   "size": 21386,
+   "sha256": "19990b03dde0212c63e2f79b75d135daa28d46bc0388b3fb5dcd49dd0826fe68"
   },
   "pc/version.json": {
-   "size": 96,
-   "sha256": "2afd619f516d1b6d37218d0e820e00c00a2e600e4d0946c51dc38a8b3f604176"
+   "size": 263,
+   "sha256": "888bdc2665a50a99fe5974ccb7c9b1181fdc6ba9d1fc8df9619792581b29d107"
   }
  }
 }

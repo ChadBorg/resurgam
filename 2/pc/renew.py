@@ -63,8 +63,8 @@ class Renew:
             try:
                 if self.number and time.monotonic() >= due:             # not on somebody's own trial: that one stays as it is
                     self.look(); due = time.monotonic() + (EVERY if self.looked else AGAIN)
-                if (self.number and self.by_itself() or self.wanted == self.ready()) and self.ready() and self.box.free():
-                    self.say(f"putting number {self.ready()} in")
+                if self.ready() and self.box.free() and (self.number and self.by_itself() or self.wanted == self.ready()):     # the switch last: it may have been turned while the rest was looked at
+                    self.say(f"putting {keep.called(self.ready())} in")
                     return self.box.leave(keep.RENEW)
             except Exception as problem:        # whatever it is, Legion goes on without a new version
                 self.say(f"looking for a new version: {type(problem).__name__}"); due = time.monotonic() + AGAIN
@@ -154,7 +154,7 @@ class Renew:
             if not keep.whole(self.path("part")):
                 raise Not("it isn't whole")
             os.replace(self.path("part"), self.path("new"))
-            self.say(f"number {n} is fetched")
+            self.say(f"{keep.called(n)} is fetched")
         f = files.get(APK)
         if f and (not self.apk or n > self.apk["number"]):
             keep.safe(self.path(f"Legion-{n}.apk"), self.file(n, APK, f))
@@ -181,13 +181,13 @@ class Renew:
         if n <= self.number:
             return "Nothing newer. " + self.mine()
         if n in self.swap()["never"]:
-            return f"Version {n} didn't run on this PC, so the old one stays. The next one comes by itself."
+            return f"Version {keep.called(n)} didn't run on this PC, so the old one stays. The next one comes by itself."
         if not self.fits(self.looked) or not self.kept:
-            return f"Version {n} is there. This time it needs you: on the PC, open Legion in the Start menu and pick Update."
-        return f"Version {n} is here. It goes in as soon as nothing is being copied or worked on."
+            return f"Version {keep.called(n)} is there. This time it needs you: on the PC, open Legion in the Start menu and pick Update."
+        return f"Version {keep.called(n)} is here. It goes in as soon as nothing is being copied or worked on."
 
     def mine(self):
-        return f"This PC has version {self.number}, from {date(self.own.get('date'))}." if self.number else "This PC has a trial version, that one isn't renewed by itself."
+        return f"This PC has version {keep.called(self.number)}, from {date(self.own.get('date'))}." if self.number else "This PC has a trial version, that one isn't renewed by itself."
 
     def ask(self, who):
         """Somebody wants to know now. On the PC itself it is a wish, too: for the one that is there now, not for any later one."""
