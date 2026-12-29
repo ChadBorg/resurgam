@@ -1939,7 +1939,7 @@ class Picture:
             self.said = [inks_of(inks) for inks in cave.inks]
             # Where each point goes: which six lines, which place, which of the six. And which points are to be seen at all
             self.first, self.high = (x, y), h * ch // k
-            lines, end = range(y, y + self.high), self.columns[-1][1]
+            lines, end = range(y, y + self.high), self.columns[-1][1]           # only whole points: what is too low for one more stays dark
             self.band = [(p // W - y) // 6 * 256 for p in range(W * H)]
             self.bit = [1 << (p // W - y) % 6 for p in range(W * H)]
             self.seen = int.from_bytes(b"".join([bytes([255 if x <= i < end and not (i >= end - 16 and self.edge[n % 4][i - end + 16]) else 0 for i in range(W)]) if n in lines else bytes(W) for n in range(H)]), "big")
@@ -2102,7 +2102,7 @@ class Picture:
             lines = []
             for r in range(first, last + 1):
                 for y in self.rows[r][2]:
-                    line = now[y * W + x:y * W + end]
+                    line = now[y * W + x:y * W + end] if y < self.first[1] + self.high else bytearray(b"\xfe") * (end - x)
                     if end > right - 16:            # it goes over into the dark beside it point by point
                         for i, gone in enumerate(self.edge[y % 4]):
                             if gone and right - 16 + i >= x and right - 16 + i < end:
