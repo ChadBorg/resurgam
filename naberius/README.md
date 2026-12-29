@@ -56,6 +56,10 @@ Several of him can share one memory and hand work to your PC, the mother box. No
 
 It finds and reads by itself. Before it changes, moves or deletes something, it asks you, and shows exactly what it would do. The devices talk only through your own Tailscale. On the PC, "Legion" in the Start menu links, unlinks, updates and removes it.
 
+### There is only one of him
+
+Once Go, PC and Thor are linked, Naberius is on one of them at a time. Open the app on the Thor or the window on the PC, and he leaves the Go's desktop through his door. Call him on the Go as always, and he comes back out of it. If the PC is off, he is simply where you are.
+
 ### Looking into each other
 
 Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden.
@@ -75,6 +79,7 @@ Everything that was copied stands in "Passed through Legion", on all of them, fo
 - `tools/nab-possess` plays, `tools/nab-show` repeats what you showed him, and `spirit.py` is what both share: seeing, pressing, following.
 - `tools/sayings.json` is the one list of what you can say. The sheet on the screen and the table above come from it: `tests/sayings.py build/naberius --write`.
 - `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
+- Where he is: the PC knows (`One` in `tools/legion.py`), the Go's service writes it to `legion/one.json` in his state folder, and the bat reads it there. In doubt he is here. `tests/legion-one.py` checks the line, `tests/legion-bat.py` the desktop.
 - `tools/legion_door.py` and `legion/door/` are the way in for the Go's file manager, `legion/look.py` is the window on the PC, `legion/app/` the app for the Thor (`legion/app/SHELL.md`, `tests/legion-app.sh`).
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
