@@ -2,10 +2,13 @@
 import re, struct, subprocess, sys, zipfile
 
 apk, aapt2, plain = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
-MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE"}
+MAY = {"INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK", "VIBRATE",
+       # to renew itself. Android asks the owner once whether it may, takes only what the same key has signed, and puts other apps in only with a question each time
+       "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"}
 # what others can reach, and the right they need for it: Android's own ones, which no app gets
 OPEN = {"org.resurgam.legion.Main": "", "org.resurgam.legion.Share": "", "org.resurgam.legion.Wake": "android.permission.BIND_QUICK_SETTINGS_TILE", "org.resurgam.legion.Drives": "android.permission.MANAGE_DOCUMENTS"}
-SHUT = {"org.resurgam.legion.Cave", "org.resurgam.legion.Carry", "org.resurgam.legion.Give"}
+# what nobody else can reach. Android starts Quiet itself, and wants to see its right there all the same
+SHUT = {"org.resurgam.legion.Cave": "", "org.resurgam.legion.Carry": "", "org.resurgam.legion.Give": "", "org.resurgam.legion.Put": "", "org.resurgam.legion.Quiet": "android.permission.BIND_JOB_SERVICE"}
 bad = []
 
 
@@ -32,11 +35,11 @@ want("debuggable", (app.get("debuggable", "false") == "true") == (sys.argv[4] ==
 want("testOnly", app.get("testOnly", "false") == "false")
 want("rules for the network and for backups", "networkSecurityConfig" in app and "dataExtractionRules" in app)
 parts = {(a["name"] if a["name"].startswith("org.") else "org.resurgam.legion" + a["name"]): (t, a) for t, a, _ in elements if t in ("activity", "activity-alias", "service", "receiver", "provider")}
-want("parts", set(parts) == set(OPEN) | SHUT, str(set(parts) ^ (set(OPEN) | SHUT)))
+want("parts", set(parts) == set(OPEN) | set(SHUT), str(set(parts) ^ (set(OPEN) | set(SHUT))))
 for name, (t, a) in parts.items():
     want("open or shut must be said:", "exported" in a, name)
     want("open to all:", (a.get("exported") == "true") == (name in OPEN), name)
-    want("the right for it:", a.get("permission", "") == OPEN.get(name, ""), name)
+    want("the right for it:", a.get("permission", "") == {**OPEN, **SHUT}.get(name, ""), name)
     want("single files only:", t != "provider" or a.get("grantUriPermissions") == "true", name)
 sdk = next(a for t, a, _ in elements if t == "uses-sdk")
 want("made for", (sdk.get("minSdkVersion"), sdk.get("targetSdkVersion")) == ("29", "33"), str(sdk))
@@ -50,7 +53,7 @@ with zipfile.ZipFile(apk) as z, open(apk, "rb") as raw:
     want("the same name twice:", len(names) == len(set(names)))
     for i in z.infolist():
         n = i.filename
-        want("doesn't belong in it:", re.fullmatch(r"AndroidManifest\.xml|classes\d*\.dex|resources\.arsc|res/[\w./-]+|assets/shell\.js|assets/ui/[\w./-]+", n) and not re.search(r"(^|/)(test|\.)|\.(java|p12|jks|pem|key|py|md|sh|psd|zip)$|pretend", n), n)
+        want("doesn't belong in it:", re.fullmatch(r"AndroidManifest\.xml|classes\d*\.dex|resources\.arsc|res/[\w./-]+|assets/shell\.js|assets/new\.json|assets/ui/[\w./-]+", n) and not re.search(r"(^|/)(test|\.)|\.(java|p12|jks|pem|key|py|md|sh|psd|zip)$|pretend", n), n)
         if n == "resources.arsc":
             raw.seek(i.header_offset + 26); a, b = struct.unpack("<HH", raw.read(4))
             want("Android 11 and later want resources.arsc as it is, on a multiple of four", i.compress_type == zipfile.ZIP_STORED and (i.header_offset + 30 + a + b) % 4 == 0)

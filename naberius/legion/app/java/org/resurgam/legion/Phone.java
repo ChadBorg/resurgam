@@ -1,5 +1,6 @@
 package org.resurgam.legion;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -12,7 +13,7 @@ interface Phone {
         void got(JSONObject what);
     }
 
-    /** {app, webview, android, speak, notify, tilt} */
+    /** {app, number, date, new (what is new in it, for the owner), webview, android, speak, notify, tilt} */
     JSONObject facts();
 
     // small things that stay
@@ -74,6 +75,25 @@ interface Phone {
 
     /** What was picked or shared stays readable as long as something is carried, also when the app is closed. */
     void hold(java.util.List<String> refs);
+
+    // a new version of this app
+    /** The folder where it waits. */
+    File fresh();
+
+    /** Why this file isn't a newer version of this app with that number, signed like this one. "" if it is. */
+    String fits(File apk, int number);
+
+    /** Whether the owner has allowed this app to renew itself. */
+    boolean may();
+
+    /** Opens the page of Android's settings where they can. */
+    void permit(Later then);
+
+    /** Puts it in. That ends the app. seen: somebody is looking, so it's to come back. If it doesn't work out, Fresh hears about it. */
+    void put(File apk, boolean seen) throws IOException;
+
+    /** In a few minutes Fresh is to be asked whether it's quiet now, also when the app has been put to sleep. */
+    void quiet();
 
     // the folder Download/Legion, and a hidden one for what is only opened
     long free(boolean hidden);

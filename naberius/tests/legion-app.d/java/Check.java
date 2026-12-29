@@ -205,7 +205,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds link looks pieces far copies breaks away end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds link looks pieces far copies breaks away fresh end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -215,6 +215,7 @@ public final class Check {
                     case "copies": copies(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
+                    case "fresh": fresh(); break;
                     case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
@@ -332,7 +333,7 @@ public final class Check {
         want("a long text is cut", a.heads.get("X-More") + " " + a.body.readAllBytes().length, "1 262144");
         want("old letters", new String(get("text", "go:/Documents/old.txt", "").body.readAllBytes(), StandardCharsets.UTF_8), "Grüße");
         want("text that is none", get("text", at, "").status, 415);
-        want("no small picture of a text", get("small", "go:/Documents/notes.txt", "").status, 404);
+        want("no small picture of a text: that is no mistake", get("small", "go:/Documents/notes.txt", "").status, 204);
         want("the big one can't be looked at whole", get("at", "app:/x", "").status, 400);
 
         a = shell.files.answer("GET", "https://legion.local/shell.js", null);
@@ -806,6 +807,146 @@ public final class Check {
         r = top.list("go:/");
         want("the Go is off: " + r + " after " + (System.nanoTime() - begun) / 1000000 + " ms", r.optInt("status") == 503 && System.nanoTime() - begun < 11e9);
         world.ask("on", "who", "go");
+    }
+
+    // ---------------------------------------------------------------- a new version of the app
+
+    static JSONObject version() {
+        return shell.state().optJSONObject("version");
+    }
+
+    static String step() {
+        return version().optString("step");
+    }
+
+    static List<String> lies() {
+        List<String> out = new ArrayList<>(Arrays.asList(fake.fresh().list()));
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** The app is closed and opened again. */
+    static void anew() throws InterruptedException {
+        shell.on(() -> {
+            shell.seen(shell.stage.first, false);
+            shell.seen(shell.stage.second, false);
+        });
+        Thread.sleep(200);
+        fake = fake.killed();
+        begin();
+        top.ask("hello");
+        low.ask("hello");
+    }
+
+    static void fresh() throws Exception {
+        if (shell == null || !shell.line.linked()) {
+            if (shell == null) begin();
+            top.ask("hello");
+            top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
+        }
+        until(() -> shell.state().optBoolean("online"), 12);
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "step", "", "words", "", "new", new JSONArray()).toString());
+        want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1, from 29 December.");
+        want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1, from 29 December.");
+
+        fake.asked.clear();
+        world.ask("fresh", "number", 2, "size", 3_300_000);
+        want("the PC has a new one: it's fetched by itself", until(() -> step().equals("ready"), 20));
+        want("whole", new File(fake.fresh(), "Legion-2.apk").length() + " " + lies(), "3300000 [Legion-2.apk]");
+        want("the pages hear of it", top.all("state").stream().anyMatch(m -> m.optJSONObject("with").optJSONObject("version").optInt("there") == 2));
+        want("nothing happens while somebody looks", !fake.asked.toString().contains("put") && !fake.asked.contains("quiet"));
+        shell.fresh.quiet();
+        want("not even when Android asks just then", fake.put == null);
+        for (Leaf l : new Leaf[] {top, low}) shell.on(() -> shell.seen(l.side, false));
+        want("they leave: Android is to ask in a few minutes", until(() -> fake.asked.contains("quiet"), 3));
+        want("not at once", fake.put == null);
+        shell.fresh.quiet();
+        want("still nobody there: it goes in, without a word", fake.asked.toString().contains("put Legion-2.apk false") && step().equals("putting"));
+        fake.number = 2;
+        fake.news.add("It renews itself.");
+        anew();
+        want("the new one is there, and says once what's new", until(() -> version().optString("new").equals("[\"It renews itself.\"]"), 3) && version().optInt("number") == 2);
+        want("still linked, and the used file is gone", until(() -> shell.state().optBoolean("online") && lies().isEmpty(), 12));
+        want("read", top.ask("update", "what", "seen").optBoolean("ok") && version().optString("new").equals("[]"));
+        anew();
+        want("not again", version().optString("new"), "[]");
+
+        world.ask("fresh", "number", 1, "size", 1000);
+        want("an older one stays where it is", !until(() -> !lies().isEmpty(), 3) && top.ask("update", "what", "look").optString("words").startsWith("Nothing newer. This is version 2"));
+        world.ask("fresh", "number", 3, "size", 2_000_000, "lie", true);
+        want("the PC says one thing and hands out another: thrown away", until(() -> version().optString("words").contains("didn't arrive in one piece"), 20) && lies().isEmpty() && step().isEmpty());
+        JSONObject r = top.ask("update", "what", "now");
+        want("also when it's to go in now", !r.optBoolean("ok") && r.optString("words").contains("didn't arrive in one piece") && fake.put == null);
+        fake.fits = "What came isn't Legion, so it was thrown away.";
+        world.ask("fresh", "number", 4, "size", 900_000);
+        until(() -> shell.state().optBoolean("online"), 12);
+        want("signed by somebody else, or another app: thrown away", top.ask("update", "what", "look").optString("words").startsWith("What came isn't Legion") && lies().isEmpty());
+        Thread.sleep(500);
+        want("and not fetched again and again", lies().isEmpty() && step().isEmpty());
+        fake.fits = "";
+        fake.free = 40 << 20;
+        want("no room", top.ask("update", "what", "look").optString("words"), "There isn't enough room here for the new version.");
+        fake.free = 50L << 30;
+
+        world.ask("fresh", "number", 5, "size", 6_000_000);
+        until(() -> shell.state().optBoolean("online"), 12);
+        world.ask("count");
+        world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
+        r = top.ask("update", "what", "look");
+        want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come"));
+        world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
+        until(() -> shell.state().optBoolean("online"), 12);
+        want("the next time it's whole", top.ask("update", "what", "look").optString("words").startsWith("Version 5 is here") && lies().toString().equals("[Legion-5.apk]"));
+
+        // the owner wants it now
+        fake.may = false;
+        fake.allows = false;
+        want("Android hasn't been asked yet: it is asked", top.ask("update", "what", "now").optBoolean("ok") && until(() -> fake.asked.contains("permit"), 2));
+        Thread.sleep(200);
+        want("the owner says no there: nothing goes in", fake.put == null && step().equals("ready") && fake.kept("now").isEmpty());
+        fake.allows = true;
+        top.ask("update", "what", "now");
+        want("yes: it goes in, and is to come back", until(() -> fake.asked.contains("put Legion-5.apk true"), 3));
+        shell.fresh.said("no");
+        want("a no to Android's own question: it waits", step(), "ready");
+        shell.fresh.said("full");
+        want("Android has no room", version().optString("words"), "There isn't enough room here for the new version.");
+        shell.fresh.said("it's signed by somebody else");
+        want("Android doesn't take it: gone, and said", version().optString("words") + lies(), "Android didn't take the new version (it's signed by somebody else).[]");
+
+        // the app is ended in the middle of all that
+        world.ask("fresh", "number", 6, "size", 500_000);
+        until(() -> shell.state().optBoolean("online"), 12);
+        want("another one", until(() -> step().equals("ready"), 20));
+        new File(fake.fresh(), "part").createNewFile();
+        new File(fake.fresh(), "Legion-2.apk").createNewFile();
+        fake.keep("now", String.valueOf(System.currentTimeMillis() - 60_000));
+        anew();
+        want("ended while Android asked the owner: it goes on from there", until(() -> fake.asked.contains("put Legion-6.apk true"), 5) && lies().toString().equals("[Legion-6.apk]"));
+        fake.keep("now", String.valueOf(System.currentTimeMillis() - 3_600_000));
+        anew();
+        want("an hour later that doesn't count any more", until(() -> step().equals("ready"), 5) && !fake.asked.toString().contains("put"));
+
+        // never while something is copied
+        until(() -> shell.state().optBoolean("online"), 12);
+        world.ask("bend", "how", Text.object("rate", 6_000_000));
+        String id = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/big.bin"), "to", "app:")).optString("id");
+        want("a copy comes", until(() -> shell.carrier.busy(), 10));
+        want("now? When that is done", top.ask("update", "what", "now").optString("words").startsWith("Something is still under way") && fake.put == null);
+        shell.fresh.quiet();
+        want("not while it runs", fake.put == null && !over(id, .1));
+        world.ask("bend", "how", Text.object("rate", 0));
+        want("it's done, and then it goes in", over(id, 60) && until(() -> fake.asked.contains("put Legion-6.apk true"), 5) && job(id).optString("state").equals("done"));
+        shell.fresh.said("no");
+
+        world.ask("old", "yes", true);
+        until(() -> shell.state().optBoolean("online"), 12);
+        want("a PC from before all this: said which one has to be renewed", top.ask("update", "what", "look").optString("words"), Shell.OLD);
+        boolean on = false;
+        for (int i = 0; i < 40 && !on; i++, Thread.sleep(250)) on = top.list("go:/Documents").optInt("status") == 200;
+        want("everything else goes on", on);
+        world.ask("old", "yes", false);
+        want("and back", until(() -> shell.state().optBoolean("online"), 12));
     }
 
     // ---------------------------------------------------------------- what is to be heard

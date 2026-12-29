@@ -33,6 +33,12 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     volatile long free = 50L << 30;
     volatile JSONArray picks = new JSONArray();
     Runnable leaves = () -> { }, arranges = () -> { };
+    // as a device that gets new versions
+    volatile int number = 1;
+    List<String> news = new ArrayList<>();
+    volatile boolean may = true, allows;                // allows: the owner says yes when they are asked
+    volatile String fits = "";
+    volatile File put;
 
     Fake(File top, File app, File page) {
         this.top = top;
@@ -48,6 +54,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         Fake next = new Fake(top, own, ui);
         next.kept.putAll(kept);
         next.key = key;
+        next.number = number;
+        next.news = news;
+        next.may = may;
+        next.allows = allows;
         dead = true;
         return next;
     }
@@ -58,7 +68,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     }
 
     @Override public JSONObject facts() {
-        return Text.object("app", "test", "webview", "", "android", 13, "speak", true, "notify", true, "tilt", false);
+        return Text.object("app", "test", "number", number, "date", "2026-12-29", "new", new JSONArray(news), "webview", "", "android", 13, "speak", true, "notify", true, "tilt", false);
     }
 
     @Override public String kept(String name) {
@@ -85,7 +95,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void forget() {
         key = null;
-        kept.clear();
+        kept.keySet().removeIf(k -> !k.equals("version"));
         asked.add("forget");
     }
 
@@ -158,6 +168,36 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void carry(int running, String words, int percent) {
         asked.add("carry " + running + " " + words + " " + percent);
+    }
+
+    @Override public File fresh() {
+        File f = new File(top, "fresh");
+        f.mkdirs();
+        return f;
+    }
+
+    @Override public String fits(File apk, int number) {
+        return fits;
+    }
+
+    @Override public boolean may() {
+        return may;
+    }
+
+    @Override public void permit(Later then) {
+        asked.add("permit");
+        may = allows;
+        then.got(new JSONObject());
+    }
+
+    @Override public void put(File apk, boolean seen) throws IOException {
+        if (dead) throw new IOException("dead");
+        asked.add("put " + apk.getName() + " " + seen);
+        put = apk;
+    }
+
+    @Override public void quiet() {
+        asked.add("quiet");
     }
 
     // ---- files: "in/number" are the ones still coming, their name lies beside them

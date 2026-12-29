@@ -172,6 +172,26 @@ class World:
         if o["who"] == "box":
             until(self.hello)
 
+    def fresh(self, o):
+        """The PC has a new version of the app. file: this one, else anything of that size. lie: it says something else about it than what it hands out."""
+        at = self.box.state + "/updates"; self.box.off(); shutil.rmtree(at, ignore_errors=True); os.makedirs(at)
+        data = open(o["file"], "rb").read() if "file" in o else random.Random(o["number"]).randbytes(o["size"])
+        with open(f"{at}/Legion-{o['number']}.apk", "wb") as f:
+            f.write(data)
+        with open(at + "/app.json", "w") as f:
+            json.dump({"number": o["number"], "date": "2026-12-30", "size": len(data), "sha256": "0" * 64 if o.get("lie") else hashlib.sha256(data).hexdigest()}, f)
+        self.box.on()
+        return bool(until(self.hello))
+
+    def old(self, o):
+        """The PC as it was before it could renew anything, or as it is now."""
+        global CODE
+        self.box.off(); new = CODE
+        if o["yes"]:
+            os.makedirs(TOP + "/old/tools", exist_ok=True); CODE = shutil.copy(new, TOP + "/old/tools/legion.py")
+        self.box.on(); CODE = new
+        return bool(until(self.hello))
+
     def bend(self, o):
         line = self.far if o.get("of") == "go" else self.line
         for k, v in o["how"].items():

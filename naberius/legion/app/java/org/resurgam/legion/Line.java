@@ -351,7 +351,18 @@ final class Line {
 
     /** One piece of a file. stamp: which version of it, or "". */
     Piece piece(String where, long first, int size, String stamp, double seconds, Halt halt) throws Away, No {
-        Reply r = bytes("/look/read?at=" + Text.encode(where) + "&first=" + first + "&size=" + size + (stamp.isEmpty() ? "" : "&stamp=" + Text.encode(stamp)), seconds, halt);
+        return piece("/look/read?at=" + Text.encode(where) + "&first=" + first + "&size=" + size + (stamp.isEmpty() ? "" : "&stamp=" + Text.encode(stamp)), first, size, seconds, halt);
+    }
+
+    /** One piece of the new version of this app with that number. */
+    Piece app(long first, int size, int number, double seconds, Halt halt) throws Away, No {
+        Piece p = piece("/app/file?first=" + first + "&size=" + size, first, size, seconds, halt);
+        if (!p.stamp.equals(String.valueOf(number))) throw new No(409, "changed", "An even newer one came in between.");
+        return p;
+    }
+
+    private Piece piece(String path, long first, int size, double seconds, Halt halt) throws Away, No {
+        Reply r = bytes(path, seconds, halt);
         String[] p = r.get("legion-file").split(" ");
         try {
             Piece got = new Piece(r.body, r.length, Long.parseLong(p[0]), Long.parseLong(p[2]), p.length > 3 ? p[3] : "");
