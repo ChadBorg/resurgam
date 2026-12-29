@@ -1,17 +1,20 @@
 package org.resurgam.legion;
 
+import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
 
 import java.security.KeyStore;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /** The key to the mother box lies in Android's Keystore. It signs there; nobody can take it out again, not even this app. */
 final class Vault {
-    private static final String NAME = "legion";
+    private static final String NAME = "legion", BOX = "legion-box";
 
     private static KeyStore store() throws Exception {
         KeyStore s = KeyStore.getInstance("AndroidKeyStore");
@@ -58,9 +61,30 @@ final class Vault {
         }
     }
 
+    /** For what the app has to have in its hands, but shouldn't lie around open: locked with a key that stays in the Keystore. */
+    static byte[] wrap(byte[] what) throws Exception {
+        if (store().getKey(BOX, null) == null) {
+            javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            g.init(new KeyGenParameterSpec.Builder(BOX, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+            g.generateKey();
+        }
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, store().getKey(BOX, null));
+        byte[] iv = c.getIV(), in = c.doFinal(what), out = java.util.Arrays.copyOf(iv, iv.length + in.length);
+        System.arraycopy(in, 0, out, iv.length, in.length);
+        return out;
+    }
+
+    static byte[] unwrap(byte[] what) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, store().getKey(BOX, null), new GCMParameterSpec(128, what, 0, 12));
+        return c.doFinal(what, 12, what.length - 12);
+    }
+
     static void forget() {
         try {
             store().deleteEntry(NAME);
+            store().deleteEntry(BOX);
         } catch (Exception e) {
             // there is none
         }

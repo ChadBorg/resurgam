@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-look")
 KEPT = os.environ.get("NABERIUS_KEPT") or os.path.expanduser("~/.local/state/naberius/possess")
 STOPPED = f"{RUN}/stopped"
+TURN = f"{os.path.dirname(RUN)}/legion-eye/turn"
 RAW, SHOWN = "/sys/class/hidraw", "/sys/devices/virtual/input"
 MODEL = os.environ.get("NABERIUS_POSSESS_MODEL", "opus")
 LATE = .1                                       # seconds from a press until the picture shows it
@@ -136,6 +137,8 @@ class Eyes:
         except FileNotFoundError:
             pass
         text, e = self.path.encode() + b"\0", self.eye
+        with contextlib.suppress(OSError):              # somebody looks from afar (legion-eye): it leaves this one picture to him
+            os.utime(TURN); time.sleep(.02)
         e.taken, e.wanted = False, text
         e._send(e.control, 2, struct.pack("<I", len(text)) + text + b"\0" * (-len(text) % 4) + struct.pack("<II", 1, 0))
         end = time.monotonic() + 2
@@ -206,9 +209,16 @@ class Beside:
     def __init__(self):
         self.seen, self.fds = {}, {}
 
+    @staticmethod
+    def afar(e):
+        """What legion-eye plugged in: the hands of whoever plays from another device. Those are the owner's as well."""
+        with contextlib.suppress(OSError), open(f"{INPUT}/{e}/device/name") as f:
+            return f.read().strip() in ("Legion pad", "Legion touch", "Legion pointer", "Legion mouse", "Legion keyboard")
+        return False
+
     def look(self):
         """Opens what is new."""
-        there = {e for e in os.listdir(INPUT) if e.startswith("event") and "/devices/virtual/input/" not in os.path.realpath(f"{INPUT}/{e}")}
+        there = {e for e in os.listdir(INPUT) if e.startswith("event") and ("/devices/virtual/input/" not in os.path.realpath(f"{INPUT}/{e}") or self.afar(e))}
         self.seen = {e: fd for e, fd in self.seen.items() if fd is not None or e in there}
         for e in there - self.seen.keys():
             try:
@@ -223,7 +233,7 @@ class Beside:
                     plugged = f.read().strip() in ("0003", "0005")      # the volume buttons sit on a built-in keyboard
                 loose = plugged and not ours and (keys(272) and moves(0) or keys(30) and keys(28))
                 its = ours and "/vhci_hcd" in os.path.realpath(f"{INPUT}/{e}")         # the Go's own controller itself. His own presses come out of it
-                if keys(304) and not its or loose:              # an A button, a mouse button, or letters
+                if keys(304) and not its or loose or self.afar(e):      # an A button, a mouse button, or letters
                     fd = self.seen[e] = os.open(f"{DEVICES}/{e}", os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
                     self.fds[fd] = e
                 else:
@@ -352,7 +362,8 @@ class Hands:
             for fd in select.select(list(beside.fds), [], [], 0)[0]:
                 for kind, code, value in beside.read(fd):
                     moved += abs(value) if kind == 2 and code < 2 else 0        # a mouse that only lies there trembles a little
-                    if kind == 1 and value == 1 or moved > 80:
+                    stick = kind == 3 and (code in (16, 17) and value or abs(value) > 12000) and beside.afar(beside.fds.get(fd))
+                    if kind == 1 and value == 1 or moved > 80 or stick:
                         self.touched.set()
             try:
                 r = os.read(self.fd, 64)
@@ -845,12 +856,13 @@ def in_front():
 
 
 def streams():
-    """Whether Moonlight is showing the PC, or its window is open to do so: from there the same program goes on to show it."""
+    """Whether another device is on the screen. Moonlight shows the PC, or its window is open to do so: from there the same program goes on
+    to show it. Legion's own window shows the Thor, and no Claude may see or steer that one."""
     for p in filter(str.isdigit, os.listdir("/proc")):
         try:
             with open(f"/proc/{p}/cmdline", "rb") as f:
                 a = f.read().lower().split(b"\0")
-            if a[0].rsplit(b"/", 1)[-1].startswith(b"moonlight") and not {b"list", b"pair", b"quit"} & set(a[1:2]):
+            if a[0].rsplit(b"/", 1)[-1] == b"legion-glass" or a[0].rsplit(b"/", 1)[-1].startswith(b"moonlight") and not {b"list", b"pair", b"quit"} & set(a[1:2]):
                 return True
         except OSError:
             continue

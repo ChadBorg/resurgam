@@ -2,6 +2,9 @@
 #include "cool.h"
 #include "hold.h"
 #include "sayings.h"
+#include <fcntl.h>
+#include <unistd.h>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QFile>
 #include <QFileInfo>
@@ -177,6 +180,7 @@ QString Legion::reply(const QString &said) {
 
 // ---------------------------------------------------------------- doing it
 static QString place(QStandardPaths::StandardLocation l, const char *file) { return QStandardPaths::writableLocation(l) + file; }
+static QString home() { return place(QStandardPaths::GenericStateLocation, "/naberius/legion"); }
 bool Legion::paired() { return QFileInfo::exists(place(QStandardPaths::GenericStateLocation, "/naberius/legion/settings.json")); }         // nab-legion has it there exactly as long
 QString Legion::vessel() {
     if (!paired()) return {};
@@ -209,12 +213,40 @@ Legion::Legion(QObject *parent) : QObject(parent) {
         if (more) { more = false; look(); }
     });
     connect(&looker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) more = false; });
+    connect(&eyes, &QFileSystemWatcher::directoryChanged, this, &Legion::where);
+    pulse.setInterval(5000); connect(&pulse, &QTimer::timeout, this, &Legion::where);
     remind.setSingleShot(true); remind.setInterval(20 * 60 * 1000);
     connect(&remind, &QTimer::timeout, this, [this] { if (asked.isEmpty() || ++reminders > 3) return; due = true; look(); });
 }
 Legion::~Legion() { looker.disconnect(this); if (looker.state() != QProcess::NotRunning) { looker.kill(); looker.waitForFinished(500); } }
 void Legion::begin() { look(); }
+// What nab-legion's service knows (class Here in tools/legion.py). If it doesn't run any more, nobody can say that he's somewhere else: then he's here.
+void Legion::where() {
+    const QString dir = home(); QString at;
+    if (QFile f(dir + "/one.json"); f.open(QIODevice::ReadOnly)) {
+        const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+        const int line = ::open(qPrintable(dir + "/poke"), O_WRONLY | O_NONBLOCK | O_CLOEXEC);      // it holds the other end as long as it lives
+        if (line >= 0) {
+            ::close(line); at = o["at"].toString(); if (!QStringList{"go", "thor", "box", "window"}.contains(at)) at.clear();
+            for (const QJsonValue v : o["tears"].toArray()) {
+                const QJsonObject t = v.toObject(); const QString id = t["id"].toString(); if (id.isEmpty() || torn.contains(id)) continue;
+                torn << id; if (torn.size() > 50) torn.removeFirst();
+                const double wait = t["ms"].toDouble() - QDateTime::currentMSecsSinceEpoch(); if (wait > -1500 && wait < 10000) emit tear(t["from"].toString(), t["to"].toString(), std::max(0, int(wait)));
+            }
+        }
+    }
+    if (calling && at != "go") at.clear();      // I have just called him, and the PC may not have heard it yet
+    if (at.isEmpty() || at == "go") pulse.stop(); else if (!pulse.isActive()) pulse.start();
+    if (at != seat) { seat = at; emit moved(); }
+}
+void Legion::claim(bool here) {
+    if (!paired() || (seat == "go") == here || (here && playing())) return;
+    if (!here) { run({"he"}, false, [](int, const QString &) {}); return; }
+    ++calling; run({"he", "here"}, false, [this](int, const QString &) { QTimer::singleShot(1500, this, [this] { --calling; where(); }); });
+    where();
+}
 void Legion::look() {
+    if (const QString dir = home(); paired() && eyes.directories().isEmpty() && eyes.addPath(dir)) where();
     if (!paired()) { if (!news.isEmpty() || open) { news.clear(); asked = {}; fresh = owed = false; open = 0; emit changed(); } return; }
     if (looker.state() != QProcess::NotRunning) { more = true; return; }
     looker.start(tool(), {"news", "--json"});

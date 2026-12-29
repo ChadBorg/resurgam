@@ -1,5 +1,5 @@
 # The cave's sounds
-Made by our own code out of noise and four recordings that belong to everybody, from Wikimedia Commons:
+Made by our own code out of noise and three recordings that belong to everybody (public domain), all from Wikimedia Commons:
 - "Dry grass burning in open fireplace.ogg", public domain: the crackle in `fire` and `burns`
 - "Looking up a word in the dictionary.ogg", public domain: `page1` to `page3`, `paper`
 - "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `staff*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, a little of `slam`

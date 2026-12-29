@@ -60,6 +60,7 @@ final class Sheet extends FrameLayout implements Stage.Page {
     @SuppressWarnings("deprecation")
     private void fill() {
         removeAllViews();
+        if (eye != null) addView(eye.view, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER));
         web = new WebView(getContext());
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -195,6 +196,35 @@ final class Sheet extends FrameLayout implements Stage.Page {
     @Override public boolean onFilterTouchEventForSecurity(MotionEvent e) {
         droid.shell.covered = (e.getFlags() & MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0;
         return super.onFilterTouchEventForSecurity(e);
+    }
+
+    // ---------------------------------------------------------------- another device's screen, behind the page
+
+    private Eye eye;
+
+    /** Nothing: there is none here (any more). */
+    void picture(Eye which) {
+        if (eye == which) return;
+        if (eye != null) removeView(eye.view);
+        eye = which;
+        if (which == null) return;
+        if (which.view.getParent() instanceof FrameLayout) ((Sheet) which.view.getParent()).picture(null);
+        addView(which.view, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER));
+    }
+
+    View picture() {
+        return eye == null ? null : eye.view;
+    }
+
+    private boolean across;                             // the fingers that are down now went to the other device
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (eye != null && (across || e.getActionMasked() == MotionEvent.ACTION_DOWN)) {
+            across = droid.pad.touch(e, eye.view);
+            if (across) return true;
+        }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) across = false;
+        return super.dispatchTouchEvent(e);
     }
 
     /** Back closes the keyboard first. */

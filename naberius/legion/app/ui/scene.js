@@ -17,6 +17,7 @@ import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
 import {tear} from "./tear.js"
+import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
 import {bookcase, NICHE} from "./room.js"
 const BACK = .84          // how large the staff is back there
@@ -37,13 +38,17 @@ const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.ma
 export function draw(stage, s) {
   const put = (key, make, x, y, o) => stage.sprite(stage.part(key, make), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. grown: how far the dark has climbed up him, poured: how far he's been pulled through the seal. Then he's put together as one picture first, and the dark is laid on that
-  const whole = s.grown > 0 || s.poured != null, heap = []; let is = ""; if (!whole) stage.raw = stage.one = null
-  const him = (key, make, x, y, o) => { if (!whole) { const p = stage.part(key, make); stage.sprite(p, x, y, o); return p } const raw = stage.raw ||= new Map(); let p = raw.get(key); if (!p) raw.set(key, p = make()); heap.push([p, x - X, y - Y, o && o.flip]); is += `${key}@${x},${y};`; return p }
+  const whole = s.grown > 0 || s.poured != null, heap = []
+  // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
+  const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let inside = null, is = ""; if (!whole) { stage.one = null; if (!hole?.open) stage.raw = null } const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
+  const him = (key, make, x, y, o) => { if (!whole && !inside) { const p = stage.part(key, make); stage.sprite(p, x, y, o); return p } const raw = stage.raw ||= new Map(); let p = raw.get(key); if (!p) raw.set(key, p = make()); (inside || heap).push([p, x - X, y - Y, o && o.flip, o && o.lift]); is += `${key}@${x},${y};`; return p }
   const him_all = (foot, high) => {
     if (!heap.length) return; if (!stage.one || stage.one.is !== is) { const e = new Sheet(260, 216, 130, 190); for (const h of heap) into(e, ...h); stage.one = {is, e, id: stage.ones = (stage.ones || 0) + 1} } heap.length = 0; is = ""
     const {e, id} = stage.one, g = q(s.grown ?? 1, 24), k = s.poured == null ? -1 : q(s.poured, 12), copy = () => Object.assign(new Sheet(e.w, e.h, e.ox, e.oy), {data: e.data.slice()}); put(`all${id},${g},${s.flame || 0},${k}`, () => { const d = grown(copy(), 0, foot, high, s.poured == null ? g : 1, s.flame || 0); return k < 0 ? d : poured(d, k, foot, high, s.goer ? s.goer.x : 0) }, X, Y)
   }
   stage.start()
+  // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
+  if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: [6, 7].some(i => s.own?.(i) > .5) ? 1 : 0}) }          // it's the light of the two pairs in front, so it has their colour
   for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: 34, r: .5 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
@@ -67,7 +72,9 @@ export function draw(stage, s) {
   const staffs = () => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
     if (g.k !== 0) { const {up = 0, ...h} = g, c = {k: 1, turn: 0, lit, ...h}; him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null && !s.goer?.staff && !s.waits) staffs()
-  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); if (s.waits && !(s.waits.y < -20) && !before) waits(); if (before) { goer(s.goer); if (s.waits) waits() } put("skull", skull, X - 66, Y + 3 - (s.hop || 0));          // waits: the staff stands by itself, near him candles("arms")
+  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); if (s.waits && !(s.waits.y < -20) && !before) waits(); if (before) { goer(s.goer); if (s.waits) waits() } put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms")          // waits: the staff stands by itself, near him
+  if (s.seat && !s.seat.front) seat(s.seat)
+  if (hole) { const e = {...hole, own: s.rent.own ?? 1, beat: Math.floor(t * 8) % 4}; put("beyond" + pose(e), () => beyond(e), X, Y); if (hole.open > .5) lamps.push({x: X + 43, y: Y - 128, z: 17, r: 26, k: 1.1 * (.94 + .06 * Math.sin(t * 9)), own: 1}); if (s.rent.holds) inside = []; else seam() }
   for (const [i, r] of (s.runs || []).entries()) if (r.k > .06) { const o = {...r, k: q(r.k ?? 1, 24)}; put("run" + i + JSON.stringify(o), () => runner(o), X, Y) }
   for (const b of s.bats) if (b.back && !b.under) bat(b)
   if (s.tear) { const {x, y, bat: who, ...o} = s.tear, w = who && {...who, x: Math.round(who.x), y: Math.round(who.y), phase: q((who.phase || 0) / 2 / Math.PI % 1, 12) * 2 * Math.PI, fold: q(who.fold || 0, 4), big: q(who.big || .92, 12), gone: q(who.gone || 0, 4)}, e = {...o, down: q(o.down ?? 1, 12), open: q(o.open ?? 1, 10), beat: Math.floor(t * 8) % 4}
@@ -80,6 +87,8 @@ export function draw(stage, s) {
   }
   // He himself on his feet, back there. staff: {x: where its foot stands before him, y, lean}
   function goer({x, y = -27, flip, staff: st, ...o}) { if (o.t == null) o.breath = Math.round(s.breath || 0); for (const k in o) if (o[k] == null) delete o[k]; const k = (o.size || .82) / .82; if (st) wand(X + x + (flip ? -1 : 1) * st.x * k, Y + y, {...st, y: st.y * k, size: Math.round(50 * BACK * k) / 50}, flip); him("goer" + pose({...o, staff: st ? 1 : 0}), () => walker({...o, staff: st ? 1 : 0}), X + x, Y + y, {flip}) }
+  // The book where he left it: on the seat, or on its way there. front: it falls out of the tear, before its edges. And a letter that a bat has laid on it
+  function seat({x = -1, y = SEAT, tip, up, letter: l}) { if (up) put(`edge0,0,${up},0,false`, () => edge({lean: up}), X + x, Y + y); else if (tip != null) put(`tipped${tip}`, () => tipped(tip), X + x, Y + y); else put("edge0,0,0,0,true", () => edge({lean: 0, lies: true}), X + x, Y + y); if (l) paper(stage, s, {...l, x: X + l.x, y: Y + l.y}) }
   function hanging(b) { const o = {sway: q(b.sway || 0, 2), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0, breath: b.breath || 0, turn: b.turn || 0, ear: b.ear || 0, shiver: b.shiver || 0, yawn: b.yawn || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {
@@ -90,8 +99,8 @@ export function draw(stage, s) {
   }
   if (s.staffX != null) staffs()
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
-  const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, feet = s.stands != null && !s.away          // on his feet: a body of its own
-  if (feet) {
+  const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
+  if (up) {
     const o = {breath: br, hem: Math.round(s.hem || 0), drop: s.armR.what === "case" ? 2 : 0, bend: q(s.stands, 8), sway: chest, tails: q(s.tails || 0, 8)}; him("figure" + pose(o), () => figure(o), X, Y)
     for (const [a, d] of [[s.armL, -1], [s.armR, 1]]) { const o = {kind: a.what === "case" ? "hangs" : a.wrist[1] - a.elbow[1] > 8 ? "leans" : "reach", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br}; him("sleeved" + pose(o), () => sleeved(o), X, U, {flip: d < 0}) }
     { const o = {breath: br, bare: true, hunch: q(s.hunch || 0, 4)}; him("yoke" + pose(o), () => yoke(o), X + chest, U) }
@@ -100,34 +109,45 @@ export function draw(stage, s) {
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { if (a && falls(a)) { const o = {kind: "hangs", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br - Math.round(low || 0)}; him("sleeved" + pose(o), () => sleeved(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}); continue } const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie"}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
   { const o = {breath: br, hunch: q(s.hunch || 0, 4)}; him("yoke" + br + (o.hunch ? "," + o.hunch : ""), () => yoke(o), X + chest, U) } { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.drawn && {in: s.drawn}), ...(s.taut && {taut: s.taut})}; him("lap" + pose(o), () => lap(o), X, Y) }
   }
-  const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((feet || falls(a)) && {way: [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]]})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
+  const arms = (a, d) => { if (!a) return null; const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((up || falls(a)) && {way: [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]]})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
   const outer = (h, d) => { const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0}; him("side" + pose(o), () => side(o), X + sway + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   if (!s.away) { outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0}; him("mid" + pose(o), () => middle(o), X + sway + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0)
-  if (b.none || s.away) {} else if (feet) { him(`carried${q(b.k ?? 1, 8)},${b.lean ?? -2}`, () => carried({k: q(b.k ?? 1, 8), lean: b.lean ?? -2}), X + b.x, by); arms(s.armR, 1) } else if (b.one) { const inR = (s.armR?.what === "grasp" || s.armR?.what === "keep"); if (inR) arms(s.armR, 1); const rests = s.armL.what === "rests" || s.armL.what === "slide" || b.lies && s.armL.what === "swing"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 16); if (b.lift != null) b.lift < 90 ? him(`lifted${b.lift}`, () => lifted(b.lift), X + b.x, by) : him(`carried${q(b.k ?? 1, 8)},${b.lean ?? 0},0`, () => carried({k: q(b.k ?? 1, 8), lean: b.lean ?? 0, under: false}), X + b.x, by); else if (b.tip != null) him(`tipped${b.tip}`, () => tipped(b.tip), X + b.x, by); else if (b.edge) him(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else him(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under" || a.what === "grasp" || a.what === "keep") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (inR) { const a = s.armR, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: 0, loose: a.loose || 0}; him("front" + pose(o), () => arm(o).front, X, U) } if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
-  const L = s.away || b.one && !feet || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
-  if (!s.away && !(feet && b.one) && !(b.one && (s.armR?.what === "grasp" || s.armR?.what === "keep"))) arms(s.armR, 1)
+  if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL; if (a.what === "under") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: 0}; him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) } }          // his hand, just as the book leaves it: behind it now
+  if (b.none || s.away) {} else if (up) { him(`carried${q(b.k ?? 1, 8)},${b.lean ?? -2}`, () => carried({k: q(b.k ?? 1, 8), lean: b.lean ?? -2}), X + b.x, by); arms(s.armR, 1) } else if (b.one) { const inR = (s.armR?.what === "grasp" || s.armR?.what === "keep"); if (inR) arms(s.armR, 1); const rests = s.armL.what === "rests" || s.armL.what === "slide" || b.lies && s.armL.what === "swing"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 16); if (b.lift != null) b.lift < 90 ? him(`lifted${b.lift}`, () => lifted(b.lift), X + b.x, by) : him(`carried${q(b.k ?? 1, 8)},${b.lean ?? 0},0`, () => carried({k: q(b.k ?? 1, 8), lean: b.lean ?? 0, under: false}), X + b.x, by); else if (b.tip != null) him(`tipped${b.tip}`, () => tipped(b.tip), X + b.x, by); else if (b.edge) him(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else him(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under" || a.what === "grasp" || a.what === "keep") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (inR) { const a = s.armR, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: 0, loose: a.loose || 0}; him("front" + pose(o), () => arm(o).front, X, U) } if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
+  const L = s.away || b.one && !up || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
+  if (!s.away && !(up && b.one) && !(b.one && (s.armR?.what === "grasp" || s.armR?.what === "keep"))) arms(s.armR, 1)
+  if (inside && s.letter?.within) paper(null, s, s.letter, him)
+  if (inside && sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; him("front" + pose(o), () => arm(o).front, X, U) }
+  if (inside) { const list = inside; inside = null; const dim = s.rent.dim ?? 1; put(`in${pose(hole)},${dim};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, {...hole, dim}) }, X, Y); seam() }
   him_all(0, 168)
+  if (s.seat?.front) seat(s.seat)
   for (const [i, h] of (s.hands || []).entries()) put("dark" + i + JSON.stringify(h), () => grasped(h), X, Y)
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
-  if (s.letter && !s.letter.broke) paper(stage, s, s.letter)
-  if (sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
+  if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
+  if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   candles(false)
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   if (stage.spilled) { stage.spilled = false; return draw(stage, s) }          // no room was left on the sheet of parts, it began anew: so do we
   stage.finish({time: t, floorY: FLOOR, pale: s.pale ?? 1, lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
-    book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || feet ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
+    book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
+}
+// The marks of his claws in the slab, each toe a scratch with a lighter lower edge. They lie where his feet do, so with him there one doesn't see them
+function feet() {
+  const s = new Sheet(100, 26, 50, 10); for (const [x, y, toes] of [[-18, 0, [[-12, 1], [-6, 5.4], [3, 6.4], [9, 2.6]]], [27.6, 3, [[-11, 3], [-3, 6.4], [6, 6], [12, 1.4]]]]) for (const [a, b] of toes) for (const [d, m, l] of [[1, M.rock, 3], [0, M.dark, -1]]) s.line([[x + a * .42, y + b * .3 + d], [x + a * .8, y + b * .8 + d], [x + a, y + b + d]], [1, 1.5, 1], m, {flat: true, lift: l})
+  return s
 }
 // The letter; burnt: 0 to 1, how much of it the fire has taken. The edge of the fire stands where the copy stands.
-function paper(stage, s, l) {
+function paper(stage, s, l, him) {          // him: it's in his hand, on the other side of the tear
   const p = letter(l.count || 1), n = Math.round(q(l.burnt || 0, 60) * p.whole), key = `letter${l.count || 1},${q(l.burnt || 0, 60)},${s.fire > 0 ? 1 : 0}`
-  const part = stage.part(key, () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, rank] of p.dots) { const d = rank - n; if (m === M.wax) { if (d >= 0 || !n) e.put(Math.round(x - p.w / 2 + 30), Math.round(y - p.h / 2 + 25), n && d < 8 ? M.ember : m, nx, ny, n && d < 8 ? 1.4 : lift); continue } if (d < 0 && n) { if (d > -26) e.put(x - p.w / 2 + 30, y - p.h / 2 + 25, M.char, 0, 0, grain(x, y) > .5 ? -.5 : .4); continue } const X = Math.round(x - p.w / 2 + 30), Y = Math.round(y - p.h / 2 + 25); if (n && d < 12) e.put(X, Y, M.ember, 0, 0, d < 5 ? 2 : .5); else if (n && d < 48) e.put(X, Y, M.char, 0, 0, d < 26 ? 1 : 2.4); else e.put(X, Y, m, nx, ny, lift) } return e })
-  stage.sprite(part, l.x, l.y)
+  const make = () => { const e = new Sheet(60, 50, 30, 25); for (const [x, y, m, lift, nx, ny, rank] of p.dots) { const d = rank - n; if (m === M.wax) { if (d >= 0 || !n) e.put(Math.round(x - p.w / 2 + 30), Math.round(y - p.h / 2 + 25), n && d < 8 ? M.ember : m, nx, ny, n && d < 8 ? 1.4 : lift); continue } if (d < 0 && n) { if (d > -26) e.put(x - p.w / 2 + 30, y - p.h / 2 + 25, M.char, 0, 0, grain(x, y) > .5 ? -.5 : .4); continue } const X = Math.round(x - p.w / 2 + 30), Y = Math.round(y - p.h / 2 + 25); if (n && d < 12) e.put(X, Y, M.ember, 0, 0, d < 5 ? 2 : .5); else if (n && d < 48) e.put(X, Y, M.char, 0, 0, d < 26 ? 1 : 2.4); else e.put(X, Y, m, nx, ny, lift) } return e }
+  if (him) him(key, make, l.x, l.y); else stage.sprite(stage.part(key, make), l.x, l.y)
 }
+export const SEAT = -32                                       // where the seat of his chair is, if something lies on it
 export const LIE = {elbow: [60, -55], wrist: [54, -46], what: "lie"}, UNDER = {elbow: [59, -52], wrist: [22, -40], what: "under"}
 // How everything stands when nothing is going on.
 export function rest(time) {
@@ -137,4 +157,4 @@ export function rest(time) {
 }
 
 // One sheet laid into another, to where it stands in the picture
-function into(to, p, x, y, flip) { for (let b = 0; b < p.h; b++) for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (p.data[i + 3]) to.put(Math.round(x) + (flip ? p.ox - a - 1 : a - p.ox) + to.ox, Math.round(y) + b - p.oy + to.oy, p.data[i], (p.data[i + 1] / 127.5 - 1) * (flip ? -1 : 1), p.data[i + 2] / 127.5 - 1, (p.data[i + 3] - 128) / 16) } }
+function into(to, p, x, y, flip, lift = 0) { for (let b = 0; b < p.h; b++) for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (p.data[i + 3]) to.put(Math.round(x) + (flip ? p.ox - a - 1 : a - p.ox) + to.ox, Math.round(y) + b - p.oy + to.oy, p.data[i], (p.data[i + 1] / 127.5 - 1) * (flip ? -1 : 1), p.data[i + 2] / 127.5 - 1, (p.data[i + 3] - 128) / 16 + lift) } }

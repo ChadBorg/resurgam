@@ -1,0 +1,35 @@
+// The lower screen while another device's screen is on the upper one: a pad for the pointer, letters, and the few switches. He goes on reading behind it.
+import {el, fill} from "./dom.js"
+const QUALITY = {sharp: "even", even: "quick", quick: "sharp"}, NAMES = {sharp: "Picture: sharpest", even: "Picture: balanced", quick: "Picture: fastest"}
+const btn = (words, run) => el("button", {class: "btn", onclick: () => { Shell.feel?.("tap"); run() }}, words)
+export class Hands {
+  constructor(root) { this.root = root }
+  show(s) {
+    if (s.state !== "on" && s.state !== "again") { this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
+    if (!this.box) {
+      this.had = ""; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.pad = el("div", {class: "pad_"}, this.says); this.track(this.pad)
+      this.line = el("input", {placeholder: "What you type goes over there", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
+      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.keys = el("div", {class: "keys"}, btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), this.line)
+      this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.pad, this.keys); this.root.append(this.box)
+    }
+    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.keys.hidden = !can("keys") && !can("text"); this.pad.dataset.on = can("mouse") ? "1" : ""
+    this.says.textContent = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || (can("mouse") ? "Move the pointer here. A tap clicks, two fingers tap for the right button or scroll, hold and move to pull." : "")
+  }
+  numbers(n) { if (this.box) this.how.textContent = `${Math.round(n.hz)}/s, ${Math.round(n.ms)} ms` }
+  // Only what's new goes over: what was taken back first, then the letters. Whole ones: an emoji is two halves in here and one letter over there
+  typed() { const now = [...this.line.value], had = [...this.had]; let same = 0; while (same < had.length && same < now.length && had[same] === now[same]) same++; for (let i = same; i < had.length; i++) Shell.steer.key(14); if (now.length > same) Shell.steer.text(now.slice(same).join("")); this.had = this.line.value }
+  // One finger moves the pointer, a tap is a click, two fingers are the wheel or the right button, hold and then move pulls
+  track(e) {
+    const all = new Map(); let begun = 0, far = 0, most = 0, held = false, wait = 0
+    e.addEventListener("pointerdown", p => {
+      if (!e.dataset.on) return; e.setPointerCapture(p.pointerId); all.set(p.pointerId, [p.clientX, p.clientY]); if (all.size > 1) { most = Math.max(most, all.size); return clearTimeout(wait) }
+      this.says.hidden = true; begun = performance.now(); far = 0; most = 1; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
+    })
+    e.addEventListener("pointermove", p => {
+      const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
+      all.set(p.pointerId, [p.clientX, p.clientY]); far += way; if (all.size > 1) return Shell.steer.wheel(-dx * 4, dy * 4); const quick = 1.6 + Math.min(2.4, way / 9); Shell.steer.move(dx * quick, dy * quick)
+    })
+    const up = p => { if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && performance.now() - begun < 300) Shell.steer.click(most > 1 ? 1 : 0); held = false }
+    e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up)
+  }
+}

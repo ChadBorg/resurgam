@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.NotificationManager;
+import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -12,6 +13,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -52,7 +54,7 @@ import org.json.JSONObject;
 /** What the shell needs of Android, and who is on which screen. */
 final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayManager.DisplayListener {
     static final String FOCUS = "org.resurgam.legion.FOCUS";
-    private static final int SPEAK = 1, PICK = 2, PERMIT = 3;
+    private static final int SPEAK = 1, PICK = 2, PERMIT = 3, SHOW = 4, EAR = 10;
     private static final long WAIT = 3000;              // so long an activity may take to come up on the other screen
 
     final App app;
@@ -73,6 +75,9 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     private final Map<Integer, Later> waiting = new HashMap<>();
     private volatile boolean tilts, senses;
     private final Room room;
+    private static final int ASK = 9;
+    private boolean told, asking;                       // told: something was carried, so there is something to be told. asking: Android's question is up
+    private int tries;
     private int running, percent = -1, reads;           // what the notification is about
     private String carried = "", read = "";
     private boolean sensing;
@@ -85,6 +90,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         speaker = new Speaker(app.getSystemService(AudioManager.class), main, this);
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
+        shell.stage.moved = () -> main.post(this::place);
         room = new Room(app, main, what -> shell.on(() -> shell.sense(what)));
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
     }
@@ -110,6 +116,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     void back(Main m) {
         if (front != m) return;
         front = null;
+        asking = false;                                 // no answer comes to a window that's gone
         unshow();
         if (m.isFinishing() && cave != null) cave.finishAndRemoveTask();
     }
@@ -301,6 +308,144 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         });
     }
 
+    // ---------------------------------------------------------------- another device's screen on this one
+
+    volatile Eye eye;
+
+    /** The picture lies behind the page with the work, wherever that is. */
+    private void place() {
+        Sheet a = front == null ? null : front.sheet, b = show != null ? show.sheet : cave != null ? cave.sheet : null, there = shell.stage.main() == shell.stage.second ? b : a;
+        Eye e = eye;
+        if (a != null && a != there) a.picture(null);
+        if (b != null && b != there) b.picture(null);
+        if (there != null) there.picture(e);
+    }
+
+    /** Asked for on any thread but the main one, which has to make it. */
+    @Override public Lens lens() {
+        final java.util.concurrent.FutureTask<Eye> made = new java.util.concurrent.FutureTask<>(() -> {
+            Eye e = eye = new Eye(this, app);
+            place();
+            return e;
+        });
+        if (Looper.myLooper() == Looper.getMainLooper()) made.run();
+        else main.post(made);
+        try {
+            return made.get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    void unsee(Eye old) {
+        main.post(() -> {
+            if (eye == old) eye = null;
+            place();
+            if (old.view.getParent() instanceof Sheet) ((Sheet) old.view.getParent()).picture(null);
+        });
+    }
+
+    /** The screen a picture would be on. */
+    Display glass() {
+        Main m = front;
+        return m != null ? m.where() : app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+    }
+
+    @Override public Apollo.Own own() throws java.security.GeneralSecurityException {
+        try {
+            if (!kept("paper").isEmpty()) return new Papers(Text.unhex(kept("paper")), Vault.unwrap(Text.unhex(kept("paperkey"))));
+        } catch (Exception e) {
+            log("papers: " + e.getClass().getSimpleName());     // new ones, and the digits once more
+        }
+        try {
+            byte[][] made = Papers.make();
+            String locked = Text.hex(Vault.wrap(made[1]));
+            keep("paper", Text.hex(made[0]));
+            keep("paperkey", locked);
+            keep("apollo", "");
+            return new Papers(made[0], made[1]);
+        } catch (java.security.GeneralSecurityException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new java.security.GeneralSecurityException(e);
+        }
+    }
+
+    // ---------------------------------------------------------------- this screen for another device
+
+    private boolean rung, back;                         // the app was only opened to say yes. It has to come to the front again
+    private Runnable answered;
+
+    @Override public Scene scene() {
+        return new Open.Showing(this);
+    }
+
+    /** Termux has rung (legion://sight): the owner comes only to say yes. */
+    void rung() {
+        rung = true;
+    }
+
+    /** What the owner has to allow, one after the other: the sign over other apps (once), the sound (asked once), and Android's own question (every time). */
+    void consent(Open.Showing s) {
+        if (s.over) return;
+        Screen h = host();
+        if (!Mark.may(app)) {
+            if (h != null && !back) {
+                back = true;
+                say("Somebody wants to see this screen. For that Legion has to show its sign over other apps: turn that on here once.");
+                settings(h, new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
+            }
+            main.postDelayed(() -> consent(s), 400);    // until it's allowed, or nobody waits any more
+            return;
+        }
+        if (h == null) {
+            if (back) app.startActivity(new Intent(app, Main.class).setAction(FOCUS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            back = false;
+            main.postDelayed(() -> consent(s), 400);
+            return;
+        }
+        back = false;
+        if (Engine.THERE && kept("ear").isEmpty() && app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            keep("ear", "asked");
+            answered = () -> consent(s);
+            h.requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, EAR);
+            return;
+        }
+        ask(SHOW, app.getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(), got -> {
+            if (!got.optBoolean("ok")) s.who.ended("refused");
+        }, Text.object("ok", false));
+        showing = s;
+    }
+
+    private Open.Showing showing;
+
+    private void consented(Intent data) {
+        Open.Showing s = showing;
+        showing = null;
+        if (data == null || s == null || s.over) return;
+        Open.asked = s;
+        app.startForegroundService(new Intent(app, Open.class).putExtra("yes", data));
+        if (rung && front != null) front.moveTaskToBack(true);      // back to what they were doing
+        rung = false;
+    }
+
+    private static boolean settings(Screen h, Intent where) {
+        try {
+            h.startActivity(where);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
+    }
+
+    @Override public void allow(String what, Later then) {
+        main.post(() -> {
+            Screen h = host();
+            boolean touch = what.equals("touch"), ok = h != null && (touch || what.equals("sign")) && settings(h, touch ? new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) : new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
+            then.got(Text.object("ok", ok, "words", !ok ? "Android's settings don't open from here." : touch ? "Pick Legion there and turn it on. If Android says no: Settings, Apps, Legion, the three dots on top, Allow restricted settings. Then once more." : ""));
+        });
+    }
+
     // ---------------------------------------------------------------- how it is held
 
     @Override public void tilt(boolean on) {
@@ -368,6 +513,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         } catch (IOException | org.json.JSONException e) {
             log("facts: no new.json");
         }
+        RoleManager roles = app.getSystemService(RoleManager.class);
         try {
             android.content.pm.PackageInfo i = WebView.getCurrentWebViewPackage();
             web = i == null ? "" : i.versionName;
@@ -379,7 +525,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
         return Text.object("app", own, "number", number, "date", about.optString("date"), "new", Text.list(about, "new"), "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
                 "speak", new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager()) != null,
-                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
+                "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "hold", roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT), "held", roles.isRoleHeld(RoleManager.ROLE_ASSISTANT), "touch", Touch.on(), "sign", Mark.may(app), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
     }
 
     @Override public String kept(String name) {
@@ -401,7 +547,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify", "version"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify", "version", "shown", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
@@ -524,6 +670,11 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             then.got(new JSONObject());
             return;
         }
+        if (request == SHOW) {
+            then.got(Text.object("ok", data != null));
+            consented(data);
+            return;
+        }
         if (request == SPEAK) {
             List<String> said = data == null ? null : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             String text = said == null || said.isEmpty() || said.get(0) == null ? "" : said.get(0);
@@ -539,7 +690,49 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         });
     }
 
+    /** Where the owner says who comes when Home is held. An app can't put itself there. */
+    @Override public void assistant(Later then) {
+        main.post(() -> {
+            Screen h = host();
+            for (String where : new String[] {Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) {
+                try {
+                    if (h == null) break;
+                    h.startActivity(new Intent(where));
+                    then.got(Text.object("ok", true, "words", ""));
+                    return;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    // the next one is a step further away
+                }
+            }
+            then.got(Text.object("ok", false, "words", "Android's settings don't open from here. Look there under Apps, Default apps, Digital assistant app."));
+        });
+    }
+
     // ---------------------------------------------------------------- files
+
+    /** The picture he looked at (Held). to: "box:", "go:", or nothing: then the page asks. It ends here in any case. */
+    void held(Bitmap picture, String name, String to) {
+        carry(1, "Sending a picture", -1);                  // now, while something of ours is to be seen: later Android wouldn't allow it
+        shell.hands.execute(() -> {
+            String ref = "";
+            try {
+                ref = store.begin(name, true);
+                try (OutputStream out = store.append(ref)) {
+                    if (!picture.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("picture");
+                }
+                JSONArray files = new JSONArray().put(Text.object("name", name, "size", store.have(ref), "ref", ref));
+                if (to.isEmpty()) shell.on(() -> shell.shared(files));
+                else shell.send(files, to);
+            } catch (IOException e) {
+                log("held: " + e.getClass().getSimpleName());
+                if (!ref.isEmpty()) store.drop(ref);
+                main.post(() -> say("There is no room here for the picture, so nothing was sent."));
+            } finally {
+                picture.recycle();
+                if (!shell.carrier.busy()) shell.idle();
+            }
+        });
+    }
 
     private synchronized void notice() {
         if (running > 0 || reads == 0) Carry.show(app, running, carried, percent);
@@ -575,12 +768,38 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             this.percent = percent;
             notice();
         }
-        if (running > 0 && Build.VERSION.SDK_INT >= 33 && kept("notify").isEmpty() && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) main.post(() -> {
-            Activity h = host();
-            if (h == null || !kept("notify").isEmpty()) return;
-            keep("notify", "asked");                    // once, when there is something to be told
-            h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 9);
+        if (running > 0) main.post(() -> {
+            told = true;
+            question();
         });
+    }
+
+    /** Whether Legion may show notifications. Asked once something was carried, however short that was, and as soon as there is a page to ask on. It counts as asked when somebody has answered, not before. */
+    void question() {
+        if (!told || asking || tries > 2 || Build.VERSION.SDK_INT < 33 || kept("notify").equals("answered") || app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        Activity h = host();
+        if (h == null) return;
+        // the first version wrote down "asked" before anybody had seen the question. Android knows whether somebody said no
+        if (!kept("notify").isEmpty() && h.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            keep("notify", "answered");
+            return;
+        }
+        asking = true;
+        tries++;                                        // Android may take the question away again by itself: not for ever
+        h.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK);
+    }
+
+    /** What came of it. Nothing at all in it: the question was taken away before anybody could answer. */
+    void answered(int request, int[] results) {
+        if (request == EAR) {                           // yes or no: the screen is shown, with or without what is heard
+            Runnable r = answered;
+            answered = null;
+            if (r != null) r.run();
+            return;
+        }
+        if (request != ASK) return;
+        asking = false;
+        if (results.length > 0) keep("notify", "answered");
     }
 
     @Override public void hold(List<String> refs) {
@@ -623,7 +842,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             } catch (IOException e) {
                 log("share: " + e.getClass().getSimpleName());
             }
-            if (files.length() == 0) main.post(() -> say("Legion can't read what was shared."));
+            if (files.length() == 0) shell.on(() -> {
+                String why = "Legion can't read what was shared.";
+                if (!shell.words(why, true)) main.post(() -> say(why));
+            });
             else shell.on(() -> shell.shared(files));
         });
     }

@@ -13,14 +13,20 @@ public final class Main extends Screen {
         super.onCreate(saved);
         droid.front(this);
         // out of the list of recent apps Android starts it with the same words as back then: that isn't a new "Share"
-        if (saved == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) droid.shared(getIntent());
+        if (saved == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) came(getIntent());
+    }
+
+    /** legion://sight: somebody wants to see this screen. That only opens the app; who it is, the PC says. */
+    private void came(Intent i) {
+        if (Intent.ACTION_VIEW.equals(i.getAction())) droid.rung();
+        else droid.shared(i);
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (Droid.FOCUS.equals(intent.getAction())) return;
         droid.wanted();
-        droid.shared(intent);
+        came(intent);
     }
 
     @Override protected void onStart() {

@@ -126,6 +126,11 @@ public final class Check {
             return r == null ? new JSONObject() : r;
         }
 
+        void tell(String what, Object... with) {
+            JSONObject w = Text.object(with);
+            shell.on(() -> shell.hear(side, Text.object("do", what, "with", w).toString()));
+        }
+
         JSONObject call(String method, String path, JSONObject body) throws InterruptedException {
             return ask("call", "method", method, "path", path, "body", body);
         }
@@ -171,7 +176,7 @@ public final class Check {
     static Leaf top, low;
 
     static void begin() {
-        shell = new Shell(fake, fake, fake);
+        shell = fake.shell = new Shell(fake, fake, fake);
         top = new Leaf(shell, shell.stage.first, 1920, 1080);
         low = new Leaf(shell, shell.stage.second, 1240, 1080);
     }
@@ -205,7 +210,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds link looks pieces far copies breaks away fresh end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds papers link looks pieces far copies breaks away fresh sights shown one asleep end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -216,6 +221,11 @@ public final class Check {
                     case "breaks": breaks(); break;
                     case "away": away(); break;
                     case "fresh": fresh(); break;
+                    case "papers": papers(); break;
+                    case "sights": sights(); break;
+                    case "shown": shown(); break;
+                    case "one": one(); break;
+                    case "asleep": asleep(); break;
                     case "sounds": sounds(); break;
                     case "end": end(); break;
                     default: throw new IllegalArgumentException(part);
@@ -858,8 +868,16 @@ public final class Check {
         }
         until(() -> shell.state().optBoolean("online"), 12);
         want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "new", new JSONArray()).toString());
-        want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1, from 29 December.");
-        want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1, from 29 December.");
+        want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
+        fake.may = fake.allows = false;
+        want("the right to renew itself is missing, and nothing newer is out: the page knows", version().optBoolean("may"), false);
+        fake.asked.clear();
+        JSONObject no = top.ask("update", "what", "may");
+        want("Android's page opens all the same, and the owner didn't switch it on", fake.asked.contains("permit") && !no.optBoolean("ok") && no.optString("words").contains("Android's page"));
+        fake.allows = true;
+        want("the owner did: and the PC is asked at once", top.ask("update", "what", "may").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
+        want("the page knows that, too", last(top, "state").optJSONObject("version").optBoolean("may"));
+        want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
 
         fake.asked.clear();
         world.ask("fresh", "number", 2, "size", 3_300_000);
@@ -887,7 +905,7 @@ public final class Check {
         want("not again", version().optString("new"), "[]");
 
         world.ask("fresh", "number", 1, "size", 1000);
-        want("an older one stays where it is", !until(() -> !lies().isEmpty(), 3) && top.ask("update", "what", "look").optString("words").startsWith("Nothing newer. This is version 2"));
+        want("an older one stays where it is", !until(() -> !lies().isEmpty(), 3) && top.ask("update", "what", "look").optString("words").startsWith("Nothing newer. This is version 1.0.2"));
         world.ask("fresh", "number", 3, "size", 2_000_000, "lie", true);
         want("the PC says one thing and hands out another: thrown away", until(() -> version().optString("words").contains("didn't arrive in one piece"), 20) && lies().isEmpty() && step().isEmpty());
         JSONObject r = top.ask("update", "what", "now");
@@ -911,7 +929,7 @@ public final class Check {
         want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come"));
         world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
         until(() -> shell.state().optBoolean("online"), 12);
-        want("the next time it's whole", top.ask("update", "what", "look").optString("words").startsWith("Version 5 is here") && lies().toString().equals("[Legion-5.apk]"));
+        want("the next time it's whole", top.ask("update", "what", "look").optString("words").startsWith("Version 1.0.5 is here") && lies().toString().equals("[Legion-5.apk]"));
 
         // the owner wants it now
         fake.may = false;
@@ -962,6 +980,289 @@ public final class Check {
         want("everything else goes on", on);
         world.ask("old", "yes", false);
         want("and back", until(() -> shell.state().optBoolean("online"), 12));
+    }
+
+    // ---------------------------------------------------------------- the screens of the others
+
+    static void papers() throws Exception {
+        byte[][] made = Papers.make();
+        Papers p = new Papers(made[0], made[1]);
+        p.certificate().verify(p.certificate().getPublicKey());
+        p.certificate().checkValidity();
+        want("its own certificate", p.certificate().getSubjectX500Principal() + " " + p.certificate().getSigAlgName() + " " + p.certificate().getSerialNumber().signum(), "CN=Legion SHA256withRSA 1");
+        want("the same after it was kept", new Papers(made[0], made[1]).key().equals(p.key()));
+        byte[] film = {0, 0, 0, 1, 9, 16, 0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x65, 9, 9, 9, 9};
+        byte[][] sets = Nal.sets("h264", java.nio.ByteBuffer.wrap(film));
+        want("what the decoder has to know first", Text.hex(sets[0]) + " " + Text.hex(sets[1]), "00000001670102 000000016803");
+        film = new byte[] {0, 0, 0, 1, 0x40, 1, 1, 0, 0, 0, 1, 0x42, 1, 2, 0, 0, 1, 0x44, 1, 3, 0, 0, 1, 0x26, 1, 9, 9, 9};
+        sets = Nal.sets("hevc", java.nio.ByteBuffer.wrap(film));
+        want("and in the other kind", Text.hex(sets[0]) + " " + sets[1].length, "00000001400101" + "00000001420102" + "00000001440103" + " 0");
+        want("the keyboard", Codes.windows(30) + " " + Codes.windows(28) + " " + Codes.windows(105) + " " + Codes.windows(250), (int) 'A' + " 13 37 0");
+    }
+
+    static String sight() {
+        return shell.sight.state().optString("state");
+    }
+
+    /** What the pretend eye on the Go was told to press. */
+    static String pressed() throws Exception {
+        return String.valueOf(world.ask("pressed"));
+    }
+
+    static void sights() throws Exception {
+        top.clear();
+        world.ask("off", "who", "go");
+        want("asked for", top.ask("see", "head", "go").optBoolean("ok"));
+        want("the Go is off: " + shell.sight.state(), until(() -> sight().equals("over") && !shell.sight.state().optString("words").isEmpty(), 12));
+        world.ask("on", "who", "go");
+        want("there is no such screen", top.ask("see", "head", "app").optBoolean("ok"), false);
+        until(() -> {
+            try {
+                return top.list("go:/").optInt("status") == 200;
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }, 15);
+        long begun = System.nanoTime();
+        top.clear();
+        low.clear();
+        top.ask("see", "head", "go");
+        want("the Go's screen is there", until(() -> sight().equals("on"), 10));
+        want("after " + (System.nanoTime() - begun) / 1000000 + " ms", System.nanoTime() - begun < 3e9);
+        want("both pages hear how it goes", top.all("sight").stream().map(m -> m.optJSONObject("with").optString("state")).distinct().collect(java.util.stream.Collectors.joining(" ")) + low.all("sight").isEmpty(), "calling opening onfalse");
+        Fake.Glass g = fake.glass;
+        want("the pictures go to the glass: " + g.shape, until(() -> g.whole > 0 && g.some > 40, 3) && g.shape.equals("h264 1280x720 60 0"));
+        JSONObject now = shell.sight.state();
+        want("what the page knows", now.optString("see") + " " + now.optInt("w") + "x" + now.optInt("h") + " " + now.optJSONArray("steer") + " " + now.optString("where") + " " + now.optString("quality"), "go 1280x720 [\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"] desktop even");
+        want("numbers for whoever wants them", until(() -> top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 50 && m.optJSONObject("with").optInt("ms") >= 0), 4));
+        shell.sight.pad(1 | 1 << 11, 100, -200, 0, 0, 255, 0);
+        shell.sight.point(0, 1, 32768, 70000);
+        shell.sight.key(30, true);
+        top.tell("steer", "what", "move", "x", 5, "y", -3);
+        top.tell("steer", "what", "click", "button", 1, "down", true);
+        top.tell("steer", "what", "text", "text", "Grüße");
+        want("what is pressed arrives there", until(() -> {
+            try {
+                String p = pressed();
+                return p.contains("16 000008010064ff3800000000ff00") && p.contains("17 00018000ffff") && p.contains("20 001e01") && p.contains("18 00000005fffd") && p.contains("18 040000000000") && p.contains("21 4772c3bcc39f65");
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        want("a look goes on by itself for longer than the line's patience", !until(() -> !sight().equals("on"), 7));
+        g.blind = true;
+        until(() -> false, .3);
+        g.blind = false;
+        int whole = g.whole;
+        want("a picture was lost: a whole one is asked for", until(() -> {
+            try {
+                return pressed().contains("23 " + Text.hex(Text.bytes("{\"key\":true}")));
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3) && until(() -> g.whole > whole, 5));
+
+        top.clear();
+        world.ask("blink");
+        want("the line breaks: it's tried again, and it's back", until(() -> top.all("sight").stream().anyMatch(m -> m.optJSONObject("with").optString("state").equals("again")), 7) && until(() -> sight().equals("on"), 8));
+        shell.on(() -> shell.seen(shell.stage.second, false));
+        shell.on(() -> shell.seen(shell.stage.first, false));
+        want("they go: it ends", until(() -> g.closed == 1 && sight().equals("none"), 5) && until(() -> !eyes(), 5));
+        shell.on(() -> shell.seen(shell.stage.first, true));
+        shell.on(() -> shell.seen(shell.stage.second, true));
+        want("they are back: so is the screen", until(() -> fake.glass != g && sight().equals("on"), 8));
+        want("Back ends it", shell.leaves() && until(() -> sight().equals("none") && fake.glass.closed == 1, 5) && until(() -> !eyes(), 5));
+        want("and then Back is the page's again", !shell.leaves());
+
+        top.ask("see", "head", "go");
+        top.ask("see", "head", "go");
+        top.ask("see", "head", "go");
+        want("pressed three times: one look", until(() -> sight().equals("on"), 10) && !until(() -> !sight().equals("on"), 3));
+        top.tell("unsee");
+        want("over", until(() -> sight().equals("none") && !eyes(), 5));
+        want("the page can't ask the PC for a look by itself", top.call("POST", "/sight", Text.object("id", Text.number(32), "see", "go")).optInt("status"), 400);
+
+        top.ask("see", "head", "box");
+        want("the PC without Apollo: " + shell.sight.state(), until(() -> sight().equals("over"), 12) && shell.sight.state().optString("words").contains("Apollo"));
+        top.tell("unsee");
+        until(() -> sight().equals("none"), 2);
+    }
+
+    /** A PC that sleeps: one press wakes it, waits and shows the picture. And one that doesn't wake up, or can't be woken from here. */
+    static void asleep() throws Exception {
+        world.ask("on", "who", "go");
+        want("online", until(() -> shell.state().optBoolean("online"), 20));
+        world.ask("off", "who", "box");
+        want("the PC sleeps, and it shows", until(() -> !shell.state().optBoolean("online"), 20));
+        shell.mac = "";
+        want("why it can't be woken stands there before anybody waits", !shell.state().optJSONObject("can").optBoolean("wake") && shell.state().optJSONObject("can").optString("far").contains("on once while this app is open"));
+        long begun = System.nanoTime();
+        top.ask("see", "head", "box");
+        want("it never told its address: said at once: " + shell.sight.state(), until(() -> sight().equals("over"), 8) && shell.sight.state().optString("words").contains("on once while this app is open") && shell.sight.state().optString("why").equals("asleep"));
+        shell.mac = "02:00:5e:00:53:07";
+        shell.lan = "10.99.77.5";
+        top.ask("see", "head", "box");
+        want("away from home: said at once", until(() -> sight().equals("over") && shell.sight.state().optString("words").contains("at home"), 8) && System.nanoTime() - begun < 16e9);
+
+        int port = Shell.KNOCK, wait = Sight.WAKE;
+        try (java.net.DatagramSocket bed = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.5"))) {
+            bed.setSoTimeout(3000);
+            Shell.KNOCK = bed.getLocalPort();
+            shell.lan = "127.0.0.5";
+            want("it can be woken", shell.state().optJSONObject("can").optBoolean("wake") && shell.state().optJSONObject("can").optString("far").isEmpty());
+            top.clear();
+            top.ask("see", "head", "go");
+            java.net.DatagramPacket p = new java.net.DatagramPacket(new byte[200], 200);
+            bed.receive(p);
+            want("it's called: " + p.getLength(), Text.hex(Arrays.copyOf(p.getData(), p.getLength())), "ffffffffffff" + "02005e005307".repeat(16));
+            want("and the owner reads what happens", until(() -> sight().equals("waking"), 1) && shell.sight.state().optString("words").contains("I'm waking it, that can take a minute. Then the screen of your Go comes by itself."));
+            want("it waits as long as it sleeps", !until(() -> !sight().equals("waking"), 9));
+            world.ask("on", "who", "box");
+            want("awake: the picture comes by itself, without another press: " + shell.sight.state(), until(() -> sight().equals("on"), 30));
+            want("no word of a mistake on the way", top.all("sight").stream().map(m -> m.optJSONObject("with").optString("state")).noneMatch(x -> x.equals("over") || x.equals("again")));
+            top.tell("unsee");
+            until(() -> sight().equals("none"), 3);
+
+            world.ask("off", "who", "box");
+            until(() -> !shell.state().optBoolean("online"), 20);
+            shell.mac = "02:00:5e:00:53:07";
+            shell.lan = "127.0.0.5";
+            Sight.WAKE = 5000;
+            top.ask("see", "head", "box");
+            until(() -> sight().equals("waking"), 8);
+            begun = System.nanoTime();
+            want("it never wakes up: words after the wait: " + shell.sight.state(), until(() -> sight().equals("over"), 12) && shell.sight.state().optString("words").startsWith("Your PC didn't wake up.") && System.nanoTime() - begun > 4e9);
+            want("and nothing goes on after that", !until(() -> !sight().equals("over"), 3));
+            Sight.WAKE = wait;
+            top.ask("see", "head", "box");
+            until(() -> sight().equals("waking"), 8);
+            top.tell("unsee");
+            want("Never mind while it wakes: over at once", until(() -> sight().equals("none"), 1));
+            want("the page can ask for waking alone, too", top.ask("wake").optBoolean("ok"));
+        } finally {
+            Shell.KNOCK = port;
+            Sight.WAKE = wait;
+        }
+        world.ask("on", "who", "box");
+        want("online again", until(() -> shell.state().optBoolean("online"), 30));
+    }
+
+    static JSONObject window() {
+        try {
+            return (JSONObject) world.ask("glass");
+        } catch (IOException e) {
+            return new JSONObject();
+        }
+    }
+
+    static String seen() {
+        return shell.shown.state().optString("state");
+    }
+
+    /** The Go looks at this device. */
+    static void shown() throws Exception {
+        top.clear();
+        world.ask("look");
+        want("asked for from the Go: the owner here is asked", until(() -> seen().equals("asking") && fake.screen != null && fake.screen.who != null, 10) && fake.screen.by.equals("your Go"));
+        want("both pages know who", !low.all("seen").isEmpty() && shell.shown.state().optString("words").equals("Your Go wants to see this screen."));
+        want("over there it says where to say yes", until(() -> String.valueOf(window().opt("said")).contains("Say yes on your Thor."), 5));
+        Fake.Screen s = fake.screen;
+        want("nothing is taken before the yes", !s.on);
+        s.who.yes();
+        want("then the screen is there", until(() -> window().optInt("pictures") > 100, 8) && seen().equals("on"));
+        JSONObject w = window();
+        want("what comes over there: " + w.optJSONObject("shape"), w.optJSONObject("shape").optString("where") + " " + w.optJSONObject("shape").optJSONArray("steer"), "top [\"touch\",\"text\",\"keys\"]");
+        want("quick: " + w.optDouble("lag") + " ms, the slow ones " + w.optDouble("lag of the slow ones"), w.optDouble("lag of the slow ones") < 60);
+        want("nothing was held back", !s.did.contains("hold"));
+
+        world.ask("glass", "tell", Text.object("kind", 17, "hex", "000180004000" + "0201ffff0000"));
+        world.ask("glass", "tell", Text.object("kind", 20, "hex", "009e01"));
+        world.ask("glass", "tell", Text.object("kind", 21, "hex", Text.hex(Text.bytes("Grüße"))));
+        world.ask("glass", "tell", Text.object("kind", 23, "hex", Text.hex(Text.bytes("{\"sound\":false,\"quality\":\"quick\"}"))));
+        want("what is pressed over there arrives", until(() -> s.did.containsAll(Arrays.asList("touch 0 1 32768 16384", "touch 2 1 65535 0", "press 158 true", "type Grüße", "hush true")), 4));
+        want("another quality", until(() -> s.rate < s.most / 2, 3));
+        s.who.word("locked", "The Thor is locked. Unlock it there.");
+        want("a word for the other side", until(() -> window().optJSONArray("words").toString().contains("locked"), 3));
+
+        world.ask("glass", "tell", Text.object("slow", .05));
+        want("the other side can't keep up: less is taken, and it doesn't pile up", until(() -> s.did.contains("hold"), 8) && until(() -> s.rate < 1500 || s.rate < s.most / 3, 8));
+        Thread.sleep(3000);
+        world.ask("glass", "tell", Text.object("slow", 0));
+        int then = s.pictures;
+        want("and it goes on when it can again", until(() -> s.pictures > then + 100, 8));
+
+        shell.shown.end();
+        want("one press here ends it", until(() -> s.ended && seen().equals("none"), 3));
+        want("and the other side reads why", until(() -> !window().optBoolean("runs") && window().optString("over").equals("Your Thor closed its screen."), 8));
+
+        world.ask("look");
+        want("asked for again", until(() -> fake.screen != s && fake.screen.who != null, 10));
+        Fake.Screen t = fake.screen;
+        t.who.ended("refused");
+        want("no: nothing was taken, and the other side knows", until(() -> t.ended && !t.on && window().optString("over").equals("Somebody said no on your Thor."), 8));
+
+        world.ask("look");
+        until(() -> fake.screen != t && fake.screen.who != null, 10);
+        Fake.Screen u = fake.screen;
+        u.who.yes();
+        until(() -> window().optInt("pictures") > 20, 8);
+        world.ask("blind");
+        want("the window over there dies: everything here ends", until(() -> u.ended && seen().equals("none"), 8));
+
+        JSONObject there = top.ask("show", "head", "go");
+        want("show this screen on the Go: " + there, there.optBoolean("ok") || !there.optString("words").isEmpty());
+        until(() -> false, 1);
+        want("and there is no third screen", top.ask("show", "head", "thor").optBoolean("ok"), false);
+        world.ask("off", "who", "go");
+        until(() -> false, 1);
+        JSONObject off = top.ask("show", "head", "go");
+        want("the Go is off: it says so: " + off, !off.optBoolean("ok") && off.optString("words").startsWith("Your Go"));
+        world.ask("on", "who", "go");
+        until(() -> false, 3);
+        top.ask("set", "shown", false);
+        until(() -> false, 1);
+        world.ask("look");
+        want("closed by the owner: nobody is even asked", until(() -> window().optString("printed").contains("closed to being seen"), 8) && fake.screen == u);
+        top.ask("set", "shown", true);
+        until(() -> false, 1);
+    }
+
+    static JSONObject last(Leaf l, String on) {
+        List<JSONObject> all = l.all(on);
+        return all.isEmpty() ? new JSONObject() : all.get(all.size() - 1).optJSONObject("with");
+    }
+
+    /** There is only one of him: what the PC says about it, and that he is never nowhere. */
+    static void one() throws Exception {
+        top.clear();
+        low.clear();
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"he\":\"go\"}"), false));
+        want("he's on the Go: the chair is empty, on both pages", until(() -> last(low, "he").toString().equals("{\"here\":false,\"at\":\"go\"}") && !top.all("he").isEmpty(), 3));
+        low.tell("come");
+        want("called: here at once", until(() -> last(low, "he").optBoolean("here"), 1));
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"he\":\"go\"}"), false));
+        until(() -> !last(low, "he").optBoolean("here"), 2);
+        world.ask("bend", "how", Text.object("dead", true));
+        want("the line is gone: he is here", until(() -> last(low, "he").optBoolean("here"), 15));
+        world.ask("bend", "how", Text.object("dead", false));
+        want("online again", until(() -> shell.state().optBoolean("online"), 15));
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\"}"), false));
+        want("a PC that knows nothing of it: he is here", until(() -> false, .3) || last(low, "he").optBoolean("here"));
+
+        double at = shell.clock();
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"clock\":5000000,\"tears\":[{\"id\":\"0123456789ab\",\"from\":\"app\",\"to\":\"go\",\"at_ms\":5000400},{\"id\":\"1123456789ab\",\"from\":\"go\",\"to\":\"app\",\"at_ms\":4990000}]}"), false));
+        want("a tear, by the pages' own clock", until(() -> top.all("tear").size() == 1, 2) && Math.abs(last(top, "tear").optDouble("at") - at - 400) < 100);
+        want("from here to there, and the old one isn't told", last(top, "tear").optString("from") + " " + last(top, "tear").optString("to"), "thor go");
+        shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"clock\":5000100,\"tears\":[{\"id\":\"0123456789ab\",\"from\":\"app\",\"to\":\"go\",\"at_ms\":5000400}]}"), false));
+        want("told twice, heard once", !until(() -> top.all("tear").size() > 1, .5));
+    }
+
+    static boolean eyes() {
+        try {
+            return ((Number) world.ask("eyes")).intValue() > 0;
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     // ---------------------------------------------------------------- what is to be heard

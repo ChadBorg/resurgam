@@ -37,7 +37,7 @@ function tools() {
         make("button", "unlink", async () => log((await Shell.unlink()).words)), make("button", "devices", devices), make("button", "speak", async () => log(JSON.stringify(await Shell.speak()))),
         make("button", "tilt", () => Shell.tilt(true)), make("button", "wake", async () => log((await Shell.wake()).words)), make("button", "swap", () => Shell.swap()),
         make("button", "tell", () => log("tell " + Shell.tell({hello: role}))), make("button", "send up", async () => log(JSON.stringify(await Shell.pick("box:")))),
-        ...["auto", "activity", "presentation", "off"].map(x => make("button", "2nd: " + x, () => Shell.set({second: x}))));
+        ...seeTools(), ...["auto", "activity", "presentation", "off"].map(x => make("button", "2nd: " + x, () => Shell.set({second: x}))));
 }
 
 async function devices() {

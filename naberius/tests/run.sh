@@ -8,7 +8,7 @@ wrong() { echo "WRONG: $*"; bad=1; }
 
 # What he understands: expected|spoken
 while IFS='|' read -r want words; do
-    got="$("${bat}" --check-orders <<< "${words}")"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
+    got="$("${bat}" --check-orders <<< "${words}")" || wrong "\"${words}\" ended him"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
     [[ "${got}" == "${want}" ]] || wrong "\"${words}\" was taken as \"${got}\" instead of \"${want}\""
 done < tests/orders.txt
 # What counts as an answer to a question of the mother box: yes, no, later or nothing
@@ -47,9 +47,12 @@ python3 -I tests/small.py || wrong "the small jobs"
 python3 -I tests/open.py || wrong "opening things"
 python3 -I tests/sharp.py || wrong "the sharper picture"
 python3 -I tests/freeze.py || wrong "holding the game still"
-for f in tools/legion.py tools/legion_door.py tools/legion_brain.py legion/look.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
+for f in tools/legion.py tools/legion_door.py tools/legion_sight.py tools/legion_brain.py legion/look.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
 python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
 python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
+python3 -I tests/legion-sight.py || wrong "Legion: seeing each other's screens"
+python3 -I tests/legion-eye.py "$(dirname "${bat}")/sight/legion-eye" >/dev/null || wrong "Legion: which screen this Go shows"
+python3 -I tests/legion-one.py || wrong "Legion: only one Naberius"
 python3 -I tests/legion-door.py || wrong "Legion: the door in the file manager"
 python3 -I tests/legion-look.py || wrong "Legion: the window on the PC"
 python3 -I tests/legion-box.py || wrong "Legion: the brain on the PC and its guard"
@@ -57,6 +60,7 @@ python3 -I tests/legion-renew.py || wrong "Legion: it renews itself on the PC"
 python3 -I tests/legion-publish.py || wrong "Legion: giving out a new version"
 python3 -I tests/word.py "$(dirname "${bat}")" || wrong "Legion: the word \"legion\" on the Go"
 python3 -I tests/legion-go.py "${bat}" || wrong "Legion: what he shows and hands over"
+python3 -I tests/legion-bat.py "${bat}" || wrong "Legion: he comes and goes on the desktop"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."
 exit "${bad}"

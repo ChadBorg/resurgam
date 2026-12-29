@@ -192,7 +192,7 @@ class World:
                 name = at.rpartition("/")[2]; f = self.item(name, self.at(at))
                 self.at(to)
                 self.now += 1
-                j = {"id": f"j{self.now}", "name": name, "kind": f["kind"], "from": at, "to": to, "at": "", "size": f.get("size", 5000), "done": 0, "files": 1, "here": 0, "speed": self.speed, "state": "going", "problem": "", "words": "", "by": by, "made": time.time(), "ended": None, "turn": self.now}
+                j = {"id": f"j{self.now}", "name": name, "kind": f["kind"], "from": at, "to": to, "at": "", "size": f.get("size", 5000), "done": 0, "files": 1, "here": 0, "speed": self.speed, "state": "going", "problem": "", "words": "", "by": by, "asked": self.me, "made": time.time(), "ended": None, "turn": self.now}
                 self.jobs[j["id"]] = j; out.append(dict(j))
                 self.done.append((at, to))
         return out
@@ -210,16 +210,38 @@ class World:
                         j.update(state="done", at=T.join(j["to"], j["name"]), ended=time.time())
                         self.at(j["to"])[j["name"]] = self.at(j["from"])
 
-    def copies(self, after=0, of="", hold=False):
+    # Who has Naberius. In the plan: "he", [[seconds, "thor" or "" or "dead"], ...], and "tears", [[seconds, from, to], ...]
+    has, turned, torn = "", 0, ()
+
+    def he(self, here, patience=8):
+        if "he" not in self.plan:
+            raise No(404, "nothing")
+        with self.lock:
+            self.now += 1; self.turned, self.has = self.now, self.me if here else ""
+            with open(os.path.join(os.environ["HOME"], "he.txt"), "a") as f:
+                f.write(("here" if here else "gone") + "\n")
+            return {"he": self.has}
+
+    def one(self):
+        since = time.time() - NOW
+        for what in ("he", "tears"):
+            while self.plan.get(what) and since > self.plan[what][0][0]:
+                _, *it = self.plan[what].pop(0)
+                self.now += 1; self.turned = self.now
+                if what == "he": self.has = it[0]
+                else: self.torn = {"id": f"tear{self.now}", "from": it[0], "to": it[1], "at_ms": time.time() * 1000 + 400},
+
+    def copies(self, after=0, of="", hold=False, one=False):
         end = time.time() + (5 if hold else 0)
         while True:
             if self.plan.get("away"): raise Away()
-            self.tick()
+            self.tick(); self.one()
+            if self.has == "dead": raise Away()
             with self.lock:
                 new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
-            if new or time.time() >= end:
+            if new or time.time() >= end or one and self.turned > after:
                 time.sleep(.1)
-                return {"of": "w1", "now": now, "copies": new}
+                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {})}
             time.sleep(.05)
 
     def stop(self, id_):
@@ -479,8 +501,10 @@ class Tube:
         elif (mark, end, n) == ("", "n", [5]):
             if self.still == "slow": self.owed.append(time.monotonic() + .3)
             elif self.still: os.write(self.master, b"\x1b[0n")
-        elif (mark, end, n) == ("", "n", [6]):
-            os.write(self.master, b"\x1b[%d;%dR" % (self.y + 1, self.x + 1))
+        elif (mark, end, n) == ("", "n", [6]):      # Windows makes the key F3 out of its own answer
+            os.write(self.master, b"\x1bOR" if self.tall == "windows" else b"\x1b[%d;%dR" % (self.y + 1, self.x + 1))
+        elif (mark, end, n) == ("?", "n", [6]):
+            if self.tall != "windows": os.write(self.master, b"\x1b[?%d;%d;1R" % (self.y + 1, self.x + 1))
         elif (mark, end, n) == ("", "t", [16]):
             if self.can: os.write(self.master, b"\x1b[6;20;10t")
         elif (mark, end) == ("", "c"):
@@ -708,6 +732,7 @@ want("many at once are pasted, no orders", came(*typed('"C:\\Users\\x\\q c.txt"'
 want("a key held down isn't", came(*[press(0x4A, 106)] * 8), key(*["j"] * 8))
 want("keys that come as a sequence", came(*typed("\x1b[A")), key("up"))
 want("the console's answer, on a keyboard where the [ needs Alt", came(*typed("\x1b"), press(0x11), press(0x12), *typed("[?61;4;22c")), [("can", {61, 4, 22})])
+want("an answer in two halves", (came(*typed("\x1b[?8;")), came(*typed("5;1R")), came(*typed("\x1b")), came(*typed("[?8;5R")), came(*typed("\x1b")), came()), ([], [("tall", 8)], [], [("tall", 8)], [], key("esc")))
 want("the mouse, wherever the window stands", came(mouse(5, 103, 1), mouse(9, 104, 1, 1), mouse(9, 104, 0), mouse(9, 104, 0, 1), mouse(1, 101, 2), mouse(1, 101, 0), mouse(1, 101, 0xFF880000, 4), mouse(1, 101, 0x00780000, 4), mouse(5, 103, 1, 2)),
      [("mouse", "down", 5, 3, 0), ("mouse", "drag", 9, 4, 0), ("mouse", "up", 9, 4, 0), ("mouse", "down", 1, 1, 2), ("mouse", "up", 1, 1, 2), ("mouse", "wheel", 1, 1, 1), ("mouse", "wheel", 1, 1, -1), ("mouse", "down", 5, 3, 0)])
 con.said = ""; w.write("🏔" * 9001 + "\udc80"); want("long writing, never through the middle of a letter", con.said[:9001] == "🏔" * 9001 and "\ufffd" not in con.said and len(con.said) == 9002)
@@ -1130,19 +1155,19 @@ def fluid():
         while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
         slow.append(time.monotonic() - began); t.pump(.03)
     want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
-    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 12", 9 <= (pictures(t) - n) / 3 <= 17)
+    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 24, as the rest", 17 <= (pictures(t) - n) / 3 <= 27)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
-    for tall in (True, False):                  # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not
-        t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall); t.see("answers in"); n, end = -1, time.monotonic() + 25
+    for tall, h in (True, 36), (True, 34), (False, 32), ("windows", 34):       # at 34 and 32 a bit is left at the bottom that is too low for a point: point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
+        t = Tube({"calm": 1, "rate": 240}, w=130, h=h, can=True, tall=tall, env={"WT_SESSION": "1"} if tall == "windows" else None); t.see("answers in"); n, end = -1, time.monotonic() + 25
         while n != len(t.raw) and time.monotonic() < end: n = len(t.raw); t.pump(1.5)
-        cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, 33, (10, 20), 77), 33, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
+        cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, h - 3, (10, 20), 77), h - 3, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
         for (x, y), cell in t.pics.items():
-            if x < p.w and 1 <= y < 34:
+            if x < p.w and 1 <= y < h - 2:
                 for j, line in enumerate(cell):
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
-                        if Y < y0 + p.high and X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]]; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
-        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd), (0, [])); t.send("q"); t.end(); t.close()
+                        if X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]] if Y < y0 + p.high else 0x0F0D12; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) / max(1, pictures(t)) < 3e4) == bool(tall)); t.send("q"); t.end(); t.close()
 
 
 def other_versions():
@@ -1186,6 +1211,46 @@ def tale():
     seen, _ = play(two, 80, all_); want("one letter for each device", (names(seen), [s[2] for s in seen if s[0] == "done"]), (whole[:-1] + whole, [1, 2]))
     seen, _ = play({}, 30, sleepy=lambda: True); want("nobody there: he sleeps", names(seen), ["nod"])
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
+
+
+def screens_():
+    """S on the first page: another device's screen, by a legion.py of its own that lives on when the window here is closed."""
+    at = os.path.join(top, "legion.py"); done = os.path.join(top, "seen.txt")
+    with open(at, "w") as f:
+        f.write("import sys, time\nassert sys.argv[1] == 'sight'\nprint('One moment.', flush=True)\n"
+                "if sys.argv[2] == 'thor':\n    print('Your Thor is off or out of reach.'); sys.exit(1)\ntime.sleep(1.2); print(\"It's open. Größe.\", flush=True); time.sleep(1); print('later', flush=True)\nopen(" + repr(done) + ", 'w').write('whole')\n")
+    heard = []
+    a = T.App(types.SimpleNamespace(me="box", line=None), types.SimpleNamespace(wake=lambda: None), T.Screen(120, 32)); a.program = lambda: at; a.say = lambda words, ink=0, seconds=0: heard.append((words, ink == T.RED))
+    def until(what, seconds=8):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not what():
+            while not a.done.empty(): then, got = a.done.get(); then(*got)
+            time.sleep(.02)
+        return what()
+    a.pick = T.ORDER.index("go"); a.keys_home("s"); want("S: it says at once that something happens", heard, [("The Legion Go's screen opens …", False)])
+    want("and what comes of it", (until(lambda: ("It's open. Größe.", False) in heard), heard[1:]), (True, [("One moment.", False), ("It's open. Größe.", False)]))
+    want("it runs by itself, to its end", until(lambda: os.path.exists(done)), True); del heard[:]
+    a.pick = T.ORDER.index("thor"); a.keys_home("s"); want("it doesn't open: why", (until(lambda: any(bad for _, bad in heard)), heard[-1][0]), (True, "Your Thor is off or out of reach.")); del heard[:]
+    a.pick = T.ORDER.index("box"); a.keys_home("s"); want("this one's own", heard, [("That's the one you're sitting at.", False)]); del heard[:]
+    a.pick = 3; a.keys_home("s"); want("not a device: nothing", heard, []); a.pick = 0; os.unlink(at); a.keys_home("s"); want("it can't be started", (until(lambda: any(bad for _, bad in heard)), heard[-1]), (True, ("It didn't open. Try it once more.", True)))
+    t = Tube(w=120, h=32); t.see("answers in"); want("the key stands in the last line", t.see("S  see its screen")); t.send("s"); t.pump(.5); t.send("q"); want("and nothing breaks where there is no such command", t.end(), (0, True)); t.close()
+
+
+def alone():
+    """There is only one Naberius: while he's on another device the chair is empty and the book lies open on it, and N calls him."""
+    he = os.path.join(top, "he.txt"); said = lambda: open(he).read().split() if os.path.exists(he) else []
+    if os.path.exists(he): os.unlink(he)
+    t = Tube({"he": [[4, "thor"], [11, ""]]}, w=120, h=32); t.see("answers in"); want("opened: he's called here", said(), ["here"]); want("he's here, and nothing is said about it", "Naberius is" in t.text(), False)
+    want("called on the Thor", t.see("Naberius is on the Thor. N calls him here.", "N  call him", seconds=12)); t.pump(1.6); empty = [r[:58] for r in t.grid[1:-2]]; t.send("n"); want("one key calls him", t.see("Q  quit") and not t.pump(.6) and "Naberius is" not in t.text()); t.pump(1.6)
+    chair = [r[:58] for r in t.grid[1:-2]]; want("and he's to be seen", sum(a[c][:3] != b[c][:3] for a, b in zip(empty, chair) for c in range(58)) > 200); want("the others heard it", said(), ["here", "here"])
+    t.pump(4); want("nobody has him any more: this window still does", (said()[-1], "Naberius is" in t.text()), ("here", False)); t.send("q"); want("clean", t.end(), (0, True)); want("closed: the others may have him", said()[-1], "gone"); t.close()
+    t = Tube({"he": [[3, "go"], [8, "dead"]]}, w=120, h=32); want("he's on the Go", t.see("Naberius is on the Legion Go.", seconds=12)); n = len(said()); want("the mother box is gone: he's here", (lambda: (t.pump(7), "Naberius is" in t.text())[1])(), False); t.send("q"); t.end(); t.close(); want("and nothing was let go that isn't here", said()[n:].count("gone"), 0)
+    t = Tube({"he": [[3, "thor"]]}, w=80, h=24); want("a small window says it as well", t.see("Naberius is on the Thor. N calls him here.", seconds=12)); t.click("call him"); t.pump(.6); want("a click calls him, too", "Naberius is" in t.text(), False); t.send("q"); t.end(); t.close()
+    t = Tube({"he": [[3, "thor"]], "size": 60e6, "speed": 30e6}, ["go:/Downloads"], 120, 32); t.see("Clip 12-24"); t.pump(3.5); n = len(said()); t.send("down", "down", "down", "c"); t.see("MB/s"); t.pump(.5); want("a letter to burn calls him", said()[n:], ["here"]); t.send("q"); t.end(); t.close()
+    t = Tube(w=120, h=32); t.see("answers in"); t.pump(2); want("an older mother box: he's here", "Naberius is" in t.text(), False); t.send("n"); t.pump(.3); t.send("q"); want("and nothing goes wrong", t.end(), (0, True)); t.close()
+    a = T.App(types.SimpleNamespace(me="box", line=None, he=lambda here, patience=8: {"he": "box"}), types.SimpleNamespace(wake=lambda: None), T.Screen(120, 32)); a.has_cave(T.Cave(), None)
+    want("he sits there", a.has_throne()); a.whereabouts({"he": "thor"}); want("he's away: never him in a chair that should be empty", (a.absent, a.has_throne()), ("thor", False)); a.whereabouts({"he": ""}); want("back", (a.absent, a.has_throne()), ("", True))
+    a.me = "go"; a.whereabouts({"he": "go"}); want("in the window on the Go: he's on the desktop", a.absent, "desktop"); a.whereabouts({"he": "go", "in": "window"}); want("or in here", (a.absent, a.mine), ("", True)); a.whereabouts({}); want("a mother box that knows nothing of it", a.absent, "")
 
 
 def burning():
@@ -1235,6 +1300,8 @@ def real():
         want("real: a copy between the two others", t.see("is on the Legion Go now. The original is still on the Thor.", seconds=15)); want("real: whole, too", same("thor/home/Downloads/from the thor.bin", "go/home/Downloads/from the thor.bin")); want("and it shows up over there", t.see("from the thor.bin"))
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
+        t.click(" LEGION "); want("real: this window has him", t.see("4  Passed through") and "Naberius is" not in t.text()); o = Tube(w=120, h=32, real=f"{at}/go/state"); want("real: a window opens on the Go: he goes there", t.see("Naberius is on the Legion Go. N calls him here.") and "Naberius is" not in o.text())
+        t.send("n"); want("real: called back", o.see("Naberius is on the mother box. N calls him here.") and "Naberius is" not in t.text()); o.send("n"); want("real: and there again", t.see("Naberius is on the Legion Go.")); o.send("q"); o.end(); o.close(); t.pump(1.5); want("real: that window closes, he isn't there any more", "Naberius is" in t.text(), False); t.send("4")
         code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
         want("real: once more, and it says what that one is called now", run("copy", "pc:/Downloads/from the box.bin", ".", here="go"), (0, "from the box.bin is in Legion Go ► Pictures now, as from the box (2).bin.\n"))
         code, out = run("find", "from the b*.bin", here="go"); want("real: found with a star", (code, "go:/Pictures/from the box (2).bin" in out, "the go.bin" in out), (0, True, False))
@@ -1251,7 +1318,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, other_versions, tale, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

@@ -30,6 +30,8 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Stop the errand", "Cancel the errand" | The PC drops it. What it made so far stays on the PC (needs Legion) |
 | "Connect to the mother box", "Mother box" | Shows your PC here, through Moonlight. Wakes it up if it sleeps at home |
 | "Leave the mother box", "Disconnect from the mother box" | Ends the picture. The PC keeps running |
+| "Show me my Thor", "Connect to my Thor" | Shows your Thor's screen here, and you can use it from here. Say yes on the Thor if it asks (needs Legion) |
+| "Leave my Thor", "Disconnect from my Thor" | Ends the picture. The Thor keeps running (needs Legion) |
 | "Send that to my Thor", "Send that to the mother box", "Send that everywhere" | The newest result or clip goes there. The Go, the mother box, "both" and "everywhere" work too. A device that is off gets it when it wakes up (needs Legion) |
 | "Send that to my phone", "Show my clips" | Shows a code that opens your clips on the phone |
 | "Remember that my sister's birthday is on May 3rd", "What do you remember?", "Forget that my sister's birthday is on May 3rd" | Every Naberius knows it from then on. No passwords or codes (needs Legion) |
@@ -56,9 +58,13 @@ Several of him can share one memory and hand work to your PC, the mother box. No
 
 It finds and reads by itself. Before it changes, moves or deletes something, it asks you, and shows exactly what it would do. The devices talk only through your own Tailscale. On the PC, "Legion" in the Start menu links, unlinks, updates and removes it.
 
+### There is only one of him
+
+Once Go, PC and Thor are linked, Naberius is on one of them at a time. Open the app on the Thor or the window on the PC, and he leaves the Go's desktop through his door. Call him on the Go as always, and he comes back out of it. If the PC is off, he is simply where you are.
+
 ### Looking into each other
 
-Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden.
+Go, PC and Thor can see each other's files once they are linked. You can look, open and copy. Nothing on another device is ever deleted, moved or written over, and folders with passwords, keys and private data stay hidden. To hide something of your own as well, type `legion look hide "Tax papers"` in a terminal on that device, or give a path; only you can show it again, with `legion look unhide "Tax papers"`.
 
 - **On the Go,** open Dolphin on the desktop: Mother Box and Thor stand on the left. Drag files in and out as usual. A film plays from over there without being copied first.
 - **On the PC,** type `legion` in any terminal, or take number 8 of "Legion" in the Start menu. Two sides, keys and mouse. `legion copy "go:/Downloads/x.zip" .` works too, and `legion help` shows the rest. If the PC was linked before this came, take number 3, Update, first. On the Go's desktop the same word opens the same window.
@@ -66,7 +72,42 @@ Go, PC and Thor can see each other's files once they are linked. You can look, o
 
 Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
 
+A file that changes while it's copied arrives as it was before or as it is after, never as a mixture. One exception, only for files on the PC: a program that writes into a file and sets its date back, as VeraCrypt does with an open container. Windows doesn't tell us that. Close it before you copy it.
+
 The PC and the app on the Thor fetch new versions by themselves and put them in when nothing is under way. `legion update` on the PC looks at once, `legion update off` keeps the PC as it is. The Go gets its part with the system.
+
+### Seeing each other's screens
+
+Each of the three can show the screen of the other two, and you can use that device from there.
+
+- **On the Go,** say "show me my Thor" or "connect to the mother box", on the desktop or in Game Mode. Holding both small menu buttons, or Esc, leaves.
+- **On the PC,** type `legion`, choose the Go or the Thor and press S. `legion sight go` or `legion sight thor` does it in one line.
+- **On the Thor,** open the Legion app, pick the PC or the Go and press "See its screen". Back closes it. The lower screen has a pad for the pointer and a line to type in. On the Thor's own page, "Show this screen on your PC" or "on your Go" goes the other way.
+- **If the PC sleeps,** "See its screen" wakes it, waits, and goes on by itself. "Wake it" beside it only wakes it. That works in the Wi-Fi at home, and once the PC has been on while the app was open. Where it can't work, the page says why.
+
+Good to know:
+
+- **Go and PC can be seen from the first day,** without a question on them, by your linked devices only. A small open eye on the screen that is being seen says who looks, all the time. A press on it (on the Go's desktop) or `legion sight stop` ends it. `legion sight off` closes a device until `legion sight on`, and `legion look off` closes the screen together with the files.
+- **The Thor asks each time.** That's Android's rule. It can be seen, touched and typed on. Its games can't be played from afar with a controller, and its small lower screen can't be seen.
+- **The PC's screen comes from Apollo,** through Moonlight on the Go and inside the app on the Thor. Apollo keeps its own list of devices. When you unlink a device that you no longer have, Legion opens that list, and you take it out there too. Until then it could still get in.
+- No Claude steers a screen this way, and none sees one, unless you allow the pictures below. While another device's screen is on your Go, Naberius gets no picture of it.
+- Go and Thor find each other through the PC, so it has to be on. Pictures and sound then go straight from one to the other.
+
+#### Letting Claude see, to find a fault
+
+This is off until you turn it on. Then a Claude you talk to, on any of the three, can take a picture of a screen with `legion sight picture go` (or `thor`, or `box`), or a short row of them for something that moves: `--every 2 --for 20`, at most 30.
+
+- **On:** only on your PC, by you: number 10 of "Legion" in the Start menu, or `legion sight claude on` in a terminal. It counts for all three devices and ends by itself after five months.
+- **Off:** `legion sight claude off`, on any device, by anybody, at once. `legion sight off` on one device closes only that one, whatever the PC says.
+- **What it sees goes into that chat, so to Anthropic,** like a picture you attach yourself. So have nothing private on the screens while it's on.
+- **It only sees.** No pressing, no typing, no sound, no microphone, and your files stay closed to it as before.
+- The screen says "Claude is looking" for at least three seconds, or as long as the row runs. No sign, no picture. Each look stands in `legion log`. The Thor asks you each time as well, and its Legion app has to be open.
+- A locked Go shows its lock screen and nothing behind it, a locked PC gives no picture. There are none either while a code for linking, a link for the phone or a sign-in to Claude is open.
+- The pictures stay on the device where that Claude is, in Legion's own folder. They're gone after a day, or when Legion starts again there.
+- On the PC it's the main screen only. A game in exclusive full screen may come out black.
+- Naberius isn't meant by this. He keeps his own eyes and rules.
+
+An honest word: a Claude that may run any command on a device works with your own rights there, like every program you start. The switch and the sign are what our programs keep to, not a wall against a Claude that is out to get around them. The one thing it can't do from the Go or the Thor is turn the switch on: the PC takes that only from itself.
 
 ## Working on him
 
@@ -77,7 +118,14 @@ The PC and the app on the Thor fetch new versions by themselves and put them in 
 - `tools/nab-possess` plays, `tools/nab-show` repeats what you showed him, and `spirit.py` is what both share: seeing, pressing, following.
 - `tools/sayings.json` is the one list of what you can say. The sheet on the screen and the table above come from it: `tests/sayings.py build/naberius --write`.
 - `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
+- Where he is: the PC knows (`One` in `tools/legion.py`), the Go's service writes it to `legion/one.json` in his state folder, and the bat reads it there. In doubt he is here. `tests/legion-one.py` checks the line, `tests/legion-bat.py` the desktop.
 - `tools/legion_door.py` and `legion/door/` are the way in for the Go's file manager, `legion/look.py` is the window on the PC, `legion/app/` the app for the Thor (`legion/app/SHELL.md`, `tests/legion-app.sh`).
 - `legion/app/publish.sh "What is new."` gives out a new version of the PC's half and the app, signed, on the branch `updates`. `legion/renew.py` fetches it, `legion/keep.py` checks the signature and puts it in.
+- `tools/legion_sight.py` introduces the one who looks to the one who is seen. `sight/eye.cpp` shows the Go's screen, `sight/glass.cpp` is the Go's window onto another one, `legion/sight.html` the PC's. `tests/legion-sight.py` checks them with pretend screens, `tests/legion-sight.sh` the PC's window in a real browser.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.
+
+## What comes from others
+
+- The app's fonts, Chakra Petch and Jacquard 24: SIL Open Font License 1.1, the texts lie beside them in `legion/app/ui/fonts/`.
+- The sounds of his cave are made by our own code. Some of them grow out of three recordings on Wikimedia Commons, all public domain: "Dry grass burning in open fireplace.ogg", "Looking up a word in the dictionary.ogg" and "Pausoak harrizko korridore batean.wav". Which sound comes from which: `legion/app/ui/sound/SOURCES.md`.

@@ -19,14 +19,14 @@ export class Ear {
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
   cools(fade = 700) { if (this.burning != null) Shell.hush(this.burning, fade); this.burning = null }
   says(name, more = 1, side) {
-    const how = HOW[name]; if (!this.ready || !how) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
+    const how = HOW[name]; if (!this.ready || !how || this.quiet) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
     Shell.sound(of[i], {volume: loud(v * more), pan: side ?? pan, rate: 1 + wander * (this.rand() * 2 - 1)})
     if (name === "lit" && this.burning == null) { const [n, volume, p, rate] = BURNS; this.burning = Shell.sound(n, {volume: loud(volume), pan: p, rate, loop: true, fade: 900}) }
   }
-  // Once in every moment of the cave (24 a second)
+  // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
-    if (!this.ready) return; const l = this.life; if (l.asleep) { if (this.loops.length) this.empties(); return } if (!this.loops.length) this.fills()
+    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (!this.loops.length) this.fills()
     if (this.burning != null && !(l.s.fire > 0)) { if (++this.out > 12) this.cools() } else this.out = 0
-    const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (--this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
+    const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (!(name === "breath" && l.s.away) && --this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
   }
 }

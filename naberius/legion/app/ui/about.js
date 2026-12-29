@@ -88,7 +88,7 @@ export function* arrives(me, x = SHELF - 5) {
 // How far he's turned, picture by picture. The last one is how he stands by himself
 function* faces(me, list, each = 1) { const g = me.s.goer; for (const a of list) { if (hurry(me)) break; g.turn = a; yield each } g.turn = null }
 // Somebody has sent something: whatever takes its time here ends at once
-const hurry = me => !!me.called?.()
+const hurry = me => !!me.wanted?.()
 // The staff goes by itself: it hops. to: where it stands and waits, or null: into his hand
 function* hops(me, to) {
   const {s} = me, g = s.goer, hand = {x: g.x + (g.flip ? 1 : -1) * beside(g), y: g.y ?? -FAR, size: .84 * large(g)}, a = to && !s.waits ? hand : {size: .84, ...s.waits}, b = to || hand, n = Math.max(2, Math.round(Math.abs(b.x - a.x) / 26)); g.staff = null; if (to) me.run((function* () { for (const h of [2, 1]) { g.hold = h; yield 3 } g.hold = 0 })())          // his hand opens and sinks
@@ -156,7 +156,7 @@ export const DO = {
 function follows(me, g, i) { const {s} = me; if (i === 0) flaps(me, .12); for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) me.run((function* () { for (const [v, n] of [[g.flip ? 1 : -1, 5], [0, 4], [g.flip ? -1 : 1, 3], [0, 1]]) { s.draught[k] = v; yield n } })()) }
 // The whole of it. rounds: how many things he does before he takes his book again
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  const {s} = me; me.called = called; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; yield* arrives(me); if (!called()) yield* shelves(me); let last = ""
+  const {s} = me; me.wanted = called; me.up = true; yield* rises(me, called); if (called()) { if (s.up) yield* sits(me); return } yield* grasps(me); yield* leaves(me); yield 8; yield* arrives(me); if (!called()) yield* shelves(me); let last = ""
   for (let n = rounds || me.between(3, 6); n > 0 && !called(); n--) {
     let what; do what = me.pick(["candle", "book", "front", "front", "flock", "you"]); while (what === last); last = what
     if (s.shelf && what !== "book") { yield* fromBooks(me); yield* hops(me, null) } yield* DO[what](me, called); yield* waits(me.between(20, 70), called)

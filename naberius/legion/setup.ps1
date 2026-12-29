@@ -31,7 +31,7 @@ function Get-Places {
                    'hG2uqYjara9w9bvfn+hiJti6wVFncz2rCbUspRKlYgHUM+2qZtyfdeYpt6h19OqsTVUs/RgcqYkpTZOlCnYnzO0I83RvQlgm2H6vZU+HGnw59zgGFRVqW8wyPtYYuLAA' +
                    'xxPhe2COXgBZL/bcZJc5kZ2ubQAk/FqTLMtCl8riGWU8RVOF18P3R2FyQKkE2fTvcIEfMnxL7fLJg/bCSNGNWeXBXOppntpa0ZulZWDjnwP58Ad0YaChVVNR97Fj9Mf3' +
                    'hb5cZ6xcxYrGZZWAZxGs91dFLL7G63WLNpelhKU1DjeapNCfeEjpADyn6MZaK1Pkhzq5eIdnHOqllXpvF5acvfcVl3FxlXOLomIfQfIqpud3kbpbFFMgSTU6NEr8wm8N')
-        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/renew.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/cave.bin', 'legion/app/ui/marks.js'
+        files    = 'tools/legion.py', 'tools/legion_brain.py', 'legion/keep.py', 'legion/renew.py', 'legion/box.md', 'legion/page.html', 'legion/setup.ps1', 'data/naberius.png', 'legion/look.py', 'legion/cave.bin', 'legion/app/ui/marks.js', 'tools/legion_sight.py', 'legion/sight.html'
         # Python's own small package without an installer. A new version: change all three
         version  = '3.14.11'
         amd64    = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
@@ -392,7 +392,10 @@ function Enter-Claude($at) {
     if (-not $claude) { Oops "Claude Code couldn't be installed. Try 'Sign in to Claude' in the menu again later, or get it from claude.com/claude-code."; return $false }
     if (Test-Claude $at) { Done 'Claude Code is here and signed in.'; return $true }
     Say 'Your browser opens now. Sign in to Claude there, then come back to this window.'
-    Invoke-Here $claude 'auth login'
+    # Meanwhile no Claude gets a picture of this screen: there may be a code on it
+    $hush = Join-Path $at.state 'hush'
+    if (Test-Path -LiteralPath $at.state) { Set-Content -LiteralPath $hush '' }
+    try { Invoke-Here $claude 'auth login' } finally { Remove-Item -LiteralPath $hush -Force -ErrorAction SilentlyContinue }
     if (Test-Claude $at) { Done "You're signed in to Claude."; return $true }
     Oops "Claude isn't signed in yet. Until then he can't do any work. It's 'Sign in to Claude' in the menu."
     $false
@@ -548,7 +551,7 @@ function Show-State($at) {
     if (-not $heads) { Oops "No device is linked yet. Pick 'Link a device'." }
     foreach ($head in $heads | Where-Object { $names[$_.head] }) { Done "Your $($names[$head.head]) is linked, and $(if ($head.on) { 'on' } else { 'off or asleep' }) right now." }
     $version = Join-Path $at.app 'version.txt'; $given = Get-Version $at
-    if ($given) { Say "This is version $($given.number), from $($given.date). New ones $(if (Test-Itself $at) { 'go in by themselves' } else { 'stay out until you pick Update' })." }
+    if ($given) { Say "This is version 1.0.$($given.number), from $($given.date). New ones $(if (Test-Itself $at) { 'go in by themselves' } else { 'stay out until you pick Update' })." }
     elseif (Test-Path -LiteralPath $version) { Say "This version is from $((Get-Content -LiteralPath $version -TotalCount 1).Substring(0, 10))." }
 }
 
@@ -572,6 +575,15 @@ function Remove-Link($at) {
     Step 'Unlink a device'
     $which = @{ '1' = 'go'; '2' = 'thor'; '3' = 'phone'; '4' = 'app' }["$(Read-Host '  1 the Go, 2 the Thor and its Legion app, 3 the phone, 4 only the Legion app on the Thor, Enter none')".Trim()]
     if ($which) { Say (Get-Legion $at 'unpair', $which) 'White' }
+}
+
+function Test-Seeing($at) { (Get-Legion $at 'sight', 'claude', '?') -like 'Claude may see*' }
+
+function Switch-Seeing($at) {
+    # On: legion.py says what it means and asks, with the person at the keys
+    Step "Claude and your screens"
+    if (Test-Seeing $at) { Say (Get-Legion $at 'sight', 'claude', 'off') 'White' }
+    else { Invoke-Here (Join-Path $at.python 'python.exe') "-I -X utf8 `"$(Join-Path $at.app 'legion.py')`" sight claude on" }
 }
 
 function Remove-Legion($at) {
@@ -610,6 +622,7 @@ function Show-Menu($at) {
         Say '7  Remove Legion from this PC' 'White'
         Say '8  Look into your devices (or type legion in any terminal)' 'White'
         Say $(if (Test-Itself $at) { '9  Keep new versions out (now they go in by themselves)' } else { '9  Let new versions in by themselves' }) 'White'
+        if ($on) { Say "10 Claude and your screens (now: $(if (Test-Seeing $at) { 'it may see them' } else { 'it sees nothing' }))" 'White' }
         Write-Host ''
         $pick = "$(Read-Host '  A number, or Enter to close')".Trim()
         if (-not $pick) { return }
@@ -627,6 +640,7 @@ function Show-Menu($at) {
                 '7' { if (Remove-Legion $at) { Wait-Enter 'Press Enter to close'; return } }
                 '8' { Open-Look $at }
                 '9' { Say (Get-Legion $at 'update', $(if (Test-Itself $at) { 'off' } else { 'on' })) 'White' }
+                '10' { if ($on) { Switch-Seeing $at } }
             }
         } catch { Show-Problem $_ }
     }

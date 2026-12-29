@@ -726,6 +726,8 @@ class Keys:
             return ("can", set(int(p) for p in numbers.split(";") if p.isdigit()))
         if end == "t" and n[:1] == [6] and len(n) >= 3:
             return ("cell", n[2], n[1])
+        if mark == "?" and end == "R" and len(n) > 1:
+            return ("tall", n[0])
         if mark:
             return None
         if end == "n" and n == [0]:
@@ -751,7 +753,7 @@ class Keys:
 BEGIN = "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[0m\x1b[2J"
 # How many dots a letter has, and what it can do. 4 in the answer: real pictures (Sixel). Then a picture without a dot, three lines of six, each ten times as high as wide: where the cursor stands after it tells whether the terminal knows such dots
 ASK = "\x1b[16t\x1b[c"
-TALL = "\x1b[2;1H\x1bP0;1;0q\"10;1;1;18?-?-?\x1b\\\x1b[6n"
+TALL = "\x1b[2;1H\x1bP0;1;0q\"10;1;1;18?-?-?\x1b\\\x1b[?6n"          # with the ?: Windows takes the answer without it for the key F3, and that opened a device
 STILL = "\x1b[5n"                               # "are you there?": it answers when it has shown what came before
 FINISH = "\x1b[?2026l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[0m\x1b[2J\x1b[?25h\x1b[?1049l"
 TITLE = "\x1b]0;Legion\x07"
@@ -946,7 +948,7 @@ class Windows:
     def wait(self, seconds):
         both = (self.c.c_void_p * 2)(self.i, self.event)
         seconds = 1 if seconds is None else min(1, max(0, seconds))         # the old console doesn't always tell when it gets another size
-        got = self.k.WaitForMultipleObjects(2, both, 0, math.ceil(seconds * 1000))
+        got = self.k.WaitForMultipleObjects(2, both, 0, math.ceil((min(seconds, .05) if self.keys.rest else seconds) * 1000))
         if self.gone:
             return [("bye",)]
         if got == 0:
@@ -959,7 +961,7 @@ class Windows:
         if got == 0xFFFFFFFF:
             self.gone = True
             return [("bye",)]
-        return []
+        return self.keys.late() if got == 0x102 else []         # an answer of the terminal can come in two halves
 
     def together(self, records):
         """What came at once. Many letters in one moment are pasted, not typed: no key may take them for an order."""
@@ -968,7 +970,7 @@ class Windows:
         for n, r in enumerate(down):
             more = next((d[0] == 1 and d[14:16] == b"[\0" for d in down[n + 1:n + 4] if d[0] != 1 or d[14:16] != b"\0\0"), False)     # on some keyboards the [ comes with Alt and Ctrl
             out += self.keys.feed("\x1b") if r[0] == 1 and r[14:16] == b"\x1b\0" and more else self.record(r)
-        out, found = [], out + self.keys.late()
+        found, out = out, []
         for typed, some in itertools.groupby(found, lambda e: e[0] == "key" and (len(e[1]) == 1 or e[1] in ("enter", "tab"))):
             some = list(some)
             many = typed and len(some) > 3 and len({e[1] for e in some}) > 2
@@ -1796,13 +1798,21 @@ RATE = 24                                       # drawn moments in a second, as 
 LEVELS = 16                                     # how finely the letter burns as far as the copy is
 LIVE = "\x02"                                   # a cell that belongs to the cave: it is told what to show by the cave itself
 Film = collections.namedtuple("Film", "like family long round first ticks free page")
-_SIGNS, _TIMES = {}, {}
+_SIGNS, _TIMES, _SPREAD = {}, {}, {}
+_EMPTY = re.compile(r"\$?#\d+[!\d?]+(?![^$])")          # a colour without a dot in this line
 
 
 def times_(sign, n):
     if (sign, n) not in _TIMES:
         _TIMES[sign, n] = sign * n if n < 4 else f"!{n}{sign}"
     return _TIMES[sign, n]
+
+
+def spread(line, k, rows=6):
+    """A line of six rows of points, each row k dots high, for a terminal that only knows dots as high as wide: k lines, or fewer if not all six rows are there."""
+    if k not in _SPREAD:
+        _SPREAD[k] = [{63 + bits: 63 + sum(1 << i for i in range(6) if bits >> (6 * n + i) // k & 1) for bits in range(64)} for n in range(k)]
+    return "-".join([_EMPTY.sub("", line.translate(table)).removeprefix("$") for table in _SPREAD[k][:-(-rows * k // 6)]])
 
 
 def big_dots(lines, k, tall, said):
@@ -1929,7 +1939,7 @@ class Picture:
             self.said = [inks_of(inks) for inks in cave.inks]
             # Where each point goes: which six lines, which place, which of the six. And which points are to be seen at all
             self.first, self.high = (x, y), h * ch // k
-            lines, end = range(y, y + self.high), self.columns[-1][1]
+            lines, end = range(y, y + self.high), self.columns[-1][1]           # only whole points: what is too low for one more stays dark
             self.band = [(p // W - y) // 6 * 256 for p in range(W * H)]
             self.bit = [1 << (p // W - y) % 6 for p in range(W * H)]
             self.seen = int.from_bytes(b"".join([bytes([255 if x <= i < end and not (i >= end - 16 and self.edge[n % 4][i - end + 16]) else 0 for i in range(W)]) if n in lines else bytes(W) for n in range(H)]), "big")
@@ -2039,7 +2049,7 @@ class Picture:
 
     def only(self, now, space, differs):
         """Just the points that have changed, as a picture without the others. It lies over what stands there."""
-        W, band, bit, (x0, _), k, signs, high = self.cave.w, self.band, self.bit, self.first, self.k, {}, self.k if self.tall else 1
+        W, band, bit, (x0, _), k, signs, tall = self.cave.w, self.band, self.bit, self.first, self.k, {}, self.tall or self.k == 1
         for m in re.finditer(rb"[^\0]+", differs):
             for p in range(*m.span()):
                 line = signs.setdefault(band[p] + now[p], {})
@@ -2047,12 +2057,10 @@ class Picture:
                 line[x] = line.get(x, 0) | bit[p]
         if not signs:
             return ""
-        said = self.said[space]
-        out, row, more = [f'\x1b[{self.top + 1};{self.left + 1}H\x1bP0;1;0q"{high};1;{(self.columns[-1][1] - x0) * k};{self.high}', *[said[c] for c in {key & 255 for key in signs}]], 0, ""
+        said, lines = self.said[space], [[] for _ in range((self.high + 5) // 6)]
         for key in sorted(signs):
-            if key >> 8 != row:
-                out.append("-" * ((key >> 8) - row)); row, more = key >> 8, ""
-            out.append(f"{more}#{key & 255}"); more = "$"
+            out = lines[key >> 8]
+            out.append(f"{'$' if out else ''}#{key & 255}")
             at, n, last = x0, 0, 0              # how far it is written, and what comes again
             for x, bits in sorted(signs[key].items()):
                 if bits == last and x == at + n:
@@ -2064,8 +2072,11 @@ class Picture:
                     out.append(times_("?", (x - at - n) * k))
                 at, n, last = x, 1, bits
             out.append(times_(chr(63 + last), n * k))
-        out.append("\x1b\\")
-        return "".join(out)
+        lines = ["".join(line) for line in lines]
+        if not tall:
+            lines = [spread(line, k, min(6, self.high - 6 * n)) for n, line in enumerate(lines)]
+        return (f'\x1b[{self.top + 1};{self.left + 1}H\x1bP0;1;0q"{k if tall else 1};1;{(self.columns[-1][1] - x0) * k};{self.high * (1 if tall else k)}' +
+                "".join([said[c] for c in {key & 255 for key in signs}]) + "-".join(lines).rstrip("-") + "\x1b\\")
 
     def points(self, now, space, changed):
         """Pieces of the picture, whole points each. Pieces that lie one under the other and are about as wide become one: the colours are said once for each."""
@@ -2091,7 +2102,7 @@ class Picture:
             lines = []
             for r in range(first, last + 1):
                 for y in self.rows[r][2]:
-                    line = now[y * W + x:y * W + end]
+                    line = now[y * W + x:y * W + end] if y < self.first[1] + self.high else bytearray(b"\xfe") * (end - x)
                     if end > right - 16:            # it goes over into the dark beside it point by point
                         for i, gone in enumerate(self.edge[y % 4]):
                             if gone and right - 16 + i >= x and right - 16 + i < end:
@@ -2419,6 +2430,8 @@ class Sheet:
 FRAME = 1 / 30                                  # between two pictures, while a bar grows or the bat flies
 CANDLE, CALM = 1 / 12, 150                      # the flames on the small first page, and how long after the last key they still burn and he still reads
 BUSY = ("waiting", "going")
+# There is only one of him for all devices
+THERE = {"go": "on the Legion Go", "thor": "on the Thor", "box": "on the mother box", "desktop": "on your desktop"}
 READ = 2 << 20                                  # so much of a text is shown
 WAYS = (("", "in and out"), ("to", "came in"), ("from", "went out"))
 SORTS = (("name", False, "By name."), ("time", True, "Newest first."), ("size", True, "Biggest first."), ("kind", False, "By kind."))
@@ -2450,6 +2463,7 @@ class Work:
         self.cell = None                        # how big a letter is, once the terminal has said that it can draw real pictures
         self.dots, self.fine_marks = CELL, {}
         self.row, self.lines = None, 0            # which line of the list on the first page is chosen
+        self.absent, self.mine, self.calling = "", False, False       # where he is when he isn't here; whether the others know that this window has him
         self.bar = "0;0" if os.environ.get("WT_SESSION") else None
         self.clip, self.taking = Clip() if WINDOWS else None, None
         self.panes[1].at = here or f"{self.me}:/"
@@ -2540,19 +2554,63 @@ class Work:
         after, of = 0, ""
         while not self.bye.is_set():
             try:
-                got = self.look.copies(after=after, of=of, hold=bool(of))
+                got = self.look.copies(after=after, of=of, hold=bool(of), one=True)
                 if of and got["of"] != of:
                     after, of = 0, ""
                     continue
                 fresh, after, of = not of, got["now"], got["of"]
-                self.done.put((lambda jobs, _, fresh=fresh: self.moved(jobs, fresh), (got["copies"], None)))
+                self.done.put((lambda jobs, _, fresh=fresh: (self.letter(jobs), self.moved(jobs, fresh)), (got["copies"], None)))
+                self.done.put((lambda one, _: self.whereabouts(one), ({k: got[k] for k in ("he", "in") if k in got}, None)))
                 self.term.wake()
             except Exception:                   # this line is always open, so it notices first that the mother box is gone
+                if self.absent:                 # nobody there who could say that he's somewhere else
+                    self.done.put((lambda *_: self.turn_up(""), (None, None)))
+                    self.term.wake()
                 if of and not self.away:
                     self.done.put((lambda *_: self.ask_devices(), (None, None)))
                     self.term.wake()
                 if self.bye.wait(2):
                     return
+
+    # ---- there is only one Naberius
+    def whereabouts(self, one):
+        """What the mother box says about him: who has him. An older one says nothing, and then he's here."""
+        at = one.get("he") or ""
+        if self.calling:                        # he's here already, and it may not have heard it yet
+            return
+        if at == self.me and (self.me == "box" or one.get("in") == "window"):
+            self.mine, at = True, ""
+        elif self.mine and "he" in one and not at:      # the line was gone for a while, or the mother box has started anew: he's still here
+            return self.call_him()
+        else:
+            self.mine = False
+        self.turn_up("desktop" if at == self.me else at if at in THERE else "")
+
+    def turn_up(self, at):
+        """He's here (""), or there: then the first page is the one without a throne, never him in two places."""
+        self.absent = at
+
+    def call_him(self):
+        """He's here at once, nobody waits for the others to hear it."""
+        self.calling = True
+        self.turn_up("")
+
+        def then(got, bad):
+            self.calling = False
+            if not bad:                         # an older mother box, or none: then he's here anyway
+                self.whereabouts(got)
+        self.go(lambda: self.look.he(True), then)
+
+    def letter(self, jobs):
+        """Somebody begins a copy here: there's a letter to burn, and that's his work."""
+        if self.absent and not self.first and any(j["id"] not in self.jobs and j.get("state") in BUSY and j.get("asked") == self.me and j.get("by") == "terminal" for j in jobs):
+            self.call_him()
+
+    def let_go(self):
+        """The window closes, so the others may have him."""
+        if self.mine:
+            with contextlib.suppress(Exception):
+                self.look.he(False, patience=1)
 
     def moved(self, jobs, all_=False):
         fresh, self.first = not self.first, False
@@ -2820,6 +2878,7 @@ class Work:
                 if left_:
                     self.say(f"{bad.words} {count(left_, 'more file')} didn't begin either.", RED, 12)
                 return
+            self.letter(got)
             for j in got:
                 self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
         self.go(lambda: self.look.copy(some, to, by="terminal"), then)
@@ -2852,6 +2911,7 @@ class Work:
             if bad:
                 return self.oops(bad)
             self.taking = {"ids": {j["id"] for j in got}, "then": there}
+            self.letter(got)
             for j in got:
                 self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
             self.taken()
@@ -2886,6 +2946,7 @@ class Work:
             def then(got, bad):
                 if bad:
                     return self.oops(bad)
+                self.letter(got)
                 for j in got:
                     self.jobs.setdefault(j["id"], {**j, "told": time.monotonic()})
                 self.say(f"Copying {what} to {where}.", SKIN)
@@ -3367,6 +3428,8 @@ class App(Work):
             return s.put(1, y, cut(f"Fetching {squeeze(o['name'], 40)}{part} to open it here. Esc stops.", s.w - 2), COLD)
         if self.note and time.monotonic() < self.note_until:
             return s.put(1, y, cut(self.note, s.w - 2), self.note_ink)
+        if self.view == "home" and self.absent and not self.has_throne() and not self.away:
+            return s.put(1, y, cut(f"Naberius is {THERE[self.absent]}. N calls him here.", s.w - 2), SKIN)
         if self.view == "files" and (i := self.panes[self.active].item()):
             p = self.panes[self.active]
             if marked := [i for i in p.items if p.place(i) in p.marks] if p.marks else []:
@@ -3419,9 +3482,13 @@ class App(Work):
             keys = self.HITS
         elif self.view == "files" and self.jobs and (self.busy() or time.monotonic() - self.over_at < 60):
             keys = keys[:2] + (("J", "copies", "j"),) + keys[2:]
-        elif self.view == "home" and any(e["state"] == "asking" for e in self.errands):
+        elif self.view == "home" and self.pick < 3 and ORDER[self.pick] != self.me:
+            keys = keys[:2] + (("S", "see its screen", "s"),) + keys[2:]
+        if not sheet and self.view == "home" and any(e["state"] == "asking" for e in self.errands):
             keys = (("A", "answer", "a"),) + keys
-        elif self.view == "look" and self.peek["kind"] != "text":
+        elif not sheet and self.view == "home" and self.absent:
+            keys = (("N", "call him", "n"),) + keys
+        elif not sheet and self.view == "look" and self.peek["kind"] != "text":
             keys = keys[:1] + keys[2:]
         need = [long(k) + long(t) + 4 for k, t, _ in keys]
         keep = list(range(len(keys)))
@@ -3437,7 +3504,7 @@ class App(Work):
 
     # ---- the devices, and he in his cave
     def has_throne(self):
-        return bool(self.cave and self.screen.w >= 96 and self.screen.h >= 27 and self.screen.colours and not self.screen.plain)
+        return bool(self.cave and not self.absent and self.screen.w >= 96 and self.screen.h >= 27 and self.screen.colours and not self.screen.plain)
 
     def sleepy(self):
         return bool(self.away) or time.monotonic() - self.touched > CALM
@@ -3546,9 +3613,10 @@ class App(Work):
             return [(line, RED, "enter") for line in folded(self.gone_words("Enter"), w)[:3]]
         if ask := next((e for e in self.errands if e["state"] == "asking" and e.get("question")), None):
             return [("The mother box asks. A answers.", RED, "a")] + [(line, BONE, "a") for line in folded(safe(str(ask["question"].get("what", ""))), w)[:3]]
+        absent = [(cut(f"Naberius is {THERE[self.absent]}. N calls him here.", w), SKIN, "n")] if self.absent else []
         if at := [e for e in self.errands if e["state"] == "working"]:
-            return [(cut(f"The mother box is at it: \"{safe(str(at[0].get('words', '')))}\"", w), SKIN, "")]
-        return []
+            return [(cut(f"The mother box is at it: \"{safe(str(at[0].get('words', '')))}\"", w), SKIN, "")] + absent
+        return absent
 
     def gone_words(self, key):
         """Why there is nothing to see, and what helps."""
@@ -3589,7 +3657,8 @@ class App(Work):
             wide_ = 28 + 12 + 2 + 34
             x = (w - wide_) // 2
             s.dots(x + 42, y + 3, name)
-            s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
+            if talk or not self.absent:
+                s.dots(x, y, bat(beat if self.lively() else 1.2, 1 if talk else 0))
             self.spot(x, y, 28, 8, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 27, y, echo((time.monotonic() * .9) % 1))
@@ -3597,7 +3666,8 @@ class App(Work):
         else:
             x = (w - 15 - 12 - 34) // 2
             s.dots(x + 27, y, name)
-            s.dots(x, y, tiny(int(beat) if self.lively() else 1, talk))
+            if talk or not self.absent:
+                s.dots(x, y, tiny(int(beat) if self.lively() else 1, talk))
             self.spot(x, y, 15, 4, lambda *_: self.call_all())
             if talk:
                 s.dots(x + 11, y - 1 if y > top else y, echo((time.monotonic() * .9) % 1, 2))
@@ -4366,6 +4436,8 @@ class App(Work):
         getattr(self, "keys_" + self.view)(k)
 
     def keys_home(self, k):
+        if k == "n":
+            return self.call_him() if self.absent else None
         if self.has_throne():                   # here all of it stands in one column: the devices, the list, its lines
             if self.row is not None:
                 if k in ("up", "down"):
@@ -4402,6 +4474,8 @@ class App(Work):
                 self.call(head)
             else:
                 self.say(f"No echo from the {CALLED[head]}." if head in self.devices else f"The {CALLED[head]} isn't linked yet.")
+        elif k == "s" and self.pick < 3:
+            self.see_screen(ORDER[self.pick])
         elif k == "a":
             self.reply()
         elif k == "r":
@@ -4410,6 +4484,43 @@ class App(Work):
             self.find_all() if self.known else self.oops(self.away or Trouble("", "One moment, I'm still asking who is there."))
         elif k in ("esc", "back") and any(p.items or p.trouble for p in self.panes):
             self.view = "files"
+
+    @staticmethod
+    def program():
+        return getattr(line_(), "__file__", None) or os.path.join(HERE, "legion.py")
+
+    def see_screen(self, head):
+        """Another device's screen, in a window of its own. legion.py does all of it, as a program for itself: the window stays when this here is closed."""
+        if head == self.me:
+            return self.say("That's the one you're sitting at.")
+
+        def tell(words, bad=False):
+            self.done.put((lambda *_: self.say(words, RED if bad else COLD, 9), (None, None))); self.term.wake()
+
+        def run():
+            put, at = tempfile.mkstemp(prefix="legion-")        # no pipe: that would break when this ends, and the window with it
+            try:
+                with open(at, encoding="utf-8", errors="replace") as said:
+                    p = subprocess.Popen([sys.executable, "-I", "-X", "utf8", self.program(), "sight", head], stdin=subprocess.DEVNULL, stdout=put, stderr=subprocess.DEVNULL,
+                                         **({"creationflags": 0x08000200} if WINDOWS else {"start_new_session": True}))
+                    os.close(put); put, last, open_ = None, "", True
+                    while open_:
+                        open_ = p.poll() is None
+                        for words in said.read().splitlines():
+                            if words.strip():
+                                last = words.strip(); tell(last, p.returncode not in (None, 0))
+                        time.sleep(.2 if open_ else 0)
+                    if p.returncode and not last:
+                        tell("It didn't open. Try it once more.", True)
+            except OSError:
+                tell("It didn't open. Try it once more.", True)
+            finally:
+                if put is not None:
+                    os.close(put)
+                with contextlib.suppress(OSError):
+                    os.unlink(at)
+        self.say(f"The {CALLED[head]}'s screen opens …", COLD, 12)
+        threading.Thread(target=run, daemon=True).start()
 
     def wake_up(self):
         """Legion doesn't run on this PC: starts it, as signing in does."""
@@ -4691,8 +4802,10 @@ class App(Work):
 
     def has_cell(self, tall):
         """The terminal draws real pictures. tall: also of dots that are higher than wide."""
-        self.cell, self.tall, self.cell_at, self.screen.out = self.dots, tall, None, None
-        self.over_it = tall and os.environ.get("LEGION_PICTURES") != "whole"         # one that takes them so seriously also leaves alone what a picture doesn't say
+        how = os.environ.get("LEGION_PICTURES")                                     # whole, holes, tall: for trying a terminal out
+        self.cell, self.tall, self.cell_at, self.screen.out = self.dots, (tall or how == "tall") and how != "holes", None, None
+        # Whether it leaves alone what a picture doesn't say: one that takes the dots so seriously does, and so does Windows Terminal
+        self.over_it = how != "whole" and (self.tall or how == "holes" or bool(os.environ.get("WT_SESSION") and not os.environ.get("TERM_PROGRAM")))
 
     def has_cave(self, cave, bad):
         """Without the drawing the first page is the plain one."""
@@ -4712,9 +4825,10 @@ class App(Work):
     def run(self):
         threading.Thread(target=self.follow, daemon=True).start()
         self.ask_devices()
+        self.call_him()                         # like opening the app on the Thor
         self.go(Cave, self.has_cave)
         self.term.write(ASK)
-        fresh, beat = True, Beat(self.term)
+        fresh, beat, begun = True, Beat(self.term), time.monotonic()
         try:
             while not self.over:
                 w, h = self.term.size()
@@ -4749,11 +4863,13 @@ class App(Work):
                     if e[0] == "can":
                         if 4 in e[1] and self.screen.colours == 24 and os.environ.get("LEGION_PICTURES", "1") != "0":
                             self.cell_at = now + .5
-                            self.term.write(TALL)
+                            self.term.write(TALL + ("" if WINDOWS or os.environ.get("SSH_CONNECTION") else "\x1b[6n"))
                         continue
                     if e[0] == "tall":
-                        if self.cell_at:
+                        if self.cell_at or self.cell and e[1] > 6 and not self.tall:
                             self.has_cell(e[1] > 6)
+                        continue
+                    if e == ("key", "f3") and now < begun + 3:      # still an answer, not somebody's finger
                         continue
                     fresh, self.touched = True, time.monotonic()
                     if e[0] == "bye":
@@ -4780,9 +4896,10 @@ class App(Work):
             self.bye.set()
             if path := os.environ.get("LEGION_NUMBERS"):
                 with contextlib.suppress(OSError):
-                    beat.numbers(path, f"{self.screen.w}x{self.screen.h}, " + ("in blocks" if not self.cell else f"real pictures, a letter {self.cell[0]}x{self.cell[1]}, " + ("dots as high as they should be" if self.tall else "dots as wide as high")))
+                    beat.numbers(path, f"{self.screen.w}x{self.screen.h}, " + ("in blocks" if not self.cell else f"real pictures, a letter {self.cell[0]}x{self.cell[1]}, " + ("dots as high as they should be" if self.tall else "dots as wide as high") + (", only what has changed" if self.over_it else ", whole pieces")))
             with contextlib.suppress(OSError):
                 self.taskbar("0;0")
+            self.let_go()
             for p in self.panes:
                 p.halt.set()
             if self.peek:
@@ -4809,9 +4926,10 @@ HELP = (
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
     ("F", "finds on every device: a name, or \"videos from yesterday\". G goes there"),
-    ("S", "sorts: name, newest, biggest, kind"),
-    ("N", "makes a folder"),
+    ("N", "makes a folder. On the first page: calls Naberius here"),
     ("A", "on the first page: answers what the mother box asks"),
+    ("S", "on the first page: that device's screen, to look at and to use"),
+    ("", "in a folder: sorts by name, newest, biggest, kind"),
     ("R", "looks again"),
     ("Q", "leaves. Copies go on by themselves"),
     ("", ""),

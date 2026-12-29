@@ -1,5 +1,6 @@
 #!/usr/bin/bash
-# Builds and signs the app: build.sh [out.apk]. Needs podman and, once, the network. Nothing of Google's SDK, no licence to accept: see parts.txt.
+# Builds and signs the app: build.sh [out.apk]. Needs podman and, once, the network. Nothing of Google's SDK or NDK, no licence to accept: see parts.txt and engine/.
+# The app as a whole is GPL-3.0 (LICENSE), since Moonlight's engine is in it. Everything outside of this folder stays as it was
 #   LEGION_PARTS   where the pieces are kept (default ~/.cache/legion-app)
 #   PLAIN=1        with the small page of the tests instead of the real one
 #   NUMBER=5 DATE=2026-12-29 NEW='["What is new.", ...]'   what publish.sh gives it. Without them it's number 1, for trying
@@ -22,8 +23,9 @@ while read -r sum _ url; do
     echo "$sum  $at" | sha256sum -c --quiet || { echo "Wrong checksum: $at. Nothing was built." >&2; exit 1; }
 done <"$here/parts.txt"
 
+engine="$(bash "$here/engine/build.sh" arm64 "$parts")"
 podman image exists "$image" || podman build -q -t "$image" "$here" >/dev/null
-run() { podman run --rm --name "legion-app-$1-$$" --network none --security-opt label=disable --cap-drop all -v "$here:/app:ro" -v "$tests:/tests:ro" -v "$parts:/parts:ro" -v "$work:/work" "${@:3}" "$image" bash "/app/inside.sh" $2; }
+run() { podman run --rm --name "legion-app-$1-$$" --network none --security-opt label=disable --cap-drop all -v "$here:/app:ro" -v "$tests:/tests:ro" -v "$parts:/parts:ro" -v "$(dirname "$engine"):/engine:ro" -v "$work:/work" "${@:3}" "$image" bash "/app/inside.sh" $2; }
 
 if [ ! -s "$key/legion.p12" ]; then
     [ -n "${NEWKEY:-}" ] || { echo "The signing key isn't in $key. Nothing was built." >&2; exit 1; }

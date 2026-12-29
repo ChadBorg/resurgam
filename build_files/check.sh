@@ -48,7 +48,7 @@ done
 
 # Naberius must start with the Qt that is in this image. This much of him runs without a screen.
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "clip that")" == "clip 60"* ]] || fail "Naberius does not start"
-for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md naberius-legion.md nab-legion legion.py legion_door.py libnabeye.so; do
+for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md naberius-legion.md nab-legion nab-box legion.py legion_door.py legion_sight.py legion-eye legion-glass libnabeye.so; do
     [[ -s "${ROOT}/usr/libexec/naberius/${part}" ]] || fail "Naberius misses ${part}"
 done
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "use the mother box to find my resume")" == "errand do"* ]] || fail "Naberius would stream instead of handing out work"
@@ -56,7 +56,9 @@ done
 ( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/libexec/naberius/nab-legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "Legion does not run"
 ( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/bin/legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "nobody could type \"legion\""
 [[ -f "${ROOT}/usr/lib/systemd/user/default.target.wants/naberius-legion.service" ]] && grep -q "^ConditionPathExists=" "${ROOT}/usr/lib/systemd/user/naberius-legion.service" || fail "Legion's service is not switched on"
-for part in legion_brain.py box.md page.html setup.ps1 keep.py look.py cave.bin marks.js; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
+for part in legion_brain.py legion_sight.py sight.html box.md page.html setup.ps1 keep.py renew.py look.py cave.bin marks.js; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
+# Seeing each other's screens. Both programs were built beside this image: with every library here, down to the last function, they start, get no job and end.
+for part in legion-eye legion-glass; do ( LD_BIND_NOW=1 "${ROOT}/usr/libexec/naberius/${part}" </dev/null >/dev/null 2>&1; [[ $? == 1 ]] ) || fail "${part} does not run"; done
 for sign in legion-box legion-thor legion-letter; do [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/places/${sign}.svg" ]] || fail "the file manager misses the sign ${sign}"; done
 [[ -s "${ROOT}/usr/lib64/qt6/plugins/kf6/kio/legion.so" ]] || fail "the file manager has no way to the other devices"
 grep -q "^Exec=naberius" "${ROOT}/usr/share/applications/naberius.desktop" || fail "Naberius has no entry in the app menu"

@@ -1,9 +1,11 @@
 #!/usr/bin/bash
-# Runs in the container without a network: inside.sh check | desk SCRIPT [words] | android
+# Runs in the container without a network: inside.sh check | desk SCRIPT [words] | android | sun
 #   check, desk   the parts of the app that need no Android, beside the real legion.py
+#   sun           the PC's screen: the same parts with Moonlight's engine beside a real Sunshine
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
+[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui; }
 android=(/parts/android-all-13-*.jar)
 if [ "$1" = android ]; then
     # numbers 2 and 1 of the app, really built and signed, with keys that only this test knows. Number 2 also by somebody else, and as another app
@@ -24,7 +26,7 @@ data[i.header_offset + 200] ^= 1
 open(sys.argv[2], "wb").write(data)
 END
     tool/aapt2 link -o other.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code 2 --version-name 2 --replace-version --rename-manifest-package org.resurgam.other res.zip
-    python3 -I /app/pack.py other.apk dex.zip packed.apk && signed two-other ours
+    python3 -I /app/pack.py other.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE && signed two-other ours
     NUMBER=1 PLAIN=1 NEW='["The first one."]' DATE=2026-12-29 bash /app/inside.sh make
     signed one ours
     python3 -I /tests/public.py classes /parts/current-13*.txt
@@ -35,14 +37,18 @@ END
     mkdir -p deps && ln -sf "${android[0]}" deps/
     path="robo:classes:$(printf '%s:' $(ls /parts/*.jar | grep -v 'android-all\|/r8-\|/apksig-\|/aapt2-') jars/*.jar)"
     javac -encoding UTF-8 -nowarn -proc:none -classpath "${path}${android[0]}" -d robo /tests/java/{Fake,Check,Robo}.java
-    mkdir -p home && exec java -Xmx1200m -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
+    mkdir -p home && exec java -Xmx1200m -Djava.library.path=/engine -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Line Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
+plain=(Away No Key Text Code Halt Engine Apollo Line Ray Codes Nal Papers Lens Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app
-check) exec java -Xmx256m -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
+sun)    # in the container with Sunshine
+    bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Sun.java
+    export APOLLO=47989 DISPLAY=:7; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Sun /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
+    cp /tmp/*.log /work/fake/app/film.* /out/ 2>/dev/null || true; exit "$r" ;;
+check) exec java -Xmx256m -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 desk) exec node /tests/desk.js "${@:2}" ;;
 esac

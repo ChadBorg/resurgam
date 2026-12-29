@@ -1,0 +1,154 @@
+package org.resurgam.legion;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.json.JSONObject;
+
+/** Seeing the PC: the real shell, the real legion.py, Moonlight's engine, and a real Sunshine that shows a running film. Runs in a container without a network (legion-app.sh sun). */
+public final class Sun {
+    private static String run(String... what) throws Exception {
+        return new String(new ProcessBuilder(what).redirectErrorStream(true).start().getInputStream().readAllBytes()).trim();
+    }
+
+    /** What the owner does on Apollo's page. */
+    private static void type(String digits) throws Exception {
+        Matcher m = Pattern.compile("[0-9a-fA-F]{32}").matcher(run("curl", "-sk", "-u", "legion:legion", "https://localhost:47990/api/pin"));
+        String who = m.find() ? "\"pairing_id\":\"" + m.group() + "\"," : "";
+        run("curl", "-sk", "-u", "legion:legion", "-H", "Content-Type: application/json", "-d", "{" + who + "\"pin\":\"" + digits + "\",\"name\":\"Thor\"}", "https://localhost:47990/api/pin");
+    }
+
+    private static int[] pointer() {
+        try {
+            Matcher m = Pattern.compile("x:(\\d+) y:(\\d+)").matcher(run("xdotool", "getmouselocation"));
+            return m.find() ? new int[] {Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))} : new int[2];
+        } catch (Exception e) {
+            return new int[2];
+        }
+    }
+
+    private static JSONObject now() {
+        return Check.shell.sight.state();
+    }
+
+    private static boolean is(String state, double seconds) throws InterruptedException {
+        return Check.until(() -> now().optString("state").equals(state), seconds);
+    }
+
+    public static void main(String[] args) throws Exception {
+        Line.alone = true;
+        Check.fake = new Fake(new java.io.File(args[1], "app"), new java.io.File(args[0]), new java.io.File(args[0], "ui"));
+        try (Check.World w = new Check.World(Arrays.copyOfRange(args, 2, args.length))) {
+            Check.world = w;
+            Check.begin();
+            Check.top.ask("hello");
+            Check.want("linked", Check.top.ask("link", "code", w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok"));
+            Fake.Glass.size = new int[] {1280, 720, 60};
+            digits();
+            look();
+            again();
+            strangers();
+        } catch (Exception e) {
+            Check.bad++;
+            e.printStackTrace(System.out);
+        }
+        System.out.println(Check.bad == 0 ? "The PC's screen: all checks passed." : "WRONG: " + Check.bad);
+        System.exit(Check.bad == 0 ? 0 : 1);
+    }
+
+    private static void digits() throws Exception {
+        Check.want("asked for", Check.top.ask("see", "head", "box").optBoolean("ok"));
+        Check.want("the PC wants to know this device: four digits", is("digits", 10) && now().optString("digits").matches("\\d{4}"));
+        Thread.sleep(700);
+        System.out.println("      " + now().optString("words"));
+        String one = now().optString("digits");
+        type(one.equals("0000") ? "0001" : "0000");
+        Check.want("wrong ones: new ones, and it says so", Check.until(() -> now().optString("why").equals("wrong") && !now().optString("digits").equals(one), 10));
+        Thread.sleep(700);
+        type(now().optString("digits"));
+        long begun = System.nanoTime();
+        Check.want("the right ones: there it is", is("on", 15));
+        System.out.println("      " + (System.nanoTime() - begun) / 1000000 + " ms after the last digit");
+        Check.want("the digits are gone", now().optString("digits"), "");
+        Check.want("the PC's certificate is kept", Text.unhex(Check.fake.kept("apollo")).length > 300);
+    }
+
+    private static void look() throws Exception {
+        Fake.Glass g = Check.fake.glass;
+        ByteArrayOutputStream film = new ByteArrayOutputStream();
+        g.film = film;
+        int before = g.whole + g.some;
+        long begun = System.nanoTime();
+        Check.shell.sight.pad(1, 0, 0, 0, 0, 0, 0);
+        Check.shell.sight.point(8, 0, 32768, 32768);
+        Check.until(() -> false, 4);
+        double hz = (g.whole + g.some - before) / ((System.nanoTime() - begun) / 1e9);
+        Check.want("pictures come: " + Math.round(hz) + " a second, " + g.shape, hz > 45 && g.shape.endsWith("1280x720 60 0"));
+        Check.want("so does its sound", g.sounds > 48000);
+        Check.want("numbers for whoever wants them: " + Check.top.all("numbers").get(Check.top.all("numbers").size() - 1).optJSONObject("with"), Check.top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 45));
+        int[] at = pointer();
+        Check.want("the pointer went to the middle: " + at[0] + ", " + at[1], Math.abs(at[0] - 640) < 3 && Math.abs(at[1] - 360) < 3);
+        Check.shell.sight.roll(0, 40, -20);
+        Check.want("and from there a bit further", Check.until(() -> pointer()[0] > at[0] + 10 && pointer()[1] < at[1] - 5, 2));
+        int whole = g.whole;
+        g.blind = true;
+        Thread.sleep(200);
+        g.blind = false;
+        Check.want("a picture was lost: a whole one comes", Check.until(() -> g.whole > whole, 3));
+        g.film = null;
+        byte[] all = film.toByteArray();
+        Check.want("real pictures", all.length > 20000);
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(Check.fake.top + "/film." + now().optString("codec"))) {
+            f.write(all);
+        }
+        Check.top.ask("sight", "quality", "quick");
+        Check.want("another quality: a blink, and it goes on", Check.until(() -> now().optString("quality").equals("quick") && now().optString("state").equals("on"), 1) && Check.until(() -> g.opened == 2, 10) && is("on", 5));
+        Check.shell.leaves();
+        Check.want("Back ends it", is("none", 2) && Check.until(() -> g.closed == 1, 5));
+    }
+
+    private static boolean busy() {
+        try {
+            return !run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("SERVER_FREE");
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private static void again() throws Exception {
+        Check.want("and the PC is free for others", Check.until(() -> !busy(), 8));
+        for (int i = 0; i < 3; i++) {
+            long begun = System.nanoTime();
+            Check.top.ask("see", "head", "box");
+            Check.want("known by now: no digits, there after", is("on", 10));
+            System.out.println("      " + (System.nanoTime() - begun) / 1000000 + " ms");
+            Check.top.tell("unsee");
+            is("none", 3);
+        }
+        Check.top.ask("see", "head", "box");
+        is("on", 10);
+        Check.top.clear();
+        run("pkill", "-9", "-x", "sunshine");
+        Check.want("Apollo dies in the middle: words, after some more tries", is("over", 40) && !now().optString("words").isEmpty());
+        System.out.println("      " + now().optString("words") + " after " + Check.top.all("sight").stream().map(m -> m.optJSONObject("with").optString("state")).distinct().collect(java.util.stream.Collectors.toList()));
+    }
+
+    /** Somebody else on the PC's port. */
+    private static void strangers() throws Exception {
+        new ProcessBuilder("bash", "-c", "export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run; cd $HOME/.config/sunshine && rm -rf credentials sunshine_state.json && sunshine --creds legion legion; sunshine").redirectErrorStream(true).redirectOutput(new java.io.File("/tmp/other.log")).start();
+        Check.until(() -> {
+            try {
+                return run("curl", "-s", "http://127.0.0.1:47989/serverinfo").contains("appversion");
+            } catch (Exception e) {
+                return false;
+            }
+        }, 20);
+        Check.top.ask("see", "head", "box");
+        Check.want("another Apollo than before: it isn't believed, the digits are asked for", is("digits", 12));
+        Check.top.tell("unsee");
+        Check.want("closed", is("none", 3));
+    }
+}

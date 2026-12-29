@@ -76,6 +76,9 @@ never {ME}\\Documents\\MY.KDBX
 never {ME}\\Documents\\my.kdbx.
 never {ME}\\Documents\\my.kdbx 
 never {ME}\\Documents\\server.pem
+never {ME}\\Documents\\prod.keys
+never {ME}\\Documents\\aes_keys.txt
+never {ME}\\Documents\\keys.txt
 never {ME}\\Documents\\key.ppk
 never {ME}\\Downloads\\id_rsa
 never {ME}\\Downloads\\id_ed25519.pub

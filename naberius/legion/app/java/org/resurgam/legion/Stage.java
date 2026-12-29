@@ -28,6 +28,7 @@ final class Stage {
 
     /** first: the page of the app itself. second: the one that was opened for the other screen. */
     final Side first = new Side("top"), second = new Side("bottom");
+    Runnable moved = () -> { };                         // the page with the work may be on the other screen now
     boolean swapped, coming;                            // coming: the second screen was asked for and isn't there yet
 
     Side other(Side s) {
@@ -65,6 +66,7 @@ final class Stage {
 
     /** Tells the pages for which something changed. */
     void tell() {
+        moved.run();
         for (Side s : new Side[] {first, second}) {
             if (s.page == null || !s.ready) continue;
             String now = view(s).toString();

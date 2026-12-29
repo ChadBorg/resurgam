@@ -34,6 +34,14 @@ final class Text {
         return new String(out);
     }
 
+    /** Nothing when it isn't hex. */
+    static byte[] unhex(String s) {
+        if (s.length() % 2 != 0 || !s.matches("[0-9a-fA-F]*")) return new byte[0];
+        byte[] b = new byte[s.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(s.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+
     /** Random hex letters. */
     static String number(int letters) {
         byte[] b = new byte[letters / 2];

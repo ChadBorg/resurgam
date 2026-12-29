@@ -524,3 +524,24 @@ sheet clips|what do I say to clip something
 |bring it to my door
 |put it on my store
 send thor|send it to my door
+thor on|show me my Thor
+thor on|connect to my Thor
+thor on|Naberius, take me to my Thor, please
+thor on|let me see my Thor's screen
+thor on|I want to control my Thor
+thor on|show me my door's screen
+thor on|show my Thor on this Go
+thor on|put me on the Thor
+thor on|take me back to my Thor
+thor off|leave my Thor
+thor off|get me off the Thor
+thor off|stop showing my Thor's screen
+thor off|disconnect from my Thor
+|show me the door
+|open the door
+|leave the store
+|take me to the store
+|use my Thor to find the file
+|show me my Thor's downloads
+|why can't I see my Thor's screen
+|don't connect to my Thor

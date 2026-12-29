@@ -39,7 +39,7 @@ class Host : public QObject {
     Q_PROPERTY(bool spellTest MEMBER spellTest CONSTANT)
     Q_PROPERTY(bool growTest MEMBER growTest CONSTANT)
     Q_PROPERTY(bool gateTest MEMBER gateTest CONSTANT)
-    Q_PROPERTY(QString gateHow MEMBER gateHow CONSTANT)     // hound, the second he is called back, or both (hound6.5)
+    Q_PROPERTY(QString gateHow MEMBER gateHow CONSTANT)     // hound, the second he is called back, or both (hound6.5). slip: he goes through by himself and comes back (houndslip)
     Q_PROPERTY(QString armsTest MEMBER armsTest CONSTANT)   // heal or turn
     Q_PROPERTY(double zoom MEMBER zoom CONSTANT)            // for pictures of him: how big, and on what colour
     Q_PROPERTY(QString back MEMBER back CONSTANT)
@@ -61,17 +61,17 @@ public:
     Q_INVOKABLE void rehome(QWindow *w) { use(w, QGuiApplication::primaryScreen()); }
     // Tests can ask for one screen by name; otherwise it opens on the screen in use.
     Q_INVOKABLE void choose(QWindow *w) { for (QScreen *s : QGuiApplication::screens()) if (s->name() == wanted) use(w, s); }
-    // The game as it is right now, without him in it. It is ready a moment later.
+    // The game as it is right now, without him in it. It is ready a moment later. When the screen shows another device through Legion, there is none: no Claude gets to see that.
     Q_INVOKABLE void shoot() {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/naberius-look"; QDir().mkpath(dir); QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         shot = dir + "/game.jpg"; QFile::remove(shot); QFile::remove(dir + "/game.png");
         if (camera.state() != QProcess::NotRunning) { camera.kill(); camera.waitForFinished(300); }
         camera.setWorkingDirectory(dir);
-        camera.start("bash", {"-c", "gamescopectl screenshot \"$PWD/game.png\" >/dev/null 2>&1; for i in {1..40}; do magick game.png -resize '1400x1400>' -quality 85 new.jpg 2>/dev/null && mv new.jpg game.jpg && rm -f game.png && exit 0; sleep .05; done"});
+        camera.start("bash", {"-c", "pgrep -x legion-glass >/dev/null && exit; touch -c ../legion-eye/turn; gamescopectl screenshot \"$PWD/game.png\" >/dev/null 2>&1; for i in {1..40}; do magick game.png -resize '1400x1400>' -quality 85 new.jpg 2>/dev/null && mv new.jpg game.jpg && rm -f game.png && exit 0; sleep .05; done"});
     }
     Q_INVOKABLE void askAboutGame(const QString &words) {
         const QString game = Hold::playing();
-        const QString about = game.isEmpty() ? QStringLiteral("(They are in Game Mode's menus, not in a game.)") : "(They are playing " + game + ". The picture is their screen when they called you.)";
+        const QString about = game.isEmpty() ? QStringLiteral("(They are in Game Mode's menus, not in a game.)") : "(They are playing " + game + ". The picture, if there is one, is their screen when they called you.)";
         auto go = [this, words, about] { brain->ask(words + "\n\n" + about, QFile::exists(shot) ? shot : QString()); };
         if (camera.state() == QProcess::NotRunning) go(); else connect(&camera, &QProcess::finished, this, go, Qt::SingleShotConnection);
     }

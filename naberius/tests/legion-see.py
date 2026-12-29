@@ -7,7 +7,7 @@ def quietly(what, *args):
         return what(*args)
 
 
-SECRET = (".ssh/id_ed25519", ".bashrc", ".env", ".var/app/x/config/y", "Documents/passwords.txt", "Documents/My Passwords/list.txt", "Documents/x.kdbx", "Documents/id_rsa", "Documents/server.pem", "AppData/Roaming/x.txt",
+SECRET = (".ssh/id_ed25519", ".bashrc", ".env", ".var/app/x/config/y", "Documents/passwords.txt", "Documents/My Passwords/list.txt", "Documents/x.kdbx", "Documents/prod.keys", "Documents/aes_keys.txt", "Documents/keys.txt", "Documents/id_rsa", "Documents/server.pem", "AppData/Roaming/x.txt",
           "Pictures/.hidden/x.jpg", "Documents/logins.xlsx", "keystore/a.txt", "Documents/KeePass/db.txt", "Documents/recovery codes.txt", "Desktop/PASSWÖRTER.docx")
 
 
@@ -135,6 +135,9 @@ def reading():
     want("into a file here", look.save("go:/f.bin", f"{w.at}/here.bin") and get(f"{w.at}/here.bin") == data); want("stopped: nothing is left", (look.save("go:/f.bin", f"{w.at}/no.bin", lambda *_: False), [n for n in os.listdir(w.at) if "no.bin" in n]), (None, []))
     blocks = look.stream("go:/f.bin"); next(blocks); put(f"{H}/f.bin", data[::-1]); want("changed in the middle: never a mixture", no(lambda: sum(map(len, blocks))), "changed")
     want("a stamp of another version", no(look.read, "go:/f.bin", 0, 10, "1-1"), "changed")
+    was, first = os.stat(f"{H}/f.bin"), look.read("go:/f.bin", 0, 10)[1]["stamp"]; time.sleep(.02)
+    with open(f"{H}/f.bin", "r+b") as f: f.write(b"written over")
+    os.utime(f"{H}/f.bin", ns=(was.st_atime_ns, was.st_mtime_ns)); want("written over and its time set back: never a mixture", no(look.read, "go:/f.bin", 10, 10, first), "changed"); put(f"{H}/f.bin", data[::-1])
     # Somebody in between changes one letter
     me = w.head("thor"); eye = L.Look(me, own=True); call = me.call
     def turned(*a, **k):
@@ -245,6 +248,9 @@ def lines():
 
 def killed():
     """A device's service ends in the middle of a question."""
+    w = World("ended", "go"); w.sleep("go"); key = L.read(f"{w.at}/go/state/settings.json")["key"]; n = json.loads(raw(w, "GET", "/wait?quick=1", headers=signed(w, "go", key, "GET", "/wait?quick=1"))[1])
+    c = http.client.HTTPConnection("127.0.0.1", w.box.port); where = f"/wait?after={n['now']}&of={n['of']}&look=1"; c.request("GET", where, headers=signed(w, "go", key, "GET", where)); until(lambda: w.box.polls["go"]); there = w.desk.there("go"); c.sock.close(); c.close(); t = time.monotonic()
+    want("its Legion was ended while it listened: off after some seconds, not after a minute", (there, until(lambda: not w.desk.there("go"), 15), time.monotonic() - t > 3), (True, True, True)); w.close()
     w = World("killed", "go"); box, got = w.look("box"), []; put(w.home("go", "a.txt"), "a")
     for back in (False, True):
         box.echo("go"); w.heads["go"].eyes.about = lambda a: time.sleep(20); w.heads["go"].ask = (lambda ask: lambda m, p, *a, **k: ask(m, p, *a, **k) if "/look/answer" not in p else {})(w.heads["go"].ask)
@@ -299,7 +305,7 @@ def copies():
     j = w.copied(box, "go:/Y", "box:/Downloads"); want("nor inside of another one", (j["state"], j["left"], [f for f in tree(B) if "profile" in f or "hell/" in f], len([f for f in tree(f"{B}/Downloads/Y") if f.endswith(".txt")])), ("done", 2, [], 2))
     want("nor made or filled there", (no(w.look("go").folder, "box:/Downloads", "PowerShell"), os.makedirs(f"{B}/Documents/PowerShell") or w.copied(box, "go:/Film.mp4", "box:/Documents/PowerShell")["state"], os.listdir(f"{B}/Documents/PowerShell"), os.rmdir(f"{B}/Documents/PowerShell")), ("stays", "failed", [], None))
     # Stopped, cut off, changed, no room
-    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 20e6
+    big = random.randbytes(40_000_000); put(f"{H}/big.bin", big); porter.brake = lambda: 5e6
     i = box.copy("go:/big.bin", "thor:/")[0]["id"]; want("under way", until(lambda: w.desk.jobs[i]["done"] > 1_000_000 and w.desk.view(w.desk.jobs[i])["speed"] > 0)); want("a hidden half", [f for f in os.listdir(T) if f.endswith(".part")], [f".legion-{i}.part"])
     box.stop(i); want("stopped, nothing left", until(lambda: not [f for f in os.listdir(T) if "legion" in f or "big" in f]) and w.desk.jobs[i]["state"], "stopped")
     eyes = w.heads["go"].eyes; read = eyes.read; box.again(i); until(lambda: w.desk.jobs[i]["done"] > 6_000_000 and w.desk.jobs[i]["state"] == "going"); eyes.read = lambda a: time.sleep(5) or read(a); time.sleep(.3); box.stop(i); t = time.monotonic(); until(lambda: not [f for f in os.listdir(T) if "legion" in f]); want("stopped while a piece is slow to come: nothing left, and at once", time.monotonic() - t < 2); eyes.read = read
@@ -323,9 +329,9 @@ def copies():
     j = w.job(box.copy("go:/cut.txt", "thor:/Power", id_="12" * 8)[0]["id"]); want("after a power cut it isn't there twice", (j["state"], j["at"], tree(f"{T}/Power")), ("done", "thor:/Power/cut.txt", ["cut.txt"]))
     # and in the middle of a folder: what came last has its size and its time, but nothing in it
     for n in range(12): put(f"{H}/Cut/{n}.txt", f"number {n}", 1_600_000_000 + n)
-    half = f"{T}/Power/.legion-{'34' * 8}.part"; L.keep(os.path.join(w.heads["thor"].porter.at, "34" * 8 + ".json"), {"part": half})
+    w.vanish("thor"); half = f"{T}/Power/.legion-{'34' * 8}.part"; L.keep(os.path.join(w.heads["thor"].porter.at, "34" * 8 + ".json"), {"part": half})
     for n in range(8): put(f"{half}/{n}.txt", bytes(len(f"number {n}")), 1_600_000_000 + n)
-    j = w.job(w.box.desk.copy("box", {"from": ["go:/Cut"], "to": "thor:/Power", "id": "34" * 8})["copies"][0]["id"]); want("a folder that was half there: no file full of zeros stays", (j["state"], [get(f"{T}/Power/Cut/{n}.txt") for n in range(12)]), ("done", [f"number {n}".encode() for n in range(12)]))
+    i = w.box.desk.copy("box", {"from": ["go:/Cut"], "to": "thor:/Power", "id": "34" * 8})["copies"][0]["id"]; w.back("thor"); j = w.job(i); want("a folder that was half there: no file full of zeros stays", (j["state"], [get(f"{T}/Power/Cut/{n}.txt") for n in range(12)]), ("done", [f"number {n}".encode() for n in range(12)]))
     # A device that is off, and one that closes
     w.vanish("thor"); i = box.copy("go:/cut.txt", "thor:/Downloads")[0]["id"]
     want("it waits, and says for what", {k: box.copies()["copies"][-1][k] for k in ("state", "words")}, {"state": "waiting", "words": "Your Thor is off. It goes on when it's back."}); w.back("thor"); want("and goes on", w.job(i)["state"], "done")
@@ -467,6 +473,85 @@ def claude():
     want("old Legions hear it", raw(w, "GET", "/hello")[1], b'{"legion": 1, "head": "box", "look": 1}'); w.close()
 
 
+def hiding():
+    """What the owner hides by hand is as good as a folder with passwords, everywhere, and at once."""
+    w = World("hiding", "go", "thor"); H, at, look, go_ = w.home("go"), f"{w.at}/go/state", w.look("box"), w.heads["go"]; settings = lambda d="go": L.read(f"{w.at}/{d}/state/settings.json")
+    for n in ("Tax papers/2025/a.txt", "Documents/tax PAPERS/b.txt", "Documents/tax papers.txt", "Documents/Diary/c.txt", "Pictures/Diary/d.jpg", "Pictures/p.jpg", "Trip/Tax papers/e.txt", "Trip/f.txt"):
+        put(f"{H}/{n}", "HIDDEN" * 9)
+    put(f"{w.at}/go/card/Diary/g.txt", "x"); put(f"{w.at}/go/card/h.txt", "x"); os.symlink(f"{H}/Documents/Diary", f"{H}/Shortcut")
+    def type_(d, *args, hand=True, claude=False):
+        """Somebody types it on that device: (code, what it said)."""
+        me, out, was = w.boxed() if d == "box" else w.heads[d], io.StringIO(), (sys.stdin, L.by_claude); sys.stdin = io.StringIO(); sys.stdin.isatty = lambda: hand; L.by_claude = lambda at: claude
+        try:
+            with contextlib.redirect_stdout(out):
+                return L.do_hide(f"{w.at}/{d}/state", me, args[0], " ".join(args[1:])), out.getvalue().strip()
+        finally:
+            sys.stdin, L.by_claude = was
+    names = lambda at_: [i["name"] for i in look.all(at_)]; found = lambda word, at_="go:/": sorted(h["at"] for r in look.find(at_, word) for h in r["hits"])
+    want("nothing is hidden yet", (type_("go", "hidden")[0], "Tax papers" in names("go:/"), len(found("tax papers"))), (0, True, 4))
+    # A search and a long list that are under way when it happens
+    for n in range(12): put(f"{H}/Long/{n:02}.txt", "x")
+    put(f"{H}/Long/Tax papers/x", "x"); page = lambda first: go_.eyes.answer({"do": "list", "at": "go:/Long", "first": first, "most": 5}); want("a list that isn't over", (page(0)["total"], page(5)["total"]), (13, 13))
+    for n in range(40): put(f"{H}/Row/{n:02}/Tax papers/x.txt", "x")
+    eyes = go_.eyes; real_seen = L.Eyes.seen; L.Eyes.seen = lambda self, *a: (time.sleep(.03), real_seen(self, *a))[1]; part = eyes.answer({"do": "find", "at": "go:/", "words": "x.txt"}); L.Eyes.seen = real_seen; want("a search that isn't over", bool(part["more"]))
+    # A Claude may hide, by name, and it counts at once
+    want("by name, a Claude", type_("go", "hide", "TAX", "papers", hand=False, claude=True), (0, 'Everything called "TAX papers" on this Go is hidden now, wherever it lies, with all that is in it.')); want("it stands in the settings, and the rest is still there", (settings()["hide"], settings()["head"]), (["TAX papers"], "go"))
+    want("the search begins anew", no(eyes.answer, {"do": "find", "at": "go:/", "words": "x.txt", "more": part["more"]}), "gone"); want("the next page is of a new list", page(5)["total"], 12); want("gone from the lists", ("Tax papers" in names("go:/"), names("go:/Trip"), names("go:/Documents")), (False, ["f.txt"], ["Diary", "tax papers.txt"]))
+    want("and counted as private", look.list("go:/Trip")["private"], 1); want("gone from the search", (found("tax papers"), found("x.txt"), found("a.txt")), (["go:/Documents/tax papers.txt"], [], []))
+    # By path, only that one. Also through links, and written in another way
+    want("by path", type_("go", "hide", f"{H}/Documents/Diary"), (0, f"{H}/Documents/Diary is hidden now, with all that is in it.")); want("the other one of that name isn't meant", (names("go:/Documents"), names("go:/Pictures"), "Shortcut" in names("go:/"), names("go:/+CARD")), (["tax papers.txt"], ["Diary", "p.jpg"], False, ["Diary", "h.txt"]))
+    tricks = ["Tax papers", "tax papers/2025/a.txt", "TAX PAPERS", "Tax papers./2025/a.txt", "Ｔax papers", "Documents/tax PAPERS/b.txt", "Trip/Tax papers/e.txt", "Documents/Diary", "Documents/Diary/c.txt", "Documents/diary", "Shortcut", "Shortcut/c.txt"]
+    asks = {"about": look.about, "list": look.list, "read": look.read, "small": lambda at_: look.get("small", at_), "folder": lambda at_: look.folder(at_, "New"), "find": lambda at_: list(look.find(at_, "txt")), "copy": lambda at_: w.copied(look, [at_], "box:/Downloads")["state"] == "done"}
+    want("no way in, and the same answer as for what isn't there", {(t, n, r) for t in tricks for n, ask in asks.items() if (r := no(ask, f"go:/{t}")) not in ("nothing", "none", False)}, set()); want("nothing of it came over", [n for n in tree(w.home("box")) if re.search("(?i)tax|diary|[a-e].(txt|jpg)$", n)], [])
+    want("nor on the device itself, by its path", [go_.eyes.place(f"{H}/{t}") for t in ("Tax papers/2025/a.txt", "Shortcut/c.txt", "Documents/Diary")], [""] * 3); want("the rest of it is as before", look.read("go:/Pictures/Diary/d.jpg")[0], b"HIDDEN" * 9)
+    j = w.copied(look, ["go:/Trip"], "box:/Downloads"); want("a folder with it inside comes without it", (j["state"], [n for n in tree(w.home("box", "Downloads")) if "Trip" in n]), ("done", ["Trip/", "Trip/f.txt"]))
+    want("nothing new under such a name", (no(look.folder, "go:/", "tax papers"), no(look.folder, "go:/Documents", "diary"), look.folder("go:/Pictures", "Other")["name"]), ("stays", "stays", "Other")); put(w.home("box", "Tax papers/n.txt"), "n"); j = w.copied(look, ["box:/Tax papers"], "go:/Pictures"); want("nor by a copy", (j["state"], "is hidden on your Go" in j["words"], os.path.exists(f"{H}/Pictures/Tax papers")), ("failed", True, False))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out): code = L.do_send(go_, f"{H}/Tax papers/2025/a.txt", "my pc")
+    want("nor is it sent", (code, out.getvalue().strip(), L.listed(f"{at}/out")), (1, "That is hidden on this Go, so it stays here.", []))
+    # Cards, and places as the window writes them
+    want("a whole card", (type_("go", "hide", f"{w.at}/go/card")[0], look.list("go:/")["disks"], no(look.list, "go:/+CARD"), found("h.txt")), (0, [], "nothing", [])); want("as a place", (type_("thor", "hide", "thor:/Downloads")[0], settings("thor")["hide"], names("thor:/")), (0, [w.home("thor", "Downloads")], []))
+    want("on another device", type_("go", "hide", "thor:/Downloads"), (1, "That lies on your Thor. It can only be done there.")); want("a card that isn't in", type_("go", "hide", "go:/+OTHER/x")[0], 1)
+    before = settings(); want("everything, or nothing", [type_("go", "hide", t)[0] for t in ("/", f"{H}/..", H, "go:/", "", " ", "...", '""')], [1] * 8); want("changes nothing", settings(), before)
+    want("one that isn't there yet", (type_("go", "hide", f"{H}/Later/on")[1].startswith("There is no "), put(f"{H}/Later/on/x", "x") and names("go:/Later")), (True, [])); type_("go", "hide", "tax papers"); want("twice is once", len(settings()["hide"]), 4)
+    # Only the owner's hand shows it again
+    want("a Claude can't show it again", (type_("go", "unhide", "Tax papers", claude=True), type_("go", "unhide", "Tax papers", hand=False)), ((1, "Only the owner can show something again, not Claude."), (1, "That needs your own hand at the keys: type it in a terminal on this device."))); want("and it is still hidden", "Tax papers" in names("go:/"), False)
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "NABERIUS"))}, "HOME": top, "CLAUDECODE": "1", "NABERIUS_LEGION": at}; line = lambda *a: (lambda r: (r.returncode, r.stdout.strip()))(subprocess.run([sys.executable, "-I", path, "look", *a], env=env, capture_output=True, text=True, timeout=30))
+    want("the same as commands", (line("unhide", "Tax papers"), line("hide", "Notes")[0], "Notes" in line("hidden")[1]), ((1, "Only the owner can show something again, not Claude."), 0, True)); want("one nobody has hidden", (type_("go", "unhide", "Trip")[0], "always" in type_("go", "unhide", ".ssh")[1]), (1, True))
+    want("the owner can", (type_("go", "unhide", "tax papers"), "Tax papers" in names("go:/"), look.read("go:/Tax papers/2025/a.txt")[0][:6]), ((0, "TAX papers can be seen from your other devices again."), True, b"HIDDEN")); want("a path by its last name", (type_("go", "unhide", "diary")[0], names("go:/Documents")), (0, ["Diary", "tax PAPERS", "tax papers.txt"]))
+    # The settings broken, gone, or with odd things in them: what was hidden stays hidden
+    w.sleep("go"); eyes = L.Eyes("go", at, w.home("go", "Downloads/Legion")); file = f"{at}/settings.json"; good = get(file); want("still hidden now", no(eyes.real, ["Later", "on"]), "nothing"); os.unlink(file); want("the settings gone", no(eyes.real, ["Later", "on"]), "nothing"); put(file, "{broken"); want("the settings broken", no(eyes.real, ["Later", "on"]), "nothing"); put(file, good)
+    h = L.Hidden(["", "  ", None, 5, "Taxes/", " Notes. "], H); want("odd things in the list", (h.named(["notes"]), h.named(["TAXES"]), h.named(["5"]), h.named(["x", ""]), L.Hidden("One", H).named(["one"]), L.Hidden([], H).named(["x"])), (True, True, True, False, True, False))
+    # A Claude is asked for several things in one sentence, and types them all at the same time
+    ps = [subprocess.Popen([sys.executable, "-I", path, "look", "hide", f"Thing {i}"], env={**env, "NABERIUS_LEGION": f"{w.at}/thor/state"}, stdout=subprocess.DEVNULL) for i in range(8)]; codes = [p.wait(30) for p in ps]
+    want("eight at the same time, and each is written down", (codes, sorted(h for h in settings("thor")["hide"] if h.startswith("Thing"))), ([0] * 8, [f"Thing {i}" for i in range(8)]))
+    # Unlinked and linked again
+    hide = settings("thor")["hide"]; w.sleep("thor"); quietly(L.do_leave, w.head("thor")); want("unlinked", os.path.exists(f"{w.at}/thor/state/settings.json"), False); L.keep(f"{w.at}/thor/state/settings.json", {"look_at": w.home("thor")})
+    quietly(L.do_join, f"{w.at}/thor/state", [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor"); want("linked again, and still hidden", (settings("thor")["head"], settings("thor")["hide"]), ("thor", hide))
+    # Something is hidden just when the PC's setup or its service writes the settings
+    late, was = f"{w.at}/late", (L.landing, os.environ.get("NABERIUS_LEGION")); os.makedirs(late); os.environ["NABERIUS_LEGION"] = late; file = f"{late}/settings.json"
+    def meanwhile(settings): L.keep(file, {**L.read(file, {}), "hide": [*L.read(file, {}).get("hide", []), f"n{len(L.read(file, {}).get('hide', []))}"]}); return f"{late}/Legion", False
+    L.landing = meanwhile
+    with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())): L.main(["setup", "box"])
+    one_ = L.read(file); L.keep(file, {**one_, "folder": f"{late}/before"}); L.Box(late, port=0, mind=w.mind, alone=True).start().close(); two_ = L.read(file); L.landing = was[0]; os.environ.pop("NABERIUS_LEGION"); was[1] is None or os.environ.update(NABERIUS_LEGION=was[1])
+    want("hidden while the setup or the service writes", ((one_["head"], one_["hide"]), (two_["folder"], two_["hide"])), (("box", ["n0"]), (f"{late}/Legion", ["n0", "n1"])))
+    # The PC: the same, and its brain knows
+    B = w.home("box"); [put(f"{B}/{n}", "HIDDEN") for n in ("Documents/Taxes/t.txt", "Documents/plain.txt", "Documents/Legion/one/r.txt", "Films/f.txt")]; see = w.look("go")
+    want("on the PC", (type_("box", "hide", "taxes")[0], type_("box", "hide", f"{B}/Films")[0], [i["name"] for i in see.all("box:/Documents")], no(see.read, "box:/Films/f.txt")), (0, 0, ["Legion", "plain.txt"], "nothing"))
+    b = load("legion_brain", os.path.join(here, "../tools/legion_brain.py")); pc = w.box.desk.eyes; own = f"{B}/Documents/Legion/one"; guard_ = b.Guard(own, {"Documents": f"{B}/Documents", "Films": f"{B}/Films"}, B, eyes=pc)
+    def may(ask, *a):
+        try: return ask(*a)[0]
+        except b.Refused as r: return str(r)
+    NOT, NAMES = "they have hidden that on this PC", "that names something they have hidden on this PC"; want("an errand can't read it", [may(guard_.read, f"{B}/{n}") for n in ("Documents/Taxes/t.txt", "Documents/TAXES", "Films/f.txt", "Documents/plain.txt", "Documents/Legion/one/r.txt")], [NOT, NOT, NOT, "free", "free"]); want("nor change it", may(guard_.change, f"{B}/Documents/Taxes/new.txt"), NOT)
+    want("nor name it in a command", [may(guard_.command, c) for c in (f"dir {B}/Documents/Taxes", r"type C:\Users\x\Documents\'Taxes'\t.txt", r"cat ~\films\f.txt")], [NAMES] * 3); want("other commands are asked about, as ever", [may(guard_.command, c) for c in ("echo taxes", f"dir {own}")], ["ask", "ask"]); want("nor show it again", may(guard_.command, "legion look unhide Taxes") != "ask")
+    e = b.Errand({"id": "x", "words": "x"}, own, L.Hooks(w.box, {"id": "x"})); e.guard = guard_; e._doing = lambda *a: None; e._yes = lambda *a: None; want("an errand has the PC's own eyes", e.hooks.eyes is pc)
+    want("nor find it", ("t.txt" in e.do_find({"name": "t.txt"}), "f.txt" in e.do_find({"name": "f.txt"}), "plain.txt" in e.do_find({"name": "plain"}), "Films" in e.do_about_pc({})), (False, False, True, False))
+    put(f"{B}/Stuff/Diary/d.txt", "HIDDEN"); put(f"{B}/Stuff/Taxes/t.txt", "HIDDEN"); put(f"{B}/Stuff/s.txt", "s"); type_("box", "hide", f"{B}/Stuff/Diary"); e.do_move({"files": [f"{B}/Stuff"], "folder": own, "copy": True}); want("nor bring it along with a folder", tree(f"{own}/Stuff"), ["s.txt"])
+    want("a folder with something hidden in it stays where it is", (may(guard_.change, f"{B}/Stuff", False), may(guard_.change, f"{B}/Stuff/s.txt", False)), ("they have hidden something in there, so that folder stays where it is", "ask"))
+    want("nor hand it out", (L.closed(b, f"{B}/Documents/Taxes/t.txt", own, pc), L.closed(b, f"{own}/r.txt", own, pc)), ("That is hidden on this PC, so it stays here.", "")); type_("box", "hide", "Legion"); want("its own folder still works", (may(guard_.read, f"{own}/r.txt"), L.closed(b, f"{own}/r.txt", own, pc), no(see.list, "box:/Documents/Legion")), ("free", "", "nothing"))
+    w.close()
+
+
 def idle():
     """What it costs when nobody looks."""
     w = World("idle", "go", "thor"); put(w.home("go", "a"), "a"); w.look("box").list("go:/"); w.heads["go"].looker.LAST = 0; until(lambda: not w.heads["go"].looker.on or w.heads["go"].looker.cut())
@@ -523,7 +608,12 @@ def hard():
     # A card is pulled out in the middle: what was half there goes when the card is back
     card, gone_ = f"{w.at}/go/card", f"{w.at}/go/pulled"; put(w.home("box", "Pictures/long.mp4"), os.urandom(12 << 20)); me.porter.brake = lambda: 4e6
     j = pc.copy("box:/Pictures/long.mp4", "go:/+CARD")[0]; until(lambda: any(n.endswith(".part") for n in os.listdir(card)) and w.desk.jobs[j["id"]]["done"] > 1 << 20); os.rename(card, gone_); me.eyes.found = -1e9, {}
-    pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running); os.rename(gone_, card); want("its half is on the card", [n[-5:] for n in os.listdir(card)], [".part"])
+    pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running)
+    with me.porter.lock: os.rename(gone_, card)                 # it has cleared up as far as it can
+    want("its half is on the card", [n[-5:] for n in os.listdir(card)], [".part"])
+    # It comes back in the very moment in which its half was looked for
+    late = f"{w.at}/go/late"; part = f"{late}/.legion-{'56' * 8}.part"; put(f"{w.at}/go/later/{os.path.basename(part)}", "half"); real = L.gone; L.gone = lambda at: (real(at), at == part and os.path.isdir(f"{w.at}/go/later") and os.rename(f"{w.at}/go/later", late))[0]
+    want("back in that very moment: it isn't taken for thrown away", (L.Porter.throw(part), L.Porter.throw(part), os.listdir(late)), (False, True, [])); L.gone = real
     w.sleep("go"); w.wake("go"); want("gone when the card is back", until(lambda: not os.listdir(card) and not os.listdir(f"{w.at}/go/state/copies")))
     # The PC was off for long: whoever switches it on doesn't wait for minutes
     w.off(); me, naps = w.head("go"), []; me.nap = lambda s: naps.append(s) or (len(naps) > 12 and me.bye.set()); w.sleep("go"); me.run(); want("it looks for the PC twice a minute, at least", (max(naps), naps[:3]), (30, [2, 4, 8])); w.on(); w.close()
@@ -543,4 +633,4 @@ def no_file(what, *args, **more):
     except OSError as n: return type(n).__name__
 
 
-go((guard, lists, reading, lines, killed, copies, ledger, app, claude, idle, hard), "every device looked into the others")
+go((guard, lists, reading, lines, killed, copies, ledger, app, claude, hiding, idle, hard), "every device looked into the others")

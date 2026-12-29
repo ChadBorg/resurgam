@@ -50,6 +50,6 @@ final class Show extends Presentation {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        return droid.pad.motion(e) || super.dispatchGenericMotionEvent(e);
+        return droid.pad.motion(e, sheet) || super.dispatchGenericMotionEvent(e);
     }
 }
