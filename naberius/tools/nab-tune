@@ -177,5 +177,5 @@ def main():
 if __name__ == "__main__":
     try:
         print(main())
-    except OSError:
-        print("Steam isn't answering. Open Steam and try again.")
+    except OSError as e:
+        print(getattr(e, "say", "Steam isn't answering. Open Steam and try again."))

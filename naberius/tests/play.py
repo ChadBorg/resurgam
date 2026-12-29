@@ -20,4 +20,20 @@ with tempfile.TemporaryDirectory() as T:
     def gone(js, wait=8): raise OSError
     m.steamtalk.run = gone
     if m.mend(): bad += 1; print("WRONG: Steam didn't answer, and he says it is mended")
+
+# Steam only listens when a certain file was there at its start. Without it he makes it, and says that Steam has to start anew.
+with tempfile.TemporaryDirectory() as T:
+    os.environ["HOME"] = T; os.environ["PATH"] = T + ":/usr/bin"; talk = importlib.reload(sys.modules["steamtalk"]); door = T + "/.local/share/Steam/.cef-enable-remote-debugging"
+    def shut(*a, **k): raise ConnectionRefusedError
+    talk.urllib = type("web", (), {"request": type("r", (), {"urlopen": shut})})
+    def why(age):                       # how long Steam has been running, in seconds
+        with open(T + "/ps", "w") as f: f.write(f"#!/bin/sh\necho '{age}'\n")
+        os.chmod(T + "/ps", 0o755)
+        try: talk.run("1")
+        except OSError as e: return getattr(e, "say", "nothing")
+    for name, there, age, right, made in (("no Steam at all", False, "", "Open Steam", False), ("Steam runs without it", True, "  900", "Restart the Go", True), ("asked again", True, "  900", "Restart the Go", True), ("Steam is just starting", True, "    3", "Open Steam", True), ("Steam is closed", True, "", "Open Steam", True)):
+        if there: os.makedirs(T + "/.local/share/Steam", exist_ok=True)
+        if age.strip() == "3": os.utime(door, (1, 1))
+        said = why(age)
+        if right not in said or os.path.exists(door) != made: bad += 1; print("WRONG", name + ":", said, os.path.exists(door))
 print("names and entries:", "all right" if not bad else f"{bad} wrong"); sys.exit(bad)

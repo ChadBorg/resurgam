@@ -195,8 +195,8 @@ def main():
         sys.exit(not mend(int(a[1]) if a[1:] else 0))
     try:
         say = sync() if a == ["--sync"] else play(" ".join(a), quick)
-    except OSError:
-        say = None if quick else "Steam isn't answering. Open Steam and try again."
+    except OSError as e:
+        say = None if quick else getattr(e, "say", "Steam isn't answering. Open Steam and try again.")
     if say is None:
         if not quick:
             print("No game with that name, here or on the mother box.")
