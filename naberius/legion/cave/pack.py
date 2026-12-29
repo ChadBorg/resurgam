@@ -5,7 +5,7 @@ pack.py folder out [workers]"""
 import collections, json, lzma, multiprocessing, os, re, struct, sys, time, zlib
 W, H = 248, 216; SIZE = W * H
 DARK, BLACK = 254, 0x0F0D12                      # the last colour is the dark beside the picture; 255 is none at all
-FAMILY = lambda n: 1 if n.startswith(("letter", "burn", "done", "broke")) else 2 if n.startswith(("rises", "tend", "walks")) else 0         # the ones in which something burns have their own colours, three times, and so has his round
+FAMILY = lambda n: 1 if n.startswith(("letter", "burn", "done", "broke")) else 2 if n.startswith(("rises", "tend", "walks", "snap")) else 0         # the ones in which something burns have their own colours, three times, and so has his round
 LIKE = lambda n: "" if not (m := re.fullmatch(r"(shut|nod|broke|burn)(\d+)", n)) or m[2] == "0" else m[1] + (str(int(m[2]) - 1) if m[1] == "burn" else "0")
 part = lambda some, size: [some[i:i + size] for i in range(0, len(some), size)]
 
@@ -92,25 +92,42 @@ def main(D, OUT, workers=3):
         for n in films:
             with open(os.path.join(tmp, n), "wb") as f:
                 for b in p.imap(frame, [(n, m) for m in about[n]], 4): f.write(b)
+    halves(films, about, tmp, inks, OUT)
+
+
+def halves(films, about, tmp, inks, OUT):
+    """The file itself, out of the moments on the disk."""
     with open(os.path.join(tmp, "read"), "rb") as f: base = f.read(SIZE)
-    halves, was_at = [], {}
+    both, was_at = [], {}
+    def moments(n):
+        with open(os.path.join(tmp, n), "rb") as f:
+            for _ in about[n]: yield f.read(SIZE)
+    def chain(n, was, before):                   # each against the one before
+        for now in moments(n):
+            a, b, c, before = differs(was, now, before); was = now
+            yield a, b, c, now, before
+    def beside(n, other):                        # each against the same moment of another film
+        for now, there in zip(moments(n), moments(other)): yield *differs(there, now)[:3], now, None
+    weigh = lambda some: sum(2 * len(a) + len(c) for a, _, c, _, _ in some)
     for own in (False, True):
-        on, long_, new, table, many = bytearray(), bytearray(), bytearray(), [], bytearray()
+        on, long_, new, table, many, deep = bytearray(), bytearray(), bytearray(), [], bytearray(), {}
         for n in [n for n in films if about[n][0]["about"]["own"] == own]:
             more, sizes = about[n][0]["about"], 0; ways = [w for w in more.get("ways") or [] if w[0] < len(about[n]) and (not w[1] or w[1] in about)]; leaves = {w[0] for w in ways if w[1]}
-            was, before = was_at.pop(tuple(more["from"])) if more.get("from") else (base, base)
-            with open(os.path.join(tmp, n), "rb") as f, open(os.path.join(tmp, LIKE(n) or n), "rb") as g:
-                for k, m in enumerate(about[n]):
-                    now = f.read(SIZE); a, b, c, before = differs(g.read(SIZE), now) if LIKE(n) else differs(was, now, before)
-                    on += a; long_ += b; new += c; many += struct.pack("<HH", len(a), len(c)); was = now; sizes += len(a) + len(c)
-                    if k in leaves: was_at[n, k] = now, before
-            table.append([n, LIKE(n), FAMILY(n), about[n][-1]["long"], about[n][0]["round"], len(about[n]), more["then"], more["skip"], ways, more.get("from")])
+            like, from_ = LIKE(n), more.get("from"); steps = beside(n, like) if like else chain(n, *was_at.pop(tuple(from_)) if from_ else (base, base))
+            if from_ and FAMILY(n) == 2 and len(about[n]) > 9:         # the ways back out of the round end in much the same pictures. So one stands for itself, and the next ones are told by it, or by one that is told by it, up to four deep
+                steps = list(steps); some = [(o, list(beside(n, o))) for o in [o for o in deep if deep[o] < 4 and len(about[o]) >= len(about[n])][-4:]]
+                if some and weigh((best := min(some, key=lambda x: weigh(x[1])))[1]) < .8 * weigh(steps): like, steps = best; deep[n] = deep[like] + 1
+                elif len(about[n]) > 19: deep[n] = 0; from_ = None; steps = chain(n, base, base)
+            for k, (a, b, c, now, before) in enumerate(steps):
+                on += a; long_ += b; new += c; many += struct.pack("<HH", len(a), len(c)); sizes += len(a) + len(c)
+                if k in leaves: was_at[n, k] = now, before
+            table.append([n, like, FAMILY(n), about[n][-1]["long"], about[n][0]["round"], len(about[n]), more["then"], more["skip"], ways, from_])
             if "." not in n: say(n, len(about[n]), "moments,", sizes // len(about[n]), "each, free", sum(m["free"] for m in about[n]), "ways", len(ways))
             for m, o in zip(about[n], [{"at": -1}] + about[n]): many += bytes([m["at"] - o["at"], m["free"] | m["page"] << 1])
         head = {"films": table, "sizes": [len(many), len(on), len(long_), len(new)], **({} if own else {"w": W, "h": H, "inks": len(inks), "pace": about["read"][0]["about"]["pace"]})}
         data = json.dumps(head, separators=(",", ":")).encode()
-        halves.append(lzma.compress(struct.pack(">I", len(data)) + data + (b"" if own else inks + base) + many + on + long_ + new, preset=9 | lzma.PRESET_EXTREME)); say("half", len(halves[-1]), "bytes,", sum(head["sizes"]), "unpacked,", sum(t[5] for t in table), "moments")
-    out = b"LEGCAVE3" + struct.pack(">I", len(halves[0])) + b"".join(halves)
+        both.append(lzma.compress(struct.pack(">I", len(data)) + data + (b"" if own else inks + base) + many + on + long_ + new, preset=9 | lzma.PRESET_EXTREME)); say("half", len(both[-1]), "bytes,", sum(head["sizes"]), "unpacked,", sum(t[5] for t in table), "moments")
+    out = b"LEGCAVE3" + struct.pack(">I", len(both[0])) + b"".join(both)
     with open(OUT, "wb") as f: f.write(out)
     say(len(out), "bytes"); proves(tmp, OUT)
 
@@ -128,7 +145,7 @@ def proves(tmp, OUT):
                 seen += 1; wrong += bytes(cave.frame(n, k)) != f.read(SIZE)
                 if k in leaves: reads(leaves[k])
     for n, film in cave.films.items():
-        if not film.branch: reads(n)
+        if "." not in n: reads(n)
     say(f"read again: {seen} moments, {wrong} wrong")
     if wrong: sys.exit(1)
 
