@@ -99,6 +99,8 @@ def lists():
     want("both words, in any order", [h["at"] for r in look.find("go:/", "2024 holiday") for h in r["hits"]], ["go:/Pictures/2024/Holiday Rome 2024.JPG"])
     want("on the card, too", [h["at"] for r in look.find("thor:/", "holiday") for h in r["hits"]], ["thor:/+CARD/Holiday 2024"])
     r = list(look.find("go:/Many", "part")); want("a thousand and no more", (sum(len(x["hits"]) for x in r), r[-1].get("cut"), len({h["at"] for x in r for h in x["hits"]})), (1000, True, 1000))
+    put(f"{H}/Wish/old.mp4", "x" * 500, 1_000_000); put(f"{H}/Wish/new.mp4", "x" * 500, 2_000_000); put(f"{H}/Wish/big new.mp4", "x" * 5000, 2_000_000); put(f"{H}/Wish/new.txt", "x" * 500, 2_000_000); hits = lambda words, **wish: sorted(h["name"] for r in look.find("go:/Wish", words, wish) for h in r["hits"])
+    want("a wish without a name", (hits("", kind="video", since=1_500_000), hits("new", kind="document"), hits("", kind="video", until=2_000_000), hits("", least=1000), hits("", most=1000, kind="video"), hits("", kind="folder")), (["big new.mp4", "new.mp4"], ["new.txt"], ["old.mp4"], ["big new.mp4"], ["new.mp4", "old.mp4"], []))
     want("nothing to look for", no(look.find, "go:/", "  "), "words")
     want("a new folder", (look.folder("go:/Pictures", "New"), look.folder("go:/Pictures", "New")["name"], look.folder("go:/Pictures", "../a\\b:c")["name"]), ({"at": "go:/Pictures/New", "name": "New"}, "New (2)", "a_b_c"))
     want("a name that is none", ([no(look.folder, "go:/Pictures", n) for n in ("", ".", "..", "  ")], tree(f"{H}/Pictures")), (["name"] * 4, ["2024/", "2024/Holiday Rome 2024.JPG", "2024/holiday.txt", "New (2)/", "New/", "a_b_c/"]))
@@ -336,7 +338,7 @@ def ledger():
     list(box.stream("go:/Set/1.txt")); box.save("go:/Set/1.txt", f"{w.at}/x"); w.look("go").small("box:/b.txt"); want("looking at something is no entry", rows(), [])
     w.copied(box, "go:/a\x1b[2J.txt", "thor:/Downloads"); w.copied(box, "go:/Set", "box:/Downloads", by="terminal"); w.copied(box, "go:/gone.txt", "box:/Downloads")
     want("copies", rows(), [("gone.txt", "go", "box", "failed", 1, "terminal"), ("Set", "go", "box", "done", 2, "terminal"), ("a[2J.txt", "go", "thor", "done", 1, "terminal")])
-    r = box.ledger()["entries"]; want("in words", (r[1]["say"], r[1]["who"], r[0]["say"], r[0]["why"]), ("Set (2 files), copied from your Go to the mother box", "you, in the PC's terminal", "gone.txt, didn't get from your Go to the mother box", "It isn't there any more."))
+    r = box.ledger()["entries"]; want("in words", (r[1]["say"], r[1]["who"], r[0]["say"], r[0]["why"]), ("Set (2 files), copied from your Go to the mother box", "you, in the PC's terminal", "gone.txt didn't make it from your Go to the mother box", "It isn't there any more."))
     want("which files were in it", box.ask("GET", f"/look/ledger/names?id={r[1]['id']}")["names"], ["1.txt", "2.txt"]); want("where it is now, at both ends", (box.where(r[2]["id"])["at"], box.where(r[2]["id"], "from")["at"]), ("thor:/Downloads/a_[2J.txt" if os.path.exists(f"{T}/Downloads/a_[2J.txt") else "thor:/Downloads/a[2J.txt", "go:/a\x1b[2J.txt"))
     for f in os.listdir(f"{T}/Downloads"):
         with contextlib.suppress(OSError): put(f"{T}/Downloads/{f}", "something else")

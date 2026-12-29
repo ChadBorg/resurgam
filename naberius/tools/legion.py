@@ -951,10 +951,11 @@ class Eyes:
                     raise No(410, "gone", "That search is over. Begin again.")
             else:
                 words = unicodedata.normalize("NFC", str(a.get("words") or "")).casefold().split()[:12]
-                if not words:
+                fits = self.wish(a)
+                if not words and not fits:
                     raise No(400, "words", "What should I look for?")
                 parts = split(a["at"])[1] or []
-                w = {"at": a["at"], "walk": self.walk(self.real(parts, True), parts, words), "hits": 0, "looked": 0, "in": a["at"]}
+                w = {"at": a["at"], "walk": self.walk(self.real(parts, True), parts, words, fits or (lambda i: True)), "hits": 0, "looked": 0, "in": a["at"]}
                 more = secrets.token_hex(8)
                 while len(self.walks) >= 8:
                     del self.walks[min(self.walks, key=lambda k: self.walks[k]["last"])]
@@ -976,7 +977,16 @@ class Eyes:
                 self.walks.pop(more, None)
         return {"at": a["at"], "words": str(a.get("words") or ""), "hits": hits, "more": "" if over or cut else more, "looked": w["looked"], "in": shows(w["in"]), **({"cut": True} if cut else {})}
 
-    def walk(self, real, parts, words):
+    @staticmethod
+    def wish(a):
+        """What else a hit has to be: of a kind, changed between two times, so big. Nothing if nothing was asked."""
+        kind, since, until, least, most = str(a.get("kind") or "")[:20], *(int(a.get(k) or 0) for k in ("since", "until", "least", "most"))
+        kinds = {"": None, "music": {"sound"}, "packed": {"archive"}, "document": {"document", "text"}}.get(kind, {kind})
+        if not (kinds or since or until or least or most):
+            return None
+        return lambda i: (not kinds or i["kind"] in kinds) and since <= i.get("time", 0) < (until or 1e18) and (not (least or most) or least <= i.get("size", -1) <= (most or 1e18) and "size" in i)
+
+    def walk(self, real, parts, words, fits=lambda i: True):
         """Goes through everything below, the near ones first. Links aren't followed: they can go in circles."""
         todo = collections.deque([(real, parts)])
         if not parts:
@@ -990,7 +1000,8 @@ class Eyes:
                 continue
             for name, folder, e in sorted(all_, key=lambda t: t[0].casefold()):
                 low = unicodedata.normalize("NFC", name).casefold()
-                yield ({"at": join(at, name), **self.entry(name, folder, e)} if all(w in low for w in words) else None), at
+                hit = {"at": join(at, name), **self.entry(name, folder, e)} if all(w in low for w in words) else None
+                yield hit if hit and fits(hit) else None, at
                 if folder and not e.is_symlink() and len(parts) < 60 and not (WINDOWS and e.stat(follow_symlinks=False).st_reparse_tag == 0xA0000003):
                     todo.append((os.path.join(real, name), [*parts, name]))
 
@@ -1259,8 +1270,8 @@ def device(head):
 def sentence(e):
     """"Film.mp4, copied from your Go to your Thor"."""
     many = f" ({count(e['files'], 'file')})" if e["files"] != 1 and not re.match(r"[\d,]+ (file|thing)s\b", e["name"]) else ""
-    what = {"done": "copied", "failed": "didn't get", "stopped": "stopped on the way"}.get(e["state"], "on the way")
-    return f"{shows(e['name'])}{many}, {what} from {device(e['from'])} to {device(e['to'])}"
+    what = {"done": ", copied", "failed": " didn't make it", "stopped": ", stopped on the way"}.get(e["state"], ", on the way")
+    return f"{shows(e['name'])}{many}{what} from {device(e['from'])} to {device(e['to'])}"
 
 
 def day_of(when, now=None):
@@ -1419,10 +1430,11 @@ class Look:
     def about(self, at):
         return self.get("about", at)
 
-    def find(self, at, words):
-        more = ""
+    def find(self, at, words, wish=None):
+        """wish: any of kind, since, until (not included), least, most (bytes)."""
+        more, wish = "", {k: v if k == "kind" else int(v) for k, v in (wish or {}).items() if v}
         while True:
-            r = self.get("find", at, words=words, more=more)
+            r = self.get("find", at, words=words, more=more, **wish)
             yield r
             if not (more := r["more"]):
                 return
@@ -2026,7 +2038,7 @@ class Desk:
                 if not what:
                     return self.seen()
                 if what in ("list", "about", "find", "read", "small"):
-                    return self.look(who, {"do": what, **{k: q[k] for k in ("at", "sort", "stamp", "words", "more") if k in q}, **{k: self.number(q[k]) for k in ("first", "most", "size", "down") if q.get(k)}})
+                    return self.look(who, {"do": what, **{k: q[k] for k in ("at", "sort", "stamp", "words", "more", "kind") if k in q}, **{k: self.number(q[k]) for k in ("first", "most", "size", "down", "since", "until", "least") if q.get(k)}})
                 if what == "echo":
                     return self.echo(who, q.get("head", ""))
                 if what == "ledger":
