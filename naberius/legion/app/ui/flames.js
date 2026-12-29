@@ -81,7 +81,7 @@ export class Air {
     // to whole points, but only when it has really got there: so it doesn't tremble between two
     const rest = REST[size], v = clamp(f.h * rest, LEAST, MOST[size]), least = hard > .25 || Math.abs(f.vLean) > .05 ? 2 : 4; if (n - f.was >= least || !f.high) {
       const high = Math.abs(v - f.high) > .62 ? Math.round(v) : f.high, go = f.lean * Math.max(3, high - 1) * .92, tip = Math.abs(go - f.tip) > .62 ? Math.round(clamp(go, -size * 4, size * 4)) : f.tip; if (high !== f.high || tip !== f.tip) { f.high = high; f.tip = tip; f.was = n } }
-    if (--f.wait <= 0) { const from = size > 1 ? 4 : 3; if (!f.lick || Math.abs(f.lick) >= f.high - 1) { if (f.lick) { f.lick = 0; f.side = grain(n, s) < .7 ? -f.side : f.side; f.wait = Math.round((hard > .3 ? 3 : 5 + 26 * grain(n, s + 40)) / f.pace) } else { f.lick = f.high > from ? f.side * from : 0; f.wait = f.lick ? 2 : 6 } } else { f.lick += Math.sign(f.lick); f.wait = 2 } }
+    if (--f.wait <= 0) { const from = size > 1 ? 4 : 3; if (!f.lick || Math.abs(f.lick) >= f.high - 1) { if (f.lick) { f.lick = 0; f.side = grain(n, s) < .7 ? -f.side : f.side; f.wait = Math.round((hard > .3 ? 3 : 5 + 26 * grain(n, s + 40) + (grain(n, s + 71) < .14 ? 30 : 0)) / f.pace) } else { f.lick = f.high > from ? f.side * from : 0; f.wait = f.lick ? 2 : 6 } } else { f.lick += Math.sign(f.lick); f.wait = 2 } }
     if (f.torn) { if (++f.age % 2 === 0 && ++f.torn > 3) f.torn = 0 } else if (size > 1 && f.h > 1.2 && f.vH < 0 && hard > .3 && n - (f.lost || -99) > 40) { f.torn = 1; f.age = 0; f.lost = n }
   }
 }

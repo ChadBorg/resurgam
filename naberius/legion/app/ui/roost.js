@@ -20,10 +20,10 @@ function plan(me, after) {
   const R = me.roost, r = R.r, all = me.flock.filter(b => b.mode === "hang" && !b.wake && b.r), near = after && all.filter(b => b !== after && Math.abs(b.r.x - after.r.x) < 48); Object.assign(R, {who: null, name: "", to: 0, at: me.n + 48})
   if (near && near.length && R.answers < 3 && r() < .62) { const b = near[Math.floor(r() * near.length)], can = LIKES[b.r.kind] || ALL; R.answers++; const name = r() < .25 && can.includes("turn") ? "turn" : ANSWERS[Math.floor(r() * ANSWERS.length)]; return Object.assign(R, {who: b.i, name: can.includes(name) ? name : "ear", to: Math.sign(after.r.x - b.r.x), at: me.n + 5 + Math.floor(9 * r())}) }
   const some = all.filter(b => !R.last.includes(b.i)), b = some[Math.floor(r() * some.length)]; if (!b) return; const can = LIKES[b.r.kind] || ALL; let name = R.name; while (name === R.name || name === "") name = can[Math.floor(r() * can.length)]
-  if (HEADS.includes(b.r.kind) && me.n - R.yawned > 24 * 26) { name = "yawn"; R.yawned = me.n + Math.floor(24 * 22 * r()) } R.answers = 0; R.last = [R.last[1], b.i]; Object.assign(R, {who: b.i, name, to: 0, at: me.n + Math.round(24 * (1.9 + 2.9 * r()))})
+  if (HEADS.includes(b.r.kind) && me.n - R.yawned > 24 * 80) { name = "yawn"; R.yawned = me.n + Math.floor(24 * 60 * r()) } R.answers = 0; R.last = [R.last[1], b.i]; Object.assign(R, {who: b.i, name, to: 0, at: me.n + Math.round(24 * (1.9 + 2.9 * r()))})
 }
 export function* lives(me, b) {
-  if (!me.roost) me.roost = {r: dice(Math.floor(me.air.rand() * 1e6)), last: [-1, -1], yawned: -24 * 16, answers: 0, who: null, name: "", to: 0, at: 30}
+  if (!me.roost) me.roost = {r: dice(Math.floor(me.air.rand() * 1e6)), last: [-1, -1], yawned: -Math.floor(24 * 70 * me.air.rand()), answers: 0, who: null, name: "", to: 0, at: 30}
   const r = dice(977 * (b.i + 1) + Math.floor(me.air.rand() * 1e6)), little = b.r.kind === "tiny", beat = little ? 34 : 58 + 40 * r(), far = b.r.pair ? 1.3 : little ? 2.2 : 1.7 + r(), breathes = little ? 34 : 64 + 34 * r(), wide = [r() * TURN, r() * TURN, r() * TURN]
   let turn = r() * TURN, air = r() * breathes, act = null, hold = 0, still = 0, swing = 0, speed = 0, shook = null
   for (;;) {
