@@ -72,7 +72,7 @@ Window {
         id: bat
         cell: win.cell
         onLanded: { win.lapping = false; if (win.going) win.leave(); }
-        onSwallowed: if (host.gateHow === "slip") slip(true); else if (host.gateTest) quitter.start(); else if (win.away) { win.visible = false; bat.place(win.perchX, win.perchY, true); bat.mood = "calm"; if (win.lent) back.restart(); }
+        onSwallowed: if (host.gateHow.endsWith("slip")) slip(true); else if (host.gateTest) quitter.start(); else if (win.away) { win.visible = false; bat.place(win.perchX, win.perchY, true); bat.mood = "calm"; if (win.lent) back.restart(); }
         onResolved: win.reveal()
         onFaded: win.reveal()
         onTurned: { win.settle(); if (!win.talking) nap.restart(); }
@@ -399,7 +399,7 @@ Window {
             return;
         }
         if (host.gateTest) {
-            if (host.gateHow === "slip") { if (scene === 0 && clock > .4) { scene = 1; bat.slip(false); } if (clock > 7.6) quitter.start(); return; }
+            if (host.gateHow.endsWith("slip")) { if (scene === 0 && clock > .4) { scene = 1; if (host.gateHow === "houndslip") bat.beHound(true); bat.slip(false); } if (clock > 7.6) quitter.start(); return; }
             if (scene === 0 && clock > .4) { scene = 1; if (host.gateHow.startsWith("hound")) bat.beHound(true); win.leave(); }
             if (scene === 1 && clock > .4 + parseFloat(host.gateHow.replace("hound", ""))) { scene = 2; win.comeBack(); }
             if (clock > 17) quitter.start();

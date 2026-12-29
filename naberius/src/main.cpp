@@ -39,7 +39,7 @@ class Host : public QObject {
     Q_PROPERTY(bool spellTest MEMBER spellTest CONSTANT)
     Q_PROPERTY(bool growTest MEMBER growTest CONSTANT)
     Q_PROPERTY(bool gateTest MEMBER gateTest CONSTANT)
-    Q_PROPERTY(QString gateHow MEMBER gateHow CONSTANT)     // hound, the second he is called back, or both (hound6.5)
+    Q_PROPERTY(QString gateHow MEMBER gateHow CONSTANT)     // hound, the second he is called back, or both (hound6.5). slip: he goes through by himself and comes back (houndslip)
     Q_PROPERTY(QString armsTest MEMBER armsTest CONSTANT)   // heal or turn
     Q_PROPERTY(double zoom MEMBER zoom CONSTANT)            // for pictures of him: how big, and on what colour
     Q_PROPERTY(QString back MEMBER back CONSTANT)

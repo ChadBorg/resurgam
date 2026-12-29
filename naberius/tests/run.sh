@@ -50,11 +50,13 @@ python3 -I tests/freeze.py || wrong "holding the game still"
 for f in tools/legion.py tools/legion_door.py tools/legion_brain.py legion/look.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
 python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
 python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
+python3 -I tests/legion-one.py || wrong "Legion: only one Naberius"
 python3 -I tests/legion-door.py || wrong "Legion: the door in the file manager"
 python3 -I tests/legion-look.py || wrong "Legion: the window on the PC"
 python3 -I tests/legion-box.py || wrong "Legion: the brain on the PC and its guard"
 python3 -I tests/word.py "$(dirname "${bat}")" || wrong "Legion: the word \"legion\" on the Go"
 python3 -I tests/legion-go.py "${bat}" || wrong "Legion: what he shows and hands over"
+python3 -I tests/legion-bat.py "${bat}" || wrong "Legion: he comes and goes on the desktop"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."
 exit "${bad}"

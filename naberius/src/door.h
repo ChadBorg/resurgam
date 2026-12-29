@@ -221,7 +221,7 @@ inline void frame(Pen &pen) {
     for (qreal x = -openW - e; x < openW + e - .1; x += .5) for (int j = 0; j < 3; ++j) { const qreal w = min(.5, openW + e - x); if (w > .3) block(x, top - e + j * .45, j == 0 ? 1.18 : j == 2 ? .62 : .92); }
     for (int side : {0, 1}) for (qreal y = top; y < ground - .1; y += .5) for (int i = 0; i < 3; ++i) block(side ? openW + i * .42 : -openW - e + i * .42, y, i == (side ? 2 : 0) ? 1.12 : i == (side ? 0 : 2) ? .6 : .9);
 }
-inline void leaf(Pen &pen, const QTransform &base, int side, qreal angle, qreal t, bool hound) {
+inline void leaf(Pen &pen, const QTransform &base, int side, qreal angle, qreal t, bool hound, bool clean = false) {       // clean: nobody held on to it
     const qreal dir = side ? 1 : -1, a = angle * M_PI / 180, thick = 1.15, far = openW * sin(a), edge = openW * (1 - cos(a)), bottom = ground;
     auto map = [&](QPointF p1, QPointF p2, QPointF p3, QPointF p4, qreal w, qreal h) { QTransform m; return QTransform::quadToQuad(QPolygonF({{0, 0}, {w, 0}, {w, h}, {0, h}}), QPolygonF({p1, p2, p3, p4}), m) ? m * base : QTransform::fromScale(0, 0); };
     const QPointF ht = seen(dir * openW, top, 0), hb = seen(dir * openW, bottom, 0), ft = seen(dir * edge, top, far), fb = seen(dir * edge, bottom, far);
@@ -236,10 +236,10 @@ inline void leaf(Pen &pen, const QTransform &base, int side, qreal angle, qreal 
     auto runs = [&](auto hit, qreal ox, qreal oy, Rgba k, qreal wider = 0) { for (int y = 0; y < leafH; ++y) for (int x = 0; x < leafW;) { if (!hit(x, y)) { ++x; continue; } int n = 1; while (x + n < leafW && hit(x + n, y)) ++n; pen.quad(x / 4. + ox - wider, y / 4. + oy - wider, n / 4. + .01 + 2 * wider, .26 + 2 * wider, k); x += n; } };
     runs([&](int x, int y) { return c.cut[y][x]; }, side ? -.12 : .12, .14, blend(0x050406, 0x7b787d, lit));
     runs([&](int x, int y) { return c.cut[y][x]; }, 0, 0, hex(0x131115));
-    if (hound) for (const bool again : {false, true}) for (int k = 0; k < 4; ++k) {       // where his fingers were dragged off the stone
+    if (hound && !clean) for (const bool again : {false, true}) for (int k = 0; k < 4; ++k) {       // where his fingers were dragged off the stone
         const qreal q = again ? part(t, 8.4, 9.1) : part(t, dog::slip, dog::slip + .14), v = gripY(side, again) - top + (k - 1.5) * 1.35 + .7; if (q <= 0) continue;
         for (qreal u = 9 - 3.1; u < 9 - 3.1 + 3.1 * q; u += .25) { pen.quad(u, v + .3 + .12 * sin(u * 5 + k), .27, .22, blend(0x050406, 0x8d8a90, lit)); pen.quad(u, v + .12 * sin(u * 5 + k), .27, .3, hex(k == 2 ? 0x64101f : 0x070608)); } }
-    if (!hound && !side && t > gate::grips) for (int k = 0; k < 4; ++k) {       // what his talons did: a hole where each went in, and a groove from there to the edge, deepest where he held on longest
+    if (!hound && !clean && !side && t > gate::grips) for (int k = 0; k < 4; ++k) {       // what his talons did: a hole where each went in, and a groove from there to the edge, deepest where he held on longest
         const qreal from = hold[k][1], to = min(talonAt(k, k ? t : min(t, 8.6)), openW - .1), v0 = hold[k][0] - top;
         for (qreal u = from; u <= to; u += .125) { const qreal q = (u - from) / (openW - from), v = v0 + .5 * q + .22 * sin(u * 2.6 + k * 2) + .1 * grain(int(u * 8), k), w = .34 + .42 * std::sqrt(sin(M_PI * min(1., .12 + q * .95))) * (k ? 1 : .6);
             pen.quad(u, v + w * .5, .14, .26, blend(0x050406, 0xa3a0a6, lit)); pen.quad(u, v - w * .5 - .12, .14, .14, blend(0x050406, 0x69666c, lit)); pen.quad(u, v - w * .5, .14, w, hex(0x050406)); if (k && grain(int(u * 4), 60 + k) > .8) pen.quad(u, v - .1, .14, .22, hex(0x64101f)); }
@@ -466,7 +466,7 @@ template <class F> static void drawGate(Pen &pen, const Flyer &f, const QTransfo
             for (const auto &s : a.suckers) if ((s[2] > 0) == over) { pen.quad(s[0] - .3, s[1] - .25, .6, .5, hex(0x54304c)); pen.quad(s[0] - .12, s[1] - .1, .28, .24, hex(0x1b0f1a)); }
         }
     };
-    auto leaves = [&] { pen.t = shaken; frame(pen); for (int side : {0, 1}) leaf(pen, shaken, side, swing(t, hd), t, hd); };
+    auto leaves = [&] { pen.t = shaken; frame(pen); for (int side : {0, 1}) leaf(pen, shaken, side, swing(t, hd), t, hd, f.slips); };
     auto depth = [&] {                                  // the dark between the doors swallows where they begin
         const qreal a = swing(t, hd) * M_PI / 180, half = openW * (1 - cos(a)) - 1.15 * sin(a); if (half < .15) return; pen.t = base;
         for (qreal y = -12.5; y < -3; y += .5) for (int i = 0; i < 12; ++i) { const qreal x = (i - 6) * half / 6, out = abs(x + half / 12) / half; pen.quad(x, y, half / 6 + .01, .51, hex(0x060407, part(y, -12.5, -10.5) * (1 - part(t, 6.62, 6.95)) * clamp(1.75 * (1 - out * out), 0., 1.))); }
