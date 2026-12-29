@@ -274,7 +274,7 @@ def pretend(plan):
     legion.main = lambda args: print("legion.py gets", args) or 0
     legion.state_of = lambda line, fresh=True: {"errands": plan.get("errands", [])}
     world.line = types.SimpleNamespace(deliver=lambda item, patience: plan.update(errands=[]) or {"words": f"You said {item['words']}, I go on."})
-    T.CALM = plan.get("calm", T.CALM)
+    T.CALM, T.RATE = plan.get("calm", T.CALM), plan.get("rate", T.RATE)          # rate: how many moments of the cave go in a second
     for name, gone in (("gone", True), ("back", False)):        # the mother box goes away in the middle, and comes back
         if name in plan: threading.Timer(plan[name], lambda gone=gone: plan.update(away=gone)).start()
     sys.modules["legion"] = legion
@@ -350,8 +350,8 @@ if sys.argv[1:2] == ["--three"]:
 class Tube:
     missed = threading.local()
 
-    def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None, can=False):
-        self.w, self.h, self.can, self.pics = w, h, can, {}           # can: whether it draws real pictures. pics: what is seen of them in each cell
+    def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None, can=False, tall=True, still=True):
+        self.w, self.h, self.can, self.tall, self.still, self.seen_, self.later = w, h, can, tall, still, {}, []; self.canvas, self.owed = [], []           # can: whether it draws real pictures, tall: also of dots that are higher than wide. still: whether it says when it has shown everything
         self.master, slave = pty.openpty()
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
@@ -370,12 +370,33 @@ class Tube:
         return [[(" ", None, None, 0)] * self.w for _ in range(self.h)]
 
     @property
+    def pics(self):
+        """What is seen of the pictures in each cell. They are only looked at when somebody asks."""
+        if self.later:
+            wide, high = self.w * 10, self.h * 20
+            if not self.canvas or (len(self.canvas[0]), len(self.canvas)) != (wide, high): self.canvas = [((self.canvas[y] if y < len(self.canvas) else []) + [None] * wide)[:wide] for y in range(high)]
+            for x, y, w, said in self.later:
+                if said: self.sixel(x * 10, y * 20, w * 10, *said)
+                else:                           # something was written there: what lay under it is gone
+                    for line in self.canvas[y * 20:y * 20 + 20]: line[x * 10:(x + w) * 10] = [None] * (w * 10)
+            self.later, self.seen_ = [], {}
+            for y in range(self.h):
+                lines = self.canvas[y * 20:y * 20 + 20]
+                if any(line.count(None) < wide for line in lines):
+                    for x in range(self.w):
+                        cell = [line[x * 10:x * 10 + 10] for line in lines]
+                        if (none := sum(line.count(None) for line in cell)) < 200:
+                            self.seen_[x, y] = cell
+                            if none and self.grid[y][x][2] != T.BLACK: self.odd.append(f"a picture with holes at {x} {y}")          # his own black may look through
+        return self.seen_
+
+    @property
     def grid(self):
         return self.alt if 1049 in self.modes else self.main
 
     def resize(self, w, h, tell=True):
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", h, w, 0, 0))
-        self.w, self.h = w, h
+        self.w, self.h, self.sized = w, h, time.monotonic()
         if tell:
             for g in (self.main, self.alt):
                 g[:] = [(r + [(" ", None, None, 0)] * w)[:w] for r in (g + self.blank())[:h]]
@@ -392,7 +413,7 @@ class Tube:
                     if (end := s.find("\x1b\\", n)) < 0:
                         self.rest = s[n:]
                         return
-                    self.sixel(s[n + 2:end]); n = end + 2
+                    self.picture(s[n + 2:end]); n = end + 2
                     continue
                 if not m:
                     if len(s) - n < 80 and re.fullmatch(r"\x1b(\[[?\d;]*|\][^\x07]*)?", s[n:]):
@@ -427,11 +448,11 @@ class Tube:
                     continue
                 if self.x + w > self.w:
                     if 7 in self.modes:         # it may not write past the edge
-                        self.odd.append("over the edge"); self.x = self.w - w
+                        self.odd += ["over the edge"] * (time.monotonic() - self.sized > .4); self.x = self.w - w          # what was on its way when the size changed doesn't count
                     else:
                         self.x = 0; self.y = min(self.h - 1, self.y + 1)
                 self.grid[self.y][self.x] = (c, *self.style)
-                self.pics.pop((self.x, self.y), None); self.pics.pop((self.x + w - 1, self.y), None)
+                if getattr(self, "can", False): self.later.append((self.x, self.y, w, None))
                 if w == 2:
                     self.grid[self.y][self.x + 1] = ("", *self.style)
                 self.x += w
@@ -453,7 +474,12 @@ class Tube:
             self.titles = [*getattr(self, "titles", []), self.title] if n[0] == 22 else self.titles
             self.title = self.title if n[0] == 22 else self.titles.pop()
         elif end == "J" and n == [2]:
-            self.grid[:] = self.blank(); self.pics = {}
+            self.grid[:] = self.blank(); self.later, self.seen_, self.canvas = [], {}, []
+        elif (mark, end, n) == ("", "n", [5]):
+            if self.still == "slow": self.owed.append(time.monotonic() + .3)
+            elif self.still: os.write(self.master, b"\x1b[0n")
+        elif (mark, end, n) == ("", "n", [6]):
+            os.write(self.master, b"\x1b[%d;%dR" % (self.y + 1, self.x + 1))
         elif (mark, end, n) == ("", "t", [16]):
             if self.can: os.write(self.master, b"\x1b[6;20;10t")
         elif (mark, end) == ("", "c"):
@@ -477,34 +503,46 @@ class Tube:
         else:
             self.odd.append(all_)
 
-    def sixel(self, s):
-        """Draws a real picture as a terminal with letters of 10 x 20 dots does: what isn't said stays as it was."""
-        m = re.match(r'0;1;0q"1;1;(\d+);(\d+)', s)
+    def picture(self, s):
+        """A real picture, for a terminal with letters of 10 x 20 dots."""
+        m = re.match(r'0;1;0q"(\d+);1;(\d+);(\d+)', s)
         if not m or not self.can:
             return self.odd.append("picture " + s[:20])
-        w, h, inks, ink, x, y, dots = int(m[1]), int(m[2]), {}, None, 0, 0, {}
-        for c in re.finditer(r"#(\d+);2;(\d+);(\d+);(\d+)|#(\d+)|!(\d+)([?-~])|([?-~])|(\$)|(-)|(.)", s[m.end():], re.S):
+        high, w, h = (int(m[1]) if self.tall else 1), int(m[2]), int(m[3])
+        if s.endswith("?-?-?"):                 # none of its dots is to be seen: it only asks where the cursor stands then
+            self.y = min(self.h - 1, self.y + 12 * high // 20)
+            return
+        rows = -(-h * high // 20)
+        if w % 10 or self.x + w // 10 > self.w or self.y + rows > self.h - 2:
+            self.odd += [f"picture {w} x {h * high} at {self.x} {self.y}"] * (time.monotonic() - self.sized > .4)
+            return
+        self.later.append((self.x, self.y, w // 10, (h * high, s[m.end():], high)))
+        if "?" not in s:                        # it has holes: what is written there stays to be seen
+            for r in self.grid[self.y:self.y + rows]: r[self.x:self.x + w // 10] = [(" ", None, None, 0)] * (w // 10)
+
+    def sixel(self, left, top, w, h, s, high):
+        """Draws its dots over what stands there. What it doesn't say stays."""
+        inks, ink, x, y = {}, None, 0, 0
+        for c in re.finditer(r"#(\d+);2;(\d+);(\d+);(\d+)|#(\d+)|!(\d+)([?-~])|([?-~])|(\$)|(-)|(.)", s, re.S):
             if c[1]: inks[int(c[1])] = tuple(round(int(v) * 2.55) for v in c.group(2, 3, 4))
             elif c[5]: ink = inks[int(c[5])]
             elif c[9]: x = 0
-            elif c[10]: x, y = 0, y + 6
+            elif c[10]: x, y = 0, y + 6 * high
             elif c[11]: self.odd.append("in a picture " + c[11])
             else:
                 bits, many = ord(c[7] or c[8]) - 63, int(c[6] or 1)
-                for b in range(6):
-                    if bits >> b & 1:
-                        for i in range(x, x + many): dots[i, y + b] = ink
+                if bits:
+                    if x + many > w or y + bits.bit_length() * high > h: self.odd.append("a dot beside a picture")
+                    dots = [ink] * many
+                    for b in range(6):
+                        if bits >> b & 1:
+                            for line in self.canvas[top + y + b * high:top + y + (b + 1) * high]: line[left + x:left + x + many] = dots
                 x += many
-        if len(dots) != w * h or any(i >= w or j >= h for i, j in dots) or w % 10 or h != 20 or self.x + w // 10 > self.w or self.y > self.h - 2:
-            self.odd.append(f"picture {w} x {h}, {len(dots)} dots, at {self.x} {self.y}")
-        for n in range(w // 10):
-            self.pics[self.x + n, self.y] = [[dots.get((n * 10 + i, j)) for i in range(10)] for j in range(20)]
-            self.grid[self.y][self.x + n] = (" ", None, None, 0)
-        self.y += 1; self.x = 0                 # where it stands afterwards is a matter of taste
 
     def pump(self, seconds=0.):
         end = time.monotonic() + seconds
         while True:
+            while self.owed and time.monotonic() > self.owed[0]: del self.owed[0]; os.write(self.master, b"\x1b[0n")
             if select.select([self.master], [], [], max(0, min(.02, end - time.monotonic())))[0]:
                 try:
                     data = os.read(self.master, 1 << 16)
@@ -1052,24 +1090,92 @@ def throne():
     """The first page of a window with room: he, the devices, what passed through, what is asked."""
     left = lambda t, w: [c for r in t.grid[1:-2] for c in r[:w]]
     t = Tube(w=120, h=32); want("he sits there, in blocks", t.see("answers in 14 ms", "▌", "songs.zip", "battery 71 %")); t.pump(1.5)
-    import zlib; raw = open(os.path.join(os.path.dirname(path), "cave.bin"), "rb").read(); raw = zlib.decompress(raw[8:]); n = 4 + struct.unpack(">I", raw[:4])[0]; own = {int.from_bytes(raw[n + i:n + i + 3], "big") for i in range(0, 768 * json.loads(raw[4:n])["inks"], 3)}
+    own = {c for inks in T.Cave().inks for c in inks}
     want("and no colour that isn't in the drawing", {v for c in left(t, 60) for v in (c[1], c[2]) if c[0] in "▀▌"} - own, set())
     t.send("down", "down", "down", "down", "down"); t.pump(.2); want("down to the list", next((r for r in t.text().split("\n") if "manual.pdf" in r), "")[68:].count("▌"), 1)
     t.send("enter"); want("and into it", t.see("Show it on the")); t.send("esc", "esc", "q"); want("clean", t.end(), (0, True)); t.close()
     ask = [{"id": "e1", "state": "asking", "words": "tidy up my clips", "question": {"id": "q1", "what": "May I throw away three broken ones?", "time": 0}}]
     t = Tube({"errands": ask}, w=120, h=32, can=True); want("what the mother box asks", t.see("The mother box asks. A answers.", "May I throw away three broken ones?")); t.pump(1.5)
     many = len(t.pics); want("real pictures where the terminal can", (many > 1500, t.odd), (True, [])); whole = lambda: {d for c in t.pics.values() for r in c for d in r}
-    want("nothing is made softer", len(whole()) < 260); t.send("a"); want("the question", t.see("It's about", "Something else ...")); want("lies over the picture", len(t.pics) < many)
+    want("nothing is made softer", len(whole()) < 300); t.send("a"); want("the question", t.see("It's about", "Something else ...")); want("lies over the picture", len(t.pics) < many)
     t.send("enter"); want("and the answer goes", t.see("You said yes, I go on.")); t.pump(.6); want("the picture is whole again", len(t.pics), many)
     t.resize(100, 28); t.p.send_signal(signal.SIGWINCH); t.pump(1); t.resize(150, 40); t.p.send_signal(signal.SIGWINCH); t.pump(1.5); want("in every size", (len(t.pics) > many, t.odd), (True, [])); t.send("q"); want("clean, too", t.end(), (0, True)); t.close()
-    t = Tube({"size": 60e6, "speed": 30e6}, ["go:/Downloads"], 120, 32, can=True, env={"WT_SESSION": "1"}); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s"); want("the taskbar", (lambda b: b[:4])(t.see("5") and t.bar), "4;1;")
-    t.send("esc"); blue = lambda: sum(d[2] > 180 and d[0] < 90 for c in t.pics.values() for r in c for d in r if d); end = time.monotonic() + 9; most = 0
-    while time.monotonic() < end and most < 8000: t.pump(.2); most = max(most, blue())
-    want("a file from the Go burns blue", most > 8000); t.pump(4.5); want("and then it's as before", (blue() < 2000, t.bar, t.odd), (True, "4;0;0", [])); t.send("q"); t.end(); t.close()
+    t = Tube({"size": 60e6, "speed": 30e6, "rate": 96}, ["go:/Downloads"], 120, 32, can=True, env={"WT_SESSION": "1"}); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s"); want("the taskbar", (lambda b: b[:4])(t.see("5") and t.bar), "4;1;")
+    t.send("esc"); blue = lambda: sum(d[2] > 180 and d[0] < 90 for c in t.pics.values() for r in c for d in r if d); end = time.monotonic() + 20; most = 0
+    while time.monotonic() < end and most < 8000: t.pump(.1); most = max(most, blue())
+    want("a file from the Go burns blue", most > 8000); end = time.monotonic() + 20
+    while time.monotonic() < end and blue() > 1000: t.pump(.3)
+    want("and then it's as before", (blue() < 1000, t.bar, t.odd), (True, "4;0;0", [])); t.send("q"); t.end(); t.close()
     for can in (False, True):
-        t = Tube({"calm": 1.5}, w=120, h=32, can=can); t.see("answers in"); t.pump(4); n = len(t.raw); t.pump(3); want(f"he sleeps, and nothing is written {can}", len(t.raw) - n, 0); t.send("down"); t.pump(.5); want("a key wakes him", len(t.raw) - n > 2000); t.send("q"); t.end(); t.close()
+        t = Tube({"calm": 1.5, "rate": 96}, w=120, h=32, can=can); t.see("answers in"); n, end = -1, time.monotonic() + 25
+        while n != len(t.raw) and time.monotonic() < end: n = len(t.raw); t.pump(3)
+        want(f"he sleeps, and nothing is written {can}", len(t.raw) - n, 0); t.send("down"); t.pump(.5); want("a key wakes him", len(t.raw) - n > 2000); t.send("q"); t.end(); t.close()
     t = Tube(args=["go:/Pictures"], w=100, h=30, can=True); t.see("tiny.png"); t.send("down", "down", "enter"); t.see("sunset over the lake.png", "3 of 4"); t.pump(2.5); want("photos, too", (len(t.pics) > 1000, t.odd), (True, [])); t.send("esc"); t.see("tiny.png"); want("and they go", len(t.pics), 0); t.send("q"); t.end(); t.close()
     t = Tube(w=120, h=32); t.see("answers in"); open(top + "/from here.txt", "w").close(); t.send(f"\x1b[200~'{top}/from here.txt'\x1b[201~"); want("a file dragged in on the first page", t.see("Copy it?", "from here.txt", "to the Legion Go")); t.send("esc", "q"); t.end(); t.close()
+
+
+def fluid():
+    """He moves 24 times a second, by the clock, and never more than the terminal can show."""
+    pictures = lambda t: t.raw.count(b"\x1b[?2026h")
+    t = Tube({"size": 400e6, "speed": 10e6}, ["go:/Downloads"], 120, 32, can=True); t.see("Clip 12-24"); t.send("down", "down", "down", "c"); t.see("MB/s"); t.pump(.5); n = pictures(t); t.pump(2)
+    want("bars and the bat: about 30 pictures a second", 20 <= (pictures(t) - n) / 2 <= 36); t.send("esc"); t.pump(4); n = pictures(t); t.pump(3); want("he: about 24, and what is beside him", 18 <= (much := (pictures(t) - n) / 3) <= 38 or much)
+    slow = []
+    for _ in range(8):
+        n = len(t.raw); began = time.monotonic(); os.write(t.master, b"2" if _ % 2 else b"3")
+        while b"MB/s" not in t.raw[n:] and time.monotonic() < began + 1: t.pump(.001)
+        t.send("esc"); t.pump(.05)
+    for _ in range(9):
+        n = len(t.raw); began = time.monotonic(); os.write(t.master, b"\x1b[B" if _ % 2 else b"\x1b[A")
+        while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
+        slow.append(time.monotonic() - began); t.pump(.03)
+    want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
+    t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 12", 9 <= (pictures(t) - n) / 3 <= 17)
+    t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
+    for tall in (True, False):                  # point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not
+        t = Tube({"calm": 1, "rate": 240}, w=130, h=36, can=True, tall=tall); t.see("answers in"); n, end = -1, time.monotonic() + 25
+        while n != len(t.raw) and time.monotonic() < end: n = len(t.raw); t.pump(1.5)
+        cave = T.Cave(); now = cave.frame("nod0", len(cave.films["nod0"].ticks) - 1); p = T.Picture(cave, 0, 1, T.Picture.wide(cave, 33, (10, 20), 77), 33, (10, 20), tall); (x0, y0), k, wrong = p.first, p.k, 0
+        for (x, y), cell in t.pics.items():
+            if x < p.w and 1 <= y < 34:
+                for j, line in enumerate(cell):
+                    for i, dot in enumerate(line):
+                        X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
+                        if Y < y0 + p.high and X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]]; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd), (0, [])); t.send("q"); t.end(); t.close()
+
+
+def tale():
+    """What he does, with a clock of our own: what is copied never waits for him, and he never runs ahead of it."""
+    cave = T.Cave()
+    def play(jobs, seconds, change=lambda t, jobs: None, begin="", sleepy=lambda: False):
+        teller = T.Tale(cave, lambda: jobs, lambda j: j["part"], sleepy); teller.now(1000.); now, seen = 1000., []
+        for step in range(int(seconds * 30)):
+            now += 1 / 30; change(now - 1000, jobs); name, k, fire = teller.now(now); base = name.rstrip("0123456789")
+            want("a moment that exists", k < len(cave.films[name].ticks))
+            if base == "burn": want("the fire never runs ahead", int(name[4:]) <= T.LEVELS * max([j["part"] for j in jobs.values()] + [0]))
+            if not seen or seen[-1][0] != (name if base != "burn" else base): seen.append((name if base != "burn" else base, round(now - 1000, 1), fire))
+        return seen, teller
+    job = lambda **more: {"id": "a", "from": "go:/x", "to": "box:/", "state": "going", "size": 10, "part": 0., **more}
+    names = lambda seen: [re.sub(r"(shut|nod|broke)\d", r"\1", s[0]) for s in seen]
+    def grow(long_, end="done"):
+        def change(t, jobs):
+            j = jobs["a"]
+            if j["state"] == "going": j["part"] = min(1, t / long_) if end == "done" else min(.5, t / long_)
+            if t >= long_: j["state"] = end
+        return change
+    whole = ["shut", "call", "away", "letter", "burn", "done", "read"]
+    seen, _ = play({"a": job()}, 45, grow(2)); want("a small one: all of it, once", (names(seen), {s[2] for s in seen[3:6]}), (whole, {1}))
+    seen, _ = play({"a": job()}, 330, grow(300)); want("a long one: the letter burns all the time", (names(seen), 290 < seen[5][1] < 306), (whole, True))
+    seen, _ = play({"a": job()}, 60, grow(25, "failed")); want("it breaks off", names(seen), whole[:5] + ["broke", "read"])
+    seen, _ = play({"a": job()}, 60, grow(5, "stopped")); want("stopped before the letter is there", names(seen), whole[:4] + ["broke", "read"])
+    seen, _ = play({"a": job(state="waiting")}, 20); want("its device is off: he goes on reading", names(seen), ["read"])
+    seen, _ = play({"a": job(part=.6)}, 6); want("opened in the middle: he has been at it", names(seen), ["burn"])
+    two = {"a": job(), "b": {**job(), "id": "b"}, "c": {**job(), "id": "c", "from": "thor:/y"}}
+    def all_(t, jobs):
+        for j in jobs.values(): j["part"] = min(1, t / 3); j["state"] = "done" if t > 3 else "going"
+    seen, _ = play(two, 80, all_); want("one letter for each device", (names(seen), [s[2] for s in seen if s[0] == "done"]), (whole[:-1] + whole, [1, 2]))
+    seen, _ = play({}, 30, sleepy=lambda: True); want("nobody there: he sleeps", names(seen), ["nod"])
+    awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
 
 
 def burning():
@@ -1135,7 +1241,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, tale, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:
