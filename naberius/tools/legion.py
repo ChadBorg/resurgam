@@ -1187,7 +1187,7 @@ class Box:
         threading.Thread(target=ear.serve_forever, kwargs={"poll_interval": 5 if not self.alone else .05}, daemon=True).start()
 
     def start(self):
-        self.hark("127.0.0.1", self.ears["127.0.0.1"])
+        self.hark("127.0.0.1", self.ears["127.0.0.1"]); self.log("ready")
         self.listen(); self.next()
         return self
 
@@ -1775,7 +1775,7 @@ class Head:
                 away = [h for h in e["to"] if h not in (me, "box") and h not in (e["seen"] or []) and (h != "phone" or e["files"])]
                 if "done" not in noted and me not in (e["seen"] or []) and e["state"] != "stopped":
                     until = self.first.setdefault(e["id"], time.monotonic() + (self.GATHER if sum(f["size"] for f in missing) < 1 << 29 else 1))
-                    if time.monotonic() < until and (any(f["id"] not in self.full for f in missing) or any(on.get(h) for h in away if h != "phone")):
+                    if time.monotonic() < until and (any(f["id"] not in self.full for f in missing) or any(on.get(h) and not any((f["stuck"] or {}).get(h) for f in e["files"]) for h in away if h != "phone")):
                         due.append(until)       # a moment more and it can be said in one go
                     else:
                         self.finished(e, here, missing, away, on)
@@ -2558,7 +2558,7 @@ def main(args):
                 raise
         return Head(at).run() if head else 0
     if not head:
-        print("The mother box isn't part of Legion yet. Start Legion on your PC. It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
+        print("The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
     if what in ("pair", "unpair"):
         if head != "box":
             print("That works on the PC."); return 1
