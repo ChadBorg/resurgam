@@ -65,6 +65,11 @@ def latest(blob):
         return None
 
 
+def called(n):
+    """What people read. The number itself is a whole one everywhere else."""
+    return f"1.0.{n}"
+
+
 def number(app):
     """Which one lies in this folder. 0: one that was never given out, somebody is trying something."""
     n = read(os.path.join(app, "version.json")).get("number")
@@ -180,7 +185,7 @@ class Swap:
             said = subprocess.run([sys.executable, "-I", self.path("new", "keep.py"), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=HIDDEN).stdout
             if said.strip() != f"keeper {n}":
                 self.note(never=never + [n]); shutil.rmtree(self.path("new"), ignore_errors=True)
-                return self.log(f"number {n} doesn't run on this PC. It stays out")
+                return self.log(f"{called(n)} doesn't run on this PC. It stays out")
             shutil.rmtree(self.path("old"), ignore_errors=True)
             os.makedirs(self.path("old"), exist_ok=True)
             have = [name for name in os.listdir(self.app) if os.path.isfile(os.path.join(self.app, name)) and not name.endswith(".part")]
@@ -200,10 +205,10 @@ class Swap:
             self.home()
             return self.later(n, problem)
         shutil.rmtree(self.path("new"), ignore_errors=True)
-        self.log(f"number {n} is in. Now it has to show that it runs")
+        self.log(f"{called(n)} is in. Now it has to show that it runs")
 
     def later(self, n, problem):
-        self.log(f"number {n} couldn't be put in ({type(problem).__name__}). The old one stays, and it is tried again in an hour")
+        self.log(f"{called(n)} couldn't be put in ({type(problem).__name__}). The old one stays, and it is tried again in an hour")
         shutil.rmtree(self.path("new"), ignore_errors=True)
         with contextlib.suppress(OSError):
             self.note(later=time.time() + 3600)
@@ -233,7 +238,7 @@ class Swap:
         else:
             with contextlib.suppress(OSError):  # else it is gone through once more at the next start, with nothing left to do
                 self.note(step="")
-        self.log(f"number {now['number']} {why or 'was cut off on its way in'}. The old one is back" + (", and that number isn't tried again" if why else ""))
+        self.log(f"{called(now['number'])} {why or 'was cut off on its way in'}. The old one is back" + (", and that one isn't tried again" if why else ""))
 
     def hello(self):
         """What the Legion on this PC says about itself, whichever it is. {}: there is none."""
@@ -258,7 +263,7 @@ class Swap:
         with contextlib.suppress(OSError):
             self.note(step="", number=0)
             shutil.rmtree(self.path("old"), ignore_errors=True)
-        self.log(f"number {n} runs")
+        self.log(f"{called(n)} runs")
         return ""
 
 

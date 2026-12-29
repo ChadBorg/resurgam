@@ -167,12 +167,15 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 | state | what is to be seen |
 |---|---|
 | `calling` | he reaches for it. Usually under a second |
+| `waking` | the PC sleeps (or the way to the Go leads over a PC that sleeps): the shell called it by itself and waits up to 100 seconds. Then it goes on by itself, `words` says so |
 | `asking` | somebody has to say yes over there: `words` |
 | `digits` | only once, with the PC: show `digits` BIG, and `words` (where to type them). `why` is "wrong" when the ones before were mistyped: these are new ones |
 | `opening` | the first picture is on its way: begin the tear here |
 | `on` | the picture is there. Hands, buttons and sticks belong to it now, `onButton` is silent |
 | `again` | the line broke, it's tried again for ten seconds. The last picture stays; close the tear halfway, or let it flicker |
-| `over` | it ended, or didn't work: `words`. If `why` is `off` or `asleep` and it's the PC, offer `wake()` |
+| `over` | it ended, or didn't work: `words`. `why` is `asleep` when the PC didn't wake up, or can't be woken from here: then `words` says why |
+
+`state().can.wake`: whether the PC could be woken from here, `state().can.far`: why not, ready to be shown instead of "it doesn't answer". Good to say before anybody presses.
 
 **One press ends it: Back** (the key and the gesture). The shell does that by itself in every state, so say it once where it's seen: "Back closes it". When the app is left, the look ends as well, and comes back by itself when they return within half an hour.
 
@@ -196,6 +199,7 @@ The PC and the Go can look at the Thor's upper screen. The shell does all of it:
 
     Shell.onSeen = s => {...}       // {state: "none" | "asking" | "on", by: "box" | "go", words}. Shell.seen() is now
     Shell.hide()                    // ends it from the page
+    Shell.show("box" | "go")        // {ok, words}: opens it over there from here. Up to 20 seconds, and onSeen "asking" can come before the answer
     Shell.set({shown: false})       // for the settings, on at first: "My PC and my Go may look at this screen". Off: nobody is even asked
     Shell.allow("touch")            // {ok, words}. Opens Android's settings, where the owner turns on that the others may also press here. state().set.touch says whether it's on
                                     // "Let my PC and my Go press here, too. Touch here, then Legion, then on."
@@ -301,6 +305,7 @@ All are in `state().set`.
 ```js
 Shell.state().version     // {number, date, there, may, step, words, new}
 await Shell.update("look")    // {ok, words}: asks the PC and fetches it
+await Shell.update("may")     // {ok, words}: Android's page for the one right that is missing while `may` is false, then as "look". Granting it can end the app: then no answer comes
 await Shell.update("now")     // {ok, words}: puts it in. The app closes with that
 await Shell.update("seen")    // what is new has been read
 ```

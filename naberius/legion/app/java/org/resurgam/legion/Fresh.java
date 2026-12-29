@@ -53,6 +53,11 @@ final class Fresh {
         else if (!was.equals(String.valueOf(number)) && facts.optJSONArray("new") != null) news = facts.optJSONArray("new");
     }
 
+    /** What people read. The number itself is a whole one everywhere else. */
+    static String name(int number) {
+        return "1.0." + number;
+    }
+
     synchronized JSONObject state() {
         return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "new", news);
     }
@@ -113,7 +118,7 @@ final class Fresh {
 
     /** The owner asks. Gives a sentence. */
     JSONObject look() {
-        String own = "This is version " + number + (day(date).isEmpty() ? "" : ", from " + day(date)) + ".";
+        String own = "This is version " + name(number) + (day(date).isEmpty() ? "" : ", from " + day(date)) + ".";
         try {
             int n = line.ask("POST", "/renew", new JSONObject(), 120, new Halt()).optInt("number");
             synchronized (this) {
@@ -122,7 +127,7 @@ final class Fresh {
             }
             if (n <= number) return Text.object("ok", true, "words", "Nothing newer. " + own);
             if (n > have && !fetch()) return Text.object("ok", false, "words", state().optString("words"));
-            return Text.object("ok", true, "words", "Version " + have + " is here. It goes in when you're done here, or now if you like.");
+            return Text.object("ok", true, "words", "Version " + name(have) + " is here. It goes in when you're done here, or now if you like.");
         } catch (Away a) {
             return Text.object("ok", false, "words", Away.words(a.why));
         } catch (No n) {
@@ -226,6 +231,15 @@ final class Fresh {
             if (!wanted) return;
         }
         if (!home.busy()) hands.execute(this::now);
+    }
+
+    /** The one right this needs, asked for before there is anything to put in. Afterwards the PC is asked at once. */
+    void permit(Phone.Later then) {
+        phone.permit(got -> {
+            home.changed();
+            if (phone.may()) hands.execute(() -> then.got(look()));
+            else then.got(Text.object("ok", false, "words", "Legion may not renew itself yet. The switch for it is on Android's page."));
+        });
     }
 
     /** The owner says now. */

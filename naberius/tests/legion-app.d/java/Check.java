@@ -868,8 +868,16 @@ public final class Check {
         }
         until(() -> shell.state().optBoolean("online"), 12);
         want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "new", new JSONArray()).toString());
-        want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1, from 29 December.");
-        want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1, from 29 December.");
+        want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
+        fake.may = fake.allows = false;
+        want("the right to renew itself is missing, and nothing newer is out: the page knows", version().optBoolean("may"), false);
+        fake.asked.clear();
+        JSONObject no = top.ask("update", "what", "may");
+        want("Android's page opens all the same, and the owner didn't switch it on", fake.asked.contains("permit") && !no.optBoolean("ok") && no.optString("words").contains("Android's page"));
+        fake.allows = true;
+        want("the owner did: and the PC is asked at once", top.ask("update", "what", "may").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
+        want("the page knows that, too", last(top, "state").optJSONObject("version").optBoolean("may"));
+        want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
 
         fake.asked.clear();
         world.ask("fresh", "number", 2, "size", 3_300_000);
@@ -897,7 +905,7 @@ public final class Check {
         want("not again", version().optString("new"), "[]");
 
         world.ask("fresh", "number", 1, "size", 1000);
-        want("an older one stays where it is", !until(() -> !lies().isEmpty(), 3) && top.ask("update", "what", "look").optString("words").startsWith("Nothing newer. This is version 2"));
+        want("an older one stays where it is", !until(() -> !lies().isEmpty(), 3) && top.ask("update", "what", "look").optString("words").startsWith("Nothing newer. This is version 1.0.2"));
         world.ask("fresh", "number", 3, "size", 2_000_000, "lie", true);
         want("the PC says one thing and hands out another: thrown away", until(() -> version().optString("words").contains("didn't arrive in one piece"), 20) && lies().isEmpty() && step().isEmpty());
         JSONObject r = top.ask("update", "what", "now");
@@ -921,7 +929,7 @@ public final class Check {
         want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come"));
         world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
         until(() -> shell.state().optBoolean("online"), 12);
-        want("the next time it's whole", top.ask("update", "what", "look").optString("words").startsWith("Version 5 is here") && lies().toString().equals("[Legion-5.apk]"));
+        want("the next time it's whole", top.ask("update", "what", "look").optString("words").startsWith("Version 1.0.5 is here") && lies().toString().equals("[Legion-5.apk]"));
 
         // the owner wants it now
         fake.may = false;

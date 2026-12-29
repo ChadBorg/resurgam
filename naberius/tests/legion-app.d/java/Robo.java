@@ -1162,7 +1162,7 @@ public class Robo {
         want("the tile says what happened", Check.until(() -> {
             idle(0);
             String t = org.robolectric.shadows.ShadowToast.getTextOfLatestToast();
-            return t != null && t.startsWith("I don't know yet how to wake");
+            return t != null && t.contains("I don't know yet how to wake");
         }, 5));
     }
 

@@ -248,7 +248,7 @@ publish(one, 1); p = pc(update=False); p.r.start(); p.r.ask("box"); publish(two,
 p.box.idle = False; p.r.ask("box"); p.r.wish(False); p.box.idle = True; time.sleep(.4); want("a wish ends with the switch", p.box.left, None); p.box.bye.set()
 p = pc(files(0)); asked.clear(); p.r.start(); time.sleep(.5); want("somebody's own trial is left alone", (asked, p.box.left), ([], None)); p.box.bye.set()
 p = pc(); p.box.idle = False; p.r.start(); want("fetched by itself", bool(until(p.r.ready))); time.sleep(.5); want("while something is under way it waits", p.box.left, None); p.box.idle = True; want("and then goes in", until(lambda: p.box.left), K.RENEW)
-want("what the log says about all that", p.box.said, ["number 2 is fetched", "putting number 2 in"])
+want("what the log says about all that", p.box.said, ["1.0.2 is fetched", "putting 1.0.2 in"])
 
 
 # ------------------------------------------------ putting it in, and the power goes at every single step
@@ -385,39 +385,39 @@ class Real:
 shutil.rmtree(repo, ignore_errors=True)
 r = Real().on(); want("version 1 runs", until(lambda: r.hello().get("number")), 1); keeper = r.p.pid
 publish(two, 2, APK); want("version 2 comes by itself", until(lambda: r.hello().get("number") == 2), True)
-want("and stays", (until(lambda: "number 2 runs" in r.log()), tree(r.app) == two, r.now()["step"], r.p.poll(), os.path.exists(f"{r.state}/updates/old")), (True, True, "", None, False))
+want("and stays", (until(lambda: "1.0.2 runs" in r.log()), tree(r.app) == two, r.now()["step"], r.p.poll(), os.path.exists(f"{r.state}/updates/old")), (True, True, "", None, False))
 want("asked by hand", (r.do("update"), r.do("update", "off"), json.load(open(f"{r.state}/settings.json"))["update"], r.do("update", "on"), "update" in json.load(open(f"{r.state}/settings.json"))),
-     ("Nothing newer. This PC has version 2, from 29 December.", "New versions stay out of this PC until you say: legion update. The app on the Thor still gets its own.", False, "New versions go in by themselves, when nothing is under way.", False))
+     ("Nothing newer. This PC has version 1.0.2, from 29 December.", "New versions stay out of this PC until you say: legion update. The app on the Thor still gets its own.", False, "New versions go in by themselves, when nothing is under way.", False))
 want("nothing broke off meanwhile", os.path.getsize(f"{r.state}/broke-off.txt"), 0)
 
 dies = lambda n, how: {**files(n), "legion.py": files(n)["legion.py"].replace(b'    if what == "run":\n', b'    if what == "run":\n' + how, 1)}
 publish(dies(3, b"        raise RuntimeError('new and broken')\n"), 3)
 want("version 3 breaks off at once: 2 is back", (until(lambda: 3 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two), (True, True, True)); time.sleep(2.5)
-want("and it isn't tried again in a circle", (r.log().count("putting number 3 in"), r.log().count("number 3 broke off"), r.hello()["number"]), (1, 1, 2))
-want("the owner hears it", r.do("update"), "Version 3 didn't run on this PC, so the old one stays. The next one comes by itself.")
+want("and it isn't tried again in a circle", (r.log().count("putting 1.0.3 in"), r.log().count("1.0.3 broke off"), r.hello()["number"]), (1, 1, 2))
+want("the owner hears it", r.do("update"), "Version 1.0.3 didn't run on this PC, so the old one stays. The next one comes by itself.")
 publish(dies(4, b"        import threading; threading.Timer(1.5, lambda: os._exit(7)).start()\n"), 4)
 want("version 4 answers and breaks off later: 2 is back", (until(lambda: 4 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2)), (True, True))
 publish(dies(5, b"        time.sleep(1000)\n"), 5)
-want("version 5 never answers: 2 is back", (until(lambda: 5 in r.now().get("never", []), 40), until(lambda: r.hello().get("number") == 2), "number 5 didn't answer" in r.log()), (True, True, True))
+want("version 5 never answers: 2 is back", (until(lambda: 5 in r.now().get("never", []), 40), until(lambda: r.hello().get("number") == 2), "1.0.5 didn't answer" in r.log()), (True, True, True))
 publish(dies(51, b"        return 0\n"), 51)
 want("version 51 simply ends, as if there were another one: 2 is back", (until(lambda: 51 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), r.p.poll()), (True, True, None))
 publish(dies(52, b"        open(at + '/starts', 'a').write('x'); sys.exit(75)\n"), 52)
 want("version 52 wants to be renewed again and again: 2 is back, no mad circle", (until(lambda: 52 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), os.path.getsize(f"{r.state}/starts")), (True, True, 1))
 cannot = files(53); cannot["keep.py"] = cannot["keep.py"].replace(b"def keep(command, folder,", b"def keep(command, folder, nonsense,", 1); publish(cannot, 53)
-want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting number 53 in")), (True, True, True, 1))
+want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting 1.0.53 in")), (True, True, True, 1))
 r.off(); r = Real(dies(1, b"        import threading; threading.Thread(target=time.sleep, args=(90,)).start()\n")).on(); publish(two, 2)
 want("something in the old one doesn't come to an end: the new one goes in all the same", until(lambda: r.hello().get("number") == 2), True); r.off()
 r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
-want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting number 5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
+want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting 1.0.5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
 r = Real(two).on(); until(lambda: r.hello().get("number"))
-publish(files(6), 6, APK); want("version 6 is fine again", (until(lambda: r.hello().get("number") == 6), until(lambda: "number 6 runs" in r.log())), (True, True))
+publish(files(6), 6, APK); want("version 6 is fine again", (until(lambda: r.hello().get("number") == 6), until(lambda: "1.0.6 runs" in r.log())), (True, True))
 
 # something is under way
-code = r.do("pair"); publish(files(7), 7); until(lambda: "number 7 is fetched" in r.log()); time.sleep(1)
+code = r.do("pair"); publish(files(7), 7); until(lambda: "1.0.7 is fetched" in r.log()); time.sleep(1)
 want("somebody is just being linked: it waits", (r.hello()["number"], "The code is" in code), (6, True)); r.off()
-r.on(); want("the power went, and it comes up with what is there", until(lambda: r.hello().get("number") in (6, 7))); want("then 7 goes in", until(lambda: "number 7 runs" in r.log()), True)
+r.on(); want("the power went, and it comes up with what is there", until(lambda: r.hello().get("number") in (6, 7))); want("then 7 goes in", until(lambda: "1.0.7 runs" in r.log()), True)
 publish(files(8), 8); until(lambda: r.now().get("step") == "trial"); r.off(); want("killed while the new one is on trial", r.now()["step"], "trial"); r.on()
-want("it goes on trial once more, and stays", (until(lambda: "number 8 runs" in r.log()), r.hello()["number"], tree(r.app) == files(8)), (True, 8, True))
+want("it goes on trial once more, and stays", (until(lambda: "1.0.8 runs" in r.log()), r.hello()["number"], tree(r.app) == files(8)), (True, 8, True))
 second = subprocess.run([sys.executable, "-I", f"{r.app}/keep.py"], env=r.env, timeout=30); want("a second keeper ends and touches nothing", (second.returncode, r.hello()["number"]), (0, 8)); r.off()
 
 # ------------------------------------------------ what the app hears, and what free() means

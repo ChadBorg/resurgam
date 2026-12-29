@@ -671,7 +671,8 @@ final class Shell implements Carrier.Home {
             case "update":
                 String how = w.optString("what");
                 if (how.equals("seen")) fresh.read();
-                if (how.matches("look|now")) hands.execute(() -> then.got(how.equals("now") ? fresh.now() : fresh.look()));
+                if (how.equals("may")) fresh.permit(then::got);
+                else if (how.matches("look|now")) hands.execute(() -> then.got(how.equals("now") ? fresh.now() : fresh.look()));
                 else then.got(Text.object("ok", how.equals("seen"), "words", ""));
                 break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
@@ -976,10 +977,10 @@ final class Shell implements Carrier.Home {
 
     /** Why the PC can't be woken from here. "" if it can. */
     private String tooFar() {
-        if (mac.replaceAll("[^0-9a-fA-F]", "").length() != 12 || !lan.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return "I don't know yet how to wake your PC. It has to be on once while this app is open.";
+        if (mac.replaceAll("[^0-9a-fA-F]", "").length() != 12 || !lan.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return "Your PC doesn't answer, and I don't know yet how to wake it. It has to be on once while this app is open.";
         InetAddress own = Line.way(lan);
-        if (own == null) return "Your PC is off or asleep. To wake it, this device has to be in the Wi-Fi at home.";
-        return own.getHostAddress().substring(0, own.getHostAddress().lastIndexOf('.') + 1).equals(lan.substring(0, lan.lastIndexOf('.') + 1)) ? "" : "Your PC is off or asleep, and it can only be woken from the Wi-Fi at home.";
+        if (own == null) return "Your PC doesn't answer. To wake it, this device has to be in the Wi-Fi at home.";
+        return own.getHostAddress().substring(0, own.getHostAddress().lastIndexOf('.') + 1).equals(lan.substring(0, lan.lastIndexOf('.') + 1)) ? "" : "Your PC doesn't answer, and it can only be woken from the Wi-Fi at home.";
     }
 
     /** From here on: "Show this screen on". The PC tells that device, and then asks for the picture as always. */
