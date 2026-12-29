@@ -22,6 +22,7 @@ main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-ove
 main>:first-child{margin-top:auto}
 article{background:var(--card);border:1px solid var(--edge);margin:0 0 14px;padding:13px 14px;overflow-wrap:anywhere}
 article.asks{border-color:var(--eye)}
+.when.note{margin:0 0 10px}
 .said{color:var(--quiet);font-size:15px;margin:0 0 7px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.said.all{display:block}
 .when{color:var(--quiet);font-size:13px;margin:9px 0 0}
 p{margin:0 0 6px;white-space:pre-wrap}p:last-child{margin-bottom:0}
@@ -98,7 +99,7 @@ async function listen() {
       turn = m.now; lost = 0; tell("")
       for (const e of m.errands || []) errands.set(e.id, e)
       for (const f of m.files || []) if (!f.errand) loose.set(f.id, f)
-      heads = m.heads || heads; draw(); send()
+      heads = m.heads || heads; chips(); draw(); send()
       await new Promise(r => setTimeout(r, 400))
     } catch (e) {
       if (cut !== me || shut) return
@@ -136,8 +137,12 @@ $("say").onsubmit = ev => {
 const grow = () => { const w = $("words"); w.style.height = "auto"; w.style.height = w.scrollHeight + 2 + "px" }
 $("words").oninput = () => { kept.set("draft", $("words").value); grow() }
 $("words").onkeydown = e => { if (e.key == "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("say").requestSubmit() } }
-function chips() {
-  $("to").replaceChildren($("to").firstElementChild, ...["phone", "go", "thor"].map(h => {
+let shown = ""
+function chips() {                              // only devices that are linked can be picked
+  const can = ["go", "thor"].filter(h => heads.some(x => x.head == h)), now = JSON.stringify([can, picked = picked.filter(h => can.includes(h))])
+  if (shown == now) return
+  shown = now; $("to").hidden = !can.length
+  $("to").replaceChildren($("to").firstElementChild, ...["phone", ...can].map(h => {
     const b = button({phone: "This phone", go: "Go", thor: "Thor"}[h], "", () => { picked = h == "phone" ? [] : picked.includes(h) ? picked.filter(x => x != h) : [...picked, h]; chips() })
     b.setAttribute("aria-pressed", h == "phone" ? !picked.length : picked.includes(h)); return b
   }))
@@ -182,6 +187,10 @@ function waiting(p) {
 function errand(e) {
   const c = el("article", asks(e) ? "asks" : "", said(e.words, e.id)), going = ["waiting", "working", "asking"].includes(e.state)
   const stop = () => button(busy[e.id] == "stop" ? "Stopping" : "Stop", "calm", b => { b.disabled = true; busy[e.id] = "stop"; act(e.id, `/errand/${e.id}/stop`, {}) })
+  if (e.from == "phone" && (e.strange || []).length) {
+    const who = e.strange.map(h => YOUR[h]).join(" and ")
+    c.append(el("p", "when note", `${who[0].toUpperCase() + who.slice(1)} ${e.strange.length > 1 ? "aren't" : "isn't"} linked with the PC yet, so ${(e.to || []).includes("phone") ? "this comes back here" : "it doesn't go there"}.`))
+  }
   if (asks(e)) {
     const q = e.question, free = q.open ?? !q.detail, answer = words => { busy[e.id] = "answer"; act(e.id, `/errand/${e.id}/answer`, {question: q.id, words}); draw() }
     c.append(el("p", "what", q.what))
