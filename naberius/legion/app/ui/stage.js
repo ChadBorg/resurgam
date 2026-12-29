@@ -2,10 +2,10 @@
 import {MAT as M} from "./paint.js"
 import * as L from "./light.js"
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-const LOW = 24
+const LOW = 24, KEEP = 48e6
 export class Stage {
   constructor(canvas, w, h) {
-    this.canvas = canvas; canvas.width = w; canvas.height = h; this.w = w; this.h = h
+    this.canvas = canvas; this.kept = new Map(); this.bytes = 0; canvas.width = w; canvas.height = h; this.w = w; this.h = h
     const g = this.g = canvas.getContext("webgl2", {antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true, powerPreference: "low-power"}); if (!g) throw new Error("no webgl2")
     const prog = (v, f, names) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x) } names.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const a = g.getActiveUniform(p, i), n = a.name.replace("[0]", ""); u[n] = g.getUniformLocation(p, a.name) } return {p, u} }
     this.sprites = prog(L.spriteV, L.spriteF, ["a", "b"]); this.light = prog(L.lightV, L.lightF, ["a"])
@@ -19,15 +19,19 @@ export class Stage {
   layer(name, sheet) { if (this.layers[name]) this.g.deleteTexture(this.layers[name]); this.layers[name] = this.texture(sheet.w, sheet.h, sheet.data); this.wide = sheet.w }
   // The sheet of parts: big ones in rows from the top, small ones (flames, sparks, fingers) in low rows from the bottom, so that they don't take the room of a wing
   empties() { this.parts = new Map(); this.shelf = {x: 0, y: 0, h: 0}; this.low = {x: 0, y: this.atlasSize - LOW} }
-  // A drawn part, kept once it was drawn. make gives the sheet; only what is on it is kept.
-  part(key, make) {
+  // Whatever was drawn stays in memory too, up to KEEP bytes, what wasn't needed for the longest time goes first. So a full sheet of parts is only laid out anew, nothing is drawn twice, and how he looks on his way can be drawn before he gets up.
+  // once: it never comes again just like this, so it isn't kept
+  drawn(key, make, once) {
+    const was = this.kept.get(key); if (was) { this.kept.delete(key); this.kept.set(key, was); return was }
+    const s = make().trimmed(); if (once) return s; this.kept.set(key, s); this.bytes += s.data.length; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); this.bytes -= o.data.length } return s
+  }
+  // A part on the sheet, laid there once. make gives how it's drawn
+  part(key, make, once) {
     const was = this.parts.get(key); if (was) return was
-    const s = make(); let x0 = s.w, x1 = 0, y0 = s.h, y1 = 0; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1) }
-    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), small = h <= LOW, a = small ? this.low : this.shelf, all = this.atlasSize; if (a.x + w > all) { a.x = 0; if (small) a.y -= LOW; else { a.y += a.h; a.h = 0 } }
-    if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; return this.part(key, () => s) }
-    const d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) d.set(s.data.subarray(((y + y0) * s.w + x0) * 4, ((y + y0) * s.w + x0 + w) * 4), y * w * 4)
-    const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, d)
-    const p = {u: a.x, v: a.y, w, h, ox: s.ox - x0, oy: s.oy - y0, more: s.more}; a.x += w; if (!small) a.h = Math.max(a.h, h); this.parts.set(key, p); return p
+    const s = this.drawn(key, make, once), {w, h} = s, small = h <= LOW, a = small ? this.low : this.shelf, all = this.atlasSize; if (a.x + w > all) { a.x = 0; if (small) a.y -= LOW; else { a.y += a.h; a.h = 0 } }
+    if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; return this.part(key, () => ({trimmed: () => s}), once) }
+    const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, s.data)
+    const p = {u: a.x, v: a.y, w, h, ox: s.ox, oy: s.oy, more: s.more}; a.x += w; if (!small) a.h = Math.max(a.h, h); this.parts.set(key, p); return p
   }
   start() { this.n = 0 }
   push(x0, y0, x1, y1, u0, v0, u1, v1, b) { if (this.n + 48 > this.v.length) return; const v = this.v; let n = this.n; for (const [x, y, s, t] of [[x0, y0, u0, v0], [x1, y0, u1, v0], [x0, y1, u0, v1], [x1, y0, u1, v0], [x1, y1, u1, v1], [x0, y1, u0, v1]]) { v[n++] = x; v[n++] = y; v[n++] = s; v[n++] = t; v[n++] = b[0]; v[n++] = b[1]; v[n++] = b[2]; v[n++] = b[3] } this.n = n }

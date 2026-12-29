@@ -108,7 +108,7 @@ export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, li
     const inner = (p, w, from) => { for (let i = from; i < p.length; i++) { const a = p[i - 1], b = p[i], q = v => { const d = [ORB[0] - v[0], ORB[1] - v[1]], h = Math.hypot(...d); return [v[0] + d[0] / h * w, v[1] + d[1] / h * w] }; s.line([q(a), q(b)], 1, red[0], {lift: red[1](shine > .6 ? (i > 3 ? 0 : -.6) : -2)}) } }
     if (sideL > .3) inner(L.p, 1.4, 2); if (sideR > .3) { inner(Q.p, 1.4, 3); inner(behind, 1.2, 2) } s.dot(-1, -112.6, red[0], red[1](shine > .6 ? 0 : -2), 2, 1); for (const x of [...sideL > .3 ? [-3.4] : [], ...sideR > .3 ? [1.8] : []]) s.dot(x, -102, red[0], red[1](shine > .6 ? 0 : -2), 2, 1); if (shine > .6) { for (const x of [-2.4, .6]) s.dot(x, -92.6, M.white, 2, 1, 2); for (let y = -90; y < -80; y += 3) s.dot(wood(y)[0] - 1.6, y, red[0], red[1](-1.4), 1, 2) }
   }
-  s.more = {heart: spot(ORB)}; s.straight(); return s
+  s.more = {heart: spot(ORB), drop: k => spot([wood(-100 * k)[0] + thread(-100 * k, 0), -100 * k])}; s.straight(); return s
   function spot(p) { return s.map(p).map((v, i) => v - [s.ox, s.oy][i]) }
 }
 // His face. k: 0 as every one of them looks, 1 as it is in the palm: smaller, flat, the ears laid back between the fingers, the eyes shut, the fangs still there
