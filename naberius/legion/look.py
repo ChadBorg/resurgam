@@ -1544,10 +1544,10 @@ BODY, WING, ARM, EAR, EYE, THROAT, TOOTH = 0x211E28, 0x211E28, 0x706784, 0x86203
 TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbbbbbbsss.|..ssbbmmmbbss..|...s.bbbbb.s...|.....b...b.....",
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
-HANGS = ".b...b.|.b...b.|.bbbbb.|asbbbsa|asbbbsa|asfbfsa|.bebeb.|.bbbbb.|.bi.ib.|..b.b.."
+HANGS = "...b...b...|...b...b...|..abbnbba..|.abbbnbbba.|.abbbnbbba.|..bbbnbbb..|..bbbbbbb..|..beebeeb..|..bibbbib..|..b.....b.."      # asleep, head down: wings closed, eyes shut. Fangs would look like eyes, so small
 LETTER = "ppppppppppp|pdpppppppdp|ppdpppppdpp|pppdlwwdppp|ppppwwwpppp|ppppppppppp"            # an old envelope, closed with wax
 BUNDLE = "ddpppppkpppppdd|dpppppkkkpppppd|ppppppplppppppp|kkkkkkwwwkkkkkk|ppppppwwwpppppp|pppppppkppppppp"      # several, tied with string
-TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING}
+TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD, "k": STRING, "n": BLACK}
 
 
 def pixels(rows, **other):
@@ -3513,7 +3513,7 @@ class App(Work):
                 lines += ["", "Back goes one up."]
             if room >= 13 and pane.trouble.what in ("off", "asleep"):
                 y += max(0, (room - 12) // 3)
-                s.dots(x + (w - 7) // 2, y, pixels(HANGS, e=WINE))      # he sleeps, head down
+                s.dots(x + (w - 11) // 2, y, pixels(HANGS, e=mix(BODY, ARM, .75)))      # he sleeps, head down
                 self.rule(x + (w - 15) // 2, y - 1, 15) if y > 3 else None
                 mid = y + 7; y -= 1
         elif pane.hits is not None:
@@ -3852,7 +3852,7 @@ class App(Work):
         y += 1; rows -= 1
         gone = time.monotonic() - self.over_at
         if not all_ or all_[0]["state"] not in BUSY and gone > 6:
-            s.dots(w - 11, y - 1, pixels(HANGS, e=WINE))
+            s.dots(w - 13, y - 1, pixels(HANGS, e=mix(BODY, ARM, .75)))
             if self.view == "files":
                 s.put(2, y + 1, "Nothing is being copied.", DUST); s.put(2, y + 2, "C copies to the other side. You can also drag it over with the mouse." if w > 86 else "C copies to the other side.", DUST)
             return
