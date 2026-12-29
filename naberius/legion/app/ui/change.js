@@ -119,5 +119,5 @@ export function* returns(me) {
   // the head goes back into the palm, the claw closes round the stone, and what was bone is wood
   back(5); me.onSound?.("coils"); const wide = s.beast.pose, shut = {...claw, hard: 1.02}; Object.assign(l, {jaw: 0, ear: 0}); for (let i = 1; i <= 11; i++) { const k = i / 11, p = between(wide, shut, k, {way: [0, .9], head: [0, .55], big: [0, .55], out: [.1, .6], nod: [0, .5], hole: [.2, .6], ribs: [0, .3], heart: [.05, .6], gem: [.05, .6], web: [0, .7], wing: [0, .8], L: [.2, .9], Q: [.3, 1], F: [.3, 1], B: [.4, 1], lid: [.7, .72], jaw: [.5, .75], bone: [.3, .8], crack: [.4, 1], slips: [0, .8], blow: [.2, 1]}, soft); p.hard = lerp(.5, 1.2, k); p.heal = 1; p.bone = 1; show(p, true); lit(me, ...[1, .6, 1, .5, .5].map(v => v * (1 - .5 * k))); if (i === 9) { me.onFeel?.("tap"); me.onSound?.("ring") } yield 1 }
   for (const v of [.5, -.35, .2]) { show({...claw, tilt: claw.tilt + v, L: {...claw.L, arm: claw.L.arm.map(([a, b]) => [a - 4 * v, b])}}, true); yield 1 }
-  stood(me); m.look = 0; l.look = 0; me.up = false
+  stood(me); m.look = 0; l.look = 0          // me.up stays: he still has to open his book, and makes() paints that beforehand as well
 }
