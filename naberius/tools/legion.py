@@ -215,7 +215,14 @@ def held(path):
     with ONE, open(path, "a") as f:
         if fcntl:
             fcntl.flock(f, fcntl.LOCK_EX)
-        yield
+        elif WINDOWS:
+            import msvcrt
+            for left in range(200):             # ten seconds. Whoever holds it only writes a small file
+                try:
+                    os.lseek(f.fileno(), 0, os.SEEK_SET); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1); break
+                except OSError:
+                    time.sleep(.05)
+        yield                                   # closed, it is free again
 
 
 def tidy(text, most):
@@ -5517,9 +5524,9 @@ def do_look(at, me, on):
     """Opens or closes this device to the others. What it says holds here, whatever the PC thinks."""
     if by_claude(at):
         print("Only the owner can open or close a device, not Claude."); return 1
-    settings = read(os.path.join(at, "settings.json"), {})
-    settings.pop("look", None)
-    keep(os.path.join(at, "settings.json"), settings if on else {**settings, "look": False})
+    with held(os.path.join(at, "settings.lock")):
+        settings = read(os.path.join(at, "settings.json"), {}); settings.pop("look", None)
+        keep(os.path.join(at, "settings.json"), settings if on else {**settings, "look": False})
     if me.head != "box":
         me.poke()
     else:
@@ -5589,9 +5596,9 @@ def do_update(at, me, words):
     if by_claude(at):
         print("Only the owner can do that, not Claude."); return 1
     if words in ("on", "off"):
-        settings = read(os.path.join(at, "settings.json"), {})
-        settings.pop("update", None)
-        keep(os.path.join(at, "settings.json"), settings if words == "on" else {**settings, "update": False})
+        with held(os.path.join(at, "settings.lock")):
+            settings = read(os.path.join(at, "settings.json"), {}); settings.pop("update", None)
+            keep(os.path.join(at, "settings.json"), settings if words == "on" else {**settings, "update": False})
         with contextlib.suppress(Away, No):
             me.ask("POST", "/renew", {"wish": words == "on"}, patience=4)       # a wish from before doesn't count any more
         print("New versions go in by themselves, when nothing is under way." if words == "on" else "New versions stay out of this PC until you say: legion update. The app on the Thor still gets its own."); return 0
@@ -5682,7 +5689,8 @@ def main(args):
     if what == "look" and words in ("on", "off"):
         return do_look(at, me, words == "on")
     if what == "look" and args[:1] in (["hide"], ["unhide"], ["hidden"]):
-        return do_hide(at, me, args[0], " ".join(args[1:]))
+        with held(os.path.join(at, "settings.lock")):       # several at once: each is written down
+            return do_hide(at, me, args[0], " ".join(args[1:]))
     if what == "update":
         return do_update(at, me, words)
     if what == "sight" and sight:

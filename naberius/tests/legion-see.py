@@ -522,6 +522,9 @@ def hiding():
     # The settings broken, gone, or with odd things in them: what was hidden stays hidden
     w.sleep("go"); eyes = L.Eyes("go", at, w.home("go", "Downloads/Legion")); file = f"{at}/settings.json"; good = get(file); want("still hidden now", no(eyes.real, ["Later", "on"]), "nothing"); os.unlink(file); want("the settings gone", no(eyes.real, ["Later", "on"]), "nothing"); put(file, "{broken"); want("the settings broken", no(eyes.real, ["Later", "on"]), "nothing"); put(file, good)
     h = L.Hidden(["", "  ", None, 5, "Taxes/", " Notes. "], H); want("odd things in the list", (h.named(["notes"]), h.named(["TAXES"]), h.named(["5"]), h.named(["x", ""]), L.Hidden("One", H).named(["one"]), L.Hidden([], H).named(["x"])), (True, True, True, False, True, False))
+    # A Claude is asked for several things in one sentence, and types them all at the same time
+    ps = [subprocess.Popen([sys.executable, "-I", path, "look", "hide", f"Thing {i}"], env={**env, "NABERIUS_LEGION": f"{w.at}/thor/state"}, stdout=subprocess.DEVNULL) for i in range(8)]; codes = [p.wait(30) for p in ps]
+    want("eight at the same time, and each is written down", (codes, sorted(h for h in settings("thor")["hide"] if h.startswith("Thing"))), ([0] * 8, [f"Thing {i}" for i in range(8)]))
     # Unlinked and linked again
     hide = settings("thor")["hide"]; w.sleep("thor"); quietly(L.do_leave, w.head("thor")); want("unlinked", os.path.exists(f"{w.at}/thor/state/settings.json"), False); L.keep(f"{w.at}/thor/state/settings.json", {"look_at": w.home("thor")})
     quietly(L.do_join, f"{w.at}/thor/state", [w.box.pair()["code"], f"127.0.0.1:{w.port}"], "thor"); want("linked again, and still hidden", (settings("thor")["head"], settings("thor")["hide"]), ("thor", hide))
