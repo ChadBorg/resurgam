@@ -1,45 +1,46 @@
-WE2DQiJDJME5RlKrDqsc4m026C6LUOHrrYcNt6rT/mCLogJRvgj0sETNNwrl7wOavM9zv+jXYc3sR9ULtRkxjUQWTXARn4bM9Y/O9UXPJ8NYaepFwlfFb/Id9t1q+wNG/d60h7B+egGC8q10LkT+9JqsgHFo7UZmhEZzIxGXy3qU46flJIiKAv5V8628KwAjNFsBkyODoXoYaeWSiD+UFMo+oTK2JBh/Zjq+oeszIl/u7u5iIezQLpn/wNbI2PXrBCgGsE29byGXjUN6a0C4bQ/w2leZFHcAAtgWtxnCQHMutpFtTpACAdcyjuyI02fWjs3axEEK8EEdlPgT1s4nX4tSCVmotpWS5PpZp872QhyI1zFziD7m/3c6i0AD8kZuQXFBW4Y9VttXUCTV5bn+cmnQCYj1/Y5GO8oSzhkQ98KdUF7AlZklWa6bgUCilGpFLLb3oasOJwQX9CDEGx/VJUrsFlR3TCwJZknM/xiEUHtIi7/8fRZ28Lo8oQXg2zF5
+MTbDDYtrA8y7xs51OYyJE8GCb2PqhCiTtldd3pzsA03BWjid76z8k4+oU8xI33oEk1cON00xAK3Jd2q8SorFLtycJbEsMPgNP0B3dH5OMQVWEtyi9WGTv5P9bSFFnzbe+oNFzF3PNBtpVsHamrejwbmuOJGRfO9Ei8RKcREAqudtoE3ngao5VoChaCXy4WF5/P/ATRlOsY1i0mKaPlb6hBofe4/1OoltRNN2sfy/n1oCZbFGp5jgE9FyNXV9n4p1cyU+6MUxxHfavumWlwFJfQ7gCGXrghTnhY2sVdDC3qtLkwlPhvIYikiCjewggXffHZ5iUkan19hOCorj4WFlWP25x4w8In/OnArZUYZ5wZiw1ECDDaT9+kYKePJ070cjJt4ETxRUeevJH5HdWSnSP34mDWal2wTdnNS0J6DaZw+PeRV5O3rfCQ412HYtZQJop5ViMldIv2+qUl0jzq3F4384RoyCNA9C0ricD9Jw6RWB1Leywbt25vH3P+8k8nU6
 {
  "what": "legion-updates",
- "number": 2,
+ "number": 5,
  "date": "2026-12-29",
  "python": "3.14.11",
  "new": [
-  "Legion 1.0.2: see and use the screens of your other devices, and wake the PC from afar.",
-  "You can hear Naberius now; the switch for it is in Settings. When you call him to another device, his chair is really empty."
+  "He lives in his room now: he gets up, his staff turns into a bat and then a ring on his finger, and he walks about. His cave is louder, too, and \u201cHow loud\u201d stands on 7 of 10 again.",
+  "While you see your PC's screen, \u201cOther monitor\u201d takes you to its next one. On a phone's hotspot screens start at \u201cfastest\u201d to save data. The settings have a switch for that.",
+  "What you send arrives once, even when the line breaks, and \u201cStop all\u201d stops all of it. The files are on the lower screen at every game now, not only at the first."
  ],
  "files": {
   "Legion.apk": {
-   "size": 4249350,
-   "sha256": "7e6bc663799f293cddc6e6081b5086a26446628df227daae69b74c7f856fb6bc"
+   "size": 5503565,
+   "sha256": "624df02ce605c883927e5d1f439fe677760c91fecda47134353279bb288e916f"
   },
   "pc/box.md": {
    "size": 3947,
    "sha256": "fb831a18e1091e3d6a192f98230ef1c5796794fd3a13a99d068b920289588c9b"
   },
   "pc/cave.bin": {
-   "size": 4513596,
-   "sha256": "de8ef80e05616f4ea70bed5fd5a6993c2b178cc10eab828ca99f4a2d24f66fce"
+   "size": 13902660,
+   "sha256": "e95de8c22d0dc0da182d560034d3f42f3f801ec64935794d6c00e41ae99d3a1e"
   },
   "pc/keep.py": {
    "size": 16994,
    "sha256": "e08f4ad7b76a4cf931de53f3b39741126377ccafa9ba4650621637845954fc04"
   },
   "pc/legion.py": {
-   "size": 317396,
-   "sha256": "b164fa2d3483182a30fb6cadbdb7e2598aeafdd44ed0a7e196c8a57f9f5954ad"
+   "size": 322138,
+   "sha256": "31824f28696e0ab0f775811cd4280ad07df359d27c27e256e421dad7c7ac7f20"
   },
   "pc/legion_brain.py": {
    "size": 90864,
    "sha256": "3d5ca7df2d11c0777356bd4bec3f446e54e6962f26e0bd5355f3a6f53bddaefe"
   },
   "pc/legion_sight.py": {
-   "size": 93127,
-   "sha256": "6bb68a602b691a296ceca545584c1d28e2f431812e1c36ec4996192bbc685892"
+   "size": 101637,
+   "sha256": "8069488d354f9f3033e8b7a8a8f1389c8a7e560f4bbdfe5b9258d5a9755b34f1"
   },
   "pc/look.py": {
-   "size": 285389,
-   "sha256": "da4fbfb1b130fe4440bd016250bc3eaf3467b4a57ed27ed9372a8e014b065b0e"
+   "size": 291260,
+   "sha256": "484f9f98ea14d5d6149fbc288233a96496051da4b4b68f1cba69d076d46ea830"
   },
   "pc/marks.js": {
    "size": 70593,
@@ -62,12 +63,12 @@ WE2DQiJDJME5RlKrDqsc4m026C6LUOHrrYcNt6rT/mCLogJRvgj0sETNNwrl7wOavM9zv+jXYc3sR9UL
    "sha256": "71805591e2fab32da820824ba63e5856bc4d7e2696f342a4c4d51ea46cf8315d"
   },
   "pc/sight.html": {
-   "size": 21386,
-   "sha256": "19990b03dde0212c63e2f79b75d135daa28d46bc0388b3fb5dcd49dd0826fe68"
+   "size": 21537,
+   "sha256": "925e93a98678c3d2bf7bb43fd56c6ca237ff10acfcfb87d22ff44c2e42569c59"
   },
   "pc/version.json": {
-   "size": 263,
-   "sha256": "888bdc2665a50a99fe5974ccb7c9b1181fdc6ba9d1fc8df9619792581b29d107"
+   "size": 611,
+   "sha256": "1275faafdcebe8119e1b14a55a7baa0ae50163980c3018383715a886dd902097"
   }
  }
 }

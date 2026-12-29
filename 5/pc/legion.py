@@ -784,6 +784,7 @@ class Hidden:
 class Eyes:
     """This device's own files, as far as anybody may see them. Every way in here ends in real()."""
     FULL = 100000                               # so many of a folder at most
+    EMPTY = 3                                   # so long an empty file counts as one that is just being written, in seconds
     def __init__(self, head, at, downloads):
         self.head, self.at, self.downloads = head, os.path.realpath(at), downloads
         self.lock, self.pages, self.walks, self.found, self.resting = threading.Lock(), {}, {}, (-1e9, {}), False
@@ -1101,6 +1102,8 @@ class Eyes:
             if getattr(s, "st_file_attributes", 0) & 0x401000 and s.st_size:
                 raise No(503, "cloud", "That file is still in OneDrive. The PC is fetching it now.")
             if a.get("stamp") and a["stamp"] != stamp:
+                raise No(409, "changed", "That file has just changed.")
+            if not s.st_size and 0 <= time.time() - s.st_mtime < self.EMPTY:         # many programs empty a file and then fill it: that's not what's in it
                 raise No(409, "changed", "That file has just changed.")
             if first < 0 or size < 1 or first >= s.st_size and (first or s.st_size):
                 raise No(416, "range", "The file ends before that.")
@@ -1559,6 +1562,45 @@ def by_claude(at):
 
 
 # ------------------------------------------------------------------ looking into the others
+class Pace:
+    """The brake for copies: all that share it stay under it together, one after the other. A line that has stood still doesn't make up for it: a game is running."""
+    def __init__(self, most=lambda: 0):
+        self.most = most                        # bytes a second at most, 0 for as fast as it goes. Asked again and again, a game can begin in the middle
+        self.lock, self.line, self.at, self.over = threading.Lock(), collections.deque(), time.monotonic(), 0
+
+    def wait(self, size, off=lambda: False):
+        """Until so many bytes more may come. False: it was called off meanwhile."""
+        mine = [size]
+        with self.lock:
+            self.pay(); self.line.append(mine)
+        try:
+            while not off():
+                with self.lock:
+                    most = self.pay()
+                    if mine[0] <= 0:
+                        return True
+                    ahead = 0
+                    for one in self.line:
+                        ahead += one[0]
+                        if one is mine:
+                            break
+                time.sleep(min(.1, ahead / most))
+            return False
+        finally:
+            with self.lock:                     # what doesn't come after all holds nobody up
+                self.line = collections.deque(one for one in self.line if one is not mine)
+
+    def pay(self):
+        most, now = self.most(), time.monotonic()
+        may, self.at = self.over + (now - self.at) * most if most > 0 else float("inf"), now
+        while self.line and may > 0:
+            some = min(may, self.line[0][0]); may -= some; self.line[0][0] -= some
+            if self.line[0][0] <= 0:
+                self.line.popleft()
+        self.over = min(may, most * .1) if most > 0 else 0          # a tenth of a second is no pause
+        return most
+
+
 class Look:
     """What the owner's programs look with: the terminal on the PC, the Go's file manager. Everything about it: LOOK-PROTOCOL in the README of Legion."""
     AHEAD = 3                                   # pieces under way at the same time
@@ -1573,7 +1615,7 @@ class Look:
             if not settings.get("head"):
                 raise No(401, "unlinked", "This device isn't linked with the mother box yet.")
             me = here_on_pc(at) if settings["head"] == "box" else Head(at)
-        self.line, self.me, self.eyes = me, me.head, me.eyes
+        self.line, self.me, self.eyes, self.pace = me, me.head, me.eyes, me.pace
         self.turns = threading.BoundedSemaphore(8)  # so many pieces at once, and the lists still get through
         self.streams = set()                        # the files being read right now
 
@@ -1673,18 +1715,22 @@ class Look:
 
     def stream(self, at, first=0, last=None, stamp="", facts=None, halt=None):
         """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp. halt: an event that ends it, also while a piece is slow to come."""
-        size, ahead, whole = 1 << 18, collections.deque(), None
-        def one(first, size):
-            begun = time.monotonic()
+        size, ahead, whole, turn = 1 << 18, collections.deque(), None, [0]
+        off = lambda of=0: turn[0] != of or bool(halt and halt.is_set())        # nobody wants that piece any more
+        def one(first, size, of=None):
             for left in (1, 0):
+                if of is not None and not self.pace.wait(size, lambda: off(of)):
+                    return None
+                begun = time.monotonic()
                 try:
-                    return *self.read(at, first, size, stamp), time.monotonic() - begun
+                    return *self.read(at, first, size, stamp), time.monotonic() - begun + (not left)        # after a hiccup the next ones don't get bigger
                 except Away:                    # a hiccup, or a line that has become too slow for pieces of this size
                     if not left or time.monotonic() - begun > self.HICCUP:
                         raise
                     time.sleep(.3)
             return None
         data, f, took = one(first, size if last is None else min(size, last - first + 1))
+        self.pace.wait(len(data), off)          # how long a file is shows only now, and many are tiny
         stamp, whole = f["stamp"], f["size"]
         if facts is not None:
             facts.update(size=whole, stamp=stamp)
@@ -1700,7 +1746,7 @@ class Look:
                 few = len(self.streams) < 3              # many at once: each of them with less in its hands
                 size = min(BIG if few else BIG // 4, size * 2) if took < .5 else max(1 << 16, size // 2) if took > 3 else size
                 while next_ < end and len(ahead) < (self.AHEAD if few else 1):
-                    ahead.append((size, pool.submit(one, next_, min(size, end - next_))))
+                    ahead.append((size, pool.submit(one, next_, min(size, end - next_), turn[0])))
                     next_ += min(size, end - next_)
                 asked, first_ = ahead[0]
                 while halt and not halt.is_set() and not first_.done():
@@ -1712,12 +1758,12 @@ class Look:
                 except Away:
                     if asked <= 1 << 18:
                         raise
-                    ahead.clear(); next_, size, took = at_, 1 << 18, 1      # again from here, in small ones
+                    turn[0] += 1; ahead.clear(); next_, size, took = at_, 1 << 18, 1      # again from here, in small ones
                     continue
                 ahead.popleft(); at_ += len(data)
                 yield data
         finally:                                # who doesn't want any more doesn't wait for what is under way
-            self.streams.discard(me)
+            turn[0] += 1; self.streams.discard(me)
             pool.shutdown(wait=False, cancel_futures=True)
 
     def save(self, at, path, tell=None, over=True, when=None):
@@ -1833,7 +1879,6 @@ class Porter:
         self.jobs, self.running, self.later, self.tries, self.on, self.shut, self.first = {}, {}, {}, {}, False, False, True
         self.ended = {}                         # {id: call}: old news about a finished one must not begin it again
         self.known = set()                      # folders begun since this program runs
-        self.brake = lambda: 0                  # bytes a second at most, 0 for as fast as it goes
 
     def take(self, jobs):
         """The jobs for this device, as the PC knows them now."""
@@ -1992,6 +2037,10 @@ class Porter:
         if half.get("part") != part:
             self.throw(half.get("part")); half = {"part": part}
             keep(at, half)
+        if what["kind"] != "folder" and half.get("stamp") not in (None, what["stamp"]):
+            half["anew"] = True                 # somebody writes to it. Empty now, and it wasn't before: they aren't done
+            if not what["size"] and half["stamp"].split("-")[1] != "0":
+                raise No(409, "changed", "That file has just changed.")
         meter = Meter(self, j, halt)
         if what["kind"] == "folder":
             files, left = self.whole(j["from"], halt)
@@ -2084,6 +2133,8 @@ class Porter:
             raise Away("stopped")
         if meter.done != what["size"]:
             raise Away()
+        if half.get("anew") and self.look.about(source).get("stamp") != what["stamp"]:
+            raise No(409, "changed", "That file has just changed.")
         meter.here = 1
         with contextlib.suppress(OSError):
             os.utime(part, (time.time(), what["time"]))
@@ -2141,11 +2192,13 @@ class Porter:
         def one(f):
             at, path, size, when = f
             path = os.path.join(part, path)
-            if os.path.isfile(path) and os.path.getsize(path) == size and abs(os.path.getmtime(path) - when) < 3:        # from the last time
+            if os.path.isfile(path) and os.path.getsize(path) == size and abs((had := os.path.getmtime(path)) - when) < (.1 if had % 1 else 3):        # from the last time. Some cards only know every second second
                 meter.add(size, True)
                 return
             for again in (2, 1, 0):
                 done, facts = 0, {}
+                if again < 2 and halt.wait(6 - 3 * again):              # somebody writes to it: they get a moment
+                    raise Away("stopped")
                 try:
                     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o644), "wb") as out:
                         blocks = self.look.stream(at, facts=facts, halt=halt)
@@ -2158,6 +2211,8 @@ class Porter:
                             out.flush(); os.fsync(out.fileno())
                     if done != facts["size"]:
                         raise Away()
+                    if size and not done or again < 2 and self.look.about(at).get("stamp") != facts["stamp"]:
+                        raise No(409, "changed", "That file has just changed.")
                     with contextlib.suppress(OSError):
                         os.utime(path, (time.time(), when))
                     meter.add(0, True)
@@ -2187,20 +2242,16 @@ class Porter:
 
 
 class Meter:
-    """How far a copy is. Tells the PC twice a second, and notices when it is stopped."""
+    """How far a copy is. Tells the PC twice a second, and notices when it is stopped. How fast it may go is up to Pace."""
     def __init__(self, porter, job, halt):
         self.porter, self.job, self.halt = porter, job, halt
         self.size, self.files, self.here, self.done = -1, 1, 0, 0
-        self.lock, self.told, self.begun, self.since, self.more = threading.Lock(), 0, time.monotonic(), 0, {}
+        self.lock, self.told, self.more = threading.Lock(), 0, {}
 
     def add(self, size, whole=False):
         with self.lock:
-            self.done += size; self.since += max(0, size); self.here += whole
+            self.done += size; self.here += whole
         self.tell()
-        if most := self.porter.brake():
-            time.sleep(min(2, max(0, self.since / most - (time.monotonic() - self.begun))))
-        else:
-            self.begun, self.since = time.monotonic(), 0
 
     def sums(self):
         return {"done": self.done, "here": self.here, "files": self.files, "size": self.size}
@@ -2238,7 +2289,7 @@ class Desk:
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
-        self.jobs, self.spoken, self.speeds = {}, 0, {}
+        self.jobs, self.spoken, self.speeds, self.early = {}, 0, {}, []
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
             if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
@@ -2323,7 +2374,7 @@ class Desk:
                 if what == "copy" and not id_:
                     return self.copy(who, body)
                 if what == "copy" and act in ("stop", "again"):
-                    return self.stop(id_) if act == "stop" else self.again(id_)
+                    return self.stop(id_, body.get("all") is True) if act == "stop" else self.again(id_)
                 if what == "copy":
                     return self.progress(who, id_, body)
                 if what == "give":
@@ -2554,11 +2605,16 @@ class Desk:
             if sum(j["state"] in self.OPEN for j in self.jobs.values()) + len(what) > 300:
                 raise No(429, "many", "There are 300 copies waiting already. Stop some first.")
             for n, at in enumerate(what):
-                mine = id_ if not n else hashlib.sha256(f"{id_} {n}".encode()).hexdigest()[:16]
+                mine = self.nth(id_, n)
                 if mine not in self.jobs:
-                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", own=own, part=part, **{"as": name[:300]})
+                    self.new(mine, at, to, who, by, group=id_ + "-all" if len(what) > 5 else "", own=own, part=part, **{"as": name[:300]}, **({"state": "stopped", "ended": time.time()} if id_ in self.early else {}))
                 out.append(self.view(self.jobs[mine]))
         return {"copies": out}
+
+    @staticmethod
+    def nth(id_, n):
+        """The number of the nth thing of one order. The first one has the order's own."""
+        return id_ if not n else hashlib.sha256(f"{id_} {n}".encode()).hexdigest()[:16]
 
     def new(self, id_, at, to, who, by, **more):
         name = more["as"] if more.get("own") and more["as"] else split(at)[1][-1]
@@ -2700,13 +2756,20 @@ class Desk:
                     self.unstore(j)
             return self.view(j)
 
-    def stop(self, id_):
+    def stop(self, id_, whole=False):
+        """whole: with everything that was asked for in the same go, also if that order is still on its way here. ids: which ones those are."""
         with self.box.news:
-            if not (j := self.jobs.get(id_)):
+            j = self.jobs.get(id_); mine = {self.nth(id_, n) for n in range(100)} if whole else {id_}
+            row_ = [o for o in self.jobs.values() if o["id"] in mine or whole and j and j["group"] and o["group"] == j["group"]]
+            if not row_ and whole and ID.fullmatch(id_):
+                self.early = self.early[-99:] + [id_]
+                return {"ids": []}
+            if not row_:
                 raise No(404, "nothing", "I don't know that copy any more.")
-            if j["state"] in self.OPEN:
-                self.change(j, state="stopped", ended=time.time(), words="")
-            return self.view(j)
+            for o in row_:
+                if o["state"] in self.OPEN:
+                    self.change(o, state="stopped", ended=time.time(), words="")
+            return {**self.view(j or row_[0]), **({"ids": [o["id"] for o in row_]} if whole else {})}
 
     def again(self, id_):
         with self.box.news:
@@ -2859,7 +2922,7 @@ class Desk:
 class Within(Look):
     """The PC's service looks without a detour through the network."""
     def __init__(self, desk):
-        self.desk, self.me, self.eyes, self.streams = desk, "box", desk.eyes, set()
+        self.desk, self.me, self.eyes, self.streams, self.pace = desk, "box", desk.eyes, set(), Pace()
 
     def ask(self, method, path, body=None, hold=0):
         return self.go(method, path, body)
@@ -4152,6 +4215,8 @@ class Looker:
                 if not self.me.open_to_look():
                     raise No(403, "closed", f"{cap(YOUR.get(self.me.head, 'it'))} is closed to looking.")
                 what = self.me.eyes.answer(a)
+                if a.get("do") == "read" and isinstance(what, tuple):           # what goes out from here is felt in a game, too
+                    self.me.pace.wait(len(what[0]), self.me.bye.is_set)
             except No as n:
                 what = {"problem": n.what, "words": n.words, "status": n.status}
             except Exception as problem:
@@ -4174,9 +4239,9 @@ class Looker:
 SEEN_GAME = [-1e9, False]
 
 
-def playing():
-    """Whether a game runs here. Only the Go: then copies go slower, so the game doesn't feel them."""
-    if time.monotonic() - SEEN_GAME[0] > 20:
+def playing(old=20):
+    """Whether a game runs here. Only the Go: then copies go slower, so the game doesn't feel them. old: so many seconds ago it may have been true."""
+    if time.monotonic() - SEEN_GAME[0] > old:
         found = False
         with contextlib.suppress(OSError):
             for d in os.listdir("/proc"):
@@ -4261,6 +4326,7 @@ class Head:
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
         self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
+        self.pace, self.slow = Pace(self.most), Pace(lambda: self.speed * 1e6)          # all copies here and from here together, and what is sent
 
     def path(self, *parts):
         return os.path.join(self.at, *parts) + ".json"
@@ -4268,6 +4334,10 @@ class Head:
     def load(self):
         self.settings = read(self.path("settings"), {})
         self.head, self.key, self.box = self.settings.get("head"), self.settings.get("key"), self.settings.get("box", "")
+
+    def most(self):
+        """Bytes a second for copies, 0 for as fast as it goes."""
+        return float(self.settings["speed"]) * 1e6 if self.settings.get("speed") else 40e6 if self.head == "go" and playing(2) else 0
 
     # looking
     @functools.cached_property
@@ -4809,6 +4879,11 @@ class Head:
                 self.sort()                     # not after each of 800 pictures
         return left
 
+    def brakes(self, size):
+        """What is sent keeps under its own limit, and together with the copies under theirs."""
+        if not self.slow.wait(size, self.bye.is_set) or not self.pace.wait(size, self.bye.is_set):
+            raise Away()
+
     def upload(self, item):
         at, st = 0, os.stat(item["path"])
         size, stamp = st.st_size, (item["path"], st.st_size, st.st_mtime_ns)
@@ -4816,8 +4891,8 @@ class Head:
         with open(item["path"], "rb") as f:
             while True:
                 f.seek(at); block = f.read(min(PIECE, max(0, size - at)))
+                self.brakes(len(block))
                 q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"])})
-                begun = time.monotonic()
                 try:
                     r = self.ask("POST", f"/file?{q}", block)
                 except No as n:
@@ -4827,8 +4902,6 @@ class Head:
                 if r.get("done"):
                     return
                 self.brought += len(block); at = r["have"]
-                if self.bye.wait(max(0, len(block) / self.speed / 1e6 - (time.monotonic() - begun))):
-                    raise Away()
 
     def download(self, f):
         """Fetches a file, or the rest of it. It gets its name only when it is whole."""
@@ -4880,11 +4953,9 @@ class Head:
                 raise Away()                    # it has changed meanwhile, the news about that is on its way
             with open(part, "ab" if r.status == 206 else "wb") as out:
                 left = f["size"] - (have if r.status == 206 else 0)
-                begun, whole = time.monotonic(), left
                 while left > 0 and (block := r.read(min(left, 1 << 18))):
                     out.write(block); left -= len(block); self.brought += len(block)
-                    if self.bye.wait(max(0, (whole - left) / self.speed / 1e6 - (time.monotonic() - begun))):
-                        raise Away()
+                    self.brakes(len(block))
                 out.flush(); os.fsync(out.fileno())
             if left:
                 raise Away()
@@ -5003,7 +5074,6 @@ class Head:
         self.scrap(age=14 * 86400)
         porter = threading.Thread(target=self.carry, daemon=True); porter.start()
         self.porter = Porter(self.eyes, Look(self, own=True), self.at, lambda id_, what: self.ask("POST", f"/look/copy/{id_}", what), lambda: not self.open_to_look())
-        self.porter.brake = lambda: float(self.settings["speed"]) * 1e6 if self.settings.get("speed") else 40e6 if self.head == "go" and playing() else 0
         self.known["online"], self.door = False, self.opened()
         here = Here(self) if self.head == "go" else None
         tries, waking, spoke, quick = 0, 0, -1e9, collections.deque(maxlen=20)
@@ -5485,8 +5555,8 @@ def do_join(at, words, name):
                 os.makedirs(at, mode=0o700, exist_ok=True)
                 with held(os.path.join(at, "settings.lock")):
                     old = read(os.path.join(at, "settings.json"), {})
-                    if hide := read(os.path.join(at, "hidden.json")):
-                        old.setdefault("hide", hide)
+                    if hide := read(os.path.join(at, "hidden.json")):          # and what was hidden just while it was unlinked
+                        old["hide"] = [*hide, *(o for o in old.get("hide") or [] if o not in hide)] if isinstance(hide, list) else hide
                     keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
                 gone(os.path.join(at, "known.json")); gone(os.path.join(at, "hidden.json"))
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()

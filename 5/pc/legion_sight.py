@@ -10,6 +10,7 @@ A Claude sees nothing by itself. Once the owner has allowed it on the PC, it get
 screen says so: no film, no sound, not a finger on anything. The PC asks its switch at each look, and the device that is seen asks the PC.
 """
 import base64
+import collections
 import contextlib
 import hashlib
 import hmac
@@ -31,6 +32,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 HEAD = struct.Struct(">BBHIQ")          # kind, flags, nothing, length, time in microseconds
 SHAPE, PICTURE, SOUND, WORD, ECHO = 1, 2, 3, 4, 5
 PAD, POINT, ROLL, PING, KEY, TEXT, SEEN, WISH, BYE = 16, 17, 18, 19, 20, 21, 22, 23, 24
+TOLD = 25                               # from our page to its own PC and no further: how much sound it has played, for the log
 MOST = {SHAPE: 4096, PICTURE: 8 << 20, SOUND: 4096, WORD: 4096, ECHO: 8,                                                    # from the one that is seen
         PAD: 14, POINT: 240, ROLL: 240, PING: 8, KEY: 3, TEXT: 4096, SEEN: 8, WISH: 1024, BYE: 0}                           # from the one that looks
 SENT, WANTED = frozenset(range(1, 6)), frozenset(range(16, 25))
@@ -120,6 +122,57 @@ def hear(sock, may):
         data = all_of(sock, size)
         if known:
             return kind, flags, when, data
+
+
+class Tally:
+    """What one look came to, in one line for the log: what was asked for, what came, how much of it was seen, and how late. So a slow line, a slow chip and a screen
+    on which simply nothing moved can be told apart afterwards. No names of files, no addresses. The PC counts what goes through it; legion-eye and legion-glass send their numbers."""
+    def __init__(self, can):
+        self.n = {"asked": f"{can['w']}x{can['h']}, {can['fps']} a second", "got": "", "came": 0, "seen": 0, "late": 0, "bytes": 0, "sound": 0, "heard": 0, "most": 0}
+        self.lock, self.begun, self.first, self.sum, self.way = threading.Lock(), time.monotonic(), 0, 0, collections.OrderedDict()
+
+    def came(self, kind, when, data):
+        with self.lock:
+            if kind == PICTURE:
+                self.first = self.first or time.monotonic(); self.n["came"] += 1; self.n["bytes"] += len(data); self.way[when] = time.monotonic()
+                if len(self.way) > 512:
+                    self.way.popitem(last=False)
+            elif kind == SOUND:
+                self.n["sound"] += .01
+            elif kind == SHAPE:
+                with contextlib.suppress(ValueError, TypeError, AttributeError, RecursionError):
+                    s = json.loads(data); now = f"{s.get('codec')} {s.get('w')}x{s.get('h')}"
+                    if re.fullmatch(r"[a-z0-9]{3,5} \d{2,4}x\d{2,4}", now) and not self.n["got"].endswith(now) and len(self.n["got"]) < 90:
+                        self.n["got"] += (", then " if self.n["got"] else "") + now
+
+    def went(self, kind, data):
+        """From our page: it has shown that picture, or played so much."""
+        with self.lock:
+            if kind == TOLD:
+                self.n["heard"] = struct.unpack(">Q", data)[0] / 48000
+            elif kind == SEEN and (at := self.way.pop(struct.unpack(">Q", data)[0], None)):
+                ms = (time.monotonic() - at) * 1000; self.sum += ms
+                self.n["seen"] += 1; self.n["late"] += ms > 50; self.n["most"] = max(self.n["most"], ms)
+
+    def line(self, what, why):
+        with self.lock:
+            now = time.monotonic()
+            return summed(what, False, {**self.n, "s": now - self.begun, "on": now - self.first if self.first else 0, "first": (self.first - self.begun) * 1000, "avg": self.sum / max(1, self.n["seen"])}, why)
+
+
+def summed(what, shows, n, why):
+    """The line itself, from numbers. shows: this device's own screen went out. The app says it in the same words (Tally.java)."""
+    try:
+        num = lambda k: float(n.get(k) or 0); words = lambda k: re.sub(r"[^A-Za-z0-9 ,./]", "", str(n.get(k) or ""))[:140]; count = lambda k: int(num(k)); on = max(num("on"), .001)
+        text = f"look: {what}, {num('s'):.1f} s. Asked: {words('asked')}. "
+        if not count("came"):
+            text += "No picture went out." if shows else "No picture came."
+        else:
+            text += f"{'Given' if shows else 'Got'}: {words('got')}. {count('came')} {'sent' if shows else 'came'}, " + (f"{count('gave')} the screen gave, {count('left')} left out, {count('seen')} seen over there" if shows else f"0 lost, {count('seen')} shown") + f", {count('late')} late; "
+            text += f"{count('came') / on:.1f} a second, {num('bytes') * 8 / 1e6 / on:.1f} Mbit/s. First after {num('first'):.0f} ms, {'there and back' if shows else 'delay'} " + (f"{num('avg'):.1f} ms, {num('most'):.1f} ms at most." if count("seen") else "unknown.")
+        return text + (f" Sound: {num('sound'):.1f} s sent." if shows else f" Sound: {num('sound'):.1f} s came, {num('heard'):.1f} s played.") + f" Ended: {why}."
+    except (TypeError, ValueError, OverflowError):
+        return f"look: {what}. Its numbers can't be read. Ended: {why}."
 
 
 def folded(key, own, id_, head):
@@ -307,7 +360,10 @@ class Sights:
         if not s or who not in (s["who"], s["to"]) and who != "box":
             raise L.No(404, "nothing", "That look is over.")
         if post:
-            return self.tell(who, s, body) if s["id"] == part[1] or who != s["to"] else self.view(s)        # a late word about a line that has been asked for again
+            said = self.tell(who, s, body) if s["id"] == part[1] or who != s["to"] else self.view(s)        # a late word about a line that has been asked for again
+            if body.get("monitors") is True and who == s["who"] and not s["key"] and s["state"] == "on":        # only for the one who sees this PC's screen anyway, and only meanwhile
+                said.update(monitors())
+            return said
         after = int(q["after"]) if re.fullmatch(r"\d{1,9}", q.get("after", "")) else 0
         end = time.monotonic() + 20
         with self.news:
@@ -421,7 +477,7 @@ class Sights:
                 self.over(s, "taken" if s["who"] != who else "left")
             self.all[id_] = s = {"id": id_, "see": see, "by": head, "who": who, "to": to, "at": "" if who == "box" or film else f"{address}:{port}", "key": None if film else secrets.token_bytes(32), "claude": claude, "every": every, "count": count, "noted": False,
                                  "can": {**wishes(body.get("can")), "codecs": ["png"]} if claude else wishes(body.get("can")), "state": "ready" if film else "calling", "why": "", "words": "" if film else f"{L.cap(L.YOUR[see])} is opening its screen.", "made": time.monotonic(), "life": time.monotonic(),
-                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None, "tries": 0}
+                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None, "tries": int(body.get("again") is True and not claude)}
             if to == "thor":                    # Termux can only ring there
                 s.update(state="asking", words="Look at your Thor and touch the message there.")
             self.news.notify_all()
@@ -537,7 +593,7 @@ class Sights:
                 if s["claude"] and state == "on" and not self.looked(s):
                     pass
                 elif s["state"] != state:
-                    self.change(s, state=state, words=f"Say yes on {L.YOUR[s['see']]}." if state == "asking" else "")
+                    self.change(s, state=state, words=("" if state != "asking" else f"The line broke. Say yes on {L.YOUR[s['see']]} once more." if s["tries"] else f"Say yes on {L.YOUR[s['see']]}."))
                     if not s["key"]:
                         self.show(s)
             else:
@@ -676,7 +732,9 @@ class Sights:
             while (data := web.hear()) is not None:
                 if len(data) < HEAD.size or (size := len(data) - HEAD.size) != HEAD.unpack_from(data)[3]:
                     raise Broken("half a record")
-                if allowed(data[0], size, WANTED) and (to := s["line"]):
+                if (sums := s.get("tally")) and data[0] in (SEEN, TOLD) and size == 8:
+                    sums.went(data[0], data[HEAD.size:])
+                if data[0] != TOLD and allowed(data[0], size, WANTED) and (to := s["line"]):
                     with contextlib.suppress(OSError):          # that line is just breaking. The page stays: again()
                         to.sendall(data)
         except (OSError, struct.error):
@@ -721,19 +779,21 @@ class Sights:
         with self.news:
             if s["line"] or s["state"] == "over":
                 return None
-            s["line"], s["life"] = sock, time.monotonic()
+            s["line"], s["life"] = sock, time.monotonic(); s["tally"] = sums = Tally(s["can"])
             if s["state"] != "on":
                 self.change(s, state="on", words="")
         bye = False
         try:
             sock.settimeout(QUIET)
             while not bye:
-                kind, flags, when, data = hear(sock, SENT)
+                kind, flags, when, data = hear(sock, SENT); sums.came(kind, when, data)
                 web.send(HEAD.pack(kind, flags, 0, len(data), when), data); s["life"] = time.monotonic(); bye = kind == WORD and b'"bye"' in data
         except (OSError, struct.error):
             pass
         finally:
             self.again(s, sock, bye)
+            if not s["claude"]:
+                self.box.log(sums.line(f"{'Go' if s['see'] == 'go' else 'Thor'} seen here", s["why"] or "left" if s["state"] == "over" else "broken"))
 
     def again(self, s, sock, bye):
         """The line to our page is gone. When nobody ended it, the page stays and the other one is asked once more, under a new name and with a new key."""
@@ -889,6 +949,44 @@ def grab(w, h):
     return png(w, h, dots.raw) if unlocked() else None
 
 
+def monitors():
+    """{monitors: [[wide, high, Windows' own number], ...], main: which of them is the main one, pointer: which one the pointer is on}. pointer -1: nobody knows, or something there holds it, as games do. game: something fills the whole screen. Empty, when Windows doesn't say."""
+    if os.name != "nt":                         # only a pretend PC in a test
+        try:
+            all_, at, held, game = json.loads(subprocess.run([os.environ["NABERIUS_MONITORS"]], capture_output=True, timeout=5).stdout)
+        except (KeyError, OSError, ValueError, subprocess.TimeoutExpired):
+            return {}
+    else:
+        import ctypes
+        from ctypes import wintypes as t
+        class Info(ctypes.Structure):
+            _fields_ = [("size", t.DWORD), ("all", t.RECT), ("work", t.RECT), ("flags", t.DWORD), ("name", t.WCHAR * 32)]
+        user = ctypes.WinDLL("user32"); each = ctypes.WINFUNCTYPE(t.BOOL, t.HMONITOR, t.HDC, ctypes.POINTER(t.RECT), t.LPARAM); all_, was, at, held = [], None, None, None
+        user.EnumDisplayMonitors.argtypes, user.GetCursorPos.argtypes, user.GetClipCursor.argtypes, user.GetMonitorInfoW.argtypes = (t.HDC, t.LPVOID, each, t.LPARAM), (ctypes.POINTER(t.POINT),), (ctypes.POINTER(t.RECT),), (t.HMONITOR, ctypes.POINTER(Info))
+        def one(h, _, __, ___):
+            m = Info(size=ctypes.sizeof(Info))
+            if user.GetMonitorInfoW(h, ctypes.byref(m)) and (n := re.search(r"([0-9]{1,6})$", m.name)):          # as in \\.\DISPLAY2
+                all_.append([m.all.left, m.all.top, m.all.right, m.all.bottom, int(n[1])])
+            return True
+        with contextlib.suppress(AttributeError):       # real dots, however large Windows draws things
+            user.SetThreadDpiAwarenessContext.restype, user.SetThreadDpiAwarenessContext.argtypes = t.HANDLE, (t.HANDLE,); was = user.SetThreadDpiAwarenessContext(t.HANDLE(-4))
+        try:
+            p, c = t.POINT(), t.RECT()
+            if not user.EnumDisplayMonitors(None, None, each(one), 0):
+                return {}
+            game = in_a_game()
+            if user.GetCursorPos(ctypes.byref(p)) and user.GetClipCursor(ctypes.byref(c)):          # neither of them on the lock screen
+                at, held = [p.x, p.y], [c.left, c.top, c.right, c.bottom]
+        finally:
+            if was:
+                user.SetThreadDpiAwarenessContext(was)
+    if not all_:
+        return {}
+    free = at and held and all(held[0] <= l and held[1] <= o and held[2] >= r and held[3] >= u for l, o, r, u, _ in all_)
+    return {"game": bool(game), "monitors": [[r - l, u - o, n] for l, o, r, u, n in all_], "main": next((i for i, m in enumerate(all_) if m[:2] == [0, 0]), 0),          # Windows counts from the main one's corner
+            "pointer": next((i for i, (l, o, r, u, _) in enumerate(all_) if free and l <= at[0] < r and o <= at[1] < u), -1)}
+
+
 def show_page(address):
     """Opens Apollo's own page in the owner's browser on the PC."""
     if os.name == "nt":
@@ -1041,7 +1139,7 @@ class Shown:
             p.unit = unit(id_) if by_systemd(how) else ""; self.now = id_, p
         if not claude:
             threading.Thread(target=self.tell, args=(id_, "coming"), daemon=True).start()
-        why, last = "broken", [0]
+        why, last, sums = "broken", [0], None
         try:
             p.stdin.write(json.dumps(job) + "\n"); p.stdin.flush()              # stays open: when it closes, or this service ends, the eye closes too
             def alive():
@@ -1061,7 +1159,9 @@ class Shown:
                     what = json.loads(line)
                 except ValueError:
                     continue
-                if what.get("state") == "on" and not last[0]:
+                if isinstance(what.get("tally"), dict) and not claude:
+                    sums = what["tally"]
+                elif what.get("state") == "on" and not last[0]:
                     last[0] = time.monotonic(); self.tell(id_, "on")
                 elif what.get("state") == "over":
                     why = str(what.get("why"))
@@ -1071,6 +1171,8 @@ class Shown:
             pass
         finally:
             put_out(p)
+            if sums:
+                logging.getLogger("legion").info("%s", summed(f"Go shown to {job['by']}", True, sums, why))
             with self.lock:
                 if self.now and self.now[1] is p:
                     self.now = None
@@ -1580,6 +1682,16 @@ def on_go(L, at, me, see):
     return look(L, me, see, at_glass, own)
 
 
+def journal(L):
+    """The log of a window: the service didn't start it, so nobody keeps what it says. journalctl -t legion shows it."""
+    log = logging.getLogger("legion"); log.setLevel(logging.INFO)
+    if not log.handlers and not L.ALONE:
+        with contextlib.suppress(OSError):
+            from logging.handlers import SysLogHandler
+            h = SysLogHandler(address="/dev/log"); h.ident = "legion: "; log.addHandler(h); log.propagate = False
+    return log
+
+
 def look(L, me, see, glass, own):
     """Opens our window, has the PC ask the other one, and tells the window how it's going. The window does the rest itself; when
     the line breaks it opens a port once more and wants to be introduced again."""
@@ -1604,11 +1716,13 @@ def look(L, me, see, glass, own):
         say(listen=own, see=L.YOUR[see]); code = 1
         for text in p.stdout:
             what = json.loads(text)
+            if isinstance(what.get("tally"), dict):
+                journal(L).info("%s", summed(f"{'Go' if see == 'go' else 'Thor'} seen here", False, what["tally"], "said at the other end"))
             if not what.get("port"):
                 continue
-            id_ = now["id"] = secrets.token_hex(16); code = 0
+            id_was, id_ = now["id"], secrets.token_hex(16); now["id"] = id_; code = 0
             try:
-                r = me.ask("POST", "/sight", {"id": id_, "see": see, "port": what["port"], "can": what.get("can")})
+                r = me.ask("POST", "/sight", {"id": id_, "see": see, "port": what["port"], "can": what.get("can"), "again": bool(id_was)})
                 say(id=id_, key=folded(bytes.fromhex(r["seal"]), me.key, id_, me.head).hex())
                 threading.Thread(target=follow, args=(id_,), daemon=True).start()
             except (L.No, L.Away) as n:
