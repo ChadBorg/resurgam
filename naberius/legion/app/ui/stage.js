@@ -3,8 +3,8 @@ import {MAT as M} from "./paint.js"
 import * as L from "./light.js"
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
 const LOW = 24
-// So much of what was drawn stays in memory, in bytes. Reading, his habits and seven different rounds are about 31 MB, one round alone is up to 17
-export const KEEP = 32e6
+// So much of what was drawn stays in memory, in bytes. What he needs for his next round and his next habit is up to 26 MB, measured over an hour, and something big of its own beside it 9: together that has to fit
+export const KEEP = 40e6
 // How a part lies in the store: every row only from its first to its last point, and every point as a number in the list of the part's colours. That's four tenths of what it is on the sheet
 export function packs(s) {
   const {w, h} = s, d = new Uint32Array(s.data.buffer, s.data.byteOffset, w * h), rows = new Uint16Array(h * 2), at = new Map([[0, 0]]); let all = 0
