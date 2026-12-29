@@ -365,5 +365,18 @@ public final class Two {
         Check.want("until the owner presses it: one press, the main one", at(RED, 5) && colours().equals("red red red"));
         how("");
         leave();
+        run("xrandr", "--newmode", "1280x720", "74.5", "1280", "1344", "1472", "1664", "720", "723", "728", "748");
+        run("xrandr", "--addmode", "DUMMY2", "1280x720");
+        run("xrandr", "--fb", "4480x2160", "--output", "DUMMY2", "--mode", "1280x720", "--pos", "0x1440");
+        Thread.sleep(1200);
+        look();
+        Check.want("three of them: it begins with the main one", at(RED, 5));
+        int[][] round = {{639, 1799}, BLUE, RED};
+        for (int i = 0; i < 6; i++) {
+            Thread.sleep(300);
+            press();
+            Check.want("round and round: number " + (i % 3 + 1), at(round[i % 3], 5));
+        }
+        leave();
     }
 }

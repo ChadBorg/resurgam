@@ -840,7 +840,8 @@ final class Sight {
             int first = key(want);
             if (first >= 0 && first < n) out[at++] = first;
             for (int k = 0; k < n; k++) if (k != first && k != here) out[at++] = k;        // the main one is the first one in Apollo's list, as a rule
-            return java.util.Arrays.copyOf(out, at);
+            if (here >= 0 && here < n && here != first) out[at] = here;                    // one was unplugged, and its key may belong to another one now
+            return out;
         }
 
         /** Goes to another monitor, or to that one. m: what the PC said just now, with the pointer in the middle of the picture. False: it's the same as before. */
