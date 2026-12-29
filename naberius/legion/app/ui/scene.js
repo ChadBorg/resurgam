@@ -37,6 +37,8 @@ export function draw(stage, s) {
   // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
   const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let heap = null, is = ""; if (!hole?.open) stage.raw = null; const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
   stage.start()
+  // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
+  if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: 0}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return
@@ -84,13 +86,13 @@ export function draw(stage, s) {
   if (!s.away) { outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0}; him("mid" + pose(o), () => middle(o), X + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0)
-  if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) }          // his hand, just as the book leaves it
+  if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL; if (a.what === "under") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: 0}; him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) } }          // his hand, just as the book leaves it: behind it now
   if (b.none || s.away) {} else if (b.one) { const rests = s.armL.what === "rests" || s.armL.what === "slide" || b.lies && s.armL.what === "swing"; if (!rests) arms(s.armL, -1); const k = q(b.k || 0, 6), h = q(b.hot || 0, 1), w = q(b.wide ?? 1, 16); if (b.tip != null) him(`tipped${b.tip}`, () => tipped(b.tip), X + b.x, by); else if (b.edge) him(`edge${k},${h},${b.lean ?? 5},${b.flick || 0},${!!b.lies}`, () => edge({k, hot: h, lean: b.lean ?? 5, flick: b.flick || 0, lies: !!b.lies}), X + b.x, by); else him(`vee${b.n % 4},${w},${q(b.turning || 0, 10)},${b.lean || 0}`, () => vee({n: b.n % 4, wide: w, turning: q(b.turning || 0, 10), lean: b.lean || 0}), X + b.x, by); const a = s.armL, o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: a.loose || 0}; if (a.what === "under" || a.what === "grasp") him("front" + pose(o), () => arm(o).front, X, U, {flip: true}); if (b.edge && h) lamps.push(b.lies ? {x: X + b.x - 24 + 5 * k, y: by + 2, z: 16, r: 15, k: 1.1 * h * Math.min(1, k), own: 1} : {x: X + b.x, y: by - 28, z: 22, r: 16, k: .8 * h * (k / 5), own: 1}); if (rests) arms(s.armL, -1) } else if (b.shut) put("shut", shut, X + (b.x || 0), by); else if (b.k > 0) { const k = q(b.k, 8); put(`closing${b.n % 4},${k}`, () => closing({n: b.n % 4, k}), X + (b.x || 0), by) } else { const k = q(b.turning || 0, 10); put(`open${b.n % 4},${k}`, () => open({n: b.n % 4, turning: k}), X + (b.x || 0), by) }
   const L = s.away || b.one || arms(s.armL, -1), sheetR = s.armR && s.armR.what === "grip" || s.armR && s.armR.what === "take"
   if (!s.away) arms(s.armR, 1)
   if (heap && s.letter?.within) paper(null, s, s.letter, him)
   if (heap && sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; him("front" + pose(o), () => arm(o).front, X, U) }
-  if (heap) { const list = heap; heap = null; put(`in${pose(hole)};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, hole) }, X, Y); seam() }
+  if (heap) { const list = heap; heap = null; const dim = s.rent.dim ?? 1; put(`in${pose(hole)},${dim};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, {...hole, dim}) }, X, Y); seam() }
   if (s.seat?.front) seat(s.seat)
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
@@ -102,6 +104,11 @@ export function draw(stage, s) {
   stage.finish({time: t, floorY: FLOOR, pale: s.pale ?? 1, lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
+}
+// The marks of his claws in the slab, each toe a scratch with a lighter lower edge. They lie where his feet do, so with him there one doesn't see them
+function feet() {
+  const s = new Sheet(100, 26, 50, 10); for (const [x, y, toes] of [[-18, 0, [[-12, 1], [-6, 5.4], [3, 6.4], [9, 2.6]]], [27.6, 3, [[-11, 3], [-3, 6.4], [6, 6], [12, 1.4]]]]) for (const [a, b] of toes) for (const [d, m, l] of [[1, M.rock, 3], [0, M.dark, -1]]) s.line([[x + a * .42, y + b * .3 + d], [x + a * .8, y + b * .8 + d], [x + a, y + b + d]], [1, 1.5, 1], m, {flat: true, lift: l})
+  return s
 }
 // The letter; burnt: 0 to 1, how much of it the fire has taken. The edge of the fire stands where the copy stands.
 function paper(stage, s, l, him) {          // him: it's in his hand, on the other side of the tear

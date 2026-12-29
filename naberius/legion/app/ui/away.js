@@ -20,11 +20,11 @@ export function lap(s) {
   Object.assign(s.mid, {read: 0, down: .2, lid: .4, look: 0}); Object.assign(s.left, {lid: 0, ear: 0, look: 0, x: 5, y: -4, tip: -8, jaw: 0}); Object.assign(s.right, {lid: 0, ear: 0, look: 0, x: 3, y: -1, tip: 8, jaw: 0})
 }
 // Nobody in the chair, from the beginning on: somebody opens the page while he's elsewhere
-export function empty(me, at) { const {s} = me; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; Object.assign(s.book, {none: true, glow: 0}); s.seat = {} }
+export function empty(me, at) { const {s} = me; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; s.lone = 1; Object.assign(s.book, {none: true, glow: 0}); s.seat = {} }
 // It has slipped out of his hand: a moment in the air, down onto its end, over by its own weight, and it lies. flat: it lay in his lap
 function* drops(me, flat) {
   const {s} = me, S = s.seat; if (flat) { yield 1; for (const y of [-33, SEAT + 1]) { S.y = y; yield 1 } }
-  else { yield 2; for (const [y, up] of [[-39, 2], [-36, 3], [SEAT, 4]]) { Object.assign(S, {y, up}); yield 1 } me.onSound?.("claws"); yield 1; for (const [tip, x, n] of [[8, -9, 2], [18, -8, 2], [36, -6, 2], [60, -4, 1], [80, -2, 1]]) { Object.assign(S, {up: 0, tip, x, y: SEAT - low(tip)}); yield n } Object.assign(S, {tip: null, x: -1, y: SEAT + 1}) }
+  else { yield 1; for (const [y, up] of [[-39, 2], [-36, 3], [SEAT, 4]]) { Object.assign(S, {y, up}); yield 1 } me.onSound?.("claws"); yield 1; for (const [tip, x, n] of [[8, -9, 2], [18, -8, 2], [36, -6, 2], [60, -4, 1], [80, -2, 1]]) { Object.assign(S, {up: 0, tip, x, y: SEAT - low(tip)}); yield n } Object.assign(S, {tip: null, x: -1, y: SEAT + 1}) }
   me.onSound?.("laid"); me.onFeel?.("tap"); const r = me.rand; for (let i = 0; i < 18; i++) { const d = r() < .5 ? -1 : 1; me.puff(-1 + d * 27, SEAT - 1, {vx: d * (.5 + 1.3 * r()), vy: -.3 - .5 * r(), life: 9 + Math.floor(10 * r()), m: M.bone, lift: -2 + 1.6 * r(), fade: .2}) } yield 1; S.y = SEAT - 1; yield 2; S.y = SEAT
 }
 // at: where to. letter: he had one in his hand
@@ -35,11 +35,13 @@ export function* goes(me, at, letter) {
   const flat = b.edge; if (!flat) { me.run(E.claps(me)); yield 11 }          // the wind out of the book hasn't settled yet when the air gives way
   l.tip = -8; r.tip = 8; me.onSound?.("tear"); me.onFeel?.("tear"); sways(me)
   for (const [down, open] of [[.36, .04], [.7, .08], [1, .12]]) { rent(me, {down, open}); yield 1 } draught(me, 1); s.hem = 1; Object.assign(l, {ear: .7, lid: 1}); Object.assign(r, {ear: .7, lid: 1})
-  for (const [open, hang, n] of [[.3, 1, 1], [.72, 2, 1], [1.05, 2, 2], [.98, -1, 2], [1, 0, 1]]) { rent(me, {open, hang}); yield n } l.lid = r.lid = 0; m.down = .3; yield 3; m.down = 0; yield 4; me.held = false          // a nod: he'll be back
-  // and it closes over him. What he held stays here
-  s.seat = flat ? {front: 1, x: b.x, y: LAP} : {front: 1, x: b.x, y: b.y, up: 2}; b.none = true; if (letter) set(s.armR, [55, -54], [62, -87], "take", {half: .5}); if (!flat) Object.assign(s.armL, {what: "under", half: .5}); draught(me, 2); me.onSound?.("cloth"); let dropped = null
-  for (const [open, hang] of [[.96, 1], [.86, 1], [.7, 2], [.5, 2], [.32, 2], [.2, 1], [.12, 1]]) { rent(me, {open, hang, holds: 1}); if (open < .4 && !dropped) dropped = me.run(drops(me, flat)); yield 1 } yield 1          // the last one sees of him is his eyes
-  s.away = true; for (const down of [1, .75, .4]) { rent(me, {open: .06, holds: 0, down}); yield 1 } s.rent = null; scraps(me); draught(me, 0); Object.assign(s, {sag: 0, hem: 0, chest: 0, lowL: 0, lowR: 0}); yield* me.until(dropped); s.seat.front = 0; yield 6
+  for (const [open, hang, n] of [[.3, 1, 1], [.72, 2, 1], [1.05, 2, 2], [.98, -1, 2], [1, 0, 1]]) { rent(me, {open, hang}); yield n } l.lid = r.lid = 0; m.down = .3; yield 3; m.down = 0; yield 2; if (!flat) s.armL.loose = 1; yield 1; if (!flat) s.armL.loose = 3; yield 1; me.held = false          // a nod: he'll be back
+  // his claws come off the edge, the hand sinks away from behind the book, and it stays where it is
+  if (letter) set(s.armR, [55, -54], [62, -87], "take", {half: .5}); if (!flat) for (const [w, half] of [[[23, -36], .5], [[27, -30], .3]]) { Object.assign(s.armL, {what: "under", loose: 0, half, wrist: w}); yield 1 }
+  // it closes over him, like cloth: slowly at first, faster, and then the last threads hold. One eye looks out, shuts, looks again; then it snaps, and the book falls
+  s.seat = flat ? {front: 1, x: b.x, y: LAP} : {front: 1, x: b.x, y: b.y, up: 2}; b.none = true; if (!flat) Object.assign(s.armL, {half: .1, wrist: [30, -26]}); draught(me, 2); me.onSound?.("cloth")
+  for (const [open, hang, dim, lid] of [[.98, 1, 0], [.92, 1, .5], [.76, 2, 1], [.48, 2, 1], [.25, 3, 1], [.19, 1, 1], [.2, 0, 1], [.2, 0, 1, 1], [.2, -1, 1, 1], [.2, 0, 1], [.2, 0, 1], [.21, 1, 1], [.08, 3, 1]]) { rent(me, {open, hang, dim, holds: 1}); m.lid = lid || .4; yield 1 }
+  const dropped = me.run(drops(me, flat)); me.run((function* () { for (let i = 1; i <= 24; i++) { s.lone = i / 24; yield 1 } })()); s.away = true; for (const down of [1, .75, .4]) { rent(me, {open: .06, holds: 0, down}); yield 1 } s.rent = null; scraps(me); draught(me, 0); Object.assign(s, {sag: 0, hem: 0, chest: 0, lowL: 0, lowR: 0}); yield* me.until(dropped); s.seat.front = 0; yield 6
 }
 // The letter that hung in his hand: it hangs there a moment longer, sinks, and one of them has it before it's down. b is already on its way
 export function* catches(me, b, letter) {
@@ -51,7 +53,7 @@ export function* catches(me, b, letter) {
 // ---- and back. letter: {count, from, already}: one that isn't through yet; he takes it into his hand
 export function* comes(me, letter) {
   const {s} = me, {left: l, right: r, mid: m} = s; me.onSound?.("tear"); me.onFeel?.("tear"); rent(me, {down: 1, open: .06, hang: 0}); sways(me); draught(me, -1); yield 1; const was = s.seat; lap(s); if (letter) { E.midway(me, letter.count, letter.from, letter.already); s.letter.within = true } Object.assign(l, {ear: .7}); Object.assign(r, {ear: .7}); m.down = 0
-  for (const [open, hang] of [[.14, 1], [.34, 2], [.62, 2], [.88, 2], [1.05, 1]]) { rent(me, {open, hang, holds: 1}); yield 1 } if (s.seat === was) s.seat = null; rent(me, {holds: 0}); if (letter) s.letter.within = false; yield 3
+  for (const [open, hang] of [[.14, 1], [.34, 2], [.62, 2], [.88, 2], [1.05, 1]]) { rent(me, {open, hang, holds: 1, dim: 1}); s.lone = Math.max(0, 1 - open); yield 1 } s.lone = 0; if (s.seat === was) s.seat = null; rent(me, {holds: 0}); if (letter) s.letter.within = false; yield 3
   for (const [open, hang, down] of [[.9, -1, 1], [.66, -1, 1], [.4, -2, 1], [.2, -1, 1], [.08, 0, 1], [.05, 0, .66], [.05, 0, .3]]) { rent(me, {open, hang, down}); yield 1 } s.rent = null; scraps(me); draught(me, 0); me.onSound?.("cloth"); s.sag = 4; yield 1; s.sag = 1; yield 2; s.sag = 2; for (const h of [r, l]) { h.ear = -.4; yield 3; h.ear = 0 } m.lid = 1; yield 2; m.lid = .4; yield P(6)
 }
 // The copy broke off: what lies there falls to pieces
