@@ -1,5 +1,5 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
-import contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
+import bisect, contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
 os.environ["PATH"] = f"{here}/apart:{os.environ['PATH']}"          # never the real services of whoever runs this
 sys.dont_write_bytecode = True
@@ -1249,6 +1249,20 @@ def habits():
             if at: seen = [m for m, t in live(at + 40, poke=at + 2 + seed, seed=seed) if t > at + 2]; want(f"touched while he's at it: {n}", any(m.startswith("lost") for m in seen) and not any(m.startswith(("shut", "lays", "call")) for m in seen) or "eats" == n and seen[:1] == ["read"], True); break
 
 
+def staff():
+    """The staff never is in a place without having got there before our eyes: where one piece goes over into the next, it stands as it stood."""
+    cave = T.Cave(); cave.more(); X, Y = range(26, 66), range(46, 200)
+    def looks(n, k): ink = cave.inks[cave.films[n].family * 3]; f = cave.frame(n, k); return [ink[f[y * cave.w + x]] for y in Y for x in X]
+    def jump(a, ka, b, kb): return sum(max(abs((p >> s & 255) - (q >> s & 255)) for s in (0, 8, 16)) > 40 for p, q in zip(looks(a, ka), looks(b, kb)))
+    out = {}
+    for n, f in cave.films.items():
+        after = f.then or {"shut": "lays", "lays": "call", "call": "away"}.get(n.rstrip("0123456789"))
+        if f.round < 0 and after: g = cave.films[after]; out[n + " > " + after] = jump(n, len(f.ticks) - 1, after, max(0, bisect.bisect_right(g.ticks, f.skip) - 1))
+        for k, way, then in f.ways:
+            if not way: out[f"{n} {k} > {then}"] = jump(n, k, then, 0)          # where there's a way in between, it begins with this very moment
+    want("the staff never hops", {n: v for n, v in out.items() if v > 1200}, {}); return out          # the light of the candles alone is 950 at most, a staff that is simply there 1550 and more
+
+
 def screens_():
     """S on the first page: another device's screen, by a legion.py of its own that lives on when the window here is closed."""
     at = os.path.join(top, "legion.py"); done = os.path.join(top, "seen.txt")
@@ -1355,7 +1369,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, habits, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, habits, staff, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:
