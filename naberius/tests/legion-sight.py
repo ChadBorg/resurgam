@@ -396,7 +396,7 @@ def claude_sees_nothing():
     p.kill(); p.wait(); look(); want("afterwards as ever", os.path.exists(f"{at}/taken"), True)
     told = "".join((get(os.path.join(here, "../tools", n)) or b"").decode() for n in ("naberius.md", "naberius-game.md", "naberius-legion.md")) + (get(os.path.join(here, "../legion/box.md")) or b"").decode()
     want("no helper's text speaks of it", re.findall(r"(?i)legion sight|legion-eye|legion-glass|/sight\b", told), [])
-    want("an errand can't call it", [w_ for w_ in ("legion sight go", "python legion_sight.py", "legion.cmd sight thor", "/usr/libexec/naberius/legion-eye", "legion-glass") if not any(re.search(look, w_.replace("/", "\\")) for look, _ in guard_list())], [])
+    want("an errand can't call it", [w_ for w_ in ("legion sight go", "legion sight picture go", "legion sight claude on", "legion.cmd sight claude on", r"set-content $env:localappdata\naberius\legion\claude.json x", "python legion_sight.py", "legion.cmd sight thor", "/usr/libexec/naberius/legion-eye", "legion-glass") if not any(re.search(look, w_.replace("/", "\\")) for look, _ in guard_list())], [])
     w.close()
 
 

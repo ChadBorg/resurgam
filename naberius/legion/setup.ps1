@@ -336,7 +336,10 @@ function Enter-Claude($at) {
     if (-not $claude) { Oops "Claude Code couldn't be installed. Try 'Sign in to Claude' in the menu again later, or get it from claude.com/claude-code."; return $false }
     if (Test-Claude $at) { Done 'Claude Code is here and signed in.'; return $true }
     Say 'Your browser opens now. Sign in to Claude there, then come back to this window.'
-    Invoke-Here $claude 'auth login'
+    # Meanwhile no Claude gets a picture of this screen: there may be a code on it
+    $hush = Join-Path $at.state 'hush'
+    if (Test-Path -LiteralPath $at.state) { Set-Content -LiteralPath $hush '' }
+    try { Invoke-Here $claude 'auth login' } finally { Remove-Item -LiteralPath $hush -Force -ErrorAction SilentlyContinue }
     if (Test-Claude $at) { Done "You're signed in to Claude."; return $true }
     Oops "Claude isn't signed in yet. Until then he can't do any work. It's 'Sign in to Claude' in the menu."
     $false
@@ -508,6 +511,19 @@ function Remove-Link($at) {
     if ($which) { Say (Get-Legion $at 'unpair', $which) 'White' }
 }
 
+function Test-Seeing($at) { (Get-Legion $at 'sight', 'claude', '?') -like 'Claude may see*' }
+
+function Switch-Seeing($at) {
+    # Only here, by the person at the keys. Off goes everywhere
+    Step "Claude and your screens"
+    if (Test-Seeing $at) { Say (Get-Legion $at 'sight', 'claude', 'off') 'White'; return }
+    Say 'When something looks wrong, a Claude you talk to can take single pictures of the screens of your PC, Go and Thor.'
+    Say 'The screen says "Claude is looking" each time, and "legion log" shows it afterwards. It can''t press or type anything, and it hears nothing.'
+    Say 'What it sees goes into that chat, so to Anthropic, like a picture you attach. So nothing private on the screens meanwhile.'
+    Say 'It ends by itself after a week, or here, or with "legion sight claude off" on any device.'
+    if (Ask 'Allow it?') { Say (Get-Legion $at 'sight', 'claude', 'on') 'White' }
+}
+
 function Remove-Legion($at) {
     Step 'Remove Legion from this PC'
     if (-not (Ask 'Really? Your devices can no longer give this PC work then.')) { return $false }
@@ -543,6 +559,7 @@ function Show-Menu($at) {
         Say '6  Unlink a device' 'White'
         Say '7  Remove Legion from this PC' 'White'
         Say '8  Look into your devices (or type legion in any terminal)' 'White'
+        if ($on) { Say "9  Claude and your screens (now: $(if (Test-Seeing $at) { 'it may see them' } else { 'it sees nothing' }))" 'White' }
         Write-Host ''
         $pick = "$(Read-Host '  A number, or Enter to close')".Trim()
         if (-not $pick) { return }
@@ -559,6 +576,7 @@ function Show-Menu($at) {
                 '6' { Remove-Link $at }
                 '7' { if (Remove-Legion $at) { Wait-Enter 'Press Enter to close'; return } }
                 '8' { Open-Look $at }
+                '9' { if ($on) { Switch-Seeing $at } }
             }
         } catch { Show-Problem $_ }
     }

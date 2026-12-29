@@ -85,8 +85,24 @@ Good to know:
 - **Go and PC can be seen from the first day,** without a question on them, by your linked devices only. A small open eye on the screen that is being seen says who looks, all the time. A press on it (on the Go's desktop) or `legion sight stop` ends it. `legion sight off` closes a device until `legion sight on`, and `legion look off` closes the screen together with the files.
 - **The Thor asks each time.** That's Android's rule. It can be seen, touched and typed on. Its games can't be played from afar with a controller, and its small lower screen can't be seen.
 - **The PC's screen comes from Apollo,** through Moonlight on the Go and inside the app on the Thor. Apollo keeps its own list of devices. When you unlink a device that you no longer have, Legion opens that list, and you take it out there too. Until then it could still get in.
-- No Claude sees or steers a screen this way. While another device's screen is on your Go, Naberius gets no picture of it.
+- No Claude steers a screen this way, and none sees one, unless you allow the pictures below. While another device's screen is on your Go, Naberius gets no picture of it.
 - Go and Thor find each other through the PC, so it has to be on. Pictures and sound then go straight from one to the other.
+
+#### Letting Claude see, to find a fault
+
+This is off until you turn it on. Then a Claude you talk to, on any of the three, can take a picture of a screen with `legion sight picture go` (or `thor`, or `box`), or a short row of them for something that moves: `--every 2 --for 20`, at most 30.
+
+- **On:** only on your PC, by you: number 9 of "Legion" in the Start menu, or `legion sight claude on` in a terminal. It counts for all three devices and ends by itself after a week.
+- **Off:** `legion sight claude off`, on any device, by anybody, at once. `legion sight off` on one device closes only that one, whatever the PC says.
+- **What it sees goes into that chat, so to Anthropic,** like a picture you attach yourself. So have nothing private on the screens while it's on.
+- **It only sees.** No pressing, no typing, no sound, no microphone, and your files stay closed to it as before.
+- The screen says "Claude is looking" for at least three seconds, or as long as the row runs. No sign, no picture. Each look stands in `legion log`. The Thor asks you each time as well, and its Legion app has to be open.
+- A locked Go shows its lock screen and nothing behind it, a locked PC gives no picture. There are none either while a code for linking, a link for the phone or a sign-in to Claude is open.
+- The pictures stay on the device where that Claude is, in Legion's own folder. They're gone after a day, or when Legion starts again there.
+- On the PC it's the main screen only. A game in exclusive full screen may come out black.
+- Naberius isn't meant by this. He keeps his own eyes and rules.
+
+An honest word: a Claude that may run any command on a device works with your own rights there, like every program you start. The switch and the sign are what our programs keep to, not a wall against a Claude that is out to get around them. The one thing it can't do from the Go or the Thor is turn the switch on: the PC takes that only from itself.
 
 ## Working on him
 
