@@ -50,7 +50,10 @@ def line_():
 BLACK, DEEP, NIGHT, LINE = 0x0B080C, 0x151016, 0x21171E, 0x3A2C33       # the ground, two steps up, and lines on it
 WINE, BLOOD, RED = 0x5C0F1E, 0xB81A33, 0xFF3B52                         # RED only for small things
 BONE, SKIN, DUST = 0xEFE6D4, 0xCFC3B4, 0xA99C93                         # what is read, from loud to quiet
-COLD = 0x8FE3E0                                                         # only for what is alive right now: a device that answers, a file that travels
+COLD = 0x8FE3E0                                                         # only for what is alive right now: a device that answers, his echo, something that just arrived
+# The fire tells where a file comes from, as in the app (ui/light.js). Beside it the words always say it, too
+FIRE = {"box": (0x4A0614, 0xB80F2A, 0xFF2F3E, 0xFF8A68, 0xFFF1DE), "go": (0x0B1550, 0x1C3FD0, 0x3A8DFF, 0x96D8FF, 0xF0FBFF), "thor": (0x06321F, 0x0C8450, 0x2FD884, 0xA8FFC6, 0xF6FFF0)}
+PAPER, FOLD = 0xD9C39A, 0xA98B5C
 
 # Only signs that the fonts of the old console have, too
 MARK, UP, DOWN, FOLDER, DOT, ON, OFF, MORE = "√", "▲", "▼", "■", "·", "●", "○", "…"
@@ -1186,8 +1189,9 @@ BODY, WING, ARM, EDGE, EAR, EYE, THROAT, TOOTH = 0x2A2430, 0x3A3143, 0x584C64, 0
 TINY = ("a...b.....b...a|aa..bi...ib..aa|asa.bbbbbbb.asa|ssaabebbbebaass|.sssbbbbbbbsss.|..ssbbmmmbbss..|...s.bbbbb.s...|.....b...b.....",
         "....b.....b....|....bi...ib....|aa..bbbbbbb..aa|ssaabebbbebaass|sssabbbbbbbasss|.s.sbbmmmbbs.s.|.....bbbbb.....|.....b...b.....",
         "....b.....b....|....bi...ib....|....bbbbbbb....|..aabebbbebaa..|.assbbbbbbbssa.|asssbbmmmbbsssa|s.s..bbbbb..s.s|s....b...b....s")
-HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asbbbsa|abebeba|.bb.bb.|.bi.ib.|..b.b..".replace("bb.bb", "bbbbb")
-TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD}
+HANGS = ".b...b.|.b...b.|abbbbba|asbbbsa|asbbbsa|asfbfsa|abebeba|.bbbbb.|.bi.ib.|..b.b.."
+LETTER = "ppppppppp|pdpppppdp|ppdlwwdpp|pppwwwppp"            # an old envelope, closed with wax
+TINT = {"a": ARM, "s": WING, "b": BODY, "i": EAR, "e": EYE, "t": THROAT, "f": TOOTH, "#": BONE, "+": BLOOD, "p": PAPER, "d": FOLD}
 
 
 def pixels(rows, **other):
@@ -1231,6 +1235,19 @@ def tiny(beat, mouth=False, tint=None):
     """The same one, 15 wide and 8 high."""
     rows = TINY[(0, 1, 2, 1)[beat % 4]].replace("mmm", "ftf" if mouth else "bbb")
     return pixels(rows, **(tint or {}))
+
+
+def flame(t, fire, w=7, h=8):
+    """A fire, w wide and h high. t: seconds."""
+    out = [[None] * w for _ in range(h)]
+    for x in range(w):
+        off = abs(x - (w - 1) / 2) / (w / 2)
+        tall = h * (1 - off ** 1.7) * (.72 + .2 * math.sin(t * 11 + x * 1.9) + .14 * math.sin(t * 17.3 + x * 4.1))
+        for y in range(h):
+            if (up := h - 1 - y) < tall:
+                k = 1 - up / max(1, tall) - off * .45
+                out[y][x] = fire[4 if k > .78 else 3 if k > .5 else 2 if k > .2 else 1]
+    return out
 
 
 def echo(t, size=3, colour=COLD, ground=BLACK):
@@ -1444,7 +1461,7 @@ class Pane:
         self.at, self.items, self.shown, self.info = "", [], [], {}
         self.cursor = self.top = self.turn = 0
         self.marks, self.find, self.hits, self.trouble, self.loading, self.want = set(), "", None, None, 0., None
-        self.sort, self.down, self.last = "name", False, {}
+        self.sort, self.down, self.last, self.quick = "name", False, {}, {}
         self.halt = threading.Event()
 
     def item(self):
@@ -1476,7 +1493,8 @@ class Pane:
 
 class Sheet:
     """A box over everything else: a question, a choice, a line to type into, a list of what the keys do."""
-    def __init__(self, head, lines=(), options=(), line=None, done=None, change=None, wide_=0, note=""):
+    def __init__(self, head, lines=(), options=(), line=None, done=None, change=None, wide_=0, note="", low=False):
+        self.low = low
         self.head, self.lines, self.options, self.line, self.done, self.change, self.wide, self.note = head, list(lines), list(options), line, done, change, wide_, note
         self.cursor = self.top = 0
         self.caret = len(line or "")
@@ -1504,7 +1522,7 @@ class Work:
         self.spots, self.click, self.drag, self.pointer = [], (0, None), None, (0, 0)
         self.born = time.monotonic()
         self.pick, self.echoes, self.calls = 0 if start == "" else ORDER.index(split(start)[0]) if start else 0, {}, {}
-        self.book, self.peek, self.stopping, self.opening = None, None, False, None
+        self.book, self.peek, self.opening, self.at_job = None, None, None, ""
         self.panes[1].at = here or f"{self.me}:/"
         if start:
             self.view = "files"
@@ -1584,13 +1602,13 @@ class Work:
             self.over_at = time.monotonic()
             name = shown(j)
             if j["state"] == "done":
-                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now." + (f" {safe(j['words'])}" if j.get("words") else ""), COLD)
+                self.say(f"{name} is on the {CALLED.get(split(j['to'])[0], 'device')} now. " + (safe(j["words"]) if j.get("words") else f"The original is still on the {CALLED.get(split(j['from'])[0], 'other device')}."), COLD, 8)
             elif j["state"] == "failed":
-                self.say(f"{name}: {safe(j.get('words') or 'the copy broke off.')}", RED, 12)
+                self.say(f"{name}: {safe(j.get('words') or 'the copy broke off.')} J, then G tries it again.", RED, 12)
             else:
-                self.say(f"Stopped. Nothing of {name} was left behind.")
-            for p in self.panes:
-                if p.at and p.hits is None and p.at.rstrip("/") == str(j.get("to", "")).rstrip("/") and self.view != "home":
+                self.say(f"Stopped. Nothing of {name} was left behind. In the copies (J), G begins it again.")
+            for p in self.panes:                # a folder that is open here got something
+                if j["state"] == "done" and p.at and p.hits is None and self.view != "home" and p.at.rstrip("/") in (above(str(j.get("at") or ""))[0].rstrip("/"), str(j.get("to", "")).rstrip("/")):
                     self.visit(p, p.at)
         for old in sorted((i for i in self.jobs if self.jobs[i]["state"] not in BUSY), key=lambda i: self.jobs[i].get("ended") or 0)[:-40]:
             del self.jobs[old]
@@ -1623,11 +1641,12 @@ class Work:
                     return
                 items = [i for i in got.get("items", []) if i.get("name")]
                 if not first:
-                    pane.info = got
-                    pane.items = [{**d, "kind": "disk"} for d in got.get("disks") or []] + items
-                    pane.at = got.get("at") or at
+                    pane.info, pane.at = got, got.get("at") or at
+                    known = {pane.place(i): i for i in items}       # at the top the usual folders come first, wherever they really are
+                    pane.quick = {q["at"]: {**known.get(q["at"], {}), **q, "kind": "folder"} for q in got.get("quick") or [] if q.get("at")}
+                    pane.items = [*pane.quick.values(), *({**d, "kind": "disk"} for d in got.get("disks") or []), *(i for i in items if pane.place(i) not in pane.quick)]
                 else:
-                    pane.items += items
+                    pane.items += [i for i in items if pane.place(i) not in pane.quick]
                 old = pane.item()
                 pane.sift()
                 if pane.want:
@@ -1737,7 +1756,7 @@ class Work:
 
     # ---- copying
     def goals(self, away_from=""):
-        return [h for h in ORDER if h in self.devices and h != away_from]
+        return [h for h in ORDER if h in self.devices and h != away_from and self.devices[h].get("state") not in ("closed", "old")]
 
     def copy(self, pane, items, to=None):
         """To the other side, or to where the owner says."""
@@ -1768,7 +1787,7 @@ class Work:
 
     def copy_to(self, pane, items):
         other = self.panes[1 - self.panes.index(pane)]
-        options = [(f"{CALLED[h]}: its folder for Legion", lambda h=h: self.copy(pane, items, f"{h}:")) for h in self.goals()]
+        options = [(f"{CALLED[h]}: its folder for Legion", lambda h=h: self.copy(pane, items, f"{h}:")) for h in self.goals(split(pane.place(items[0]))[0])]
         if other.at and not other.trouble and other.at != pane.at and other.hits is None:
             options.insert(0, (f"The other side: {trail(other.at, 40)}", lambda: self.copy(pane, items, other.at)))
         name = shown(items[0]) if len(items) == 1 else count(len(items), "thing")
@@ -1794,6 +1813,18 @@ class Work:
                 return self.oops(bad)
             self.moved([got] if isinstance(got, dict) and got.get("id") else [], None)
         self.go(lambda: self.look.stop(job["id"]), then)
+
+    def again(self, job):
+        """A copy that broke off goes on."""
+        if job["state"] not in ("failed", "stopped"):
+            return self.say("That one is still under way." if job["state"] in BUSY else "That one has arrived.", SKIN, 3)
+
+        def then(got, bad):
+            if bad:
+                return self.oops(bad)
+            self.jobs[got["id"]] = {**got, "told": time.monotonic()}
+            self.say(f"{shown(got)} goes on.", SKIN)
+        self.go(lambda: self.look.again(job["id"]), then)
 
     # ---- opening on this device
     def open_here(self, at, name, size=0):
@@ -2120,11 +2151,12 @@ class App(Work):
             self.middle(h // 2, "A little bigger, please.", DUST)
             return
         self.top_line()
-        strip = 5 if h >= 34 or self.busy() or time.monotonic() - self.over_at < 6 and h >= 20 else 0
+        moving = self.busy() or time.monotonic() - self.over_at < 6
+        strip = 6 if moving and h >= 24 else 5 if moving and h >= 16 or h >= 34 and self.view == "files" else 0
         self.body = 1, h - 3 - strip            # the first row and how many
         {"home": self.home, "files": self.files, "look": self.peeking, "book": self.booking, "jobs": self.copying}[self.view]()
         if strip:
-            self.flight(h - 2 - strip)
+            self.flight(h - 2 - strip, strip)
         self.message(h - 2)
         self.keys_line(h - 1)
         if self.sheet:
@@ -2166,8 +2198,8 @@ class App(Work):
         if self.note and time.monotonic() < self.note_until:
             return s.put(1, y, cut(self.note, s.w - 2), self.note_ink)
         if self.view == "files" and (i := self.panes[self.active].item()):
-            marked = [i for i in self.panes[self.active].items if self.panes[self.active].place(i) in self.panes[self.active].marks]
-            if marked:
+            p = self.panes[self.active]
+            if marked := [i for i in p.items if p.place(i) in p.marks] if p.marks else []:
                 return s.put(1, y, cut(f"{len(marked)} marked" + (f", {big(sum(i.get('size') or 0 for i in marked))}" if any(i.get("size") for i in marked) else "") + ". C copies them.", s.w - 2), SKIN)
             said = " · ".join(filter(None, ["" if is_folder(i) else big(i.get("size")), self.full_time(i.get("time")), "lies in OneDrive, not on the PC" if i.get("cloud") else ""]))
             if self.panes[self.active].hits is not None:
@@ -2183,9 +2215,9 @@ class App(Work):
         "home": (("←→", "choose", "right"), ("Enter", "open", "enter"), ("Space", "call it", "space"), ("4", "passed through", "4"), ("?", "all keys", "?"), ("Q", "quit", "q")),
         "files": (("Enter", "open", "enter"), ("C", "copy", "c"), ("Back", "up", "back"), ("Tab", "side", "tab"), ("/", "search", "/"), ("Space", "mark", "space"), ("S", "sort", "s"), ("O", "open here", "o"), ("T", "copy to ...", "t"),
                   ("N", "new folder", "n"), ("?", "keys", "?"), ("Q", "quit", "q")),
-        "look": (("←→", "next one", "right"), ("↑↓", "scroll", "down"), ("O", "open here", "o"), ("C", "copy", "c"), ("Esc", "back", "esc"), ("Q", "quit", "q")),
+        "look": (("←→", "next one", "right"), ("↑↓", "scroll", "pgdn"), ("O", "open here", "o"), ("C", "copy", "c"), ("Esc", "back", "esc"), ("Q", "quit", "q")),
         "book": (("Enter", "where is it", "enter"), ("/", "search", "/"), ("D", "device", "d"), ("I", "in or out", "i"), ("K", "kind", "k"), ("X", "clear", "x"), ("Esc", "back", "esc"), ("Q", "quit", "q")),
-        "jobs": (("↑↓", "choose", "down"), ("X", "stop it", "x"), ("Esc", "back", "esc"), ("Q", "quit", "q"))}
+        "jobs": (("↑↓", "choose", "down"), ("X", "stop it", "x"), ("G", "go on", "g"), ("Esc", "back", "esc"), ("Q", "quit", "q"))}
 
     def keys_line(self, y):
         s = self.screen
@@ -2194,8 +2226,10 @@ class App(Work):
         keys = self.KEYS[self.view]
         if sheet:
             keys = (("Enter", "go on", "enter"), ("Esc", "leave it", "esc")) if sheet.line is not None else (("↑↓", "choose", "down"), ("Enter", "take it", "enter"), ("Esc", "leave it", "esc")) if sheet.options else (("Esc", "back", "esc"),)
-        elif self.view == "files" and len(self.busy()):
+        elif self.view == "files" and self.jobs and (self.busy() or time.monotonic() - self.over_at < 60):
             keys = keys[:2] + (("J", "copies", "j"),) + keys[2:]
+        elif self.view == "look" and self.peek["kind"] != "text":
+            keys = keys[:1] + keys[2:]
         need = [long(k) + long(t) + 4 for k, t, _ in keys]
         keep = list(range(len(keys)))
         while keep and sum(need[n] for n in keep) > s.w:        # the last two always stay: help and the way out
@@ -2295,7 +2329,7 @@ class App(Work):
 
     def ago(self, t):
         gone = max(0, time.time() - t)
-        return "a moment ago" if gone < 90 else f"{round(gone / 60)} min ago" if gone < 5400 else f"{round(gone / 3600)} hours ago" if gone < 86400 else f"{day(t)}"
+        return "a moment ago" if gone < 90 else f"{round(gone / 60)} min ago" if gone < 3570 else f"{count(round(gone / 3600), 'hour')} ago" if gone < 86400 else day(t).replace("Yesterday", "yesterday")
 
     def choose(self, n):
         self.pick = n % 4
@@ -2318,7 +2352,7 @@ class App(Work):
         s, mine = self.screen, pane is self.panes[self.active]
         back = WINE if mine else NIGHT
         s.fill(x, y, w, 1, back)
-        many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{pane.info.get('total', len(pane.items)) or ''}" if not pane.trouble else ""
+        many = f"{len(pane.shown)} of {len(pane.items)}" if pane.find and pane.hits is None else count(len(pane.hits), "hit") if pane.hits is not None else f"{max(pane.info.get('total', 0), len(pane.items)) or ''}" if not pane.trouble else ""
         where = f"\"{safe(pane.find)}\" in {trail(pane.at, max(10, w - 24 - long(pane.find)))}" if pane.hits is not None else trail(pane.at, w - long(many) - 4)
         s.put(x + 1, y, where, BONE if mine else SKIN, None, (BOLD | PICK) if mine else 0, x + w - long(many) - 2)
         s.put(x + w - long(many) - 1, y, many, SKIN if mine else DUST)
@@ -2609,28 +2643,45 @@ class App(Work):
 
     # ---- the copies
     def listed(self):
-        return sorted(self.jobs.values(), key=lambda j: (j["state"] not in BUSY, -(j.get("made") or 0)))
+        """What goes on first, then what waits, then what is over."""
+        return sorted(self.jobs.values(), key=lambda j: (j["state"] not in BUSY, j["state"] == "waiting", -(j.get("made") or 0)))
+
+    def route(self, j, most=60):
+        """From where to where, in words."""
+        goal = trail(j["to"], max(12, most - 14)) if j["to"][-1:] != ":" else CALLED.get(split(j["to"])[0], "?")
+        return f"{CALLED.get(split(j['from'])[0], '?')} ► {goal}"
+
+    def fire(self, j):
+        """The colour of the device it comes from."""
+        return FIRE.get(split(j["from"])[0], FIRE["thor"])
 
     def copying(self):
         s, (y, room), w = self.screen, self.body, self.screen.w
         s.fill(0, y, w, 1, WINE)
         s.put(1, y, "Copies", BONE, None, BOLD | PICK)
         all_ = self.listed()
-        self.at_job = max(0, min(getattr(self, "at_job", 0), len(all_) - 1))
         if not all_:
             return self.middle(y + room // 2, "Nothing is being copied.", DUST)
-        fit = (room - 1) // 2
-        first = max(0, self.at_job - fit + 1)
+        now = self.job_now(all_)
+        fit = max(1, (room - 1) // 2)
+        first = max(0, now - fit + 1)
         for n, j in enumerate(all_[first:first + fit], first):
-            at, on = y + 1 + 2 * (n - first), n == self.at_job
+            at, on = y + 1 + 2 * (n - first), n == now
             if on:
                 s.fill(0, at, w, 2, NIGHT)
-            s.put(0, at, "▌" if on else " ", RED, None, PICK if on else 0)
-            route = f"{CALLED.get(split(j['from'])[0], '?')} ► {trail(j['to'], 30) if j['to'][-1:] != ':' else CALLED.get(split(j['to'])[0], '?')}"
-            s.put(2, at, squeeze(shown(j), w - long(route) - 6), BONE, None, BOLD)
+            for k in (0, 1):
+                s.put(0, at + k, "▌" if on else " ", RED, None, PICK if on else 0)
+            route = self.route(j, max(24, w // 2))
+            s.put(2, at, squeeze(shown(j), max(8, w - long(route) - 5)), BONE, None, BOLD)
             s.put(w - long(route) - 1, at, route, DUST)
             self.progress(j, 2, at + 1, w - 3)
-            self.spot(0, at, w, 2, lambda _, *__, n=n: setattr(self, "at_job", n))
+            self.spot(0, at, w, 2, lambda _, *__, j=j: setattr(self, "at_job", j["id"]))
+
+    def job_now(self, all_):
+        """Where the chosen one stands: the list may have been sorted anew."""
+        n = next((n for n, j in enumerate(all_) if j["id"] == self.at_job), 0)
+        self.at_job = all_[n]["id"]
+        return n
 
     def share(self, j):
         """How far it is, also between two reports."""
@@ -2642,65 +2693,71 @@ class App(Work):
     def progress(self, j, x, y, w):
         """A bar and what is to say about it."""
         s, state = self.screen, j["state"]
-        words = {"waiting": safe(j.get("words")) or "Waiting for its turn.", "done": "Done.", "failed": safe(j.get("words")) or "It broke off.", "stopped": "Stopped."}.get(state)
+        words = {"waiting": safe(j.get("words")) or "Waiting for its turn.", "done": "Done. " + safe(j.get("words")), "failed": safe(j.get("words")) or "It broke off.", "stopped": "Stopped."}.get(state)
         if state == "going":
             rest = ((j.get("size") or 0) - (j.get("done") or 0)) / j["speed"] if j.get("speed") else 0
-            words = " · ".join(filter(None, [f"{int(100 * self.share(j))} %", f"{big(j.get('done') or 0)} of {big(j.get('size'))}" if w > 60 else "", f"{big(j['speed'])}/s" if j.get("speed") else "", left(rest) if rest else "",
+            words = " · ".join(filter(None, [f"{int(100 * self.share(j))} %", f"{big(j.get('done') or 0)} of {big(j.get('size'))}" if w > 60 else "", f"{big(j['speed'])}/s" if j.get("speed") else "", left(rest) if rest > 0 else "",
                                              f"file {j.get('here', 0) + 1} of {j['files']}" if (j.get("files") or 1) > 1 and w > 50 else ""]))
-        if state in ("going", "waiting") and w >= 30:
-            bar = max(8, min(40, w - long(words) - 2))
-            full = self.share(j) * bar
+        if state == "going" and w >= 30 or state == "waiting" and w >= 70:
+            bar, fire = max(8, min(40, w - long(words) - 2)), self.fire(j)
+            full, beat = self.share(j) * bar, time.monotonic()
             for n in range(bar):
-                s.put(x + n, y, "█" if full >= n + 1 else "▓" if full > n + .5 else "░", mix(BLOOD, RED, n / bar) if full > n else LINE)
+                hot = max(0, 1 - (full - n) / 7)            # it burns where it is right now
+                hot *= .75 + .25 * math.sin(beat * 13 + n * 2)
+                colour = mix(mix(fire[1], fire[2], n / bar), fire[3], hot) if full > n else LINE
+                s.put(x + n, y, "█" if full >= n + 1 else "▓" if full > n + .5 else "▒" if full > n else "░", colour)
             x += bar + 2; w -= bar + 2
-        s.put(x, y, cut(words, w), {"failed": RED, "done": COLD, "going": SKIN}.get(state, DUST))
+        s.put(x, y, cut(words.strip(), w), {"failed": RED, "done": COLD, "going": SKIN}.get(state, DUST))
 
-    def flight(self, y):
-        """The bat carries what is being copied from one device to the other."""
+    def flight(self, y, rows):
+        """The bat carries what is being copied from one device to the other: a letter, its wax in the colour of where it comes from."""
         s, w = self.screen, self.screen.w
         self.rule(0, y, w)
         all_ = self.listed()
-        y += 1
-        if not all_ or all_[0]["state"] not in BUSY and time.monotonic() - self.over_at > 6:
-            s.dots(w - 11, y - 1, pixels(HANGS, e=EYE if int(time.monotonic() / 5) % 9 == 0 else WINE)[:10])
-            s.put(2, y + 1, "Nothing is being copied.", DUST); s.put(2, y + 2, "C copies to the other side. You can also drag it over with the mouse.", DUST)
+        y += 1; rows -= 1
+        gone = time.monotonic() - self.over_at
+        if not all_ or all_[0]["state"] not in BUSY and gone > 6:
+            s.dots(w - 11, y - 1, pixels(HANGS))
+            if self.view == "files":
+                s.put(2, y + 1, "Nothing is being copied.", DUST); s.put(2, y + 2, "C copies to the other side. You can also drag it over with the mouse." if w > 86 else "C copies to the other side.", DUST)
             return
-        j = all_[0]
-        self.spot(0, y, w, 4, lambda *_: self.show_jobs())
-        words = max(38, w * 2 // 5) if w >= 72 else w
+        j = all_[0] if all_[0]["state"] in BUSY else max(all_, key=lambda j: j.get("ended") or 0)
+        fire = self.fire(j)
+        self.spot(0, y, w, rows, lambda *_: self.show_jobs())
+        words = max(40, w * 2 // 5) if w >= 72 else w
         more = len(self.busy()) - (j["state"] in BUSY)
         s.put(1, y, squeeze(shown(j), words - 3), BONE, None, BOLD)
         self.progress(j, 1, y + 1, words - 3)
-        goal = trail(j["to"], words - 6) if j["to"][-1:] != ":" else CALLED.get(split(j["to"])[0], "")
-        s.put(1, y + 2, cut(f"to {goal}", words - 3), DUST)
-        s.put(1, y + 3, f"{more} more after it. J shows them." if more else "", DUST)
+        s.put(1, y + 2, cut(self.route(j, words - 3), words - 3), DUST)
+        s.put(1, y + 3, f"{more} more. J shows them all." if more else "", DUST)
         if w < 72:
             return
-        a, b = split(j["from"])[0], split(j["to"])[0]
-        a, b = a if a in ORDER else "thor", b if b in ORDER else "thor"
-        x0, x1 = words + 1, w - 11
+        a, b = (h if h in ORDER else "thor" for h in (split(j["from"])[0], split(j["to"])[0]))
+        x0, x1, state = words + 1, w - 11, j["state"]
         if w >= 100:
             s.dots(x0, y, mark(a, 8, SKIN))
-        s.dots(x1, y, mark(b, 8, BONE if j["state"] == "done" else SKIN))
-        k, l, r = self.share(j), x0 + (11 if w >= 100 else 0), x1 - 2
-        room = r - l - 15
-        at = l + round(room * k)
+        s.dots(x1, y, mark(b, 8, BONE if state == "done" else SKIN))
+        l, r = x0 + (11 if w >= 100 else 0), x1 - 2
+        at, going, now = l + round((r - l - 15) * self.share(j)), state == "going", time.monotonic()
         for n in range(l, r):
-            s.put(n, y + 1, "─" if n < at + 7 else DOT if n % 2 else " ", COLD if n < at + 7 and j["state"] in ("going", "done") else LINE if n < at + 7 else DUST)
-        going = j["state"] == "going"
-        beat = int(time.monotonic() * 9)
-        if j["state"] != "done":
-            tint = {"e": WINE} if j["state"] == "waiting" else None
-            for row in range(4):
-                s.fill(at + 3, y + row, 9, 1, BLACK) if row == 1 else None
-            s.dots(at, y, tiny(beat if going else 1, going and beat % 6 < 4, tint))
-            if going:
-                s.dots(at + 11, y - 1, echo(time.monotonic() * .9 % 1, 2), (0, y, x1 - 1, 4))
-        else:
-            s.dots(l + room, y, tiny(1, True))
+            behind = n < at + 7
+            s.put(n, y + 1, "─" if behind else DOT if n % 2 else " ", (fire[2] if state in ("going", "done") else LINE) if behind else DUST)
+        if state == "done" and gone < 3.2:          # handed over: it burns, and that's it sent
+            high = 2 * min(rows, 5)
+            s.dots(at + 5, y, flame(now, fire, 9, high if gone < 2.2 else round(high * (3.2 - gone))), place := (0, y, x1 - 1, rows))
+            at -= 11
+        beat = int(now * 9) if going else 1
+        s.fill(at + 3, y + 1, 9, 1, BLACK)
+        place = 0, y, x1 - 1, rows
+        s.dots(at, y, tiny(beat, going and beat % 6 < 4, {"e": WINE} if state == "waiting" else None), place)
+        if state in BUSY and rows > 4:
+            s.dots(at + 3, y + 3, pixels(LETTER, w=fire[1], l=mix(fire[1], fire[3], .7)), place)
+            s.dots(at + 5, y + 3, [[None] * 5, [BODY, None, None, None, BODY]], place)          # his claws
+        if going:
+            s.dots(at + 13, y - 1, echo(now * .9 % 1, 2), place)
 
     def show_jobs(self):
-        self.view, self.at_job, self.sheet = "jobs", 0, None
+        self.view, self.at_job, self.sheet = "jobs", "", None
 
     # ---- what lies over everything
     def show_sheet(self):
@@ -2710,7 +2767,7 @@ class App(Work):
         note = folded(t.note, w - 6) if t.note else []
         extra = (2 if t.line is not None else 0) + (len(t.options) + 1 if t.options else 0) + (len(note) + 1 if note else 0)
         h = min(s.h - 2, len(lines) + extra + 4)
-        x, y = (s.w - w) // 2, max(1, (s.h - h) // 2)
+        x, y = (s.w - w) // 2, max(1, s.h - h - 2 if t.low else (s.h - h) // 2)
         self.spots = []
         self.spot(0, 0, s.w, s.h, lambda *_: self.key("esc"))
         self.spot(x, y, w, h, lambda *_: None)
@@ -2898,7 +2955,7 @@ class App(Work):
             def change(line):
                 p.find = line
                 p.sift()
-            self.sheet = Sheet("Search", [f"In {trail(p.at, 50)}, while you type."], line="", done=lambda words: self.search(p, words), change=change, note="Enter searches all folders below, too.")
+            self.sheet = Sheet("Search", [f"In {trail(p.at, 50)}, while you type."], line="", done=lambda words: self.search(p, words), change=change, note="Enter searches all folders below, too.", low=True)
 
     def keys_look(self, k):
         p, pane = self.peek, self.peek["pane"]
@@ -2952,11 +3009,14 @@ class App(Work):
 
     def keys_jobs(self, k):
         all_ = self.listed()
+        n = self.job_now(all_) if all_ else 0
         if k in ("up", "down"):
-            self.at_job = max(0, min(len(all_) - 1, self.at_job + (1 if k == "down" else -1)))
+            self.at_job = all_[max(0, min(len(all_) - 1, n + (1 if k == "down" else -1)))]["id"] if all_ else ""
         elif k in ("x", "del") and all_:
-            j = all_[self.at_job]
+            j = all_[n]
             self.stop(j) if j["state"] in BUSY else self.say("That one is over already.", SKIN, 3)
+        elif k in ("g", "r") and all_:
+            self.again(all_[n])
         elif k in ("esc", "back", "enter"):
             self.view = "files" if any(p.items or p.trouble for p in self.panes) else "home"
 
@@ -3142,13 +3202,13 @@ HELP = (
     ("Space", "marks, for copying several. A marks all"),
     ("C", "copies to the other side"),
     ("T", "copies to somewhere else"),
-    ("J", "the copies that are going on. X stops one"),
+    ("J", "the copies. X stops one, G goes on with one that broke off"),
     ("O", "opens a file with a program on this device"),
     ("/", "searches: this folder while you type, all below with Enter"),
     ("S", "sorts: name, newest, biggest, kind"),
     ("N", "makes a folder"),
     ("R", "looks again"),
-    ("Q", "closes this window's view. Copies go on by themselves"),
+    ("Q", "leaves. Copies go on by themselves"),
     ("", ""),
     ("Mouse", "click, twice to open, right button marks, wheel scrolls."),
     ("", "Drag a file to the other side, or onto a device at the top."),

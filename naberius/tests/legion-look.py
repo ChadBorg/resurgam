@@ -131,7 +131,10 @@ class World:
         key = {"name": lambda i: i["name"].casefold(), "time": lambda i: i["time"], "size": lambda i: i.get("size", 0), "kind": lambda i: i["kind"]}[sort]
         items.sort(key=key, reverse=down); items.sort(key=lambda i: i["kind"] != "folder")
         disks = [{"name": "SD card", "at": "go:/+SDCARD", "kind": "disk", "size": 512e9, "free": 1e11}] if at == "go:/" else []
-        return {"at": at, "name": at.rpartition("/")[2], "free": 88e9, "total": len(items), "first": first, "odd": 0, "items": items[first:first + most], "disks": disks}
+        quick = [{"name": n, "at": T.join(at, n), "kind": "folder"} for n in ("Desktop", "Downloads", "Documents", "Pictures", "Videos", "Music") if n in here] if at[-2:] == ":/" else []
+        if at == "box:/" and self.plan.get("cloud"):
+            quick[3] = {"name": "Pictures", "at": "box:/OneDrive/Pictures", "kind": "folder"}
+        return {"at": at, "name": at.rpartition("/")[2], "quick": quick, "free": 88e9, "total": len(items), "first": first, "odd": 0, "items": items[first:first + most], "disks": disks}
 
     def find(self, at, words):
         found = []
@@ -204,16 +207,23 @@ class World:
         end = time.time() + (5 if hold else 0)
         while True:
             self.tick()
-            new = [dict(j) for j in self.jobs.values() if j["turn"] > after]
+            with self.lock:
+                new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
             if new or time.time() >= end:
                 time.sleep(.1)
-                return {"of": "w1", "now": self.now, "copies": new}
+                return {"of": "w1", "now": now, "copies": new}
             time.sleep(.05)
 
     def stop(self, id_):
         with self.lock:
             self.now += 1
             self.jobs[id_].update(state="stopped", turn=self.now, ended=time.time())
+            return dict(self.jobs[id_])
+
+    def again(self, id_):
+        with self.lock:
+            self.now += 1; self.plan.pop("fail", None)
+            self.jobs[id_].update(state="going", turn=self.now, ended=None, words="", made=time.time() - self.jobs[id_]["done"] / self.speed)
             return dict(self.jobs[id_])
 
     def ledger(self, most=200, before=None, words="", head="", way="", kind=""):
