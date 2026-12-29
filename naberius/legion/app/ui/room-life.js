@@ -1,11 +1,13 @@
 // What lives in the cave when nothing is asked of it: he, his three heads, his hands, the flock. Each movement is written down as poses.
 // Sides: a head or an arm on the right of the picture is "right". Arms count outwards on both sides.
 // How the staff comes to be is in birth.js, what they do with a letter in errand.js.
-import {Play, P, ease, way, lerp, clamp} from "./play.js"
+import {Play, P, ease, way, lerp, clamp, dice} from "./play.js"
 import {MAT as M, grain} from "./paint.js"
 import {CX, GY, ROOST, LIE, UNDER} from "./scene.js"
 import {seen} from "./staff.js"
 import {GROUPS} from "./candles.js"
+import {Air} from "./flames.js"
+import {lives} from "./roost.js"
 const TURN = Math.PI * 2, BOOK = {one: true, none: false, edge: false, lies: false, tip: null, n: 0, wide: 1, turning: 0, x: -9, y: -49, k: 0, hot: 0, glow: 1}
 export const SIT = [63, -76]                                    // where a bat sits on his arm, from the ground between his feet
 export const GROWN = {down: 1, up: 1, bat: true, hit: 1, sag: 1, m: 1, blink: 1}                    // the staff as it is in the end
@@ -15,7 +17,7 @@ export class Life extends Play {
     super(seed); this.busy = {}; this.bits = []; this.held = false
     this.s = {time: 0, breath: 1, lowL: 0, lowR: 0, chest: 0, sag: 0, hem: 0, left: {tip: -10, lid: .5, x: 5, y: -4, br: 1}, mid: {down: 1, read: 1, lid: .4, look: 0, br: 1}, right: {tip: 8, x: 3, y: -1, lid: 0, look: 0, br: 1}, armL: set({}, UNDER.elbow, UNDER.wrist, "under"), armR: set({}, LIE.elbow, LIE.wrist, "lie"),
       book: {...BOOK}, bats: [], bits: this.bits, wind: -1, draught: {}, spring: "", staff: {down: 0, up: 0, bat: false, hit: 0, sag: 0, m: 0, stir: 0, fly: [0, 0, 0, 0], close: 0, one: -1, drop: -1, mouth: 0, blink: 0, bend: 0}, stone: {k: 0, turn: .3, up: 0, s0: 0, s1: 0, s2: 0, s3: 0, s4: 0}, tint: [], own: i => this.s.tint[i] || 0}
-    this.flock = ROOST.map((r, i) => ({i, r, mode: "hang", sway: 0, push: 0, nod: 0, wake: 0}))
+    this.air = new Air(CX, GY, dice(seed + 4711)); this.s.flames = this.air.flames; this.flock = ROOST.map((r, i) => ({i, r, mode: "hang", sway: 0, push: 0, nod: 0, wake: 0}))
     this.run(this.breathing()); this.run(this.dozing(), "left"); this.run(this.reading(), "mid"); this.run(this.watching(), "right"); this.run(this.drumming(), "armR"); for (const b of this.flock) this.run(this.hanging(b), "bat" + b.i)
     this.run(this.draught(), "draught"); if (born) { Object.assign(this.s.staff, GROWN); this.s.stone.k = 1; this.run(this.alive(), "stone") }
   }
@@ -26,7 +28,7 @@ export class Life extends Play {
       return {...b, x: CX + b.x, y: GY + b.y, sits: b.mode === "sit" || undefined, nick: r.nick || 0} }).filter(b => !b.away); return s
   }
   step() {
-    super.step(); if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1
+    super.step(); if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1; this.air.step(this)
     const b = this.bits; for (let i = b.length - 1; i >= 0; i--) { const p = b[i]; p.vy += p.g; p.vx *= p.slow; p.vy *= p.slow; p.x += p.vx; p.y += p.vy; if (p.floor && p.y > p.floor) { p.y = p.floor; p.vx = p.vy = p.g = 0 } if (p.fade) p.lift -= p.fade; if (--p.life < 1) b.splice(i, 1) }
   }
   puff(x, y, o) { this.bits.push({x: CX + x, y: GY + y, vx: 0, vy: 0, g: .04, slow: .86, life: 16, m: M.rim, lift: 0, w: 1, h: 1, ...o}) }
@@ -49,11 +51,7 @@ export class Life extends Play {
       if (!v) this.run((function* () { yield 14; for (const [l, k] of [[-1, 9], [0, 2], [-1, 4], [0, 1]]) { s.draught[8] = l; yield k } })())
       yield n + this.between(-7, 9) }
   }
-  *hanging(b) {                                             // each like a weight on a hook, its own weight: slow swinging, now and then a dream
-    const r = this.rand, beat = 30 + 26 * r(), far = b.r.pair ? 1 : b.r.kind === "tiny" ? 2 : 1 + r(); let t = r() * 99
-    for (;;) { for (let i = this.between(50, 190); i > 0; i -= 2) { t += 2; b.sway = Math.round(far * Math.sin(t / beat * TURN * .5) * (.4 + .6 * grain(Math.floor(t / 80), b.i))); yield 2 }
-      if (r() < .6) for (const n of [1, 0, -1, 0, 1, 0]) { b.nod = n; yield 3 } else { b.sway += r() < .5 ? 2 : -2; yield 3; b.sway *= .5; yield 3; b.nod = r() < .5 ? 1 : -1; yield 4; b.nod = 0 } }
-  }
+  hanging(b) { return lives(this, b) }                        // each its own way: roost.js
   *dozing() {                                               // the left one means to read along and falls asleep over it
     const h = this.s.left
     for (;;) {
