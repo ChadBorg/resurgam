@@ -57,9 +57,12 @@ public:
     // Nobody needs him: tentacles drag him through a door (see gate.h). Called back in time, he breaks free; false means he was gone already.
     Q_INVOKABLE void beTaken();
     Q_INVOKABLE bool breakFree();
+    // There is only one of him for all devices: the same door, but he goes through it by himself. out: he comes from another one.
+    Q_INVOKABLE void slip(bool out);
     bool isHound() const { return hound; }
     bool isTurning() const { return spell == Rite; }
     bool isTaken() const { return spell == Taken; }
+    bool isDragged() const { return spell == Taken && !slips; }
     bool isChanging() const { return torn() || spell == Rite || form < 1; }
     bool isCasting() const { return spell == Chanting || spell == Resolving || spell == Fizzling; }
     bool isPerched() const { return perched; }
@@ -76,6 +79,7 @@ public:
     enum Spell { None, Chanting, Resolving, Fizzling, Rite, Taken };
     enum LimbState { On, Tearing, Off, Healing }; struct Limb { LimbState state = On; qreal t = 0; }; Limb limb[2];
     static constexpr qreal snapAt = .55, tearFor = 1.3, healFor = 2.7;
+    static constexpr qreal ajar = 2.8, through = .42; bool slips = false, comes = false;       // slips: by himself. comes: out of it. ajar: when the door stands open, and how long he takes
     bool hound = false; qreal regrow = 0;       // regrow: how much of the lost head is still missing after he got away
     qreal haul = 0, flay = 0;     // haul: how far he has been dragged in. flay: how much of the skin is off his skull
     qreal change = 0, pain = 0, lean = 0, riseX = 0, riseY = 0;       // change: how far he has turned, 1 is all of him

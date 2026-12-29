@@ -298,7 +298,7 @@ static void drawFlayed(Pen &pen, const Flyer &f, const QTransform &base) {
         const char c = skeleton[j][i]; pen.quad(x - .01, y - .01, .52, .52, c == '.' ? hex(0x3a0a14) : c == 'o' ? hex(0x120a10) : c == '+' ? hex(0xc9b99c) : grain(i + 5, j) > .86 ? hex(0xd98a8a) : hex(0xf1e8d5));
     }
     if (o < .34) return;
-    const qreal angry = f.spell == Flyer::Taken ? gate::rage(f.castT) : 0, pulse = .5 + .5 * sin(f.time * 9), shake = angry * .12 * sin(f.time * 70);
+    const qreal angry = f.isDragged() ? gate::rage(f.castT) : 0, pulse = .5 + .5 * sin(f.time * 9), shake = angry * .12 * sin(f.time * 70);
     for (int side : {0, 1}) {
         auto put = [&](qreal x, qreal y, qreal w, qreal h, Rgba c) { pen.quad((side ? 10 - x - w : x) + shake, y, w, h, c); };
         if (angry > 0) {                                // slanted, and burning
@@ -453,11 +453,11 @@ static void drawReach(Pen &pen, const QTransform &base, const gate::Reach &r, in
 // All of it, with him in the middle of it. him() draws the bat or Cerberus, body is where he is.
 template <class F> static void drawGate(Pen &pen, const Flyer &f, const QTransform &base, const QTransform &body, F him) {
     using namespace gate;
-    const bool hd = f.hound; const qreal t = f.castT, in = haul(t, hd), now = t - shutAt; const bool door = t > 1.3 && t < shutAt + 1.15, within = in > (f.hound ? .72 : .6), gone = t >= shutAt;
-    QTransform shaken = base; if (hd) for (const qreal hit : {dog::off, dog::brace[0], dog::brace[1], dog::tears[0], dog::tears[1], dog::crush[0], dog::crush[1]}) if (t > hit && t < hit + .4) shaken.translate(.3 * std::exp(-11 * (t - hit)) * sin((t - hit) * 95), .16 * std::exp(-11 * (t - hit)) * sin((t - hit) * 80));
+    const bool hd = f.hound; const qreal t = f.castT, in = f.slips ? f.haul : haul(t, hd), now = t - shutAt; const bool door = t > 1.3 && t < shutAt + 1.15, hides = f.slips && f.comes && t < 2.2, within = !hides && in > (f.hound ? .72 : .6), gone = t >= shutAt;        // hides: he's still on the other device
+    QTransform shaken = base; if (hd && !f.slips) for (const qreal hit : {dog::off, dog::brace[0], dog::brace[1], dog::tears[0], dog::tears[1], dog::crush[0], dog::crush[1]}) if (t > hit && t < hit + .4) shaken.translate(.3 * std::exp(-11 * (t - hit)) * sin((t - hit) * 95), .16 * std::exp(-11 * (t - hit)) * sin((t - hit) * 80));
     if (!hd) for (const qreal hit : {grips, pluck}) if (t > hit && t < hit + .4) shaken.translate(.34 * std::exp(-13 * (t - hit)) * sin((t - hit) * 95), .16 * std::exp(-13 * (t - hit)) * sin((t - hit) * 80));
     if (now > 0) shaken.translate(.6 * std::exp(-9 * now) * sin(now * 95), .3 * std::exp(-9 * now) * sin(now * 80));
-    std::vector<Feeler> feelers; if (!gone) tentacles(feelers, f, body * base.inverted(), t);
+    std::vector<Feeler> feelers; if (!gone && !f.slips) tentacles(feelers, f, body * base.inverted(), t);
     auto feel = [&](bool over) {
         for (const Feeler &a : feelers) {
             pen.t = base;
@@ -471,22 +471,23 @@ template <class F> static void drawGate(Pen &pen, const Flyer &f, const QTransfo
         const qreal a = swing(t, hd) * M_PI / 180, half = openW * (1 - cos(a)) - 1.15 * sin(a); if (half < .15) return; pen.t = base;
         for (qreal y = -12.5; y < -3; y += .5) for (int i = 0; i < 12; ++i) { const qreal x = (i - 6) * half / 6, out = abs(x + half / 12) / half; pen.quad(x, y, half / 6 + .01, .51, hex(0x060407, part(y, -12.5, -10.5) * (1 - part(t, 6.62, 6.95)) * clamp(1.75 * (1 - out * out), 0., 1.))); }
     };
-    if (door) { pen.t = shaken; if (!gone) inside(pen, f, t); if (!within) leaves(); }
+    if (door) { pen.t = shaken; if (!gone) inside(pen, f, f.slips ? min(t, 2.2) : t); if (!within) leaves(); }
     if (!within) { drawBlock(pen, base, t); Goo ooze; mass(ooze, t); pen.t = base; ooze.draw(pen, t); }
-    auto carried = [&](bool behind) { if (hd && t > dog::off && t < goneBy && behind == (t > dog::off + .62)) { const QTransform at = severed(f, body * base.inverted(), t) * base; drawHound(pen, f, at, 1, &at); } };
-    if (!gone) { feel(false); if (!within) depth(); carried(true); him(); if (t > 3.7) drawJaws(pen, f, body, false); feel(true); if (t > 3.7) drawJaws(pen, f, body, true);
+    auto carried = [&](bool behind) { if (hd && !f.slips && t > dog::off && t < goneBy && behind == (t > dog::off + .62)) { const QTransform at = severed(f, body * base.inverted(), t) * base; drawHound(pen, f, at, 1, &at); } };
+    if (!gone) { feel(false); if (!within) depth(); carried(true); if (!hides) him(); if (t > 3.7 && !f.slips) drawJaws(pen, f, body, false); feel(true); if (t > 3.7 && !f.slips) drawJaws(pen, f, body, true);
         carried(false);
-        if (hd && !within) for (int side : {0, 1}) drawReach(pen, base, reachOf(body * base.inverted(), side, t), side, t); }
+        if (hd && !within && !f.slips) for (int side : {0, 1}) drawReach(pen, base, reachOf(body * base.inverted(), side, t), side, t); }
     if (within) {
         if (!gone) { pen.t = base; pen.quad(-openW, top, 2 * openW, tall, hex(0x060407, part(t, 7.83, 7.87)));}
-        if (hd) for (const bool over : {false, true}) { if (over && door) leaves(); for (int side : {0, 1}) { const Reach r = reachOf(body * base.inverted(), side, t); if ((r.grips || t < 8.5) == over) drawReach(pen, base, r, side, t); } }       // a hand that lost its hold is behind the doors
+        if (hd) for (const bool over : {false, true}) { if (over && door) leaves(); if (!f.slips) for (int side : {0, 1}) { const Reach r = reachOf(body * base.inverted(), side, t); if ((r.grips || t < 8.5) == over) drawReach(pen, base, r, side, t); } }       // a hand that lost its hold is behind the doors
         const bool reaches = !hd && t > 8.06 && t < letsGo + .04; if (!hd && !reaches) drawClaw(pen, base, t);
         if (door && !hd) leaves();
         if (reaches) { drawClaw(pen, base, t); leaf(pen, shaken, 1, swing(t), t, false); }       // it comes from behind the other door
-        if (now > 0 && door) {              // what is left of him runs out through the crack
+        if (now > 0 && door && !f.slips) {              // what is left of him runs out through the crack
             pen.t = shaken; for (int i = 0; i < 6; ++i) { const qreal x = (i - 2.5) * .5, y = -9 + 3.1 * ((i * 5) % 7) / 3, len = (3 + 2.4 * ((i * 3) % 4)) * ease(part(now, .02 + .05 * i, .7 + .1 * i)); if (len <= 0) continue; const qreal h = min(len, ground - y); pen.quad(x, y, .5, h, hex(i % 2 ? 0x8c1a2f : 0x64101f)); pen.quad(x - .05, y + h - .6, .6, .6, hex(0xb8334a)); }
         }
         Goo floor; mass(floor, t); pen.t = base; floor.draw(pen, t);
     }
+    if (gone && f.slips && f.comes) him();              // it slams behind him
     pen.t = base;
 }
