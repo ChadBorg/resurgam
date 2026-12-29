@@ -1,6 +1,6 @@
 // The spell book on his knees: old, big, wrong. Dark, burnt pages, written full to the edge, red ink that glows and crawls.
 // It is our own book. The signs in it are redrawn from the Goetia of 1904.
-import {MAT as M, F, Sheet, grain, soft, cloud, smooth} from "./paint.js"
+import {MAT as M, Sheet, grain, soft, cloud, smooth} from "./paint.js"
 import {MARKS} from "./marks.js"
 export const BOOK = {far: -67, near: -38, half: 43, farHalf: 34}
 // What stands on a page, as many dots as it has blocks in the picture: 0 nothing, 1 black writing, 2 red ink, 3 bright red. Eight pages, then again.
@@ -28,17 +28,15 @@ const spot = (u, v, turn, high = 0) => {
 // Draws a page by walking over its paper, so what stands on it bends with it.
 function lay(s, n, turn, high) {
   const a = page(n), at = new Map(), left = turn > .5
-  const NX = PW * 8, NY = PH * 8; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-    const u = (i + .5) / NX, v = (j + .5) / NY, px = Math.floor((left ? 1 - u : u) * PW), py = Math.floor(v * PH), e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + n * 3, py) > .66) continue          // worn edges
-    const [x, y] = spot(u, v, turn, high), X = Math.floor(x * F + s.ox), Y = Math.floor(y * F + s.oy), ink = a[py * PW + px], k = X + Y * s.w, was = at.get(k); if (was) { was[6 + ink]++; continue }
+  for (let j = 0; j < PH * 5; j++) for (let i = 0; i < PW * 5; i++) {
+    const u = (i + .5) / PW / 5, v = (j + .5) / PH / 5, px = Math.floor((left ? 1 - u : u) * PW), py = Math.floor(v * PH), e = Math.min(PW - 1 - Math.floor(u * PW), py, PH - 1 - py); if (e < 1 && grain(px + n * 3, py) > .66) continue          // worn edges
+    const [x, y] = spot(u, v, turn, high), X = Math.floor(x + s.ox), Y = Math.floor(y + s.oy), ink = a[py * PW + px], k = X + Y * s.w, was = at.get(k); if (was) { was[6 + ink]++; continue }
     const slope = turn > 0 && turn < 1 ? Math.cos(turn * Math.PI) : Math.cos(Math.PI * u * .82) * (left ? 1 : -1)
     const d = [X, Y, slope, (e < 1 ? -1 : 0) + 1.6 * (cloud(u * 5 + n, v * 5, 2) - .5) - (u < .06 ? 1.4 : 0), 0, 0, 0, 0, 0, 0]; d[6 + ink]++; at.set(k, d)
   }
   for (const [X, Y, slope, lift, , , none, black, red, lit] of at.values()) { const all = none + black + red + lit; if (lit > all * .38) s.put(X, Y, M.glyph, 0, 0, 1.6); else if (red + lit > all * .4) s.put(X, Y, M.glyph, 0, 0, -.6); else black > all * .45 ? s.put(X, Y, M.glyph, 0, 0, -1.9) : s.put(X, Y, M.page, slope * .6, -.45, lift) }
 }
-// Old leather: it has cracked, and where hands were it has worn lighter
-const leather = (x, y) => { const v = soft(x * .5, y * .7), c = Math.abs(soft(x * .8 + 9, y * .9) - soft(x * .7, y * 1.1 + 5)); return (c < .045 ? -1.6 : 0) + (v > .72 ? .9 : v < .26 ? -.7 : 0) }
-const metal = (s, x, y, dx, dy) => { const at = (a, b) => [x + dx * a, y + dy * b]; s.poly([at(-.4, -.4), at(8, -.2), at(6.2, 1.6), at(4.6, 1.8), at(4, 3.6), at(2.2, 4), at(1.8, 5.4), at(0, 7)], M.gold, {puff: 1.6, lift: .2}); s.line([at(1, 5.2), at(1.2, 1.4), at(6.4, .9)], .4, M.gold, {lift: -2.6}); s.line([at(1.4, 3.2), at(2.8, 2.6), at(3.4, 1.6)], .4, M.gold, {lift: -2}); s.dot(...at(dx > 0 ? 1.8 : 2.8, dy > 0 ? 1.6 : 2.6), M.gold, 2.6, .9, .9) }
+const metal = (s, x, y, dx, dy) => { s.poly([[x, y], [x + dx * 7, y], [x + dx * 4.4, y + dy * 2.4], [x + dx * 2, y + dy * 4.4], [x, y + dy * 6]], M.gold, {puff: 2, lift: .2}); s.dot(x + dx * 2, y + dy * 1.4, M.gold, 2) }
 // The open book. n: which page is open. turning: 0 none, up to 1 a page that goes from right to left.
 export function open({n = 0, turning = 0} = {}) {
   const s = new Sheet(110, 100, 55, 90)
@@ -72,16 +70,12 @@ export function shut() {
   const s = new Sheet(110, 100, 55, 90), {far, near} = BOOK, l = -24, r = 25, T = 9
   s.group(() => {
     s.poly([[l + 3, far + 4], [r - 3, far + 4], [r + 1, near - 3 + T], [l - 1, near - 3 + T]], M.tome, {puff: 3})
-    for (let k = 0; k < T * F - 2; k++) { const y = near - 4 + k / F, e = grain(k, 3), f = grain(k, 7); s.line([[l + 1 + 1.6 * e, y], [r - 1 - 1.6 * f, y]], .4, M.page, {lift: k % 3 === 0 ? -1.6 : k % 3 === 1 ? 1.2 : .2, tone: (x, v) => (grain(Math.floor(x * .9), k) > .86 ? -1.2 : 0)}); if (k % 5 === 2) for (let q = 0; q < 3; q++) { const x = l + 4 + 40 * grain(k, q + 11); s.line([[x, y], [x + 3 + 5 * grain(q, k), y]], .4, M.eye, {lift: q ? -1.8 : -.4}) } }      // pages no two of which are the same size; the red ink shines out between them
-    s.poly([[l + 3, far + 2], [r - 3, far + 2], [r + 1, near - 5], [l - 1, near - 5]], M.tome, {puff: 2, lift: .5, tilt: [0, -.4], tone: leather})
-    const edge = (g, w, k) => s.line([[l + 3 + g, far + 2 + g * .8], [r - 3 - g, far + 2 + g * .8], [r + 1 - g * 1.2, near - 5 - g * .8], [l - 1 + g * 1.2, near - 5 - g * .8], [l + 3 + g, far + 2 + g * .8]], w, M.gold, {lift: k}); edge(2.2, .5, -1.4); edge(3.4, .4, -2.4)
-    for (const [y, k] of [[near - 4, 1.2], [near - 3 + T, .8]]) { s.line([[l - 1, y], [r + 1, y]], 2.2, M.tome, {lift: k, tone: x => (Math.floor(x * F) % 9 === 0 ? -1.4 : 0)}); s.line([[l - .6, y - .7], [r + .6, y - .7]], .4, M.tome, {lift: k + 1.6}) }
+    for (let y = near - 4; y < near - 5 + T; y++) s.line([[l + 1, y + .5], [r - 1, y + .5]], 1, M.page, {lift: y % 2 ? 3 : -.6, tone: x => (grain(Math.floor(x / 5), y) > .72 ? -1.6 : 0)})
+    s.poly([[l + 3, far + 2], [r - 3, far + 2], [r + 1, near - 5], [l - 1, near - 5]], M.tome, {puff: 4, lift: .5, tilt: [0, -.4], tone: (x, y) => (soft(x * .3, y * .5) > .66 ? 1 : 0)})
+    s.line([[l - 1, near - 4], [r + 1, near - 4]], 2, M.tome, {lift: 1.4}); s.line([[l - 1, near - 3 + T], [r + 1, near - 3 + T]], 2, M.tome, {lift: .8})
     for (const [x, y, a, b] of [[l + 3, far + 2, 1, 1], [r - 3, far + 2, -1, 1], [l - 1, near - 5, 1, -1], [r + 1, near - 5, -1, -1]]) metal(s, x, y, a, b)
-    const cx = .5, cy = (far + near) / 2 - 1, ring = (k, w, o) => { const p = []; for (let i = 0; i <= 40; i++) { const a = i / 20 * Math.PI; p.push([cx + 13.4 * k * Math.cos(a), cy + 7.8 * k * Math.sin(a)]) } s.line(p, w, M.gold, o) }
-    s.poly(smooth([[cx - 14, cy], [cx, cy - 8.4], [cx + 14, cy], [cx, cy + 8.4]], 8), M.tome, {flat: true, lift: -.7}); ring(1, 1.1, {lift: .3}); ring(.84, .4, {lift: -1.4}); for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI; s.dot(cx + 12.3 * Math.cos(a) - .3, cy + 7.2 * Math.sin(a) - .3, M.gold, 1, .7, .7) } for (const q of MARKS.seere.strokes) { s.line(q.map(([x, y]) => [cx + x * 10.6, cy + y * 6.4 + .4]), .7, M.dark, {lift: 0}); s.line(q.map(([x, y]) => [cx + x * 10.6, cy + y * 6.4]), .6, M.gold, {lift: .8}) }
-    s.poly([[-3.4, near - 8], [4.4, near - 8], [5.2, near - 5], [4.2, near - 1], [4.4, near - 2 + T], [-3.4, near - 2 + T], [-3.2, near - 1], [-4.2, near - 5]], M.gold, {puff: 1.6}); s.line([[-2.4, near - 6.6], [3.4, near - 6.6]], .4, M.gold, {lift: -2.4}); s.line([[-2.2, near - 3.4 + T], [3.2, near - 3.4 + T]], .4, M.gold, {lift: -2.4})      // the clasp
-    s.poly(smooth([[-.9, near - .4], [.5, near - 1.8], [1.9, near - .4], [.5, near + 1]], 3), M.dark, {flat: true, lift: -2}); s.poly([[.1, near], [.9, near], [1.5, near + 3.4], [-.5, near + 3.4]], M.dark, {flat: true, lift: -2}); s.poly([[-.6, near - 4.6], [.5, near - 5.8], [1.6, near - 4.6], [.5, near - 3.4]], M.eye, {flat: true, lift: .8})
-    s.poly([[13, near + T - 5], [15.4, near + T - 5], [15.8, near + T + 5], [14.4, near + T + 3.6], [13, near + T + 5.4]], M.cwax, {puff: 1.2, lift: -.8})      // a ribbon marks where he stopped
+    const cx = .5, cy = (far + near) / 2 - 1, ring = []; for (let i = 0; i <= 40; i++) { const a = i / 20 * Math.PI; ring.push([cx + 13 * Math.cos(a), cy + 7.6 * Math.sin(a)]) } s.line(ring, 1.2, M.gold, {lift: -.2}); for (const q of MARKS.seere.strokes) s.line(q.map(([x, y]) => [cx + x * 13, cy + y * 7.8]), .8, M.gold, {lift: -2.4})
+    s.poly([[-3, near - 7], [4, near - 7], [4, near - 3 + T], [-3, near - 3 + T]], M.gold, {puff: 2}); s.dot(0, near - 1, M.dark, 0, 1, 3)      // the clasp
   })
   return s
 }
