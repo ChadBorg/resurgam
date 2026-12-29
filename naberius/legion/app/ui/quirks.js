@@ -113,10 +113,10 @@ export function* shoulder(me, {called = () => false} = {}) {
 const NIPS = [], last = what => NIPS.findLastIndex(n => n[2] === what && !n[3].roll)
 for (const [what, roll, [e, w], [f, x], wide = [0, 0]] of [["lie", 0, [LIE.elbow, LIE.wrist], [[61, -58], [52, -53]], [0, 1]], ["swing", -30, [[61, -58], [51, -56]], [[60, -57], [49, -58]]], ["swing", 0, [[60, -56], [47, -59]], [[59, -55], [45, -62]]], ["swing", 22, [[59, -55], [44, -64]], [[59, -55], [43, -65]]],
   ["turn", 0, [[59, -55], [42, -66]], [[58, -55], [40, -69]]], ["turn", 28, [[58, -55], [40, -70]], [[58, -55], [39, -72]]], ["pinch", 0, [[58, -55], [38, -73]], [[58, -55], [38, -73]]]]) {
-  const n = Math.max(1, Math.round(Math.max(Math.abs(x[0] - w[0]), Math.abs(x[1] - w[1])))), at = (a, b, i) => a.map((v, k) => Math.round(v + (b[k] - v) * i / n)); for (let i = 0; i <= (what === "pinch" ? 0 : n); i++) NIPS.push([at(e, f, i), at(w, x, i), what, {wide: Math.round(2 * (wide[0] + (wide[1] - wide[0]) * i / n)) / 2, roll}])
+  const n = Math.max(1, Math.round(Math.max(Math.abs(x[0] - w[0]), Math.abs(x[1] - w[1])))), at = (a, b, i) => a.map((v, k) => Math.round(v + (b[k] - v) * i / n)); for (let i = 0; i <= (what === "pinch" ? 0 : n); i++) NIPS.push([at(e, f, i), at(w, x, i), what, {wide: Math.round(2 * (wide[0] + (wide[1] - wide[0]) * i / n)) / 2, roll, holds: what === "pinch" ? 1 : 0}])
 }
-const WAITS = last("swing"), HAS = NIPS.length - 1, PULLS = HAS + 1          // here it stands still in the air; here it has the corner; and from here on it pulls: twice, then the corner is off, and the hand takes it to his mouth
-for (const [x, y, holds] of [[38, -73, 1], [39, -73, 1], [40, -74, 1], [41, -74, 1], [42, -75, 1], [45, -76, 1], [46, -76, 1], [45, -78, 2], [43, -79, 3], [42, -78, 4], [41, -76, 5], [40, -73, 6]]) NIPS.push([[58, -55], [x, y], "pinch", {holds}])
+const WAITS = last("swing"), HAS = NIPS.length - 1, PULLS = HAS + 1          // here it stands still in the air; here it has the corner; and from here on it pulls: twice, then the corner is off, and the hand takes it to his mouth. PULLS itself: it has let go
+for (const [x, y, holds] of [[38, -73, 0], [39, -73, 2], [40, -74, 2], [41, -74, 3], [42, -75, 3], [45, -76, 3], [46, -76, 3], [45, -78, 4], [43, -79, 5], [42, -78, 6], [41, -76, 7], [40, -73, 8]]) NIPS.push([[58, -55], [x, y], "pinch", {holds}])
 const nips = (me, i) => { const [e, w, what, more] = NIPS[i]; set(me.s.armR, e, w, what, {holds: 0, roll: 0, ...more}); me.nipped = i }
 // All nine have woken and watch him eat. Then they look somewhere else, the one next to his head first, then to both sides outwards, and last of all the little one, who hasn't understood yet that one has to
 const SHY = [3, 4, 2, 5, 8, 1, 7, 0, 6], hung = me => SHY.map(i => me.flock[i]).filter(b => b.mode === "hang")
@@ -132,9 +132,9 @@ export function* eats(me, {called = () => false} = {}) {
     Object.assign(m, {read: 0, down: .66}); yield* looks([[-1, 20], [0, 2], [1, 20], [0, 2]]); Object.assign(m, {read: 1, down: 1}); yield 14          // asleep. And that one is counting candles. Nobody has seen anything
     for (let i = 1; i <= WAITS; i++) { nips(me, i); yield 2 } n.ear = -.6; m.look = 1; yield 3; n.ear = 0; yield 16; m.look = 0; for (let i = WAITS + 1; i <= HAS; i++) { nips(me, i); yield 2 } yield 6          // the hand goes up by itself, as it were. An ear moved: it stands still, in the middle of the air
     // It pulls, and the book gives a little; again; and then it's off, and the hand flies back with it. Has anybody heard?
-    b.bitten = b.n; b.bite = .5; nips(me, PULLS + 1); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 2); b.x = -8; yield 4; m.look = -1; yield 9; nips(me, PULLS + 1); b.x = -9; yield 4; m.look = 0; yield 2; nips(me, PULLS + 2); yield 1; b.bite = .8; b.x = -8; nips(me, PULLS + 3); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 4); yield 5
+    b.bitten = b.n; b.bite = .5; nips(me, PULLS + 1); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 2); b.x = -8; yield 4; m.look = -1; yield 9; nips(me, PULLS + 1); b.x = -9; yield 4; m.look = 0; yield 2; nips(me, PULLS + 2); yield 1; b.bite = .95; b.x = -8; nips(me, PULLS + 3); me.onSound?.("paper", .25); yield 2; nips(me, PULLS + 4); yield 5
     b.bite = 1; me.onSound?.("paper", .4); nips(me, PULLS + 5); b.x = -10; yield 1; nips(me, PULLS + 6); yield 1; b.x = -9; yield 6; m.look = 1; yield 9; m.look = 0; yield 4
-    nips(me, PULLS + 7); yield 2; m.jaw = .2; nips(me, PULLS + 8); yield 2; m.look = 1; m.jaw = .4; m.x = 1; nips(me, PULLS + 9); yield 2; m.jaw = .6; m.x = 2; nips(me, PULLS + 10); yield 2; nips(me, PULLS + 11); yield 3; m.paper = 3; m.jaw = .2; nips(me, HAS); yield 4; m.x = 1; m.look = -1; for (let i = HAS - 4; i > 0; i -= 4) { nips(me, i); if (i < 9) m.x = 0; yield 2 } nips(me, 0); m.x = 0; yield 6
+    nips(me, PULLS + 7); yield 2; m.jaw = .2; nips(me, PULLS + 8); yield 2; m.look = 1; m.jaw = .4; m.x = 1; nips(me, PULLS + 9); yield 2; m.jaw = .6; m.x = 2; nips(me, PULLS + 10); yield 2; nips(me, PULLS + 11); yield 3; m.paper = 3; m.jaw = .2; nips(me, PULLS); yield 4; m.x = 1; m.look = -1; for (let i = HAS - 4; i > 0; i -= 4) { nips(me, i); if (i < 9) m.x = 0; yield 2 } nips(me, 0); m.x = 0; yield 6
     chews(); stares(me); m.look = 0; yield 24; m.look = 1; yield 14; m.look = -1; yield 22          // and reads on, more or less
     Object.assign(m, {read: 0, look: 0}); for (const d of [.66, .33, 0]) { m.down = d; yield 2 } yield 13; me.stop("chew"); Object.assign(m, {lid: 0, jaw: .2, y: 0}); yield 20          // there's somebody
     for (const b of hung(me)) { if (b.r.kind === "tiny") yield 16; shies(b); yield 6 } yield 20; n.look = -1; yield 16
@@ -144,7 +144,7 @@ export function* eats(me, {called = () => false} = {}) {
   const ends = function* () {
     me.stop("chew"); unshy(me); b.x = -9; if (b.bitten === b.n && b.bite < 1) b.bitten = null
     for (let k = 0; ; k++) { const head = m.down < 1 || m.x || m.y || m.paper || m.jaw; if (!me.nipped && !me.sunk && !head) return
-      if (me.nipped && (k % 2 === 0 || !head && !me.sunk)) nips(me, me.nipped > HAS ? HAS : Math.max(0, me.nipped - 5))
+      if (me.nipped && (k % 2 === 0 || !head && !me.sunk)) nips(me, me.nipped > HAS && b.bitten === b.n ? HAS - 1 : me.nipped > HAS ? HAS : Math.max(0, me.nipped - 5))
       else if (m.paper || m.jaw) Object.assign(m, {paper: 0, jaw: 0, lid: .4}); else if (head) Object.assign(m, {down: m.down > .6 ? 1 : m.down + .34, read: 1, x: 0, y: 0, lid: .4, look: 0}); else sinks(me, 0)
       yield 1 }
   }

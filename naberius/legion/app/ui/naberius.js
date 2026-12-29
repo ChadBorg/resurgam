@@ -14,12 +14,12 @@ const ragged = (a, b, n, deep, lean = 0, seed = 1) => { const out = []; for (let
 // The head in the middle. look: -1 to 1, jaw: 0 to 1, tip: degrees
 // lid: 0 open, 1 shut. down: 1 reads what lies in front of him
 // read: his eyes are on the page, not on you
-// The corner of a page, with what was written there. Its two edges are straight and meet in a right angle, at 0, 0; the other side is torn. q: where it lies. from: what lies further left can't be seen
+// The corner of a page, with what was written there. Its two edges are straight and meet in a right angle, at 0, 0; the other side is torn. q: where it lies. from: what lies further left can't be seen. tear: how far it's torn, from its outer edge inwards
 const leans = (p, deg, x, y) => { const c = Math.cos(deg * Math.PI / 180), n = Math.sin(deg * Math.PI / 180); return p.map(([a, b]) => [x + a * c - b * n, y + a * n + b * c]) }
-function scrap(s, q, from = -1e9) {
+function scrap(s, q, from = -1e9, tear = 1) {
   const cut = P => P.flatMap((p, i) => { const o = P[(i + 1) % P.length], a = p[0] >= from, b = o[0] >= from, k = (from - p[0]) / (o[0] - p[0]); return [...(a ? [p] : []), ...(a !== b ? [[from, p[1] + (o[1] - p[1]) * k]] : [])] })
   const line = (P, m, lift) => { for (let i = 1; i < P.length; i++) { const l = cut([P[i - 1], P[i]]); if (l.length > 1) s.line(l.slice(0, 2), 1, m, {lift}) } }, torn = [[-16.4, 0], [-14.6, 2.8], [-16, 5], [-13.6, 6.6], [-14, 9.6], [-9.4, 9.6], [-8, 12.6], [-4, 11.4], [0, 13]]
-  s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -1.4)
+  s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn.slice(torn.length - 1 - Math.round((torn.length - 1) * tear))), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -1.4)
   for (const [y, ...runs] of [[3.4, [-12, -9], [-7.4, -2.6]], [6.4, [-10, -6.4], [-4.8, -2.6]], [9.2, [-7, -2.8]]]) for (const [a, b] of runs) line(q([[a, y], [b, y]]), M.glyph, -.6)
 }
 export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0} = {}) {          // ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
@@ -278,7 +278,7 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, holds = 0, roll = 0} = {}) {          // holds: a corner of a page between two claws, 1 as it lies in the book, up to 6 as it goes into his mouth. roll: how far the hand is turned at the wrist
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, holds = 0, roll = 0} = {}) {          // holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
   const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
@@ -289,7 +289,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "under" || what === "grasp") { carries(front, what === "grasp", wrist, {half, loose}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
   if (what === "lie") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
-  if (holds) scrap(s, p => leans(p, [-18, -4, 10, 22, 32, 38][holds - 1], wrist[0] - 19.8, wrist[1] - 15.8))
+  if (holds) scrap(s, p => leans(p, [-18, -18, -18, -4, 10, 22, 32, 38][holds - 1], wrist[0] - 19.8, wrist[1] - 15.8), undefined, Math.min(1, (holds - 1) / 2))
   if (what === "pinch") pinches(s, wrist)
   if (what === "swing") swings(s, wrist, roll)
   if (what === "hang") lies(s, [wrist[0], wrist[1] + 1], tap, 0)
