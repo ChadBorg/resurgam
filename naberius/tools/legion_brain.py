@@ -196,6 +196,10 @@ class Guard:
         p, f = self.same(path), self.same(folder).rstrip(self.way.sep)
         return p == f or p.startswith(f + self.way.sep)
 
+    def shown(self, full, most=200):
+        """A path as the person reads it: short, when it lies in their own user folder."""
+        return plain(full[len(self.home.rstrip(self.way.sep)) + 1:] if self.under(full, self.home) and self.same(full) != self.same(self.home) else full, most)
+
     def ours(self, full):
         return self.under(full, self.folder)
 
@@ -1197,7 +1201,9 @@ class Errand:
             v2, target, h2 = self.guard.change(to, new=ending(to) != ending(full))
             if self.guard.under(target, full) and self.guard.same(target) != self.guard.same(full):
                 raise ValueError("a folder can't go into itself")
-            ask, hints = ask or verdict == "ask" or v2 == "ask", hints | {hint, h2} - {""}
+            ask = ask or verdict == "ask" or v2 == "ask"
+            if h2 and (self.guard.ours(full) or ending(to) != ending(full)):       # their own programs may go from folder to folder without a warning
+                hints.add(h2)
             if target != full:
                 pairs.append((full, target))
         if not pairs:
@@ -1207,8 +1213,8 @@ class Errand:
             what = plain(os.path.basename(pairs[0][0]), 80) if one else f"{len(pairs)} files"
             goal = plain(os.path.basename(pairs[0][1]), 80) if one and folders == {os.path.dirname(pairs[0][0])} else f"the folder {plain(os.path.basename(folders.copy().pop()) or 'above', 60)}" if len(folders) == 1 else f"{len(folders)} folders"
             verb = "Copy" if copy else "Rename" if one and folders == {os.path.dirname(pairs[0][0])} else "Move"
-            detail = "\n".join(f"{plain(s, 200)} -> {plain(t, 200)}" for s, t in pairs[:15]) + (f"\n... and {len(pairs) - 15} more" if len(pairs) > 15 else "")
-            self._yes(f"{verb} {what} to {goal}?", detail, " ".join(sorted(hints)))
+            detail = "\n".join(f"{self.guard.shown(s)} -> {self.guard.shown(t)}" for s, t in pairs[:15]) + (f"\n... and {len(pairs) - 15} more" if len(pairs) > 15 else "")
+            self._yes(f"{verb} {what} to {goal}?", detail, "" if not hints else hints.pop() if one else "Something among them can run.")
         if not all(self.guard.ours(s) for s, _ in pairs):
             self.guard.private = True           # it may come into his own folder, where he reads freely
         self._doing(f"{'Copying' if copy else 'Moving'} {len(pairs)} {'file' if len(pairs) == 1 else 'files'}")
@@ -1255,7 +1261,7 @@ class Errand:
             total = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
             hint = "It is on a drive without a Recycle Bin, so it's gone for good." if WIN and any(ctypes.windll.kernel32.GetDriveTypeW(f[:3]) != 3 for f in files) else ""
             what = f"{'the folder' if os.path.isdir(files[0]) else 'the file'} {plain(os.path.basename(files[0]), 80)}" if len(files) == 1 else f"{len(files)} files ({size(total)})"
-            self._yes(f"Delete {what}? {'It goes' if len(files) == 1 else 'They go'} to the Recycle Bin.", "\n".join(plain(f, 300) for f in files[:20]) + (f"\n... and {len(files) - 20} more" if len(files) > 20 else ""), hint)
+            self._yes(f"Delete {what}? {'It goes' if len(files) == 1 else 'They go'} to the Recycle Bin.", "\n".join(self.guard.shown(f, 300) for f in files[:20]) + (f"\n... and {len(files) - 20} more" if len(files) > 20 else ""), hint)
         self._doing("Putting things into the Recycle Bin")
         bad = [f for f in files if self._late() or not recycle(f)]
         return f"{len(files) - len(bad)} of {len(files)} are in the Recycle Bin." + ("\nNot done:\n" + "\n".join(bad[:20]) if bad else "")
