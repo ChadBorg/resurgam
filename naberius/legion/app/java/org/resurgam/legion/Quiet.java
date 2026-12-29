@@ -13,14 +13,13 @@ public final class Quiet extends JobService {
     private static final long WAIT = 5 * 60 * 1000;
 
     static void ask(Context c) {
-        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(NUMBER, new ComponentName(c, Quiet.class)).setMinimumLatency(WAIT).build());
+        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(NUMBER, new ComponentName(c, Quiet.class)).setMinimumLatency(WAIT).setBackoffCriteria(WAIT, JobInfo.BACKOFF_POLICY_LINEAR).build());
     }
 
     @Override public boolean onStartJob(JobParameters p) {
         Shell shell = ((App) getApplication()).droid().shell;
         shell.hands.execute(() -> {
-            shell.fresh.quiet();
-            jobFinished(p, false);
+            jobFinished(p, shell.fresh.quiet());
         });
         return true;
     }

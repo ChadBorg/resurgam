@@ -21,7 +21,7 @@ final class Fresh {
     interface Home {
         boolean seen();
 
-        /** Something is being copied, or was begun here and isn't over. */
+        /** Something is being copied, was begun here and isn't over, or another app is just reading a file through this one: a game, say, whose file would be gone. */
         boolean busy();
 
         void changed();
@@ -211,10 +211,13 @@ final class Fresh {
         if (step().equals("ready")) phone.quiet();
     }
 
-    /** These few minutes are over. */
-    void quiet() {
+    /** These few minutes are over. Gives whether to ask again in a few minutes, because something was under way. */
+    boolean quiet() {
         begin();                                        // Android may have started the app only for this
-        if (!home.seen() && !home.busy() && step().equals("ready") && phone.may()) put(false);
+        if (home.seen() || !step().equals("ready") || !phone.may()) return false;
+        if (home.busy()) return true;
+        put(false);
+        return false;
     }
 
     /** Whatever ran is done. If the owner has said "now" meanwhile, it's now. */

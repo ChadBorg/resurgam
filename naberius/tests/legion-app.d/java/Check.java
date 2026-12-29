@@ -860,7 +860,10 @@ public final class Check {
         for (Leaf l : new Leaf[] {top, low}) shell.on(() -> shell.seen(l.side, false));
         want("they leave: Android is to ask in a few minutes", until(() -> fake.asked.contains("quiet"), 3));
         want("not at once", fake.put == null);
-        shell.fresh.quiet();
+        fake.lent = true;
+        want("a game reads its file through here: not now, but it's asked again", shell.fresh.quiet() && fake.put == null);
+        fake.lent = false;
+        want("and that was the last question", !shell.fresh.quiet());
         want("still nobody there: it goes in, without a word", fake.asked.toString().contains("put Legion-2.apk false") && step().equals("putting"));
         fake.number = 2;
         fake.news.add("It renews itself.");

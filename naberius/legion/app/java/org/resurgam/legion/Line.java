@@ -35,6 +35,7 @@ final class Line {
     private volatile long skew;
     private volatile int turn;                          // grows with every new link, so nothing of the old one is used again
     private final ArrayDeque<Wire> idle = new ArrayDeque<>();
+    private boolean rests;
 
     /** An answer. */
     static final class Reply {
@@ -98,11 +99,18 @@ final class Line {
         return key != null;
     }
 
-    /** Closes the lines that wait for more. */
+    /** Nobody looks any more: closes the lines that wait for more, and those still in use as soon as they are done. */
     void rest() {
         synchronized (idle) {
+            rests = true;
             for (Wire w : idle) Halt.shut(w.socket);
             idle.clear();
+        }
+    }
+
+    void wake() {
+        synchronized (idle) {
+            rests = false;
         }
     }
 
@@ -277,7 +285,7 @@ final class Line {
         synchronized (idle) {
             wire.used = System.nanoTime();
             idle.addLast(wire);
-            if (idle.size() > 6) Halt.shut(idle.pollFirst().socket);
+            if (rests || idle.size() > 6) Halt.shut(idle.pollFirst().socket);
         }
     }
 

@@ -547,14 +547,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     }
 
     boolean busy() {
-        return shell.busy() || reads > 0;
+        return shell.busy() || lent();
+    }
+
+    @Override public synchronized boolean lent() {
+        return reads > 0;
     }
 
     /** Files of other devices that other apps have open (Drives). Android mustn't put this one to sleep under them. */
-    synchronized void reading(int by, String name) {
-        reads += by;
-        if (by > 0) read = name;
-        notice();
+    void reading(int by, String name) {
+        synchronized (this) {
+            reads += by;
+            if (by > 0) read = name;
+            notice();
+        }
+        if (!lent()) shell.fresh.idle();
     }
 
     @Override public void drives() {

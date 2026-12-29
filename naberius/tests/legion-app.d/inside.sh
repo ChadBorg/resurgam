@@ -35,14 +35,14 @@ END
     mkdir -p deps && ln -sf "${android[0]}" deps/
     path="robo:classes:$(printf '%s:' $(ls /parts/*.jar | grep -v 'android-all\|/r8-\|/apksig-\|/aapt2-') jars/*.jar)"
     javac -encoding UTF-8 -nowarn -proc:none -classpath "${path}${android[0]}" -d robo /tests/java/{Fake,Check,Robo}.java
-    mkdir -p home && exec java -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
+    mkdir -p home && exec java -Xmx1200m -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
 plain=(Away No Key Text Code Halt Line Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Desk}.java
-case "$1" in
-check) exec java -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
+case "$1" in                # 256 MB: as much as Android gives an app
+check) exec java -Xmx256m -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 desk) exec node /tests/desk.js "${@:2}" ;;
 esac

@@ -88,7 +88,7 @@ final class Shell implements Carrier.Home {
             }
 
             @Override public boolean busy() {
-                return carrier.busy();
+                return Shell.this.busy() || phone.lent();
             }
 
             @Override public void changed() {
@@ -279,6 +279,7 @@ final class Shell implements Carrier.Home {
             return;
         }
         final Halt halt = listening = new Halt();
+        line.wake();
         whole = true;
         hands.execute(() -> hear(halt));
     }

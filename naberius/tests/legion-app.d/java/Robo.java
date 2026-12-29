@@ -943,7 +943,7 @@ public class Robo {
             for (String f : new String[] {"two-theirs", "two-changed", "two-other"}) {
                 offers(w, 2, "/work/" + f + ".apk");
                 JSONObject r = ask(up, "update", "what", "look");
-                want("the PC hands out something else: " + f + ", " + r.optString("words"), !r.optBoolean("ok") && r.optString("words").contains("thrown away") && droid.fresh().list().length == 0);
+                want("the PC hands out something else: " + f + ", " + r.optString("words"), !r.optBoolean("ok") && r.optString("words").contains("thrown away") && until(() -> droid.fresh().list().length == 0, 10));       // the app may just be fetching it by itself, too
             }
             offers(w, 2, "/work/two.apk");
             org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 5000, 5000);

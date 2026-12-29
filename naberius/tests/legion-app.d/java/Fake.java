@@ -184,6 +184,12 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return may;
     }
 
+    volatile boolean lent;
+
+    @Override public boolean lent() {
+        return lent;
+    }
+
     @Override public void permit(Later then) {
         asked.add("permit");
         may = allows;

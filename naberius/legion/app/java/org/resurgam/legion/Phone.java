@@ -73,6 +73,9 @@ interface Phone {
     /** Shows that something is being carried, so Android lets the app live. running 0: nothing any more. */
     void carry(int running, String words, int percent);
 
+    /** Whether another app has a file of a device open through this one. */
+    boolean lent();
+
     /** What was picked or shared stays readable as long as something is carried, also when the app is closed. */
     void hold(java.util.List<String> refs);
 
