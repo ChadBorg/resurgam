@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -16,7 +17,11 @@ import java.util.Map;
 final class Sounds {
     static final int RATE = 48000, BIG = 6 << 20, ALL = 24 << 20;
     private static final int MANY = 24;
-    private static final double AWAY = 120, BACK = 800, ASIDE = 0.3, LATE = 400;       // milliseconds, and how much is left when something else plays
+    private static final double AWAY = 110, BACK = 1600, ASIDE = 0.3, LATE = 400;      // milliseconds, and how much is left when something else plays
+    private static final double MIDDLE = 0.7, STEP = 2;                                // where a sound is as loud as it was made, and decibels from one of the ten steps to the next
+    private static final double LOUDEST = Math.pow(10, (1 - MIDDLE) * STEP / 2);
+    private static final int AHEAD = RATE / 200, HOLD = RATE / 60;                     // the brake for peaks: how far it looks ahead, how long it stays down (frames)
+    private static final double TOP = 0.87, LETS_GO = 1 - Math.exp(-1 / (0.16 * RATE));
 
     private static final class Tone {
         short[] pcm;
@@ -37,11 +42,16 @@ final class Sounds {
     private final Map<String, Tone> tones = new HashMap<>();
     private final List<Voice> voices = new ArrayList<>();
     private int held;
-    private boolean on = true, seen, aside;
-    private double volume = 0.7, master;
+    private boolean on = true, seen, aside, turned;
+    private double volume = MIDDLE, master;
+    private final double[] coming = new double[2 * AHEAD], needs = new double[HOLD], brakes = new double[AHEAD];       // rings: what is still to come out, and the brake
+    private double least = 1, brake = 1;
+    private int ring, since;
 
     Sounds(Files.Shelf shelf) {
         this.shelf = shelf;
+        Arrays.fill(needs, 1);
+        Arrays.fill(brakes, 1);
     }
 
     // ---------------------------------------------------------------- the files
@@ -171,7 +181,9 @@ final class Sounds {
     /** From the settings. Loops stay in mind while it is off. */
     synchronized void set(boolean on, double volume) {
         this.on = on;
-        this.volume = within(volume, 0, 1, 0.7);
+        volume = within(volume, 0, 1, MIDDLE);
+        turned |= volume != this.volume;
+        this.volume = volume;
     }
 
     /** Nobody looks: silent at once. Loops go on when they are back, the rest is over. */
@@ -184,8 +196,9 @@ final class Sounds {
         aside = yes;
     }
 
+    /** The ten steps go by ear: each is as much louder than the one before. */
     private double wanted() {
-        return !on || !seen ? 0 : volume * volume * (aside ? ASIDE : 1);
+        return !on || !seen || volume == 0 ? 0 : Math.pow(10, (volume - MIDDLE) * STEP / 2) * (aside ? ASIDE : 1);
     }
 
     /** Whether there is a reason to ask for the next piece. */
@@ -223,8 +236,9 @@ final class Sounds {
         boolean fresh = true;                           // the first sound after silence keeps its beginning
         for (Voice v : voices) fresh &= !v.begun;
         if (fresh) from = master = to;
-        double most = frames * 1000.0 / RATE / (to < from ? AWAY : BACK);       // away quickly, back gently
+        double most = LOUDEST * frames * 1000 / RATE / (to < from || turned ? AWAY : BACK);       // away quickly, back gently, and at once when it's turned up
         master = to > from ? Math.min(to, from + most) : Math.max(to, from - most);
+        turned &= master != to;
         for (Iterator<Voice> all = voices.iterator(); all.hasNext(); ) {
             Voice v = all.next();
             if (from == 0 && master == 0) {
@@ -233,7 +247,7 @@ final class Sounds {
             }
             int first = 0;
             if (!v.begun) {
-                double wait = v.at == 0 ? 0 : (v.at - when) * RATE / 1000;
+                double wait = v.at == 0 ? 0 : (v.at - when) * RATE / 1000 - AHEAD;
                 if (wait >= frames && !v.dying) continue;
                 if (v.dying || !v.loop && wait < -LATE * RATE / 1000) {
                     all.remove();
@@ -270,16 +284,36 @@ final class Sounds {
             if (v.loop && v.pos >= 2.0 * body) v.pos -= body;
             if (over) all.remove();
         }
+        double held = 0;
+        for (double b : brakes) held += b;
         for (int i = 0; i < frames; i++) {
-            double m = from + (master - from) * (i + 1) / frames;
-            for (int s = 0; s < 2; s++) out[2 * i + s] = (short) Math.round(32767 * soft(sum[2 * i + s] / 32768 * m));
+            double m = (from + (master - from) * (i + 1) / frames) / 32768, l = sum[2 * i] * m, r = sum[2 * i + 1] * m;
+            int at = ring % AHEAD;
+            held -= brakes[at];
+            held += brakes[at] = brake(TOP / Math.max(TOP, Math.max(Math.abs(l), Math.abs(r))));
+            out[2 * i] = (short) Math.round(32767 * coming[2 * at] * held / AHEAD);
+            out[2 * i + 1] = (short) Math.round(32767 * coming[2 * at + 1] * held / AHEAD);
+            coming[2 * at] = l;
+            coming[2 * at + 1] = r;
+            ring = (ring + 1) % (AHEAD * HOLD);
         }
         return any();
     }
 
-    /** Below 0.6 as it is, above it bends, and never reaches 1. */
-    private static double soft(double x) {
-        double a = Math.abs(x);
-        return a <= 0.6 ? x : Math.signum(x) * (0.6 + 0.39 * Math.tanh((a - 0.6) / 0.39));
+    /** What would go over the top is held down as a whole, a moment before it comes and gently afterwards, so nothing is ever bent. need: how much of this sample there may be. */
+    private double brake(double need) {
+        needs[ring % HOLD] = need;
+        since++;
+        if (need <= least) {
+            least = need;
+            since = 0;
+        } else if (since >= HOLD) {                     // the deepest one has gone by: which is the deepest now?
+            least = 1;
+            for (int i = 0; i < HOLD; i++) if (needs[(ring + AHEAD * HOLD - i) % HOLD] < least) {
+                least = needs[(ring + AHEAD * HOLD - i) % HOLD];
+                since = i;
+            }
+        }
+        return brake = least < brake ? least : brake + (least - brake) * LETS_GO;
     }
 }

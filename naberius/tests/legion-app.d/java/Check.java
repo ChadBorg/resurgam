@@ -262,6 +262,9 @@ public final class Check {
         want("an address outside", Check.top.ask("link", "code", "ABCDEFGH", "at", "8.8.8.8").optString("words").startsWith("That isn't an address in Tailscale"));
         fake.key = new byte[32];
         fake.keep("box", "127.0.0.1:" + world.port);
+        fake.kept.put("volume", "1.0");
+        want("10 of 10 from before 1.0.3 was as loud as 3 is now: back to 7, so nobody gets a fright", new Shell(fake, fake, fake).state().optJSONObject("set").optDouble("volume"), .7);
+        want("and only once", fake.kept.getOrDefault("volume", "").isEmpty());
         want("just started: it's calling, not \"doesn't answer\"", new Shell(fake, fake, fake).state().optString("why"), "asking");
         fake.forget();
         fake.asked.clear();
@@ -1380,7 +1383,9 @@ public final class Check {
         });
         for (String good : new String[] {"click", "hum", "both", "loud", "fire", "lies"}) want("a sound: " + good, s.load(good));
         for (String no : new String[] {"eight", "minus", "none", "text", "nowhere", "../click", "", "a/b", "CLICK"}) want("not one: " + no, !s.load(no));
-        s.set(true, 1);
+        files.put("deep", wav(48000, 1, i -> Math.min(1, i / 4800.) * Math.sin(i * 2 * Math.PI * 60 / 48000), 48000 * 3));
+        want("a deep one", s.load("deep"));
+        s.set(true, .7);                                // there a sound is as loud as it was made
         want("nobody looks: nothing begins", s.play("p", "0", "click", 0, 1, 0, 1, false, 0) && !s.any());
         s.seen(true);
         want("nothing there, nothing to do", !s.any() && !s.fill(new short[1920], 0));
@@ -1432,9 +1437,21 @@ public final class Check {
         s.set(false, 1);
         heard(s, 70000, 300);
         want("switched off", !s.any());
-        s.set(true, .5);
-        a = heard(s, 71000, 1000);
-        want("half is a quarter for the ear's sake", Math.abs(loudest(a, 900, 1000, 0) / (double) high - .25) < .03);
+        double before = 0;
+        for (int i = 1; i <= 10; i++) {
+            s.set(true, i / 10.);
+            a = heard(s, 71000 + 2000 * i, 2000);
+            double is = 20 * Math.log10(loudest(a, 1900, 2000, 0) / (double) high);
+            if (i == 1) want("1 of 10 is still there", Math.abs(is + 12) < .3);
+            else if (Math.abs(is - before - 2) > .3) want("the ten steps go by ear, two decibels each: " + i, is - before, 2);
+            before = is;
+        }
+        want("10 of 10: twice as strong as 7", Math.abs(before - 6) < .5);
+        s.set(true, 0);
+        want("0 is nothing", loudest(heard(s, 95000, 400), 200, 400, 0), 0);
+        s.set(true, .7);
+        heard(s, 96000, 300);
+        want("turned up, it's there at once", Math.abs(loudest(heard(s, 96300, 100), 0, 100, 0) / (double) high - 1) < .05);
         s.gone("q");
         heard(s, 72000, 400);
         want("another page's end changes nothing", s.any());
@@ -1443,9 +1460,22 @@ public final class Check {
         want("the page is gone, its loop as well", !s.any());
 
         s.set(true, 1);
+        s.play("p", "d", "deep", 0, 1, 0, 1, false, 0);  // 60 waves a second at 10 of 10, far over the top
+        a = heard(s, 0, 2600);
+        double in = 0, by90 = 0, whole = 0;
+        for (int i = 0; i < 48000; i++) {
+            double x = a[2 * (i + 72000)] / 32768., w = i * 2 * Math.PI * 60 / 48000;
+            in += x * Math.sin(w) / 24000;
+            by90 += x * Math.cos(w) / 24000;
+            whole += x * x / 48000;
+        }
+        double bent = 1 - (in * in + by90 * by90) / 2 / whole;
+        want(String.format("too much is held down, not bent (%.2f %% of it is something else), and never over -1 dB", 100 * Math.sqrt(Math.max(0, bent))), bent < 1e-4 && loudest(a, 0, 2600, 0) < 29200 && loudest(a, 1000, 2600, 0) > 28000);
+        s.hush("", 10);
+        heard(s, 2600, 600);
         for (int i = 0; i < 40; i++) s.play("p", "" + i, "loud", 0, 1, 0, 1, false, 0);
         a = heard(s, 0, 600);
-        want("forty at once: full, never broken (" + loudest(a, 100, 500, 0) + ", steps of " + jump(a) + ")", loudest(a, 100, 500, 0) > 30000 && jump(a) < 6000);
+        want("forty at once: full, never broken (" + loudest(a, 100, 500, 0) + ", steps of " + jump(a) + ")", loudest(a, 100, 500, 0) > 28000 && loudest(a, 0, 600, 0) < 29200 && jump(a) < 6000);
         s.hush("", 50);
         heard(s, 600, 200);
         long begun = System.nanoTime();

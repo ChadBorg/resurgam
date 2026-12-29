@@ -233,8 +233,8 @@ The cave's sounds go through the shell, not through `<audio>` or an AudioContext
     Shell.hush(id, fade)                            // ends it (300 ms). Without id: everything on both pages
 
 `at`: when it should be **heard**, by `Shell.clock()`. Ask 150 ms ahead or more and it fits the picture to a few milliseconds; without `at` it comes as soon as it can (about a tenth of a second). More than 400 ms late: not at all. `volume` 0 to 1, `pan` -1 (left) to 1, `rate` 0.25 to 4 (1.05 or 0.95 now and then, and no two steps sound the same), `fade` in ms at the beginning (2, a loop 400).
-A loop lays its last 0.4 seconds over its beginning: any even recording goes on without a seam. At most 24 at once, then the oldest goes.
-**The files:** `ui/sound/name.wav` (a-z 0-9 -), 16 bit PCM, one channel (or two), 8 to 48 kHz. For soft, dark sounds 22050 Hz and one channel are plenty: a minute is 2.6 MB. One file at most 6 MB, all of them 24 MB in memory; for the app's size better stay under 6 MB together.
+A loop lays its last 0.4 seconds over its beginning: any even recording goes on without a seam. At most 24 at once, then the oldest goes. Together they never go over -1 dB: a brake that sees peaks 5 ms ahead holds everything down for a moment, nothing is bent.
+**The files:** `ui/sound/name.wav` (a-z 0-9 -), 16 bit PCM, one channel (or two), 8 to 48 kHz. For soft, dark sounds 22050 Hz and one channel are plenty: a minute is 2.6 MB. **A handheld's loudspeaker gives next to nothing below 350 Hz**: what is to be heard on the Thor lies above it, the deep is for headphones. `heard.mjs` and `ear.js` measure what's left above 300 Hz. One file at most 6 MB, all of them 24 MB in memory; for the app's size better stay under 6 MB together.
 **Nobody looks: silent within 120 ms**, by itself. Loops go on when they come back, the rest is over. When he sleeps, `Shell.hush()`. When a page goes, what it began goes as well.
 In the tests (`legion-app.sh desk`) what the Thor would play is written to `heard.wav` beside the pictures, in real time with all the silence; `(await t.desk("began")).clock` is the clock of its first sample.
 
@@ -295,7 +295,7 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
 
     Shell.set({swapab: true})       // A and B the other way round, if the Thor's buttons don't fit what is printed on them
     Shell.set({feel: false})        // nothing is felt any more (vibrate(ms) still is)
-    Shell.set({sound: true, volume: 0.7})       // one switch, one volume (0 to 1, felt evenly). On and at 7 of 10 at the beginning: as loud as the sample the owner liked
+    Shell.set({sound: true, volume: 0.7})       // one switch, one volume in ten steps by ear, 2 dB each. On and at 7 of 10 at the beginning, where a sound is as loud as it was made
     Shell.set({drives: true})       // "My PC and my Go in other apps' file boxes". Off: also what was allowed before opens nothing
     Shell.set({second: "auto" | "activity" | "presentation" | "off"})     // how the second screen is opened. For the settings: "Second screen": on ("auto"), off
 
