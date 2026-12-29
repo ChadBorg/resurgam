@@ -909,6 +909,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         return store.append(ref);
     }
 
+    @Override public String version(InputStream in) {
+        return Store.version(in);
+    }
+
     @Override public String finish(String ref, String name, long time) throws IOException {
         return store.finish(ref, name, time);
     }

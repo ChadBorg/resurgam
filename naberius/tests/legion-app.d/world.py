@@ -123,7 +123,7 @@ def fill(go, box, thor):
         with open(at, "wb") as f:
             f.write(data)
     put(go.home + "/Videos/film.mp4", r.randbytes(12_345_678))
-    put(go.home + "/Videos/empty.mp4", b"")
+    put(go.home + "/Videos/empty.mp4", b""); os.utime(go.home + "/Videos/empty.mp4", (time.time() - 60,) * 2)          # empty for long: a new one counts as not yet written
     put(go.home + "/Downloads/big.bin", r.randbytes(40_000_000))
     put(go.home + "/Downloads/save game.zip", r.randbytes(300_000))
     put(go.home + "/Downloads/setup.exe", b"MZ" + r.randbytes(5000))
@@ -274,10 +274,19 @@ class World:
         except OSError:
             return ""
 
+    def there(self, o):
+        return os.path.exists(self.path(o["at"]))
+
     def write(self, o):
         os.makedirs(os.path.dirname(self.path(o["at"])), exist_ok=True)
-        with open(self.path(o["at"]), "wb") as f:
-            f.write(bytes.fromhex(o["hex"]) if "hex" in o else random.Random(o["seed"]).randbytes(o["size"]))
+        b = bytes.fromhex(o["hex"]) if "hex" in o else random.Random(o["seed"]).randbytes(o["size"])       # first, or the file is empty for as long as that takes
+        def fills():
+            with open(self.path(o["at"]), "wb") as f:
+                f.write(b)
+        if o.get("empty"):                      # as many programs do it: empty first, and what's in it comes so many seconds later
+            open(self.path(o["at"]), "wb").close(); threading.Timer(o["empty"], fills).start()
+        else:
+            fills()
 
     def do(self, o):
         return getattr(self, o["who"]).do(*o["args"])

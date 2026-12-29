@@ -115,6 +115,13 @@ final class Line {
         }
     }
 
+    /** So many lines wait for more. */
+    int free() {
+        synchronized (idle) {
+            return idle.size();
+        }
+    }
+
     void wake() {
         synchronized (idle) {
             rests = false;
