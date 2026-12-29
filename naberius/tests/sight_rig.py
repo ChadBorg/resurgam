@@ -102,7 +102,7 @@ def eye():
     job = json.loads(sys.stdin.readline())
     tell = lambda **what: print(json.dumps(what), flush=True)
     try:
-        sock = socket.create_connection(tuple(job["to"]), 5); sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock = socket.create_connection((job["host"], job["port"]), 5); sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         if job["door"]:
             door(sock, job)
     except (OSError, ValueError):
@@ -118,7 +118,7 @@ def eye():
 def door(sock, job):
     """The PC listens where it always does, so there it goes through its usual door."""
     sock.settimeout(25)
-    sock.sendall(f"GET {job['door']} HTTP/1.1\r\nHost: {job['to'][0]}:{job['to'][1]}\r\nConnection: Upgrade\r\nUpgrade: legion-sight\r\n\r\n".encode())
+    sock.sendall(f"GET {job['door']} HTTP/1.1\r\nHost: {job['host']}:{job['port']}\r\nConnection: Upgrade\r\nUpgrade: legion-sight\r\n\r\n".encode())
     first = S.one_line(sock, 2000)
     while S.one_line(sock, 2000).strip():
         pass
@@ -131,7 +131,7 @@ class Glass:
     def __init__(self, id_=None, key=None):
         self.ear = socket.create_server(("127.0.0.1", 0)); self.port = self.ear.getsockname()[1]
         self.id, self.key, self.sock, self.strangers = id_ or secrets.token_hex(16), key, None, 0
-        self.lag, self.count, self.gaps, self.shape, self.words, self.last, self.trips = [], 0, [], None, [], 0, []
+        self.lag, self.count, self.gaps, self.shape, self.words, self.last, self.trips, self.lock = [], 0, [], None, [], 0, [], threading.Lock()
 
     def let_in(self, patience=60):
         self.ear.settimeout(patience)
@@ -147,15 +147,29 @@ class Glass:
         raise S.Broken("too many strangers")
 
     def say(self, kind, data=b""):
-        self.sock.sendall(S.record(kind, data))
+        with self.lock:
+            self.sock.sendall(S.record(kind, data))
 
     def look(self, seconds, slow=0, keep=None):
         """Watches for so long. slow: what this end needs for each picture."""
-        end, ping = time.monotonic() + seconds, 0
+        end, over = time.monotonic() + seconds, threading.Event()
         self.sock.settimeout(S.QUIET)
+        def ping():
+            while not over.is_set():
+                try:
+                    self.say(S.PING, struct.pack(">Q", now()))
+                except OSError:
+                    return
+                over.wait(.5)
+        threading.Thread(target=ping, daemon=True).start()
+        try:
+            self.watch(end, slow, keep)
+        finally:
+            over.set()
+        return self
+
+    def watch(self, end, slow, keep):
         while time.monotonic() < end:
-            if time.monotonic() - ping > .5:
-                ping = time.monotonic(); self.say(S.PING, struct.pack(">Q", now()))
             kind, flags, when, data = S.hear(self.sock, S.SENT)
             if kind == S.PICTURE:
                 t = now()
@@ -173,7 +187,6 @@ class Glass:
                 self.words.append(json.loads(bytes(data)))
             elif kind == S.ECHO:
                 self.trips.append((now() - struct.unpack(">Q", data)[0]) / 1000)
-        return self
 
     def result(self):
         lag, gaps = sorted(self.lag) or [0], sorted(self.gaps) or [0]

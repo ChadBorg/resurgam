@@ -451,7 +451,8 @@ class Sights:
             if s["line"] or s["state"] == "over":
                 return None
             s["line"], s["life"] = sock, time.monotonic()
-            self.change(s, state="on", words="")
+            if s["state"] != "on":
+                self.change(s, state="on", words="")
         try:
             sock.settimeout(QUIET); page_ = Web(web)
             while True:
@@ -558,7 +559,8 @@ class Shown:
             host, _, port = (s["at"] or self.me.box).rpartition(":")
             if len(key) != 32 or not self.open() or s.get("by") not in ("thor", "box") or not (L.ALONE and host == "127.0.0.1" or L.linked(host) and L.inside(host)):
                 raise ValueError
-            job = {"id": id_, "key": key.hex(), "to": [host, int(port)], "door": "" if s["at"] else f"/sight/line?id={id_}", "by": {"thor": "your Thor", "box": "your PC"}[s["by"]], "can": wishes(s.get("can"))}
+            can = wishes(s.get("can"))          # flat, because the eye reads only that
+            job = {"id": id_, "key": key.hex(), "host": host, "port": int(port), "door": "" if s["at"] else f"/sight/line?id={id_}", "by": {"thor": "your Thor", "box": "your PC"}[s["by"]], **can, "codecs": " ".join(can["codecs"])}
         except (KeyError, TypeError, ValueError):
             return self.tell(id_, "over", "broken")
         with self.lock:
