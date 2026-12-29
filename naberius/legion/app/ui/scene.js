@@ -49,7 +49,7 @@ export function draw(stage, s) {
   stage.start()
   // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
   if (s.away) { put("feet", feet, X, Y); if (s.lone) lamps.push({x: X + 2, y: Y - 16, z: 30, r: 48, k: .8 * s.lone, own: [6, 7].some(i => s.own?.(i) > .5) ? 1 : 0}) }          // it's the light of the two pairs in front, so it has their colour
-  for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: 34, r: .5 * (o.rx || 95), k: .5 * lit, own: 1}) }
+  for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: 34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5; if (kind !== back) return

@@ -116,7 +116,7 @@ void main(){
     float hot = 0., other = 0.; bool cloth = layer == 3 && (m == 3 || m == 4 || m == 33);          // his coat, its lining, and the cover of his book
     for (int i = 0; i < count; i++) {
       vec3 L = vec3(lamp[i].xy - q, lamp[i].z - z); float fold = 1.;
-      if (cloth && lamp[i].w < 0.) { fold = (own > .5 ? 1. : own > -.5 ? .42 : .08) * (1. - smoothstep(14., 44., L.y)); L.z = 17.; L.y *= .55; }      // reach below 0: this candle stands right at his coat. It doesn't print its round light on it, that runs up the ridges of the folds from below, leaves the valleys dark and is gone at his belt
+      if (cloth && lamp[i].w < 0.) { fold = (own > .5 ? 1. : own > -.5 ? .42 : .08) * (1. - smoothstep(14., 44., L.y)); L.z = 17.; L.y *= .55; } else if (lamp[i].w < 0. && how[i].y > .5) { bool flat_ = layer < 3 && q.y > floorY; L.y *= flat_ ? 3.4 : 1.8; fold = flat_ ? .5 : m == 27 ? .1 : .6; }      // reach below 0: this candle stands right at his coat. It doesn't print its round light on it, that runs up the ridges of the folds from below, leaves the valleys dark and is gone at his belt. And the light of a seal lies flat on the stone, wide as the seal, climbs only a little up what stands beside it, and finds nothing in the dark under the chair
       float d = length(L), r = lamp[i].w, e = 1. + d * d / (r * r), k = fold * how[i].x * max(0., dot(N, L / d) * .82 + .18) / (e * sqrt(e)); hot += k * (1. - how[i].y); other += k * how[i].y; }
     if (fire.w > .02) {
       vec3 L = vec3(fire.xy - q, fire.z - z); float d = length(L), k = fire.w * max(0., dot(N, L / d) * .9 + .1) * 1.25 / (1. + d * d / 1500.);

@@ -14,7 +14,7 @@ export function seal({k = 1, heat = 1, foot = [-60, 4], rx = 95, ry = 23, inside
     let [x, y] = foot, a = i / 9 * TAU + .5 * grain(i, 3); for (let j = 0; j < 26 + 22 * grain(i, 5); j++) { a += (grain(i, j + 9) - .5) * .9; x += Math.cos(a); y += Math.sin(a) * .34; if (Math.hypot(x / rx, y / ry) > 1.06) break; hit(x, y, j < 7 ? 1.4 : -.4) }
   }
   const lit = v => (heat > .06 ? -2.4 + 4.6 * heat + v * heat : -9)
-  for (const [id, v] of at) { const y = Math.round(id / 999), x = id - 999 * y; for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (!at.has(id + a + 999 * b)) { const g = heat * (.5 + v * .3); if (b === 1) s.put(x + s.ox, y + 1 + s.oy, M.dark, 0, 0, -1); else if (g > .55 && grain(x + a, y + b) < g - .3) s.put(x + a + s.ox, y + b + s.oy, M.ember, 0, 0, -2.4) } }
+  for (const [id, v] of at) { const y = Math.round(id / 999), x = id - 999 * y; for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (!at.has(id + a + 999 * b)) { const g = heat * (.5 + v * .3); if (b === 1) s.put(x + s.ox, y + 1 + s.oy, M.dark, 0, 0, -1); else if (g > .55 && grain(x + a, y + b) < g - .3 || g > .3 && (x + a + y + b & 1)) s.put(x + a + s.ox, y + b + s.oy, M.ember, 0, 0, -2.4) } }          // and right beside a line the stone has something of its light
   for (const [id, v] of at) { const y = Math.round(id / 999), x = id - 999 * y, l = lit(v) + (grain(x, y) > .8 ? -1 : 0); if (l > -5) s.put(x + s.ox, y + s.oy, M.ember, 0, 0, l); else s.put(x + s.ox, y + s.oy, M.dark, 0, 0, -1.4) }
   return s
 }
@@ -31,14 +31,16 @@ export function runner({way, k = 1, wide = 9, tail = .55, seed = 1, to = [0, 0]}
   })
   return s
 }
-// A hand made of dark that has hold of him. way: from the floor up to the wrist; dir: which way its fingers close; big: how large
-export function holds({way, dir = 1, big = 1, seed = 1, to = [0, 20]}) {
+// A hand made of dark that has hold of him. way: from the floor up to the wrist; dir: which way its fingers close; big: how large; tight: 1 it closes harder. Its inside is a dark red, so that it's a hand on a dark screen as well, and not only its edge
+export function holds({way, dir = 1, big = 1, seed = 1, tight = 0, to = [0, 20]}) {
   const X = way.map(p => p[0]), Y = way.map(p => p[1]), x0 = Math.min(...X) - 26, y0 = Math.min(...Y) - 26, s = new Sheet(Math.ceil(Math.max(...X) + 26 - x0), Math.ceil(Math.max(...Y) + 12 - y0), -Math.floor(x0), -Math.floor(y0)), [x, y] = way[way.length - 1], [a, b] = way[way.length - 2], d = Math.hypot(x - a, y - b) || 1, u = [(x - a) / d, (y - b) / d]
+  const IN = M.lining, LIFT = -1.6, sinews = (x, y) => (soft(x * .45 + y * .05 + seed * 9, y * .06) > .56 ? -1.6 : 0) - (y > -80 ? .035 * (y + 80) : 0), curl = .55 + .3 * tight, long = .6 - .12 * tight
   edged(s, to, () => {
-    s.line(way, way.map((_, i) => mix(13, 6, i / (way.length - 1)) * big), M.dark, {lift: -2}); for (let i = 1; i < 9; i++) { const j = grain(i, seed) * (way.length - 1), q = Math.min(way.length - 2, Math.floor(j)), e = j - q, p = [mix(way[q][0], way[q + 1][0], e), mix(way[q][1], way[q + 1][1], e)], o = i % 2 ? 1 : -1; s.line([[p[0], p[1]], [p[0] + o * (7 + 4 * grain(i, 7)) * big, p[1] - (8 + 6 * grain(i, 8)) * big]], [5 * big, 1], M.dark, {lift: -2}) }          // flames of it along the arm
-    s.line([[x, y], [x + u[0] * 6 * big, y + u[1] * 6 * big]], [9 * big, 11 * big], M.dark, {lift: -2})
-    for (let i = 0; i < 4; i++) { const c = (i - 1.5) * .46, f = [u[0] * Math.cos(c) - u[1] * Math.sin(c), u[0] * Math.sin(c) + u[1] * Math.cos(c)], l = [12, 15, 14, 11][i] * big, k = [x + (u[0] * 7 + f[0] * l * .6) * big, y + (u[1] * 7 + f[1] * l * .6) * big]; s.line([[x + u[0] * 5 * big, y + u[1] * 5 * big], k, [k[0] + (f[0] * .3 + dir * .9) * l * .55, k[1] + (f[1] * .2 + .75) * l * .6]], [5 * big, 3.6 * big, 1], M.dark, {lift: -2}) }
-    s.line([[x, y], [x - dir * 7 * big, y - 3 * big], [x - dir * 8 * big, y + 5 * big]], [5 * big, 3.4 * big, 1], M.dark, {lift: -2})
+    s.line(way, way.map((_, i) => mix(13, 6, i / (way.length - 1)) * big), IN, {lift: LIFT, tone: sinews}); for (let i = 1; i < 9; i++) { const j = grain(i, seed) * (way.length - 1), q = Math.min(way.length - 2, Math.floor(j)), e = j - q, p = [mix(way[q][0], way[q + 1][0], e), mix(way[q][1], way[q + 1][1], e)], o = i % 2 ? 1 : -1; s.line([[p[0], p[1]], [p[0] + o * (7 + 4 * grain(i, 7)) * big, p[1] - (8 + 6 * grain(i, 8)) * big]], [5 * big, 1], IN, {lift: LIFT}) }          // flames of it along the arm
+    s.line([[x, y], [x + u[0] * 6 * big, y + u[1] * 6 * big]], [9 * big, 11 * big], IN, {lift: LIFT})
+    for (let i = 0; i < 4; i++) { const c = (i - 1.5) * .46, f = [u[0] * Math.cos(c) - u[1] * Math.sin(c), u[0] * Math.sin(c) + u[1] * Math.cos(c)], l = [12, 15, 14, 11][i] * big, k = [x + (u[0] * 7 + f[0] * l * long) * big, y + (u[1] * 7 + f[1] * l * long) * big]; s.line([[x + u[0] * 5 * big, y + u[1] * 5 * big], k, [k[0] + (f[0] * .3 + dir * .9) * l * curl, k[1] + (f[1] * .2 + .75) * l * (.6 + .2 * tight)]], [5 * big, 3.6 * big, 1], IN, {lift: LIFT}) }
+    s.line([[x, y], [x - dir * 7 * big, y - 3 * big], [x - dir * 8 * big, y + 5 * big]], [5 * big, 3.4 * big, 1], IN, {lift: LIFT})
+    for (let i = 0; i < 3; i++) { const c = (i - 1) * .4, f = [u[0] * Math.cos(c) - u[1] * Math.sin(c), u[0] * Math.sin(c) + u[1] * Math.cos(c)]; s.line([[x + u[0] * 2 * big, y + u[1] * 2 * big], [x + (u[0] * 6 + f[0] * 6) * big, y + (u[1] * 6 + f[1] * 6) * big]], 1, M.dark, {lift: -2}) }
   }, .4)
   return s
 }
@@ -47,7 +49,7 @@ export function grown(s, y, foot, high, k, seed = 0, cx = 0) {
   const W = s.w, out = s.data.slice(), up = (a, b) => (foot - (y - s.oy + b)) / high, line = (a, b) => {                      // tongues of it: broad at the foot, a point above, each leaning its own way
     const Y = y - s.oy + b; let best = 0; for (const [w, h, o] of [[13, .15, 3], [8, .09, 40], [5, .045, 77]]) { const x = a - s.ox + cx + 2.6 * Math.sin(Y * .11 + o + seed * 1.6) + o, c = Math.floor(x / w), p = x / w - c, m = .3 + .4 * grain(c + 90, o), t = p < m ? p / m : (1 - p) / (1 - m); best = Math.max(best, h * (.35 + .9 * grain(c + 50, o + seed * 7)) * t ** 1.9) } return best * 1.5 - .06 }
   for (let b = 0; b < s.h; b++) for (let a = 0; a < W; a++) { const i = (b * W + a) * 4; if (!s.data[i + 3]) continue; const m = s.data[i], d = k * 1.16 - .1 + line(a, b) - up(a, b); if (d <= 0 || m === M.eye) continue
-    const e = k < 1 ? k * 1.16 - .1 + line(a, b - 1) - up(a, b - 1) : 1, l = k < 1 ? Math.min(line(a - 1, b), line(a + 1, b)) - up(a, b) + k * 1.16 - .1 : 1; if (e <= 0) s.put(a, b, M.ember, 0, 0, 1.4); else if (l <= 0) s.put(a, b, M.eye, 0, 0, -.8); else if (m === M.rim) s.put(a, b, M.eye, 0, 0, -3); else s.put(a, b, M.dark, 0, 0, -2) }
+    const e = k < 1 ? k * 1.16 - .1 + line(a, b - 1) - up(a, b - 1) : 1, l = k < 1 ? Math.min(line(a - 1, b), line(a + 1, b)) - up(a, b) + k * 1.16 - .1 : 1; if (e <= 0) s.put(a, b, M.ember, 0, 0, 1.4); else if (l <= 0) s.put(a, b, M.eye, 0, 0, -.8); else if (m === M.rim) s.put(a, b, M.eye, 0, 0, -3); else s.put(a, b, M.dark, 0, 0, -7) }          // so black that no light finds anything on it: else the seal and the candles would paint a box on him
   return s
 }
 // He's pulled through. all: everything of him in one sheet; it runs down through the middle of the seal like a cloth through a ring, and his ears and eyes are the last of it. k: 0 he still stands, 1 it's all gone
