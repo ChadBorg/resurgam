@@ -17,7 +17,7 @@ export function vee({n = 0, wide = 1, turning = 0, lean = 0} = {}) {
     for (const d of [-1, 1]) {
       const a = phi(d), nx = d * Math.cos(a), ny = Math.sin(a), e = [d * Math.sin(a) * R, -Math.cos(a) * R], q = (x, y, k) => [x + nx * k, y + ny * k]
       s.poly([q(0, 0, T), q(...e, T), q(...e, T + 3), q(d * .5, 1, T + 3.4)], M.tome, {flat: true, lift: 1}); s.line([q(0, 1, T + 3), q(...e, T + 3)], 1, M.tome, {lift: -1.4})                    // the cover, edge on
-      for (let j = 0; j <= 60; j++) for (let k = 0; k <= 14; k++) { const u = j / 60, c = k / 14, [x, y] = P(d, u, 1), w = Math.floor(c * 5.99); s.dot(x * (1 - c) + (e[0] * u + nx * T) * c, y * (1 - c) + (e[1] * u + ny * T) * c, M.page, (w % 2 ? -.6 : 2.6) + (grain(j >> 3, w + d * 9) > .8 ? -2 : 0)) }          // the heads of all the pages, layer on layer
+      for (let j = 0; j <= 60; j++) for (let k = 0; k <= 14; k++) { const u = j / 60, c = k / 14, [x, y] = P(d, u, 1), w = Math.floor(c * 5.99); s.dot(x * (1 - c) + (e[0] * u + nx * T) * c, y * (1 - c) + (e[1] * u + ny * T) * c, M.page, (w % 2 ? -1.8 : 1.2) + (grain(j >> 3, w + d * 9) > .8 ? -2 : 0)) }          // the heads of all the pages, layer on layer
       s.poly([q(e[0] - d * Math.sin(a) * 5, e[1] + Math.cos(a) * 5, T - .4), q(...e, T - .4), q(...e, T + 3.4), q(e[0] - d * Math.sin(a) * 7, e[1] + Math.cos(a) * 7, T + 3.4)], M.gold, {flat: true, lift: -1})          // worn metal at the corners
     }
     s.poly([[-T - 2, 1], [-3, T + 2], [3, T + 2], [T + 2, 1], [2, 3], [-2, 3]], M.tome, {flat: true, lift: .4})                                               // its back

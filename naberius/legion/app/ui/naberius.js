@@ -167,20 +167,20 @@ function digit(s, p, w, claw = 2.6) {
   for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < s.w - 1; x++) { const k = y * s.w + x; if (at(x, y)) { const i = k * 4; s.data.set(t.data.subarray(i, i + 4), i); s.mask[k] = 1 } else if (s.mask[k] && Math.hypot(x - root[0], y - root[1]) > w * .9 && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) s.put(x, y, M.dark, 0, 0, 0) }
 }
 function carries(s, shut, wrist) {
-  const T = p => p.map(([x, y]) => [wrist[0] - x, wrist[1] + y]), P = (p, o) => s.poly(T(p), M.pelt, {flat: true, ...o})
-  const knuckle = [[20, -3], [24.4, .2], [27, 4], [28, 8]]
-  const D = shut ? [[[29.4, -10.6], [32.4, -20.4], [27.4, -27.4]], [[35, -11], [38, -22], [33, -30.4]], [[39.4, -7], [43, -17.6], [39.6, -26]], [[40, 0], [45.4, -8.6], [44.6, -16]]]
-    : [[[24.4, -12.6], [25.4, -19.4], [24.4, -26]], [[31, -11], [33.4, -19], [32.8, -26.4]], [[37, -6.4], [40.8, -14.4], [41, -22]], [[38.6, .4], [43, -7.4], [43.2, -15.6]]]
-  const thumb = shut ? [[7, 0], [-1, -8.6], [-1.4, -17], [4.6, -22.6]] : [[7, 0], [.4, -9.6], [-1.8, -17], [.6, -24.6]]
+  const [WX, WY] = [Math.round(wrist[0]) + 3, Math.round(wrist[1]) + 1], T = p => p.map(([x, y]) => [WX - x, WY + y]), P = (p, o) => s.poly(T(p), M.pelt, {flat: true, ...o}), put = (x, y, m, l) => s.put(WX - x - 1 + s.ox, WY + y + s.oy, m, 0, 0, l)
+  // Fingers are set row by row, so that each keeps its width: the side towards the glow light, the other one dark. way: knuckle, bend, bend with the root of the claw, tip
+  const row = (way, w, claw) => { const at = y => { let i = 0; while (i < way.length - 2 && y < way[i + 1][1]) i++; const [a, b] = [way[i], way[i + 1]], k = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * k }, [, y1] = way[way.length - 2], tip = way[way.length - 1]
+    for (let y = way[0][1]; y >= y1; y--) { const c = w > 5 && y < y1 + 5 ? 1 : 0, l = Math.round(at(y) - w / 2) + (w > 5 && y < y1 + 2 ? 1 : 0); for (let i = 0; i < w - c; i++) put(l + i, y, M.pelt, i === 0 && y < way[0][1] - 1 && y !== way[1][1] ? 2 : i === w - 1 ? -1.4 : 0) }
+    const root = at(y1), n = y1 - tip[1]; for (let j = 1; j <= n; j++) { const c = [3, 3, 2, 2, 1, 1][Math.min(5, Math.floor((j - 1) * 6 / n))] + (claw && j < n / 2 ? 1 : 0), l = Math.round(root + (tip[0] - root) * (j / n) ** 1.5 - c / 2); for (let i = 0; i < c; i++) put(l + i, y1 - j, M.claw, i === c - 1 && c > 1 ? -1 : j === 1 ? -.6 : 1) } }
+  const F = [[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[31.8, 4], [35.4, -4], [38.8, -10], [36.8, -16]], [[36.8, 7], [41.4, 0], [44, -7], [42.2, -13]]]
   solid(s, 0, () => {
-    P([[-3, -3.6], [4, -3], [8, -5.4], [14, -7], [20, -6.6], [25, -3.6], [29, .6], [31, 5.4], [30.6, 9.6], [27, 12], [20, 11.6], [13, 9.6], [8, 6], [4, 3.6], [-3, 4]])
-    P([[3, 2.6], [8, 4], [15, 7.6], [22, 9.4], [28, 9.4], [30.6, 9.6], [27, 12], [20, 11.6], [13, 9.6], [7, 6], [3, 4], [-3, 4.4], [-3, 2]], {lift: -1.4})          // underneath it is dark
-    P([[4, -2.6], [9, -4.6], [13, -4], [12, 0], [7, 2.4], [3, 1]], {lift: 2})                                                                                      // the ball of the thumb
-    for (const [i, [x, y]] of knuckle.entries()) if (i) { const [u, v] = [(x + knuckle[i - 1][0]) / 2, (y + knuckle[i - 1][1]) / 2]; s.line(T([[u - 7, v + .6 + i * .4], [u - 1.4, v + .4]]), 1, M.dark) }          // the dips between the knuckles
-    for (const i of [3, 2, 1, 0]) digit(s, T([knuckle[i], ...D[i]]), [4.2, 4.4, 4.2, 3.6][i])
-    for (const [x, y] of knuckle) { s.poly(T([[x - 1.8, y + .4], [x + .2, y - 1.8], [x + 2, y - .2], [x, y + 1.8]]), M.pelt, {flat: true, lift: 2}); s.dot(...T([[x, y - 1]])[0], M.rim, -2.4) }
-    digit(s, T(thumb), 5.8, 3)
-  })
+    // the palm: the heel stands up on the left, the knuckles on the right, and in the hollow between them the back of the book lies two points deep
+    P([[1, -3.4], [4.4, -3.6], [6, -7], [10, -7.4], [12, -5], [15, -4], [18, -4.6], [19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9], [34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [4.4, 3.4], [1, 3.8]])
+    P([[1, 2], [5, 2], [9, 4], [16, 6.8], [25, 9.4], [33, 9.6], [38.4, 6.8], [38, 9], [34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [4.4, 3.4], [1, 3.8]], {lift: -1.4}); P([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], {lift: 2})
+    for (const [i, f] of F.entries()) row(f, i === 3 ? 4 : 5)
+    for (const [[x, y]] of F) for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, y + 1 + (i > 2 ? 1 : 0), M.pelt, 2)
+    row([[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]], 6)
+  }, -1.8, WY - 5 + s.oy)
 }
 // The other hand on a leaf: thumb behind the corner, the first claw before it, the other three curled out of the way
 function pinches(s, [X, Y]) {
@@ -202,11 +202,11 @@ function rests(s, [X, Y]) {
     for (const [x, y] of [[18.6, -3], [19.6, -.2], [17.8, 2.8], [14.6, 5.4]]) s.poly(T([[x - 1.8, y + .4], [x + .2, y - 1.8], [x + 2, y - .2], [x, y + 1.8]]), M.pelt, {flat: true, lift: 2})
   })
 }
-// A hand in one piece. Its edge: a thin light line against the room, and between two fingers a light side and a dark one. right: from which side the light comes
-function solid(s, right, draw) {
+// A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles
+function solid(s, right, draw, rim = -1.8, floor = 1e9) {
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); draw(); s.mask = null
-  for (let y = 2; y < s.h - 2; y++) for (let x = 2; x < s.w - 2; x++) { const k = y * s.w + x; if (mine[k] || !(mine[k - 1] || mine[k + 1] || mine[k - s.w] || mine[k + s.w])) continue; let n = 0; for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) n += mine[k + j * s.w + i]
-    if (n > 15 || n > 12 && !mine[right ? k + 1 : k - 1]) s.put(x, y, M.dark, 0, 0, 0); else if (n > 12) s.put(x, y, M.rim, 1, 0, -2.6); else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - s.w] ? 1 : 0) - (mine[k + s.w] ? 1 : 0), -1.8); if (was) was[k] = 1 }
+  for (let y = 2; y < s.h - 2; y++) for (let x = 2; x < s.w - 2; x++) { const k = y * s.w + x; if (mine[k] || y <= floor && !(mine[k - 1] || mine[k + 1] || mine[k - s.w] || mine[k + s.w])) continue
+    let l = 0, r = 0; for (let i = 1; i < 8; i++) { l = l || mine[k - i]; r = r || mine[k + i] } if (l && r) { if (mine[k + (right ? -1 : 1)]) s.put(x, y, M.pelt, 0, 0, -5); else if (mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!(mine[k - 1] || mine[k + 1] || mine[k - s.w] || mine[k + s.w])) continue; else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - s.w] ? 1 : 0) - (mine[k + s.w] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was
 }
