@@ -27,19 +27,32 @@ export class Sheet {
     const i = (y * this.w + x) * 4, d = this.data
     d[i] = mat; d[i + 1] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, nx))); d[i + 2] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, ny))); d[i + 3] = Math.max(1, Math.min(255, Math.round(128 + lift * 16)))
     if (this.mask) this.mask[y * this.w + x] = 1
+    const b = this.box; if (b) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y }
+  }
+  // Another sheet laid into this one, its 0,0 at x, y of this one's
+  lay(p, x, y, flip = false, lift = 0) {
+    const {w, h, mask, box} = this, W = p.w, X = Math.round(x) + this.ox + (flip ? p.ox - W : -p.ox), Y = Math.round(y) + this.oy - p.oy, from = p.dots ||= new Uint32Array(p.data.buffer, p.data.byteOffset, W * p.h), to = this.dots ||= new Uint32Array(this.data.buffer, this.data.byteOffset, w * h)
+    const a0 = Math.max(0, -X), a1 = Math.min(W, w - X), up = Math.round(lift * 16); for (let b = Math.max(0, -Y), end = Math.min(p.h, h - Y); b < end; b++) for (let a = a0, i = b * W, k = (Y + b) * w + X; a < a1; a++) {
+      const v = from[flip ? i + W - 1 - a : i + a]; if (!v) continue; to[k + a] = flip || up ? (v & 0xff00ff | (flip ? 255 - (v >> 8 & 255) : v >> 8 & 255) << 8 | Math.max(1, Math.min(255, (v >>> 24) + up)) << 24) >>> 0 : v          // which way a point faces is turned over with it
+      if (mask) { mask[k + a] = 1; if (box) { const x = X + a, y = Y + b; if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y } }
+    } return this
+  }
+  // The same picture on a sheet no larger than what is on it
+  trimmed() {
+    const {w: W, h: H, data} = this; let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (data[i]) { if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1 }
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), d = new Uint8Array(w * h * 4); if (x1) for (let y = 0; y < h; y++) d.set(data.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x0 + w) * 4), y * w * 4); return {data: d, w, h, ox: this.ox - x0, oy: this.oy - y0, more: this.more}
   }
   has(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.data[(y * this.w + x) * 4 + 3] > 0 }
   // Everything drawn inside gets one thin edge around it, over what was there before.
   group(draw, rim = MAT.rim, lift = 0) {
-    const was = this.mask, mask = this.mask = new Uint8Array(this.w * this.h); draw(); this.mask = null
-    const {w, h} = this
-    if (rim) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      if (mask[i]) continue
-      const l = x > 0 && mask[i - 1], r = x < w - 1 && mask[i + 1], u = y > 0 && mask[i - w], d = y < h - 1 && mask[i + w]
+    const {w, h, mask: was, box: wide} = this, mask = this.mask = new Uint8Array(w * h), box = this.box = [w, h, -1, -1]; draw(); this.mask = null; const [x0, y0, x1, y1] = box          // only where something was drawn
+    if (rim) for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x1 + 1); x++) {
+      const i = y * w + x; if (mask[i]) continue; const l = x > 0 && mask[i - 1], r = x < w - 1 && mask[i + 1], u = y > 0 && mask[i - w], d = y < h - 1 && mask[i + w]
       if (l || r || u || d) this.put(x, y, rim, (l ? 1 : 0) - (r ? 1 : 0), (u ? 1 : 0) - (d ? 1 : 0), lift)
     }
-    if (was) for (let i = 0; i < mask.length; i++) if (mask[i]) was[i] = 1
-    this.mask = was; return this
+    if (was) for (let y = y0; y <= y1; y++) for (let i = y * w + x0, e = y * w + x1; i <= e; i++) if (mask[i]) was[i] = 1
+    if (wide && x1 >= 0) { wide[0] = Math.min(wide[0], x0); wide[1] = Math.min(wide[1], y0); wide[2] = Math.max(wide[2], x1); wide[3] = Math.max(wide[3], y1) }
+    this.box = wide; this.mask = was; return this
   }
   turn(cx, cy, deg, scale = 1, dx = 0, dy = 0) { this.s = scale * this.z; const a = deg * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale; this.m = [c, s, -s, c, cx + dx - cx * c + cy * s, cy + dy - cx * s - cy * c].map(v => v * this.z); return this }
   straight() { this.s = this.z; this.m = [this.z, 0, 0, this.z, 0, 0]; return this }
@@ -54,10 +67,10 @@ export class Sheet {
     const inside = (x, r) => { let c = false; for (const v of r.cuts) if (x < v) c = !c; return c }
     const high = (x, r) => { const b = bump ? bump(x - this.ox, r.y - this.oy) : 0; if (flat) return b; let k = 0; if (inside(x, r)) { const e = r.near; let m = puff * puff; for (let i = 0; i < e.length; i += 5) { const X = x - e[i], Y = r.y - e[i + 1], t = Math.max(0, Math.min(1, (X * e[i + 2] + Y * e[i + 3]) / e[i + 4])), u = X - t * e[i + 2], v = Y - t * e[i + 3], d = u * u + v * v; if (d < m) m = d } k = Math.min(1, Math.sqrt(m) / puff) } return puff * Math.sqrt(1 - (1 - k) * (1 - k)) + b }
     const e = .7, plain = flat && !bump; for (let y = y0; y <= y1; y++) {
-      const cy = y + .5, here = row(cy); if (!here.cuts.length) continue; const over = plain ? null : row(cy - e), under = plain ? null : row(cy + e)
-      for (let x = x0; x <= x1; x++) {
-        const cx = x + .5; if (!inside(cx, here)) continue
-        const gx = plain ? 0 : (high(cx + e, here) - high(cx - e, here)) / (2 * e), gy = plain ? 0 : (high(cx, under) - high(cx, over)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
+      const cy = y + .5, here = row(cy), at = here.cuts; if (!at.length) continue; if (at.length > 2 || at[0] > at[1]) at.sort((a, b) => a - b); const over = plain ? null : row(cy - e), under = plain ? null : row(cy + e)
+      for (let i = 0; i < at.length; i += 2) for (let x = Math.max(x0, Math.ceil(at[i] - .5)), end = Math.min(x1, Math.ceil(at[i + 1] - .5) - 1); x <= end; x++) {
+        const cx = x + .5; if (plain) { this.put(x, y, mat, tilt[0], tilt[1], tone ? lift + tone(x - this.ox, y - this.oy) : lift); continue }
+        const gx = (high(cx + e, here) - high(cx - e, here)) / (2 * e), gy = (high(cx, under) - high(cx, over)) / (2 * e), l = Math.hypot(gx, gy, 1.1)
         this.put(x, y, mat, -gx / l + tilt[0], -gy / l + tilt[1], lift + (tone ? tone(x - this.ox, y - this.oy) : 0))
       }
     }
@@ -65,17 +78,19 @@ export class Sheet {
   }
   // A line with a width, from point to point. w may be a list.
   line(pts, w, mat, opt = {}) {
-    const p = pts.map(q => this.map(q)), W = i => (Array.isArray(w) ? w[Math.min(i, w.length - 1)] : w) * this.s, seen = new Map()
-    for (let i = 0; i + 1 < p.length; i++) {
-      const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1e-6, r = Math.max(W(i), W(i + 1)) / 2 + 1
-      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r)); y <= Math.min(this.h - 1, Math.ceil(Math.max(ay, by) + r)); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - r)); x <= Math.min(this.w - 1, Math.ceil(Math.max(ax, bx) + r)); x++) {
-        const cx = x + .5, cy = y + .5, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (len * len))), ex = cx - ax - t * dx, ey = cy - ay - t * dy, d = Math.hypot(ex, ey), h = (W(i) * (1 - t) + W(i + 1) * t) / 2
-        if (d > Math.max(h, .5)) continue
-        const k = y * this.w + x, was = seen.get(k), rel = d / Math.max(h, .5); if (was && was[0] <= rel) continue
-        seen.set(k, [rel, ex / Math.max(h, .8), ey / Math.max(h, .8), t + i])
+    const p = pts.map(q => this.map(q)), W = i => (Array.isArray(w) ? w[Math.min(i, w.length - 1)] : w) * this.s, n = p.length - 1; if (n < 1) return this
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1], r = Math.max(W(i), W(i + 1)) / 2 + 1; x0 = Math.min(x0, ax - r, bx - r); x1 = Math.max(x1, ax + r, bx + r); y0 = Math.min(y0, ay - r, by - r); y1 = Math.max(y1, ay + r, by + r) }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(this.w - 1, Math.ceil(x1)); y1 = Math.min(this.h - 1, Math.ceil(y1)); const wide = x1 - x0 + 1, high = y1 - y0 + 1; if (wide < 1 || high < 1) return this
+    const seen = new Float64Array(wide * high * 4)          // for every point the piece it's nearest to: how far from its middle (and 1), which way it faces, how far along
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1e-6, r = Math.max(W(i), W(i + 1)) / 2 + 1, left = Math.max(0, Math.floor(Math.min(ax, bx) - r)), right = Math.min(this.w - 1, Math.ceil(Math.max(ax, bx) + r)), wi = W(i), wj = W(i + 1)
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r)), low = Math.min(this.h - 1, Math.ceil(Math.max(ay, by) + r)); y <= low; y++) for (let x = left; x <= right; x++) {
+        const cx = x + .5, cy = y + .5, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (len * len))), ex = cx - ax - t * dx, ey = cy - ay - t * dy, h = (wi * (1 - t) + wj * t) / 2, most = Math.max(h, .5); if (Math.abs(ex) > most || Math.abs(ey) > most) continue
+        const d = Math.hypot(ex, ey); if (d > most) continue; const k = ((y - y0) * wide + x - x0) * 4, rel = d / most + 1; if (seen[k] && seen[k] <= rel) continue
+        seen[k] = rel; seen[k + 1] = ex / Math.max(h, .8); seen[k + 2] = ey / Math.max(h, .8); seen[k + 3] = t + i
       }
     }
-    for (const [k, [, nx, ny, t]] of seen) this.put(k % this.w, Math.floor(k / this.w), mat, nx * .9, ny * .9, (opt.lift || 0) + (opt.tone ? opt.tone(k % this.w - this.ox, Math.floor(k / this.w) - this.oy, t) : 0))
+    for (let y = y0, k = 0; y <= y1; y++) for (let x = x0; x <= x1; x++, k += 4) if (seen[k]) this.put(x, y, mat, seen[k + 1] * .9, seen[k + 2] * .9, (opt.lift || 0) + (opt.tone ? opt.tone(x - this.ox, y - this.oy, seen[k + 3]) : 0))
     return this
   }
   dot(x, y, mat, lift = 0, w = 1, h = 1, nx = 0, ny = 0) { const [a, b] = this.map([x, y]); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(Math.floor(a) + i, Math.floor(b) + j, mat, nx, ny, lift); return this }

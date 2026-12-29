@@ -37,11 +37,13 @@ export class Life extends Play {
   *glances(at) { const h = this.s.right; if (this.busy.right || h.up) return; h.up = true; h.tip = 2; h.y = -2; h.look = at > .5 ? 2 : 0; yield 40; h.tip = 6; yield 4; h.tip = 8; h.y = -1; h.look = 0; h.up = false }
   glance(at) { if (!this.asleep && this.time - (this.glanced || -99) > 12) { this.glanced = this.time; this.run(this.glances(at)) } }
   *noticed(b) { if (b.awake || b.mode !== "hang") return; b.awake = true; b.wake = .5; b.push = 2; yield 3; b.push = -2; b.wake = 1; yield 4; b.push = 1; b.nod = 1; yield 4; b.push = 0; b.nod = 0; yield 30; b.wake = 0; yield 2; b.wake = 1; yield 20; b.wake = .5; yield 8; b.wake = 0; b.awake = false }
+  // While he's up and about: was it on him? about.js puts its own in here
+  touched() { return false }
   // where: in points, from the ground between his feet
   poked(x, y) {
     const {s} = this, near = (h, d) => Math.abs(x - d * 34) < 24 && Math.abs(y + 98) < 16, flick = h => this.run((function* () { if (h.poked) return; h.poked = true; const {lid, look} = h; h.ear = .9; h.lid = 1; yield 3; h.lid = 0; h.look = 2; h.ear = -.6; yield 5; h.ear = 0; yield 26; h.look = look; h.lid = lid; h.poked = false })())
-    if (near(s.left, -1)) flick(s.left); else if (near(s.right, 1)) flick(s.right)
-    else if (Math.abs(x) < 17 && y < -84 && y > -140) this.run(this.looksUp())
+    const sits = !s.away && s.stands == null; if (sits && near(s.left, -1)) flick(s.left); else if (sits && near(s.right, 1)) flick(s.right)
+    else if (sits && Math.abs(x) < 17 && y < -84 && y > -140) this.run(this.looksUp())
     else { const g = GROUPS(0, 0).findIndex(g => Math.hypot(g.x - x, (g.y > 60 ? g.y - GY : g.y) - 14 - y) < 18); if (g >= 0) this.run((function* () { for (const [l, n] of [[2, 4], [1, 3], [-1, 4], [1, 3], [0, 1]]) { s.draught[g] = l * (g % 2 ? 1 : -1); yield n } })()) }          // a flame leans away from a finger
   }
   // He looks up, and that's all. But he was reading, and where was he? (lost, in quirks.js)

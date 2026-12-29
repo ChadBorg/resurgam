@@ -6,7 +6,7 @@ import {middle, side, arm} from "./naberius.js"
 import {DIPS, FLAT, neck, reached, faces, bend, lace} from "./necks.js"
 import {trunk, yoke, lap, back} from "./body.js"
 import {atShelf, kept} from "./shelf.js"
-import {walker} from "./walker.js"
+import {walker, PLAIN} from "./walker.js"
 import {figure, sleeved} from "./stand.js"
 import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
@@ -37,15 +37,15 @@ const falls = a => a.what === "case" && a.wrist[1] - a.elbow[1] > 4          // 
 const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.map(n => q(n, 2)).join("_") : typeof v === "number" ? q(v, 100) : v)).join(",")
 // s says how everything stands. See rest() for what there is.
 export function draw(stage, s) {
-  const put = (key, make, x, y, o) => stage.sprite(stage.part(key, make), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
+  const put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. grown: how far the dark has climbed up him, poured: how far he's been pulled through the seal. Then he's put together as one picture first, and the dark is laid on that
   const whole = s.grown > 0 || s.poured != null, heap = []
   // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
-  const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let inside = null, is = ""; if (!whole) { stage.one = null; if (!hole?.open) stage.raw = null } const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
-  const him = (key, make, x, y, o) => { if (!whole && !inside) { const p = stage.part(key, make); stage.sprite(p, x, y, o); return p } const raw = stage.raw ||= new Map(); let p = raw.get(key); if (!p) raw.set(key, p = make()); (inside || heap).push([p, x - X, y - Y, o && o.flip, o && o.lift]); is += `${key}@${x},${y};`; return p }
+  const hole = s.rent && {down: q(s.rent.down ?? 1, 12), open: q(s.rent.open ?? 1, 25)}; let inside = null, is = ""; if (!whole) stage.one = null; const seam = () => put("seam" + pose({...hole, hang: s.rent.hang || 0}), () => edges({...hole, hang: s.rent.hang || 0}), X, Y)
+  const him = (key, make, x, y, o, once) => { if (!whole && !inside) { const p = stage.part(key, make, once); stage.sprite(p, x, y, o); return p } const p = stage.drawn(key, make, once); (inside || heap).push([p, x - X, y - Y, o && o.flip, o && o.lift]); is += `${key}@${x},${y};`; return p }
   const him_all = (foot, high) => {
-    if (!heap.length) return; if (!stage.one || stage.one.is !== is) { const e = new Sheet(260, 216, 130, 190); for (const h of heap) into(e, ...h); stage.one = {is, e, id: stage.ones = (stage.ones || 0) + 1} } heap.length = 0; is = ""
-    const {e, id} = stage.one, g = q(s.grown ?? 1, 24), k = s.poured == null ? -1 : q(s.poured, 12), copy = () => Object.assign(new Sheet(e.w, e.h, e.ox, e.oy), {data: e.data.slice()}); put(`all${id},${g},${s.flame || 0},${k}`, () => { const d = grown(copy(), 0, foot, high, s.poured == null ? g : 1, s.flame || 0); return k < 0 ? d : poured(d, k, foot, high, s.goer ? s.goer.x : 0) }, X, Y)
+    if (!heap.length) return; if (!stage.one || stage.one.is !== is) { const e = new Sheet(260, 216, 130, 190); for (const h of heap) into(e, ...h); stage.one = {is, e, less: e.trimmed(), id: stage.ones = (stage.ones || 0) + 1} } heap.length = 0; is = ""
+    const id = stage.one.id, g = q(s.grown ?? 1, 24), k = s.poured == null ? -1 : q(s.poured, 12), e = k < 0 ? stage.one.less : stage.one.e, copy = () => Object.assign(new Sheet(e.w, e.h, e.ox, e.oy), {data: e.data.slice()}); put(`all${id},${g},${s.flame || 0},${k}`, () => { const d = grown(copy(), 0, foot, high, s.poured == null ? g : 1, s.flame || 0); return k < 0 ? d : poured(d, k, foot, high, s.goer ? s.goer.x : 0) }, X, Y, {}, true)
   }
   stage.start()
   // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
@@ -66,7 +66,7 @@ export function draw(stage, s) {
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
   if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X + AT + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
-  if (s.shelf) { const {x = -58, y = -27, ...o} = s.shelf; o.breath = Math.round(s.breath || 0); him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
+  if (s.shelf) { const {x = -58, y = -27} = s.shelf; him(...shelved(s), X + x, Y + y) }
   if (s.column) { const {x = 0, y = 0, ...o} = s.column; put("column" + pose(o), () => column(o), X + x, Y + y) }
   const before = s.goer && s.goer.y > -10; if (s.goer && !before) goer(s.goer); if (s.held) held(s.held)          // before: he has come round his chair and is in front of it
   him_all(-27, 134); if (s.waits && s.waits.y < -20 && !before) waits()
@@ -85,11 +85,12 @@ export function draw(stage, s) {
   function waits() { const {x = -24, y = -2, size = .9, ...st} = s.waits; wand(X + x, Y + y, {...st, size}) }
   // The staff back there, its foot at x, y. st: {y: how far it's up, lean: degrees}
   function wand(x, y, st, flip) {
-    const d = flip ? -1 : 1, g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), T = {...s.staff, stir: 0, size: st.size || BACK, bend: q(((st.lean || 0) - 2.6) / .4775, 1), shine: q(shine, 3)}; y -= st.y || 0; const p = him("staff" + pose(T), () => staff(T), x, y, {flip}), [a, b] = p.more.heart, c = {size: st.size || BACK, k: 1, turn: g.turn || 0, lit: 0, s0: g.s0 || 0, s1: g.s1 || 0, s2: g.s2 || 0, s3: g.s3 || 0, s4: g.s4 || 0}
+    const d = flip ? -1 : 1, g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), [T, key, make, rare] = cane(s.staff, st, q(shine, 3)); y -= st.y || 0; const p = him(key, make, x, y, {flip}, rare), [a, b] = p.more.heart, c = {size: st.size || BACK, k: 1, turn: g.turn || 0, lit: 0, s0: g.s0 || 0, s1: g.s1 || 0, s2: g.s2 || 0, s3: g.s3 || 0, s4: g.s4 || 0}
+    if (s.staff?.drop >= 0 && !whole && p.more.drop) { const [u, v] = p.more.drop(s.staff.drop), h = T.size * 2.4; stage.dot(x + d * u - 1, y + v - h, M.eye, -1, 2, 2 * h); stage.dot(x + d * u - 1, y + v - h / 2, M.eye, .6, 2, h) }          // the drop that climbs in it, laid over it: else each of its thirty steps would be a staff of its own
     const hx = x + d * a, hy = y + b - (g.up || 0); him("stone" + pose(c), () => crystal(c), hx, hy); if (Math.abs(x - X) > 50) lamps.push({x: hx, y: hy + 2, z: 10, r: 9 + 7 * shine, k: .35 + .6 * shine, own: 1})
   }
   // He himself on his feet, back there. staff: {x: where its foot stands before him, y, lean}
-  function goer({x, y = -27, flip, staff: st, ...o}) { if (o.t == null) o.breath = Math.round(s.breath || 0); for (const k in o) if (o[k] == null) delete o[k]; const k = (o.size || .82) / .82; if (st) wand(X + x + (flip ? -1 : 1) * st.x * k, Y + y, {...st, y: st.y * k, size: Math.round(50 * BACK * k) / 50}, flip); him("goer" + pose({...o, staff: st ? 1 : 0}), () => walker({...o, staff: st ? 1 : 0}), X + x, Y + y, {flip}) }
+  function goer(g) { const {x, y = -27, flip, staff: st} = g, k = (g.size || PLAIN.size) / PLAIN.size; if (st) wand(X + x + (flip ? -1 : 1) * st.x * k, Y + y, carries(g), flip); const [key, make] = walks(s); him(key, make, X + x, Y + y, {flip}) }
   // The book where he left it: on the seat, or on its way there. front: it falls out of the tear, before its edges. And a letter that a bat has laid on it
   function seat({x = -1, y = SEAT, tip, up, letter: l}) { if (up) put(`edge0,0,${up},0,false`, () => edge({lean: up}), X + x, Y + y); else if (tip != null) put(`tipped${tip}`, () => tipped(tip), X + x, Y + y); else put("edge0,0,0,0,true", () => edge({lean: 0, lies: true}), X + x, Y + y); if (l) paper(stage, s, {...l, x: X + l.x, y: Y + l.y}) }
   function hanging(b) { const o = {sway: q(b.sway || 0, 2), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0, breath: b.breath || 0, turn: b.turn || 0, ear: b.ear || 0, shiver: b.shiver || 0, yawn: b.yawn || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
@@ -143,6 +144,13 @@ export function draw(stage, s) {
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
+// What he looks like back there, and at his books: [its name, how it's drawn, and what of it can be drawn before, piece by piece]. Only what isn't as always is in the name, so the same picture never has two
+export function walks({goer: {x, y, flip, staff, ...g}, breath = 0}) { const o = {}; g.staff = staff ? 1 : 0; g.breath = g.t == null ? Math.round(breath) : 0; if (g.hold === 3 * g.staff) g.hold = null; for (const k in PLAIN) if (g[k] != null && g[k] !== PLAIN[k]) o[k] = g[k]; return ["goer" + pose(o), () => walker(o), ...["body", ...(o.arm === "read" ? ["book"] : [])].map(half => () => walker({...o, half}))] }
+// The staff back there. rare: a finger moves or a paper flies; that never comes again just like this
+const carries = ({size = PLAIN.size, staff: st}) => ({...st, y: st.y * size / PLAIN.size, size: Math.round(50 * BACK * size / PLAIN.size) / 50})
+export function cane(f, st, shine = 0) { const T = {...f, stir: 0, drop: -1, size: st.size || BACK, bend: Math.round(((st.lean || 0) - 2.6) / .4775), shine}; return [T, "staff" + pose(T), () => staff(T), T.one >= 0 || T.close > 0 || (T.fly || []).some(v => v)] }
+export const canes = (f, {goer: g, waits: w}, shine) => [g?.staff && carries(g), w].filter(Boolean).map(st => cane(f, st, shine).slice(1, 3)), shines = c => Math.min(1, [0, 1, 2, 3, 4].reduce((a, i) => a + (c["s" + i] || 0), 0) * .32)
+export function shelved({shelf: {x, y, ...o}, breath = 0}) { o.breath = Math.round(breath); return ["shelf" + pose(o), () => atShelf(o)] }
 // The marks of his claws in the slab, each toe a scratch with a lighter lower edge. They lie where his feet do, so with him there one doesn't see them
 function feet() {
   const s = new Sheet(100, 26, 50, 10); for (const [x, y, toes] of [[-18, 0, [[-12, 1], [-6, 5.4], [3, 6.4], [9, 2.6]]], [27.6, 3, [[-11, 3], [-3, 6.4], [6, 6], [12, 1.4]]]]) for (const [a, b] of toes) for (const [d, m, l] of [[1, M.rock, 3], [0, M.dark, -1]]) s.line([[x + a * .42, y + b * .3 + d], [x + a * .8, y + b * .8 + d], [x + a, y + b + d]], [1, 1.5, 1], m, {flat: true, lift: l})
@@ -164,4 +172,4 @@ export function rest(time) {
 }
 
 // One sheet laid into another, to where it stands in the picture
-function into(to, p, x, y, flip, lift = 0) { for (let b = 0; b < p.h; b++) for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (p.data[i + 3]) to.put(Math.round(x) + (flip ? p.ox - a - 1 : a - p.ox) + to.ox, Math.round(y) + b - p.oy + to.oy, p.data[i], (p.data[i + 1] / 127.5 - 1) * (flip ? -1 : 1), p.data[i + 2] / 127.5 - 1, (p.data[i + 3] - 128) / 16 + lift) } }
+const into = (to, p, x, y, flip, lift) => to.lay(p, x, y, flip, lift)

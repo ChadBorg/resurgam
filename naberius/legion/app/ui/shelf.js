@@ -4,7 +4,7 @@ import {MAT as M, Sheet, zoomed} from "./paint.js"
 import {side, nape, arm} from "./naberius.js"
 import {behind, sleeved} from "./stand.js"
 import {yoke} from "./body.js"
-import {K, into, taken} from "./walker.js"
+import {K, into, taken, body} from "./walker.js"
 import {NICHE} from "./room.js"
 import {three} from "./heads.js"
 // His book on its way into its place, its back to us. out: 1 it stands before the gap, and one sees its cover going away into the dark; the further it's in, the less of that. 0: only the back is left. Its signs look at us, and go dark when it's home
@@ -26,7 +26,7 @@ export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, brea
   const s = new Sheet(150, 160, 78, 148), place = (p, x, y, flip) => into(s, p, Math.round(x * K), Math.round(y * K), flip), U = -24, x = 39 * (1 - Math.cos(turn)) + aside, S = Math.sin(turn)
   zoomed(K, () => {
     place(sleeved({kind: "hangs", elbow: [48, -50], wrist: [46, -34], b}), -x, U); place(arm({elbow: [48, -50], wrist: [46, -34], what: "hang", way: [-2, 16]}), -x, U)          // the far arm only hangs
-    place(behind({breath: b, turn}), 0, 0)
+    place(body({behind: true, b, turn}, K, () => behind({breath: b, turn})), 0, 0)
     const R = REACH[reach], way = [R.wrist[0] - R.elbow[0], R.wrist[1] - R.elbow[1]]
     place(sleeved({kind: way[1] > 12 ? "hangs" : "reach", elbow: R.elbow, wrist: R.wrist, b}), x, U, true)
     if (R.tome) place(kept({out: 1, lit: 5}), x - R.wrist[0] - 38.6, U + R.wrist[1] - 28); if (book) place(taken(), x - R.wrist[0] - (R.small ? 0 : 25), U + R.wrist[1] + (R.small ? 19 : 2))
