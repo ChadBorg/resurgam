@@ -14,6 +14,8 @@
 class Legion : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool waits READ isWaiting NOTIFY changed)                // something came that you haven't seen yet
+    Q_PROPERTY(bool owes MEMBER owed NOTIFY changed)                    // a question the emblem had no room for: the desktop shows all of it
+    Q_PROPERTY(bool hidden MEMBER hidden NOTIFY changed)                // part of what it wants to do wasn't on the screen, so a yes doesn't count
     Q_PROPERTY(QString meanwhile MEMBER meanwhile CONSTANT)             // what he says until it is done, so that only this is replaced by how it went
 public:
     explicit Legion(QObject *parent = nullptr);
@@ -45,6 +47,7 @@ signals:
     void changed();
     void tells(const QString &words, const QString &code);              // how it went, in place of "one moment"
     void asks(const QString &words);                                    // a question you answer by voice right away
+    void again();                                                       // the question once more, on the desktop
     void sheetWanted(const QString &topic);
 private:
     static QString tool();
@@ -52,6 +55,7 @@ private:
     void say(const QString &words, const QString &code = {}) { emit tells(words, code); meanwhile = words; }
     void run(const QStringList &args, bool lines = false, std::function<void(int, const QString &)> then = {});
     QString question(const QJsonObject &n, bool buttons) const;
+    QString unseen();
     QList<QJsonObject> news; QSet<QString> done; QJsonObject asked; QString meanwhile, mine; QElapsedTimer shown, arrived; QTimer remind;
-    QProcess looker; bool again = false, fresh = false, due = false; int open = 0, reminders = 0, kept = 0;
+    QProcess looker; bool more = false, fresh = false, due = false, owed = false, hidden = false, desk = false; int open = 0, reminders = 0, kept = 0;
 };

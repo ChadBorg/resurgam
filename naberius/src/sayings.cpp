@@ -11,7 +11,7 @@ static const QJsonObject &all() {
     return o;
 }
 QString Sayings::topic(const QString &words) {
-    static const QRegularExpression gap(R"([^\w']+)"), small("^(the|a|an|my|your|of|to|for|in|and|making|saving|using|get|getting|it|on)$", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression gap(R"([^\w']+)"), small("^(the|a|an|my|your|of|to|for|in|and|making|saving|using|get|getting|it|on|this|that|something|things|stuff|there)$", QRegularExpression::CaseInsensitiveOption);
     QStringList said = words.toLower().split(gap, Qt::SkipEmptyParts); said.removeIf([](const QString &w) { return small.match(w).hasMatch(); });
     if (said.isEmpty() || said.size() > 3) return {};
     const QString s = said.join(' '); const QJsonObject topics = all()["topics"].toObject();
@@ -38,7 +38,7 @@ QVariantMap Sayings::sheet(const QString &topic, const Now &now) {
             const QStringList also = s["also"].toObject().keys();
             (fit ? here : later) << QVariantMap{{"say", s["say"].toString()}, {"does", s["does"].toString()}, {"more", s["more"].toString(s["does"].toString())}, {"also", also}, {"fits", fit}};
         }
-        const qsizetype most = topic.isEmpty() ? 5 : 8; QVariantList lines = here + later; if (lines.size() > most) lines = lines.mid(0, most);
+        const qsizetype most = topic.isEmpty() ? 6 : 8; QVariantList lines = here + later; if (lines.size() > most) lines = lines.mid(0, most);
         if (!lines.isEmpty()) groups << QVariantMap{{"name", g["name"].toString()}, {"lines", lines}, {"fits", int(here.size())}, {"later", here.isEmpty() ? QStringLiteral("with a game open") : QString()}};
     }
     // The groups with the most that works right now come first. Equal ones stay as they are.

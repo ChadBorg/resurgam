@@ -84,29 +84,30 @@ Window {
         if (!desktop) host.shoot();                           // what is on the screen at the moment you call him
         if (voice.ready()) voice.listen(); else tell("I can't hear yet. Set me up on the desktop first.");
     }
-    function ask(words) { cut(); appear(); emblem.form = 1; mode = "thinking"; code = ""; says = ""; shown = 0; asked = words;
+    function ask(words) { cut(); appear(); emblem.form = 1; mode = "thinking"; literal = false; code = ""; says = ""; shown = 0; asked = words;
         if (desktop) { note = "Thinking"; host.askQuickly(words); } else { note = "Looking at your game"; host.askAboutGame(words); }
     }
     property string later: ""                  // something to tell once he is done talking
-    function tell(words) { asking = lasting = false; patience = 0; telling = ""; code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
+    function tell(words) { asking = lasting = false; patience = 0; telling = ""; code = ""; literal = false; says = words; shown = 0; note = ""; mode = "talking"; }
     function answer(words) { const done = orders.heard(words); if (sheet.on) read(); else if (done !== "") tell(done); else ask(words); }
 
     // What the mother box found, and what it asks. It waits until nothing else is going on, and counts as told when all of it was there.
     property string telling: ""
+    property bool literal: false                // word for word, stars and all: it may be a command
     property real patience: 0                   // seconds it stays without anybody touching anything. 0: until somebody does
     function idle() { return mode === "" && !visible && !staging && !leaving && !stays && !vast && !aside && later === "" && !brain.busy && !voice.listening && !orders.wondering(); }
     function deliver() { if (on || !legion.waits) return; on = true; host.rehome(win); news(); }        // on the desktop, while the bat is away or a game is open
     function news() {
         if (!legion.waits || !on || !idle()) return;
         const n = legion.next(); if (n.id === undefined) { gone(); return; }
-        emblem.form = 0; rest = 0; appear(); tell(n.words); code = n.code || ""; telling = n.id; lasting = true; patience = desktop ? 30 : host.patience;
+        emblem.form = 0; rest = 0; appear(); tell(n.words); literal = true; code = n.code || ""; telling = n.id; lasting = true; patience = desktop ? 30 : host.patience;
     }
     Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: legion.waits && win.on && !win.desktop; onTriggered: win.news() }
     Connections {
         target: legion; enabled: win.on
         // How it went, in place of "one moment". If you are doing something else by now, it comes afterwards.
         function onTells(words, code) { if (win.mode === "talking" && !win.leaving && win.says === legion.meanwhile && !brain.busy) { win.tell(words); win.code = code; } else legion.keep(words, code); }
-        function onAsks(words) { if (brain.busy || voice.listening) return; win.cut(); emblem.form = 1; win.appear(); win.tell(words); win.asking = true; }
+        function onAsks(words) { if (brain.busy || voice.listening) return; win.cut(); emblem.form = 1; win.appear(); win.tell(words); win.literal = true; win.asking = true; }
     }
     // Everything you can say, on one page. He sits beside it.
     function read() { cut(); asking = lasting = false; code = says = note = telling = ""; shown = 0; mode = "reading"; emblem.form = 1; appear(); }
@@ -218,7 +219,7 @@ Window {
         }
     }
     Timer { id: back; interval: 2500; onTriggered: win.aside = false }
-    function plain(t) { return t.replace(/\*\*|`|^#+ /gm, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n+/g, "<br>"); }
+    function plain(t) { return (literal ? t : t.replace(/\*\*|`|^#+ /gm, "")).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n+/g, "<br>"); }
 
     Timer {                                     // thirty times a second is plenty for something this small
         interval: win.mode === "holding" || win.mode === "reading" || (win.lasting && win.shown >= win.says.length) ? 100 : 33; repeat: true; running: win.visible && !win.staging

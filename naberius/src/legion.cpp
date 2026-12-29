@@ -18,7 +18,8 @@ static QRegularExpression rx(QString p) {
         {"PLEASE", R"(^\W*(?:(?:hey|hi|ok|okay|yo|so|um|uh|alright|all right|naberius|neighbou?rs?|nebris|nibrus|please|can you|could you|will you|would you|go ahead and|and|now|then|just|go|i want you to|i need you to|i'd like you to|i want to|i wanna|i'd like to|i need to|you should|let's) )*)"},
         {"ERRAND", "(?:(?:the|my|that|this|our|your|all|both|every|all the|all my) )?errands?"},
         // The mother box as she is heard, and what else the PC gets called. "The computer" alone may be one in the game.
-        {"BOX", "(?:(?:(?:the|my|our) )?(?:mother|mothers|mother's|mutter|mudder|motha)[ -]*(?:box|boxes|bucks|books|book|fox|blocks|block|bot|bots|bach|vox|bugs|backs|pox)|(?:my|our) (?:(?:home|gaming|actual|big|own|other) )?(?:pc|computer|desktop pc|desktop computer)|(?:the )?home (?:pc|computer)|the (?:pc|computer) at home)"},
+        {"BOX", "(?:(?:(?:the|my|our) )?MOTHER|(?:my|our) (?:(?:home|gaming|actual|big|own|other) )?(?:pc|computer|desktop pc|desktop computer)|(?:the )?home (?:pc|computer)|the (?:pc|computer) at home)"},
+        {"MOTHER", "(?:mother|mothers|mother's|mutter|mudder|motha)[ -]*(?:box|boxes|bucks|books|book|fox|blocks|block|bot|bots|bach|vox|bugs|backs|pox)"},
         {"THOR", "(?:(?:the|my|our) (?:ayn )?thor|(?:ayn )?thor|(?:my|our) (?:ayn )?(?:tour|door|store|torr|tor|tore|for|four|thaw|sore|thorn))"},
         {"NAB", "(?:(?:the|my) )?(?:naberius|nebris|nibrus|neighbou?r|one|bat)"},
         {"GO", "(?:(?:the|my|our) )?(?:legion go|lenovo|legion|go)"},
@@ -106,7 +107,8 @@ static QString sends(const QString &words) {
     IS(send, "PLEASE(?:send|share|beam|push|forward|transfer|copy) " LIKE_THAT " " DOWN "(?:to|onto|on|for|with|everywhere)\\b.*$"); IS(more, "\\b(?:and|then) (?!(?:the|my) (?:go|legion|thor)\\b)|\\b(?:where|how|what|when)\\b");
     IS(give, "PLEASE(?:give|bring|take|pass|hand|put|throw|drop|get|shoot|move) " LIKE_THAT " " DOWN "(?:to|onto|on) (?:my|our|BOX|NAB on)\\b.*$");         // these are also what people do in games: "bring it to Thor"
     if (more.match(words).hasMatch() || !(send.match(words).hasMatch() || give.match(words).hasMatch())) return {};
-    const QString to = Legion::device(words); return to.isEmpty() ? QString() : "send " + to;
+    const QString to = Legion::device(words); IS(clear, "\\bthor\\b"); if (to == "thor" && !send.match(words).hasMatch() && !clear.match(words).hasMatch()) return {};        // "bring it to my door"
+    return to.isEmpty() ? QString() : "send " + to;
 }
 
 // "Remember that my sister's birthday is ..." is for the Vessel. "Remember that boss, where was he" is about the game.
@@ -118,7 +120,7 @@ static QString vesselWords(const QString &words) {
     if (!asks.match(QString(words).remove(front)).hasMatch()) {
         if (const auto m = that.match(words); m.hasMatch() && count(m.captured(1)) >= 3) return QStringLiteral("vessel keep");
         if (const auto m = mine.match(words); m.hasMatch() && count(m.captured(1)) >= 4 && says.match(m.captured(1)).hasMatch()) return QStringLiteral("vessel keep");
-        IS(drop, "PLEASEforget (?:(that) .+ .+ .+|(?:about )?(?:my|our) (?!last|question|message|order|request|game|build|save).+|(?:what|everything|all) (?:(?:i|you) (?:said|told you|know|knew|remember|remembered) )?(?:about|on) (?:my|our|me|us|the) ?.*)$");
+        IS(drop, "PLEASEforget (?:(that) .+ .+ .+|(?:about )?(?:my|our) (?!last|question|message|order|request|game|build|save).+|(?:what|everything|all) i (?:said|told you) (?:about|on) .+|(?:what|everything|all) (?:(?:i|you) (?:said|told you|know|knew|remember|remembered) )?(?:about|on) (?:my|our|me|us|the) ?.*)$");
         if (const auto m = drop.match(words); m.hasMatch() && (m.captured(1).isEmpty() || says.match(words).hasMatch())) return QStringLiteral("vessel drop");
     }
     IS(recall, "PLEASE(?:what (?:do|did) you (?:still )?remember(?: (?:about|of) (?:me|us|my|our)\\b.*| so far| right now)?|what did i (?:tell|ask) you to (?:remember|keep)|what (?:do|did) (?:i tell )?you know about (?:me|us|my (?!game|save|build|character|weapon|quest)|our )\\b.*|do you (?:still )?remember my .+|(?:what's|what is|show me what's|show me) (?:in )?(?:the|your) (?:brass )?vessel|what's in your memory)\\W*$");
@@ -136,7 +138,7 @@ static QString about(const QString &words) {
     IS(last, "PLEASEwhat(?:(?:'s| is| was) the (?:answer|result)s? (?:from|of) BOX| (?:did|has) BOX (?:say|said|find|found|answer|answered|write|tell|told|do|done|make|made)(?: (?:me|you|us|again))?|(?:'s| is| was) the last thing BOX (?:said|found|did))\\W*$");
     if (last.match(words).hasMatch()) return QStringLiteral("errand last");
     IS(maybe, "PLEASE(?:is|are) (?:it|that|you) (?:done|finished)(?: (?:yet|already|now|with (?:it|that|the errand)))*\\W*$"); if (maybe.match(words).hasMatch()) return QStringLiteral("errand maybe");
-    IS(stop, "PLEASE(?:(?:stop|cancel|abort|quit|end|call off|kill|drop|scrap|forget|forget about|never mind|nevermind) (?:ERRAND|what BOX is doing|the (?:job|work|task) on BOX)|cancel BOX|(?:tell|have|get) BOX (?:to )?(?:cancel|abort|drop it|forget (?:it|that|about it)|never mind|nevermind|call it off)\\b)\\W*(?:please)?\\W*$");
+    IS(stop, "PLEASE(?:(?:stop|cancel|abort|quit|end|call off|kill|drop|scrap|forget|forget about|never mind|nevermind) (?:ERRAND|what BOX is doing|the (?:job|work|task) on BOX)|cancel BOX|(?:tell|have|get|make) BOX (?:to )?(?:cancel|abort|drop it|forget (?:it|that|about it)|never mind|nevermind|call it off|(?:stop|quit)(?: (?:it|that|this|now|working|everything|what (?:it|she|he)(?:'s| is) doing|(?:working )?(?:on )?(?:ERRAND|(?:the|that|this) (?:job|work|task)|it|that)))?)\\b)\\W*(?:please)?\\W*$");
     if (stop.match(words).hasMatch()) return QStringLiteral("errand stop");
     // an answer in your own words to something she asked: "tell the mother box the second one"
     IS(tell, "PLEASE(?:tell|answer|say to) BOX (?!to\\b|and\\b)(.+)$"); if (tell.match(words).hasMatch()) return QStringLiteral("errand answer");
@@ -150,9 +152,9 @@ static QString about(const QString &words) {
 // "What can I say", and "what can I say about clips"
 static QString asksSheet(const QString &words) {
     IS(all, "PLEASE(?:(?:and|again|wait) )*(?:what (?:all )?(?:can|could|do|should|may|else can) (?:i|we) (?:all )?(?:say|ask|ask you|tell you|say to you|ask you to do)|what (?:all |else )?can you do|what (?:can|do) you understand|help"
-        "|(?:show|give|tell|read)(?: me)? (?:what (?:i can say|you can do|i can ask|i can ask you)|(?:the|your|all the|all your|my|a list of the|the list of) (?:commands?|command list|code words?|codewords|code phrases|phrases|sayings|sheet)(?: list| sheet)?)|(?:what are|what were|list|i forgot|i forget) (?:the|your|all the|all your|my) (?:commands|code words|codewords|code phrases|phrases|sayings)|commands|command list|(?:the )?(?:command|cheat) sheet)(?: (?:again|now|right now|please|naberius|for me|with you))*\\W*$");
+        "|(?:show|give|tell|read)(?: me)? (?:(?:what|everything|all) (?:i can say|you can do|i can ask|i can ask you)|(?:the|your|all the|all your|my|a list of the|the list of) (?:commands?|command list|code words?|codewords|code phrases|phrases|sayings|(?:(?:cheat|command) )?sheet)(?: list| sheet)?)|(?:what are|what were|list|i forgot|i forget) (?:the|your|all the|all your|my) (?:commands|code words|codewords|code phrases|phrases|sayings)|commands|command list|(?:the )?(?:command|cheat) sheet)(?: (?:again|now|right now|please|naberius|for me|with you))*\\W*$");
     if (all.match(words).hasMatch()) return QStringLiteral("sheet on");
-    IS(some, "PLEASE(?:(?:what (?:all )?(?:can|could|do|should) i (?:say|ask|ask you|tell you)|show me what i can say|help|(?:what are|show me) (?:the|your) (?:commands|code words|phrases)) (?:about|for|with)|(?:what's|what is|what was|what were) the (?:commands?|words?|code words?|phrases?) (?:for|about)) (.{2,40}?)(?: (?:again|please|now))*\\W*$");
+    IS(some, "PLEASE(?:(?:what (?:all )?(?:can|could|do|should) i (?:say|ask|ask you|tell you)|show me what i can say|help|(?:what are|show me) (?:the|your) (?:commands|code words|phrases)) (?:about|for|with|to)|(?:what's|what is|what was|what were) the (?:commands?|words?|code words?|phrases?) (?:for|about)) (.{2,40}?)(?: (?:again|please|now))*\\W*$");
     if (const auto m = some.match(words); m.hasMatch()) if (const QString t = Sayings::topic(m.captured(1)); !t.isEmpty()) return "sheet " + t;
     return {};
 }
@@ -167,8 +169,8 @@ QString Legion::meant(const QString &said) {
 QString Legion::reply(const QString &said) {
     QString words = said; words.replace(QChar(0x2019), '\'');
     #define SOFT "(?:please|naberius|thanks|thank you|then|it's fine|that's fine|that's okay|you can|you may|for me|mother box)"
-    IS(yes, "^\\W*(?:(?:yes|yeah|yep|yup|yes sir|sure|ok|okay|of course|absolutely|definitely|go ahead|go for it|do it|please do|alright|all right|fine|sounds good|correct)(?:\\W+|$))+(?:(?:" SOFT "|do it|do that|go ahead|delete (?:them|it|those)|send (?:them|it|those)|move (?:them|it|those)|install it|run it)(?:\\W+|$))*$");
-    IS(no, "^\\W*(?:(?:please|naberius) )*(?:(?:no|nope|nah|no way|no thanks|no thank you|don't|do not|don't do (?:it|that)|better not|rather not|leave (?:it|them|those)|keep (?:it|them|those)|absolutely not)(?:\\W+|$))+(?:(?:" SOFT "|do it|do that|don't|leave (?:it|them|those)|keep (?:it|them|those)|delete (?:them|it)|send it|alone)(?:\\W+|$))*$");
+    IS(yes, "^\\W*(?:(?:uh|um|uhm|er|well|oh|hmm|naberius|mother box) )*(?:(?:yes|yeah|yep|yup|yes sir|sure|ok|okay|of course|absolutely|definitely|go ahead|go for it|do it|please do|alright|all right|fine|sounds good|correct|why not|you (?:can|may) (?:do (?:it|that)|(?:delete|send|move|run|install|change|rename) (?:it|them|those|that)))(?:\\W+|$))+(?:(?:" SOFT "|do it|do that|go ahead|delete (?:them|it|those)|send (?:them|it|those)|move (?:them|it|those)|install it|run it)(?:\\W+|$))*$");
+    IS(no, "^\\W*(?:(?:please|naberius|uh|um|uhm|er|well|oh|hmm|mother box) )*(?:(?:no|nope|nah|no way|no thanks|no thank you|don't|do not|don't do (?:it|that)|better not|rather not|leave (?:it|them|those)|keep (?:it|them|those)|absolutely not|stop)(?:\\W+|$))+(?:(?:" SOFT "|do it|do that|don't|leave (?:it|them|those)|keep (?:it|them|those)|delete (?:them|it)|send it|alone)(?:\\W+|$))*$");
     IS(later, "^\\W*(?:(?:naberius|hey|please|no|nah|uh|um) )*(?:not now|not right now|later|maybe later|ask me later|ask (?:me )?again later|in a (?:bit|minute|moment)|remind me later)(?: (?:please|naberius))*\\W*$");
     return later.match(words).hasMatch() ? QStringLiteral("later") : no.match(words).hasMatch() ? QStringLiteral("no") : yes.match(words).hasMatch() ? QStringLiteral("yes") : QString();
 }
@@ -181,7 +183,7 @@ QString Legion::vessel() {
     QFile f(place(QStandardPaths::GenericStateLocation, "/naberius/legion/vessel.txt")); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.read(24000)).left(6000).trimmed() : QString();
 }
 QString Legion::tool() { const QString c = Cool::program(); return c.isEmpty() ? c : QFileInfo(c).path() + "/nab-legion"; }
-static const char *const ALONE = "The mother box isn't part of Legion yet. Start Legion on your PC. It shows a code, and you type \"join\" and the code to me on the desktop.";
+static const char *const ALONE = "The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop.";
 static const char *const BROKEN = "That didn't work. Ask me on the desktop to look into it.";
 
 Legion::Legion(QObject *parent) : QObject(parent) {
@@ -201,20 +203,20 @@ Legion::Legion(QObject *parent) : QObject(parent) {
                 }
                 now << n;
             }
-            if (!still && !asked.isEmpty()) { asked = {}; fresh = due = false; remind.stop(); }          // answered on another device, or its errand is over
+            if (!still && !asked.isEmpty()) { asked = {}; fresh = due = owed = false; remind.stop(); }          // answered on another device, or its errand is over
             news = now; emit changed();
         }
-        if (again) { again = false; look(); }
+        if (more) { more = false; look(); }
     });
-    connect(&looker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) again = false; });
+    connect(&looker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) more = false; });
     remind.setSingleShot(true); remind.setInterval(20 * 60 * 1000);
     connect(&remind, &QTimer::timeout, this, [this] { if (asked.isEmpty() || ++reminders > 3) return; due = true; look(); });
 }
 Legion::~Legion() { looker.disconnect(this); if (looker.state() != QProcess::NotRunning) { looker.kill(); looker.waitForFinished(500); } }
 void Legion::begin() { look(); }
 void Legion::look() {
-    if (!paired()) { if (!news.isEmpty() || open) { news.clear(); asked = {}; fresh = false; open = 0; emit changed(); } return; }
-    if (looker.state() != QProcess::NotRunning) { again = true; return; }
+    if (!paired()) { if (!news.isEmpty() || open) { news.clear(); asked = {}; fresh = owed = false; open = 0; emit changed(); } return; }
+    if (looker.state() != QProcess::NotRunning) { more = true; return; }
     looker.start(tool(), {"news", "--json"});
 }
 // Never waited for: the PC may take a while to say nothing. With lines, each one takes the place of the one before.
@@ -235,13 +237,24 @@ static QString bare(const QJsonObject &n) {
     static const QRegularExpression lead(R"(^The mother box asks:\s*|\s*(?:Call me and )?say yes or no\.?\s*$)", QRegularExpression::CaseInsensitiveOption);
     QString s = n["short"].toString(); if (s.isEmpty()) s = n["words"].toString(); return s.remove(lead).trimmed();
 }
+// What it would do exactly, word for word: what it says about it may be wrong. In the small bubble there's room for a few lines of it.
+static QString exact(const QJsonObject &n) { return n["open"].toBool() ? QString() : n["detail"].toString().trimmed(); }
+static bool roomy(const QString &detail) { return detail.size() <= 240 && detail.count('\n') < 4; }
 QString Legion::question(const QJsonObject &n, bool buttons) const {
-    const QString what = bare(n);
-    return QString(n["again"].toBool() ? "The mother box still waits: %1" : "The mother box asks: %1").arg(what) + (n["open"].toBool() ? " Call me, say \"tell the mother box\", and your answer." : buttons ? "" : " Call me and say yes or no.");
+    const QString what = QString(n["again"].toBool() ? "The mother box still waits: %1" : "The mother box asks: %1").arg(bare(n)), all = exact(n);
+    if (n["open"].toBool()) return what + " Call me, say \"tell the mother box\", and your answer.";
+    if (buttons) return what;
+    if (!roomy(all)) return what + " There's too much of it to show here. To say yes, look at it on the desktop or on your phone. You can call me and say no.";
+    return what + (all.isEmpty() ? " " : " Exactly this:\n" + all + "\n") + "Call me and say yes or no.";
+}
+QString Legion::unseen() {
+    owed = desk; emit changed(); if (desk) { QTimer::singleShot(300, this, &Legion::again); return QStringLiteral("There's more to it than you've seen."); }
+    return QStringLiteral("There's more to it than fits here. Say yes on the desktop or on your phone, where you see all of it. You can say no here.");
 }
 QVariantMap Legion::next(bool buttons) {
+    desk = buttons;
     for (const QJsonObject &n : std::as_const(news)) {
-        if (n["told"].toBool()) continue;
+        if (n["told"].toBool() && !(buttons && owed && n["question"] == asked["question"])) continue;
         QVariantMap m = n.toVariantMap(); const bool asks = n["kind"] == "question"; const QString all = n["words"].toString().trimmed(), some = n["short"].toString().trimmed();
         m["words"] = asks ? question(n, buttons) : some.isEmpty() || (buttons && !all.isEmpty()) ? all : some; m["what"] = asks ? bare(n) : QString();
         m["ask"] = asks && buttons && !n["open"].toBool(); return m;
@@ -251,7 +264,7 @@ QVariantMap Legion::next(bool buttons) {
 void Legion::told(const QString &id) {
     for (qsizetype i = 0; i < news.size(); ++i) {
         const QJsonObject n = news[i]; if (n["id"] != id) continue;
-        if (n["kind"] == "question") { if (asked["question"] != n["question"]) reminders = 0; asked = n; news[i]["told"] = fresh = true; due = false; shown.start(); remind.start(); }
+        if (n["kind"] == "question") { if (asked["question"] != n["question"]) reminders = 0; asked = n; news[i]["told"] = fresh = true; due = false; owed = !desk && !roomy(exact(n)); if (!desk) hidden = owed; shown.start(); remind.start(); }
         else { news.removeAt(i); if (!n["files"].toArray().isEmpty()) arrived.start(); if (n["mine"].toBool()) { emit changed(); return; } done << id; }
         emit changed(); run({"told", id}, false, [](int, const QString &) {}); return;
     }
@@ -259,7 +272,7 @@ void Legion::told(const QString &id) {
 void Legion::keep(const QString &words, const QString &code) { news << QJsonObject{{"id", QString("here-%1").arg(++kept)}, {"kind", "note"}, {"words", words}, {"code", code}, {"mine", true}}; emit changed(); }
 QString Legion::answer(const QString &to, const QString &what) {
     for (qsizetype i = 0; i < news.size(); ++i) if (news[i]["question"] == to) { news.removeAt(i); break; }
-    asked = {}; fresh = due = false; remind.stop(); done << to; emit changed();
+    asked = {}; fresh = due = owed = false; remind.stop(); done << to; emit changed();
     run({"answer", what, "--question", to}, false, [this, to](int code, const QString &out) { if (code) done.remove(to); say(!out.isEmpty() ? out : code ? QString::fromLatin1(BROKEN) : QStringLiteral("Done.")); });       // it didn't arrive, so he asks again
     return meanwhile = what == "yes" ? QStringLiteral("I'll pass on your yes.") : what == "no" ? QStringLiteral("I'll tell it no.") : QStringLiteral("I'll pass it on.");
 }
@@ -277,19 +290,24 @@ QString Legion::hears(const QString &words, bool taken) {
         const QString r = taken || !fresh || asked["open"].toBool() ? QString() : reply(words); fresh = fresh && !r.isEmpty();       // you talked about something else, so the next yes isn't hers
         if (r.isEmpty()) return {};
         if (r == "later") { fresh = false; return QStringLiteral("Fine. The mother box waits, and I'll ask again later."); }
+        if (r == "yes" && hidden) { fresh = true; return unseen(); }
         if (shown.hasExpired(10 * 60 * 1000)) {                         // too long ago to be sure that you still know what it was
-            shown.start(); QTimer::singleShot(0, this, [this] { emit asks("The mother box asks: " + bare(asked) + " Yes or no?"); }); return QStringLiteral("One moment.");
+            const QString all = exact(asked); if (r == "yes" && !roomy(all)) return unseen();
+            shown.start(); QTimer::singleShot(0, this, [this, all] { emit asks("The mother box asks: " + bare(asked) + (all.isEmpty() ? " " : " Exactly this:\n" + all + "\n") + "Yes or no?"); }); return QStringLiteral("One moment.");
         }
         return answer(asked["question"].toString(), r);
     }
-    const QString job = m[0], what = m.mid(1).join(' ');
+    const QString job = m[0]; QString what = m.mid(1).join(' ');
+    IS(needs, "PLEASE(?:tell) BOX (?:that )?(?:i|we)(?:'m| am|'d| would|'re| are)? (?:need|want|like|looking for|love to have) (.+)$");         // work, unless she asked something
+    if (what == "answer" && asked.isEmpty()) if (const auto n = needs.match(words); n.hasMatch() && work("find " + n.captured(1))) what = "do";
     if (job == "sheet") { emit sheetWanted(what == "on" ? QString() : what); return QStringLiteral("Here you go."); }
     if (job == "legion" && what == "join") {
         static const QRegularExpression code(R"(((?:[A-Za-z0-9][\s.-]*){8})\W*$)"); QString c = code.match(words).captured(1).toUpper(); c.remove(QRegularExpression("[^A-Z0-9]"));
         run({"join", c}); return QStringLiteral("Joining. One moment.");
     }
     const bool named = job == "errand" ? what == "do" || what == "status" || what == "last" : job == "send" || job == "legion";
-    if (!paired()) return named ? QString::fromLatin1(ALONE) : QString();       // everything else is as if there were no Legion
+    IS(hers, "\\b(?:MOTHER|legion|THOR)\\b");
+    if (!paired()) return named && hers.match(words).hasMatch() ? QString::fromLatin1(ALONE) : QString();       // everything else is as if there were no Legion. "My PC" may be this one
     if (what != "answer" && what != "maybe") fresh = false;
     if (job == "vessel") {
         if (what == "keep") { static const QRegularExpression lead(R"(^.*?\b(?:remember|forget|keep in mind|note|write down|vessel)\b(?:\W+this)?(?:\W+that)?\W+)", QRegularExpression::CaseInsensitiveOption); run({"remember", QString(words).remove(lead).trimmed()}); return QStringLiteral("One moment."); }
@@ -305,6 +323,7 @@ QString Legion::hears(const QString &words, bool taken) {
         if (asked.isEmpty()) return errand(words) || !open ? QString() : QStringLiteral("The mother box hasn't asked anything.");
         static const QRegularExpression lead(R"(^.*?\b(?:tell|answer|say to)\W+(?:the\W+|my\W+)?[\w']+\W+(?:box|boxes|bucks|books|book|fox|blocks|block|bot|bach|vox|pc|computer)?\W*(?:that\W+)?)", QRegularExpression::CaseInsensitiveOption), saying(R"(\b(yes|no)\W+to\b)", QRegularExpression::CaseInsensitiveOption);
         const auto s = saying.match(words); const QString it = s.hasMatch() ? s.captured(1).toLower() : QString(words).remove(lead).trimmed(), plain = reply(it);
+        if (plain == "yes" && hidden) return unseen();
         return answer(asked["question"].toString(), plain == "yes" || plain == "no" ? plain : it);
     }
     return {};

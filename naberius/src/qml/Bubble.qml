@@ -17,6 +17,9 @@ Window {
     property string status: ""
     property string mode: "talk"             // talk, menu
     property var ask: null                   // { id, what, detail }
+    onAskChanged: whole = false
+    property bool whole: false               // all of the detail, however long
+    readonly property bool cut: !!ask && detail.truncated
     property string shot: ""
     property string code: ""                 // an address for your phone's camera
     property bool listening: false
@@ -143,15 +146,17 @@ Window {
                         Layout.fillWidth: true; spacing: 9 * win.u
                         Text {
                             Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: win.ink; font.pixelSize: 16 * win.u; font.bold: true
-                            text: win.ask ? win.ask.what.replace(/[.?]?$/, "?") : ""
+                            text: !win.ask ? "" : win.ask.what.includes("?") ? win.ask.what : win.ask.what.replace(/[.]?$/, "?")
                         }
                         Text {
-                            visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; maximumLineCount: 6; elide: Text.ElideRight
+                            id: detail
+                            visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; maximumLineCount: win.whole ? 9999 : 6; elide: Text.ElideRight
                             text: win.ask ? win.ask.detail : ""; color: win.quiet; font.pixelSize: 12 * win.u; font.family: "monospace"
                         }
                         RowLayout {
                             spacing: 9 * win.u
-                            Choice { text: "Yes"; strong: true; onClicked: win.answered(win.ask.id, true) }
+                            Choice { visible: win.cut; text: "Show all of it"; onClicked: win.whole = true }
+                            Choice { visible: !win.cut || !String(win.ask.id).startsWith("legion "); text: "Yes"; strong: true; onClicked: win.answered(win.ask.id, true) }
                             Choice { text: "No"; onClicked: win.answered(win.ask.id, false) }
                         }
                     }

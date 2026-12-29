@@ -80,7 +80,8 @@ try:
     him = begin()
     bus_call("ask", "use the mother box to find my resume"); time.sleep(2)
     if calls(): wrong("asked the mother box without being linked:", calls())
-    bus_call("ask", "remember that my sister's birthday is on May third"); came("claude", name="unlinked, Claude answers this as before")
+    bus_call("ask", "find the lease on my computer"); came("claude", name="unlinked, my computer may be this one"); n = len(calls())
+    bus_call("ask", "remember that my sister's birthday is on May third"); came("claude", since=n, name="unlinked, Claude answers this as before")
     if "Naberiuses share" in " ".join(map(str, calls()[-1])): wrong("Claude hears of Legion without it")
     end(him)
     # ---- linked
@@ -95,12 +96,17 @@ try:
     if "Go left" and not any("May third" in str(x) for x in c): wrong("what the Vessel holds isn't in Claude's instructions")
     news(dict(done, id="n3")); never("told", "n3", since=n, seconds=2, name="a result covered an answer"); came("told", "n3", since=n, seconds=25)
     # a question, and the yes to it
-    news(question, open_=1); came("told", "n2"); n = len(calls()); time.sleep(1)
+    news(question, open_=1); came("told", "n2", seconds=25); n = len(calls()); time.sleep(1)
     bus_call("ask", "yes, where do I go now"); came("claude", since=n); never("answer", since=n, seconds=1, name="a yes about the game went to the mother box")
     n = len(calls()); time.sleep(1); bus_call("ask", "yes"); never("answer", since=n, seconds=1.5, name="a yes after talking about something else went to the mother box")
     news(dict(question, id="n4", question="q2"), open_=1); came("told", "n4", seconds=25); n = len(calls()); time.sleep(1); bus_call("ask", "Yeah, go ahead."); came("answer", "yes", "--question", "q2", since=n)
     news(dict(question, id="n5", question="q3", open=True, short="Which one, the red or the blue one?"), open_=1); came("told", "n5", seconds=25); n = len(calls()); time.sleep(1)
     bus_call("ask", "tell the mother box the red one"); came("answer", "the red one", "--question", "q3", since=n)
+    # what it would do exactly doesn't fit: a yes to that doesn't count here, a no does. Then "I need" is work again
+    news(dict(question, id="n7", question="q4", short="Run a command on the PC? It is meant to: Tidy up.", detail="Get-ChildItem\n" * 5 + "Remove-Item everything"), open_=1); came("told", "n7", seconds=25); n = len(calls()); time.sleep(1)
+    bus_call("ask", "yes"); never("answer", since=n, seconds=1.5, name="a yes to something you haven't seen"); bus_call("ask", "tell the mother box yes"); never("answer", since=n, seconds=1.5, name="a yes to something you haven't seen, said to her")
+    bus_call("ask", "no"); came("answer", "no", "--question", "q4", since=n); time.sleep(1)
+    n = len(calls()); bus_call("ask", "tell the mother box I need my resume"); came("do", "tell the mother box I need my resume", since=n)
     for words, *call in (("what's the mother box doing", "status"), ("is it done", "status"), ("what did the mother box say", "last"), ("send that to my tour", "send", "last", "thor"), ("remember that my sister's birthday is on May third", "remember", "my sister's birthday is on May third"),
                          ("forget what I said about my sister", "forget"), ("what do you remember", "recall"), ("open legion on my phone", "phone"), ("stop the errand", "stop"), ("stop the mother box", "stop"), ("join legion KTRW MPXV", "join", "KTRWMPXV")):
         news(open_=1); until(lambda: False, .4); n = len(calls()); bus_call("ask", words); came(*call, since=n, name=f'"{words}" should do')

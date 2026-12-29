@@ -33,3 +33,15 @@ later|ask me again later
 |fine, but how do I beat him
 |right at the bridge
 |okay now what
+yes|uh yes
+yes|Um, yes.
+yes|sure, why not
+yes|you can delete them
+yes|yes, you can do that
+no|no stop
+no|uh, no
+|no yes
+|you can delete the save
+|stop the clip
+|um where do I go
+|why not take the left door

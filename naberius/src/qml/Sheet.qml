@@ -46,7 +46,7 @@ Item {
         radius: sheet.block; color: "#f418141d"; border.color: "#6d6079"; border.width: Math.max(1, sheet.block / 3)
         Repeater {                              // the stepped tail, like on his small bubble
             model: sheet.tailY >= 0 ? 3 : 0
-            Rectangle { required property int index; x: panel.width - 1 + index * sheet.block; y: sheet.tailY - panel.y + index * sheet.block; width: sheet.block + .5; height: (5 - 2 * index) * sheet.block; color: "#18141d" }
+            Rectangle { required property int index; x: panel.width - 1 + index * sheet.block; y: sheet.tailY - panel.y + index * sheet.block; width: sheet.block + .5; height: (5 - 2 * index) * sheet.block; color: "#6d6079" }
         }
         Item {
             id: inside

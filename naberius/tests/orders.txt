@@ -508,3 +508,19 @@ show again|do that again on the mother box
 |I left my sword in the store
 errand do|use the mother box to find out when the store opens
 errand do|use the mother box to back up my saves from the old drive
+errand stop|tell the mother box to stop what it's doing
+errand stop|tell the mother box to stop working
+errand stop|have the mother box stop
+errand stop|make the mother box stop that
+errand stop|tell the mother box to stop working on that
+errand answer|tell the mother box I need my resume
+errand do|tell the mother box to stop my PC from going to sleep at night
+vessel drop|forget what I said about peanuts
+sheet on|give me the cheat sheet
+sheet on|show me everything I can say
+sheet clips|what do I say to clip something
+|what do I say to the merchant
+|make the music stop
+|bring it to my door
+|put it on my store
+send thor|send it to my door

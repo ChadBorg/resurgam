@@ -19,12 +19,12 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Clip that", "Clip the last thirty seconds", "Clip that and send it to my phone" | Saves it as a video. Up to the last 15 minutes |
 | "Take over", "Beat this boss for me" | He plays until you touch the controller. Single-player games only |
 | "Watch me", "Do that again ten times" | Do something once and call him. He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |
+| "Set this up", "Put it back" | Picks sensible settings for a new game |
 | "Full speed", "Full speed off" | More frames from the same power: Steam's recorder rests, the graphics get a bigger share, and the gaming scheduler is tried. Keeps only what helps in this game and puts everything back when you quit. A heavy shooter went from 41 to 51 frames |
 | "Steady", "Steady off" | Every frame stays on the screen equally long. He watches the game for a few seconds and holds it at the fastest even speed it can keep: 60, 40 or 30 on a 120 Hz screen, only 30 on a 60 Hz one. Goes down in heavy scenes and up again after, and leaves the game alone when it would cost too many frames. A held frame waits longer until you see it, so aiming can feel slower |
 | "Cool tune", "Stop cool tune" | Finds the lowest power that keeps the frame rate |
 | "Make this sharper", "Turn off the sharper picture" | Swaps the game's AMD FSR 3.1 for the newer FSR 4, which AMD doesn't offer for the Legion Go's chip. Edges stay clean while you turn, and its Performance setting looks about like Quality did before. Needs a game with FSR 3.1 or newer and no anti-cheat |
 | "Make this smoother", "Smoother off" | Shows twice the frames (needs Lossless Scaling) |
-| "Set this up", "Put it back" | Picks sensible settings for a new game |
 | "Use the mother box to find my resume and send it to my Thor", "Find my tax papers on the mother box", "Mother box, look up the best route" | Your PC does it by itself: finds files, looks things up, makes something. The result comes to where you are, or to the one you name. It asks before it changes or deletes anything (needs Legion) |
 | "What's the mother box doing?", "What did the mother box say?" | How far your errand is, and what it did last (needs Legion) |
 | "Stop the errand", "Cancel the errand" | The PC drops it. What it made so far stays on the PC (needs Legion) |
@@ -46,6 +46,16 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 | "Fly" | He flies a lap around the screen, on the desktop |
 <!-- end -->
 
+## Legion: your PC does the work
+
+Several of him can share one memory and hand work to your PC, the mother box. Nothing of it is there until you link them.
+
+1. On the PC, open PowerShell and paste `irm https://raw.githubusercontent.com/ChadBorg/resurgam/main/naberius/legion/setup.ps1 | iex`. It tells you if something is missing, and then shows a code.
+2. On the Go's desktop, type "join" and the code to him.
+3. Say "use the mother box to ..." from then on, also in a game. What it finds or makes lands in Downloads, in the folder Legion.
+
+It finds and reads by itself. Before it changes, moves or deletes something, it asks you, and shows exactly what it would do. The devices talk only through your own Tailscale. On the PC, "Legion" in the Start menu links, unlinks, updates and removes it.
+
 ## Working on him
 
 `./build.sh` builds him in a container (once: `podman build -t naberius-build .`), `tests/run.sh` checks him, and `./install.sh` puts him into the home folder to try. There he takes the place of the one in the system until `./install.sh remove`.
@@ -53,5 +63,7 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 - `src/`: the program. The bat is drawn by code, in `bat.cpp` and `anatomy.h`. `eye.cpp` is the quick part of seeing.
 - `tools/`: his helpers. `nab` is what Claude may call. `naberius.md` and `naberius-game.md` tell Claude who he is.
 - `tools/nab-possess` plays, `tools/nab-show` repeats what you showed him, and `spirit.py` is what both share: seeing, pressing, following.
+- `tools/sayings.json` is the one list of what you can say. The sheet on the screen and the table above come from it: `tests/sayings.py build/naberius --write`.
+- `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.

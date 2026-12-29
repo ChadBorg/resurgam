@@ -182,12 +182,14 @@ Window {
     function news() {
         if (talking || later !== "" || quick.on || pages.active || going || peeking || lapping || brain.busy || voice.listening || bat.casting || bat.turning || orders.wondering()) return;
         if (away || !visible || legion.playing()) { quick.deliver(); return; }
-        const n = legion.next(true); if (n.id === undefined) return;
-        tell(n.ask ? "The mother box asks:" : n.words); bubble.plainly = true; bubble.code = n.code || ""; bubble.file = n.files && n.files.length ? n.files[0] : "";
-        if (n.ask) bubble.ask = { id: "legion " + n.question, what: n.what, detail: n.detail || "" };
-        fade.restart(); legion.told(n.id);
+        const n = legion.next(true); if (n.id !== undefined) bring(n, "The mother box asks:");
     }
-    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: legion.waits && !host.demo && !host.recording; onTriggered: win.news() }
+    function bring(n, lead) {
+        tell(n.ask ? lead : n.words); bubble.plainly = true; bubble.code = n.code || ""; bubble.file = n.files && n.files.length ? n.files[0] : "";
+        if (n.ask) bubble.ask = { id: "legion " + n.question, what: n.what, detail: n.detail || "" };
+        fade.restart(); legion.told(n.id); Qt.callLater(seen);
+    }
+    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: (legion.waits || legion.owes) && !host.demo && !host.recording; onTriggered: win.news() }
     Connections {
         target: legion
         function onTells(words, code) {         // how it went, in place of "one moment"
@@ -195,8 +197,12 @@ Window {
             if (win.talking && !brain.busy && !voice.listening && bubble.says === legion.meanwhile) { bubble.says = words; bubble.plainly = true; bubble.code = code; bat.speak(1); fade.restart(); } else legion.keep(words, code);
         }
         function onAsks(words) { if (quick.on || brain.busy || voice.listening) return; if (win.talking) { bubble.says = words; bat.speak(1); } else win.tell(words); fade.restart(); hearSoon.restart(); }
+        function onAgain() { const n = legion.next(true); if (!quick.on && n.ask) win.bring(n, "There's more to it. Press \"Show all of it\" first:"); }
         function onSheetWanted(topic) { pages.topic = topic; pages.active = true; }
     }
+    // Only while the question is there: it goes before your yes is looked at, and what you haven't seen of it stays unseen
+    function seen() { if (bubble.ask && String(bubble.ask.id).startsWith("legion ")) legion.hidden = bubble.cut; }
+    Connections { target: bubble; function onCutChanged() { win.seen(); } }
     Timer { id: hearSoon; interval: 3500; onTriggered: if (win.talking && voice.ready() && !voice.listening && !brain.busy) voice.listen() }
     Loader {                                    // everything you can say, over the whole screen
         id: pages

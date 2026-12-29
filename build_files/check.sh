@@ -55,7 +55,7 @@ done
 # Legion stays silent until the Go is linked with the PC, but its service has to be there by then.
 ( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/libexec/naberius/nab-legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "Legion does not run"
 [[ -f "${ROOT}/usr/lib/systemd/user/default.target.wants/naberius-legion.service" ]] && grep -q "^ConditionPathExists=" "${ROOT}/usr/lib/systemd/user/naberius-legion.service" || fail "Legion's service is not switched on"
-for part in legion_brain.py box.md page.html setup.ps1; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
+for part in legion_brain.py box.md page.html setup.ps1 keep.py; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
 grep -q "^Exec=naberius" "${ROOT}/usr/share/applications/naberius.desktop" || fail "Naberius has no entry in the app menu"
 [[ -f "${ROOT}/usr/lib/systemd/user/gamescope-session-plus@ogui-steam.service.wants/naberius-game.service" ]] || fail "Naberius is not switched on in Game Mode"
 
