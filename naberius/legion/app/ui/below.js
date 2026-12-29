@@ -9,6 +9,7 @@ import * as E from "./errand.js"
 import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
+import {slip, tries} from "./dom.js"
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state), SLEEP = 300          // seconds without anybody doing anything until he falls asleep
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
 // What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
@@ -30,7 +31,7 @@ export class Cave {
     let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     const h = Shell.he?.(), gone = !!h && !h.here          // he's on another device just now: the chair is empty. How his staff came to be is told another time
     let fresh = !gone; if (fresh) try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
-    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); this.wire()
+    const l = this.life = new Life(seed, {born: busy || !fresh}); this.ear = new Ear(l); l.onSound = (n, v) => this.ear.says(n, v); this.ear.start(); l.onFeel = n => Shell.feel?.(n); l.onSlip = slip; this.wire()
     if (gone) { this.at = h.at; this.gone = true; A.empty(l, h.at) }
     if (!busy && fresh) { const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
@@ -42,7 +43,7 @@ export class Cave {
   }
   screens() { this.fits() }
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) f(); this.rests(); this.ear?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.rests(); this.ear?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext() }
   // ---- the clock of the cave
   goes() { if (this.timer) return; this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.moment(); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   rests() { clearTimeout(this.timer); this.timer = 0 }
@@ -56,10 +57,11 @@ export class Cave {
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
   // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list
-  bites() { if (!this.free()) return; this.stage.start(); const t = performance.now(); do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) }
+  bites() { if (!this.free()) return; this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
   paint() { if (this.stage && this.life) draw(this.stage, this.life.state) }
-  // One play after the other. Whatever is asked for meanwhile waits its turn
-  act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) yield* me.plays.shift()(); me.busy = false })(), "show") }
+  // One play after the other. Whatever is asked for meanwhile waits its turn.
+  // If one has a mistake in it, that goes into the log, he sits in his chair as if nothing had been (or it's empty, if he's called away), and the next one comes
+  act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) try { yield* me.plays.shift()() } catch (e) { slip(e); l.sits(); if (me.gone && !me.plays.length) A.empty(l, me.at) } me.busy = false })(), "show") }
   wakes() { this.active = Shell.clock(); if (this.life?.asleep) { const l = this.life; if (l.s.away) l.asleep = false; else this.act(() => E.wakes(l)) } }
   sleeps() { const l = this.life; if (l.s.away) l.asleep = true; else this.act(() => E.sleeps(l)) }
   // ---- there's only one of him: he goes when another device calls him, and comes back. What he's doing goes on a little faster until he can go; a letter that burns he leaves to one of them at once
@@ -87,7 +89,7 @@ export class Cave {
   // ---- what the shell tells
   copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants(); if (this.gone && this.lying?.includes(j.id) && this.sum(this.lying) === null && !this.busy) this.act(() => this.broken()) }
   told(w) { if (!w) return; this.active = Shell.clock(); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
-  wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; yield* me.errand(midway) }) }
+  wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; try { yield* me.errand(midway) } catch (e) { me.asked = false; throw e } }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
   sum(ids) { return together(ids.map(id => this.jobs.get(id)).filter(Boolean)) }

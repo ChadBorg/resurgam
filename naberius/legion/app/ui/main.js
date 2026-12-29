@@ -1,5 +1,5 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
-import {el, fill} from "./dom.js"
+import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
@@ -40,7 +40,7 @@ export class Main {
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) f(); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
