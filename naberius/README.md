@@ -96,7 +96,7 @@ Good to know:
 
 This is off until you turn it on. Then a Claude you talk to, on any of the three, can take a picture of a screen with `legion sight picture go` (or `thor`, or `box`), or a short row of them for something that moves: `--every 2 --for 20`, at most 30.
 
-- **On:** only on your PC, by you: number 10 of "Legion" in the Start menu, or `legion sight claude on` in a terminal. It counts for all three devices and ends by itself after a week.
+- **On:** only on your PC, by you: number 10 of "Legion" in the Start menu, or `legion sight claude on` in a terminal. It counts for all three devices and ends by itself after five months.
 - **Off:** `legion sight claude off`, on any device, by anybody, at once. `legion sight off` on one device closes only that one, whatever the PC says.
 - **What it sees goes into that chat, so to Anthropic,** like a picture you attach yourself. So have nothing private on the screens while it's on.
 - **It only sees.** No pressing, no typing, no sound, no microphone, and your files stay closed to it as before.

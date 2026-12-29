@@ -37,7 +37,7 @@ SENT, WANTED = frozenset(range(1, 6)), frozenset(range(16, 25))
 ID = re.compile(r"[0-9a-f]{32}")
 QUIET = 5                               # seconds without a sound from the other end, and the line is dead
 APOLLO = 47989
-WEEK = 7 * 86400                        # so long a Claude may look, then the owner has to allow it again
+MONTHS = 152 * 86400                    # five of them, as the owner wants it: so long a Claude may look, then the owner has to allow it again
 PICTURES, LONGEST = 30, 120             # so many pictures in one look of a Claude, and so many seconds
 LOOKS = "Claude is looking"
 OWN = {"go": "the Legion Go's", "thor": "the Thor's", "box": "the PC's"}
@@ -190,7 +190,7 @@ class Sights:
     def may(self):
         """Until when a Claude may see the screens. Nothing: it may not."""
         what = self.L.read(self.switch, {}); until = what.get("until") if isinstance(what, dict) else 0
-        return until if isinstance(until, (int, float)) and 0 < until - time.time() <= WEEK + 60 else 0
+        return until if isinstance(until, (int, float)) and 0 < until - time.time() <= MONTHS + 60 else 0
 
     def code(self):
         """Whether a code or a link that opens something stands on one of the screens, or is being typed."""
@@ -212,12 +212,12 @@ class Sights:
             if on and who != "box":             # so that nothing on another device can open it, whoever has talked it into that
                 raise L.No(403, "box", "That is opened on your PC only: type \"legion sight claude on\" there, or take number 10 of Legion in the Start menu.")
             if on:
-                L.keep(self.switch, {"until": time.time() + WEEK})
+                L.keep(self.switch, {"until": time.time() + MONTHS})
             else:
                 L.gone(self.switch); self.quiet("claude")
-            self.box.log("a Claude may see the screens for a week" if on else f"no Claude may see a screen ({who})")
+            self.box.log("a Claude may see the screens for five months" if on else f"no Claude may see a screen ({who})")
         until = self.may(); day = time.localtime(until)
-        return {"on": bool(until), "until": until, "words": f"Claude may see your screens until {time.strftime('%A', day)}, {day.tm_mday} {time.strftime('%B, %H:%M', day)}. \"legion sight claude off\" ends that." if until else "No Claude can see your screens."}
+        return {"on": bool(until), "until": until, "words": f"Claude may see your screens until {day.tm_mday} {time.strftime('%B %Y', day)}. \"legion sight claude off\" ends that." if until else "No Claude can see your screens."}
 
     def looked(self, s):
         """The last word before a screen opens for a Claude: the switch once more, and the line in the log before there is a picture."""
@@ -1116,7 +1116,7 @@ def allow(L, at, me, what):
         print("When something looks wrong, a Claude you talk to can then take single pictures of the screens of your PC, Go and Thor.\n"
               "The screen says \"Claude is looking\" each time, and \"legion log\" shows it afterwards. It can't press or type anything, and it hears nothing.\n"
               "What it sees goes into that chat, so to Anthropic, like a picture you attach. So nothing private on your screens meanwhile.\n"
-              "It ends by itself after a week, or with \"legion sight claude off\" on any device.")
+              "It ends by itself after five months, or with \"legion sight claude off\" on any device.")
         try:
             said = input("Type yes to allow it: ")
         except (EOFError, KeyboardInterrupt):
