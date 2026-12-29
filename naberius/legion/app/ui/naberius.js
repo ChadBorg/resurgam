@@ -162,11 +162,11 @@ function cupped(s, [x, y]) {
   }, {up: true})
 }
 // The shut book hanging from his hand like a case: the hand comes from above with its back to us, the four fingers go over the cover, the thumb is behind it
-function clamps(s, [x, y]) {
+function clamps(s, [x, y], loose = 0) {          // loose: how many fingers haven't closed yet
   const h = hand(s, Math.round(x), Math.round(y), false)
   solid(s, 1, () => {
     h.plane([[-4.6, 2], [4.6, 2], [7, 3.4], [11, 5], [13.6, 8], [13, 11], [8, 11.4], [3, 12], [-3, 12], [-9, 11.4], [-11, 8.4], [-11, 6.4], [-8, 4.4]]); h.plane([[-3.6, 2.6], [3, 2.6], [5, 4.6], [4, 6], [-.6, 6.4], [-6.6, 6.4], [-6.4, 5.2]], 2); h.plane([[7, 3.4], [11, 5], [13.6, 8], [13, 11], [10.8, 8], [7.6, 6]], -1.4)
-    const F = [[[-7.6, 8.6], [-8.6, 13.4], [-8.2, 17.6], [-6.8, 23]], [[-1.4, 9], [-1.8, 15], [-1.4, 19.6], [-.2, 25.6]], [[4.6, 8.8], [5, 14.2], [5.2, 18.6], [6, 24.4]], [[10.4, 8], [11.6, 12], [11.6, 15.4], [11.4, 20.4]]]
+    const F = [[[-7.6, 8.6], [-8.6, 13.4], [-8.2, 17.6], [-6.8, 23]], [[-1.4, 9], [-1.8, 15], [-1.4, 19.6], [-.2, 25.6]], [[4.6, 8.8], [5, 14.2], [5.2, 18.6], [6, 24.4]], [[10.4, 8], [11.6, 12], [11.6, 15.4], [11.4, 20.4]]].map((f, i) => (i < 4 - loose ? f : f.map(([a, b], k) => [a + [0, .4, .8, 1.6][k], b - [0, .6, 2.6, 6][k]])))
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {line: .1})); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v - .6); h.knuckle(p, q) }
   }, {floor: Math.round(y) + 8 + s.oy, open: 2, hard: [Math.round(x) - 6 + s.ox, Math.round(x) + 6 + s.ox, Math.round(y) + 4 + s.oy]})
 }
@@ -294,7 +294,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   }
   if (what === "under" || what === "grasp") { carries(front, what === "grasp", wrist, {half, loose}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
   if (what === "side") cupped(s, wrist)
-  if (what === "case") clamps(s, wrist)
+  if (what === "case") clamps(s, wrist, loose)
   if (what === "keep") { keeps(front, wrist, loose); s.front = front }
   if (what === "lie" || what === "press") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
