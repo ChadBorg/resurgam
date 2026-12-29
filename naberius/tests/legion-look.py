@@ -1189,10 +1189,11 @@ def tale():
             now += 1 / 30; change(now - 1000, jobs); name, k, fire = teller.now(now); base = name.rstrip("0123456789")
             want("a moment that exists", k < len(cave.films[name].ticks))
             if base == "burn": want("the fire never runs ahead", int(name[4:]) <= T.LEVELS * max([j["part"] for j in jobs.values()] + [0]))
+            if "read." in name: continue        # he looks up from his book: that belongs to shutting it
             if not seen or seen[-1][0] != (name if base != "burn" else base): seen.append((name if base != "burn" else base, round(now - 1000, 1), fire))
         return seen, teller
     job = lambda **more: {"id": "a", "from": "go:/x", "to": "box:/", "state": "going", "size": 10, "part": 0., **more}
-    names = lambda seen: [re.sub(r"(shut|nod|broke)\d", r"\1", re.sub(r"read\.\d+", "shut", s[0])) for s in seen]
+    names = lambda seen: [re.sub(r"(shut|nod|broke)\d", r"\1", s[0]) for s in seen]
     def grow(long_, end="done"):
         def change(t, jobs):
             j = jobs["a"]
