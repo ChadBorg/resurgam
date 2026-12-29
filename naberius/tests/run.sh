@@ -52,6 +52,7 @@ python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
 python3 -I tests/legion-door.py || wrong "Legion: the door in the file manager"
 python3 -I tests/legion-look.py || wrong "Legion: the window on the PC"
 python3 -I tests/legion-box.py || wrong "Legion: the brain on the PC and its guard"
+python3 -I tests/word.py "$(dirname "${bat}")" || wrong "Legion: the word \"legion\" on the Go"
 python3 -I tests/legion-go.py "${bat}" || wrong "Legion: what he shows and hands over"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."

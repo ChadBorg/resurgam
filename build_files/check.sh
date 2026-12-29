@@ -54,6 +54,7 @@ done
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "use the mother box to find my resume")" == "errand do"* ]] || fail "Naberius would stream instead of handing out work"
 # Legion stays silent until the Go is linked with the PC, but its service has to be there by then.
 ( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/libexec/naberius/nab-legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "Legion does not run"
+( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/bin/legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "nobody could type \"legion\""
 [[ -f "${ROOT}/usr/lib/systemd/user/default.target.wants/naberius-legion.service" ]] && grep -q "^ConditionPathExists=" "${ROOT}/usr/lib/systemd/user/naberius-legion.service" || fail "Legion's service is not switched on"
 for part in legion_brain.py box.md page.html setup.ps1 keep.py look.py cave.bin marks.js; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
 for sign in legion-box legion-thor legion-letter; do [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/places/${sign}.svg" ]] || fail "the file manager misses the sign ${sign}"; done

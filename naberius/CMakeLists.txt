@@ -42,6 +42,7 @@ configure_file(data/naberius-legion.service naberius-legion.service @ONLY)      
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/naberius-legion.service DESTINATION ${units})
 install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${units}/default.target.wants\")
     file(CREATE_LINK ../naberius-legion.service \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${units}/default.target.wants/naberius-legion.service\" SYMBOLIC)")
+install(CODE "file(CREATE_LINK ../${helpers}/nab-legion \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/legion\" SYMBOLIC)")      # what one types, as on the PC
 install(FILES data/limit.conf DESTINATION "${units}/app-naberius@autostart.service.d")
 foreach(session ogui-steam steam)          # starts and stops with Game Mode
     install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${units}/gamescope-session-plus@${session}.service.wants\")

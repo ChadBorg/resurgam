@@ -16,8 +16,10 @@
 
     legion look on|off              whether your other devices may look into this one
 
+    legion                          the window into the other devices, on the PC and the Go. Also: legion thor  ·
+                                    look  ·  find <words>  ·  copy <from> <to>  ·  open  ·  log      (legion/look.py)
+
     On the PC as well:  legion setup box [--folder F] [--mac M]  ·  pair  ·  unpair go|thor|app|phone
-                        legion look  ·  copy <from> <to>  ·  log      into the other devices (legion/look.py)
 
 Only the PC listens, on its Tailscale address and for itself. Every request is signed with the device's own key.
 Runs on Linux, in Termux and on Windows, with nothing but Python 3.9.
@@ -4938,7 +4940,8 @@ def do_look(at, me, on):
         with contextlib.suppress(Away, No):
             me.ask("GET", "/heads", patience=2)
     here = cap(YOUR.get(me.head, "this device").replace("your", "this"))
-    print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works.")
+    word = "legion" if me.head == "box" or shutil.which("legion") else f'python3 -I "{os.path.abspath(__file__)}"'
+    print(f"{here} is open again: your other devices can look into it." if on else f"{here} is closed: no other device can look into it or copy anything out or into a folder. \"Send that to ...\" still works. To open it again: {word} look on")
     return 0
 
 
@@ -4969,15 +4972,20 @@ def flag(args, name, value=False):
     return (args.pop(n) if n < len(args) else "") if value else True
 
 
+def window():
+    """look.py, the window in the terminal: beside this file on the PC, elsewhere in the repo and on the Go."""
+    return next((p for p in (os.path.join(HERE, *way, "look.py") for way in ((), ("..", "legion"), ("..", "..", "share", "naberius", "legion"))) if os.path.exists(p)), None)
+
+
 def main(args):
     for stream in (sys.stdout, sys.stderr):
         if stream:
             stream.reconfigure(errors="replace", line_buffering=True)
     by = "owner" if flag(args, "--by", True) in ("", "owner") else "claude"
     at, what, args = home(), args[0] if args else "", args[1:]
-    if what in ("", "help", "-h", "--help"):
-        print(__doc__.strip()); return 0 if what else 1
     settings = read(os.path.join(at, "settings.json"), {})
+    if what in ("help", "-h", "--help") or not what and not (settings.get("head") and sys.stdin and sys.stdin.isatty() and window()):
+        print(__doc__.strip()); return 0 if what else 1
     if what == "setup" and args[:1] == ["box"]:
         os.makedirs(at, mode=0o700, exist_ok=True)
         mac = flag(args, "--mac", True) or settings.get("mac", "")
@@ -5016,15 +5024,14 @@ def main(args):
     words = " ".join(args).strip()
     if what == "look" and words in ("on", "off"):
         return do_look(at, me, words == "on")
-    if what in ("look", "copy", "log", "ledger"):
+    if what in ("", "look", "copy", "log", "ledger", "find", "open") or re.fullmatch(r"(?i)(go|thor|pc|box)(:.*)?", what):
         Look(me)                                # says no to Claude, before anything else happens
-        window = next((p for p in (os.path.join(HERE, "look.py"), os.path.join(HERE, "..", "legion", "look.py")) if os.path.exists(p)), None)
-        if not window:
+        if not window():
             print("This device has no window for that. Your PC has: open a terminal there and type legion look."); return 1
         import importlib.util
         sys.modules.setdefault("legion", sys.modules[__name__])
-        made = importlib.util.spec_from_file_location("legion_look", window); see = importlib.util.module_from_spec(made); made.loader.exec_module(see)
-        return see.main([what] + args)
+        made = importlib.util.spec_from_file_location("legion_look", window()); see = importlib.util.module_from_spec(made); made.loader.exec_module(see)
+        return see.main([what] * bool(what) + args)
     if what == "do":
         return do_do(me, words, by)
     if what == "status":
