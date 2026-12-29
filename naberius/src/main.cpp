@@ -162,6 +162,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && QByteArray(argv[1]) == "--check-command") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; std::puts(Brain::weighty("Bash", {{"command", QString::fromUtf8(in.readAll())}}) ? "ask" : "free"); return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-play") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) std::printf("%s\n", qPrintable(Orders::wanted(QString::fromUtf8(b).trimmed()))); return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-orders") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).trimmed(); std::printf("%-14s %s\n", qPrintable(Orders::meant(l)), qPrintable(l)); } return 0; }
+    if (argc > 1 && QByteArray(argv[1]) == "--check-answers") { QFile in; if (!in.open(stdin, QIODevice::ReadOnly)) return 1; for (QByteArray b; !(b = in.readLine()).isEmpty();) { const QString l = QString::fromUtf8(b).trimmed(); std::printf("%-14s %s\n", qPrintable(Legion::reply(l)), qPrintable(l)); } return 0; }
     if (argc > 1 && QByteArray(argv[1]) == "--check-rules") return checkRules(argc > 2 && QByteArray(argv[2]) == "mending");
     if (argc > 1 && QByteArray(argv[1]) == "--check-offline") return checkOffline(argc, argv);
     if (argc > 1 && QByteArray(argv[1]) == "--check-arms") return checkArms(argc, argv);
@@ -199,7 +200,7 @@ int main(int argc, char **argv) {
     QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &settle, poke);
     for (QScreen *s : app.screens()) QObject::connect(s, &QScreen::geometryChanged, &settle, poke);
 
-    Brain brain; Voice voice; Hold hold; Arms arms; arms.xbox = !test && !qEnvironmentVariableIsSet("NABERIUS_ARMS"); QObject::connect(&host, &Host::pretendArms, &arms, &Arms::pretend); host.brain = &brain; Cool cool, fast(Cool::Fast), steady(Cool::Steady); Lights lights; Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, gaming ? &steady : nullptr, &lights); host.orders = &orders;
+    Brain brain; Voice voice; Hold hold; Arms arms; arms.xbox = !test && !qEnvironmentVariableIsSet("NABERIUS_ARMS"); QObject::connect(&host, &Host::pretendArms, &arms, &Arms::pretend); host.brain = &brain; Cool cool, fast(Cool::Fast), steady(Cool::Steady); Lights lights; Orders orders(gaming ? &cool : nullptr, gaming ? &fast : nullptr, gaming ? &steady : nullptr, &lights); host.orders = &orders; Legion legion; orders.legion = &legion;
     const bool mayswitch = arms.xbox;
     if (!test) {                                        // the stick lights follow what he does
         QObject::connect(&voice, &Voice::listeningChanged, &lights, [&] { lights.set("listening", voice.isListening()); });
@@ -208,6 +209,8 @@ int main(int argc, char **argv) {
         QObject::connect(&orders, &Orders::changed, &lights, [&] { lights.set("two", orders.isTwo()); if (mayswitch) arms.allow(!orders.isTwo()); });      // the two pads replace the one Xbox controller
         QObject::connect(&lights, &Lights::low, &orders, [&](const QString &side, int percent) { emit orders.said(QStringLiteral("The %1 controller is at %2%. Clip it on to charge.").arg(side).arg(percent)); });
         lights.start();
+        for (auto from : {&Orders::said, &Orders::asks}) QObject::connect(&orders, from, &legion, &Legion::spoke);
+        legion.begin();
     }
     brain.gaming = hold.inGames = gaming;
     QObject::connect(&hold, &Hold::quick, &host, &Host::quickly);
@@ -234,6 +237,7 @@ int main(int argc, char **argv) {
     engine.rootContext()->setContextProperty("button", &hold);
     engine.rootContext()->setContextProperty("arms", &arms);
     engine.rootContext()->setContextProperty("orders", &orders);
+    engine.rootContext()->setContextProperty("legion", &legion);
     engine.loadFromModule("Naberius", gaming ? "Game" : "Main");
     if (engine.rootObjects().isEmpty()) return 1;
 
@@ -272,6 +276,11 @@ int main(int argc, char **argv) {
             QImage shot = win->grabWindow(); const double z = shot.width() / 1280.; if (host.zoom > 0) shot = shot.copy(QRect(int(280 * z), 0, int(720 * z), int(720 * z))); else if (!host.armsTest.isEmpty()) shot = shot.copy(QRect(int(455 * z), int(350 * z), int(370 * z), int(370 * z))); else if (host.spellTest) shot = shot.copy(QRect(int(490 * z), int(415 * z), int(300 * z), int(300 * z))); shot.save(QString("%1/%2.png").arg(out).arg(i, 4, 10, QChar('0')));
         }
         return 0;
+    }
+    QTimer painter;                             // for pictures of him without a screen: everything he shows, twice a second
+    if (const QString to = qEnvironmentVariable("NABERIUS_PICTURES"); !to.isEmpty()) {
+        QObject::connect(&painter, &QTimer::timeout, &app, [to, n = 0]() mutable { ++n; for (QWindow *w : QGuiApplication::allWindows()) if (auto *q = qobject_cast<QQuickWindow *>(w); q && q->isVisible() && q->width() > 1) q->grabWindow().save(QString("%1/%2 %3.png").arg(to).arg(n, 4, 10, QChar('0')).arg(q->title())); });
+        painter.start(500);
     }
     const int code = app.exec();
     host.report();

@@ -43,5 +43,5 @@ private:
     static QString plain(const QString &tool, const QJsonObject &input);
     QProcess p; QTimer rest; QByteArray pending, errors;
     QHash<QString, QJsonObject> asked; QHash<QString, QString> steps;
-    QString session, limit; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0;
+    QString session, limit, known; bool busy = false, spoke = false, stopping = false, mended = false, mending = false; int counter = 0;
 };

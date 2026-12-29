@@ -125,7 +125,7 @@ Window {
         if (wasAway) comeBack();
         else if (bat.perched && !talking) { bat.mood = "awake"; hop(); }
         calm.restart();
-        bubble.mode = "talk"; bubble.you = ""; bubble.says = ""; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = ""; bubble.clearField();
+        bubble.mode = "talk"; bubble.you = ""; bubble.says = ""; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = bubble.file = ""; bubble.plainly = false; bubble.clearField();
         bubble.visible = true; bubble.open = true; talking = true; bubble.focusField();
         if (typed) return;
         if (voice.ready()) voice.listen(); else bubble.says = "I can't hear yet, but you can type.";
@@ -171,11 +171,54 @@ Window {
     function tell(text) {                       // speaks up by itself
         if (quick.on) { quick.speakUp(text); return; }
         if (talking || sent) return;
-        bubble.mode = "talk"; bubble.you = ""; bubble.says = text; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = "";
+        bubble.mode = "talk"; bubble.you = ""; bubble.says = text; bubble.status = ""; bubble.ask = null; bubble.shot = bubble.code = bubble.file = ""; bubble.plainly = false;
         bubble.visible = true; bubble.open = true; talking = true; if (away) comeBack(); else { bat.mood = "awake"; hop(); } calm.restart(); bat.speak(2); fade.restart();
     }
+    // What the mother box found, and what it asks. Only when nothing else is going on, and only his emblem while he is away or a game is open.
+    function news() {
+        if (sent || talking || quick.on || pages.active || going || peeking || lapping || brain.busy || voice.listening || bat.casting || bat.turning || orders.wondering()) return;
+        if (away || !visible || legion.playing()) { quick.deliver(); return; }
+        const n = legion.next(true); if (n.id === undefined) return;
+        tell(n.ask ? "The mother box asks:" : n.words); bubble.plainly = true; bubble.code = n.code || ""; bubble.file = n.files && n.files.length ? n.files[0] : "";
+        if (n.ask) bubble.ask = { id: "legion " + n.question, what: n.what, detail: n.detail || "" };
+        fade.restart(); legion.told(n.id);
+    }
+    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: legion.waits && !host.demo && !host.recording; onTriggered: win.news() }
+    Connections {
+        target: legion
+        function onTells(words, code) {         // how it went, in place of "one moment"
+            if (quick.on) return;
+            if (win.talking && !brain.busy && !voice.listening && bubble.says === legion.meanwhile) { bubble.says = words; bubble.plainly = true; bubble.code = code; bat.speak(1); fade.restart(); } else legion.keep(words, code);
+        }
+        function onAsks(words) { if (quick.on || brain.busy || voice.listening) return; if (win.talking) { bubble.says = words; bat.speak(1); } else win.tell(words); fade.restart(); hearSoon.restart(); }
+        function onSheetWanted(topic) { pages.topic = topic; pages.active = true; }
+    }
+    Timer { id: hearSoon; interval: 3500; onTriggered: if (win.talking && voice.ready() && !voice.listening && !brain.busy) voice.listen() }
+    Loader {                                    // everything you can say, over the whole screen
+        id: pages
+        property string topic: ""
+        active: false
+        sourceComponent: Window {
+            id: big
+            transientParent: null; visible: true; color: "transparent"; title: "What you can say"; flags: Qt.FramelessWindowHint
+            width: screen.width; height: screen.height
+            LayerShell.Window.scope: "naberius"; LayerShell.Window.layer: LayerShell.Window.LayerOverlay; LayerShell.Window.exclusionZone: -1
+            LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+            LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
+            Sheet {
+                id: sheet
+                anchors.fill: parent; focus: true; way: "Any button or a click closes this"
+                Component.onCompleted: { host.choose(big); open(legion.sheet(pages.topic, true)); }
+                onClosed: { if (!brain.busy) win.shut(); }
+                onShownChanged: if (!on && shown < .001 && age > 0) pages.active = false
+                Keys.onPressed: close()
+                MouseArea { anchors.fill: parent; onClicked: sheet.close() }
+                Connections { target: button; function onTouched() { sheet.pressed(); } }
+            }
+        }
+    }
     function ask(text) {
-        bat.darken(); voice.cancel(); fade.stop();
+        bat.darken(); voice.cancel(); fade.stop(); bubble.file = ""; bubble.plainly = false;
         const done = orders.heard(text); brief = /^Connecting/.test(done);
         if (done !== "") { bubble.you = text; bubble.says = done; bubble.shot = bubble.code = ""; bubble.status = ""; bat.mood = "happy"; bat.speak(1); calm.restart(); fade.restart(); return; }
         bubble.you = text; bubble.says = ""; bubble.shot = bubble.code = ""; bubble.status = "Thinking"; bat.mood = "working"; think.restart();
@@ -186,7 +229,7 @@ Window {
     Timer { id: calm; interval: 1100; onTriggered: if (bat.mood === "awake" || bat.mood === "happy") bat.mood = "calm" }
     Timer { id: think; interval: 2500; onTriggered: if (brain.busy && !bubble.ask && !bat.casting) win.hover() }      // a longer job: it takes off and flutters while it works
     property bool brief: false                  // the PC is about to fill the screen, so he steps aside at once
-    Timer { id: fade; interval: win.brief ? 3000 : 30000; onTriggered: if (!brain.busy && !voice.listening) win.shut() }
+    Timer { id: fade; interval: win.brief ? 3000 : bubble.ask ? 120000 : 30000; onTriggered: if (!brain.busy && !voice.listening) win.shut() }
     Timer { id: nap; interval: Math.min(45, host.patience / 2) * 1000; onTriggered: if (!win.talking) bat.mood = "asleep" }
     Timer { id: bye; interval: host.patience * 1000; onTriggered: if (win.visible && !win.away) { if (bat.perched && !win.talking && !brain.busy && !bat.casting && !bat.turning) win.leave(); else restart(); } }
     onTalkingChanged: bye.restart()             // counted from the last time you had something to do with him
@@ -232,7 +275,11 @@ Window {
         onSent: text => win.ask(text)
         onTyped: { voice.cancel(); fade.restart(); }
         onMicPressed: { fade.stop(); if (voice.listening) voice.finish(); else { bubble.says = ""; bubble.you = ""; voice.listen(); } }
-        onAnswered: (id, yes) => { bubble.ask = null; bubble.status = yes ? "On it" : "Okay, not doing that"; bat.mood = "working"; if (bat.casting) { bat.hushed = false; bubble.open = false; gone.restart(); } brain.answer(id, yes); }
+        onFolder: file => { legion.showFolder(file); win.shut(); }
+        onAnswered: (id, yes) => {
+            if (id.startsWith("legion ")) { bubble.ask = null; bubble.says = legion.answer(id.slice(7), yes ? "yes" : "no"); fade.restart(); return; }
+            bubble.ask = null; bubble.status = yes ? "On it" : "Okay, not doing that"; bat.mood = "working"; if (bat.casting) { bat.hushed = false; bubble.open = false; gone.restart(); } brain.answer(id, yes);
+        }
         onStopPressed: brain.stop()
         onClosed: win.shut()
         onMenu: what => {

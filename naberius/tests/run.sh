@@ -10,6 +10,9 @@ while IFS='|' read -r want words; do
     got="$("${bat}" --check-orders <<< "${words}")"; got="${got:0:14}"; got="${got%"${got##*[![:space:]]}"}"
     [[ "${got}" == "${want}" ]] || wrong "\"${words}\" was taken as \"${got}\" instead of \"${want}\""
 done < tests/orders.txt
+# What counts as an answer to a question of the mother box: yes, no, later or nothing
+diff <(cut -d'|' -f2- tests/answers.txt | "${bat}" --check-answers) <(while IFS='|' read -r want words; do printf '%-14s %s\n' "${want}" "${words}"; done < tests/answers.txt) || wrong "what counts as a yes"
+python3 -I tests/sayings.py "${bat}" || wrong "the sheet of everything you can say"
 
 # What he may do without asking: free or ask, then the command. In a repair he may do more.
 for kind in rules mending; do
@@ -40,6 +43,10 @@ python3 -I tests/arms.py "${bat}" || wrong "the controller after two-player mode
 python3 -I tests/open.py || wrong "opening things"
 python3 -I tests/sharp.py || wrong "the sharper picture"
 python3 -I tests/freeze.py || wrong "holding the game still"
+for f in tools/legion.py tools/legion_brain.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
+python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
+python3 -I tests/legion-box.py || wrong "Legion: the brain on the PC and its guard"
+python3 -I tests/legion-go.py "${bat}" || wrong "Legion: what he shows and hands over"
 
 (( bad == 0 )) && echo "Naberius: all checks passed."
 exit "${bad}"

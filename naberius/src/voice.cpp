@@ -79,5 +79,5 @@ void Voice::finish() {
     f.setPermissions(QFile::ReadOwner | QFile::WriteOwner); f.write(h + pcm); f.close();
     emit understanding();
     whisper.start(program(), {"-m", model(), "-f", wavPath(), "-nt", "-np", "-t", QString::number(std::clamp(QThread::idealThreadCount() / 2, 2, 8)),
-        "--prompt", "Naberius, Resurgam, Legion Go, Steam, Bazzite, cool tune, full speed, steady, sharper picture, two-player mode, one player, hold on, freeze, stick lights off, connect to the mother box."});
+        "--prompt", "Naberius, Resurgam, Legion Go, Steam, Bazzite, cool tune, full speed, steady, sharper picture, two-player mode, one player, hold on, freeze, stick lights off, connect to the mother box, use the mother box to find it, send that to my Thor, stop the errand."});
 }

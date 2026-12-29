@@ -48,9 +48,14 @@ done
 
 # Naberius must start with the Qt that is in this image. This much of him runs without a screen.
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "clip that")" == "clip 60"* ]] || fail "Naberius does not start"
-for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md libnabeye.so; do
+for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md naberius-legion.md nab-legion legion.py libnabeye.so; do
     [[ -s "${ROOT}/usr/libexec/naberius/${part}" ]] || fail "Naberius misses ${part}"
 done
+[[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "use the mother box to find my resume")" == "errand do"* ]] || fail "Naberius would stream instead of handing out work"
+# Legion stays silent until the Go is linked with the PC, but its service has to be there by then.
+( cd / && HOME=/nowhere XDG_STATE_HOME=/nowhere "${ROOT}/usr/libexec/naberius/nab-legion" status >/dev/null 2>&1; [[ $? == 2 ]] ) || fail "Legion does not run"
+[[ -f "${ROOT}/usr/lib/systemd/user/default.target.wants/naberius-legion.service" ]] && grep -q "^ConditionPathExists=" "${ROOT}/usr/lib/systemd/user/naberius-legion.service" || fail "Legion's service is not switched on"
+for part in legion_brain.py box.md page.html setup.ps1; do [[ -s "${ROOT}/usr/share/naberius/legion/${part}" ]] || fail "the PC's half of Legion misses ${part}"; done
 grep -q "^Exec=naberius" "${ROOT}/usr/share/applications/naberius.desktop" || fail "Naberius has no entry in the app menu"
 [[ -f "${ROOT}/usr/lib/systemd/user/gamescope-session-plus@ogui-steam.service.wants/naberius-game.service" ]] || fail "Naberius is not switched on in Game Mode"
 

@@ -22,6 +22,8 @@ Window {
     property bool listening: false
     property real level: 0
     property bool busy: false
+    property bool plainly: false             // words from outside: nothing in them is a link or a picture
+    property string file: ""                 // something arrived, and this is where
     property bool batteryTips: true
     property real maxHeight: 600
     signal sent(string text)
@@ -31,6 +33,7 @@ Window {
     signal closed()
     signal typed()
     signal menu(string what)
+    signal folder(string file)
 
     readonly property color ink: "#f3edf5"
     readonly property color quiet: "#a79db0"
@@ -97,7 +100,7 @@ Window {
                     }
                     Text {
                         visible: win.mode === "talk" && win.says !== ""
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.MarkdownText; linkColor: win.accent
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: win.plainly ? Text.PlainText : Text.MarkdownText; linkColor: win.accent
                         text: win.says; color: win.ink; font.pixelSize: 16 * win.u; lineHeight: 1.18
                         onLinkActivated: link => Qt.openUrlExternally(link)
                     }
@@ -113,6 +116,7 @@ Window {
                         onLoaded: item.content = Qt.binding(() => win.code)
                         onStatusChanged: if (status === Loader.Error) { win.says += " " + win.code; win.code = ""; }
                     }
+                    Choice { visible: win.file !== "" && win.mode === "talk"; text: "Show the folder"; onClicked: win.folder(win.file) }
                     RowLayout {                               // what it is doing right now
                         visible: win.mode === "talk" && win.status !== "" && !win.ask
                         spacing: 9 * win.u
@@ -138,11 +142,11 @@ Window {
                         visible: win.mode === "talk" && !!win.ask
                         Layout.fillWidth: true; spacing: 9 * win.u
                         Text {
-                            Layout.fillWidth: true; wrapMode: Text.Wrap; color: win.ink; font.pixelSize: 16 * win.u; font.bold: true
+                            Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: win.ink; font.pixelSize: 16 * win.u; font.bold: true
                             text: win.ask ? win.ask.what.replace(/[.?]?$/, "?") : ""
                         }
                         Text {
-                            visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; maximumLineCount: 6; elide: Text.ElideRight
+                            visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; maximumLineCount: 6; elide: Text.ElideRight
                             text: win.ask ? win.ask.detail : ""; color: win.quiet; font.pixelSize: 12 * win.u; font.family: "monospace"
                         }
                         RowLayout {

@@ -1,0 +1,35 @@
+yes|yes
+yes|Yes.
+yes|Yeah, go ahead.
+yes|yes please
+yes|yep, delete them
+yes|sure, do it
+yes|okay
+yes|Go for it.
+yes|yes yes
+yes|Yes, that's fine, thanks
+no|no
+no|No.
+no|nope
+no|no, leave them
+no|don't
+no|please don't delete them
+no|no thank you
+no|No, keep it.
+later|not now
+later|no, not now
+later|ask me again later
+|yes, where do I go now
+|yes but only the first one
+|yes, the red one
+|okay where is the key
+|no, the other door
+|no idea where to go
+|yes, clip that
+|the second one
+|is it done
+|don't open the door yet
+|sure is dark in here
+|fine, but how do I beat him
+|right at the bridge
+|okay now what

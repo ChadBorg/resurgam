@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <algorithm>
+#include <utility>
 
 QString Orders::tool(const char *name) { const QString c = Cool::program(); return c.isEmpty() ? c : QFileInfo(c).path() + "/" + name; }
 
@@ -36,6 +37,8 @@ Orders::Orders(Cool *c, Cool *f, Cool *s, Lights *l, QObject *parent) : QObject(
     connect(&clipper, &QProcess::finished, this, [this] {
         const QJsonObject o = QJsonDocument::fromJson(clipper.readAllStandardOutput()).object(); const QString say = o["say"].toString();
         if (toPhone && o["path"].isString()) { phone("on"); return; }
+        if (o["path"].isString() && legion) legion->clipped();
+        if (const QString to = std::exchange(onward, {}); !to.isEmpty() && to != "go" && o["path"].isString()) legion->sendFile(o["path"].toString(), to);
         emit instead(say.isEmpty() ? QStringLiteral("That clip didn't work. Ask me on the desktop to look into it.") : say, QString());
     });
     connect(&page, &QProcess::finished, this, [this](int code) {
@@ -97,7 +100,8 @@ static QString stands(const QString &words) {
         go(PLEASE R"((?:go on|carry on|continue|resume|unfreeze|unpause|un pause|keep going|let it (?:go|run)|time in|i'm back|im back|i am back|(?:continue|resume|unfreeze|unpause) (?:it|time|everything|the (?:game|world|cutscene)))(?: (?:now|please|naberius))*\W*$)", i);
     return stop.match(words).hasMatch() ? QStringLiteral("freeze on") : go.match(words).hasMatch() ? QStringLiteral("freeze off") : QString();
 }
-QString Orders::meant(const QString &words) {
+QString Orders::meant(const QString &words, bool legion) {
+    if (legion) if (const QString l = Legion::meant(words); !l.isEmpty()) return l;
     static const auto i = QRegularExpression::CaseInsensitiveOption;
     if (const QString s = shown(words); !s.isEmpty()) return s;
     if (const QString s = stands(words); !s.isEmpty()) return s;
@@ -148,7 +152,8 @@ QString Orders::meant(const QString &words) {
     return {};
 }
 QString Orders::heard(const QString &words) {
-    const QStringList m = meant(words).split(' ', Qt::SkipEmptyParts);
+    if (legion && (!wondering() || !Legion::meant(words).isEmpty())) if (const QString done = legion->heard(words, wondering()); !done.isEmpty()) return done;
+    const QStringList m = meant(words, false).split(' ', Qt::SkipEmptyParts);
     if (wondering()) {        // the answer to "How many times should I do it?"
         static const QRegularExpression no(R"(^\W*(no|nope|nah|not|later|never|none|zero|forget|cancel|nothing|stop|don't|do not)\b)", QRegularExpression::CaseInsensitiveOption),
             often(R"(\b(\d+|once|twice|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|dozen|couple|few|times?|until|till|all night|forever|as (?:often|long|many|much)|keep|over and over|yes|yeah|yep|sure|okay|ok|go|start|do it)\b)", QRegularExpression::CaseInsensitiveOption);
@@ -162,8 +167,18 @@ QString Orders::heard(const QString &words) {
     if (m[0] == "freeze" && (!cool || (m[1] == "off" && !still))) return {};        // nothing stands still, so "go on" was about something else
     if (m[0] == "possess" && m[1] == "on") return possess(words);
     if (m[0] == "show" && m[1] == "again") return repeat(words);
+    if (legion && Legion::paired()) if (const QString done = chained(m[0], m[1], words); !done.isEmpty()) return done;
     return ask(m[0], m[1]);
 }
+// The same words mean a little more once the PC is part of Legion.
+QString Orders::chained(const QString &job, const QString &what, const QString &words) {
+    static const QRegularExpression stop(R"(\b(stop|quit|end)\b)", QRegularExpression::CaseInsensitiveOption), clips(R"(\bclips?\b)", QRegularExpression::CaseInsensitiveOption);
+    if (job == "box" && what == "off" && stop.match(words).hasMatch() && !streaming()) { QString say; if (legion->stopErrand(&say)) return say; }       // no picture to leave, so they mean the errand
+    if (job == "phone" && what == "on" && !clips.match(words).hasMatch() && legion->hasFresh()) return legion->pass("phone");      // the newest thing is a result, not a clip
+    if (job == "clip" && !what.endsWith("+phone") && clipper.state() == QProcess::NotRunning) onward = Legion::device(words);       // "clip that and send it to my Thor"
+    return {};
+}
+bool Orders::streaming() { return QProcess::execute("pgrep", {"-x", "moonlight"}) == 0; }
 // "Play Hades": the game may be here or on the mother box. Anything that isn't one of the games is for Claude.
 QString Orders::wanted(const QString &words) {
     static const QRegularExpression start(R"(^\W*(?:(?:hey|ok|okay|yo|naberius|please|can you|could you|let's|lets|i want to|i wanna)\W+)*(?:play|start|launch|open|run|boot|boot up|start up|fire up|put on)\s+(?:up\s+)?(?:some\s+|the game\s+)?(.+?)(?:\s+(?:please|for me|now))*\W*$)", QRegularExpression::CaseInsensitiveOption);
@@ -184,6 +199,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         return mine->ask(what);
     }
     if (job == "lights") return lights->ask(what);
+    if (legion && (job == "legion" || job == "sheet")) return legion->ask(job, what);
     if (job == "box") return box(what);
     if (job == "clip") return clip(what);
     if (job == "phone") return phone(what);
@@ -200,7 +216,7 @@ QString Orders::ask(const QString &job, const QString &what) {
         if (!watches) return QStringLiteral("I'm not watching."); enough(); return QStringLiteral("One moment.");
     }
     if (job == "smooth" || job == "sharp") { QProcess p; p.start(tool(job == "sharp" ? "nab-sharp" : "nab-smooth"), {what}); p.waitForFinished(6000); const QString say = QString::fromUtf8(p.readAllStandardOutput()).trimmed(); return say.isEmpty() ? QStringLiteral("That didn't work. Ask me on the desktop to look into it.") : say; }
-    if (job != "two") return QStringLiteral("cool, fast, steady, two, lights, box, clip, phone, battery, show, freeze or possess");
+    if (job != "two") return QStringLiteral("cool, fast, steady, two, lights, box, clip, phone, battery, show, freeze, possess, sheet or legion");
     if (what == "status") return playing ? QStringLiteral("Two-player mode is on.") : isTwo() ? QStringLiteral("Waiting for both controllers to come off.") : QStringLiteral("Two-player mode is off.");
     if (what == "off") { if (!isTwo()) return QStringLiteral("It's already one player."); players.closeWriteChannel(); return QStringLiteral("Back to one player."); }
     if (what != "on") return QStringLiteral("on, off or status");

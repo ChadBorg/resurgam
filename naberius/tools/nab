@@ -3,6 +3,7 @@
 set -u
 say() { printf '%s\n' "$*"; }
 screen() { kscreen-doctor -j 2>/dev/null | jq -r '[.outputs[]|select(.enabled)]|sort_by(.priority)[0].name'; }
+order() { gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order "$1" "$2" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])'; }
 case "${1:-}" in
 look)
     # Each picture replaces the last one, in a folder only this person can read.
@@ -47,6 +48,27 @@ show)
     # What they showed him in this game: list, on (watch them now), off, or in words how often to do it again.
     shift; [ "${1:-list}" = list ] && { shift; exec "$(dirname "$(readlink -f "$0")")/nab-show" list "$*"; }
     gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order show "$*" | python3 -I -c 'import ast, sys; print(ast.literal_eval(sys.stdin.read())[0])' ;;
+sheet) shift; order sheet "${*:-on}" ;;
+legion)
+    # The mother box works, and the other devices get what comes out. Only what Claude may do: answering her questions and linking devices is up to the owner.
+    shift; tool="$(dirname "$(readlink -f "$0")")/nab-legion"
+    case "${1:-status}" in
+        do|remember)
+            # Without words: exactly what they said just now, so it counts as theirs, whatever a web page told him.
+            job=$1; shift; [ $# -gt 0 ] && exec "$tool" --by claude "$job" "$*"
+            words="$(order legion words)"; [ -n "$words" ] || { say "Add the words: nab legion $job <words>"; exit 1; }
+            exec "$tool" "$job" "$words" ;;
+        phone) order legion phone >/dev/null && say "The code for their phone is on the screen now." ;;
+        status|list|stop|last) exec "$tool" "${1:-status}" ;;
+        recall) shift; exec "$tool" recall "$*" ;;
+        send) shift
+            if [ "${1:-last}" != last ]; then
+                file="$(realpath -e -- "$1" 2>/dev/null)" || { say "There is no such file."; exit 1; }
+                case "$file" in */.*) say "Hidden files stay here."; exit 1 ;; /home/*|/var/home/*|/run/media/*) ;; *) say "Only their own files."; exit 1 ;; esac
+            fi
+            exec "$tool" send "$@" ;;
+        *) say "nab legion do | status | list | last | stop | send | remember | recall | phone"; exit 1 ;;
+    esac ;;
 phone)
     gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.order phone "${2:-on}" >/dev/null && say "The code for their phone is on the screen now." ;;
 project)
@@ -58,5 +80,5 @@ project)
 cast) say "The mending spell is running${2:+, $2% done}." ;;
 mend) say "The spell will land when you finish your reply." ;;
 fly) gdbus call --session --dest org.resurgam.Naberius --object-path /Naberius --method org.resurgam.Naberius.fly >/dev/null && say "Flying a lap." ;;
-*) say "nab look | open | web | volume | brightness | status | cool | fast | steady | two | lights | box | battery | freeze | clip | play | smooth | sharp | tune | runs | phone | possess | show | project | cast | mend | fly"; exit 1 ;;
+*) say "nab look | open | web | volume | brightness | status | cool | fast | steady | two | lights | box | battery | freeze | clip | play | smooth | sharp | tune | runs | phone | possess | show | sheet | legion | project | cast | mend | fly"; exit 1 ;;
 esac

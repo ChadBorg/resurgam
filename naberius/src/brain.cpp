@@ -1,5 +1,6 @@
 #include <functional>
 #include "brain.h"
+#include "legion.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -61,10 +62,12 @@ void Brain::start() {
     p.setProcessEnvironment(env); p.setWorkingDirectory(QDir::homePath());
     const QString exe = program();
     QFile who(toolsDir() + (gaming ? "/naberius-game.md" : "/naberius.md")); if (!who.open(QIODevice::ReadOnly)) qWarning("naberius.md is missing");
+    QString rules = QString::fromUtf8(who.readAll()), may; const bool paired = Legion::paired();        // his other devices cost no word until there are any
+    if (QFile more(toolsDir() + "/naberius-legion.md"); paired && more.open(QIODevice::ReadOnly)) { rules += "\n" + QString::fromUtf8(more.readAll()); known = Legion::vessel(); if (!known.isEmpty()) rules += "\n" + known + "\n"; may = ",Bash(nab legion:*)"; }
     QStringList a{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
         "--permission-prompt-tool", "stdio", "--permission-mode", "default", "--strict-mcp-config", "--setting-sources", "",
-        "--model", qEnvironmentVariable("NABERIUS_MODEL", "sonnet"), "--append-system-prompt", QString::fromUtf8(who.readAll()),
-        "--allowedTools", gaming ? "WebSearch,WebFetch,Bash(nab volume:*),Bash(nab brightness:*),Bash(nab status),Bash(nab cool:*),Bash(nab fast:*),Bash(nab steady:*),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab freeze:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab sharp:*),Bash(nab tune:*),Bash(nab phone),Bash(nab possess:*),Bash(nab show:*)" : "Read,Glob,Grep,WebSearch,Bash(nab look),Bash(nab open:*),Bash(nab volume:*),Bash(nab brightness:*),Bash(nab fly),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab freeze:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab sharp:*),Bash(nab tune:*),Bash(nab phone),Bash(nab status),Bash(nab project),Bash(nab cast:*),Bash(nab mend)",
+        "--model", qEnvironmentVariable("NABERIUS_MODEL", "sonnet"), "--append-system-prompt", rules,
+        "--allowedTools", QString(gaming ? "WebSearch,WebFetch,Bash(nab volume:*),Bash(nab brightness:*),Bash(nab status),Bash(nab cool:*),Bash(nab fast:*),Bash(nab steady:*),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab freeze:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab sharp:*),Bash(nab tune:*),Bash(nab phone),Bash(nab possess:*),Bash(nab show:*),Bash(nab sheet:*)" : "Read,Glob,Grep,WebSearch,Bash(nab look),Bash(nab open:*),Bash(nab volume:*),Bash(nab brightness:*),Bash(nab fly),Bash(nab two:*),Bash(nab lights:*),Bash(nab battery:*),Bash(nab freeze:*),Bash(nab box:*),Bash(nab clip:*),Bash(nab runs:*),Bash(nab play:*),Bash(nab smooth:*),Bash(nab sharp:*),Bash(nab tune:*),Bash(nab phone),Bash(nab status),Bash(nab project),Bash(nab cast:*),Bash(nab mend),Bash(nab sheet:*)") + may,
         "--disallowedTools", "Read(~/.ssh/**),Read(~/.gnupg/**),Read(~/.claude/**),Read(~/.local/share/kwalletd/**),Read(~/.mozilla/**),Read(~/.var/app/*/config/**),Read(~/.config/gh/**)"};
     if (gaming) a << "--tools" << "WebSearch,WebFetch,Bash" << "--effort" << "low";          // a quick answer beats a perfect one in the middle of a game
     if (!session.isEmpty() && !gaming) a << "--resume" << session;
@@ -72,10 +75,12 @@ void Brain::start() {
 }
 void Brain::send(const QJsonObject &o) { p.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'); }
 
-void Brain::ask(const QString &text, const QString &picture) {
+void Brain::ask(const QString &words, const QString &picture) {
     rest.stop(); limit.clear(); spoke = stopping = false; mended = mending = false; emit mendedChanged();
     if (p.state() == QProcess::NotRunning) start();
     setBusy(true);
+    QString text = words;
+    if (const QString now = Legion::vessel(); now != known) { known = now; text += "\n\n(What you remember has changed: " + (now.isEmpty() ? QStringLiteral("nothing is left of it.") : now) + ")"; }
     QJsonValue content = text;
     if (QFile f(picture); !picture.isEmpty() && f.open(QIODevice::ReadOnly))
         content = QJsonArray{QJsonObject{{"type", "image"}, {"source", QJsonObject{{"type", "base64"}, {"media_type", "image/jpeg"}, {"data", QString::fromLatin1(f.readAll().toBase64())}}}}, QJsonObject{{"type", "text"}, {"text", text}}};
@@ -247,6 +252,7 @@ static const QRegularExpression pyBig(R"(\b(os\.(remove|unlink|rmdir)|rmtree|rem
 
 QString Brain::plain(const QString &tool, const QJsonObject &in) {
     const QString file = QFileInfo(in["file_path"].toString()).fileName();
+    if (tool == "Bash" && in["command"].toString().startsWith("nab legion do ")) return "For the mother box: " + in["command"].toString().mid(14).remove('"');      // word for word, not how he describes it
     if (tool == "Bash") return in["description"].toString().isEmpty() ? QString("Run a command") : in["description"].toString();
     if (tool == "Write") return "Save the file " + file;
     if (tool == "Edit" || tool == "NotebookEdit") return "Change the file " + file;

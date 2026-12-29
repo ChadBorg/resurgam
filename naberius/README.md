@@ -11,25 +11,40 @@ He comes with Resurgam but does nothing until you set him up: click **Naberius**
 
 ## What you can say
 
+<!-- from tools/sayings.json -->
 | Say | What happens |
 | - | - |
-| Anything about the game on the screen | He looks at it and answers, without spoilers |
-| "Clip that", "clip the last thirty seconds" | Saves it as a video |
-| "Hold on", "freeze" | The game stands still, even in a cutscene. Nothing you press reaches it. Any button counts you back in: 3, 2, 1. Not for online games |
-| "Send that to my phone" | Shows a code that opens your clips on the phone |
-| "Take over", "beat this boss for me" | He plays until you touch the controller. Single-player games only |
-| "Watch me", then do something once and call him | He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |
-| "Cool tune" | Finds the lowest power that keeps the frame rate |
-| "Full speed" | More frames from the same power: Steam's recorder rests, the graphics get a bigger share, and the gaming scheduler is tried. Keeps only what helps in this game and puts everything back when you quit. A heavy shooter went from 41 to 51 frames |
-| "Steady" | Every frame stays on the screen equally long. He watches the game for a few seconds and holds it at the fastest even speed it can keep: 60, 40 or 30 on a 120 Hz screen, only 30 on a 60 Hz one. Goes down in heavy scenes and up again after, and leaves the game alone when it would cost too many frames. A held frame waits longer until you see it, so aiming can feel slower |
-| "Make this smoother" | Shows twice the frames (needs Lossless Scaling) |
-| "Make this sharper" | Swaps the game's AMD FSR 3.1 for the newer FSR 4, which AMD doesn't offer for the Legion Go's chip. Edges stay clean while you turn, and its Performance setting looks about like Quality did before. Needs a game with FSR 3.1 or newer and no anti-cheat |
-| "Set this up" | Picks sensible settings for a new game |
-| "Will this run?" | Judges a game before you buy it |
-| "Play Hades", "connect to the mother box" | Starts a game here, or streams from your PC through Moonlight |
-| "Two-player mode" | Each controller of the Go becomes one player's |
-| "Protect the battery", "charge to full" | Stops charging at 80%, or not |
-| "Fix …" on the desktop | Finds the cause and repairs it. Asks before deleting your files, restarting or sending anything |
+| "Where do I go?", "How do I beat this boss?" | He looks at the game on the screen and answers, without spoilers |
+| "Hold on", "Freeze", "Give me a second" | The game stands still, even in a cutscene. Nothing you press reaches it. Any button counts you back in: 3, 2, 1. Not for online games |
+| "Clip that", "Clip the last thirty seconds", "Clip that and send it to my phone" | Saves it as a video. Up to the last 15 minutes |
+| "Take over", "Beat this boss for me" | He plays until you touch the controller. Single-player games only |
+| "Watch me", "Do that again ten times" | Do something once and call him. He does it again as often as you say: "ten times", "until I have 500 gold", "all night". He keeps to your path by what he sees, and where things go differently, such as a fight, he plays it himself. Single-player games only |
+| "Full speed", "Full speed off" | More frames from the same power: Steam's recorder rests, the graphics get a bigger share, and the gaming scheduler is tried. Keeps only what helps in this game and puts everything back when you quit. A heavy shooter went from 41 to 51 frames |
+| "Steady", "Steady off" | Every frame stays on the screen equally long. He watches the game for a few seconds and holds it at the fastest even speed it can keep: 60, 40 or 30 on a 120 Hz screen, only 30 on a 60 Hz one. Goes down in heavy scenes and up again after, and leaves the game alone when it would cost too many frames. A held frame waits longer until you see it, so aiming can feel slower |
+| "Cool tune", "Stop cool tune" | Finds the lowest power that keeps the frame rate |
+| "Make this sharper", "Turn off the sharper picture" | Swaps the game's AMD FSR 3.1 for the newer FSR 4, which AMD doesn't offer for the Legion Go's chip. Edges stay clean while you turn, and its Performance setting looks about like Quality did before. Needs a game with FSR 3.1 or newer and no anti-cheat |
+| "Make this smoother", "Smoother off" | Shows twice the frames (needs Lossless Scaling) |
+| "Set this up", "Put it back" | Picks sensible settings for a new game |
+| "Use the mother box to find my resume and send it to my Thor", "Find my tax papers on the mother box", "Mother box, look up the best route" | Your PC does it by itself: finds files, looks things up, makes something. The result comes to where you are, or to the one you name. It asks before it changes or deletes anything (needs Legion) |
+| "What's the mother box doing?", "What did the mother box say?" | How far your errand is, and what it did last (needs Legion) |
+| "Stop the errand", "Cancel the errand" | The PC drops it. What it made so far stays on the PC (needs Legion) |
+| "Connect to the mother box", "Mother box" | Shows your PC here, through Moonlight. Wakes it up if it sleeps at home |
+| "Leave the mother box", "Disconnect from the mother box" | Ends the picture. The PC keeps running |
+| "Send that to my Thor", "Send that to the mother box", "Send that everywhere" | The newest result or clip goes there. The Go, the mother box, "both" and "everywhere" work too. A device that is off gets it when it wakes up (needs Legion) |
+| "Send that to my phone", "Show my clips" | Shows a code that opens your clips on the phone |
+| "Remember that my sister's birthday is on May 3rd", "What do you remember?", "Forget that my sister's birthday is on May 3rd" | Every Naberius knows it from then on. No passwords or codes (needs Legion) |
+| "Open Legion on my phone" | Shows a code. With it your phone can give the PC errands too (needs Legion) |
+| "Play Hades", "Play Hades on the mother box" | Starts a game here, or streams it from your PC |
+| "Will this run?", "Does Elden Ring run on this?" | Judges a game before you buy it |
+| "Two-player mode", "One player" | Each controller of the Go becomes one player's |
+| "Protect the battery", "Charge to full" | Stops charging at 80%, or not |
+| "Louder", "Make the screen darker", "How much battery is left?" | Volume, brightness, and how much battery is left |
+| "Stick lights off", "Lights on" | Turns off the rings around the sticks |
+| "What can I say?", "What can I say about clips?", "Help" | Shows this list on the screen, with what fits right now first. Any button closes it. You don't need the exact words: say it your way and he works out what you mean |
+| "Fix the sound", "Why is it so slow?" | Finds the cause and repairs it, on the desktop. Asks before deleting your files, restarting or sending anything |
+| "Open Discord", "Open my downloads" | Opens an app, a folder or a file, on the desktop |
+| "Fly" | He flies a lap around the screen, on the desktop |
+<!-- end -->
 
 ## Working on him
 

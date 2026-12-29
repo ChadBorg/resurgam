@@ -21,7 +21,7 @@ Window {
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
     readonly property int little: Math.round(sw * .36 + 47 * dot + 3 * pad)
     readonly property int above: Math.round(sh * .2)
-    readonly property bool vast: frozen || ice.cover > .001     // the game stands still, and he covers all of it
+    readonly property bool vast: frozen || ice.cover > .001 || sheet.shown > .001       // the game stands still, or everything you can say is on the screen: he covers all of it
     property bool wide: false
     property bool moving: false                 // the window has just changed its size, and is not yet where it belongs
     onVastChanged: if (vast) wide = true; else if (!leaving) wide = false
@@ -67,15 +67,19 @@ Window {
 
     Component.onCompleted: { host.choose(win); if (host.demo && !desktop) (host.armsTest === "possess" ? possessScript : host.armsTest === "freeze" ? freezeScript : host.armsTest !== "" ? armsScript : script).start(); }
     function appear() { leaving = false; if (!visible) { settle(); visible = true; } }
-    function leave() { if (visible && !leaving) { leaving = true; mode = ""; } }
+    function leave() {
+        if (sheet.on) { mode = "reading"; says = code = note = ""; shown = 0; return; }        // he stays beside it
+        if (visible && !leaving) { leaving = true; mode = ""; }
+    }
     function summon() { if (desktop && !on) { on = true; host.rehome(win); } hear(); }          // three quick presses: no entrance, he is there and listens
     function gone() { if (!desktop || !on) return; on = false; left(); }
     function handOver(what, about) { visible = leaving = false; mode = says = note = ""; on = false; tooMuch(what, about); }
-    function begin() { cut(); rest = 0; code = ""; says = ""; shown = 0; note = ""; mode = "forming"; emblem.form = 0; appear(); }
+    function begin() { sheet.on = false; cut(); rest = 0; code = ""; says = ""; shown = 0; note = ""; mode = "forming"; emblem.form = 0; appear(); }
     function hear() {
         if (orders.watching) { orders.enough(); cut(); emblem.form = 1; appear(); code = says = ""; shown = 0; note = "One moment"; mode = "thinking"; return; }          // calling him ends what you show him
         if (brain.busy) { brain.stop(); return; }
         if (voice.listening) { voice.finish(); return; }
+        sheet.on = false; telling = "";
         cut(); emblem.form = 1; appear(); code = ""; says = ""; shown = 0; note = "Listening"; mode = "listening";
         if (!desktop) host.shoot();                           // what is on the screen at the moment you call him
         if (voice.ready()) voice.listen(); else tell("I can't hear yet. Set me up on the desktop first.");
@@ -84,8 +88,29 @@ Window {
         if (desktop) { note = "Thinking"; host.askQuickly(words); } else { note = "Looking at your game"; host.askAboutGame(words); }
     }
     property string later: ""                  // something to tell once he is done talking
-    function tell(words) { asking = lasting = false; code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
-    function answer(words) { const done = orders.heard(words); if (done !== "") tell(done); else ask(words); }
+    function tell(words) { asking = lasting = false; patience = 0; telling = ""; code = ""; says = words; shown = 0; note = ""; mode = "talking"; }
+    function answer(words) { const done = orders.heard(words); if (sheet.on) read(); else if (done !== "") tell(done); else ask(words); }
+
+    // What the mother box found, and what it asks. It waits until nothing else is going on, and counts as told when all of it was there.
+    property string telling: ""
+    property real patience: 0                   // seconds it stays without anybody touching anything. 0: until somebody does
+    function idle() { return mode === "" && !visible && !staging && !leaving && !stays && !vast && !aside && later === "" && !brain.busy && !voice.listening && !orders.wondering(); }
+    function deliver() { if (on || !legion.waits) return; on = true; host.rehome(win); news(); }        // on the desktop, while the bat is away or a game is open
+    function news() {
+        if (!legion.waits || !on || !idle()) return;
+        const n = legion.next(); if (n.id === undefined) { gone(); return; }
+        emblem.form = 0; rest = 0; appear(); tell(n.words); code = n.code || ""; telling = n.id; lasting = true; patience = desktop ? 30 : host.patience;
+    }
+    Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: legion.waits && win.on && !win.desktop; onTriggered: win.news() }
+    Connections {
+        target: legion; enabled: win.on
+        // How it went, in place of "one moment". If you are doing something else by now, it comes afterwards.
+        function onTells(words, code) { if (win.mode === "talking" && !win.leaving && win.says === legion.meanwhile && !brain.busy) { win.tell(words); win.code = code; } else legion.keep(words, code); }
+        function onAsks(words) { if (brain.busy || voice.listening) return; win.cut(); emblem.form = 1; win.appear(); win.tell(words); win.asking = true; }
+    }
+    // Everything you can say, on one page. He sits beside it.
+    function read() { cut(); asking = lasting = false; code = says = note = telling = ""; shown = 0; mode = "reading"; emblem.form = 1; appear(); }
+    Connections { target: legion; enabled: !win.desktop; function onSheetWanted(topic) { sheet.open(legion.sheet(topic, false)); if (win.mode === "" || brain.busy) win.read(); } }
 
     // When an arm comes off or back on, he shows himself for a moment where the emblem is: a wing tears and heals,
     // or his seal turns him into Cerberus and back. If you call him meanwhile, he is at once what he should be.
@@ -110,6 +135,12 @@ Window {
         onOver: if (win.pretendIce) win.pretendIce = false; else orders.thaw()
     }
     Connections { target: orders; enabled: !win.desktop; function onNudged() { ice.pressed(); } }
+    Sheet {
+        id: sheet
+        width: parent.width; height: parent.height; visible: shown > .001 && !win.moving
+        block: win.dot; roomRight: emblem.width + 2.6 * win.pad + 3 * win.dot; tailY: win.above + win.pad + 7 * win.dot
+        onClosed: if (win.mode === "reading") { if (win.stays) win.mode = "holding"; else win.leave(); }
+    }
     Item {
         id: all
         width: win.little; height: Math.round(win.sh * .46); x: win.width - width; y: win.wide ? win.above : 0; visible: !win.moving
@@ -189,7 +220,7 @@ Window {
     function plain(t) { return t.replace(/\*\*|`|^#+ /gm, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n+/g, "<br>"); }
 
     Timer {                                     // thirty times a second is plenty for something this small
-        interval: win.mode === "holding" || (win.lasting && win.shown >= win.says.length) ? 100 : 33; repeat: true; running: win.visible && !win.staging
+        interval: win.mode === "holding" || win.mode === "reading" || (win.lasting && win.shown >= win.says.length) ? 100 : 33; repeat: true; running: win.visible && !win.staging
         onTriggered: {
             const dt = interval / 1000; win.clock += dt;
             if (emblem.form < 1) emblem.form = Math.min(1, emblem.form + dt / (win.mode === "forming" ? button.seconds - .5 : 1));
@@ -200,6 +231,8 @@ Window {
                     const ch = win.says[Math.floor(win.shown)]; win.shown = Math.min(win.says.length, win.shown + dt * (/[.!?,:]/.test(ch) ? 7 : 38));
                     mouth = /[\s.,!?:;-]/.test(ch) ? .1 : /[aeiou]/i.test(ch) ? 1 : .5; win.rest = 5 + win.says.length * .05 + (win.code !== "" ? 25 : 0);
                 } else if (win.asking) { win.asking = false; win.hear(); }
+                else if (win.telling !== "") { legion.told(win.telling); win.telling = ""; }
+                else if (win.lasting && win.patience > 0) { if ((win.patience -= legion.waits ? 5 * dt : dt) <= 0) win.lasting = false; }
                 else if (!brain.busy && !win.lasting && (win.rest -= dt) <= 0) { if (win.stays) { win.mode = "holding"; win.says = win.code = ""; win.shown = 0; } else win.leave(); }
             }
             emblem.mouth += (mouth - emblem.mouth) * .45;
@@ -212,7 +245,7 @@ Window {
     Connections {
         target: button; enabled: !win.desktop
         function onBegan() { if (!brain.busy && !voice.listening && !orders.watching) win.begin(); }
-        function onTouched() { if (win.lasting && win.shown >= win.says.length) { win.lasting = false; win.rest = 6; } }
+        function onTouched() { sheet.pressed(); if (win.lasting && win.shown >= win.says.length) { win.lasting = false; win.rest = 6; } }
         function onLetGo() { if (win.mode === "forming") win.leave(); }
         function onHeld() { win.hear(); }
     }
@@ -237,7 +270,7 @@ Window {
         target: host; enabled: !win.desktop
         function onQuickly() { win.summon(); }
         function onCalled() { win.hear(); }
-        function onAskFor(words) { if (brain.busy) return; const done = orders.heard(words); if (done !== "") { win.cut(); emblem.form = 1; win.appear(); win.tell(done); } else { host.shoot(); win.ask(words); } }
+        function onAskFor(words) { if (brain.busy) return; const done = orders.heard(words); if (sheet.on) win.read(); else if (done !== "") { win.cut(); emblem.form = 1; win.appear(); win.tell(done); } else { host.shoot(); win.ask(words); } }
     }
     SequentialAnimation {                       // the arms come off, he answers, and they go back on, for testing
         id: armsScript

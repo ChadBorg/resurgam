@@ -5,6 +5,7 @@
 // and hold on: the game stands still, cutscenes and all, until you press a button.
 #pragma once
 #include "cool.h"
+#include "legion.h"
 #include "lights.h"
 #include <QElapsedTimer>
 #include <QObject>
@@ -19,10 +20,11 @@ class Orders : public QObject {
 public:
     Orders(Cool *cool, Cool *fast, Cool *steady, Lights *lights, QObject *parent = nullptr);      // cool is only there in Game Mode
     ~Orders() override;
-    static QString meant(const QString &words);                         // such as "two on", or nothing if it was about something else
+    static QString meant(const QString &words, bool legion = true);     // such as "two on", or nothing if it was about something else
     static QString wanted(const QString &words);                        // the game in "play Hades", or nothing
     Q_INVOKABLE QString heard(const QString &words);                    // does it and gives the answer, or nothing
     QString ask(const QString &job, const QString &what);               // cool, two, lights, box, clip or phone; on, off or status, and seconds for a clip
+    Legion *legion = nullptr;                                           // your other devices, see legion.h
     void begin() { called.start(); }                                    // he starts listening: a clip ends here, so it doesn't show you talking to him
     Q_INVOKABLE void enough() { learner.closeWriteChannel(); }           // you have shown him
     Q_INVOKABLE bool wondering() const { return wondered.isValid() && wondered.elapsed() < 120000; }        // he asked how many times
@@ -39,6 +41,6 @@ signals:
     void nudged();                                                      // a button was pressed while the game stands still
     void instead(const QString &words, const QString &code);            // takes the place of what he just answered; code is an address for your phone's camera
 private:
-    static QString tool(const char *name); QString box(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words), freeze(const QString &what); void read(QProcess &from);
-    Cool *cool, *fast, *steady; Lights *lights; QProcess players, clipper, page, spirit, learner, ice; QElapsedTimer called, wondered; bool playing = false, toPhone = false, holding = false, watches = false, still = false;
+    static QString tool(const char *name); QString box(const QString &what), clip(const QString &what), phone(const QString &what), play(const QString &words), possess(const QString &words), battery(const QString &what), watch(), repeat(const QString &words), freeze(const QString &what); void read(QProcess &from); QString chained(const QString &job, const QString &what, const QString &words); static bool streaming();
+    Cool *cool, *fast, *steady; Lights *lights; QProcess players, clipper, page, spirit, learner, ice; QElapsedTimer called, wondered; QString onward; bool playing = false, toPhone = false, holding = false, watches = false, still = false;
 };
