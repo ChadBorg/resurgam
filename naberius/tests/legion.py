@@ -1,7 +1,7 @@
 """Tries the Legion with a pretend PC, Go, Thor and phone on this computer: linking, errands, files, the shared memory, and what can go wrong on the way."""
 import hashlib, http.client, importlib.util, itertools, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, types, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../tools/legion.py")
-top = tempfile.mkdtemp(prefix="legion-")
+top = tempfile.mkdtemp(prefix="legion-core-")
 os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips")
 sys.dont_write_bytecode = True
 made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L)
