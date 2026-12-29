@@ -4426,17 +4426,124 @@ def meant(look, words):
             return found
 
 
-def do_copy(look, froms, to):
-    """Copies, and shows how far it is. Ctrl+C stops it. A window that is simply closed doesn't."""
-    goal, wait = place_of(look, to, goal=True), []
-    for f in froms:
+class Typed:
+    """The line somebody has just typed, still standing above: its letters burn as far as the copy is.
+    Only when the console itself says that exactly this line stands right above, and only colours change, never a letter."""
+    def __init__(self, words, kernel=None):
+        self.con, self.words = Windows(kernel), words
+        k, c = self.con.k, self.con.c
+        if not kernel:
+            for ask, room in ((k.ReadConsoleOutputCharacterW, c.c_wchar_p), (k.ReadConsoleOutputAttribute, c.c_void_p)):
+                ask.argtypes = [c.c_void_p, room, c.c_uint32, c.c_uint32, c.c_void_p]
+        self.con.o = k.GetStdHandle(0xFFFFFFF5)
+        self.size, self.line, self.sure = self.shape(), None, False
+        quote = "[\"']?"
+        found = list(re.finditer(r"legion(?:\.cmd)?\"?\s+copy\s+" + r"\s+".join(f"{quote}({re.escape(w)}){quote}" for w in words) + r"\s*$", self.above()[0], re.I))
+        if not found or any(long(ch) != 1 or ord(ch) > 0xFFFF for w in words for ch in w):
+            raise OSError("not certain")
+        self.line, start, self.back = found[-1][0].rstrip(), found[-1].start(), 8
+        self.parts = [(found[-1].start(n + 1) - start, found[-1].end(n + 1) - start) for n in range(len(words))]
+
+    def shape(self):
+        b = self.con.info()
+        return b and b[5] == 0 and (b[0], b[7], b[8] - b[6])
+
+    def above(self, reach=1 << 15):
+        """What stands in the window above the cursor, so many rows in one string, and which row it begins with. Empty: it can't be told."""
+        b = self.con.info()
+        if not b or not self.size or self.shape() != self.size or not b[6] <= b[3] <= b[8]:
+            return "", 0
+        c, wide_, rows, got, first = self.con.c, b[0], [], self.con.c.c_uint32(), max(b[6], b[3] - reach)
+        for y in range(first, b[3]):
+            room = c.create_unicode_buffer(wide_ + 1)
+            if not self.con.k.ReadConsoleOutputCharacterW(self.con.o, room, wide_, y << 16, c.byref(got)):
+                return "", 0
+            text = "".join(room[n] for n in range(wide_))
+            rows.append(text if got.value == wide_ and all(long(ch) == 1 for ch in text) else "\0" * wide_)        # with wide letters the places can't be counted
+        return "".join(rows), first - b[6]
+
+    def look(self, row, x):
+        """The colour of one cell, as the console counts them."""
+        b, n, got = self.con.info(), self.con.c.c_uint16(), self.con.c.c_uint32()
+        return self.con.k.ReadConsoleOutputAttribute(self.con.o, self.con.c.byref(n), 1, (b[6] + row) << 16 | x, self.con.c.byref(got)) and n.value
+
+    def paint(self, words):
+        """{which word: the colour of each letter}, None is the ordinary one. False: that's not possible (any more), and nothing was touched."""
+        at = -1
+        for reach in (self.back, 1 << 15) if self.line else ():
+            text, first = self.above(reach)
+            if (at := text.rfind(self.line)) >= 0:
+                break
+        if at < 0:
+            self.line = None
+            return False
+        wide_, out = self.size[0], ""
+        self.back = (len(text) - at) // wide_ + 3
+        at += first * wide_
+        cell = lambda k, end, ink: "\x1b[{};{};{};{};{}$r".format(k // wide_ + 1, k % wide_ + 1, k // wide_ + 1, k % wide_ + end - k, ink)
+        for n, inks in words.items():
+            k, start = 0, at + self.parts[n][0]
+            while k < len(inks):
+                end = k + 1
+                while end < len(inks) and inks[end] == inks[k] and (start + end) % wide_:
+                    end += 1
+                out += cell(start + k, start + end, "39" if inks[k] is None else f"38;2;{inks[k] >> 16};{inks[k] >> 8 & 255};{inks[k] & 255}")
+                k = end
+        if not self.sure:                       # the first time: does this console know how to change a colour?
+            y, x = divmod(at, wide_)
+            before = self.look(y, x)
+            tell(cell(at, at + 1, "38;2;255;255;255;48;2;128;0;0"), end="")
+            self.sure = self.look(y, x) != before
+            tell(cell(at, at + 1, "39;49"), end="")
+            if not self.sure:
+                self.line = None
+                return False
+        tell(out, end="")
+        return True
+
+
+def typed(words):
+    """The line above, if it's certain where it stands."""
+    if WINDOWS and INKS[0] == 24 and sys.stdout.isatty() and sys.stdin and sys.stdin.isatty():
+        with contextlib.suppress(Exception):
+            return Typed(words)
+    return None
+
+
+def embers(many, part, fire, t):
+    """The colours of so many letters when so much of them has burnt. None: not yet."""
+    edge, out = part * many, []
+    for n in range(many):
+        far = edge - n
+        hot = BONE, fire[3], fire[4], fire[3], fire[2]
+        out.append(None if far <= 0 else mix(fire[2], mix(fire[1], DUST, .7), min(1, (far - 1) / 4)) if far >= 1 else mix(mix(hot[int(far * 4)], hot[int(far * 4) + 1], far * 4 % 1), fire[4], .2 + .2 * math.sin(t * 11)))
+    return out
+
+
+def do_copy(look, froms, to, line=None):
+    """Copies, and shows how far it is: the names burn, in the line that was typed if that's possible. Ctrl+C stops it. A window that is simply closed doesn't."""
+    goal, wait, origin = place_of(look, to, goal=True), [], {}
+    for n, f in enumerate(froms):
         some = meant(look, f)
+        origin.update((i, n) for i in some)
         if not some:
             tell(f"Nothing is called {safe(f)}.")
             return 1
         wait += some
     seen = look.copies()
     after, of, jobs, last, bad, live = seen["now"], seen["of"], {}, "", 0, sys.stdout.isatty()
+
+    def burning(end=False):
+        """The letters above, as far as their files are. When all is through they keep the colour of the device they came from."""
+        nonlocal line
+        words = {}
+        for n, f in enumerate(froms if line else ()):
+            of_it = [j for j in jobs.values() if origin.get(j["from"]) == n]
+            many, fire = sum(k == n for k in origin.values()), FIRE.get(split(of_it[0]["from"])[0], FIRE["thor"]) if of_it else FIRE["thor"]
+            part = sum(1 if j["state"] == "done" else min(1, (j.get("done") or 0) / j["size"]) if j.get("size") else 0 for j in of_it) / max(1, many)
+            words[n] = [fire[2] if len(of_it) == many and all(j["state"] == "done" for j in of_it) else None] * len(f) if end else embers(len(f), part, fire, time.monotonic())
+        if line and not line.paint(words):
+            line = None
 
     def over(j):
         """One is through."""
@@ -4470,26 +4577,31 @@ def do_copy(look, froms, to):
                         j["told"] = True
             going = [j for j in jobs.values() if j["state"] in BUSY]
             if not going and not wait:
+                burning(True)
                 return 1 if bad else 0
-            if live and going:
+            for tick in range(3 if live and going else 0):
+                burning()
                 j = min(going, key=lambda j: (j["state"] != "going", j.get("made") or 0))
                 size, done, more = j.get("size") or 0, j.get("done") or 0, len(going) + len(wait) - 1
-                part = min(1, done / size) if size > 0 else 0
+                part, fire = min(1, done / size) if size > 0 else 0, FIRE.get(split(j["from"])[0], FIRE["thor"])
                 words = safe(j.get("words")) or "waiting" if j["state"] == "waiting" else f"{int(100 * part)} %  {big(j.get('speed') or 0)}/s"
                 words += f"  and {more:,} more" if more else ""
                 wide_ = shutil.get_terminal_size().columns - 2
-                bar = 16 if wide_ > 70 else 0
-                name = squeeze(shown(j), max(10, wide_ - bar - long(words) - 6))
-                now = cut(f"{name}  {' ' * bar}  {words}", wide_)
-                full, fire = round(bar * part), FIRE.get(split(j["from"])[0], FIRE["thor"])
-                paint = f"{name}  " + dye("█" * full, fire[2]) + dye("░" * (bar - full), LINE) + f"  {words}" if bar else now
+                name = squeeze(shown(j), max(10, wide_ - long(words) - 4))
+                now = cut(f"{name}  {words}", wide_)
+                paint = now
+                if now.startswith(name) and not line:       # here the name is the bar
+                    paint = "".join(dye(c, ink, n == int(part * len(name))) if ink else c for n, (c, ink) in enumerate(zip(name, embers(len(name), part, fire, time.monotonic())))) + now[len(name):]
                 tell("\r" + paint + " " * max(0, long(last) - long(now)), end="")
                 last = now
-            time.sleep(.3)
+                time.sleep(.1)
+            if not (live and going):
+                time.sleep(.3)
     except KeyboardInterrupt:
         for j in jobs.values():
             if j["state"] in BUSY:
                 look.stop(j["id"])
+        burning(True)
         tell("\nStopped. What wasn't there yet is gone, the original is untouched.")
         return 1
 
@@ -4629,7 +4741,7 @@ def main(args):
             if len(rest) < 2:
                 tell("What, and where to? For example: legion copy \"go:/Downloads/x.zip\" .")
                 return 1
-            return do_copy(look, rest[:-1], rest[-1])
+            return do_copy(look, rest[:-1], rest[-1], typed(rest))
         if what in ("log", "ledger"):
             return do_log(look, " ".join(rest))
         if what == "find":

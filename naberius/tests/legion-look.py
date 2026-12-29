@@ -675,6 +675,77 @@ class Old(Console):
 try: T.Windows(Old()).open(); want("a console that is too old", False)
 except OSError: want("a console that is too old says so and stays as it is", True)
 
+# ------------------------------------------------ the letters somebody typed, burning where they stand
+class Paper(Console):
+    """A console that knows what stands on it. top: the first row of the window in the long buffer. knows: it can change a colour in place."""
+    encoding, isatty, flush = "utf-8", lambda self: True, lambda self: None
+    def __init__(self, before, w=60, h=12, top=0, knows=True):
+        super().__init__(); self.w, self.h, self.top, self.knows, self.x, self.y, self.odd = w, h, top, knows, 0, top, []
+        self.rows = [[[" ", 7] for _ in range(w)] for _ in range(top + h)]; self.write(before); self.old = self.letters()
+    def letters(self): return ["".join(c[0] for c in r) for r in self.rows]
+    def ink(self, words):
+        """The colours of the letters where this stands, all rows in one."""
+        at = "".join(self.letters()).rfind(words); cells = [c for r in self.rows for c in r]; return [c[1] for c in cells[at:at + len(words)]]
+    def down(self):
+        self.x, self.y = 0, self.y + 1
+        if self.y == self.top + self.h:
+            self.y -= 1; self.rows = self.rows[1:] + [[[" ", 7] for _ in range(self.w)]]
+    def write(self, text):
+        while text:
+            if m := re.match(r"\x1b\[(\d+);(\d+);(\d+);(\d+);([\d;]+)\$r", text):
+                y, x, y2, x2 = map(int, m.groups()[:4]); text = text[m.end():]
+                if not (y == y2 and 1 <= y <= self.h and 1 <= x <= x2 <= self.w): self.odd.append(m[0]); continue
+                for c in self.rows[self.top + y - 1][x - 1:x2] if self.knows else (): c[1] = 7 if m[5].startswith("39") else m[5]
+            elif m := re.match(r"\x1b\[[\d;]*m", text): text = text[m.end():]
+            elif text[0] == "\r": self.x, text = 0, text[1:]
+            elif text[0] == "\n": self.down(); text = text[1:]
+            else:
+                if text[0] == "\x1b": self.odd.append(text[:9])
+                if self.x == self.w: self.down()
+                self.rows[self.y][self.x][0] = text[0]; self.x += 1; text = text[1:]
+    def GetConsoleScreenBufferInfo(self, h, b): b[:] = [self.w, len(self.rows), self.x % self.w, self.y, 7, 0, self.top, self.w - 1, self.top + self.h - 1, self.w, self.h]; return 1
+    def ReadConsoleOutputCharacterW(self, h, room, n, at, got): room.value = "".join(c[0] for c in self.rows[at >> 16][at & 0xFFFF:])[:n]; got._obj.value = n; return 1
+    def ReadConsoleOutputAttribute(self, h, one, n, at, got): one._obj.value = 7 if self.rows[at >> 16][at & 0xFFFF][1] == 7 else 12; return 1
+class Slow:
+    """Copies a third more each time it is asked."""
+    me = "box"
+    def __init__(self, fail=()): self.jobs, self.fail, self.n = [], fail, 0
+    def place(self, p): return "box:" + p
+    def copy(self, froms, to, by=""): self.jobs = [{"id": f"{n}", "from": f, "to": to, "name": f.rpartition("/")[2], "state": "going", "size": 9e6, "done": 0, "speed": 1e6} for n, f in enumerate(froms)]; return [dict(j) for j in self.jobs]
+    def stop(self, one): pass
+    def copies(self, **_):
+        self.n += 1
+        for n, j in enumerate(self.jobs):
+            j["done"] = min(9e6, max(0, self.n - 2 - n) * 3e6)
+            if j["done"] == 9e6: j["state"] = "failed" if j["name"] in self.fail else "done"; j["at"] = j["to"] + "/" + j["name"]; j["words"] = "No room." if j["name"] in self.fail else ""
+        return {"now": self.n, "of": "a", "copies": [dict(j) for j in self.jobs]}
+def burns(before, words, fail=(), during=None, **how):
+    paper = Paper(before, **how); T.INKS[0], seen, real = 24, [], time.sleep
+    def step(_):
+        seen.append({w: paper.ink(w) for w in words[:-1]})
+        if during: during(paper, len(seen))
+    try:
+        with contextlib.redirect_stdout(paper):
+            try: line = T.Typed(words, paper)
+            except OSError: line = None
+            time.sleep = step; code = T.do_copy(Slow(fail), words[:-1], words[-1], line)
+    finally: time.sleep = real; T.INKS[0] = 0
+    return types.SimpleNamespace(line=line, seen=seen, paper=paper, code=code, end={w: paper.ink(w) for w in words[:-1]}, same=[r for r in paper.old if "legion copy" in r or "older" in r] == [r for r in paper.letters() if "legion copy" in r or "older" in r] and not paper.odd)
+lit = lambda inks: sum(i != 7 for i in inks)
+ONE = "go:/Downloads/Clip 12-24 boss.mp4"
+b = burns(f'older words\nC:\\Users\\x>legion copy "{ONE}" .\n', [ONE, "."], w=90)
+want("the typed letters burn as far as the copy is", (sorted({lit(s[ONE]) for s in b.seen}), len(set(b.end[ONE])), lit(b.end[ONE]), b.same, b.code), ([0, len(ONE) // 3, len(ONE) * 2 // 3], 1, len(ONE), True, 0))
+b = burns(f"older words\n" * 30 + f"PS C:\\x> legion copy '{ONE}' .\n", [ONE, "."], w=41, h=9, top=200); want("over two rows, at the bottom of a long buffer", (lit(b.end[ONE]), b.same, b.code), (len(ONE), True, 0))
+b = burns('>legion copy go:/a.txt go:/b.txt thor\n', ["go:/a.txt", "go:/b.txt", "thor"], fail=["a.txt"]); want("two at once, and one that fails goes out", (lit(b.end["go:/a.txt"]), lit(b.end["go:/b.txt"]), max(lit(s["go:/a.txt"]) for s in b.seen) > 4, b.code), (0, 9, True, 1))
+for why, before, words in (("another command behind it", f'>legion copy "{ONE}" . & dir\n', [ONE, "."]), ("something else was typed", ">do it\n", [ONE, "."]), ("something stands between", f'>legion copy "{ONE}" .\nhello\n', [ONE, "."]), ("an older line", f'>legion copy "{ONE}" .\n>again.cmd\n', [ONE, "."]), ("wide letters", '>legion copy "go:/日.txt" .\n', ["go:/日.txt", "."])):
+    b = burns(before, words, w=80); want(f"not certain, nothing burns: {why}", (b.line, lit(sum((c for s in b.seen for c in s.values()), [])), b.code), (None, 0, 0))
+b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, knows=False); want("a console that can't change colours: the name burns in the line below", (lit(b.end[ONE]), b.same, b.code), (0, True, 0))
+def other_size(paper, n): paper.h = 11 if n > 4 else 12
+b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=other_size); want("another size of the window: it stays as it is from then on", (0 < lit(b.end[ONE]) < len(ONE), b.same), (True, True))
+def cleared(paper, n):
+    if n == 3: paper.rows = [[[" ", 7] for _ in range(paper.w)] for _ in paper.rows]; paper.y = 0
+b = burns(f'>legion copy "{ONE}" .\n', [ONE, "."], w=80, during=cleared); want("the window was wiped: nothing is coloured any more", [c[1] for r in b.paper.rows for c in r if c[1] != 7], [])
+
 # ------------------------------------------------ pictures
 def png(w, h, colour, depth, rows, table=b"", clear=b"", laced=0):
     part = lambda n, d: struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
