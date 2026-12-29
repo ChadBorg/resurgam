@@ -655,7 +655,7 @@ class Errand:
         self.chosen, self.files, self.made, self.last = [], [], [], []
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
         self.pen, self.one_question, self.counting = threading.Lock(), threading.Lock(), threading.Lock()
-        self.waiting, self.at_work, self.asked, self.kept, self.said_no = 0, 0, 0, 0, set()
+        self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
         self.cage = self.p = self.guard = None
         self.limit, self.said, self.offline, self.used = None, "", 0, 0.0
 
@@ -683,6 +683,8 @@ class Errand:
 
     def _back(self, ok, problem="", words="", **more):
         to = self.to or self.chosen or ([self.came] if self.came in HEADS else [])
+        if self.noted:                          # so they can say "forget that", if it came from somewhere odd
+            words = f"{words}\nI also noted: {'; '.join(self.noted)}".strip()
         return {"ok": ok, "words": words, "files": [{"path": f, "to": t} for f, t in self.files], "to": to, "session": self.session, "problem": "" if ok else problem, **more}
 
     # -- the whole thing
@@ -1346,7 +1348,10 @@ class Errand:
         self.kept += 1
         if self.kept > 5:
             raise ValueError("that is enough for one errand")
-        return f"Not kept: {why}" if (why := self.hooks.remember(text)) else "Kept."
+        if why := self.hooks.remember(text):
+            return f"Not kept: {why}"
+        self.noted.append(text)
+        return "Kept. Don't say so yourself, that is added to your answer."
 
     def do_recall(self, a):
         self.guard.noted = True
@@ -1371,7 +1376,8 @@ class Errand:
     def _first(self):
         notes = []
         try:
-            notes = self.hooks.recall(self.words) or []
+            # Not what he found out by himself: a page or a file may have put that there. It has to be asked for
+            notes = [n for n in self.hooks.recall(self.words) or [] if not str(n).startswith("(found out by me)")]
         except Exception:
             log.exception("recall")
         out = [f"It is {time.strftime('%A, %d %B %Y, %H:%M')}.",
