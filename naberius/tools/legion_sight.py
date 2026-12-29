@@ -372,12 +372,19 @@ class Sights:
         if L.WINDOWS and in_a_game(any(s["who"] == "box" and s["state"] == "on" for s in list(self.all.values()))):
             raise L.No(409, "busy", "Something fills your PC's whole screen, perhaps a game. Leave it first, then try again.", head="box")
         me = L.here_on_pc(self.box.at); me.box = f"127.0.0.1:{self.box.port}"
+        opened, wrong, heard = [], [], threading.Event()
+        def front(p):
+            opened.append(True); heard.set(); to_front(p)
         def run():
             try:
-                on_pc(L, self.box.at, me, "thor", to_front)
+                on_pc(L, self.box.at, me, "thor", front)
             except (L.No, L.Away, OSError) as problem:
-                self.box.log(f"the Thor's screen didn't open here: {type(problem).__name__}")
-        threading.Thread(target=run, daemon=True).start()
+                wrong.append(problem); self.box.log(f"the Thor's screen didn't open here: {type(problem).__name__}")
+            heard.set()
+        threading.Thread(target=run, daemon=True).start(); heard.wait(15)
+        if not opened:
+            self.pressed = -1e9
+            raise wrong[0] if wrong and isinstance(wrong[0], L.No) else L.No(503, "nowhere", "The window didn't open on your PC. It needs Edge, Chrome or Firefox.", head="box")
 
     def ask(self, who, head, body, address):
         L, see, id_, port, claude = self.L, body.get("see"), body.get("id"), body.get("port"), body.get("by") == "claude"
@@ -940,6 +947,8 @@ class Shown:
 
     def says(self):
         """For the long question to the PC. Nothing where there is nothing that could show a screen. claude: this one knows a Claude's look from the owner's."""
+        if self.swept is None and self.me.head == "go" and by_systemd(eye()):  # this service has just begun, so an eye that is still open belongs to nobody
+            gone("legion-eye-*.service")
         if self.swept is None or time.monotonic() - self.swept > 3600:         # only the service gets here
             sweep(self.me.at, 86400 if self.swept else 0); self.swept = time.monotonic()
         return f"&sight={int(self.open())}" if self.me.head == "thor" else f"&sight={int(self.open())}&claude=1{'&shows=1' if glass() else ''}" if self.me.head == "go" and eye() else ""
@@ -1021,10 +1030,10 @@ class Shown:
             if self.now:
                 put_out(self.now[1])
             try:
-                p = subprocess.Popen(eye(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if not os.environ.get("NABERIUS_LOUD") else None, text=True, start_new_session=True)
+                how = eye(id_); p = subprocess.Popen(how, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if not os.environ.get("NABERIUS_LOUD") else None, text=True, start_new_session=True)
             except OSError:
                 return self.tell(id_, "over", "broken")
-            self.now = id_, p
+            p.unit = unit(id_) if by_systemd(how) else ""; self.now = id_, p
         if not claude:
             threading.Thread(target=self.tell, args=(id_, "coming"), daemon=True).start()
         why, last = "broken", [0]
@@ -1075,9 +1084,26 @@ def put_out(p):
     try:
         p.wait(2)
     except subprocess.TimeoutExpired:
+        if getattr(p, "unit", ""):              # what we hold is only the one that started it
+            gone(p.unit)
         with contextlib.suppress(OSError):
             p.kill()
         p.wait()
+
+
+def unit(id_):
+    """The name systemd knows this eye by."""
+    return f"legion-eye-{id_[:12]}.service"
+
+
+def by_systemd(how):
+    return bool(how) and how[0] == "systemd-run"
+
+
+def gone(name):
+    """Ends an eye that doesn't listen any more. name may stand for all of them."""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        subprocess.run(["systemctl", "--user", "kill", "-s", "KILL", name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
 
 
 def glass():
@@ -1114,12 +1140,12 @@ def here_on_go(L):
     return "", ""
 
 
-def eye():
+def eye(id_=""):
     """The program that shows this device's screen, and how it is started: beside the service, which has to give way to games, not below it."""
     if at := os.environ.get("NABERIUS_EYE"):
         return [at]
     at = os.path.join(HERE, "legion-eye")
-    return ["systemd-run", "--user", "--quiet", "--collect", "--pipe", "--wait", "-p", "CPUWeight=80", "-p", "MemoryMax=600M", "-p", "OOMScoreAdjust=500", "-p", "NoNewPrivileges=yes", at] if os.path.exists(at) else None
+    return ["systemd-run", "--user", "--quiet", "--collect", "--pipe", "--wait", f"--unit={unit(id_)}", "-p", "CPUWeight=80", "-p", "MemoryMax=600M", "-p", "OOMScoreAdjust=500", "-p", "NoNewPrivileges=yes", at] if os.path.exists(at) else None
 
 
 # ------------------------------------------------------------------ the sign on Windows

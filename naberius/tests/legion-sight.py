@@ -307,9 +307,9 @@ class Thor:
         if not self.yes:
             return tell(state="over", why="refused")
         host, port = (s["at"] or self.app.box).split(":"); sock = socket.create_connection((host, int(port)), 5); self.socks.append(sock)
-        if not s["at"]:                         # to the PC, through its usual door
-            R.door(sock, {"door": f"/sight/line?id={s['id']}", "host": host, "port": port})
         with contextlib.suppress(OSError, ValueError):
+            if not s["at"]:                     # to the PC, through its usual door
+                R.door(sock, {"door": f"/sight/line?id={s['id']}", "host": host, "port": port})
             R.seen(sock, s["id"], S.folded(bytes.fromhex(s["seal"]), self.app.key, s["id"], "app"), tell)
 
 
@@ -586,6 +586,35 @@ def claude_is_kept_out():
     thor.stop = True; os.environ.pop("NABERIUS_RIG_JOBS"); w.close()
 
 
+def stuck_eye():
+    """An eye that doesn't listen any more. It isn't our child but systemd's, so ending the one that started it isn't enough."""
+    at = f"{top}/stuck"; put(f"{at}/legion-eye", "#!/bin/sh\necho '{\"state\": \"on\"}'\ntrap '' TERM HUP PIPE\nexec sleep 77\n"); os.chmod(f"{at}/legion-eye", 0o700)
+    put(f"{at}/bin/systemd-run", f"""#!/usr/bin/python3 -I
+import subprocess, sys
+name = [a[7:] for a in sys.argv if a.startswith("--unit=")][0]; p = subprocess.Popen([sys.argv[-1]], start_new_session=True)
+open("{at}/" + name, "w").write(str(p.pid)); sys.exit(p.wait())
+""")
+    put(f"{at}/bin/systemctl", f"""#!/usr/bin/python3 -I
+import glob, os, sys
+if sys.argv[1:5] == ["--user", "kill", "-s", "KILL"]:
+    for f in glob.glob("{at}/" + sys.argv[5]):
+        os.kill(int(open(f).read()), 9); os.unlink(f)
+""")
+    for n in ("systemd-run", "systemctl"):
+        os.chmod(f"{at}/bin/{n}", 0o700)
+    G, path = L.sight, os.environ["PATH"]; was, G.HERE = G.HERE, at; mine = os.environ.pop("NABERIUS_EYE"); os.environ["PATH"] = f"{at}/bin:{path}"
+    there = lambda: subprocess.run(["pgrep", "-fx", "sleep 77"], capture_output=True, text=True).stdout.split()
+    try:
+        w = World("stuck", "go", "thor"); app = w.app(); until(lambda: "go" in w.box.sights.able); g, _ = window(w, app)
+        want("it runs", len(until(there)), 1); app.ask("POST", f"/sight/{g.id}", {"state": "over"})
+        want("closed, and nothing of it is left", until(lambda: not there() and not w.heads["go"].sight.now, 6), True)
+        # the service itself was killed in the middle of a look
+        subprocess.Popen(G.eye("ab" * 16), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL); until(there); w.heads["go"].sight.swept = None; w.heads["go"].sight.says()
+        want("one that a dead service left behind ends with the next start", until(lambda: not there(), 3), True); w.close()
+    finally:
+        G.HERE = was; os.environ.update(NABERIUS_EYE=mine, PATH=path)
+
+
 def thor_brings_it():
     """"Show this screen on": whoever holds the Thor presses there, and the window opens on the other device."""
     glass, box, ran, held, browser = (f"{top}/{n}" for n in ("glass2", "box.py", "ran", "held", "browser"))
@@ -621,6 +650,10 @@ def thor_brings_it():
     w.vanish("go"); w.box.last.pop("go", None); want("off", press("go")[1], "off"); w.back("go")
     # the PC
     want("no window on the PC", press("box")[1], "nowhere")
+    G, whole = L.sight, x.L; real, was, x.L = G.browsers, (G.locked, G.in_a_game), types.SimpleNamespace(**{**vars(L), "WINDOWS": True}); G.locked, G.in_a_game = lambda: True, lambda ours: True
+    want("the PC is locked", press("box"), (423, "locked", "Your PC is locked. Unlock it first, then try again.")); G.locked = lambda: None
+    want("something fills the PC's screen", press("box")[:2], (409, "busy")); G.locked, G.in_a_game = was; x.L = whole
+    G.browsers = lambda: ["/nowhere/browser"]; want("no browser starts there", (press("box")[:2], x.open()), ((503, "nowhere"), False)); G.browsers = real
     put(browser, f"#!/bin/sh\nfor a; do case $a in --app=file://*) cp \"${{a#--app=file://}}\" {top}/opened;; esac; done\nexec sleep 20\n"); os.chmod(browser, 0o700); os.environ["NABERIUS_BROWSER"] = browser
     want("on the PC", press("box"), "Your PC opens it now. Say yes here when Android asks." if L.YOUR["box"] == "your PC" else f"{L.cap(L.YOUR['box'])} opens it now. Say yes here when Android asks.")
     word = until(lambda: re.search(rb"/sight#([\w-]+)", get(f"{top}/opened") or b"")); p = Page(w, word[1].decode())
@@ -628,7 +661,7 @@ def thor_brings_it():
         kind, data = p.hear(); p.say(S.record(S.PING, bytes(8)))
         return kind == 2 and data[0] == S.PICTURE
     want("and the Thor's picture comes there", until(shows, 10), True)
-    want("pressed again: it's there already, and nobody is asked twice", (press("box").endswith("already."), len(thor.socks)), (True, 1))
+    want("pressed again: it's there already, and nobody is asked twice", (many := len(x.all), press("box").endswith("already."), len(x.all) - many), (many, True, 0))
     p.s.close(); until(lambda: not x.open()); thor.stop = True; L.keep(f"{w.box.at}/x.json", {}); w.box.sights.able["app"] = "0"; want("the Thor is closed to being seen", press("box")[1], "closed")
     L.sight.here_on_go = L.sight.here_on_go.__closure__[0].cell_contents; os.environ["PATH"] = path
     for n in ("NABERIUS_GLASS", "NABERIUS_BOX", "SYSTEMD_RUN_SAID", "NABERIUS_BROWSER"):
@@ -652,4 +685,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, stuck_eye, thor_brings_it, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
