@@ -3725,7 +3725,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
     def whole(self, ask):
         """All of what was sent along. While a piece of a file comes in, whoever waits for it knows that it moves."""
         blocks, left = [], self.left
-        if ask and not self.box.desk.moving(self.who, ask):
+        if ask and not self.box.desk.moving(self.who, ask) and left > 1 << 18:        # a small one is taken all the same, and forgotten
             raise ConnectionAbortedError
         while left > 0 and (block := self.rfile.read(min(left, 1 << 18 if ask else 1 << 23))):
             blocks.append(block); left -= len(block)
