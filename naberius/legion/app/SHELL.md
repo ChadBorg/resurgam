@@ -223,5 +223,14 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
 
 All are in `state().set`.
 
+## New versions of the app
+```js
+Shell.state().version     // {number, date, there, may, step, words, new}
+await Shell.update("look")    // {ok, words}: asks the PC and fetches it
+await Shell.update("now")     // {ok, words}: puts it in. The app closes with that
+await Shell.update("seen")    // what is new has been read
+```
+The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in five minutes after the app was left, never while a copy runs. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
+
 ## What stays when the app is closed
 The link, the swap, the settings above, `localStorage`. The settings also survive `unlink()`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

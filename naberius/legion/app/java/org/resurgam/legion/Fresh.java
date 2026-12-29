@@ -54,7 +54,7 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "step", step, "words", words, "new", news);
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "new", news);
     }
 
     private void step(String step, String words) {

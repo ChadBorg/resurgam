@@ -845,7 +845,7 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "step", "", "words", "", "new", new JSONArray()).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "new", new JSONArray()).toString());
         want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1, from 29 December.");
         want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is version 1, from 29 December.");
 
