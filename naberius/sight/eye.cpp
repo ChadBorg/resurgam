@@ -32,6 +32,7 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <thread>
+#include <utility>
 #include <wayland-client.h>
 #include <xcb/xcb.h>
 
@@ -47,7 +48,9 @@ static void over(const char *why, const std::string &where = {}) { if (!where.em
 // ------------------------------------------------------------------ the picture on its way: made to fit, encoded, sent
 class Film {
 public:
-    Film(Line &line, const Flat &job) : line(line), w0(int(number(job, "w", 320, 3840, 1920))), h0(int(number(job, "h", 240, 2400, 1200))), fps(int(number(job, "fps", 10, 120, 60))) {
+    Film(Line &line, const Flat &job) : line(line), w0(int(number(job, "w", 320, 3840, 1920))), h0(int(number(job, "h", 240, 2400, 1200))), fps(int(number(job, "fps", 10, 120, 60))),
+        stills(job.count("claude") ? int(std::min(number(job, "count", 1, 30, 1), 120 / number(job, "every", 1, 20, 1) + 1)) : 0), every(int(number(job, "every", 1, 20, 1)) * 1000) {
+        if (stills) { codec = "png"; return; }
         const std::string codecs = word(job, "codecs");
         for (size_t at = 0; at < codecs.size() && codec.empty();) { const size_t e = std::min(codecs.find(' ', at), codecs.size()); const std::string c = codecs.substr(at, e - at); at = e + 1; if (c == "av1" && w0 * h0 > 1920 * 1200 && codecs != c) continue;           // the chip makes only 26 of those a second in 4K
             if (GstElementFactory *f = c == "hevc" || c == "h264" || c == "av1" ? gst_element_factory_find(maker(c)) : nullptr) { codec = c; gst_object_unref(f); } }
@@ -56,7 +59,8 @@ public:
     ~Film() { stop(); }
     std::string where = "desktop"; bool steers = false, sounds = false;
     const std::string &codec_() const { return codec; }
-    int pace() const { return std::min(fps, easy ? 30 : fps); }
+    int pace() const { return stills ? 5 : std::min(fps, easy ? 30 : fps); }
+    bool enough() { const std::lock_guard l(lock); return stills && count.made >= stills && (way.empty() || now_us() - way.front().second > 3000000); }          // and the other end has them
     // As large as the one who looks can use, in the screen's own shape.
     std::pair<int, int> fits(int sw, int sh) const { const double z = std::min({1., double(w0) / sw, double(h0) / sh}); return {std::max(64, int(sw * z + .5) & ~1), std::max(64, int(sh * z + .5) & ~1)}; }
     std::atomic<bool> easy{false}, rest{false};                                 // easy: the game on this Go comes first. rest: nobody looks right now
@@ -65,7 +69,9 @@ public:
         const std::string enc = std::string(maker(codec)) + " name=enc rate-control=vbr target-usage=6 " + (codec == "av1" ? "" : "b-frames=0 ref-frames=1 ") + "key-int-max=1024 bitrate=" + std::to_string(rate);
         const std::string shape = codec == "av1" ? "av1parse ! video/x-av1,stream-format=obu-stream,alignment=tu" : std::string(codec == "hevc" ? "h265parse" : "h264parse") + " config-interval=-1 ! video/x-" + (codec == "hevc" ? "h265" : "h264") + ",stream-format=byte-stream,alignment=au";
         GError *e = nullptr;
-        pipe = gst_parse_launch(("appsrc name=in is-live=true format=time max-buffers=2 max-bytes=0 leaky-type=downstream ! vapostproc name=conv ! capsfilter name=size ! appsink name=mid async=false sync=false max-buffers=1 drop=true "
+        if (stills) pipe = gst_parse_launch("appsrc name=in is-live=true format=time max-buffers=2 max-bytes=0 leaky-type=downstream ! vapostproc name=conv ! capsfilter name=size ! appsink name=mid async=false sync=false max-buffers=1 drop=true "
+                                            "appsrc name=raw is-live=true format=time max-buffers=4 max-bytes=0 leaky-type=none ! videoconvert ! video/x-raw,format=RGB ! pngenc name=enc compression-level=3 ! appsink name=out async=false sync=false max-buffers=8", &e);
+        else pipe = gst_parse_launch(("appsrc name=in is-live=true format=time max-buffers=2 max-bytes=0 leaky-type=downstream ! vapostproc name=conv ! capsfilter name=size ! appsink name=mid async=false sync=false max-buffers=1 drop=true "
                                  "appsrc name=raw is-live=true format=time max-buffers=4 max-bytes=0 leaky-type=none ! " + enc + " ! " + shape + " ! appsink name=out async=false sync=false max-buffers=8").c_str(), &e);
         if (e) { TALK("no pipeline: %s", e->message); g_error_free(e); return false; }
         auto get = [&](const char *n) { return gst_bin_get_by_name(GST_BIN(pipe), n); };
@@ -100,6 +106,7 @@ public:
     }
     // A new picture of the screen. Takes the buffer.
     void take(GstBuffer *b, GstCaps *caps, int sw, int sh, int64_t when) {
+        ++count.came;
         if (!current || !gst_caps_is_equal(current, caps)) { gst_caps_replace(&current, caps); gst_app_src_set_caps(GST_APP_SRC(in), caps); sourceW = sw; sourceH = sh; fit(); }
         if (!base) base = when - 1;
         GST_BUFFER_PTS(b) = GstClockTime(when - base) * 1000;
@@ -108,6 +115,7 @@ public:
     // Every few milliseconds: what was held back goes once there is room, and what stands still gets sharp.
     void tick() {
         GstBuffer *b = nullptr; const int64_t t = now_us(); bool sharpen = false;
+        if (stills) return still_(t);
         { const std::lock_guard l(lock);
           if (last && !rest && (held || wantKey || (still < 6 && t - pushed > 110000))) { sharpen = !held && !wantKey; b = gst_buffer_ref(last); } }
         if (b) encode(b, held ? lastWhen : t, sharpen);
@@ -115,6 +123,7 @@ public:
     }
     void seen(uint64_t when) { const std::lock_guard l(lock); if (int64_t(when) <= sent && int64_t(when) > base) { late += now_us() - int64_t(when); ++shown; } while (!way.empty() && way.front().first <= int64_t(when)) way.pop_front(); }
     void wish(const Flat &f) {
+        if (stills) return;
         const std::string q = word(f, "quality");
         if (!q.empty()) { const std::lock_guard l(lock); most = q == "sharp" ? 45000 : q == "quick" ? 9000 : 28000; least = 1500; rate = q == "sharp" ? 25000 : q == "quick" ? 6000 : 14000; small = q == "quick"; }
         if (!q.empty()) { g_object_set(enc_, "bitrate", guint(rate), nullptr); fit(); }
@@ -122,8 +131,18 @@ public:
         if (word(f, "key") == "true") key();
     }
     void key() { const std::lock_guard l(lock); wantKey = true; }
-    struct { long made = 0, left = 0, bytes = 0; } count; std::atomic<int64_t> late{0}, shown{0};               // how long until the other end had shown them
+    struct { std::atomic<long> came{0}, made{0}, left{0}, bytes{0}; } count; std::atomic<int64_t> late{0}, shown{0};               // how long until the other end had shown them
 private:
+    static size_t most_(uint8_t k) { return ::most(k); }
+    // The next one of the series, once its time has come. The sign has stood there for a second by then.
+    void still_(int64_t t) {
+        GstBuffer *c = nullptr;
+        { const std::lock_guard l(lock);
+          if (!next) next = t + 1000000;
+          if (!last || t < next || asked >= stills) return;
+          next = t + every * 1000LL; ++asked; ++inside; c = gst_buffer_copy(last); sent = std::max(sent + 1, t); GST_BUFFER_PTS(c) = GstClockTime(sent - base) * 1000; GST_BUFFER_DTS(c) = GST_BUFFER_DURATION(c) = GST_CLOCK_TIME_NONE; }
+        if (gst_app_src_push_buffer(GST_APP_SRC(raw), c) != GST_FLOW_OK) over("broken", "a single picture wasn't taken");
+    }
     static const char *maker(const std::string &c) { return c == "hevc" ? "vah265enc" : c == "av1" ? "vaav1enc" : "vah264enc"; }
     void fit() {
         if (!sourceW) return;
@@ -131,7 +150,7 @@ private:
         const double z = std::min({1., double(mw) / sourceW, double(mh) / sourceH}); const int w = std::max(64, int(sourceW * z + .5) & ~1), h = std::max(64, int(sourceH * z + .5) & ~1);
         if (w == width && h == height) return;
         width = w; height = h;
-        GstCaps *c = gst_caps_from_string(("video/x-raw(memory:VAMemory),format=NV12,colorimetry=bt709,width=" + std::to_string(w) + ",height=" + std::to_string(h)).c_str());
+        GstCaps *c = gst_caps_from_string(((stills ? "video/x-raw,format=RGBx,width=" : "video/x-raw(memory:VAMemory),format=NV12,colorimetry=bt709,width=") + std::to_string(w) + ",height=" + std::to_string(h)).c_str());
         g_object_set(size, "caps", c, nullptr); gst_caps_unref(c);
         line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(w) + ", \"h\": " + std::to_string(h) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"}");
         key();
@@ -140,7 +159,7 @@ private:
         GstSample *a = gst_app_sink_pull_sample(s); if (!a) return GST_FLOW_EOS;
         GstBuffer *b = gst_buffer_ref(gst_sample_get_buffer(a)); GstCaps *c = gst_sample_get_caps(a);
         { const std::lock_guard l(lock); if (!fitting || !gst_caps_is_equal(fitting, c)) { gst_caps_replace(&fitting, c); GstCaps *d = gst_caps_copy(c); gst_caps_set_simple(d, "framerate", GST_TYPE_FRACTION, fps, 1, nullptr); gst_app_src_set_caps(GST_APP_SRC(raw), d); gst_caps_unref(d); wantKey = true; } }       // without a number it reckons with 30 a second and spends twice the bits
-        gst_sample_unref(a); encode(b, base + int64_t(GST_BUFFER_PTS(b) / 1000), false, true);
+        gst_sample_unref(a); if (stills) { const std::lock_guard l(lock); if (last) gst_buffer_unref(last); last = b; } else encode(b, base + int64_t(GST_BUFFER_PTS(b) / 1000), false, true);
         return GST_FLOW_OK;
     }
     // Pictures are left out here, before they are encoded, so none that is sent ever leans on one that wasn't.
@@ -161,7 +180,7 @@ private:
             constexpr GstClockTime ahead = 3600000 * GST_SECOND;                // GStreamer's encoders count from there, so that nothing falls below zero
             const int64_t when = base + int64_t((GST_BUFFER_PTS(b) >= ahead ? GST_BUFFER_PTS(b) - ahead : GST_BUFFER_PTS(b)) / 1000);
             { const std::lock_guard l(lock); if (!count.made) TALK("the first picture is made"); way.emplace_back(when, now_us()); inside = std::max(0, inside - 1); ++count.made; count.bytes += long(m.size); spent += long(m.size); }
-            line.tell(Picture, m.data, m.size, !GST_BUFFER_FLAG_IS_SET(b, GST_BUFFER_FLAG_DELTA_UNIT), uint64_t(when)); gst_buffer_unmap(b, &m);
+            if (m.size > most_(Picture)) over("broken", "a picture that is too large"); else line.tell(Picture, m.data, m.size, !GST_BUFFER_FLAG_IS_SET(b, GST_BUFFER_FLAG_DELTA_UNIT), uint64_t(when)); gst_buffer_unmap(b, &m);
         }
         gst_sample_unref(a); return GST_FLOW_OK;
     }
@@ -174,10 +193,12 @@ private:
           jams = 0; }
         if (now) { g_object_set(enc_, "bitrate", now, nullptr); TALK("%u kbit a second", now); }
     }
-    Line &line; const int w0, h0, fps; std::string codec; std::mutex lock;
+    Line &line; const int w0, h0, fps, stills, every; std::string codec; std::mutex lock;                       // stills: for a Claude, so many single pictures instead of a film, every so many ms
+
     GstElement *pipe = nullptr, *in = nullptr, *mid = nullptr, *raw = nullptr, *out = nullptr, *size = nullptr, *enc_ = nullptr, *conv = nullptr; GstCaps *current = nullptr, *fitting = nullptr; GstBuffer *last = nullptr;
     std::deque<std::pair<int64_t, int64_t>> way;                                // sent and not yet seen: (picture's time, when it left)
     int64_t base = 0, sent = 0, pushed = 0, judged = now_us(), calm = now_us(), lastWhen = 0; long spent = 0;
+    int asked = 0; int64_t next = 0;                                            // of the stills
     int width = 0, height = 0, sourceW = 0, sourceH = 0, still = 0, inside = 0, jams = 0, rate = 14000, most = 28000, least = 1500; bool held = false, wantKey = true, small = false;
 };
 
@@ -192,7 +213,7 @@ public:
     }
     ~Pipes() {
         if (!loop) return;
-        pw_thread_loop_lock(loop); for (pw_stream *s : {video, audio}) if (s) pw_stream_destroy(s); video = audio = nullptr; if (core) pw_core_disconnect(core); pw_thread_loop_unlock(loop);
+        pw_thread_loop_lock(loop); for (pw_stream *s : {video, audio}) if (s) pw_stream_destroy(s); video = audio = nullptr; if (timer) pw_loop_destroy_source(pw_thread_loop_get_loop(loop), timer); if (core) pw_core_disconnect(core); pw_thread_loop_unlock(loop);
         pw_thread_loop_stop(loop); pw_context_destroy(context); pw_thread_loop_destroy(loop); if (opus) opus_encoder_destroy(opus); if (caps) gst_caps_unref(caps); if (fds) gst_object_unref(fds);
     }
     // What this Go plays, whichever way it goes out. Its microphone is never asked for.
@@ -212,9 +233,10 @@ public:
         pw_thread_loop_lock(loop);
         video = pw_stream_new(core, "legion-eye", pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Screen", PW_KEY_NODE_DONT_RECONNECT, "true", nullptr));
         static const pw_stream_events ev = [] {
-            pw_stream_events v{}; v.version = PW_VERSION_STREAM_EVENTS; v.process = [](void *me) { static_cast<Pipes *>(me)->drawn(); }; v.add_buffer = [](void *me, pw_buffer *b) { auto *x = static_cast<Pipes *>(me); x->there[b] = ++x->numbers; }; v.remove_buffer = [](void *me, pw_buffer *b) { static_cast<Pipes *>(me)->there.erase(b); }; v.param_changed = [](void *me, uint32_t id, const spa_pod *p) { static_cast<Pipes *>(me)->agreed(id, p); };
+            pw_stream_events v{}; v.version = PW_VERSION_STREAM_EVENTS; v.process = [](void *me) { static_cast<Pipes *>(me)->drawn(); }; v.add_buffer = [](void *me, pw_buffer *b) { auto *x = static_cast<Pipes *>(me); x->there[b] = ++x->numbers; }; v.remove_buffer = [](void *me, pw_buffer *b) { auto *x = static_cast<Pipes *>(me); x->there.erase(b); if (x->early == b) x->early = nullptr; }; v.param_changed = [](void *me, uint32_t id, const spa_pod *p) { static_cast<Pipes *>(me)->agreed(id, p); };
             v.state_changed = [](void *, pw_stream_state, pw_stream_state s, const char *e) { TALK("KDE's stream: %s %s", pw_stream_state_as_string(s), e ? e : ""); if (s == PW_STREAM_STATE_ERROR) over("broken", std::string("KDE's stream: ") + (e ? e : "an error")); }; return v; }();
         pw_stream_add_listener(video, &videoHook, &ev, this);
+        timer = pw_loop_add_timer(pw_thread_loop_get_loop(loop), [](void *me, uint64_t) { auto *x = static_cast<Pipes *>(me); if (x->early && x->video) x->show(std::exchange(x->early, nullptr)); }, this);
         uint8_t buf[8192]; const spa_pod *p[2]; const uint32_t n = offer(screen, buf, sizeof buf, p);
         pw_stream_connect(video, PW_DIRECTION_INPUT, node, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), p, n);
         pw_thread_loop_unlock(loop);
@@ -262,8 +284,14 @@ private:
         pw_buffer *b, *n = nullptr;
         while ((b = pw_stream_dequeue_buffer(video))) { if (n) pw_stream_queue_buffer(video, n); n = b; }
         if (!n) return;
+        if (early) pw_stream_queue_buffer(video, std::exchange(early, nullptr));
+        // One that comes too soon after the last waits for its turn. Were it left out, and the screen stood still from then on, the other end would keep an old one
+        if (const int64_t left = before + 1000000 / (film.pace() + film.pace() / 5) - now_us(); left > 0) { early = n; timespec in{left / 1000000, left % 1000000 * 1000}; pw_loop_update_timer(pw_thread_loop_get_loop(loop), timer, &in, nullptr, false); return; }
+        show(n);
+    }
+    void show(pw_buffer *n) {
         spa_data *d = n->buffer->datas; const int64_t t = now_us();
-        if (!caps || (d[0].chunk->flags & SPA_CHUNK_FLAG_CORRUPTED) || (!d[0].chunk->size && !chip) || film.rest || t - before < 1000000 / (film.pace() + film.pace() / 5)) { pw_stream_queue_buffer(video, n); return; }
+        if (!caps || (d[0].chunk->flags & SPA_CHUNK_FLAG_CORRUPTED) || (!d[0].chunk->size && !chip) || film.rest) { pw_stream_queue_buffer(video, n); return; }
         before = t;
         GstBuffer *g = gst_buffer_new(); gsize offset[4] = {}; gint stride[4] = {}; const guint planes = std::min(4u, n->buffer->n_datas); gsize whole = 0;
         if (chip) {
@@ -302,6 +330,7 @@ private:
         }
         pw_stream_queue_buffer(audio, b);
     }
+    pw_buffer *early = nullptr; spa_source *timer = nullptr;
     Film &film; Line &line; pw_thread_loop *loop = nullptr; pw_context *context = nullptr; pw_core *core = nullptr; pw_stream *video = nullptr, *audio = nullptr; spa_hook videoHook{}, audioHook{};
     spa_video_info_raw format{}; bool chip = false; GstCaps *caps = nullptr; GstAllocator *fds = nullptr; int64_t before = 0; OpusEncoder *opus = nullptr; std::vector<int16_t> pcm; int silence = 0;
 };
@@ -490,7 +519,7 @@ private:
 // ------------------------------------------------------------------ the sign, and the way to KDE's picture
 class Sign {
 public:
-    std::string by; bool game = false; uint32_t node = 0; bool shown = false, refused = false;
+    std::string by; bool game = false, claude = false; uint32_t node = 0; bool shown = false, refused = false;
     wl_display *d = nullptr;
     ~Sign() { if (stream) zkde_screencast_stream_unstable_v1_close(stream); if (layer) zwlr_layer_surface_v1_destroy(layer); if (surface) wl_surface_destroy(surface); if (d) { wl_display_flush(d); wl_display_disconnect(d); } }
     bool open(const std::string &socket) {
@@ -522,7 +551,7 @@ public:
     }
     // How large this screen is as one sees it: the Go's own panel lies on its side.
     std::pair<int, int> size() const { for (const auto &o : outs) if (o->out == mine) return o->turn & 1 ? std::pair{o->h, o->w} : std::pair{o->w, o->h}; return {0, 0}; }
-    void tick() { if (!small && now_ms() - born > 7000) { small = true; measure(); wl_surface_commit(surface); wl_display_flush(d); } }          // first with words, then only the eye
+    void tick() { if (!small && !claude && now_ms() - born > 7000) { small = true; measure(); wl_surface_commit(surface); wl_display_flush(d); } }          // first with words, then only the eye
 private:
     struct Out { wl_output *out; uint32_t id; int w = 0, h = 0, scale = 1, turn = 0; std::string name; };
     void offered(wl_registry *r, uint32_t n, const char *i, uint32_t v) {
@@ -545,7 +574,7 @@ private:
         if (can & WL_SEAT_CAPABILITY_POINTER && !pointer) { pointer = wl_seat_get_pointer(s); static const wl_pointer_listener pl = [] { wl_pointer_listener l{}; l.enter = [](void *, wl_pointer *, uint32_t, wl_surface *, wl_fixed_t, wl_fixed_t) {}; l.leave = [](void *, wl_pointer *, uint32_t, wl_surface *) {}; l.motion = [](void *, wl_pointer *, uint32_t, wl_fixed_t, wl_fixed_t) {}; l.button = [](void *, wl_pointer *, uint32_t, uint32_t, uint32_t, uint32_t on) { if (on) over("stopped"); }; l.axis = [](void *, wl_pointer *, uint32_t, uint32_t, wl_fixed_t) {}; return l; }(); wl_pointer_add_listener(pointer, &pl, nullptr); }
         if (can & WL_SEAT_CAPABILITY_TOUCH && !touch) { touch = wl_seat_get_touch(s); static const wl_touch_listener tl = [] { wl_touch_listener l{}; l.down = [](void *, wl_touch *, uint32_t, uint32_t, wl_surface *, int32_t, wl_fixed_t, wl_fixed_t) { over("stopped"); }; l.up = [](void *, wl_touch *, uint32_t, uint32_t, int32_t) {}; l.motion = [](void *, wl_touch *, uint32_t, int32_t, wl_fixed_t, wl_fixed_t) {}; l.frame = [](void *, wl_touch *) {}; l.cancel = [](void *, wl_touch *) {}; return l; }(); wl_touch_add_listener(touch, &tl, nullptr); }
     }
-    std::vector<std::string> words() const { return small ? std::vector<std::string>{} : std::vector<std::string>{"Seen on " + by, game ? "Both volume buttons close it" : "Touch the eye to close it"}; }
+    std::vector<std::string> words() const { return small ? std::vector<std::string>{} : std::vector<std::string>{claude ? "Claude is looking" : "Seen on " + by, game ? "Both volume buttons close it" : "Touch the eye to close it"}; }
     void measure() { size_t n = 0; for (const auto &s : words()) n = std::max(n, s.size()); w = (4 + 11 + (n ? 4 + int(n) * 6 : 0) + (n ? 0 : 0)) * block; h = (n ? 21 : 11) * block; zwlr_layer_surface_v1_set_size(layer, uint32_t(w), uint32_t(h)); }
     void draw() {
         const int bw = w * scale, bh = h * scale, b = block * scale; const size_t size = size_t(bw) * size_t(bh) * 4;
@@ -564,7 +593,9 @@ private:
         wl_surface_commit(surface); wl_display_flush(d);
     }
     wl_compositor *compositor = nullptr; wl_shm *shm = nullptr; zwlr_layer_shell_v1 *shell = nullptr; kde_lockscreen_overlay_v1 *above = nullptr; zkde_screencast_unstable_v1 *caster = nullptr; zkde_screencast_stream_unstable_v1 *stream = nullptr; wl_seat *seat = nullptr; wl_pointer *pointer = nullptr; wl_touch *touch = nullptr;
-    wl_surface *surface = nullptr; zwlr_layer_surface_v1 *layer = nullptr; wl_output *mine = nullptr; std::vector<std::unique_ptr<Out>> outs; std::string first; int w = 0, h = 0, block = 3, scale = 1; bool small = false, placed = false; int64_t born = 0;
+    wl_surface *surface = nullptr; zwlr_layer_surface_v1 *layer = nullptr; wl_output *mine = nullptr; std::vector<std::unique_ptr<Out>> outs; std::string first; int w = 0, h = 0, block = 3, scale = 1; bool small = false, placed = false;
+public:
+    int64_t born = 0;
 };
 
 // Both volume buttons together close it, everywhere: they are on the Go itself, so whoever holds it always can.
@@ -684,19 +715,20 @@ int main(int argc, char **argv) {
     if (ending) return end(ending);
     if (!here) return end("broken", "neither a desktop nor Game Mode is alive here");
     const bool game = here.game; TALK("this Go shows %s, %s", game ? "Game Mode" : "the desktop", here.name.c_str());
-    Sign sign; sign.by = word(job, "by"); sign.game = game; if (!sign.open(here.name)) return end("broken", "the sign can't be shown");
+    const bool claude = job.count("claude");                                    // it gets a few single pictures: no film, no sound, and not a finger on anything
+    Sign sign; sign.by = word(job, "by"); sign.game = game; sign.claude = claude; if (!sign.open(here.name)) return end("broken", "the sign can't be shown");
     TALK("the sign is up");
     Hands hands; Volume volume; Busy busy;
     int code = 0;
     {
-        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may; hands.ready_();
-        Pipes pipes(film, line); film.sounds = pipes.open(); if (!film.sounds) TALK("no sound here"); if (!film.start()) return end("broken", "the film can't start"); TALK("the film is ready, %s", film.codec_().c_str());
+        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; if (!claude) hands.ready_();
+        Pipes pipes(film, line); const bool pipe = pipes.open(); film.sounds = pipe && !claude; if (!pipe) TALK("no PipeWire here"); if (!film.start()) return end("broken", "the film can't start"); TALK("the film is ready, %s", film.codec_().c_str());
         Shots shots(film, line);
-        if (game ? !shots.open(run, here.name) : !(film.sounds && sign.cast())) return end("broken", game ? "Game Mode gives no picture" : film.sounds ? "KDE gives no picture" : "PipeWire doesn't answer, and KDE's picture comes through it");
+        if (game ? !shots.open(run, here.name) : !(pipe && sign.cast())) return end("broken", game ? "Game Mode gives no picture" : pipe ? "KDE gives no picture" : "PipeWire doesn't answer, and KDE's picture comes through it");
         TALK("asked for the picture"); if (!game) pipes.watch(sign.node, sign.size());
         if (film.sounds) pipes.listen();
         GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);                         // or it goes dark while somebody only watches. It ends with this program
-        if (bus && !game) g_dbus_connection_call(bus, "org.freedesktop.PowerManagement.Inhibit", "/org/freedesktop/PowerManagement/Inhibit", "org.freedesktop.PowerManagement.Inhibit", "Inhibit", g_variant_new("(ss)", "Legion", ("Seen on " + word(job, "by")).c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr, nullptr);
+        if (bus && !game && !claude) g_dbus_connection_call(bus, "org.freedesktop.PowerManagement.Inhibit", "/org/freedesktop/PowerManagement/Inhibit", "org.freedesktop.PowerManagement.Inhibit", "Inhibit", g_variant_new("(ss)", "Legion", ("Seen on " + word(job, "by")).c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr, nullptr);
         static Line *tells = &line;
         static const auto lock = [](GVariant *v) { gboolean on = FALSE; if (v && g_variant_is_of_type(v, G_VARIANT_TYPE("(b)"))) g_variant_get(v, "(b)", &on); tells->tell(Word, on ? "{\"state\": \"locked\", \"words\": \"Your Go is locked. Unlock it here.\"}" : "{\"state\": \"ok\", \"words\": \"\"}"); };
         if (bus && !game) {
@@ -714,6 +746,7 @@ int main(int argc, char **argv) {
             if (wl_display_dispatch_pending(sign.d) < 0) over("broken", "the desktop or Game Mode ended");
             if (!line.push()) over("left");
             if (p[0].revents && !line.pull([&](uint8_t kind, uint8_t, uint64_t, const char *b, size_t n) {
+                if (claude && kind != Ping && kind != Seen && kind != Bye) return over("refused", "a Claude wanted more than to look");
                 if (kind == Pad || kind == Point || kind == Roll || kind == Key) busy.pressed = now_ms();
                 switch (kind) {
                 case Ping: if (n == 8) line.tell(Echo, b, 8); break;
@@ -725,17 +758,20 @@ int main(int argc, char **argv) {
                 case Text: hands.type(std::string(b, n)); break;
                 case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false"; } break; }
                 case Bye: over("left"); break; } })) over("left");
-            if (p[3].revents) { char c[64]; if (read(0, c, sizeof c) <= 0) over("stopped"); }                 // the service wants an end, or is gone itself
+            if (p[3].revents) { char c[64]; if (read(0, c, sizeof c) <= 0) over(claude ? "left" : "stopped"); }                 // the service wants an end, or is gone itself
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
             if (now_ms() - line.heard > QUIET) over("broken", "the one who looks went silent");
             while (g_main_context_iteration(nullptr, FALSE)) {}
             if (!game) pipes.follow(sign.size());
             film.easy = busy.easy(now_ms()); film.tick(); hands.tick(); sign.tick();
-            if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures, %ld left out, %ld KB, shown after %.1f ms", film.count.made, film.count.left, film.count.bytes / 1024, double(film.late) / 1000. / double(std::max<int64_t>(1, film.shown))); film.count.bytes = 0; film.late = film.shown = 0; }
+            if (film.enough() && !line.full() && now_ms() - sign.born > 3500) over("done");         // nobody is looked at for a moment too short to notice
+            if (now_ms() - spoke > 1000) { spoke = now_ms(); TALK("%ld pictures of %ld the screen gave, %ld left out, %ld KB, shown after %.1f ms", film.count.made.load(), film.count.came.load(), film.count.left.load(), film.count.bytes.load() / 1024, double(film.late) / 1000. / double(std::max<int64_t>(1, film.shown))); film.count.bytes = 0; film.late = film.shown = 0; }
         }
         hands.let_go();
         if (strcmp(ending, "left") && strcmp(ending, "broken")) { line.tell(Word, std::string("{\"state\": \"bye\", \"why\": \"") + ending.load() + "\", \"words\": \"\"}"); for (const int64_t t = now_ms() + 200; line.full() && now_ms() < t && line.push();) usleep(5000); }
         if (bus) g_object_unref(bus);
     }                                                                           // here the capture ends; the sign goes after it
+    // After a Claude it stays long enough to be noticed, whoever hung up. Unless somebody here has just closed it.
+    while (claude && strcmp(ending, "stopped") && now_ms() - sign.born < 3500 && wl_display_roundtrip(sign.d) >= 0) usleep(50000);
     end(ending); return code;
 }

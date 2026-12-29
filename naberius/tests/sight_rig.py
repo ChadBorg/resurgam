@@ -51,6 +51,17 @@ def film(fps, over, size="1280x720"):
         p.kill(); p.wait()
 
 
+def single(job):
+    """What a Claude gets: a few single pictures."""
+    def play(_, over):
+        for n in range(job["count"]):
+            if over.wait(.3 if not n else job["every"]):
+                return
+            yield True, now(), S.png(4, 2, bytes([n, 0, 255, 0]) * 8)
+        over.wait(.5)
+    return play
+
+
 def tape(at):
     """A film out of a file, over and over: where there is no ffmpeg."""
     with open(at, "rb") as f:
@@ -125,6 +136,10 @@ def eye():
         return tell(state="over", why="unreached")
     threading.Thread(target=lambda: (sys.stdin.read(), sock.shutdown(socket.SHUT_RDWR)), daemon=True).start()     # the service is gone, or wants an end
     try:
+        note({k: v for k, v in job.items() if k not in ("key", "id", "port")}, "NABERIUS_RIG_JOBS")
+        if job.get("claude"):
+            seen(sock, job["id"], bytes.fromhex(job["key"]), tell, job["by"], single(job), shape={"codec": "png", "w": 4, "h": 2, "steer": []})
+            return tell(state="over", why="done")
         seen(sock, job["id"], bytes.fromhex(job["key"]), tell, job["by"])
         tell(state="over", why="left")
     except (OSError, ValueError):
@@ -210,8 +225,8 @@ class Glass:
         return {"pictures": self.count, "a second": round(1000 * len(self.gaps) / max(1, sum(self.gaps)), 1), "lag": round(at(lag, .5), 1), "lag of the slow ones": round(at(lag, .95), 1), "longest gap": round(gaps[-1], 1), "there and back": round(sorted(self.trips)[len(self.trips) // 2], 2) if self.trips else None}
 
 
-def note(what):
-    if at := os.environ.get("NABERIUS_RIG_LOG"):
+def note(what, where="NABERIUS_RIG_LOG"):
+    if at := os.environ.get(where):
         with open(at, "a") as f:
             f.write(json.dumps(what) + "\n")
 

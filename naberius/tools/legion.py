@@ -16,6 +16,8 @@
 
     legion look on|off              whether your other devices may look into this one
     legion sight go|thor|box        shows that device's screen here. "stop" closes it. on|off: whether this one's screen may be seen
+    legion sight claude on|off|?    whether a Claude that looks for a fault may take single pictures of the screens. On: only on the PC
+    legion sight picture go|thor|box [--every 2 --for 20]        such a picture, for a Claude. Prints where it lies
 
     legion                          the window into the other devices, on the PC and the Go. Also: legion thor  ·
                                     look  ·  find <words>  ·  copy <from> <to>  ·  open  ·  log      (legion/look.py)
@@ -1247,7 +1249,7 @@ class Book:
 
     @classmethod
     def told(cls, e):
-        return {**{k: v for k, v in e.items() if k not in ("c", "names")}, "say": sentence(e), "who": cls.WAYS.get(e["by"], "")}
+        return {**{k: v for k, v in e.items() if k not in ("c", "names")}, "say": sentence(e), "who": cls.WAYS.get(e["by"], "Claude" if e["by"] == "claude" else "")}
 
     # the copies on the other devices
     def news(self, after, of, most=1000):
@@ -1283,6 +1285,8 @@ def device(head):
 
 def sentence(e):
     """"Film.mp4, copied from your Go to your Thor"."""
+    if e["by"] == "claude":                     # nothing went anywhere: "Claude looked at the Legion Go's screen"
+        return shows(e["name"])
     many = f" ({count(e['files'], 'file')})" if e["files"] != 1 and not re.match(r"[\d,]+ (file|thing)s\b", e["name"]) else ""
     what = {"done": ", copied", "failed": " didn't make it", "stopped": ", stopped on the way"}.get(e["state"], ", on the way")
     return f"{shows(e['name'])}{many}{what} from {device(e['from'])} to {device(e['to'])}"
@@ -2565,6 +2569,8 @@ class Desk:
         if not e or end not in ("from", "to"):
             raise No(404, "nothing", "That isn't in the list any more.")
         at = e[end + "_at"]
+        if e["by"] == "claude":
+            raise No(410, "gone", "That was only a look. The pictures of it aren't kept.")
         if not at:
             raise No(410, "gone", f"I don't know where it is on {device(e[end])}. An older version of Legion moved it, or it never arrived.")
         try:
@@ -2928,6 +2934,8 @@ class Box:
             return [{"head": h, "on": self.on(h), "battery": None, "free": None, **(info(h) if h != "box" else {"free": room(self.folder) // 10**9})} for h in known]
 
     def pair(self):
+        if self.sights:
+            self.sights.quiet()                 # no Claude looks while a code is to be seen
         with self.lock:
             self.code = {"code": "".join(secrets.choice(LETTERS) for _ in range(8)), "long": "", "until": time.monotonic() + 600, "tries": 5}
             if at := next((a for a in self.ears if linked(a)), None) if self.port == PORT else None:
@@ -2984,6 +2992,8 @@ class Box:
         at = next((a for a in self.ears if a != "127.0.0.1"), "127.0.0.1" if self.alone else None)
         if not at:
             raise No(503, "tailscale", "Tailscale is off on the PC, so the phone couldn't get there.")
+        if self.sights:
+            self.sights.quiet()
         with self.lock:
             now = time.monotonic()
             self.links = {k: t for k, t in self.links.items() if t > now}
@@ -5023,6 +5033,8 @@ def do_send(me, what, words):
         at, errand, here = together(me)
         here = here if not path or at >= os.path.getmtime(path) else {}
         path = next(iter(here.values()), path)
+    if path and sight and sight.kept(me.at, path):
+        print("That's a picture a Claude took to look for a fault. It stays on this device."); return 1
     if path and me.head == "box" and (why := closed(brain(), path, read(os.path.join(me.at, "settings.json"), {}).get("folder"))):
         print(why); return 1
     if not path:

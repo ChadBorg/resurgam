@@ -284,6 +284,8 @@ def go_plays_there():
 
 class Thor:
     """The app, as the one that is seen: hears of it in its news, calls, and shows a made picture."""
+    ASKS = ""
+
     def __init__(self, app):
         self.app, self.socks, self.stop, self.yes = app, [], False, True; self.t = threading.Thread(target=self.run, daemon=True); self.t.start()
 
@@ -291,7 +293,7 @@ class Thor:
         after, of = 0, ""
         while not self.stop:
             try:
-                r = self.app.ask("GET", f"/wait?after={after}&of={of}&v=1&live=1&sight=1", hold=20)
+                r = self.app.ask("GET", f"/wait?after={after}&of={of}&v=1&live=1&sight=1{self.ASKS}", hold=20)
             except (L.No, L.Away):
                 time.sleep(.2); continue
             after, of = r["now"], r["of"]
@@ -347,11 +349,11 @@ def strangers():
     g.sock.close(); state(app, g, "over")
     # the Go calls only into Tailscale
     told = []; go.sight.tell = lambda *a: told.append(a)
-    was, L.sight.eye = go.sight.L.ALONE, lambda: ["/bin/false"]
+    was, eye, L.sight.eye = go.sight.L.ALONE, L.sight.eye, lambda: ["/bin/false"]
     go.sight.L.ALONE = False
     for at in ("192.168.0.9:4000", "example.com:4000", "127.0.0.1:4000"):
         go.sight.begin({"id": "b" * 32, "by": "thor", "at": at, "seal": "0" * 64})
-    go.sight.L.ALONE = was; del go.sight.tell
+    go.sight.L.ALONE, L.sight.eye = was, eye; del go.sight.tell
     want("a call to anywhere else isn't made", told, [("b" * 32, "over", "broken")] * 3)
     w.close()
 
@@ -398,6 +400,177 @@ def claude_sees_nothing():
     w.close()
 
 
+# ------------------------------------------------------------------ a Claude that looks for a fault
+class Yes(Thor):
+    """The app that knows a Claude's look: somebody says yes, the PC says it once more, then there are pictures."""
+    ASKS = "&claude=1"
+
+    def show(self, s):
+        tell = lambda **what: self.app.ask("POST", f"/sight/{s['id']}", what)
+        self.last = s; tell(state="coming"); tell(state="asking"); time.sleep(.1)
+        if not self.yes:
+            return tell(state="over", why="refused")
+        if tell(state="on").get("claude") is not True:
+            return None
+        host, port = s["at"].split(":"); sock = socket.create_connection((host, int(port)), 5)
+        with contextlib.suppress(OSError, ValueError):
+            R.seen(sock, s["id"], S.folded(bytes.fromhex(s["seal"]), self.app.key, s["id"], "app"), pictures=R.single(s), shape={"codec": "png"})
+        return tell(state="over", why="done")
+
+
+def said(what, *args, **more):
+    """(what it gave back, what it printed, what it complained)"""
+    import io
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = what(*args, **more)
+        except L.No as n:                       # as main() says it
+            code = 1; print(n.words)
+    return code, out.getvalue().strip(), err.getvalue().strip()
+
+
+def claude(w, d, words, **more):
+    """A Claude types "legion sight ..." on that device."""
+    me = w.boxed() if d == "box" else w.heads[d]
+    return said(L.sight.command, types.SimpleNamespace(**{**vars(L), "ALONE": True, "by_claude": lambda at: True, "parents": lambda: [(77, "claude")], **more}), f"{w.at}/{d}/state", me, words)
+
+
+def owner(w, d, words):
+    me = w.boxed() if d == "box" else w.heads[d]
+    return said(L.sight.command, types.SimpleNamespace(**{**vars(L), "ALONE": True}), f"{w.at}/{d}/state", me, words)
+
+
+def fine(got, count=1):
+    """Whether these are pictures as they have to be."""
+    code, out, _ = got; paths = out.split("\n") if out else []
+    return code == 0 and len(paths) == count and all(get(p)[:8] == b"\x89PNG\r\n\x1a\n" and oct(os.stat(p).st_mode)[-3:] == "600" and oct(os.stat(os.path.dirname(p)).st_mode)[-3:] == "700" for p in paths) or got
+
+
+class Pane:
+    """The sign on a pretend PC: remembers what stood there, and when."""
+    def __init__(self):
+        self.now, self.all, self.works = "", [], True
+
+    def set(self, words):
+        if words != self.now:
+            self.now = words; self.all.append((time.monotonic(), words))
+
+    def up(self, words):
+        return self.works and self.now == words
+
+
+def looks_world(name):
+    w = World(name, "go", "thor"); thor = Yes(w.app()); w.pane = w.box.sights.sign = Pane(); w.grabs = []
+    L.sight.grab = lambda wide, high: w.grabs.append((time.monotonic(), w.pane.now)) or S.png(4, 2, bytes(32))
+    until(lambda: w.box.sights.sees.get("app") == "1" and w.box.sights.sees.get("go") == "1")
+    return w, thor
+
+
+def claude_is_let_in():
+    w, thor = looks_world("letin"); jobs = f"{top}/jobs"; os.environ["NABERIUS_RIG_JOBS"] = jobs
+    # nobody has allowed anything
+    for d in ("go", "thor", "box"):
+        code, out, err = claude(w, d, "picture go")
+        want(f"off from the start, from {d}", (code, "Only you can allow that, on your PC" in out + err or out + err), (1, True))
+    want("said when asked", claude(w, "go", "claude ?")[1], "No Claude can see your screens.")
+    # only the owner's own hand, and only on the PC
+    want("a Claude on the PC can't allow it itself", (claude(w, "box", "claude on")[0], w.box.sights.may()), (1, 0))
+    for d in ("go", "thor"):
+        want(f"nor anybody on the {d}", (no(w.heads[d].ask, "POST", "/sight/claude", {"on": True}), owner(w, d, "claude on")[:2], w.box.sights.may()), ("box", (1, "That is opened on your PC only: type \"legion sight claude on\" there, or take number 9 of Legion in the Start menu."), 0))
+    code, out, _ = owner(w, "box", "claude on")
+    want("the owner on the PC can, and hears what it means", (code, "until" in out, "to Anthropic" in out), (0, True, True))
+    want("for a week", 6.9 * 86400 < w.box.sights.may() - time.time() < 7.1 * 86400, True)
+    # every device from every device
+    put(jobs, ""); want("the Go from the Go", fine(claude(w, "go", "picture go")), True)
+    job = json.loads(get(jobs).split(b"\n")[0])
+    want("the eye gets a Claude's job and nothing else", (job["claude"], job["count"], job["codecs"], job["fps"]), (1, 1, "png", 10))
+    want("the Go from Termux, where otherwise nobody looks", (fine(claude(w, "thor", "picture my go")), no(w.heads["thor"].ask, "POST", "/sight", {"id": "c" * 32, "see": "go", "port": 2000})), (True, "app"))
+    want("the Go from the PC", fine(claude(w, "box", "picture go")), True)
+    want("the Thor from the Go, once somebody has said yes", (fine(claude(w, "go", "picture thor")), thor.last["claude"]), (True, True))
+    thor.yes = False; code, out, err = claude(w, "go", "picture thor"); thor.yes = True
+    want("somebody says no there", (code, out, "Somebody said no on your Thor." in err or err), (1, "", True))
+    want("the PC from the Go", fine(claude(w, "go", "picture box")), True)
+    want("the PC from the PC", fine(claude(w, "box", "picture pc")), True)
+    want("the PC's sign stood there before the picture, and long enough", ([words for _, words in w.grabs], until(lambda: w.pane.now == "", 5), all(b[0] - a[0] > 3 for a, b in zip(w.pane.all[::2], w.pane.all[1::2])), w.grabs[0][0] - w.pane.all[0][0] > .9), ([S.LOOKS] * 2, True, True, True))
+    # still no film
+    for words in ("go", "box", "thor", "on", "stop"):
+        want(f"a Claude's \"legion sight {words}\"", (claude(w, "go", words)[0], "not Claude" in claude(w, "go", words)[1]), (1, True))
+    # the log
+    rows = [e for e in w.desk.book.all.values() if e["by"] == "claude"]
+    want("each look once in the log", collections_(e["name"] for e in rows), {"Claude looked at the Legion Go's screen": 3, "Claude looked at the Thor's screen": 1, "Claude looked at the PC's screen": 2})
+    want("as words", (L.sentence(rows[0]), L.Book.fit(rows[0]) is not None, no(w.desk.where, "app", rows[0]["id"], "to")), ("Claude looked at the Legion Go's screen", True, "gone"))
+    # the pictures stay where they are
+    at = f"{w.at}/go/state/seen"; one = os.path.join(at, sorted(os.listdir(at))[0])
+    want("not sent to another device", (said(L.do_send, w.heads["go"], one, "my thor"))[:2], (1, "That's a picture a Claude took to look for a fault. It stays on this device."))
+    want("nor to be seen from another one", w.heads["go"].eyes.inside(os.path.realpath(one)) if hasattr(w.heads["go"], "eyes") else "", "")
+    os.utime(one, (time.time() - 90000,) * 2); claude(w, "go", "picture go")
+    want("gone after a day", os.path.exists(one), False)
+    w.sleep("go"); w.wake("go"); want("and when the service starts again", until(lambda: os.listdir(at) == []), True)
+    want("nothing of them in a log", any(b"PNG" in (get(os.path.join(f, n)) or b"") for f, _, names in os.walk(f"{w.at}/box/state") for n in names if n.endswith("txt")), False)
+    thor.stop = True; os.environ.pop("NABERIUS_RIG_JOBS"); w.close()
+
+
+def collections_(names):
+    out = {}
+    for n in names:
+        out[n] = out.get(n, 0) + 1
+    return out
+
+
+def claude_is_kept_out():
+    w, thor = looks_world("keptout"); x = w.box.sights; go = w.heads["go"]; owner(w, "box", "claude on"); jobs = f"{top}/jobs2"; put(jobs, ""); os.environ["NABERIUS_RIG_JOBS"] = jobs
+    ask = lambda me=go, **more: no(me.ask, "POST", "/sight", {"id": secrets.token_hex(16), "see": "go", "port": 2000, "by": "claude", **more})
+    # the switch
+    L.keep(x.switch, {"until": time.time() + 40 * 86400}); want("nobody writes \"for ever\" into it", ask(), "claude")
+    L.keep(x.switch, {"until": time.time() - 1}); want("after a week", ask(), "claude")
+    for odd in ([], {"until": True}, {"until": "x"}, {"until": None}, 7):
+        L.keep(x.switch, odd); want(f"broken: {odd}", ask(), "claude")
+    owner(w, "box", "claude on"); want("a wrong word for who asks", ask(by="Claude"), "by")
+    # between the question and the picture: the Go asks again itself
+    begin = go.sight.begin; go.sight.begin = lambda s: (L.gone(x.switch), begin(s)); before = len(get(jobs))
+    code, out, err = claude(w, "go", "picture go"); go.sight.begin = begin
+    want("switched off in between: no eye even opens", (code, out, len(get(jobs)) - before, "may not see your screens" in err or err), (1, "", 0, True))
+    owner(w, "box", "claude on"); ask_, go.sight.asked = go.sight.asked, lambda *a: False
+    want("the Go can't reach the PC to ask: no", (claude(w, "go", "picture go")[0], len(get(jobs)) - before), (1, 0)); go.sight.asked = ask_
+    # in the middle of a series
+    def series(end):
+        out = []; t = threading.Thread(target=lambda: out.append(claude(w, "go", "picture go --every 1 --for 20"))); t.start()
+        until(lambda: eyes()); time.sleep(1.6); end(); begun = time.monotonic(); t.join(20)
+        return out[0], round(time.monotonic() - begun), until(lambda: not eyes(), 5)
+    (code, out, err), took, dark = series(lambda: claude(w, "thor", "claude off"))
+    want("a Claude, on any device, may switch it off, and it's dark at once", (code, 1 <= len(out.split("\n")) <= 3, "any more" in err or err, took < 4, dark, x.may()), (0, True, True, True, True, 0))
+    owner(w, "box", "claude on"); (code, out, err), took, dark = series(lambda: owner(w, "go", "off"))
+    want("\"legion sight off\" on the device beats it", (len(out.split("\n")) <= 3, took < 4, dark, ask()), (True, True, True, "closed")); owner(w, "go", "on"); until(lambda: x.able.get("go") == "1")
+    (code, out, err), took, dark = series(lambda: w.box.pair())
+    want("somebody links a device: no picture of the code", (len(out.split("\n")) <= 3, "A code" in err or err, took < 4, dark, ask()), (True, True, True, True, "code"))
+    w.box.code = None; want("used", ask(see="box", port=5000) != "code", True); until(lambda: all(s["state"] == "over" for s in x.all.values()))
+    w.box.link(); want("a link for the phone", ask(), "code"); w.box.links.clear()
+    x.paged = time.monotonic(); want("Apollo's four digits", ask(), "code"); x.paged = -1e9
+    put(f"{w.at}/go/state/hush"); before = len(get(jobs)); code, out, err = claude(w, "box", "picture go")
+    want("somebody signs in on the Go", (code, len(get(jobs)) - before, "A code" in err or err), (1, 0, True)); os.utime(f"{w.at}/go/state/hush", (1, 1))
+    # the owner comes first
+    app = thor.app; g, _ = window(w, app); g.let_in(8); g.look(.2)
+    want("the owner looks: a Claude doesn't push them out", (ask(), no2(g.look, .3)), ("busy", "fine")); g.sock.close(); until(lambda: not eyes()); until(lambda: all(s["state"] == "over" for s in x.all.values()))
+    out = []; t = threading.Thread(target=lambda: out.append(claude(w, "go", "picture go --every 1 --for 20"))); t.start(); until(eyes); time.sleep(.6)
+    g, _ = window(w, app); g.let_in(12); want("but the owner pushes it out", (no2(g.look, .3), "png" == (g.shape or {}).get("codec")), ("fine", False)); t.join(10); g.sock.close(); state(app, g, "over"); until(lambda: not eyes())
+    # who doesn't know the difference
+    x.sees["go"] = None; want("a Go that takes a Claude for the owner", ask(), "old"); x.sees["go"] = "1"
+    there = x.on; x.on = lambda who: who != "app" and there(who); want("the app isn't open on the Thor: a Claude rings nobody", ask(see="thor"), "off"); x.on = there
+    # Naberius
+    want("Naberius isn't meant", claude(w, "go", "picture go", parents=lambda: [(5, "bash"), (6, "claude"), (7, "naberius")])[:2], (1, "Naberius has eyes of his own. This is for a Claude that looks for a fault."))
+    os.environ["NABERIUS_ERRAND"] = "1"; want("nor his errands", claude(w, "go", "picture go")[0], 1); os.environ.pop("NABERIUS_ERRAND")
+    # the PC itself
+    L.sight.grab = lambda *_: None; code, out, err = claude(w, "go", "picture box"); want("the PC is locked", (code, out, "is locked" in err or err), (1, "", True))
+    w.pane.works = False; L.sight.grab = lambda *_: w.grabs.append(1); n = len(w.grabs); want("its sign can't be shown: no picture is even taken", (claude(w, "go", "picture box")[0], len(w.grabs) - n), (1, 0)); w.pane.works = True
+    x.sign = None; want("no sign at all", ask(see="box"), "nowhere")
+    # as many as there may be
+    want("at most", [S.series(q) for q in ({}, {"every": 1, "count": 900}, {"every": 0, "count": -4}, {"every": 90, "count": 30}, {"every": True, "count": "9"}, {"every": 5, "count": 30})], [(1, 1), (1, 30), (1, 1), (20, 7), (1, 1), (5, 25)])
+    want("the phone's page can't switch it", no(lambda: x.request("phone", True, ["sight", "claude"], {}, {"on": True}, "")), "phone")
+    want("nor anybody unsigned", raw(w, "POST", "/sight/claude", b'{"on": true}')[0], 401)
+    thor.stop = True; os.environ.pop("NABERIUS_RIG_JOBS"); w.close()
+
+
 def old_ones():
     """A device that hasn't been updated, and a PC that hasn't."""
     w = World("old", "go", "thor"); app = w.app()
@@ -414,4 +587,4 @@ def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, broken_part, old_ones, left_alone], "every device sees every screen, and nobody else does")
