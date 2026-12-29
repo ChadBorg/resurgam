@@ -1,5 +1,5 @@
 """Tries how the devices look into each other, on this computer with a pretend PC, Go, Thor and app: what may be seen, reading, copying, the Ledger, and who may not ask."""
-import io, os
+import errno, io, os
 rig = os.path.join(os.path.dirname(os.path.realpath(__file__)), "legion_rig.py"); exec(compile(open(rig).read(), rig, "exec"))
 
 def quietly(what, *args):
@@ -152,6 +152,15 @@ def reading():
     w.close()
 
 
+def hung_up(c):
+    try:
+        return c.recv(1) == b""
+    except ConnectionError:
+        return True
+    except TimeoutError:
+        return False
+
+
 def lines():
     """The line that is held open: quick, nobody waits for somebody else, and nothing hangs."""
     w = World("lines", "go", "thor"); box, thor, H = w.look("box"), w.look("thor"), w.home("go")
@@ -174,6 +183,20 @@ def lines():
     want("a list meanwhile, and for somebody else", max(took(box.list, "go:/")[1], took(thor.list, "go:/")[1], took(thor.about, "go:/a.txt")[1]) < .3)
     said = w.box.give("thor", {"id": "a" * 16, "words": "x"}); want("news go through, too", until(lambda: said["id"] in w.heads["thor"].known["errands"], 2) is not None)
     hold.set(); [t.join(10) for t in readers]; want("and each gets his piece", [len(g[0]) for g in got], [4 << 20] * 6); eyes.read = read
+    # Whoever asked gives up: the line there isn't kept busy with 4 MB for nobody
+    eyes.read = lambda a: hold.wait(8) and read(a); hold.clear(); c = http.client.HTTPConnection("127.0.0.1", w.box.port); where = "/look/read?" + urllib.parse.urlencode({"at": "go:/big.bin", "first": 0, "size": 4 << 20}); c.request("GET", where, headers=signed(w, "box", w.boxed().key, "GET", where))
+    ask = until(lambda: next((a for a in w.desk.asks if a.taken), None)); c.close(); want("somebody who gave up isn't waited for", (bool(ask), until(lambda: not w.desk.asks, 3)), (True, True))
+    sent = [0]; c = socket.create_connection(("127.0.0.1", w.box.port), timeout=5); where = f"/look/piece?id={ask.id}&facts=0"; body = bytes(4 << 20); head = signed(w, "go", w.heads["go"].key, "POST", where, body)
+    c.sendall(f"POST {where} HTTP/1.1\r\nHost: 127.0.0.1:{w.box.port}\r\nContent-Length: {len(body)}\r\n{''.join(f'{k}: {v}\r\n' for k, v in head.items())}\r\n".encode() + body[:1000]); want("and the piece for them is turned away at its first bytes", hung_up(c)); c.close(); hold.set(); eyes.read = read
+    # The Wi-Fi gets slow in the middle of a big file: 4 MB don't come in time any more, small ones do
+    whole, box.read = box.read, None; data, tries = random.randbytes(30 << 20), []; put(f"{H}/film.bin", data)
+    def tired(at, first=0, size=1 << 20, stamp=""):
+        tries.append((first, size))
+        if first > 9 << 20 and size > 1 << 20:
+            time.sleep(.3); raise L.Away()
+        return whole(at, first, size, stamp)
+    box.read, box.HICCUP = tired, .2; film = no(lambda: b"".join(box.stream("go:/film.bin"))); box.read = whole; del box.HICCUP
+    want("a line that gets slow: on in small pieces, and nothing big asked for twice", (film == data, len(tries) - len(set(tries))), (True, 0)); os.unlink(f"{H}/film.bin")
     # Somebody else's answer, and an answer that got lost
     eyes.find = lambda a: hold.wait(1) and None or time.sleep(.7) or {"at": a["at"], "words": "", "hits": [], "more": "", "looked": 1, "in": "true"}
     t = threading.Thread(target=lambda: got.append(list(box.find("go:/", "x")))); t.start(); ask = until(lambda: next((a for a in w.desk.asks if a.taken), None))
@@ -258,7 +281,7 @@ def copies():
         put(f"{H}/P/{n}", "x")
     os.makedirs(f"{T}/+/steamapps"); want("nor beside a game on a handheld", w.copied(box, "go:/P/version.dll", "thor:/+/steamapps")["at"], "thor:/Downloads/Legion/version.dll")
     os.makedirs(f"{B}/Games/Hades"); r = [w.copied(box, f"go:/P/{n}", "box:/Games/Hades") for n in ("version.dll", "game.EXE", "Desktop.ini", "x.lnk")]
-    want("a program lands only in Legion's folder", [j["at"] for j in r], ["box:/Documents/Legion/version.dll", "box:/Documents/Legion/game.EXE", "", ""]); want("and it says so", r[0]["words"], "Programs always land in Documents, Legion, so nothing can slip one in beside your games."); want("nothing beside the game", tree(f"{B}/Games"), ["Hades/"])
+    want("a program lands only in Legion's folder", [j["at"] for j in r], ["box:/Documents/Legion/version.dll", "box:/Documents/Legion/game.EXE", "", ""]); want("and it says so", r[0]["words"].replace(w.home("box") + "/Documents/Legion", "Documents, Legion"), "Programs always land in Documents, Legion, so nothing can slip one in beside your games."); want("nothing beside the game", tree(f"{B}/Games"), ["Hades/"])
     # A folder
     for n in range(30):
         put(f"{H}/Holiday/Day {n % 3}/{n}.jpg", str(n) * 100, 1_600_000_000 + n)
@@ -295,8 +318,14 @@ def copies():
     room, L.room = L.room, lambda at: 1000 if at.startswith(T) else room(at); j = w.copied(box, "go:/big.bin", "thor:/"); L.room = room
     want("no room", (j["state"], j["problem"], j["words"]), ("failed", "full", "There isn't enough room on your Thor: it needs 40 MB, and 1.0 KB is free.")); want("and nothing left of it", tree(T).count("big (3).bin") + sum(".part" in f for f in tree(T)), 0)
     # The power goes between the name and the note
+    until(lambda: not w.heads["thor"].porter.later)          # it has cleared up behind the last one
     note = f"{w.at}/thor/state/copies/{'12' * 8}.json"; put(f"{T}/Power/cut.txt", "cut"); put(f"{H}/cut.txt", "cut"); os.makedirs(os.path.dirname(note), exist_ok=True); L.keep(note, {"part": f"{T}/Power/.legion-{'12' * 8}.part", "new": f"{T}/Power/cut.txt", "size": 3, "done": 3, "files": 1, "here": 1})
     j = w.job(box.copy("go:/cut.txt", "thor:/Power", id_="12" * 8)[0]["id"]); want("after a power cut it isn't there twice", (j["state"], j["at"], tree(f"{T}/Power")), ("done", "thor:/Power/cut.txt", ["cut.txt"]))
+    # and in the middle of a folder: what came last has its size and its time, but nothing in it
+    for n in range(12): put(f"{H}/Cut/{n}.txt", f"number {n}", 1_600_000_000 + n)
+    half = f"{T}/Power/.legion-{'34' * 8}.part"; L.keep(os.path.join(w.heads["thor"].porter.at, "34" * 8 + ".json"), {"part": half})
+    for n in range(8): put(f"{half}/{n}.txt", bytes(len(f"number {n}")), 1_600_000_000 + n)
+    j = w.job(w.box.desk.copy("box", {"from": ["go:/Cut"], "to": "thor:/Power", "id": "34" * 8})["copies"][0]["id"]); want("a folder that was half there: no file full of zeros stays", (j["state"], [get(f"{T}/Power/Cut/{n}.txt") for n in range(12)]), ("done", [f"number {n}".encode() for n in range(12)]))
     # A device that is off, and one that closes
     w.vanish("thor"); i = box.copy("go:/cut.txt", "thor:/Downloads")[0]["id"]
     want("it waits, and says for what", {k: box.copies()["copies"][-1][k] for k in ("state", "words")}, {"state": "waiting", "words": "Your Thor is off. It goes on when it's back."}); w.back("thor"); want("and goes on", w.job(i)["state"], "done")
@@ -442,7 +471,76 @@ def idle():
     """What it costs when nobody looks."""
     w = World("idle", "go", "thor"); put(w.home("go", "a"), "a"); w.look("box").list("go:/"); w.heads["go"].looker.LAST = 0; until(lambda: not w.heads["go"].looker.on or w.heads["go"].looker.cut())
     asked = []; signed_ = w.box.signed; w.box.signed = lambda m, p, l: asked.append(p) or signed_(m, p, l); time.sleep(3)
-    want("three seconds without a question", len(asked) <= 1); want("no threads are kept for looking", [t.name for t in threading.enumerate() if "one" in t.name], []); w.close()
+    want("three seconds without a question", len(asked) <= 1); want("no threads are kept for looking", [t.name for t in threading.enumerate() if "one" in t.name], [])
+    # A folder with very much in it, looked at once: the memory belongs to the game again, a minute later
+    w.heads["go"].looker.LAST = 90; eyes = w.heads["go"].eyes; [put(w.home("go", f"Much/{n:04}.jpg")) for n in range(1200)]; look = w.look("box"); look.list("go:/Much", most=100, sort="time"); [look.once("find", "go:/", words=f"nothing{n}") or None for n in range(3)]
+    want("what is kept of it is names", ([len(p[1]) for p in eyes.pages.values()], {type(t[2]) for p in eyes.pages.values() for t in p[1]}), ([1200], {type(None)})); want("the next page is of the same list", look.list("go:/Much", 1100, 100, sort="time")["items"][0]["size"], 1)
+    eyes.pages = {k: (p[0] - 61, *p[1:]) for k, p in eyes.pages.items()}; [x.update(last=x["last"] - 61) for x in eyes.walks.values()]; eyes.rest(); want("a minute later nothing", (eyes.pages, eyes.walks, eyes.resting), ({}, {}, False)); w.close()
 
 
-go((guard, lists, reading, lines, killed, copies, ledger, app, claude, idle), "every device looked into the others")
+def hard():
+    """What a real PC, Go and Thor have and pretend ones don't: OneDrive, full disks, cards that are pulled out, virus scanners."""
+    w = World("hard", "go", "thor"); eyes, pc, go = w.desk.eyes, w.look("box"), w.look("go"); real, open_, bring = eyes.read, eyes.open, w.desk.bring
+    data = os.urandom(3 << 20); put(w.home("box", "Pictures/film.mp4"), data); put(w.home("box", "Pictures/all/a.jpg"), "a"); put(w.home("box", "Pictures/all/b.jpg"), "b")
+    away, off = {"film.mp4"}, []                # what lies only in OneDrive, and whether OneDrive is off
+    def read(a):
+        if a["at"].rpartition("/")[2] in away: raise L.No(503, "cloud", "That file is still in OneDrive. The PC is fetching it now.")
+        return real(a)
+    def fetched(parts):
+        if parts[-1] in away and threading.current_thread() in w.desk.coming.values():
+            if off: raise OSError(362, "The cloud file provider is not running")
+            until(lambda: not hold, 20); away.discard(parts[-1])
+        return open_(parts)
+    eyes.read, eyes.open = read, fetched
+    try:
+        hold = [1]; j = go.copy("box:/Pictures/film.mp4", "go:/Downloads")[0]
+        want("OneDrive brings it first, and he sees why nothing moves", until(lambda: (v := w.desk.view(w.desk.jobs[j["id"]]))["words"] and (v["state"], v["words"])), ("waiting", "The PC gets it out of OneDrive first."))
+        hold.clear(); want("then it comes", (w.job(j["id"])["state"], get(w.home("go", "Downloads/film.mp4")) == data), ("done", True))
+        off.append(1); away.add("film.mp4"); t = time.monotonic(); r = w.copied(go, "box:/Pictures/film.mp4", "go:/Desktop" if os.path.isdir(w.home("go", "Desktop")) else "go:/Downloads")
+        want("OneDrive is off: said soon, not after ten minutes", (r["state"], r["words"], time.monotonic() - t < 10), ("failed", "That file lies only in OneDrive, and OneDrive doesn't bring it. Look at OneDrive on the PC.", True))
+        away.add("a.jpg"); r = w.copied(go, "box:/Pictures/all", "go:/Downloads"); want("the others of a folder come all the same", (r["state"], r["left"], tree(w.home("go", "Downloads/all"))), ("done", 1, ["b.jpg"]))
+        off.clear(); away.clear(); w.desk.kept.clear(); r = w.job(go.again(j["id"])["id"])
+        # it takes longer than anybody holds a line open
+        slow = L.Look.get; L.Look.get = lambda self, what, at, **q: self.once(what, at, **q); away.add("film.mp4"); hold.append(1)
+        j = go.copy("box:/Pictures/film.mp4", "go:/Downloads")[0]; until(lambda: w.heads["go"].porter.tries.get(j["id"])); want("more than ten minutes of it: it waits", w.desk.jobs[j["id"]]["state"], "waiting")
+        hold.clear(); want("and goes on by itself", w.job(j["id"], seconds=30)["state"], "done"); L.Look.get = slow
+    finally:
+        hold = []; eyes.read, eyes.open = real, open_
+    # The disk of the Go is full to the last byte
+    keep, me, full = L.keep, w.heads["go"], [1]
+    def no_room(path, *more, **how):
+        if full and path.startswith(f"{w.at}/go/"): raise OSError(errno.ENOSPC, "No space left on device")
+        return keep(path, *more, **how)
+    L.keep = no_room; before = len(cries)
+    try:
+        w.box.change({**w.box.ERRAND, "id": "ef" * 8, "from": "go", "to": ["go"], "state": "done", "words": "x", "answer": "y", "files": [], "got": 1, "made": time.time(), "ended": time.time()}); w.sleep("thor"); time.sleep(.5)
+        want("full: it's still there for the others", (w.desk.there("go"), "film.mp4" in [i["name"] for i in pc.all("go:/Downloads")]), (True, True))
+        r = w.copied(pc, "box:/Pictures/film.mp4", "go:/Downloads"); want("full: a copy to it says so", (r["state"], r["problem"], r["words"]), ("failed", "full", "There is no room for it on your Go."))
+        r = w.copied(pc, "go:/Downloads/film.mp4", "box:/Downloads"); want("full: a copy from it works", r["state"], "done"); want("full: nothing broke", (cries[before:], w.threads["go"].is_alive()), ([], True))
+        full.clear(); want("room again: a copy works", w.copied(pc, "box:/Pictures/film.mp4", "go:/Downloads")["state"], "done")
+    finally:
+        L.keep = keep; w.wake("thor")
+    # A card is pulled out in the middle: what was half there goes when the card is back
+    card, gone_ = f"{w.at}/go/card", f"{w.at}/go/pulled"; put(w.home("box", "Pictures/long.mp4"), os.urandom(12 << 20)); me.porter.brake = lambda: 4e6
+    j = pc.copy("box:/Pictures/long.mp4", "go:/+CARD")[0]; until(lambda: any(n.endswith(".part") for n in os.listdir(card)) and w.desk.jobs[j["id"]]["done"] > 1 << 20); os.rename(card, gone_); me.eyes.found = -1e9, {}
+    pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running); os.rename(gone_, card); want("its half is on the card", [n[-5:] for n in os.listdir(card)], [".part"])
+    w.sleep("go"); w.wake("go"); want("gone when the card is back", until(lambda: not os.listdir(card) and not os.listdir(f"{w.at}/go/state/copies")))
+    # The PC was off for long: whoever switches it on doesn't wait for minutes
+    w.off(); me, naps = w.head("go"), []; me.nap = lambda s: naps.append(s) or (len(naps) > 12 and me.bye.set()); w.sleep("go"); me.run(); want("it looks for the PC twice a minute, at least", (max(naps), naps[:3]), (30, [2, 4, 8])); w.on(); w.close()
+    # A virus scanner holds a file for a moment. That isn't an empty file
+    at = put(f"{top}/scan/keys.json", json.dumps({"box": {"key": "k"}, "go": {"key": "g"}})); import builtins; opened, tries = builtins.open, [3]
+    def held(path, *more, **how):
+        if path == at and tries[0]: tries[0] -= 1; raise PermissionError(13, "in use")
+        return opened(path, *more, **how)
+    builtins.open, L.WINDOWS = held, True
+    try: want("held for a moment: read all the same", (L.read(at, {}).get("go"), tries), ({"key": "g"}, [0])); tries[0] = 999; want("held for good: nothing, or a cry", (L.read(at, {}), no_file(L.read, at, {}, must=True)), ({}, "PermissionError"))
+    finally: builtins.open, L.WINDOWS = opened, False
+    os.chmod(at, 0); box = no_file(L.Box, f"{top}/scan", port=0, folder=f"{top}/scan/Legion", alone=True); os.chmod(at, 0o600); want("links that can't be read are never made anew", (box, sorted(L.read(at))), ("PermissionError", ["box", "go"]))
+
+
+def no_file(what, *args, **more):
+    try: return what(*args, **more)
+    except OSError as n: return type(n).__name__
+
+
+go((guard, lists, reading, lines, killed, copies, ledger, app, claude, idle, hard), "every device looked into the others")

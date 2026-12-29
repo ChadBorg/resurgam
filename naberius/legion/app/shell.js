@@ -8,7 +8,7 @@
     const mark = Math.random().toString(36).slice(2, 10);
     let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false},
-        set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true}, app: "", webview: "", android: 0, fake: false};
+        set: {swapab: false, second: "auto", feel: true, sound: true, volume: 0.5, drives: true}, version: {number: 0, date: "", there: 0, may: false, step: "", words: "", new: []}, app: "", webview: "", android: 0, fake: false};
     let screens = {role: "only", place: "top", both: false, me: {w: 0, h: 0, density: 1, hz: 60}, other: null, hinge: null, swapped: false};
     const jobs = new Map(), waiting = new Map(), early = [], hears = {}, kept = {};
     let begun;
@@ -158,6 +158,7 @@
             return r;
         },
         swap: () => tell("swap"),
+        update: what => ask("update", {what: String(what)}),
         tilt: on => tell("tilt", {on: !!on}),
         sense: on => tell("sense", {on: !!on}),
         set: more => ask("set", more),

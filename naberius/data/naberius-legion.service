@@ -2,13 +2,15 @@
 [Unit]
 Description=Naberius's line to the mother box
 ConditionPathExists=%S/naberius/legion/settings.json
-StartLimitIntervalSec=600
-StartLimitBurst=10
+# However often it's started or breaks off, it's never given up: it only waits longer, up to a quarter of an hour
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/bin/python3 -I @TOOLS@/legion.py run
 Restart=on-failure
 RestartSec=30
+RestartSteps=5
+RestartMaxDelaySec=900
 # Games come first, for the processor, the disk and the memory.
 Nice=15
 CPUWeight=10

@@ -3,7 +3,8 @@ import contextlib, hashlib, importlib.util, json, http.client, os, random, re, s
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../tools/legion.py")
 top = os.path.realpath(tempfile.mkdtemp(prefix="legion-look-"))
 run = tempfile.mkdtemp(prefix="legion-", dir="/tmp")            # for sockets, whose path has to be short
-os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", XDG_RUNTIME_DIR=run, NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips")
+os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", XDG_RUNTIME_DIR=run, NABERIUS_TAILSCALE="/nowhere", NABERIUS_CLIPS=f"{top}/clips",
+                  PATH=f"{here}/apart:{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
 for n in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NABERIUS_ERRAND", "NABERIUS_LEGION"):
     os.environ.pop(n, None)
 sys.dont_write_bytecode = True
@@ -167,6 +168,7 @@ def go(tests, what):
                 print(f"---- {test.__name__}: {time.monotonic() - t:.1f} s")
     logs = "".join((get(os.path.join(r, n)) or b"").decode() for r, _, names in os.walk(top) for n in names if n == "log.txt")
     want("nothing broke that wasn't meant to", cries + [t for t in re.split(r"(?m)^(?=\d{4}-)", logs) if "Traceback" in t or "looking: " in t], [])
+    want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
     subprocess.run(["chmod", "-R", "u+rwX", top], stderr=subprocess.DEVNULL); shutil.rmtree(top, ignore_errors=True); shutil.rmtree(run, ignore_errors=True)
     if not bad:
         print(f"Legion: {what}, {time.monotonic() - begun:.0f} seconds.")

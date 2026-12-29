@@ -66,6 +66,8 @@ Go, PC and Thor can see each other's files once they are linked. You can look, o
 
 Everything that was copied stands in "Passed through Legion", on all of them, for up to a year. Clearing that list never touches a file.
 
+The PC and the app on the Thor fetch new versions by themselves and put them in when nothing is under way. `legion update` on the PC looks at once, `legion update off` keeps the PC as it is. The Go gets its part with the system.
+
 ## Working on him
 
 `./build.sh` builds him in a container (once: `podman build -t naberius-build .`), `tests/run.sh` checks him, and `./install.sh` puts him into the home folder to try. There he takes the place of the one in the system until `./install.sh remove`.
@@ -76,5 +78,6 @@ Everything that was copied stands in "Passed through Legion", on all of them, fo
 - `tools/sayings.json` is the one list of what you can say. The sheet on the screen and the table above come from it: `tests/sayings.py build/naberius --write`.
 - `src/legion.cpp` is the Go's side of Legion, `tools/legion.py` the line between the devices, `tools/legion_brain.py` and `legion/` are for the PC.
 - `tools/legion_door.py` and `legion/door/` are the way in for the Go's file manager, `legion/look.py` is the window on the PC, `legion/app/` the app for the Thor (`legion/app/SHELL.md`, `tests/legion-app.sh`).
+- `legion/app/publish.sh "What is new."` gives out a new version of the PC's half and the app, signed, on the branch `updates`. `legion/renew.py` fetches it, `legion/keep.py` checks the signature and puts it in.
 - `tests/possess*.py` let him play pretend games. They need a container with `vizdoom`, `numpy` and `pillow`. `possess-walks.py` is the quick one: a stroll through a level, repeated from other starting points, with its own clock.
 - `image.sh` builds him for Resurgam, called from the `Containerfile`.

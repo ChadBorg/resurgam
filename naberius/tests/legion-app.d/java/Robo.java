@@ -777,6 +777,272 @@ public class Robo {
         want("closed to others", !i.exported && i.grantUriPermissions);
     }
 
+    // ---------------------------------------------------------------- a true update from number 1 to number 2
+
+    /** Reads files as Android 13 does it (PackageManager.getPackageArchiveInfo of android13-release, word for word): its signer it tells only to who asks in the old way, too. */
+    @org.robolectric.annotation.Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+    public static class Reads extends org.robolectric.shadows.ShadowApplicationPackageManager {
+        @org.robolectric.annotation.Implementation @Override protected android.content.pm.PackageInfo getPackageArchiveInfo(String path, int flags) {
+            return read(path, flags);
+        }
+
+        @SuppressWarnings("deprecation")
+        static android.content.pm.PackageInfo read(String path, int flags) {
+            try {
+                android.content.pm.PackageParser.Package p = new android.content.pm.PackageParser().parsePackage(new File(path), 0, false);
+                if ((flags & android.content.pm.PackageManager.GET_SIGNATURES) != 0) android.content.pm.PackageParser.collectCertificates(p, false);
+                android.content.pm.PackageInfo i = android.content.pm.PackageParser.generatePackageInfo(p, null, flags, 0, 0, null, android.content.pm.pkg.FrameworkPackageUserState.DEFAULT);
+                if (i.signingInfo != null) shadowOf(i.signingInfo).setSignatures(p.mSigningDetails.signatures);          // Robolectric's own stand-in for it is empty
+                return i;
+            } catch (android.content.pm.PackageParser.PackageParserException e) {
+                System.out.println("      Android: " + e.getMessage());
+                return null;
+            }
+        }
+    }
+
+    /** Android maps the file into memory to look at every byte of it. Here it is simply read. */
+    @org.robolectric.annotation.Implements(className = "android.util.apk.MemoryMappedFileDataSource", isInAndroidSdk = false)
+    public static class Mapped {
+        private java.io.FileDescriptor file;
+        private long from, size;
+
+        @org.robolectric.annotation.Implementation protected void __constructor__(java.io.FileDescriptor file, long from, long size) {
+            this.file = file;
+            this.from = from;
+            this.size = size;
+        }
+
+        @org.robolectric.annotation.Implementation protected long size() {
+            return size;
+        }
+
+        @org.robolectric.annotation.Implementation protected void feedIntoDataDigester(@org.robolectric.annotation.ClassName("android.util.apk.DataDigester") Object to, long offset, int n) throws java.io.IOException {
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(n);
+            java.nio.channels.FileChannel c = new java.io.FileInputStream(file).getChannel();
+            while (b.hasRemaining() && c.read(b, from + offset + b.position()) > 0);
+            b.flip();
+            try {
+                java.lang.reflect.Method m = Class.forName("android.util.apk.DataDigester", false, Robo.class.getClassLoader()).getMethod("consume", java.nio.ByteBuffer.class);
+                m.setAccessible(true);
+                m.invoke(to, b);
+            } catch (ReflectiveOperationException e) {
+                throw new java.io.IOException(e);
+            }
+        }
+    }
+
+    /** Android's installer, with the rules of android13-release (PackageInstallerSession.computeUserActionRequirement, SilentUpdatePolicy): who may renew what without a question. */
+    @org.robolectric.annotation.Implements(android.content.pm.PackageInstaller.Session.class)
+    public static class Session extends org.robolectric.shadows.ShadowPackageInstaller.ShadowSession {
+        static final List<String> said = new ArrayList<>();
+        static boolean full;
+        static android.content.pm.PackageInstaller.SessionParams params;
+        private final java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+        private long size;
+
+        @org.robolectric.annotation.Implementation protected java.io.OutputStream openWrite(String name, long at, long size) throws java.io.IOException {
+            if (full) throw new java.io.IOException("ENOSPC");
+            this.size = size;
+            return got;
+        }
+
+        @org.robolectric.annotation.Implementation protected void fsync(java.io.OutputStream out) { }
+
+        @org.robolectric.annotation.Implementation @Override protected void commit(android.content.IntentSender to) {
+            Context c = RuntimeEnvironment.getApplication();
+            Intent in = new Intent().putExtra(android.content.pm.PackageInstaller.EXTRA_SESSION_ID, 1);
+            int status = android.content.pm.PackageInstaller.STATUS_SUCCESS;
+            String why = "";
+            try {
+                File f = File.createTempFile("session", ".apk");
+                java.nio.file.Files.write(f.toPath(), got.toByteArray());
+                int flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES;
+                android.content.pm.PackageInfo its = Reads.read(f.getPath(), flags | android.content.pm.PackageManager.GET_SIGNATURES), own = c.getPackageManager().getPackageInfo(c.getPackageName(), flags);
+                boolean itself = its != null && its.packageName.equals(own.packageName), asks = params.requireUserAction != android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                        || c.checkSelfPermission("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION") != android.content.pm.PackageManager.PERMISSION_GRANTED || !itself || !c.getPackageManager().canRequestPackageInstalls() || its.applicationInfo.targetSdkVersion < 30;
+                if (its == null || got.size() != size) {
+                    status = android.content.pm.PackageInstaller.STATUS_FAILURE_INVALID;
+                    why = "INSTALL_PARSE_FAILED_NO_CERTIFICATES";
+                } else if (asks) status = android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION;
+                else if (!java.util.Arrays.equals(its.signingInfo.getApkContentsSigners(), own.signingInfo.getApkContentsSigners())) {
+                    status = android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT;
+                    why = "INSTALL_FAILED_UPDATE_INCOMPATIBLE";
+                } else if (its.getLongVersionCode() < own.getLongVersionCode()) {
+                    status = android.content.pm.PackageInstaller.STATUS_FAILURE;
+                    why = "INSTALL_FAILED_VERSION_DOWNGRADE";
+                }
+                if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) installed(c, its);
+                if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) in.putExtra(Intent.EXTRA_INTENT, new Intent("android.content.pm.action.CONFIRM_INSTALL"));
+                said.add(status + " " + why);
+                to.sendIntent(c, 0, in.putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, status).putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE, why), null, null);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    @org.robolectric.annotation.Implements(android.content.pm.PackageInstaller.class)
+    public static class Installs extends org.robolectric.shadows.ShadowPackageInstaller {
+        @org.robolectric.annotation.Implementation @Override protected int createSession(android.content.pm.PackageInstaller.SessionParams params) throws java.io.IOException {
+            Session.params = params;
+            return super.createSession(params);
+        }
+    }
+
+    /** What Android knows about the version that is there. */
+    private static void installed(Context c, android.content.pm.PackageInfo its) {
+        android.content.pm.PackageInfo own = shadowOf(c.getPackageManager()).getInternalMutablePackageInfo(c.getPackageName());
+        own.setLongVersionCode(its.getLongVersionCode());
+        own.versionName = its.versionName;
+        own.signingInfo = its.signingInfo;
+    }
+
+    /** The PC has this file as that number. */
+    private void offers(Check.World w, int number, String file) throws Exception {
+        w.ask("fresh", "number", number, "file", file);
+        want("the PC is back", until(() -> droid.shell.state().optBoolean("online"), 20));
+    }
+
+    private JSONObject version() {
+        return droid.shell.state().optJSONObject("version");
+    }
+
+    /** The app's process is over, and Android starts a new one. */
+    private void anew() throws Exception {
+        java.lang.reflect.Field f = App.class.getDeclaredField("droid");
+        f.setAccessible(true);
+        f.set(app, null);
+        droid = app.droid();
+        idle(0);
+    }
+
+    @Test @Config(shadows = {Reads.class, Mapped.class, Installs.class, Session.class}) public void renews() throws Exception {
+        Line.alone = true;
+        Session.said.clear();
+        Session.full = false;
+        android.content.pm.PackageManager m = app.getPackageManager();
+        installed(app, Reads.read("/work/one.apk", android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES | android.content.pm.PackageManager.GET_SIGNATURES));
+        anew();
+        // a "normal" right: Android gives it to whoever has it in the manifest, when it is put on (core/res/AndroidManifest.xml)
+        String silent = "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION";
+        want("the right to be renewed without a question is asked for", java.util.Arrays.asList(m.getPackageInfo(app.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions).contains(silent));
+        shadowOf(app).grantPermissions(silent);
+        want("number 1 is there", version().optInt("number") + " " + version().optString("date") + version().optString("new"), "1 2026-12-29[]");
+        want("its signer is told only in the old way", Reads.read("/work/two.apk", android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo == null);
+        want("Android's own eyes on the file: ours and newer", Put.fits(app, new File("/work/two.apk"), 2), "");
+        want("not the number that was said", !Put.fits(app, new File("/work/two.apk"), 3).isEmpty());
+        for (String f : new String[] {"one", "two-theirs", "two-changed", "two-other", "nothing"}) want("not this one: " + f, !Put.fits(app, new File("/work/" + f + ".apk"), f.equals("one") ? 1 : 2).isEmpty());
+
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        RoboWebMessagePort up = page(main.get().sheet);
+        try (Check.World w = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", ask(up, "link", "code", (String) w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok") && until(() -> droid.shell.state().optBoolean("online"), 10));
+            org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 1 << 19, 1 << 19);
+            for (String f : new String[] {"two-theirs", "two-changed", "two-other"}) {
+                offers(w, 2, "/work/" + f + ".apk");
+                JSONObject r = ask(up, "update", "what", "look");
+                want("the PC hands out something else: " + f + ", " + r.optString("words"), !r.optBoolean("ok") && r.optString("words").contains("thrown away") && until(() -> droid.fresh().list().length == 0, 10));       // the app may just be fetching it by itself, too
+            }
+            offers(w, 2, "/work/two.apk");
+            org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 5000, 5000);
+            want("20 MB are left on the Thor", ask(up, "update", "what", "look").optString("words"), "There isn't enough room here for the new version.");
+            org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 1 << 19, 1 << 19);
+            JSONObject r = ask(up, "update", "what", "look");
+            want("the right one: " + r.optString("words"), r.optBoolean("ok") && version().optString("step").equals("ready"));
+
+            // Android wants to hear it from the owner once
+            shadowOf(m).setCanRequestPackageInstalls(false);
+            while (shadowOf(main.get()).getNextStartedActivity() != null);
+            ask(up, "update", "what", "now");
+            idle(0);
+            ShadowActivity.IntentForResult page = shadowOf(main.get()).getNextStartedActivityForResult();
+            want("Android's page for that", page.intent.getAction() + " " + page.intent.getData(), "android.settings.MANAGE_UNKNOWN_APP_SOURCES package:org.resurgam.legion");
+            want("nothing went in", Session.said.isEmpty());
+            shadowOf(main.get()).receiveResult(page.intent, android.app.Activity.RESULT_CANCELED, null);
+            idle(0);
+            want("not allowed there: it waits", version().optString("step").equals("ready") && Session.said.isEmpty());
+
+            // they leave. In a few minutes Android asks
+            JSONObject[] none = new JSONObject[1];
+            main.pause().stop();
+            idle(0);
+            android.app.job.JobInfo job = app.getSystemService(android.app.job.JobScheduler.class).getAllPendingJobs().get(0);
+            want("Android is to ask in five minutes", job.getService().getShortClassName() + " " + job.getMinLatencyMillis(), ".Quiet 300000");
+            quiet();
+            want("not allowed, nobody there to ask: nothing", Session.said.isEmpty());
+            shadowOf(m).setCanRequestPackageInstalls(true);
+            main.start().resume();
+            idle(0);
+            quiet();
+            want("somebody is there again: nothing", Session.said.isEmpty());
+            main.pause().stop();
+            idle(0);
+            Session.full = true;
+            quiet();
+            want("no room for it in Android: it waits, and says so", version().optString("step") + version().optString("words"), "readyAndroid didn't take the new version. It's tried again later.");
+            Session.full = false;
+            quiet();
+            want("it's quiet: it goes in without a question", String.valueOf(Session.said), "[0 ]");
+            want("asked for without one", Session.params.requireUserAction, android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+        // Android has ended the app and tells the new one
+        main.destroy();
+        shadowOf(app).clearNextStartedActivities();
+        android.app.NotificationManager n = app.getSystemService(android.app.NotificationManager.class);
+        n.cancelAll();
+        new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        want("nobody was looking: not a word", n.getActiveNotifications().length + " " + shadowOf(app).getNextStartedActivity(), "0 null");
+        anew();
+        want("number 2, still linked", version().optInt("number") + " " + droid.shell.state().optBoolean("linked"), "2 true");
+        want("says once what's new", version().optJSONArray("new").length(), 1);
+        want("and the file is gone", until(() -> droid.fresh().list().length == 0, 3));
+        droid.shell.fresh.read();
+        anew();
+        want("once", version().optJSONArray("new").length(), 0);
+
+        // while somebody looks: it comes back, or says that it's new
+        droid.put(new File("/work/two.apk"), true);
+        new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        Notification said = n.getActiveNotifications()[0].getNotification();
+        want("somebody was looking: said", said.extras.getCharSequence(Notification.EXTRA_TITLE) + ". " + said.extras.getCharSequence(Notification.EXTRA_TEXT), "Legion is new. Open it.");
+        want("and it tries to come back by itself", shadowOf(app).getNextStartedActivity().getComponent().getShortClassName(), ".Main");
+        new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        want("only once", shadowOf(app).getNextStartedActivity() == null);
+
+        // Android asks after all, or doesn't take it
+        ActivityController<Main> again = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        want("they look: what was said goes", n.getActiveNotifications().length, 0);
+        Intent ask = new Intent("android.content.pm.action.CONFIRM_INSTALL");
+        while (shadowOf(again.get()).getNextStartedActivity() != null);
+        new Put().onReceive(app, new Intent(Put.SAID).putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION).putExtra(Intent.EXTRA_INTENT, ask));
+        idle(0);
+        Intent shown = shadowOf(again.get()).getNextStartedActivity();
+        want("Android's own question is shown", shown == null ? "" : shown.getAction(), ask.getAction());
+        want("and it's known what is waited for", version().optString("step"), "asks");
+        new Put().onReceive(app, new Intent(Put.SAID).putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED));
+        want("no: it waits", version().optString("step"), "ready");
+        new Put().onReceive(app, new Intent("something.else"));
+        want("other words mean nothing", version().optString("step"), "ready");
+        again.pause().stop().destroy();
+        idle(0);
+        new Put().onReceive(app, new Intent(Put.SAID).putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION).putExtra(Intent.EXTRA_INTENT, ask));
+        idle(0);
+        want("nobody there to ask: said, not thrown at them", n.getActiveNotifications().length == 1 && shadowOf(app).getNextStartedActivity() == null);
+        n.cancelAll();
+    }
+
+    /** What Android does when the few minutes are over. */
+    private void quiet() throws Exception {
+        org.robolectric.android.controller.ServiceController<Quiet> c = Robolectric.buildService(Quiet.class).create();
+        want("Android asks", c.get().onStartJob(org.robolectric.util.ReflectionHelpers.newInstance(android.app.job.JobParameters.class)));
+        want("and gets its answer", Check.until(() -> shadowOf(c.get()).getIsJobFinished(), 10));
+        idle(0);
+        c.destroy();
+    }
+
     @Test public void service() {
         org.robolectric.android.controller.ServiceController<Carry> c = Robolectric.buildService(Carry.class);
         Carry.show(app, 1, "secret plans.pdf", 40);

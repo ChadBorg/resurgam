@@ -24,7 +24,7 @@ export const SIGN = {
   gear: ["....###....", ".##.#.#.##.", ".#.......#.", "...#####...", "##.#...#.##", "#..#.+.#..#", "##.#...#.##", "...#####...", ".#.......#.", ".##.#.#.##.", "....###...."],
   tick: ["...........", ".........##", "........##.", ".......##..", "......##...", "##...##....", ".##.##.....", "..###......", "...#.......", "...........", "..........."]}
 const DAY = 86400, MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-export const size = n => n == null ? "" : n < 1000 ? n + " B" : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : n < 1e12 ? (n / 1e9).toFixed(n < 1e11 ? 1 : 0) + " GB" : (n / 1e12).toFixed(1) + " TB"
+export const size = n => n == null || n < 0 ? "" : n < 1000 ? n + " B" : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : n < 1e12 ? (n / 1e9).toFixed(n < 1e11 ? 1 : 0) + " GB" : (n / 1e12).toFixed(1) + " TB"
 const two = n => String(n).padStart(2, "0")
 export const clock = t => { const d = new Date(t * 1000); return two(d.getHours()) + ":" + two(d.getMinutes()) }
 export const day = (t, now = Date.now() / 1000) => { const d = new Date(t * 1000), n = new Date(now * 1000), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()) / 1000; if (t >= a && t < a + DAY) return "today"; if (t >= a - DAY && t < a) return "yesterday"; return MONTH[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() === n.getFullYear() ? "" : ", " + d.getFullYear()) }

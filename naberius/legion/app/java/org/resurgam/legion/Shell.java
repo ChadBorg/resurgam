@@ -48,6 +48,7 @@ final class Shell implements Carrier.Home {
     final Carrier carrier;
     final Buttons buttons;
     final Sounds sounds;
+    final Fresh fresh;
     private final AtomicBoolean beating = new AtomicBoolean();
     volatile boolean covered;                           // the last touch went through another app's window
     private JSONObject facts;
@@ -81,6 +82,20 @@ final class Shell implements Carrier.Home {
         Key key = phone.key();
         String[] at = phone.kept("box").split(":");
         if (key != null && at.length == 2) line.link(at[0], Integer.parseInt(at[1]), key);
+        fresh = new Fresh(line, phone, hands, new Fresh.Home() {
+            @Override public boolean seen() {
+                return stage.seen();
+            }
+
+            @Override public boolean busy() {
+                return Shell.this.busy() || phone.lent();
+            }
+
+            @Override public void changed() {
+                tellState();
+            }
+        }, facts);
+        hands.execute(fresh::begin);
     }
 
     /** Runs evenly, whatever is done to the clock of the device. */
@@ -108,7 +123,7 @@ final class Shell implements Carrier.Home {
                 "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt")),
                 "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"),
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
-                "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
+                "version", fresh.state(), "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
 
     private double volume() {
@@ -149,8 +164,10 @@ final class Shell implements Carrier.Home {
         if (before == stage.seen()) return;
         sounds.seen(!before);
         phone.hear(sounds);
-        if (before) left = ms();
-        else phone.untell();
+        if (before) {
+            left = ms();
+            fresh.left();
+        } else phone.untell();
         again();
     }
 
@@ -182,6 +199,7 @@ final class Shell implements Carrier.Home {
     /** Nothing is carried here (any more). */
     @Override public void idle() {
         phone.carry(quiet ? 1 : 0, quiet ? "Looking after what you began" : "", -1);
+        fresh.idle();
     }
 
     /** From now on these are the PC's. */
@@ -261,6 +279,7 @@ final class Shell implements Carrier.Home {
             return;
         }
         final Halt halt = listening = new Halt();
+        line.wake();
         whole = true;
         hands.execute(() -> hear(halt));
     }
@@ -344,7 +363,8 @@ final class Shell implements Carrier.Home {
         changed();
         carrier.look(jobs);
         carrier.files(waiting);
-        if (back) carrier.go();
+        if (back || all) carrier.go();                          // all: somebody looks again
+        fresh.heard(n.optInt("fresh"));
     }
 
     /** Keeps in mind what is under way, and says what the owner should know when they aren't looking. */
@@ -433,7 +453,7 @@ final class Shell implements Carrier.Home {
             if (from.page != null && n > 0) from.page.send(Text.object("n", n, "got", what).toString());
         };
         String what = m.optString("do");
-        if (covered && (what.matches("copy|again|give|link|unlink|forget") || what.equals("call") && !w.optString("method").equals("GET"))) {
+        if (covered && (what.matches("copy|again|give|link|unlink|forget|update") || what.equals("call") && !w.optString("method").equals("GET"))) {
             then.got(Text.object("ok", false, "status", 403, "problem", "covered", "copies", new JSONArray(), "words", "Another app lies over Legion there, so that touch didn't count. Press the button A instead."));
             return;
         }
@@ -504,6 +524,12 @@ final class Shell implements Carrier.Home {
             case "unlink": hands.execute(() -> then.got(unlink())); break;
             case "wake": hands.execute(() -> then.got(wake())); break;
             case "echo": hands.execute(() -> then.got(echo(w.optString("head")))); break;
+            case "update":
+                String how = w.optString("what");
+                if (how.equals("seen")) fresh.read();
+                if (how.matches("look|now")) hands.execute(() -> then.got(how.equals("now") ? fresh.now() : fresh.look()));
+                else then.got(Text.object("ok", how.equals("seen"), "words", ""));
+                break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
             case "sense": phone.sense(w.optBoolean("on")); break;
             case "swap":
@@ -566,7 +592,7 @@ final class Shell implements Carrier.Home {
             return r;
         } catch (No n) {
             JSONObject r = Text.copy(n.all);
-            Text.put(r, "status", n.status, "words", n.words.isEmpty() && !look && n.status == 404 ? OLD : n.words);
+            Text.put(r, "status", n.status, "words", n.words.isEmpty() && n.status == 404 && (!look || n.what.equals("nothing")) ? OLD : n.words);
             return r;
         } catch (Away a) {
             if (a.why.equals("silent") || a.why.equals("slow") || a.why.equals("tailscale")) lost();

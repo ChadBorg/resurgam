@@ -1,0 +1,306 @@
+package org.resurgam.legion;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * New versions of this app. They come from the PC over the signed line, nobody else is ever asked. One is fetched while the app is open, looked at here (whole, ours, newer), and put in when
+ * nothing is under way and nobody looks, or at once when the owner says so. Whether it is really ours, Android checks once more: it takes only what the same key has signed.
+ */
+final class Fresh {
+    static final long AGAIN = 10 * 60 * 1000;            // so long after something that didn't work
+    private static final long SOON = 10 * 60 * 1000;     // so long "now" counts: Android ends the app when the owner has allowed it
+    private static final int PIECE = 1 << 20;
+
+    interface Home {
+        boolean seen();
+
+        /** Something is being copied, was begun here and isn't over, or another app is just reading a file through this one: a game, say, whose file would be gone. */
+        boolean busy();
+
+        void changed();
+    }
+
+    private final Line line;
+    private final Phone phone;
+    private final ExecutorService hands;
+    private final Home home;
+    final int number;
+    private final String date;
+    private JSONArray news = new JSONArray();
+    private int there, have, bad;                       // what the PC has, what lies here, what Android didn't take
+    private String step = "", words = "";               // "", fetching, ready, asks, putting
+    private boolean wanted;                             // the owner said now, and something was still under way
+    private long later;
+    private boolean begun;
+    private final Object one = new Object();
+
+    Fresh(Line line, Phone phone, ExecutorService hands, Home home, JSONObject facts) {
+        this.line = line;
+        this.phone = phone;
+        this.hands = hands;
+        this.home = home;
+        number = facts.optInt("number", 1);
+        date = facts.optString("date");
+        String was = phone.kept("version");
+        if (was.isEmpty()) phone.keep("version", String.valueOf(number));       // put on by hand: nothing to tell
+        else if (!was.equals(String.valueOf(number)) && facts.optJSONArray("new") != null) news = facts.optJSONArray("new");
+    }
+
+    synchronized JSONObject state() {
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "new", news);
+    }
+
+    private void step(String step, String words) {
+        synchronized (this) {
+            this.step = step;
+            this.words = words;
+        }
+        home.changed();
+    }
+
+    private synchronized String step() {
+        return step;
+    }
+
+    private static long ms() {
+        return System.nanoTime() / 1000000;
+    }
+
+    private File file(int n) {
+        return new File(phone.fresh(), "Legion-" + n + ".apk");
+    }
+
+    /** At the start: what lies here from the last time. */
+    void begin() {
+        synchronized (one) {
+            if (begun) return;
+            begun = true;
+            File[] all = phone.fresh().listFiles();
+            int best = 0;
+            if (all != null) for (File f : all) {
+                int n = f.getName().matches("Legion-\\d{1,9}\\.apk") ? Integer.parseInt(f.getName().replaceAll("\\D", "")) : 0;
+                if (n > Math.max(number, best) && phone.fits(f, n).isEmpty()) best = n;
+            }
+            if (all != null) for (File f : all) if (best == 0 || !f.equals(file(best))) f.delete();
+            if (best == 0) return;
+            synchronized (this) {
+                have = best;
+            }
+            step("ready", "");
+        }
+        String now = phone.kept("now");
+        if (now.matches("\\d{1,18}") && Math.abs(System.currentTimeMillis() - Long.parseLong(now)) < SOON && phone.may()) now();
+    }
+
+    // ---------------------------------------------------------------- fetching
+
+    /** The PC says in its news which one it has. */
+    void heard(int n) {
+        synchronized (this) {
+            if (n > there) there = n;
+            if (n <= Math.max(number, have) || n == bad || step.equals("fetching") || step.equals("putting") || ms() < later) return;
+            step = "fetching";
+        }
+        hands.execute(this::fetch);
+    }
+
+    /** The owner asks. Gives a sentence. */
+    JSONObject look() {
+        String own = "This is version " + number + (day(date).isEmpty() ? "" : ", from " + day(date)) + ".";
+        try {
+            int n = line.ask("POST", "/renew", new JSONObject(), 120, new Halt()).optInt("number");
+            synchronized (this) {
+                if (n > there) there = n;
+                bad = 0;
+            }
+            if (n <= number) return Text.object("ok", true, "words", "Nothing newer. " + own);
+            if (n > have && !fetch()) return Text.object("ok", false, "words", state().optString("words"));
+            return Text.object("ok", true, "words", "Version " + have + " is here. It goes in when you're done here, or now if you like.");
+        } catch (Away a) {
+            return Text.object("ok", false, "words", Away.words(a.why));
+        } catch (No n) {
+            return Text.object("ok", false, "words", n.status == 404 ? Shell.OLD : n.words);
+        }
+    }
+
+    static String day(String date) {
+        String[] p = date.split("-");
+        String[] months = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+        return date.matches("\\d{4}-(0[1-9]|1[0-2])-\\d{2}") ? Integer.parseInt(p[2]) + " " + months[Integer.parseInt(p[1]) - 1] : "";
+    }
+
+    /** All of it, or nothing. */
+    private boolean fetch() {
+        synchronized (one) {
+            File part = new File(phone.fresh(), "part-" + Text.number(8));       // a name of its own each time, so nobody can remember what an earlier one was
+            String why;
+            int n = 0;
+            try {
+                JSONObject a = line.ask("GET", "/app", (JSONObject) null, 15, new Halt());
+                n = a.optInt("number");
+                long size = a.optLong("size");
+                if (n <= number) {
+                    step(have > number ? "ready" : "", "");
+                    return false;
+                }
+                if (n <= have) {
+                    step("ready", "");
+                    return true;
+                }
+                step("fetching", "");
+                if (size < 1 || phone.free(true) < 3 * size + (50 << 20)) why = "There isn't enough room here for the new version.";
+                else {
+                    java.security.MessageDigest sum = Text.sha();
+                    try (OutputStream out = new FileOutputStream(part)) {
+                        for (long at = 0; at < size; ) {
+                            Line.Piece p = line.app(at, (int) Math.min(PIECE, size - at), n, 30, new Halt());
+                            if (p.size != size || p.length == 0) throw new Away("stranger");
+                            sum.update(p.bytes, 0, p.length);
+                            out.write(p.bytes, 0, p.length);
+                            at += p.length;
+                        }
+                    }
+                    if (!Text.same(Text.hex(sum.digest()), a.optString("sha256"))) why = "The new version didn't arrive in one piece. It's fetched again later.";
+                    else {
+                        why = phone.fits(part, n);
+                        if (!why.isEmpty()) synchronized (this) {
+                            bad = n;
+                        }
+                    }
+                }
+                if (why.isEmpty() && !part.renameTo(file(n))) why = "The new version couldn't be kept here.";
+            } catch (Away a) {
+                why = "The new version didn't come: " + Away.words(a.why);
+            } catch (No no) {
+                why = no.status == 404 ? Shell.OLD : "The new version didn't come. " + no.words;
+            } catch (IOException e) {
+                why = phone.free(true) < 50 << 20 ? "There isn't enough room here for the new version." : "The new version couldn't be kept here.";
+            }
+            part.delete();
+            if (!why.isEmpty()) {
+                synchronized (this) {
+                    later = ms() + AGAIN;
+                }
+                step(have > number ? "ready" : "", why);
+                return false;
+            }
+            int old;
+            synchronized (this) {
+                old = have;
+                have = n;
+                later = 0;
+            }
+            if (old > 0) file(old).delete();
+            step("ready", "");
+        }
+        if (!home.seen()) phone.quiet();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- putting it in
+
+    /** Nobody looks any more: then in a few minutes, if it stays like that. */
+    void left() {
+        if (step().equals("ready")) phone.quiet();
+    }
+
+    /** These few minutes are over. Gives whether to ask again in a few minutes, because something was under way. */
+    boolean quiet() {
+        begin();                                        // Android may have started the app only for this
+        if (home.seen() || !step().equals("ready") || !phone.may()) return false;
+        if (home.busy()) return true;
+        put(false);
+        return false;
+    }
+
+    /** Whatever ran is done. If the owner has said "now" meanwhile, it's now. */
+    void idle() {
+        synchronized (this) {
+            if (!wanted) return;
+        }
+        if (!home.busy()) hands.execute(this::now);
+    }
+
+    /** The owner says now. */
+    JSONObject now() {
+        synchronized (this) {
+            wanted = false;
+        }
+        if (step().equals("putting") || step().equals("fetching")) return Text.object("ok", true, "words", "It's just coming.");
+        if (have <= number) {
+            JSONObject r = look();
+            if (have <= number) return r;
+        }
+        if (home.busy()) {
+            synchronized (this) {
+                wanted = true;
+            }
+            return Text.object("ok", true, "words", "Something is still under way. The new version goes in as soon as that is done.");
+        }
+        if (!phone.may()) {
+            phone.keep("now", String.valueOf(System.currentTimeMillis()));      // Android may end the app over this
+            phone.permit(got -> {
+                if (phone.may()) hands.execute(this::now);
+                else phone.keep("now", "");
+            });
+            return Text.object("ok", true, "words", "");
+        }
+        put(true);
+        return Text.object("ok", !step().equals("ready"), "words", state().optString("words"));
+    }
+
+    private void put(boolean seen) {
+        synchronized (one) {
+            File f = file(have);
+            phone.keep("now", "");
+            String why = f.isFile() ? phone.fits(f, have) : "The new version isn't there any more.";
+            if (!why.isEmpty()) {
+                f.delete();
+                synchronized (this) {
+                    have = 0;
+                }
+                step("", why);
+                return;
+            }
+            step("putting", "");
+            try {
+                phone.put(f, seen);
+            } catch (IOException | RuntimeException e) {
+                phone.log("fresh: " + e.getClass().getSimpleName());
+                step("ready", "Android didn't take the new version. It's tried again later.");
+            }
+        }
+    }
+
+    /** What Android says to it. If all is well, this app isn't there any more to hear it. */
+    void said(String what) {
+        switch (what) {
+            case "asks": step("asks", "Android asks whether the new version may go in."); break;
+            case "no": step("ready", ""); break;
+            case "full": step("ready", "There isn't enough room here for the new version."); break;
+            default:
+                synchronized (this) {
+                    bad = have;
+                    file(have).delete();
+                    have = 0;
+                }
+                step("", "Android didn't take the new version (" + what + ").");
+        }
+    }
+
+    /** The owner has read what's new. */
+    void read() {
+        phone.keep("version", String.valueOf(number));
+        synchronized (this) {
+            news = new JSONArray();
+        }
+        home.changed();
+    }
+}

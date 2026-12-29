@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- New versions of this app, from the owner's PC: Fresh.java. The first right shows it a page of Android's where the owner says yes once, the second spares them the question every time.
+         Android takes only what the same key has signed, and without a question only this app itself -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
@@ -67,6 +71,15 @@
             android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <service android:name=".Carry" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <!-- What Android says about a new version, and that it's in. Only Android itself and this app get there -->
+        <receiver android:name=".Put" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- A few minutes after the app was left: is it quiet now? -->
+        <service android:name=".Quiet" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- A tile in the quick settings. Only Android itself may bind it -->
         <service android:name=".Wake" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:label="@string/wake" android:icon="@drawable/small">

@@ -6,7 +6,27 @@ set -euo pipefail
 cd /work
 android=(/parts/android-all-13-*.jar)
 if [ "$1" = android ]; then
-    PLAIN=1 bash /app/inside.sh make
+    # numbers 2 and 1 of the app, really built and signed, with keys that only this test knows. Number 2 also by somebody else, and as another app
+    sig=(/parts/apksig-*.jar)
+    for who in ours theirs; do
+        mkdir -p "key-$who" && echo "$who-0123456789" >"key-$who/word"
+        keytool -genkeypair -keystore "key-$who/p12" -storetype PKCS12 -storepass:file "key-$who/word" -alias legion -keyalg RSA -keysize 2048 -sigalg SHA256withRSA -validity 36500 -dname "CN=$who" 2>/dev/null
+    done
+    signed() { java -cp "${sig[0]}" /app/Sign.java packed.apk "$1.apk" "key-$2/p12" "key-$2/word" /nowhere >/dev/null; }
+    NUMBER=2 PLAIN=1 NEW='["It renews itself."]' DATE=2026-12-30 bash /app/inside.sh make
+    signed two ours; signed two-theirs theirs
+    python3 -I - two.apk two-changed.apk <<'END'
+import sys, zipfile
+data = bytearray(open(sys.argv[1], "rb").read())
+with zipfile.ZipFile(sys.argv[1]) as z:
+    i = z.getinfo("assets/shell.js")
+data[i.header_offset + 200] ^= 1
+open(sys.argv[2], "wb").write(data)
+END
+    tool/aapt2 link -o other.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code 2 --version-name 2 --replace-version --rename-manifest-package org.resurgam.other res.zip
+    python3 -I /app/pack.py other.apk dex.zip packed.apk && signed two-other ours
+    NUMBER=1 PLAIN=1 NEW='["The first one."]' DATE=2026-12-29 bash /app/inside.sh make
+    signed one ours
     python3 -I /tests/public.py classes /parts/current-13*.txt
     mkdir -p robo/com/android/tools jars
     for a in /parts/*.aar; do python3 -I -c 'import sys, zipfile; open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("classes.jar"))' "$a" "jars/$(basename "$a").jar"; done
@@ -15,14 +35,14 @@ if [ "$1" = android ]; then
     mkdir -p deps && ln -sf "${android[0]}" deps/
     path="robo:classes:$(printf '%s:' $(ls /parts/*.jar | grep -v 'android-all\|/r8-\|/apksig-\|/aapt2-') jars/*.jar)"
     javac -encoding UTF-8 -nowarn -proc:none -classpath "${path}${android[0]}" -d robo /tests/java/{Fake,Check,Robo}.java
-    mkdir -p home && exec java -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
+    mkdir -p home && exec java -Xmx1200m -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Line Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Shell)
+plain=(Away No Key Text Code Halt Line Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Desk}.java
-case "$1" in
-check) exec java -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
+case "$1" in                # 256 MB: as much as Android gives an app
+check) exec java -Xmx256m -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 desk) exec node /tests/desk.js "${@:2}" ;;
 esac

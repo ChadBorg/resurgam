@@ -164,7 +164,10 @@ final class Files {
             boolean small = what.equals("/small");
             Pictures.Made made = kept(what + key);
             if (made == null) keep(what + key, made = given ? shared(where, small ? 320 : 2560) : small ? small(where, type) : big(where, type));
-            if (made == NONE) throw new No(404, "none", "");
+            if (made == NONE && small) {                // that there is none isn't a mistake: the page has its sign for it, and the browser nothing to complain about
+                a.status = 204;
+                a.reason = "None";
+            } else if (made == NONE) throw new No(404, "none", "");
             a.type = made.type;
             a.body = new ByteArrayInputStream(made.bytes);
         } else if (what.equals("/text")) {

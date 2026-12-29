@@ -27,7 +27,7 @@ export class List {
   // Where one stands, in points from the beginning of the list
   spot(i = this.i) { return [i % this.cols * this.cell, Math.floor(i / this.cols) * this.tall] }
   clear() { for (const r of this.rows.values()) { r.remove(); this.spare.push(r) } this.rows.clear() }
-  set(n, i = 0, top = null, wall = false) { this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
+  set(n, i = 0, top = null, wall = false) { cancelAnimationFrame(this.soon); this.soon = 0; this.was = null; this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
   grow(n) { this.n = n; this.long(); for (const [i, r] of this.rows) if (i >= n) { r.remove(); this.rows.delete(i); this.spare.push(r) } this.fill(true) }
   fill(again) {
     const c = this.cols, a = this.scroll, b = this.goal, from = Math.abs(a - b) > 2 * this.h ? [a, a] : [Math.min(a, b), Math.max(a, b)], first = Math.max(0, Math.floor(from[0] / this.tall) - 1) * c, end = Math.min(this.n, (Math.ceil(from[1] / this.tall) + this.see + 1) * c)
@@ -42,5 +42,10 @@ export class List {
   near() { const y = this.spot()[1], t = Math.round(this.goal / this.tall) * this.tall, H = this.see * this.tall, room = this.wall || this.see < 3 ? 0 : this.tall, most = Math.max(0, Math.ceil(this.n / this.cols) * this.tall - H); let to = t; if (y < t + room) to = y - room; else if (y + this.tall > t + H - room) to = y + this.tall + room - H; return Math.max(0, Math.min(most, to)) }
   jump(t) { this.goal = t; this.put(t) }
   put(t) { const px = t * unit(); if (Math.abs(this.box.scrollTop - px) < .2) return; const was = this.box.scrollTop; this.mine = true; this.box.scrollTop = px; if (this.box.scrollTop === was) this.mine = false }
-  go(i) { i = Math.max(0, Math.min(this.n - 1, i)); if (i === this.i || !this.n) return false; const was = this.i; this.i = i; this.goal = this.near(); const s = this.scroll; if (Math.abs(this.goal - s) > 1.5 * this.h) this.put(this.goal - Math.sign(this.goal - s) * this.tall * 2); this.fill(); for (const [k, r] of this.rows) { if (k === was || k === i) this.draw(r, k, k === i); this.shade(r, k) } this.rows.get(i)?.classList.remove("warm"); this.left(this.rows.get(was)); this.on.glide?.(); this.on.move?.(i); return true }
+  // A press only says where. It's drawn once in the next frame, however many presses came until then: a held button never has to wait for the pictures
+  go(i) { i = Math.max(0, Math.min(this.n - 1, i)); if (i === this.i || !this.n) return false; this.was ??= this.i; this.i = i; this.goal = this.near(); this.soon ||= requestAnimationFrame(t => this.went(t)); return true }
+  went(t) {
+    const was = this.was, i = this.i, s = this.scroll; this.soon = 0; this.was = null; if (Math.abs(this.goal - s) > 1.5 * this.h) this.put(this.goal - Math.sign(this.goal - s) * this.tall * 2); this.fill()
+    for (const [k, r] of this.rows) { if (k === was || k === i) this.draw(r, k, k === i); this.shade(r, k) } this.rows.get(i)?.classList.remove("warm"); if (was !== i) this.left(this.rows.get(was)); this.on.glide?.(t); this.on.move?.(i)
+  }
 }

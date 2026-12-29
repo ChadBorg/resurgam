@@ -2,6 +2,7 @@
 # Builds and signs the app: build.sh [out.apk]. Needs podman and, once, the network. Nothing of Google's SDK, no licence to accept: see parts.txt.
 #   LEGION_PARTS   where the pieces are kept (default ~/.cache/legion-app)
 #   PLAIN=1        with the small page of the tests instead of the real one
+#   NUMBER=5 DATE=2026-12-29 NEW='["What is new.", ...]'   what publish.sh gives it. Without them it's number 1, for trying
 #   LEGION_KEY     where the signing key lies (default ~/.local/state/claude-go/kept/app-key). Whoever loses it can't make updates any more:
 #                  Android takes them only from the same one. So a new one is made only with NEWKEY=1, and signer.txt says which one it is
 set -euo pipefail
@@ -30,7 +31,7 @@ if [ ! -s "$key/legion.p12" ]; then
     run key key -v "$key:/key"
     chmod 600 "$key"/*
 fi
-run make make -e "DEBUG=${DEBUG:-}" -e "PLAIN=${PLAIN:-}"
+run make make -e "DEBUG=${DEBUG:-}" -e "PLAIN=${PLAIN:-}" -e "NUMBER=${NUMBER:-1}" -e "DATE=${DATE:-}" -e "NEW=${NEW:-[]}"
 run sign sign -v "$key:/key:ro" -e "PLAIN=${PLAIN:-}" -e "DEBUG=${DEBUG:-}"
 [ -z "${DEBUG:-}" ] || echo "DEBUG: whoever has this device on a cable can look into this one. Not for every day." >&2
 cp "$work/Legion.apk" "$out"

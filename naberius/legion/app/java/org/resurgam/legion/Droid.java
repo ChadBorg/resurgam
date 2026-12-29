@@ -26,6 +26,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.util.Log;
 import android.view.Display;
@@ -35,6 +36,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -50,7 +52,7 @@ import org.json.JSONObject;
 /** What the shell needs of Android, and who is on which screen. */
 final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayManager.DisplayListener {
     static final String FOCUS = "org.resurgam.legion.FOCUS";
-    private static final int SPEAK = 1, PICK = 2;
+    private static final int SPEAK = 1, PICK = 2, PERMIT = 3;
     private static final long WAIT = 3000;              // so long an activity may take to come up on the other screen
 
     final App app;
@@ -356,14 +358,26 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     @Override public JSONObject facts() {
         String web = "", own = "";
+        int number = 1;
+        JSONObject about = new JSONObject();
+        try (InputStream in = app.getAssets().open("new.json")) {       // build.sh has put it there
+            byte[] b = new byte[65536];
+            int n = 0;
+            for (int k; (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+            about = Text.parse(new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException | org.json.JSONException e) {
+            log("facts: no new.json");
+        }
         try {
             android.content.pm.PackageInfo i = WebView.getCurrentWebViewPackage();
             web = i == null ? "" : i.versionName;
-            own = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+            i = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+            own = i.versionName;
+            number = (int) i.getLongVersionCode();
         } catch (PackageManager.NameNotFoundException | RuntimeException e) {
             log("facts: " + e.getClass().getSimpleName());
         }
-        return Text.object("app", own, "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
+        return Text.object("app", own, "number", number, "date", about.optString("date"), "new", Text.list(about, "new"), "webview", web, "android", Integer.parseInt(Build.VERSION.RELEASE.replaceAll("\\D.*$", "")),
                 "speak", new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(app.getPackageManager()) != null,
                 "notify", app.getSystemService(NotificationManager.class).areNotificationsEnabled(), "tilt", sensor(app.getSystemService(SensorManager.class)) != null);
     }
@@ -387,7 +401,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "volume", "drives", "notify", "version"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
@@ -455,10 +469,61 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
                 Text.object("ok", false, "files", new JSONArray(), "words", "Android's file picker doesn't open here."));
     }
 
+    // ---------------------------------------------------------------- a new version of this app
+
+    @Override public File fresh() {
+        File f = new File(app.getFilesDir(), "fresh");
+        f.mkdirs();
+        return f;
+    }
+
+    @Override public String fits(File apk, int number) {
+        return Put.fits(app, apk, number);
+    }
+
+    @Override public boolean may() {
+        return app.getPackageManager().canRequestPackageInstalls();
+    }
+
+    @Override public void permit(Later then) {
+        ask(PERMIT, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())), then, new JSONObject());
+    }
+
+    @Override public void put(File apk, boolean seen) throws IOException {
+        // with the screen off the app is still where it was left, and is missed afterwards
+        boolean back = seen || front != null && !app.getSystemService(android.os.PowerManager.class).isInteractive();
+        kept.edit().putString(Put.BACK, back ? "1" : "").commit();
+        Put.in(app, apk);
+    }
+
+    @Override public void quiet() {
+        Quiet.ask(app);
+    }
+
+    /** Android wants to hear it from the owner after all. */
+    void confirm(Intent question) {
+        main.post(() -> {
+            Screen h = host();
+            if (h == null || question == null) {
+                News.tell(app, "renewed", "Legion has a new version", "Open Legion and pick Settings, then Version.");
+                return;
+            }
+            try {
+                h.startActivity(question);
+            } catch (ActivityNotFoundException | SecurityException e) {
+                log("fresh: " + e.getClass().getSimpleName());
+            }
+        });
+    }
+
     /** data: nothing if it was closed. */
     void result(int request, Intent data) {
         Later then = waiting.remove(request);
         if (then == null) return;
+        if (request == PERMIT) {
+            then.got(new JSONObject());
+            return;
+        }
         if (request == SPEAK) {
             List<String> said = data == null ? null : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             String text = said == null || said.isEmpty() || said.get(0) == null ? "" : said.get(0);
@@ -482,14 +547,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     }
 
     boolean busy() {
-        return shell.busy() || reads > 0;
+        return shell.busy() || lent();
+    }
+
+    @Override public synchronized boolean lent() {
+        return reads > 0;
     }
 
     /** Files of other devices that other apps have open (Drives). Android mustn't put this one to sleep under them. */
-    synchronized void reading(int by, String name) {
-        reads += by;
-        if (by > 0) read = name;
-        notice();
+    void reading(int by, String name) {
+        synchronized (this) {
+            reads += by;
+            if (by > 0) read = name;
+            notice();
+        }
+        if (!lent()) shell.fresh.idle();
     }
 
     @Override public void drives() {
