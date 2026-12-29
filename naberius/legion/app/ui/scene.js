@@ -5,6 +5,7 @@ import {chair, skull} from "./chair.js"
 import {middle, side, arm} from "./naberius.js"
 import {trunk, yoke, lap, back, stands} from "./body.js"
 import {atShelf} from "./shelf.js"
+import {walker} from "./walker.js"
 import {staff, crystal, sides} from "./staff.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped} from "./tome.js"
@@ -15,6 +16,7 @@ import {letter} from "./letter.js"
 import {tear} from "./tear.js"
 import {MARKS} from "./marks.js"
 import {bookcase} from "./room.js"
+const BACK = .84          // how large the staff is back there
 const GAP = [-94, -125]                                      // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
@@ -50,13 +52,20 @@ export function draw(stage, s) {
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(6, 14, 0, 0); for (let i = 0; i < 6; i++) for (let j = 0; j < 14; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
   if (s.shelf) { const {x = -66, y = -27, ...o} = s.shelf; him("shelf" + pose(o), () => atShelf(o), X + x, Y + y) }
+  if (s.goer) goer(s.goer)
   const staffs = () => { if (s.staff === false) return; const X = CX + (s.staffX ?? -85) + 85; const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, Y + 4), [a, b] = p.more.heart
     if (g.k !== 0) { const {up = 0, ...h} = g, c = {k: 1, turn: 0, lit, ...h}; him("stone" + pose(c), () => crystal(c), X - 85 + a, Y + 4 + b - up); const k = Math.max(shine, .4 * lit); if (k > 0) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: Y + 4 + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
-  if (s.staffX == null) staffs()
+  if (s.staffX == null && !s.goer?.staff) staffs()
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3); candles("arms")
   for (const b of s.bats) if (b.back && !b.under) bat(b)
   if (s.tear) { const {x, y, bat: who, ...o} = s.tear, w = who && {...who, x: Math.round(who.x), y: Math.round(who.y), phase: q((who.phase || 0) / 2 / Math.PI % 1, 12) * 2 * Math.PI, fold: q(who.fold || 0, 4), big: q(who.big || .92, 12), gone: q(who.gone || 0, 4)}, e = {...o, down: q(o.down ?? 1, 12), open: q(o.open ?? 1, 10), beat: Math.floor(t * 8) % 4}
     put("tear" + pose(e) + (w ? JSON.stringify(w) : ""), () => tear({...e, bat: w}), X + x, Y + y); if (e.open > .3) lamps.push({x: X + x + 1, y: Y + y + 6, z: 17, r: 19, k: 1.1 * Math.min(1, e.open) * (.94 + .06 * Math.sin(t * 9)), own: e.own ? 1 : 0}) }
+  // He himself on his feet, back there. staff: {x: where its foot stands before him, y: how far it's up, lean: degrees}
+  function goer({x, y = -27, flip, staff: st, ...o}) {
+    const d = flip ? -1 : 1, self = () => him("goer" + pose({...o, staff: st ? 1 : 0}), () => walker({...o, staff: st ? 1 : 0}), X + x, Y + y, {flip}); if (!st) return self()
+    const g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), T = {...s.staff, stir: 0, size: BACK, bend: q(((st.lean || 0) - 2.6) / .4775, 1), shine: q(shine, 3)}, p = him("staff" + pose(T), () => staff(T), X + x + d * st.x, Y + y - (st.y || 0), {flip}), [a, b] = p.more.heart, c = {size: BACK, k: 1, turn: g.turn || 0, lit: 0, s0: g.s0 || 0, s1: g.s1 || 0, s2: g.s2 || 0, s3: g.s3 || 0, s4: g.s4 || 0}
+    const hx = X + x + d * st.x + d * a, hy = Y + y - (st.y || 0) + b - (g.up || 0); him("stone" + pose(c), () => crystal(c), hx, hy); lamps.push({x: hx, y: hy + 2, z: 10, r: 9 + 7 * shine, k: .35 + .6 * shine, own: 1}); self()
+  }
   function hanging(b) { const o = {sway: q(b.sway || 0, 1), nod: q(b.nod || 0, 1), wake: q(b.wake || 0, 2), deep: b.deep || 4, lean: b.lean || 0}; put("hang" + b.kind + pose(o), () => hang(b.kind, o), b.x, b.y, {flip: b.flip}); if (!b.on && !b.loose) holds(b) }
   function holds(b) { put("toes" + b.kind, () => toes(b.kind), b.x, b.y, {flip: b.flip}) }
   function bat(b) {

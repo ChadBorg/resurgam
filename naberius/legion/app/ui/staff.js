@@ -23,8 +23,8 @@ const chain = (p, bones, d) => { const out = [p]; for (const [a, l] of bones) { 
 // to the front, mB: the one behind, mN: the talons, which shoot out straight by .5 and then bend. bend: how far the whole stick leans just now, in points at its upper end.
 // s.down: how far the blood has run down, s.up: how far it has come back, both 0 to 1. hit: his wings thrown open, sag: they sink, m: from the bat to the claw.
 // shine: the light out of the crystal on the inner side of the claw, on his face and on the wood below. close: his fingers, one: which finger moves, stir: the draught in the papers, fly: they're thrown up, each for itself; sideL, sideR: on which side of the claw the light falls
-export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, lit = 0, shine = 0, beat = 0, close = 0, one = -1, stir = 0, fly = [0, 0, 0, 0], sideL = 1, sideR = 1, drop = -1, mouth = 0, blink = 1, nick = 0, mL = m, mR = m, sL = mL, sR = mR, mH = m, mF = m, mB = m, mN = m, bend = 0} = {}) {
-  const LEAN = STANDS + bend * .4775; m = mH; const s = new Sheet(116, 178, 58, 164); s.turn(0, 0, LEAN, 1); const red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, mat, lift = 0, nx = 0, ny = 0) => { const [a, b] = s.map([x, y]); s.put(Math.floor(a), Math.floor(b), mat, nx, ny, lift) }
+export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, lit = 0, shine = 0, beat = 0, close = 0, one = -1, stir = 0, fly = [0, 0, 0, 0], sideL = 1, sideR = 1, drop = -1, mouth = 0, blink = 1, nick = 0, mL = m, mR = m, sL = mL, sR = mR, mH = m, mF = m, mB = m, mN = m, bend = 0, size = 1} = {}) {
+  const LEAN = STANDS + bend * .4775; m = mH; const s = new Sheet(116, 178, 58, 164); s.turn(0, 0, LEAN, size); const red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, mat, lift = 0, nx = 0, ny = 0) => { const [a, b] = s.map([x, y]); s.put(Math.floor(a), Math.floor(b), mat, nx, ny, lift) }
   const top = -mix(POINT, 101, bat ? part(m, .06, .36) : 0), body = [mix(.6, 0, m), -103], END0 = -104
   const G = {left: [], right: []}
   // ---- the bones, wherever they are just now
@@ -99,7 +99,7 @@ export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, li
   const trunk = [[[-2.6, -94], [2.6, -94], [5, -98], [5, -104], [4.4, -108], [-4.4, -108], [-5, -104], [-5, -98]], [[-2.6, -91], [2, -91], [3.6, -97], [5, -102], [2, -106.4], [-3.6, -106], [-5.6, -102], [-4, -97]]]
   rimmed(() => { s.poly(trunk[0].map((p, i) => { const q = two(p, trunk[1][i], part(m, .1, .8)); return [q[0] + body[0] * (1 - m), q[1]] }), m < .5 ? M.bat : M.pelt, {flat: m > .5, puff: 4, lift: mix(.2, .8, m)}) }, m)
   const hang = part(sag, 0, 1), q = part(m, .1, .75), at = two(two([-3.4 * hit, -105 - 1.6 * hit], [-4.6, -100.4], hang), [-.5, -92], q), tilt = mix(mix(-26 * hit, -14, hang), 0, q), big = mix(.92, .76, q), c = Math.cos(LEAN * R), n = Math.sin(LEAN * R)
-  s.turn(0, 0, LEAN + tilt, big, at[0] * c - at[1] * n, at[0] * n + at[1] * c); visage(s, q, {mouth: mouth * (1 - q), blink, nick, wide: hit * (1 - hang), beat, red}); s.turn(0, 0, LEAN, 1)
+  s.turn(0, 0, LEAN + tilt, big * size, (at[0] * c - at[1] * n) * size, (at[0] * n + at[1] * c) * size); visage(s, q, {mouth: mouth * (1 - q), blink, nick, wide: hit * (1 - hang), beat, red}); s.turn(0, 0, LEAN, size)
   if (m < .6) { const y1 = mix(-103, -101, m); if (top < y1) s.group(() => shaft(top, y1), M.dark) }          // the point, come out through his breast
   // ---- blood in the air, the crystal, and the short finger before it
   if (back) for (let i = 0; i < 7; i++) { const y = -(U + 3 + i * 5.4 - 3 * grain(i, 2)), x = wood(Math.max(-98, y))[0] + (i % 2 ? 1 : -1) * (3.6 + 3 * grain(i, 5)) * (y < -90 ? .4 : 1); if (-y < 118 && U > 6) s.dot(x, y, M.eye, i < 3 ? 1 : -.6, i % 3 ? 1 : 2, i % 3 ? 2 : 2) }
@@ -135,8 +135,8 @@ const STONE = (() => {
 })()
 const CRACKS = [[[[84, .02], [70, -.2], [77, -.46], [60, -.74]], [[70, -.2], [50, -.12], [36, -.24]]], [[[84, .02], [100, .22], [92, .48], [110, .76]], [[100, .22], [122, .3]]], [[[84, .02], [108, -.12], [128, -.34], [140, -.62]], [[338, .12], [352, -.16], [344, -.44], [358, -.72]], [[338, .12], [324, .36], [336, .64]], [[352, -.16], [372, -.04]]], [[[262, .06], [280, -.2], [270, -.5], [288, -.76]], [[262, .06], [240, .24], [248, .56]]], [[[186, -.06], [170, .2], [180, .5]], [[186, -.06], [204, -.3], [196, -.6]]]]
 const onStone = ([a, y]) => { const r = Math.sqrt(1 - y * y) * .96; return [r * Math.cos(a * R), y, r * Math.sin(a * R)] }
-export function crystal({k = 1, turn = 0, lit = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0} = {}) {
-  const s = new Sheet(44, 44, 22, 22), [mat, l] = lit > .1 ? [M.ember, v => v + .3 + .9 * lit] : [M.eye, v => v], grown = ease(k / .55), hard = k < .6 ? 0 : k < .8 ? 1 : k < .95 ? 2 : 3, r = 7.7 * Math.sqrt(grown), c = Math.cos(turn), n = Math.sin(turn), put = (x, y, m, v) => s.put(x + 22, y + 22, m, 0, 0, v), was = new Map()
+export function crystal({size = 1, k = 1, turn = 0, lit = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0} = {}) {
+  const s = new Sheet(44, 44, 22, 22), [mat, l] = lit > .1 ? [M.ember, v => v + .3 + .9 * lit] : [M.eye, v => v], grown = ease(k / .55), hard = k < .6 ? 0 : k < .8 ? 1 : k < .95 ? 2 : 3, r = 7.7 * size * Math.sqrt(grown), c = Math.cos(turn), n = Math.sin(turn), put = (x, y, m, v) => s.put(x + 22, y + 22, m, 0, 0, v), was = new Map()
   if (k < .55) for (let i = 0; i < 9; i++) { const a = i * 2.4 + 5 * k, d = mix(17, 5, ease(k * 2.4 - i * .06)); if (d > r + 1) s.dot(d * Math.cos(a) * .8, d * Math.sin(a) + 5 * (1 - grown), mat, l(i % 2 ? 0 : -1), i % 3 ? 1 : 2, i % 3 ? 1 : 2) }
   if (r < 1.2) return s
   const P = STONE.p.map(v => tip(turnY(v, c, n)).map(u => u * r)), light = [-.56, -.6, .57], faces = []
