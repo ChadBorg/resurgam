@@ -9,7 +9,7 @@ const ACTS = {
   *shiver(b) { for (const v of [1, 2, 3, 4, 5, 0, 2, 3, 4, 5]) { b.shiver = v; yield 2 } b.shiver = 0; yield 1 },
   *yawn(b, r) { for (const [v, n] of [[1, 5], [2, 4], [3, 15 + Math.floor(9 * r())], [2, 4], [1, 5], [0, 4], [1, 3]]) { b.yawn = v; yield n } b.yawn = 0; yield 8; yield* ACTS.ear(b, r) },
   *dream(b, r) { const d = r() < .5 ? -1 : 1; for (const [v, n] of [[1, 5], [0, 4], [-1, 5], [0, 4], [1, 4]]) { b.nod = d * v; yield n } b.nod = 0; yield 1 }}
-const LIKES = {cloak: ["ear", "ear", "shiver"], tiny: ["ear", "dream", "ear", "shiver"], slack: ["ear", "shiver", "dream", "turn"], aside: ["ear", "dream", "shiver", "yawn"], cling: ["ear", "turn", "dream"]}, ALL = ["ear", "turn", "turn", "shiver", "yawn", "dream", "ear"]
+const LIKES = {cloak: ["ear", "ear", "shiver"], tiny: ["ear", "dream", "ear", "shiver"], slack: ["ear", "shiver", "dream", "turn"], aside: ["ear", "dream", "shiver", "ear", "shiver", "yawn", "dream"], cling: ["ear", "turn", "dream"]}, ALL = ["ear", "turn", "turn", "shiver", "dream", "ear", "turn", "shiver", "ear", "yawn"]
 const calm = b => { b.ear = b.turn = b.shiver = b.yawn = 0 }
 export const sleeps = b => !b.ear && !b.turn && !b.shiver && !b.yawn && !b.nod && !b.wake          // nothing going on in it but swinging and breathing
 // Somebody let go or came back at x: those near it swing a little after it, the farther the later
