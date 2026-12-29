@@ -1749,8 +1749,9 @@ class Porter:
     def throw(part):
         """Away with a half. Only what looks like one of ours. False: its card was pulled out, so it's still there when the card is."""
         if isinstance(part, str) and re.fullmatch(r"\.legion-[0-9a-z]{12,40}\.part", os.path.basename(part)):
+            there = os.path.isdir(os.path.dirname(part))
             shutil.rmtree(part, ignore_errors=True) if os.path.isdir(part) and not os.path.islink(part) else gone(part)
-            return os.path.isdir(os.path.dirname(part))
+            return there and os.path.isdir(os.path.dirname(part)) and not os.path.lexists(part)       # before and after: the card may come back just now
         return True
 
     def forget(self, id_, age=30 * 86400):
@@ -3314,7 +3315,8 @@ class Box:
                 self.change(e, state="stopped", ended=time.time(), question=None, doing="")
 
     # news
-    def wait(self, who, key, q, hold=HOLD):
+    def wait(self, who, key, q, hold=HOLD, gone=None):
+        """gone: whether the one who asks has hung up."""
         number = lambda k: int(q[k]) if re.fullmatch(r"\d{1,15}", q.get(k, "")) else None
         head, after, live = "thor" if who == "app" else who, number("after") or 0, q.get("live") == "1"
         if q.get("of") != self.of or after > self.turn:
@@ -3334,7 +3336,7 @@ class Box:
                 self.desk.back(who)
             app = who == "app" and live
             jobs = lambda: any(j["turn" if app else "loud"] > after and (app and not j["part"] or not app and self.desk.goes(j, who)) for j in self.desk.jobs.values()) if app or q.get("look") else False
-            wakes, looked = False, lambda: q.get("look") == "1" and self.desk.calls(who)
+            lost, wakes, looked = 0, False, lambda: q.get("look") == "1" and self.desk.calls(who)
             try:
                 while True:
                     if self.bye.is_set():
@@ -3347,7 +3349,9 @@ class Box:
                         or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after)
                     if fresh or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
-                    self.news.wait(left)
+                    if gone and gone():         # its Legion was ended, or this line is an old one: soon it counts as off, not after more than a minute
+                        lost = 15; raise ConnectionAbortedError
+                    self.news.wait(min(left, 4))
                 last = [e["id"] for e in self.errands.values() if e["state"] not in OPEN][-30:]
                 recent = lambda e: e["state"] in OPEN or e["id"] in last or e["state"] != "stopped" and head in e["to"] + [e["from"]] and head not in e["seen"]
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
@@ -3357,7 +3361,7 @@ class Box:
                         **({"fresh": self.renew.about()["number"]} if app and self.renew else {})}
             finally:
                 if ticket in self.polls[who]:
-                    self.polls[who].remove(ticket); self.last[who] = time.monotonic()
+                    self.polls[who].remove(ticket); self.last[who] = time.monotonic() - lost
 
     # files
     def took(self, head, id_, body):
@@ -3784,7 +3788,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who)
         else:
             if part == ["wait"]:
-                return box.wait(self.who, self.key, q)
+                return box.wait(self.who, self.key, q, gone=self.hung_up)
             if part == ["errands"]:
                 with box.lock:
                     old = [e["id"] for e in box.errands.values() if e["state"] not in OPEN][:-30]

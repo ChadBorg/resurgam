@@ -245,6 +245,9 @@ def lines():
 
 def killed():
     """A device's service ends in the middle of a question."""
+    w = World("ended", "go"); w.sleep("go"); key = L.read(f"{w.at}/go/state/settings.json")["key"]; n = json.loads(raw(w, "GET", "/wait?quick=1", headers=signed(w, "go", key, "GET", "/wait?quick=1"))[1])
+    c = http.client.HTTPConnection("127.0.0.1", w.box.port); where = f"/wait?after={n['now']}&of={n['of']}&look=1"; c.request("GET", where, headers=signed(w, "go", key, "GET", where)); until(lambda: w.box.polls["go"]); there = w.desk.there("go"); c.sock.close(); c.close(); t = time.monotonic()
+    want("its Legion was ended while it listened: off after some seconds, not after a minute", (there, until(lambda: not w.desk.there("go"), 15), time.monotonic() - t > 3), (True, True, True)); w.close()
     w = World("killed", "go"); box, got = w.look("box"), []; put(w.home("go", "a.txt"), "a")
     for back in (False, True):
         box.echo("go"); w.heads["go"].eyes.about = lambda a: time.sleep(20); w.heads["go"].ask = (lambda ask: lambda m, p, *a, **k: ask(m, p, *a, **k) if "/look/answer" not in p else {})(w.heads["go"].ask)
@@ -523,7 +526,12 @@ def hard():
     # A card is pulled out in the middle: what was half there goes when the card is back
     card, gone_ = f"{w.at}/go/card", f"{w.at}/go/pulled"; put(w.home("box", "Pictures/long.mp4"), os.urandom(12 << 20)); me.porter.brake = lambda: 4e6
     j = pc.copy("box:/Pictures/long.mp4", "go:/+CARD")[0]; until(lambda: any(n.endswith(".part") for n in os.listdir(card)) and w.desk.jobs[j["id"]]["done"] > 1 << 20); os.rename(card, gone_); me.eyes.found = -1e9, {}
-    pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running); os.rename(gone_, card); want("its half is on the card", [n[-5:] for n in os.listdir(card)], [".part"])
+    pc.stop(j["id"]); until(lambda: j["id"] not in me.porter.running)
+    with me.porter.lock: os.rename(gone_, card)                 # it has cleared up as far as it can
+    want("its half is on the card", [n[-5:] for n in os.listdir(card)], [".part"])
+    # It comes back in the very moment in which its half was looked for
+    late = f"{w.at}/go/late"; part = f"{late}/.legion-{'56' * 8}.part"; put(f"{w.at}/go/later/{os.path.basename(part)}", "half"); real = L.gone; L.gone = lambda at: (real(at), at == part and os.path.isdir(f"{w.at}/go/later") and os.rename(f"{w.at}/go/later", late))[0]
+    want("back in that very moment: it isn't taken for thrown away", (L.Porter.throw(part), L.Porter.throw(part), os.listdir(late)), (False, True, [])); L.gone = real
     w.sleep("go"); w.wake("go"); want("gone when the card is back", until(lambda: not os.listdir(card) and not os.listdir(f"{w.at}/go/state/copies")))
     # The PC was off for long: whoever switches it on doesn't wait for minutes
     w.off(); me, naps = w.head("go"), []; me.nap = lambda s: naps.append(s) or (len(naps) > 12 and me.bye.set()); w.sleep("go"); me.run(); want("it looks for the PC twice a minute, at least", (max(naps), naps[:3]), (30, [2, 4, 8])); w.on(); w.close()
