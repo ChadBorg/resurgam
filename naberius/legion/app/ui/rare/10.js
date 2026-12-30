@@ -33,7 +33,7 @@ const years = n => (n < T.back ? n : lerp(T.fallen + 14, 6, clamp((n - T.back) /
 // ---- the old one: from the dark on the right to his chair. First the staff, then one foot, then the other comes up to it, then a breath
 const ROUND = 34, STEP = 54 / .82 * SHORT, WALKS = Math.floor((T.there - T.comes) / ROUND)
 const paceAt = p => (p < 8 ? 0 : p < 19 ? .5 * ease((p - 8) / 11) : p < 21 ? .5 : p < 31 ? .5 + .5 * ease((p - 21) / 10) : 1)
-const onWay = p => { const t = paceAt(p), k = clamp(p / 8), s = p < 8 ? ease(k) : 1; return {t: (t + .5) % 1, gone: t, reach: 52 + STEP * s - STEP * t, lift: p < 8 ? R(5 * Math.sin(Math.PI * k)) : 0, sway: R(3 * Math.sin((p - 11) / ROUND * 2 * Math.PI))} }
+const onWay = p => { const t = paceAt(p), k = clamp(p / 8), s = p < 8 ? ease(k) : 1; return {t: (t + .5) % 1, gone: t, reach: 62 + STEP * s - STEP * t, lift: p < 8 ? R(5 * Math.sin(Math.PI * k)) : 0, sway: R(3 * Math.sin((p - 11) / ROUND * 2 * Math.PI))} }
 // How he sits down: slowly, as far as his knees hold him, then they don't. [how long, how far he's up, more]
 const DOWN = [[7, 24], [4, 23], [4, 22], [4, 20], [4, 19], [3, 18], [3, 17], [4, 16], [6, 15], [3, 14], [2, 13], [1, 11], [1, 7], [1, 3]]
 const NOD = 13, nodAt = (n, at) => { const u = n - at; return NOD * (u < 0 ? 0 : u < 10 ? ease(u / 10) : u < 17 ? 1 : u < 31 ? 1 - ease((u - 17) / 14) : 0) }          // deep enough to be seen from across a room
@@ -57,8 +57,8 @@ const sailsAt = u => {
 }
 const olds = function* () {
   for (let p = 0; p < ROUND; p += 2) { const w = onWay(p); yield ["w" + p, () => walks({t: w.t, reach: w.reach, lift: w.lift, sway: w.sway})] }
-  for (const [i, a] of [.36, .22, .1, 0].entries()) yield ["t" + i, () => walks({still: true, turn: a || .001, reach: 58 + 6 * i, h: {nod: 1}})]
-  for (const [i, [, up]] of DOWN.entries()) { const k = (up - 1) / 23, low = up < 14 ? 1 : 0; yield ["d" + i, () => sits({armL: {elbow: [52, -55 + up * .8], wrist: [68, -58 + up], what: "staff"}, armR: up > 22 ? {elbow: [56, -51], wrist: [56, up - 53], what: "hang"} : {elbow: [lerp(61, 55, k), lerp(-66, -51, k)], wrist: [53, up - 46], what: "press", wide: 1}, up, stands: (24 - up) / 12, tails: 1 - k, hunch: 1}, {nod: 2 + 3 * (1 - k) + 2 * low, sway: low ? -2 : 0})] }
+  for (const [i, a] of [.36, .22, .1, 0].entries()) yield ["t" + i, () => walks({still: true, turn: a || .001, reach: 64 + 4 * i, h: {nod: 1}})]
+  for (const [i, [, up]] of DOWN.entries()) { const k = (up - 1) / 23, low = up < 14 ? 1 : 0; yield ["d" + i, () => sits({armL: {elbow: [47, -44.5], wrist: [68, up - 58 - 16 * k], what: "staff"}, armR: up > 22 ? {elbow: [56, -51], wrist: [56, up - 53], what: "hang"} : {elbow: [lerp(61, 55, k), lerp(-66, -51, k)], wrist: [53, up - 46], what: "press", wide: 1}, up, stands: (24 - up) / 12, tails: 1 - k, hunch: 1}, {nod: 2 + 3 * (1 - k) + 2 * low, sway: low ? -2 : 0})] }
   for (const [i, [sag, nod, sway]] of [[4, 9, 3], [2, 8, 1], [1, 7, 0]].entries()) yield ["s" + i, () => sits({...SITS, sag}, {nod, sway})]
   const seen = new Set(); for (let n = T.sat - 4; n < T.wall; n++) { const o = oldAt(n); if (!o || o.k[0] !== "n" || seen.has(o.k)) continue; seen.add(o.k); const [nod, sway, sunk] = o.k.slice(1).split(",").map(Number); yield [o.k, () => sits({...SITS, sag: nod > 11 || sunk ? 1 : 0}, {nod: nod + (sunk > 1 ? 1 : 0), sway, lid: nod > 11 ? 1 : nod > 8 ? .7 : .2})] }
 }
