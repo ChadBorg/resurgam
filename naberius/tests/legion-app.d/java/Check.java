@@ -223,7 +223,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh sights shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away sent fresh sights shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -234,6 +234,7 @@ public final class Check {
                     case "copies": copies(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
+                    case "sent": sent(); break;
                     case "fresh": fresh(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
@@ -817,6 +818,128 @@ public final class Check {
         fake.free = 50L << 30;
     }
 
+    /** The newest one of that name on the list of copies. */
+    static JSONObject named(String name) {
+        for (JSONObject j : each(shell.jobs.list(0))) if (j.optString("name").equals(name)) return j;
+        return new JSONObject();
+    }
+
+    static String how(String name) {
+        return named(name).optString("state") + " " + named(name).optString("words");
+    }
+
+    static long said(String name, String state) {
+        return top.all("copy").stream().map(m -> m.optJSONObject("with")).filter(j -> j.optString("name").equals(name) && j.optString("state").equals(state)).count();
+    }
+
+    /** What the PC knows of a file that was sent. */
+    static JSONObject kept(String name) {
+        try {
+            for (JSONObject f : each((JSONArray) world.ask("kept"))) if (f.optString("name").equals(name)) return f;
+        } catch (IOException e) {
+            // not there
+        }
+        return new JSONObject();
+    }
+
+    /** The app hears the PC's word once more, as it does at least every fifty seconds. */
+    static void word() throws Exception {
+        int n = top.all("news").size();
+        boolean heard = false;
+        for (int i = 0; i < 10 && !heard; i++) {        // cut just between two questions, it notices nothing
+            world.ask("hang");
+            heard = until(() -> top.all("news").size() > n, 2);
+        }
+        want("the PC tells of everything it has", heard);
+    }
+
+    /** Sent to the Thor, and only the app is there to fetch it. The PC goes on telling of such a file until it's here. */
+    static void sent() throws Exception {
+        world.ask("off", "who", "thor");
+        long room = fake.free, rest = Carrier.REST;
+        fake.free = 100L << 20;
+        world.ask("write", "at", "go:/Downloads/sent.bin", "seed", 21, "size", 3_000_000);
+        world.ask("send", "at", "go:/Downloads/sent.bin");
+        want("no room: ", until(() -> how("sent.bin").startsWith("failed"), 60) ? how("sent.bin") : "?", "failed Your Thor has no room for sent.bin. Make 110 MB more room on it, then it comes by itself.");
+        want("the PC knows how much is missing: ", until(() -> kept("sent.bin").optJSONObject("stuck").has("thor"), 5) ? String.valueOf(kept("sent.bin").opt("short")) : "?", "{\"thor\":" + (3_000_000L + (100L << 20)) + "}");
+        Thread.sleep(1500);
+        world.ask("count");
+        top.clear();
+        fake.asked.clear();
+        Thread.sleep(10_000);
+        int calls = ((JSONObject) world.ask("count")).optInt("calls");
+        want("and then it's quiet: " + calls + " questions in ten seconds", calls < 5);
+        want("nothing is said once more: " + top.heard.size() + ", " + fake.asked, top.all("copy").isEmpty() && fake.asked.isEmpty());
+
+        fake.free = 190L << 20;
+        word();
+        want("less is missing: the words say so", until(() -> how("sent.bin").contains("Make 20 MB more room"), 5));
+        want("without saying it aloud", said("sent.bin", "waiting") + said("sent.bin", "going"), 0L);
+        shell.on(() -> {
+            shell.seen(shell.stage.first, false);
+            shell.seen(shell.stage.second, false);
+        });
+        Shell old = shell;
+        fake = fake.killed();
+        fake.free = 190L << 20;
+        old.line.link("", 0, null);
+        world.ask("hang");
+        begin();
+        top.ask("hello");
+        low.ask("hello");
+        want("the app was killed and is back: it still stands there", until(() -> how("sent.bin").contains("Make 20 MB more room"), 15));
+        want("and that isn't news", said("sent.bin", "waiting") + said("sent.bin", "going"), 0L);
+        fake.free = room;
+        word();
+        want("room again: it comes by itself", until(() -> landed("sent.bin").isFile() && how("sent.bin").startsWith("done"), 15));
+        want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
+        want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
+
+        // room isn't what's missing: each time costs the whole file, so it isn't tried for ever
+        Carrier.REST = 500;
+        fake.shut = true;
+        world.ask("write", "at", "go:/Downloads/shut.bin", "seed", 22, "size", 2_000_000);
+        world.ask("send", "at", "go:/Downloads/shut.bin");
+        want("it can't be saved: ", until(() -> how("shut.bin").startsWith("failed"), 20) ? how("shut.bin") : "?", "failed shut.bin couldn't be saved here. It's tried again by itself.");
+        want("whoever sent it hears that", until(() -> kept("shut.bin").optJSONObject("stuck").optString("thor").equals("broken"), 5));
+        Thread.sleep(1200);
+        word();
+        want("once more, then it waits for the owner: ", until(() -> how("shut.bin").contains("Start"), 10) ? how("shut.bin") : "?", "failed shut.bin couldn't be saved here. It's still on the mother box. Start it again when you like.");
+        Thread.sleep(2500);
+        top.clear();
+        word();
+        Thread.sleep(1000);
+        want("nothing more by itself", said("shut.bin", "waiting"), 0L);
+        fake.shut = false;
+        want("the button starts it again", top.ask("again", "id", named("shut.bin").optString("id")).optInt("status") == 200 && until(() -> landed("shut.bin").isFile(), 10));
+        Carrier.REST = rest;
+
+        // stopped by the owner
+        world.ask("bend", "how", Text.object("rate", 3_000_000));
+        world.ask("write", "at", "go:/Downloads/stop.bin", "seed", 23, "size", 20_000_000);
+        world.ask("send", "at", "go:/Downloads/stop.bin");
+        until(() -> named("stop.bin").optLong("done") > 1_000_000, 20);
+        top.ask("stop", "id", named("stop.bin").optString("id"));
+        want("stopped", until(() -> how("stop.bin").equals("stopped "), 5));
+        world.ask("bend", "how", Text.object("rate", 0));
+        word();
+        Thread.sleep(1500);
+        want("and it stays stopped", how("stop.bin").equals("stopped ") && !landed("stop.bin").exists());
+        top.ask("again", "id", named("stop.bin").optString("id"));
+        want("until they want it after all", until(() -> landed("stop.bin").isFile(), 15));
+
+        // the other half of Legion is there again and fetches it
+        fake.free = 0;
+        world.ask("write", "at", "go:/Downloads/other.bin", "seed", 24, "size", 1_000_000);
+        world.ask("send", "at", "go:/Downloads/other.bin");
+        want("no room for the app", until(() -> how("other.bin").startsWith("failed"), 20));
+        world.ask("on", "who", "thor");
+        want("fetched there", until(() -> kept("other.bin").optJSONArray("took").toString().contains("thor"), 30));
+        word();
+        want("then it no longer stands here", until(() -> named("other.bin").length() == 0, 5) && !top.all("forgot").isEmpty());
+        fake.free = room;
+    }
+
     static boolean stage(int seen) {
         return (shell.stage.first.seen ? 1 : 0) + (shell.stage.second.seen ? 1 : 0) == seen;
     }
@@ -1015,7 +1138,7 @@ public final class Check {
         }
         until(() -> shell.state().optBoolean("online"), 12);
         want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "waits", false, "new", new JSONArray()).toString());
-        want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15), "1.0.1 1.0.9 1.1.0 1.1.5");
+        want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
 
         // it comes over 1.0.2, with everything that one kept, word for word

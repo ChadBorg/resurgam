@@ -72,6 +72,7 @@ HEADS = ("go", "thor", "box", "phone")
 YOUR = {"go": "your Go", "thor": "your Thor", "box": "the mother box", "phone": "your phone"}
 OPEN = ("waiting", "working", "asking")
 HOLD = 50                               # seconds the PC keeps a question for news open
+REST = 600                              # and until it offers an older app a file again that found no room there
 LATE = 60                               # seconds a signature is good for
 PIECE = 4 << 20                         # a file goes up in pieces of this size
 LETTERS = "ABCDEFGHJKMNPRSTVWXYZ"       # none that look alike
@@ -388,6 +389,14 @@ def few(files):
     """Files in a sentence: their names, or how many and how big."""
     size = sum(f["size"] for f in files)
     return (row(f["name"] for f in files) if len(files) < 4 else count(len(files), "file")) + (f" ({size / 1e9:.1f} GB)" if size > 1e8 else "")
+
+
+def no_room_on(head, files):
+    """What whoever sent them reads. How much is missing is known since the device says it, rounded up, or it wouldn't be enough."""
+    short = max(((f.get("short") or {}).get(head) or 0 for f in files), default=0)
+    step = 10 ** 7 if short < 10 ** 9 else 10 ** 8 if short < 10 ** 10 else 10 ** 9
+    make = f"{bytes_of(-(-short // step) * step)} more room on it{' and open Legion there' if head == 'thor' else ''}" if short else "room there"
+    return f"{cap(YOUR[head])} has no room for {few(files)}. Make {make}, then it comes by itself."
 
 
 def heads(what):
@@ -2314,7 +2323,7 @@ class Desk:
             return ("closed", "The mother box is closed to looking. On the PC, \"legion look on\" opens it.", 403) if self.closed() else ("on", "", 200)
         if head not in self.box.keys:
             return "unlinked", f"{your} isn't linked with the mother box yet." if "app" not in self.box.keys or head != "thor" else "The Thor's own files show up here when Legion is linked in Termux there, too.", 503
-        if not self.there(head):
+        if not self.there(head) or head not in self.sight:      # it may have called, but it hasn't said yet whether it can be looked into
             return "off", f"{your} is off or out of reach.", 503
         can = self.sight.get(head)
         return ("on", "", 200) if can == "1" else ("closed", f"{your} is closed to looking. On it, \"legion look on\" opens it.", 403) if can == "0" else ("old", f"{your} needs an update of Legion before anybody can look into it.", 505)
@@ -3118,7 +3127,7 @@ class Box:
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
-    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}}
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}}
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -3140,7 +3149,7 @@ class Box:
         self.numbers, self.last, self.heard, self.polls, self.info, self.links = {}, {}, {}, collections.defaultdict(list), {}, {}
         self.given, self.early, self.carried, self.landing = {}, [], -1e9, set()
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
-        self.spoken = 0
+        self.spoken, self.tried = 0, {}         # tried: when an older app found no room for a file
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
         self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
@@ -3361,6 +3370,9 @@ class Box:
             if number in known:
                 raise No(401, "repeated", proof=(key, number))
             known[number] = int(when)
+            if not self.polls[head] and time.monotonic() - self.last.get(head, -1e9) >= 20:         # it was away: what it said of itself before that is no longer its word
+                for said in (self.desk.sight, *((self.sights.able, self.sights.sees, self.sights.shown) if self.sights else ())):
+                    said.pop(head, None)
             self.last[head] = self.heard[head] = time.monotonic()
         return head, key, number, body
 
@@ -3391,7 +3403,7 @@ class Box:
 
     @staticmethod
     def shown(f):
-        return {k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "from", "errand")}
+        return {k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}
 
     def give(self, head, body):
         words, id_ = tidy(body.get("words"), 4000), body.get("id")
@@ -3531,7 +3543,7 @@ class Box:
             raise OSError(errno.EINVAL, "not a file")
         st, sha = os.stat(path), sha or digest(path)
         return {"id": id_ or secrets.token_hex(8), "name": clean(name or os.path.basename(path)), "path": os.path.realpath(path), "size": st.st_size, "mtime": st.st_mtime_ns, "sha": sha, "to": to,
-                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}}
+                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}}
 
     def doing(self, e, words):
         """The current step. The phone's open page sees it at once, the others with the next news, so no battery is spent on it."""
@@ -3661,7 +3673,7 @@ class Box:
                 recent = lambda e: e["state"] in OPEN or e["id"] in last or e["state"] != "stopped" and head in e["to"] + [e["from"]] and head not in e["seen"]
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
-                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and self.desk.there("thor"))],
+                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
                         **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
             finally:
@@ -3676,10 +3688,16 @@ class Box:
                 if head not in f["to"]:
                     raise No(404, "file")
                 if body.get("problem"):
-                    why = tidy(body["problem"], 40)     # no room counts for all files of an errand
-                    for o in [o for o in self.files.values() if o is not f and why == "full" and f["errand"] and o["errand"] == f["errand"] and head in o["to"] and head not in o["took"]]:
-                        self.moved(o, False, stuck={**o["stuck"], head: why})
-                    self.moved(f, stuck={**f["stuck"], head: why})
+                    why, short = tidy(body["problem"], 40), body.get("short")     # no room counts for all files of an errand
+                    if short is None:           # an older app: it would fetch it anew with every word it hears
+                        self.tried[id_] = time.monotonic()
+                    if f["stuck"].get(head) == why:             # known. Told anew, it would be news for the very device that says it, and so on for ever
+                        return {}
+                    more = [o for o in self.files.values() if o is not f and why == "full" and f["errand"] and o["errand"] == f["errand"] and head in o["to"] and head not in o["took"]]
+                    short = {head: max(0, int(short) + sum(o["size"] for o in more if not o["gone"]))} if isinstance(short, (int, float)) and abs(short) < 1e15 else {}
+                    for o in more:
+                        self.moved(o, False, stuck={**o["stuck"], head: why}, short={**o["short"], **short})
+                    self.moved(f, stuck={**f["stuck"], head: why}, short={**f["short"], **short})
                 elif head not in f["took"]:
                     with contextlib.suppress(No):
                         if body.get("at") and split(body["at"])[0] == head:             # for the Ledger
@@ -4691,7 +4709,7 @@ class Head:
         for h, why in (f["stuck"] or {}).items():
             if h + "!" not in was and h not in f["took"]:
                 there.append(h + "!")
-                self.news(f"{f['id']}-{h}-full", "problem", f"{cap(YOUR[h])} has no room for {f['name']}. Make room there, then it comes by itself." if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
+                self.news(f"{f['id']}-{h}-full", "problem", no_room_on(h, [f]) if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
         if new := [h for h in there if h in HEADS]:
             self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} is on {row(YOUR[h] for h in new)} now." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
         if f["gone"] and "gone" not in was and set(f["to"]) - set(f["took"]):
@@ -4751,7 +4769,7 @@ class Head:
                     for h in [n[5:] for n in noted if n.startswith("late:") and n[5:] != me and "full:" + n[5:] not in noted]:
                         if stuck := [f for f in e["files"] if (f["stuck"] or {}).get(h) == "full"]:
                             noted.append("full:" + h)
-                            self.news(f"{e['id']}-{h}-full", "problem", f"{cap(YOUR[h])} has no room for {few(stuck)}. Make room there, then it comes by itself.", errand=e["id"])
+                            self.news(f"{e['id']}-{h}-full", "problem", no_room_on(h, stuck), errand=e["id"])
                     for n in [n for n in noted if n.startswith("late:") and n[5:] in (e["seen"] or [])]:
                         noted.remove(n)
                         self.news(f"{e['id']}-at-{n[5:]}", "delivered", f"{cap(YOUR[n[5:]])} has it now: {brief(e['words'], 80)}", errand=e["id"])
@@ -4792,7 +4810,7 @@ class Head:
             say.append(f"It's on {row(YOUR[h] for h in there)}.")
         for h in away:
             if stuck := [f for f in e["files"] if (f["stuck"] or {}).get(h) == "full"]:
-                say.append(f"{cap(YOUR[h])} has no room for {few(stuck)}. Make room there, then it comes by itself.")
+                say.append(no_room_on(h, stuck))
                 e["noted"] += ["full:" + h, "late:" + h]
                 continue
             say.append(("It's on your phone's page." if h in on else f"It's ready for your phone. {OPENING}") if h == "phone" else f"It's on its way to {YOUR[h]}." if on.get(h) else f"{cap(YOUR[h])} is off. It gets this when it wakes up.")
@@ -4918,8 +4936,9 @@ class Head:
             with self.lock:                     # all files of an errand, or none
                 e = self.known["errands"].get(f.get("errand"), {})
                 more = [o for o in self.known["files"] if o["id"] != f["id"] and f.get("errand") and o["errand"] == f["errand"]]
-            if self.free() < f["size"] - have + sum(o["size"] for o in more) + (200 << 20):
-                return self.no_room(f)
+            short = f["size"] - have + (200 << 20) - self.free()
+            if short + sum(o["size"] for o in more) > 0:
+                return self.no_room(f, short=short)
             self.full.pop(f["id"], None)
             if have < f["size"] or not have:
                 self.pull(f, part, have)
@@ -4967,15 +4986,15 @@ class Head:
     def free(self):
         return room(self.downloads)
 
-    def no_room(self, f):
-        """It stays on the PC, and he hears about it once. Of an errand all files come, or none."""
+    def no_room(self, f, **short):
+        """It stays on the PC, and he hears about it once. Of an errand all files come, or none. short: so much is missing for this one alone."""
         if f["id"] in self.full:
             return
         with self.lock:
             together = [o for o in self.known["files"] if o["id"] == f["id"] or f.get("errand") and o["errand"] == f["errand"]]
             self.full.update({o["id"]: True for o in together})
         with contextlib.suppress(Away, No):
-            self.ask("POST", f"/took/{f['id']}", {"problem": "full"})
+            self.ask("POST", f"/took/{f['id']}", {"problem": "full", **short})
         with self.lock:
             e, about = self.known["errands"].get(f.get("errand"), {}), f.get("errand") or f["id"]
             if about in self.known["said"] or e and "done" not in e["noted"]:       # the result says it, too

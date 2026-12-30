@@ -134,6 +134,11 @@ def tree(at):
     return out
 
 
+def read(at):
+    with open(at, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load(name, at):
     made = importlib.util.spec_from_file_location(name, at); m = importlib.util.module_from_spec(made); made.loader.exec_module(m); return m
 
@@ -325,6 +330,28 @@ cut_everywhere("putting it in", lambda s: s.put())
 def in_trial(app, state):
     M, s = fresh(app, state); s.put(); s.held.close(); assert tree(app) == three
 cut_everywhere("going back", lambda s: s.back("broke off"), in_trial)
+def by_setup(app, state):
+    """As the setup has it: beside Legion's own folder, and without the list."""
+    shutil.rmtree(app + ".new", ignore_errors=True); os.rename(f"{state}/updates/new", app + ".new"); os.unlink(app + ".new/latest")
+cut_everywhere("the setup puts it in", lambda s: s.take(s.app + ".new"), by_setup)
+def in_trial_again(app, state): in_trial(app, state); [put(f"{app}.new/{k}", v) for k, v in three.items()]
+cut_everywhere("the setup puts it in once more while it's on trial", lambda s: s.take(s.app + ".new"), in_trial_again)
+cut_everywhere("the setup takes it out again", lambda s: s.out(), in_trial)
+app, state = fetched(one, three, 3); by_setup(app, state); M, s = fresh(app, state); s.take(app + ".new")
+want("the setup's one is on trial, too", (tree(app) == three, s.now()["step"], os.path.exists(app + ".new")), (True, "trial", False))
+for k, v in files(4).items(): put(f"{app}.new/{k}", v)
+s.take(app + ".new"); want("one more before that one has proven itself", (K.number(app), s.now()["step"]), (4, "trial")); s.back("broke off")
+want("then the way back leads to the last one that ran", (tree(app) == one, s.now()["never"]), (True, [4]))
+for k, v in files(4).items(): put(f"{app}.new/{k}", v)
+s.take(app + ".new"); want("the person may try that one again", K.number(app), 4); s.held.close()
+def by_hand(what, new=None): return subprocess.run([sys.executable, "-I", (new or app) + "/keep.py", what, app, state], capture_output=True, text=True, timeout=60).stdout.strip()
+want("taken out again by the setup", (by_hand("out"), tree(app) == one, by_hand("out")), ("done", True, "not done"))
+for k, v in {**files(5), "keep.py": b"import nowhere\n"}.items(): put(f"{app}.new/{k}", v)
+M, s = fresh(app, state); s.take(app + ".new"); want("a keeper that doesn't run isn't let in by the setup either", (tree(app) == one, s.now()["step"]), (True, "")); s.held.close()
+nameless = files(6); del nameless["version.json"]; [put(f"{app}.new/{k}", v) for k, v in nameless.items()]
+want("one without a number doesn't take the number of the one before", (by_hand("in", app + ".new"), tree(app) == nameless, K.number(app)), ("done", True, 0))
+shutil.rmtree(app); shutil.rmtree(state); [put(f"{app}.new/{k}", v) for k, v in one.items()]
+want("the very first one: nothing to go back to, so no trial", (by_hand("in", app + ".new"), tree(app) == one, read(f"{state}/updates/now.json")["step"]), ("done", True, ""))
 app, state = fetched(one, three, 3); M, s = fresh(app, state); s.put(); s.back("broke off")
 want("gone back: that number never again, and what it brought along is gone", (tree(app) == one, s.now()["never"], s.now()["step"]), (True, [3], ""))
 for k, v in {**three, "latest": blob(listed(three, 3))}.items(): put(f"{state}/updates/new/{k}", v)
@@ -338,6 +365,31 @@ app, state = fetched(); M, s = fresh(app, state); M.safe = full; s.put(); M.safe
 want("no room for the way back: nothing is touched, again in an hour", (tree(app) == one, s.now()["step"], s.now()["later"] > time.time() + 3000), (True, "", True))
 app, state = fetched(); M, s = fresh(app, state); first, second = s, M.Swap(app, state, port=1); want("two keepers: only the first one touches anything", (first.mine, second.mine, second.put(), tree(app) == one), (True, False, None, True))
 app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); s.mend(); want("the setup put another one there meanwhile: that one stays", (K.number(app), s.now()["step"]), (7, ""))
+
+
+# ------------------------------------------------ the first ten minutes, on a pretend clock
+def trial(answers, begun=0, asleep=None, ends=None):
+    """Watched from `begun` seconds after the keeper came: (what it says, minutes until then, how often it asked). answers: from when to when it does. asleep: the PC is, from then on, for so long. ends: when it breaks off."""
+    app, state = fetched(); M, _ = fresh(app, state); _.held.close(); now, asked, slept = [5000.0], [0], [0]
+    def on(seconds):
+        now[0] += seconds
+        if asleep and not slept[0] and now[0] >= 5000 + asleep[0]:
+            slept[0] = asleep[1]; now[0] += slept[0]
+    M.time = types.SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0], "sleep": on})
+    s = M.Swap(app, state, port=1, steady=600, pause=3); s.note(step="trial", number=2); now[0] += begun; start = now[0]
+    def hello():
+        asked[0] += 1
+        return {"legion": 1, "number": 2} if any(a <= now[0] - start < b for a, b in answers) else {}
+    s.hello = hello; p = types.SimpleNamespace(poll=lambda: 1 if ends is not None and now[0] - start >= ends else None, returncode=1)
+    why = s.watch(p); s.held.close(); return why, round((now[0] - start - slept[0]) / 60), asked[0]
+always, later = (0, 1e9), 86400
+want("ten minutes, then it stays", trial([always], later), ("", 10, 200))
+want("the PC sleeps eight hours in between: that isn't time in which it has shown anything", trial([always], later, asleep=(later + 60, 28800))[:2], ("", 10))
+want("it never answers", trial([], later), ("didn't answer", 1, 20))
+want("it never answers, on a PC that has just started: also back, only later", trial([]), ("didn't answer", 5, 100))
+want("a PC that has just started, and it takes its time", trial([(200, 1e9)])[0], "")
+want("but once it has answered, it may not fall silent for long", trial([(0, 60)])[:2], ("didn't answer", 2))
+want("it breaks off", [trial([always], b, ends=30)[0] for b in (0, later)], ["broke off"] * 2)
 
 
 # ------------------------------------------------ all of it: the real keeper with the real legion.py

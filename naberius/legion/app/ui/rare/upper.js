@@ -4,6 +4,7 @@ import {Dice, SETS} from "./dice.js"
 import {AWAY, Hooks, Reel, load, pretend, slowly} from "./reel.js"
 import {Lid} from "./lid.js"
 import {Swarm, bats} from "./swarm.js"
+import {calendar} from "../calendar.js"
 // For one that does below what is done above: how the list stands, and never what stands in it. Which kind a row is, how long its name is, and which one is chosen
 const KINDS = {document: "text", text: "text", video: "video", picture: "picture", archive: "box", disk: "box", program: "other", sound: "other", other: "other"}
 const stands = m => {
@@ -26,7 +27,7 @@ export class Upper {
   touched() { this.last = Shell.clock(); if (this.due && !this.armed && !this.run && --this.wait <= 0) this.arms() }
   // Nobody may be in the middle of something. For set "a" nothing at all may be under way, since the names are gone for a while
   free(set) {
-    const m = this.m, s = Shell.screens(), a = document.activeElement, idle = x => !x || x.state === "none"; if (Shell.he && !Shell.he()?.here || !idle(m.looked) || !idle(Shell.seen?.()) || m.sought || m.showing || m.torn) return false; if (!s.both || s.role !== "main" || document.hidden || !m.st?.linked || !m.page) return false; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return false
+    if (!pretend() && !calendar.may("rare")) return false; const m = this.m, s = Shell.screens(), a = document.activeElement, idle = x => !x || x.state === "none"; if (Shell.he && !Shell.he()?.here || !idle(m.looked) || !idle(Shell.seen?.()) || m.sought || m.showing || m.torn) return false; if (!s.both || s.role !== "main" || document.hidden || !m.st?.linked || !m.page) return false; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return false
     if (Shell.copies().some(j => j.state === "going" || j.state === "waiting") || m.row.length || m.news.errands.some(e => e.state === "going")) return false; if ([...document.querySelectorAll("video, audio")].some(e => !e.paused)) return false; if (set === "b") return true
     return !m.layers.top && !m.marked.size && !m.pick && !m.going && !m.waking && m.st.online && !m.page.broken?.() && m.page.count() > 0 && !m.says.childElementCount && !m.news.errands.some(e => e.question && Date.now() / 1000 - (e.time || 0) < 600)
   }
@@ -36,7 +37,7 @@ export class Upper {
     try { if (set === "a") { const E = await load(name); if (this.armed !== id) return; const h = this.half = new E.Above(this.m, this.lid, {seed}); await slowly((function* () { yield* bats(); if (h.makes) yield* h.makes() })(), () => this.armed === id) } } catch (e) { Shell.log?.("rare: " + e.message); return lets() }
     while (Shell.clock() < begin) { await new Promise(r => setTimeout(r, 60)); if (this.armed !== id) return } while (this.ready !== id && Shell.clock() < at + LATE) await new Promise(r => setTimeout(r, 60))
     if (this.armed !== id || this.ready !== id || !this.free(set)) return lets()
-    const go = Shell.clock() + 200; this.armed = null; if (!Shell.tell({rare: {do: "go", id, begin: go}})) { this.wait = 1; return } this.run = {id, set, below: false, heard: Shell.clock()}; if (!pretend()) this.dice.begins()
+    const go = Shell.clock() + 200; this.armed = null; if (!Shell.tell({rare: {do: "go", id, begin: go}})) { this.wait = 1; return } this.run = {id, set, below: false, heard: Shell.clock()}; if (!pretend()) { this.dice.begins(); calendar.began() }
     if (set === "a") { const h = this.half; this.lid.locks(); this.reel = new Reel(go, n => { if (h.step(n)) { this.run.above = true; this.done() } }, n => h.paint(n)) }
     if (this.wants === "list") { let was = ""; this.tells = setInterval(() => { const list = stands(this.m), now = JSON.stringify(list); if (now !== was) { was = now; Shell.tell({rare: {do: "list", id, list}}) } }, 50) }
     this.watch = setInterval(() => { if (this.run && !this.run.below && Shell.clock() - this.run.heard > LOST && !document.hidden) this.cuts() }, 500)

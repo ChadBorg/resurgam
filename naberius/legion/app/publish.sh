@@ -6,8 +6,8 @@
 #   LEGION_KEY     where the signing key lies, as in build.sh. The same key signs the app and the list
 #   LEGION_PARTS   as in build.sh
 #   OUT            where the app is left for a look or for putting it on by hand (default: here)
-#   What people read is made of the number: 5 is 1.0.5, 15 is 1.1.5. Inside it stays a whole number that is never given twice
-#   AS             the number it shall have, 15 for 1.1.5, when some are to be left out. Only upwards, and at most ten at once: a slip far up couldn't be taken back
+#   What people read is made of the number: 5 is 1.0.5, 20 is 1.2.0, 100 is 2.0.0. The owner: a bundle of repairs turns the middle number, a big update the first one. Inside it stays a whole number that is never given twice
+#   AS             the number it shall have, 20 for 1.2.0, when some are to be left out. Only upwards, at most ten at once or to the next round ten or hundred: a slip far up couldn't be taken back
 #   REMOTE         instead of origin, for trying this. Then with a key of its own, since the last number is kept beside the key
 set -euo pipefail
 push=; [ "${1:-}" != --push ] || { push=1; shift; }
@@ -19,7 +19,7 @@ for s; do [ -n "$s" ] && [ ${#s} -lt 200 ] || { echo "Each sentence needs fewer 
 for s; do [[ ! $s =~ ^[A-Z_]+= ]] || { echo "\"$s\" belongs before the command, not behind it. Nothing was made." >&2; exit 1; }; done
 work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-publish-XXXXXX")"; trap 'rm -rf "$work"' EXIT
 g() { git -C "$repo" "$@"; }
-called() { echo "1.$(($1 / 10)).$(($1 % 10))"; }
+called() { echo "$(($1 / 100 + 1)).$(($1 / 10 % 10)).$(($1 % 10))"; }
 
 # which number: one more than the last one that is out. What lies there counts only if we have signed it, else whoever can write to the repo would choose our numbers:
 # one too high ends all updates for good, one that was there before is never taken by anybody. So the last one is also kept beside the key
@@ -37,7 +37,7 @@ what = keep.latest(sys.stdin.buffer.read()); sys.exit("What lies on the branch u
 elif [ "$got" != 2 ]; then echo "I can't ask $remote what is out already. Nothing was made." >&2; exit 1
 elif [ "$was" -gt 0 ]; then number=$((was + 1)); echo "$(called "$was") was given out from here, but the branch updates is gone." >&2; fi
 if [ -n "${AS:-}" ]; then
-    [[ $AS =~ ^[1-9][0-9]{0,8}$ ]] && [ "$AS" -ge "$number" ] && [ "$AS" -le $((number + 9)) ] || { echo "AS=$AS can't be: the next one is $number, and it goes up to $((number + 9)). Nothing was made." >&2; exit 1; }
+    [[ $AS =~ ^[1-9][0-9]{0,8}$ ]] && [ "$AS" -ge "$number" ] && { [ "$AS" -le $((number + 9)) ] || [ "$AS" -eq $(((number + 99) / 100 * 100)) ]; } || { echo "AS=$AS can't be: the next one is $number, and it goes up to $((number + 9)), or to $(((number + 99) / 100 * 100)) for a big one. Nothing was made." >&2; exit 1; }
     number=$AS
 fi
 new="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@")" date="$(date +%F)"
