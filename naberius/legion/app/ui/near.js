@@ -148,5 +148,5 @@ export function smalljaws(p, {open: o = 1, part = ""} = {}) {
   if (part === "back") return
   for (const [T, J] of [[U, up], [D, low]]) p.l("K", shut(T(J.jaw)), 2)
   p.p("G2", U(up.jaw)); p.p("G3", U(up.back)); p.l("L", U([[0, 7.2], [3.4, 10.2], [8, 12.4]]), 1); p.p("P2", D(low.jaw)); p.p("P3", D(low.back)); p.l("K", U([[-1, 3.4], [2.6, 5.4], [6.4, 9.4]]), 1); p.l("PR", D([[-.8, 6.8], [3.4, 11], [9.6, 13.2]]), 1)
-  for (const [T, J] of [[U, up], [D, low]]) for (const [a, b, c] of J.teeth) { const q = T([a, c, b]); p.l("K", [q[0], q[1], q[2]], 2.2, 2.2); p.p("C1", q); const h = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = T([T === U ? b : a, c, h]); p.p("C3", l); p.l("C3", [T([h])[0], q[1]], 1) }
+  for (const [T, J] of [[U, up], [D, low]]) for (const [a, b, c] of J.teeth) { const q = T([a, c, b]); p.l("K", [q[0], q[1], q[2]], 3.6, 3.6); p.p("C1", q); const h = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = T([T === U ? b : a, c, h]); p.p("C3", l); p.l("C3", [T([h])[0], q[1]], 1) }
 }
