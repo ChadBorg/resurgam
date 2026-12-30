@@ -4,7 +4,7 @@ import {readFileSync, existsSync} from "node:fs"
 import {inflateSync} from "node:zlib"
 import {pathToFileURL} from "node:url"
 const [ui, nab] = process.argv.slice(2), at = f => import(pathToFileURL(f)), bad = [], said = [], want = (what, ok, more = "") => { if (!ok) bad.push(`${what} ${more}`.trim()) }
-globalThis.Shell = {log: () => {}}; const {book, fills, drops, SHIPS} = await at(`${ui}/ahead.js`), {Stage, KEEP, packs, opens} = await at(`${ui}/stage.js`), {BOOKS, painted, sum, make} = await at(`${nab}/legion/ahead/make.mjs`)
+globalThis.Shell = {log: () => {}}; const {book, fills, drops, SHIPS, PATIENCE} = await at(`${ui}/ahead.js`), {Stage, KEEP, packs, opens} = await at(`${ui}/stage.js`), {BOOKS, painted, sum, make} = await at(`${nab}/legion/ahead/make.mjs`)
 const plain = f => { const b = inflateSync(readFileSync(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }, same = (a, b) => a.w === b.w && a.h === b.h && a.ox === b.ox && a.oy === b.oy && JSON.stringify(a.more ?? null) === JSON.stringify(b.more ?? null) && ["rows", "list", "dots"].every(k => a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i]))
 const store = () => Object.assign(Object.create(Stage.prototype), {kept: new Map(), soon: new Set(), bytes: 0}), wait = () => new Promise(r => setTimeout(r, 1)); let most = 0
 for (const [name, b] of Object.entries(BOOKS)) {
@@ -18,6 +18,8 @@ for (const [name, b] of Object.entries(BOOKS)) {
   most += name === "sword-short" ? 0 : s.bytes - before; said.push(`${name}: ${sheets.length} sheets, ${((s.bytes - before) / 1e6).toFixed(1)} MB, in ${n} bites`); drops(s, name); want("something of it stays in the store:", s.bytes === before && s.kept.size === 1 && !s.soon.size, name); drops(s, name)
 }
 if (SHIPS.length) { // without a file, or with a broken one, everything is painted as ever and nobody hears of a mistake
-  for (const f of [async () => ({ok: false, status: 404}), async () => { throw Error("gone") }, async () => ({ok: true, body: new Blob([new Uint8Array(50)]).stream()})]) { globalThis.fetch = f; const s = store(), go = fills(s, SHIPS[0]); let r; while (!(r = go.next()).done) await wait(); want("a file that isn't there:", r.value === false && !s.kept.size) } }
+  for (const f of [async () => ({ok: false, status: 404}), async () => { throw Error("gone") }, async () => ({ok: true, body: new Blob([new Uint8Array(50)]).stream()})]) { globalThis.fetch = f; const s = store(), go = fills(s, SHIPS[0]); let r; while (!(r = go.next()).done) await wait(); want("a file that isn't there:", r.value === false && !s.kept.size) }
+  // and one that never answers: he waits for a while, and then he paints it himself
+  { const real = performance.now; let now = 0; performance.now = () => now; globalThis.fetch = () => new Promise(() => {}); const s = store(), go = fills(s, SHIPS[0]); let r; while (!(r = go.next()).done && now < 1e6) { now += 80; await wait() } performance.now = real; want("a file that never comes, and he waits for it:", r.value === false && !s.kept.size && now <= PATIENCE + 200, `${now} ms`) } }
 want("too much of it at once beside his round (26 MB):", most + 26e6 <= KEEP, `${(most / 1e6).toFixed(1)} MB`)
 console.log(bad.length ? "WRONG:\n  " + bad.join("\n  ") : `Sheets that come along: ${said.join("; ") || "none"}`); process.exit(bad.length ? 1 : 0)

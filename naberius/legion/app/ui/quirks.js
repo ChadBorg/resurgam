@@ -212,7 +212,7 @@ const turns = gone => function* (me) { const b = me.s.book; me.stop("mid"); me.b
 // When one of them has its turn (how often: pace.js), never the same twice in a row, and rather one that hasn't been for long. Whether he may at all, the cave says (idle, free in below.js).
 // While the Thor is hot there's none of them, only the lace, once
 export class Whims {
-  constructor(cave, all = QUIRKS) { this.cave = cave; this.life = cave.life; this.all = all; this.past = []; try { const was = JSON.parse(sessionStorage.getItem("quirks")); if (Array.isArray(was)) this.past = was.filter(n => Object.hasOwn(all, n)) } catch { /* then he has no memory of it */ } this.waits(SOON) }
+  constructor(cave, all = QUIRKS) { this.cave = cave; this.life = cave.life; this.all = all; this.past = []; this.had = false; try { const was = JSON.parse(sessionStorage.getItem("quirks")); if (Array.isArray(was)) this.past = was.filter(n => Object.hasOwn(all, n)) } catch { /* then he has no memory of it */ } this.waits(SOON) }
   waits(w = HABITS) { this.left = 24 * this.life.between(...w); this.next = this.picks(); this.made = null }
   picks() {
     const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
@@ -228,8 +228,8 @@ export class Whims {
     if (this.left > 0) this.left--; if (this.left > 0 || this.made !== c.stage || !c.free()) return null
     const name = this.next, names = Object.keys(this.all); this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
   }
-  // called: somebody wants something of him
-  *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (WHEN[name] || this.all[name])(l, {called}) } finally { l.quirk = null; this.waits() } }
+  // called: somebody wants something of him. had: he has had one since the cave was opened, so from now on he may get up (reads in below.js)
+  *plays(name, called) { const l = this.life; l.quirk = name; try { yield* (WHEN[name] || this.all[name])(l, {called}) } finally { l.quirk = null; this.had = true; this.waits() } }
 }
 export const plays = {itch: (l, o) => l.run(itch(l, o), "show"), page: (l, o) => l.run(page(l, o), "show"), shoulder: (l, o) => l.run(shoulder(l, o), "show"), eats: (l, o) => l.run(eats(l, o), "show"), lost: (l, o) => { l.run(l.looksUp()); l.later(47, () => l.run(lost(l, o), "show")) },
   airs: (l, o) => { l.hot = 2; return l.run(airs(l, o), "show") },

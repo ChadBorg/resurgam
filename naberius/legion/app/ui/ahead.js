@@ -12,9 +12,10 @@ export function book(buffer) {
 export async function opens(name) { const r = await fetch(`ahead-${name}.bin`); if (!r.ok) throw Error(`ahead-${name}.bin: ${r.status}`); return book(await new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()) }
 // There's nothing to do just now: whoever asks comes again in the next moment (below.js, bites)
 export const WAIT = Symbol("wait")
+export const PATIENCE = 20e3          // ms. A file that takes longer than that doesn't come at all, and he'd sit there and wait for it all evening
 // For Cave.ahead, before the scene's own paints: one yield after each bite. It returns true when all of it is in the store, then paints() has nothing left to do
 export function* fills(stage, name) {
-  if (!SHIPS.includes(name)) return false; let got = null, no = null; opens(name).then(b => { got = b }, e => { no = e }); while (!got && !no) yield WAIT; if (no) { Shell.log?.(`ahead: ${no.message}`); return false }
+  if (!SHIPS.includes(name)) return false; let got = null, no = null; const since = performance.now(); opens(name).then(b => { got = b }, e => { no = e }); while (!got && !no) { yield WAIT; if (!got && performance.now() - since > PATIENCE) no ||= Error(`ahead-${name}.bin: it doesn't come`) } if (no) { Shell.log?.(`ahead: ${no.message}`); return false }
   let n = 0; for (const [key, p] of got.sheets) { stage.takes(key, p); stage.needs(key); if (++n % 40 === 0) yield } (stage.came ||= new Map()).set(name, got.sheets.map(s => s[0])); return true
 }
 // It has been played, or won't be: its sheets leave the store again
