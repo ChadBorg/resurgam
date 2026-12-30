@@ -8,9 +8,13 @@ import {stone, abgr} from "./stone.js"
 export const SPINE = {on: true, pulls: true}
 // The middle of the spine, where the candle's corner stands beside it, and where the stone behind the chosen name begins and how long it is
 export const MIDDLE = 80, CANDLE = 77, STONE = 87, LONG = 186
-// How the chain goes. late: ms from one bone to the next. swing: how fast a bone swings, 70 is 90 ms to and fro. calm: how soon that's over, going up it's lighter and swings less. early: so many points before the candle
-// is there the bones are, so they arrive with speed and swing past their place. run: the same two while the stick is held, then it runs evenly and settles nowhere. play: how far two bones can come apart or together, in points
-export const PULL = {late: 10, swing: 70, calm: {down: .3, up: .42}, early: 4, run: {swing: 30, calm: .8, for: 125}, play: {apart: 4, close: 2}, most: 3, taut: 3}
+// How the chain goes: one step, the end of the list, and the run while the stick is held. late: ms from one bone to the next, never more than last for the furthest. swing: how fast a bone swings, 62 is 100 ms to and fro. calm: how soon
+// that's over. early: so many points before the candle is there the bones are. play: how far two bones can come apart or together, in points, and knock how hard they come off one another
+// Only a step: past: how many points a bone swings past its place going down and going up, own: by how much no two are alike, longer: the further out the longer it goes on. The candle's own bone doesn't swing, it's held
+export const PULL = {
+  step: {late: 20, last: 120, swing: 62, calm: .22, early: 5, play: {apart: 8, close: 6}, knock: .4, past: {down: 2.8, up: 1.9}, own: .2, longer: .03, held: 150},
+  jolt: {late: 10, last: 1e3, swing: 70, calm: .3, early: 4, play: {apart: 4, close: 2}, knock: .3},
+  run: {late: 10, last: 1e3, swing: 30, calm: .8, early: 0, play: {apart: 4, close: 2}, knock: .3, for: 125}, most: 3, taut: 3}
 const SPARE = 5, FAR = [186, 190, 184, 188, 252, 185, 296, 282, 236, 186], BAND = [54, 110], PACE = {comes: 70, goes: 240, opens: 90, shuts: 260, run: 220, glow: 700, press: 90}
 const tones = l => Uint32Array.from(l.split(" ").map(abgr)), clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ease = t => t * t * (3 - 2 * t), lum = c => (c & 255) * .3 + (c >> 8 & 255) * .59 + (c >> 16 & 255) * .11
 // The wall and what lies in shadow, the bone round the candle, the other bones, bone in the light of each device, the stone behind the chosen name
@@ -61,28 +65,36 @@ export function plate(k, far) {
 // The chain by itself, without a picture. Every bone knows where it will hang, its place, and off says how far it still is from there. The candle's bone goes first, and each
 // of the others does what the one before it did, a little later, and swings a little further than it should
 export class Chain {
-  constructor(n) { this.n = n; this.size = n + 2 + 2 * SPARE; this.off = new Float32Array(this.size); this.fast = new Float32Array(this.size); this.root = new Float32Array(n + 1); this.shake = new Float32Array(n + 1); this.was = []; this.t = 0; this.goal = 0; this.scale = 1; this.way = 1; this.taut = 0; this.still = true; this.runs = -1 }
+  constructor(n) { this.n = n; this.size = n + 2 + 2 * SPARE; this.off = new Float32Array(this.size); this.fast = new Float32Array(this.size); this.root = new Float32Array(n + 1); this.shake = new Float32Array(n + 1); this.came = new Uint8Array(this.size); this.own = Float32Array.from({length: this.size}, (_, i) => PULL.step.own * ((i & 1 ? 1 : -1) * .6 + (grain(i, 5) - .5) * .8));          // no bone swings in step with the next
+     this.was = []; this.t = 0; this.goal = 0; this.scale = 1; this.way = 1; this.taut = 0; this.still = true; this.runs = -1 }
   at(k) { return this.off[k + 1 + SPARE] }
+  // Every bone one can see hangs where it should and hardly moves
+  get calms() { for (let k = -1; k <= this.n; k++) if (Math.abs(this.at(k)) >= .5 || Math.abs(this.fast[k + 1 + SPARE]) > 30) return false; return true }
   rests() { this.off.fill(0); this.fast.fill(0); this.root.fill(0); this.shake.fill(0); this.was = []; this.scale = 1; this.taut = 0; this.still = true; this.runs = -1 }
   // The candle wants to go rows further. left: how far it and the names still have to go for that, in points. Every bone gets the place of the one before it. A long way is a pull of a few bones, and while the stick is held it's always one: any faster and to the eye it would run the other way
   pulls(rows, left, running) {
     if (!rows) return; const d = Math.sign(rows), much = Math.abs(rows), n = d * (running ? 1 : Math.min(much, PULL.most)), before = this.was.length ? this.was[this.was.length - 1][1] : 0, {off, fast, size} = this, o = off.slice(), f = fast.slice()
     for (let i = 0; i < size; i++) { const j = clamp(i - n, 0, size - 1); off[i] = o[j] - n * ROW; fast[i] = f[j] } for (const w of this.was) w[1] -= n * ROW; if (!this.was.length) this.was.push([this.t, -n * ROW])
-    this.scale = left ? Math.min(1, Math.abs((before - n * ROW) / left)) : 1; this.way = d; this.still = false; if (running) this.runs = this.t + PULL.run.for
+    this.scale = left ? Math.min(1, Math.abs((before - n * ROW) / left)) : 1; this.way = d; this.hard = this.still = false; this.came.fill(0); if (running) this.runs = this.t + PULL.run.for
   }
   // A bit of time. row: where the candle stands, left: how far it still has to go, from 0 it's there
   goes(ms, row, left) {
     if (this.still && !this.taut) return false; const {off, fast, n, size, was} = this, first = was.length ? was[was.length - 1][1] : 0, last = -left * this.scale, t0 = this.t, steps = Math.max(1, Math.ceil(ms / 2)), dt = ms / steps / 1000, mid = row + 1 + SPARE, then = t => { let i = was.length - 1; while (i > 0 && was[i][0] > t) i--; const a = was[i], b = was[i + 1]; return !b || t <= a[0] ? a[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) }
-    const runs = t0 < this.runs, swing = runs ? PULL.run.swing : PULL.swing, w2 = swing ** 2, damp = 2 * swing * (runs ? PULL.run.calm : this.way > 0 ? PULL.calm.down : PULL.calm.up), soon = v => { const a = Math.abs(v); return runs || a >= ROW ? v : Math.sign(v) * Math.max(0, a - PULL.early * (1 - a / ROW)) }; let most = 0
+    const runs = t0 < this.runs, how = runs ? PULL.run : this.hard ? PULL.jolt : PULL.step, step = how === PULL.step, {play, early} = how, soon = v => { const a = Math.abs(v); return a >= ROW ? v : Math.sign(v) * Math.max(0, a - early * (1 - a / ROW)) }; let most = 0
     for (let s = 1; s <= steps; s++) {
       this.t = t0 + ms * s / steps; was.push([this.t, first + (last - first) * s / steps])
-      for (let i = 0; i < size; i++) { const m = Math.abs(i - mid), goal = soon(then(this.t - m * PULL.late)) + this.taut * Math.min(m, PULL.taut); fast[i] += (w2 * (goal - off[i]) - damp * fast[i]) * dt; off[i] += fast[i] * dt }
+      for (let i = 0; i < size; i++) {
+        const m = Math.abs(i - mid), held = step && !m, own = step ? this.own[i] : 0, e = then(this.t - Math.min(m * how.late, how.last)), goal = (held ? e : soon(e)) + this.taut * Math.min(m, PULL.taut), swing = held ? how.held : how.swing * (1 + own), calm = held ? 1 : step ? how.calm * (1 - how.longer * m) : how.calm
+        fast[i] += swing * (swing * (goal - off[i]) - 2 * calm * fast[i]) * dt; off[i] += fast[i] * dt
+        // it's there, and it's caught like a link at the end of its play: from here on it swings by itself, so and so far past its place, less if the one before it has already dragged it further
+        if (step && !this.came[i] && !goal && off[i] * this.way > -.5) { this.came[i] = 1; if (m) fast[i] = this.way * 1.35 * swing * Math.sqrt(Math.max(0, ((this.way > 0 ? how.past.down : how.past.up) * (1 - own / 2)) ** 2 - Math.max(0, off[i] * this.way) ** 2)) }
+      }
       // two bones can't get further apart than their sinews let them, nor into one another: the one nearer to the candle takes the next along
-      for (const d of [-1, 1]) for (let i = mid + d; i >= 0 && i < size; i += d) { const gap = (off[i] - off[i - d]) * d, over = gap > PULL.play.apart ? gap - PULL.play.apart : gap < -PULL.play.close ? gap + PULL.play.close : 0; if (over) { off[i] -= over * d; if ((fast[i] - fast[i - d]) * d * over > 0) fast[i] = fast[i - d] - .3 * (fast[i] - fast[i - d]) } }
+      for (const d of [-1, 1]) for (let i = mid + d; i >= 0 && i < size; i += d) { if (step && this.came[i] && (this.came[i - d] || i - d === mid)) continue; const gap = (off[i] - off[i - d]) * d, over = gap > play.apart ? gap - play.apart : gap < -play.close ? gap + play.close : 0; if (over) { off[i] -= over * d; if ((fast[i] - fast[i - d]) * d * over > 0) fast[i] = fast[i - d] - how.knock * (fast[i] - fast[i - d]) } }
       // the ribs hold on to the wall. Only their roots are dragged along a little by what runs past them, and tremble when it lets go
-      for (let k = 0; k <= n; k++) { const v = fast[k + SPARE + 1], y = off[k + SPARE + 1]; this.shake[k] += (15e3 * (.006 * v * (.7 + .5 * Math.sin(y / ROW * 2 * Math.PI)) - this.root[k]) - 50 * this.shake[k]) * dt; this.root[k] = clamp(this.root[k] + this.shake[k] * dt, -1.4, 1.4) }
+      for (let k = 0; k <= n; k++) { const v = fast[k + SPARE + 1], y = off[k + SPARE + 1]; this.shake[k] += (15e3 * (.006 * v * (.7 + .5 * Math.sin(y / ROW * 2 * Math.PI)) - this.root[k]) - (Math.abs(v) < 25 && Math.abs(y) < .5 ? 200 : 50) * this.shake[k]) * dt; this.root[k] = clamp(this.root[k] + this.shake[k] * dt, -1.4, 1.4) }
     }
-    while (was.length > 2 && was[1][0] < this.t - size * PULL.late) was.shift()
+    while (was.length > 2 && was[1][0] < this.t - Math.max(PULL.step.last, size * PULL.run.late)) was.shift()
     for (let i = 0; i < size; i++) most = Math.max(most, Math.abs(off[i] - this.taut * Math.min(Math.abs(i - mid), PULL.taut)), Math.abs(fast[i]) / 40); for (let k = 0; k <= n; k++) most = Math.max(most, Math.abs(this.root[k]), Math.abs(this.shake[k]) / 60)
     if (!left && most < .45 && was[0][1] === 0) { if (!this.taut) this.rests(); return false } return true
   }
@@ -102,7 +114,9 @@ export class Spine {
   // Nothing of it moves: so it's switched, or Android has its animations off
   get stands() { return !SPINE.pulls || !!this.less?.matches }
   joint(k) { return this.main.geo.head + k * ROW - 1 }
-  hew() { const n = this.main.geo.n; this.ribs = []; this.shut = []; this.hung = []; this.open = []; for (let k = -1; k <= n; k++) { const page = [-this.joint(k), this.wall.h - this.joint(k)]; if (k < n) this.ribs.push(rib(k, 1, page), rib(k, -1, page)); this.shut.push(bone(k, false)); this.hung.push(bone(k, false, page)); this.open.push(k >= 0 && k < n ? bone(k, true, page) : null) } this.hewn = true }
+  hew() { const n = this.main.geo.n; this.ribs = []; this.shut = []; this.hung = []; this.open = []; for (let k = -1; k <= n; k++) { const page = [-this.joint(k), this.wall.h - this.joint(k)]; if (k < n) this.ribs.push(rib(k, 1, page), rib(k, -1, page)); const b = bone(k, false); this.shut.push(b); this.hung.push(page[0] > -12 || page[1] < 28 ? bone(k, false, page) : b) } this.hewn = true }
+  // The bone with the candle is hewn when a candle stands in it for the first time
+  parted(k) { return this.open[k] ||= bone(k, true, [-this.joint(k), this.wall.h - this.joint(k)]) }
   // Where words stand the bones keep back: nothing there gets lighter than words can bear. The names count where they'll stand when the list has arrived
   quiet() {
     this.calmed = true; const {calm, main} = this, {w, h} = this.wall, u = main.u, o = this.wall.c.getBoundingClientRect(), way = (main.list.scroll - main.list.goal) * u; calm.fill(0); const range = this.range ||= document.createRange()
@@ -113,7 +127,7 @@ export class Spine {
   wakes() { if (this.here && !this.going) { this.going = true; requestAnimationFrame(() => this.loops()) } }
   loops() { this.going = false; if (!this.here) return; if (this.main.going) return this.wakes(); this.draws() }          // while the candle is on its way it calls for every picture itself
   // Told by the page: a button wanted to go on where there's nothing more. held: it's still down
-  ends(way) { if (!this.here || this.stands) return; const c = this.chain; if (c.taut === way) return; c.taut = way; c.way = way; c.still = false; if (!c.was.length) c.was.push([c.t, 0]); for (let i = 0; i < c.size; i++) c.fast[i] += way * 110; this.crumbs(way, performance.now()); this.knock(1.15); this.wakes() }
+  ends(way) { if (!this.here || this.stands) return; const c = this.chain; if (c.taut === way) return; c.taut = way; c.way = way; c.hard = true; c.still = false; if (!c.was.length) c.was.push([c.t, 0]); for (let i = 0; i < c.size; i++) c.fast[i] += way * 110; this.crumbs(way, performance.now()); this.knock(1.15); this.wakes() }
   loose() { const c = this.chain; if (!c?.taut) return; c.taut = 0; c.still = false; this.wakes() }
   crumbs(way, t) { const y = this.joint(Math.max(0, this.row)); for (let i = 0; i < 7; i++) { const r = k => grain(++this.count || (this.count = 1), k); this.dust.push({x: MIDDLE - 12 + 24 * r(1), y: y + (way > 0 ? -4 : 16) - 30 * r(7), vx: (r(2) - .5) * 14, vy: 4 + 14 * r(3), t: t + 60 * r(4), long: 200 + 170 * r(5), c: r(6)}) } }
   // Bone on bone, below in the cave: that's where the sounds are
@@ -125,8 +139,9 @@ export class Spine {
     if (row !== this.row) { this.row = row; this.runs = less ? -1e9 : t; this.calmed = false }
     // from the rail and back the candle flies: then nobody pulls
     if (this.list !== list) { this.list = list; this.flies = true; chain.rests() } const [x, y] = main.pos || spot || [0, 0], away = i * ROW - (y + 3 - G.head + L.scroll), left = this.flies || i < 0 || Math.abs(away) < .5 ? 0 : away; if (this.flies && !main.going) this.flies = false
-    if (i !== this.i) { const by = i - this.i, was = this.i; this.i = i; this.calmed = false; if (was >= 0 && i >= 0 && !less && !this.flies) { const quick = t - (this.stepped ?? -1e9) < 150; this.stepped = t; chain.taut = 0; chain.pulls(by, away, quick); this.knock((quick ? .4 + .1 * (i & 1) : 1) * (by > 0 ? 1 : .8)) } else chain.rests() }
-    if (less) chain.rests(); else if (chain.goes(dt, Math.max(0, row), left)) busy = true; this.ring = row < 0 ? null : this.flies || less ? this.joint(row) : Math.round(y) + 2
+    if (i !== this.i) { const by = i - this.i, was = this.i; this.i = i; this.calmed = false; if (was >= 0 && i >= 0 && !less && !this.flies) { const quick = t - (this.stepped ?? -1e9) < 150; this.stepped = t; chain.taut = 0; chain.pulls(by, away, quick); const loud = (quick ? .4 + .1 * (i & 1) : 1) * (by > 0 ? 1 : .8); this.knock(loud); this.rattles = quick ? 0 : loud * .32 } else chain.rests() }
+    if (less) chain.rests(); else if (chain.goes(dt, Math.max(0, row), left)) busy = true; if (this.rattles && !left && chain.calms) { if (!chain.hard && !less) this.knock(this.rattles); this.rattles = 0 }          // the last bone comes to rest, and one hears that too, much softer
+    this.ring = row < 0 ? null : this.flies || less ? this.joint(row) : Math.round(y) + 2
     const to = (v, goal, by) => (less ? goal : v < goal ? Math.min(goal, v + by) : Math.max(goal, v - by)); for (let k = 0; k < G.n; k++) { const a = this.lift[k] || 0, b = to(a, k === row ? 1 : 0, dt / (k === row ? PACE.comes : PACE.goes)); if (a !== b) busy = true; this.lift[k] = b }
     for (let k = 0; k < this.gap.length; k++) { const goal = gapped(k - 1, row), v = this.gap[k], b = to(v, goal, 2 * dt / (Math.abs(goal) > Math.abs(v) ? PACE.opens : PACE.shuts)); if (b !== v) busy = true; this.gap[k] = b }
     const p = less ? 1e9 : t - this.opened; this.press = p < PACE.press ? 1 : Math.max(0, 1 - (p - PACE.press) / 160); if (p < 260 || !less && t - this.runs < PACE.glow) busy = true
@@ -146,7 +161,7 @@ export class Spine {
     // what runs through the candle's bone passes behind it, and nothing of that is seen in the hollow
     const ring = row < 0 ? null : this.ring, under = [], over = []; let passes = false; for (let k = -1 - SPARE; k <= n + SPARE; k++) { const y = this.joint(k) + Math.round(chain.at(k)), far = ring === null ? 99 : y - ring; if (y < -30 || y > h + 12 || Math.abs(far) < 2) continue; if (Math.abs(far) < 18) passes = true; (far < 18 ? under : over).push([(y === this.joint(k) ? this.hung : this.shut)[(k + 1 + 2 * (n + 2)) % (n + 2)], y]) }
     for (const [p, y] of under) this.lay(p, y, 90, a, b); if (passes) for (let y = Math.max(0, ring + 1); y < Math.min(h, ring + 21); y++) for (let x = Math.max(a, 72); x < Math.min(b, 90); x++) if (((x - 80.8) / 8) ** 2 + ((y - ring - 10.6) / 9) ** 2 < 1) { const i = y * w + x; there[i] = high[i] = tag[i] = 0 }
-    if (ring !== null) this.lay(this.open[row + 1], ring, 90, a, b); for (const [p, y] of over) this.lay(p, y, 90, a, b)
+    if (ring !== null) this.lay(this.parted(row), ring, 90, a, b); for (const [p, y] of over) this.lay(p, y, 90, a, b)
     for (let y = 0; y < h; y++) for (let x = Math.max(0, a - 1), i = y * w + x, end = Math.min(w, b + 1); x < end; x++, i++) if (there[i]) {
       const l = x ? -1 : 0, r = x < w - 1 ? 1 : 0, u = y ? -w : 0, d = y < h - 1 ? w : 0, gx = (high[i + u + r] - high[i + u + l] + 2 * (high[i + r] - high[i + l]) + high[i + d + r] - high[i + d + l]) / 8, gy = (high[i + d + l] - high[i + u + l] + 2 * (high[i + d] - high[i + u]) + high[i + d + r] - high[i + u + r]) / 8, q = Math.hypot(gx, gy, 1); nx[i] = -gx / q; ny[i] = -gy / q }
     // how far it is to the next bone, up to 16, for the shadows
