@@ -4,7 +4,7 @@
 export const NOTES = `
 2.0.0  2026-12-30
 New
-- His ring becomes a gun, the gun becomes a glove, and the glove stays on him.
+- His ring becomes a gun, the gun a glove, and the glove stays on him.
 - His staff can tear itself into a grand one. That stays with him, too.
 - A sword grows out of his tail, and he chops the screen in two.
 - A wall holds back a legion. They punch it until an arm breaks through.
@@ -15,7 +15,7 @@ New
 Better
 - The list hangs on his spine. Go down, and you pull it like a chain.
 - Six new signs on the left. They move when you choose and press them.
-- His arms, elbows and wrists are drawn anew, and his teeth are a hound's.
+- His arms and wrists are drawn anew, and his teeth are a hound's.
 - The keyboard comes by itself, with the Thor's battery above it.
 Fixed
 - One press brings the Thor its update, from the next one on.

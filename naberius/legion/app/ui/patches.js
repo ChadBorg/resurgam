@@ -34,25 +34,25 @@ const CUT = {
   7: [".########", "#########", "########.", "#....###.", ".....###.", "....###..", "....###..", "...###...", "...###...", "..###....", "..###....", "..###....", "..##.....", "..##.....", "..#......"],
   8: ["...###...", ".#######.", "###..####", "###...###", "####..##.", ".######..", "..#####..", ".########", "###..####", "##....###", "##....###", "###...###", "####.###.", ".######..", "...##...."],
   9: ["....#....", "..#####..", ".###.###.", "###...###", "###...###", "###...###", "####.####", ".########", "..###.###", "......###", ".....###.", "....####.", "...####..", "..###....", ".##......"],
-  ".": ["", "", "", "", "", "", "", "", "", "", "", "", ".##", "###", "##."]}
+  ".": ["", "", "", "", "", "", "", "", "", "", "", ".#.", "###", "###", ".#."]}
 const HIGH = 15, wideOf = r => Math.max(...r.map(q => q.length))
 // shade in the cut above and left of a stroke, its ground, the side that catches the light; and the lip outside. Folded: dry stone dust lies in it. Open: blood stands in it. By how near the candle is
-const DRY = [["#1b1719", "#4a3f3d", "#75655b", "#1d1a23"], ["#2b2224", "#6a5a50", "#a3917f", "#2a2530"], ["#3d2620", "#c9a06a", "#fff0d2", "#5f3a28"]], WET = [["#1c0508", "#7a1424", "#b02a34", "#1d1a23"], ["#2a070c", "#96192a", "#d63c3a", "#2a2530"], ["#36080f", "#c8252f", "#ff8a5c", "#5f3a28"]]
+const DRY = [["#3a3136", "#6d6064", "#857779", "#1d1a23"], ["#4a3f42", "#8b7b78", "#ab9a92", "#2a2530"], ["#8a6448", "#e6c69a", "#fff0d2", "#5f3a28"]], WET = [["#4a0c16", "#a81c2a", "#c0303a", "#1d1a23"], ["#560e1a", "#c02432", "#dc4642", "#2a2530"], ["#8a1822", "#e23c34", "#ff7a58", "#5f3a28"]]
 export function numeral(text, open) {
   const all = [...text].map(k => CUT[k] || CUT["."]), w = all.reduce((n, r) => n + wideOf(r) + 2, -2), c = canvas(w + 2, HIGH + 2, "cut"), on = new Set(); let x0 = 0
   for (const r of all) { r.forEach((q, y) => [...q].forEach((k, x) => { if (k === "#") on.add((y + 1) * 256 + x + x0 + 1) })); x0 += wideOf(r) + 2 }
   const at = (x, y) => on.has(y * 256 + x); c.paints = lit => stamp(c, `cut ${text}${open}${lit}`, g => {
-    const [shade, ground, side, lip] = (open ? WET : DRY)[lit]; for (let y = 0; y < HIGH + 2; y++) for (let x = 0; x < w + 2; x++) { const k = at(x, y) ? !at(x, y - 1) || !at(x - 1, y) && at(x + 1, y) ? shade : !at(x, y + 1) || !at(x + 1, y) ? side : ground : at(x, y - 1) || at(x - 1, y) ? lip : at(x + 1, y) || at(x, y + 1) ? "#030204" : ""; if (k) { g.fillStyle = k; g.fillRect(x, y, 1, 1) } }
+    const [shade, ground, side, lip] = (open ? WET : DRY)[lit]; for (let y = 0; y < HIGH + 2; y++) for (let x = 0; x < w + 2; x++) { const k = at(x, y) ? !at(x, y - 1) ? shade : !at(x, y + 1) || !at(x + 1, y) ? side : ground : at(x, y - 1) || at(x - 1, y) ? lip : at(x + 1, y) || at(x, y + 1) ? "#030204" : ""; if (k) { g.fillStyle = k; g.fillRect(x, y, 1, 1) } }
   }); return c
 }
 // What stands before each line: one of the flock, wings open, as small as it can be and still be one
-const BAT = ["#.....#", "##.#.##", "#######", ".#.#.#."], FUR = ["#5c4a50", "#8a6f6c", "#f0503f"]
-const bullet = () => { const c = canvas(7, 4, "bullet"); c.paints = lit => stamp(c, "bullet" + lit, g => { g.fillStyle = FUR[lit]; BAT.forEach((r, y) => [...r].forEach((k, x) => { if (k === "#") g.fillRect(x, y, 1, 1) })) }); return c }
+const BAT = ["#..#.#..#", "##.###.##", "#########", "#..###..#", "....#...."], FUR = ["#6a5a66", "#8f7a80", "#f0503f"]
+const bullet = () => { const c = canvas(9, 5, "bullet"); c.paints = lit => stamp(c, "bullet" + lit, g => { g.fillStyle = FUR[lit]; BAT.forEach((r, y) => [...r].forEach((k, x) => { if (k === "#") g.fillRect(x, y, 1, 1) })) }); return c }
 // Everything of a row that is painted goes with the light as one
 const both = l => ({paints(lit) { for (const c of l) if (c.paints) c.paints(lit); else shine(c, lit) }})
 const FONT = "500 16px Chakra", pen = document.createElement?.("canvas").getContext?.("2d"), wide = w => { pen.font = FONT; return pen.measureText(w).width }
 // How wide the picture beside a group and the bat before a line are, with the gaps behind them, and what a row keeps free at its ends: in points, as in app.css
-const LEFT = 23 + 4, BEFORE = 10, ENDS = 7
+const LEFT = 23 + 4, BEFORE = 12, ENDS = 7
 Object.assign(Main.prototype, {
   // What is open and where one was stays as long as the app is open
   patchPage(way = ["Settings"]) {
@@ -65,7 +65,7 @@ Object.assign(Main.prototype, {
       L.i = h; laid = ""; lays(); const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide()
     }
     const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
-      comes() { if (!K.at || P.was) return; P.was = true; lays(); requestAnimationFrame(() => { if (M.page === P && K.at) { M.list.go(find(K.at)) } }) }, moved(i) { P.was = true; if (all[i]) K.at = all[i] },
+      where: () => (lays(), K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i] },
       sized() { if (lays()) M.refresh() },
       draw(r, i) {
         const x = all[i]; r.key = ""; r.word = r.nail = null; if (!x) return; const open = K.open.has(x.v.number); r.classList.add("patch", "plain"); r.classList.toggle("ver", !x.lines); r.classList.toggle("drops", !!x.lines && dropped?.v === x.v && performance.now() - dropped.t < 250)

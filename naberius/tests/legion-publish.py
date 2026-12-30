@@ -1,5 +1,5 @@
 """Giving out a new version (legion/app/publish.sh), with a key and a repo of its own and a pretend app: whoever can only write to the repo decides nothing there, not even the number."""
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile, time
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 if not shutil.which("git") or not shutil.which("openssl"):
     sys.exit("WRONG: publish.sh can't be tried, git or openssl is missing here")
@@ -40,8 +40,17 @@ def commit(who, says):
     run("git", "add", "-A"); run("git", "-c", f"user.name={who}", "commit", "-q", "--author", f"{who} <x@example.invalid>", "-m", says)
 
 
+def notes(text):
+    """What the page "Patch notes" says, as it is committed."""
+    os.makedirs(f"{to}/legion/app/ui", exist_ok=True)
+    with open(f"{to}/legion/app/ui/patch-notes.js", "w") as f:
+        f.write(f"// a comment\nexport const NOTES = `\n{text}\n0.9.0  2026-01-01\nNew\n- The very first.\n`\n")
+
+
 def mine(text):
-    """What the committed tools/version.json says, from which Legion on the Go reads its own number."""
+    """What the committed tools/version.json says, from which Legion on the Go reads its own number. A right number has its patch notes, too."""
+    if type(text) is int:
+        notes(f"{text // 100 + 1}.{text // 10 % 10}.{text % 10}  {time.strftime('%Y-%m-%d')}\nNew\n- Something.\n")
     text = json.dumps({"number": text}) + "\n" if type(text) is int else text; os.makedirs(f"{to}/tools", exist_ok=True)
     with open(f"{to}/tools/version.json", "w") as f:
         f.write(text)
@@ -85,6 +94,13 @@ for text, says in ((7, "says 7."), ('{"number": "1"}\n', 'says "1".'), ("{", "sa
 with open(f"{to}/tools/version.json", "w") as f:
     f.write('{"number": 1}\n')
 ok, said = publish("--push", "Something."); want("right in the folder, but not committed: the same", (ok, "says null." in said, *nothing(said)), (False, True, True, False, "")); mine(1)
+day = time.strftime("%Y-%m-%d")
+for name, text in (("only an older version", ""), ("this one further down", f"1.0.2  {day}\nNew\n- Later.\n\n1.0.1  {day}\nNew\n- Now.\n"), ("this one without a single line", f"1.0.1  {day}\nNew\n"), ("a number that only looks like it", f"11.0.1  {day}\nNew\n- Another.\n")):
+    notes(text); commit("Builder", "the notes"); ok, said = publish("--push", "Something."); want(f"in the patch notes stands {name}: nothing goes out, and it says where to write", (ok, "nothing about 1.0.1" in said, "ui/patch-notes.js" in said, *nothing(said)), (False, True, True, True, False, ""))
+os.remove(f"{to}/legion/app/ui/patch-notes.js"); commit("Builder", "no notes"); ok, said = publish("--push", "Something."); want("no patch notes at all: the same", (ok, "nothing about 1.0.1" in said, *nothing(said)), (False, True, True, False, ""))
+notes(f"1.0.1  {day}\nNew\n- Now.\n"); ok, said = publish("--push", "Something."); want("written, but not committed: the same", (ok, "nothing about 1.0.1" in said, *nothing(said)), (False, True, True, False, ""))
+notes("1.0.1  2026-01-02\nFixed\n- Now.\n"); commit("Builder", "another day"); ok, said = publish("Something."); want("with another day in it, it says so and goes on", (ok, "give 2026-01-02 as the day of 1.0.1" in said, "Nothing is out yet" in said), (True, True, True))
+shutil.rmtree(f"{top}/out"); mine(1)
 want("the PC's setup doesn't fetch that file", "tools/version.json" in names, False)
 ok, said = publish("Something."); want("without --push nothing goes out", (ok, "Nothing is out yet" in said, run("git", "branch", cwd=f"{top}/there")), (True, True, ""))
 ok, said = publish("--push", "The first one."); want("the first one", (ok, out()), (True, (1, True))); ok or print(said)
