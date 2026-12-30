@@ -98,7 +98,7 @@ export function draw(stage, s) {
   }
   if (s.staffX != null) staffs()
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
-  const worn = s.glove && (({lit = .05, lit2 = .75, dig = 0, open, out, shift}) => { const o = {flip: true, lit: q(lit, 5), lit2: q(lit2, 5), dig: q(dig, 3), ...(open && {open: open.map(v => q(v, 2))}), ...(out && {out: q(out, 6)}), ...(shift && {shift: q(shift, 3)})}, name = pose(o); return {...o, toString: () => name} })(s.glove), glove = a => (worn && a === s.armL ? {worn} : {})          // the gauntlet sits on the hand that wore the ring
+  const worn = s.glove && (({lit = .05, lit2 = .75, dig = 0, sap, open, out, shift}) => { const o = {flip: true, lit: q(lit, 5), lit2: q(lit2, 5), dig: q(dig, 3), ...(sap !== undefined && {sap: q(sap, 8)}), ...(open && {open: open.map(v => q(v, 2))}), ...(out && {out: q(out, 6)}), ...(shift && {shift: q(shift, 3)})}, name = pose(o); return {...o, toString: () => name} })(s.glove), glove = a => (worn && a === s.armL ? {worn} : {})          // the gauntlet sits on the hand that wore the ring
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
     const o = {breath: br, hem: Math.round(s.hem || 0), drop: s.armR.what === "case" ? 2 : 0, bend: q(s.stands, 8), sway: chest, tails: q(s.tails || 0, 8)}; him("figure" + pose(o), () => figure(o), X, Y)

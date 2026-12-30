@@ -51,7 +51,10 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   for (const e of [-1, 1]) { s.line([[e * 6 + L, -8.4 + D], [e * 6 + L, -3.4 + D]], [2, 1], M.bone, {lift: .6}); s.dot(e * 5 + L - .5, -12 + D, M.nose) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
     const x = e * 12 + L * .6, y = D * .5, open = 1 - lid, eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
-    if (wince === e) { s.line([[x + e * 4.8, -29.4 + y], [x + e * 1, -27.4 + y], [x - e * 3.6, -26.8 + y]], 1, M.eye, {lift: -.4}); s.line([[x + e * 6, -32.4 + y], [x + e * .6, -29.6 + y], [x - e * 5, -28.4 + y]], 2.2, M.fur, {lift: 1.6}); for (const d of [0, 2.6]) s.line([[x + e * (5.4 - d * .4), -27.4 + d + y], [x + e * 1.4, -25 + d + y]], 1, M.fur, {lift: -2.4}); continue }          // the brow comes down, below it the skin lies in folds
+    if (wince === e) {          // pressed shut: the brow comes down on it, the cheek is pulled up under it, and what's left of the red is a wedge between them, its point towards his nose
+      const l = (p, w, m, k) => s.line(p.map(([a, b]) => [x + e * a, b + y]), w, m, {lift: k}); s.poly([[6, -33], [6, -24], [-4.6, -25.6], [-4.6, -29]].map(([a, b]) => [x + e * a, b + y]), M.dark, {flat: true, lift: -1})
+      l([[6.4, -34.6], [1, -31], [-5, -28.8]], 2.6, M.fur, 2.2); l([[6.2, -23], [1.4, -23.6], [-3.4, -24.8]], 1.8, M.fur, 1.6); l([[4.8, -30.4], [1, -28], [-3.6, -26.8]], 1, M.eye, 0); l([[4.8, -25.6], [1, -26], [-1.6, -26.8]], 1, M.eye, -2); for (const p of [[[7.4, -28.6], [5.6, -28]], [[7, -25.4], [5.6, -26.4]]]) l(p, 1, M.fur, -2.6); continue
+    }
     if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: 1.4}); continue }
     if (read) {                                            // the lid is down to the lower third, and what's left of the red lies on the lower edge
       s.poly([[x + e * 5.6, -33 + y], [x - e * 4.6, -28.4 + y], [x - e * 4.4, -24.6 + y], [x + e * 1.4, -23.6 + y], [x + e * 5.4, -26.6 + y]], M.dark, {flat: true, lift: -1})
@@ -179,7 +182,7 @@ function carries(s, shut, [x, y], {half = 0, loose = 0, leaf = 0} = {}) {
       const q = Math.min(1, half / .66), go = (a, b) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * q))
       const F = [[[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[23, -1], [25.6, -9], [26, -15.6], [22, -21.6]]], [[[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[28.6, 1], [32.4, -8], [32.8, -16.4], [27.6, -22.6]]], [[[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[33.8, 3], [38.4, -5], [38.6, -12.4], [32.8, -17.6]]], [[[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]], [[37.8, 6], [42.6, -1], [42.4, -7.6], [36.8, -11.6]]]].map(([a, b]) => go(a, b)); if (leaf) { const k = Math.min(1, leaf / .1, (1 - leaf) / .1); F[0] = F[0].map(([a, b], i) => [a + [0, .6, .6, 2.4][i] * k, b + [0, 1.6, 4.6, 8][i] * k]) }
       h.plane([...wrist, ...go([[19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9]], [[19, -3], [24, -1.6], [30, .4], [35, 3], [39.6, 5], [38.6, 9]]), ...under]); h.plane([...dark, [38.4, 6.8], [38, 9], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
-      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger(draws(leaf), 6); h.wing?.([13, 4.6], [[20, 1.6], [27, 5], [33, 8], [37.6, 9.4]].map(p => [p, p]), {caps: false})
+      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger(draws(leaf), 6); h.lames?.([[[4.6, -2.4], [4, 1.6]], [[8.4, -1], [7, 4.4]]]); h.wing?.([12.4, 4.6], [[20.8, 1.4], [27, 3.4], [32.8, 5.6], [37.4, 8.6]].map(([a, b], i) => [[a, b], [a + 1.4, b - 5]]), {w: 2.6})
     }
   }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut && [Math.round(x) + 3 - 35 + s.ox, Math.round(x) + 3 - 8 + s.ox, Math.round(y) + 4 + s.oy]})
 }
