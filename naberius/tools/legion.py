@@ -3533,7 +3533,7 @@ class Failed:
             for when, code, text in fresh[-50:]:
                 broke = "Traceback (most recent call last)" in text
                 if broke or code not in (0, 1, -1, 0xFFFFFFFF, 15, -15, -9):          # without a word and with one of these it was ended by somebody: the setup, the task manager
-                    ours = [f"{os.path.basename(p)}:{n}" for p, n in re.findall(r'^  File "([^"]+)", line (\d+)', text, re.M)]; ours = [p for p in ours if PLACES.fullmatch(p)]
+                    ours = [f"{p}:{n}" for p, n in re.findall(r'^  File "(?:[^"]*[\\/])?([^"\\/]+)", line (\d+)', text, re.M)]; ours = [p for p in ours if PLACES.fullmatch(p)]
                     error = re.findall(r"^([\w.]+)(?::|\r?$)", text, re.M); error = error[-1].split(".")[-1] if broke and error else ""
                     with contextlib.suppress(ValueError, OverflowError, OSError):
                         self.add("box", "closed", "stuck" if code == STUCK else "broke" if broke else "crash", at=time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S")), error=error if error in ERRORS else "", place=ours[-1] if broke and ours else "", same_=ours[-1] if broke and ours else "")
