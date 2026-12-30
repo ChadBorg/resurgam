@@ -7,12 +7,20 @@ const lerp = (a, b, k) => a + (b - a) * k, clamp = v => Math.max(0, Math.min(1, 
 // Its mouth torn open: the upper lip drawn up in folds beside the nose, a long lower jaw that hangs far down, all four long teeth. wide: how far, 0 to 1
 export function howls({wide = 1, tip = 0, lid = 0, look = 0, ear = 0, rags = 0} = {}) {          // rags: it's off, and what held it hangs out of it
   const h = middle({jaw: 0, tip, lid, look, ear}), s = new Sheet(140, 140, 70, 90); s.turn(0, 0, tip, BIG); if (rags) hangs(s); s.lay(h, 0, 0); const j = 15 * wide, L = look * 2.4
-  s.group(() => {          // the lower jaw first, and the throat between it and the snout
-    s.poly([[-8.6 + L, -10], [8.6 + L, -10], [9 + L, -4 + j * .4], [6 + L, -1 + j], [-6 + L, -1 + j], [-9 + L, -4 + j * .4]], M.throat, {flat: true, lift: -2.6})
-    s.poly([[-9.6 + L, -8], [-7.4 + L, -6], [-6 + L, -3 + j * .7], [-3.6 + L, -2.6 + j], [3.6 + L, -2.6 + j], [6 + L, -3 + j * .7], [7.4 + L, -6], [9.6 + L, -8], [10 + L, -3 + j * .5], [6.6 + L, 3 + j], [2 + L, 5 + j], [-2 + L, 5 + j], [-6.6 + L, 3 + j], [-10 + L, -3 + j * .5]], M.snout, {puff: 2, lift: -.4})
-    s.poly([[-3.4 + L, -2 + j], [-3 + L, -7 + j * .7], [0 + L, -9 + j * .7], [3 + L, -7 + j * .7], [3.4 + L, -2 + j]], M.tongue, {flat: true, lift: .6})
+  s.group(() => {          // the lower jaw first, and the throat between it and the snout. Its corners are the widest place, halfway down; towards the chin it gets narrow
+    const wide_ = 9.4 + 1.2 * wide, c = -5 + j * .42
+    s.poly([[-6.8 + L, -10], [6.8 + L, -10], [wide_ + L, c], [7.6 + L, c + j * .34], [4.4 + L, -1.4 + j], [-4.4 + L, -1.4 + j], [-7.6 + L, c + j * .34], [-wide_ + L, c]], M.throat, {flat: true, lift: -2.6})
+    s.poly([[-wide_ - 1 + L, c - 2.4], [-wide_ + .8 + L, c], [-7 + L, c + j * .36], [-4 + L, -2.4 + j], [4 + L, -2.4 + j], [7 + L, c + j * .36], [wide_ - .8 + L, c], [wide_ + 1 + L, c - 2.4], [9.4 + L, c + j * .42], [6 + L, 2.4 + j], [2 + L, 5 + j], [-2 + L, 5 + j], [-6 + L, 2.4 + j], [-9.4 + L, c + j * .42]], M.snout, {puff: 2, lift: -.4})
+    s.poly([[-2.8 + L, -2.6 + j], [-3.4 + L, -5.4 + j * .8], [-1.6 + L, -8 + j * .68], [1.6 + L, -8 + j * .68], [3.4 + L, -5.4 + j * .8], [2.8 + L, -2.6 + j]], M.tongue, {flat: true, lift: .6}); s.line([[L, -7 + j * .72], [L, -3 + j]], 1, M.tongue, {lift: -1.4})
   }, M.dark)
-  for (const e of [-1, 1]) { s.line([[e * 4.6 + L, -2.4 + j], [e * 5 + L, -3.4 - 3.2 * wide + j]], [2.2, .8], M.bone, {lift: .6}); s.line([[e * 6 + L, -8.4], [e * 6 + L, -5.4 + 3 * wide]], [2.4, .8], M.bone, {lift: 1}); s.dot(e * 3 + L, -6, M.bone); s.dot(e * 2.6 + L, -3.6 + j, M.bone); for (const q of [0, 1, 2]) s.line([[e * (4.6 + q * 1.8) + L, -21.6 + q * 2.4], [e * (8.6 + q * .6) + L, -18.6 + q * 2.6]], 1, M.nose, {lift: -1}) }
+  for (const e of [-1, 1]) {
+    const w = 9.4 + 1.2 * wide, c = -5 + j * .42; s.line([[e * 6.2 + L, -9], [e * 6 + L, -6.4 + 1.4 * wide], [e * 5.4 + L, -5 + 3.4 * wide]], [2.6, 1.8, .8], M.bone, {lift: 1}); s.line([[e * 3.8 + L, -2 + j], [e * 4.4 + L, -3.6 - 1.4 * wide + j], [e * 5 + L, -4 - 3 * wide + j]], [2.2, 1.6, .8], M.bone, {lift: .5})
+    for (const x of [1.2, 3.2]) s.dot(e * x + L, -7.6, M.bone, -.6)
+    // behind the long ones a row of small ones above and below, as far back as the corner of the mouth, and always darker
+    if (wide > .3) for (const [x, y, l] of [[7.8, lerp(-8, c, .45), -1], [w - 1.6, lerp(-8, c, .8), -1.8], [w - 2, c + j * .14, -1.8], [6.6, c + j * .3, -1]]) s.dot(e * x + L, y, M.bone, l)
+    // the lip, drawn up beside the nose in three folds, each with a light and a dark side
+    for (const q of [0, 1, 2]) { const f = [[e * (4.4 + q * 1.7) + L, -21 + q * 2.6], [e * (7 + q * 1.1) + L, -19.6 + q * 2.6], [e * (9.4 + q * .5) + L, -16.4 + q * 2.4]]; s.line(f, 1, M.nose, {lift: -1.4}); s.line(f.map(([x, y]) => [x, y - 1.2]), 1, M.snout, {lift: 2.2}) }
+  }
   return s
 }
 const BIG = 1
