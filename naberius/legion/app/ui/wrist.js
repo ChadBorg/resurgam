@@ -8,7 +8,8 @@ const {hypot, min, max, cos, sin, PI} = Math
 export function ends([ex, ey], [wx, wy], back = WRIST.back) { const x = wx - ex, y = wy - ey, l = hypot(x, y) || 1, k = WRIST.on ? back * min(1, l / 24) / l : 0; return [wx - x * k, wy - y * k] }
 export const cloth = (a, wrist = a.wrist) => WRIST.on && a.what in HANDS ? ends(a.elbow, wrist, HANDS[a.what][4]) : wrist          // a: an arm as it stands in the state
 // Which way a hand goes on from the wrist, on which side its little finger is, how far the wrist goes to that side and to the thumb's, how far in the hand begins, and how far the cloth gives way there
-export const HANDS = {push: [[1, .06], [0, 1], [3.8, 3.8], 2.4, 11], scratch: [[-.1, -1], [1, 0], [4, 4]], staff: [[1, 0], [0, 1], [4, 4], 2, 12.6], case: [[0, 1], [1, 0], [6, 5], 2], hang: [[0, 1], [1, 0], [4, 4]]}
+export const HANDS = {push: [[1, .06], [0, 1], [5, 4.8], 2.4, 11], scratch: [[-.1, -1], [1, 0], [5, 4.8]], staff: [[1, 0], [0, 1], [6.2, 5.8], 2, 12.6], case: [[0, 1], [1, 0], [6.8, 6.2], 2], hang: [[0, 1], [1, 0], [5, 4.6]]}
+export const gape = what => max(8.2, max(...HANDS[what][2]) + 2.8)          // how wide the cuff is at its mouth, to each side: always wider than the arm in it
 // The cuff's mouth: seen a little from the front, so one looks into it. c: its middle, a: the way the arm goes, n: across. half: how wide, deep: how far one sees in
 export function mouth(s, what, [cx, cy], a, n, [wx, wy], half = 8, deep = 2.6) {
   const at = (u, w) => [cx + a[0] * u + n[0] * w, cy + a[1] * u + n[1] * w], arc = (r, d, from, to, k = 12) => Array.from({length: k + 1}, (_, i) => { const t = from + (to - from) * i / k; return at(d * cos(t), r * sin(t)) })
