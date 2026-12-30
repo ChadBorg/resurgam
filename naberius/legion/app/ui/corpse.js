@@ -35,23 +35,25 @@ const KNITS = [
 "...........pq...cbR11c112c..",
 "......##RRhhMphpbRr1c1112c..",
 ".....###RRRhMhphpb1c111#2c..",
-"....#RRr#RMRhhqhp.c112#2c...",
-"...bbbbrb##eRRrRhp.c12#.2c..",
-".cbbbbbrb##eERrR....c1#.2d..",
-".cbbbbbbbbbbRRrr....33..2d..",
-".tt#t#t#cbRRrRRRp........d..",
-"....###..rRrcRRRq........d..",
+"....RRaaabcrhhqhp.c112#2c...",
+"..aabbbbc##eRRrRhp.c12#.2c..",
+".##bbbbrb##eERrR....c1#.2d..",
+".abbbbcraabbRRrr....33..2d..",
+".a#t##a#cbRRrRRRp........d..",
+"...t###..rRrcRRRq........d..",
 "....rrrrM.RrrRbRRq..........",
-".....rrrM.qRMRRbRMq.........",
-"..t.t#t.MqrRMrcRRbRRq.......",
-"..bb#..bbqrRMRRMRMcRrq..b...",
-"..##bbb#x.xrRMRbRMRcRrbxxxq.",
+"..t..rrrM.qRMRRbRMq.........",
+"..t##a#aMqrRMrcRRbRRq.......",
+"..bbbbbbbqrRMRRMRMcRrq..b...",
+"..#cbccc#.xrRMRbRMRcRrbxxxq.",
 "..q#####bxxxRRMRMRRxxxcxxxf.",
 ".xxxcbxxxxbxxxxxxxxxxxbcxxx.",
 "..xxxcxxxxxcxxxbcxxxxxbcxx..",
 "...xxcxxxxxxxccxxxxxxxckxx..",
 "....xxxxxxxxxxxxxxxxxxxx....",
 ".....kkrkkhkkrkkhkkrkk......"]
+// Once the blood has climbed over the front fang, only two teeth with two dark gaps are left of the jaw, and that looks like a tiny face. So from that picture on one of the gaps is bone: [column, row]
+const GAP = [6, 15], jawed = (c, x, y, q) => c.drowned && x === GAP[0] && y === GAP[1] ? "c" : q
 // the tendons that pull: from where in the heap to which piece
 const HAULS = [[[16, 12], [18, 7]], [[18, 14], [19, 9]], [[20, 16], [24, 12]], [[4, 16], [5, 12]], [[10, 15], [7, 11]]]
 // the pieces: [columns, rows, how far below its place it begins, how far aside]. The rest is the mound
@@ -66,13 +68,13 @@ export function corpse(c) {
   if (k > 0 && !c.fell) {
     const Y = 61 - KNITS.length, down = n => n === "mound" ? 5 * (1 - k) : PIECES[n][4] * (1 - k), aside = n => n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)
     HAULS.forEach(([a, b], i) => { const A = [a[0], a[1] + down("mound")], B = [b[0] + aside(TO[i]), b[1] + down(TO[i])], n = Math.ceil(Math.max(Math.abs(A[0] - B[0]), Math.abs(A[1] - B[1]))) || 1; for (let j = 0; j <= n; j++) { const u = j / n; p.set(17 + Math.round(lerp(A[0], B[0], u) + .8 * Math.sin(u * 3.1)), Y + Math.round(lerp(A[1], B[1], u)), RAW[u > .4 && u < .6 ? 3 : 2]) } })
-    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), q) }))
+    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), jawed(c, x, y, q)) }))
   }
   // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under
   if (k < .75 && !(c.fell && k)) { const Y = 61 - HEAP.length, sink = 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
   // It falls apart: wing and skull go down behind the mound, each at its own pace, and what stuck out of the heap before comes up behind them dot by dot. So nothing is swapped, and nothing hops
   if (c.fell && k) {
-    const u = Math.min(1, Math.max(0, 1 - k / FALLS)), v = 1 - u, H = 61 - HEAP.length, Y = 61 - KNITS.length, heap = (is, low) => HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q !== "." && is(x, y)) put(x, H + y + low, q) })), knits = (is, low) => KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && is(n)) put(x + (n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)), Y + y + low(n), q) }))
+    const u = Math.min(1, Math.max(0, 1 - k / FALLS)), v = 1 - u, H = 61 - HEAP.length, Y = 61 - KNITS.length, heap = (is, low) => HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q !== "." && is(x, y)) put(x, H + y + low, q) })), knits = (is, low) => KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && is(n)) put(x + (n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)), Y + y + low(n), jawed(c, x, y, q)) }))
     for (const [a, b, d] of BACK) heap((x, y) => y < 9 && x >= a && x < b, d * v); knits(n => n !== "mound", n => PIECES[n][4] * (1 - k) * (1 + u)); if (u < .7) knits(n => n === "mound", () => 5 * (1 - k)); heap((x, y) => y > 8, 9 * v * v)
   }
   const o = p.copy(); o.rim(BLACK); return o

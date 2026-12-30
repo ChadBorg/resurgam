@@ -7,8 +7,12 @@
 #   go gamescope|kwin   the Go's screen, with the real legion-eye in another container
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
+[ "$1" != check ] || node /tests/borders.mjs /app/ui
 cd /work
+# The page tests. Every one of them runs, whatever became of the one before, and each that's wrong is named at the end. (In a row of "A && B" bash goes on after a wrong one in spite of set -e, skips what's left and says it was right.)
+wrong=(); node() { command node "$@" || wrong+=("${*//\/tests\//}"); }
 [ "$1" != check ] || { node /tests/outside.mjs /app/ui && node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/two.mjs /app/ui && node /tests/stones.mjs /app/ui && node /tests/spine.mjs /app/ui && node /tests/rings.mjs /app/ui && node /tests/real.mjs /app/ui && node /tests/keys.mjs /app/ui && node /tests/board.mjs /app/ui && node /tests/board-light.mjs /app/ui && node /tests/typing.mjs /app/ui && node /tests/keyboard.mjs /app/ui && node /tests/covered.mjs /app/ui && node /tests/gauge.mjs /app/ui /nab/legion/carcass && node /tests/says.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/opening.mjs /app/ui && node /tests/scenes.mjs /app/ui && node /tests/eaten.mjs /app/ui && node /tests/evening.mjs /app/ui && node /tests/window.mjs /nab/legion/sight.html && node /tests/phone.mjs /nab/legion/page.html && node /tests/errands.mjs /app/ui /nab/tools/legion.py && node /tests/settings.mjs /app/ui && node /tests/spell.mjs /app/ui && node /tests/whole.mjs /app/ui && node /tests/presses.mjs /app/ui && node /tests/power.mjs /app/ui && node /tests/battery.mjs /app/ui && node /tests/viewer.mjs /app/ui && node /tests/failed.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/signs.mjs /app/ui && node /tests/rail.mjs /app/ui && node /tests/wakes.mjs /app/ui && node /tests/wall.mjs /app/ui && node /tests/wax.mjs /app/ui && node /tests/solid.mjs /app/ui && node /tests/fused.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/nods.mjs /app/ui && node /tests/flashes.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui && node /tests/rare/full.mjs /app/ui && node /tests/rare/wet.mjs /app/ui && node /tests/calendar.mjs /app/ui && node /tests/has.mjs /app/ui && node /tests/waits.mjs /app/ui && node /tests/opens.mjs /app/ui && node /tests/lies.mjs /app/ui && node /tests/early.mjs /app/ui; }
+unset -f node
 if [ "$1" = rare ]; then
     r=0; node /tests/rare/pages.mjs /app/ui || r=1; node /tests/rare/keys.mjs /app/ui || r=1
     for it in a:02 a:04 a:10 b:01 b:03 b:05 b:06 b:09; do node /tests/rare/events.mjs /app/ui "${it%:*}" "${it#*:}" || r=1; node /tests/rare/breaks.mjs /app/ui "${it#*:}" "${2:-24}" || r=1; done
@@ -34,7 +38,7 @@ data[i.header_offset + 200] ^= 1
 open(sys.argv[2], "wb").write(data)
 END
     tool/aapt2 link -o other.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code 2 --version-name 2 --replace-version --rename-manifest-package org.resurgam.other res.zip
-    python3 -I /app/pack.py other.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE && signed two-other ours
+    python3 -I /app/pack.py other.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE; signed two-other ours
     NUMBER=1 PLAIN=1 NEW='["The first one."]' DATE=2026-12-29 bash /app/inside.sh make
     signed one ours
     python3 -I /tests/public.py classes /parts/current-13*.txt
@@ -54,16 +58,18 @@ mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Embers,Check,Swiped,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app
 sun)    # in the container with Sunshine
-    TELLS=verbose bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Sun}.java
+    TELLS=verbose bash /tests/sun/host.sh; javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Sun}.java
     export APOLLO=47989 DISPLAY=:7; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Sun /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /work/fake/app/film.* /out/ 2>/dev/null || true; exit "$r" ;;
 go)     # the Go's screen: beside this container runs another one with its real picture (go/world.sh)
     javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Go}.java
     export REAL_EYE=/shared; exec java -Dwide="${WIDE:-1280}" -cp "classes:${android[0]}" org.resurgam.legion.Go /app /work/fake "$2" python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 monitors)
-    export TWO="${TWO:-upright}"; bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
+    export TWO="${TWO:-upright}"; bash /tests/sun/host.sh; javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
     export APOLLO=47989 DISPLAY=:7 MONITORS=/tests/sun/monitors.py; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Two /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /out/ 2>/dev/null || true; exit "$r" ;;
-check) python3 -I /tests/fingers.py /app "${android[0]}" && exec java -Xmx256m -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
+check)  python3 -I /tests/fingers.py /app "${android[0]}" || wrong+=("fingers.py")
+    java -Xmx256m -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -Dworld=/work/world ${PARTS:+"-Dparts=$PARTS"} -cp "classes:${android[0]}" org.resurgam.legion.Check /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || wrong+=("the parts without Android")
+    [ "${#wrong[@]}" = 0 ] || { printf 'WRONG, %s in all:\n' "${#wrong[@]}"; printf '  %s\n' "${wrong[@]}"; exit 1; } ;;
 desk) exec node /tests/desk.js "${@:2}" ;;
 esac

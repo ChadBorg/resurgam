@@ -22,7 +22,7 @@ export const HIDES = [
 // Bare tendons between them, without skin: where from, how long, how thick
 const CORDS = [{key: "cord", x: 7, y: -55, long: 40, w: 1.6, bend: 8, slow: 1.2, late: 2.4, back: true}]
 // Each has a loop of its own, 5 to 9 seconds long, twice to and fro and the second time never like the first; none is as long as another's, so the five of them together don't come back for days. REST: the moment, in seconds, at which it hangs as on the approved picture. PACE: so many pictures a second
-export const REST = .6, PACE = 12
+export const REST = .6, PACE = 12, beat = t => Math.round((t - REST) * PACE) / PACE + REST          // beat: the moment of the loop that belongs to a time
 const swift = h => 1.72 * h.slow * Math.sqrt(40 / Math.max(30, h.long)), loop = h => Math.round(4 * Math.PI / swift(h) * PACE), run = (h, t) => (t - REST) * PACE / loop(h)
 // how far a strip swings: q how far down it, t the time in seconds. The bend wanders down: the tip does what the knot did before. jolts: [when, how hard] each time the staff was moved: it flies outwards, away from the bones, the knot first and the ragged end last, comes back less far and dies away. Less than nothing: it's drawn in first
 const drift = (h, q, t, jolts) => { const w = swift(h), at = 4 * Math.PI * run(h, t), far = q ** 1.15; let x = far * (2.9 * Math.sin(at + w * REST - h.late * 2 - 2.5 * q) + 1.1 * Math.sin(at / 2 + w * .57 * REST - h.late - 1.9 * q)); for (const [when, hard] of jolts) { const u = t - when - .22 * q; if (u > 0) { const y = hard * far * Math.exp(-u / 1.5) * Math.sin(w * 2.1 * u); x += (h.x + (h.fall?.[0] ?? 0) < 0 ? -1 : 1) * (y > 0 ? y : .55 * y) } } return x }
@@ -58,6 +58,7 @@ export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null,
         else if (i === a && !red && grain(j >> 2, seed) > .16) put(c + i, Y + j, M.batRim, (inside ? -.2 : .9) - dim)          // the light from the candles catches its left edge, not everywhere
         else if (inside) put(c + i, Y + j, M.tongue, (i <= a + 1 ? 3 : i >= b - 1 ? -1.6 : -.2) - dim)
         else if (red || hole || j < 4 && (i < a + 2 || i > b - 2 || j < 3) || wound && i === (wound < 0 ? a : b) || i === b && grain(j >> 3, seed + 5) > .8) put(c + i, Y + j, M.tongue, (red ? .6 : hole ? 0 : j < 4 ? 1 : wound ? .6 : -1.6) - dim)
+        else if (j > (upto[h.key] ?? 99)) put(c + i, Y + j, M.pelt, (i === a ? 2 : i === b ? -1 : 0) - dim)          // where nothing is written yet it's still the black hide of the everyday staff
         else put(c + i, Y + j, M.stale, (i === a ? 1.4 : i === b ? -1.4 : 0) + ground - dim) }
       for (const [side, from, high] of h.flaps) if (j >= from && j < from + high) { const k = j - from, wide = Math.min(3, k + 1, high - k + 1) - (k === high - 1 ? 1 : 0), o = side < 0 ? l : r; for (let i = 0; i < wide; i++) i === wide - 2 && k > 1 && k < high - 2 ? put(c + o + side * (i - 1), Y + j, M.lash, 0) : put(c + o + side * (i - (k > 1 ? 1 : 0)), Y + j, M.tongue, (i === wide - 1 ? 3 : 0) - dim) } } }, M.dark, 0)
   }
