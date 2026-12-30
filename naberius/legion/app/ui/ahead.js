@@ -16,7 +16,7 @@ export const PATIENCE = 20e3          // ms. A file that takes longer than that 
 // For Cave.ahead, before the scene's own paints: one yield after each bite. It returns true when all of it is in the store, then paints() has nothing left to do
 export function* fills(stage, name) {
   if (!SHIPS.includes(name)) return false; let got = null, no = null; const since = performance.now(); opens(name).then(b => { got = b }, e => { no = e }); while (!got && !no) { yield WAIT; if (!got && performance.now() - since > PATIENCE) no ||= Error(`ahead-${name}.bin: it doesn't come`) } if (no) { Shell.log?.(`ahead: ${no.message}`); return false }
-  let n = 0; for (const [key, p] of got.sheets) { stage.takes(key, p); stage.needs(key); if (++n % 40 === 0) yield } (stage.came ||= new Map()).set(name, got.sheets.map(s => s[0])); return true
+  let n = 0; (stage.came ||= new Map()).set(name, got.sheets.map(s => s[0])); for (const [key, p] of got.sheets) { stage.takes(key, p); stage.needs(key); if (++n % 40 === 0) yield } return true          // written down first: if nobody wants the rest any more, the first ones have to leave as well
 }
 // It has been played, or won't be: its sheets leave the store again
 export function drops(stage, name) { const l = stage?.came?.get(name); if (l) { stage.came.delete(name); stage.drops(l) } }

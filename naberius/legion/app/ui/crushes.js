@@ -62,7 +62,7 @@ export function shows(s, n) {
 }
 const puff = (me, x, y) => me.run((function* () { const {s} = me; for (let t = 0; t <= 22; t++) { s.huff = {t, x, y}; yield 1 } delete s.huff })())
 export function* crushes(me) {
-  const {s} = me; s.staff = null; s.gone_staff = true; s.act = s.near = s.band = null; s.hush = 0; me.up = true; delete s.huff
+  const {s} = me; s.gone_staff = true; s.act = s.near = s.band = null; s.hush = 0; me.up = true; delete s.huff
   for (let n = 0; n < ENDS; n++) {
     me.t = 2100 + n; shows(s, n); if (n === STANDS + 9) puff(me, 43, -93); if (n === SHRUGS) puff(me, 4, -96)
     for (const e of SAYS) if (e.n === n) { me.onSound?.(e.snd, e.much); if (e.feel) me.onFeel?.(e.feel) } yield 1
