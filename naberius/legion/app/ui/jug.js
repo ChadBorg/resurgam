@@ -1,7 +1,8 @@
 // The battery as a vessel: a witch's jug, as they were really made, with a face pressed on its neck. A claw has torn its belly open, and behind the stone stands the blood, as high as the battery is full.
 // On the wall behind the blood the device's own sign is scratched: the less blood, the more of it. The ring round the base of the neck is where it's full, the notches at the left are 25, 50 and 75.
-// jug(s): the large one, 64 by 68 dots. phial(s): the small one, 13 by 21. s: {level: 0 to 1, bubbles, low, foam, away, of: "go" or "thor", t, tilt, rise}
+// jug(s): the large one, 64 by 68 dots. phial(s): the small one, 13 by 21. s: {level: 0 to 1, bubbles, low, foam, away, of: "go" or "thor", t, tilt, rise, corpse: what lies in it (corpse.js), and how it moves}
 import {MARKS} from "./marks.js"
+import {corpse} from "./corpse.js"
 import {BLOOD, BONE, CLOT, Dots, away, bubble, bump, clamp, crust, curve, lerp, lights, part, pick, shapeOf, soft} from "./blood.js"
 export const W = 64, H = 68
 const IRONS = "060505 120e0e 241c1a 3a2e2a 5a4a42 86746a".split(" "), GORE = "250309 430811 640d19 7d1120 981729".split(" "), WALL = "0a090d 131019 1d1822 292230 352c3a".split(" ")
@@ -37,13 +38,15 @@ function body() {
   const p = new Dots(W, H); part(p, [18, 0, 46, 8], (x, y) => y > 2 + 1.6 * soft(x * .5, 7) && y < 6 && Math.abs(x - MID) < 6.6 - (y < 4 ? 1.5 : 0), (x, y) => pick(IRONS, 1.2 + 2.2 * soft(x * .5, y * .8) + (y < 4.4 ? 1.2 : 0) - (x - MID) * .12))
   part(p, [0, 0, W, H], (x, y) => f(x, y) > 0 && y > 5 && y < 67 && !chip(x, y), (x, y) => stone(1 + 5.2 * clamp(lights(up, x, y, .9) * .8 + .16))); calm(p); return made = {f, gap, claw, open, see: (x, y) => gap(x, y) < 0 && f(x, y) > 1, maw, maw_, rim: field(rim_), socket, bare: p}
 }
-const TOP = 36, FOOT = 60, HALF = 14, IN = 30.5, scratched = s => { const m = MARKS[s.of || "go"].blocks, at = (x, y) => { const c = m[y - 36]?.[x - 22]; return c && c !== "." }; return (x, y) => at(x, y) ? (s.away ? "6b6260" : s.low ? "a08d92" : "7d6e78") : at(x, y - 1) ? "08060a" : null }
+const TOP = 36, FOOT = 60, HALF = 14, IN = 30.5, scratched = s => { const m = MARKS[s.of || "go"].blocks, at = (x, y) => { const c = m[y - 36]?.[x - 22]; return c && c !== "." }; return (x, y) => at(x, y) ? (s.away ? "6b6260" : s.corpse ? (s.low ? "3c3440" : "302936") : s.low ? "a08d92" : "7d6e78") : at(x, y - 1) ? "08060a" : null }
 // What rises in it. Each one: across, how deep (0: at the surface), how large, whether it bursts. rise 0 is how they lie when nobody moves; then each comes up at its own pace, swells, bursts and begins again below
 const RISE = [[-.5, 0, 3], [.12, 0, 4, 1], [.62, 0, 2], [-.2, .3, 2], [.4, .45, 3], [-.55, .62, 2], [.1, .8, 2], [.55, .85, 1], [-.1, .55, 1]]
 const rising = n => !n ? RISE : RISE.map(([a, k, r, pops], i) => { const at = ((k ? .8 * (1 - k) : .84 + .015 * i) + n * (.028 + .006 * (i * 7 % 5))) % 1; return at < .8 ? [a, 1 - at / .8 || .01, Math.max(1, Math.round(r * (.5 + .5 * at / .8)))] : [a, 0, r, pops || at > .95 ? 1 : 0] })
+// What moves in the blood lifts it: rings [where, how high, how far they have come] run out from where something stirs it, and back from the walls
+const lifted = (l, x) => { let h = 0; for (const [X, a, t] of l || []) for (const [Y, k] of [[X, 1], [2 * (IN - HALF) - X, .7], [2 * (IN + HALF) - X, .7]]) { const d = Math.abs(x - Y); if (d < t) h += a * k * Math.cos((t - d) * 1.05) * Math.exp(-(t - d) / 5) * Math.exp(-d / 26) } return h }
 // The blood in the hole: one surface, seen a little from above, its far edge behind it; above it a film where it stood before. Says how high it stands
 function brew(p, see, s) {
-  const sign = scratched(s), t = s.t || 0, Y = FOOT + 1 - (s.away ? .5 : s.level) * (FOOT + 1 - TOP), up = x => Y + s.tilt * (x - IN) / HALF + .5 * Math.sin((x - IN) * .3 + t) - .5 * Math.exp(-Math.max(0, HALF - Math.abs(x - IN)) / 2), B = s.low ? CLOT : BLOOD
+  const sign = scratched(s), t = s.t || 0, Y = FOOT + 1 - (s.away ? .5 : s.level) * (FOOT + 1 - TOP), up = x => Y + s.tilt * (x - IN) / HALF + .5 * Math.sin((x - IN) * .3 + t) - .5 * Math.exp(-Math.max(0, HALF - Math.abs(x - IN)) / 2) - lifted(s.corpse?.rings, x), B = s.low ? CLOT : BLOOD
   for (let y = 30; y < 64; y++) for (let x = 10; x < 48; x++) {
     if (!see(x, y)) continue; const q = y - up(x), u = (x - IN) / HALF, deep = !see(x, y - 1) || !see(x, y - 2) && !see(x - 1, y - 1), oval = 2.2 * Math.sqrt(Math.max(0, 1 - u * u)), mark = sign(x, y); let c
     if (s.away) c = q > 2 * soft(x * .4, 3) ? "120d0d" : mark || pick(["1a1817", "262321", "35312e", "45403c"], 1.6 + 2 * (soft(x * .3, y * .3) - .5) - (deep ? 1.2 : 0))
@@ -58,10 +61,29 @@ function brew(p, see, s) {
   if (s.foam) for (let x = 0; x < W; x++) { const Q = Math.round(up(x)); if (see(x, Q) && see(x, Q - 1) && soft(x * .8, 4) > .4) p.set(x, Q - 1, x % 3 ? "c41a36" : "ff9a8a") }
   return up
 }
+// The dead bat in the blood (corpse.js). What's above the surface one sees as it is, what's below through the blood: red, and darker the deeper it is. The bright edge of the blood runs on in front of it, so the level can always be read
+const EYES = ["ff6a5c", "ffd0b8"], THROUGH = "22040b 3a0710 520a16 6c1020 86192a a22a36 c04046 da5a5c".split(" ")
+const LIGHT = new Map(), lightOf = q => { let v = LIGHT.get(q); if (v === undefined) { const [r, g, l] = [0, 2, 4].map(i => parseInt(q.slice(i, i + 2), 16)); LIGHT.set(q, v = (.3 * r + .5 * g + .2 * l) / 255) } return v }
+function holds(p, see, up, c, {bubbles: boils, low}) {
+  // through the blood only blood's own tones: the lighter the dot behind, the lighter, and one step darker every nine dots down. Only its eye glows through, while it tries; and when the blood has got it, it turns black down there, too
+  const b = corpse(c), lit = b.c.map(q => q && lightOf(q)), veil = (x, y, d) => { let v = lit[y * W + x]; if (v < .6) { let n = 0, m = 0; for (let j = y - 1; j < y + 2; j++) for (let i = x - 2; i < x + 3; i++) { const o = lit[j * W + i]; if (o != null) { m += Math.min(.5, o); n++ } } v = m / n } return THROUGH[clamp(Math.round(1 + 6.4 * v ** .8 - d / 9 - 2.6 * (c.eaten || 0)), 0, THROUGH.length - 1)] }
+  for (let y = 34; y < 64; y++) for (let x = 14; x < 48; x++) { const q = b.at(x, y); if (!q || !see(x, y)) continue; const d = y - up(x); if (d < -.5) p.set(x, y, q); else if (d >= (up(IN) < 37.5 ? 3.5 : .8)) p.set(x, y, q === "060408" ? THROUGH[1] : EYES.includes(q) ? q : veil(x, y, d)) }
+  // while it boils the bubbles break up the bright edge: where the body stands in the blood the edge closes round it as froth
+  if (boils) for (let x = 14; x < 48; x++) { let n = 0; for (let i = -2; i <= 2; i++) if (b.at(x + i, Math.floor(up(x)) - 1)) n++; if (n) for (let y = Math.floor(up(x)) - 1; y < up(x) + .8; y++) if (y - up(x) >= -.5 && see(x, y)) p.set(x, y, soft(x * .9, 11) > .6 ? "ff9a8a" : soft(x * .3, 21) > .6 ? "c41a36" : "f0606a") }
+  // where the blood touches the new flesh it turns black, and behind that the blood climbs and eats it
+  if (c.eaten) for (let x = 14; x < 48; x++) { const top = up(x), high = c.eaten * (1.5 + 13 * soft(x * .7 + 1, 5) ** 1.6), on = y => { const q = b.at(x, y); return q && q !== "060408" }; for (let y = Math.floor(top - high); y > top - high - 3 * c.eaten && high > 1; y--) if (see(x, y) && on(y)) p.set(x, y, y > top - high - 1.2 ? "1c0208" : "3a0710"); for (let y = Math.floor(top); y > top - high && y > 50; y--) if (see(x, y) && on(y)) p.set(x, y, (y - 1 <= top - high || !on(y - 1)) && x % 3 === 1 ? "c41a36" : soft(x * .8, y * .5) > .5 ? "8a1423" : "640d19") }
+  // the blood goes up after it and holds on: [x, y, how thick, how far aside its foot stands]
+  for (const [x, y, w = 1, by = 0] of c.strings || []) { const S = up(x + by), y1 = lerp(S, y, c.climb ?? 1); for (let j = Math.floor(S) + 1; j >= y1; j--) { const u = clamp((j - y) / (S - y)), X = Math.round(x + by * u * u), W = Math.round(w * (.6 + .5 * u)) + (u > .8 ? 1 : 0); for (let i = 0; i < W; i++) if (see(X + i, j)) p.set(X + i, j, W > 1 && i === W - 1 ? "640d19" : j - 1 < y1 || (j - y) % 4 === 2 && i === 0 ? "f0606a" : "c41a36"); if (see(X - 1, j) && u < .8) p.set(X - 1, j, "1c0208") } }
+  // and last its bright edge again, in front of all that climbs out of it
+  if (c.eaten || c.climb > .05) for (let x = 14; x < 48; x++) for (let y = Math.ceil(up(x) - .5); y < up(x) + .8; y++) if (see(x, y)) p.set(x, y, soft(x * .3, 21) > .57 ? (low ? "8a1423" : "c41a36") : low ? "b52033" : "f0606a")
+  // bubbles that rise from it
+  for (const [x, k, r] of c.beads || []) { const S = up(x), y = Math.round(k ? S + 3 + k * (FOOT - 8 - S) : S); if (!k || y > S + 2) bubble(p, x, y, r, see) }
+  for (const [x, y, k] of c.falls || []) if (see(x, y) && y < up(x)) { p.set(x, y, k ? "26222d" : "b52033"); p.set(x, y + 1, k ? "7d1120" : "640d19"); if (k > 1) p.set(x + 1, y, "7d1120") }
+}
 const LILAC_ = s => s.away ? "8a8580" : LILAC
 const dim = (c, k) => [0, 2, 4].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")
 export function jug(s) {
-  s = {t: 0, tilt: -.2, ...s}; const {f, gap, claw, open, see, maw, maw_, rim, socket, bare} = body(), p = bare.copy(), up = brew(p, see, s)
+  s = {t: 0, tilt: -.2, ...s}; const {f, gap, claw, open, see, maw, maw_, rim, socket, bare} = body(), p = bare.copy(), up = brew(p, see, s); if (s.corpse) holds(p, see, up, s.corpse, s)
   for (let y = 26; y < 65; y++) for (let x = 4; x < 60; x++) {
     if (f(x, y) <= 0) continue; const g = open(x, y), sees = see(x, y)
     if (!sees && g < 0) { const q = y - up(Math.min(x, 44)); p.set(x, y, s.away || !s.level || q < -.5 ? "050306" : q < .6 && gap(x, y) < 8 ? (s.low ? "8a1423" : "c8283a") : pick(s.low ? CLOT : GORE, 2.6 - (open(x, y - 1) >= 0 ? 1.6 : 0) - q * .05)) }
@@ -81,16 +103,14 @@ export function jug(s) {
   { const o = p.c.slice(), at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : o[y * W + x]; for (let y = 4; y < H - 2; y++) for (let x = 0; x < 34; x++) if (STONE.includes(at(x, y)) && (!at(x - 1, y) || !at(x, y - 1)) && soft(x * .22 + 5, y * .22) > .34) p.set(x, y, s.away ? "8a8580" : LILAC) }
   if (s.beat) warms(p, (x, y) => see(x, y) || open(x, y) < 0); return p.rim(s.edge || "050306")
 }
-// As small as it stands in the list: the same jug, neck, slope, round belly, foot and two claw marks. No face. Its window is 12 dots high and counts evenly
-const ROCK = "07060a 100d14 1a161f 28222e 3a333f 504754 6b6070 8b7f8c b1a5ae".split(" ")
-const PHIAL = ["....cbb....", "...66554...", "....654....", "...66543...", "..7777654..", ".665o5o443.", ".6ooo5oo43.", "66ooo5oo443", "6ooo5ooo543", "6ooo5oooo43", "6ooo5oooo43", "6oo5ooooo43", "6oo5ooooo43", "6o5oooo5543", ".6o5oooo43.", ".665ooo543.", "..665o543..", "..6655433..", ".665544333."], SMALL = [[2, -1], [6, 0], [4, 3], [1, 4], [7, 4], [3, 6]]
+// As small as it stands in the list, left of its sign: a slim flask, 7 dots wide, with a dot of air on both sides even when its edge lights up. Of the stone there's only the outline, crooked and chipped like the large one, and dim as the signs beside it: what one sees is the blood. Its neck is short, or the eye would count it and read too little: the window is 14 of the 19 dots. It counts evenly; but two rows of blood are left down to 1 %, or it would look as if there were none
+const ROCK = "07060a 100d14 1a161f 28222e 3a333f 504754 6b6070 8b7f8c".split(" "), PHIAL = ["..7665.", "...43..", ".76543.", "76ooo43", "6ooooo3", "6ooooo3", "6oooo43", "6oooo3.", "5oooo43", "5ooooo3", "65oooo3", ".5oooo3", "5ooooo3", "5ooooo3", "5ooooo3", "54ooo43", ".4ooo3.", "..543..", ".654433"], SMALL = [[2, 1], [4, 4], [3, 7], [5, 9]]
 export function phial(s) {
-  const p = new Dots(13, 21), S = Math.round(17 - (s.away ? .5 : s.level) * 12), at = (x, y) => PHIAL[y]?.[x] || "."
+  const p = new Dots(9, 21), S = Math.min(15, Math.round(17 - s.level * 14)), empty = s.away || !s.level, hole = (x, y) => PHIAL[y]?.[x] === "o"
   PHIAL.forEach((r, y) => [...r].forEach((k, x) => {
-    if (k === ".") return; let c = k === "c" ? "86746a" : k === "b" ? "5a4a42" : ROCK[clamp(+k + (s.low ? 0 : 1), 0, 8)]
-    if (k === "o") { const q = y - S; c = s.away ? (q >= 0 ? "120d0d" : "35312e") : !s.level || q < 0 ? (q === -1 && s.level ? "2c1019" : x > 6 ? "241e2a" : "17131b") : s.low ? (q ? "640d19" : "b52033") : q === 0 ? "ff7a72" : q === 1 ? "d42a40" : x > 6 ? "7d0c22" : "a8142e" } p.set(x + 1, y + 1, c)
+    if (k === ".") return; const q = y - S; p.set(x + 1, y + 1, k !== "o" ? (s.away ? "191716 191716 191716 221f1d 2d2a27 3a3734 484541 5a5753".split(" ")[k] : ROCK[k]) : empty || q < 0 ? (s.away ? "0d0b0b" : x < 2 ? "0b090e" : "131019") : s.low ? (q ? "640d19" : "b52033") : q === 0 ? "f0606a" : q === 1 ? "c41a36" : !hole(x + 1, y) ? "640d19" : !hole(x - 1, y) ? "a01c30" : "8a1423")
   }))
-  for (const q of [.25, .5, .75]) { const y = Math.round(17 - q * 12); let x = 10; while (at(x, y) === ".") x--; p.set(x + 1, y + 1, s.away ? "8a8580" : "c2b6bf"); p.set(x, y + 1, s.away ? "55514d" : "8b7f8c") }
-  if (s.bubbles) SMALL.forEach(([x, d], i) => { const deep = 16 - S, y = S + (s.rise ? ((d + 1 - Math.floor((s.rise + i * 3) / 3)) % (deep + 1) + deep + 1) % (deep + 1) - 1 : d); if (at(x, y) === "o" || at(x, y + 1) === "o") { p.set(x + 1, y + 1, "ffb0a0"); if (at(x + 1, y) === "o" && y !== S) p.set(x + 2, y + 1, "e0384a"); if (at(x, y + 1) === "o") p.set(x + 1, y + 2, "4a0717") } })
-  if (s.away) greys(p); if (s.beat) warms(p, (x, y) => at(x - 1, y - 1) === "o"); return p.rim(s.edge || "050306")
+  // charging, bubbles rise in it
+  if (s.bubbles) SMALL.forEach(([x, d], i) => { const deep = 16 - S, y = S + (s.rise ? ((d - Math.floor((s.rise + i * 3) / 3)) % deep + deep) % deep : d); if (y < 17 && hole(x, y)) p.set(x + 1, y + 1, y === S ? "ffb0a0" : "ee7a78") })
+  if (s.beat) warms(p, (x, y) => hole(x - 1, y - 1)); return p.rim(s.edge || "050306")
 }

@@ -4,7 +4,7 @@ import {LIE, UNDER} from "./scene.js"
 import {life, rests, SOUNDS} from "./great.js"
 import {arise, CHANGE, LONG} from "./arise.js"
 import {has} from "./has.js"
-import {LENDS, burns} from "./lends.js"
+import {LENDS, falls} from "./lends.js"
 // Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
 export const PLAYS = true
 const lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), soft = k => k * k * (3 - 2 * k)
@@ -54,6 +54,6 @@ export function* stands(me, first = me.between(...RARE)) {
 // What stands beside his chair is what he has (has.js): at the start, when something puts him back into his chair, and when another device has said so while nobody looked. Never in the middle of something
 export const his = () => PLAYS && LENDS && has.what === "grand"
 export function matches(me) { const {s} = me; if (his() === !!s.grand || me.up || s.event || s.staffX != null || s.band || s.beast) return; me.stop("stone"); if (his()) { s.grand = rests(0); me.run(stands(me), "stone") } else { s.grand = null; me.run(me.alive(), "stone") } }
-// The one he has already burns away, while his light is on his finger and before the gun becomes the next one (evening.js)
-export const ends = (me, o) => burns(me, o)
+// The one he has already comes down, while his light is on his finger and before the gun becomes the next one (evening.js)
+export const ends = me => falls(me)
 export const plays = {fuses: (l, o) => l.run(fuses(l, o), "show"), fights: l => { l.stop("stone"); l.s.grand = rests(0); return l.run(stands(l, 0), "stone") }}
