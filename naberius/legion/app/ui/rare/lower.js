@@ -31,12 +31,12 @@ export class Lower {
   lets(next) { if (next.off) return; next.off = true; this.frees(next); next.half?.drops?.(); if (this.next === next) this.next = null }
   go({id, begin}) {
     const c = this.c, next = this.next, h = next.half; if (c.gone || !c.stage) { this.lets(next); return Shell.tell({rare: {do: "no", id}}) } this.next = null; this.show = h; h.id = id; this.now = next; next.on = true; c.rests(); clearTimeout(c.lies); c.goes = c.paint = () => {}; let beat = 0; const on = () => this.show === h
-    this.reel = new Reel(begin, n => { if (!on()) return; c.life.step(); if (!on()) return; h.step?.(n); if (!h.silent) c.ear.moment(); c.n++; if (n - beat > 18) { beat = n; Shell.tell({rare: {do: "beat", id}}) } }, n => { if (on()) h.paint(n) })
+    this.reel = new Reel(begin, n => { if (!on()) return; c.life.step(); if (!on()) return; h.step?.(n); if (!h.silent) c.ear.moment(); c.n++; if (n - beat > 18) { beat = n; Shell.tell({rare: {do: "beat", id}}) } }, n => { if (on()) c.stage.whole(() => h.paint(n)) })
   }
   // The cave has its own clock again
   back() { const c = this.c; this.reel?.ends(); this.reel = this.show = this.now = null; delete c.goes; delete c.paint; c.active = Shell.clock(); c.until = 0; setTimeout(() => { if (!document.hidden && !this.over && !this.show) c.goes() }, 0) }
   // He's back in his chair and reads. clears: what has to go before he does anything else, whatever that is
-  ends(next) { const c = this.c, h = this.show; if (!h) return; this.frees(next); this.back(); this.trace = h.leaves?.() || null; if (this.trace) c.paint = () => { if (!c.stage || !c.life) return; if (c.life.s.rent) draw(c.stage, c.life.state); else this.trace.paint(c.stage, c.life.state, draw) }; const left = this.trace; if (left?.clears) c.act = make => { delete c.act; c.act(function* () { yield* left.clears(); yield* make() }) }; Shell.tell({rare: {do: "over", id: next.id}}) }
+  ends(next) { const c = this.c, h = this.show; if (!h) return; this.frees(next); this.back(); this.trace = h.leaves?.() || null; if (this.trace) c.paint = () => { if (!c.stage || !c.life) return; if (c.life.s.rent) draw(c.stage, c.life.state); else c.stage.whole(() => this.trace.paint(c.stage, c.life.state, draw)) }; const left = this.trace; if (left?.clears) c.act = make => { delete c.act; c.act(function* () { yield* left.clears(); yield* make() }) }; Shell.tell({rare: {do: "over", id: next.id}}) }
   // Somebody wants him: what could be seen last hangs there until the bats have torn it down, and behind it he sits in his chair already. What was seen only in part comes again another day
   breaks(next, sees = true) {
     const c = this.c, h = this.show; next.off = true; this.frees(next); if (!h) return; if (sees && !document.hidden && c.stage) { this.swarm?.ends(); this.swarm = new Swarm(c.c, c.root); c.ear.says?.("wings", 1) } h.drops?.(); this.back(); c.life.sits(); c.paint(); Shell.tell({rare: {do: "no", id: h.id}})

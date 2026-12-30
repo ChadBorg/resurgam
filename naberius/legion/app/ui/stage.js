@@ -49,10 +49,12 @@ export class Stage {
   part(key, make, once) {
     const was = this.parts.get(key); if (was) { this.used(key); return was }
     const s = this.drawn(key, make, once), {w, h} = s, small = h <= LOW, a = small ? this.low : this.shelf, all = this.atlasSize; if (a.x + w > all) { a.x = 0; if (small) a.y -= LOW; else { a.y += a.h; a.h = 0 } }
-    if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; return this.part(key, () => ({trimmed: () => s}), once) }
+    if (this.shelf.y + Math.max(small ? 0 : h, this.shelf.h) > this.low.y) { this.empties(); this.spilled = this.n > 0; this.anew ||= this.spilled; return Stage.prototype.part.call(this, key, () => ({trimmed: () => s}), once) }          // it's painted already: whoever has hung something of his own over this isn't asked again
     const g = this.g; g.bindTexture(g.TEXTURE_2D, this.atlas); g.texSubImage2D(g.TEXTURE_2D, 0, a.x, a.y, w, h, g.RGBA, g.UNSIGNED_BYTE, s.data)
     const p = {u: a.x, v: a.y, w, h, ox: s.ox, oy: s.oy, more: s.more}; a.x += w; if (!small) a.h = Math.max(a.h, h); this.parts.set(key, p); return p
   }
+  // A picture by somebody who lays out things of his own before the scene or after it. When the sheet began anew in the middle of it, some of that is gone, and he takes it for done: so all of it once more, and nobody has seen the first one
+  whole(paint) { this.anew = false; paint(); if (this.anew) { this.spilled = false; paint() } }
   start() { this.n = 0 }
   push(x0, y0, x1, y1, u0, v0, u1, v1, b) { if (this.n + 48 > this.v.length) return; const v = this.v; let n = this.n; for (const [x, y, s, t] of [[x0, y0, u0, v0], [x1, y0, u1, v0], [x0, y1, u0, v1], [x1, y0, u1, v0], [x1, y1, u1, v1], [x0, y1, u0, v1]]) { v[n++] = x; v[n++] = y; v[n++] = s; v[n++] = t; v[n++] = b[0]; v[n++] = b[1]; v[n++] = b[2]; v[n++] = b[3] } this.n = n }
   sprite(p, x, y, {flip = false, down = false, lift = 0} = {}) { x = Math.round(x); y = Math.round(y); const X = flip ? x - (p.w - p.ox) : x - p.ox, Y = down ? y - (p.h - p.oy) : y - p.oy; this.push(X, Y, X + p.w, Y + p.h, flip ? p.u + p.w : p.u, down ? p.v + p.h : p.v, flip ? p.u : p.u + p.w, down ? p.v : p.v + p.h, [-1, flip ? -1 : 1, down ? -1 : 1, lift]) }
