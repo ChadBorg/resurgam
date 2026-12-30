@@ -19,7 +19,7 @@ const afraid = (s, x, y, r, d, to = 1) => { const A = k => [[x - d * r * 1.2 * k
   s.poly(S(A(1.35)), M.throat, {flat: true, lift: -2.6}); s.poly(S(A(1.12)), M.dark, {flat: true}); s.poly(S(A(1)), M.white, {flat: true, lift: 0}); s.poly(arc(x + to * r * .22, y - r * .04, r * .86, r * .84), M.dark, {flat: true}); s.dot(round(x + to * r * .1), round(y - r * .5), M.white, 4, 2, 2)
   s.line([[x - d * r * 1.1, y + r * 1.25], [x, y + r * 1.45], [x + d * r * 1.1, y + r * 1.1]], 1.2, M.throat, {flat: true, lift: 1.6}); s.line([[x - d * r * 1.5, y - r * 1.75], [x - d * r * .3, y - r * 1.65], [x + d * r * 1.4, y - r * .7]], [3.6, 3.4, 1.6], FUR, {lift: 1.6}) }
 // The lightest step a material may take: blood stays dark red, his cloth stays behind the creature
-const TOP = {[M.throat]: 3.9, [M.coat]: 3.9, [M.gold]: 4.2, [M.ear]: 3.6, [M.nose]: 4.3, [M.iron]: 4.2, [M.mane]: 4.3, [M.snout]: 5.4}
+const TOP = {[M.gore]: 5, [M.throat]: 3.9, [M.coat]: 3.9, [M.gold]: 4.2, [M.ear]: 3.6, [M.nose]: 4.3, [M.iron]: 4.2, [M.mane]: 4.3, [M.snout]: 5.4}
 // One light, from one side, painted into the drawing: what the candles do doesn't matter to it any more, and he behind it keeps his black. [x, y, z] where it comes from; low, high: the darkest and the lightest step
 export function baked(s, [lx, ly, lz], {low = .3, high = 5.7, at = null, far = 0} = {}) {
   const l = hypot(lx, ly, lz), d = s.data; for (let y = 0, i = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i += 4) { const m = d[i]; if (!m || m === M.dark || m === M.eye) continue
