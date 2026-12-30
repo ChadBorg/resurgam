@@ -827,7 +827,8 @@ public class Robo {
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
             idle(300);
-            want("A and B change places meanwhile: nothing stays pressed", world.ask("pressed").toString().trim().endsWith("16 0000000000000000000000000000"));
+            String[] pads = java.util.Arrays.stream(world.ask("pressed").toString().split("\n")).filter(x -> x.startsWith("16 ")).toArray(String[]::new);
+            want("A and B change places meanwhile: nothing stays pressed", pads[pads.length - 1].trim(), "16 0000000000000000000000000000");
             p.postMessage(new WebMessage(Text.object("do", "set", "with", Text.object("swapab", false)).toString()));
             until(() -> !droid.shell.buttons.swapab, 3);
             idle(100);
