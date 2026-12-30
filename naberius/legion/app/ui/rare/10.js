@@ -213,7 +213,7 @@ export class Below {
     for (let i = 1; i <= 16; i++) { const k = back ? 17 - i : i, u = k / 16; g.t = ((8 + k) % 16) / 16; g.x = lerp(WAY[0][0], WAY[1][0], u); g.y = lerp(WAY[0][1], WAY[1][1], u); if (k % 8 === 0) this.l.onSound?.("step"); yield 2 + (!back && i > 13 ? 1 : 0) }
     g.t = null; yield* weighs(who, back ? SETS : HALT, {back, quick}); turned(1 - from); yield 1; for (const k of [1, back ? .5 : .75]) { stands(1 - from); arm(k); yield 1 } arm(back ? 0 : .5); stands(1 - from); if (!back) for (const i of [0, 1, 2]) { this.belt(i); yield i < 2 ? 2 : 1 }
   }
-  belt(i) { set(this.l.s.armL, ...[[[57, -55], [47, -32]], [[58, -59], [41, -36]], [[58, -62], [36, -40]]][i], "swing", {how: 0, out: 0, roll: 0}) }
+  belt(i) { set(this.l.s.armL, ...[[[62, -51], [47, -32]], [[60, -50], [41, -36]], [[58, -49], [36, -40]]][i], "swing", {how: 0, out: 0, roll: 0}) }
   plant(st, sprite, part) { let k = 0; GROWS.forEach((u, i) => { if (this.n >= T.seed + u) k = i }); sprite.call(st, part.call(st, "own10looks" + k, () => looks(k)), CX + 62, GY + 5) }
   paint() {
     const st = this.c.stage, s = this.l.state, n = this.n, me = this, {start, sprite, part, finish, dot} = st, had = ["start", "part", "sprite", "finish", "dot"].map(j => [j, Object.hasOwn(st, j), st[j]]); let own = false, gone = false
