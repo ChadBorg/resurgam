@@ -124,14 +124,15 @@ class Renew:
     def look(self):
         """Is there something new? Fetches it. Gives the signed list, or nothing if that didn't work."""
         with self.lock:
-            self.looked = None
+            what = None
             try:
-                self.looked = self.fetch()
+                what = self.fetch()
             except Not as no:
                 self.say(f"no new version: {no}. Nothing was touched")
             except OSError as problem:
                 self.say(f"no new version: {type(problem).__name__}. Nothing was touched")
-            return self.looked
+            self.looked = what              # not before: somebody may just be told what the last look found
+            return what
 
     def fetch(self):
         data = self.get("latest", 1 << 20)
@@ -175,14 +176,15 @@ class Renew:
     # ---------------------------------------------------------------- for the owner and the app
     def words(self):
         """What there is to say about this PC's own version."""
-        if self.looked is None:
+        what = self.looked
+        if what is None:
             return "I can't get to the new versions right now. " + self.mine()
-        n = self.looked["number"]
+        n = what["number"]
         if n <= self.number:
             return "Nothing newer. " + self.mine()
         if n in self.swap()["never"]:
             return f"Version {keep.called(n)} didn't run on this PC, so the old one stays. The next one comes by itself."
-        if not self.fits(self.looked) or not self.kept:
+        if not self.fits(what) or not self.kept:
             return f"Version {keep.called(n)} is there. This time it needs you: on the PC, open Legion in the Start menu and pick Update."
         return f"Version {keep.called(n)} is here. It goes in as soon as nothing is being copied or worked on."
 
