@@ -46,7 +46,7 @@ Object.assign(Main.prototype, {
   },
   // The wall tears open, and behind it is the other screen. Closed it goes the other way
   tear(open) {
-    if (this.torn === open) return; this.torn = open; clearTimeout(this.tearT); html.add("hole"); page.style.visibility = ""; let i = 0; if (open) Shell.feel?.("tear")
+    if (this.torn === open) return; this.torn = open; if (open) this.jug.lies(true); clearTimeout(this.tearT); html.add("hole"); page.style.visibility = ""; let i = 0; if (open) Shell.feel?.("tear")
     const step = () => { if (i < STEPS.length) { page.style.clipPath = torn(STEPS[open ? i : STEPS.length - 1 - i]); i++; this.tearT = setTimeout(step, 34); return } page.style.clipPath = ""; if (open) page.style.visibility = "hidden"; else { html.remove("hole"); this.flicker() } }; step()
   },
   // The few words that lie over the picture. They never take a touch away

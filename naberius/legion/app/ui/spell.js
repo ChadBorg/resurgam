@@ -53,10 +53,10 @@ export class Spell {
   goes(quick, hurry) { clearTimeout(this.waits); this.waits = 0; const to = this.lit || open || !!this.held; if (to === this.known) return; if (hurry || !spells.on || !this.e.isConnected) return this.settles(); if (to) this.waits = setTimeout(() => { this.waits = 0; this.turns(true, quick) }, REST); else this.waits = setTimeout(() => { this.waits = 0; this.turns(false) }) }
   // It stands there as a word until then, and only then it closes
   until(t) { clearTimeout(this.held); this.held = setTimeout(() => { this.held = 0; this.goes() }, t - performance.now()); this.settles() }
-  // Can one read it, so that a press means what it says? From the moment its last letter stands, and not a moment later: a press that does nothing is a lost one
+  // Can one read it? From the moment its last letter stands, and not a moment later
   get told() { return !spells.on || this.known && performance.now() >= (this.run?.told || 0) }
-  // A press while it still turns: there's the word, at once. leads: the press only leads somewhere, so it counts; if it would switch something, only the next one does
-  press(leads) { if (this.told) return true; this.settles(true); return !!leads }
+  // A press while it still turns: there's the word, at once, and the press counts all the same. Whoever goes down and presses in one go means the line they go to; a press that does nothing is a lost one
+  press() { if (!this.told) this.settles(true) }
   // Drawn again: while it was out of sight the switch may have been turned
   again() { if (this.e.classList.contains("spell") !== spells.on) this.settles(); return this }
   // As it is when nothing turns

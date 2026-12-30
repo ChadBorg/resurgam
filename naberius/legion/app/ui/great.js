@@ -147,10 +147,10 @@ export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 
 const beats = p => { p -= Math.floor(p); return p < .1 ? p / .1 : p < .24 ? 1 - .7 * (p - .1) / .14 : p < .32 ? .3 + .4 * (p - .24) / .08 : p < .6 ? .7 * (1 - (p - .32) / .28) : 0 }
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return mix(x, y, (t - a) / (b - a)) }
 const TEAR = [[2.5, 0], [2.62, 2], [2.78, 1], [2.92, 4], [3.08, 2.4], [3.22, 6], [3.4, 4], [3.54, 8], [3.7, 6], [3.84, 10], [4, 7.8], [4.14, 12], [4.26, 11.6], [4.36, 13], [4.46, 12.6], [4.56, 11.6], [4.64, 11.6], [4.76, 9], [4.84, 9.2], [4.96, 6.6], [5.04, 6.8], [5.12, 5], [5.17, 0], [6.2, 0], [6.25, 1.4], [6.34, 1], [6.4, 0]]          // out in jerks, each a little further; back against its will, and the last bit at once
-const WIDE = [[2.5, 0], [2.64, .6], [2.78, .3], [2.94, .9], [3.08, .5], [3.24, 1.1], [3.4, .6], [3.56, 1.2], [3.86, 1], [4, .2], [4.16, 1.2], [4.38, 1.2], [4.56, .9], [4.78, 1.1], [5, .4], [5.1, .5], [5.2, -.5], [5.32, -1], [5.44, -.8], [5.56, -.95], [6.2, -.9], [6.3, -.6], [6.42, -.8], [7.6, 0]]
-const ROCK = [[2.5, 0], [2.64, .4], [2.78, .3], [2.94, .9], [3.08, .7], [3.24, 1.2], [3.4, 1], [3.56, 1.6], [3.7, 1.5], [3.86, 2.1], [4, 2.1], [4.16, 2.5], [4.26, 2.5], [4.38, 2.7], [5.04, 1.4], [5.12, 1], [5.18, -1.2], [5.28, -2], [5.42, .7], [5.54, .9], [5.68, -.3], [5.84, 0], [6.2, 0], [6.28, .4], [6.4, 0]]          // it pulls the whole staff over with it, and the staff swings back
+const WIDE = [[2.5, 0], [2.64, .6], [2.78, .3], [2.94, .9], [3.08, .5], [3.24, 1.1], [3.4, .6], [3.56, 1.2], [3.86, 1.1], [4, .8], [4.16, 1.2], [4.38, 1.2], [4.56, .9], [4.78, 1.1], [5, .4], [5.1, .5], [5.2, -.5], [5.32, -1], [5.44, -.8], [5.56, -.95], [6.2, -.9], [6.3, -.6], [6.42, -.8], [7.6, 0]]
+const ROCK = [[2.5, 0], [2.64, .4], [2.78, .3], [2.94, .9], [3.08, .7], [3.24, 1.2], [3.4, 1], [3.56, 1.6], [3.7, 1.5], [3.86, 2.1], [4, 2.1], [4.16, 2.5], [4.26, 2.5], [4.38, 2.7], [5.04, 1.4], [5.12, 1], [5.18, -1.2], [5.28, -2], [5.46, .7], [5.62, .5], [5.8, 0], [6.2, 0], [6.28, .4], [6.4, 0]]          // it pulls the whole staff over with it, and the staff swings back
 // How the backbone is knocked together when the one that wanted to get away is ripped back
-const JOLT = [[5.12, 0], [5.17, -1.2], [5.26, .5], [5.36, -.5], [5.48, .2], [5.6, 0]]
+const JOLT = [[5.12, 0], [5.17, -1.2], [5.3, .4], [5.5, 0]]
 // What is heard of it, by picture (24 a second), names as in heard.js. A recording that swells is begun earlier, so that its loudest place sits on the picture (fix-tools/late.py)
 export const SOUNDS = [[4, "heart"], [18, "heart2"], [40, "heart"], [43, "heart2"], [46, "coils"], [60, "howls"], [63, "tugs"], [68, "tugs"], [75, "tugs"], [83, "tugs"], [88, "snaps"], [90, "tugs"], [97, "snaps"], [98, "tugs"], [102, "snaps"], [107, "hooks"], [111, "gags"], [124, "slam"], [124, "crack"], [124, "squelch"], [148, "heart"], [150, "tap"], [184, "heart"]]
 // How it comes to itself again, i pictures after it begins: the ear first, its tip before its root, a dot too far and back, and two pictures later the eye, half open for one
@@ -158,6 +158,13 @@ export const wakes = i => ({face: i < 5 ? "beaten" : i < 6 ? "wakes" : "rest", d
 // It burns away from the ground up, in the colours of his fire. k: 0 all of it is there, 1 nothing. other: what comes to light under it, the same front the other way round; dy: how high its 0,0 lies over the crack
 export function ash(p, k, other = false, dy = 0) {
   for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i += 4) { if (!p.data[i + 3]) continue; const X = x - p.ox, Y = y - p.oy - dy, d = .78 * Math.max(0, Math.min(1, -Y / 178)) + .2 * cloud(X * .12 + 40, Y * .12 + 400) + .02 - 1.06 * k; if (other ? d >= 0 : d < 0) p.data[i + 3] = 0; else if (!other && d < .05) { p.data[i] = M.ember; p.data[i + 1] = p.data[i + 2] = 128; p.data[i + 3] = d < .016 ? 176 : 120 } }
+  return p
+}
+// Or it falls into its fire: d: how far it has sunk, t: the moment, so that the flames lick, fire: how high they are, 0 to 1. Whatever comes down to the ground is ember, and then nothing.
+// black: how far up it is burnt through, 0 to 1. Only its cracks still glow there. It has to be black before it comes down: pale teeth and dark gaps rushing past would flicker
+const GLOWS = new Set([M.ember, M.eye])
+export function melts(p, d, t, fire = 1, black = 0) {
+  for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i += 4) { if (!p.data[i + 3]) continue; const X = x - p.ox, Y = y - p.oy + d, high = p.oy - y - black * 196 + 16 * cloud(X * .14 + 40, y * .14); if (high < 0 && !GLOWS.has(p.data[i])) { const rim = p.data[i] === M.batRim || p.data[i] === M.claw && p.data[i + 3] > 140; p.data[i] = high > -2 ? M.ember : rim ? M.pelt : M.dark; p.data[i + 3] = high > -2 ? 120 : rim ? 136 : 128; p.data[i + 1] = p.data[i + 2] = 128 } const up = -Y + 6 - fire * (7 + 9 * cloud(X * .16 + 40, t * .22 + 9)); if (up < 0) p.data[i + 3] = 0; else if (up < 5) { p.data[i] = M.ember; p.data[i + 1] = p.data[i + 2] = 128; p.data[i + 3] = up < 1.6 ? 168 : up < 3 ? 136 : 112 } }
   return p
 }
 // Only its two hearts, in steps, so that few drawings are enough for hours

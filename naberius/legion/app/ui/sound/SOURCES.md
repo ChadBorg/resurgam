@@ -3,6 +3,7 @@ Made by our own code out of noise and three recordings that belong to everybody 
 - "Dry grass burning in open fireplace.ogg", public domain: the crackle in `fire` and `burns`
 - "Looking up a word in the dictionary.ogg", public domain: `page1` to `page3`, `paper`
 - "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `splinter`, `rips`, `coils`, `ring`, `split*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, `bone*`, a little of `slam`
+- `cries`, the cry behind the wall, is made of noise of our own and of `breath2` and `rips`; `growl`, the stone that grinds before it gives way, of `stone`, `rips`, `coils` and `cries`, slowed down
 - The revolver (`boom`, `click`, `latch`, `wet`, `beat`, `screech`, `choke`, `huff`): noise and the same steps in stone, nothing else. How a real shot rises and falls was only measured on one
 - The sword (`joint1` to `joint8`, `shriek`, `ribs`, `strikes`, `bite`, `whips`, `sings`, `slices`): noise and the same steps in stone, nothing else. How a joint cracks was only measured, on two recordings
 - The chop (`falls`, `cleft`, `loose`, `eats`, `takes`): noise, the same steps in stone, and in `eats` the dry grass and the dictionary, crushed. `takes` is the swell out of `dark`

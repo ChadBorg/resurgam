@@ -55,7 +55,7 @@ if (PLAYS) {
 { const copy = (a, b) => { for (const e of readdirSync(a, {withFileTypes: true})) if (e.isDirectory()) { if (e.name !== "sound") { mkdirSync(join(b, e.name)); copy(join(a, e.name), join(b, e.name)) } } else if (/\.js(on)?$/.test(e.name)) writeFileSync(join(b, e.name), readFileSync(join(a, e.name))) }          // one by one: a whole folder at once gets addresses on Windows that the bench doesn't know
   for (const on of [true, false]) { const dir = mkdtempSync(join(tmpdir(), "fused-")); try {
   copy(ui, dir); writeFileSync(join(dir, "package.json"), '{"type":"module"}'); const put = (f, from, to) => { const t = readFileSync(join(dir, f), "utf8"), o = t.replace(from, to); want("the test doesn't find its place in", from.test(t), f); writeFileSync(join(dir, f), o) }
-  put("fused.js", /^export const PLAYS = (true|false)/m, `export const PLAYS = ${on}`);
+  put("fused.js", /^export const PLAYS = (true|false)/m, `export const PLAYS = ${on}`); put("has.js", /^export const BEGUN = (true|false)$/m, "export const BEGUN = true");
   const V = from(dir), {Life: L} = await V("room-life.js"), F = await V("fused.js"), {FILES: files} = await V("heard.js"), l = new L(7, {born: true}); for (let i = 0; i < 30; i++) l.step()
   const was = pose(l), a = l.run(F.fuses(l), "show"); l.step(); want(on ? "switched on, and it doesn't begin" : "switched off, and it begins all the same", on ? !a.over && !!l.s.event : a.over && !l.s.event && !l.s.grand && !l.s.gone_staff && pose(l) === was)
   // and the line that lets him get up with it, in lends.js: without it, it burns back into the old one before he gets up, and he goes and comes as ever

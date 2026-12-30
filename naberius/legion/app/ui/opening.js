@@ -1,7 +1,7 @@
 // When another device's screen opens above, he opens it: when that scene begins and what ends it. What he does in it is in cleaves.js, and that is only fetched when it's wanted.
 // The screen above never waits for it. It's another page, and from here nothing is asked of the shell but sounds and the knock in the hand (opening.mjs, a test, sees to that).
 // PLAYS: this one line keeps the whole scene out. With false nothing of it is fetched, painted or heard, and the hands are there at once
-export const PLAYS = false
+export const PLAYS = true
 import * as eaten from "./eaten.js"
 import {RATE} from "./play.js"
 import {el, slip} from "./dom.js"
@@ -53,13 +53,13 @@ export class Opening {
   }
   // The cave as it is just now, dot by dot
   takes(o) { const c = this.cave; c.paint(true); o.g.drawImage(c.c, 0, 0); o.from = new Uint32Array(o.g.getImageData(0, 0, W, H).data.buffer.slice(0)) }
-  // The picture as it is just now is split, bleeds and burns away from the middle, and behind it everything is as it will be: he sits in his chair and reads, and the hands are there. each: so many moments of it with every picture
+  // The picture as it is just now is split, bleeds and burns away from the middle, and behind it everything is as it will be: he sits in his chair and reads, and the hands are there. each: so many moments of it with every picture. When the wall or the keyboard covers him by then he goes back to his book at once and unseen, and only then does his clock stop
   opens(each, words = "") {
     const c = this.cave; for (const r = this.ready || this.eaten.ready(); !r.next().done;) { /* what isn't worked out yet */ } this.quick = each > 1
     try {
       const o = this.over || this.lays(), loud = o.loud ?? c.ear.much; Object.assign(o, {n: 0, each, words}); this.takes(o); this.stops(); c.life.sits(); if (!this.quick && !this.asked.length) this.sounds(loud, 0, 0); if (!o.behind) c.sights(); this.paints(); c.root.append(o.box); if (words) c.root.append(o.says = el("p", {class: "slab dark opening-says"}, words))
     } catch (e) { slip(e); this.stops(); this.gone(); c.life.sits(); return c.sights() }
-    if (this.quick) this.hurries(); c.paint(); if (c.covered) setTimeout(() => { if (c.covered) c.rests() }, 0); this.over.due = performance.now(); this.beats()
+    if (this.quick) this.hurries(); c.paint(); if (c.covered) setTimeout(() => { if (c.covered) { c.passes(); c.rests() } }, 0); this.over.due = performance.now(); this.beats()
   }
   // As soon as the other screen is there his cave is silent (sights in below.js). So whatever is heard of the splitting is asked for all at once, each with its moment, and as loud as he was while he did it. ahead: so many moments before the blow. opens: so many after it the picture opens. his: what is heard of him in between (cleaves.js). splits (eaten.js): {n: in which moment after the blow, snd: its name in heard.js, v: how loud, side}
   sounds(much, ahead = 0, opens, his = []) { const e = this.cave.ear, was = [e.much, e.quiet], at = n => Shell.clock() + (n + ahead) * 1000 / RATE; e.much = much; e.quiet = false; try { this.asked = [...his, ...(typeof this.splits === "function" ? this.splits(opens) : this.splits)].map(({n, snd, v = 1, side}) => { const t = at(n); return [t, e.says(snd, v, side, t)] }) } finally { [e.much, e.quiet] = was } }

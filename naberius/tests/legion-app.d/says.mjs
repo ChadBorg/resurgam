@@ -15,4 +15,9 @@ sent.length = 0; touch(); want("nobody hears a touch meanwhile, so it takes noth
 h.show({...go, to: "desktop"}); want("it's there: the sentence goes, and the help stays away", now() === "", now())
 h.show({...go, state: "again", words: ""}); want("a broken line is said as well", now().startsWith("The line broke."), now()); h.show(go); want("and when it holds again the sentence goes", now() === "", now())
 h.show({...go, note: "Nothing has changed on your Go."}); want("so is what the Go says", now() === "Nothing has changed on your Go.", now()); touch(); want("a touch takes that away", now() === "", now())
+// The wall behind hears which paper it has to hang up: the large one with the table on it, the small one, or none. Without our keyboard, for that would lie over it
+const hung = []; h.helps = (on, wide) => hung.push(on ? wide ? "large" : "small" : "none"); const told = (what, as, ...states) => { hung.length = 0; for (const s of states) s ? h.show({...go, steer: ["pad", "touch", "mouse", "text"], ...s}) : touch(); want(what, hung.join() === as, [...hung]) }
+told("a new look says it anew, although nothing is different", "large", {state: "over"}, {}); told("with the table there a touch takes no paper away", "", null)
+told("as a controller there's only the sentence, and that's away already", "none", {hand: "pad"}); told("a sentence alone gets the small one", "small", {hand: "pad", note: "Your Go is locked."}); told("and it goes with the touch", "none", null)
+told("back to the mouse", "large", {}); told("while the Go asks something no paper hangs behind the question", "none", {asks: "KWrite is still open on your Go."}); told("and after that it's there again", "large", {})
 if (wrong) process.exit(1); console.log("the sentence on the lower screen comes back when something happens to the line: all right")

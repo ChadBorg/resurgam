@@ -17,7 +17,7 @@ export function* lends(me) {
   // it has him by the finger: that hurts him as well
   me.held = false; me.run(stands(me), "stone"); Object.assign(a, {elbow: [...HOLDS.elbow], wrist: [...HOLDS.wrist], what: "staff", how: 0, out: 0}); s.band = {lit: 1, crack: 1}; me.onSound?.("split"); me.onFeel?.("thud"); H.jerk(1.6); splits(me, OX + 1, -86, 9, .9); Object.assign(l, {jaw: 1, lid: 1, ear: 1, tip: 12}); Object.assign(r, {jaw: .4, lid: 1, ear: 1}); m.lid = .6; H.put(); yield 2
   const from = {elbow: [...a.elbow], wrist: [...a.wrist]}, before = {elbow: [57, -56], wrist: [72, -46]}, mixed = (p, q, k) => p.map((v, i) => lerp(v, q[i], k)); for (let i = 1; i <= 9; i++) { const k = soft(i / 9); if (i === 2) a.what = "cramp"; a.out = i > 1 ? 1 : 0; a.how = 1.15; a.elbow = mixed(from.elbow, before.elbow, k); a.wrist = mixed(from.wrist, before.wrist, k); H.put(); s.band.lit = i < 3 ? 1 : .6; yield 1 }
-  for (const [c, much, n] of [[2, 1.2, 7], [3, 1.6, 8]]) { me.onSound?.("split"); me.onFeel?.("tap"); s.band = {lit: 1, crack: c}; H.jerk(much); splits(me, ...H.ring, 3 + 2 * c, 1); Object.assign(l, {jaw: .4 + .2 * c, lid: 1, tip: 4 + 2 * c}); for (let i = 0; i < n; i++) { a.how = 1.15 + (i < 2 ? .15 : 0); H.put(); s.band.lit = i < 3 ? 1 : .6; yield 1 } }
+  for (const [c, much, n] of [[2, .8, 17], [3, 1.2, 12]]) { me.onSound?.("split"); me.onFeel?.("tap"); s.band = {lit: 1, crack: c}; H.jerk(much); splits(me, ...H.ring, 3 + 2 * c, 1); Object.assign(l, {jaw: .4 + .2 * c, lid: 1, tip: 4 + 2 * c}); for (let i = 0; i < n; i++) { a.how = 1.15 + (i < 2 ? .15 : 0); H.put(); s.band.lit = 1 - .4 * Math.min(1, i / 6); yield 1 } }
   // the pain goes, his fingers open one after the other, and the head in the middle looks at it: as in change.js
   Object.assign(l, {jaw: .15, lid: .5, ear: .2, tip: -2, x: 0}); Object.assign(r, {jaw: 0, lid: 0, ear: 0}); a.out = 0; m.lid = .2; for (let i = 1; i <= 14; i++) { a.how = lerp(1.15, -1, soft(i / 14)); H.put(); s.band.lit = .6 + .2 * Math.sin(i * .5); yield 1 } l.lid = 0; l.jaw = 0; for (let i = 0; i < P(30); i++) { H.put(); s.band.lit = .6 + .3 * Math.sin(i * .35); yield 1 }
   return H
@@ -32,14 +32,23 @@ export function* repays(me) {
   me.onSound?.("heart"); me.onFeel?.("thud"); s.lent = false; Object.assign(l, {ear: 1, lid: 1}); for (let i = 0; i <= 14; i++) { const k = soft(i / 14); glows(s, lerp(1, .25, k), lerp(1, .5, k), {face: i < 6 ? "scream" : "rest"}); if (i === 4) me.onSound?.("heart2"); if (i === 6) Object.assign(l, {ear: 0, lid: 0}); yield 1 }
   me.run(stands(me), "stone"); for (const [e, w, what, o, n] of ONTO) { set(L, e, w, what, {whole: 0, ...o}); yield n } L.roll = 0; m.look = 0; l.look = 0          // me.up stays: he still has to open his book
 }
-// It burns away, from the tail up. Without its light there's nothing left in it: so when the ring is about to become the gun again (evening.js). back: the old one comes to light under it. called: somebody wants him, then it's over in half a second
-export function* burns(me, {back = false, called = () => false} = {}) {
-  const {s} = me; if (!s.grand) return; me.stop("stone"); const a = s.grand.a, b = s.grand.b, long = 46; me.onSound?.("gags"); if (back) Object.assign(s.stone, {s0: 0, s1: 0, s2: 0, s3: 0, s4: 0})
+// The way back to the old one: it burns away from the ground up, and the old one comes to light under it and carries what is still there. called: somebody wants him, then it's over in half a second
+export function* burns(me, {called = () => false} = {}) {
+  const {s} = me; if (!s.grand) return; me.stop("stone"); const {a, b} = s.grand, long = 46; me.onSound?.("gags"); Object.assign(s.stone, {s0: 0, s1: 0, s2: 0, s3: 0, s4: 0})
   try {
     for (let i = 0; i <= long; i += called() ? 5 : 1) {
-      const k = Math.round(200 * i / long) / 200; glows(s, lerp(a, .125, Math.min(1, i / 8)), lerp(b, .125, Math.min(1, i / 8)), {face: i < 3 ? "rest" : i < 30 ? "scream" : "beaten", burnt: k, back}); if (i === 6) me.onSound?.("howls"); if (i === 26) me.onSound?.("snaps"); if (i === 40) me.onSound?.("gone")
-      for (let j = 0; j < 2; j++) me.puff(OX + 1 + 30 * (me.rand() - .5), 4 - 170 * k, {vx: .5 * (me.rand() - .5), vy: -.4 - .7 * me.rand(), g: -.005, slow: .97, life: 14 + Math.floor(18 * me.rand()), m: me.rand() < .4 ? M.ember : M.dark, lift: 0, fade: .06}); yield 1 }
-  } finally { s.grand = null; s.lent = false; if (back) me.run(me.alive(), "stone"); else s.gone_staff = true }
+      const k = Math.round(200 * i / long) / 200, q = Math.min(1, i / 8); glows(s, lerp(a, .125, q), lerp(b, .125, q), {face: i < 3 ? "rest" : i < 30 ? "scream" : "beaten", burnt: k, back: true}); if (i === 6) me.onSound?.("howls"); if (i === 40) me.onSound?.("gone"); smokes(me, 4 - 170 * k, 30); yield 1 }
+  } finally { s.grand = null; s.lent = false; me.run(me.alive(), "stone") }
+}
+const smokes = (me, y, wide) => { for (let j = 0; j < 2; j++) me.puff(OX + 1 + wide * (me.rand() - .5), y, {vx: .3 * (me.rand() - .5), vy: -.3 - .4 * me.rand(), g: -.004, slow: .97, life: 14 + Math.floor(16 * me.rand()), m: me.rand() < .4 ? M.ember : M.dark, lift: 0, fade: .06}) }
+// Before the ring on his finger becomes the next gun (evening.js): without its light it can't hold itself up any more. One bone gives, then the next, then it comes down with its whole weight, into the fire that eats it at the ground. The head that sits next to it looks on until it's gone; the one in the middle reads
+const FALLS = [[12, 0], [15, 13], [17, 11], [25, 12], [28, 34], [30, 31], [38, 33], [40, 42], [42, 68], [44, 110], [46, 164], [47, 192]], fell = i => { let n = 0; while (n < FALLS.length - 1 && FALLS[n + 1][0] <= i) n++; const [p, x] = FALLS[n], [q, y] = FALLS[n + 1] || [p + 1, x]; return Math.round(i <= p ? x : lerp(x, y, (i - p) / (q - p))) }
+export function* falls(me) {
+  const {s} = me, l = s.left; if (!s.grand) return; me.stop("stone"); me.hush("left"); const {a, b} = s.grand, was = {look: l.look, lid: l.lid}
+  try {
+    for (let i = 0; i < 50; i++) {
+      const q = Math.min(1, i / 8); glows(s, lerp(a, .125, q), lerp(b, .125, q), {face: i < 13 ? "beaten" : i < 38 ? "scream" : "beaten", sunk: fell(i), t: i >> 1, fire: Math.round(8 * Math.min(1, i / 13)) / 8, black: Math.max(0, Math.min(1, (i - 4) / 34))}); if (i === 4) Object.assign(l, {look: -1, lid: .2}); if (i === 13) { me.onSound?.("heave1"); me.onFeel?.("tap"); l.lid = 0 } if (i === 26) { me.onSound?.("heave2"); me.onSound?.("gags"); me.onFeel?.("tap") } if (i === 38) me.onSound?.("heave3"); if (i === 47) { me.onSound?.("thud"); me.onFeel?.("thud"); s.hop = 1 } if (i === 48) s.hop = 0; if (i > 11) smokes(me, 0, 22); yield 1 }
+  } finally { s.grand = null; s.lent = false; s.gone_staff = true; s.hop = 0; Object.assign(l, was); if (!me.asleep) { me.busy.left = false; me.run(me.dozing(), "left") } }
 }
 // Somebody waits: it's off his finger and back in the staff while the rest of him does something else already
 export function* drops(me) {

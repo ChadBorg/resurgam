@@ -69,7 +69,7 @@ class Line:
     """Between the app and the PC."""
     def __init__(self, to):
         self.to, self.rate, self.cut, self.flip, self.dead, self.through, self.calls, self.open = to, 0, 0, 0, False, 0, 0, set()
-        self.port = port(); self.lose = self.mute = self.slow = self.late = self.orders = 0; self.due = set()
+        self.port = port(); self.lose = self.mute = self.deaf = self.slow = self.late = self.orders = 0; self.due = set()
         while len(str(self.port)) != len(str(to)):
             self.port = port()
         self.s = socket.socket(); self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.s.bind(("127.0.0.1", self.port)); self.s.listen(50)
@@ -108,6 +108,8 @@ class Line:
                     self.due.discard(x); time.sleep(self.late)
                 if up and self.mute and b"POST /took/" in d:                # the PC never hears that a file has arrived
                     self.mute -= 1; self.shut(x); break
+                if up and self.deaf and b'"state":"done"' in d:             # nor that a copy has
+                    self.deaf -= 1; self.shut(x); break
                 y.sendall(d)
                 if up and self.lose and b"POST /look/copy HTTP" in d:      # the order arrives, its answer never does, and the line is gone for a while
                     self.lose -= 1; self.dead = True; self.shut(x); time.sleep(.5); self.hang(); threading.Timer(5, lambda: setattr(self, "dead", False)).start(); break
@@ -177,6 +179,21 @@ class World:
             for name in os.listdir(f"{top}/{d}"):
                 if name != "renew.py":          # legion.py looks beside itself, so it has to be there itself
                     (shutil.copy if name == "legion.py" else os.symlink)(f"{top}/{d}/{name}", f"{at}/{d}/{name}")
+        with open(at + "/tools/legion.py", encoding="utf-8") as f:
+            code = f.read()
+        was, first = "if self.busy[who] >= self.EACH:", "\nclass "
+        assert code.count(was) == 1
+        code = code.replace(was, was[:-1] + " or full(what, id_, body):").replace(first, f'''
+def full(what, id_, body, at={TOP + '/full'!r}):
+    if what != "copy" or not id_ or not body or body.get("state") != "done" or not os.path.exists(at):
+        return False
+    with open(at, "a") as f:
+        f.write(".")
+    return True
+
+''' + first, 1)
+        with open(at + "/tools/legion.py", "w", encoding="utf-8") as f:
+            f.write(code)
         with open(at + "/legion/renew.py", "w") as f:
             f.write(open(top + "/legion/renew.py").read() + f"\n\ndef look(self):\n    self.looked = None if os.path.exists({at + '/alone'!r}) else {{'number': self.number}}\n    return self.looked\n\n\nRenew.look = look\n")
         return at + "/tools/legion.py"
@@ -203,6 +220,15 @@ class World:
         import importlib.util
         spec = importlib.util.spec_from_file_location("legion", CODE); m = importlib.util.module_from_spec(spec); sys.modules["legion"] = m; spec.loader.exec_module(m)
         return m.packed(o["address"])
+
+    def full(self, o):
+        """The PC has its hands full whenever it's told that a copy has arrived: "too much at once", its real answer. on: from now on, or no more. Says how often it has answered that since."""
+        at = TOP + "/full"; n = os.path.getsize(at) if os.path.exists(at) else 0
+        if o.get("on"):
+            open(at, "w").close()
+        elif "on" in o and os.path.exists(at):
+            os.unlink(at)
+        return n
 
     def off(self, o):
         getattr(self, o["who"]).off()
