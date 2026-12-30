@@ -11,14 +11,14 @@ const S = 1000, EIGHT = 125, TWELVE = 84, FILM = 42, DARK = new Map(TONE.map((c,
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
     const c = this.canvas = document.createElement("canvas"); c.width = W; c.height = H; c.className = "behind"; c.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none"; root.append(c); this.at = c.getContext("2d")
-    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], hit: null, loose: 0, shake: [0, 0], shook: [0, 0], touch: -1e9, big: "", bare: null, note: null, help: true})
+    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], hit: null, loose: 0, shake: [0, 0], shook: [0, 0], touch: -1e9, big: "", bare: null, note: null, help: true, paper: NOTE})
     this.seen = () => { if (document.hidden) this.stands(); else this.goes() }; document.addEventListener("visibilitychange", this.seen)
   }
   any(a = 0, b = 1) { return a + (b - a) * .999 * grain(this.n++ % 9973, this.seed) }
   // Paints the wall as it hangs there with nothing going on. In bites, one yield after each
   *ready() {
     if (this.lay) return; const t = new Uint8Array(W * H); yield* lays(t, {top: TOP, foot: FOOT}); this.wall = t; this.image = new ImageData(W, H); this.pix = new Uint32Array(this.image.data.buffer); this.colours = palette(this.head); this.poses = CHARMS.map(() => ({})); yield
-    for (let i = 0; i < CHARMS.length; i++) { this.drawn(i); yield } if (this.help) this.note = {q: charm(NOTE), part: 1, down: 0}; this.lay = true; this.marks(0, 0, W, H); this.paints()
+    for (let i = 0; i < CHARMS.length; i++) { this.drawn(i); yield } if (this.help) this.note = {p: this.paper, q: charm(this.paper), part: 1, down: 0}; this.lay = true; this.marks(0, 0, W, H); this.paints()
   }
   // ---- painting: only what has been marked, each piece by itself
   marks(x0, y0, x1, y1) { this.dirty.push([x0, y0, x1, y1]) }
@@ -42,13 +42,18 @@ export class Behind {
       const p = CHARMS[i]; if (p.x + 32 < x0 || p.x - 32 > x1 || p.y - 18 > y1 || p.y + p.long + 14 < y0) continue; const q = this.drawn(i), a0 = Math.max(0, x0 - q.x), a1 = Math.min(q.w, x1 - q.x), Y = q.y - (B?.outs?.fist && this.poses[i].bare && Math.abs(p.y - JOINTS[B.r - 1]) < 3 && Math.abs(p.x - B.x) < WIDE / 2 ? Math.round(6 * B.s.push) : 0)          // a nail without a paper sits in the joint above the knuckles, so they take it along
       for (let b = Math.max(0, y0 - Y); b < q.h && Y + b < y1; b++) for (let a = a0; a < a1; a++) { const v = q.dots[b * q.w + a]; if (!v) continue; const k = (Y + b) * W + q.x + a; pix[k] = v === 14 ? darker(pix[k]) : P[v] }
     }
-    if (this.note) { const {q, part, down} = this.note, end = Math.round(6 + part * (q.h - 6)), x1n = Math.min(q.w, x1 - q.x); for (let b = 0; b < end + (part < 1 ? 3 : 0); b++) { const y = q.y + b + down; if (y < y0 || y >= y1) continue; for (let a = Math.max(0, x0 - q.x); a < x1n; a++) { let v = q.dots[Math.min(b, end - 1) * q.w + a]; if (!v) continue; const k = y * W + q.x + a; if (part < 1 && b > end - 3) v = v === 14 ? 14 : [6, 5, 3, 2, 1, 1][b - end + 2]; pix[k] = v === 14 ? darker(pix[k]) : P[v] } } }          // the help: rolled up it's still a roll, and it falls as a whole
+    if (this.note) {          // the help: rolled up it's still a roll. When it falls the air gets under it: one side sinks first and a bend runs through it
+      const {q, part, down} = this.note, end = Math.round(6 + part * (q.h - 6)), tilt = Math.min(.09, down * .004); for (let y = Math.max(y0, q.y + down - 9); y < Math.min(y1, q.y + down + end + 12); y++) for (let x = Math.max(x0, q.x - 5); x < Math.min(x1, q.x + q.w + 5); x++) {
+        const a = down ? x - q.x - Math.round(Math.min(3, down * .15) * Math.sin((y - q.y - down) * .11 - down * .09)) : x - q.x, b = down ? y - q.y - down - Math.round((a - q.w / 2) * tilt + 1.5 * Math.sin(a * .06 + down * .1)) : y - q.y; if (a < 0 || a >= q.w || b < 0 || b >= end + (part < 1 ? 3 : 0)) continue; let v = q.dots[Math.min(b, end - 1) * q.w + a]; if (!v) continue
+        if (part < 1 && b > end - 3) v = v === 14 ? 14 : [6, 5, 3, 2, 1, 1][b - end + 2]; const k = y * W + x; pix[k] = v === 14 ? darker(pix[k]) : P[v]
+      }
+    }
     for (const b of this.bits) { const x = Math.round(b.x), y = Math.round(b.y); if (x >= x0 && x < x1 && y >= y0 && y < y1) pix[y * W + x] = b.hot && y < b.end - 9 ? P[b.hot] : b.c }
   }
-  // ---- time. Each act is a generator that gives how many ms until its next picture. It stands still while nobody can see it
-  act(gen, wait = 0) { const a = {gen, due: this.now + wait}; this.acts.push(a); this.goes(); return a }
+  // ---- time. Each act is a generator that gives how many ms until its next picture. All of them keep to the same beat of 24 a second, so what moves at the same time is one picture. It stands still while nobody can see it
+  act(gen, wait = 0) { const a = {gen, due: Math.ceil((this.now + wait) / FILM) * FILM}; this.acts.push(a); this.goes(); return a }
   to(time) {          // everything that's due until then, in its order
-    for (let n = 0; n < 400; n++) { let a = null; for (const b of this.acts) if (b.due <= time && (!a || b.due < a.due)) a = b; if (!a) break; this.now = Math.max(this.now, a.due); const r = a.gen.next(); if (r.done) { const k = this.acts.indexOf(a); if (k >= 0) this.acts.splice(k, 1) } else a.due += Math.max(16, r.value) } this.now = Math.max(this.now, time); this.paints()
+    for (let n = 0; n < 400; n++) { let a = null; for (const b of this.acts) if (b.due <= time && (!a || b.due < a.due)) a = b; if (!a) break; this.now = Math.max(this.now, a.due); const r = a.gen.next(); if (r.done) { const k = this.acts.indexOf(a); if (k >= 0) this.acts.splice(k, 1) } else a.due = FILM * Math.max(Math.floor(a.due / FILM) + 1, Math.round((a.due + r.value) / FILM)) } this.now = Math.max(this.now, time); this.paints()
   }
   goes() {          // whoever has slept or was held up goes on from where they were and doesn't catch up
     clearTimeout(this.timer); this.timer = 0; if (this.film || !this.lay || document.hidden || !this.acts.length) return; let due = Infinity; for (const a of this.acts) due = Math.min(due, a.due); const now = performance.now(); if (this.began === undefined) this.began = now - this.now
@@ -63,11 +68,13 @@ export class Behind {
   // Somebody plays over there: they strike half as often, with half the light. A finger on the field: nobody strikes now
   plays(on) { this.quiet = !!on }
   touched() { this.touch = this.began === undefined ? this.now : performance.now() - this.began }
-  // The paper with the help on it: it unrolls, and when it isn't needed any more it drops off its nail
-  helps(on) { if (!!on === this.help) return; this.help = !!on; if (!this.lay) return; this.acts = this.acts.filter(a => a !== this.hangsHelp); this.hangsHelp = this.act(on ? this.unrolls() : this.drops()) }
-  noted(n) { this.note = n; this.marks(NOTE.x - NOTE.w / 2 - 14, NOTE.y - 6, NOTE.x + NOTE.w / 2 + 16, n ? NOTE.y + NOTE.long + 12 + n.down : H - FOOT) }
-  *unrolls() { const q = charm(NOTE); for (let k = 0; k <= 6; k++) { this.noted({q, part: (k / 6) ** .8, down: 0}); yield 42 } }
-  *drops() { const n = this.note; for (let k = 1; n && k < 13; k++) { const down = Math.round(.75 * k * k); if (NOTE.y + down > H - FOOT + 4) break; this.noted({...n, part: 1, down}); yield 42 } this.noted(null) }
+  // The paper with the help on it: it unrolls, and when it isn't needed any more it drops off its nail. paper: NOTE or LIST from charms.js; if another one hangs there, that one drops first
+  helps(on, paper = this.paper) { on = !!on; if (on === this.help && paper === this.paper) return; this.help = on; if (!this.lay) { this.paper = paper; return } this.acts = this.acts.filter(a => a !== this.hangsHelp); this.hangsHelp = this.act(this.changes(on, paper)) }
+  noted(n) { for (const p of [n?.p, this.note?.p]) if (p) this.marks(p.x - p.w / 2 - 20, p.y - 6, p.x + p.w / 2 + 22, H - FOOT); this.note = n }
+  *changes(on, p) {
+    const n = this.note; if (n && (!on || n.p !== p || n.down)) for (let k = 1; k < 16; k++) { const down = n.down + Math.round(.42 * k * k); if (n.p.y + down > H - FOOT + 14) break; this.noted({...n, part: 1, down}); yield FILM } this.paper = p; if (!on) return this.noted(null)
+    const q = charm(p); for (let k = 0; k <= 6; k++) { this.noted({p, q, part: (k / 6) ** .8, down: 0}); yield FILM }
+  }
   // All goes still, in four pictures. What is missing stays missing: nothing jumps into its place
   hush() { if (!this.lay || !this.lives) return; this.lives = false; this.acts.length = 0; this.stands(); this.act(this.calms()) }
   *calms() {
@@ -123,14 +130,14 @@ export class Behind {
   }
   // One catches fire at a corner. For a while it's only a small flame that seems to go out; then it has caught, and the line runs up, faster and faster. Ash comes off it and falls, the nail stays
   *burns(i) {
-    const p = CHARMS[i], small = 4200, long = small + 3600 + p.long * 30; let n = 0; for (let t = 0; t < long; t += TWELVE, n++) { const k = (t - small) / (long - small), burn = k < 0 ? .015 + .085 * (t / small) ** 1.3 : .1 + .9 * k ** 1.45; this.hangs(i, {burn, t: n}); if (n > 9 && this.any() < (k < 0 ? .08 : .3)) this.crumbs(1, p.x + (this.any() - .5) * p.w * .8, p.y + p.long * (1 - burn) + 2); yield TWELVE }
+    const p = CHARMS[i], small = 4200, long = small + 3600 + p.long * 30; let n = 0; for (let t = 0; t < long; t += TWELVE, n++) { const k = (t - small) / (long - small), burn = k < 0 ? .06 + .07 * (t / small) ** 1.5 : .13 + .87 * k ** 1.4; this.hangs(i, {burn, t: n}); if (n > 9 && this.any() < (k < 0 ? .08 : .3)) this.crumbs(1, p.x + (this.any() - .5) * p.w * .8, p.y + p.long * (1 - burn) + 2); yield TWELVE }
     this.hangs(i, {bare: true}); for (let k = 0; k < 4; k++) this.crumbs(1, p.x + (k - 1.5) * 1.6, p.y + 3 + k % 2, 0, 24 + k % 2); yield 16          // what's left at the nail comes off and falls, still glowing
   }
   // Out of the hole of its nail comes blood, and it's a talisman again
   *grows(i) { const long = 11 * S; for (let t = 0; t < long; t += TWELVE) { this.hangs(i, {grow: .01 + .99 * t / long}); yield TWELVE } this.hangs(i, {}); yield 16 }
   // Ash sails down, dust and crumbs out of a joint drop. All of it is gone before it gets to the buttons. One act for all. far: so wide they come out of a joint; hot: a colour of the fire, until it has gone out
   crumbs(n, x, y, far = 0, hot = 0) {
-    for (let i = 0; i < n && this.bits.length < 60; i++) this.bits.push(far ? {x: x + (this.any() - .5) * far, y: y + this.any() * 5, g: .3 + this.any(), w: (this.any() - .5) * .5, c: TONE[4 + Math.floor(this.any() * 3)], end: Math.min(H - FOOT - 3, y + 16 + 34 * this.any())} : {x, y, hot, v: (hot ? .8 : .33) + .33 * this.any(), k: this.any() * 6, c: TONE[4 + Math.floor(this.any() * 2.4)], end: Math.min(H - FOOT - 3, y + 18 + 50 * this.any())}); if (!this.sails) { this.sails = true; this.act(this.sail(), TWELVE) }
+    for (let i = 0; i < n && this.bits.length < 60; i++) this.bits.push(far ? {x: x + (this.any() - .5) * far, y: y + this.any() * 5, g: .3 + this.any(), w: (this.any() - .5) * .5, c: TONE[4 + Math.floor(this.any() * 3)], end: Math.min(H - FOOT - 3, y + 16 + 34 * this.any())} : {x, y, hot, v: hot ? .5 + this.any() : .33 + .33 * this.any(), k: this.any() * 6, c: TONE[4 + Math.floor(this.any() * 2.4)], end: Math.min(H - FOOT - 3, y + 18 + 50 * this.any())}); if (!this.sails) { this.sails = true; this.act(this.sail(), TWELVE) }
   }
   *sail() { while (this.bits.length) { for (const b of this.bits) { this.marks(b.x - 2, b.y - 2, b.x + 3, b.y + 3); if (b.g) { b.g += .34; b.y += b.g; b.x += b.w } else { b.y += b.v; b.x += .45 * Math.sin(b.y * .22 + b.k); if (b.y > b.end - 7) b.c = TONE[3] } this.marks(b.x - 2, b.y - 2, b.x + 3, b.y + 3) } this.bits = this.bits.filter(b => b.y < b.end); yield TWELVE } this.sails = false }
   // The blows. A dull one, one that lifts the stones, one that nearly gets through and then pushes. In the same picture every nail in the wall jumps by a dot and dust comes out of the joints: that's how one hears it. For that moment the light falls on what comes out, and the seals are dark. Then they hold
@@ -148,7 +155,7 @@ export class Behind {
       knock(.85, 1, .72, .8, .9, 1); yield FILM; knock(1, 1, .85, 1, 1, 2); yield TWELVE; this.shake = [0, -1]; shows(); yield TWELVE; this.shake = [0, 0]; jumps(0); shows(); yield 290
       const seals = near.filter(i => CHARMS[i].seal || CHARMS[i].signs); for (let k = 1; k < 6; k++) { s.light = k < 2 ? .4 : 0; s.push = 1 - .34 * (k / 5) ** .7; s.glow = part * (1 - .1 * k); shows(); yield TWELVE } yield 260
       for (let k = 0; k < 36; k++) {          // now it pushes: three times it leans into it, each time it gets further and slips back a little, and each knuckle trembles for itself. One seal after the other lights up, the nearest first
-        const n = Math.floor(k / 12), u = k % 12 / 12, much = Math.min(1, u * 1.6) - Math.max(0, u - .8) * 1.4; s.push = .66 + n * .13 + .17 * much; s.each = [0, 1, 2, 3].map(i => (.02 + .035 * s.push * much) * Math.sin(k * 2.1 + i * 1.9)); s.crack = .85 + .15 * k / 36; s.gape = 1 + .12 * n; s.light = part * (.12 + .1 * n + .16 * much); s.glow = part * (.62 + .16 * n + .2 * much)
+        const n = Math.floor(k / 12), u = k % 12 / 12, much = Math.min(1, u * 1.6) - Math.max(0, u - .8) * 1.4; s.push = .66 + n * .13 + .17 * much; s.each = [0, 1, 2, 3].map(i => (.02 + .035 * s.push * much) * Math.sin(k * 2.1 + i * 1.9)); s.crack = .85 + .15 * k / 36; s.gape = 1 + .12 * n; s.light = part * (.2 + .16 * n + .1 * much); s.glow = part * (.62 + .16 * n + .2 * much)
         seals.forEach((i, n) => { shine[i] = k > 11 + n * 5 ? 1 : 0 }); if (k % 5 === 2) this.crumbs(2, x, k % 2 ? B.y + 3 : B.y - 33, 80); shows(); yield TWELVE
       }
       seals.forEach(i => { shine[i] = 1 }); s.each = [0, 0, 0, 0]; for (const [push, jolt] of [[.8, 1], [.84, 0], [.56, 1], [.6, 0], [.38, 0]]) { this.shake = [0, jolt]; s.push = push; s.light *= .6; s.glow *= .85; shows(); yield 1.5 * TWELVE } this.shake = [0, 0]          // and they press it back, in jerks
@@ -168,7 +175,7 @@ export class Behind {
   // The way back: somebody comes through from behind, along the line. One yield a moment, 24 a second
   *falls({cut: [x0, y0, x1, y1]}) {
     if (!this.lay) return; this.acts.length = 0; this.stands(); this.lives = false; const n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, side = (x, y) => (x - x0) * uy - (y - y0) * ux, along = (x, y) => (x - x0) * ux + (y - y0) * uy, stone = Uint32Array.from(this.wall, v => TONE[v]), P = this.colours
-    const papers = CHARMS.map((p, i) => ({p, q: this.drawn(i), at: Math.abs(side(p.x, p.y))})).concat(this.note ? [{p: NOTE, q: this.note.q, at: 0}] : []), cell = new Uint8Array(W * H).fill(255); for (const b of BRICKS) for (let y = Math.max(0, b.y - 1); y < Math.min(H, b.y + b.h + 2); y++) for (let x = Math.max(0, b.x - 1); x < Math.min(W, b.x + b.w + 2); x++) if (cell[y * W + x] === 255 || y >= b.y && x >= b.x) cell[y * W + x] = b.id
+    const papers = CHARMS.map((p, i) => ({p, q: this.drawn(i), at: Math.abs(side(p.x, p.y))})).concat(this.note ? [{p: this.note.p, q: this.note.q, at: 0}] : []), cell = new Uint8Array(W * H).fill(255); for (const b of BRICKS) for (let y = Math.max(0, b.y - 1); y < Math.min(H, b.y + b.h + 2); y++) for (let x = Math.max(0, b.x - 1); x < Math.min(W, b.x + b.w + 2); x++) if (cell[y * W + x] === 255 || y >= b.y && x >= b.x) cell[y * W + x] = b.id
     const when = BRICKS.map(b => 6 + Math.abs(side(b.x + b.w / 2, b.y + b.h / 2)) * .085 + 4 * grain(b.id, 77)), image = new ImageData(W, H), out = new Uint32Array(image.data.buffer), put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) out[y * W + x] = c }
     for (let m = 0; m < 29; m++) {
       out.fill(0); const run = Math.min(1, (m + 1) / 3) * n, gap = m < 3 ? 0 : Math.min(3, m - 2), half = gap * .5, slip = s => { const k = s > 0 ? 1 : -1; return [Math.round(k * (half * uy - half * ux)), Math.round(k * (-half * ux - half * uy))] }          // the halves stand off from each other and have slid along the cut
