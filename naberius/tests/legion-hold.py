@@ -338,8 +338,25 @@ def says_why():
     p.off()
 
 
+def odd_entries():
+    """One entry in a folder that makes no sense doesn't keep the others there."""
+    p = PC("entries", "go"); one = lambda name, **more: {"name": name, "kind": "other", "size": 3, "time": 1.7e9, **more}
+    odd = [one(".."), one("."), one(""), one("a/b"), one(None), one(["x"]), one("text", size="3"), one("less", size=-1), one("endless", size=float("inf")), one("half", size=2.5), one("yes", size=True), one("..", kind="folder"), "x", None, {}]
+    times = [one("when.bin", time="now"), one("late.bin", time=1e300), one("far.bin", time=1e15), one("none.bin", time=None), one("never.bin", time=float("nan"))]
+    items = [one("first.bin"), *odd, *times, {"name": "sub", "kind": "folder"}, one("last.bin")]
+    def folder(a):
+        name = a["at"].rpartition("/")[2]
+        if a["do"] == "list":
+            all_ = [one("in.bin")] if name == "sub" else items; return {"items": all_, "total": len(all_), "odd": 0}
+        return {"name": name, "at": a["at"], "kind": "folder" if name == "Set" else "other", "size": -1 if name == "Set" else 3, "time": 0, "stamp": "s-1"} if a["do"] == "about" else (b"abc"[a.get("first", 0):], "0 3 3 s-1")
+    p.serve("go", folder); j = p.copy("go", "go:/Set"); all_ = ["first.bin", "last.bin", "sub/in.bin", *(t["name"] for t in times)]
+    want("the others arrive, and it says how many didn't", (j["state"], j["words"], sorted(p.files())), ("done", f"{len(odd)} files couldn't be copied, or have to stay where they are.", sorted("Set/" + n for n in all_)))
+    p.serve("go", Film(b"abc", time=1e300)); want("a file by itself whose time makes no sense", (p.copy("go", "go:/late.bin")["state"], p.files().get("late.bin")), ("done", b"abc"))
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

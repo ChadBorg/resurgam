@@ -198,6 +198,11 @@ def read(path, other=None, must=False):
     return other
 
 
+def number(v):
+    """Whether that is a number one can count with. NaN and endless ones aren't."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e18
+
+
 def gone(path):
     with contextlib.suppress(OSError):
         os.unlink(path)
@@ -2164,8 +2169,14 @@ class Porter:
         if half.get("anew") and self.look.about(source).get("stamp") != what["stamp"]:
             raise No(409, "changed", "That file has just changed.")
         meter.here = 1
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, OverflowError, TypeError, ValueError):
             os.utime(part, (time.time(), what["time"]))
+
+    @staticmethod
+    def sound(i):
+        """Whether an entry of another device's list is one at all."""
+        name, size = (i.get("name"), i.get("size", 0)) if isinstance(i, dict) else (None, 0)
+        return isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and (i.get("kind") == "folder" or number(size) and isinstance(size, int) and size >= 0)
 
     def whole(self, at, halt):
         """Everything in a folder: (place, path below, size or -1 for a folder, time). And how much has to stay."""
@@ -2181,7 +2192,9 @@ class Porter:
                         raise
                     left += 1; break            # one folder that can't be read, among the others
                 for i in r["items"]:
-                    name, folder = fits_there(i["name"]), i["kind"] == "folder"
+                    if not self.sound(i):
+                        left += 1; continue
+                    name, folder = fits_there(i["name"]), i.get("kind") == "folder"
                     if i.get("link") or secret(name, folder) or hides.named([name]) or self.eyes.head == "box" and (_TRAPS.match(name.casefold()) or name.casefold() in PROFILES) or "size" not in i and not folder:
                         left += 1; continue
                     stem, dot, end = name.rpartition(".")
@@ -2190,7 +2203,7 @@ class Porter:
                         n += 1; new = f"{stem} ({n}){dot}{end}" if stem and not folder else f"{name} ({n})"
                     used.add(new.casefold())
                     path = os.path.join(below, new)
-                    out.append((join(at, i["name"]), path, -1 if folder else i["size"], i.get("time") or 0))
+                    out.append((join(at, i["name"]), path, -1 if folder else i["size"], i["time"] if number(i.get("time")) else 0))
                     if folder:
                         todo.append((join(at, i["name"]), path))
                 first += len(r["items"]); left += r["odd"] + r.get("private", 0) if first >= r["total"] else 0           # what stays is told, never swallowed
@@ -2243,7 +2256,7 @@ class Porter:
                         raise Away()
                     if size and not done or again < 2 and self.look.about(at).get("stamp") != facts["stamp"]:
                         raise No(409, "changed", "That file has just changed.")
-                    with contextlib.suppress(OSError):
+                    with contextlib.suppress(OSError, OverflowError):
                         os.utime(path, (time.time(), when))
                     meter.add(0, True)
                     return
