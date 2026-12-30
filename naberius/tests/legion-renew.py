@@ -429,9 +429,9 @@ now = holding(40); want("held for a while: it waits", (L.known(state, 50), 40 <=
 holding(1e9); want("held for longer: it ends, but not as if there were another one", (ran("run"), ran("run"), logged()), (76, 76, [L.HELD]))
 holding(1e9); want("and the setup writes no new ones over them", (ran("setup", "box", "--folder", f"{state}/docs"), tree(state)["settings.json"]), (76, closed)); holding(0)
 real_windows, L.WINDOWS = L.WINDOWS, True; put(f"{state}/settings.json", bytes(30))
-want("damaged, and at the next start, when read() has put them aside", (ran("run"), os.path.exists(f"{state}/settings.json"), ran("run"), logged()), (76, False, 76, [L.HELD, L.DAMAGED]))
-L.WINDOWS = real_windows; want("the setup makes new ones", (ran("setup", "box", "--folder", f"{state}/docs"), L.known(state)[0]["head"], L.known(state)[1]), (0, "box", ""))
-os.unlink(f"{state}/settings.json"); os.unlink(f"{state}/settings.json.broken"); want("not linked at all: nothing to say", (ran("run"), len(logged())), (0, 2))
+want("damaged, and at the next start", (ran("run"), L.read(f"{state}/settings.json")["look"], ran("run"), logged()), (76, False, 76, [L.HELD, L.DAMAGED]))
+L.WINDOWS = real_windows; want("the setup makes new ones", (ran("setup", "box", "--folder", f"{state}/docs"), L.known(state)[0]["head"], L.known(state)[1], L.known(state)[0]["look"]), (0, "box", "", False))
+L.WINDOWS = True; L.gone(f"{state}/settings.json"); want("not linked at all, with a damaged one from long ago: nothing to say", (ran("run"), len(logged()), os.path.exists(f"{state}/settings.json.broken")), (0, 2, True)); L.WINDOWS = real_windows
 
 
 def rounds(ends, settings, trial, hello=lambda n: {}):

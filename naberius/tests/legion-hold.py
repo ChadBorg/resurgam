@@ -1,5 +1,5 @@
 """Tries what the PC does when something isn't as it should be: it goes off in the middle, its disk or its clock is wrong, a file is held by another program, a device says nonsense. Runs on Linux and on Windows."""
-import contextlib, errno, hashlib, http.client, importlib.util, json, os, random, re, shutil, socket, sys, tempfile, threading, time, traceback, types, urllib.parse
+import contextlib, errno, hashlib, http.client, importlib.util, io, json, os, random, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, types, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "..", "tools", "legion.py")
 def ports():
     """Those of a Legion that really runs on this computer: the usual one, and the one in its settings."""
@@ -479,8 +479,120 @@ def plain_facts():
     p.off()
 
 
+def settings():
+    """The settings lie there twice. If one is damaged, the other takes its place. If both are, the PC is closed until its owner has read why and opened it."""
+    p = PC("settings", "go", "thor"); file, same = os.path.join(p.at, "settings.json"), os.path.join(p.at, "settings.same"); home = os.path.realpath(os.path.expanduser("~")); real = open; assert home.startswith(top); disks, L.Eyes.disks = L.Eyes.disks, lambda self, *a, **k: {}
+    L.keep(file, {}); p.off(); p.on()           # the usual home, since a damaged file doesn't know of another one
+    for n in ("Diary.txt", "Plain.txt"):
+        with open(os.path.join(home, n), "w", encoding="utf-8") as f: f.write(n)
+    def say(*words):
+        """A command, as the owner types it on this PC."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), instead(L, "ALONE", True), instead(L, "PORT", p.box.port):
+            me = L.here_on_pc(p.at)
+            try:
+                if words[0] == "status": code = L.do_status(me)
+                elif words[0] == "update": code = L.do_update(p.at, me, words[1])
+                elif words[0] == "sight": code = L.sight.command(L.me_(), p.at, me, words[1])
+                else:
+                    if words[1] in ("on", "off"): code = L.do_look(p.at, me, words[1] == "on")
+                    else:
+                        with L.held(os.path.join(p.at, "settings.lock")): code = L.do_hide(p.at, me, words[1], " ".join(words[2:]))
+            except L.No as n:
+                print(n.words); code = n.what
+        return code, out.getvalue().strip()
+    def setup():
+        with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), instead(L, "landing", lambda s: (p.folder, False)), instead(L, "home", lambda: p.at): L.main(["setup", "box"])
+    def sees():
+        """What the Go sees there: names, or why not."""
+        r = p.ask("go", "GET", "/look/list?at=box:/"); return sorted(i["name"] for i in r[1]["items"]) if r[0] == 200 else (r[0], r[1]["problem"], r[1]["words"])
+    def damage(*files, how=b'{"head": "bo'):
+        for f in files:
+            with open(f, "wb") as out: out.write(how)
+    WHY = (403, "closed", "The settings of the mother box were damaged, so it shows its files to nobody for now. Open Legion on the PC, it tells you there what to do."); B = "Legion's settings on this PC were damaged, so your other devices can't look into it, and what you had hidden is forgotten. Hide it again first, for example: legion look hide \"Tax papers\". Then type: legion look on"
+    setup(); p.off(); p.on(); want("open, nothing hidden", sees(), ["Diary.txt", "Plain.txt"]); say("look", "hide", "Diary.txt"); want("one hidden", sees(), ["Plain.txt"]); want("both the same", L.read(file), L.read(same)); want("nothing about it is said", "damaged" in say("status")[1], False)
+    if os.name != "nt": want("nobody else may read the second one", os.stat(same).st_mode & 0o77, 0)
+    # One of them
+    for how in (b"", bytes(300), b'{"head": "bo', b"[]", b"\xff\xfe"):
+        for again in (False, True):
+            damage(file, how=how); (p.off(), p.on()) if again else None
+            want(f"damaged ({how[:6]!r}{', and a start' if again else ''}): the second one is taken", (sees(), L.read(file).get("hide"), L.read(file)["head"]), (["Plain.txt"], ["Diary.txt"], "box"))
+    want("one quiet line about each", (p.log().count("their copy has taken their place"), "forgotten" in p.log()), (10, False)); damage(same); want("the second one alone", sees(), ["Plain.txt"]); p.off(); p.on(); want("is written anew at the next start", L.read(same), L.read(file))
+    # The power goes between the two
+    def cut(*words):
+        with instead(os, "replace", lambda old, new, move=os.replace: (_ for _ in ()).throw(Cut()) if str(new) == file else move(old, new)):
+            try: say(*words)
+            except Cut: pass
+    cut("look", "hide", "Plain.txt"); want("in the middle of hiding: what was hidden before stays hidden", sees(), ["Plain.txt"]); damage(file); want("damaged as well: hidden", sees(), [])
+    say("look", "unhide", "Plain.txt"); L.keep(file, {**L.read(file), "hide": ["Diary.txt"]}); say("look", "off"); shut = sees(); cut("look", "on"); want("in the middle of opening: still closed", (sees() == shut, shut[1]), (True, "closed")); p.off(); p.on(); damage(file); want("and after a start, whatever happens", sees()[1:2], ("closed",)); say("look", "on"); want("open", sees(), ["Plain.txt"])
+    # One that an older version of Legion wrote alone
+    with open(same, encoding="utf-8") as f: old = json.dumps({k: v for k, v in json.load(f).items() if k != "hide"})
+    with open(same, "w", encoding="utf-8") as f: f.write(old)
+    os.utime(same, (time.time() - 3600,) * 2); damage(file); want("a second one that is older isn't taken", sees(), WHY)
+    # Both: it stays closed, whatever is written, and however often it is damaged
+    want("and the first one is kept", os.path.exists(file + ".broken")); want("the log says it", B in p.log())
+    for what, do in (("a start", lambda: (p.off(), p.on())), ("the setup", setup), ("update off", lambda: say("update", "off")), ("sight off", lambda: say("sight", "off")), ("look off", lambda: say("look", "off")), ("hiding something", lambda: say("look", "hide", "Other")), ("once more damaged", lambda: damage(file)), ("both once more, and a start", lambda: (p.off(), damage(file, same), p.on())), ("the setup after that", setup)):
+        do(); want(f"closed after {what}", (sees(), L.read(file)["head"], p.box.sights.closed()), (WHY, "box", True))
+    # What the owner reads, and then opens
+    want("opening says why first, and opens nothing", ((r := say("look", "on"))[0], r[1].startswith(B), sees()), (1, True, WHY)); want("the folder, too", "If you had chosen a folder of your own for what arrives: it lands in" in r[1])
+    damage(file, same); want("damaged again: from the beginning", (say("look", "on")[0], sees()), (1, WHY)); damage(file, same); want("status says it first of all", (say("status")[1].startswith(B), sees()), (True, WHY))
+    say("look", "hide", "Diary.txt"); code, words = say("look", "on"); want("then it opens, with what is hidden now, and the screen stays closed", (code, words.endswith("Its screen stays closed to the others. To open that too: legion sight on"), sees(), p.box.sights.closed()), (0, True, ["Plain.txt"], True))
+    say("sight", "on"); want("the screen by its own word", (p.box.sights.closed(), "damaged" in L.read(file), "forgotten" in say("status")[1], "forgotten" in say("look", "hidden")[1]), (False, False, False, False))
+    # For whoever works for the owner here, too
+    ask = lambda: [p.box.desk.eyes.hidden(os.path.join(home, n)) for n in ("Diary.txt", "Plain.txt")]; own = os.path.join(p.folder, "one"); want("what is hidden is known", ask(), [True, False]); damage(file, same); sees(); want("still, as long as it runs", ask(), [True, False]); p.off(); p.on()
+    want("after a start nothing outside its own folder", (ask(), p.box.desk.eyes.hidden(os.path.join(own, "a.txt"), own), p.box.desk.eyes.hidden(os.path.join(home, "Plain.txt"), own), p.box.desk.eyes.mentions("dir")), ([True, True], False, True, True)); say("status"); want("and the same once it is said", ask(), [True, True]); mine = L.Eyes("box", p.at, p.folder); want("the owner's own commands go on", mine.hidden(os.path.join(home, "Plain.txt")), False)
+    with instead(L, "by_claude", lambda at: True): want("a Claude's don't", mine.hidden(os.path.join(home, "Plain.txt")), True)
+    say("look", "on"); want("opened: as before", ask(), [False, False])
+    # Held by another program: that is no damage
+    say("look", "hide", "Diary.txt"); held = [file]
+    def busy(at, *a, **k):
+        if at in held: raise PermissionError(errno.EACCES, "held")
+        return real(at, *a, **k)
+    before = L.read(file)
+    with instead(L, "open", busy) if hasattr(L, "open") else instead(__import__("builtins"), "open", busy), instead(time, "sleep", lambda s, wait=time.sleep: wait(min(s, .001))):
+        want("held: it goes on as it was", sees(), ["Plain.txt"]); want("and nothing is changed", [say(*w)[0] for w in (("look", "on"), ("look", "off"), ("look", "hide", "x"), ("update", "off"), ("sight", "off"))], ["held"] * 5)
+        held[:] = [same]
+    want("nothing is forgotten", (L.read(file), sees()), (before, ["Plain.txt"]))
+    with open(os.path.join(here, "../legion/setup.ps1"), encoding="utf-8") as f: menu = f.read()
+    want("the Start menu says it before anything else", ("function Show-Menu($at) {\n    Show-Damaged $at\n" in menu, re.search(r'-like "(.*?)\*"', menu.partition("function Show-Damaged")[2])[1] == B[:17]), (True, True))
+    # A new PC, and one with an old damaged file lying around
+    q = PC("new"); L.gone(os.path.join(q.at, "settings.json")); open(os.path.join(q.at, "settings.json.broken"), "w").close(); q.off(); q.on(); want("a new one is open", q.box.desk.closed(), False); q.off(); p.off(); L.Eyes.disks = disks
+    at = os.path.join(top, "device"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "hide": ["x"]}); damage(os.path.join(at, "settings.json"), os.path.join(at, "settings.same"))
+    with contextlib.redirect_stderr(io.StringIO()): s = L.read(os.path.join(at, "settings.json"), {})
+    try: r = L.Head(at).ask("GET", "/wait", patience=1)
+    except (L.Away, L.No) as a: r = "no answer"
+    want("such a device waits quietly", r, "no answer")
+    want("a device that can't know any more which one it is: closed, and it stays so", (s.get("head"), s["look"], L.read(os.path.join(at, "settings.json"))["damaged"]), (None, False, True))
+
+
+def updated():
+    """Closed, its screen off, something hidden. Then the settings are damaged, and the owner picks Update: that's the setup's own command, in a process of its own."""
+    for what, same, moved in (("the second one is fine", None, False), ("the second one is damaged, too", b'{"he', False), ("there is no second one", b"", False), ("an older version has put them aside", b"", True)):
+        p = PC("updated " + what[-9:], "go"); file = os.path.join(p.at, "settings.json"); home = os.path.realpath(os.path.expanduser("~")); assert home.startswith(top); disks, L.Eyes.disks = L.Eyes.disks, lambda self, *a, **k: {}
+        for n in ("Diary.txt", "Plain.txt"):
+            with open(os.path.join(home, n), "w", encoding="utf-8") as f: f.write(n)
+        L.keep(file, {"head": "box", "look": False, "sight": False, "hide": ["Diary.txt"]}); p.off(); p.on(); p.off()
+        with open(file, "wb") as f: f.write(b'{"head": "bo')
+        if same is not None:
+            os.unlink(file[:-5] + ".same")
+            if same:
+                with open(file[:-5] + ".same", "wb") as f: f.write(same)
+        if moved: os.replace(file, file + ".broken")
+        said = lambda *words: (lambda r: (r.returncode, r.stdout.strip().replace("\r", "")))(subprocess.run([sys.executable, "-I", "-X", "utf8", path, *words], env={**os.environ, "NABERIUS_LEGION": p.at}, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60))
+        def now():
+            r = p.ask("go", "GET", "/look/list?at=box:/"); return r[0], r[1].get("problem"), p.box.sights.closed(), "Diary.txt" in str(r[1])
+        want(f"{what}: the setup does its part", said("setup", "box", "--folder", p.folder), (0, "This PC is the mother box now."))
+        for when in ("after it", "after a start"):
+            p.on(); want(f"{what}: closed {when}, the screen too, and nothing hidden to be seen", now(), (403, "closed", True, False)); p.off()
+        want(f"{what}: and after the setup once more", (said("setup", "box", "--folder", p.folder)[0], p.on() and now()), (0, (403, "closed", True, False)))
+        first = said("look", "on")
+        if same is None: want("nothing is forgotten: opened, it stays hidden", (first[0], [i["name"] for i in p.ask("go", "GET", "/look/list?at=box:/")[1]["items"]], p.box.sights.closed()), (0, ["Plain.txt"], True))
+        else: want(f"{what}: the first \"look on\" says it's forgotten, and opens nothing", (first[0], "what you had hidden is forgotten" in first[1], now()), (1, True, (403, "closed", True, False)))
+        p.off(); L.Eyes.disks = disks
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts, settings, updated):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

@@ -206,8 +206,9 @@ function Get-Why($at) {
     if (Test-Path -LiteralPath $file) {
         try { $text = [IO.File]::ReadAllText($file) } catch { return "Another program holds on to his settings, so he can't start. He does by himself as soon as it lets go. If that takes long, restart the PC." }
         try { if (($text | ConvertFrom-Json).head) { return } } catch { $text = '' }
-    } elseif (-not (Test-Path -LiteralPath "$file.broken")) { return }
-    "His settings are damaged, so he can't start. Pick Update: that makes new ones, and your devices stay linked."
+    } elseif (Test-Path -LiteralPath "$file.broken") { return "His settings are gone, so he can't start. Pick Update: that makes new ones." }
+    else { return }
+    "His settings are damaged, so he can't start. Pick Update: that makes new ones. What you had hidden is forgotten, so this PC stays closed to your other devices then until you open it.$(if (-not (Test-Path -LiteralPath (Join-Path $at.state 'keys.json'))) { ' They have to be linked again.' })"
 }
 
 function Show-Trouble($at) {
@@ -680,7 +681,19 @@ function Remove-Files($at, [bool]$all) {
     if ($all) { Remove-Folder $at.state }
 }
 
+function Show-Damaged($at) {
+    # His settings were damaged: what the person has to know then, before anything else. He says it himself
+    $file = Join-Path $at.state 'settings.json'
+    if (-not (Test-Path -LiteralPath $file) -and -not (Test-Path -LiteralPath "$file.broken")) { return }
+    try { $now = [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { $now = $null }
+    if ($now -and -not $now.damaged) { return }
+    $said = Get-Legion $at 'look', 'hidden'
+    if ($said -like "Legion's settings*") { Write-Host ''; Oops ($said -replace "`n", "`n        ") }
+    elseif ($why = Get-Why $at) { Write-Host ''; Oops $why }
+}
+
 function Show-Menu($at) {
+    Show-Damaged $at
     if (-not (Test-Claude $at)) { Write-Host ''; Oops "Claude isn't ready, so he can't do any work. Pick 4." }
     while ($true) {
         $on = Test-Legion $at
