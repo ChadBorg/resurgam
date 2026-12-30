@@ -145,3 +145,21 @@ export function tipped(deg, top = 11) {          // top: how much of the upper c
     s.put(x, y, k > deep - 1 || w > .82 && (k < 4 || k > 8) ? M.gold : M.tome, 0, -.6, k > deep - 1 ? -1.4 : w > .82 ? -1.4 : grain(x >> 1, y) > .8 ? -.8 : .4) }
   return s
 }
+
+// The book at his belt, as monks carried theirs: its leather is longer than the book. It's gathered above it and laid over the belt as a flat, broad flap, sewn down below. 0,0 is the middle of the belt's lower edge, long: how far down the book's back is, x: how far aside it swings
+export function girdled({long = 13, x = 0} = {}) {
+  const s = new Sheet(64, 50, 32, 16), at = (d, k) => [x * (.4 + .6 * k) * k + d * (.5 + .5 * k), long * k + 2 * k]; s.group(() => { s.poly([[-4.4, -1], [4.4, -1], at(12, .45), at(12, 1), at(-12, 1), at(-12, .45)], M.tome, {flat: true, lift: 2.4})
+    s.poly([[1, -1], [4.4, -1], at(12, .45), at(12, 1), at(4, 1), at(4, .45)], M.tome, {flat: true, lift: .2}); s.line([[1, 0], at(4, .45), at(3.4, 1)], 1, M.tome, {lift: -3})          // one broad fold, its far side in shadow
+    s.poly([[-4.4, -6.4], [4.4, -6.4], [4.4, 1], [-4.4, 1]], M.tome, {flat: true, lift: 3}) })
+  s.line([[-4, -6], [4, -6]], 1, M.tome, {lift: 4.6}); s.line([[-4, 1], [4, 1]], 1, M.tome, {lift: -3.4}); return s
+}
+// Its shadow on him: two dots along its own edge, on the side away from the candles and below, and only where his coat or his leg is behind it: the same cloth, darker. on: he himself; dx, dy: where the book's 0,0 lies on his sheet
+export function shaded(o, on, dx, dy) {
+  const b = carried(o), s = new Sheet(b.w, b.h, b.ox, b.oy), X = dx + on.ox - b.ox, Y = dy + on.oy - b.oy
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const p = x + X, q = y + Y; if (b.has(x, y) || p < 0 || q < 0 || p >= on.w || q >= on.h) continue; const near = b.has(x + 1, y) || b.has(x + 1, y - 1), k = (q * on.w + p) * 4; if (!on.data[k + 3] || !near && !b.has(x + 2, y - 1)) continue; const i = (y * s.w + x) * 4; s.data.set(on.data.subarray(k, k + 4), i); if (s.data[i] === M.rim) s.data[i] = M.dark; s.data[i + 3] = Math.max(1, s.data[i + 3] - (near ? 56 : 36)) }
+  return s
+}
+// The same book in the teeth of the third head: its lip and four teeth over the book's back. 0,0 is the corner of the mouth
+export function bitten() {
+  const s = new Sheet(40, 16, 20, 6); s.group(() => s.poly([[-12, -3], [12, -3.4], [15, -1], [12, 1.4], [-10, 1.6]], M.pelt, {puff: 2, lift: -1})); for (const [x, l] of [[-7, 3], [-2, 3], [4, 3], [10, 5]]) s.line([[x, 1], [x + .4, 1 + l]], [2, 1], M.claw, {lift: 2}); return s
+}
