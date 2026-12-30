@@ -15,10 +15,10 @@ export function howls({wide = 1, tip = 0, lid = 0, look = 0, ear = 0, out = [0, 
     s.poly([[-2.8 + L, -2.6 + j], [-3.4 + L, -5.4 + j * .8], [-1.6 + L, -8 + j * .68], [1.6 + L, -8 + j * .68], [3.4 + L, -5.4 + j * .8], [2.8 + L, -2.6 + j]], M.tongue, {flat: true, lift: .6}); s.line([[L, -7 + j * .72], [L, -3 + j]], 1, M.tongue, {lift: -1.4})
   }, M.dark)
   for (const e of [-1, 1]) {
-    const w = 9.4 + 1.2 * wide, c = -5 + j * .42; s.line([[e * 6.2 + L, -9], [e * 6 + L, -6.4 + 1.4 * wide], [e * 5.4 + L, -5 + 3.4 * wide]], [2.6, 1.8, .8], M.bone, {lift: 1}); s.line([[e * 3.8 + L, -2 + j], [e * 4.4 + L, -3.6 - 1.4 * wide + j], [e * 5 + L, -4 - 3 * wide + j]], [2.2, 1.6, .8], M.bone, {lift: .5})
+    const w = 9.4 + 1.2 * wide, c = -5 + j * .42; s.line([[e * 6.2 + L, -9], [e * 6 + L, -6.4 + 1.4 * wide], [e * 5.4 + L, -5 + 3.4 * wide]], [2.6, 1.8, .8], M.bone, {lift: -.2}); s.line([[e * 3.8 + L, -2 + j], [e * 4.4 + L, -3.6 - 1.4 * wide + j], [e * 5 + L, -4 - 3 * wide + j]], [2.2, 1.6, .8], M.bone, {lift: -2.4})
     for (const x of [1.2, 3.2]) s.dot(e * x + L, -7.6, M.bone, -.6)
     // behind the long ones a row of small ones above and below, as far back as the corner of the mouth, and always darker
-    if (wide > .3) for (const [x, y, l] of [[7.8, lerp(-8, c, .45), -1], [w - 1.6, lerp(-8, c, .8), -1.8], [w - 2, c + j * .14, -1.8], [6.6, c + j * .3, -1]]) s.dot(e * x + L, y, M.bone, l)
+    if (wide > .3) for (const [x, y, l] of [[7.8, lerp(-8, c, .45), -1.8], [w - 1.6, lerp(-8, c, .8), -2.6], [w - 2, c + j * .14, -3], [6.6, c + j * .3, -3]]) s.dot(e * x + L, y, M.bone, l)
     // the lip, drawn up beside the nose in three folds, each with a light and a dark side
     for (const q of [0, 1, 2]) { const f = [[e * (4.4 + q * 1.7) + L, -21 + q * 2.6], [e * (7 + q * 1.1) + L, -19.6 + q * 2.6], [e * (9.4 + q * .5) + L, -16.4 + q * 2.4]]; s.line(f, 1, M.nose, {lift: -1.4}); s.line(f.map(([x, y]) => [x, y - 1.2]), 1, M.snout, {lift: 2.2}) }
   }
@@ -58,7 +58,9 @@ export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = fals
   s.group(() => {
     s.poly([...edge(-1), ...edge(1).reverse()], M.throat, {flat: true, lift: -5})
     // the windpipe, ring upon ring
-    if (open > .2 && !alone) { const w = 5.4, pipe = v => P(.02 + .1 * Math.sin(v * 5), v); s.line([0, .25, .5, .75, 1].map(pipe), [w + 1.4, w, w, w, w + 1.4], M.throat, {lift: -1.6}); const N = Math.max(4, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1], c[0] - b[0], c[1] - b[1]) / 4.4)); for (let i = 1; i < N; i++) { const p = pipe(i / N), q = pipe((i + .4) / N), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; s.line([[p[0] - n[0] * w * .5, p[1] - n[1] * w * .5], [p[0] + (q[0] - p[0]) * .5, p[1] + (q[1] - p[1]) * .5], [p[0] + n[0] * w * .5, p[1] + n[1] * w * .5]], 1.3, M.lash, {lift: -.8}) } }
+    if (open > .2 && !alone) { const w = 5.4, pipe = v => P(.02 + .1 * Math.sin(v * 5), v); s.line([0, .25, .5, .75, 1].map(pipe), [w + 1.4, w, w, w, w + 1.4], M.throat, {lift: -3}); const N = Math.max(4, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1], c[0] - b[0], c[1] - b[1]) / 4.8))
+      for (let i = 1; i < N; i++) { const v = (i + .22 * Math.sin(i * 2.7)) / N, p = pipe(v), q = pipe(v + .4 / N), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = [-t[1], t[0]], e = .22 * Math.sin(i * 1.9), at = (x, y) => [p[0] + n[0] * x * w + t[0] * (y + e * x * w), p[1] + n[1] * x * w + t[1] * (y + e * x * w)], ring = (P, lift) => s.line(P.map(([x, y]) => at(x, y)), 1.4, M.lash, {lift})
+        if (i % 3 === 2 && open > .5) { ring([[-.56, -.6], [-.3, .9], [-.1, 1.4]], -1.2); ring([[.5, -1.6], [.42, .2]], -1.6) } else ring([[-.56, -.8], [-.3, .7], [0, 1.3], [.3, .7], [.56, -.8]], -1) } }          // bent as rings are that one looks at from below, none quite like the next, and every third one is torn open
     // four bands, from both sides, none like the other
     for (const [i, [u0, u1, w, m]] of [[.96, .5, 1.5, 0], [.5, .98, 1.1, 1], [-.12, .62, 1.3, 0], [-.7, -.24, 1.4, 1]].entries()) {
       if (alone && i === 1) continue
