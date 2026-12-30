@@ -1,6 +1,7 @@
 // THE BAT THAT CARRIES THE BLOOD, on the lower screen while a game is streamed. change(n, goal): how it comes, breaks and is emptied, 62 pictures at 24 a second. lies(s): how it lies there from then on, with the blood in it as high as the battery.
 // goal: {level: 0 to 1, away, foam, bubbles, t}. 248 by 156 dots, the edge of the keys at its 141st row. Made out of the roughs the film was made from, not by hand: every dot is as it was approved.
-import {MAT as M, Sheet, smooth, zoomed} from "./paint.js"
+// This is drawn beforehand, not in the app: one picture takes far too long beside a game. bake.mjs paints them all once.
+import {MAT as M, Sheet, smooth, zoomed} from "../app/ui/paint.js"
 import {TONES, SHOT, inked, hand, headOf} from "./carcass-head.js"
 // Tools for the roughs: a picture of dots, shapes with a light on them, and blood that stands in something.
 const rnd = (x, y) => { let h = Math.imul(x + 64 | 0, 374761393) + Math.imul(y + 64 | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 1023) / 1023 }
@@ -156,9 +157,7 @@ const flesh = (list, soft_ = 6, deep = 13) => { const c = list.map(capsule), f =
 const lights = (H, x, y, k = 1) => { const dx = (H(x + 1, y) - H(x - 1, y)) / 2 * k, dy = (H(x, y + 1) - H(x, y - 1)) / 2 * k; return (dx * .4 + dy * .76 + .5) / Math.hypot(dx, dy, 1) }          // -1 to 1
 const tone = (ramp, v, x, y) => pick(ramp, v + (rnd(x, y) - .5) * .34)
 // lays a part: is(x, y) where it is, col(x, y) its colour. A dark seam where it lies in front of something
-// Nearly all the time goes into part(). So it writes down how far it has come: a picture may be laid aside in the middle of it (bites, below), and when it's taken up again what's done is only laid down anew
-let kept = null, nth = 0, span = 0, until = 0; const PAUSE = {}, late = () => { const now = performance.now(); if (!until) until = now + span; return now > until }          // the time counts from the first row that's new: what a bite only lays down anew must never use it up, or on a slow day the picture would never get done
-function part(p, box, is, col, seam = "060408") { const [x0, y0, x1, y1] = box, job = kept ? kept[nth++] ||= {y: y0, l: []} : {y: y0, l: []}, l = job.l; for (; job.y < y1; job.y++) for (let x = x0, y = job.y; x < x1; x++) { if (kept && x === x0 && late()) throw PAUSE; if (is(x, y)) l.push([x, y, col(x, y)]); else if (seam && p.at(x, y) && (is(x + 1, y) || is(x - 1, y) || is(x, y + 1) || is(x, y - 1))) l.push([x, y, seam]) } for (const q of l) p.set(...q) }
+function part(p, box, is, col, seam = "060408") { const [x0, y0, x1, y1] = box, l = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { if (is(x, y)) l.push([x, y, col(x, y)]); else if (seam && p.at(x, y) && (is(x + 1, y) || is(x - 1, y) || is(x, y + 1) || is(x, y - 1))) l.push([x, y, seam]) } for (const q of l) p.set(...q) }
 // fur on it: strokes the way dir(x, y) says, lighter where the light falls, ragged beyond the edge. wetness(x, y) 0..1 makes them dark red
 function pelt(p, box, F, dir, {n = 900, seed = 1, long = 5, base = 0, wet = () => 0, out = 1, is = (x, y) => F.f(x, y) > 0, ramp = FUR, seam = '060408'} = {}) {
   const [x0, y0, x1, y1] = box, v = (x, y) => 1.1 + base + 4.6 * clamp(lights(F.H, x, y) * .72 + .2), soak = (c, x, y) => { const w = wet(x, y) + (soft(x * .3, y * .3) - .5) * .5; return w > .45 ? RAW[clamp(Math.round(ramp.indexOf(c) * .62), 0, 5)] : c }
@@ -438,6 +437,4 @@ function change(n, goal = {level: .8}) {
   const d = flying(n, goal); if (d.length) heavy(p, d); return p }
 // The picture while it charges, at i of n: after n of them it's the first one again. Its bubbles are on their way there too, so it's nearly the picture at rest, but not quite
 export const LOOP = 63, boils = (i, level) => { const t = 1 + ROUND * (i || LOOP) / LOOP; return lies({level, t, loops: true, wave: 1 + .5 * Math.sin((t - 1) / 4) ** 2, low: level < .15, bubbles: boiling(level, t, true)}) }
-// A picture in bites: each call goes on with it for about that many milliseconds and gives it back when it's done, before that nothing. The same picture as in one go, dot for dot
-export const bites = draw => { const mine = []; let done = null; return ms => { if (done) return done; kept = mine; nth = until = 0; span = ms; try { return done = draw() } catch (e) { if (e !== PAUSE) throw e; return null } finally { kept = null } } }
 export {change, CW, CH, LAST}

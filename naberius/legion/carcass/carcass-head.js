@@ -1,5 +1,5 @@
 // The head of the bat that carries the blood while a game is streamed: the animal of the revolver scene, and of its drawing only what this one needs. Made out of the roughs, not by hand.
-import {MAT as M, Sheet, smooth, grain} from "./paint.js"
+import {MAT as M, Sheet, smooth, grain} from "../app/ui/paint.js"
 export const TONES = {
   [M.fur]: "09070b 110e15 1b171f 292330 3d3443 6d4b4e b06a50 f0b080", [M.mane]: "0e0b12 1b171f 2b2531 3a3242 554657 85605f c98563 f8c894",
   [M.coat]: "12050b 220912 420e1f 641830 862036 b0343a de6238 ffa65c", [M.lining]: "0c0408 1c060f 330b19 4a1022 6b1a30 8f2438 b84a3c e58a4c",
