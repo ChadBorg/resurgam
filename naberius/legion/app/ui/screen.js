@@ -21,7 +21,7 @@ Object.assign(Main.prototype, {
     return ["box", "go"].map(to => row(`Show this screen on ${YOUR[to]}`, "", "Show it", "It opens there. Android asks you first, each time.", () => this.showOn(to)))
   },
   // The same for the row of buttons, on every page of a device
-  sees(h) { return Shell.see && !this.pick && ["r3", h === "thor" ? "Show this screen" : this.geo?.slim ? "Its screen" : "See its screen"] },
+  sees(h) { return Shell.see && !this.pick && ["r3", h === "thor" ? "Show this screen" : "See its screen"] },
   async see(h) { if (h === "thor") return this.showOn(); if (this.sought) return; this.sought = true; const r = await Shell.see(h); this.sought = false; if (!r.ok) this.say(r.words, true) },
   async showOn(to) {
     if (!to) { const c = await this.layers.choose("Show this screen on", ["box", "go"].map(h => ({name: NAME[h], head: h}))); if (!c) return; to = c.head }
