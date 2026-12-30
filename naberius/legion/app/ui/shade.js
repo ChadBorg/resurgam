@@ -12,12 +12,14 @@ export function shade(a, on, dx = 0, dy = 0, k = 1) {
     const near = NEAR.some(([b, c]) => has(u + b, v + c)); if (!near && !FAR.some(([b, c]) => has(u + b, v + c))) continue; const j = (y * s.w + x) * 4; s.data.set(on.data.subarray(i, i + 4), j); s.data[j + 3] = Math.max(1, s.data[j + 3] - Math.round((near ? 60 : 34) * k)) }
   return s
 }
-// Upper arm and forearm of one sleeve told apart: the forearm a step lighter, and the shadow it throws on the lower half of the upper arm. t: the sheet the sleeve lies on, S, E, W: shoulder, elbow, wrist, k: how much
-export function apart(t, S, E, W, k = 1, mat = M.coat) {
+// Upper arm and forearm of one sleeve told apart: the forearm a step lighter, and the shadow it throws on the lower half of the upper arm. t: the sheet the sleeve lies on, S, E, W: shoulder, elbow, wrist, k: how much, folds: 1 the cloth is pushed together in the crook, and one sees it
+export function apart(t, S, E, W, k = 1, folds = 0, mat = M.coat) {
   const unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l] }, [ux, uy, up] = unit(S, E), [fx, fy, fore] = unit(E, W); if (!k || fore < 8) return
-  const nx = ux + fx, ny = uy + fy, side = Math.sign(-uy * fx + ux * fy) || 1, all = [S, E, W], [x0, x1, y0, y1] = [Math.min(...all.map(p => p[0])), Math.max(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[1]))].map((v, i) => Math.round(v + (i % 2 ? 16 : -16)))
+  const nx = ux + fx, ny = uy + fy, side = Math.sign(-uy * fx + ux * fy) || 1, deep = Math.min(20, 9 / Math.max(.2, Math.cos(Math.acos(Math.max(-1, Math.min(1, ux * fx + uy * fy))) / 2))), crook = [(ux - fx) / (Math.hypot(ux - fx, uy - fy) || 1), (uy - fy) / (Math.hypot(ux - fx, uy - fy) || 1)], all = [S, E, W], [x0, x1, y0, y1] = [Math.min(...all.map(p => p[0])), Math.max(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[1]))].map((v, i) => Math.round(v + (i % 2 ? 16 : -16)))
   for (let y = Math.max(0, y0 + t.oy); y < Math.min(t.h, y1 + t.oy); y++) for (let x = Math.max(0, x0 + t.ox); x < Math.min(t.w, x1 + t.ox); x++) {
     const i = (y * t.w + x) * 4; if (t.data[i] !== mat || !t.data[i + 3]) continue; const a = x - t.ox + .5 - E[0], b = y - t.oy + .5 - E[1]; let v = 0
-    if (a * nx + b * ny > 0) v = 15; else { const down = 1 + (a * ux + b * uy) / up, in_ = side * (-uy * a + ux * b); if (down > .42 && in_ > 9 - 22 * (down - .42)) v = -17 }
+    const down = 1 + (a * ux + b * uy) / up, in_ = side * (-uy * a + ux * b), far = Math.hypot(a, b), bow = Math.max(0, Math.min(1, (18 - far) / 9)) * Math.max(0, Math.min(1, (-in_ - 1) / 5))          // bow: how near it is to the outside of the elbow. There the light goes out: a straight bright edge that runs into it makes a corner of it
+    if (a * nx + b * ny > 0) v = 15; else if (down > .42 && in_ > 9 - 22 * (down - .42)) v = -17
+    v -= 40 * bow; if (folds && far > 3) for (const [turn, long] of [[0, 13], [.5, 10], [-.5, 10]]) { const c = Math.cos(turn), n = Math.sin(turn), p = crook[0] * c - crook[1] * n, q = crook[0] * n + crook[1] * c, x1 = a + crook[0] * deep, y1 = b + crook[1] * deep, go = x1 * p + y1 * q; if (go > 0 && go < long && Math.abs(x1 * q - y1 * p) < 1.5 - go / long) { v -= 15; break } }
     if (v) t.data[i + 3] = Math.max(1, Math.min(255, t.data[i + 3] + Math.round(v * k))) }
 }

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from legion_rig import *
 
 L.playing, L.at_home = (lambda *_: False), (lambda: True)
-NEW = {"clock", "tears", "he", "in"}
+NEW = {"clock", "tears", "he", "in", "has"}
 
 
 def one(w):
@@ -98,6 +98,26 @@ def tears():
     L.One.went = old; logs = b"".join(get(os.path.join(r_, n)) or b"" for r_, _, names in os.walk(w.at) for n in names if n == "log.txt"); want("nothing of it in the log", [x for x in (b"tear", b'"he"', b"/he") if x in logs], []); w.close()
 
 
+def has():
+    """What he has: the staff, the grand staff or the gauntlet, the same on every device. The scene is in the app, see has.js."""
+    w = World("has", "go", "thor"); app, go_, box = w.app(), w.heads["go"], w.look("box"); rec = lambda n, what="grand", bat=4, at=10**12, i="a", run=1: {"n": n, "what": what, "run": run, "bat": bat, "at": at, "id": i * 16}
+    say = lambda r: app.ask("POST", "/has", {"has": r})["has"]; disk = lambda d: L.read(f"{w.at}/{d}/state/has.json")
+    want("nobody has shot: the old staff, everywhere", (wait(app)["has"], box.copies(one=True)["has"], disk("box")), (None, None, None))
+    r = wait(app); out = held(app, r, "&live=1&sight=0"); one_ = rec(1); want("the app has shot: the PC has it", (say(one_), disk("box")), (one_, one_)); want("an open line hears it at once", until(lambda: out and out[0][0]["has"], 3), one_)
+    want("the Go has it on its own disk, for when the PC is off", until(lambda: disk("go") == one_, 5)); want("and the windows", box.copies(one=True)["has"], one_)
+    # Two that were apart, and both have shot: which one is heard of first makes no difference
+    a, b = rec(2, "grand", 1, 10**12 + 5, "b"), rec(2, "gauntlet", 6, 10**12 + 9, "a"); want("the later one of two counts", (say(a), say(b), say(a)), (a, b, b)); want("one bat is missing, everywhere the same", until(lambda: disk("go") == b == disk("box"), 5)); want("the more often shot, whatever the clock says", say(rec(3, at=7)), rec(3, at=7)); want("the same moment: then chance", (say(rec(3, at=7, i="c")), say(rec(3, at=7, i="b")))[1], rec(3, at=7, i="c"))
+    last = rec(3, at=7, i="c"); turn = w.box.turn; say(last); want("said twice, told once", w.box.turn, turn)
+    want("nonsense changes nothing", [say(x) for x in (None, 1, [], {}, {**last, "n": 0}, {**last, "n": True}, {**last, "n": 10**10}, {**last, "n": 9.0}, {**last, "n": 9, "what": "../x"}, {**last, "n": 9, "bat": -1}, {**last, "n": 9, "id": "x" * 16}, {k: v for k, v in last.items() if k != "at"})], [last] * 12); want("nor is more kept than belongs in it", say({**last, "n": 4, "more": "x" * 999}), {**last, "n": 4})
+    want("a word that only a newer version knows is passed on", say(rec(5, "scythe"))["what"], "scythe"); want("only the app says what he has", [no(m.ask, "POST", "/has", {"has": rec(9)}) for m in (go_, w.boxed())], ["nothing"] * 2); want("not without a key", raw(w, "POST", "/has", b'{"has":null}')[0], 401)
+    w.off(); w.on(); app = w.app(); want("the PC has started anew: it's still his", wait(app)["has"], rec(5, "scythe")); open(f"{w.at}/box/state/has.json", "w").write("{"); w.off(); w.on(); app = w.app(); want("its file is broken: the old staff", wait(app)["has"], None); want("until the app says it again", app.ask("POST", "/has", {"has": rec(5)})["has"], rec(5))
+    # An empty or broken note is said once in the log and put aside. None at all, as after an update from a version before it, isn't worth a word
+    note, says = f"{w.at}/box/state/has.json", lambda: (get(f"{w.at}/box/state/log.txt") or b"").count(b"what he has: the note about it was damaged"); want("the log has said that", says(), 1)
+    for n, junk in enumerate(("", "null", "[]", '{"n": 1}', "\0\0\0")):
+        w.off(); put(note, junk); w.on(); app = w.app(); want(f"the note is {junk!r}: the old staff, and one line about it", (wait(app)["has"], says()), (None, n + 2)); w.off(); w.on(); app = w.app(); want("not again at the next start", (wait(app)["has"], says()), (None, n + 2))
+    w.off(); os.remove(note + ".broken"); w.on(); app = w.app(); want("no note: not a word", (wait(app)["has"], says(), os.path.exists(note)), (None, 6, False)); w.close()
+
+
 def olds():
     """A device that doesn't know of it never hears of it: no word, and it isn't even woken."""
     w = World("olds", "thor"); app = w.app(); w.sleep("thor"); old = w.head("thor")          # its own line would push this one out
@@ -119,4 +139,4 @@ def command():
     want("called", (run_("he", "here"), w.box.one.place), ((0, ""), ("go", False))); want("let go", (run_("he"), w.box.one.place), ((0, ""), None)); w.off(); want("no PC: no word about it", run_("he", "here"), (0, "")); w.sleep("go")
 
 
-go((calls, gone, tears, olds, command), "there is only one Naberius")
+go((calls, gone, tears, has, olds, command), "there is only one Naberius")
