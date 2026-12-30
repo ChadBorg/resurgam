@@ -1173,7 +1173,7 @@ class Errand:
 
     def _write(self, full, text, how="w"):
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        code = "utf-8-sig" if ending(full) == "csv" and WIN and how == "w" else "utf-8"         # Excel needs the mark
+        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" else "utf-8"         # Excel needs the mark
         with open(full, how, encoding=code, newline="") as f:
             f.write(text)
         if self.guard.ours(full) and full not in self.made:
@@ -1188,8 +1188,10 @@ class Errand:
             self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{text[:1200]}", hint)
             if there:
                 self._keep(full)
+            elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
+                raise ValueError("a file of that name has come there while the question stood, so nothing was written. Look at it, then ask again or take another name")
         self._doing(f"Writing {plain(os.path.basename(full), 60)}")
-        self._write(full, text, "a" if a.get("add") else "w")
+        self._write(full, text, "a" if a.get("add") else "w" if there else "x")
         return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if verdict == "ask" and there else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
 
     def do_change_file(self, a):
@@ -1204,6 +1206,9 @@ class Errand:
             raise ValueError(f"the old passage is in it {text.count(old) if old else 0} times, it must be once")
         if verdict == "ask":
             self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {old[:600]}\nNew: {new[:600]}", hint)
+            with open(full, encoding="utf-8", newline="") as f:
+                if f.read() != text:            # somebody wrote in it while the question stood
+                    raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
             self._keep(full)
         self._write(full, text.replace(old, new))
         return "Changed."
