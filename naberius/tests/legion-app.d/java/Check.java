@@ -1715,6 +1715,23 @@ public final class Check {
         }
     }
 
+    /**
+     * Whether the pointer stands from this word on (a line of what was pressed): once it has arrived over there, no move may come behind it. Everything goes over one after the other, so a move that was
+     * only on its way comes before it, however slow the line or this computer is. Counting right after the press would take it for a new one.
+     */
+    private static boolean stands(int from, String word) throws Exception {
+        java.util.function.IntSupplier at = () -> {
+            try {
+                return pressed().indexOf(word, from);
+            } catch (Exception e) {
+                return -1;
+            }
+        };
+        if (!until(() -> at.getAsInt() >= 0, 5)) return false;
+        until(() -> false, .5);
+        return !pressed().substring(at.getAsInt()).contains("18 0000");
+    }
+
     private static String hand() {
         return shell.sight.state().optString("hand");
     }
@@ -1735,13 +1752,15 @@ public final class Check {
         want("both pages have heard it, and nobody has felt it", last(top, "sight").optString("hand") + last(low, "sight").optString("hand") + fake.asked.stream().anyMatch(x -> x.startsWith("feel")), "mousemousefalse");
         shell.sight.pad(0, 0, 0, full, 0, 0, 0);
         until(() -> false, 1);
-        int moves = count("18 0000");
-        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
-        until(() -> false, .3);
-        int after = count("18 0000");
-        until(() -> false, .5);
-        want("the stick is held for a second and says nothing new: " + moves + " moves went over, and none more once it's let go of", moves > 60 && after - moves < 5 && count("18 0000") == after);
         int from = pressed().length();
+        world.ask("hold", "for", .2);
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        shell.sight.key(57, true);                      // letting go of the stick is no word of its own, so this one says when it was
+        shell.sight.key(57, false);
+        boolean stood = stands(from, "20 003901");
+        int moves = count("18 0000");
+        want("the stick is held for a second and says nothing new: " + moves + " moves went over, and none more once it's let go of", moves > 60 && stood);
+        from = pressed().length();
         shell.sight.pad(b, 0, 0, 0, 0, 0, 0);
         shell.sight.pad(b, 0, 0, full, 0, 0, 0);
         until(() -> false, .2);
@@ -1800,15 +1819,16 @@ public final class Check {
         shell.sight.pad(b, 0, 0, full, 0, 0, 0);
         until(() -> false, .2);
         from = pressed().length();
+        world.ask("hold", "for", .2);
+        until(() -> false, .1);                         // so some moves are surely still on their way
         shell.sight.loose();
-        after = count("18 0000");
-        want("the app loses the buttons: nothing stays pressed", since(from), "18 030000000000");
-        want("and the pointer stands", count("18 0000") == after);
+        want("the app loses the buttons: the pointer stands", stands(from, "18 030000000000"));
+        want("and nothing stays pressed", since(from), "18 030000000000");
         shell.sight.pad(b, 0, 0, full, 0, 0, 0);
         want("nobody has heard that B was let go of: the next press counts all the same", since(from), "18 030000000000, 18 020000000000");
         top.tell("unsee");
         want("closed with the stick held", until(() -> sight().equals("none") && !eyes(), 5));
-        after = count("18 0000");
+        int after = count("18 0000");                   // nobody writes there any more
         until(() -> false, .4);
         want("nothing goes on", count("18 0000") == after);
         world.ask("place", "how", Text.object("where", "game"));

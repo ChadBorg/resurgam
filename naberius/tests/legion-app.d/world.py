@@ -295,6 +295,16 @@ class World:
         for p in self._eyes():
             os.kill(p, signal.SIGKILL)
 
+    def hold(self, o):
+        """The Go hears nothing for so many seconds, and then all of it at once: what is sent meanwhile is on its way. {"for": .25}"""
+        for p in (all_ := self._eyes()):
+            os.kill(p, signal.SIGSTOP)
+        def on():
+            for p in all_:
+                with contextlib.suppress(OSError):
+                    os.kill(p, signal.SIGCONT)
+        threading.Timer(o["for"], on).start()
+
     def path(self, at):
         head, _, rest = at.partition(":"); d = getattr(self, head)
         return (d.sd if head == "thor" else d.home) + rest
