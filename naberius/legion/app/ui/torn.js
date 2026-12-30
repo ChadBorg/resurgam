@@ -5,7 +5,7 @@ import {limb, ruff, baked, tooth, arc} from "./victim.js"
 import {blade} from "./rage.js"
 const {round, hypot, min, max, abs, floor, PI, sin, cos, atan2, sqrt} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane, S = p => smooth(p, 5), open = (p, n = 8) => smooth(p, n, false)
 const ARMS = [{S: [83, 90], E: [100, 124], F: [50, 92], z: 1.25, aim: 90, kind: "folds"}, {S: [165, 92], E: [168, 160], F: [108, 141], z: 1.4, aim: 90, view: "cut", kind: "folds", left: false, lamp: 0}]
-const BOTH = {made: [{S: [83, 90], E: [90, 160], F: [49, 146], z: 1.3, aim: 90, kind: "folds", lamp: .5}], whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [78, 124], F: [31, 107], z: 1.3, aim: 90, kind: "folds", lamp: .7}],
+const BOTH = {rages: [{S: [83, 90], E: [92, 160], F: [52, 146], z: 1.35, aim: 90, kind: "folds", lamp: .5}], made: [{S: [83, 90], E: [90, 160], F: [49, 146], z: 1.3, aim: 90, kind: "folds", lamp: .5}], whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [78, 124], F: [31, 107], z: 1.3, aim: 90, kind: "folds", lamp: .7}],
   breaks: [{S: [83, 90], E: [66, 160], F: [50, 119], z: 1.3, aim: 10, view: "grips", kind: "folds", lamp: -2.4}, {S: [165, 92], E: [192, 142], F: [167, 104], z: 1.3, aim: -16, view: "grips", kind: "folds", left: false, lamp: 0}]}
 export function hauls(view) { const s = new Sheet(248, 216, 0, 0); for (const l of BOTH[view] || BOTH.strikes) limb(l).sleeve(s); return s }
 // Along a way: points at equal distances, each with the direction it goes on in
@@ -248,6 +248,16 @@ export function made(bare) {
     for (const [a, b, c] of [[36, 137, 50], [33, 143.4, 45]]) low.line([[a, b], [(a + c) / 2, b + .6], [c, b + 1.4]], [1, 1.6, 1], M.gore, red(2.6)); pour(low, [[42, 162], [41, 168], [42, 173]], 2, {end: .6}); drop(low, 48, 190, 1.2, 0, 1); wet(v).lay(wet(low, 2.6), 0, 0); s.lay(v, 0, 0) }
   return e
 }
+// He looks at it, and it rages at him: all its joints want to be bent again, the blade comes round towards his face, and where it gapes it's an open wound
+export function rages(bare) {
+  const s = new Sheet(276, 216, 28, 0), h = new Sheet(276, 216, 28, 0), o = new Sheet(276, 216, 28, 0), C = [60, 104], x = 43, y = 84, a = [45, 86], turn = -20
+  if (!bare) { kept(s, 15, -1); const p = new Sheet(276, 216, 28, 0); pool(p, 47, 197); s.lay(wet(p, 2.6), 0, 0) }
+  cries(h, ...C, -36, .7, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0)
+  o.turn(0, 0, turn, .92, x, y); burst(o, 0, 0, 0); o.straight(); const w = -40 * PI / 180; done(o, a, [a[0] + 62 * sin(w), a[1] - 62 * cos(w)], 11.4, 8, {w1: 4.2, first: 12, point: 26, less: .89, loose: [[0, 0, 0], [5, 0, 1], [15, 1, 3.4], [3, -.6, .8], [6, .6, 1.4], [17, 1, 3.4], [4, -.6, .8], [7, .5, 1.6], [16, .8, 2.6]]}); o.turn(0, 0, turn, .92, x, y); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [.45, -.6, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
+  const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.rages) limb(l).hand(e)
+  if (!bare) { const v = new Sheet(276, 216, 28, 0); for (const [x, y, r, dx, dy] of [[96, 74, 1.6, 3, -2], [104, 84, 1.2, 3, -1], [92, 62, 1, 3, -2.6], [112, 70, 1, 3, -1.4], [101, 66, .5, 1, 0], [108, 78, .5, 1, 0]]) drop(v, x, y, r, dx, dy); s.lay(wet(v), 0, 0) }          // what it screams flies into his face
+  return e
+}
 // Before: the same creature, whole and well, only by the neck. One has to know it for it to hurt
 export function whole() {
   const s = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0)
@@ -255,7 +265,7 @@ export function whole() {
   cries(h, 52, 62, 20, .72, {wide: 0, hurt: 0}); baked(h, [.2, -.55, .8], {low: .4, high: 5.6}); s.lay(h, 0, 0); limb(ARMS[0]).hand(s); return s
 }
 export function torn({hands = 1, view, bare} = {}) {
-  if (view === "whole") return whole(); if (view === "breaks") return breaks(bare); if (view === "made") return made(bare); if (view === "strikes" || view === "comes") return rises(bare, view === "comes")
+  if (view === "whole") return whole(); if (view === "breaks") return breaks(bare); if (view === "made") return made(bare); if (view === "rages") return rages(bare); if (view === "strikes" || view === "comes") return rises(bare, view === "comes")
   const s = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0), o = new Sheet(248, 216, 0, 0), a = beads(TOP, 7.4), c = beads(OVER, 7.4), b = beads(LOW, 7.4)
   wing(s, [36, 120], [27, 99], [[4, 124], [5, 150], [22, 160]], [38, 150]); wing(s, [79, 118], [93, 148], [[106, 184], [97, 197], [86, 196]], [80, 164], .4); leg(s, [46, 172], [30, 186], [36, 201], 20); leg(s, [74, 172], [86, 190], [76, 203], -10)
   trunk(s); wound(s); baked(s, [.4, -.6, .65], {low: .2, high: 4.8, at: [80, 130], far: 100})
