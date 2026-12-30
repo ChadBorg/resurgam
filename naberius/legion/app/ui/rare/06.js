@@ -185,7 +185,8 @@ export class Below {
     }, hands = () => { for (const [a, d] of [[left, -1], [right, 1]]) if (d > 0 || !m.only) cuffs(a, d); for (const d of m.only ? [1] : [-1, 1]) { const o = d < 0 ? LOW(m).map(R) : [0, 0]; O.push(["own6clasp" + (m.open || 0) + "," + A + "," + d, () => clasp({open: m.open || 0, only: d, tip: A}), m.x + o[0], U + m.chin + o[1]]) } }
     // What he does behind his back is done behind his back: the arm as well
     if (m.behind) { if (up(right)) rolled(right, 1); O.push(...P.filter(mine)); if (two) { mid(); hands() } if (m.head) O.push([...head(1, 0), m.head[0], U + m.head[1]]) }
-    O.push(P[0]); for (const [a, d] of whose) if (up(a) && !(m.behind && d > 0)) rolled(a, d); O.push(...P.slice(1).filter(p => !(m.behind && mine(p))), ...this.blood(n, true)); if (!m.behind) mid()
+    const under = m.on && !two && n > T.on; if (under) for (const [a, d] of whose) if (over(a)) rolled(a, d)          // his mane is there again and no collar lies over his shoulders: so the arm comes out from under the coat
+    O.push(P[0]); for (const [a, d] of whose) if (up(a) && !(m.behind && d > 0) && !(under && over(a))) rolled(a, d); O.push(...P.slice(1).filter(p => !(m.behind && mine(p))), ...this.blood(n, true)); if (!m.behind) mid()
     for (const [h, a, d, t, low, lid, k] of [[l, left, -1, -6, 0, .5, "l"], [r, right, 1, 4, .24, 0, "r"]]) {
       if (two && (d > 0 || !m.only) || m.behind && d > 0) continue; if (h.torn) { const q = {...joins(h.at, h.tip), alone: true, ...h.torn}; O.push(["own6neck" + j(q), () => neck(q), 0, U, d > 0]) }
       if (h.rags) { const q = {k: q4(h.rags), wide: .8}; O.push(["own6tassel" + j(q), () => tassel(q), d * (h.at[0] - 1), U + h.at[1] + 6, d > 0]) }
