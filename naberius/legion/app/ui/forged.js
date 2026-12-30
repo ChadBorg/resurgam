@@ -134,8 +134,8 @@ const hide = (p, c = 1) => {
 }
 //   its hide being pulled off its skull, forwards: the skull is bare and red, the face hangs before it, still screaming, and three strings hold it. k: 0 to 1
 const peeled = (b, z, {at, deg, size}, jaw, k) => {
-  const o = [at[0] - 4 - 11 * k, at[1] - 5 - 2 * k], p = b.turned([0, 0], deg - 12 * k, size, o), back = b.turned([0, 0], deg, z.head, at); skull2(b, {...z, jaw: at}, jaw * .7, 1, deg); b.l("B1", [back.at([2.4, -4.6]), back.at([3.4, -1.6]), back.at([1, 1.6])], 2, 1)
-  for (const [a, c, tone] of [[[6, -13], [-1, -5.6], "B2"], [[7, -3], [-3, -1.4], "T1"], [[5, 4.4], [-1, 1.6], "B1"]]) { const u = p.at(a), v = back.at(c), q = [u, [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2 + 1 - k], v]; b.l("K", q, 2.6, 2.4); b.l(tone, q, 1.4, 1) }
+  const o = [at[0] - 7 - 15 * k, at[1] - 5 - 3 * k], p = b.turned([0, 0], deg - 12 * k, size, o), back = b.turned([0, 0], deg, z.head, at); skull2(b, {...z, jaw: at}, jaw * .7, 1, deg); b.l("B1", [back.at([2.4, -4.6]), back.at([3.4, -1.6]), back.at([1, 1.6])], 2, 1)
+  for (const [a, c, tone] of [[[6, -13], [-1, -5.6], "B2"], [[7, -3], [-3, -1.4], "T1"], [[5, 4.4], [-1, 1.6], "B1"]]) { const u = p.at(a), v = back.at(c), q = [u, [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2 + 1 - k], v]; b.l(tone, q, 1.6, 1) }
   hide(p)
 }
 //   and when it's off: it turns over, curls up and is gone. k: 0 to 1
@@ -196,7 +196,7 @@ export function moment(t, z = shape(SIZE)) {
   if (t >= BURST && !o.hole) { const k = seg(BURST + 2, SHUT + 1); o.bony = 1 - k; o.wing = {...o.wing, F: o.wing.F.map((f, i) => P.claws[i] ? lerp(f, moved(P.claws[i], -5 * Math.sin(k * 3), -6 * Math.sin(k * 3)), k) : f)} }
   // five: its face comes off: halfway, and there it hangs, screaming and stretched, before it gives (RIP)
   o.peel = t >= FACE && t < RIP ? step(FACE, [.4, .66, .73, .77, .8, .84, .88, .93, 1]) : 0; o.bald = t >= RIP ? 1 : 0; o.cock = o.bald ? step(RIP, [1, 1, 1, .5, 0]) : 0; if (o.bald) { o.deg = step(RIP, [12, 5, 0]); o.jawAt = z.jaw }
-  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 2, 3, [-.3, -1.1]]]; if (t >= RIP && t < DONE) { const n = t - RIP; o.husk = [[z.jaw[0] - 12 - 3.4 * n, z.jaw[1] - 6 - 4 * n + 1.5 * n * n], n / (DONE - RIP)] }
+  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 2, 3, [-.3, -1.1]]]; if (t >= RIP && t < DONE) { const n = t - RIP; o.husk = [[z.jaw[0] - 22 - 2.4 * n, z.jaw[1] - 6 - 4 * n + 1.5 * n * n], n / (DONE - RIP)] }
   o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 4, 3, [.5, .3]], [[P.taut[0] + 8, P.axis], t - PULL - 1, 4, 1, [-.5, -.7]], [P.taut, t - TUBE_, 3, 4, [-.7, -1]], [[z.drum[0], P.axis - 4], t - BURST, 4, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 3, 5, [-.1, -.9]], [z.jaw, t - RIP, 4, 6, [.7, -.5]]]
   o.hits = [[P.S, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0]]; o.chip = t - SHUT - 1; return o
 }
