@@ -8,6 +8,12 @@ import {blow, strike, slit, gleam, pull} from "./blow.js"
 import {BLOOD} from "./stone.js"
 export const TOP = 30, FOOT = 30, LOW = H - 23          // so many rows at the top and at the foot belong to the buttons: painted once and never again
 const S = 1000, EIGHT = 125, TWELVE = 84, FILM = 42, DARK = new Map(TONE.map((c, i) => [c, TONE[Math.max(0, i - 2)]])), darker = c => DARK.get(c) ?? c, tilted = down => Math.min(.09, down * .004)
+// The help rolled up. rolled: where its roll begins and how thick it is; it gets thinner the more paper it has given away. roller: one dot of it, a across, j down. The light runs over it once, along it lies the loose edge; at the right one looks into it, and its turns never end flush
+const rolled = (q, part) => [Math.round(9 + part * (q.h - 24)), Math.round(4 + .15 * q.h * Math.sqrt(1 - part))], ROUND = [5, 6, 7, 6, 5, 5, 4, 3, 2, 3]
+const roller = (a, j, D, x0, x1) => {
+  const u = (j + .5) / D, rx = Math.max(1.4, D * .24), e = (a - x1 + rx) / rx, f = 2 * u - 1, d = Math.hypot(e, f); if (d <= 1.04 && D > 5) return d > .78 ? (f < .25 ? 6 : 4) : d > .56 ? 2 : d > .36 ? (f < 0 ? 3 : 5) : 1
+  if (e > 0 || a < x0 - (u > .3 && u < .74 ? 2 : u > .12 && u < .9 ? 1 : 0) + (soft(j * .8, D) > .6 ? 1 : 0)) return 0; const edge = Math.round(D * .66 + 1.6 * (soft(a * .16, 7) - .5) + (grain(a >> 2, 9) > .8 ? 1 : 0)); return D > 6 && j === edge ? 1 : Math.max(1, ROUND[Math.floor(u * 10)] - (soft(a * .05 + 5, 3) > .6 && u < .6 ? 1 : 0) - (grain(a >> 1, j + 40) > .95 ? 1 : 0) + (D > 6 && j === edge - 1 ? 1 : 0))
+}
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
     const c = this.canvas = document.createElement("canvas"); c.width = W; c.height = H; c.className = "behind"; c.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none"; root.append(c); this.at = c.getContext("2d")
@@ -45,9 +51,8 @@ export class Behind {
       for (let b = Math.max(0, y0 - Y); b < q.h && Y + b < y1; b++) for (let a = a0; a < a1; a++) { const v = q.dots[b * q.w + a]; if (!v) continue; const k = (Y + b) * W + q.x + a; pix[k] = v === 14 ? darker(pix[k]) : P[v] }
     }
     if (this.note) {          // the help: rolled up it's still a roll. When it falls the air gets under it: one side sinks first and a bend runs through it
-      const {q, part, down, short = 0} = this.note, end = Math.round(6 + part * (q.h - 6)), tilt = tilted(down); for (let y = Math.max(y0, q.y + down - 9); y < Math.min(y1, q.y + down + end + 12); y++) for (let x = Math.max(x0, q.x - 5); x < Math.min(x1, q.x + q.w + 5); x++) {
-        const a = down ? x - q.x - Math.round(Math.min(3, down * .15) * Math.sin((y - q.y - down) * .11 - down * .09)) : x - q.x, b = down ? y - q.y - down - Math.round((a - q.w / 2) * tilt + 1.5 * Math.sin(a * .06 + down * .1)) : y - q.y + (y - q.y > q.h - 26 ? short : 0); if (a < 0 || a >= q.w || b < 0 || b >= end + (part < 1 ? 3 : 0)) continue; let v = q.dots[Math.min(b, end - 1) * q.w + a]; if (!v) continue
-        if (part < 1 && b > end - 3) v = v === 14 ? 14 : [6, 5, 3, 2, 1, 1][b - end + 2]; const k = y * W + x; pix[k] = v === 14 ? darker(pix[k]) : P[v]
+      const {q, part, down, short = 0} = this.note, [from, thick] = part < 1 ? rolled(q, part) : [q.h, 0], end = from + thick, tilt = tilted(down) * (part < 1 ? .6 : 1); for (let y = Math.max(y0, q.y + down - 9); y < Math.min(y1, q.y + down + end + 12); y++) for (let x = Math.max(x0, q.x - 5); x < Math.min(x1, q.x + q.w + 5); x++) {
+        const a = down ? x - q.x - Math.round((part < 1 ? 0 : Math.min(3, down * .15)) * Math.sin((y - q.y - down) * .11 - down * .09)) : x - q.x, b = down ? y - q.y - down - Math.round((a - q.w / 2) * tilt + (part < 1 ? 0 : 1.5) * Math.sin(a * .06 + down * .1)) : y - q.y + (y - q.y > q.h - 26 ? short : 0); if (a < 0 || a >= q.w || b < 0 || b >= end + (part < 1 ? 4 : 0)) continue; let v = b < from ? q.dots[b * q.w + a] : roller(a, b - from, thick, 14, q.w - 14); if (part < 1 && !v && b > from + 2 && roller(a - 2, b - from - 4, thick, 14, q.w - 14)) v = 14; if (!v) continue; const k = y * W + x; pix[k] = v === 14 ? darker(pix[k]) : P[v]
       }
     }
     for (const b of this.bits) { const x = Math.round(b.x), y = Math.round(b.y); if (x >= x0 && x < x1 && y >= y0 && y < y1) pix[y * W + x] = b.hot && y < b.end - 7 ? P[b.hot] : b.c }
@@ -75,13 +80,13 @@ export class Behind {
   noted(n) { for (const p of [n?.p, this.note?.p]) if (p) this.marks(p.x - p.w / 2 - 20, p.y - 6, p.x + p.w / 2 + 22, n?.down || this.note?.down ? LOW : H - FOOT); this.note = n; this.says(n) }
   // words: the element of the page that holds what stands on that paper. It unrolls, bends and falls with it. What's cut off is cut where the paper ends: at the upper edge of the roll, at the edge of the buttons, and level, however much it leans
   says(n) {
-    const e = this.words; if (!e) return; if (!n) { e.style.visibility = "hidden"; return } const k = this.canvas.clientHeight / H || 1, w = e.offsetWidth || 1, high = e.offsetHeight || 1, from = this.canvas.getBoundingClientRect?.().top || 0, top = (e.offsetParent?.getBoundingClientRect().top || 0) + e.offsetTop - from, lean = n.down ? Math.tan(tilted(n.down)) : 0, moved = Math.round((n.down || 0) * k), end = (n.part < 1 ? n.q.y + Math.round(6 + n.part * (n.q.h - 6)) - 3 : n.down ? LOW : 999) * k - top - moved, at = x => Math.max(0, Math.min(high, end - lean * (x - w / 2))).toFixed(1)
+    const e = this.words; if (!e) return; if (!n) { e.style.visibility = "hidden"; return } const k = this.canvas.clientHeight / H || 1, w = e.offsetWidth || 1, high = e.offsetHeight || 1, from = this.canvas.getBoundingClientRect?.().top || 0, top = (e.offsetParent?.getBoundingClientRect().top || 0) + e.offsetTop - from, lean = n.down ? Math.tan(tilted(n.down)) : 0, moved = Math.round((n.down || 0) * k), end = (n.part < 1 ? n.q.y + rolled(n.q, n.part)[0] : n.down ? LOW : 999) * k - top - moved, at = x => Math.max(0, Math.min(high, end - lean * (x - w / 2))).toFixed(1)
     Object.assign(e.style, {visibility: "", clipPath: end < high + Math.abs(lean) * w / 2 ? `polygon(0 -4px, 100% -4px, 100% ${at(w)}px, 0 ${at(0)}px)` : "", transform: n.down ? `translateY(${moved}px) skewY(${tilted(n.down)}rad)` : ""})
   }
   *changes(on, p) {
     const n = this.note; if (n && (!on || n.p !== p || n.down)) for (let k = 1; k < 16; k++) { const down = n.down + Math.round(.42 * k * k); if (n.p.y + down > LOW + 6) break; this.noted({...n, part: 1, down}); yield FILM } this.paper = p; if (!on) return this.noted(null)
     const q = charm(p); for (const k of [.9, .56, .26, .05, -.045, .012, 0, 0]) { this.noted({p, q, part: 0, down: Math.round(k * (LOW - p.y))}); yield FILM }          // it comes from where the last one fell: up from behind the buttons, rolled up, catches on its nail, hangs there for a moment
-    for (let k = 1; k <= 6; k++) { this.noted({p, q, part: (k / 6) ** .8, down: 0}); yield FILM } for (const short of [2, 3, 2, 0, 1, 1, 0]) { this.noted({p, q, part: 1, down: 0, short}); yield FILM }          // it was rolled up for long, so its lower edge springs back twice
+    for (let k = 1; k <= 8; k++) { this.noted({p, q, part: (k / 8) ** 1.3, down: 0}); yield FILM } for (const short of [2, 3, 2, 0, 1, 1, 0]) { this.noted({p, q, part: 1, down: 0, short}); yield FILM }          // it was rolled up for long, so its lower edge springs back twice
   }
   // All goes still, in four pictures. What is missing stays missing: nothing jumps into its place
   hush() { if (!this.lay || !this.lives) return; this.lives = false; this.acts.length = 0; this.stands(); this.act(this.calms()) }
