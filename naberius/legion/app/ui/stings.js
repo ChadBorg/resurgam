@@ -13,25 +13,26 @@ export function* stings(me, called = () => false) {
   const {s} = me, R = s.armR, b = s.book, digs = (dig, more) => { if (clad(s)) s.iron = {lit: .6 + .4 * Math.min(1, Math.max(0, dig < 2 ? dig : 3 - dig)), ...(dig && {dig}), ...more} }, holds = ([t, e, w, roll]) => { b.turning = t; set(R, e, w, "pinch", {roll}) }, soaks = function* (n) { for (const [k, m] of SOAKS) { digs(k); yield n || m } digs(0) }
   let k = 0, lifted = 0; try {
     for (const l of LIFTS) { if (called()) return; holds(l); lifted++; yield 2 }
-    me.onSound?.("coils", .4); for (const [to, n] of RISES) { if (called()) { me.onSound?.("coils", 0); for (k -= .2; k > .05; k -= .2) { digs(k); yield 1 } digs(0); return } k = to; digs(k); s.smart = k === .5 ? {right: {ear: -.6}} : null; yield n }
-    digs(1, {kind: "jerk"}); set(R, [67.4, -52.6], [47, -67.4], "pinch", {roll: 19}); s.smart = {left: {ear: 1}, mid: {shut: 1, wince: .5, jaw: .2}, right: {ear: 1}}; me.onSound?.("hooked", .6); me.onFeel?.("tap"); yield 1; digs(1.02, {kind: "jerk"}); yield 2; digs(1.04, {kind: "jerk"}); set(R, [67.4, -52.6], [46.4, -67], "pinch", {roll: 18}); yield 2          // two drops fly out and fall
+    me.onSound?.("scrapes", .5); for (const [to, n] of RISES) { if (called()) { me.onSound?.("scrapes", 0); for (k -= .2; k > .05; k -= .2) { digs(k); yield 1 } digs(0); return } k = to; digs(k); s.smart = k === .5 ? {right: {ear: -.6}} : null; yield n }
+    digs(1, {kind: "jerk"}); set(R, [67.4, -52.6], [47, -67.4], "pinch", {roll: 19}); s.smart = {left: {ear: 1}, mid: {shut: 1, wince: .5, jaw: .2}, right: {ear: 1}}; me.onSound?.("scrapes", 0); me.onSound?.("stabs", .95); me.onFeel?.("tap"); yield 1; digs(1.02, {kind: "jerk"}); yield 2; digs(1.04, {kind: "jerk"}); set(R, [67.4, -52.6], [46.4, -67], "pinch", {roll: 18}); yield 2          // two drops fly out and fall
     for (const [to, n] of OUT) {
       digs(to); if (to === 1.12) holds(LIFTS[2]); if (to === 1.25) s.smart = {left: {ear: .6}, mid: {shut: 1}, right: {ear: .6}}; if (to === 1.5) s.smart = {left: {ear: .3}, mid: {shut: 1}, right: {ear: .3}}
-      if (to === 1.62) { s.smart = {left: {lid: 1, jaw: .15}}; me.onSound?.("huff", .7); me.run(breath(me), "breath") } yield called() ? 1 : n }
+      if (to === 1.62) { s.smart = {left: {lid: 1, jaw: .15}}; me.onSound?.("huff", .8); me.run(breath(me), "breath") } yield called() ? 1 : n }
     if (called()) me.run(soaks(1), "soaks"); else { let n = 0; for (const wait of soaks()) { if (n++ === 1) s.smart = null; yield wait } }
   } finally { s.smart = null; if (!me.acts.some(a => a.name === "soaks" && !a.over)) digs(0) }
   for (const [i, l] of LIFTS.slice(0, Math.max(0, lifted - 1)).reverse().entries()) { holds([.23 + .03 * i, ...l.slice(1)]); yield 1 } R.roll = 0
 }
 function* breath(me) { const {s} = me; try { for (let t = 0; t <= 22; t++) { s.huff = {t, x: NOSE[0], y: NOSE[1]}; yield 1 } } finally { delete s.huff } }
-// The whole habit: he reads one more line, and takes the page
+// The whole habit: he reads on until neither of the outer two is up to anything, to the end of that line, and takes the page. As long as it lasts they do nothing of their own, so all of it can be painted beforehand
 export function* stung(me, {called = () => false} = {}) {
-  const {s} = me; while (me.busy.leaf) yield 1; me.stop("mid"); const line = me.line()
+  const {s} = me, {left: l, right: r} = s, calm = () => l.tip === -10 && l.y === -4 && l.lid === .5 && r.tip === 8 && r.y === -1 && ![l.ear, l.look, l.jaw, l.poked, r.ear, r.look, r.jaw, r.lid, r.poked, r.up].some(Boolean); let holds = false, n = 0
+  while (me.busy.leaf) yield 1; me.stop("mid")
   try {
-    for (;;) { if (called()) return; const r = line.next(); if (r.done) break; for (let i = r.value; i > 0; i--) { yield 1; if (called()) return } }
-    if (!clad(s) || s.armR.what !== "lie" || s.book.none || s.book.edge || s.book.tip != null) return
+    do { const line = me.line(); for (;;) { const r = line.next(); if (r.done) break; for (let i = r.value; i > 0; i--) { yield 1; n++; if (called()) return; if (!holds && calm()) { holds = true; me.hush("left", "right") } } } } while (!holds && n < 900)
+    if (!holds || !clad(s) || s.armR.what !== "lie" || s.book.none || s.book.edge || s.book.tip != null) return
     me.busy.leaf = true; me.sting = called; try { yield* me.turnsLeaf(s.armR, s.book) } finally { me.busy.leaf = false; me.sting = null }
     s.mid.look = -1; for (let i = 0; i < 30 && !called(); i++) yield 1
-  } finally { me.stop("mid"); s.mid.lid = .4; me.run(me.reading(), "mid") }
+  } finally { me.stop("mid"); s.mid.lid = .4; me.run(me.reading(), "mid"); if (holds) { me.busy.left = me.busy.right = false; me.run(me.dozing(), "left"); me.run(me.watching(), "right") } }
 }
 // How it's to be tried by itself, with the glove on
 export const plays = {stings: l => { Object.assign(l.s, {wears: true, gone_staff: true, staff: null, iron: {lit: .6}}); return l.run(stung(l), "show") }}
