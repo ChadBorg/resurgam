@@ -19,7 +19,8 @@ const glows = {}, glow = fire => { if (glows[fire]) return glows[fire]; const t 
 class Pic {
   constructor(w, h) { this.w = w + 2 * EDGE; this.h = h + 2 * EDGE; this.c = new Array(this.w * this.h) }
   set(x, y, c) { x += EDGE; y += EDGE; if (c && x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y * this.w + x] = c }
-  get d() { return Uint32Array.from(this.c, c => (c ? abgr(c) : 0)) }
+  // made once, when the picture is finished and somebody looks at it
+  get d() { return this.dots ||= Uint32Array.from(this.c, c => (c ? abgr(c) : 0)) }
 }
 const key2 = (x, y) => x * 64 + y, hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v) }
 const deep = t => (t < 16 ? 2 : t < 55 ? 3 : t < 90 ? 2 : 1)
@@ -107,12 +108,12 @@ const fars = (n, R) => { const at = (x, y) => CRACK[n].get(key2(x, y)) < .9; ret
 // the lightest dot of all: on each knot, where it looks to the light
 const shines = (n, R) => new Set(ENDS[n].flatMap(([ex, ey]) => { let best = 0, d = 2.6; R.forEach((l, y) => [...l].forEach((k, x) => { const v = Math.hypot(x - ex, y - ey) + .3 * (x + y - ex - ey); if (k === "a" && v < d) { d = v; best = key2(x, y) } })); return best ? [best] : [] })), SHINE = each(shines)
 // ---- the keyboard. A, B, X and Y are the ones of the buttons. A word and F1 to F12 are written out of small letters. Each is only made ready when it's painted for the first time
-const WORDS = {esc: "ESC", tab: "TAB", ctrl: "CTRL", alt: "ALT", signs: "@#?", abc: "ABC"}, TINIEST = {R: "Rs", L: "Ls", 3: "3s"}, board = n => n[1] === ":", words = n => board(n) && !LETTERS[n.slice(2)] && !LAID[n.slice(2)], QUIETER = {win: 1, android: 1, away: 1}
+const WORDS = {esc: "ESC", tab: "TAB", ctrl: "CTRL", alt: "ALT", signs: "@#?", abc: "ABC"}, board = n => n[1] === ":", words = n => board(n) && !LETTERS[n.slice(2)] && !LAID[n.slice(2)], QUIETER = {win: 1, android: 1, away: 1}
 const moved = (l, by) => l.map(s => s.split(" ").map(v => { const [x, y] = v.split(",").map(Number); return `${x + by},${y}` }).join(" "))
 function learn(name) {
   const k = name.slice(2); if (LAID[k]?.length === 13 && k.length === 1) { for (const T of [LAID, ENDS, LINES, CRACK, FAR, SHINE, TONGUES, RUN]) T[name] = T[k]; return }
   if (LETTERS[k]) [LAID[name], LINES[name]] = LETTERS[k]
-  else { let x = 0; const g = [...(WORDS[k] || k.toUpperCase())].map(c => { const [q, l] = SMALLS[c] || [split(c, TINY), STROKES[TINIEST[c]]], at = x; x += q[0].length + 1; return [q, moved(l, at)] }); LAID[name] = g[0][0].map((_, y) => g.map(([q]) => q[y]).join(".")); LINES[name] = g.flatMap(q => q[1]) }
+  else { let x = 0; const g = [...(WORDS[k] || k.toUpperCase())].map(c => { const [q, l] = SMALLS[c], at = x; x += q[0].length + 1; return [q, moved(l, at)] }); LAID[name] = g[0][0].map((_, y) => g.map(([q]) => q[y]).join(".")); LINES[name] = g.flatMap(q => q[1]) }
   // its knots are where a crack begins or ends. The two highest that lie apart carry a flame, one high, one low
   const ends = []; for (const l of LINES[name]) { const q = l.split(" "); for (const v of [q[0], q[q.length - 1]]) { const p = v.split(",").map(Number); if (!ends.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < 2.6)) ends.push(p) } }
   ends.sort((a, b) => a[1] - b[1] || (a[0] * 7 + k.charCodeAt(0)) % 5 - (b[0] * 7 + k.charCodeAt(0)) % 5); ENDS[name] = ends; const [one] = ends, two = ends.find(e => Math.abs(e[0] - one[0]) > 3 && e[1] < 7), high = +(k.charCodeAt(k.length - 1) % 3 > 0); TONGUES[name] = [[one[0], two ? high : 1], ...(two ? [[two[0], 1 - high]] : [])]
@@ -160,7 +161,8 @@ function laid(name, n, F, p, ox = 0, y0 = 0) {
   R.forEach((q, y) => [...q].forEach((k, x) => { if (!"abcd".includes(k)) return; const [i, j] = move(x, y); dots.push([x, y, k, x + i, y + j]); at.add(key2(x + i, y + j)) }))
   const has = (x, y) => at.has(key2(x, y)), hollow = (x, y) => bowl && floor.has(key2(x, y - down)), end = (x, y) => Math.min(...ENDS[name].map(e => Math.hypot(e[0] - x, e[1] - y))), hot = n.hot && (!n.long || bowl), [cx, cy] = side ? [NAIL[side][0] + .5, NAIL[side][1] - .5] : [0, 0]
   for (const [, , , X, Y] of dots) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!has(X + i, Y + j) && !hollow(X + i, Y + j)) put(X + i, Y + j, DEEP)
-  if (typed) R.forEach((q, y) => [...q].forEach((k, x) => { if (k === "k" && !has(x, y + hop)) put(x, y + hop, DEEP) }))
+  // what lies in shadow inside a letter. The grinning face burns inside: pressed, its eyes and its mouth light up, and the bone round them goes black
+  const holes = name === "k:android" ? warm(n, (n.fed || 0) + (n.cool != null ? n.had + n.t : n.t)) : 0; if (typed) R.forEach((q, y) => [...q].forEach((k, x) => { if (k === "k" && !has(x, y + hop)) put(x, y + hop, holes > .08 ? F[holes > .7 ? 6 : holes > .4 ? 5 : holes > .2 ? 4 : 2] : DEEP) }))
   if (oy < 2) for (const [, , , X, Y] of dots) if (!has(X + 1, Y + 1) && !has(X + 1, Y + 2) && !hollow(X + 1, Y + 2) && !hollow(X, Y)) put(X + 1, Y + 2, "030204")
   const T = (n.fed || 0) + (n.cool != null ? n.had + n.t : n.t), lit = hot && (T > 50 || n.ash && n.ash.t + T < .4 * COOL) || n.cool < .4
   if (stud) {
