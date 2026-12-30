@@ -70,7 +70,7 @@ precision highp float; in vec2 uv; in vec4 v; out vec4 o; uniform sampler2D atla
 void main(){
   if (v.x >= 0.) { o = vec4(v.x / 255., v.y * .5 + .5, v.z * .5 + .5, clamp((128. + v.w * 16.) / 255., .004, 1.)); return; }
   vec4 t = texelFetch(atlas, ivec2(floor(uv)), 0); if (t.a == 0.) discard;
-  if (int(t.r * 255. + .5) != 255) { if (v.y < 0.) t.g = 1. - t.g; if (v.z < 0.) t.b = 1. - t.b; t.a = clamp(t.a + v.w * 16. / 255., .004, 1.); }
+  if (int(t.r * 255. + .5) < 254) { if (v.y < 0.) t.g = 1. - t.g; if (v.z < 0.) t.b = 1. - t.b; t.a = clamp(t.a + v.w * 16. / 255., .004, 1.); }
   o = t; }`
 export const lightV = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0, 1); }`
@@ -120,8 +120,9 @@ void main(){
   if (g.a == 0.) { g = at(rock, p, 0.); z = 0.; amb = .16; dim = 1.; layer = 2; }
   if (g.a == 0.) { g = at(mid, p, 3.); z = -22.; amb = .17; dim = .9; layer = 1; }
   if (g.a == 0.) { g = at(far, p, 6.); z = -50.; amb = .3; dim = .5; layer = 0; }
-  int m = int(g.r * 255. + .5); vec3 col; float own = g.a * 255. / 16. - 8.;
+  int m = int(g.r * 255. + .5); vec3 col; float own = floor(g.a * 255. + .5) / 16. - 8.;
   if (m == 25) col = own > 2.5 ? vec3(1., .83, .86) : own > .5 ? vec3(1., .184, .286) : own > -1.5 ? vec3(.7, .09, .17) : vec3(.36, .05, .1);
+  else if (m == 254) col = g.gba;          // MAT.exact: this very colour, whatever light it stands in
   else if (m == 31) col = own > 1. ? vec3(.93, 1., .99) : own > -.5 ? vec3(.56, .89, .88) : own > -2. ? vec3(.27, .5, .51) : vec3(.12, .23, .25);
   else if (m == 40) col = tone[own > 3. ? 4 : own > 1.5 ? 3 : own > 0. ? 2 : own > -1.5 ? 1 : 0];
   else if (m == 42) col = warm[own > 3. ? 4 : own > 1.5 ? 3 : own > 0. ? 2 : own > -1.5 ? 1 : 0];
@@ -175,6 +176,6 @@ void main(){
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
       if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
-  if (flash.z > 0. && m != 40 && m != 255) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
+  if (flash.z > 0. && m != 40 && m < 254) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
   o = vec4(col * (1. - gone), 1);
 }`

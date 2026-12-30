@@ -15,6 +15,8 @@ export const HOW = {
   heave1: [["joint4"], .9, -.5, .03], heave2: [["joint6"], .97, -.5, .03], heave3: [["joint8"], 1, -.5, 0], heart: [["throb"], .72, -.5, .02], heart2: [["throb"], .58, -.5, .02, 1.35], tugs: [["joint2", "joint4", "joint6"], .82, -.5, .05], snaps: [["whips"], .7, -.5, .06], howls: [["shriek"], .42, -.5, .04], hooks: [["bite"], .8, -.5, .04], gags: [["choke"], .62, -.5, .04], squelch: [["wet"], .8, -.5, .06], sets: [["joint1", "joint3", "joint5"], .86, -.5, .05],
   // the gun wants more: its sinews hook in, and ribs are bent out of a side and close round the barrel (fury.js, pulls)
   hooked: [["whips"], .7, -.45, .04], pried: [["ribs"], .9, -.45, .06],
+  // his gun becomes his glove: it gnaws at his hand, and its four plates slam down on his fingers, each one deeper than the one before (glove.js)
+  gnaws: [["bite"], .95, -.1, .05, .86], plate1: [["joint1"], .92, -.12, .03, 1], plate2: [["joint3"], .95, -.12, .03, .95], plate3: [["joint5"], .97, -.12, .03, .9], plate4: [["joint8"], 1, -.12, 0, .84],
   boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
@@ -42,9 +44,9 @@ export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (BEGUN 
 export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[1])))]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
-  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {}; this.much = this.fires = 1 }          // much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever
+  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {}; this.much = this.fires = 1; this.still = 0 }          // much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever. still: how far a scene lowers it in this picture, see moment()
   async start() { let ok = false; try { ok = !!(await Shell.sounds?.(WALLED ? [...new Set([...FILES, ...STRUCK])] : FILES))?.ok } catch { /* silent then */ } this.ready = ok && !this.over; if (this.ready && !this.life.asleep) this.fills() }
-  fills() { if (!this.ready || this.loops.length || !this.fires) return; const k = this.filled = this.fires; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
+  fills() { const k = this.fires * (1 - this.still); if (!this.ready || this.loops.length || !k) return; this.filled = k; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
   // The cave goes: its fires go with it, also when they've only just been asked for
   stop() { this.over = true; this.empties(500); this.ready = false }
@@ -59,8 +61,9 @@ export class Ear {
   // The wall: what falls between these two seconds of one of its scenes. Only while the sound of over there is off
   strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) Shell.sound(name, {volume, pan, rate}) }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
+  //   s.still: a scene wants the fires lower, 0 to 1, 1: silent. It has to say so in every picture, so they come back by themselves whatever ends it
   moment() {
-    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires) this.empties(this.fires ? 900 : 350); if (!this.loops.length) this.fills()
+    if (!this.ready) return; const l = this.life; this.still = l.s.still || 0; l.s.still = 0; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires * (1 - this.still)) this.empties(this.fires && this.still < 1 ? 900 : 350); if (!this.loops.length) this.fills()
     if (this.burning != null && !(l.s.fire > 0)) { if (++this.out > 12) this.cools() } else this.out = 0
     const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (!(name === "breath" && l.s.away) && --this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
   }

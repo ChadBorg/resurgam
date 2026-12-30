@@ -14,18 +14,19 @@ const LIGHT = 1, COAT = 0, DARK = 1.6
 // His wrist: the arm comes out of the cuff, whose mouth is wider than it, and is at its narrowest just before the heel of the hand. BACK: how far behind the wrist the mouth of the cuff is. u goes from the wrist towards the elbow, w from the side of his thumb to that of his little finger
 export const BACK = 7
 //   where the sleeve ends, for that wrist and that elbow, and by how much his hand is bent against his forearm while the gun points by aim
-export const cuffAt = (w, e) => { const l = Math.hypot(e[0] - w[0], e[1] - w[1]) || 1; return [w[0] + (e[0] - w[0]) * BACK / l, w[1] + (e[1] - w[1]) * BACK / l] }
+//   back: how far, if the cloth has slid further up his arm (forged.js, while his forearm is short before his lap)
+export const cuffAt = (w, e, back = BACK) => { const l = Math.hypot(e[0] - w[0], e[1] - w[1]) || 1; return [w[0] + (e[0] - w[0]) * back / l, w[1] + (e[1] - w[1]) * back / l] }
 export const bent = (w, e, aim) => Math.atan2(e[1] - w[1], e[0] - w[0]) * 180 / Math.PI - aim
 //   ARM: its outline from the little finger's side to the thumb's, with the knob of the bone, and the edge of the cuff that lies over it
 const mouth = (w, d = 0) => [BACK + MOUTH[0] * Math.sqrt(1 - (w / MOUTH[1]) ** 2) + d, w]
-const NEAR = [6, 4, 0, -4, -6].map(w => mouth(w, -1)), ARM = [[0, 6.2], [2, 6], [2.8, 6.8], [4.6, 6.8], [5.4, 6], ...NEAR, [4, -6], [0, -6]]
+const near_ = back => [6, 4, 0, -4, -6].map(w => mouth(w, back - BACK - 1)), arm_ = (back, near) => back > BACK ? [[0, 6.2], [2, 6], [back - 5.6, 6], [back - 4.8, 7], [back - 2.8, 7], [back - 2, 6], ...near, [back - 3, -6], [0, -6]] : [[0, 6.2], [2, 6], [2.8, 6.8], [4.6, 6.8], [5.4, 6], ...near, [4, -6], [0, -6]]
 //   what one sees through the ring behind the trigger: what lies behind it, but lighter than it is. Never as dark as the finger in it, or there's no ring
 const HOLE = [[21, 14], [21, 18.6], [23.6, 21.4], [28.4, 21.4], [31, 18.6], [31, 14], [28, 11.6], [24, 11.6]], MIDDLE = [26, 16.5], HEM = -30.6
 export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + (MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a) < HEM ? "coat" : "dark" }
 //   the three round the grip: where each begins at its knuckle, where it turns away from us, and how thick it is
 const THREE = [[[41, 16.4], [34.2, 16.2], 4.6], [[41.6, 21], [34.8, 21], 4.6], [[42.8, 25.2], [36.8, 25.4], 4]]
-export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand", bend = 0, thumb: up = 0} = {}) {          // bend: by how much his forearm goes another way than the hand, in degrees, down is more. thumb: 0 it lies over the hump, 1 it has risen over the hammer to push it down (forged.js)
-  const s = new Sheet(200, 200, 130, 95); s.turn(...FIST, aim, 1, -FIST[0], -FIST[1])
+export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand", bend = 0, thumb: up = 0, back = BACK} = {}) {          // bend: by how much his forearm goes another way than the hand, in degrees, down is more. thumb: 0 it lies over the hump, 1 it has risen over the hammer to push it down (forged.js). back: how far behind his wrist the cuff is, see cuffAt
+  const NEAR = near_(back), ARM = arm_(back, NEAR), more = back - BACK, s = new Sheet(200, 200, 130, 95); s.turn(...FIST, aim, 1, -FIST[0], -FIST[1])
   if (part === "thumb") { if (into > 0) s.poly(HOLE, hole === "coat" ? M.coat : M.wood, {flat: true, lift: hole === "coat" ? COAT : DARK}); return s.straight() }
   const C = Math.cos(bend * Math.PI / 180), S = Math.sin(bend * Math.PI / 180), arm = ([u, w]) => [WRIST[0] + u * C - w * S, WRIST[1] + u * S + w * C]
   const d = 1.2 * pull, first = [[[41, 11.8], [41, 11.8]], [[33, 10.4], [33, 12.4]], [[27, 10.6], [28.6 + d * .4, 14]], [[22.6, 11], [26.4 + d, 16.4]]].map(([a, b]) => lit(a, b, into)), nail = [[[22.6, 11], [26.4 + d, 16.4]], [[19.6, 11.6], [24.6 + d, 17.8]]].map(([a, b]) => lit(a, b, into))          // into: 0 it lies stretched along the body, 1 it's on the trigger
@@ -39,8 +40,8 @@ export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand"
   for (const [[a, b], [x, y], w] of THREE) { black([[a + 1.6, b - w / 2 - .2], [x - 1.8, y - w / 2 - .2]], 1.2); pale([[a + 1, b - w / 2 + .8], [x, y - w / 2 + .8], [x - 1.4, y], [x, y + .4], [a + 1, b + .4]]); bright([[x - 1.6, y - 1], [x - 1.6, y + .8]], 1) }
   // the back of his hand: one light plane, four knuckles, and the sinews from the wrist to them
   pale([[45, 11], [50, 10.4], [54, 12.4], [54, 17.4], [50, 21], [45.4, 20]], 2.4); for (const [x, y] of [[42.4, 12], [42.4, 16.4], [43, 21], [44.2, 25]]) s.dot(x - 1, y - 1, M.snout, .4, 2, 2)
-  const in_ = (p, w, mat, lift) => s.line(p.map(arm), w, mat, {lift}); bright([arm([5, -2]), arm([0, -2]), [46, 13.6]]); bright([arm([5, 1.6]), arm([0, 1.6]), [47, 19.4]])
-  s.poly([[0, 3], [6, 3], [6, 6], [0, 6]].map(arm), M.pelt, {flat: true, lift: -1.4}); s.dot(...arm([2.8, 4.2]), M.snout, .6, 2, 2); in_(NEAR.map(([u, w]) => [u - 1, w * .9]), 1.6, M.pelt, -5); in_(NEAR.map(([u, w]) => [u + .4, w * 1.1]), 1.3, M.dark, -1)
+  const in_ = (p, w, mat, lift) => s.line(p.map(arm), w, mat, {lift}); bright([arm([5 + more, -2]), arm([0, -2]), [46, 13.6]]); bright([arm([5 + more, 1.6]), arm([0, 1.6]), [47, 19.4]])
+  s.poly([[0, 3], [6 + more, 3], [6 + more, 6], [0, 6]].map(arm), M.pelt, {flat: true, lift: -1.4}); s.dot(...arm([2.8 + more, 4.2]), M.snout, .6, 2, 2); in_(NEAR.map(([u, w]) => [u - 1, w * .9]), 1.6, M.pelt, -5); in_(NEAR.map(([u, w]) => [u + .4, w * 1.1]), 1.3, M.dark, -1)
   // his thumb: over the hump from above, its claw forward at the hammer
   if (up < .3) black([[50, 12], [46.6, 8.6], [42, 7.6]], 1.2); pale([[49.4, 6.6 - 2 * up], [46 + 2 * up, 3.8 - 7 * up], [42 + 1.4 * up, 3.4 - 10.6 * up], [42 + 1.4 * up, 5 - 10.6 * up], [46 + 2 * up, 5.8 - 7 * up], [49, 8.4 - 2 * up]]); s.line([[40.6 + 1.4 * up, 4.4 - 10.6 * up], [37.4 + 1.4 * up, 5.2 - 9.4 * up]], [2.4, 1], M.claw, {lift: 1.6})
   // the first finger last: it lies on the frame, bends at its joint and goes into the ring, the tip on the trigger
