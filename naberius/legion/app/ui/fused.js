@@ -5,6 +5,7 @@ import {life, rests, SOUNDS} from "./great.js"
 import {arise, CHANGE, LONG} from "./arise.js"
 import {has} from "./has.js"
 import {LENDS, falls} from "./lends.js"
+import {pushes} from "./hides.js"
 import {PLAYS as BURSTS} from "./clenches.js"
 // Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
 export const PLAYS = false
@@ -46,7 +47,7 @@ export function* fuses(me, {called = () => false} = {}) {
   }
 }
 // Each time it tugs, and hardest when it's ripped back, the strips on the staff are thrown out and swing on (hides.js)
-const jolts = (s, i) => { const hard = i === 124 ? 4 : SOUNDS.some(([at, w]) => at === i && w === "tugs") ? 1 : 0, now = s.time - (s.hung || 0); if (hard) s.jolts = [...(s.jolts || []).filter(([at]) => now - at < 6), [now, hard]] }
+const jolts = (s, i) => { const hard = i === 124 ? 12 : SOUNDS.some(([at, w]) => at === i && w === "tugs") ? 3 : 0; if (hard) pushes(s, hard) }
 // Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
 export const RARE = [1500, 3300]
 export function* stands(me, first = me.between(...RARE)) {

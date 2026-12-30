@@ -4,7 +4,7 @@ import {set} from "./room-life.js"
 import {UNDER} from "./scene.js"
 import {bursting, glows, LONG, TEARS} from "./bursts.js"
 import {rests} from "./great.js"
-import {REST} from "./hides.js"
+import {REST, pushes} from "./hides.js"
 import {stands} from "./fused.js"
 const mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return mix(x, y, (t - a) / (b - a)) }
@@ -38,7 +38,7 @@ export function* bursts(me, {called = () => false, on = () => {}, seen = () => {
       if (called()) return; const u = n; set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (BLOWS.includes(u) ? 1 : 0)], "staff", FIST); if (u === TEARS) { his = true; on() } s.event = {key: "burst" + u, make: () => bursting({n: u}), x: 40, y: 194, once: true, lamps: glows(u)}
       l.lid = keys(LID, u); l.tip = Math.round(keys(TIP, u)); l.ear = keys(EAR, u); l.lip = keys(LIP, u); s.hop = u === 64 || u === 65 ? 1 : 0; s.hem = s.hop * 2; for (const [at, w, v] of SOUNDS) if (at === u) SAYS[w](me, v); if (FEELS[u]) me.onFeel?.(FEELS[u]); seen(u); yield 1
     }
-    has(me); me.onSound?.("claws", .4); for (const [e, w, what, q, o = OPEN] of HOMEWARD) { if (called()) return; set(a, e, w, what, o); lies(1 - q); yield 1 }
+    has(me); pushes(s, 4); me.onSound?.("claws", .4); for (const [e, w, what, q, o = OPEN] of HOMEWARD) { if (called()) return; set(a, e, w, what, o); lies(1 - q); yield 1 }
   } finally {
     s.event = null; s.gone_staff = false; s.hop = s.hem = 0; if (his && n < LONG) for (const w of ["howls", "howls2"]) SAYS[w](me, 0); if (his && !s.grand) has(me); if (n < 0) set(a, stay.elbow, stay.wrist, stay.what, OPEN); else set(a, UNDER.elbow, UNDER.wrist, "under", {...OPEN, how: 0, out: 0}); lies(0); Object.assign(l, was); me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); if (!s.grand) me.run(me.alive(), "stone")
   }

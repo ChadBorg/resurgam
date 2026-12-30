@@ -13,13 +13,15 @@ const FLAT = Math.PI / 3                                    // how far one sign 
 // then it gets light and dark three times a second at most. FLIPS: how far it has turned in each picture until it stands. One, so that it snaps.
 // BEAT: they all have the same one, three to every two of his flame (main.js), not quite twelve a second. What a picture costs hardly depends on how much of it is new (measured without a graphics chip): so there are few, and in each many turn at once
 const PACES = {slow: 4000, steady: 2000, fast: 1000, rapid: 600}, LEAST = 350, FLIPS = [.46], BEAT = 260 / 3, known = v => Object.hasOwn(PACES, v) ? v : "fast"
-let on = reads("spells") ?? true, pace = known(reads("pace")), open = false, long = 450, there = false, seed = 7
+let on = reads("spells") ?? true, whole = reads("whole") === true, pace = known(reads("pace")), open = false, long = 450, there = false, seed = 7
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, eachOf = f => { for (const e of document.querySelectorAll("[data-spell]")) f(e.spell) }
 // The font has to be there first; without it the words stay words
 export const ready = Promise.all([500, 600].map(async w => document.fonts.load(`${w} 20px Spell`))).then(f => { there = f.every(x => x.length); shows(); eachOf(s => s.settles()) }).catch(() => {})
 // The switch. all(true): a button is held, and every word can be read as long as it is. last(ms): how long the last letter takes
 export const spells = {
   get on() { return on && there }, set on(v) { on = !!v; keeps("spells", on); shows(); eachOf(s => s.settles()) },
+  // All the text of the big screen, and not only the names on the left and in the settings (whole.js). Off until somebody switches it on. deep: it's switched on, and words are spells at all
+  get whole() { return whole }, set whole(v) { whole = !!v; keeps("whole", whole); shows(); eachOf(s => s.settles()) }, get deep() { return whole && spells.on },
   // How often they change by themselves, by its name. It's to be seen at once
   paces: Object.keys(PACES), get pace() { return pace }, set pace(v) { pace = known(v); keeps("pace", pace); for (const s of near) s.wakes() },
   all(v) { if (open === !!v) return; open = !!v; eachOf(s => s.goes(true)) }, last(ms) { long = ms },
@@ -28,15 +30,29 @@ export const spells = {
   lives(v) { lively = !!v; if (v && flame++ % 2) return; later.forEach(clearTimeout); later = []; if (!v) { flame = 0; return stands() } beats(); later = [BEAT, 2 * BEAT].map(ms => setTimeout(beats, ms)) }, get lively() { return lively },
 }
 // While words are spells, a word between them isn't darker than the signs are (app.css)
-const shows = () => document.documentElement.classList.toggle("spells", on && there)
+const shows = () => { const c = document.documentElement.classList; c.toggle("spells", on && there); c.toggle("deep", spells.deep) }
 const ABC = [..."abcdefghijklmnopqrstuvwxyz"], base = c => { const n = c.charCodeAt(0) - 0xE020; return n >= 0 && n < 26 ? ABC[n] : c.toLowerCase() }          // which letter a sign belongs to
 // The word in signs. A letter that comes twice in a row isn't written quite alike
 const signs = w => [...w].map((c, i) => /[a-z]/.test(c) && w[i - 1] === c && w[i - 2] !== c ? String.fromCharCode(0xE020 + c.charCodeAt(0) - 97) : c).join("")
+// Any text at all, not only our own names. What isn't a letter of ours, a number for example or a letter with an accent, is written with one of his signs that is about as wide; a full stop or a dash stays what it is.
+// And nobody has looked at such a row before: where two signs may not stand side by side, the later one becomes another (beside.js)
+const parts = globalThis.Intl?.Segmenter && new Intl.Segmenter("en", {granularity: "grapheme"}), cuts = w => /^[\x20-\x7e]*$/.test(w) || !parts ? [...w] : [...parts.segment(w)].map(p => p.segment)
+const EVEN = "aubnhkdgerysoxqvz", NONE = /^[\s\p{P}\p{S}]*$/u, LOOSE = /^[%&@#$€£]$/
+const written = chars => { const done = []; return chars.map((c, i) => { const l = c.normalize("NFD")[0].toLowerCase(), n = c.codePointAt(0); if (!/[a-z]/.test(l) && NONE.test(c) && !LOOSE.test(c)) { done[i] = ""; return c } let to = /[a-z]/.test(l) ? l : EVEN[n % EVEN.length]; done[i] = to; for (let k = 0; k < EVEN.length && !fine(done, i); k++) to = done[i] = EVEN[(n + 7 * i + k) % EVEN.length]; return to === c.toLowerCase() ? c : to }) }
+// These are written in one stroke or from the right: letter by letter they would be torn apart, so the word is there in one go
+const JOINED = /[\u0590-\u08ff\u0900-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff\p{Extended_Pictographic}]/u
 const turning = new Set(), near = new Set(); let beat = 0, flame = 0, later = [], lively = false
 // Which words can be seen at all: only those change
 const eye = globalThis.IntersectionObserver && new IntersectionObserver(l => { for (const {target: {spell: s}, isIntersecting: v} of l) if (v) { near.add(s); s.wakes() } else { near.delete(s); s.bare() } })
 // One beat: whoever is due begins, and whatever turns is painted, nothing else
-const beats = () => { const now = performance.now(), go = lively && spells.on && !document.hidden; for (const s of near) { if (go && !s.known && !s.run && !s.waits) s.changes(now); if (s.flips.size) s.turnsOn() } }
+const beats = () => { const now = performance.now(), go = lively && spells.on && !document.hidden; if (spells.deep) return shares(now, go); for (const s of near) { if (go && s.on && !s.known && !s.run && !s.waits) s.changes(now); if (s.flips.size) s.turnsOn() } }
+// With all the text in signs there are three times as many words. So that it costs no more than the settings always did, only MOST of them are painted in one beat, and no more than NEW get their canvas;
+// whoever was passed over comes first the next time
+const MOST = 14, NEW = 2; let turn = 0
+const shares = (now, go) => {
+  const l = [...near], n = l.length; let left = MOST, anew = NEW, last = 0; for (const s of l) if (s.flips.size) { s.turnsOn(); left-- } else if (s.stale && s.face) { s.tints(); left-- }
+  for (let i = 0; go && i < n && left > 0; i++) { const s = l[(turn + i) % n]; if (s.known || s.run || s.waits || s.quiet || s.flips.size || s.due() > now && s.when) continue; if (!s.face && anew-- < 1) continue; s.changes(now); if (s.flips.size) s.turnsOn(); left--; last = i + 1 } turn = n ? (turn + last) % n : 0
+}
 // Nobody is there any more: what was just turning stands, and that's the last picture
 const stands = () => { for (const s of near) if (s.flips.size) s.turnsOn(true) }
 // Many may begin in the same moment ("Read all"), and a word's first picture is its dearest. So four begin with each picture, the others with the next ones; how far their reels are only depends on the time.
@@ -44,30 +60,31 @@ const stands = () => { for (const s of near) if (s.flips.size) s.turnsOn(true) }
 const go = t => { beat = 0; let four = 4; for (const s of turning) if (s.run?.fresh && four-- > 0) s.looks(); for (const s of [...turning]) s.draws(t); if (turning.size) beat = requestAnimationFrame(go) }
 const middle = new Map(), widths = new Map(), places = new Map(), tones = new Map()          // where the line lies, how wide the letters are, and where each letter of a word stands: for each size once
 export class Spell {
-  // word: what it says. e: the element for the page
-  constructor(word) { this.word = word; this.e = el("span", {"data-spell": true}, word); this.e.spell = this; this.lit = this.known = false; this.own = [...signs(word)]; this.row = [...this.own]; this.flips = new Map(); this.settles(); eye?.observe(this.e) }
+  // word: what it says. e: the element for the page. deep: it's only a spell while all the text is one. late: ms it waits for the line it belongs to. snap: it's there in one go. quiet: its signs don't change by themselves
+  constructor(word, {deep = false, late = 0, snap = false, quiet = false} = {}) { this.word = word; this.deep = deep; this.late = late; this.snap = snap || deep && JOINED.test(word); this.quiet = quiet; this.e = el("span", {"data-spell": true}, word); this.e.spell = this; this.lit = this.known = false; this.chars = deep ? cuts(word) : [...word]; this.own = deep ? written(this.chars) : [...signs(word)]; this.row = [...this.own]; this.flips = new Map(); this.settles(); eye?.observe(this.e) }
   // The candle stands on it, or no longer. hurry: somebody runs through the list. Then nothing turns, the word is simply there.
   // It turns back only when everything of this moment is done: a press in the rail takes the candle away and opens the page, and on the page one is on the word stays
   // tone: how near the candle is, for its signs are a little lighter beside it
-  light(v, hurry, tone) { v = !!v; if (tone != null && tone !== this.tone) { this.tone = tone; if (this.face) this.tints() } if (this.lit === v) return this; this.lit = v; this.goes(false, hurry); return this }
-  goes(quick, hurry) { clearTimeout(this.waits); this.waits = 0; const to = this.lit || open || !!this.held; if (to === this.known) return; if (hurry || !spells.on || !this.e.isConnected) return this.settles(); if (to) this.waits = setTimeout(() => { this.waits = 0; this.turns(true, quick) }, REST); else this.waits = setTimeout(() => { this.waits = 0; this.turns(false) }) }
+  light(v, hurry, tone) { v = !!v; if (tone != null && tone !== this.tone) { this.tone = tone; if (this.face) if (this.deep) this.stale = true; else this.tints() } if (this.lit === v) return this; this.lit = v; this.goes(false, hurry); return this }
+  get on() { return this.deep ? spells.deep : spells.on }
+  goes(quick, hurry) { clearTimeout(this.waits); this.waits = 0; const to = this.lit || open || !!this.held; if (to === this.known) return; if (hurry && !(to && this.late) || !this.on || !this.e.isConnected || this.snap && !to) return this.settles(); if (to) this.waits = setTimeout(() => { this.waits = 0; if (this.snap) this.settles(true); else this.turns(true, quick) }, REST + (quick ? 0 : this.late)); else this.waits = setTimeout(() => { this.waits = 0; this.turns(false) }) }
   // It stands there as a word until then, and only then it closes
   until(t) { clearTimeout(this.held); this.held = setTimeout(() => { this.held = 0; this.goes() }, t - performance.now()); this.settles() }
   // Can one read it? From the moment its last letter stands, and not a moment later
-  get told() { return !spells.on || this.known && performance.now() >= (this.run?.told || 0) }
+  get told() { return !this.on || this.known && performance.now() >= (this.run?.told || 0) }
   // A press while it still turns: there's the word, at once, and the press counts all the same. Whoever goes down and presses in one go means the line they go to; a press that does nothing is a lost one
   press() { if (!this.told) this.settles(true) }
   // Drawn again: while it was out of sight the switch may have been turned
-  again() { if (this.e.classList.contains("spell") !== spells.on) this.settles(); return this }
+  again() { if (this.e.classList.contains("spell") !== this.on) this.settles(); return this }
   // As it is when nothing turns
-  settles(told) { clearTimeout(this.waits); this.waits = 0; turning.delete(this); this.known = told || this.lit || open || !!this.held; const e = this.e, hid = spells.on && !this.known, r = this.run; this.run = null
+  settles(told) { clearTimeout(this.waits); this.waits = 0; turning.delete(this); this.known = told || this.lit || open || !!this.held; const e = this.e, hid = this.on && !this.known, r = this.run; this.run = null
     if (hid && r?.xs && !r.to && e.isConnected) { this.face = r; this.row = [...this.own]; this.wakes(); this.paints() } else if (r || !hid) { r?.c.remove(); this.bare() }          // it has turned back: the canvas stays, its signs will change again
-    e.classList.toggle("spell", spells.on); e.classList.toggle("hid", hid); if (spells.on) e.dataset.signs ||= this.own.join(""); else delete e.dataset.signs }
+    e.classList.toggle("spell", this.on); e.classList.toggle("hid", hid); if (this.on) e.dataset.signs ||= this.own.join(""); else delete e.dataset.signs }
   // --- closed, and left to itself
   // The signs as text again, those of the word
   bare() { this.flips.clear(); if (this.face) { this.face.c.remove(); this.face = null } if (!this.run) this.e.classList.remove("turns"); this.row = [...this.own] }
   // When each of them changes: every one has a time of its own
-  wakes() { const now = performance.now(); this.when = this.own.map(c => c === " " ? Infinity : now + this.stays()) }
+  wakes() { const now = performance.now(); this.when = this.own.map(c => c === " " || this.deep && !ABC.includes(base(c)) ? Infinity : now + this.stays()) }
   stays() { return LEAST + random() * 2 * (PACES[pace] - LEAST - BEAT / 2) }          // half a beat goes by on average until it's its turn
   due() { return this.when ? Math.min(...this.when) : Infinity }
   // Those whose time has come become others. A new one has to fit into the place of its letter, and nothing may come of it that could be taken for something: neither with what stands beside it
@@ -83,11 +100,11 @@ export class Spell {
   // Every row one can see around place i in this moment
   beside(i) { let l = [this.row.map(base)]; for (const [k, {was}] of this.flips) if (k !== i && Math.abs(k - i) < 4) l = l.flatMap(row => { const o = [...row]; o[k] = base(was); return [row, o] }); return l }
   // Any sign that fits into the place of letter i and that ok says yes to
-  deals(i, ok) { const r = this.run || this.face, W = r.wide, w = W[this.word[i]], em = r.px * devicePixelRatio, l = (r.fits ||= [])[i] ||= ABC.filter(o => fits(w / em, W[o] / em)); for (let n = l.length; n; n--) { const k = Math.floor(random() * n), o = l[k]; if (ok(o)) return o; l[k] = l[n - 1]; l[n - 1] = o } return "" }
+  deals(i, ok) { const r = this.run || this.face, W = r.wide, w = W[this.chars[i]], em = r.px * devicePixelRatio, l = (r.fits ||= [])[i] ||= ABC.filter(o => fits(w / em, W[o] / em)); for (let n = l.length; n; n--) { const k = Math.floor(random() * n), o = l[k]; if (ok(o)) return o; l[k] = l[n - 1]; l[n - 1] = o } return "" }
   // Where the sign c stands in place i, and how much wider it's drawn: a narrow one stretches a little in a wide place. Its drum is a small one, so it stays within its line
-  sits(r, c, i) { const w = r.wide[this.word[i]], own = r.wide[c] || w, k = c === this.own[i] ? 1 : Math.min(WIDER, Math.max(1, w / own)); return [r.xs[i] + (w - own * k) / 2, k] }
+  sits(r, c, i) { const w = r.wide[this.chars[i]], own = r.wide[c] || w, k = c === this.own[i] && (!this.deep || c === this.chars[i]) ? 1 : Math.min(WIDER, Math.max(this.deep ? .6 : 1, w / own)); return [r.xs[i] + (w - own * k) / 2, k] }
   sign(r, c, i, a = 0) { const flat = Math.cos(a), [x, k] = this.sits(r, c, i); r.g.setTransform(k, 0, 0, flat, x, r.up + Math.sin(a) * r.R * .1); r.g.fillText(c, 0, r.drop) }
-  tints() { this.face.sign = tones.get(this.tone) || getComputedStyle(this.e).getPropertyValue("--sign").trim(); tones.set(this.tone, this.face.sign); this.paints() }
+  tints() { this.face.sign = tones.get(this.tone) || getComputedStyle(this.e).getPropertyValue("--sign").trim(); tones.set(this.tone, this.face.sign); this.stale = false; this.paints() }
   // All of them, as they stand
   paints() { const g = this.pen(); g.clearRect(0, 0, g.canvas.width, g.canvas.height); this.row.forEach((c, i) => { if (c !== " ") this.place(i) }) }
   pen() { const r = this.face, g = r.g; g.setTransform(1, 0, 0, 1, 0, 0); g.shadowColor = "transparent"; g.globalAlpha = 1; g.font = r.F[1]; g.fillStyle = r.sign; g.textBaseline = "alphabetic"; return g }
@@ -98,7 +115,7 @@ export class Spell {
     for (const [y, h, s, a] of [[0, edge, c, (p - 1) * FLAT], [edge, r.c.height - edge, this.flips.get(i).was, p * FLAT]]) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(x, y, w, h); g.clip(); this.sign(r, s, i, a); g.restore() }
   }
   // Whole dots, from this letter to the next and a little beyond: some signs reach past their place
-  slot(i) { const r = this.face, more = Math.ceil(r.px * r.d * .08), x = Math.floor(r.xs[i]) - more; return [x, Math.ceil(r.xs[i] + r.wide[this.word[i]]) + more - x] }
+  slot(i) { const r = this.face, more = Math.ceil(r.px * r.d * .08), x = Math.floor(r.xs[i]) - more; return [x, Math.ceil(r.xs[i] + r.wide[this.chars[i]]) + more - x] }
   // The next picture of those that turn. Nothing but their places is touched, and what of the neighbours reaches into them
   turnsOn(last) {
     const g = this.pen(), h = g.canvas.height; for (const f of this.flips.values()) f.n = last ? FLIPS.length : f.n + 1
@@ -106,9 +123,9 @@ export class Spell {
     for (const [i, f] of this.flips) if (f.n >= FLIPS.length) this.flips.delete(i)
   }
   turns(to, quick) {
-    if (!this.e.isConnected || !spells.on || document.hidden) return this.settles(); const now = performance.now(), old = this.run, w = this.word, at = [...w].map((c, i) => i).filter(i => w[i] !== " "), n = at.length, face = this.face && Math.abs(this.e.offsetWidth - this.face.w) <= .5 ? this.face : null, row = this.row
+    if (!this.e.isConnected || !this.on || document.hidden) return this.settles(); const now = performance.now(), old = this.run, w = this.chars, at = w.map((c, i) => i).filter(i => w[i] !== " "), n = at.length, face = this.face && Math.abs(this.e.offsetWidth - this.face.w) <= .5 ? this.face : null, row = this.row
     if (this.face && !face) this.bare(); this.face = null; this.flips.clear(); const r = this.run = old || face || this.lays(); this.known = to; r.to = to; r.fresh = true; r.seen = false; let last = 0, caught = 0; const end = Math.max(FIRST[2], quick ? 350 : long)
-    r.reels = [...w].map((c, i) => {
+    r.reels = w.map((c, i) => {
       const k = at.indexOf(i), was = old?.reels[i], p = was ? was.pos(now) : to ? 0 : 1, own = [(to ? row : this.own)[i], 1], word = [c, 0]; if (k < 0) return null
       if (!to) { const a = Math.floor(p), list = a > 0 && was ? [own, was.list[a], was.list[a + 1]] : [own, was ? was.list[1] : word], from = a > 0 && was ? 1 + p - a : p, late = (n - 1 - k) / Math.max(1, n - 1) * BACK * .5, takes = BACK * .5; last = Math.max(last, late + takes); return {list, goal: 0, calm: t => Math.max(0, 1 - Math.max(0, t - now - late) / takes), pos: t => { const v = Math.max(0, Math.min(1, (t - now - late) / takes)); return from * (1 - v * v * (3 - 2 * v)) }} }
       const stop = (k < 3 ? FIRST[k] : FIRST[2] + (end - FIRST[2]) * (k - 2) / (n - 3)) - REST, lastOne = k === n - 1, a = Math.floor(p), list = was ? was.list.slice(0, a + 2).filter(Boolean) : [own]
@@ -125,7 +142,7 @@ export class Spell {
   // The writing of this word: both fonts, and how wide each letter is. (k by hand: the browser says nothing for "font" when letters aren't kerned, and then every size would have the widths of the first)
   lays() {
     const st = getComputedStyle(this.e), d = devicePixelRatio, px = parseFloat(st.fontSize), k = [st.fontWeight, st.fontSize, st.lineHeight].join(), F = [`${st.fontWeight} ${px * d}px Chakra`, `${st.fontWeight} ${px * d}px Spell, Chakra`], key = k + d; let wide = widths.get(key); if (!wide) widths.set(key, wide = {})
-    const c = el("canvas"), g = c.getContext("2d"); g.fontKerning = "none"; g.font = F[0]; for (const l of [...ABC, ...this.word]) wide[l] ??= g.measureText(l).width; return {c, g, F, wide, px, k, d, R: px * .98 * d}
+    const c = el("canvas"), g = c.getContext("2d"); g.fontKerning = "none"; g.font = F[0]; for (const l of [...ABC, ...this.chars]) wide[l] ??= g.measureText(l).width; return {c, g, F, wide, px, k, d, R: px * .98 * d}
   }
   // Where it stands and in which colours. Only looks, changes nothing in the page
   looks(r = this.run) {
@@ -134,12 +151,15 @@ export class Spell {
     const box = e.getBoundingClientRect(), pad = Math.ceil(px * .4 * d), up = r.up = Math.ceil(px * 1.2 * d); let base = middle.get(k)
     if (base == null) { const i = el("span", {style: "display: inline-block; width: 0; height: 0"}); e.append(i); base = i.getBoundingClientRect().bottom - box.top; i.remove(); middle.set(k, base) }
     const X = Math.round(box.left * d), mid = Math.round((box.top + base - px * .351) * d); c.width = Math.ceil(box.width * d) + 2 * pad; c.height = 2 * up; c.style.cssText = `left: ${(X - pad) / d - box.left}px; top: ${(mid - up) / d - box.top}px; width: ${c.width / d}px; height: ${c.height / d}px`
-    const own = k + d + this.word, T = e.firstChild; let xs = places.get(own)          // asked of the page itself and not reckoned: a browser that sets letters only at whole dots would have the word elsewhere at the end
-    if (!xs) { const one = document.createRange(); places.set(own, xs = [...this.word].map((_, i) => { one.setStart(T, i); one.setEnd(T, i + 1); return (one.getBoundingClientRect().left - box.left) * d })) }
+    const own = k + d + this.word, T = e.firstChild; let xs = !this.deep && places.get(own)          // asked of the page itself and not reckoned: a browser that sets letters only at whole dots would have the word elsewhere at the end
+    if (!xs) { const one = document.createRange(); let n = 0; xs = this.chars.map(c => { one.setStart(T, n); one.setEnd(T, n += c.length); return (one.getBoundingClientRect().left - box.left) * d }); if (!this.deep) places.set(own, xs) }
     r.g.fontKerning = "none"; r.xs = xs.map(v => v + pad + box.left * d - X); r.drop = (box.top + base) * d - mid
   }
   draws(t) {
-    const r = this.run; if (!r) return; if (!this.e.isConnected || t >= r.end) return this.settles(); if (r.fresh && !r.seen) return; const {g, c, F, xs, up, R, drop} = r, W = this.word
+    const r = this.run; if (!r) return
+    // What belongs to a line opens again soon after it has closed, and the light may be on it before the last reel of the way back stands. Then it still closes first, and what it waits for goes on
+    if (this.deep && t >= r.end && !r.to && this.lit && this.waits) { const w = this.waits; this.waits = 0; this.lit = false; this.settles(); this.lit = true; this.waits = w; return }
+    if (!this.e.isConnected || t >= r.end) return this.settles(); if (r.fresh && !r.seen) return; const {g, c, F, xs, up, R, drop} = r, W = this.chars
     if (r.fresh) { r.fresh = false; const e = this.e; e.classList.add("hid", "turns"); if (c.parentNode !== e) e.append(c) }
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.textBaseline = "alphabetic"
     for (let i = 0; i < W.length; i++) {
@@ -151,7 +171,7 @@ export class Spell {
     }
   }
 }
-export const spell = word => new Spell(word)
+export const spell = (word, how) => new Spell(word, how)
 document.addEventListener("visibilitychange", () => { if (document.hidden) spells.all(false) })          // the button is let go somewhere else
 // A title: it's read by itself as soon as it stands there, and then it stays
-export const title = word => { const s = spell(word); queueMicrotask(() => s.light(true)); return s }
+export const title = (word, how) => { const s = spell(word, how); queueMicrotask(() => s.light(true)); return s }

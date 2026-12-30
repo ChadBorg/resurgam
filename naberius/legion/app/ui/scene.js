@@ -30,7 +30,7 @@ import {chop, sleeves as chopping} from "./chop.js"
 import {shade} from "./shade.js"
 import {ash, melts} from "./great.js"
 import {grander} from "./grander.js"
-import {hangs, beat} from "./hides.js"
+import {hangs, beat, trembles} from "./hides.js"
 import {litter} from "./bursts.js"
 import {torn, hauls} from "./torn.js"
 import {tear} from "./tear.js"
@@ -107,6 +107,7 @@ export function draw(stage, s) {
   const fore = s.goer && before(s.goer.y); if (s.goer && !fore) goer(s.goer); if (s.held) held(s.held)          // fore: he has come round his chair and is before it, and before everything that belongs to it
   him_all(-27, 134); candles("floor")          // the small ones beside the arms of the chair stand nearer to us than he does behind it
   const staffs = under => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); if (s.grand && !under) { const {once, burnt, back, sunk, t: when = 0, fire = 1, black = 0, ...g} = {lit: 1, ...s.grand}, hung = t - (s.hung || 0)          // s.hung: since when its strips have been swaying, s.jolts: [when, how hard] on the same clock, whoever moves the staff adds to it
+    if (trembles(hung, s.jolts)) g.drop = 1
     const one = !!g.rock; if (sunk == null && burnt == null && !one) for (const p of hangs(hung, s.jolts)) if (p) him(p.key, p.make, X - 84, F, {}, p.once); else him("grand" + JSON.stringify(g), () => grander({...g, skins: false}), X - 84, F, {}, once)          // its strips of skin sway, each a picture of its own (hides.js). While it leans they lean with it, then it's one picture
     else { const whole = () => grander({...g, t: beat(hung), jolts: s.jolts}); him("grand" + JSON.stringify([g, burnt, sunk, when, fire, black, one && beat(hung)]), () => (sunk != null ? melts(whole(), sunk, when, fire, black) : burnt != null ? ash(whole(), burnt) : whole()), X - 84, F + (sunk || 0), {}, once || one) }
     if (sunk == null && burnt == null && g.b > .2 && s.poured == null) lamps.push({x: X - 81, y: F - 152, z: 16.7, r: 18, k: .45, own: 1}); if (sunk != null && fire && s.poured == null) lamps.push({x: X - 84, y: F - 8, z: 14, r: 24, k: .55 * fire, own: 1}); if (burnt > .03 && burnt < .97 && s.poured == null) lamps.push({x: X - 84, y: F - 170 * burnt, z: 14, r: 22, k: .5, own: 1}); return }          // the one that grew out of his gun (fused.js): where he let go of it, and before the chair and those that hang on it
