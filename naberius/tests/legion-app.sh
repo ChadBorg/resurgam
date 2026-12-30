@@ -26,7 +26,7 @@ fetch() {       # a list of parts, as app/build.sh does it; "?format=TEXT" is Go
     while read -r sum _ url name; do
         [[ ${sum} =~ ^[0-9a-f]{64}$ ]] || continue
         at="${parts}/${name:-${url##*/}}"
-        [[ -s "${at}" ]] || { if [[ ${url} == *format=TEXT ]]; then curl -fsSL --proto =https "${url}" | base64 -d >"${at}.new"; else curl -fsSL --proto =https -o "${at}.new" "${url}"; fi && mv "${at}.new" "${at}"; }
+        [[ -s "${at}" ]] || { if [[ ${url} == *format=TEXT ]]; then curl -fsSL --proto =https "${url}" | base64 -d >"${at}.new"; else curl -fsSL --proto =https -o "${at}.new" "${url}"; fi && mv "${at}.new" "${at}"; } || { echo "It can't be fetched: ${url}"; exit 1; }
         echo "${sum}  ${at}" | sha256sum -c --quiet || { echo "Wrong checksum: ${at}"; exit 1; }
     done <"$1"
 }
