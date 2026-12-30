@@ -49,7 +49,7 @@ const FRONT = [[35, -58], [38, -56], [39, -54], [41, -47], [43, -47], [44, -39],
 const PUSHES = [36, 41, 44, 47, 50, 53, 57], swells = n => { const i = PUSHES.findLastIndex(v => v <= n), to = PUSHES[i + 1] ?? 58; return i < 0 ? 0 : clamp((n - PUSHES[i]) / (to - PUSHES[i])) }
 // the head: where its chin sits on the neck, how large it is, how far it's thrown back, how wide its jaw is torn open
 const CHIN = [[63, [2, -92]], [64, [1, -95]], [65, [0, -101]], [66, [-1, -107]], [68, [0, -103]], [72, [0, -103]], [86, [1, -102.5]]], BIG = [[63, .74], [64, .86], [66, 1.12], [68, 1.06], [80, 1.03], [86, 1]], BACK = [[63, 0], [64, -2], [66, -9], [68, -6], [71, -6], [75, 1.4], [80, -1.4], [86, 0]], JAW = [[63, 0], [64, 5], [66, 13], [68, 10], [81, 10], [84, 6], [87, 0]]
-const HORN = [[72, 0], [73, .34], [76, .3], [77, .62], [80, .58], [81, .92], [83, 1.03], [85, 1]], WING = [[73, 0], [74, .4], [78, .36], [79, .72], [82, .68], [84, 1.03], [86, 1]]
+const HORN = [[71, 0], [72, .2], [73, .36], [76, .32], [77, .5], [78, .66], [80, .62], [81, .78], [82, .95], [83, 1.04], [85, 1]], WING = [[72, 0], [73, .2], [74, .4], [77, .36], [78, .54], [79, .72], [81, .68], [82, .82], [83, .97], [84, 1.03], [86, 1]]
 const poseOf = (f, n) => { const c = CRAMPS[f], b = SNAPS[f]; if (n < c) return REST[f]; if (n < b) { const k = ease((n - c + 1) / 2), t = .5 * Math.sin(n * 2.7 + c); const grip = f === "L" ? CRAMP.L.map((p, i) => two(p, CLASP[i], ease((keys(STONE, n) - .36) / .4))) : CRAMP[f]; return REST[f].map((p, i) => { const q = two(p, grip[i], k); return i > 1 ? [q[0] + t * (i > 3 ? 0 : 1), q[1]] : q }) }
   const k = n === b ? .6 : n === b + 1 ? 1.12 : n === b + 2 ? .94 : 1, u = n - b, jerk = n - 44, turn = R * (u < 2 ? 0 : (f === "R" ? 17 : 8) * Math.exp(-u / 26) * Math.sin(u * .4) + (f === "R" && jerk > 0 ? 15 * Math.exp(-jerk / 6) * Math.sin(jerk * .75) : 0)), C = Math.cos(turn), Q = Math.sin(turn), at = (f === "L" ? CLASP : CRAMP[f]).map((p, i) => two(p, SNAP[f][i], k)), [x0, y0] = at[2]
   return at.map(([x, y], i) => (i < 3 ? [x, y] : [x0 + (x - x0) * C - (y - y0) * Q, y0 + (x - x0) * Q + (y - y0) * C])) }          // by its sinews it swings to and fro, and the blow under his fist throws it once more
@@ -157,7 +157,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   const top = ([x, y], up, k = 1) => [x + up * k * Math.sin(back * R), y - up * k * Math.cos(back * R)]
   if (n >= RESTS) { s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), t: sways(n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
   if (n >= 57) hides(s, {back: true, only: ["cord"], t: sways(RESTS)}); if (n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
-  if (n >= 73) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
+  if (n >= 72) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
   for (const k of ["long", "low"]) hang(k)
   if (!burst) old(() => claw("B"))
   // under his fist
@@ -185,7 +185,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   if (n < DROPS.R) old(() => { for (const at of [29, 36, 45]) { const u = n - at, [x, y] = [16.6, -102 + .3 * u * u]; if (u >= 0 && y < -66) s.dot(x, y, M.eye, u ? .8 : -.4, 1, u > 3 ? 3 : 2) } })          // what hangs there drips
   remains(s, n)
   if (burst) {
-    collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = (keys(JAW, n) + (n > 67 && n < 83 ? .9 * Math.sin(n * 1.9) + .4 * Math.sin(n * .7) : 0)) / 11          // as long as it screams its jaw shakes
+    collar(s, n); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = (keys(JAW, n) + (n > 67 && n < 83 ? .9 * Math.sin(n * 1.9) + .4 * Math.sin(n * .7) : 0)) / 11          // as long as it screams its jaw shakes
     if (n < 80) skin(s, n, cheek); if (wide > .1) NEW ? carried(s, chin, big, back, {red: RED, open: wide, torn: n >= 66 ? 1 : 0, weeps: clamp((n - 67) / 8), squeeze: 1}) : there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
