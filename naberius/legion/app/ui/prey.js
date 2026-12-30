@@ -108,7 +108,7 @@ function folds(n) {
   { const S = [-9, -10], E = [-14, 5], W = [-28, 10], F = [[-36, 27], [-26, 38], [-14, 33]], J = [[-33, 19], [-27.6, 24], [-20, 22]]; wing(S, E, W, F, J, [[-9, -10], [-18, 5], W, [-33.6, 18], F[0], [-30, 28], F[1], [-20, 29], F[2], [-13.6, 22], [-11, 6]]); s.line([W, [-32, 8.4], [-33.4, 5.6]], [1.6, 1.2, .8], M.dark) }
   wing(S, E, W, F, J, [S, [16, -13], [26, -24], W, [54, -30], F[0], [61, -11], F[1], [52, 6], F[2], [30, 11], [16, 3], [10, -4]]); s.line([W, [37.6, -36], [41, -38]], [1.6, 1.2, .8], M.dark)
   // its legs, thin, thrown out, all toes spread. A moment ago they still held the barrel
-  for (const [way, d] of [[[[11, -3], [17, 9], [27, 17]], 34], [[[8, -1], [12, 14], [18, 26]], 62]]) { s.line(way, [4.6, 3, 2], M.bat); const [x, y] = way[2]; for (const o of [-50, -16, 18, 50]) { const a = (d + o) * R, c = Math.cos(a), k = Math.sin(a); s.line([[x, y], [x + 4 * c, y + 4 * k], [x + 7 * c - 1.6 * k, y + 7 * k + 1.6 * c]], [1.6, 1.3, .9], M.bat) } }
+  for (const [way, d] of [[[[12, -4], [22, 4], [34, 8]], 12], [[[9, -2], [17, 10], [27, 18]], 40]]) { s.line(way, [4.6, 3, 2], M.bat); const [x, y] = way[2]; for (const o of [-50, -16, 18, 50]) { const a = (d + o) * R, c = Math.cos(a), k = Math.sin(a); s.line([[x, y], [x + 4 * c, y + 4 * k], [x + 7 * c - 1.6 * k, y + 7 * k + 1.6 * c]], [1.6, 1.3, .9], M.bat) } }
   // its body, an arch over the end of the barrel
   s.poly(smooth([[-16, -4], [-15, -13], [-9, -20], [0, -23], [9, -20], [15, -12], [16, -3], [13, 4], [8, 3], [7, -3], [4, -7], [-1, -7.6], [-6, -5], [-9, 0], [-13, 0]], 3), M.bat, {puff: 5, bump: fur})
   // its head: on the side where it was, looking the way it did. It screams, its eye stands open, and its ears stand up

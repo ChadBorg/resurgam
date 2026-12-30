@@ -28,10 +28,11 @@ function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} =
 const crosses = (s, k, was) => { const d = s.data, own = d.slice(); guard(s, k); for (let i = 0; i < d.length; i += 4) { if (own[i] === was[i] && own[i + 3] === was[i + 3] || own[i] === M.dark || own[i] === d[i] && own[i + 3] === d[i + 3]) continue; const over = d[i] === M.iron; for (let j = 0; j < 4; j++) d[i + j] = own[i + j]; if (over) d[i + 3] = Math.max(16, own[i + 3] - 20) } }
 // Whatever was drawn since `was` gets darker by so many steps, black as in a cinder; only its fire doesn't. The gun is always a step darker than his hand: else black lies on black, and nobody finds his fingers
 const NIGHT = .9, blackens = (d, was, by) => { for (let i = 0; i < d.length; i += 4) if (d[i] !== M.ember && (d[i] !== was[i] || d[i + 3] !== was[i + 3])) d[i + 3] = Math.max(16, d[i + 3] - Math.round(16 * by)) }
-// Before the fire of its own shot it's only an outline, side-on, and nothing stands out of it that isn't a revolver. What tells the drum from the frame is the fire that comes out of the gap before it
+// Before the fire of its own shot it's only an outline, side-on, and nothing stands out of it that isn't a revolver. The fire bursts out of the gap before the drum too, on both sides
 function cut(s, was) {
   const d = s.data; for (let i = 0; i < d.length; i += 4) if (d[i] !== was[i] || d[i + 3] !== was[i + 3]) { d[i] = M.dark; d[i + 1] = d[i + 2] = 128; d[i + 3] = 16 }
-  s.line([[13.8, -1.6], [13.8, 11.6]], 1.4, M.ember, {flat: true, lift: 3}); s.line([[0, -1.8], [13, -1.8]], .9, M.ember, {flat: true, lift: 1.6}); for (const y of [2.6, 8]) s.line([[4.4, y], [12, y]], 1.2, M.ember, {flat: true, lift: -2.4})
+  for (const y of [2.6, 8]) s.line([[4.4, y], [12, y]], 1.2, M.ember, {flat: true, lift: -2.4})
+  for (const [y, o] of [[-4.4, -1], [14.6, 1]]) { s.poly([[12.6, y - o], [15.4, y - o], [18.6, y + 4.6 * o], [14.6, y + 3 * o], [11, y + 6.4 * o], [12, y + 2 * o]], M.ember, {flat: true, lift: 1}); s.dot(14, y, M.white, 3, 2, 2) }
 }
 // He fires it with its jaws shut: the light can't get past the teeth, so it runs from the chamber forward to them and backwards through all of it; before them the barrel stays dark. Bones and steel stay black, every joint burns, and what's skin glows. thru: how far it has got, 0 to 1
 function inside(s, was, thru, X, Y, aim) {
