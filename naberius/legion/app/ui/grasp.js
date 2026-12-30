@@ -1,56 +1,51 @@
 // His hand on the revolver, laid over the finished gun, which doesn't change by one dot. Everything is measured in the gun's own frame (smith.js): the barrel points left, and FIST, the middle of the grip, is where it's held and turned by aim.
-// His left hand, seen from outside: its back, four knuckles, the first finger along the frame and into the ring, the three others round the grip away from us. part "thumb" lies under the gun: his thumb goes over the hump beside the hammer to the far side, and one only sees its root
+// His left hand, seen from its back: 24 dots long and 20 high, as large as his other one. A narrow wrist, the heel, four knuckles, three fingers one above the other that go round the grip away from us, the first finger along the frame into the ring, and his thumb over the hump at the hammer
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {solid, MOUTH} from "./naberius.js"
 import {FIST} from "./smith.js"
-// How large his hand is against the drawing below, about FIST: as large as his other one
-export const FIT = .74
 // Where his wrist is, and which way his forearm goes on from there while his wrist is straight
-export const WRIST = [61, 17]
+export const WRIST = [56, 16]
 //   the same in the room, while the grip is at `grip` and the gun points by `aim`
-export const wristAt = ([x, y], aim) => { const a = aim * Math.PI / 180, k = (WRIST[0] - FIST[0]) * FIT; return [x + k * Math.cos(a), y + k * Math.sin(a)] }
+export const wristAt = ([x, y], aim) => { const a = aim * Math.PI / 180, k = WRIST[0] - FIST[0], h = WRIST[1] - FIST[1]; return [x + k * Math.cos(a) - h * Math.sin(a), y + k * Math.sin(a) + h * Math.cos(a)] }
 const lit = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
 //   a round limb from joint to joint: each joint a disc, between two of them a plane
 const limb = (s, way, w, lift, mat = M.pelt) => { for (let i = 0; i < way.length; i++) { const [x, y] = way[i], r = w[i] / 2; s.poly(Array.from({length: 16}, (_, n) => [x + r * Math.cos(n / 8 * Math.PI), y + r * Math.sin(n / 8 * Math.PI)]), mat, {flat: true, lift}); if (!i) continue; const [u, v] = way[i - 1], q = w[i - 1] / 2, l = Math.hypot(x - u, y - v) || 1, a = -(y - v) / l, b = (x - u) / l; s.poly([[u + a * q, v + b * q], [x + a * r, y + b * r], [x - a * r, y - b * r], [u - a * q, v - b * q]], mat, {flat: true, lift}) } }
-//   the three round the grip: knuckle, and the joint at which they turn away from us, each a step further back than the one above it
-const THREE = [[[46.4, 17], [32.8, 22.4], 6, 5.8], [[48.4, 22.8], [35.4, 28], 5.8, 5.4], [[49.8, 28], [38.6, 33], 5, 4.6]]
-//   the root of his thumb: over the hump of the grip, right behind the hammer, and gone on the far side
-const ROOT = [[58, 7], [54.6, 3.4], [51.4, .4], [48, -1.6], [45, -1], [45.4, 3], [44.6, 7]]
 const LIGHT = 1, COAT = 0, DARK = 1.6
 // His wrist: the arm comes out of the cuff, whose mouth is wider than it, and is at its narrowest just before the heel of the hand. BACK: how far behind the wrist the mouth of the cuff is. u goes from the wrist towards the elbow, w from the side of his thumb to that of his little finger
 export const BACK = 7
 //   where the sleeve ends, for that wrist and that elbow, and by how much his hand is bent against his forearm while the gun points by aim
 export const cuffAt = (w, e) => { const l = Math.hypot(e[0] - w[0], e[1] - w[1]) || 1; return [w[0] + (e[0] - w[0]) * BACK / l, w[1] + (e[1] - w[1]) * BACK / l] }
 export const bent = (w, e, aim) => Math.atan2(e[1] - w[1], e[0] - w[0]) * 180 / Math.PI - aim
-//   all of it in dots of the room, however large the hand is. ARM: its outline from the little finger's side to the thumb's, with two tufts of fur below, the knob of the bone, and the edge of the cuff that lies over it
+//   ARM: its outline from the little finger's side to the thumb's, with the knob of the bone, and the edge of the cuff that lies over it
 const mouth = (w, d = 0) => [BACK + MOUTH[0] * Math.sqrt(1 - (w / MOUTH[1]) ** 2) + d, w]
-const NEAR = [5.2, 3.4, 0, -3.4, -4.8].map(w => mouth(w, -1)), ARM = [[.2, 6.4], [1.4, 6.6], [1.8, 5.4], [3.2, 6], [4.4, 5], [6, 5.1], ...NEAR, [6, -4.8], [3.4, -4.8], [1, -5.4]]
-//   what one sees through the ring behind the trigger: the dark red board of the box in his lap and the hem of his coat below it, both lighter than they are ("coat"), and further down the dark under the hem. Never as dark as the finger in it, or there's no ring
-const HOLE = [[7, 16], [8.4, 21], [12, 24.4], [18.6, 25.4], [24, 23.8], [27, 20], [28, 16]], MIDDLE = [17, 21], HEM = -30.6
-export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + FIT * ((MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a)) < HEM ? "coat" : "dark" }
+const NEAR = [4.4, 3, 0, -3, -4.4].map(w => mouth(w, -1)), ARM = [[0, 4.6], [2, 4.4], [2.8, 5.4], [4.6, 5.4], [5.4, 4.4], ...NEAR, [4, -4.4], [0, -4.4]]
+//   what one sees through the ring behind the trigger: what lies behind it, but lighter than it is. Never as dark as the finger in it, or there's no ring
+const HOLE = [[21, 14], [21, 18.6], [23.6, 21.4], [28.4, 21.4], [31, 18.6], [31, 14], [28, 11.6], [24, 11.6]], MIDDLE = [26, 16.5], HEM = -30.6
+export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + (MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a) < HEM ? "coat" : "dark" }
+//   the three round the grip: where each begins at its knuckle, where it turns away from us, and how thick it is
+const THREE = [[[41, 16.4], [34.2, 16.2], 4.6], [[41.6, 21], [34.8, 21], 4.6], [[42.8, 25.2], [36.8, 25.4], 4]]
 export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand", bend = 0} = {}) {          // bend: by how much his forearm goes another way than the hand, in degrees, down is more
-  const s = new Sheet(200, 200, 130, 95); s.turn(...FIST, aim, FIT, -FIST[0], -FIST[1])
-  if (part === "thumb") { if (into > 0) s.poly(HOLE, hole === "coat" ? M.coat : M.wood, {flat: true, lift: hole === "coat" ? COAT : DARK}); solid(s, 1, () => { limb(s, [[54, 11], [48.4, 2], [42, -5]], [9, 7.4, 6.4], 0) }, {gap: 1}); return s.straight() }
-  const C = Math.cos(bend * Math.PI / 180), S = Math.sin(bend * Math.PI / 180), arm = ([u, w]) => [WRIST[0] + (u * C - w * S) / FIT, WRIST[1] + (u * S + w * C) / FIT]
-  const d = 1.6 * pull, first = [[[44.6, 10.6], [44.6, 10.6]], [[31, 9.4], [30.4, 11.4]], [[23, 10], [23 + d * .4, 15.4]], [[16.4, 11.6], [18.6 + d, 20.4]]].map(([a, b]) => lit(a, b, into)), nail = [[[15.4, 12], [19 + d, 19.6]], [[12.4, 13], [17 + d, 21.4]], [[9.6, 14.6], [15 + d, 23.4]]].map(([a, b]) => lit(a, b, into))          // into: 0 it lies stretched along the body, 1 it's on the trigger
-  const black = (p, w = 1) => s.line(p, w, M.pelt, {lift: -9}), pale = p => s.poly(p, M.pelt, {flat: true, lift: 4})
-  // as on his paw on the book: one dark body with one edge round all of it, black between two fingers, one lighter plane on each, and nothing else
+  const s = new Sheet(200, 200, 130, 95); s.turn(...FIST, aim, 1, -FIST[0], -FIST[1])
+  if (part === "thumb") { if (into > 0) s.poly(HOLE, hole === "coat" ? M.coat : M.wood, {flat: true, lift: hole === "coat" ? COAT : DARK}); return s.straight() }
+  const C = Math.cos(bend * Math.PI / 180), S = Math.sin(bend * Math.PI / 180), arm = ([u, w]) => [WRIST[0] + u * C - w * S, WRIST[1] + u * S + w * C]
+  const d = 1.2 * pull, first = [[[41, 11.8], [41, 11.8]], [[33, 10.4], [33, 12.4]], [[27, 10.6], [28.6 + d * .4, 14]], [[22.6, 11], [26.4 + d, 16.4]]].map(([a, b]) => lit(a, b, into)), nail = [[[22.6, 11], [26.4 + d, 16.4]], [[19.6, 11.6], [24.6 + d, 17.8]]].map(([a, b]) => lit(a, b, into))          // into: 0 it lies stretched along the body, 1 it's on the trigger
+  const black = (p, w = 1) => s.line(p, w, M.pelt, {lift: -9}), pale = (p, l = 4) => s.poly(p, M.pelt, {flat: true, lift: l}), bright = (p, w = 1, l = -.6) => s.line(p, w, M.snout, {lift: l})
+  const thumb = [[50.6, 8.6], [46.4, 5.4], [41.6, 4.6]]
   solid(s, 1, () => {
-    for (const [a, b, w, e] of THREE) limb(s, [a, b], [w, e], -1)
-    s.poly(smooth([...ROOT, [43, 11], [44, 17], [46, 24], [48.6, 30.4], [52.6, 30.8], [57, 27.6], [60.6, 26]], 3, false).concat(ARM.map(arm)), M.pelt, {flat: true, lift: -1})
+    limb(s, thumb, [6.4, 5, 4], 0); for (const [a, b, w] of THREE) limb(s, [a, b], [w, w], 0)
+    s.poly([...smooth([[47, 7.4], [42, 9.4], [40.6, 13], [40.6, 18], [41.4, 24], [43.4, 27.4], [48, 27.6], [52.4, 25], [54.6, 21.6]], 3, false), ...ARM.map(arm), [54.4, 9.6], [52, 6.6]], M.pelt, {flat: true, lift: 0})
   }, {gap: 1})
-  for (const [i, [a, b, w, e]] of THREE.entries()) {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], q = (k, v) => [lit(a, b, k)[0] - u[1] * v, lit(a, b, k)[1] + u[0] * v]
-    if (i < 2) { black([q(-.12, -w / 2 - .1), q(1.02, -e / 2 - .3)], 1.5); black([q(1, -e / 2 - .3), q(1.3, -e / 2 - .3)], 2) }
-    pale([q(.2, w * .24), q(.98, e * .26), q(1.12, 0), q(1, -e * .16), q(.2, -w * .12)])
-  }
-  pale(smooth([[51.4, 11.4], [55, 11], [59.4, 12.6], [59, 18.6], [55.6, 23.4], [53, 21], [51.6, 16]], 3)); black([[46.4, 7.4], [51, 7.4], [55.6, 9.4]], 1.3); pale([[47, .4], [50, 1.4], [54.6, 5.6], [53.4, 6.4], [49.4, 4.6], [47, 3.4]])
-  // his wrist: dark where it goes into the cuff, the knob of the bone that catches the light, and two sinews that run from there into the back of his hand
-  const in_ = (p, w, mat, lift) => s.line(p.map(arm), w / FIT, mat, {lift}); in_(NEAR.map(([u, w]) => [u - 1, w * .92]), 1.6, M.pelt, -4); in_(NEAR.map(([u, w]) => [u + .4, w * 1.1]), 1.3, M.dark, -1)
-  pale([[1, 3.4], [3, 2.6], [4.6, 3.4], [4, 5], [2, 5.2]].map(arm)); in_([[5, .6], [-1, -.2], [-5, -1]], 1, M.pelt, -5); in_([[5, -3], [-1, -3.4], [-5, -4]], 1, M.pelt, -5)
+  // each finger: black between it and the next, light along its upper side, and the bend where it goes round the grip catches the light
+  for (const [[a, b], [x, y], w] of THREE) { black([[a + 1.6, b - w / 2 - .2], [x - 1.8, y - w / 2 - .2]], 1.2); pale([[a + 1, b - w / 2 + .8], [x, y - w / 2 + .8], [x - 1.4, y], [x, y + .4], [a + 1, b + .4]]); bright([[x - 1.6, y - 1], [x - 1.6, y + .8]], 1) }
+  // the back of his hand: one light plane, four knuckles, and the sinews from the wrist to them
+  pale([[45, 11], [50, 10.4], [54, 12.4], [54, 17.4], [50, 21], [45.4, 20]], 2.4); for (const [x, y] of [[42.4, 12], [42.4, 16.4], [43, 21], [44.2, 25]]) s.dot(x - 1, y - 1, M.snout, .4, 2, 2)
+  const in_ = (p, w, mat, lift) => s.line(p.map(arm), w, mat, {lift}); bright([arm([5, -1.4]), arm([0, -1.6]), [46, 14]]); bright([arm([5, 1.4]), arm([0, 1.4]), [47, 19.4]])
+  s.poly([[0, 2], [6, 2], [6, 4.6], [0, 4.6]].map(arm), M.pelt, {flat: true, lift: -1.4}); s.dot(...arm([2.8, 3]), M.snout, .6, 2, 2); in_(NEAR.map(([u, w]) => [u - 1, w * .9]), 1.6, M.pelt, -5); in_(NEAR.map(([u, w]) => [u + .4, w * 1.1]), 1.3, M.dark, -1)
+  // his thumb: over the hump from above, its claw forward at the hammer
+  black([[50, 12], [46.6, 8.6], [42, 7.6]], 1.2); pale([[49.4, 6.6], [46, 3.8], [42, 3.4], [42, 5], [46, 5.8], [49, 8.4]]); s.line([[40.6, 4.4], [37.4, 5.2]], [2.4, 1], M.claw, {lift: 1.6})
   // the first finger last: it lies on the frame, bends at its joint and goes into the ring, the tip on the trigger
-  const W = [6.4, 6.2, 5.2, 4.4], by = (x, y) => first.map(([a, b]) => [a + x, b + y]); black([[47, 13.6], [36.6, 16.6]], 2); limb(s, by(.6, 1.2), W, -9); limb(s, by(-.7, -1), W, LIGHT, M.rim); limb(s, first, W, -1)
-  pale([[42, 8], [31.6, 7.4], [28.6, 9.4], [29.6, 11.6], [32, 10.4], [42, 10.6]]); pale([[27.6, 10.4], [22.4, 14.4], [18.4, 19.4], [20.4, 20], [24, 16.4], [28.6, 12.6]])
-  s.line(nail, [2.6, 2, 1], M.claw, {lift: 2})
+  const W = [5, 4.8, 4.2, 3.4], by = (x, y) => first.map(([a, b]) => [a + x, b + y]); black([[42.4, 14.6], [33.6, 15.2]], 1.4); limb(s, by(.4, 1), W, -9); limb(s, by(-.5, -.9), W, LIGHT, M.rim); limb(s, first, W, 0)
+  pale([lit(first[0], first[1], .05), lit(first[0], first[1], .95), first[2], first[3]].map(([x, y], i) => [x, y - W[i] / 2 + .8]).concat([first[3], first[2], first[1], first[0]])); s.dot(first[1][0] - 1, first[1][1] - 1.6, M.snout, .4, 2, 1)
+  s.line(nail, [2.4, 1], M.claw, {lift: 2})
   return s.straight()
 }
