@@ -6,6 +6,8 @@ import "./failed.js"
 import {Main, PLACE} from "./main.js"
 import {row} from "./row.js"
 import {Upper} from "./rare/upper.js"
+import {taps} from "./taps.js"
+taps()
 const page = document.getElementById("page")
 // What the PC told last. It stays when the cave and the files take turns in this page
 const news = {errands: [], vessel: [], ledger: 0}
