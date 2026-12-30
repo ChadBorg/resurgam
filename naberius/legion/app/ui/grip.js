@@ -14,12 +14,16 @@ const limb = (s, way, w, lift, mat = M.pelt) => { for (let i = 0; i < way.length
 //   the three round the grip: where they come round its front, the last joint, where the claw begins, its tip on the ball of the thumb. First round the gun's grip, then round the staff (grips() in naberius.js)
 const THREE = [[[32.6, 20.8], [39.4, 18.2], [45.6, 16.4], [51.6, 16.8]], [[35.4, 26.8], [42, 24.4], [48.2, 22.8], [53.8, 23.6]], [[38.6, 32.2], [44.4, 30.2], [50, 28.8], [55, 29.4]]], WIDE = [[5.8, 5.8, 5], [5.4, 5.4, 4.6], [4.6, 4.6, 4]]
 const ROUND = [[[38, 17.2], [43.4, 16.2], [49.4, 17.2], [55, 20.4]], [[38.6, 22.8], [44, 22], [49.4, 22.8], [54.4, 26]], [[41, 27.8], [45.4, 27.2], [50, 27.8], [54, 30.6]]]
+//   and open, as they wait for the grip: stretched, a little apart
+const OPEN = [[[35, 16], [27.4, 14], [20.4, 13], [14, 13.6]], [[35, 22], [27, 22], [20, 23], [13.6, 25]], [[37, 27.6], [30, 29.4], [24, 32], [18.6, 35.4]]]
 //   the thumb: over the hump beside the hammer, lifted off it, closing the ring round the staff from above
 const THUMB = [[[54.6, 8], [50, 1.4], [43.6, -1.6], [36, -3.8]], [[55, 8], [52, .4], [48, -5], [42.4, -8.4]], [[58, 11], [54, 6], [49, 4], [42.4, 4.6]]]
 //   the first finger once it's out of the ring: stretched, half round, round, and as it holds the staff
 const FIRST = [[[35, 17], [28.6, 11.4], [23, 6.4], [17.4, 2.4]], [[33.6, 14.6], [30.6, 8.4], [33.4, 2.6], [38.6, .2]], [[34.6, 13.6], [38.4, 9], [44.4, 7.6], [50, 9.4]], [[39, 11.6], [44, 10.4], [49.6, 11.4], [55, 14.8]]]
-// first: 0 it's on the trigger, 1 out of the ring and stretched, 2 on its way round, 3 round, 4 as it holds the staff. thumb: 0 beside the hammer, 1 off it, 2 round. round: how far the three have gone from the grip to the staff
-export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, part = "hand"} = {}) {
+//   where he comes out of the cuff his fur is uneven, and what one sees through the ring behind the trigger: up there it's the dark of the cave, a little lighter than his finger, or there's no ring (both as in grasp.js)
+const FUR = [[59.6, 9], [61.4, 11.8], [59.6, 14], [61.2, 16], [60.4, 18.4], [62, 20.2], [60, 22], [61, 24]], HOLE = [[7, 16], [8.4, 21], [12, 24.4], [18.6, 25.4], [24, 23.8], [27, 20], [28, 16]]
+// open: 1 the three are stretched and wait for the grip. first: 0 it's on the trigger, 1 out of the ring and stretched, 2 on its way round, 3 round, 4 as it holds the staff. thumb: 0 beside the hammer, 1 off it, 2 round. round: how far the three have gone from the grip to the staff
+export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, open = 0, part = "hand"} = {}) {
   const s = new Sheet(200, 200, 130, 95), d = 1.6 * pull; s.turn(...FIST, aim, 1, -FIST[0], -FIST[1])
   const black = (p, w = 1) => s.line(p, w, M.pelt, {lift: -9}), pale = (p, lift = 4) => s.poly(p, M.pelt, {flat: true, lift})
   //   one lighter plane along a finger, from its first to its third joint, a little above its middle, and its claw
@@ -28,12 +32,13 @@ export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, part =
   // the first finger comes from the far side, round behind the bow of the guard and up into the ring. The same thickness as in grasp.js
   const HOOK = [[37, 21], [28.6, 32], [20.6, 28.6], [14 + d, 21]], W = [6.4, 6.2, 5.6, 4.4], on = first < 1
   if (part === "palm") {
-    solid(s, 1, () => { s.poly(smooth(mix([[46, -1], [52, 1], [57, 6], [59.6, 10], [59.6, 24.4], [58.6, 30], [55, 34], [48, 35], [40, 28], [36, 14]], [[48, 8], [53, 8], [57, 9.4], [59.6, 11.4], [59.6, 23], [57, 28], [53, 30], [47, 30], [41, 27], [39, 13]], round), 3), M.pelt, {flat: true, lift: -1}); if (on) limb(s, HOOK, W, -1) }, {gap: 1})
+    if (on) s.poly(HOLE, M.wood, {flat: true, lift: -1.2})
+    solid(s, 1, () => { s.poly(smooth(mix([[46, -1], [52, 1], [57, 6], [59, 10], [59, 24.4], [58, 30], [55, 34], [48, 35], [40, 28], [36, 14]], [[48, 8], [53, 8], [57, 9.4], [59, 11.4], [59, 23], [57, 28], [53, 30], [47, 30], [41, 27], [39, 13]], round), 3), M.pelt, {flat: true, lift: -1}); if (on) limb(s, HOOK, W, -1) }, {gap: 1})
     if (on) pale([[33.6, 27.6], [29.4, 33], [27.6, 33.4], [20.4, 30.2], [18, 28], [21, 27], [28, 30.4], [31.6, 25.4]], 5); return s.straight()
   }
   // the ball of the thumb, and the thumb with an edge of light of its own
-  const T = along(THUMB, thumb), Q = [8.6, 7.2, 6], three = THREE.map((q, i) => mix(q, ROUND[i], round)), wide = WIDE.map((q, i) => mix(q, i < 2 ? [5, 5, 5] : [4.4, 4.4, 4], round))
-  solid(s, 1, () => { s.poly(smooth(mix([[59.8, 10], [57, 6.4], [52, 3], [49.4, 7], [49, 13], [49.4, 20], [51.4, 27], [54.6, 31.6], [58, 30], [59.8, 24]], [[59.8, 11], [57, 8], [54, 7.6], [52.6, 10], [52.4, 14], [52.6, 20], [53.4, 25], [55.4, 28], [58, 26.6], [59.8, 23]], round), 3), M.pelt, {flat: true, lift: -1}); limb(s, T.slice(0, 3), Q, -1) }, {gap: 1})
+  const T = along(THUMB, thumb), Q = [8.6, 7.2, 6], three = THREE.map((q, i) => mix(mix(q, ROUND[i], round), OPEN[i], open)), wide = WIDE.map((q, i) => mix(q, i < 2 ? [5, 5, 5] : [4.4, 4.4, 4], round))
+  solid(s, 1, () => { s.poly(smooth(mix([[59, 9], [57, 6.4], [52, 3], [49.4, 7], [49, 13], [49.4, 20], [51.4, 27], [54.6, 31.6], [58, 30], [60, 25]], [[59, 10], [57, 8], [54, 7.6], [52.6, 10], [52.4, 14], [52.6, 20], [53.4, 25], [55.4, 28], [58, 26.6], [60, 24]], round), 3).concat([...FUR].reverse()), M.pelt, {flat: true, lift: -1}); limb(s, T.slice(0, 3), Q, -1) }, {gap: 1})
   pale(smooth(mix([[58, 11.6], [55, 9], [52.6, 10], [53.4, 14.6], [57, 18.6], [58.4, 17]], [[58.4, 13], [56, 11.4], [54.4, 12], [54.6, 17], [57, 20], [58.6, 18]], round), 3)); plane(T, Q, 5)
   { const [c, e] = T.slice(2), m = [(c[0] + e[0]) / 2, (c[1] + e[1]) / 2 - .6]; s.line([c, m, e], [4.6, 4, 2.6], M.pelt, {lift: -9}); s.line([mix(c, e, .08), m, e], [2.8, 2, 1], M.claw, {lift: 2}) }
   // the ends of the three, their claws on the ball of the thumb, and the first finger once it's one of them
@@ -41,8 +46,8 @@ export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, part =
   solid(s, 1, () => { for (const [i, q] of F.entries()) limb(s, q.slice(0, 3), V[i], -1) }, {gap: 1})
   for (const [i, q] of F.entries()) { const [a, b, c] = q, w = V[i]; if (i && (F.length < 4 || i > 1 || first > 2.4)) black([[a[0] - 2, a[1] - w[0] / 2 - .2], [b[0], b[1] - w[1] / 2 - .4], [c[0] + 1, c[1] - w[2] / 2 - .4]], 1.5); plane(q, w); claw(q) }
   if (first === 1) { const q = FIRST[0], w = [6.4, 5.8, 5]; solid(s, 1, () => limb(s, q.slice(0, 3), w, -1), {gap: 1}); plane(q, w, 5); claw(q); return s.straight() } if (!on) return s.straight()
-  // the last joints of the first finger: out of the ring towards us, its pad on the trigger, its claw hooked round it. The bow of the guard stays before it
-  const TIP = [[19.6 + d * .5, 23.2], [15.6 + d, 22.6], [12.8 + d, 20]], K = [4.4, 5, 5]; limb(s, TIP.map(([x, y]) => [x + .6, y - .6]), K.map(v => v + .8), -9); limb(s, TIP.map(([x, y]) => [x - .7, y + .5]), K, 1, M.rim); limb(s, TIP, K, -1); s.poly([[18.6 + d, 22], [15.6 + d, 20.8], [13 + d, 18.4], [11.6 + d, 19.6], [14.4 + d, 23.4], [18 + d, 24]], M.snout, {flat: true, lift: 1})
-  s.line([[14 + d, 18.4], [17.4 + d, 18], [20.4 + d, 20]], [4.4, 3.8, 3], M.pelt, {lift: -9}); s.line([[13.8 + d, 18.4], [17 + d, 18], [19.8 + d, 20]], [2.8, 2.2, 1], M.claw, {lift: 2})
+  // the last joints of the first finger: out of the ring towards us, its end over the trigger and the edge of the frame, the lightest thing in the ring, and its claw hooked round. The bow of the guard stays before it
+  const TIP = [[19.4 + d * .5, 23.4], [16 + d, 22.4], [14.2 + d, 18.6]], K = [4.6, 5.8, 6]; limb(s, TIP, K.map(v => v + 2), -9); limb(s, TIP.map(([x, y]) => [x - .7, y + .3]), K, 1, M.rim); limb(s, TIP, K.map(v => v - .4), -1); s.poly([[18 + d, 22.6], [16 + d, 19.6], [15 + d, 16.6], [12.6 + d, 17], [12.2 + d, 19.6], [14.4 + d, 23], [17 + d, 24.4]], M.snout, {flat: true, lift: 2})
+  s.line([[14.4 + d, 16.2], [18 + d, 15.4], [21.6 + d, 17.4]], [4.6, 4, 3], M.pelt, {lift: -9}); s.line([[14.6 + d, 16.2], [17.8 + d, 15.4], [21 + d, 17.2]], [3, 2.4, 1], M.claw, {lift: 2})
   return s.straight()
 }
