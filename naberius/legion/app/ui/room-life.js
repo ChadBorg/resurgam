@@ -91,7 +91,7 @@ export class Life extends Play {
     for (;;) { yield* this.unless(2, this.between(50, 150)); if (this.hot > 1) { yield* pants(this, "right"); if (this.cooled) yield* innocent(this); continue } h.lid = 1; yield 3; h.lid = 0; yield 10; yield* acts[this.rand() < .1 ? 4 : Math.floor(this.rand() * 4)]() }
   }
   *drumming() {                                             // four claws on old wood, always from the little one inwards, always one time too often
-    const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap"); yield 5 } a.tap = -1 }
+    const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap", this.s.still ? .5 : 1); yield 5 } a.tap = -1 }
   }
   *reading() {                                              // the one in the middle reads: line by line, then the page
     const h = this.s.mid
