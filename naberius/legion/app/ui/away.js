@@ -7,6 +7,7 @@ import {set} from "./room-life.js"
 import * as E from "./errand.js"
 import {low} from "./tome.js"
 import {middle} from "./rent.js"
+import {ringed, hurries} from "./ringed.js"
 const TURN = Math.PI * 2, LAP = -34
 const rent = (me, o) => { me.s.rent = {down: 1, open: 1, hang: 0, own: 1, holds: 0, ...me.s.rent, ...o} }
 // The threads pull it together, and black scraps of it sink down
@@ -20,7 +21,7 @@ export function lap(s) {
   Object.assign(s.mid, {read: 0, down: .2, lid: .4, look: 0}); Object.assign(s.left, {lid: 0, ear: 0, look: 0, x: 5, y: -4, tip: -8, jaw: 0}); Object.assign(s.right, {lid: 0, ear: 0, look: 0, x: 3, y: -1, tip: 8, jaw: 0})
 }
 // Nobody in the chair, from the beginning on: somebody opens the page while he's elsewhere
-export function empty(me, at) { const {s} = me; me.up = true; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; s.lone = 1; Object.assign(s.book, {none: true, glow: 0}); s.seat = {} }
+export function empty(me, at) { const {s} = me; me.up = true; s.from = at || s.from; me.hush("mid", "left", "right", "armR"); s.away = true; s.lone = 1; Object.assign(s.book, {none: true, glow: 0}); s.seat = {}; if (s.wears) ringed(s) }
 // It has slipped out of his hand: a moment in the air, down onto its end, over by its own weight, and it lies. flat: it lay in his lap
 function* drops(me, flat) {
   const {s} = me, S = s.seat; if (flat) { yield 1; for (const y of [-33, SEAT + 1]) { S.y = y; yield 1 } }
@@ -29,7 +30,7 @@ function* drops(me, flat) {
 }
 // at: where to. letter: he had one in his hand
 export function* goes(me, at, letter) {
-  const {s} = me, {left: l, right: r, mid: m} = s, b = s.book; me.up = true; me.asleep = false; me.hurry = false; while (me.busy.leaf) yield 1; me.hush("mid", "left", "right", "armR"); s.from = at || s.from; b.turning = 0; s.armR.tap = -1
+  const {s} = me, {left: l, right: r, mid: m} = s, b = s.book; me.up = true; me.asleep = false; me.hurry = false; while (me.busy.leaf) yield 1; me.hush("mid", "left", "right", "armR"); s.from = at || s.from; b.turning = 0; s.armR.tap = -1; me.run(hurries(me), "iron")          // the glove doesn't go with him, only the ring
   // he's called: the one who watches hears it first
   r.lid = 0; r.look = 2; r.ear = -.6; r.tip = 6; yield 3; m.read = 0; m.lid = 1; l.lid = 0; l.ear = -.6; l.tip = -8; yield 2; m.lid = .4; m.look = 0; m.down = b.edge ? .1 : .5; yield 1; m.down = 0; yield letter ? 1 : 4
   const flat = b.edge; if (!flat) { me.run(E.claps(me)); yield 11 }          // the wind out of the book hasn't settled yet when the air gives way
@@ -52,7 +53,7 @@ export function* catches(me, b, letter) {
 }
 // ---- and back. letter: {count, from, already}: one that isn't through yet; he takes it into his hand
 export function* comes(me, letter) {
-  const {s} = me, {left: l, right: r, mid: m} = s; me.onSound?.("tear"); me.onFeel?.("tear"); rent(me, {down: 1, open: .06, hang: 0}); sways(me); draught(me, -1); yield 1; const was = s.seat; lap(s); if (letter) { E.midway(me, letter.count, letter.from, letter.already); s.letter.within = true } Object.assign(l, {ear: .7}); Object.assign(r, {ear: .7}); m.down = 0
+  const {s} = me, {left: l, right: r, mid: m} = s; me.onSound?.("tear"); me.onFeel?.("tear"); rent(me, {down: 1, open: .06, hang: 0}); sways(me); draught(me, -1); yield 1; const was = s.seat; lap(s); if (s.wears) ringed(s); if (letter) { E.midway(me, letter.count, letter.from, letter.already); s.letter.within = true } Object.assign(l, {ear: .7}); Object.assign(r, {ear: .7}); m.down = 0
   for (const [open, hang] of [[.14, 1], [.34, 2], [.62, 2], [.88, 2], [1.05, 1]]) { rent(me, {open, hang, holds: 1, dim: 1}); s.lone = Math.max(0, 1 - open); yield 1 } s.lone = 0; if (s.seat === was) s.seat = null; rent(me, {holds: 0}); if (letter) s.letter.within = false; yield 3
   for (const [open, hang, down] of [[.9, -1, 1], [.66, -1, 1], [.4, -2, 1], [.2, -1, 1], [.08, 0, 1], [.05, 0, .66], [.05, 0, .3]]) { rent(me, {open, hang, down}); yield 1 } s.rent = null; scraps(me); draught(me, 0); me.onSound?.("cloth"); s.sag = 4; yield 1; s.sag = 1; yield 2; s.sag = 2; for (const h of [r, l]) { h.ear = -.4; yield 3; h.ear = 0 } m.lid = 1; yield 2; m.lid = .4; yield P(6)
 }

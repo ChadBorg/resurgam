@@ -41,14 +41,14 @@ export function* burns(me, {called = () => false} = {}) {
   } finally { s.grand = null; s.lent = false; me.run(me.alive(), "stone") }
 }
 const smokes = (me, y, wide) => { for (let j = 0; j < 2; j++) me.puff(OX + 1 + wide * (me.rand() - .5), y, {vx: .3 * (me.rand() - .5), vy: -.3 - .4 * me.rand(), g: -.004, slow: .97, life: 14 + Math.floor(16 * me.rand()), m: me.rand() < .4 ? M.ember : M.dark, lift: 0, fade: .06}) }
-// Before the ring on his finger becomes the next gun (evening.js): without its light it can't hold itself up any more. One bone gives, then the next, then it comes down with its whole weight, into the fire that eats it at the ground. The head that sits next to it looks on until it's gone; the one in the middle reads
+// When he has got the glove instead of it (evening.js): without its light it can't hold itself up any more. One bone gives, then the next, then it comes down with its whole weight, into the fire that eats it at the ground. The head that sits next to it looks on until it's gone; the one in the middle reads. alone: his heads are at something else just then, and stay with that
 const FALLS = [[12, 0], [15, 13], [17, 11], [25, 12], [28, 34], [30, 31], [38, 33], [40, 42], [42, 68], [44, 110], [46, 164], [47, 192]], fell = i => { let n = 0; while (n < FALLS.length - 1 && FALLS[n + 1][0] <= i) n++; const [p, x] = FALLS[n], [q, y] = FALLS[n + 1] || [p + 1, x]; return Math.round(i <= p ? x : lerp(x, y, (i - p) / (q - p))) }
-export function* falls(me) {
-  const {s} = me, l = s.left; if (!s.grand) return; me.stop("stone"); me.hush("left"); const {a, b} = s.grand, was = {look: l.look, lid: l.lid}
+export function* falls(me, alone = false) {
+  const {s} = me, l = alone ? {} : s.left; if (!s.grand) return; me.stop("stone"); if (!alone) me.hush("left"); const {a, b} = s.grand, was = {look: l.look, lid: l.lid}
   try {
     for (let i = 0; i < 50; i++) {
       const q = Math.min(1, i / 8); glows(s, lerp(a, .125, q), lerp(b, .125, q), {face: i < 13 ? "beaten" : i < 38 ? "scream" : "beaten", sunk: fell(i), t: i >> 1, fire: Math.round(8 * Math.min(1, i / 13)) / 8, black: Math.max(0, Math.min(1, (i - 4) / 34))}); if (i === 4) Object.assign(l, {look: -1, lid: .2}); if (i === 13) { me.onSound?.("heave1"); me.onFeel?.("tap"); l.lid = 0 } if (i === 26) { me.onSound?.("heave2"); me.onSound?.("gags"); me.onFeel?.("tap") } if (i === 38) me.onSound?.("heave3"); if (i === 47) { me.onSound?.("thud"); me.onFeel?.("thud"); s.hop = 1 } if (i === 48) s.hop = 0; if (i > 11) smokes(me, 0, 22); yield 1 }
-  } finally { s.grand = null; s.lent = false; s.gone_staff = true; s.hop = 0; Object.assign(l, was); if (!me.asleep) { me.busy.left = false; me.run(me.dozing(), "left") } }
+  } finally { s.grand = null; s.lent = false; s.gone_staff = true; s.hop = 0; Object.assign(l, was); if (!alone && !me.asleep) { me.busy.left = false; me.run(me.dozing(), "left") } }
 }
 // Somebody waits: it's off his finger and back in the staff while the rest of him does something else already
 export function* drops(me) {
