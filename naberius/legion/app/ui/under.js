@@ -92,6 +92,7 @@ export function follows(s) {
 const slant = (w, e) => { const f = unit(w[0] - e[0], w[1] - e[1]); return unit(f[0] - 1, f[1]).map(v => Math.round(v * 20)) }
 export function rests(s) {
   let o = s; for (const [arm, key] of BOTH) {
+    if (s[arm]?.what === "grasps") { o = {...o, [arm]: {...s[arm], own: unit(s[arm].wrist[0] - s[arm].elbow[0], s[arm].wrist[1] - s[arm].elbow[1]).map(v => Math.round(v * 20) / 20)}}; continue }          // with the gun across his lap it's the same sleeve as when it carries the book, and the move itself says where the elbow is
     const a = s[arm], w = wish(a, s, arm === "armL", s[key]?.way); if (!a || !RESTING.on || s.away || !w && !s[key]?.late) continue
     const e = s[key]?.at || (w ? w.to.map(Math.round) : a.elbow), more = {}
     if (w?.close) Object.assign(more, {close: true, own: a.what === "slide" ? slant(a.wrist, e) : [a.wrist[0] - e[0], a.wrist[1] - e[1]]})

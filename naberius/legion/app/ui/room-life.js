@@ -17,7 +17,7 @@ import {has} from "./has.js"
 const TURN = Math.PI * 2, BOOK = {one: true, none: false, edge: false, lies: false, tip: null, n: 0, wide: 1, turning: 0, x: -9, y: -49, k: 0, hot: 0, glow: 1}
 export const SIT = [63, -76]                                    // where a bat sits on his arm, from the ground between his feet
 export const GROWN = {down: 1, up: 1, bat: true, hit: 1, sag: 1, m: 1, blink: 1}                    // the staff as it is in the end
-export const set = (a, elbow, wrist, what = a.what, more) => Object.assign(a, {elbow: [...elbow], wrist: [...wrist], what, tap: -1, wide: 0, half: 0, loose: 0}, more)
+export const set = (a, elbow, wrist, what = a.what, more) => Object.assign(a, {elbow: [...elbow], wrist: [...wrist], what, tap: -1, wide: 0, half: 0, loose: 0, up: false, own: null, fist: false}, more)
 export class Life extends Play {
   constructor(seed, {born = false} = {}) {
     super(seed); this.hot = 0; this.bits = []; this.air = new Air(CX, GY, dice(seed + 4711)); this.drips = new Drips(dice(seed + 815)); this.begins(born)          // hot: how warm the Thor says it is, 0 to 5
