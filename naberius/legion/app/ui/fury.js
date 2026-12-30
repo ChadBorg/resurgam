@@ -43,7 +43,7 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
 let flown = 0
 export const fly = (g, floor = 4) => { for (const d of g.drops) { d.vy += .5; d.x += d.vx; d.y += d.vy } g.drops = g.drops.filter(d => d.y < floor + d.f); if (g.drops.length) { const l = g.drops.map(d => ({...d})); g.put(g.over, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const d of l) { h.l("B0", [[d.x - d.vx * .9, d.y - d.vy * .9], [d.x, d.y]], d.w, 0, d.w); h.l("B1", [[d.x - .4, d.y - 1], [d.x - .4, d.y]], Math.max(1, d.w * .6), 0) }; return inked(s) }, 0, 0, "drops" + flown++) } }
 // ---- (2) the hit
-const HOVER = {x: -92, y: -78, lean: -4, curl: .12, nod: -4, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
+const HOVER = {x: -90, y: -78, lean: -8, curl: .06, nod: -6, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
 // It lies on its side with its face to us, jaws open, and its claws have come to lie before his foot: one has to see who has paid for all this
 const DEAD = {x: -54, y: -11, lean: 90, size: 1, curl: .1, nod: 92, bow: -48, neck: 14, long: 1, eye: "dead", jaw: 17, hole: 1, flat: .35, armN: [-98, -146], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
 const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOVER, jaw: 10, size: 1}],
@@ -73,7 +73,7 @@ const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow
   [SLAP, {x: -100, y: -132, lean: 8, curl: .6, nod: 20, jaw: -4, armN: [-70, -90], legN: [-10, -50], legF: [-20, -60]}, fast], [SLAP + 3, {x: -104, y: -148, lean: 18, curl: .3}, fast], [SLAP + 14, {x: -100, y: -140, lean: 6, curl: .12, nod: 14, jaw: -4, legN: [-60, -20], legF: [-90, -50], armN: [-50, -10]}],
   [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}],
   // what he does to the other one it sees too: it shuts its mouth and backs off, at each of the worst blows again. Then it's angrier than afraid
-  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -92, y: -78, lean: -4, nod: -4, jaw: 10, armN: [-50, -10]}]])
+  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -90, y: -78, lean: -8, nod: -6, jaw: 10, armN: [-50, -10]}]])
 // a big, heavy animal: slow and not too wide, so that no place in the picture turns between light and dark more than three times in a second (ALL-55)
 const beats = (o, t, fall = 0) => { const b = Math.sin((t - 9) * .292); o.y -= 1.5 * b; o.wingN = [128 + 21 * b - fall, 104 + 30 * b - fall, 1, 1]; o.wingF = [96 + 15 * b, 74 + 23 * b, .9, .9]; return b }
 //   his free hand: [moment, wrist, how he holds it, more]. In the air the elbow comes from the wrist, on the chair it's where it always lies. On the book under.js knows it, and only the cuff goes by the one given here up: his shoulder
@@ -121,8 +121,8 @@ export function* hits(me, g = Stage(me)) {
     const pool = u > 40 ? near(ease.out(clamp((u - 40) / 40, 0, 1)), 24) : 0; g.pool = pool; if (pool) g.put(g.back, () => pond(pool), -70, 5, "pond" + pool)
     o.beat = [62, 63, 64, 74, 75, 76].includes(u) ? 1 : 0; if (u === 62 || u === 74) { me.onSound?.("beat"); me.onFeel?.("tap", .5) } o.cold = u > 78
     g.bat(o); fly(g)
-    if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], A = near(g.aim, 1), [gx, gy] = g.at([-45, -17]); if (u < 4) g.put(g.over, () => gap(u, A), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A), mx + 2, my, `burst${n},${A}`); g.lamps.push({x: mx - 10, y: my, z: 24, r: [70, 100, 100, 96, 76, 50][u], k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
-    if (u >= 6 && u < 24) { const k = near((u - 5) / 18, 18); g.put(g.over, () => smoke(k), mx - 10 + u * .3, my - 5 - 1.2 * (u - 5), "smoke" + k) }
+    if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], A = near(g.aim, 1), [gx, gy] = g.at(GUN.slit); if (u < 4) g.put(g.over, () => gap(u, A, GUN.slits), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A, GUN.fire), mx + 2, my, `burst${n},${A}`); g.lamps.push({x: mx - 10, y: my, z: 24, r: [70, 100, 100, 96, 76, 50][u] * GUN.fire, k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
+    if (u >= 6 && u < 24) { const k = near((u - 5) / 18, 18); g.put(g.over, () => smoke(k, GUN.fire), mx - 10 * GUN.fire + u * .3, my - 5 - 1.2 * (u - 5), "smoke" + k) }
     g.glow(o.x + 10, o.y - 10); g.show(); yield 1
   }
   g.bat_ = THROWN(HIT + 200); g.bat_.cold = true; g.wall = wall; g.run = near(run, 1); return g
