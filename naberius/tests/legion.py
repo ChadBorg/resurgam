@@ -453,7 +453,9 @@ def work():
 
 
 def get_(at):
-    with contextlib.suppress(OSError), open(at) as f: return f.read()
+    with contextlib.suppress(OSError):
+        if os.path.getsize(at):          # an empty one only holds the name. Windows doesn't let anything take its place while somebody has it open, and this is asked a hundred times a second
+            with open(at) as f: return f.read()
 
 
 def files():

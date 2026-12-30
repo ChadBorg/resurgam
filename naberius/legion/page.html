@@ -176,9 +176,15 @@ function draw(down) {
     before = c.at
   }
   hints(!all.length && !!turn)
-  $("heads").replaceChildren(...(lost > 1 ? ["Not connected"] : heads.length ? heads.filter(h => h.head != "phone").flatMap((h, i) => [i ? " · " : "", el("b", h.on ? "on" : "", (NAME[h.head] || "?") + (h.on ? h.battery != null ? ` ${h.battery}%` : "" : " off"))]) : ["One moment"]))
+  $("heads").replaceChildren(...(lost > 1 ? ["Not connected"] : heads.length ? heads.filter(h => h.head != "phone").flatMap((h, i) => [i ? " · " : "", device(h)]) : ["One moment"]))
   if (changed && low) list.scrollTop = list.scrollHeight
   if (!document.hidden) for (const e of errands.values()) if ((e.state == "done" || e.state == "failed") && !(e.seen || []).includes("phone") && !busy["seen" + e.id]) { busy["seen" + e.id] = 1; call(`/took/${e.id}`, {}).catch(() => delete busy["seen" + e.id]) }
+}
+// How its battery is, in one word: "charging", "resting" (off the charger, full or held at its limit), "unknown" (it's away, or older and doesn't say), "" (it has none)
+const power = h => h.head == "box" ? "" : h.charging === true ? "charging" : h.charging === false ? "resting" : "unknown"
+function device(h) {
+  const b = el("b", h.on ? "on" : "", (NAME[h.head] || "?") + (h.on ? h.battery != null ? ` ${h.battery}%` : "" : " off"))
+  b.setAttribute("data-power", power(h)); return b
 }
 const asks = e => e.state == "asking" && e.question ? 1 : 0
 function hints(show) {

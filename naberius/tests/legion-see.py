@@ -502,7 +502,7 @@ def app():
     want("it is no place itself", (no(a.list, "app:/"), no(a.read, "app:/x"), no(w.look("box").copy, "go:/a.txt", "app:")), ("place" if no(a.list, "app:/") == "place" else "nothing", "nothing", "place"))
     r = me.ask("GET", "/wait?after=0&of=&v=1&live=1&quick=1"); want("news", ({"v", "of", "now", "errands", "files", "heads", "jobs", "ledger"} - set(r), [h["head"] for h in r["heads"]]), (set(), ["go", "thor", "box"]))
     me.ask("POST", "/errand", {"id": "e" * 16, "words": "x"}); want("what it asks for comes from the Thor", (w.box.errands["e" * 16]["from"], w.box.errands["e" * 16]["to"]), ("thor", ["thor"]))
-    want("nobody else ever hears of a head called app", [k for k in ("errands", "heads", "files", "sent") if '"app"' in json.dumps(w.head("go").ask("GET", "/wait?after=0&of=&v=1&quick=1")[k])], [])
+    want("nobody else ever hears of a head called app", [k for k in ("errands", "heads", "files", "sent") if '"app"' in json.dumps(w.head("go").ask("GET", "/wait?after=0&of=&v=1&look=1&quick=1")[k])], [])
     # It fetches by itself
     now = me.ask("GET", "/wait?after=0&of=&v=1&live=1&quick=1"); got = [now]
     def on():                                   # other news may come first (the errand from above is done)
