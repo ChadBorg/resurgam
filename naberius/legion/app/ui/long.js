@@ -19,12 +19,12 @@ const PIECE = {
 // Where each comes from in the last moment before it locks: how far away, and how it's turned
 export const AWAY = {rib: i => [[0, -4], i ? -70 : -96], knuckle: i => [[2, -9], i % 2 ? 40 : -32], thigh: () => [[-3, 10], 24], skull: () => [[15, -3], -26], dock: () => [[-15, 8], -34], plate: () => [[-9, 7], 64]}, AT = {rib: i => [RIBS[i][0], -6.4], knuckle: i => [BACKBONE[i] + 2, -5], thigh: () => [28, 7], skull: () => [62, -4], dock: () => [-30, 17], plate: () => [-55, 24]}
 const comes = (s, what, k, draw, i = 0) => { if (!(k > 0)) return; const [d, deg] = AWAY[what](i), u = 1 - k; laid(s, AT[what](i), deg * u, [d[0] * u, d[1] * u], draw) }
-// ---- each piece by itself, as it falls, lies there and is dragged up: the very drawing that's on the gun afterwards, turned about the point where it locks. deg: as the gun's aim. At `docks` it's where the gun takes it over
+// ---- each piece by itself, as it falls, lies there and is dragged up: the very drawing that's on the gun afterwards, turned about the point where it locks. Its eye is out as long as it lies there; i 1: something has hold of it, and it burns again. deg: as the gun's aim. At `docks` it's where the gun takes it over
 export const docks = (what, i = 0) => { const [[dx, dy], deg] = AWAY[what](i), [x, y] = AT[what](i); return {at: [x + dx, y + dy], deg: -deg} }
 export function loose(what, {deg = 0, i = 0, gape = 0, wet = 0, beat = 0} = {}) {
   const s = new Sheet(110, 110, 55, 55), k = kit(s), {part, line} = k, [x, y] = what === "chest" ? [27, 2] : AT[what](i); s.turn(0, 0, -deg)
   s.group(() => laid(s, [0, 0], 0, [-x, -y], () => {
-    if (what === "skull") { skull(s, k, M.eye, -.6, 0, gape, "under"); skull(s, k, M.eye, -.6, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat, i / 3); else PIECE[what](s, k, i)
+    if (what === "skull") { const [e, l] = i ? [M.ember, 1] : [M.dark, -3]; skull(s, k, e, l, 0, gape, "under"); skull(s, k, e, l, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat, i / 3); else PIECE[what](s, k, i)
   }), M.batRim, 0)
   if (wet) for (let b = 0; b < s.h; b++) for (let a = 0; a < s.w; a++) { const j = (b * s.w + a) * 4, d = s.data; if (d[j] === SILVER && grain((a - 55) >> 1, (b - 55) >> 1) < wet) { d[j] = M.tongue; d[j + 3] -= 14 } }
   return s

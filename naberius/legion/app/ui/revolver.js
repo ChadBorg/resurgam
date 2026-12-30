@@ -66,9 +66,9 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : fire ? 3 : lit > .1 ? glow : -2, air ? HOLE : fire || lit > .1 ? hot : M.dark); if (!air && lit > .1 && !fire) { line([[13.5, -1.5], [13.5, 11.5]], -2, M.dark); line([[12.6, -1.6], [12.6, .6]], -2, M.dark); line([[12.6, 9.4], [12.6, 11.6]], -2, M.dark); for (const [a, b] of [[-1, 2], [8.4, 11]]) line([[12.6, a], [12.6, b]], glow - 2.4, hot) } drum(s, k, air ? [0, -1, 12, 11] : [-.6, -1, 12, 12.2], {spin, hot, glow, lit, gem}) }, 0)
   // trigger and guard: what's inside the ring is dark, or the room behind it muddles the finger
   if (!air) steel(arc([[10.6, 12.4], [12, 16], [10.6, 19.8], [6.6, 21.6], [2.4, 20.6], [-.4, 17.6], [-.8, 14]]), 0, M.dark)
-  part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]]), 1.6, SILVER))
-  guard(s, k)
+  trigger(s, k); guard(s, k)
 }
+export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]]), .2, SILVER))
 // The ring round the trigger. When a finger is in it, it's drawn once more over the finger
 export const guard = (s, {part}) => part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.5, M.iron, {lift: 2}))
 // The grip, in one curve, and a claw at its heel

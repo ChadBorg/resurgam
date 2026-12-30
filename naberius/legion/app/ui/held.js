@@ -3,7 +3,7 @@
 // Everything is drawn in the gun's own frame (see revolver.js) and turned with it. The whole arm is drawn turned over in the picture, as in naberius.js.
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {arm} from "./naberius.js"
-import {revolver, kit, guard} from "./revolver.js"
+import {revolver, kit, guard, trigger} from "./revolver.js"
 import {long, laid, JOINT, BEND} from "./long.js"
 import {winds} from "./winds.js"
 const R = Math.PI / 180, FUR = M.fur, T = -2.2, CLAW = -1
@@ -17,10 +17,11 @@ function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} =
   part(() => {
     over([Math.min(...X) - W, Math.min(...Y) - W, Math.max(...X) + W, Math.max(...Y) + W], (x, y) => {
       let best = 1.001, q = 0, a = 0; for (let i = 0; i < n; i++) { const [x0, y0] = way[i], dx = way[i + 1][0] - x0, dy = way[i + 1][1] - y0, l = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l)), ex = x - x0 - u * dx, ey = y - y0 - u * dy, r = Math.hypot(ex, ey) / ((w[i] + (w[i + 1] - w[i]) * u) / 2); if (r < best) { const L = Math.sqrt(l), nx = dy / L, ny = -dx / L, d = nx * up[0] + ny * up[1] > 0 ? -1 : 1; best = r; q = d * (ex * nx + ey * ny) / ((w[i] + (w[i + 1] - w[i]) * u) / 2); a = (i + u) / n } }
-      if (best > 1) return null; for (let i = 1; i < n; i++) if (Math.abs(a - i / n) < .06 && q < .3) return [M.fur, T - 3, 0, -1]
+      if (best > 1) return null; for (let i = 1; i < n; i++) if (lit !== 3 && Math.abs(a - i / n) < .06 && q < .3) return [M.fur, T - 3, 0, -1]
       if (lit < 0 && q > .62 && a > .16) return [M.iron, 2.4 + 2 * a, 0, -.5]          // the thumb: its back catches the light, or nobody finds it before the palm
+      if (lit === 3 && q < -.42) return [M.iron, 1.4 + a, 0, -.5]          // and so does the back of the trigger finger, all the way from the fist
       return q > -.6 ? [M.fur, T + (lit < 0 ? 1.8 : lit || .6) * a, 0, -1] : [M.lining, -1, 0, 1]          // its under side looks down: dark, until a candle burns below it
-    }); s.line(claw, [2, 1.8, 1], M.claw, {flat: true, lift: lit ? CLAW + 2 : CLAW})
+    }); s.line(claw, lit === 3 ? [2.6, 2.2, 1.2] : [2, 1.8, 1], M.claw, {flat: true, lift: lit ? CLAW + 2 : CLAW})
   }, rim, lift)
 }
 // pull: 0 the finger lies along the frame beyond, 1 it's on the trigger. big: the grown gun. thumb: 1 on the ears of the hammer. tail: how many turns of the ring's creature are on his arm. who: for measuring, which dot belongs to what (1 gun, 2 palm, 3 trigger finger, 4 to 6 the three others, 7 thumb)
@@ -34,8 +35,10 @@ export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin =
     hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), -1.2, FUR) }, [M.pelt, -5])))
     const of = {cock, ears: ears ?? .15 * cock, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}, bare = dark ? d.slice() : null; as(1, () => (grown ? long(s, {...of, gape, cracks, grown}) : revolver(s, big ? "grown" : "slim", of)))
     if (bare) for (let i = 0; i < d.length; i += 4) if (d[i] !== M.ember && (d[i] !== bare[i] || d[i + 3] !== bare[i + 3])) d[i + 3] = Math.max(16, d[i + 3] - Math.round(16 * dark))          // black as in a cinder, only its fire is seen
-    // the trigger finger: from his fist along the frame beyond, through the ring from behind, and its claw hooks round the trigger. One sees its back all the way, or it hangs on nothing
-    if (pull > 0) { const u = 2.4 * (1 - pull); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.8], [5.6 + u, 16.6]], [5, 5.2, 5.6], [[6.6 + u, 16.6], [8.4 + u, 17.6], [9 + u, 19.6]], {lit: 3})); guard(s, k) }
+    // As long as he doesn't mean it, his trigger finger lies stretched along the frame, on the far side: one sees it through the ring, and its claw before it. Then it's drawn back and goes in
+    if (pull < .5 && neck < .1) { const v = Math.min(1, pull * 2.6); as(3, () => limb(s, k, [[-6, 17.8], [4 - v, 15.8], [15 - 8 * v, 13.6 + 2 * v]], [5.6, 5.6, 5], [[16 - 8 * v, 13.4 + 2.2 * v], [19.6 - 9 * v, 12.8 + 3.2 * v], [23 - 11 * v, 13 + 4.2 * v]], {lit: 3})); trigger(s, k); guard(s, k) }
+    // the trigger finger when he does: from his fist along the frame beyond, through the ring from behind, and its claw hooks round the trigger. One sees its back all the way, or it hangs on nothing
+    if (pull >= .5 && neck < .1) { const u = 2.4 * (1 - pull); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.8], [5.6 + u, 16.6]], [5, 5.2, 5.6], [[6.6 + u, 16.6], [8.4 + u, 17.6], [9 + u, 19.6]], {lit: 3})); guard(s, k) }
     // before it, each as thick as on his other hand: little finger, ring finger, middle finger. One sees their last two joints; the front ones stand out before the grip like steps
     const THUMB = [[-12, 8], [-6.8, 11.4], [-3, 15]], PULLS = [[-14, 1], [-15 - 2 * cock, -5 - cock], [-16 - 5 * cock, -9.4 + 2 * cock]], o = THUMB.map((p, i) => mix(p, PULLS[i], thumb))
     hand(() => rimmed(() => {
