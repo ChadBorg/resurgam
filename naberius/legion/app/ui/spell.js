@@ -156,7 +156,10 @@ export class Spell {
     r.g.fontKerning = "none"; r.xs = xs.map(v => v + pad + box.left * d - X); r.drop = (box.top + base) * d - mid
   }
   draws(t) {
-    const r = this.run; if (!r) return; if (!this.e.isConnected || t >= r.end) return this.settles(); if (r.fresh && !r.seen) return; const {g, c, F, xs, up, R, drop} = r, W = this.chars
+    const r = this.run; if (!r) return
+    // What belongs to a line opens again soon after it has closed, and the light may be on it before the last reel of the way back stands. Then it still closes first, and what it waits for goes on
+    if (this.deep && t >= r.end && !r.to && this.lit && this.waits) { const w = this.waits; this.waits = 0; this.lit = false; this.settles(); this.lit = true; this.waits = w; return }
+    if (!this.e.isConnected || t >= r.end) return this.settles(); if (r.fresh && !r.seen) return; const {g, c, F, xs, up, R, drop} = r, W = this.chars
     if (r.fresh) { r.fresh = false; const e = this.e; e.classList.add("hid", "turns"); if (c.parentNode !== e) e.append(c) }
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.textBaseline = "alphabetic"
     for (let i = 0; i < W.length; i++) {
