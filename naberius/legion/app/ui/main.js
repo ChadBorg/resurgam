@@ -56,7 +56,7 @@ export class Main {
     if (!s.linked) this.pour()                              // nothing waits any more
     if (s.online && was && !was.online) { this.dawning = !!this.page?.broken?.(); this.waking = 0 }
     this.offline(); if (was?.online && !s.online && s.why === "silent" && this.page?.files && this.headNow !== "thor" && this.pages.length < 2) this.reload(); if (s.online && (!was || !was.online)) { this.pour(); this.devices(); if (was) this.reload() }
-    this.newer?.(); this.card?.()
+    this.newer?.(); this.card?.(); this.kindles?.()
   }
   offline() {                                               // a moment of silence at the beginning is no trouble
     const s = this.st, quiet = s.why === "asking"; clearTimeout(this.offT); if (s.online || !s.linked) { this.off.hidden = true; this.beside(); return } if (quiet && performance.now() - this.began < 2000) { this.offT = setTimeout(() => this.offline(), 2100); return }
