@@ -1,7 +1,7 @@
 // How the grand staff comes together round a gun: the last picture before it's whole. Every piece already stands turned the right way and only has to go home, as the bones of a skull that was taken apart for teaching.
 // The gun is drawn elsewhere: all that's known of it here is where the middle of its drum sits and that its barrel points up. Its grip has already gone into the wood under his fist
 import {MAT as M, Sheet} from "./paint.js"
-import {great} from "./great.js"
+import {great, finger} from "./great.js"
 const mix = (a, b, k) => a + (b - a) * k
 export const DRUM = [4, -67]          // where the middle of its drum sits on the staff: inside his fist, so that the mouth stands right under the stone
 // One piece of a finished part, moved off its place. Where it was cut its marrow shows
@@ -14,10 +14,6 @@ const piece = (to, from, X, Y, test, dx, dy, air = 1) => {
 }
 // A sinew from one piece to the next, thick where it holds and thin between, with its own slack
 const sinew = (s, a, b, slack = 2, w = 2) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2); for (let i = 0; i <= n; i++) { const k = i / n, x = mix(a[0], b[0], k), y = mix(a[1], b[1], k) + slack * Math.sin(Math.PI * k), t = Math.abs(k - .5) > .32 ? w : 1; for (let j = 0; j < t; j++) s.dot(x + j, y, M.eye, k < .2 || k > .85 ? -.4 : -1.4) } }
-// One of the old one's fingers: three bones with a gap at each joint, bent over what it grips, and the claw at its end stuck in flesh
-const finger = (s, p, w) => { for (let i = 0; i < 3; i++) s.line([p[i], p[i + 1]], [w + 2.6 - i * .5, w + 2.2 - i * .6], M.dark); s.dot(p[1][0] - 2, p[1][1] - 2, M.dark, 0, 5, 5)
-  for (let i = 0; i < 3; i++) { const [a, b] = [p[i], p[i + 1]], g = i === 2 ? 0 : 1.2 / Math.hypot(b[0] - a[0], b[1] - a[1]), q = [mix(a[0], b[0], g), mix(a[1], b[1], g)], r = [mix(a[0], b[0], 1 - g), mix(a[1], b[1], 1 - g)], v = w - i * .5; s.line([q, r], i === 2 ? [v, .7] : [v + .4, v - .7], M.claw, {lift: .4}); s.line([[q[0], q[1] - v * .3], [r[0], r[1] - (i === 2 ? 0 : v * .3)]], 1, M.claw, {lift: 2.8}) }
-  const [x, y] = p[3]; for (const j of [0, 1, 2, 3]) s.dot(x, y + 1 + j, M.eye, j === 3 ? .6 : -.8); s.dot(x + 1, y + 1, M.eye, -1) }
 // far: how many dots the pieces still have to go, 1 as in the last picture, 0 home. light: how bright the stone is. X, Y: where its foot stands
 export function arise({far = 1, light = 1, lit = 1, X = 40, Y = 194, front = 0, gun = null} = {}) {
   const s = new Sheet(132, 196, 0, 0), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], o = {lit, a: 1, b: 1, face: "scream"}, part = (...only) => great({...o, only}); if (front) return s
