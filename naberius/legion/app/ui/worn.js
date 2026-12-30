@@ -60,25 +60,26 @@ const KINDS = {
   },
   pinch: {          // the corner of a leaf between the claw of his thumb, from above, and that of his first finger, from below; the other three stand off a little behind it
     holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
-    fingers: [turtle([-10.4, -5.4], 184, [8.4, 6.4], -4, 9.6, 14), turtle([-11.6, -.2], 176, [9, 6.8], -14, 11, -30), turtle([-11, 4.9], 172, [7, 4.4], -22, 8.4, -24), turtle([-8.6, 9.6], 164, [5.4, 3], -30, 7, -20)],
+    fingers: [turtle([-10.4, -5.4], 184, [8.4, 6.4], -4, 9, -64), turtle([-11.6, -.2], 176, [9, 6.8], -14, 11, -30), turtle([-11, 4.9], 172, [7, 4.4], -22, 8.4, -24), turtle([-8.6, 9.6], 164, [5.4, 3], -30, 7, -20)],
     thumb: turtle([-3.6, -6.8], 200, [8.2, 6.6], -10, 12.6, -46), gem: [-3.2, 1], plates: [[[[-6, -4.6], [-11.6, -4.4], [-11.6, 4], [-8.8, 4.8], [-7.2, 2.4]], []], [[[1.4, 5.6], [-5.6, 5.6], [-9.2, 7.6], [-7, 10.4], [-1, 9.8], [1.6, 7.6]], [[1, 5.8], [-5.4, 5.8], [-8.8, 7.6]]]], cracks: [[[-7, 1.2], [-9.4, .4], [-11.4, 2.4], [-14, 2], [-17, 3.2], [-20, 3]], [[-4.4, 4], [-6, 6.6], [-5.6, 9]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
   }}
 // Drawn for this size, not made smaller: one piece of iron along a way, in rows of one whole dot. The first row on the side of the light is its edge, then a middle tone, then dark, the last one in shadow, and round all of it a dot of black.
 //   cuts: where one plate ends and the next begins, in dots along the way. The plate before a cut stands out over the one behind it, so a joint is a step in the outline. under: the candles reach it from below
-function rod(s, p, w, {cuts = [], under = false, mid = 1.1, from = 0, nicks = [], tones: [a0, a1, a2, a3] = ["k4", "k2", "k1", "k1"]} = {}) {
+export function rod(s, p, w, {cuts = [], under = false, mid = 1.1, from = 0, nicks = [], tones: [a0, a1, a2, a3] = ["k4", "k2", "k1", "k1"]} = {}) {
   const segs = []; let L = 0; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, m = ux - uy * .3 < 0 ? -1 : 1; segs.push({ax, ay, ux, uy, l, m, at: L}); L += l }          // m: which side of it lies up
   const xs = p.map(q => q[0]), ys = p.map(q => q[1]), all = [0, ...cuts, L], W = w / 2 + 2.4
   for (let Y = floor(min(...ys) - W); Y <= max(...ys) + W; Y++) for (let X = floor(min(...xs) - W); X <= max(...xs) + W; X++) {
     let best = 1e9, v = 0, d = 0; for (const [i, g] of segs.entries()) { const x = X + .5 - g.ax, y = Y + .5 - g.ay, a = x * g.ux + y * g.uy, c = max(i ? 0 : -9, min(i === segs.length - 1 ? 1e9 : g.l, a)), e = hypot(x - g.ux * c, y - g.uy * c); if (e < best - .01) { best = e; v = (y * g.ux - x * g.uy) * g.m; d = g.at + c } }
-    if (d < from - 1 || d > L + 1) continue; let k = 0; while (k < all.length - 2 && d >= all[k + 1]) k++; const f = max(0, min(1, (d - all[k]) / (all[k + 1] - all[k]))), h = w / 2 * (cuts.length ? .84 + .28 * f : 1), r = v + h
-    if (r < -1.15 || r > 2 * h + 1.15) continue; const end = d < from || d > L, joint = cuts.some(c => d >= c && d < c + 1)
+    if (d < from - 1 || d > L + 1) continue; let k = 0; while (k < all.length - 2 && d >= all[k + 1]) k++;          // a joint leans over by a dot: the plate in front lies over the one behind it like a scale
+    const f = max(0, min(1, (d - all[k]) / (all[k + 1] - all[k]))), h = w / 2 * (cuts.length ? .84 + .28 * f : 1), r = v + h
+    if (r < -1.15 || r > 2 * h + 1.15) continue; const end = d < from || d > L, lies = r / h - 1, joint = cuts.some(c => d >= c - lies && d < c + 1 - lies)
     dot(s, X + .5, Y + .5, end || joint || r < 0 || r >= 2 * h ? "k0" : r < 2 && nicks.some(c => d >= c + r * .6 && d < c + 1 + r * .6) ? "k0" : r < 1 ? a0 : r < 1 + mid ? a1 : r < 2 * h - 1 || 2 * h < 3 ? a2 : under ? "warm" : a3)
   }
 }
 const finger = (s, way, w, o) => { spike(s, way[2], way[3], way[4], w); const l = hypot(way[1][0] - way[0][0], way[1][1] - way[0][1]); rod(s, way.slice(0, 3), w, {cuts: [l], ...o}) }
-//   the stone, dot by dot: 3 its own light, 2 red, 1 the side that lies in the dark, o black all round it. Smaller than on the large glove, so that one sees the hand it sits on
-const GEM = ["..oooooo..", ".oo2222oo.", "oo233321oo", "o22222111o", "oo2222111o", ".oo21111oo", "..oo111oo.", "...ooooo.."]
-export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 4, l = 2.4 * (lit - .6); GEM.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === ".") continue; const [m, v] = c === "o" ? T.k0 : [M.eye, {1: -3, 2: -1, 3: 1}[c] + l]; s.put(X + i + s.ox, Y + j + s.oy, m, 0, 0, v) } }) }
+//   the stone, dot by dot: 3 its own light, 2 red, 1 the side that lies in the dark, o black all round it, c where the crack comes out of it. Smaller than on the large glove, so that one sees the hand it sits on
+const GEM = ["...ooooo...", "..o22222oo.", ".o2333222oo", "c222332221o", "oo22221111o", ".oo222111oo", "..oo111oo..", "...ooooo..."]
+export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 4, l = 2.4 * (lit - .6); GEM.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === ".") continue; const [m, v] = c === "o" ? T.k0 : c === "c" ? T.red2 : [M.eye, {1: -3, 2: -1, 3: 1}[c] + l]; s.put(X + i + s.ox, Y + j + s.oy, m, 0, 0, v) } }) }
 //   the corner he has got hold of: it lifts off the leaf, one sees its pale back, and under it lies a shadow
 const leaf = (s, [a, b, c]) => { const d = [1, 1.6]; s.poly([a, b, c].map(([x, y]) => [x + d[0], y + d[1]]), M.dark, {flat: true, lift: -2}); s.poly([a, b, c], M.sheet, {flat: true, lift: 0}); line(s, [b, c], "gap"); s.line([a, b], 1, M.sheet, {lift: 2}) }
 // What hand() in naberius.js gives when he wears it: the same calls, other shapes. o: {lit, run}
