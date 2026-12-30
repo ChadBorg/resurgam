@@ -40,8 +40,28 @@ final class Road {
 
     /** Whether this device is in the PC's own Wi-Fi: then the way is never a long one, however slowly a PC answers that has just been asleep. */
     static boolean near(String lan) {
+        String own = own(lan);
+        return own != null && net(own).equals(net(lan));
+    }
+
+    /** Whether it's surely in another network than the PC's own. */
+    static boolean away(String lan) {
+        return apart(lan, own(lan));
+    }
+
+    /** own: this device's address on the way to lan. Not known is no: the PC never said where it is, there's no network here, or Tailscale itself says it knows the way, which it also does at home. */
+    static boolean apart(String lan, String own) {
+        return own != null && !Line.inside(own) && !net(own).equals(net(lan));
+    }
+
+    private static String own(String lan) {
         InetAddress own = lan.matches("\\d{1,3}(\\.\\d{1,3}){3}") ? Line.way(lan) : null;
-        return own != null && own.getHostAddress().replaceAll("\\d+$", "").equals(lan.replaceAll("\\d+$", ""));
+        return own == null ? null : own.getHostAddress();
+    }
+
+    /** "192.168.1." */
+    private static String net(String address) {
+        return address.replaceAll("\\d+$", "");
     }
 
     /** How many ms a knock takes at best; -1: nobody opened. One alone would call a Wi-Fi far that dozes, or a tunnel that hasn't found the short way yet. */

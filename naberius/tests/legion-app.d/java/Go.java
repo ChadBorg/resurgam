@@ -52,7 +52,11 @@ public final class Go {
             if (!game) {
                 Check.top.ask("sight", "hand", "mouse");
                 w.ask("game", "on", true);
-                Check.want("a game of Steam's begins on the desktop: a controller, by itself, and the picture goes on", Check.until(() -> Both.hand().equals("pad"), 6) && b.bright() > 150);
+                long begun = System.nanoTime();
+                Check.want("a game of Steam's begins on the desktop: a controller, by itself", Check.until(() -> Both.hand().equals("pad"), 6));
+                System.out.println("      after " + (System.nanoTime() - begun) / 1000000 + " ms");
+                int bright = b.bright();
+                Check.want("and the picture goes on: " + bright, bright > 150);
                 w.ask("game", "on", false);
                 Check.want("it's over: a mouse", Check.until(() -> Both.hand().equals("mouse"), 6));
             }

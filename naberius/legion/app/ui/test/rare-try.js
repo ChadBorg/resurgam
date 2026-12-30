@@ -10,3 +10,6 @@ class Below extends Half {
   constructor(cave) { super(c => cave.root.append(c)); this.cave = cave } *play() { while (this.n < LONG) yield 1 } n = 0; step(n) { this.n = n } leaves() { this.c.remove(); window.left = "whole"; return {paint(stage, s, draw) { window.traced = (window.traced || 0) + 1; draw(stage, s) }, drops() { window.traceGone = true }} } drops() { this.c.remove(); window.left = "dropped" } touched() { window.felt = (window.felt || 0) + 1 }
 }
 export default {Above, Below}
+// An errand as the PC tells it: Box.view and Box.question in tools/legion.py. pages.mjs reads there whether every name is still the same
+export const errand = more => ({id: "e9", words: "Make a playlist out of the music folder", from: "thor", to: ["thor"], sure: false, state: "waiting", made: Date.now() / 1000 - 3600, begun: null, ended: null, doing: "", question: null, answer: "", problem: "", seen: [], until: null, strange: [], files: [], before: 0, ...more})
+export const asks = more => errand({state: "asking", question: {id: "q9", what: "Shall I replace it?", detail: "There is a playlist with that name already.", at: ["thor"], time: Date.now() / 1000, ...more}})

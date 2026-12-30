@@ -3,15 +3,18 @@ import {MAT as M, Sheet, grain, soft} from "../paint.js"
 import {GROUPS} from "../candles.js"
 import {set} from "../room-life.js"
 import * as E from "../errand.js"
-import {rises} from "../about.js"
+import {rises, grasps} from "../about.js"
+import {becomes, returns} from "../change.js"
+import {spot} from "../beast.js"
 import {CX, GY, H, LIE, W, draw} from "../scene.js"
 import {C, HORIZON, ROWS, frozen, small, snowed, winter, world} from "./05-b.js"
-import {skater, skates} from "./05-a.js"
+import {skater, skates, worn} from "./05-a.js"
 import {carried} from "../tome.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, q = (v, n) => Math.round(v * n) / n, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
-// first flame stops, the frost sets out, the page breaks, snow, the wall goes, he shuts the book and gets up, it goes onto the seat behind him, he turns, pushes off; the bat; back; the two claws; the end
-export const TIMES = {stops: 22, frost: 62, page: 124, snow: 148, wall: 164, shuts: 184, tucks: 396, turns: 412, off: 421, back1: 479, front2: 575, back2: 645, front3: 756, sees: 786, goes: 840, sits: 874, snaps: 946, end: 1062}
-const T = TIMES, PAD = 12
+// first flame stops, the frost sets out, the page breaks, snow, the wall goes, he shuts the book and gets up, it goes onto the seat behind him while the staff becomes his ring, he turns, pushes off; the bat; back; the two claws; the ring is a staff again; the end
+const D = 122          // so much later than he stands: the staff has become the ring
+export const TIMES = {stops: 22, frost: 54, page: 114, snow: 132, wall: 148, shuts: 168, tucks: 374, turns: 412 + D, off: 421 + D, back: 479 + D, front: 590 + D, sees: 634 + D, goes: 688 + D, sits: 722 + D, snaps: 794 + D, unwinds: 812 + D, end: 932 + D}
+const T = TIMES, PAD = 12, TAU = 2 * Math.PI
 // When which group of flames stops, and when it burns again: the first to stop is the last to come back
 const STOPS = [84, 122, 98, 132, 74, 114, 92, 106, T.stops], BURNS = [60, 20, 72, 36, 52, 6, 44, 28, 82].map(v => T.snaps + v)
 const cold = n => both((n - T.frost - 4) / 70) * (1 - both((n - T.snaps - 14) / 74)), lies = n => clamp((n - T.snow - 10) / 60) * (1 - clamp((n - T.snaps - 20) / 60))
@@ -25,21 +28,20 @@ const POSE = {
   brakes: {lean: -9, hip: [9, -52], on: {knee: [-5, -36], ankle: [-9, -18], aim: 180}, off: {knee: [16, -34], ankle: [12, -18], aim: 180}, tails: .1, tip: 4}}
 const mix = (a, b, k) => (typeof a === "number" ? lerp(a, b, k) : Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : Object.fromEntries(Object.keys(a).map(j => [j, mix(a[j], b[j], k)])))
 const along = (L, n) => { let i = 0; while (i < L.length - 2 && n >= L[i + 1][0]) i++; const a = L[i], b = L[i + 1]; return [a, b, clamp((n - a[0]) / (b[0] - a[0]))] }
-// Which pose he comes into when, on his three rounds
-const DOES = [[T.turns, "stands"], [T.off, "stands"], [T.off + 7, "push"], [T.off + 13, "push"], [T.off + 22, "glide"], [T.back1 - 4, "glide"], [T.back1 + 2, "gathers"], [T.back1 + 8, "push"], [T.back1 + 16, "low"], [T.back1 + 34, "low"], [T.back1 + 42, "gathers"], [T.back1 + 48, "push"], [T.back1 + 56, "glide"], [T.back1 + 78, "glide"], [T.back1 + 86, "gathers"],
-  [T.front2 - 2, "push"], [T.front2 + 6, "low"], [T.front2 + 18, "low"], [T.front2 + 28, "glide"], [T.back2 - 4, "glide"], [T.back2 + 2, "gathers"], [T.back2 + 8, "push"], [T.back2 + 18, "glide"], [T.back2 + 40, "glide"], [T.back2 + 50, "low"], [T.back2 + 84, "low"], [T.back2 + 92, "gathers"], [T.front3 - 1, "low"], [T.front3 + 12, "low"], [T.sees - 9, "glide"], [T.sees - 4, "brakes"], [T.sees + 6, "brakes"], [T.sees + 14, "stands"], [1e4, "stands"]]
+// Which pose he comes into when: off to the left, back out on the lake, and in from the right
+const DOES = [[T.turns, "stands"], [T.off, "stands"], [T.off + 7, "push"], [T.off + 13, "push"], [T.off + 22, "glide"], [T.back - 4, "glide"], [T.back + 2, "gathers"], [T.back + 8, "push"], [T.back + 18, "glide"], [T.back + 40, "glide"], [T.back + 50, "low"], [T.back + 84, "low"], [T.back + 92, "gathers"], [T.front - 1, "low"], [T.front + 14, "low"], [T.front + 24, "glide"], [T.sees - 9, "glide"], [T.sees - 4, "brakes"], [T.sees + 6, "brakes"], [T.sees + 14, "stands"], [1e4, "stands"]]
 // Where he is: [moment, x, y, how]. y says how far away as well. Between front and back he's out of the picture
-const WAY = [[T.off, 124, 190], [T.off + 8, 119, 193, into], [T.off + 14, 100, 198], [T.back1 - 5, -92, 203], [T.back1, -26, 150], [T.back1 + 16, 34, 141, out], [T.back1 + 36, 100, 130], [T.back1 + 56, 186, 124], [T.back1 + 72, 222, 128], [T.back1 + 92, 292, 148, into],
-  [T.front2, 336, 204], [T.back2 - 6, -96, 203], [T.back2, -30, 146], [T.back2 + 18, 40, 134, out], [T.back2 + 34, 118, 122], [T.back2 + 47, 184, 115], [T.back2 + 57, 212, 116, out], [T.back2 + 67, 201, 121, both], [T.back2 + 77, 188, 126, both], [T.back2 + 87, 202, 132, both], [T.back2 + 103, 290, 152, into], [T.front3, 330, 204], [T.sees - 6, 182, 203], [T.sees + 4, 162, 203, out], [T.goes, 162, 203], [T.sits - 6, 124, 191, both], [1e4, 124, 191]]
+const WAY = [[T.off, 124, 190], [T.off + 8, 119, 193, into], [T.off + 14, 100, 194], [T.back - 5, -92, 194], [T.back, -30, 146], [T.back + 18, 40, 134, out], [T.back + 34, 118, 122], [T.back + 47, 184, 115], [T.back + 57, 212, 116, out], [T.back + 67, 201, 121, both], [T.back + 77, 188, 126, both], [T.back + 87, 202, 132, both], [T.back + 103, 290, 152, into], [T.front, 330, 194], [T.sees - 6, 184, 194], [T.sees + 4, 162, 194, out], [T.goes, 162, 194], [T.sits - 6, 124, 191, both], [1e4, 124, 191]]
 const place = n => { const [a, b, k] = along(WAY, n), e = b[3] || (v => v), y = lerp(a[2], b[2], b[3] === into || b[3] === out ? k : e(k)); return {x: lerp(a[1], b[1], e(k)), y, z: y > 180 ? 1 : (y - HORIZON + 6) / 108} }
-const away = n => n >= T.back1 && n < T.front2 || n >= T.back2 && n < T.front3          // he's out there on the lake
-const heads = {snaps: [[T.front2 + 22, 1], [T.front2 + 38, 1]]}
+const away = n => n >= T.back && n < T.front          // he's out there on the lake
+const round = n => n >= T.back - 6 && n <= T.back || n >= T.back + 101 && n <= T.front          // on his way from before to behind, or back, he goes round outside the picture, and nothing of him looks in
+const heads = {snaps: [[T.front + 21, 1], [T.front + 32, 1]]}
 // What the picture of him depends on, in steps: so few drawings that they can all be made beforehand
 export function poses(n) {
   if (away(n)) n -= n % 2          // so small, out there: a new drawing every second moment
   const [a, b, k] = along(DOES, n), p = mix(POSE[a[1]], POSE[b[1]], both(k)), o = {lean: R(p.lean), hip: p.hip.map(R), on: {knee: p.on.knee.map(R), ankle: p.on.ankle.map(R), aim: R(p.on.aim / 5) * 5}, off: {knee: p.off.knee.map(R), ankle: p.off.ankle.map(R), aim: R(p.off.aim / 5) * 5}, tails: q(p.tails, 10), wave: p.tails > .4 ? (R(n / 3) % 8) / 8 : 0, tip: R(p.tip / 2) * 2}
   for (const [at] of heads.snaps) { const u = n - at; if (u > -7 && u < 6) { o.tip = u < 1 ? 10 : 4; o.jaw = u < -3 ? .4 : u < 1 ? 1 : u < 2 ? .4 : 0 } }
-  if (n >= T.sees && n < T.goes + 4) { const u = n - T.sees; o.tip = u < 4 ? 4 : u < 6 ? 12 : u < 8 ? 20 : 26; o.look = 0; o.mid = u > 11 ? -1 : 0; if (n > T.goes) { o.tip = 14; o.mid = 0 } } o.snow = n > T.front2 - 20 ? 1 : 0; return o
+  if (n >= T.sees && n < T.goes + 4) { const u = n - T.sees; o.tip = u < 4 ? 4 : u < 6 ? 12 : u < 8 ? 20 : 26; o.look = 0; o.mid = u > 11 ? -1 : 0; if (n > T.goes) { o.tip = 14; o.mid = 0 } } o.snow = n > T.back + 50 ? 1 : 0; return o
 }
 const turned = n => (n < T.turns + 3 || n >= T.sits - 3 ? .45 : n < T.turns + 6 || n >= T.sits - 6 ? .85 : 0)
 export class Below {
@@ -53,7 +55,7 @@ export class Below {
     this.w = w; yield; const {ice, when, back, stands} = yield* world(rock, w, h, PAD, {frost: [T.frost, .42], wall: [T.wall, 58, 20], thaw: [T.snaps, 52, 18]}); this.rock = rock; this.ice = ice; this.stands = stands; this.now = new Uint8Array(rock); yield
     this.comes = order(when); yield; this.leaves_ = order(back); yield; const d = winter(); this.ramp = gl ? st.texture(8, ROWS, d) : d; this.layer = gl ? st.texture(w, h, this.now) : {w, h, data: this.now}; yield
     st.part("own5frame", () => this.frame()); yield; const base = new Map()
-    for (let n = T.turns; n < T.sits; n++) { const p = place(n); if (n >= T.off + 2 && (p.x < -80 || p.x > 330)) continue; const o = this.pose(n), k = JSON.stringify(o); if (away(n)) { const z = size(p.z), key = "own5s" + k + z; if (this.told.has(key)) continue; this.told.add(key); let s = base.get(k); if (!s) { base.set(k, s = yield* skates(o)); yield } const t = small(s, z); this.mirror.set(key, rows(t)); st.part(key, () => t); yield } else if (!this.told.has(k)) { this.told.add(k); const s = base.get(k) || (yield* skates(o)); base.set(k, s); yield; st.part("own5s" + k, () => s); yield } }
+    for (let n = T.turns; n < T.sits; n++) { const p = place(n); if (n >= T.off + 2 && (p.x < -80 || p.x > 330 || round(n))) continue; const o = this.pose(n), k = JSON.stringify(o); if (away(n)) { const z = size(p.z), key = "own5s" + k + z; if (this.told.has(key)) continue; this.told.add(key); let s = base.get(k); if (!s) { base.set(k, s = yield* skates(o)); yield } const t = small(s, z); this.mirror.set(key, rows(t)); st.part(key, () => t); yield } else if (!this.told.has(k)) { this.told.add(k); const s = base.get(k) || (yield* skates(o)); base.set(k, s); yield; st.part("own5s" + k, () => s); yield } }
     base.clear(); yield* this.rehearses()
   }
   // The rest is found by playing it where nobody sees it
@@ -78,15 +80,17 @@ export class Below {
   breath(x, y, d) { const r = this.l.rand; for (const e of d ? [d] : [-1, 1]) for (let i = 0; i < 6; i++) this.air.push({x: CX + x + (d ? 0 : e * 2 + 3 * (r() - .5)), y: GY + y, seed: 40 * r(), vx: e * (d ? .5 + .13 * i : .1 + .09 * i) + .12 * (r() - .5), vy: d ? -.05 - .06 * i * r() : .5 - .06 * i, age: -Math.floor(i * 1.6), life: 26 + 3 * i, big: 1.2 + .38 * i}) }
   sounds(n) {
     if (n === T.stops) this.says("tap", .22); if (n === T.stops + 18) this.says("crack", .3); if (STOPS.indexOf(n) >= 0 && n > T.stops) this.says("tap", .12); if (n === T.frost + 6) this.says("whisper", .4); if (n === T.wall) this.says("breath", .5)
-    for (const at of [T.off + 5, T.front2 + 2, T.front3 + 1]) if (n === at) this.says("cloth", .45); for (const at of [T.back1 + 8, T.back1 + 48, T.back2 + 8, T.back2 + 50]) if (n === at) this.says("cloth", .14); for (const [at] of heads.snaps) if (n === at + 1) this.says("claws", .35); if (n === T.sees - 5) this.says("tear", .3)
+    for (const at of [T.off + 5, T.front + 1]) if (n === at) this.says("cloth", .45); for (const at of [T.back + 8, T.back + 50]) if (n === at) this.says("cloth", .14); for (const [at] of heads.snaps) if (n === at + 1) this.says("claws", .35); if (n === T.sees - 5) this.says("tear", .3)
   }
   // One of them has burnt through its ice: a crack, drops, a spark, and there it is
   wakes(i) { const g = GROUPS(0, 0)[i], y0 = g.y > 60 ? g.y - GY : g.y, r = this.l.rand; this.says("crack", .22); this.held[i] = null; for (const [dx, dy, h] of g.list) for (let k = 0; k < 3; k++) this.l.puff(g.x + dx + 3 * (r() - .5), y0 + dy - h - 3 - 4 * r(), {vx: .5 * (r() - .5), vy: -.3 * r(), g: .09, slow: .97, life: 13 + Math.floor(9 * r()), m: C.glass[2 + Math.floor(2 * r())], fade: 0}) }
+  // The snow it stood in for so long falls off the staff
+  frees() { const r = this.l.rand; this.says("crack", .4); for (let i = 0; i < 40; i++) this.l.puff(-85 + 22 * (r() - .5), -4 - 128 * r(), {vx: 1.2 * (r() - .5), vy: .3 * r() - .3, g: .09, slow: .97, floor: 190 + 8 * r(), life: 26 + Math.floor(26 * r()), m: C.snow[1 + Math.floor(3 * r())], fade: 0, w: r() < .3 ? 2 : 1, h: 1}) }
   sprays() { const p = place(this.n), r = this.l.rand; for (let i = 0; i < 46; i++) this.l.puff(p.x - CX - 14 + 12 * r(), p.y - GY + 3 * r(), {vx: -1.2 - 4.2 * r(), vy: -.6 - 3.2 * r() ** 1.5, g: .19, slow: .95, floor: p.y - GY + 2 + 7 * r() + GY, life: 14 + Math.floor(22 * r()), m: C.snow[1 + Math.floor(3 * r())], fade: 0, w: r() < .2 ? 2 : 1, h: 1}) }
   // The line his blade leaves
   cuts(n) {
     if (n < T.off + 9 || n > T.sees + 3) return false; const a = place(n - 1), b = place(n), far = away(n), {w, now, stands, ice} = this; if (far !== away(n - 1) || Math.abs(a.x - b.x) > 40) return false; const m = Math.max(1, Math.ceil(Math.abs(b.x - a.x))); let did = false
-    for (let k = 0; k < m; k++) { const x = R(lerp(a.x, b.x, k / m)), y = R(lerp(a.y, b.y, k / m) + (far ? 0 : 1.5 * Math.sin(x * .021 + (n > T.front3 ? 2 : n > T.front2 ? 1 : 0)))); if (x < 0 || x >= W || y >= H - 1) continue; const i = y * w + x + PAD; if (far === !!stands[i]) continue; if (!far && Math.hypot((x - CX) / 95, (y - 187) / 23) > 1) continue; this.now.set([far ? C.ice[1] : C.snow[3], 128, 128, 128], i * 4); if (!far) this.now.set([C.ice[1], 128, 128, 128], (i + w) * 4); did = true; void ice } void now; return did
+    for (let k = 0; k < m; k++) { const x = R(lerp(a.x, b.x, k / m)), y = R(lerp(a.y, b.y, k / m) + (far ? 0 : 1.5 * Math.sin(x * .021 + (n > T.front ? 2 : 0)))); if (x < 0 || x >= W || y >= H - 1) continue; const i = y * w + x + PAD; if (far === !!stands[i]) continue; if (!far && Math.hypot((x - CX) / 95, (y - 187) / 23) > 1) continue; this.now.set([far ? C.ice[1] : C.snow[3], 128, 128, 128], i * 4); if (!far) this.now.set([C.ice[1], 128, 128, 128], (i + w) * 4); did = true; void ice } void now; return did
   }
   // Flakes: where each one is follows from the moment alone
   snow(r) { return Array.from({length: 180}, (_, i) => ({x: 270 * r(), v: i < 104 ? .55 + .3 * r() : .95 + .5 * r(), d: .25 + .35 * r(), p: 6.3 * r(), from: T.snow + 110 * (i % 104) / 104 * r() + 4 * (i % 9), far: i < 104, w: i % 9 === 0 && i >= 104 ? 2 : 1})) }
@@ -94,29 +98,34 @@ export class Below {
   // ---- what he does
   *play() {
     const l = this.l, s = l.s, me = this, wait = function* (n) { while (me.n < n - 1) yield 1 }, a = s.armR, {left: x, mid: m, right: y} = s; yield* wait(T.stops); while (l.busy.leaf) yield 1; l.hush("left", "right", "armR"); l.stop("stone"); a.tap = -1; set(a, LIE.elbow, LIE.wrist, "lie")
-    l.run((function* () { for (let k = 9; k >= 0; k--) { for (const j of [0, 1, 2, 3, 4]) s.stone["s" + j] = Math.min(s.stone["s" + j], k / 10); yield 3 } })())
+    l.run((function* () { const c = s.stone, way = TAU - c.turn; for (let i = 1; i <= 120; i++) { c.turn = i < 120 ? c.turn + way / 120 : 0; yield 1 } })()); l.run((function* () { for (let k = 9; k >= 0; k--) { for (const j of [0, 1, 2, 3, 4]) s.stone["s" + j] = Math.min(s.stone["s" + j], k / 10); yield 3 } })())
     // The one who watches sees it first, then the one who was asleep
     yield 9; Object.assign(y, {ear: -.6, look: -1, lid: 0, jaw: 0}); yield 4; y.ear = 0; y.tip = 4; yield 12; Object.assign(x, {lid: 0, ear: -.6, look: 0, tip: -8, y: -4, jaw: 0}); yield 4; x.ear = 0; x.look = -1; yield 30; x.look = 0; y.look = 0; y.tip = 8
     // He wants to turn the page
     yield* wait(T.page - 14); l.stop("mid"); l.busy.mid = true; Object.assign(m, {read: 1, down: 1, lid: .4, look: 1}); for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], [[61, -58], [52, -53], "lie", 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]]) { set(a, e, w, what, {wide: wide || 0}); yield n }
     const tome = s.book; for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 5], [.2, [58, -54], [33, -65], 4]]) { tome.turning = t; set(a, e, w, "pinch"); yield n } tome.turning = 0; this.says("crack", .6); l.onFeel?.("tap"); this.leaf = {x: 21, y: -76, k: 0}; m.look = 0; for (let i = 0; i < 7; i++) l.puff(16 + 9 * l.rand(), -62 - 12 * l.rand(), {vx: .8 * (l.rand() - .5), vy: -.4, g: .1, slow: .96, life: 14, m: M.sheet, lift: 1})
-    set(a, [58, -55], [37, -67], "pinch"); this.leaf = {x: 24, y: -78}; yield 2; set(a, [59, -56], [42, -68], "pinch"); this.leaf = {x: 29, y: -79}; yield 5; m.read = 0; m.down = .5; m.look = 1; yield 5; m.lid = 0; y.look = -1; y.tip = 6; yield 12; m.lid = 1; yield 3; m.lid = .4; yield 3
+    set(a, [58, -55], [37, -67], "pinch"); this.leaf = {x: 24, y: -78}; yield 2; set(a, [59, -56], [42, -68], "pinch"); this.leaf = {x: 29, y: -79}; yield 5; m.read = 0; m.down = .5; m.look = 1; yield 4; m.lid = 0; y.look = -1; y.tip = 6; yield 8; m.lid = 1; yield 3; m.lid = .4; yield 3
     // and lets it go
     set(a, [59, -56], [42, -70], "swing"); const f = this.leaf; f.v = 0; l.run((function* () { while (f.y < 6) { f.v += .55; f.y += f.v; f.k += .2; yield 1 } me.leaf = null; me.says("set", .5); const r = l.rand; for (let i = 0; i < 16; i++) l.puff(f.x + 8 * (r() - .5), 5, {vx: 2.4 * (r() - .5), vy: -.6 - .9 * r(), g: .12, slow: .95, floor: GY + 6 + 8 * r(), life: 30 + Math.floor(30 * r()), m: r() < .5 ? M.sheet : C.snow[2], lift: 0, w: r() < .4 ? 2 : 1, h: 1}) })()); yield 3
-    for (const [e, w, what, n] of [[[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.look = 0; m.down = 0; m.lid = .4; yield 8; y.look = 1; y.tip = 0; yield 6; x.tip = -14; x.look = 1; yield 10; m.lid = 0
+    for (const [e, w, what, n] of [[[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.look = 0; m.down = 0; m.lid = .4; yield 5; y.look = 1; y.tip = 0; yield 4; x.tip = -14; x.look = 1; yield 5; m.lid = 0
     // It's snowing, and there's no wall any more. He shuts the book, lays it down and gets up as he always does, only without thinking so long about it
     yield* wait(T.shuts); yield* brisk(rises(l)); yield* wait(T.tucks); const L = s.armL, b = s.book, hides = [[[48, -51], [44, -38], 40, -31], [[50, -51], [40, -38], 34, -32], [[51, -52], [36, -39], 25, -34], [[52, -53], [33, -39], 14, -35]]
     // Where to with it? Onto the seat behind him, without looking. A gust comes across, and when it's past he stands turned to the side, his hands on his back
-    b.none = true; for (const [i, [e, w, x, y]] of hides.entries()) { this.tome = {x, y, lean: -2 - i}; set(a, e, w, "hang"); yield 3 } yield* wait(T.turns); this.tome = null; Object.assign(s, {away: true, seat: {}, stands: null, up: 0}); this.skates = true
+    b.none = true; l.run((function* () { for (const [i, [e, w, x, y]] of hides.entries()) { me.tome = {x, y, lean: -2 - i}; set(a, e, w, "hang"); yield 3 } yield 3; b.one = false; for (const [e, w] of [[[54, -51], [51, -31]], [[55, -51], [55, -30]], [[55, -51], [56, -29]]]) { set(a, e, w, "hang"); yield 2 } })())
+    // What goes with him is no staff: it breaks out of the ice, and out of itself, and round his finger. The same as ever, only it's too cold to take long over it
+    yield* quick(grasps(l), 1.5); this.frees(); const H = yield* quick(becomes(l), at => (at > 77 && at <= 101 ? 1 : at > 104 && at < 146 ? 1.3 : 2.2)); m.look = 0; m.down = 0; Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); void H; for (const [e, w, what, n, roll = 0] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [72, -69], "cramp", 2], [[60, -57], [72, -61], "cramp", 2, 76], [[58, -55], [66, -56], "lift", 2], [[56, -52], [61, -40], "hang", 2], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll}); yield n }
+    yield* wait(T.turns); this.tome = null; Object.assign(s, {away: true, seat: {}, stands: null, up: 0}); this.skates = true
     // One of them isn't asleep
     yield* wait(T.sees - 14); const o = l.flock[3]; l.stop("bat3"); Object.assign(o, {sway: 0, push: 0, nod: 0, turn: 0, yawn: 0, ear: 0, shiver: 0}); o.wake = .5; yield 5; o.wake = 1; yield* wait(T.sees + 22); o.wake = 0; yield 3; o.wake = 1; yield 14; o.nod = 1; yield 6; o.nod = 0
     // Nothing has happened. Back he goes, backwards, another gust, and he has the book at his side again and sits down
     yield* wait(T.sits); this.skates = false; Object.assign(s, {away: false, seat: null, up: 24, stands: 0, tails: 0, hunch: 0, lean: 0, breath: 1}); Object.assign(x, {tip: -6, lid: .5, look: 0, ear: 0, x: 5, y: -2, jaw: 0}); Object.assign(y, {tip: 8, lid: 0, look: 0, ear: 0, x: 3, y: -1, jaw: 0}); Object.assign(m, {read: 0, down: 0, lid: .4, look: 0, y: 0}); set(L, [55, -51], [56, -29], "hang")
-    for (const [i, [e, w, x, y]] of [...hides].reverse().entries()) { this.tome = {x, y, lean: -5 + i}; set(a, e, w, "hang"); yield 3 } this.tome = null; Object.assign(b, {none: false, k: 1, lift: null, x: 43, y: -28, lean: -2}); set(a, [47, -50], [43, -36], "case"); yield 2; b.lean = 0; yield 5; yield* down(l); l.held = false; yield 4
+    b.one = true; for (const [i, [e, w, x, y]] of [...hides].reverse().entries()) { this.tome = {x, y, lean: -5 + i}; set(a, e, w, "hang"); yield 3 } this.tome = null; Object.assign(b, {none: false, one: true, k: 1, lift: null, x: 43, y: -28, lean: -2}); set(a, [47, -50], [43, -36], "case"); yield 2; b.lean = 0; yield 5; yield* down(l); l.held = false; yield 4
     // Two claws, once
     yield* wait(T.snaps - 8); for (const [e, w, what, n] of [[[60, -56], [52, -58], "swing", 2], [[58, -55], [47, -78], "pinch", 5]]) { set(a, e, w, what); yield n } set(a, [58, -55], [48, -74], "swing"); this.says("claws", .8); l.onFeel?.("tap"); l.puff(44, -84, {life: 5, m: M.flame, lift: 3, g: 0}); yield 5; for (const [e, w, what, n] of [[[60, -56], [52, -58], "swing", 3], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield n } set(a, LIE.elbow, LIE.wrist, "lie")
+    // Where it's getting warm, it wants off his finger. Then it stands where it always stands
+    yield* wait(T.unwinds); yield* quick(returns(l), 1.5)
     // He looks at that bat, and it's asleep
-    yield 12; m.look = -1; m.lid = 0; yield 8; o.wake = .5; yield 2; o.wake = 0; yield 10; m.look = 0; m.lid = .4; l.run(l.hanging(o), "bat3"); yield 4; yield* E.opens(l); yield* wait(T.end - 1); l.run(l.alive(), "stone"); yield* E.resumes(l); yield 2
+    yield 4; m.look = -1; m.lid = 0; yield 8; o.wake = .5; yield 2; o.wake = 0; yield 10; m.look = 0; m.lid = .4; l.run(l.hanging(o), "bat3"); yield 4; yield* E.opens(l); yield* wait(T.end - 1); yield* E.resumes(l); yield 2
   }
   // ---- the picture
   paint() {
@@ -127,7 +136,7 @@ export class Below {
     const {part, sprite, finish, start} = st, had = ["part", "sprite", "finish", "start"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, makes = new Map(), snow = R(3 * lies(n)); let g = -1, front = false, own = false; const later = []
     const flames = s.flames, glow = s.glow, F = s.flames.map((f, i) => this.held[i]?.f || f), G = s.glow.map((f, i) => this.held[i]?.g || f)
     const last = () => { if (front) return; front = true; own = true; if (!away(n)) me.him(st, n); own = false; for (const a of later) sprite.call(st, ...a) }
-    st.part = function (key, make) { const p = part.call(this, key, make); p.key = key; makes.set(key, make); return p }
+    const thick = lies(n) > .1; st.part = function (key, make, once) { const line = thick && !own && /^(beast|ring)/.test(key), p = line ? part.call(this, "own5o" + key, () => lined(make()), once) : part.call(this, key, make, once); p.key = key; makes.set(key, make); return p }
     st.start = function () { start.call(this); if (n >= T.snow) { me.falls(st, true); own = true; if (away(n) && me.skates) me.him(st, n); own = false } }
     st.sprite = function (p, x, y, o) {
       const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o)
@@ -143,10 +152,11 @@ export class Below {
     try { s.flames = F; s.glow = G; draw(st, s) } finally { s.flames = flames; s.glow = glow; for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
   him(st, n) {
+    if (round(n)) return
     if (!this.skates) return
     const p = place(n), o = this.pose(n), key = "own5s" + JSON.stringify(o), x = R(p.x), y = R(p.y)
-    if (!away(n)) { for (let i = -20; i < 24; i++) if ((i + y) % 2 && Math.abs(i) < 24 - Math.abs(i % 5)) st.dot(x + i, y + 1, C.ice[1], 0, 1, 1); return st.sprite(st.part(key, () => skater(o)), x, y) }
-    const z = size(p.z), s = st.part(key + z, () => small(skater(o), z)), back = n >= T.back2 + 57 && n < T.back2 + 77, runs = this.mirror.get(key + z), {ice, w} = this, on = (a, b) => a >= 0 && a < W && b >= HORIZON && b < H && C.ice.includes(ice[(b * w + a + PAD) * 4])
+    if (!away(n)) { for (let i = -20; i < 24; i++) if ((i + y) % 2 && Math.abs(i) < 24 - Math.abs(i % 5)) st.dot(x + i, y + 1, C.ice[1], 0, 1, 1); st.sprite(st.part(key, () => skater(o)), x, y); const [u, v] = worn(o), k = R(1.5 + 1.5 * Math.sin(n * .3)) / 3; return st.sprite(st.part("own5ring" + k, () => spot(k)), x + u, y + v) }
+    const z = size(p.z), s = st.part(key + z, () => small(skater(o), z)), back = n >= T.back + 57 && n < T.back + 77, runs = this.mirror.get(key + z), {ice, w} = this, on = (a, b) => a >= 0 && a < W && b >= HORIZON && b < H && C.ice.includes(ice[(b * w + a + PAD) * 4])
     // what the ice gives back of him: dark streaks right below him, thinner and paler the further down. Snow gives back nothing
     if (runs) for (const [j, from, to] of runs) { const v = y + 1 + j, far = j / (120 * z); if (far > .85 || (far > .25 && j % 2) || (far > .55 && j % 4)) continue; const d = R(1.4 * (soft(j * .6, n * .11) - .5) * 2), [f, t] = back ? [from, to] : [-to, -from]; let a = null; for (let u = x + f + d; u <= x + t + d + 1; u++) { const is = u <= x + t + d && on(u, v); if (is && a === null) a = u; if (!is && a !== null) { if (u - a > 1) st.dot(a, v, C.ice[far < .4 ? 1 : 2], 0, u - a, 1); a = null } } }
     st.sprite(s, x, y, {flip: !back}); st.dot(x - R(9 * z), y + 1, C.ice[0], 0, R(18 * z), 1); st.sprite(st.part("own5frame", () => this.frame()), 0, 0)
@@ -163,6 +173,8 @@ export class Below {
   leaves() { return {paint: (st, s) => { const {start} = st, own = Object.hasOwn(st, "start"); st.start = function () { start.call(this); this.sprite(this.part("own5line", line), CX, GY) }; try { draw(st, s) } finally { if (own) st.start = start; else delete st.start } }, drops() {}} }
   drops() { const st = this.c.stage; if (!this.gl || !st) return; for (const t of [this.layer, this.ramp]) if (t) st.g.deleteTexture(t); this.layer = this.ramp = null; this.now = null }
 }
+// The same drawing with the black of the cave round it: before snow and sky his bones would be lost
+function lined(s) { const d = s.data, e = new Sheet(s.w + 4, s.h + 4, s.ox + 2, s.oy + 2), at = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && d[(y * s.w + x) * 4 + 3]; for (let y = -1; y <= s.h; y++) for (let x = -1; x <= s.w; x++) { if (at(x, y)) { const i = (y * s.w + x) * 4; e.data.set(d.subarray(i, i + 4), ((y + 2) * e.w + x + 2) * 4) } else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) e.put(x + 2, y + 2, M.dark, 0, 0, -3) } e.more = s.more; return e }
 // Heights in steps of about two blocks
 const size = z => Math.max(.14, R(z * 60) / 60)
 // Row by row from his feet upwards: from where to where there's something of him
@@ -184,7 +196,9 @@ function* down(l) {
   for (const [e, w, what, o, n] of [[[60, -55], [54, -51], "lie", {wide: 1}, 1], [[60, -58], [50, -58], "swing", {}, 2], [[59, -59], [42, -67], "swing", {}, 2], [[57, -57], [32, -71], "rests", {loose: 4}, 2], [[55, -55], [23, -69], "rests", {loose: 4}, 1], [[55, -54], [20, -64], "rests", {loose: 2}, 1]]) { set(L, e, w, what, o); yield n } L.loose = 0
   for (const [e, w, what, o, n] of [[[56, -55], [33, -73], "rests", {loose: 4}, 2], [[57, -57], [40, -73], "rests", {loose: 4}, 2], [[59, -59], [46, -67], "swing", {}, 2], [[60, -59], [51, -60], "swing", {}, 1], [[60, -57], [54, -52], "lie", {wide: .5}, 1]]) { set(a, e, w, what, o); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.y = 0; m.lid = .4
 }
+// Everything in it goes so many times as fast. k: a number, or what it is after so many of its own moments
+function* quick(g, k) { let t = 0, all = 0; for (;;) { const r = g.next(); if (r.done) return r.value; const v = r.value || 1; all += v; t += v / (k.call ? k(all) : k); const n = Math.floor(t); if (n) { t -= n; yield n } } }
 // Without the long pauses
 function* brisk(g, most = 6) { for (let r; !(r = g.next()).done;) yield Math.min(most, r.value || 1) }
-const line = () => { const s = new Sheet(200, 40, 100, 8); for (let x = -88; x < 88; x++) { const y = R(13 + 1.5 * Math.sin((x + CX) * .021 + 1)); if (Math.hypot(x / 94, (y + 3) / 22.4) > 1) continue; s.put(x + 100, y + 8, M.rock, 0, -.7, 3.2); s.put(x + 100, y + 9, M.dark, 0, 0, -1) } return s }
+const line = () => { const s = new Sheet(200, 40, 100, 8); for (let x = -88; x < 88; x++) { const y = R(4 + 1.5 * Math.sin((x + CX) * .021 + 1)); if (Math.hypot(x / 94, (y + 3) / 22.4) > 1) continue; s.put(x + 100, y + 8, M.rock, 0, -.7, 3.2); s.put(x + 100, y + 9, M.dark, 0, 0, -1) } return s }
 export default {Below}

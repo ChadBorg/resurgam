@@ -1392,7 +1392,7 @@ def does(L, at, me, words):
         print("Only the owner can look at a screen, not Claude. A Claude gets single pictures, if the owner allows it: legion sight picture go."); return 1
     if what in ("on", "off"):
         with L.held(os.path.join(at, "settings.lock")):
-            settings = L.read(os.path.join(at, "settings.json"), {}); settings.pop("sight", None)
+            settings = L.ours(at); settings.pop("sight", None)
             L.keep(os.path.join(at, "settings.json"), settings if what == "on" else {**settings, "sight": False})
         if me.head != "box":
             me.poke()

@@ -46,7 +46,7 @@ class Renew:
         os.makedirs(self.at, mode=0o700, exist_ok=True)
         self.own = keep.read(os.path.join(HERE, "version.json"))
         self.number, self.kept, self.said, self.wanted, self.looked = keep.number(HERE), bool(os.environ.get("NABERIUS_KEEPER")), "", 0, None
-        self.apk = self.app_there()
+        self.apk, self.first = self.app_there(), True          # first: not a single look has come to an end yet
 
     def start(self):
         threading.Thread(target=self.run, daemon=True).start()
@@ -79,7 +79,7 @@ class Renew:
         return os.path.join(self.at, *parts)
 
     def swap(self):
-        return {"step": "", "never": [], "later": 0, **keep.read(self.path("now.json"))}
+        return keep.Swap.now(self)
 
     def ready(self):
         """The number that can go in now, or 0."""
@@ -131,7 +131,8 @@ class Renew:
                 self.say(f"no new version: {no}. Nothing was touched")
             except OSError as problem:
                 self.say(f"no new version: {type(problem).__name__}. Nothing was touched")
-            self.looked = what              # not before: somebody may just be told what the last look found
+            finally:
+                self.looked, self.first = what, False          # not before: somebody may just be told what the last look found
             return what
 
     def fetch(self):
@@ -178,7 +179,7 @@ class Renew:
         """What there is to say about this PC's own version."""
         what = self.looked
         if what is None:
-            return "I can't get to the new versions right now. " + self.mine()
+            return ("I'm just looking for the first time since I started. " if self.first else "I can't get to the new versions right now. ") + self.mine()
         n = what["number"]
         if n <= self.number:
             return "Nothing newer. " + self.mine()
@@ -197,7 +198,7 @@ class Renew:
         if who == "box":
             self.wanted = self.ready()
         self.nudge.set()
-        return {"words": self.words(), **self.about()}
+        return {"words": self.words(), "looked": self.looked is not None, **self.about()}
 
     def wish(self, on):
         """The switch was turned."""

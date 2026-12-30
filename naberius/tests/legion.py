@@ -58,6 +58,7 @@ class World:
     def __init__(self, name, *devices):
         self.at, self.heads, self.told, self.threads = f"{top}/{name}", {}, {}, {}
         self.port = 0
+        os.makedirs(f"{self.at}/box"); L.keep(f"{self.at}/box/settings.json", {"head": "box"})            # as after the setup
         self.on()
         for d in devices:
             self.link(d)
