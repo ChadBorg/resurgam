@@ -191,7 +191,7 @@ export function moment(t, z = shape(SIZE)) {
 //   his right arm: from the shoulder to the elbow and from there to the wrist always the same two lengths
 const S = [41, -75.6], U = 36, L = 27, joint = ([x, y]) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - L + 1, U + L - .5), k = (U * U - L * L + D * D) / (2 * D), h = Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - S[0]) / d, (y - S[1]) / d]; return [S[0] + u[0] * k + u[1] * h, S[1] + u[1] * k - u[0] * h] }
 //   where the ring is, where he catches it, where he holds it while it's being done. At the end he stretches his arm, and it's where the gun is (wretch.js)
-const RING = [-61, -34], CAUGHT = [8, -52], HELD = [4, -46]
+const RING = [-61, -34], CAUGHT = [8, -52], HELD = [10, -46]
 //   OUT: pictures until he has it. LONG: all of them together; the blows fall at OUT + each of BLOWS
 export const OUT = 6, LONG = OUT + DONE + 1
 const seg = (t, a, b) => clamp((t - a) / (b - a)), soft = k => k * k * (3 - 2 * k)
