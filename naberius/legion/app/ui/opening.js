@@ -2,14 +2,15 @@
 // The screen above never waits for it. It's another page, and from here nothing is asked of the shell but sounds and the knock in the hand (opening.mjs, a test, sees to that).
 // PLAYS: this one line keeps the whole scene out. With false nothing of it is fetched, painted or heard, and the hands are there at once
 export const PLAYS = false
-import {Eaten, W, H, GONE} from "./eaten.js"
+import * as eaten from "./eaten.js"
 import {RATE} from "./play.js"
 import {el, slip} from "./dom.js"
+const {Eaten, W, H, GONE} = eaten
 export const AGAIN = 600e3          // so long after a look he only does the short one
 export const AWAY = 12          // so many pictures it takes when somebody touches him: half a second
 const ASKS = /^(calling|waking|asking|digits)$/, YES = /^(opening|on)$/, THROUGH = /^(on|again)$/, PATIENCE = 36          // PATIENCE: so many moments he has to be in his chair, if he was up
 export class Opening {
-  constructor(cave, {plays = PLAYS, moves = null} = {}) { this.cave = cave; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
+  constructor(cave, {plays = PLAYS, moves = null, splits = eaten.SPLITS || []} = {}) { this.cave = cave; this.splits = splits; this.asked = []; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
   // Each news of the look comes here first. true: he's at it, and the hands wait until he's through
   sees(s) {
     const before = this.was; this.was = s.state; if (THROUGH.test(before) && !THROUGH.test(s.state)) this.looked(); if (!this.plays) return false
@@ -41,15 +42,19 @@ export class Opening {
     const c = this.cave, now = this.over = {n: 0, each, words}; for (const r = this.ready || this.eaten.ready(); !r.next().done;) { /* what isn't worked out yet */ } this.quick = each > 1
     try {
       const box = now.box = el("canvas", {class: "opening"}); box.width = W; box.height = H; for (const k of ["width", "height", "left", "bottom"]) box.style[k] = c.c.style[k]; const g = now.g = box.getContext("2d", {willReadFrequently: true}); g.drawImage(c.c, 0, 0); now.from = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer.slice(0)); now.image = new ImageData(W, H); now.to = new Uint32Array(now.image.data.buffer)
-      box.addEventListener("pointerdown", e => { if (this.touched()) e.stopPropagation() }); this.stops(); c.life.sits(); c.sights(); this.paints(); c.root.append(box); if (words) c.root.append(now.says = el("p", {class: "slab dark opening-says"}, words))
+      box.addEventListener("pointerdown", e => { if (this.touched()) e.stopPropagation() }); const loud = c.ear.much; this.stops(); c.life.sits(); if (!this.quick) this.sounds(loud); c.sights(); this.paints(); c.root.append(box); if (words) c.root.append(now.says = el("p", {class: "slab dark opening-says"}, words))
     } catch (e) { slip(e); this.stops(); this.gone(); c.life.sits(); return c.sights() }
     if (this.quick) this.hurries(); c.paint(); now.due = performance.now(); this.beats()
   }
-  hurries() { const o = this.over; if (!o) return; o.each = Math.max(o.each, (GONE + 1 - o.n) / AWAY); if (o.box) o.box.style.pointerEvents = "none" }
+  // As soon as the other screen is there his cave is silent (sights in below.js). So whatever is heard of the splitting is asked for all at once BEFORE that, each with its moment, and as loud as it was while he did it. SPLITS (eaten.js): {n: in which moment, snd: its name in heard.js, v: how loud, side}
+  sounds(much) { const e = this.cave.ear, was = e.much, now = Shell.clock(); e.much = much; try { this.asked = this.splits.map(({n, snd, v = 1, side}) => [now + n * 1000 / RATE, e.says(snd, v, side, now + n * 1000 / RATE)]) } finally { e.much = was } }
+  // Touched, or it's over: what hasn't been heard yet stays unheard
+  hushes() { const now = Shell.clock(); for (const [at, id] of this.asked) if (id != null && at > now) Shell.hush(id, 60); this.asked = [] }
+  hurries() { this.hushes(); const o = this.over; if (!o) return; o.each = Math.max(o.each, (GONE + 1 - o.n) / AWAY); if (o.box) o.box.style.pointerEvents = "none" }
   // It has a clock of its own: under the keyboard the cave's stands still
   beats() { const o = this.over; if (!o) return; o.due += 1000 / RATE; this.timer = setTimeout(() => { if (this.over !== o) return; const late = Math.floor((performance.now() - o.due) * RATE / 1000); if (late > 0) { o.due += late * 1000 / RATE } o.n += o.each * (1 + Math.max(0, late)); if (o.n > GONE) return this.gone(); this.paints(); this.beats() }, Math.max(1, o.due - performance.now())) }
   paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to); o.g.putImageData(o.image, 0, 0) }
-  gone() { clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; o?.box?.remove(); const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
+  gone() { this.hushes(); clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; o?.box?.remove(); const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
   // Nobody looks, or the files take this page: nothing of it stays
   ends() { const was = this.on; this.stops(); this.gone(); if (was) { this.cave.life?.sits(); this.cave.sights() } }
   // The look has begun, or is about to: nothing is painted for later now
