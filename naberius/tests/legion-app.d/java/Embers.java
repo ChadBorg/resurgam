@@ -26,7 +26,7 @@ final class Embers {
         final List<JSONObject> shown = new ArrayList<>();
         final File at;
         double now = 1000;
-        int changes;
+        int changes, asked;                             // asked: how often somebody wanted to know about the other app
 
         Told(File at) throws IOException {
             this.at = at;
@@ -42,6 +42,7 @@ final class Embers {
         }
 
         @Override public String made(String name) {
+            if (name.equals("other")) asked++;
             return made.get(name);
         }
 
@@ -342,6 +343,119 @@ final class Embers {
     }
 
     // ---------------------------------------------------------------- what burns in them
+
+    /** The other app that colours them is stopped, taken off, started again; and what the fire says about why it burns or doesn't. */
+    private static void beside(File at) throws IOException {
+        Fire f;
+        // It's stopped or taken off while Legion has the buttons all the time: on a device with a focus for each of its two screens nothing says so but one of our windows that comes up
+        for (String how : new String[] {"stopped", "taken off"}) for (boolean later : new boolean[] {false, true}) {
+            String what = "Bifrost is " + how + (later ? ", after \"Not now\"" : "");
+            Told ends = new Told(new File(at, how + later));
+            ends.made.put("other", "1");
+            f = fire(ends);
+            burn(ends, f, 1000, cave(f, 16));
+            if (later) f.set(Text.object("card", "seen"));
+            if (how.equals("stopped")) ends.made.put("other", "");
+            else ends.made.remove("other");
+            int asked = ends.asked;
+            burn(ends, f, 20000, cave(f, 16));
+            want(what + ": nobody looks all the time", ends.asked + " " + ends.count(), asked + " 0");
+            int told = ends.changes;
+            f.looks();
+            burn(ends, f, 500, cave(f, 16));
+            want(what + ": one of our windows comes up, and it burns", f.set().optBoolean("on") && !f.set().optBoolean("other") && ends.count() > 0);
+            want(what + ": and the page hears of it", ends.changes > told);
+            f.looks();
+            burn(ends, f, 500, cave(f, 16));
+            want(what + ": a look that finds nothing new changes nothing", f.set().optBoolean("on") && f.set().optString("why").isEmpty());
+            ends.made.put("other", "1");
+            f.looks();
+            burn(ends, f, 1000, null);
+            want(what + ", and later started again: the owner's colour, and it says why", ends.last() + " " + f.set().optBoolean("on") + " " + f.set().optString("why"), HERS + " false other");
+        }
+
+        // "Show me Bifrost": for five minutes it looks every second, as long as Legion is in front
+        Told trip = new Told(new File(at, "trip"));
+        trip.made.put("other", "1");
+        f = fire(trip);
+        burn(trip, f, 1000, null);
+        f.expects();
+        int asked = trip.asked;
+        burn(trip, f, 10000, null);
+        want("the owner is at Bifrost's page: it looks every second", trip.asked - asked >= 9 && trip.asked - asked <= 11);
+        f.front(false, false);
+        burn(trip, f, 100, null);
+        asked = trip.asked;
+        burn(trip, f, 10000, null);
+        want("not while something else is in front", trip.asked, asked);
+        f.front(true, false);
+        burn(trip, f, 300000, null);
+        asked = trip.asked;
+        burn(trip, f, 20000, null);
+        want("and not for ever", trip.asked, asked);
+        f.expects();
+        burn(trip, f, 3000, null);
+        trip.made.put("other", "");
+        burn(trip, f, 1500, null);
+        want("it's stopped there, and none of our windows stirs: it burns within a second", f.set().optBoolean("on") && trip.count() > 0);
+        asked = trip.asked;
+        burn(trip, f, 10000, null);
+        want("then nobody looks any more", trip.asked, asked);
+
+        // Why it burns or doesn't: one line in the log and one word for the page, each time it's different
+        Told says = new Told(new File(at, "says"));
+        f = fire(says);
+        String burns = "rings: his fire burns";
+        String[][] whys = {{"", burns}, {"off", "rings: no fire, it's switched off in Legion"}, {"", burns}, {"menu", "rings: no fire, both are switched off in the maker's own menu"}, {"", burns},
+            {"battery", "rings: no fire, the battery is nearly empty or is being saved"}, {"", burns}, {"away", "rings: no fire, Legion isn't in front or the screen is off"}, {"", burns},
+            {"own", "rings: no fire, nobody can read what the owner has there, so it couldn't be given back"}, {"", burns}};
+        for (int i = 0; i < whys.length; i++) {
+            boolean back = i % 2 == 0;
+            int told = i == 0 ? -1 : says.changes;
+            if (i == 1 || i == 2) f.set(Text.object("on", back));
+            if (i == 3 || i == 4) says.made.put("joystick_light_enabled", back ? "1,1" : "0,0");
+            if (i == 5 || i == 6) f.spare(!back);
+            if (i == 7 || i == 8) f.front(back, false);
+            if (i == 9) says.made.remove("led_light_brightness_percent");
+            if (i == 10) says.made.put("led_light_brightness_percent", "0.7");
+            if (i > 0) f.owns();
+            burn(says, f, 3000, cave(f, 19));
+            want("why, " + i + ": " + whys[i][1], f.set().optString("why") + " " + says.logs.size() + " " + (says.logs.isEmpty() ? "" : says.logs.get(says.logs.size() - 1)), whys[i][0] + " " + (i + 1) + " " + whys[i][1]);
+            want("and the page hears of it", says.changes > told);
+        }
+        says.made.put("other", "1");
+        f.looks();
+        burn(says, f, 1000, null);
+        want("the owner has said on, so the other app doesn't put it out", f.set().optString("why") + says.logs.size(), "" + whys.length);
+        Told beside = new Told(new File(at, "beside"));
+        beside.made.put("other", "1");
+        f = fire(beside);
+        burn(beside, f, 1000, null);
+        want("why: the other app", f.set().optString("why") + " " + beside.logs, "other [rings: no fire, Bifrost is on this device and may colour them]");
+        f.set(Text.object("on", false));
+        burn(beside, f, 1000, null);
+        want("switched off by the owner beside it: then that is why, and it won't light itself", f.set().optString("why"), "off");
+        Told shuts = new Told(new File(at, "shuts"));
+        f = new Fire(new Rings(shuts.at, shuts) {
+            @Override void line(int side, String words) throws IOException {
+                throw new IOException("on purpose");
+            }
+        }, shuts) {
+            @Override double now() {
+                return shuts.now;
+            }
+        };
+        f.front(true, false);
+        burn(shuts, f, 1000, null);
+        want("why: the way is shut", String.join(" / ", shuts.logs), "rings: IOException / rings: no fire, this app may not write to them");
+        Told never = new Told(new File(at, "never"));
+        for (String side : new String[] {"l", "r"}) {
+            File there = new File(never.at, "sn3112" + side + "/led/brightness");
+            Files.delete(there.toPath());
+            there.mkdir();                              // nobody can write into that, not even root
+        }
+        want("there are rings, but not for us: that is said, too", new Fire(never.rings(), never).start(() -> 0) + " " + never.logs, "false [rings: no fire, this app may not write to them]");
+    }
 
     static Fire fire(Told t) {
         Fire f = new Fire(t.rings(), t) {
@@ -1110,7 +1224,7 @@ final class Embers {
         // the settings
         Told s = new Told(new File(at, "set"));
         f = fire(s);
-        want("as it is at the beginning: " + f.set(), f.set().toString(), "{\"on\":true,\"bright\":5,\"hue\":\"auto\",\"wild\":3,\"quick\":2,\"to\":[\"candles\",\"rest\",\"menu\",\"him\",\"looks\",\"files\",\"warns\",\"game\"],\"other\":false,\"card\":false}");
+        want("as it is at the beginning: " + f.set(), f.set().toString(), "{\"on\":true,\"bright\":5,\"hue\":\"auto\",\"wild\":3,\"quick\":2,\"to\":[\"candles\",\"rest\",\"menu\",\"him\",\"looks\",\"files\",\"warns\",\"game\"],\"other\":false,\"card\":false,\"why\":\"\"}");
         f.glows(candles(1, 1));
         burn(s, f, 3000, null);
         calm = s.light(1);
@@ -1131,7 +1245,7 @@ final class Embers {
         burn(s, f, 2500, null);
         want("which it keeps, whoever a letter comes from", s.rgb(1)[0] > s.rgb(1)[2]);
         f.set(Text.object("hue", "pink", "bright", 99, "wild", -4, "quick", "x", "to", "nothing"));
-        want("nonsense changes nothing", f.set().toString(), "{\"on\":true,\"bright\":10,\"hue\":\"ember\",\"wild\":3,\"quick\":2,\"to\":[\"candles\",\"rest\",\"menu\",\"him\",\"looks\",\"files\",\"warns\",\"game\"],\"other\":false,\"card\":false}");
+        want("nonsense changes nothing", f.set().toString(), "{\"on\":true,\"bright\":10,\"hue\":\"ember\",\"wild\":3,\"quick\":2,\"to\":[\"candles\",\"rest\",\"menu\",\"him\",\"looks\",\"files\",\"warns\",\"game\"],\"other\":false,\"card\":false,\"why\":\"\"}");
         f.glows(candles(1, 1));
         f.set(Text.object("hue", "auto", "to", new org.json.JSONArray().put("menu")));
         burn(s, f, 3000, null);
@@ -1149,7 +1263,7 @@ final class Embers {
         burn(s, f, 600, null);
         want("off: the owner's colour", s.last(), HERS);
         Fire kept = new Fire(s.rings(), s);
-        want("all of it is kept", kept.set().toString(), "{\"on\":false,\"bright\":10,\"hue\":\"auto\",\"wild\":3,\"quick\":2,\"to\":[\"menu\"],\"other\":false,\"card\":false}");
+        want("all of it is kept", kept.set().toString(), "{\"on\":false,\"bright\":10,\"hue\":\"auto\",\"wild\":3,\"quick\":2,\"to\":[\"menu\"],\"other\":false,\"card\":false,\"why\":\"off\"}");
 
         // somebody else who colours them
         Told two = new Told(new File(at, "two"));
@@ -1171,6 +1285,8 @@ final class Embers {
         f.set(Text.object("on", true));
         burn(two, f, 2000, cave(f, 17));
         want("the owner turns it on all the same: then it's on", two.count() > 0);
+
+        beside(at);
 
         // the two small rings on the page
         Told p = new Told(new File(at, "page"));

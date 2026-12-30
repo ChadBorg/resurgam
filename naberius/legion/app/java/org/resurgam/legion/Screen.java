@@ -35,6 +35,7 @@ abstract class Screen extends Activity {
         super.onStart();
         started = droid.opened = true;
         dark = false;
+        droid.looks();
         sheet.whole();
         sheet.seen(true);
     }
@@ -83,6 +84,7 @@ abstract class Screen extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        droid.looks();
         droid.question();
     }
 

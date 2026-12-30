@@ -267,6 +267,7 @@ Each lies on top of the candles and ends by itself. Say one only when the screen
     Shell.set({fire: {on: true, bright: 5, hue: "auto", wild: 3, quick: 2, to: ["candles", "rest", "menu", "him", "looks", "files", "warns", "game"]}})
                                                 // all or some of it. bright 1 to 10, wild (how strongly it reacts) 1 to 5, quick 1 to 3. hue: "auto" (candles, and each device its own fire), "ember", "gold", "blue", "violet"
     // state().set.fire is the same, and {other, card}: other: Bifrost is there and hasn't been stopped, only one can have the rings. card: the owner hasn't been asked about that yet; {card: "seen"} when they have
+    //                       and {why}: "" it burns. Else one word for why not: "off" (by the owner), "other" (Bifrost), "menu" (both off in the maker's own menu), "battery", "away" (something else is in front). "own" and "shut" (can't be read, can't be written) only stand in the log, there's no line on the page then
     Shell.allow("rings")                        // {ok, words}. Opens Bifrost's page in Android's settings, where the owner can stop it or uninstall it
 
 What the shell sees to, whatever the page says:

@@ -2192,19 +2192,102 @@ public class Robo {
         }
     }
 
+    /** From now on the app runs on a device with rings round its sticks. */
+    private void lamps(Embers.Told t) throws Exception {
+        for (Map.Entry<String, String> e : t.made.entrySet()) android.provider.Settings.System.putString(app.getContentResolver(), e.getKey(), e.getValue());
+        Droid.LAMPS = t.at.getPath();
+        droid = new Droid(app);
+        java.lang.reflect.Field one = App.class.getDeclaredField("droid");
+        one.setAccessible(true);
+        one.set(app, droid);
+    }
+
+    /** The other app that colours the rings. "": it's there and may run. "stopped": as after "Force stop". "gone": taken off. */
+    private void bifrost(String how) {
+        String name = "com.moonbench.bifrost";
+        org.robolectric.shadows.ShadowPackageManager all = shadowOf(app.getPackageManager());
+        all.removePackage(name);
+        if (how.equals("gone")) return;
+        android.content.pm.PackageInfo i = new android.content.pm.PackageInfo();
+        i.packageName = name;
+        i.applicationInfo = new android.content.pm.ApplicationInfo();
+        i.applicationInfo.packageName = name;
+        i.applicationInfo.enabled = true;
+        i.applicationInfo.flags = android.content.pm.ApplicationInfo.FLAG_INSTALLED | (how.equals("stopped") ? android.content.pm.ApplicationInfo.FLAG_STOPPED : 0);
+        all.installPackage(i);
+    }
+
+    /**
+     * Legion comes up beside Bifrost, the owner stops it on Android's own page, and comes back. That is how the first real try went on 2026-12-30, and nothing burned: there each of the two screens has a focus of its own.
+     * What Android said there, in this order: the upper window paused, without the focus, stopped, and 106 seconds later started, resumed, with the focus. The lower one heard nothing at all and had its focus all the time.
+     */
+    @Test public void bifrost() throws Exception {
+        String before = Droid.LAMPS, hers = "2-41:11:0:255\n";
+        try {
+            for (boolean each : new boolean[] {true, false}) for (String how : new String[] {"stopped", "gone"}) for (boolean later : new boolean[] {false, true}) {
+                String on = (each ? "a focus for each screen" : "one focus for both") + ", " + how + (later ? " later, after \"Not now\": " : ": ");
+                app.getSharedPreferences("legion", 0).edit().clear().commit();
+                Embers.Told t = new Embers.Told(new File(System.getProperty("user.home"), "beside" + each + how + later));
+                bifrost("");
+                lamps(t);
+                BooleanSupplier burns = () -> !stands(t, "l").equals(hers) && stands(t, "l").startsWith("2-") && !stands(t, "l").startsWith("2-0:0:0") && !stands(t, "r").equals(hers);
+                ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+                idle(0);
+                RoboWebMessagePort p = page(main.get().sheet);
+                ActivityController<Cave> cave = cave(shadowOf(main.get())).create().start().postCreate(null).resume().visible();
+                main.topActivityResumed(false);
+                cave.topActivityResumed(true);
+                if (!each) main.windowFocusChanged(false);
+                cave.windowFocusChanged(true).topActivityResumed(false);
+                main.topActivityResumed(true);
+                if (!each) {
+                    cave.windowFocusChanged(false);
+                    main.windowFocusChanged(true);
+                }
+                idle(300);
+                Thread.sleep(300);
+                JSONObject fire = ask(p, "hello").optJSONObject("state").optJSONObject("set").optJSONObject("fire");
+                want(on + "Bifrost is there, so ours isn't lit, the owner is asked, and the page knows why", t.file("l") + t.file("r") + fire.optBoolean("on") + fire.optBoolean("other") + fire.optBoolean("card") + " " + fire.optString("why"), "falsetruetrue other");
+                ask(p, "set", "fire", Text.object("card", "seen"));
+                if (!later) want("(its page in Android's settings)", ask(p, "allow", "what", "rings").optBoolean("ok"));
+                for (int round = 0; round < 2; round++) {
+                    main.topActivityResumed(false).pause().windowFocusChanged(false).stop();
+                    idle(300);
+                    bifrost(round == 0 ? how : "");
+                    idle(300);
+                    main.restart().start().resume().topActivityResumed(true).windowFocusChanged(true);
+                    idle(0);
+                    want(on + (round == 0 ? "back in Legion it burns" : "started again by the owner: over to the owner's colour"), until(round == 0 ? burns : () -> stands(t, "l").equals(hers) && stands(t, "r").equals(hers), 3));
+                    fire = ask(p, "hello").optJSONObject("state").optJSONObject("set").optJSONObject("fire");
+                    want(on + "and the page says so", fire.optBoolean("on") + " " + fire.optBoolean("other") + " " + fire.optString("why"), round == 0 ? "true false " : "false true other");
+                }
+                // and without anything that happens to our windows, for a few minutes after "Show me Bifrost"
+                ask(p, "allow", "what", "rings");
+                bifrost(how);
+                want(on + "stopped where none of our windows notices, after \"Show me Bifrost\": it burns", until(burns, 3));
+                String logs = String.join("\n", org.robolectric.shadows.ShadowLog.getLogsForTag("Legion").stream().map(l -> l.msg).toArray(String[]::new));
+                want(on + "from outside one can see what was the matter", logs.contains("rings: no fire, Bifrost is on this device and may colour them") && logs.contains("rings: his fire burns"));
+                org.robolectric.shadows.ShadowLog.clear();
+                cave.pause().stop().destroy();
+                main.pause().stop().destroy();
+                idle(300);
+                droid.shell.fire.end();
+            }
+        } finally {
+            Droid.LAMPS = before;
+            bifrost("gone");
+            idle(0);
+        }
+    }
+
     /** The rings round the sticks: theirs while Legion is what the owner has before them, and theirs again in every way one can go. */
     @Test public void rings() throws Exception {
         File lamps = new File(System.getProperty("user.home"), "lamps");
         Embers.Told t = new Embers.Told(lamps);
         String hers = "2-41:11:0:255\n", before = Droid.LAMPS;
         android.content.ContentResolver all = app.getContentResolver();
-        for (Map.Entry<String, String> e : t.made.entrySet()) android.provider.Settings.System.putString(all, e.getKey(), e.getValue());
-        Droid.LAMPS = lamps.getPath();
         try {
-            droid = new Droid(app);
-            java.lang.reflect.Field one = App.class.getDeclaredField("droid");
-            one.setAccessible(true);
-            one.set(app, droid);
+            lamps(t);
             android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
             java.util.function.Predicate<String> ours = side -> {
                 String c = stands(t, side);

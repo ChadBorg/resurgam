@@ -375,7 +375,13 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
     }
 
+    /** One of our windows comes up or gets the focus. */
+    void looks() {
+        shell.fire.looks();
+    }
+
     void focused(Sheet s) {
+        looks();
         lights();
         if (typing == s) s.post(s::keyboard);
         typing = null;
