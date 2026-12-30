@@ -111,9 +111,9 @@ export function* crosses(me, g, {called = () => false} = {}) {
 }
 //   what comes after the bones in the scene (fury.js): across into his other hand, and there it becomes the grand staff (fused.js), which puts back what the scene has changed on him. The bats he scared off come home one after the other; the one he shot doesn't
 export function* staff(me, g, o = {}) { yield* crosses(me, g, o); homes(me, g.prey); yield* fuses(me, o); me.up = false }
-export const homes = (me, shot = null, late = 60) => me.flock.filter(b => b.mode === "given" && !b.due && b !== shot).forEach((b, i) => {
-  b.due = true; me.run((function* () {
-    yield late + 26 * i; Object.assign(b, {due: false, mode: "fly", x: clamp(b.r.x * 1.4, -100, 100), y: -GY - 24, fold: 1, near: 0, big: .92, phase: 1.6, down: true, tilt: 0, look: 0, sway: 0, push: 0, nod: 0, aside: 0, climb: 0, drop: 0, wake: 1, under: false, wide: false, mouth: 0, blink: 0, back: false})
+export const homes = (me, shot = null, late = 60) => me.flock.filter(b => b.mode === "given" && b.fled && b !== shot).forEach((b, i) => {          // only those that fled: the one he shot on another evening doesn't come back
+  b.fled = false; me.run((function* () {
+    yield late + 26 * i; Object.assign(b, {mode: "fly", x: clamp(b.r.x * 1.4, -100, 100), y: -GY - 24, fold: 1, near: 0, big: .92, phase: 1.6, down: true, tilt: 0, look: 0, sway: 0, push: 0, nod: 0, aside: 0, climb: 0, drop: 0, wake: 1, under: false, wide: false, mouth: 0, blink: 0, back: false})
     for (const d of [13, 15]) { b.y += d; yield 1 } b.down = false; b.fold = .4; b.tilt = b.x > 0 ? 40 : -40; yield 1; b.fold = 0; b.phase = 1.2; yield* returns(me, b)
   })(), "bat" + b.i)
 })
