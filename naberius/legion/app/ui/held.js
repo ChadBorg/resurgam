@@ -1,12 +1,12 @@
 // His right hand on the revolver, seen from the gun's left side: so the thumb and the tips of three fingers lie on our side, the trigger finger comes through the ring from beyond.
 // Measured on photographs, with the length of the cylinder as the measure: the web sits half a cylinder below the hammer, the thumb comes out of a thick ball, bends once and points forward over the frame. The fingers come round the front of the grip, one below the other, each a good half cylinder thick; between their claws and the ball of the thumb one sees the grip.
 // Everything is drawn in the gun's own frame (see revolver.js) and turned with it. The whole arm is drawn turned over in the picture, as in naberius.js.
-import {MAT as M, Sheet, smooth} from "./paint.js"
+import {MAT as M, Sheet, smooth, grain} from "./paint.js"
 import {arm} from "./naberius.js"
 import {RING, LOOP, MUZZLE, SILVER, revolver, kit, guard, trigger, loop, hook} from "./revolver.js"
 import {long, laid, JOINT, BEND} from "./long.js"
 import {winds} from "./winds.js"
-import {behind, before, pleads, fires, core, hand as inFire, FIRE} from "./pest.js"
+import {behind, before, pleads, rolls, core, hand as inFire, FIRE} from "./pest.js"
 const R = Math.PI / 180, FUR = M.fur, T = -1.1, CLAW = -.2
 export const WRIST = [-31, 17]          // where his wrist is
 export const turned = ([x, y], aim) => { const a = -aim * R, c = Math.cos(a), n = Math.sin(a); return [x * c - y * n, x * n + y * c] }
@@ -29,10 +29,13 @@ function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} =
 const crosses = (s, k, was, ring = guard) => { const d = s.data, own = d.slice(); ring(s, k); for (let i = 0; i < d.length; i += 4) { if (own[i] === was[i] && own[i + 3] === was[i + 3] || own[i] === M.dark || own[i] === d[i] && own[i + 3] === d[i + 3]) continue; const over = d[i] === M.iron; for (let j = 0; j < 4; j++) d[i + j] = own[i + j]; if (over) d[i + 3] = Math.max(16, own[i + 3] - 20) } }
 // Whatever was drawn since `was` gets darker by so many steps, black as in a cinder; only its fire doesn't. The gun is always a step darker than his hand: else black lies on black, and nobody finds his fingers
 const NIGHT = .9, blackens = (d, was, by, claws = true) => { for (let i = 0; i < d.length; i += 4) if (d[i] !== M.ember && (claws || d[i] !== M.claw) && (d[i] !== was[i] || d[i + 3] !== was[i + 3])) d[i + 3] = Math.max(16, d[i + 3] - Math.round(16 * by)) }
-// Before the fire of its own shot it's a black cut-out, nothing is drawn on it: only so does anybody know it. The light runs along its upper edge, white at the mouth and red towards the grip. What stands before the dark room and not before the fire gets a red line, or it's gone. The fire bursts out of the gap before the drum too: one flat jet to each side. ux: to which side its upper edge looks, in the picture
+// Before the fire of its own shot it's black iron: its outline is the darkest thing there is, inside one still sees that it's round and heavy. A hard light runs along its upper edge, white at the mouth and red towards the grip, a second one along the barrel, its front glows red, its back drowns, and in the steel there are scratches. Its signs are full of soot. The fire bursts out of the gap before the drum too: one flat jet to each side. ux: to which side its upper edge looks, in the picture
 function cut(s, was, [X, Y], ux) {
   const d = s.data, W = s.w, mine = new Uint8Array(W * s.h); for (let i = 0, j = 0; i < d.length; i += 4, j++) if (d[i] !== was[i] || d[i + 3] !== was[i + 3]) mine[j] = 1
-  const U = Math.sign(ux); for (let j = 0, i = 0; j < mine.length; j++, i += 4) if (mine[j]) { const far = Math.hypot(j % W - X, (j / W | 0) - Y), edge = !mine[j - 1] || !mine[j + 1] || !mine[j - W] || !mine[j + W], top = !mine[j - W] || Math.abs(ux) > .3 && !mine[j + U], l = top ? (far < 34 ? 4 : far < 52 ? 2 : 1) : edge && far > 58 ? 0 : null; d[i] = l == null ? M.dark : M.ember; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + 16 * (l ?? -7) }
+  const U = Math.sign(ux), set = (i, m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = Math.max(1, Math.round(128 + 16 * l)) }; for (let j = 0, i = 0; j < mine.length; j++, i += 4) if (mine[j]) {
+    const far = Math.hypot(j % W - X, (j / W | 0) - Y), edge = !mine[j - 1] || !mine[j + 1] || !mine[j - W] || !mine[j + W], top = !mine[j - W] || Math.abs(ux) > .3 && !mine[j + U], m = d[i], l = (d[i + 3] - 128) / 16, x = j % W, y = j / W | 0
+    if (top) set(i, M.ember, far < 34 ? 4 : far < 56 ? 2 : 1); else if (edge) set(i, far > 62 ? M.ember : M.dark, far > 62 ? -.4 : -7); else if (m === M.ember || m === M.eye || m === M.white || m === M.batRim || m === M.rim || m === M.dark || m === M.throat) set(i, M.dark, -7)
+    else { const v = (m === SILVER ? 2.6 + .5 * l : m === M.iron ? 1.1 + .8 * l : m === M.lining ? .2 + .5 * l : -.4 + .5 * l) - far / 50 + (far < 12 ? 1 : 0); if (v > 1.9) set(i, M.ember, far < 40 ? 1 : -.8); else if (v > .8) set(i, M.ember, -1.9); else if (v > -.5) set(i, M.ember, -3.4); else set(i, M.dark, -7); if (v < 1.9 && (x * 5 + y * 13) % 47 === 0 && far < 60) { set(i, M.ember, -1); if (mine[j - W + 1]) set(i - 4 * W + 4, M.ember, -1.4) } } }
   // on top it stands square to the barrel; below it strikes forward past the ring, or one doesn't see his finger in there any more
   for (const [m, lift] of [[.8, 1], [.6, 2], [.4, 4]]) for (const [x, y, l] of [[18.6, -5, [[-2, 0], [2, 0], [3.4, -5], [1.4, -12], [-.4, -8], [-3.4, -10], [-2.6, -4]]], [19.4, 8, [[-1, -1.4], [2.4, -2.6], [8, 1], [13.6, 7], [8.6, 5], [6, 7.4], [2, 3]]]]) s.poly(l.map(([a, b]) => [x + a * m, y + b * m]), M.ember, {flat: true, lift})
 }
@@ -54,7 +57,7 @@ export function held({elbow, wrist, aim = 0, cock = 0, ears, spin = 0, lit = 0, 
   s.turn(0, 0, -aim, size, X, Y); try {
     // beyond the gun: his palm, pressed against the back of the grip
     hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), -1.2, FUR) }, [M.pelt, -5])))
-    if (black) { const m = s.m, z = s.s; for (const [p, r, tones, i] of [[[8, 24], 27, ["S1", "S2"], 3], [[16, 20], 23, ["S2"], 6], [[36, 4], 27, ["S2", "S3"], 8], [[18, 12], 18, ["S2", "S3"], 5]]) fires(s, FIRE, g(p), r, tones, i); core(inFire(s, FIRE), (l, q) => g([MUZZLE + l / size, q / size])); s.m = m; s.s = z }          // the ball of its fire has rolled back as far as his fist: the gun stands black before it
+    if (black) { const m = s.m, z = s.s, f = inFire(s, FIRE), lies = l => l.map(([x, y, r, i]) => [...g([x, y]), r, i]); rolls(f, lies([[-16, 26, 15, 1], [2, 40, 17, 2], [24, 34, 18, 3], [0, 20, 19, 4], [20, 16, 20, 6], [30, 6, 17, 7]]), g([24, 12]), [30 * size, 23 * size]); core(f, (l, q) => g([MUZZLE + l / size, q / size])); s.m = m; s.s = z }          // the smoke of it has rolled back as far as his fist: the gun stands black before it
     const of = {cock, ears: ears ?? 0, spin, lit, fire, shine, eyes, raw, fits}, bare = d.slice(); as(1, () => (grown ? long(s, {...of, gape, cracks, grown, split, blind, seal, fire2: thru > 0}) : revolver(s, of)))
     if (black) cut(s, bare, s.map([MUZZLE, 0]), turned([0, -1], aim)[0]); else blackens(d, bare, dark + NIGHT); if (thru) inside(s, bare, thru, X, Y, aim)
     if (raw) { const m = s.m; before(s, g, aim, size); s.m = m }          // what isn't gun yet
@@ -69,10 +72,12 @@ export function held({elbow, wrist, aim = 0, cock = 0, ears, spin = 0, lit = 0, 
     // before it, each as thick as on his other hand: little finger, ring finger, middle finger. One sees their last two joints; the front ones stand out before the grip like steps
     const THUMB = [[-12, 8], [-6.8, 11.4], [-3, 15]], PULLS = [[-14, 1], [-15 - 2 * cock, -5 - cock], [-16 - 5 * cock, -9.4 + 2 * cock]].map(p => (neck ? swung(p, -BEND * neck) : p)), o = THUMB.map((p, i) => mix(p, PULLS[i], thumb))
     hand(() => rimmed(() => {
-      as(6, () => limb(s, k, [[-9.2 + 3 * F, 33.8 + 4 * F], [-13.8, 33.2 + 4 * F]], [6 + .4 * F, 5.8], [[-14.6, 33 + 4 * F], [-16.4, 32.4 + 4 * F], [-17.8, 31 + 4 * F]]))
-      as(5, () => limb(s, k, [[-6.2 + 4.4 * F, 27.8 + 2.8 * F], [-12.6, 26.8 + 2.8 * F]], [6.6, 6.4], [[-13.6, 26.4 + 2.8 * F], [-15.6, 25.6 + 2.8 * F], [-17.2, 24 + 2.8 * F]]))
-      as(4, () => limb(s, k, [[-3.2 + 4.6 * F, 21.8 + 1.9 * F], [-10.4, 20.4 + 1.9 * F]], [6.8, 6.6], [[-11.4, 19.9 + 1.9 * F], [-13.6, 19 + 1.9 * F], [-15.2, 17.2 + 1.9 * F]]))
+      as(6, () => limb(s, k, F ? [[-8, 38.2], [-11, 36.8], [-14, 37.2]] : [[-9.2, 33.8], [-13.8, 33.2]], F ? [5.8, 5.6, 5] : [6, 5.8], [[-14.6, 33 + 4 * F], [-16.4, 32.4 + 4 * F], [-17.8, 31 + 4 * F]]))
+      as(5, () => limb(s, k, F ? [[-1.8, 31.6], [-6.4, 29.8], [-12.6, 30]] : [[-6.2, 27.8], [-12.6, 26.8]], F ? [6.6, 6.4, 5.6] : [6.6, 6.4], [[-13.6, 26.4 + 2.8 * F], [-15.6, 25.6 + 2.8 * F], [-17.2, 24 + 2.8 * F]]))
+      as(4, () => limb(s, k, F ? [[1.4, 25], [-4, 22.9], [-10.4, 22.6]] : [[-3.2, 21.8], [-10.4, 20.4]], F ? [6.8, 6.6, 5.8] : [6.8, 6.6], [[-11.4, 19.9 + 1.9 * F], [-13.6, 19 + 1.9 * F], [-15.2, 17.2 + 1.9 * F]]))
     }, [M.dark, 0]))
+    // each knuckle is round and catches the light in front
+    if (F) hand(() => { for (const [x, y, r] of [[1.4, 25, 3.2], [-1.8, 31.6, 3.1], [-8, 38.2, 2.7]]) line(smooth([[x + r * .3, y - r * .9], [x + r * .9, y - r * .2], [x + r * .6, y + r * .6]], 3, false), black ? 1.4 : 2, black ? M.ember : M.iron, 1.4) })
     // his thumb with its thick ball lies across the steel: one sees the frame above it and below it
     hand(() => as(7, () => rimmed(() => { steel(smooth([[-32, 11.8], [-28, 9.4], [-22, 6.6], [-16, 6.4], [-11, 6.6], [-10, 11], [-14, 13.4], [-18.8, 14.6], [-21.6, 18.6], [-24.4, 24.6], [-29, 24.6], [-32, 21.6]], 3), -1.2, FUR); steel(smooth([[-29, 13], [-24, 10], [-18.6, 10], [-19, 13.4], [-22.4, 17.6], [-25.4, 22], [-28.6, 20]], 3), .3, FUR); limb(s, k, [[-19, 10], o[0], o[1]], [8, 7.4, 6.4], [mix(o[1], o[2], .3), mix(o[1], o[2], .7), o[2]], {lit: -1}) }, [M.dark, 0])))
     if (raw) { const m = s.m; pleads(s, g, aim, size); s.m = m }
@@ -87,6 +92,8 @@ function forearm(s, E, W) {
   s.group(() => {
     s.poly(smooth([at(end, -7.6), at(end * .6, -9), at(end * .2, -10.4), at(-6, -10), at(-11, -4), at(-10.6, 4), at(-5, 10.6), at(end * .3, 11), at(end * .7, 9), at(end, 7.8)], 3), M.coat, {puff: 7, lift: .2})
     for (const [u, w, v, q, d] of [[end - 1, -4, end * .5, -1, -2.4], [end - 2, 4, end * .4, 3, -2], [end * .3, -8, -3, 0, -2.4], [end * .24, 8, -4, 4, -1.6]]) s.line([at(u, w), at((u + v) / 2, (w + q) / 2 + 1), at(v, q)], [1.6, 1.4, .6], M.coat, {flat: true, lift: d})
+    // towards his body it goes into the shadow
+    s.poly(smooth([at(4, -10), at(-6, -10), at(-11, -4), at(-10.6, 4), at(-5, 10.6), at(6, 11), at(1, 4), at(3, -3)], 3), M.coat, {flat: true, lift: -2.6})
   }, M.rim, -1)
   // the cuff turned back over it: cut off straight, wider than his wrist, with its gold edge
   s.group(() => { s.poly([at(end - 4, -10.4), at(end + 6, -9.6), at(end + 6, 9.8), at(end - 4, 10.8)], M.coat, {puff: 5, lift: .8}); s.line([at(end + 5.4, -9.4), at(end + 5.4, 9.6)], 2, M.gold); s.line([at(end - 3.4, -10), at(end - 3.4, 10.4)], 1, M.gold, {lift: -.8}); for (const w of [-5, 0, 5]) s.dot(...at(end + 1, w), M.gold, .8, 2, 2) }, M.rim, -.6)
