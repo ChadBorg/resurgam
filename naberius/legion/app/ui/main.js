@@ -247,9 +247,9 @@ export class Main {
   }
   visit() { this.onVisit ? this.onVisit() : this.say("He sits on the other screen.") }
   // --- files
-  async device(h, first) {
+  async device(h, first, to) {                               // to: the folder to stand in. Not by way of this.at: keep() has just written there where one was
     this.keep(); this.last = h; const kept = this.trail?.[h]; if (kept?.length && !first) { this.pages = kept; this.show(this.page.i || 0, this.page.top ?? null); this.page.load(true); return }
-    const root = h + ":/", at = first && this.at[h] || root, way = []; let p = at; while (p.length > root.length) { way.unshift(p); p = p.slice(0, p.lastIndexOf("/")); if (p.length < root.length) p = root } way.unshift(root); this.pages = way.map(a => this.filesPage(a)); this.show(); await this.page.load()
+    const root = h + ":/", at = to || first && this.at[h] || root, way = []; let p = at; while (p.length > root.length) { way.unshift(p); p = p.slice(0, p.lastIndexOf("/")); if (p.length < root.length) p = root } way.unshift(root); this.pages = way.map(a => this.filesPage(a)); this.show(); await this.page.load()
   }
   keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.goal } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
   filesPage(at) {
@@ -264,9 +264,13 @@ export class Main {
           // A folder of pictures is a wall of pictures, the newest first
           const pics = r.items.filter(f => f.kind === "picture").length, wall = !M.pick && pics >= 8 && pics > .7 * r.items.length; if (wall && !S.by && sort.by !== "time") { sort = {by: "time", down: 1}; r = await get(0); if (r.status !== 200) return P.load() } P.wall = wall
           free = r.free; const quick = (r.quick || []).map(f => ({...f, quick: f.name})), have = new Set(quick.map(f => f.at)), rest = r.items.filter(f => !have.has(join(at, f.name))), list = [...top ? M.presses(h) : [], ...quick, ...(r.disks || []).map(d => ({...d, kind: "folder", disk: true})), ...rest].map(f => ({...f, at: f.at || join(at, f.name)})); items.length = 0; items.push(...list); total = r.total + list.length - r.items.length; P.off = total - r.total }
-        if (M.page === P) { M.refresh(); if (M.dawning && !bad) M.dawn(); if (P.want) { const i = items.findIndex(f => f?.name === P.want); P.want = ""; if (i >= 0) M.list.go(i) } else if (first && !bad && items[0]?.run && !M.list.i) M.list.go(items.findIndex(f => !f?.run)); M.sided() }
+        if (M.page === P) { M.refresh(); if (M.dawning && !bad) M.dawn(); if (P.want) { const w = join(at, P.want), was = M.list.i; P.want = ""; P.finds(w).then(i => { if (i >= 0 && M.page === P && M.list.i === was) M.list.go(i) }) } else if (first && !bad && items[0]?.run && !M.list.i) M.list.go(items.findIndex(f => !f?.run)); M.sided() }
       },
       more(i) { const first = Math.floor((i - P.off) / 500) * 500; if (!loading.has(first)) loading.set(first, (async () => { const r = await get(first); loading.delete(first); if (r.status !== 200) return r; r.items.forEach((f, k) => { items[first + k + P.off] = {...f, at: join(at, f.name)} }); if (M.page === P) { M.list.fill(true); M.sided() } return r })()); return loading.get(first) },
+      // On which line something lies, also beyond what has been fetched so far. -1: it isn't here
+      async finds(to) { let i; while ((i = items.findIndex(f => f?.at === to)) < 0 && !to.endsWith("/.")) { let k = 0; while (k < total && items[k]) k++; if (k >= total) break; await P.more(k); if (!items[k]) break } return i },
+      // The folder above one that was opened straight away (Legion begins where one was, "Show where it lies" goes to the file) hasn't been looked into yet
+      again() { if (!loaded) P.load() },
       // All there is, also what nobody has seen yet. Gives "" or why it didn't work
       async whole() { for (let k = 0; k < total; k++) if (!items[k]) { const r = await P.more(k); if (!items[k]) return r?.words || "The folder has just changed. Try again." } return "" },
       async all() { const t = setTimeout(() => M.say("Marking ..."), 250), why = await P.whole(); clearTimeout(t); if (why) return M.say(why, true); for (const f of items) if (f && !f.disk) M.marked.set(f.at, f); if (M.page === P) { M.list.fill(true); M.sided() } },
@@ -299,7 +303,7 @@ export class Main {
         const f = items[i]
         if (b === "a") { if (bad) return M.said?.picks?.[M.nth]?.run(); if (!f) return; if (f.run) return f.run(); if (f.kind === "folder") { M.open(M.filesPage(f.at)); M.keep(); return M.page.load() } if (M.pick) return; return M.look(f, P) }
         if (b === "x") return M.pick ? M.put(at) : M.send(M.marked.size ? [...M.marked.values()] : f && !f.disk ? [f] : []); if (b === "y") return M.pick ? M.folder(P) : P.mark(i); if (b === "start") return M.menu(P, f, S)
-        if (b === "b" && M.marked.size && !M.pick && M.pages.length < 2) { M.marked.clear(); M.list.fill(true); M.sided(); return } if (b === "b" && M.pages.length > 1) { M.back(); const k = M.page.items?.findIndex(f => f?.at === at); if (k >= 0) M.list.go(k); M.keep(); return } return false
+        if (b === "b" && M.marked.size && !M.pick && M.pages.length < 2) { M.marked.clear(); M.list.fill(true); M.sided(); return } if (b === "b" && M.pages.length > 1) { M.back(); const k = M.page.items?.findIndex(f => f?.at === at); if (k >= 0) M.list.go(k); else if (M.page.waits?.()) M.page.want = at.slice(at.lastIndexOf("/") + 1); M.keep(); return } return false
       },
       word: i => { const f = items[i]; return !f || f.run ? "" : f.kind === "folder" ? "" : sort.by === "time" ? month(f.time) : sort.by === "name" ? [...nameOf(f)][0].toUpperCase() : sort.by === "size" ? size(f.size) : KIND[f.kind] },
       jump(i, d) { const g = P.word, a = g(i), step = M.list.seen * M.list.cols; if (sort.by === "size") return i + d * step; let k = i + d; while (k > 0 && k < total - 1 && items[k] && g(k) === a) k += d; if (d < 0) { const b = g(k); while (k > 0 && items[k - 1] && g(k - 1) === b) k-- } return Math.abs(k - i) < 2 ? i + d * step : k }
