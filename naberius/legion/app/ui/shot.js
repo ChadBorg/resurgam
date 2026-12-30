@@ -3,7 +3,7 @@
 // At every moment there's one thing of the four: staff, creature, ring or gun. Called away in the middle, ends() sees to it that nothing stays behind.
 import {P, ease, lerp, clamp} from "./play.js"
 import {MAT as M} from "./paint.js"
-import {GY, LIE} from "./scene.js"
+import {CX, GY, LIE} from "./scene.js"
 import {set} from "./room-life.js"
 import {KEY, mixed} from "./beast.js"
 import {Hand, OX, OY, splits, lit, flap} from "./change.js"
@@ -90,8 +90,8 @@ function* fires(me, H, gun, b) {
   me.held = true; me.calms = true; s.breath = l.br = m.br = r.br = 0; p.pull = 0; p.jaw = 1; yield* to({pull: 1}, 4, ease.both, lies); yield* waits(11, lies)
   // picture by picture: fire at the mouth and in the gap, and nothing has moved yet. It's a shape before the fire, then the light goes through its skin and its bones stay black. The gun is up, and there the world stops: five pictures long nothing moves, not a flame, not a drop. Then everything at once. He doesn't stir
   const [x, y] = at(MOUTH), light = n => ({what: "flash", x: x - 5, y: y - 9, n, aim: AIM}), kicks = (elbow, deg, aim) => now({elbow, deg, aim}); Object.assign(p, {x, y, n: 1}); me.calms = false; dusk(me, 1); me.onSound?.("boom"); me.onFeel?.("pulse"); s.blow = [x, y]; s.wind = 0; me.stop("pest")
-  me.dead = b.slain = true; me.onShot?.(b); G.cock = 0; G.fire = true; l.lid = .5; s.shot = [light(0)]; G.black = true; kicks([38, -43], 44, 74); yield 1; kicks([40, -36.4], 44, 74); yield 1
-  s.shot = [light(2)]; p.n = 2; me.still = 1; yield 1; kicks([40, -46], 55, 89); me.still = 2; yield 1; G.black = false; smokes(me, at); sprays(me, x, y); flees(me); s.shot = null; G.fire = false; p.n = 3; s.chest = 1; kicks([41, -46], 57, 90); yield 1; p.n = 4; l.lid = 0; kicks([41, -46], 57, 87); yield 1
+  me.dead = b.slain = true; me.onShot?.(b); G.cock = 0; G.fire = true; l.lid = .5; s.shot = [light(0)]; blinds(me, x, y); G.black = true; kicks([38, -43], 44, 74); yield 1; kicks([40, -36.4], 44, 74); yield 1
+  s.shot = [light(2)]; p.n = 2; me.still = 1; yield 1; kicks([40, -46], 55, 89); me.still = 2; yield 1; G.black = false; smokes(me, at); sprays(me, x, y); flees(me); s.shot = s.flash = null; G.fire = false; p.n = 3; s.chest = 1; kicks([41, -46], 57, 90); yield 1; p.n = 4; l.lid = 0; kicks([41, -46], 57, 87); yield 1
   // that's what's left of it. It hangs in the air as long as the gun is gone, falls on the barrel as it comes back, and one thing in it hasn't understood yet
   Object.assign(p, {n: 5, eye: 0, sag: 0, beat: 1, sway: -1}); me.onSound?.("wet"); kicks([41, -46], 55, 83); yield 1; kicks([41, -46], 52, 80); yield 1; p.sag = .25; p.beat = 0; kicks([40, -45], 49, 77); yield 1; for (const [v, w] of [[.6, -1], [1, 1], [.88, .5], [1, 0]]) { p.sag = v; p.gap = 1; p.sway = w; if (v === 1) { knock(w ? -9 : -3); me.onSound?.(w ? "thud" : "wet", .6); if (w) me.onFeel?.("tap") } G.elbow = [38, -43]; G.deg = 44; G.aim = 75; yield* waits(2, lies) }
   s.chest = 0; me.held = false; let drip = 0; for (const [n, on] of [[9, 0], [3, 1], [2, .5], [12, 0], [3, 1], [2, .5], [17, 0], [3, 1], [3, .5], [14, 0]]) { p.beat = on; if (on === 1) { me.onSound?.("beat"); me.onFeel?.("tap", .5) } yield* waits(n, () => { lies(); p.sway = [0, .5, 0, -.5][(drip >> 3) % 4]; if (++drip % 9 === 4) me.puff(p.x - 12 + 5 * (drip % 3), p.y + 48, {vx: 0, vy: .6, g: .24, slow: 1, floor: GY + 6 + drip % 7, life: 200, fade: .01, m: M.eye, lift: -.8, w: 1, h: 3}) }) }
@@ -99,6 +99,12 @@ function* fires(me, H, gun, b) {
   p.gap = 0; const cord = {what: "tendon", thick: 3, slack: 2, from: [0, 0], to: [0, 0]}, from = [p.x, p.y]; s.shot = [cord]; me.onSound?.("coils", .7); const ties = () => { cord.from = at([45, 1]); cord.to = [p.x - 8, p.y + 10] }
   yield* to({...HOLD.raised, lit: .3, pull: .4}, 16, ease.both, k => { p.y = from[1] + 9 * k * k; p.x = from[0] - 2 * k; p.sway = k < .9 ? -.5 : .5; cord.slack = 2 * (1 - k); cord.shakes = k; ties(); l.tip = Math.round(-6 + 2 * k) }); yield* waits(9, i => { p.y += .5; cord.shakes = 1 + (i > 5); cord.thick = i > 5 ? 1.6 : 2.4; ties() })
   const bits = bursts(me, p); s.prey = null; s.shot = bits; knock(8); H.jerk(.7); me.onSound?.("split", .8); me.onFeel?.("tap"); me.run(falls(me, bits), "gore"); yield* waits(P(30)); yield* grows(me, gun, bits); yield* fights(me, gun); yield* puts(me, gun)
+}
+// As long as the shot stands only it gives light: the room is black and red, and every flame lies flat away from it. Then there's a spark on each wick, and one candle after the other finds back, those furthest away first. Each goes down once and comes up once
+const blinds = (me, x, y) => { me.s.flash = [CX + x, GY + y, 1, 95]; me.air.bursts(CX + x, GY + y); me.run(relights(me, CX + x, GY + y), "relights") }
+function* relights(me, x, y) {
+  const {s} = me, all = me.air.flames.flatMap((g, i) => g.map((f, k) => [i + "," + k, Math.hypot(f.x - x, f.y - y)])).sort((a, b) => b[1] - a[1]).map(([n], i) => [n, 14 + Math.round(3.4 * i)]); s.wicks = Object.fromEntries(all.map(([n]) => [n, "spark"]))
+  try { while (s.flash) yield 1; for (let t = 0; t <= all.at(-1)[1] + 12; t++) { for (const [n, on] of all) if (t === on) s.wicks[n] = "low"; else if (t === on + 12) delete s.wicks[n]; yield 1 } } finally { s.wicks = null }
 }
 // The blood goes where the shot went: up and away from him, in a few long drops
 const sprays = (me, x, y) => { const q = me.rand; for (let i = 0; i < 22; i++) { const v = 2 + 5 * q(), a = (118 + 50 * (q() - .5)) * Math.PI / 180, big = i % 4 === 0; me.puff(x + 4 * (q() - .5), y - 6 + 4 * (q() - .5), {vx: v * Math.cos(a), vy: -v * Math.sin(a), g: .3, slow: .95, floor: GY + 2 + 20 * q(), life: 90 + Math.floor(60 * q()), fade: .015, m: i % 5 ? M.eye : M.tongue, lift: i % 5 ? -1.4 : 1, w: big ? 2 : 1, h: big ? 4 : 2}) } }
@@ -135,7 +141,7 @@ function hatches(me, late = 24 * 9) { me.flock.filter(o => o.mode === "given" &&
 // ---- he's called away, or something else wants him. Before the shot nothing has happened: the ring is his staff again (snaps() in change.js), and the bat flies home. From the shot on the bat is dead and what it becomes is his, whatever stops the scene: everything that's left of it shoots to his hand and closes round it, within a second and before our eyes.
 // Gives false if there was nothing to end, "back" if nothing has happened, "his" if it's his now
 export function ends(me) {
-  if (!me.shot) return false; const {s} = me, L = s.armL, b = me.prey, dead = !!me.dead; for (const n of ["pest", "hover", "gore", "jerk", "beside", "cracks"]) me.stop(n)
+  if (!me.shot) return false; const {s} = me, L = s.armL, b = me.prey, dead = !!me.dead; for (const n of ["pest", "hover", "gore", "jerk", "beside", "cracks", "relights"]) me.stop(n); s.flash = null
   Object.assign(me, {still: 0, held: false, calms: false, shot: false, prey: null, dead: false, dusk: 0}); Object.assign(s, {hop: 0, chest: 0, sag: 0, lowL: 0, draught: s.draught || {}}); for (const h of [s.left, s.mid, s.right]) Object.assign(h, {x: 0, y: 0, tip: 0, ear: 0, jaw: 0, look: 0, lid: 0, down: 0})
   for (const p of me.gore || []) if (me.bits.includes(p)) Object.assign(p, {life: Math.min(p.life, 18), fade: .08}); me.gore = null
   if (dead) { L.tail = 0; gives(me) } else {
