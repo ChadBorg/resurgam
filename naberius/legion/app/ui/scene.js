@@ -108,7 +108,7 @@ export function draw(stage, s) {
   const blast = s.prey && (s.shot || []).find(f => f.what === "flash" && f.n !== 1); if (blast) put("glare" + blast.n, () => glare(blast.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: blast.n ? 0 : 2})
   if (s.wall) lamps.push(s.wall)          // light on the wall behind his gun, or it's black on black
   if (s.pest?.is === "struck") { const x = X + Math.round(s.pest.x), y = Y + Math.round(s.pest.y); put("pestglow", Pest.glow, x, y); lamps.push({x: x - 34, y: y + 4, z: 40, r: 62, k: 1.5}) }          // the shot lights the one it hits
-  if (s.pest?.is === "dares") lamps.push({x: X + Math.round(s.pest.x) - 20, y: Y + Math.round(s.pest.y) - 20, z: 40, r: 60, k: 1.1})
+  if (s.pest?.is === "dares" || s.pest?.is === "mounts") lamps.push({x: X + Math.round(s.pest.x) - 20, y: Y + Math.round(s.pest.y) - 20, z: 40, r: 60, k: 1.1})
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
@@ -159,6 +159,7 @@ export function draw(stage, s) {
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
   caught(true); if (s.pest?.is === "rises") { const {x, y, is, ...o} = s.pest; put("pestrises" + JSON.stringify(o), () => Pest.rises(o), X + Math.round(x), Y + Math.round(y)) }
   if (s.loads) { const {x, y, ...o} = s.loads; put("loads" + pose(o), () => Pest.loads(o), X + Math.round(x), Y + Math.round(y)); lamps.push({x: X + Math.round(x), y: Y + Math.round(y), z: 14, r: 26, k: 1, own: 1}) }
+  if (s.pest?.is === "mounts") put("pestlocks", Pest.locks, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   if (s.pest?.is === "struck") put("pestkick", Pest.kick, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
   for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
