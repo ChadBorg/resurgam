@@ -558,6 +558,19 @@ def marked_scripts():
         put(at("old", "tool.bat"), "sudo top"); errand(move(at("old"), at("new"))); errand(move(at("new", "tool.bat"), at("tool.bat"))); held("the owner's own, which errands have only moved", at("tool.bat"), False)
         errand(write("two.bat", "sudo ps"), ("move", {"pairs": [{"from": "two.bat", "to": at("two.bat")}, {"from": "two.bat", "to": at("2", "two.bat")}], "copy": True})); held("copied to two places, the first", at("two.bat")); held("the second", at("2", "two.bat")); want("both stand there with their fingerprint", [v[:2] for k, v in marks().items() if k.endswith("two.bat")], ["7-", "7-"])
         errand(*(write(f"many/{i}.bat", f"sudo ls {i}") for i in range(205)), move("many", at("many"))); held("one of two hundred in a folder", at("many", "204.bat")); want("they are one mark together", sum("many" in m for m in marks()), 1)
+        def slow(*steps):
+            """The clock runs a second ahead each time it's looked at. Gives how many folders were gone through."""
+            seen, tick, walk = [], [0], os.walk; clock = types.SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if k[0] != "_"})
+            def monotonic(): tick[0] += 1; return time.monotonic() + tick[0]
+            def walks(*a, **k):
+                for w in walk(*a, **k): seen.append(w[0]); yield w
+            clock.monotonic = monotonic
+            with instead(b, "time", clock), instead(b.os, "walk", walks): said = errand(*steps)[0]
+            want("it was moved", [no for _, no in said], [False] * len(said)); return len([w for w in seen if "games" in w])
+        for i in range(60): put(at("games", f"{i:02}", "a.jpg"), "x")
+        errand(write(at("games", "59", "mod.bat"), "sudo ip a")); put(at("games", "59", "mod.bat"), "sudo ip b"); put(at("games", "58", "start.bat"), "sudo ip c")
+        want("a folder of games without end is gone through only as long as there is time", slow(move(at("games"), at("Games 2"))) < 20, True); held("an errand's script far down in it, changed since", at("Games 2", "59", "mod.bat")); held("the owner's own in there", at("Games 2", "58", "start.bat"), False)
+        errand(*(write(f"lots/games/{i}/x.bat", f"sudo ip {i}") for i in range(205)), move("lots", at("lots"))); put(at("lots", "games", "204", "x.bat"), "sudo ip changed"); slow(move(at("lots", "games"), at("games 3"))); held("one in a folder that is marked as a whole", at("games 3", "204", "x.bat"))
         L.keep(box.path("marks"), {"made": {**marks(), "": "x", "odd": 7, "list": [1]}}); held("with odd entries among them", at("e.bat"))
         L.keep(box.path("marks"), {"made": {f"x{i}": "" for i in range(2500)}}); errand(write(at("last.bat"))); want("the list doesn't grow without end, and the oldest go", (len(marks()), "x0" in marks()), (2000, False)); held("the newest stays", at("last.bat"))
         for name, data in (("cut off", '{"made": {"a'), ("something else", "[1, 2]"), ("empty", "")):

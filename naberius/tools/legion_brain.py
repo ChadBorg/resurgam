@@ -1483,7 +1483,8 @@ class Errand:
         done, bad, lie, marks = 0, [], [], None
         with contextlib.suppress(OSError):      # then only scripts stay where they are
             marks = self._marks()
-        plan = [self._takes(src, to, marks) for src, to in pairs]
+        end = time.monotonic() + 5              # a folder full of games is gone through before a move that takes no time itself
+        plan = [self._takes(src, to, marks, end) for src, to in pairs]
         if any(plan):
             self._marks({self.guard.same(new): "" for takes in plan for new in takes.values()})
         for (src, to), takes in zip(pairs, plan):
@@ -1636,18 +1637,26 @@ class Errand:
             return True                         # nobody can tell just now
         return any(here == m or m.endswith(self.guard.way.sep) and here.startswith(m) for m in marks) or any(p.startswith(size_) for p in marks.values() if p) and print_of(full) in marks.values()
 
-    def _takes(self, src, to, marks):
-        """The scripts of errands that go along when that is moved: {before: after}. If there are too many, the whole folder, with a separator at the end."""
-        unknown, sep, end, takes, all_ = self.ran or self.resume or self.guard.ours(src), self.guard.way.sep, time.monotonic() + 5, {}, [src]
-        if os.path.isdir(src):
-            all_ = (os.path.join(at, n) for at, _, names in os.walk(src) for n in names if ending(n) in LEADS) if marks != {} or unknown else ()
-        for old in all_:
-            new = to + old[len(src):]
-            if ending(new) in LEADS and not (self.guard.ours(new) and self.guard.own(old)) and (ending(old) != ending(new) or self.guard.own(old) or self._touched(old, marks)):
-                takes[old] = new
-            if len(takes) > 200 or time.monotonic() > end:
-                return {src + sep: to + sep} if unknown or len(takes) > 200 else takes      # of theirs, what couldn't be looked at is still known by its fingerprint
+    def _takes(self, src, to, marks, end):
+        """The scripts of errands that go along when that is moved: {before: after}. If there are too many, the whole folder, with a separator at the end. Until "end" everything in it is looked at."""
+        unknown, sep, takes, folder = self.ran or self.resume or self.guard.ours(src), self.guard.way.sep, {}, os.path.isdir(src)
+        for at, _, names in (os.walk(src) if marks != {} or unknown else ()) if folder else [("", (), [src])]:
+            for old in (os.path.join(at, n) for n in names if not folder or ending(n) in LEADS):
+                new = to + old[len(src):]
+                if ending(new) in LEADS and not (self.guard.ours(new) and self.guard.own(old)) and (ending(old) != ending(new) or self.guard.own(old) or self._touched(old, marks)):
+                    takes[old] = new
+                if len(takes) > 200 or folder and time.monotonic() > end:
+                    break
+            if len(takes) > 200 or folder and time.monotonic() > end:
+                return {src + sep: to + sep} if unknown or len(takes) > 200 else {**self._known_in(src, to, marks), **takes}
         return takes
+
+    def _known_in(self, src, to, marks):
+        """The same for a folder that is too big to look at all of it: what the list says lies in there. So none of an errand's passes for the owner's afterwards, also if somebody has changed it since."""
+        sep = self.guard.way.sep; here = self.guard.same(src) + sep
+        if marks is None or any(m.endswith(sep) and here.startswith(m) for m in marks):
+            return {src + sep: to + sep}
+        return {src + sep + m[len(here):]: to + sep + m[len(here):] for m in marks if m.startswith(here) and os.path.lexists(src + sep + m[len(here):])}
 
     def _inside(self, full):
         """What a person has to read before that is opened, or None, and what to say about it."""
