@@ -13,7 +13,7 @@ const MID = .34, LONG = 56, WIDE = [[0, 9, 8], [.14, 15, 13], [.34, 18, 17], [.5
 const spine = ({lean = 0, curl = 0, long = 1, flat = 0, sunk = 0}) => {
   const n = 24, way = [[0, 0]], a = t => lean - 90 + curl * (t - MID) * 100, P = []; let p = [0, 0]; for (let i = 1; i <= n; i++) { p = off(p, a(MID + (1 - MID) * (i - .5) / n), LONG * long * (1 - MID) / n); way.push(p) } const up = [[0, 0]]; p = [0, 0]; for (let i = 1; i <= n; i++) { p = off(p, a(MID - MID * (i - .5) / n) + 180, LONG * long * MID / n); up.push(p) }
   const at = t => { const l = t < MID ? up : way, u = (t < MID ? (MID - t) / MID : (t - MID) / (1 - MID)) * n, i = Math.min(n - 1, Math.floor(u)); return [mix(l[i][0], l[i + 1][0], u - i), mix(l[i][1], l[i + 1][1], u - i)] }
-  const wide = (t, s) => { let i = 0; while (i < WIDE.length - 2 && WIDE[i + 1][0] < t) i++; const [a0, b0, f0] = WIDE[i], [a1, b1, f1] = WIDE[i + 1], k = Math.min(1, Math.max(0, (t - a0) / (a1 - a0))); return s > 0 ? mix(f0, f1, k) * (1 - .74 * flat) * (1 - .4 * sunk * Math.exp(-(((t - .36) / .2) ** 2))) : mix(b0, b1, k) * (1 - .24 * flat) }
+  const wide = (t, s) => { let i = 0; while (i < WIDE.length - 2 && WIDE[i + 1][0] < t) i++; const [a0, b0, f0] = WIDE[i], [a1, b1, f1] = WIDE[i + 1], k = Math.min(1, Math.max(0, (t - a0) / (a1 - a0))); return s > 0 ? mix(f0, f1, k) * (1 - .74 * flat) * (1 - .4 * sunk * Math.exp(-(((t - .36) / .2) ** 2))) : mix(b0, b1, k) * (1 - .24 * flat - 1.3 * Math.max(0, flat - 1)) }
   return {a, at, wide, q: (t, u) => off(at(Math.min(1, Math.max(0, t))), a(t) + 90, u)}          // q: a place on it, u to its belly (+) or its back (-)
 }
 // The edge of its fur on one side: teeth that hang towards its tail. f: how much of its width, much: how long they are
@@ -55,8 +55,10 @@ const face = (s, neck, k, deg, {eye, jaw, ears = 1, hurt = 0}) => { head(s, SHOT
   h.p("F0", [[32, 50], [38, 38], [54, 30], [76, 30], [80, 40], [66, 40], [50, 43], [40, 50]].map(([x, y]) => [x, y - (eye === "wide" ? 4 : 0)]), 0); h.l("F3", [[38, 40], [52, 33], [70, 31]].map(([x, y]) => [x, y - (eye === "wide" ? 4 : 0)]), 3, 0, 2); if (jaw <= -8) { h.p("K", [[12, 66], [27, 60], [44, 58], [58, 64], [70, 76], [72, 98], [56, 108], [36, 104], [20, 92], [13, 78]], 0); h.p("F1", [[16, 72], [30, 68], [44, 68], [58, 74], [68, 84], [68, 96], [54, 104], [38, 100], [24, 90]], 0); h.p("F2", [[30, 84], [44, 86], [60, 92], [54, 100], [38, 96]], 0); h.p("W", [[22, 66], [30, 66], [27, 82]], 0); h.l("B1", [[15, 70], [13, 82], [16, 96]], 4, 0, 2) }          // shut: only one long tooth stands over the lip
   if (eye === "hurt" || hurt) h.l("B1", [[48, 57], [46, 68], [49, 80]], 4, 0, 3) }
 // ---- all of it. Every number may lie between two. wingN, wingF: near and far; armN, armF, legN, legF: two angles each; hole: 0 to 1; out: the coat is empty
-export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 6, jaw = 6, eye = "wild", ears = 1, wingN = [128, 104, 1, 1], wingF = [96, 70, .9, .9], armN = [-58, -14], armF = [-30, 6], legN = [-70, -30], legF = [-95, -60], hole = 0, beat = 0, cold = false, hurt = 0, bare = false, size = 1, flat = 0, off_ = false, sunk = 0, ribs = 0, empty = false, grab = false} = {}) {
+export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 6, jaw = 6, eye = "wild", ears = 1, wingN = [128, 104, 1, 1], wingF = [96, 70, .9, .9], armN = [-58, -14], armF = [-30, 6], legN = [-70, -30], legF = [-95, -60], hole = 0, beat = 0, cold = false, hurt = 0, bare = false, size = 1, flat = 0, off_ = false, sunk = 0, ribs = 0, empty = false, grab = false, head = 0} = {}) {
   const s = new Sheet(330, 300, 165, 150), h = hand(s, SHOT, [0, 0], size), z = p => [p[0] * size, p[1] * size], S = spine({lean, curl, long, flat, sunk}), dn = S.a(.95) + 90
+  //   head: 1 only the head and its neck, for what hangs behind it
+  if (head !== 1) {
   if (!bare) wing(s, h, S.q(.12, -4), S.q(.66, -8), lean, wingF, true)
   limb(s, h, bones(S.q(.16, 6), lean, armF, 11, 12), 7, 4, lean + armF[1], [-34, 0, 34], true); limb(s, h, bones(S.q(.86, 4), dn, legF, 12, 12), 9, 4.4, dn + legF[1] + 20, [-36, -4, 28], true)
   if (!bare) wing(s, h, S.q(.12, -8), S.q(.62, -12), lean, wingN, false)
@@ -65,10 +67,12 @@ export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 
   for (let i = 0; i < ribs; i++) { const v = .22 + .1 * i, w = S.wide(v, 1); h.l("K", [S.q(v + .03, w * .8), S.q(v + .06, w * .3), S.q(v + .03, -w * .2)], 1.4, 4); h.l("F3", [S.q(v, w * .84), S.q(v + .03, w * .3), S.q(v, -w * .2)], 1.6, 4, 1) }          // its ribs under the hide, as many as it still has
   if (hole) holed(s, z(S.q(MID + .02, 2)), -lean, .72 * hole * size, beat, cold)
   limb(s, h, bones(S.q(.84, 0), dn, legN, 14, 13), 10 - 3 * flat, 4.6, dn + legN[1] + 20, [-38, -4, 30], false)
+  }
   // the neck, and the head on it. off_: it isn't there any more, only the torn end of its coat
   if (off_) { const q = S.q(.02, 2), l = [[-7, -5], [-3, 0], [-8, 3], [-2, 5], [-6, 9], [3, 8], [6, 0], [3, -7]].map(([a, b]) => [q[0] + a, q[1] + b * .8]); h.p("K", l.map(([a, b]) => [q[0] + (a - q[0]) * 1.24, q[1] + (b - q[1]) * 1.24]), 0); h.p("H1", l, 0) } else {
   const top = S.q(.05, 3), N = off(top, S.a(0) + 180 - 34 - bow, neck); s.group(() => { h.l("F1", [S.q(.12, 1), top, N], 17, 4, 15) }, 0); h.l("F2", [S.q(.12, 5), off(top, S.a(0) + 90, 3), off(N, S.a(0) + 90, 3)], 7, 4, 6)
   face(s, z(N), .308 * size, nod - lean, {eye, jaw, ears, hurt}) }
+  if (head === 1) return inked(s)
   if (armN && empty) { const l = bones(S.q(.15, 6), lean, armN, 13, 13); s.group(() => h.l("F0", l, 4, 3, 3), RIM, -2); h.l("F1", l, 1.6, 3, 1); paw(h, l[2], lean + armN[1] - 20, [-30, 0, 26]) } else if (armN) limb(s, h, bones(S.q(.15, 9 * (1 - .7 * flat)), lean, armN, 12, 12), 8, 4.4, lean + armN[1], grab ? [] : [-38, -4, 30], false)
   return inked(s)
 }
