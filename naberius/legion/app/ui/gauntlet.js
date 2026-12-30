@@ -82,9 +82,9 @@ function strains(s, O, out, sun) {
   }, M.steel, S(0)); const [x, y] = bent[3]; line(s, [[x, y], [x + 1.4, y - 3], [x + 4.4, y - 4.6]], 6)          // the one claw its wing has, at the bend
 }
 // The cuff. sun: 1 the light comes from the side of negative x, -1 from the other. Its points all look back to the elbow
-function cuff(s, lit, sun = 1, out = 0) {
+function cuff(s, lit, sun = 1, out = 0, deep = 0) {
   const O = [.5, 12.4], T = [[-13.6, 26], [-8.6, 31.4], [0, 36], [8.6, 31.4], [13.6, 26]], L = [[-6, 4], [-6.8, 9], [-10, 17], [-12.4, 22]], P = L.map(([x, y]) => [-x, y]), e = [0, 1, 2, 3].map(i => arc(T[i], T[i + 1], -1.8, 6)), f = (p, k) => over(O, p, k), [hi, lo] = sun > 0 ? [L, P] : [P, L], near = i => i < 2 === sun > 0
-  poly(s, [...L, ...e.flat(), ...P.slice().reverse()], 2); for (const i of [0, 3]) wine(s, [O, f(T[i], .94), ...e[i].map(p => f(p, .88)), f(T[i + 1], .94)], near(i) ? .6 : -.8); poly(s, [O, ...e[1].map(p => f(p, .9)), ...(Q ? e[2].map(p => f(p, .9)) : [])], Q ? 2 : 3)
+  poly(s, [...L, ...e.flat(), ...P.slice().reverse()], 2); for (const i of [0, 3]) wine(s, [O, f(T[i], .94), ...e[i].map(p => f(p, .88)), f(T[i + 1], .94)], (near(i) ? .6 : -.8) - deep); poly(s, [O, ...e[1].map(p => f(p, .9)), ...(Q ? e[2].map(p => f(p, .9)) : [])], Q ? 2 : 3)
   if (!Q) line(s, [[-3.6 * sun, 5], [-3.8 * sun, 9], [-5.6 * sun, 13]], 5); for (const i of [1, 3]) if (!Q) { const d = sun; line(s, [f([T[i][0] + d, T[i][1]], .16), [T[i][0] + d, T[i][1] - 1]], 0) } for (const i of [0, 1, 3, 4]) line(s, [O, T[i]], near(i > 2 ? 3 : 0) ? 4 : 3)
   line(s, [...hi, T[sun > 0 ? 0 : 4]], 5); line(s, [...lo, T[sun > 0 ? 4 : 0]], 3); e.forEach((p, i) => line(s, p, near(i) ? 5 : 4)); for (const [i, t] of T.entries()) line(s, [t, i % 4 ? f(t, 1.08) : [t[0], t[1] + 3]], near(i > 2 ? 3 : 0) ? 5 : 4); if (out) strains(s, O, out, sun); else cut(s, -4, 17, lit); if (Q) poly(s, [[-5.4, 6], [-5, -5], [5, -5], [5.4, 6]], 1); bands(s, Q ? [[5.6, 7, 1], [1.8, 6.4, 1]] : [[6, 7, 1], [2.6, 7, 1], [-.8, 6.4, 1]]); stone(s, ...O, 5, {lit})
 }
@@ -99,7 +99,7 @@ const RUNS = {
   stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-3, 19.6], [3, 24], [6, 28], [4.4, 31.4], [1.4, 31]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
   fore: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]]], turns: [[9.4, 1]]},
   upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [3, 20.6], [-1, 25.4], [-4, 30], [-2.6, 33.6], [.4, 33]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
-  bent: {thick: [[[-9.4, 1], [-3, 4], [4, 5.6], [9.4, 6]]], turns: [[1, -1], [6.6, 1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round only where they part, and the lower half stays free, or one couldn't tell them from each other
+  bent: {thick: [[[-9.4, 1], [-6.4, 6], [-.4, 8.4], [4.4, 13], [3.4, 20], [-.4, 22]]], turns: [[1, -1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
 // The arm as it lies on the sheet: o its lower end, a which way the hand is, u0 how far above o it begins. Its edges are measured, so whatever goes round it lies close, however thick the cloth is there
 function limb(s, o, [ax, ay], u0) {
   const from = s.data.slice(), get = (t, v) => { const x = Math.floor(o[0] - ax * (u0 + t) - ay * v) + s.ox, y = Math.floor(o[1] - ay * (u0 + t) + ax * v) + s.oy; return x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : (y * s.w + x) * 4 }, much = new Map()
@@ -127,7 +127,7 @@ function runner(s, pts, map, {dig, sap, thick, ends}) {
 // A thorn: broad where it grows out, 3 points long, its point the lightest. h: which side it stands on, l: how much of it is still outside
 const thorn = (s, [x, y], [a, b], [u, v], h, l, w) => { for (let j = 0; j <= l; j++) { const d = (j + w) * h; steel(s, x + a * d + u * j * .5, y + b * d + v * j * .5, j === l ? 6 : 5); if (j < 2) steel(s, x + a * d + u * (j * .5 - 1), y + b * d + v * (j * .5 - 1), 2) } }
 export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
-  const {thick, thin, turns} = RUNS[part], arm = limb(s, o, a, u0), {at, edge} = arm; if (dig) bitten(s, arm, turns, dig, {stump: 30, fore: 10, upper: 28, bent: 12}[part])
+  const {thick, thin, turns} = RUNS[part], arm = limb(s, o, a, u0), {at, edge} = arm; if (dig) bitten(s, arm, turns, dig, {stump: 30, fore: 10, upper: 28, bent: 20}[part])
   s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach(p => runner(s, p, at, {dig, sap, thick: true})) }, 0)
   if (dig < .7) for (const [y, side] of turns.filter(([y]) => y > 0)) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
@@ -166,5 +166,5 @@ export const rimmed = (s, x, y, lit, k) => s.put(x, y, M.steel, 0, 0, S(s.data[(
 export function cuffed(s, elbow, wrist, on, {thumb = 1, comes = false} = {}) {
   if (comes) elbow = [wrist[0], wrist[1] - 9]; const [a, b] = way(elbow, wrist), long = reach(elbow, wrist), n = [-b * thumb, a * thumb], sun = n[0] * (on.flip ? -1 : 1) + n[1] > 0 ? 1 : -1, U = comes ? y => y * (y < 9 ? .55 : .5) + 2 : far(long), k = comes ? 0 : Math.min(1, (17 * long + 7) / 13)
   const at = ([x, y]) => [wrist[0] - a * U(y) + n[0] * x, wrist[1] - b * U(y) + n[1] * x]; if (k) at.sign = y => { const [p, q] = at([0, y]); return [Math.round(p - a * 7.8), Math.round(q - b * 7.8), Math.abs(a) > Math.abs(b)] }
-  laid(at, () => edged(s, () => cuff(s, on.lit2 ?? .75, sun, on.out || 0), on.flip))
+  laid(at, () => edged(s, () => cuff(s, on.lit2 ?? .75, sun, on.out || 0, b < -.6 ? 1.8 : 0), on.flip))
 }
