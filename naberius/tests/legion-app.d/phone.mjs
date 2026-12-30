@@ -39,7 +39,7 @@ async function world(pc) {
   const c = {document: doc, window: {}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}}, fetch: fetch_, addEventListener() {}, crypto: globalThis.crypto, AbortController, URL, Blob, console, Uint8Array, Date, Intl,
     setTimeout: (f, ms) => { if (ms < 1000) setImmediate(f); else later.push(f); return ++n }, clearTimeout() {}, setInterval: f => { every.set(++n, f); return n }, clearInterval: i => every.delete(i)}
   vm.createContext(c); vm.runInContext(code, c); await rest()
-  const its = vm.runInContext("typeof oclock === 'undefined' ? {when, oclock: () => ''} : {when, oclock}", c), list = ids.illlist, w = {its, ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
+  const its = vm.runInContext("typeof oclock === 'undefined' ? {when, oclock: () => ''} : {when, oclock, dayName}", c), list = ids.illlist, w = {its, ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
     async press(words) { const b = list.all(k => k.tag === "button" && k.textContent === words && !k.disabled)[0]; if (!b) throw new Error("no button: " + words + " but " + w.buttons()); b.onclick(); await rest() },
     async open() { ids.ill.onclick(); await rest() }, async tick() { for (const f of [...every.values()]) f(); await rest() }}
   return w
@@ -64,6 +64,9 @@ want("what a stranger wrote is only text", [w.text().includes("<img src=x onerro
 want("and what isn't in the list is counted", w.text().includes("And 3 more that aren't in the list."), true)
 await w.tick(); await w.tick()
 const {when, oclock} = w.its; want("midnight, noon, one digit, on a phone that is set to 24 hours", ["00:12", "09:14", "12:00", "14:20", "23:59"].map(t => oclock(new Date("2026-01-05T" + t + "Z"), "UTC")), ["12:12 AM", "9:14 AM", "12:00 PM", "2:20 PM", "11:59 PM"].map(at))
+{ const zone = process.env.TZ, hour = t => new Date(t).getTime() / 1000; process.env.TZ = "America/New_York"         // there a day in March has 23 hours, and one in November 25
+  want("the day before, also where the clocks are changed", [["2026-03-08", "2026-03-09T00:30"], ["2026-03-07", "2026-03-08T23:30"], ["2026-10-31", "2026-11-01T23:30"], ["2026-11-01", "2026-11-02T00:10"], ["2026-12-31", "2027-01-01T00:00"]].map(([d, now]) => w.its.dayName(d, hour(now))), Array(5).fill("Yesterday"))
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone }
 want("and so everywhere else on the page", [/^\d+:\d\d\u00a0[AP]M$/.test(when(now - 7200)), (src.match(/toLocaleTimeString/g) || []).length], [true, 1])
 want("nobody has pressed: nothing was sent, only asked for", posts(w), [])
 
@@ -96,7 +99,11 @@ pc.seal = "s2"; pc.reply = {state: "waits"}; await w.press("Try again"); want("t
 pc.answer = () => null; await w.tick(); want("no line: it says so, and what was there stays", [w.text().startsWith("I can't reach the mother box."), w.days().length], [true, 1])
 w.ids.back.onclick(); before = w.asked.length; await w.tick(); want("closed: it asks no more, and the page behind it is back", [w.asked.length - before, w.ids.ills.hidden, w.ids.all.inert], [0, true, false])
 pc.answer = () => ({status: 404, problem: "nothing", words: ""}); w = await world(pc); await w.open(); want("an older PC", w.text(), "Your PC is too old for this list. It comes with its next update.")
-pc.answer = () => list([]); w = await world(pc); await w.open(); want("nothing failed", [w.text(), w.buttons()], ["Nothing. Neither today nor in the 7 days before.", []])
+pc.answer = () => list([]); w = await world(pc); await w.open(); want("nothing failed", [w.text(), w.buttons()], ["Nothing in the last 7 days.", []])
+want("and beside its title stands how far back it goes, in the same words as on the Thor", src.includes(`<h1>What didn't work</h1><div class="where">The last 7 days</div>`), true)
 pc.answer = () => ({status: 401}); w = await world(pc); await w.open(); want("this phone isn't linked any more: that stands in front of everything", [w.ids.out.hidden, w.ids.all.inert], [false, true])
+{ const heads = async heads => { const w = await world({heads, answer: () => list([])}); return w.ids.heads.all(k => k.tag === "b").map(b => [b.textContent, b.attrs["data-power"]]) }
+  want("whether a device charges stands at its name as one word, and what one reads stays the same", await heads([{head: "go", on: true, battery: 71, charging: true}, {head: "thor", on: true, battery: 100, charging: false}, {head: "box", on: true, battery: null}, {head: "phone", on: true}]), [["Go 71%", "charging"], ["Thor 100%", "resting"], ["PC", ""]])
+  want("one that's away, and one whose Legion is older", await heads([{head: "go", on: false, battery: 71, charging: null}, {head: "thor", on: true, battery: 63}]), [["Go off", "unknown"], ["Thor 63%", "unknown"]]) }
 want("it is only ever a press that writes to the PC here", /setInterval\([^)]*post\(|setInterval\([^)]*again\(/.test(code), false)
 console.log(bad ? `WRONG: ${bad}` : `the phone's page: ${tried} checks of what didn't work, all right`); process.exit(bad ? 1 : 0)

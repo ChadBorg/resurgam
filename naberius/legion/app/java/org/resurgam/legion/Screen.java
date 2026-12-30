@@ -20,7 +20,7 @@ abstract class Screen extends Activity {
     /** adb shell dumpsys activity org.resurgam.legion: how it stands, in numbers. */
     @Override public void dump(String before, java.io.FileDescriptor to, java.io.PrintWriter out, String[] args) {
         super.dump(before, to, out, args);
-        if (droid != null) out.println(before + droid.shell.dump());
+        if (droid != null) out.println(before + droid.dump());
     }
 
     @Override protected void onCreate(Bundle saved) {

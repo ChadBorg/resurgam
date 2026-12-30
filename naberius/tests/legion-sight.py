@@ -395,7 +395,7 @@ def go_looks():
     """"legion sight thor" on the Go, with a pretend window."""
     own = Log(); w = World("golooks", "go", "thor"); thor = Thor(w.app()); until(lambda: "app" in w.box.sights.able); log_ = f"{top}/told"
     glass = f"{top}/glass"; put(glass, f"#!/bin/sh\nNABERIUS_RIG_LOG='{log_}' exec python3 -I '{here}/sight_rig.py' window\n"); os.chmod(glass, 0o700); os.environ["NABERIUS_GLASS"] = glass
-    told = lambda: [json.loads(l) for l in (get(log_) or b"").decode().split("\n") if l]
+    told = lambda: [json.loads(l) for l in (get(log_) or b"").decode().split("\n")[:-1]]          # what stands behind the last end of a line is still being written
     out = []; t = threading.Thread(target=lambda: out.append(S.on_go(types.SimpleNamespace(**{**vars(L), "ALONE": True}), f"{w.at}/go/state", w.heads["go"], "thor"))); t.start()
     want("the window gets the Thor", until(lambda: {"in": "your Thor"} in told(), 10), True)
     on = lambda: [x["state"] for x in w.heads["go"].ask("GET", "/sight")["sights"]]

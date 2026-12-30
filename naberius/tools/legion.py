@@ -74,6 +74,8 @@ V = 1                                   # grows when an older one couldn't follo
 HEADS = ("go", "thor", "box", "phone")
 YOUR = {"go": "your Go", "thor": "your Thor", "box": "the mother box", "phone": "your phone"}
 OPEN = ("waiting", "working", "asking")
+SUPPLY = os.environ.get("NABERIUS_SUPPLY") or "/sys/class/power_supply"     # where Linux says how a battery is
+LOOKS, FED = 4, 15                      # seconds between two looks at whether it charges, and at least between two questions only to say so: at its limit a battery can't decide
 HOLD = 50                               # seconds the PC keeps a question for news open
 REST = 600                              # and until it offers an older app a file again that found no room there
 LATE = 60                               # seconds a signature is good for
@@ -2593,7 +2595,7 @@ class Desk:
             if state == "unlinked" and (head != "thor" or "app" not in self.box.keys):
                 continue
             info, last = self.box.info.get(head, {}), self.box.last.get(head)
-            out.append({"head": head, "name": NAMES[head], "your": YOUR[head], "state": state, "words": words, "free": room(self.box.folder) if head == "box" else info["free"] * 10**9 if "free" in info else None, "battery": info.get("battery"),
+            out.append({"head": head, "name": NAMES[head], "your": YOUR[head], "state": state, "words": words, "free": room(self.box.folder) if head == "box" else info["free"] * 10**9 if "free" in info else None, "battery": self.box.says(head, "battery", near=state == "unlinked"), **({} if head == "box" else {"charging": self.box.charging(head)}),      # only the app is linked: the Thor's files aren't to be seen, but it says how full it is
                         "seen": round(time.time()) if head == "box" or self.box.polls[head] else round(time.time() - time.monotonic() + last) if last else None, "ms": info.get("ms")})
         app = self.box.keys.get("app")
         return {"look": 1, "devices": out, "app": {"on": bool(self.box.polls["app"]) or time.monotonic() - self.box.last.get("app", -1e9) < 20, "since": round(app.get("since") or 0)} if app else None}
@@ -2947,9 +2949,9 @@ class Desk:
         if q.get("of") != self.box.of or after > self.box.turn:
             after = 0
         end = time.monotonic() + (hold if q.get("hold") == "1" and after else 0)
-        one, him = q.get("one") == "1", self.box.one
+        one, him, fed = q.get("one") == "1", self.box.one, lambda: max(self.box.fed.values(), default=0)
         with self.box.news, him.line((who, True), one):
-            while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and not (one and him.due(who, after)) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
+            while not (new := [j for j in self.jobs.values() if j["turn"] > after and not j["part"]]) and not (one and (him.due(who, after) or fed() > after)) and after and (left := end - time.monotonic()) > 0 and not self.box.bye.is_set() and self.box.keys.get(who) is key:
                 if gone and gone():             # the window was ended, not closed: he's soon free again
                     raise ConnectionAbortedError
                 self.box.news.wait(min(him.nap(left) if one else left, 4))
@@ -2958,7 +2960,7 @@ class Desk:
             if not after:
                 closed_ = [j["id"] for j in self.jobs.values() if j["state"] not in self.OPEN and not j["part"]][:-30]
                 new = [j for j in new if j["id"] not in closed_]
-            return {"of": self.box.of, "now": self.box.turn, "copies": [self.view(j) for j in new], **(him.give(who, after) if one else {})}
+            return {"of": self.box.of, "now": self.box.turn, "copies": [self.view(j) for j in new], **({**him.give(who, after), "fed": fed()} if one else {})}
 
     def one(self, who, id_, after, hold=20):
         """One copy, as soon as there is something new about it."""
@@ -3624,7 +3626,7 @@ class Failed:
             did = f"{cap(way)}. {did}" if way else did
             do = do if "start it again" not in do.lower() or self.again(l) else "Copy them once more." if many else ""
         elif l["kind"] == "errand" and l["name"]:
-            did = f"You asked: “{l['name']}”. {did}".rstrip()
+            did = f"You asked: “{l['name']}”{'' if l['name'][-1] in '?!' else '.'} {did}".rstrip()
         return what, did, do
 
     def again(self, l):
@@ -3911,6 +3913,7 @@ class Box:
         self.spoken, self.tried, self.served = 0, {}, set()         # tried: when an older app found no room for a file. served: what a device has read to its last byte
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
         self.came = 0                                           # when a device came back last
+        self.fed = {}                                           # when current last began or ceased to go into whose battery
         self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
             self.keys["box"] = {"key": secrets.token_hex(32), "since": time.time()}
@@ -4074,8 +4077,11 @@ class Box:
         """Milliseconds. Goes only forward, whatever is done to the PC's clock."""
         return int((self.started + time.monotonic() - self.since) * 1000)
 
+    def near(self, who):
+        return bool(self.polls[who]) or time.monotonic() - self.last.get(who, -1e9) < 20
+
     def on(self, head):
-        return head == "box" or any(bool(self.polls[h]) or time.monotonic() - self.last.get(h, -1e9) < 20 for h in self.whole(head))
+        return head == "box" or any(self.near(h) for h in self.whole(head))
 
     @staticmethod
     def whole(head):
@@ -4085,11 +4091,20 @@ class Box:
     def linked(self, head):
         return head in ("box", "phone") or any(h in self.keys for h in self.whole(head))     # the phone's page can be opened later
 
+    def says(self, head, what, near=False):
+        """What a device has said of itself last: "battery", "free" (GB) or "charging". The Thor is two, and the newer word counts. near: only from one that is there now."""
+        with self.lock:
+            all_ = [i for h in self.whole(head) if what in (i := self.info.get(h, {})) and (not near or self.near(h))]
+            return max(all_, key=lambda i: i["at"])[what] if all_ else None
+
+    def charging(self, head):
+        """Whether current goes into its battery: True, False, or None when nobody knows: it's away, or its Legion is older and doesn't say."""
+        return self.says(head, "charging", near=True)
+
     def heads(self):
         with self.lock:
             known = [h for h in HEADS if any(w in self.keys for w in self.whole(h))]
-            info = lambda h: {k: v for w in reversed(self.whole(h)) for k, v in self.info.get(w, {}).items() if k in ("battery", "free")}
-            return [{"head": h, "on": self.on(h), "battery": None, "free": None, **(info(h) if h != "box" else {"free": room(self.folder) // 10**9})} for h in known]
+            return [{"head": h, "on": self.on(h), **({"battery": self.says(h, "battery"), "free": self.says(h, "free"), "charging": self.charging(h)} if h != "box" else {"battery": None, "free": room(self.folder) // 10**9})} for h in known]
 
     def pair(self):
         with self.lock:
@@ -4460,7 +4475,10 @@ class Box:
         one, post = self.one.knows(who, q), who == "go" and q.get("post") == "1"
         self.failed.heard(who, q, number("clock"))
         with self.news, self.one.line((who, False), one):
-            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
+            was, fed = self.info.get(who, {}).get("charging"), {"0": False, "1": True}.get(q.get("charging"))
+            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}, **({} if fed is None else {"charging": fed}), "at": time.monotonic()}         # in GB
+            if fed != was:                      # the pages and the windows that are open hear it now. Not whoever says it, and not a service that nobody looks at
+                self.turn += 1; self.fed[who] = self.turn; self.news.notify_all()
             away, before = not self.desk.there(who), self.desk.state(who)[0] if who in ("go", "thor") else ""
             self.desk.sight[who] = q.get("look")
             if self.sights:
@@ -4486,7 +4504,7 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and (head not in f["took"] or who == "phone") or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or max(self.renewed, self.came) > after) or self.sights and self.sights.due(who) or post and bool(self.failed.due())
+                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or max(self.renewed, self.came) > after) or live and any(t > after for h, t in self.fed.items() if h != who) or self.sights and self.sights.due(who) or post and bool(self.failed.due())
                     if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     if gone and gone():         # its Legion was ended, or this line is an old one: soon it counts as off, not after more than a minute
@@ -4498,7 +4516,7 @@ class Box:
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and (head not in f["took"] or who == "phone" and f["turn"] > after > 0) and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
-                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {}), **(self.failed.give() if post and ticket in self.polls[who] else {})}
+                        **({"fresh": self.renew.tells(self.app()) if not after or self.renewed > after else self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {}), **(self.failed.give() if post and ticket in self.polls[who] else {})}
             finally:
                 self.failed.ends[who] = time.monotonic()
                 if ticket in self.polls[who]:
@@ -4742,11 +4760,18 @@ class Box:
         with self.desk.lock:
             return time.monotonic() - self.carried > 90 and not self.landing and not self.desk.asks and not self.desk.coming and not any(j["state"] == "going" for j in self.desk.jobs.values())
 
+    def app(self):
+        """The number of the app on the Thor, as it says it itself. 0: it hasn't yet."""
+        v = self.failed.known["versions"].get("app", "")
+        n = [int(p) for p in v.split(".")] if VERSION.fullmatch(v) else []
+        return (n[0] - 1) * 100 + n[1] * 10 + n[2] if len(n) == 3 else 0          # the way back from version()
+
     def told(self):
-        """There is a new app for the Thor."""
+        """There is a new app for the Thor. Gives whether the one there listens."""
         with self.news:
             self.turn += 1; self.renewed = self.turn
             self.news.notify_all()
+            return self.on("app")
 
     def leave(self, code):
         self.over = code; self.close()
@@ -5009,7 +5034,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
             first, size, there = box.desk.number(q.get("first")), box.desk.number(q.get("size")), box.renew.about()["size"]
             if not 0 <= first < there or size < 1:
                 raise No(416, "range", "The file ends before that.")
-            return self.piece(*box.renew.piece(first, size))
+            with box.renew.giving(first, size) as piece:
+                return self.piece(*piece)
         if part[0] == "look":
             if post and part[1:] == ["piece"] and self.who in ("go", "thor"):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
@@ -5088,7 +5114,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["failed", "post"] and self.who == "go":
                 return box.failed.posted(body)
             if part == ["renew"] and self.who in ("app", "box") and box.renew:
-                return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who)
+                return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who, box.app())
         else:
             if part == ["wait"]:
                 return box.wait(self.who, self.key, q, gone=self.hung_up)
@@ -5103,7 +5129,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["failed"]:
                 return box.failed.all()
             if part == ["app"] and self.who == "app" and box.renew:
-                return box.renew.about()
+                return box.renew.begins()
         raise No(404, "nothing")
 
     def send(self, id_):
@@ -5323,6 +5349,7 @@ class Head:
         self.slips, self.deaf, self.version = Slips(at), None, release()        # deaf: the PC, as it runs now, that knows no list of what didn't work
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
         self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
+        self.fed, self.fed_at = None, -1e9      # whether it charges, as the PC knows it, and since when
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
         self.pace, self.slow = Pace(self.most), Pace(lambda: self.speed * 1e6)          # all copies here and from here together, and what is sent
 
@@ -5497,7 +5524,7 @@ class Head:
         slept = lambda: time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() if hasattr(time, "CLOCK_BOOTTIME") else 0
         before, end = slept(), time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0 and not self.bye.is_set():
-            ready = select.select([sock] + ([self.pokes] if self.pokes is not None else []), [], [], min(left, 10, max(.05, self.held_back - time.monotonic()) if self.held_back else 10))[0]
+            ready = select.select([sock] + ([self.pokes] if self.pokes is not None else []), [], [], min(left, 10 if self.fed is None else LOOKS, max(.05, self.held_back - time.monotonic()) if self.held_back else 10))[0]
             if sock in ready:
                 return
             if ready:                           # a command left something to send
@@ -5506,6 +5533,8 @@ class Head:
                     raise Away("poked")
             if slept() - before > 3:
                 raise Away("slept")
+            if self.fed is not None and time.monotonic() - self.fed_at >= FED and (now := self.supply()[1]) not in (None, self.fed):
+                raise Away("poked")             # the others hear it with the next question, and that's asked now
             if self.held_back and time.monotonic() >= self.held_back:
                 self.sort()
         raise Away()
@@ -6101,14 +6130,26 @@ class Head:
             if self.held_back and time.monotonic() >= self.held_back:
                 self.sort()
 
-    def battery(self):
+    @staticmethod
+    def supply():
+        """How full its battery is, and whether current goes in: True, False, or None if it doesn't say. The cord alone means nothing, and at the top the word doesn't either: there the Go hangs on the cord for hours
+        and says "Charging" for five seconds and "Discharging" for the next five, between 79 and 80 % with Lenovo's protection. It's only held there, and so it is at 100 without it."""
+        def says(name, what):
+            with contextlib.suppress(OSError, ValueError), open(f"{SUPPLY}/{name}/{what}") as f:
+                return f.read().strip()
+            return ""
         for name in ("BAT0", "BAT1", "BATT", "battery"):
-            try:
-                with open(f"/sys/class/power_supply/{name}/capacity") as f:
-                    return f"&battery={int(f.read())}"
-            except (OSError, ValueError):
-                pass
-        return ""
+            if (full := says(name, "capacity")).isdecimal():
+                word, top = says(name, "status"), 80 if "[Long_Life]" in says(name, "charge_types") else 100
+                return int(full), int(full) < top - 1 if word == "Charging" else {"Discharging": False, "Not charging": False, "Full": False}.get(word)
+        return None, None
+
+    def battery(self):
+        full, fed = self.supply()
+        if self.fed not in (None, fed):
+            self.fed_at = time.monotonic()
+        self.fed = fed
+        return ("" if full is None else f"&battery={full}") + ("" if fed is None else f"&charging={int(fed)}")
 
     def run(self):
         """Keeps one question for news open at the PC. Costs next to nothing while nothing happens."""

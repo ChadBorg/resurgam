@@ -66,6 +66,7 @@ export class Stage {
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(B.p); g.disableVertexAttribArray(1); g.bindBuffer(g.ARRAY_BUFFER, this.fan); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0)
     for (const [i, [n, t]] of [["far", this.layers.far], ["mid", this.layers.mid], ["rock", this.layers.rock], ["near", this.layers.near], ["live", this.live], ["ramp", this.ramp]].entries()) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(u[n], i) }
     g.uniform2f(u.size, this.w, this.h); g.uniform1f(u.wide, this.wide); g.uniform2f(u.shift, ...(s.shift || [0, 0])); g.uniform1f(u.time, s.time % 1000); g.uniform1f(u.floorY, s.floorY); g.uniform1f(u.pale, s.pale); g.uniform1f(u.gone, s.gone || 0)
+    this.lamps = s.lamps; this.fire = s.fire          // rings.js reads them
     const lamps = s.lamps.slice(0, 24); g.uniform1i(u.count, lamps.length); if (lamps.length) { g.uniform4fv(u.lamp, lamps.flatMap(l => [l.x, l.y, l.z, l.r])); g.uniform2fv(u.how, lamps.flatMap(l => [l.k, l.own || 0])) }
     g.uniform4f(u.blaze, ...(s.blaze || [0, 0, 1, 0])); g.uniform4f(u.fire, ...(s.fire || [0, 0, 1, 0])); g.uniform3f(u.book, ...(s.book || [0, 0, 0])); g.uniform3f(u.ring, ...(s.ring || [0, 0, 0]))
     g.uniform4f(u.rift, ...(s.rift || [0, 0, 1, 0])); g.uniform4f(u.rift2, ...(s.rift2 || [0, 0, 1, 0])); g.uniform2f(u.tear, s.rift ? s.rift[4] : 0, s.rift2 ? s.rift2[4] : 0)

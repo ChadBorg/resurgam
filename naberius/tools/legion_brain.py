@@ -1769,7 +1769,7 @@ class Errand:
         return f"They said: {plain(said, 1000)}"
 
     def do_devices(self, a):
-        return "\n".join(f"{h.get('head')} ({HEADS.get(h.get('head'), 'unknown')}): {'on' if h.get('on') else 'off'}" + (f", battery {h['battery']}%" if h.get("battery") is not None else "") + (f", {size(h['free'])} free" if h.get("free") else "") for h in self.hooks.heads()) or "Only this PC."
+        return "\n".join(f"{h.get('head')} ({HEADS.get(h.get('head'), 'unknown')}): {'on' if h.get('on') else 'off'}" + (f", battery {h['battery']}%" + (" and charging" if h.get("charging") else "") if h.get("battery") is not None else "") + (f", {size(h['free'])} free" if h.get("free") else "") for h in self.hooks.heads()) or "Only this PC."
 
     # -- what he is told
     def _first(self):

@@ -8,7 +8,7 @@
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
-[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/real.mjs /app/ui && node /tests/says.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/window.mjs /nab/legion/sight.html && node /tests/phone.mjs /nab/legion/page.html && node /tests/errands.mjs /app/ui /nab/tools/legion.py && node /tests/settings.mjs /app/ui && node /tests/viewer.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/signs.mjs /app/ui && node /tests/wall.mjs /app/ui && node /tests/wax.mjs /app/ui && node /tests/solid.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/nods.mjs /app/ui && node /tests/flashes.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui && node /tests/rare/full.mjs /app/ui && node /tests/calendar.mjs /app/ui && node /tests/waits.mjs /app/ui; }
+[ "$1" != check ] || { node /tests/outside.mjs /app/ui && node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/rings.mjs /app/ui && node /tests/real.mjs /app/ui && node /tests/keys.mjs /app/ui && node /tests/board.mjs /app/ui && node /tests/board-light.mjs /app/ui && node /tests/typing.mjs /app/ui && node /tests/keyboard.mjs /app/ui && node /tests/covered.mjs /app/ui && node /tests/says.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/window.mjs /nab/legion/sight.html && node /tests/phone.mjs /nab/legion/page.html && node /tests/errands.mjs /app/ui /nab/tools/legion.py && node /tests/settings.mjs /app/ui && node /tests/spell.mjs /app/ui && node /tests/power.mjs /app/ui && node /tests/viewer.mjs /app/ui && node /tests/failed.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/signs.mjs /app/ui && node /tests/wall.mjs /app/ui && node /tests/wax.mjs /app/ui && node /tests/solid.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/nods.mjs /app/ui && node /tests/flashes.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui && node /tests/rare/full.mjs /app/ui && node /tests/rare/wet.mjs /app/ui && node /tests/calendar.mjs /app/ui && node /tests/waits.mjs /app/ui; }
 if [ "$1" = rare ]; then
     r=0; node /tests/rare/pages.mjs /app/ui || r=1; node /tests/rare/keys.mjs /app/ui || r=1
     for it in a:02 a:04 b:01 b:03 b:05; do node /tests/rare/events.mjs /app/ui "${it%:*}" "${it#*:}" || r=1; node /tests/rare/breaks.mjs /app/ui "${it#*:}" "${2:-24}" || r=1; done
@@ -44,14 +44,14 @@ END
     printf 'android_resource_apk=/work/plain.apk\nandroid_merged_manifest=/app/AndroidManifest.xml\nandroid_merged_assets=/work/assets\nandroid_custom_package=org.resurgam.legion\n' >robo/com/android/tools/test_config.properties
     mkdir -p deps && ln -sf "${android[0]}" deps/
     path="robo:classes:$(printf '%s:' $(ls /parts/*.jar | grep -v 'android-all\|/r8-\|/apksig-\|/aapt2-') jars/*.jar)"
-    javac -encoding UTF-8 -nowarn -proc:none -classpath "${path}${android[0]}" -d robo /tests/java/{Fake,Check,Swiped,Robo}.java
+    javac -encoding UTF-8 -nowarn -proc:none -classpath "${path}${android[0]}" -d robo /tests/java/{Fake,Embers,Check,Swiped,Robo}.java
     mkdir -p home && exec java -Xmx1200m -Djava.library.path=/engine -Duser.home=/work/home -Drobolectric.offline=true -Drobolectric.dependency.dir=/work/deps -Drobolectric.usePreinstrumentedJars=false -Drobolectric.logging=stderr -Dworld="python3 -I /tests/world.py /nab/tools/legion.py /work/world" \
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Halves Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Monitors Mouse Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Slips Shell)
+plain=(Away No Key Text Code Halt Halves Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Monitors Mouse Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Slips Rings Fire Shell)
 mkdir -p classes
-javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Swiped,Desk}.java
+javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Embers,Check,Swiped,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app
 sun)    # in the container with Sunshine
     TELLS=verbose bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Sun}.java

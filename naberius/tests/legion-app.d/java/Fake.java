@@ -115,6 +115,18 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return 63;
     }
 
+    volatile String charging = "0";
+
+    @Override public String charging() {
+        return charging;
+    }
+
+    volatile boolean power;                             // Android is to say when that changes
+
+    @Override public void power(boolean on) {
+        power = on;
+    }
+
     @Override public void vibrate(int ms) {
         asked.add("vibrate " + ms);
     }
@@ -353,6 +365,16 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void feel(String what) {
         asked.add("feel " + what);
+    }
+
+    final Map<String, String> made = new ConcurrentHashMap<>();         // what its maker has written down about the rings round the sticks: nothing, unless a test puts it there
+
+    @Override public File lamps() {
+        return new File(top, "lamps");
+    }
+
+    @Override public String made(String name) {
+        return made.get(name);
     }
 
     @Override public void hear(Sounds sounds) {
