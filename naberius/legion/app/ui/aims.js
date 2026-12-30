@@ -6,6 +6,8 @@ const R = Math.PI / 180
 export const HOLD = {
   sinks: {elbow: [52, -47], deg: 75, aim: 34}, raised: {elbow: [56, -46], deg: 62, aim: 76}, aim: {elbow: [55, -46], deg: 60, aim: 64}, top: {elbow: [58, -48], deg: 66, aim: 84}, grown: {elbow: [56, -46], deg: 48, aim: 76}}
 export const AIM = HOLD.aim.aim, MOUTH = [47, 1], GAP = [13, 0]          // the end of the barrel, and the gap before the cylinder, in places of the gun
+// Where a point of the gun is in the room, as he holds it
+export const spot = (L, p) => { const g = L.gun, [x, y] = from(L.wrist, g.aim, g.grown?.neck || 0), [u, v] = turned(p, g.aim); return [-(x + u), y + v] }
 // H: his hand, from change.js: a jerk runs through both. G: how the gun stands, see held.js
 export const Gun = (me, H) => {
   const {s} = me, L = s.armL, {a} = H, G = {...HOLD.raised, elbow: [...HOLD.raised.elbow], long: 36, cock: 0, ears: null, spin: 0, lit: .5, pull: 0, thumb: 0, tail: 0, fire: false, gape: 0, cracks: 0, dark: 0, grown: null}, swing = {at: G.aim, v: 0}, near = (v, n) => Math.round(v * n) / n
@@ -18,7 +20,7 @@ export const Gun = (me, H) => {
   const to = function* (goal, n, how = ease.both, each) { const was = {...G, elbow: [...G.elbow]}; for (let i = 1; i <= n; i++) { const k = how(i / n); for (const v in goal) G[v] = v === "elbow" ? was.elbow.map((q, j) => lerp(q, goal.elbow[j], k)) : typeof goal[v] === "number" ? lerp(was[v] ?? 0, goal[v], k) : goal[v]; each?.(i / n, i); put(); yield 1 } }
   const waits = function* (n, each) { for (let i = 0; i < n; i++) { each?.(i); put(); yield 1 } }
   // Where a point of the gun is in the room
-  const at = p => { const g = L.gun, [x, y] = from(L.wrist, g.aim, g.grown?.neck || 0), [u, v] = turned(p, g.aim); return [-(x + u), y + v] }
+  const at = p => spot(L, p)
   // it's knocked, and swings
   const knock = v => { swing.v += v }
   return {G, H, put, now, to, waits, at, knock}

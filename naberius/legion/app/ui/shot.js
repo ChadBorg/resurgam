@@ -8,7 +8,7 @@ import {set} from "./room-life.js"
 import {KEY, mixed} from "./beast.js"
 import {Hand, OX, OY, splits, lit, flap} from "./change.js"
 import {CROWN, LEANS, burns, tears, tightens, wound} from "./coils.js"
-import {Gun, HOLD, AIM, MOUTH, dusk} from "./aims.js"
+import {Gun, HOLD, AIM, MOUTH, dusk, spot} from "./aims.js"
 import {NONE} from "./long.js"
 import {grows} from "./grows.js"
 import {fights, puts} from "./stands.js"
@@ -90,7 +90,7 @@ function* fires(me, H, gun, b) {
   me.held = true; me.calms = true; s.breath = l.br = m.br = r.br = 0; p.pull = 0; p.jaw = .33; yield* to({pull: 1}, 4, ease.both, lies); yield* waits(11, lies)
   // picture by picture: fire at the mouth and in the gap, and nothing has moved yet. It's a shape before the fire, then the light goes through its skin and its bones stay black. The gun goes up and comes back, and the rest of him doesn't stir
   const [x, y] = at(MOUTH), light = n => ({what: "flash", x: x - 5, y: y - 9, n, aim: AIM}), kicks = (elbow, deg, aim) => now({elbow, deg, aim}); Object.assign(p, {x, y, n: 1}); me.calms = false; dusk(me, 1); me.onSound?.("boom"); me.onFeel?.("pulse"); s.blow = [x, y]; s.wind = 0; me.stop("pest")
-  G.cock = 0; G.fire = true; s.shot = [light(0)]; kicks([55, -46], 60, 64); yield 1; s.shot = [light(1)]; kicks([54, -45], 61, 70); smokes(me, at); yield 1
+  me.dead = true; me.onShot?.(b); G.cock = 0; G.fire = true; s.shot = [light(0)]; kicks([55, -46], 60, 64); yield 1; s.shot = [light(1)]; kicks([54, -45], 61, 70); smokes(me, at); yield 1
   s.shot = [light(2)]; p.n = 2; kicks([57, -47], 67, 92); sways(me); sprays(me, x, y); yield 1; s.shot = null; G.fire = false; p.n = 3; s.chest = 1; kicks([58, -48], 69, 91); yield 1; p.n = 4; kicks([58, -48], 69, 84); yield 1
   // that's what's left of it. It hangs in the air as long as the gun is gone, falls on the barrel as it comes back, and one thing in it hasn't understood yet
   Object.assign(p, {n: 5, eye: 0, sag: 0, beat: 1, sway: -1}); me.onSound?.("wet"); kicks([58, -48], 67, 76); yield 1; kicks([58, -48], 65, 71); yield 1; p.sag = .25; p.beat = 0; kicks([58, -48], 63, 67); yield 1; for (const [v, w] of [[.6, -1], [1, 1], [.88, .5], [1, 0]]) { p.sag = v; p.sway = w; if (v === 1) { knock(w ? -9 : -3); me.onSound?.(w ? "thud" : "wet", .6); if (w) me.onFeel?.("tap") } G.elbow = [56, -46]; G.deg = 60; G.aim = 65; yield* waits(2, lies) }
@@ -128,13 +128,27 @@ function* falls(me, bits) {
 }
 // ---- the flock has one less, until another one comes in from above and takes the empty place
 function hatches(me, late = 24 * 9) { const b = me.flock.find(o => o.mode === "given" && !me.shot); if (!b || b.due) return; b.due = true; me.run((function* () { yield late; Object.assign(b, {due: false, mode: "fly", x: clamp(b.r.x * 1.4, -100, 100), y: -GY - 24, fold: 1, near: 0, big: .92, phase: 1.6, down: true, tilt: 0, look: 0, sway: 0, push: 0, nod: 0, aside: 0, climb: 0, drop: 0, wake: 1, under: false, wide: false, mouth: 0, blink: 0}); for (const d of [13, 15]) { b.y += d; yield 1 } b.down = false; b.fold = .4; b.tilt = b.x > 0 ? 40 : -40; yield 1; b.fold = 0; b.phase = 1.2; yield* E.returns(me, b) })(), "bat" + b.i) }
-// ---- he's called away, or something else wants him. The gun tears open once more and the staff's way back begins there (snaps() in change.js); what hangs in the air falls, and sinks into the floor. Gives whether there was anything to end
+// ---- he's called away, or something else wants him. Before the shot nothing has happened: the ring is his staff again (snaps() in change.js), and the bat flies home. From the shot on the bat is dead and what it becomes is his, whatever stops the scene: everything that's left of it shoots to his hand and closes round it, within a second and before our eyes.
+// Gives false if there was nothing to end, "back" if nothing has happened, "his" if it's his now
 export function ends(me) {
-  if (!me.shot) return false; const {s} = me, L = s.armL, b = me.prey; for (const n of ["pest", "hover", "gore", "jerk", "beside"]) me.stop(n); me.held = false; me.shot = false; me.prey = null; me.dusk = 0
-  for (const [i, p] of (s.shot || []).entries()) if (p.what !== "flash" && p.what !== "smoke") for (let j = 0; j < (p.what === "bullet" ? 2 : 5); j++) me.puff(p.x + 3 * (j - 2), p.y - 2 + j, {vx: .3 * (j - 2), vy: .5, g: .5, slow: .98, floor: GY + 3 + (i + j) % 6, life: 16 + 2 * j, m: M.eye, lift: -2, fade: .06, w: 2, h: 2}); s.shot = null
+  if (!me.shot) return false; const {s} = me, L = s.armL, b = me.prey, dead = !!me.dead; for (const n of ["pest", "hover", "gore", "jerk", "beside", "cracks"]) me.stop(n)
+  Object.assign(me, {held: false, calms: false, shot: false, prey: null, dead: false, dusk: 0}); Object.assign(s, {hop: 0, chest: 0, sag: 0, lowL: 0, draught: s.draught || {}}); for (const h of [s.left, s.mid, s.right]) Object.assign(h, {x: 0, y: 0, tip: 0, ear: 0, jaw: 0, look: 0, lid: 0, down: 0})
   for (const p of me.gore || []) if (me.bits.includes(p)) Object.assign(p, {life: Math.min(p.life, 18), fade: .08}); me.gore = null
-  if (L.what === "gun") { const H = Hand(me); Object.assign(H.a, {what: "cramp", how: .9, elbow: [...L.elbow], wrist: [...L.wrist]}); H.put(); s.beast = {pose: flap(wound(H), .3), x: OX, y: OY, under: false, t: 0, id: null}; lit(me, 1, 1, 1, .6, .6); splits(me, ...H.wrist, 8, .8) } L.gun = null; L.tail = 0
-  if (b?.mode === "fly") { b.under = b.wide = false; b.mouth = 0; me.run(E.returns(me, b), "bat" + b.i) } hatches(me); return true
+  if (dead) { L.tail = 0; gives(me) } else {
+    s.shot = null; if (s.prey) { s.prey = null; Object.assign(b, {mode: "fly", x: -72, y: -146, big: .92}) }
+    if (L.what === "gun") { const H = Hand(me); Object.assign(H.a, {what: "cramp", how: .9, elbow: [...L.elbow], wrist: [...L.wrist]}); H.put(); s.beast = {pose: flap(wound(H), .3), x: OX, y: OY, under: false, t: 0, id: null}; lit(me, 1, 1, 1, .6, .6); splits(me, ...H.wrist, 8, .8) } L.gun = null; L.tail = 0
+    if (b?.mode === "fly") { b.under = b.wide = false; b.mouth = 0; me.run(E.returns(me, b), "bat" + b.i) }
+  }
+  hatches(me); return dead ? "his" : "back"
+}
+// What's left of it, wherever it is: in the air, on the floor, in his hand as a gun or beside him. It breaks into its bones, and they go to his hand on the shortest way, which is round the arm of his chair and not through it
+function gives(me) {
+  const {s} = me, L = s.armL, q = me.rand, bits = (s.shot || []).filter(p => p.what === "loose"), bones = ["thigh", "knuckle", "plate", "skull", "knuckle", "dock"], add = (x, y, i) => bits.push({what: "loose", kind: bones[i % 6], i: i % 6 === 4 ? 3 : i === 3 ? 1 : 0, x, y, deg: 60 * i, turn: i % 2 ? 9 : -9, wet: .4, gape: 1})
+  if (s.prey) { const p = s.prey; s.prey = null; bits.push(...bursts(me, p)); me.gore = null }
+  if (L.gun) { for (let i = 0; i < 6; i++) { const [x, y] = spot(L, [-30 + 18 * i, 6 - 1.6 * i]); splits(me, x, y, 4, .5); if (L.gun.grown) add(x, y, i) } L.gun = null; L.what = "cramp"; L.how = .4 }
+  if (s.stood) { const g = s.stood, c = Math.cos(g.aim * Math.PI / 180), n = Math.sin(g.aim * Math.PI / 180); s.stood = null; for (let i = 0; i < 6; i++) { const u = -50 + 22 * i, x = g.x - u * c, y = g.y - u * n; splits(me, x, y, 4, .5); add(x, y, i) } }
+  s.shot = bits; me.onSound?.("splinter"); me.onSound?.("coils", .7); me.onFeel?.("tap"); const from = bits.map(p => [p.x, p.y])
+  me.run((function* () { const N = 13; for (let t = 1; t <= N; t++) { const x = -L.wrist[0], y = L.wrist[1]; bits.forEach((p, i) => { const k = ease.in(clamp((t - i % 4) / (N - 3), 0, 1)), [a, b] = from[i]; p.x = lerp(a, x, k) - 22 * Math.sin(Math.PI * k) * (b > -50 ? 1 : .3); p.y = lerp(b, y, k); p.deg += (p.turn || 6) * 1.6 }); s.shot = bits.filter((p, i) => t < N - 3 + i % 4); if (t > N - 4) { splits(me, x, y, 4, .7); if (t % 2) me.onSound?.("click", .8) } yield 1 } s.shot = null; me.onSound?.("latch"); me.onFeel?.("thud"); me.worn?.() })(), "gives")
 }
 // His arms, from wherever they are, onto the book and onto the chair, before he sits there as he always does
 export function* calms(me) {
