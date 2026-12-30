@@ -15,6 +15,8 @@ export const HOW = {
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
   shriek: [["shriek"], .5, -.45, .03], ribs: [["ribs"], .9, -.45, .06], strikes: [["strikes"], 1, -.35, .05], bite: [["bite"], 1, -.45, .03], sings: [["sings"], .88, -.4, 0], slices: [["slices"], .9, .1, 0],
+  // the chop: the blade through the air (half a second, it ends where the blow begins), the blow, the half that hangs in the flesh, the fire, and it tears loose (eaten.js, SPLITS says when and how loud)
+  falls: [["falls"], .55, .1, 0], cleft: [["cleft"], .82, 0, 0], holds: [["holds"], .58, -.25, 0], eats: [["eats"], .38, .1, 0], loose: [["loose"], .5, -.4, 0],
   door: [["thud"], .62, .5, 0], latch: [["tap"], .55, .5, 0],          // "Leave" on the lower page: wood falls shut, and its iron a moment later
   bone: [["bone1", "bone2", "bone3", "bone4"], .7, 0, .06],          // his spine on the upper page is pulled along by one bone
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
@@ -23,13 +25,13 @@ export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room
 // The grand staff's own names. While it isn't there (fused.js, PLAYS) nothing is loaded for them
 const GRAND = ["heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
 // And those of the scene that opens another screen (opening.js, PLAYS)
-const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8", "shriek", "ribs", "strikes", "bite", "sings", "slices"]
+const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8", "shriek", "ribs", "strikes", "bite", "sings", "slices", "falls", "cleft", "holds", "eats", "loose"]
 export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (FUSED || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
-  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {}; this.much = this.fires = 1 }          // much: how loud he is just now, fires: how loud what is always there is. 1: as ever
+  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {}; this.much = this.fires = 1 }          // much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever
   async start() { let ok = false; try { ok = !!(await Shell.sounds?.(FILES))?.ok } catch { /* silent then */ } this.ready = ok && !this.over; if (this.ready && !this.life.asleep) this.fills() }
-  fills() { if (!this.ready || this.loops.length) return; const k = this.filled = this.fires; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
+  fills() { if (!this.ready || this.loops.length || !this.fires) return; const k = this.filled = this.fires; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
   // The cave goes: its fires go with it, also when they've only just been asked for
   stop() { this.over = true; this.empties(500); this.ready = false }
@@ -43,7 +45,7 @@ export class Ear {
   }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
-    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires) this.empties(900); if (!this.loops.length) this.fills()
+    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires) this.empties(this.fires ? 900 : 350); if (!this.loops.length) this.fills()
     if (this.burning != null && !(l.s.fire > 0)) { if (++this.out > 12) this.cools() } else this.out = 0
     const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (!(name === "breath" && l.s.away) && --this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
   }
