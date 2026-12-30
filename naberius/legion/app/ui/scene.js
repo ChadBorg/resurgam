@@ -15,6 +15,7 @@ import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
 import {GROUPS, waxes, shadows, spark} from "./candles.js"
 import {burning, still, calm} from "./flames.js"
+import {wetted} from "./drip.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
@@ -57,9 +58,9 @@ export function draw(stage, s) {
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
     const mine = own(i), hot = mine > .5, list = g.list.map(([a, b, h, w], k) => [a, b, h, w, k]).sort((a, b) => a[1] - b[1])
-    put(`waxes,all,${i * 7}`, () => waxes(i), g.x, g.y)          // all the wax of a group is one picture: it has grown together
+    const gy = g.y - (i === 8 ? s.hop || 0 : 0); put(`waxes,all,${i * 7}`, () => waxes(i), g.x, gy); if (s.drips) wetted(stage, s.drips, i, g.x, gy)          // all the wax of a group is one picture: it has grown together. And what runs over it just now, see drip.js
     for (const [dx, dy, h, w, k] of list) {
-      const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot, form: f.form}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
+      const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), gy + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot, form: f.form}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.out) continue; if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
     }
     const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
