@@ -141,7 +141,15 @@ const peeled = (b, z, {at, deg, size}, jaw, k) => {
   for (const [a, c, tone] of [[[6, -13], [-1, -5.6], "B2"], [[7, -3], [-3, -1.4], "T1"], [[5, 4.4], [-1, 1.6], "B1"]]) { const u = p.at(a), v = back.at(c), q = [u, [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2 + 1 - k], v]; b.l(tone, q, 1.6, 1) }
   hide(p)
 }
-//   and when it's off: it turns over, curls up and is gone. k: 0 to 1
+//   and when it's off it hangs over the barrel like a wet rag: folded over the top, both ears down, two empty eyes, the mouth at the bottom, and one drop out of it. k: how far it has sunk, 0 to 1. x: its middle on the barrel, turn: how it swings
+const limp = (b, z, x, k, turn = 0) => {
+  const y = z.top - 1, p = b.turned([0, 0], turn, 1, [x, y]), D = v => v.map(([u, w]) => [u * (1.1 - .1 * k), w * (.55 + .45 * k)])
+  pelt(p, D([[-8.6, 1.4], [-6, -1.6], [0, -2.4], [6, -1.8], [8.4, 1], [8, 6], [9.6, 11], [10.4, 19], [6.4, 12.6], [4.4, 12], [3.4, 17], [1, 20], [-2, 19.6], [-4, 16], [-4.6, 12], [-7, 12.8], [-10.6, 18], [-9.6, 10.6], [-8, 6]]), [["P3", D([[-8, 1.4], [-6, -1], [0, -1.6], [6, -1], [7.6, 1], [0, .6]])], ["P1", D([[-8, 7], [-6.4, 11], [-10, 16.6], [-9, 10.6]])], ["P1", D([[7.4, 6.6], [9, 11], [9.8, 17], [6.4, 11.4]])]], "P2")
+  for (const e of [-1, 1]) { p.p("K", D([[e * 1.4, 7.6], [e * 5.6, 4.4], [e * 6.4, 7], [e * 3, 9.4]])); p.p("B0", D([[e * 2.4, 7.6], [e * 5, 5.4], [e * 5.4, 7], [e * 3, 8.4]])) }
+  p.p("K", D([[-2.6, 11], [2.4, 10.8], [2.8, 15.4], [.6, 18.8], [-1.8, 18.4], [-3.2, 14.6]])); p.p("B0", D([[-1.6, 12], [1.6, 11.8], [1.8, 15], [.2, 17.6], [-1, 17.4], [-2.2, 14.6]])); p.l("B2", D([[-8.4, 1.6], [-6, -1.4], [-1, -2.2]]), 1.4)
+  if (k > .5) { const [u, v] = p.at(D([[-.4, 18]])[0]), l = 9 * (k - .5) * 2; b.l("K", [[u, v], [u, v + l]], 2.6); b.l("B2", [[u, v - 1], [u, v + l]], 1); b.r("B2", u, v + l, u + 1, v + l + 1) }
+}
+//   and then: it turns over, curls up and is gone. k: 0 to 1
 const empty = (b, at, k) => { if (k < 1) hide(b.turned([0, 0], -20 - 150 * k, small * .86 * (1 - .5 * k), at), 1 - .5 * k) }
 //   its pale line is one dot wide as his own is: done() draws the one round all of it, so here only that stays which lies inside, between two parts of it. While it's drawn that line has a tone of its own (H1)
 const LINE = 200 + Object.keys(TONES).indexOf("H1"), EDGE = 200 + Object.keys(TONES).indexOf("PR"), thin = s => { const {w, data: d} = s, off = []; for (let i = w; i < w * (s.h - 1); i++) if (d[i * 4 + 3] && d[i * 4] === LINE) { if ([i - 1, i + 1, i - w, i + w].some(j => !d[j * 4 + 3])) off.push(i); else d[i * 4] = EDGE } for (const i of off) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; return s }
@@ -151,7 +159,7 @@ const stump = (b, [x, y], k) => { const q = [[x - 2, y], [x + 3.6, y - 1], [42, 
 //   spine, arm, tube, chest, stone, shut, bald: 0 not yet, 1 done. What lies between is told by the numbers after them. bare: its backbone out under his fist, 1 bent to 0 straight, -1 not to be seen. neck: null whole, -1 pulled long, then how much of it is pushed together
 //   arm: 1 while it's pulled out straight (sleeve), 2 when only bone and sinew are left of it. out: how far the mouth of the barrel still lies back
 //   jawAt, deg, crush: where the joint of its jaw is, how its head is tilted, and how much of it is left
-export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg = 14, crush = 1, neck = null, jaw = 1, eye = 1, wing, far = 1, leg = 1, skin = 1, bare = -1, spine = 0, bands = 3, arm = 0, thick = 0, back = 0, tube = 0, out = 0, top = 0, snap = 0, chest = 0, swell = 0, open = 0, wander = null, gem = 0, hole = 0, off = 1, shut = 0, peel = 0, bald = 0, cock = 0, flying = [], blood = [], chip = -1, breaks = 0, load = 6, hits = [], husk = null, bony = 1, skull = 1, raw = 0} = {}) {
+export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg = 14, crush = 1, neck = null, jaw = 1, eye = 1, wing, far = 1, leg = 1, skin = 1, bare = -1, spine = 0, bands = 3, arm = 0, thick = 0, back = 0, tube = 0, out = 0, top = 0, snap = 0, chest = 0, swell = 0, open = 0, wander = null, gem = 0, hole = 0, off = 1, shut = 0, peel = 0, bald = 0, cock = 0, flying = [], blood = [], chip = -1, breaks = 0, load = 6, hits = [], husk = null, rag = null, bony = 1, skull = 1, raw = 0} = {}) {
   const s = new Sheet(260, 240, 150, 125); s.turn(...FIST, aim, size, -FIST[0], -FIST[1]); const b = pen(s, HINGE, 0), body = b.turned(FIST, 0, small), P = fits(z), lit = 1; wing ||= P.alive
   if (far > 0) { const w = mix(SHUT_, FAR, far); web(body, {...w, F: w.F}); fingers(body, w.F); limb(body, [w.S, w.E, w.W], 3.4, 2.4, 0) }
   legs(body, leg); if (bare >= 0) { backbone(b, bare); if (bare < 1) clamp1(b) }
@@ -167,7 +175,7 @@ export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg =
   if (!arm) { limb(b, [wing.S, wing.E], 4.6, 3.4, 0); limb(b, [wing.E, wing.W], 3.6, 2.4, 0); b.l("K", [wing.W, [wing.W[0] + 1, wing.W[1] - 4.4]], 2.8, 2); b.l("C2", [wing.W, [wing.W[0] + 1, wing.W[1] - 4]], 1.4, 1) }
   if (hole) claws2(b, z, off); else if (arm && skin <= 0) bones(b, wing.F, bony, snap); else fingers(b, wing.F)
   if (wander) bulge(b, z.gem[2] / 6, ...wander)
-  if (peel) peeled(b, {...z, head: z.head * skull}, {at: jawAt, deg, size: small * crush}, jaw, peel); else if (!bald) head(b.turned([0, 0], deg, small * crush, jawAt), b, jaw, eye); chips(b, P.gem, chip); if (husk) empty(b, ...husk)
+  if (peel) peeled(b, {...z, head: z.head * skull}, {at: jawAt, deg, size: small * crush}, jaw, peel); else if (!bald) head(b.turned([0, 0], deg, small * crush, jawAt), b, jaw, eye); chips(b, P.gem, chip); if (husk) empty(b, ...husk); if (rag) limp(b, z, ...rag)
   for (const o of blood) spurts(b, ...o); for (const [at, k, n, seed, way] of flying) rags(b, at, k, n, seed, way); for (const [at, k, turn] of hits) hit(b, at, k, turn)
   return done(thin(s), true)
 }
@@ -201,7 +209,7 @@ export function moment(t, z = shape(SIZE)) {
   if (t >= BURST && !o.hole) { const k = seg(BURST + 2, SHUT + 1); o.bony = 1 - k; o.wing = {...o.wing, F: o.wing.F.map((f, i) => P.claws[i] ? lerp(f, moved(P.claws[i], -5 * Math.sin(k * 3), -6 * Math.sin(k * 3)), k) : f)} }
   // five: its face comes off: halfway, and there it hangs, screaming and stretched, before it gives (RIP)
   o.peel = t >= FACE && t < RIP ? step(FACE, [.4, .66, .73, .77, .8, .84, .88, .93, 1]) : 0; o.bald = t >= RIP ? 1 : 0; const stands = t < FACE ? 0 : t < PRESS ? 1 : step(PRESS, [.45, 0]); o.skull = 1 + .4 * stands; o.raw = stands; if (t >= FACE) o.jawAt = [z.jaw[0], z.jaw[1] - 4 * stands]; o.cock = o.bald ? t < PRESS ? .8 + .1 * Math.sin(t * .8) : step(PRESS, [1, .4, 0]) : 0; if (o.bald) o.deg = t < PRESS ? step(RIP, [14, 9, 8]) : step(PRESS, [3, 0]); o.thumb = t < RIP + 2 || t > PRESS ? 0 : t === PRESS ? .45 : step(RIP + 2, [.4, .8, 1, 1.06, 1.06])
-  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 1, 3, [-.3, -1.1]]]; if (t >= RIP && t < RIP + 8) { const n = t - RIP; o.husk = [[z.jaw[0] - 22 - 2.4 * n, z.jaw[1] - 6 - 4 * n + 1.5 * n * n], n / 8] }
+  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 1, 3, [-.3, -1.1]]]; if (t === RIP) o.husk = [[z.jaw[0] - 22, z.jaw[1] - 6], 0]; if (t > RIP && t < PRESS - 1) { const n = t - RIP - 1; o.rag = [n > 3 ? 4 - 1.6 * (n - 3) : 4, [.2, .75, 1][n] ?? 1, [-8, 5, -3][n] ?? 0] } if (t >= PRESS - 1 && t < PRESS + 5) { const n = t - PRESS + 1; o.husk = [[-2 - 2 * n, 14 + 3 * n + 1.6 * n * n], .3 + .12 * n] }
   o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 4, 3, [.5, .3]], [[P.taut[0] + 8, P.axis], t - PULL - 1, 2, 1, [-.5, -.7]], [P.taut, t - TUBE_, 1, 4, [-.7, -1]], [[z.drum[0], P.axis - 4], t - BURST, 2, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 1, 5, [-.1, -.9]], [z.jaw, t - PRESS, 3, 6, [.7, -.5]]]
   o.hits = [[P.S, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0]]; o.chip = t - SHUT - 1; return o
 }
@@ -231,7 +239,7 @@ const happens = (me, g, t, from) => {
 //   what his heads make of it: all three look down at what he's doing. With each blow the middle one bares its teeth, and at the last one, under his thumb, all of them do. Then they look at the animal again
 const looks = ({left: l, right: r, mid: m}, t) => {
   const on = soft(seg(t, -2, 3)) * (1 - soft(seg(t, PRESS + 4, DONE))), since = t - Math.max(-99, ...BLOWS.filter(a => t >= a)), grin = t >= PRESS - 1 ? 1 : since < 4 ? .7 : 0
-  m.look = on > .5 ? 0 : -1; m.down = lerp(.6, 1, on) * (t > PRESS + 4 ? on : 1); m.lid = .3; m.sneer = grin * Math.min(1, 1.4 * on); l.look = on > .5 ? 1 : 0; l.tip = Math.round(8 * on); l.ear = t < 0 ? 1 : .4; l.jaw = t >= PRESS - 1 ? .4 * on : 0; r.look = -1; r.tip = Math.round(8 * on); r.jaw = t >= PRESS - 1 ? .4 * on : 0
+  m.look = on > .5 ? 0 : -1; m.down = lerp(.6, 1, on) * (t > PRESS + 4 ? on : 1); m.lid = .3; m.sneer = grin * Math.min(1, 1.4 * on); l.look = on > .5 ? t < FACE ? 1 : 3 : 0; l.lip = t >= PRESS ? Math.min(1, 1.4 * on) : 0; l.tip = Math.round(8 * on); l.ear = t < 0 ? 1 : .4; l.jaw = t >= PRESS - 1 ? .4 * on : 0; r.look = -1; r.tip = Math.round(8 * on); r.jaw = t >= PRESS - 1 ? .4 * on : 0
 }
 export function* forges(me, g) {
   const {s} = me
@@ -247,5 +255,5 @@ export function* forges(me, g) {
 // He's called away before the shot: everything he has done to it runs backwards, and it's a ring again. k: how far it is, 0 to 1. Only for those few pictures, from wherever it has got to (g.forged) or from the finished gun, however he holds that (g.made)
 export const undoes = (me, g, k) => {
   const u = g.undo ||= {t: g.made ? DONE : g.forged ?? -OUT, grip: [...g.grip], aim: g.aim}, t = Math.round(lerp(u.t, -OUT, soft(k))), was = g.forged; if (k < .2) me.onSound?.("coils", .6); if (t < 0 && was >= 0) me.onSound?.("ring", 1)
-  happens(me, g, t, g.made && k < .5 ? {grip: u.grip, aim: u.aim, k: 1 - 2 * k} : null); me.s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = []
+  me.s.left.lip = 0; me.s.mid.sneer = k > .4 ? 0 : (me.s.mid.sneer || 0) * .8; happens(me, g, t, g.made && k < .5 ? {grip: u.grip, aim: u.aim, k: 1 - 2 * k} : null); me.s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = []
 }
