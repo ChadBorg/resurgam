@@ -3,6 +3,7 @@
 const {spawn} = require("child_process"), {chromium} = require("/opt/pw/node_modules/playwright-core"), lines = require("readline");
 let bad = 0;
 const want = (what, got, right) => { const ok = JSON.stringify(got) === JSON.stringify(right); if (!ok) bad++; console.log(ok ? `ok     ${what}` : `WRONG  ${what}\n       got ${JSON.stringify(got)}\n       not ${JSON.stringify(right)}`); };
+// The pictures are only for looking at. On a busy computer this browser sometimes gives none, and nothing is judged by them
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, seconds = 10) => { for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(30)) { const x = await f(); if (x) return x; } return f(); };
 (async () => {
@@ -15,7 +16,7 @@ const until = async (f, seconds = 10) => { for (const end = Date.now() + seconds
         p.on("pageerror", e => p.wrong.push(String(e))); p.on("console", m => { if (m.type() === "error") p.wrong.push(m.text()); });
         const at = `http://127.0.0.1:${a.port}/sight`; require("fs").writeFileSync("/tmp/open.html", `<body><script>location.replace("${at}#${a.page}")</script>`); await p.goto("file:///tmp/open.html"); await p.waitForURL(u => u.href.startsWith(at)); return p;
     };
-    const look = (p, f) => p.evaluate(f), shot = (p, n) => p.screenshot({path: `/out/${n}.png`}), pressed = async n => (await until(async () => { const l = await ask("pressed"); said.push(...l); return said.length >= n; }, 4), said.splice(0));
+    const look = (p, f) => p.evaluate(f), shot = (p, n) => p.screenshot({path: `/out/${n}.png`, timeout: 20000}).catch(e => console.log(`-      no picture ${n}: ${String(e).split("\n")[0]}`)), pressed = async n => (await until(async () => { const l = await ask("pressed"); said.push(...l); return said.length >= n; }, 4), said.splice(0));
 
     let p = await open({where: "desktop"}); await wait(120); await shot(p, "1-before");
     want("the picture opens", await until(() => look(p, () => open_ && wide === 1)), true); await wait(300); await shot(p, "2-open");
