@@ -5,7 +5,7 @@
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {parts, shape, FIST} from "./smith.js"
 import {GUN, SIZE} from "./wretch.js"
-import {grasp, wristAt, through} from "./grasp.js"
+import {grasp, wristAt, cuffAt, bent, through} from "./grasp.js"
 const {R, HINGE, pen, done, moved, shaft, back2, barrel2, mouth2, drum2, stone2, TALONS, claws2, elbow2, skull2} = parts
 const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const mix = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, lerp(a[n], b[n], k)]))
@@ -189,22 +189,24 @@ export function moment(t, z = shape(SIZE)) {
 }
 // ---- in the room. One yield for each picture; what is drawn goes to g (fury.js), and after the last one it is g.show()'s gun, in the same place
 //   his right arm: from the shoulder to the elbow and from there to the wrist always the same two lengths
-const S = [41, -75.6], U = 36, L = 30, joint = ([x, y]) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - L + 1, U + L - .5), k = (U * U - L * L + D * D) / (2 * D), h = Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - S[0]) / d, (y - S[1]) / d]; return [S[0] + u[0] * k + u[1] * h, S[1] + u[1] * k - u[0] * h] }
-//   where the ring is, where he catches it, where he holds the gun
-const RING = [-61, -34], CAUGHT = [8, -48], HELD = [6, -43]
+const S = [41, -75.6], U = 36, L = 27, joint = ([x, y]) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - L + 1, U + L - .5), k = (U * U - L * L + D * D) / (2 * D), h = Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - S[0]) / d, (y - S[1]) / d]; return [S[0] + u[0] * k + u[1] * h, S[1] + u[1] * k - u[0] * h] }
+//   where the ring is, where he catches it, where he holds it while it's being done. At the end he stretches his arm, and it's where the gun is (wretch.js)
+const RING = [-61, -34], CAUGHT = [8, -52], HELD = [4, -46]
 //   OUT: pictures until he has it. LONG: all of them together; the blows fall at OUT + each of BLOWS
 export const OUT = 6, LONG = OUT + DONE + 1
-//   one moment of it: his arm and what is in his hand. from: where it comes from if it hasn't begun there, {grip, aim, k}, k: 1 still there, 0 not at all any more
 const seg = (t, a, b) => clamp((t - a) / (b - a)), soft = k => k * k * (3 - 2 * k)
+//   one moment of it: his arm and what is in his hand. from: where it comes from if it hasn't begun there, {grip, aim, k}, k: 1 still there, 0 not at all any more
 const happens = (me, g, t, from) => {
   // on the chair his forearm points at us and only gets its length as it turns. His hand is there before the thing is all the way out
-  const {s} = me, reach = soft(seg(t, -OUT, 0)), drags = 1 - (1 - seg(t, 1, 5)) ** 3, jolts = [SPINE_, PULL, BURST, RIP].includes(t) ? 1 : 0; let grip = t < 0 ? lerp([38, -47], CAUGHT, reach) : lerp(CAUGHT, HELD, drags); grip[1] -= 4 * Math.sin(Math.PI * (t < 0 ? reach : drags)); if (t === PULL) grip[0] += 4; if (t === PULL + 1) grip[0] += 2; grip[1] += jolts; if (from) grip = lerp(grip, from.grip, from.k)
+  const {s} = me, reach = soft(seg(t, -OUT, 0)), drags = 1 - (1 - seg(t, 1, 5)) ** 3, jolts = [SPINE_, PULL, BURST, RIP].includes(t) ? 1 : 0; let grip = t < 0 ? lerp([38, -47], CAUGHT, reach) : lerp(lerp(CAUGHT, HELD, drags), GUN.grip, soft(seg(t, RIP + 1, DONE))); grip[1] -= 4 * Math.sin(Math.PI * (t < 0 ? reach : drags)); if (t === PULL) grip[0] += 4; if (t === PULL + 1) grip[0] += 2; grip[1] += jolts; if (from) grip = lerp(grip, from.grip, from.k)
   const w = [grip[0] + 16, grip[1] + 1], turns = soft(seg(t, -OUT - 1, -OUT + 3)); Object.assign(s.armR, {what: "cramp", free: true, how: t < 0 ? lerp(-.2, .6, reach) : 2, out: 0, loose: 0, tap: -1, roll: Math.round(lerp(-160, -86, turns)), elbow: lerp([60, -55], joint(w), turns), wrist: w}); s.lowR = 0; s.band = t < -OUT + 2 ? {lit: 1, crack: 3} : null; g.forged = t
-  // from the moment his fist shuts it's the hand that holds a gun, although there's none yet: his first finger lies along the body, and slips into the ring as soon as there is one
-  const shut = t >= 0 && !(from && from.k < .5), aims = shut ? moment(t).aim : 0; if (shut) { const v = wristAt(grip, aims); Object.assign(s.armR, {what: "grasps", elbow: joint(v), wrist: v}) }
+  // from the moment his fist shuts it's the hand that holds a gun, although there's none yet: his first finger lies along the body, and slips into the ring as soon as there is one. His wrist comes out of the cuff as with the finished gun (fury.js, show)
+  const shut = t >= 0 && !(from && from.k < .5), o = t < 0 ? {...moment(0), size: lerp(.3, 1, seg(t, -OUT + 1, 0)), aim: lerp(50, -10, seg(t, -OUT + 1, 0)), deg: 24} : moment(t), name = t + (from ? "," + from.k : ""); if (from) o.aim = lerp(o.aim, from.aim, from.k); let bend = 0
+  if (shut) { const v = wristAt(grip, o.aim), e = joint(v); bend = Math.round(bent(v, e, o.aim) / 3) * 3; Object.assign(s.armR, {what: "grasps", elbow: e, wrist: cuffAt(v, e)}) }
   if (t >= -OUT + 2) {
-    const k = seg(t, -OUT + 1, 0), o = t < 0 ? {...moment(0), size: lerp(.3, 1, k), aim: lerp(50, -10, k), headDeg: 24} : moment(t), [x, y] = t < 0 ? lerp(RING, CAUGHT, k) : grip, at = t < 0 ? [x, y - 10 * Math.sin(Math.PI * k)] : [x, y]; if (from) o.aim = lerp(o.aim, from.aim, from.k)
-    const holds = is => ({aim: o.aim, part: is, into: soft(seg(t, PULL, PULL + 3)), hole: through(grip, o.aim)}); if (shut) g.put(g.back, () => grasp(holds("thumb")), ...at, "forgethumb" + t + (from ? "," + from.k : "")); g.put(g.back, () => forging(o), ...at, "forge" + t + (from ? "," + from.k : "")); if (shut) g.put(g.over, () => grasp(holds("hand")), ...at, "forgehand" + t + (from ? "," + from.k : "")); const fades = 1 - seg(t, RIP, DONE), lies = o.wander?.[0] || (o.hole ? GEM : [23, 7]); g.lamps.push({x: Math.round(at[0] - 20), y: Math.round(at[1] - 24), z: 30, r: 50, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 24, k: lerp(.25, .4, fades), own: 1})
+    const k = seg(t, -OUT + 1, 0), [x, y] = t < 0 ? lerp(RING, CAUGHT, k) : grip, at = [x, t < 0 ? y - 10 * Math.sin(Math.PI * k) : y], holds = is => ({aim: o.aim, part: is, into: soft(seg(t, PULL, PULL + 3)), hole: through(grip, o.aim), bend})
+    if (shut) g.put(g.back, () => grasp(holds("thumb")), ...at, "forgethumb" + name); g.put(g.back, () => forging(o), ...at, "forge" + name); if (shut) g.put(g.over, () => grasp(holds("hand")), ...at, "forgehand" + name)
+    const fades = 1 - seg(t, RIP, DONE), lies = o.wander?.[0] || (o.hole ? o.z.gem : [30, 7]); g.lamps.push({x: Math.round(at[0] - 16), y: Math.round(at[1] - 20), z: 30, r: 44, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 20, k: lerp(.25, .4, fades), own: 1})
   }
   return jolts
 }
@@ -214,7 +216,7 @@ export function* forges(me, g) {
     const jolts = happens(me, g, t); if (t === -OUT) { me.onSound?.("split", 1); me.onFeel?.("tap") } if (t === -OUT + 2) me.onSound?.("wings", 1)
     if (t === 0) { me.onSound?.("claws", 1); me.onSound?.("screech", .8); me.onFeel?.("thud"); s.hop = 1 } if (t === 1) s.hop = 0
     if (t === SPINE_ || t > SPINE_ + 2 && t < SPINE_ + 6) { me.onSound?.(t === SPINE_ ? "crack" : "latch", t === SPINE_ ? 1 : .5); me.onFeel?.("tap") } if (t === PULL) { me.onSound?.("rips", 1); me.onSound?.("screech", .9) } if (t === PULL + 1) { me.onSound?.("latch", 1); me.onFeel?.("thud") }
-    if (t === TUBE_) me.onSound?.("coils", .8); if (t === CLAP) { me.onSound?.("latch", .8); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === BURST) { me.onSound?.("tear", 1); me.onSound?.("screech", 1); me.onFeel?.("thud") } if (t === SHUT + 1) { me.onSound?.("splinter", 1); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1); if (t === FACE - 1) { me.onSound?.("rips", .6); me.onSound?.("screech", .8); me.onFeel?.("tap") } if (t === RIP) { me.onSound?.("rips", 1); me.onSound?.("wet", 1); me.onFeel?.("thud") } if (t === DONE - 2) { me.onSound?.("click", 1); me.onFeel?.("tap") }
+    if (t === TUBE_) me.onSound?.("coils", .8); if (t === CLAP) { me.onSound?.("tear", .6); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === BURST) { me.onSound?.("tear", 1); me.onSound?.("screech", 1); me.onFeel?.("thud") } if (t === SHUT + 1) { me.onSound?.("splinter", 1); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1); if (t === FACE - 1) { me.onSound?.("rips", .6); me.onSound?.("screech", .8); me.onFeel?.("tap") } if (t === RIP) { me.onSound?.("rips", 1); me.onSound?.("wet", 1); me.onFeel?.("thud") } if (t === DONE - 2) { me.onSound?.("click", 1); me.onFeel?.("tap") }
     m.look = -1; m.down = t < 4 ? .8 : .6; m.lid = .3; r.look = -1; l.ear = t < 0 ? 1 : .4; s.chest = jolts
     yield 1
   }
