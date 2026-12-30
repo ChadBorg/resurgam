@@ -1154,6 +1154,20 @@ public class Robo {
         want("the rest of the way in one piece, and up", sh.getGesturesDispatched().size() == 2 && !sh.getGesturesDispatched().get(1).description().getStroke(0).willContinue());
         sh.getGesturesDispatched().get(1).callback().onCompleted(null);
         idle(0);
+        for (int i = 0; i < 6; i++) Touch.point(i % 2 == 0 ? 0 : 2, 1, 1000 * (i / 2 + 1), 1000);        // the line held them back, and now all of them are here at once
+        idle(0);
+        StringBuilder down = new StringBuilder(), up = new StringBuilder();
+        for (int i = 2; i < sh.getGesturesDispatched().size(); i++) {
+            android.graphics.Path way = sh.getGesturesDispatched().get(i).description().getStroke(0).getPath();
+            android.graphics.RectF at = new android.graphics.RectF();
+            way.computeBounds(at, true);
+            String where = Math.round(at.left / Wide.of(app.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(0)).x * 65.536) + " ";
+            if (down.indexOf(where) < 0) down.append(where);
+            if (!sh.getGesturesDispatched().get(i).description().getStroke(0).willContinue()) up.append(where);
+            sh.getGesturesDispatched().get(i).callback().onCompleted(null);
+            idle(0);
+        }
+        want("three quick taps that come all at once are three taps, in their order", down + "| " + up, "1 2 3 | 1 2 3 ");
         Touch.press(158, true);
         Touch.press(158, false);
         Touch.press(172, true);
@@ -1195,6 +1209,7 @@ public class Robo {
         main.newIntent(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, some));
         o = offer(p);
         want("only what may be read, under a clean name", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optJSONArray("files").optJSONObject(0).optString("kind"), "1 x gpj.exe program");
+        want("and that the others are missing stands on the page", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read 6 of the 7 files, so they're left out.")), 3));
 
         clear(p);
         main.newIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/a?b").putExtra(Intent.EXTRA_SUBJECT, "A page/with\na name"));
