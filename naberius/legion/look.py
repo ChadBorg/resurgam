@@ -1677,6 +1677,11 @@ def candle(t, fire=None, high=False):
     return out
 
 
+def power(head, d):
+    """How its battery is, in one word, for whoever draws it: "charging" (current goes in), "resting" (it doesn't: off the cord, full, or held at its limit), "unknown" (it's away, or its Legion is older and doesn't say). "": the PC has none."""
+    return "" if head == "box" else {True: "charging", False: "resting"}.get((d or {}).get("charging"), "unknown")
+
+
 def wax(t, part, fire=None):
     """A thick candle on a ledge, 13 wide and 16 high: it burns while a device is on, and it is as high as its battery."""
     out = [[None] * 13 for _ in range(16)]
@@ -2665,7 +2670,7 @@ class Work:
 
     def follow(self):
         """Watches the copies. They are the mother box's work: they go on when this window is closed."""
-        after, of = 0, ""
+        after, of, fed = 0, "", None
         while not self.bye.is_set():
             try:
                 got = self.look.copies(after=after, of=of, hold=bool(of), one=True)
@@ -2675,6 +2680,9 @@ class Work:
                 fresh, after, of = not of, got["now"], got["of"]
                 self.done.put((lambda jobs, _, fresh=fresh: (self.letter(jobs), self.moved(jobs, fresh)), (got["copies"], None)))
                 self.done.put((lambda one, _: self.whereabouts(one), ({k: got[k] for k in ("he", "in") if k in got}, None)))
+                if fed is not None and got.get("fed") != fed:   # somewhere a battery begins to be charged, or it's over. An older mother box doesn't say
+                    self.done.put((lambda *_: self.ask_devices(), (None, None)))
+                fed = got.get("fed")
                 self.term.wake()
             except Exception:                   # this line is always open, so it notices first that the mother box is gone
                 if self.absent:                 # nobody there who could say that he's somewhere else

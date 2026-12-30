@@ -121,7 +121,7 @@ class World:
         if self.plan.get("away"):
             raise Away()
         words = {"on": "", "off": "Your Thor is off or out of reach."}
-        return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
+        return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71 + self.fed, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
 
     def echo(self, head):
         time.sleep(.03); self.at(head + ":/"); return 14.2
@@ -211,7 +211,7 @@ class World:
                         self.at(j["to"])[j["name"]] = self.at(j["from"])
 
     # Who has Naberius. In the plan: "he", [[seconds, "thor" or "" or "dead"], ...], and "tears", [[seconds, from, to], ...]
-    has, turned, torn = "", 0, ()
+    has, turned, torn, fed = "", 0, (), 0          # fed: how often a battery has begun to be charged. In the plan: "fed", [[seconds], ...]
 
     def he(self, here, patience=8):
         if "he" not in self.plan:
@@ -224,11 +224,12 @@ class World:
 
     def one(self):
         since = time.time() - NOW
-        for what in ("he", "tears"):
+        for what in ("he", "tears", "fed"):
             while self.plan.get(what) and since > self.plan[what][0][0]:
                 _, *it = self.plan[what].pop(0)
                 self.now += 1; self.turned = self.now
-                if what == "he": self.has = it[0]
+                if what == "fed": self.fed += 1
+                elif what == "he": self.has = it[0]
                 else: self.torn = {"id": f"tear{self.now}", "from": it[0], "to": it[1], "at_ms": time.time() * 1000 + 400},
 
     def copies(self, after=0, of="", hold=False, one=False):
@@ -241,7 +242,7 @@ class World:
                 new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
             if new or time.time() >= end or one and self.turned > after:
                 time.sleep(.1)
-                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {})}
+                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {}), **({"fed": self.fed} if one and "fed" in self.plan else {})}
             time.sleep(.05)
 
     def stop(self, id_):
@@ -1184,6 +1185,14 @@ def other_versions():
     at = tempfile.mkdtemp(dir=top); open(at + "/cave.bin", "wb").write(whole[:cut + (len(whole) - cut) // 2]); t = Tube({"drawing": at}, w=120, h=32, can=True); t.see("answers in"); t.pump(1.5); want("only his habits are broken: he still sits there", (len(t.pics) > 500, t.odd), (True, [])); t.send("q"); want("and it ends clean", t.end(), (0, True)); t.close()
 
 
+def charging():
+    """The word about a battery for whoever draws it, and that a window with files in it hears of a change at once, though it asks for the devices only every 15 seconds there."""
+    want("what the PC says, as one word", [T.power("go", d) for d in ({"charging": True}, {"charging": False}, {"charging": None}, {"battery": 71}, None)], ["charging", "resting", "unknown", "unknown", "unknown"])
+    want("the PC has no battery", T.power("box", {"battery": None}), "")
+    t = Tube({"fed": [[7]]}, ["go"], w=130, h=32); want("the files", t.see("battery 71 %", "Documents")); begun = time.monotonic(); want("it's charged now: the window has asked at once", t.see("battery 72 %", seconds=9.5)); t.send("q"); t.end(); t.close()
+    t = Tube({}, ["go"], w=130, h=32); want("an older mother box says nothing about it, and nothing breaks", t.see("battery 71 %", "Documents")); t.pump(.6); want("no trouble", (t.p.poll(), t.odd), (None, [])); t.send("q"); t.end(); t.close()
+
+
 def tale():
     """What he does, with a clock of our own: what is copied never waits for him, and he never runs ahead of it."""
     cave = T.Cave(); cave.more()
@@ -1384,7 +1393,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, habits, staff, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, charging, tale, habits, staff, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

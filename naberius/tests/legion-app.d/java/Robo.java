@@ -2160,6 +2160,7 @@ public class Robo {
         idle(0);
         JSONObject last = Check.json(told.get(told.size() - 1));
         want("on the charger", last.optInt("battery") + " " + last.optBoolean("plugged"), "63 true");
+        want("and Android doesn't say whether that does anything: nobody knows", last.has("charging") + " " + last.isNull("charging"), "true true");
         shadowOf(app.getSystemService(android.os.PowerManager.class)).setCurrentThermalStatus(2);
         idle(0);
         want("it gets hot", Check.json(told.get(told.size() - 1)).optInt("heat"), 2);
@@ -2173,6 +2174,59 @@ public class Robo {
         shine.accept(5000);
         idle(0);
         want("nobody looks: nobody listens", told.size() == n && !shadowOf(m).hasListener(room));
+    }
+
+    /** Whether current goes into the battery: in the words Android has for it, and only as long as somebody wants to know. */
+    @Test public void charging() throws Exception {
+        List<String> told = new ArrayList<>();
+        int[] changes = {0};
+        Room room = new Room(app, new android.os.Handler(android.os.Looper.getMainLooper()), new Room.Hears() {
+            @Override public void sense(JSONObject what) {
+                told.add(what.toString());
+            }
+
+            @Override public void power() {
+                changes[0]++;
+            }
+        });
+        want("nobody has asked yet", room.charging() == null);
+        battery(android.os.BatteryManager.BATTERY_STATUS_DISCHARGING, 0, 40);
+        room.line(true);
+        idle(0);
+        want("the line is open, and nobody looks at the cave: it's known at once, and the cave hears nothing", room.charging() + " " + told.size(), "0 0");
+        StringBuilder all = new StringBuilder();
+        for (int[] s : new int[][] {{android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_FULL, 1}, {android.os.BatteryManager.BATTERY_STATUS_DISCHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_UNKNOWN, 1}}) {
+            battery(s[0], s[1], 80);
+            idle(0);
+            all.append(room.charging()).append(",");
+        }
+        want("on the charger all the time: it charges, it's held at its limit, it's full, it gives more than it gets, Android doesn't know", all.toString(), "1,0,0,0,,");
+        want("only what is another answer is told on", changes[0], 4);
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 100);
+        idle(0);
+        want("at 100 % Android may still call it charging: it's only held there", room.charging(), "0");
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 81);
+        idle(0);
+        room.set(true);
+        idle(0);
+        want("the cave begins: it hears it without waiting for the next change", !told.isEmpty() && Check.json(told.get(0)).optBoolean("charging") && Check.json(told.get(0)).optInt("battery") == 81);
+        battery(android.os.BatteryManager.BATTERY_STATUS_FULL, 1, 100);
+        idle(0);
+        JSONObject last = Check.json(told.get(told.size() - 1));
+        want("full, and still on the charger", last.optBoolean("plugged") + " " + last.opt("charging"), "true false");
+        want("what is read when somebody looks for a mistake", room.dump(), "battery 100 %, plugged in, status 5");
+        room.line(false);
+        want("the line is closed, the cave still wants it", room.charging(), "0");
+        room.set(false);
+        int n = changes[0];
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 40);
+        idle(0);
+        want("nobody wants it any more: nobody listens", room.charging() == null && changes[0] == n);
+        want("the first question goes out before anybody listens: then Android is asked", droid.charging(), "1");
+    }
+
+    private void battery(int status, int plugged, int percent) {
+        app.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_SCALE, 100).putExtra(android.os.BatteryManager.EXTRA_LEVEL, percent).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, plugged).putExtra(android.os.BatteryManager.EXTRA_STATUS, status));
     }
 
     /**

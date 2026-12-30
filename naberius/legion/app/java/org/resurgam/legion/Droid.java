@@ -99,7 +99,15 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
         shell.stage.moved = () -> main.post(this::place);
-        room = new Room(app, main, what -> shell.on(() -> shell.sense(what)));
+        room = new Room(app, main, new Room.Hears() {
+            @Override public void sense(JSONObject what) {
+                shell.on(() -> shell.sense(what));
+            }
+
+            @Override public void power() {
+                shell.on(shell::power);
+            }
+        });
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
         final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {          // the rings round the sticks go back even then
@@ -645,6 +653,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public int battery() {
         int n = app.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
         return n >= 0 && n <= 100 ? n : -1;
+    }
+
+    @Override public String charging() {
+        String known = room.charging();
+        if (known != null) return known;
+        Intent i = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));      // the first question goes out before the room has heard anything
+        return i == null ? "" : Room.charging(i);
+    }
+
+    @Override public void power(boolean on) {
+        main.post(() -> room.line(on));
+    }
+
+    String dump() {
+        return shell.dump() + ", " + room.dump();
     }
 
     @Override public void vibrate(int ms) {
