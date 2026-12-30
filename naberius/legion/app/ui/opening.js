@@ -8,7 +8,7 @@ import {el, slip} from "./dom.js"
 const {Eaten, W, H, GONE} = eaten
 export const AGAIN = 600e3          // so long after a look he only does the short one
 export const AWAY = 12          // so many pictures it takes when somebody touches him: half a second
-const ASKS = /^(calling|waking|asking|digits)$/, YES = /^(opening|on)$/, THROUGH = /^(on|again)$/, PATIENCE = 36          // PATIENCE: so many moments he has to be in his chair, if he was up
+const ASKS = /^(calling|waking|asking|digits)$/, YES = /^(opening|on)$/, THROUGH = /^(on|again)$/, PATIENCE = 36, BARE = 32          // PATIENCE: so many moments he has to be in his chair, if he was up. BARE: until this moment of the splitting only the wall is seen behind it, and then the hands come
 export class Opening {
   constructor(cave, {plays = PLAYS, moves = null, splits = eaten.SPLITS || []} = {}) { this.cave = cave; this.splits = splits; this.asked = []; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
   // Each news of the look comes here first. true: he's at it, and the hands wait until he's nearly through
@@ -71,8 +71,9 @@ export class Opening {
   // It has a clock of its own: under the keyboard the cave's stands still
   beats() { const o = this.over; if (!o) return; o.due += 1000 / RATE; this.timer = setTimeout(() => { if (this.over !== o) return; const late = Math.floor((performance.now() - o.due) * RATE / 1000); if (late > 0) { o.due += late * 1000 / RATE } o.n += o.each * (1 + Math.max(0, late)); if (o.n > GONE) return this.gone(); this.paints(); this.beats() }, Math.max(1, o.due - performance.now())) }
   // The fire at the edge lights the wall behind it (walled.js)
-  paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to, o.sword); o.g.putImageData(o.image, 0, 0); if (o.n >= 0) this.cave.walled?.glows(this.eaten.opens()) }
-  gone() { this.hushes(); clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; if (o) { o.box?.remove(); this.cave.walled?.lets([W / 2, 0, W / 2, H]) } const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
+  paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to, o.sword); o.g.putImageData(o.image, 0, 0); if (o.n >= 0) this.cave.walled?.glows(this.eaten.opens()); this.veils(o.n < BARE && !this.quick) }
+  veils(on) { const b = this.cave.hands?.box; if (b) Object.assign(b.style, {transition: on || this.quick ? "" : "opacity .2s linear", opacity: on ? 0 : 1}) }
+  gone() { this.hushes(); clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; if (o) { this.veils(false); o.box?.remove(); this.cave.walled?.lets([W / 2, 0, W / 2, H]) } const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
   // Nobody looks, or the files take this page: nothing of it stays
   ends() { const was = this.on; this.stops(); this.gone(); if (was) { this.cave.life?.sits(); this.cave.sights() } }
   // The look has begun, or is about to: nothing is painted for later now
