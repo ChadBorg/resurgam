@@ -127,7 +127,7 @@ class PC:
         out, folder = {}, folder or self.folder
         for r, _, names in os.walk(folder):
             for n in names:
-                with open(os.path.join(r, n), "rb") as f:
+                with contextlib.suppress(FileNotFoundError), open(os.path.join(r, n), "rb") as f:          # it may go just now
                     out[os.path.relpath(os.path.join(r, n), folder).replace(os.sep, "/")] = f.read()
         return out
 
@@ -268,7 +268,7 @@ def other_size():
         wrote[0] = max([wrote[0]] + [os.path.getsize(os.path.join(p.folder, n)) for n in os.listdir(p.folder) if n.endswith(".part")]) if os.path.isdir(p.folder) else 0
         return (bytes(asked), f"{first} {asked} {huge} s-1") if wrote[0] < 30_000_000 else (b"", "")
     wrote = [0]; p.serve("go", Film(b"x" * 9_000, endless)); j = p.copy("go", "go:/a.bin", 6)
-    want("more comes than was said: nothing of it is kept coming", (wrote[0] <= 1 << 18, [n for n in p.files() if n == "a.bin"]), (True, []))
+    want("more comes than was said: nothing of it is kept coming", (wrote[0] <= 1 << 18, [n for n in p.files() if n == "a.bin"]), (True, [])); p.box.desk.stop(j["id"])          # or it goes on in the middle of the next ones
     data = random.Random(3).randbytes(1_500_000)
     p.serve("go", Film(data, lambda first, asked, b: (b[:len(b) // 2], f"{first} {len(b) // 2} {first + len(b) // 2} s-1") if first else (b, f"0 {len(b)} {len(data)} s-1"))); j = p.copy("go", "go:/b.bin", 4)
     want("a size that shrinks on the way: never called done", (j["state"] == "done", "b.bin" in p.files()), (False, False)); p.box.desk.stop(j["id"]); until(lambda: (p.box.desk.porter.take([]), not p.files())[1])
