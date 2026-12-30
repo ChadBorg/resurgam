@@ -22,6 +22,9 @@ interface Phone {
 
     void keep(String name, String value);
 
+    /** The same, and it's on the disk before this comes back, whatever happens to the app then. */
+    boolean keeps(String name, String value);
+
     /** Puts the key where nobody can read it. */
     Key lock(byte[] key) throws Exception;
 

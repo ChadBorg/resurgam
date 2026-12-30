@@ -22,13 +22,17 @@ const c = {
   [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc",
   [M.lash]: "4a1420 6e2030 94384a c4586a c4586a c4586a d66a70 ee8a80",
   [M.tongue]: "2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c",
+  [M.steel]: "060509 0e0d15 1b1a26 302e3e 514f64 817c99 bdb6cd ece8f2",
   [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c",
   [M.relic]: "0c080a 1c1212 38251d 5e4230 8c6845 b89260 dabd88 f2deae",
-  [M.stale]: "0c0508 1d0d11 351a1e 50292d 6e3b3d 8a514e b36d5b dd9c7b"}          // bone that has lain by candles for a hundred years (48 is steel, see the glove)
+  [M.stale]: "0c0508 1d0d11 351a1e 50292d 6e3b3d 8a514e b36d5b dd9c7b"}          // bone that has lain by candles for a hundred years
 // The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
 // By a coloured fire the steps above are used, so that he still lights up in it.
 c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
+const GORE = "1c0206 37040a 570710 780a17 9a0f1e be1a27 e86a62 ffe2da"
+c[M.gore] = GORE
 const BLACK = {
+  [M.gore]: Array(4).fill(GORE),          // blood is the same dark red by a candle and away from one, never the red of his coat or of wax
   [M.lash]: Array(4).fill(Array(8).fill("c4586a").join(" ")),          // the shut eye of one who sleeps on a shoulder: seen in every light
   [M.tongue]: Array(4).fill("2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c"),          // the same in every light but a coloured one, or a drop of blood seems to hang from it
   [M.pelt]: ["09070b 0f0d12 17141b 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 17141b 211e28 211e28 211e28 211e28 211e28"], [M.muzzle]: ["09070b 0f0d12 1b1821 211e28 211e28 211e28 3a2420 6a4030", "09070b 0f0d12 1b1821 211e28 211e28 211e28 211e28 211e28"],
@@ -44,7 +48,7 @@ export const FIRE = {
   thor: {name: "green", tones: ["06321f", "0c8450", "2fd884", "a8ffc6", "f6fff0"], line: "#3fdc90"}}
 export const LIGHTS = ["box", "go", "thor"]
 export const CANDLE = ["7a1d08", "e0581a", "ffa033", "ffd772", "fff8dc"]          // an ordinary flame
-export const MATS = 51                                      // rows for one kind of light
+export const MATS = 52                                      // rows for one kind of light
 export function palette() {                              // 8 steps wide; MATS rows each: candle light, pale light, the book, then the three fires
   const d = new Uint8Array(8 * MATS * 6 * 4), mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k), set = (row, i, v) => d.set([...v.map(x => Math.max(0, Math.min(255, Math.round(x)))), 255], (row * 8 + i) * 4)
   for (let m = 0; m < MATS; m++) { const r = (c[m] || "000000 100810 200c18 401020 802030 c04040 ff8060 ffffff").split(" ").map(rgb); for (let i = 0; i < 8; i++) {
@@ -80,6 +84,7 @@ uniform vec4 fire;      // its light: x, y, depth, strength
 uniform vec3 book;      // the red ink: x, y, strength
 uniform float pale;     // the light from the end of the tunnel
 uniform vec3 ring;      // the grooves: how far the fire has run, how hot they are, 1 = the other way round
+uniform vec4 flash;    // a shot in the room: x, y, how much of it (0 to 1), how far it reaches
 uniform vec4 rift, rift2; uniform vec2 tear;     // rifts: middle, half the length, angle; and how far open they are
 uniform float floorY; uniform vec3 tone[5]; uniform vec3 warm[5]; uniform int light; uniform float gone;
 float h1(vec2 p){ p = fract(p * vec2(.1031, .11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -98,6 +103,14 @@ vec3 beyond(vec2 q, float d, float b, vec4 r){            // what is seen throug
   float line = step(.42, h1(vec2(floor(w.x / 9.), floor(w.y / 7.)))) * step(mod(w.y, 7.), 2.6) * step(.18, h1(vec2(floor(w.x / 2.), floor(w.y / 7.) + 40.)));
   vec3 k = n1(w * .06) + b * .3 > .5 ? vec3(.04, .15, .17) : vec3(.015, .05, .065); if (line > 0.) k = h1(vec2(floor(w.y / 7.), 3.)) > .7 ? vec3(.72, .1, .2) : h1(vec2(floor(w.x / 9.), floor(w.y / 7.) + 9.)) > .6 ? vec3(.56, .89, .88) : vec3(.94, .9, .83);
   if (h1(vec2(row, tick * 1.3)) > .955) k = vec3(.56, .89, .88); return k; }
+// While a shot stands in the room it's the only light there is: what faces it is lit, of everything else the lines are left, and all of it in its colour
+int kind(int m){ return m == 3 || m == 4 || m == 33 ? 2 : m > 0 && m < 11 || m == 18 || m == 45 || m == 46 ? 1 : m == 17 || m == 23 ? -1 : m > 0 ? 3 : 0; }          // 1 he himself, 2 his coat and his book, -1 an outline, 3 whatever else stands there
+int see(vec2 a){ ivec2 i = ivec2(floor(a)); return i.x < 0 || i.y < 0 || i.x >= int(size.x) || i.y >= int(size.y) ? 0 : kind(int(texelFetch(live, ivec2(i.x, int(size.y) - 1 - i.y), 0).r * 255. + .5)); }
+vec3 flashed(vec3 col, vec2 q, int m, int layer, vec2 n){
+  vec2 d = flash.xy - q; float far = max(1., length(d)); vec2 u = d / far; if (m == 25 && layer == 3 && far < 1.35 * flash.w) return col; float fall = 1. / (1. + far * far / (flash.w * flash.w)), v = 1.25 * dot(col, vec3(.35, .45, .2)) * fall * (m == 43 ? .2 : 1.);
+  if (layer == 3) { int mine = kind(m); if (mine < 0) mine = see(q - u * 2.); if (mine == 1 || mine == 2) { int to = see(q + u * 1.5); if (to < 0) to = see(q + u * 2.6); if (to < 0) to = see(q + u * 3.6); if (to != mine && !(mine == 2 && to == 1)) v += .85 * fall; else v += .5 * fall * max(0., dot(n, u) - .2); } }
+  vec3 lit = v < .045 ? vec3(.02, .008, .014) : v < .1 ? tone[0] * .55 : v < .19 ? tone[0] : v < .36 ? tone[1] * .7 : v < .6 ? tone[1] : v < .84 ? tone[2] : v < 1. ? tone[3] : tone[4]; float k = clamp((far - .55 * flash.w) / (.75 * flash.w), 0., 1.);          // further off it's still his room: gold, red cloth, black
+  return mix(col, max(lit * (1. - .35 * k), col * .8 * k), min(1., flash.z)); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y); vec2 q = vec2(p) + .5; float b = bayer(p);
   float cut = -99.; vec4 which = rift; if (tear.x > 0.) cut = claw(q, rift, tear.x); if (tear.y > 0.) { float e = claw(q, rift2, tear.y); if (e > cut) { cut = e; which = rift2; } }
@@ -133,7 +146,7 @@ void main(){
         if (i.x >= 0 && i.y >= 0 && i.x < int(size.x) && i.y < int(size.y)) { vec4 w = texelFetch(live, ivec2(i.x, int(size.y) - 1 - i.y), 0); int wm = int(w.r * 255. + .5); if (w.a > 0. && wm != 25 && wm != 31 && wm != 40 && wm != 42 && wm != 255 && wm != 14 && wm != 26) k *= .12; } }
       other += k; }
     // The colour of a fire belongs to the cave: the wall, the posts, the floor. He keeps his black and his red, and so do the bats; only the edge that looks into the flame gets a thin line of it.
-    if (layer == 3 && other > 0. && (m <= 4 || m == 6 || m == 7 || m == 9 || m == 10 || m == 18 || (m >= 20 && m <= 22) || m == 24 || m == 45 || m == 46 || m == 17 || m == 23)) {
+    if (layer == 3 && other > 0. && (m <= 4 || m == 6 || m == 7 || m == 9 || m == 10 || m == 18 || (m >= 20 && m <= 22) || m == 24 || m == 45 || m == 46 || m == 48 || m == 17 || m == 23)) {
       vec2 way = fire.xy - q; bool edge = (m == 17 || m == 23) && fire.w > .02 && length(way) < 62. && dot(n, normalize(way)) > .45; if (!edge) { hot += min(other, .24); other = 0.; } else other = max(other, .6); }
     if (m >= 20 && m <= 24) hot *= .55;
     if (m == 14 || m == 28) { other *= .42; hot *= .8; }
@@ -142,14 +155,14 @@ void main(){
     float moon = pale * (max(0., dot(N, normalize(vec3(-.12, -.85, .3)))) * .3 + max(0., 1. - N.z * 1.25) * .25); if (layer < 3) moon *= 1.35;
     if (cut > -46.) { float r = max(0., 1. + cut / 46.) * (which == rift ? tear.x : tear.y); r *= layer < 3 ? r * r : r * r * .13; red += r * .3; moon += r * .16; }
     if (layer == 4) { moon *= .5; red *= .4; }
-    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; if (m == 6) red *= .08; if (m == 5 || m == 9) red *= .3; if (m == 45 || m == 46) red *= .4; if (m == 1 || m == 2 || m == 18) red *= .34; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
+    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; if (m == 6) red *= .08; if (m == 5 || m == 9) red *= .3; if (m == 45 || m == 46 || m == 48) red *= .4; if (m == 1 || m == 2 || m == 18) red *= .34; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
     if (layer < 2) { float mist = fbm(vec2(q.x * .021 - time * .045 + float(layer) * 9., q.y * .055)) * smoothstep(size.y * .4, size.y * .72, q.y) * 1.5; if (layer == 0) { lev = lift + 2.3 * pale + b * .22 + all * 1.2; } lev += floor(mist * 3. + b * .3) * .5; }
     if (m == 19 && ring.y > 0.) {                        // fire in the grooves, as far as it has got
       float w = ring.z > .5 ? 1. - t : t, on = step(w, ring.x), f = fbm(vec2(q.x * .11 + time * .9, q.y * .2 - time * .5)), head = smoothstep(.05, 0., abs(w - ring.x)) * step(.002, ring.x) * step(ring.x, .998);
       int s = int((on * ring.y * (.5 + .6 * f) + head * ring.y) * 5. + b * .8); if (s > 0) { o = vec4(tone[min(4, s - 1)], 1); return; } }
-    if ((m == 45 || m == 46 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
+    if ((m == 45 || m == 46 || m == 48 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
     int i = int(clamp(floor(lev), 0., 7.)), row = other > max(hot, red) * .8 && other > .04 ? 3 + light : red > hot * .8 && red > .12 && (q.y < book.y - 4. || cut > -46.) ? 2 : hot * dim > moon * .8 && hot > .05 ? 0 : 1;
-    if (m == 255) col = min(vec3(1), g.gba * (.42 + .13 * floor(lev)));
+    if (m == 255) { col = min(vec3(1), g.gba * (.42 + .13 * floor(lev))); if (flash.z > 0.) col = mix(col, g.gba, min(1., flash.z)); }
     else col = texelFetch(ramp, ivec2(i, m + ${MATS} * row), 0).rgb;
   }
   if (cut > -3.5 && layer < 3 && b + cut * .3 > -.75) col = cut > -1.4 ? vec3(.78, .1, .19) : vec3(.36, .05, .12);
@@ -162,5 +175,6 @@ void main(){
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
       if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
+  if (flash.z > 0. && m != 40 && m != 255) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
   o = vec4(col * (1. - gone), 1);
 }`

@@ -1,0 +1,45 @@
+// His gun becomes the grand staff (arise.js draws it), and what that staff does afterwards beside his chair: two hearts that don't beat together, and rarely, about once an evening, the living half tries to get away and is ripped back (great.js, life).
+import {set} from "./room-life.js"
+import {LIE, UNDER} from "./scene.js"
+import {life, rests, SOUNDS} from "./great.js"
+import {arise, CHANGE, LONG} from "./arise.js"
+// Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
+export const PLAYS = true
+const lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), soft = k => k * k * (3 - 2 * k)
+const ramp = (l, n) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= n) i++; if (n <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return lerp(x, y, (n - a) / (b - a)) }
+// Its sounds by name: heard.js knows how each is played
+const SAYS = {crack: m => m.onSound?.("crack"), splinter: m => m.onSound?.("splinter"), rips: m => m.onSound?.("rips"), ring: m => m.onSound?.("ring"), coils: m => m.onSound?.("coils"), strike: m => m.onSound?.("strike"), slam: m => m.onSound?.("slam"), tap: m => m.onSound?.("tap"),
+  joint4: m => m.onSound?.("joint4"), joint6: m => m.onSound?.("joint6"), joint8: m => m.onSound?.("joint8"), heart: m => m.onSound?.("heart"), heart2: m => m.onSound?.("heart2"), tugs: m => m.onSound?.("tugs"), snaps: m => m.onSound?.("snaps"), howls: m => m.onSound?.("howls"), hooks: m => m.onSound?.("hooks"),
+  gags: m => m.onSound?.("gags"), squelch: m => m.onSound?.("squelch"), sets: m => m.onSound?.("sets")}
+const says = (me, list, n) => { for (const [i, w] of list) if (i === n) SAYS[w](me) }
+// How he holds it, and the book meanwhile in his other hand, a little lower, so that one sees his arm
+export const HOLDS = {elbow: [58, -57], wrist: [75, -63]}, OTHER = {elbow: [54, -48], wrist: [30, -50]}, LOW = {x: 7, y: -38}
+const FEELS = {16: "tap", 32: "tap", 48: "thud", 78: "thud"}, HOME = [[[58, -57], [67, -62], "swing"], [[59, -56], [56, -59], "swing"], [[59, -55], [44, -53], "swing"], [[59, -53], [32, -46], "under"], [UNDER.elbow, UNDER.wrist, "under"]]
+// From the gun's last picture on (its stone broken, held upright, aim 76) until the staff stands beside his chair and he reads as before. called: somebody wants him, then it goes six times as fast and he's free within a second or so
+export function* fuses(me, {called = () => false} = {}) {
+  if (!PLAYS) return; const {s} = me, {left: l, armL: a, armR: r, book: b} = s, was = {lid: l.lid, tip: l.tip}, reads = !b.none && !b.lies, B = {x: b.x, y: b.y}; let n = 0
+  me.hush("left", "armR"); me.stop("stone"); s.grand = null; s.gone_staff = true; set(a, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1})
+  try {
+    while (n < LONG) {
+      const m = n, k = soft(clamp(m / 10)); s.event = {key: "fused" + m, make: () => arise({n: m}), once: true}; if (reads) { set(r, mix(LIE.elbow, OTHER.elbow, k), mix(LIE.wrist, OTHER.wrist, k), k > .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(B.x, LOW.x, k)), y: Math.round(lerp(B.y, LOW.y, k))}) }
+      // the head that sits next to it looks once, and shuts its eyes at the blow; the one in the middle reads on
+      l.lid = ramp([[8, .5], [14, 0], [77, 0], [78, 1], [83, 1], [92, .3], [130, .5]], m); l.tip = Math.round(ramp([[8, -12], [16, -15], [77, -15], [79, -8], [90, -12]], m)); s.hop = m === 78 || m === 79 ? 1 : 0; s.hem = 2 * s.hop
+      const fast = called(); if (!fast) { says(me, CHANGE, m); if (FEELS[m]) me.onFeel?.(FEELS[m]) } yield 1; n += fast ? 6 : 1
+    }
+    // he lets it down into its crack, and takes his book in both hands again
+    s.event = null; s.gone_staff = false; s.grand = rests(0); for (const [i, [e, w, what]] of HOME.entries()) { set(a, e, w, what, {whole: 0}); const k = soft((i + 1) / HOME.length); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
+  } finally {
+    s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.grand = rests(0); set(a, UNDER.elbow, UNDER.wrist, "under", {whole: 0}); if (reads) { set(r, LIE.elbow, LIE.wrist, "lie"); Object.assign(b, B) } Object.assign(l, was)
+    me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); me.run(stands(me), "stone")
+  }
+}
+// Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
+export const RARE = [1500, 3300]
+export function* stands(me, first = me.between(...RARE)) {
+  const {s} = me; let n = 0, left = 24 * first; const free = () => !me.up && !me.called && !me.quirk && !me.asleep && !me.dozes && !s.away && s.staffX == null && !(me.hot > 1), calm = rests(0), near = g => Math.abs(g.a - calm.a) + Math.abs(g.b - calm.b) < .3
+  while (s.grand) {
+    const g = s.grand = rests(n / 24); if (left <= 0 && free() && near(g)) { for (let i = 0; i < 192; i++) { s.grand = {...life(i / 24), once: i > 40 && i < 184}; says(me, SOUNDS, i); if (i === 124) me.onFeel?.("tap"); yield 1 } n = 0; left = 24 * me.between(...RARE); continue }
+    n += 2; left -= 2; yield 2
+  }
+}
+export const plays = {fuses: (l, o) => l.run(fuses(l, o), "show"), fights: l => { l.stop("stone"); l.s.grand = rests(0); return l.run(stands(l, 0), "stone") }}
