@@ -1,6 +1,6 @@
 // The picture in the cave for one moment: everything that stands in it, from the back to the front.
 import {WRIST, cloth as slid, gone as slides, atUs} from "./wrist.js"
-import {along, clenched, howling, step} from "./howl.js"
+import {cries} from "./howl.js"
 import {nearer, MAT as M, Sheet, grain, soft} from "./paint.js"
 import {cave, carve} from "./cave.js"
 import {chair, skull} from "./chair.js"
@@ -163,8 +163,7 @@ export function draw(stage, s) {
   const early = up && s.armL.behind; if (early) arms(s.armL, -1)          // drawn back: his fist and the blade are behind his heads
   const dips = s.away ? null : s.right?.dip, looks = (h, d) => { const f = DIPS[h.dip].front, e = {dip: h.dip, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + sway + d * f[0], U + f[1] - Math.round(h.br ?? br), {flip: d < 0, lift: d > 0 ? .9 : 0}) }
   const outer = (h, d) => { if (h.dip != null) { const o = {dip: h.dip, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X + sway, U, {flip: d < 0}); if (DIPS[h.dip].front) looks(h, d); return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue}), ...(h.lip && {lip: q(h.lip, 3)}), ...(h.over && {flat: 1})}; him("side" + pose(o), () => side(h.over ? {...o, ears: FLAT} : o), X + sway + d * (17 + (h.x || 0)) + leant(d * 28, -98)[0], U - 92 - Math.round(h.br ?? br) + (h.y || 0) + leant(d * 28, -98)[1], {flip: d > 0 !== !!h.across, lift: d > 0 ? .9 : 0}) }          // across: it looks to the other side, past the one in the middle
-  const cry = !s.away && s.howl && step(s.howl.k) ? {k: step(s.howl.k), on: Math.round(s.howl.on || 0) % 3} : null          // he howls: his heads come from howl.js then
-  if (cry) { const n = pose(cry), y = U - Math.round(br); him("along" + n, () => along(cry), X + sway - 17, y - 92); him("clenched" + n, () => clenched(cry), X + sway + 17, y - 92, {flip: true, lift: .9}); him("howling" + n, () => howling(cry), X + sway, y - 84) }
+  const cry = !s.away && cries(s); if (cry) for (const [key, make, x, y, o] of cry) him(key, make, X + sway + x, U - Math.round(br) + y, o)          // he howls, or he couldn't care less: all three heads come from howl.js then
   else if (!s.away) { if (!s.left.over) outer(s.left, -1); outer(s.right, 1); const p = s.victim?.paint, h = s.mid; if (p?.between) him("between" + p.id, p.between, 0, 0, {own: true}, true); const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0, ...(h.paper && {paper: h.paper}), ...(h.sneer && {sneer: q(h.sneer, 3)}), ...(h.ear && {ear: q(h.ear, 2)}), ...(h.wince && {wince: h.wince}), ...(h.short && {short: h.short}), ...(h.turn && {turn: 1, wind: q(h.wind || 0, 2)})}; const make = () => h.turn ? quarter(o) : middle(o); if (!h.none) him("mid" + pose(o) + (h.slim < 1 ? ",slim" + q(h.slim, 25) : ""), h.slim < 1 ? () => slim(make(), q(h.slim, 25)) : make, X + sway + (h.x || 0) + leant(0, -92)[0], U - 84 - Math.round(h.br ?? br) + (h.y || 0) + leant(0, -92)[1]) }
   if (s.huff) him("huff" + Math.round(s.huff.t), () => huff(Math.round(s.huff.t)), X + s.huff.x, U + s.huff.y)          // his sigh
   if (s.event) put(s.event.key, s.event.make, s.event.x || 0, s.event.y || 0, {}, s.event.once)          // one great picture: over him and his heads, under both his arms and what he reads. Its dots are those of the stage
