@@ -38,9 +38,24 @@ class Rings {
         owns();
     }
 
-    /** Whether the device has them at all. */
+    /** Whether the device has them and we may write to them. */
     boolean built() {
         return !shut && ways[0].isFile() && ways[1].isFile() && ways[0].canWrite() && ways[1].canWrite();
+    }
+
+    /** Whether the device has them, though nobody may write to them. */
+    boolean found() {
+        return ways[0].exists() && ways[1].exists();
+    }
+
+    /** Whether the maker has shut the way to them meanwhile. */
+    boolean shut() {
+        return shut;
+    }
+
+    /** Whether anybody can say what the owner has there. */
+    boolean known() {
+        return own != null;
     }
 
     /** Whether there are rings here, and we could give them back. What can't be given back isn't taken. */
