@@ -23,7 +23,7 @@ const drift = (h, q, t, jolts) => { const w = 1.72 * h.slow * Math.sqrt(40 / Mat
 const still = (h, q) => { const [a, b, c] = h.bend, u = q * 3; return u < 1 ? a * u : u < 2 ? mix(a, b, u - 1) : mix(b, c, u - 2) }
 // its edge: cut by hand, never straight for long
 const edge = (n, j) => Math.round(.8 * Math.sin(j * .34 + n) + .5 * Math.sin(j * .15 + n * 2.3))
-export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null} = {}) {
+export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null, upto = {}} = {}) {          // upto: by key, down to which row the signs have burnt in, while it is coming to be (bursts.js)
   const put = (x, y, m, l = 0) => { const [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), m, 0, 0, l) }
   for (const c of CORDS) if (!!c.back === back) s.group(() => { const p = []; for (let i = 0; i <= 10; i++) { const q = i / 10; p.push([c.x + c.bend * q ** 1.4 + drift(c, q, t, jolts) * .6, c.y + c.long * q]) } s.line(p, p.map((_, i) => mix(c.w + .4, .8, i / 10)), M.lining, {lift: 1.8 - (back ? 1 : 0)}) }, M.dark, 0)
   for (const h of HIDES) {
@@ -42,7 +42,7 @@ export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null}
       const parts = j < 2 ? [[l, l + j, 0], [r - j, r, 1]].map(([a, b, n]) => (j || !n ? [a, b, true] : [1, 0])) : e < up ? [[l, slit - 1, 0], [slit + 1, r, 1]].filter(p => e >= ends[p[2]]).map(([a, b, n]) => { const f = e - ends[n], wide = b - a + 1, take = Math.max(0, wide - 1 - Math.floor(f * .7)), off = Math.round(h.curl[n] * 2 * Math.max(0, 1 - f / 5) ** 1.6); return [a + (h.curl[n] < 0 ? 0 : take) + off, b - (h.curl[n] < 0 ? take : 0) + off, f < 3] }) : [[l, r, false]]
       for (const [a, b, red] of parts) for (let i = a; i <= b; i++) {
         const hole = h.holes.find(([p, q, w, g]) => i >= p - 1 && i <= p + w && j >= q - 1 && j <= q + g); if (hole) { const [p, q, w, g] = hole; if (i >= p && i < p + w && j >= q && j < q + g) continue }
-        const w = e < up || inside ? 0 : written.get(j * 64 + i + 32), loud = w > 1
+        const w = e < up || inside || j >= (upto[h.key] ?? 99) ? 0 : written.get(j * 64 + i + 32), loud = w > 1
         if (w && i > a && i < b) put(c + i, Y + j, loud ? M.ember : M.eye, (loud ? .4 + 1.2 * lit : -1.4 + .8 * lit) + 1.4 * wakes(j) - dim)
         else if (i === a && !red && grain(j >> 2, seed) > .16) put(c + i, Y + j, M.batRim, (inside ? -.2 : .9) - dim)          // the light from the candles catches its left edge, not everywhere
         else if (inside) put(c + i, Y + j, M.tongue, (i <= a + 1 ? 3 : i >= b - 1 ? -1.6 : -.2) - dim)
