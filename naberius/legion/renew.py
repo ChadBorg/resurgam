@@ -6,6 +6,7 @@ minutes can never mix two of them. Whoever can write to the repo, or sits on the
 Never an older one, never one that didn't run here before. Half a file, a wrong one: nothing is touched, and the log has one line about it.
 """
 import contextlib
+import errno
 import hashlib
 import http.client
 import importlib.util
@@ -22,6 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WHERE = "https://raw.githubusercontent.com/ChadBorg/resurgam/updates/"
 FIRST, EVERY, AGAIN = 60, 3 * 3600, 600         # seconds: after the start, from then on, and after something that didn't work
 TICK = 5
+# The app on the Thor gets its new version from here, and it can't while this service is gone to put in its own (about seven seconds). So the app goes first. Seconds:
+HOLD, MOST = 60, 300                            # after its last word, for the Thor may have fallen asleep in the middle, and in all, whatever it does
+BEGIN, SOON = 20, 3                             # after it was told of a new one: it begins at once, or up to 8 seconds later when nobody looks at it. And after its last piece: that is still on its way
 APK = "Legion.apk"
 
 made = importlib.util.spec_from_file_location("legion_keep", os.path.join(HERE, "keep.py")); keep = importlib.util.module_from_spec(made); made.loader.exec_module(keep)
@@ -40,13 +44,14 @@ def date(text):
 
 
 class Renew:
-    """box: what of the box this needs: folder, log, free() (nothing is under way), told() (there is a new app), leave(code)."""
+    """box: what of the box this needs: folder, log, free() (nothing is under way), told() (there is a new app: whether the one on the Thor listens), leave(code)."""
     def __init__(self, box):
         self.box, self.at, self.lock, self.nudge = box, os.path.join(box.at, "updates"), threading.Lock(), threading.Event()
         os.makedirs(self.at, mode=0o700, exist_ok=True)
         self.own = keep.read(os.path.join(HERE, "version.json"))
         self.number, self.kept, self.said, self.wanted, self.looked = keep.number(HERE), bool(os.environ.get("NABERIUS_KEEPER")), "", 0, None
         self.apk, self.first = self.app_there(), True          # first: not a single look has come to an end yet
+        self.door, self.asks, self.since, self.until, self.handed = threading.Lock(), 0, None, 0.0, 0          # the app: questions that are being answered, since when it is at it, until when it may still come back, and which one it has got whole
 
     def start(self):
         threading.Thread(target=self.run, daemon=True).start()
@@ -63,11 +68,51 @@ class Renew:
             try:
                 if self.number and time.monotonic() >= due:             # not on somebody's own trial: that one stays as it is
                     self.look(); due = time.monotonic() + (EVERY if self.looked else AGAIN)
-                if self.ready() and self.box.free() and (self.number and self.by_itself() or self.wanted == self.ready()):     # the switch last: it may have been turned while the rest was looked at
+                if self.ready() and self.box.free() and not self.held() and (self.number and self.by_itself() or self.wanted == self.ready()):     # the switch last: it may have been turned while the rest was looked at
                     self.say(f"putting {keep.called(self.ready())} in")
                     return self.box.leave(keep.RENEW)
             except Exception as problem:        # whatever it is, Legion goes on without a new version
                 self.say(f"looking for a new version: {type(problem).__name__}"); due = time.monotonic() + AGAIN
+
+    # ---------------------------------------------------------------- the app goes first
+    def sign(self, seconds, more=0, over=False):
+        """A sign of life from the app: it may come back within so many seconds. more: a question begins (1) or is answered (-1). over: it needs nothing else."""
+        now = time.monotonic()
+        with self.door:
+            if self.since is None or not self.asks and now >= self.until:
+                self.since = now                # not the same visit as the one before
+            self.asks += more
+            self.until = now + seconds if over else max(self.until, now + seconds)
+
+    def held(self):
+        """Whether the app is just getting its new version from here."""
+        now = time.monotonic()
+        with self.door:
+            return self.since is not None and (self.asks > 0 or now < self.until) and now - self.since < MOST
+
+    def tells(self, has):
+        """The app hears which one lies here for it. If it has an older one, it begins to fetch it now."""
+        n = self.about()["number"]
+        if n > max(has, self.handed):
+            self.sign(BEGIN)
+        return n
+
+    def begins(self):
+        """It asks what exactly that is, before the first piece."""
+        a = self.about(); self.sign(HOLD if a["number"] > self.handed else SOON)
+        return a
+
+    @contextlib.contextmanager
+    def giving(self, first, size):
+        """A piece of the app, until it is out."""
+        self.sign(0, 1); over = False
+        try:
+            data, facts = self.piece(first, size)
+            yield data, facts
+            if over := first + len(data) >= self.apk["size"]:
+                self.handed = self.apk["number"]
+        finally:
+            self.sign(SOON if over else HOLD, -1, over)
 
     def say(self, words):
         """Once, not every few hours."""
@@ -101,6 +146,8 @@ class Renew:
         with contextlib.suppress(OSError, http.client.HTTPException):
             with urllib.request.urlopen(urllib.request.Request(WHERE + name, headers={"User-Agent": "legion", "Cache-Control": "no-cache"}), timeout=30) as r:
                 data = r.read(most + 1)
+                if len(data) <= most and r.length:          # cut off on the way. Python says nothing about it
+                    raise http.client.IncompleteRead(data)
             if len(data) > most:
                 raise Not("something there is larger than it should be")
             return data
@@ -128,9 +175,11 @@ class Renew:
             try:
                 what = self.fetch()
             except Not as no:
-                self.say(f"no new version: {no}. Nothing was touched")
+                self.say(f"no new version: {no}. Nothing was touched"); self.box.failed.fetched(str(no))
             except OSError as problem:
                 self.say(f"no new version: {type(problem).__name__}. Nothing was touched")
+                if problem.errno == errno.ENOSPC:
+                    self.box.failed.fetched("the disk is full")
             finally:
                 self.looked, self.first = what, False          # not before: somebody may just be told what the last look found
             return what
@@ -166,7 +215,8 @@ class Renew:
                 if re.fullmatch(r"Legion-\d+\.apk(\.part)?", name) and name != f"Legion-{n}.apk":
                     with contextlib.suppress(OSError):
                         os.unlink(self.path(name))
-            self.box.told()
+            if self.box.told():
+                self.sign(BEGIN)
         return what
 
     def fits(self, what):
@@ -192,13 +242,17 @@ class Renew:
     def mine(self):
         return f"This PC has version {keep.called(self.number)}, from {date(self.own.get('date'))}." if self.number else "This PC has a trial version, that one isn't renewed by itself."
 
-    def ask(self, who):
-        """Somebody wants to know now. On the PC itself it is a wish, too: for the one that is there now, not for any later one."""
-        self.look()
-        if who == "box":
-            self.wanted = self.ready()
-        self.nudge.set()
-        return {"words": self.words(), "looked": self.looked is not None, **self.about()}
+    def ask(self, who, has=0):
+        """Somebody wants to know now. On the PC itself it is a wish, too: for the one that is there now, not for any later one. has: the number of the app that asks, as far as it's known."""
+        self.sign(0, 1); over = False
+        try:
+            self.look()
+            if who == "box":
+                self.wanted = self.ready()
+            over = who == "app" and self.about()["number"] <= max(has, self.handed)
+            return {"words": self.words(), "looked": self.looked is not None, **self.about()}
+        finally:
+            self.sign(HOLD if who == "app" and not over else SOON, -1, over); self.nudge.set()
 
     def wish(self, on):
         """The switch was turned."""

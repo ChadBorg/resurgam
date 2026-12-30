@@ -58,7 +58,7 @@ public:
         sum.asked(w0, h0, fps, rate);
     }
     ~Film() { stop(); }
-    std::string where = "desktop"; bool steers = false, sounds = false; std::atomic<bool> playing{false};
+    std::string where = "desktop"; bool steers = false, sounds = false, modes = false; std::atomic<bool> playing{false};
     // On the desktop a game may run, too: the service knows it, and the one who looks gives it its controller
     void plays(bool on) { if (playing.exchange(on) != on && width) { shape(); key(); } }
     const std::string &codec_() const { return codec; }
@@ -159,7 +159,7 @@ private:
         shape(); key();
     }
     void shape() {
-        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(width) + ", \"h\": " + std::to_string(height) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"" + (playing ? ", \"playing\": true}" : "}"));
+        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(width) + ", \"h\": " + std::to_string(height) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"" + (modes ? ", \"modes\": true" : "") + (playing ? ", \"playing\": true}" : "}"));
     }
     GstFlowReturn fitted(GstAppSink *s) {
         GstSample *a = gst_app_sink_pull_sample(s); if (!a) return GST_FLOW_EOS;
@@ -456,7 +456,22 @@ public:
         if (pad < 0) { static const char none[14] = {}; if (!memcmp(p, none, 14)) return;
             pad = plug("Legion pad", 0x028e, [](int fd) { bit(fd, UI_SET_EVBIT, {EV_KEY, EV_ABS}); for (const auto &[b, c] : map) ioctl(fd, UI_SET_KEYBIT, c); for (int c : {ABS_X, ABS_Y, ABS_RX, ABS_RY}) axis(fd, c, -32768, 32767, 0, 16, 128); for (int c : {ABS_Z, ABS_RZ}) axis(fd, c, 0, 255); for (int c : {ABS_HAT0X, ABS_HAT0Y}) axis(fd, c, -1, 1); }, 0x045e);
             fresh = now_ms(); }
-        memcpy(state, p, 14); press();
+        memcpy(theirs, p, 14); ours(); press();
+    }
+    // The line fell silent in the middle of something, and nobody here can know whether it's still held over there: it's let go of, and remembered. When the line is back, back() presses again what the
+    // other one hasn't let go of since. mice: the mouse's buttons, too. On a desktop they stay down, or a file would fall wherever it is just then
+    bool quiet = false;
+    bool holds(bool mice) const {
+        bool stick = uint8_t(state[12]) > 20 || uint8_t(state[13]) > 20; for (int i = 4; i < 12; i += 2) stick |= abs(int(int16_t(get16(state + i)))) > 4000;
+        return get32(state) || stick || !held.empty() || (mice && (clicks[0] | clicks[1]));
+    }
+    void hush(bool mice) {
+        quiet = true; kept = get32(theirs); ours(); press(); lost = held; while (!held.empty()) key(held.back(), false, true);
+        for (int d = 0; mice && d < 2; ++d) if (const int all = clicks[d]) { for (int b = 0; b < 3; ++b) if (all >> b & 1) click(d, b, false); missed[d] = all; send(d ? mouse : point, EV_SYN, SYN_REPORT, 0); }
+    }
+    void back() {
+        quiet = false; ours(); press(); for (const int k : std::exchange(lost, {})) key(k, true);
+        for (int d = 0; d < 2; ++d) if (const int all = std::exchange(missed[d], 0)) { for (int b = 0; b < 3; ++b) if (all >> b & 1) click(d, b, true); send(d ? mouse : point, EV_SYN, SYN_REPORT, 0); }
     }
     void tick() { if (pad >= 0 && fresh && now_ms() - fresh > 400) { fresh = 0; memset(was, 0x5a, sizeof was); press(); } }      // whoever noticed it late gets it all once more
     void fingers(const char *p, size_t n) {
@@ -469,7 +484,7 @@ public:
                 send(touch, EV_KEY, BTN_TOUCH, down != 0); send(touch, EV_SYN, SYN_REPORT, 0);
             } else if (what >= 8 && what <= 14 && point >= 0) {
                 send(point, EV_ABS, ABS_X, x); send(point, EV_ABS, ABS_Y, y);
-                if (what > 8) { const int b = (what - 9) / 2, on = (what - 9) % 2 == 0; send(point, EV_KEY, b == 0 ? BTN_LEFT : b == 1 ? BTN_RIGHT : BTN_MIDDLE, on); }
+                if (what > 8) { const int b = (what - 9) / 2, on = (what - 9) % 2 == 0; click(0, b, on); }
                 send(point, EV_SYN, SYN_REPORT, 0);
             }
         }
@@ -479,11 +494,11 @@ public:
             const int x = int16_t(get16(p + 2)), y = int16_t(get16(p + 4));
             if (p[0] == 0) { send(mouse, EV_REL, REL_X, x); send(mouse, EV_REL, REL_Y, y); }
             else if (p[0] == 1) { notch(REL_WHEEL_HI_RES, REL_WHEEL, y, wheelY); notch(REL_HWHEEL_HI_RES, REL_HWHEEL, x, wheelX); }
-            else if (p[0] <= 7) { const int b = (p[0] - 2) / 2; send(mouse, EV_KEY, b == 0 ? BTN_LEFT : b == 1 ? BTN_RIGHT : BTN_MIDDLE, p[0] % 2 == 0); }          // where the pointer stands
+            else if (p[0] <= 7) click(1, (p[0] - 2) / 2, p[0] % 2 == 0);          // where the pointer stands
             send(mouse, EV_SYN, SYN_REPORT, 0);
         }
     }
-    void key(int code, bool on) { if (keys < 0 || !fine(code)) return; if (on) held.push_back(code); else held.erase(std::remove(held.begin(), held.end(), code), held.end()); send(keys, EV_KEY, code, on); send(keys, EV_SYN, SYN_REPORT, 0); }
+    void key(int code, bool on, bool silent = false) { if (keys < 0 || !fine(code)) return; if (!silent) lost.erase(std::remove(lost.begin(), lost.end(), code), lost.end()); if (on) held.push_back(code); else held.erase(std::remove(held.begin(), held.end(), code), held.end()); send(keys, EV_KEY, code, on); send(keys, EV_SYN, SYN_REPORT, 0); }
     // What was typed on the other device's own keyboard. The letters of an American keyboard only, as on this Go; the rest is left out.
     void type(const std::string &s) {
         static const char *low = "`1234567890-=qwertyuiop[]asdfghjkl;'\\zxcvbnm,./ \n\t\b", *high = "~!@#$%^&*()_+QWERTYUIOP{}ASDFGHJKL:\"|ZXCVBNM<>?";
@@ -491,7 +506,7 @@ public:
         for (const char c : s) { if (!c) continue; const char *a = strchr(low, c), *b = strchr(high, c); if (!a && !b) continue; const int k = code[a ? a - low : b - high]; if (b && !a) key(KEY_LEFTSHIFT, true); key(k, true); key(k, false); if (b && !a) key(KEY_LEFTSHIFT, false); }
     }
     void let_go() {
-        memset(state, 0, sizeof state); press();
+        quiet = false; memset(theirs, 0, sizeof theirs); lost.clear(); missed[0] = missed[1] = clicks[0] = clicks[1] = 0; ours(); press();
         for (int i = 0; i < 10; ++i) if (down >> i & 1) { lift(i); send(touch, EV_KEY, BTN_TOUCH, 0); send(touch, EV_SYN, SYN_REPORT, 0); }
         for (const int fd : {point, mouse}) if (fd >= 0) { for (const int b : {BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}) send(fd, EV_KEY, b, 0); send(fd, EV_SYN, SYN_REPORT, 0); }
         while (!held.empty()) key(held.back(), false);
@@ -509,6 +524,9 @@ private:
         return fd;
     }
     void send(int fd, int type, int code, int value) { if (fd < 0) return; if (dry) { if (type) dprintf(fd, "%d %d %d\n", type, code, value); else dprintf(fd, "-\n"); return; } input_event e{}; e.type = uint16_t(type); e.code = uint16_t(code); e.value = value; (void)!write(fd, &e, sizeof e); }
+    // What this Go is given of the other one's controller: all of it. After a silence neither its sticks nor what was held then, until it's sure again; what is pressed anew counts at once
+    void ours() { memcpy(state, theirs, 14); if (!quiet) return; const uint32_t b = get32(theirs); kept &= b; Bytes w; put32(w, b & ~kept); memcpy(state, w.data(), 4); memset(state + 4, 0, 10); }
+    void click(int d, int b, bool on) { if (b < 0 || b > 2) return; (on ? clicks[d] |= 1 << b : clicks[d] &= ~(1 << b)); missed[d] &= ~(1 << b); send(d ? mouse : point, EV_KEY, b == 0 ? BTN_LEFT : b == 1 ? BTN_RIGHT : BTN_MIDDLE, on); }
     void lift(int f) { down &= ~(1 << f); send(touch, EV_ABS, ABS_MT_SLOT, f); send(touch, EV_ABS, ABS_MT_TRACKING_ID, -1); }
     void notch(int fine, int coarse, int v, int &rest) { if (!v) return; send(mouse, EV_REL, fine, v); rest += v; if (const int n = rest / 120; n) { send(mouse, EV_REL, coarse, n); rest -= n * 120; } }
     void press() {
@@ -519,7 +537,7 @@ private:
         const int axes[] = {ABS_X, ABS_Y, ABS_RX, ABS_RY}; for (int i = 0; i < 4; ++i) send(pad, EV_ABS, axes[i], int16_t(get16(state + 4 + i * 2)));
         send(pad, EV_ABS, ABS_Z, uint8_t(state[12])); send(pad, EV_ABS, ABS_RZ, uint8_t(state[13])); send(pad, EV_SYN, SYN_REPORT, 0); memcpy(was, state, 14);
     }
-    const char *dry = nullptr; int pad = -1, touch = -1, point = -1, mouse = -1, keys = -1, down = 0, count = 0, wheelX = 0, wheelY = 0; char state[14] = {}, was[14] = {}; int64_t fresh = 0; std::vector<int> held;
+    const char *dry = nullptr; int pad = -1, touch = -1, point = -1, mouse = -1, keys = -1, down = 0, count = 0, wheelX = 0, wheelY = 0; char state[14] = {}, was[14] = {}, theirs[14] = {}; int64_t fresh = 0; std::vector<int> held, lost; uint32_t kept = 0; int clicks[2] = {}, missed[2] = {};          // of the pointer that is laid somewhere, and of the one that is moved
 };
 
 // ------------------------------------------------------------------ the sign, and the way to KDE's picture
@@ -727,7 +745,7 @@ int main(int argc, char **argv) {
     Hands hands; Busy busy;
     int code = 0;
     {
-        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; if (!claude) hands.ready_();
+        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; film.modes = job.count("modes") && !claude; if (!claude) hands.ready_();
         Pipes pipes(film, line); const bool pipe = pipes.open(); film.sounds = pipe && !claude; if (!pipe) TALK("no PipeWire here"); if (!film.start()) return end("broken", "the film can't start"); TALK("the film is ready, %s", film.codec_().c_str());
         Shots shots(film, line);
         if (game ? !shots.open(run, here.name) : !(pipe && sign.cast())) return end("broken", game ? "Game Mode gives no picture" : pipe ? "KDE gives no picture" : "PipeWire doesn't answer, and KDE's picture comes through it");
@@ -743,6 +761,10 @@ int main(int argc, char **argv) {
         }
         printf("{\"state\": \"on\", \"game\": %s}\n", game ? "true" : "false"); std::string told;
         const int wl = wl_display_get_fd(sign.d); int64_t spoke = now_ms();
+        // Whoever looks and says "beats" gives a sign of life every quarter of a second while something is held. So a second and a quarter without a word is a silence, and no hiccup of the Wi-Fi. beats: how many of the
+        // numbers in a ping are a millisecond. least: what the quickest of them needed to get here, which is only a difference between two clocks. One that comes about as quickly was sent just now, and all that was
+        // on its way before it is known
+        double beats = 0, least = 0; int64_t beat = 0, again = 0; bool sure = false;
         while (!ending) {
             while (wl_display_prepare_read(sign.d)) wl_display_dispatch_pending(sign.d);
             wl_display_flush(sign.d);
@@ -755,21 +777,26 @@ int main(int argc, char **argv) {
                 if (claude && kind != Ping && kind != Seen && kind != Bye) return over("refused", "a Claude wanted more than to look");
                 if (kind == Pad || kind == Point || kind == Roll || kind == Key) busy.pressed = now_ms();
                 switch (kind) {
-                case Ping: if (n == 8) line.tell(Echo, b, 8); break;
+                case Ping: if (n == 8) { line.tell(Echo, b, 8); if (beats > 0) { const int64_t t = now_ms(); const double way = double(now_us()) / 1000 - double(get64(b)) / beats; least = beat ? std::min(least + double(t - beat) / 1000, way) : way; beat = t; sure = way - least < 250; } } break;         // the two clocks don't go quite alike, so it may slowly become more
                 case Seen: if (n == 8) film.seen(get64(b)); break;
                 case Pad: if (n == 14) hands.buttons(b); break;
                 case Point: hands.fingers(b, n); break;
                 case Roll: hands.roll(b, n); break;
                 case Key: if (n == 3) hands.key(get16(b), b[2]); break;
                 case Text: hands.type(std::string(b, n)); break;
-                case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false"; } break; }
+                case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false"; if (f.count("beats")) beats = std::clamp(atof(word(f, "beats").c_str()), 0., 1e9);
+                    if (const std::string to = word(f, "to"); to == "game" || to == "desktop") { printf("{\"to\": \"%s\", \"sure\": %s}\n", to.c_str(), word(f, "sure") == "true" ? "true" : "false"); } } break; }        // the service does that
                 case Bye: over("left"); break; } })) over("left");
-            if (p[3].revents) {                                                 // the service wants an end, or is gone itself. Or it knows whether a game runs
-                char c[64]; const ssize_t n = read(0, c, sizeof c); if (n <= 0) over(claude ? "left" : "stopped"); else told.append(c, size_t(n));
-                for (size_t at; (at = told.find('\n')) != std::string::npos; told.erase(0, at + 1)) if (Flat f; flat(told.substr(0, at), f) && f.count("playing")) film.plays(word(f, "playing") == "true");
-                if (told.size() > 200) told.clear(); }
+            if (p[3].revents) {                                                 // the service wants an end, or is gone itself. Or it knows whether a game runs, or has a word for whoever looks
+                char c[1024]; const ssize_t n = read(0, c, sizeof c); if (n <= 0) over(claude ? "left" : "stopped"); else told.append(c, size_t(n));
+                for (size_t at; (at = told.find('\n')) != std::string::npos; told.erase(0, at + 1)) if (Flat f; flat(told.substr(0, at), f)) { if (f.count("state")) line.tell(Word, told.substr(0, at)); else if (f.count("playing")) film.plays(word(f, "playing") == "true"); }
+                if (told.size() > 4000) told.clear(); }
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
             if (now_ms() - line.heard > QUIET) over("broken", "the one who looks went silent");
+            if (const int64_t t = now_ms(); beats > 0 && !claude) {
+                if (t - line.heard > SILENT) { again = 0; if (!hands.quiet && hands.holds(game || film.playing)) { TALK("silence: let go of everything"); hands.hush(game || film.playing); } }
+                else if (hands.quiet) { if (!again) again = t; if (sure || t - again > 1000) { TALK("the line is back"); hands.back(); } }
+                sure = false; }
             while (g_main_context_iteration(nullptr, FALSE)) {}
             if (!game) pipes.follow(sign.size());
             film.easy = busy.easy(now_ms()); film.tick(); hands.tick(); sign.tick();

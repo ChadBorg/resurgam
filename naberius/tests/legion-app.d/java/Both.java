@@ -175,6 +175,21 @@ final class Both {
         List<String> wrong = new ArrayList<>();
         for (int[] k : keys) if (!pressed(k[0], 0, 0).equals("key " + k[1] + ", let go " + k[1])) wrong.add("" + k[1]);
         Check.want("A is Enter, SELECT Escape, the D-pad the arrows", wrong.toString(), "[]");
+        n = log().size();
+        pad(1 << 12, 0, 0, 0, 0, 0, 0);
+        Thread.sleep(1500);
+        none();
+        String held = since(n);
+        int times = held.split("(?<!go )108", -1).length - 1;
+        Check.want("held it goes on by itself, as on any keyboard: " + times + " times in 1.5 s", times > 8 && held.endsWith("let go 108"));
+        wrong.clear();
+        for (int code : new int[] {59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88}) {
+            n = log().size();
+            Check.shell.sight.key(code, true);
+            Check.shell.sight.key(code, false);
+            if (!since(n).equals("key " + code + ", let go " + code)) wrong.add("" + code);
+        }
+        Check.want("F1 to F12 arrive as what they are", wrong.toString(), "[]");
         Check.low.clear();
         n = log().size();
         pad(Y, 0, 0, 0, 0, 0, 0);

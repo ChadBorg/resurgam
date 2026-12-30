@@ -12,6 +12,7 @@ import collections
 import contextlib
 import ctypes
 import fnmatch
+import hashlib
 import html
 import ipaddress
 import json
@@ -502,6 +503,7 @@ def may_send(path, folder):
 KINDS = {"pictures": {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng", "cr2", "arw", "nef", "avif"}, "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "flv", "3gp"},
          "music": {"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "mid"}, "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "pages", "numbers", "html", "htm"}, "archives": {"zip", "7z", "rar", "tar", "gz", "iso"}}
 MUCH = 1 << 20                                  # so much of a script of theirs is read before it is shown
+FLOOD = 2 << 30                                 # so much a command may write before it is ended. One that asks somebody who isn't there writes without end
 SEEN = {"bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "js", "wsf", "wsh", "hta", "sct", "wsc", "reg", "inf", "url", "py", "pyw", "pth", "sh", "mof"}       # those of RUNS a person can read
 DULL = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "steamapps", "shadercache", "windowsapps"}
 OFFICE = {"docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub"}
@@ -510,6 +512,21 @@ TEXT = {"txt", "md", "csv", "tsv", "log", "ini", "cfg", "conf", "json", "xml", "
 
 def simple(text):
     return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).casefold()
+
+
+LEADS = SEEN | {"lnk"}
+
+
+def print_of(path):
+    """The fingerprint of a file. Empty, if there is nothing in it or it can't be read."""
+    try:
+        with open(path, "rb") as f:
+            size_, sum_ = 0, hashlib.sha256()
+            while block := f.read(1 << 20):
+                sum_.update(block); size_ += len(block)
+        return f"{size_}-{sum_.hexdigest()}" if size_ else ""
+    except OSError:
+        return ""
 
 
 def ending(name):
@@ -792,7 +809,7 @@ def check_claude():
 def clock(when):
     t = time.localtime(when)
     day = "" if t[:3] == time.localtime()[:3] else time.strftime(" on %A", t)
-    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02} {'PM' if t.tm_hour > 11 else 'AM'}{day}"
+    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02}\u00a0{'PM' if t.tm_hour > 11 else 'AM'}{day}"
 
 
 # ---------------------------------------------------------------- the tools
@@ -856,7 +873,7 @@ class Errand:
             self.session = str(uuid.uuid4())
         self.resume = bool(self.job.get("again"))
         self.chosen, self.files, self.made, self.last, self.saved = [], [], [], [], set()
-        self.wrote, self.ran = set(), False     # what it has written or moved outside its folder, and whether a command of it has run
+        self.ran, self.known = False, {}        # whether a command of it has run. known: the marks, when nobody keeps them
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
         self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
@@ -1366,7 +1383,9 @@ class Errand:
         return old
 
     def _write(self, full, text, how="w", old=""):
-        self.wrote.add(full)
+        marked = ending(full) in LEADS and not self.guard.ours(full)
+        if marked:                              # before it lies there, in case it goes off in the middle of that
+            self._marks({self.guard.same(full): ""})
         os.makedirs(os.path.dirname(full), exist_ok=True)
         code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
         text = text.encode(code)                # may fail, and opening empties the file
@@ -1377,6 +1396,9 @@ class Errand:
             if not old:
                 raise
             raise ValueError(f"{e.strerror or e}. The file may be empty now or cut off. What was in it before is whole, in {old}") from None
+        if marked:
+            with contextlib.suppress(OSError):
+                self._marks({self.guard.same(full): print_of(full)})
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)
 
@@ -1459,8 +1481,14 @@ class Errand:
         if not all(self.guard.ours(s) for s, _ in pairs):
             self.guard.private = True           # it may come into his own folder, where he reads freely
         self._doing(f"{'Copying' if copy else 'Moving'} {len(pairs)} {'file' if len(pairs) == 1 else 'files'}")
-        done, bad = 0, []
-        for src, to in pairs:
+        done, bad, lie, marks = 0, [], [], None
+        with contextlib.suppress(OSError):      # then only scripts stay where they are
+            marks = self._marks()
+        end = time.monotonic() + 5              # a folder full of games is gone through before a move that takes no time itself
+        plan = [self._takes(src, to, marks, end) for src, to in pairs]
+        if any(plan):
+            self._marks({self.guard.same(new): "" for takes in plan for new in takes.values()})
+        for (src, to), takes in zip(pairs, plan):
             if self._late():
                 break
             try:
@@ -1475,12 +1503,16 @@ class Errand:
                     shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
                     shutil.copy2(src, target)
-                self.wrote.add(target)
+                lie += [(old, new, target + new[len(to):]) for old, new in takes.items()]
                 if self.guard.ours(target) and os.path.isfile(target):
                     self.made.append(target)
                 done += 1
             except (OSError, shutil.Error) as e:
                 bad.append(f"{src}: {getattr(e, 'strerror', None) or e}")
+        if any(plan):
+            gone = [new for takes in plan for new in takes.values() if not os.path.lexists(new)] + [p for old, new, _ in lie for p in ([new] if copy else [old, new])]
+            with contextlib.suppress(OSError):
+                self._marks({self.guard.same(at): print_of(at) for _, _, at in lie}, [self.guard.same(p) for p in gone])
         return f"{done} of {len(pairs)} done." + ("\nNot done:\n" + "\n".join(bad[:20]) if bad else "")
 
     def do_make_folder(self, a):
@@ -1573,9 +1605,9 @@ class Errand:
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
             p = self.cage.start(line, apart=True, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
-            while p.poll() is None and time.monotonic() < until and not self._late():
+            while p.poll() is None and time.monotonic() < until and not self._late() and os.fstat(out.fileno()).st_size < FLOOD:
                 time.sleep(0.1)
-            late = p.poll() is None
+            late, flood = p.poll() is None, os.fstat(out.fileno()).st_size >= FLOOD
             if late:
                 self.cage.end(p); self.cage.clear()
             soon = time.monotonic() + 1         # what is only just ending isn't left running
@@ -1583,14 +1615,49 @@ class Errand:
                 time.sleep(0.05)
             end = out.seek(0, 2); out.seek(max(0, end - 60000))
             text = out.read().decode("utf-8", "replace").strip()
-        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
+        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt wrote more and more, so it was ended. It may have asked something, and nobody can answer there." if late and flood else "\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
-    def _touched(self, full):
+    def _touched(self, full, marks=None):
         """Whether this errand, or one before it, could have had its hands on that. After a command, and after a restart, nobody knows any more."""
         top = os.path.dirname(self.folder)      # the folders of all errands lie there, and what the devices have sent
         if self.guard.under(full, top) and not os.path.relpath(full, top).casefold().startswith("from your ") and (self.guard.own(full) or not self.guard.ours(full)):
             return True
-        return self.ran or self.resume or any(self.guard.under(full, w) for w in self.wrote)
+        return self.ran or self.resume or self._marked(full, marks)
+
+    def _marks(self, new=None, gone=()):
+        if tell := getattr(self.hooks, "marks", None):
+            return tell(new, gone)
+        self.known = {**{k: v for k, v in self.known.items() if k not in gone}, **(new or {})}
+        return self.known
+
+    def _marked(self, full, marks=None):
+        """Whether an errand has put that there, this one or one before it, or whether it is the same, letter by letter. Somebody may have changed it since: then it still counts, for most of it may be as it was."""
+        try:
+            marks, here, size_ = self._marks() if marks is None else marks, self.guard.same(full), f"{os.path.getsize(full)}-" if marks != {} else ""
+        except OSError:
+            return True                         # nobody can tell just now
+        return any(here == m or m.endswith(self.guard.way.sep) and here.startswith(m) for m in marks) or any(p.startswith(size_) for p in marks.values() if p) and print_of(full) in marks.values()
+
+    def _takes(self, src, to, marks, end):
+        """The scripts of errands that go along when that is moved: {before: after}. If there are too many, the whole folder, with a separator at the end. Until "end" everything in it is looked at."""
+        unknown, sep, takes, folder = self.ran or self.resume or self.guard.ours(src), self.guard.way.sep, {}, os.path.isdir(src)
+        for at, _, names in (os.walk(src) if marks != {} or unknown else ()) if folder else [("", (), [src])]:
+            for old in (os.path.join(at, n) for n in names if not folder or ending(n) in LEADS):
+                new = to + old[len(src):]
+                if ending(new) in LEADS and not (self.guard.ours(new) and self.guard.own(old)) and (ending(old) != ending(new) or self.guard.own(old) or self._touched(old, marks)):
+                    takes[old] = new
+                if len(takes) > 200 or folder and time.monotonic() > end:
+                    break
+            if len(takes) > 200 or folder and time.monotonic() > end:
+                return {src + sep: to + sep} if unknown or len(takes) > 200 else {**self._known_in(src, to, marks), **takes}
+        return takes
+
+    def _known_in(self, src, to, marks):
+        """The same for a folder that is too big to look at all of it: what the list says lies in there. So none of an errand's passes for the owner's afterwards, also if somebody has changed it since."""
+        sep = self.guard.way.sep; here = self.guard.same(src) + sep
+        if marks is None or any(m.endswith(sep) and here.startswith(m) for m in marks):
+            return {src + sep: to + sep}
+        return {src + sep + m[len(here):]: to + sep + m[len(here):] for m in marks if m.startswith(here) and os.path.lexists(src + sep + m[len(here):])}
 
     def _inside(self, full):
         """What a person has to read before that is opened, or None, and what to say about it."""
@@ -1702,7 +1769,7 @@ class Errand:
         return f"They said: {plain(said, 1000)}"
 
     def do_devices(self, a):
-        return "\n".join(f"{h.get('head')} ({HEADS.get(h.get('head'), 'unknown')}): {'on' if h.get('on') else 'off'}" + (f", battery {h['battery']}%" if h.get("battery") is not None else "") + (f", {size(h['free'])} free" if h.get("free") else "") for h in self.hooks.heads()) or "Only this PC."
+        return "\n".join(f"{h.get('head')} ({HEADS.get(h.get('head'), 'unknown')}): {'on' if h.get('on') else 'off'}" + (f", battery {h['battery']}%" + (" and charging" if h.get("charging") else "") if h.get("battery") is not None else "") + (f", {size(h['free'])} free" if h.get("free") else "") for h in self.hooks.heads()) or "Only this PC."
 
     # -- what he is told
     def _first(self):

@@ -8,6 +8,7 @@
 // whatever is typed never reaches this program. Only while Ctrl is down does it
 // hear that some other key was pressed, to know that it is a shortcut. Which key
 // that was is not looked at.
+// The controller is opened by a small program of its own (pad.cpp), as that can hang for good.
 #pragma once
 #include <QElapsedTimer>
 #include <QFileSystemWatcher>
@@ -33,7 +34,8 @@ signals:
     void touched();                         // any button of the controller, so somebody is there
 private:
     struct Keys { int fd; QSocketNotifier *bell; bool down = false; };
-    void look(); void press(bool now); void connectPad(); void connectKeyboards(); void typed(const QString &path); void edge(bool now); void widen(bool all); void shortcut(); void lose(const QString &path);
+    void look(); void press(bool now); void connectPad(); void startHelper(); void connectKeyboards(); void typed(const QString &path); void edge(bool now); void widen(bool all); void shortcut(); void lose(const QString &path);
     QHash<QString, Keys> keyboards; QFileSystemWatcher plugged; QTimer settle; bool pad = false, xbox = false, byKey = false, wide = false;
-    int fd = -1; double seconds = 5; bool down = false, showing = false, done = false, thrice = false; QTimer poll; QElapsedTimer since, tried, clock; QList<qint64> taps; qint64 last = 0;
+    int fd = -1, line = -1, helper = -1; bool asked = false;       // the controller, and the small program that opens it (pad.cpp)
+    double seconds = 5; bool down = false, showing = false, done = false, thrice = false; QTimer poll; QElapsedTimer since, tried, clock; QList<qint64> taps; qint64 last = 0;
 };

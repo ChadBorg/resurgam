@@ -15,6 +15,7 @@ set_source_files_properties(tools/sayings.json PROPERTIES QT_RESOURCE_ALIAS sayi
 qt_add_qml_module(naberius URI Naberius SOURCES src/bat.h src/bat.cpp QML_FILES src/qml/Main.qml src/qml/Bubble.qml src/qml/Game.qml src/qml/Shape.qml src/qml/Code.qml src/qml/Still.qml src/qml/Sheet.qml RESOURCES tools/sayings.json)
 target_include_directories(naberius PRIVATE src)
 target_link_libraries(naberius PRIVATE Qt6::Quick Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::GlobalAccel)
+add_executable(naberius-pad src/pad.cpp)          # opens the controller for him, as that can hang for good
 add_library(nabeye SHARED src/eye.cpp)
 target_compile_options(nabeye PRIVATE -O3)
 add_library(legion-door MODULE legion/door/legion.cpp)          # Mother Box and Thor in the file manager: KDE loads it, tools/legion_door.py answers it
@@ -26,10 +27,11 @@ set(helpers libexec/naberius)
 set(units lib/systemd/user)
 file(GLOB tools CONFIGURE_DEPENDS tools/nab tools/nab-*)
 install(TARGETS naberius DESTINATION bin)
+install(TARGETS naberius-pad DESTINATION ${helpers})
 install(TARGETS nabeye LIBRARY DESTINATION ${helpers})
 install(TARGETS legion-door LIBRARY DESTINATION lib64/qt6/plugins/kf6/kio)
 install(PROGRAMS ${tools} DESTINATION ${helpers})
-install(FILES tools/frames.py tools/steamtalk.py tools/spirit.py tools/naberius.md tools/naberius-game.md tools/naberius-legion.md tools/legion.py tools/legion_door.py tools/legion_sight.py DESTINATION ${helpers})
+install(FILES tools/frames.py tools/steamtalk.py tools/spirit.py tools/naberius.md tools/naberius-game.md tools/naberius-legion.md tools/legion.py tools/legion_door.py tools/legion_sight.py tools/version.json DESTINATION ${helpers})
 install(FILES tools/legion_brain.py tools/legion_sight.py legion/sight.html legion/box.md legion/page.html legion/setup.ps1 legion/keep.py legion/renew.py legion/look.py legion/cave.bin legion/app/ui/marks.js DESTINATION share/naberius/legion)         # for the PC: legion/setup.ps1 puts them there, beside legion.py
 install(FILES data/naberius.png DESTINATION share/icons/hicolor/256x256/apps)
 install(DIRECTORY data/icons/ DESTINATION share/icons/hicolor/scalable/places)          # the devices' signs in the file manager

@@ -3,14 +3,14 @@
 # Needs podman and the pieces that app/build.sh fetches, so it isn't part of run.sh.
 #   check   the parts without Android as plain Java against the real legion.py on 127.0.0.1
 #   web     the line to the page in a real browser, with a small page
-#   screen  "See its screen" as the owner presses it: the real page with the real shell, and a pretend Go. Then the lowest row of the files' page, with any name on every shape of screen
+#   screen  "See its screen" as the owner presses it: the real page with the real shell, and a pretend Go. Then the lowest row of the files' page, with any name on every shape of screen, and more than a hundred files at once while the app, a page or the PC ends, and the page about the light round the sticks
 #   version the page "Version" the same way: check for a new one, apply it, come back on it. $OUT: pictures of it
 #   ear     whether the cave can be heard: the real page with the real shell, about two minutes in real time
 #   android the whole app on Robolectric's pretend Android 13 with two screens, and whether it only calls what Android promises. With $OUT: what holding Home looks like
 #   rare [step]  what he does once in a long while: each of them played to its end, taken away, and broken off at every 24th moment (or every STEP), about half an hour
 #   sun     seeing the PC: the shell with Moonlight's engine against a real Sunshine in a container of its own (built the first time, 1.5 GB). $OUT: its logs, and what came. PRICE=1: only what each quality costs, with the film FILM
 #   monitors  the same with a PC that has two of them, of different shape: which one is seen, and where a tap lands. Then two as on a real desk, where Apollo begins with the second one. $OUT as with sun
-#   go      seeing the Go: the shell against the real legion-eye, made of this very source, in an invisible Game Mode, then on an invisible desktop, both made of this Go's own programs. So only on a Go. $BUILD: an image with what sight/CMakeLists.txt asks for. EYE: another legion-eye, for instance the installed one, /usr/libexec/naberius/legion-eye: an older one doesn't say that a game runs on the desktop, and then the check for that is wrong. $OUT: the logs
+#   go      seeing the Go: the shell against the real legion-eye, made of this very source, in an invisible Game Mode, then on an invisible desktop, and with the button from each to the other and back, both made of this Go's own programs. So only on a Go. $BUILD: an image with what sight/CMakeLists.txt asks for. EYE: another legion-eye, for instance the installed one, /usr/libexec/naberius/legion-eye: an older one doesn't say that a game runs on the desktop, and then the check for that is wrong. $OUT: the logs
 #   desk    app/ui in that browser with the real shell and the real legion.py, both screens: SCRIPT as in legion-app.d/look.js, pictures go to $OUT
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; nab="$(dirname "${here}")"
@@ -39,9 +39,13 @@ case "${1:-all}" in
     web|all) PAGE=/tests/page run web -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/web.js || bad=1 ;;&
     screen|all) run screen -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/screen.js || bad=1
         run foot -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/foot.js || bad=1
-        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep}.png "${OUT}/" || bad=1; } ;;&
+        run sticks -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/sticks.js || bad=1
+        run bifrost -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/bifrost.js || bad=1
+        run hundreds -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/hundreds.js || bad=1
+        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep,way,way-asks,way-between,way-between-low}.png "${OUT}/" || bad=1; } ;;&
     version|all) run version -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/version.js || bad=1
-        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{[1-9],10}-*.png "${OUT}/" || bad=1; } ;;&
+        run moment -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/moment.js || bad=1
+        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{{[1-9],10}-*,moment}.png "${OUT}/" || bad=1; } ;;&
     ear|all) run ear -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/ear.js || bad=1 ;;
     rare) run rare legion-app-desk bash /tests/inside.sh rare "${2:-24}" || bad=1 ;;
     desk) out="$(realpath -m "${OUT:-legion-app-pictures}")"; mkdir -p "${out}"; script="$(realpath "${2:-${here}/legion-app.d/look.js}")"
@@ -59,7 +63,7 @@ case "${1:-all}" in
         for world in ${WORLDS:-gamescope kwin}; do
             shared="${work}/${world}"; mkdir -m 777 "${shared}"; rm -rf "${work}/classes" "${work}/fake" "${work}/world"
             podman run --rm --init --name "legion-app-${world}-world-$$" --network none --security-opt label=disable --device /dev/dri/renderD128 --device /dev/dri/card1 --user 1234:1234 --ulimit core=1:1 --shm-size 512m \
-                -v /usr:/usr:ro -v /etc/alternatives:/etc/alternatives:ro -v /etc/fonts:/etc/fonts:ro -v /etc/ld.so.cache:/etc/ld.so.cache:ro -v /etc/ld.so.conf.d:/etc/ld.so.conf.d:ro -v "${here}/legion-app.d:/tests:ro" -v "$(dirname "$(realpath "${eye}")"):/eye:ro" -v "${shared}:/shared" registry.fedoraproject.org/fedora:45 bash /tests/go/world.sh "${world}" & seen=$!
+                -v /usr:/usr:ro -v /etc/alternatives:/etc/alternatives:ro -v /etc/fonts:/etc/fonts:ro -v /etc/ld.so.cache:/etc/ld.so.cache:ro -v /etc/ld.so.conf.d:/etc/ld.so.conf.d:ro -v "${nab}:/nab:ro" -v "${here}/legion-app.d:/tests:ro" -v "$(dirname "$(realpath "${eye}")"):/eye:ro" -v "${shared}:/shared" registry.fedoraproject.org/fedora:45 bash /tests/go/world.sh "${world}" & seen=$!
             for _ in $(seq 100); do podman container exists "legion-app-${world}-world-$$" && break; sleep .1; done; sleep 1
             NET="container:legion-app-${world}-world-$$" run "${world}" -v "${shared}:/shared" legion-app-sunshine bash /tests/inside.sh go "${world}" || bad=1
             touch "${shared}/over"; wait "${seen}"; mkdir -p "${out}/${world}"; cp "${shared}"/{*.log,log,hands,film} "${out}/${world}/" 2>/dev/null

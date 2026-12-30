@@ -14,6 +14,10 @@ does, and people at the Go can ask it for a few fixed things through /run/resurg
 
 Only the lights are ever written to a controller, in its third light profile. The other two stay as they are.
 How this older controller firmware does it was learned from Handheld Daemon (hhd).
+
+All controller devices share one lock in the system. When a controller gets stuck while somebody holds it, whoever
+opens, writes to or closes one waits for good and can't even be ended. So a second process does only that (hand), and
+this one always answers and always ends.
 """
 import os
 import re
@@ -21,6 +25,7 @@ import select
 import socket
 import struct
 import sys
+import tempfile
 import time
 
 RUN = os.environ.get("RUN", "/run/resurgam")
@@ -78,6 +83,66 @@ def open_go():
     return os.open(path, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC) if path else -1
 
 
+def hand(line, opener):
+    """The second process. "?" is answered with the controller, if there is one, anything else is written to it. A copy
+    of it stays here until the next "?", so closing it for good happens here too."""
+    fd = -1
+    while word := line.recv(128):
+        try:
+            if word != b"?":
+                if fd >= 0:
+                    os.write(fd, word)
+                continue
+            if fd >= 0:
+                old, fd = fd, -1
+                os.close(old)
+            fd = opener()
+        except OSError as problem:      # a light isn't tried again until the controller plugs itself in anew: the buttons matter more
+            print(f"the controller: {problem}", file=sys.stderr, flush=True)
+        if word == b"?":
+            socket.send_fds(line, [b"."], [fd] if fd >= 0 else [])
+
+
+class Reach:
+    """Asks the second process for the controller. Calling it never waits: -1 while there is none, or while it's still being opened."""
+
+    def __init__(self, opener):
+        self.line, other = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.line.setblocking(False)
+        self.asked, self.pid = False, os.fork()
+        if self.pid == 0:
+            try:
+                self.line.close()
+                hand(other, opener)
+            finally:
+                os._exit(0)
+        other.close()
+
+    def __call__(self):
+        if not self.asked:
+            self.write(b"?")
+            self.asked = True
+        try:
+            word, fds, _, _ = socket.recv_fds(self.line, 1, 1)
+        except BlockingIOError:
+            return -1
+        except ConnectionError:
+            word = b""
+        if not word:
+            self.gone()
+        self.asked = False
+        return fds[0] if fds else -1
+
+    def write(self, message):
+        try:
+            self.line.send(message)
+        except ConnectionError:
+            self.gone()
+
+    def gone(self):
+        sys.exit("the process that opens the controller is gone")       # and the system starts both anew
+
+
 def save(name, text):
     with open(f"{RUN}/{name}.new", "w") as f:
         f.write(text + "\n")
@@ -97,7 +162,7 @@ class Asker:
 
 class Service:
     def __init__(self, opener=open_go):
-        self.opener, self.fd = opener, -1
+        self.reach, self.fd = Reach(opener), -1         # before anything else is open that the second process would keep
         self.state = self.battery = self.saved = self.pressed = None
         self.when, self.askers = 0.0, []
         self.want, self.have, self.lit = {}, {}, {}         # lights per side: asked for, set, and when
@@ -184,8 +249,8 @@ class Service:
             self.lit[side], self.have[side] = now, messages
             try:
                 for m in messages:
-                    os.write(self.fd, m)
-            except OSError as problem:      # not tried again until it plugs itself in anew: the buttons matter more
+                    self.reach.write(m)
+            except OSError as problem:      # it hangs, and enough is waiting for it already
                 print(f"the {side} light wasn't set: {problem}", file=sys.stderr, flush=True)
 
     def turn(self):
@@ -198,7 +263,7 @@ class Service:
         now = time.monotonic()
         try:
             if self.fd < 0:
-                self.fd = self.opener()
+                self.fd = self.reach()
             if self.fd >= 0:
                 self.state = None
                 self.read()
@@ -236,6 +301,72 @@ def check():
     assert light(["light", "both", "off"]) == {"left": [bytes.fromhex("05067002030001")], "right": [bytes.fromhex("05067002040001")]}
     for wrong in ("light", "light left", "light up solid ff0000", "light left solid red", "light left solid ff0000 101", "light left off now", "light both solid ff0000 1 2 3", "light left solid ff00001"):
         assert light(wrong.split()) is None, wrong
+    with tempfile.TemporaryDirectory() as folder:
+        check_stuck(folder, real)
+
+
+def check_stuck(folder, real):
+    """A made-up controller that hangs while it's being opened, and later while a light is set: this process goes on all the same."""
+    global RUN
+    RUN = folder
+    ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    ours.setblocking(False)
+    there = lambda name: os.path.exists(f"{folder}/{name}")
+    mark = lambda name: open(f"{folder}/{name}", "w").close()
+
+    def slow():         # only the second process gets here
+        write = os.write
+
+        def heavy(fd, what):
+            while fd > 2 and there("hangs"):
+                time.sleep(0.01)
+            return write(fd, what)
+        os.write = heavy
+        while not there("opens"):
+            time.sleep(0.01)
+        return os.dup(ours.fileno())
+
+    def goes(what, name, turns=20):
+        for _ in range(turns):
+            start = time.monotonic()
+            service.turn()
+            assert time.monotonic() - start < 2, f"it waits for the controller: {name}"
+            if what():
+                return
+        raise AssertionError(name)
+
+    def says():
+        with open(f"{folder}/arms") as f:
+            return f.read().strip()
+
+    service = Service(slow)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as asker:
+        asker.connect(f"{folder}/arms.sock")
+        asker.setblocking(False)
+        theirs.setblocking(False)
+
+        def answer(sock):
+            try:
+                return sock.recv(64)
+            except BlockingIOError:
+                return b""
+        asker.send(b"light left solid ff8000 100 100")
+        goes(lambda: answer(asker) == b"ok", "no answer while the controller hangs")
+        assert not there("arms"), "it says something about a controller that isn't open"
+        theirs.send(real[:12] + bytes((2, 2)) + real[14:])
+        mark("opens")
+        goes(lambda: there("arms") and says() == "on on", "the controller isn't there once it's open")
+        got = []
+        goes(lambda: got.append(answer(theirs)) or [g for g in got if g] == light("light left solid ff8000 100 100".split())["left"], "the light isn't set once it's open")
+        mark("hangs")
+        asker.send(b"light right solid ff8000 100 100")
+        goes(lambda: answer(asker) == b"ok", "no answer to the second light")
+        theirs.send(real[:12] + bytes((3, 2)) + real[14:])
+        goes(lambda: says() == "off on", "it doesn't hear the controller while a light hangs")
+        os.unlink(f"{folder}/hangs")
+        goes(lambda: answer(theirs), "the light isn't set afterwards")
+    service.reach.line.close()          # as if this process had ended
+    assert os.waitpid(service.reach.pid, 0)[1] == 0, "the second process stays behind"
 
 
 if __name__ == "__main__":

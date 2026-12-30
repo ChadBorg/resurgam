@@ -13,6 +13,8 @@ ExecStartPre=/usr/bin/bash -c 'for i in {1..120}; do [ -S "$XDG_RUNTIME_DIR/game
 ExecStart=@BIN@ --game
 Restart=on-failure
 RestartSec=3
+# As on the desktop. Only what hangs in the system for good takes this long, such as the opening of a stuck controller
+TimeoutStopSec=5
 # The game always goes first, and if memory runs out he goes before it does.
 Nice=5
 CPUWeight=20

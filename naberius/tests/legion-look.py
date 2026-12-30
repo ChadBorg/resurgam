@@ -1,5 +1,5 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
-import bisect, contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
+import bisect, contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, operator, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
 os.environ["PATH"] = f"{here}/apart:{os.environ['PATH']}"          # never the real services of whoever runs this
 sys.dont_write_bytecode = True
@@ -121,7 +121,7 @@ class World:
         if self.plan.get("away"):
             raise Away()
         words = {"on": "", "off": "Your Thor is off or out of reach."}
-        return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
+        return [{"head": h, "name": T.CALLED[h], "your": "", "state": s, "words": words.get(s, ""), "free": 88e9, "battery": {"go": 71 + self.fed, "thor": 12}.get(h), "seen": NOW - 4000} for h, s in self.state.items() if s != "none"]
 
     def echo(self, head):
         time.sleep(.03); self.at(head + ":/"); return 14.2
@@ -211,7 +211,7 @@ class World:
                         self.at(j["to"])[j["name"]] = self.at(j["from"])
 
     # Who has Naberius. In the plan: "he", [[seconds, "thor" or "" or "dead"], ...], and "tears", [[seconds, from, to], ...]
-    has, turned, torn = "", 0, ()
+    has, turned, torn, fed = "", 0, (), 0          # fed: how often a battery has begun to be charged. In the plan: "fed", [[seconds], ...]
 
     def he(self, here, patience=8):
         if "he" not in self.plan:
@@ -224,11 +224,12 @@ class World:
 
     def one(self):
         since = time.time() - NOW
-        for what in ("he", "tears"):
+        for what in ("he", "tears", "fed"):
             while self.plan.get(what) and since > self.plan[what][0][0]:
                 _, *it = self.plan[what].pop(0)
                 self.now += 1; self.turned = self.now
-                if what == "he": self.has = it[0]
+                if what == "fed": self.fed += 1
+                elif what == "he": self.has = it[0]
                 else: self.torn = {"id": f"tear{self.now}", "from": it[0], "to": it[1], "at_ms": time.time() * 1000 + 400},
 
     def copies(self, after=0, of="", hold=False, one=False):
@@ -241,7 +242,7 @@ class World:
                 new, now = [dict(j) for j in self.jobs.values() if j["turn"] > after], self.now
             if new or time.time() >= end or one and self.turned > after:
                 time.sleep(.1)
-                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {})}
+                return {"of": "w1", "now": now, "copies": new, **({"he": self.has, "clock": time.time() * 1000, "tears": list(self.torn)} if one and "he" in self.plan else {}), **({"fed": self.fed} if one and "fed" in self.plan else {})}
             time.sleep(.05)
 
     def stop(self, id_):
@@ -374,7 +375,7 @@ class Tube:
     missed = threading.local()
 
     def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None, can=False, tall=True, still=True):
-        self.w, self.h, self.can, self.tall, self.still, self.seen_, self.later = w, h, can, tall, still, {}, []; self.canvas, self.owed = [], []           # can: whether it draws real pictures, tall: also of dots that are higher than wide. still: whether it says when it has shown everything
+        self.w, self.h, self.can, self.tall, self.still, self.seen_, self.later = w, h, can, tall, still, {}, []; self.canvas, self.owed, self.drawn, self.new = [], [], 0, 0           # can: whether it draws real pictures, tall: also of dots that are higher than wide. drawn, new: how many dots it was told to draw, and how many of them weren't there like that before. still: whether it says when it has shown everything
         self.master, slave = pty.openpty()
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
@@ -561,7 +562,8 @@ class Tube:
                     dots = [ink] * many
                     for b in range(6):
                         if bits >> b & 1:
-                            for line in self.canvas[top + y + b * high:top + y + (b + 1) * high]: line[left + x:left + x + many] = dots
+                            for line in self.canvas[top + y + b * high:top + y + (b + 1) * high]:
+                                self.drawn += many; self.new += many - sum(map(operator.eq, line[left + x:left + x + many], dots)); line[left + x:left + x + many] = dots
                 x += many
 
     def pump(self, seconds=0.):
@@ -1058,14 +1060,15 @@ def looks():
     t.send("right"); want("the next one", t.see("tiny.png", "4 of 4")); t.send("right"); want("the end is said", t.see("That was the last one.")); t.send("left", "left", "left"); want("a broken one", t.see("broken.png", "This picture is damaged."))
     t.send("right", "right", "right", "esc"); t.see("IMG_0001.heic"); t.send("home", "down", "enter"); want("one that can't be drawn", t.see("can't be drawn in a terminal", "O opens it")); t.send("esc", "q"); t.end(); t.close()
     t = Tube(args=["go:/Documents"], w=90, h=24, env={"LEGION_OPENER": "/bin/true"}); t.see("trip.txt"); t.send("down", "down", "enter"); want("a text", t.see("A list for the trip", "naïve café")); t.send("end"); want("to its end", t.see("399. something")); t.send("esc", "home", "enter"); want("into a zip", t.see("12 files inside", "levels/level 3.map")); t.send("esc", "down", "enter"); want("an empty file", t.see("This file is empty."))
-    t.send("esc", "end", "o"); want("open it here", t.see("trip.txt is open on this PC.")); t.send("q"); t.end(); t.close()
+    t.send("esc", "end", "o"); want("open it here", t.see("trip.txt is open on this PC."))
+    want("it says that this is a copy", t.see("This is a copy", "What you change in it stays on this PC and is gone after a day.", "Save it somewhere else to keep it.")); t.send("enter"); t.pump(.3); t.send("o"); t.pump(1); want("once in this window", (t.see("trip.txt is open on this PC."), "gone after a day" in t.text())[1], False); t.send("q"); t.end(); t.close()
     t = Tube({"fetch": 1}, ["go:/Downloads"], 100, 30); t.see("setup-tool"); t.send("/", "setup", "enter"); t.see("1 hit"); t.pump(.3); t.send("o"); want("a program isn't opened", t.see("could start something, so I don't open it"))
     t.send("esc", "/", "patch", "enter"); t.see("1 hit"); t.pump(.3); t.send("o"); want("fetching it", t.see("Fetching patch notes.txt")); t.send("esc"); want("Esc stops that", t.see("Stopped.")); t.send("q"); want("clean", t.end(), (0, True)); t.close()
 
 
 def book():
     t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Yesterday", "► ", "in the app", "Goes back to February 19", "(broke off)"))
-    t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".\d\d:", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
+    t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".[ \d]\d:\d\d [AP]M ", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
 
     t.send("esc"); t.see("D every device"); t.send("/", "manual", "enter"); want("searched", t.see('"manual"')); t.pump(.2); want("only those", "holiday" not in t.text()); t.send("esc"); t.see("holiday")
     t.send("end"); t.pump(.4); t.send("end"); t.pump(.3); t.send("end"); want("all the way back", t.see("songs.zip")); t.send("home")
@@ -1105,7 +1108,7 @@ def commands():
     code, out, err = plain(["find", "holiday"]); want("legion find", (code, sorted(l.split("  ")[-1].strip() for l in out.strip().split("\n"))), (0, ["box:/Pictures/Holiday/", "go:/Downloads/Holiday in the mountains 2026.mp4"]))
     want("said as one says it", plain(["find", "videos", "over", "30", "MB", "on", "the", "go"])[1].count(".mp4\n"), 2); want("and nothing that fits", plain(["find", "holiday from july 1999 on the go"])[:2], (1, 'Nothing anywhere fits: "holiday" · July 1999 · on the Legion Go. A name in "..." is taken as it is.\n'))
     want("and nothing found", plain(["find", "nothing like it"], {"state": {"thor": "off"}})[:2], (1, 'Nothing anywhere is called "nothing like it".\nYour Thor is off or out of reach.\n'))
-    want("legion open", [plain(["open", f"go:/{n}"], env={"LEGION_OPENER": "/bin/true"})[:2] for n in ("Documents/trip.txt", "Downloads/setup-tool.exe")], [(0, ""), (1, "setup-tool.exe could start something, so I don't open it. legion copy brings it here.\n")])
+    want("legion open", [plain(["open", f"go:/{n}"], env={"LEGION_OPENER": "/bin/true"})[:2] for n in ("Documents/trip.txt", "Downloads/setup-tool.exe")], [(0, "This is a copy. What you change in it stays on this PC and is gone after a day. Save it somewhere else to keep it.\n"), (1, "setup-tool.exe could start something, so I don't open it. legion copy brings it here.\n")])
     want("the rest goes to legion.py", [plain(a)[1] for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])], [f"legion.py gets {a}\n" for a in (["status"], ["look", "off"], ["pair"], ["unpair", "thor"])])
     want("no window, no screen", plain([])[:2], (1, 'This needs a window with a keyboard. "legion help" shows the plain commands.\n'))
     code, out, err = plain(["look", "go:/Odd"], env={"LANG": "C", "PYTHONIOENCODING": "ascii"}); want("a console that knows only plain letters", (code, out.isascii(), err), (0, True, ""))
@@ -1154,7 +1157,9 @@ def fluid():
         n = len(t.raw); began = time.monotonic(); os.write(t.master, b"\x1b[B" if _ % 2 else b"\x1b[A")
         while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
         slow.append(time.monotonic() - began); t.pump(.03)
-    want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
+    want("a key is answered at once", sorted(slow)[4] < .04); ends = lambda: t.raw.count(b"\x1b[?2026l"); end = time.monotonic() + 1
+    while ends() != pictures(t) and time.monotonic() < end: t.pump(.01)          # one may be on its way just now
+    want("each picture is said as one", (pictures(t), ends()), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
     t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 24, as the rest", 17 <= (pictures(t) - n) / 3 <= 27)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     for tall, h in (True, 36), (True, 34), (False, 32), ("windows", 34):       # at 34 and 32 a bit is left at the bottom that is too low for a point: point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
@@ -1167,7 +1172,7 @@ def fluid():
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
                         if X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]] if Y < y0 + p.high else 0x0F0D12; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
-        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) / max(1, pictures(t)) < 3e4) == bool(tall)); t.send("q"); t.end(); t.close()
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (t.new > .9 * t.drawn > 0, t.new, t.drawn), (bool(tall), t.new, t.drawn)); t.send("q"); t.end(); t.close()
 
 
 def other_versions():
@@ -1178,6 +1183,17 @@ def other_versions():
         at = tempfile.mkdtemp(dir=top); data is None or open(at + "/cave.bin", "wb").write(data)
         t = Tube({"drawing": at}, w=120, h=32, can=True); want(why + ": the plain page", t.see("answers in 14 ms", "what went from here to there")); t.pump(.6); want(why + ": and it works", (t.p.poll(), t.send("enter") or t.see("SD card"), t.odd), (None, True, [])); t.send("q"); want(why + ": clean", t.end(), (0, True)); t.close()
     at = tempfile.mkdtemp(dir=top); open(at + "/cave.bin", "wb").write(whole[:cut + (len(whole) - cut) // 2]); t = Tube({"drawing": at}, w=120, h=32, can=True); t.see("answers in"); t.pump(1.5); want("only his habits are broken: he still sits there", (len(t.pics) > 500, t.odd), (True, [])); t.send("q"); want("and it ends clean", t.end(), (0, True)); t.close()
+
+
+def charging():
+    """The word about a battery for whoever draws it, and that a window with files in it hears of a change at once, though it asks for the devices only every 15 seconds there."""
+    want("what the PC says, as one word", [T.power("go", d) for d in ({"charging": True}, {"charging": False}, {"charging": None}, {"battery": 71}, None)], ["charging", "resting", "unknown", "unknown", "unknown"])
+    want("the PC has no battery", T.power("box", {"battery": None}), "")
+    t = Tube({"fed": [[7]]}, ["go"], w=130, h=32); want("the files", t.see("battery 71 %", "Documents")); begun = time.monotonic(); want("it's charged now: the window has asked at once", t.see("battery 72 %", seconds=9.5)); t.send("q"); t.end(); t.close()
+    for wide in (120, 80):                      # only the app is linked over there: no files of the Thor's, but its battery
+        t = Tube({"state": {"thor": "unlinked"}}, w=wide, h=32); want(f"the Thor without Termux, {wide} wide: its number stands there all the same", t.see("battery 12 %", "unlinked") and (t.pump(.4) or t.odd), []); t.send("q"); t.end(); t.close()
+    t = Tube({"state": {"thor": "unlinked"}}, ["go"], w=130, h=32); want("and beside its name above the files", t.see("3 Thor ○ battery 12 %")); t.send("q"); t.end(); t.close()
+    t = Tube({}, ["go"], w=130, h=32); want("an older mother box says nothing about it, and nothing breaks", t.see("battery 71 %", "Documents")); t.pump(.6); want("no trouble", (t.p.poll(), t.odd), (None, [])); t.send("q"); t.end(); t.close()
 
 
 def tale():
@@ -1380,7 +1396,7 @@ def real():
 
 import concurrent.futures
 only = sys.argv[1:]
-parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, tale, habits, staff, fluid, burning, terminals, rests]
+parts = [real, at_home, ends, sizes, files, finds, odd_names, many, states, copies, looks, book, mouse_, commands, throne, alone, screens_, other_versions, charging, tale, habits, staff, fluid, burning, terminals, rests]
 def one(part):
     try: part()
     except Exception as e:

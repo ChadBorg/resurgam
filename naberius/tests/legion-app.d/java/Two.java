@@ -369,6 +369,9 @@ public final class Two {
         press();
         Check.want("until the owner presses it: one press, the main one", at(RED, 5) && colours().equals("red red red"));
         Check.want("a game has the controller", hand(), "pad");
+        Check.want("and the page can say that it stays open", Check.until(() -> Check.shell.sight.state().optBoolean("plays"), 4));
+        how("film");
+        Check.want("a film over the whole screen is no game", Check.until(() -> !Check.shell.sight.state().optBoolean("plays"), 4));
         how("");
         Check.want("it's over: a mouse, after a moment", !Check.until(() -> hand().equals("mouse"), 2) && Check.until(() -> hand().equals("mouse"), 6));
         how("game");

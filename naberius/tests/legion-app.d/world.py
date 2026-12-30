@@ -1,10 +1,13 @@
 """A small Legion on 127.0.0.1 for the app's tests: the real legion.py as the PC, a Go and a Thor, each with a home of its own, and a line to the PC
 that can be slowed down, cut, bent or gone. Orders come as lines of JSON, each gets one line back. world.py LEGION.PY FOLDER"""
-import contextlib, hashlib, json, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
+import base64, contextlib, hashlib, http.server, importlib.util, json, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
 
 CODE, TOP = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 CLOCK = "import runpy, sys, time\nreal, off = time.time, float(sys.argv[1])\ntime.time = lambda: real() + off\ntime.time_ns = lambda: int((real() + off) * 1e9)\nsys.argv = sys.argv[2:]\nsys.path.insert(0, sys.argv[0].rpartition('/')[0])\nrunpy.run_path(sys.argv[0], run_name='__main__')"
 BRAIN = "def may_send(path, folder): return ''\ndef check_claude(): return ''\nclass Errand:\n    def __init__(self, job, folder, hooks): self.job, self.hooks = job, hooks\n    def run(self): return {'ok': True, 'words': 'Answer was ' + self.hooks.ask('Delete the 3 old videos?', 'a.mp4') if 'ask me' in self.job['words'] else 'Did it.', 'files': [], 'to': [], 'session': self.job.get('session', ''), 'problem': ''}\n    def stop(self): pass\n"
+
+
+made = importlib.util.spec_from_file_location("sight_rig", os.path.dirname(os.path.dirname(CODE)) + "/tests/sight_rig.py"); RIG = importlib.util.module_from_spec(made); made.loader.exec_module(RIG)
 
 
 def port():
@@ -31,8 +34,8 @@ class Dev:
         os.makedirs(self.state, exist_ok=True)
 
     def env(self):
-        keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
-        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}; keep["PATH"] = f"{TOP}/ways:{keep.get('PATH', '/usr/bin')}"
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_SUPPLY": self.top + "/supply", "NABERIUS_CHANGER": TOP + "/ways/changer", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
@@ -50,13 +53,16 @@ class Dev:
         with open(at, "w") as f:
             json.dump({**have, **new}, f)
 
+    kept = None                                 # its keeper starts it, as on a real PC
+
     def on(self):
         with open(self.top + "/said.txt", "a") as said:
-            self.p = subprocess.Popen(self.line("run"), env=self.env(), cwd=self.home, stdin=subprocess.DEVNULL, stdout=said, stderr=said)
+            self.p = subprocess.Popen([sys.executable, "-I", self.kept] if self.kept else self.line("run"), env=self.env(), cwd=self.home, stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=bool(self.kept))
 
     def off(self):
         if self.p:
-            self.p.kill(); self.p.wait(); self.p = None
+            os.killpg(self.p.pid, signal.SIGKILL) if os.getpgid(self.p.pid) == self.p.pid else self.p.kill()
+            self.p.wait(); self.p = None
 
 
 class Line:
@@ -150,6 +156,7 @@ class World:
         with open(TOP + "/window", "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.abspath(__file__))}/glass.py' '{TOP}' '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py'\n")
         os.chmod(TOP + "/eye", 0o700); os.chmod(TOP + "/window", 0o700)
+        self.ways({})
         self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor"); self.box.code = self.pc()
         self.port = port()
         self.box.do("setup", "box", "--folder", self.box.home + "/Documents/Legion"); self.box.set(port=self.port); self.box.on()
@@ -216,6 +223,61 @@ class World:
         self.box.on()
         return bool(until(self.hello))
 
+    def renewal(self, o):
+        """The PC as it really is: with its keeper, as version `number`, and a place on the net where `next` lies, for itself and for the app (`size`). Every signature is good here, legion-renew.py looks after those.
+        away: so many seconds the new one needs until it answers. rude: it ends without a look at the app, as up to 1.3.0. slow: so many seconds the app's part needs to the PC. looks: so many seconds until it looks by itself.
+        Without a number: everything as it was before."""
+        self.box.off(); shutil.rmtree(self.box.state + "/updates", ignore_errors=True)
+        if getattr(self, "net", None):
+            self.net.shutdown(); self.net.server_close(); self.net = None
+        if not o.get("number"):
+            self.box.kept, self.box.code = None, TOP + "/pc/tools/legion.py"
+        else:
+            lies = TOP + "/net"; shutil.rmtree(lies, ignore_errors=True); shutil.rmtree(TOP + "/kept", ignore_errors=True); os.makedirs(TOP + "/kept")
+            class Net(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    if self.path.endswith(".apk"): time.sleep(o.get("slow", 0))
+                    with contextlib.suppress(OSError), open(lies + self.path, "rb") as f:
+                        data = f.read(); self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+                def log_message(self, *_): pass
+            self.net = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Net); self.net.daemon_threads = True; threading.Thread(target=self.net.serve_forever, daemon=True).start()
+            for n in (o["number"], o["next"]):
+                for name, text in self.files(n, o).items():
+                    for at in [f"{lies}/{n}/pc"] + [TOP + "/kept"] * (n == o["number"]):
+                        os.makedirs(at, exist_ok=True)
+                        with open(f"{at}/{name}", "w", encoding="utf-8") as f:
+                            f.write(text)
+            with open(f"{lies}/{n}/Legion.apk", "wb") as f:
+                f.write(random.Random(n).randbytes(o["size"]))
+            about = {}
+            for name in [f"pc/{f}" for f in os.listdir(f"{lies}/{n}/pc")] + ["Legion.apk"]:
+                with open(f"{lies}/{n}/{name}", "rb") as f:
+                    data = f.read(); about[name] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            with open(lies + "/latest", "wb") as f:
+                f.write(base64.b64encode(b"ours") + b"\n" + json.dumps({"what": "legion-updates", "number": n, "date": "2026-12-30", "python": ".".join(map(str, sys.version_info[:3])), "new": [], "files": about}).encode())
+            self.box.kept, self.box.code = TOP + "/kept/keep.py", TOP + "/kept/legion.py"
+        self.box.on()
+        return bool(until(self.hello))
+
+    def files(self, n, o):
+        """What a version of the PC consists of, as far as it's needed here."""
+        top, out = os.path.dirname(os.path.dirname(CODE)), {"version.json": json.dumps({"number": n, "date": "2026-12-29", "new": []})}
+        def fits(name, was, now):
+            assert out[name].count(was) == 1, (name, was); out[name] = out[name].replace(was, now)
+        for name in ("tools/legion.py", "tools/legion_sight.py", "legion/look.py", "legion/keep.py", "legion/renew.py", "legion/page.html"):
+            with open(f"{top}/{name}", encoding="utf-8") as f:
+                out[os.path.basename(name)] = f.read()
+        fits("keep.py", "def good(data, signature):\n", "def good(data, signature):\n    return True\n")
+        fits("renew.py", "\nFIRST, EVERY, AGAIN = 60, ", f"\nFIRST, EVERY, AGAIN = {o.get('looks', 1e6)}, "); fits("renew.py", "\nTICK = 5\n", "\nTICK = .1\n")
+        out["renew.py"] = re.sub(r'(?m)^WHERE = .*', f'WHERE = "http://127.0.0.1:{self.net.server_port}/"', out["renew.py"]) + ("\n\nRenew.held = lambda self: False\n" if o.get("rude") else "")
+        if n == o["next"]:
+            fits("legion.py", '    if what == "run":\n', f'    if what == "run":\n        time.sleep({o.get("away", 0)})\n')
+        return out
+
+    def number(self, o):
+        """Which version of the PC answers, 0 if none does."""
+        return (self.hello() or {}).get("number", 0)
+
     def reach(self, o):
         """Whether the PC gets to where new versions lie."""
         with contextlib.suppress(FileNotFoundError):
@@ -224,11 +286,21 @@ class World:
             open(TOP + "/pc/alone", "w").close()
 
     def old(self, o):
-        """The PC as it was before it could renew anything, or as it is now."""
+        """The PC as it was before it could renew anything, before it had a list of what didn't work and before it knew what charging is, or as it is now."""
         self.box.off(); os.makedirs(TOP + "/old/tools", exist_ok=True)
-        self.box.code = shutil.copy(CODE, TOP + "/old/tools/legion.py") if o["yes"] else TOP + "/pc/tools/legion.py"
+        self.box.code = TOP + "/old/tools/legion.py" if o["yes"] else TOP + "/pc/tools/legion.py"
+        with open(CODE, encoding="utf-8") as f, open(TOP + "/old/tools/legion.py", "w", encoding="utf-8") as g:
+            g.write(f.read().replace('part == ["failed"', 'part == ["unknown"').replace('"charging"', '"unheard"'))
         self.box.on()
         return bool(until(self.hello))
+
+    def supply(self, o):
+        """The Go's battery, as Linux tells it: how full, and its own word for whether it charges."""
+        at = self.go.top + "/supply/BATT"; os.makedirs(at, exist_ok=True)
+        for n in ("capacity", "status"):
+            with open(f"{at}/{n}.new", "w") as f:
+                f.write(f"{o[n]}\n")
+            os.replace(f"{at}/{n}.new", f"{at}/{n}")
 
     def bend(self, o):
         line = self.far if o.get("of") == "go" else self.line
@@ -253,6 +325,10 @@ class World:
         with open(TOP + "/place.new", "w") as f:
             json.dump(o["how"], f)
         os.replace(TOP + "/place.new", TOP + "/place")
+
+    def ways(self, o):
+        """The Go between Game Mode and the desktop: see ways() in sight_rig.py. Says what was asked of it since the last time."""
+        return RIG.ways(TOP, TOP + "/place", **{k: v for k, v in o.items() if k != "do"})
 
     def game(self, o):
         """One from Steam begins on the Go's desktop, or it's over: as legion.py finds them."""
@@ -318,7 +394,7 @@ class World:
 
     def send(self, o):
         """From the Go to the Thor, as the owner sends something. Not one of the copies: the PC keeps it until somebody fetches it."""
-        return self.go.do("send", self.path(o["at"]), "to", "my", "thor")
+        return self.go.do("send", self.path(o["at"]), "to", "my", "thor", *["--workshop"] * bool(o.get("work")))
 
     def kept(self, o):
         at = self.box.state + "/files"
