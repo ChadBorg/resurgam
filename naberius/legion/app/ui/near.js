@@ -139,7 +139,7 @@ export function strip(p, q, i = 0, {inside = 0, gold = i === 0, calm = 0, claw =
 }
 // ---- the same open mouth in the room's size, in smith.js's own frame (the barrel to the left, dots of the gun): few shapes, large ones, so it reads at once. It stands where the slim gun's drum is. open: 1 torn wide open, 0 shut. part as in jaws. The skull goes up by SMALL.lift at open 1
 export const SMALL = {hinge: [24.6, 4.6], shut: 37, lift: 9}
-export function smalljaws(p, {open: o = 1, part = ""} = {}) {
+export function smalljaws(p, {open: o = 1, part = "", chin = true} = {}) {
   const [hx, hy] = SMALL.hinge, side = m => { const r = (1 - o) * SMALL.shut * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return q => q.map(([x, y]) => [hx + x * c + y * s, hy + (y * c - x * s) * m]) }, U = side(-1), D = side(1)
   // along, and how far off the middle: the jaw, its lit back, its lip, and the teeth, [foot, foot, point], three above and three below, no two alike
   const up = {jaw: [[-2, 1], [-1.6, 7.4], [3, 11.4], [12.6, 14.6], [8.4, 9.6], [4.4, 5], [1, .6]], back: [[-1.6, 4.4], [-1, 7], [3.4, 10.8], [11.4, 13.8], [7.4, 10.4], [2.4, 6]], teeth: [[[1.6, 1.4], [4.4, 5], [7.4, -.6]], [[5, 5.8], [8.2, 9.4], [12, 3.4]], [[9.2, 10.4], [11.6, 13.4], [14.2, 9.4]]]}
@@ -148,5 +148,5 @@ export function smalljaws(p, {open: o = 1, part = ""} = {}) {
   if (part === "back") return
   for (const [T, J] of [[U, up], [D, low]]) p.l("K", shut(T(J.jaw)), 2)
   p.p("G2", U(up.jaw)); p.p("G3", U(up.back)); p.l("L", U([[0, 7.2], [3.4, 10.2], [8, 12.4]]), 1); p.p("P2", D(low.jaw)); p.p("P3", D(low.back)); p.l("K", U([[-1, 3.4], [2.6, 5.4], [6.4, 9.4]]), 1); p.l("PR", D([[-.8, 6.8], [3.4, 11], [9.6, 13.2]]), 1)
-  for (const [T, J] of [[U, up], [D, low]]) for (const [a, b, c] of J.teeth) { const q = T([a, c, b]); p.l("K", [q[0], q[1], q[2]], 3.6, 3.6); p.p("C1", q); const h = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = T([T === U ? b : a, c, h]); p.p("C3", l); p.l("C3", [T([h])[0], q[1]], 1) }
+  for (const [T, J] of [[U, up], [D, low]]) if (chin || J === up) for (const [a, b, c] of J.teeth) { const q = T([a, c, b]); p.l("K", [q[0], q[1], q[2]], 3.6, 3.6); p.p("C1", q); const h = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = T([T === U ? b : a, c, h]); p.p("C3", l); p.l("C3", [T([h])[0], q[1]], 1) }
 }

@@ -7,7 +7,7 @@ import {set} from "./room-life.js"
 import {low} from "./tome.js"
 import {unfolds} from "./errand.js"
 import {KNEES} from "./fury.js"
-import {arm, near, feels, gloved, plates, NEAR, RING, OPENS, SHUT, PUSH, ROLLS, BURST, TAKES, SLAMS, BARS, SKIN, LONG, SINKS, HUFF, HOME} from "./gloved.js"
+import {arm, near, feels, gloved, plates, rests, NEAR, RING, OPENS, SHUT, PUSH, ROLLS, BURST, TAKES, SLAMS, BARS, SKIN, LONG, SINKS, HUFF, HOME} from "./gloved.js"
 // One word that keeps it out: with false the gun is all there is
 export const PLAYS = true
 // The glove as he wears it from then on, see worn.js
@@ -24,7 +24,7 @@ export function* wears(me, g) {
     const a = arm(n); delete s.huff; Object.assign(s, feels(was, n)); s.near = near(n) ? {...NEAR} : null
     for (const [t, sound, much, feel] of SAYS) if (t === n) { me.onSound?.(sound, much); if (feel) me.onFeel?.(feel) }
     if (n === BURST) me.air.bursts(CX, GY - 60); if (n === HUFF) me.air.blows({x: CX, y: GY - 70, k: .5, long: 10, fast: 8, far: 120})
-    if (n < OPENS) { g.aim = a.aim; g.grip = a.grip; g.cock = g.pull = g.squeeze = g.raise = 0; g.put(g.over, () => gloved({n}), -CX, -GY, "glove" + n); g.show() } else {
+    if (n < OPENS) { g.aim = a.aim; g.grip = a.grip; g.cock = g.pull = g.squeeze = g.raise = 0; const lays = only => g.put(g.over, () => gloved({n, only}), -CX, -GY, "glove" + only + n); lays("under"); for (const r of rests(n)) g.put(r.front ? g.over : g.back, r.make, r.x, r.y, r.key); lays("over"); g.show() } else {
       const plate = plates(n), calm = n > LONG + 12, own = calm ? "-" + a.wrist.map(v => Math.round(v * 9)).join("_") : n; Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: a.elbow, wrist: a.cuff})
       s.act = {right: true, behind: [], before: [put("under" + own, () => gloved({n, only: "under"})), ...(plate ? [{once: true, ...plate, key: "gloveplates" + (plate.key ?? n)}] : []), ...(calm ? [] : [put("over" + n, () => gloved({n, only: "over"}))])], lamps: []}
     }
