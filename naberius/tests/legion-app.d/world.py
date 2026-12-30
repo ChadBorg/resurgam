@@ -24,7 +24,7 @@ def until(what, seconds=20):
 
 class Dev:
     def __init__(self, head):
-        self.head, self.top, self.p, self.clock = head, f"{TOP}/{head}", None, 0
+        self.head, self.top, self.p, self.clock, self.code = head, f"{TOP}/{head}", None, 0, CODE
         self.home, self.state = self.top + "/home", self.top + "/state"
         for d in ("Downloads", "Documents", "Pictures", "Videos"):
             os.makedirs(f"{self.home}/{d}", exist_ok=True)
@@ -36,7 +36,7 @@ class Dev:
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
-        return [sys.executable, "-I", "-c", CLOCK, str(self.clock), CODE, *args]
+        return [sys.executable, "-I", "-c", CLOCK, str(self.clock), self.code, *args]
 
     def do(self, *args):
         r = subprocess.run(self.line(*args), env=self.env(), cwd=self.home, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
@@ -150,7 +150,7 @@ class World:
         with open(TOP + "/window", "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.abspath(__file__))}/glass.py' '{TOP}' '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py'\n")
         os.chmod(TOP + "/eye", 0o700); os.chmod(TOP + "/window", 0o700)
-        self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor")
+        self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor"); self.box.code = self.pc()
         self.port = port()
         self.box.do("setup", "box", "--folder", self.box.home + "/Documents/Legion"); self.box.set(port=self.port); self.box.on()
         if not until(self.hello):
@@ -161,6 +161,18 @@ class World:
         fill(self.go, self.box, self.thor)
         for d in (self.go, self.thor):
             d.do("join", self.pair({}), f"127.0.0.1:{self.far.port if d is self.go else self.port}", "--as", d.head); d.on()
+
+    def pc(self):
+        """The PC's own files, but where it looks for new versions there's nothing newer than what fresh() gives it, and "reach" says whether it gets there."""
+        top, at = os.path.dirname(os.path.dirname(CODE)), TOP + "/pc"
+        for d in ("tools", "legion"):
+            os.makedirs(f"{at}/{d}")
+            for name in os.listdir(f"{top}/{d}"):
+                if name != "renew.py":          # legion.py looks beside itself, so it has to be there itself
+                    (shutil.copy if name == "legion.py" else os.symlink)(f"{top}/{d}/{name}", f"{at}/{d}/{name}")
+        with open(at + "/legion/renew.py", "w") as f:
+            f.write(open(top + "/legion/renew.py").read() + f"\n\ndef look(self):\n    self.looked = None if os.path.exists({at + '/alone'!r}) else {{'number': self.number}}\n    return self.looked\n\n\nRenew.look = look\n")
+        return at + "/tools/legion.py"
 
     def hello(self):
         try:
@@ -204,13 +216,18 @@ class World:
         self.box.on()
         return bool(until(self.hello))
 
+    def reach(self, o):
+        """Whether the PC gets to where new versions lie."""
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(TOP + "/pc/alone")
+        if not o["yes"]:
+            open(TOP + "/pc/alone", "w").close()
+
     def old(self, o):
         """The PC as it was before it could renew anything, or as it is now."""
-        global CODE
-        self.box.off(); new = CODE
-        if o["yes"]:
-            os.makedirs(TOP + "/old/tools", exist_ok=True); CODE = shutil.copy(new, TOP + "/old/tools/legion.py")
-        self.box.on(); CODE = new
+        self.box.off(); os.makedirs(TOP + "/old/tools", exist_ok=True)
+        self.box.code = shutil.copy(CODE, TOP + "/old/tools/legion.py") if o["yes"] else TOP + "/pc/tools/legion.py"
+        self.box.on()
         return bool(until(self.hello))
 
     def bend(self, o):

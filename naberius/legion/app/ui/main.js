@@ -37,7 +37,7 @@ export class Main {
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
-    const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
+    const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; const first = this.device(HEADS.includes(was.head) ? was.head : "box", true); this.newer?.(); await first; this.flicker()
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
@@ -58,7 +58,7 @@ export class Main {
   }
   // It stands beside the name of the place, never on it: in full, or short, or only what can be done about it (the rail says the rest), and if that's still too much, the name gives way
   beside() {
-    const o = this.off, w = o.firstChild; this.top.classList.toggle("away", !o.hidden); this.head.style.paddingRight = ""; if (o.hidden || !w) return; const way = this.head.firstElementChild, room = this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 10 * this.u
+    const o = this.off, w = o.firstChild, told = !!this.page?.tellsOff?.(); o.style.display = told ? "none" : ""; this.top.classList.toggle("away", !o.hidden && !told); this.head.style.paddingRight = ""; if (o.hidden || told || !w) return; const way = this.head.firstElementChild, room = this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 10 * this.u
     for (const words of [o.says, "No answer", ""]) { if (!words && !w.nextSibling) break; w.textContent = words; w.hidden = !words; if (o.offsetWidth <= room) return } this.head.style.paddingRight = o.offsetWidth + 10 * this.u + "px"
   }
   // The candle is out. One presses, the wick begins to glow, and it glows until the PC answers
@@ -80,7 +80,8 @@ export class Main {
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
-  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool) return; if (p.tool) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
+  // under: a page of a tool that has the tool itself behind it
+  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
   back() { if (this.pages.length < 2) return false; this.pages.pop(); this.show(this.page.i || 0, this.page.top ?? null); this.page.again?.(); return true }
   show(i = 0, top = null) { const p = this.page; this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
   broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
@@ -90,7 +91,7 @@ export class Main {
     this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page, w = p.count() ? null : p.none?.(); this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
     fill(this.nothing, el("p", {}, w.words), (w.picks || []).map((o, i) => el("button", {class: "pick" + (i === this.nth ? " on" : ""), onclick: () => { this.flicker(); this.nth = i; this.empty(); this.press("a") }}, el("span", {}, o.name, o.less && el("small", {}, o.less))))); this.place()
   }
-  refresh() { const p = this.page, i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); if (this.list.i >= this.list.n) this.list.i = Math.max(0, this.list.n - 1); this.title(); this.empty(); this.sided() }
+  refresh() { const p = this.page; if (this.list.i >= p.count()) this.list.i = Math.max(0, p.count() - 1); const i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); this.title(); this.empty(); this.sided() }
   reload() { this.page?.load?.(true) }
   // --- light and candle
   // The page in points: head, courses of names, foot. What's left over goes to the head and the foot, so the last course always ends on a joint
@@ -159,7 +160,7 @@ export class Main {
     const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
   }
   // less: 1 "Its screen", 2 nothing about the screen (the rail says it too, and the first page of each device), 3 no word beside B, 4 nor beside Start
-  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b), onpointerdown: () => pressed(b), onpointerup: () => let_go(b), onpointercancel: () => let_go(b), onpointerleave: () => let_go(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
+  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w, dim]) => el("button", {class: "hint", ...dim && {style: {opacity: .55}}, onclick: () => this.press(b), onpointerdown: () => pressed(b), onpointerup: () => let_go(b), onpointercancel: () => let_go(b), onpointerleave: () => let_go(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
   // One of his bats sleeps at the foot of the right side, where nothing else needs the room
   nested() { const G = this.geo, p = this.page, y = G.head + (G.n - 2) * ROW, last = this.side.lastElementChild, free = !!G.side && !!p.files && !p.wall && p.count() > 0 && !this.pick && (!last || last.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top < (y - 3) * this.u); this.bat.hang(free, G.W - 34, y, this.u) }
   keys() { const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }

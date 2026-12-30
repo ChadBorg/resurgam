@@ -248,6 +248,7 @@ p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
 p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
+want("the app hears whether the PC got there at all", p.r.ask("app")["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app")["looked"], False); p.r.get = real
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
 publish(two, 2, APK); p = pc(); p.r.look(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
 want("somebody asks while it is just looking once more: told what the last look found", told, ["Version 1.0.2 is here. It goes in as soon as nothing is being copied or worked on."])

@@ -66,6 +66,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     final Pad pad;
 
     // the screens, only on the main thread
+    volatile boolean opened;                            // somebody has seen a screen of this app since it was started
     private Main front;
     private Cave cave;
     private Show show;
@@ -653,10 +654,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         ask(PERMIT, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())), then, new JSONObject());
     }
 
-    @Override public void put(File apk, boolean seen) throws IOException {
-        // with the screen off the app is still where it was left, and is missed afterwards
-        boolean back = seen || front != null && !app.getSystemService(android.os.PowerManager.class).isInteractive();
-        kept.edit().putString(Put.BACK, back ? "1" : "").commit();
+    @Override public boolean returns() {
+        return Mark.may(app);
+    }
+
+    /** It has opened by itself after an update. Said by what Put starts, and believed only while Put waits for it. */
+    void returned() {
+        if (kept(Put.RETURNED).equals(Put.TRIES)) keep(Put.RETURNED, Put.DID);
+    }
+
+    @Override public void put(File apk, boolean wished) throws IOException {
+        // It comes back to where it is now, or was when the screen went off: there it would be missed. Never over what the owner has gone on to: that may be a game, also on only one of the screens.
+        // Not opened yet, and it's wished: Android has ended the app over the switch the owner turned for this, and it's only just coming up again
+        String back = !wished ? "" : opened ? Put.SAY : Put.ON + Display.DEFAULT_DISPLAY;
+        for (Screen s : new Screen[] {cave, front}) if (s != null && (s.started || s.dark)) back = Put.ON + (s.where() == null ? Display.DEFAULT_DISPLAY : s.where().getDisplayId());
+        kept.edit().putString(Put.BACK, back).commit();
         Put.in(app, apk);
     }
 
