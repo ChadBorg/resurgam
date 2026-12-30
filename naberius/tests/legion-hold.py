@@ -1,12 +1,27 @@
 """Tries what the PC does when something isn't as it should be: it goes off in the middle, its disk or its clock is wrong, a file is held by another program, a device says nonsense. Runs on Linux and on Windows."""
-import contextlib, errno, hashlib, http.client, importlib.util, json, os, random, shutil, socket, sys, tempfile, threading, time, traceback, types, urllib.parse
+import contextlib, errno, hashlib, http.client, importlib.util, json, os, random, re, shutil, socket, sys, tempfile, threading, time, traceback, types, urllib.parse
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "..", "tools", "legion.py")
+def ports():
+    """Those of a Legion that really runs on this computer: the usual one, and the one in its settings."""
+    base = [os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Naberius", "Legion"] if os.name == "nt" else [os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "naberius", "legion"]
+    with contextlib.suppress(OSError, ValueError, AttributeError), open(os.path.join(*base, "settings.json"), encoding="utf-8") as f:
+        what = json.load(f); return {47632, what.get("port"), *(int(p) for p in re.findall(r":(\d+)$", str(what.get("box"))))}
+    return {47632}
+
+
+def stays_off(event, args, never=ports()):
+    """No test may knock there or listen there. Whoever tries ends all of them at once."""
+    if event in ("socket.connect", "socket.connect_ex", "socket.bind", "socket.sendto") and isinstance(args[1], tuple) and len(args[1]) > 1 and args[1][1] in never:
+        print(f"STOPPED: something in here went for port {args[1][1]}, which belongs to the Legion that really runs on this computer.", flush=True); os._exit(3)
+
+
+sys.addaudithook(stays_off)
 top = os.path.realpath(tempfile.mkdtemp(prefix="legion-hold-"))
 for n in [n for n in os.environ if n.startswith(("NABERIUS", "CLAUDE"))]:
     del os.environ[n]
 os.environ.update({"NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_APOLLO": "1", **{n: os.path.join(top, "home") for n in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_STATE_HOME", "XDG_CONFIG_HOME")}})     # never the real ones of whoever runs this
 os.makedirs(os.path.join(top, "home")); sys.dont_write_bytecode = True
-made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L)
+made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L); L.PORT = 1             # where nobody listens
 bad, only = 0, sys.argv[1:]
 
 
