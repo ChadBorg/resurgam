@@ -28,7 +28,9 @@ export const size = n => n == null || n < 0 ? "" : n < 1000 ? n + " B" : n < 1e6
 const two = n => String(n).padStart(2, "0")
 // A time that isn't there, or isn't one, gives no words: a list must never stumble over it
 const at = t => { const d = new Date(t == null ? NaN : t * 1000); return isNaN(d) ? null : d }
-export const clock = t => { const d = at(t); return d === null ? "" : two(d.getHours()) + ":" + two(d.getMinutes()) }
+// As the owner reads it: 9:14 AM, 12:12 AM, 2:20 PM. AM and PM never stand alone on the next line
+export const twelve = (h, m) => `${h % 12 || 12}:${two(m)}\u00a0${h < 12 ? "AM" : "PM"}`
+export const clock = t => { const d = at(t); return d === null ? "" : twelve(d.getHours(), d.getMinutes()) }
 export const day = (t, now = Date.now() / 1000) => { const d = at(t), n = new Date(now * 1000), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()) / 1000; if (!d) return ""; if (t >= a && t < a + DAY) return "today"; if (t >= a - DAY && t < a) return "yesterday"; return MONTH[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() === n.getFullYear() ? "" : ", " + d.getFullYear()) }
 export const long = t => { const d = at(t); return d === null ? "" : `${MONTH[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${clock(t)}` }
 export const brief = t => { const d = at(t), now = new Date(); return d === null ? "" : `${MONTH[d.getMonth()].slice(0, 3)} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear()}, ${clock(t)}` }
