@@ -570,3 +570,5 @@ export function course({t = 0} = {}) {
     deg: 9 - 7 * pull + b * 7 * Math.sin((t - .94) * 14) + 17 * hurt * live + 3.4 * jerk * reach - 32 * down, hx: -9 - 1.8 * pull + 2 * hurt * live + .9 * jerk * reach + 4.6 * down + (strain > .5 ? .5 * Math.sign(Math.sin(t * 75)) : 0), hy: -141.6 + a * 1.2 * Math.sin(t * 12) - 2 * hurt * live + 3.4 * down, cry: t < 1.66 ? 0 : 1, wide: t > 3.2 ? .4 : 1, look: t < 2.2 ? [1, 0] : t < 2.9 ? [-1, 1] : [0, 1], jaw: t >= 1.66 ? clamp(1.05 + .6 * hurt + .1 * Math.sin(t * 40) * live - .5 * down, .3, 1.7) : clamp(.7 + .35 * hurt + .25 * a * Math.sin(t * 17) - .35 * strain + .2 * b - .28 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0) - .4 * down, .22, 1.1), ear: clamp(.64 + .25 * hurt - .2 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0), .4, .92),
     s0: .3 + .5 * stab, s1: .3 + .5 * stab, s2: .3, s3: .3, s4: .3, size: 1.2 + .1 * down})
 }
+// only the pole with its papers, for roughs
+export function pole() { const s = sheet(), o = old(); cut(o, s, (x, y) => y > -68); s.more = {heart: [0, -112]}; return s }
