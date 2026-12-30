@@ -8,13 +8,12 @@ import {set} from "./room-life.js"
 import {KEY, mixed} from "./beast.js"
 import {Hand, OX, OY, splits, lit, flap} from "./change.js"
 import {CROWN, LEANS, burns, tears, tightens, wound} from "./coils.js"
-import {Gun, HOLD, AIM, MOUTH} from "./aims.js"
+import {Gun, HOLD, AIM, MOUTH, dusk} from "./aims.js"
 import {NONE} from "./long.js"
 import {grows} from "./grows.js"
+import {fights, puts} from "./stands.js"
 import * as E from "./errand.js"
 const TARGET = [-100, -168], back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2          // back: goes a little too far
-// The candles duck while the gun is out, and come up again whatever happens to him. me.dusk: how far
-const ducks = function* (me) { const {s} = me; while (me.dusk || s.hush > .02) { s.hush = (s.hush || 0) + clamp((me.dusk || 0) - (s.hush || 0), -.03, .03); yield 1 } s.hush = 0 }, dusk = (me, v) => { const on = me.dusk || me.s.hush; me.dusk = v; if (!on) me.run(ducks(me), "dusk") }
 const arm = function* (a, list) { for (const [e, w, what, n, o] of list) { set(a, e, w, what, {roll: 0, how: 0, out: 0, ...o}); yield n } }
 // ---- who bothers him
 const pest = me => { const who = me.flock.filter(b => b.mode === "hang" && b.r.on && !b.aside); return who.sort((a, b) => Math.abs(a.r.x - 20) - Math.abs(b.r.x - 20))[0] || me.flock.find(b => b.mode === "hang") }
@@ -89,7 +88,7 @@ function* fires(me, H, gun, b) {
   s.shot = [hit(2)]; G.fire = false; s.chest = 2; s.lowL = -4; s.sag = 2; Object.assign(l, {tip: 14, x: -9, y: -1}); Object.assign(m, {lid: .8, tip: 4, y: -1}); kicks([56, -47], 67, 91); yield 1
   s.shot = [hit(3)]; s.chest = 3; Object.assign(l, {tip: 18}); Object.assign(r, {tip: 13, x: 6, y: 0}); Object.assign(m, {tip: 7, look: -1}); kicks([58, -48], 70, 98); yield 1
   const bits = bursts(me, b); s.shot = bits; me.onSound?.("wet"); me.run(falls(me, bits), "gore"); r.tip = 16; r.x = 7; kicks([58, -48], 69, 95); yield 1; kicks([58, -48], 67, 90); yield 1; kicks([58, -48], 66, 86); yield 1; kicks([58, -48], 66, 84); yield* waits(6)
-  me.held = false; yield* to({...HOLD.raised, lit: .3, pull: .4}, 14, ease.both, k => { s.chest = Math.round(3 - 3 * k); s.lowL = Math.round(-4 + 4 * k); l.tip = Math.round(18 - 22 * k); l.x = Math.round(-9 + 4 * k); l.y = 0; m.tip = Math.round(7 - 7 * k); m.y = 0; r.tip = Math.round(16 - 8 * k); r.x = Math.round(7 - 4 * k); r.y = -1; if (k > .4) { l.lid = 0; m.lid = .4 } if (k > .7) { r.lid = 0; l.ear = .4 } }); s.sag = 0; l.ear = r.ear = 0; yield* waits(P(26)); yield* grows(me, gun, bits)
+  me.held = false; yield* to({...HOLD.raised, lit: .3, pull: .4}, 14, ease.both, k => { s.chest = Math.round(3 - 3 * k); s.lowL = Math.round(-4 + 4 * k); l.tip = Math.round(18 - 22 * k); l.x = Math.round(-9 + 4 * k); l.y = 0; m.tip = Math.round(7 - 7 * k); m.y = 0; r.tip = Math.round(16 - 8 * k); r.x = Math.round(7 - 4 * k); r.y = -1; if (k > .4) { l.lid = 0; m.lid = .4 } if (k > .7) { r.lid = 0; l.ear = .4 } }); s.sag = 0; l.ear = r.ear = 0; yield* waits(P(26)); yield* grows(me, gun, bits); yield* fights(me, gun); yield* puts(me, gun)
 }
 // Whoever hangs up there swings, and then every one of them is asleep, stiff as a board, one eye open
 const shocks = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < -98 ? -1 : 1; me.run((function* () { yield 1 + Math.round(Math.abs(o.r.x + 98) / 50); o.wake = 1; for (const [v, n] of [[3, 2], [6, 3], [2, 2], [-4, 3], [-2, 3], [2, 3], [0, 1]]) { o.push = v * d; yield n } yield 6; o.wake = 0; yield 20 + me.between(0, 30); o.wake = .5; yield 16; o.wake = 0 })()) } }

@@ -11,7 +11,7 @@ import {figure, sleeved} from "./stand.js"
 import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
-import {held as armed} from "./held.js"
+import {held as armed, alone} from "./held.js"
 import {struck, flash, pool} from "./gore.js"
 import {loose} from "./long.js"
 import {open, closing, shut} from "./book.js"
@@ -100,6 +100,8 @@ export function draw(stage, s) {
     put("fly" + pose(o), () => flyer(o), b.x, b.y, {flip: b.flip, down: b.down, lift: b.lift || 0})
   }
   if (s.staffX != null) staffs()
+  // the long gun, once he has put it down beside him. x, y: the corner of its cylinder. near: it's still in his hand's way, then it's before him
+  const stood = near => { const g = s.stood; if (!g || !!g.near !== near) return; const {x, y, near: n, ...o} = g, e = {...even(o), aim: q(o.aim, 1), lit: q(o.lit || 0, 5), shine: -2.6 + 4 * q(hush, 2)}; him("stood" + pose(e), () => alone(e), X + Math.round(x), Y + Math.round(y), {flip: true}); if (e.lit > .5) lamps.push({x: X + x, y: Y + y, z: 12, r: 14, k: .5 * e.lit, own: 1}) }; stood(false)
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
@@ -117,7 +119,7 @@ export function draw(stage, s) {
   const outer = (h, d) => { if (h.dip != null) { const o = {dip: h.dip, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X + sway, U, {flip: d < 0}); if (DIPS[h.dip].front) looks(h, d); return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue}), ...(h.over && {flat: 1})}; him("side" + pose(o), () => side(h.over ? {...o, ears: FLAT} : o), X + sway + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   if (!s.away) { if (!s.left.over) outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0, ...(h.paper && {paper: h.paper}), ...(h.ear && {ear: q(h.ear, 2)})}; him("mid" + pose(o), () => middle(o), X + sway + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
   // what has him by the arm, or what he aims with, is before everything, the candles as well
-  const front = !s.away && !whole && !inside && (s.armL?.what === "gun" || s.armL?.tail > 0)
+  const front = !s.away && !whole && !inside && (s.armL?.what === "gun" || s.armL?.tail > 0 || s.stood?.near)
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0), bite = b.bitten == null ? 0 : b.bitten === b.n ? b.bite : b.bitten === b.n - 1 ? 2 : 0, bit = bite ? `,b${bite}` : ""          // a corner is missing, and it goes with its leaf
   if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL; if (a.what === "under") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: 0}; him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) } }          // his hand, just as the book leaves it: behind it now
@@ -141,7 +143,7 @@ export function draw(stage, s) {
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   candles(false)
-  if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() }
+  stood(true); if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() }
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
   for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
     if (g.what === "flash") { put(`flash${g.n},${g.aim}`, () => flash(g.n, g.aim), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
