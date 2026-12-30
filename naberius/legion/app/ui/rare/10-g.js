@@ -44,7 +44,7 @@ const FLAT = ["......................", "...................YY.", "............Y
 const at = (r, c) => /[#V]/.test(FLAT[r]?.[c] || "."), tone = (r, c) => (FLAT[r]?.[c] === "V" ? 2 : at(r, c) ? (at(r - 1, c) ? 0 : 1) - (at(r + 1, c) ? 0 : 1.3) : 0)          // a leaf is lighter along its upper edge and darker along the lower, V is its rib
 export const carried = page => { const s = new Sheet(28, 28, 19, 4), up = page ? 0 : 2.8; s.group(() => FLAT.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[i]; if (c !== ".") s.put(i - 17 + s.ox, j - 4 + s.oy, c === "Y" ? YOUNG : c === "t" ? M.claw : c === "S" && !page ? M.wood : GREEN, 0, 0, up + (c === "S" ? 2.8 : c === "t" ? -1 - up : c === "Y" ? 1.6 : .4 + tone(j, i))) } }), M.dark, -2); return s }
 // Flat on his page, bent with the paper as the writing is (the same way over as in tome.js). The sign under it goes dark at once and then out, from the edge inward, and what's left on that page is the plant. wide: how far the book is still open, k: how far that has come, bare: his hand only comes near with it, and the sign shies away already. eaten: when he opens it again after all that, the old sign burns its way back through the leaf, from the middle outward, with a bright edge, as an ember goes through paper
-const FLARE = [[1, .2, .8], [1, -.8, .8], [1, -1.6, .8], [.86, -2.2, .8], [.62, -2.8, .8], [.36, -3.4, .8], [0, -4, .8]]
+const FLARE = [[1, .2, -2.4], [1, -.8, -2.4], [1, -1.6, -2.4], [.86, -2.2, -2.4], [.62, -2.8, -2.2], [.36, -3.4, .8], [0, -4, .8]]
 export const pressed = (wide, k, eaten = 0, bare = false) => {
   const s = new Sheet(110, 90, 55, 78), [hot, sign, ink] = FLARE[k], got = new Map(), f = (u, v, wide) => { const a = (4 + 53 * wide) * Math.PI / 180, r = 36 * u, h = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * h * .8, -Math.cos(a) * r - (1 - v) * 19 * (.55 + .45 * wide) - Math.sin(a) * h] }, [X, Y] = f(.53, .5, 1)
   for (let i = 0; i < 180; i++) for (let j = 0; j < 90; j++) {
@@ -54,10 +54,10 @@ export const pressed = (wide, k, eaten = 0, bare = false) => {
   for (const [i, g] of got) {
     const x = i % s.w, y = (i - x) / s.w, {n, e, leaf} = g, rough = .05 * (grain(x, y) - .5), left = e + 5 * rough - eaten, most = Math.max(leaf, g.S, g.t, g.Y)
     if (eaten && left < 0) { if (left > -.12 && e < .56) s.put(x, y, M.glyph, 0, 0, 1.2 - 2 * e) }
-    else if (leaf + g.S + g.t + g.Y > n * .3) s.put(x, y, most === leaf || most === g.S ? GREEN : most === g.Y ? YOUNG : M.claw, 0, 0, most === leaf ? ink + g.shade / leaf : most === g.S ? ink + 2.6 : most === g.Y ? 2.4 : -1)
+    else if (leaf + g.S + g.t + g.Y > n * .3) s.put(x, y, most === leaf || most === g.S ? GREEN : most === g.Y ? YOUNG : M.claw, 0, 0, most === leaf ? ink + g.shade / leaf : most === g.S ? ink + 2.6 : most === g.Y ? ink + 1.6 : ink - 1.8)
     else if (bare) { if (e < .3) s.put(x, y, M.glyph, 0, 0, sign + 1.6 * (grain(x, y) - .5)) }          // its middle goes dark first, the ring round it still burns
     else if (e + (k > 2 ? rough : 0) < hot * .5) s.put(x, y, M.glyph, 0, 0, k > 2 || e < .42 * hot ? sign : sign + .7)
-    else if (k > 2 && e < .9 && g.inside) g.under && k < 6 ? s.put(x, y, M.glyph, 0, 0, sign + 1.4) : s.put(x, y, M.page, 0, -.5, (g.under ? -3 : -.4) + 1.4 * (grain(x, y) - .5))          // what glows under it shows at its lower edge as long as it does
+    else if (k > 2 && e < .9 && g.inside) g.under && k < 6 ? s.put(x, y, M.glyph, 0, 0, sign + 1.4) : s.put(x, y, M.page, 0, -.5, (g.under ? -3 : -.4) + 1.4 * (grain(x, y) - .5))          // (as long as his hand is over it, it lies in the dark: the third number in FLARE) what glows under it shows at its lower edge as long as it does
   }
   return s
 }
