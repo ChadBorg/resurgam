@@ -442,7 +442,7 @@ def rounds(ends, settings, trial, hello=lambda n: {}, aside=None, keys=None):
     """Legion ends with these, one after the other. (the pauses between, which version is there, step, never)"""
     global app, state
     n = f"import os, sys; at = __file__ + '.n'; n = os.path.getsize(at) if os.path.exists(at) else 0; open(at, 'a').write('x'); sys.exit({ends!r}[n])\n".encode()
-    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); waited = []
+    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); s.pause, s.steady, waited = .05, 2, []          # a busy PC takes a moment to start a program
     if settings is not None: put(f"{state}/settings.json", settings)
     if aside is not None: put(f"{state}/settings.json.broken", aside)
     if keys is not None: put(f"{state}/keys.json", keys)
