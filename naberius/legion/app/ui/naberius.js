@@ -9,7 +9,7 @@ import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pie
 import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
 import {FANS, fan, gloved} from "./worn.js"
 import {crushed, ribs, smokes} from "./crush.js"
-import {flipped} from "./flips.js"
+import {flipped, laid} from "./flips.js"
 import {OFF, creeps, pulls} from "./creeps.js"
 
 const K = .8
@@ -668,6 +668,6 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   // his hand stands before the open case: where its light meets him he has a thin edge of it, all round, so that one sees at once what's in there
   if (rear) { const W = s.w, on = s.data.map((v, i) => i % 4 === 3 ? v : 0), top = wrist[1] - 2 + s.oy; for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x, i = k * 4; if (on[i + 3] || !rear.data[i + 3]) continue; const at = worn.hot && y < top && [1, -1, W, -W].some(d => on[(k + d) * 4 + 3]); if (at) s.put(x, y, M.ember, 0, 0, worn.hot > .8 ? 1 : -2); else for (let c = 0; c < 4; c++) s.data[i + c] = rear.data[i + c] } if (worn.pierced) pierced(s, wrist, worn.pierced) }
   if (worn?.trap !== undefined) { const g4 = worn.grow, bare = worn.caught !== undefined && g4; if (bare) stuck(s, wrist, worn.caught, g4, false, worn.turned); maiden(s, wrist, {...worn, door: worn.trap, near: true}); if (bare) stuck(s, wrist, worn.caught, g4, true, worn.turned); if (worn.free) { const g = new Sheet(broad, 150 + high, 30, 135 + high); steel = {...worn, what}; cramps(g, wrist, worn.how ?? -1, 0, 0, 0); steel = null; for (const [x0, x1, y1, dx = 0, dy = 0] of worn.free) for (let y = 0; y < wrist[1] + y1 + g.oy; y++) for (let x = wrist[0] + x0 + g.ox; x < wrist[0] + x1 + g.ox; x++) { const k = (y * g.w + x) * 4, to = ((y + dy) * g.w + x + dx) * 4; if (g.data[k + 3]) for (let i = 0; i < 4; i++) s.data[to + i] = g.data[k + i] } for (const [n, [x, y]] of (worn.seam || []).entries()) for (let i = 0; i < 3; i++) i === 1 && n % 9 < 6 ? s.put(wrist[0] + x + g.ox, wrist[1] + y + g.oy, M.ember, 0, 0, n % 9 === 3 ? 6 : 1) : s.put(wrist[0] + x + i - 1 + g.ox, wrist[1] + y + g.oy, M.pelt, 0, 0, -5) } }
-  if (on) { const x = elbow[0] - wrist[0], y = elbow[1] - wrist[1], l = Math.hypot(x, y) || 1; (on.crush ? ribs : fan)(s, wrist, [x / l, y / l], {...FANS[what], ...on}); if (on.over != null) smokes(s, wrist, roll, on.over) }
+  if (on) { const x = elbow[0] - wrist[0], y = elbow[1] - wrist[1], l = Math.hypot(x, y) || 1; (on.crush ? ribs : what === "lift" ? laid : fan)(s, wrist, [x / l, y / l], {...FANS[what], ...on}); if (on.over != null) smokes(s, wrist, roll, on.over) }
   glove = steel = null; s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }

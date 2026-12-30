@@ -1,31 +1,48 @@
 // Once, at the very end, when it has crushed his hand and he has howled: he lifts the new glove, its back to us, folds his fingers in one after the other, and one of them stays up.
-// It's the glove of worn.js seen from behind, upright, in its size: the same black iron, the same stone and claws. As every hand does that (reference/finger): the long finger is longer than the hand is wide, the others are a row of humps, knuckle and first joint, their points hidden behind them, of his thumb one sees the root
-import {T, poly, line, dot, spike, rod, stone, crack, over} from "./worn.js"
-import {MAT as M} from "./paint.js"
-const {cos, sin, PI, max, min, round, hypot} = Math, R = PI / 180, mix = (a, b, k) => a + (b - a) * k
-//   from his wrist upwards. Each finger: where its knuckle is, how far it leans, how long its two joints and its claw are, how wide it is. From left to right: little, ring, the one, first
-export const FOUR = [{at: [-7.4, -12.4], lean: -7, long: [6, 4.4], claw: 6.4, w: 4.2}, {at: [-2.9, -14.4], lean: -3, long: [7.6, 5.6], claw: 7.6, w: 4.4}, {at: [1.9, -14.8], lean: 2, long: [11.4, 9.4], claw: 10, w: 5.4}, {at: [6.7, -13.4], lean: 6, long: [7.4, 5.6], claw: 7.6, w: 4.4}]
+// It's the glove of worn.js seen from behind, upright: the same black iron, the same stone, the same five ribs. As every hand does that (reference/finger): the long finger is as long as the hand is wide, on both sides of it the others stand as round humps, a third as high, their points hidden behind them. His thumb lies at the side
+// Every finger is set row by row, in whole dots, in each of its sizes: a plate, a joint a little wider than it, the next plate. Light only down one side
+import {T, poly, line, dot, rod, stone, crack} from "./worn.js"
+import {MAT as M, Sheet} from "./paint.js"
+const {max, min, round, hypot, tan, PI} = Math, mix = (a, b, k) => a + (b - a) * k
+//   the tones of a row, w dots wide: along a plate, along the edge of one, along a joint. The one that stands catches more light
+const ALONG = {5: "k4 k2 k2 k1 k1", 6: "k4 k3 k2 k2 k1 k1", 7: "k4 k4 k3 k2 k2 k1 k1"}, LIP = {5: "k4 lip lip k4 k2", 6: "k4 lip lip lip k4 k2", 7: "lip lip lip lip lip k4 k2"}, ROUND = {5: "k3 k3 k2 k2 k1", 6: "k4 k3 k3 k2 k2 k1", 7: "k4 k4 k3 k3 k2 k2 k1"}
+const NIGHT = 128 + 11 * T.k0[1] + 6
+const row = (t, w) => t[w].split(" "), inner = (t, w) => ["", ...row(t, w).slice(1, -1), ""], black = w => Array(w).fill("k0"), wide = r => [r[0], ...r, "k1"]
+//   his claws from behind: a nail of iron on the last plate, broad at its root, bent a little to the front. By how many rows of it one sees
+const NAIL = [["", "", "", "", "", "pale", ""], ["", "", "", "", "pale", "lip", ""], ["", "", "", "lip", "pale", "dull", ""], ["", "", "lip", "pale", "lip", "", ""], ["", "", "pale", "pale", "dull", "", ""]]
+//   the long one, from its tip down: w wide, its three plates a, b, c rows long
+const stands = (w, a, b, c) => {
+  const n = (7 - w) >> 1, nail = NAIL.map(r => r.slice(n, n + w)), out = [...nail, [...inner(ALONG, w)].map((t, i) => nail[4][i] || t && "k3")], plate = (l, joint) => { if (joint) out.push(inner(black(w).reduce((o, t) => (o[w] = (o[w] || "") + t + " ", o), {}), w).map(t => t.trim()), wide(row(LIP, w)), wide(row(ROUND, w))); for (let i = joint ? 2 : 0; i < l; i++) out.push(row(ALONG, w)) }
+  const k = row(ALONG, w); out.push(k.map((t, i) => nail[4][i] ? "k0" : t)); plate(c - 1); if (w > 6) for (const r of out.slice(4)) r[w - 1] = ""; plate(b, 1); plate(a, 1); return out
+}
+//   folded in: a round hump, its upper joint, black, and the plate under it. h: how high
+const hump = (w, h) => { const top = max(3, round(h * .55)), out = [inner(LIP, w), row(LIP, w), row(ROUND, w)]; while (out.length < top) out.push(row(ALONG, w)); out.push(black(w), row(LIP, w)); while (out.length < h) out.push(row(ALONG, w)); return out }
+//   from left to right: little, ring, the one, first. x: its left side, y: where it grows out of his hand, w: how wide, long: its plates, h: how high it is when it's folded
+export const FOUR = [{x: -13, y: -13, w: 5, long: [6, 4, 4], h: 8}, {x: -7, y: -15, w: 6, long: [8, 7, 5], h: 10}, {x: 0, y: -15, w: 7, long: [10, 8, 7], h: 10}, {x: 8, y: -14, w: 6, long: [8, 6, 5], h: 10}]
+const shape = ({w, long: [a, b, c], h}, k) => k >= .9 ? hump(w, h) : k > .6 ? hump(w, h + 3) : k > .25 ? stands(w, round(a * .8), round(b * .6), 3).slice(2) : stands(w, a, b, c)
 // folds: how far each of the four is bent away from us, 0 straight, 1 folded in. thumb: the same for him
 export function flipped(s, X, Y, turned, roll, o) {
-  const {folds = [1, 1, 0, 1], thumb = 1} = o, C = cos(roll * R), S = sin(roll * R), P = p => p.map(([x, y]) => [X + (turned ? -1 : 1) * (x * C - y * S), Y + x * S + y * C]); let first = true
-  const LIT = ["k4", "k2", "k1", "k3"], STANDS = ["lip", "k4", "k2", "k4"]          // the one that stands catches the most light: it has to be read at one glance
-  const finger = ({at: [x, y], lean, long: [a, b], claw, w}, k, one) => {
-    const ux = sin(lean * R), uy = -cos(lean * R), to = (d, side = 0) => [x + ux * d - uy * side, y + uy * d + ux * side]
-    if (k > .8) {          // folded: one sees its first joint from above, short, and the edge where the second one goes down behind it
-      const l = a * .72, h = w / 2 + .3, p = P([to(-1, -h), to(l - 1.4, -h), to(l, -h + 1.4), to(l, h - 1.4), to(l - 1.4, h), to(-1, h)]); line(s, [...p, p[0]], "k0", 2.2); poly(s, p, "k3"); poly(s, P([to(-1, h - 1.4), to(l - 1.4, h - 1.4), to(l - 1.4, h), to(-1, h)]), "k1"); line(s, p.slice(0, 3), "k4"); line(s, p.slice(2, 4), "lip"); line(s, P([to(l - 1.6, -h + 1.4), to(l - 1.6, h - 1.4)]), "k4"); return
-    }
-    const cut = 1 - k * .5, l1 = a * (1 - k * .2), l2 = b * cut, tip = claw * (1 - k * .7)          // half folded: it gets shorter, and its claw goes behind it
-    spike(s, ...P([to(l1 + l2 - .6, -.3), to(l1 + l2 + tip * .6, -1), to(l1 + l2 + tip, w * .42)]), w - .6); rod(s, P([to(-1.4), to(l1 + l2)]), w, {cuts: [2.6, l1 + 1.4, l1 + l2 * .55 + 1.4].filter(c => c < l1 + l2), tones: one ? STANDS : LIT, mid: one ? 1.6 : 1.2})
-  }
+  const {folds = [1, 1, 0, 1], thumb = 1, lit = 0} = o, k = tan(roll * PI / 180), lean = y => round(y * k), at = (x, y) => [X + (turned ? -x : x) + lean(-y) , Y + y], P = p => p.map(([x, y]) => at(x, y)); let first = true
+  const set = (x, y, t) => { if (t) dot(s, X + (turned ? -x - 1 : x) + lean(-y), Y + y, t) }
+  const finger = (f, k) => { const rows = shape(f, k), n = rows.length; rows.forEach((r, j) => { const y = f.y - n + j, off = (r.length - f.w) / 2; r.forEach((t, i) => set(f.x + i - off, y, t)) }); return n }
   const own = () => { if (!first) return; first = false
-    // his thumb: its root bulges out at the side, the rest lies in front of the folded fingers, where one can't see it
-    if (thumb < .6) { const k = thumb; spike(s, ...P([[mix(15.4, 12.6, k), mix(-12.6, -14, k)], [mix(18, 13.4, k), mix(-15.6, -16.6, k)], [mix(18.4, 12.6, k), mix(-20, -18.6, k)]]), 4) } rod(s, P([[4.8, -3], [10, -7], thumb < .6 ? [15.4, -13] : [10.6, -12.4]]), 4.6, {cuts: [6.4], tones: LIT})
-    for (const i of [0, 3, 1]) finger(FOUR[i], folds[i]); finger(FOUR[2], folds[2], folds[0] > .8)
-    // the back of his hand: one dark ground, a plate on each side that runs towards the stone, and over them the four caps on his knuckles
-    const back = [[-4.4, 1], [-8.6, -5], [-10, -11.6], [-8, -13.4], [-3, -15.4], [2.4, -15.8], [7.4, -14.4], [9.6, -11.4], [8.6, -5], [4.8, 1]]; line(s, P([...back, back[0]]), "k0", 2); s.group(() => poly(s, P(back), "k1"), M.steel, -5)
-    for (const [p, e] of [[[[-3.8, .4], [-8, -5.4], [-9.2, -10.6], [-5.4, -10.8], [-3.4, -7.4], [-3, -2]], [[-8, -5.4], [-9.2, -10.6], [-5.4, -10.8]]], [[[4, .4], [7.8, -5], [8.8, -10.4], [6.2, -11.2], [4, -8], [3.4, -2]], [[7.8, -5], [8.8, -10.4], [6.2, -11.2]]], [[[-2.4, .4], [-2.6, -2.4], [.4, -3.4], [3, -2.4], [2.8, .4]], [[-2.6, -2.4], [.4, -3.4], [3, -2.4]]]]) { line(s, P([...p, p[0]]), "k0", 2); poly(s, P(p), "k1"); line(s, P(e).map(([x, y]) => [x, y + 1]), "k2"); line(s, P(e), "k4") }
-    for (const {at: [x, y], w} of FOUR) { const p = [[x - w / 2 + .2, y + 1.6], [x - w / 2 + .6, y - 1], [x, y - 2], [x + w / 2 - .6, y - 1], [x + w / 2 - .2, y + 1.6], [x, y + 2.8]]; line(s, P([...p, p[0]]), "k0", 2); poly(s, P(p), "k2"); line(s, P(p.slice(1, 4)), "lip") }
-    const g = P([[.2, -7.6]])[0], one = FOUR[2].at; crack(s, [[round(g[0]) - 1, round(g[1]) - 4], ...P([[.6, -11.6], [2.4, -13.6], [1.2, -17], [2.6, -20]])], true); crack(s, [[round(g[0]) - 3, round(g[1]) + 3], ...P([[-4, -3], [-3.4, -.6]])], false); s.late = () => stone(s, ...g, o.lit)
+    const tall = [0, 1, 3, 2].map(i => [i, finger(FOUR[i], folds[i])]); for (const [i, n] of tall) if (i < 3) { const f = FOUR[i], g = FOUR[i + 1], h = min(n, tall.find(([j]) => j === i + 1)[1]); for (let y = 0; y < h; y++) set(f.x + f.w, max(f.y, g.y) - 1 - y, "k0") }          // between two of them it's black
+    // the back of his hand: dark iron, a light edge on the left, and four grooves that run from between his fingers towards the stone
+    const back = [[-13, -14], [14, -14], [13, -9], [10, -4], [7.4, 1], [-6.4, 1], [-10, -4], [-13, -9]]; poly(s, P(back), "k1"); line(s, P([[-12.6, -10], [-12.6, -9], [-9.6, -4], [-6.4, .6]]), "k3"); for (const [a, b] of [[[-9, -11.4], [-6.4, -7.4]], [[-3.6, -11.4], [-3, -9.6]], [[9, -11.4], [7.4, -7.4]]]) line(s, P([a, b]), "k3")
+    for (const [a, b] of [[[-7.6, -13], [-5, -8.6]], [[-.6, -13], [-.6, -11]], [[7.4, -13], [6, -8.6]], [[-7, -3], [-4, .4]], [[8, -3], [5, .4]]]) line(s, P([a, b]), "k0")
+    // his thumb: folded, it lies close at the side, two plates and the bend between them. Open, it stands away from his hand
+    const D = s.data, was = s.mask?.slice(), t = p => P([[8, -.6], [mix(17, 14.4, thumb), mix(-8, -7.4, thumb)], [mix(21, 15.4, thumb), mix(-15, -15.6, thumb)]]); rod(s, t(), 5.4, {cuts: [3, 10], tones: ["lip", "k3", "k2", "k1"], mid: 1.6}); for (let i = 0; was && i < was.length; i++) if (!was[i] && s.mask[i] && D[i * 4] === M.steel && D[i * 4 + 3] < NIGHT) { s.mask[i] = 0; D.fill(0, i * 4, i * 4 + 4) }          // outside it has no black edge: the light line lies right on it
+    if (thumb < .6) for (const [x, y, c] of [[21, -17, "lip"], [21, -18, "lip"], [22, -17, "dull"], [22, -18, "pale"], [22, -19, "lip"], [22, -20, "lip"]]) set(x, y, c)
+    for (const f of FOUR) { [inner(LIP, f.w), row(ROUND, f.w), row(ALONG, f.w)].forEach((r, j) => r.forEach((t, i) => set(f.x + i, f.y + j, t || "k0"))) }          // the caps on his knuckles
+    if (o.drop != null && !(folds[2] > .3)) { const y = round(mix(-34, -17, o.drop)); for (let i = 0; i < 6; i++) set(4, y - i, i < 1 ? "drop" : i < 4 ? "blood3" : "blood1"); set(3, y, "blood3") }          // and a drop runs down the finger
+    const g = at(1, -5); crack(s, P([[2, -10], [4, -12], [3, -15], [4, -17]]), true); s.late = () => stone(s, ...g, lit)
   }
   return {spot() {}, knuckle() {}, seam() {}, lames() {}, plane: own, finger: own}
+}
+// And its cuff, while he does that: the five ribs lie down along his sleeve, close and dark, so that one sees the arm that goes up into the hand. k: how far they have lain down
+export function laid(s, [x, y], [ux, uy], {side = 1} = {}) {
+  const at = ([a, b]) => [x + ux * a - uy * b * side, y + uy * a + ux * b * side], q = p => p.map(at)
+  const hull = new Sheet(s.w, s.h, s.ox, s.oy), D = s.data; hull.z = s.z; hull.straight(); hull.poly(q([[-2, -12], [20, -12], [20, 12], [-2, 12]]), M.coat, {flat: true}); for (let i = 0; i < D.length; i += 4) if (D[i + 3] && hull.data[i + 3] && (D[i] === M.gold || D[i] === M.lace)) { D[i] = M.coat; D[i + 1] = D[i + 2] = 128; D[i + 3] = 128 - 8 }          // no buttons and no hem between them, as under the fan
+  for (const [i, l] of [[0, 9], [4, 9], [1, 12], [3, 12], [2, 14]]) { const b = (i - 2) * 3; poly(s, q([[2, b - 2], [l - 3, b - 1.8], [l + 1.6, b * .94], [l - 3, b + 1.8], [2, b + 2]]), "k0"); poly(s, q([[2, b - 1], [l - 3.4, b - 1], [l, b * .95], [l - 3.4, b + .8], [2, b + .8]]), "k1"); line(s, q([[3, b - .6], [l - 3, b - .6]]), "k2") }
+  poly(s, q([[-1.4, -7], [3.4, -8], [3.4, 8], [-1.4, 7]]), "k0"); poly(s, q([[-.6, -6.2], [2.6, -7], [2.6, 7], [-.6, 6.2]]), "k1"); line(s, q([[2, -6.6], [2, 6.6]]), "k3"); s.late?.(); s.late = null
 }
