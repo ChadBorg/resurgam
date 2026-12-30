@@ -161,7 +161,7 @@ export function draw(stage, s) {
   for (const g of s.shot || []) if (g.what === "soul") { put(`soul${g.n},${g.aim}`, () => soul(g), X + Math.round(g.x), Y + Math.round(g.y), {flip: true, lift: 1}); lamps.push({x: X + g.x, y: Y + g.y, z: 26, r: g.n ? 40 : 74, k: g.n ? .7 : 1.7, own: 1}) }
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
   caught(true); if (s.pest?.is === "rises") { const {x, y, is, ...o} = s.pest; put("pestrises" + JSON.stringify(o), () => Pest.rises(o), X + Math.round(x), Y + Math.round(y)) }
-  if (s.loads) { const {x, y, ...o} = s.loads; put("loads" + pose(o), () => Pest.loads(o), X + Math.round(x), Y + Math.round(y)); lamps.push({x: X + Math.round(x), y: Y + Math.round(y), z: 14, r: 26, k: 1, own: 1}) }
+  if (s.loads) { const {x, y, ...o} = s.loads; put("loads" + pose(o), () => Pest.loads(o), X + Math.round(x), Y + Math.round(y)); lamps.push({x: X + Math.round(x), y: Y + Math.round(y), z: 14, r: 20, k: .2, own: 1}) }
   if (s.pest?.is === "mounts") put("pestlocks", Pest.locks, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   if (s.pest?.is === "struck") put("pestkick", Pest.kick, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
