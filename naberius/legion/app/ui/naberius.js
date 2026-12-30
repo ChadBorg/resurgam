@@ -3,6 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
+import {WRIST, HANDS, ends, mouth} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -116,17 +117,22 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 export function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
-  if (!way) sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
+  const bare = WRIST.on && what in HANDS, end = bare ? ends(way ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
+  if (!way) sleeve(s, elbow, end, {front: true, towards: what === "lie"})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
     s.group(() => { s.poly(O(10, 4.6), M.gold, {flat: true, lift: -1.6, tone: (u, v) => (v > y ? .4 : -.4)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const a of [-5, 0, 5]) s.dot(x + a - 1, y - 7.4, M.gold, -1.6, 2, 1); return at
   }
-  if (what === "case") {                                   // it comes towards us: a wide ring, and its edge is round
+  if (what === "case" && !bare) {                                   // it comes towards us: a wide ring, and its edge is round
     const [x, y] = wrist, ring = (v, w) => [[x - w, y + v - 1.6], [x - w * .6, y + v - .2], [x, y + v + .4], [x + w * .6, y + v - .2], [x + w, y + v - 1.6]]
     s.group(() => { s.poly([[x - 5.4, y], [x + 5.4, y], [x + 5, y + 2.4], [x + 2.6, y + 4], [x, y + 2.8], [x - 2.6, y + 4], [x - 5, y + 2.4]], M.lace, {flat: true, lift: 0}); s.poly([...ring(-5.4, 7.4), ...ring(1.2, 7).reverse()], M.coat, {puff: 5, lift: .4}); s.line(ring(1, 6.8), 1.8, M.gold); s.line(ring(-4.8, 7.2), 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(x + w - 1, y - 3 + (w ? 0 : 1), M.gold, .8, 2, 2) })
     for (let Y = Math.round((y - 9) * s.z) + s.oy; Y < (y - 3) * s.z + s.oy; Y++) for (let X = Math.round((x - 7) * s.z) + s.ox; X < (x + 6) * s.z + s.ox; X++) if (s.data[(Y * s.w + X) * 4] === M.rim) s.put(X, Y, M.coat, 0, 0, -3)          // the sleeve lies on it in folds, its shadow falls here
     return at
+  }
+  if (bare) {
+    const on = (u, w) => [end[0] + a[0] * u + n[0] * w, end[1] + a[1] * u + n[1] * w]
+    s.group(() => { s.poly([on(-8, -7.4), on(1, -8.2), on(1, 8.2), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, 8.2, 2.2); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) }); return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
@@ -343,12 +349,13 @@ function pushes(s, [x, y], press = 0) {
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
 export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
-  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
+  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w, stem = s.stem; s.stem = null; stem?.draw(); const root = stem && mine.slice(); draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
+    if (root && near && (root[k - 1] || root[k + 1] || root[k - W] || root[k + W])) { s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1; continue }          // the wrist keeps its edge, also where it's near the hand
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
-    if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
+    if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && !stem && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
-  s.mask = was
+  s.mask = was; stem?.after()
 }
 
 const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.pelt, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.pelt, 2.6); s.line(p.slice(n - 2), [w * .66, .8], M.claw, {lift: 1.6}) }, M.dark, -1) }
