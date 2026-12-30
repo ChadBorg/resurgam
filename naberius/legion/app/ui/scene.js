@@ -44,7 +44,7 @@ import {before} from "./floor.js"
 import {prey, grips, cage} from "./prey.js"
 import * as Pest from "./pest.js"
 import {rests, sleeve as carrying, onward, raised} from "./under.js"
-import {wristed} from "./worn.js"
+import {wristed, smarts} from "./worn.js"
 const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
@@ -68,7 +68,7 @@ const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.ma
 const even = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? q(v, 100) : v]))          // the numbers as pose() writes them: one name, one picture
 // s says how everything stands. See rest() for what there is.
 export function draw(stage, s) {
-  s = wristed(rests(s))          // how his arm lies when it only carries, see under.js, and how the glove turns between the chair and the book, see worn.js
+  s = smarts(wristed(rests(s)))          // how his arm lies when it only carries, see under.js, and how the glove turns between the chair and the book, see worn.js
   const how = s.stance && standing(s.stance), put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], hush = s.hush || 0, X = CX, Y = GY, [aside, sinks] = how?.chest.map(Math.round) || [0, 0], {tilt: dips0, out: outs0, roll = 0} = how || {tilt: [0, 0], out: [0, 0]}, leant = (x, y) => rolls(roll)(x, y - 24).map((v, i) => Math.round(v - [x, y - 24][i])), tilt = [-41, 41].map((x, i) => Math.round(dips0[i]) + leant(x, -78)[1]), out = [-41, 41].map((x, i) => Math.round(outs0[i]) + leant(x, -78)[0]), A = X + aside, U = Y - Math.round(s.up || 0) + sinks          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. grown: how far the dark has climbed up him, poured: how far he's been pulled through the seal. Then he's put together as one picture first, and the dark is laid on that
   const whole = s.grown > 0 || s.poured != null, heap = []
