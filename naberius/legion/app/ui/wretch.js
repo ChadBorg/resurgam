@@ -17,7 +17,7 @@ const spine = ({lean = 0, curl = 0, long = 1, flat = 0, sunk = 0}) => {
 const edge = (S, side, f, much, n = 7, seed = 0) => { const l = []; for (let i = 0; i < n; i++) { const t = .03 + .94 * i / n, d = .94 / n, w = S.wide(t, side) * f, e = t + d * (.95 + .3 * grain(i, seed)), v = S.wide(Math.min(1, e), side) * f + much * (.7 + .6 * grain(i, seed + 3)); l.push(S.q(t, side * w), S.q(e, side * v)) } return l }
 //   two bones to where the hand or foot goes: angles from its belly's side
 const bones = (from, lean, [a, b], l1, l2) => { const m = off(from, lean + a, l1), e = off(m, lean + b, l2); return [from, m, e] }
-const paw = (h, p, a, claws, k = 1) => { for (const d of claws) { const m = off(p, a + d * .8, 4 * k), e = off(p, a + d, 8.4 * k); h.l("K", [p, m, e], 3.8, 0, 2.4); h.l("F3", [p, m], 2.2, 0, 1.8); h.l("SL", [m, e], 1.8, 0, 1) } }
+const paw = (h, p, a, claws, k = 1) => { for (const [i, d] of claws.entries()) { const l = [1, 1.24, .8][i % 3] * k, m = off(p, a + d * 1.1, 4.8 * l), e = off(m, a + d * .5 - 44, 5 * l); h.l("K", [p, m, e], 4.4, 0, 2.6); h.l("F2", [p, m], 2.8, 0, 2.2); h.l("CB", [m, e], 2, 0, 1); h.l("SL", [[(m[0] + e[0]) / 2, (m[1] + e[1]) / 2], e], 1, 0) } }
 const limb = (s, h, l, w0, w1, a, claws, dark) => { s.group(() => { h.l(dark ? "F0" : "F1", l, w0, 4, w1) }, RIM, dark ? -2.4 : -.6); if (!dark) h.l("F2", l.map(([x, y]) => [x + .8, y - .8]), w0 * .4, 4, w1 * .4); paw(h, l[2], a, claws) }
 // A wing: its arm, and from the wrist four long fingers with the skin between them. a: the upper arm, b: the forearm, fan: how far it's open, len: how much of it turns to us
 const wing = (s, h, from, hip, lean, [a, b, fan, len], dark) => {
@@ -47,7 +47,6 @@ export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 
   if (!bare) wing(s, h, S.q(.12, -8), S.q(.62, -12), lean, wingN, false)
   s.group(() => h.p("F1", [...edge(S, 1, .92, 3.4, 7, 5), S.q(1, 0), ...edge(S, -1, .92, 3.4, 7, 9).reverse()], 0), RIM, 0)
   h.p("F0", [...edge(S, -1, .9, 1.4, 7, 9), ...edge(S, -1, .42, 3, 6, 2).reverse()], 0); h.p("F2", [...edge(S, 1, .86, 1.6, 7, 5).slice(0, 13), ...edge(S, 1, .34, 3, 5, 4).slice(0, 10).reverse()], 0)
-  for (const [t, u] of [[.2, 9], [.44, 13], [.6, 6], [.74, 10], [.3, 1]]) h.p("F3", [S.q(t, u - 3.4), S.q(t - .02, u + 3), S.q(t + .13, u + .6)], 0)
   for (let i = 0; i < ribs; i++) { const v = .22 + .1 * i, w = S.wide(v, 1); h.l("K", [S.q(v + .03, w * .8), S.q(v + .06, w * .3), S.q(v + .03, -w * .2)], 1.4, 4); h.l("F3", [S.q(v, w * .84), S.q(v + .03, w * .3), S.q(v, -w * .2)], 1.6, 4, 1) }          // its ribs under the hide, as many as it still has
   if (hole) holed(s, z(S.q(MID + .02, 2)), -lean, .72 * hole * size, beat, cold)
   limb(s, h, bones(S.q(.84, 0), dn, legN, 14, 13), 10 - 3 * flat, 4.6, dn + legN[1] + 20, [-38, -4, 30], false)
