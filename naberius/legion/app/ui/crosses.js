@@ -81,7 +81,7 @@ export function* crosses(me, g, {called = () => false} = {}) {
       if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) over.push(once("ironfinger", () => smith("three", {part: "finger", aim: gun.aim, from: FIST}), x, y))
       if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (two > 0 && two < 120) over.push(once("skin", () => eaten(two < 17.5 ? dull : black, [X, Y], two, 5, PALE)))
       if (head && two > 0) { const h = keys(HEAD, t), way = [head.at[0] - X, head.at[1] - Y], far = h > 0 ? lerp(STICKS, Math.hypot(...way), h) : STICKS + 34 * h; if (h > -1) over.push(once("head", () => stuck(head.sheet, head.at, way, far, h ? 0 : .8 * Math.sin(t * 1.9)), X, Y)) }
-      if (one > 0 && t < FULL) over.push(once("stone", () => mouth(gun), x, y))
+      if (one > 0 && t < FULL) over.push(once("gulps", () => mouth(gun), x, y))
       s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: (air ? .3 : .5) * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
     } else { s.act = null; const o = {cock: 1, gem: 1, crack: clamp((t - BREAKS) / 4, 0, 1), load: 6}, y = DIPS[t - CATCH] || 0; s.event = {key: "caught" + t, make: () => stands(o, y), once: true} }
     if (t < THROW) { const a = 4 * R, w = [g.grip[0] + 16 * Math.cos(a), g.grip[1] + 16 * Math.sin(a)]; Object.assign(A, {what: "cramp", free: true, how: 2, out: 0, roll, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
