@@ -18,7 +18,7 @@ const own = ({near: n}, x, y) => [(x - 124 - n.x) / n.z + 124, (y - 190 - n.y) /
   b.arms = [{S: o(196 + x, 60 + y), E: o(lower[0] + 29, lower[1] - 33), F: o(...lower), z: 1.5, aim: -138, view: "clasps", lamp: 1.8, kind: "comes"}, {S: o(208 + x, 50 + y), E: o(upper[0] + 27, upper[1] - 31), F: o(...upper), z: 1.4, aim: -138, view: "clasps", lamp: 1.3, kind: "comes"}]; return b }          // aim: the fists lie askew over the grip, as on an axe, and so his forearms and the blade are nearly one line
 export const BLOWS = {
   strike: blow({near: {z: 1.125, x: 98, y: 8}, back: [4, 0], at: {root: [133, 149], face: [135, 134], tip: [124, 215], fists: [[138, 109], [144, 93]]}, way: [[222, -4], [178, -6], [142, 14], [118, 54], [106, 104], [106, 150], [112, 186]]}),
-  through: blow({near: {z: 1.1875, x: 94, y: 46}, back: [2, 44], at: {root: [129, 197], face: [131, 181], tip: [122, 266], fists: [[134, 155], [140, 139]]}, way: [[150, -6], [122, 20], [104, 70], [98, 120], [100, 170], [106, 214]]})}
+  through: blow({near: {z: 1.1875, x: 94, y: 58}, back: [2, 56], beaten: 194, at: {root: [128, 193], face: [130, 177], tip: [121, 268], fists: [[139, 150], [146, 134]]}})}
 const arc = (x, y, a, b, n = 10) => Array.from({length: n}, (_, i) => [x + a * Math.cos(i / n * 2 * Math.PI), y + b * Math.sin(i / n * 2 * Math.PI)])
 // Its face from the front: it screams at us. Upright here; in the blow it hangs upside down, for the blade comes out of its crown and points down
 function roars(s, x, y, k, deg) {
@@ -50,13 +50,19 @@ function trail(s, way, w) {
   for (const [t, r, out] of [[.19, .5, 2], [.21, 1.2, -1], [.49, 1.7, 1], [.51, .5, -5], [.62, 1.2, 7], [.7, .5, -6], [.785, 1.9, -1], [.88, 1.4, 8], [.93, .5, 11], [.97, 1.2, -6]]) { const [x, y] = p[floor(t * n)], [a, b] = p[floor(t * n) - 2], l = hypot(x - a, y - b) || 1; drop(v, x + out * (y - b) / l, y - out * (x - a) / l, r, a - x, b - y) }
   s.lay(wet(v), 0, 0)
 }
+// Its face after the blow, from the side: it has taken all of it. The jaw is torn out of its hinge, its eye has turned away, and its teeth fly
+function beaten(s, x, y, k, deg) {
+  cries(s, x, y, deg, k, {ears: 0, bulge: 2, wide: 1.35, spit: 0}); s.turn(0, 0, deg, k, x, y)
+  for (const [a, b, d, l, w] of [[56, -12, 40, 9, 4], [50, 12, -30, 6, 3], [64, 22, 80, 7, 3.4], [44, -44, 10, 6, 3], [72, 0, 130, 5, 2.4]]) { const u = Math.cos(d * PI / 180), v = sin(d * PI / 180); s.group(() => s.line([[a, b], [a + u * l * .6, b + v * l * .6], [a + u * l, b + v * l]], [w, w * .7, 1], M.claw, {lift: 2}), M.dark, -1); s.line([[a - u * 3, b - v * 3], [a, b]], [1, w * .8], M.gore, {flat: true, lift: 1}) }
+  s.straight()
+}
 function strike(cuts, B) {
   const s = new Sheet(276, 216, 28, 0), h = new Sheet(276, 216, 28, 0), o = new Sheet(276, 216, 28, 0), b = new Sheet(276, 216, 28, 0), c = 1 / B.near.z, AT = B.at, [fx, fy] = own(B, ...AT.face), lean = atan2(AT.root[0] - AT.tip[0], AT.tip[1] - AT.root[1]) * 180 / PI
   for (const l of [...B.arms].reverse()) limb(l).hand(s)
   if (cuts) { thorns(b, own(B, ...AT.root), own(B, ...AT.tip), 4 * c, 8 * c); baked(b, [-.3, -.4, .85], {low: 1, high: 6}); if (cuts === 2) for (let i = 0; i < b.data.length; i += 4) if (b.data[i]) { b.data[i] = M.white; b.data[i + 1] = b.data[i + 2] = 128; b.data[i + 3] = 255 } s.lay(b, 0, 0) }
-  roars(h, fx, fy, .62 * c, 180 + lean); baked(h, [-.3, -.5, .8], {low: 1.7, high: 6.6}); s.lay(h, 0, 0)
+  if (B.beaten) beaten(h, fx, fy, .6 * c, B.beaten); else roars(h, fx, fy, .62 * c, 180 + lean); baked(h, [-.3, -.5, .8], {low: 1.7, high: 6.6}); s.lay(h, 0, 0)
   { const [x, y] = own(B, AT.root[0], AT.root[1] - 1); o.turn(0, 0, 180 + lean, .5 * c, x, y); burst(o, 0, 0, 0); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [-.3, -.5, .8], {low: .6, high: 5}); s.lay(o, 0, 0) }
-  if (cuts) trail(s, B.way.map(p => own(B, ...p)), 5 * c)
+  if (cuts && B.way) trail(s, B.way.map(p => own(B, ...p)), 5 * c)
   return s
 }
 // Whoever bends that far shows us his back above his heads: round, the coat stretched tight over it, a hollow down its middle

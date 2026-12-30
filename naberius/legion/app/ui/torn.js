@@ -35,7 +35,7 @@ function wound(s) {
   for (let i = 0; i < 6; i++) { const y = 119 + i * 8, x = 47.6 + abs(i - 2.6) * 1.3; s.group(() => s.line([[x, y - 1], [x + 6, y + 1.4], [x + 9.4, y + 4]], [3.4, 2.8, 2.2], BONE, {lift: -1.2}), M.dark, -1); s.dot(round(x + 9), round(y + 3), M.eye, -1, 2, 2) }          // the ribs of the far side, broken off
 }
 // Its head, turned right round over its shoulder: thrown back, the jaws as wide as they go. wide: how far they're apart, hurt: 0 while nothing has happened to it yet
-export function cries(s, x, y, deg, k, {wide = 1, hurt = 1, ears = 1, bulge = 0} = {}) {          // bulge: its eye is pressed out of its hole from behind. 1: it looks at him, 2: turned up, nobody is in there, 3: something looks at him again
+export function cries(s, x, y, deg, k, {wide = 1, hurt = 1, ears = 1, bulge = 0, spit = 1} = {}) {          // bulge: its eye is pressed out of its hole from behind. 1: it looks at him, 2: turned up, nobody is in there, 3: something looks at him again
 
   const J = p => p.map(([a, b]) => { const w = -(1 - wide) * 1.5, u = a - 2, v = b - 13; return [2 + u * cos(w) - v * sin(w), 13 + u * sin(w) + v * cos(w)] }), bite = (a, b, w) => { const [p, q] = J([a, b]); tooth(s, p, q, w) }
   s.turn(0, 0, deg, k, x, y); const flow = (u, v) => { const l = hypot(u + 40, v * .6 + 6) || 1; return [-(u + 40) / l * .2 - .8, v / l * .5 + .3] }
@@ -57,7 +57,7 @@ export function cries(s, x, y, deg, k, {wide = 1, hurt = 1, ears = 1, bulge = 0}
       if (up) { s.group(() => s.poly([[-11, -9], [-6, -17], [3, -21], [12, -18], [15, -11], [8, -13], [0, -12.6], [-6, -9]], FUR, {puff: 3, lift: 1}), M.dark, -1) } else s.group(() => s.poly([[-12, -7], [-9, -15], [-1, -21], [9, -21], [16, -15], [14, -10.6], [6, -13], [-2, -12.4], [-8, -8.6]], FUR, {puff: 3, lift: 1}), M.dark, -1)          // the lid has come half down over it
       s.line([[-1, -1], [-2, 5], [0, 12]], [3, 1.8, 1.6], M.gore, {flat: true, lift: .6}) } else          // blood in one patch from the corner, and two threads (LEARNED, "It fights")
     s.line([[-17, -7], [-10, -15], [1, -21], [12, -19.6]], [3, 5, 5], FUR, {lift: 1.8}); for (const p of [[[-12, -3], [-17, 0], [-21, 7]], [[-10, 1], [-13, 6], [-14, 11]], [[-13, -8], [-19, -8], [-25, -4]]]) s.line(p, 1.6, FUR, {lift: -4})
-    { const [e] = J([[13, 31]]); s.line(smooth([[25, 5], [24, 17], [18, 25], e], 6, false), 1, M.white, {flat: true, lift: -2.4}); s.line([[37, 1], [36.4, 9], [37, 17]], [1, 1, 2], M.white, {flat: true, lift: -2.4}) }          // spit: one thread sags from tooth to tooth, one hangs
+    if (spit) { const [e] = J([[13, 31]]); s.line(smooth([[25, 5], [24, 17], [18, 25], e], 6, false), 1, M.white, {flat: true, lift: -2.4}); s.line([[37, 1], [36.4, 9], [37, 17]], [1, 1, 2], M.white, {flat: true, lift: -2.4}) }          // spit: one thread sags from tooth to tooth, one hangs
   }
   if (ears) s.group(() => { s.poly([[-10, -14], [-22, -28], [-40, -36], [-62, -37], [-70, -33], [-58, -27], [-60, -22], [-47, -17], [-44, -11], [-28, -6], [-16, -2]], FUR, {puff: 6, lift: .2}); s.poly([[-17, -14], [-26, -24], [-41, -31], [-58, -32], [-48, -24], [-38, -16], [-26, -9]], M.throat, {puff: 4, lift: -2.4}); for (const p of [[[-20, -14], [-36, -24], [-52, -31]], [[-24, -11], [-34, -17], [-44, -24]]]) s.line(p, 1, FUR, {lift: -2}) }, M.dark, -1)          // the near ear, flat back, its edge ragged
   s.straight()
