@@ -277,14 +277,20 @@ const happens = (me, g, t) => {
 //   what his heads make of it: all three look down at what he's doing. With each blow the middle one bares its teeth, and at the last one, under his thumb, all of them do. Then they look at the animal again
 const looks = ({left: l, right: r, mid: m}, t) => {
   const on = soft(seg(t, -2, 3)) * (1 - soft(seg(t, PRESS + 4, DONE))), since = t - Math.max(-99, ...BLOWS.filter(a => t >= a)), grin = t >= PRESS - 1 ? 1 : since < 4 ? .7 : 0
-  m.look = on > .5 ? 0 : -1; m.down = lerp(.6, 1, on) * (t > PRESS + 4 ? on : 1); m.lid = .3; m.sneer = grin * Math.min(1, 1.4 * on); l.look = on > .5 ? t < FACE ? 1 : 3 : 0; l.lip = t >= PRESS ? Math.min(1, 1.4 * on) : 0; l.tip = Math.round(8 * on); l.ear = t < 0 ? 1 : .4; l.jaw = t >= PRESS - 1 ? .4 * on : 0; r.look = -1; r.ear = t >= 31 && t < 34 || t >= 39 && t < 42 ? -.3 : .6; r.lid = t >= 35 && t < 37 ? 1 : 0; r.tip = Math.round(8 * on); r.jaw = t >= PRESS - 1 ? .4 * on : t >= 22 && t < 27 ? .25 : 0
+  const now = (...l) => l.some(([a, n]) => t >= a && t < a + n)          // an ear, a lid, a lip, at uneven times and never two heads at once
+  m.look = on > .5 ? 0 : -1; m.down = lerp(.6, 1, on) * (t > PRESS + 4 ? on : 1); m.lid = now([7, 2], [41, 2], [47, 2]) ? .8 : .3; m.sneer = grin * Math.min(1, 1.4 * on); l.look = on > .5 ? t < FACE ? 1 : 3 : 0; l.lip = t >= PRESS ? Math.min(1, 1.4 * on) : 0; l.tip = Math.round(8 * on); l.ear = t < 0 ? 1 : .4; l.jaw = t >= PRESS - 1 ? .4 * on : 0; r.look = -1; r.ear = t >= 31 && t < 34 || t >= 39 && t < 42 ? -.3 : .6; r.lid = t >= 35 && t < 37 ? 1 : now([5, 2], [13, 2], [46, 1]) ? .7 : 0; r.tip = Math.round(8 * on); r.jaw = t >= PRESS - 1 ? .4 * on : t >= 22 && t < 27 ? .25 : 0
+  if (now([17, 2])) l.lid = .6; if (now([9, 2], [20, 2], [37, 2], [50, 2])) l.ear = .9; if (now([44, 2])) { l.lip = .7; l.tip += 2 }
+  //   the beast lunges right at it: it bares its teeth and draws back
+  if (now([27, 4])) { const k = t < 30 ? 1 : .5; l.lip = k; l.jaw = .45 * k; l.ear = 1; l.tip += Math.round(7 * k); l.lid = .5 }
 }
+//   what is cut off, each by its name
+const QUIET = [{snd: "wings"}, {snd: "screech"}, {snd: "rips"}, {snd: "coils"}, {snd: "tear"}, {snd: "splinter"}, {snd: "latch"}, {snd: "wet"}]
 export function* forges(me, g) {
   const {s} = me
   for (let t = -OUT; t <= DONE; t++) {
     const jolts = happens(me, g, t); if (t === -OUT) { me.onSound?.("split", .5); me.onFeel?.("tap") } if (t === -OUT + 2) me.onSound?.("wings", .6)
     // its scream is one voice: each new one cuts the last one off, or they pile up and drown the blows. It's gone with its face, and from there it's quiet until his thumb comes down; that crunch stands alone, nothing rings on behind it
-    const screams = v => { me.onSound?.("screech", 0); if (v) me.onSound?.("screech", v) }, ends = (...l) => { for (const n of l) me.onSound?.(n, 0) }
+    const screams = v => { me.onSound?.("screech", 0); if (v) me.onSound?.("screech", v) }, ends = (...l) => { for (const e of QUIET) if (l.includes(e.snd)) me.onSound?.(e.snd, 0) }
     if (t === 0) { me.onSound?.("claws", .62); screams(.5); me.onFeel?.("thud"); s.hop = 1 } if (t === 1) s.hop = 0
     if (t === SPINE_) { ends("screech"); me.onSound?.("crack", .62); me.onFeel?.("thud") } if (t === SPINE_ + 2) screams(.31); if (t > SPINE_ + 2 && t < SPINE_ + 6) { me.onSound?.("latch", .31); me.onFeel?.("tap") }
     if (t === PULL) { ends("wings"); screams(0); me.onSound?.("rips", .62); me.onSound?.("crack", .56); me.onFeel?.("thud") } if (t === PULL + 1) { me.onSound?.("latch", .62); screams(.5) }

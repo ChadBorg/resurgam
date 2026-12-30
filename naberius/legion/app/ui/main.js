@@ -12,6 +12,7 @@ import {Bottle, loud} from "./bottle.js"
 import {Still} from "./still.js"
 import {row} from "./row.js"
 import {spell, title, spells, ready} from "./spell.js"
+import {casts, joins, stays, Follows} from "./whole.js"
 import {wake, strike, lives} from "./wakes.js"
 import {size, day, clock, brief, long, month, count, power, KIND, MANY} from "./kinds.js"
 // The signs of the row on the left. The names before the colon are the pages
@@ -38,20 +39,21 @@ export class Main {
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); const tap = h === "box" ? null : new Bottle(false); if (tap) b.append(tap.at); return {h, s, name, less, b, tap} })
-    this.tools = [["search", "Search", () => this.search()], ["archive", "Copies", () => this.open(this.copiesPage())], ["ledger", "Passed through", () => this.open(this.ledgerPage())], ["box", "Errands", () => this.open(this.errandsPage())], ["gear", "Settings", () => this.open(this.settingsPage())], ["other", "Naberius", () => this.visit()]].map(([s, name, run]) => ({s, name, run, badge: el("i", {hidden: true}), pic: sign(HERE[s]), word: /gear|other/.test(s) ? null : spell(name)})); for (const t of this.tools) { t.b = item("tool", t.pic, [el("span", {class: "who"}, t.word ? t.word.e : t.name), t.badge], t.run, t.name); t.b.addEventListener("pointerdown", () => strike(t.pic)) }
+    // The way to the settings, and he himself, are only signs while all the text is
+    this.tools = [["search", "Search", () => this.search()], ["archive", "Copies", () => this.open(this.copiesPage())], ["ledger", "Passed through", () => this.open(this.ledgerPage())], ["box", "Errands", () => this.open(this.errandsPage())], ["gear", "Settings", () => this.open(this.settingsPage())], ["other", "Naberius", () => this.visit()]].map(([s, name, run]) => ({s, name, run, badge: el("i", {hidden: true}), pic: sign(HERE[s]), word: spell(name, {deep: /gear|other/.test(s)})})); for (const t of this.tools) { t.b = item("tool", t.pic, [el("span", {class: "who"}, t.word.e), t.badge], t.run, t.name); t.b.addEventListener("pointerdown", () => strike(t.pic)) }
     this.rail = el("nav", {id: "rail"}, this.dev.map(d => d.b), this.tools.map(t => t.b)); this.cursor = el("div", {id: "cursor"}, this.fire = candle())
-    this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => { this.rolls(); this.place() }})
+    this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => { this.page?.draw(r, i, on); if (this.whole) { if (r.classList.contains("plain")) return; if (!this.list.wall) joins(r, (this.list.cell - (r.querySelector(".icon.wide") ? 42 : 38)) * this.u); casts(r, e => e.closest(".name") ? {} : {late: 110}) } else r.casts = null }, {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => { this.rolls(); this.place() }})
     this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.still = new Still(this.side); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper(); this.jug = new Bottle(true); this.jugOf = el("b"); this.jugIs = el("p"); this.jugs = el("div", {id: "jug", hidden: true}, this.jug.at, el("div", {}, this.jugOf, this.jugIs))
     this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.jugs, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
-    this.spine = new Spine(this); this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
+    this.spine = new Spine(this); this.follow = new Follows(() => this.zone === "list", () => { if (this.zone === "rail") return this.places[this.pickRail].word; const r = this.list.rows.get(this.list.i); return r?.word || r?.casts?.[0] }); this.reads = globalThis.MutationObserver && new MutationObserver(() => { if (this.whole) { this.follow.wrote(this.side); this.reads.takeRecords() } }); this.reads?.observe(this.side, {childList: true, subtree: true, characterData: true}); this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
-    const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await Promise.race([ready, new Promise(r => setTimeout(r, 400))]); const first = this.device(HEADS.includes(was.head) ? was.head : "box", true); this.newer?.(); await first; this.flicker()
+    ready.then(() => { if (this.whole && this.page) this.anew() }); const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await Promise.race([ready, new Promise(r => setTimeout(r, 400))]); const first = this.device(HEADS.includes(was.head) ? was.head : "box", true); this.newer?.(); await first; this.flicker()
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT, this.counts]) clearTimeout(t); this.mended() }
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); this.reads?.disconnect(); for (const t of [this.follow.t, this.offT, this.seeing, this.glowT, this.landT, this.counts]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
@@ -97,11 +99,14 @@ export class Main {
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
   // under: a page of a tool that has the tool itself behind it
-  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
+  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.goal } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
   back() { if (this.pages.length < 2) return false; this.pages.pop(); this.show(this.page.i || 0, this.page.top ?? null); this.page.again?.(); return true }
   show(i = 0, top = null) { const p = this.page; if (this.stood !== p) { this.stood?.leaves?.(); this.stood = p; p.comes?.() } this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
-  broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
-  title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {class: t.spell && "cast"}, t.spell ? (p.cast ||= title(t.name)).e : el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); this.beside() }
+  broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.list.bare(); this.roomy(); return true }
+  title() {
+    const p = this.page, t = p.title(), way = t.way || [], deep = !t.spell && this.whole && !stays(t.name) && t.name.length < 30; t.spell ||= deep; if (p.cast && p.cast.word !== t.name) p.cast = null
+    fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {class: t.spell && "cast"}, t.spell ? (p.cast ||= title(t.name, {deep})).e : el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); if (this.whole) casts(this.head); else this.head.casts = null; this.beside()
+  }
   // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question.
   // That one has to wait is only said when one has really waited: most answers are there sooner, and then the line would flash up for a single picture
   empty() {
@@ -112,6 +117,10 @@ export class Main {
   }
   refresh() { const p = this.page; if (this.list.i >= p.count()) this.list.i = Math.max(0, p.count() - 1); const i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); this.title(); this.empty(); this.sided() }
   reload() { this.page?.load?.(true) }
+  // Is all the text a spell just now? (whole.js) Never where one says where something goes to, and never on a page about what didn't work
+  get whole() { return !!spells.deep && !this.pick && !this.page?.plain }
+  // Everything is written again: a switch for the spells was pressed
+  anew() { for (const r of this.list.rows.values()) r.key = ""; this.list.fill(true); this.railed(); this.title(); this.keyed = this.fitted = ""; this.sided() }
   // --- light and candle
   // The page in points: head, courses of names, foot. What's left over goes to the head and the foot, so the last course always ends on a joint
   sized() {
@@ -178,8 +187,9 @@ export class Main {
     const now = at.clientWidth; if (n.cut === now) return; n.cut = now; a.textContent = full[0].join(""); b.textContent = full[1]; at.classList.remove("bare"); if (!much()) return; at.classList.add("bare"); if (!much()) return
     const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
   }
+  // Where all the text is a spell and the row belongs to files, "Read all" is the first to go: "See its screen" stays
   // less: 1 closer together, 2 "Its screen", 3 nothing about the screen (the rail says it too, and the first page of each device), 4 no word beside B, 5 nor beside Start
-  hinted(less) { this.hints.classList.toggle("tight", less > 0); fill(this.hints, this.can.filter(([b]) => less < 3 || b !== "r3" && b !== "l3").map(([b, w, dim]) => el("button", {class: "hint", ...dim && {style: {opacity: .55}}, onclick: () => this.press(b), onpointerdown: () => this.finger(b, true), onpointerup: () => this.finger(b), onpointercancel: () => this.finger(b), onpointerleave: () => this.finger(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 3 && b === "b" || less > 4 && b === "start" ? null : el("span", {class: "says", "data-room": ROOM[w]}, b === "r3" && less > 1 ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w)))) }
+  hinted(less) { this.hints.classList.toggle("tight", less > 0); const few = this.zone !== "rail" && this.page?.tool !== "gear"; fill(this.hints, this.can.filter(([b]) => b === "l3" && few ? !less : less < 3 || b !== "r3" && b !== "l3").map(([b, w, dim]) => el("button", {class: "hint", ...dim && {style: {opacity: .55}}, onclick: () => this.press(b), onpointerdown: () => this.finger(b, true), onpointerup: () => this.finger(b), onpointercancel: () => this.finger(b), onpointerleave: () => this.finger(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 3 && b === "b" || less > 4 && b === "start" ? null : el("span", {class: "says", "data-room": ROOM[w]}, b === "r3" && less > 1 ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : this.whole && b !== "r3" ? this.follow.cap(w) : w)))) }
   // A finger on a sign. What only works while it's held goes the way of the real button
   finger(b, down) { if (b === "l3") this.button({name: b, down: !!down}); else if (down) pressed(b, this.does(b)); else let_go(b) }
   // Whether a button does anything just now. While a folder hasn't answered yet only Back and Start do, and a dimmed one doesn't
@@ -195,7 +205,7 @@ export class Main {
   filled() { if (!this.jugs || this.jugs.hidden) return; const h = this.headNow, v = this.devs[h], word = v || this.how(h) ? this.blood(h) : "", n = v?.battery ?? null; this.jugs.style.visibility = word ? "" : "hidden"; if (!word) return; this.jug.says(n, word, h, !this.beat); this.jugOf.textContent = NAME[h]; this.jugOf.dataset.of = word === "unknown" ? "" : h; this.jugIs.textContent = n == null ? "" : `${n} %`; this.jugIs.className = loud(n, word) ? "loud" : word === "unknown" ? "old" : "" }
   // Where the words are spells there's one more: the left stick, held, shows what they all say. (Beside files only the rail has some, and that row is full)
   // A stands first, B always last. Until a folder has answered the old row stays, and then it changes at once: two signs for a moment, and then all of them, that's a hop
-  keys() { burns(this.colour()); if (!this.page || this.zone !== "rail" && this.page.waits?.() && this.can?.length) return; const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; if (this.spells?.on && !this.geo?.slim && (this.zone === "rail" || this.page.tool === "gear")) k.push(["l3", "Read all"]); k.sort((x, y) => (x[0] === "b") - (y[0] === "b")); const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
+  keys() { burns(this.colour()); if (this.page && spells.deep) { this.follow.moves(this.stands() + this.page.at, this.hurry); if (this.zone === "rail") this.follow.opens() } if (!this.page || this.zone !== "rail" && this.page.waits?.() && this.can?.length) return; const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; if (this.spells?.on && !this.geo?.slim && (this.zone === "rail" || this.page.tool === "gear" || this.whole)) k.push(["l3", "Read all"]); k.sort((x, y) => (x[0] === "b") - (y[0] === "b")); const now = k.map(x => x.join()).join("|") + (this.whole ? "~" : ""); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
   passing(words) { if (!words) return; this.sweep.textContent = words; this.sweep.hidden = false; clearTimeout(this.sweepT); this.sweepT = setTimeout(() => { this.sweep.hidden = true }, 900) }
   // --- buttons and touches
   tap(i) { this.flicker(); this.hurry = this.list.hurry = false; const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.touched = true; try { return this.press("a") } finally { this.touched = false } }
@@ -237,11 +247,11 @@ export class Main {
   }
   visit() { this.onVisit ? this.onVisit() : this.say("He sits on the other screen.") }
   // --- files
-  async device(h, first) {
+  async device(h, first, to) {                               // to: the folder to stand in. Not by way of this.at: keep() has just written there where one was
     this.keep(); this.last = h; const kept = this.trail?.[h]; if (kept?.length && !first) { this.pages = kept; this.show(this.page.i || 0, this.page.top ?? null); this.page.load(true); return }
-    const root = h + ":/", at = first && this.at[h] || root, way = []; let p = at; while (p.length > root.length) { way.unshift(p); p = p.slice(0, p.lastIndexOf("/")); if (p.length < root.length) p = root } way.unshift(root); this.pages = way.map(a => this.filesPage(a)); this.show(); await this.page.load()
+    const root = h + ":/", at = to || first && this.at[h] || root, way = []; let p = at; while (p.length > root.length) { way.unshift(p); p = p.slice(0, p.lastIndexOf("/")); if (p.length < root.length) p = root } way.unshift(root); this.pages = way.map(a => this.filesPage(a)); this.show(); await this.page.load()
   }
-  keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
+  keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.goal } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
   filesPage(at) {
     const M = this, h = headOf(at), S = store("sort") || {by: "", down: 0}, items = [], loading = new Map(), top = at === h + ":/"; let total = 0, bad = null, loaded = false, free = null, sort = S.by ? S : {by: "name", down: 0}
     const get = first => Shell.call("GET", `/look/list?at=${q(at)}&first=${first}&most=500&sort=${sort.by}&down=${sort.down}`, null, {patience: 20})
@@ -254,9 +264,13 @@ export class Main {
           // A folder of pictures is a wall of pictures, the newest first
           const pics = r.items.filter(f => f.kind === "picture").length, wall = !M.pick && pics >= 8 && pics > .7 * r.items.length; if (wall && !S.by && sort.by !== "time") { sort = {by: "time", down: 1}; r = await get(0); if (r.status !== 200) return P.load() } P.wall = wall
           free = r.free; const quick = (r.quick || []).map(f => ({...f, quick: f.name})), have = new Set(quick.map(f => f.at)), rest = r.items.filter(f => !have.has(join(at, f.name))), list = [...top ? M.presses(h) : [], ...quick, ...(r.disks || []).map(d => ({...d, kind: "folder", disk: true})), ...rest].map(f => ({...f, at: f.at || join(at, f.name)})); items.length = 0; items.push(...list); total = r.total + list.length - r.items.length; P.off = total - r.total }
-        if (M.page === P) { M.refresh(); if (M.dawning && !bad) M.dawn(); if (P.want) { const i = items.findIndex(f => f?.name === P.want); P.want = ""; if (i >= 0) M.list.go(i) } else if (first && !bad && items[0]?.run && !M.list.i) M.list.go(items.findIndex(f => !f?.run)); M.sided() }
+        if (M.page === P) { M.refresh(); if (M.dawning && !bad) M.dawn(); if (P.want) { const w = join(at, P.want), was = M.list.i; P.want = ""; P.finds(w).then(i => { if (i >= 0 && M.page === P && M.list.i === was) M.list.go(i) }) } else if (first && !bad && items[0]?.run && !M.list.i) M.list.go(items.findIndex(f => !f?.run)); M.sided() }
       },
       more(i) { const first = Math.floor((i - P.off) / 500) * 500; if (!loading.has(first)) loading.set(first, (async () => { const r = await get(first); loading.delete(first); if (r.status !== 200) return r; r.items.forEach((f, k) => { items[first + k + P.off] = {...f, at: join(at, f.name)} }); if (M.page === P) { M.list.fill(true); M.sided() } return r })()); return loading.get(first) },
+      // On which line something lies, also beyond what has been fetched so far. -1: it isn't here
+      async finds(to) { let i; while ((i = items.findIndex(f => f?.at === to)) < 0 && !to.endsWith("/.")) { let k = 0; while (k < total && items[k]) k++; if (k >= total) break; await P.more(k); if (!items[k]) break } return i },
+      // The folder above one that was opened straight away (Legion begins where one was, "Show where it lies" goes to the file) hasn't been looked into yet
+      again() { if (!loaded) P.load() },
       // All there is, also what nobody has seen yet. Gives "" or why it didn't work
       async whole() { for (let k = 0; k < total; k++) if (!items[k]) { const r = await P.more(k); if (!items[k]) return r?.words || "The folder has just changed. Try again." } return "" },
       async all() { const t = setTimeout(() => M.say("Marking ..."), 250), why = await P.whole(); clearTimeout(t); if (why) return M.say(why, true); for (const f of items) if (f && !f.disk) M.marked.set(f.at, f); if (M.page === P) { M.list.fill(true); M.sided() } },
@@ -265,9 +279,9 @@ export class Main {
       wakes: () => bad && !M.st.online && M.st.can.wake && M.st.why !== "unknown",
       draw(r, i, on) {
         const f = items[i], mk = !!f && M.marked.has(f.at); if (!f) { r.key = ""; r.sign = r.nail = null; fill(r, el("span", {class: "txt"}, "...")); if (loaded) P.more(i); return }
-        const key = at + f.at + f.time + mk + !!P.wall; if (r.key === key) return; r.key = key; const pic = f.kind === "picture" && !f.cloud, mine = () => sign(iconOf(f), h), wax = mk && drop(line(h)); r.sign = pic ? null : mine(); const nw = P.wall ? M.list.cell - 6 : 19; if (pic && r.peg?.width !== nw) r.peg = nail(nw, P.wall ? 6 : 5); r.nail = pic ? r.peg : null
+        const key = at + f.at + f.time + mk + !!P.wall + M.whole; if (r.key === key) return; r.key = key; const pic = f.kind === "picture" && !f.cloud, mine = () => sign(iconOf(f), h), wax = mk && drop(line(h)); r.sign = pic ? null : mine(); const nw = P.wall ? M.list.cell - 6 : 19; if (pic && r.peg?.width !== nw) r.peg = nail(nw, P.wall ? 6 : 5); r.nail = pic ? r.peg : null
         const img = pic && el("img", {class: "pic", crossorigin: "anonymous", decoding: "async", src: Shell.small(f.at, f), alt: "", draggable: "false", onload: e => { if (!tiny(e.target) && P.wall && items[M.list.i] === f) M.glow() }, onerror: e => { const s = mine(); e.target.parentNode?.classList.remove("dim"); e.target.replaceWith(s); if (r.key === key) { r.nail?.remove(); r.nail = null; r.sign = s; M.list.shade(r, i) } }})
-        if (f.run) return fill(r, el("span", {class: "icon"}, r.sign), el("div", {class: "txt"}, el("div", {class: "name"}, el("span", {}, f.name)), f.less && el("div", {class: "less"}, f.less)))
+        if (f.run) return fill(r, el("span", {class: "icon"}, r.sign), el("div", {class: "txt keep"}, el("div", {class: "name"}, el("span", {}, f.name)), f.less && el("div", {class: "less"}, f.less)))
         if (P.wall) return fill(r, r.nail, el("div", {class: "hang" + (pic ? " dim" : " thing")}, img || r.sign, !pic && label(nameOf(f))), wax)
         fill(r, el("span", {class: "icon" + (pic ? " dim" : ""), "data-part": "mark"}, r.nail, img || r.sign, wax), el("div", {class: "txt"}, label(nameOf(f))), el("div", {class: "end"}, f.disk ? size(f.free) + " free" : f.kind === "folder" ? "" : size(f.size), !f.disk && !f.quick && f.time ? [f.kind !== "folder" && el("br"), day(f.time)] : ""))
       },
@@ -289,7 +303,7 @@ export class Main {
         const f = items[i]
         if (b === "a") { if (bad) return M.said?.picks?.[M.nth]?.run(); if (!f) return; if (f.run) return f.run(); if (f.kind === "folder") { M.open(M.filesPage(f.at)); M.keep(); return M.page.load() } if (M.pick) return; return M.look(f, P) }
         if (b === "x") return M.pick ? M.put(at) : M.send(M.marked.size ? [...M.marked.values()] : f && !f.disk ? [f] : []); if (b === "y") return M.pick ? M.folder(P) : P.mark(i); if (b === "start") return M.menu(P, f, S)
-        if (b === "b" && M.marked.size && !M.pick && M.pages.length < 2) { M.marked.clear(); M.list.fill(true); M.sided(); return } if (b === "b" && M.pages.length > 1) { M.back(); const k = M.page.items?.findIndex(f => f?.at === at); if (k >= 0) M.list.go(k); M.keep(); return } return false
+        if (b === "b" && M.marked.size && !M.pick && M.pages.length < 2) { M.marked.clear(); M.list.fill(true); M.sided(); return } if (b === "b" && M.pages.length > 1) { M.back(); const k = M.page.items?.findIndex(f => f?.at === at); if (k >= 0) M.list.go(k); else if (M.page.waits?.()) M.page.want = at.slice(at.lastIndexOf("/") + 1); M.keep(); return } return false
       },
       word: i => { const f = items[i]; return !f || f.run ? "" : f.kind === "folder" ? "" : sort.by === "time" ? month(f.time) : sort.by === "name" ? [...nameOf(f)][0].toUpperCase() : sort.by === "size" ? size(f.size) : KIND[f.kind] },
       jump(i, d) { const g = P.word, a = g(i), step = M.list.seen * M.list.cols; if (sort.by === "size") return i + d * step; let k = i + d; while (k > 0 && k < total - 1 && items[k] && g(k) === a) k += d; if (d < 0) { const b = g(k); while (k > 0 && items[k - 1] && g(k - 1) === b) k-- } return Math.abs(k - i) < 2 ? i + d * step : k }
