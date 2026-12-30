@@ -5,7 +5,7 @@ import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {flank, tendon, drape, RAW} from "./flank.js"
 import {PAUSE, pulse} from "./smith.js"
-import {grasp, wristAt, through} from "./grasp.js"
+import {grasp, wristAt, cuffAt, bent, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
 import {lap} from "./away.js"
@@ -34,9 +34,9 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
   g.bat = o => { g.now = o; const {x, y, ...p} = near(o, 20); g.put(g.back, () => wretch(p), o.x, o.y, "wretch" + JSON.stringify(p)) }
   // its stone and its heart beat together (smith.js), the faster and harder the more life is in it. charge: 0 to 6. squeeze: what its heart does besides, that hurts and gives no light
   g.show = () => { if (++g.since >= PAUSE[g.charge]) g.since = 0; const {gem, beat: own} = pulse(g.since, g.charge), beat = near(Math.max(g.squeeze || 0, own), 6), aim = near(g.aim, 2), open = near(g.open, 20), [x, y] = g.grip
-    const w = wristAt(g.grip, aim); Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: elbow(w, g.raise || 0), wrist: w}); s.lowR = -(g.raise || 0)
+    const w = wristAt(g.grip, aim), e = elbow(w, g.raise || 0); Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: e, wrist: cuffAt(w, e)}); s.lowR = -(g.raise || 0)
     const part = (is, o) => ({key: "iron" + is + JSON.stringify(o), make: () => iron(is, o), x, y, once: true}), [sx, sy] = g.at(GUN.gem); g.lamps.push({x: Math.round(sx), y: Math.round(sy), z: 12, r: 26, k: .5 * gem, own: 1})
-    const holds = is => { const o = {aim, pull: near(g.pull, 2), part: is, ...(is === "thumb" && {hole: through(g.grip, aim)})}; return {key: "grasp" + JSON.stringify(o), make: () => grasp(o), x, y, once: true} }
+    const holds = is => { const o = {aim, pull: near(g.pull, 2), part: is, ...(is === "thumb" ? {hole: through(g.grip, aim)} : {bend: near(bent(w, e, aim) / 3, 1) * 3})}; return {key: "grasp" + JSON.stringify(o), make: () => grasp(o), x, y, once: true} }
     s.act = {right: true, behind: [...g.back, holds("thumb"), ...(open > 0 ? [part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)})] : [...g.mid, part("", {aim, cock: near(g.cock, 5), pull: near(g.pull, 2), beat, gem, load: g.load})])], before: [holds("hand"), ...g.over], lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
   g.at = (p, fore = true) => place(p, {grip: g.grip, aim: g.aim, open: g.open}, fore); return g }
 // small drops that fly and fall. Where they fly hangs on chance, so each picture of them has a name nobody else ever has
@@ -62,6 +62,8 @@ const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOV
 const flees = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < 0 ? -1 : 1, late = 1 + Math.round(Math.abs(o.r.x + 98) / 60); if (o.r.x > 90) { me.run((function* () { yield late; o.wake = 1; for (const [v, n] of [[3, 2], [5, 3], [2, 2], [-3, 3], [-1, 3], [0, 40]]) { o.push = v; yield n } o.wake = .5; yield 60; o.wake = 0 })()); continue }
   me.stop("bat" + o.i); me.run((function* () { yield late; o.wake = 1; o.push = 2 * d; yield 1; if (o.r.on) me.run(me.springs(o.r.on)); let x = o.r.x, y = o.r.y + 16 - GY, vx = 0, vy = 1.6; Object.assign(o, {mode: "fly", fled: true, x, y, phase: 0, fold: .6, big: o.r.kind === "tiny" ? .4 : .68, tilt: 0, mouth: 1, near: 0, look: 0, back: true, under: false, wide: false, grip: false, down: false}); while (Math.abs(x) < 150 && y > -232) { yield 1; vx += 1.1 * d; vy -= .95; x += vx; y += vy; o.x = x; o.y = y; o.phase += 1.7; o.fold = Math.max(0, o.fold - .3); o.tilt = d * Math.min(14, Math.abs(o.tilt) + 3) } o.back = false; o.mode = "given" })(), "bat" + o.i) } }
 // ---- (1) it won't leave him alone. One of the flock comes down, once round his heads, and then it's right before us, screaming into his face. He swats at it without looking, with the back of his hand. It's back at once. The second time he means it, and hits only air. Then nobody moves any more
+//   how far down his knees are from his lap, for the shut book
+export const KNEES = 12
 const COMES = 46, SWAT = COMES + 46, SLAP = SWAT + 50, DRAW = SLAP + 44, MADE = DRAW + LONG + 12, BACK = {wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9]}
 const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow: 0, neck: 12, jaw: 4, eye: "wild", hole: 0, long: 1, flat: 0, size: .86, armN: [-60, -20], armF: [-30, 0], legN: [-90, -70], legF: [-110, -80], ...BACK}], [COMES + 12, {x: -98, y: -110, lean: 6, size: 1, legN: [-60, -20], legF: [-90, -50]}, fast], [COMES + 17, {x: -94, y: -106, lean: -8, jaw: 14}],
   // into his face, and twice it pokes at his nose
@@ -84,7 +86,7 @@ const elbowOf = ([, w, , o]) => o.at || elbow(w, o.up || 0, -1)
 export function* bothers(me, g = Stage(me)) {
   const {s} = me, {left: l, right: r, mid: m, armL: L} = s; me.up = true; const b = me.flock.filter(o => o.mode === "hang").sort((a, c) => Math.abs(a.r.x + 34) - Math.abs(c.r.x + 34))[0]; g.prey = b
   if (b) me.run((function* () { me.stop("bat" + b.i); yield* me.stirs(b); yield* me.drop(b); me.onSound?.("wings"); b.wake = 1; yield* me.fly(b, [[24, -152], [70, -138]], 7); b.under = true; yield* me.fly(b, [[30, -150], [-50, -150], [-104, -146]], 9, {bank: 5}); b.big = 1; yield* me.fly(b, [[-134, -140], [-160, -132]], 3); b.under = false; b.mode = "given" })(), "comes")
-  const made = forges(me, g), slept = l.tip || 0          // the near head may have nodded off over the book: it comes up slowly
+  const lies = s.book.y, made = forges(me, g), slept = l.tip || 0          // the near head may have nodded off over the book: it comes up slowly
   for (let t = 0; t < MADE; t++) {
     me.t = -400 + t; let i = 0; while (i < HAND.length - 1 && HAND[i + 1][0] <= t) i++; const [t0, w0, what, o0] = HAND[i], n = HAND[i + 1], k = n ? clamp((t - t0) / (n[0] - t0), 0, 1) : 0, moves = n && n[0] - t0 < 8, up = moves ? lerp(o0.up || 0, n[3].up || 0, k) : o0.up || 0, w = moves ? mid(w0, n[1], k) : w0
     Object.assign(L, {gun: null, what, how: 0, out: 0, lit: 0, free: !o0.at, quick: o0 !== HAND[0][3] && what !== "rests" && what !== "lie", ...o0, wrist: w, elbow: o0.at || n?.[3].at ? moves ? mid(elbowOf(HAND[i]), elbowOf(n), k) : elbowOf(HAND[i]) : elbow(w, up, -1), roll: moves && n[2] === what ? lerp(o0.roll || 0, n[3].roll || 0, k) : o0.roll || 0, turns: 1, loose: o0.loose || 0}); s.lowL = -up
@@ -92,6 +94,8 @@ export function* bothers(me, g = Stage(me)) {
     l.lid = t < COMES + 14 ? 1 : t < SWAT + 28 ? .5 : 0; l.ear = [COMES + 16, COMES + 28, COMES + 34].some(v => t >= v && t < v + 4) ? -.8 : t > SLAP - 16 ? 1 : 0; l.tip = [COMES + 27, COMES + 33].some(v => t >= v && t < v + 3) ? 6 : Math.round(slept * (1 - ease.both(clamp((t + 1) / 10, 0, 1)))); l.jaw = t > SLAP - 12 && t < SLAP + 6 ? .5 : 0; m.lid = t < SWAT + 28 ? .5 : .3; m.look = t < COMES + 20 ? 0 : t < SWAT + 26 ? 0 : -1; m.down = t < SWAT + 26 ? .8 : 0; r.lid = t < SWAT + 30 ? .5 : 0; r.ear = t > SLAP - 12 ? .6 : 0; r.look = t > SWAT + 30 ? -1 : 0; s.chest = t >= SLAP - 12 && t < SLAP ? 1 : 0; s.hush = lerp(0, .5, clamp((t - SLAP - 6) / 24, 0, 1))
     if (t === SWAT + 3) { me.onSound?.("cloth"); me.onSound?.("wings", .7) } if (t === SLAP) { me.onSound?.("wings"); me.onSound?.("cloth", 1) } if (t === SLAP + 2) { me.air.blows({x: CX - 86, y: GY - 50, k: 1, long: 3, fast: 12, far: 90}); s.hop = 1; me.onSound?.("thud", .6); me.onFeel?.("tap") } if (t === SLAP + 3) s.hop = 0; if ([COMES + 12, COMES + 26, SWAT + 26, SWAT + 38, DRAW].includes(t)) me.onSound?.("screech", .6)
     if (t >= COMES) { const o = FLIES(t); beats(o, t, o.lean > 6 ? 10 : 0); if (o.jaw > 2) o.jaw += 3 * Math.sin(t * .42 + 1); g.bat(o); if (t % 8 === 0 && t < SLAP + 20) me.air.blows({x: CX + o.x, y: GY + o.y, k: .3, long: 2, fast: 9, far: 70}); g.glow(o.x + 10, o.y - 10) }
+    // the blow shakes his chair, and the shut book slides out of his lap onto his knees. So nothing lies behind the gun but his own black chest
+    s.book.y = lies + Math.round(KNEES * ease.in(clamp((t - SLAP - 1) / 5, 0, 1))); if (t === SLAP + 6) { me.onSound?.("laid", .7); s.hem = 1 } if (t === SLAP + 8) s.hem = 0
     // and all at once there's the gun
     if (t >= DRAW) { if (made.next().done) { g.made = true; g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
     yield 1
