@@ -1,7 +1,7 @@
 // When another device's screen opens above, he opens it: when that scene begins and what ends it. What he does in it is in cleaves.js, and that is only fetched when it's wanted.
 // The screen above never waits for it. It's another page, and from here nothing is asked of the shell but sounds and the knock in the hand (opening.mjs, a test, sees to that).
 // PLAYS: this one line keeps the whole scene out. With false nothing of it is fetched, painted or heard, and the hands are there at once
-export const PLAYS = false
+export const PLAYS = true
 import * as eaten from "./eaten.js"
 import {RATE} from "./play.js"
 import {el, slip} from "./dom.js"

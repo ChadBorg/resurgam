@@ -3,7 +3,7 @@ import {Behind} from "./behind.js"
 import {NOTE, LIST} from "./charms.js"
 import {slip, tries} from "./dom.js"
 // Whether the lower page has this wall at all. false: his cave stays behind the buttons, nothing of the wall is fetched, drawn or heard
-export const PLAYS = true
+export const PLAYS = false
 const COMES = 420, GOES = 300, BITE = 4          // ms: how long it takes to come up and to go, and how long at most it paints in one piece meanwhile
 export class Walled {
   static on = PLAYS          // for a test that looks at both
