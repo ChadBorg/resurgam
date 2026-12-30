@@ -184,7 +184,7 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 **One press ends it: Back** (the key and the gesture). The shell does that by itself in every state, so say it once where it's seen: "Back closes it". When the app is left, the look ends as well, and comes back by itself when they return within half an hour.
 
     Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
-    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once. "even" (balanced) asks the PC for 60 pictures a second, the other two for all this screen can show
+    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once. Each asks the PC for all the pictures this screen can show, only "even" (balanced) for 60 a second at most when this device is surely in another network than the PC (`Road.away`), as it is when the look begins
     Shell.seeing({monitor: true})   // only with the PC: its next monitor. What there is to say comes in `note`
     Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
     Shell.seeing({hand: "mouse"})   // the controller is a mouse over there, or itself again: {hand: "pad"}. See below

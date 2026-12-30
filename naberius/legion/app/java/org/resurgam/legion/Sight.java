@@ -730,7 +730,8 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
-            if (least() || quality().equals("even")) fps = Math.min(60, fps);          // balanced: half the pictures, and each of them gets more of the line. The other two take all the screen can show
+            // balanced: at home all the screen can show, elsewhere half of it, and each picture gets more of the line. It's settled when a look begins: another network in the middle of it changes nothing
+            if (least() || quality().equals("even") && Road.away(home.kept("lan"))) fps = Math.min(60, fps);
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
                 String c = codecs.optString(k);

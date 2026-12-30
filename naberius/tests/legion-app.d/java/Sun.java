@@ -206,26 +206,35 @@ public final class Sun {
         }
     }
 
-    /** What each quality asks a PC for when this device can show 120 pictures a second. seconds: and for so long what that costs, both ends counted: the line, Sunshine's work, and the app's. */
+    /** What each quality asks a PC for when this device can show 120 pictures a second: in the PC's own Wi-Fi, elsewhere, and when nobody knows which. seconds: and for so long what that costs, both ends counted: the line, Sunshine's work, and the app's. */
     private static void price(int seconds) throws Exception {
         int[] was = Fake.Glass.size;
         Fake.Glass.size = new int[] {1280, 720, 120};
-        for (String[] q : new String[][] {{"sharp", "120 a second, 44.4 Mbit/s"}, {"even", "60 a second, 13.3 Mbit/s"}, {"quick", "120 a second, 10.4 Mbit/s"}}) {
-            Check.top.ask("sight", "quality", q[0]);
+        String sharp = "120 a second, 44.4 Mbit/s", even = "120 a second, 22.2 Mbit/s", less = "60 a second, 13.3 Mbit/s", quick = "120 a second, 10.4 Mbit/s";
+        for (String[] q : new String[][] {{"at home", "127.0.0.77", "sharp", sharp}, {"at home", "127.0.0.77", "even", even}, {"at home", "127.0.0.77", "quick", quick},
+                {"away", "127.0.9.77", "sharp", sharp}, {"away", "127.0.9.77", "even", less}, {"away", "127.0.9.77", "quick", quick}, {"the PC never said where it is", "", "even", even}}) {
+            Check.fake.keep("lan", q[1]);
+            Check.top.ask("sight", "quality", q[2]);
             Check.top.ask("see", "head", "box");
-            Check.want("the PC's screen, \"" + q[0] + "\"", is("on", 10));
+            Check.want(q[0] + ", \"" + q[2] + "\": the PC's screen", is("on", 10));
             if (seconds > 0) {
                 Thread.sleep(3000);
                 double[] a = spent();
                 Thread.sleep(seconds * 1000L);
                 double[] b = spent();
-                System.out.printf(java.util.Locale.ROOT, "      %-6s %5.1f pictures a second, %5.1f Mbit/s, the PC's work %.2f of a core, the app's %.2f%n", q[0], (b[0] - a[0]) / seconds, (b[1] - a[1]) * 8 / 1e6 / seconds, (b[2] - a[2]) / seconds, (b[3] - a[3]) / seconds);
+                System.out.printf(java.util.Locale.ROOT, "      %5.1f pictures a second, %5.1f Mbit/s, the PC's work %.2f of a core, the app's %.2f%n", (b[0] - a[0]) / seconds, (b[1] - a[1]) * 8 / 1e6 / seconds, (b[2] - a[2]) / seconds, (b[3] - a[3]) / seconds);
+            }
+            if (q[0].equals("at home") && q[2].equals("even")) {          // another network in the middle of it
+                int opened = Check.fake.glass.opened;
+                Check.fake.keep("lan", "127.0.9.77");
+                Check.want("the way changes while it's on, and the line holds: the picture stays as it is, without blinking", !Check.until(() -> Check.fake.glass.opened != opened || !now().optString("state").equals("on"), 2));
             }
             Check.top.tell("unsee");
             is("none", 3);
-            Check.want("\"" + q[0] + "\" on a device that shows 120 a second: " + q[1], Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains(q[1]), 3));
+            Check.want(q[0] + ", \"" + q[2] + "\" on a device that shows 120 a second: " + q[3], Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("Asked: 1280x720, " + q[3]), 3));
         }
         Check.top.ask("sight", "quality", "even");
+        Check.fake.keep("lan", "");
         Fake.Glass.size = was;
     }
 

@@ -1647,6 +1647,10 @@ public final class Check {
 
     static void sights() throws Exception {
         top.clear();
+        // Is this device in the PC's own Wi-Fi? Only what is surely elsewhere counts as away
+        String[][] ways = {{"192.168.1.20", "192.168.1.7", "home"}, {"192.168.1.20", "172.20.10.4", "away"}, {"192.168.1.20", "192.168.10.7", "away"}, {"10.0.0.20", "10.0.1.7", "away"}, {"192.168.1.20", "100.101.102.103", "home"}, {"192.168.1.20", null, "home"}};
+        for (String[] w : ways) want("the PC lives at " + w[0] + ", this device is " + w[1], Road.apart(w[0], w[1]) ? "away" : "home", w[2]);
+        want("the PC never said where it lives: at home", Road.away("") || Road.away("nonsense"), false);
         world.ask("off", "who", "go");
         want("asked for", top.ask("see", "head", "go").optBoolean("ok"));
         want("the Go is off: " + shell.sight.state(), until(() -> sight().equals("over") && !shell.sight.state().optString("words").isEmpty(), 12));
