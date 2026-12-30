@@ -651,8 +651,22 @@ def missing():
     drop(file, same, note); want("a new device: open", join(), (0, False, "go", True, {"look": None, "sight": None, "hide": None})); p.off(); L.Eyes.disks = disks
 
 
+def shorter():
+    """A file that gets shorter while it is being sent: the rest of it never comes, and whoever sends it hears that."""
+    p = PC("shorter", "go"); at = os.path.join(top, "shorter device"); os.makedirs(at); film = os.path.join(at, "film.bin")
+    L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); asked = []
+    with open(film, "wb") as f: f.write(os.urandom(L.PIECE + 1000))
+    def ask(method, path, body=None, **more):
+        asked.append(len(body or b""))
+        if len(asked) == 1: os.truncate(film, 10)
+        if len(asked) > 20: raise L.Away("the check has seen enough")
+        return L.Head.ask(me, method, path, body, **more)
+    me.ask = ask; me.leave({"kind": "file", "id": "s" * 16, "path": film, "name": "film.bin", "to": ["box"]}); told = []; me.news = lambda *what, **more: told.append(what[1:3])
+    want("a file that gets shorter on the way: it ends, and says so", (me.carried(), len(asked), told, list(me.out())), (False, 1, [("problem", "film.bin changed while it was being sent. Send it once more.")], [])); p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

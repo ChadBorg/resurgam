@@ -5263,6 +5263,8 @@ class Head:
         with open(item["path"], "rb") as f:
             while True:
                 f.seek(at); block = f.read(min(PIECE, max(0, size - at)))
+                if len(block) < min(PIECE, size - at):          # the rest will never come
+                    raise No(409, "changed", f"{item['name']} changed while it was being sent. Send it once more.")
                 self.brakes(len(block))
                 q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"])})
                 try:
