@@ -22,22 +22,23 @@ const SEAL = ["..#..", "..#..", "..#..", "..#..", ".#.#.", ".#.#.", "#...#", "#.
 function drum(s, {over}, [x0, y0, x1, y1], {spin, hot, glow, gem = 0}) {
   const cy = (y0 + y1) / 2, r = (y1 - y0) / 2, w = x1 - x0; over([x0, y0, x1, y1], (x, y) => {
     const v = (y - cy) / r, u = x - x0, front = x1 - x; if (Math.abs(v) > .84 && (u < 2 || front < 1) || Math.abs(v) > .66 && u < 1) return [HOLE, 0]          // its back edge is rounded
-    const a = Math.asin(v) / R - spin * 60, k = ((a + 30) % 60 + 60) % 60 - 30, long = w * .5, half = front < long ? 14 * Math.sqrt(1 - (front / long) ** 2) + 1 : 0
+    const a = Math.asin(v) / R - spin * 60, k = ((a + 30) % 60 + 60) % 60 - 30, long = w * .36, half = front < long ? 14 * Math.sqrt(1 - (front / long) ** 2) + 1 : 0
     const body = v < -.84 ? -2 : v < -.62 ? -.4 : v < -.3 ? 2.6 : v < -.1 ? .4 : v < .24 ? -.6 : v < .6 ? -1.4 : v < .84 ? -2.4 : -3
     if (Math.abs(k) < half && Math.abs(v) < .9) return gem ? [hot, glow + (k > half - 10 ? .8 : -.8)] : [M.iron, k > half - 8 ? body + 1 : body - 2.2]          // a flute, like a drop: dark above, its lower lip in the light
-    if (u < 6 && u >= 1) { const n = Math.floor((((a + 90) % 360 + 360) % 360) / 10); if (SEAL[n][Math.floor(u - 1)] === "#") return [hot, 1.6 * glow - (Math.abs(v) > .6 ? 1.4 : .4)] }
+    if (u < 8 && u >= 3) { const n = Math.floor((((a + 90) % 360 + 360) % 360) / 10); if (SEAL[n][Math.floor(u - 3)] === "#") return [hot, 1.6 * glow - (Math.abs(v) > .6 ? 1.4 : .4)] }
     return [M.iron, body]
   })
 }
-// The hammer is its head: it bites the cylinder. Short nose, two fangs, two tall ears laid back, and they're what a thumb pulls. pin: what it turns on
+// The hammer is its head on a short neck, turned half to us: it bites into the cylinder over the strap. Two eyes and two ears, so it's a bat however the gun is turned; the ears are what a thumb pulls
 function head(s, {part, steel, line}, cock, hot, glow) {
-  const p = a => spun(a, [-6, 3], -36 * cock).map(([x, y]) => [x - 2.8, y + .8]), B = M.iron, of = -2.7, ear = (q, inner) => part(() => { steel(p(q), of, B); steel(p(inner), -1.2, M.batEar); line(p([inner[0], inner[2]]), .6, M.batEar) }, M.batRim, -.8)
-  part(() => steel(p([[-1.6, 4], [-1.6, -1], [-7, -1], [-7.6, 4]]), -.4, M.bat))
-  const E = [[-1.6, -7.6], [-5, -9.6], [-9.8, -11.2], [-16.4, -13], [-13, -8.8], [-9, -5.8], [-5, -4]], I = [[-5.2, -8], [-9.2, -9.6], [-13.8, -11.4], [-11.2, -8.6], [-8.2, -6.4]], by = (q, x, y) => q.map(([a, b]) => [a + x, b + y])
-  part(() => { steel(p(by(E, 2.4, -2)), of, B); line(p([[-3.4, -10.4], [-7.4, -12], [-11, -13.2]]), -2.4, M.batEar) }, M.batRim, -.8); ear(by(E, -2.4, 2.4), by(I, -2.4, 2.4))
+  const at = deg => a => spun(a, [-8, 4], deg), tip = a => spun(a, [0, -1], -14), up = at(-32 * cock), p = a => up(tip(a)), n = at(-14 * cock), B = M.iron, of = -2.7
+  part(() => steel(n([[-3, 5.6], [-3.4, -2], [-8.4, -2], [-10, 1], [-9.4, 7]]), of, B), M.batRim, -.8)
+  part(() => { steel(p([[-3, -8], [-3.8, -12], [-2, -17], [1.4, -12.6], [2.4, -7]]), of, B); steel(p([[-1.6, -9], [-2.2, -11.8], [-1.6, -14.4], [.6, -11.8], [.8, -9]]), -2, M.batEar) }, M.batRim, -.8)
+  part(() => { steel(p([[-5, -7], [-6.6, -12.4], [-13, -16.4], [-13.4, -10.6], [-10.6, -4]]), of, B); steel(p([[-6.6, -7.6], [-8, -11.4], [-11.8, -13.8], [-11.4, -10], [-9.6, -6]]), -.8, M.batEar) }, M.batRim, -.8)
   part(() => {
-    steel(p([[-3, .8], [2, 1.2], [3, 0], [3.4, -2.8], [4.8, -4.2], [4.6, -7.4], [3, -6.2], [.8, -6.4], [-.6, -8.6], [-4, -9.2], [-7, -7], [-8, -3.6], [-6.4, -.6]]), of, B); line(p([[-1.2, -8], [-4.4, -8.6]]), 0, B); steel(p([[1, -5.4], [4, -5.6], [4, -3.4], [1, -3.2]]), -1.4, B)          // brow and nose
-    steel(p([[-2.4, -2.8], [3.8, -3], [2.8, 0], [-1, -.8]]), .6, M.throat); for (const u of [3, .6]) line(p([[u, -2.8], [u - .2, -.4]]), 3, M.white); s.dot(...p([[-2.6, -6.2]])[0], hot, glow + .6, 2, 2); s.dot(...p([[-1.6, -5.2]])[0], hot, glow + 1.8, 1, 1); s.dot(...p([[4, -5]])[0], M.dark, 0, 1, 1)
+    steel(p([[-9.6, -7], [-6, -9.6], [0, -9.4], [3, -7.4], [4.4, -4], [4, -1.8], [1.6, -.4], [-3, -.4], [-7.4, -.6], [-10.4, -3.4]]), of, B); line(p([[-7.6, -7.8], [-5, -8.8], [-1, -8.6]]), .2, B); steel(p([[-2, -5.4], [2.6, -5.4], [3.2, -3], [-2, -3]]), -.8, B); for (const u of [-.4, 2]) s.dot(...p([[u, -4.4]])[0], M.dark, 0, 1, 1)
+    steel(p([[-4.6, -2.6], [3.6, -2.6], [2.6, -.4], [-3.4, -.4]]), -.4, M.throat); for (const x of [-2.6, 2.4]) { steel(p([[x - 1.4, -2.6], [x + 1.6, -2.6], [x + .8, 2], [x - .8, 2]]), 0, M.dark); line(p([[x, -2.4], [x, 1.4]]), 3, M.white) }
+    s.dot(...p([[-5.6, -6]])[0], hot, glow + .6, 3, 2); s.dot(...p([[-4.6, -5.4]])[0], hot, glow + 2, 1, 1); s.dot(...p([[1.6, -6.4]])[0], hot, glow + .6, 2, 2); s.dot(...p([[1.6, -5.6]])[0], hot, glow + 1.6, 1, 1)
   }, M.batRim, -.8)
 }
 // Thread wound tight round the grip, like that on his staff: turn beside turn, across it
@@ -45,8 +46,9 @@ const AXIS = [-Math.SQRT1_2, Math.SQRT1_2], wound = (s, {over}, [x0, y0], long) 
 const FRONT = arc([[-2, 14.4], [-6.4, 14.8], [-11, 16.8], [-14.6, 19.8], [-16, 22.4], [-14.6, 24.4]]), BACK = arc([[-9.6, 7], [-15, 8.8], [-20.4, 11.8], [-24.8, 15.6], [-27.4, 19.2], [-28, 22.4]])
 // W: where its wrist sits below the barrel, T: the tips of its two fingers. Between them the skin hangs in arcs, no two alike
 const wing = ({part, steel, line}, s, y0, W, T, end, big) => part(() => { const dip = (a, b, k) => Array.from({length: 9}, (_, i) => { const u = i / 8; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - k * 4 * u * (1 - u)] })
-  s.poly([[14, y0], W, ...dip(W, T[0], 1), ...dip(T[0], T[1], 3), ...dip(T[1], end, 2.4)], M.lining, {flat: true, tone: (x, y) => (y < y0 + 3 ? .4 : y < y0 + 6 ? -.6 : -1.6)}); if (big) line([W, [T[1][0] + .6, T[1][1] - .8]], -.8, SILVER); else line([[W[0] - 4, y0 + 1.6], [24.6, y0 + 4], [19.6, y0 + 7]], -3, SILVER); line([[15, y0 + .5], W], .2, SILVER)
-  for (const [x, y] of T) line([[x + .6, y - 1.2], [x - .6, y + .6]], .8, SILVER) })
+  const edge = [W, ...T, end]; s.poly([[14, y0], ...edge.slice(1).flatMap((e, i) => dip(edge[i], e, [2.6, 4, 2.6, 2][i]))], M.lining, {flat: true, tone: (x, y) => (y < y0 + 2.4 ? -.8 : y < y0 + 6 ? .6 : -.2)})
+  if (!big) for (const [x, y] of T) line([[W[0] - 1, y0 + 1], [x, y]], -.6, SILVER); line([[14, y0 + .6], [W[0], y0 + .6]], .6, SILVER); if (!big) line([[W[0] - .4, y0 + 1], [W[0] + 2.4, y0 + 2.2], [W[0] + 3, y0 + 4]], 1.6, SILVER)          // the arm along the barrel, its thumb's claw in front, and from the wrist the fingers, spread like a fan
+  for (const [x, y] of T) line([[x + .4, y - .8], [x, y + .4]], 1.4, SILVER) })
 const barrel = ({over, part}, x0, x1, y0, y1) => part(() => over([x0, y0, x1, y1], (x, y) => round((y - y0) / (y1 - y0) * 2 - 1)))
 const mouth = ({part, steel, line}, x, y0, y1) => part(() => { steel(box(x, y0, x + 3, y1), .8, M.bat); line([[x + .5, y0 + 2.5], [x + 2.5, y0 + 2.5]], 1.4) })
 
@@ -54,7 +56,7 @@ const mouth = ({part, steel, line}, x, y0, y1) => part(() => { steel(box(x, y0, 
 export function revolver(s, which = "slim", {cock = 0, spin = 0, lit = .5, air = false} = {}) {
   const k = kit(s), {part, steel, line, over} = k, [hot, glow] = glows(lit), big = which === "grown"
   s.group(() => {
-    if (!big) { wing(k, s, 4, [35, 4.4], [[30.4, 11.4], [20, 15]], [14, 9.6]); barrel(k, 14, 46, -2, 4); part(() => steel([[42, -2], [42, -4.6], [43.6, -4.6], [45, -2]], .4, SILVER)); mouth(k, 44, -3, 5) }
+    if (!big) { wing(k, s, 4, [40, 4.4], [[33.6, 14.4], [21.6, 17]], [14, 9.6]); barrel(k, 14, 46, -2, 4); part(() => steel([[42, -2], [42, -4.6], [43.6, -4.6], [45, -2]], .4, SILVER)); mouth(k, 44, -3, 5) }
     else {
       wing(k, s, 7, [35, 7.4], [[30.4, 13.4], [20, 17]], [14, 11.6]); part(() => { steel([...curve([[33, 7], [34, 11.6], [38, 11.4], [40, 9.6], [52, 9.6], [54, 11.4], [58, 11.6], [59, 7]], 3)], -2.7, M.iron); line([[39, 8.5], [55, 8.5]], -.8) }); barrel(k, 14, 73, -4, 7); part(() => { steel([[12, -6], [20, -6], [21, -8], [60, -8], [66, -6], [72, -4], [12, -4]], .6); line([[13, -5.5], [64, -5.5]], -1) })
       for (let i = 0; i < 5; i++) { const x = 20 + i * 9.4, l = [19, 17.6, 16.4, 15.4, 14.4][i], q = [0, .6, -.4, .4, 0][i]; part(() => { s.line(arc([[x + 3, -6], [x + .6 + q, -2.6], [x, 3], [x + 1.4, l - 6], [x + 6.6, l]]), [3.4, 3.4, 3.4, 3.4, 3.4, 3.2, 3.2, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 1.8, 1.4, 1.2, .8], SILVER, {flat: true, lift: -1.2}); line(arc([[x + 2, -5], [x - .4 + q, -2.6], [x - 1, 3], [x + .2, l - 7]]), .4, SILVER); steel([[x - .6, -9], [x + 5, -9], [x + 6, -5.6], [x, -5.6]], -.6, SILVER); steel([[x - 3, -11], [x + 2, -9], [x - .6, -8]], -.6, SILVER) }) }
@@ -74,6 +76,6 @@ export function revolver(s, which = "slim", {cock = 0, spin = 0, lit = .5, air =
     part(() => { steel([[-9.6, 7.4], [-6.2, 9], [-4, 12.4], ...FRONT, [-17.4, 25.6], [-22.4, 26], ...BACK.slice().reverse()], -.2); line(BACK.slice(2, 15).map(([x, y]) => [x + 1.2, y + 1.2]), -2.6); wound(s, k, [-9, 13.6], 12) })
     part(() => steel([[-28.2, 19.6], [-26, 22.4], [-22.6, 24.4], [-22, 26.2], [-26, 26], [-30, 26.6], [-29, 23.4]], -.6, SILVER))
   }, M.batRim, 0)
-  clear(s, air ? 0 : M.dark); if (!air) for (const b of [[-17, 14, -9, 21], [12, 6, 17, 12]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [M.pelt, -.6] : null)          // in two places the dark swallows its edge
+  clear(s, air ? 0 : M.dark); if (!air) for (const [mat, lift, ...b] of [[M.pelt, -.6, -17, 14, -9, 21], [M.pelt, -.6, 12, 6, 17, 12], [M.lining, 2.4, 13, big ? 12 : 8, 40, 20]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [mat, lift] : null)          // in three places the dark swallows its edge
   return s
 }
