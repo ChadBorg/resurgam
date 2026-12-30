@@ -21,13 +21,13 @@ export const CLAMPS = 10, FITS = 61, SILENT = 83, MAD = 98, LIFTS = MAD + 4, UP 
 //   his heads: [from which picture, s.howl, s.mad, s.bored]. Up with every bone, and down again without one step left out
 const HEADS = [[0], [HITS[0].at, {k: .25}], [HITS[1].at, {k: .5}], [HITS[2].at, {k: .75}], [HITS[3].at - 1, {k: .87}], [HITS[4].at, {k: 1}], [SILENT - 7, {k: .87, over: 1}], [SILENT - 5, {k: .75, over: 1}], [SILENT - 3, {k: .5, over: 1}], [SILENT, {k: .25, over: 1}], [MAD, null, .125], [MAD + 1, null, .25], [MAD + 3, null, .375], [MAD + 4, null, .5], [STANDS - 2, null, 1], [DROPS + 2, null, .5], [DROPS + 5, null, 0, .5], [DROPS + 8, null, 0, 1]]
 //   how the glove leaves the book and rises: [from which picture, elbow, wrist, how it's turned]. First it presses down, then the elbow goes out and the hand follows it
-const RISE = [[LIFTS, [37, -42], [16, -45], 0], [LIFTS + 2, [40, -42], [20, -50], 14], [LIFTS + 4, [46, -42], [30, -56], 30], [LIFTS + 6, [53, -43], [43, -62], 48], [LIFTS + 8, [59, -45], [55, -69], 66]]
-//   and up there: [from which picture, wrist, how far it leans, little finger, ring, the one, first, thumb, claws]
-const FOLDS = [[UP, [63, -73], -15, .5, .5, .4, .5, .5, .66], [UP + 2, [65, -78], -7, 0, 0, 0, 0, .4, 1], [UP + 4, [65, -77], -5, .5, 0, 0, 0, .6, 1], [UP + 5, [65, -77], -5, 1, 0, 0, 0, .6, 1], [UP + 7, [65, -77], -4, 1, .5, 0, 0, .6, 1], [UP + 8, [65, -77], -4, 1, 1, 0, 0, .7, 1],
+const RISE = [[LIFTS, [37, -42], [16, -45], 0], [LIFTS + 2, [40, -42], [20, -50], 14], [LIFTS + 4, [46, -42], [30, -56], 30], [LIFTS + 6, [53, -43], [43, -62], 48], [LIFTS + 7, [57, -44], [50, -66], 58], [LIFTS + 8, [59, -45], [56, -69], 66, "rise"], [LIFTS + 9, [60, -46], [60, -71], 71, "rise"]]
+//   and up there: [from which picture, wrist, how far it leans, little finger, ring, the one, first, thumb, claws, how dark it still is]
+const FOLDS = [[UP, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1], [UP + 1, [63, -74], -13, .5, .5, .4, .5, .5, .66, .6], [UP + 2, [65, -78], -7, 0, 0, 0, 0, .4, 1], [UP + 4, [65, -77], -5, .5, 0, 0, 0, .6, 1], [UP + 5, [65, -77], -5, 1, 0, 0, 0, .6, 1], [UP + 7, [65, -77], -4, 1, .5, 0, 0, .6, 1], [UP + 8, [65, -77], -4, 1, 1, 0, 0, .7, 1],
   [UP + 9, [65, -77], -4, 1, 1, 0, 0, .7, .66], [UP + 10, [65, -77], -4, 1, 1, .4, .4, .8, .33], [UP + 11, [65, -76], -4, 1, 1, .7, .7, .9, 0], [FIST, [65, -75], -3, 1, 1, 1, 1, 1, 0], [FIST + 2, [65, -73], -3, 1, 1, 1, 1, 1, 0],
-  [STANDS, [65, -79], -1, 1, 1, .5, 1, 1, 0], [STANDS + 1, [66, -84], 0, 1, 1, 0, 1, 1, 0], [STANDS + 3, [66, -82], 0, 1, 1, 0, 1, 1, 0], [STANDS + 4, [66, -80], 0, 1, 1, 0, 1, 1, 0], [DROPS, [66, -78], -4, .7, .7, .3, .7, .7, .33], [DROPS + 2, [64, -74], -14, .5, .5, .4, .5, .5, .66]]
-const FALLS = [[DROPS + 4, [60, -46], [58, -68], 60], [DROPS + 6, [57, -47], [49, -61], 36], [DROPS + 8, [56, -49], [42, -56], 14], [DROPS + 10, [57, -51], [39, -57], 8]]
-const swung = (list, n) => { const [, elbow, wrist, roll] = last(list, n); return {elbow, wrist, roll, what: "swing", up: elbow[1] - wrist[1] > 12} }
+  [STANDS, [65, -79], -1, 1, 1, .5, 1, 1, 0], [STANDS + 1, [66, -84], 0, 1, 1, 0, 1, 1, 0], [STANDS + 3, [66, -82], 0, 1, 1, 0, 1, 1, 0], [STANDS + 4, [66, -80], 0, 1, 1, 0, 1, 1, 0], [DROPS, [66, -78], -4, .7, .7, .3, .7, .7, .33], [DROPS + 2, [64, -74], -13, .5, .5, .4, .5, .5, .66, .6], [DROPS + 3, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1]]
+const FALLS = [[DROPS + 4, [60, -46], [59, -70], 68, "rise"], [DROPS + 5, [59, -46], [54, -66], 54], [DROPS + 6, [57, -47], [49, -61], 36], [DROPS + 8, [56, -49], [42, -56], 14], [DROPS + 10, [57, -51], [39, -57], 8]]
+const swung = (list, n) => { const [, elbow, wrist, roll, kind] = last(list, n); return [{elbow, wrist, roll, what: "swing", up: elbow[1] - wrist[1] > 12}, {lit: .6, ...(kind && {kind})}] }
 // How it all stands in picture n. Everything one sees is said here, so that a single picture can be asked for by itself
 export function crushing(n) {
   const sinks = ease.in(clamp(n / 6, 0, 1)), jolt = n === 7 ? 2 : n === 8 ? 1 : 0, hit = HITS.findLast(h => n >= h.at), next = HITS[HITS.indexOf(hit) + 1], since = hit ? n - hit.at : 99, hurts = n >= HITS[0].at && n < FITS + 14
@@ -38,11 +38,11 @@ export function crushing(n) {
     const straight = since >= hit.long, soon = n >= (next?.at ?? FITS) - 2, blood = q(clamp(1 - (since - hit.long) / 5, .2, 1), 5); iron = {lit: since < 2 ? 1.6 : soon ? 1.2 : .8, crush: straight ? hit.then : {...hit.broken, blood}}
     arm.roll = straight ? round(mix(hit.roll, DOWN.roll, clamp((since - hit.long) / 3, 0, 1))) : hit.roll + (since ? 0 : -4); arm.wrist[1] += since ? 0 : 1
   } else if (n < LIFTS) iron = {lit: n < SILENT ? 1 : .6, over: (n - FITS) >> 1}
-  else if (n < UP) { arm = swung(RISE, n); iron = {lit: .6} }
+  else if (n < UP) [arm, iron] = swung(RISE, n)
   else if (n < DROPS + 4) {
-    const [, wrist, roll, a, b, c, d, thumb, claws] = last(FOLDS, n), t = n - STANDS - 5
-    arm = {what: "lift", up: true, elbow: n < UP + 2 ? [61, -46] : [62, -46], wrist, roll}; iron = {lit: n < UP + 9 || n >= DROPS ? .6 : n < FIST ? .3 : .1, folds: [a, b, c, d], thumb, claws, ...(t >= 0 && n < DROPS && {drop: q(clamp(t / 18, 0, 1), 15)})}          // up there the hand doesn't tremble, only a drop runs down the finger
-  } else { arm = swung(FALLS, n); iron = {lit: .6} }
+    const [, wrist, roll, a, b, c, d, thumb, claws, dim] = last(FOLDS, n), t = n - STANDS - 5
+    arm = {what: "lift", up: true, elbow: n < UP + 2 ? [61, -46] : [62, -46], wrist, roll}; iron = {lit: n < UP + 9 || n >= DROPS ? .6 : n < FIST ? .3 : .1, folds: [a, b, c, d], thumb, claws, ...(dim && {dim}), ...(t >= 0 && n < DROPS && {drop: q(clamp(t / 18, 0, 1), 15)})}          // up there the hand doesn't tremble, only a drop runs down the finger
+  } else [arm, iron] = swung(FALLS, n)
   // his heads: at the height, in the last breath and in his rage they go round, never the same picture for longer than 0.3 s
   const [, howl, mad = 0, bored = 0] = last(HEADS, n), k = howl?.k
   return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % 3, shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : 0, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
@@ -71,7 +71,8 @@ const LAP = -34
 // His other hand lets go of the chair, goes under the book and lifts it, the claws hook the cover and throw it open, and then they turn the page. As if nothing had been
 export function* takes(me) {
   const {s} = me, b = s.book, L = s.armL, R = s.armR, m = s.mid, claws = (e, w, what, more) => set(R, e, w, what, {free: false, how: 0, roll: 0, ...more})
-  for (const [w, r, n] of [[[50, -44], [40, -58], 2], [[47, -34], [38, -60], 2]]) { set(L, w[1] < -40 ? [59, -53] : [60, -53], w, "slide", {loose: 4}); claws([57, -52], r, "swing", {roll: 8}); yield n }
+  for (const [e, w, what, roll, r, n] of [[[60, -56], [54, -48], "lie", 0, [39, -57], 1], [[60, -55], [51, -50], "swing", -18, [40, -58], 1], [[59, -54], [49, -49], "swing", 10, [40, -58], 1], [[59, -54], [50, -47], "slide", 0, [40, -58], 1], [[60, -53], [47, -38], "slide", 0, [38, -60], 2]]) { set(L, e, w, what, {loose: what === "slide" ? 4 : 0, wide: what === "lie" ? 1 : 0, roll}); claws([57, -52], r, "swing", {roll: 8}); yield n }
+  L.roll = 0
   Object.assign(b, {edge: false, lies: false, hot: 0, k: 0}); set(L, UNDER.elbow, [36, -34], "under")
   for (const [tip, x, half, w, sag, down, r, n] of [[80, -2, 0, [36, -34], 3, .8, [36, -62], 2], [60, -4, .1, [32, -32], 2, .5, [40, -63], 2], [36, -6, .3, [28, -30], 2, .24, [42, -64], 2], [16, -8, .5, [24, -29], 1, .06, [42, -64], 2]]) { const d = round(KNEES * down); Object.assign(b, {tip, x, y: LAP - low(tip) + d}); L.half = half; L.wrist = [w[0], w[1] + d]; s.sag = sag; claws([58, -53], r, "swing", {roll: 8}); yield n }
   Object.assign(b, {tip: null, edge: true, lean: 2, x: -9}); L.what = "grasp"; L.half = 0; const at = y => { b.y = y; L.wrist = [22, y] }; at(-30); yield 2; s.sag = 0
@@ -79,6 +80,6 @@ export function* takes(me) {
   // the cover: hooked and thrown
   me.run((function* () { for (const [w, n] of [[[30, -67], 1], [[37, -66], 1], [[44, -62], 2], [[42, -62], 3]]) { claws([59, -55], w, "swing", {roll: 6}); yield n } })()); yield* unfolds(me); m.read = 0
   // and the page. His eyes fall shut for a moment before it
-  s.bored = .5; yield 3; s.bored = 1; yield 2; me.busy.leaf = true; try { yield* me.turnsLeaf(R, b) } finally { me.busy.leaf = false }
+  s.bored = .5; yield 3; s.bored = 1; yield 2; me.busy.leaf = true; try { yield* me.turnsLeaf(R, b, true) } finally { me.busy.leaf = false }
   s.bored = .5; yield 3; delete s.bored; Object.assign(m, {read: 1, down: 1, lid: .4, look: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 0, tip: 0, ear: 0, jaw: 0}); Object.assign(s.right, {look: 0, tip: 0, ear: 0, jaw: 0}); s.chest = 0; me.up = false; yield P(6)
 }

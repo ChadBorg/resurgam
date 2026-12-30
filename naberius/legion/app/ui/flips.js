@@ -20,9 +20,10 @@ const hump = (w, h) => { const top = max(3, round(h * .55)), out = [inner(LIP, w
 //   from left to right: little, ring, the one, first. x: its left side, y: where it grows out of his hand, w: how wide, long: its plates, h: how high it is when it's folded, tip: where the point of its long claw bends to
 export const FOUR = [{x: -13, y: -13, w: 5, long: [6, 4, 4], h: 8, tip: -3.4}, {x: -7, y: -15, w: 6, long: [8, 7, 5], h: 10, tip: -2.4}, {x: 0, y: -15, w: 7, long: [10, 8, 7], h: 10, tip: 1}, {x: 8, y: -14, w: 6, long: [8, 6, 5], h: 10, tip: 3.4}]
 const shape = ({w, long: [a, b, c], h}, k, far) => far && k <= .25 ? stands(w, a - 1, b - 1, c, true) : far && k <= .6 ? stands(w, round(a * .7), round(b * .5), 3, true) : k >= .9 ? hump(w, h) : k > .6 ? hump(w, h + 3) : k > .25 ? stands(w, round(a * .8), round(b * .6), 3).slice(2) : stands(w, a, b, c)
+// dim: 1 while it still turns, as dark as it is lying, 0 once it stands before us
 // folds: how far each of the four is bent away from us, 0 straight, 1 folded in. thumb: the same for him. claws: 1 while the hand is open, then they bend over to the front, .66 and .33, and at 0 one looks along the last one, so there's only a short piece of it
 export function flipped(s, X, Y, turned, roll, o) {
-  const {folds = [1, 1, 0, 1], thumb = 1, claws = 0, lit = 0} = o, k = tan(roll * PI / 180), lean = y => round(y * k), at = (x, y) => [X + (turned ? -x : x) + lean(-y) , Y + y], P = p => p.map(([x, y]) => at(x, y)); let first = true
+  const {folds = [1, 1, 0, 1], thumb = 1, claws = 0, lit = 0, dim = 0} = o, k = tan(roll * PI / 180), lean = y => round(y * k), at = (x, y) => [X + (turned ? -x : x) + lean(-y) , Y + y], P = p => p.map(([x, y]) => at(x, y)); let first = true
   const set = (x, y, t, claw) => { if (!t) return; const u = X + (turned ? -x - 1 : x) + lean(-y), v = Y + y; dot(s, u, v, t); if (claw) (s.spikes ||= new Uint8Array(s.w * s.h))[(floor(v) + s.oy) * s.w + floor(u) + s.ox] = 1 }          // a claw has no light line round it
   const finger = (f, k) => { const rows = shape(f, k, claws > .1 && k <= .6), n = rows.length, X = f.x + f.w / 2, Y = f.y - n; if (claws > .1 && k <= .6) { const l = 13 * (1 - k * .5), h = roll < -10 ? -1 : 1, to = claws > .8 ? [[f.tip * 1.2, -l * .5], [f.tip, -l]] : claws > .5 ? [[h, -l * .95], [6 * h, -l * .62]] : [[1.6 * h, -l * .8], [6 * h, -1.4]]; spike(s, ...P([[X, Y + 3], ...to.map(([a, b]) => [X + a, Y + b])]), f.w - .4) } rows.forEach((r, j) => { const y = f.y - n + j, off = (r.length - f.w) / 2; r.forEach((t, i) => set(f.x + i - off, y, t, j < 5 && /pale|lip|dull/.test(t) && k <= .25)) }); return n }
   const own = () => { if (!first) return; first = false
@@ -37,6 +38,7 @@ export function flipped(s, X, Y, turned, roll, o) {
     if (!(folds[2] > .3)) for (const [x, y] of [[0, -20], [1, -20], [0, -29], [1, -30], [0, -37], [6, -23], [6, -31]]) set(x, y, "k0")          // a nick in the edge of every plate
     if (o.drop != null && !(folds[2] > .3)) { const y = round(mix(-34, -19, o.drop)); for (let i = 0; i < 6; i++) set(4, y - i, i < 1 ? "drop" : i < 4 ? "blood3" : "blood1"); set(3, y, "blood3") }          // and a drop runs down the finger
     const g = at(1, -5); crack(s, P([[2, -10], [4, -12], [3, -14]]), true); s.late = () => stone(s, ...g, lit)
+    if (dim) for (let i = 0; i < D.length; i += 4) if (D[i] === M.steel && D[i + 3] > NIGHT) D[i + 3] = max(NIGHT, round(D[i + 3] - 16 * dim * (s.spikes?.[i >> 2] ? 1 : 2.2)))          // while it turns to us, the light of the candles comes onto it only little by little
   }
   return {spot() {}, knuckle() {}, seam() {}, lames() {}, plane: own, finger: own}
 }

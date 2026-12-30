@@ -68,6 +68,11 @@ export const KINDS = {
     fingers: [turtle([-11, -5], 184, [8, 6.4], -16, 9, -26), turtle([-12, -.4], 176, [8.6, 6.8], -16, 9.6, -26), turtle([-11, 4.4], 167, [8.2, 6.4], -16, 9, -26), turtle([-8.6, 8.4], 157, [6.6, 5.4], -16, 8, -26)],
     thumb: turtle([-3.8, -6.4], 212, [6, 5.4], -18, 8.4, -30), gem: [-3.2, 1], plates: [[[[1, -4.6], [-4, -5.8], [-8.8, -5.4], [-7.6, -2.6], [-2, -3]], [[.6, -4.6], [-4, -5.6], [-8.6, -5.2]]], [[[-8.4, -1.8], [-11.4, -3], [-11.6, 4], [-8.8, 5], [-7.6, 2.6]], [[-8.6, -1.8], [-11.2, -2.8]]], [[[1.4, 5.4], [-6.4, 5.8], [-9.4, 8], [-7, 10.4], [-1, 9.8], [1.6, 7.4]], [[1, 5.4], [-6.2, 5.8], [-9, 8]]]], cracks: [[[-6.9, -1.1], [-9.7, -2.1], [-12.5, -1.5], [-14.9, -3.5], [-18.5, -3.8]], [[-5.9, 4.5], [-6.4, 6.5], [-5.2, 9.3]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
   },
+  rise: {          // on the way up, before one sees it from behind: the hand turns, it gets broader, and the fingers come apart
+    back: [[1.8, -5.8], [2, 6], [0, 8.6], [-4, 10.8], [-9, 10.8], [-12.4, 8.4], [-14, 1], [-13.6, -6], [-10.8, -10], [-6, -9.4], [-1.4, -7]],
+    fingers: [turtle([-11.6, -7.8], 188, [7.6, 5.8], -8, 9.4, -20), turtle([-13, -2.4], 181, [8.8, 6.6], -8, 10, -20), turtle([-12.4, 3.4], 173, [8, 6], -8, 9.4, -20), turtle([-10, 8.6], 163, [6.2, 4.8], -8, 8, -20)],
+    thumb: turtle([-3.8, -8], 222, [6.6, 5.6], -14, 8.4, -24), gem: [-3.8, .6], plates: [[[[1, -5.4], [-4, -7.2], [-9.4, -7.6], [-8, -3.4], [-2.4, -3.6]], [[.6, -5.4], [-4, -7], [-9.2, -7.4]]], [[[-9, -2.4], [-12, -3.4], [-12.2, 4], [-9.4, 5], [-8.2, 2.6]], [[-9.2, -2.4], [-11.8, -3.2]]], [[[1.4, 5.6], [-6.4, 6], [-9.6, 8.4], [-7, 10.4], [-1, 9.8], [1.6, 7.4]], [[1, 5.6], [-6.2, 6], [-9.2, 8.2]]]], cracks: [[[-7.5, -1.5], [-10.3, -2.5], [-13.1, -1.9], [-15.5, -3.9], [-19.1, -4.2]], [[-6.5, 4.1], [-7, 6.1], [-5.8, 8.9]]], shade: [[-11, -8], [-22, -9], [-27, -2], [-26, 5], [-22, 9], [-15, 12], [-9, 11]], fan: {}
+  },
   pinch: {          // the corner of a leaf between the claw of his thumb, from above, and that of his first finger, from below; the other three stand off a little behind it
     holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
     fingers: [turtle([-10.4, -5.4], 184, [8.4, 6.4], -4, 9, -64), turtle([-11.6, -.2], 176, [9, 6.8], -14, 11, -30), turtle([-11, 4.9], 172, [7, 4.4], -22, 8.4, -24), turtle([-8.6, 9.6], 164, [5.4, 3], -30, 7, -20)],
@@ -97,7 +102,7 @@ export const crack = (s, p, long) => { let n = 0; for (let i = 1; i < p.length; 
 // What hand() in naberius.js gives when he wears it: the same calls, other shapes. o: {lit, run}
 export function gloved(s, X, Y, turned, roll, o) {
   roll ||= o.roll || 0          // pinches() has no turn of its own
-  const C = cos(roll * R), S = sin(roll * R), P = p => p.map(([x, y]) => { if (roll) [x, y] = [x * C - y * S, x * S + y * C]; return [turned ? X - x : X + x, Y + y] }), K = KINDS[o.what]; let first = true
+  const C = cos(roll * R), S = sin(roll * R), P = p => p.map(([x, y]) => { if (roll) [x, y] = [x * C - y * S, x * S + y * C]; return [turned ? X - x : X + x, Y + y] }), K = KINDS[o.kind || o.what]; let first = true
   const own = () => { if (first) { first = false; const thumb = () => finger(s, P(K.thumb), 4.4, {nicks: [8.6]}); if (K.shade) poly(s, P(K.shade), "k0"); if (!K.holds) thumb(); for (const i of [3, 2, 1, 0]) finger(s, P(K.fingers[i]), i === 3 ? 3.6 : 4, {under: i === 3, nicks: [[11.6], [5.6], [9.2], []][i]});
     // the back of his hand: a dark ground, and on it the plates that run together at the stone, each with a light edge on top
     s.group(() => poly(s, P(K.back), "k1"), M.steel, -5); for (const [p, e, tone] of K.plates) { const q = P(p); line(s, [...q, q[0]], "k0", 2); poly(s, q, tone || "k1"); if (e.length) { line(s, P(e).map(([x, y]) => [x, y + 1]), "k2"); line(s, P(e), "k4") } }
