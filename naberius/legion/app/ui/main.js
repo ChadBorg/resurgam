@@ -53,7 +53,7 @@ export class Main {
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); this.reads?.disconnect(); for (const t of [this.offT, this.seeing, this.glowT, this.landT, this.counts]) clearTimeout(t); this.mended() }
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); this.reads?.disconnect(); for (const t of [this.follow.t, this.offT, this.seeing, this.glowT, this.landT, this.counts]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
