@@ -39,9 +39,9 @@ const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "join
 export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (SHOOTS || !GUN.includes(n)) && (TEARS || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The recordings of the wall. They're only fetched where the wall is (walled.js)
 export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[1])))]
-// Whether one hears the wall: the owner's own switch in the settings. It's kept in the page's own store, like the rattle's (spine.js). Both pages read it there when they start; while they run the upper one tells the lower one (below.js, told)
-let loud = null; const reads = () => { try { return JSON.parse(localStorage.getItem("wall")) !== false } catch { return true } }
-export const STRIKES = {get sounds() { return loud ??= reads() }, set sounds(v) { loud = !!v; try { localStorage.setItem("wall", JSON.stringify(loud)) } catch { /* then until the app closes */ } }}
+// Whether one hears the wall: the owner's own switch in the settings, kept in the store both pages share. It's read anew for every sound: the word from the upper page (below.js, told) can get lost while this one sleeps, and then it would stay silent for good after it was switched on again. own: only if nothing can be kept
+let own = null
+export const STRIKES = {get sounds() { if (own !== null) return own; try { return JSON.parse(localStorage.getItem("wall")) !== false } catch { return true } }, set sounds(v) { own = null; try { localStorage.setItem("wall", JSON.stringify(!!v)) } catch { own = !!v } }}
 const DIES = 200, LAST = 40          // DIES: ms, how fast what's just being heard of the wall goes when it's switched off. LAST: so many of its sounds are remembered for that
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
@@ -60,7 +60,7 @@ export class Ear {
     return id
   }
   // The wall: what falls between these two seconds of one of its scenes. Only while the sound of over there is off
-  strikes(scene, from, to) { if (!this.ready || !this.wall || !STRIKES.sounds) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) { this.struck.push(Shell.sound(name, {volume, pan, rate})); if (this.struck.length > LAST) this.struck.shift() } }
+  strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) { if (!STRIKES.sounds) return; this.struck.push(Shell.sound(name, {volume, pan, rate})); if (this.struck.length > LAST) this.struck.shift() } }
   // Its switch has been pressed. Off: what is being heard of it just now fades, also in the middle of the arm's scene; the pictures go on. On: from the next sound on
   walls(on) { STRIKES.sounds = on; if (!on) for (const id of this.struck.splice(0)) Shell.hush(id, DIES) }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
