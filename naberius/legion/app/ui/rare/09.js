@@ -62,7 +62,7 @@ export class Below {
   }
   // ---- who works in the kitchen: on the rim, on the shelves, at the spoon
   // far: on the other side of the pot, odd: 1 we see it from the side, 2 from behind, hangs: from the rim or from a handle. Each does what it does in its own time: it crawls along on its thumbs, it bends down and tastes, it looks round
-  crew(r) { const L = [[-23, -5, 1], [1, -7, 1], [24, -5, 1], [-33, 5, 0], [-9, 8.6, 0, 2], [29, 6.4, 0, 1], [10, 9, 2], [-49.6, 21, 2]].map(([x, y, far, odd = 0]) => ({x, y: POT.rim + y, odd, far: far === 1, hangs: far === 2, at: Math.floor(130 * r()), every: 84 + Math.floor(50 * r()), way: r() < .5 ? 1 : -1})); return L }
+  crew(r) { const L = [[-23, -5, 1], [1, -7, 1], [24, -5, 1], [-33, 5, 0], [-9, 8.6, 0, 2], [29, 6.4, 0, 1], [49.6, 17.6, 2], [-49.6, 17.6, 2]].map(([x, y, far, odd = 0]) => ({x, y: POT.rim + y, odd, far: far === 1, hangs: far === 2, at: Math.floor(130 * r()), every: 84 + Math.floor(50 * r()), way: r() < .5 ? 1 : -1})); return L }
   does(c, n) { const u = (n + c.at) % c.every, go = (v, d) => [1 + (v >> 2) % 2, d * (v >> 2)]; if (c.hangs) return [u < 6 ? 1 : u < 12 ? 2 : u > 40 && u < 74 ? 3 : 0, 0]; if (u < 20) return go(u, c.way); if (u < 34) return [0, c.way * 5]; if (u < 46) return [u > 41 ? 4 : 3, c.way * 5]; if (u < 54) return [c.way > 0 ? 5 : 6, c.way * 5]; if (u >= c.every - 22 && u < c.every - 2) { const [a, d] = go(u - c.every + 22, -1); return [a, c.way * (5 + d)] } return [u % 37 > 34 ? 7 : 0, u < c.every - 22 ? c.way * 5 : 0] }
   dust(r) { return Array.from({length: 26}, () => ({x: 250 * r(), y: H + 300 * r(), d: .6 + .9 * r()})) }
   things(n, kx) {

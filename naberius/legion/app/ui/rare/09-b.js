@@ -34,7 +34,9 @@ function crouches({a = 0, b = 0, low = 0, lean = 0, ...o} = {}) {
   s.group(() => { s.poly(smooth([[-7 + lean, 0], [-8 + lean, -8], [-5 + lean, -15], [5 + lean, -15], [8 + lean, -8], [7 + lean, 0], [4, 3], [-4, 3]], 3), M.bat, {puff: 5, lift: -.2}); const tuft = i => [x + (i - 4.5) * 2.1, (i % 2 ? 5.4 : 1.6) + (i === 5 || i === 3 ? 1.6 : 0) + low * 2]; s.poly([[x - 8.6, -7], ...Array.from({length: 10}, (_, i) => tuft(i)), [x + 8.6, -7]], M.pelt, {puff: 4, lift: 1.7}) }, M.batRim)
   head(s, x, y, o); return s
 }
-const BIG = .66, cook = (z, o) => zoomed(z, () => crouches(o)).trimmed(), hung = (kind, o) => hang(kind, o).trimmed()          // the ones that hang are the same that hang in his cave
+const BIG = .66, cook = (z, o) => zoomed(z, () => crouches(o)).trimmed(), hung = (kind, o) => edged(hang(kind, o).trimmed())
+// The ones that hang are the same that hang in his cave. There the wall is behind them, here black iron: so they have an edge all round
+function edged(s) { const {w, h, data} = s, was = Uint8Array.from(data), full = (x, y) => x >= 0 && y >= 0 && x < w && y < h && was[(y * w + x) * 4 + 3] > 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (full(x, y) && was[i] !== M.batEar && !(full(x - 1, y) && full(x + 1, y) && full(x, y - 1) && full(x, y + 1))) { data[i] = M.batRim; data[i + 1] = data[i + 2] = 128; data[i + 3] = 128 + (y < h * .3 ? -10 : 4) } } return s }
 // One of them from the side, on its way along the edge to the left: the near arm like a tent pole, its elbow over the back, the far one ahead, the head low before both. go: the near hand comes after, low: the head hangs into the pot
 function sideways({go = 0, low = 0} = {}) {
   const s = new Sheet(110, 90, 55, 62), E = [6 - 2 * go, -29], W = [-2 - 5 * go, -.4 - 3 * go * (1 - go) * 4], F = [15, -1], on = t => [mix(E[0], W[0], t), mix(E[1], W[1], t)], hy = -8 + 7 * low
