@@ -39,12 +39,12 @@ export class Follows {
     if (at === this.at) return; this.at = at; this.told = false; clearTimeout(this.t)
     for (const s of this.caps.values()) if (s.e.isConnected) s.light(false, hurry); else this.shuts(s)
     for (const s of this.side?.casts || []) this.shuts(s)
-    // The name comes first, however quick or slow the machine is: what belongs to it only begins to turn when the name is nearly there. EARLY: less than the shortest word takes
+    // The name comes first, however quick or slow the machine is: what belongs to it only begins to turn when the name is nearly there. EARLY: less than the shortest word takes; what is there in one go waits that much longer
     let n = 40; const go = () => { const w = n-- > 0 ? this.waits() : 0; if (w > 0) { this.t = setTimeout(go, w); return } this.told = true; for (const s of this.caps.values()) if (s.e.isConnected) s.light(true); this.opens() }
     this.t = setTimeout(go, AFTER)
   }
   waits() { const s = this.name(); return !s || !s.on || s.told ? 0 : s.run?.to ? Math.max(0, s.run.told - EARLY - performance.now()) : 25 }
   opens() { if (this.told && this.side && this.here()) for (const s of this.side.casts || []) s.light(true); else for (const s of this.side?.casts || []) s.light(false) }
   // The right side has been written. The name there turns like the line itself, the lines below it are simply there, one word after the other: that many reels at once would only be restless, and dear
-  wrote(side) { this.side = side; let n = 0; casts(side, e => e.closest("h2") ? {} : {snap: true, quiet: true, late: 16 * n++}, true); if (this.told && this.here()) for (const s of side.casts) s.light(true) }
+  wrote(side) { this.side = side; let n = 0; casts(side, e => e.closest("h2") ? {} : {snap: true, quiet: true, late: EARLY - 30 + 16 * n++}, true); if (this.told && this.here()) for (const s of side.casts) s.light(true) }
 }
