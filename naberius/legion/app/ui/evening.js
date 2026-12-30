@@ -38,7 +38,7 @@ export class Evening {
   get there() { return !!(this.has.on && this.has.ends.length && this.gun?.PLAYS && this.gun.plays && this.glove?.PLAYS) }
   comes() { if (this.there) this.days.comes("gun") }
   // Asked before he gets up for it, and once more when he sits there with the ring. Only while it costs nobody anything
-  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && this.ready && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
+  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && this.ready && !c.ear?.waits && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
   // Somebody wants him: something is copied, another device's screen is opening or on, he's called away, or he was touched
   wanted() { const c = this.cave; return !!(this.hurt || c.asked || c.gone || c.life.called || c.plays?.length || !NONE.test(c.look?.state || "none")) }
   // The whole of it, from the moment he sits there with the ring on until he reads again. It's over in the picture in which somebody wants him, wherever it is just then

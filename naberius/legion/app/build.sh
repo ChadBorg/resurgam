@@ -19,7 +19,7 @@ mkdir -p "$parts" "$(dirname "$out")"
 while read -r sum _ url; do
     [[ $sum =~ ^[0-9a-f]{64}$ ]] || continue
     at="$parts/${url##*/}"
-    [ -s "$at" ] || { curl -fsSL --proto =https -o "$at.new" "$url" && mv "$at.new" "$at"; }
+    [ -s "$at" ] || { curl -fsSL --proto =https -o "$at.new" "$url" && mv "$at.new" "$at"; } || { echo "It can't be fetched: $url. Nothing was built." >&2; exit 1; }
     echo "$sum  $at" | sha256sum -c --quiet || { echo "Wrong checksum: $at. Nothing was built." >&2; exit 1; }
 done <"$here/parts.txt"
 

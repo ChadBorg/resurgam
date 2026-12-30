@@ -1,8 +1,9 @@
 // What the cave tells the rings round the sticks: the very light of its picture, left and right, and nothing twice. rings.mjs FOLDER_OF_UI [SEED]
 // Every run is another play of his. Nothing in here may depend on which one, and when something is wrong it says which it was
+import {pen} from "./pen.mjs"
 import {pathToFileURL} from "node:url"
 const U = pathToFileURL(process.argv[2]), bad = [], T = {now: 0}, want = (what, ok, more = "") => { if (!ok) bad.push(`${what} ${more}`.trim()) }
-const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: () => null, querySelector: () => null, setAttribute() {}, dataset: {}})
+const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: pen, querySelector: () => null, setAttribute() {}, dataset: {}})
 Object.assign(globalThis, {document: {createElement: el, addEventListener() {}, removeEventListener() {}, hidden: true}, addEventListener() {}, removeEventListener() {}, innerWidth: 1240, innerHeight: 1080, devicePixelRatio: 1, sessionStorage: {getItem: k => k === "born" ? "1" : null, setItem() {}}})
 const {Cave} = await import(U + "/below.js"), {seen} = await import(U + "/rings.js"), {CX} = await import(U + "/scene.js"), E = await import(U + "/errand.js")
 // the real picture is drawn, only without a screen: what finish() is given are its lamps

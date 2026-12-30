@@ -35,39 +35,48 @@ const KNITS = [
 "...........pq...cbR11c112c..",
 "......##RRhhMphpbRr1c1112c..",
 ".....###RRRhMhphpb1c111#2c..",
-"....#RRr#RMRhhqhp.c112#2c...",
-"...bbbbrb##eRRrRhp.c12#.2c..",
-".cbbbbbrb##eERrR....c1#.2d..",
-".cbbbbbbbbbbRRrr....33..2d..",
-".tt#t#t#cbRRrRRRp........d..",
-"....###..rRrcRRRq........d..",
+"....RRaaabcrhhqhp.c112#2c...",
+"..aabbbbc##eRRrRhp.c12#.2c..",
+".##bbbbrb##eERrR....c1#.2d..",
+".abbbbcraabbRRrr....33..2d..",
+".a#t##a#cbRRrRRRp........d..",
+"...t###..rRrcRRRq........d..",
 "....rrrrM.RrrRbRRq..........",
-".....rrrM.qRMRRbRMq.........",
-"..t.t#t.MqrRMrcRRbRRq.......",
-"..bb#..bbqrRMRRMRMcRrq..b...",
-"..##bbb#x.xrRMRbRMRcRrbxxxq.",
+"..t..rrrM.qRMRRbRMq.........",
+"..t##a#aMqrRMrcRRbRRq.......",
+"..bbbbbbbqrRMRRMRMcRrq..b...",
+"..#cbccc#.xrRMRbRMRcRrbxxxq.",
 "..q#####bxxxRRMRMRRxxxcxxxf.",
 ".xxxcbxxxxbxxxxxxxxxxxbcxxx.",
 "..xxxcxxxxxcxxxbcxxxxxbcxx..",
 "...xxcxxxxxxxccxxxxxxxckxx..",
 "....xxxxxxxxxxxxxxxxxxxx....",
 ".....kkrkkhkkrkkhkkrkk......"]
+// Once the blood has climbed over the front fang, only two teeth with two dark gaps are left of the jaw, and that looks like a tiny face. So from that picture on one of the gaps is bone: [column, row]
+const GAP = [6, 15], jawed = (c, x, y, q) => c.drowned && x === GAP[0] && y === GAP[1] ? "c" : q
 // the tendons that pull: from where in the heap to which piece
 const HAULS = [[[16, 12], [18, 7]], [[18, 14], [19, 9]], [[20, 16], [24, 12]], [[4, 16], [5, 12]], [[10, 15], [7, 11]]]
 // the pieces: [columns, rows, how far below its place it begins, how far aside]. The rest is the mound
 const PIECES = {wing: [16, 27, 0, 12, 11, 0], brow: [7, 15, 0, 12, 8, 1], snout: [0, 6, 7, 12, 7, -1], jaw: [1, 8, 13, 17, 4, 0]}
 const OF = (x, y) => Object.keys(PIECES).find(n => { const [a, b, c, d] = PIECES[n]; return x >= a && x <= b && y >= c && y <= d && !(n === "wing" && y > 10 && x < 20) }) || "mound", TO = HAULS.map(([, [x, y]]) => OF(x, y))
+// FALLS: how far together it is when it begins to fall. BACK: what sticks out of the heap [from column, to column, how deep it lies before it comes up]: the torn ear, the splinter, the fan
+const FALLS = .86, BACK = [[0, 8, 5], [8, 15, 7], [15, 28, 2]]
 // c: {rise: 0 to 1, how far it has pulled itself together; heave: how far the middle of the heap lifts; twitch: 0 to 1; eye: 0 to 3; jaw: the jaw hangs a dot lower; fell: it falls apart again}
 export function corpse(c) {
   const p = new Dots(64, 68), k = c.rise || 0, tw = c.twitch || 0, eye = ["050306", "640d19", "c41a36", "ff6a5c"][Math.round(c.eye || 0)], lump = (x, y) => soft(x * .38 + 3, y * .52 + 1), pulp = (x, y) => { const v = lump(x, y), lit = v - lump(x - 1, y - 1); return v > .57 ? (lit > .09 ? "4a4358" : lit > .04 ? HIDE[3] : HIDE[1]) : v > .5 ? HIDE[0] : lit < -.05 ? RAW[0] : lit > .13 && rnd(x, y) > .7 ? RAW[3] : lit > .09 ? RAW[2] : v < .3 ? RAW[1] : rnd(x, y) > .8 ? RAW[0] : RAW[1] }
   const put = (x, y, q) => { x = Math.round(x); y = Math.round(y); if (y < 61) p.set(17 + x, y, q === "x" ? pulp(x, y) : q === "e" ? eye : q === "E" ? (c.eye > 2 ? "ffd0b8" : eye) : KEY[q] || HIDE[0]) }
-  if (k > 0) {
+  if (k > 0 && !c.fell) {
     const Y = 61 - KNITS.length, down = n => n === "mound" ? 5 * (1 - k) : PIECES[n][4] * (1 - k), aside = n => n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)
     HAULS.forEach(([a, b], i) => { const A = [a[0], a[1] + down("mound")], B = [b[0] + aside(TO[i]), b[1] + down(TO[i])], n = Math.ceil(Math.max(Math.abs(A[0] - B[0]), Math.abs(A[1] - B[1]))) || 1; for (let j = 0; j <= n; j++) { const u = j / n; p.set(17 + Math.round(lerp(A[0], B[0], u) + .8 * Math.sin(u * 3.1)), Y + Math.round(lerp(A[1], B[1], u)), RAW[u > .4 && u < .6 ? 3 : 2]) } })
-    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), q) }))
+    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), jawed(c, x, y, q)) }))
   }
-  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under. When it falls apart it lies there at once and nothing springs up again
-  if (k < (c.fell ? .6 : .75)) { const Y = 61 - HEAP.length, sink = c.fell ? 0 : 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
+  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under
+  if (k < .75 && !(c.fell && k)) { const Y = 61 - HEAP.length, sink = 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
+  // It falls apart: wing and skull go down behind the mound, each at its own pace, and what stuck out of the heap before comes up behind them dot by dot. So nothing is swapped, and nothing hops
+  if (c.fell && k) {
+    const u = Math.min(1, Math.max(0, 1 - k / FALLS)), v = 1 - u, H = 61 - HEAP.length, Y = 61 - KNITS.length, heap = (is, low) => HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q !== "." && is(x, y)) put(x, H + y + low, q) })), knits = (is, low) => KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && is(n)) put(x + (n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)), Y + y + low(n), jawed(c, x, y, q)) }))
+    for (const [a, b, d] of BACK) heap((x, y) => y < 9 && x >= a && x < b, d * v); knits(n => n !== "mound", n => PIECES[n][4] * (1 - k) * (1 + u)); if (u < .7) knits(n => n === "mound", () => 5 * (1 - k)); heap((x, y) => y > 8, 9 * v * v)
+  }
   const o = p.copy(); o.rim(BLACK); return o
 }
 
@@ -79,13 +88,18 @@ export const LONG = {twitch: 24, tries: 60, fed: 60 + MORE}
 const drops = (l, m) => l.map(([x, y, k, t]) => [x, y, k, m - t]).filter(([, , , t]) => t >= 0 && t < 5).map(([x, y, k, t]) => [x, Math.round(y + .7 * t * t), k])
 // Rings run out from where something stirs the blood: [x, how high, how far they have come]. Bubbles rise from it: [x, how deep, how large]. deep: how many dots of blood stand over it
 const ring = (x, high, m, long = 18) => m < 0 || m >= long ? null : [x, high * (1 - m / long), 1 + 2.2 * m], bead = (x, r, m, deep) => m < 0 || m > 8 || deep < 5 ? null : m > 7 ? [x, 0, r] : [x, 1 - m / 7, r], some = l => l.filter(Boolean)
+// It steams in breaths, one after the other, never two at once: [column, when it begins, how long it lasts]. And where it hisses
+const BREATHS = {tries: [[31, 10, 20], [34, 30, 19]], fed: [[31, 10, 20], [31, 30, 19], [33, 49, 19]]}, HISS = [19, 23, 27, 31, 34, 38, 42, 45]
 // name: "twitch", "tries", or "fed" on the cord: there it holds out longer and gets a little further, and fails all the same. deep: how many dots of blood there are
 export function moves(name, m, deep) {
   if (name === "twitch") return {twitch: step(JERK, m), rings: some([ring(38, deep > 17 ? 2.7 : .6, m), ring(38, deep > 17 ? 1.7 : .3, m - 4)]), beads: some([bead(36, 1, m - 1, deep - 12), bead(40, 2, m - 3, deep - 12), bead(24, 1, m - 5.5, deep - 12)])}
   // off the cord it's one long pull. On it there are three, each higher than the one before: slowly up, trembling, and back at once. After the last one the blood has it
   const fed = name === "fed", M = !fed ? m : m < 28 ? m : Math.max(28, m - MORE), shakes = fed ? m > 24 && m < 27 || m > 33 && m < 36 || m > 43 && m < 49 : m > 30 && m < 37
   const rise = fed && m < 49 ? at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [27, .82], [28, .64], [33, .96], [36, .96], [37, .76], [43, 1.14], [49, 1.14]], m) : at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [34, 1], [37, fed ? 1.14 : 1], [38, .86], [40, .3], [41, 0]], M), climb = at([[0, 0], [29, 0], [36, 1], [39, 1], [45, 0]], M)
-  return {rise, heave: at([[0, 0], [2, 1], [3, .2], [5, 1.6], [6.5, .4], [9, 2.4], [14, 0]], M), fell: M > 37, jaw: shakes && Math.floor(m) % 2, eye: step([[0, 0], [20, 1], [26, 3], [37, 1], [41, 0]], M), twitch: M < 9 ? .6 * step(JERK, M % 6) : 0, climb, eaten: at([[0, 0], [32, 0], [38, .6], [41, .6], [45, 0]], M) * (deep < 3.6 ? .5 : 1),
+  return {rise, heave: at([[0, 0], [2, 1], [3, .2], [5, 1.6], [6.5, .4], [9, 2.4], [14, 0]], M), fell: M > 37, jaw: shakes && Math.floor(m) % 2, eye: step([[0, 0], [20, 1], [26, 3], [37, 1], [41, 0]], M), twitch: M < 9 ? .6 * step(JERK, M % 6) : 0, climb, eaten: at([[0, 0], [36.5, 0], [38.5, .6], [41, .6], [45, 0]], M) * (deep < 3.6 ? .5 : 1),
+    // how far it's eaten open: the wound closes a little, and the blood opens it again, wider each time
+    acid: fed ? at([[0, 0], [12, 0], [18, .5], [22, .34], [28, .74], [32.5, .26], [37.5, .86], [42.5, .3], [49, 1], [53, .5], [56, 0]], m) : at([[0, 0], [12, 0], [18, .5], [22, .34], [27, .74], [31.5, .24], [36.5, 1], [41, .5], [44, 0]], m),
+    steam: BREATHS[name].map(([x, t, long], i) => [x, m - t, i, long]).find(([, t, , long]) => t > 0 && t < long) || null, hiss: M > 10 && M < 45 ? HISS.filter((x, i) => (m * 2 + i * 5) % 9 < 3).map((x, i) => [x, (m * 2 + i * 5) % 9 < 1]) : null,
     strings: climb > .05 ? [[20, 47, 2, -1], [27, 46, 2, 1], [36, 44, 2, 1]] : null, falls: drops([[22, 47, 1, 38], [35, 45, 2, 38.5], [30, 48, 2, 39], [39, 46, 1, 40]], M),
     rings: some([ring(30, .6, M - 5, 10), ring(38, .8, M - 13, 12), ring(32, 1.5, M - 40.5)]), beads: some([bead(27, 1, M - 6, deep - 12), bead(34, 2, M - 9, deep - 12), bead(25, 2, M - 41, deep - 10), bead(37, 1, M - 43, deep - 10), bead(31, 2, M - 45.5, deep - 10)])}
 }
