@@ -3,7 +3,7 @@
 // At rest it sleeps as bats do: its ears lie flat along the blade, its wings are wrapped round its head, and only the claws at their wrists stand out left and right; they are the guard. It is black and still, its eyes are shut. When it bites into the stone everything opens at once: ears, wings, eyes, and the blood climbs up the blade sign by sign.
 // It's drawn after real ones: slender, the blade narrower the whole way and sharp only at its end.
 // Everything here is measured from the middle of his fist: x along the blade, plus towards the point, y across it. Then it's turned to where he holds it (aim: degrees, 90 is straight up, 0 outwards). The whole arm is drawn turned over in the picture, as in naberius.js.
-import {MAT as M, Sheet, smooth, soft} from "./paint.js"
+import {MAT as M, Sheet, smooth, soft, zoomed} from "./paint.js"
 import {arm, hand, solid} from "./naberius.js"
 import {writhes, gushes} from "./grow.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, ease = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)), two = (a, b, k) => a.map((v, i) => mix(v, b[i], k))
@@ -167,8 +167,8 @@ export function hooked({elbow, wrist}) {
   for (const p of [[[15, 4.4], [21, 5.6], [25.6, 6.8], [29, 9]], [[15.6, 0], [22, .8], [28, 2], [31.6, 4.6]], [[15, -4.4], [22, -4.4], [28.6, -3.4], [32.6, -1.4]]]) s.line(p.map(([x, y]) => [Math.round(wrist[0]) - x, Math.round(wrist[1]) + y]), 1, M.dark, {flat: true, lift: -3})          // three dark lines between four fingers, so that one can count them
   s.lay(arm({elbow, wrist, what: "fist", way: [wrist[0] - elbow[0], wrist[1] - elbow[1]]}), 0, 0); return s
 }
-// Only his arm and the closed fist, whatever is in it
-export const grasps = ({elbow, wrist, aim = 90, view = "palm", lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]}) => { const s = new Sheet(330, 330, 165, 210); s.lay(arm({elbow, wrist, what: view === "palm" ? "sword" : "fist", way}), 0, 0); holds(s, wrist, fist(wrist, aim, view), view, view === "palm" ? HAND[view].turn(aim) : 0, aim, way, false, lamp); return s }
+// Only the closed fist from the side of its fingers, z times as large, round something that goes through it at 0,0 and points to aim
+export const closed = (aim, z = 1) => zoomed(z, () => { const s = new Sheet(200, 200, 100, 100), [x, y] = fist([0, 0], aim, "palm"), W = [-x, -y]; holds(s, W, [0, 0], "palm", HAND.palm.turn(aim), aim, [1, 0]); return s })
 // His whole arm with it. way: which way the sleeve comes to the wrist
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, ...o} = {}) {          // other: his second hand, that comes across to it
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim), under = view === "palm"; if (other) s.lay(across(other, true), 0, 0, true)
