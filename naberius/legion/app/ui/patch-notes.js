@@ -16,8 +16,7 @@ New
 - Three more secret ones.
 Better
 - The list hangs on his spine. Go down, and you pull it like a chain.
-- Six new signs on the left. They move when you choose and press them.
-- Every picture in Settings answers when you go to it or press it.
+- Six new signs on the left. Like all in Settings, they answer your hand.
 - His arms and wrists are drawn anew, and his teeth are a hound's.
 - The buttons stay above the keyboard, and so does the Thor's battery.
 Fixed
