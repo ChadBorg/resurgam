@@ -507,7 +507,7 @@ const SET = {thigh: [[-2, -66], [-2.8, -76], [-3, -86], [-6, -95], [-10, -104]],
   jaw: [[5, -56], [6, -76], [9, -90], [14, -100], [16.6, -111], [16, -122], [12.6, -130], [6, -134.6], [0, -135.6], [-7, -132.6]], skull: [[6.8, -66], [8.6, -78], [12, -90], [18, -103], [19, -117], [16, -130], [10, -140], [3, -145.4], [-4, -146.6], [-11, -143], [-14.6, -135.6]], brow: [[17.4, -116], [16.4, -124], [12, -134], [7, -139.6], [1, -141.8], [-3, -139.4], [-7.6, -138.6], [-12, -136.4]]}
 const HARD = Object.fromEntries(Object.entries(SET).map(([n, p]) => [n, smooth(p, 8, false)]))
 // Second go at what is left: one outline as well, and the claw that ran it through is the crook. It has grown round the head, and what was the head is a swelling in the horn with a crack in it: a shut eye
-const BOW = [[5.6, -58], [8, -70], [13.6, -84], [18.6, -98], [20.6, -110], [20.2, -123], [16.4, -134], [9, -141.4], [0, -144], [-8, -141.6], [-13.4, -135], [-14.6, -126.4]]
+const BOW = [[5.6, -58], [8, -70], [13.6, -84], [18.6, -98], [20.6, -110], [20.2, -123], [16.4, -134], [9, -141.4], [0, -144], [-8, -141.8], [-13.6, -135.4], [-15.4, -127], [-13.4, -119.6]]
 export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, glow = 0, cx = 3, cy = -117.6, s0 = .4, s1 = .4, s2 = .4, s3 = .4, s4 = .4} = {}) {
   const s = sheet(), o = old(), C = [cx, cy], claw = keep => cut(o, s, keep), K = [-7, -97]
   const F = [[K, [-17, -108], [-24, -122], [-19.6, -141]], [K, [-20, -101], [-31.4, -115], [-28.6, -152]]], tip = F.map(f => f[3]), bow = F.map(f => smooth(f, 8, false)), hang = (a, b, deep) => [.25, .5, .75].map(k => two(two(a, b, k), K, deep * Math.sin(k * 3.14)))
@@ -521,11 +521,15 @@ export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, glow = 0, cx = 3
   s.poly([[-13, -128], [-8, -138], [2, -141], [12, -136], [17, -124], [17, -108], [10, -98], [-6, -98], [-10, -110]], M.dark, {flat: true})
   const first = () => claw((x, y) => y > -104 && y < -91 && Math.abs(x - 4) < 8.4 - (y + 104) * .36)
   for (const n of ["chest", "belly", "thigh"]) strand(s, {...STRANDS.find(v => v.n === n), p: smooth(SET[n], 8, false)}, 1, {tip: 0})
-  const was = s.data.slice(), q = smooth(BOW, 8, false), N = q.length - 1, w = q.map((_, i) => { const k = i / N; return 5.8 - .8 * k + 2.4 * Math.exp(-Math.pow((k - .74) / .1, 2)) - 4.4 * Math.pow(Math.max(0, (k - .84) / .16), 1.3) }), spear = new Uint8Array(s.w * s.h)
+  const was = s.data.slice(), q = smooth(BOW, 8, false), N = q.length - 1, w = q.map((_, i) => { const k = i / N; return 5.8 - .8 * k + 3 * Math.exp(-Math.pow((k - .7) / .1, 2)) - 4.6 * Math.pow(Math.max(0, (k - .78) / .22), 1.1) }), spear = new Uint8Array(s.w * s.h)
   s.group(() => s.line(q, w, M.claw, {tone: (x, y, t) => -3 + 2.4 * t / N}), M.batRim, -.8)
   for (let i = 0; i < spear.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== was[i * 4 + j]) spear[i] = 1
-  // the crack
-  s.poly([[-9.4, -140.6], [-6, -143.4], [-1.4, -143.6], [1.4, -142], [-3, -140.8], [-7, -139.4]], M.dark, {flat: true}); if (eye > .1) { s.poly([[-7.6, -141], [-5, -142.8], [-1.6, -142.8], [-3.6, -141]], M.eye, {flat: true, lift: -1 + 2.4 * eye}); s.dot(-5, -142.4, M.eye, 3 * eye) }
+  // the grain runs along it and parts round the crack, as wood does round a knot
+  const side = (i, v) => { const a = q[Math.max(0, i - 1)], c = q[Math.min(N, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [q[i][0] + (c[1] - a[1]) / d * v, q[i][1] - (c[0] - a[0]) / d * v] }, knot = i => 2.3 * Math.exp(-Math.pow((i / N - .7) / .055, 2))
+  for (const [v, a, b, l] of [[.5, .5, .84, -3.6], [-.5, .16, .9, -3.6]]) { const g = []; for (let i = Math.round(a * N); i <= b * N; i++) if ((i * 7 + (v > 0 ? 3 : 0)) % 23 > 2) g.push(side(i, v * (1 - .5 * Math.max(0, i / N - .75) / .25) + Math.sign(v) * knot(i))); s.line(g, 1, M.claw, {lift: l}) }
+  // the crack: a shut eye. And before the point another one, with what is left of its teeth
+  const e = side(Math.round(.7 * N), 0), W = [[-4.6, 1.6], [-1.6, -1.2], [2.4, -1.8], [5, -.6], [1.6, 1], [-2, 2.4]].map(([x, y]) => [e[0] + x, e[1] + y]); s.poly(W, M.dark, {flat: true}); if (eye > .1) { s.poly([[-3, 1], [-.6, -1], [2.8, -1], [.6, 1]].map(([x, y]) => [e[0] + x, e[1] + y]), M.eye, {flat: true, lift: -1 + 2.4 * eye}); s.dot(e[0] - .6, e[1] - .5, M.eye, 3 * eye) }
+  { const m = [.83, .86, .89, .92].map(k => side(Math.round(k * N), -.4)); s.line(m, 1, M.dark, {}); for (const k of [.84, .88]) { const p = side(Math.round(k * N), -1.4); s.dot(p[0] - .5, p[1] - .5, M.claw, 5) } }
   claw((x, y) => y > -67 - 2.4 * ((x + 40) % 3) + (x > 1 ? 2 : 0))
   s.poly([0, 1, 2, 3, 4, 5, 6, 7].map(i => [C[0] + 11.4 * Math.cos(i * .785), C[1] + 11.4 * Math.sin(i * .785)]), M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
   for (const p of [[[15.6, -112], [13, -111], [10, -112.6]], [[10, -103], [8.6, -106.6], [5.6, -108]], [[-8.6, -108], [-6, -109.6], [-4, -112]], [[-5, -101], [-3, -105], [-.6, -107]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
