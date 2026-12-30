@@ -638,6 +638,8 @@ public class Robo {
 
     /** Another app's files. */
     public static final class Gallery extends android.content.ContentProvider {
+        static int deleted;                             // like an app that shares with the right to write
+
         @Override public boolean onCreate() {
             return true;
         }
@@ -668,11 +670,51 @@ public class Robo {
         }
 
         @Override public int delete(Uri u, String a, String[] b) {
-            return 0;
+            deleted++;
+            return 1;
         }
 
         @Override public int update(Uri u, android.content.ContentValues v, String a, String[] b) {
             return 0;
+        }
+    }
+
+    /** Android's own list of what was downloaded, as far as the app may see it: all of it came from the app. */
+    public static final class Downloads extends android.content.ContentProvider {
+        final java.util.TreeMap<Long, android.content.ContentValues> rows = new java.util.TreeMap<>();
+
+        @Override public boolean onCreate() {
+            return true;
+        }
+
+        @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
+            android.database.MatrixCursor m = new android.database.MatrixCursor(want);
+            android.content.ContentValues v = rows.get(android.content.ContentUris.parseId(u));
+            Object[] row = new Object[want.length];
+            for (int i = 0; i < want.length; i++) row[i] = v == null ? null : v.get(want[i]);
+            if (v != null) m.addRow(row);
+            return m;
+        }
+
+        @Override public String getType(Uri u) {
+            return null;
+        }
+
+        @Override public Uri insert(Uri u, android.content.ContentValues v) {
+            rows.put(rows.size() + 1L, new android.content.ContentValues(v));
+            return android.content.ContentUris.withAppendedId(u, rows.size());
+        }
+
+        @Override public int delete(Uri u, String a, String[] b) {
+            long id = android.content.ContentUris.parseId(u);
+            if (!rows.containsKey(id) || "is_pending=1".equals(a) && rows.get(id).getAsInteger("is_pending") != 1) return 0;
+            rows.remove(id);
+            return 1;
+        }
+
+        @Override public int update(Uri u, android.content.ContentValues v, String a, String[] b) {
+            rows.get(android.content.ContentUris.parseId(u)).putAll(v);
+            return 1;
         }
     }
 
@@ -1435,6 +1477,41 @@ public class Robo {
         idle(0);
         want("asked once more", shadowOf(main.get()).getLastRequestedPermission() != null);
         rested();
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** Android lets the app delete what it once brought, and what came with the right to write. The app may only clear away its own halves. */
+    @Test public void whatIsTheOwners() throws Exception {
+        Robolectric.setupContentProvider(Gallery.class, "gallery");
+        Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
+        Gallery.deleted = 0;
+        Store s = new Store(app);
+        String half = s.begin("half.bin", false), whole = s.begin("whole.bin", false);
+        want("a whole one", s.finish(whole, "whole.bin", 0) + " " + list.rows.size(), "whole.bin 2");
+        s.drop(whole);
+        s.drop("content://gallery/holiday");
+        want("whatever address it's asked to clear away: nothing whole goes, nobody else's", list.rows.size() + " " + Gallery.deleted, "2 0");
+        app.getSharedPreferences("halves", Context.MODE_PRIVATE).edit().putString("refs", whole + "\n" + half).commit();       // the app ended before it was noted that one became whole
+        s = new Store(app);
+        s.drop(whole);
+        s.drop(half);
+        want("after a new start only the half goes", list.rows.keySet().toString(), "[2]");
+
+        // shared without a length, and there is no room to write it down
+        File open = new File(app.getCacheDir(), "open");
+        want("no room", !open.exists() && open.createNewFile());
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        main.newIntent(new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/closed")));
+        idle(0);
+        Thread.sleep(300);
+        idle(0);
+        want("it says so", heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read what was shared.")));
+        want("and the original is still there", Gallery.deleted, 0);
+        want("", open.delete());
         main.pause().stop().destroy();
         idle(0);
     }

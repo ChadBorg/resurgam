@@ -108,7 +108,7 @@ final class Carrier {
             for (int i = 0; i < Text.list(all, "loads").length(); i++) {
                 Load l = Load.read(Text.list(all, "loads").getJSONObject(i));
                 if (l.kind.equals("copy") || l.kind.equals("old")) loads.put(l.id, l);
-                else phone.drop(l.ref);                 // a look isn't worth going on with, and what was picked may not be read any more
+                else if (!l.kind.equals("give") || l.ref.startsWith("open/")) phone.drop(l.ref);     // a look isn't worth going on with, and what was picked may not be read any more. But that is the owner's own file
             }
             for (int i = 0; i < Text.list(all, "rests").length(); i++) {
                 Load l = Load.read(Text.list(all, "rests").getJSONObject(i));

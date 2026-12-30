@@ -878,7 +878,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         JSONArray files = new JSONArray();
         for (Uri u : all) {
             if (files.length() >= 1000 || u == null || !ContentResolver.SCHEME_CONTENT.equals(u.getScheme()) || String.valueOf(u.getAuthority()).endsWith(Give.NAME)) continue;
-            String name = "", ref = u.toString();
+            String name = "", ref = u.toString(), copy = "";
             long size = -1;
             try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
                 if (c != null && c.moveToFirst()) {
@@ -893,7 +893,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             if (real >= 0) size = real;
             name = Text.clean(name.isEmpty() ? "file" : name);
             if (size < 0) try {
-                ref = store.begin(name, true);
+                ref = copy = store.begin(name, true);
                 try (InputStream in = store.open(u.toString()); OutputStream out = store.append(ref)) {
                     byte[] b = new byte[1 << 16];
                     size = 0;
@@ -903,7 +903,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
                     }
                 }
             } catch (IOException | RuntimeException e) {
-                store.drop(ref);
+                store.drop(copy);                       // never the owner's own file
                 continue;
             }
             files.put(Text.object("name", name, "size", size, "ref", ref));

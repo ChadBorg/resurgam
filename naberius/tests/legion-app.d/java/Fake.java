@@ -28,6 +28,7 @@ import org.json.JSONObject;
 final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     final File top, ui, own;
     final Map<String, String> kept = new ConcurrentHashMap<>();
+    private final Halves halves = new Halves(() -> kept("halves"), s -> keep("halves", s));
     final List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile byte[] key;
     volatile long free = 50L << 30;
@@ -73,7 +74,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     }
 
     @Override public InputStream open(String path) throws IOException {
-        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/")) return new Picked(at(path));
+        if (path.startsWith("in/") || path.startsWith("open/") || path.startsWith("pick/") || path.startsWith("done/")) return new Picked(at(path));
         return path.equals("shell.js") ? new FileInputStream(new File(own, path)) : new FileInputStream(new File(ui, path.substring(3)));
     }
 
@@ -105,7 +106,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void forget() {
         key = null;
-        kept.keySet().removeIf(k -> !k.equals("version"));
+        kept.keySet().removeIf(k -> !k.equals("version") && !k.equals("halves"));
         asked.add("forget");
     }
 
@@ -414,6 +415,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         File f = at(ref);
         f.getParentFile().mkdirs();
         if (shut || !f.createNewFile()) throw new IOException("there");
+        if (!hidden) halves.add(ref);
         return ref;
     }
 
@@ -443,12 +445,13 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
             if (to.exists()) continue;
             Files.move(at(ref).toPath(), to.toPath());
             kept.put("where " + ref, "Download/Legion/" + to.getName());
+            halves.take(ref);
             return to.getName();
         }
     }
 
     @Override public void drop(String ref) {
-        if (!dead) at(ref).delete();
+        if (!dead && (ref.startsWith("open/") || halves.take(ref) && !kept.containsKey("where " + ref))) at(ref).delete();
     }
 
     @Override public void sweep(Set<String> keep) {

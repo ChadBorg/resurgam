@@ -181,6 +181,28 @@ public final class Check {
         low = new Leaf(shell, shell.stage.second, 1240, 1080);
     }
 
+    /** Android ends the app from one moment to the next. */
+    static void killed() throws Exception {
+        Shell old = shell;
+        fake = fake.killed();
+        old.line.link("", 0, null);
+        world.ask("hang");
+        old.on(() -> {
+            old.seen(old.stage.first, false);
+            old.seen(old.stage.second, false);
+        });
+        for (Object l : loads(old.carrier).values()) halt(l);
+        Thread.sleep(500);
+    }
+
+    /** And the owner opens it again. */
+    static void reborn() throws Exception {
+        begin();
+        top.ask("hello");
+        low.ask("hello");
+        until(() -> shell.state().optBoolean("online"), 15);
+    }
+
     static JSONObject job(String id) {
         return shell.jobs.get(id);
     }
@@ -622,6 +644,31 @@ public final class Check {
         new java.util.Random(1).nextBytes(b);
         Files.write(pick.toPath(), b);
 
+        // Android ends the app in the middle of it. One is somebody else's, with the right to write; the other the app itself brought here once
+        Files.write(landed("brought.jpg").toPath(), b);
+        fake.picks.put(Text.object("name", "brought.jpg", "size", b.length, "ref", "done/brought.jpg"));
+        world.ask("bend", "how", Text.object("rate", 3_000_000));
+        String cut = ids(top.ask("pick", "to", "go:/Pictures")), one = cut.split(" ")[0], other = cut.split(" ")[1];
+        until(() -> job(one) != null && job(one).optLong("done") > 1_000_000 && job(other) != null && job(other).optLong("done") > 1_000_000, 15);
+        killed();
+        want("ended while it sends them", fake.kept("carry").contains(one) && fake.kept("carry").contains(other));
+        JSONObject carry = Text.parse(fake.kept("carry"));
+        for (String s : new String[] {"why", "words", "tries", "next"}) carry.getJSONArray("loads").getJSONObject(1).remove(s);        // as 1.1.5 wrote it down
+        fake.keep("carry", carry.toString());
+        world.ask("bend", "how", Text.object("rate", 0));
+        reborn();
+        Thread.sleep(500);
+        want("the owner's own files are still there", pick.length() + " " + landed("brought.jpg").length(), b.length + " " + b.length);
+        want("they aren't sent any more", shell.carrier.busy(), false);
+        fake.drop("pick/holiday.jpg");
+        fake.drop("done/brought.jpg");
+        for (String k : fake.kept.keySet()) if (k.startsWith("where ")) {
+            fake.keep("halves", k.substring(6));        // it became whole, and the app ended before that was noted
+            fake.drop(k.substring(6));
+            fake.drop(k.substring(6));
+        }
+        want("whoever asks: nothing goes that isn't a half of the app's own", pick.isFile() && landed("brought.jpg").isFile() && landed("big (2).bin").isFile());
+
         // shared by another app: shown, and nothing happens before the owner says where to
         fake.asked.clear();
         shell.on(() -> shell.shared(new JSONArray().put(Text.object("name", "../../evil\n.jpg", "size", b.length, "ref", "pick/holiday.jpg")).put(Text.object("name", "note.txt", "size", 3, "ref", "pick/note.txt"))));
@@ -818,6 +865,22 @@ public final class Check {
         String full = first(r).optString("id");
         want("no room", over(full, 20) && job(full).optString("words").contains("no room"));
         fake.free = 50L << 30;
+
+        // a half that a version up to 1.1.5 began: nothing says whose it is
+        world.ask("bend", "how", Text.object("rate", 5_000_000));
+        String early = first(top.ask("copy", "from", new JSONArray().put("go:/Downloads/two.bin"), "to", "app:")).optString("id");
+        until(() -> job(early) != null && job(early).optLong("done") > 2_000_000, 10);
+        killed();
+        fake.kept.remove("halves");
+        reborn();
+        want("it goes on", until(() -> job(early) != null && job(early).optString("state").equals("going") && job(early).optLong("done") > 5_000_000, 20));
+        top.ask("stop", "id", early);
+        want("stopped, it stays", over(early, 5) && until(() -> !shell.carrier.busy(), 5) ? fake.halves().stream().filter(x -> x.startsWith("in/")).toList() : "?", "[in/two.bin]");
+        killed();
+        world.ask("bend", "how", Text.object("rate", 0));
+        reborn();
+        want("until the next start clears it away", until(() -> fake.halves().stream().noneMatch(x -> x.startsWith("in/")), 5));
+        want("and what is whole is still there", landed("two.bin").isFile());
     }
 
     /** The newest one of that name on the list of copies. */

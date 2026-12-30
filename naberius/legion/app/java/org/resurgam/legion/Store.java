@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -32,12 +33,16 @@ import java.util.Set;
 final class Store {
     private static final String FOLDER = "Download/Legion/";
     private static final Uri ALL = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+    private static final String HALF = MediaStore.MediaColumns.IS_PENDING + "=1";
     private static final long KEEP = 24 * 3600 * 1000L;
     private final Context app;
+    private final Halves halves;
     private final long begun = System.currentTimeMillis();
 
     Store(Context app) {
         this.app = app;
+        SharedPreferences p = app.getSharedPreferences("halves", Context.MODE_PRIVATE);     // on its own, so unlinking doesn't forget what lies half here
+        halves = new Halves(() -> p.getString("refs", ""), s -> p.edit().putString("refs", s).apply());
     }
 
     private ContentResolver files() {
@@ -76,6 +81,7 @@ final class Store {
         try {
             Uri u = files().insert(ALL, v);
             if (u == null) throw new IOException("store");
+            halves.add(u.toString());
             return u.toString();
         } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
             throw new IOException(e.getClass().getSimpleName());
@@ -142,6 +148,7 @@ final class Store {
                 if (n > 30) throw new IOException(e.getClass().getSimpleName());
             }
         }
+        halves.take(ref);
         try (Cursor c = files().query(u, new String[] {MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
             return c != null && c.moveToFirst() && !c.isNull(0) ? c.getString(0) : name;
         } catch (RuntimeException e) {
@@ -158,13 +165,14 @@ final class Store {
         }
     }
 
+    /** Only what was begun here and is still a half, as Android sees it, too. Anything else stays, whoever asks: better a half too many than somebody's own file gone. */
     void drop(String ref) {
         try {
             if (ref.isEmpty()) return;
             if (hidden(ref)) {
                 File f = file(ref);
                 if (f.delete()) f.getParentFile().delete();
-            } else files().delete(Uri.parse(ref), null, null);
+            } else if (halves.take(ref)) files().delete(Uri.parse(ref), HALF, null);
         } catch (IOException | RuntimeException e) {
             // it's gone already
         }
@@ -172,12 +180,14 @@ final class Store {
 
     /** At the start: halves that nobody goes on with, and what was opened long ago. */
     void sweep(Set<String> keep) {
-        String own = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.IS_PENDING + "=1 AND " + MediaStore.MediaColumns.DATE_ADDED + "<?";
+        String own = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + HALF + " AND " + MediaStore.MediaColumns.DATE_ADDED + "<?";
         String[] with = {FOLDER, String.valueOf(begun / 1000 - 5)};
         try (Cursor c = pending(own, with)) {
             while (c != null && c.moveToNext()) {
                 Uri u = ContentUris.withAppendedId(ALL, c.getLong(0));
-                if (!keep.contains(u.toString())) files().delete(u, null, null);
+                if (keep.contains(u.toString())) continue;
+                halves.take(u.toString());
+                files().delete(u, HALF, null);
             }
         } catch (RuntimeException e) {
             // next time
