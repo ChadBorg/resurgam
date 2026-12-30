@@ -7,7 +7,7 @@ import {set} from "./room-life.js"
 import {low} from "./tome.js"
 import {unfolds} from "./errand.js"
 import {KNEES} from "./fury.js"
-const {round} = Math, mix = (a, b, k) => a + (b - a) * k, q = (v, n) => round(v * n) / n, last = (list, n) => list.findLast(([at]) => n >= at)
+const {round, floor} = Math, mix = (a, b, k) => a + (b - a) * k, q = (v, n) => round(v * n) / n, last = (list, n) => list.findLast(([at]) => n >= at)
 export const FROM = {elbow: [35.9, -40], wrist: [15, -57], roll: 20}, DOWN = {elbow: [37, -42], wrist: [16, -46], roll: 4}
 // The crunches: when each hits, how the hand stands broken, for how long, and to which sizes it's pressed straight again. Every time it's something else that breaks, and they come faster and faster
 export const HITS = [
@@ -28,6 +28,8 @@ const FOLDS = [[UP, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1], [UP + 1, [63, -
   [STANDS, [65, -79], -1, 1, 1, .5, 1, 1, 0], [STANDS + 1, [66, -84], 0, 1, 1, 0, 1, 1, 0], [STANDS + 3, [66, -82], 0, 1, 1, 0, 1, 1, 0], [STANDS + 4, [66, -80], 0, 1, 1, 0, 1, 1, 0], [DROPS, [66, -78], -4, .7, .7, .3, .7, .7, .33], [DROPS + 2, [64, -74], -13, .5, .5, .4, .5, .5, .66, .6], [DROPS + 3, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1]]
 const FALLS = [[DROPS + 4, [60, -46], [59, -70], 68, "rise"], [DROPS + 5, [59, -46], [54, -66], 54], [DROPS + 6, [57, -47], [49, -61], 36], [DROPS + 8, [56, -49], [42, -56], 14], [DROPS + 10, [57, -51], [39, -57], 8]]
 const swung = (list, n) => { const [, elbow, wrist, roll, kind] = last(list, n); return [{elbow, wrist, roll, what: "swing", up: elbow[1] - wrist[1] > 12}, {lit: .6, ...(kind && {kind})}] }
+// How his outer heads breathe while he doesn't care, n pictures in: always at another moment than each other, so that neither ever stands still. [left, right: how far down], [left, right: eyes shut]
+const NODS = n => { const l = n % 24, r = (n + 9) % 26; return [l < 6 ? 0 : l < 12 ? 1 : l < 18 ? 2 : 1, r < 7 ? 0 : r < 13 ? 1 : r < 20 ? 2 : 1, n % 58 > 25 && n % 58 < 29 ? 1 : 0, n % 47 > 38 && n % 47 < 42 ? 1 : 0] }
 // How it all stands in picture n. Everything one sees is said here, so that a single picture can be asked for by itself
 export function crushing(n) {
   const sinks = ease.in(clamp(n / 6, 0, 1)), jolt = n === 7 ? 2 : n === 8 ? 1 : 0, hit = HITS.findLast(h => n >= h.at), next = HITS[HITS.indexOf(hit) + 1], since = hit ? n - hit.at : 99, hurts = n >= HITS[0].at && n < FITS + 14
@@ -45,7 +47,7 @@ export function crushing(n) {
   } else [arm, iron] = swung(FALLS, n)
   // his heads: at the height, in the last breath and in his rage they go round, never the same picture for longer than 0.3 s
   const [, howl, mad = 0, bored = 0] = last(HEADS, n), k = howl?.k
-  return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % 3, shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : 0, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
+  return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % 3, shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : mad ? floor(n / 6) % 2 : 0, nods: bored ? NODS(n - SHRUGS) : mad === .5 ? [0, floor((n + 3) / 6) % 2] : null, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
 }
 //   what one hears, and what the hand that holds the device feels. n: in which picture, much: how loud. Each of the five breaks sounds different; after the howl there's nothing but his breath and what drips
 export const SAYS = [{n: 7, snd: "thud", much: .5, feel: "thud"}, {n: CLAMPS, snd: "clamps", much: 1, feel: "thud"}, {n: CLAMPS + 1, snd: "beat", much: .35},
@@ -54,8 +56,8 @@ export const SAYS = [{n: 7, snd: "thud", much: .5, feel: "thud"}, {n: CLAMPS, sn
 // One picture of it, given to the room
 export function shows(s, n) {
   const c = crushing(n), {what, elbow, wrist, roll, up = false} = c.arm; set(s.armR, elbow, wrist, what, {roll, up, free: false, how: 0}); s.iron = c.iron; s.scores = c.scores; s.sag = c.sag; s.chest = c.breath
-  for (const [k, v] of [["howl", c.howl], ["mad", c.mad], ["madOn", c.madOn], ["bored", c.bored], ["still", n < SILENT ? .5 : n < MAD ? .9 : n < SHRUGS ? .4 : 0]]) if (v) s[k] = v; else delete s[k]
-  if (c.looks) { Object.assign(s.mid, {down: 1, look: 0, lid: .2, read: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 1, tip: -6, ear: 0, lid: 0}); Object.assign(s.right, {look: 1, tip: -4, ear: 0, lid: 0}) } else if (c.wince) { Object.assign(s.mid, {wince: 1, jaw: .2}); s.left.ear = s.right.ear = 1 }
+  for (const [k, v] of [["howl", c.howl], ["mad", c.mad], ["madOn", c.madOn], ["bored", c.bored], ["nods", c.nods], ["still", n < SILENT ? .5 : n < MAD ? .9 : n < SHRUGS ? .4 : 0]]) if (v) s[k] = v; else delete s[k]
+  if (c.looks) { Object.assign(s.mid, {down: 1, look: 0, lid: .2, read: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 1, tip: n < 7 ? -6 : -8, ear: n > 2 && n < 6 ? -.6 : 0, lid: 0}); Object.assign(s.right, {look: 1, tip: n < 5 ? -4 : -6, ear: n > 5 && n < 9 ? -.6 : 0, lid: 0}) } else if (c.wince) { Object.assign(s.mid, {wince: 1, jaw: .2}); Object.assign(s.left, {ear: n < 13 ? .6 : 1, tip: n < 15 ? -8 : -10}); Object.assign(s.right, {ear: n < 12 ? .6 : 1, tip: n < 16 ? -6 : -8}) }
   set(s.armL, LIE.elbow, [LIE.wrist[0] - c.grinds, LIE.wrist[1]], "lie", {wide: c.clenches ? 1 : 0, free: false, roll: 0})
 }
 const puff = (me, x, y) => me.run((function* () { const {s} = me; for (let t = 0; t <= 22; t++) { s.huff = {t, x, y}; yield 1 } delete s.huff })())
@@ -70,7 +72,7 @@ export function* crushes(me) {
 const LAP = -34
 // His other hand lets go of the chair, goes under the book and lifts it, the claws hook the cover and throw it open, and then they turn the page. As if nothing had been
 export function* takes(me) {
-  const {s} = me, b = s.book, L = s.armL, R = s.armR, m = s.mid, claws = (e, w, what, more) => set(R, e, w, what, {free: false, how: 0, roll: 0, ...more})
+  const {s} = me, b = s.book, L = s.armL, R = s.armR, m = s.mid; me.run((function* () { for (let n = ENDS - SHRUGS; s.bored; n++) { s.nods = NODS(n); yield 1 } delete s.nods })()); const claws = (e, w, what, more) => set(R, e, w, what, {free: false, how: 0, roll: 0, ...more})
   for (const [e, w, what, roll, r, n] of [[[60, -56], [54, -48], "lie", 0, [39, -57], 1], [[60, -55], [51, -50], "swing", -18, [40, -58], 1], [[59, -54], [49, -49], "swing", 10, [40, -58], 1], [[59, -54], [50, -47], "slide", 0, [40, -58], 1], [[60, -53], [47, -38], "slide", 0, [38, -60], 2]]) { set(L, e, w, what, {loose: what === "slide" ? 4 : 0, wide: what === "lie" ? 1 : 0, roll}); claws([57, -52], r, "swing", {roll: 8}); yield n }
   L.roll = 0
   Object.assign(b, {edge: false, lies: false, hot: 0, k: 0}); set(L, UNDER.elbow, [36, -34], "under")
