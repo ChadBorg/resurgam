@@ -63,12 +63,12 @@ function high(a, stands) {
 }
 // Where the elbow of this arm belongs, and which drawing it gets: own, the one that carries; up, the one with the hand up; neither, he's only on his way there. null: it stays where the move has put it
 // The right hand close before him: behind an ear, between his teeth, over a page. The elbow hangs in front of his side then and the forearm stands up from it
-const close = a => /^(scratch|pinch|slide|turn)$/.test(a.what) && a.wrist[0] < 40
+const close = a => /^(scratch|pinch|slide|turn)$/.test(a.what) && a.wrist[0] < (a.what === "pinch" ? 50 : 40)
 const near = a => /^(swing|turn)$/.test(a.what) && a.wrist[0] < 50 && a.wrist[0] > 33
 function wish(a, s, left, way = 0) {          // way: -1 his hand is on its way in to him, 1 out again
   if (!RESTING.on || !a || s.away) return null;
   if (left ? mine(a) : a.what === "rests") { if (s.stands == null) return {to: place(a), own: true} } else if (left && s.stands == null && leads(a)) return {to: place(a)}
-  if (!left && s.stands == null && (close(a) || near(a) && s.armL?.what !== "rests")) return {to: near(a) ? way < 0 ? [44, -47] : [60, -56] : solved(S, a.wrist, false, 29, FORE), own: true, close: true}          // on the way in the elbow sets out before the hand gets there, and on the way out it goes home. Onto the shut book it goes the way it always went
+  if (!left && s.stands == null && (close(a) || near(a) && s.armL?.what !== "rests")) return {to: near(a) ? a.what === "turn" ? [49, -44] : way < 0 ? [56, -45] : [60, -51] : a.what === "pinch" && a.wrist[0] > 32 ? [50, -47] : solved(S, a.wrist, false, 29, FORE), own: true, close: true}          // on the way in the elbow sets out before the hand gets there, and on the way out it goes home. Onto the shut book it goes the way it always went
   const to = s.stands != null && !left ? null : high(a, s.stands != null); return to && {to, up: true}
 }
 // The whole dot nearest to where it's going that isn't further than FAST from where it is
