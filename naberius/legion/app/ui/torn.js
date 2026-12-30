@@ -5,7 +5,8 @@ import {limb, ruff, baked, tooth, arc} from "./victim.js"
 import {blade} from "./rage.js"
 const {round, hypot, min, max, abs, floor, PI, sin, cos} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane, S = p => smooth(p, 5), open = (p, n = 8) => smooth(p, n, false)
 const ARMS = [{S: [83, 90], E: [100, 124], F: [50, 92], z: 1.25, aim: 90, kind: "folds"}, {S: [165, 92], E: [168, 160], F: [108, 141], z: 1.4, aim: 90, view: "cut", kind: "folds", left: false, lamp: 0}]
-const BOTH = {whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [80, 124], F: [37, 116], z: 1.3, aim: 90, kind: "folds", lamp: .5}]}
+const BOTH = {whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [80, 124], F: [37, 116], z: 1.3, aim: 90, kind: "folds", lamp: .5}],
+  breaks: [{S: [83, 90], E: [66, 158], F: [48, 124], z: 1.3, aim: 12, view: "cut", kind: "folds", lamp: .4}, {S: [165, 92], E: [186, 140], F: [160, 101], z: 1.3, aim: -12, view: "cut", kind: "folds", left: false, lamp: .4}]}
 export function drags(view) { const s = new Sheet(248, 216, 0, 0); for (const l of BOTH[view] || BOTH.strikes) limb(l).sleeve(s); return s }
 // Along a way: points at equal distances, each with the direction it goes on in
 const beads = (way, step) => { const p = open(way, 16), at = []; let left = 0; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = hypot(bx - ax, by - ay) || 1e-6; let t = left; while (t < l) { at.push([ax + (bx - ax) * t / l, ay + (by - ay) * t / l, (bx - ax) / l, (by - ay) / l]); t += step } left = t - l } return at }
@@ -130,6 +131,19 @@ function rises(bare, comes) {
   baked(o, [.45, -.6, .65], {low: .6, high: 6}); runs(o, x, y); s.lay(o, 0, 0)
   const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.strikes) limb(l).hand(e); return e
 }
+// What's broken straight already: black steel with one long edge of silver, and across it, joint by joint, where he broke it
+function done(s, a, b, w) {
+  const l = hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], q = (u, v) => [a[0] + d[0] * u - d[1] * v, a[1] + d[1] * u + d[0] * v], side = v => [0, .25, .5, .75, 1].map(k => q(l * k, v)), o = new Sheet(248, 216, 0, 0)
+  o.group(() => { o.poly([...side(-w), ...side(w * .8).reverse()], M.pelt, {flat: true, lift: -1}); o.poly([...side(-w), ...side(-w * .45).reverse()], M.claw, {flat: true, lift: 0}) }, M.batRim, 0); o.line(side(-w * .92), 1.6, M.white, {flat: true, lift: 2.6}); o.line(side(-w * .4), 1, M.dark, {flat: true})
+  for (let u = 6; u < l - 4; u += 8.4) { o.poly([q(u, -w * .3), q(u + 3, w * .1), q(u + 1, w * .62), q(u + 6, w * .1), q(u + 5, -w * .3)], M.batRim, {flat: true, lift: -2.6}); o.line([q(u - 1.6, w * .7), q(u - .6, 0), q(u - 2, -w * .4)], 1, M.throat, {flat: true, lift: 1}) } s.lay(o, 0, 0)
+}
+// He takes it in both fists before his chest like a green branch and breaks it straight, joint by joint: between his hands it's a blade already, beyond them it still whips. Its head hangs over his fist, throat bare, and screams up at him
+export function breaks(bare) {
+  const s = new Sheet(248, 216, 0, 0), g = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0), o = new Sheet(248, 216, 0, 0), C = [80, 116], x = 100, y = 111
+  hangs(s, [36, 126], {swing: 14, gone: 1, kick: 0}); cries(g, 247 - C[0], C[1], -72, .7, {ears: 0}); h.lay(g, 247, 0, true); baked(h, [.1, -.6, .8], {low: .8, high: 5.8}); s.lay(h, 0, 0)
+  o.turn(0, 0, 78, .8, x, y); burst(o, 0, 0); o.straight(); const p = new Sheet(248, 216, 0, 0); done(p, [x - 2, y], [156, 100], 7.4); o.lay(p, 0, 0); whip(o, taper([[162, 99], [178, 96], [198, 86], [210, 68], [206, 46], [190, 36], [177, 44]], 10, 5)); o.turn(0, 0, 78, .8, x, y); flesh(o, 0, 0, 1, .6, .9); o.straight(); splits(o, 170, 92); baked(o, [.3, -.7, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
+  const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.breaks) limb(l).hand(e); return e
+}
 // Before: the same creature, whole and well, only by the neck. One has to know it for it to hurt
 export function whole() {
   const s = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0)
@@ -137,7 +151,7 @@ export function whole() {
   cries(h, 52, 62, 20, .72, {wide: 0, hurt: 0}); baked(h, [.2, -.55, .8], {low: .4, high: 5.6}); s.lay(h, 0, 0); limb(ARMS[0]).hand(s); return s
 }
 export function torn({hands = 1, view, bare} = {}) {
-  if (view === "whole") return whole(); if (view === "strikes" || view === "comes") return rises(bare, view === "comes")
+  if (view === "whole") return whole(); if (view === "breaks") return breaks(bare); if (view === "strikes" || view === "comes") return rises(bare, view === "comes")
   const s = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0), o = new Sheet(248, 216, 0, 0), a = beads(TOP, 7.4), c = beads(OVER, 7.4), b = beads(LOW, 7.4)
   wing(s, [36, 120], [27, 99], [[4, 124], [5, 150], [22, 160]], [38, 150]); wing(s, [79, 118], [93, 148], [[106, 184], [97, 197], [86, 196]], [80, 164], .4); leg(s, [46, 172], [30, 186], [36, 201], 20); leg(s, [74, 172], [86, 190], [76, 203], -10)
   trunk(s); wound(s); baked(s, [.4, -.6, .65], {low: .2, high: 4.8, at: [80, 130], far: 100})
