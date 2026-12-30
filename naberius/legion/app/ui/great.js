@@ -17,6 +17,19 @@ function stone(s, X, Y, {a, b, open, red, run, beam}) {
     else { const [i, base] = h, k = i ? b : a, [cx, cy, size] = SOUL[i], e = Math.hypot((u - cx) * 1.3, v - cy), flame = Math.abs(u - cx) < size * (1.8 - Math.abs(v - cy) * .32); t = base + (e < 3 + 5 * k ? 1 : 0) + (e < 1 + 5 * k ? 1 : 0); if (flame) t = Math.abs(u - cx) < .8 && Math.abs(v - cy) < size * (1 + 2 * k) ? (i ? 5 : 4) : i ? 4 : 3; else if (VEINS.some(p => near(p, u, v) < .5)) t = 3; else t = Math.min(3 + (k > .7 && e < 4 ? 1 : 0), t); if (!on(u - 1, v) || !on(u + .2, v - 1)) t = Math.max(t, 3); else if (!on(u + 1, v) || !on(u - .2, v + 1)) t = Math.max(t, 1) }
     s.put(X + x, Y + y, T[t][0], 0, 0, T[t][1]) }
 }
+// The same stone before it's one: its two halves come from above, tilted, their broken sides towards each other, and between them stands the light they are going to hold.
+// far: 1 as far apart as in the last picture, 0 one stone. base: how far below its middle the light begins. The light itself is narrow and ends in tongues, well above both halves
+export function broken(s, X, Y, {far = 1, lit = 1, red, base = 24}) {
+  const T = [[M.pelt, 0], [M.lining, 1.4], [red[0], red[1](-2)], [red[0], red[1](-.6)], [red[0], red[1](.8)], [red[0], red[1](3)]], WAY = [[[-9, -2.4], -13], [[8.4, 1.4], 17]]          // on this drawing the old one's half is the left one, before it's laid the other way round
+  const beam = (y, w) => { const x = .9 * Math.sin(y * .5) + (y < -20 ? (y + 20) * .16 : 0); for (let u = -w; u <= w; u += .5) s.put(Math.floor(X + x + u), Math.floor(Y + y), T[5][0], 0, 0, Math.abs(u) < w * .5 ? T[5][1] : Math.abs(u) < w * .8 ? T[4][1] : T[3][1]) }
+  for (const i of [0, 1]) { const [[dx, dy], deg] = WAY[i], a = deg * far * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), at = (x, y) => { const q = (x + .5 - dx * far) / .9, r = (y + .5 - dy * far) / .9, u = q * c + r * n, v = -q * n + r * c; return [u - (v + 6) * .12, v] }, on = (x, y) => HALF[i].find(([p]) => inside(p, ...at(x, y)))
+    const has = (x, y) => on(x, y) || on(x - .7, y) && on(x + .7, y)
+    for (let y = -40; y < 34; y++) for (let x = -34; x < 34; x++) if (!has(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([p, q]) => has(x + p, y + q))) s.put(X + x, Y + y, M.dark, 0, 0, 0)
+    for (let y = -40; y < 34; y++) for (let x = -34; x < 34; x++) { const h = has(x, y); if (!h) continue; const [u, v] = at(x, y), e = near(RIFT, u, v), [cx, cy, size] = SOUL[i], soul = Math.hypot((u - cx) * 1.3, v - cy); let t = h === true ? 1 : h[1]
+      if (e < .8 && v < 12) t = 5; else if (e < 1.9 && v < 15) t = 4; else if (soul < 1.6) t = 4; else if (VEINS.some(p => near(p, u, v) < .5)) t = 3; else { t = Math.min(3, t + (e < 4.4 && v < 10 ? 1 : 0)); if (!has(x - 1, y) || !has(x, y - 1)) t = Math.max(t, 3); else if (!has(x + 1, y) || !has(x, y + 1)) t = Math.max(t, 1) }
+      s.put(X + x, Y + y, T[t][0], 0, 0, T[t][1]) } }
+  if (lit > .1 && far > .1) { for (let y = base; y > -26; y -= .5) beam(y, y > base - 3 ? 2.6 : 1.7); for (const [x, y, l, d] of [[-1, -26, 13, -.34], [-1.6, -20, 9, -.8], [-.4, -19, 8, .5]]) for (let j = 0; j < l; j += .5) { const w = 1.4 * (1 - j / l); for (let u = -w; u <= w; u += .5) s.put(Math.floor(X + x + d * j + u), Math.floor(Y + y - j), T[5][0], 0, 0, Math.abs(u) < w * .45 ? T[5][1] : T[4][1]) } }
+}
 // ---- the head, 34 dots wide. Left of the scar the skull of the old one, right of it the new one; bone and hide are bitten into each other. 0,0 is the crown, y goes down
 const SCAR = [[1, -1], [3.6, 3], [-1, 6.4], [2.6, 10], [-2.4, 13.6], [-1.4, 18], [-3, 21], [1.4, 24.4], [-1, 28], [1.8, 32], [0, 38]]
 const at = (l, y) => { let i = 1; while (i < l.length - 1 && l[i][1] < y) i++; return mix(l[i - 1][0], l[i][0], Math.max(0, Math.min(1, (y - l[i - 1][1]) / (l[i][1] - l[i - 1][1])))) }
@@ -76,6 +89,7 @@ export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 
   for (let i = 5; i < cut; i += 6) { const h = thick(i) / 2 - .2, [x, y] = side(i, h), [X, Y] = side(i, -h); s.line([[x, y], [X, Y]], 1, i % 12 === 5 ? M.eye : M.dark, {lift: i % 12 === 5 ? -1.6 : 0}) }
   s.line(C.slice(cut), C.slice(cut).map((_, i) => thick(i + cut) + .5), M.claw, {tone: (x, y, t) => 0}); s.line(C.slice(cut + 2, n - 3).map((_, i) => side(i + cut + 2, thick(i + cut + 2) * .24).slice(0, 2)), 1.2, M.claw, {lift: 2.2}) }
   // ---- the stone: driven into the crown from above
+  if (only && only.includes("halves")) { const [X, Y] = s.map([-2, -146]).map(Math.round); broken(s, X, Y, {far: tear, lit, red}) }          // tear: how far from being one, 0 to 1
   if (on("stone")) { const [X, Y] = s.map([-2, -146]).map(Math.round); stone(s, X, Y, {a, b, open: 1 + tear * .7, red, run: run < 0 ? 99 : run * 38 - 18, beam}) }
   // ---- the face
   const [ox, oy] = [FX, FY], T = tear, low = face === "scream" ? 8 : face === "beaten" ? 9 : 0, there = (dx, dy, draw) => { s.turn(0, 0, LEAN + rock, 1); const m = s.m.slice(), [X, Y] = s.map([ox + dx, oy + dy]); s.m = [1, 0, 0, 1, Math.round(X) - s.ox, Math.round(Y) - s.oy]; draw(); s.m = m }
@@ -87,7 +101,7 @@ export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 
   if (on("live")) there(T, -T * .25 + sink, () => { s.group(() => s.poly(LEAF, M.pelt, {flat: true, lift: 2}), M.batRim, 0); s.poly([[0, 13.4], [1.8, 17], [1, 20], [-1, 20], [-1.4, 17]], M.pelt, {flat: true, lift: 0}); for (const x of [-2.4, 1.6]) s.dot(x, 22.4, M.dark, 0, 1, 1) })
   if (T > 1 && !only) there(0, 0, () => { for (const [n, y] of [2, 6, 9, 14, 19, 24, 27, 31, 35].entries()) { const x0 = at(SCAR, y), h = -T * .25 + sink, gone = [6, 2, 7, 4].indexOf(n) < torn && [6, 2, 7, 4].includes(n); if (gone) { for (let j = 0; j < 3.6; j += .5) for (const [x, Y0] of [[x0 + .6, y], [x0 + T - .6, y + h]]) { const [X, Y] = s.map([x, Y0 + j]); s.put(Math.floor(X), Math.floor(Y), M.eye, 0, 0, j > 2.6 ? .8 : -.6) } continue }          // snapped: two ends that hang
     for (let x = x0; x <= x0 + T; x += .5) { const k = (x - x0) / T; if (y > 12 && y < 25 && k > .45) continue; const [X, Y] = s.map([x, y + h * k + 1.6 * Math.sin(Math.PI * k) * (y % 2 ? 1 : -.4)]); s.put(Math.floor(X), Math.floor(Y), M.eye, 0, 0, k < .25 || k > .8 ? .8 : -.6) } } })
-  if (hold > .05 && on("live")) there(0, 0, () => grab(s, hold, T, T * .25 - sink))
+  if (hold > .05 && (only ? only.includes("fingers") : true)) there(0, 0, () => grab(s, hold, T, T * .25 - sink))
   if (blood > 0) for (let i = 0; i < 16; i++) { const v = 16 + 34 * grain(i, 3), w = -2.6 + 3 * grain(i, 8), x = 3 + v * Math.sqrt(blood) * Math.cos(w), y = -108 + v * Math.sqrt(blood) * Math.sin(w) + 46 * blood * blood; if (grain(i, 5) > blood * 1.1 - .3) { put(x, y, M.eye, 0); if (i % 3 === 0) put(x + 1, y, M.eye, 0), put(x, y + 1, M.eye, -1); if (blood < .5) put(x, y - 1, M.eye, -1) } }
   s.straight(); const o = new Sheet(118, 200, 68, 190); o.lay(s, 0, 0, true); o.more = {heart: [2, -146]}; return o          // it stands with the wing away from him, the stone towards his faces
 }

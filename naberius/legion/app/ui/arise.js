@@ -14,10 +14,14 @@ const piece = (to, from, X, Y, test, dx, dy, air = 1) => {
 }
 // A sinew from one piece to the next, thick where it holds and thin between, with its own slack
 const sinew = (s, a, b, slack = 2, w = 2) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2); for (let i = 0; i <= n; i++) { const k = i / n, x = mix(a[0], b[0], k), y = mix(a[1], b[1], k) + slack * Math.sin(Math.PI * k), t = Math.abs(k - .5) > .32 ? w : 1; for (let j = 0; j < t; j++) s.dot(x + j, y, M.eye, k < .2 || k > .85 ? -.4 : -1.4) } }
+// One of the old one's fingers: three bones with a gap at each joint, bent over what it grips, and the claw at its end stuck in flesh
+const finger = (s, p, w) => { for (let i = 0; i < 3; i++) s.line([p[i], p[i + 1]], [w + 2.6 - i * .5, w + 2.2 - i * .6], M.dark); s.dot(p[1][0] - 2, p[1][1] - 2, M.dark, 0, 5, 5)
+  for (let i = 0; i < 3; i++) { const [a, b] = [p[i], p[i + 1]], g = i === 2 ? 0 : 1.2 / Math.hypot(b[0] - a[0], b[1] - a[1]), q = [mix(a[0], b[0], g), mix(a[1], b[1], g)], r = [mix(a[0], b[0], 1 - g), mix(a[1], b[1], 1 - g)], v = w - i * .5; s.line([q, r], i === 2 ? [v, .7] : [v + .4, v - .7], M.claw, {lift: .4}); s.line([[q[0], q[1] - v * .3], [r[0], r[1] - (i === 2 ? 0 : v * .3)]], 1, M.claw, {lift: 2.8}) }
+  const [x, y] = p[3]; for (const j of [0, 1, 2, 3]) s.dot(x, y + 1 + j, M.eye, j === 3 ? .6 : -.8); s.dot(x + 1, y + 1, M.eye, -1) }
 // far: how many dots the pieces still have to go, 1 as in the last picture, 0 home. light: how bright the stone is. X, Y: where its foot stands
 export function arise({far = 1, light = 1, lit = 1, X = 40, Y = 194, front = 0, gun = null} = {}) {
   const s = new Sheet(132, 196, 0, 0), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], o = {lit, a: 1, b: 1, face: "scream"}, part = (...only) => great({...o, only}); if (front) return s
-  const wood = part("wood"), bone = part("bone"), stone = great({...o, tear: 13 * far, beam: far > .15, only: ["stone"]}), all = () => true
+  const wood = part("wood"), bone = part("bone"), stone = part("stone"), all = () => true
   // the last of the blood climbs up the shaft in drops, longer the faster they are, and all of them want to the stone
   for (const [x, y, l] of [[-8, 14, 3], [7, 24, 4], [-9, 38, 5], [10, 47, 5], [-7, 56, 4], [22, 74, 6], [-24, 70, 5]]) { for (let j = 0; j < l * far; j++) s.dot(X + x * (1 - .1 * j / l), Y - y - j, M.eye, j > l - 2 ? 0 : -1); s.dot(X + x + 1, Y - y - l + 1, M.eye, -1) }
   // the wing first, it's behind everything and still hangs in its strings
@@ -28,10 +32,12 @@ export function arise({far = 1, light = 1, lit = 1, X = 40, Y = 194, front = 0, 
   if (gun) gun(s, X + DRUM[0], Y + DRUM[1])
   // the wood under and over his fist: joints that don't sit in each other yet
   piece(s, wood, X, Y, (x, y) => y > -84, 0, 0)          // the shaft is whole already, it grew first
-  // the light shoots out of the mouth of the gun, and the two halves of the stone close round it as the two halves of the head do round the barrel
-  piece(s, stone, X, Y - 3 * far, all, 0, 0, 1)
-  // the two halves of the head close round the barrel
-  const dead = part("dead"), live = part("live"); for (const [y, k] of [[-126, 0], [-120, 2], [-112, -1], [-104, 2], [-97, 0]]) if (far > .2) sinew(s, [X - 6 - 11 * far, Y + y + 3], [X + 6 + 10 * far, Y + y], k * 1.4)
-  piece(s, live, X, Y, all, -11 * far, 3 * far, 2); piece(s, dead, X, Y, all, 10 * far, -1 * far, 2)
+  // the light shoots out of the mouth of the gun, and out of it the stone is made: its two halves come from both sides and shut on it
+  piece(s, far > .05 ? great({...o, tear: far, only: ["halves"]}) : stone, X, Y - 2 * far, all, 0, 0, 1)
+  // the two halves of the head shut round the barrel and lie over it, the old one's brow over its mouth. The old one's fingers go right round it and hook into the other's face
+  const dead = part("dead"), live = part("live"), L = [-8 * far, 4 * far], D = [6 * far, -5 * far]
+  for (const [y, k] of [[-118, 3], [-107, 4], [-96, 3]]) if (far > .2) sinew(s, [X - 4 + L[0], Y + y - 2], [X + 2 + D[0], Y + y + D[1]], k * far)
+  piece(s, live, X, Y, all, ...L, 2); piece(s, dead, X, Y, all, ...D, 2)
+  if (far > .05) { const F = (x, y) => [X + 6 + x + D[0], Y - 131 + y + D[1]], T = (x, y) => [X + 6 - x + L[0], Y - 131 + y + L[1]]; for (const [a, b, up, down, w] of [[[4, 5], [13, 2], 5, 1, 3.4], [[2, 14.6], [8, 19.6], 4, 1, 3.4], [[3, 26], [8, 36], 4, 2, 3]]) { const f = F(...a), t = T(...b), at = (k, h) => [mix(f[0], t[0], k), mix(f[1], t[1], k) - h]; finger(s, [f, at(.36, up), at(.76, up * .8 - down * .4), t], w) } }
   return s
 }
