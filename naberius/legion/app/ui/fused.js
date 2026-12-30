@@ -45,13 +45,15 @@ export function* fuses(me, {called = () => false} = {}) {
     if (!shut) { me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR") } me.run(stands(me), "stone")
   }
 }
+// Each time it tugs, and hardest when it's ripped back, the strips on the staff are thrown out and swing on (hides.js)
+const jolts = (s, i) => { const hard = i === 124 ? 4 : SOUNDS.some(([at, w]) => at === i && w === "tugs") ? 1 : 0, now = s.time - (s.hung || 0); if (hard) s.jolts = [...(s.jolts || []).filter(([at]) => now - at < 6), [now, hard]] }
 // Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
 export const RARE = [1500, 3300]
 export function* stands(me, first = me.between(...RARE)) {
   const {s} = me; let n = 0, left = 24 * first; const free = () => !me.up && !me.called && !me.quirk && !me.asleep && !me.dozes && !s.away && s.staffX == null && !(me.hot > 1), calm = rests(0), near = g => Math.abs(g.a - calm.a) + Math.abs(g.b - calm.b) < .3
   while (s.grand) {
     if (s.lent) { s.grand = {a: .125, b: .125, face: "beaten"}; yield 6; continue }          // its light is on his finger (lends.js): it hangs there and waits
-    const g = s.grand = rests(n / 24); if (left <= 0 && free() && near(g)) { for (let i = 0; i < 192; i++) { s.grand = {...life(i / 24), once: i > 40 && i < 184}; says(me, SOUNDS, i); if (i === 124) me.onFeel?.("tap"); yield 1 } n = 0; left = 24 * me.between(...RARE); continue }
+    const g = s.grand = rests(n / 24); if (left <= 0 && free() && near(g)) { for (let i = 0; i < 192; i++) { s.grand = {...life(i / 24), once: i > 40 && i < 184}; says(me, SOUNDS, i); jolts(s, i); if (i === 124) me.onFeel?.("tap"); yield 1 } n = 0; left = 24 * me.between(...RARE); continue }
     n += 2; left -= 2; yield 2
   }
 }
