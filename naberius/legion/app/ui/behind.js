@@ -5,7 +5,7 @@ import {grain, soft} from "./paint.js"
 import {W, H, TONE, BRICKS, JOINTS, FISTS, WIDE, GONE, lays} from "./bricks.js"
 import {CHARMS, NOTE, charm, palette} from "./charms.js"
 import {blow, strike, slit, gleam, pull} from "./blow.js"
-import {BLOOD} from "./stone.js"
+import {BLOOD, RED} from "./stone.js"
 export const TOP = 30, FOOT = 30, LOW = H - 23          // so many rows at the top and at the foot belong to the buttons: painted once and never again
 const S = 1000, EIGHT = 125, TWELVE = 84, FILM = 42, DARK = new Map(TONE.map((c, i) => [c, TONE[Math.max(0, i - 2)]])), darker = c => DARK.get(c) ?? c, tilted = down => Math.min(.09, down * .004)
 // The help rolled up. rolled: where its roll begins and how thick it is; it gets thinner the more paper it has given away. roller: one dot of it, a across, j down. The light runs over it once, along it lies the loose edge; at the right one looks into it, and its turns never end flush
@@ -17,7 +17,7 @@ const roller = (a, j, D, x0, x1) => {
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
     const c = this.canvas = document.createElement("canvas"); c.width = W; c.height = H; c.className = "behind"; c.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none"; root.append(c); this.at = c.getContext("2d")
-    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], hit: null, loose: 0, shake: [0, 0], shook: [0, 0], touch: -1e9, big: "", bare: null, note: null, help: true, paper: NOTE, words: null})
+    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], hit: null, loose: 0, shake: [0, 0], shook: [0, 0], touch: -1e9, big: "", bare: null, note: null, help: true, paper: NOTE, words: null, rim: null})
     this.seen = () => { if (document.hidden) this.stands(); else this.goes() }; document.addEventListener("visibilitychange", this.seen)
   }
   any(a = 0, b = 1) { return a + (b - a) * .999 * grain(this.n++ % 9973, this.seed) }
@@ -55,6 +55,9 @@ export class Behind {
         const a = down ? x - q.x - Math.round((part < 1 ? 0 : Math.min(3, down * .15)) * Math.sin((y - q.y - down) * .11 - down * .09)) : x - q.x, b = down ? y - q.y - down - Math.round((a - q.w / 2) * tilt + (part < 1 ? 0 : 1.5) * Math.sin(a * .06 + down * .1)) : y - q.y + (y - q.y > q.h - 26 ? short : 0); if (a < 0 || a >= q.w || b < 0 || b >= end + (part < 1 ? 4 : 0)) continue; let v = b < from ? q.dots[b * q.w + a] : roller(a, b - from, thick, 14, q.w - 14); if (part < 1 && !v && b > from + 2 && roller(a - 2, b - from - 4, thick, 14, q.w - 14)) v = 14; if (!v) continue; const k = y * W + x; pix[k] = v === 14 ? darker(pix[k]) : P[v]
       }
     }
+    if (this.rim) {          // the light of the fire beside it: on what's light more, in the joints none, and gone after eight dots
+      const {left, right, heat = 1} = this.rim, R = RED[this.head] || RED.box; for (let y = y0; y < y1; y++) if (left[y] + right[y]) for (const [e, way] of [[W / 2 - left[y], 1], [W / 2 - 1 + right[y], -1]]) for (let q = 0; q < Math.min(8, left[y] + right[y]); q++) { const x = e + way * q; if (x < x0 || x >= x1) continue; const k = y * W + x, c = pix[k], v = Math.round(heat * ((c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255)) / 110 * (1 - q / 8)); if (v > 0) pix[k] = R[Math.min(4, v)] }
+    }
     for (const b of this.bits) { const x = Math.round(b.x), y = Math.round(b.y); if (x >= x0 && x < x1 && y >= y0 && y < y1) pix[y * W + x] = b.hot && y < b.end - 7 ? P[b.hot] : b.c }
   }
   // ---- time. Each act is a generator that gives how many ms until its next picture. All of them keep to the same beat of 24 a second, so what moves at the same time is one picture. It stands still while nobody can see it
@@ -69,12 +72,14 @@ export class Behind {
   stands() { clearTimeout(this.timer); this.timer = 0; if (this.began !== undefined) this.now = Math.max(this.now, Math.min(performance.now() - this.began, ...this.acts.map(a => a.due))); this.began = undefined }
   // ---- what the others call
   shows({cut = null, head = "box"} = {}) {
-    if (!this.lay || this.lives) return; this.lives = true; this.head = head; this.colours = palette(head); this.big = ""; this.last = -1; this.touch = -1e9; if (cut) { this.act(this.heals(cut)); this.act(this.draught(cut[0] < cut[2] ? 1 : -1), 900) }
+    if (!this.lay || this.lives) return; this.lives = true; this.head = head; this.colours = palette(head); this.big = ""; this.last = -1; this.touch = -1e9; if (cut) { this.act(this.heals(cut)); this.act(this.draught(Math.sign(cut[2] - cut[0])), 900) }
     this.act(this.air(), 14 * S); this.act(this.light(), 24 * S); this.act(this.fire(), 45 * S); this.act(this.fists(), 100 * S)          // the first of each comes sooner than they do later on: whoever has just come should see that it lives
   }
   // Somebody plays over there: they strike half as often, with half the light. A finger on the field: nobody strikes now
   plays(on) { this.quiet = !!on }
   touched() { this.touch = this.began === undefined ? this.now : performance.now() - this.began }
+  // What has hung before the wall burns away from the middle to both sides, and its fire lights the stones along its edge. left, right: how many dots are open already in each row, counted from the middle; heat: how strong. null when it's over. His own sign is the first thing one sees in the gap: it shines while the fire passes, once
+  glows(rim) { for (const o of [this.rim, rim]) if (o) for (let y = TOP; y < LOW; y += 32) for (const [far, way] of [[o.left, -1], [o.right, 1]]) { let a = W, b = 0; for (let k = y; k < Math.min(LOW, y + 32); k++) if (o.left[k] + o.right[k]) { a = Math.min(a, far[k]); b = Math.max(b, far[k]) } if (a <= b) { const x = [W / 2 + way * (a - 9), W / 2 + way * (b + 1)]; this.marks(Math.min(...x), y, Math.max(...x), y + 32) } } this.rim = rim; const i = CHARMS.findIndex(p => p.stays), n = rim ? rim.left[68] + rim.right[68] : 0, lit = n < 4 || n > 150 ? 0 : n < 16 || n > 90 ? .5 : .8; if ((this.poses[i].lit || 0) !== lit) this.hangs(i, {lit}); this.paints() }
   // The paper with the help on it: it unrolls, and when it isn't needed any more it drops off its nail. paper: NOTE or LIST from charms.js; if another one hangs there, that one drops first
   helps(on, paper = this.paper) { on = !!on; if (on === this.help && paper === this.paper) return; this.help = on; if (!this.lay) { this.paper = paper; return } this.acts = this.acts.filter(a => a !== this.hangsHelp); this.hangsHelp = this.act(this.changes(on, paper)) }
   noted(n) { for (const p of [n?.p, this.note?.p]) if (p) this.marks(p.x - p.w / 2 - 20, p.y - 6, p.x + p.w / 2 + 22, n?.down || this.note?.down ? LOW : H - FOOT); this.note = n; this.says(n) }
@@ -96,7 +101,7 @@ export class Behind {
       this.poses.forEach((o, i) => { if (o.burn) this.hangs(i, end ? {bare: true} : {...o, burn: Math.min(1, o.burn + .3)}); else if (o.grow !== undefined) { if (end) this.hangs(i, o.grow > .8 ? {} : {bare: true}) } else if (!o.bare) this.hangs(i, end ? {} : {sway: Math.trunc((o.sway || 0) / 2), lift: (o.lift || 0) / 3, fold: o.fold, much: (o.much || 0) / 2}) }); this.marks(0, TOP + 1, W, H - FOOT); yield 42
     }
   }
-  hides() { this.stands(); if (this.words) Object.assign(this.words.style, {visibility: "", clipPath: "", transform: ""}); this.acts.length = 0; this.lives = this.lay = this.sails = false; this.rests = []; this.poses = []; this.dirty = []; this.loose = 0; this.note = this.hit = this.image = this.pix = this.wall = this.bare = null; this.bits = []; this.scars = []; this.shake = [0, 0]; this.shook = [0, 0]; this.at.clearRect(0, 0, W, H) }
+  hides() { this.stands(); if (this.words) Object.assign(this.words.style, {visibility: "", clipPath: "", transform: ""}); this.acts.length = 0; this.lives = this.lay = this.sails = false; this.rests = []; this.poses = []; this.dirty = []; this.loose = 0; this.note = this.rim = this.hit = this.image = this.pix = this.wall = this.bare = null; this.bits = []; this.scars = []; this.shake = [0, 0]; this.shook = [0, 0]; this.at.clearRect(0, 0, W, H) }
   gone() { this.hides(); document.removeEventListener("visibilitychange", this.seen); this.canvas.remove() }
   // ---- what happens on it. Of the great ones there's never more than one at a time
   *turn(name, play) { while (this.big || name === "fists" && (this.note || this.now - this.touch < 3 * S)) yield this.any(3, 7) * S; this.big = name; yield* play(); this.big = "" }
@@ -111,11 +116,11 @@ export class Behind {
   *fists() { for (;;) { yield* this.turn("fists", () => this.blows()); yield this.any(180, 300) * S * (this.quiet ? 2 : 1) } }
   // A draught, from one side across. Paper on one nail doesn't swing: a fold runs down through it, in less than a second, and flicks its free end; then the next one, weaker, and it hangs still again. Each paper has its own time
   *draught(way = 1, hard = 1) {
-    const from = this.now, last = [1, .6, .3, 0, 0], all = CHARMS.map((p, i) => ({i, at: (way > 0 ? p.x : W - p.x) * 4.2 + 260 * this.any(), beat: 600 + 190 * this.any(), much: (.74 + .26 * this.any()) * hard * (p.long < 40 ? .85 : 1), was: ""}))
+    const from = this.now, last = [1, .6, .3, 0, 0], all = CHARMS.map((p, i) => ({i, dir: way || (p.x < W / 2 ? -1 : 1), at: (way > 0 ? p.x : way ? W - p.x : Math.abs(p.x - W / 2)) * 4.2 + 260 * this.any(), beat: 600 + 190 * this.any(), much: (.74 + .26 * this.any()) * hard * (p.long < 40 ? .85 : 1), was: ""}))
     for (;;) {
       const t = this.now - from; let busy = false; for (const o of all) {
         const u = t - o.at, p = this.poses[o.i], n = Math.max(0, Math.floor(u / o.beat)), k = u / o.beat - n; if (n < 4) busy = true; if (u < 0 || n > 4 || p.bare || p.burn || p.held || p.grow !== undefined) continue
-        const a = o.much * last[n], before = n ? o.much * last[n - 1] : 0, end = Math.max(a * Math.max(0, (k - .72) / .28) ** 1.5, before * Math.max(0, 1 - k * 2.1) ** 1.4), fold = Math.round(k * (CHARMS[o.i].long + 9)) - 4, pose = {fold: a > .1 ? fold : 0, much: a > .1 ? a : 0, sway: Math.round(way * 3.6 * end), lift: Math.round(4 * end) / 8, flip: way * Math.round(8 * Math.max(0, end - .3))}, key = Object.values(pose).join(); if (key !== o.was) { o.was = key; this.hangs(o.i, n > 3 ? {} : pose) }
+        const a = o.much * last[n], before = n ? o.much * last[n - 1] : 0, end = Math.max(a * Math.max(0, (k - .72) / .28) ** 1.5, before * Math.max(0, 1 - k * 2.1) ** 1.4), fold = Math.round(k * (CHARMS[o.i].long + 9)) - 4, pose = {fold: a > .1 ? fold : 0, much: a > .1 ? a : 0, sway: Math.round(o.dir * 3.6 * end), lift: Math.round(4 * end) / 8, flip: o.dir * Math.round(8 * Math.max(0, end - .3))}, key = Object.values(pose).join(); if (key !== o.was) { o.was = key; this.hangs(o.i, n > 3 ? {} : pose) }
       } if (!busy) return; yield FILM
     }
   }

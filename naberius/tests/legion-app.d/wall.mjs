@@ -6,13 +6,18 @@ const canvas = () => { const c = {style: {}, remove() { c.gone = true }}; let f;
 globalThis.document = {hidden: false, createElement: canvas, addEventListener(n, f) { heard.add(f) }, removeEventListener(n, f) { heard.delete(f) }}
 const real = {setTimeout, clearTimeout}; Object.defineProperty(performance, "now", {value: () => clock, configurable: true}); globalThis.setTimeout = (f, ms) => { alarms.set(++ids, [clock + ms, f]); return ids }; globalThis.clearTimeout = id => alarms.delete(id)
 const waits = ms => { const end = clock + ms; for (;;) { let k = 0; for (const [id, a] of alarms) if (a[0] <= end && (!k || a[0] < alarms.get(k)[0])) k = id; if (!k) break; const [at, f] = alarms.get(k); alarms.delete(k); clock = Math.max(clock, at); f() } clock = end }          // time as the page has it, only faster
-const {Behind, TOP, LOW} = await import(U + "/behind.js"), {CHARMS} = await import(U + "/charms.js"), CUT = [6, 14, 242, 198]
+const {Behind, TOP, LOW} = await import(U + "/behind.js"), {CHARMS} = await import(U + "/charms.js"), CUT = [124, 0, 124, 216]
 const made = seed => { const w = new Behind({append() {}}, seed); for (const _ of w.ready()); return w }, strips = w => [...w.canvas.dots.slice(0, TOP * W), ...w.canvas.dots.slice(LOW * W)].join()
 const same = (w, when) => { const had = w.canvas.dots.slice(), was = [put.times, put.dots, put.last]; w.marks(0, TOP + 1, W, LOW); w.paints(); [put.times, put.dots, put.last] = was; for (let k = 0; k < had.length; k++) if (had[k] !== w.canvas.dots[k]) return no(false, `${when}: the dot ${k % W}, ${Math.floor(k / W)} isn't what it would be if all were painted anew`) }
 
 { // before it's shown it stands there whole and does nothing, and calls in the wrong order do no harm
   const w = new Behind({append() {}}, 1); w.hush(); w.hides(); w.shows(); for (const _ of w.falls({cut: CUT})); no(!alarms.size, "a clock runs before there's a wall"); for (const _ of w.ready()); const n = put.times; waits(60e3); no(n && put.times === n && !alarms.size, "it paints before it's shown"); no(w.canvas.dots.every(v => v >>> 24 === 255), "the wall has holes")
   for (const _ of w.ready()); w.shows(); w.shows(); const one = alarms.size; no(one === 1, `${one} alarms instead of one`); w.hides(); w.hides(); no(!alarms.size && w.canvas.dots.every(v => !v), "something is left after hides()"); for (const _ of w.ready()); w.shows(); no(alarms.size === 1, "it doesn't come back"); w.gone(); no(!alarms.size && !heard.size, "gone() leaves something behind") }
+
+{ // what hung before it burns away: its light lies only beside the edge, goes along with it, and leaves nothing behind
+  const w = made(3), calm = w.canvas.dots.slice(), edge = strips(w), side = f => Uint8Array.from({length: H}, (_, y) => Math.max(0, Math.min(124, Math.round(f + 6 * Math.sin(y * .2))))); let lit = 0
+  for (let k = 0; k < 28; k++) { const left = side(k * 5 - 6), right = side(k * 5 - 4); w.glows({left, right, heat: 1}); same(w, `the fire at ${k}`); const d = w.canvas.dots; if (w.poses.some(p => p.lit)) lit++; for (let y = TOP + 1; y < LOW; y++) for (let x = 0; x < W; x++) { const i = y * W + x, near = Math.min(Math.abs(x - (124 - left[y])), Math.abs(x - (123 + right[y]))); if (d[i] !== calm[i] && near > 8 && (x < 90 || x > 134 || y < 36 || y > 108)) { no(false, `the fire at ${k} lights the dot ${x}, ${y}, ${near} away from its edge`); x = W; y = H } } }
+  w.glows(null); no(w.canvas.dots.every((v, i) => v === calm[i]) && strips(w) === edge, "the light of the fire leaves something behind"); no(lit > 5 && lit < 28, `his sign shines in ${lit} of 28 pictures`); w.gone() }
 
 for (const [seed, head] of [[137, "box"], [274, "go"], [411, "thor"]]) {          // it lives
   const w = made(seed), edge = strips(w), turns = {}; let was = "", bits = 0, still = 0; w.shows({cut: CUT, head}); w.helps(false); put.times = put.dots = 0
