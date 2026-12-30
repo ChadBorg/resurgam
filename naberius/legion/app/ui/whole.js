@@ -18,6 +18,13 @@ export const casts = (host, how = () => ({}), many = false) => {
   } }
   walk(host); return host.casts = now
 }
+// In plain words a name is two pieces, so that its end can still be seen when it's too long for its line. As signs it's one wherever there's room, or the last sign of the one and the first of the other would stand side by side
+// and nobody would have asked whether they may. room: from the icon to the edge, in pixels of the page. What stands at the right is measured with letters, never by asking the page: that would lay it out anew for every line
+const pen = document.createElement?.("canvas").getContext?.("2d"), wide = (w, font) => { pen.font = font; return pen.measureText(w).width }
+export const joins = (r, room) => {
+  const n = r.querySelector(".name"), [a, b] = n?.children || []; if (!b || !a.querySelector("bdi") || a.querySelector("[data-spell]")) return; const w = a.textContent + b.textContent, end = r.querySelector(":scope > .end"), right = end ? Math.max(0, ...[...end.childNodes].map(k => k.textContent ? wide(k.textContent, "500 13.5px Chakra") : 0)) : 0
+  if (wide(w, "600 18.5px Chakra") + right + 12 < room) { a.firstChild.textContent = w; b.remove() }
+}
 // What belongs to the line one is on: the words beside the buttons and the right side. When the light moves on they close, and a moment after the line itself one can read them
 const AFTER = 230
 export class Follows {

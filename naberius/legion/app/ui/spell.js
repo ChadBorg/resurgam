@@ -45,7 +45,7 @@ const turning = new Set(), near = new Set(); let beat = 0, flame = 0, later = []
 // Which words can be seen at all: only those change
 const eye = globalThis.IntersectionObserver && new IntersectionObserver(l => { for (const {target: {spell: s}, isIntersecting: v} of l) if (v) { near.add(s); s.wakes() } else { near.delete(s); s.bare() } })
 // One beat: whoever is due begins, and whatever turns is painted, nothing else
-const beats = () => { const now = performance.now(), go = lively && spells.on && !document.hidden; if (spells.deep) return shares(now, go); for (const s of near) { if (go && !s.known && !s.run && !s.waits) s.changes(now); if (s.flips.size) s.turnsOn() } }
+const beats = () => { const now = performance.now(), go = lively && spells.on && !document.hidden; if (spells.deep) return shares(now, go); for (const s of near) { if (go && s.on && !s.known && !s.run && !s.waits) s.changes(now); if (s.flips.size) s.turnsOn() } }
 // With all the text in signs there are three times as many words. So that it costs no more than the settings always did, only MOST of them are painted in one beat, and no more than NEW get their canvas;
 // whoever was passed over comes first the next time
 const MOST = 14, NEW = 2; let turn = 0
