@@ -30,6 +30,8 @@ export const tendon = (h, a, b, {slack = 0, w = 1.8, snapped = 0, raw = 0} = {})
 const strips = (h, A, B, {seed = 0, tight = 0, n = 5, hole = null}) => {
   const at = (u, v) => two(along(A, v), along(B, v), .5 + (u - .5) * (1 - .1 * tight * Math.sin(Math.PI * v))), rows = 14, gone = (u, v) => hole && ((u - hole[0]) / hole[2]) ** 2 + ((v - hole[1]) / hole[3]) ** 2 < 1 + .5 * (grain(Math.round(u * n) + seed, 29) - .5)
   for (let i = 0; i < n; i++) { const g = grain(i + seed, 13), to = i === 0 || i === n - 1 ? 1 : 1 - .15 * grain(i + seed, 19) - .03, ink = i === 0 || g < .34 ? "H0" : "H1"; for (let k = 0; k < rows; k++) { const v = k / rows, c = v + .5 / rows; if (c > to || gone((i + .5) / n, c)) continue; h.p(ink, [at(i / n, v), at((i + 1.08) / n, v), at((i + 1.08) / n, v + 1.06 / rows), at(i / n, v + 1.06 / rows)], 0) } if (g > .55) h.l("H2", [at((i + .5) / n, .2 + .5 * g - .1), at((i + .5) / n, .2 + .5 * g)], 1, 0) }
+  // here and there a thread of flesh goes across from one strand to the next, so that no gap runs through
+  for (let i = 0; i < n; i++) if (!i || grain(i + seed, 13) < .34) for (const v of [.2 + .16 * grain(i + seed, 37), .5 + .2 * grain(i + seed, 41)]) if (!gone((i + .5) / n, v)) h.l("H2", [at((i - .1) / n, v - .02), at((i + .5) / n, v + .02), at((i + 1.2) / n, v + .01)], 1.8, 0)
   if (hole) for (const [d, e] of [[-.45, -.2], [.3, .42]]) h.l("H2", [at(hole[0] + d * hole[2], hole[1] - hole[3]), at(hole[0] + (d + e) / 2 * hole[2], hole[1]), at(hole[0] + e * hole[2], hole[1] + hole[3])], 1, 0)
 }
 // its other side: his own black fur, turned over the last rib, in tufts
@@ -41,7 +43,8 @@ export function flank(s, h, rim, {ribs, feet = null, pull = 0, gap = 0, shreds =
     // the fur of its outside, only to be seen as a black fringe along both ends
     for (const [P, e] of [[ribs[0], -1], [ribs[n - 1], 1]]) { const Q = [], m = 6; for (let i = 0; i <= m; i++) { const p = along(P, i / m), d = toward(along(P, i / m - .1), along(P, i / m + .1)), k = e * (i % 2 ? 6 : 2.6) * (.8 + .5 * grain(i, 5)); Q.push([p[0] - d[1] * k, p[1] + d[0] * k + (i % 2 ? 2 : 0)]) } h.p("F1", [...P, ...Q.reverse()], 0) }
     for (let i = 0; i < n - 1; i++) hide(h, ribs[i], ribs[i + 1], {seed: 5 * i, tight: pull, open: i === 1 ? hole : null, bow: -1.4, sag: feet ? .24 : .1, ...(i === 1 && gap ? {nu: 9, nv: 9} : {})})
-    if (shreds) for (let i = 0; i < n; i++) { const [x, y] = ribs[i][0], l = shreds * (.55 + .8 * grain(i, 9)), k = sway * (1 + .3 * i); h.p(i % 2 ? "H1" : "H2", [[x - 3, y - 1], [x + 3, y - 1], [x + 2 + k * .5, y + l * .5], [x + k, y + l], [x - 1.6 + k * .5, y + l * .55]], 0) }
+    // what hangs from the roots is torn off, so each ends in its own way: two or three tips, and one of them is only a thread
+    if (shreds) for (let i = 0; i < n; i++) { const [x, y] = ribs[i][0], l = shreds * (.5 + .9 * grain(i, 9)), k = sway * (1 + .3 * i), q = (a, b) => [x + a + k * b, y + l * b], c = 1.2 * (grain(i, 31) - .5), short = .45 + .3 * grain(i, 33); h.p(i % 2 ? "H1" : "H2", [q(-3.2, 0), q(3.2, 0), q(2.8 + c, .3), q(3.4 + c, short), q(1.2 + c, short - .16), q(.9 + c, .62), q(c, 1), q(-.6 + c, .66), q(-1.8, short + .1), q(-2.8 - c, short + .22), q(-2.6, .3)], 0); if (l > 9) h.l(i % 2 ? "H2" : "H1", [q(-1.6, .1), q(-1.2 + c, .5)], 1, 0); if (i % 2) h.l("H2", [q(-2.4, short), q(-3.4 - c, short + .4)], 1, 0) }
   }, rim, -.4)
   // under each root hangs what tore off with it, no two of the same length
   if (feet) for (let i = 0; i < n; i++) { const [x, y] = feet[i], l = 4 + 7 * grain(i, 9) * pull; h.p(i % 2 ? "H1" : "H2", [[x - 2.6, y - 2], [x + 2.6, y - 2], [x + 1 + sway, y + l], [x - .6 + sway, y + l * .8]], 0) }
