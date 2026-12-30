@@ -3,7 +3,7 @@
 // Learned: a change hurts when it comes in stages, one part of the body after the other, each with a rest in which one sees it tremble; what is torn open is torn open by something that wants out (reference/revolver/LEARNED.md, "The body that becomes the gun")
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {smith, parts, FIST} from "./smith.js"
-const {R, HINGE, JAW, GEM, pen, done, moved, beside, shaft, knob, meat, sinew, nail, drum, steelBack, steelFore, trigger, grip, skull, heart, ribs, plate, blade, upper, forearm, hand, stone, claws, shine, elbow} = parts
+const {R, HINGE, JAW, GEM, pen, done, moved, beside, shaft, knob, meat, sinew, nail, drum, steelBack, steelFore, trigger, grip, skull, heart, RIBS, ribs, plate, blade, upper, forearm, hand, stone, claws, shine, elbow} = parts
 const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 // ---- its hide: black, a pale line round it, one plane towards the light, ridges only where a bone is under it
 const pelt = (p, q, planes = []) => { p.l("PR", [...q, q[0]], 2); p.p("P1", q); for (const [t, v] of planes) p.p(t, v) }
@@ -14,7 +14,7 @@ const web = (p, {S, E, W, F, hip, skin = 1}) => {
   for (let i = 0; i < all.length - 1; i++) { const a = all[i], b = all[i + 1], q = [i ? W : W, a, dip(a, b, k * .8), dip(a, b, k), b, ...(i === all.length - 2 ? [S, E] : [])]; p.l("PR", [a, dip(a, b, k * .8), dip(a, b, k), b], 2); p.p("M0", q); p.p("M1", [W, lerp(W, a, .86), dip(lerp(W, a, .8), lerp(W, b, .8), k), lerp(W, b, .2)]) }
 }
 const fingers = (p, F) => { for (const f of F) { p.l("K", f, 3.4, 2.4, 3); p.l("P3", f, 2, 1, 3) } }
-// ---- its head while it still has a face. at the same places as the skull that's under it. jaw: how far it screams, 0 to 1. eye: 0 shut, 1 wide, 2 rolled up
+// ---- its head while it still has a face. at the same places as the skull that's under it. jaw: how far it screams, 0 to 1. eye: 0 gone out, 1 afraid, 2 rolled up, 3 pressed shut, for the moments right after a blow
 const NECK = [37, -8]
 const head = (b, jaw = 1, eye = 1) => {
   const h = b.turned(JAW, 18 * jaw, 1), j = b.turned(JAW, -36 * jaw, 1)
@@ -33,7 +33,8 @@ const head = (b, jaw = 1, eye = 1) => {
   h.l("B1", [[9.6, -17], [20, -16.2], [31, -15.6]], 1.4); tooth(h, 12.6, -16.4, 3.4, 10); for (const x of [17, 20.4]) tooth(h, x, -16, 2, 3); tooth(h, 25, -15.8, 3, 6)
   // its eye, torn open, and what runs out of it
   h.p("K", [[21, -21.4], [24.4, -27], [32, -28.4], [34.4, -23.4], [29, -19]]); h.l("B1", [[22, -22.4], [25, -26.6], [31.6, -27.8]], 1)
-  if (eye > .3) { h.p("B2", [[23, -21.8], [25.6, -25], [31, -26.6], [32.8, -23.4], [28.6, -20.4]]); const [x, y] = eye > 1.5 ? [29.4, -25] : [27.4, -23]; h.o("K", x, y, .8); h.o("C3", x + 2.4, y - .6, .8) } else h.l("B2", [[23.6, -22], [28, -22.6], [32.6, -25]], 1.4)
+  if (eye === 3) { h.p("P1", [[21, -21.4], [24.4, -27], [32, -28.4], [34.4, -23.4], [29, -19]]); h.l("K", [[21.6, -21], [26, -22.4], [33, -26.4]], 2.6, 1.4); for (const d of [3.2, 6]) h.l("K", [[22, -21.6 - d], [26, -22.8 - d], [31.4, -26 - d * .7]], 1); h.l("B2", [[25, -20.4], [23.4, -15.4]], 1.6) }
+  else { h.p(eye ? "B2" : "B0", [[23, -21.8], [25.6, -25], [31, -26.6], [32.8, -23.4], [28.6, -20.4]]); if (eye) { const [x, y] = eye > 1.5 ? [29.4, -25] : [27.4, -23]; h.o("K", x, y, .8); h.o("C3", x + 2.4, y - .6, .8) } }
   h.l("P3", [[19.6, -25], [25, -29.6], [33.6, -30.6]], 1.8); h.l("B1", [[25, -19.4], [23.6, -17]], 1.4)
   // the near ear: long, laid back, torn at its edge
   pelt(h, [[33, -32], [40, -50], [45, -57], [46, -49], [48.4, -47], [46, -43], [47.6, -39], [44, -28], [39, -25]], [["P2", [[34, -32], [41, -49], [43.6, -53], [41, -42], [38, -30]]], ["M1", [[38, -32], [42.6, -46], [44.6, -51], [45, -42], [43, -31], [40, -28]]], ["B1", [[40, -32], [43.6, -44], [43.6, -36], [42, -31]]]])
@@ -61,8 +62,12 @@ const TUBE = 41, WRIST = -21
 const comes = (s, f, slide, has, o) => {
   const t = new Sheet(s.w, s.h, s.ox, s.oy); t.s = s.s; t.m = s.m; steelFore(pen(t, HINGE, 0).turned([0, 0], 0, 1, [TUBE * slide, 0]), o, has); if (slide > 0) { const [a, b, c, e, x, y] = t.m, det = a * e - b * c, d = new Uint32Array(t.data.buffer); for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (d[j * t.w + i]) { const u = i + .5 - t.ox - x, v = j + .5 - t.oy - y; if ((e * u - c * v) / det > WRIST + 2 * Math.sin(j * 1.7)) d[j * t.w + i] = 0 } } s.lay(t, 0, 0)
 }
-//   something under its skin. The stone, wandering: the hide over it is tight and glows
-const bulge = (b, [x, y], k) => { b.o("PR", x, y, 6.4 * k, 5.6 * k); b.o("R0", x, y, 5.4 * k, 4.6 * k); b.o("R1", x - .4, y - .6, 4.2 * k, 3.4 * k); b.o("R2", x - .8, y - 1, 2.6 * k, 2 * k); b.r("R3", x - 2, y - 2, x - 1, y - 2) }
+//   something under its skin. The stone, wandering: it has the corners of what it's going to be, it's dark, and the sinews go over it, lifted. steel: 1 when it's under the barrel already, which rises over it and cracks
+const bulge = (b, [x, y], [u, v], steel) => {
+  const l = Math.hypot(u, v) || 1, c = u / l, n = v / l, G = q => q.map(([p, s]) => [x + p * c - s * n, y + p * n + s * c]), form = [[-7.6, 0], [-3.6, -4.4], [3.6, -4.8], [7.6, -.6], [3.4, 4.4], [-3.4, 4.2]]; b.p("K", G(form.map(([p, s]) => [p * 1.2, s * 1.26])))
+  if (steel) { b.p("G2", G(form)); b.p("G3", G([form[0], form[1], form[2], [2, -1.6], [-3, -1]])); for (const q of [[[-7, .6], [-2, -.6], [2, 1], [7, -.4]], [[-2, -.6], [-3, -4]], [[2, 1], [3, 4.4]]]) b.l("R2", G(q), 1.4, 1); return }
+  b.p("R0", G(form)); b.p("R1", G([form[0], form[1], form[2], [3, -1], [-3, .6]])); b.o("R3", ...G([[-1, -2.4]])[0], .8); for (const s of [-2.6, 2.8]) b.l("T1", G([[-10, s * .7], [-3, s * 1.5], [3, s * 1.5], [10, s * .7]]), 1.2, 1.2, 4)
+}
 //   the stone in its breast while it's still the ring's: long, with hard edges, dull, and two of its own ribs lie across it like the bars of a cage
 const jewel = (b, x = 23, y = 7) => {
   const at = q => q.map(([u, v]) => [x + u, y + v]); b.p("K", at([[-10.4, 1.6], [-6, -5.6], [3, -8], [8.6, -3], [6, 5], [-3, 8]])); b.p("R0", at([[-9, 1.4], [-5.4, -4.4], [2.6, -6.6], [7, -2.6], [5, 4], [-2.6, 6.6]])); b.p("R1", at([[-9, 1.4], [-5.4, -4.4], [2.6, -6.6], [4, -2], [-3, 1.4]])); b.p("R2", at([[-6.6, -1.4], [-5, -4], [1.6, -5.8], [2.4, -3.4], [-3, -.4]])); b.l("R0", at([[-6, -2], [-1, -3], [2, -6]]), 1); b.l("B1", at([[-9, 3], [-4, 8.4]]), 1.4, 1)
@@ -76,6 +81,11 @@ const backbone = (b, bent) => {
 }
 //   one band of steel, biting
 const clamp1 = b => { b.l("K", [[41, 25], [59, 18]], 5); b.l("G1", [[41, 25], [59, 18]], 3.2); b.l("G3", [[41.4, 24], [59, 17]], 1); b.l("B2", [[43, 27.6], [45, 31]], 1.4, 1); b.l("B1", [[56, 22], [57, 27]], 1.4, 1) }
+//   what presses against its ribs from inside, before they give way. k: 0 to 1
+const presses = (b, k) => { pelt(b, [[33, -11], [22, -8 - k], [13 - 3 * k, -2], [8 - 5 * k, 6], [10 - 4 * k, 15], [18, 21 + k], [30, 20], [34, 8]], [["P2", [[31, -9], [21, -6], [13 - 3 * k, 0], [10 - 4 * k, 7], [16, 6], [26, -2]]]]); for (const [x, y] of [[0, -1], [-1.4, 5], [.6, 11]]) shaft(b, moved([[36, 2], [27, -3 - k], [16 - 3 * k, -3 - k], [9 - 5 * k, 2]], x, y), 2.6, 1.6, 4, ["D0", "D2"]); b.l("B1", [[7 - 5 * k, 0], [9 - 5 * k, 6], [6 - 5 * k, 12]], 1.4, 1) }
+//   its ribs, bent open like the two halves of a gate, two up and out, two down. k: 1 as wide as they go, 0 as they'll lie round the drum
+const WIDE = [[[41.6, -1], [33, -7], [19, -10], [4, -17]], [[44, 7], [36, 13], [24, 19], [11, 29]], [[46.4, 13], [41, 18], [34, 27]], [[30, 15], [23, 21], [14, 25]]]
+const gate = (b, k) => { for (const [i, q] of RIBS.entries()) { const v = lerp(q, WIDE[i], k), [x, y] = v.at(-1), [u, w] = v.at(-2), l = Math.hypot(x - u, y - w) || 1, c = (x - u) / l, n = (y - w) / l; shaft(b, v, i < 3 ? 3.4 : 2.6, 2.4, 5, ["D1", "D3"]); b.p("K", [[x + 3.6 * n, y - 3.6 * c], [x + 5.4 * c, y + 5.4 * n], [x + 1.6 * c, y + 1.6 * n], [x + 3.6 * c - 3 * n, y + 3.6 * n + 3 * c]]); b.p("C2", [[x + 1.6 * n, y - 1.6 * c], [x + 3.6 * c, y + 3.6 * n], [x - 1.4 * n, y + 1.4 * c]]); b.r("B1", x - 1, y - 1, x - 1, y) } }
 //   its chest when the drum has burst it: the hide thrown open to both sides, the edges red. k: how far
 const flaps = (b, k) => {
   for (const q of [[[34, -13], [24, -9], [12, -14 - 8 * k], [3, -22 - 10 * k], [9, -10 - 4 * k], [16, -3]], [[14, 16], [20, 20], [14, 26 + 5 * k], [4, 31 + 9 * k], [6, 24 + 4 * k], [9, 18]], [[34, 20], [30, 27 + 6 * k], [22, 33 + 9 * k], [24, 25 + 3 * k], [26, 19]]]) { pelt(b, q); b.l("B1", [q[0], q.at(-1), q.at(-2)], 2.4, 1); b.l("B2", [q[0], q.at(-1)], 1) }
@@ -86,28 +96,38 @@ const rags = (b, [x, y], k, n, seed, [u, v]) => { if (k <= 0 || k >= 1) return; 
 const spurts = (b, [x, y], t, n, seed, [u, v]) => { if (t < 0 || t > 9) return; for (let i = 0; i < n; i++) { const a = Math.sin(seed + i * 3.7), c = Math.cos(seed * 2 + i * 5.1), f = 2.4 + 2.2 * Math.abs(c), X = q => x + (u * f + 1.6 * a) * q, Y = q => y + (v * f + 1.4 * c) * q + .28 * q * q, w = 2.4 - .16 * t; b.l("K", [[X(t), Y(t)], [X(t + 1), Y(t + 1)]], w + 1.6); b.l(i % 3 ? "B1" : "B2", [[X(t), Y(t)], [X(t + 1), Y(t + 1)]], w, 1) } }
 //   a blow: where steel goes through it something gives. Short thin splinters, no star
 const hit = (b, [x, y], k, turn = 0) => { if (k <= 0) return; for (const [a, d, l] of [[20, 8, 9], [75, 7, 6], [130, 9, 11], [200, 7, 7], [250, 8, 10], [320, 9, 6]]) { const c = Math.cos((a + turn) * R), n = Math.sin((a + turn) * R), e = d * (2 - k); b.l("K", [[x + c * e, y + n * e], [x + c * (e + l * k + 1), y + n * (e + l * k + 1)]], 3, 2); b.l(a % 3 ? "C3" : "B2", [[x + c * e, y + n * e], [x + c * (e + l * k), y + n * (e + l * k)]], 1.4, 1) } }
+//   chips of bone that a thing throws off as it breaks out. None is like the other, and none stands upright. t: pictures since then
+const chips = (b, [x, y], t) => { if (t < 0 || t > 5) return; for (const [a, l, f] of [[205, 7, 3], [248, 4.4, 4.2], [300, 9, 3.4], [152, 5, 2.6]]) { const c = Math.cos((a + 9 * t) * R), n = Math.sin((a + 9 * t) * R), d = 9 + f * t, X = x + Math.cos(a * R) * d, Y = y + Math.sin(a * R) * d + .4 * t * t, q = [[X - c * l / 2, Y - n * l / 2], [X + c * l / 2, Y + n * l / 2]]; b.l("K", q, 4, 2.4); b.l("C1", q, 2.4, 1) } }
+//   what it draws, but only where keep says so
+const partly = (s, draw, keep) => { const t = new Sheet(s.w, s.h, s.ox, s.oy); t.s = s.s; t.m = s.m; draw(pen(t, HINGE, 0)); const [a, b, c, e, x, y] = t.m, det = a * e - b * c, d = new Uint32Array(t.data.buffer); for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (d[j * t.w + i]) { const u = i + .5 - t.ox - x, v = j + .5 - t.oy - y; if (!keep((e * u - c * v) / det, (a * v - b * u) / det)) d[j * t.w + i] = 0 } s.lay(t, 0, 0) }
+//   its hide halfway off its skull: the back of the head is bare already, over the snout it still sits, and between them it's stretched into strings. k: 0 to 1
+const peeled = (s, b, place, jaw, k) => {
+  const edge = 32 - 11 * k, back = b.turned(...place), off = b.turned(place[0], place[1], 1 + .06 * k, [place[3][0] - 5 * k, place[3][1] - 3 * k]), inv = -place[1] * R, [cx, cy] = place[0]; skull(back, jaw, 1)
+  for (const [y0, y1, w] of [[-33, -29, 3.4], [-17, -16.6, 3], [-8, -7.6, 3]]) { const q = [off.at([edge - 2, y0]), back.at([edge + 3, (y0 + y1) / 2 + 1.4]), back.at([edge + 7 + 3 * k, y1])]; b.l("PR", q, w + 1.6, 2.6); b.l("P1", q, w, 1.2); b.l("B1", moved(q, 0, 1), 1.4, 1) }
+  partly(s, p => head(p.turned(place[0], place[1], 1 + .06 * k, [place[3][0] - 5 * k, place[3][1] - 3 * k]), jaw, 0), (x, y) => { const u = x - cx, v = y - cy, X = cx + u * Math.cos(inv) - v * Math.sin(inv), Y = cy + u * Math.sin(inv) + v * Math.cos(inv); return X < edge + 2.4 * Math.sin(y * 1.3) && Y > -36 })
+}
 // Everything that says how it is in one moment. Its places are the gun's. In parts that have gone through the blow it's drawn as the gun is
 //   spine, arm, tube, chest, stone, shut, face: 0 not yet, 1 done. What lies between is told by the numbers after them. bare: its backbone out under his fist, 1 bent to 0 straight, -1 not to be seen
-export function forging({aim = 0, size = 1, headDeg = 0, headAt = [0, 0], jaw = 1, eye = 1, wing = ALIVE, far = 1, leg = 1, skin = 1, bare = -1, spine = 0, bands = 3, arm = 0, tube = 0, slide = 1, top = 0, claps = 0, chest = 0, swell = 0, open = 0, wander = null, gem = 0, hole = 0, off = 1, shut = 0, bolted = 0, face = 0, cock = 0, beat = 0, flying = [], blood = [], hits = []} = {}) {
+export function forging({aim = 0, size = 1, headDeg = 0, headAt = [0, 0], jaw = 1, eye = 1, wing = ALIVE, far = 1, leg = 1, skin = 1, bare = -1, spine = 0, bands = 3, arm = 0, tube = 0, slide = 1, top = 0, claps = 0, chest = 0, swell = 0, open = 0, wander = null, gem = 0, hole = 0, off = 1, shut = 0, bolted = 0, peel = 0, face = 0, cock = 0, beat = 0, flying = [], blood = [], chip = -1, breaks = 0, load = 6, hits = []} = {}) {
   const s = new Sheet(260, 240, 150, 125); s.turn(...FIST, aim, size, -FIST[0], -FIST[1]); const b = pen(s, HINGE, 0), lit = 1
   if (far > 0) { const g = lerp([[45, -3], [52, -4], [52, -10]], [FAR.S, FAR.E, FAR.W], far), F = FAR.F.map(f => f.map(([x, y]) => [g[2][0] + (x - 68) * far, g[2][1] + (y + 34) * far])), w = {S: g[0], E: g[1], W: g[2], F, hip: lerp([52, 0], FAR.hip, far)}; web(b, w); fingers(b, F); limb(b, [w.S, w.E, w.W], 5, 3, 0) }
   legs(b, leg); if (bare >= 0) { backbone(b, bare); if (bare < 1) clamp1(b) }
   if (!arm) web(b, {...wing, skin})
   if (spine) { steelBack(b, {guard: arm, strap: arm, frame: chest, hump: 1}); if (arm) trigger(b, 0); grip(b, bands) }
-  if (chest) { heart(b, beat, lit); if (!shut) ribs(b, 0, open) }
+  if (chest) heart(b, beat, lit)
   if (face) skull(b.turned(NECK, headDeg, 1, headAt), cock, lit)
-  if (!chest) { spine || bare >= 0 ? torso(b, 0) : torso(b); if (!wander) jewel(b) } else if (!shut) flaps(b, chest)
+  if (!chest) { spine || bare >= 0 ? torso(b, 0) : torso(b); if (breaks) presses(b, breaks); else if (!wander) jewel(b) } else if (!shut) flaps(b, chest)
   // the arm: first alive, then as it's bolted under the drum
   if (arm) upper(b)
-  if (tube || arm) comes(s, b, slide, tube ? {tube: 1, top, step: slide <= 0 ? 1 : 0, drum: shut, hole} : {}, {fire: gem, load: 6})
-  if (chest && !shut) drum(b, lerp(7, -2, swell), lerp(12, 18, swell), Math.round(lerp(4, 12, swell)), 6)
+  if (tube || arm) comes(s, b, slide, tube ? {tube: 1, top, step: slide <= 0 ? 1 : 0, drum: shut, hole} : {}, {fire: gem, load})
+  if (chest && !shut) drum(b, lerp(7, -2, swell), lerp(12, 18, swell), Math.round(lerp(4, 12, swell)), load); if (chest && open) gate(b, open)
   if (arm) { forearm(b); if (skin > 0) web(b, {...wing, skin}) } else { limb(b, [wing.S, wing.E], 7, 5, 0); limb(b, [wing.E, wing.W], 5.6, 3.6, 0); b.l("K", [wing.W, [wing.W[0] + 2, wing.W[1] - 7]], 3.4, 2); b.l("C2", [wing.W, [wing.W[0] + 2, wing.W[1] - 6.6]], 2, 1) }
   const left = wing.F.slice(claps >= 1 ? 1 : 0).filter(f => f); if (claps >= 1) hand(b); if (hole) { stone(b, {gem, crack: 0}); claws(b, off); shine(b, gem, 0) } else fingers(b, left)
   if (arm) elbow(b, b, 0, 0)
   if (bolted) blade(b)
-  if (shut) ribs(b, gem * .6, open); if (bolted) plate(b)
-  if (wander) bulge(b, wander, 1)
-  if (!face) head(b.turned(NECK, headDeg, 1, headAt), jaw, eye)
+  if (shut && !open) ribs(b, gem * .6); if (bolted) plate(b)
+  if (wander) bulge(b, ...wander)
+  if (peel) peeled(s, b, [NECK, headDeg, 1, headAt], jaw, peel); else if (!face) head(b.turned(NECK, headDeg, 1, headAt), jaw, eye); chips(b, GEM, chip)
   for (const o of blood) spurts(b, ...o); for (const [at, k, n, seed, way] of flying) rags(b, at, k, n, seed, way); for (const [at, k, turn] of hits) hit(b, at, k, turn)
   return done(s)
 }
@@ -120,13 +140,15 @@ const CLAWS = [null, [[-23, -4], [-24, -13], [-31, -17], [-38, -16.4], [-41.6, -
 //   the way of the stone through the arm
 const PATH = [[23, 7], [14, 14], [2, 16], [-9, 14], [-16, 6], [-23, -3], [-30, -8], GEM]
 const along = (P, k) => { const v = clamp(k) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(v)); return lerp(P[i], P[i + 1], v - i) }
-export const SPINE_ = 6, PULL = 13, TUBE_ = 18, CLAP = 23, BURST = 26, SHUT = 31, FACE = 34, DONE = 38
+export const SPINE_ = 6, PULL = 13, TUBE_ = 22, CLAP = 27, BURST = 35, SHUT = 41, FACE = 46, DONE = 55, BLOWS = [SPINE_, PULL, TUBE_, CLAP, BURST, SHUT + 1, FACE]
 export function moment(t) {
-  const seg = (a, b) => clamp((t - a) / (b - a)), o = {}, shake = Math.sin(t * .8), at = (a, list) => list[clamp(t - a, 0, list.length - 1)]
+  const seg = (a, b) => clamp((t - a) / (b - a)), o = {}, shake = Math.sin(t * .8), at = (a, list) => list[clamp(t - a, 0, list.length - 1)], last = [0, ...BLOWS].filter(a => t >= a).length - 1, since = t - [0, ...BLOWS][Math.max(0, last)]
   const after = a => t < a ? 0 : Math.exp(-(t - a) / 3), jolt = 1.4 * after(0) + after(SPINE_) + 1.2 * after(PULL) + .7 * after(TUBE_) + .5 * after(CLAP) + 1.2 * after(BURST) + .8 * after(SHUT) + after(FACE)          // each blow goes through all of it and dies away
   // each blow throws it to where it stays until the next one. It doesn't shake to and fro: that would flicker
   o.aim = 5; for (const [a, from, to] of LIES) if (t >= a) o.aim = lerp(from, to, 1 - (1 - clamp((t - a + 1) / 4)) ** 3)
-  o.headDeg = 14 + 22 * clamp(jolt) + 3 * shake; o.jaw = clamp(.5 + .7 * jolt + .1 * shake); o.eye = t >= BURST && t < BURST + 3 || t > SHUT ? 2 : 1
+  // its face: pressed shut for a moment after each blow, then it looks at what's being done to it. Its head flies the other way each time
+  const side = last % 2 ? 1 : -1, thrown = 3.4 * Math.exp(-since / 3.4); o.headAt = [side * thrown, -thrown * .4]; o.headDeg = 14 + 20 * clamp(jolt) + 3 * shake; o.jaw = clamp(.45 + .8 * jolt + .1 * shake, 0, t >= PULL && t < PULL + 4 || t >= BURST && t < BURST + 4 ? 1.24 : 1)
+  o.eye = t >= FACE - 2 ? 0 : t >= SPINE_ && since < 3 ? 3 : t > BURST ? 2 : 1
   // one: its back is broken into a grip
   o.bare = at(SPINE_, [1, .75, .3]); if (t < SPINE_ || t > SPINE_ + 2) o.bare = -1; o.spine = t > SPINE_ + 2 ? 1 : 0; o.bands = clamp(t - SPINE_ - 2, 0, 3); o.leg = t < SPINE_ - 1 ? 1 : t < SPINE_ ? .8 : 0; o.far = t < SPINE_ - 1 ? 1 - .12 * Math.sin(t * .7) : clamp(1 - (t - SPINE_ + 2) / 4)
   // two: it draws its wing in, and it's torn out straight, further than it can go, and bolted
@@ -135,19 +157,19 @@ export function moment(t) {
   if (t < PULL && pulled < 1) o.wing = {...o.wing, F: o.wing.F.map((f, i) => f.map(([x, y], n) => [x, y + 1.6 * n * flaps]))}
   // three: the barrel, out through its palm. Its longest finger is nailed along it
   o.tube = t >= TUBE_ ? 1 : 0; o.slide = t < TUBE_ ? 1 : at(TUBE_, [.88, .72, .5, .22, 0]); o.claps = t >= CLAP ? 1 : 0
-  // four: the drum wants to where its heart is, and what was in there goes out through the arm
-  o.top = o.chest = t >= BURST ? 1 : 0; o.swell = t < BURST ? 0 : at(BURST, [.35, .8, 1.1, 1]); o.shut = t >= SHUT ? 1 : 0; o.open = t < SHUT ? 1 : at(SHUT, [.5, .1, 0])
-  o.wander = t >= BURST && t <= SHUT ? along(PATH, (t - BURST) / 5.4) : null; o.hole = t > SHUT ? 1 : 0; o.gem = o.hole ? .5 : 0; o.off = o.hole ? at(SHUT + 1, [.8, .3, 0]) : 0
+  // four: the drum wants to where its heart is. It presses, the ribs stand open like a gate, and what was in there goes out through the arm
+  o.breaks = t >= BURST - 3 && t < BURST ? at(BURST - 3, [.3, .7, 1]) : 0; o.top = o.chest = t >= BURST ? 1 : 0; o.swell = t < BURST ? 0 : at(BURST, [.6, .9, 1.1, 1]); o.shut = t >= SHUT ? 1 : 0; o.open = t < SHUT ? at(BURST, [.6, 1.1, 1, 1]) : at(SHUT, [.55, .15, 0]); o.load = t < SHUT ? 0 : 6
+  if (t >= BURST && t <= SHUT) { const k = (t - BURST + .6) / (SHUT + 1 - BURST), a = along(PATH, k), b = along(PATH, k + .06), c = along(PATH, k - .06); o.wander = [a, [b[0] - c[0], b[1] - c[1]], k > .74 ? 1 : 0] } o.hole = t > SHUT ? 1 : 0; o.gem = o.hole ? .5 : 0; o.off = o.hole ? at(SHUT + 1, [.8, .3, 0]) : 0
   if (t >= BURST && !o.hole) { const k = seg(BURST + 2, SHUT + 1); o.wing = {...o.wing, F: o.wing.F.map((f, i) => i ? lerp(f, moved(CLAWS[i], -7 * Math.sin(k * 3), -9 * Math.sin(k * 3)), k) : f)} }
-  // five: plate and clamp, and its face comes off
-  o.bolted = t >= SHUT + 2 ? 1 : 0; o.face = t >= FACE ? 1 : 0; o.cock = o.face ? at(FACE, [1, 1, .4, 0]) : 0; if (o.face) o.headDeg = at(FACE, [14, 5, 0])
-  o.flying = [[[50, 32], seg(SPINE_ - 1, SPINE_ + 6), 4, 5, [.2, .7]], [[-6, 10], seg(PULL, PULL + 7), 4, 1, [-.6, -.3]], [[14, 0], seg(BURST, BURST + 7), 4, 3, [-.5, -.8]], [[28, -26], seg(FACE, DONE), 5, 2, [.7, -.8]]]
-  o.blood = t >= DONE ? [] : [[[52, 26], t - SPINE_, 6, 3, [.5, .3]], [HINGE, t - PULL - 1, 7, 1, [-.5, -.7]], [[-22, -6], t - TUBE_, 5, 4, [-.8, -.2]], [[16, 6], t - BURST, 8, 2, [-.6, -.8]], [GEM, t - SHUT - 1, 5, 5, [-.1, -.9]], [[30, -22], t - FACE, 5, 6, [.6, -.7]]]
-  o.hits = [[HINGE, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0], [GEM, t === SHUT + 1 ? 1 : 0, 30], [[-47, -19], t === CLAP ? .8 : 0, 60]]
+  // five: plate and clamp, and its face comes off: first halfway, for a moment that stays, then all of it
+  o.bolted = t >= SHUT + 2 ? 1 : 0; o.peel = t >= FACE - 1 && t < FACE + 2 ? at(FACE - 1, [.45, .8, 1]) : 0; o.face = t >= FACE + 2 ? 1 : 0; o.cock = o.face ? at(FACE + 2, [1, 1, 1, .5, 0]) : 0; if (o.face) { o.headDeg = at(FACE + 2, [12, 5, 0]); o.headAt = [0, 0] }
+  o.flying = [[[50, 32], seg(SPINE_ - 1, SPINE_ + 6), 4, 5, [.2, .7]], [[-6, 10], seg(PULL, PULL + 7), 4, 1, [-.6, -.3]], [[14, 0], seg(BURST, BURST + 7), 4, 3, [-.5, -.8]], [[18, -24], seg(FACE + 1, DONE), 5, 2, [-.7, -.8]]]
+  o.blood = t >= DONE ? [] : [[[52, 26], t - SPINE_, 6, 3, [.5, .3]], [HINGE, t - PULL - 1, 7, 1, [-.5, -.7]], [[-22, -6], t - TUBE_, 5, 4, [-.8, -.2]], [[16, 6], t - BURST, 8, 2, [-.6, -.8]], [GEM, t - SHUT - 1, 5, 5, [-.1, -.9]], [[22, -22], t - FACE - 1, 6, 6, [-.7, -.6]]]
+  o.hits = [[HINGE, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0]]; o.chip = t - SHUT - 1
   return o
 }
 //   where the barrel points after each blow: from, to
-const LIES = [[0, -14, -9], [SPINE_, -9, -13], [PULL, -13, -8], [TUBE_, -8, -10], [BURST, -10, -3], [SHUT, -3, -5], [FACE, -5, 7], [DONE, 5, 5]]
+const LIES = [[0, -14, -9], [SPINE_, -9, -13], [PULL, -13, -8], [TUBE_, -8, -10], [BURST, -10, -3], [SHUT, -3, -5], [FACE, -5, -4], [DONE - 5, -4, 7], [DONE, 5, 5]]
 const mix = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, lerp(a[n], b[n], k)]))
 //   the one picture in which its arm is longer than an arm can be
 const FAR_OUT = {S: [33, 8], E: [-15, 14], W: [-36, -5], F: [[[-36, -5], [-43, -15], [-51, -24], [-59, -32], [-67, -38]], [[-36, -5], [-46, -11], [-57, -16], [-68, -19], [-79, -19]], [[-36, -5], [-45, 0], [-55, 4], [-65, 10], [-72, 17]], [[-36, -5], [-40, 5], [-43, 14], [-44, 23], [-42, 32]]], hip: [24, 26]}
@@ -165,11 +187,11 @@ export function* forges(me, g) {
     if (t === -OUT) { s.band = {lit: 1, crack: 3}; me.onSound?.("split", 1); me.onFeel?.("tap") } if (t === -OUT + 2) { s.band = null; me.onSound?.("wings", 1) }
     if (t >= -OUT + 2) {
       const k = seg(t, -OUT + 1, 0), o = t < 0 ? {...moment(0), size: lerp(.3, 1, k), aim: lerp(50, -10, k), headDeg: 24} : moment(t), [x, y] = t < 0 ? lerp(RING, CAUGHT, k) : grip, at = t < 0 ? [x, y - 10 * Math.sin(Math.PI * k)] : [x, y]
-      g.put(g.back, () => forging(o), ...at, "forge" + t); if (o.arm) g.put(g.over, () => smith("three", {part: "finger", aim: o.aim, from: FIST}), ...at, "finger" + t); const fades = 1 - seg(t, FACE, DONE), lies = o.wander || (o.hole ? GEM : [23, 7]); g.lamps.push({x: Math.round(at[0] - 20), y: Math.round(at[1] - 24), z: 30, r: 50, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 24, k: lerp(.25, .4, fades), own: 1})
+      g.put(g.back, () => forging(o), ...at, "forge" + t); if (o.arm) g.put(g.over, () => smith("three", {part: "finger", aim: o.aim, from: FIST}), ...at, "finger" + t); const fades = 1 - seg(t, FACE, DONE), lies = o.wander?.[0] || (o.hole ? GEM : [23, 7]); g.lamps.push({x: Math.round(at[0] - 20), y: Math.round(at[1] - 24), z: 30, r: 50, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 24, k: lerp(.25, .4, fades), own: 1})
     }
     if (t === 0) { me.onSound?.("claws", 1); me.onSound?.("screech", .8); me.onFeel?.("thud"); s.hop = 1 } if (t === 1) s.hop = 0
     if (t === SPINE_ || t > SPINE_ + 2 && t < SPINE_ + 6) { me.onSound?.(t === SPINE_ ? "crack" : "latch", t === SPINE_ ? 1 : .5); me.onFeel?.("tap") } if (t === PULL) { me.onSound?.("rips", 1); me.onSound?.("screech", .9) } if (t === PULL + 1) { me.onSound?.("latch", 1); me.onFeel?.("thud") }
-    if (t === TUBE_) me.onSound?.("coils", .8); if (t === CLAP) { me.onSound?.("latch", .8); me.onFeel?.("tap") } if (t === BURST) { me.onSound?.("tear", 1); me.onSound?.("screech", 1); me.onFeel?.("thud") } if (t === SHUT + 1) { me.onSound?.("splinter", 1); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1); if (t === FACE) { me.onSound?.("rips", 1); me.onFeel?.("tap") } if (t === DONE - 2) { me.onSound?.("click", 1); me.onFeel?.("tap") }
+    if (t === TUBE_) me.onSound?.("coils", .8); if (t === CLAP) { me.onSound?.("latch", .8); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === BURST) { me.onSound?.("tear", 1); me.onSound?.("screech", 1); me.onFeel?.("thud") } if (t === SHUT + 1) { me.onSound?.("splinter", 1); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1); if (t === FACE - 1) { me.onSound?.("rips", 1); me.onFeel?.("tap") } if (t === DONE - 2) { me.onSound?.("click", 1); me.onFeel?.("tap") }
     m.look = -1; m.down = t < 4 ? .8 : .6; m.lid = .3; r.look = -1; l.ear = t < 0 ? 1 : .4; s.chest = jolts
     yield 1
   }
