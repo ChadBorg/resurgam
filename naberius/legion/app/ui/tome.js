@@ -85,7 +85,8 @@ const CUT = [`
 ...#####...`].map(t => t.trim().split("\n"))
 // lies: on its side in his lap, the leaves along it. The same book, turned: what was below is on the left now
 export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
-  const s = new Sheet(80, 84, 40, 70), H = 55, half = 9, B = half + 3, dx = y => Math.round(lean * -y / H), at = (x, y, m, l, nx = 0) => (lies ? s.put(-y - 28 + s.ox, x - B + s.oy, m, 0, nx, l) : s.put(x + dx(y) + s.ox, y + s.oy, m, nx, 0, l))
+  const s = new Sheet(80, 84, 40, 70); if (lies && s.z > 1) return lap(s)
+  const H = 55, half = 9, B = half + 3, dx = y => Math.round(lean * -y / H), at = (x, y, m, l, nx = 0) => (lies ? s.put(-y - 28 + s.ox, x - B + s.oy, m, 0, nx, l) : s.put(x + dx(y) + s.ox, y + s.oy, m, nx, 0, l))
   if (lies) s.group(() => {                                    // the upper cover, going back towards him, and the clasp that hangs over
     for (let j = 1; j <= 11; j++) for (let x = -27 + (j >> 2); x < 27 - (j >> 2); x++) { const e = Math.min(x + 27 - (j >> 2), 26 - (j >> 2) - x), r = Math.hypot(x / 2.5, (j - 6) * 1.05); s.put(x + s.ox, s.oy - 2 * B - j, e < 5 && (j < 4 || j > 8) ? M.gold : Math.abs(r - 4.2) < .55 ? M.gold : M.tome, 0, -.6, e < 5 && (j < 4 || j > 8) ? -1.4 : Math.abs(r - 4.2) < .55 ? -2.6 : (grain(x >> 1, j) > .8 ? -.8 : .4)) } })
   if (lies) for (let x = -25; x < 26; x++) for (let j = 0; j < (Math.abs(x) < 22 ? 3 : 2); j++) s.put(x + s.ox, s.oy + j, M.dark, 0, 0, 0)          // it lies heavy: its shadow on the cloth
@@ -101,6 +102,31 @@ export function edge({k = 0, hot = 0, lean = 5, flick = 0, lies = false} = {}) {
   for (let y = -H + 4; y < -3; y++) for (let x = -half; x < half; x++) if (crack(x, y) && y > ends(x)[0] && y < ends(x)[1]) { const i = (-y - 8) / 10, fire = hot > .1 && i < k - .4; at(x, y, fire ? M.ember : grain(x, y) > .8 ? M.eye : M.dark, fire ? -1.6 + hot + (flick && grain(x + flick, y) > .5 ? -1 : 0) : -2) }
   for (let i = 0; i < SIGNS; i++) { const y0 = -13 - i * 10, part = Math.max(0, Math.min(1, k - i)); CUT[i].forEach((r, j) => [...r].forEach((c, x) => { if (c !== "#") return; const X = x - 6 + (x > 5 ? 1 : 0), Y = y0 + j, burn = on(i) && grain(x + i * 9, j) < part * 1.3; if (x === 5) at(X + 1, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : 2.4) : -2); at(X, Y, burn ? M.ember : M.eye, burn ? (hot > 1.5 ? 4 : part < 1 ? 1 : 2.6) : grain(x + i, j) > .84 ? 0 : -1.4); if (grain(x, j + i * 3) > .8 && !burn) at(X, Y, M.eye, -2) })) }
   s.more = {at: i => (lies ? [i * 10 - 19, -B] : [dx(-9 - i * 10), -9 - i * 10])}; return s
+}
+// The same book on its side in his lap, when he himself is seen from near (gloved.js): as much larger as he is, drawn anew, a line stays one dot. Nothing in it burns there
+function lap(s) {
+  const z = s.z, n = v => Math.round(v * z), W = n(27), top = n(24), board = n(3), put = (x, y, m, l, ny = 0) => s.put(x + s.ox, y + s.oy, m, 0, ny, l), half = 9
+  s.group(() => { for (let j = 1; j <= n(11); j++) { const J = j / z, a = W - Math.round(J / 4 * z), gold = J < 4 || J > 8; for (let x = -a; x < a; x++) { const e = Math.min(x + a, a - 1 - x) / z, X = x / z, r = Math.hypot(X / 2.5, (J - 6) * 1.05), ring = Math.abs(r - 4.2) < .42; put(x, -top - j, e < 5 && gold || ring ? M.gold : M.tome, e < 5 && gold ? -1.4 : ring ? -2.6 : grain(x >> 1, j) > .8 ? -.8 : .4, -.6) } } })
+  for (let x = -W + 3; x < W - 1; x++) for (let j = 0; j < (Math.abs(x) < n(22) ? 5 : 3); j++) put(x, j, M.dark, 0)          // its shadow on the cloth
+  //   leaf over leaf, each as long as it is: broken off, sunk in, standing out. x: which leaf, from the top; y: how far along, as in edge()
+  const rows = top - 2 * board, high = (x, y) => { const g = grain(x * 7 + Math.floor((y + 60 + 9 * grain(x, 4)) / (6 + 11 * grain(x, 9))), x + 3); return g > .9 ? -3 : g > .7 ? -1 : g > .3 ? 0 : g > .1 ? 1 : 2 }
+  const crack = (x, y) => [[-6, .5], [-17, -.6], [-27, .45], [-38, -.5], [-48, .6]].some(([c, a]) => Math.abs(y - c - a * x - 3.4 * (soft(x * .5, c) - .5)) < .48)
+  s.group(() => {
+    for (let y = 0; y < top; y++) for (let x = -W; x < W; x++) { const i = y < board ? board - 1 - y : y >= top - board ? y - top + board : -1; if (i < 0) { put(x, y - top, M.dark, -1); continue } const e = W - 1 - Math.max(x, -1 - x); if (i === board - 1 && e < 2) continue; const d = y < board ? -1 : 1, g = e < n(5), k = i / z; put(x, y - top, g ? M.gold : M.tome, (k >= 1.8 ? .8 : k >= .9 ? .2 : -1.6) - (g ? .8 : grain(x >> 1, i + d) > .85 ? 1 : 0), d * (k - .6) * .5) }
+  })
+  for (let r = 0; r < rows; r++) {
+    const x = (r + .5) / rows * 2 * half - half, g = r >> 1, a = -W + n(4) + Math.floor(3.6 * grain(g, 8)) + (g === 7 ? 5 : 0), b = W - n(3) - Math.floor(4 * grain(g, 3)) + (g === 5 ? 7 : 0) - (g === 11 ? 6 : 0)          // one hangs out, one is torn
+    for (let X = a; X < Math.min(b, W + 1); X++) { const y = -X / z - 28, h = high(r, y); if (h === -3) { put(X, r + board - top, M.dark, 0); continue } put(X, r + board - top, M.stick, -2.3 + h * .6 + (r & 1 ? .5 : -.5) + (high(r - 1, y) !== h ? .6 : 0) - (r < 3 || r > rows - 5 ? 1.2 : 0)); if (crack(x, y)) put(X, r + board - top, grain(X, r) > .8 ? M.eye : M.dark, -2) }
+  }
+  //   the signs: strokes from point to point, as wide as he is near, not enlarged dots
+  for (let i = 0; i < SIGNS; i++) {
+    const on = new Set(), rows_ = CUT[i], cell = (c, j) => rows_[j]?.[c] === "#", at = (c, j) => [-(-13 - i * 10 + j) - 28, c - 6 + (c > 5 ? 1 : 0) - .5 + (c === 5 ? .5 : 0) - half - 3], dot = (c, j) => { const [X, Y] = at(c, j); return [X * z, Y * z + .5] }
+    const stroke = ([x0, y0], [x1, y1]) => { const l = Math.max(1, Math.ceil(2 * Math.hypot(x1 - x0, y1 - y0))); for (let q = 0; q <= l; q++) { const x = x0 + (x1 - x0) * q / l, y = y0 + (y1 - y0) * q / l; for (const [u, v] of [[0, 0], [.9, 0], [0, .9], [.9, .9]]) on.add(Math.floor(x + u - .45) + "," + Math.floor(y + v - .45)) } }
+    for (let j = 0; j < rows_.length; j++) for (let c = 0; c < 11; c++) if (cell(c, j)) { stroke(dot(c, j), dot(c, j)); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (cell(c + u, j + v) && !(u && v && (cell(c + u, j) || cell(c, j + v)))) stroke(dot(c, j), dot(c + u, j + v)) }
+    for (const q of on) { const [x, y] = q.split(",").map(Number); put(x, y, M.eye, grain(x >> 1, y >> 1) > .84 ? 0 : grain(x + 9, y + i * 3) > .86 ? -2 : -1.4) }
+  }
+  for (let j = n(-2); j < n(13); j++) for (const i of [0, 1, 2]) if (!(j > n(11) && i)) put(n(28) + i + Math.round(1.8 * Math.sin(j * .24)), j - n(8), M.coat, i > 1 ? -.4 : i ? .4 : 1)          // the ribbon
+  s.more = {at: i => [(i * 10 - 19) * z, -(half + 3) * z]}; return s
 }
 // The shut book hanging by its back: the cover to us, and beside it, on the outer side, the leaves. 0,0 is the top of the back where he has it.
 // k: 1 at his side, 0 seen straight from the front, as it comes out of his lap. lean: how far its lower end swings aside
