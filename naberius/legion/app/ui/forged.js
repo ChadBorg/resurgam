@@ -120,21 +120,21 @@ const spurts = (b, [x, y], t, n, seed, [u, v]) => { if (t < 0 || t > 9) return; 
 const hit = (b, [x, y], k, turn = 0) => { if (k <= 0) return; for (const [a, d, l] of [[20, 5, 6], [75, 5, 4], [130, 6, 7], [200, 5, 5], [250, 6, 7], [320, 6, 4]]) { const c = Math.cos((a + turn) * R), n = Math.sin((a + turn) * R), e = d * (2 - k); b.l("K", [[x + c * e, y + n * e], [x + c * (e + l * k + 1), y + n * (e + l * k + 1)]], 3, 2); b.l(a % 3 ? "C3" : "B2", [[x + c * e, y + n * e], [x + c * (e + l * k), y + n * (e + l * k)]], 1.4, 1) } }
 //   chips of bone that a thing throws off as it breaks out. None is like the other, and none stands upright. t: pictures since then
 const chips = (b, [x, y], t) => { if (t < 0 || t > 5) return; for (const [a, l, f] of [[205, 5, 2.4], [248, 3.4, 3.4], [300, 6, 2.8], [152, 4, 2.2]]) { const c = Math.cos((a + 9 * t) * R), n = Math.sin((a + 9 * t) * R), d = 6 + f * t, X = x + Math.cos(a * R) * d, Y = y + Math.sin(a * R) * d + .4 * t * t, q = [[X - c * l / 2, Y - n * l / 2], [X + c * l / 2, Y + n * l / 2]]; b.l("K", q, 3, 2); b.l("C1", q, 1.6, 1) } }
-//   what it draws, but only where keep says so
-const partly = (s, draw, keep) => { const t = new Sheet(s.w, s.h, s.ox, s.oy); t.s = s.s; t.m = s.m; draw(pen(t, HINGE, 0)); const [a, b, c, e, x, y] = t.m, det = a * e - b * c, d = new Uint32Array(t.data.buffer); for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (d[j * t.w + i]) { const u = i + .5 - t.ox - x, v = j + .5 - t.oy - y; if (!keep((e * u - c * v) / det, (a * v - b * u) / det)) d[j * t.w + i] = 0 } s.lay(t, 0, 0) }
-//   its hide halfway off its skull: the back of the head is bare already, over the snout it still sits, and between them it's stretched into strings. k: 0 to 1
-const peeled = (s, z, {at, deg, size}, jaw, k) => {
-  const flat = pen(s, HINGE, 0), edge = 2 - 5 * k, on = p => p.turned([0, 0], deg - 6 * k, size * (1 + .05 * k), [at[0] - 9 * k, at[1] - 1.4 * k]), off = on(flat), back = flat.turned([0, 0], deg, z.head, at); skull2(flat, {...z, jaw: at}, jaw * .8, 1, deg)
-  for (const [y0, to, w] of [[-13, [0, -5.4], 2], [-3, [2, -2.4], 1.8], [3, [.6, 1.4], 1.8]]) { const a = off.at([edge - 1, y0]), c = back.at(to), q = [a, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 1], c]; flat.l("H1", q, w + 1.4, 2); flat.l("P1", q, w, 1); flat.l("B1", moved(q, 0, 1), 1, 1) }
-  const o = off.at([0, 0]), u = off.at([1, 0]), v = off.at([0, 1]), A = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]], det = A[0] * A[3] - A[1] * A[2]
-  partly(s, p => head(on(p), p, jaw, 0), (x, y) => { const p = x - o[0], q = y - o[1], X = (A[3] * p - A[2] * q) / det, Y = (A[0] * q - A[1] * p) / det; return X < edge + 1.4 * Math.sin(y * 1.3) && Y > -17 })
+//   its face as nothing but hide: holes where eye and mouth were, the long ear, and torn where it sat on its head. c: how flat it has fallen, 1 not at all
+const hide = (p, c = 1) => {
+  const q = v => v.map(([x, y]) => [x, y * c])
+  pelt(p, q([[-18, -3], [-19.4, -7], [-18, -12], [-14, -9.6], [-9, -11.4], [-4, -15], [-2, -21], [1.6, -28], [3.6, -19], [8, -25], [8, -15], [5, -9], [8.4, -4], [4, 0], [6.4, 5], [0, 5], [-5, 9], [-15, 8], [-18, 4]]), [["P3", q([[-18, -5], [-17, -9.6], [-13.6, -8], [-9, -9.6], [-3.4, -13], [2, -14], [-3, -10.4], [-11, -6]])]], "P2")
+  p.p("K", q([[-16.4, -2.4], [-8, -4], [-.6, -1.4], [-2, 4], [-7, 6.4], [-14.6, 5.6]])); p.p("B0", q([[-15, -1.2], [-8, -2.8], [-2, -.8], [-3.2, 3.2], [-7.4, 5], [-13.6, 4.4]])); p.p("K", q([[-9, -7], [-5, -11.4], [.6, -9.6], [-2, -5.6]])); p.p("B0", q([[-7.4, -7.4], [-4.6, -10], [-1, -9], [-2.8, -6.6]]))
+  p.l("B2", q([[8, -15], [5, -9], [8.4, -4], [4, 0], [6.4, 5]]), 2)
 }
-//   its face when it's off: an empty hide with holes where eye and mouth were. It turns over, curls up and is gone. k: 0 to 1
-const empty = (s, [x, y], k) => {
-  if (k >= 1) return; const p = pen(s, HINGE, 0).turned([0, 0], -26 - 150 * k, small * (1 - .55 * k), [x, y]), c = 1 - .5 * k, q = v => v.map(([u, w]) => [u, w * c])
-  pelt(p, q([[-18, -6], [-15, -11], [-9, -11], [-3, -16], [1, -27], [4, -17], [9, -23], [9, -12], [6, -6], [8, -1], [2, 1], [3, 6], [-3, 4], [-7, 8], [-12, 4], [-17, 5], [-14, -1]]), [["P3", q([[-16.4, -6], [-14.4, -9.6], [-8.6, -9.6], [-3, -13.6], [1, -13], [-5, -8.6], [-12, -6]])]], "P2")
-  p.p("B0", q([[-14, -3], [-6, -3.4], [0, -1], [-3, 2], [-9, 3]])); p.l("B1", q([[-14, -3], [-6, -3.4], [0, -1]]), 1.4); p.p("B0", q([[-6.4, -8], [-3, -11], [.6, -9], [-2, -6.4]])); p.l("B2", q([[8, -11], [5, -6], [7, -1], [2, 1], [3, 5]]), 1.6)
+//   its hide being pulled off its skull, forwards: the skull is bare and red, the face hangs before it, still screaming, and three strings hold it. k: 0 to 1
+const peeled = (b, z, {at, deg, size}, jaw, k) => {
+  const o = [at[0] - 4 - 11 * k, at[1] - 5 - 2 * k], p = b.turned([0, 0], deg - 12 * k, size, o), back = b.turned([0, 0], deg, z.head, at); skull2(b, {...z, jaw: at}, jaw * .7, 1, deg); b.l("B1", [back.at([2.4, -4.6]), back.at([3.4, -1.6]), back.at([1, 1.6])], 2, 1)
+  for (const [a, c, tone] of [[[6, -13], [-1, -5.6], "B2"], [[7, -3], [-3, -1.4], "T1"], [[5, 4.4], [-1, 1.6], "B1"]]) { const u = p.at(a), v = back.at(c), q = [u, [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2 + 1 - k], v]; b.l("K", q, 2.6, 2.4); b.l(tone, q, 1.4, 1) }
+  hide(p)
 }
+//   and when it's off: it turns over, curls up and is gone. k: 0 to 1
+const empty = (b, at, k) => { if (k < 1) hide(b.turned([0, 0], -20 - 150 * k, small * .86 * (1 - .5 * k), at), 1 - .5 * k) }
 //   its pale line is one dot wide as his own is: done() draws the one round all of it, so here only that stays which lies inside, between two parts of it. While it's drawn that line has a tone of its own (H1)
 const LINE = 200 + Object.keys(TONES).indexOf("H1"), EDGE = 200 + Object.keys(TONES).indexOf("PR"), thin = s => { const {w, data: d} = s, off = []; for (let i = w; i < w * (s.h - 1); i++) if (d[i * 4 + 3] && d[i * 4] === LINE) { if ([i - 1, i + 1, i - w, i + w].some(j => !d[j * 4 + 3])) off.push(i); else d[i * 4] = EDGE } for (const i of off) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; return s }
 // Everything that says how it is in one moment. Its places are the gun's (z: smith.js, shape). In parts that have gone through the blow it's drawn as the gun is
@@ -157,7 +157,7 @@ export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg =
   if (!arm) { limb(b, [wing.S, wing.E], 4.6, 3.4, 0); limb(b, [wing.E, wing.W], 3.6, 2.4, 0); b.l("K", [wing.W, [wing.W[0] + 1, wing.W[1] - 4.4]], 2.8, 2); b.l("C2", [wing.W, [wing.W[0] + 1, wing.W[1] - 4]], 1.4, 1) }
   if (hole) claws2(b, z, off); else { fingers(b, wing.F, arm && skin <= 0); if (snap) snapped(b, wing.F[1]) }
   if (wander) bulge(b, z.gem[2] / 6, ...wander)
-  if (peel) peeled(s, z, {at: jawAt, deg, size: small * crush}, jaw, peel); else if (!bald) head(b.turned([0, 0], deg, small * crush, jawAt), b, jaw, eye); chips(b, P.gem, chip); if (husk) empty(s, ...husk)
+  if (peel) peeled(b, z, {at: jawAt, deg, size: small * crush}, jaw, peel); else if (!bald) head(b.turned([0, 0], deg, small * crush, jawAt), b, jaw, eye); chips(b, P.gem, chip); if (husk) empty(b, ...husk)
   for (const o of blood) spurts(b, ...o); for (const [at, k, n, seed, way] of flying) rags(b, at, k, n, seed, way); for (const [at, k, turn] of hits) hit(b, at, k, turn)
   return done(thin(s), true)
 }
