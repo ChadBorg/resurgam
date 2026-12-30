@@ -4,8 +4,9 @@
 import {HIS} from "./his.js"
 import {MOVES as SIDE} from "./moves.js"
 import {NOTED} from "./moves-notes.js"
+import {SETTINGS} from "./moves-settings.js"
 import {shine, tinted, turned} from "./small.js"
-export const MOVES = {...SIDE, ...NOTED}
+export const MOVES = {...SIDE, ...NOTED, ...SETTINGS}
 // false: they stand still, and one changes at once when the candle gets to it, like every other sign
 export const MOVING = true
 // However fast somebody goes to and fro, a sign gets light and dark three times a second at most. So it may turn towards the light twice in a second and no more; being struck counts as once, for it's a little darker meanwhile
