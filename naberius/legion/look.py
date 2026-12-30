@@ -2557,6 +2557,7 @@ class Work:
         self.born = time.monotonic()
         self.pick, self.echoes, self.calls = 0 if start == "" else ORDER.index(split(start)[0]) if start else 0, {}, {}
         self.book, self.peek, self.opening, self.at_job = None, None, None, ""
+        self.warned = False                     # that what is opened from another device is a copy
         self.stale_at, self.touched = 0, time.monotonic()
         self.backlog, self.sending, self.next_try, self.stale = [], False, 0, {}
         self.recent, self.errands, self.cave = [], [], None
@@ -3150,6 +3151,12 @@ class Work:
             try:
                 start(path)
                 self.say(f"{squeeze(safe(name), 50)} is open" + (" on this PC." if self.me == "box" else "."), COLD)
+                if not self.warned and (words := only_copy(at, name, self.me)):
+                    self.warned = True
+                    if self.sheet:              # something is being asked just now
+                        self.say(" ".join(words), COLD, 20)
+                    else:                       # the program lies in front now, so it stays until somebody has read it
+                        self.sheet = Sheet(words[0].rstrip("."), words[1:])
             except OSError:
                 self.say("There is no program here for this kind of file.", RED)
         self.opening = {"name": shown({"name": name}), "done": 0, "size": size}
@@ -3357,6 +3364,13 @@ def own_folder():
                 if time.time() - os.path.getmtime(old) > 86400:
                     shutil.rmtree(old, ignore_errors=True)
     return tempfile.mkdtemp(dir=top)
+
+
+def only_copy(at, name, me):
+    """What has to be said of a file from another device that was opened here. Nobody changes a picture or a film."""
+    if split(at)[0] == me or kind(name) in ("picture", "video"):
+        return ()
+    return "This is a copy.", f"What you change in it stays on this {'PC' if me == 'box' else CALLED[me].split()[-1]} and is gone after a day.", "Save it somewhere else to keep it."
 
 
 def start(path):
@@ -5444,6 +5458,8 @@ def do_open(look, at):
     except OSError:
         tell("There is no program here for this kind of file.")
         return 1
+    if words := only_copy(at, name, look.me):
+        tell(" ".join(words))
     return 0
 
 
