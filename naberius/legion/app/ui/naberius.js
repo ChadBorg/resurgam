@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {iron, rimmed, gap as black, cuffed, sleeved} from "./gauntlet.js"
+import {iron, rimmed, gap as black, cuffed, shaded, sleeved} from "./gauntlet.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -127,7 +127,7 @@ const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swi
 function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
   if (!way) sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
-  if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel); if (what !== "under" && what !== "grasp") cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
+  if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
     s.group(() => { s.poly(O(10, 4.6), M.gold, {flat: true, lift: -1.6, tone: (u, v) => (v > y ? .4 : -.4)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const a of [-5, 0, 5]) s.dot(x + a - 1, y - 7.4, M.gold, -1.6, 2, 1); return at
@@ -182,7 +182,7 @@ function carries(s, shut, [x, y], {half = 0, loose = 0, leaf = 0} = {}) {
       const q = Math.min(1, half / .66), go = (a, b) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * q))
       const F = [[[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[23, -1], [25.6, -9], [26, -15.6], [22, -21.6]]], [[[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[28.6, 1], [32.4, -8], [32.8, -16.4], [27.6, -22.6]]], [[[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[33.8, 3], [38.4, -5], [38.6, -12.4], [32.8, -17.6]]], [[[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]], [[37.8, 6], [42.6, -1], [42.4, -7.6], [36.8, -11.6]]]].map(([a, b]) => go(a, b)); if (leaf) { const k = Math.min(1, leaf / .1, (1 - leaf) / .1); F[0] = F[0].map(([a, b], i) => [a + [0, .6, .6, 2.4][i] * k, b + [0, 1.6, 4.6, 8][i] * k]) }
       h.plane([...wrist, ...go([[19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9]], [[19, -3], [24, -1.6], [30, .4], [35, 3], [39.6, 5], [38.6, 9]]), ...under]); h.plane([...dark, [38.4, 6.8], [38, 9], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
-      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger(draws(leaf), 6); h.lames?.([[[4.6, -2.4], [4, 1.6]], [[8.4, -1], [7, 4.4]]]); h.wing?.([12.4, 4.6], [[20.8, 1.4], [27, 3.4], [32.8, 5.6], [37.4, 8.6]].map(([a, b], i) => [[a, b], [a + 1.4, b - 5]]), {w: 2.6})
+      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger(draws(leaf), 6); h.wing?.([12.4, 4.6], [[20.8, 1.4], [27, 3.4], [32.8, 5.6], [37.4, 8.6]].map(([a, b], i) => [[a, b], [a + 1.4, b - 5]]), {w: 2.6, skin: false})
     }
   }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut && [Math.round(x) + 3 - 35 + s.ox, Math.round(x) + 3 - 8 + s.ox, Math.round(y) + 4 + s.oy]})
 }
@@ -324,8 +324,8 @@ function cramps(s, [x, y], how, roll, out, glow) {
     solid(s, 1, () => {
       h.plane([[8, -5], [12, -8], [14.4, -13], [13.6, -17.6], [10, -19], [8, -12]], -1); h.plane([[-11, -13], [-11, -20], [-9.6, -21.6], [-6.4, -21.6], [-5.6, -25], [0, -25.4], [1, -26], [5, -26], [6, -24], [11, -23.6], [11.8, -21], [11.4, -13]], 0); h.plane(steel ? PLATE : PALM)
       h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane(steel ? [[-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.6, .4], [-8.2, .4]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
-      if (steel) for (const [u, v, top] of [J[3], J[0], J[2], J[1]]) h.finger([[u, v], [u, top + 1.4], [u, top - .6]], u < -8 ? 4 : 5, {claw: false}); else for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
-      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u * .96, v + 1.6], [u, v - 4]]), {w: 2.4, cap: 3}); lames(); h.lames?.([[[8.8, -14.4], [13, -15]], [[8.8, -9.6], [12.6, -10.4]]])
+      if (steel) { for (const [u, v, top, w] of [[-8.8, -14, -19, 4], [8.2, -16, -24.4, 6], [-3.8, -17, -23.4, 5], [2.2, -18, -25.8, 6]]) h.finger([[u, v], [u, top + 1.4], [u, top - .6]], w, {claw: false}); h.finger([[11.6, -5.6], [14.4, -11], [13.4, -15.6], [6.4, -21]], 5, {line: 1}) } else for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
+      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u * .96, v + 1.6], [u, v - 4]]), {w: 2.4, cap: 3}); lames()
     }, {gap: 1}); return
   }
   solid(s, 1, () => {
