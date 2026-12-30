@@ -3,10 +3,10 @@
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
 import {limb, ruff, baked, tooth, arc} from "./victim.js"
 import {blade} from "./rage.js"
-const {round, hypot, min, max, abs, floor, PI, sin, cos} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane, S = p => smooth(p, 5), open = (p, n = 8) => smooth(p, n, false)
+const {round, hypot, min, max, abs, floor, PI, sin, cos, atan2} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane, S = p => smooth(p, 5), open = (p, n = 8) => smooth(p, n, false)
 const ARMS = [{S: [83, 90], E: [100, 124], F: [50, 92], z: 1.25, aim: 90, kind: "folds"}, {S: [165, 92], E: [168, 160], F: [108, 141], z: 1.4, aim: 90, view: "cut", kind: "folds", left: false, lamp: 0}]
 const BOTH = {whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [80, 124], F: [37, 116], z: 1.3, aim: 90, kind: "folds", lamp: .5}],
-  breaks: [{S: [83, 90], E: [66, 158], F: [48, 124], z: 1.3, aim: 12, view: "cut", kind: "folds", lamp: .4}, {S: [165, 92], E: [186, 140], F: [160, 101], z: 1.3, aim: -12, view: "cut", kind: "folds", left: false, lamp: .4}]}
+  breaks: [{S: [83, 90], E: [68, 164], F: [55, 135], z: 1.3, aim: 14, view: "cut", kind: "folds", lamp: .4}, {S: [165, 92], E: [190, 138], F: [165, 95], z: 1.3, aim: -20, view: "cut", kind: "folds", left: false, lamp: .4}]}
 export function drags(view) { const s = new Sheet(248, 216, 0, 0); for (const l of BOTH[view] || BOTH.strikes) limb(l).sleeve(s); return s }
 // Along a way: points at equal distances, each with the direction it goes on in
 const beads = (way, step) => { const p = open(way, 16), at = []; let left = 0; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = hypot(bx - ax, by - ay) || 1e-6; let t = left; while (t < l) { at.push([ax + (bx - ax) * t / l, ay + (by - ay) * t / l, (bx - ax) / l, (by - ay) / l]); t += step } left = t - l } return at }
@@ -111,9 +111,9 @@ function flesh(o, x, y, wide = 1, long = 1, tall = 1) {          // wide: how fa
   for (const p of [[-21, -4], [19, -5]]) o.dot(x + p[0], y + p[1], M.white, 2, 2, 1)
 }
 // The spine that whips: legs on both sides, the joints, the sting
-function whip(o, way) {
+function whip(o, way, from = 1) {          // from: its first bones have lost their ribs, that's where he's at work
   const n = way.length
-  way.forEach((p, i) => { if (i < 1 || i > n - 2 || i > n * .6 && (n - i) % 2) return; const t = i / n; for (const d of [-1, 1]) { const inside = d > 0 && t > .3 && t < .85, g = grain(i * 3, d + 5), last = i === n - 2; limbs(o, p, d, last ? 6.4 : (6 + 11 * sin(PI * min(1, t * .8 + .16))) * (.75 + .5 * g) * (inside ? .7 : 1), last ? .5 : (inside ? .1 : .5) + .7 * (g - .5) + .35 * sin(i * 1.1), !last && i < 5 && g > .45) } })
+  way.forEach((p, i) => { if (i < from || i > n - 2 || i > n * .6 && (n - i) % 2) return; const t = i / n; for (const d of [-1, 1]) { const inside = d > 0 && t > .3 && t < .85, g = grain(i * 3, d + 5), last = i === n - 2; limbs(o, p, d, last ? 6.4 : (6 + 11 * sin(PI * min(1, t * .8 + .16))) * (.75 + .5 * g) * (inside ? .7 : 1), last ? .5 : (inside ? .1 : .5) + .7 * (g - .5) + .35 * sin(i * 1.1), !last && i < 5 && g > .45) } })
   chain(o, way); const [ex, ey, ux, uy] = way.at(-1), T = (u, v) => [ex + ux * u - uy * v, ey + uy * u + ux * v]; o.group(() => { o.poly([T(0, -3), T(6, -2.4), T(17, .4), T(6, 2.4), T(0, 3)], BONE, {puff: 2, lift: 1}); o.line([T(1, -1), T(15, .2)], 1, M.white, {flat: true, lift: 4}) }, M.dark, -1)          // its last bone is a sting
 }
 // Blood, all of it on sheets of its own. v: how light it is, 1 nearly black, 4 fresh, 5 with the light on it (LEARNED, "Wet bone and a skull that bursts")
@@ -171,18 +171,33 @@ function rises(bare, comes) {
   baked(o, [.45, -.6, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
   const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.strikes) limb(l).hand(e); if (over) e.lay(over, 0, 0); return e
 }
-// What's broken straight already: black steel with one long edge of silver, and across it, joint by joint, where he broke it
-function done(s, a, b, w) {
-  const l = hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], q = (u, v) => [a[0] + d[0] * u - d[1] * v, a[1] + d[1] * u + d[0] * v], side = v => [0, .25, .5, .75, 1].map(k => q(l * k, v)), o = new Sheet(248, 216, 0, 0)
-  o.group(() => { o.poly([...side(-w), ...side(w * .8).reverse()], M.pelt, {flat: true, lift: -1}); o.poly([...side(-w), ...side(-w * .45).reverse()], M.claw, {flat: true, lift: 0}) }, M.batRim, 0); o.line(side(-w * .92), 1.6, M.white, {flat: true, lift: 2.6}); o.line(side(-w * .4), 1, M.dark, {flat: true})
-  for (let u = 6; u < l - 4; u += 8.4) { o.poly([q(u, -w * .3), q(u + 3, w * .1), q(u + 1, w * .62), q(u + 6, w * .1), q(u + 5, -w * .3)], M.batRim, {flat: true, lift: -2.6}); o.line([q(u - 1.6, w * .7), q(u - .6, 0), q(u - 2, -w * .4)], 1, M.throat, {flat: true, lift: 1}) } s.lay(o, 0, 0)
+// What's broken straight already: black steel with one long edge of silver. Across it the joints that have gone, one red wedge each, so that one can count them. a: where it comes out of the skull, b: where his fist is, n: how many are done
+function done(s, a, b, w, n) {
+  const l = hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], q = (u, v) => [a[0] + d[0] * u - d[1] * v, a[1] + d[1] * u + d[0] * v], o = new Sheet(248, 216, 0, 0), step = l / n
+  for (let i = 0; i < n; i++) { const A = i * step + (i ? .8 : 0), B = (i + 1) * step - .8, m = (A + B) / 2, k = [0, .5, -.4, .3, -.5, .2][i % 6]          // one straight piece, not quite in line with the one before it
+    o.group(() => { o.poly([q(A, -w + k), q(B, -w + k), q(B + .8, -w * .3), q(B - 1, w * .7 + k), q(m + 2, w * .82 + k), q(m, w * 1.5 + k), q(m - 3, w * .84 + k), q(A + 1.4, w * .7 + k), q(A - .6, 0)], M.pelt, {flat: true, lift: .4}) }, M.batRim, -.4)
+    o.poly([q(A, -w + k), q(B, -w + k), q(B, -w * .52 + k), q(A, -w * .46 + k)], M.claw, {flat: true, lift: 1.4}); o.line([q(A, -w + .6 + k), q(B, -w + .6 + k)], 1, M.white, {flat: true, lift: 3}); o.poly([q(A + 1.6, -w * .2), q(m, w * .1), q(B - 1.4, -w * .24), q(m + 1, w * .54)], M.batRim, {flat: true, lift: -1.6})          // the edge, and the bone that lies in the steel
+    if (i) { o.poly([q(A - 2.4, w * .9), q(A - .2, -w * .8), q(A + 1.4, w * .8)], M.gore, {flat: true, lift: -.6}); o.line([q(A - .6, -w * .3), q(A - .4, w * .7)], 1, M.gore, {flat: true, lift: 3.4}) } }
+  s.lay(o, 0, 0)
 }
-// He takes it in both fists before his chest like a green branch and breaks it straight, joint by joint: between his hands it's a blade already, beyond them it still whips. Its head hangs over his fist, throat bare, and screams up at him
+// The joint that's going just now, right beside his fist: open on the outside of the bend like green wood, splinters on both faces, red cords still hold across it. p: the inner side, where it still hangs together, n: which way the first face goes from there, c: how far it stands open, w: how thick it is
+function snaps(s, [x, y], n, c, w) {
+  const at = (r, t) => [x + w * r * cos(n + c * t), y + w * r * sin(n + c * t)]; s.poly([[x - 1, y - 2], [x + 2, y - 2], at(1.02, 1), at(.86, .8), at(.98, .62), at(.8, .45), at(.95, .25), at(1.02, 0)], M.gore, {flat: true, lift: -1.4}); s.poly([at(.3, .5), at(.9, .72), at(.72, .5), at(.86, .3)], M.gore, {flat: true, lift: -5})
+  for (const [t, R, T, v] of [[0, .5, .34, 2], [0, .74, .5, 3], [0, .98, .3, 2.4], [0, 1.24, .12, 3], [1, .44, .7, 1.4], [1, .66, .5, 2.6], [1, .92, .7, 2], [1, 1.2, .86, 3]]) s.group(() => s.poly([at(R - .16, t), at(R + .02, T), at(R + .1, t)], BONE, {flat: true, lift: v}), M.dark, -1)
+  for (const [q, z, t] of [[.5, .62, .56], [.8, .7, .74]]) s.line(open([at(q, 0), at(t + .08, .5), at(z, 1)], 5), [1.8, 1, 1.8], M.gore, {flat: true, lift: 3})
+}
+// He takes it in both fists before his chest like a green branch and breaks it straight, joint by joint. Between his hands it's a blade already; beyond them it still whips and still wants his face. Its head hangs back over his fist, throat bare
 export function breaks(bare) {
-  const s = new Sheet(248, 216, 0, 0), g = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0), o = new Sheet(248, 216, 0, 0), C = [80, 116], x = 100, y = 111
-  hangs(s, [36, 126], {swing: 14, gone: 1, kick: 0}); cries(g, 247 - C[0], C[1], -72, .7, {ears: 0}); h.lay(g, 247, 0, true); baked(h, [.1, -.6, .8], {low: .8, high: 5.8}); s.lay(h, 0, 0)
-  o.turn(0, 0, 78, .8, x, y); burst(o, 0, 0); o.straight(); const p = new Sheet(248, 216, 0, 0); done(p, [x - 2, y], [156, 100], 7.4); o.lay(p, 0, 0); whip(o, taper([[162, 99], [178, 96], [198, 86], [210, 68], [206, 46], [190, 36], [177, 44]], 10, 5)); o.turn(0, 0, 78, .8, x, y); flesh(o, 0, 0, 1, .6, .9); o.straight(); splits(o, 170, 92); baked(o, [.3, -.7, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
-  const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.breaks) limb(l).hand(e); return e
+  const s = new Sheet(276, 216, 28, 0), g = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0), o = new Sheet(248, 216, 0, 0), C = [82, 112], x = 102, y = 104, R = [179, 86], a = atan2(R[1] - y, R[0] - x), c = -.95
+  hangs(s, [41, 139], {swing: 9, gone: 1, kick: 0}); cries(g, 247 - C[0], C[1], -68, .7, {ears: 0}); h.lay(g, 247, 0, true); baked(h, [.1, -.6, .8], {low: .8, high: 5.8}); s.lay(h, 0, 0)
+  o.turn(0, 0, 70, .8, x, y); burst(o, 0, 0); o.straight(); done(o, [x - 4, y + 1.4], R, 7.4, 6); whip(o, taper([[186, 82], [193, 72], [204, 63], [212, 49], [210, 33], [198, 22], [184, 24], [176, 37]], 11.4, 5), 2); snaps(o, [180, 78], a + PI / 2, c, 15); o.turn(0, 0, 70, .8, x, y); flesh(o, 0, 0, 1, .6, .9); o.straight(); baked(o, [.3, -.7, .65], {low: .6, high: 6})
+  if (!bare) { const b = new Sheet(276, 216, 28, 0); for (const l of [[199, 95, 2.4, 1, .8], [207, 103, 1.5, 1, 1], [195, 104, 1.6, .6, 1], [211, 92, 1.3, 1, .4], [203, 86, 1.2, 1, .2], [204, 111, 1.2, .7, 1], [214, 101, .5, 0, 1], [208, 97, .5, 0, 1], [198, 111, .5, 0, 1], [216, 88, .5, 0, 1], [209, 114, .5, 0, 1], [201, 101, .5, 0, 1]]) drop(b, ...l); s.lay(wet(b), 0, 0) }
+  s.lay(o, 0, 0); const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.breaks) limb(l).hand(e)
+  if (!bare) { const v = new Sheet(276, 216, 28, 0), low = new Sheet(276, 216, 28, 0)
+    v.poly([[88, 113], [94, 111], [102, 114], [111, 113], [113, 118], [109, 121], [108, 131], [106, 133], [104, 122], [100, 121], [97, 126], [95, 139], [92, 140], [92, 127], [88, 122], [86, 117]], M.gore, red(2.4)); v.line([[107, 118], [107, 129]], 1, M.gore, red(4.8)); v.line([[94, 122], [93.6, 134]], 1, M.gore, red(4.4)); pour(v, [[94, 138], [92, 147], [93, 156]], 1.8)          // out of the skull, over its cheek, off its mane
+    pour(v, [[121, 106], [121, 113]], 1.5); pour(v, [[132, 101], [133, 112]], 2); pour(v, [[144, 97], [144, 101]], 1.4); pour(v, [[174, 90], [175, 98], [172, 105]], 2.2)          // from the joints that have gone, and over his fist from the one that's going
+    pool(low, 90, 199, 20, 4.4); for (const l of [[94, 170, 1.8], [107, 146, 1.4], [92, 187, 1.3], [133, 126, 1.4]]) drop(low, ...l, 0, 1); wet(v).lay(wet(low, 2.8), 0, 0); s.lay(v, 0, 0) }
+  return e
 }
 // Before: the same creature, whole and well, only by the neck. One has to know it for it to hurt
 export function whole() {
