@@ -43,27 +43,25 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
 let flown = 0
 export const fly = (g, floor = 4) => { for (const d of g.drops) { d.vy += .5; d.x += d.vx; d.y += d.vy } g.drops = g.drops.filter(d => d.y < floor + d.f); if (g.drops.length) { const l = g.drops.map(d => ({...d})); g.put(g.over, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const d of l) { h.l("B0", [[d.x - d.vx * .9, d.y - d.vy * .9], [d.x, d.y]], d.w, 0, d.w); h.l("B1", [[d.x - .4, d.y - 1], [d.x - .4, d.y]], Math.max(1, d.w * .6), 0) }; return inked(s) }, 0, 0, "drops" + flown++) } }
 // ---- (2) the hit
-const HOVER = {x: -90, y: -78, lean: -8, curl: .06, nod: -6, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
+const HOVER = {x: -84, y: -75, lean: -12, curl: .06, nod: -6, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
 // It lies on its side with its face to us, jaws open, and its claws have come to lie before his foot: one has to see who has paid for all this
-const DEAD = {x: -54, y: -11, lean: 90, size: 1, curl: .1, nod: 92, bow: -48, neck: 14, long: 1, eye: "dead", jaw: 17, hole: 1, flat: .35, armN: [-98, -146], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
+const DEAD = {x: -88, y: -8, lean: 90, size: 1, curl: .1, nod: 92, bow: -48, neck: 14, long: 1, eye: "dead", jaw: 17, hole: 1, flat: .35, armN: [-98, -146], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
 const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOVER, jaw: 10, size: 1}],
   // it's hit: its middle goes back, everything else is still where it was. And it's gone from there at once
   [HIT + 1, {x: -95, y: -74, lean: 4, curl: .62, nod: 14, bow: 8, eye: "hurt", jaw: 20, hole: 1, long: 1, wingN: [100, 70, .8, 1], wingF: [70, 40, .7, .9], armN: [-50, -20], armF: [6, 26], legN: [-4, 10], legF: [-24, 0]}, line], [HIT + 3, {x: -99, y: -81, curl: .8, lean: 10, size: .95}, line],
   [HIT + 5, {x: -104, y: -94, lean: 20, curl: .9, nod: 34, bow: 18, size: .84, wingN: [64, 30, .45, 1], wingF: [44, 10, .2, .9], armN: [-66, -34], armF: [10, 16], legN: [4, 6], legF: [-6, 0]}, line],
   // against the shelf: now it's the other way round, all of it is flung open
   [HIT + 8, {x: -106, y: -96, lean: 10, curl: -.3, nod: -30, bow: -26, long: .92, jaw: 24, size: .8}, line], [HIT + 10, {x: -104, curl: -.42, nod: -46, long: 1.04, wingN: [112, 84, .8, 1.1], wingF: [58, 44, -.8, 1.1], armN: [-64, -30], armF: [50, 96], legN: [-30, -76], legF: [-40, -100]}, fast], [HIT + 15, {x: -104, y: -95, lean: 4, curl: -.2, nod: -34, jaw: 22, wingN: [108, 80, .85, 1.1], wingF: [62, 48, -.8, 1.1]}],
-  // its head sinks on its own breast
-  [HIT + 21, {y: -93, nod: 62, bow: 34, neck: 8, curl: .14, jaw: 0, armN: [-76, -90], armF: [-60, -80], legN: [-76, -92], legF: [-84, -100]}],
-  // it slides down, and what's left on the wall is long
-  [HIT + 37, {x: -102, y: -44, lean: 4, curl: .15, nod: 64, jaw: 5, size: .92, flat: .2, wingN: [104, 92, .6, 1], wingF: [74, 80, -.4, .9], armN: [-60, -76], armF: [-40, -60]}, slow], [HIT + 39, {y: -37, long: .86, curl: .55, nod: 74, legN: [6, 0], legF: [20, -8]}, line], [HIT + 42, {y: -41, long: 1, nod: 64}],
-  // and tips over
-  [HIT + 46, {lean: 14, x: -99, y: -39}], [HIT + 54, {...DEAD, lean: 86, y: -15, nod: 74, armN: [-90, -100], wingN: [40, 10, -.2, .8]}, slow], [HIT + 56, {y: -19, lean: 82, nod: 60}, fast], [HIT + 59, {...DEAD}, slow]])
+  // for one moment it hangs there, its head sinks, and then the wall lets go of it: straight down, its wings and arms after it
+  [HIT + 19, {x: -103, y: -92, nod: 50, bow: 26, neck: 8, curl: .1, jaw: 2, wingN: [112, 90, .7, 1.05], wingF: [70, 60, -.6, 1], armN: [-60, -70], armF: [-40, -60], legN: [-76, -92], legF: [-84, -100]}], [HIT + 27, {x: -98, y: -24, lean: 12, nod: 30, bow: 0, long: 1.06, wingN: [116, 122, .9, 1.1], wingF: [86, 98, .7, 1.1], armN: [60, 86], armF: [96, 112], legN: [-70, -80], legF: [-90, -96]}, ease.in],
+  // in among the candles, so hard that it bounces, and over
+  [HIT + 28, {y: -17, long: .78, curl: .5, flat: .3, nod: 80}, line], [HIT + 31, {x: -94, y: -26, lean: 46, long: 1, curl: .2, nod: 60, wingN: [96, 80, .6, .9], armN: [10, -20], legN: [30, 10]}, fast], [HIT + 35, {...DEAD}, ease.in], [HIT + 36, {y: -10, flat: .42}, line], [HIT + 38, {...DEAD}]])
 // Whoever hangs near it lets go and is out of the picture in half a second. Those far over on the other side only stare
 const flees = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < 0 ? -1 : 1, late = 1 + Math.round(Math.abs(o.r.x + 98) / 60); if (o.r.x > 90) { me.run((function* () { yield late; o.wake = 1; for (const [v, n] of [[3, 2], [5, 3], [2, 2], [-3, 3], [-1, 3], [0, 40]]) { o.push = v; yield n } o.wake = .5; yield 60; o.wake = 0 })()); continue }
   me.stop("bat" + o.i); me.run((function* () { yield late; o.wake = 1; o.push = 2 * d; yield 1; if (o.r.on) me.run(me.springs(o.r.on)); let x = o.r.x, y = o.r.y + 16 - GY, vx = 0, vy = 1.6; Object.assign(o, {mode: "fly", fled: true, x, y, phase: 0, fold: .6, big: o.r.kind === "tiny" ? .4 : .68, tilt: 0, mouth: 1, near: 0, look: 0, back: true, under: false, wide: false, grip: false, down: false}); while (Math.abs(x) < 150 && y > -232) { yield 1; vx += 1.1 * d; vy -= .95; x += vx; y += vy; o.x = x; o.y = y; o.phase += 1.7; o.fold = Math.max(0, o.fold - .3); o.tilt = d * Math.min(14, Math.abs(o.tilt) + 3) } o.back = false; o.mode = "given" })(), "bat" + o.i) } }
 // ---- (1) it won't leave him alone. One of the flock comes down, once round his heads, and then it's right before us, screaming into his face. He swats at it without looking, with the back of his hand. It's back at once. The second time he means it, and hits only air. Then nobody moves any more
 //   how far down his knees are from his lap, for the shut book
-export const KNEES = 12
+export const KNEES = 18
 const COMES = 46, SWAT = COMES + 46, SLAP = SWAT + 50, DRAW = SLAP + 44, MADE = DRAW + LONG + 12, BACK = {wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9]}
 const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow: 0, neck: 12, jaw: 4, eye: "wild", hole: 0, long: 1, flat: 0, size: .86, armN: [-60, -20], armF: [-30, 0], legN: [-90, -70], legF: [-110, -80], ...BACK}], [COMES + 12, {x: -98, y: -110, lean: 6, size: 1, legN: [-60, -20], legF: [-90, -50]}, fast], [COMES + 17, {x: -94, y: -106, lean: -8, jaw: 14}],
   // into his face, and twice it pokes at his nose
@@ -75,7 +73,7 @@ const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow
   [SLAP, {x: -100, y: -132, lean: 8, curl: .6, nod: 20, jaw: -4, armN: [-70, -90], legN: [-10, -50], legF: [-20, -60]}, fast], [SLAP + 3, {x: -104, y: -148, lean: 18, curl: .3}, fast], [SLAP + 14, {x: -100, y: -140, lean: 6, curl: .12, nod: 14, jaw: -4, legN: [-60, -20], legF: [-90, -50], armN: [-50, -10]}],
   [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}],
   // what he does to the other one it sees too: it shuts its mouth and backs off, at each of the worst blows again. Then it's angrier than afraid
-  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -90, y: -78, lean: -8, nod: -6, jaw: 10, armN: [-50, -10]}]])
+  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -84, y: -75, lean: -12, nod: -6, jaw: 10, armN: [-50, -10]}]])
 // a big, heavy animal: slow and not too wide, so that no place in the picture turns between light and dark more than three times in a second (ALL-55)
 const beats = (o, t, fall = 0) => { const b = Math.sin((t - 9) * .292); o.y -= 1.5 * b; o.wingN = [128 + 21 * b - fall, 104 + 30 * b - fall, 1, 1]; o.wingF = [96 + 15 * b, 74 + 23 * b, .9, .9]; return b }
 //   his free hand: [moment, wrist, how he holds it, more]. In the air the elbow comes from the wrist, on the chair it's where it always lies. On the book under.js knows it, and only the cuff goes by the one given here up: his shoulder
@@ -107,7 +105,7 @@ export function* hits(me, g = Stage(me)) {
   let run = 0, wall = null
   for (let t = 0; t < HIT + 82; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
-    if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
+    if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); const [bx, by] = g.at(GUN.mouth); o.armN = mid(o.armN, reach(o, [bx - 2, by - 5]), ease.both(clamp((t - 2) / 7, 0, 1))); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
     const kick = u < 1 ? 0 : [7, 12, 11.4][u - 1] ?? 11.4 * (1 - ease.both(clamp((u - 3) / 9, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
     g.grip = [GUN.grip[0] + .42 * kick * (1 - sinks) + 7 * sinks, GUN.grip[1] - .3 * kick + 9 * sinks]; g.raise = near(.12 * kick, 1)
