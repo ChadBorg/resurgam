@@ -173,7 +173,19 @@ export const cuffed = o => plain(arm({...o, what: "bare"}))
 const mixed2 = (a, b, k) => a.map((p, i) => mixed(p, b[i], k)), mixed = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), LONG = 131, FACE = 5, FROM = 5, LEFT = 43          // how high the coat is; how much of a fold one sees, where the first begins above the hem; how high it still is once it has slid down
 const DEEP = k => FACE / mix(.25, .1, k), press = (k, t = 0) => (LONG - mix(LONG, LEFT - 14 * t, k)) / (1 - FACE / DEEP(k)), ends = k => { const v = clamp((k - .55) / .45); return v * v * (3 - 2 * v) }          // how much cloth is in a fold; how much of the coat lies in folds; how much of the way to where it stays
 let coats = {}
-const whole = shut => coats[shut] ||= (() => { const s = new Sheet(140, 140, 70, 134); s.lay(figure({empty: true, shut}), 0, 0); s.lay(collar(), 0, -24); return s })()
+const whole = (shut, gape) => coats[shut + "," + gape] ||= (() => { const s = new Sheet(140, 140, 70, 134); s.lay(figure({empty: true, shut}), 0, 0); s.lay(collar(), 0, -24); return gape ? opens(s, gape) : s })()
+// With nobody in it its front falls open, from the shoulders down to the belt, on one side further than on the other: the collar and what hangs from it are pushed outwards, and nothing is cut off. [how high above the floor, how far from the middle its edge is then]
+const GAPES = [[[133, 5], [126, 8], [118, 10], [110, 12], [103, 11.4], [98, 10.4], [94, 8], [91, 3], [86, 1], [75, 0]], [[133, 6], [127, 9], [120, 11], [111, 10.6], [104, 12.4], [97, 11], [94, 7], [90, 2], [84, 1], [75, 0]]], WAS = [[133, 20], [131, 18], [125, 13], [110, 11], [103, 8.6], [95, 6.6], [94, 11], [75, 8]], STAYS = 45          // WAS: where its edge is while somebody wears it. STAYS: as far out as this nothing moves, that's his shoulder
+const along = (L, h) => { if (h >= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (h >= L[i][0]) { const [a, x] = L[i - 1], [b, y] = L[i]; return mix(y, x, (h - b) / (a - b)) } return L.at(-1)[1] }, wider = (d, h, g) => g * (along(GAPES[d < 0 ? 0 : 1], h) + .5 * Math.sin(h * .9 + 2 * d) * (h > 92 && h < 118 ? 1 : 0))
+function opens(s, g) {
+  const from = s.data.slice(); for (let h = 75; h < 134; h++) for (const d of [-1, 1]) {
+    const i = x => ((s.oy - 1 - h) * s.w + (d < 0 ? -1 - x : x) + s.ox) * 4, none = x => !from[i(x) + 3] || from[i(x)] === M.dark; let a = 0, f = STAYS; while (a < STAYS && none(a)) a++; while (f > a && !from[i(f) + 3]) f--; if (a >= f) continue
+    const w = wider(d, h, g), o = Math.min(w, 5 * g * clamp((h - 116) / 14)), e = Math.round(a + w), z = Math.max(e + 1, Math.round(f + o)), row = Array.from({length: STAYS + 7}, (_, x) => { const v = i(Math.round(a + (x - e) * (f - a) / (z - e))); return x >= e && x <= z ? from.slice(v, v + 4) : null })
+    for (let x = 0; x < row.length; x++) if (row[x]) s.data.set(row[x], i(x)); else if (x <= Math.max(f, z)) s.data.fill(0, i(x), i(x) + 4)
+  } return s
+}
+// What has run over his shoulders lies on the cloth, not on its edge and not in the air between. up: how much higher that sheet lies
+export const shy = (s, d, g, up = 24) => { for (let y = 0; y < s.h; y++) { const h = up - 1 - (y - s.oy); if (h < 75) break; const e = Math.round(along(WAS, h) + wider(d, h, g)) + 2; for (let x = 0; x <= e; x++) { const X = s.ox - 1 - x; if (X >= 0) s.data.fill(0, (y * s.w + X) * 4, (y * s.w + X) * 4 + 4) } } return s }
 // How high the middle of his own belt hangs in it: it's one belt, all the way down
 const girdle = x => -(mix(BELT[0], BELT[1], (x + 29) / 58) + 2.8 + Math.max(0, 1 - Math.abs(x) / 29))
 // Where a point that hangs h above the floor in the coat has come to
@@ -185,11 +197,11 @@ const LIES = [[[[30, -22], [39, -15], [45, -10], [50, -5.6], [54, -2], [57, .8]]
 const WORN = [[37, -100.6], [44, -91], [47.6, -80], [48.6, -70], [48, -61]]          // how a sleeve hangs with his arm in it
 // Once it lies there, it's a few large folds and not a hundred small ones: from the collar they run down and outwards, each with a long light back and a short dark side. x, r: the point, r up from the floor
 const swell = (x, r) => { const a = Math.abs(x), t = (r + 5 * Math.sin(a * .06 + (x < 0 ? .4 : 1.5)) + a * .16) / 11.5, f = t - Math.floor(t); return f < .16 ? -3 : f < .3 ? -1.4 : f > .84 ? 1.6 : .2 }
-export function robe({k = 0, shut = 1, limp = 1, front = false, void: hollow = false, tip = 0}) {          // tip: nobody stands in the collar any more, it falls over to the side, 0 to 1
-  const s = new Sheet(230, 160, 115, 140), from = whole(Math.round(shut * 8) / 8), d = from.data, all = mix(LONG, LEFT - 14 * tip, k), deep = DEEP(k), p = press(k, tip), low = p * FACE / deep, m = Math.min(1, k * 1.6), z = ends(k), over = v => Math.round(z * (tip * 17 * clamp(v / low) + mix(.12, .6, tip) * Math.max(0, v - low)))
+export function robe({k = 0, shut = 1, limp = 1, front = false, gape = 0, tip = 0}) {          // tip: nobody stands in the collar any more, it falls over to the side, 0 to 1
+  const s = new Sheet(230, 160, 115, 140), from = whole(Math.round(shut * 8) / 8, gape), d = from.data, all = mix(LONG, LEFT - 14 * tip, k), deep = DEEP(k), p = press(k, tip), low = p * FACE / deep, m = Math.min(1, k * 1.6), z = ends(k), over = v => Math.round(z * (tip * 17 * clamp(v / low) + mix(.12, .6, tip) * Math.max(0, v - low)))
   if (!front) { if (z > .2) s.poly(smooth([[-58 * z, 3], [-50, -8], [-30, -15 - 3 * tip], [mix(-12, -6, tip), -19 - 2 * tip], [mix(10, 6, tip), mix(-20, -21, tip)], [mix(26, 34, tip), mix(-19, -22, tip)], [mix(40, 46, tip), mix(-12, -18, tip)], [mix(56, 55, tip), mix(-3, -10, tip)], [60 * z, 4], [50, 5.4], [30, 4], [12, 7], [-8, 7.6], [-24, 6], [-40, 7]], 3), M.dark, {flat: true, lift: -2})          // the dark it lies in
-    const Y = h => -sunk(h, k, tip), tips = L => L.map(([x, y]) => [x + over(-y), y < -9 ? -9 + (y + 9) * (1 - .55 * tip) : y]), F = (x, y) => (Math.abs(((x + 60) * .9 + y * .3) % 9 - 4) < 1.4 ? -1 : 0) + (y > -low ? Math.sin((y + 1.4 * Math.sin(x * .16)) * 1.26) * 1.5 : 0)
-    s.group(() => { s.poly(smooth(tips([[-14, Y(121)], [-9, Y(126)], [0, Y(127)], [9, Y(126)], [14, Y(121)], [26, Y(100)], [23, Y(70)], [mix(30, 48, m), Y(34)], [mix(34, 52, m), -4], [22, -3], [12, -5], [3, -2.4], [-7, -4.6], [-16, -2.6], [-mix(34, 52, m), -4], [-mix(30, 46, m), Y(34)], [-23, Y(70)], [-26, Y(100)]]), 3), M.lining, {flat: true, lift: -2.4, tone: F}); if (k < .6) s.line([[-14, Y(121)], [-9, Y(126)], [0, Y(127)], [9, Y(126)], [14, Y(121)]], 1.6, M.lining, {lift: .4}) }, M.lining, -4); if (hollow) s.poly([[-13, Y(112)], [-15, Y(123)], [0, Y(127)], [15, Y(123)], [13, Y(112)], [12, Y(94)], [9, Y(70)], [-9, Y(70)], [-12, Y(94)]], M.dark, {flat: true, lift: -3}); return hollow ? behind(s, (u, v) => Math.abs(u) < 16 && v < Y(100)) : s }
+    const Y = h => -sunk(h, k, tip), brim = [[-14, 121], [-9, 126], [0, 127], [9, 126], [14, 121]].map(([x, h]) => [x * (1 + .6 * gape), Y(h)]), tips = L => L.map(([x, y]) => [x + over(-y), y < -9 ? -9 + (y + 9) * (1 - .55 * tip) : y]), F = (x, y) => (Math.abs(((x + 60) * .9 + y * .3) % 9 - 4) < 1.4 ? -1 : 0) + (y > -low ? Math.sin((y + 1.4 * Math.sin(x * .16)) * 1.26) * 1.5 : 0)
+    s.group(() => { s.poly(smooth(tips([...brim, [26, Y(100)], [23, Y(70)], [mix(30, 48, m), Y(34)], [mix(34, 52, m), -4], [22, -3], [12, -5], [3, -2.4], [-7, -4.6], [-16, -2.6], [-mix(34, 52, m), -4], [-mix(30, 46, m), Y(34)], [-23, Y(70)], [-26, Y(100)]]), 3), M.lining, {flat: true, lift: -2.4, tone: F}); if (k < .6) s.line(brim, 1.6, M.lining, {lift: .4}) }, M.lining, -4); if (gape && k < .5) { const a = Y(125), b = Y(92), q = s.data; for (let y = Math.max(0, Math.floor(a) + s.oy); y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, u = Math.abs(x - s.ox), t = (1 - 2 * k) * clamp((y - s.oy - a + .12 * u + 1.4 * Math.sin(x * 1.9)) / (b - a)); if (q[i] !== M.lining) continue; if (t > .9) { q[i] = M.dark; q[i + 1] = q[i + 2] = 128; q[i + 3] = 80 } else q[i + 3] = Math.max(1, q[i + 3] - Math.round(26 + 26 * t)) } } return s }
   s.group(() => {
     // the sleeves first: flat, nothing in them, two folds, and where the floor is they lie down
     const sleeves = from => { for (const f of both) {
@@ -228,7 +240,10 @@ export function robe({k = 0, shut = 1, limp = 1, front = false, void: hollow = f
       s.group(() => { s.poly([q(-3.6, -3.6), q(3.6, -3.6), q(3.6, 3.8), q(-3.6, 3.8)], M.gold, {puff: 1.6 - .9 * t, lift: -.2 - 1.2 * t}); s.poly([q(-1.4, -1.4), q(1.4, -1.4), q(1.4, 1.6), q(-1.4, 1.6)], M.dark, {flat: true}) }, M.dark, 0); if (t > .5) { s.poly([[x + .4, y - 4.6], [x + 5, y - 5], [x + 9, y - 2], [x + 7, y + 2.6], [x + 2.6, y + 3.4], [x + 2.4, y]], M.coat, {flat: true, lift: .2}); s.line([[x + .2, y - 4.6], [x + 2.2, y - .4], [x + 2.4, y + 3.6]], 1.2, M.coat, {lift: 1.8}); s.line([[x + 5, y - 3], [x + 6.4, y + 2]], 1.4, M.coat, {lift: -2.4}) }
       s.group(() => sleeves(mix(.95, .5, clamp(z * 1.8))), M.rim, -1)
     }
-  }, M.rim, -.4); return s
+  }, M.rim, -.4)
+  // No line runs round the opening: cloth that hangs there has no light on its edge
+  if (gape) { const q = s.data, Y = h => -sunk(h, k, tip); for (let y = Math.max(0, Math.floor(Y(134)) + s.oy); y < Math.min(s.h, Math.ceil(Y(71)) + s.oy); y++) for (let x = s.ox - 28; x < s.ox + 28; x++) { const i = (y * s.w + x) * 4; if (q[i] === M.rim) { q[i] = M.lining; q[i + 1] = q[i + 2] = 128; q[i + 3] = 74 } } }
+  return s
 }
 // What one sees at the top of an empty collar: the inside of its back, an edge with a little light on it, and under it the lining goes down into the dark
 function behind(s, inside) {

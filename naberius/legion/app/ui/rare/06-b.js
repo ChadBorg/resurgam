@@ -146,20 +146,13 @@ export function soaks(s, {k = 1, cx = 0, deep = 40} = {}) {
   return s
 }
 // And inside it's no clean black hole: from the edge at the back it runs down into the dark, in five thick runs, until one can't see it any more. off: where the collar ends above, in dots over the floor
-export function within(s, {k = 1, top = -103} = {}) {
+export function within(s, {k = 1, top = -103, half = 14} = {}) {          // half: how wide it stands open
   if (k <= 0) return s
   const d = s.data, w = s.w
-  for (let u = -14; u <= 14; u++) {
-    const X = u + s.ox, lobe = Math.pow(Math.abs(Math.sin(u * .52 + .7)), .8) * (.62 + .38 * Math.sin(u * 1.9 + 2)), len = Math.round(k * (9 + 27 * lobe)); if (X < 0 || X >= w) continue; let v = top; while (v < top + 14) { const i = ((v + s.oy) * w + X) * 4; if (d[i + 3] && (d[i] === M.lining || d[i] === M.dark)) break; v++ }
+  for (let u = -half; u <= half; u++) {
+    const X = u + s.ox, lobe = Math.pow(Math.abs(Math.sin(u * .52 + .7)), .8) * (.62 + .38 * Math.sin(u * 1.9 + 2)), len = Math.round(k * (9 + 27 * lobe)); if (X < 0 || X >= w) continue; let v = top; while (v < top + 2 * half - 14) { const i = ((v + s.oy) * w + X) * 4; if (d[i + 3] && (d[i] === M.lining || d[i] === M.dark)) break; v++ }
     for (let q = 2; q < len; q++) { const i = ((v + q + s.oy) * w + X) * 4; if (!(d[i + 3] && (d[i] === M.lining || d[i] === M.dark))) continue; const wall = lobe < .34; d[i] = M.throat; d[i + 1] = d[i + 2] = 128; d[i + 3] = Math.max(1, Math.round((wall ? 58 : 92) - 1.7 * q + (len - q < 3 && !wall ? 34 : 0))) }
   }
-  return s
-}
-// Where the front stands open, both edges are wet, and from the two corners in the middle it hangs down into the dark, thick, one longer than the other
-export function hangs(s, {k = 1, down = 0} = {}) {
-  if (k <= 0) return s
-  const d = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, v = y - s.oy + down; if (d[i + 3] && Math.abs(x - s.ox) < 17 && v < -72 && v > -126 && (d[i] === M.rim || d[i] === M.gold)) { d[i] = M.throat; d[i + 3] = 92 } }
-  for (const [l, w, e] of [[[[-9.4, -101], [-8.6, -95], [-7.6, -90], [-7.8, -101 + 19 * k]], [4, 3.4, 2, 3.4], -7.8], [[[8.6, -101], [8.4, -96], [7.6, -92], [7.4, -101 + 13 * k]], [3.6, 3, 2, 3], 7.4]]) { const L = l.map(([x, y]) => [x, y - down]); s.line(L, w, M.throat, {lift: -1.8}); s.line(L.slice(0, 3).map(([x, y]) => [x - .8, y]), 1, M.throat, {lift: .8}); const [x, y] = L[3]; s.dot(Math.round(x) - 1, Math.round(y) + 1, M.lash, 0, 2, 1) }
   return s
 }
 // Where it falls it stays, a dark puddle with one light on it
