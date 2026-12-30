@@ -155,18 +155,18 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 let steel = null          // the gauntlet, while an arm that wears it is being drawn: what its stones and its tendrils do
 const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swing: -1}          // on which side of the arm his thumb is, where it isn't the upper one
 //   the mouth of a cuff out of which an arm comes: half its depth and half its height
-export const MOUTH = [2.8, 9.4]
+export const MOUTH = [2.8, 8.2]
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 export function cuff(s, elbow, wrist, what, way, free, soft) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
   const k = way ? null : sleeve(s, elbow, wrist, {front: true, towards: what === "lie", long: what === "gun", free, soft})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel, null, false, k.u); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
-  if (what === "grasps") {                                 // the arm comes out of it (grasp.js draws the wrist): a mouth 19 wide, its far edge behind the arm, dark all round it. The near edge is where the wrist begins
+  if (what === "grasps") {                                 // the arm comes out of it (grasp.js draws the wrist): a mouth 16 wide, its far edge behind the arm, dark all round it. The near edge is where the wrist begins
     const O = (r, h, a, b) => Array.from({length: 13}, (_, i) => { const v = (a + (b - a) * i / 12) * Math.PI; return at(r * Math.cos(v), h * Math.sin(v)) }), [r, h] = MOUTH
     s.group(() => {
-      s.poly([at(-9.4, -7.6), ...O(r, h, 1.5, .5), at(-9.4, 7.8)], M.coat, {puff: 5, lift: .4}); s.poly(O(r, h, 0, 2), M.dark, {flat: true, lift: -1})
-      s.line(O(r, h, -.5, .5), 1, M.gold, {lift: -2.4}); s.line(O(r, h, .5, 1.5), 1.8, M.gold); s.line([at(-9, -7.6), at(-9, 7.6)], 1, M.gold, {lift: -.8})
-      for (const w of [-5, 0, 5]) s.dot(...at(-5.6 - (w ? 0 : .6), w), M.gold, .8, 2, 2)
+      s.poly([at(-9.4, -7.4), ...O(r, h, 1.5, .5), at(-9.4, 7.6)], M.coat, {puff: 5, lift: .4}); s.poly(O(r, h, 0, 2), M.dark, {flat: true, lift: -1})
+      s.line(O(r, h, -.5, .5), 1, M.gold, {lift: -2.4}); s.line(O(r, h, .5, 1.5), 1.8, M.gold); s.line([at(-9, -7.4), at(-9, 7.4)], 1, M.gold, {lift: -.8})
+      for (const w of [-4, 0, 4]) s.dot(...at(-5.6 - (w ? 0 : .6), w), M.gold, .8, 2, 2)
     }); return at
   }
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high

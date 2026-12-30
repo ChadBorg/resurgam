@@ -22,7 +22,7 @@ export const poses = list => { const T = {}; for (const [t, o, how = ease.both] 
 const line = k => k, fast = k => 1 - (1 - k) ** 3, slow = k => k * k
 // ---- the arm that holds the gun: the one on the right, its elbow on the arm of the chair, its forearm across before him, so one sees the back of his hand. All of it hangs on these numbers.
 // U, F: how long the upper arm and the forearm are; deg, long: how the hand leans while he aims, and from the wrist to the middle of the fist
-export const HOLD = {S: [41, -75.6], U: 36, F: 30}
+export const HOLD = {S: [41, -75.6], U: 36, F: 27}
 //   where the elbow is, from shoulder and wrist: always the same two lengths. out 1: outside, on the arm of the chair; -1: below, when the arm is up in the air. up: the shoulder goes with it
 const elbow = ([x, y], up = 0, out = 1) => { const {S: [a, c], U, F} = HOLD, b = c - up, d = Math.hypot(x - a, y - b) || 1, D = clamp(d, U - F + 1, U + F - .5), k = (U * U - F * F + D * D) / (2 * D), h = out * Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - a) / d, (y - b) / d]; return [a + u[0] * k + u[1] * h, b + u[1] * k - u[0] * h] }
 // ---- one scene of it
@@ -109,8 +109,8 @@ export function* hits(me, g = Stage(me)) {
     me.t = t; const u = t - HIT, o = THROWN(t)
     if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
-    const kick = u < 1 ? 0 : u < 3 ? 2 : u < 6 ? lerp(2, 5.4, (u - 2) / 3) : lerp(5.4, 0, ease.both(clamp((u - 7) / 10, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
-     g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 * (1 - ease.both(clamp((u - 10) / 12, 0, 1))) + 1.5 * kick) * (1 - sinks) + 7 * sinks, GUN.grip[1] - .6 * kick + 9 * sinks]; g.raise = u < 1 ? 0 : Math.max(.35 * kick, u < 4 ? 1 : 0)
+    const kick = u < 1 ? 0 : [7, 12, 11.4][u - 1] ?? 11.4 * (1 - ease.both(clamp((u - 3) / 9, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
+    g.grip = [GUN.grip[0] + .42 * kick * (1 - sinks) + 7 * sinks, GUN.grip[1] - .3 * kick + 9 * sinks]; g.raise = near(.12 * kick, 1)
     if (u === 0) { g.fires?.(); me.onSound?.("boom", .85); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
     if (u >= 0) { const k = u < 5 ? 1 : Math.max(0, 1 - (u - 5) / 12); Object.assign(l, {x: Math.round(10 * k), y: Math.round(-5 * k), tip: Math.round(14 * k), ear: u < 14 ? 1 : .2, lid: .4}); m.x = Math.round(2 * k); r.x = Math.round(2 * k); s.chest = u < 6 ? 2 : u < 12 ? 1 : 0; s.hem = u < 6 ? 3 : 0; s.sag = u < 6 ? 1 : 0; m.look = -1; m.down = u > 40 ? .6 : 0 }
     g.load = u < 1 ? 6 : 0; g.cock = u < 1 ? ease.both(clamp((u + 15) / 7, 0, 1)) : u < 3 ? 0 : .5 * Math.max(0, 1 - (u - 3) / 14); g.pull = u > -4 && u < 9 ? 1 : 0; g.charge = 0; g.squeeze = u < 0 ? g.cock * (.7 + .3 * Math.sin(t * 1.4)) : Math.max(0, 1 - u / 10); if (u === -8) { me.onSound?.("click", .8); me.onFeel?.("tap") }          // cocking it tears its jaws open, and when it goes off they snap shut
