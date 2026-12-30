@@ -5,18 +5,20 @@ const LONG = 60          // so far his blood runs before the first of it goes ou
 const ROWS = {
   //           72    73    74    75    76    77    78    79    80    81    82    83    84    85    86    87    88    89    90    91    92    93    94    95    96
   // how far the claws are open. Under 0 they draw in; from 79 on they shake with the strain, less and less
-  open:     [   0, -.08,  -.2,  -.3, -.36,  .35,  .95,  1.1, 1.05,    1, 1.04,  .98, 1.02,  .96,  .98,  .92,   .9,  .88,  .76,  .63,  .46,  .27,  .12,  .04,    0],
-  beat:     [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,    1,    1,   .5,   .5,   .5,   .5,   .5,   .5,   .5,    0,    0,    0,    0,    0,    0],
+  open:     [   0, -.08,  -.2,  -.3, -.36,  .35,  .95,  1.1, 1.05,    1, 1.04,  .98, 1.02,  .96,  .98,  .93,   .9,  .86,  .78,  .67,  .53,  .38,  .23,   .1,    0],
+  beat:     [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,    1,    1,  .84,  .67,   .5,   .5,   .5,   .5,   .5,    0,    0,    0,    0,    0,    0],
   run:      [null, null, null, null, null,    4,   14,   26,   36,   44,   52,   60,   67,   74,   81,   87,   90,   92,   98,  104,  110,  118,  126,  134, null],
   light:    [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,  .95,   .9,  .75,  .62,  .52,  .42,  .38,  .34,  .26,  .18,  .12,  .06,    0,    0,    0],
   // the whole hand, in dots: it's drawn in, thrown up, and settles. It doesn't shake: the bright steel would flicker
   joltX:    [   0,    0,    0,    0,    0,    0,   -1,   -1,   -1,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
-  joltY:    [   0,    0,    1,    1,    2,   -1,   -3,   -2,   -1,    0,    0,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    0,    0,    0,    0],
+  joltY:    [   0,    0,    1,    1,    2,   -1,   -3,   -2,   -1,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
   // the one in the middle: looks at it and knows, one eye is pressed shut on the pain, then he stares it down
   down:     [  .6,   .6,   .7,   .8,    1,   .3,    0,    0,    0,    0,    0,    0,    0,    0,    0,   .1,   .1,   .1,   .2,   .3,   .4,   .5,   .6,   .6,   .6],
   look:     [   1,    1,   .5,   .5,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
-  sneer:    [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .4,   .4,    0,    0],
-  wince:    [   0,    0,    0,    0,    0,    1,    1,    1,    1,    1,    1,    1,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
+  sneer:    [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .4,    0,    0,    0,    0],
+  wince:    [   0,    0,    0,    0,    0,    1,    1,    1,    1,    1,    1,    1,   .5,   .5,   .5,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
+  midLid:   [   0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,   .5,   .5,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
+  hides:    [   0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    2,    2,    2,    3,    3,    0],
   midEar:   [   1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .5,   .5,   .5,    0,    0,    0],
   midY:     [   0,    0,    0,    1,    1,   -1,   -3,   -4,   -3,   -3,   -3,   -3,   -2,   -2,   -2,   -2,   -2,   -1,   -1,   -1,   -1,    0,    0,    0,    0],
   // the one over the claws throws itself back, its eyes shut for a moment, and shows them its teeth
@@ -38,6 +40,6 @@ export const SAYS = [[73, "coils", .5, -.2], [77, "claws", 1, -.25], [77, "split
 export const strong = n => {
   if (n < FROM || n > TO) return null; const r = {}, i = Math.floor(n) - FROM; for (const k in ROWS) r[k] = ROWS[k][i]
   return {glove: {open: r.open, beat: r.beat, ...(r.run != null && {run: r.run, long: LONG})}, lamps: r.light ? [{x: 3 + r.joltX, y: -79 + r.joltY, z: 0, r: 50, k: r.light, own: 1}] : [], jolt: [r.joltX, r.joltY],
-    heads: s => ({mid: {...s.mid, jaw: 0, read: 0, lid: 0, down: r.down, look: r.look, sneer: r.sneer, wince: r.wince, ear: r.midEar, y: (s.mid.y || 0) + r.midY}, left: {...s.left, jaw: 0, look: 0, tip: r.leftTip, y: (s.left.y || 0) + r.leftY, lid: r.leftLid, lip: r.leftLip, ear: r.leftEar}, right: {...s.right, jaw: 0, look: 0, tip: r.rightTip, x: (s.right.x || 0) + r.rightX, y: (s.right.y || 0) + r.rightY, lid: r.rightLid, lip: r.rightLip, ear: r.rightEar}})}
+    heads: s => ({mid: {...s.mid, jaw: 0, read: 0, lid: r.midLid, down: r.down, look: r.look, sneer: r.sneer, wince: r.wince, hides: r.hides, ear: r.midEar, y: (s.mid.y || 0) + r.midY}, left: {...s.left, jaw: 0, look: 0, tip: r.leftTip, y: (s.left.y || 0) + r.leftY, lid: r.leftLid, lip: r.leftLip, ear: r.leftEar}, right: {...s.right, jaw: 0, look: 0, tip: r.rightTip, x: (s.right.x || 0) + r.rightX, y: (s.right.y || 0) + r.rightY, lid: r.rightLid, lip: r.rightLip, ear: r.rightEar}})}
 }
 export const lengths = () => Object.entries(ROWS).filter(([, l]) => l.length !== TO - FROM + 1).map(([k, l]) => k + " " + l.length)
