@@ -6,7 +6,7 @@ import {AT, CASE} from "./room.js"
 // The two ways through the cave, one behind his chair, one before it. out: so far to the side nothing of him is to be seen any more. Only out there he gets from the one to the other
 export const BEHIND = {y: -27, size: K, out: 176}, BEFORE = {y: 4, size: 1, out: 188}
 export const THINGS = [{name: "chair", x: [-60, 60], y: [-22, 0]}, {name: "skull", x: [-75, -58], y: [-3, 3]}, {name: "bookcase", x: [AT - CASE.half - 2, AT + CASE.half + 2], y: [-32, -29]},
-  ...GROUPS(0, 0).map((g, i) => ({name: "candles " + i, i, all: g.list.map(([dx, dy, , w]) => ({x: [g.x + dx - w / 2 - 2, g.x + dx + w / 2 + 2], y: [g.y + dy - 1, g.y + dy + 2]}))})).filter(g => g.i < 2 || g.i === 6 || g.i === 7)]          // the ones at the wall stand behind him wherever he goes, so they're in nobody's way
+  ...GROUPS(0, 0).map((g, i) => ({name: "candles " + i, i, all: g.list.map(([dx, dy, , w]) => ({x: [g.x + dx - w / 2 - 2, g.x + dx + w / 2 + 2], y: [g.y + dy - 1, g.y + dy + 2]}))})).filter(g => g.i < 8 && g.i !== 2 && g.i !== 3)]          // all that stand on the floor: 2 and 3 are on ledges of the wall, 8 on the skull
 // Is somebody who stands at y before the chair, or behind it? What is painted when, and which lamps shine on the back of the chair only, all goes by this
 export const before = (y = BEHIND.y) => y > -11
 // The floor he takes: his coat to the side, his claws in the depth

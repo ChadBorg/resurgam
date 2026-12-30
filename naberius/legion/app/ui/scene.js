@@ -55,7 +55,7 @@ export function draw(stage, s) {
   for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: before(y) ? 34 : -34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
-    const kind = i > 7 ? "arms" : i === 4 || i === 5 || (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
+    const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
     const mine = own(i), hot = mine > .5, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1])
     for (const [dx, dy, h, w, k] of list) {
       put(`wax${h},${w},${i * 7 + k}`, () => wax(h, w, i * 7 + k), g.x + dx, g.y + dy, {lift: i === 4 || i === 5 ? -.4 : 0})
@@ -70,13 +70,13 @@ export function draw(stage, s) {
   if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X + AT + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
   if (s.shelf) { const {x = -58, y = -27} = s.shelf; him(...shelved(s), X + x, Y + y) }
   if (s.column) { const {x = 0, y = 0, ...o} = s.column; put("column" + pose(o), () => column(o), X + x, Y + y) }
-  const front = s.goer && before(s.goer.y); if (s.goer && !front) goer(s.goer); if (s.held) held(s.held)          // front: he has come round his chair and is before it, and before everything that belongs to it
-  him_all(-27, 134)
+  const fore = s.goer && before(s.goer.y); if (s.goer && !fore) goer(s.goer); if (s.held) held(s.held)          // fore: he has come round his chair and is before it, and before everything that belongs to it
+  him_all(-27, 134); candles("floor")          // the small ones beside the arms of the chair stand nearer to us than he does behind it
   const staffs = () => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
     if (g.k !== 0) { const {up = 0, ...h} = g, c = even({k: 1, turn: 0, lit, ...h}); him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null) staffs()
   for (const [i, r] of (s.runs || []).entries()) if (r.k > .06) { const o = {...r, k: q(r.k ?? 1, 24)}; put("run" + i + JSON.stringify(o), () => runner(o), X, Y) }          // the room's shadows lie on the floor: whatever stands on it stands over them
-  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms"); if (front) goer(s.goer)
+  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms"); if (fore) goer(s.goer)
   if (s.seat && !s.seat.front) seat(s.seat)
   if (hole) { const e = {...hole, own: s.rent.own ?? 1, beat: Math.floor(t * 8) % 4}; put("beyond" + pose(e), () => beyond(e), X, Y); if (hole.open > .5) lamps.push({x: X + 43, y: Y - 128, z: 17, r: 26, k: 1.1 * (.94 + .06 * Math.sin(t * 9)), own: 1}); if (s.rent.holds) inside = []; else seam() }
   for (const b of s.bats) if (b.back && !b.under) bat(b)
@@ -129,7 +129,7 @@ export function draw(stage, s) {
   if (inside && s.letter?.within) paper(null, s, s.letter, him)
   if (inside && sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; him("front" + pose(o), () => arm(o).front, X, U) }
   if (inside) { const list = inside; inside = null; const dim = s.rent.dim ?? 1; put(`in${pose(hole)},${dim};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, {...hole, dim}) }, X, Y); seam() }
-  him_all(front ? s.goer.y : 0, 168)
+  him_all(fore ? s.goer.y : 0, 168)
   if (s.seat?.front) seat(s.seat)
   for (const [i, h] of (s.hands || []).entries()) put("dark" + i + JSON.stringify(h), () => grasped(h), X, Y)
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
