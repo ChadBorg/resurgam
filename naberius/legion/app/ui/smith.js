@@ -18,10 +18,11 @@ const pen = (s, [cx, cy], deg, size = 1, on) => {
   }
 }
 // The numbers become colours; what was cut out is air again. Along the upper edge lies his light, broken here and there, and round all of it one black line; only light has none
-const done = s => {
+//   edge: his black steel has a pale edge without a gap, as his fur has, and on top it is a little lighter
+const done = (s, edge) => {
   const {w, h, data: d} = s, full = i => d[i * 4 + 3] > 0 && d[i * 4] !== NO, hard = i => full(i) && d[i * 4] >= BASE, put = (i, k) => { d[i * 4] = BASE + KEYS.indexOf(k); d[i * 4 + 1] = d[i * 4 + 2] = 128; d[i * 4 + 3] = 128 }, up = [], round = []
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (full(i)) { const m = d[i * 4] - BASE; const over = d[(i - w) * 4 + 3] ? 1 : 0, below = d[(i + w) * 4] - BASE; if (!full(i - w) && m >= over && m < 5 && !(below >= A && below < A + 5) && grain(x - s.ox + 100 >> 1, 3) < .86) up.push(i) } else if (!d[i * 4 + 3] && (hard(i - 1) || hard(i + 1) || hard(i - w) || hard(i + w))) round.push(i) }
-  for (const i of up) put(i, "G3"); for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] && d[i * 4] === NO) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; for (const i of round) { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4]).filter(m => m < BASE + KEYS.length), pale = n.filter(m => m === PELT + 4); if (!pale.length) put(i, n.some(m => m >= PELT) ? "PR" : "K") }
+  for (const i of up) put(i, "G3"); for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] && d[i * 4] === NO) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; if (edge) for (const [i, k] of round.map(i => { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4] - BASE); return [i, n.some(m => m >= PELT - BASE && m < KEYS.length) ? hard(i + w) && !hard(i - 1) && !hard(i + 1) ? "G3" : "PR" : "K"] })) put(i, k); else for (const i of round) { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4]).filter(m => m < BASE + KEYS.length), pale = n.filter(m => m === PELT + 4); if (!pale.length) put(i, n.some(m => m >= PELT) ? "PR" : "K") }
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] >= BASE && d[i] < BASE + KEYS.length) { const c = RGB[d[i] - BASE]; d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = Math.max(1, c[2]) }
   return s.straight()
 }
@@ -213,12 +214,75 @@ const elbow = (b, f, tear, open) => {
 }
 // What it's made of, for the moment in which it's made: forged.js
 export const parts = {R, HINGE, JAW, GEM, SPINE, pen, done, moved, beside, shaft, knob, meat, sinew, fan, nail, swell, drum, steelBack, steelFore, trigger, grip, skull, heart, RIBS, ribs, plate, blade, upper, forearm, hand, stone, claws, shine, elbow}
+// ---- the same gun at the size a pistol has in a hand: nearly as long as his forearm with the fist, and slim. The same things, but few of them, each one clear shape: one long calm barrel, the drum set off from it, a small hammer, nothing that stands out above
+//   Its length is ONE number, SIZES.slim, 46 to 56 dots from the mouth to the back of the butt. Only the barrel gets longer or shorter with it, all that lies in his hand stays
+//   m: its mouth, top and low: the first and the last row of the barrel, drum: [from, to, middle, half its height], gem: the stone's middle and how long and high it is, jaw: what the skull turns about, arm: the bat's, straight along the lower edge: shoulder, elbow, wrist
+export const SIZES = {slim: 49}
+//   the size he carries when nobody says one: the only place where it's chosen
+export const SIZE = "today"
+const shapes = {}
+export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 44 - L, top: 1, low: 8, drum: [23, 30, 6, 5], gem: [16.4, 4.6, 2.4, 1.8], jaw: [37, 1], head: 1, arm: [[36, 11.4], [30, 12.6], [20.4, 9.4]], ring: [26, 16.5, 5.4, 5.4], butt: [41, 26]} : null }
+//   Its steel is his own black, the tones of his fur (P0 to P3) with the thin pale edge that done() draws round them, and one hard light along the barrel. Old and used: a notch in the edge, a chipped mouth, one forked crack out of the stone, dark, and red deep inside when the stone beats
+//   has: only while it's being made, then its pieces come one after the other: the barrel, the strap over the drum, the step under it
+const FORE2 = {tube: 1, top: 1, step: 1}
+const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
+  const {m, top, low, drum: [d0, d1, y, h], gem: [gx, gy, gw]} = z, E = fire > .8 ? "B2" : fire > .4 ? "B1" : "B0"
+  if (has.step) b.p("P1", [[d0 - 5, low], [d0, low], [d0, y + h - .6], [d1 + 3, y + h - .6], [d1 + 3, y + h + 1.4], [d0 - 1.6, y + h + 1.4]])
+  if (has.tube) {
+    b.r("P1", m, top, d0 - 2, low); b.r("P2", m + 4, top, d0 - 2, top + 2); b.r("P0", m + 4, low - 1, d0 - 2, low); b.r("P2", m + 6, top - 1, m + 7, top - 1); b.r("L", m + 5, top + 1, m + 9, top + 1); b.r("L", m + 12, top + 1, m + 17, top + 1); b.r("G3", m + 18, top + 1, d0 - 3, top + 1)
+    // the notch, and the crack: it forks once
+    b.r("NO", m + 10, top, m + 11, top); b.r("K", m + 10, top + 1, m + 11, top + 1); const C = [[gx - gw - 1, gy], [m + 14, gy + 1], [m + 11, gy - .6], [m + 7, gy + .6]], D = [[m + 11, gy - .6], [m + 9, gy + 2.6]]; for (const q of [C, D]) b.l("K", q, 1.6, 1); b.l(E, C.slice(0, 2), 1); b.l(E, D, 1)
+  }
+  if (has.top) { b.r("P1", d0 - 4, top - 1, d1 + 3, top); b.r("P2", d0 - 3, top - 1, d1 + 2, top - 1) }
+}
+//   its mouth: a black hole in black steel, and behind it one band of gold, chipped below
+const mouth2 = (b, {m, top, low}) => { b.r("P2", m, top, m + 2, low); b.r("PR", m, top, m, low); b.r("K", m, top + 2, m + 1, low - 2); b.r("A2", m + 3, top - 1, m + 3, low); b.r("A4", m + 3, top - 1, m + 3, top + 1); b.r("A1", m + 3, low - 2, m + 3, low); b.r("K", m + 4, top, m + 4, low) }
+//   the drum is lighter than all the rest of the steel, and it is ROUND: its corners are gone, the light lies only on top and it gets darker row by row to below. Two dark hollows along it, the lower one shorter because it already turns away. What's loaded glows in them
+const drum2 = (b, [x0, x1, y0, h], load) => {
+  const row = (t, y, a = 0, c = 0) => { const k = Math.abs(y) === h ? 2 : Math.abs(y) === h - 1 ? 1 : 0; b.r(t, x0 + k + a, y0 + y, x1 - k - c, y0 + y) }; b.r("K", x0 - 1, y0 - h, x1 + 1, y0 + h); for (let y = -h; y <= h; y++) row(y < -1 ? "G3" : y < 2 ? "G2" : y < 4 ? "P3" : "P2", y); b.r("L", x0 + 2, y0 - h + 1, x0 + 5, y0 - h + 1)
+  b.r("K", x0 + 1, y0 - 1, x0 + 5, y0 - 1); b.r("K", x0 + 2, y0 + 2, x0 + 5, y0 + 2); if (load) { b.r("E1", x0 + 1, y0 - 1, x0 + 2, y0 - 1); b.r("E0", x0 + 2, y0 + 2, x0 + 2, y0 + 2) }
+}
+//   gulp: a dot thicker when it has swallowed. It's set into the side of the barrel
+const stone2 = (b, z, {gem = 0, crack = 0, gulp = 0} = {}) => {
+  const [x, y, w, h] = z.gem.map((v, i) => i > 1 ? v * (1 + .3 * gulp) : v), step = gem > .85 ? 3 : gem > .4 ? 2 : gem > .15 ? 1 : 0, at = q => q.map(([a, c]) => [x + a * w, y + c * h]), [top, low] = [["R1", "R0"], ["R2", "R0"], ["R2", "R1"], ["E1", "R2"]][step]
+  b.p("K", at([[-1.6, 0], [-.8, -1.6], [.8, -1.6], [1.6, 0], [.8, 1.6], [-.8, 1.6]])); b.p(low, at([[-1.1, 0], [-.5, -1], [.5, -1], [1.1, 0], [.5, 1], [-.5, 1]])); b.p(top, at([[-1.1, 0], [-.5, -1], [.5, -1], [.9, -.2], [-.5, .3]]))
+  if (crack) return b.l("E3", at([[-1.2, .5], [-.3, 0], [.2, .1], [1.2, -.6]]), 1.2); if (step) b.r(step > 1 ? "E3" : "R3", Math.round(x - 1), Math.round(y - 1), Math.round(x - 1) + (step > 2 ? 1 : 0), Math.round(y - 1))
+}
+//   its hand holds the stone: one talon over its upper edge, one short one below. off: the stone bursts them open
+const TALONS = (z, off = 0) => { const [x, y, w, h] = z.gem, W = z.arm[2], open = (q, n) => q.map(([u, v], i) => [u, v + n * off * (i / 3) ** 2]); return [open([W, [x + w + .6, y + h + 1.4], [x + w * .5, y + h + 1.2], [x, y + h + .8]], 3), open([W, [x + w + 1.8, y - .4], [x + w * .5, y - h - 1.2], [x - w * 1.1, y - h - .4]], -4)] }
+const claws2 = (b, z, off = 0) => { const [low, up] = TALONS(z, off); b.l("C0", low, 1, 1, 4); b.l("K", up, 2.4, 2, 4); b.l("C1", up, 1.2, 1, 4) }
+//   its arm, straight along the lower edge, one thin bone and one sinew
+const elbow2 = (b, z) => { const [A, B, W] = z.arm; b.l("K", [A, B, W], 3, 2.6, 3); b.l("D1", [A, B, W], 1.4, 1.2, 3); b.r("D3", Math.round(B[0]) - 2, Math.round(B[1]), Math.round(B[0]) + 2, Math.round(B[1])); b.l("T0", moved([A, B, W], -.6, 1.4), 1, 1, 3) }
+//   its skull is the hammer: long and flat, the snout to the front, the brow low over the eye, both ears laid back in points like the spur a thumb pulls at. Its place is the joint of the jaw. deg: by how much the whole head is turned, while it's being made
+const skull2 = (b, z, cock, lit, deg = 0) => {
+  const [X, Y] = z.jaw, k = z.head, u = b.turned([0, 0], 20 * cock + deg, k, [X, Y]), l = b.turned([0, 0], -12 * cock + deg, k, [X, Y])
+  // one black edge round all of it, so it's a head also from afar
+  u.p("K", [[-9.4, -.4], [-9.4, -2.4], [3.2, -2.4], [3, 0], [-1, 1.6]]); l.p("K", [[2, -1], [2, 2.8], [-6, 3], [-7.8, .2], [-1, -.6]]); b.p("B0", [u.at([-5, -.8]), u.at([0, -2]), l.at([0, 1]), l.at([-5, 1])]); l.p("C0", [[.6, -.6], [.8, 1.8], [-5.8, 2], [-6.8, .4], [-5, .8], [-1, .6]]); l.r("C2", -7, 0, -7, 0)
+  u.p("P1", [[-1.4, -5], [3.4, -9.4], [1.6, -3.6]]); u.p("B1", [[0, -5], [2.6, -7.6], [1.4, -4]]); u.p("P1", [[.6, -4], [6, -5.8], [1.8, -1.6]])
+  u.p("C0", [[-8.4, -1], [-8.4, -2.8], [-6.8, -3.8], [-3.6, -4.2], [-2, -5.8], [.6, -5.8], [2.2, -3.8], [1.8, -.8], [-.6, -.4], [-2, -1.2]]); u.p("C1", [[-8.4, -2], [-8.2, -2.8], [-6.8, -3.8], [-3.6, -4.2], [-2, -5.8], [.6, -5.8], [1.8, -4], [.4, -3.2], [-2, -2.4]]); u.l("C2", [[-7, -3.2], [-3.6, -3.8], [-1.6, -5.2]], 1)
+  u.p("K", [[-4.2, -1], [-3.8, -3.2], [-.2, -4], [.4, -1.8], [-1.6, -.8]]); u.p(lit ? "E1" : "B0", [[-3.2, -1.6], [-3, -2.8], [-.8, -3.2], [-1, -1.8]]); if (lit) u.r("E3", -2, -3, -2, -3); u.r("K", -8, -3, -8, -3); u.p("C3", [[-8.2, -1.4], [-7, 2], [-5.8, -1.4]])
+}
+//   what stays in his hand. has: its ring with the trigger, its frame, its grip, its butt. bands: how many of them are shut. The ring hangs from the frame in front and behind, its upper edge is the frame itself
+const BACK2 = {strap: 1, frame: 1, hump: 1, grip: 1}
+const back2 = (b, z, {pull = 0, bands = 3} = {}, has = BACK2) => {
+  const [x, y, rx, ry] = z.ring, O = k => [[x - rx - k, y - ry - 1], ...Array.from({length: 15}, (_, i) => { const a = Math.PI * (1 - i / 14); return [x + (rx + k) * Math.cos(a), y - 1 + (ry + 1 + k) * Math.sin(a)] }), [x + rx + k, y - ry - 1]]
+  if (has.strap) { b.p("P1", O(.6)); b.p("NO", O(-.8)); const T = [[x + 3.6, y - 6], [x + 3 - pull, y - 3], [x + 1 - 1.6 * pull, y - .4]]; b.l("K", T, 3.2, 2, 3); b.l("C1", T, 2, 1, 3) }
+  if (has.grip) { b.p("B0", [[33, 8], [38, 2], [43, 6], [44, 17], [44, 25], [37.6, 25], [36.4, 17]]); for (const q of [[[37, 7], [39.6, 17], [40, 25]], [[41, 6], [42.6, 17], [42.6, 25]]]) b.l("B1", q, 1.6, 1.6, 3); for (const [y0, y1] of [[12.4, 9.6], [17.4, 14.6], [22.4, 20]].slice(3 - bands)) b.l("P1", [[35.4, y0], [43, y1]], 2.4) }
+  if (has.frame) { const u = z.drum[1]; b.p("P1", [[u + 1, z.top - 1], [u + 4, z.top - 1], [36, 4], [40, 1.6], [44, 4], [43, 9], [38, 12], [u + 1, 12]]); b.p("P2", [[u + 1, z.top - 1], [u + 4, z.top - 1], [35.6, 5], [u + 4, 8], [u + 1, 8]]); b.r("A2", u + 3, 9, u + 3, 9) }
+  if (has.hump) { b.r("A1", 37, 25, 44, 27); b.r("A2", 37, 25, 44, 25); b.r("A4", 39, 25, 41, 25); b.r("A0", 38, 27, 43, 27) }
+}
+const slim = (s, z, {cock, pull, load, lit, gem, crack, chew, gulp, part}) => {
+  const b = pen(s, HINGE, 0), is = (p, draw) => { if (!part || part === p) draw() }
+  is("back", () => { back2(b, z, {pull}); skull2(b, z, cock, lit) }); is("fore", () => { barrel2(b, z, {fire: gem}); mouth2(b, z); drum2(b, z.drum, load); stone2(b, z, {gem, crack, gulp}) }); is("sinew", () => { elbow2(b, z); claws2(b, z, Math.max(crack, chew)) })
+}
+Object.assign(parts, {back2, barrel2, mouth2, drum2, stone2, TALONS, claws2, elbow2, skull2})
 // which: only for the old calls. aim: where it points, 0 level and to the left. open: by how many degrees it's broken open. star: how far the six stand out. cock, pull: hammer and trigger. load: how many are in it. lit: the fire. beat: 0 to 1, how full its heart is
 // gem: how bright the stone is, 0 dark, 1 brightest. crack: 0 whole, 1 split along the barrel with the light standing in it. tear: 0 to 1, the sinew over the hinge
 // bleed: 0 to 1, the blood it draws out of the open chest into the six chambers
 // chew: 0 to 1, its talons spread while something goes in between them, gulp: 1 when it has swallowed, then the stone is a dot thicker. air: 1 when it turns all the way round, then its sheet has room on every side (both crosses.js)
 // part, from behind to the front: "back" what stays in his hand, "fore" what tips, "sinew" over the joint, "over" the ribs round the drum, and "finger", his own on the trigger, which is never in the whole; without it all of it, and closed it's only then the gun of the sheet, dot for dot. only: "steel" or "body", for looking. from: which place of the gun lies at 0, 0; without it that's the front of the drum on its axle
-export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, load = 6, lit = 1, beat = 0, gem = 0, crack = 0, tear = 0, bleed = 0, chew = 0, gulp = 0, air = 0, part, only, from = [0, 0]} = {}) => {
+export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, load = 6, lit = 1, beat = 0, gem = 0, crack = 0, tear = 0, bleed = 0, chew = 0, gulp = 0, air = 0, part, only, from = [0, 0], size = SIZE} = {}) => {
+  const z = shape(size); if (z && part !== "finger") { const s = air ? new Sheet(240, 240, 120, 120) : new Sheet(200, 200, 130, 95); s.turn(...from, aim, 1, -from[0], -from[1]); slim(s, z, {cock, pull, load, lit, gem, crack, chew, gulp, part}); return done(s, true) }
   const s = air ? new Sheet(240, 240, 120, 120) : new Sheet(200, 200, 130, 95); s.turn(...from, aim, 1, -from[0], -from[1]); const b = pen(s, HINGE, 0), f = pen(s, HINGE, -open), is = (p, k, draw) => { if ((!part || part === p) && (!only || only === k)) draw() }
   if (part === "finger") { finger(b, pull); return done(s) }
   is("back", "steel", () => steelBack(b)); is("back", "body", () => { trigger(b, pull); grip(b); heart(b, beat, lit); skull(b, cock, lit); upper(b); if (open) ribs(b, 0, 1) })
@@ -227,7 +291,13 @@ export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, l
 }
 // Where he holds it, and from there, without its tilt: its mouth, the hinge, the middle of the drum and its back, the stone, and where the elbow bleeds. tips: by how many degrees it breaks open
 export const FIST = [42, 17], TIPS = 36
-export const places = () => { const at = ([x, y]) => [x - FIST[0], y - FIST[1]]; return {mouth: at([-65, -9.5]), hinge: at(HINGE), wound: at([-8, 12]), drum: at([8, 0]), face: at([17, 0]), gem: at(GEM), tips: TIPS} }
+//   size: as in smith(). wound: where the elbow bleeds, slit: the gap before the drum, barrel: its axis from the drum to the mouth and half its thickness, stone: half its length and height
+//   grip: its middle, where his fist lies, ring: the trigger's bow (middle, half its width and height), trigger: the tip of the claw, butt: the middle of its gold end, jaw: what the skull turns about, head: how large the skull is, arm: the bat's shoulder, elbow and wrist, hump: where barrel and grip part
+//   the slim one never breaks open: hinge, face, heart, chamber and tips are only there so that nobody who asks for them falls over
+export const places = (size = SIZE) => {
+  const at = ([x, y]) => [x - FIST[0], y - FIST[1]], z = shape(size); if (!z) return {mouth: at([-65, -9.5]), hinge: at(HINGE), wound: at([-8, 12]), drum: at([8, 0]), face: at([17, 0]), gem: at(GEM), stone: [10, 5.6], slit: at([-3, 0]), heart: at([25, 2]), barrel: [at([-5, -9.5]), at([-65, -9.5]), 5.5], chamber: [4.4, 7.2], star: 5, hump: at([33, 4]), jaw: at(JAW), head: 1.3, arm: [at([14, 15]), at(HINGE), at([-22.6, -4])], grip: at([44, 22]), ring: [...at([17, 21]), 12, 7], trigger: at([15.4, 24.4]), butt: at([48.5, 38.6]), tips: TIPS}
+  const [d0, d1, y] = z.drum, axis = (z.top + z.low) / 2; return {mouth: at([z.m, axis]), wound: at(z.arm[1]), drum: at([(d0 + d1) / 2, y]), gem: at(z.gem), stone: z.gem.slice(2), slit: at([d0 - 1, y]), barrel: [at([d0 - 2, axis]), at([z.m, axis]), (z.low - z.top + 1) / 2], hump: at([33, 8]), jaw: at(z.jaw), head: z.head, arm: z.arm.map(at), grip: at([41, 17]), ring: [...at(z.ring), ...z.ring.slice(2)], trigger: at([z.ring[0] + 1, z.ring[1] - .5]), butt: at(z.butt), hinge: at(z.arm[1]), face: at([d1, y]), heart: at([33, 9]), chamber: [1.6, 3], star: 0, tips: 0}
+}
 // How the stone beats in his hand. t: pictures since the last beat (24 a second), n: how many shots there have been, 0 to 6. The next beat comes after PAUSE[n] pictures: with every shot sooner, but never so soon that it changes between light and dark more than three times in one second
 //   its heart beats first, the stone two pictures later. It glows most of the time and only fades for a moment before the next beat; not before the last two shots does the white core stand in it. Broken it is only when it breaks: crack
 export const PAUSE = [40, 34, 29, 25, 21, 18, 16]

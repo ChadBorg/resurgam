@@ -7,7 +7,7 @@ import {pathToFileURL} from "node:url"
 import {resolve} from "node:path"
 // Which scenes, and how each paints itself beforehand. files: where their drawing begins. For the evening that's the scene, and his way to the ring before it
 export const BOOKS = {
-  evening: {files: ["fury.js", "fused.js", "about.js", "room-life.js", "has.js"], paints: (g, f, a, r) => function* (stage) { yield* g.paints(stage, l => f.fuses(l, {})); yield* a.makes(stage, new r.Life(7, {born: true}), true) }, there: (g, f, a, r, h) => h.BEGUN && !!g.paints && g.PLAYS !== false && f.PLAYS !== false},
+  evening: {files: ["fury.js", "glove.js", "about.js", "room-life.js", "has.js"], paints: (g, w, a, r) => function* (stage) { yield* g.paints(stage, w.wears); yield* a.makes(stage, new r.Life(7, {born: true}), true) }, there: (g, w, a, r, h) => h.BEGUN && !!g.paints && g.PLAYS !== false && w.PLAYS !== false},
   sword: {files: ["cleaves.js"], paints: c => stage => c.paints(stage, false), there: c => !!c.paints},
   "sword-short": {files: ["cleaves.js"], paints: c => stage => c.paints(stage, true), there: c => !!c.paints}
 }
