@@ -1530,8 +1530,9 @@ public final class Check {
         until(() -> !shell.stage.first.seen, 2);
         want("not allowed to open itself again: the page knows", version().optBoolean("returns", true), false);
         fake.returns = true;
+        top.clear();
         shell.on(() -> shell.seen(shell.stage.first, true));
-        want("allowed: the page hears of it as soon as they are back, though the other screen was there all the time", until(() -> last(top, "state").optJSONObject("version").optBoolean("returns"), 2));
+        want("allowed: the page hears of it as soon as they are back, though the other screen was there all the time", until(() -> lastVersion(top).optBoolean("returns"), 2));
         fake.returns = false;
 
         // it comes over 1.0.2, with everything that one kept, word for word
@@ -1556,7 +1557,7 @@ public final class Check {
         want("Android's page opens all the same, and the owner didn't switch it on", fake.asked.contains("permit") && !no.optBoolean("ok") && no.optString("words").contains("Android's page"));
         fake.allows = true;
         want("the owner did: and the PC is asked at once", top.ask("update", "what", "may").optString("words"), "Nothing newer. This is 1.0.1.");
-        want("the page knows that, too", last(top, "state").optJSONObject("version").optBoolean("may"));
+        want("the page knows that, too", until(() -> lastVersion(top).optBoolean("may"), 2));
         want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is 1.0.1.");
 
         fake.asked.clear();
@@ -2840,6 +2841,12 @@ public final class Check {
     static JSONObject last(Leaf l, String on) {
         List<JSONObject> all = l.all(on);
         return all.isEmpty() ? new JSONObject() : all.get(all.size() - 1).optJSONObject("with");
+    }
+
+    /** What the page has heard last about the version. Empty as long as it has heard nothing: what the shell knows comes a moment later. */
+    static JSONObject lastVersion(Leaf l) {
+        JSONObject v = last(l, "state").optJSONObject("version");
+        return v == null ? new JSONObject() : v;
     }
 
     /** There is only one of him: what the PC says about it, and that he is never nowhere. */
