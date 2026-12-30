@@ -1750,6 +1750,29 @@ public class Robo {
         return droid.shell.state().optJSONObject("version");
     }
 
+    private void exit(String process, int reason, int importance, long at) {
+        shadowOf(app.getSystemService(android.app.ActivityManager.class)).addApplicationExitInfo(org.robolectric.shadows.ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
+                .setProcessName(process).setReason(reason).setImportance(importance).setTimestamp(at).build());
+    }
+
+    /** What Android says of how this app has ended before, and what the app has noted itself. */
+    @Test public void ended() throws Exception {
+        idle(100000);
+        long now = System.currentTimeMillis();
+        String me = app.getPackageName();
+        exit(me, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, 100, now - 50000);
+        want("what was there before anybody looked is old", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now - 5000);
+        exit(me, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 400, now - 4000);          // in the background: that is as it should be
+        exit(me, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 125, now - 3000);
+        exit(me + ":hold", android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, 100, now - 2000);
+        exit(me, android.app.ApplicationExitInfo.REASON_USER_REQUESTED, 100, now - 1000);
+        want("frozen, and ended for want of memory while it was in use", Check.each(droid.broke()).stream().map(b -> b.optString("why")).sorted().toList(), "[frozen, memory]");
+        want("each only once", droid.broke().length(), 0);
+        Slips.note(App.broke(app), new NullPointerException("Maria"), now);
+        want("and what broke in the app itself", droid.broke().optJSONObject(0).optString("error") + " " + App.broke(app).exists(), "NullPointerException false");
+    }
+
     /** The app's process is over, and Android starts a new one. */
     private void anew() throws Exception {
         java.lang.reflect.Field f = App.class.getDeclaredField("droid");

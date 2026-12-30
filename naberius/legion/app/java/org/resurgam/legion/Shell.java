@@ -51,6 +51,7 @@ final class Shell implements Carrier.Home {
     final Fresh fresh;
     final Sight sight;
     final Shown shown;
+    final Slips slips;
     volatile boolean veiled;                            // the page has something of its own over the picture: the hands are for that
     private String later = "";                          // whose screen was looked at when they went
     private long gone;
@@ -77,6 +78,7 @@ final class Shell implements Carrier.Home {
     Shell(Phone phone, Files.Shelf shelf, Pictures pictures) {
         this.phone = phone;
         facts = phone.facts();
+        slips = new Slips(phone, facts.optString("app"));
         files = new Files(line, turns, hands, shelf, pictures);
         sounds = new Sounds(shelf);
         phone.keep("volume", "");                       // up to 1.0.2, when 10 of 10 was as loud as 3 is now. Everybody begins at 7 again, so nobody gets a fright
@@ -93,6 +95,8 @@ final class Shell implements Carrier.Home {
         sight = new Sight(line, hands, new Sight.Home() {
             @Override public void sight(JSONObject state) {
                 if (state.optString("state").equals("calling")) veiled = false;
+                if (state.optString("state").equals("over") && state.optString("see").equals("box") && state.optString("why").matches("broken|unreached|engine"))
+                    Shell.this.slips.add("sight", state.optString("why"), "", "", "box", System.currentTimeMillis());      // the others the PC sees by itself
                 all("sight", state, 0);
                 Shell.this.fresh.idle();
             }
@@ -512,7 +516,7 @@ final class Shell implements Carrier.Home {
             try {
                 long free = phone.free(false) / 1000000000L;
                 int battery = phone.battery();
-                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free, (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
+                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free + "&clock=" + System.currentTimeMillis() / 1000 + (lost > 0 && stage.seen() ? "&back=1" : ""), (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
                 if (halt.on()) return;
                 all |= !n.optString("of").equals(of);
                 of = n.optString("of");
@@ -521,6 +525,7 @@ final class Shell implements Carrier.Home {
                 lost = 0;
                 heard(n, all);
                 listen();                               // it may have been the last thing to wait for
+                slips.hand(line, of, halt);
                 halt.sleep(all ? 1 : stage.seen() ? 60 : 8000);         // many small changes come together
             } catch (Away a) {
                 if (halt.on()) return;
@@ -536,6 +541,8 @@ final class Shell implements Carrier.Home {
                 halt.sleep(Math.min(15000, 1000L << Math.min(++lost, 4)));
             } catch (RuntimeException e) {
                 phone.log("news: " + e.getClass().getSimpleName());
+                String[] what = Slips.place(e);
+                slips.add("other", "broke", what[0], what[1], "", System.currentTimeMillis());
                 halt.sleep(5000);
             }
         }

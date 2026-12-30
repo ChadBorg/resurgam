@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** What only the device can do. The app does it with Android, the tests do it their own way. */
@@ -48,6 +49,9 @@ interface Phone {
     void untell();
 
     void log(String words);
+
+    /** What ended this app before it was started: [{why (broke, crash, frozen, memory), error, place, at}], each only once. */
+    JSONArray broke();
 
     void speak(Later then);
 

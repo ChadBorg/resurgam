@@ -2,7 +2,9 @@ package org.resurgam.legion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.app.ApplicationExitInfo;
 import android.app.NotificationManager;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
@@ -601,6 +603,29 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     @Override public void log(String words) {
         Log.i("Legion", words);
+    }
+
+    @Override public JSONArray broke() {
+        JSONArray out = Slips.noted(App.broke(app));
+        if (Build.VERSION.SDK_INT < 30) return out;
+        String was = kept("ended");
+        long last = was.matches("\\d{1,18}") ? Math.min(Long.parseLong(was), System.currentTimeMillis()) : -1, newest = last;
+        try {
+            for (ApplicationExitInfo e : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 16)) {
+                if (!app.getPackageName().equals(e.getProcessName())) continue;
+                newest = Math.max(newest, e.getTimestamp());
+                if (last < 0 || e.getTimestamp() <= last) continue;         // from before there was this list, or known
+                int r = e.getReason();                  // for want of memory only when it was in use: what lies in the background Android always ends sometime
+                String why = r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "frozen"
+                        : r == ApplicationExitInfo.REASON_LOW_MEMORY && e.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE ? "memory" : "";
+                if (!why.isEmpty()) out.put(Text.object("why", why, "at", e.getTimestamp()));
+            }
+        } catch (RuntimeException e) {
+            log("what ended: " + e.getClass().getSimpleName());
+        }
+        newest = newest < 0 ? System.currentTimeMillis() : newest;
+        if (newest != last) keep("ended", String.valueOf(newest));
+        return out;
     }
 
     // ---------------------------------------------------------------- Android's own windows

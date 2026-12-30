@@ -119,6 +119,14 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("vibrate " + ms);
     }
 
+    volatile JSONArray broke = new JSONArray();         // what has ended it before
+
+    @Override public JSONArray broke() {
+        JSONArray b = broke;
+        broke = new JSONArray();
+        return b;
+    }
+
     @Override public void log(String words) {
         asked.add("log " + words);
         System.err.println("    log: " + words);

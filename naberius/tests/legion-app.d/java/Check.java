@@ -249,7 +249,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link rows looks pieces far copies breaks away sent fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link rows looks pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -262,6 +262,7 @@ public final class Check {
                     case "breaks": breaks(); break;
                     case "away": away(); break;
                     case "sent": sent(); break;
+                    case "failed": failed(); break;
                     case "fresh": fresh(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
@@ -1189,6 +1190,109 @@ public final class Check {
             // not there
         }
         return new JSONObject();
+    }
+
+    /** What this device has handed in for the PC's list of what didn't work. */
+    static List<JSONObject> onList() {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            for (JSONObject d : each(shell.line.ask("GET", "/failed", (JSONObject) null, 5, new Halt()).optJSONArray("days")))
+                for (JSONObject l : each(d.optJSONArray("lines"))) if (l.optString("head").equals("thor") && !l.optString("kind").equals("copy")) out.add(l);
+        } catch (Away | No e) {
+            // not there
+        }
+        return out;
+    }
+
+    static int times(String kind) {
+        return onList().stream().filter(l -> l.optString("kind").equals(kind)).mapToInt(l -> l.optInt("times")).sum();
+    }
+
+    static Throwable from(Throwable t, Object... places) {
+        StackTraceElement[] s = new StackTraceElement[places.length / 2];
+        for (int i = 0; i < s.length; i++) s[i] = new StackTraceElement((String) places[2 * i], "run", "x", (Integer) places[2 * i + 1]);
+        t.setStackTrace(s);
+        return t;
+    }
+
+    static void failed() throws Exception {
+        // what is written down of an error: its kind and a place of ours, never its words
+        Throwable deep = from(new NullPointerException("Maria.txt"), "java.util.List", 3, "org.resurgam.legion.Files$Shelf$2", 77, "org.resurgam.legion.Shell", 5);
+        want("the kind and the place", String.join(" ", Slips.place(deep)), "NullPointerException Files.java:77");
+        want("what is deepest down has begun it", String.join(" ", Slips.place(from(new IllegalStateException("Maria", deep), "org.resurgam.legion.Shell", 9))), "NullPointerException Files.java:77");
+        want("down there is nothing of ours: the place further up", String.join(" ", Slips.place(from(new IllegalStateException(from(new IOException("Maria"), "java.io.File", 4)), "org.resurgam.legion.Shell", 9))), "IOException Shell.java:9");
+        want("nothing of ours at all, and no name", String.join(" ", Slips.place(from(new RuntimeException() { }, "android.os.Looper", 4))), "- -");
+        Throwable a = from(new IOException("a")), b = from(new IOException("b", a));
+        a.initCause(b);
+        want("each has begun the other: it comes to an end", Slips.place(a)[0], "IOException");
+
+        File at = File.createTempFile("broke", ".txt");
+        at.delete();
+        Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+        List<String> then = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> then.add(e.getMessage()));
+        Slips.watch(at);
+        for (int i = 0; i < 2; i++) {
+            Thread t = new Thread(() -> {
+                throw new IllegalStateException("Maria");
+            });
+            t.start();
+            t.join();
+        }
+        Thread.setDefaultUncaughtExceptionHandler(was);
+        want("what ends the app is noted, and goes on to Android", then, List.of("Maria", "Maria"));
+        String noted = new String(java.nio.file.Files.readAllBytes(at.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        want("without its words", noted.contains("Maria") + " " + noted.matches("(\\d+ IllegalStateException Check\\.java:\\d+\n){2}"), "false true");
+        try (java.io.FileWriter w = new java.io.FileWriter(at, true)) {
+            w.write("\nhalf a li\n99999999999999999999 X Y\n5 6 7 8\n7 - -\n9 Cut");
+        }
+        JSONArray n = Slips.noted(at);
+        want("read once, what is damaged is left out", n.length() + " " + n.optJSONObject(0).optString("error") + " " + n.optJSONObject(2) + " " + at.exists() + " " + Slips.noted(at).length(), "3 IllegalStateException " + Text.object("why", "broke", "error", "", "place", "", "at", 7L) + " false 0");
+        try (java.io.FileWriter w = new java.io.FileWriter(at)) {
+            w.write("x".repeat(20001));
+        }
+        Slips.note(at, deep, 5);
+        want("one that breaks off all the time doesn't fill anything", at.length(), 20001L);
+        at.delete();
+
+        // and it gets to the PC's list
+        long hour = System.currentTimeMillis() - 3600_000;
+        killed();
+        fake.broke = new JSONArray().put(Text.object("why", "frozen", "at", hour)).put(Text.object("why", "broke", "error", "NullPointerException", "place", "Files.java:77", "at", hour)).put(Text.object("why", "nonsense", "at", hour));
+        reborn();
+        want("what ended the app is on the PC's list", until(() -> times("closed") == 2, 10));
+        String wall = java.time.Instant.ofEpochMilli(hour).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString().substring(0, 16);
+        want("with the time it had here", onList().stream().filter(l -> l.optString("kind").equals("closed")).map(l -> l.optString("last").substring(0, 15)).distinct().toList(), List.of(wall.substring(0, 15)));
+        shell.slips.add("sight", "broken", "", "", "box", System.currentTimeMillis());
+        word();
+        want("a picture that broke off", until(() -> times("sight") == 1, 5));
+        shell.slips.add("sight", "broken", "", "", "box", System.currentTimeMillis());
+        word();
+        want("once more on the same day: the same line, twice", until(() -> times("sight") == 2, 5) + " " + onList().stream().filter(l -> l.optString("kind").equals("sight")).count(), "true 1");
+        killed();
+        reborn();
+        word();
+        want("the app is new: nothing is told twice", times("closed") + " " + times("sight"), "2 2");
+
+        // the PC is away, then an older one that knows no such list
+        world.ask("old", "yes", true);
+        until(() -> shell.state().optBoolean("online"), 15);
+        shell.slips.add("other", "broke", "IOException", "Shell.java:5", "", System.currentTimeMillis());
+        word();
+        want("an older PC: the news still come, and it waits here", shell.state().optBoolean("online") + " " + fake.kept.get("failed").contains("Shell.java:5"), "true true");
+        killed();
+        world.ask("old", "yes", false);
+        reborn();
+        want("as soon as the PC knows the list it has it", until(() -> times("other") == 1, 15));
+        for (int i = 0; i < 250; i++) shell.slips.add("other", "broke", "IOException", "Shell.java:" + (100 + i), "", System.currentTimeMillis());
+        want("never more than 200 lines here", new JSONArray(fake.kept.get("failed")).length(), 200);
+        word();
+        want("and the PC takes them", until(() -> onList().stream().filter(l -> l.optString("kind").equals("other")).count() > 150, 10));
+        killed();
+        fake.kept.put("failed", "[{\"id\":7},null,\"x\"");
+        reborn();
+        shell.slips.add("other", "broke", "", "", "", System.currentTimeMillis());
+        want("a damaged list here: a new one begins", new JSONArray(fake.kept.get("failed")).length(), 1);
     }
 
     /** The app hears the PC's word once more, as it does at least every fifty seconds. */
