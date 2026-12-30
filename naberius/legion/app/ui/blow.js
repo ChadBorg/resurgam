@@ -4,8 +4,8 @@ import {MAT as M, Sheet, smooth} from "./paint.js"
 import {baked} from "./victim.js"
 import {black} from "./blacker.js"
 import {cries, burst, flesh, done} from "./torn.js"
-import {arms} from "./blows.js"
-const {cos, sin, atan2, hypot, round, min, max, PI} = Math, R = PI / 180, FUR = M.mane, BONE = M.claw, wide = () => new Sheet(248, 216, 0, 0)
+import {arms, pose} from "./blows.js"
+const {cos, sin, atan2, hypot, round, floor, abs, min, max, PI} = Math, R = PI / 180, FUR = M.mane, BONE = M.claw, wide = () => new Sheet(248, 216, 0, 0)
 // The sword as it was when it had grown: his fist was at FIST and its point at TIP. Laid on anew: the middle of the upper fist at F, deg: which way it points (0 to the right, 90 up), long: how much of its length one sees, when it comes at us it gets short and thick
 const FIST = [49, 146], TIP = [24.5, 5], AXIS = atan2(TIP[1] - FIST[1], TIP[0] - FIST[0])
 const times = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]
@@ -23,24 +23,44 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
   const f = on(wide(), B); f.turn(0, 0, 0, .74, ...root); flesh(f, 0, 0, 1, .3, .8, 0); s.lay(black(light(f, .6, 6)), 0, 0)
   return s
 }
-// How he stands in each of them. near: how near to us, and where
+// How he stands. near: how near to us, and where. z, long, thick: the sword. Where his fists are and which way it points is in blows.js, one place for both
 const HEADS = {
-  up: {mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, right: {across: 1, x: 12, y: 16, tip: -4, ear: .7}},
-  down: {mid: {turn: 1, tip: -22, jaw: .5, wind: .6, x: 16, y: -34}, left: {tip: -30, jaw: .6, ear: 1, y: -52, x: 9}, right: {tip: -14, across: 1, jaw: .4, ear: 1, x: 32, y: -22}}}
-export const STANDS = {
-  A: {stance: "wrings", near: {z: 1, x: 38, y: 0}, heads: {}, F: [128, 134], deg: 97, z: .96},
-  U: {stance: "draws", near: {z: .8125, x: 38, y: 14}, heads: HEADS.up, F: [206, 80], deg: 77, z: .7, legs: [-1, -.6]},
-  C1: {stance: "draws>hews:12,8,4", near: {z: .8333, x: 58, y: 11}, heads: HEADS.up, F: [164, 50], deg: 155, z: .76, legs: [1, .6]},
-  C2: {stance: "draws>hews:22,18,12", near: {z: .875, x: 77, y: 8}, heads: HEADS.down, F: [138, 94], deg: 200, z: .9, legs: null, long: .7, thick: 1.3},
-  D: {stance: "hews", near: {z: .9167, x: 100, y: 4}, heads: HEADS.down, F: [156, 123], deg: 244, z: .8, legs: null, back: true}}
+  looks: {left: {tip: -10, x: 8, y: -1}, mid: {turn: 1, tip: -4, x: 4, y: 0, wind: .7, lid: .3}, right: {tip: -4, x: 27, y: 2, across: 1}},
+  up: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, right: {tip: -4, x: 4, y: 20, across: 1, ear: .7}},
+  down: {left: {tip: -30, jaw: .6, x: 9, y: -52, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -34, wind: .6}, right: {tip: -14, jaw: .4, x: 32, y: -22, across: 1, ear: 1}}}
+// The movement, 24 pictures a second. 0: the first one after the growing. 7: both fists are on it. 11: it's over his heads, and he holds his breath. 18, 19: it comes. HITS: it's through, two pictures nothing moves, and then his weight sinks after it
+export const HITS = 20, SINKS = 25
+const FRAMES = [
+  [0, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "up", 0], z: 1, legs: [0, 0]}],
+  [7, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "up", 0], z: .96, legs: [0, 0]}],
+  [11, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
+  [17, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
+  [18, {stance: ["draws", "hews", .34], near: [.8333, 58, 11], heads: ["up", "down", .2], z: .76, legs: [1, .6]}],
+  [19, {stance: ["draws", "hews", .72], near: [.875, 77, 8], heads: ["up", "down", .85], z: .9, long: .7, thick: 1.3, legs: null}],
+  [20, {stance: ["draws", "hews", 1], near: [.9167, 100, 4], heads: ["up", "down", 1], z: .8, legs: null, back: true}]]
+const lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
+export function at(n) {
+  const sunk = n <= HITS + 1 ? 0 : 3 * soft(min(1, (n - HITS - 1) / (SINKS - HITS - 1))), m = min(n, HITS); let i = 0; while (i < FRAMES.length - 2 && FRAMES[i + 1][0] <= m) i++; const [a, p] = FRAMES[i], [b, q] = FRAMES[i + 1], k = max(0, min(1, (m - a) / (b - a)))
+  const [from, to, s0] = p.stance[1] === q.stance[1] ? p.stance : [q.stance[0], q.stance[1], 0], s = lerp(s0, q.stance[2], k), feet = v => round(24 * min(1, max(0, v))), stance = s <= 0 ? from : s >= 1 ? to : `${from}>${to}:${feet(s * 1.3)},${feet(s)},${feet(s * .8)}`
+  const [h0, h1, u0] = p.heads[1] === q.heads[1] ? p.heads : [q.heads[0], q.heads[1], 0], u = lerp(u0, q.heads[2], k), heads = {}; for (const h of ["left", "mid", "right"]) { const x = HEADS[h0][h], y = HEADS[h1][h]; heads[h] = {}; for (const e of new Set([...Object.keys(x), ...Object.keys(y)])) heads[h][e] = /turn|across/.test(e) ? 1 : lerp(x[e] || 0, y[e] || 0, u) }
+  const hold = pose(min(n, HITS)), low = a => ({...a, S: [a.S[0], a.S[1] + sunk], F: [a.F[0], a.F[1] + sunk]}), [nz, nx, ny] = p.near.map((v, j) => lerp(v, q.near[j], k)), stiff = n > 11 && n < 18 ? [[2, 3], [-1, -2], [1, 1], [0, 0], [0, 1], [0, 0]][floor(n - 12)] || [0, 0] : [0, 0]          // up there it swings past and comes to rest
+  const p1 = {...hold, far: low({...hold.far, aim: hold.far.aim - stiff[1]}), near: low({...hold.near, aim: hold.near.aim - stiff[1]})}
+  return {n, stance, heads, near: {z: nz, x: nx, y: ny + sunk}, arms: p1, F: p1.far.F, deg: p1.far.aim, z: lerp(p.z, q.z, k), long: lerp(p.long || 1, q.long || 1, k), thick: lerp(p.thick || 1, q.thick || 1, k), legs: q.legs && (p.legs || q.legs).map((v, j) => lerp(v, q.legs[j], k)), back: k === 1 ? q.back : p.back, hem: n < 8 ? 0 : 4, sunk}
+}
 // Whoever bends that far shows us his back above his heads: round, the coat stretched tight over it, a hollow down its middle
-const spine = s => { const P = p => p.map(([x, y]) => [(x - 218) * .8148 + 224, (y - 198) * .8148 + 194]), fold = (p, w, side = 1) => { const m = smooth(P(p), 5, false); s.line(m, [1, w, w * .8, 1], M.coat, {flat: true, lift: -3}); s.line(m.map(([x, y]) => [x + side * w * .7, y - .4]), 1, M.coat, {flat: true, lift: 1.6}) }
+const spine = (s, low) => { const P = p => p.map(([x, y]) => [(x - 218) * .8148 + 224, (y - 198) * .8148 + 194 + low]), fold = (p, w, side = 1) => { const m = smooth(P(p), 5, false); s.line(m, [1, w, w * .8, 1], M.coat, {flat: true, lift: -3}); s.line(m.map(([x, y]) => [x + side * w * .7, y - .4]), 1, M.coat, {flat: true, lift: 1.6}) }
   s.group(() => s.poly([...smooth(P([[158, 80], [161, 60], [170, 40], [184, 25], [200, 17], [214, 17], [229, 27], [240, 44], [247, 66]]), 5, false), ...P([[252, 60], [249, 78], [254, 84], [246, 92], [247, 103], [236, 104], [200, 92], [172, 92]])], M.coat, {puff: 9, lift: -.9}), M.rim, 0)
   for (const [p, w, d] of [[[[207, 18], [212, 34], [214, 52], [211, 70]], 3, 1], [[[221, 22], [228, 38], [230, 58], [226, 82]], 2.4, 1], [[[190, 23], [186, 34], [178, 44]], 2, -1], [[[236, 40], [241, 58], [240, 80]], 1.8, 1], [[[200, 19], [200, 30], [196, 40]], 1.4, -1]]) fold(p, w, d) }
+// The way the blade came, for one picture: two or three broken streaks and no full disc, thin at the far end
+function trail(s, n) {
+  const a = at(n - 1), b = at(n), tip = o => 141 * o.z * o.long; if (abs(b.deg - a.deg) < 9 || n > HITS) return s
+  for (const [far, k0, k1, w, m, l] of [[.97, .25, .96, 2.6, M.claw, 1], [.78, .5, .98, 1.8, M.batRim, 0], [.6, .3, .8, 1.2, M.batRim, -2]]) { const p = Array.from({length: 11}, (_, i) => { const k = lerp(k0, k1, i / 10), d = lerp(a.deg, b.deg, k) * R, r = far * lerp(tip(a), tip(b), k); return [lerp(a.F[0], b.F[0], k) + cos(d) * r, lerp(a.F[1], b.F[1], k) - sin(d) * r] }); s.line(p, p.map((_, i) => max(.6, w * i / 10)), m, {flat: true, lift: l}) }
+  return s
+}
 // What the room needs for one of them (paint in scene.js): own says that these sheets are in the picture's dots already, between lies over his outer heads and under the one in the middle. bare: without the guard and the blade, for they lie before the picture when it's split
-export const paint = (name, more = {}) => { const o = {...STANDS[name], ...more}, id = name + JSON.stringify(more); return {id: "blow" + id, arms: id, own: true, between: () => arms(sword(o, "grip"), name, "sleeves"), sheet: () => { const s = arms(wide(), name, "hands"); return o.bare ? s : s.lay(sword(o, "blade"), 0, 0) }, sleeves: () => { const s = wide(); if (o.back) spine(s); return s }} }
+export const paint = (n, bare = false) => { const o = at(n), id = "blow" + n; return {id: id + (bare ? "b" : ""), arms: id, own: true, between: () => arms(sword(o, "grip"), o.arms, "sleeves"), sheet: () => { const s = arms(trail(wide(), n), o.arms, "hands"); return bare ? s : s.lay(sword(o, "blade"), 0, 0) }, sleeves: () => { const s = wide(); if (o.back) spine(s, o.sunk); return s }} }
 // He himself, in the state of the room
-export function stands(s, name, more) {
-  const {stance, near, heads} = STANDS[name], none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem: name === "A" ? 0 : 4, stance, near, back: null, beast: null, band: null, armL: none, armR: none, book: {none: true}})
-  for (const h of ["left", "mid", "right"]) if (heads[h]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0}, heads[h]); s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(name, more)}
+export function stands(s, n, bare) {
+  const {stance, near, heads, hem} = at(n), none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem, stance, near, back: null, beast: null, band: null, armL: none, armR: none, book: {none: true}})
+  for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0}, heads[h]); s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n, bare)}
 }
