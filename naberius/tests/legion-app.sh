@@ -38,7 +38,7 @@ case "${1:-all}" in
     web|all) PAGE=/tests/page run web -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/web.js || bad=1 ;;&
     screen|all) run screen -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/screen.js || bad=1
         run foot -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/foot.js || bad=1
-        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep}.png "${OUT}/" || bad=1; } ;;&
+        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep,way,way-asks,way-between,way-between-low}.png "${OUT}/" || bad=1; } ;;&
     ear|all) run ear -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/ear.js || bad=1 ;;
     rare) run rare legion-app-desk bash /tests/inside.sh rare "${2:-24}" || bad=1 ;;
     desk) out="$(realpath -m "${OUT:-legion-app-pictures}")"; mkdir -p "${out}"; script="$(realpath "${2:-${here}/legion-app.d/look.js}")"

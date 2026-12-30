@@ -1,7 +1,7 @@
 // "See its screen" as the owner presses it: the real page, the real shell, the real legion.py and a pretend eye on the Go. Both screens.
 "use strict";
 module.exports = async t => {
-    const {want, until, wait} = t, m = t.main, words = () => m.evaluate(() => document.getElementById("top")?.innerText || ""), state = () => m.evaluate(() => Shell.sight().state), low = f => t.cave.evaluate(f);
+    const {want, until, wait} = t, m = t.main, words = () => m.evaluate(() => document.getElementById("top")?.innerText || ""), state = () => m.evaluate(() => Shell.sight().state), low = (f, with_) => t.cave.evaluate(f, with_);
     const pressed = async () => JSON.stringify(await t.world("pressed"));
     await t.desk("link");
     want("linked, and the first thing under the PC's name is its screen", await until(async () => /See its screen/.test(await words()), 15));
