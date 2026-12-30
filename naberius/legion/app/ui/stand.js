@@ -53,15 +53,15 @@ const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; 
 // loaded: drawn back. All of him stands on the leg on the right, its hip pushed out; the other knee is already up under the coat, only its toes touch. struck: the foot on the side of the sword has gone forward and carries him, the other leg is stretched far behind. spent: the same feet, nothing of them moves; only the shoulder has come down with the arm
 // Where the bone comes out of the fur it's in the shade of it, or his feet look put on
 const shank = (s, x0, x1, y, toes) => { bones(s, x0, x1, y, toes); for (const [d, l] of [[-15, -2.6], [-12, -1.4]]) s.line([[x0 - 2.6, y + d], [x0 + 2.6, y + d + .6]], 3, M.claw, {lift: l}) }
-const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last
-const LUNGE = s => { shank(s, 27, 30, -2, BEHIND); shank(s, -24, -24, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[-2, -52, 9], [9, -40, 8.4], [18, -30, 7], [21, -23, 6], [26, -13, 6]], -.4, -1); leg(s, [[-15, -50, 10.4], [-23, -40, 11.6], [-28, -28, 10.8], [-26, -18, 8.4], [-24, -8, 7.8]], 3.4) }
+const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last, a hand's breadth before the chair (floor.js: that ends at 0)
+const LUNGE = s => { shank(s, 27, 30, 1, BEHIND); shank(s, -24, -24, 9, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[-2, -52, 9], [9, -40, 8.4], [18, -30, 7], [21, -22, 6], [26, -10, 6]], -.4, -1); leg(s, [[-15, -50, 10.4], [-23, -40, 11.6], [-28, -28, 10.8], [-26, -18, 8.4], [-24, -8, 7.8]], 3.4) }
 // After it he comes up a little, the leg behind him gets straight
-const RISEN = s => { shank(s, 27, 30, -2, BEHIND); shank(s, -24, -24, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[-3, -57, 9], [8, -44, 8.8], [16, -32, 7.6], [20, -24, 6.2], [26, -13, 6]], .4, -.4); leg(s, [[-17, -56, 10.4], [-23, -44, 11], [-27, -31, 10.4], [-25.6, -21, 8.2], [-24, -8, 7.6]], 3.4) }
+const RISEN = s => { shank(s, 27, 30, 1, BEHIND); shank(s, -24, -24, 9, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[-3, -57, 9], [8, -44, 8.8], [16, -32, 7.6], [20, -23, 6.2], [26, -10, 6]], .4, -.4); leg(s, [[-17, -56, 10.4], [-23, -44, 11], [-27, -31, 10.4], [-25.6, -21, 8.2], [-24, -8, 7.6]], 3.4) }
 export const STANCES = {
-  loaded: {chest: [9, 5], hips: [13, 7], roll: 8, twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, -2, BEHIND); shank(s, -7, -7, 3, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
-    leg(s, [[18, -57, 9.8], [28, -45, 10], [34, -33, 9], [33, -25, 7], [31, -16, 7]], 1.6); leg(s, [[5, -57, 9.8], [-5, -52, 10.8], [-14, -43, 10.4], [-12, -32, 7.8], [-8.6, -20, 7]], 3.6) }},
+  loaded: {chest: [9, 5], hips: [13, 7], roll: 8, twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, 1, BEHIND); shank(s, -7, -7, 5, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
+    leg(s, [[18, -57, 9.8], [28, -45, 10], [34, -33, 9], [33, -24, 7], [31, -13, 7]], 1.6); leg(s, [[5, -57, 9.8], [-5, -52, 10.8], [-14, -43, 10.4], [-12, -31, 7.8], [-8.6, -18, 7]], 3.6) }},
   struck: {chest: [-10, 14], hips: [-12, 14], roll: -12, twist: [-.55, -.3], wide: [-14, 22], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 7], legs: LUNGE},
   spent: {chest: [-10, 10], hips: [-14, 8], roll: -8, twist: [-.6, -.35], wide: [-6, 6], dip: [5, -3], tilt: [4, -2], out: [7, 1], open: [15, 14], knee: [-1, 7], legs: RISEN}}
 // Everything above the belt leans round one point just under it: where something comes to that was at x, y (from the ground)
