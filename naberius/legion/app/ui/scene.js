@@ -26,6 +26,7 @@ import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
 import {bookcase, NICHE, AT} from "./room.js"
 import {before} from "./floor.js"
+import {prey, grips} from "./prey.js"
 const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
@@ -143,13 +144,17 @@ export function draw(stage, s) {
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   const nearest = () => { stood(true); if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() } }
+  // the one that didn't stop: the barrel is before it, and its feet are before the barrel
+  const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
+  const caught = front => { const g = s.prey; if (!g) return; if (!front) for (const f of s.shot || []) if (f.what === "flash") flares(f); const {x, y, ...o} = g, e = {...o, pull: q(o.pull || 0, 2), jaw: q(o.jaw ?? 1, 3), sag: q(o.sag || 0, 8), beat: q(o.beat || 0, 2), sway: q(o.sway || 0, 2)}; if (!front) { put("prey" + pose(e), () => prey(e), X + Math.round(x), Y + Math.round(y)); if (e.n > 4) lamps.push({x: X + x - 8, y: Y + y + 7 * e.sag, z: 12, r: 20 + 4 * e.beat, k: .4 + .5 * e.beat, own: 1}) } else if (!e.n) { const f = {pull: e.pull, sag: e.sag}; put("grips" + pose(f), () => grips(f), X + Math.round(x), Y + Math.round(y)) } }; caught(false)
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
+  caught(true)
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
   for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
-    if (g.what === "flash") { put(`flash${g.n},${g.aim}`, () => flash(g.n, g.aim), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
+    if (g.what === "flash") { if (!s.prey) flares(g) }          // with something before the mouth of the barrel the fire comes out behind it
     else if (g.what === "struck") { const o = {phase: q((g.bat.phase || 0) / (2 * Math.PI) % 1, 12) * 2 * Math.PI, big: q(g.bat.big || .92, 25), wide: 1, mouth: 1, tilt: q((g.bat.tilt || 0) / 7, 1) * 7}; put(`struck${g.n}` + pose(o), () => struck(o, g.n), x, y); lamps.push({x, y, z: 16, r: 26, k: .4 * g.n, own: 1}) }
     else if (g.what === "loose") { const o = {i: g.i || 0, gape: q(g.gape || 0, 4), wet: q(g.wet || 0, 6), beat: q(g.beat || 0, 2)}; put(`loose${g.kind},${d}` + pose(o), () => loose(g.kind, {...o, deg: d}), x, y, {flip: true}) }
-    else if (g.what === "tendon") { const [ax, ay] = g.from, [bx, by] = g.to, l = Math.hypot(bx - ax, by - ay) || 1, n = Math.ceil(l), nx = -(by - ay) / l, ny = (bx - ax) / l; for (let i = 0; i <= n; i++) { const k = i / n, w = (g.slack || 0) * 4 * k * (1 - k) + (g.shakes || 0) * Math.sin(k * 14 + t * 60) * Math.sin(Math.PI * k), u = X + Math.round(ax + (bx - ax) * k + nx * w), v = Y + Math.round(ay + (by - ay) * k + ny * w); stage.dot(u, v, i % 7 > 4 ? M.tongue : M.eye, i % 7 > 4 ? 1 : -1.4, k < .12 || k > .9 ? 2 : 1, 1) } }
+    else if (g.what === "tendon") { const [ax, ay] = g.from, [bx, by] = g.to, l = Math.hypot(bx - ax, by - ay) || 1, n = Math.ceil(l * 1.2), nx = -(by - ay) / l, ny = (bx - ax) / l, fat = g.thick || 2.4; for (let i = 0; i <= n; i++) { const k = i / n, w = (g.shakes || 0) * Math.sin(k * 7 + t * 60) * Math.sin(Math.PI * k), e = Math.abs(2 * k - 1), h = Math.max(1, Math.round(fat * (.55 + .75 * e * e + .3 * Math.sin(k * l * .22)))), u = X + Math.round(ax + (bx - ax) * k + nx * w - h / 2), v = Y + Math.round(ay + (by - ay) * k + ny * w + (g.slack || 0) * 9 * k * (1 - k) - h / 2); stage.dot(u, v, M.eye, -2 + .5 * Math.sin(k * l * .4), h, h); if (h > 1 && i % 5 < 3) stage.dot(u, v, M.tongue, .6, 1, 1) } }
     else if (g.what === "pool") put(`pool${g.w}`, () => pool(g.w), x, y) }
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
