@@ -45,10 +45,12 @@ public final class Sun {
             Check.world = w;
             Check.begin();
             Check.top.ask("hello");
+            Check.low.ask("hello");
             Check.want("linked", Check.top.ask("link", "code", w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok"));
             Fake.Glass.size = new int[] {1280, 720, 60};
             digits();
             look();
+            both();
             again();
             strangers();
         } catch (Exception e) {
@@ -93,6 +95,7 @@ public final class Sun {
         Check.want("the pointer went to the middle: " + at[0] + ", " + at[1], Math.abs(at[0] - 640) < 3 && Math.abs(at[1] - 360) < 3);
         Check.shell.sight.roll(0, 40, -20);
         Check.want("and from there a bit further", Check.until(() -> pointer()[0] > at[0] + 10 && pointer()[1] < at[1] - 5, 2));
+        stick();
         int whole = g.whole;
         g.blind = true;
         Thread.sleep(200);
@@ -109,6 +112,93 @@ public final class Sun {
         Check.shell.leaves();
         Check.want("Back ends it", is("none", 2) && Check.until(() -> g.closed == 1, 5));
         Check.want("what it came to: " + Check.sums(), Check.sums().size() == 2 && Check.sums().get(0).matches(".*PC seen here.*Got: \\w+ 1280x720\\. [1-9]\\d+ came, \\d{1,2} lost, [1-9]\\d+ shown.*Ended: another quality\\."));
+    }
+
+    /** The mouse's buttons that are held over there: 1 left, 2 right. */
+    private static int held() {
+        try {
+            return Integer.parseInt(run("python3", "-I", "-c", "import ctypes as c; x = c.CDLL('libX11.so.6'); x.XOpenDisplay.restype = c.c_void_p; d = c.c_void_p(x.XOpenDisplay(None)); x.XDefaultRootWindow.argtypes = [c.c_void_p]; x.XDefaultRootWindow.restype = c.c_ulong; "
+                    + "a, b = c.c_ulong(), c.c_ulong(); i = [c.c_int() for _ in range(4)]; m = c.c_uint(); x.XQueryPointer(d, c.c_ulong(x.XDefaultRootWindow(d)), c.byref(a), c.byref(b), *map(c.byref, i), c.byref(m)); print((m.value >> 8 & 1) | (m.value >> 10 & 1) << 1)"));
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** The right stick as a mouse on the PC. This PC doesn't say whether a game fills its screen, so it's a controller until the owner wants something else. */
+    private static void stick() throws Exception {
+        Check.want("nobody knows whether it's a game: a controller", now().optString("hand"), "pad");
+        run("xdotool", "mousemove", "200", "300");
+        Check.shell.sight.pad(0, 0, 0, 32767, 0, 0, 0);
+        Check.until(() -> false, .3);
+        Check.want("whose stick doesn't move the pointer", pointer()[0], 200);
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.top.ask("sight", "hand", "mouse");
+        Check.want("the owner wants a mouse", now().optString("hand"), "mouse");
+        Check.shell.sight.pad(0, 0, 0, 32767, 0, 0, 0);
+        Check.until(() -> false, .5);
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Thread.sleep(200);
+        int[] at = pointer();
+        Check.want("half a second with the stick at its edge: " + (at[0] - 200) + " points, straight", at[0] > 200 + 450 && at[0] < 200 + 850 && Math.abs(at[1] - 300) < 3);
+        Thread.sleep(300);
+        Check.want("let go of, it stands", pointer()[0], at[0]);
+        Check.shell.sight.pad(1 << 1, 0, 0, 0, 0, 0, 0);
+        Check.want("B holds the left button over there", Check.until(() -> held() == 1, 2));
+        Check.shell.sight.pad(1 << 1, 0, 0, -32767, 0, 0, 0);
+        Thread.sleep(300);
+        Check.want("and pulls something along", held() == 1 && pointer()[0] < at[0] - 200);
+        Check.top.ask("sight", "hand", "pad");
+        Check.want("a controller again in the middle of it: nothing stays pressed", Check.until(() -> held() == 0, 2));
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.top.ask("sight", "hand", "mouse");
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 255, 0);
+        Check.want("LT is the right one", Check.until(() -> held() == 2, 2));
+        Check.shell.sight.loose();
+        Check.want("the app goes away: let go of", Check.until(() -> held() == 0, 2));
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.top.ask("sight", "hand", "pad");
+    }
+
+    /** What the PC has heard of the controller, from Sunshine's own log. */
+    private static String pads() {
+        StringBuilder all = new StringBuilder();
+        try {
+            int was = 0, stick = 0;
+            for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of("/tmp/sunshine.log"))) {
+                Matcher m = Pattern.compile("(buttonFlags|rightStickX) \\[(-?\\w+)\\]").matcher(l);
+                if (!m.find()) continue;
+                if (m.group(1).equals("rightStickX")) {
+                    int x = Integer.parseInt(m.group(2));
+                    if (x != stick) all.append("stick ").append(stick = x).append('\n');
+                    continue;
+                }
+                int f = Integer.parseUnsignedInt(m.group(2), 16), b = 0;
+                int[] moonlight = {0x1000, 0x2000, 0x4000, 0x8000, 0x100, 0x200, 0x20, 0x10, 0x400, 0x40, 0x80, 1, 2, 4, 8};
+                for (int i = 0; i < moonlight.length; i++) if ((f & moonlight[i]) != 0) b |= 1 << i;
+                if (b != was) all.append("buttons ").append(was = b).append('\n');
+            }
+        } catch (java.io.IOException e) {
+            // not yet
+        }
+        return all.toString();
+    }
+
+    /** The list that holds for the PC as it does for the Go (Go.java). */
+    private static void both() throws Exception {
+        java.io.File at = new java.io.File("/tmp/there");
+        at.mkdirs();
+        Process window = new ProcessBuilder("python3", "-I", "/tests/go/there.py", "window", at.getPath()).inheritIO().start();
+        try {
+            Both b = new Both(at.getPath(), Sun::pads);
+            Check.want("a window over there", Check.until(() -> b.now().has("x"), 10));
+            Check.top.ask("see", "head", "box");
+            Check.want("the PC's screen", is("on", 10));
+            b.list("the PC, which doesn't say whether a game runs", "pad", false);
+            Check.top.tell("unsee");
+            is("none", 3);
+        } finally {
+            window.destroy();
+        }
     }
 
     /** So many bytes of film come in 2 s, once it has settled. */

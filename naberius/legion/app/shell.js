@@ -4,7 +4,7 @@
 (() => {
     for (const way of ["RTCPeerConnection", "webkitRTCPeerConnection"]) delete window[way];     // the one way out that the rules for the page don't close
     const FILES = "https://files.legion.local", MOST = 256 * 1024;
-    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Words", "Sense", "Sight", "Numbers", "Seen", "He", "Tear", "Given", "Tight"];
+    const events = ["News", "State", "Copy", "Screens", "Tell", "Button", "Stick", "Tilt", "Forgot", "Shared", "Words", "Sense", "Sight", "Numbers", "Seen", "He", "Tear", "Given", "Tight", "Keyboard"];
     const mark = Math.random().toString(36).slice(2, 10);
     let line = null, shift = 0, best = Infinity, number = 0, version = 0, played = 0;
     let state = {linked: false, online: false, look: true, why: "", words: "", can: {speak: false, wake: false, notify: false, tilt: false, hold: false},
@@ -90,6 +90,7 @@
             case "sense": say("Sense", m.with); break;
             case "tilt": say("Tilt", m.with); break;
             case "tight": say("Tight"); break;
+            case "keyboard": if (hears.Keyboard) say("Keyboard", m.with); break;      // only now: later nobody has asked for it any more
             case "sight": say("Sight", sight = m.with); break;
             case "seen": say("Seen", seen = m.with); break;
             case "he": say("He", he = m.with); break;

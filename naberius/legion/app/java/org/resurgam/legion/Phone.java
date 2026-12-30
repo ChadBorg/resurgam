@@ -82,6 +82,9 @@ interface Phone {
     /** Letters are to be typed on this page: its screen has to have the keyboard. */
     void focus(boolean first);
 
+    /** A keyboard that is on the lower screen goes away. Says whether there was one. */
+    boolean unfocus();
+
     /** The second screen is wanted, not wanted, or in another way. */
     void arrange();
 

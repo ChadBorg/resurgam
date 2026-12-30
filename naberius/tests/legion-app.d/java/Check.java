@@ -223,7 +223,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh sights shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away fresh mouse sights stick shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -237,6 +237,8 @@ public final class Check {
                     case "fresh": fresh(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
+                    case "mouse": mouse(); break;
+                    case "stick": stick(); break;
                     case "shown": shown(); break;
                     case "one": one(); break;
                     case "asleep": asleep(); break;
@@ -1193,6 +1195,333 @@ public final class Check {
         return true;
     }
 
+    /** The controller as a mouse, by itself: what goes out for what comes in, by a clock that is turned by hand. */
+    static void mouse() throws Exception {
+        final List<String> out = new ArrayList<>();
+        final double[] way = new double[4];
+        final long[] t = {1000000000L};
+        final boolean[] there = {true};
+        Runnable[] runs = new Runnable[1];
+        Mouse m = new Mouse(r -> runs[0] = r, new Mouse.Does() {
+            @Override public boolean there() {
+                return there[0];
+            }
+
+            @Override public void pad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt) {
+                out.add("pad " + buttons + " " + lx + " " + ly + " " + rx + " " + ry + " " + lt + " " + rt);
+            }
+
+            @Override public void moves(int x, int y) {
+                way[0] += x;
+                way[1] += y;
+            }
+
+            @Override public void rolls(int x, int y) {
+                way[2] += x;
+                way[3] += y;
+            }
+
+            @Override public void clicks(int button, boolean down) {
+                out.add((down ? "down " : "up ") + button);
+            }
+
+            @Override public void keys(int code, boolean down) {
+                out.add((down ? "key " : "let go ") + code);
+            }
+
+            @Override public void types() {
+                out.add("keyboard");
+            }
+
+            @Override public void other() {
+                out.add("other");
+            }
+        }, () -> t[0]);
+        java.util.function.Supplier<String> said = () -> {
+            String all = String.join(", ", out);
+            out.clear();
+            return all;
+        };
+        java.util.function.BiFunction<Double, int[], double[]> goes = (seconds, steps) -> {       // so long, in steps of so many ms
+            Arrays.fill(way, 0);
+            for (long end = t[0] + (long) (seconds * 1e9), i = 0; t[0] < end; i++) {
+                t[0] = Math.min(end, t[0] + steps[(int) (i % steps.length)] * 1000000L);
+                m.step(t[0]);
+            }
+            return way.clone();
+        };
+        int full = 32767, b = 1 << 1, x = 1 << 2, start = 1 << 7;
+
+        m.fresh();
+        m.fast(1000);
+        m.both(true);
+        m.feed(1 | 1 << 11, 100, -200, 0, 0, 255, 0);
+        want("it begins as a controller, and gives everything as it is", said.get(), "pad 2049 100 -200 0 0 255 0");
+        want("nothing for a clock to do", !m.runs() && runs[0] == null);
+        m.feed(b, 0, 0, full, -full, 0, 255);
+        want("the right stick as well", said.get(), "pad 2 0 0 32767 -32767 0 255");
+        m.turn(true);
+        want("now a mouse: first the controller is let go of, and it isn't unplugged", said.get(), "pad 0 0 0 0 0 0 0");
+        m.feed(b, 0, 0, full, -full, 0, 255);
+        want("what is still held does nothing", said.get() + goes.apply(.2, new int[] {8})[0], "0.0");
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("nor does letting go of it", said.get(), "");
+        m.feed(b, 0, 0, 0, 0, 0, 0);
+        want("B is the left button", said.get(), "down 0");
+        m.feed(b, 0, 0, 0, 0, 0, 255);
+        m.feed(0, 0, 0, 0, 0, 0, 255);
+        want("RT, too, and going from one to the other doesn't let go", said.get(), "");
+        m.feed(0, 0, 0, 0, 0, 0, 100);
+        m.feed(0, 0, 0, 0, 0, 0, 115);
+        want("a finger that trembles on it neither", said.get(), "");
+        m.feed(0, 0, 0, 0, 0, 0, 10);
+        m.feed(0, 0, 0, 0, 0, 0, 100);
+        want("let go: once", said.get(), "up 0");
+        m.feed(x, 0, 0, 0, 0, 0, 0);
+        m.feed(x, 0, 0, 0, 0, 255, 0);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("X and LT are the right one", said.get(), "down 1, up 1");
+        int[][] keys = {{1, 28}, {1 << 6, 1}, {1 << 11, 103}, {1 << 12, 108}, {1 << 13, 105}, {1 << 14, 106}};
+        for (int[] k : keys) {
+            m.feed(k[0], 0, 0, 0, 0, 0, 0);
+            m.feed(k[0], 0, 0, 0, 0, 0, 0);
+            m.feed(0, 0, 0, 0, 0, 0, 0);
+            want("button " + Integer.numberOfTrailingZeros(k[0]) + " is a key", said.get(), "key " + k[1] + ", let go " + k[1]);
+        }
+        m.feed(1 << 3, 0, 0, 0, 0, 0, 0);
+        m.feed(1 << 3, 0, 0, 5, 0, 0, 0);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("Y asks for the keyboard, once", said.get(), "keyboard");
+        m.feed(1 << 8 | 1 << 9 | 1 << 10, 0, 0, 0, 0, 0, 0);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("and what isn't used goes nowhere", said.get(), "");
+
+        want("a stick at rest needs no clock", !m.runs());
+        want("at the edge as fast as was said", Mouse.speed(1) == 1 && Mouse.speed(1.4) == 1);
+        want("in the middle not at all", Mouse.speed(0) == 0 && Mouse.speed(.12) == 0);
+        want("half way out a small part of it: " + Math.round(Mouse.speed(.55) * 100) + " %", Mouse.speed(.55) > .1 && Mouse.speed(.55) < .25);
+        boolean more = true;
+        for (double d = .14; d < .97; d += .01) more &= Mouse.speed(d) > Mouse.speed(d - .01);
+        want("more and more on the way", more && Mouse.speed(.2) < .01);
+        double[] at = new double[2];
+        for (double out_ : new double[] {1, .4}) {
+            m.feed(0, 0, 0, (int) (full * out_), 0, 0, 0);
+            want("held: the clock runs", m.runs() && runs[0] != null);
+            goes.apply(.1, new int[] {8});
+            double a = goes.apply(1.0, new int[] {8})[0], c = goes.apply(1.0, new int[] {33})[0], d = goes.apply(1.0, new int[] {3, 21, 8, 40, 1, 16})[0], right = 1000 * Mouse.speed(out_);
+            want("a second at " + out_ + " is as far with short, long and uneven steps: " + a + ", " + c + ", " + d + " of " + Math.round(right), Math.abs(a - right) < 3 && Math.abs(c - right) < 3 && Math.abs(d - right) < 3);
+        }
+        m.feed(0, 0, 0, -23170, -23170, 0, 0);
+        double[] slant = goes.apply(1.0, new int[] {8});
+        want("slantwise not faster than straight: " + slant[0] + ", " + slant[1], Math.abs(Math.hypot(slant[0], slant[1]) - 1000) < 6 && slant[0] < 0 && slant[1] < 0);
+        m.feed(1 << 5, 0, 0, full, 0, 0, 0);
+        double slow = goes.apply(1.0, new int[] {8})[0];
+        want("with RB held it's slow and exact: " + slow, Math.abs(slow - 250) < 3);
+        t[0] += 900000000L;
+        Arrays.fill(way, 0);
+        m.step(t[0]);
+        want("a clock that stood still for a moment: no leap", way[0] < 20);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("let go of: the clock stops", !m.step(t[0] += 8000000L) && !m.runs());
+        m.feed(0, 0, -full, 0, 0, 0, 0);
+        double up = goes.apply(1.0, new int[] {8})[3];
+        m.feed(0, 9000, full, 0, 0, 0, 0);
+        double[] down = goes.apply(1.0, new int[] {8});
+        want("the left stick is the wheel, up is up: " + up / 120 + " notches a second, and " + down[3] / 120, up > 1200 && Math.abs(up + down[3]) <= 120 && down[2] == 0);
+        want("in whole notches", up % 120 == 0 && down[3] % 120 == 0);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        goes.apply(.05, new int[] {8});
+        m.feed(0, 0, full, 0, 0, 0, 0);
+        want("a short push is one notch", goes.apply(.06, new int[] {8})[3], -120.0);
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        goes.apply(.05, new int[] {8});
+        m.feed(0, full, 5000, 0, 0, 0, 0);
+        double[] side = goes.apply(1.0, new int[] {8});
+        want("sideways, too, one way at a time", side[2] > 1200 && side[3] == 0);
+        want("and all that without a click", said.get(), "");
+
+        m.feed(b | 1, 0, 0, full, 0, 0, 0);
+        said.get();
+        m.turn(false);
+        want("back to the controller: mouse and keys are let go of", said.get(), "up 0, let go 28");
+        goes.apply(.1, new int[] {8});
+        want("and the pointer stands", way[0] == 0 && !m.runs());
+        m.feed(b | 1, 0, 0, full, 0, 0, 0);
+        want("what is still held doesn't shoot", said.get(), "");
+        m.feed(b, 0, 0, 3000, 0, 0, 0);
+        m.feed(b | 1, 0, 0, full, 0, 0, 0);
+        want("let go of and pressed again it counts, the other one still doesn't", said.get(), "pad 0 0 0 3000 0 0 0, pad 1 0 0 32767 0 0 0");
+        m.feed(0, 0, 0, 0, 0, 0, 255);
+        said.get();
+        m.loose();
+        want("everything let go of", said.get(), "pad 0 0 0 0 0 0 0");
+        m.feed(0, 0, 0, full, 0, 0, 255);
+        want("the stick counts again at once, a trigger that is still held doesn't", said.get(), "pad 0 0 0 32767 0 0 0");
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        said.get();
+
+        m.feed(start, 0, 0, 0, 0, 0, 0);
+        goes.apply(.2, new int[] {8});
+        want("START is held back", said.get(), "");
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("only tapped: the game gets it", said.get(), "pad 128 0 0 0 0 0 0");
+        m.feed(0, 5000, 0, 0, 0, 0, 0);
+        goes.apply(.06, new int[] {8});
+        want("for as long as a game needs to see it, whatever else happens", said.get(), "pad 128 5000 0 0 0 0 0");
+        goes.apply(.03, new int[] {8});
+        want("and then it's gone, and the clock stops", said.get() + m.runs(), "pad 0 5000 0 0 0 0 0false");
+        m.feed(start | 1 << 6, 0, 0, 0, 0, 0, 0);
+        want("together with another button it comes at once", said.get(), "pad 192 0 0 0 0 0 0");
+        goes.apply(1.0, new int[] {8});
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        want("and stays what it is however long", said.get(), "pad 0 0 0 0 0 0 0");
+        for (boolean mouse : new boolean[] {true, false}) {
+            m.feed(start, 0, 0, 0, 0, 0, 0);
+            goes.apply((Mouse.HOLD - 20) / 1000.0, new int[] {8});
+            String before = said.get();
+            Thread run = new Thread(runs[0]);
+            t[0] += 30000000L;
+            run.start();                                // the real clock says it, not this one
+            run.join(2000);
+            want("held: the other one, and the game hears nothing of it", before + said.get(), "other");
+            m.turn(mouse);
+            goes.apply(1.0, new int[] {8});
+            m.feed(0, 0, 0, 0, 0, 0, 0);
+            want("held on and let go of: nothing more", said.get() + m.is(), "" + mouse);
+        }
+        m.turn(true);
+        m.feed(start, 0, 0, 0, 0, 0, 0);
+        goes.apply(.1, new int[] {8});
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        goes.apply(.1, new int[] {8});
+        want("tapped as a mouse: nothing, or a game would lose the screen by it", said.get(), "");
+        m.turn(false);
+        m.both(false);
+        m.feed(start, 0, 0, 0, 0, 0, 0);
+        want("where there's no choice START is a button like the others", said.get() + m.runs(), "pad 128 0 0 0 0 0 0false");
+        m.feed(0, 0, 0, 0, 0, 0, 0);
+        m.both(true);
+        m.turn(true);
+        m.feed(0, 0, 0, full, 0, 0, 0);
+        there[0] = false;
+        said.get();
+        want("nobody there any more: the clock stops though the stick is held", !m.step(t[0] += 8000000L) && !m.runs() && said.get().isEmpty());
+        there[0] = true;
+        m.fresh();
+        want("a new screen: a controller again, and nobody is told anything", said.get() + m.is(), "false");
+    }
+
+    private static int count(String what) {
+        try {
+            return pressed().split(what, -1).length - 1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String hand() {
+        return shell.sight.state().optString("hand");
+    }
+
+    /** What the owner did last over there, without the pointer's way. */
+    private static String since(int from) throws Exception {
+        until(() -> false, .3);
+        return Arrays.stream(pressed().substring(from).split("\n")).filter(x -> x.matches("(16|18 0[2-7]|20) .*|18 0[2-7].*")).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /** The right stick as a mouse, all the way to the Go. */
+    static void stick() throws Exception {
+        int full = 32767, b = 1 << 1, start = 1 << 7;
+        world.ask("place", "how", new JSONObject());
+        fake.asked.clear();
+        top.ask("see", "head", "go");
+        want("on the Go's desktop it begins as a mouse", until(() -> sight().equals("on"), 10) && hand().equals("mouse"));
+        want("both pages have heard it, and nobody has felt it", last(top, "sight").optString("hand") + last(low, "sight").optString("hand") + fake.asked.stream().anyMatch(x -> x.startsWith("feel")), "mousemousefalse");
+        shell.sight.pad(0, 0, 0, full, 0, 0, 0);
+        until(() -> false, 1);
+        int moves = count("18 0000");
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        until(() -> false, .3);
+        int after = count("18 0000");
+        until(() -> false, .5);
+        want("the stick is held for a second and says nothing new: " + moves + " moves went over, and none more once it's let go of", moves > 60 && after - moves < 5 && count("18 0000") == after);
+        int from = pressed().length();
+        shell.sight.pad(b, 0, 0, 0, 0, 0, 0);
+        shell.sight.pad(b, 0, 0, full, 0, 0, 0);
+        until(() -> false, .2);
+        want("B held, and pulled along", since(from), "18 020000000000");
+        shell.sight.set(Text.object("hand", "pad"));
+        want("changed in the middle of it: the button is let go of over there", since(from), "18 020000000000, 18 030000000000");
+        want("the pages say so, and it was felt", hand() + fake.asked.stream().filter(x -> x.startsWith("feel")).toList(), "pad[feel thud]");
+        shell.sight.pad(b | 1, 0, 0, full, 0, 0, 0);
+        shell.sight.pad(1, 0, 0, 0, 0, 0, 0);
+        want("what was held then doesn't shoot, what is pressed now does", since(from), "18 020000000000, 18 030000000000, 16 0000000100000000000000000000");
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        until(() -> false, .2);
+        from = pressed().length();
+        shell.sight.pad(start, 0, 0, 0, 0, 0, 0);
+        want("START, held: a mouse again, and no START went over", until(() -> hand().equals("mouse"), 2) && since(from).isEmpty());
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        low.clear();
+        shell.sight.pad(1 << 3, 0, 0, 0, 0, 0, 0);
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("Y: the page is asked for the keyboard", until(() -> low.all("keyboard").size() == 1, 2) && !last(low, "keyboard").optBoolean("away"));
+        fake.keyboard = true;
+        shell.sight.pad(1 << 3, 0, 0, 0, 0, 0, 0);
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("once more: it's gone", until(() -> low.all("keyboard").size() == 2, 2) && last(low, "keyboard").optBoolean("away") && !fake.keyboard);
+
+        shell.sight.pad(b, 0, 0, full, 0, 0, 0);
+        until(() -> false, .1);
+        from = pressed().length();
+        world.ask("game", "on", true);
+        want("a game of Steam's begins on its desktop: a controller, by itself, and the button is let go of", until(() -> hand().equals("pad"), 5) && since(from).equals("18 030000000000"));
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        top.ask("sight", "hand", "mouse");
+        want("the owner wants the mouse in the game: that counts", hand(), "mouse");
+        world.ask("place", "how", Text.object("where", "game"));
+        until(() -> false, .5);
+        want("and stays, whatever the Go says about it", hand(), "mouse");
+        world.ask("place", "how", new JSONObject());       // it goes on with the game on its desktop
+        world.ask("blink");
+        want("also over a line that broke", until(() -> !sight().equals("on"), 7) && until(() -> sight().equals("on"), 10) && hand().equals("mouse"));
+        world.ask("game", "on", false);
+        until(() -> false, 7);
+        want("back on the desktop it's a mouse anyway", hand(), "mouse");
+        world.ask("game", "on", true);
+        want("so the next game has its controller", until(() -> hand().equals("pad"), 8));
+        world.ask("game", "on", false);
+        want("and it goes again when the game is over", until(() -> hand().equals("mouse"), 8));
+
+        top.ask("sight", "hand", "mouse");
+        shell.sight.pad(b, 0, 0, full, 0, 0, 0);
+        until(() -> false, .2);
+        from = pressed().length();
+        shell.sight.loose();
+        after = count("18 0000");
+        want("the app loses the buttons: nothing stays pressed", since(from), "18 030000000000");
+        want("and the pointer stands", count("18 0000") == after);
+        shell.sight.pad(b, 0, 0, full, 0, 0, 0);
+        until(() -> false, .2);
+        top.tell("unsee");
+        want("closed with the stick held", until(() -> sight().equals("none") && !eyes(), 5));
+        after = count("18 0000");
+        until(() -> false, .4);
+        want("nothing goes on", count("18 0000") == after);
+        world.ask("place", "how", Text.object("where", "game"));
+        top.ask("see", "head", "go");
+        want("the next look begins anew: in Game Mode a controller", until(() -> sight().equals("on"), 10) && hand().equals("pad"));
+        from = pressed().length();
+        shell.sight.pad(1, 100, -200, 300, -400, 7, 255);
+        want("and the game gets all of it", since(from), "16 000000010064ff38012cfe7007ff");
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        world.ask("place", "how", Text.object("steer", new JSONArray().put("touch"), "where", "top"));
+        want("one that takes only fingers: nothing to choose", until(() -> hand().isEmpty(), 3));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+        world.ask("place", "how", new JSONObject());
+    }
+
     static void sights() throws Exception {
         top.clear();
         world.ask("off", "who", "go");
@@ -1219,6 +1548,7 @@ public final class Check {
         JSONObject now = shell.sight.state();
         want("what the page knows", now.optString("see") + " " + now.optInt("w") + "x" + now.optInt("h") + " " + now.optJSONArray("steer") + " " + now.optString("where") + " " + now.optString("quality"), "go 1280x720 [\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"] desktop even");
         want("numbers for whoever wants them", until(() -> top.all("numbers").stream().anyMatch(m -> m.optJSONObject("with").optInt("hz") > 50 && m.optJSONObject("with").optInt("ms") >= 0 && m.optJSONObject("with").optInt("want") == 60 && !m.optJSONObject("with").optBoolean("still", true)), 4));
+        top.ask("sight", "hand", "pad");
         jdk.jfr.Recording net = new jdk.jfr.Recording();
         net.enable("jdk.SocketWrite").withThreshold(java.time.Duration.ZERO).withStackTrace();
         net.start();
@@ -1249,6 +1579,13 @@ public final class Check {
         }, 3));
         for (String q : new String[] {"sharp", "even"}) shell.sight.set(Text.object("quality", q));
         until(() -> false, .2);
+        for (String hand : new String[] {"mouse", "pad"}) {                     // the change, a click, the wheel and the pointer: all of it from here
+            shell.sight.set(Text.object("hand", hand));
+            shell.sight.pad(1 << 1, 0, 32767, 32767, 0, 0, 0);
+            until(() -> false, .2);
+            shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        }
+        until(() -> false, .1);
         // Hands come on Android's main thread, and Android ends an app that writes to the network there. Here this thread stands for it.
         File heard = File.createTempFile("net", ".jfr");
         net.stop();

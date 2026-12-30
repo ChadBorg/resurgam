@@ -125,6 +125,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     static final class Glass implements Lens {
         volatile String shape = "";
         static int[] size = {1920, 1080, 120};
+        static String[] codecs = {"hevc", "h264"};
         static volatile boolean costs;                  // a phone's hotspot
         static volatile int asked;                      // how often somebody wanted to know that
         volatile int whole, some, sounds, closed, opened;
@@ -136,7 +137,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         private java.nio.ByteBuffer room;
 
         @Override public JSONObject can() {
-            return Text.object("codecs", new JSONArray().put("hevc").put("h264"), "w", size[0], "h", size[1], "fps", size[2]);
+            return Text.object("codecs", new JSONArray(java.util.Arrays.asList(codecs)), "w", size[0], "h", size[1], "fps", size[2]);
         }
 
         @Override public boolean costs() {
@@ -314,6 +315,14 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void sense(boolean on) {
         asked.add("sense " + on);
+    }
+
+    boolean keyboard;
+
+    @Override public boolean unfocus() {
+        boolean was = keyboard;
+        keyboard = false;
+        return was;
     }
 
     @Override public void focus(boolean first) {

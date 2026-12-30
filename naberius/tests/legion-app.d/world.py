@@ -32,7 +32,7 @@ class Dev:
 
     def env(self):
         keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
-        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
@@ -144,7 +144,7 @@ class World:
         with open(TOP + "/brain.py", "w") as f:
             f.write(BRAIN)
         with open(TOP + "/eye", "w") as f:                          # the pretend screen of SIGHT's tests
-            f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py' eye\n")
+            f.write(f"#!/bin/sh\nexec {sys.executable} -I " + (f"/tests/go/there.py relay {at}\n" if (at := os.environ.get("REAL_EYE")) else f"'{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py' eye\n"))         # or the real one, in a world of its own beside this
         with open(TOP + "/window", "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.abspath(__file__))}/glass.py' '{TOP}' '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py'\n")
         os.chmod(TOP + "/eye", 0o700); os.chmod(TOP + "/window", 0o700)
@@ -228,6 +228,19 @@ class World:
 
     def pressed(self, o):
         return open(TOP + "/pressed").read() if os.path.exists(TOP + "/pressed") else ""
+
+    def place(self, o):
+        """Where one is on the Go: {"where": "game"}, {"playing": true}, {} for its desktop. At once, also in the middle of a look."""
+        with open(TOP + "/place.new", "w") as f:
+            json.dump(o["how"], f)
+        os.replace(TOP + "/place.new", TOP + "/place")
+
+    def game(self, o):
+        """One from Steam begins on the Go's desktop, or it's over: as legion.py finds them."""
+        if o["on"]:
+            self.steam = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(600)", "SteamLaunch", "AppId=620"], stdin=subprocess.DEVNULL)
+        else:
+            self.steam.kill(); self.steam.wait()
 
     def _eyes(self):
         return [int(p) for p in os.listdir("/proc") if p.isdigit() and (c := self._line(p)) and c[-1] == b"eye" and c[-2].endswith(b"sight_rig.py")]

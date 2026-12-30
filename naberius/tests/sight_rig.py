@@ -6,6 +6,7 @@
     sight_rig.py call <port> <id> <key>     a made screen that calls that port
 
 NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running clock in it; a file: that film; else only numbers. NABERIUS_RIG_LOG: a file for what the eye was told to press.
+NABERIUS_RIG_PLACE: a file with what is different about the shape. When it changes in the middle of a look, the eye says its shape again.
 """
 import importlib.util
 import json
@@ -75,6 +76,9 @@ def tape(at):
     return play
 
 
+PLAYS = {}
+
+
 def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, shape=None):
     """The end that is seen, as every source has to do it."""
     try:
@@ -86,8 +90,19 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     def say(kind, data=b"", flags=0, when=0):
         with lock:
             sock.sendall(S.record(kind, data, flags, when))
-    say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or json.loads(os.environ.get("NABERIUS_RIG_SHAPE", "{}")))}).encode())
-    tell(state="on")
+    def place():
+        try:
+            with open(os.environ["NABERIUS_RIG_PLACE"]) as f:
+                return {**json.load(f), **PLAYS}
+        except (KeyError, OSError, ValueError):
+            return {**PLAYS}
+    said, looked = None, 0
+    def shapes():                               # what the legion-eye says of itself, and what the service tells it: a game runs on the desktop
+        nonlocal said, looked
+        if now() - looked > 50000 and (looked := now()) and said != (more := place()):
+            said = more; say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or json.loads(os.environ.get("NABERIUS_RIG_SHAPE", "{}"))), **said}).encode())
+    shapes()
+    tell(state="on", game=said.get("where") == "game")
     def listen():
         try:
             sock.settimeout(S.QUIET)
@@ -113,6 +128,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
         for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(60, over):
             if over.is_set():
                 break
+            shapes()
             if sent[0] and sent[0] - acked[0] > 150000 and when - sent[0] < 1000000 or wait_key and not key_:        # too much under way: left out until the next key picture
                 skipped += 1; wait_key = True; continue
             wait_key = False; whole += 1
@@ -136,7 +152,7 @@ def eye():
             door(sock, job)
     except (OSError, ValueError):
         return tell(state="over", why="unreached")
-    threading.Thread(target=lambda: (sys.stdin.read(), sock.shutdown(socket.SHUT_RDWR)), daemon=True).start()     # the service is gone, or wants an end
+    threading.Thread(target=lambda: ([PLAYS.update(json.loads(x)) for x in sys.stdin], sock.shutdown(socket.SHUT_RDWR)), daemon=True).start()     # the service is gone, or wants an end
     try:
         note({k: v for k, v in job.items() if k not in ("key", "id", "port")}, "NABERIUS_RIG_JOBS")
         if job.get("claude"):

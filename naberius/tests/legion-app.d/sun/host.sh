@@ -22,7 +22,7 @@ cat > $HOME/.config/sunshine/sunshine.conf <<C
 capture = x11
 encoder = software
 sw_preset = ultrafast
-min_log_level = info
+min_log_level = ${TELLS:-info}
 upnp = disabled
 origin_web_ui_allowed = pc
 audio_sink = sink
