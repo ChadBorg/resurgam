@@ -129,7 +129,7 @@ const thorn = (s, [x, y], [a, b], [u, v], h, l, w) => { for (let j = 0; j <= l; 
 export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
   const {thick, thin, turns} = RUNS[part], arm = limb(s, o, a, u0), {at, edge} = arm; if (dig) bitten(s, arm, turns, dig, {stump: 30, fore: 10, upper: 28, bent: 20}[part])
   s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach(p => runner(s, p, at, {dig, sap, thick: true})) }, 0)
-  if (dig < .7) for (const [y, side] of turns.filter(([y]) => y > 0)) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
+  if (dig < .7) for (const [y, side] of turns.filter(([y, d]) => y > 0 && (part !== "bent" || d > 0))) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
 // From under the rim through the air to his upper arm, when he has raised his hand: loose it sags a little, digging in it's taut
 function leash(s, p, q, dig, sap) {
