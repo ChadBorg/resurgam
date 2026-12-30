@@ -20,12 +20,14 @@ export const glows = lit => lit > .1 ? [M.ember, -1.8 + 1.9 * lit] : [M.eye, -1]
 const round = v => v < -.76 ? [M.pelt, .2] : v < -.6 ? [M.iron, -1.4] : v < -.36 ? [M.iron, 3] : v < -.16 ? [M.iron, -1] : v < .1 ? [M.iron, -3] : v < .7 ? [M.pelt, 0] : [M.iron, -3.2]
 // What's cut into the cylinder: two signs of his papers, each larger than the side one sees, so they run over its edges and one sees it turn
 const SEAL = ["..#..", "..#..", "..#..", "..#..", ".#.#.", ".#.#.", "#...#", "#...#", "#.#.#", "#.#.#", "#...#", "#...#", ".#.#.", ".#.#.", "..#..", "..#..", "..#..", "..#..", "#...#", "#...#", "#...#", "#...#", ".#.#.", ".#.#.", "..#..", "..#..", "#####", "#####", "..#..", "..#..", ".#.#.", ".#.#.", "#...#", "#...#", "#...#", "#...#"]
-export function drum(s, {over}, [x0, y0, x1, y1], {spin, hot, glow, lit, gem = 0}) {
-  const cy = (y0 + y1) / 2, r = (y1 - y0) / 2, w = x1 - x0, burns = lit > .1; over([x0, y0, x1, y1], (x, y) => {
-    const v = (y - cy) / r, u = x - x0, front = x1 - x; if (Math.abs(v) > .86 && (u < 1 || front < 1)) return [M.pelt, .4]          // its edges are rounded
-    const a = Math.asin(v) / R - spin * 60, k = ((a + 30) % 60 + 60) % 60 - 30, long = w * .42, half = front < long ? 15 * Math.sqrt(1 - (front / long) ** 2) + 1 : 0
-    const body = v < -.84 ? -2 : v < -.62 ? -.4 : v < -.3 ? 2.4 : v < -.1 ? .4 : v < .24 ? -.8 : v < .6 ? -1.6 : v < .84 ? -2.6 : -1.6
-    if (Math.abs(k) < half && Math.abs(v) < .9) return gem && burns && k > half - 9 ? [hot, glow - 1.6] : [M.iron, k > half - 8 ? body + 1 : body - 2.4]          // a flute, like a drop: dark above, its lower lip in the light
+// Two or three flutes run into it from the front, and between them lie the mouths of its chambers. What burns in it burns in there, each by itself: one bright line across the whole front is the brim of a mug
+export function drum(s, {over}, [x0, y0, x1, y1], {spin, hot, glow, lit, fire}) {
+  const cy = (y0 + y1) / 2, r = (y1 - y0) / 2, w = x1 - x0, burns = lit > .1 || fire; over([x0, y0, x1, y1], (x, y) => {
+    const v = (y - cy) / r, u = x - x0, front = x1 - x; if (Math.abs(v) > .8 && (u < 1.4 || front < 1.4)) return [M.dark, 0]          // its edges are rounded
+    const a = Math.asin(v) / R - spin * 60, k = (a % 60 + 60) % 60 - 30, long = w * .45, half = front < long ? 17 * Math.sqrt(1 - (front / long) ** 2) + 1 : 0
+    const body = v < -.84 ? -2 : v < -.62 ? -.4 : v < -.3 ? 2 : v < -.1 ? .4 : v < .24 ? -.8 : v < .6 ? -1.6 : v < .84 ? -2.6 : -1.6
+    if (Math.abs(k) < half) return k > half - 9 && front > 1 ? [M.iron, body + 2] : [M.dark, -1]          // a flute, like a drop: black, its lower lip in the light
+    if (front < 2.2 && 30 - Math.abs(k) < 11) return fire ? [M.ember, 3] : burns ? [hot, glow + (front < 1.1 ? .8 : -.6)] : [M.dark, -2]
     if (u < 7 && u >= 2) { const n = Math.floor((((a + 90) % 360 + 360) % 360) / 10); if (SEAL[n][Math.floor(u - 2)] === "#") return burns ? [hot, 1.6 * glow - (Math.abs(v) > .6 ? 1.4 : .4)] : [M.iron, body - 2] }
     return [M.iron, body]
   })
@@ -60,17 +62,18 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   const {part, steel, line} = k
   // the frame
   part(() => {
-    steel([[-5, -4], [11, -4], [14, -3], [16, -1], [16, 6], [14, 11], [12, 13], [1, 13], [-1.6, 15.4], [-5, 16.4], [-10, 9], [-11.6, 6], [-10.6, 1.4], [-8, -1.6]], -2.4, M.iron); steel([[-9.6, 7.8], [-6, 6], [-3, 9], [-2, 13], [-5, 16.4]], -2.4, M.iron)
-    line([[-4.5, -3.5], [11, -3.5], [15, -1]], 1.8); line([[13.5, 8.6], [11.6, 11.6], [2, 11.6]], -2.8); s.dot(-4.4, 11.6, M.iron, .8, 2, 2)
+    steel([[-5, -4], [11, -4], [17, -3.4], [19.4, -2], [19.4, 4.6], [17.6, 7], [16.6, 11.4], [13.6, 13.4], [1, 13.4], [-1.6, 15.4], [-5, 16.4], [-10, 9], [-11.6, 6], [-10.6, 1.4], [-8, -1.6]], -2.4, M.iron); steel([[-9.6, 7.8], [-6, 6], [-3, 9], [-2, 13], [-5, 16.4]], -2.4, M.iron)
+    // in front of the drum it goes on, as thick as the drum is, and only then it steps down to the barrel
+    line([[-4.5, -3.5], [11, -3.5], [17.6, -2.4]], 1.8); line([[14.6, 1.6], [18.6, 1.6]], .8); line([[14.6, 12.4], [16, 8], [18.6, 4.6]], -.4); line([[13.5, 12.6], [2, 12.6]], -2.8); s.dot(-4.4, 11.6, M.iron, .8, 2, 2)
   })
-  part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : fire ? 3 : lit > .1 ? glow : -2, air ? HOLE : fire || lit > .1 ? hot : M.dark); if (!air && lit > .1 && !fire) { line([[13.5, -1.5], [13.5, 11.5]], -2, M.dark); line([[12.6, -1.6], [12.6, .6]], -2, M.dark); line([[12.6, 9.4], [12.6, 11.6]], -2, M.dark); for (const [a, b] of [[-1, 2], [8.4, 11]]) line([[12.6, a], [12.6, b]], glow - 2.4, hot) } drum(s, k, air ? [0, -1, 12, 11] : [-.6, -1, 12, 12.2], {spin, hot, glow, lit, gem}) }, 0)
+  part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : -2, air ? HOLE : M.dark); drum(s, k, air ? [0, -1, 12, 11] : [-.6, -.8, 12.8, 11.4], {spin, hot, glow, lit, fire}) }, 0)
   // trigger and guard: what's inside the ring is dark, or the room behind it muddles the finger
-  if (!air) steel(arc([[10.6, 12.4], [12, 16], [10.6, 19.8], [6.6, 21.6], [2.4, 20.6], [-.4, 17.6], [-.8, 14]]), 0, M.dark)
+  if (!air) steel(arc([[9.6, 13], [10, 15.4], [8.6, 18.2], [5.2, 19.4], [1.8, 18.6], [-.6, 16.4], [-.8, 14]]), 0, M.dark)
   trigger(s, k); guard(s, k)
 }
-export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]]), .2, SILVER))
+export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 14.4], [5, 16], [6.6, 18.4], [4.8, 18], [3.4, 16.2], [3, 14.4]]), .2, SILVER))
 // The ring round the trigger. When a finger is in it, it's drawn once more over the finger
-export const guard = (s, {part}) => part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.5, M.iron, {lift: 2}))
+export const guard = (s, {part}) => part(() => s.line(arc([[10.4, 13], [11, 15.6], [9.4, 18.8], [5.4, 20.4], [1.4, 19.4], [-1.2, 17], [-1.8, 15]]), 1.5, M.iron, {lift: .8}))
 // The grip, in one curve, and a claw at its heel
 export function grip(s, k, shoe = true) {
   const {part, steel, line} = k

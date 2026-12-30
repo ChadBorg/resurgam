@@ -12,7 +12,7 @@ import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
 import {held as armed, alone} from "./held.js"
-import {struck, flash, pool} from "./gore.js"
+import {struck, flash, glare, pool} from "./gore.js"
 import {loose} from "./long.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
@@ -145,7 +145,7 @@ export function draw(stage, s) {
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   const nearest = () => { stood(true); if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() } }
   // the one that didn't stop: the barrel is before it, and its feet are before the barrel
-  const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
+  const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; if (s.prey && !g.n) put("glare", glare, X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: 2}); else put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
   const caught = front => { const g = s.prey; if (!g) return; if (!front) for (const f of s.shot || []) if (f.what === "flash") flares(f); const {x, y, ...o} = g, e = {...o, pull: q(o.pull || 0, 2), jaw: q(o.jaw ?? 1, 3), sag: q(o.sag || 0, 8), beat: q(o.beat || 0, 2), sway: q(o.sway || 0, 2)}; if (!front) { put("prey" + pose(e), () => prey(e), X + Math.round(x), Y + Math.round(y), {lift: e.n ? 0 : 1.1}); if (e.n > 4) lamps.push({x: X + x - 8, y: Y + y + 7 * e.sag, z: 12, r: 20 + 4 * e.beat, k: .4 + .5 * e.beat, own: 1}) } else if (!e.n) { const f = {pull: e.pull, sag: e.sag}; put("grips" + pose(f), () => grips(f), X + Math.round(x), Y + Math.round(y)) } }; caught(false)
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
   caught(true)

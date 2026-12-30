@@ -26,6 +26,11 @@ export function flash(n = 0, aim = 65, big = 1) {          // big: something is 
   else for (const [x, y, l, d] of [[24, 0, 22, 0], [19, -13, 15, -34], [18, 12, 14, 32], [9, -19, 9, -66], [8, 17, 8, 62], [39, -8, 8, -12], [36, 9, 9, 14]]) { const c = Math.cos(d * R), q = Math.sin(d * R), at = (u, v) => [x + u * c - v * q, y + u * q + v * c]; s.poly([at(-l * .3, 0), at(0, -l * .2), at(l, 0), at(0, l * .2)], M.ember, {flat: true, lift: .2}); s.poly([at(-l * .1, 0), at(l * .1, -l * .1), at(l * .6, 0), at(l * .1, l * .1)], M.ember, {flat: true, lift: 2.6}) }
   return s.straight()
 }
+// The same light with something large before it: it stands all round that, from one end to the other, torn at its edge. 0,0 is the mouth of the barrel
+export function glare() {
+  const s = new Sheet(200, 150, 78, 86); for (let y = -86; y < 64; y++) for (let x = -78; x < 122; x++) { const X = (x - 20) / 80, Y = (y + 15) / 52, a = Math.atan2(Y, X), r = Math.hypot(X, Y) + .34 * (cloud(9 + 2.2 * Math.cos(a), 9 + 2.2 * Math.sin(a), 3) - .5) + .16 * (cloud(x * .11 + 5, y * .11 + 5, 2) - .5) - .1 * Math.max(0, Math.cos(a * 9 + 1)) ** 6, v = grain(x >> 1, y >> 1); if (r > 1.02) continue
+    r < .6 ? s.dot(x, y, M.white, 3) : r < .7 ? s.dot(x, y, M.ember, 3) : r < .84 ? s.dot(x, y, M.ember, 1.6) : r < .94 ? s.dot(x, y, M.ember, v > .5 ? .2 : -.8) : v > .55 && s.dot(x, y, M.ember, -1.8) } return s
+}
 // Smoke out of the barrel: one thread that curls, wider and thinner the higher it gets. t: how far up it is, bend: how far it's blown to the side, step: where its curls are
 export function smoke(t = 1, bend = 0, step = 0) {
   const s = new Sheet(100, 80, 50, 72), n = Math.round(46 * t); for (let i = 0; i < n; i++) { const u = i / 46, w = 1 + 3.4 * u, x = 5 * u * Math.sin(u * 9 - step * .7) + bend * 38 * u ** 1.4, y = -i * (1 - .6 * Math.abs(bend) * u); for (let j = -w; j <= w; j++) if (grain(Math.round(j) + 9, i + step * 3) > .15 + .75 * u * u) s.dot(x + j, y, M.breath, 2.4 - 4 * u - Math.abs(j) * .3) } return s
