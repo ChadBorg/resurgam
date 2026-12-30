@@ -1,5 +1,6 @@
 // round.mjs: the breakthrough as one piece, from the third big blow to the wall that has closed again. T: seconds since the blow
 import {POSE, between, body, joint, tipsOf, PULL, HOLE, clamp, rnd, picture} from "./scene.mjs"; import {add, turn, unit} from "./arm.mjs"; import {LEAD} from "./fall.mjs"; import {glow, ease, key, slack, shove, flutter, FPS} from "./swing.mjs"
+export {LEAD} from "./fall.mjs"
 const none = POSE.before.tied.map(([t]) => [t, 0]), lerp = (a, b, u) => a + (b - a) * u, at = (T, list) => { let v = list[0][1]; for (let i = 1; i < list.length; i++) { const [t1, v1, how = ease] = list[i], t0 = list[i - 1][0]; if (T >= t1) v = v1; else { if (T > t0) v = lerp(list[i - 1][1], v1, how((T - t0) / (t1 - t0))); break } } return v }
 const snap = u => 1 - (1 - u) ** 3, tears = u => u * u
 export const P = {free: {...POSE.before, tied: none}}
@@ -24,7 +25,7 @@ export function state(T) {
   if (T >= W.strike) { S.from = FROM; S.tips = tipsOf(S.pose ?? P.free); S.ripped = ripped(T) > .6; const g = [[W.strike, 4], [W.rips[0] + .05, 4], [W.rips[1] + .05, 4], [W.rips[2] + .05, 5]]; g.forEach(([t0, n], k) => { if (T >= t0 && T < t0 + .7) S.tips.forEach(([x, y], m) => S.chips.push([T - t0, x, y, 3 + m + k * 7, n])) }); const near = g.filter(([t0]) => T >= t0).at(-1); if (near) { const j = key([[2, 1], [1, 1], [1, 0], [0, 0]], Math.floor((T - near[0]) * FPS)); if (T - near[0] < .3) S.jolt = j; S.dust.push([T - near[0], 14, 50 + g.indexOf(near), .5]); const w = flutter(T - near[0], 3); S.papers = S.papers.map((p, k) => ({sway: (p.sway ?? 0) + (w[k].sway ?? 0), lift: p.lift})) } }
   if (T >= 0) for (const k of [3, 4]) if (!S.regrow) S.papers[k] = {bare: true}
   if (T >= W.drain) later(T, S)
-  if (T >= W.digs[0] - .02 && T < W.tight && S.pose) { S.pose = body(bites(S.pose, digs(T))); W.digs.forEach((t0, n) => { if (T >= t0 && T < t0 + .7) S.tips.forEach(([x, y], m) => S.chips.push([T - t0, x, y, 90 + m + n * 5, 2])) }) }
+  if (T >= W.digs[0] - .02 && T < W.tight && S.pose) { S.pose = body(bites(S.pose, digs(T))); W.digs.forEach((t0, n) => { if (T >= t0 && T < t0 + .7) S.tips.forEach(([x, y], m) => { if (y < 170 && m !== n) S.chips.push([T - t0, x, y, 90 + m + n * 5, 1]) }) }) }
   return S
 }
 // how strongly his power pulls at the arm: how many dots it's dragged towards the hole
