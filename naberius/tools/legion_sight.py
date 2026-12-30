@@ -587,6 +587,8 @@ class Sights:
                     self.looked(s)
             elif state == "over" and why == "broken" and who == s["to"] and s["web"] and s["line"]:
                 pass                            # the line to our page is just ending: again() sees to it
+            elif state == "over" and why in ("broken", "unreached") and who == s["to"] and s["web"] and s["changes"]:
+                threading.Timer(.7, self.changed, (s, s["id"])).start()        # between Game Mode and the desktop there's nothing to be seen: asked again in a moment
             elif state == "over":
                 self.over(s, why if why in ("stopped", "refused", "unreached", "broken", "late", "left", *(("done", "code", "claude") if s["claude"] else ())) and who == s["to"] else "left" if who == s["who"] else "stopped")
             elif state in ("asking", "on") and (who == s["to"] or not s["key"] and who == s["who"] and state == "on"):
@@ -813,12 +815,23 @@ class Sights:
                 self.news.wait(max(.01, end - time.monotonic()))
             if s["state"] == "over" or s["line"] is not sock:
                 return
-            changes = s["changes"]; late = changes and time.monotonic() - changes[0] > CHANGING
-            if bye or s["claude"] or (late if changes else s["tries"] >= 3) or self.box.bye.is_set() or self.state(s["see"])[2] != 200:
-                return self.over(s, "stopped" if bye else "away" if changes else "broken")
-            s.update(id=secrets.token_hex(16), key=secrets.token_bytes(32), line=None, given=0, got=s["to"] == "thor", made=time.monotonic(), life=time.monotonic(), tries=0 if changes else s["tries"] + 1)
-            self.all[s["id"]] = s                # and under its old name for whoever asks how it's going
-            self.change(s, state="calling", words=changes[1] if changes else "The line broke. Trying once more.")
+            if bye or s["claude"] or not s["changes"] and s["tries"] >= 3 or self.box.bye.is_set() or self.state(s["see"])[2] != 200:
+                return self.over(s, "stopped" if bye else "away" if s["changes"] else "broken")
+            self.anew(s)
+
+    def anew(self, s):
+        """Asks the one who is seen for a new line, for the page that is there."""
+        changes = s["changes"]
+        if changes and time.monotonic() - changes[0] > CHANGING:
+            return self.over(s, "away")
+        s.update(id=secrets.token_hex(16), key=secrets.token_bytes(32), line=None, given=0, got=s["to"] == "thor", made=time.monotonic(), life=time.monotonic(), tries=0 if changes else s["tries"] + 1)
+        self.all[s["id"]] = s                   # and under its old name for whoever asks how it's going
+        self.change(s, state="calling", words=changes[1] if changes else "The line broke. Trying once more.")
+
+    def changed(self, s, id_):
+        with self.news:
+            if s["state"] != "over" and s["id"] == id_ and s["changes"] and not s["line"] and not self.box.bye.is_set():
+                self.anew(s)
 
 
 def wishes(can):

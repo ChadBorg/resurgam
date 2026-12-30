@@ -68,7 +68,7 @@ function draw() {
         fill("rgba(9,7,11,.72)", 0, 0, W, H); const z = Math.max(2, Math.floor(b / 2) + 1), y = say(asks, Math.floor(H * .34), z, "#f0e6d6") + 6 * z;
         no = stone_("Stay", "Esc", W / 2 - 26 * z, y, z); yes = stone_("Switch", "Enter", W / 2 + 26 * z, y, z);
     }
-    tab = tab && leads() && !asks && !pressed && state !== "changes" && !document.pointerLockElement && t - tabbed < 1200 ? stone_(LEADS[leads()], "", W / 2, 0, Math.max(2, Math.floor(b / 2))) : null;
+    tab = tab && leads() && !asks && !pressed && state !== "changes" && !document.pointerLockElement && (inside(tab, mouse) || t - tabbed < 1200) ? stone_(LEADS[leads()], "", W / 2, 0, Math.max(2, Math.floor(b / 2))) : null;
     if (wide !== goal || wide === 0 || thin) again(); else later = setTimeout(again, 120);
 }
 // The rock on both sides of the tear, in blocks, with blood along its edges. Shut, it is a slit that breathes.
@@ -207,6 +207,7 @@ addEventListener("pointermove", e => {
 });
 function press(e) { for (const [n, bit] of [[0, 1], [1, 2], [2, 4]]) { const want = !!(e.buttons & bit), have = !!(held & 1 << n); if (want === have) continue; if (want) { if (point(9 + n * 2, 0, document.pointerLockElement ? middle() : at(e))) held |= 1 << n; } else { point(10 + n * 2, 0, document.pointerLockElement ? middle() : at(e)); held &= ~(1 << n); } } }
 addEventListener("pointerup", e => { if (e.pointerType === "touch") { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } return; } if (!held) return; if (can("mouse")) press(e); else { point(2, 0, at(e)); held = 0; } });
+addEventListener("pointerout", e => { if (!e.relatedTarget) mouse = {x: -1, y: -1}; });
 addEventListener("pointercancel", e => { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } });
 addEventListener("contextmenu", e => e.preventDefault());
 let pulled = 0;
