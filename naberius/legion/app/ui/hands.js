@@ -1,5 +1,5 @@
 // The lower screen while another device's screen is on the upper one: a pad for the pointer, letters, and the few switches. He goes on reading behind it.
-import {asks, el, fill} from "./dom.js"
+import {asks, el, fill, tries} from "./dom.js"
 import {key} from "./key.js"
 import {Board} from "./board.js"
 import {Typing} from "./typing.js"
@@ -27,7 +27,7 @@ export class Hands {
   show(s) {
     if (s.state !== "on" && s.state !== "again") { this.lets(); if (this.box) { this.covering(false); const b = this.box; this.went = this.stones.leaves(() => b.remove(), left => this.shuts(left)) } this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     const fresh = !this.box; if (fresh) {
-      this.went?.(); this.went = null; this.had = this.noted = this.hand = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.first = el("em"); this.others = btn(this.first, () => this.maps(1 - this.nth)); this.others.addEventListener("pointerdown", e => e.stopPropagation()); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
+      this.went?.(); this.went = null; this.had = this.noted = this.hand = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.first = el("em"); this.others = btn(this.first, () => this.maps(1 - this.nth)); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(says(w).w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
       this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", onfocus: () => this.writes(true), onblur: () => { this.writes(false); if (this.android) setTimeout(() => { if (this.android) this.puts(true) }, 250) }, oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
       this.pic = says("", "Picture: "); this.quality = btn(this.pic.all, () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.snd = says("Sound", "", ": on"); this.loud = btn(this.snd.all, () => Shell.seeing({sound: !this.s.sound})); this.leave = btn(says("Leave").w, () => Shell.unsee()); this.why = el("p", {class: "under"}); this.other = btn(says("Other monitor").w, () => Shell.seeing({monitor: true})); this.moreword = says(""); this.letters = [["Esc", 1], ["Tab", 15], ["Windows", 125]].map(([w, k]) => btn(says(w).w, () => Shell.steer.key(k))).concat(this.more = btn(this.moreword.w, () => this.ours ? this.puts(true) : this.rowed(!this.row)), el("div", {class: "slot", onclick: () => this.line.focus()}, asks(this.line))); this.wayword = says(""); this.way = btn(this.wayword.w, () => Shell.seeing({to: this.s.to})); for (const b of [this.other, this.way]) b.classList.add("leads"); this.turn.append(this.other, this.way); this.more.classList.add("small"); this.foot = el("div", {class: "foot"}); this.keys = el("div", {class: "keys"}, this.letters)
@@ -96,17 +96,18 @@ export class Hands {
   // Only what's new goes over: what was taken back first, then the letters. Whole ones: an emoji is two halves in here and one letter over there
   typed() { const now = [...this.line.value], had = [...this.had]; let same = 0; while (same < had.length && same < now.length && had[same] === now[same]) same++; for (let i = same; i < had.length; i++) Shell.steer.key(14); if (now.length > same) Shell.steer.text(now.slice(same).join("")); this.had = this.line.value }
   // One finger moves the pointer, a tap is a click, two fingers are the wheel or the right button, hold and then move pulls
+  // A button may lie on the pad ("All buttons"). A finger alone on it is the button's own, or a tap would click over there as well. With a second one down, on it or beside it, both are the pad's
   track(e) {
-    const all = new Map(); let begun = 0, far = 0, most = 0, held = false, wait = 0
+    const all = new Map(); let own = null, begun = 0, far = 0, most = 0, held = false, wait = 0
     e.addEventListener("pointerdown", p => {
-      if (!e.dataset.on) return; e.setPointerCapture(p.pointerId); all.set(p.pointerId, [p.clientX, p.clientY]); if (all.size > 1) { most = Math.max(most, all.size); return clearTimeout(wait) }
-      this.used = true; this.helping(false); begun = performance.now(); far = 0; most = 1; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
+      if (!e.dataset.on) return; if (p.isPrimary) own = null; if (!all.size && !own && p.target?.closest?.("button")) { own = p; return } const takes = q => { e.setPointerCapture(q.pointerId); all.set(q.pointerId, [q.clientX, q.clientY]) }, first = !all.size, on = own; own = null; if (on) tries(() => takes(on)); takes(p); if (!first) { most = Math.max(most, all.size); return clearTimeout(wait) }
+      this.used = true; this.helping(false); begun = performance.now(); far = 0; most = all.size; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
     })
     e.addEventListener("pointermove", p => {
-      const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
+      if (own?.pointerId === p.pointerId) own = p; const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
       all.set(p.pointerId, [p.clientX, p.clientY]); far += way; if (all.size > 1) return Shell.steer.wheel(-dx * 4, dy * 4); const quick = 1.6 + Math.min(2.4, way / 9); Shell.steer.move(dx * quick, dy * quick)
     })
-    const up = p => { if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && (most < 2 || performance.now() - begun < 300)) Shell.steer.click(most > 1 ? 1 : 0); held = false }
+    const up = p => { if (own?.pointerId === p.pointerId) own = null; if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && (most < 2 || performance.now() - begun < 300)) Shell.steer.click(most > 1 ? 1 : 0); held = false }
     e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up)
   }
 }
