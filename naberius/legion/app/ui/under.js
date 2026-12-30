@@ -83,7 +83,7 @@ export function rests(s) {
   return o
 }
 // The same arm with the hand up: the forearm goes outwards or upwards from the elbow, so the crook is on the side away from his body. l: that side of the forearm that looks away from the crook
-export function raised({elbow, wrist, b = 0}) {
+export function raised({elbow, wrist, b = 0, edge = false}) {
   const t = new Sheet(110, 100, -14, 130), A = [S[0], S[1] - b], E = elbow, W = wrist, u = unit(E[0] - A[0], E[1] - A[1]), n = [u[1], -u[0]], f = unit(W[0] - E[0], W[1] - E[1]), l = [-f[1], f[0]], high = hypot(E[0] - A[0], E[1] - A[1]), long = hypot(W[0] - E[0], W[1] - E[1])
   const HU = 8.6, HF = 7.6, d = u[0] * f[1] - u[1] * f[0], meet = go(E, n, HU), k = ((E[0] - l[0] * HF - meet[0]) * f[1] - (E[1] - l[1] * HF - meet[1]) * f[0]) / (d || 1e-6), crook = go(meet, u, max(-min(16, high * .55), min(0, k)))          // where the two edges cross
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [49, -81.4 - b]]
@@ -96,12 +96,17 @@ export function raised({elbow, wrist, b = 0}) {
     fold([31, -68 - b], go(A, n, 5, u, -1), 1, .6); fold([32, -66 - b], go(A, n, 3.6, u, 8), 1, .3)          // it pulls at the armpit
     const tip = go(E, unit(l[0] - n[0], l[1] - n[1]), 4), way = unit(tip[0] - crook[0], tip[1] - crook[1]), side = [-way[1], way[0]], far = hypot(tip[0] - crook[0], tip[1] - crook[1])
     if (u[0] * f[0] + u[1] * f[1] > -.25) for (const [v, j, w] of [[.62, -5.4, 1.2], [.72, .6, 1.4], [.56, 5.6, 1.1]]) fold(crook, go(crook, way, far * v, side, j), w, .6)          // pushed together in the crook, and from there it fans out round the elbow
+    else if (edge) fold(go(E, l, -1.5, f, -1), go(E, l, 5.6, f, 2), 1, .5)
     else {          // bent that far the forearm lies before the upper arm: one sees its edge, and its shadow on the sleeve behind it
       const top = go(W, l, -6.4, f, -8), low = go(E, l, -5, f, long * .16), deep = go(E, l, -1.5, f, -1); t.poly([top, low, deep, go(low, l, -4.6), go(top, l, -5.4, f, -3)], M.coat, {flat: true, lift: -1.5}); t.line([top, low, deep], [2, 2, 1.2], M.coat, {lift: -3.2}); t.line([go(top, l, 1.8), go(low, l, 1.8)], 1.2, M.coat, {lift: 1.3})
       fold(go(low, l, -1), go(E, n, -6, u, -8), 1.1, .5); fold(deep, go(E, l, 5.6, f, 2), 1, .5)
     }
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
+  if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) {          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm. So the forearm has an edge of its own there, and behind it its shadow lies on the sleeve
+    const top = go(W, l, -7.6, f, -4), low = go(E, l, -3.4, f, long * .14), way = unit(low[0] - top[0], low[1] - top[1]), out = [-way[1], way[0]], far = hypot(low[0] - top[0], low[1] - top[1]) * t.z, seen = new Set()
+    for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y)) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
+  }
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4) }          // no edge where it grows out of the coat
   return t
 }
