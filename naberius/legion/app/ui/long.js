@@ -28,7 +28,7 @@ export const docks = (what, i = 0) => { const [[dx, dy], deg] = AWAY[what](i), [
 export function loose(what, {deg = 0, i = 0, gape = 0, wet = 0, beat = 0} = {}) {
   const s = new Sheet(110, 110, 55, 55), k = kit(s), {part, line} = k, [x, y] = what === "chest" ? [27, 2] : AT[what](i); s.turn(0, 0, -deg)
   s.group(() => laid(s, [0, 0], 0, [-x, -y], () => {
-    if (what === "skull") { const [e, l] = i ? [M.ember, 1] : [M.dark, -3]; skull(s, k, e, l, 0, gape, "under"); skull(s, k, e, l, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat, i / 3); else PIECE[what](s, k, i)
+    if (what === "skull") { const [e, l] = i ? [M.ember, 1] : [M.dark, -3]; skull(s, k, e, l, 0, gape, "under"); skull(s, k, e, l, 0, gape, "over"); skull(s, k, e, l, 0, gape, "teeth") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat, i / 3); else PIECE[what](s, k, i)
   }), M.batRim, 0)
   if (wet) for (let b = 0; b < s.h; b++) for (let a = 0; a < s.w; a++) { const j = (b * s.w + a) * 4, d = s.data; if (d[j] === SILVER && grain((a - 55) >> 1, (b - 55) >> 1) < wet) { d[j] = M.tongue; d[j + 3] -= 14 } }
   return s
@@ -48,7 +48,7 @@ export function long(s, {cock = 0, ears = cock, spin = 0, lit = .5, fire = false
     if (g.wing < 1) { const f = 1 - g.wing + .5 * g.open; laid(s, [14, 6], 74 * g.open, [-2 * g.open, 2 * g.open], () => wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f])) }
     if (END > 16) barrel(k, 14, END, -2, 4);  if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
     comes(s, "thigh", g.thigh, () => PIECE.thigh(s, k)); g.knuckles.forEach((v, i) => blind || comes(s, "knuckle", v, () => PIECE.knuckle(s, k, i), i)); if (blind) part(() => steel([[14, -3], [45, -3], [45, 5], [14, 5]], -4, M.dark)); if (split && !fire2) burst(s, k, split, false); g.ribs.forEach((v, i) => comes(s, "rib", v, () => PIECE.rib(s, k, i, blind), i))
-    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under", blind)); if (g.skull < 1 && END > 20) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); if (END > 16) g.skull > 0 || g.reach >= 1 ? ends(k, END) : mouth(k, END - 2, -3, 5); if (split && fire2) burst(s, k, split, true); if (g.skull >= 1 && gape < .1) pinch(k, 1); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over", blind))
+    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under", blind)); if (g.skull > 0) { comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over", blind)); if (END > 34) part(() => { barrel(k, 34, END, -2, 4); line([[34, -1], [END - 3, -1]], 1.6) }) } if (g.skull < 1 && END > 20) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); if (END > 16) g.skull > 0 || g.reach >= 1 ? ends(k, END) : mouth(k, END - 2, -3, 5); if (split && fire2) burst(s, k, split, true); if (g.skull >= 1 && gape < .1) pinch(k, 1); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "teeth", blind))
     if (g.dock > 0) comes(s, "dock", g.dock, () => butt(s, k, g))
     works(s, k, {spin, hot: sealed, glow: burning, lit: seal, fire, air, gem: g.skull > 0}); const h = 1 - g.head; if (h > .1) sinew(k, h); laid(s, [-8, 4], 34 * h, [7 * h, -12 * h], () => grows(s, [-8, 1], 1 + (BIG - 1) * g.neck, () => head(s, k, cock, ears, hot, glow, lit, eyes))); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k, !g.neck))
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
@@ -72,20 +72,21 @@ function butt(s, {part, steel, line}, {fan, skin, plate}) {
 }
 // The skull of the other one, short and round with long fangs, scraps of its ears still on it. It bites ACROSS the barrel as a dog bites a bone: the barrel goes through its cheek teeth, the upper jaw on our side of it, the lower one beyond, and the long fang hooks round it from the other edge. The barrel stands still and goes on above it, and its mouth is free. gape: how far its jaws are apart. blind: one socket has gone out
 // Its own frame: the barrel stands upright in it from -3 to 3, the snout points to the right, the row of its upper teeth is at 0
-const BITE = 47, MIDDLE = 1, NOD = 9
+const BITE = 47, MIDDLE = -4, NOD = 9
 function skull(s, {part, steel, line}, hot, glow, lit, gape, which, blind) {
-  const turn = (deg, x0, y0) => a => a.map(([x, y]) => { const c = Math.cos(deg * R), n = Math.sin(deg * R); return [x0 + (x - x0) * c - (y - y0) * n, y0 + (x - x0) * n + (y - y0) * c] }), up = turn(-26 * gape, -14, -2), shut = turn(24 * gape, -14, -2), low = blind ? l => turn(-24, 13, 5)(l).map(([x, y]) => [x + 1, y + 2]) : shut, of = blind ? 1.5 : 0; laid(s, [0, 0], 90 + NOD, [BITE, MIDDLE], () => grows(s, [0, 0], .86, () => {
+  const turn = (deg, x0, y0) => a => a.map(([x, y]) => { const c = Math.cos(deg * R), n = Math.sin(deg * R); return [x0 + (x - x0) * c - (y - y0) * n, y0 + (x - x0) * n + (y - y0) * c] }), up = turn(-26 * gape, -14, -2), shut = turn(24 * gape, -14, -2), low = blind ? turn(34, -14, -2) : shut, of = blind ? 1.5 : 0; laid(s, [0, 0], 90 + NOD, [BITE, MIDDLE], () => grows(s, [0, 0], .86, () => {
     if (which === "under") return part(() => {
       steel(low([[-17, -6], [-13, -7.6], [-10.4, -2], [-7, 4], [0, 6.6], [8, 6.4], [12.6, 4], [14, 6.4], [10.6, 10.4], [2, 12], [-7, 10.6], [-13.4, 5]]), of - 1, SILVER); line(low([[-12, -2], [-8, 5.6], [0, 8.6], [8, 8.4]]), of + .8, SILVER)
       steel(low([[11, 6], [14, 4.8], [13.4, -1]]), 3.4, M.white); for (const x of [-6, 5.6]) line(low([[x, 5], [x, 3]]), .8, M.white)
     })
+    if (which === "teeth") return part(() => { steel(up([[8.6, -3], [13.6, -1.8], [9.4, 5], [.6, 9.6], [5, 3]]), 5, M.white); steel(up([[1, -2], [4, -2], [5, 3.6], [1.6, 1.4]]), 3.4, M.white); if (!blind) { steel(low([[14.4, 9.6], [11, 12.4], [2.4, 9.8], [9, 8.4]]), 1.4, SILVER) } })
     const ear = 16 * gape; for (const [e, l] of [[blind ? [[-14, -16], [-15, -19], [-17.4, -18.4], [-19, -21], [-21, -14.6]] : [[-14, -16], [-18.4, -22], [-28, -24.6], [-25.6, -19], [-21, -14]], 0], [blind ? [[-22, -14], [-28, -13.6], [-34.6, -8], [-35.6, -1], [-32.6, -4], [-30, -2.4], [-29, -6], [-25, -7]] : [[-20, -14.6], [-28, -17.6], [-38, -15.6], [-33.6, -12.6], [-34, -8.6], [-28.6, -9.4], [-25.4, -6]], 1]]) laid(s, [-22, -12], -ear * (l ? 1 : .6), [0, 0], () => part(() => { steel(up(e), .8, M.bat); steel(up(e.map(([x, y]) => l ? [x + (-25 - x) * .34, y + (-14.4 - y) * .34] : [x + (-19 - x) * .36, y + (-19 - y) * .36])), -.6, M.lining) }))
     part(() => {
       steel(up(round([[-10, -1.6], [-15, -.6], [-21.6, -2], [-26.4, -7], [-26, -13], [-21, -17], [-14.6, -17.4], [-8.6, -14.8], [-4.6, -11.4], [2, -10], [8.6, -9.4], [13, -7.6], [14.6, -4], [13, -.8], [5, 0], [-3, 0]], 3)), of, SILVER); line(up([[-23.6, -12.6], [-19.6, -15.6], [-14.4, -15.8], [-9.6, -13.4]]), of + 1.8, SILVER); line(up([[-1, -8.6], [7.6, -8], [11.4, -6.6]]), of + 1.5, SILVER)
       line(up([[-17, -17], [-15.6, -13], [-18.4, -10.6], [-16, -6.6], [-17.6, -4]]), lit > .1 ? glow : -3, lit > .1 ? hot : M.dark)          // it burst when it was shot
       steel(up([[-13, -11.6], [-8.6, -11.8], [-1.6, -8], [-1.4, -5.8], [-5.6, -3.8], [-10.6, -4.6], [-13.6, -7.6]]), 0, M.dark); if (!blind) s.dot(...up([[-7.4, -7.8]])[0], hot, glow + 1.6, 3, 2)
       line(up([[-14.6, -4], [-9, -2.4], [-2, -3.4]]), of + 1.2, SILVER); steel(up([[9.4, -6.6], [13.4, -6], [13, -3], [9, -3.6]]), 0, M.dark)
-      steel(up([[5.8, -1], [10.4, -1.4], [8.8, 4], [4.6, 11]]), 5, M.white); for (const [x, l] of [[2.6, 4], [-.8, 4.6], [-4, 3]]) steel(up([[x - 1.6, -.8], [x + 1.6, -.8], [x - .2, l]]), 3.4, M.white); line(up([[12.4, -1], [12.4, .8]]), 1.6, M.white)
+      for (const [x, l] of [[-10, 3], [-7, 3.6], [-4, 4.4], [-1, 4]]) steel(up([[x - 1.6, -.8], [x + 1.6, -.8], [x - .2, l]]), 3.4, M.white); line(up([[12.4, -1], [12.4, .8]]), 1.6, M.white)
     })
   }))
 }

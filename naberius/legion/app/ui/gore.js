@@ -28,8 +28,8 @@ export function smoke(t = 1, bend = 0, step = 0) {
 const ARM = [[1, 1], [-7, 13], [15, 23]], TIPS = [[16, 47], [-6, 45], [-22, 33]], HOLLOW = [[4, 39], [-12, 34], [-15, 17]], mix2 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 export function soul({n = 0, aim = 76} = {}) {
   const s = new Sheet(150, 150, 75, 75), d = s.data; s.turn(0, 0, -aim)
-  for (const [z, w] of [[-1, 1], [1, 1]]) {
-    const at = ([x, y]) => [x * w, z * y * w], knee = (a, b) => { const m = mix2(a, b, .5); return [m[0] + 2.6, m[1] + 1] }
+  for (const [z, l, w, dx, up] of [[1, 1, .7, 7, .3], [-1, 1.16, 1.24, -4, -.1]]) {          // it looks to the left, so the wing on the right is the near one, large and hanging, and of the far one half is behind the barrel
+    const at = ([x, y]) => [x * l + dx + up * y, z * y * w], knee = (a, b) => { const m = mix2(a, b, .5); return [m[0] + 2.6, m[1] + 1] }
     s.poly([[2, 0], [1, 12], ARM[2], mix2(ARM[2], TIPS[0], .5).map((v, i) => v + (i ? 0 : 2)), TIPS[0], HOLLOW[0], TIPS[1], HOLLOW[1], TIPS[2], HOLLOW[2], [-13, 0]].map(at), M.ember, {flat: true})
     s.line([ARM[0], ARM[1]].map(at), [3.6, 2.6], M.dark, {flat: true}); s.line([ARM[1], ARM[2]].map(at), [2.6, 2], M.dark, {flat: true}); s.line([ARM[2], [20, 23], [22, 20]].map(at), [2, 1.4, .8], M.dark, {flat: true}); for (const f of TIPS) s.line([ARM[2], knee(ARM[2], f), f].map(at), [1.7, 1.2, .8], M.dark, {flat: true})
   }
