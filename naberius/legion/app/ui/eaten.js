@@ -58,7 +58,7 @@ export class Eaten {
         if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = this.steel[i] - n; if (c >>> 24 && t > 0) { to[o] = this.eats(c, t * 3, X, Y, n, -1); continue } } }
         let side = -1, X = x + a, Y = y - (X < W ? L[X] : 0), lip = line[Y > 0 ? Y : 0] - 1 - X; if (lip < 0) { const X2 = x - b, Y2 = y - (X2 >= 0 ? R[X2] : R[0]), l2 = X2 - line[Y2 > 0 ? min(H - 1, Y2) : 0]; if (l2 >= 0 || lip < l2) { side = 1; X = X2; Y = Y2; lip = l2 } }
         // over the upper edge of a half that has come down there's only what is behind
-        if (Y < 0) { to[o] = Y > -4 && lip >= 0 && lip < 34 - 26 * this.rough[1][X % 40] + 5 * Y && T[X] - n > 1 ? Y > -2 && lip < 10 ? MEAT[1] : MEAT[2] : 0; continue } if (X < 0 || X >= W || Y >= H) { to[o] = VOID; continue }
+        if (Y < 0) { to[o] = Y > -4 && lip >= 0 && lip < 15 + 4 * Y + 4 * this.rough[1][X % H] && T[X] - n > 1 ? Y > -2 && lip < 10 ? MEAT[1] : MEAT[2] : 0; continue } if (X < 0 || X >= W || Y >= H) { to[o] = VOID; continue }
         if (lip < 0) {          // the face of the cut: it's thick, skin outside, meat inside, and goes down into the dark
           if (T[Y * W + line[Y] - (side < 0 ? 1 : 0)] <= n) { to[o] = 0; continue } const d = -lip, thick = gap < 3 ? 1 : round((side < 0 ? 7 : 5) * wide * (.7 + .6 * this.rough[side < 0 ? 0 : 1][Y]))
           to[o] = d > thick + 5 ? 0 : d > thick ? SHADE : d === thick ? BLOOD[0] : d === 1 && side < 0 && this.rough[2][Y] > .3 ? MEAT[0] : MEAT[d < thick * .5 ? 1 : 2]; continue }
