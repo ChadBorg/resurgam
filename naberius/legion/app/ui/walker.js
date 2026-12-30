@@ -5,7 +5,7 @@ import {figure, sleeved, leg, bones} from "./stand.js"
 import {yoke, back} from "./body.js"
 import {carried, vee} from "./tome.js"
 import {three} from "./heads.js"
-import {arms, sleeves} from "./turned.js"
+import {arms, sleeves, shaded} from "./turned.js"
 export const K = .82, PACE_OUT = 54                         // how large he is back there, and how far one full round of two steps carries him, in points of the picture
 const TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k, wrap = t => (t % 1 + 1) % 1
 // One picture laid into another
@@ -99,7 +99,7 @@ export function walker({t = null, turn = null, arm = "swing", tip = 0, near = 0,
     const turnedArms = turn != null && !goes && !P && !mid && !reads && !takes && does < 12 && (a > .7 || a >= .5 && (does || also)) ? arms({a, b, does: TENDS[does]?.wrist, also: TENDS[also]?.wrist, carries: arm !== "swing"}) : null
     const bent = ([S, E, W], o, left, flip, more) => { sleeves(s, size, U, [S, E, W], left, {across: !left && W[0] < E[0] - 8}); more?.(W); const d = flip ? -1 : 1, w = {...o, elbow: [d * E[0], E[1]], wrist: [d * W[0], W[1]]}; return () => { place(arm_({elbow: w.elbow, wrist: w.wrist, what: o.what, loose: o.loose, way: [w.wrist[0] - w.elbow[0], W[1] - E[1]]}), 0, U, flip); if (wears) marks(flip ? "ahead" : "near", ringAt(w), 0, flip) } }
     // the arm ahead goes out from behind his chest
-    const L = TENDS[does] || HANGS, over = turnedArms && does && a < .8, far_ = () => bent(turnedArms[0], L, true, true); let out = reads || over ? null : turnedArms ? far_() : swings(L, goes || P ? -9 * ahead : 0, closer, U, true); if (out && !does) out()
+    const L = TENDS[does] || HANGS, over = turnedArms && does && a < .8, far_ = () => bent(turnedArms[0], L, true, true); let out = reads || over ? null : turnedArms ? far_() : swings(L, goes || P ? -9 * ahead : 0, closer, U, true); if (turnedArms && also && !does) shaded(s, size, U, turnedArms[1]); if (out && !does) out()
     place(trunk(), 0, 0, false, true); if (over) out = far_()
     // the arm on our side
     const book = arm === "tome" || arm === "small", x = -closer - 2.4 * Math.sin(a) - (!goes && a > 1.2 ? 9 : 0), holds = (X, Y) => { if (arm === "tome") place(carried({k: 1, lean: -2 - Math.round(2 * ahead), under: false}), X, U + Y + 8); if (arm === "small") place(taken(), X, U + Y + 19) }; const free = turnedArms ? (also ? bent(turnedArms[1], TENDS[also], false, true) : null) : LEAF[takes] ? swings(LEAF[takes], 0, x, U + 1.4, false) : also ? swings(TENDS[also], 0, closer + 17, U + 1.4, true) : null; if (!free && turnedArms) bent(turnedArms[1], {what: book ? "case" : "hang"}, false, false, W => holds(...W))(); else if (!free) swings(book ? {elbow: [47, -50], wrist: [43, -36], what: "case"} : {elbow: [48, -50], wrist: [46, -34], what: "hang"}, goes || P ? (book ? 3 : 10) * ahead : 0, x, U + (a > .5 ? 1.4 : 0), false, W => holds(x + W[0], W[1]))()
