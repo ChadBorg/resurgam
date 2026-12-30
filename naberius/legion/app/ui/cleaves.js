@@ -4,11 +4,11 @@ import {KEY, finer, mixed} from "./beast.js"
 import {ringAt} from "./naberius.js"
 import {poses} from "./cut.js"
 import {stands as ready, takes} from "./rise.js"
-import {stands, HITS, SINKS} from "./blow.js"
+import {stands, HITS} from "./blow.js"
 import {grows} from "./grows.js"
 import {Life} from "./room-life.js"
 import {draw} from "./scene.js"
-const PLANT = [-78, 7], UP = 8, LOOKS = 12          // UP: from this picture of the blow on the sword goes up. LOOKS: before it does he looks at us for so many pictures
+const PLANT = [-78, 7], UP = 8, LOOKS = 12, STILL = 8          // UP: from this picture of the blow on the sword goes up. LOOKS: before it does he looks at us for so many pictures. STILL: so many before the blow what lies behind the picture is put up (opening.js)
 // From his chair onto his feet. The staff becomes the ring as fast as it becomes the staff again when somebody calls him (snaps in change.js), and the dark that carries him from one place to the other has him for half a second. made: the sword is made already, and he comes out of the dark with it over his heads
 export function* gathers(me, made = false) {
   const {s} = me, staff = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]), above = foot(KEY.dives, [OX, OY - 26]), r = ringAt(s.armL), ring = [-Math.abs(r.x), r.y - (s.up || 0)], small = {...at(finer(KEY.flies), ring), size: .62, tilt: 14}
@@ -23,14 +23,16 @@ export function* gathers(me, made = false) {
   s.lash = null; poses(me, 0); ready(me); for (const d of [12, 6, 2]) { s.up = 24 - d; s.stands = d / 12; yield 1 } s.up = 24; s.stands = 0; for (const i of falls(8)) { s.band = {lit: 1 - .85 * i / 8, crack: 3}; yield 1 }
   Object.assign(s, {seals: null, grown: 0, pale: 1, wind: 0})
 }
-// The blow, picture by picture (blow.js). It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through. from: he has it in both hands already
+// The blow, picture by picture (blow.js). It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through, and with that he has done it: the rest is a picture that falls apart. s.holds: the fires are to be silent. from: he has it in both hands already
 export function* blow(me, from = 0) {
   const {s} = me; me.hush("left", "mid", "right", "armR")
-  for (let n = from; n <= SINKS; n++) {
-    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) me.onSound?.("falls"); if (n === HITS) me.onFeel?.("thud")
-    stands(s, n); if (n >= HITS - 2) s.split = n - HITS; yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
+  for (let n = from; n <= HITS; n++) {
+    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) { s.holds = true; me.onSound?.("falls") } if (n === HITS) me.onFeel?.("thud")
+    stands(s, n); if (n >= HITS - STILL) s.split = n - HITS; yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
 }
+// The same moment, on: without the blade, because that lies before the picture and isn't split with it
+export const bare = (me, on) => stands(me.s, me.s.split + HITS, on)
 export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }
 // He has done it already not long ago: he comes out of the dark with the finished sword over his heads, and it comes down
 export function* short(me) { yield* gathers(me, true); yield* blow(me, 12) }
