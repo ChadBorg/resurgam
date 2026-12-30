@@ -35,3 +35,15 @@ export function lays({elbow, wrist, open = 0, roll = 0, what = "pinch"}) {
   }, {rim: -1.6, up: true, gap: 6})
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
+// Four hooked claws in a stone, his hand seen from its back, pointing away from him. roll: turned at the wrist, minus is upwards: he pulls with the arm, and the hand comes round after it
+export const CLAWS = [28, 2]
+export function scrapes({elbow, wrist, roll = 0}) {
+  const s = new Sheet(150, 170, 30, 145), at = cuff(s, elbow, wrist, "push", [wrist[0] - elbow[0], wrist[1] - elbow[1]]), h = hand(s, ...wrist.map(Math.round), false, roll)
+  solid(s, 1, () => {
+    h.plane([[-3, -3.4], [3, -6], [9, -7.6], [15, -7], [18, -3.6], [18.4, 3], [16, 7.4], [10, 7.8], [3, 5.4], [-3, 3.4]]); h.plane([[1.6, -4], [9, -6], [14.6, -5], [16.4, -1.2], [11, .6], [3, -.4]], 2); h.plane([[-3, 1.2], [4, 3.2], [11, 5.4], [17.4, 4.4], [16, 7.4], [10, 7.8], [3, 5.4], [-3, 3.4]], -1.4)
+    const F = [[[14, -5], [20, -8.4], [24.6, -7.4], [27.6, -1]], [[15.4, -.8], [21.6, -3], [26, -1.4], [28.6, 4.6]], [[15, 3.8], [20.4, 2.8], [24, 4.6], [26, 10]], [[12.6, 7.4], [17, 7.6], [20, 9.4], [21.4, 14]]]
+    F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true, line: 1.6})); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v); h.knuckle(p, q) }
+    h.finger([[3, -4.6], [6, -10.4], [10.4, -13], [16, -12]], 5, {across: true, line: 1.6})
+  }, {up: true})
+  s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
+}

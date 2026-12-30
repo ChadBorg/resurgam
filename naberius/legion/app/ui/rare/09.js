@@ -8,7 +8,7 @@ import {letter} from "../letter.js"
 import {ALWAYS} from "../heard.js"
 import {middle} from "../naberius.js"
 import {elbow} from "./him.js"
-import {LONG, bends, glides, handed, reaches, sleeved} from "./beside.js"
+import {LONG, bends, glides, handed, reaches, sleeved, told} from "./beside.js"
 import {C, FLOORS, HOR, House, LOW, ramp, words} from "./09-a.js"
 import {EYE, GATE, GILLS, HIDE, POT} from "./09-b.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -138,8 +138,7 @@ export class Below {
     yield* wait(T.stops + 1); m.y = -1; for (const v of [.5, 0]) { me.hark = v; yield 1 } m.y = 0; y.y = -1; l.run((function* () { yield 24; for (const k of ["1,1", "7,0", "1,2"]) { delete me.small[k]; yield 9 } s.wicks = null })(), "low"); yield* E.closes(l); m.look = 1.5; for (let v = 0; v < 3; v++) { s.armL.wrist[1] -= 1; yield 1 } m.down = 0; m.read = 0; m.lid = .4; m.look = 3; yield* wait(T.stops + 34); y.ear = -.6; y.x = 5; yield 6; x.ear = -.6; m.tip = 6; yield* wait(T.coat - 4)
     // The letter was in his coat all the time: the hand goes in under the lapel, looks for it, and has it between two claws. He holds it as one holds what isn't one's own
     const at = (w, what, dx, dy, n, o) => { set(a, elbow(w, 1), w, what, o); if (this.post) Object.assign(this.post, {x: w[0] + dx, y: w[1] + dy, ...(o?.high && {high: o.high})}); return n }
-    yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}]]); this.told = true; this.clip = true; this.says("cloth", .4, .2); // (so close to the shoulder a place of the hand no longer says where the elbow is: here the two directions are told, of the upper arm and of the forearm)
-    const by = v => [Math.cos(v * Math.PI / 180), Math.sin(v * Math.PI / 180)], inside = (up, fore, n, what = "slide") => { const [p, q] = [by(up), by(fore)], e = [41 + 32 * p[0], -75.6 + 32 * p[1]], w = [e[0] + 24 * q[0], e[1] + 24 * q[1]]; set(a, e, w, what); if (this.post) Object.assign(this.post, {x: w[0] - 36, y: w[1] + 12}); return n }; for (const v of [[21, 132, 1, "lift"], [7, 124, 2, "lift"], [3, 138, 1], [10, 155, 1], [20, 176, 1], [34, 196, 1], [46, 209, 2], [54, 216, 5], [49, 211, 2], [55, 218, 5]]) yield inside(...v)
+    yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}]]); this.told = true; this.clip = true; this.says("cloth", .4, .2); const inside = (up, fore, n, what = "slide") => { const [e, w] = told(up, fore); set(a, e, w, what); if (this.post) Object.assign(this.post, {x: w[0] - 36, y: w[1] + 12}); return n }; for (const v of [[21, 132, 1, "lift"], [7, 124, 2, "lift"], [3, 138, 1], [10, 155, 1], [20, 176, 1], [34, 196, 1], [46, 209, 2], [54, 216, 5], [49, 211, 2], [55, 218, 5]]) yield inside(...v)
     this.post = {high: 27, tuck: 1}; this.says("paper", .8, .2); for (const v of [[53, 238, 1], [51, 258, 1], [48, 275, 1], [44, 289, 1]]) yield inside(...v); this.clip = this.told = false; this.post.tuck = null
     yield at([74, -80], "swing", -20, 41, 2); yield at([71, -80], "swing", -12, 41, 1); yield at([68, -80], "lift", 10, 38, 1); yield at([74, -80], "lift", 14, 38, 2); y.x = 6; y.tip = 12; yield at([79, -79], "perch", 20, 39, 8); m.tip = 0; y.x = 5
     yield* wait(T.lays - 12); for (const [w, n] of [[[78, -80], 3], [[80, -78], 3]]) yield at(w, "perch", 20, 38, n); y.tip = 4
