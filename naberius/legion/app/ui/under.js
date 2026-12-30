@@ -38,8 +38,12 @@ export function onward(o) {
 // The elbow for a wrist: where it has to be with those two lengths, the outer one of the two places
 const bent = W => { const x = W[0] - S[0], y = W[1] - S[1], d = max(UPPER - FORE + 4, min(UPPER + FORE - .5, hypot(x, y))), w = atan2(y, x), a = acos((UPPER ** 2 + d * d - FORE ** 2) / (2 * UPPER * d)); return [S[0] + UPPER * cos(w - a), S[1] + UPPER * sin(w - a)] }
 const mine = a => a.what === "under" || a.what === "grasp" || a.what === "rests" || a.what === "slide", FAST = 2.9
-// On the shut book the hand lies higher up and the elbow hangs lower, just inside the wood. The further out the hand is, the nearer the elbow is to where it stands otherwise
-function place(a) { if (a.what === "slide") return a.elbow; if (a.what !== "rests") { const [x, y] = bent(a.wrist); return [min(58, x), y] } const k = max(0, min(1, (a.wrist[0] - 23) / 25)); return [44 + 13 * k, -43.5 - 8.5 * k] }
+// On the shut book the hand lies higher up and the elbow hangs lower, just inside the wood. As the hand slides along the front of the book the elbow gives way outwards, over the arm of the chair, so that there is always a forearm between elbow and cuff
+const GIVES = [[24, 49, -45], [31, 55, -46], [42, 62, -47], [48, 67, -49]]          // where the hand is, and where the elbow is then
+function place(a) {
+  const [x, y] = a.wrist; if (a.what === "slide") return [66, -49]; if (a.what !== "rests") { const [u, v] = bent(a.wrist); return [min(62, u), v] } if (x < 24 && y > -66) return [44, -43.5]
+  const i = max(0, GIVES.findLastIndex(g => g[0] <= x)), p = GIVES[i], q = GIVES[i + 1] || p, k = max(0, min(1, (x - p[0]) / (q[0] - p[0] || 1))); return [p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]
+}
 // Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was
 export function follows(s) {
   const a = s.armL; if (!RESTING.on || !a || s.away || s.stands != null) { s.elbow = null; return }
