@@ -1,55 +1,55 @@
-// What becomes of the revolver when the other bat has grown into it, if it isn't a staff: a long gun with a drum, as they built them after 1855. The same cylinder with the same seal, the same head for a hammer, the same red leather, and every new part is a bone of the bat that was shot.
-// Measured on a carbine of that kind, with the cylinder as the measure: butt nearly four, barrel five, the butt one and a half high at its end, the neck a good half. The butt is a shoulder blade, and a real one looks like that: flat and wide, one ridge along it, and it narrows to a neck.
+// What becomes of the revolver when the other bat has grown into it, if it isn't a staff: a long gun with a drum, as they built them after 1855. The same cylinder with the same seal, the same head for a hammer, the same grip, only bent up straight, and every new part is a bone of the bat that was shot.
+// Measured on a carbine of that kind, with the cylinder as the measure: butt nearly four, barrel five, the butt one and a half high at its end, the neck a good half. The butt is a wing: three bones out of one joint, the skin tight between them, and across their ends the plate that stands on the floor.
 // Barrel to the right, level. 0,0 is the upper left corner of the cylinder, up is minus.
 import {MAT as M, smooth} from "./paint.js"
-import {kit, drum, head, barrel, mouth, glows, edged, box, wound, SILVER} from "./revolver.js"
-export const KINDS = ["blade", "heads", "fin"]
-const open = (p, n = 4) => smooth(p, n, false), round = (p, n = 4) => smooth(p, n)
+import {kit, head, barrel, mouth, wing, works, grip, glows, edged, sinks, box, SILVER} from "./revolver.js"
+const R = Math.PI / 180, open = (p, n = 4) => smooth(p, n, false), round = (p, n = 4) => smooth(p, n), mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+export const JOINT = [-6, 11], BEND = 47          // the grip turns round this point until it's the neck of the butt, by so much
+// Everything drawn inside lies turned round [cx, cy] and moved
+export const laid = (s, [cx, cy], deg, [dx, dy], draw) => { const m = s.m, c = Math.cos(deg * R), n = Math.sin(deg * R), t = [c, n, -n, c, cx + dx - cx * c + cy * n, cy + dy - cx * n - cy * c]; s.m = [m[0] * t[0] + m[2] * t[1], m[1] * t[0] + m[3] * t[1], m[0] * t[2] + m[2] * t[3], m[1] * t[2] + m[3] * t[3], m[0] * t[4] + m[2] * t[5] + m[4], m[1] * t[4] + m[3] * t[5] + m[5]]; try { draw() } finally { s.m = m } }
+// ---- the pieces of the other bat. Each at its place on the gun
+const RIB = [3.4, 3.4, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 2, 1.8, 1.4, 1], RIBS = [[23.4, 11.4, 0], [33.4, 9.6, 2]], BACKBONE = Array.from({length: 6}, (_, i) => 15 + i * 5.4)
 const knob = (s, x, y, r) => s.poly(Array.from({length: 10}, (_, i) => [x + r * Math.cos(i * Math.PI / 5), y + r * Math.sin(i * Math.PI / 5)]), SILVER, {flat: true, lift: -.8})
-// A long bone with a knob at each end
-const bone = (s, {part, line}, [x0, y0], [x1, y1], w = 3) => part(() => { s.line([[x0, y0], [x1, y1]], w, SILVER, {flat: true, lift: -1.4}); for (const [x, y] of [[x0, y0], [x1, y1]]) { knob(s, x, y - w * .3, w * .72); knob(s, x, y + w * .4, w * .62) } line([[x0 + 1, y0 - w * .3], [x1 - 1, y1 - w * .3]], .6, SILVER) })
-const RIB = [3.4, 3.4, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 2, 1.8, 1.4, 1]
-const rib = (s, {part, line}, x, b, lean) => part(() => { const l = open([[x, -6.4], [x + 3 + lean * .4, -2], [x + 3.4 + lean, b * .4], [x + 1.4 + lean, b * .86], [x - 3.4 + lean, b]], 3); s.line(l, RIB, SILVER, {flat: true, lift: -1.4}); line(l.slice(1, 8).map(([a, c]) => [a - .8, c]), .4, SILVER) })
-export function long(s, which = "blade", {cock = 0, ears = cock, spin = 0, lit = .5, fire = false, shine = 0, open: open_ = 0} = {}) {
-  const k = kit(s), {part, steel, line, over} = k, [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), END = which === "heads" ? 70 : 76
-  s.group(() => {
-    if (which === "fin") part(() => { const dip = (a, b, d) => Array.from({length: 9}, (_, i) => { const u = i / 8; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - d * 4 * u * (1 - u)] }), T = [[68, 4], [58, 14], [43, 18], [27, 18], [14, 9.6]]; s.poly([[14, 4], ...T.slice(1).flatMap((e, i) => dip(T[i], e, [2, 4, 4, 3][i]))], M.lining, {flat: true, tone: (x, y) => (y < 7 ? -.8 : y < 11 ? .6 : -.2)}); for (const p of T.slice(1, 4)) line([[67, 5], p], -.6, SILVER); line([[14, 4.6], [68, 4.6]], .6, SILVER) })
-    // the barrel, the spine on it, the ribs round it
-    barrel(k, 14, END, -2, 4); part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
-    if (which !== "fin") { bone(s, k, [17, 7], [which === "heads" ? 40 : 44, 6.6]) } else bone(s, k, [17, 6.4], [36, 6.2], 2.4)
-    for (let i = 0; i < 6; i++) { const x = 15 + i * 5.4; part(() => { steel([[x, -4], [x, -7], [x + 4.4, -7], [x + 4.4, -4]], -1.4, SILVER); steel([[x, -6.6], [x - 2.2, -9.4 - (i % 3 === 1 ? 1 : 0)], [x + 2.4, -7]], -.6, SILVER) }) }
-    for (const r of which === "heads" ? [[24, 11.4, 0], [33.4, 9.6, 2]] : [[23, 10, 0], [31.6, 12, 1.4], [41, 9.4, 3]]) rib(s, k, ...r)
-    if (which === "heads") muzzle(s, k, hot, glow, lit, open_); else { part(() => steel([[END - 5, -2], [END - 5, -4.6], [END - 3.4, -4.6], [END - 2, -2]], .4, SILVER)); mouth(k, END - 2, -3, 5) }
-    // the butt: a shoulder blade, with its ridge
-    if (which === "fin") {          // or only two arms of a wing, and one sees through between them
-      bone(s, k, [-23, 11.6], [-50, 17], 3); bone(s, k, [-21, 16.6], [-46, 32], 3); part(() => steel(round([[-51, 13], [-48.4, 21], [-47.6, 28], [-44, 36], [-48, 36.4], [-52.4, 27], [-54.4, 15]], 3), -.8, SILVER)); part(() => { steel(round([[-9.6, 6.4], [-16, 7.6], [-24, 10], [-25, 18.6], [-16, 17.6], [-4, 16.4]], 3), -.2) })
-    } else part(() => {          // three bones out of one neck, the skin tight between them, and across their ends the plate that stands on the floor
-      const top = open([[-9.6, 6.4], [-16, 7.6], [-22, 9.2], [-36, 11.4], [-52, 14]], 4), low = open([[-50.6, 33.6], [-38, 28], [-26, 20.6], [-16, 17.6], [-4, 16.4]], 4), end = open([[-52, 14], [-49.6, 19.6], [-49, 26], [-50.6, 33.6]], 4)
-      s.poly([...top, ...end, ...low], M.lining, {flat: true, tone: (x, y) => 0}); steel([...top.slice(0, 9), [-23.4, 19], ...low.slice(8)], -1, M.iron)
-      s.line(top.slice(8), 2, SILVER, {flat: true, lift: -.8}); s.line(low.slice(0, 9), 2, SILVER, {flat: true, lift: -1.8}); s.line(open([[-23, 13], [-34, 17.6], [-42, 21], [-50, 23.6]], 4), [2.4, 2, 1.6, 1.6, 2.2], SILVER, {flat: true, lift: -1.2}); line(open([[-25, 14.8], [-35, 19.4], [-49, 25.6]], 4), -2.4, M.lining); line(open([[-26, 11.4], [-38, 13.8], [-50, 16.6]], 4), -2.4, M.lining)
-      s.line(open([[-52.4, 14], [-50, 19.6], [-49.4, 26], [-51, 33.6]], 4), 3, SILVER, {flat: true, lift: -.6}); knob(s, -23, 13.4, 2)
-    })
-    leather(s, k)
-    // the frame, the drum, trigger and guard: all of it as the revolver has it
-    part(() => { steel([[-5, -4], [11, -4], [14, -3], [16, -1], [16, 6], [14, 11], [12, 13], [1, 13], [-1.6, 15.4], [-5, 16.4], [-9.6, 14], [-10.6, 8], [-8.6, 5.4], [-5.6, 3]], -1, M.iron); line([[-4.5, -3.5], [11, -3.5], [15, -1]], .6); s.dot(-6, 10.6, M.iron, .8, 2, 2) })
-    part(() => { steel(box(-1, -2, 13, -1), -1, M.dark); steel(box(12, -2, 14, 12), fire ? 3 : lit > .1 ? glow : -2, fire || lit > .1 ? hot : M.dark); drum(s, k, [-.6, -1, 12, 12.2], {spin, hot, glow, lit, gem: true}) }, 0)
-    part(() => steel(round([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]], 4), .4, SILVER))
-    part(() => s.line(open([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-3, 15.4]]), 1.3, M.pelt, {lift: 1.4}))
-    head(s, k, cock, ears, hot, glow, lit)
-  }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
-  edged(s, mine, shine); return s
+const PIECE = {
+  rib(s, {part, line}, i) { const [x, b, lean] = RIBS[i]; part(() => { const l = open([[x, -6.4], [x + 3 + lean * .4, -2], [x + 3.4 + lean, b * .4], [x + 1.4 + lean, b * .86], [x - 3.4 + lean, b]], 3); s.line(l, RIB, SILVER, {flat: true, lift: -1.4}); line(l.slice(1, 8).map(([a, c]) => [a - .8, c]), .4, SILVER) }) },
+  knuckle(s, {part, steel}, i) { const x = BACKBONE[i]; part(() => { steel([[x, -4], [x, -7], [x + 4.4, -7], [x + 4.4, -4]], -1.4, SILVER); steel([[x, -6.6], [x - 2.2, -9.4 - (i % 3 === 1 ? 1 : 0)], [x + 2.4, -7]], -.6, SILVER) }) },
+  thigh(s, {part, line}) { const w = 3, a = [17, 7], b = [40, 6.6]; part(() => { s.line([a, b], w, SILVER, {flat: true, lift: -1.4}); for (const [x, y] of [a, b]) { knob(s, x, y - w * .3, w * .72); knob(s, x, y + w * .4, w * .62) } line([[a[0] + 1, a[1] - w * .3], [b[0] - 1, b[1] - w * .3]], .6, SILVER) }) }
 }
-// The neck of the butt, the same steel as the frame, cut crosswise like the grip: that's where his hand goes
-const leather = (s, k) => { k.part(() => k.steel([[-10.4, 6.8], [-22, 9], [-22.6, 18.8], [-10, 17]], -1, M.iron)); wound(s, k, -22, 6, -10, 19, () => true) }
-// The skull of the other one, short and round with long fangs, as a bat's is: it was made to hold the end of the barrel between its jaws, and the shot comes out of its mouth. open: 0 to 1, how far it gets them apart
-function muzzle(s, {part, steel, line}, hot, glow, lit = 0, open = 0) {
-  const at = deg => a => a.map(([x, y]) => { const c = Math.cos(deg * Math.PI / 180), n = Math.sin(deg * Math.PI / 180); return [55 + (x - 55) * c - y * n, (x - 55) * n + y * c] }), up = at(-16 * open), low = at(20 * open), of = -1
-  part(() => {          // the lower jaw, from its joint behind the cheek
+// Where each comes from in the last moment before it locks: how far away, and how it's turned
+const AWAY = {rib: i => [[0, -4], i ? -70 : -96], knuckle: i => [[2, -9], i % 2 ? 40 : -32], thigh: () => [[-3, 10], 24], skull: () => [[15, -3], -26], dock: () => [[-15, 8], -34], plate: () => [[-9, 7], 64]}, AT = {rib: i => [RIBS[i][0], -6.4], knuckle: i => [BACKBONE[i] + 2, -5], thigh: () => [28, 7], skull: () => [62, -4], dock: () => [-30, 17], plate: () => [-55, 24]}
+const comes = (s, what, k, draw, i = 0) => { if (!(k > 0)) return; const [d, deg] = AWAY[what](i), u = 1 - k; laid(s, AT[what](i), deg * u, [d[0] * u, d[1] * u], draw) }
+// ---- how far it has grown. All of it 0 is the revolver, dot for dot, all of it 1 the long gun
+//   reach: the barrel, neck: the grip bent up, wing: the old wing folded under, knuckles, ribs, thigh, skull: how near each is, dock: the wing at its joint, fan: opened, skin: tight, plate: across
+export const NONE = {reach: 0, neck: 0, wing: 0, knuckles: [0, 0, 0, 0, 0, 0], ribs: [0, 0], thigh: 0, skull: 0, dock: 0, fan: 0, skin: 0, plate: 0}, ALL = {reach: 1, neck: 1, wing: 1, knuckles: [1, 1, 1, 1, 1, 1], ribs: [1, 1], thigh: 1, skull: 1, dock: 1, fan: 1, skin: 1, plate: 1}
+// gape: how far the skull gets its jaws apart, eyes: whether the head's eyes burn
+export function long(s, {cock = 0, ears = cock, spin = 0, lit = .5, fire = false, shine = 0, gape = 0, eyes = 1, air = false, grown = ALL} = {}) {
+  const g = {...ALL, ...grown}, k = kit(s), {part, steel, line} = k, [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), END = 46 + 24 * g.reach
+  s.group(() => {
+    if (g.wing < 1) { const f = 1 - g.wing; wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f]) }
+    barrel(k, 14, END, -2, 4); if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
+    comes(s, "thigh", g.thigh, () => PIECE.thigh(s, k)); g.knuckles.forEach((v, i) => comes(s, "knuckle", v, () => PIECE.knuckle(s, k, i), i)); g.ribs.forEach((v, i) => comes(s, "rib", v, () => PIECE.rib(s, k, i), i))
+    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under")); if (g.skull < 1) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); mouth(k, END - 2, -3, 5); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over"))
+    if (g.dock > 0) comes(s, "dock", g.dock, () => butt(s, k, g))
+    works(s, k, {spin, hot, glow, lit, fire, air, gem: g.skull > 0}); head(s, k, cock, ears, hot, glow, lit, eyes); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k))
+  }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
+  edged(s, mine, shine); sinks(s, k, g.wing > .5); return s
+}
+// The wing that becomes the butt: shut it's one bone behind the other, open they stand like the sticks of a fan
+const TIPS = [[-57, 16], [-56.6, 25.4], [-54, 36]], SHUT = [[-57, 24], [-57, 25.4], [-57, 27]], HUB = [-29, 17], ROOT = [[-29.4, 12.6], HUB, [-27.6, 21]]
+function butt(s, {part, steel, line}, {fan, skin, plate}) {
+  const T = TIPS.map((p, i) => two(SHUT[i], p, fan)), O = ROOT.map(p => two(HUB, p, fan))
+  if (skin > 0) part(() => { const f = clamp(skin), far = T.map((p, i) => two(O[i], p, .2 + .8 * f)), dip = (a, b, d) => Array.from({length: 7}, (_, i) => { const u = i / 6, x = mix(a[0], b[0], u), y = mix(a[1], b[1], u); return [x + d * 4 * u * (1 - u), y] }); s.poly([...O, ...dip(far[2], far[1], 9 * (1 - f)), ...dip(far[1], far[0], 9 * (1 - f))], M.lining, {flat: true, lift: 0}); for (const [i, j] of [[0, 1], [1, 2]]) line([two(O[i], O[j], .7), two(far[i], far[j], .76)], -2, M.lining) }, M.lining)
+  part(() => { s.line([O[1], T[1]], [2.6, 1.6, 2], SILVER, {flat: true, lift: -1.2}) }); part(() => { s.line([O[2], T[2]], [2.8, 2], SILVER, {flat: true, lift: -1.6}); s.line([O[0], T[0]], [2.8, 2.2], SILVER, {flat: true, lift: -.8}); line([two(O[0], T[0], .1).map((v, i) => v - (i ? .8 : 0)), two(T[0], O[0], .1).map((v, i) => v - (i ? .8 : 0))], .8, SILVER) })
+  comes(s, "plate", plate, () => part(() => { s.line(open([[-58, 14.6], [-55.8, 21], [-55, 28], [-55.6, 37.6]], 4), 3.4, SILVER, {flat: true, lift: -.6}); line(open([[-59, 15], [-56.8, 21.4], [-56, 28], [-56.4, 37]], 4), .8, SILVER) }))
+}
+// The skull of the other one, short and round with long fangs, scraps of its ears still on it: it was made to hold the end of the barrel between its jaws, and the shot comes out of its mouth
+function skull(s, {part, steel, line}, hot, glow, lit, gape, which) {
+  const at = deg => a => a.map(([x, y]) => { const c = Math.cos(deg * R), n = Math.sin(deg * R); return [55 + (x - 55) * c - y * n, (x - 55) * n + y * c] }), up = at(-16 * gape), low = at(20 * gape), of = -1
+  if (which === "under") return part(() => {          // the lower jaw, from its joint behind the cheek
     steel(low([[53, -1], [57.6, -1], [58.4, 4], [63, 5.6], [72, 5.8], [77.4, 4.6], [78.4, 6.4], [76, 9], [68, 9.8], [59, 9], [54.4, 5]]), of - 1, SILVER); line(low([[59, 5.6], [64, 6.6], [73, 6.6]]), of + 1.4, SILVER)
     steel(low([[73.4, 5.6], [76.4, 5], [75, .4]]), 2, M.white); for (const x of [70.6, 67.4]) line(low([[x, 5.4], [x, 4]]), 1.4, M.white)
   })
-  part(() => { steel(box(70, -2, 73, 4), .8, M.bat); line([[72.5, -1], [72.5, 3]], -3, M.dark) })
-  for (const [e, l] of [[[[58, -12], [58.6, -17], [56, -21.6], [59.6, -20], [62.6, -17.4], [64, -12]], 0], [[[53, -9], [49.6, -13], [44.6, -16], [45.8, -13.4], [44, -12.4], [47, -10.6], [47.4, -8.6], [52, -5]], 1]]) part(() => { steel(up(e), 1, M.bat); steel(up(e.map(([x, y]) => l ? [x + (50 - x) * .3, y + (-10.6 - y) * .3] : [x + (60 - x) * .36, y + (-15 - y) * .3])), -.8, M.batEar) })
+  const ear = 12 * gape; for (const [e, l] of [[[[58, -12], [58.6, -17], [56, -21.6], [59.6, -20], [62.6, -17.4], [64, -12]], 0], [[[53, -9], [49.6, -13], [44.6, -16], [45.8, -13.4], [44, -12.4], [47, -10.6], [47.4, -8.6], [52, -5]], 1]]) laid(s, l ? [53, -8] : [61, -12], -ear, [0, 0], () => part(() => { steel(up(e), 1, M.bat); steel(up(e.map(([x, y]) => l ? [x + (50 - x) * .3, y + (-10.6 - y) * .3] : [x + (60 - x) * .36, y + (-15 - y) * .3])), -.8, M.batEar) }))
   part(() => {
     steel(up(round([[53, -1.4], [51.6, -6], [53.4, -11], [58.4, -13.6], [64, -13], [68, -10], [72, -8.4], [76.4, -8], [78.8, -5.4], [78.4, -2.6], [70, -1.6], [61, -1.4]], 3)), of, SILVER); line(up([[53, -8], [55, -11], [59, -12.6], [63.6, -12]]), of + 1.8, SILVER); line(up([[69.4, -8.4], [75.6, -7.2]]), of + 1.4, SILVER)
     line(up([[57, -12.6], [58.4, -9.6], [56.8, -7.6], [58.6, -5]]), lit > .1 ? glow : -3, lit > .1 ? hot : M.dark)          // it burst when it was shot
