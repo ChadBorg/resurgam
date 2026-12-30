@@ -1,9 +1,9 @@
 // What his gun becomes when it has shot (fury.js): it snaps shut on the hand that holds it, he bursts it from inside, and its pieces slam down on his fingers, one after the other. That's his glove, and it stays on him. He looks at it, lets one breath go, and reads on with it.
 // How each picture is drawn: gloved.js and near.js, the glove itself: claws.js, in the size of the room: worn.js. Here is only what happens when, from the first picture after the smoke until he has turned a page with it.
 //   What it finds: him in his chair, the gun in his hand, the shut book on his knees. What it leaves: the glove on him (s.iron), the book open in his other hand, his arm on the chair. Whoever goes on calls resumes() (errand.js), and he reads
-import {lerp, ease} from "./play.js"
+import {lerp, ease, P} from "./play.js"
 import {CX, GY, LIE, UNDER} from "./scene.js"
-import {P, set} from "./room-life.js"
+import {set} from "./room-life.js"
 import {low} from "./tome.js"
 import {unfolds} from "./errand.js"
 import {KNEES} from "./fury.js"
