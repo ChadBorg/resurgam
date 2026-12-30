@@ -80,7 +80,7 @@ const FLAPS = [[-1, 15, 3.4, -1], [1, 9, 3, 2], [-1, 6, 2.4, 5]]          // to 
 function splits(s, y, k, small, n) {
   const at = v => wood(y + v)[0], w = 4.4 + 3.4 * k; if (y > 5) return
   // the swelling: black hide, stretched, a wet light on it, and under it one sees the bone coming
-  s.group(() => s.poly(smooth([[at(-1) - w * .8, y - 1], [at(3) - w, y + 3.4], [at(7) - w * .72, y + 7], [at(13) - 2.4, y + 12], [at(13) + 2.4, y + 12], [at(7) + w * .8, y + 7.6], [at(3) + w * 1.06, y + 3], [at(-1) + w * .7, y - 1]], 4, true), M.pelt, {puff: 3 + 2 * k, lift: .2}), M.batRim, -.7)
+  s.group(() => s.poly(smooth([[at(-1) - w * .8, y - 1], [at(3) - w, y + 3.4], [at(7) - w * .72, y + 7], [at(13) - 2.4, y + 12], [at(13) + 2.4, y + 12], [at(7) + w * .8, y + 7.6], [at(3) + w * 1.06, y + 3], [at(-1) + w * .7, y - 1]], 4, true), M.pelt, {puff: 3 + 2 * k, lift: .2}), M.dark, 0); s.line([[at(1) - w * .95, y + 1], [at(3) - w * 1.02, y + 3.6], [at(5) - w * .92, y + 5.4]], 1, M.batRim, {lift: -.6}); s.line([[at(8) + w * .7, y + 8], [at(11) + w * .4, y + 10.6]], 1, M.batRim, {lift: -1.4})          // the light catches it in two places only
   s.line([[at(1) - w * .5, y + 1.6], [at(3) - .4, y + 3.4 + k], [at(1) + w * .56, y + 1.4]], [1.6, 3, 1.6], M.claw, {lift: -5.4 + 2.2 * k}); s.line([[at(1) - w * .3, y + 1.4], [at(2), y + 2.4 + k]], 1, M.claw, {lift: -1 + k})
   s.line([[at(3), y + 4 + k], [at(6) + 1.2, y + 7], [at(9) - .8, y + 10], [at(13), y + 13 + 3 * k]], [1.8, 1.4, 1, .6], M.eye, {lift: -.8 + k})          // and it tears on
   // the hide that has given way: it hangs from the edge by its own weight, raw inside
