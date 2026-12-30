@@ -283,11 +283,11 @@ public:
             const SDL_GamepadAxis ax[] = {SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY}; for (int k = 0; k < 4; ++k) if (const int16_t v = SDL_GetGamepadAxis(g, ax[k]); std::abs(v) > std::abs(a[k])) a[k] = v;
             z[0] = std::max(z[0], uint8_t(SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >> 7)); z[1] = std::max(z[1], uint8_t(SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >> 7));
         }
-        SDL_free(all);
+        SDL_free(all); for (int i = 0; i < 2; ++i) if (z[i] >= ((was >> (15 + i) & 1) ? 80 : 120)) b |= 1u << (15 + i);         // LT and RT as if they were buttons, for steer. A finger that trembles there doesn't touch twice
         const bool both = (b >> 6 & 1) && (b >> 7 & 1); if (!both) menu = 0; else if (!menu) menu = t; if ((menu && t - menu > 700) || (escape && t - escape > 700)) leave = true;
         if (b) any = t;
-        if (on && s.pad) { Bytes p; put32(p, both ? b & ~0xc0u : b); for (const int16_t v : a) put16(p, uint16_t(v)); p += char(z[0]); p += char(z[1]); if (p != sent) { sent = p; ear->line.tell(Pad, p); } }
-        else if (on && s.touch) steer(b & ~was, was & ~b, a, t, s.turn);
+        if (on && s.pad) { Bytes p; put32(p, b & (both ? 0x7f3fu : 0x7fffu)); for (const int16_t v : a) put16(p, uint16_t(v)); p += char(z[0]); p += char(z[1]); if (p != sent) { sent = p; ear->line.tell(Pad, p); } }
+        else if (on && s.touch) steer(b, a, t, s.turn);
         was = b; before = t;
     }
     int64_t any = 0;
@@ -300,17 +300,19 @@ private:
     }
     void key(int k, bool down) { Bytes b; put16(b, unsigned(k)); b += char(down); ear->line.tell(Key, b); }
     void press(int k) { key(k, true); key(k, false); }
-    // The Thor takes no controller. The left stick leads an eye over it, A touches there, the right stick pulls the page, B goes back, START home, Y shows what is open.
-    void steer(uint32_t down, uint32_t up, const int16_t *a, int64_t t, int turn) {
-        auto way = [](int16_t v) { const float f = float(v) / 32768.f; return std::fabs(f) < .18f ? 0.f : (f > 0 ? f - .18f : f + .18f) / .82f; }; const float dt = float(std::min<int64_t>(50, t - before)) / 1000.f, x = way(a[0]), y = way(a[1]);
-        if (x != 0 || y != 0 || down & 1) { if (look.px < 0) { look.px = look.py = .5f; } int W = 16, H = 9; SDL_GetWindowSize(look.win, &W, &H); look.px = std::clamp(look.px + x * std::fabs(x) * dt * .9f, 0.f, .999f); look.py = std::clamp(look.py + y * std::fabs(y) * dt * .9f * float(W) / float(H), 0.f, .999f); if (thumb) point(1, 0, look.px, look.py, turn); }
-        if (down & 1 && !thumb) { thumb = true; point(0, 0, look.px, look.py, turn); } if (up & 1 && thumb) { thumb = false; point(2, 0, look.px, look.py, turn); }
-        if (down & 2) press(158);
-        if (up >> 7 & 1 && !(was >> 6 & 1)) press(172);
+    // The Thor takes no controller, so here it is always what it is as a mouse on the Thor's own page (Mouse.java): the right stick leads an eye over the screen, B or RT
+    // is the finger that touches there and pulls, X or LT goes back, the left stick pulls the page, and with LB or RB held the eye is slow and exact. A touches, too. START home, Y shows what is open.
+    void steer(uint32_t b, const int16_t *a, int64_t t, int turn) {
+        const uint32_t down = b & ~was, touch = 1 | 2 | 1 << 16;
+        const float dt = float(std::min<int64_t>(50, t - before)) / 1000.f, x = float(a[2]) / 32767.f, y = float(a[3]) / 32767.f, far = std::hypot(x, y), k = std::clamp((far - .13f) / .84f, 0.f, 1.f), way = k > 0 ? (.04f * k + .96f * std::pow(k, 2.6f)) * .9f * dt * (b & 0x30 ? .25f : 1.f) / far : 0;
+        if (way > 0 || down & touch) { if (look.px < 0) look.px = look.py = .5f; int W = 16, H = 9; SDL_GetWindowSize(look.win, &W, &H); look.px = std::clamp(look.px + x * way, 0.f, .999f); look.py = std::clamp(look.py + y * way * float(W) / float(H), 0.f, .999f); if (thumb) point(1, 0, look.px, look.py, turn); }
+        if (down & touch && !thumb) { thumb = true; point(0, 0, look.px, look.py, turn); } if (!(b & touch) && thumb) { thumb = false; point(2, 0, look.px, look.py, turn); }
+        if (down & (4 | 1 << 15)) press(158);
+        if (was >> 7 & 1 && !(b >> 7 & 1) && !(was >> 6 & 1)) press(172);
         if (down & 8) press(580);
-        const float p = way(a[3]); if (std::fabs(p) > .2f) { if (t - pulled > 260) { pulled = t; stroke(-p, turn); } }
+        if (const float p = float(a[1]) / 32767.f; std::fabs(p) > .35f && !thumb && t - pulled > 260) { pulled = t; stroke(std::clamp(-p * 1.1f, -1.f, 1.f), turn); }
     }
-    // One stroke of a finger, up or down, for the wheel and the right stick.
+    // One stroke of a finger, up or down, for the wheel and the left stick.
     void stroke(float y, int turn) { const float x = look.px >= 0 ? look.px : .5f, to = std::clamp(y, -1.f, 1.f) * .22f; for (int i = 0; i <= 6; ++i) point(i == 0 ? 0 : 1, 9, x, .5f + to * float(i - 3) / 3.f, turn); point(2, 9, x, .5f + to, turn); }
     Look &look; float high = 0; SDL_FingerID fingers[10] = {}; bool held = false, thumb = false; int64_t escape = 0, menu = 0, before = 0, pulled = 0; uint32_t was = 0; Bytes sent;
 };

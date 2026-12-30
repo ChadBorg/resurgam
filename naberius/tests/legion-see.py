@@ -246,6 +246,20 @@ def lines():
     w.sleep("thor")
 
 
+def just_waking():
+    """A device that has just called and not yet said whether it can be looked into: nobody knows whether it's an old one."""
+    w = World("waking"); w.link("go"); w.box.code = None; go, box = w.head("go"), w.look("box")
+    news = lambda says: go.ask("GET", f"/wait?after=0&of=&v=1&quick=1{says}")
+    what = lambda: (next(d["state"] for d in box.devices() if d["head"] == "go"), no(box.list, "go:/"))
+    want("the Go is off", what(), ("off", "off"))
+    go.ask("GET", "/heads"); want("it calls, but hasn't said yet what it can: not called an old one", (w.desk.there("go"), what()), (True, ("off", "off")))
+    want("a copy waits for it, as for one that is off", (lambda r: r if isinstance(r, str) else r[0]["state"])(no(box.copy, "go:/a.txt", "box:")), "waiting")
+    news(""); want("an old one, by its own word", (what(), no(box.copy, "go:/a.txt", "box:")), (("old", "old"), "old"))
+    news("&look=0"); want("closed there", (what(), no(box.copy, "go:/a.txt", "box:")), (("closed", "closed"), "closed"))
+    news("&look=1"); want("open", what()[0], "on")
+    w.close()
+
+
 def killed():
     """A device's service ends in the middle of a question."""
     w = World("ended", "go"); w.sleep("go"); key = L.read(f"{w.at}/go/state/settings.json")["key"]; n = json.loads(raw(w, "GET", "/wait?quick=1", headers=signed(w, "go", key, "GET", "/wait?quick=1"))[1])
@@ -708,4 +722,4 @@ def no_file(what, *args, **more):
     except OSError as n: return type(n).__name__
 
 
-go((guard, lists, reading, lines, killed, copies, brake, ledger, app, claude, hiding, idle, hard), "every device looked into the others")
+go((guard, lists, reading, lines, just_waking, killed, copies, brake, ledger, app, claude, hiding, idle, hard), "every device looked into the others")

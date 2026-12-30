@@ -650,7 +650,7 @@ TOOLS = {       # name: (what for, what goes in, what must be there)
     "move": ("Move, rename or copy files and folders. Put everything into one call: the person is asked once for all of it. Either pairs, or files (or last) and a folder. Missing folders are made. Nothing is overwritten.",
              {"pairs": {"type": "array", "items": {"type": "object", "properties": {"from": TEXT_IN, "to": TEXT_IN}, "required": ["from", "to"]}}, "files": FILES_IN, "last": LAST, "folder": {**TEXT_IN, "description": "May contain {year}, {month}, {day} and {kind}, filled in for each file"}, "copy": YES_NO}, []),
     "make_folder": ("Make an empty folder.", {"folder": TEXT_IN}, ["folder"]),
-    "recycle": ("Put files or folders into the Recycle Bin, all in one call. The person is asked once.", {"files": FILES_IN, "last": LAST}, []),
+    "recycle": ("Put files or folders into the Recycle Bin, all in one call. The person is asked once, and once more for what doesn't fit in there and would be gone for good.", {"files": FILES_IN, "last": LAST}, []),
     "run": ("Run one short PowerShell command on this PC. The person is always asked and sees the command, so only when no other tool can do it, one purpose for each, and readable.", {"command": TEXT_IN, "why": {**TEXT_IN, "description": "What it does, for somebody who doesn't know commands, such as: Make the video smaller"}, "minutes": {**NUM, "description": "How long it may take, 10 unless you say otherwise, at most 50"}}, ["command", "why"]),
     "open_on_pc": ("Open a file, a program or a web page on the PC's own screen. The person is asked.", {"what": TEXT_IN}, ["what"]),
     "hand_over": ("Give finished or found files to the person's devices. Without this they get only your words. Folders are taken with everything in them.", {"files": FILES_IN, "last": LAST, "to": {**FILES_IN, "description": "go, thor, phone, box. Leave out for the device they are speaking on"}}, []),
@@ -1288,14 +1288,17 @@ class Errand:
                 raise ValueError(f"{full} isn't there")
             files.append(full)
         files = list(dict.fromkeys(files))
-        if not all(self.guard.ours(f) for f in files):
-            total = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
-            hint = "It is on a drive without a Recycle Bin, so it's gone for good." if WIN and any(ctypes.windll.kernel32.GetDriveTypeW(f[:3]) != 3 for f in files) else ""
-            what = f"{'the folder' if os.path.isdir(files[0]) else 'the file'} {plain(os.path.basename(files[0]), 80)}" if len(files) == 1 else f"{len(files)} files ({size(total)})"
-            self._yes(f"Delete {what}? {'It goes' if len(files) == 1 else 'They go'} to the Recycle Bin.", "\n".join(self.guard.shown(f, 300) for f in files[:20]) + (f"\n... and {len(files) - 20} more" if len(files) > 20 else ""), hint)
-        self._doing("Putting things into the Recycle Bin")
-        bad = [f for f in files if self._late() or not recycle(f)]
-        return f"{len(files) - len(bad)} of {len(files)} are in the Recycle Bin." + ("\nNot done:\n" + "\n".join(bad[:20]) if bad else "")
+        lost = gone(files); kept = [f for f in files if f not in lost]
+        for some, end in (kept, None), (lost, "This can't be undone."):       # what is gone for good has a question of its own, also in the errand's folder
+            if some and (end or not all(self.guard.ours(f) for f in some)):
+                total = sum(os.path.getsize(f) for f in some if os.path.isfile(f))
+                what = f"{'the folder' if os.path.isdir(some[0]) else 'the file'} {plain(os.path.basename(some[0]), 80)}" if len(some) == 1 else f"{len(some)} files ({size(total)})"
+                self._yes(f"Delete {what}{' for good' if end else ''}? {end or ('It goes' if len(some) == 1 else 'They go') + ' to the Recycle Bin.'}", "\n".join(self.guard.shown(f, 300) for f in some[:20]) + (f"\n... and {len(some) - 20} more" if len(some) > 20 else ""))
+        self._doing("Deleting for good" if lost else "Putting things into the Recycle Bin")
+        late = gone(kept)                       # the answer may have taken a while
+        bad = [f for f in files if self._late() or f in late or not recycle(f)]
+        done = [sum(f not in bad for f in some) for some in (kept, lost)]
+        return "\n".join(([f"{done[0]} of {len(kept)} are in the Recycle Bin."] if kept else []) + ([f"{done[1]} of {len(lost)} are deleted for good."] if lost else []) + (["Not done:", *bad[:20]] if bad else []))
 
     def do_run(self, a):
         _, command, hint = self.guard.command(a.get("command"))
@@ -1472,6 +1475,59 @@ class Errand:
 
 class No(Refused):
     """The person said no, or can't be asked."""
+
+
+def room(path):
+    """The Recycle Bin for this path: (which one, how many bytes go in). An error if there is none, or if nobody can tell."""
+    if not WIN:
+        return "", float("inf")
+    import winreg
+    at, name = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(100)
+    if not ctypes.windll.kernel32.GetVolumePathNameW(path, at, 300) or ctypes.windll.kernel32.GetDriveTypeW(at.value) != 3 or not ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(at.value, name, 100):
+        raise ValueError("no bin on this drive")
+    def said(root, key, what):
+        try:
+            with winreg.OpenKey(root, "Software\\Microsoft\\Windows\\CurrentVersion\\" + key) as k:
+                return winreg.QueryValueEx(k, what)[0]
+        except FileNotFoundError:
+            return None
+    bins, volume = "Explorer\\BitBucket", "Explorer\\BitBucket\\Volume\\" + name.value[len("\\\\?\\Volume"):].strip("\\")
+    if said(winreg.HKEY_CURRENT_USER, volume, "NukeOnDelete") != 0 or said(winreg.HKEY_CURRENT_USER, bins, "NukeOnDelete") \
+            or any(said(root, "Policies\\Explorer", what) for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE) for what in ("NoRecycleFiles", "RecycleBinSize")):
+        raise ValueError("the bin is switched off")
+    return name.value, int(said(winreg.HKEY_CURRENT_USER, volume, "MaxCapacity")) << 20
+
+
+def weight(path):
+    """How many bytes lie there, all in all. An error if something in it never goes into a Recycle Bin."""
+    def one(f, below=0):
+        s = os.lstat(f)
+        if getattr(s, "st_file_attributes", 0) & 0x441000 or WIN and (len(f) >= 260 or below + 80 >= 260):        # it lies only in the cloud, or its name is too long, here or in the bin
+            raise ValueError("doesn't go into the bin")
+        return s.st_size
+    def stop(problem):
+        raise problem
+    total = one(path)
+    if os.path.isdir(path) and not os.path.islink(path) and not (WIN and os.path.isjunction(path)):
+        for at, folders, names in os.walk(path, onerror=stop):
+            total += sum(one(os.path.join(at, n), len(os.path.join(at, n)) - len(path)) for n in folders + names)
+    return total
+
+
+def gone(files):
+    """Those of them that wouldn't be in the Recycle Bin afterwards, but gone for good. Also when it can't be found out."""
+    lost, bins = [], {}
+    for f in files:
+        try:
+            (which, most), heavy = room(f), weight(f)
+            if heavy >= most:
+                raise ValueError("too large for the bin")
+            bins.setdefault(which, [most, 0, []]); bins[which][1] += heavy; bins[which][2].append(f)
+        except (OSError, ValueError, TypeError):
+            lost.append(f)
+    for most, heavy, some in bins.values():     # each would fit, but the last one would push the first one out
+        lost += some if heavy >= most else []
+    return lost
 
 
 def recycle(path):

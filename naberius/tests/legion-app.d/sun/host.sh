@@ -22,7 +22,7 @@ cat > $HOME/.config/sunshine/sunshine.conf <<C
 capture = x11
 encoder = software
 sw_preset = ultrafast
-min_log_level = info
+min_log_level = ${TELLS:-info}
 upnp = disabled
 origin_web_ui_allowed = pc
 audio_sink = sink
@@ -30,7 +30,7 @@ ${EXTRA:-}
 C
 ffmpeg -v error -y -f lavfi -i sine=frequency=440:sample_rate=48000:duration=300 -af volume=6 -ac 2 -f s16le /tmp/tone.raw; (pacat -p --device=sink --format=s16le --rate=48000 --channels=2 /tmp/tone.raw >/dev/null 2>&1 &)
 play() { (SDL_AUDIODRIVER=dummy ffplay -an -v error -f lavfi "$1" -left "$2" -top "$3" -noborder >"/tmp/play$2.log" 2>&1 &); }
-if [[ ${TWO:-} ]]; then play "color=c=red:size=${red[0]}:rate=30" 0 0; play "color=c=blue:size=${blue[0]}:rate=30" "${blue[1]}" "${blue[2]}"; else play "testsrc2=size=1280x720:rate=60" 0 0; fi
+if [[ ${TWO:-} ]]; then play "color=c=red:size=${red[0]}:rate=30" 0 0; play "color=c=blue:size=${blue[0]}:rate=30" "${blue[1]}" "${blue[2]}"; else play "${FILM:-testsrc2=size=1280x720:rate=60}" 0 0; fi
 sunshine --creds legion legion >/tmp/creds.log 2>&1
 sunshine > /tmp/sunshine.log 2>&1 &
 for i in $(seq 60); do curl -sk -o /dev/null https://localhost:47990/ && break; sleep .25; done

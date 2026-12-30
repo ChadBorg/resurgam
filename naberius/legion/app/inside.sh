@@ -23,7 +23,7 @@ make)
     [[ ${NUMBER:=1} =~ ^[1-9][0-9]{0,8}$ ]] || { echo "NUMBER isn't one: ${NUMBER}" >&2; exit 1; }
     python3 -I -c 'import json, sys; n, date, new = sys.argv[1:]; new = json.loads(new); assert isinstance(new, list) and len(new) < 4 and all(isinstance(s, str) and 0 < len(s) < 200 for s in new); json.dump({"number": int(n), "date": date, "new": new}, open("assets/new.json", "w"), ensure_ascii=False)' "$NUMBER" "${DATE:-}" "${NEW:-[]}"
     tool/aapt2 compile --dir /app/res -o res.zip
-    tool/aapt2 link -o plain.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml --java gen -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code "$NUMBER" --version-name "1.$((NUMBER / 10)).$((NUMBER % 10))" --replace-version ${DEBUG:+--debug-mode} res.zip
+    tool/aapt2 link -o plain.apk -I "${android[0]}" --manifest /app/AndroidManifest.xml --java gen -A assets --min-sdk-version 29 --target-sdk-version 33 --version-code "$NUMBER" --version-name "$((NUMBER / 100 + 1)).$((NUMBER / 10 % 10)).$((NUMBER % 10))" --replace-version ${DEBUG:+--debug-mode} res.zip
     javac -encoding UTF-8 --release 8 -classpath "${android[0]}" -Xlint:all,-options,-serial,-classfile,-deprecation -Werror -d classes $(find /app/java gen -name '*.java' | sort)
     java -cp "${r8[0]}" com.android.tools.r8.D8 --release --min-api 29 --lib "$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")" --lib "${android[0]}" --output dex.zip $(find classes -name '*.class' | sort)
     python3 -I /app/pack.py plain.apk dex.zip packed.apk /engine/libengine.so /app/LICENSE

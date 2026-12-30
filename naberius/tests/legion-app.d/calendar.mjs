@@ -1,0 +1,14 @@
+// The calendar of his big scenes: node calendar.mjs UI. No browser.
+import {pathToFileURL} from "url"
+const {Calendar, REST, STREAM, FIRST} = await import(pathToFileURL(process.argv[2] + "/calendar.js")), MIN = 60e3
+let bad = 0; const want = (what, ok) => { if (!ok) bad++; console.log((ok ? "ok    " : "WRONG ") + what) }
+let mem, t; const fresh = (m = null) => { mem = m; t = 1.8e12 }, open = () => new Calendar({load: () => JSON.parse(mem), save: s => { mem = JSON.stringify(s) }, now: () => t})          // each open() is another screen, or the app after it was closed
+fresh(); want("in an empty one everybody may", open().may("gun") && open().may("rare"))
+open().began(); want("whoever has just begun keeps all of them back, on both screens and after the app was closed", !open().may("gun") && !open().may("rare")); t += REST - 1; want("for the whole half hour", !open().may("gun") && !open().may("rare")); t++; want("and then no longer", open().may("gun") && open().may("rare"))
+fresh(); open().began(); want("the one at the start of a stream is written in like the others", !open().may("rare")); t += 40 * MIN; open().streamed(); want("after a stream only the gun waits", !open().may("gun") && open().may("rare")); t += STREAM - 1; want("for ten minutes", !open().may("gun")); t++; want("and then no longer", open().may("gun"))
+fresh(); open().comes("gun"); want("a new one goes before the others", open().may("gun") && !open().may("rare")); open().began(); t += REST; want("also when its first showing was broken off", open().may("gun") && !open().may("rare")); open().whole("gun"); want("until it was seen to its end", open().may("rare")); open().comes("gun"); want("and never a second time", open().may("rare"))
+fresh(); open().comes("gun"); t += FIRST / 2; open().comes("gun"); t += FIRST / 2; want("if it never gets its moment, the others don't wait for ever", open().may("rare"))
+fresh(); open().began(); open().streamed(); open().comes("gun"); t -= 400 * 864e5; want("a clock that was put back holds nobody up", open().may("gun") && open().may("rare")); open().began(); want("and counts from there", !open().may("rare")); t += REST; want("as ever", open().may("rare"))
+for (const junk of ["", "7", "[]", '"x"', "null", '{"last":"x","off":-4,"seen":3,"new":{"who":1}}', '{"new":7,"seen":null}']) { fresh(junk); let ok = true; try { const c = open(); ok = c.may("gun") && c.may("rare"); c.comes("gun"); c.began(); c.whole("gun"); t += REST; ok = ok && open().may("rare") } catch { ok = false } want("a broken memory: " + (junk || "nothing"), ok) }
+{ t = 1.8e12; const c = new Calendar({load: () => { throw new Error() }, save: () => { throw new Error() }, now: () => t}); c.began(); want("where nothing can be kept it still holds as long as the page lives", !c.may("rare")); t += REST; want("and lets go again", c.may("rare")) }
+console.log(bad ? `WRONG: ${bad}` : "The calendar: all checks passed."); process.exit(bad ? 1 : 0)
