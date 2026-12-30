@@ -7,7 +7,7 @@ const MAY = {
   "sits in it": s => s.stands == null && !s.away, "gets up from it, or sits down again: his weight is on its arm": s => s.stands != null && !s.away}
 // ---- a stage that shows nothing but knows whose every dot is
 // his book counts as long as he has it. Once it lies on the seat it belongs there
-const HIS = /^(goer|shelf|figure|sleeved|yoke|arm|front|mid|side|neck|faces|reached|trunk|sleeve|lap|lace|all|lifted|carried|edge(?!.*true$)|vee|tipped|beast|ring|own5s)/, WAX = /^(wax|fl(?!y)|spark\d+,)/, parts = new Map()
+const HIS = /^(goer|drags|shelf|figure|sleeved|yoke|arm|front|mid|side|neck|faces|reached|trunk|sleeve|lap|lace|all|lifted|carried|edge(?!.*true$)|vee|tipped|beast|ring|own5s)/, WAX = /^(wax|fl(?!y)|spark\d+,)/, parts = new Map()
 const trim = s => { const {w, h, data: d} = s, rows = []; for (let y = 0; y < h; y++) { let a = 0, z = w; while (a < w && !d[(y * w + a) * 4 + 3]) a++; while (z > a && !d[(y * w + z - 1) * 4 + 3]) z--; rows.push([a, z]) } return rows }
 class Stage {
   constructor() { this.layers = {}; this.calls = []; this.w = W; this.h = H; this.out = new Uint8Array(W * H * 3); this.g = {}; this.ramp = palette() }
@@ -17,12 +17,12 @@ class Stage {
   sprite(p, x, y, {flip = false, down = false} = {}) { if (p.rows || p.key?.startsWith("own")) this.calls.push([p, Math.round(x), Math.round(y), flip, down]) }
 }
 const each = ([p, x, y, flip, down], f) => { p.rows ||= trim(p); const X = flip ? x - (p.w - p.ox) : x - p.ox, Y = down ? y - (p.h - p.oy) : y - p.oy; for (let j = 0; j < p.h; j++) { const v = Y + (down ? p.h - 1 - j : j); if (v < 0 || v >= H) continue; const [a, z] = p.rows[j]; for (let i = a; i < z; i++) { const u = X + (flip ? p.w - 1 - i : i); if (u >= 0 && u < W && p.data[(j * p.w + i) * 4 + 3]) f(v * W + u) } } }
-// Of one picture: seen, dots of him; both, dots he and the chair have together; wood, of these the ones where the chair is on top; wax, dots of a candle on top of him, by its group; under, dots of a candle that he hides. The same picture isn't counted twice
+// Of one picture: seen, dots of him; both, dots he and the chair have together; wood, of these the ones where the chair is on top; wax, dots of a candle on top of him, by its group; under, dots of a candle that he hides; grins, columns of the skull where he hides its head and its teeth still look out under his coat. The same picture isn't counted twice
 const known = new Map(), his = new Int32Array(W * H), its = new Int32Array(W * H), top = new Uint8Array(W * H), lit = new Int32Array(W * H); let stamp = 0
 function counts(calls) {
   let g = -1; const list = []; for (const c of calls) { const k = c[0].key || ""; if (k.startsWith("wax")) g = Math.floor(+k.split(",")[2] / 7); const w = /^(chair|skull)/.test(k) ? 2 : WAX.test(k) ? (g === 8 ? 2 : 3 + g) : HIS.test(k) || /^spark\d/.test(k) ? 1 : 0; if (w) list.push([w, c]) }
   const name = list.map(([w, [p, x, y, f]]) => (w < 3 ? `${p.key}@${x},${y}${f ? "f" : ""}` : "")).join(";"), was = known.get(name); if (was) return was
-  stamp++; const o = {seen: 0, both: 0, wood: 0, wax: {}, under: {}}; for (const [w, c] of list) each(c, i => { if (w === 1) { if (his[i] !== stamp) { his[i] = stamp; o.seen++; const k = lit[i] - 16 * stamp; if (k >= 0) o.under[k] = (o.under[k] || 0) + 1 } } else if (w === 2) its[i] = stamp; else { if (his[i] === stamp) o.wax[w - 3] = (o.wax[w - 3] || 0) + 1; lit[i] = 16 * stamp + w - 3 } top[i] = w }); for (let i = 0; i < W * H; i++) if (his[i] === stamp && its[i] === stamp) { o.both++; if (top[i] === 2) o.wood++ } known.set(name, o); return o
+  stamp++; const o = {seen: 0, both: 0, wood: 0, wax: {}, under: {}, grins: 0}, bone = new Map(); for (const [w, c] of list) each(c, i => { if (w === 1) { if (his[i] !== stamp) { his[i] = stamp; o.seen++; const k = lit[i] - 16 * stamp; if (k >= 0) o.under[k] = (o.under[k] || 0) + 1 } } else if (w === 2) { its[i] = stamp; if (c[0].key === "skull") { const u = i % W; if (!bone.has(u)) bone.set(u, []); bone.get(u).push(i) } } else { if (his[i] === stamp) o.wax[w - 3] = (o.wax[w - 3] || 0) + 1; lit[i] = 16 * stamp + w - 3 } top[i] = w }); for (const all of bone.values()) { const hidden = i => top[i] === 1, teeth = all.filter(i => i >= (Math.max(...all) / W - 6) * W); if (all.length > 14 && all.slice(0, 9).every(hidden) && teeth.some(i => !hidden(i))) o.grins++ } for (let i = 0; i < W * H; i++) if (his[i] === stamp && its[i] === stamp) { o.both++; if (top[i] === 2) o.wood++ } known.set(name, o); return o
 }
 let pictures = 0, changes = 0, touched = 0
 // One picture after another. who: for the words
@@ -30,6 +30,7 @@ function watch(who) {
   let last = null; return (stage, s, n) => {
     pictures++; const g = s.goer || (s.shelf ? {x: -58} : null), at = `${who}, picture ${n}`; if (!g) { const name = Object.keys(MAY).find(k => MAY[k](s)); last = null; if (s.away) return; const o = counts(stage.calls); if (o.both && !name) say(`${at}: he touches the chair, and it isn't on the list of what may`); if (o.wood) say(`${at}: ${o.wood} dots of the chair lie over him, and he ${name}`); touched++; return }
     const o = counts(stage.calls), front = before(g.y), where = `x ${Math.round(g.x)}, y ${Math.round(g.y ?? BEHIND.y)}`; if (front && o.wood) say(`${at}, ${where}: he's before the chair, and ${o.wood} dots of it lie over him`); if (!front && o.wood < o.both) say(`${at}, ${where}: he's behind the chair, and ${o.both - o.wood} dots of him lie over it`)
+    if (o.grins > 2 && s.poured == null) say(`${at}, ${where}: the skull's teeth look out under his coat, ${o.grins} dots wide`)
     for (const i of front ? [2, 3, 4, 5] : [2, 3]) if (o.wax[i] && g.tends !== i) say(`${at}, ${where}: he's before the candles ${i}, and ${o.wax[i]} dots of them lie over him`)
     for (const i of front ? [0, 1, 6, 7] : [0, 1, 4, 5, 6, 7]) if (o.under[i]) say(`${at}, ${where}: he's behind the candles ${i}, and ${o.under[i]} dots of him lie over them`)
     if (last && last.front !== front) { changes++; if (last.both || o.both) say(`${at}, ${where}: he changes sides with ${last.both} and ${o.both} dots of him at the chair`); if (last.seen || o.seen) say(`${at}, ${where}: he changes sides before everybody's eyes`) }
