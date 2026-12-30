@@ -48,22 +48,26 @@ export const turned = (a, stir = null, lean = 0) => (x, y) => {
 const far = (a, y) => between(ROUND, y) * Math.hypot(Math.cos(a), DEEP * Math.sin(a))          // how far his outline goes from the middle
 // Round the corner it's still the same cloth: no light line there, a dark one. d: on which side the corner is
 const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || (x - s.ox) * d < 0) continue; let out = 0; for (let k = 1; k < 5; k++) if (!s.has(x + k * d, y)) out = 1; if (!out && s.data[i + 4] === M.coat && s.data[i - 4] === M.coat) s.put(x, y, M.coat, 0, 0, -3) } }
-// How he stands when he fights, after a real cut (30 pictures a second, looked at one by one). chest, hips: how far they're moved, to the right and down; the coat hangs from the hips. wide: how far the hem goes along with the legs, on the left and on the right; dip: how far it comes down with them. tilt: the shoulder on the left and the one on the right, down. knee: on which side the bent one pushes the coat out, and how far. open: how far the leg pushes the edge of the coat aside, on the left and on the right.
+// How he stands when he fights, after a real cut (30 pictures a second, looked at one by one). chest, hips: how far they're moved, to the right and down; the coat hangs from the hips. wide: how far the hem goes along with the legs, on the left and on the right; dip: how far it comes down with them. tilt: the shoulder on the left and the one on the right, down. roll: how far everything above the belt leans, in degrees, to the right. knee: on which side the bent one pushes the coat out, and how far. open: how far the leg pushes the edge of the coat aside, on the left and on the right.
 // We see him from the front, so whoever puts a foot forward puts it down lower in the picture.
 // loaded: drawn back. All of him stands on the leg on the right, its hip pushed out; the other knee is already up under the coat, only its toes touch. struck: the foot on the side of the sword has gone forward and carries him, the other leg is stretched far behind. spent: the same feet, nothing of them moves; only the shoulder has come down with the arm
 // Where the bone comes out of the fur it's in the shade of it, or his feet look put on
 const shank = (s, x0, x1, y, toes) => { bones(s, x0, x1, y, toes); for (const [d, l] of [[-15, -2.6], [-12, -1.4]]) s.line([[x0 - 2.6, y + d], [x0 + 2.6, y + d + .6]], 3, M.claw, {lift: l}) }
 const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last
-const LUNGE = s => { shank(s, 28, 30, -2, BEHIND); shank(s, -18, -18, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[7, -57, 9], [15, -46, 8.4], [22.6, -35, 7.2], [26, -27, 6], [28.4, -17, 6]], -.4, -1); leg(s, [[-8, -56, 10], [-15, -44, 11], [-20, -30, 10.2], [-19, -20, 8], [-18, -9, 7.6]], 3.4) }
+const LUNGE = s => { shank(s, 27, 30, -2, BEHIND); shank(s, -24, -24, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[-2, -52, 9], [9, -40, 8.4], [18, -30, 7], [21, -23, 6], [26, -13, 6]], -.4, -1); leg(s, [[-15, -50, 10.4], [-23, -40, 11.6], [-28, -28, 10.8], [-26, -18, 8.4], [-24, -8, 7.8]], 3.4) }
 export const STANCES = {
-  loaded: {chest: [9, 5], hips: [13, 7], twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-4, 5], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, -2, BEHIND); shank(s, -7, -7, 3, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
+  loaded: {chest: [9, 5], hips: [13, 7], roll: 8, twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, -2, BEHIND); shank(s, -7, -7, 3, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
     leg(s, [[18, -57, 9.8], [28, -45, 10], [34, -33, 9], [33, -25, 7], [31, -16, 7]], 1.6); leg(s, [[5, -57, 9.8], [-5, -52, 10.8], [-14, -43, 10.4], [-12, -32, 7.8], [-8.6, -20, 7]], 3.6) }},
-  struck: {chest: [-4, 9], hips: [-5, 8], twist: [-.55, -.3], wide: [-3, 16], dip: [5, -7], tilt: [4, -4], out: [8, 1], open: [17, 2], knee: [-1, 7], legs: LUNGE},
-  spent: {chest: [-1, 9], hips: [-5, 9], twist: [-.6, -.35], wide: [-3, 8], dip: [6, -2], tilt: [6, -4], out: [7, 1], open: [15, 2], knee: [-1, 7], legs: LUNGE}}
-const loads = (s, {chest, hips, twist, wide, dip, knee, open}) => {
+  struck: {chest: [-10, 14], hips: [-12, 14], roll: -12, twist: [-.55, -.3], wide: [-14, 22], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 7], legs: LUNGE},
+  spent: {chest: [-9, 15], hips: [-12, 14], roll: -8, twist: [-.6, -.35], wide: [-6, 6], dip: [5, -3], tilt: [4, -2], out: [7, 1], open: [15, 14], knee: [-1, 7], legs: LUNGE}}
+// Everything above the belt leans round one point just under it: where something comes to that was at x, y (from the ground)
+export const rolls = (deg = 0) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return (x, y) => { const k = Math.max(0, Math.min(1, (-60 - y) / 16)), v = y + 66; return [x + k * (x * c - v * n - x), y + k * (x * n + v * c - v)] } }
+const loads = (s, {chest, hips, twist, wide, dip, knee, open, roll}) => {
+  const lean = rolls(roll)
   const {poly, line, dot} = Sheet.prototype, way = ([x0, y]) => { const deep = between(ROUND, y), w = between([[-112, twist[0]], [-74, twist[1]]], y), u = Math.max(-1, Math.min(1, x0 / deep)), x = x0 * Math.cos(w) - DEEP * deep * Math.sqrt(1 - u * u) * Math.sin(w), aside = Math.sign(x0) * open[x0 < 0 ? 0 : 1] * between([[-64, 0], [-42, 1], [-8, .8]], y) * (1 - Math.max(0, Math.min(1, (Math.abs(x0) - 24) / 18))) * Math.min(1, Math.abs(x0) / 8), side = Math.min(1, Math.abs(x) / 24), j = x < 0 ? 0 : 1, low = between([[-66, 0], [-8, 1]], y)
-    return [x + aside + between([[-112, chest[0]], [-74, hips[0]], [-50, hips[0] * .9], [-8, hips[0] * .5]], y) + wide[j] * side * low + (x * knee[0] > 6 ? knee[0] * knee[1] * side * between([[-62, 0], [-40, 1], [-30, .8], [-10, 0]], y) : 0), y + between([[-112, chest[1]], [-74, hips[1]], [-34, hips[1] * .3], [-10, 0]], y) + dip[j] * side * low] }
+    const [rx, ry] = lean(x, y), X = rx - x, Y = ry - y
+    return [X + x + aside + between([[-112, chest[0]], [-74, hips[0]], [-50, hips[0] * .9], [-8, hips[0] * .5]], y) + wide[j] * side * low + (x * knee[0] > 6 ? knee[0] * knee[1] * side * between([[-62, 0], [-40, 1], [-30, .8], [-10, 0]], y) : 0), Y + y + between([[-112, chest[1]], [-74, hips[1]], [-34, hips[1] * .3], [-10, 0]], y) + dip[j] * side * low] }
   const on = () => { s.poly = (p, ...a) => poly.call(s, p.map(way), ...a); s.line = (p, ...a) => line.call(s, p.map(way), ...a); s.dot = (x, y, ...a) => dot.call(s, ...way([x, y]), ...a) }; on()
   return (hem, cloth, plain) => { if (plain) { delete s.poly; delete s.line; delete s.dot } else on() }
 }

@@ -60,8 +60,8 @@ export function trunk({breath: b = 0, bare = false} = {}) {          // bare: wi
 // What lies over the shoulders: the lapels with their gold edge, the necks, and the mane they come out of
 // hunch: he bends forward, and behind his heads the back of his neck comes into sight, 0 to 1
 // belt: the lapels end at it, 0 as he sits, 1 as he'll be when he leaves the seat
-export function yoke({breath: b = 0, bare = false, hunch = 0, belt = null} = {}) {          // bare: without the lapels; on his feet they belong to the coat
-  const s = new Sheet(80, 90, 40, 128)
+export function yoke({breath: b = 0, bare = false, hunch = 0, belt = null, roll = 0} = {}) {          // bare: without the lapels; on his feet they belong to the coat
+  const s = roll ? new Sheet(112, 100, 56, 132).turn(0, -42, roll) : new Sheet(80, 90, 40, 128)
   if (hunch) s.group(() => { const u = y => -88 - b - y * hunch; s.poly([[-31, u(0)], [-30, u(12)], [-25, u(21)], [-20, u(26)], [-17, u(26)], [-13, u(31)], [-9, u(31)], [-5, u(34)], [0, u(33)], [4, u(35)], [9, u(32)], [14, u(31)], [18, u(26)], [24, u(22)], [30, u(11)], [31, u(0)]], M.pelt, {flat: true, lift: 0}); for (const [x, y] of [[-18, 21], [-9, 26], [0, 28], [9, 26], [18, 21]]) s.line([[x, u(y)], [x + x * .1, u(y - 8)]], 1.6, M.pelt, {lift: 1.8}) }, M.rim, -1.6)
   if (!bare) for (const d of [-1, 1]) {
     const g = d < 0 ? flip : p => p, c = belt ?? 0, B = p => g(p.map(([x, y]) => [x, y - b])), notch = (d < 0 ? -66 : -67.5) - 4 * c, end = belt == null ? -43 : -55 - 2 * c + b, last = belt == null ? 10 : 9.6
