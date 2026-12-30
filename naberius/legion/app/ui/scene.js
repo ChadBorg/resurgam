@@ -145,7 +145,7 @@ export function draw(stage, s) {
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
 // What he looks like back there, and at his books: [its name, how it's drawn, and what of it can be drawn before, piece by piece]. Only what isn't as always is in the name, so the same picture never has two
-export function walks({goer: {x, y, flip, ...g}, breath = 0}) { const o = {}; g.breath = g.t == null ? Math.round(breath) : 0; for (const k in PLAIN) if (g[k] != null && g[k] !== PLAIN[k]) o[k] = g[k]; return ["goer" + pose(o), () => walker(o), ...["body", ...(o.arm === "read" ? ["book"] : [])].map(half => () => walker({...o, half}))] }
+export function walks({goer: {x, y, flip, ...g}, breath = 0}) { const o = {}; g.breath = g.t == null && !g.set ? Math.round(breath) : 0; for (const k in PLAIN) if (g[k] != null && g[k] !== PLAIN[k]) o[k] = g[k]; return ["goer" + pose(o), () => walker(o), ...["body", ...(o.arm === "read" ? ["book"] : [])].map(half => () => walker({...o, half}))] }
 // The staff back there. rare: a finger moves or a paper flies; that never comes again just like this
 export function shelved({shelf: {x, y, ...o}, breath = 0}) { o.breath = Math.round(breath); return ["shelf" + pose(o), () => atShelf(o)] }
 // The marks of his claws in the slab, each toe a scratch with a lighter lower edge. They lie where his feet do, so with him there one doesn't see them
