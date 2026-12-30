@@ -7,6 +7,8 @@ ExecStart=/usr/libexec/resurgam/arms
 RuntimeDirectory=resurgam
 Restart=always
 RestartSec=5
+# Its second process can hang in the system, where nothing ends it. It isn't waited for then; as soon as it's free it goes by itself.
+KillMode=process
 MemoryMax=64M
 # It may talk to the controllers and write in its own small folder, nothing else.
 DevicePolicy=closed
