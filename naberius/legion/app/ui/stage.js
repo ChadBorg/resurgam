@@ -52,8 +52,8 @@ export class Stage {
   stays(key) { return this.soon.has(key) || this.pins.has(key) || this.lent.has(key) || STAYS.test(key) }
   loses(key) { const p = this.kept.get(key); this.old.delete(key); if (p) { this.kept.delete(key); this.bytes -= p.bytes } }
   adds(to, more) { if (!to.size) return more; for (const k of more) to.add(k); return to }
-  // ---- wide: one of his big scenes is getting ready or plays, so there's more room (below.js says so in every moment)
-  get limit() { return this.wide ? MORE : KEEP }
+  // ---- roomy: one of his big scenes is getting ready or plays, so there's more room (below.js says so in every moment)
+  get limit() { return this.roomy ? MORE : KEEP }
   // One of his big scenes gets ready. who: which one. Whoever paints for it paints on what this gives: all it asks for is pinned until frees(). Never two at the same time: what another one had here goes first.
   // What the scene has brought leaves with it (pins). What was there before it only stays as long (lent)
   holds(who) {

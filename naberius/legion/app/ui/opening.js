@@ -18,8 +18,8 @@ export class Opening {
     if (ASKS.test(s.state)) this.cave.wakes()          // somebody is asked over there: he's awake by the time they say yes
     if (!ASKS.test(before) || !YES.test(s.state) || s.asks || !this.may()) return false; this.begins(s); return true
   }
-  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything. And only when all of it is there, the file and the recordings: somebody opens another screen the moment the app has started, and then this look goes without him. Half a scene, or a silent one, is worse than none
-  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && !c.ear?.waits && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
+  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything. And only when all of it is there, the file and the recordings: somebody opens another screen the moment the app has started, and then this look goes without him. Half a scene, or a silent one, is worse than none. The same while another big scene lies ready (stage.js, holds): all of it would have to be painted in front of everybody, a third of it too late
+  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && (c.stage.who || "sword") === "sword" && !c.ear?.waits && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
   // What is remembered of the last look, by the shell's clock: when it ended
   looked() { try { sessionStorage.setItem("looked", Shell.clock()) } catch { /* then it's always the first time */ } }
   get short() { let at = null; try { at = sessionStorage.getItem("looked") } catch { /* as above */ } return at != null && Shell.clock() - at < AGAIN }
@@ -79,6 +79,6 @@ export class Opening {
   // What it needs, painted while he reads: a bite at a time, and only what takes long. When there's nothing to paint, null
   wants(stage) { return this.plays && this.moves && this.made !== stage && !stage.leaving ? this.makes(stage) : null }
   *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage.holds?.("sword") || stage, this.short) } finally { this.made = stage } }
-  // Another big scene gets ready, and there are never the drawings of two at the same time (stage.js, holds): his are painted again when that one is over. If a screen is opened before that, the other one's go at once (below.js, reads), and he does it as in the first minute after the start, when nothing is painted yet either
+  // Another big scene gets ready, and there are never the drawings of two at the same time (stage.js, holds): his are painted again when that one is over. If a screen is opened before that he stays in his chair this once (may), and the other scene comes afterwards
   gives() { this.made = null }
 }
