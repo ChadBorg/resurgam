@@ -1,9 +1,8 @@
 // He strikes with both hands, seen from the front: the body that always stands there, whole, with its three necks between its shoulders. Up it stretches, down it sinks into its knees and leans over the cut, everything in one piece. Where his shoulders are comes from the body, so his arms (blows.js) always grow out of them
 // Looked at for it: reference/sword, "The raised blow from the front" and the woodchoppers
 import {STANCES, standing, rolls} from "./stand.js"
-import {MAT as M, Sheet} from "./paint.js"
+import {MAT as M} from "./paint.js"
 import {AT} from "./sleeve.js"
-import {arms} from "./blows.js"
 const X = 124, Y = 190, UP = 24, round = Math.round          // where he stands in the picture, and how far he's up out of his chair
 const TOES = [[-9, 2], [-2, 4.6], [5, 4], [11, .6]], LEFT = [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]
 Object.assign(STANCES, {
@@ -27,13 +26,4 @@ export function shades(t, {stance, near, heads}) {
   for (const [k, d] of [["left", -1], ["right", 1]]) { const h = heads[k], x = near.x + X + chest[0] + d * (17 + h.x), y = near.y + Y - UP + chest[1] - 92 + h.y, a = (h.tip + 11) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); t.poly([[9, -22], [14, -19], [20, -15], [30, -12], [36, -10], [39, -6], [37, 3], [32, 10], [12, 10]].map(([u, v]) => [x + d * (u * c + v * n), y + v * c - u * n]), M.coat, {flat: true, lift: -3}) }
   for (let i = 0; i < was.length; i += 4) if (was[i] !== M.coat || !was[i + 3]) for (let j = 0; j < 4; j++) t.data[i + j] = was[i + j]
   return t
-}
-// His arms for blows.js
-export const hold = p => { const [l, r] = shoulders(p.stance, p.near); return {far: {S: l, ...p.far}, near: {S: r, ...p.by}, z: p.near.z} }
-const HEAD = {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0, tip: 0, x: 0, y: 0, turn: 0, across: 0}
-export function stands(s, name, {sword = null, id = name, bare = false} = {}) {
-  const p = typeof name === "string" ? POSES[name] : name, none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}, wide = () => new Sheet(248, 216, 0, 0), h = hold(p)
-  Object.assign(s, {up: UP, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem: p.hem || 0, fur: p.fur || 0, stance: p.stance, near: p.near, back: null, beast: null, band: null, armL: none, armR: none, book: {none: true}})
-  for (const k of ["left", "mid", "right"]) Object.assign(s[k], HEAD, p.heads[k]); s.mid.read = 0
-  s.victim = bare ? null : {view: "blow", light: [], paint: {id: "strike" + id, arms: "strike" + id, own: true, sleeves: () => shades(arms(wide(), h, "sleeves"), p), sheet: () => { const t = sword ? sword(wide()) : wide(); return arms(t, h, "hands") }}}
 }
