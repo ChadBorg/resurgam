@@ -45,8 +45,8 @@ export function stone(s, x, y, size, {lit = .5} = {}) {
 }
 // The sign scratched into the cuff: the horns out of the fourth sign on his book, with the short stroke between them. They grow out of the stone and end before the rim, the same on both sides of the arm, so it stays a sign however the arm lies. Dark, hardly a glow in its ground; when the glove digs, it burns
 function seal(s, o, end, lit, short) {
-  const ink = p => (lit < .3 ? line(s, p, 0) : s.line(q(p), 1, M.ember, {lift: -4.4 + 5 * lit})), a = o[1] + 2, at = k => mix(a, end, k), horn = d => [[d * 2, at(.06)], [d * 5.4, at(.24)], [d * 6.8, at(.52)], [d * 6, at(.86)]]
-  if (!short) line(s, horn(1).map(([x, y]) => [x + 1, y + .6]), 3); for (const d of [-1, 1]) ink(horn(d)); ink([[0, at(.34)], [0, at(.9)]])
+  const ink = p => (lit < .3 ? line(s, p, 0) : s.line(q(p), 1, M.ember, {lift: -4.4 + 5 * lit})), a = o[1] + 2, at = k => mix(a, end, k), horn = d => short ? [[d * 2, at(.06)], [d * 5.4, at(.24)], [d * 6.8, at(.52)], [d * 6, at(.86)]] : [[d * 1.6, at(.06)], [d * 4.2, at(.2)], [d * 5.4, at(.42)], [d * 4.8, at(.64)], [d * 2.6, at(.84)]]
+  if (!short) line(s, horn(1).map(([x, y]) => [x + 1, y + .6]), 3); for (const d of [-1, 1]) ink(horn(d)); ink([[0, at(short ? .34 : .36)], [0, at(short ? .9 : .66)]])
 }
 // Bands across the wrist, each a shallow arch, its edge standing out a little over the next one: a light edge, a dark body, and the shadow under it
 const bands = (s, list) => { for (const [i, [y, w, sag]] of list.entries()) { const b = arc([-w, y], [w, y], sag, 8), k = d => b.map(([a, c]) => [a, c + d]); if (Q) { line(s, k(1.6), 0, 1.4); line(s, b, 3, 1.6); line(s, b.slice(1, 5), i ? 3 : 4); continue } line(s, k(2), 0); line(s, k(1), 3); line(s, b.slice(4), 4); line(s, b.slice(0, 6), 5); line(s, b.slice(1, 4), 6) } }
@@ -79,7 +79,7 @@ function cuff(s, lit, sun = 1, out = 0, deep = 0, burn = .14 + .24 * lit, short 
   const O = [.5, 12.4], T = [[-13.6, 26], [-8.6, 31.4], [0, 36], [8.6, 31.4], [13.6, 26]], L = [[-6, 4], [-6.8, 9], [-10, 17], [-12.4, 22]], P = L.map(([x, y]) => [-x, y]), e = [0, 1, 2, 3].map(i => arc(T[i], T[i + 1], -1.8, 6)), f = (p, k) => over(O, p, k), [hi, lo] = sun > 0 ? [L, P] : [P, L], near = i => i < 2 === sun > 0
   poly(s, [...L, ...e.flat(), ...P.slice().reverse()], 2); for (const i of [0, 3]) { const p = [O, f(T[i], .94), ...e[i].map(p => f(p, .88)), f(T[i + 1], .94)]; if (short) poly(s, p, 1); else wine(s, p, (near(i) ? .6 : -.8) - deep) } poly(s, [O, ...e[1].map(p => f(p, .9)), ...(Q ? e[2].map(p => f(p, .9)) : [])], Q ? 2 : 3)
   if (!Q) line(s, [[-3.6 * sun, 5], [-3.8 * sun, 9], [-5.6 * sun, 13]], 5); for (const i of [1, 3]) if (!Q) { const d = sun; line(s, [f([T[i][0] + d, T[i][1]], .16), [T[i][0] + d, T[i][1] - 1]], 0) } for (const i of short ? [0, 4] : [0, 1, 3, 4]) line(s, [O, T[i]], near(i > 2 ? 3 : 0) ? 4 : 3)
-  line(s, [...hi, T[sun > 0 ? 0 : 4]], 5); line(s, [...lo, T[sun > 0 ? 4 : 0]], 3); e.forEach((p, i) => line(s, p, near(i) ? 5 : 4)); for (const [i, t] of T.entries()) line(s, [t, i % 4 ? f(t, 1.08) : [t[0], t[1] + 3]], near(i > 2 ? 3 : 0) ? 5 : 4); if (out) laid(Q?.out || Q, () => strains(s, O, out, sun)); else { seal(s, O, short ? 31 : 34, burn, short); if (short) e.forEach(p => line(s, p.map(v => f(v, .92)), 0)) } if (Q) poly(s, [[-5.4, 6], [-5, -5], [5, -5], [5.4, 6]], 1); bands(s, Q ? [[5.6, 7, 1], [1.8, 6.4, 1]] : [[6, 7, 1], [2.6, 7, 1], [-.8, 6.4, 1]]); stone(s, ...O, 5, {lit})
+  line(s, [...hi, T[sun > 0 ? 0 : 4]], 5); line(s, [...lo, T[sun > 0 ? 4 : 0]], 3); e.forEach((p, i) => line(s, p, near(i) ? 5 : 4)); for (const [i, t] of T.entries()) line(s, [t, i % 4 ? f(t, 1.08) : [t[0], t[1] + 3]], near(i > 2 ? 3 : 0) ? 5 : 4); if (out) laid(Q?.out || Q, () => strains(s, O, out, sun)); else { seal(s, O, short ? 31 : 34, burn, short); if (short) e.forEach(p => line(s, p.map(v => f(v, .92)), 0)) } poly(s, [[-5.4, 6], [-5, -5], [5, -5], [5.4, 6]], 1); bands(s, Q ? [[5.6, 7, 1], [1.8, 6.4, 1]] : [[6, 7, 1], [2.6, 7, 1], [-.8, 6.4, 1]]); stone(s, ...O, 5, {lit})
 }
 export function shown({lit = .05, lit2 = .75, out = 0, F = OPEN, tendrils = null, sleeve = false} = {}) {
   const s = new Sheet(90, 126, 45, 56), a = [0, -1]; if (sleeve) { s.group(() => s.poly([[-7.6, 22], [7.6, 22], [9.4, 68], [-9.4, 68]], M.coat, {puff: 6, tone: (x, y) => .5 * Math.sin(y * .5 + x * .4)}), M.rim, -.4); if (tendrils !== null) bound(s, [0, 0], a, {dig: tendrils}, "stump", 34) }
@@ -108,20 +108,22 @@ function bitten(s, {from, get, edge, u0, o, a: [ax, ay], at}, turns, dig, top) {
   for (const [x, y, a, b] of rim) s.put(x, y, M.rim, a, b, -.4)          // where it had an outline that goes along with it, without a gap
   for (const [y, side] of turns) for (const [v, h, k] of [[6.4, -4, 1], [3, -5, .5], [6, 4.4, 1.2], [2.4, 5.4, .3], [-2, -3.6, -.4], [-2.4, 4, -.6]]) s.line([at([side * v, y + Math.sign(h) * 1.6]), at([side * (v - k), y + h * (.5 + .5 * dig)])], 1, M.coat, {lift: -2.6})
 }
+// It drinks: ONE line of what it takes from him runs down inside it to the stone, bright in front, and it's gone behind the rim. n: how many dots from the rim, sap: 0 it comes out of the hook at his shoulder, 1 the stone has it
+const SIP = 22, WHOLE = 92, drop = (s, x, y, n, sap) => { const g = n - WHOLE * (1 - sap) + SIP * sap; if (g >= 0 && g < SIP) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.4 - 4.4 * g / SIP) }
 // Where it comes round the edge it begins on the cloth, nothing of it hangs in the air
-function runner(s, pts, map, {dig, sap, thick, ends, bare}) {
+function runner(s, pts, map, {dig, sap, thick, ends, bare, far0 = 0}) {
   const from = s.data.slice(), on = ([x, y]) => from[((Math.floor(y) + s.oy) * s.w + Math.floor(x) + s.ox) * 4 + 3] > 0, p = smooth(pts, 9, false).map(v => map(v)).filter(([x, y]) => on([x, y]) || on([x + 1, y]) || on([x - 1, y])), n = p.length; if (n < 6) return
   const off = i => { const a = p[Math.max(0, i - 2)], b = p[Math.min(n - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }, up = i => { const [u, v] = off(i); return u > 0 ? [v, -u] : [-v, u] }, w = i => (thick && !(ends && i > n * .7) ? 1 : 0), cloth = (x, y, l) => on([x, y]) && s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.coat, 0, 0, l)
   p.forEach(([x, y], i) => { const [a, b] = up(i); cloth(x - a * 2, y - b * 2, dig > .3 ? -4 : -2.4); if (dig > .3) cloth(x + a * 2, y + b * 2, thick && i % 5 < 3 ? 1.6 : -4) })          // it holds on with a row of suckers, like dodder: the cloth stands up between them
   const lies = (i, x, y) => i > 9 || i > 2 && on([x, y]); p.forEach(([x, y], i) => { const [a, b] = up(i); if (lies(i, x, y)) steel(s, x, y, 1); if (w(i)) { if (lies(i, x - a, y - b)) steel(s, x - a, y - b, 0); if (lies(i, x + a, y + b)) steel(s, x + a, y + b, 1) } }); p.forEach(([x, y], i) => { const [a, b] = up(i), k = w(i); if (lies(i, x + a * k, y + b * k)) steel(s, x + a * k, y + b * k, thick && (i + 3) % 13 < 5 ? (dig > .3 ? 4 : 5) : 3) })          // light lies on it only here and there: a line all along would be taken for a seam of the sleeve
-  if (thick && sap !== undefined) p.forEach(([x, y], i) => { const g = ((i / 15 + sap) % 1 + 1) % 1; if (w(i) && i > 3 && g < .6) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.6 - 6 * Math.abs(g - .24)) })          // it drinks: what it takes from him runs down inside it to the stone
+  if (thick && sap !== undefined) p.forEach(([x, y], i) => { if (w(i) && i > 1) drop(s, x, y, far0 + i, sap) })
   if (thick && dig < .7 && !bare) for (let i = 7, k = 0; i < n - 5; i += 13, k++) thorn(s, p[i], up(i), off(i), k % 2 ? -1 : 1, 3 - Math.round(dig * 3), w(i))
 }
 // A thorn: broad where it grows out, 3 points long, its point the lightest. h: which side it stands on, l: how much of it is still outside
 const thorn = (s, [x, y], [a, b], [u, v], h, l, w) => { for (let j = 0; j <= l; j++) { const d = (j + w) * h; steel(s, x + a * d + u * j * .5, y + b * d + v * j * .5, j === l ? 6 : 5); if (j < 2) steel(s, x + a * d + u * (j * .5 - 1), y + b * d + v * (j * .5 - 1), 2) } }
 export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
   const {thick, thin, turns} = RUNS[part], arm = limb(s, o, a, u0), {at, edge} = arm; if (dig) bitten(s, arm, turns, dig, {stump: 30, fore: 10, upper: 28, bent: 20}[part])
-  s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach(p => runner(s, p, at, {dig, sap, thick: part !== "fore" || dig > .3, bare: part === "fore"})) }, 0)
+  s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach((p, i) => runner(s, p, at, {dig, sap, thick: part !== "fore" || dig > .3, bare: part === "fore", far0: part === "fore" ? 0 : part === "bent" ? 34 : 20 + 34 * i})) }, 0)
   if (dig < .7 && part !== "fore") for (const [y, side] of turns.filter(([y, d]) => y > 0 && (part !== "bent" || d > 0))) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
 // In the crook of a bent arm a thick sleeve bunches up: cloth lies there in shadow, and the vine goes across it, not through the air
@@ -132,7 +134,7 @@ function crook(s, p, q, elbow) {
 }
 // From under the rim through the air to his upper arm, when he has raised his hand: loose it sags a little, digging in it's taut
 function leash(s, p, q, dig, sap) {
-  const m = over(p, q, .5), l = smooth([p, [m[0], m[1] + 3.6 * (1 - dig)], q], 9, false); s.group(() => l.forEach(([x, y], i) => { steel(s, x, y + 1, 0); steel(s, x, y, 1); steel(s, x, y - 1, i % 9 < 4 ? 5 : 3); const g = (((i - l.length) / 15 + sap) % 1 + 1) % 1; if (g < .6) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.6 - 6 * Math.abs(g - .24)) }), 0); if (dig < .7) thorn(s, l[7], [0, 1], [1, 0], 1, 3 - Math.round(dig * 3), 1)
+  const m = over(p, q, .5), l = smooth([p, [m[0], m[1] + 3.6 * (1 - dig)], q], 9, false); s.group(() => l.forEach(([x, y], i) => { steel(s, x, y + 1, 0); steel(s, x, y, 1); steel(s, x, y - 1, i % 9 < 4 ? 5 : 3); if (sap !== undefined) drop(s, x, y, i, sap) }), 0); if (dig < .7) thorn(s, l[7], [0, 1], [1, 0], 1, 3 - Math.round(dig * 3), 1)
 }
 // How long the cuff is on this arm: two thirds of the way to his elbow. The bands and the points of the rim stay as they are, what lies between them gives way
 const reach = (e, w) => Math.max(.2, Math.min(.8, (Math.hypot(e[0] - w[0], e[1] - w[1]) * .66 - 19) / 17)), far = (long, tip = 1, joint = 1) => y => (y <= 9 ? y * joint : (y <= 26 ? 9 * joint + (y - 9) * (long + 9 * (1 - joint) / 17) : 9 + 17 * long + (y - 26) * tip)), way = (e, w) => { const l = Math.hypot(w[0] - e[0], w[1] - e[1]) || 1; return [(w[0] - e[0]) / l, (w[1] - e[1]) / l] }
@@ -181,7 +183,7 @@ export function weighs(s) {
 // comes: his forearm comes straight at us, so we look over the back of the hand at a short cuff, and its rim stands up behind it
 export function cuffed(s, elbow, wrist, on, {thumb = 1, comes = false} = {}) {
   if (comes) elbow = [wrist[0], wrist[1] - 9]; const [a, b] = way(elbow, wrist), long = reach(elbow, wrist), n = [-b * thumb, a * thumb], sun = n[0] * (on.flip ? -1 : 1) + n[1] > 0 ? 1 : -1, U = comes ? y => y * (y < 9 ? .55 : .5) + 2 : rims(elbow, wrist, b), k = comes ? 0 : Math.min(1, (17 * long + 7) / 13)
-  const at = ([x, y]) => [wrist[0] - a * U(y) + n[0] * x, wrist[1] - b * U(y) + n[1] * x]
+  const slim = y => 1 - (comes || on.out ? 0 : .11 * Math.max(0, Math.min(1, (y - 12) / 14))), at = ([x0, y]) => { const x = x0 * slim(y); return [wrist[0] - a * U(y) + n[0] * x, wrist[1] - b * U(y) + n[1] * x] }          // laid on his arm the rim is one and a half times the wrist, as on people who wear one
   if (!comes) shaded(s, elbow, wrist); if (on.out) { const V = rims(elbow, wrist, b, 1); at.out = ([x, y]) => [wrist[0] - a * V(y) + n[0] * x, wrist[1] - b * V(y) + n[1] * x] } laid(at, () => edged(s, () => cuff(s, on.lit2 ?? .75, sun, on.out || 0, b < -.6 ? 4 : long < .7 ? 2.4 : 0, .14 + .24 * (on.lit2 ?? .75) + .5 * (on.dig || 0), long < .7), on.flip))
 }
 
