@@ -3,7 +3,7 @@
 // Drawn as he is: three tones a thing, flat, with hard edges. The fire has the colours of his candles.
 // What real things do that are split, bleed and are eaten away: reference/sword/LEARNED.md, 13 to 16, "Something that bleeds and is eaten away" and "How paper burns away"
 import {cloud, grain} from "./paint.js"
-export const W = 248, H = 216, SEAM = 124, OPENS = 20, EATS = 4, GONE = 26, BARE = 21          // OPENS: so many moments after the blow it opens. EATS: then the fire takes the edges. BARE: nearly all of the wall is seen, GONE: nothing of the picture is left
+export const W = 248, H = 216, SEAM = 124, OPENS = 24, EATS = 4, GONE = 26, BARE = 21          // OPENS: so many moments after the blow it opens. EATS: then the fire takes the edges. BARE: nearly all of the wall is seen, GONE: nothing of the picture is left
 const {abs, floor, hypot, max, min, round, sin, exp, sign} = Math, C = h => (0xff000000 | parseInt(h.slice(4, 6), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0, tones = t => t.split(" ").map(C)
 const BLOOD = tones("1c0206 570710 9a0f1e e86a62"), COAL = tones("040306 0f0a0c 1a0e10"), FIRE = tones("7a1d08 e0581a ffa033 ffd772 fff8dc"), SKIN = tones("453b50 8d7f9c b8adba"), MEAT = tones("9a0f1e 570710 26030a"), VOID = C("020103"), SHADE = (C("0a0206") & 0xffffff | 0x96000000) >>> 0
 const light = c => ((c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255)) / 10, ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), at = (list, n) => { if (n <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (n < list[i][0]) { const [a, u] = list[i - 1], [b, v] = list[i]; return u + (v - u) * (n - a) / (b - a) } return list.at(-1)[1] }

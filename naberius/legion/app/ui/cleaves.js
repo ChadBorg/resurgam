@@ -37,17 +37,17 @@ export function* blow(me, from = 0, brief = false) {
 }
 // He has done it, and goes as he always goes: the blade glows down to its point, where it's in the floor the seal catches fire, the room's shadows come to him, take hold of him, the dark climbs up him and he's pulled through (dark.js). In all that the cut stands over the whole picture, and only when there's nothing left of him do the halves go apart: s.split 0.
 // Each from which moment after the blow to which. brief: the same in short
-// sounds: his cave is silent already when the other screen is there, so what is heard of him then is asked for with the splitting (opening.js)
+// pulls: how far he is pulled through, picture by picture, in twelfths. sounds: his cave is silent already when the other screen is there, so what is heard of him then is asked for with the splitting (opening.js)
 const HEARD = (dark, gone) => [{n: dark, snd: "dark", v: .7}, {n: gone, snd: "gone", v: .6}]
-const LONG = {sounds: HEARD(6, 17), glows: [3, 8], burns: [6, 11], runs: [6, 14], climbs: [9, 16], holds: [8, 13], goes: 17, opens: 20}, SHORT = {sounds: HEARD(2, 9), glows: [1, 4], burns: [2, 6], runs: [2, 7], climbs: [4, 8], holds: [4, 7], goes: 9, opens: 12}
+const LONG = {sounds: HEARD(10, 19), glows: [1, 4], burns: [9, 13], runs: [8, 15], climbs: [10, 18], holds: [9, 15], goes: 19, pulls: [2, 5, 8, 11, 12], opens: 24}, SHORT = {sounds: HEARD(4, 11), glows: [0, 2], burns: [5, 8], runs: [4, 9], climbs: [6, 10], holds: [5, 9], goes: 11, pulls: [4, 8, 12], opens: 14}
 const VINES = [[[[-40, 8], [-60, -18], [-56, -50], [-32, -76]], 1, .95, 2], [[[66, 8], [76, -22], [68, -56], [46, -84]], -1, .95, 5], [[[30, 10], [34, -14], [22, -40], [26, -70]], -1, .8, 8]]
 export function* vanishes(me, T = LONG) {
   const {s} = me, part = ([a, b], m) => Math.max(0, Math.min(1, (m - a) / (b - a))), x = s.near.x, seal = {k: 0, foot: [2, 22], heat: 1}, runs = shadows([x, 2])
   for (let m = 1; m < T.opens; m++) {
-    const hot = Math.round(12 * part(T.glows, m)) / 12, burn = part(T.burns, m), dark = part(T.climbs, m), grip = part(T.holds, m); s.cut = m; s.split = m - T.opens; stands(s, HITS, hot)
+    const burn = part(T.burns, m), hot = Math.round(12 * part(T.glows, m)) / 12 + Math.round(4 * burn) / 4, dark = part(T.climbs, m), grip = part(T.holds, m); s.cut = m; s.split = m - T.opens; stands(s, HITS, hot)
     if (burn > 0) { seal.k = .1 + 1.1 * burn; s.seals = [seal]; s.pale = 1 + .6 * burn } runs.forEach((o, i) => { const k = part(T.runs, m - (i % 3)); o.k = k; o.tail = k < 1 ? .55 : .3 }); s.runs = m >= T.runs[0] && m < T.goes ? runs : null
     s.grown = Math.round(24 * dark ** .85) / 24; s.flame = m >> 1 & 3; s.hands = grip > 0 && m < T.goes ? VINES.map(([way, dir, big, seed], i) => { const k = Math.max(.34, part(T.holds, m - i * .7)) * (way.length - 1), n = Math.max(1, Math.floor(k)), p = way.slice(0, n + 1).map(([a, b]) => [a + x - 16, b]); if (n < way.length - 1) p.push([0, 1].map(j => Math.round(way[n][j] + (way[n + 1][j] - way[n][j]) * (k - n)) + (j ? 0 : x - 16))); return {way: p, dir, big, seed, tight: dark >= 1 ? 1 : 0} }) : null
-    if (dark >= 1) { s.left.lid = 1; if (m > T.climbs[1]) s.right.lid = 1 } if (m >= T.goes) { s.poured = [3, 7, 11][m - T.goes] / 12; s.grown = 1; s.pale = .9 }
+    if (dark >= 1) { s.left.lid = 1; if (m > T.climbs[1]) s.right.lid = 1 } if (m >= T.goes) { s.poured = T.pulls[m - T.goes] / 12; s.grown = 1; s.pale = .9 }
     yield 1
   }
   Object.assign(s, {cut: T.opens, split: 0, grown: 0, poured: null, runs: null, hands: null, away: 1, bare: true, victim: null, pale: .8, near: null, stance: null}); seal.heat = .6; yield 1
