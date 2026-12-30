@@ -44,12 +44,14 @@ const oldAt = n => {
 }
 const DRY = ["23231c", "474836", "767654", "a5a378", "cfcca0", "eeebc8"].map(h => (0xff000000 | parseInt(h.slice(4, 6), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0)          // what's left of green
 // From swing to swing: [x, y] where it turns, counted from the middle and the ground before the chair
-const SWINGS = [[-17, -48], [-50, -37], [-30, -23], [-51, -9], [-43, 3]], SWING = 25, OUT = 12
+const SWINGS = [[-17, -48], [-47, -37], [-25, -24], [-49, -10], [-41, 3]], SWING = 25, OUT = 12, LOW = .68
 const sailsAt = u => {
-  const wind = u + T.claps + 3 - T.dust - 5; if (wind > 0) return {x: UX - 43 + 1.1 * wind + .075 * wind * wind, y: UG + 3 - 5 * Math.abs(Math.sin(wind * .3)) - .05 * wind, deg: 66 + 24 * wind, flat: clamp(1 - wind / 4)}
-  if (u < OUT) return {x: UX - 17, y: UG - 60 + 12 * (u / OUT) ** 1.5, deg: 0, flat: 0, slot: UG - 55}          // it slips out from between the leaves, its stalk first
-  const i = Math.floor((u - OUT) / SWING), f = (u - OUT) / SWING - i, a = SWINGS[i], b = SWINGS[i + 1]; if (!b) return {x: UX - 43, y: UG + 3, deg: 66, flat: 1}
-  return {x: UX + lerp(a[0], b[0], .5 - .5 * Math.cos(Math.PI * f)), y: UG + lerp(a[1], b[1], f - 1.14 * Math.sin(2 * Math.PI * f) / (2 * Math.PI)), deg: R((Math.sign(b[0] - a[0]) * 34 * Math.sin(Math.PI * f) + (i === 3 ? 66 * ease((f - .5) / .5) : 0)) / 6) * 6, flat: i === 3 ? ease((f - .6) / .4) : 0}
+  const wind = u + T.claps + 3 - T.dust - 5, [ex, ey] = SWINGS[4]; if (wind > 0) return {x: UX + ex + 1.1 * wind + .075 * wind * wind, y: UG + ey - 5 * Math.abs(Math.sin(wind * .3)) - .05 * wind, deg: -24 * wind}
+  if (u < OUT) return {x: UX - 17, y: UG - 60 + 12 * (u / OUT) ** 1.5, deg: 0, slot: UG - 55}          // it slips out from between the leaves, its stalk first
+  const i = Math.floor((u - OUT) / SWING), f = (u - OUT) / SWING - i, a = SWINGS[i], b = SWINGS[i + 1]; if (!b) return {x: UX + ex, y: UG + ey, deg: 0, lies: 1}
+  // Along a bowl: down over its edge, flat at the lowest place, up again a little, and there it stands. It always lies in its own way
+  const last = i === 3, up = last ? 0 : 4, low = f < LOW, y = low ? (b[1] - a[1] + up) * Math.sin(Math.PI / 2 * f / LOW) : b[1] - a[1] + up * (.5 + .5 * Math.cos(Math.PI * (f - LOW) / (1 - LOW))), tip = low ? 72 * (1 - (f / LOW) ** .9) * (i ? 1 : ease(f / .16)) : last ? 0 : -72 * ((f - LOW) / (1 - LOW)) ** 1.3
+  return {x: UX + lerp(a[0], b[0], .5 - .5 * Math.cos(Math.PI * f)), y: UG + a[1] + y, deg: Math.sign(b[0] - a[0]) * tip, lies: last && !low ? 1 : 0}
 }
 const olds = function* () {
   for (let p = 0; p < ROUND; p += 2) { const w = onWay(p); yield ["w" + p, () => walks({t: w.t, reach: w.reach, lift: w.lift, sway: w.sway})] }
@@ -114,9 +116,11 @@ LINES.forEach((l, i) => l.forEach(([x, y], j) => { const t = j / l.length, end =
     if (u > 64) return; const o = this.pix, dep = this.b.depth, far = 1 - Math.exp(-u / 7), A = 17 + 30 * far, B = 4 + 11 * far, thick = Math.min(1, (u + 1) / 3) * (1 - u / 64) ** 1.3; for (let y = UG - 90; y < UG - 24; y++) for (let x = UX - 66; x < UX + 50; x++) { const a = (x - UX + 9 - .1 * u) / A, b = (y - UG + 53 + 7 * far + .06 * u) / B, d = a * a + b * b; if (d > 1.6) continue; const v = 1.25 * thick * (1 - d / 1.6) * (.3 + 1.2 * soft(x * .11 - u * .03, y * .16 + u * .05)), k = Math.floor(v * 6 + ((x * 5 + y * 11 + (x * y) % 7) % 16) / 16) / 6, n = y * UW + x; if (k > 0 && dep[n] !== 5) o[n] = mix(o[n], AIR, Math.min(.8, k)) }
     for (let i = 0; i < 110; i++) { const a = grain(i, 31), b = grain(i, 32), c = grain(i, 33), life = 20 + 44 * c; if (u > life) continue; const d = i % 3 ? -1 : 1, front = i % 5 === 0, x = R(UX + (front ? 26 * (a * 2 - 1) - 8 : d * ((d < 0 ? 24 : 3) + 9 * grain(i, 34))) + d * (front ? 3 : 5 + 19 * a) * far + .05 * u), y = R(UG - 56 + (front ? 6 : 11) * b - (front ? -7 * a : 4 * (b - .3)) * far - (1.5 + 5 * a) * (1 - Math.exp(-u / 22)) + .0016 * u * u); if (x < 0 || y < 0 || x >= UW || y >= UH || dep[y * UW + x] === 5 || u > life * .6 && (x + y) % 2) continue; o[y * UW + x] = INK[G.dust * 8 + clamp(R(5.4 + 2.6 * inBeam(x, y) - 3 * u / life), 3, 7)] }
   }
-  // What he had laid between its pages. It sails down as flat things do: from side to side, quick in the middle of each swing, and at the end of it it stands for a moment and even lifts a little. Later the wind takes it along with the rest
+  // What he had laid between its pages. It sails down as flat things do: from side to side in bowls, quick through the bottom of each, and where it turns it stands on its edge for a moment and even lifts a little. Later the wind takes it along with the rest
   sails(u) {
-    if (u < 0) return; const {x, y, deg, flat, slot = 0} = sailsAt(u), o = this.pix, dep = this.b.depth; dry(deg, (a, b, l) => { const X = R(x) + a, Y = R(R(y) + b * (1 - .45 * flat)), n = Y * UW + X; if (X >= 0 && Y > slot && X < UW && Y < UH && dep[n] !== 5) o[n] = DRY[clamp(R(1.6 + 2.6 * inBeam(X, Y) + l - .6 * flat), 0, 5)] })
+    if (u < 0) return; const {x, y, deg, lies, slot = 0} = sailsAt(u), o = this.pix, dep = this.b.depth, X0 = R(x), Y0 = R(y), at = (a, b) => { const X = X0 + a, Y = Y0 + b; return X >= 0 && Y > slot && X < UW && Y < UH && dep[Y * UW + X] !== 5 ? Y * UW + X : -1 }
+    if (lies) dry(deg, (a, b) => { const n = at(a, b + 1); if (n >= 0) o[n] = (0xff000000 | o[n] >>> 1 & 0x7f7f7f) >>> 0 })          // where it lies it has a shadow
+    dry(deg, (a, b, l) => { const n = at(a, b); if (n >= 0) o[n] = DRY[clamp(R(1.5 + 2.4 * inBeam(X0 + a, Y0 + b) + l), 0, 5)] })
   }
   // Dust in the light: thick when the wall has come down, then only what always hangs there. When the years run back it rises
   airs(n, y) {

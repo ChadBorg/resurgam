@@ -24,5 +24,5 @@ export const looks = k => lays(LOOKS[k], STANDS[k])
 const PULLED = [...LOOKS[7].slice(0, 7), ".....s.....", "....rsr....", "...r.r.r...", "...r..r...."]
 export const pulled = () => lays(PULLED, 5)
 export const pressed = wide => lays(PULLED.slice(0, 10), 5, wide)
-// The same, dry, on the big screen: o the picture, deg how it hangs in the air, ink how light it is
-export const dry = (deg, put) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); for (let y = -5; y <= 6; y++) for (let x = -6; x <= 6; x++) { const u = x * c + y * n, v = -x * n + y * c, leaf = Math.min(((u + 2.7) / 2.5) ** 2, ((u - 2.7) / 2.5) ** 2) + ((v + 1.2) / 1.7) ** 2; if (leaf <= 1) put(x, y, v < -1.2 ? 1 : 0); else if (Math.abs(u) < .6 && v > -1.4 && v < 5) put(x, y, v > 2.6 ? -2 : -1) } }
+// The same, dry, on the big screen: flat as a card, and we look down on it a little, from its stalk's side. deg: how far it's tipped, to the right down and to the left up. So lying it's two round leaves and the stalk towards us, and tipped quite over one sees little more than its edge
+export const dry = (deg, put) => { const a = deg * Math.PI / 180, n = Math.sin(a), c0 = Math.cos(a), c = (c0 < 0 ? -1 : 1) * Math.max(.4, Math.abs(c0)); for (let y = -8; y <= 9; y++) for (let x = -6; x <= 6; x++) { const u = x / c, w = (y - u * n) / .62, r = Math.min((u + 2.8) ** 2, (u - 2.8) ** 2) / 6.8 + (w + 1) ** 2 / 8.4; if (r <= 1) put(x, y, (w < -.9 ? .9 : 0) - 1.1 * n); else if (Math.abs(x) < .6 && w > -1 && w < 6) put(x, y, -.5) } }
