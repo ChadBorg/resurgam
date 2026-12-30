@@ -2,7 +2,7 @@
 // for every one of them is lit anew. They lie over the cave on a sheet of their own, in dots of the same size, and the cave stands still under it.
 // Nobody calls it yet. This is how: const b = new Bitten(cave.c, (...a) => cave.ear.says(...a)); if (await b.ready()) { cave.covers(true); await b.plays(); cave.covers(false) }
 // false: it's never begun, its drawings aren't even fetched, and nothing else notices. It has no recordings of its own, they all belong to the cave, the sword and the revolver
-export const PLAYS = true
+export const PLAYS = false
 export const W = 248, H = 216, LONG = 398 / 24
 // What is heard: [second in which it's asked for, name in heard.js, how loud, side]. What starts softly is asked for a little before its picture
 export const CUES = [
