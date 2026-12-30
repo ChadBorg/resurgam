@@ -151,6 +151,7 @@ public final class Desk {
                 if (o.has("returns")) fake.returns = o.optBoolean("returns");
                 if (o.has("proven")) fake.keep("returned", o.optBoolean("proven") ? "did" : "");
                 if (o.has("lent")) fake.lent = o.optBoolean("lent");
+                if (o.has("patience")) Fresh.patience = o.optLong("patience");
                 if (o.has("said")) shell.fresh.said(o.optString("said"));
                 if (!fake.lent) shell.fresh.idle();
             } else if (what.equals("anew")) {           // the app is over, and Android starts it again, maybe with another number. The pages have to be loaded anew then
