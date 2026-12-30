@@ -18,7 +18,7 @@ export const HOW = {
   // his gun becomes his glove: it gnaws at his hand, and its four plates slam down on his fingers, each one deeper than the one before (glove.js)
   gnaws: [["bite"], .95, -.1, .05, .86], plate1: [["joint1"], .92, -.12, .03, 1], plate2: [["joint3"], .95, -.12, .03, .95], plate3: [["joint5"], .97, -.12, .03, .9], plate4: [["joint8"], 1, -.12, 0, .84],
   // that glove is too big for him and crushes his hand to size: five breaks, each another bone, he howls, and then his knuckles crack one after the other (crushes.js)
-  clamps: [["latch"], .62, .1, 0, .74], breaks1: [["bone1"], 1, .05, 0, .72], breaks2: [["crack1"], .72, .05, 0, .74], breaks3: [["joint7"], .42, .05, 0, 1.04], breaks4: [["bone3"], .7, .05, 0, .9], breaks5: [["crack2"], .42, .05, 0, .86], howl: [["howl"], .53, -.02, 0],
+  clamps: [["latch"], .62, .1, 0, .74], breaks1: [["bone1"], 1, .05, 0, .72], breaks2: [["crack1"], .72, .05, 0, .74], breaks3: [["joint7"], .42, .05, 0, 1.04], breaks4: [["bone3"], .7, .05, 0, .9], breaks5: [["crack2"], .4, .05, 0, .86], howl: [["howl"], .49, -.02, 0],
   knuckle1: [["joint1"], .42, .3, .02, 1.3], knuckle2: [["joint3"], .42, .3, .02, 1.24], knuckle3: [["joint4"], .42, .3, .02, 1.16], knuckle4: [["joint6"], .42, .3, .02, 1.06], stands: [["joint7"], .5, .3, 0, 1.28],
   boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
