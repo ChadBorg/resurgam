@@ -3237,6 +3237,8 @@ def plain(words):
 
 class Hooks:
     """What the brain may do while it works on one errand."""
+    MOST = 2000                                 # marks. The oldest go
+
     def __init__(self, box, errand):
         self.box, self.errand, self.single, self.eyes = box, errand, threading.Lock(), box.desk.eyes
 
@@ -3251,6 +3253,16 @@ class Hooks:
         """What of the owner's own lies in the errand's folder. It has to be known after a restart, too."""
         with self.box.lock:
             self.errand["theirs"] = paths; self.box.save(self.errand)
+
+    def marks(self, new=None, gone=()):
+        """The scripts that errands have put outside their folders: {where: fingerprint}. It is read each time: then it can be damaged or in use, and nothing but this waits for it."""
+        with self.box.lock:
+            made = read(at := self.box.path("marks"), {}, must=True); made = made.get("made") if isinstance(made, dict) else None
+            made = {k: v if isinstance(v, str) else "" for k, v in made.items() if k} if isinstance(made, dict) else {}
+            if new or gone:
+                gone, new = {*gone, *(new or {})}, new or {}; made = {**{k: v for k, v in made.items() if k not in gone}, **new}
+                keep(at, {"made": dict(list(made.items())[-self.MOST:])})
+            return made
 
     def remember(self, text):
         kept, words = self.box.vessel.remember(text, "box", "found")

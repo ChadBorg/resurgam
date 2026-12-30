@@ -430,6 +430,11 @@ final class Carrier {
         home.changed();
     }
 
+    /** false: it was stopped just now. */
+    private synchronized boolean parks(Load l) {
+        return !l.halt.on() && parked.add(l);
+    }
+
     private void carry(Load l) {
         long waited = 0, pause = 1000;
         String why = "", words = "";
@@ -456,10 +461,8 @@ final class Carrier {
                             words = "The mother box didn't come back.";
                             break;
                         }
-                        synchronized (this) {           // again when the PC is back and the app is open
-                            parked.add(l);
-                        }
-                        return;
+                        if (parks(l)) return;           // again when the PC is back and the app is open
+                        break;
                     }
                     l.halt.sleep(pause);
                     waited += pause;
@@ -480,10 +483,8 @@ final class Carrier {
                         }
                         if (waited > LONG && !home.seen()) {
                             if (l.kind.equals("copy") || l.kind.equals("old")) {    // the other device is off for the night: no reason to forget it
-                                synchronized (this) {
-                                    parked.add(l);
-                                }
-                                return;
+                                if (parks(l)) return;
+                                break;
                             }
                             why = n.what;
                             words = n.words;

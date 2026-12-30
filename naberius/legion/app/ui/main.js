@@ -20,6 +20,7 @@ const tiny = i => {
   const w = i.naturalWidth, h = i.naturalHeight, k = Math.ceil(256 / w); if (!w || !h || w > 63) return
   try { const c = document.createElement("canvas"); c.width = w * k; c.height = Math.min(1024, h * k); const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, c.width, c.height); i.src = c.toDataURL(); return true } catch {}
 }
+const LATE = 150          // ms: that long nobody is told to wait
 const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos", "Music", "folder", "picture", "video", "sound", "text", "document", "archive", "program", "disk", "other"])
 // Words of the lowest row that take turns have the room of the longer one, so the signs beside them stand still
 const ROOM = {Mark: "Unmark", Look: "Open"}
@@ -88,9 +89,12 @@ export class Main {
   show(i = 0, top = null) { const p = this.page; this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
   broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
   title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {}, el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); this.beside() }
-  // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question
+  // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question.
+  // That one has to wait is only said when one has really waited: most answers are there sooner, and then the line would flash up for a single picture
   empty() {
-    this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page, w = p.count() ? null : p.none?.(); this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
+    this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page; let w = p.count() ? null : p.none?.()
+    if (!w || !p.waits?.()) { clearTimeout(p.lateT); p.lateT = 0; p.late = false } else if (!p.late) { p.lateT ||= setTimeout(() => { p.lateT = 0; p.late = true; if (this.page === p) this.empty() }, LATE); w = null }
+    this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
     fill(this.nothing, el("p", {}, w.words), (w.picks || []).map((o, i) => el("button", {class: "pick" + (i === this.nth ? " on" : ""), onclick: () => { this.flicker(); this.nth = i; this.empty(); this.press("a") }}, el("span", {}, o.name, o.less && el("small", {}, o.less))))); this.place()
   }
   refresh() { const p = this.page; if (this.list.i >= p.count()) this.list.i = Math.max(0, p.count() - 1); const i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); this.title(); this.empty(); this.sided() }
@@ -184,7 +188,8 @@ export class Main {
   quietly(on) { this.list.quiet = on; const r = this.list.rows.get(this.list.i); if (r) this.list.shade(r, this.list.i); this.glow() }
   press(b, again) {
     const p = this.page, L = this.list; if (!p) return; if (b === "b" && this.sought) return Shell.unsee()
-    if (this.zone === "rail") { const n = this.places.length; if (b === "up" || b === "down") this.pickRail = (this.pickRail + (b === "up" ? n - 1 : 1)) % n; else if (b === "right" || b === "b") return this.toList(); else if (b === "a") { const x = this.places[this.pickRail]; this.zone = "list"; this.quietly(false); this.railed(); this.place(); this.keys(); return x.run ? x.run() : this.device(x.h) } else if (b === "r3") { const x = this.places[this.pickRail]; return x.h && this.see(x.h) } else return; this.railed(); this.keys(); return this.glide() }
+    // Out of the rail the row of buttons is written last: before the new page is there it would show for a single picture what the page underneath can do
+    if (this.zone === "rail") { const n = this.places.length; if (b === "up" || b === "down") this.pickRail = (this.pickRail + (b === "up" ? n - 1 : 1)) % n; else if (b === "right" || b === "b") return this.toList(); else if (b === "a") { const x = this.places[this.pickRail]; this.zone = "list"; this.quietly(false); this.railed(); this.place(); const r = x.run ? x.run() : this.device(x.h); this.keys(); return r } else if (b === "r3") { const x = this.places[this.pickRail]; return x.h && this.see(x.h) } else return; this.railed(); this.keys(); return this.glide() }
     if ((b === "up" || b === "down") && !p.count()) { const n = this.said?.picks?.length || 0; if (n < 2 || again) return; this.nth = (this.nth + 1) % n; [...this.nothing.querySelectorAll(".pick")].forEach((e, i) => e.classList.toggle("on", i === this.nth)); this.glide(); return this.keys() }
     if (b === "up" || b === "down") { const d = b === "up" ? -1 : 1, step = L.cols * (again && this.held > 14 && !L.wall ? 3 : 1); this.held = again ? (this.held || 0) + 1 : 0; if (!L.go(L.i + d * step >= L.n && Math.floor(L.i / L.cols) < Math.floor((L.n - 1) / L.cols) ? L.n - 1 : L.i + d * step < 0 && L.cols > 1 ? L.i : L.i + d * step) && !again && L.n) L.go(b === "up" ? L.n - 1 : 0); return }
     if (L.wall && (b === "right" || b === "left" && L.i % L.cols)) return L.go(L.i + (b === "left" ? -1 : 1)); if (b === "left") return again ? undefined : this.toRail(); if (b === "right") return
