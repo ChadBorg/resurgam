@@ -172,7 +172,7 @@ const CODES = {Escape: 1, Digit1: 2, Digit2: 3, Digit3: 4, Digit4: 5, Digit5: 6,
 const can = what => on && shape.steer.includes(what), top_ = () => shape.where === "top", down = new Set(), fingers = new Map();
 const key = (code, press) => { const d = new DataView(new ArrayBuffer(3)); d.setUint16(0, code); d.setUint8(2, press ? 1 : 0); tell(KEY, d); if (press) down.add(code); else down.delete(code); };
 const type = text => tell(TEXT, new TextEncoder().encode(text));
-function drop() { for (const c of [...down]) key(c, false); const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, 3); if (fingers.size || held) tell(POINT, d); fingers.clear(); if (held) for (const n of [10, 12, 14]) point(n, 0, last); held = 0; if (pads) { pads = ""; tell(PAD, new Uint8Array(14)); } escape = f12 = 0; }
+function drop() { for (const c of [...down]) key(c, false); const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, 3); if (fingers.size || held) tell(POINT, d); fingers.clear(); if (held) for (const n of [10, 12, 14]) point(n, 0, last || middle()); held = 0; if (pads) { pads = ""; tell(PAD, new Uint8Array(14)); } escape = f12 = 0; }
 let held = 0, last = null, escape = 0, menu = 0, pads = "", was = 0;
 function point(what, finger, at) {
     const p = place(); if (!p || !at) return false;

@@ -1,0 +1,12 @@
+[Unit]
+Description=Free the controls when they lock up
+After=inputplumber.service
+
+[Service]
+ExecStart=/usr/libexec/resurgam/controls-guard
+Restart=on-failure
+RestartSec=30
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

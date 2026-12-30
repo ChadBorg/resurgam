@@ -347,9 +347,24 @@ def number(v):
 
 
 def filled(blank, e):
-    """An entry with everything in it, and numbers where numbers belong: a damaged one doesn't stop the others."""
+    """An entry with everything in it, and numbers, texts and lists where they belong: a damaged one doesn't stop the others."""
+    e = {k: v for k, v in e.items() if not isinstance(blank.get(k), (str, list, dict)) or isinstance(v, type(blank[k]))}
     e = {k: v for k, v in e.items() if number(v) or v is None and blank.get(k, 0) is None or not (number(blank.get(k)) or k in ("begun", "ended", "until"))}
     return {**blank, "made": time.time(), **e, "turn": 1, "loud": 1}
+
+
+def dated(path, when):
+    """Gives a file that has come its own date back, or a photo from years ago would be from today. One that is missing, still to come or from before 1980, when no clock was set, isn't taken: then it's from today."""
+    if not number(when) or not 315619200 < when <= time.time():
+        return False
+    with contextlib.suppress(OSError, OverflowError, ValueError):
+        os.utime(path, (time.time(), when)); return True
+    return False
+
+
+def its_date(q):
+    """The file's own date, as a device tells it with every piece. An older one doesn't."""
+    return float(q["time"]) if re.fullmatch(r"\d{1,11}(\.\d{1,9})?", q.get("time", "")) else 0
 
 
 def gone(path):
@@ -529,7 +544,11 @@ def cap(text):
 
 def told(text, most):
     """The beginning of what a yes is asked for. What is left out is said, for the yes counts for all of it."""
-    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+    if len(text) <= most:
+        return text
+    start = text[:most].rstrip()
+    left = len(text) - len(start)
+    return f"{start}\n... and {'1 more letter that isn' if left == 1 else f'{left} more letters that aren'}'t shown here"
 
 
 def brief(text, most):
@@ -2506,8 +2525,9 @@ class Desk:
         self.jobs, self.spoken, self.speeds, self.early = {}, 0, {}, []
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
-            if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
-                self.jobs[j["id"]] = filled(self.JOB, j)
+            with contextlib.suppress(No):       # one that leads nowhere any more isn't a copy, but what it has brought stays
+                if isinstance(j, dict) and j.get("id") == n[:-5] and "made" in j and all(isinstance(j.get(k), str) for k in ("name", "state")) and isinstance(j.get("store", ""), str) and split(j.get("from")) and split(j.get("to")):
+                    self.jobs[j["id"]] = filled(self.JOB, j)
         self.jobs = {j["id"]: j for j in sorted(self.jobs.values(), key=lambda j: j["made"])}
         self.porter = Porter(self.eyes, Within(self), os.path.join(box.at, "fetch"), lambda id_, what: self.progress("box", id_, what), self.closed)
         for f in box.files.values() if self.book.fresh else ():        # what went through before there was a book
@@ -3049,6 +3069,7 @@ class Desk:
                 f.write(body)
             if have + len(body) < size:
                 return {"have": have + len(body)}
+        dated(part, its_date(q))
         with self.box.news:
             j = self.new(id_, f"{who}:/{name}", q["to"], who, "app" if who == "app" else "files", store=part, size=size, part=batch)
         return {"have": size, "done": True, "copies": [self.view(j)]}
@@ -3141,10 +3162,8 @@ class Desk:
             for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or age(j["ended"] or now) > 7 * 86400]:
                 self.unstore(j); del self.jobs[j["id"]]; gone(self.box.path("copies", j["id"]))
         with contextlib.suppress(OSError):
-            for n in os.listdir(os.path.join(self.box.at, "store")):
-                at = os.path.join(self.box.at, "store", n)
-                if n not in self.jobs and age(os.path.getmtime(at), at) > 2 * 86400:
-                    gone(at)
+            return self.box.tidied("store", "copies", self.jobs)
+        return []
 
 
 class Within(Look):
@@ -3227,6 +3246,11 @@ class Hooks:
 
     def doing(self, words):
         self.box.doing(self.errand, tidy(words, 200))
+
+    def theirs(self, paths):
+        """What of the owner's own lies in the errand's folder. It has to be known after a restart, too."""
+        with self.box.lock:
+            self.errand["theirs"] = paths; self.box.save(self.errand)
 
     def remember(self, text):
         kept, words = self.box.vessel.remember(text, "box", "found")
@@ -3346,8 +3370,8 @@ class Box:
     HELD = 5                                    # seconds a finished file waits for another program to let go of it
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
-              "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
-    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}}
+              "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": "", "theirs": []}
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": 0}         # date: its own, 0 if nobody knows it
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -3380,7 +3404,10 @@ class Box:
         def old(kind, blank):                   # one that isn't right doesn't stop the others
             all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
             return {e["id"]: e for e in sorted((filled(blank, e) for e in all_), key=lambda e: e.get("got") or 0)}
-        self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
+        self.left = []                          # how big what stays here is, though its entry can't be read right
+        self.files, self.errands = {i: f for i, f in old("files", self.FILE).items() if self.sound(f)}, old("errands", self.ERRAND)
+        for e in self.errands.values():
+            e["to"] = e["to"] or [e["from"]]
         self.one, self.desk = One(self), Desk(self)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
             with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
@@ -3445,6 +3472,16 @@ class Box:
                 self.news.notify_all()
             self.desk.file(f)
 
+    def sound(self, f):
+        """Whether it's clear who that file is for and who has it. If not, it is offered to nobody and stays where it is."""
+        raw = read(self.path("files", f["id"]), {})
+        if not all(isinstance(raw.get(k), list) and all(h in HEADS for h in raw[k]) for k in ("to", "took")) or not f["path"]:
+            self.log(f"it isn't clear any more who {f['name']} is for, so nobody gets it. It stays in {f['path']}")
+            return False
+        if not all(isinstance(x, list) and len(x) == 2 and all(map(number, x)) for x in f["out"]):
+            f["out"] = []
+        return True
+
     def filled(self, ids):
         with self.news:
             self.turn += 1; self.poured.update(dict.fromkeys(ids, self.turn))
@@ -3470,8 +3507,8 @@ class Box:
                 if (e.get("ended") or 0) > now + 3600:
                     self.change(e, ended=now)
             for f in list(self.files.values()):
-                if f["made"] > now + 3600:
-                    self.moved(f, False, made=now)
+                if max(f["made"], f["sent"]) > now + 3600:
+                    self.moved(f, False, made=min(f["made"], now), sent=min(f["sent"], now))
             done = [e for e in self.errands.values() if e["state"] not in OPEN]
             due = lambda e: any(i in self.files and set(self.files[i]["to"]) - set(self.files[i]["took"]) for i in e["files"])
             for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or age(e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
@@ -3482,18 +3519,29 @@ class Box:
                     if f["own"]:
                         gone(f["path"])
                     self.moved(f, gone=True)
-                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(f["made"]) > 86400:
+                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(max(f["made"], f["sent"])) > 86400:
                     if f.get("own"):
                         gone(f["path"])
                     del self.files[f["id"]]; gone(self.path("files", f["id"])); gone(self.path("files", f["id"])[:-5] + ".land")
-            folder = os.path.join(self.at, "files")
-            for n in os.listdir(folder):
-                at = os.path.join(folder, n)
-                with contextlib.suppress(OSError):
-                    if not n.endswith(".json") and n.split(".")[0] not in self.files and age(os.path.getmtime(at), at) > 2 * 86400:
-                        os.unlink(at)
-        self.desk.sweep()
+            self.left = self.tidied("files", "files", self.files)
+        self.left += self.desk.sweep()
         self.served = {(i, h) for i, h in self.served if i in self.files or i in self.desk.jobs}
+
+    def tidied(self, folder, notes, known):
+        """Clears away what nobody there knows. Not that whose entry can't be read right: Legion can't tell any more whether anybody still needs it. Gives how big those are."""
+        folder, left, names = os.path.join(self.at, folder), [], os.listdir(os.path.join(self.at, notes)); notes = {n.split(".")[0] for n in names if n.endswith((".json", ".json.broken"))}
+        for n in os.listdir(folder):
+            at, id_ = os.path.join(folder, n), n.split(".")[0]
+            with contextlib.suppress(OSError):
+                if id_ in known or n.endswith(".json"):
+                    continue
+                keeps = os.path.exists(os.path.join(folder, id_ + ".bin")) if n.endswith(".broken") else id_ in notes            # the entry itself stays as long as the file
+                if keeps and n in (id_, id_ + ".bin"):
+                    left.append(os.path.getsize(at))
+                s = os.stat(at)                 # what came has its own date, so also when it was begun here
+                if not keeps and self.age(max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)), at) > 2 * 86400:
+                    os.unlink(at)
+        return left
 
     # who is there
     def clock(self):
@@ -3648,7 +3696,7 @@ class Box:
 
     @staticmethod
     def shown(f):
-        return {k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}
+        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {}), **({"time": f["date"]} if f["date"] > 0 else {})}
 
     def give(self, head, body):
         words, id_ = tidy(body.get("words"), 4000), body.get("id")
@@ -3705,7 +3753,7 @@ class Box:
         out = {}
         try:
             folder = self.place(e)
-            job = {k: e[k] for k in ("id", "words", "from", "to", "sure", "session", "again", "answer")}
+            job = {k: e[k] for k in ("id", "words", "from", "to", "sure", "session", "again", "answer", "theirs")}
             mind = self.mind = self.mind or brain()
             if not self.wanted(e):
                 self.stopping.add(e["id"])
@@ -3788,7 +3836,7 @@ class Box:
             raise OSError(errno.EINVAL, "not a file")
         st, sha = os.stat(path), sha or digest(path)
         return {"id": id_ or secrets.token_hex(8), "name": clean(name or os.path.basename(path)), "path": os.path.realpath(path), "size": st.st_size, "mtime": st.st_mtime_ns, "sha": sha, "to": to,
-                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}}
+                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": st.st_mtime}
 
     def doing(self, e, words):
         """The current step. The phone's open page sees it at once, the others with the next news, so no battery is spent on it."""
@@ -3800,7 +3848,7 @@ class Box:
                     self.spoken = now; self.news.notify_all()
 
     def question(self, e, what, detail):
-        q = {"id": secrets.token_hex(4), "what": tidy(what, 400), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
+        q = {"id": secrets.token_hex(4), "what": tidy(what, 700), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
         end, wider = time.monotonic() + self.ASK, time.monotonic() + self.WIDER
         with self.news:
             if self.bye.is_set():
@@ -3907,7 +3955,7 @@ class Box:
                         raise No(401, "signature", "This device isn't linked with the mother box any more.")
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
-                        or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
+                        or any(f["turn"] > after and (head in f["to"] and (head not in f["took"] or who == "phone") or head == f["from"]) for f in self.files.values()) \
                         or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after) or self.sights and self.sights.due(who)
                     if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
@@ -3918,7 +3966,7 @@ class Box:
                 recent = lambda e: e["state"] in OPEN or e["id"] in last or e["state"] != "stopped" and head in e["to"] + [e["from"]] and head not in e["seen"]
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
-                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
+                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and (head not in f["took"] or who == "phone" and f["turn"] > after > 0) and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
                         **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
             finally:
@@ -3926,12 +3974,32 @@ class Box:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic() - lost
 
     # files
-    def took(self, head, id_, body):
+    PAGE = 80_000_000                           # bytes: up to here the phone's page fetches a file itself (page.html) and knows whether it came
+
+    def went_out(self, f, first, end):
+        """Bigger ones the phone's browser fetches, which tells nobody how it went. So the PC notes what has gone out, whatever part was asked for how often."""
+        with self.lock:
+            if self.files.get(f["id"]) is not f:                # it has gone meanwhile, and doesn't come back
+                return
+            out = []
+            for a, b in sorted([*f["out"], [first, end]] if first < end else f["out"]):
+                if out and a <= out[-1][1]:
+                    out[-1][1] = max(out[-1][1], b)
+                else:
+                    out.append([a, b])
+            if out != f["out"]:
+                self.moved(f, False, out=out)
+            if out == [[0, f["size"]]]:
+                self.took("phone", f["id"], {}, True)
+
+    def took(self, head, id_, body, sure=False):
         """This device has it now, or says why not."""
         with self.lock:
             if f := self.files.get(id_):
                 if head not in f["to"]:
                     raise No(404, "file")
+                if head == "phone" and f["size"] > self.PAGE and not sure:              # its page can only guess
+                    return {}
                 if body.get("problem"):
                     why, short = tidy(body["problem"], 40), body.get("short")     # no room counts for all files of an errand
                     if short is None:           # an older app: it would fetch it anew with every word it hears
@@ -3948,8 +4016,8 @@ class Box:
                         if body.get("at") and split(body["at"])[0] == head:             # for the Ledger
                             f["at"] = {**f["at"], head: body["at"]}
                     # The files of an errand: the others hear about it when all are there, not 800 times
-                    self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head})
-                    if f["own"] and set(f["to"]) <= set(f["took"]) and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep
+                    self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head}, **({"sent": time.time()} if head == "phone" else {}))
+                    if f["own"] and set(f["to"]) <= set(f["took"]) and "phone" not in f["to"] and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep. What the phone's browser did with it nobody knows
                         gone(f["path"])
                     if not (f["errand"] and any(o["errand"] == f["errand"] and head in o["to"] and head not in o["took"] and not o["gone"] for o in self.files.values())):
                         self.one.went(f["from"], head)
@@ -3973,7 +4041,7 @@ class Box:
             st = os.stat(f["path"])
             if (st.st_size, st.st_mtime_ns) != (f["size"], f["mtime"]):         # changed since: offer it as it is now
                 new = self.offer(f["path"], f["to"], f["from"])
-                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"])
+                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"], out=[], date=new["date"])
                 raise No(409, "changed", "The file has just changed. Try again.")
         except OSError:
             self.moved(f, gone=True)
@@ -4014,7 +4082,10 @@ class Box:
             if q.get("sha") and not same(sha, q["sha"]):
                 gone(part)
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
+            known = dated(part, its_date(q))
             f = self.offer(part, to, head, own=to != ["box"], name=name, id_=id_, sha=sha); f["path"] = f["path"][:-5] + ".bin"
+            if not known:
+                f["date"] = 0
             with contextlib.suppress(No):
                 f["place"] = q["place"] if q.get("place") and split(q["place"])[0] == head else ""
             if "box" in to:
@@ -4481,7 +4552,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["errands"]:
                 with box.lock:
                     old = [e["id"] for e in box.errands.values() if e["state"] not in OPEN][:-30]
-                    return {"errands": [box.view(e) for e in box.errands.values() if e["id"] not in old], "heads": box.heads()}
+                    return {"errands": [box.view(e) for e in box.errands.values() if e["id"] not in old], "heads": box.heads(), **({"left": [len(box.left), sum(box.left)]} if box.left else {})}
             if part == ["vessel"]:
                 return {"notes": box.vessel.alive()}
             if part == ["heads"]:
@@ -4493,8 +4564,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
     def send(self, id_):
         """A file, from wherever the device left off. Always to be saved, never shown as a page."""
         f = self.box.fetch(self.head, id_)
-        size, first, last = f["size"], 0, f["size"] - 1
-        part = re.fullmatch(r"bytes=(\d{1,14})-(\d{0,14})", self.headers.get("Range", ""))
+        size, first, last, tag, had = f["size"], 0, f["size"] - 1, f'"{f["size"]:x}-{f["mtime"]:x}"', self.headers.get("If-Range")
+        part = re.fullmatch(r"bytes=(\d{1,14})-(\d{0,14})", self.headers.get("Range", "")) if had in (None, tag) else None         # a browser goes on only with the version it has begun
         if part and size:
             first, last = int(part[1]), min(int(part[2] or last), last)
             if first > last:
@@ -4504,15 +4575,19 @@ class Ear(http.server.BaseHTTPRequestHandler):
             self.send_response(206 if part and size else 200)
             if part and size:
                 self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
-            self.send_header("Accept-Ranges", "bytes"); self.send_header("X-Sum", f["sha"])
+            self.send_header("Accept-Ranges", "bytes"); self.send_header("ETag", tag); self.send_header("X-Sum", f["sha"])
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(f["name"]))
             self.rest(left, "application/octet-stream")
-            while left > 0 and (block := src.read(min(left, 1 << 18))):
-                if not self.box.still(self.who, self.key) or self.box.bye.is_set():
-                    return
-                self.wfile.write(block); left -= len(block); self.box.last[self.who] = time.monotonic()
-            if not left and last == size - 1:
-                self.box.served.add((id_, self.head))
+            try:
+                while left > 0 and (block := src.read(min(left, 1 << 18))):
+                    if not self.box.still(self.who, self.key) or self.box.bye.is_set():
+                        return
+                    self.wfile.write(block); self.wfile.flush(); left -= len(block); self.box.last[self.who] = time.monotonic()
+                if not left and last == size - 1:
+                    self.box.served.add((id_, self.head))
+            finally:
+                if self.head == "phone" and size > self.box.PAGE and tag == f'"{f["size"]:x}-{f["mtime"]:x}"':
+                    self.box.went_out(f, 0 if part and had else first, last + 1 - left)          # whoever goes on with this version has all before it
 
 
 # ------------------------------------------------------------------ the Go and the Thor
@@ -5048,6 +5123,12 @@ class Head:
         if any(f["id"] not in self.full for f in r["files"]):
             self.work.set()
 
+    def came(self, id_, path):
+        """When a file came. Its own date says when it was made."""
+        with contextlib.suppress(OSError):
+            return os.path.getmtime(self.path("got", id_))
+        return os.path.getmtime(path)
+
     def got(self, id_, half=False):
         """Where a file landed that came whole, or nothing. half: also when it was just about to."""
         if id_ not in self.landed:
@@ -5070,7 +5151,8 @@ class Head:
                 there.append(h + "!")
                 self.news(f"{f['id']}-{h}-full", "problem", no_room_on(h, [f]) if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
         if new := [h for h in there if h in HEADS]:
-            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} is on {row(YOUR[h] for h in new)} now." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
+            on = [h for h in new if h != "phone"]               # what the phone did with it nobody knows
+            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} " + " and ".join(([f"is on {row(YOUR[h] for h in on)} now"] if on else []) + (["has gone out to your phone"] if on != new else [])) + "." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
         if f["gone"] and "gone" not in was and set(f["to"]) - set(f["took"]):
             there.append("gone")
             self.news(f"{f['id']}-gone", "problem", f"{f['name']} never got to {row(YOUR[h] for h in f['to'] if h not in f['took'])}, so I stopped keeping it. Send it again if you still want it there.")
@@ -5268,8 +5350,10 @@ class Head:
         with open(item["path"], "rb") as f:
             while True:
                 f.seek(at); block = f.read(min(PIECE, max(0, size - at)))
+                if len(block) < min(PIECE, size - at):          # the rest will never come
+                    raise No(409, "changed", f"{item['name']} changed while it was being sent. Send it once more.")
                 self.brakes(len(block))
-                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"])})
+                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"]), "time": f"{st.st_mtime:.6f}"})
                 try:
                     r = self.ask("POST", f"/file?{q}", block)
                 except No as n:
@@ -5310,6 +5394,7 @@ class Head:
             many = sum(self.head in o["to"] for o in e.get("files", [])) > 5
             got = spot(os.path.join(self.downloads, clean(brief(e["words"], 50).rstrip(" …"))) if many else self.downloads, name)
             keep(self.path("got", f["id"]), {"path": got, "whole": False})      # before it gets its name, so a power cut in between can't make two of it
+            dated(part, f.get("time"))
             os.replace(part, got); self.scrap(f["id"])
             keep(self.path("got", f["id"]), {"path": got, "whole": True}, safe=False)
             if not f.get("errand"):
@@ -5609,7 +5694,7 @@ def state_of(me, fresh=True):
             r = me.ask("GET", "/errands", patience=2 if known["online"] else 1.2)
             if not known["online"]:
                 me.poke()                       # the PC is back
-            return {"online": True, "why": "", "heads": r["heads"], "errands": r["errands"], "kept": []}
+            return {"online": True, "why": "", "heads": r["heads"], "errands": r["errands"], "kept": [], "left": r.get("left")}
     return {"online": known["online"], "why": known["why"], "heads": known["heads"], "errands": sorted(known["errands"].values(), key=lambda e: e["made"]),
             "kept": [i for _, i in me.small() if i["kind"] == "errand"]}
 
@@ -5699,6 +5784,9 @@ def do_status(me, fresh=True, as_json=False):
         say.append("The mother box is on." + "".join(f" {cap(YOUR[h['head']])} is {'on' if h['on'] else 'off'}." for h in others))
     if me.head == "box":
         say.append(f"What your devices send here lands in {s['lands']}." + (" Not in Documents, because OneDrive would take it along." if s["cloud"] else ""))
+    if s.get("left"):
+        n, size = s["left"]; one = n == 1
+        say.append(f"On the mother box {'lies' if one else 'lie'} {count(n, 'file')} ({bytes_of(size)}) that Legion can't pass on, because its note about {'it' if one else 'them'} is damaged. {'It stays' if one else 'They stay'} there until you take {'it' if one else 'them'} or delete {'it' if one else 'them'}." + (f" Look in {os.path.join(me.at, 'files')} and in {os.path.join(me.at, 'store')}." if me.head == "box" else ""))
     going = [e for e in s["errands"] if e["state"] in OPEN]
     for e in going if s["online"] else []:
         what = f"\"{brief(e['words'], 90)}\""
@@ -5782,14 +5870,18 @@ def together(me):
     last = 0, None, {}
     for e in me.known["errands"].values():
         here = {f["id"]: p for f in e["files"] if me.head in f["to"] and (p := me.got(f["id"])) and os.path.isfile(p)}
-        if here and (at := max(map(os.path.getmtime, here.values())) + 5) > last[0]:         # a long answer is written right after them
+        if here and (at := max(me.came(i, p) for i, p in here.items()) + 5) > last[0]:         # a long answer is written right after them
             last = at, e, here
     return last
 
 
 def newest(me):
-    """What "that" is in "send that to my phone": the last result, file or words, or the last clip."""
+    """What "that" is in "send that to my phone", and since when it's here: the last result, file or words, or the last clip."""
     found = []
+    for n in listed(os.path.join(me.at, "got")):
+        r = read(os.path.join(me.at, "got", n), {}); path = isinstance(r, dict) and r.get("whole") and r.get("path")
+        if isinstance(path, str) and os.path.dirname(path) == me.downloads and os.path.isfile(path):
+            found.append((me.came(n[:-5], path), path))
     for folder in (me.downloads, os.environ.get("NABERIUS_CLIPS") or os.path.expanduser("~/Videos/Clips")):
         with contextlib.suppress(OSError), os.scandir(folder) as all_:
             found += [(f.stat().st_mtime, f.path) for f in all_ if f.is_file() and not f.name.startswith(".")]
@@ -5802,7 +5894,8 @@ def newest(me):
         path = os.path.join(me.at, "words", clean(f"Answer, {brief(words['words'], 50)}".rstrip(" …") + ".txt"))
         with open(path, "w", encoding="utf-8") as f:
             f.write(words["answer"] + "\n")
-    return path
+        at = time.time()
+    return at, path
 
 
 def do_send(me, what, words):
@@ -5810,10 +5903,10 @@ def do_send(me, what, words):
     to = [h for h in to if h != me.head]
     if not sure or not to:
         print("Where to? Say my Go, my Thor, my phone or the mother box."); return 1
-    path, here = newest(me) if what == "last" else os.path.abspath(os.path.expanduser(what)), {}
+    (came, path), here = newest(me) if what == "last" else (0, os.path.abspath(os.path.expanduser(what))), {}
     if what == "last":                          # several files of one errand are all meant
         at, errand, here = together(me)
-        here = here if not path or at >= os.path.getmtime(path) else {}
+        here = here if not path or at >= came else {}
         path = next(iter(here.values()), path)
     if path and sight and sight.kept(me.at, path):
         print("That's a picture a Claude took to look for a fault. It stays on this device."); return 1
