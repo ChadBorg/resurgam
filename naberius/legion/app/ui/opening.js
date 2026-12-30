@@ -37,7 +37,7 @@ export class Opening {
     const c = this.cave, {split: n, holds} = c.life.s; if (holds && !this.held) { this.held = true; c.ear.fires = 0 } if (n == null) return; if (n >= 0) return this.opens(1)
     try {
       const o = this.over || this.lays(); if (!o.behind) { o.behind = true; o.loud = c.ear.much; for (; !(this.ready ||= this.eaten.ready()).next().done;) { /* what isn't worked out yet */ } c.sights(); c.root.append(o.box) }
-      if (n < -2) { c.paint(); return o.g.drawImage(c.c, 0, 0) } o.n = n; this.takes(o, true); this.paints(); if (n === -1) this.sounds(o.loud, 1)
+      if (n < -2) { c.paint(true); return o.g.drawImage(c.c, 0, 0) } o.n = n; this.takes(o, true); this.paints(); if (n === -1) this.sounds(o.loud, 1)
     } catch (e) { slip(e); this.stops(); this.gone(); c.life.sits(); c.sights() }
   }
   // A touch, or a button: it's over within half a second. true: it was meant for him
@@ -50,10 +50,10 @@ export class Opening {
     const c = this.cave, o = this.over = {n: 0, each: 1, words: ""}, box = o.box = el("canvas", {class: "opening"}); box.width = W; box.height = H; for (const k of ["width", "height", "left", "bottom"]) box.style[k] = c.c.style[k]
     o.g = box.getContext("2d", {willReadFrequently: true}); o.image = new ImageData(W, H); o.to = new Uint32Array(o.image.data.buffer); box.addEventListener("pointerdown", e => { if (this.touched()) e.stopPropagation() }); return o
   }
-  // The cave as it is just now, dot by dot. sword: his blade lies before the picture and isn't split. It's what is different when he's painted without it
-  takes(o, sword) {
-    const c = this.cave, reads = () => { c.paint(); o.g.drawImage(c.c, 0, 0); return new Uint32Array(o.g.getImageData(0, 0, W, H).data.buffer.slice(0)) }, all = o.from = reads(); o.sword = null; if (!sword) return
-    this.moves.bare(c.life, true); try { o.from = reads() } finally { this.moves.bare(c.life, false) } for (let i = 0; i < all.length; i++) if (all[i] === o.from[i]) all[i] = 0; o.sword = all
+  // The cave as it is just now, dot by dot. him: he stands before the picture and isn't split with it. He is what's different when the room is painted without him
+  takes(o, him) {
+    const c = this.cave, reads = () => { c.paint(true); o.g.drawImage(c.c, 0, 0); return new Uint32Array(o.g.getImageData(0, 0, W, H).data.buffer.slice(0)) }, all = o.from = reads(); o.him = null; if (!him) return
+    this.moves.bare(c.life, true); try { o.from = reads() } finally { this.moves.bare(c.life, false) } for (let i = 0; i < all.length; i++) if (all[i] === o.from[i]) all[i] = 0; o.him = all
   }
   // The picture as it is just now is split, bleeds and burns away from the middle, and behind it everything is as it will be: he sits in his chair and reads, and the hands are there. each: so many moments of it with every picture
   opens(each, words = "") {
@@ -71,7 +71,7 @@ export class Opening {
   // It has a clock of its own: under the keyboard the cave's stands still
   beats() { const o = this.over; if (!o) return; o.due += 1000 / RATE; this.timer = setTimeout(() => { if (this.over !== o) return; const late = Math.floor((performance.now() - o.due) * RATE / 1000); if (late > 0) { o.due += late * 1000 / RATE } o.n += o.each * (1 + Math.max(0, late)); if (o.n > GONE) return this.gone(); this.paints(); this.beats() }, Math.max(1, o.due - performance.now())) }
   // The fire at the edge lights the wall behind it (walled.js)
-  paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to, o.sword); o.g.putImageData(o.image, 0, 0); if (o.n >= 0) this.cave.walled?.glows(this.eaten.opens()); this.veils(o.n < BARE && !this.quick) }
+  paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to, o.him); o.g.putImageData(o.image, 0, 0); if (o.n >= 0) this.cave.walled?.glows(this.eaten.opens()); this.veils(o.n < BARE && !this.quick) }
   veils(on) { const b = this.cave.hands?.box; if (b) Object.assign(b.style, {transition: on || this.quick ? "" : "opacity .2s linear", opacity: on ? 0 : 1}) }
   gone() { this.hushes(); clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; if (o) { this.veils(false); o.box?.remove(); this.cave.walled?.lets([W / 2, 0, W / 2, H]) } const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
   // Nobody looks, or the files take this page: nothing of it stays

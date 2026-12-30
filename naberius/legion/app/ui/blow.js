@@ -64,10 +64,10 @@ function trail(s, n) {
   for (const [far, k0, k1, w, m, l] of [[.95, .2, .97, 5, M.claw, .4], [.8, .45, .98, 3.4, M.batRim, 0], [.62, .3, .85, 2.4, M.batRim, -2]]) { const p = Array.from({length: 11}, (_, i) => { const k = lerp(k0, k1, i / 10), d = lerp(a.deg, b.deg, k) * R, r = far * lerp(tip(a), tip(b), k); return [lerp(a.F[0], b.F[0], k) + cos(d) * r, lerp(a.F[1], b.F[1], k) - sin(d) * r] }); s.line(p, p.map((_, i) => max(.6, w * i / 10)), m, {flat: true, lift: l}) }
   return s
 }
-// What the room needs for one of them (paint in scene.js): own says that these sheets are in the picture's dots already, between lies over his outer heads and under the one in the middle. bare: without the guard and the blade, for they lie before the picture when it's split
-export const paint = (n, bare = false) => { const o = at(n), id = "blow" + n; return {id: id + (bare ? "b" : ""), arms: id, own: true, between: () => arms(sword(o, "grip"), o.arms, "sleeves"), sheet: () => { const s = arms(trail(wide(), n), o.arms, "hands"); return bare ? s : s.lay(sword(o, "blade"), 0, 0) }, sleeves: wide} }
+// What the room needs for one of them (paint in scene.js): own says that these sheets are in the picture's dots already, between lies over his outer heads and under the one in the middle.
+export const paint = (n) => { const o = at(n), id = "blow" + n; return {id, arms: id, own: true, between: () => arms(sword(o, "grip"), o.arms, "sleeves"), sheet: () => { const s = arms(trail(wide(), n), o.arms, "hands"); return s.lay(sword(o, "blade"), 0, 0) }, sleeves: wide} }
 // He himself, in the state of the room
-export function stands(s, n, bare) {
+export function stands(s, n) {
   const {stance, near, heads, hem} = at(n), none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem, stance, near, back: null, beast: null, band: null, armL: none, armR: none})
-  for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0}, heads[h]); s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n, bare)}
+  for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0}, heads[h]); s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n)}
 }

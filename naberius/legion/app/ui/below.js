@@ -90,7 +90,8 @@ export class Cave {
   lets(pause = 0) { this.stage?.lets(); this.ahead = this.drawn = null; if (this.opening) this.opening.made = null; if (this.whims) this.whims.made = this.whims.book = null; if (pause) this.tight = Shell.clock() + pause }
   // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list. While that moves nothing is drawn at all
   bites() { if (!this.idle() || this.opening.near) return; if (Shell.clock() < (this.still || 0)) { this.waited = (this.waited || 0) + 1; return } this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
-  paint() { if (this.stage && this.life) { draw(this.stage, this.life.state); this.rings?.says(this.stage, this.life) } }
+  // quiet: only for a sheet that's laid before the cave (opening.js), the candles beside the sticks aren't told
+  paint(quiet) { if (this.stage && this.life) { draw(this.stage, this.life.state); if (!quiet) this.rings?.says(this.stage, this.life) } }
   // One play after the other. Whatever is asked for meanwhile waits its turn.
   // If one has a mistake in it, that goes into the log, he sits in his chair as if nothing had been (or it's empty, if he's called away), and the next one comes
   act(make) { const me = this, l = this.life; (this.plays ||= []).push(make); if (this.busy) return; this.busy = true; l.run((function* () { while (me.plays.length) { const opens = me.opens; me.opens = false; try { yield* me.plays.shift()() } catch (e) { slip(e); l.sits(); if (me.gone && !me.plays.length) A.empty(l, me.at) } if (!opens) me.rested = Shell.clock() + 1000 * APART } me.busy = false })(), "show") }

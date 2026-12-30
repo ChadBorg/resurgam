@@ -33,8 +33,8 @@ export function* blow(me, from = 0) {
     stands(s, n); if (n >= HITS - STILL) s.split = n - HITS; yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
 }
-// The same moment, on: without the blade, because that lies before the picture and isn't split with it
-export const bare = (me, on) => stands(me.s, me.s.split + HITS, on)
+// The same moment, on: the room without him, and nothing on the floor that says he's gone. He stands before the picture and isn't split with it (opening.js)
+export const bare = ({s}, on) => { s.away = s.bare = on; if (on) s.victim = null; else stands(s, s.split + HITS) }
 export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }
 // He has done it already not long ago: he comes out of the dark with the finished sword over his heads, and it comes down
 export function* short(me) { yield* gathers(me, true); yield* blow(me, 12) }
