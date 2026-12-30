@@ -50,6 +50,7 @@ const nearer = ([x, y], [u, v]) => { let best = [x, y], far = 1e9; for (let i = 
 // Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was
 export function follows(s) {
   const a = s.armL; if (!RESTING.on || !a || s.away || s.stands != null) { s.elbow = null; return }
+  if (a.quick) { s.elbow = {at: a.elbow.map(Math.round), late: false}; return }          // a blow: the elbow goes as fast as the hand, or the forearm would be twice as long for a moment
   const own = mine(a) || leads(a), to = (own ? place(a) : a.elbow).map(Math.round), e = s.elbow; if (!e || !e.late && !own) { s.elbow = {at: to, late: own}; return }
   const at = nearer(e.at, to); s.elbow = {at, late: own || at[0] !== to[0] || at[1] !== to[1]}
 }
