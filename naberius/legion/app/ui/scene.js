@@ -11,7 +11,7 @@ import {figure, sleeved} from "./stand.js"
 import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
-import {armed} from "./gun.js"
+import {held as armed} from "./held.js"
 import {piece, bullet, flash, smoke, pool} from "./gore.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
@@ -41,7 +41,7 @@ const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.ma
 const even = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? q(v, 100) : v]))          // the numbers as pose() writes them: one name, one picture
 // s says how everything stands. See rest() for what there is.
 export function draw(stage, s) {
-  const put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
+  const put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], hush = s.hush || 0, X = CX, Y = GY, U = Y - Math.round(s.up || 0)          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. grown: how far the dark has climbed up him, poured: how far he's been pulled through the seal. Then he's put together as one picture first, and the dark is laid on that
   const whole = s.grown > 0 || s.poured != null, heap = []
   // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
@@ -64,7 +64,7 @@ export function draw(stage, s) {
       const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.out) continue; if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
     }
-    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
+    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine) * (1 - .62 * hush), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
   })
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
@@ -110,7 +110,7 @@ export function draw(stage, s) {
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { if (a && (falls(a) || a.what === "press")) { const o = {kind: falls(a) ? "hangs" : "leans", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br - Math.round(low || 0)}; him("sleeved" + pose(o), () => sleeved(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}); continue } const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie"}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
   { const o = {breath: br, hunch: q(s.hunch || 0, 4), ...(free != null && {belt: free})}; him("yoke" + pose(o), () => yoke(o), X + chest, U + (s.fur || 0)) } if (s.lace) him("lace" + s.lace, () => lace(s.lace), X + chest, U - br); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.drawn && {in: s.drawn}), ...(s.bare && {bare: q(s.bare, 8)}), ...(free != null && {belt: free}), ...(s.slide && {slide: q(s.slide, 12)}), ...(s.give && {give: q(s.give, 5)}), ...(s.off && {off: true}), ...(s.kick && {kick: q(s.kick, 4)})}; him("lap" + pose(o), () => lap(o), X, Y) }
   }
-  const arms = (a, d) => { if (!a) return null; if (a.what === "gun") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), ...even(a.gun)}; return him("gun" + pose(o), () => armed(o), X, U, {flip: d < 0}) } const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((up || falls(a) || a.what === "press") && {way: [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]]}), ...(a.holds && {holds: a.holds}), ...(a.roll && {roll: a.roll}), ...(a.tail && {tail: q(a.tail, 5)}), ...(a.what === "cramp" && {how: q(a.how || 0, 10), out: q(a.out || 0, 5), glow: q(s.band ? (s.band.lit || 0) * (s.band.crack ?? 3) / 3 : 0, 3)})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
+  const arms = (a, d) => { if (!a) return null; if (a.what === "gun") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), ...even(a.gun)}; return him("gun" + pose(o), () => armed(o), X, U, {flip: d < 0, lift: .4 * hush}) } const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((up || falls(a) || a.what === "press") && {way: [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]]}), ...(a.holds && {holds: a.holds}), ...(a.roll && {roll: a.roll}), ...(a.tail && {tail: q(a.tail, 5)}), ...(a.what === "cramp" && {how: q(a.how || 0, 10), out: q(a.out || 0, 5), glow: q(s.band ? (s.band.lit || 0) * (s.band.crack ?? 3) / 3 : 0, 3)})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
   const dips = s.away ? null : s.right?.dip, looks = (h, d) => { const f = DIPS[h.dip].front, e = {dip: h.dip, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + sway + d * f[0], U + f[1] - Math.round(h.br ?? br), {flip: d < 0, lift: d > 0 ? .9 : 0}) }
   const outer = (h, d) => { if (h.dip != null) { const o = {dip: h.dip, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X + sway, U, {flip: d < 0}); if (DIPS[h.dip].front) looks(h, d); return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue}), ...(h.over && {flat: 1})}; him("side" + pose(o), () => side(h.over ? {...o, ears: FLAT} : o), X + sway + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
@@ -149,7 +149,7 @@ export function draw(stage, s) {
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   if (stage.spilled) { stage.spilled = false; return draw(stage, s) }          // no room was left on the sheet of parts, it began anew: so do we
-  stage.finish({time: t, floorY: FLOOR, pale: s.pale ?? 1, lamps, shift: s.shift, from: s.from, gone: s.gone,
+  stage.finish({time: t, floorY: FLOOR, pale: (s.pale ?? 1) * (1 - .55 * hush), lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
