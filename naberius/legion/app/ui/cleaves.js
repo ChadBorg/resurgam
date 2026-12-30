@@ -19,19 +19,19 @@ export function* gathers(me, made = false) {
   me.onSound?.("wings", made ? .55 : 1); me.onSound?.("dark", made ? .3 : 1); climbs(.15); show(flap(above, .9, 1.1)); yield 1; const mid = mixed(small, above, .55); mid.way = mid.way.map(([x, y]) => [x, y - 10]); mid.size = 1; climbs(.35); show(flap(mid, .55, .8)); yield 1; climbs(.55); show(flap(small, -.4, -.7)); yield 1
   s.beast = null; s.band = {lit: 1, crack: 3}; for (const k of made ? [.8, 1] : [.75, .92, 1]) { climbs(k); yield 1 } me.onFeel?.("thud"); if (!made) yield 1; else for (const k of [.4, .75]) { s.band = null; s.book = {...s.book, glow: 0}; s.poured = k; yield 1 }          // he sinks into the seal, and beside it he comes up again
   const falls = function* (n) { for (let i = 0; i <= n; i++) { s.grown = Math.round(24 * (1 - i / n)) / 24; s.flame = i >> 1 & 3; dark.heat = 1 - i / n; s.pale = 1.6 - .6 * i / n; yield i } }
-  if (made) { s.lash = null; poses(me, 0); stands(s, 14); for (const k of [.7, .35]) { s.poured = k; yield 1 } s.poured = null; me.onSound?.("claws", .5); yield 1; for (const i of falls(5)) { if (i === 2) breathless(me); yield 1 } Object.assign(s, {seals: null, grown: 0, pale: 1, wind: 0}); return }
+  if (made) { s.lash = null; poses(me, 0); stands(s, 14); for (const k of [.7, .35]) { s.poured = k; yield 1 } s.poured = null; me.onSound?.("claws", .5); yield 1; breathless(me); for (const _ of falls(5)) yield 1; Object.assign(s, {seals: null, grown: 0, pale: 1, wind: 0}); return }
   // behind the dark he comes up out of his knees, and stands
   s.lash = null; poses(me, 0); ready(me); for (const d of [12, 6, 2]) { s.up = 24 - d; s.stands = d / 12; yield 1 } s.up = 24; s.stands = 0; for (const i of falls(8)) { s.band = {lit: 1 - .85 * i / 8, crack: 3}; yield 1 }
   Object.assign(s, {seals: null, grown: 0, pale: 1, wind: 0})
 }
-// Half a second before the blow the cave holds its breath, and one hears only the blade in the air
-const breathless = me => { me.s.holds = true; me.onSound?.("wings", 0); me.onSound?.("dark", 0); me.onSound?.("falls") }          // 0 breaks off what still sounds: his breath is really held
+// Before the blow the cave holds its breath: its fires go out, and what still sounds breaks off (0). The last quarter of a second before the blow is really silent, and only in its second half one hears the blade come through the air (AIR). Out of that silence it falls
+const AIR = 3, breathless = me => { me.s.holds = true; me.onSound?.("wings", 0); me.onSound?.("dark", 0) }
 // The blow, picture by picture (blow.js). While the sword goes up a gust runs over the candles (wind). In the short form the blade glows as it lands: dark in between it would flash. It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through, and with that he has done it: the rest is a picture that falls apart. s.holds: the fires are to be silent. from: he has it in both hands already
 export function* blow(me, from = 0, brief = false) {
   const {s} = me, T = brief ? SHORT : LONG; me.hush("left", "mid", "right", "armR")
   for (let n = from; n <= HITS; n++) {
-    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .7); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (!brief && n === HITS - 9) s.wind = 0; if (n === HITS) me.onFeel?.("thud")
-    stands(s, n, brief && n === HITS ? 1 / 3 : 0); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
+    if (n === 1) me.onSound?.("cloth", .56); if (n === 5) { me.onSound?.("claws", .39); me.onFeel?.("tap") } if (n === UP + 6) me.onSound?.("cloth", 0); if (n === HITS - AIR) me.onSound?.("falls", .7); if (!brief && n === HITS - 9) s.wind = 0; if (n === HITS) me.onFeel?.("thud")
+    stands(s, n, brief && n === HITS ? 1 / 3 : 0); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { if (i === LOOKS - 3) { me.onSound?.("cloth", .8); breathless(me) } stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
   yield* vanishes(me, T)
 }

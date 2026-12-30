@@ -15,8 +15,8 @@ export const HOW = {
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
   shriek: [["shriek"], .5, -.45, .03], ribs: [["ribs"], .9, -.45, .06], strikes: [["strikes"], 1, -.35, .05], bite: [["bite"], 1, -.45, .03], sings: [["sings"], .88, -.4, 0], slices: [["slices"], .9, .1, 0],
-  // the chop: the blade through the air (half a second, it ends where the blow begins), the blow, the half that hangs in the flesh, the fire, and it tears loose (eaten.js, SPLITS says when and how loud)
-  falls: [["falls"], .55, .1, 0], cleft: [["cleft"], .77, 0, 0], takes: [["takes"], .78, .1, 0], eats: [["eats"], .38, .1, 0], loose: [["loose"], .5, -.4, 0],
+  // the chop: the blade through the air (three pictures long, it ends where the blow begins), the blow, the half that hangs in the flesh, the fire, and it tears loose (eaten.js, SPLITS says when and how loud)
+  falls: [["falls"], .8, .1, 0], cleft: [["cleft"], .88, 0, 0], takes: [["takes"], .78, .1, 0], eats: [["eats"], .38, .1, 0], loose: [["loose"], .5, -.4, 0],
   door: [["thud"], .62, .5, 0], latch: [["tap"], .55, .5, 0],          // "Leave" on the lower page: wood falls shut, and its iron a moment later
   bone: [["bone1", "bone2", "bone3", "bone4"], .7, 0, .06],          // his spine on the upper page is pulled along by one bone
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}

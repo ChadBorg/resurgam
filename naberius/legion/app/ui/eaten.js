@@ -15,7 +15,7 @@ const TOP = [[0, 3], [1, 8], [2, 15], [3, 22], [4, 29], [6, 40], [9, 51], [14, 6
 // While it only stands there it bleeds a little: from how far down, on which side, from when on, how far it runs. Not over his eyes
 const BEADS = [[14, 1, 2, 17], [60, -1, 4, 20], [112, 1, 3, 24], [168, -1, 5, 22], [196, 1, 7, 12]]
 // What is heard of the splitting. n: in which moment (24 a second, 0 = his blade is through), snd: its name in heard.js, v: how loud, side: -1 left to 1 right. The app asks for all of it at once, before his cave falls silent. n counts from the blow. That comes out of silence and is the loudest of all
-export const splits = (opens = OPENS) => [{n: 0, snd: "cleft", v: 1, side: 0}, {n: opens, snd: "loose", v: .9, side: -.3}, {n: opens + EATS - 1, snd: "eats", v: 1, side: .1}], SPLITS = splits()          // opens: when he only does it in short it opens sooner
+export const splits = (opens = OPENS) => [{n: 0, snd: "cleft", v: 1, side: 0}, {n: opens, snd: "loose", v: .64, side: -.3}, {n: opens + EATS - 1, snd: "eats", v: .71, side: .1}], SPLITS = splits()          // opens: when he only does it in short it opens sooner
 export class Eaten {
   constructor() { this.line = Int16Array.from({length: H + 60}, (_, y) => round(at(RUNS, y) + 2.6 * (cloud(floor(y / 2) * .4, 31, 2) - .5))); this.wide = Uint8Array.from({length: H}, (_, y) => max(2, min(5, round(1 + 5 * cloud(floor(y / 5) * .55, 57, 2) - y / 260)))) }          // where the crack runs, and how wide it is in each row
   get rough() { return this.rows ||= [y => cloud(floor(y / 4) * .7, -20, 1), y => cloud(floor(y / 4) * .7, 20, 1), y => cloud(y * .16, 40, 1), y => cloud(y * .15, 12, 1)].map(f => Float32Array.from({length: H}, (_, y) => f(y))) }          // how ragged the cut is in each row
