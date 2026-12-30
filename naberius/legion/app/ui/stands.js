@@ -1,7 +1,6 @@
 // The long gun is whole, and the two in it don't get along: one last time everything wants out. Then it's quiet, and heavy, and he stands it down beside him.
 import {ease, lerp, clamp, P} from "./play.js"
 import {MAT as M} from "./paint.js"
-import {GY} from "./scene.js"
 import {set} from "./room-life.js"
 import {mixed} from "./beast.js"
 import {ALL} from "./long.js"
@@ -14,13 +13,13 @@ export function* fights(me, gun) {
   const {s} = me, {left: l, right: r, mid: m} = s, {G, H, at, waits, to, knock} = gun; dusk(me, 1); G.gape = .6; G.lit = 1; yield* waits(P(8)); Object.assign(r, {look: 2, ear: 0, tip: 4}); me.onSound?.("whirl"); const kicks = [2, 10, 16, 21, 25, 28, 31, 33]; let turn = 0
   // everything on it wants out: every bone turns in its place, and the drum runs
   yield* waits(36, t => { const k = t / 36, f = .5 + .5 * k; turn += .1 + .5 * k; G.spin = turn % 6; G.gape = .7 + .3 * Math.sin(t * .7); G.lit = .8 + .2 * Math.sin(t * .35); const w = i => 1 - .42 * f * Math.max(0, Math.sin(t * .95 - i * .8)); G.grown = {...ALL, knuckles: [0, 1, 2, 3, 4, 5].map(w), ribs: [1 - .3 * f * Math.max(0, Math.sin(t * .7)), 1 - .3 * f * Math.max(0, Math.sin(t * .7 + 2))], fan: 1 + .12 * f * Math.sin(t * .6), plate: 1 - .3 * f * Math.max(0, Math.sin(t * .5 + 1))}
-    if (kicks.includes(t)) { H.jerk(.8 + .8 * k); knock((t % 2 ? 7 : -7) * f); me.onSound?.("splinter", .4 + .4 * k); if (t % 4 === 1) me.onFeel?.("tap"); splits(me, ...at([20 + 30 * Math.sin(t), 0]), 3, .9) } if (t === 9) Object.assign(l, {x: -9, tip: -2, ear: 1}); if (t === 20) { m.lid = .5; l.lid = .5 } })
+    if (kicks.includes(t)) { H.jerk(.8 + .8 * k); knock((t % 2 ? 7 : -7) * f); me.onSound?.("splinter", .4 + .4 * k); if (t % 4 === 1) me.onFeel?.("tap"); splits(me, ...at([20 + 30 * Math.sin(t), 0]), 3, .9) } if (t === 9) Object.assign(l, {x: -9, tip: -2, ear: 1}); if (t === 14) me.onSound?.("screech"); if (t === 20) { m.lid = .5; l.lid = .5 } })
   // It opens its jaws as far as they go, and then it bites its own barrel shut, from above and from below at once
   G.spin = Math.round(G.spin) % 6; G.grown = {...ALL}; G.lit = 1; for (const [v, n] of [[.8, 2], [1, 7]]) { G.gape = v; yield* waits(n) } G.gape = .4; yield* waits(1); G.gape = 0; me.onSound?.("latch", 1); me.onSound?.("thud", .7); me.onFeel?.("thud"); H.jerk(1.8); knock(-11); splits(me, ...at(TEETH), 12, .8); Object.assign(l, {x: -9, tip: -2, ear: .5}); m.look = -1; m.down = .4; yield* waits(P(9))
   // So his thumb goes up to the hammer: two teeth forward, one back. It's a head he bends there, and it holds against him. Nothing else on the whole gun stirs, and with every tooth something whines between clenched jaws, higher each time
   G.ears = .9; yield* to({thumb: 1}, 4); me.onSound?.("claws", .6); yield* waits(4)
   let was = 0; for (const [goal, n, rest] of [[.4, 4, 4], [.2, 1, 4], [.6, 5, 4], [.4, 1, 5], [1, 14, 0]]) {
-    const slips = goal < was, last = goal === 1, from = was; if (slips) { me.onSound?.("splinter", .9); me.onFeel?.("tap"); H.jerk(1.5); knock(-8); splits(me, ...at(HAMMER), 7, .7); l.lid = .5 } else { me.onSound?.(last ? "seal" : "whine", last ? 1 : .6 + goal); if (last) { me.onSound?.("whine", 1); l.ear = 1; m.lid = .5; s.chest = 1 } }
+    const slips = goal < was, last = goal === 1, from = was; if (slips) { me.onSound?.("splinter", .9); me.onFeel?.("tap"); H.jerk(1.5); knock(-8); splits(me, ...at(HAMMER), 7, .7); l.lid = .5 } else { me.onSound?.(last ? "whine3" : goal > .5 ? "whine2" : "whine"); if (last) { me.onSound?.("seal", .7); l.ear = 1; m.lid = .5; s.chest = 1 } }
     for (let i = 1; i <= n + rest; i++) { const k = Math.min(1, i / n), c = lerp(from, goal, last ? k * k : k), e = clamp((c - .4) / .6, 0, 1); G.cock = c; G.elbow = [lerp(HOLD.grown.elbow[0], SITS.elbow[0], e), lerp(HOLD.grown.elbow[1], SITS.elbow[1], e) + 2 * c]; G.deg = lerp(HOLD.grown.deg - 4 * c, SITS.deg, e); G.aim = lerp(HOLD.grown.aim, SITS.aim, e); if (!slips && i <= n && i % 2) { H.jerk(.3 + .7 * c); knock(i % 4 === 1 ? 2.4 * c : -2.4 * c) } if (last && i % 4 === 2) splits(me, ...at(HAMMER), 3, .8); if (!slips && i === n) { me.onSound?.("click", .5 + .5 * goal); me.onFeel?.("tap"); H.jerk(.9) } gun.put(); yield 1 } was = goal
   }
   // The last tooth holds, and nothing moves any more. It looks at him, and he looks at it

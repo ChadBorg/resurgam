@@ -1,13 +1,13 @@
 // The revolver. He's back from his round, the ring still on his finger, the hands crossed on his book, and one of the flock won't leave him alone.
-// Twice he only swats at it. Then he looks at the ring. What's left of the bat becomes the next six bullets, and the smoke is blown away as if nothing had been.
+// Twice he only swats at it. Then he looks at the ring. What's left of the bat grows into the gun, and that's what he stands down beside his chair.
 // At every moment there's one thing of the four: staff, creature, ring or gun. Called away in the middle, ends() sees to it that nothing stays behind.
 import {P, ease, lerp, clamp} from "./play.js"
 import {MAT as M} from "./paint.js"
-import {CX, GY, LIE} from "./scene.js"
+import {GY, LIE} from "./scene.js"
 import {set} from "./room-life.js"
 import {KEY, mixed} from "./beast.js"
 import {Hand, OX, OY, splits, lit, flap} from "./change.js"
-import {CROWN, LEANS, burns, tears, tightens, wound} from "./coils.js"
+import {CROWN, LEANS, burns, tears, wound} from "./coils.js"
 import {Gun, HOLD, AIM, MOUTH, dusk, spot} from "./aims.js"
 import {NONE} from "./long.js"
 import {grows} from "./grows.js"

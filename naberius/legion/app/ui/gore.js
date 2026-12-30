@@ -1,22 +1,7 @@
 // What becomes of the bat that didn't stop: the flash, the light that goes through it, the blood. Its bones are in long.js, for they are what the gun grows by. Every drawing has its own middle at 0,0.
 // Blood is dark red with every fire, and only the flash has the colour of the fire.
 import {MAT as M, Sheet, grain, cloud} from "./paint.js"
-import {flyer} from "./bat.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k
-// The bat while the shot goes through it. n: 1 only its shape, black before the fire, its eyes are out from here on. 2 to 4 the light stands behind it: its skin glows, the bones of its wings and its body stay black (so it is with a real one before the sun), and the skin tears open from the hole outwards
-export function struck(o, n) {
-  const s = flyer(o), d = s.data, cx = 0, cy = 2; if (n > 1) drops(s, 2 * n - 1, n)
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    const i = (y * s.w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, r = Math.hypot(X - cx, (Y - cy) * .8) + (n > 1 ? 5 : 2.4) * (cloud(X * .5 + 11, Y * .5 + 6, 2) - .5), v = grain(X >> 1, Y >> 1), put = (m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + Math.round(16 * l) }, skin = d[i] === M.batSkin, edge = d[i] === M.batRim
-    if (n === 1) { r < 2.4 ? put(M.white, 3) : r < 3.8 ? put(M.ember, 3) : put(M.dark, -7); continue }
-    const hole = 1.4 + n * .5; if (r < hole) { d[i + 3] = 0; continue }          // one sees the room through it
-    if (skin) { const f = cloud(X * .2 + 3, Y * .2 + 8, 2), far = Math.abs(X) / 30; if (n > 2 && f > (n === 3 ? .62 : .54) + .16 * far) { d[i + 3] = 0; continue } const vein = Math.abs(cloud(X * .3 + 40, Y * .16 + 2, 2) - .5) < .035; put(M.ember, (n === 4 ? -.4 : 1.6) - 2.6 * far - (vein ? 1.8 : 0) - (v > .7 ? .5 : 0)) }
-    else { const crack = Math.abs(cloud(X * .22 + 9, Y * .22 + 4, 2) - .5) < .02 + .012 * n; r < hole + .9 && v > .3 ? put(M.white, 2.4) : r < hole + 2.8 || crack && r < 5 + 3 * n ? put(M.ember, 2.4 - .1 * r) : edge ? put(M.eye, 1 - .06 * r) : put(M.dark, -4) }
-  }
-  return s
-}
-// Its head falls on its chest, by so much, and to the side
-function drops(s, by, aside) { const d = s.data, was = d.slice(), at = (x, y) => (y * s.w + x) * 4; for (let y = 0; y < s.oy - 8; y++) for (let x = s.ox - 9; x <= s.ox + 9; x++) d[at(x, y) + 3] = 0; for (let y = 0; y < s.oy - 8; y++) for (let x = s.ox - 9; x <= s.ox + 9; x++) { const i = at(x, y); if (was[i + 3]) for (let q = 0; q < 4; q++) d[at(x + aside, y + by) + q] = was[i + q] } }
 // Blood on the slab, w wide
 export function pool(w) { const s = new Sheet(44, 10, 22, 5); for (let y = -2; y <= 2; y++) for (let x = -w / 2; x <= w / 2; x++) { const e = (x / (w / 2 + .5)) ** 2 + (y / 2.6) ** 2; if (e < 1 + .2 * (grain(Math.round(x), y) - .5)) s.dot(x, y, M.eye, y < -.5 && e < .8 && grain(Math.round(x) >> 1, 7) > .5 ? -1 : -2.6) } return s }
 // The flash, out of the mouth and out of the gap before the cylinder. It lies along the barrel, 0,0 is the mouth. n: 0 the first picture, 1 the second, when it's already torn

@@ -2,7 +2,7 @@
 // Measured on a carbine of that kind, with the cylinder as the measure: butt nearly four, barrel five, the butt one and a half high at its end, the neck a good half. The butt is a wing: three bones out of one joint, the skin tight between them, and across their ends the plate that stands on the floor.
 // Barrel to the right, level. 0,0 is the upper left corner of the cylinder, up is minus.
 import {MAT as M, Sheet, smooth, grain} from "./paint.js"
-import {kit, head, barrel, mouth, wing, works, grip, glows, edged, sinks, box, SILVER} from "./revolver.js"
+import {kit, head, barrel, mouth, wing, works, grip, glows, edged, sinks, SILVER} from "./revolver.js"
 const R = Math.PI / 180, open = (p, n = 4) => smooth(p, n, false), round = (p, n = 4) => smooth(p, n), mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export const JOINT = [-6, 11], BEND = 47          // the grip turns round this point until it's the neck of the butt, by so much
 // Everything drawn inside lies turned round [cx, cy] and moved

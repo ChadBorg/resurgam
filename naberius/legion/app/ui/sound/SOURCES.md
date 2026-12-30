@@ -3,6 +3,6 @@ Made by our own code out of noise and three recordings that belong to everybody 
 - "Dry grass burning in open fireplace.ogg", public domain: the crackle in `fire` and `burns`
 - "Looking up a word in the dictionary.ogg", public domain: `page1` to `page3`, `paper`
 - "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `splinter`, `rips`, `coils`, `ring`, `split*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, a little of `slam`
-- The revolver (`boom`, `click`, `latch`, `whirl`, `wet`, `beat`, `seal`, `screech`, `huff`): noise and the same steps in stone, nothing else. How a real shot rises and falls was only measured on one
+- The revolver (`boom`, `click`, `latch`, `whirl`, `wet`, `beat`, `seal`, `screech`, `whine`, `choke`, `huff`): noise and the same steps in stone, nothing else. How a real shot rises and falls was only measured on one
 
 Which one belongs to what he does, how loud and from which side: `../heard.js`. One channel, 22050 Hz, 16 bit; nothing above 6 kHz worth the name, no pure tones, no hard beginnings. Each is as loud as a file can carry, and what a small loudspeaker can give (above 350 Hz) stands well in front of the deep: thumps have overtones, claws, paper and embers their own click.
