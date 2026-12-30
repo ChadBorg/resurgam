@@ -2,9 +2,10 @@
 import {el, fill} from "./dom.js"
 import {Main, HEADS, NAME, YOUR, headOf, join, last, renamed, store} from "./main.js"
 import {label, nameOf} from "./layers.js"
-import {sign, turned, relief, line} from "./small.js"
+import {sign, relief, line} from "./small.js"
+import {flips} from "./wakes.js"
 import {spell, spells} from "./spell.js"
-import {ROW} from "./wall.js"
+import {ROW, unit} from "./wall.js"
 import "./fresh.js"
 import "./patches.js"
 import {HOW, STRIKES, WALL} from "./heard.js"
@@ -14,6 +15,8 @@ import {size, day, clock, long, count, left, KIND} from "./kinds.js"
 const q = encodeURIComponent, SHORT = {box: "PC", go: "Go", thor: "Thor"}, arrow = (a, b) => `${NAME[a] || NAME.thor} to ${NAME[b] || NAME.thor}`, short = (a, b) => `${SHORT[a] || "Thor"} to ${SHORT[b] || "Thor"}`, WENT = {going: "on its way", waiting: "waits", stopped: "stopped", failed: "broke off"}, over = j => j.state !== "going" && j.state !== "waiting"
 // cast: the name is a spell (spell.js). The line keeps it when it's drawn again. false: it stays a word among spells
 export const row = (r, s, name, less, end, bad, cast) => (r.sign = s, r.word = cast ? r.word?.word === name ? r.word.again() : spell(name) : null, r.classList.toggle("plain", cast === false), fill(r, el("span", {class: "icon"}, s), el("div", {class: "txt"}, cast ? el("div", {class: "name"}, r.word.e) : Array.isArray(name) ? el("div", {class: "name"}, el("span", {}, name)) : label(name), less && el("div", {class: "less" + (bad ? " bad" : "")}, less)), end && el("div", {class: "end"}, end)))
+// The picture beside a line, and the very same one if the line had it before: a new one wouldn't know what it was just doing (wakes.js)
+export const again = (r, name, of = name) => { of += unit(); return r.sign?.of === of ? r.sign : Object.assign(sign(name), {of}) }
 // Errands, their questions and the notes have the names legion.py gives them, and errands.mjs holds this to them. n: everything the PC knows, the oldest first, or only what changed since. Gives what has just ended
 const STATE = {waiting: "Waits", working: "At it", asking: "Asks you something", done: "Done", failed: "Didn't work", stopped: "Stopped"}, OPEN = ["waiting", "working", "asking"]
 export const hears = (news, n) => {
@@ -91,7 +94,7 @@ Object.assign(Main.prototype, {
     const first = !store("read"); store("read", 1)          // the first time it says how his writing is read, whatever line one stands on
     return {tool: "gear", row: name => R().findIndex(r => r[0] === name), count: () => R().length, item: () => null, title: () => ({name: "Settings", spell: true, right: `Legion ${M.st.app}`}), draw(r, i) {
       // Each line has a picture of its own. Switched off it's the other one of the two, on the same piece of the wall
-      const l = R(), [name, now, , pic, , plain, , sub] = l[i], is = now(), key = "set " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; const was = r.word; row(r, c, name, "", name === "Words as spells" ? [is, el("i", {class: spells.on ? "folds open" : "folds"})] : is, false, !plain); r.firstChild.classList.add("wide"); turned(c, mark)
+      const l = R(), [name, now, , pic, , plain, , sub] = l[i], is = now(), key = "set " + name, mark = is === "off" ? pic + "-" : pic, c = again(r, mark, key); r.key = key; const was = r.word; row(r, c, name, "", name === "Words as spells" ? [is, el("i", {class: spells.on ? "folds open" : "folds"})] : is, false, !plain); r.firstChild.classList.add("wide"); flips(c, mark)
       for (const [k, v] of Object.entries({sub, last: sub && !l[i + 1]?.[7], drops: sub && performance.now() - opened < 250})) r.classList.toggle(k, !!v)
       NAMES.shut(r, was, i, M.list)
     }, side: i => [first && spells.on && el("h2", {}, "These signs are his writing. Go to one and it turns into words."), R()[i]?.[4] && el("p", {}, R()[i][4].call ? R()[i][4]() : R()[i][4])], keys: i => [["a", R()[i]?.[6] || "Change"], ["b", "Back"]], now: () => true,

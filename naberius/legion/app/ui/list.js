@@ -2,7 +2,7 @@
 // A row is as high as a course of the wall, a picture takes two: at rest it always ends on a joint.
 import {el} from "./dom.js"
 import {ROW, unit} from "./wall.js"
-import {shine} from "./small.js"
+import {lights, rests} from "./wakes.js"
 import {hold} from "./fall.js"
 const WIDE = 60
 export class List {
@@ -27,7 +27,7 @@ export class List {
   // Where one stands, in points from the beginning of the list
   spot(i = this.i) { return [i % this.cols * this.cell, Math.floor(i / this.cols) * this.tall] }
   // A row that's no longer seen is used again, also by other pages: nothing of what it was may stick to it, and no name that was a spell
-  off(r) { r.remove(); r.classList.remove("day", "sub", "last", "drops", "patch", "ver"); if (r.casts) { for (const s of r.casts) { s.lit = false; s.settles() } r.casts = null; r.key = "" } if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
+  off(r) { r.remove(); rests(r.sign); r.classList.remove("day", "sub", "last", "drops", "patch", "ver"); if (r.casts) { for (const s of r.casts) { s.lit = false; s.settles() } r.casts = null; r.key = "" } if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
   clear() { for (const r of this.rows.values()) this.off(r); this.rows.clear() }
   set(n, i = 0, top = null, wall = false) { cancelAnimationFrame(this.soon); this.soon = 0; this.was = null; this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
   // Between a plain list and a wall of pictures nothing is drawn until set() says what there is: with the old number and the old place the new page would be asked for lines it hasn't got, and break off.
@@ -39,7 +39,9 @@ export class List {
     for (const [i, r] of this.rows) if (i < first || i >= end) { this.off(r); this.rows.delete(i) }
     for (let i = first; i < end; i++) { let r = this.rows.get(i); if (r && !again) continue; if (!r) { r = this.spare.pop() || el("div", {class: "row", role: "option"}); r.dataset.i = i; this.lay(r, i); this.rows.set(i, r); this.all.append(r) } this.draw(r, i, i === this.i); this.shade(r, i) }
   }
-  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } r.word?.light(!far, this.hurry, Math.min(2, far)); if (r.casts) for (const s of r.casts) s.light(!far, this.hurry, Math.min(2, far)); if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2); if (r.nail) hold(r.nail, !far) }
+  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } r.word?.light(!far, this.hurry, Math.min(2, far)); if (r.casts) for (const s of r.casts) s.light(!far, this.hurry, Math.min(2, far)); if (r.sign) lights(r.sign, far ? far === 1 ? 1 : 0 : 2); if (r.nail) hold(r.nail, !far) }
+  // The picture of the line one stands on, if it's one that is awake
+  get awake() { const s = !this.quiet && this.rows.get(this.i)?.sign; return s?.wakes ? s : s?.s }
   // What one has just left stays warm for a breath, then it's as dark as the rest
   left(r) { if (!r) return; r.classList.add("warm"); clearTimeout(r.warmT); r.warmT = setTimeout(() => r.classList.remove("warm"), 260) }
   redraw(i) { const r = this.rows.get(i); if (r) { r.key = ""; this.draw(r, i, i === this.i); this.shade(r, i) } }
