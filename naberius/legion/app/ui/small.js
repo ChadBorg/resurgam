@@ -25,8 +25,10 @@ function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
   keep(name, c); return c
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
-// The buttons of the controller, laid of bones as in the lowest row. letters: A and B past each other, B in front where they're the other way round. house: Home, and it burns while it's held for him
-const BONY = {letters: () => pair(1), "letters-": () => pair(0), house: () => paint("home", {is: "held", t: 1500}), "house-": () => paint("home")}
+// The buttons of the controller, laid of bones as in the lowest row. letters: A and B past each other, B in front where they're the other way round. house: Home, and it's lit while it's held for him
+// The same house line for line, but lit: its lines glow, and what's alight stands in its door. While it catches fire, as in the lowest row, one can't tell for a moment that it's a house
+const hearth = () => { const p = paint("home"), d = new Uint8ClampedArray(p.d.buffer.slice(0)); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const i = 4 * (y * p.w + x), v = d[i], door = (x === 10 || x === 11) && (y === 14 || y === 15); if (!d[i + 3] || Math.hypot(x - 11, y - 12) > 6.3) continue; const c = door ? [255, 226, 150] : v > 0x90 ? [240, 126, 52] : v > 0x40 ? [130, 38, 18] : v > 0x18 ? [44, 14, 8] : [18, 6, 4]; for (let k = 0; k < 3; k++) d[i + k] = c[k] } return {...p, d: new Uint32Array(d.buffer)} }
+const BONY = {letters: () => pair(1), "letters-": () => pair(0), house: hearth, "house-": () => paint("home")}
 const large = name => !!HIS[name] || !!BONY[name], known = name => large(name) || !!SIGN[name]
 // The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
 export const sign = (name, head = "") => { if (!known(name) && known(name.replace(/-$/, ""))) name = name.replace(/-$/, ""); const own = large(name), k = own || SIGN[name] ? name : "other", c = own ? cut(...LARGE, "sign") : cut(SIGN[k][0].length, SIGN[k].length, "sign"); c.dataset.sign = k; c.dataset.head = HOT[head] ? head : ""; return shine(c, 0) }
