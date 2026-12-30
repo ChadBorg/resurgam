@@ -30,7 +30,7 @@ export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, f
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v) }
 // How a flame stands when nobody has moved the air yet
 // Which form each has: beside each other never the same, and more of them lean to the left, for the air of the cave goes that way
-const FORM = [[2, 0, 2, 1, 1], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
+const FORM = [[1, 0, 2, 1, 0], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
 const born = (i, k, h, w) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, form: FORM[i][k], high: REST[size], tip: 0, torn: 0, lick: 0, spark: false} }
 export const still = GROUPS(0, 0).map((g, i) => g.list.map(([, , h, w], k) => born(i, k, h, w)))
 // The light of a group when nobody has moved the air yet: how bright, and how far it has wandered to the side and up
