@@ -355,6 +355,16 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("feel " + what);
     }
 
+    final Map<String, String> made = new ConcurrentHashMap<>();         // what its maker has written down about the rings round the sticks: nothing, unless a test puts it there
+
+    @Override public File lamps() {
+        return new File(top, "lamps");
+    }
+
+    @Override public String made(String name) {
+        return made.get(name);
+    }
+
     @Override public void hear(Sounds sounds) {
         asked.add("hear");
     }

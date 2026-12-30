@@ -51,6 +51,7 @@ final class Shell implements Carrier.Home {
     final Fresh fresh;
     final Sight sight;
     final Shown shown;
+    final Fire fire;
     final Slips slips;
     volatile boolean veiled;                            // the page has something of its own over the picture: the hands are for that
     private String later = "";                          // whose screen was looked at when they went
@@ -92,9 +93,37 @@ final class Shell implements Carrier.Home {
             // nothing waited
         }
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
+        Fire.Home ring = new Fire.Home() {
+            @Override public String made(String name) {
+                return phone.made(name);
+            }
+
+            @Override public String kept(String name) {
+                return phone.kept(name);
+            }
+
+            @Override public void keep(String name, String value) {
+                phone.keep(name, value);
+            }
+
+            @Override public void log(String words) {
+                phone.log(words);
+            }
+
+            @Override public void shown(JSONObject what) {
+                all("rings", what, 0);
+            }
+
+            @Override public void changed() {
+                tellState();
+            }
+        };
+        fire = new Fire(new Rings(phone.lamps(), ring), ring);
+        fire.start(this::clock);
         sight = new Sight(line, hands, new Sight.Home() {
             @Override public void sight(JSONObject state) {
                 if (state.optString("state").equals("calling")) veiled = false;
+                fire.look(state.optString("state"));
                 if (state.optString("state").equals("over") && state.optString("see").equals("box") && state.optString("why").matches("broken|unreached|engine"))
                     Shell.this.slips.add("sight", state.optString("why"), "", "", "box", System.currentTimeMillis());      // the others the PC sees by itself
                 all("sight", state, 0);
@@ -208,8 +237,8 @@ final class Shell implements Carrier.Home {
         boolean linked = line.linked();
         String why = !linked ? "unlinked" : online ? "" : this.why.isEmpty() ? "asking" : this.why;      // nobody has said yet that it doesn't answer
         return Text.object("linked", linked, "online", linked && online, "look", look, "why", why, "words", linked && online && !look ? OLD : why.isEmpty() ? "" : Away.words(why),
-                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "far", tooFar(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold")),
-                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "sparing", sight.sparing(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"),
+                "can", Text.object("speak", facts.optBoolean("speak"), "wake", canWake(), "far", tooFar(), "notify", facts.optBoolean("notify"), "tilt", facts.optBoolean("tilt"), "hold", facts.optBoolean("hold"), "fire", fire.there()),
+                "set", Text.object("swapab", buttons.swapab, "feel", !phone.kept("feel").equals("off"), "sound", !phone.kept("sound").equals("off"), "volume", volume(), "drives", !phone.kept("drives").equals("off"), "shown", shown.open(), "sparing", sight.sparing(), "touch", facts.optBoolean("touch"), "hold", facts.optBoolean("held"), "fire", fire.there() ? fire.set() : null,
                         "second", phone.kept("second").isEmpty() ? "auto" : phone.kept("second")),
                 "version", fresh.state(), "app", facts.optString("app"), "webview", facts.optString("webview"), "android", facts.optInt("android"), "fake", false);
     }
@@ -454,6 +483,7 @@ final class Shell implements Carrier.Home {
     }
 
     void sense(JSONObject what) {
+        fire.spare(what.optBoolean("saver") || !what.optBoolean("plugged") && what.optInt("battery", 100) < 16);
         all("sense", what, 0);
     }
 
@@ -648,6 +678,7 @@ final class Shell implements Carrier.Home {
     }
 
     private void set(boolean online, String why) {
+        fire.line(online, !online && line.linked() && !why.isEmpty() && !why.equals("asking"));
         synchronized (this) {
             this.online = online;
             this.why = why;
@@ -756,6 +787,9 @@ final class Shell implements Carrier.Home {
             case "feel":
                 if (!phone.kept("feel").equals("off") && w.optString("what").matches("tap|thud|stamp|tear|crackle|pulse")) phone.feel(w.optString("what"));
                 break;
+            case "glows": fire.glows(w); break;
+            case "flare": fire.flare(w.optString("what"), w); break;
+            case "rings": fire.watch(w.optBoolean("on")); break;
             case "sounds":
                 hands.execute(() -> {
                     JSONArray missing = new JSONArray(), names = Text.list(w, "names");
@@ -828,6 +862,7 @@ final class Shell implements Carrier.Home {
                     again();                            // the PC hears it with the next question
                 }
                 if (w.has("sparing")) sight.sparing(w.optBoolean("sparing"));
+                if (w.optJSONObject("fire") != null) fire.set(w.optJSONObject("fire"));
                 if (w.has("feel")) phone.keep("feel", w.optBoolean("feel") ? "" : "off");
                 if (w.optString("second").matches("auto|activity|presentation|off")) {
                     phone.keep("second", w.optString("second"));

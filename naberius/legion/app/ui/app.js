@@ -1,5 +1,6 @@
 // The beginning. The same page runs on both screens; the shell says which part this one has.
 import {hears, says} from "./pages.js"
+import "./fire-page.js"
 import "./screen.js"
 import "./failed.js"
 import {Main, PLACE} from "./main.js"

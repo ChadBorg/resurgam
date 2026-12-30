@@ -55,7 +55,7 @@ export class Main {
     if (!s.linked) this.pour()                              // nothing waits any more
     if (s.online && was && !was.online) { this.dawning = !!this.page?.broken?.(); this.waking = 0 }
     this.offline(); if (was?.online && !s.online && s.why === "silent" && this.page?.files && this.headNow !== "thor" && this.pages.length < 2) this.reload(); if (s.online && (!was || !was.online)) { this.pour(); this.devices(); if (was) this.reload() }
-    this.newer?.()
+    this.newer?.(); this.card?.()
   }
   offline() {                                               // a moment of silence at the beginning is no trouble
     const s = this.st, quiet = s.why === "asking"; clearTimeout(this.offT); if (s.online || !s.linked) { this.off.hidden = true; this.beside(); return } if (quiet && performance.now() - this.began < 2000) { this.offT = setTimeout(() => this.offline(), 2100); return }
@@ -81,7 +81,7 @@ export class Main {
   }
   // Every place in the rail has a course of its own; between the devices and the tools one stays free if there's room
   shelved() { const G = this.geo; if (!G) return; const all = Math.floor((G.H - G.head + ROW) / ROW), gap = this.places.length < all ? 1 : 0; this.places.forEach((p, i) => { p.y = G.head - ROW + (i + (i > 2 ? gap : 0)) * ROW; const t = p.y * this.u + "px"; if (p.b.style.top !== t) p.b.style.top = t }) }
-  badges() { const run = this.open_().length + this.behind, ask = this.news.errands.filter(e => e.question).length; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
+  badges() { const run = this.open_().length + this.behind, ask = this.news.errands.filter(e => e.question).length; if (ask > (this.knocks || 0)) Shell.flare?.("asks"); this.knocks = ask; for (const [s, n] of [["archive", run], ["box", ask]]) { const t = this.tools.find(t => t.s === s); t.badge.hidden = !n; t.badge.textContent = n } }
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
@@ -182,9 +182,10 @@ export class Main {
   // --- buttons and touches
   tap(i) { this.flicker(); const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.press("a") }
   button(b) {
-    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, this.does(b.name)); const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
-    const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again)
+    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, this.does(b.name)); const now = performance.now(), way = /^(up|down|left|right)$/.test(b.name) && this.stands(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
+    const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again); if (way && way !== this.stands()) Shell.flare?.("move", {way: b.name})
   }
+  stands() { return [this.zone, this.pickRail, this.list.i, this.nth, this.pages.length].join() }          // where one is just now: for the fire round the sticks, which leans where one goes (rings.js)
   toRail() { const p = this.page; this.pickRail = Math.max(0, this.places.findIndex(x => (p.tool ? x.s === p.tool : x.h === this.headNow))); this.zone = "rail"; this.railed(); this.quietly(true); this.glide(); this.keys() }
   toList() { this.zone = "list"; this.railed(); this.quietly(false); this.glide(); this.keys() }
   quietly(on) { this.list.quiet = on; const r = this.list.rows.get(this.list.i); if (r) this.list.shade(r, this.list.i); this.glow() }
@@ -203,7 +204,7 @@ export class Main {
   // One slab for what went well and one for what didn't; a new word takes the place of the old one. It never lies on the name of the place: if there's no room beside that,
   // the short form, and if that doesn't fit either, a course lower. While a question is asked it waits
   say(words, bad, wax, short) {
-    if (!words) return; const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.untold ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
+    if (!words) return; if (bad) Shell.flare?.("fails"); const k = bad ? "bad" : "good", S = this.saying ||= {}; if (this.layers.asking) { (this.untold ||= {})[k] = [words, bad, wax, short]; return } if (S[k]) clearTimeout(S[k].t); else { const e = el("div", {class: "say " + k}); this.says.append(e); S[k] = {e} }
     const e = S[k].e, put = w => fill(e, wax && drop(line(wax)), el("span", {}, w)), way = this.head.firstElementChild, room = this.layers.top ? 1e4 : this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 14 * this.u; this.says.classList.remove("low"); put(words); if (short && e.offsetWidth > room) put(short); this.says.classList.toggle("low", this.says.offsetWidth > room)
     S[k].t = setTimeout(() => { e.remove(); S[k] = null; if (bad) { this.broke = []; this.unborn = 0 } else this.landed.clear() }, bad ? 7000 : 3600)
   }
@@ -296,7 +297,7 @@ export class Main {
   unpick() { this.pick = null; this.device(this.trailWas) }
   async copy(files, to) {
     const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row = this.row.concat(mine); row.keep(); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); row.keep(); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
-    this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); this.burnt()
+    this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); Shell.flare?.("send", {of: headOf(files[0].at), back: /^(app|thor):/.test(to)}); this.burnt()
   }
   open_() { return [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting") }
   // What waits for its turn: row.js

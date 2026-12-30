@@ -67,7 +67,13 @@ interface Phone {
     /** For somebody who looks at this device's screen. */
     Scene scene();
 
-    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps). {ok, words} */
+    /** The folder where the device has its lamps: the rings round the sticks are two of them, where there are any. */
+    File lamps();
+
+    /** What the maker of the device has written down about those rings, letter for letter; null: nothing, or nobody may read it. "other": "1" if another app that colours them may be at it. */
+    String made(String name);
+
+    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps), or stops the other app that colours the rings: "rings". {ok, words} */
     void allow(String what, Later then);
 
     /** Who this device is for Apollo on the PC. Made the first time. */

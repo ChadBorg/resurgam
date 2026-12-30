@@ -249,9 +249,11 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link rows looks pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "rings fire sounds tally papers link rows looks pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
+                    case "rings": Embers.rings(new File(top, "rings")); break;
+                    case "fire": Embers.fire(new File(top, "fire")); break;
                     case "link": link(); break;
                     case "tally": tally(); break;
                     case "rows": rows(); break;

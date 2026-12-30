@@ -1,0 +1,58 @@
+// "Fire in the sticks": what the owner may set about the light round the Thor's sticks. Beside the lines two small rings show what the real ones show, from the very numbers that were written.
+// What burns when, and the rules for it, are in Fire.java; what the page may say and hear is in SHELL.md. Without rings nothing of this is there.
+import {el} from "./dom.js"
+import {Main} from "./main.js"
+import {row} from "./pages.js"
+import {sign, turned, canvas} from "./small.js"
+import {HIS} from "./his.js"
+import {BURNS} from "./burns.js"
+import {sticks} from "./sticks.js"
+const HUES = [["auto", "by itself", "Like the candles. When a file burns, it's the fire of the device it comes from: red for the PC, blue for the Go, green for the Thor."], ["ember", "embers", "Dark and red, like wood that has almost burnt down."], ["gold", "gold", "A bright, yellow fire."], ["blue", "pale blue", "Pale blue, as sulphur burns."], ["violet", "violet", "Violet, as potash burns."]]
+const QUICK = ["calm", "like a candle", "lively"], TO = [
+  ["candles", "The candles", "candle", "It flickers with the candles beside the sticks. Off: a quiet light."],
+  ["rest", "When it's quiet", "hangs", "Nobody has done anything for a moment: it breathes, down to a deep red and slowly up again."],
+  ["menu", "Your steps in the list", "print", "It goes with you like the candle on the screen: down it stands up tall, up it ducks, to the side the stick over there flares."],
+  ["him", "What he does", "he", "He falls asleep, and it breathes slowly and low. He gets up, and it swells with him."],
+  ["files", "Files on their way", "letter", "What you send goes from the left stick to the right one, what you fetch comes back. A letter that he burns catches, flares and sinks."],
+  ["warns", "Questions, and what fails", "rift", "It ducks when the mother box asks you something, and chokes when something didn't work."],
+  ["looks", "A lost line", "smoke", "Your PC doesn't answer any more: it's blown out and catches again. Until the PC is back, its breath is redder."],
+  ["game", "Over a game", "cold", "While you look at another device's screen a small ember stays, and nothing moves in it. Off: the light goes out until you're back."]]
+// From now on sign() knows them as well. The cracked stone is the very one of "What didn't work". Switched off nothing burns behind it, and it lies in the dark
+const DARK = {4: "3", 3: "2", 2: "1", 1: "k", d: "c", c: "b", b: "a", g: "k", G: "k", H: "k", q: "k"}
+Object.assign(HIS, BURNS, {"rift-": HIS.rift.map(r => r.replace(/./g, t => DARK[t] || t))})
+Object.assign(Main.prototype, {
+  // For two seconds what was pressed counts, not what the shell says: its answer to the first of three quick presses may only come after the third, and the fourth would begin from there
+  burns() { const f = this.st.can?.fire && this.st.set.fire, w = this.fired; return f && w && performance.now() - w.at < 2000 ? {...f, ...w.o} : f },
+  fires({card, ...o}) { const w = this.fired, now = performance.now(); this.fired = {at: now, o: {...(w && now - w.at < 2000 ? w.o : {}), ...o}}; Shell.set({fire: card ? {...o, card} : o}); Object.assign(this.st.set.fire, o); this.list.fill(true); this.sided() },          // card: only for the shell, here it would ask
+  // While Bifrost has them nobody here knows what they show, so they stay dark.
+  // They're drawn as long as one of these pages is open: then the shell tells what it writes. As soon as something comes that nobody sees any more, it's told so
+  two(...pages) {
+    const c = this.pair ||= canvas(96, 66); this.pairs = pages; if (!c.drawn) { c.drawn = true; sticks(c, {l: [0, 0, 0], r: [0, 0, 0]}) }
+    Shell.onRings = r => { if (this.over || !this.pairs.includes(this.page)) { Shell.onRings = null; return Shell.rings(false) } const f = this.burns(); sticks(c, f && f.other && !f.on ? {l: [0, 0, 0], r: [0, 0, 0]} : r) }; Shell.rings?.(true); return c
+  },
+  fireRow() { return this.burns() && ["Fire in the sticks", () => this.burns()?.on ? "on" : "off", () => this.open(this.firePage()), "sticks", "His fire burns in the rings of light round the sticks. How bright, which colour, and what it answers to."] },
+  firePage() {
+    const M = this, f = () => M.burns() || {}, next = (list, now, way) => list[(list.indexOf(now) + way + list.length) % list.length], upto = n => Array.from({length: n}, (_, i) => i + 1), hue = () => HUES.find(h => h[0] === f().hue) || HUES[0]
+    const both = () => f().other && (f().on ? "Bifrost may be at them as well, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it." : "Bifrost colours them just now, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it, then this one lights itself.")
+    // [name, how it stands, what a press does: 1 one on, -1 one back, sign, words]
+    const R = [["Fire in the sticks", () => f().on ? "on" : "off", () => M.fires({on: !f().on, ...(f().on ? {} : {card: "seen"})}), "sticks", () => both() || (f().on ? "Only burns while Legion is open. When you leave, the light goes back to what you set in the Thor's own menu. If it's off there, it stays off." : "Now the rings show the colour from the Thor's own menu again, without a flicker. If it's off there, they're dark.")],
+      ["How bright", () => `${f().bright} of 10`, w => M.fires({bright: next(upto(10), f().bright, w)}), "bright", "The Thor's own menu keeps its brightness, this is only for his fire."],
+      ["Colour", () => hue()[1], w => M.fires({hue: next(HUES.map(h => h[0]), hue()[0], w)}), "vial", () => hue()[2]],
+      ["How strongly it reacts", () => `${f().wild} of 5`, w => M.fires({wild: next(upto(5), f().wild, w)}), "flame", "1 hardly moves, 5 flares and ducks."],
+      ["How quickly", () => QUICK[f().quick - 1], w => M.fires({quick: next([1, 2, 3], f().quick, w)}), "quick", "How soon it follows the candles, and how long a breath takes: nine seconds, seven or five."],
+      ["What it answers to", () => { const n = (f().to || []).length; return n === TO.length ? "everything" : n ? `${n} of ${TO.length}` : "nothing" }, () => M.open(Q), "answers", "Eight things, each on or off.", "Open"]]
+    const has = k => (f().to || []).includes(k), S = TO.map(([k, name, pic, words]) => [name, () => has(k) ? "on" : "off", () => M.fires({to: TO.map(t => t[0]).filter(t => t === k ? !has(k) : has(t))}), pic, words])
+    // x: what X does in this line, if anything
+    const page = (name, way, rows, x = () => null) => ({tool: "gear", under: true, count: () => rows.length, item: () => null, title: () => ({name, way}), draw(r, i) { const [name, now, , pic] = rows[i], is = now(), key = "fire " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; row(r, c, name, "", is); r.firstChild.classList.add("wide"); turned(c, mark) }, side: i => [el("div", {class: "view"}, M.two(P, Q)), el("p", {}, rows[i][4].call ? rows[i][4]() : rows[i][4])],
+      keys: i => [["a", rows[i][5] || "Change"], x(i) && ["x", x(i)[0]], ["b", "Back"]].filter(Boolean), now: () => true, again: () => M.sided(), press(b, i) { if (b === "a") rows[i][2](1); else if (b === "x") x(i)?.[1](); else if (b === "b") M.back() }})
+    const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S), P = page("Fire in the sticks", ["Settings"], R, i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost()] : null)
+    return P
+  },
+  async bifrost() { const r = await Shell.allow("rings"); this.say(r.words, !r.ok) },
+  // Bifrost had the rings before us. The first time that is so, it's said, once. After that only the page says it
+  async card() {
+    if (!this.burns()?.card || !this.st.linked || this.carded || this.telling) return; this.carded = this.telling = true; while (this.layers.asking || this.torn) await new Promise(r => setTimeout(r, 500)); if (this.over) return
+    const c = this.burns()?.card && await this.layers.choose("His fire can burn round your sticks", [{name: "Show me Bifrost", less: "Stop it there or uninstall it. Back here, the fire lights itself", sign: "sticks"}, {name: "Not now", less: "It's in the settings, under “Fire in the sticks”", sign: "gear"}], {text: "Bifrost colours those rings just now, and both can't run at once."})
+    Shell.set({fire: {card: "seen"}}); if (this.st.set.fire) this.st.set.fire.card = false; this.telling = false; if (c?.name === "Show me Bifrost") await this.bifrost(); this.newer?.()
+  }
+})
