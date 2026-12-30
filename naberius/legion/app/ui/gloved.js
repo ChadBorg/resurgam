@@ -20,7 +20,7 @@ const CX = 124, GY = 190
 export const stage = ([x, y]) => [CX + NEAR.z * x, GY + NEAR.y + NEAR.z * y], home = ([x, y]) => [(x - CX) / NEAR.z, (y - GY - NEAR.y) / NEAR.z]
 // ---- his arm. Only his wrist and how the hand points are given, [picture, wrist, aim]; the elbow comes from them, so that upper arm and forearm are 36 and 27 in every picture. BACK: how far the cloth gives way, so one sees his wrist
 export const BACK = 7, SHOULDER = [41, -75.6], ON_ = 14, LAST = home([129 + SHIFT[0], 108 + SHIFT[1]])
-const WAY = [[0, [GUN.grip[0] + ON_, GUN.grip[1] + 1], GUN.aim], [RING, [-11, -60], 1], [OPENS, [3, -47], 0], [OPENS + 4, [13, -41], 7], [SNAP, [13, -40], 4], [SHUT, [17, -46], -4], [SHUT + 3, [12, -39], 6], [SHUT + 6, [12.4, -40.6], 3], [PUSH, [12.4, -40.6], 3], [BURST - 1, [13, -41.4], 0], [BURST + 2, [16, -50], 10], [TAKES, LAST, TURN], [LONG, LAST, TURN]]
+const WAY = [[0, [GUN.grip[0] + ON_, GUN.grip[1] + 1], GUN.aim], [RING, [-11, -60], 1], [OPENS, [6, -47], 0], [OPENS + 4, [17.6, -41], 7], [SNAP, [18, -40], 4], [SHUT, [22, -46], -4], [SHUT + 3, [17, -39], 6], [SHUT + 6, [17.4, -40.6], 3], [PUSH, [17.4, -40.6], 3], [BURST - 1, [18, -41.4], 0], [BURST + 2, [18, -50], 10], [TAKES, LAST, TURN], [LONG, LAST, TURN]]
 export const near = n => n >= SNAP && n < HOME
 //   after the strong moment his hand sinks out of the way of his face, the glove with it, by whole dots
 export const LOW = [-7, 18], sinks = n => { const k = soft(seg(n, SINKS, SINKS + 8)); return LOW.map(v => Math.round(v * k)) }
@@ -36,9 +36,9 @@ const STRAIGHT = [[[20, -12], [32, -19], [43, -20], [50, -19], [61, -15]], [[23,
 const INSIDE = [-1.5, -.5, .5, 1.5].map(d => [[31 - Math.abs(d), d * 8.6], [44, d * 5], [56, d * 3.4], [66, d * 3], [76, d * 2.6]])
 const G = ([x, y]) => { const c = Math.cos(TURN * R), s = Math.sin(TURN * R), u = x - 118, v = y - 108; return [u * c - v * s, u * s + v * c] }
 export const GLOVE = [[[152, 77], [159, 71], [169, 62], [178, 54], [203, 50]], [[161, 87], [176, 75], [187, 69], [195, 63], [221, 61]], [[161, 97], [179, 92], [190, 88], [198, 86], [220, 75]], [[163, 108], [176, 109], [187, 110], [196, 109], [214, 99]]].map(f => f.map(G))
-const THUMB = {fist: [[6, -8], [12, -15], [19, -17], [23, -16], [28, -15]], straight: [[6, -8], [14, -21], [21, -33], [26, -41], [33, -48]], glove: [[118, 95], [127, 79], [133, 66], [139, 58], [164, 52]].map(G)}
-//   the four strips when the barrel is burst: it has torn open at the side, so one flies up between thumb and first finger and three hang down, and his fingers are free. Straight, snapped at the joints. Then each swings up onto its finger
-const FLARE = [[[42, -10], [55, -21], [67, -29], [79, -38], [88, -43]], [[42, 13], [57, 23], [71, 31], [84, 41], [92, 46]], [[38, 14], [49, 28], [58, 40], [68, 52], [74, 58]], [[33, 13], [38, 28], [41, 42], [47, 55], [50, 62]]]
+const THUMB = {fist: [[6, -8], [12, -15], [19, -17], [23, -16], [28, -15]], straight: [[6, -8], [15, -20], [11, -31], [4, -36], [-6, -39]], glove: [[118, 95], [127, 79], [133, 66], [139, 58], [164, 52]].map(G)}
+//   the four strips when the barrel is burst: it has torn open along one side and hangs down in one piece like a broken jaw, well below his fingers, so that above it there's only his hand. The strips part when they swing up. Straight, snapped at the joints
+const FLARE = [[[44, 21], [54, 33], [63, 44], [73, 55], [79, 62]], [[37, 25], [47, 38], [56, 50], [64, 59], [69, 66]], [[29, 28], [39, 42], [48, 54], [56, 65], [61, 71]], [[21, 30], [31, 45], [40, 57], [47, 66], [52, 72]]]
 //   the bars on his forearm: two go past the wrist, one on each side, and beyond the cuff each is two, all of another length. In flight; struck into the sleeve; and spread as in the glove
 const BARS_ = {leap: [[[-3, -12], [-8, -36], [-27, -47]], [[-6, -11], [-27, -30], [-52, -27]], [[-6, 11], [-30, 26], [-54, 17]], [[-3, 12], [-10, 34], [-30, 40]]], bite: [[[-10, -13], [-24, -20], [-33, -13]], [[-10, -11], [-34, -11], [-54, -4]], [[-10, 12], [-30, 10], [-44, 4]], [[-10, 13], [-24, 21], [-39, 25]]], fan: [[[77, 95], [47, 108]], [[65, 113], [43, 127]], [[76, 144], [49, 146]], [[98, 149], [66, 160]]].map(q => [[-3, 0], ...q.map(G)])}
 export const pose = n => {
@@ -55,8 +55,8 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 export const plates = n => {
   const l = clad(n), [dx, dy] = sinks(n), whole = n >= LONG, out = skin(n)
   return l.length && {x: SHIFT[0] + dx - CX, y: SHIFT[1] + dy - GY, make: () => {
-    if (whole) return glove({flip: true}); const s = glove({flip: true, only: n >= BARS ? [...l, "sleeve"] : l}); if (out >= 1) return s
-    const b = glove({flip: true, only: [...l.filter(q => !SKINS.includes(q)), "sleeve"]})
+    if (whole) return glove({flip: true, same: true}); const s = glove({flip: true, same: true, only: n >= BARS ? [...l, "sleeve"] : l}); if (out >= 1) return s
+    const b = glove({flip: true, same: true, only: [...l.filter(q => !SKINS.includes(q)), "sleeve"]})
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const u = 247 - (x - s.ox) - 112, v = y - s.oy - 107, d = Math.hypot(u, v) / 46, w = .16 * (chance(Math.round(Math.atan2(v, u) * 14), 3) - .5) + .1 * (chance(x >> 1, y >> 1) - .5); if (d > out + w && d < 1.06 - out * .8 + w) for (let i = (y * s.w + x) * 4, j = 0; j < 4; j++) s.data[i + j] = b.data[i + j] } return s }}
 }
 // a torn piece of iron along a way: from its root to a real point, its edges in teeth of uneven length that lean to the tip. w: how wide at the root and before the point
@@ -73,14 +73,14 @@ const spike = (p, q, w, bright = .45, ink = "P1", light = "PR") => {
 const iron = (p, q, ink = "P1", light = "P3") => { p.l("K", [...q, q[0]], 2); p.p(ink, q); p.l(light, q.slice(1, Math.max(3, q.length >> 2)), 1) }
 // ---- the pieces, each on a pen that lies in the frame of his wrist
 //   his hand, his own black with the pale line round it, lighter planes on the back and on each finger, sinews; k: how large a dot of the frame is. hurt: where teeth and iron have been
-function hand(h, k, {F, T}, hurt = 0) {
+function hand(h, k, {F, T}, hurt = 0, calm = false) {          // calm: few lines, so that one sees the hand and not its parts
   const small = k < 1, t = w => Math.max(1, w * k), palm = [[-2, -8], [4, -8.4], [7, -12], ...F.map((f, i) => [f[0][0] + 1, f[0][1] + (i === 0 ? -4 : i === 3 ? 4 : 0)]), [7, 13], [4, 8.6], [-2, 8.4]], all = [T, ...F], flesh = all.map((f, i) => [f.slice(0, 4), i ? (small ? 6.6 : 9) : 10, small ? 5 : 6])
   for (const [q, w, e] of flesh) h.l(small ? "K" : "PR", q, t(w) + 2, t(e) + 2); h.l("PR", [...palm, palm[0]], 2); if (small) h.l("PR", flesh[0][0], t(10) + 2, t(5) + 2); for (const [q, w, e] of flesh) h.l(small ? "P2" : "P1", q, t(w), t(e)); h.p("P2", palm)
-  for (const [i, f] of all.entries()) { if (small) break; const up = f.slice(0, 4).map(([x, y]) => [x, y - 1.4]); h.l(k === 1 ? "P2" : "P3", up.slice(i ? 0 : 1), t(4.4), t(2.6)); if (k === 1) h.l("P3", up.slice(i ? 0 : 1).map(([x, y]) => [x, y - 1]), 2.4, 1.4); if (k === 1) for (const j of [1, 2]) h.l("PR", [mix(f[j], f[j - 1], .12), mix(f[j], f[j + 1], .12)].map(([x, y]) => [x, y - 2.4]), 1.6, 1.4) }          // each finger has its light on the upper side, brightest on the joints
+  for (const [i, f] of all.entries()) { if (small || calm && i) break; const up = f.slice(0, 4).map(([x, y]) => [x, y - 1.4]); h.l(k === 1 ? "P2" : "P3", up.slice(i ? 0 : 1), t(4.4), t(2.6)); if (k === 1) h.l("P3", up.slice(i ? 0 : 1).map(([x, y]) => [x, y - 1]), 2.4, 1.4); if (k === 1) for (const j of [1, 2]) h.l("PR", [mix(f[j], f[j - 1], .12), mix(f[j], f[j + 1], .12)].map(([x, y]) => [x, y - 2.4]), 1.6, 1.4) }          // each finger has its light on the upper side, brightest on the joints
   if (small) {          // in the room his hand is calm and black, so that the jaw is what one reads: the outline, black air between the fingers, one crease in each, one sinew
-    for (const [i, f] of F.entries()) { h.l(["P3", "P2", "P2", "P2"][i], f.slice(0, 4).map(([x, y]) => [x, y - .4]), t([6, 6.4, 6, 5][i]), t(4)); const [x, y] = f[1]; h.l("K", [[x + 1.6, y - 6], [x + 2.4, y + 6]], 1) }
+    for (const [i, f] of F.entries()) { h.l("P3", f.slice(0, 4).map(([x, y]) => [x, y - .4]), t([6, 6.4, 6, 5][i]), t(4)); const [x, y] = f[1]; h.l("K", [[x + 1.6, y - 6], [x + 2.4, y + 6]], 1) }
     const a = mix(F[1][0], [0, 0], .1), b = mix(F[1][0], [0, 0], .74); h.l("P3", [a, b], 1.4)
-  } else { h.p("P3", [[10, -8], [F[0][0][0] - 3, F[0][0][1]], [F[1][0][0] - 2, F[1][0][1]], [F[2][0][0] - 4, F[2][0][1]], [18, 6], [9, 3]]); for (const f of F.slice(0, 3)) { const a = mix(f[0], [0, 0], .12), b = mix(f[0], [0, 0], .8); h.l("K", [[a[0], a[1] + 1.4], [b[0], b[1] + 1]], 1); h.l("PR", [a, b], 1) } }
+  } else if (calm) for (const [i, f] of F.entries()) { h.l("P2", f.slice(0, 4).map(([x, y]) => [x, y - 1.2]), 5, 3); for (const j of [1, 2]) { const [x, y] = f[j]; h.l("K", [[x + 2, y - 4], [x + 2.6, y + 4]], 1) } if (i < 2) h.l("P3", f.slice(0, 3).map(([x, y]) => [x, y - 2.6]), 1) } else { h.p("P3", [[10, -8], [F[0][0][0] - 3, F[0][0][1]], [F[1][0][0] - 2, F[1][0][1]], [F[2][0][0] - 4, F[2][0][1]], [18, 6], [9, 3]]); for (const f of F.slice(0, 3)) { const a = mix(f[0], [0, 0], .12), b = mix(f[0], [0, 0], .8); h.l("K", [[a[0], a[1] + 1.4], [b[0], b[1] + 1]], 1); h.l("PR", [a, b], 1) } }
   for (const f of all) { h.l("K", f.slice(3), t(6.4), 2); h.l("G3", f.slice(3), t(4.6), 1); h.l("L", f.slice(3).map(([x, y]) => [x, y - .8]), t(2), 1) }
   if (hurt) for (const [i, f] of F.entries()) for (const [j, l] of [[0, 9], [1, 5]]) { const [x, y] = mix(f[j], f[j + 1], .3); h.l("B1", [[x, y - 2], [x + 1, y + 2]], 2.4, 1.4); if ((i + j) % 2) h.l("B1", [[x, y + 2], [x - 1, y + l]], 1.4, 1); h.l("B2", [[x, y - 1], [x, y + 1]], 1) }
 }
@@ -130,8 +130,8 @@ export function gloved({n = 0, only = null} = {}) {
   }
   if (!shut && on("gullet")) Near.jaws(f, {open, part: "back"})
   const go = i => slam(seg(n, SLAMS[i] - 2, SLAMS[i])), out = slam(seg(n, BURST - 1, BURST + 2)), sway = n >= BURST + 2 ? Math.sin((n - BURST) * 1.7) * 1.4 : 0, burst = n >= BURST, peel = (i, is) => { if (burst && on(is) && n < SLAMS[i]) Near.strip(h, mix(mix([44, 56, 68, 80, 95].map(x => [x, (i - 1.5) * 4]), FLARE[i].map(([x, y], j) => [x, y + sway * j / 4 * (i % 2 ? 1 : -1)]), out), GLOVE[i], go(i)), i, {inside: 1 - go(i), calm: .6 + .4 * go(i), claw: n < SLAMS[i] - 1 ? 0 : 1}) }
-  for (const i of [3, 0, 2, 1]) if (n < SLAMS[i] - 1) peel(i, "behind"); const B = bites(h, T, n); if (burst && on("lumps")) for (let i = 0; i < 4; i++) if (n < SLAMS[i]) { const [x, y] = mix(F[i][0], F[i][1], .2 + .8 * (1 - go(i)) * out), w = [-5, -6, 7, 7][i] * (1 - go(i)), q = [[x - 7, y + w - 3], [x + 3, y + w - 6], [x + 9, y + w - 1], [x + 4, y + w + 5], [x - 4, y + w + 4]]; iron(h, q, "G1", "G3") }          // the drum in four pieces, under his fingers
-  if (on("jaw") && n >= ROLLS && n < TAKES) Near.jawbone(B.low); if (on("hand") && n < LONG) hand(h, 1, o, shut ? 1 : 0)
+  for (const i of [3, 0, 2, 1]) if (n < SLAMS[i] - 1) peel(i, "behind"); const B = bites(h, T, n);   if (burst && on("lumps")) for (const [i, e] of [[0, -1], [3, 1]]) if (n < SLAMS[i]) { const g = 1 - go(i), [x, y] = mix(F[i][0], F[i][1], .2 + .4 * g * out), w = e * (4 + 7 * out) * g, q = [[x - 9, y + w - 4], [x + 2, y + w - 7], [x + 11, y + w - 2], [x + 6, y + w + 5], [x - 6, y + w + 5]]; iron(h, q, "P1", "P3") }          // the drum in two pieces, outside his fingers
+  if (on("jaw") && n >= ROLLS && n < TAKES) Near.jawbone(B.low); if (on("hand") && n < LONG) hand(h, 1, o, shut && !burst ? 1 : 0, burst && n < SLAMS[1])
   if (on("frame") && n >= SNAP && n < SLAMS[1]) { const q = soft(seg(n, BURST, SLAMS[1])); Near.frame(h.turned([0, 0], 0, 1, [mix(shut ? 0 : 5 * far, 4, q), 0])) }
   for (const i of [2, 1, 3, 0]) if (n >= SLAMS[i] - 1) peel(i, "barrel")
   if (!burst) {
@@ -141,7 +141,7 @@ export function gloved({n = 0, only = null} = {}) {
   if (on("ring") && burst && n < SLAMS[0]) { const [x, y] = mix(F[0][0], F[0][1], 1.1); h.l("K", [[x - 1, y - 6], [x + 2, y + 5]], 5); h.l("G2", [[x - 1, y - 6], [x + 2, y + 5]], 3); h.l("L", [[x - 1, y - 6], [x, y - 3]], 1) }
   // the bat's head: on the upper jaw, then on the drum. There it wheels round like a chained dog and bites his thumb, straight across it, low down: the lower jaw is behind the thumb, the skull before it, and the claw stands out above. In the burst it hangs on by its teeth
   if (on("head") && n < TAKES) {
-    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -21 - 9.6 * open + 2 * far]; Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, jaw: keys([[SNAP, 16], [SHUT, 4], [ROLLS, 10]], n)}) } else {
+    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -19 - 9.6 * open + 2 * far]; for (const [a_, b_, c_, m_] of [[-7, -2, 0, "S1"], [3, 1, 2, "S2"], [-2, 0, -2, "P3"]]) { const q = [[at[0] + a_ * .7, -11 - 9 * open], [at[0] + a_ * .5 + c_, (at[1] - 11 - 9 * open) / 2], [at[0] - 2 + b_, at[1] + 1]]; h.l("K", q, 4.4, 4); h.l(m_, q, 2.4, 1.8) } Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, jaw: keys([[SNAP, 16], [SHUT, 4], [ROLLS, 10]], n)}) } else {
       const J = B.high.at([-7, -4]), root = h.at(n < BURST ? [43, -14] : [40, -13]), q = [root, mix(root, J, .5), J]; st.l("K", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 9, 7); st.l("P2", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 6.6, 5); st.l("PR", [q[0], [q[1][0], q[1][1] - 1.6], q[2]].map(([x, y]) => [x, y - 2]), 1); for (const k_ of [.3, .7]) { const [x, y] = mix(root, J, k_); st.l("K", [[x - 1, y - 4], [x + 1, y + 3]], 1.4) }
       Near.skull(B.high); const wet = seg(n, ROLLS + 3, BURST); for (const x of [15.4, 9.6]) { const [a_, b_] = B.high.at([x, 3]); st.l("B2", [[a_, b_], [a_, b_ + 3 + (x > 12 ? 12 : 7) * wet]], 2, 1) }
     }
