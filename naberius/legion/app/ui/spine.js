@@ -66,7 +66,7 @@ export function plate(k, far) {
 // of the others does what the one before it did, a little later, and swings a little further than it should
 export class Chain {
   constructor(n) { this.n = n; this.size = n + 2 + 2 * SPARE; this.off = new Float32Array(this.size); this.fast = new Float32Array(this.size); this.root = new Float32Array(n + 1); this.shake = new Float32Array(n + 1); this.came = new Uint8Array(this.size); this.own = Float32Array.from({length: this.size}, (_, i) => PULL.step.own * ((i & 1 ? 1 : -1) * .6 + (grain(i, 5) - .5) * .8));          // no bone swings in step with the next
-     this.was = []; this.t = 0; this.goal = 0; this.scale = 1; this.way = 1; this.taut = 0; this.still = true; this.runs = -1 }
+    this.was = []; this.t = 0; this.scale = 1; this.way = 1; this.taut = 0; this.still = true; this.runs = -1 }
   at(k) { return this.off[k + 1 + SPARE] }
   // Every bone one can see hangs where it should and hardly moves
   get calms() { for (let k = -1; k <= this.n; k++) if (Math.abs(this.at(k)) >= .5 || Math.abs(this.fast[k + 1 + SPARE]) > 30) return false; return true }

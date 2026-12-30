@@ -200,7 +200,7 @@ const TALL = "3,1", TOP = [114, -90], LOW = [108, -84]
 const TEND = {
   // a run of wax: he breaks a drop off, looks at it, and flicks it away
   *wax(me, g, called) {
-    const {s} = me; g.tip = 5; for (const [d, n] of [[1, 3], [2, 9]]) { g.does = d; yield n } if (called()) return; s.draught[3] = 1; g.does = 3; yield 5; me.onSound?.("tap"); s.held = {x: 110, y: -84}; s.draught[3] = 0; yield 4; for (const [d, x, y, n] of [[6, 111, -91, 3], [8, 117, -104, 2], [4, 99, -123, 3]]) { g.does = d; Object.assign(s.held, {x, y}); yield n }
+    const {s} = me; g.tip = 5; for (const [d, n] of [[1, 3], [2, 9]]) { g.does = d; yield n } if (called()) return; s.draught[3] = 1; g.does = 3; yield 5; me.onSound?.("tap"); s.held = {x: 110, y: -84}; s.draught[3] = 0; yield 4; for (const [d, x, y, n] of [[6, 111, -91, 3], [8, 117, -99, 2], [4, 99, -123, 3]]) { g.does = d; Object.assign(s.held, {x, y}); yield n }
     g.tip = -3; g.near = 3; yield* waits(30, called); const q = s.held; s.held = null; if (called()) return; g.jaw = .25; g.does = 8; me.puff(q.x, q.y, {vx: 1.5, vy: -1.1, g: .13, slow: .99, floor: 166, life: 40, m: M.cwax, lift: 1, w: 2, h: 2}); yield 2; g.does = 1; yield 1; g.jaw = 0; yield 5; g.does = 0; g.tip = g.near = 0
   },
   // a wick that smokes and flickers: he wets two claws and sets it straight. Then it burns taller than before
