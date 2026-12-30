@@ -7,6 +7,7 @@ import {LOWER, UPPER, tooth, apart, peeks, uppers, lowers, lifted, gums} from ".
 import {winds} from "./winds.js"
 import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pierced} from "./gauntlet.js"
 import {FANS, fan, gloved} from "./worn.js"
+import {OFF, creeps, pulls} from "./creeps.js"
 import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
 
 const K = .8
@@ -632,6 +633,7 @@ function stuck(s, [x, y], up, grow, top, turned = [0, 0, 0]) {          // top: 
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
 export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0, lit = 0, far = 0, worn = null, leaf = 0, free = false, soft = false, iron: on = null} = {}) {          // iron: the glove from his gun is on it (worn.js). tail: how many turns of the ring's creature lie on his arm (winds.js). worn: the gauntlet is on it. holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+  if (on?.off && !on.pull) { const o = arguments[0]; return creeps(arm({...o, iron: null}), on.off < OFF ? arm({...o, iron: {...on, pull: pulls(on.off)}}) : null, on, {wrist, elbow, roll}) }          // it's on its way into the ring, or out of it
   if (worn?.wash !== undefined) {          // the last step from the case to the glove: down from the claws it settles into its real shape. wash: how far, in dots from the wrist
     const {wash, trap, ...rest} = worn, o = arguments[0], S = arm({...o, worn: {trap, ...rest}}), G = arm({...o, worn: {flip: worn.flip, lit: worn.lit, lit2: worn.lit2, slide: worn.slide}}); for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const X = x - S.ox, Y = y - S.oy; if (Y >= wrist[1] + wash + ((X % 4) + 4) % 4 - 2) continue; const gx = X + G.ox, gy = Y + G.oy, k = (y * S.w + x) * 4, i = (gy * G.w + gx) * 4, in_ = gx >= 0 && gy >= 0 && gx < G.w && gy < G.h; for (let c = 0; c < 4; c++) S.data[k + c] = in_ ? G.data[i + c] : 0 } return S }
   const broad = worn?.trap === undefined ? 150 : 172, high = worn?.trap === undefined ? 0 : 20, s = what === "gun" || free ? new Sheet(170 + far, 220, 30 + far, 190) : new Sheet(broad, 150 + high, 30, 135 + high), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; glove = on && {...on, what, roll}; const at = cuff(s, elbow, wrist, what, way, free, soft, {...(worn && {worn}), roll: /^(swing|turn|cramp)$/.test(what) ? roll : 0, ...(/^(under|grasp|take|grip)$/.test(what) && {to: front})}); const rear = worn?.trap === undefined ? null : new Sheet(broad, 150 + high, 30, 135 + high); if (rear) maiden(rear, wrist, {...worn, door: worn.trap})
