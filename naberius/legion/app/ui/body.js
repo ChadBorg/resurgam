@@ -2,6 +2,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. A sleeve is always worked out for the arm on the right of the picture.
 import {MAT as M, Sheet, grain} from "./paint.js"
 import {leg as standing} from "./stand.js"
+import {hemmed} from "./wrist.js"
 const flip = p => p.map(([x, y]) => [-x, y])
 const lerp = (a, b, k) => a + (b - a) * k
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
@@ -45,7 +46,7 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false} 
   }, 0)
   return k
 }
-export function back({elbow, wrist, b = 0, towards = false}) { const s = new Sheet(84, 84, -14, 102); sleeve(s, elbow, wrist, {b, towards}); return s }
+export function back({elbow, wrist, b = 0, towards = false, lift = false}) { const s = new Sheet(84, 84, -14, 102); sleeve(s, elbow, wrist, {b, towards}); if (lift) hemmed(s, wrist); return s }          // lift: the hand is lifted straight at us, see wrist.js
 
 // The trunk: the coat's sides, and between its lapels a black chest
 export function trunk({breath: b = 0, bare = false} = {}) {          // bare: without the belt, it belongs to his lap then

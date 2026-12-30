@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {WRIST, HANDS, comes, ends, drawn, gape, mouth, square} from "./wrist.js"
+import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -118,7 +118,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 export function cuff(s, elbow, wrist, what, way, hand = {}) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
   const bare = comes(what, elbow, wrist), end = bare && what === "lie" ? drawn(elbow, wrist) : bare ? ends(way && !square(what) ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
-  if (!way) sleeve(s, elbow, end, {front: true, towards: what === "lie"})
+  if (!way) { sleeve(s, elbow, end, {front: true, towards: what === "lie"}); if (atUs(what, elbow, wrist)) hemmed(s, wrist) }
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = end, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
@@ -140,9 +140,14 @@ export function cuff(s, elbow, wrist, what, way, hand = {}) {          // way: o
     s.group(() => { s.poly([on(-8, -7.4), on(1, -gape(what)), on(1, gape(what)), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, gape(what), 2.2, hand); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) })
     if (what === "case" || what === "hang") for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (s.data[(y * s.w + x) * 4] !== M.rim) continue; const p = (x - s.ox + .5) / s.z - end[0], q = (y - s.oy + .5) / s.z - end[1]; if (p * a[0] + q * a[1] < -7.4 && Math.abs(p * n[0] + q * n[1]) < 7) s.put(x, y, M.coat, 0, 0, -3) }          // the end of his sleeve and no bracelet: red before red has a dark line
   }
-  if (WRIST.on && what === "lift") {                    // lifted off the arm of his chair, straight at us: behind the heel of the hand one looks into the cuff, a flat ring round the dark
-    const c = [wrist[0] - 4.2, wrist[1] - 1.2], k = Math.hypot(c[0] - 41, c[1] + 75.6), a = [(c[0] - 41) / k, (c[1] + 75.6) / k], n = [-a[1], a[0]], arc = (r, u, d = 2.6) => Array.from({length: 13}, (_, i) => { const t = (i / 12 - .5) * Math.PI, p = u - d * Math.cos(t), q = r * Math.sin(t); return [c[0] + a[0] * p + n[0] * q, c[1] + a[1] * p + n[1] * q] })
-    s.line(arc(5.4, -6.4), 2, M.coat, {lift: -4}); s.group(() => { s.poly([...arc(7, -5), ...arc(7.8, 0).reverse()], M.coat, {puff: 5, lift: .4}); s.poly([...arc(7.4, 0), ...arc(7.4, 0, -4).reverse()], M.dark, {flat: true, lift: -1}); s.line(arc(7.2, 0), 1.2, M.gold); const b = arc(7.2, -3); for (const i of [3, 6, 9]) s.dot(b[i][0] - 1, b[i][1] - .5, M.gold, .6, 2, 1) })
+  if (atUs(what, elbow, wrist)) {                    // lifted off the arm of his chair, straight at us: the cuff is a flat ring that has stayed behind on the sleeve, and out of its dark comes the wrist, as wide as it goes into the back of the hand
+    const [wx, wy] = wrist, {c, a, n} = hoop(wrist), arc = (r, u, d = 2.6) => Array.from({length: 13}, (_, i) => { const t = (i / 12 - .5) * Math.PI, p = u - d * Math.cos(t), q = r * Math.sin(t); return [c[0] + a[0] * p + n[0] * q, c[1] + a[1] * p + n[1] * q] })
+    s.line(arc(5.4, -6.4), 2, M.coat, {lift: -4}); s.group(() => { s.poly([...arc(7.6, -5), ...arc(8.8, 0).reverse()], M.coat, {puff: 5, lift: .4}); s.poly([...arc(8.4, 0), ...arc(8.4, 0, -3).reverse()], M.dark, {flat: true, lift: -1}); s.line(arc(8.2, 0), 1.2, M.gold); const b = arc(8.2, -3); for (const i of [3, 6, 9]) s.dot(b[i][0] - 1, b[i][1] - .5, M.gold, .6, 2, 1) })
+    const e = (u, w) => [c[0] + a[0] * u + n[0] * w, c[1] + a[1] * u + n[1] * w], top = [wx + 6, wy - 5], low = [wx - .4, wy + 5.6]
+    s.stem = {
+      draw() { s.poly([e(-.6, -6), e(-1.6, 0), e(-.6, 6.6), low, [wx + 4, wy + 6], [wx + 8, wy], top], M.pelt, {flat: true, lift: 0}); s.poly([e(1, -4.6), e(.6, 0), [wx + 3, wy], [wx + 6, wy - 3.4]], M.pelt, {flat: true, lift: 2}); s.poly([e(0, 4), e(-.6, 6.6), low, [wx + 1, wy + 3.4]], M.pelt, {flat: true, lift: -1.4}); s.line([e(.4, -5.6), e(-.4, 0), e(.4, 6)], 1.6, M.pelt, {lift: -5}) },
+      after() { for (const [q, v] of [[-2, [wx + 5.4, wy - 1.6]], [1.4, [wx + 2.8, wy + 1.4]]]) s.line([e(1.4, q), v], 1, M.snout, {lift: -.6}); s.dot(...e(4.6, -4.4), M.snout, .6, 2, 2) }
+    }
     return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
