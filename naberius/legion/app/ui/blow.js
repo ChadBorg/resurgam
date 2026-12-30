@@ -14,8 +14,8 @@ const on = (t, B) => { const turn = t.turn, k = Math.sqrt(Math.abs(B[0] * B[3] -
 const light = (t, low, high) => baked(t, [-.3, -.55, .78], {low, high})
 export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose = null, legs = [0, 0]}, part) {          // part: "grip" what he has in his fists, "blade" everything beyond them
   const B = turns(F, deg, z, long, thick), s = wide(), a = [47, 91], root = [45, 88], b = [31, 30], l = hypot(b[0] - a[0], b[1] - a[1])
-  if (part === "grip") { const t = on(wide(), B), T = (p, w) => t.group(() => t.line(p, w, FUR, {lift: -.4}), M.dark, -1), [k, j] = legs          // its neck in his fists, its dried body behind them, and the two legs that fly along
-    for (const [x, u, d] of [[53, 6, k], [45, -5, j]]) { const p = [x + u * 1.4 + d * 5, 200], q = [x + u * 2 + d * 13, 211]; T([[x, 190], p, q], [5, 3.6, 2.8]); for (const e of [-3, 0, 3]) t.group(() => t.line([q, [q[0] + e * .6 + d, q[1] + 4], [q[0] + e + d * 2, q[1] + 7]], [2, 1.6, 1], BONE, {lift: -.4}), M.dark, -1) }
+  if (part === "grip") { const t = on(wide(), B), T = (p, w) => t.group(() => t.line(p, w, FUR, {lift: -.4}), M.dark, -1), [k, j] = legs || []          // its neck in his fists, its dried body behind them, and the two legs that fly along
+    if (legs) for (const [x, u, d] of [[53, 6, k], [45, -5, j]]) { const p = [x + u * 1.4 + d * 5, 200], q = [x + u * 2 + d * 13, 211]; T([[x, 190], p, q], [5, 3.6, 2.8]); for (const e of [-3, 0, 3]) t.group(() => t.line([q, [q[0] + e * .6 + d, q[1] + 4], [q[0] + e + d * 2, q[1] + 7]], [2, 1.6, 1], BONE, {lift: -.4}), M.dark, -1) }
     t.group(() => t.poly(smooth([[41, 128], [58, 128], [57, 146], [56, 160], [58, 172], [55, 184], [57, 192], [48, 196], [41, 191], [43, 183], [40, 172], [42, 160], [41, 146]], 4), FUR, {puff: 7, lift: -.2}), M.dark, -1); for (let y = 134; y < 192; y += 7) t.line([[42, y], [49, y + 2.4], [57, y + 6]], [1, 1.8, 1], M.dark, {flat: true}); return black(t) }
   const h = on(wide(), B); cries(h, 54, 110, -14, .54, {ears: 0, bulge: 3, wide: open}); s.lay(black(light(h, 1, 6)), 0, 0)
   const o = on(wide(), B); o.turn(0, 0, 0, .74, ...root); burst(o, 0, 0, 1); s.lay(black(light(o, .6, 6)), 0, 0)
@@ -25,14 +25,14 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
 }
 // How he stands in each of them. near: how near to us, and where
 const HEADS = {
-  up: {mid: {turn: 1, tip: -6, jaw: .2, x: 4, y: 10}, left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, right: {across: 1, x: 22, y: -2, tip: -4, ear: .7}},
+  up: {mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, right: {across: 1, x: 12, y: 16, tip: -4, ear: .7}},
   down: {mid: {turn: 1, tip: -22, jaw: .5, wind: .6, x: 16, y: -34}, left: {tip: -30, jaw: .6, ear: 1, y: -52, x: 9}, right: {tip: -14, across: 1, jaw: .4, ear: 1, x: 32, y: -22}}}
 export const STANDS = {
   A: {stance: "wrings", near: {z: 1, x: 38, y: 0}, heads: {}, F: [128, 134], deg: 97, z: .96},
   U: {stance: "draws", near: {z: .8125, x: 38, y: 14}, heads: HEADS.up, F: [206, 80], deg: 77, z: .7, legs: [-1, -.6]},
   C1: {stance: "draws>hews:12,8,4", near: {z: .8333, x: 58, y: 11}, heads: HEADS.up, F: [164, 50], deg: 155, z: .76, legs: [1, .6]},
-  C2: {stance: "draws>hews:22,18,12", near: {z: .875, x: 77, y: 8}, heads: HEADS.down, F: [138, 94], deg: 200, z: .9, legs: [1, .8], long: .7, thick: 1.3},
-  D: {stance: "hews", near: {z: .9167, x: 100, y: 4}, heads: HEADS.down, F: [156, 123], deg: 244, z: .8, legs: [.8, 1.2], back: true}}
+  C2: {stance: "draws>hews:22,18,12", near: {z: .875, x: 77, y: 8}, heads: HEADS.down, F: [138, 94], deg: 200, z: .9, legs: null, long: .7, thick: 1.3},
+  D: {stance: "hews", near: {z: .9167, x: 100, y: 4}, heads: HEADS.down, F: [156, 123], deg: 244, z: .8, legs: null, back: true}}
 // Whoever bends that far shows us his back above his heads: round, the coat stretched tight over it, a hollow down its middle
 const spine = s => { const P = p => p.map(([x, y]) => [(x - 218) * .8148 + 224, (y - 198) * .8148 + 194]), fold = (p, w, side = 1) => { const m = smooth(P(p), 5, false); s.line(m, [1, w, w * .8, 1], M.coat, {flat: true, lift: -3}); s.line(m.map(([x, y]) => [x + side * w * .7, y - .4]), 1, M.coat, {flat: true, lift: 1.6}) }
   s.group(() => s.poly([...smooth(P([[158, 80], [161, 60], [170, 40], [184, 25], [200, 17], [214, 17], [229, 27], [240, 44], [247, 66]]), 5, false), ...P([[252, 60], [249, 78], [254, 84], [246, 92], [247, 103], [236, 104], [200, 92], [172, 92]])], M.coat, {puff: 9, lift: -.9}), M.rim, 0)
