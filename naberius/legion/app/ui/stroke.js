@@ -17,7 +17,7 @@ const LEFT = gone => ({from: FROM, shift: DOWN, aim: 189, at: THROUGH, gone})
 export const KEYS = [
   {n: 0, to: "still>loaded", go: [0, 0, 0], at: [43, 116], elbow: [80, 122], aim: 92, away: 1, view: "palm", sleeve: "reach"},
   {n: 4, to: "still>loaded", go: [16, 9, 4], at: [46, 104], elbow: [74, 118], aim: 82, away: .82, view: "palm", sleeve: "reach"},
-  {n: 8, to: "still>loaded", go: [24, 18, 14], at: [62, 72], elbow: [65, 102], aim: 54, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 8, to: "still>loaded", go: [24, 18, 14], at: [62, 72], elbow: [62, 116], aim: 54, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 12, to: "still>loaded", go: [24, 24, 24], at: [87, 47], elbow: [72, 91], aim: 30, away: .6, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 22, to: "loaded>struck", go: [0, 0, 0], at: [88, 46], elbow: [72, 90], aim: 28, away: .58, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 24, to: "loaded>struck", go: [16, 8, 0], at: [88, 46], elbow: [70, 91], aim: 28, away: .58, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
