@@ -110,11 +110,20 @@ function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false, lamp = 0
     s.line([[13.2, -4.2], [11.6, -6.6], [9.6, -8]].map(to), [2.4, 1.9, .9], M.claw, {lift: claw})
   }, {gap: 2})
 }
+// Where the handle goes into the fist it goes into the dark: no light edge of the hand across it, and the fist's shadow on the first dots of it. Otherwise the hand lies ON it. bare: the picture before his hand came
+function sinks(s, bare, [X, Y], aim) {
+  const d = s.data, a = aim * R, c = Math.cos(a), n = Math.sin(a), isHand = i => d[i] !== bare[i] || d[i + 1] !== bare[i + 1] || d[i + 2] !== bare[i + 2] || d[i + 3] !== bare[i + 3]
+  for (const side of [-1, 1]) for (let v = -5; v <= 5; v += .5) {
+    let last = null; for (let u = 0; u < 25; u += .5) { const w = u * side, x = Math.round(X + w * c - v * n) + s.ox, y = Math.round(Y - w * n - v * c) + s.oy, i = (y * s.w + x) * 4; if (isHand(i)) last = u }          // how far his hand reaches over it on this line
+    if (last == null || last > 22) continue
+    for (let u = Math.max(0, last - 1.5); u < last + 4; u += .5) { const w = u * side, x = Math.round(X + w * c - v * n) + s.ox, y = Math.round(Y - w * n - v * c) + s.oy, i = (y * s.w + x) * 4, k = u - last; if (!d[i + 3] || !bare[i + 3]) continue
+      if (isHand(i)) { if (d[i] === M.rim) s.put(x, y, M.dark, 0, 0, -3) } else { d[i + 1] = 128; const deep = k < 1.5 ? 3.4 : k < 2.5 ? 2.2 : 1; if (128 + 16 * -deep < d[i + 3]) d[i + 3] = Math.max(1, Math.min(d[i + 3], Math.round(128 - 16 * deep))) } } }
+}
 // His whole arm with it. way: which way the sleeve comes to the wrist
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], ...o} = {}) {
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim), under = view === "palm"
   if (under) { draw(s, G, aim, o); s.lay(arm({elbow, wrist, what: "sword", way, tail}), 0, 0) } else { s.lay(arm({elbow, wrist, what: "sword", way, tail}), 0, 0); holds(s, wrist, F, view, 0, aim, way, true); draw(s, G, aim, o) }
-  holds(s, wrist, F, view, HAND[view].turn(aim) + bend, aim, way, false, lamp); s.more = {fist: F, point: point(G, aim, o.away)}; return s
+  const bare = under ? null : s.data.slice(); holds(s, wrist, F, view, HAND[view].turn(aim) + bend, aim, way, false, lamp); if (bare) sinks(s, bare, F, aim); s.more = {fist: F, point: point(G, aim, o.away)}; return s
 }
 
 // What the blade leaves behind it in the one or two pictures of the cut: one round bow, as broad as the blade is long where the blade is, thinner and darker behind it, ending in a hair. First it is the blade, black and silver, then its blood. The streaks in it lie along the way.
