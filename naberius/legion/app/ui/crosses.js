@@ -68,10 +68,10 @@ export function* crosses(me, g) {
       if (two > 0 && two < 118) over.push(once("skin", () => eaten(two < 17 ? dull : black, [X, Y], two, 5, PALE))); if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (one > 0 && t < FULL) over.push(once("stone", () => mouth(gun), x, y))
       s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: .5 * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
     } else { s.act = null; const o = {cock: 1, gem: 1, crack: clamp((t - BREAKS) / 4, 0, 1), load: 6}, y = DIPS[t - CATCH] || 0; s.event = {key: "caught" + t, make: () => stands(o, y), once: true} }
-    // his right hand holds on, lets go, follows it for a moment, and goes back to where it lay. The left one comes up for it
+    // his near head turns to what the other hand holds now. His right hand holds on, lets go, follows it for a moment, and goes back to where it lay. The left one comes up for it
     if (t < THROW) { const a = 4 * R, w = [g.grip[0] + 16 * Math.cos(a), g.grip[1] + 16 * Math.sin(a)]; Object.assign(A, {what: "cramp", free: true, how: 2, out: 0, roll, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
     if (t < CATCH) poses(L, LEFT, t); else Object.assign(L, {what: "staff", whole: 1, free: false, elbow: [58, -57], wrist: [75, -63 + (DIPS[t - CATCH] || 0)], tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0})
-    sounds(me, t); Object.assign(l, {look: -1, lid: .3, ear: 0, x: 0, y: 0, tip: 0, jaw: 0}); m.look = -1; m.down = t < FULL ? .6 : t < THROW ? .4 : .2; m.lid = .2; s.hush = .45; s.hop = t === CATCH ? 1 : 0; s.chest = 0
+    sounds(me, t); const turns = ease.both(clamp((t - CATCH - 2) / 8, 0, 1)); Object.assign(l, {look: -1, lid: near(lerp(.3, .5, turns), 10), ear: 0, x: 0, y: 0, tip: Math.round(-12 * turns), jaw: 0}); m.look = -1; m.down = t < FULL ? .6 : t < THROW ? .4 : .2; m.lid = .2; s.hush = .45; s.hop = t === CATCH ? 1 : 0; s.chest = 0
     yield 1
   }
 }
