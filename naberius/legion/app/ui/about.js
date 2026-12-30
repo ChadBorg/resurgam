@@ -126,11 +126,12 @@ export function* arrives(me, x = BY) {
   s.column = null; s.grown = 0; s.runs = shadows([x, 6 - FAR]).filter((_, i) => i < 6).map(o => ({...o, way: [...o.way].reverse(), k: .3, tail: .3, to: [x, 0]})); me.run((function* () { for (let i = 1; i <= 14; i++) { for (const o of s.runs) { o.k = .3 + .7 * i / 14; o.wide = Math.max(3, o.wide - .5) } seal.heat = 1 - i / 14; yield 1 } s.runs = null; s.seals = null })(), "beside"); g.t = null; yield* weighs(me, HALT, {quick: () => hurry(me)}); g.x = x; yield P(10)
 }
 // How far he's turned, picture by picture. The last one is how he stands by himself
-function* faces(me, list, each = 1) { const g = me.s.goer; for (const a of list) { if (hurry(me)) break; g.turn = a; yield each } g.turn = null }
+function* faces(me, list, each = 1) { const g = me.s.goer; for (const a of list) { if (hurry(me)) break; [g.turn, g.mid = 0] = [a].flat(); yield each } g.turn = null; g.mid = 0 }
 // Somebody has sent something: whatever takes its time here ends at once
 const hurry = me => !!me.wanted?.()
 // He turns round where he stands, over the side that looks at us
-function* round(me) { const g = me.s.goer, flip = !g.flip; yield* faces(me, [.2, .1], 2); g.flip = flip; yield* faces(me, [.1, .2], 2) }
+// In the middle of it there's one drawing straight from the front, or his belt and his coat would jump over to the other side
+function* round(me) { const g = me.s.goer, flip = !g.flip; yield* faces(me, [.2, [.1, .4], [0, 1]], 2); g.flip = flip; yield* faces(me, [[.1, .4], .2], 2) }
 // Out of the picture he goes on as he walks, a step a second: two of them from the one way to the other, nearer the one that's nearer to us, and the flames on that side feel him pass
 function* outside(me, at, stop) {
   const d = at.x < 0 ? -1 : 1, list = [[.4, d < 0 ? 2 : 3, d], [.75, d < 0 ? 0 : 1, -d]]; if (!before(at.y)) list.reverse(); let first = true

@@ -1,5 +1,5 @@
 // Naberius on his feet at the back of the room: what walks through the cave. He goes to the left here; the other way round he's turned over. 0,0 is the ground under his weight.
-import {MAT as M, Sheet, zoomed} from "./paint.js"
+import {MAT as M, Sheet, zoomed, grain} from "./paint.js"
 import {side, middle, ringAt, arm as arm_} from "./naberius.js"
 import {figure, sleeved, leg, bones} from "./stand.js"
 import {yoke, back} from "./body.js"
@@ -27,7 +27,8 @@ function paw(s, F, A, hang, dark) {
   s.group(() => { s.line([[A[0], A[1] - 2], [mix(A[0], F[0], .7), mix(A[1], F[1], .7)], F], [4.8, 3.8, 4.6], M.claw, {lift: dark - .4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}); toe(6, 2.8, 2); toe(-11, 1.4); toe(-9, 4.6); toe(-3.4, 5.2) }, M.rim, -1.2 + dark)
 }
 // On both feet. The further he's turned, the closer they stand behind one another
-const stands = (s, a) => { const k = Math.max(.16, Math.cos(a * 1.1)), m = 6 * Math.sin(a), X = x => x * k - m, w = way => way.map(([x, y, r]) => [X(x), y, r]); bones(s, X(-13), X(-15), 1, [[-11, 1], [-6, 3.8], [1, 4], [8, 1]]); bones(s, X(16), X(17), 3, [[-10, 2], [-4, 4.6], [3, 4], [10, .6]]); leg(s, w([[-7, -62, 9.4], [-10, -47, 9.2], [-13, -34, 8], [-13, -26, 6.8], [-13, -17, 7]]), 1.5); leg(s, w([[7, -62, 9.4], [12, -47, 9.8], [16, -35, 9], [16, -26, 7], [16, -16, 7]]), 2.6) }
+// mid: he turns over, see evens() in stand.js; then neither foot is further out than the other one
+const stands = (s, a, mid = 0) => { const k = Math.max(.16, Math.cos(a * 1.1)), m = 6 * Math.sin(a), e = (u, v) => mix(u, (u + v) / 2, mid), X = x => x * k - m, w = (way, to) => way.map(([x, y, r], i) => [X(e(x, -to[i][0])), e(y, to[i][1]), e(r, to[i][2])]), L = [[-7, -62, 9.4], [-10, -47, 9.2], [-13, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], R = [[7, -62, 9.4], [12, -47, 9.8], [16, -35, 9], [16, -26, 7], [16, -16, 7]]; bones(s, X(e(-13, -16)), X(e(-15, -17)), e(1, 3), [[-11, 1], [-6, 3.8], [1, 4], [8, 1]]); bones(s, X(e(16, 13)), X(e(17, 15)), e(3, 1), [[-10, 2], [-4, 4.6], [3, 4], [10, .6]]); leg(s, w(L, R), e(1.5, 2.6)); leg(s, w(R, L), e(2.6, 1.5)) }
 // ---- from standing to walking, and back. Nobody heavy walks off in one moment (looked up in films of men in long coats, 1896 and 1939): first he goes back onto the foot that stays, and the other one gets light; it's lifted, and set down where he wants to go; then all of him goes over it, and only then he walks.
 // And when he stops, his weight runs on over the foot in front, the other one comes after it, he sinks back, and the coat is still swinging when he already stands
 // turn, lean, down: as everywhere, down is how far he sinks. ahead: how far his middle is from where it was when he stood, or when his last step was over. lead, near: his feet, from his middle: [x, how high, 0 as he stands .. 1 as he walks, how far it has rolled]
@@ -78,19 +79,20 @@ const SH = [41, -78], about = ([x, y], deg) => { const a = deg * Math.PI / 180, 
 // arm: what the arm on our side does: "swing", "tome" his own book hangs from it, "small" one out of the shelf, "read" it only hangs, and the other hand holds that one open.
 // does: what the hand ahead is doing, also: the other one, see TENDS. up: how far the open book has come up before him, wide: how far it's open, leaf: one is going over
 // set: he's between standing and walking, which one of POSES
+// mid: he's just turning over to the other side, 1 is straight from the front, see evens() in stand.js
 // round: his heads are already on their way to where he turns, see heads.js
 // tip, near, far: how his heads are held, the one that goes ahead, the one in the middle, the one that looks back
 // The body alone, without arms and heads, and the open book: that's most of the work, and the same for everything he does with them. half: only one of these, for whoever draws beforehand, see makes() in about.js
 const bodies = new Map()
 export const body = (o, size, make) => { const key = size + JSON.stringify(o); let s = bodies.get(key); if (s) bodies.delete(key); else { s = zoomed(size, () => make(o)); if (bodies.size > 60) bodies.delete(bodies.keys().next().value) } bodies.set(key, s); return s }
-export const PLAIN = {t: null, turn: null, arm: "swing", tip: 0, near: 0, far: 0, look: 0, jaw: 0, lid: 0, nlid: 0, ear: 0, breath: 0, leaf: 0, n: 0, down: 0, wide: 1, up: 1, sway: 0, size: K, sx: 1, sy: 0, round: 0, takes: 0, does: 0, also: 0, set: 0}
-export function walker({t = null, turn = null, arm = "swing", tip = 0, near = 0, far = 0, look = 0, jaw = 0, lid = 0, nlid = 0, ear = 0, breath = 0, leaf = 0, n = 0, down = 0, wide = 1, up = 1, sway = 0, size = K, sx = 1, sy = 0, round = 0, takes = 0, does = 0, also = 0, set = 0, half = false} = {}) {
+export const PLAIN = {t: null, turn: null, arm: "swing", tip: 0, near: 0, far: 0, look: 0, jaw: 0, lid: 0, nlid: 0, ear: 0, breath: 0, leaf: 0, n: 0, down: 0, wide: 1, up: 1, sway: 0, size: K, sx: 1, sy: 0, round: 0, takes: 0, does: 0, also: 0, set: 0, mid: 0}
+export function walker({t = null, turn = null, arm = "swing", tip = 0, near = 0, far = 0, look = 0, jaw = 0, lid = 0, nlid = 0, ear = 0, breath = 0, leaf = 0, n = 0, down = 0, wide = 1, up = 1, sway = 0, size = K, sx = 1, sy = 0, round = 0, takes = 0, does = 0, also = 0, set = 0, mid = 0, half = false} = {}) {
   const P = pose(set, sx), goes = t != null, w = goes ? t : 0, a = P ? P.turn : turn ?? (goes ? .22 + .5 * Math.abs(sx) : .3), bob = goes ? 1.7 * Math.cos(w * 2 * TAU - .7) : P ? P.down : 0, b = breath - bob, late = goes ? Math.sin(w * 2 * TAU - 1.9) : 0, twice = goes ? Math.sin(w * TAU - 1.2) : 0, ahead = goes ? Math.sin(w * TAU + .4) : P ? P.arm : 0, lean = goes ? 3.4 * Math.abs(sx) + 1.4 * Math.cos(w * TAU + .6) : P ? P.lean : 0          // he leans to where he goes, and over the foot he stands on
   // rings: where a ring on his hand would be, if nothing of him hides it: on the one ahead, on the other one
   const rings = {}, marks = (k, r, x, flip) => { const X = Math.round((x + (flip ? r.x : -r.x) - lean) * size), Y = Math.round((U + r.y) * size), was = []; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const n = ((Y + j + s.oy) * s.w + X + i + s.ox) * 4; was.push([n, s.data[n], s.data[n + 3]]) } rings[k] = {at: [X, Y], was} }
   const wears = !half, s = new Sheet(184, 196, 96, 180), place = (p, x, y, flip, still) => into(s, p, Math.round((x - (still ? 0 : lean)) * size), Math.round(y * size), flip), U = -24, reads = arm === "read", closer = 39 * (1 - Math.cos(a)), swings = (o, deg, x, y, flip, more) => {
     const E = about(o.elbow, deg), W = about(o.wrist, deg), way = [W[0] - E[0], W[1] - E[1]]; place(sleeved({kind: o.kind || o.what === "hang" || o.what === "case" ? "hangs" : "reach", elbow: o.elbow, wrist: o.wrist, b, deg}), x, y, flip); more?.(W); return () => { place(arm_({elbow: E, wrist: W, what: o.what, loose: o.loose, how: o.how, roll: o.roll, way}), x, U, flip); if (wears) marks(flip ? "ahead" : "near", ringAt({...o, wrist: W}), x, flip) } }
-  const trunk = () => body({b, a, lean, w, sx, sy, goes, sway, tome: arm === "tome", ...(P && {set})}, size, () => figure({breath: b, turn: a || .001, lean, stir: goes ? [-3 + 3.6 * late, 2.6 * twice, 6 * twice + 3 * late] : P ? P.stir : [sway, sway, sway], drop: arm === "tome" ? 2 : 0, legs: s => { if (goes) { const wide = 9 * (1 - Math.abs(sx)); strides(s, w + .5, [2 - wide, -62 - b * .5], -1.5 * Math.abs(sx), sx, sy, -wide); strides(s, w, [1 + wide, -62 - b * .5], 0, sx, sy, wide) } else if (P) { between(s, P.lead, STOOD[0], a, P.down, sy); between(s, P.near, STOOD[1], a, P.down, sy) } else stands(s, a) }})); const leaves = () => body({vee: true, n, wide, leaf}, size, () => vee({n, wide, turning: leaf, plain: true})); if (half) return half === "book" ? leaves() : trunk()
+  const trunk = () => body({b, a, lean, w, sx, sy, goes, sway, tome: arm === "tome", ...(P && {set}), ...(mid && {mid})}, size, () => figure({breath: b, turn: a || .001, lean, mid, stir: goes ? [-3 + 3.6 * late, 2.6 * twice, 6 * twice + 3 * late] : P ? P.stir : [sway, sway, sway], drop: arm === "tome" ? 2 : 0, legs: s => { if (goes) { const wide = 9 * (1 - Math.abs(sx)); strides(s, w + .5, [2 - wide, -62 - b * .5], -1.5 * Math.abs(sx), sx, sy, -wide); strides(s, w, [1 + wide, -62 - b * .5], 0, sx, sy, wide) } else if (P) { between(s, P.lead, STOOD[0], a, P.down, sy); between(s, P.near, STOOD[1], a, P.down, sy) } else stands(s, a, mid) }})); const leaves = () => body({vee: true, n, wide, leaf}, size, () => vee({n, wide, turning: leaf, plain: true})); if (half) return half === "book" ? leaves() : trunk()
   zoomed(size, () => {
     // the arm ahead goes out from behind his chest
     const L = TENDS[does] || HANGS, out = reads ? null : swings(L, goes || P ? -9 * ahead : 0, closer, U, true); if (out && !does) out()
@@ -104,7 +106,16 @@ export function walker({t = null, turn = null, arm = "swing", tip = 0, near = 0,
     if (hand) { const p = arm_(hand); place(p, 0, U, true); place(leaves(), -hand.wrist[0] + 13, U + hand.wrist[1] - 9); place(p.front, 0, U, true) } free?.()
     if (out && does) out()
   })
-  for (const k in rings) { const {at, was} = rings[k]; if (was.filter(([i, m, l]) => s.data[i] === m && s.data[i + 3] === l).length < 6) delete rings[k]; else rings[k] = at } s.more = rings; return s
+  // hem: from where to where his coat reaches just above the floor, see drags()
+  const low = Math.round(-11 * size) + s.oy, hem = [s.w, 0]; for (let y = low; y < low + 3; y++) for (let x = 0; x < s.w; x++) if (s.has(x, y)) { hem[0] = Math.min(hem[0], x - s.ox); hem[1] = Math.max(hem[1], x - s.ox) }
+  for (const k in rings) { const {at, was} = rings[k]; if (was.filter(([i, m, l]) => s.data[i] === m && s.data[i + 3] === l).length < 6) delete rings[k]; else rings[k] = at } s.more = {...rings, hem}; return s
+}
+// Something small stands on the floor, and he walks over it: there the coat's back hangs down to the floor, so nobody sees it look out between his feet. It's for whatever is behind him to be laid under, and before what he walks over.
+// at: where that is, from his middle, wide: half as wide as it is, hem: see above. The tatters belong to the coat, so they go with him
+export const drags = (at, wide, [from, to], size = 1) => {
+  const s = new Sheet(2 * wide + 34, 24, wide + 17 - at, 16), up = Math.round(-13 * size), all = Math.max(0, Math.min(1, 1 + (at + wide - from) / 4, 1 + (to - at + wide) / 4))          // all: as soon as it's out from under him the coat hangs as always
+  for (let x = Math.max(from + 1, at - wide - 16); x <= Math.min(to - 1, at + wide + 16); x++) { const k = all * Math.max(0, Math.min(1, (wide + 16 - Math.abs(x - at)) / 13)), n = ((x % 7) + 7) % 7, end = Math.round(mix(-9, 4, k * k * (3 - 2 * k)) - Math.max(0, 3 - Math.min(x - from, to - x)) * 1.4 - [0, 1, 2, 3, 2, 1, 0][n] * (k < 1 ? 1 : .5) - 1.4 * grain(Math.floor(x / 7), 5)); for (let y = up; y <= end; y++) s.put(x + s.ox, y + s.oy, M.lining, 0, 0, (((x % 9) + 9) % 9 < 3 ? -3.6 : -2.4) - (y > end - 1 ? 1.4 : 0)) }
+  return s
 }
 // A book out of the shelf, shut: its back to us, two ribs, and a little of its leaves
 export const taken = () => { const s = new Sheet(24, 30, 12, 15); s.group(() => { s.poly([[-6, -12], [5, -13], [6, 11], [-5, 12]], M.coat, {puff: 3, lift: .4}); s.poly([[5, -12], [8.4, -11], [9, 9.6], [6, 10.6]], M.stick, {flat: true, lift: -.8}); for (const y of [-8, 7]) s.line([[-6, y], [5.6, y - .6]], 1.2, M.gold, {lift: -.4}) }); return s }
