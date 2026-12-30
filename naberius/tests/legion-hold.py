@@ -38,7 +38,7 @@ def instead(where, name, what):
 class PC:
     """The PC's service with a folder of its own, and what a device asks it."""
     def __init__(self, name, *devices):
-        self.at, self.folder, self.keys, self.lines = os.path.join(top, name, "state"), os.path.join(top, name, "Legion"), {}, []
+        self.at, self.folder, self.keys, self.answers = os.path.join(top, name, "state"), os.path.join(top, name, "Legion"), {}, {}
         os.makedirs(os.path.join(top, name, "home")); os.makedirs(self.at); L.keep(os.path.join(self.at, "settings.json"), {"look_at": os.path.join(top, name, "home"), "look_disks": {}})
         self.mind = types.SimpleNamespace(Errand=lambda *_: types.SimpleNamespace(run=lambda: {"ok": True, "words": "x"}, stop=lambda: None))
         self.on()
@@ -80,9 +80,11 @@ class PC:
 
     def serve(self, who, answer):
         """This device can be looked into: answer(question) gives a dict, or (bytes, what it says about them)."""
-        box, line = self.box, []
+        had, self.answers[who], box, line = self.answers.get((who, self.box.of)), answer, self.box, []
+        if had:
+            return
         def on(what):
-            while not box.bye.is_set() and self.lines[-1:] == [line]:
+            while not box.bye.is_set():
                 with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
                     what()
         def wait():
@@ -91,10 +93,10 @@ class PC:
             for a in self.ask(who, "GET", "/look/next")[1].get("asks", []):
                 threading.Thread(target=one, args=(a,), daemon=True).start()
         def one(a):
-            r = answer(a)
+            r = self.answers[who](a)
             with contextlib.suppress(OSError, http.client.HTTPException):
                 self.raw(who, "POST", f"/look/piece?id={a['id']}&facts={urllib.parse.quote(r[1])}", r[0]) if isinstance(r, tuple) else self.ask(who, "POST", f"/look/answer?id={a['id']}", r)
-        self.lines.append(line)
+        self.answers[who, box.of] = True
         for what in (wait, next_):
             threading.Thread(target=on, args=(what,), daemon=True).start()
         until(lambda: box.desk.state(who)[0] == "on")
@@ -200,8 +202,27 @@ def odd_pieces():
     p.off()
 
 
+def other_size():
+    """A file is only as large as was said before, when the room for it was looked at."""
+    p, huge = PC("size", "go"), 1 << 50
+    def endless(first, asked, b):
+        wrote[0] = max([wrote[0]] + [os.path.getsize(os.path.join(p.folder, n)) for n in os.listdir(p.folder) if n.endswith(".part")]) if os.path.isdir(p.folder) else 0
+        return (bytes(asked), f"{first} {asked} {huge} s-1") if wrote[0] < 30_000_000 else (b"", "")
+    wrote = [0]; p.serve("go", Film(b"x" * 9_000, endless)); j = p.copy("go", "go:/a.bin", 6)
+    want("more comes than was said: nothing of it is kept coming", (wrote[0] <= 1 << 18, [n for n in p.files() if n == "a.bin"]), (True, []))
+    data = random.Random(3).randbytes(1_500_000)
+    p.serve("go", Film(data, lambda first, asked, b: (b[:len(b) // 2], f"{first} {len(b) // 2} {first + len(b) // 2} s-1") if first else (b, f"0 {len(b)} {len(data)} s-1"))); j = p.copy("go", "go:/b.bin", 4)
+    want("a size that shrinks on the way: never called done", (j["state"] == "done", "b.bin" in p.files()), (False, False)); p.box.desk.stop(j["id"]); until(lambda: (p.box.desk.porter.take([]), not p.files())[1])
+    def folder(a):
+        if a["do"] == "list":
+            return {"items": [{"name": "c.bin", "kind": "other", "size": 3, "time": 1.7e9}], "total": 1, "odd": 0}
+        return {"name": "Set", "at": a["at"], "kind": "folder", "size": -1, "time": 0, "stamp": "s-1"} if a["do"] == "about" else (bytes(a["size"]), f"{a.get('first', 0)} {a['size']} {huge} s-1")
+    p.serve("go", folder); j = p.copy("go", "go:/Set", 6); want("the same in a folder: there is no room for that", (j["state"], j["problem"]), ("failed", "full")); want("nothing is left of it", p.files(), {})
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, odd_pieces):
+for test in (one_name, held_open, odd_pieces, other_size):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

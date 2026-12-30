@@ -1736,7 +1736,10 @@ class Look:
                     return None
                 begun = time.monotonic()
                 try:
-                    return *self.read(at, first, size, stamp), time.monotonic() - begun + (not left)        # after a hiccup the next ones don't get bigger
+                    data, f = self.read(at, first, size, stamp)
+                    if whole is not None and f["size"] != whole:
+                        raise Away("odd")
+                    return data, f, time.monotonic() - begun + (not left)       # after a hiccup the next ones don't get bigger
                 except Away:                    # a hiccup, or a line that has become too slow for pieces of this size
                     if not left or time.monotonic() - begun > self.HICCUP:
                         raise
@@ -2135,9 +2138,11 @@ class Porter:
                 keep(at, half, safe=False)
             try:
                 if have < what["size"] or not have:
-                    blocks = self.look.stream(source, have, stamp=what["stamp"], halt=halt)
+                    facts = {}; blocks = self.look.stream(source, have, stamp=what["stamp"], facts=facts, halt=halt)
                     with contextlib.closing(blocks):
                         for block in blocks:
+                            if facts["size"] != what["size"]:           # the room was looked at for that one
+                                raise No(409, "changed", "That file has just changed.")
                             out.write(block); meter.add(len(block))
                             if halt.is_set():
                                 break
@@ -2224,6 +2229,8 @@ class Porter:
                             for block in blocks:
                                 if halt.is_set():
                                     raise Away("stopped")
+                                if not done and facts["size"] > size:       # it has grown since the room was looked at
+                                    self.space(part, facts["size"])
                                 out.write(block); done += len(block); meter.add(len(block))
                         if done >= self.SURE:
                             out.flush(); os.fsync(out.fileno())
