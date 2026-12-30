@@ -158,7 +158,7 @@ function draw(down) {
   for (const [k, c] of cards) if (!now.has(k)) { c.at.remove(); cards.delete(k); changed = true }
   let before = null
   for (const [t, key, what, make] of all.reverse()) {
-    const mark = JSON.stringify([what, [...open].filter(o => o.startsWith(what.id)), busy[what.id], (what.files || [what]).map(f => [got.has(f.id), busy[f.id], !!pictures[f.id]]), when(t), heads.map(h => h.on), lost > 1])
+    const mark = JSON.stringify([what, [...open].filter(o => o.startsWith(what.id)), busy[what.id], (what.files || [what]).map(f => [got.has(f.id), handed.has(f.id), busy[f.id], !!pictures[f.id]]), when(t), heads.map(h => h.on), lost > 1])
     let c = cards.get(key)
     if (!c || c.mark !== mark) {
       const at = make(what), had = c?.at.contains(document.activeElement) && document.activeElement.tagName == "INPUT" ? document.activeElement : null
@@ -225,20 +225,22 @@ const lone = f => el("article", "", el("p", "said", f.from && f.from != "phone" 
 
 function file(f) {
   const mine = (f.to || []).includes("phone"), others = (f.to || []).filter(h => h != "phone" && h != "box"), took = f.took || [], here = others.filter(h => took.includes(h)), later = others.filter(h => !took.includes(h))
-  const where = [size(f.size || 0), here.length ? `on ${and(here.map(h => YOUR[h]))}` : "", later.length ? `waits for ${and(later.map(h => YOUR[h]))}` : "", !others.length && !mine ? "on the PC" : "", mine && got.has(f.id) && !PICTURE[ending(f.name || "")] ? "saved here" : ""].filter(Boolean).join(" · ")
+  const big = f.size > 8e7, has = big ? took.includes("phone") : got.has(f.id), way = has ? "sent to this phone" : f.out ? `${Math.floor(f.out / f.size * 100)}% has gone out so far` : handed.has(f.id) ? "handed to Safari" : ""
+  const where = [size(f.size || 0), here.length ? `on ${and(here.map(h => YOUR[h]))}` : "", later.length ? `waits for ${and(later.map(h => YOUR[h]))}` : "", !others.length && !mine ? "on the PC" : "", mine && (big || !PICTURE[ending(f.name || "")]) ? way : ""].filter(Boolean).join(" · ")
   const row = el("div", "file", el("div", "", el("div", "name", f.name || "file"), el("div", "where", f.gone ? "It isn't on the PC any more" : where)))
   if (!mine || f.gone) return row
-  const kind = PICTURE[ending(f.name || "")], b = button(busy[f.id] || (kind && f.size < 3e7 ? "Show" : got.has(f.id) ? "Again" : "Save"), "", () => fetchIt(f, kind)); b.className = "save"; b.disabled = !!busy[f.id]
+  const kind = PICTURE[ending(f.name || "")], b = button(busy[f.id] || (kind && f.size < 3e7 ? "Show" : has ? "Again" : "Save"), "", () => fetchIt(f, kind)); b.className = "save"; b.disabled = !!busy[f.id]
   if (!pictures[f.id]) row.append(b)
   if (!pictures[f.id]) return row
   const i = el("img"); i.src = pictures[f.id]; i.alt = f.name || ""
   i.onload = () => { if (busy["show" + f.id]) { delete busy["show" + f.id]; i.closest("figure").scrollIntoView({block: "end"}) } }
   return el("div", "", row, el("figure", "", i, el("figcaption", "", "Hold your finger on it to put it in Photos.")))
 }
-// Up to 80 MB the page fetches it itself, so it knows whether all of it arrived. Bigger ones are left to Safari, which goes on by itself after a break.
+// Up to 80 MB the page fetches it itself, so it knows whether all of it arrived. Bigger ones are left to Safari, which goes on by itself after a break and tells the page nothing: the PC says how much has gone out.
+const handed = new Set()
 async function fetchIt(f, kind) {
   const took = () => { got.add(f.id); kept.set("got", [...got].slice(-300)); call(`/took/${f.id}`, {}).catch(() => {}); draw() }
-  if (f.size > 8e7) { save(`/file/${f.id}`, f.name); return setTimeout(took, Math.max(120000, f.size / 500)) }
+  if (f.size > 8e7) { save(`/file/${f.id}`, f.name); handed.add(f.id); return draw() }
   try {
     busy[f.id] = "0%"; draw()
     const r = await fetch(`/file/${f.id}`, {cache: "no-store"}); if (r.status == 401) return close(); if (!r.ok) throw new Error()

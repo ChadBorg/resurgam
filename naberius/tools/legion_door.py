@@ -147,6 +147,7 @@ class Door:
     # coming and going
     def open(self):
         """Listens. Doesn't keep the service from anything else if that doesn't work."""
+        self.sweep()
         folder = os.path.dirname(self.at)
         os.makedirs(folder, mode=0o700, exist_ok=True); os.chmod(folder, 0o700)
         with contextlib.suppress(FileNotFoundError):
@@ -161,6 +162,15 @@ class Door:
         threading.Thread(target=self.hark, daemon=True).start()
         return self
 
+    def sweep(self):
+        """What a program was just saving into another device (do_put) when the power went: nobody comes back for it."""
+        store = os.path.join(self.me.at, "door")
+        with contextlib.suppress(OSError):
+            for n in os.listdir(store):
+                if re.fullmatch(r"[0-9a-f]{16}", n):
+                    with contextlib.suppress(OSError):
+                        os.unlink(os.path.join(store, n))
+
     def close(self):
         with contextlib.suppress(OSError):
             self.ear.shutdown(socket.SHUT_RDWR)
@@ -172,9 +182,10 @@ class Door:
         while not self.me.bye.is_set():
             try:
                 c, _ = self.ear.accept()
-            except OSError:
-                return
-            threading.Thread(target=Guest(self, c).stay, daemon=True).start()
+                threading.Thread(target=Guest(self, c).stay, daemon=True).start()
+            except (OSError, RuntimeError):
+                if self.ear.fileno() < 0 or self.me.bye.wait(1):        # closed. Anything else passes: too much is open just now, say
+                    return
 
     def stranger(self, c):
         """(why this one doesn't get in or nothing, which program it is). An honest program can't go wrong here; one that lies to get in runs as the owner anyway and finds the key itself."""
@@ -624,7 +635,7 @@ class Guest:
         return self.carry(("up", self.door.me.head, head), source, folder, name, size, bring)
 
     def push(self, path, size, folder, name, tell):
-        id_, at, stamp = secrets.token_hex(8), 0, self.L.Eyes.stamp(os.stat(path))
+        s = os.stat(path); id_, at, stamp = secrets.token_hex(8), 0, self.L.Eyes.stamp(s)
         with open(path, "rb") as f:
             while True:
                 f.seek(at); block = f.read(min(self.L.PIECE, size - at))
@@ -632,7 +643,7 @@ class Guest:
                     raise self.L.No(409, "changed", "That file has just changed. Try again.")
                 self.look.pace.wait(len(block), self.left)
                 try:
-                    r = self.patiently(self.look.ask, "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "name": name, "to": folder, "part": self.batch}), block)
+                    r = self.patiently(self.look.ask, "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "name": name, "to": folder, "part": self.batch, "time": f"{s.st_mtime:.6f}"}), block)
                 except self.L.No as n:
                     if n.status == 409 and isinstance(n.more.get("have"), int) and n.more["have"] != at:
                         at = n.more["have"]; continue

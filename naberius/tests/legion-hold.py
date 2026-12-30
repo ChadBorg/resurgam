@@ -422,6 +422,47 @@ def there_again():
     p.off()
 
 
+def odd_lists():
+    """A file's entry with something else where a list belongs, or one that can't be read at all. If it isn't clear any more who it is for or who has it, it goes to nobody, its file stays, and the owner can read that it's there."""
+    real, wide = time.time, [("out", None), ("out", "x"), ("out", ["x"]), ("out", [[0, None]]), ("stuck", None), ("short", "x"), ("at", [])]; blind = [(k, v) for k in ("to", "took") for v in (None, "phone", {}, ["phone", 7], ["tv"])] + [(None, "{"), (None, ""), (None, "[]")]
+    def months():
+        for days in range(3, 100, 7):
+            with instead(time, "time", lambda: real() + days * 86400): p.box.sweep()
+    for n, (k, v) in enumerate(wide + blind):
+        p = PC(f"odd list {n}", "go", "thor"); own = {"Cookie": "legion=" + p.box.visit(p.box.link()["link"].split("k=")[1])}; one, other = ["a" * 16, "b" * 16]; files = os.path.join(p.at, "files")
+        for id_ in (one, other): p.up("go", id_, f"{id_[0]}.bin", id_.encode(), "phone")
+        p.off(); note = os.path.join(files, one + ".json"); what = json.dumps({**L.read(note, {}), k: v}) if k else v; name = f"{k} = {v!r}" if k else f"an entry that is {v!r}"
+        with open(note, "w") as f: f.write(what)
+        try: p.on()
+        except Exception as problem: want(f"{name}: it starts", repr(problem), ""); continue
+        def ask(where):
+            c = http.client.HTTPConnection("127.0.0.1", p.box.port, timeout=30); c.request("GET", where, None, own); r = c.getresponse(); data = r.read(); c.close(); return r.status, data
+        def named(): status, data = ask("/wait?v=1&after=0&quick=1"); return [f["name"] for f in json.loads(data)["files"]] if status == 200 else status
+        fine = (k, v) in wide; want(f"{name}: the others are offered" + (", and this one too" if fine else ", this one to nobody"), (named(), ask("/file/" + other)), (["a.bin", "b.bin"] if fine else ["b.bin"], (200, other.encode())))
+        if not fine:
+            want("nobody gets it", (ask("/file/" + one)[0], p.raw("thor", "GET", "/file/" + one)[0]), (404, 404)); months()
+            want("months later its file is still there, the other one isn't", [os.path.exists(os.path.join(files, i + ".bin")) for i in (one, other)], [True, False])
+            want("and it is said that it's there", p.ask("go", "GET", "/errands")[1].get("left"), [1, 16])
+        p.off()
+    for n, (k, v) in enumerate([(None, "{")] + [(k, v) for k in ("from", "to", "name", "state") for v in (None, 7, ["x"])] + [("to", "nowhere"), ("store", 7)]):
+        p = PC(f"odd copy {n}", "app", "go"); id_ = "c" * 16; store, note, name = os.path.join(p.at, "store", id_), os.path.join(p.at, "copies", id_ + ".json"), f"a copy with {k} = {v!r}" if k else "a copy whose entry can't be read"
+        p.ask("app", "POST", f"/look/give?id={id_}&at=0&size=5&name=c.bin&to=go%3A%2Fx", b"hello"); p.off(); what = json.dumps({**L.read(note, {}), k: v}) if k else v
+        with open(note, "w") as f: f.write(what)
+        try: p.on()
+        except Exception as problem: want(f"{name}: it starts", repr(problem), ""); continue
+        want(f"{name}: the devices get their answers", [p.ask("go", "GET", w)[0] for w in ("/wait?v=1&after=0&quick=1", "/look/copies")], [200, 200])
+        months(); want("it isn't one any more, and what it brought is still there", (id_ in p.box.desk.jobs, os.path.exists(store)), (False, True))
+        if n < 14: p.off()
+    for k in ("files", "to", "seen", "strange"):
+        q = PC(f"odd errand {k}", "go"); q.off(); L.keep(os.path.join(q.at, "errands", "e" * 16 + ".json"), {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "state": "waiting", "until": time.time() + 9999, "sure": True, "to": ["go"], "words": "x", "made": time.time(), "got": time.time(), k: None})
+        try: q.on()
+        except Exception as problem: want(f"an errand with {k} = None: it starts", repr(problem), ""); continue
+        want(f"an errand with {k} = None: the one who asked still hears of it", q.box.errands["e" * 16]["to"], ["go"]); q.off()
+    at = os.path.join(top, "odd device"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear()
+    with contextlib.redirect_stdout(io.StringIO()) as said: L.do_status(L.Head(at))
+    want("the owner reads it", [w for w in said.getvalue().splitlines() if "damaged" in w], ["On the mother box lies 1 file (5 bytes) that Legion can't pass on, because its note about it is damaged. It stays there until you take it or delete it."]); p.off()
+
+
 def still_the_same():
     """What waits for a device while the PC's service begins anew is still the same file afterwards."""
     p, data = PC("still the same", "go", "thor"), os.urandom(5000); p.up("go", "a" * 16, "a.bin", data, "thor"); was = dict(p.box.files["a" * 16]); p.off(); p.on(); now = p.box.files["a" * 16]
@@ -472,6 +513,22 @@ def always_heard():
         for n in range(0, len(data), 3000): s.sendall(data[n:n + 3000]); time.sleep(.1)
         s.settimeout(5); want("a linked device on a slow line gets its time", (s.recv(12), p.files().get("From your Go/slow.bin") == data), (b"HTTP/1.1 200", True))
     [s.close() for s in lines]; p.off()
+
+
+def whole_questions():
+    """The warnings stand at the end of a question. However long it is, they arrive."""
+    p = PC("whole questions", "go"); e = {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "to": ["go"], "words": "x", "state": "working", "made": time.time()}; p.box.errands[e["id"]] = e
+    says = [w for _, w in L.brain().WARNINGS]; what = f"Run a command on the PC? It is meant to: {'x' * 160}. {' '.join(says)}"; t = threading.Thread(target=p.box.question, args=(e, what, "dir"), daemon=True); t.start()
+    until(lambda: e["question"]); got = next(x for x in p.ask("go", "GET", "/wait?v=1&after=0&quick=1")[1]["errands"] if x["id"] == "e" * 16)["question"]; want("all warnings arrive at the device", [w for w in says if w not in got["what"]], [])
+    p.box.answer("e" * 16, {"question": got["id"], "words": "no"}); t.join(10); want("and the answer at the errand", t.is_alive(), False); p.off()
+
+
+def still_written():
+    """A command can use every file in the errand's folder, so one that changes while the question stands counts, also while its writer still has it open."""
+    b = L.brain(); own = os.path.join(top, "still written"); path = os.path.join(own, "list.dat"); os.makedirs(own); e = b.Errand({"id": "e" * 16, "words": "x"}, own, None)
+    for how, data in (("longer", b"2" * 1500), ("as long as before", b"2" * 1000)):
+        with open(path, "wb") as f: f.write(b"1" * 1000)
+        with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
 
 
 def plain_facts():
@@ -651,8 +708,96 @@ def missing():
     drop(file, same, note); want("a new device: open", join(), (0, False, "go", True, {"look": None, "sight": None, "hide": None})); p.off(); L.Eyes.disks = disks
 
 
+def big_ones():
+    """The phone's page leaves big files to the phone's browser, which tells nobody how it went. The PC knows what has gone out, says no more than that, and keeps the file for a while."""
+    p, was, real = PC("big ones", "go"), getattr(L.Box, "PAGE", None), time.time; L.Box.PAGE, size, tag = 16 << 20, 48 << 20, []; data = random.Random(9).randbytes(1 << 20) * 48; half = size // 2
+    own = {"Cookie": "legion=" + p.box.visit(p.box.link()["link"].split("k=")[1]), "Origin": f"http://127.0.0.1:{p.box.port}", "Content-Type": "application/json"}
+    def phone(method, where, cut=None, **head):
+        """cut: the line breaks after so many bytes"""
+        c = http.client.HTTPConnection("127.0.0.1", p.box.port, timeout=30)
+        try:
+            c.request(method, where, b"{}" if method == "POST" else None, {**own, "Origin": f"http://127.0.0.1:{p.box.port}", **{k.replace("_", "-"): v for k, v in head.items()}}); r = c.getresponse(); tag[:] = [r.headers.get("ETag") or ""]; return r.status, r.read(cut)
+        finally:
+            c.close()
+    entry = lambda c: p.box.files[c * 16]; there = lambda c: os.path.exists(entry(c)["path"]); at = lambda c: "/file/" + c * 16; guess = lambda c: phone("POST", "/took/" + c * 16)[0]
+    waits = lambda c: (time.sleep(.3), "phone" not in entry(c)["took"])[1]; goes = lambda c: bool(until(lambda: "phone" in entry(c)["took"], 5))
+    def page(after): return json.loads(phone("GET", f"/wait?v=1&after={after}&of={p.box.of}&quick=1&live=1")[1])
+    hears = lambda after: {f["name"]: (f["took"], f.get("out")) for f in page(after)["files"]}
+    give = lambda c, what=data: p.up("go", c * 16, f"{c}.bin", what, "phone")
+    give("a"); begun = page(0)["now"]
+    want("the page's own guess counts for nothing with a big one", (guess("a"), waits("a"), there("a")), (200, True, True))
+    want("the browser asks for the first two bytes and the last thousand: that isn't all", (phone("GET", at("a"), Range="bytes=0-1"), phone("GET", at("a"), Range=f"bytes={size - 1000}-"), waits("a")), ((206, data[:2]), (206, data[-1000:]), True))
+    want("the same half twice isn't all either", ([phone("GET", at("a"), Range=f"bytes=0-{half - 1}") == (206, data[:half]) for _ in range(2)], waits("a")), ([True, True], True))
+    want("the page hears how much has gone out", hears(begun), {"a.bin": ([], half + 1000)})
+    want("the rest: now all of it has gone out, without a word from the page", (phone("GET", at("a"), Range=f"bytes={half}-")[0], goes("a")), (206, True))
+    want("the open page hears that, a new one isn't offered it again", (hears(begun).get("a.bin", [0])[0], hears(0)), (["phone"], {}))
+    want("its line may have broken in the last bytes, so it can still be had", phone("GET", at("a"), Range=f"bytes={size - 1000}-"), (206, data[-1000:]))
+    give("b"); first = phone("GET", at("b"), cut=half); mark = tag[0]; want("it breaks off half way", (len(first[1]), waits("b"), 0 < sum(y - x for x, y in entry("b").get("out", [])) < size), (half, True, True))
+    want("a second page begins anew and breaks off too", (len(phone("GET", at("b"), cut=size // 8)[1]), guess("b"), waits("b")), (size // 8, 200, True))
+    rest = phone("GET", at("b"), Range=f"bytes={half}-", If_Range=mark); want("the browser goes on where it was: whole, and all has gone out", (bool(mark), rest[0], first[1] + rest[1] == data, goes("b")), (True, 206, True, True))
+    give("c"); want("it has the beginning of another version: it gets all of this one, not the end", ((r := phone("GET", at("c"), Range=f"bytes={half}-", If_Range='"another"'))[0], r[1] == data), (200, True))
+    for c, how in (("d", "goes on"), ("e", "says nothing of what it has")):                # the power went, so what had gone out isn't written down
+        give(c); phone("GET", at(c), cut=half); waits(c); mark = tag[0]; p.off(); note = p.box.path("files", c * 16); L.keep(note, {**L.read(note, {}), "out": []}); p.on()
+        r = phone("GET", at(c), Range=f"bytes={half}-", **({"If_Range": mark} if c == "d" else {})); want(f"the PC began anew in the middle, the browser {how}", (r == (206, data[half:]), goes(c) if c == "d" else waits(c)), (True, True))
+    want("begun again: all of it", (len(phone("GET", at("e"))[1]), goes("e")), (size, True))
+    e = entry("e")
+    with p.box.lock: p.box.files.pop(e["id"]); os.unlink(p.box.path("files", e["id"]))
+    p.box.went_out({**e, "out": []}, 0, 5); want("an entry that has gone meanwhile doesn't come back", os.path.exists(p.box.path("files", e["id"])), False); p.box.files[e["id"]] = e
+    give("f", b"note"); want("a small one waits until its page has it, and can be had again", (phone("GET", at("f")), waits("f"), guess("f"), waits("f"), phone("GET", at("f"))), ((200, b"note"), True, 200, False, (200, b"note")))
+    give("g", b"note"); entry("g")["made"] = real() - 5 * 86400; guess("g"); p.box.sweep(); want("it is kept for a day after it went out, not after it came", there("g"), True)
+    with instead(time, "time", lambda: real() + 26 * 3600): p.box.sweep()
+    want("then it goes", os.listdir(os.path.join(p.at, "files")), []); L.Box.PAGE = was
+    at = os.path.join(top, "big ones device"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); told = []; me.news = lambda *what, **more: told.append(what[2])
+    for to in ["phone"], ["thor", "phone"], ["thor"]: me.arrived({"id": os.urandom(8).hex(), "name": "a.bin", "to": to, "took": to, "stuck": {}, "gone": False})
+    want("who sent it hears no more than that either", told, ["a.bin has gone out to your phone.", "a.bin is on your Thor now and has gone out to your phone.", "a.bin is on your Thor now."]); p.off()
+
+
+def own_dates():
+    """A file that is sent keeps its own date, up to the PC and down to a device. When it came is another matter, and that's what "send that on" goes by."""
+    old, day, now = 1555555555.25, 86400, time.time(); p = PC("own dates", "go", "thor"); there = {}; files = os.path.join(p.at, "files")
+    for h in ("go", "thor"):
+        at = os.path.join(top, f"dates {h}"); L.KNOWN.clear(); L.keep(os.path.join(at, "settings.json"), {"head": h, "key": p.keys[h], "box": f"127.0.0.1:{p.box.port}", "downloads": os.path.join(at, "got here")}) if not os.makedirs(at) else None; there[h] = L.Head(at); there[h].news = lambda *a, **b: None
+    go, thor = there["go"], there["thor"]; date = lambda path: round(os.path.getmtime(path), 2); landed = lambda name: os.path.join(p.folder, "From your Go", name)
+    def send(name, when, to, n=[0]):
+        n[0] += 1; path = os.path.join(go.at, name); id_ = f"{n[0]:016x}"
+        with open(path, "wb") as f: f.write(name.encode())
+        os.utime(path, (when, when)); go.leave({"kind": "file", "id": id_, "path": path, "name": name, "to": to}); go.carried(); return id_
+    def fetch(id_, **more):
+        f = next(f for f in p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]["files"] if f["id"] == id_); f = {k: v for k, v in {**f, **more}.items() if v != "none"}; thor.known["files"] = [f]; thor.download(f); return thor.got(id_)
+    one = send("photo.jpg", old, ["box", "thor"]); want("up: the PC's copy has the file's own date", date(landed("photo.jpg")), old)
+    want("when it came stays when it came", (abs(p.box.files[one]["made"] - now) < 60, [abs(e["time"] - now) < 60 for e in p.box.desk.book.all.values() if e["name"] == "photo.jpg"][:1]), (True, [True]))
+    os.makedirs(thor.downloads); newer = os.path.join(thor.downloads, "older arrival.txt"); open(newer, "w").close(); os.utime(newer, (now - 60, now - 60))
+    got = fetch(one); want("down: so has the Thor's", date(got), old); want("and it's still the one that came last", L.newest(thor)[1], got)
+    two = send("only for the thor.jpg", old, ["thor"]); want("one that the PC only passes on", date(fetch(two)), old)
+    path = os.path.join(thor.at, "back.jpg"); open(path, "w").close(); os.utime(path, (old, old)); thor.leave({"kind": "file", "id": "9" * 16, "path": path, "name": "back.jpg", "to": ["box", "go"]}); thor.carried(); go.known["files"] = [next(f for f in p.ask("go", "GET", "/wait?v=1&after=0&quick=1")[1]["files"] if f["id"] == "9" * 16)]; go.download(go.known["files"][0])
+    want("and the other way round, from the Thor over the PC to the Go", (date(os.path.join(p.folder, "From your Thor", "back.jpg")), date(go.got("9" * 16))), (old, old))
+    for name, when in (("tomorrow", now + day), ("in ten minutes", now + 600), ("no date at all", 0), ("two days after 1970", 2 * day), ("1979", 3e8)):
+        id_ = send(f"{name}.jpg", when, ["box", "thor"]); want(f"{name}: today, as before, in both places", (abs(date(landed(f"{name}.jpg")) - now) < 60, abs(date(fetch(id_)) - now) < 60), (True, True))
+    p.up("go", "e" * 16, "silent.jpg", b"s", "box,thor"); want("an older Legion that tells no date: today, and none is told on", (abs(date(landed("silent.jpg")) - now) < 60, "time" in p.box.shown(p.box.files["e" * 16]), abs(date(fetch("e" * 16)) - now) < 60), (True, False, True))
+    three = send("to an older one.jpg", old, ["thor"]); want("an older PC that tells no date: today", abs(date(fetch(three, time="none")) - now) < 60, True)
+    for n, odd in enumerate((None, "x", -5, 1e300, True, [1], 3e8, now + 9 * day)): want(f"told {odd!r}: today", abs(date(fetch(send(f"odd {n}.jpg", old, ["thor"]), time=odd)) - now) < 60, True)
+    for n, odd in enumerate(("", "x", "-5", "1e9", "300000000", "nan", "9" * 30, "1.5.5")): want(f"the PC is told {odd!r}: today", (p.ask("go", "POST", "/file?" + urllib.parse.urlencode({"id": f"{n:x}" * 16, "name": f"told {n}.jpg", "to": "box", "at": 0, "size": 1, "time": odd}), b"x")[0], abs(date(landed(f"told {n}.jpg")) - now) < 60), (200, True))
+    half = os.path.join(files, "f" * 16 + ".part"); L.keep(half, 1); os.utime(half, (old, old)); L.keep(p.box.path("swept"), {"last": time.time() - 60, "trusted": 1}); p.box.sweep(); want("the power goes when a half just got its date: it isn't cleared away for that", os.path.exists(half), True); p.off(); p = PC("own dates, by hand", "app", "go")
+    want("the app hands something over to be copied", p.ask("app", "POST", "/look/give?" + urllib.parse.urlencode({"id": "a" * 16, "at": 0, "size": 5, "name": "c.bin", "to": "go:/x", "time": f"{old:.6f}"}), b"hello")[0], 200)
+    want("it keeps its date, too", date(os.path.join(p.at, "store", "a" * 16)), old); p.off()
+
+
+def shorter():
+    """A file that gets shorter while it is being sent: the rest of it never comes, and whoever sends it hears that."""
+    p = PC("shorter", "go"); at = os.path.join(top, "shorter device"); os.makedirs(at); film = os.path.join(at, "film.bin")
+    L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); asked = []
+    with open(film, "wb") as f: f.write(os.urandom(L.PIECE + 1000))
+    def ask(method, path, body=None, **more):
+        asked.append(len(body or b""))
+        if len(asked) == 1: os.truncate(film, 10)
+        if len(asked) > 20: raise L.Away("the check has seen enough")
+        return L.Head.ask(me, method, path, body, **more)
+    me.ask = ask; me.leave({"kind": "file", "id": "s" * 16, "path": film, "name": "film.bin", "to": ["box"]}); told = []; me.news = lambda *what, **more: told.append(what[1:3])
+    want("a file that gets shorter on the way: it ends, and says so", (me.carried(), len(asked), told, list(me.out())), (False, 1, [("problem", "film.bin changed while it was being sent. Send it once more.")], [])); p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

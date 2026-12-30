@@ -872,11 +872,12 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             } catch (IOException e) {
                 log("share: " + e.getClass().getSimpleName());
             }
-            if (files.length() == 0) shell.on(() -> {
-                String why = "Legion can't read what was shared.";
+            int lost = Math.min(1000, all.size()) - files.length();
+            if (files.length() > 0) shell.on(() -> shell.shared(files));
+            if (files.length() == 0 || lost > 0) shell.on(() -> {
+                String why = files.length() == 0 ? "Legion can't read what was shared." : "Legion can't read " + lost + " of the " + all.size() + " files, so " + (lost == 1 ? "it's" : "they're") + " left out.";
                 if (!shell.words(why, true)) main.post(() -> say(why));
             });
-            else shell.on(() -> shell.shared(files));
         });
     }
 
