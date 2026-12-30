@@ -124,6 +124,12 @@ export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
   s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach(p => runner(s, p, at, {dig, sap, thick: part !== "fore" || dig > .3, bare: part === "fore"})) }, 0)
   if (dig < .7 && part !== "fore") for (const [y, side] of turns.filter(([y, d]) => y > 0 && (part !== "bent" || d > 0))) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
+// In the crook of a bent arm a thick sleeve bunches up: cloth lies there in shadow, and the vine goes across it, not through the air
+function crook(s, p, q, elbow) {
+  const cut = (a, b, x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]), d = Math.sign(cut(p, q, ...elbow)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), W = s.w, mine = new Set()
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) { const X = x - s.ox + .5, Y = y - s.oy + .5, deep = cut(p, q, X, Y) * d / l; if (s.data[(y * W + x) * 4 + 3] || deep < 2 || cut(q, elbow, X, Y) * d < 0 || cut(elbow, p, X, Y) * d < 0) continue; mine.add(y * W + x); s.put(x, y, M.coat, 0, 0, deep < 5 ? -3 : -4.4) }
+  for (const k of mine) for (const n of [k - 1, k + 1, k - W, k + W]) if (s.data[n * 4] === M.rim) s.put(n % W, Math.floor(n / W), M.coat, 0, 0, -1.8)          // where the two halves of the sleeve had their outlines there's now a fold
+}
 // From under the rim through the air to his upper arm, when he has raised his hand: loose it sags a little, digging in it's taut
 function leash(s, p, q, dig, sap) {
   const m = over(p, q, .5), l = smooth([p, [m[0], m[1] + 3.6 * (1 - dig)], q], 9, false); s.group(() => l.forEach(([x, y], i) => { steel(s, x, y + 1, 0); steel(s, x, y, 1); steel(s, x, y - 1, i % 9 < 4 ? 5 : 3); const g = (((i - l.length) / 15 + sap) % 1 + 1) % 1; if (g < .6) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.6 - 6 * Math.abs(g - .24)) }), 0); if (dig < .7) thorn(s, l[7], [0, 1], [1, 0], 1, 3 - Math.round(dig * 3), 1)
@@ -135,7 +141,8 @@ const rims = (e, w, b, tip = .32) => far((b < -.6 && tip < 1 ? .3 : reach(e, w))
 export function sleeved(s, elbow, wrist, on, u, comes) {          // u: his upper arm is there, too, and goes this way
   const w = way(elbow, wrist), part = Math.acos(Math.max(-1, Math.min(1, -u?.[0] * w[0] - u?.[1] * w[1]))), bent = !comes && w[1] < -.6
   if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u && !bent) bound(s, elbow, u, on, "upper")
-  if (u && bent) { const u0 = 9 / Math.tan(part / 2), n = [-w[1], w[0]], side = n[0] * u[0] + n[1] * u[1] < 0 ? 1 : -1, y = far(reach(elbow, wrist))(21); leash(s, [wrist[0] - w[0] * y + n[0] * side * 9, wrist[1] - w[1] * y + n[1] * side * 9], limb(s, elbow, u, u0).at([-8.4, 8.2]), on.dig || 0, on.sap); bound(s, elbow, u, on, "bent", u0) }
+  if (!u && bent) for (let k = 0; k < s.w * s.h; k++) if (s.data[k * 4] === M.rim) { const x = k % s.w, y = Math.floor(k / s.w), X = x - s.ox + .5 - wrist[0], Y = y - s.oy + .5 - wrist[1]; if ((X * w[1] - Y * w[0]) * Math.sign(-w[1]) > 0) s.put(x, y, M.coat, 0, 0, -1.8) }          // the lower half once more, before the book: its inner edge lies in that fold, too
+  if (u && bent) { const u0 = 9 / Math.tan(part / 2), n = [-w[1], w[0]], side = n[0] * u[0] + n[1] * u[1] < 0 ? 1 : -1, y = far(reach(elbow, wrist))(21); const p = [wrist[0] - w[0] * y + n[0] * side * 9, wrist[1] - w[1] * y + n[1] * side * 9], t = limb(s, elbow, u, u0).at([-8.4, 8.2]); crook(s, p, t, elbow); leash(s, p, t, on.dig || 0, on.sap); bound(s, elbow, u, on, "bent", u0) }
 }
 
 // ---- on his own hand. The hand of naberius.js asks for a plane, a finger, a knuckle, and gets them in steel. on: {lit, lit2: how bright the stones are, dig, open: [per finger how far its gaps gape], flip: his arm is drawn turned over, the light comes from the other side}
