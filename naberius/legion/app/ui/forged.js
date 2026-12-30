@@ -32,6 +32,13 @@ const broken = (p, [x, y], n, sway = 0) => {
   p.p("P3", [[-.6, -5.6], [2.6, -6.2], [5, -4], [4.6, -1], [0, -1.6]].map(at))
   p.p("K", [[-3.4, -5.6], [-.4, -5.4], [.8, -2], [.6, 2.6], [-.8, 5], [-3.8, 4.6]].map(at)); p.p("M1", [[-3, -4.8], [-1, -4.4], [0, -1.6], [-.2, 2], [-1.2, 4], [-3.2, 3.8]].map(at))
 }
+//   the same hand while its arm is torn out: stretched as far as it goes, its four fingers spread with their claws, every one of them taut. F: the three fingers of the wing it was, the fourth lies between the last two
+const splayed = (p, [x, y], [f, g, h]) => {
+  const at = ([u, v]) => [x + u, y + v], palm = [[3.4, -4], [-1, -5.6], [-5.6, -4.8], [-8, -1], [-7, 3.4], [-3, 6], [2, 5], [3.6, 2]].map(at), G = [[[-4.6, -3.6], f], [[-7, -1.4], g], [[-6.6, 2], null], [[-3, 4.6], h]].map(([a, q]) => { const A = at(a), e = q ? q.at(-1) : [lerp(g.at(-1)[0], h.at(-1)[0], .4) - 1.6, lerp(g.at(-1)[1], h.at(-1)[1], .56)], l = Math.hypot(e[0] - A[0], e[1] - A[1]) || 1, u = [(e[0] - A[0]) / l, (e[1] - A[1]) / l], bow = e[1] < A[1] ? -1 : 1, m = [lerp(A[0], e[0], .5) - 1.4 * bow * -u[1], lerp(A[1], e[1], .5) - 1.4 * bow * u[0] * -1]; return {q: [A, m, e], tip: [e[0] + 4.4 * u[0], e[1] + 4.4 * u[1]], m} })
+  p.l("H1", [...palm, palm[0]], 2); for (const {q, tip} of G) { p.l("H1", q, 5, 4.2); p.l("H1", [q[2], tip], 4, 2) }
+  p.p("P2", palm); for (const {q, tip, m} of G) { p.l("K", q, 4, 3.2); p.l("P2", q, 2.8, 2.2); p.l("P3", moved(q, -.2, -.5), 1.4, 1); p.l("K", [q[2], tip], 2.8, 1.6); p.l("C1", [q[2], tip], 1.8, 1); p.r("PR", m[0] - .5, m[1] - .5, m[0] + .5, m[1] + .5) }
+  p.p("P3", [[2, -3], [-1, -4.4], [-5, -3.6], [-6.6, -1], [-5.6, 2], [-3, -.6], [1, -.8]].map(at))
+}
 const bones = (p, F, k, snap) => {
   const [up, mid, low] = F, [x, y] = up[0], far = f => lerp(f[4], lerp(f[2], f[3], .3), k), A = far(up), B = far(low), M = lerp([x, y], A, .7), N = lerp([x, y], B, .7), C = [x - 4.6 * k - 1, y + 1]
   const q = [[x + 3, y - 3 - 2 * k], M, [M[0] + 1, M[1] + 3 * k], C, [N[0], N[1] - 3 * k], N, [x + 3, y + 3 + 2 * k]]; p.l("K", [...q, q[0]], 2.4); p.p("M1", q); p.p("M2", [q[0], lerp(q[0], M, .8), lerp(q[2], C, .3), [x + 1, y + 1]])
@@ -185,7 +192,7 @@ export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg =
   if (chest) { const [d0, d1, y, h] = z.drum, m = (d0 + d1) / 2, l = Math.min(1.2, swell); drum2(b, shut ? z.drum : [Math.round(lerp(m - 1, d0, l)), Math.round(lerp(m + 1, d1, l)), y, Math.round(lerp(1, h, l))], load); if (open) gate(b, open) }
   if (hole) stone2(b, z, {gem}); if (arm === 2) elbow2(b, z)
   if (!arm) { limb(b, [wing.S, wing.E], 4.6, 3.4, 0); limb(b, [wing.E, wing.W], 3.6, 2.4, 0); b.l("K", [wing.W, [wing.W[0] + 1, wing.W[1] - 4.4]], 2.8, 2); b.l("C2", [wing.W, [wing.W[0] + 1, wing.W[1] - 4]], 1.4, 1) }
-  if (hole) claws2(b, z, off); else if (broke !== null) broken(b, wing.W, ...broke); else if (arm && skin <= 0) bones(b, wing.F, bony, snap); else fingers(b, wing.F)
+  if (hole) claws2(b, z, off); else if (broke !== null) broken(b, wing.W, ...broke); else if (arm && skin <= 0) bones(b, wing.F, bony, snap); else if (arm && skin < .5) splayed(b, wing.W, wing.F); else fingers(b, wing.F)
   if (wander) bulge(b, z.gem[2] / 6, ...wander)
   if (peel) peeled(b, {...z, head: z.head * skull}, {at: jawAt, deg, size: small * crush}, jaw, peel); else if (!bald) head(b.turned([0, 0], deg, small * crush, jawAt), b, jaw, eye); chips(b, P.gem, chip); if (husk) empty(b, ...husk); if (rag) limp(b, z, ...rag)
   for (const o of blood) spurts(b, ...o); for (const [at, k, n, seed, way] of flying) rags(b, at, k, n, seed, way); for (const [at, k, turn] of hits) hit(b, at, k, turn)
@@ -223,7 +230,7 @@ export function moment(t, z = shape(SIZE)) {
   // five: its face comes off: halfway, and there it hangs, screaming and stretched, before it gives (RIP)
   o.peel = t >= FACE && t < RIP ? step(FACE, [.4, .66, .73, .77, .8, .84, .88, .93, 1]) : 0; o.bald = t >= RIP ? 1 : 0; const stands = t < FACE ? 0 : t < PRESS ? 1 : step(PRESS, [.45, 0]); o.skull = 1 + .4 * stands; o.raw = stands; if (t >= FACE) o.jawAt = [z.jaw[0], z.jaw[1] - 4 * stands]; o.cock = o.bald ? t < PRESS ? .8 + .1 * Math.sin(t * .8) : step(PRESS, [1, .4, 0]) : 0; if (o.bald) o.deg = t < PRESS ? step(RIP, [14, 9, 8]) : step(PRESS, [3, 0]); o.thumb = t < RIP + 2 || t > PRESS ? 0 : t === PRESS ? .45 : step(RIP + 2, [.4, .8, 1, 1.06, 1.06])
   o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 1, 3, [-.3, -1.1]]]; if (t === RIP) o.husk = [[z.jaw[0] - 22, z.jaw[1] - 6], 0]; if (t > RIP && t < PRESS - 1) { const n = t - RIP - 1; o.rag = [n > 3 ? 4 - 1.6 * (n - 3) : 4, [.2, .75, 1][n] ?? 1, [-8, 5, -3][n] ?? 0] } if (t >= PRESS - 1 && t < PRESS + 5) { const n = t - PRESS + 1; o.husk = [[-2 - 2 * n, 14 + 3 * n + 1.6 * n * n], .3 + .12 * n] }
-  o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 4, 3, [.5, .3]], [[P.taut[0] + 8, P.axis], t - PULL - 1, 2, 1, [-.5, -.7]], [P.taut, t - TUBE_, 1, 4, [-.7, -1]], [[z.drum[0], P.axis - 4], t - BURST, 2, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 1, 5, [-.1, -.9]], [z.jaw, t - PRESS, 3, 6, [.7, -.5]]]
+  o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 4, 3, [.5, .3]], [[P.S[0] - 4, P.axis - 4], t - PULL - 1, 2, 1, [-.2, -.9]], [P.taut, t - TUBE_, 1, 4, [-.7, -1]], [[z.drum[0], P.axis - 4], t - BURST, 2, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 1, 5, [-.1, -.9]], [z.jaw, t - PRESS, 3, 6, [.7, -.5]]]
   o.hits = [[P.S, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0]]; o.chip = t - SHUT - 1; return o
 }
 // ---- in the room. One yield for each picture; what is drawn goes to g (fury.js), and after the last one it is g.show()'s gun, in the same place
