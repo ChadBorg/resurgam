@@ -4,7 +4,7 @@ import {MAT as M, Sheet, zoomed} from "./paint.js"
 import {BARE, BOX, DRIPS, LETTERS, NAMED, PLATES, POINTS, RUNS, SLEEVE, TONES, VEINS} from "./claws-dots.js"
 export {PLATES, POINTS}
 export const STAGE = [248, 216]
-// Plates that go together. Every plate is in exactly one of them
+// Plates that go together. Every plate is in exactly one of them. The roots of the blades have grown into the fan: draw the fan with the blades, alone it has gaps where they lie
 const starts = (...l) => PLATES.filter(n => l.some(k => n.startsWith(k)))
 export const GROUPS = {thumb: starts("thumb"), one: starts("one"), two: starts("two"), three: starts("three"), four: starts("four"), stone: starts("gem"), hand: ["back", "tear", "tearSinews", "wrist"], fan: starts("fanRib", "fanPanel", "fanRim", "fanHorn"), blades: starts("fanJoint", "fanClaw")}
 // Where a point of the picture lies when the glove is turned over
