@@ -621,13 +621,18 @@ final class Shell implements Carrier.Home {
         if (all) begun.keySet().retainAll(there);       // the PC doesn't know the others any more
     }
 
+    /** Where something is that came here, in words. */
+    private static String lies(String at) {
+        return "Download, Legion" + (at.startsWith("thor:/Download/Legion/Workshop/") ? ", Workshop." : ".");
+    }
+
     /** A copy ended while nobody looked. */
     @Override public void over(JSONObject j) {
         if (stage.seen() || j.optString("state").equals("stopped") || j.has("opens")) return;
         String to = j.optString("to");
         boolean done = j.optString("state").equals("done");
         phone.tell("c" + j.optString("id"), Text.line(j.optString("name")), !done ? "It didn't get there. " + Text.line(j.optString("words"))
-                : to.startsWith("app:") ? "It's here now, in Download, Legion." : "It's on " + (to.startsWith("box:") ? "your PC" : to.startsWith("go:") ? "your Go" : "your Thor") + " now.");
+                : to.startsWith("app:") ? "It's here now, in " + lies(j.optString("at")) : "It's on " + (to.startsWith("box:") ? "your PC" : to.startsWith("go:") ? "your Go" : "your Thor") + " now.");
     }
 
     @Override public void forget(String id) {
@@ -990,7 +995,7 @@ final class Shell implements Carrier.Home {
     private JSONObject open(String what, boolean share) {
         JSONObject here = carrier.landed(what);
         if (here != null) {
-            String words = phone.have(here.optString("ref")) < 0 ? "It's no longer there." : Carrier.PROGRAMS.contains(Text.ending(here.optString("name"))) && !share ? "Programs aren't opened from here. It's in Download, Legion."
+            String words = phone.have(here.optString("ref")) < 0 ? "It's no longer there." : Carrier.PROGRAMS.contains(Text.ending(here.optString("name"))) && !share ? "Programs aren't opened from here. It's in " + lies(here.optString("at"))
                     : phone.show(here.optString("ref"), here.optString("name"), share);
             return Text.object("ok", words.isEmpty(), "words", words);
         }

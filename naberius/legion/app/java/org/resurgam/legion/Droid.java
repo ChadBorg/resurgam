@@ -746,7 +746,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell.hands.execute(() -> {
             String ref = "";
             try {
-                ref = store.begin(name, true);
+                ref = store.begin(name, true, false);
                 try (OutputStream out = store.append(ref)) {
                     if (!picture.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("picture");
                 }
@@ -864,7 +864,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell.hands.execute(() -> {
             JSONArray files = facts(all);
             if (files.length() == 0 && !text.isEmpty()) try {
-                String ref = store.begin(name, true);
+                String ref = store.begin(name, true, false);
                 try (OutputStream out = store.append(ref)) {
                     out.write(Text.bytes(text));
                 }
@@ -906,7 +906,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             if (real >= 0) size = real;
             name = Text.clean(name.isEmpty() ? "file" : name);
             if (size < 0) try {
-                ref = copy = store.begin(name, true);
+                ref = copy = store.begin(name, true, false);
                 try (InputStream in = store.open(u.toString()); OutputStream out = store.append(ref)) {
                     byte[] b = new byte[1 << 16];
                     size = 0;
@@ -928,8 +928,8 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         return store.free(hidden);
     }
 
-    @Override public String begin(String name, boolean hidden) throws IOException {
-        return store.begin(name, hidden);
+    @Override public String begin(String name, boolean hidden, boolean work) throws IOException {
+        return store.begin(name, hidden, work);
     }
 
     @Override public long have(String ref) {

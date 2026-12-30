@@ -33,7 +33,7 @@ The WebView on the Thor is 134.
 
 ## Where a file is
 As in LINK's protocol (`notes/LOOK-PROTOCOL.md`, "Places"): `go:/Downloads/a b.txt`, `box:/+D/Films/x.mkv`, `thor:/DCIM/1.jpg`. Plain text, letter for letter, not encoded. `go:` or `box:` alone is that device's usual place, good for "throw it at the device".
-`app:` is the Thor's own folder Download/Legion, straight through the app. It only works as the goal of a copy, and it works also when Legion in Termux isn't running (then `thor` is `off`, though the app is running on it: say it like that, "Legion in Termux isn't running").
+`app:` is the Thor's own folder Download/Legion, straight through the app. It only works as the goal of a copy, and it works also when Legion in Termux isn't running (then `thor` is `off`, though the app is running on it: say it like that, "Legion in Termux isn't running"). What a Claude sends for its own work (`legion send --workshop`) lands in Download/Legion/Workshop instead, which the gallery leaves out; the `at` of such a copy says so.
 
 ## Asking the PC
 

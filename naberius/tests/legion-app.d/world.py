@@ -326,7 +326,7 @@ class World:
 
     def send(self, o):
         """From the Go to the Thor, as the owner sends something. Not one of the copies: the PC keeps it until somebody fetches it."""
-        return self.go.do("send", self.path(o["at"]), "to", "my", "thor")
+        return self.go.do("send", self.path(o["at"]), "to", "my", "thor", *["--workshop"] * bool(o.get("work")))
 
     def kept(self, o):
         at = self.box.state + "/files"

@@ -122,8 +122,8 @@ interface Phone {
     // the folder Download/Legion, and a hidden one for what is only opened
     long free(boolean hidden);
 
-    /** A new file, not to be seen by others yet. Gives a name for the program. */
-    String begin(String name, boolean hidden) throws IOException;
+    /** A new file, not to be seen by others yet. work: in the folder Workshop, which the gallery leaves out. Gives a name for the program. */
+    String begin(String name, boolean hidden, boolean work) throws IOException;
 
     /** How much of it is there, -1 if it is gone. */
     long have(String ref);

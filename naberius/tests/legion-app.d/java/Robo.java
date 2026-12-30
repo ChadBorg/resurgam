@@ -699,9 +699,9 @@ public class Robo {
         @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
             android.database.MatrixCursor m = new android.database.MatrixCursor(want);
             if (u.getLastPathSegment().equals("downloads")) {
-                want("asked only for old halves in the app's own folder", a, "relative_path=? AND is_pending=1 AND date_added<?");
+                want("asked only for old halves in the app's own folders", a, "relative_path IN (?,?) AND is_pending=1 AND date_added<?");
                 rows.forEach((id, v) -> {
-                    if (v.getAsString("relative_path").equals(b[0]) && v.getAsInteger("is_pending") == 1 && v.getAsLong("date_added") < Long.parseLong(b[1])) m.addRow(new Object[] {id});
+                    if ((v.getAsString("relative_path").equals(b[0]) || v.getAsString("relative_path").equals(b[1])) && v.getAsInteger("is_pending") == 1 && v.getAsLong("date_added") < Long.parseLong(b[2])) m.addRow(new Object[] {id});
                 });
                 return m;
             }
@@ -717,8 +717,10 @@ public class Robo {
         }
 
         @Override public Uri insert(Uri u, android.content.ContentValues v) {
-            rows.put(rows.size() + 1L, new android.content.ContentValues(v));
-            return android.content.ContentUris.withAppendedId(u, rows.size());
+            long id = rows.isEmpty() ? 1 : rows.lastKey() + 1;
+            rows.put(id, new android.content.ContentValues(v));
+            boolean unseen = new File(new File(android.os.Environment.getExternalStorageDirectory(), v.getAsString("relative_path")), ".nomedia").isFile();        // as Android 13 does it (MediaProvider.insertFile)
+            return android.content.ContentUris.withAppendedId(unseen ? Uri.parse("content://media/external/file") : u, id);
         }
 
         @Override public int delete(Uri u, String a, String[] b) {
@@ -1519,7 +1521,7 @@ public class Robo {
         Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
         Gallery.deleted = 0;
         Store s = new Store(app);
-        String half = s.begin("half.bin", false), whole = s.begin("whole.bin", false);
+        String half = s.begin("half.bin", false, false), whole = s.begin("whole.bin", false, false);
         want("a whole one", s.finish(whole, "whole.bin", 0) + " " + list.rows.size(), "whole.bin 2");
         s.drop(whole);
         s.drop("content://gallery/holiday");
@@ -1558,10 +1560,17 @@ public class Robo {
         list.row(own, 1, 1000);
         list.row("Download/", 1, 1000);
         Store s = new Store(app);
-        s.begin("new.bin", false);
+        s.begin("new.bin", false, false);
         list.rows.get(5L).put("date_added", 1000L);     // the clock was set back right after the start
         s.sweep(java.util.Collections.singleton("content://media/external/downloads/3"));
         want("only the old half goes: not a whole one, not one that is gone on with, not one elsewhere, not one that was begun just now", list.rows.keySet().toString(), "[2, 3, 4, 5]");
+        list.row(own + "Workshop/", 1, 1000);
+        String work = s.begin("shot.png", false, true);
+        want("what a Claude sent for its work has a folder of its own, and the gallery leaves that one out", list.rows.get(7L).getAsString("relative_path") + " " + new File(android.os.Environment.getExternalStorageDirectory(), own + "Workshop/.nomedia").isFile(), "Download/Legion/Workshop/ true");
+        want("and there it's known under the same address as everywhere", work, "content://media/external/downloads/7");
+        list.rows.get(7L).put("date_added", 1000L);
+        s.sweep(java.util.Collections.emptySet());
+        want("old halves go there, too, and what was just begun stays", list.rows.keySet().toString(), "[2, 4, 5, 7]");
     }
 
     @Test public void sharedAgainFromRecents() throws Exception {

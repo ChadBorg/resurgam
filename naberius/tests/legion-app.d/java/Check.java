@@ -1225,6 +1225,9 @@ public final class Check {
         word();
         want("less is missing: the words say so", until(() -> how("sent.bin").contains("Make 20 MB more room"), 5));
         want("without saying it aloud", said("sent.bin", "waiting") + said("sent.bin", "going"), 0L);
+        world.ask("write", "at", "go:/Downloads/bench.png", "seed", 26, "size", 700_000);
+        world.ask("send", "at", "go:/Downloads/bench.png", "work", true);
+        want("a Claude's own file waits for room as well", until(() -> how("bench.png").startsWith("failed"), 15));
         shell.on(() -> {
             shell.seen(shell.stage.first, false);
             shell.seen(shell.stage.second, false);
@@ -1244,6 +1247,9 @@ public final class Check {
         want("room again: it comes by itself", until(() -> landed("sent.bin").isFile() && how("sent.bin").startsWith("done"), 15));
         want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
         want("with its own date", landed("sent.bin").lastModified() / 1000, 1500000000L);
+        want("what a Claude sent for its work lies in the workshop, also after the app was killed", until(() -> landed("Workshop/bench.png").isFile() && how("bench.png").startsWith("done"), 15) && !landed("bench.png").exists());
+        want("whole", sum(landed("Workshop/bench.png")), world.ask("sum", "at", "go:/Downloads/bench.png"));
+        want("the page finds it there, and the PC knows where", named("bench.png").optString("at") + " " + until(() -> kept("bench.png").optJSONObject("at").has("thor"), 5) + " " + kept("bench.png").optJSONObject("at").optString("thor"), "thor:/Download/Legion/Workshop/bench.png true thor:/Download/Legion/Workshop/bench.png");
         want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
 
         // it's here, and the word about it is lost on the way

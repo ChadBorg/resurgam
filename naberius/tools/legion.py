@@ -7,6 +7,7 @@
     legion stop [all]               stops the newest one, or all
     legion answer yes|no|"<words>"  answers what the mother box asked
     legion send <file|last> <whom>  "my thor", "my phone", "the other one", "both", "the mother box"
+           ... --workshop           for what a Claude needs for its own work: it lands in Downloads, Legion, Workshop over there, not among their files
     legion remember "<text>"  ·  forget "<words>"  ·  recall ["<words>"]
     legion join <code> [address]    links this device with the PC. "legion pair" on the PC shows the code
     legion phone                    the link for the phone's page
@@ -145,6 +146,15 @@ def landing(settings):
     if own and (chosen or not clouded(own)):
         return own, chosen
     return next((at for at in (usual, os.path.join(downloads(), "Legion")) if not clouded(at)), os.path.join(os.path.expanduser("~"), "Legion")), False
+
+
+def workshop(folder, gallery=False):
+    """Where the files lie that a Claude sends to another one for its work: beside what the owner gets, never among it."""
+    at = os.path.join(folder, "Workshop"); os.makedirs(at, exist_ok=True)
+    if gallery:                                 # it leaves out a folder with this in it
+        with contextlib.suppress(OSError), open(os.path.join(at, ".nomedia"), "a"):
+            pass
+    return at
 
 
 def called(folder):
@@ -3383,7 +3393,7 @@ class Box:
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": "", "theirs": []}
-    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": 0}         # date: its own, 0 if nobody knows it
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": 0, "work": ""}         # date: its own, 0 if nobody knows it. work: where a Claude's files lie here, if it's one of those
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -3398,6 +3408,7 @@ class Box:
                 self.settings = {**read(os.path.join(at, "settings.json"), {}, must=True), "folder": self.folder, "chosen": chosen}
                 keep(os.path.join(at, "settings.json"), self.settings)
         self.lands = called(self.folder)
+        self.bench = self.folder if clouded(own := os.path.join(downloads(), "Legion")) else own            # the workshop is in there
         self.lock = threading.RLock(); self.news = threading.Condition(self.lock)
         self.bye, self.ears = threading.Event(), {"127.0.0.1": first}
         self.of, self.turn = secrets.token_hex(6), 1            # after a restart everybody asks for everything once
@@ -3709,7 +3720,7 @@ class Box:
 
     @staticmethod
     def shown(f):
-        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {}), **({"time": f["date"]} if f["date"] > 0 else {})}
+        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {}), **({"work": f["work"]} if f["work"] else {}), **({"time": f["date"]} if f["date"] > 0 else {})}
 
     def give(self, head, body):
         words, id_ = tidy(body.get("words"), 4000), body.get("id")
@@ -3849,7 +3860,7 @@ class Box:
             raise OSError(errno.EINVAL, "not a file")
         st, sha = os.stat(path), sha or digest(path)
         return {"id": id_ or secrets.token_hex(8), "name": clean(name or os.path.basename(path)), "path": os.path.realpath(path), "size": st.st_size, "mtime": st.st_mtime_ns, "sha": sha, "to": to,
-                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": st.st_mtime}
+                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": st.st_mtime, "work": ""}
 
     def doing(self, e, words):
         """The current step. The phone's open page sees it at once, the others with the next news, so no battery is spent on it."""
@@ -3947,7 +3958,8 @@ class Box:
         one = self.one.knows(who, q)
         with self.news, self.one.line((who, False), one):
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
-            away, before, self.desk.sight[who] = not self.desk.there(who), self.desk.sight.get(who), q.get("look")
+            away, before = not self.desk.there(who), self.desk.state(who)[0] if who in ("go", "thor") else ""
+            self.desk.sight[who] = q.get("look")
             if self.sights:
                 self.sights.heard(who, q)
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
@@ -3955,7 +3967,7 @@ class Box:
             if len(self.polls[who]) > most:         # for good: a dead one must not be the newest again when this one is answered
                 del self.polls[who][:-most]
                 self.news.notify_all()
-            if who in ("go", "thor") and (away or before != q.get("look")):         # it's there again, or it opens or closes: the app has a list with that in it, and would only ask again in a minute
+            if before and before != self.desk.state(who)[0]:        # it's there again, or it opens or closes: the app has a list with that in it, and would only ask again in a minute
                 self.turn += 1; self.came = self.turn; self.news.notify_all()
             if (away or q.get("quick") or q.get("back")) and who in ("go", "thor"):
                 self.desk.back(who)
@@ -4084,8 +4096,9 @@ class Box:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            two = "box" in to and apart(self.at, self.folder)          # his folder is on another drive
-            if not self.fits(size - have + size * ("box" in to and len(to) > 1 and not two)) or two and room(self.folder) < size + (1 << 28):
+            into = self.bench if q.get("work") == "1" else self.folder
+            two = "box" in to and apart(self.at, into)                 # his folder is on another drive
+            if not self.fits(size - have + size * ("box" in to and len(to) > 1 and not two)) or two and room(into) < size + (1 << 28):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as out:
                 out.write(body)
@@ -4099,12 +4112,13 @@ class Box:
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
             known = dated(part, its_date(q))
             f = self.offer(part, to, head, own=to != ["box"], name=name, id_=id_, sha=sha); f["path"] = f["path"][:-5] + ".bin"
+            f["work"] = f"{called(self.bench)}, Workshop" if q.get("work") == "1" else ""
             if not known:
                 f["date"] = 0
             with contextlib.suppress(No):
                 f["place"] = q["place"] if q.get("place") and split(q["place"])[0] == head else ""
             if "box" in to:
-                self.land(part, os.path.join(self.folder, f"From {YOUR[head]}"), f)
+                self.land(part, workshop(self.bench) if f["work"] else os.path.join(self.folder, f"From {YOUR[head]}"), f)
             else:
                 self.note(f, part)
             with self.lock:
@@ -5167,7 +5181,7 @@ class Head:
                 self.news(f"{f['id']}-{h}-full", "problem", no_room_on(h, [f]) if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
         if new := [h for h in there if h in HEADS]:
             on = [h for h in new if h != "phone"]               # what the phone did with it nobody knows
-            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} " + " and ".join(([f"is on {row(YOUR[h] for h in on)} now"] if on else []) + (["has gone out to your phone"] if on != new else [])) + "." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
+            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} " + " and ".join(([f"is on {row(YOUR[h] for h in on)} now"] if on else []) + (["has gone out to your phone"] if on != new else [])) + "." if new != ["box"] else f"{f['name']} is on the mother box now, in {tidy(f.get('work'), 200) or self.known.get('lands') or 'Documents, Legion'}.")
         if f["gone"] and "gone" not in was and set(f["to"]) - set(f["took"]):
             there.append("gone")
             self.news(f"{f['id']}-gone", "problem", f"{f['name']} never got to {row(YOUR[h] for h in f['to'] if h not in f['took'])}, so I stopped keeping it. Send it again if you still want it there.")
@@ -5368,7 +5382,7 @@ class Head:
                 if len(block) < min(PIECE, size - at):          # the rest will never come
                     raise No(409, "changed", f"{item['name']} changed while it was being sent. Send it once more.")
                 self.brakes(len(block))
-                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"]), "time": f"{st.st_mtime:.6f}"})
+                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"]), "time": f"{st.st_mtime:.6f}", **({"work": 1} if item.get("work") else {})})
                 try:
                     r = self.ask("POST", f"/file?{q}", block)
                 except No as n:
@@ -5407,7 +5421,7 @@ class Head:
                     return self.lost(f, f"{f['name']} arrived broken three times. It is still on the mother box.")
                 raise Away()
             many = sum(self.head in o["to"] for o in e.get("files", [])) > 5
-            got = spot(os.path.join(self.downloads, clean(brief(e["words"], 50).rstrip(" …"))) if many else self.downloads, name)
+            got = spot(os.path.join(self.downloads, clean(brief(e["words"], 50).rstrip(" …"))) if many else workshop(self.downloads, self.head == "thor") if f.get("work") else self.downloads, name)
             keep(self.path("got", f["id"]), {"path": got, "whole": False})      # before it gets its name, so a power cut in between can't make two of it
             dated(part, f.get("time"))
             os.replace(part, got); self.scrap(f["id"])
@@ -5876,8 +5890,8 @@ def do_answer(me, words, question=""):
     return 0
 
 
-def one(path, to):
-    return {"kind": "file", "id": secrets.token_hex(8), "path": path, "name": os.path.basename(path), "to": to}
+def one(path, to, work=False):
+    return {"kind": "file", "id": secrets.token_hex(8), "path": path, "name": os.path.basename(path), "to": to, **({"work": True} if work else {})}
 
 
 def together(me):
@@ -5913,7 +5927,9 @@ def newest(me):
     return at, path
 
 
-def do_send(me, what, words):
+def do_send(me, what, words, work=False):
+    if work and what == "last":                 # the last one is something of theirs
+        print("Name the file that goes to the workshop. \"last\" is what the owner got last."); return 1
     to, sure = whom(words, me.head)
     to = [h for h in to if h != me.head]
     if not sure or not to:
@@ -5954,9 +5970,9 @@ def do_send(me, what, words):
             for p in here.values():
                 me.leave(one(p, old))
     elif me.head == "box":
-        me.upload(one(path, to))
+        me.upload(one(path, to, work))
     else:
-        me.leave(one(path, to))
+        me.leave(one(path, to, work))
     if me.head != "box":
         if not me.poke() and (problem := begin_service(me)):
             print(problem.strip())
@@ -6326,8 +6342,10 @@ def main(args):
         return do_stop(me, words == "all")
     if what == "answer":
         return do_answer(me, words, question)
-    if what == "send" and len(args) >= 2:
-        return do_send(me, args[0], " ".join(args[1:]))
+    if what == "send":
+        work = flag(args, "--workshop")
+        if len(args) >= 2:
+            return do_send(me, args[0], " ".join(args[1:]), work)
     if what in ("remember", "forget", "recall"):
         return do_vessel(me, what, words, "found" if by == "claude" else "owner")
     if what == "phone":
