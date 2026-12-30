@@ -3512,14 +3512,17 @@ class Failed:
     @never_mind
     def begin(self):
         """What happened before this start: Legion broke off, or a new version didn't go in. What was there before anybody looked is old."""
-        now, stamps, wall_ = read(os.path.join(self.box.at, "updates", "now.json"), {}), [], time.strftime("%Y-%m-%d %H:%M:%S"); was = min(self.known["ended"], wall_)          # the clock may have been ahead
+        now, stamps, wall_ = read(os.path.join(self.box.at, "updates", "now.json"), {}), [], time.strftime("%Y-%m-%d %H:%M:%S"); was = self.known["ended"]
         never, later = ([n for n in now["never"] if type(n) is int] if isinstance(now, dict) and isinstance(now.get("never"), list) else []), now.get("later") if isinstance(now, dict) and number(now.get("later")) else 0
         with contextlib.suppress(OSError):
             with open(os.path.join(self.box.at, "broke-off.txt"), "rb") as f:
                 f.seek(max(0, os.path.getsize(f.name) - 250000)); text = f.read().decode("utf-8", "replace")
             before = 0
             for m in re.finditer(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ended with (-?\d+)\r?$", text, re.M):
-                stamps += [(m[1], int(m[2]), text[before:m.start()])] if m[1] <= wall_ else []; before = m.end()
+                stamps.append((m[1], int(m[2]), text[before:m.start()])); before = m.end()
+        # What comes after the last one that was told, as they stand in the file: the clock may have been ahead since, or behind. One that lies ahead of it now waits for a start with a right one
+        told = max((i for i, s in enumerate(stamps) if s[0] == was), default=None); was = was if told is not None else min(was, wall_)
+        fresh = [s for s in (stamps[told + 1:] if told is not None else stamps) if s[0] <= wall_ and (told is not None or s[0] > was)]
         if self.known["never"] is not None:
             for n in never:
                 if n not in self.known["never"] and 0 < n < 100000:
@@ -3527,14 +3530,16 @@ class Failed:
             if later > time.time() - 3600 and later != self.known["later"]:
                 n = read(os.path.join(self.box.at, "updates", "new", "version.json"), {}); n = n.get("number") if isinstance(n, dict) else 0
                 self.add("box", "update", "later", number=n if type(n) is int and 0 < n < 100000 else 0)
-            for when, code, text in [s for s in stamps if s[0] > was][-50:]:
+            for when, code, text in fresh[-50:]:
                 broke = "Traceback (most recent call last)" in text
                 if broke or code not in (0, 1, -1, 0xFFFFFFFF, 15, -15, -9):          # without a word and with one of these it was ended by somebody: the setup, the task manager
                     ours = [f"{os.path.basename(p)}:{n}" for p, n in re.findall(r'^  File "([^"]+)", line (\d+)', text, re.M)]; ours = [p for p in ours if PLACES.fullmatch(p)]
                     error = re.findall(r"^([\w.]+)(?::|\r?$)", text, re.M); error = error[-1].split(".")[-1] if broke and error else ""
                     with contextlib.suppress(ValueError, OverflowError, OSError):
                         self.add("box", "closed", "stuck" if code == STUCK else "broke" if broke else "crash", at=time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S")), error=error if error in ERRORS else "", place=ours[-1] if broke and ours else "", same_=ours[-1] if broke and ours else "")
-        self.note(never=never, later=later, ended=max([was] + [s[0] for s in stamps]))
+        else:
+            fresh = stamps                      # all of it is old
+        self.note(never=never, later=later, ended=fresh[-1][0] if fresh else was)
 
     @never_mind
     def look(self):

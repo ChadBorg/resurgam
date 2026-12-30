@@ -630,6 +630,7 @@ SECRET = ("Holiday Maria", "maria.png", "Maria", "192.0.2.77", "Cafe Guest", "C:
 def later(seconds):
     """Legion's clock, and only that, shows another time."""
     fake = types.SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if n[0] != "_"}); fake.time = lambda: time.time() + seconds
+    fake.localtime = lambda at=None: time.localtime(fake.time() if at is None else at); fake.strftime = lambda how, at=None: time.strftime(how, at or fake.localtime())
     with instead(L, "time", fake):
         yield fake
 
@@ -674,10 +675,17 @@ def what_failed():
     with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write("".join(f"{t}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 3000 + i))} ended with {c}\n\n" for i, (t, c) in enumerate([(tale, 1), (tale, 1), ("", 1), ("", 0xC0000005), ("", 76), ("", 15)])))
     os.makedirs(os.path.join(p.at, "updates"), exist_ok=True); L.keep(os.path.join(p.at, "updates", "now.json"), {"step": "", "never": [21], "later": 0}); p.on()
     want("Legion broke off, once it couldn't get at its settings, and a version didn't run; one that was ended by hand isn't meant", sorted((l["what"], l["times"]) for l in lines()), [("Legion closed by itself on the PC", 1), ("Legion closed by itself on the PC", 2), ("Legion couldn't start on the PC", 1), ("Update 1.2.1 didn't go in", 1)])
-    want("where it broke, without its words", sorted((l["error"], l["place"]) for d in p.box.failed.days.values() for l in d["lines"].values() if l["error"]), [("ValueError", "legion.py:77")]); p.off(); p.on(); want("and only once", len(lines()), 4); clear(); p.off()
+    want("where it broke, without its words", sorted((l["error"], l["place"]) for d in p.box.failed.days.values() for l in d["lines"].values() if l["error"]), [("ValueError", "legion.py:77")]); p.off(); p.on(); want("and only once", len(lines()), 4); p.off()
+    with later(-2200 * 86400): p.on(); p.off()
+    p.on(); want("nor once more after a start with a clock that was years behind", (len(lines()), sum(l["times"] for l in lines())), (4, 5)); clear(); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 900))} ended with 1\n\n")
+    with later(-2200 * 86400): p.on(); p.off()
+    p.on(); want("one that such a start couldn't place is told by the next", [(l["what"], l["times"]) for l in lines()], [("Legion closed by itself on the PC", 1)]); p.off(); p.on(); want("once", len(lines()), 1); clear(); p.off()
     os.makedirs(os.path.join(p.at, "updates", "new")); L.keep(os.path.join(p.at, "updates", "new", "version.json"), {"number": 22}); L.keep(os.path.join(p.at, "updates", "now.json"), {"never": [21], "later": time.time() + 3600})
     with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}2099-01-01 00:00:00 ended with 1\n\n")
-    p.on(); p.off(); p.on(); want("one that couldn't be put in yet, told once, and nothing from the future", [(l["what"], l["times"]) for l in lines()], [("Update 1.2.2 didn't go in yet", 1)]); clear()
+    p.on(); p.off(); p.on(); want("one that couldn't be put in yet, told once, and nothing from the future", [(l["what"], l["times"]) for l in lines()], [("Update 1.2.2 didn't go in yet", 1)]); clear(); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S')} ended with 1\n\n")
+    p.on(); want("what comes after one from the future is told", [l["what"] for l in lines()], ["Legion closed by itself on the PC"]); clear()
     f = p.up("go", "f" * 16, "for the thor.bin", b"x" * 9, "thor"); p.ask("thor", "POST", "/took/" + "f" * 16, {"problem": "full", "short": 9}); l = lines()[0]; want("a file that was sent and finds no room", (l["what"], l["did"], l["do"], l["head"]), ("Copy failed: for the thor.bin, from your Go to your Thor", "There was no room for it on your Thor. Once there is, it comes by itself.", "", "thor")); clear()
     p.box.failed.fetched("it can't be reached"); want("without internet nothing has failed", lines(), []); p.box.failed.fetched("the disk is full"); want("a full disk has", [l["what"] for l in lines()], ["An update couldn't be fetched"]); clear()
     # the line
