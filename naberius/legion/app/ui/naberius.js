@@ -133,7 +133,9 @@ export function cuff(s, elbow, wrist, what, way) {          // way: on his feet.
   if (bare) {
     if (what === "case" || what === "hang") { const m = Math.hypot(a[0] * .35, a[1]) || 1; a[0] *= .35 / m; a[1] /= m; if (Math.abs(a[0]) < .13) { a[0] = 0; a[1] = Math.sign(a[1]) } n[0] = -a[1]; n[1] = a[0] }          // an arm that hangs comes towards us, so its cuff lies nearly level
     const on = (u, w) => [end[0] + a[0] * u + n[0] * w, end[1] + a[1] * u + n[1] * w]
-    s.group(() => { s.poly([on(-8, -7.4), on(1, -8.2), on(1, 8.2), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, 8.2, 2.2); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) }); return at
+    s.group(() => { s.poly([on(-8, -7.4), on(1, -8.2), on(1, 8.2), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, 8.2, 2.2); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) })
+    if (what === "case" || what === "hang") for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (s.data[(y * s.w + x) * 4] !== M.rim) continue; const p = (x - s.ox + .5) / s.z - end[0], q = (y - s.oy + .5) / s.z - end[1]; if (p * a[0] + q * a[1] < -7.4 && Math.abs(p * n[0] + q * n[1]) < 7) s.put(x, y, M.coat, 0, 0, -3) }          // the end of his sleeve and no bracelet: red before red has a dark line
+    return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
