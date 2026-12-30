@@ -10,10 +10,10 @@ export const HOW = {
   dark: [["dark"], .75, -.1, 0], gone: [["gone"], 1, -.1, 0], thud: [["thud"], 1, -.45, 0], crack: [["crack1", "crack2", "crack3"], 1, -.45, .08], set: [["set"], 1, -.45, 0],
   splinter: [["splinter"], .89, -.4, .06], rips: [["rips"], .85, -.4, .04], coils: [["coils"], .8, -.38, .05], ring: [["ring"], .95, -.38, .06], split: [["split1", "split2", "split3"], 1, -.38, .08],
   // the grand staff: its two hearts, and the one of the two that tries to get away and is ripped back (great.js, SOUNDS)
-  heart: [["throb"], .72, -.5, .02], heart2: [["throb"], .58, -.5, .02, 1.35], tugs: [["joint2", "joint4", "joint6"], .82, -.5, .05], snaps: [["whips"], .7, -.5, .06], howls: [["shriek"], .42, -.5, .04], hooks: [["bite"], .8, -.5, .04], gags: [["choke"], .62, -.5, .04], squelch: [["wet"], .8, -.5, .06], sets: [["joint1", "joint3", "joint5"], .86, -.5, .05],
+  heave1: [["joint4"], .9, -.5, .03], heave2: [["joint6"], .97, -.5, .03], heave3: [["joint8"], 1, -.5, 0], heart: [["throb"], .72, -.5, .02], heart2: [["throb"], .58, -.5, .02, 1.35], tugs: [["joint2", "joint4", "joint6"], .82, -.5, .05], snaps: [["whips"], .7, -.5, .06], howls: [["shriek"], .42, -.5, .04], hooks: [["bite"], .8, -.5, .04], gags: [["choke"], .62, -.5, .04], squelch: [["wet"], .8, -.5, .06], sets: [["joint1", "joint3", "joint5"], .86, -.5, .05],
   // the gun wants more: its sinews hook in, and ribs are bent out of a side and close round the barrel (fury.js, pulls)
   hooked: [["whips"], .7, -.45, .04], pried: [["ribs"], .9, -.45, .06],
-  boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], whirl: [["whirl"], .72, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], seal: [["seal"], .85, -.38, .04], choke: [["choke"], .95, -.38, 0], whine: [["whine"], .56, -.38, .02], whine2: [["whine"], .64, -.38, .02, 1.14], whine3: [["whine"], .78, -.38, .02, 1.32], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
+  boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
   shriek: [["shriek"], .5, -.45, .03], ribs: [["ribs"], .9, -.45, .06], strikes: [["strikes"], 1, -.35, .05], bite: [["bite"], 1, -.45, .03], sings: [["sings"], .88, -.4, 0], slices: [["slices"], .9, .1, 0],
@@ -23,7 +23,7 @@ export const HOW = {
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]
 // The grand staff's own names. While it isn't there (fused.js, PLAYS) nothing is loaded for them
-const GRAND = ["heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
+const GRAND = ["heave1", "heave2", "heave3", "heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
 // And those of the scene that opens another screen (opening.js, PLAYS)
 const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8", "shriek", "ribs", "strikes", "bite", "sings", "slices"]
 export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (FUSED || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]

@@ -4,15 +4,14 @@ import {LIE, UNDER} from "./scene.js"
 import {life, rests, SOUNDS} from "./great.js"
 import {arise, CHANGE, LONG} from "./arise.js"
 import {has} from "./has.js"
-import {LENDS, burns} from "./lends.js"
-import {opens, resumes} from "./errand.js"
+import {LENDS, falls} from "./lends.js"
 // Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
 export const PLAYS = true
 const lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), soft = k => k * k * (3 - 2 * k)
 const ramp = (l, n) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= n) i++; if (n <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return lerp(x, y, (n - a) / (b - a)) }
 // Its sounds by name: heard.js knows how each is played
 const SAYS = {crack: m => m.onSound?.("crack"), splinter: m => m.onSound?.("splinter"), rips: m => m.onSound?.("rips"), ring: m => m.onSound?.("ring"), coils: m => m.onSound?.("coils"), strike: m => m.onSound?.("strike"), slam: m => m.onSound?.("slam"), tap: m => m.onSound?.("tap"),
-  joint4: m => m.onSound?.("joint4"), joint6: m => m.onSound?.("joint6"), joint8: m => m.onSound?.("joint8"), heart: m => m.onSound?.("heart"), heart2: m => m.onSound?.("heart2"), tugs: m => m.onSound?.("tugs"), snaps: m => m.onSound?.("snaps"), howls: m => m.onSound?.("howls"), hooks: m => m.onSound?.("hooks"),
+  heave1: m => m.onSound?.("heave1"), heave2: m => m.onSound?.("heave2"), heave3: m => m.onSound?.("heave3"), heart: m => m.onSound?.("heart"), heart2: m => m.onSound?.("heart2"), tugs: m => m.onSound?.("tugs"), snaps: m => m.onSound?.("snaps"), howls: m => m.onSound?.("howls"), hooks: m => m.onSound?.("hooks"),
   gags: m => m.onSound?.("gags"), squelch: m => m.onSound?.("squelch"), sets: m => m.onSound?.("sets")}
 const says = (me, list, n) => { for (const [i, w] of list) if (i === n) SAYS[w](me) }
 // How he holds it, and the book meanwhile in his other hand, a little lower, so that one sees his arm
@@ -38,9 +37,9 @@ export function* fuses(me, {called = () => false} = {}) {
     s.event = null; s.gone_staff = false; s.grand = rests(0); if (shut) for (const [i, [e, w, what, o, long]] of ONTO.entries()) { if (called() && i % 2) continue; set(a, e, w, what, {whole: 0, ...o}); yield called() ? 1 : long } else for (const [i, [e, w, what, k]] of HOME.entries()) { if (called() && i % 2) continue; set(a, e, w, what, {whole: 0}); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
   } finally {
     s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.grand = rests(0); s.hush = 0; if (shut) set(a, ONTO.at(-1)[0], ONTO.at(-1)[1], "rests", {whole: 0, loose: 0, roll: 0}); else set(a, UNDER.elbow, UNDER.wrist, "under", {whole: 0}); if (reads) { set(r, LIE.elbow, LIE.wrist, "lie"); Object.assign(b, B) } Object.assign(l, was)
+    // with the book shut whoever began this opens it again (evening.js), as after his walk, and only then his heads and his other hand go on by themselves
     if (!shut) { me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR") } me.run(stands(me), "stone")
   }
-  if (shut) { for (let i = 0; i < 20 && !called(); i++) yield 1; if (called()) return; yield* opens(me); yield* resumes(me) }          // as after his walk (about.js): whoever calls finds it shut
 }
 // Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
 export const RARE = [1500, 3300]
@@ -55,6 +54,6 @@ export function* stands(me, first = me.between(...RARE)) {
 // What stands beside his chair is what he has (has.js): at the start, when something puts him back into his chair, and when another device has said so while nobody looked. Never in the middle of something
 export const his = () => PLAYS && LENDS && has.what === "grand"
 export function matches(me) { const {s} = me; if (his() === !!s.grand || me.up || s.event || s.staffX != null || s.band || s.beast) return; me.stop("stone"); if (his()) { s.grand = rests(0); me.run(stands(me), "stone") } else { s.grand = null; me.run(me.alive(), "stone") } }
-// The one he has already burns away, while his light is on his finger and before the gun becomes the next one (evening.js)
-export const ends = (me, o) => burns(me, o)
+// The one he has already comes down, while his light is on his finger and before the gun becomes the next one (evening.js)
+export const ends = me => falls(me)
 export const plays = {fuses: (l, o) => l.run(fuses(l, o), "show"), fights: l => { l.stop("stone"); l.s.grand = rests(0); return l.run(stands(l, 0), "stone") }}

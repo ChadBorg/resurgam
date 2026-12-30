@@ -274,7 +274,7 @@ export const DO = {
 function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = before(g.y) ? {0: -98, 1: 88, 8: -66} : {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) bows(me, k, g.flip ? 1 : -1) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; if (me.s.grand && !LENDS) yield* burns(me, {back: true, called}); yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
+  me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; if (me.s.grand && !LENDS) yield* burns(me, {called}); yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
   me.keeps = false; if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
   if (me.keeps) { me.keeps = false; return yield* me.evening.plays() }
   yield* waits(P(20), called); if (called()) return; yield* E.opens(me); yield* E.resumes(me)
