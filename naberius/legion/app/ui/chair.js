@@ -56,13 +56,26 @@ export function chair(hung = "") {
   s.poly([[-50, -4], [-47.6, -5], [-46.6, -1], [-49.6, 1]], M.wood, {flat: true, lift: 0}); s.line([[-55, 1.6], [-51, 2.6]], 1, M.gold, {lift: -3})
   return s
 }
-// A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on
+// A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on. Drawn by hand, in the eight steps of its bone (k: a hole): turned by a third, without its lower jaw, so it lies on its teeth and on the back of its head.
+// The brow is the brightest, the sockets the darkest; the far one is cut off by the bridge of the nose; behind the cheekbone lies the temple, and under it it's black. See reference/candles/LEARNED.md, S1 to S9
+const SKULL = [
+  "......55554444....",
+  "....556666535443..",
+  "...56666665354443.",
+  "..566776665535443.",
+  "..5677776665344433",
+  "..6667766665433432",
+  ".57765677776423332",
+  ".51k65kkkk17422332",
+  "4kkk65kkkkk7522332",
+  ".4k165kkkk16532332",
+  ".565k6512216654332",
+  "..51k665666555432.",
+  "..5kk165554211232.",
+  "..56566553kkkk22..",
+  "..45655541kkkk11..",
+  "..7k6gk5k4........",
+  "..6..g.5.........."]
 export function skull() {
-  const s = new Sheet(26, 28, 13, 24), at = p => p.map(([x, y]) => [x + 52, y + 51])
-  s.group(() => {
-    s.poly(smooth(at([[-60, -64], [-57, -70], [-52, -72], [-47, -70], [-44, -64], [-46, -59], [-47.6, -53], [-52, -51], [-56.4, -53], [-58, -59]]), 3), M.bone, {puff: 5, lift: -3.4, bump: (x, y) => .5 * soft(x * .6, y * .6)})
-    for (const x of [-55.4, -48.6]) s.poly(smooth(at([[x - 2.2, -63], [x, -65], [x + 2.2, -63], [x + 1.6, -60.4], [x - 1.6, -60.4]]), 2), M.dark, {flat: true})
-    s.poly(at([[-52, -60.6], [-50.8, -57.4], [-53.2, -57.4]]), M.dark, {flat: true}); for (const x of [-55, -53, -51, -49]) s.dot(x + 52, -4, M.dark, 0, 1, 2)
-  })
-  return s
+  const s = new Sheet(18, 17, 9, 16); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c === "g") s.put(i, j, M.gold, 0, 0, 0); else if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
 }
