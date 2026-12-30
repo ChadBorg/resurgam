@@ -55,9 +55,10 @@ const drum = (p, x0, x1, h, load) => {
 //   its back, when it's open. star: how far that is lifted out of it, and the six with it
 const face = (p, x, h, load, star) => {
   const d = Math.round(3 * star), e = 7.6; p.o("K", x, 0, e + 1, h + 1.6); p.o("G2", x, 0, e, h + .6); p.o("K", x + d, 0, e + 1, h + .8); p.o("G3", x + d, 0, e, h - .2); p.o("G1", x + d + .6, .6, e - .8, h - 1.2)
-  // six bullets of blood stand a little out of it, the far ones first
-  const six = Array.from({length: 6}, (_, i) => { const a = (i + .5) / 3 * Math.PI; return [x + d + 4.4 * Math.cos(a), (h - 3.8) * Math.sin(a), i] }).sort((a, b) => a[0] - b[0]), out = 2 * star
-  for (const [u, v, i] of six) { p.o("K", u, v, 2.6, 3); if (i >= load) continue; p.l("K", [[u, v], [u + out, v]], 6); p.o("B1", u + out - 1, v, 1.8, 2.2); p.o("E1", u + out, v, 1.8, 2.2); p.r("E3", Math.round(u + out) - 1, Math.round(v) - 1, Math.round(u + out) - 1, Math.round(v) - 1) }
+  // six bullets of blood stand a little out of it, the far ones first. What isn't loaded is a round hole of its own, with a rim of lighter steel, so one sees what is missing
+  const six = Array.from({length: 6}, (_, i) => { const a = (i + .5) / 3 * Math.PI; return [x + d + 4.4 * Math.cos(a), (h - 3.8) * Math.sin(a), i] }).sort((a, b) => a[0] - b[0]), out = 2 * star, none = six.filter(q => q[2] >= load)
+  for (const [u, v] of none) p.o("G2", u, v, 2.7, 3); for (const [u, v] of none) { p.o("K", u, v, 1.7, 2.1); p.r("L", Math.round(u) + 1, Math.round(v) + 2, Math.round(u) + 1, Math.round(v) + 2) }
+  for (const [u, v, i] of six) { if (i >= load) continue; p.o("K", u, v, 2.6, 3); p.l("K", [[u, v], [u + out, v]], 6); p.o("B1", u + out - 1, v, 1.8, 2.2); p.o("E1", u + out, v, 1.8, 2.2); p.r("E3", Math.round(u + out) - 1, Math.round(v) - 1, Math.round(u + out) - 1, Math.round(v) - 1) }
 }
 // ---- the steel that stays in his hand: strap, shield, frame, grip, guard, and the hammer under the skull
 const HUMP = [[31, 0], [36, 0], [41, 3], [46, 9.6], [50, 18], [52.6, 27], [54, 35], [54, 40.4], [41, 40.4], [40.6, 33], [37.6, 23.6], [32.6, 15], [26, 11]]
