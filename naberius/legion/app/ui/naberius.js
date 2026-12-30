@@ -132,7 +132,7 @@ function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sl
     return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
-    s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
+    if (what !== "fist") s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
     s.poly([at(-8, -7.4), at(1, -7), at(1.4, 7), at(-8, 7.8)], M.coat, {puff: 5, lift: .4})
     s.line([at(1, -7), at(1.4, 7)], 1.8, M.gold); s.line([at(-7.6, -7.4), at(-7.6, 7.4)], 1, M.gold, {lift: -.8})
     for (const w of [-4, 0, 4]) s.dot(...at(-4, w), M.gold, .8, 2, 2)
