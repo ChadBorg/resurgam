@@ -5,7 +5,7 @@ import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {flank, tendon, drape, RAW} from "./flank.js"
 import {PAUSE, pulse} from "./smith.js"
-import {grasp, wristAt} from "./grasp.js"
+import {grasp, wristAt, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
 import {lap} from "./away.js"
@@ -36,7 +36,7 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
   g.show = () => { if (++g.since >= PAUSE[g.charge]) g.since = 0; const {gem, beat: own} = pulse(g.since, g.charge), beat = near(Math.max(g.squeeze || 0, own), 6), aim = near(g.aim, 2), open = near(g.open, 20), [x, y] = g.grip
     const w = wristAt(g.grip, aim); Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: elbow(w, g.raise || 0), wrist: w}); s.lowR = -(g.raise || 0)
     const part = (is, o) => ({key: "iron" + is + JSON.stringify(o), make: () => iron(is, o), x, y, once: true}), [sx, sy] = g.at(GUN.gem); g.lamps.push({x: Math.round(sx), y: Math.round(sy), z: 12, r: 26, k: .5 * gem, own: 1})
-    const holds = is => { const o = {aim, pull: near(g.pull, 2), part: is}; return {key: "grasp" + JSON.stringify(o), make: () => grasp(o), x, y, once: true} }
+    const holds = is => { const o = {aim, pull: near(g.pull, 2), part: is, ...(is === "thumb" && {hole: through(g.grip, aim)})}; return {key: "grasp" + JSON.stringify(o), make: () => grasp(o), x, y, once: true} }
     s.act = {right: true, behind: [...g.back, holds("thumb"), ...(open > 0 ? [part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)})] : [...g.mid, part("", {aim, cock: near(g.cock, 5), pull: near(g.pull, 2), beat, gem, load: g.load})])], before: [holds("hand"), ...g.over], lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
   g.at = (p, fore = true) => place(p, {grip: g.grip, aim: g.aim, open: g.open}, fore); return g }
 // small drops that fly and fall. Where they fly hangs on chance, so each picture of them has a name nobody else ever has

@@ -3,7 +3,7 @@
 import {ease, lerp, clamp} from "./play.js"
 import {MAT as M, Sheet, grain} from "./paint.js"
 import {smith, parts, FIST} from "./smith.js"
-import {grasp, wristAt} from "./grasp.js"
+import {grasp, wristAt, through} from "./grasp.js"
 import {GUN, wretch} from "./wretch.js"
 import {CX, GY, LIE} from "./scene.js"
 import {returns} from "./errand.js"
@@ -84,7 +84,7 @@ export function* crosses(me, g, {called = () => false} = {}) {
     if (t < CATCH) {
       const air = t >= THROW, winds = ease.both(clamp((t - THROW + 7) / 4, 0, 1)), flings = clamp((t - THROW + 2) / 2, 0, 1), shakes = air ? 0 : .8 * full * (1 - winds) * Math.sin(t * 2.4), at = air ? flight(t - THROW + 1) : {grip: mix(mix([GUN.grip[0] - 1.4 * down, GUN.grip[1] + 1.2 * down], [32, -29], winds), LOOSE.grip, flings), aim: lerp(lerp(GUN.aim - 1.4 * down + shakes, -5, winds), LOOSE.aim, flings)}
       g.grip = at.grip; g.aim = near(at.aim, 2); g.open = 0; const [x, y] = g.grip, [X, Y] = g.at(GUN.gem), gun = {aim: g.aim, from: FIST, cock, gem, load: 6, chew, gulp}, back = [], over = []; one = keys(DRESS, t); two = keys(SKIN, t)
-      if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) { back.unshift(once("thumb", () => grasp({aim: gun.aim, part: "thumb"}), x, y)); over.push(once("grasp", () => grasp({aim: gun.aim}), x, y)) }
+      if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) { back.unshift(once("thumb", () => grasp({aim: gun.aim, part: "thumb", hole: through([x, y], gun.aim)}), x, y)); over.push(once("grasp", () => grasp({aim: gun.aim}), x, y)) }
       if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (two > 0 && two < 120) over.push(once("skin", () => eaten(two < 17.5 ? dull() : black(), [X, Y], two, 5, PALE)))
       if (head && two > 0) { const h = keys(HEAD, t), way = [head.at[0] - X, head.at[1] - Y], far = h > 0 ? lerp(STICKS, Math.hypot(...way), h) : STICKS + 34 * h; if (h > -1) over.push(once("head", () => stuck(head.sheet, head.at, way, far, h ? 0 : .8 * Math.sin(t * 1.9)), X, Y)) }
       if (one > 0 && t < FULL) over.push(once("gulps", () => mouth(gun), x, y))
