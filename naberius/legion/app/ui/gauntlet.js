@@ -99,7 +99,7 @@ const RUNS = {
   stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-3, 19.6], [3, 24], [6, 28], [4.4, 31.4], [1.4, 31]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
   fore: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]]], turns: [[9.4, 1]]},
   upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [3, 20.6], [-1, 25.4], [-4, 30], [-2.6, 33.6], [.4, 33]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
-  bent: {thick: [[[-9.4, 8], [-6, 8.6], [-.4, 9.4], [4.4, 13.4], [3.4, 20], [-.4, 22]]], thin: [[-9.4, 14], [-5, 17], [-3.4, 21], [-6, 25]], turns: [[8, -1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
+  bent: {thick: [[[-9.4, 8], [-4, 8.6], [3, 11], [9.4, 15]]], thin: [[-9.4, 15], [-4, 16], [3, 19], [9.4, 23]], turns: [[8, -1], [15, 1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
 // The arm as it lies on the sheet: o its lower end, a which way the hand is, u0 how far above o it begins. Its edges are measured, so whatever goes round it lies close, however thick the cloth is there
 function limb(s, o, [ax, ay], u0) {
   const from = s.data.slice(), get = (t, v) => { const x = Math.floor(o[0] - ax * (u0 + t) - ay * v) + s.ox, y = Math.floor(o[1] - ay * (u0 + t) + ax * v) + s.oy; return x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : (y * s.w + x) * 4 }, much = new Map()
