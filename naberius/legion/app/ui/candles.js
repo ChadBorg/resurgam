@@ -1,9 +1,10 @@
 // Red wax candles, all over the cave: different heights, grown together, wax run down the rock. And their flames.
 import {MAT as M, Sheet, grain, soft} from "./paint.js"
 // x and y: where it stands (screen blocks, the foot). h and w: how big. z: how near. One light for each group.
+// The first two stand on the lower step of the slab: between them and the chair there's room for him to walk, see floor.js
 export const GROUPS = (cx, gy) => [
-  {x: cx - 90, y: gy + 8, z: 30, k: 2.1, r: 30, list: [[-19, -3, 15, 5], [-12, -6, 25, 6], [-6, -1, 17, 6], [15, 3, 10, 5], [-16, 4, 8, 5]]},
-  {x: cx + 86, y: gy + 9, z: 30, k: 2.1, r: 30, list: [[-11, 1, 11, 5], [-4, -5, 22, 6], [4, -3, 28, 6], [11, 2, 15, 5], [1, 4, 8, 6]]},
+  {x: cx - 90, y: gy + 13, z: 30, k: 2.1, r: 30, list: [[-19, -3, 15, 5], [-10, -3, 25, 6], [-5, 0, 17, 6], [15, 6, 10, 5], [-17, 1, 8, 5]]},
+  {x: cx + 86, y: gy + 14, z: 30, k: 2.1, r: 30, list: [[-12, 5, 11, 5], [-4, 2, 22, 6], [4, -1, 28, 6], [11, -3, 15, 5], [1, 3, 8, 6]]},
   {x: cx - 108, y: 129, z: 16, k: 1.9, r: 24, list: [[-3, 0, 13, 5], [4, 0, 8, 4]]},
   {x: cx + 112, y: 117, z: 16, k: 1.9, r: 24, list: [[-4, 0, 9, 4], [2, 0, 15, 5]]},
   {x: cx - 71, y: gy - 28, z: 10, k: 1.6, r: 24, list: [[-6, 0, 16, 5], [0, 2, 9, 5], [6, 1, 12, 4]]},
