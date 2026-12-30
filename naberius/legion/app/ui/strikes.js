@@ -21,10 +21,10 @@ export function shoulders(stance, near) {
 export const POSES = {
   up: {stance: "lifts", near: {z: 1, x: 22, y: 0}, far: {F: [146, 31], aim: 54, bow: 1}, by: {F: [138, 42], aim: 54, bow: -1}, heads: {mid: {y: 13, jaw: .3, look: -1}, left: {y: 11, jaw: .5, tip: -11, x: 1, ear: 0}, right: {y: 11, jaw: .4, tip: -11, x: 1, ear: 0}}, hem: 0, fur: 11},
   down: {stance: "falls", near: {z: 1, x: 20, y: 0}, far: {F: [126, 163], aim: 268, bow: -1}, by: {F: [126.6, 145.8], aim: 268, bow: 1}, heads: {mid: {tip: -4, down: 1, jaw: .5, y: 0, look: -1}, left: {tip: -8, jaw: .5, y: -2, x: -2}, right: {tip: -8, jaw: .3, y: -4, x: -2}}, hem: 2}}
-// Where his outer heads lie over his raised arms it gets darker on the sleeves, or black fur and dark cloth become one: two dots round each muzzle, only on what's there already
+// Where his outer heads lie over his raised arms it gets darker on the sleeves, or black fur and dark cloth become one: three dots round each muzzle, however he holds it, only on what's there already
 export function shades(t, {stance, near, heads}) {
   const {chest} = standing(stance), was = t.data.slice()
-  for (const [k, d] of [["left", -1], ["right", 1]]) { const h = heads[k], x = near.x + X + chest[0] + d * (17 + h.x), y = near.y + Y - UP + chest[1] - 92 + h.y; t.poly([[12, -22], [36, -20], [37, -8], [34, 7], [12, 7]].map(([u, v]) => [x + d * u, y + v]), M.coat, {flat: true, lift: -3}) }
+  for (const [k, d] of [["left", -1], ["right", 1]]) { const h = heads[k], x = near.x + X + chest[0] + d * (17 + h.x), y = near.y + Y - UP + chest[1] - 92 + h.y, a = (h.tip + 11) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); t.poly([[9, -22], [14, -19], [20, -15], [30, -12], [36, -10], [39, -6], [37, 3], [32, 10], [12, 10]].map(([u, v]) => [x + d * (u * c + v * n), y + v * c - u * n]), M.coat, {flat: true, lift: -3}) }
   for (let i = 0; i < was.length; i += 4) if (was[i] !== M.coat || !was[i + 3]) for (let j = 0; j < 4; j++) t.data[i + j] = was[i + j]
   return t
 }
