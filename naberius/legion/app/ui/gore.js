@@ -24,7 +24,7 @@ export function pool(w) { const s = new Sheet(44, 10, 22, 5); for (let y = -2; y
 export function bullet(k = 1, deg = 0, short = 0) {
   const s = new Sheet(24, 24, 12, 12), a = deg * R, c = Math.cos(a), n = Math.sin(a), long = (1.6 + 3 * Math.min(1, k * 2)) * (1 - .6 * short), hard = Math.max(0, k * 2 - 1), w = mix(2.2, 1.7, Math.min(1, k * 2))
   for (let y = -12; y < 12; y++) for (let x = -12; x < 12; x++) { const X = x + .5, Y = y + .5, u = X * c + Y * n, v = -X * n + Y * c, t = (v + long) / (2 * long); if (t < 0 || t > 1) continue; const half = w * (t < .42 ? Math.sqrt(Math.max(.12, t / .42)) : hard ? 1 : Math.sqrt(Math.max(.2, 1 - (t - .42) ** 2 * 1.6))); if (Math.abs(u) > half) continue
-    const done = t < hard * 1.05, ring = done && t > .78 && t < .9; s.put(x + 12, y + 12, done ? (ring ? M.dark : u < -half + 1 ? M.claw : M.tongue) : M.eye, 0, 0, done ? (ring ? 0 : u < -half + 1 ? (t < .4 ? 3 : .6) : t < .4 ? -1.6 : -3) : u < -.3 ? -1 : -2.4) }          // nearly black, and one bright edge
+    const done = t < hard * 1.05, ring = done && t > .78 && t < .9; s.put(x + 12, y + 12, done ? (ring ? M.dark : u < -half + 1 || t < .16 ? M.ember : M.tongue) : M.eye, 0, 0, done ? (ring ? 0 : u < -half + 1 || t < .16 ? (t < .4 ? 3 : 1) : t < .4 ? 1 : -.6) : u < -.3 ? -1 : -2.4) }          // nearly black, and one edge that glows
   return s
 }
 // The flash, out of the mouth and out of the gap before the cylinder. It lies along the barrel, 0,0 is the mouth. n: 0 the first picture, 1 the second, when it's already torn

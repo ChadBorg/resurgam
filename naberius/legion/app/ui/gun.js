@@ -43,32 +43,36 @@ export function armed({elbow, wrist, aim = AIM, cock = 0, spin = 0, lit = 0, blo
     s.poly([[-1, -16.4], [15, -16.4], [15, -14.2], [0, -14.2]], M.claw, {puff: 1.6, lift: 1.4})          // the strap, in one line with the barrel
     // what's still black of it tears open from the snout back to the ribs, and hangs in rags where it stops
     if (skin > .05 && neck > .1) { s.group(() => s.poly([...way.map((_, i) => on(i / 12 * skin, -4.6 - (i % 3 === 1 ? .8 : 0))), ...way.map((_, i) => on((1 - i / 12) * skin, 4 + (i % 3 === 1 ? .8 : 0)))], M.bat, {puff: 3, lift: .4}), M.batRim, -.6); if (skin < .95) s.line([on(skin, -5), on(skin + .06, -2.4), on(skin - .04, 0), on(skin + .05, 2.4), on(skin, 4.6)], 1.8, M.tongue, {lift: 1.4}) }
-    if (neck > .1) skull(s, on, jaw, red, glow, skin > .9)
+    if (neck > .1) skull(s, on, jaw, red, glow, skin > .9, clamp(hurt, 0, 1))
   })
   if (wings > .05) at(() => wing(s, 1, wings))
   // ---- his hand. It's one mass: the root of the thumb covers the back of the grip and goes over into the wrist, the thumb grows out of it and lies along the frame, and the other three come round from behind, their claws in the red skin
   if (pain) solid(s, 1, () => { palm(h); for (const [i, f] of [[[-1, 2], [6, 3], [12, 1], [19, -1]], [[-3, 7], [5, 11], [11, 14], [17, 19]], [[-6, 12], [-2, 18], [1, 23], [3, 30]]].entries()) h.finger(f, i > 1 ? 4 : 5, {across: i < 2}); h.finger([[-8, -5], [-9, -11], [-8, -16], [-3, -21]], 5) }, {gap: 2})
   else {
-    solid(s, 1, () => { for (const [i, f] of [[[8.4, 6], [4.8, 5], [1.8, 5.8], [-2, 7.6]], [[7.6, 11.2], [4, 10], [1, 10.8], [-2.8, 12.6]], [[6, 16], [2.6, 15], [-.4, 15.8], [-3.8, 17.4]]].entries()) h.finger(f, i > 1 ? 4 : 5, {across: true}) }, {gap: 2, up: true, open: 2})
-    solid(s, 1, () => { palm(h); h.finger([[-10, -4.4], [-1, -4.8], [4.6, -2.4], [9, 3.4]], 6, {across: true}); h.knuckle(-1, -5) }, {gap: 1, open: 2}); h.seam([[2, .4], [-3, .2], [-5.8, 2.4], [-6.4, 6], [-7.6, 11], [-9.6, 14.6]])
+    const F = [[9, 5.4], [8.2, 11], [6.6, 16.4]]; solid(s, 1, () => { for (const [x, y] of F) h.finger([[x, y], [x - 4, y - .6], [x - 9.4, y + .4]], 4, {across: true, claw: false}) }, {gap: 5, up: true})
+    at(() => { for (const [x, y] of F) { s.poly([[x - 9, y - 1.8], [x - 11, y - 1.4], [x - 13.4, y + 1.4], [x - 10.6, y + 1.8], [x - 9, y + 1.8]], M.claw, {puff: 1.4, lift: 1.6}); s.line([[x - 9, y + 2.6], [x - 12.6, y + 2.4]], 1, M.dark, {flat: true, lift: 0}) } })          // each claw at the end of its own finger
+    solid(s, 1, () => { palm(h); h.finger([[-10, -4.4], [-1, -4.8], [5.6, -2.6], [10.4, 2.8]], 6, {across: true}); h.knuckle(-1, -5) }, {gap: 1, open: 2}); h.seam([[2, .4], [-3, .2], [-5.8, 2.4], [-6.4, 6], [-7.6, 11], [-9.6, 14.6]])
   }
   if (open) at(() => cylinder(s, open, spin, load, red, glow))
   if (!wings) for (const [i, w] of WISPS.entries()) wisp(s, turned(w.at, aim).map((v, k) => v + [X, Y][k]), w, i, blow, stir, lit)
   return s
 }
 const palm = h => { h.plane([[-20, -2.4], [-15, -5.6], [-10, -9], [-4, -9.8], [0, -7], [-1.4, -3], [-5, -.6], [-6.8, 5], [-8, 11], [-10.4, 14.6], [-14.6, 13], [-20, 9]]); h.plane([[-15, -4], [-9.6, -7.6], [-4, -8], [-5, -3.4], [-8.6, 1], [-13, 3]], 2); h.plane([[-20, 6], [-14, 8], [-10.6, 8], [-8, 9], [-10.4, 14.6], [-14.6, 13], [-20, 9]], -1.4); h.seam([[-9.4, 1.4], [-11.4, 5], [-11.6, 9]]); h.seam([[-16.6, -1], [-17, 5]]) }
-// The skull, flat on the end of the barrel. jaw: 0 shut over the hole, 1 torn open, and one sees how black it is in there. black: its skin is still on it, and its ears
-function skull(s, on, jaw, red, glow, black) {
-  const hinge = [30.4, -12], put = (deg, l) => l.map(([x, y]) => { const c = Math.cos(deg * R), n = Math.sin(deg * R), a = x - hinge[0], b = y - hinge[1], X = hinge[0] + a * c - b * n, Y = hinge[1] + a * n + b * c, u = (X - 14) / 27, v = Y + 12; if (u <= 1) return on(u, v); const [e, f] = on(1, v), [g, h] = on(.96, v), m = Math.hypot(e - g, f - h) || 1; return [e + (e - g) / m * (X - 41), f + (f - h) / m * (X - 41)] }), up = -26 * jaw, low = 30 * jaw, of = black ? M.bat : M.bone, dim = black ? .4 : -1.6
-  if (jaw > .15) { s.poly([...put(up, [[31, -12.6], [42, -12.6]]), ...put(low, [[42, -11.4], [31, -11.4]])], M.throat, {flat: true, lift: -1.4}); s.poly(put(0, [[37, -13.8], [41, -13.8], [41, -10.4], [37, -10.4]]), M.dark, {flat: true, lift: -1}) }
-  s.group(() => s.poly(put(low, [[28.6, -11.4], [33, -11.4], [42, -11.4], [42, -8.4], [35, -7.2], [29, -8]]), of, {puff: 2, lift: dim - .8}), M.rim, -1)
+// The skull on the end of the barrel. The barrel goes on through it nearly to the teeth, with the hole at its end, so also with its jaw down it stays a barrel: the upper jaw lies on it in one line and never moves, only the lower one drops.
+// jaw: 0 shut to 1 down. wild: as long as it's still the animal, it tears open both. black: its skin is still on it, and its ears
+function skull(s, on, jaw, red, glow, black, wild) {
+  const hinge = [30.4, -12], put = (deg, l) => l.map(([x, y]) => { const c = Math.cos(deg * R), n = Math.sin(deg * R), a = x - hinge[0], b = y - hinge[1], X = hinge[0] + a * c - b * n, Y = hinge[1] + a * n + b * c, u = (X - 14) / 27, v = Y + 12; if (u <= 1) return on(u, v); const [e, f] = on(1, v), [g, h] = on(.96, v), m = Math.hypot(e - g, f - h) || 1; return [e + (e - g) / m * (X - 41), f + (f - h) / m * (X - 41)] }), up = -26 * jaw * wild, low = (24 + 8 * wild) * jaw, of = black ? M.bat : M.bone, dim = black ? .4 : -1.6
+  const sinks = p => p.map(([x, y]) => [x, y + 2.8 * jaw * (1 - wild)]), under = () => { s.group(() => s.poly(put(low, sinks([[28.6, -11.4], [33, -11.6], [42.6, -11.6], [42.6, -8.4], [35, -7], [29, -7.6]])), of, {puff: 2, lift: dim - .8}), M.rim, -1); for (const x of jaw > .3 ? [41.4, 37.6, 33.8] : []) s.line(put(low, sinks([[x, -11.8], [x, -13.6]])), 1, M.white, {flat: true, lift: .6}) }
+  if (jaw > .15) { s.poly([...put(up, [[29, -12.6], [42, -12.6]]), ...put(low, sinks([[41, -10.4], [29, -10.4]]))], M.throat, {flat: true, lift: -2.4}); under() }
+  if (wild < .6) { const q = 40.4 - 7 * clamp(wild * 2, 0, 1); s.poly(put(0, [[28, -14.4], [q, -14.4], [q, -8.6], [28, -8.6]]), M.claw, {flat: true, lift: 1}); s.line(put(0, [[29, -9.2], [q - .4, -9.2]]), 1, M.claw, {lift: -2.6}); s.poly(put(0, [[q - 2, -12.8], [q + .2, -12.8], [q + .2, -9.8], [q - 2, -9.8]]), M.dark, {flat: true, lift: -2}); s.line(put(0, [[q + .8, -13.4], [q + .8, -9]]), 1, M.claw, {lift: 1.8}) }
+  if (jaw <= .15) under()
   s.group(() => {
     if (black) for (const x of [0, 4]) { s.poly(put(up, [[26 + x, -14], [20 + x, -24], [19 + x, -30], [26 + x, -26], [32 + x, -16]]), M.bat, {puff: 2, lift: .6}); s.poly(put(up, [[26.6 + x, -16], [21.6 + x, -24], [21 + x, -27], [25.6 + x, -24], [29.6 + x, -17]]), M.batEar, {flat: true}) } else s.poly(put(up, [[28, -15], [25, -20], [31.6, -16.8]]), M.claw, {puff: 2, lift: .6})          // one ear is the sight
-    s.poly(put(up, [[27.4, -12], [28, -15.4], [31.6, -17.2], [36, -16.6], [42, -16], [42, -12], [34, -12]]), of, {puff: 2, lift: dim})
+    s.poly(put(up, [[27.4, -12.4 - low / 24 * (1 - wild)], [28, -15.4], [31.6, -17.4], [36, -17], [42.6, -16.4], [42.6, -12.4 - low / 24 * (1 - wild)]]), of, {puff: 2, lift: dim})
   }, M.rim, -1)
-  s.line(put(jaw > .15 ? up : 0, [[31, -11.4], [42.4, -11.4]]), 1.9, M.dark, {lift: 0})          // where they meet, and the teeth across it
-  for (const x of [40.4, 37.4, 34.4]) { s.dot(...put(up, [[x, -12]])[0], M.white, .4, 1, 2); s.dot(...put(low, [[x - 1.6, -12]])[0], M.white, -.8, 1, 2) }
-  s.dot(...put(up, [[31.4, -15.2]])[0], black ? M.eye : red, black ? 1 : glow + .8, 2, 2); s.dot(...put(up, [[40, -15]])[0], M.dark, 0, 1, 1)
+  // where they meet, and the teeth right across it: shut it's one block, however he holds it
+  if (jaw <= .15) s.line(put(0, [[31, -12], [42, -12]]), 1, M.dark, {flat: true, lift: 0}); for (const x of jaw <= .15 || wild > .5 ? [41.4, 38.4, 35.4] : []) s.line(put(up, [[x, -13], [x - .4, jaw > .15 ? -11.4 : -10.6]]), 1.2, M.white, {flat: true, lift: .4})
+  s.dot(...put(up, [[31.4, -15.2]])[0], black ? M.eye : red, black ? 1 : glow + .8, 2, 2); s.dot(...put(up, [[40.4, -15.2]])[0], M.dark, 0, 1, 1)
 }
 // What's carved into it, along the barrel and as deep as the light: a cylinder has room for three signs on the side that one sees. f: how much it looks at us
 const SEAMS = [[[[-1.6, -1.6], [1.6, 1.6]], [[1.6, -1.6], [-1.6, 1.6]]], [[[0, -2], [0, 2]], [[-1.8, 0], [1.8, 0]]]]
