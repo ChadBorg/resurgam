@@ -682,13 +682,29 @@ public class Robo {
     /** Android's own list of what was downloaded, as far as the app may see it: all of it came from the app. */
     public static final class Downloads extends android.content.ContentProvider {
         final java.util.TreeMap<Long, android.content.ContentValues> rows = new java.util.TreeMap<>();
+        boolean strict;                                 // takes no condition when something is to be deleted
 
         @Override public boolean onCreate() {
             return true;
         }
 
+        void row(String folder, int pending, long added) {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("relative_path", folder);
+            v.put("is_pending", pending);
+            v.put("date_added", added);
+            insert(Uri.parse("content://media/external/downloads"), v);
+        }
+
         @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
             android.database.MatrixCursor m = new android.database.MatrixCursor(want);
+            if (u.getLastPathSegment().equals("downloads")) {
+                want("asked only for old halves in the app's own folder", a, "relative_path=? AND is_pending=1 AND date_added<?");
+                rows.forEach((id, v) -> {
+                    if (v.getAsString("relative_path").equals(b[0]) && v.getAsInteger("is_pending") == 1 && v.getAsLong("date_added") < Long.parseLong(b[1])) m.addRow(new Object[] {id});
+                });
+                return m;
+            }
             android.content.ContentValues v = rows.get(android.content.ContentUris.parseId(u));
             Object[] row = new Object[want.length];
             for (int i = 0; i < want.length; i++) row[i] = v == null ? null : v.get(want[i]);
@@ -706,6 +722,7 @@ public class Robo {
         }
 
         @Override public int delete(Uri u, String a, String[] b) {
+            if (strict && a != null) throw new IllegalArgumentException(a);
             long id = android.content.ContentUris.parseId(u);
             if (!rows.containsKey(id) || "is_pending=1".equals(a) && rows.get(id).getAsInteger("is_pending") != 1) return 0;
             rows.remove(id);
@@ -1514,6 +1531,22 @@ public class Robo {
         want("", open.delete());
         main.pause().stop().destroy();
         idle(0);
+    }
+
+    /** At the start old halves go, also where Android takes no condition for that. Nothing whole goes with them. */
+    @Test public void oldHalves() throws Exception {
+        Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
+        list.strict = true;
+        String own = "Download/Legion/";
+        list.row(own, 1, 1000);
+        list.row(own, 0, 1000);
+        list.row(own, 1, 1000);
+        list.row("Download/", 1, 1000);
+        Store s = new Store(app);
+        s.begin("new.bin", false);
+        list.rows.get(5L).put("date_added", 1000L);     // the clock was set back right after the start
+        s.sweep(java.util.Collections.singleton("content://media/external/downloads/3"));
+        want("only the old half goes: not a whole one, not one that is gone on with, not one elsewhere, not one that was begun just now", list.rows.keySet().toString(), "[2, 3, 4, 5]");
     }
 
     @Test public void sharedAgainFromRecents() throws Exception {
