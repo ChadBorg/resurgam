@@ -4,8 +4,8 @@
 // All devices tell each other their records (/has, see Has in legion.py), and of two the later one counts. So those that were apart end up with the same one, and because a record names one bat only one is ever missing.
 // GUN and STAFF: each of these two lines keeps one of his big scenes out, the gun, the bat and the glove (evening.js, fury.js, glove.js), and the staff that becomes the grand one (evening.js, clenches.js). With false nothing of it is fetched, painted, heard, written, told or asked, and chance only knows the other one. With both off he has his old staff whatever is kept.
 // The other two big scenes have a line like it: PLAYS in opening.js (he splits the screen) and PLAYS in walled.js (the wall behind the buttons). Each works without the others (scenes.mjs, a test, sees to that)
-export const GUN = false
-export const STAFF = false
+export const GUN = true
+export const STAFF = true
 export const BEGUN = GUN || STAFF
 export const KINDS = ["staff", "grand", "gauntlet"], DAY = 20 * 3600e3, WAIT = 60e3          // DAY: from one shot to the next, on whatever device. WAIT: so long a PC that answered and didn't take it is left alone
 // What chance can bring him besides his old staff
