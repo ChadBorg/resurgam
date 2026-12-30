@@ -20,7 +20,7 @@ const LIGHT = [[1, 0], [1, 1], [-1, 0], [-1, 0], [0, 0]], BIG = [[4, 2], [4, 1],
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
     const c = this.canvas = document.createElement("canvas"); c.width = W; c.height = H; c.className = "behind"; c.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none"; root.append(c); this.at = c.getContext("2d")
-    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], struck: null, wounds: 0, tells: false, jolt: [0, 0], off: false, old: null, melt: 1, book: null, touch: -1e9, big: "", bare: null, note: null, help: true, paper: NOTE, words: null, rim: null})
+    Object.assign(this, {seed, n: 0, now: 0, acts: [], quiet: false, head: "box", bits: [], scars: [], poses: [], rests: [], dirty: [], struck: null, wounds: 0, arm: Infinity, tells: false, jolt: [0, 0], off: false, old: null, melt: 1, book: null, touch: -1e9, big: "", bare: null, note: null, help: true, paper: NOTE, words: null, rim: null})
     this.seen = () => { if (document.hidden) this.stands(); else this.goes() }; document.addEventListener("visibilitychange", this.seen)
   }
   any(a = 0, b = 1) { return a + (b - a) * .999 * grain(this.n++ % 9973, this.seed) }
@@ -106,7 +106,7 @@ export class Behind {
       this.poses.forEach((o, i) => { if (o.burn) this.hangs(i, end ? {bare: true} : {...o, burn: Math.min(1, o.burn + .3)}); else if (o.grow !== undefined) { if (end) this.hangs(i, o.grow > .8 ? {} : {bare: true}) } else if (!o.bare) this.hangs(i, end ? {} : {sway: Math.trunc((o.sway || 0) / 2), lift: (o.lift || 0) / 3, fold: o.fold, much: (o.much || 0) / 2}) }); this.marks(0, TOP + 1, W, H - FOOT); yield 42
     }
   }
-  hides() { this.stands(); this.book = this.struck = this.old = null; this.wounds = 0; this.tells = this.off = false; this.jolt = [0, 0]; if (this.words) Object.assign(this.words.style, {visibility: "", clipPath: "", transform: ""}); this.acts.length = 0; this.lives = this.lay = this.sails = false; this.rests = []; this.poses = []; this.dirty = []; this.note = this.rim = this.image = this.pix = this.wall = this.bare = null; this.bits = []; this.scars = []; this.at.clearRect(0, 0, W, H) }
+  hides() { this.stands(); this.book = this.struck = this.old = null; this.wounds = 0; this.arm = Infinity; this.tells = this.off = false; this.jolt = [0, 0]; if (this.words) Object.assign(this.words.style, {visibility: "", clipPath: "", transform: ""}); this.acts.length = 0; this.lives = this.lay = this.sails = false; this.rests = []; this.poses = []; this.dirty = []; this.note = this.rim = this.image = this.pix = this.wall = this.bare = null; this.bits = []; this.scars = []; this.at.clearRect(0, 0, W, H) }
   gone() { this.hides(); document.removeEventListener("visibilitychange", this.seen); this.canvas.remove() }
   // ---- what happens on it. Of the great ones there's never more than one at a time
   // free: nothing hard happens while a finger is on the field, and the arm comes only when no paper with help hangs there and every talisman is in its place
@@ -115,8 +115,8 @@ export class Behind {
   *air() { for (;;) { if (!/big|breaks/.test(this.big)) yield* this.draught(this.any() < .5 ? 1 : -1); yield this.any(24, 48) * S } }
   *fire() {
     for (;;) {
-      let i = 0; yield* this.turn("fire", () => { const can = CHARMS.map((p, k) => k).filter(k => !CHARMS[k].stays && k !== this.last); i = this.last = can[Math.floor(this.any() * can.length)]; return this.burns(i) }); this.bare = i; yield this.any(60, 170) * S
-      yield* this.turn("fire", () => this.grows(i)); this.bare = null; yield this.any(110, 180) * S
+      let i = 0; yield* this.turn("fire", () => { const can = CHARMS.map((p, k) => k).filter(k => !CHARMS[k].stays && k !== this.last); i = this.last = can[Math.floor(this.any() * can.length)]; return this.burns(i) }); this.bare = i; for (const till = Math.min(this.now + this.any(60, 170) * S, Math.max(this.now, this.arm - 25 * S)); this.now < till;) yield 5 * S
+      yield* this.turn("fire", () => this.grows(i)); this.bare = null; yield this.any(110, 180) * S; while (this.arm - this.now < 60 * S) yield 10 * S          // the arm wants every paper in its place
     }
   }
   // One round: light blows here and there, a hard one after about two minutes and one after about three and a half, and after about five the arm. Then the wall has closed, and it begins anew. While somebody plays all of it takes twice as long
@@ -124,8 +124,8 @@ export class Behind {
     while (!this.book) yield S; for (let n = 0; ; ) {
       const all = this.any(270, 330), marks = [all * this.any(.34, .42), all * this.any(.64, .74), all]; let t = 0, first = !this.struck
       for (const [i, end] of marks.entries()) {
-        for (;;) { const left = end - t, wait = Math.max(0, Math.min(left, first ? this.any(1, 6) : this.any(9, 34))); first = false; for (let k = 0; k < wait; k += 5) yield Math.min(5, wait - k) * S * (this.quiet ? 2 : 1); t += wait; if (left - wait < 5) break; const v = n++ % 3; yield* this.turn("light", () => this.knocks(`light${this.wounds || 1}${v}`, 1.6 * (1 + v % 2 * .3), 0)); t += 2.2 }
-        if (i < 2) { yield* this.turn("big", () => this.knocks("big" + (i + 2), 7 + i, .6 + .2 * i)); t += 4 } else yield* this.turn("breaks", () => this.breaks())
+        for (;;) { const left = end - t, wait = Math.max(0, Math.min(left, first ? this.any(1, 6) : this.any(9, 34))); first = false; for (let k = 0; k < wait; k += 5) yield Math.min(5, wait - k) * S * (this.quiet ? 2 : 1); t += wait; this.arm = this.now + (all - t) * S * (this.quiet ? 2 : 1); if (left - wait < 5) break; const v = n++ % 3; yield* this.turn("light", () => this.knocks(`light${this.wounds || 1}${v}`, 1.6 * (1 + v % 2 * .3), 0)); t += 2.2 }
+        if (i < 2) { yield* this.turn("big", () => this.knocks("big" + (i + 2), 7 + i, .6 + .2 * i)); t += 4 } else { yield* this.turn("breaks", () => this.breaks()); this.arm = Infinity }
       }
     }
   }
@@ -142,10 +142,12 @@ export class Behind {
     }); this.jolt = [0, 0]; CHARMS.forEach((p, i) => { if (this.poses[i].held) this.hangs(i, {}) })
   }
   // The arm. The papers are in these pictures already. When it's broken off the wall is calm again in four pictures
-  *breaks() { this.tells = true; this.bits = []; yield* this.plays_("breaks"); if (this.off) { this.off = false; yield* this.melts() } this.wounds = 1; this.tells = false; this.marks(0, FROM, W, UNTIL) }
+  *breaks() { this.tells = true; this.bits = []; yield* this.plays_("breaks"); if (this.off) { this.off = false; yield* this.melts() } else this.calm(1); this.tells = false; this.marks(0, FROM, W, UNTIL) }
+  // The bare wall as it stands after so many hard blows, without papers: those hang there by themselves
+  calm(wounds) { this.wounds = wounds; for (const _ of laid(this.book, "rest" + wounds, this.struck)); }
   // Whatever goes on just now gives way to the wall at rest, dot by dot
   *melts() {
-    this.old = this.pix.slice(); if (this.tells) this.wounds = 1; this.tells = false; this.jolt = [0, 0]; this.poses.forEach((o, i) => { this.poses[i] = o.bare || o.burn || o.grow < .8 ? {bare: true} : this.rests[i] ||= {} }); if (this.struck && this.wounds) for (const _ of laid(this.book, "rest" + this.wounds, this.struck)); for (const k of [.3, .6, .85, 1]) { this.melt = k; if (k === 1) this.old = null; this.marks(0, TOP + 1, W, LOW); yield FILM } this.melt = 1
+    this.old = this.pix.slice(); if (this.tells) this.wounds = 1; this.tells = false; this.jolt = [0, 0]; this.poses.forEach((o, i) => { this.poses[i] = o.bare || o.burn || o.grow < .8 ? {bare: true} : this.rests[i] ||= {} }); if (this.struck && this.wounds) this.calm(this.wounds); for (const k of [.3, .6, .85, 1]) { this.melt = k; if (k === 1) this.old = null; this.marks(0, TOP + 1, W, LOW); yield FILM } this.melt = 1
   }
   // A draught, from one side across. Paper on one nail doesn't swing: a fold runs down through it, in less than a second, and flicks its free end; then the next one, weaker, and it hangs still again. Each paper has its own time
   *draught(way = 1, hard = 1) {

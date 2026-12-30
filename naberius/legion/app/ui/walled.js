@@ -18,15 +18,19 @@ export class Walled {
     if (!this.wall) { this.left?.(); const w = this.wall = new Behind(this.cave.root); w.helps(...this.help); w.onStrike = (...a) => this.cave.ear?.strikes(...a); w.fails = slip; Object.assign(w.canvas.style, {opacity: 0, transition: `opacity ${COMES}ms linear`}); this.fits(); this.paints(w, w.ready()) }
     this.wall.plays(s.where === "game" || !!s.plays || this.cave.heat > 1 || this.cave.low)
   }
-  // The words of the page that stand on its paper. The hands make them anew with every look
-  words(e) { if (this.wall) this.wall.words = e || null }
+  // The words of the page that stand on its paper. The hands make them anew with every look. Until the paper hangs there they aren't seen: nobody can read them on his coat
+  words(e) { const w = this.wall; this.said = e || null; if (!w) return; w.words = this.said; if (e && !w.lay) e.style.visibility = "hidden" }
   // The same place and the same size as the cave: one dot of it is one dot of his
   fits() { const c = this.cave.c.style; if (this.wall) for (const k of ["left", "bottom", "width", "height"]) this.wall.canvas.style[k] = c[k] }
   paints(w, all) {
     this.timer = setTimeout(() => {
-      if (this.wall !== w) return; const t = performance.now(); try { do { if (all.next().done) { w.canvas.style.opacity = 1; w.shows({head: this.head}); this.timer = setTimeout(() => { this.whole = true; this.covers() }, COMES + 30); return } } while (performance.now() - t < BITE) } catch (e) { slip(e); return this.goes() } this.paints(w, all)
+      if (this.wall !== w) return; const t = performance.now(); try { do { if (all.next().done) { if (this.held) return Object.assign(w.canvas.style, {transition: "", opacity: 1}); w.canvas.style.opacity = 1; w.shows({head: this.head}); this.timer = setTimeout(() => { this.whole = true; this.covers() }, COMES + 30); return } } while (performance.now() - t < BITE) } catch (e) { slip(e); return this.goes() } this.paints(w, all)
     }, 1)
   }
-  goes() { const w = this.wall; if (!w) return; clearTimeout(this.timer); this.wall = null; this.whole = false; this.covers(); w.words = null; tries(() => w.hush()); Object.assign(w.canvas.style, {transition: `opacity ${GOES}ms linear`, opacity: 0}); const t = setTimeout(() => this.left?.(), GOES + 30); this.left = () => { clearTimeout(t); this.left = null; w.gone() } }
+  // Somebody else brings the wall in (the chop down the middle). holds(), before the look begins: once painted it stands there whole and still, without coming up slowly, and none of its own life begins. While the gap opens call wall.glows({left, right, heat}), and at the end lets(): from then on it lives. cut: the line of the blade, it closes with blood
+  holds() { this.held = true }
+  get ready() { return !!this.wall?.lay }
+  lets(cut = null) { this.held = false; const w = this.wall; if (!w?.lay || w.lives) return; w.glows(null); w.shows({cut, head: this.head}); this.whole = true; this.covers() }
+  goes() { const w = this.wall; if (!w) return; clearTimeout(this.timer); this.wall = null; this.whole = this.held = false; this.covers(); w.words = null; if (this.said) this.said.style.visibility = ""; tries(() => w.hush()); Object.assign(w.canvas.style, {transition: `opacity ${GOES}ms linear`, opacity: 0}); const t = setTimeout(() => this.left?.(), GOES + 30); this.left = () => { clearTimeout(t); this.left = null; w.gone() } }
   ends() { clearTimeout(this.timer); this.left?.(); this.wall?.gone(); this.wall = null }
 }
