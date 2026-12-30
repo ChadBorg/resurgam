@@ -32,7 +32,7 @@ function wound(s) {
 }
 // Its head, turned right round over its shoulder: thrown back, the jaws as wide as they go. wide: how far they're apart, hurt: 0 while nothing has happened to it yet
 function cries(s, x, y, deg, k, {wide = 1, hurt = 1} = {}) {
-  const J = p => p.map(([a, b]) => { const w = -(1 - wide) * 1.2, u = a - 2, v = b - 13; return [2 + u * cos(w) - v * sin(w), 13 + u * sin(w) + v * cos(w)] }), bite = (a, b, w) => { const [p, q] = J([a, b]); tooth(s, p, q, w) }
+  const J = p => p.map(([a, b]) => { const w = -(1 - wide) * 1.5, u = a - 2, v = b - 13; return [2 + u * cos(w) - v * sin(w), 13 + u * sin(w) + v * cos(w)] }), bite = (a, b, w) => { const [p, q] = J([a, b]); tooth(s, p, q, w) }
   s.turn(0, 0, deg, k, x, y); const flow = (u, v) => { const l = hypot(u + 40, v * .6 + 6) || 1; return [-(u + 40) / l * .2 - .8, v / l * .5 + .3] }
   s.group(() => s.poly([[-6, -22], [-20, -36], [-38, -46], [-60, -50], [-50, -40], [-52, -35], [-34, -20], [-14, -10]], FUR, {puff: 5, lift: -2.4}), M.dark, -1)          // the far ear, flat back
   ruff(s, [[-16, -24], [-30, -10], [-33, 10], [-24, 28]], flow, {long: 17, rows: 3, step: 6})
@@ -40,7 +40,7 @@ function cries(s, x, y, deg, k, {wide = 1, hurt = 1} = {}) {
   for (let i = 0; i < 40; i++) { const u = -28 + 34 * grain(i, 71), v = -16 + 44 * grain(i, 37); if (u > -6 && v > -12 && v < 6) continue; s.line([[u, v], [u - 3, v + 2.6], [u - 7, v + 4]], [2, 1.6, 1], FUR, {lift: [-2, 1, -2.8, -1.2][i % 4]}) }
   s.group(() => { s.poly(J([[-4, 14], [-1, 25], [4, 36], [10, 44], [17, 47], [22, 52], [28, 50], [30, 44], [25, 39], [21, 30], [15, 25], [13, 12]]), SKIN, {puff: 5, lift: -1}); s.poly([[1, 14], [10, 9], [22, 2], [34, -8], ...J([[36, 6], [33, 26], [28, 42], [22, 42], [12, 34], [4, 24]])], M.dark, {flat: true}) }, M.dark, -1)          // the lower jaw, down to the hinge; behind it only black
   if (wide > .2) { s.poly(S(J([[4, 21], [11, 19], [18, 25], [24, 34], [25, 41], [20, 40], [12, 32]])), M.throat, {puff: 5, lift: -.4}); s.line(J([[7, 22], [15, 27], [22, 37]]), 1, M.throat, {lift: -3}) }
-  s.group(() => s.poly([[0, -14], [10, -23], [20, -29], [29, -31], [37, -28], [40, -20], [36, -11], [28, -5], [22, 1], [12, 6], [4, 11], [-3, 2]], SKIN, {puff: 9, lift: .2}), M.dark, -1); s.group(() => s.poly([[30, -32], [35, -37], [40, -34], [44, -28], [42, -20], [37, -18], [38, -25], [33, -27]], M.nose, {puff: 4, lift: 1.6}), M.dark, -1); s.poly(arc(39.6, -26, 1.5, 2.4), M.dark, {flat: true})          // short, its nose pushed up and back
+  s.group(() => s.poly(hurt ? [[0, -14], [10, -23], [20, -29], [29, -31], [37, -28], [40, -20], [36, -11], [28, -5], [22, 1], [12, 6], [4, 11], [-3, 2]] : S([[4, -12], [12, -19], [24, -25], [34, -28], [38, -22], [35, -12], [26, -5], [14, 3], [5, 8], [0, 0]]), hurt ? SKIN : FUR, {puff: 9, lift: .2}), M.dark, -1); s.group(() => s.poly([[30, -32], [35, -37], [40, -34], [44, -28], [42, -20], [37, -18], [38, -25], [33, -27]], M.nose, {puff: 4, lift: 1.6}), M.dark, -1); s.poly(arc(39.6, -26, 1.5, 2.4), M.dark, {flat: true})          // short, its nose pushed up and back
   if (hurt) for (const [p, l] of [[[[10, -23], [17, -16], [15, -7], [18, -1]], -5], [[[16, -27], [23, -19], [21, -9], [24, -3]], -5], [[[23, -30], [29, -22], [27, -12], [30, -8]], -5], [[[13, -25], [20, -18], [18, -8]], 2.4], [[[19.6, -28], [26, -20], [24, -11]], 2.4], [[[26, -30], [32, -23], [30, -14]], 2]]) s.line(p, l < 0 ? 1.8 : 1.4, SKIN, {lift: l})          // the skin of its muzzle in hard folds, dark and light
   s.line([[3, 12], [12, 7], [22, 1], [28, -5], [37, -11]], wide > .2 ? 2 : 1, wide > .2 ? M.throat : M.dark, {lift: 0})
   if (wide > .2) { tooth(s, [35, -11], [38, 2], 4); tooth(s, [25, -2], [27, 6], 3); for (const [a, b, l] of [[30, -6, 4], [20, 3, 5], [15.6, 6, 3], [11, 8, 4.4]]) tooth(s, [a, b], [a + .8, b + l], 2.2); bite([26, 45], [30, 31], 3.6); for (const [a, b, l] of [[21, 44, 5], [16, 38, 6], [12, 34, 4], [8, 29, 5]]) bite([a, b], [a + 2, b - l], 2) } else tooth(s, [35, -11], [35.6, -6], 2.4)
@@ -73,7 +73,7 @@ const TOP = [[57, 121], [61, 111], [72, 106], [83, 99], [86, 95]], OVER = [[91, 
 export function whole() {
   const s = new Sheet(248, 216, 0, 0), h = new Sheet(248, 216, 0, 0)
   wing(s, [36, 116], [16, 110], [[1, 136], [6, 158], [24, 164]], [38, 150]); wing(s, [79, 118], [98, 116], [[110, 142], [104, 160], [90, 166]], [80, 152]); leg(s, [46, 172], [38, 187], [44, 201], 10); leg(s, [74, 172], [82, 187], [76, 201], -10); trunk(s); baked(s, [.4, -.6, .65], {low: .2, high: 4.8, at: [80, 130], far: 100})
-  cries(h, 57, 56, 2, .72, {wide: 0, hurt: 0}); baked(h, [.2, -.55, .8], {low: .4, high: 5.6}); s.lay(h, 0, 0); limb(ARMS[0]).hand(s); return s
+  cries(h, 52, 62, 20, .72, {wide: 0, hurt: 0}); baked(h, [.2, -.55, .8], {low: .4, high: 5.6}); s.lay(h, 0, 0); limb(ARMS[0]).hand(s); return s
 }
 export function torn({hands = 1, view} = {}) {
   if (view === "whole") return whole()
