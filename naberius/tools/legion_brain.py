@@ -1385,15 +1385,15 @@ class Errand:
             _, full, _ = self.guard.read(what)
             if not os.path.exists(full):
                 raise ValueError(f"{full} isn't there")
-            kind, text, hint = ending(full), "", ""
+            kind, text, hint = ending(full), None, ""
             if kind in SEEN and os.path.isfile(full):         # a script is a command, whoever wrote it: it is read, and held to the same rules
                 with open(full, encoding="utf-8-sig", errors="replace") as f:
                     text = f.read(20001)
                 hint = self.guard.command(text or "#", 20000)[2]
             elif kind in RUNS and self.guard.ours(full):
                 raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
-            self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + (f"\n{text}" if text else ""), hint)
-            if text:
+            self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + ("" if text is None else f"\n{text.strip() and text or 'There is nothing in it.'}"), hint)
+            if text is not None:
                 with open(full, encoding="utf-8-sig", errors="replace") as f:
                     if f.read(20001) != text:
                         raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")

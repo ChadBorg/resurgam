@@ -479,7 +479,10 @@ make("Desktop/mine.ps1", "\ufeffecho 1\r\n"); make("Desktop/Game.url", "[Interne
 make("Desktop/mine.ps1", "sudo ls"); r, h = errand(show(f"{H}/Desktop/mine.ps1"), {"say": "x"}, answers=["yes"]); want("wherever it lies", (ok(r), h.asked, len(opened)), ([False], [], 1))
 r, h = errand(put_("tool.exe"), show("tool.exe"), {"say": "x"}, answers=["yes"]); want("what nobody can read isn't started out of the errand's folder", (ok(r)[-1], h.asked, len(opened)), (False, [], 1))
 make("Downloads/setup.exe"); make("Desktop/pic.png"); r, h = errand(show(f"{H}/Downloads/setup.exe"), show(f"{H}/Desktop/pic.png"), put_("page.html"), show("page.html"), {"say": "x"}, answers=["yes"] * 3); want("their own programs, pictures and a page: as before", (ok(r), [q for q, _ in h.asked], len(opened)), ([True] * 4, ["Start the program setup.exe on the PC's screen?", "Open pic.png on the PC's screen?", "Open page.html on the PC's screen?"], 4))
-r, h = errand(put_("tool.bat", "echo 1"), show("tool.bat"), {"say": "x"}, answers=[lay("tool.bat", "echo 2")]); want("changed while the question stood: not opened", (ok(r)[-1], len(opened)), (False, 4)); del os.startfile
+r, h = errand(put_("tool.bat", "echo 1"), show("tool.bat"), {"say": "x"}, answers=[lay("tool.bat", "echo 2")]); want("changed while the question stood: not opened", (ok(r)[-1], len(opened)), (False, 4))
+r, h = errand(put_("tool.bat", ""), show("tool.bat"), {"say": "x"}, answers=[lay("tool.bat", "echo 2")]); want("an empty one: it says so, and that counts as well", (ok(r)[-1], h.asked[0][1].splitlines()[1:], len(opened)), (False, ["There is nothing in it."], 4))
+r, h = errand(put_("s.sh", "echo 1".encode("utf-16").decode("utf-8", "replace")), go("echo hello"), {"say": "x"}, answers=["yes"]); want("a text nobody can read as it stands isn't asked about", (ok(r)[-1], h.asked), (False, []))
+del os.startfile
 
 # commands
 r, h = errand({"use": ["write_file", {"file": "tool.sh", "text": "echo from the script\nrm -f nothing"}]}, {"use": ["run", {"command": "bash tool.sh", "why": "Make the \u202evideo smaller"}]}, {"use": ["run", {"command": "echo $ANTHROPIC_API_KEY-$PRETEND_X; exit 3", "why": "x"}]}, {"use": ["run", {"command": "sudo ls", "why": "x"}]}, {"use": ["run", {"command": "echo errand-$NABERIUS_ERRAND", "why": "x"}]}, {"say": "x"}, answers=["yes", "yes", "yes"])
