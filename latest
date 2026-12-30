@@ -1,74 +1,74 @@
-VrC1ViziSlEv7F0IOcRkPIfpi0DNrsLDQa/0772v9NXMwVk0HCnK2el2sLDck2eq+l/p0gJrhAMH7XKEePtdm6KD2MdR1HEkh8eziSQAfcTp1Z8f2DR5dHH/M+n2H7oKfB2TWo8bl6FuGDhV8Bw0OLVytUAiZkQcuQRGKWiwzKOx1ZP1MFA1fWI7Af1JyxW23kbyYMuA5pjPzJv4wrZnVMUCtmuL1eDTQLYoFlJp4OAJl94ikPyjaCau+wIDdSiS+s/yND15dcUXmWyIbRCw5F3PJAbWFChFTq75BHXKkpzDfKXhSFLFABYG2ZUfXZTI6Uk20IEX7puoSD1ZZH9z63BMgrZKnQLdFKu8o8Qc0LeQ4DLqVkk726skagH+AsG0Nc2vxoDNDo4noclLj2yRq6AFVJy0Mi6Wq7FIKG4jM8PkwdchAJVCRWjKuFOHWuH9+rR+XnITLDsllo0B+i41ITfyOehvC67QrfBmhq1w9KVLQNMxPlW6PbmULsoDvo4v
+NC3xE+m2pzwV6acHlA9DJ9Im30YJCKTaVynjt2lXJZyMGtkfgM01009nu90UsiaJ4cpc0YOpQ4fYStRBhsbDOeFbgjPqDVhXUpZVgX0Hs7HtWAxHMXe5ge5QEYhL0z+j2hAlrACp1K5K1hkdSOOvunAPxthafYLJZSv6Ng8Hc494CQTyXz3XBlYYDV/LGGadL/PZeOLXIZT3jYO9wDZXTu2UzyEBQKG0yb8NBBCgK/rX7Q/iPj83ElmQR0Yv3Z2hBsAT45jp0Fx5TpgBrS2x1ohHuvqWb5nQINogikwkelXrVAvgRa0TMOkUnvKeIDQGEot+U0wlrfOMK81wF9fTTTvFp6s2K555JQCN+YFcQALbvhcyJnxkNsC5JCvwaYO2stdwEB+jDNV7nin9uamva3cZgkOvSFvJSmq+SUAaQbdEPhzRStXlo8qVIhtBLz/OYy1mjK0dWM3rGW2tknBnsFTYgjeSSOsp19Av6UP7xvxktEVJmw1kK51crK57Cd1z
 {
  "what": "legion-updates",
- "number": 20,
+ "number": 30,
  "date": "2026-12-30",
  "python": "3.14.11",
  "new": [
-  "While you look at your PC or Go, your controller can be a mouse or an Xbox controller. Two big buttons switch it, or hold Start.",
-  "Settings has a page called Version: check for a new update and apply it right there.",
-  "Many repairs. Two big ones: Legion can never delete a file you share from the Thor, and Errands on the Thor works now."
+  "On the Thor his fire burns in the rings round the sticks, and in Mouse mode the lower screen is a keyboard in his style, with F1 to F12.",
+  "The settings are written as spells: they turn into words where the candle stands. How fast the signs move is up to you, or switch them off.",
+  "What didn't work has a page of its own and can be tried again. New candles, dripping wax, buttons that burn, and a sign for the Thor."
  ],
  "files": {
   "Legion.apk": {
-   "size": 5547477,
-   "sha256": "1713bb70e14adc8771894b57add359d7395ca0cc08afa19d1b918f98e3fddcd3"
+   "size": 5699028,
+   "sha256": "7b5a5dc1973faa7da27f4e70aaf52ef4a9f3153f7b35df7a9cf63ce957143ef6"
   },
   "pc/box.md": {
    "size": 3947,
    "sha256": "fb831a18e1091e3d6a192f98230ef1c5796794fd3a13a99d068b920289588c9b"
   },
   "pc/cave.bin": {
-   "size": 13902660,
-   "sha256": "e95de8c22d0dc0da182d560034d3f42f3f801ec64935794d6c00e41ae99d3a1e"
+   "size": 13323720,
+   "sha256": "4e25241be41766888fb5ef5da3ae394941f0ab31ef098ec80c4a289fc09a0862"
   },
   "pc/keep.py": {
    "size": 22444,
    "sha256": "3c048cafe839ba94595bc092c9b43e53fec94b91d3200eeef79d031b3fbcad5d"
   },
   "pc/legion.py": {
-   "size": 347590,
-   "sha256": "b0ab770ce2b37bfda54c863a2f88f3a02e9a51694373dfe736ebe97469581068"
+   "size": 401278,
+   "sha256": "323a8564c8763fe324d1dfaa94d2d8b0f6fef6abf2a744d3613541f9e6a7d6da"
   },
   "pc/legion_brain.py": {
-   "size": 98857,
-   "sha256": "2a2c5a8ddcdb309cfcf7776f56d2b2b6b472dfbf878f78ace04537c284d9c175"
+   "size": 121652,
+   "sha256": "acfd7dca7ff1ae87a243e0ed5c8dde9340e12e23d327a9740426db0eb2587d5e"
   },
   "pc/legion_sight.py": {
-   "size": 102359,
-   "sha256": "faf32dcc431afe413d9c5f94ad88feb0e34cfc6d9bc38c37e92d4369c2f2c1ba"
+   "size": 113226,
+   "sha256": "e897cb456e1dd72b22ec4751e8a06237a50c08338fd3ace27cdc765827a12af8"
   },
   "pc/look.py": {
-   "size": 291511,
-   "sha256": "3b7b8763304778a6787f7eab4a432716397c82fb5626d1895c5a672ec6256040"
+   "size": 294255,
+   "sha256": "c388110c9efa9d80efc693f9b76f5292d6c9f8b2b260fd81642d076c6441c213"
   },
   "pc/marks.js": {
-   "size": 70593,
-   "sha256": "13106746546d4da907fa7c6a42648737e2fc74e1974cab40b5fc97b1c9fdda52"
+   "size": 78732,
+   "sha256": "1e04d2aef61bbcd01d1379065a1e092a6b05654d582ed761b50b9e9215e412e4"
   },
   "pc/naberius.png": {
    "size": 1299,
    "sha256": "d3dd9db65a11da8a9a1b3fb8d0d85bc442b5391ada338fdcd7b1488101df27f9"
   },
   "pc/page.html": {
-   "size": 27906,
-   "sha256": "ba2e939ce98e0fabb37c9911a1265c8e2232af9ccfb476c1dbb4a9cd9b93153c"
+   "size": 35195,
+   "sha256": "83b0acfd206f189f62a0b76a21d7a372e5017edf895feb96ed3a4756110beefb"
   },
   "pc/renew.py": {
-   "size": 11234,
-   "sha256": "a7a073ef016d4a6bdb47b0e5be3974fc4e19055a93e3aa0917ccc78290584118"
+   "size": 11565,
+   "sha256": "ddbc967f865feffdceeeb0c05eaecba9ed5daff06ac1054da5cc2b7cb3f86157"
   },
   "pc/setup.ps1": {
    "size": 44035,
    "sha256": "75604ca8534bd767097f0e1fe71416b1b85a4b5b4e9ff0923a4d067e4d4c9df4"
   },
   "pc/sight.html": {
-   "size": 21537,
-   "sha256": "925e93a98678c3d2bf7bb43fd56c6ca237ff10acfcfb87d22ff44c2e42569c59"
+   "size": 26511,
+   "sha256": "ef15784cbc29bd4221993ffff6886f4bab8ac1381d966a38d5238b314ea31c1d"
   },
   "pc/version.json": {
-   "size": 387,
-   "sha256": "a96434c227c740446515d391b8326d89cca6075e2e7f867d35f3762af2b533dd"
+   "size": 465,
+   "sha256": "0ca5fe7c3138460806179a61375c0b0126b5ef9918699e809b759d25676d5f01"
   }
  }
 }
