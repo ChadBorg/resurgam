@@ -171,7 +171,11 @@ class Swap:
         if self.mine and now["step"] in ("in", "back"):
             self.home()
         elif self.mine and now["step"] == "trial" and now["number"] != number(self.app):        # the setup has put another one here meanwhile
-            self.note(step="")
+            try:
+                self.note(step="")
+            except OSError:                 # a full disk still lets go of something
+                with contextlib.suppress(OSError):
+                    os.unlink(self.path("now.json"))
 
     def put(self):
         """The new one in place of the old one. Whatever goes wrong, the old one stays."""
@@ -306,8 +310,14 @@ def said(folder):
     with contextlib.suppress(OSError):
         os.makedirs(folder, exist_ok=True)
         old = os.path.exists(at) and os.path.getsize(at) > 200000
-        return open(at, "wb" if old else "ab")
-    return open(os.devnull, "wb")
+        return open(at, "wb" if old else "ab", buffering=0)     # nothing is left for the closing, that could go wrong, too
+    return open(os.devnull, "wb", buffering=0)
+
+
+def add(out, words):
+    """On a full disk it simply isn't written down. Nobody would be there to start Legion again."""
+    with contextlib.suppress(OSError):
+        out.write(words.encode(errors="replace"))
 
 
 def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=None):
@@ -324,11 +334,11 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
                 code = p.wait()
             except OSError as problem:  # the virus scanner is just looking at it, or it is being replaced
                 code = 1
-                out.write(f"{problem}\n".encode(errors="replace"))
+                add(out, f"{problem}\n")
             if code == 0 and not why:
                 return
             if why or code != RENEW:
-                out.write(time.strftime("%Y-%m-%d %H:%M:%S ").encode() + f"ended with {code}\n\n".encode())
+                add(out, time.strftime("%Y-%m-%d %H:%M:%S ") + f"ended with {code}\n\n")
         if swap and (why or code == RENEW):
             swap.home(why) if why else swap.put()
             tries, idle = 0, 0 if why or swap.now()["step"] == "trial" else idle + 1

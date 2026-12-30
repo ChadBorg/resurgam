@@ -1,6 +1,6 @@
 """Legion renews itself on the PC: tries legion/renew.py and legion/keep.py with a key of its own, a pretend repo on this computer and the real legion.py.
 Nobody but the holder of the key brings anything in, a new one that doesn't run goes again, and whenever the power goes it is the whole old one or the whole new one."""
-import base64, contextlib, errno, hashlib, http.server, importlib.util, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
+import base64, contextlib, errno, hashlib, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 top = tempfile.mkdtemp(prefix="legion-renew-")
 os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere",
@@ -249,6 +249,8 @@ p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
 p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
+publish(two, 2, APK); p = pc(); p.r.look(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
+want("somebody asks while it is just looking once more: told what the last look found", told, ["Version 1.0.2 is here. It goes in as soon as nothing is being copied or worked on."])
 publish(one, 1); p = pc(update=False); p.r.start(); p.r.ask("box"); publish(two, 2, APK); p.r.ask("app"); time.sleep(.4); want("a wish while there was nothing newer doesn't count for a later one", (p.r.ready(), p.box.left), (2, None))
 p.box.idle = False; p.r.ask("box"); p.r.wish(False); p.box.idle = True; time.sleep(.4); want("a wish ends with the switch", p.box.left, None); p.box.bye.set()
 p = pc(files(0)); asked.clear(); p.r.start(); time.sleep(.5); want("somebody's own trial is left alone", (asked, p.box.left), ([], None)); p.box.bye.set()
@@ -365,6 +367,34 @@ app, state = fetched(); M, s = fresh(app, state); M.safe = full; s.put(); M.safe
 want("no room for the way back: nothing is touched, again in an hour", (tree(app) == one, s.now()["step"], s.now()["later"] > time.time() + 3000), (True, "", True))
 app, state = fetched(); M, s = fresh(app, state); first, second = s, M.Swap(app, state, port=1); want("two keepers: only the first one touches anything", (first.mine, second.mine, second.put(), tree(app) == one), (True, False, None, True))
 app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); s.mend(); want("the setup put another one there meanwhile: that one stays", (K.number(app), s.now()["step"]), (7, ""))
+
+
+# ------------------------------------------------ the keeper on a full disk: what it can't write down never ends it
+class Full(io.FileIO):
+    def write(self, _): raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def full_note(path, mode="r", buffering=-1, **k):
+    if not str(path).endswith("broke-off.txt"):
+        return open(path, mode, buffering, **k)
+    return Full(path, mode.replace("b", "")) if buffering == 0 else io.BufferedWriter(Full(path, mode.replace("b", "")))
+
+
+def kept(M, *a, **k):
+    """What the keeper says when it ends: nothing, or what it broke off with."""
+    try:
+        M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, pauses=(0,), **k)
+    except Exception as problem:
+        return type(problem).__name__
+
+
+ends = lambda code: f"import sys; sys.exit({code})\n".encode()
+app, state = fetched(good := {**one, "legion.py": ends(0)}, {**two, "legion.py": ends(3)}); M, s = fresh(app, state); s.put(); M.open = full_note
+want("a full disk, and the new one breaks off: the old one is back all the same", (kept(M, swap=s), tree(app) == good, s.now()["step"], s.now()["never"]), (None, True, "", [2])); s.held.close()
+app, state = fetched({**one, "legion.py": b"import os, sys; at = __file__ + '.once'; there = os.path.exists(at); open(at, 'w').close(); sys.exit(0 if there else 3)\n"}); M, s = fresh(app, state); M.open = full_note
+want("a full disk, and Legion breaks off: it is started again", (kept(M, swap=s), os.path.exists(f"{app}/legion.py.once")), (None, True)); s.held.close()
+app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); M.safe = lambda *_: Full(os.devnull, "w").write(b"")
+want("a full disk, and the setup put another one there while one was on trial: that one stays", (kept(types.SimpleNamespace(keep=lambda *a, **k: s.mend())), K.number(app), s.now()["step"]), (None, 7, "")); s.held.close()
 
 
 # ------------------------------------------------ the first ten minutes, on a pretend clock
