@@ -20,13 +20,14 @@ const LAP = -34, WHOLE = ["x", "y", "tip"]
 const turnsTo = (me, parts, n) => { const from = Object.fromEntries(Object.keys(parts).map(k => [k, {...me.s[k]}])); me.run((function* () { for (let i = 1; i <= n; i++) { for (const [w, o] of Object.entries(parts)) for (const a in o) { const v = lerp(from[w][a] || 0, o[a], ease.both(i / n)); me.s[w][a] = WHOLE.includes(a) ? Math.round(v) : v } yield 1 } })()) }
 export function* wears(me, g) {
   if (!PLAYS) return; const {s} = me, was = {mid: {...s.mid}, left: {...s.left}, right: {...s.right}, chest: s.chest}, put = (key, make) => ({key: "glove" + key, make, x: -CX, y: -GY, once: true})
+  const dims = n => g.glow(-40 + 3 * Math.max(0, n - OPENS), -76 + 3 * Math.max(0, n - OPENS), 60, n < RING ? 1.1 : 0)          // the light clads.js had on it goes with his hand and dies down as the ring shuts, so that it's dark by the time the picture comes near
   me.up = true; s.band = null; s.lowR = 0
   for (let n = 0; n < HOME; n++) {
     const a = arm(n); Object.assign(s, feels(was, n)); s.near = near(n) ? {...NEAR} : null
     for (const [t, sound, much, feel] of SAYS) if (t === n) { me.onSound?.(sound, much); if (feel) me.onFeel?.(feel) }
     if (n === BURST) me.air.blows({x: CX, y: GY - 60, k: .8, long: 7, fast: 9, far: 170});
-    if (n < OPENS) { g.aim = a.aim; g.grip = a.grip; g.cock = g.pull = g.squeeze = g.raise = 0; const lays = only => g.put(g.over, () => gloved({n, only}), -CX, -GY, "glove" + only + n); const bat = rests(n); lays("under"); for (const [list, of] of [[g.back, bat.back], [g.over, bat.over]]) for (const r of of) g.put(list, r.make, r.x, r.y, r.key); lays("over"); g.glow(-40, -76); g.show() } else {
-      if (!s.near) g.glow(-40 + 3 * (n - OPENS), -76 + 3 * (n - OPENS))          // the same light on it as before, it goes with his hand
+    if (n < OPENS) { g.aim = a.aim; g.grip = a.grip; g.cock = g.pull = g.squeeze = g.raise = 0; const lays = only => g.put(g.over, () => gloved({n, only}), -CX, -GY, "glove" + only + n); const bat = rests(n); lays("under"); for (const [list, of] of [[g.back, bat.back], [g.over, bat.over]]) for (const r of of) g.put(list, r.make, r.x, r.y, r.key); lays("over"); dims(n); g.show() } else {
+      if (!s.near) dims(n)
       const plate = plates(n); Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: a.elbow, wrist: a.cuff})
       s.act = {right: true, behind: [], before: [put("under" + n, () => gloved({n, only: "under"})), ...(plate ? [{once: true, ...plate, key: "gloveplates" + (plate.key ?? n)}] : []), put("over" + n, () => gloved({n, only: "over"}))], lamps: [...g.lamps, ...(strong(n)?.lamps || [])]}; g.lamps = []
     }

@@ -25,7 +25,7 @@ export const stage = ([x, y]) => [CX + NEAR.z * x, GY + NEAR.y + NEAR.z * y], ho
 export const BACK = 7, SHOULDER = [41, -75.6], ON_ = 14, LAST = home([129 + SHIFT[0], 108 + SHIFT[1]])
 //   the first is the last of clads.js, so nothing hops: aim GUN.aim - 9, grip GUN.grip + [3, 4]
 const FROM_ = (a => [[GUN.grip[0] + 3 + ON_ * Math.cos(a * R) + Math.sin(a * R), GUN.grip[1] + 4 + ON_ * Math.sin(a * R) - Math.cos(a * R)], a])(GUN.aim - 9)
-const WAY = [[0, ...FROM_], [RING, [-11, -60], 1], [OPENS, [6, -47], 0], [OPENS + 4, [17.6, -41], 7], [SNAP, [18, -40], 4], [SHUT, [22, -46], -9], [SHUT + 2, [16.4, -39], 15], [SHUT + 4, [18, -41.6], 8], [SHUT + 7, [17.2, -40.4], 11], [PUSH, [17.4, -40.6], 10], [BURST - 1, [18, -41.4], 4], [BURST + 2, [18, -50], 10], [TAKES, LAST, TURN], [LONG, LAST, TURN]]
+const WAY = [[0, ...FROM_], [RING, [-11, -60], 1], [OPENS, [6, -47], 0], [OPENS + 4, [17.6, -41], 7], [SNAP, [18, -40], 4], [SHUT, [22, -46], -9], [SHUT + 2, [16.4, -39], 15], [SHUT + 4, [18, -41.6], 8], [SHUT + 7, [17.2, -40.4], 11], [PUSH, [17.4, -40.6], 10], [ROLLS + 3, [18.2, -42.4], 16], [BURST - 3, [18.2, -42.6], 16], [BURST - 1, [16.6, -39.6], 2], [BURST + 2, [18, -50], 10], [TAKES, LAST, TURN], [LONG, LAST, TURN]]
 export const near = n => n >= SNAP && n < HOME
 //   in the strong moment the whole hand jerks, by whole dots
 export const sinks = n => strong(n)?.jolt || [0, 0]
