@@ -59,6 +59,8 @@ final class Sight {
     static int WAKE = 100000, STIR = 30000;
     /** The Go changes between Game Mode and the desktop: how long it may take until it is seen again, and how long until it says something to the press. */
     static int CHANGING = 45000, ANSWERS = 10000;
+    /** So long a question has to stand there before A counts as an answer. Whoever plays just then has pressed it for the game. */
+    private static final int READ = 600;
     private static final int GOODBYE = 3000;
     /** So long the PC may take for a first picture of another monitor, then until the pointer is there, and so long a short sentence about that stays. */
     private static final int TURN = 2500, SEEN = 1000, SAY = 6000;
@@ -235,6 +237,17 @@ final class Sight {
         Look l = now;
         if (l == null || !l.on) return;
         if (buttons == this.buttons && lx == this.lx && ly == this.ly && rx == this.rx && ry == this.ry && lt == this.lt && rt == this.rt) return;
+        if (l.asks()) {                                 // B is Stay, and A is Switch as soon as one can have read what it asks
+            int fresh = buttons & ~this.buttons;
+            this.buttons = buttons;
+            if ((fresh & 2) != 0 || (fresh & 1) != 0 && l.read()) {
+                l.answer((fresh & 2) == 0);
+                loose();                                // so the press ends here, too
+                home.feel("tap");
+                l.again();
+            }
+            return;
+        }
         this.buttons = buttons;
         this.lx = lx;
         this.ly = ly;
@@ -249,7 +262,7 @@ final class Sight {
     /** x and y: 0 to 65535 over the picture. what: as in the line (0 finger down, 1 moves, 2 up, 3 all up, 8 mouse, 9 to 14 its buttons). */
     void point(int what, int finger, int x, int y) {
         Look l = now;
-        if (l != null && l.on) {
+        if (l != null && l.on && (what == 2 || what == 3 || what > 9 && what % 2 == 0 || !l.asks())) {
             l.touched = true;
             l.point(what, finger, Math.max(0, Math.min(65535, x)), Math.max(0, Math.min(65535, y)));
         }
@@ -258,7 +271,7 @@ final class Sight {
     /** what 0: the pointer moves by so much. 1: the wheel, in 1/120. */
     void roll(int what, int x, int y) {
         Look l = now;
-        if (l != null && l.on && (x != 0 || y != 0)) {
+        if (l != null && l.on && !l.asks() && (x != 0 || y != 0)) {
             l.touched = true;
             l.roll(what, Math.max(-32000, Math.min(32000, x)), Math.max(-32000, Math.min(32000, y)));
         }
@@ -267,7 +280,7 @@ final class Sight {
     /** A button of the mouse, wherever its pointer is now. button: 0 left, 1 right, 2 middle. */
     void click(int button, boolean down) {
         Look l = now;
-        if (l != null && l.on) {
+        if (l != null && l.on && !(down && l.asks())) {
             l.touched = true;
             l.click(button, down);
         }
@@ -275,7 +288,7 @@ final class Sight {
 
     void key(int code, boolean down) {
         Look l = now;
-        if (l != null && l.on) {
+        if (l != null && l.on && !(down && l.asks())) {
             l.touched = true;
             l.key(code, down);
         }
@@ -283,7 +296,7 @@ final class Sight {
 
     void text(String words) {
         Look l = now;
-        if (l != null && l.on) {
+        if (l != null && l.on && !l.asks()) {
             l.touched = true;
             l.text(words);
         }
@@ -367,7 +380,8 @@ final class Sight {
         volatile Boolean own;                           // what the owner has pressed: a mouse, or a controller. Nothing: it goes by the place
         volatile boolean points, choice;                // what the controller is over there now, and whether it could be the other one
         private boolean modes;                          // the Go can change between Game Mode and the desktop
-        private String asks = "";                       // what the Go wants to be sure of before that
+        private volatile String asks = "";              // what the Go wants to be sure of before that. Until it's answered nothing that is pressed here goes over there
+        private volatile long askedAt;
         private long pressed;                           // when that was wanted, as long as the Go hasn't answered. 0: nothing waits
         private volatile Change change;                 // the Go is just changing: its line breaks, and that's no fault
         private long calm;                              // since when the PC says that no game fills its screen any more
@@ -882,6 +896,19 @@ final class Sight {
             wish(Text.object("to", to, "sure", sure));
         }
 
+        private boolean asks() {
+            return !asks.isEmpty();
+        }
+
+        /** Whether it has been asked for long enough that a press can be meant for it. */
+        private boolean read() {
+            return System.nanoTime() / 1000000 - askedAt > READ;
+        }
+
+        private void answer(boolean yes) {
+            change(!yes ? "" : where.equals("game") ? "desktop" : "game", yes);
+        }
+
         /** What the Go says to it. False: it's about something else. */
         private boolean changes(String state, String words) {
             synchronized (this) {
@@ -890,8 +917,10 @@ final class Sight {
                 pressed = 0;
                 change = state.equals("changes") ? new Change(words) : null;
                 if (!waited && state.equals("asks")) return true;       // too late: they have been told that it didn't answer
+                askedAt = System.nanoTime() / 1000000;
                 asks = state.equals("asks") ? words : "";
             }
+            if (asks()) loose();                        // whoever plays on lets go of it all for as long as they read
             if (state.equals("stays")) say(words);
             else again();
             return true;
