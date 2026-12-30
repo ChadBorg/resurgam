@@ -148,7 +148,7 @@ const FACE = [
   "..#o#eeoo#Qoo#oooeer...",
   "..####eEe##Qo##eEe#r...",
   "...o###eo#n#n#oe##r....",
-  "...ro##QRRnRRnRRQ#r....",
+  "...ro##Q##nRRn##Q#r....",
   "....rrBBRddddRBBrr.....",
   "......BBn.dddnBB.......",
   "......bB...dd.B........",
