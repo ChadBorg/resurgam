@@ -65,10 +65,11 @@ export function ribs(s, [x, y], [ux, uy], {crush: {cuff: k = 1.8, shut = 0, wris
   const blood = wrist ? now : old; if (blood) { const [a, c, d] = q([[2, -6.4], [2, 6.4], [3.4, 1]]); bleeds(s, c, [-.3, .95], blood, 11); if (wrist) bleeds(s, a, [.55, -.84], blood * .6, 0) }
   s.late?.(); s.late = null
 }
-// His other hand claws into the arm of the chair while he howls, and what it does to the wood stays. In dots from the middle of his feet: four grooves, deep and dark, one paler broken edge on the side of the candles, splinters that stand up where a claw let go. k: how long they've got, 0 to 1
+// His other hand claws into the arm of the chair while he howls, and what it does to the wood stays. In dots from the middle of his feet: three grooves, from where they went in down the front of it. Dark, their right wall pale where the wood broke, and at the lower end splinters stand up. k: how long they've got, 0 to 1
 export function scores(k) {
-  const s = new Sheet(40, 34, 72, 30); for (const [[x, y], [u, v], n] of [[[-65.6, -21], [-66.4, -13], 1], [[-58.6, -18.6], [-60.4, -8.6], 0], [[-54.6, -19], [-55.8, -7.4], 1], [[-51, -19.4], [-51.8, -10], 0]]) {
-    const b = [x + (u - x) * k, y + (v - y) * k]; s.line([[x + 1, y], [b[0] + 1, b[1] - 1]], 1, M.wood, {lift: 5}); s.line([[x, y], b], 1, M.dark, {lift: -4}); s.line([[x, y], over([x, y], b, .55)], 1.8, M.dark, {lift: -4}); if (k > .6) for (const [p, q] of n ? [[2, 1], [3, 0]] : [[-1, 1], [-2, 0]]) dot(s, b[0] + p, b[1] - 2 + q, "chip") }
+  const s = new Sheet(40, 40, 72, 46); for (const [x, y, n, way] of [[-57, -34, 17, 1], [-52.6, -35, 21, -1], [-49, -33, 15, 1]]) {
+    const end = max(3, round(n * k)), at = i => x + (i > n * .4 ? way : 0) * (i > n * .75 ? 1 : .4); for (let i = 0; i < end; i++) { dot(s, at(i), y + i, "gap"); if (i < end * .5 && i > 1) dot(s, at(i) - 1, y + i, "bark"); dot(s, at(i) + 1, y + i, i % 4 === 3 ? "chip" : "torn") }
+    if (k > .4) for (const [a, b, t] of way > 0 ? [[0, 0, "chip"], [1, 0, "chip"], [2, 1, "torn"]] : [[0, 0, "chip"], [-1, 0, "chip"], [-1, 1, "torn"]]) dot(s, at(end) + a, y + end + b, t) }
   return s
 }
 // And when it's over: it smokes a little, and from its claws and out of its seams it drips. t: how long ago, in pictures. The last drops fall further apart
