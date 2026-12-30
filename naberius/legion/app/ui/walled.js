@@ -6,6 +6,7 @@ import {slip, tries} from "./dom.js"
 export const PLAYS = true
 const COMES = 420, GOES = 300, BITE = 4          // ms: how long it takes to come up and to go, and how long at most it paints in one piece meanwhile
 export class Walled {
+  static on = PLAYS          // for a test that looks at both
   constructor(cave) {
     this.cave = cave; const h = this.hands = cave.hands; this.help = [true, NOTE]; h.covers = on => { this.keys = on; this.wall?.sleeps(on); this.covers() }          // the keyboard lies over the wall as well
     h.helps = (on, wide) => { this.help = [on, wide ? LIST : NOTE]; this.wall?.helps(...this.help) }; h.touches = () => this.wall?.touched()
@@ -14,11 +15,11 @@ export class Walled {
   covers() { const on = !!(this.keys || this.whole); if (on === !!this.did) return; this.did = on; this.cave.covers(on) }
   // What the shell says of the look, before the buttons are laid: so the wall lies under them. still: something else is before the page just now and opens it (opening.js): then the wall stands there whole at once and does nothing of its own until lets()
   sight(s, still = false) {
-    if (!PLAYS || s.state !== "on" && s.state !== "again") return this.goes(); this.how = still ? "still" : "lives"; this.begins(s); if (still && !this.ready) this.paints(this.wall, 1 / 0); if (this.ready) this.stands()
+    if (!Walled.on || s.state !== "on" && s.state !== "again") return this.goes(); this.how = still ? "still" : "lives"; this.begins(s); if (still && !this.ready) this.paints(this.wall, 1 / 0); if (this.ready) this.stands()
     this.wall?.plays(s.where === "game" || !!s.plays || this.cave.heat > 1 || this.cave.low)
   }
   // He opens it himself and stands before all of it: it's painted meanwhile, and nobody sees it
-  waits(s) { if (!PLAYS || this.wall) return; this.how = "waits"; this.begins(s) }
+  waits(s) { if (!Walled.on || this.wall) return; this.how = "waits"; this.begins(s) }
   begins(s) {
     this.head = s.see === "go" ? "go" : "box"; const ear = this.cave.ear; if (ear) ear.wall = s.sound === false          // while the sound of over there plays, nothing is heard of it
     if (this.wall) return; this.left?.(); const w = this.wall = new Behind(this.cave.root); w.helps(...this.help); w.onStrike = (...a) => this.cave.ear?.strikes(...a); w.fails = e => Shell.log?.(`wall: ${e.message}`); this.all = w.ready(); this.comes(0); this.fits(); this.timer = setTimeout(() => this.paints(w), 1)
