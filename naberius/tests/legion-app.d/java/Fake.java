@@ -119,6 +119,14 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("vibrate " + ms);
     }
 
+    volatile JSONArray broke = new JSONArray();         // what has ended it before
+
+    @Override public JSONArray broke() {
+        JSONArray b = broke;
+        broke = new JSONArray();
+        return b;
+    }
+
     @Override public void log(String words) {
         asked.add("log " + words);
         System.err.println("    log: " + words);
@@ -415,8 +423,8 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return free;
     }
 
-    @Override public String begin(String name, boolean hidden) throws IOException {
-        String ref = (hidden ? "open/" : "in/") + Text.number(16) + "/" + name;
+    @Override public String begin(String name, boolean hidden, boolean work) throws IOException {
+        String ref = (hidden ? "open/" : work ? "in/work" : "in/") + Text.number(16) + "/" + name;
         File f = at(ref);
         f.getParentFile().mkdirs();
         if (shut || !f.createNewFile()) throw new IOException("there");
@@ -430,7 +438,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public String version(InputStream in) {
         try {
-            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toString() + "-" + ((Picked) in).of.length() : "";
+            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).to(java.util.concurrent.TimeUnit.SECONDS) + "." + java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toInstant().getNano() + "-" + ((Picked) in).of.length() : "";
         } catch (IOException e) {
             return "";
         }
@@ -446,10 +454,12 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         if (time > 0) at(ref).setLastModified(time);
         if (ref.startsWith("open/")) return at(ref).getName();
         for (int n = 1; ; n++) {
-            File to = new File(top, "Download/Legion/" + Text.again(name, n));
+            String folder = "Download/Legion/" + (ref.startsWith("in/work") ? "Workshop/" : "");
+            File to = new File(top, folder + Text.again(name, n));
+            to.getParentFile().mkdirs();
             if (to.exists()) continue;
             Files.move(at(ref).toPath(), to.toPath());
-            kept.put("where " + ref, "Download/Legion/" + to.getName());
+            kept.put("where " + ref, folder + to.getName());
             halves.take(ref);
             return to.getName();
         }

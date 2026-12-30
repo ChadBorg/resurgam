@@ -14,6 +14,10 @@ const LETTERS = "00000004444404aa00000000000000000000000000000000044800002488842
 const EYE = ["...rrrrr...", "..rkkkkkr..", ".rkkoookkr.", "rkkoowookkr", ".rkkoookkr.", "..rkkkkkr..", "...rrrrr..."], INK = {r: "#8e1e2a", k: "#09070b", o: "#d03b2f", w: "#f0e6d6"};
 const LEAVING = "Hold Esc, or both menu buttons, to leave";
 let shape = {w: 0, h: 0, turn: 0, steer: []}, line = null, open_ = false, on = false, over = false, words = "One moment.", small = LEAVING, state = "", said = "", wide = 0, drew = now(), begun = now(), heard = now(), hint = 0, frame = null, shown = false;
+// The Go's Game Mode and its desktop. asks: what it has to be sure of first. pressed: since when it hasn't answered. tab: the small sign at the upper edge, and where it is
+let asks = "", asked = 0, pressed = 0, since = 0, f12 = 0, tab = null, tabbed = 0, edge = 0, yes = null, no = null, mouse = {x: -1, y: -1};
+const leads = () => !shape.modes || !open_ || over ? "" : {game: "desktop", desktop: "game"}[shape.where] || "", LEADS = {game: "To Game Mode", desktop: "To the desktop"};
+const RESTS = 500;              // ms: the browser's tabs lie right above, and whoever is on the way there wants no sign
 
 // ------------------------------------------------------------------ what one sees
 let W = 0, H = 0, b = 8;
@@ -23,10 +27,21 @@ function say(text, y, z, colour, ground) {
     for (const w of String(text).split(" ")) { if (lines.at(-1) && lines.at(-1).length + 1 + w.length > most) lines.push(""); lines[lines.length - 1] += (lines.at(-1) ? " " : "") + w; }
     for (const l of lines) {
         const wide_ = l.length * 6 * z; let x = Math.floor((W - wide_) / 2); if (ground) fill("rgba(9,7,11,.82)", x - 3 * z, y - 2 * z, wide_ + 5 * z, 12 * z);
-        stone.fillStyle = colour;
-        for (const ch of l) { const k = ch.charCodeAt(0) - 32; if (k >= 0 && k < 95) for (let j = 0; j < 7; ++j) { const row = parseInt(LETTERS[k * 7 + j], 32); for (let i = 0; i < 5; ++i) if (row >> 4 - i & 1) stone.fillRect(x + i * z, y + (j + ("gpqy".includes(ch) ? 1 : 0)) * z, z, z); } x += 6 * z; }
+        letters(l, x, y, z, colour);
         y += 12 * z;
     }
+    return y;
+}
+function letters(line_, x, y, z, colour) {
+    stone.fillStyle = colour;
+    for (const ch of line_) { const k = ch.charCodeAt(0) - 32; if (k >= 0 && k < 95) for (let j = 0; j < 7; ++j) { const row = parseInt(LETTERS[k * 7 + j], 32); for (let i = 0; i < 5; ++i) if (row >> 4 - i & 1) stone.fillRect(x + i * z, y + (j + ("gpqy".includes(ch) ? 1 : 0)) * z, z, z); } x += 6 * z; }
+}
+// Something to press: a word on stone with an edge of its own, lit when the mouse is on it. Says where it is
+const inside = (r, at) => r && at.x * devicePixelRatio >= r.x && at.x * devicePixelRatio < r.x + r.w && at.y * devicePixelRatio >= r.y && at.y * devicePixelRatio < r.y + r.h;
+function stone_(word, more, x, y, z) {
+    const w = Math.max(word.length * 6 * z, more.length * 6 * Math.max(1, z >> 1)) + 7 * z, h = (more ? 21 : 13) * z, r = {x: Math.floor(x - w / 2), y, w, h}, lit = inside(r, mouse), e = Math.max(1, z >> 1);
+    fill(lit ? "#d03b2f" : "#8e1e2a", r.x, r.y, w, h); fill(lit ? "#3a1016" : "#09070b", r.x + e, r.y + e, w - 2 * e, h - 2 * e);
+    letters(word, Math.floor(x - (word.length * 6 - 1) * z / 2), y + 3 * z, z, "#f0e6d6"); if (more) letters(more, Math.floor(x - (more.length * 6 - 1) * e / 2), y + 14 * z, e, "#9a8c88"); return r;
 }
 let queued = false, later = 0;
 function again() { clearTimeout(later); if (!queued) { queued = true; requestAnimationFrame(draw); } }
@@ -38,14 +53,24 @@ function draw() {
     const thin = on && open_ && t - heard > 900, goal = open_ && shown ? thin ? .55 : 1 : 0; wide = wide < goal ? Math.min(goal, wide + step) : Math.max(goal, wide - step);
     let low = small, high = words;
     if (open_ && !over) {
-        high = thin ? "The line is thin. Holding on." : state && !["ok", "still", "bye"].includes(state) ? said : "";
-        low = high ? "" : t - hint < 5000 ? LEAVING : t - hint < 13000 && !shape.steer.length ? "You can look, but not touch: turn on Legion under Accessibility there." : t - hint < 10000 && shape.where === "game" ? "Click to catch the mouse for the game" : "";
+        if (state === "stays" && t - since > 8000) state = "";
+        if (pressed && t - pressed > 10000) { pressed = 0; state = "stays"; since = t; said = "Your Go didn't answer that. Press it once more."; }
+        high = asks ? "" : thin ? "The line is thin. Holding on." : pressed && t - pressed > 600 ? "One moment." : state && !["ok", "still", "bye"].includes(state) ? said : "";
+        const hints = [[LEAVING, 5]]; if (!shape.steer.length) hints.push(["You can look, but not touch: turn on Legion under Accessibility there.", 8]); if (leads()) hints.push([`Hold F12 for ${leads() === "game" ? "Game Mode" : "the desktop"}`, 5]); if (shape.steer.length && shape.where === "game") hints.push(["Click to catch the mouse for the game", 5]);
+        let left = (t - hint) / 1000; low = high || asks ? "" : hints.find(h => (left -= h[1]) < 0)?.[0] || "";
     }
     stone.clearRect(0, 0, W, H);
     if (thin && wide > 0) fill("rgba(9,7,11,.55)", 0, 0, W, H);
     if (wide < 1) tear(t);
     if (high) say(high, Math.floor(H * .74), Math.floor(b * 2 / 3) + 1, "#f0e6d6", wide > 0);
     if (low) say(low, Math.floor(H * .74) + 13 * b, Math.max(2, Math.floor(b / 2)), "#9a8c88", wide > 0);
+    yes = no = null;
+    if (asks) {
+        fill("rgba(9,7,11,.72)", 0, 0, W, H); const z = Math.max(2, Math.floor(b / 2) + 1), y = say(asks, Math.floor(H * .34), z, "#f0e6d6") + 6 * z;
+        no = stone_("Stay", "Esc", W / 2 - 26 * z, y, z); yes = stone_("Switch", "Enter", W / 2 + 26 * z, y, z);
+    }
+    if (edge && t - edge >= RESTS) { tab ||= {x: 0, y: 0, w: 0, h: 0}; tabbed = t; }
+    tab = tab && leads() && !asks && !pressed && state !== "changes" && !document.pointerLockElement && (inside(tab, mouse) || t - tabbed < 1200) ? stone_(LEADS[leads()], "", W / 2, 0, Math.max(2, Math.floor(b / 2))) : null;
     if (wide !== goal || wide === 0 || thin) again(); else later = setTimeout(again, 120);
 }
 // The rock on both sides of the tear, in blocks, with blood along its edges. Shut, it is a slit that breathes.
@@ -108,7 +133,7 @@ function come(e) {
     if (typeof e.data === "string") {
         const m = JSON.parse(e.data), was = on; on = m.state === "on";
         if (m.state === "over") return leave(m.words || "");
-        if (!on) { words = m.words || "One moment."; small = LEAVING; if (was) { open_ = shown = false; state = ""; drop(); } }
+        if (!on) { words = m.words || "One moment."; small = LEAVING; if (was) { open_ = shown = false; state = asks = ""; pressed = 0; drop(); } }
         again(); return;
     }
     const v = new DataView(e.data), kind = v.getUint8(0), data = new Uint8Array(e.data, 16);
@@ -118,15 +143,26 @@ function come(e) {
         waiting = false; decoder.decode(new EncodedVideoChunk({type: key ? "key" : "delta", timestamp: Number(v.getBigUint64(8)), data}));
     } else if (kind === SHAPE) {
         const s = JSON.parse(new TextDecoder().decode(data)); if (!NAMES[s.codec]) return;
-        const other = s.codec !== shape.codec || !decoder || decoder.state === "closed"; shape = {...s, turn: [90, 180, 270].includes(s.turn) ? s.turn : 0, steer: Array.isArray(s.steer) ? s.steer : []}; if (other) decode(s.codec); else waiting = true;
+        const other = s.codec !== shape.codec || !decoder || decoder.state === "closed"; if (s.where !== shape.where) asks = ""; shape = {...s, turn: [90, 180, 270].includes(s.turn) ? s.turn : 0, steer: Array.isArray(s.steer) ? s.steer : []}; if (other) decode(s.codec); else waiting = true;
+        tell(WISH, new TextEncoder().encode('{"beats": 1000}'));        // we give a sign of life four times a second while something is held, counted in thousandths of a ms. When it stays away, the Go lets go
         if (shape.where !== "game" && document.pointerLockElement) document.exitPointerLock();
     } else if (kind === SOUND) hear(data);
-    else if (kind === WORD) { const m = JSON.parse(new TextDecoder().decode(data)); state = m.state; said = m.words || ""; }
+    else if (kind === WORD) {
+        const m = JSON.parse(new TextDecoder().decode(data)), late = !pressed;
+        if (["asks", "changes", "stays"].includes(m.state)) { pressed = 0; asks = ""; if (m.state === "asks") { if (late) return; drop(); asks = String(m.words || ""); asked = now(); if (document.pointerLockElement) document.exitPointerLock(); return again(); } }
+        state = m.state; said = m.words || ""; since = now();
+    }
 }
+// To the Go's other world. It does it at once, or asks something first: sure is the answer to that
+function change(sure) {
+    const to = leads(); if (!to || pressed || state === "changes") return;
+    asks = state = ""; tab = null; pressed = now(); tell(WISH, new TextEncoder().encode(JSON.stringify({to, sure}))); again();
+}
+const answer = yes_ => { if (now() - asked < 400) return; if (yes_) change(true); else { asks = ""; again(); } };          // whoever was just typing hasn't read it yet
 let ended = 0;
 function leave(why) {
     if (over) return;
-    over = true; on = open_ = false; words = why; small = why ? "Press any key" : ""; ended = now(); drop(); if (line) { tell(BYE); line.close(); } if (document.pointerLockElement) document.exitPointerLock();
+    over = true; on = open_ = false; asks = ""; words = why; small = why ? "Press any key" : ""; ended = now(); drop(); if (line) { tell(BYE); line.close(); } if (document.pointerLockElement) document.exitPointerLock();
     again(); setTimeout(() => { window.close(); setTimeout(() => { words = "You can close this window now."; small = ""; again(); }, 900); }, why ? 8000 : 480);
 }
 
@@ -138,7 +174,7 @@ const CODES = {Escape: 1, Digit1: 2, Digit2: 3, Digit3: 4, Digit4: 5, Digit5: 6,
 const can = what => on && shape.steer.includes(what), top_ = () => shape.where === "top", down = new Set(), fingers = new Map();
 const key = (code, press) => { const d = new DataView(new ArrayBuffer(3)); d.setUint16(0, code); d.setUint8(2, press ? 1 : 0); tell(KEY, d); if (press) down.add(code); else down.delete(code); };
 const type = text => tell(TEXT, new TextEncoder().encode(text));
-function drop() { for (const c of [...down]) key(c, false); const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, 3); if (fingers.size || held) tell(POINT, d); fingers.clear(); if (held) for (const n of [10, 12, 14]) point(n, 0, last); held = 0; if (pads) { pads = ""; tell(PAD, new Uint8Array(14)); } escape = 0; }
+function drop() { for (const c of [...down]) key(c, false); const d = new DataView(new ArrayBuffer(6)); d.setUint8(0, 3); if (fingers.size || held) tell(POINT, d); fingers.clear(); if (held) for (const n of [10, 12, 14]) point(n, 0, last || middle()); held = 0; if (pads) { pads = ""; tell(PAD, new Uint8Array(14)); } escape = f12 = 0; }
 let held = 0, last = null, escape = 0, menu = 0, pads = "", was = 0;
 function point(what, finger, at) {
     const p = place(); if (!p || !at) return false;
@@ -153,7 +189,10 @@ async function whole_() {                                               // the w
     try { await document.documentElement.requestFullscreen({navigationUI: "hide"}); await navigator.keyboard?.lock(); } catch { /* then without */ }
 }
 addEventListener("pointerdown", e => {
-    e.preventDefault(); pic.focus(); if (over) return window.close(); whole_(); if (sound?.state === "suspended") sound.resume();
+    e.preventDefault(); pic.focus(); if (over) return window.close(); mouse = {x: e.clientX, y: e.clientY};
+    if (asks) { if (inside(yes, mouse)) answer(true); else if (inside(no, mouse)) answer(false); return; }
+    if (e.pointerType !== "touch" && inside(tab, mouse)) return change(false);
+    whole_(); if (sound?.state === "suspended") sound.resume();
     if (e.pointerType === "touch") { if (!can("touch")) return; let n = 0; while ([...fingers.values()].includes(n)) ++n; if (n < 10 && point(0, n, at(e))) fingers.set(e.pointerId, n); return; }
     if (can("mouse")) {
         if (shape.where === "game" && !document.pointerLockElement) { pic.requestPointerLock({unadjustedMovement: true})?.catch?.(() => pic.requestPointerLock()); return; }
@@ -162,6 +201,8 @@ addEventListener("pointerdown", e => {
 });
 const middle = () => ({x: innerWidth / 2, y: innerHeight / 2});
 addEventListener("pointermove", e => {
+    mouse = {x: e.clientX, y: e.clientY}; if (asks) return again();
+    if (e.pointerType !== "touch" && !document.pointerLockElement && !held && leads()) { const on_ = inside(tab, mouse), up = e.clientY <= 2; edge = up ? edge || now() : 0; if (on_ || up && tab) { tabbed = now(); again(); } if (on_) return; }
     if (e.pointerType === "touch") { if (fingers.has(e.pointerId)) point(1, fingers.get(e.pointerId), at(e)); return; }
     if (e.buttons !== undefined && held && can("mouse")) press(e);
     if (document.pointerLockElement) { let x = 0, y = 0; for (const m of e.getCoalescedEvents?.() ?? [e]) { x += m.movementX; y += m.movementY; } if ((x || y) && can("mouse")) roll(0, x, y); }
@@ -169,22 +210,26 @@ addEventListener("pointermove", e => {
 });
 function press(e) { for (const [n, bit] of [[0, 1], [1, 2], [2, 4]]) { const want = !!(e.buttons & bit), have = !!(held & 1 << n); if (want === have) continue; if (want) { if (point(9 + n * 2, 0, document.pointerLockElement ? middle() : at(e))) held |= 1 << n; } else { point(10 + n * 2, 0, document.pointerLockElement ? middle() : at(e)); held &= ~(1 << n); } } }
 addEventListener("pointerup", e => { if (e.pointerType === "touch") { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } return; } if (!held) return; if (can("mouse")) press(e); else { point(2, 0, at(e)); held = 0; } });
+addEventListener("pointerout", e => { if (!e.relatedTarget) { mouse = {x: -1, y: -1}; edge = 0; } });
 addEventListener("pointercancel", e => { if (fingers.has(e.pointerId)) { point(2, fingers.get(e.pointerId), at(e)); fingers.delete(e.pointerId); } });
 addEventListener("contextmenu", e => e.preventDefault());
 let pulled = 0;
 addEventListener("wheel", e => {
-    e.preventDefault(); const z = e.deltaMode === 1 ? 40 : 1.2; if (can("mouse")) return roll(1, e.deltaX * z, -e.deltaY * z);
+    e.preventDefault(); if (asks) return; const z = e.deltaMode === 1 ? 40 : 1.2; if (can("mouse")) return roll(1, e.deltaX * z, -e.deltaY * z);
     if (can("touch") && !held && now() - pulled > 220) { pulled = now(); const go = clamp(-e.deltaY / 100, -1, 1) * .22, x = last?.x ?? innerWidth / 2; for (let i = 0; i <= 6; ++i) point(i ? 1 : 0, 9, {x, y: innerHeight * (.5 + go * (i - 3) / 3)}); point(2, 9, {x, y: innerHeight * (.5 + go)}); }
 }, {passive: false});
 addEventListener("keydown", e => {
     e.preventDefault(); if (over) { if (now() - ended > 700) window.close(); return; }
+    if (asks) { if (!e.repeat && ["Enter", "NumpadEnter", "Escape"].includes(e.code)) answer(e.code !== "Escape"); return; }
     if (e.code === "Escape") { if (!e.repeat) escape = now(); return; }
+    if (e.code === "F12" && leads()) { if (!e.repeat) f12 = now(); return; }           // held it changes the Go, tapped it's an F12 over there
     if (top_() || !can("keys")) { if (can("text")) { if (e.key === "Enter") type("\n"); else if (e.key === "Backspace") type("\b"); else if ([...e.key].length === 1 && !e.ctrlKey && !e.metaKey) type(e.key); } return; }
     if (!e.repeat && CODES[e.code]) key(CODES[e.code], true);
 });
 addEventListener("keyup", e => {
     e.preventDefault();
     if (e.code === "Escape") { if (escape && now() - escape < 700 && on) { const c = top_() ? 158 : 1; if (can("keys")) { key(c, true); key(c, false); } } escape = 0; return; }
+    if (e.code === "F12" && f12) { if (now() - f12 < 700 && can("keys")) { key(88, true); key(88, false); } f12 = 0; return; }
     if (down.has(CODES[e.code])) key(CODES[e.code], false);
 });
 function buttons() {
@@ -196,8 +241,9 @@ function buttons() {
     }
     const both = bits >> 6 & bits >> 7 & 1; if (!both) menu = 0; else if (!menu) menu = t;
     if (!over && (menu && t - menu > 700 || escape && t - escape > 700)) return leave("");
+    if (f12 && t - f12 > 700) { f12 = 0; change(false); }
     if (over && bits && t - ended > 700) return window.close();
-    if (can("pad")) {
+    if (can("pad") && !asks) {
         const d = new DataView(new ArrayBuffer(14)); d.setUint32(0, both ? bits & ~0xc0 : bits); a.forEach((v, i) => d.setInt16(4 + i * 2, Math.round(clamp(v, -1, 1) * 32767))); z.forEach((v, i) => d.setUint8(12 + i, Math.round(v * 255)));
         const s = new Uint8Array(d.buffer).join(); if (s !== pads && (pads || bits || a.some(v => Math.abs(v) > .08) || z.some(v => v > .02))) { pads = s; tell(PAD, d); }
     } else if (top_() && can("keys")) { const fresh = bits & ~was, gone = was & ~bits; if (fresh & 2) { key(158, true); key(158, false); } if (gone & 128 && !(was & 64)) { key(172, true); key(172, false); } }       // B goes back, START home
@@ -217,7 +263,7 @@ addEventListener("pagehide", () => tell(BYE));
     line = new WebSocket(`ws://${location.host}/sight/page`); line.binaryType = "arraybuffer"; line.onmessage = come; line.onclose = () => leave("Legion on this PC has ended. Start it again and ask once more.");
     line.onopen = () => {
         line.send(JSON.stringify({page: secret, can: {codecs, w: Math.round(screen.width * devicePixelRatio), h: Math.round(screen.height * devicePixelRatio), fps: 60}}));
-        setInterval(() => { const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); const p = new DataView(new ArrayBuffer(8)); p.setBigUint64(0, BigInt(Math.round(played))); tell(TOLD, p); }, 500); setInterval(buttons, 4);
+        let beat = 0; setInterval(() => { if (++beat % 2 && !held && !down.size && !/[1-9]/.test(pads)) return; const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); const p = new DataView(new ArrayBuffer(8)); p.setBigUint64(0, BigInt(Math.round(played))); tell(TOLD, p); }, 250); setInterval(buttons, 4);
     };
 })();
 </script>

@@ -682,13 +682,29 @@ public class Robo {
     /** Android's own list of what was downloaded, as far as the app may see it: all of it came from the app. */
     public static final class Downloads extends android.content.ContentProvider {
         final java.util.TreeMap<Long, android.content.ContentValues> rows = new java.util.TreeMap<>();
+        boolean strict;                                 // takes no condition when something is to be deleted
 
         @Override public boolean onCreate() {
             return true;
         }
 
+        void row(String folder, int pending, long added) {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("relative_path", folder);
+            v.put("is_pending", pending);
+            v.put("date_added", added);
+            insert(Uri.parse("content://media/external/downloads"), v);
+        }
+
         @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
             android.database.MatrixCursor m = new android.database.MatrixCursor(want);
+            if (u.getLastPathSegment().equals("downloads")) {
+                want("asked only for old halves in the app's own folders", a, "relative_path IN (?,?) AND is_pending=1 AND date_added<?");
+                rows.forEach((id, v) -> {
+                    if ((v.getAsString("relative_path").equals(b[0]) || v.getAsString("relative_path").equals(b[1])) && v.getAsInteger("is_pending") == 1 && v.getAsLong("date_added") < Long.parseLong(b[2])) m.addRow(new Object[] {id});
+                });
+                return m;
+            }
             android.content.ContentValues v = rows.get(android.content.ContentUris.parseId(u));
             Object[] row = new Object[want.length];
             for (int i = 0; i < want.length; i++) row[i] = v == null ? null : v.get(want[i]);
@@ -701,11 +717,14 @@ public class Robo {
         }
 
         @Override public Uri insert(Uri u, android.content.ContentValues v) {
-            rows.put(rows.size() + 1L, new android.content.ContentValues(v));
-            return android.content.ContentUris.withAppendedId(u, rows.size());
+            long id = rows.isEmpty() ? 1 : rows.lastKey() + 1;
+            rows.put(id, new android.content.ContentValues(v));
+            boolean unseen = new File(new File(android.os.Environment.getExternalStorageDirectory(), v.getAsString("relative_path")), ".nomedia").isFile();        // as Android 13 does it (MediaProvider.insertFile)
+            return android.content.ContentUris.withAppendedId(unseen ? Uri.parse("content://media/external/file") : u, id);
         }
 
         @Override public int delete(Uri u, String a, String[] b) {
+            if (strict && a != null) throw new IllegalArgumentException(a);
             long id = android.content.ContentUris.parseId(u);
             if (!rows.containsKey(id) || "is_pending=1".equals(a) && rows.get(id).getAsInteger("is_pending") != 1) return 0;
             rows.remove(id);
@@ -761,6 +780,25 @@ public class Robo {
         long now = android.os.SystemClock.uptimeMillis();
         KeyEvent e = new KeyEvent(now, now, what, code, 0, 0, 7, scan, 0, android.view.InputDevice.SOURCE_KEYBOARD);
         shadowOf(e).setDevice(new android.view.InputDevice(7, 1, 0, "a real keyboard", 1, 1, "keys", true, android.view.InputDevice.SOURCE_KEYBOARD, android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC, null, false, false, false, false, false));
+        return e;
+    }
+
+    /** The Thor's D-pad as an axis, and its sticks at rest. */
+    private static android.view.MotionEvent hat(float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties p = new android.view.MotionEvent.PointerProperties();
+        android.view.MotionEvent.PointerCoords c = new android.view.MotionEvent.PointerCoords();
+        c.setAxisValue(android.view.MotionEvent.AXIS_HAT_X, x);
+        c.setAxisValue(android.view.MotionEvent.AXIS_HAT_Y, y);
+        return android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_MOVE, 1, new android.view.MotionEvent.PointerProperties[] {p}, new android.view.MotionEvent.PointerCoords[] {c}, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0);
+    }
+
+    /** One arrow of the D-pad, as the Thor's own controller says it: that has letters for Android, too. repeat: Android says a held one again and again. */
+    private static KeyEvent arrow(int what, int code, int scan, int repeat) {
+        long now = android.os.SystemClock.uptimeMillis();
+        int source = android.view.InputDevice.SOURCE_KEYBOARD | android.view.InputDevice.SOURCE_DPAD | android.view.InputDevice.SOURCE_GAMEPAD;
+        KeyEvent e = new KeyEvent(now, now, what, code, repeat, 0, 8, scan, 0, source);
+        shadowOf(e).setDevice(new android.view.InputDevice(8, 1, 0, "Odin Controller", 1, 1, "pad", false, source | android.view.InputDevice.SOURCE_JOYSTICK, android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC, null, false, false, false, false, false));
         return e;
     }
 
@@ -847,6 +885,24 @@ public class Robo {
             want("and after the question the first press counts", times(world, "18 020000000000", 3), 3);
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
             want("and its end, too", times(world, "18 030000000000", 3), 3);
+
+            // the D-pad is the arrow keys, however Android tells it: as keys, as an axis, and as both at once it's still one press
+            int[][] arrows = {{KeyEvent.KEYCODE_DPAD_UP, 103, 0, -1, 0x220}, {KeyEvent.KEYCODE_DPAD_DOWN, 108, 0, 1, 0x221}, {KeyEvent.KEYCODE_DPAD_LEFT, 105, -1, 0, 0x222}, {KeyEvent.KEYCODE_DPAD_RIGHT, 106, 1, 0, 0x223}};
+            for (int[] d : arrows) {
+                String down = String.format("20 00%02x01", d[1]), up = String.format("20 00%02x00", d[1]);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 0));
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 1));
+                want("the D-pad as a key is the arrow " + d[1] + ", held once", times(world, down, 1), 1);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_UP, d[0], d[4], 0));
+                want("and let go of", times(world, up, 1), 1);
+                cave.get().dispatchGenericMotionEvent(hat(d[2], d[3]));
+                want("as an axis it's the same arrow, also when the lower screen was touched last", times(world, down, 2), 2);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 0));
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_UP, d[0], d[4], 0));
+                want("still held as an axis: nothing is let go of", times(world, up, 1), 1);
+                cave.get().dispatchGenericMotionEvent(hat(0, 0));
+                want("and then it is", times(world, up, 2) + " " + times(world, down, 2), "2 2");
+            }
 
             main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 17));
             top.dispatchTouchEvent(mouse(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.BUTTON_SECONDARY));
@@ -1137,6 +1193,20 @@ public class Robo {
         want("the rest of the way in one piece, and up", sh.getGesturesDispatched().size() == 2 && !sh.getGesturesDispatched().get(1).description().getStroke(0).willContinue());
         sh.getGesturesDispatched().get(1).callback().onCompleted(null);
         idle(0);
+        for (int i = 0; i < 6; i++) Touch.point(i % 2 == 0 ? 0 : 2, 1, 1000 * (i / 2 + 1), 1000);        // the line held them back, and now all of them are here at once
+        idle(0);
+        StringBuilder down = new StringBuilder(), up = new StringBuilder();
+        for (int i = 2; i < sh.getGesturesDispatched().size(); i++) {
+            android.graphics.Path way = sh.getGesturesDispatched().get(i).description().getStroke(0).getPath();
+            android.graphics.RectF at = new android.graphics.RectF();
+            way.computeBounds(at, true);
+            String where = Math.round(at.left / Wide.of(app.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(0)).x * 65.536) + " ";
+            if (down.indexOf(where) < 0) down.append(where);
+            if (!sh.getGesturesDispatched().get(i).description().getStroke(0).willContinue()) up.append(where);
+            sh.getGesturesDispatched().get(i).callback().onCompleted(null);
+            idle(0);
+        }
+        want("three quick taps that come all at once are three taps, in their order", down + "| " + up, "1 2 3 | 1 2 3 ");
         Touch.press(158, true);
         Touch.press(158, false);
         Touch.press(172, true);
@@ -1178,6 +1248,7 @@ public class Robo {
         main.newIntent(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, some));
         o = offer(p);
         want("only what may be read, under a clean name", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optJSONArray("files").optJSONObject(0).optString("kind"), "1 x gpj.exe program");
+        want("and that the others are missing stands on the page", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read 6 of the 7 files, so they're left out.")), 3));
 
         clear(p);
         main.newIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/a?b").putExtra(Intent.EXTRA_SUBJECT, "A page/with\na name"));
@@ -1487,7 +1558,7 @@ public class Robo {
         Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
         Gallery.deleted = 0;
         Store s = new Store(app);
-        String half = s.begin("half.bin", false), whole = s.begin("whole.bin", false);
+        String half = s.begin("half.bin", false, false), whole = s.begin("whole.bin", false, false);
         want("a whole one", s.finish(whole, "whole.bin", 0) + " " + list.rows.size(), "whole.bin 2");
         s.drop(whole);
         s.drop("content://gallery/holiday");
@@ -1514,6 +1585,29 @@ public class Robo {
         want("", open.delete());
         main.pause().stop().destroy();
         idle(0);
+    }
+
+    /** At the start old halves go, also where Android takes no condition for that. Nothing whole goes with them. */
+    @Test public void oldHalves() throws Exception {
+        Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
+        list.strict = true;
+        String own = "Download/Legion/";
+        list.row(own, 1, 1000);
+        list.row(own, 0, 1000);
+        list.row(own, 1, 1000);
+        list.row("Download/", 1, 1000);
+        Store s = new Store(app);
+        s.begin("new.bin", false, false);
+        list.rows.get(5L).put("date_added", 1000L);     // the clock was set back right after the start
+        s.sweep(java.util.Collections.singleton("content://media/external/downloads/3"));
+        want("only the old half goes: not a whole one, not one that is gone on with, not one elsewhere, not one that was begun just now", list.rows.keySet().toString(), "[2, 3, 4, 5]");
+        list.row(own + "Workshop/", 1, 1000);
+        String work = s.begin("shot.png", false, true);
+        want("what a Claude sent for its work has a folder of its own, and the gallery leaves that one out", list.rows.get(7L).getAsString("relative_path") + " " + new File(android.os.Environment.getExternalStorageDirectory(), own + "Workshop/.nomedia").isFile(), "Download/Legion/Workshop/ true");
+        want("and there it's known under the same address as everywhere", work, "content://media/external/downloads/7");
+        list.rows.get(7L).put("date_added", 1000L);
+        s.sweep(java.util.Collections.emptySet());
+        want("old halves go there, too, and what was just begun stays", list.rows.keySet().toString(), "[2, 4, 5, 7]");
     }
 
     @Test public void sharedAgainFromRecents() throws Exception {
@@ -1691,6 +1785,34 @@ public class Robo {
 
     private JSONObject version() {
         return droid.shell.state().optJSONObject("version");
+    }
+
+    private void exit(String process, int reason, int importance, long at) {
+        shadowOf(app.getSystemService(android.app.ActivityManager.class)).addApplicationExitInfo(org.robolectric.shadows.ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
+                .setProcessName(process).setReason(reason).setImportance(importance).setTimestamp(at).build());
+    }
+
+    /** What Android says of how this app has ended before, and what the app has noted itself. */
+    @Test public void ended() throws Exception {
+        idle(100000);
+        long now = System.currentTimeMillis();
+        String me = app.getPackageName();
+        exit(me, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, 100, now - 50000);
+        want("what was there before anybody looked is old", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now - 5000);
+        exit(me, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 400, now - 4000);          // in the background: that is as it should be
+        exit(me, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 125, now - 3000);
+        exit(me + ":hold", android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, 100, now - 2000);
+        exit(me, android.app.ApplicationExitInfo.REASON_USER_REQUESTED, 100, now - 1000);
+        want("frozen, and ended for want of memory while it was in use", Check.each(droid.broke()).stream().map(b -> b.optString("why")).sorted().toList(), "[frozen, memory]");
+        want("each only once", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now + 86400000);          // the clock has been wrong since, or it was then
+        want("one that lies ahead of the clock", droid.broke().length(), 1);
+        want("that one only once, too", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now - 500);
+        want("and what comes after it", droid.broke().length(), 1);
+        Slips.note(App.broke(app), new NullPointerException("Maria"), now);
+        want("and what broke in the app itself", droid.broke().optJSONObject(0).optString("error") + " " + App.broke(app).exists(), "NullPointerException false");
     }
 
     /** The app's process is over, and Android starts a new one. */

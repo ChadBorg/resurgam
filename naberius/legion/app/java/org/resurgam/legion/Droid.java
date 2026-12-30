@@ -2,7 +2,9 @@ package org.resurgam.legion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.app.ApplicationExitInfo;
 import android.app.NotificationManager;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
@@ -603,6 +605,30 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         Log.i("Legion", words);
     }
 
+    @Override public JSONArray broke() {
+        JSONArray out = Slips.noted(App.broke(app));
+        if (Build.VERSION.SDK_INT < 30) return out;
+        String was = kept("ended");                     // the ones that are known. Not the time of the last one: the clock may have been wrong, then or now
+        StringBuilder known = new StringBuilder(" ");
+        try {
+            for (ApplicationExitInfo e : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 16)) {
+                if (!app.getPackageName().equals(e.getProcessName())) continue;
+                String id = e.getTimestamp() + "/" + e.getPid() + " ";
+                known.append(id);
+                if (was.isEmpty() || was.contains(" " + id)) continue;      // from before there was this list, or known
+                int r = e.getReason();                  // for want of memory only when it was in use: what lies in the background Android always ends sometime
+                String why = r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "frozen"
+                        : r == ApplicationExitInfo.REASON_LOW_MEMORY && e.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE ? "memory" : "";
+                if (!why.isEmpty()) out.put(Text.object("why", why, "at", e.getTimestamp()));
+            }
+        } catch (RuntimeException e) {
+            log("what ended: " + e.getClass().getSimpleName());
+            return out;
+        }
+        if (!known.toString().equals(was)) keep("ended", known.toString());
+        return out;
+    }
+
     // ---------------------------------------------------------------- Android's own windows
 
     private void ask(int what, Intent i, Later then, JSONObject no) {
@@ -746,7 +772,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell.hands.execute(() -> {
             String ref = "";
             try {
-                ref = store.begin(name, true);
+                ref = store.begin(name, true, false);
                 try (OutputStream out = store.append(ref)) {
                     if (!picture.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("picture");
                 }
@@ -864,7 +890,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell.hands.execute(() -> {
             JSONArray files = facts(all);
             if (files.length() == 0 && !text.isEmpty()) try {
-                String ref = store.begin(name, true);
+                String ref = store.begin(name, true, false);
                 try (OutputStream out = store.append(ref)) {
                     out.write(Text.bytes(text));
                 }
@@ -872,11 +898,12 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             } catch (IOException e) {
                 log("share: " + e.getClass().getSimpleName());
             }
-            if (files.length() == 0) shell.on(() -> {
-                String why = "Legion can't read what was shared.";
+            int lost = Math.min(1000, all.size()) - files.length();
+            if (files.length() > 0) shell.on(() -> shell.shared(files));
+            if (files.length() == 0 || lost > 0) shell.on(() -> {
+                String why = files.length() == 0 ? "Legion can't read what was shared." : "Legion can't read " + lost + " of the " + all.size() + " files, so " + (lost == 1 ? "it's" : "they're") + " left out.";
                 if (!shell.words(why, true)) main.post(() -> say(why));
             });
-            else shell.on(() -> shell.shared(files));
         });
     }
 
@@ -905,7 +932,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             if (real >= 0) size = real;
             name = Text.clean(name.isEmpty() ? "file" : name);
             if (size < 0) try {
-                ref = copy = store.begin(name, true);
+                ref = copy = store.begin(name, true, false);
                 try (InputStream in = store.open(u.toString()); OutputStream out = store.append(ref)) {
                     byte[] b = new byte[1 << 16];
                     size = 0;
@@ -927,8 +954,8 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         return store.free(hidden);
     }
 
-    @Override public String begin(String name, boolean hidden) throws IOException {
-        return store.begin(name, hidden);
+    @Override public String begin(String name, boolean hidden, boolean work) throws IOException {
+        return store.begin(name, hidden, work);
     }
 
     @Override public long have(String ref) {

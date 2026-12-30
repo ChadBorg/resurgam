@@ -142,6 +142,11 @@ public final class Desk {
                 if (!fake.lent) shell.fresh.idle();
             } else if (what.equals("anew")) {           // the app is over, and Android starts it again, maybe with another number. The pages have to be loaded anew then
                 fake = fake.killed();
+                try {
+                    Check.dead(shell, world);
+                } catch (Exception e) {
+                    throw new IOException(e);
+                }
                 fake.number = o.optInt("number", fake.number);
                 if (o.has("news")) {
                     fake.news = new java.util.ArrayList<>();

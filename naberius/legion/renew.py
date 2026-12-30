@@ -6,6 +6,7 @@ minutes can never mix two of them. Whoever can write to the repo, or sits on the
 Never an older one, never one that didn't run here before. Half a file, a wrong one: nothing is touched, and the log has one line about it.
 """
 import contextlib
+import errno
 import hashlib
 import http.client
 import importlib.util
@@ -101,6 +102,8 @@ class Renew:
         with contextlib.suppress(OSError, http.client.HTTPException):
             with urllib.request.urlopen(urllib.request.Request(WHERE + name, headers={"User-Agent": "legion", "Cache-Control": "no-cache"}), timeout=30) as r:
                 data = r.read(most + 1)
+                if len(data) <= most and r.length:          # cut off on the way. Python says nothing about it
+                    raise http.client.IncompleteRead(data)
             if len(data) > most:
                 raise Not("something there is larger than it should be")
             return data
@@ -128,9 +131,11 @@ class Renew:
             try:
                 what = self.fetch()
             except Not as no:
-                self.say(f"no new version: {no}. Nothing was touched")
+                self.say(f"no new version: {no}. Nothing was touched"); self.box.failed.fetched(str(no))
             except OSError as problem:
                 self.say(f"no new version: {type(problem).__name__}. Nothing was touched")
+                if problem.errno == errno.ENOSPC:
+                    self.box.failed.fetched("the disk is full")
             finally:
                 self.looked, self.first = what, False          # not before: somebody may just be told what the last look found
             return what

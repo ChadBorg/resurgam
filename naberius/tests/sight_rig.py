@@ -7,13 +7,16 @@
 
 NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running clock in it; a file: that film; else only numbers. NABERIUS_RIG_LOG: a file for what the eye was told to press.
 NABERIUS_RIG_PLACE: a file with what is different about the shape. When it changes in the middle of a look, the eye says its shape again.
+                   {"where": "gone"}: no screen at all, as between Game Mode and the desktop. {"deaf": true}: it hears no wish for the other one. {"beats": true}: each sign of life goes into the log, too.
 """
+import contextlib
 import importlib.util
 import json
 import os
 import queue
 import re
 import secrets
+import signal
 import socket
 import struct
 import subprocess
@@ -24,7 +27,7 @@ import time
 here = os.path.dirname(os.path.realpath(__file__))
 made = importlib.util.spec_from_file_location("legion_sight", os.path.join(here, "../tools/legion_sight.py"))
 S = importlib.util.module_from_spec(made); made.loader.exec_module(S)
-now = lambda: time.monotonic_ns() // 1000
+now, open_ = lambda: time.monotonic_ns() // 1000, open
 
 
 def numbers(fps, over):
@@ -76,7 +79,7 @@ def tape(at):
     return play
 
 
-PLAYS = {}
+PLAYS, WORDS = {}, []
 
 
 def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, shape=None):
@@ -90,6 +93,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     def say(kind, data=b"", flags=0, when=0):
         with lock:
             sock.sendall(S.record(kind, data, flags, when))
+    WORDS.append(lambda x: say(S.WORD, json.dumps(x).encode()))
     def place():
         try:
             with open(os.environ["NABERIUS_RIG_PLACE"]) as f:
@@ -99,7 +103,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     said, looked = None, 0
     def shapes():                               # what the legion-eye says of itself, and what the service tells it: a game runs on the desktop
         nonlocal said, looked
-        if now() - looked > 50000 and (looked := now()) and said != (more := place()):
+        if now() - looked > 50000 and (looked := now()) and said != (more := place()) and more.get("where") != "gone":          # then it dies with what it showed, and says nothing more
             said = more; say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or json.loads(os.environ.get("NABERIUS_RIG_SHAPE", "{}"))), **said}).encode())
     shapes()
     tell(state="on", game=said.get("where") == "game")
@@ -110,12 +114,17 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
                 kind, _, _, data = S.hear(sock, S.WANTED)
                 if kind == S.PING:
                     say(S.ECHO, data)
+                    if place().get("beats") and os.environ.get("NABERIUS_RIG_LOG"):
+                        with open(os.environ["NABERIUS_RIG_LOG"], "a") as f:
+                            f.write("19\n")
                 elif kind == S.SEEN:
                     acked[0] = struct.unpack(">Q", data)[0]
                     if lag is not None:
                         lag.append((now() - acked[0]) / 1000)
                 elif kind == S.BYE:
                     break
+                elif kind == S.WISH and (to := json.loads(bytes(data)).get("to")):          # Game Mode or the desktop, please: the service does that
+                    place().get("deaf") or tell(to=to, sure=json.loads(bytes(data)).get("sure") is True)
                 elif at := os.environ.get("NABERIUS_RIG_LOG"):
                     with open(at, "a") as f:
                         f.write(f"{kind} {bytes(data).hex()}\n")
@@ -125,7 +134,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     threading.Thread(target=listen, daemon=True).start()
     skipped = whole = 0; wait_key = False
     try:
-        for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(60, over):
+        for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(int(os.environ.get("NABERIUS_RIG_FPS", 60)), over):
             if over.is_set():
                 break
             shapes()
@@ -141,18 +150,32 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     return whole, skipped
 
 
+def put_where():
+    with contextlib.suppress(KeyError, OSError, ValueError), open(os.environ["NABERIUS_RIG_PLACE"]) as f:
+        return json.load(f).get("where", "desktop")
+    return "desktop"
+
+
 def eye():
     job = json.loads(sys.stdin.readline())
     if "world" in job:                          # only asked which screen this Go shows
-        return print(os.environ.get("NABERIUS_RIG_WORLD", '{"world": "wayland-1", "game": false}'))
+        return print(os.environ.get("NABERIUS_RIG_WORLD") or json.dumps({} if (at := put_where()) == "gone" else {"world": "wayland-1", "game": at == "game"}))
     tell = lambda **what: print(json.dumps(what), flush=True)
+    if put_where() == "gone":                   # between Game Mode and the desktop there is nothing to be seen
+        return tell(state="over", why="broken")
     try:
         sock = socket.create_connection((job["host"], job["port"]), 5); sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         if job["door"]:
             door(sock, job)
     except (OSError, ValueError):
         return tell(state="over", why="unreached")
-    threading.Thread(target=lambda: ([PLAYS.update(json.loads(x)) for x in sys.stdin], sock.shutdown(socket.SHUT_RDWR)), daemon=True).start()     # the service is gone, or wants an end
+    if job.get("modes"):
+        PLAYS["modes"] = True
+    def told():                                 # until the service is gone, or wants an end
+        for x in sys.stdin:
+            PLAYS.update(what) if "state" not in (what := json.loads(x)) else WORDS[-1](what)
+        sock.shutdown(socket.SHUT_RDWR)
+    threading.Thread(target=told, daemon=True).start()
     try:
         note({k: v for k, v in job.items() if k not in ("key", "id", "port")}, "NABERIUS_RIG_JOBS")
         if job.get("claude"):
@@ -163,6 +186,63 @@ def eye():
         tell(state="over", why="left")
     except (OSError, ValueError):
         tell(state="over", why="broken")
+
+
+def ways(top, place, how="", takes=1.5, open=(), locked=False, to=""):
+    """What changes a pretend Go between Game Mode and the desktop, and the bus that knows the desktop's windows: programs in top/ways, for its PATH and NABERIUS_CHANGER. place: what NABERIUS_RIG_PLACE says.
+    how: "" it changes and takes so many seconds, "refuses", "nothing" comes of it, "gone": it never comes back, "old": it can't. open: the programs on the desktop. to: a file that gets the word, and a real world beside this one does it. Gives what was asked of it since the last time."""
+    at = f"{top}/ways"; os.makedirs(at, exist_ok=True)
+    with open_(f"{at}/new", "w") as f:
+        json.dump({"how": how, "takes": takes, "open": list(open), "locked": locked, "place": place, "to": to}, f)
+    os.replace(f"{at}/new", f"{at}/how")
+    for n in ("changer", "gdbus", "busctl"):
+        with open_(f"{at}/{n}", "w") as f:
+            f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.abspath(__file__)}' {n} '{at}' \"$@\"\n")
+        os.chmod(f"{at}/{n}", 0o700)
+    if how == "old":
+        os.unlink(f"{at}/changer")
+    did = ""
+    with contextlib.suppress(OSError), open_(f"{at}/did") as f:
+        did = " ".join(f.read().split())
+    open_(f"{at}/did", "w").close()
+    return did
+
+
+def changer(at, word):
+    with open_(f"{at}/how") as f:
+        how = json.load(f)
+    with open_(f"{at}/did", "a") as f:
+        f.write(word + "\n")
+    def put(where):
+        with open_(how["place"] + ".new", "w") as f:
+            json.dump({"where": where}, f)
+        os.replace(how["place"] + ".new", how["place"])
+    if how["to"]:
+        with open_(how["to"], "w") as f:
+            f.write(word)
+        return
+    if how["how"] in ("refuses", "nothing"):
+        sys.exit(how["how"] == "refuses")
+    to = {"switch-to-game-mode": "game", "switch-to-desktop-mode": "desktop"}[word]; put("gone")
+    for p in filter(str.isdigit, os.listdir("/proc")):          # the session ends, and nobody is asked
+        with contextlib.suppress(OSError):
+            with open_(f"/proc/{p}/cmdline", "rb") as f:
+                c = f.read().split(b"\0")
+            if b"eye" in c and os.path.abspath(__file__).encode() in c:
+                os.kill(int(p), signal.SIGKILL)
+    if how["how"] != "gone":
+        time.sleep(how["takes"]); put(to)
+
+
+def bus(at, who, *what):
+    with open_(f"{at}/how") as f:
+        how = json.load(f)
+    if who == "gdbus":
+        print("(true,)" if how["locked"] else "(false,)")
+    elif "Match" in what:
+        print(json.dumps({"data": [[[f"0_{{{n}}}", "a title", "", 100, 1.0, {}] for n in how["open"]]]}))
+    else:
+        print(json.dumps({"data": [{"resourceClass": {"data": what[-1][1:-1]}, "desktopFile": {"data": ""}, "skipTaskbar": {"data": False}}]}))
 
 
 def door(sock, job):
@@ -256,6 +336,10 @@ if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     if what == "eye":
         eye()
+    elif what == "changer":
+        changer(*sys.argv[2:4])
+    elif what in ("gdbus", "busctl"):
+        bus(sys.argv[2], what, *sys.argv[3:])
     elif what == "glass":
         g = Glass(key=secrets.token_bytes(32)); print(json.dumps({"port": g.port, "id": g.id, "key": g.key.hex()}), flush=True)
         g.let_in()

@@ -25,18 +25,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Where files land here: Download/Legion, through Android's own store of files, which needs no right to look at anything else. And a hidden
  * folder for what is only opened once. A file has a name for the program: "content://..." or "open/number/name".
  */
 final class Store {
-    private static final String FOLDER = "Download/Legion/";
+    private static final String FOLDER = "Download/Legion/", WORK = FOLDER + "Workshop/";        // the second one: what a Claude sent for its work
     private static final Uri ALL = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
     private static final String HALF = MediaStore.MediaColumns.IS_PENDING + "=1";
     private static final long KEEP = 24 * 3600 * 1000L;
     private final Context app;
     private final Halves halves;
+    private final Set<String> now = ConcurrentHashMap.newKeySet();      // begun since the start
     private final long begun = System.currentTimeMillis();
 
     Store(Context app) {
@@ -67,7 +69,7 @@ final class Store {
         }
     }
 
-    String begin(String name, boolean hidden) throws IOException {
+    String begin(String name, boolean hidden, boolean work) throws IOException {
         if (hidden) {
             String ref = "open/" + Text.number(16) + "/" + name;
             File f = file(ref);
@@ -76,15 +78,29 @@ final class Store {
         }
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER);
+        if (work) unseen();
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, work ? WORK : FOLDER);
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         try {
             Uri u = files().insert(ALL, v);
             if (u == null) throw new IOException("store");
+            u = ContentUris.withAppendedId(ALL, ContentUris.parseId(u));        // in a folder the gallery leaves out Android gives it another address, and sweep() asks for this one
+            now.add(u.toString());
             halves.add(u.toString());
             return u.toString();
         } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
             throw new IOException(e.getClass().getSimpleName());
+        }
+    }
+
+    /** The gallery leaves out a folder with a file of this name in it. The folder first: whatever comes later is never seen there, not even for a moment. */
+    @SuppressWarnings("deprecation")
+    private static void unseen() {
+        File folder = new File(Environment.getExternalStorageDirectory(), WORK);
+        try {
+            if (folder.isDirectory() || folder.mkdirs()) new File(folder, ".nomedia").createNewFile();
+        } catch (IOException | SecurityException e) {
+            // then the pictures among them are to be seen there. Better than none
         }
     }
 
@@ -180,14 +196,14 @@ final class Store {
 
     /** At the start: halves that nobody goes on with, and what was opened long ago. */
     void sweep(Set<String> keep) {
-        String own = MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + HALF + " AND " + MediaStore.MediaColumns.DATE_ADDED + "<?";
-        String[] with = {FOLDER, String.valueOf(begun / 1000 - 5)};
+        String own = MediaStore.MediaColumns.RELATIVE_PATH + " IN (?,?) AND " + HALF + " AND " + MediaStore.MediaColumns.DATE_ADDED + "<?";
+        String[] with = {FOLDER, WORK, String.valueOf(begun / 1000 - 5)};
         try (Cursor c = pending(own, with)) {
             while (c != null && c.moveToNext()) {
                 Uri u = ContentUris.withAppendedId(ALL, c.getLong(0));
-                if (keep.contains(u.toString())) continue;
+                if (keep.contains(u.toString()) || now.contains(u.toString())) continue;
                 halves.take(u.toString());
-                files().delete(u, HALF, null);
+                files().delete(u, null, null);          // a half, and nobody is left who could make it whole. No condition: not every Android may take one here
             }
         } catch (RuntimeException e) {
             // next time

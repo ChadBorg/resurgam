@@ -3,8 +3,11 @@ import json, os, sys
 sys.path.insert(0, "/n/tests"); sys.argv[1:] = ["none"]
 from legion_rig import *
 import contextlib, secrets, signal
+import sight_rig as R
 GO = f"{top}/eye"; shape, pressed = f"{top}/shape", f"{top}/pressed"; put(shape, "{}")
-put(GO, f"#!/bin/sh\nNABERIUS_RIG=/film NABERIUS_RIG_LOG={pressed} NABERIUS_RIG_SHAPE=\"$(cat {shape})\" exec python3 -I /n/tests/sight_rig.py eye\n"); os.chmod(GO, 0o700); os.environ["NABERIUS_EYE"] = GO
+place, game = f"{top}/place", []; R.ways(top, place); os.environ.update(NABERIUS_RIG_PLACE=place, NABERIUS_CHANGER=f"{top}/ways/changer", PATH=f"{top}/ways:{os.environ['PATH']}"); L.running_game = lambda: "".join(game)
+# 20 pictures a second: this browser has no graphics chip, and on a busy computer more than it can draw piles up in it until nothing moves any more
+put(GO, f"#!/bin/sh\nNABERIUS_RIG_FPS=20 NABERIUS_RIG=/film NABERIUS_RIG_LOG={pressed} NABERIUS_RIG_SHAPE=\"$(cat {shape})\" exec python3 -I /n/tests/sight_rig.py eye\n"); os.chmod(GO, 0o700); os.environ["NABERIUS_EYE"] = GO
 w = World("page", "go"); me = w.boxed(); id_ = ""; out = os.fdopen(os.dup(1), "w"); sys.stdout = sys.stderr
 until(lambda: w.box.sights.able.get("go"))
 def eyes(what):
@@ -21,7 +24,16 @@ for line in sys.stdin:
     elif what == "state":
         r = me.ask("GET", f"/sight/{id_}")
     elif what == "pressed":
-        r = (get(pressed) or b"").decode().split("\n")[:-1]; put(pressed, "")
+        with contextlib.suppress(OSError):  # taken away as a whole: what is written in this very moment stands in the next one
+            os.replace(pressed, pressed + ".got")
+            time.sleep(.02)
+        r = (get(pressed + ".got") or b"").decode().split("\n")[:-1]; put(pressed + ".got", "")
+    elif what == "ways":                    # what happens when the Go changes between Game Mode and the desktop, as sight_rig.ways() has it
+        r = R.ways(top, place, **json.loads(more or "{}"))
+    elif what == "place":
+        put(place, more or "{}")
+    elif what == "game":
+        game[:] = [more] if more else []
     elif what == "cut":
         eyes(signal.SIGKILL)
     elif what == "hold":                    # the line gets thin for so long

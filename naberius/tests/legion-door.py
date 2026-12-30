@@ -126,8 +126,26 @@ def passed():
     items = {i["name"]: i for o in v.ask("list", at="/passed")[0] for i in o.get("items", [])}
     want("what can be had, and the list", sorted(items), ["List.txt", "Set", "mine (2).txt", "mine.txt", "theirs.txt", "x[2J.txt"]); want("a click leads to where it is, here first", (items["mine.txt"]["to"], items["theirs.txt"]["to"], items["Set"]["to"]), (f"file://{H}/mine.txt", "legion:/thor/Downloads/theirs.txt", f"file://{H}/Downloads/Set"))
     want("and can be read and copied from there", (v.ask("get", at="/passed/theirs.txt")[1], v.last("down", **{"from": "/passed/theirs.txt", "to": f"{H}/t.txt"}), get(f"{H}/t.txt")), (b"theirs", "done", b"theirs"))
-    text = v.ask("get", at="/passed/List.txt")[1].decode(); want("the list in words, newest first", (text.split("\n")[2:4], [l[9:] for l in text.split("\n")[4:-1]][:5]), (["", "Today"], ["x[2J.txt, copied from the mother box to your Go", "mine.txt, copied from your Go to your Thor", "Set (1 file), copied from the mother box to your Go" if "Set (1 file)" in text else "Set, copied from the mother box to your Go", "theirs.txt, copied from the mother box to your Thor", "mine.txt, copied from your Go to the mother box"]))
+    text = v.ask("get", at="/passed/List.txt")[1].decode(); want("the list in words, newest first", (text.split("\n")[2:4], [l[12:] for l in text.split("\n")[4:-1]][:5]), (["", "Today"], ["x[2J.txt, copied from the mother box to your Go", "mine.txt, copied from your Go to your Thor", "Set (1 file), copied from the mother box to your Go" if "Set (1 file)" in text else "Set, copied from the mother box to your Go", "theirs.txt, copied from the mother box to your Thor", "mine.txt, copied from your Go to the mother box"]))
     os.unlink(f"{T}/Downloads/theirs.txt"); os.unlink(f"{B}/theirs.txt"); want("what is gone isn't shown", "theirs.txt" in v.names("/passed"), False); w.door.text = (-1e9, b""); want("but still in the list", "theirs.txt" in v.ask("get", at="/passed/List.txt")[1].decode()); v.gone(); w.close()
+
+
+def stumbles():
+    """One error while it listens doesn't close it for good."""
+    w = house("stumbles"); store = f"{w.at}/go/state/door"; put(f"{store}/0123456789abcdef", "half"); put(f"{store}/note.txt", "x"); w.door.close()
+    w.heads["go"].door = w.door = D.Door(w.heads["go"], L, f"{run}/stumbles/again", check=False).open(); want("halves of an earlier run are cleared away, and nothing else", os.listdir(store), ["note.txt"]); ear, fails = w.door.ear, [OSError(24, "Too many open files")]
+    class Ear:
+        def accept(self):
+            c = ear.accept()
+            if fails:
+                c[0].close(); raise fails.pop()
+            return c
+        def __getattr__(self, name): return getattr(ear, name)
+    w.door.ear = Ear(); Visitor(w).gone(); time.sleep(.2); v = Visitor(w); v.gone(); time.sleep(1.5)       # the first one is still taken by the ear as it was
+    v = Visitor(w); v.c.settimeout(5)
+    try: got = v.names("/")[:1]
+    except OSError: got = "nobody answers"
+    want("after an error at the door the next one gets in", got, ["Mother Box"]); v.gone(); w.close()
 
 
 def strangers():
@@ -177,4 +195,4 @@ def beside():
     r = subprocess.run([sys.executable, "-I", path, "leave"], env={**os.environ, "NABERIUS_LEGION": f"{w.at}/go/state"}, capture_output=True, text=True); want("and out when it leaves", (r.returncode, get(f"{top}/data/user-places.xbel") == own), (0, True)); w.off()
 
 
-go((looking, copying, passed, strangers, beside), "the door in the file manager holds")
+go((looking, copying, passed, stumbles, strangers, beside), "the door in the file manager holds")

@@ -1,31 +1,72 @@
 // The lower screen while another device's screen is on the upper one: a pad for the pointer, letters, and the few switches. He goes on reading behind it.
 import {asks, el, fill} from "./dom.js"
 import {key} from "./key.js"
+import {Board} from "./board.js"
+import {Typing} from "./typing.js"
 const QUALITY = {sharp: "even", even: "quick", quick: "sharp"}, NAMES = {sharp: "Picture: sharpest", even: "Picture: balanced", quick: "Picture: fastest"}
-// What the controller is over there as a mouse. Two rows that belong together stand side by side
-const MOUSE = [["rs", "pointer"], ["ls", "scroll"], ["b r2", "click, hold to drag"], ["x l2", "right click"], ["l1 r1", "held: slow and exact"], ["y", "keyboard"], ["a", "Enter"], ["select", "Esc"], ["dpad", "arrow keys"], ["start", "held: Xbox controller"]]
+// What the controller is over there as a mouse: first the five one needs, the others after a tap. Two that belong together stand side by side
+const MOUSE = [[["rs", "pointer"], ["ls", "scroll"], ["b r2", "click, hold to drag"], ["x l2", "right click"], ["start", "held: Xbox controller"]], [["l1 r1", "held: slow and exact"], ["dpad", "arrow keys"], ["y", "keyboard"], ["a", "Enter"], ["select", "Esc"]]]
 const btn = (words, run) => el("button", {class: "btn", onclick: () => { Shell.feel?.("tap"); run() }}, words)
+// F1 to F12, by the numbers of Shell.steer.key
+const F = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88]
 export class Hands {
-  constructor(root) { this.root = root }
+  // keyboard: they want ours. It comes whenever the controller turns to the mouse, and once put away it stays away until then or until Y
+  constructor(root) { this.root = root; this.held = new Set(); this.keyboard = true; this.unseen = () => { if (document.hidden) this.lets() }; document.addEventListener("visibilitychange", this.unseen) }
+  // The files take this page: nothing stays held, and nothing goes on listening
+  ends() { this.covers = null; this.lets(); document.removeEventListener("visibilitychange", this.unseen); this.board?.ends?.() }
   show(s) {
-    if (s.state !== "on" && s.state !== "again") { this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
+    if (s.state !== "on" && s.state !== "again") { this.lets(); if (this.box) this.covering(false); this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     if (!this.box) {
-      this.had = this.noted = ""; this.used = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}, MOUSE.map(([k, w]) => el("div", {}, key(k), w))); this.pad = el("div", {class: "pad_"}, this.map, this.says); this.track(this.pad)
+      this.had = this.noted = this.hand = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
-      this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
-      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line)]; this.keys = el("div", {class: "keys"}, this.other, this.letters)
-      this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.turn, this.pad, this.keys); this.root.append(this.box)
+      this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", onblur: () => { if (this.android) setTimeout(() => { if (this.android) this.puts(true) }, 250) }, oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
+      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), this.more = btn("", () => this.ours ? this.puts(true) : this.rowed(!this.row)), asks(this.line)]; this.way = btn("", () => Shell.seeing({to: this.s.to})); for (const b of [this.other, this.way]) b.classList.add("leads"); this.turn.append(this.other, this.way); this.keys = el("div", {class: "keys"}, this.letters)
+      this.fs = el("div", {class: "fs"}, F.map((code, i) => this.real(`F${i + 1}`, code))); this.told ||= el("p", {class: "told_", onpointerdown: e => { e.stopPropagation(); if (this.s.state !== "on") return; Shell.feel?.("tap"); this.lays(false) }}); this.told.hidden = true          // told: what happens to the line, over the keyboard. The keys under it can't be seen, so a touch on it only takes it away
+      this.asked = el("p"); this.ask = el("div", {class: "ask"}, this.asked, el("div", {class: "turn"}, btn([key("b"), "Stay"], () => Shell.seeing({to: ""})), btn([key("a"), "Switch"], () => Shell.seeing({to: this.s.to, sure: true}))))          // the Go has to be sure of something first
+      this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.turn, this.pad, this.ask, this.fs, this.keys); if (this.board) this.box.append(this.board.box); this.root.append(this.box)
     }
-    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); this.keys.hidden = this.other.hidden && this.letters[0].hidden; this.pad.dataset.on = can("mouse") ? "1" : ""
-    this.turn.hidden = !s.hand; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.classList.toggle("on", b.dataset.hand === s.hand)
-    this.says.textContent = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
-    if (this.noted !== (s.note || "")) { this.noted = s.note || ""; this.helping(!!this.noted || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
+    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; this.way.hidden = !s.to; this.way.textContent = s.to === "game" ? "To Game Mode" : "To the desktop"; this.way.disabled = !!s.changes || s.state === "again"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); for (const k of [this.keys, this.fs]) k.classList.toggle("dead", s.state === "again"); this.other.disabled = s.state === "again"; this.keys.hidden = !!s.asks || this.letters[0].hidden; this.ask.hidden = !s.asks; this.pad.hidden = !!s.asks; this.asked.textContent = s.asks || ""; this.pad.dataset.on = can("mouse") && s.state === "on" ? "1" : ""
+    this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
+    const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.says.textContent = news || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
+    if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
+    if (s.hand === "mouse" && this.hand === "pad") this.keyboard = true; this.hand = s.hand || this.hand; this.panel(); this.hangs()
   }
+  // Our keyboard over there is a mouse's: it covers the pad and the lowest rows. It lies dull while the line is broken, and while the Go asks something nothing of it is held
+  hangs() {
+    const s = this.s, can = x => (s.steer || []).includes(x); this.ours = s.hand === "mouse" && can("keys"); const on = this.ours && this.keyboard && !this.android && !s.asks
+    if (on && !this.board) { this.board = new Board(this.box, {head: s.see}); this.board.box.append(this.told); this.typing = new Typing(this.board, Shell.steer, {feels: () => { Shell.feel?.("tap"); if (this.s.state === "on") this.lays(false) }, own: id => id === "android" ? this.androids() : this.puts(false)}) }
+    if (!on) this.covering(false); if (this.board) { this.typing.inGame(s.where === "game" || !!s.plays); this.typing.awake(on && s.state === "on"); this.board.burns(s.see); this.board.box.hidden = !on } if (on) { this.covering(true); this.lays() } this.pad.hidden = on || !!s.asks; if (on) this.keys.hidden = true
+    this.more.textContent = this.ours ? "Keyboard" : "F1-F12"; this.more.classList.toggle("on", !this.ours && !!this.row); this.fs.hidden = this.ours || !this.row || this.keys.hidden; this.pad.classList.toggle("rowed", !this.fs.hidden); if (this.fs.hidden) this.ups()
+  }
+  // The keyboard lies over all of the cave, and it's told: covers(true) when nothing of it is to be seen any more, covers(false) before the first of it is
+  covering(on) { if (!!this.full === on) return; this.full = on; if (!on) this.covers?.(false); this.box.classList.toggle("full", on); if (on) this.covers?.(true) }
+  // The sentence over the keyboard stands on one stone over whole rows, that of Q and if it's long that of A as well, so that no letter is cut in half. on: whether there is one
+  lays(on = !this.told.hidden) {
+    const t = this.told, b = this.board; t.hidden = !on; if (!on) return b.slab(0); const fits = n => { const {top, height} = b.slab(n); t.style.top = `${top}px`; t.style.height = `${height}px`; return !(t.scrollHeight > t.clientHeight + 1) }; if (!fits(1)) fits(2)
+  }
+  // Ours comes or goes
+  puts(on) { this.keyboard = on; this.android = false; this.show(this.s) }
+  // Android's own, for emoji and for speaking. When it has gone, ours is there again
+  androids() { this.android = true; this.show(this.s); this.line.focus() }
+  // A key that is down over there as long as the finger is on it: so it repeats there, and a game sees it held. Whatever becomes of the finger or of the button, it comes up again
+  real(words, code) {
+    const b = el("button", {class: "btn"}, words); let who = null; const up = () => { if (who === null) return; who = null; this.held.delete(up); b.classList.remove("on"); Shell.steer.key(code, false) }
+    b.addEventListener("pointerdown", p => { if (who !== null) return; who = p.pointerId; this.held.add(up); b.setPointerCapture?.(who); b.classList.add("on"); Shell.feel?.("tap"); Shell.steer.key(code, true) })
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, p => { if (p.pointerId === who) up() }); return b
+  }
+  // The row F1 to F12 above the others, where our keyboard isn't. Once open it stays open, in the next look as well
+  rowed(on) { this.row = on; this.hangs() }
+  ups() { for (const up of [...this.held]) up() }
+  lets() { this.ups(); this.typing?.lets() }
+  // A tap on its button is none on the pad behind it, or it would click over there
+  maps(n) { fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), el("button", {class: "btn", onpointerdown: e => e.stopPropagation(), onclick: () => { Shell.feel?.("tap"); this.maps(1 - n) }}, n ? "The first five" : "All buttons")) }
   // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
-  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.helps?.(on) }
+  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.helps?.(on) }
+  // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
+  panel() { this.tells.hidden = this.map.hidden && this.says.hidden }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}${n.ms < 0 ? "" : `, ${Math.round(n.ms)} ms`}` }
-  // The controller's Y: the field above the keys is there to be written in, and once more it isn't
-  types(k) { if (!this.box || this.letters[0].hidden) return; this.line.blur(); if (!k.away) this.line.focus() }
+  // The controller's Y: our keyboard, or away with it. away: Android's was there and has gone. Where ours can't be, the field is there to be written in, and once more it isn't
+  types(k) { if (!this.box || !this.ours && this.letters[0].hidden) return; if (this.ours) { const on = !!k.away || this.android || !this.keyboard; this.android = false; this.line.blur(); return this.puts(on) } this.line.blur(); if (!k.away) this.line.focus() }
   // Only what's new goes over: what was taken back first, then the letters. Whole ones: an emoji is two halves in here and one letter over there
   typed() { const now = [...this.line.value], had = [...this.had]; let same = 0; while (same < had.length && same < now.length && had[same] === now[same]) same++; for (let i = same; i < had.length; i++) Shell.steer.key(14); if (now.length > same) Shell.steer.text(now.slice(same).join("")); this.had = this.line.value }
   // One finger moves the pointer, a tap is a click, two fingers are the wheel or the right button, hold and then move pulls
