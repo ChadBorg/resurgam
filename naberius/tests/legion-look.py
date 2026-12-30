@@ -1190,6 +1190,9 @@ def charging():
     want("what the PC says, as one word", [T.power("go", d) for d in ({"charging": True}, {"charging": False}, {"charging": None}, {"battery": 71}, None)], ["charging", "resting", "unknown", "unknown", "unknown"])
     want("the PC has no battery", T.power("box", {"battery": None}), "")
     t = Tube({"fed": [[7]]}, ["go"], w=130, h=32); want("the files", t.see("battery 71 %", "Documents")); begun = time.monotonic(); want("it's charged now: the window has asked at once", t.see("battery 72 %", seconds=9.5)); t.send("q"); t.end(); t.close()
+    for wide in (120, 80):                      # only the app is linked over there: no files of the Thor's, but its battery
+        t = Tube({"state": {"thor": "unlinked"}}, w=wide, h=32); want(f"the Thor without Termux, {wide} wide: its number stands there all the same", t.see("battery 12 %", "unlinked") and (t.pump(.4) or t.odd), []); t.send("q"); t.end(); t.close()
+    t = Tube({"state": {"thor": "unlinked"}}, ["go"], w=130, h=32); want("and beside its name above the files", t.see("3 Thor ○ battery 12 %")); t.send("q"); t.end(); t.close()
     t = Tube({}, ["go"], w=130, h=32); want("an older mother box says nothing about it, and nothing breaks", t.see("battery 71 %", "Documents")); t.pump(.6); want("no trouble", (t.p.poll(), t.odd), (None, [])); t.send("q"); t.end(); t.close()
 
 

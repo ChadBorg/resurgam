@@ -32,7 +32,7 @@ const two = n => String(n).padStart(2, "0")
 const at = t => { const d = new Date(t == null ? NaN : t * 1000); return isNaN(d) ? null : d }
 // As the owner reads it: 9:14 AM, 12:12 AM, 2:20 PM. AM and PM never stand alone on the next line
 export const twelve = (h, m) => `${h % 12 || 12}:${two(m)}\u00a0${h < 12 ? "AM" : "PM"}`
-// How a battery is, in one word, for whoever draws it: "charging": current goes in. "resting": none does, off the charger or on it, because it's full or held at its limit. "unknown": it's away, or its Legion is older than 1.4.0 and doesn't say.
+// How a battery is, in one word, for whoever draws it: "charging": current goes in. "resting": none does, off the charger or on it, because it's full or held at its limit. "unknown": it's away, or its Legion is older and doesn't say.
 // Of a device as the PC tells it, or of what this one feels itself (Shell.onSense)
 export const power = d => d?.charging === true ? "charging" : d?.charging === false ? "resting" : "unknown"
 export const clock = t => { const d = at(t); return d === null ? "" : twelve(d.getHours(), d.getMinutes()) }

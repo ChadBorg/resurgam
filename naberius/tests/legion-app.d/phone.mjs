@@ -104,6 +104,6 @@ want("and beside its title stands how far back it goes, in the same words as on 
 pc.answer = () => ({status: 401}); w = await world(pc); await w.open(); want("this phone isn't linked any more: that stands in front of everything", [w.ids.out.hidden, w.ids.all.inert], [false, true])
 { const heads = async heads => { const w = await world({heads, answer: () => list([])}); return w.ids.heads.all(k => k.tag === "b").map(b => [b.textContent, b.attrs["data-power"]]) }
   want("whether a device charges stands at its name as one word, and what one reads stays the same", await heads([{head: "go", on: true, battery: 71, charging: true}, {head: "thor", on: true, battery: 100, charging: false}, {head: "box", on: true, battery: null}, {head: "phone", on: true}]), [["Go 71%", "charging"], ["Thor 100%", "resting"], ["PC", ""]])
-  want("one that's away, and one from before 1.4.0", await heads([{head: "go", on: false, battery: 71, charging: null}, {head: "thor", on: true, battery: 63}]), [["Go off", "unknown"], ["Thor 63%", "unknown"]]) }
+  want("one that's away, and one whose Legion is older", await heads([{head: "go", on: false, battery: 71, charging: null}, {head: "thor", on: true, battery: 63}]), [["Go off", "unknown"], ["Thor 63%", "unknown"]]) }
 want("it is only ever a press that writes to the PC here", /setInterval\([^)]*post\(|setInterval\([^)]*again\(/.test(code), false)
 console.log(bad ? `WRONG: ${bad}` : `the phone's page: ${tried} checks of what didn't work, all right`); process.exit(bad ? 1 : 0)

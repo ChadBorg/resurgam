@@ -2595,7 +2595,7 @@ class Desk:
             if state == "unlinked" and (head != "thor" or "app" not in self.box.keys):
                 continue
             info, last = self.box.info.get(head, {}), self.box.last.get(head)
-            out.append({"head": head, "name": NAMES[head], "your": YOUR[head], "state": state, "words": words, "free": room(self.box.folder) if head == "box" else info["free"] * 10**9 if "free" in info else None, "battery": info.get("battery"), **({} if head == "box" else {"charging": self.box.charging(head)}),
+            out.append({"head": head, "name": NAMES[head], "your": YOUR[head], "state": state, "words": words, "free": room(self.box.folder) if head == "box" else info["free"] * 10**9 if "free" in info else None, "battery": self.box.says(head, "battery", near=state == "unlinked"), **({} if head == "box" else {"charging": self.box.charging(head)}),      # only the app is linked: the Thor's files aren't to be seen, but it says how full it is
                         "seen": round(time.time()) if head == "box" or self.box.polls[head] else round(time.time() - time.monotonic() + last) if last else None, "ms": info.get("ms")})
         app = self.box.keys.get("app")
         return {"look": 1, "devices": out, "app": {"on": bool(self.box.polls["app"]) or time.monotonic() - self.box.last.get("app", -1e9) < 20, "since": round(app.get("since") or 0)} if app else None}
@@ -4091,16 +4091,20 @@ class Box:
     def linked(self, head):
         return head in ("box", "phone") or any(h in self.keys for h in self.whole(head))     # the phone's page can be opened later
 
-    def charging(self, head):
-        """Whether current goes into its battery: True, False, or None when nobody knows: it's away, or older than 1.4.0 and doesn't say. The Thor's app has it from Android, Termux may not read it."""
+    def says(self, head, what, near=False):
+        """What a device has said of itself last: "battery", "free" (GB) or "charging". The Thor is two, and the newer word counts. near: only from one that is there now."""
         with self.lock:
-            return next((self.info[h]["charging"] for h in reversed(self.whole(head)) if self.near(h) and "charging" in self.info.get(h, {})), None)
+            all_ = [i for h in self.whole(head) if what in (i := self.info.get(h, {})) and (not near or self.near(h))]
+            return max(all_, key=lambda i: i["at"])[what] if all_ else None
+
+    def charging(self, head):
+        """Whether current goes into its battery: True, False, or None when nobody knows: it's away, or its Legion is older and doesn't say."""
+        return self.says(head, "charging", near=True)
 
     def heads(self):
         with self.lock:
             known = [h for h in HEADS if any(w in self.keys for w in self.whole(h))]
-            info = lambda h: {k: v for w in reversed(self.whole(h)) for k, v in self.info.get(w, {}).items() if k in ("battery", "free")}
-            return [{"head": h, "on": self.on(h), "battery": None, "free": None, **({**info(h), "charging": self.charging(h)} if h != "box" else {"free": room(self.folder) // 10**9})} for h in known]
+            return [{"head": h, "on": self.on(h), **({"battery": self.says(h, "battery"), "free": self.says(h, "free"), "charging": self.charging(h)} if h != "box" else {"battery": None, "free": room(self.folder) // 10**9})} for h in known]
 
     def pair(self):
         with self.lock:
@@ -4472,7 +4476,7 @@ class Box:
         self.failed.heard(who, q, number("clock"))
         with self.news, self.one.line((who, False), one):
             was, fed = self.info.get(who, {}).get("charging"), {"0": False, "1": True}.get(q.get("charging"))
-            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}, **({} if fed is None else {"charging": fed})}         # in GB
+            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}, **({} if fed is None else {"charging": fed}), "at": time.monotonic()}         # in GB
             if fed != was:                      # the pages and the windows that are open hear it now. Not whoever says it, and not a service that nobody looks at
                 self.turn += 1; self.fed[who] = self.turn; self.news.notify_all()
             away, before = not self.desk.there(who), self.desk.state(who)[0] if who in ("go", "thor") else ""

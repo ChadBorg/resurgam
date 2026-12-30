@@ -505,8 +505,20 @@ def charging():
     want("what the windows ask", [(d["battery"], d["charging"]) for d in p.ask("go", "GET", "/look")[1]["devices"] if d["head"] == "go"], [(70, False)])
     says("app", live=1, battery=63, charging=1); p.keys["thor"] = p.box.join({"code": p.box.pair()["code"], "head": "thor", "once": "z" * 16})["key"]
     want("the Thor's other half is an older one: what the app says still counts", of(says("thor", battery=64), "thor"), {"on": True, "battery": 64, "charging": True})
-    says("app", live=1, battery=63, charging=0); want("both say something: the app knows it from Android", of(says("thor", battery=64, charging=1), "thor")["charging"], False)
+    says("app", live=1, battery=63, charging=0); want("both halves say something: the newer word counts", (of(says("thor", battery=64, charging=1), "thor"), of(says("app", live=1, battery=65, charging=0), "thor")), ({"on": True, "battery": 64, "charging": True}, {"on": True, "battery": 65, "charging": False}))
+    p.box.last["thor"] -= 60; want("one half went away: what the other says now counts, though it's older", (says("app", live=1, battery=66, charging=1), p.box.last.update(app=p.box.last["app"] - 60), of(says("thor", battery=67, charging=0), "thor"))[2], {"on": True, "battery": 67, "charging": False})
     says("go", battery=70, charging=1); p.box.last["go"] -= 60; want("it went away while it was charging: nobody knows, and its number stays", of(says("phone")), {"on": False, "battery": 70, "charging": None}); p.off()
+
+
+def only_the_app():
+    """The Thor is linked only with the app, not in Termux: its files can't be seen, but what its battery says can."""
+    p = PC("only the app", "go", "app"); says = lambda who, **more: p.ask(who, "GET", "/wait?" + urllib.parse.urlencode({"v": 1, "after": 0, "quick": 1, **more}))
+    def thor(): return [(d["state"], d["battery"], d["charging"]) for d in p.ask("go", "GET", "/look")[1]["devices"] if d["head"] == "thor"]
+    want("it has never called: nothing is known", thor(), [("unlinked", None, None)])
+    says("app", live=1, battery=63, charging=1); want("the windows and the app's own list have its number", thor(), [("unlinked", 63, True)])
+    p.box.last["app"] -= 60; want("the app is closed: nobody takes the number from then for the one now", thor(), [("unlinked", None, None)])
+    says("app", live=1, battery=62, charging=0); p.keys["thor"] = p.box.join({"code": p.box.pair()["code"], "head": "thor", "once": "z" * 16})["key"]; says("thor", battery=61, look=1)
+    want("Termux, too: whoever spoke last", (thor(), says("app", live=1, battery=60, charging=0) and thor()), ([("on", 61, False)], [("on", 60, False)])); p.off()
 
 
 def charging_here():
@@ -1155,7 +1167,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, charging, charging_here, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, charging, only_the_app, charging_here, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

@@ -3548,7 +3548,7 @@ class App(Work):
             if head != "book":
                 state = d.get("state")
                 x = s.put(x, 0, (ON if state == "on" else OFF) + " ", COLD if state == "on" else DUST, WINE if on else None)
-                if state == "on" and d.get("battery") is not None and not short:
+                if state in ("on", "unlinked") and d.get("battery") is not None and not short:       # unlinked: only the Thor's app is. It says how full it is all the same
                     x = s.put(x, 0, f"battery {d['battery']} % ", RED if d["battery"] < 15 else DUST, WINE if on else None)
             self.spot(begin, 0, x - begin, 1, lambda b, *_, n=n: self.device(n))
             if x < s.w:
@@ -3877,7 +3877,8 @@ class App(Work):
         if state == "old":                      # true, and nothing that has to be done here: a device gets its new Legion by itself or with its own update
             return [(f"{OFF} an older Legion on it", SKIN), ("opens here once it's newer", DUST)]
         said = {"off": "off or asleep", "closed": "closed to looking"}.get(state, state or "")
-        return [(f"{OFF} {said}", SKIN if state != "off" else DUST), (("seen " + self.ago(d["seen"])) if state == "off" and d.get("seen") else "", DUST)]
+        less = "seen " + self.ago(d["seen"]) if state == "off" and d.get("seen") else f"battery {d['battery']} %" if state == "unlinked" and d.get("battery") is not None else ""
+        return [(f"{OFF} {said}", SKIN if state != "off" else DUST), (less, DUST)]
 
     def ago(self, t):
         gone = max(0, time.time() - t)
