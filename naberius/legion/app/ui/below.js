@@ -16,6 +16,7 @@ import {Rings} from "./rings.js"
 import {Opening} from "./opening.js"
 import {slip, tries} from "./dom.js"
 import {has} from "./has.js"
+import {matches} from "./fused.js"
 import {calendar} from "./calendar.js"
 import {Evening} from "./evening.js"
 const back = function* (l) { yield 12; yield* E.takesUp(l); yield* E.resumes(l) }          // he sits for a moment, takes his book up again and reads on
@@ -32,7 +33,7 @@ export class Cave {
     this.root = root; const c = this.c = document.createElement("canvas"); c.style.cssText = "position:absolute;image-rendering:pixelated;background:#050308"; root.replaceChildren(c); this.setUp()
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.stage = null }); c.addEventListener("webglcontextrestored", () => { this.setUp(); this.paint() })
     this.fits = () => { const k = devicePixelRatio || 1, n = Math.max(1, Math.round(Math.min(innerWidth * k / W, innerHeight * k / H))), w = W * n / k, h = H * n / k; Object.assign(c.style, {width: w + "px", height: h + "px", left: Math.round((innerWidth - w) / 2 * k) / k + "px", bottom: "0"}); this.k = n / k }; this.fits(); addEventListener("resize", this.fits)
-    this.seen = () => { if (document.hidden) { this.opening?.ends(); this.evening?.ends(); this.rests(); has.settles() } else this.goes() }; document.addEventListener("visibilitychange", this.seen); this.touched = e => this.touch(e); c.addEventListener("pointerdown", this.touched)
+    this.seen = () => { if (document.hidden) { this.opening?.ends(); this.evening?.ends(); this.rests(); has.settles(); if (this.life) matches(this.life) } else this.goes() }; document.addEventListener("visibilitychange", this.seen); this.touched = e => this.touch(e); c.addEventListener("pointerdown", this.touched)
     this.jobs = new Map(); this.last = 0; this.n = 0; this.heat = 0; this.low = false; this.ends = []
   }
   setUp() { this.stage = new Stage(this.c, W, H); this.drawn = this.ahead = null; build(this.stage) }

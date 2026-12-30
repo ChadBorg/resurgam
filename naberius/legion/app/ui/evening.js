@@ -25,7 +25,7 @@ export class Evening {
   // The whole of it, from the moment he sits there with the ring on until he reads again. It's over in the picture in which somebody wants him, wherever it is just then
   *plays() {
     const c = this.cave, l = c.life, me = this; this.on = true; this.shot = false; this.days.began(); let n = 0
-    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { yield 20; yield* me.gun.plays(l, o); if (!me.shot) return; yield* me.staff.fuses(l, o); yield 40; yield* E.opens(l); yield* E.resumes(l) })()
+    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { if (l.s.grand) yield* me.staff.ends(l, o); yield 20; yield* me.gun.plays(l, o); if (!me.shot) return; yield* me.staff.fuses(l, o); yield 20; yield* E.opens(l); yield* E.resumes(l) })()          // the grand one he has from last time burns away first: its light is the ring the gun is made of
     try {
       for (;;) { if (this.wanted()) return this.breaks(l, g, n); const r = g.next(); if (r.done) break; for (let i = r.value || 1; i > 0; i--) { yield 1; n++; if (!this.on) return; if (this.wanted()) return this.breaks(l, g, n) } }
       if (this.shot) this.days.whole("gun"); else l.sits(); Shell.log?.(`evening whole ${n}`)
