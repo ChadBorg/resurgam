@@ -5,15 +5,13 @@ import {set} from "../room-life.js"
 import * as E from "../errand.js"
 import {rises, grasps} from "../about.js"
 import {becomes, snaps} from "../change.js"
-import {ringAt} from "../naberius.js"
 import {spot} from "../beast.js"
 import {walker} from "../walker.js"
 import {reads, stone} from "./names.js"
-import {elbow, goes, lay as lays_, off, upright} from "./him.js"
 import {DISC, G, INK, UG, UH, UW, UX, bones, grown, inBeam, lay, lifts, lights, old, shines, throne} from "./10-a.js"
 import {GREY, SHORT, SITS, sits, walks} from "./10-b.js"
 import {back, front} from "./10-t.js"
-import {bends, hangs} from "./beside.js"
+import {bends, hangs, hums} from "./beside.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k)), R = Math.round, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 // One table for both. crumb: the first of it falls on his page, falls: the wall goes, looks: he looks up, cut: his claw is at the pillar, seed: it's in the crack, grown: as wide as it gets, digs: it's out again, shuts: he has seen enough, dust: nobody has ever died on that chair, comes: a staff, far away, sits: he's there, nods: he, then the other one, back: the years run back
 export const T = {crumb: 22, falls: 32, fallen: 78, looks: 52, reach: 82, cut: 97, cuts: 110, seed: 140, grown: 194, digs: 206, gone: 226, shuts: 230, dust: 392, comes: 478, there: 614, sits: 630, sat: 668, sees: 676, nods: 694, too: 728, back: 806, wall: 846, end: 948}
@@ -155,9 +153,10 @@ export class Below {
     yield* wait(T.digs - 5); m.down = 0; m.ear = 0; both({ear: 0}, {ear: 0}); for (const [v, z] of [[-20, 2], [-14, 1], [-13, 0]]) { set(a, bends([70, v], 4), [70, v], "case", {loose: z}); yield 1 } yield* wait(T.digs); this.sown = false; this.says("tap", .7, .4); yield 2; sinks(0, 7); yield* go([[[66, -54], [70, -25], "case", 1, {loose: 0}], [[65, -56], [68, -33], "case", 1, {loose: 0}], [[64, -56], [64, -40], "case", 2, {loose: 0}], [[62, -57], [58, -46], "case", 2, {loose: 1}], [[61, -57], [55, -49], "lie", 2, {wide: 1}]]); set(a, LIE.elbow, LIE.wrist, "lie")
     both({tip: 10, y: -4}, {tip: 14, y: -1}); m.down = -.33; yield* wait(T.shuts); m.y = 0; m.down = .33; both({tip: -10, look: 0}, {tip: 8, look: 0})
     // So he gets up, and there's nobody on that chair who could turn to bones on it. The staff goes along on his finger
+    // Up there it gets quiet. Then a staff, on stone, far away. It isn't his: his is on his finger
+    l.run((function* () { yield* wait(T.dust); me.says("whisper", .5); yield* wait(T.dust + 40); hums(me, .25, 1500); for (let r = 0; r < WALKS; r++) { const side = .6 - .15 * r, v = .5 + .12 * r; yield* wait(T.comes + r * ROUND + 8); me.says("set", v, side); yield* wait(T.comes + r * ROUND + 19); me.says("step", v * .45, side); yield* wait(T.comes + r * ROUND + 31); me.says("step", v * .4, side) } yield* wait(T.sits + 4); me.says("cloth", .6); yield* wait(T.sat - 4); me.says("thud", .35); yield* wait(T.sat + 5); me.says("breath", .7); hums(me, 0, 700); yield* wait(T.back + 1); hums(me, 1, 1200) })(), "far")
     yield* brisk(rises(l)); yield* quick(grasps(l), 1.5); yield* quick(becomes(l), at => (at > 77 && at <= 101 ? 1 : at > 104 && at < 146 ? 1.3 : 2.2)); Object.assign(m, {look: 0, down: 0}); Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); for (const [e, w, what, n, roll = 0] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [72, -69], "cramp", 2], [[60, -57], [72, -61], "cramp", 2, 76], [[58, -55], [66, -56], "lift", 1], [[56, -52], [61, -40], "hang", 1], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll}); yield n }
     yield* this.steps(1); yield 4
-    // A staff, on stone, somewhere up there. It isn't his: his is on his finger
     both({ear: -.6, tip: 6, lid: 0}, {ear: -.6, tip: 8}); yield 3; both({ear: 0, tip: 18, y: -3}, {ear: 0, tip: 22, y: -2}); yield 3; for (const [d, v] of [[-.33, -1], [-.67, -2]]) { m.down = d; m.y = v; yield 3 } m.lid = 0; yield* wait(T.sat - 6); both({ear: .8}, {ear: .8}); yield* wait(T.sees + 6); both({ear: 0}, {ear: 0})
     // The other one nods. He too. And then nobody does anything for a long time
     yield* wait(T.too); s.hunch = .25; for (let u = 0; u < 34; u++) { const k = nodAt(T.too + u, T.too) / 8; m.down = lerp(-.67, 1, k); m.y = R(lerp(-2, 7, k)); m.lid = k > .7 ? 1 : 0; const q = nodAt(T.too + u - 2, T.too) / 8; both({tip: R(lerp(18, -10, q)), y: R(lerp(-3, 2, q)), lid: q > .8 ? .5 : 0}, {tip: R(lerp(22, 0, q)), y: R(lerp(-2, 3, q))}); s.hunch = .25 * k; s.chest = 0; yield 1 } s.hunch = 0
@@ -178,8 +177,7 @@ export class Below {
     st.finish = f => { own = true; for (const q of far) sprite.call(st, ...q); for (const q of his) sprite.call(st, ...q); walk(); for (const q of near) sprite.call(st, ...q); if (me.seed_) { st.dot(CX + me.seed_[0], GY + me.seed_[1], M.wood, 2.4, 3, 2); st.dot(CX + me.seed_[0], GY + me.seed_[1] - 1, M.bone, 1, 2, 1) } own = false; finish.call(st, me.dx ? {...f, book: [0, 0, 0], lamps: f.lamps.map(l => (l.own && l.r < 20 && Math.abs(l.x - CX) < 70 && l.z < 12 ? {...l, x: l.x + me.dx, y: l.y + me.dy} : l))} : f) }
     try { draw(st, s) } finally { for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
-  leaves() { const at = [["own10cut14", () => cutsOf(1), CX, GY], ["own10crack0", () => crack(false), CX + 65, GY + 5]]; return {paint: (st, s) => { const {start} = st, mine = Object.hasOwn(st, "start"); st.start = function (...o) { start.apply(this, o); for (const [k, m, x, y] of at) this.sprite(this.part(k, m), x, y) }; try { draw(st, s) } finally { if (mine) st.start = start; else delete st.start } }, drops() {}} }
-  drops() {}
+  leaves() { if (this.still) hums(this, 1, 500); const at = [["own10cut14", () => cutsOf(1), CX, GY], ["own10crack0", () => crack(false), CX + 65, GY + 5]]; return {paint: (st, s) => { const {start} = st, mine = Object.hasOwn(st, "start"); st.start = function (...o) { start.apply(this, o); for (const [k, m, x, y] of at) this.sprite(this.part(k, m), x, y) }; try { draw(st, s) } finally { if (mine) st.start = start; else delete st.start } }, drops() {}} }
+  drops() { if (this.still) hums(this, 1, 500) }
 }
-void [ringAt, elbow, goes, lays_, off, upright, E]
 export default {Above, Below}

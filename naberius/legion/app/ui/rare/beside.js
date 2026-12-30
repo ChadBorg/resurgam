@@ -1,4 +1,5 @@
 import {MAT as M, Sheet} from "../paint.js"
+import {ALWAYS} from "../heard.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export const LONG = 17
 // His arm beside the chair. It falls from the shoulder, only a little outwards, over the outside of the arm of the chair; at the elbow it bends a little, and the forearm goes on down to the hand, as long as the upper one
@@ -15,3 +16,5 @@ export function hangs({elbow: E, wrist: W, b = 0}) {
     s.line([at(E, n, o * 6.4, u, -6), at(E, c, 7.4), at(E, m, q * 6.2, f, 7)], 1.4, M.coat, {lift: 1.7}); if (f[2] > 16) for (const [k, a, z] of [[-6, 5, -3], [-10, 4, -5]]) fold(at(cut, m, q * a, f, k), at(cut, m, q * z, f, k + 2.4), 1, -1.5)
   }); return s
 }
+// How loud everything is that's always there in his cave: 1 as ever, 0 nothing. over: how long that takes, in milliseconds. me.still says whether it has to be given back
+export const hums = (me, k, over) => { if (me.dry) return; const e = me.c.ear; (e?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (e?.until) e.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260}; me.still = k < 1 }
