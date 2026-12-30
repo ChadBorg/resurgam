@@ -352,6 +352,51 @@ public final class Check {
         want("speaking", top.ask("speak").optString("text"), "what the test says");
     }
 
+    /** Reads the film from a pretend PC that signs all it says, but is wrong about each piece from the second megabyte on: so many bytes less, or that far from the right spot. */
+    private static String crooked(byte[] film, int less, int beside) throws Exception {
+        Key key = text -> {
+            javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+            m.init(new javax.crypto.spec.SecretKeySpec(Text.bytes("only this check knows it"), "HmacSHA256"));
+            return m.doFinal(text);
+        };
+        java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+        String end = "whole";
+        try (java.net.ServerSocket pc = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
+            Thread t = new Thread(() -> {
+                while (true) try (java.net.Socket s = pc.accept()) {
+                    BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                    String path = in.readLine(), number = "";
+                    for (String l; (l = in.readLine()) != null && !l.isEmpty(); ) if (l.startsWith("Legion: ")) number = l.split(" ")[3];
+                    int first = Integer.parseInt(path.replaceAll(".*[?&]first=(\\d+).*", "$1")), size = Math.min(Integer.parseInt(path.replaceAll(".*[?&]size=(\\d+).*", "$1")), film.length - first);
+                    boolean wrong = first >= 1 << 20;
+                    if (wrong) size = Math.max(1, size + less);
+                    int from = wrong ? Math.max(0, first - beside) : first;
+                    byte[] b = Arrays.copyOfRange(film, from, from + size);
+                    String facts = from + " " + size + " " + film.length + " s";
+                    s.getOutputStream().write(Text.bytes("HTTP/1.1 200 OK\r\nConnection: close\r\nLegion-File: " + facts + "\r\nContent-Length: " + size + "\r\nLegion: "
+                            + Text.hex(key.sign(Text.bytes("piece\n" + number + "\n200\n" + facts + "\n" + Text.sum(b, 0, size)))) + "\r\n\r\n"));
+                    s.getOutputStream().write(b);
+                } catch (Exception e) {
+                    if (pc.isClosed()) return;
+                }
+            });
+            t.start();
+            Line line = new Line();
+            line.link("127.0.0.1", pc.getLocalPort(), key);
+            Pull pull = new Pull(line, shell.turns, shell.hands, new Halt(), "go:/film", "", 0, -1, 3, 10);
+            try {
+                for (Line.Piece p; (p = pull.next()) != null; ) got.write(p.bytes, 0, p.length);
+            } catch (Away e) {
+                end = e.why;
+            }
+            pull.stop();
+        }
+        byte[] all = got.toByteArray();
+        int right = 0;
+        while (right < all.length && all[right] == film[right]) right++;
+        return (right < all.length ? all.length - right + " bytes slipped" : right == film.length ? "all of it" : right >= 1 << 20 ? "the beginning" : "too little") + ", " + end;
+    }
+
     static org.resurgam.legion.Files.Answer get(String kind, String where, String range) {
         return shell.files.answer("GET", "https://files.legion.local/" + kind + "?w=" + Text.encode(where) + "&v=1", range);
     }
@@ -396,6 +441,10 @@ public final class Check {
             want("nothing there: " + url, a.status >= 400 && a.type.equals("application/json"));
         }
         want("only GET", shell.files.answer("POST", "https://legion.local/index.html", null).status, 405);
+
+        want("a PC that gives every piece as it was asked for", crooked(film, 0, 0), "all of it, whole");
+        want("a piece that's too short: nothing slips into its place", crooked(film, -70001, 0), "the beginning, stranger");
+        want("a piece from another spot, too", crooked(film, 0, 70001), "the beginning, stranger");
 
         begin2("a film in many hands", () -> {
             List<Thread> all = new ArrayList<>();
