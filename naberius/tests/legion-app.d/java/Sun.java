@@ -129,6 +129,15 @@ public final class Sun {
         }
     }
 
+    /** Whether the key W is held over there: 1. */
+    private static int w() {
+        try {
+            return Integer.parseInt(run("python3", "-I", "-c", "import ctypes as c; x = c.CDLL('libX11.so.6'); x.XOpenDisplay.restype = c.c_void_p; d = c.c_void_p(x.XOpenDisplay(None)); k = (c.c_ubyte * 32)(); x.XQueryKeymap(d, k); print(k[25 >> 3] >> (25 & 7) & 1)"));
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     /** The right stick as a mouse on the PC. This PC doesn't say whether a game fills its screen, so it's a controller until the owner wants something else. */
     private static void stick() throws Exception {
         Check.want("nobody knows whether it's a game: a controller", now().optString("hand"), "pad");
@@ -160,7 +169,15 @@ public final class Sun {
         Check.want("LT is the right one", Check.until(() -> held() == 2, 2));
         Check.shell.sight.loose();
         Check.want("the app goes away: let go of", Check.until(() -> held() == 0, 2));
+        Check.shell.sight.pad(1 << 1, 0, 0, 0, 0, 0, 0);
+        Check.want("nobody has heard that a finger has gone: the next press counts", Check.until(() -> held() == 1, 2));
         Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.shell.sight.point(11, 0, 30000, 30000);           // the right one: twice the left one in a row makes the running picture take the whole screen, and the keys
+        Check.shell.sight.key(17, true);
+        Check.until(() -> held() == 2 && w() == 1, 2);
+        Check.want("a real mouse and a real keyboard on this device hold a button and a W", held() + " " + w(), "2 1");
+        Check.shell.sight.loose();
+        Check.want("the app goes away: both are let go of on the PC", Check.until(() -> held() == 0 && w() == 0, 2));
         Check.top.ask("sight", "hand", "pad");
     }
 

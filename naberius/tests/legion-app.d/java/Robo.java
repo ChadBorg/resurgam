@@ -702,6 +702,38 @@ public class Robo {
         }, 4);
     }
 
+    /** How often. It waits until it is as often as that, and no longer than it takes. */
+    private int times(Check.World w, String what, int often) throws Exception {
+        until(() -> {
+            try {
+                return w.ask("pressed").toString().split(what, -1).length - 1 >= often;
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        }, 3);
+        return w.ask("pressed").toString().split(what, -1).length - 1;
+    }
+
+    /** A key of a real keyboard. */
+    private static KeyEvent letter(int what, int code, int scan) {
+        long now = android.os.SystemClock.uptimeMillis();
+        KeyEvent e = new KeyEvent(now, now, what, code, 0, 0, 7, scan, 0, android.view.InputDevice.SOURCE_KEYBOARD);
+        shadowOf(e).setDevice(new android.view.InputDevice(7, 1, 0, "a real keyboard", 1, 1, "keys", true, android.view.InputDevice.SOURCE_KEYBOARD, android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC, null, false, false, false, false, false));
+        return e;
+    }
+
+    /** A real mouse over the picture. held: its buttons */
+    private static android.view.MotionEvent mouse(int what, int held) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties p = new android.view.MotionEvent.PointerProperties();
+        p.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE;
+        android.view.MotionEvent.PointerCoords c = new android.view.MotionEvent.PointerCoords();
+        c.x = 961;
+        c.y = 600;
+        c.pressure = 1;
+        return android.view.MotionEvent.obtain(now, now, what, 1, new android.view.MotionEvent.PointerProperties[] {p}, new android.view.MotionEvent.PointerCoords[] {c}, 0, held, 1, 1, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0);
+    }
+
     /** The screen of a pretend Go behind the page: SIGHT's rig sends, Robolectric's pretend decoder hands through. */
     @Test public void anotherScreen() throws Exception {
         android.media.MediaFormat avc = android.media.MediaFormat.createVideoFormat("video/avc", 1920, 1080);
@@ -762,8 +794,43 @@ public class Robo {
             idle(300);
             want("somebody else has the buttons now, so nobody will say that it's let go of: it is", pressed(world, "18 030000000000"));
             main.windowFocusChanged(true);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("let go of while nobody here heard it: the next press counts", times(world, "18 020000000000", 2), 2);
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", true)).toString()));
+            want("a question comes up over it: let go of", times(world, "18 030000000000", 2), 2);
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", false)).toString()));
+            until(() -> !droid.shell.veiled, 3);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("and after the question the first press counts", times(world, "18 020000000000", 3), 3);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
+            want("and its end, too", times(world, "18 030000000000", 3), 3);
+
+            main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 17));
+            top.dispatchTouchEvent(mouse(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.BUTTON_SECONDARY));
+            want("a real keyboard goes over there, too", times(world, "20 001101", 1), 1);
+            want("and a real mouse", times(world, "17 0b00", 1), 1);
+            main.windowFocusChanged(false);
+            idle(300);
+            want("the app is gone while a letter is held: it's let go of", times(world, "20 001100", 1), 1);
+            want("and so is the button of the mouse", times(world, "18 050000000000", 1), 1);
+            main.windowFocusChanged(true);
+
             droid.shell.sight.set(Text.object("hand", "pad"));
+            clear(p);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A));
+            want("X and A are held in a game", pressed(world, "16 00000005"));
+            p.postMessage(new WebMessage(Text.object("do", "set", "with", Text.object("swapab", true)).toString()));
+            until(() -> droid.shell.buttons.swapab, 3);
+            idle(100);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
+            idle(300);
+            want("A and B change places meanwhile: nothing stays pressed", world.ask("pressed").toString().trim().endsWith("16 0000000000000000000000000000"));
+            p.postMessage(new WebMessage(Text.object("do", "set", "with", Text.object("swapab", false)).toString()));
+            until(() -> !droid.shell.buttons.swapab, 3);
+            idle(100);
             clear(p);
             main.get().dispatchKeyEvent(a);
             want("a button goes over there", pressed(world, "16 00000001"));

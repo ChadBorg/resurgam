@@ -519,6 +519,35 @@ public final class Fingers implements AutoCloseable {
         p.comes("game");
         Thread.sleep(2 * Mouse.TAP);
         want(go, "START tapped, and the line tears in that moment", p.there(), "");
+        if (go) words();
+    }
+
+    /** The Go may say at any time what it takes, for instance when a game begins there. That comes on another thread than the fingers. */
+    static void words() throws Exception {
+        Fingers p = new Fingers(true);
+        java.util.concurrent.atomic.AtomicBoolean enough = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread says = new Thread(() -> {
+            try {
+                while (!enough.get()) p.place("desktop");
+            } catch (Exception e) {
+                System.out.println(e);
+            }
+        });
+        says.start();
+        int lost = 0;
+        for (int i = 0; i < 4000; i++) {
+            boolean down = i % 2 == 0;
+            try {
+                p.letter(30, down);
+            } catch (RuntimeException e) {                              // on Android that would be the end of the app
+                lost++;
+            }
+            if (!p.there().equals(down ? "key 30" : "")) lost++;
+        }
+        enough.set(true);
+        says.join();
+        want(true, "a letter pressed and let go of 2000 times while the Go keeps saying what it takes: so often something got lost", String.valueOf(lost), "0");
+        p.close();
     }
 
     /** Anything in any order, then nothing is held here: nothing may be pressed there, and the next press has to count. */
