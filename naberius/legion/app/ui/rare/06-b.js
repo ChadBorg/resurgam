@@ -3,6 +3,7 @@
 // at the moment when it isn't off yet: the hands are calm and straight, and everything else throws itself the other way.
 import {MAT as M, Sheet, grain, smooth} from "../paint.js"
 import {middle, side} from "../naberius.js"
+import {clasp} from "./06-a.js"
 const lerp = (a, b, k) => a + (b - a) * k, clamp = v => Math.max(0, Math.min(1, v)), mid = (p, q, k = .5) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]
 // Its mouth torn open: the upper lip drawn up in folds beside the nose, a long lower jaw that hangs far down, all four long teeth. wide: how far, 0 to 1
 export function howls({wide = 1, tip = 0, lid = 0, look = 0, ear = 0, out = [0, 0]} = {}) {          // out: how far each of its eyes has gone out, the one on the left of its face first
@@ -34,18 +35,15 @@ export function tassel({k = 1, sway = 0, wide = 1} = {}) {
     for (const [u, l] of [[-1.05, 9], [-.55, 6], [.1, 5], [.62, 7], [1.08, 11]]) s.poly([[u * w - 2.6, -6], [u * w + 2.6, -6], [u * w * .92 + (u > 0 ? .8 : -.8), l - 4]], M.pelt, {flat: true, lift: 1.4})          // the hide round it, with the fur outside
   }, M.rim, -1); return s
 }
-// His hand on one from the side, from above: the back of it over the crown, four fingers down over its cheek behind the eye, the claws in the mane, and the fur gives way under them. Measured on the one that looks to the left; 0,0 is where the head is. open: how far it still is from closing
-// Studied from Giambologna's Hercules, who holds the three-headed dog like that: the wrist is the highest place of all
-export const WRIST = [-18, -34]
-export function grabs({tip = 0, open: k = 0} = {}) {          // the fingers stand apart like a fan, and between them one sees the head: close together they'd be its hair
-  const s = new Sheet(100, 90, 50, 60); s.turn(0, 0, tip); const up = -7 * k
-  const F = [[[8, -27], [17.6, -25], [21.6, -18.4], [20.4, -11.6]], [[5, -23], [12.4, -17], [14, -8.8], [12, -2.6]], [[-.6, -21.4], [4, -13], [4, -4.6], [1.8, 1.6]], [[-6.4, -22], [-3.6, -14.4], [-4.6, -7.4], [-7, -2.6]]].map((f, n) => f.map(([x, y], i) => [x + (n - 1) * -.8 * i * k, y + up - i * 2.8 * k]))
-  if (k < .3) for (const [, , , [x, y]] of F) { s.line([[x - 3, y - 2], [x, y + 1.6], [x + 3, y - 2.4]], 1.8, M.dark, {lift: -3}); s.line([[x - 3.6, y - .4], [x - 1, y + 3.2]], 1, M.muzzle, {lift: 2.6}); s.line([[x + 1.4, y + 3], [x + 3.8, y]], 1, M.muzzle, {lift: 2}) }
-  for (const [i, [a, b, c, e]] of F.entries()) { s.line([a, b, c].map(([x, y]) => [x + 1.4, y + 1]), [6.6, 6, 5], M.dark, {lift: -3}); s.group(() => s.line([a, b, c], [5.6, 5, 3.6], M.pelt, {lift: 3.6 + i * .4}), M.dark, -2); s.dot(Math.round(b[0]) - 1, Math.round(b[1]) - 1, M.pelt, 7, 2, 2); s.line([[c[0], c[1] - .6], [(c[0] + e[0]) / 2 + .8, (c[1] + e[1]) / 2], e], [3.2, 2.4, 1], M.claw, {lift: 1.6}) }
-  s.group(() => { s.line([[-14, -32.4 + up], [-8, -29.6 + up]], [7, 8.6], M.pelt, {lift: 3.4}); s.poly([[-13, -33.4 + up], [-6, -34 + up], [3, -33 + up], [9.6, -29.6 + up], [10.4, -25 + up], [6, -20.6 + up], [-1, -18.6 + up], [-8, -19 + up], [-11, -24 + up]], M.pelt, {puff: 4.4, lift: 4}) }, M.rim, 0)
-  for (const [i, [a, b]] of F.entries()) s.line([[a[0] - .16 * (b[0] - a[0]), a[1] - .16 * (b[1] - a[1])], [a[0] + (b[0] - a[0]) * .5, a[1] + (b[1] - a[1]) * .5]], 4.4, M.pelt, {lift: 4 + i * .3})          // the back of the hand goes over into the fingers without an edge
-  for (const [i, [[x, y]]] of F.entries()) { s.line([[x - 2, y - 1], [x + .6, y - 1.4]], 1.8, M.pelt, {lift: 7}); if (i < 3) s.line([[x - 2.6, y + 2.4], [x - 4.4, y - 2.6]], 1, M.dark, {lift: -2}) }
-  return s
+// His hand on one from the side: the same one that has the skull of the middle one. It comes over the crown from outside, the thumb lies on the brow beside the eye, the fingers go in behind it, before the ear, and the fur is bunched up into the hand between them. The ear stands free: so one sees whose head it is.
+// The arm stands free beside the head, with its elbow out. Measured on the one that looks to the left; 0,0 is where the head is. open: how far it still is from closing
+export const WRIST = [-27.6, -33], GRIP = [-6, -33.4], LIES = 90, FREE = [[[9, -11], [19, -20], [30, -25.6], [40, -26], [36, -18], [28, -9.6], [18, -2]], [[15, -11], [21, -17.6], [30, -22.6], [37, -24], [32, -17], [25, -10]]]          // FREE: that ear, laid back
+// On a head that is held level the brow stands higher, and his thumb would lie on its eye
+export const high = tip => 4.4 * Math.max(0, Math.min(1, 1 + tip / 10))
+export function grabs({tip = 0, open = 0} = {}) {
+  const s = new Sheet(120, 120, 60, 80), a = tip * Math.PI / 180, [u, v] = [GRIP[0], GRIP[1] - 4 * open - high(tip)], x = u * Math.cos(a) - v * Math.sin(a), y = u * Math.sin(a) + v * Math.cos(a)
+  if (open < .3) { s.turn(0, 0, tip); s.group(() => s.poly([[-18, -15], [-15, -22], [-12, -30], [-4, -33], [2, -28], [5, -19], [3, -13], [-8, -14]].map(([x, y]) => [x, y - high(tip)]), M.pelt, {puff: 3, lift: .4}), M.dark, -2); for (const [p, q] of [[-14, -11.4], [-9.6, -8.4], [-5, -5], [-.6, -2]]) s.line([[p, -15], [(p + q) / 2 + .8, -20], [q, -27]].map(([x, y]) => [x, y - high(tip)]), 1, M.dark, {lift: -1.4}) }
+  clasp({open: Math.min(1, open), only: -1, on: s.turn(-29, -12, tip + LIES, 1, x + 29, y + 12)}); return s
 }
 // Where the neck goes into one from the side: the back of its mane, wherever that is when its head is thrown back. X, Y: where the head is
 const R = Math.round
@@ -53,10 +51,10 @@ export const joins = ([X, Y], tip = 0) => { const a = tip * Math.PI / 180, c = M
 // What is between his collar and it, while it's being pulled: a, b: where the neck comes out of the collar, left and right; c, d: where it goes into the head, right and left. It has been wrung, so everything in it runs slantwise, and it's narrow in the middle and wide where it holds on.
 // open: how far the hide has torn, from the right. gone: how many of the bands under it have let go
 // Studied from skin-1 and -2: a band isn't a thread, it's flat, dark in itself, and only its edge is pale and wet; at both ends it goes out into the flesh like a fan
-export function neck({a, b, c, d, open = 1, gone = 0, alone = false}) {          // alone: it doesn't come out of the front of the collar
+export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = false}) {          // alone: it doesn't come out of the front of the collar. rest: only what's left of it, down in the collar
   const s = new Sheet(170, 170, 85, 160), slim = v => 1 - (.16 + .3 * open) * 4 * v * (1 - v), P = (u, v) => { const L = mid(a, d, v), R = mid(b, c, v), m = mid(L, R), w = slim(v); return [lerp(m[0], u < 0 ? L[0] : R[0], Math.abs(u) * w), lerp(m[1], u < 0 ? L[1] : R[1], Math.abs(u) * w)] }          // u: -1 to 1 across, v: 0 at the collar, 1 at the head
   const edge = (u, n = 10) => Array.from({length: n + 1}, (_, i) => P(u, i / n)), t = lerp(1.02, -.5, open), rip = v => clamp((Math.min(v, 1 - v) - .04) / .14)          // t: how far across the hide still reaches in the middle; at both ends it still goes all the way round
-  if (!alone) s.poly([[a[0] - 1, a[1] - 1], [b[0] + 1, b[1] - 1], [b[0] + 3, b[1] - 18], [a[0] - 3, a[1] - 18]], M.dark, {flat: true, lift: -3})          // behind it, down in the collar, there's nothing but dark
+  if (!alone && !rest) s.poly([[a[0] - 1, a[1] - 1], [b[0] + 1, b[1] - 1], [b[0] + 3, b[1] - 18], [a[0] - 3, a[1] - 18]], M.dark, {flat: true, lift: -3})          // behind it, down in the collar, there's nothing but dark
   s.group(() => {
     s.poly([...edge(-1), ...edge(1).reverse()], M.throat, {flat: true, lift: -5})
     // the windpipe, ring upon ring
@@ -75,6 +73,7 @@ export function neck({a, b, c, d, open = 1, gone = 0, alone = false}) {         
         s.line(far.filter((_, i) => rip(i / 16) > .2 && i % 2 === 0), 1, M.throat, {lift: 3}) } }
   }, M.rim, -1)
   // it grows out of his chest between the two sides of the collar, so it has no edge down there
+  if (rest) { const z = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, v = y - s.oy + 84; if (!z[i + 3] || v < 0) continue; if (z[i] === M.rim || v > 5) z[i + 3] = 0; else z[i + 3] = Math.max(1, z[i + 3] - 12 * v) } return s }
   if (!alone) { const z = s.data, Y = s.oy + Math.round(Math.max(a[1], b[1])); for (let y = Y - 3; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (z[i] === M.rim) z[i + 3] = 0 } s.poly([[a[0], a[1] - .6], [b[0], b[1] - .6], [b[0] - 2.4, b[1] + 7], [b[0] - 6, b[1] + 17], [a[0] + 6, a[1] + 17], [a[0] + 2.4, a[1] + 7]], M.pelt, {puff: 5, lift: -.8}); for (const [x, y, l] of [[-6, 0, 8], [-1, 2, 9], [4, -1, 8]]) s.line([[x, a[1] + y - 2], [x * .8 + .6, a[1] + y + l]], 1, M.pelt, {lift: -3}) }
   // the one at the side is pulled out over the edge of the collar: where it comes from there's nothing but dark
   if (alone) { const z = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, u = x - s.ox; if (!z[i + 3] || u < -17) continue; const k = clamp((u + 17) / 9); if (k > .3 && (z[i] === M.rim || z[i] === M.lash) || k >= 1) { z[i] = M.dark; z[i + 3] = 100 } else z[i + 3] = Math.max(1, z[i + 3] - Math.round(46 * k)) } }
