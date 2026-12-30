@@ -125,9 +125,9 @@ let steel = null          // the gauntlet, while an arm that wears it is being d
 const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swing: -1}          // on which side of the arm his thumb is, where it isn't the upper one
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
-  if (!way) sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
+  const k = way ? null : sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
-  if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
+  if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel, null, false, k.u); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
     s.group(() => { s.poly(O(10, 4.6), M.gold, {flat: true, lift: -1.6, tone: (u, v) => (v > y ? .4 : -.4)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const a of [-5, 0, 5]) s.dot(x + a - 1, y - 7.4, M.gold, -1.6, 2, 1); return at
