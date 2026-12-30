@@ -3631,14 +3631,14 @@ class Failed:
         code = " at ".join(filter(None, [l["error"], l["place"]]))
         return f"{n}. {cap(SAY[l['head']])[4:]}, {when}. {cap(about)}.{f' [{code}]' if code else ''}"
 
-    def letter(self, day):
-        """What would go, whole. It sends nothing. When everything has gone already, the last one to read again."""
+    def letter(self, day, went=False):
+        """What would go, whole. It sends nothing. went, or when everything has gone already: the last one that did, just as it went."""
         with self.lock:
             lines = sorted((l for l in self.days.get(day, {"lines": {}})["lines"].values() if not l["sent"]), key=lambda l: (l["first"], l["id"]))
-            if not lines:
+            if went or not lines:
                 if sent := self.sent(day):
-                    return {"day": day, "words": sent[0]["words"], "sent": True, "lines": sent[0]["lines"]}
-                raise No(404, "nothing", "There is nothing to send for that day.")
+                    return {"day": day, "sent": True, **{k: sent[0][k] for k in ("words", "lines", "state")}}          # "waits": the Go doesn't have it yet
+                raise No(404, "nothing", "No letter has gone for that day." if went else "There is nothing to send for that day.")
             versions = {"box": version(self.box.renew.number) if self.box.renew and self.box.renew.number else "", **{h: self.known["versions"].get("app" if h == "thor" else h, "") for h in ("go", "thor")}}
             head = f"What didn't work in Legion on {time.strftime('%A, %B', at := time.strptime(day, '%Y-%m-%d'))} {at.tm_mday}, {at.tm_year}: {count(len(lines), 'line')}."
             head += "".join(f"\nVersion on {SAY[h]}: {v}." for h, v in versions.items() if v)
@@ -5048,7 +5048,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["failed", "letter"] or part == ["failed", "send"]:
                 if not isinstance(body.get("day"), str) or not DAY.fullmatch(body["day"]):
                     raise No(400, "day")
-                return box.failed.letter(body["day"]) if part[1] == "letter" else box.failed.send(body["day"], str(body.get("seal") or ""))
+                return box.failed.letter(body["day"], body.get("sent") is True) if part[1] == "letter" else box.failed.send(body["day"], str(body.get("seal") or ""))
             if part == ["failed", "post"] and self.who == "go":
                 return box.failed.posted(body)
             if part == ["renew"] and self.who in ("app", "box") and box.renew:
