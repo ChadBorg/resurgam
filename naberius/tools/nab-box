@@ -28,6 +28,7 @@ import sys
 import threading
 import time
 import urllib.request
+from time import sleep
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("NABERIUS_MOONLIGHT", f"{HOME}/.var/app/com.moonlight_stream.Moonlight/config/Moonlight Game Streaming Project/Moonlight.conf")
@@ -38,7 +39,10 @@ LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "naberius-box")  
 WAIT = int(os.environ.get("NABERIUS_BOX_WAIT", "100"))      # seconds for the PC to wake up
 TAILSCALE = os.environ.get("NABERIUS_TAILSCALE", "tailscale")
 SILENT = 9              # so many seconds without a word from Moonlight while something is open on the PC: it asks something
-LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # about 7 GB an hour; at home your own settings count
+LIGHT = ["--resolution", "1920x1200", "--fps", "60", "--bitrate", "15000"]       # away from home: about 7 GB an hour. At home your own settings count
+LEAST = LIGHT[:-1] + ["8900"]       # and on a long way, or one that costs data: 4 GB an hour, as much for each point of the picture as the Thor asks for then
+COSTS, FAR = "This line costs data", "The way home is long"
+LONG, KNOCKS, APART = 25, 5, .2     # the same steps as on the Thor (Road.java): from so many ms to the PC and back on it's a long way; and so often, so far apart, it is asked before that is believed
 PLAIN = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "0": 0, '"': 34, "\\": 92}
 
 
@@ -110,6 +114,27 @@ def find(box):
         if at := link.result():
             return "away", at
     return None, None
+
+
+def metered():
+    """Whether the network says that it costs data, or looks like it (a phone's hotspot). Not every phone says so."""
+    try:
+        return subprocess.run(["busctl", "--system", "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "Metered"], capture_output=True, text=True, timeout=2).stdout.split()[-1:] in (["1"], ["3"])
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def road(at, port):
+    """COSTS, FAR or "": nothing special. One slow answer isn't a long way: a Wi-Fi dozes, and Tailscale needs a moment to find the short one."""
+    if metered():
+        return COSTS
+    for i in range(KNOCKS):
+        if i:
+            sleep(APART)
+        begun = time.monotonic()
+        if not answers(at, port, 1) or (time.monotonic() - begun) * 1000 < LONG:
+            return ""
+    return FAR
 
 
 def home(box):
@@ -346,7 +371,10 @@ def show(app="Desktop"):
                 wake(box)
                 if not curtain.wait(3):
                     return 0
-            begun, what = time.monotonic(), [box["name"], app] if place[0] == "home" else [place[1], app, *LIGHT]
+            why = "" if place[0] == "home" else road(place[1], box["port"])
+            if why and not again:
+                curtain.say(why + ", so the picture is a little plainer.")
+            begun, what = time.monotonic(), [box["name"], app] if place[0] == "home" else [place[1], app, *(LEAST if why else LIGHT)]
             shown = shown or sign(); code = stream(what, app, curtain, box["port"], shown)
             if code == "ask" and busy(what[0], box["port"]) and (yes := curtain.ask("Something else is open on the mother box. Close it there? What isn't saved is lost.", "Close it", "Leave it")) is not None:
                 if not yes:

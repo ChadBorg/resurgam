@@ -9,6 +9,7 @@ tools below. All of it passes the guard first, which knows three answers: free, 
 """
 import base64
 import collections
+import contextlib
 import ctypes
 import fnmatch
 import html
@@ -38,6 +39,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 HEADS = {"go": "the Legion Go", "thor": "the Thor", "box": "this PC, the mother box", "phone": "the phone"}
 HOUR = 60                                       # minutes of work for one errand; waiting for an answer doesn't count
 SILENCE = 600                                   # seconds without any sign of life from Claude
+LOOK = 20                                       # seconds to look through an errand's own folder before a command
 QUESTIONS = 25                                  # so nothing can wear the person down with questions
 log = logging.getLogger("legion")
 
@@ -69,6 +71,11 @@ def plain(text, most=0):
     """Words that can't pretend: no line breaks, nothing invisible, nothing that turns the direction around."""
     text = re.sub(r"\s+", " ", UNSEEN.sub(" ", str(text))).strip()
     return text if not most or len(text) <= most else text[:most * 2 // 3].rstrip() + " … " + text[-(most // 3 - 3):].lstrip()
+
+
+def shown(text, most):
+    """The beginning of something a yes is asked for. What is left out is said: nobody may think they have read all of it."""
+    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
 
 
 def secret(name, folder=False):
@@ -402,6 +409,7 @@ def may_send(path, folder):
 
 KINDS = {"pictures": {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng", "cr2", "arw", "nef", "avif"}, "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "flv", "3gp"},
          "music": {"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "mid"}, "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "pages", "numbers", "html", "htm"}, "archives": {"zip", "7z", "rar", "tar", "gz", "iso"}}
+SEEN = {"bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "js", "wsf", "wsh", "hta", "sct", "wsc", "reg", "inf", "url", "py", "pyw", "pth", "sh", "mof"}       # those of RUNS a person can read
 DULL = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "steamapps", "shadercache", "windowsapps"}
 OFFICE = {"docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub"}
 TEXT = {"txt", "md", "csv", "tsv", "log", "ini", "cfg", "conf", "json", "xml", "yml", "yaml", "html", "htm", "srt", "vtt", "rtf", "tex", "py", "js", "ps1", "bat", "lua", "sql", "url", "m3u", "m3u8", "cue", "nfo"}
@@ -679,7 +687,7 @@ class Errand:
         self.resume = bool(self.job.get("again"))
         self.chosen, self.files, self.made, self.last = [], [], [], []
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
-        self.pen, self.one_question, self.counting = threading.Lock(), threading.Lock(), threading.Lock()
+        self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
         self.cage = self.p = self.guard = None
         self.limit, self.said, self.offline, self.used = None, "", 0, 0.0
@@ -1012,7 +1020,8 @@ class Errand:
         with self.counting:
             self.at_work += 1
         try:
-            return getattr(self, "do_" + name)(a) or "Done.", False
+            with contextlib.nullcontext() if name in LOOKS else self.one_hand:         # one after the other: while a question stands, nothing changes what it is about
+                return ("The errand is over.", True) if self._late() else (getattr(self, "do_" + name)(a) or "Done.", False)
         except No as why:
             return str(why), True
         except Refused as why:
@@ -1173,7 +1182,7 @@ class Errand:
 
     def _write(self, full, text, how="w"):
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        code = "utf-8-sig" if ending(full) == "csv" and WIN and how == "w" else "utf-8"         # Excel needs the mark
+        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" else "utf-8"         # Excel needs the mark
         with open(full, how, encoding=code, newline="") as f:
             f.write(text)
         if self.guard.ours(full) and full not in self.made:
@@ -1185,11 +1194,13 @@ class Errand:
         if os.path.isdir(full):
             raise ValueError("that is a folder")
         if verdict == "ask":
-            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{text[:1200]}", hint)
+            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{shown(text, 1200)}", hint)
             if there:
                 self._keep(full)
+            elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
+                raise ValueError("a file of that name has come there while the question stood, so nothing was written. Look at it, then ask again or take another name")
         self._doing(f"Writing {plain(os.path.basename(full), 60)}")
-        self._write(full, text, "a" if a.get("add") else "w")
+        self._write(full, text, "a" if a.get("add") else "w" if there else "x")
         return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if verdict == "ask" and there else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
 
     def do_change_file(self, a):
@@ -1203,7 +1214,10 @@ class Errand:
         if not old or text.count(old) != 1:
             raise ValueError(f"the old passage is in it {text.count(old) if old else 0} times, it must be once")
         if verdict == "ask":
-            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {old[:600]}\nNew: {new[:600]}", hint)
+            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {shown(old, 600)}\nNew: {shown(new, 600)}", hint)
+            with open(full, encoding="utf-8", newline="") as f:
+                if f.read() != text:            # somebody wrote in it while the question stood
+                    raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
             self._keep(full)
         self._write(full, text.replace(old, new))
         return "Changed."
@@ -1300,19 +1314,49 @@ class Errand:
         done = [sum(f not in bad for f in some) for some in (kept, lost)]
         return "\n".join(([f"{done[0]} of {len(kept)} are in the Recycle Bin."] if kept else []) + ([f"{done[1]} of {len(lost)} are deleted for good."] if lost else []) + (["Not done:", *bad[:20]] if bad else []))
 
+    def _lying(self):
+        """Every file in the errand's folder, as it is at this moment. A command can use all of them, so none is passed over here, and half an answer is none."""
+        until, todo, found = time.monotonic() + LOOK, [self.folder], {}
+        while todo:
+            for e in os.scandir(todo.pop()):
+                if time.monotonic() > until:
+                    raise ValueError("there is so much in the errand's folder that I can't look through all of it before a command. Take away what isn't needed any more, then try again")
+                s = e.stat(follow_symlinks=False)
+                link = e.is_symlink() or getattr(s, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C)
+                if e.is_dir(follow_symlinks=False) and not link:
+                    todo.append(e.path)
+                else:
+                    found[e.path] = (s.st_size, s.st_mtime_ns, link)
+        return found
+
+    def _beside(self, command):
+        """What a command finds in the errand's folder: the texts the person sees, a line about what they don't see, and what those texts do. All that can run is held to the same rules as the command."""
+        lie, names, texts, hints, runs, others = self._lying(), command.casefold(), [], [], 0, 0
+        for path in sorted(lie, key=lambda p: (os.path.basename(p).casefold() not in names, p)):              # those it names come first
+            name = os.path.basename(path)
+            if lie[path][2] or ending(name) not in RUNS and not (ending(name) in TEXT and name.casefold() in names):
+                runs, others = runs + (ending(name) in RUNS), others + (ending(name) not in RUNS)
+                continue
+            with open(path, encoding="utf-8-sig", errors="replace") as f:
+                text = f.read(20001)
+            hints.append(self.guard.command(text or "#", 20000)[2])
+            if len(texts) > 4:
+                runs += 1
+            else:
+                texts.append(f"--- {plain(name, 80)}\n{text}")
+        said = [f"There {'is 1 more file' if runs == 1 else f'are {runs} more files'} in the errand's folder that can run and {'isn' if runs == 1 else 'aren'}'t shown here."] if runs else []
+        said += [f"There {'is 1 other file' if others == 1 else f'are {others} other files'} in the errand's folder that the command could use. {'It isn' if others == 1 else 'They aren'}'t shown here."] if others else []
+        return lie, said + texts, hints
+
     def do_run(self, a):
         _, command, hint = self.guard.command(a.get("command"))
-        # Anything in his folder that can run, or that the command names: the person sees what is in it, and it is held to the same rules.
-        hints, texts = [hint], []
-        for path, s, folder in self._walk([self.folder], time.monotonic() + 5):
-            name = os.path.basename(path)
-            if folder or name.casefold() not in command.casefold() and ending(name) not in RUNS or ending(name) not in RUNS | TEXT or len(texts) > 4:
-                continue
-            with open(path, encoding="utf-8", errors="replace") as f:
-                text = f.read(20001)
-            hints.append(self.guard.command(text or "#", 20000)[2]); texts.append(f"--- {plain(name, 80)}\n{text}")
+        # Anything in his folder that can run, or that the command names: the person sees what is in it, and hears about the rest.
+        beside = self._beside(command)
+        hints = [hint, *beside[2]]
         hint = " ".join(say for _, say in WARNINGS if any(say in h for h in hints))
-        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *texts]), hint)
+        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *beside[1]]), hint)
+        if self._beside(command) != beside:
+            raise ValueError("something in the errand's folder has changed while the question stood, so nothing was run. Look at it, then ask again")
         self.guard.private = True
         self._doing(plain(a.get("why") or "Running a command", 80))
         line = [system("WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
@@ -1341,8 +1385,18 @@ class Errand:
             _, full, _ = self.guard.read(what)
             if not os.path.exists(full):
                 raise ValueError(f"{full} isn't there")
-            runs = ending(full) in RUNS
-            self._yes(f"{'Start the program' if runs else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600))
+            kind, text, hint = ending(full), None, ""
+            if kind in SEEN and os.path.isfile(full):         # a script is a command, whoever wrote it: it is read, and held to the same rules
+                with open(full, encoding="utf-8-sig", errors="replace") as f:
+                    text = f.read(20001)
+                hint = self.guard.command(text or "#", 20000)[2]
+            elif kind in RUNS and self.guard.ours(full):
+                raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
+            self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + ("" if text is None else f"\n{text.strip() and text or 'There is nothing in it.'}"), hint)
+            if text is not None:
+                with open(full, encoding="utf-8-sig", errors="replace") as f:
+                    if f.read(20001) != text:
+                        raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")
         if not hasattr(os, "startfile"):
             raise ValueError("that only works on Windows")
         os.startfile(full)
@@ -1368,7 +1422,7 @@ class Errand:
             raise ValueError("that are more than 1000 files; put them into fewer, or ask which ones they want")
         total = sum(os.path.getsize(f) for f in fresh)
         if total > 2e9 and to != ["box"]:
-            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]))
+            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]) + (f"\n... and {len(fresh) - 10} more" if len(fresh) > 10 else ""))
         self.files = [(f, sorted(set(t) | set(to), key=list(HEADS).index) if f in new else t) for f, t in self.files] + [(f, to) for f in fresh]
         self.chosen = list(dict.fromkeys(self.chosen + to))
         return f"{len(new)} {'file goes' if len(new) == 1 else 'files go'} to {' and '.join(HEADS[h] for h in to)}." + (" That is where they said it should go." if self.to else "") + " Don't say so yourself, that is added to your answer."

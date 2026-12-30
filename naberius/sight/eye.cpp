@@ -58,7 +58,9 @@ public:
         sum.asked(w0, h0, fps, rate);
     }
     ~Film() { stop(); }
-    std::string where = "desktop"; bool steers = false, sounds = false;
+    std::string where = "desktop"; bool steers = false, sounds = false; std::atomic<bool> playing{false};
+    // On the desktop a game may run, too: the service knows it, and the one who looks gives it its controller
+    void plays(bool on) { if (playing.exchange(on) != on && width) { shape(); key(); } }
     const std::string &codec_() const { return codec; }
     int pace() const { return stills ? 5 : std::min(fps, easy ? 30 : fps); }
     bool enough() { const std::lock_guard l(lock); return stills && count.made >= stills && (way.empty() || now_us() - way.front().second > 3000000); }          // and the other end has them
@@ -154,8 +156,10 @@ private:
         width = w; height = h; sum.shape(codec, w, h);
         GstCaps *c = gst_caps_from_string(((stills ? "video/x-raw,format=RGBx,width=" : "video/x-raw(memory:VAMemory),format=NV12,colorimetry=bt709,width=") + std::to_string(w) + ",height=" + std::to_string(h)).c_str());
         g_object_set(size, "caps", c, nullptr); gst_caps_unref(c);
-        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(w) + ", \"h\": " + std::to_string(h) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"}");
-        key();
+        shape(); key();
+    }
+    void shape() {
+        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(width) + ", \"h\": " + std::to_string(height) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"" + (playing ? ", \"playing\": true}" : "}"));
     }
     GstFlowReturn fitted(GstAppSink *s) {
         GstSample *a = gst_app_sink_pull_sample(s); if (!a) return GST_FLOW_EOS;
@@ -737,7 +741,7 @@ int main(int argc, char **argv) {
             g_dbus_connection_signal_subscribe(bus, nullptr, "org.freedesktop.ScreenSaver", "ActiveChanged", nullptr, nullptr, G_DBUS_SIGNAL_FLAGS_NONE, [](GDBusConnection *, const char *, const char *, const char *, const char *, GVariant *v, gpointer) { lock(v); }, nullptr, nullptr);
             if (GVariant *v = g_dbus_connection_call_sync(bus, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver", "GetActive", nullptr, nullptr, G_DBUS_CALL_FLAGS_NO_AUTO_START, 1000, nullptr, nullptr)) { gboolean on; if (g_variant_is_of_type(v, G_VARIANT_TYPE("(b)"))) { g_variant_get(v, "(b)", &on); if (on) lock(v); } g_variant_unref(v); }
         }
-        puts("{\"state\": \"on\"}");
+        printf("{\"state\": \"on\", \"game\": %s}\n", game ? "true" : "false"); std::string told;
         const int wl = wl_display_get_fd(sign.d); int64_t spoke = now_ms();
         while (!ending) {
             while (wl_display_prepare_read(sign.d)) wl_display_dispatch_pending(sign.d);
@@ -760,7 +764,10 @@ int main(int argc, char **argv) {
                 case Text: hands.type(std::string(b, n)); break;
                 case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false"; } break; }
                 case Bye: over("left"); break; } })) over("left");
-            if (p[3].revents) { char c[64]; if (read(0, c, sizeof c) <= 0) over(claude ? "left" : "stopped"); }                 // the service wants an end, or is gone itself
+            if (p[3].revents) {                                                 // the service wants an end, or is gone itself. Or it knows whether a game runs
+                char c[64]; const ssize_t n = read(0, c, sizeof c); if (n <= 0) over(claude ? "left" : "stopped"); else told.append(c, size_t(n));
+                for (size_t at; (at = told.find('\n')) != std::string::npos; told.erase(0, at + 1)) if (Flat f; flat(told.substr(0, at), f) && f.count("playing")) film.plays(word(f, "playing") == "true");
+                if (told.size() > 200) told.clear(); }
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
             if (now_ms() - line.heard > QUIET) over("broken", "the one who looks went silent");
             while (g_main_context_iteration(nullptr, FALSE)) {}

@@ -71,6 +71,10 @@ public final class Two {
         return b.toString();
     }
 
+    private static String hand() {
+        return Check.shell.sight.state().optString("hand");
+    }
+
     private static void look() throws Exception {
         Check.want("the PC's screen is there", Check.top.ask("see", "head", "box").optBoolean("ok") && is("on", 10));
     }
@@ -364,6 +368,15 @@ public final class Two {
         Check.want("and it stays where Apollo begins", colours(), "blue blue blue");
         press();
         Check.want("until the owner presses it: one press, the main one", at(RED, 5) && colours().equals("red red red"));
+        Check.want("a game has the controller", hand(), "pad");
+        how("");
+        Check.want("it's over: a mouse, after a moment", !Check.until(() -> hand().equals("mouse"), 2) && Check.until(() -> hand().equals("mouse"), 6));
+        how("game");
+        Check.want("the next game: a controller, and quickly", Check.until(() -> hand().equals("pad"), 3));
+        Check.top.ask("sight", "hand", "mouse");
+        Check.want("the owner's own word counts more", !Check.until(() -> !hand().equals("mouse"), 5));
+        how("old");
+        Check.want("a PC that doesn't say it any more changes nothing", !Check.until(() -> !hand().equals("mouse"), 3));
         how("");
         leave();
         run("xrandr", "--newmode", "1280x720", "74.5", "1280", "1344", "1472", "1664", "720", "723", "728", "748");

@@ -26,7 +26,16 @@ box.answers = lambda at, port, patience: at.endswith(".local") and time.sleep(9)
 for at_home in (True, False):
     box.home = lambda b: at_home; begun = time.monotonic(); got = box.find(pc(dead, "Some-PC.local"))
     want(f"no long wait for its name, {'at home' if at_home else 'away'}", (got, time.monotonic() - begun < 3.5), ((None, None), True))
-box.answers = real; box.check()
+# Away: how long the way is, asked in the same steps as the Thor does (Road.java), and whether the line costs data. One slow answer alone says nothing
+def way(*ms, costs="4"):
+    left = list(ms); gaps = []; asked = []
+    def knock(at, port, patience): asked.append((at, port)); time.sleep((left[0] if left[0] else 0) / 1000); return left.pop(0) is not None
+    box.answers = knock; box.sleep = gaps.append; box.metered = lambda: costs in ("1", "3"); got = box.road("127.0.0.1", 7); return got, len(asked), set(gaps)
+want("a short way", way(3), ("", 1, set())); want("it dozed, or hasn't found the short way yet", way(80, 60, 4), ("", 3, {.2})); want("a long way", way(*[31] * 5), (box.FAR, 5, {.2}))
+want("nobody opens: not known, so nothing special", way(None), ("", 1, set())); want("a line that costs data: not even asked", way(3, costs="1"), (box.COSTS, 0, set())); want("one that probably does", way(3, costs="3"), (box.COSTS, 0, set()))
+box.answers = real; box.sleep = time.sleep; java = open(os.path.join(here, "../legion/app/java/org/resurgam/legion/Road.java")).read()
+want("the same steps as the Thor", all(w in java for w in (f"LONG = {box.LONG}, KNOCKS = {box.KNOCKS}, APART = {int(box.APART * 1000)};", f'COSTS = "{box.COSTS}", FAR = "{box.FAR}"')), True)
+box.check()
 
 # The whole way with pretend programs, on this machine only: the PC is a port here that nobody listens on until it is awake.
 T = tempfile.mkdtemp(); os.mkdir(T + "/run"); shut = socket.socket(); shut.bind(("127.0.0.1", 0)); port = shut.getsockname()[1]
@@ -56,6 +65,15 @@ ask(); want("asked again, nothing starts twice", told("said"), "I'm still waking
 ask("leave"); want("changed your mind", (first.wait(5) != 0, ask("status"), told("did")), (True, "asleep", ""))
 open(T + "/run/naberius-box-told", "w").close(); first = start(); time.sleep(1); want("Naberius said it already", (told("said"), ask("status")), ("", "waking")); ask("leave"); first.wait(5); os.remove(T + "/run/naberius-box-told")
 first = start("play", "Some", "Game"); time.sleep(.6); shut.listen(); want("it wakes up", (first.wait(10), told("did")), (0, "run --command=moonlight com.moonlight_stream.Moonlight stream 127.0.0.1 Some Game"))
+# Away from home the PC is asked for less, and for less still when the way is long. At home his own settings count
+def away(ms, costs=False):
+    p = subprocess.Popen([sys.executable, "-I", "-c", """import importlib.machinery, importlib.util, sys, time
+l = importlib.machinery.SourceFileLoader("box", sys.argv[1]); box = importlib.util.module_from_spec(importlib.util.spec_from_loader("box", l)); l.exec_module(box)
+box.find = lambda b: ("away", "100.64.0.9"); box.SILENT = 1; ms, costs = float(sys.argv[2]), sys.argv[3] == "1"; box.answers = lambda at, port, patience: time.sleep(ms / 1000) or True; box.metered = lambda: costs; sys.argv = ["nab-box"]; sys.exit(box.main())""", path, str(ms), str(int(costs))], env=env)
+    p.wait(20); return told("did").partition("Desktop ")[2], told("said")
+told("said"); want("away, a good way", away(2), ("--resolution 1920x1200 --fps 60 --bitrate 15000", ""))
+want("away, a long way", away(40), ("--resolution 1920x1200 --fps 60 --bitrate 8900", "The way home is long, so the picture is a little plainer."))
+want("away, on a hotspot that costs", away(2, True), ("--resolution 1920x1200 --fps 60 --bitrate 8900", "This line costs data, so the picture is a little plainer."))
 # Game Mode only shows what Steam started, so the entry is made when there is none
 os.mkdir(T + "/go"); shutil.copy(path, T + "/go/nab-box")
 for tells, right in (("17179869184", ("", "steam steam://rungameid/17179869184")), ("Steam isn't answering.", ("Steam isn't answering.", ""))):

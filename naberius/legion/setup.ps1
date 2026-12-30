@@ -146,6 +146,14 @@ function Get-Running($at) {
     @(Get-Process -Name 'python*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
 }
 
+function Test-Keeper($at) {
+    # Whether somebody keeps him running already, or he runs, or is just starting. A window that looks into the devices is the same Python, but it starts nobody
+    $ours = @(Get-Running $at | ForEach-Object { $_.Id })
+    if (-not $ours) { return $false }
+    try { $all = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" -ErrorAction Stop) } catch { return $true }
+    @($all | Where-Object { $ours -contains $_.ProcessId -and $_.CommandLine -match 'keep\.py"?\s*$|legion\.py"?\s+run\s*$' }).Count -gt 0
+}
+
 function Test-Legion($at) {
     try {
         $web = New-Object Net.WebClient
@@ -163,7 +171,7 @@ function Start-Program([string]$program, [string]$words, [string]$folder) {
 
 function Start-Legion($at) {
     foreach ($try in 1..3) {
-        if (-not (Get-Running $at)) { Start-Program (Join-Path $at.python 'pythonw.exe') "-I `"$(Join-Path $at.app 'keep.py')`"" $at.base }
+        if (-not (Test-Keeper $at)) { Start-Program (Join-Path $at.python 'pythonw.exe') "-I `"$(Join-Path $at.app 'keep.py')`"" $at.base }
         foreach ($n in 1..20) {
             if (Test-Legion $at) { return $true }
             Start-Sleep -Milliseconds 500
@@ -192,7 +200,19 @@ function Test-Free($at, [string]$then) {
     Ask 'Do it anyway?'
 }
 
+function Get-Why($at) {
+    # What keeps him from starting, if it is his settings. The same as legion.py writes into the log
+    $file = Join-Path $at.state 'settings.json'
+    if (Test-Path -LiteralPath $file) {
+        try { $text = [IO.File]::ReadAllText($file) } catch { return "Another program holds on to his settings, so he can't start. He does by himself as soon as it lets go. If that takes long, restart the PC." }
+        try { if (($text | ConvertFrom-Json).head) { return } } catch { $text = '' }
+    } elseif (Test-Path -LiteralPath "$file.broken") { return "His settings are gone, so he can't start. Pick Update: that makes new ones." }
+    else { return }
+    "His settings are damaged, so he can't start. Pick Update: that makes new ones. What you had hidden is forgotten, so this PC stays closed to your other devices then until you open it.$(if (-not (Test-Path -LiteralPath (Join-Path $at.state 'keys.json'))) { ' They have to be linked again.' })"
+}
+
 function Show-Trouble($at) {
+    if ($why = Get-Why $at) { Oops $why }
     foreach ($name in 'broke-off.txt', 'log.txt') {
         $file = Join-Path $at.state $name
         if (Test-Path -LiteralPath $file) {
@@ -535,7 +555,7 @@ function Install-Files($at, [bool]$first) {
     try { New-Picture $at } catch { Say 'Without his picture, though.' }
     $card = Get-Card
     $words = @('setup', 'box') + $(if ($card) { @('--mac', $card) } else { @() })
-    if ((Get-Legion $at $words) -notlike '*mother box now*') { $null = Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
+    if ((Get-Legion $at $words) -notlike '*mother box now*') { Show-Trouble $at; $null = Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
     Add-StartMenu $at
     Done 'He is here. You find him as "Legion" in the Start menu.'
 
@@ -661,7 +681,19 @@ function Remove-Files($at, [bool]$all) {
     if ($all) { Remove-Folder $at.state }
 }
 
+function Show-Damaged($at) {
+    # His settings were damaged: what the person has to know then, before anything else. He says it himself
+    $file = Join-Path $at.state 'settings.json'
+    if (-not (Test-Path -LiteralPath $file) -and -not (Test-Path -LiteralPath "$file.broken") -and -not (Test-Path -LiteralPath (Join-Path $at.state 'keys.json'))) { return }
+    try { $now = [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { $now = $null }
+    if ($now -and -not $now.damaged) { return }
+    $said = Get-Legion $at 'look', 'hidden'
+    if ($said -like "Legion's settings*") { Write-Host ''; Oops ($said -replace "`n", "`n        ") }
+    elseif ($why = Get-Why $at) { Write-Host ''; Oops $why }
+}
+
 function Show-Menu($at) {
+    Show-Damaged $at
     if (-not (Test-Claude $at)) { Write-Host ''; Oops "Claude isn't ready, so he can't do any work. Pick 4." }
     while ($true) {
         $on = Test-Legion $at

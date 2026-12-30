@@ -120,6 +120,14 @@ final class Shell implements Carrier.Home {
             @Override public void log(String words) {
                 phone.log(words);
             }
+
+            @Override public void feel(String what) {
+                if (!phone.kept("feel").equals("off")) phone.feel(what);
+            }
+
+            @Override public void types() {
+                hands.execute(() -> all("keyboard", Text.object("away", phone.unfocus()), 0));
+            }
         });
         shown = new Shown(line, hands, new Shown.Home() {
             @Override public Scene scene() {
@@ -229,6 +237,10 @@ final class Shell implements Carrier.Home {
         side.seen = yes;
         if (!yes) buttons.none();
         stage.tell();
+        if (yes) {                                      // the owner may come from Android's settings. They lie over one screen, and the other one may have been there all the time
+            facts = phone.facts();
+            tellState();
+        }
         if (before == stage.seen()) return;
         sounds.seen(!before);
         phone.hear(sounds);
@@ -243,8 +255,6 @@ final class Shell implements Carrier.Home {
             if (!later.isEmpty() && ms() - gone < WATCH) sight.see(later);
             later = "";
             phone.untell();
-            facts = phone.facts();                      // the owner may come from Android's settings
-            tellState();
         }
         again();
     }
@@ -706,7 +716,10 @@ final class Shell implements Carrier.Home {
             case "come": call(true); break;
             case "allow": phone.allow(w.optString("what"), then); break;
             case "sight": sight.set(w); then.got(sight.state()); break;
-            case "veil": veiled = w.optBoolean("on"); break;
+            case "veil":
+                veiled = w.optBoolean("on");
+                if (veiled) sight.loose();              // whatever happens now, over there nobody hears of it
+                break;
             case "steer": steer(w); break;
             case "give": hands.execute(() -> then.got(give(w.optString("id"), w.optString("to")))); break;
             case "refuse":
@@ -754,9 +767,10 @@ final class Shell implements Carrier.Home {
             case "update":
                 String how = w.optString("what");
                 if (how.equals("seen")) fresh.read();
+                if (how.equals("opened")) fresh.opened();
                 if (how.equals("may")) fresh.permit(then::got);
                 else if (how.matches("look|now")) hands.execute(() -> then.got(how.equals("now") ? fresh.now() : fresh.look()));
-                else then.got(Text.object("ok", how.equals("seen"), "words", ""));
+                else then.got(Text.object("ok", how.matches("seen|opened"), "words", ""));
                 break;
             case "tilt": phone.tilt(w.optBoolean("on")); break;
             case "sense":                               // each cave asks for it when it begins, and lets go when it ends
@@ -774,6 +788,7 @@ final class Shell implements Carrier.Home {
                     buttons.none();
                     buttons.swapab = w.optBoolean("swapab");
                     phone.keep("swapab", buttons.swapab ? "1" : "");
+                    sight.loose();                      // its end would come under the other name, and what is held stay pressed over there
                 }
                 if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
                 if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("cave", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));

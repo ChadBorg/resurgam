@@ -5,7 +5,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** While another screen is on this one, what is pressed here belongs to it: buttons, sticks, fingers, a mouse, a keyboard. Only Back stays ours, and ends it. */
+/** While another screen is on this one, what is pressed here belongs to it: buttons, sticks, fingers, a mouse, a keyboard. Only Back stays ours, and ends it. What the controller is over there, itself or a mouse, Mouse says. */
 final class Hand {
     private final Shell shell;
     private final Sight sight;
@@ -45,7 +45,16 @@ final class Hand {
         }
     }
 
-    private int lx, ly, rx, ry, lt, rt, hat;
+    private int lx, ly, rx, ry, lt, rt, hat, letGo;
+
+    /** What was held when another look began, or when everything was let go of, is nothing any more: the end of it may have come while nobody here heard it. */
+    private boolean on() {
+        boolean on = sight.on();
+        if (on && letGo == sight.letGo()) return true;
+        letGo = sight.letGo();
+        buttons = clicks = lx = ly = rx = ry = lt = rt = hat = 0;
+        return on;
+    }
 
     private void pad() {
         sight.pad((buttons | hat) & 0x7fff, lx, ly, rx, ry, Math.max(lt, (buttons & 1 << 15) != 0 ? 255 : 0), Math.max(rt, (buttons & 1 << 16) != 0 ? 255 : 0));
@@ -53,17 +62,15 @@ final class Hand {
 
     /** true: it went over there. */
     boolean key(KeyEvent e) {
-        if (!sight.on()) {
-            buttons = hat = 0;
-            return false;
-        }
+        if (!on()) return false;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         InputDevice d = e.getDevice();
         boolean letters = d != null && !d.isVirtual() && d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC && !e.isFromSource(InputDevice.SOURCE_GAMEPAD);
         int bit = letters ? 0 : bit(e.getKeyCode());
         if (bit != 0) {
+            if (e.getRepeatCount() > 0) return true;
             buttons = down ? buttons | bit : buttons & ~bit;
-            if (e.getRepeatCount() == 0) pad();
+            pad();
             return true;
         }
         if (!letters || e.getScanCode() <= 0 || e.isSystem()) return false;     // as loud as this device is, that stays its own thing
@@ -81,7 +88,7 @@ final class Hand {
 
     /** Sticks and triggers, or a mouse over the picture. */
     boolean motion(MotionEvent e, View picture) {
-        if (!sight.on()) return false;
+        if (!on()) return false;
         if (e.isFromSource(InputDevice.SOURCE_MOUSE)) return picture != null && mouse(e, picture);
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || e.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
         lx = stick(e, MotionEvent.AXIS_X);
@@ -103,7 +110,7 @@ final class Hand {
 
     /** A finger on the picture. e: in the picture's parent. */
     boolean touch(MotionEvent e, View picture) {
-        if (!sight.on()) return false;
+        if (!on()) return false;
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return mouse(e, picture);
         int what = e.getActionMasked(), one = e.getActionIndex();
         if (what == MotionEvent.ACTION_CANCEL) sight.point(3, 0, 0, 0);

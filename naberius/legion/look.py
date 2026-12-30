@@ -2297,6 +2297,9 @@ class Tale:
                 self.begin("wake", now)
                 continue
             f, tick = self.cave.films[self.film()], (now - self.at) * RATE
+            if gone and self.name.startswith("nod") and (self.wanted() or not self.sleepy()):         # called or touched while he nods off: the rest of it goes four times as fast
+                self.at -= 3 * gone; gone = 0
+                continue
             if tick >= f.long:
                 if f.round < 0:
                     name = self.after(f)

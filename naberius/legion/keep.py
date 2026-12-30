@@ -10,6 +10,7 @@ import base64
 import contextlib
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -24,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAUSES = (3, 10, 30, 60, 300)           # seconds before the next try
 STEADY = 600                            # after so long it counts as running again
 RENEW = 75                              # Legion ends with this when a new version lies ready and nothing is under way
+STUCK = 76                              # and with this when it can't get at its settings
 HIDDEN = 0x08000000 if os.name == "nt" else 0
 
 # The public half of the key that signs the app, too (app/signer.txt). The other half isn't in the repo, and nothing gets past this without it
@@ -77,12 +79,17 @@ def number(app):
 
 
 def read(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            what = json.load(f)
-        return what if isinstance(what, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    for left in range(40, -1, -1):
+        try:
+            with open(path, encoding="utf-8") as f:
+                what = json.load(f)
+            return what if isinstance(what, dict) else {}
+        except PermissionError:         # another program holds it for a moment
+            if not left or os.name != "nt":
+                return {}
+            time.sleep(.25)
+        except (OSError, ValueError):
+            return {}
 
 
 def safe(path, data):
@@ -135,7 +142,7 @@ class Swap:
     def __init__(self, app, folder, port=None, steady=STEADY, pause=3):
         self.app, self.folder, self.at, self.steady, self.pause = app, folder, os.path.join(folder, "updates"), steady, pause
         self.port = port or read(os.path.join(folder, "settings.json")).get("port", 47632)
-        self.mine, self.born = self.only(), time.monotonic()
+        self.mine, self.born, self.blamed = self.only(), time.monotonic(), 0
 
     def only(self):
         """Of two keepers only one may touch anything."""
@@ -156,7 +163,9 @@ class Swap:
         return os.path.join(self.at, *parts)
 
     def now(self):
-        return {"step": "", "number": 0, "added": [], "never": [], "later": 0, **read(self.path("now.json"))}
+        """How far it is. What makes no sense in there counts as not said."""
+        kinds = {"step": str, "number": int, "added": list, "never": list, "later": (int, float)}
+        return {"step": "", "number": 0, "added": [], "never": [], "later": 0, **{k: v for k, v in read(self.path("now.json")).items() if isinstance(v, kinds.get(k, object))}}
 
     def note(self, name="now", **what):
         safe(self.path(name + ".json"), json.dumps({**self.now(), **what}).encode())
@@ -171,7 +180,11 @@ class Swap:
         if self.mine and now["step"] in ("in", "back"):
             self.home()
         elif self.mine and now["step"] == "trial" and now["number"] != number(self.app):        # the setup has put another one here meanwhile
-            self.note(step="")
+            try:
+                self.note(step="")
+            except OSError:                 # a full disk still lets go of something
+                with contextlib.suppress(OSError):
+                    os.unlink(self.path("now.json"))
 
     def put(self):
         """The new one in place of the old one. Whatever goes wrong, the old one stays."""
@@ -224,7 +237,11 @@ class Swap:
             return False
         self.mend()
         os.makedirs(self.app, exist_ok=True)
-        return self.bring(new, number(new), [name for name in os.listdir(new) if os.path.isfile(os.path.join(new, name))], self.now()["never"])
+        names = [name for name in os.listdir(new) if os.path.isfile(os.path.join(new, name))]
+        for name in names:                  # the setup has only just written them. Or they could be in place after a power cut, but empty: this file, too
+            with contextlib.suppress(OSError), open(os.path.join(new, name), "rb+") as f:
+                os.fsync(f.fileno())
+        return self.bring(new, number(new), names, self.now()["never"])
 
     def out(self):
         """The setup takes it out again. That number may be tried another time."""
@@ -275,8 +292,19 @@ class Swap:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{self.port}/hello", timeout=self.pause) as r:
                 what = json.loads(r.read(10000))
             return what if isinstance(what, dict) else {}
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):          # the last one: what answers there is no web page
             return {}
+
+    def another(self):
+        """Legion ended with 0. Whether that's all right: there is another one, or this PC isn't linked at all. Else it couldn't get at its settings, up to 1.1.5 it ends like that."""
+        at, keys = os.path.join(self.folder, "settings.json"), os.path.join(self.folder, "keys.json")
+        linked = set(read(keys)) > {"box"} or os.path.exists(keys + ".broken")          # else damaged ones from long ago mean nothing
+        return not self.mine or "legion" in self.hello() or not (os.path.exists(at) or os.path.exists(at + ".broken") and linked)
+
+    def excused(self):
+        """It says it can't get at its settings. Then the version before can't either. Unless it says so again and again while they are fine."""
+        self.blamed = self.blamed + 1 if read(os.path.join(self.folder, "settings.json")) else 0
+        return self.blamed < 5
 
     def watch(self, p):
         """The first ten minutes of a new one, in which the PC is awake. Why it can't stay, or nothing."""
@@ -288,6 +316,8 @@ class Swap:
             if missed >= most:
                 return "didn't answer"
             for _ in range(6):
+                if p.poll() == STUCK and self.excused():
+                    return ""               # still on trial, after a pause
                 if p.poll() is not None:
                     return "" if p.returncode == 0 and self.hello().get("legion") else "broke off"          # it only may end by itself when there is another one
                 time.sleep(self.pause / 6)
@@ -306,8 +336,14 @@ def said(folder):
     with contextlib.suppress(OSError):
         os.makedirs(folder, exist_ok=True)
         old = os.path.exists(at) and os.path.getsize(at) > 200000
-        return open(at, "wb" if old else "ab")
-    return open(os.devnull, "wb")
+        return open(at, "wb" if old else "ab", buffering=0)     # nothing is left for the closing, that could go wrong, too
+    return open(os.devnull, "wb", buffering=0)
+
+
+def add(out, words):
+    """On a full disk it simply isn't written down. Nobody would be there to start Legion again."""
+    with contextlib.suppress(OSError):
+        out.write(words.encode(errors="replace"))
 
 
 def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=None):
@@ -315,6 +351,8 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
     if swap:
         swap.mend()
     while True:
+        if swap and swap.now()["step"] in ("in", "back"):       # the note about it couldn't be read before
+            swap.mend()
         begun, why = time.monotonic(), ""
         with said(folder) as out:
             try:
@@ -324,11 +362,11 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
                 code = p.wait()
             except OSError as problem:  # the virus scanner is just looking at it, or it is being replaced
                 code = 1
-                out.write(f"{problem}\n".encode(errors="replace"))
-            if code == 0 and not why:
+                add(out, f"{problem}\n")
+            if code == 0 and not why and (not swap or swap.another()):
                 return
             if why or code != RENEW:
-                out.write(time.strftime("%Y-%m-%d %H:%M:%S ").encode() + f"ended with {code}\n\n".encode())
+                add(out, time.strftime("%Y-%m-%d %H:%M:%S ") + f"ended with {code}\n\n")
         if swap and (why or code == RENEW):
             swap.home(why) if why else swap.put()
             tries, idle = 0, 0 if why or swap.now()["step"] == "trial" else idle + 1
