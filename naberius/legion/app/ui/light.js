@@ -120,7 +120,7 @@ void main(){
   if (g.a == 0.) { g = at(rock, p, 0.); z = 0.; amb = .16; dim = 1.; layer = 2; }
   if (g.a == 0.) { g = at(mid, p, 3.); z = -22.; amb = .17; dim = .9; layer = 1; }
   if (g.a == 0.) { g = at(far, p, 6.); z = -50.; amb = .3; dim = .5; layer = 0; }
-  int m = int(g.r * 255. + .5); vec3 col; float own = g.a * 255. / 16. - 8.;
+  int m = int(g.r * 255. + .5); vec3 col; float own = floor(g.a * 255. + .5) / 16. - 8.;
   if (m == 25) col = own > 2.5 ? vec3(1., .83, .86) : own > .5 ? vec3(1., .184, .286) : own > -1.5 ? vec3(.7, .09, .17) : vec3(.36, .05, .1);
   else if (m == 254) col = g.gba;          // MAT.exact: this very colour, whatever light it stands in
   else if (m == 31) col = own > 1. ? vec3(.93, 1., .99) : own > -.5 ? vec3(.56, .89, .88) : own > -2. ? vec3(.27, .5, .51) : vec3(.12, .23, .25);

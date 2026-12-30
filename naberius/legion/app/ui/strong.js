@@ -36,7 +36,7 @@ const ROWS = {
   rightLip: [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .4,   .4,    0,    0],
   rightEar: [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .3,    0,    0]}
 // What one hears, by the names of heard.js: [picture, name, how loud next to how loud it is by itself, which side]
-export const SAYS = [[73, "coils", .5, -.2], [77, "claws", 1, -.25], [77, "split", .9, -.1], [78, "beat", 1, -.1], [80, "wet", .75, 0], [84, "beat", .7, -.1], [91, "beat", .42, -.1], [93, "tap", .4, -.25]]
+export const SAYS = [[72, "coils", .7, -.2], [77, "claws", .56, -.25], [77, "split", .36, -.1], [78, "beat", .62, -.1], [80, "wet", .6, 0], [84, "beat", .5, -.1], [91, "beat", .36, -.1], [93, "tap", .4, -.25]]
 // null outside of it. glove: for glove(), next to flip and same. lamps: the light the stone throws on him and on the book, not on the iron, that has its own. jolt: whole dots. heads: on top of what his faces are otherwise
 export const strong = n => {
   if (n < FROM || n > TO) return null; const r = {}, i = Math.floor(n) - FROM; for (const k in ROWS) r[k] = ROWS[k][i]
