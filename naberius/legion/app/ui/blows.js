@@ -35,11 +35,11 @@ const own = ({S, z, left}) => { const d = left ? -1 : 1, X = S[0] - d * AT[0] * 
 const cloth = (t, a) => { const {X, Y, at} = own(a); return t.lay(nearer(a.z, () => tube(at(a.E), at(a.W))), round(X * t.z), round(Y * t.z), a.left) }, claw = (t, a) => limb(a).hand(t)
 // The poses, and which picture each belongs to. far: the arm with the fist at the guard, near: the other one, always behind it on the same handle
 export const POSES = {
-  A: {far: {S: [111, 90], F: [128, 134], aim: 97, bow: -1}, near: {S: [193, 92], F: [126, 149], aim: 97, bow: 1}, z: 1},
-  U: {far: {S: [162, 126], F: [206, 80], aim: 77, bow: -1}, near: {S: [222, 145], F: [203, 92], aim: 77, bow: 1}, z: .81},
+  A: {far: {S: [111, 90], F: [128, 134], aim: 97, bow: -1}, near: {S: [190, 94], F: [126, 151], aim: 97, bow: 1}, z: 1},
+  U: {far: {S: [162, 126], F: [206, 80], aim: 77, bow: -1}, near: {S: [222, 145], F: [202.6, 94], aim: 77, bow: -1}, z: .81},
   C1: {far: {S: [172, 98], F: [164, 50], aim: 155, bow: 1}, near: {S: [206, 94], F: [174, 45], aim: 155, bow: -1}, z: .83},
   C2: {far: {S: [187, 88], F: [138, 94], aim: 200, seen: .7}, near: {S: [201, 80], F: [150, 90], aim: 200, seen: .7}, z: .88},
-  D: {far: {S: [206, 81], F: [156, 123], aim: 244}, near: {S: [216, 73], F: [162, 111], aim: 244}, z: .92}}
+  D: {far: {S: [205, 83], F: [156, 123], aim: 244, bow: .8, seen: .9}, near: {S: [215, 71], F: [164, 107], aim: 244, bow: .7, seen: .88}, z: .92}}
 const WAY = [[0, {far: {S: [115, 97], F: [77, 146], aim: 90, from: 0, bow: 1}, near: {S: [186, 93], F: [190, 141], aim: 90, from: -90, bow: -.4, seen: .8}, z: 1}], [5, {...POSES.A, near: {...POSES.A.near, F: [146, 146]}}], [7, POSES.A],
   [8, {far: {S: [122, 98], F: [146, 106], aim: 92, bow: -1}, near: {S: [200, 104], F: [146, 120], aim: 92, bow: 1}, z: .95}], [9, {far: {S: [140, 111], F: [172, 82], aim: 82, bow: -1}, near: {S: [211, 123], F: [170, 95], aim: 82, bow: 1}, z: .9}], [10, {far: {S: [155, 121], F: [196, 75], aim: 70, bow: -1}, near: {S: [219, 138], F: [192, 86], aim: 70, bow: 1}, z: .85}],
   [11, POSES.U], [17, POSES.U], [18, POSES.C1], [19, POSES.C2], [20, POSES.D], [24, sunk(POSES.D, 3)]]
