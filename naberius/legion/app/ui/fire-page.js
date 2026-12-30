@@ -17,6 +17,8 @@ const QUICK = ["calm", "like a candle", "lively"], TO = [
   ["warns", "Questions, and what fails", "rift", "It ducks when the mother box asks you something, and chokes when something didn't work."],
   ["looks", "A lost line", "smoke", "Your PC doesn't answer any more: it's blown out and catches again. Until the PC is back, its breath is redder."],
   ["game", "Over a game", "cold", "While you look at another device's screen a small ember stays, and nothing moves in it. Off: the light goes out until you're back."]]
+// It's on, and yet nothing burns: the words of the shell for it, and what the owner reads
+const RESTS = {menu: "It's on, but both rings are switched off in the Thor's own menu, so they stay dark. Switch them on there, and it burns.", battery: "It's on, but it rests: the battery is below 16 % or is being saved. It lights itself when the Thor is on the charger or saves no more.", away: "It's on, but something else is in front of Legion just now. It lights itself when you're back in Legion."}
 // From now on sign() knows them as well. The cracked stone is the very one of "What didn't work". Switched off nothing burns behind it, and it lies in the dark
 const DARK = {4: "3", 3: "2", 2: "1", 1: "k", d: "c", c: "b", b: "a", g: "k", G: "k", H: "k", q: "k"}
 Object.assign(HIS, BURNS, {"rift-": HIS.rift.map(r => r.replace(/./g, t => DARK[t] || t))})
@@ -35,9 +37,10 @@ Object.assign(Main.prototype, {
   fireRow() { return this.burns() && ["Fire in the sticks", () => this.burns()?.on ? "on" : "off", () => this.open(this.firePage()), "sticks", "His fire burns in the rings of light round the sticks. How bright, which colour, and what it answers to.", false, "Open"] },
   firePage() {
     const M = this, f = () => M.burns() || {}, next = (list, now, way) => list[(list.indexOf(now) + way + list.length) % list.length], upto = n => Array.from({length: n}, (_, i) => i + 1), hue = () => HUES.find(h => h[0] === f().hue) || HUES[0]
-    const both = () => f().other && (f().on ? "Bifrost may be at them as well, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it." : "Bifrost colours them just now, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it, then this one lights itself.")
+    // Only what is the matter just now: on and nothing burns, then why. That it lights itself is only said where it does, and not when the owner has switched it off by hand
+    const rests = () => f().on && RESTS[f().why], both = () => f().other && (f().on ? "Bifrost may be at them as well, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it." : `Bifrost colours them just now, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it, then ${f().why === "off" ? "switch this one on" : "this one lights itself"}.`)
     // [name, how it stands, what a press does: 1 one on, -1 one back, sign, words]
-    const R = [["Fire in the sticks", () => f().on ? "on" : "off", () => M.fires({on: !f().on, ...(f().on ? {} : {card: "seen"})}), "sticks", () => both() || (f().on ? "Only burns while Legion is open. When you leave, the light goes back to what you set in the Thor's own menu. If it's off there, it stays off." : "Now the rings show the colour from the Thor's own menu again, without a flicker. If it's off there, they're dark.")],
+    const R = [["Fire in the sticks", () => f().on ? "on" : "off", () => M.fires({on: !f().on, ...(f().on ? {} : {card: "seen"})}), "sticks", () => rests() || both() || (f().on ? "Only burns while Legion is open. When you leave, the light goes back to what you set in the Thor's own menu. If it's off there, it stays off." : "Now the rings show the colour from the Thor's own menu again, without a flicker. If it's off there, they're dark.")],
       ["How bright", () => `${f().bright} of 10`, w => M.fires({bright: next(upto(10), f().bright, w)}), "bright", "The Thor's own menu keeps its brightness, this is only for his fire."],
       ["Colour", () => hue()[1], w => M.fires({hue: next(HUES.map(h => h[0]), hue()[0], w)}), "vial", () => hue()[2]],
       ["How strongly it reacts", () => `${f().wild} of 5`, w => M.fires({wild: next(upto(5), f().wild, w)}), "flame", "1 hardly moves, 5 flares and ducks."],
@@ -52,6 +55,8 @@ Object.assign(Main.prototype, {
     const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S, NAMES[1]), P = page("Fire in the sticks", ["Settings"], R, NAMES[0], i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost(), true] : null)
     return P
   },
+  // Something about the fire has become different, and nobody has pressed anything here: the other app is gone, the battery is nearly empty. The settings and their pages say it at once
+  kindles() { const is = JSON.stringify(this.burns() || 0), was = this.kindled; this.kindled = is; if (was && was !== is && this.page?.tool === "gear") { this.list.fill(true); this.sided() } },
   async bifrost() { const r = await Shell.allow("rings"); this.say(r.words, !r.ok) },
   // Bifrost had the rings before us. The first time that is so, it's said, once. After that only the page says it
   async card() {

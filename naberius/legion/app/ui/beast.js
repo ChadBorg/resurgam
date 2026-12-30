@@ -106,7 +106,7 @@ export function beast(o, {seeps = [0, 0, 0, 0, 0], turn = 0, face = -1, t = 0, l
   s.straight(); return s
 }
 // Its head from the side, as if it looked to the left: a bat's, only longer. Two broad ears, red inside, that lie back when it screams (ear: 0 up, 1 back), a short snout, and over the nose the fold that turns up. 0,0 is where the neck begins
-function skull(s, face, {jaw, ear: e, lid, q}) {
+export function skull(s, face, {jaw, ear: e, lid, q}) {
   const f = l => l.map(([x, y]) => [x * -face * mix(.8, 1, q), y]), a = 40 * jaw * R, c = Math.cos(a), n = Math.sin(a), low = l => f(l.map(([x, y]) => { const X = x + 1, Y = y - 1; return [-1 + X * c + Y * n, 1 - X * n + Y * c] }))
   const lies = (l, by) => { const w = 62 * e * R, C = Math.cos(w), N = Math.sin(w), [ox, oy] = [2.4 + by, -5]; return f(l.map(([x, y]) => { const X = x + by - ox, Y = y - oy; return [ox + X * C - Y * N, oy + X * N + Y * C] })) }          // an ear, laid back from its root
   if (jaw > .12) s.poly([...f([[1, 1], [-5, -.6], [-10.6, -1]]), ...low([[-10.4, 2.4], [-6, 2.4], [0, 1.6]])], M.throat, {flat: true, lift: -.4})
