@@ -5,31 +5,32 @@ import {line, poly, spike, stone, reach} from "./worn.js"
 const {cos, sin, PI, hypot, max, min, round, abs} = Math, R = PI / 180, part = (n, a, b) => max(0, min(1, (n - a) / (b - a))), mix = (a, b, k) => a + (b - a) * k, over = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)]
 export const OFF = 24          // so many pictures: at 0 the whole glove, at the last one the ring alone
 //   which claw lets go when: from the outside inwards, the longest one last
-const LETS = [2.6, 5, 6.2, 3.8, 1.4]
-export const pulls = n => LETS.map(a => { const k = part(n, a, a + 2.8); return k * k * (3 - 2 * k) })
-//   how far the iron has gone, from his elbow (below 0) to the tips of his claws (34)
-const front = n => { const p = pulls(n); return n < 9 ? -reach(p) - 3 : mix(-6, 36, part(n, 9, 17) ** 1.1) }
+const LETS = [2.4, 4.2, 5.2, 3.2, 1.4]
+export const pulls = n => LETS.map(a => { const k = part(n, a, a + 2.6); return k * k * (3 - 2 * k) })
+//   how far from the stone there is still iron: from his elbow first, then from the tips of his fingers, until it has all run together under it
+const left = n => mix(38, 0, part(n, 7.4, 11.2)), back = n => n < 7.8 ? reach(pulls(n)) + 3 : mix(14, 0, part(n, 7.8, 10.6))
 //   the way of the stone over his hand, as hand() measures it: from its seat over the first knuckle down that finger to its claw
 const PATH = [[-4.4, .6], [-11, -4], [-19, -5], [-25.4, -3.4], [-31, 0]]
 const along = (P, k) => { const i = min(P.length - 2, Math.floor(k * (P.length - 1))); return over(P[i], P[i + 1], k * (P.length - 1) - i) }
 // bare, clad: his arm without it and with it, two sheets of the same size. to: where the ring sits on his other hand
 export function creeps(bare, clad, {off: n, lit = .6, to}, {wrist: [X, Y], elbow, roll = 0}) {
-  const s = bare, C = cos(roll * R), S = sin(roll * R), at = ([x, y]) => [X + x * C - y * S, Y + x * S + y * C], ex = elbow[0] - X, ey = elbow[1] - Y, l = hypot(ex, ey) || 1, F = front(n), W = s.w, D = s.data, was = D.slice()
+  const s = bare, C = cos(roll * R), S = sin(roll * R), at = ([x, y]) => [X + x * C - y * S, Y + x * S + y * C], ex = elbow[0] - X, ey = elbow[1] - Y, l = hypot(ex, ey) || 1, W = s.w, D = s.data
   if (clad) {
-    const mine = new Uint8Array(W * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) {
-      const u = x - s.ox + .5 - X, v = y - s.oy + .5 - Y, a = (u * ex + v * ey) / l, p = -(u * C + v * S), q = v * C - u * S, w = p > 0 && p > a ? p : -max(a, -p), jag = F > -7 ? 2.6 * sin(q * 1.15 + 2) + 1.9 * sin(q * .52 + 1) : 0, k = (y * W + x) * 4; if (w > F + jag) { mine[y * W + x] = 1; for (let c = 0; c < 4; c++) D[k + c] = clad.data[k + c] }
+    const L = left(n), Q = back(n); for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) {
+      const u = x - s.ox + .5 - X, v = y - s.oy + .5 - Y, a = (u * ex + v * ey) / l, h = -(u * C + v * S), q = v * C - u * S, hand = h > 0 && h > a, far = hand ? hypot(h - 4.4, (q - .6) * 1.1) : max(a, -h), jag = L < 37 ? 2.2 * sin(q * 1.2 + 2) + 1.4 * sin(h * .9 + 1) : 0, k = (y * W + x) * 4
+      if (far < (hand ? L : Q) + jag) for (let c = 0; c < 4; c++) D[k + c] = clad.data[k + c]
     }
-    // where it has just been his hand is wet: a thin dark red line behind it, and before that its black edge
-    if (F > -7) for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (mine[i] || !was[i * 4 + 3]) continue; const near = r => [r, -r, r * W, -r * W].some(d => mine[i + d] && clad.data[(i + d) * 4 + 3]); if (near(1)) s.put(x, y, M.dark, 0, 0, -2); else if (near(2)) s.put(x, y, M.gore, 0, 0, -1.6) }
   }
-  const go = part(n, 9.6, 15.6), ring = to || at([-40, 4]), tip = at(PATH.at(-1)), head = part(n, 15.6, 18.6), tail = part(n, 17, 20), mid = [(tip[0] + ring[0]) / 2, min(tip[1], ring[1]) - 5], jump = k => over(over(tip, mid, k), over(mid, ring, k), k)
+  const go = part(n, 11.4, 16.8), ring = to || at([-40, 4]), tip = at(PATH.at(-1)), head = part(n, 16.8, 19), tail = part(n, 18, 20), mid = [(tip[0] + ring[0]) / 2, min(tip[1], ring[1]) - 5], jump = k => over(over(tip, mid, k), over(mid, ring, k), k)
   if (head > 0 && tail < 1) {          // over the gap it draws a strand after it, thick in front and drawn out thin behind, with the light on it
     const way = Array.from({length: 13}, (_, i) => jump(mix(tail, head, i / 12))); line(s, way, "gap", [3, 6]); line(s, way, "dark", [1.4, 4]); line(s, way.map(([x, y]) => [x, y - 1]), "worn"); line(s, way.slice(3).map(([x, y]) => [x, y + 1]), "red0")
   }
   if (n < 22) {
-    const [x, y] = head > 0 ? jump(head) : at(along(PATH, go)), shut = part(n, 18.6, 21.6), small = mix(1, .62, shut)
-    if (go > 0) {          // the stone goes on legs: the claws from his cuff. They take hold of his finger, one after the other, and pull it along. On the other hand they close round the finger, and that's the band of the ring
-      const [hx, hy] = head > 0 ? [-1, 0] : [-C, -S], out = part(n, 9.6, 11), step = Math.floor(n) % 2 ? 1 : -1, q = (a, r) => [x + (hx * cos(a * R) - hy * sin(a * R)) * r, y + (hy * cos(a * R) + hx * sin(a * R)) * r]
+    const [x, y] = head > 0 ? jump(head) : at(along(PATH, go)), shut = part(n, 19, 21.6), small = mix(1, .62, shut)
+    if (n > 9.6) {          // the stone goes on legs: the claws from his cuff. They take hold of his finger, one after the other, and pull it along. On the other hand they close round the finger, and that's the band of the ring
+      const [hx, hy] = head > 0 ? [-1, 0] : [-C, -S], out = part(n, 9.6, 11.4), step = Math.floor(n) % 2 ? 1 : -1, q = (a, r) => [x + (hx * cos(a * R) - hy * sin(a * R)) * r, y + (hy * cos(a * R) + hx * sin(a * R)) * r]
+      // the iron hangs under it in threads, and is drawn along
+      if (go > 0 && head < .5) for (const [d, z, m] of [[.34, 3, -1], [.24, -3, 1], [.42, 0, 2]]) { const e = at(along(PATH, max(0, go - d))), c = [(e[0] + x) / 2, (e[1] + y) / 2 + m]; line(s, [[e[0], e[1] + z], [c[0], c[1] + z * .7], [x, y]], "gap", [1.6, 4]); line(s, [[e[0], e[1] + z], [c[0], c[1] + z * .7], [x, y]], "lite", [1, 2]) }
       const legs = [[172, 1], [112, -1], [-122, 1], [36, 1], [-58, -1]]
       for (const [a, turn] of legs) { const b = a + step * turn * 11 * (1 - shut), k = Math.sign(a) || 1, A = q(b, 3.6 * small), B = q(b + k * 6, 9.4 * out * small), E = q(b - k * mix(30, 64, shut), mix(12.6, 9, shut) * out * small); spike(s, A, B, E, mix(3.8, 3, shut), {tones: ["worn", "lip", "lip"]}) }
       const big = 5.6 * small; poly(s, [0, 60, 120, 180, 240, 300].map(a => q(a, big + 1)), "gap"); poly(s, [0, 60, 120, 180, 240, 300].map(a => q(a, big)), "dark")

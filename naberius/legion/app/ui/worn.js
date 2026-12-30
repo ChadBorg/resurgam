@@ -18,9 +18,11 @@ export function spike(s, a, c, b, w, {edge = true, tones = ["dull", "lip", "lip"
 const OPEN = [[[5.6, -8.6], [8.6, -11], [11.6, -11]], [[14.6, -7.4], [18.4, -9.8], [22.2, -8.8]], [[19.6, -4], [24.6, -5.6], [29.6, -3.6]], [[13.4, 3.6], [17.2, 3], [20.8, 5.4]], [[8, 8], [11, 9], [12.8, 12]]]
 //   pull: how far each of them has drawn in, 0 to 1. open: how far they spread, by the dot: 1 three dots wider than at rest, -1 three dots closer
 const drawn = (pull, open) => OPEN.map((f, i) => { const k = pull?.[i] || 0, o = Array.isArray(open) ? open[i] : open || 0, a = [1, f[0][1] * .6]; const p = f.map(([x, y], j) => [x + (j ? -.6 : 0) * abs(o), y + o * (i - 2) * (j ? 1.4 : .7)]), root = over(p[0], a, k); return p.map(([x, y]) => [root[0] + (x - p[0][0]) * (1 - k * k), root[1] + (y - p[0][1]) * (1 - k * k)]) })
+//   when it bites, the points of these two are through the cloth
+const THROUGH = [1, 2]
 export const reach = pull => max(...drawn(pull).map(f => f[2][0]))
-export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, long = 1, wide = 1, side = 1, lit = .6, w = 3.6, dir, drips = [[3, 5]]} = {}) {
-  if (dir) [ux, uy] = dir; const at = ([a, b]) => [x + ux * a * long - uy * b * wide * side, y + uy * a * long + ux * b * wide * side], FAN = drawn(pull, open), J = FAN.map(f => at(f[0])), root = i => at([-1, FAN[i][0][1] * .66])
+export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, dig = 0, bite = 0, long = 1, wide = 1, side = 1, lit = .6, w = 3.6, dir, drips = [[3, 5]]} = {}) {
+  if (dir) [ux, uy] = dir; const at = ([a, b]) => [x + ux * a * long - uy * b * wide * side, y + uy * a * long + ux * b * wide * side], FAN = drawn(pull, open).map((f, i) => bite && THROUGH.includes(i) ? [f[0], f[1], over(f[1], f[2], .45)] : f), J = FAN.map(f => at(f[0])), root = i => at([-1, FAN[i][0][1] * .66])
   // the sleeve under the spikes is plain dark cloth: no buttons, no hem, no light between two of them
   const hull = new Sheet(s.w, s.h, s.ox, s.oy), D = s.data; hull.z = s.z; hull.straight(); hull.poly([J[0], ...FAN.map(f => at([f[2][0] + 1, f[2][1]])), J[4], root(4), root(0)], M.coat, {flat: true})
   for (let i = 0; i < D.length; i += 4) if (D[i + 3] && (hull.data[i + 3] ? [M.coat, M.gold, M.lace, M.lining, M.rim] : [M.gold, M.lace]).includes(D[i])) { D[i] = M.coat; D[i + 1] = D[i + 2] = 128; D[i + 3] = 128 - 22 }
@@ -31,7 +33,16 @@ export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, long = 1, wide 
   for (const [i, j] of J.entries()) line(s, [over(root(i), j, .5), over(root(i), j, .94)].map(([x, y]) => [x + .4, y - .8]), "edge")
   claws(false)
   for (const [i, h] of drips) if (!(pull?.[i] > .1)) { const [x, y] = at(FAN[i][2]); line(s, [[x, y], [x, y + h]], "blood1"); line(s, [[x, y + h - 1.6], [x, y + h]], "blood2") }          // two of them have got through the cloth
+  if (bite) for (const [i, h] of [[1, 9], [2, 6]]) { const [x, y] = at(FAN[i][2]); poly(s, [[x - 1.6, y - 2], [x + 1.4, y - 1.2], [x + 2.2, y + 1.4], [x + .4, y + 2.6], [x - 1.4, y + 1]], "gap"); line(s, [[x - .6, y - 1], [x + 1, y + 1.4]], "blood1"); line(s, [[x + .4, y + 2], [x + .4, y + 2 + h * bite]], "blood1"); line(s, [[x + .4, y + h * bite], [x + .4, y + 2 + h * bite]], "blood2") }
+  if (dig) digs(s, [x, y], dig)
   s.late?.(); s.late = null
+}
+// Now and then a tendril comes out from under the plates, stands up like a sting and goes into his upper arm. dig: up to .5 it rises and leans back, at 1 it's in, and there it's wet
+const digs = (s, [X, Y], k) => {
+  const up = min(1, k * 2), into = max(0, k * 2 - 1), at = ([x, y]) => [X + x, Y + y], A = [9, -4], tip = over(over(A, [12, -23], up), [2.6, -13.6], into), m1 = over(over(A, [18, -9], up), [19, -13], into), m2 = over(over(A, [19, -19], up), [12, -23], into)
+  const p = Array.from({length: 19}, (_, i) => { const q = i / 18, a = over(over(A, m1, q), over(m1, m2, q), q), b = over(over(m1, m2, q), over(m2, tip, q), q); return at(over(a, b, q)) })
+  line(s, p, "gap", [6, 3.4]); line(s, p, "lite", [3.6, 1.6]); line(s, p.slice(0, -4).map(([x, y]) => [x - .8, y + .8]), "red0"); line(s, p.slice(1, -3).map(([x, y]) => [x + .5, y - .9]), "worn"); if (into < .6) spike(s, p[13], p[16], p[18], 2.6, {tones: ["worn", "lip", "lip"]})          // its sting is one of the claws, small
+  if (into === 1) { const [x, y] = at(tip); poly(s, [[x - 3, y - .8], [x + 1.4, y - 1.6], [x + 2.4, y + .6], [x, y + 2.4], [x - 2.6, y + 1.4]], "blood0"); line(s, [[x - 1, y + 1], [x - .8, y + 4]], "blood1"); dot(s, x, y, "blood2") }
 }
 //   his hand in it, for each way he holds it: the plate over its back, the fingers (knuckle, two bends, where the claw begins, where it bends, its point), the thumb, the stone, the cracks
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
