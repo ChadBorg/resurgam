@@ -1872,8 +1872,10 @@ def rename_new(old, new):
 
 
 def apart(path, folder):
-    """Whether they lie on two drives, where nothing can be renamed from one to the other."""
-    return os.stat(path).st_dev != os.stat(folder).st_dev
+    """Whether they lie on two drives, where nothing can be renamed from one to the other. The folder may not be there yet."""
+    while not os.path.isdir(folder) and folder != os.path.dirname(folder):
+        folder = os.path.dirname(folder)
+    return os.path.exists(folder) and os.stat(path).st_dev != os.stat(folder).st_dev
 
 
 def slim():
@@ -3802,7 +3804,8 @@ class Box:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            if not self.fits(size - have):
+            two = "box" in to and apart(self.at, self.folder)          # his folder is on another drive
+            if not self.fits(size - have + size * ("box" in to and len(to) > 1 and not two)) or two and room(self.folder) < size + (1 << 28):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as out:
                 out.write(body)

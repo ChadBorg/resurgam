@@ -315,8 +315,22 @@ def wrong_clock():
         p.off()
 
 
+def room_for_all():
+    """Whether there is room for all of it is said with the first piece, not when everything has been sent."""
+    p, size, spare = PC("room", "go", "thor"), 10 << 20, 1 << 28; n = iter(range(16, 99))
+    def first(to, here, there, two=False):
+        """here, there: how often it fits beside Legion's own folder and in the owner's."""
+        with instead(L, "room", lambda at: int(size * (there if at == p.folder else here)) + spare), instead(L, "apart", lambda *_: two):
+            return p.piece("go", f"{next(n):x}" * 8, "a.bin", 0, size, b"x" * 100, to)[1].get("problem")
+    want("for the PC and the Thor it needs two rooms", [first("box,thor", *[k] * 2) for k in (.5, 1.5, 2)], ["full", "full", None])
+    want("for one of them only one", [first(to, k, k) for to in ("box", "thor") for k in (.5, 1)], ["full", None] * 2)
+    want("the owner's folder on another drive: room on both", [first("box", *k, True) for k in ((1, .5), (.5, 1), (1, 1))], ["full", "full", None])
+    want("for the Thor alone that drive doesn't matter", first("thor", 1, 0, True), None)
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
