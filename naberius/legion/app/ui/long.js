@@ -42,9 +42,9 @@ export function long(s, {cock = 0, ears = cock, spin = 0, lit = .5, fire = false
   const g = {...ALL, ...grown}, k = kit(s), {part, steel, line} = k, [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), END = 46 + 30 * g.reach
   s.group(() => {
     if (g.wing < 1) { const f = 1 - g.wing + .5 * g.open; laid(s, [14, 6], 74 * g.open, [-2 * g.open, 2 * g.open], () => wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f])) }
-    if (END > 16) barrel(k, 14, END, -2, 4); if (split) burst(s, k, split, fire2); if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
-    comes(s, "thigh", g.thigh, () => PIECE.thigh(s, k)); g.knuckles.forEach((v, i) => comes(s, "knuckle", v, () => PIECE.knuckle(s, k, i), i)); g.ribs.forEach((v, i) => comes(s, "rib", v, () => PIECE.rib(s, k, i), i))
-    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under", blind)); if (g.skull < 1 && END > 20) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); if (END > 16) mouth(k, END - 2, -3, 5); if (g.skull >= 1 && gape < .1) pinch(k, 1); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over", blind))
+    if (END > 16) barrel(k, 14, END, -2, 4);  if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
+    comes(s, "thigh", g.thigh, () => PIECE.thigh(s, k)); g.knuckles.forEach((v, i) => comes(s, "knuckle", v, () => PIECE.knuckle(s, k, i), i)); if (split && !fire2) burst(s, k, split, false); g.ribs.forEach((v, i) => comes(s, "rib", v, () => PIECE.rib(s, k, i), i))
+    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under", blind)); if (g.skull < 1 && END > 20) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); if (END > 16) mouth(k, END - 2, -3, 5); if (split && fire2) burst(s, k, split, true); if (g.skull >= 1 && gape < .1) pinch(k, 1); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over", blind))
     if (g.dock > 0) comes(s, "dock", g.dock, () => butt(s, k, g))
     works(s, k, {spin, hot, glow, lit, fire, air, gem: g.skull > 0}); const h = 1 - g.head; if (h > .1) sinew(k, h); laid(s, [-8, 4], 34 * h, [7 * h, -12 * h], () => head(s, k, cock, ears, hot, glow, lit, eyes)); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k, !g.neck))
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
@@ -88,7 +88,8 @@ function skull(s, {part, steel, line}, hot, glow, lit, gape, which, blind) {
 const pinch = ({part, steel, line}, k) => { const d = 2.4 * k; steel([[BITE - 7, -2.6], [BITE + 5, -2.6], [BITE, -2 + d]], -3, M.dark); steel([[BITE - 5, 4.8], [BITE + 6, 4.8], [BITE + 1, 4 - d]], -3, M.dark); for (const [a, b] of [[[BITE + 5, -2], [BITE + 2, 0]], [[BITE + 6.4, 3.6], [BITE + 3, 2]], [[BITE - 6, -1.4], [BITE - 3, .4]]]) line([a, b], 1.6 * k, SILVER) }
 // It couldn't get out in front, so it got out here: two lips, lengthwise, one bent up and one down, and between them what burned. v: how far apart. fire: it's still coming
 function burst(s, {part, steel, line}, v, fire) {
-  const x0 = 21, x1 = 43, top = [[x0, 0], [27, -1.4 - 3.4 * v], [34, -2 - 7 * v], [40, -2 - 5 * v], [x1, -.4]], low = [[x0, 2], [28, 3 + 3 * v], [35, 3.6 + 6.4 * v], [40, 3.6 + 4 * v], [x1, 2.4]]
-  s.poly([...top, ...[...low].reverse()], fire ? M.ember : M.dark, {flat: true, lift: fire ? 1.6 : -3}); if (fire) s.poly([[x0 + 3, .6], [30, -1 - 2.6 * v], [38, -1 - 3 * v], [x1 - 1, 1], [37, 2 + 3 * v], [29, 2 + 2 * v]], M.white, {flat: true, lift: 3}); else line([[24, 1], [31, .6], [38, 1.4]], -1.6, M.ember)
-  for (const [p, d] of [[top, -1], [low, 1]]) part(() => { const q = open(p, 3); steel([...q, ...q.map(([x, y], i) => [x + (i > 6 ? 1 : 0), y + d * (1.2 + 1.6 * Math.sin(Math.PI * i / (q.length - 1)) + (i % 3 === 1 ? .9 : 0))]).reverse()], fire ? -2 : .4, SILVER) })
+  const up = [[18, .4], [23, -1], [25, -.4], [29, -4.4], [31, -3], [35, -8], [36.6, -4.6], [40, -5], [43, 0]], low = [[18, 1.6], [23.6, 2.6], [26, 2.4], [30, 6], [32, 4.6], [36, 9.4], [38, 5.4], [43, 2]], open = l => l.map(([x, y]) => [x, 1 + (y - 1) * (.3 + .7 * v)])
+  s.poly([...open(up), ...open(low).reverse()], fire ? M.ember : M.dark, {flat: true, lift: fire ? 3 : -3}); if (!fire) line([[24, 1], [31, .6], [38, 1.4]], -1.6, M.ember)
+  // the torn metal: tongues of it, bent out and back, each its own length
+  for (const [x, z, l, w] of [[25, -1, 6, 2.4], [30, -1, 9, 2.8], [36, -1, 11, 3], [41, -1, 6, 2.2], [24, 1, 5, 2.2], [31, 1, 10, 3], [37.6, 1, 8, 2.6]]) { const y = 1 + z * (2 + 3 * v), L = l * v; part(() => steel([[x + w, y - z * 1.4], [x + w * .7, y + z * L * .5], [x - 3 * v - 1, y + z * L], [x - w * .8, y + z * L * .4], [x - w, y - z * 1.4]], fire ? -3 : .2, SILVER)) }
 }

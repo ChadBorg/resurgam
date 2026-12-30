@@ -28,11 +28,11 @@ function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} =
 const crosses = (s, k, was) => { const d = s.data, own = d.slice(); guard(s, k); for (let i = 0; i < d.length; i += 4) { if (own[i] === was[i] && own[i + 3] === was[i + 3] || own[i] === M.dark || own[i] === d[i] && own[i + 3] === d[i + 3]) continue; const over = d[i] === M.iron; for (let j = 0; j < 4; j++) d[i + j] = own[i + j]; if (over) d[i + 3] = Math.max(16, own[i + 3] - 20) } }
 // Whatever was drawn since `was` gets darker by so many steps, black as in a cinder; only its fire doesn't. The gun is always a step darker than his hand: else black lies on black, and nobody finds his fingers
 const NIGHT = .9, blackens = (d, was, by) => { for (let i = 0; i < d.length; i += 4) if (d[i] !== M.ember && (d[i] !== was[i] || d[i + 3] !== was[i + 3])) d[i + 3] = Math.max(16, d[i + 3] - Math.round(16 * by)) }
-// He fires it with its jaws shut: the light can't get out, so it runs from the chamber both ways through all of it. Bones and steel stay black, every joint burns, and what's skin glows. thru: how far it has got, 0 to 1
+// He fires it with its jaws shut: the light can't get past the teeth, so it runs from the chamber forward to them and backwards through all of it; before them the barrel stays dark. Bones and steel stay black, every joint burns, and what's skin glows. thru: how far it has got, 0 to 1
 function inside(s, was, thru, X, Y, aim) {
   const d = s.data, a = -aim * R, c = Math.cos(a), n = Math.sin(a), set = (i, m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = Math.max(1, Math.min(255, 128 + Math.round(16 * l))) }, far = 80 * thru
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    const i = (y * s.w + x) * 4, m = d[i]; if (!d[i + 3] || m === was[i] && d[i + 3] === was[i + 3]) continue; const u = Math.abs((x - s.ox - X) * c + (y - s.oy - Y) * n - 6), k = far - u; if (k < 0) continue; const hot = Math.max(0, 1 - k / 14) * (thru < 1)          // hot: the front of it, just passing
+    const i = (y * s.w + x) * 4, m = d[i]; if (!d[i + 3] || m === was[i] && d[i + 3] === was[i + 3]) continue; const t = (x - s.ox - X) * c + (y - s.oy - Y) * n, u = Math.abs(t - 6), k = far - u; if (k < 0 || t > 65.5) continue; const hot = Math.max(0, 1 - k / 14) * (thru < 1)          // hot: the front of it, just passing
     if (m === M.dark) set(i, hot > .5 ? M.white : M.ember, 2.6 - .02 * u); else if (m === M.eye || m === M.ember) set(i, M.white, 3); else if (m === M.lining || m === M.batEar || m === M.throat || m === M.tongue) set(i, M.ember, 1.2 + hot - .02 * u); else if (m === M.batRim) set(i, M.ember, hot > .5 ? 1 : -1.6); else set(i, M.dark, -4)
   }
 }
@@ -45,7 +45,7 @@ export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin =
   s.turn(0, 0, -aim, 1, X, Y); try {
     // beyond the gun: his palm, pressed against the back of the grip
     hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), -1.2, FUR) }, [M.pelt, -5])))
-    const of = {cock, ears: ears ?? .15 * cock, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}, bare = d.slice(); as(1, () => (grown ? long(s, {...of, gape, cracks, grown, split, blind, fire2: thru > 0}) : revolver(s, big ? "grown" : "slim", of)))
+    const of = {cock, ears: ears ?? .75, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}, bare = d.slice(); as(1, () => (grown ? long(s, {...of, gape, cracks, grown, split, blind, fire2: thru > 0}) : revolver(s, big ? "grown" : "slim", of)))
     blackens(d, bare, dark + NIGHT); if (thru) inside(s, bare, thru, X, Y, aim)
     // As long as he doesn't mean it, his trigger finger lies stretched along the frame, on the far side: one sees it through the ring, and its claw before it. Then it's drawn back and goes in
     if (pull < .5 && neck < .1) { const v = Math.min(1, pull * 2.6); as(3, () => limb(s, k, [[-6, 17.8], [4 - v, 15.8], [15 - 8 * v, 13.6 + 2 * v]], [5.6, 5.6, 5], [[16 - 8 * v, 13.4 + 2.2 * v], [19.6 - 9 * v, 12.8 + 3.2 * v], [23 - 11 * v, 13 + 4.2 * v]], {lit: 3})); trigger(s, k); guard(s, k) }

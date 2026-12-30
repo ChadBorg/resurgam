@@ -34,17 +34,19 @@ export function drum(s, {over}, [x0, y0, x1, y1], {spin, hot, glow, lit, fire}) 
 }
 // The hammer is its head on a short neck, turned half to us: it bites into the cylinder over the strap. Two eyes and two ears, so it's a bat however the gun is turned. Its ears stand, wherever its head tilts to; while a thumb pulls it back by them they lie flat, and its mouth comes open
 const FAR = [[[0, -8.6], [-3.4, -12.6], [-13, -18.4], [-10.4, -11.8], [-6, -8.4]], [[-3, -8], [-4.6, -12], [-3.4, -16.4], [1.4, -12.6], [2.6, -7]]], NEAR = [[[-5.4, -8], [-11, -13.4], [-20.4, -16.4], [-17.4, -8], [-10.4, -2.4]], [[-5, -7], [-7, -12.4], [-13.8, -15.8], [-14.6, -9.6], [-11, -3]]]
+const small = (l, x, y) => l.map(q => q.map(([a, b]) => [x + (a - x) * .74, y + (b - y) * .74]))
 const FAR_IN = [[[-3, -9.6], [-5, -12], [-10.8, -16], [-8.6, -11.8], [-5.4, -9.4]], [[-1.6, -9], [-2.8, -11.6], [-2.6, -14], [.4, -11.8], [.8, -9]]], NEAR_IN = [[[-8.2, -7.6], [-11.8, -11.2], [-18, -14], [-15.6, -8.4], [-10.8, -4.6]], [[-6.6, -7.6], [-8, -11.4], [-12.4, -13.4], [-12.4, -9], [-10, -5.4]]]
+const EARS = [small(FAR, -2, -8), small(FAR_IN, -2, -8), small(NEAR, -8, -5), small(NEAR_IN, -8, -5)]
 export function head(s, {part, steel, line}, cock, ears, hot, glow, lit, eyes = 1) {
   const at = deg => a => spun(a, [-8, 4], deg), tip = a => spun(a, [0, -1], -14), up = at(-32 * cock), p = a => up(tip(a)), n = at(-14 * cock), B = M.bat, of = 1, I = M.iron, rise = ([a, b]) => spun(a.map((q, i) => q.map((v, j) => v + (b[i][j] - v) * (1 - ears))), [-3, -7], 38 * cock * (1 - ears)), eye = lit > .1 ? [hot, glow] : [M.eye, 0]
   part(() => steel(n([[-3, 1.4], [-3.4, -2], [-8.4, -2], [-9.6, 0], [-8.6, 1.8]]), of, B), M.batRim, -.8)
-  part(() => { steel(p(rise(FAR)), of, B); steel(p(rise(FAR_IN)), -2.4, M.lining) }, M.rim, .8)
+  part(() => { steel(p(rise(EARS[0])), of, B); steel(p(rise(EARS[1])), -2.4, M.lining) }, M.rim, .8)
   part(() => {
     steel(p([[-9.6, -7], [-6, -9.6], [0, -9.4], [3, -7.4], [4.4, -4], [4, -1.8], [1.6, -.4], [-3, -.4], [-7.4, -.6], [-10.4, -3.4]]), of, B); line(p([[-6, -8.6], [-1, -8.4]]), -1, I); steel(p([[-1.4, -3.2], [-.6, -5.8], [.6, -8.8], [1.8, -5.8], [2.8, -3.2]]), -1.6, I); line(p([[.6, -8], [.7, -4]]), .6, I)          // the leaf on its nose, and no two holes: that's a pig
     if (eyes < .3) { line(p([[-3.6, -1.6], [3, -1.4]]), -.6, I); steel(p([[-3.4, -.6], [2.6, -.4], [2, 1], [-2.6, 1]]), 0, B) } else { steel(p([[-4.6, -2.6], [3.6, -2.6], [2.6, -.4 + 2 * cock], [-3.4, -.4 + 2.4 * cock]]), -.4, M.throat); for (const x of [-2.6, 2.4]) { steel(p([[x - 1.4, -2.6], [x + 1.6, -2.6], [x + .8, 2], [x - .8, 2]]), 0, M.dark); line(p([[x, -2.4], [x, 1.4]]), 3, M.white) } }
     if (eyes < .3) { s.dot(...p([[-5.6, -5.4]])[0], M.dark, 0, 3, 1); s.dot(...p([[2.6, -5.8]])[0], M.dark, 0, 2, 1); if (lit > .1) s.dot(...p([[-5, -5.4]])[0], hot, -2 + lit, 2, 1) } else { s.dot(...p([[-5.6, -6]])[0], eye[0], eye[1] + .6, 3, 2); s.dot(...p([[-4.6, -5.4]])[0], eye[0], eye[1] + 2, 1, 1); s.dot(...p([[2.8, -6.4]])[0], eye[0], eye[1] + .6, 2, 2); s.dot(...p([[2.8, -5.6]])[0], eye[0], eye[1] + 1.6, 1, 1) }
   }, M.rim, .8)
-  part(() => { steel(p(rise(NEAR)), of, B); steel(p(rise(NEAR_IN)), eyes < .3 ? -1.4 : -.2, M.lining) }, M.rim, .8)
+  part(() => { steel(p(rise(EARS[2])), of, B); steel(p(rise(EARS[3])), eyes < .3 ? -1.4 : -.2, M.lining) }, M.rim, .8)
 }
 // The grip stands steep, as on a real one, and thread crosses on it in small diamonds
 export const FRONT = arc([[-2, 14.4], [-5.6, 16.4], [-8.2, 20], [-10, 24.6], [-12.4, 29.8], [-12.4, 33.6]]), BACK = arc([[-11, 6.4], [-14.2, 8.8], [-17.2, 12.6], [-19.6, 18.4], [-21.6, 25.4], [-23.6, 32.4]])
