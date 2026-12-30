@@ -79,9 +79,9 @@ function* weighs(me, {G, to, waits, at}) {
   // it takes his hand down with it, onto the arm of the chair. The wood gives, and dust comes off it
   yield* to(HOLD.low, 4, ease.in, k => { sinks(4 * k); l.tip = Math.round(lerp(0, -14, k)); l.y = Math.round(lerp(-4, 1, k)); m.down = .4 + .5 * k; m.y = Math.round(2 * k); G.lit = 1 - .7 * k; G.blow = k }); me.onSound?.("thud"); me.onFeel?.("thud"); s.sag = 2; s.hop = 1; const q = me.rand
   for (let i = 0; i < 12; i++) { const d = i % 2 ? 1 : -1; me.puff(-52 + d * 9, -48, {vx: d * (.4 + 1.3 * q()), vy: -.2 - .7 * q(), g: .04, slow: .9, life: 12 + Math.floor(14 * q()), m: M.bone, lift: -2 + 1.6 * q(), fade: .16}) } me.run((function* () { for (const [v, n] of [[-2, 3], [1, 4], [-1, 4], [0, 1]]) { s.draught[4] = s.draught[2] = v; yield n } })())
-  yield* to({wrist: [55, -57], aim: -33}, 2, ease.out); sinks(5); s.hop = 0; yield* to({wrist: [55, -60], aim: -26, blow: .2}, 4); s.sag = 0; r.tip = 4; yield* waits(P(9))
+  yield* to({wrist: [55, -57], aim: -33}, 2, ease.out); sinks(5); s.hop = 0; yield* to({wrist: [55, -60], aim: -26, blow: 1.25}, 4); s.sag = 0; r.tip = 4; yield* waits(P(9))
   // up again, in two pulls. In between it nearly gets the better of him
-  yield* to({...HOLD.half, lit: .55, blow: .5}, 9, ease.both, k => { sinks(5 - 3 * k); m.down = .9 - .5 * k }); yield* to({wrist: [65, -58], aim: 8}, 3); yield* waits(3); yield* to({...HOLD.aim, aim: 66, lit: .9, blow: .9}, 10, k => (k < 1 ? back(k) : 1), k => { sinks(2 - 2 * k); l.tip = Math.round(lerp(-14, -6, k)); l.y = Math.round(lerp(1, -4, k)); m.down = .4 - .4 * k; m.y = Math.round(2 - 2 * k) }); yield* to({aim: AIM, blow: .4}, 3); G.aim = AIM
+  yield* to({...HOLD.half, lit: .55, blow: .8}, 9, ease.both, k => { sinks(5 - 3 * k); m.down = .9 - .5 * k }); yield* to({wrist: [65, -58], aim: 8}, 3); yield* waits(3); yield* to({...HOLD.aim, aim: 66, lit: .9, blow: .9}, 10, k => (k < 1 ? back(k) : 1), k => { sinks(2 - 2 * k); l.tip = Math.round(lerp(-14, -6, k)); l.y = Math.round(lerp(1, -4, k)); m.down = .4 - .4 * k; m.y = Math.round(2 - 2 * k) }); yield* to({aim: AIM, blow: .4}, 3); G.aim = AIM
 }
 // ---- one shot
 function* fires(me, H, gun, b) {
