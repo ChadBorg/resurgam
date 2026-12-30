@@ -132,7 +132,8 @@ def passed():
 
 def stumbles():
     """One error while it listens doesn't close it for good."""
-    w = house("stumbles"); ear, fails = w.door.ear, [OSError(24, "Too many open files")]
+    w = house("stumbles"); store = f"{w.at}/go/state/door"; put(f"{store}/0123456789abcdef", "half"); put(f"{store}/note.txt", "x"); w.door.close()
+    w.heads["go"].door = w.door = D.Door(w.heads["go"], L, f"{run}/stumbles/again", check=False).open(); want("halves of an earlier run are cleared away, and nothing else", os.listdir(store), ["note.txt"]); ear, fails = w.door.ear, [OSError(24, "Too many open files")]
     class Ear:
         def accept(self):
             c = ear.accept()

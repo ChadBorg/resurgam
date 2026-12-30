@@ -147,6 +147,7 @@ class Door:
     # coming and going
     def open(self):
         """Listens. Doesn't keep the service from anything else if that doesn't work."""
+        self.sweep()
         folder = os.path.dirname(self.at)
         os.makedirs(folder, mode=0o700, exist_ok=True); os.chmod(folder, 0o700)
         with contextlib.suppress(FileNotFoundError):
@@ -160,6 +161,15 @@ class Door:
         self.ear.listen(16)
         threading.Thread(target=self.hark, daemon=True).start()
         return self
+
+    def sweep(self):
+        """What a program was just saving into another device (do_put) when the power went: nobody comes back for it."""
+        store = os.path.join(self.me.at, "door")
+        with contextlib.suppress(OSError):
+            for n in os.listdir(store):
+                if re.fullmatch(r"[0-9a-f]{16}", n):
+                    with contextlib.suppress(OSError):
+                        os.unlink(os.path.join(store, n))
 
     def close(self):
         with contextlib.suppress(OSError):
