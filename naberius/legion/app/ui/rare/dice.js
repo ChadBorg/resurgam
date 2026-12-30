@@ -1,7 +1,7 @@
 // When something rare comes. Only chance with a memory, no page and no drawing: so ten thousand openings can be tried in a second.
 // Set "a" takes both screens, set "b" only the lower one. Each has its own pile: what was seen goes to the bottom, and any other comes first.
 // Nobody sees two in a day, none in the first days, and a long dry spell ends.
-const OUT = ["09", "10"]          // whatever is named in here stays away, and nothing else changes: ["06"], for example
+const OUT = ["09"]          // whatever is named in here stays away, and nothing else changes: ["06"], for example
 const some = names => names.filter(n => !OUT.includes(n))
 export const SETS = {a: {names: some(["02", "04", "10"]), one: 60}, b: {names: some(["01", "03", "05", "06", "09"]), one: 30}}
 const DAY = 864e5, FIRST = 4, LEAST = 8, LONG = 21, MONTH = 30, ONCE_MORE = 2.5, REST = 5          // days without any, openings without any; from when on the days themselves help, and when they make sure. When everything there is was seen: how much rarer they get, and how many days lie between two at least
