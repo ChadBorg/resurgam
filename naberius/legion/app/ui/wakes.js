@@ -43,7 +43,7 @@ function flip(c) {
   if (!w || quiet() || !c.isConnected) { if (w) { stops(c); w.at = open(w.goal) ? 1e9 : 0; still(c, Math.max(0, w.goal)) } return turned(c, to) }
   const ms = w.struck >= 0 ? 40 : soon(w, performance.now()); if (ms) { c.late = setTimeout(flip, ms, c); return } if (small?.c === c) ends()
   if (w.goal !== 2) { stops(c); w.ups.push(performance.now()); w.at = open(w.goal) ? 1e9 : 0; c.dataset.sign = to; c.lit = null; still(c, Math.max(0, w.goal)); return }          // the candle isn't there: it's simply the other one
-  stops(c); c.dataset.sign = to; w.left = from; w.at = 1e9; w.up = true; hits(c, to === state(to) ? m.on : m.off || m.on.toReversed().map(([ms, base, ...own]) => [ms, 1 - base, ...own]))
+  stops(c); c.dataset.sign = to; w.left = from; w.at = 1e9; w.up = true; hits(c, to === state(to) ? m.on : m.off || [...m.on].reverse().map(([ms, base, ...own]) => [ms, 1 - base, ...own]))
 }
 // One after the other they answer, from the first to the last, and lie down again
 export const greets = l => l.forEach((c, i) => setTimeout(() => { if (c.isConnected) strike(c, true) }, i * 110))
