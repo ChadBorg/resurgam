@@ -117,6 +117,8 @@ function learn(name) {
   // its knots are where a crack begins or ends. The two highest that lie apart carry a flame, one high, one low
   const ends = []; for (const l of LINES[name]) { const q = l.split(" "); for (const v of [q[0], q[q.length - 1]]) { const p = v.split(",").map(Number); if (!ends.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < 2.6)) ends.push(p) } }
   ends.sort((a, b) => a[1] - b[1] || (a[0] * 7 + k.charCodeAt(0)) % 5 - (b[0] * 7 + k.charCodeAt(0)) % 5); ENDS[name] = ends; const [one] = ends, two = ends.find(e => Math.abs(e[0] - one[0]) > 3 && e[1] < 7), high = +(k.charCodeAt(k.length - 1) % 3 > 0); TONGUES[name] = [[one[0], two ? high : 1], ...(two ? [[two[0], 1 - high]] : [])]
+  // on a word the flames are low and stand in the middle of its first and its last letter, on top of it
+  if (words(name)) { const w = [...(WORDS[k] || k.toUpperCase())].map(c => SMALLS[c][0][0].length), all = LAID[name][0].length; TONGUES[name] = [[w[0] >> 1, 0], [all - 1 - (w.at(-1) >> 1), 0]] }
   lights(name); const R = LAID[name]; RUN[name] = new Map(); CRACK[name] = cracks(name); FAR[name] = fars(name, R); SHINE[name] = shines(name, R)
 }
 // ---- the nail, where the button sits on the Thor: X above, A right, B below, Y left. It goes with the letter that's printed there, so turning A and B round in the settings doesn't move it
@@ -177,13 +179,15 @@ function laid(name, n, F, p, ox = 0, y0 = 0) {
   // Behind the front the light stays only in the cracks and right beside them. The rest chars, the knots first, and on what looks up grows ash
   // Let go early, the front runs on, and each dot cools from when it caught fire. What was held for a purpose and let go too soon stays bone from there on
   // Lit again when it was as good as out, it catches like the first time, only out of its own ash instead of bone
-  const open = Math.min(1, (T - 50) / 110), cracks = CRACK[name], far = FAR[name], tick = Math.floor(T / 140), slow = Math.floor(T / 560), front = side ? 3 + T * .12 : out ? .8 + T * .06 : 1.9 + T * .075, ember = (k, i, w) => (w < 2 ? F[i ? 3 : 2] : CHAR[k])
+  const open = Math.min(1, (T - 50) / 110), cracks = CRACK[name], far = FAR[name], tick = Math.floor(T / 140), slow = Math.floor(T / 560), front = side ? 3 + T * .12 : out ? .8 + T * .06 : 1.9 + T * .075, ember = (k, i, w) => (small ? F[T < 600 || n.cool != null ? (i ? 5 : 4) : i ? 4 : 3] : w < 2 ? F[i ? 3 : 2] : CHAR[k])
   // it goes out dot by dot, the cracks last: glowing, black, grey, and bone again
-  const fades = (h, k, i, u, w, bone) => (h < .1 ? (w ? ember(k, i, w) : F[6 - (u > .45)]) : h < .3 ? (w ? (w < 2 && i ? F[2] : CHAR[k]) : F[5 - (u > .6)]) : h < .46 ? (w ? CHAR[k] : F[3]) : h < .6 ? CHAR[k] : h < .8 ? ASH[k] : bone)
+  // a word this small keeps its whole shape all the while: no part of it goes black before the others, or an F is a Y
+  const fades = (h, k, i, u, w, bone) => (small ? (h < .12 ? (w ? ember(k, i, w) : F[6]) : h < .28 ? F[i || !w ? 5 : 4] : h < .42 ? F[i || !w ? 4 : 3] : h < .56 ? F[3] : h < .8 ? ASH[k] : bone) : h < .1 ? (w ? ember(k, i, w) : F[6 - (u > .45)]) : h < .3 ? (w ? (w < 2 && i ? F[2] : CHAR[k]) : F[5 - (u > .6)]) : h < .46 ? (w ? CHAR[k] : F[3]) : h < .6 ? CHAR[k] : h < .8 ? ASH[k] : bone)
   for (const [x, y, k, X, Y] of dots) {
     // the rim of a dish stays what it is, but while something is held for a purpose the fire runs round on it
     const rim = bowl && !inner(x, y), L = n.long && (!bowl || rim), C = n.dull ? DULL : rim ? stud ? SLICE : RIM : stud ? SUNK : bowl ? SMALLEST : small || typed && QUIETER[name.slice(2)] ? QUIET : BONES; if (rim && (!n.long || n.dull)) { put(X, Y, C[!stud && (n.hot || n.cool != null && n.t < 24) ? OTHER[k] : k]); continue }
-    const i = {a: 2, b: 1, d: 1, c: 0}[k], e = rim ? 11.8 * Math.min(CUT(x, y) % 1, 1 - CUT(x, y) % 1) : out ? Math.hypot(FROM[name][0] - x, FROM[name][1] - y) : end(x, y), u = cracks.get(key2(x, y)), w = Math.min(bowl && !rim || small ? 1 : 2, far.get(key2(x, y))), h0 = hash(x * 5 + 1, y * 3); let c = k === "a" && !n.dull && !rim && SHINE[name].has(key2(x, y)) ? "e2d4bd" : C[k]
+    // A small word burns evenly, only its foot is darker: the arm of an F is a single dot, and in the shade
+    const i = small ? +(y < R.length - 1) : {a: 2, b: 1, d: 1, c: 0}[k], e = rim ? 11.8 * Math.min(CUT(x, y) % 1, 1 - CUT(x, y) % 1) : out ? Math.hypot(FROM[name][0] - x, FROM[name][1] - y) : end(x, y), u = cracks.get(key2(x, y)), w = Math.min(bowl && !rim || small ? 1 : 2, far.get(key2(x, y))), h0 = hash(x * 5 + 1, y * 3); let c = k === "a" && !n.dull && !rim && SHINE[name].has(key2(x, y)) ? "e2d4bd" : C[k]
     if (n.hot || n.cool != null) {
       // by how many dots the front is past this one, and for how many ms
       const d = L ? (Math.max(.02, n.burnt) - RUN[name].get(key2(x, y))) * 34 : front - (side ? Math.hypot(x - cx, y - cy) : e), since = L ? d * n.long / 34 + (n.cool != null ? (n.old ?? n.t) + Math.max(0, n.had - n.long) : 0) : n.old != null ? Math.min(n.ash ? d * (side ? 8.3 : 13) : 1e9, 25 + n.old) : d * (side ? 8.3 : 13), odd = .26 * (h0 - .5) - (w ? 0 : .16), h = Math.min(n.cool ?? 0, since / COOL) + odd
@@ -192,7 +196,7 @@ function laid(name, n, F, p, ox = 0, y0 = 0) {
       else if (n.lamp > 0) { const v = R.length - 1 - y, f = small ? 2 : 3, lick = hash(x * 3 + 1, slow) > .5; c = v >= f ? fades(n.lamp + odd, k, i, u, w, v === f && !(n.cool > .5) ? BROWN[k] : C[k]) : n.cool != null ? fades(n.cool + odd, k, i, u, w, C[k]) : F[v ? v === 1 ? 5 - lick : 4 - lick : 6 - lick] }
       else if (d <= 0 && n.ash) c = L && RUN[name].get(key2(x, y)) * n.long > n.ash.had ? C[k] : fades((n.ash.t + T) / COOL + odd, k, i, u, w, C[k])
       else if (d <= 0) c = L && n.cool > .2 ? C[k] : d > -1.3 ? CHAR[k] : d > -2.6 ? BROWN[k] : C[k]
-      else if (!w && n.hot && (L || (n.old ?? 99) >= 40 && u <= open)) c = F[L || T < EMBER ? 6 - (u > .45) : 5 + (Math.abs(u - (T / 900 % 1)) < .2) - (u > .7) - (hash(x * 7 + y, tick) > .85)]
+      else if (!w && n.hot && (L || (n.old ?? 99) >= 40 && u <= open)) c = F[L || T < EMBER ? 6 - (u > .45) : Math.max(small ? 4 : 3, 5 + (Math.abs(u - (T / 900 % 1)) < .2) - (u > .7) - (hash(x * 7 + y, tick) > .85))]
       else if (out && w > 1) c = n.cool == null || h < .5 ? CHAR[k] : h < .75 ? ASH[k] : C[k]
       else if (since < 20) c = F[i ? 5 : 4]
       else if (since < 55 + 90 * h0 && h < .3) c = F[!w ? 6 : i ? 4 : 3]
