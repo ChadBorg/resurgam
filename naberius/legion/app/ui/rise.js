@@ -24,7 +24,7 @@ export function* snatches(me) {
     if (!i) splits(me, o.F[0] - 124, o.F[1] - 200, 8, .8); yield 1
   }
 }
-export function* takes(me) {
+export function* takes(me, grown) {          // grown: what comes after it is in grows.js, and that takes hold of it too
   const {s} = me, H = Hand(me); me.hush("left", "mid", "right", "armR"); Object.assign(H.a, {what: "cramp", how: 0, roll: 0, ...HELD_OUT}); s.stance = null; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0}); H.put(); s.band = {lit: .15, crack: 3}; s.armR = {what: "case", elbow: [48, -52], wrist: [45, -40], sleeve: "hangs"}; s.book = {...s.book, n: 0, one: true, k: 1, lift: null, lean: -2, x: 45, y: -32, hung: null, turning: 0, glow: 0, edge: false, lies: false, none: false}
-  yield* crackles(me, H); scares(me); yield* tears(me, H, {name: "sword"}); yield* snatches(me)
+  yield* crackles(me, H); scares(me); yield* tears(me, H, {name: "sword"}); if (!grown) yield* snatches(me)
 }
