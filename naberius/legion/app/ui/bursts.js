@@ -149,28 +149,30 @@ const seg = (p, l) => p.map(([x, y]) => l(x, y))
 const remains = (s, n) => {
   for (const f of ["B", "F", "R", "L"]) { const l = fallen(f, n); if (l) s.group(() => { s.line(l.slice(0, 2), [3.4, 3], M.pelt, {lift: 1}); s.line(l.slice(1), [3.2, 2.4, 1.6, .7], M.claw, {tone: (x, y, t) => -1.6 + t}); ribs(s, l.slice(1)); { const [[a, b], [c, d]] = l, m = Math.hypot(a - c, b - d) || 1, u = (a - c) / m, v = (b - d) / m; s.line([[a - u, b - v], [a + u * 1.4, b + v * 1.4]], [3, 1.6], M.eye, {lift: -1}); s.line([[a + u, b + v], [a + u * 3.6 - v * .6, b + v * 3.6 + u * .6]], [1.4, .7], M.claw, {lift: .6}) } }, M.batRim, -.7) }
 }
-export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
+// part: "back" is what hangs and stands below its neck, "front" all the rest. From the scream on its strips hang behind his sleeve, as they do ever after, and then it needs both (clenches.js)
+export function bursting({n = 0, lit = 1, a = .5, b = .5, part} = {}) {
+  const far = part !== "front", near = part !== "back"
   const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, ...rests(0), t: STILL}), 0, 0); remains(s, n); return s }
   const lean = keys([[56, LEAN], [64, 0]], n), old = draw => { s.turn(0, 0, lean); draw(); s.straight() }, front = keys(FRONT, n), burst = n >= TEARS, up = keys([[1, 0], [6, 40], [12, 40]], n), down = keys([[2, 0], [8, 26], [32, 26], [39, 60]], n)
   const size = keys(STONE, n), torn = f => (n < SNAPS[f] ? 0 : f === "B" ? 4 : 3), claw = f => { if (n >= DROPS[f]) return; finger(s, poseOf(f, n), {thin: f === "B" || f === "F" ? .4 : 0, torn: torn(f)}) }
   const new_ = (only, o = {}) => grander({lit, a, b, only, skins: false, ...o}), chin = keys(CHIN, n), back = keys(BACK, n), big = keys(BIG, n), spine = new_(["wood"]), hang = k => { const h = HIDES.find(o => o.key === k), u = n - RIPS[k].t; if (u >= 0) strip(s, h, u, RIPS[k].side, n, {signs: 2.4 * (u - 12)}) }
   const kc = big * Math.cos(back * R), kq = big * Math.sin(back * R), slid = keys(SLIDES, n), cheek = [kc * 15.6 - kq * (39 - 43.5) + chin[0], kq * 15.6 + kc * (39 - 43.5) + chin[1]]          // where the skin is held: at the corner of its jaw
   const top = ([x, y], up, k = 1) => [x + up * k * Math.sin(back * R), y - up * k * Math.cos(back * R)]
-  if (n >= RESTS) { s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), t: sways(n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
-  if (n >= 57) hides(s, {back: true, only: ["cord"], t: sways(RESTS)}); if (n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
-  if (n >= 72) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
-  for (const k of ["long", "low"]) hang(k)
+  if (n >= RESTS) { if (far) s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), t: sways(n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); if (near) remains(s, n); return s }
+  if (far && n >= 57) hides(s, {back: true, only: ["cord"], t: sways(RESTS)}); if (far && n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
+  if (near && n >= 72) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
+  if (far) for (const k of ["long", "low"]) hang(k)
   if (!burst) old(() => claw("B"))
   // under his fist
   const push = n >= 36 && front < 8, since = n - PUSHES.findLast(v => v <= n), opens = [2, 5, 9][since] ?? 99          // the thorns of a vertebra open only when it has come through
-  if (front > -56) { lay(s, spine, (x, y) => y < front && y > -57 && (y < front - 10 || Math.abs(x - wood(y)[0]) < 5 + opens)); if (front < 8) old(() => shaft(s, front, -2)) } else old(() => shaft(s, -62, -2))
+  if (far) if (front > -56) { lay(s, spine, (x, y) => y < front && y > -57 && (y < front - 10 || Math.abs(x - wood(y)[0]) < 5 + opens)); if (front < 8) old(() => shaft(s, front, -2)) } else old(() => shaft(s, -62, -2))
   if (front < 8) old(() => { if (front < -31) twig(s, TWIGS[0]); if (front < -49) twig(s, TWIGS[1]); s.group(() => s.poly([[-2, -3], [2, -3], [.6, 5], [-.6, 5]], M.iron, {puff: 1.6, lift: .6}), M.dark) })
   // above it: the old wood with its sinews, then the raw neck
-  if (n < 62) old(() => { s.group(() => { shaft(s, -106, -57); if (n < 27) twig(s, TWIGS[2]); twig(s, TWIGS[3]) }, M.rim, 0); wraps(s) }); else lay(s, spine, (x, y) => y <= -57 && y > chin[1] - 4)
+  if (n < 62) old(() => { s.group(() => { shaft(s, -106, -57); if (n < 27) twig(s, TWIGS[2]); twig(s, TWIGS[3]) }, M.rim, 0); wraps(s) }); else if (far) lay(s, spine, (x, y) => y <= -57 && y > chin[1] - 4)
   if (n < 58) old(() => flayed(s, n, front))
   if (n >= 3 && n < 62) old(() => cracks(s, up, front > -56 ? 0 : down, n < 14 ? 1.6 : .6))
   if (push) old(() => splits(s, front, swells(n), clamp((n - 38) / 4) * clamp((4 - front) / 14), n))
-  slips(s, n); for (const k of ["short", "broad"]) hang(k)
+  if (far) { slips(s, n); for (const k of ["short", "broad"]) hang(k) }
   if (!burst) old(() => {
     if (n < 14) claw("L"); claw("R"); if (n < SWELLS) s.group(() => s.poly([[-2.6, -91], [2, -91], [3.6, -97], [5, -102], [2, -106.4], [-3.6, -106], [-5.6, -102], [-4, -97]], M.pelt, {puff: 4, lift: .8}), M.batRim, -.7)
   })
@@ -184,14 +186,14 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
     claw("F")
   })
   if (n < DROPS.R) old(() => { for (const at of [29, 36, 45]) { const u = n - at, [x, y] = [16.6, -102 + .3 * u * u]; if (u >= 0 && y < -66) s.dot(x, y, M.eye, u ? .8 : -.4, 1, u > 3 ? 3 : 2) } })          // what hangs there drips
-  remains(s, n)
-  if (burst) {
+  if (near) remains(s, n)
+  if (burst && near) {
     collar(s, n); if (n < 80) skin(s, n, cheek)
     // as long as it screams its jaw shakes. It tears its mouth open twice: the second time one of the two strings in the corner of it is stretched too far and snaps, and that one hangs from then on. At the end the blood on its cheek has run off, its eyes open, and the fire in the dead one comes back
     const o = {red: RED, hot: .4 * lit, open: (keys(JAW, n) + (n > 74 && n < 83 ? .9 * Math.sin(n * .9) + .3 * Math.sin(n * 1.9) : 0)) / 11, torn: n < SNAPS_AT ? 0 : 1, weeps: keys(WEEPS, n), squeeze: n < 85 ? 1 : 0, whip: n >= SNAPS_AT && n < 84 && rows(WHIP, n), eye: n < 85 ? 1 : n < 86 ? .45 : .8}, [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1)
     carried(s, chin, big, back, o); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back}); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); carried(s, chin, big, back, o, true)
   }
-  old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
+  if (near) old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
 }
 // What lies on the boards afterwards. k: how far it has burnt

@@ -47,7 +47,7 @@ export function* bursts(me, {called = () => false, on = () => {}, seen = () => {
     for (const [i, [e, w, what, q, o]] of TO.entries()) { if (called()) return; set(a, e, w, what, {...OPEN, ...o}); lies(q); stirs(s, i - TO.length); yield 1 }
     s.gone_staff = true
     for (n = 0; n < LONG; n++) {
-      if (called()) return; const u = n; set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (BLOWS.includes(u) ? 1 : 0)], "staff", FIST); if (u === TEARS) { his = true; on() } s.event = {key: "burst" + u, make: () => bursting({n: u}), x: 40, y: 194, once: true, lamps: glows(u)}
+      if (called()) return; const u = n; set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (BLOWS.includes(u) ? 1 : 0)], "staff", FIST); if (u === TEARS) { his = true; on() } s.event = {key: "burst" + u, make: () => bursting({n: u, part: u < TEARS ? undefined : "front"}), back: u < TEARS ? null : () => bursting({n: u, part: "back"}), x: 40, y: 194, once: true, lamps: glows(u)}
       l.lid = keys(LID, u); l.tip = Math.round(keys(TIP, u)); l.ear = keys(EAR, u); l.lip = keys(LIP, u); stirs(s, u); for (const [at, v] of FIRES) if (at === u) s.fires = v; s.hop = u === 64 || u === 65 ? 1 : 0; s.hem = s.hop * 2; for (const [at, w, v] of SOUNDS) if (at === u) SAYS[w](me, v); if (FEELS[u]) me.onFeel?.(FEELS[u]); seen(u); yield 1
     }
     has(me); pushes(s, 4); me.onSound?.("claws", .4); s.fires = 1; for (const [i, [e, w, what, q, o = OPEN]] of HOMEWARD.entries()) { if (called()) return; set(a, e, w, what, o); lies(1 - q); stirs(s, LONG + i); yield 1 }
