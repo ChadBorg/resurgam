@@ -17,31 +17,34 @@ function dots() {
   for (let i = 0; i < RUNS.length;) { const none = RUNS[i] === ".", v = none ? 0 : n(RUNS[i]) * 64 + n(RUNS[i + 1]) + 1; let k = n(RUNS[i + (none ? 1 : 2)]); i += none ? 2 : 3; for (; k > 0; k--) { o[y * W + x] = v; if (++x === x1) { x = x0; y++ } } }
   return read = o
 }
-// How the claws spread: every finger leans over at its root, whole dots along its length, so nothing in it is turned and no line in it breaks. y: it lies across the picture and its rows go up or down; x: it stands and goes sideways. [plates, which way, from where on, how much a dot of length]
-const LEANS = [["thumb", "x", 95, .13], ["four", "y", 166, .12], ["three", "y", 166, .045], ["one", "y", 156, -.11], ["two", "y", 164, -.05], ["fanJoint1 fanClaw1", "x", 96, -.13], ["fanJoint2 fanClaw2", "x", 116, -.1], ["fanJoint3 fanClaw3", "y", 60, -.04], ["fanJoint4 fanClaw4", "y", 73, -.09], ["fanJoint5 fanClaw5", "y", 96, -.13]].map(([l, way, from, by]) => [l.split(" ").flatMap(n => GROUPS[n] || [n]).map(n => PLATES.indexOf(n)), way, from, by])
+// How the claws spread: every finger leans over at its root, whole dots along its length, so nothing in it is turned and no line in it breaks; its claw goes along as it is, not one dot of it changes. y: it lies across the picture and its rows go up or down; x: it stands and goes sideways. [plates, which way, from where on, how much a dot of length, after how many dots it leans no further: there the claw begins]
+const LEANS = [["thumb", "x", 95, 1.06, 33], ["four", "y", 166, .66, 26], ["three", "y", 166, .28, 31], ["one", "y", 156, -.46, 18], ["two", "y", 164, -.04, 27], ["fanJoint1 fanClaw1", "x", 96, -.3], ["fanJoint2 fanClaw2", "x", 116, -.22], ["fanJoint3 fanClaw3", "y", 60, -.08], ["fanJoint4 fanClaw4", "y", 73, -.18], ["fanJoint5 fanClaw5", "y", 96, -.24]].map(([l, way, from, by, most = 99]) => [l.split(" ").flatMap(n => GROUPS[n] || [n]).map(n => PLATES.indexOf(n)), way, from, by, most])
 const LEAN = PLATES.map((_, i) => LEANS.findIndex(([l]) => l.includes(i)))
 //   fingers lean from their knuckles on (their x grows), the claws at the cuff from their roots on (it gets less); the thumb upwards, the first two at the cuff downwards
-const leant = (n, x, y, open) => { const l = LEANS[n]; if (!l || !open) return [x, y]; const [, way, from, by] = l, far = n === 0 ? from - y : n < 5 ? x - from : way === "x" ? y - from : from - x, d = far > 0 ? Math.round(far * by * open) : 0; return way === "x" ? [x + (n === 0 ? -d : d), y] : [x, y + (n < 5 ? d : -d)] }
+const leant = (n, x, y, open) => { const l = LEANS[n]; if (!l || !open) return [x, y]; const [, way, from, by, most] = l, far = Math.min(most, n === 0 ? from - y : n < 5 ? x - from : way === "x" ? y - from : from - x), d = far > 0 ? Math.round(far * by * open) : 0; return way === "x" ? [x + (n === 0 ? -d : d), y] : [x, y + (n < 5 ? d : -d)] }
 const shapes = (s, l) => { for (const [m, lift, p, w] of l) w ? s.line(p, w, M[m], {lift}) : s.poly(p, M[m], {flat: true, lift}) }
 /* The glove, a sheet as large as the stage, its dots where they are in the picture.
    only: names of plates or of GROUPS, "sleeve" is the bulge under the claws at the cuff. Without it everything.
    flip: turned over, for the arm on the right.
    beat: 0 to 1, how brightly the stone beats.
-   run: so many dots from the stone the light has got in the cracks; without it they lie as they are. It has gone through all of them at FAR.
+   run: so many dots from the stone the light has got in the cracks; without it they lie as they are. long: so many dots of them glow behind its front. With 18 it has gone through all of them at FAR.
    open: how far the claws are spread, 0 as in the still, 1 wide, below 0 closer together.
    What's drawn always gets his thin line round it, and black behind that. */
 export const FAR = VEINS[VEINS.length - 3] + 18
-export function glove({only = null, flip = false, beat = 0, run = null, open = 0} = {}) {
+export function glove({only = null, flip = false, beat = 0, run = null, long = 18, open = 0} = {}) {
   return zoomed(1, () => {
     const s = new Sheet(W, H), all = dots(), want = only && new Set(only.flatMap(n => GROUPS[n] || [n]).map(n => PLATES.indexOf(n))); let at = new Uint16Array(W * H); if (!only || only.includes("sleeve")) s.group(() => shapes(s, SLEEVE))
     for (let i = 0; i < at.length; i++) if (all[i] && (!want || want.has(all[i] - 1 >> 6))) at[i] = all[i]
     let bare = new Uint8Array(W * H); for (let i = 0; i < BARE.length; i += 2) bare[BARE[i + 1] * W + BARE[i]] = 1
     const redder = (i, by, least) => { const v = at[i] - 1, t = REDS.indexOf(v & 63); if (t >= least) at[i] = (v & ~63) + REDS[Math.min(4, t + by)] + 1 }
     const up = Math.round(beat * 2); if (up > 0) for (let i = 0; i < at.length; i++) if (at[i] && at[i] - 1 >> 6 === GEM) redder(i, up, 1)
-    if (run !== null) for (let i = 0; i < VEINS.length; i += 3) { const d = run - VEINS[i], k = VEINS[i + 2] * W + VEINS[i + 1]; if (at[k] && d >= 0 && d < 18) redder(k, d < 7 ? 2 : 1, 0) }
-    if (open) {          // what lies still first, then finger over finger; the black never covers anything
-      const from = at, bared = bare; at = new Uint16Array(W * H); bare = new Uint8Array(W * H); const lay = n => { for (let i = 0; i < from.length; i++) if (from[i] && LEAN[from[i] - 1 >> 6] === n) { const [x, y] = leant(n, i % W, i / W | 0, open), k = y * W + x; if (x < 1 || y < 1 || x > W - 2 || y > H - 2) continue; const back = (from[i] - 1 & 63) === BACK; if (!back || !at[k]) { at[k] = from[i]; bare[k] = bared[i] } } }
+    if (run !== null) for (let i = 0; i < VEINS.length; i += 3) { const d = run - VEINS[i], k = VEINS[i + 2] * W + VEINS[i + 1]; if (at[k] && d >= 0 && d < long) redder(k, d < 7 ? 2 : 1, 0) }
+    if (open) {          // what lies still first, then finger over finger. The black between them draws back to the fingers as they part, so one sees through; close to them it stays, or they'd lose their edge
+      const from = at, bared = bare, held = Math.max(2, 10 - Math.abs(open) * 22); at = new Uint16Array(W * H); bare = new Uint8Array(W * H); const back = BACK + 1, far = new Uint8Array(W * H).fill(99)
+      const lay = n => { for (let i = 0; i < from.length; i++) if (from[i] && LEAN[from[i] - 1 >> 6] === n) { const [x, y] = leant(n, i % W, i / W | 0, open), k = y * W + x; if (x < 1 || y < 1 || x > W - 2 || y > H - 2) continue; if ((from[i] - 1 & 63) === BACK) bare[k] = bared[i]; else { at[k] = from[i]; far[k] = 0 } } }
       for (let n = LEANS.length - 1; n >= 0; n--) lay(n); lay(-1)
+      for (let i = W + 1; i < far.length; i++) far[i] = Math.min(far[i], far[i - 1] + 1, far[i - W] + 1, far[i - W - 1] + 1); for (let i = far.length - W - 2; i >= 0; i--) far[i] = Math.min(far[i], far[i + 1] + 1, far[i + W] + 1, far[i + W + 1] + 1)
+      for (let i = 0; i < at.length; i++) if (!at[i] && (far[i] <= 2 || far[i] <= held && from[i])) at[i] = back
     }
     const on = i => at[i] ? 1 : 0, solid = i => at[i] && (at[i] - 1 & 63) !== BACK ? 1 : 0, rim = new Uint8Array(W * H)
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (solid(i)) continue; const late = solid(i + 1) || solid(i + W), early = solid(i - 1) || solid(i - W); if (late || early) rim[i] = late ? early ? 2 : 1 : 3 }
