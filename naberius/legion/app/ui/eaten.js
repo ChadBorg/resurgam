@@ -23,7 +23,7 @@ const DRIPS = Array.from({length: 16}, (_, i) => ({side: i % 2 ? 1 : -1, y: 4 + 
 export const SPLITS = [{n: 0, snd: "cleft", v: 1, side: 0}, {n: BREAKS, snd: "holds", v: 1, side: -.25}, {n: EATS - 2, snd: "eats", v: 1, side: .1}, {n: TORN, snd: "loose", v: 1, side: -.4}]
 export class Eaten {
   // him: where his heads are in the picture, [x, y, half as wide, half as high]. The fire gets there last: what goes at the very end is his eyes
-  constructor() { this.him = [196, 62, 34, 36]; this.fists = [156, 123]; this.line = Int16Array.from({length: H + 60}, (_, y) => SEAM + round(5 * (cloud(floor(y / 3) * .13 + 3, 7, 2) - .5) + 2.4 * (cloud(floor(y / 2) * .5, 31, 2) - .5))) }
+  constructor() { this.him = [194, 112, 36, 38]; this.fists = [140, 121]; this.line = Int16Array.from({length: H + 60}, (_, y) => SEAM + round(5 * (cloud(floor(y / 3) * .13 + 3, 7, 2) - .5) + 2.4 * (cloud(floor(y / 2) * .5, 31, 2) - .5))) }
   get rough() { return this.rows ||= [y => cloud(floor(y / 4) * .7, -20, 1), y => cloud(floor(y / 4) * .7, 20, 1), y => cloud(y * .16, 40, 1), y => cloud(y * .15, 12, 1)].map(f => Float32Array.from({length: H}, (_, y) => f(y))) }          // how ragged the cut is in each row
   moment(n) { if (this.n !== n) { this.n = n; const j = at(JOLTS, n); this.m = n < 0 ? {top: 0, foot: 0, fall: 0, lean: 0, gives: 0, end: WAY[n] ?? H} : {top: at(TOP, n), foot: at(FOOT, n), fall: at(FALLS, n) + (n <= 5 ? j : 0), lean: at(LEANS, n), gives: at(GIVES, n), jolt: j, end: H} } return this.m }
   // How far apart the halves are at this height, all together
@@ -55,7 +55,7 @@ export class Eaten {
     for (let y = 0, o = 0; y < H; y++) {
       const gap = this.apart(n, y), a = floor(gap / 2), b = Math.ceil(gap / 2), wide = min(1, gap / 14)
       for (let x = 0; x < W; x++, o++) {
-        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = this.steel[i] - n; if (c >>> 24 && t > 0) { to[o] = this.eats(c, t * 3, X, Y, n, -1); continue } } }
+        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = this.steel[i] - n; if (c >>> 24 && t > 0) { to[o] = t > 1.2 ? c : this.eats(c, t * 3, X, Y, n, -1); continue } } }
         let side = -1, X = x + a, Y = y - (X < W ? L[X] : 0), lip = line[Y > 0 ? Y : 0] - 1 - X; if (lip < 0) { const X2 = x - b, Y2 = y - (X2 >= 0 ? R[X2] : R[0]), l2 = X2 - line[Y2 > 0 ? min(H - 1, Y2) : 0]; if (l2 >= 0 || lip < l2) { side = 1; X = X2; Y = Y2; lip = l2 } }
         // over the upper edge of a half that has come down there's only what is behind
         if (Y < 0) { to[o] = Y > -4 && lip >= 0 && lip < 15 + 4 * Y + 4 * this.rough[1][X % H] && T[X] - n > 1 ? Y > -2 && lip < 10 ? MEAT[1] : MEAT[2] : 0; continue } if (X < 0 || X >= W || Y >= H) { to[o] = VOID; continue }
