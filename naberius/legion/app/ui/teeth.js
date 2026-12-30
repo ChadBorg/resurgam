@@ -1,6 +1,6 @@
 // His teeth: a hound's, in one place for all of his heads.
 // Four fangs rule: the lower one stands before the upper one, and they cross. In front of both only tiny ones, behind them a gap, then a few low triangles, each larger than the one before, the last one half under the lip.
-// With his mouth shut one sees no more than the points of the upper fangs.
+// With his mouth shut, and at a word, one sees no more than the points of the upper fangs.
 import {MAT as M} from "./paint.js"
 const {abs, ceil, floor, max, min, round, sign} = Math
 // One tooth, set row by row from its root to its point: thickest where it grows, one dot at the end, its steps even. at: the middle of its root. to: which way it points, how long. wide: at the root, both in the head's own measure
@@ -21,17 +21,20 @@ export function tooth(s, at, to, wide, {back = 0, dim = 0, clear = 0, slim = fal
 export function apart(s, [x, y], way) {
   for (const [i, j] of [[x + way, y + 1], [x + way, y], [x, y + 1]]) if (s.has(i, j) && (i !== x && j > y || s.data[(j * s.w + i) * 4] === M.bone)) s.put(i, j, M.dark, 0, 0, -2)
 }
+// At a word his lips part by one dot, dark behind it, and no more
+export const parts = (s, line) => s.line(line, 1, M.throat, {flat: true, lift: -1})
 // The fang one sees while his mouth is shut, the same on every head: bone all through, over the lower lip and down to its edge. The pale line of the lips would close a ring round it, so within reach of it only the outline of his head stays pale, and that not under its point
 export function peeks(s, at, long = 7.4) {
   const [x, y] = s.map(at).map(floor), q = s.s, [tx, ty] = tooth(s, at, [.3, long], 3.8, {back: 1, clear: M.dark, even: true}), calm = []
   for (let j = y - 1; j <= ty + 1; j++) for (let i = x - round(7 * q); i <= x + round(3.4 * q); i++) if (s.has(i, j) && s.data[(j * s.w + i) * 4] === M.rim && (abs(i - tx) < 2 && j > ty - 1 || j > y + 1 && s.has(i - 1, j) && s.has(i + 1, j) && s.has(i, j - 1) && s.has(i, j + 1))) calm.push([i, j])
   for (const [i, j] of calm) s.put(i, j, M.muzzle, 0, 0, -1)
 }
-// From the side, looking left. up(x) and low(x): where the edge of the lip is there. turn: takes a point of the lower jaw along when it opens. at: where the lower fang stands. end: the corner of his mouth. wide: a grin, there is room for one more. few: his lip has only begun to lift
+// From the side, looking left. up(x) and low(x): where the edge of the lip is there. turn: takes a point of the lower jaw along when it opens. at: where the lower fang stands. end: the corner of his mouth. wide: a grin, there is room for one more
 export const UPPER = -20.2, LOWER = -24.2          // where the two fangs stand
-export function uppers(s, up, {fang = 6.2, end = -6, wide = false, few = false} = {}) {
-  if (!few) for (const x of [-28.6, -26.4]) tooth(s, [x, up(x)], [0, 1.2], 1.2, {dim: 1.6})
-  const from = UPPER + 6.4, long = end - from, q = wide ? min(1, long / 16) : 1; for (const [k, l, w] of wide ? [[0, 2.4, 2.4], [.42, 2.6, 3.6], [.9, 3.6, 4]] : few ? [[.05, 1.3, 2.4]] : [[.05, 2.4, 2.4], [.86, 2.6, 3.8]]) tooth(s, [from + long * k, up(from + long * k)], [0, l * q], w * q, {dim: 1.8})
+export const WORD = .3          // how far his jaw drops for a word. Up to there his lip hangs and nothing stirs but the lower jaw; beyond it he shows his teeth
+export function uppers(s, up, {fang = 6.2, end = -6, wide = false} = {}) {
+  for (const x of [-28.6, -26.4]) tooth(s, [x, up(x)], [0, 1.2], 1.2, {dim: 1.6})
+  const from = UPPER + 6.4, long = end - from, q = wide ? min(1, long / 16) : 1; for (const [k, l, w] of wide ? [[0, 2.4, 2.4], [.42, 2.6, 3.6], [.9, 3.6, 4]] : [[.05, 2.4, 2.4], [.86, 2.6, 3.8]]) tooth(s, [from + long * k, up(from + long * k)], [0, l * q], w * q, {dim: 1.8})
   tooth(s, [UPPER, up(UPPER)], [.6, fang], 3.8, {back: 1, clear: M.dark})
 }
 export function lowers(s, low, {at = LOWER, fang = 5, end = -6, wide = false, turn = p => p} = {}) {
