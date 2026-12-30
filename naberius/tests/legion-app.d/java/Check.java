@@ -262,6 +262,7 @@ public final class Check {
                     case "pieces": pieces(); break;
                     case "far": far(); break;
                     case "copies": copies(); break;
+                    case "hears": hears(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
                     case "sent": sent(); break;
@@ -1053,6 +1054,8 @@ public final class Check {
         int before = top.ask("hello").optJSONArray("copies").length();
         want("off the list", top.ask("forget", "id", two).optBoolean("ok") && top.ask("hello").optJSONArray("copies").length() == before - 1);
         want("both pages hear that", until(() -> !low.all("forgot").isEmpty(), 2));
+
+        hears();
     }
 
     /** Ten steps a second at least, evenly, the same on both, never backwards. */
@@ -1079,6 +1082,91 @@ public final class Check {
         double took = a.size() > 6 ? (a.get(a.size() - 3)[0] - a.get(3)[0]) / 1000 : 0, each = took > 0 ? moves / took : 0;
         System.out.println(String.format("    %s: %.1f steps a second, longest pause %.0f ms, %d in all", what, each, longest, a.size()));       // a busy computer counts here
         want(what + ": never backwards, the same on both pages", up && same && a.size() > 6);
+    }
+
+    /** So often the PC has answered "it's here" with "too much at once" by now. */
+    private static int refused() {
+        try {
+            return ((Number) world.ask("full")).intValue();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /** What the app keeps of the files that are here. */
+    static List<JSONObject> carried() {
+        try {
+            return each(Text.list(Text.parse(fake.kept("carry")), "landed"));
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    static List<String> here(String name) {
+        return java.util.Arrays.stream(new File(fake.top, "Download/Legion").list()).filter(n -> n.startsWith(name)).sorted().toList();
+    }
+
+    /** A file is here, but in that moment the PC has no ear for it: too much at once. It has to hear it all the same, or it takes it for still on its way and has it fetched a second time. */
+    static void hears() throws Exception {
+        for (String when : new String[] {"others come after it", "the app ends at once", "it gets lost for 20 seconds"}) {
+            String name = when.replaceAll(" .*", "");
+            boolean ends = when.contains("ends"), others = when.startsWith("others"), lost = !ends && !others;
+            world.ask("write", "at", "box:/Documents/" + name + ".bin", "seed", 31, "size", 50_000);
+            if (lost) world.ask("bend", "how", Text.object("deaf", 1000));
+            else world.ask("full", "on", true);
+            String id = first(top.ask("copy", "from", new JSONArray().put("box:/Documents/" + name + ".bin"), "to", "app:")).optString("id");
+            want("it's here (" + when + ")", over(id, 20) && landed(name + ".bin").isFile());
+            if (lost) Thread.sleep(20_000);             // longer than it was ever tried up to 1.3.0
+            else want("and just then the PC says that it's too much at once", until(() -> refused() > 0, 10));
+            Thread.sleep(2000);                         // the PC's news that were still on their way have come: from now on nothing but the app itself makes it say so again
+            want("so it doesn't know yet", state(id), "going");
+            if (ends) killed();
+            world.ask("bend", "how", Text.object("deaf", 0));
+            world.ask("full", "on", false);
+            if (ends) reborn();
+            want("it hears it a little later", until(() -> {
+                try {
+                    return state(id).equals("done");
+                } catch (InterruptedException e) {
+                    return false;
+                }
+            }, lost ? 40 : 12));
+            if (!others) continue;
+            JSONArray many = new JSONArray();
+            for (int i = 0; i < 70; i++) {
+                world.ask("write", "at", "box:/Documents/after/" + i + ".bin", "seed", i, "size", 900);
+                many.put("box:/Documents/after/" + i + ".bin");
+            }
+            String[] after = ids(top.ask("copy", "from", many, "to", "app:")).split(" ");
+            want("70 more come", after.length == 70 && until(() -> java.util.Arrays.stream(after).allMatch(a -> job(a) != null && job(a).optString("state").equals("done")), 40));
+        }
+        killed();
+        reborn();
+        Thread.sleep(3000);
+        want("the app was ended and is opened again: each is here once, and none is fetched a second time", here("others") + " " + here("the") + " " + here("it"), "[others.bin] [the.bin] [it.bin]");
+        // It never answers: what it hasn't heard has an end, and the newest stay. A month later nobody waits for it. When it's back it knows none of these, and that's an answer too
+        world.ask("bend", "how", Text.object("dead", true));
+        java.lang.reflect.Field f = Carrier.class.getDeclaredField("landed");
+        java.lang.reflect.Method write = Carrier.class.getDeclaredMethod("write");
+        f.setAccessible(true);
+        write.setAccessible(true);
+        @SuppressWarnings("unchecked") Map<String, JSONObject> landed = (Map<String, JSONObject>) f.get(shell.carrier);
+        long day = 24L * 3600 * 1000, now = System.currentTimeMillis();
+        synchronized (shell.carrier) {
+            for (int i = 0; i < 500; i++) landed.put(String.format("%016x", i), Text.object("id", String.format("%016x", i), "name", i + ".bin", "size", 1, "at", "thor:/Download/Legion/" + i + ".bin", "untold", i < 400, "old", false, "since", now - (i == 399 ? 31 * day : i == 398 ? 29 * day : 0)));
+            write.invoke(shell.carrier);
+        }
+        List<JSONObject> kept = carried();
+        List<String> waits = kept.stream().filter(o -> o.optBoolean("untold")).map(o -> o.optString("name")).toList();
+        want("300 are kept, the newest, though 100 others came after them; the one from a month ago isn't among them", waits.size() + " " + waits.get(0) + " " + waits.get(299) + " " + kept.size(), "300 99.bin 398.bin 360");
+        until(() -> !shell.state().optBoolean("online"), 20);
+        world.ask("bend", "how", Text.object("dead", false));
+        want("the PC is back: it's told of every one of them, and then only as many are kept as ever", until(() -> {
+            synchronized (shell.carrier) {
+                return landed.values().stream().noneMatch(o -> o.optBoolean("untold"));
+            }
+        }, 60) && until(() -> carried().size() <= 60, 5));
+        want("the PC waits for nothing any more", each(Text.list(top.call("GET", "/look/copies?after=0", null), "copies")).stream().filter(o -> !Jobs.over(o)).map(o -> o.optString("name")).toList(), "[]");
     }
 
     /** The steps between the PC's words, on a clock of their own: how busy this computer is doesn't count. The PC speaks twice a second, now and then later. */
