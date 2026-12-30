@@ -20,7 +20,7 @@ import {wetted} from "./drip.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
-import {victim, arms as large} from "./victim.js"
+import {victim, arms as large, stones, LIT} from "./victim.js"
 import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
@@ -72,6 +72,7 @@ export function draw(stage, s) {
     }
     const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
   })
+  if (s.victim?.wall) { put("stones", stones, 0, 0); lamps.push({x: LIT[0], y: LIT[1], z: 8, r: 40, k: 2.6 * s.victim.wall, own: 0}) }          // behind his far hand the wall is lit
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
@@ -149,7 +150,7 @@ export function draw(stage, s) {
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
-  if (s.victim) { const {light = [], ...o} = s.victim; put("victim" + pose(o), () => victim(o), 0, 0); lamps.push(...light) }
+  if (s.victim) { const {light = [], wall, ...o} = s.victim; put("victim" + pose(o), () => victim(o), 0, 0); lamps.push(...light) }
   candles(false)
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
