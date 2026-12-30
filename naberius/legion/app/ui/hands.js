@@ -5,23 +5,35 @@ const QUALITY = {sharp: "even", even: "quick", quick: "sharp"}, NAMES = {sharp: 
 // What the controller is over there as a mouse: first the five one needs, the others after a tap. Two that belong together stand side by side
 const MOUSE = [[["rs", "pointer"], ["ls", "scroll"], ["b r2", "click, hold to drag"], ["x l2", "right click"], ["start", "held: Xbox controller"]], [["l1 r1", "held: slow and exact"], ["dpad", "arrow keys"], ["y", "keyboard"], ["a", "Enter"], ["select", "Esc"]]]
 const btn = (words, run) => el("button", {class: "btn", onclick: () => { Shell.feel?.("tap"); run() }}, words)
+// F1 to F12, by the numbers of Shell.steer.key
+const F = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88]
 export class Hands {
-  constructor(root) { this.root = root }
+  constructor(root) { this.root = root; this.held = new Set() }
   show(s) {
-    if (s.state !== "on" && s.state !== "again") { this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
+    if (s.state !== "on" && s.state !== "again") { this.lets(); this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     if (!this.box) {
       this.had = this.noted = ""; this.used = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.maps(0); this.pad = el("div", {class: "pad_"}, this.map, this.says); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
       this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
-      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line)]; this.way = btn("", () => Shell.seeing({to: this.s.to})); this.keys = el("div", {class: "keys"}, this.other, this.way, this.letters)
+      this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), this.more = btn("F1-F12", () => this.rowed(!this.row)), asks(this.line)]; this.way = btn("", () => Shell.seeing({to: this.s.to})); this.keys = el("div", {class: "keys"}, this.other, this.way, this.letters)
+      this.fs = el("div", {class: "fs"}, F.map((code, i) => this.real(`F${i + 1}`, code))); this.rowed(!!this.row)
       this.asked = el("p"); this.ask = el("div", {class: "ask"}, this.asked, el("div", {class: "turn"}, btn([key("b"), "Stay"], () => Shell.seeing({to: ""})), btn([key("a"), "Switch"], () => Shell.seeing({to: this.s.to, sure: true}))))          // the Go has to be sure of something first
-      this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.turn, this.pad, this.ask, this.keys); this.root.append(this.box)
+      this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.turn, this.pad, this.ask, this.fs, this.keys); this.root.append(this.box)
     }
-    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; this.way.hidden = !s.to; this.way.textContent = s.to === "game" ? "To Game Mode" : "To the desktop"; this.way.disabled = !!s.changes || s.state === "again"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); this.keys.classList.toggle("dead", s.state === "again"); this.keys.hidden = !!s.asks || this.other.hidden && this.way.hidden && this.letters[0].hidden; this.ask.hidden = !s.asks; this.pad.hidden = !!s.asks; this.asked.textContent = s.asks || ""; this.pad.dataset.on = can("mouse") && s.state === "on" ? "1" : ""
+    this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; this.way.hidden = !s.to; this.way.textContent = s.to === "game" ? "To Game Mode" : "To the desktop"; this.way.disabled = !!s.changes || s.state === "again"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); for (const k of [this.keys, this.fs]) k.classList.toggle("dead", s.state === "again"); this.keys.hidden = !!s.asks || this.other.hidden && this.way.hidden && this.letters[0].hidden; this.fs.hidden = !this.row || this.keys.hidden || this.letters[0].hidden; this.ask.hidden = !s.asks; this.pad.hidden = !!s.asks; this.asked.textContent = s.asks || ""; this.pad.dataset.on = can("mouse") && s.state === "on" ? "1" : ""
     this.turn.hidden = !s.hand || !!s.asks; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.classList.toggle("on", b.dataset.hand === s.hand)
     const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.says.textContent = news || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
     if (this.noted !== news) { this.noted = news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
   }
+  // A key that is down over there as long as the finger is on it: so it repeats there, and a game sees it held. Whatever becomes of the finger or of the button, it comes up again
+  real(words, code) {
+    const b = el("button", {class: "btn"}, words); let who = null; const up = () => { if (who === null) return; who = null; this.held.delete(up); b.classList.remove("on"); Shell.steer.key(code, false) }
+    b.addEventListener("pointerdown", p => { if (who !== null) return; who = p.pointerId; this.held.add(up); b.setPointerCapture?.(who); b.classList.add("on"); Shell.feel?.("tap"); Shell.steer.key(code, true) })
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, p => { if (p.pointerId === who) up() }); return b
+  }
+  // The row F1 to F12 above the others. Once open it stays open, in the next look as well
+  rowed(on) { this.row = on; this.more.classList.toggle("on", on); this.pad.classList.toggle("rowed", on); this.fs.hidden = !on; if (!on) this.lets() }
+  lets() { for (const up of [...this.held]) up() }
   // A tap on its button is none on the pad behind it, or it would click over there
   maps(n) { fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), el("button", {class: "btn", onpointerdown: e => e.stopPropagation(), onclick: () => { Shell.feel?.("tap"); this.maps(1 - n) }}, n ? "The first five" : "The other five")) }
   // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
