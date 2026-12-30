@@ -9,7 +9,7 @@ import {KEY, mixed, finer} from "./beast.js"
 import {TURNS} from "./winds.js"
 import {OX, OY, part, soft, between, flap, whips, shivers, lit, splits} from "./change.js"
 const N = 33, out = k => 1 - (1 - k) ** 3
-export const CROWN = [0, -14], LEANS = -30          // where its body is when it's done, from his wrist (in the picture: to the left is minus), and how it leans
+export const CROWN = [0, -14], LEANS = -26.6          // where its body is when it's done, from his wrist (in the picture: to the left is minus), and how it leans
 // The way it takes over his hand, from the finger down to the wrist: [x, y, before (1) or behind (-1)], in places of the room. The turns on his arm are drawn with the arm: armL.tail says how many
 function route(H, L, up) {
   const [rx, ry] = H.ring, [wx, wy] = H.wrist, ex = -L.elbow[0], ey = L.elbow[1] - up, l = Math.hypot(ex - wx, ey - wy) || 1, a = [(ex - wx) / l, (ey - wy) / l], p = [], go = (x, y, z) => p.push([x, y, z])
