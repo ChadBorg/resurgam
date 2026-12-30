@@ -17,7 +17,7 @@ export const DESIGNS = ["slim", "grown"]
 export const glows = lit => lit > .1 ? [M.ember, -1.8 + 1.9 * lit] : [M.eye, -1]
 
 // Something round, seen from the side: one bright band in its upper third, dark below, and a last bit of light from the floor. v: -1 its upper edge, 1 its lower one
-const round = v => v < -.76 ? [M.pelt, .2] : v < -.6 ? [M.iron, -1.4] : v < -.36 ? [M.iron, 3] : v < -.16 ? [M.iron, -1] : v < .1 ? [M.iron, -3] : v < .7 ? [M.pelt, 0] : [M.iron, -3.2]
+const round = v => v < -.76 ? [M.pelt, .2] : v < -.6 ? [M.iron, -1.4] : v < -.36 ? [M.iron, 3.8] : v < -.16 ? [M.iron, -1] : v < .1 ? [M.iron, -3] : v < .7 ? [M.pelt, 0] : [M.iron, -3.2]
 // What's cut into the cylinder: two signs of his papers, each larger than the side one sees, so they run over its edges and one sees it turn
 const SEAL = ["..#..", "..#..", "..#..", "..#..", ".#.#.", ".#.#.", "#...#", "#...#", "#.#.#", "#.#.#", "#...#", "#...#", ".#.#.", ".#.#.", "..#..", "..#..", "..#..", "..#..", "#...#", "#...#", "#...#", "#...#", ".#.#.", ".#.#.", "..#..", "..#..", "#####", "#####", "..#..", "..#..", ".#.#.", ".#.#.", "#...#", "#...#", "#...#", "#...#"]
 // Two or three flutes run into it from the front, and between them lie the mouths of its chambers. What burns in it burns in there, each by itself: one bright line across the whole front is the brim of a mug
@@ -55,7 +55,7 @@ export const wing = ({part, steel, line}, s, y0, W, T, end, big) => part(() => {
   if (!big) for (const [x, y] of T) line([[W[0] - 1, y0 + 1], [x, y]], -.6, SILVER); line([[14, y0 + .6], [W[0], y0 + .6]], .6, SILVER); if (!big) line([[W[0] - .4, y0 + 1], [W[0] + 2.4, y0 + 2.2], [W[0] + 3, y0 + 4]], 1.6, SILVER)          // the arm along the barrel, its thumb's claw in front, and from the wrist the fingers, spread like a fan
   for (const [x, y] of T) line([[x + .4, y - .8], [x, y + .4]], 1.4, SILVER) })
 export const barrel = ({over, part}, x0, x1, y0, y1) => part(() => over([x0, y0, x1, y1], (x, y) => round((y - y0) / (y1 - y0) * 2 - 1)))
-export const mouth = ({part, steel, line}, x, y0, y1) => part(() => { steel(box(x, y0, x + 3, y1), .8, M.bat); line([[x + .5, y0 + 2.5], [x + 1.5, y0 + 2.5]], 1.4); line([[x + 2.5, y0 + 2], [x + 2.5, y1 - 2]], -3, M.dark); line([[x + 2.5, y0 + .5], [x + 2.5, y0 + 1.5]], 1.6); line([[x + 2.5, y1 - 1.5], [x + 2.5, y1 - .5]], .4) })
+export const mouth = ({part, steel, line}, x, y0, y1) => part(() => { const cy = (y0 + y1) / 2, round = (rx, ry) => Array.from({length: 12}, (_, i) => [x + 2.8 + rx * Math.cos(i * Math.PI / 6), cy + ry * Math.sin(i * Math.PI / 6)]); steel(box(x, y0, x + 2.6, y1), .8, M.bat); line([[x + .5, y0 + 2.5], [x + 1.5, y0 + 2.5]], 1.4); steel(round(2, (y1 - y0) / 2), 2.6); steel(round(1.1, (y1 - y0) / 2 - 1.4), -4, M.dark) })          // turned a little to us, so one sees into it
 
 // What every one of them has in the middle: frame, drum, trigger and guard
 export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = false, gem = false}) {
