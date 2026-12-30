@@ -49,6 +49,7 @@ python3 -I tests/sharp.py || wrong "the sharper picture"
 python3 -I tests/freeze.py || wrong "holding the game still"
 for f in tools/legion.py tools/legion_door.py tools/legion_sight.py tools/legion_brain.py legion/look.py; do python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "${f}" || wrong "${f}"; done
 python3 -I tests/legion.py || wrong "Legion: the line between the devices and the PC"
+python3 -I tests/legion-hold.py || wrong "Legion: the PC when something isn't as it should be"
 python3 -I tests/legion-see.py || wrong "Legion: looking into each other"
 python3 -I tests/legion-sight.py || wrong "Legion: seeing each other's screens"
 python3 -I tests/legion-eye.py "$(dirname "${bat}")/sight/legion-eye" >/dev/null || wrong "Legion: which screen this Go shows"

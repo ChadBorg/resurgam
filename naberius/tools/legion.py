@@ -1864,6 +1864,11 @@ def rename_new(old, new):
     return os.rename(old, new)
 
 
+def apart(path, folder):
+    """Whether they lie on two drives, where nothing can be renamed from one to the other."""
+    return os.stat(path).st_dev != os.stat(folder).st_dev
+
+
 def slim():
     """Gives memory back that is free again. Without the first call the C library keeps every large piece it ever had, on the chance that it is needed once more."""
     with contextlib.suppress(Exception):
@@ -3124,6 +3129,7 @@ class Box:
     """The one on the PC: takes errands, has them done, keeps files for the devices until they come for them."""
     ASK = 12 * 3600                             # a question waits this long
     WIDER = 180                                 # after this it is shown on every device
+    HELD = 5                                    # seconds a finished file waits for another program to let go of it
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
@@ -3769,13 +3775,8 @@ class Box:
                 gone(part)
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
             if "box" in to:
-                inbox = spot(os.path.join(self.folder, f"From {YOUR[head]}"), name)
+                inbox = self.land(part, os.path.join(self.folder, f"From {YOUR[head]}"), name, id_, len(to) > 1)
                 name = os.path.basename(inbox)
-                try:
-                    shutil.copyfile(part, inbox) if len(to) > 1 else shutil.move(part, inbox)
-                except BaseException:
-                    gone(inbox)
-                    raise
             if to != ["box"]:
                 os.replace(part, end)
             f = self.offer(end if to != ["box"] else inbox, to, head, own=to != ["box"], name=name, id_=id_, sha=sha)
@@ -3791,6 +3792,39 @@ class Box:
         finally:
             self.landing.discard(id_)
         return {"have": size, "done": True}
+
+    def land(self, part, folder, name, id_, more):
+        """Gives a file that has come whole its name in the owner's folder. Under that name it is there whole or not at all. more: the half is needed for somebody else, too."""
+        os.makedirs(folder, exist_ok=True)
+        beside, copy, end = os.path.join(folder, f".legion-{id_}.part"), more or apart(part, folder), time.monotonic() + self.HELD
+        stem, dot, last = name.rpartition(".") if "." in name else (name, "", "")
+        try:
+            if copy:
+                with open(part, "rb") as f, open(beside, "wb") as out:
+                    shutil.copyfileobj(f, out, 1 << 20); out.flush(); os.fsync(out.fileno())
+            n = 1
+            while n < 10000:
+                new = os.path.join(folder, name if n == 1 else f"{stem} ({n}){dot}{last}")
+                try:
+                    if os.path.lexists(new):
+                        raise FileExistsError(errno.EEXIST, "taken")
+                    rename_new(beside if copy else part, new)
+                    if copy and not more:
+                        gone(part)
+                    return new
+                except FileExistsError:
+                    n += 1
+                except PermissionError:         # Windows: a virus scanner or a preview has it open
+                    if not WINDOWS:
+                        raise
+                    if time.monotonic() > end:
+                        self.log(f"another program has {name} open, so it can't get its name yet")
+                        raise No(503, "held", "Another program on the mother box has that file open just now. It is whole and safe there, and gets its place as soon as that one lets go.") from None
+                    time.sleep(.1)
+            raise OSError(errno.EEXIST, "too many files of that name")
+        finally:
+            if copy:
+                gone(beside)
 
     # listening
     def listen(self):
