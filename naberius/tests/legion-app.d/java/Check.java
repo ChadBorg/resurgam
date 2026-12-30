@@ -249,7 +249,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "rings fire sounds tally papers link rows looks charging pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "rings fire sounds tally papers link rows looks charging pieces far copies breaks away sent failed fresh renewal mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "rings": Embers.rings(new File(top, "rings")); break;
@@ -267,6 +267,7 @@ public final class Check {
                     case "sent": sent(); break;
                     case "failed": failed(); break;
                     case "fresh": fresh(); break;
+                    case "renewal": renewal(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
                     case "mouse": mouse(); break;
@@ -403,7 +404,8 @@ public final class Check {
         fake.charging = "";
         shell.power();
         world.ask("old", "yes", true);
-        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging") && shell.state().optBoolean("online"));
+        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging"));
+        want("and the line is there again", until(() -> shell.state().optBoolean("online"), 20));             // it was gone for a moment, and is only asked for again after a pause
         fake.charging = "1";
         shell.power();
         halt();
@@ -1664,6 +1666,89 @@ public final class Check {
         return out;
     }
 
+    /** The PC with its keeper, and one that is newer for both. how: see world.py. */
+    private static int both(int number, Object... how) throws Exception {
+        fake.number = number;
+        fake.may = true;
+        anew();
+        JSONObject o = Text.object(how);
+        Text.put(o, "do", "renewal");
+        Text.put(o, "number", number);
+        Text.put(o, "next", number + 1);
+        Text.put(o, "size", 3_300_000);
+        Text.put(o, "away", 3);
+        if (world.ask(o) != Boolean.TRUE || !until(() -> shell.state().optBoolean("online"), 30)) throw new IOException("the PC doesn't come");
+        Thread.sleep(500);
+        top.clear();
+        return number + 1;
+    }
+
+    /** What the page "Version" has said about it since then, each once. */
+    private static List<String> words() {
+        List<String> all = new ArrayList<>();
+        for (JSONObject m : top.all("state")) {
+            String s = m.optJSONObject("with").optJSONObject("version").optString("words");
+            if (!s.isEmpty() && !all.contains(s)) all.add(s);
+        }
+        return all;
+    }
+
+    private static int number() {
+        try {
+            return (int) world.ask("number");
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** The whole way: the app and the PC are both on the old number, and both have a new one. The real PC with its keeper, the real app, one press. */
+    static void renewal() throws Exception {
+        if (shell == null || !shell.line.linked()) {
+            if (shell == null) begin();
+            top.ask("hello");
+            top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
+        }
+        int n = both(20);
+        String words = top.ask("update", "what", "look").optString("words");
+        want("one press, and the app has its new one", words + lies() + words(), Fresh.name(n) + " is ready.[Legion-" + n + ".apk][]");
+        int m = n;
+        want("then the PC puts in its own, without another press", until(() -> number() == m, 30));
+
+        // a PC from before this: it ends as soon as its own files are there
+        n = both(n + 1, "rude", true);
+        words = top.ask("update", "what", "look").optString("words");
+        List<String> said = words();                    // it may end just before its answer is out, too
+        want("a PC up to 1.3.0 ends right after its answer: that's said, and the same press is enough", words + lies() + (!said.isEmpty() && Arrays.asList(Fresh.QUIET, Fresh.BACK).containsAll(said) ? "" : said), Fresh.name(n) + " is ready.[Legion-" + n + ".apk]");
+        want("and it's on the new one", number(), n);
+        n = both(n + 1, "rude", true, "slow", 2);
+        words = top.ask("update", "what", "look").optString("words");
+        want("it ends before it has even answered: the same", words + lies() + words().contains(Fresh.QUIET) + number(), Fresh.name(n) + " is ready.[Legion-" + n + ".apk]true" + n);
+
+        // nobody presses anything
+        for (boolean rude : new boolean[] {false, true}) {
+            n = both(n + 1, "rude", rude, "looks", 4);
+            int k = n;
+            want("by itself" + (rude ? ", with a PC up to 1.3.0" : "") + ": the app gets its new one, not ten minutes later", until(() -> step().equals("ready"), 30) && lies().toString().equals("[Legion-" + n + ".apk]"));
+            want("and the PC its own", until(() -> number() == k, 30) && words().stream().noneMatch(w -> w.startsWith("The new version didn't")));
+        }
+        world.ask("renewal");
+
+        // the line breaks in the middle: it goes on from there
+        fake.number = n + 1;
+        anew();
+        world.ask("fresh", "number", n + 2, "size", 6_000_000);
+        world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
+        until(() -> shell.state().optBoolean("online"), 30);
+        world.ask("count");
+        words = top.ask("update", "what", "look").optString("words");
+        int through = ((JSONObject) world.ask("count")).optInt("through");
+        want("broken off in the middle: it goes on by itself, and not from the beginning", words + lies() + (through < 8_000_000 ? "" : through), Fresh.name(n + 2) + " is ready.[Legion-" + (n + 2) + ".apk]");
+        world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
+        fake.number = 7;
+        anew();
+        until(() -> shell.state().optBoolean("online"), 12);
+    }
+
     /** The app is closed and opened again. */
     static void anew() throws InterruptedException {
         shell.on(() -> {
@@ -1684,7 +1769,7 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "failed", 0, "why", "", "reason", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "moment", false, "failed", 0, "why", "", "reason", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
         want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").toString(), Text.object("ok", true, "words", "Nothing newer. This is 1.0.1.").toString());
         world.ask("reach", "yes", false);
@@ -1692,6 +1777,7 @@ public final class Check {
         want("the PC itself doesn't get to the new ones: then nobody knows, and that's what it says", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("reach", "yes", true);
         world.ask("off", "who", "box");
+        Fresh.patience = 1000;                          // it may just be putting its own new version in, so it isn't given up at once
         why = Away.words("silent") + " Wake it, then check again.";
         want("nor when the PC is off, and that isn't anything broken", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("on", "who", "box");
@@ -1783,12 +1869,26 @@ public final class Check {
         world.ask("fresh", "number", 5, "size", 6_000_000);
         until(() -> shell.state().optBoolean("online"), 12);
         world.ask("count");
-        world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
+        world.ask("bend", "how", Text.object("rate", 1_500_000));
+        Leaf page = top;
+        Thread press = new Thread(() -> {
+            try {
+                page.ask("update", "what", "look");
+            } catch (InterruptedException e) {
+                // the test is over
+            }
+        });
+        press.start();
+        until(() -> version().optInt("part") > 20, 10);
+        world.ask("bend", "how", Text.object("dead", true));
+        want("the PC is gone in the middle: it's tried again, and that's what it says", until(() -> version().optBoolean("moment"), 5) ? version().optString("words") + step() : "", Fresh.BACK + "fetching");
+        want("it stays away: nothing of it stays", until(() -> step().isEmpty(), 10) && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come. ") && version().optBoolean("away") && !version().optBoolean("moment"));
+        press.join();
         r = top.ask("update", "what", "look");
-        want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come. ") && version().optBoolean("away") && r.optBoolean("away"));
-        world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
-        until(() -> shell.state().optBoolean("online"), 12);
-        want("the next time it's whole", top.ask("update", "what", "look").optString("words").equals("1.0.5 is ready.") && !version().optBoolean("away") && lies().toString().equals("[Legion-5.apk]"));
+        want("nor does anybody know anything", !r.optBoolean("ok") && r.optBoolean("away") && !version().optBoolean("moment"));
+        world.ask("bend", "how", Text.object("rate", 0, "dead", false));
+        want("the PC is back: it comes by itself, whole, and not ten minutes later", (until(() -> step().equals("ready"), 20) ? "" : version().toString()) + version().optString("words") + version().optBoolean("away") + lies(), "false[Legion-5.apk]");
+        Fresh.patience = 60_000;
 
         world.ask("fresh", "number", 1, "size", 1000);
         want("the PC has only an old one all of a sudden: what lies here is still ready, and not \"nothing newer\"", top.ask("update", "what", "look").toString() + step() + lies(), Text.object("ok", true, "words", "1.0.5 is ready.") + "ready[Legion-5.apk]");

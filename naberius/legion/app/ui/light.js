@@ -22,9 +22,10 @@ const c = {
   [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc",
   [M.lash]: "4a1420 6e2030 94384a c4586a c4586a c4586a d66a70 ee8a80",
   [M.tongue]: "2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c",
+  [M.steel]: "060509 0e0d15 1b1a26 302e3e 514f64 817c99 bdb6cd ece8f2",
   [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c",
   [M.relic]: "0c080a 1c1212 38251d 5e4230 8c6845 b89260 dabd88 f2deae",
-  [M.stale]: "0c0508 1d0d11 351a1e 50292d 6e3b3d 8a514e b36d5b dd9c7b"}          // bone that has lain by candles for a hundred years (48 is steel, see the glove)
+  [M.stale]: "0c0508 1d0d11 351a1e 50292d 6e3b3d 8a514e b36d5b dd9c7b"}          // bone that has lain by candles for a hundred years
 // The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
 // By a coloured fire the steps above are used, so that he still lights up in it.
 c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
@@ -136,7 +137,7 @@ void main(){
         if (i.x >= 0 && i.y >= 0 && i.x < int(size.x) && i.y < int(size.y)) { vec4 w = texelFetch(live, ivec2(i.x, int(size.y) - 1 - i.y), 0); int wm = int(w.r * 255. + .5); if (w.a > 0. && wm != 25 && wm != 31 && wm != 40 && wm != 42 && wm != 255 && wm != 14 && wm != 26) k *= .12; } }
       other += k; }
     // The colour of a fire belongs to the cave: the wall, the posts, the floor. He keeps his black and his red, and so do the bats; only the edge that looks into the flame gets a thin line of it.
-    if (layer == 3 && other > 0. && (m <= 4 || m == 6 || m == 7 || m == 9 || m == 10 || m == 18 || (m >= 20 && m <= 22) || m == 24 || m == 45 || m == 46 || m == 17 || m == 23)) {
+    if (layer == 3 && other > 0. && (m <= 4 || m == 6 || m == 7 || m == 9 || m == 10 || m == 18 || (m >= 20 && m <= 22) || m == 24 || m == 45 || m == 46 || m == 48 || m == 17 || m == 23)) {
       vec2 way = fire.xy - q; bool edge = (m == 17 || m == 23) && fire.w > .02 && length(way) < 62. && dot(n, normalize(way)) > .45; if (!edge) { hot += min(other, .24); other = 0.; } else other = max(other, .6); }
     if (m >= 20 && m <= 24) hot *= .55;
     if (m == 14 || m == 28) { other *= .42; hot *= .8; }
@@ -145,12 +146,12 @@ void main(){
     float moon = pale * (max(0., dot(N, normalize(vec3(-.12, -.85, .3)))) * .3 + max(0., 1. - N.z * 1.25) * .25); if (layer < 3) moon *= 1.35;
     if (cut > -46.) { float r = max(0., 1. + cut / 46.) * (which == rift ? tear.x : tear.y); r *= layer < 3 ? r * r : r * r * .13; red += r * .3; moon += r * .16; }
     if (layer == 4) { moon *= .5; red *= .4; }
-    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; if (m == 6) red *= .08; if (m == 5 || m == 9) red *= .3; if (m == 45 || m == 46) red *= .4; if (m == 1 || m == 2 || m == 18) red *= .34; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
+    hot = 1. - exp(-hot * 1.15); other = (1. - exp(-other * .95)) * .84; hot *= .74; if (m == 32) red *= .25; if (m == 6) red *= .08; if (m == 5 || m == 9) red *= .3; if (m == 45 || m == 46 || m == 48) red *= .4; if (m == 1 || m == 2 || m == 18) red *= .34; float all = hot + other + red, lev = (amb + all * dim + moon) * 7.2 + lift * .5 + b * (m == 15 || m == 16 ? .3 : .1);
     if (layer < 2) { float mist = fbm(vec2(q.x * .021 - time * .045 + float(layer) * 9., q.y * .055)) * smoothstep(size.y * .4, size.y * .72, q.y) * 1.5; if (layer == 0) { lev = lift + 2.3 * pale + b * .22 + all * 1.2; } lev += floor(mist * 3. + b * .3) * .5; }
     if (m == 19 && ring.y > 0.) {                        // fire in the grooves, as far as it has got
       float w = ring.z > .5 ? 1. - t : t, on = step(w, ring.x), f = fbm(vec2(q.x * .11 + time * .9, q.y * .2 - time * .5)), head = smoothstep(.05, 0., abs(w - ring.x)) * step(.002, ring.x) * step(ring.x, .998);
       int s = int((on * ring.y * (.5 + .6 * f) + head * ring.y) * 5. + b * .8); if (s > 0) { o = vec4(tone[min(4, s - 1)], 1); return; } }
-    if ((m == 45 || m == 46 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
+    if ((m == 45 || m == 46 || m == 48 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
     int i = int(clamp(floor(lev), 0., 7.)), row = other > max(hot, red) * .8 && other > .04 ? 3 + light : red > hot * .8 && red > .12 && (q.y < book.y - 4. || cut > -46.) ? 2 : hot * dim > moon * .8 && hot > .05 ? 0 : 1;
     if (m == 255) col = min(vec3(1), g.gba * (.42 + .13 * floor(lev)));
     else col = texelFetch(ramp, ivec2(i, m + ${MATS} * row), 0).rgb;
