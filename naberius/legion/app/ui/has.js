@@ -1,10 +1,12 @@
 // What he has: his old staff, the grand staff or the gauntlet, and which one of the flock gave itself for it. This is the ONE place that says so: everybody asks it, each time anew, and nobody keeps a copy.
 // Only the shot changes it, and it writes one record, whole. From that moment on the bat is gone and what chance chose is his, also when the scene is broken off or the app ends. No record: the old staff, and the flock is whole.
 // All devices tell each other their records (/has, see Has in legion.py), and of two the later one counts. So those that were apart end up with the same one, and because a record names one bat only one is ever missing.
-export const BEGUN = false          // true with the big update. Until then he has his old staff whatever is kept, and nothing is written, told or asked
+// BEGUN: this one line keeps his whole big scene out, the gun, the bat and the glove (evening.js, fury.js, glove.js). With false nothing of it is fetched, painted, heard, written, told or asked, and he has his old staff whatever is kept.
+// The other two big scenes have a line like it: PLAYS in opening.js (he splits the screen) and PLAYS in walled.js (the wall behind the buttons). Each works without the others (scenes.mjs, a test, sees to that)
+export const BEGUN = false
 export const KINDS = ["staff", "grand", "gauntlet"], DAY = 20 * 3600e3, WAIT = 60e3          // DAY: from one shot to the next, on whatever device. WAIT: so long a PC that answered and didn't take it is left alone
-// Which of them the shot can bring, so chance only knows an ending that is drawn. The gauntlet's comes with a later version; until then its name is one that isn't known here
-export const ENDS = ["grand"]
+// Which of them the shot can bring. For now none: when it is over he has his old staff, and the flock is whole. The record then only says when the last shot was, on all devices, so that it stays at one a day
+export const ENDS = ["staff"]
 // {n: how many shots there have been, what, run: how often the same in a row, bat: its place in ROOST (scene.js), at: when, id: 16 letters of chance}. A word for what that isn't known here is passed on all the same: it comes from a newer version
 const count = (v, from, to) => Number.isSafeInteger(v) && v >= from && v <= to
 export const right = r => (r && typeof r === "object" && count(r.n, 1, 1e9) && /^[a-z]{1,16}$/.test(r.what) && count(r.run, 1, 1e9) && count(r.bat, 0, 63) && count(r.at, 0, 1e14) && /^[0-9a-f]{16}$/.test(r.id) ? {n: r.n, what: r.what, run: r.run, bat: r.bat, at: r.at, id: r.id} : null)

@@ -6,7 +6,7 @@ import {arise, CHANGE, LONG} from "./arise.js"
 import {has} from "./has.js"
 import {LENDS, falls} from "./lends.js"
 // Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
-export const PLAYS = true
+export const PLAYS = false
 const lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), soft = k => k * k * (3 - 2 * k)
 const ramp = (l, n) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= n) i++; if (n <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return lerp(x, y, (n - a) / (b - a)) }
 // Its sounds by name: heard.js knows how each is played
