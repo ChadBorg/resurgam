@@ -15,12 +15,16 @@ const PIECES = {
 }
 function raw(s, p) { s.line(p, 2.4, M.tongue, {lift: 1.6}); for (const [i, [x, y]] of p.entries()) if (i % 2) s.dot(x, y, M.eye, -1.6, 1, 1) }
 export const KINDS = Object.keys(PIECES)
-export function piece(kind, deg = 0, d = 1) { const s = new Sheet(56, 56, 28, 28); s.turn(0, 0, deg, .92); PIECES[kind](s, d); return s.straight() }
+// cut: how much of it, from below, has gone soft and run away already
+export function piece(kind, deg = 0, d = 1, cut = 0) { const s = new Sheet(56, 56, 28, 28); s.turn(0, 0, deg, .92); PIECES[kind](s, d); s.straight(); if (!cut) return s; let low = 0; for (let y = 55; y > 0 && !low; y--) for (let x = 0; x < 56; x++) if (s.data[(y * 56 + x) * 4 + 3]) { low = y; break } const o = new Sheet(56, 56, 28, 28); for (let y = 0; y + cut * 2 <= low; y++) o.data.set(s.data.subarray(y * 224, y * 224 + 224), (y + cut * 2) * 224); return o }
+// Blood on the slab, w wide
+export function pool(w) { const s = new Sheet(44, 10, 22, 5); for (let y = -2; y <= 2; y++) for (let x = -w / 2; x <= w / 2; x++) { const e = (x / (w / 2 + .5)) ** 2 + (y / 2.6) ** 2; if (e < 1 + .2 * (grain(Math.round(x), y) - .5)) s.dot(x, y, M.eye, y < -.5 && e < .8 && grain(Math.round(x) >> 1, 7) > .5 ? -1 : -2.6) } return s }
 // A drop that becomes a bullet. k: 0 a drop, .5 it has stretched, from there on it hardens from its point down, 1 done. deg: where its point looks, 0 up
-export function bullet(k = 1, deg = 0) {
-  const s = new Sheet(24, 24, 12, 12), a = deg * R, c = Math.cos(a), n = Math.sin(a), long = 1.6 + 3 * Math.min(1, k * 2), hard = Math.max(0, k * 2 - 1), w = mix(2.2, 1.7, Math.min(1, k * 2))
+// short: it points away from us, 0 to 1
+export function bullet(k = 1, deg = 0, short = 0) {
+  const s = new Sheet(24, 24, 12, 12), a = deg * R, c = Math.cos(a), n = Math.sin(a), long = (1.6 + 3 * Math.min(1, k * 2)) * (1 - .6 * short), hard = Math.max(0, k * 2 - 1), w = mix(2.2, 1.7, Math.min(1, k * 2))
   for (let y = -12; y < 12; y++) for (let x = -12; x < 12; x++) { const X = x + .5, Y = y + .5, u = X * c + Y * n, v = -X * n + Y * c, t = (v + long) / (2 * long); if (t < 0 || t > 1) continue; const half = w * (t < .42 ? Math.sqrt(Math.max(.12, t / .42)) : hard ? 1 : Math.sqrt(Math.max(.2, 1 - (t - .42) ** 2 * 1.6))); if (Math.abs(u) > half) continue
-    const done = t < hard * 1.05, ring = done && t > .78 && t < .9; s.put(x + 12, y + 12, done ? (t < .4 ? M.claw : ring ? M.dark : M.tongue) : M.eye, 0, 0, done ? (t < .4 ? (u < 0 ? 4.4 : 2) : ring ? 0 : u < -.4 ? 3.4 : 0) : u < -.3 ? -1 : -2.4) }
+    const done = t < hard * 1.05, ring = done && t > .78 && t < .9; s.put(x + 12, y + 12, done ? (ring ? M.dark : u < -half + 1 ? M.claw : M.tongue) : M.eye, 0, 0, done ? (ring ? 0 : u < -half + 1 ? (t < .4 ? 3 : .6) : t < .4 ? -1.6 : -3) : u < -.3 ? -1 : -2.4) }          // nearly black, and one bright edge
   return s
 }
 // The flash, out of the mouth and out of the gap before the cylinder. It lies along the barrel, 0,0 is the mouth. n: 0 the first picture, 1 the second, when it's already torn
