@@ -48,21 +48,24 @@ export const turned = (a, stir = null, lean = 0) => (x, y) => {
 const far = (a, y) => between(ROUND, y) * Math.hypot(Math.cos(a), DEEP * Math.sin(a))          // how far his outline goes from the middle
 // Round the corner it's still the same cloth: no light line there, a dark one. d: on which side the corner is
 const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || (x - s.ox) * d < 0) continue; let out = 0; for (let k = 1; k < 5; k++) if (!s.has(x + k * d, y)) out = 1; if (!out && s.data[i + 4] === M.coat && s.data[i - 4] === M.coat) s.put(x, y, M.coat, 0, 0, -3) } }
-export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0} = {}) {
+// shut: how far the coat has fallen shut in front, from the belt down. empty: only the coat, nobody in it. sinks: how far his chest has gone back into the dark in there
+const MEET = {l: 3, r: -.6}, SEWN = [M.coat, M.gold]
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0, shut = 0, empty = false, sinks = 0} = {}) {
   const s = new Sheet(132, 128, 66, 122), cloth = turn ? aside(s, turned(turn, stir, lean)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   cloth(false, true)
-  s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
+  if (!empty) s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
   if (turn) { cloth(0, 0, true); const lie = p => p.map(([x, y]) => [x - (y < -40 ? lean * Math.min(1, (-40 - y) / 66) : 0), y]); s.poly(lie([[far(turn, -108) - 3, -108], [far(turn, -99), -99], [far(turn, -86), -86], [far(turn, -73) - 1, -73], [far(turn, -60), -60], [far(turn, -40) + (stir ? stir[2] * .4 : 0), -40], [far(turn, -9) + (stir ? stir[2] : 0), -9], ...ragged([far(turn, -9) + (stir ? stir[2] : 0), -9], [4, -8], 5, 4.6, 0, 8), [4, -8], [6, -60], [8, -108]]), M.coat, {puff: 6, lift: -.9}) }
-  if (legs) { cloth(0, 0, true); legs(s); cloth(false) } else { cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
+  if (empty) {} else if (legs) { cloth(0, 0, true); legs(s); cloth(false) } else { cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
   leg(s, [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], 1.5); leg(s, [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]], 2.6) }
   cloth(true)
   // chest and belly: the black planes we know, going on down to where the legs part
-  s.poly(up([[-16, -112], [16, -112], [14, -92], [11, -76], [12, -62], [6, -54], [0, -49], [-6, -54], [-12, -62], [-11, -76], [-14, -92]]), M.pelt, {flat: true, lift: -1.4})
-  s.poly(up([[-13, -106], [-1, -104], [-1, -93], [-5, -89], [-10, -90], [-13, -96]]), M.pelt, {flat: true, lift: 1.7}); s.poly(up([[1, -104], [13, -106], [13, -96], [10, -90], [5, -89], [1, -93]]), M.pelt, {flat: true, lift: 0})
-  s.poly(up([[-9, -87], [-1, -87], [-1, -75], [-8, -75]]), M.pelt, {flat: true, lift: 1.2}); s.poly(up([[1, -87], [8.6, -87], [8, -75], [1, -75]]), M.pelt, {flat: true, lift: -.4}); s.poly([[-9, -67], [-1, -66], [-1, -56], [-5, -58]], M.pelt, {flat: true, lift: 1.2}); s.poly([[1, -66], [9, -66], [5, -58], [1, -55]], M.pelt, {flat: true, lift: -.2})
-  s.line(up([[0, -106], [0, -75]]), 1, M.pelt, {lift: -5}); s.line([[0, -66], [0, -50], [2, -42]], 1, M.pelt, {lift: -5})
-  for (const side of ["l", "r"]) { const d = side === "l" ? -1 : 1, open = OPEN[side], outer = OUTER[side], hem = HEM[side]
+  if (!empty) { const lay = (p, m, o) => (sinks < 1 ? s.poly(p, m, {...o, lift: (o.lift || 0) - 5 * sinks}) : 0); if (sinks >= 1) s.poly(up([[-16, -112], [16, -112], [14, -92], [11, -76], [12, -62], [6, -54], [0, -49], [-6, -54], [-12, -62], [-11, -76], [-14, -92]]), M.dark, {flat: true, lift: -3})
+  lay(up([[-16, -112], [16, -112], [14, -92], [11, -76], [12, -62], [6, -54], [0, -49], [-6, -54], [-12, -62], [-11, -76], [-14, -92]]), M.pelt, {flat: true, lift: -1.4})
+  lay(up([[-13, -106], [-1, -104], [-1, -93], [-5, -89], [-10, -90], [-13, -96]]), M.pelt, {flat: true, lift: 1.7}); lay(up([[1, -104], [13, -106], [13, -96], [10, -90], [5, -89], [1, -93]]), M.pelt, {flat: true, lift: 0})
+  lay(up([[-9, -87], [-1, -87], [-1, -75], [-8, -75]]), M.pelt, {flat: true, lift: 1.2}); lay(up([[1, -87], [8.6, -87], [8, -75], [1, -75]]), M.pelt, {flat: true, lift: -.4}); lay([[-9, -67], [-1, -66], [-1, -56], [-5, -58]], M.pelt, {flat: true, lift: 1.2}); lay([[1, -66], [9, -66], [5, -58], [1, -55]], M.pelt, {flat: true, lift: -.2})
+  if (sinks < 1) s.line(up([[0, -106], [0, -75]]), 1, M.pelt, {lift: -5}); if (sinks < 1) s.line([[0, -66], [0, -50], [2, -42]], 1, M.pelt, {lift: -5}) }
+  for (const side of ["l", "r"]) { const d = side === "l" ? -1 : 1, meets = x => lerp(x, MEET[side], shut), open = shut ? OPEN[side].map(([x, y], i) => [i ? meets(x) : x, y]) : OPEN[side], outer = OUTER[side], hem = shut ? (d < 0 ? ragged([-46, -9], [meets(-21), -8], 6, 5, .3, 4) : ragged([51.6, -8], [meets(30.6), -7], 5, 5, -.3, 6)) : HEM[side]
     s.group(() => {
       s.poly(wind(up([[d * 14, -112], ...(d > 0 && drop ? [[20, -112 + drop * .4], [28, -112 + drop * 1.1], [40, -108 + drop * 1.3]] : [[d * 27, -112], [d * 40, -108]]), ...outer, ...hem, ...[...open].reverse(), [d * 12, -92], [d * 15, -102]])), M.coat, {puff: 9})
       // gathered at the belt, and from there it falls
@@ -70,11 +73,12 @@ export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway =
       for (const [way, w] of turn > .5 && d < 0 ? F.slice(1, 2) : F) fall(s, wind(way), w, d)          // seen from the side there's only room for one
       for (const [x, l] of [[27, 8], [22.6, 6], [18, 7], [14, 5]]) s.line([[d * x, BELT[0] - 1], [d * (x + 1.4), BELT[0] - 1 - l]], 1, M.coat, {lift: -1.6})          // and above it the same cloth is drawn together
       if (d > 0) s.poly([[21, -46], [27, -40], [30.6, -34], [30, -28], [28.6, -31], [25.6, -38]], M.coat, {flat: true, lift: 1.4})          // the knee is under here
-      s.line(wind(open), 1.5, M.gold, {tone: (x, y) => (Math.round(y) % 4 === 0 ? -1.2 : 0)}); const [h0, h1] = d < 0 ? [[-47, -11.6], [-21, -10.6]] : [[48.6, -10.6], [30.6, -9.6]]; s.line(wind([h0, h1]), 1, M.gold, {lift: -.5})
+      s.line(wind(open), 1.5, M.gold, {tone: (x, y) => (Math.round(y) % 4 === 0 ? -1.2 : 0)}); const [h0, h1] = d < 0 ? [[-47, -11.6], [meets(-21), -10.6]] : [[48.6, -10.6], [meets(30.6), -9.6]]; s.line(wind([h0, h1]), 1, M.gold, {lift: -.5})
       if (!(turn > .5 && d < 0)) for (const p of d < 0 ? [[[-43, -15], [-42, -24], [-39, -28], [-38, -36]], [[-36, -14], [-35, -20]]] : [[[44.6, -14], [43.6, -23], [40.6, -27], [39.6, -35]], [[37.6, -13], [37, -19]]]) s.line(wind(p), 1, M.gold, {lift: -.3})
     })
   }
   if (turn) seam(s, 1)
+  if (shut > .8) for (let y = -62; y < -3; y++) for (let x = -8; x < 9; x++) { const i = ((y + s.oy) * s.w + x + s.ox) * 4, d = s.data; if (d[i] === M.rim && SEWN.includes(d[i - 4]) && SEWN.includes(d[i + 4])) s.put(x + s.ox, y + s.oy, M.coat, 0, 0, -3) }          // one side lies over the other now: a shadow, no light edge
   // the belt lies round all of it, a little lower on the side of the free leg; its clasp as we know it
   const at = x => lerp(BELT[0], BELT[1], (x + 29) / 58); s.group(() => { s.poly([[-29, at(-29)], [0, at(0) + 1], [29, at(29)], [29, at(29) + 4.6], [0, at(0) + 5.8], [-29, at(-29) + 4.6]], M.dark, {flat: true, lift: 1}); s.line([[-29, at(-29) + .6], [0, at(0) + 1.6], [29, at(29) + .6]], 1, M.gold, {lift: -1.6}); s.line([[-29, at(-29) + 4], [0, at(0) + 5], [29, at(29) + 4]], 1, M.gold, {lift: -2.4}) }, M.dark, 0)
   { const x = -6, y = at(x) + .6; s.group(() => { s.poly([[x - 3.4, y], [x + 3.4, y], [x + 3.4, y + 7], [x - 3.4, y + 7]], M.gold, {puff: 1.6, lift: -.4}); s.poly([[x - 1.4, y + 2], [x + 1.4, y + 2], [x + 1.4, y + 5], [x - 1.4, y + 5]], M.dark, {flat: true}) }, M.dark, 0) }          // a little aside: his hand is over the middle
