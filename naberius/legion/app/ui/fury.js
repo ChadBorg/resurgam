@@ -257,8 +257,8 @@ function* leaves(me, g, fired, keep) {
   }
   if (fired) { s.chest = s.hem = s.sag = s.hop = 0; return } for (const n in R_) delete R_[n]; Object.assign(R_, keep.R); s.act = null; s.band = keep.band; s.hush = s.lowL = s.lowR = 0; me.up = false
 }
-// From his chair to the first picture in which the staff begins (fused.js): the whole of it, for evening.js
-export const plays = (me, o) => scene(me, {...o, next: function* (me, g, o) { yield* crosses(me, g, o); homes(me, g.prey) }})
+// From his chair to the first picture in which the staff begins (fused.js): the whole of it, for evening.js. The flock comes home only when the staff stands: before that nobody flies past it
+export const plays = (me, o) => scene(me, {...o, next: function* (me, g, o) { yield* crosses(me, g, o); homes(me, g.prey, 156) }})
 // ---- painted beforehand, while he still sits there: a second life of him goes through all of it once, without a screen, and what takes long is kept (stage.js). When the scene comes, those parts are only laid down.
 //   One part after each yield, whoever asks takes as many as there's time for. after: what comes after plays, (me) => a generator, so that the staff is painted in the same go
 const DEAR = 2, OURS = /^(act|wretch|splat|pond|drape|smoke|iron|forge|crosses|dress|skin|head|quick|qskin|qdress|caught|gulps|fused)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
