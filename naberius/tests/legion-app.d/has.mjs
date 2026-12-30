@@ -1,12 +1,12 @@
 // What he has: node has.mjs UI. No browser.
 import {pathToFileURL} from "url"
-const {Has, BEGUN, KINDS, DAY, later} = await import(pathToFileURL(process.argv[2] + "/has.js"))
+const {Has, BEGUN, KINDS, ENDS, DAY, later} = await import(pathToFileURL(process.argv[2] + "/has.js"))
 let bad = 0; const want = (what, ok) => { if (!ok) bad++; console.log((ok ? "ok    " : "WRONG ") + what) }
 // A device: its page (mem), its shell (disk, there before anything else happens) and the PC, if it answers. open() is the app started anew, crash(): the page's own memory was not on the disk yet
 let t = 1.8e12; const pc = () => ({r: null, asked: 0, take(r) { this.asked++; if (r && later(this.r, r) === r) this.r = r; return this.r }})
 class Device {
-  constructor(box) { this.box = box; this.said = []; this.on = true; this.mem = "null"; this.disk = ""; this.open() }
-  open(chance = .1) { const me = this, h = this.has = new Has({load: () => JSON.parse(me.mem), save: r => { me.mem = JSON.stringify(r) }, begun: true, now: () => t, rand: () => me.chance}); this.chance = chance; h.begins({has: this.disk}, {log: w => me.said.push(w), has: r => { me.disk = JSON.stringify(r) }, call: async (m, p, b) => { if (m !== "POST" || p !== "/has") throw new Error(p); return me.on ? {status: 200, has: me.box.take(b.has)} : {status: 0, problem: "away"} }}); return h }
+  constructor(box, ends = KINDS.slice(1)) { this.box = box; this.ends = ends; this.said = []; this.on = true; this.mem = "null"; this.disk = ""; this.open() }
+  open(chance = .1) { const me = this, h = this.has = new Has({load: () => JSON.parse(me.mem), save: r => { me.mem = JSON.stringify(r) }, begun: true, ends: this.ends, now: () => t, rand: () => me.chance}); this.chance = chance; h.begins({has: this.disk}, {log: w => me.said.push(w), has: r => { me.disk = JSON.stringify(r) }, call: async (m, p, b) => { if (m !== "POST" || p !== "/has") throw new Error(p); return me.on ? {status: 200, has: me.box.take(b.has)} : {status: 0, problem: "away"} }}); return h }
   crash() { this.mem = "null"; return this.open() }
   async news() { this.has.heard({has: this.box.r}); await null; await null; await null }
 }
@@ -24,6 +24,9 @@ const says = h => [h.what, h.bat].join(" ")
   const e = new Device(d.box); d.has.shot(1); await d.news(); await e.news(); want("nor on another device that has heard of it", !e.has.may()) }
 { const d = new Device(pc()); d.on = false; d.has.shot(3); await d.news(); want("the PC doesn't answer: his all the same", says(d.has) === "grand 3"); const n = d.box.asked; d.on = true; for (let i = 0; i < 5; i++) await d.news(); want("a PC that doesn't take it isn't asked with every word", d.box.asked - n <= 1); t += 61e3; await d.news(); want("but again after a while", !!d.box.r)
   const old = new Device(pc()); old.has.shot(2); const was = old.box.asked; old.has.heard({errands: []}); want("a PC from before says nothing of it: nobody asks it, and it stays", old.box.asked === was && says(old.has) === "grand 2") }
+// Only what is drawn: the other ending comes with a later version, and somebody who has that one already tells of it
+{ const d = new Device(pc(), ["grand"]); let seed = 3; d.has.rand = () => (seed = seed * 16807 % 2147483647) / 2147483647; const got = Array.from({length: 40}, (_, i) => d.has.shot(i % 9)); want("one ending is drawn: it's always that one", got.every(g => g === "grand") && says(d.has) === "grand 3"); d.box.r = {n: 99, what: "gauntlet", run: 1, bat: 6, at: 1, id: "3".repeat(16)}; await d.news(); d.has.settles(); want("a newer version has the other one: here it's the old staff and the whole flock, and it isn't lost", says(d.has) === "staff -1" && JSON.parse(d.disk).what === "gauntlet")
+  const n = new Device(pc(), []); n.has.shot(4); want("none is drawn: he may not, and nothing is written", !n.has.may() && says(n.has) === "staff -1" && n.disk === ""); want("the endings of this version all have a name", ENDS.every(e => KINDS.slice(1).includes(e))) }
 for (const junk of [7, "x", [], {n: 1}, {n: -1, what: "grand", run: 1, bat: 1, at: 1, id: "0".repeat(16)}, {n: 1, what: "Grand!", run: 1, bat: 1, at: 1, id: "0".repeat(16)}, {n: 1, what: "grand", run: 1, bat: 1.5, at: 1, id: "0".repeat(16)}, {n: 1, what: "grand", run: 1, bat: 1, at: 1, id: "x"}]) { const d = new Device(pc()); d.mem = JSON.stringify(junk); d.disk = "{" ; const h = d.open(); h.heard({has: junk}); h.settles(); want("nonsense in the memory and from the PC: " + JSON.stringify(junk), says(h) === "staff -1") }
 { const d = new Device(pc()); d.box.r = {n: 9, what: "scythe", run: 1, bat: 1, at: 1, id: "1".repeat(16)}; await d.news(); d.has.settles(); want("something only a newer version knows: the old staff and the whole flock, never half of it", says(d.has) === "staff -1"); want("and it isn't lost", JSON.parse(d.disk).what === "scythe") }
 { const d = new Device(pc()); d.has.load = d.has.save = () => { throw new Error() }; d.has.shot(5); want("where the page can keep nothing it holds as long as the page lives", says(d.has) === "grand 5") }
