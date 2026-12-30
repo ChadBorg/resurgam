@@ -24,7 +24,7 @@ export const cuffAt = (w, e) => { const l = Math.hypot(e[0] - w[0], e[1] - w[1])
 export const bent = (w, e, aim) => Math.atan2(e[1] - w[1], e[0] - w[0]) * 180 / Math.PI - aim
 //   all of it in dots of the room, however large the hand is. ARM: its outline from the little finger's side to the thumb's, with two tufts of fur below, the knob of the bone, and the edge of the cuff that lies over it
 const mouth = (w, d = 0) => [BACK + MOUTH[0] * Math.sqrt(1 - (w / MOUTH[1]) ** 2) + d, w]
-const NEAR = [5.8, 4, 0, -4, -5.6].map(w => mouth(w, -1)), ARM = [[.2, 6.4], [1.4, 6.9], [1.8, 5.8], [3.2, 6.4], [4.4, 5.4], [6, 5.6], ...NEAR, [6, -5.2], [3.4, -5], [1, -5.4]]
+const NEAR = [5.2, 3.4, 0, -3.4, -4.8].map(w => mouth(w, -1)), ARM = [[.2, 6.4], [1.4, 6.6], [1.8, 5.4], [3.2, 6], [4.4, 5], [6, 5.1], ...NEAR, [6, -4.8], [3.4, -4.8], [1, -5.4]]
 //   what one sees through the ring behind the trigger: the dark red board of the box in his lap and the hem of his coat below it, both lighter than they are ("coat"), and further down the dark under the hem. Never as dark as the finger in it, or there's no ring
 const HOLE = [[7, 16], [8.4, 21], [12, 24.4], [18.6, 25.4], [24, 23.8], [27, 20], [28, 16]], MIDDLE = [17, 21], HEM = -30.6
 export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + FIT * ((MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a)) < HEM ? "coat" : "dark" }

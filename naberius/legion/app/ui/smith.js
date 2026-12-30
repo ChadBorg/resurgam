@@ -220,7 +220,7 @@ export const SIZES = {slim: 48}
 //   the size he carries when nobody says one: the only place where it's chosen
 export const SIZE = "today"
 const shapes = {}
-export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 48 - L, top: 2, low: 9, drum: [28, 35, 7, 4], gem: [21, 5.6, 3, 2.6], jaw: [41, 1.4], head: 1, arm: [[39, 11.4], [33, 13], [25.4, 10.4]], ring: [26, 19.6, 5.6, 5.6], butt: [43.4, 32]} : null }
+export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 48 - L, top: 2, low: 9, drum: [28, 35, 7, 4], gem: [21, 5.6, 3, 2.6], jaw: [41, 1.4], head: 1, arm: [[39, 11.4], [33, 13], [25.4, 10.4]], ring: [26, 19.6, 5.6, 5.6], butt: [43.4, 28]} : null }
 //   has: only while it's being made, then its pieces come one after the other: the barrel, the strap over the drum, the step under it
 const FORE2 = {tube: 1, top: 1, step: 1}
 const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
@@ -233,8 +233,8 @@ const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
 //   its mouth: a closed ring of gold, a dot higher than the barrel on both sides, and in it the black hole
 const mouth2 = (b, {m, top, low}) => { b.r("K", m + 4, top, m + 4, low); b.r("A1", m + 1, top - 1, m + 3, low + 1); b.r("A2", m + 1, top - 1, m + 3, top + 2); b.r("A4", m + 1, top - 1, m + 2, top - 1); b.r("A3", m, top, m, low); b.r("A0", m + 1, low + 1, m + 3, low + 1); b.r("K", m + 1, top + 1, m + 1, low - 1) }
 const drum2 = (b, [x0, x1, y0, h], load) => {
-  const row = (t, y, a = 0, c = 0) => { const k = Math.abs(y) === h ? 1 : 0; b.r(t, x0 + k + a, y0 + y, x1 - k - c, y0 + y) }; b.r("K", x0 - 1, y0 - h, x1 + 1, y0 + h); for (let y = -h; y <= h; y++) row(y < -1 ? "G3" : y < 2 ? "G2" : "G1", y); row("L", -h + 1, 1, 3)
-  for (const y of [-1, 2]) { b.r("K", x0 + 1, y0 + y - 1, x0 + 4, y0 + y - 1); b.r(load ? y < 0 ? "E1" : "E0" : "G0", x0 + 1, y0 + y, x0 + 4, y0 + y) } b.r("K", x1 - 1, y0 - h + 1, x1 - 1, y0 + h - 1)
+  const row = (t, y, a = 0, c = 0) => { const k = Math.abs(y) === h ? 1 : 0; b.r(t, x0 + k + a, y0 + y, x1 - k - c, y0 + y) }; b.r("K", x0 - 1, y0 - h, x1 + 1, y0 + h); for (let y = -h; y <= h; y++) row(y < 0 ? "G3" : y < 3 ? "G2" : "G1", y); row("L", -h + 1, 0, 2)
+  b.r(load ? "E1" : "K", x0 + 1, y0, x0 + 4, y0); if (load) b.r("E3", x0 + 1, y0, x0 + 1, y0); b.r("K", x0 + 1, y0 + 1, x0 + 4, y0 + 1); b.r("G0", x0 + 1, y0 + 3, x0 + 4, y0 + 3)
 }
 //   gulp: a dot thicker when it has swallowed
 const stone2 = (b, z, {gem = 0, crack = 0, gulp = 0} = {}) => {
@@ -259,10 +259,10 @@ const skull2 = (b, z, cock, lit, deg = 0) => {
 const BACK2 = {strap: 1, frame: 1, hump: 1, grip: 1}
 const back2 = (b, z, {pull = 0, bands = 3} = {}, has = BACK2) => {
   const [x, y, rx, ry] = z.ring, O = (k, d = 0) => Array.from({length: 24}, (_, i) => { const a = i / 24 * 2 * Math.PI; return [x + (rx + k) * Math.cos(a), y + (ry + k) * Math.sin(a) + d] })
-  if (has.strap) { b.p("K", O(1.6)); b.p("G1", O(.6)); b.p("G2", O(.6, -.8)); b.p("NO", O(-1)); const T = [[x + 3.4, y - 5], [x + 2.6 - pull, y - 2], [x - 2 * pull, y + 1.6]]; b.l("K", T, 3.4, 2, 3); b.l("C1", T, 2, 1, 3) }
-  if (has.grip) { b.p("B0", [[36, 9], [42, 4], [46, 9], [47.4, 20], [47.4, 31], [39.6, 31], [39, 22]]); for (const q of [[[40, 8], [42.6, 20], [43, 31]], [[43.6, 8], [45.4, 20], [45.6, 31]]]) b.l("B1", q, 1.6, 1.6, 3); for (const [y0, y1] of [[14, 11], [20, 17], [26, 23.4]].slice(3 - bands)) b.l("G1", [[38.4, y0], [46, y1]], 2.4) }
+  if (has.strap) { b.p("K", O(1.6)); b.p("G1", O(.6)); b.p("G2", O(.6, -.8)); b.p("NO", O(-1)); const T = [[x + 3.6, y - 5], [x + 3 - pull, y - 2.4], [x + .8 - 1.6 * pull, y + .6]]; b.l("K", T, 3.4, 2, 3); b.l("C1", T, 2, 1, 3) }
+  if (has.grip) { b.p("B0", [[36, 9], [42, 4], [46, 9], [47, 20], [47, 27], [39.6, 27], [39, 20]]); for (const q of [[[40, 8], [42.4, 18], [42.8, 28]], [[43.6, 8], [45.2, 18], [45.4, 28]]]) b.l("B1", q, 1.6, 1.6, 3); for (const [y0, y1] of [[13.4, 10.6], [18.8, 16], [24.2, 21.6]].slice(3 - bands)) b.l("G1", [[38.4, y0], [46, y1]], 2.4) }
   if (has.frame) { const x = z.drum[1]; b.p("G1", [[x + 1, z.top - 1], [x + 4, z.top - 1], [40, 5], [44, 4], [45, 9], [40, 14], [x + 1, 14]]); b.p("G2", [[x + 1, z.top - 1], [x + 4, z.top - 1], [39, 6], [x + 4, 9], [x + 1, 9]]) }
-  if (has.hump) { b.r("A1", 39, 31, 47, 33); b.r("A2", 39, 31, 47, 31); b.r("A4", 41, 31, 43, 31); b.r("A0", 40, 33, 46, 33) }
+  if (has.hump) { b.r("A1", 39, 27, 47, 29); b.r("A2", 39, 27, 47, 27); b.r("A4", 41, 27, 43, 27); b.r("A0", 40, 29, 46, 29) }
 }
 const slim = (s, z, {cock, pull, load, lit, gem, crack, chew, gulp, part}) => {
   const b = pen(s, HINGE, 0), is = (p, draw) => { if (!part || part === p) draw() }
@@ -286,9 +286,10 @@ export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, l
 export const FIST = [42, 17], TIPS = 36
 //   size: as in smith(). wound: where the elbow bleeds, slit: the gap before the drum, barrel: its axis from the drum to the mouth and half its thickness, stone: half its length and height
 //   grip: its middle, where his fist lies, ring: the trigger's bow (middle, half its width and height), trigger: the tip of the claw, butt: the middle of its gold end, jaw: what the skull turns about, head: how large the skull is, arm: the bat's shoulder, elbow and wrist, hump: where barrel and grip part
+//   the slim one never breaks open: hinge, face, heart, chamber and tips are only there so that nobody who asks for them falls over
 export const places = (size = SIZE) => {
   const at = ([x, y]) => [x - FIST[0], y - FIST[1]], z = shape(size); if (!z) return {mouth: at([-65, -9.5]), hinge: at(HINGE), wound: at([-8, 12]), drum: at([8, 0]), face: at([17, 0]), gem: at(GEM), stone: [10, 5.6], slit: at([-3, 0]), heart: at([25, 2]), barrel: [at([-5, -9.5]), at([-65, -9.5]), 5.5], chamber: [4.4, 7.2], star: 5, hump: at([33, 4]), jaw: at(JAW), head: 1.3, arm: [at([14, 15]), at(HINGE), at([-22.6, -4])], grip: at([44, 22]), ring: [...at([17, 21]), 12, 7], trigger: at([15.4, 24.4]), butt: at([48.5, 38.6]), tips: TIPS}
-  const [d0, d1, y] = z.drum, axis = (z.top + z.low) / 2; return {mouth: at([z.m, axis]), wound: at(z.arm[1]), drum: at([(d0 + d1) / 2, y]), gem: at(z.gem), stone: z.gem.slice(2), slit: at([d0 - 1, y]), barrel: [at([d0 - 2, axis]), at([z.m, axis]), (z.low - z.top + 1) / 2], hump: at([36, 9]), jaw: at(z.jaw), head: z.head, arm: z.arm.map(at), grip: at([43, 18]), ring: [...at(z.ring), ...z.ring.slice(2)], trigger: at([z.ring[0], z.ring[1] + 1.6]), butt: at(z.butt)}
+  const [d0, d1, y] = z.drum, axis = (z.top + z.low) / 2; return {mouth: at([z.m, axis]), wound: at(z.arm[1]), drum: at([(d0 + d1) / 2, y]), gem: at(z.gem), stone: z.gem.slice(2), slit: at([d0 - 1, y]), barrel: [at([d0 - 2, axis]), at([z.m, axis]), (z.low - z.top + 1) / 2], hump: at([36, 9]), jaw: at(z.jaw), head: z.head, arm: z.arm.map(at), grip: at([43, 18]), ring: [...at(z.ring), ...z.ring.slice(2)], trigger: at([z.ring[0] + .8, z.ring[1] + .6]), butt: at(z.butt), hinge: at(z.arm[1]), face: at([d1, y]), heart: at([38, 9]), chamber: [1.6, 3], star: 0, tips: 0}
 }
 // How the stone beats in his hand. t: pictures since the last beat (24 a second), n: how many shots there have been, 0 to 6. The next beat comes after PAUSE[n] pictures: with every shot sooner, but never so soon that it changes between light and dark more than three times in one second
 //   its heart beats first, the stone two pictures later. It glows most of the time and only fades for a moment before the next beat; not before the last two shots does the white core stand in it. Broken it is only when it breaks: crack
