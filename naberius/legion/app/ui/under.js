@@ -63,13 +63,14 @@ function wish(a, s, left) {
 }
 // The whole dot nearest to where it's going that isn't further than FAST from where it is
 const nearer = ([x, y], [u, v], fast) => { let best = [x, y], far = 1e9; const n = Math.ceil(fast); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= fast * fast) { const d = hypot(x + i - u, y + j - v); if (d < far - 1e-6) { far = d; best = [x + i, y + j] } } return best }
-// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only on his feet the elbow is as quick as the hand, never quicker
+// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only in a blow (quick, set by the move that strikes) the elbow is as quick as the hand, never quicker, until the hand stands
 const BOTH = [["armL", "elbow"], ["armR", "elbowR"]]
 export function follows(s) {
   for (const [arm, key] of BOTH) {
     const a = s[arm]; if (!RESTING.on || !a || s.away || s.stands != null && !a.elbow) { s[key] = null; continue }
-    const w = wish(a, s, arm === "armL"), to = (w ? w.to : a.elbow).map(Math.round), e = s[key], feet = s.stands != null, hand = [...a.wrist]; if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet}; continue }
-    const went = hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]), at = nearer(e.at, to, feet && went > FAST ? went : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet}
+    const w = wish(a, s, arm === "armL"), to = (w ? w.to : a.elbow).map(Math.round), e = s[key], feet = s.stands != null, hand = [...a.wrist], went = e ? hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]) : 0; if (a.quick && went <= FAST) a.quick = false          // the blow is over
+    if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet}; continue }
+    const at = nearer(e.at, to, a.quick ? max(FAST, went) : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet}
   }
 }
 export function rests(s) {
