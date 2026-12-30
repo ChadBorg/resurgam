@@ -12,7 +12,7 @@ import {reads, stone} from "./names.js"
 import {DISC, G, INK, UG, UH, UW, UX, bones, grown, inBeam, lay, lifts, lights, old, shines, throne} from "./10-a.js"
 import {GREY, SHORT, SITS, sits, walks} from "./10-b.js"
 import {back, front} from "./10-t.js"
-import {dry, looks, pressed, pulled, ramp} from "./10-g.js"
+import {dry, GROWS, looks, pressed, pulled, ramp} from "./10-g.js"
 import {bends, hangs, hums, glides} from "./beside.js"
 import {brisk, down, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k)), R = Math.round, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -143,7 +143,7 @@ const cutsOf = k => { const s = new Sheet(60, 60, -60, 120); for (const l of LIN
 // The crack in the slab, and what's in it
 const crack = () => { const s = new Sheet(30, 14, 15, 7); s.line([[-9, -2], [-4, 0], [-1, -1], [3, 1], [8, 0], [11, 2]], [1, 1, 2, 2, 1, 1], M.dark, {flat: true, lift: -2}); s.line([[-4, 1.4], [-1, .6], [3, 2.4], [8, 1.4]], 1, M.rock, {flat: true, lift: 2.4}); return s }
 // When which picture of it stands there: [moment, picture]. And where the points of his claws are, from his wrist
-const GROWS = [[0, 1], [10, 2], [16, 3], [22, 4], [28, 5], [35, 6], [42, 7]], TIPS = {pinch: [-14, -13], case: [-3, 19], swing: [-20, 5]}
+const TIPS = {pinch: [-14, -13], case: [-3, 19], swing: [-20, 5]}
 // Its roots: they come through the hinge, that's all one sees of it down here. Each: where it comes in, how long, how thick
 const ROOTS = [[-106, 66, 7], [-93, 42, 4], [-80, 58, 5.4], [-62, 32, 3.4], [-34, 40, 3.6], [-6, 24, 3], [28, 34, 3.2], [56, 60, 4.6], [73, 84, 6.4], [90, 48, 4], [107, 74, 7]]
 const roots = k => { const s = new Sheet(W, 124, CX, 0); for (const [i, [x, l, w]] of ROOTS.entries()) { const u = clamp((k - .5 - .02 * (i * 3 % 7)) / .4); if (u <= 0) continue; const p = [], n = 8, d = x < 0 ? 1 : -1; for (let j = 0; j <= n * u; j++) p.push([x + d * (7 * Math.sin(j * .9 + i) * j / n + 5 * (j / n) ** 2), l * j / n - 2]); if (p.length < 2) p.push([x, 3]); s.group(() => { s.line(smooth(p, 4, false), p.map((_, j) => Math.max(1, w * (1 - .8 * j / n) * (.5 + .5 * u))), M.stick, {lift: 1.5, tone: (a, b) => (Math.sin(b * .9 + i) > .7 ? -.8 : 0)}); if (u > .5) for (const j of [2, 4, 5]) if (p[j]) { const q = grain(i, j) > .5 ? 1 : -1; s.line([p[j], [p[j][0] + q * 5, p[j][1] + 6], [p[j][0] + q * 6, p[j][1] + 12 * u]], [2, 1.5, 1], M.stick, {lift: 1.2}) } }, M.dark, -1) } return s }
@@ -153,7 +153,7 @@ export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.r = dice(seed + 9); this.dx = 0 }
   get l() { return this.c.life }
   says(name, v, side) { if (!this.dry) this.c.ear?.says?.(name, v, side) }
-  *makes() { const st = this.c.stage; st.part("own10crack", crack); for (let k = 0; k < 8; k++) st.part("own10looks" + k, () => looks(k)); st.part("own10pulled", pulled); this.gl = !!st.g?.createTexture; { const d = ramp(); this.ramp = this.gl ? st.texture(8, d.length / 32, d) : d } yield; for (let i = 1; i <= 14; i++) { st.part("own10cut" + i, () => cutsOf(i / 14)); yield } for (let i = 1; i <= 24; i++) { st.part("own10roots" + i, () => roots(i / 24)); yield } yield* this.rehearses() }
+  *makes() { const st = this.c.stage; st.part("own10crack", crack); for (let k = 0; k < GROWS.length; k++) st.part("own10looks" + k, () => looks(k)); st.part("own10pulled", pulled); this.gl = !!st.g?.createTexture; { const d = ramp(); this.ramp = this.gl ? st.texture(8, d.length / 32, d) : d } yield; for (let i = 1; i <= 14; i++) { st.part("own10cut" + i, () => cutsOf(i / 14)); yield } for (let i = 1; i <= 24; i++) { st.part("own10roots" + i, () => roots(i / 24)); yield } yield* this.rehearses() }
   // The rest is found by playing it where nobody sees it
   *rehearses() {
     const st = this.c.stage, asked = new Set(), todo = [], none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0], ahead: [0, 0]}}), quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (!/^(staff|stone|fl|spark)/.test(k)) todo.push([k, make]) } return none() }, drawn: (k, make) => st.drawn(k, make), sprite() {}, push() {}, dot() {}, start() {}, finish() {}, layers: {}, raw: null}, Life = this.l.constructor, life = new Life(this.seed, {born: true}); life.s.from = this.l.s.from
@@ -205,7 +205,7 @@ export class Below {
     s.away = true; for (let k = 1; k <= 16; k++) { const u = way > 0 ? k / 16 : 1 - k / 16; this.goes = {t: ((8 + u * 16) % 16) / 16, ...at(u)}; if (k % 8 === 0) this.l.onSound?.("step"); yield way < 0 && k > 14 ? 1 : 2 }
     for (const t of [.4, .2]) { turned(t, 1 - from); yield 1 } for (const k of [1, .5]) { stands(1 - from); arm(k); yield 1 } arm(0); stands(1 - from)
   }
-  plant(st, sprite, part) { let k = 0; for (const [u, v] of GROWS) if (this.n >= T.seed + u) k = v; sprite.call(st, part.call(st, "own10looks" + k, () => looks(k)), CX + 66, GY + 5) }          // near: his hand is behind it
+  plant(st, sprite, part) { let k = 0; GROWS.forEach((u, i) => { if (this.n >= T.seed + u) k = i }); sprite.call(st, part.call(st, "own10looks" + k, () => looks(k)), CX + 66, GY + 5) }          // near: his hand is behind it
   paint() {
     const st = this.c.stage, s = this.l.state, n = this.n, me = this, {start, sprite, part, finish} = st, had = ["start", "part", "sprite", "finish"].map(j => [j, Object.hasOwn(st, j), st[j]]); let own = false, gone = false
     const cut = R(14 * cutAt(n)), k = R(24 * treeAt(n)), low = s.armR, b = R(s.breath) - R(s.lowR || 0), q = v => R(v * 2) / 2, walk = () => { if (gone || !me.goes) return; gone = own = true; const g = me.goes, o = g.t == null ? {turn: g.turn, breath: g.turn > .3 ? -1 : 0, size: 1, arm: "tome"} : {t: R(g.t * 16) / 16, breath: 1, size: 1, sx: .75, sy: .15, arm: "tome"}, key = "own10goer" + (o.t ?? "s" + o.turn), p = part.call(st, key, () => walker(o)); sprite.call(st, p, CX + g.x, GY + R(g.y)); const at = p.more?.ahead; if (at) { const e = {deg: 174, lit: R(4 * (s.band?.lit || 0)), crack: s.band?.crack ?? 3}; me.glow = {x: CX + g.x + at[0], y: GY + R(g.y) + at[1], l: e.lit / 4 * e.crack / 3}; sprite.call(st, part.call(st, "own10ring" + JSON.stringify(e), () => ring(e)), me.glow.x, me.glow.y) } own = false }          // the same ring on the same hand, and it burns on

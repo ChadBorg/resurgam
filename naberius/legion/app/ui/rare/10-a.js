@@ -160,7 +160,7 @@ export function trunk(k) { const s = new Sheet(UW, UH), wide = clamp((k - .1) / 
   for (const i of [0, 9, 1, 8, 2, 7, 3, 6, 4, 5]) s.group(() => grows(s, FEET[i], k), M.dark, -2); return s }
 export function holds(k) { const s = new Sheet(UW, UH); for (const l of HOLD) s.group(() => grows(s, l, k), M.dark, -2); return s }
 // How far it has lifted the chair, and how askew that is by now
-export const lifts = k => { const u = clamp((k - .3) / .5), e = u * u * (3 - 2 * u); return {up: R(13 * e), deg: R(7 * e)} }
+export const lifts = k => { const u = clamp((k - .2) / .74), e = u * u * (3 - 2 * u); return {up: R(13 * e), deg: R(7 * e)} }
 // Everything drawn inside is turned round a point of its own
 export const askew = (deg, x, y, make) => { if (!deg) return make(); const was = Sheet.prototype.straight; Sheet.prototype.straight = function () { was.call(this); return this.turn(x, y, deg) }; try { return make() } finally { Sheet.prototype.straight = was } }
 export default {render: which => { const g = old(); let r = g.next(); while (!r.done) r = g.next(); return lit(r.value, []) }}
