@@ -6,7 +6,7 @@ import {W, H, TONE, BRICKS, JOINTS, FISTS, WIDE, GONE, lays} from "./bricks.js"
 import {CHARMS, NOTE, charm, palette} from "./charms.js"
 import {blow, strike, slit, gleam, pull} from "./blow.js"
 import {BLOOD} from "./stone.js"
-export const TOP = 30, FOOT = 30          // so many rows at the top and at the foot belong to the buttons: painted once and never again
+export const TOP = 30, FOOT = 30, LOW = H - 23          // so many rows at the top and at the foot belong to the buttons: painted once and never again
 const S = 1000, EIGHT = 125, TWELVE = 84, FILM = 42, DARK = new Map(TONE.map((c, i) => [c, TONE[Math.max(0, i - 2)]])), darker = c => DARK.get(c) ?? c, tilted = down => Math.min(.09, down * .004)
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
@@ -28,7 +28,7 @@ export class Behind {
   paints() {
     if (!this.dirty.length || !this.lay) return; const [dx, dy] = this.shake, all = this.shook[0] !== dx || this.shook[1] !== dy, B = this.hit; this.shook = [dx, dy]; let list = this.dirty.map(d => d.map(Math.round)); this.dirty = []
     if (list.some(d => d[1] <= 0 && d[3] >= H)) { this.part(0, 0, W, H); return this.at.putImageData(this.image, 0, 0) }
-    list = list.map(d => [Math.max(0, d[0]), Math.max(TOP + 1, d[1]), Math.min(W, d[2]), Math.min(H - FOOT, d[3])]).filter(d => d[0] < d[2] && d[1] < d[3]); const touch = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], both = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], out = []
+    list = list.map(d => [Math.max(0, d[0]), Math.max(TOP + 1, d[1]), Math.min(W, d[2]), Math.min(LOW, d[3])]).filter(d => d[0] < d[2] && d[1] < d[3]); const touch = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], both = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], out = []
     for (let d of list) { for (let again = true; again;) { again = false; if (B && touch(d, [B.x0, B.y0, B.x1, B.y1]) && !(d[0] <= B.x0 && d[1] <= B.y0 && d[2] >= B.x1 && d[3] >= B.y1)) { d = both(d, [B.x0, B.y0, B.x1, B.y1]); again = true } for (let i = out.length - 1; i >= 0; i--) if (touch(d, out[i])) { d = both(d, out[i]); out.splice(i, 1); again = true } } out.push(d) }          // pieces that touch become one; what's struck is always painted as a whole
     for (const d of out) { this.part(...d); if (!all) this.at.putImageData(this.image, 0, 0, d[0], d[1], d[2] - d[0], d[3] - d[1]) }
     if (all && out.length) { const y0 = Math.max(TOP + 1, TOP + 1 - dy), y1 = Math.min(H - FOOT, H - FOOT - dy); this.at.putImageData(this.image, dx, dy, 0, y0, W, y1 - y0) }          // a jolt moves the wall, never what lies behind the buttons
@@ -70,14 +70,14 @@ export class Behind {
   touched() { this.touch = this.began === undefined ? this.now : performance.now() - this.began }
   // The paper with the help on it: it unrolls, and when it isn't needed any more it drops off its nail. paper: NOTE or LIST from charms.js; if another one hangs there, that one drops first
   helps(on, paper = this.paper) { on = !!on; if (on === this.help && paper === this.paper) return; this.help = on; if (!this.lay) { this.paper = paper; return } this.acts = this.acts.filter(a => a !== this.hangsHelp); this.hangsHelp = this.act(this.changes(on, paper)) }
-  noted(n) { for (const p of [n?.p, this.note?.p]) if (p) this.marks(p.x - p.w / 2 - 20, p.y - 6, p.x + p.w / 2 + 22, H - FOOT); this.note = n; this.says(n) }
-  // words: the element of the page that holds what stands on that paper. It unrolls, bends and falls with it, and never lies over the buttons
+  noted(n) { for (const p of [n?.p, this.note?.p]) if (p) this.marks(p.x - p.w / 2 - 20, p.y - 6, p.x + p.w / 2 + 22, n?.down || this.note?.down ? LOW : H - FOOT); this.note = n; this.says(n) }
+  // words: the element of the page that holds what stands on that paper. It unrolls, bends and falls with it. What's cut off is cut where the paper ends: at the upper edge of the roll, at the edge of the buttons, and level, however much it leans
   says(n) {
-    const e = this.words; if (!e) return; if (!n) { e.style.visibility = "hidden"; return } const k = this.canvas.clientHeight / H || 1, top = e.offsetTop / k, high = e.offsetHeight / k || 1, cut = Math.max(0, Math.min(1, n.part < 1 ? 1 - (n.p.y - 5 + n.part * (n.p.long + 10) - top) / high : n.down ? (top + high + n.down + FOOT - H) / high : 0))
-    Object.assign(e.style, {visibility: "", clipPath: cut ? `inset(0 0 ${Math.ceil(cut * 100)}% 0)` : "", transform: n.down ? `translateY(${Math.round(n.down * k)}px) skewY(${tilted(n.down)}rad)` : ""})
+    const e = this.words; if (!e) return; if (!n) { e.style.visibility = "hidden"; return } const k = this.canvas.clientHeight / H || 1, w = e.offsetWidth || 1, high = e.offsetHeight || 1, from = this.canvas.getBoundingClientRect?.().top || 0, top = (e.offsetParent?.getBoundingClientRect().top || 0) + e.offsetTop - from, lean = n.down ? Math.tan(tilted(n.down)) : 0, moved = Math.round((n.down || 0) * k), end = (n.part < 1 ? n.q.y + Math.round(6 + n.part * (n.q.h - 6)) - 3 : n.down ? LOW : 999) * k - top - moved, at = x => Math.max(0, Math.min(high, end - lean * (x - w / 2))).toFixed(1)
+    Object.assign(e.style, {visibility: "", clipPath: end < high + Math.abs(lean) * w / 2 ? `polygon(0 -4px, 100% -4px, 100% ${at(w)}px, 0 ${at(0)}px)` : "", transform: n.down ? `translateY(${moved}px) skewY(${tilted(n.down)}rad)` : ""})
   }
   *changes(on, p) {
-    const n = this.note; if (n && (!on || n.p !== p || n.down)) for (let k = 1; k < 16; k++) { const down = n.down + Math.round(.42 * k * k); if (n.p.y + down > H - FOOT + 14) break; this.noted({...n, part: 1, down}); yield FILM } this.paper = p; if (!on) return this.noted(null)
+    const n = this.note; if (n && (!on || n.p !== p || n.down)) for (let k = 1; k < 16; k++) { const down = n.down + Math.round(.42 * k * k); if (n.p.y + down > LOW + 6) break; this.noted({...n, part: 1, down}); yield FILM } this.paper = p; if (!on) return this.noted(null)
     const q = charm(p); for (let k = 0; k <= 6; k++) { this.noted({p, q, part: (k / 6) ** .8, down: 0}); yield FILM } for (const short of [2, 3, 2, 0, 1, 1, 0]) { this.noted({p, q, part: 1, down: 0, short}); yield FILM }          // it was rolled up for long, so its lower edge springs back twice
   }
   // All goes still, in four pictures. What is missing stays missing: nothing jumps into its place
