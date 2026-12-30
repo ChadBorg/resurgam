@@ -1183,40 +1183,45 @@ class Errand:
         return path
 
     def _keep(self, full):
-        """A copy of what was there before, in the errand's folder. It stays theirs."""
+        """A copy of what was there before, in the errand's folder. It stays theirs. Gives where."""
         self.guard.private = True
         to = os.path.join(self.folder, BEFORE)
         os.makedirs(to, exist_ok=True)
-        shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
+        return shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
 
-    def _write(self, full, text, how="w"):
+    def _write(self, full, text, how="w", old=""):
         os.makedirs(os.path.dirname(full), exist_ok=True)
         code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
         text = text.encode(code)                # may fail, and opening empties the file
-        with open(full, how + "b") as f:
-            f.write(text)
+        try:
+            with open(full, how + "b") as f:
+                f.write(text)
+        except OSError as e:
+            if not old:
+                raise
+            raise ValueError(f"{e.strerror or e}. The file may be empty now or cut off. What was in it before is whole, in {old}") from None
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)
 
     def do_write_file(self, a):
         verdict, full, hint = self.guard.change(a.get("file"))
-        text, there = str(a.get("text") or ""), os.path.isfile(full)
+        text, there, old = str(a.get("text") or ""), os.path.isfile(full), ""
         if os.path.isdir(full):
             raise ValueError("that is a folder")
         if verdict == "ask":
             self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{shown(text, 1200)}", hint)
             if there:
-                self._keep(full)
+                old = self._keep(full)
             elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
                 raise ValueError("a file of that name has come there while the question stood, so nothing was written. Look at it, then ask again or take another name")
         self._doing(f"Writing {plain(os.path.basename(full), 60)}")
-        self._write(full, text, "a" if a.get("add") else "w" if there else "x")
+        self._write(full, text, "a" if a.get("add") else "w" if there else "x", old)
         return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if verdict == "ask" and there else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
 
     def do_change_file(self, a):
         self._see(a.get("file"))
         verdict, full, hint = self.guard.change(a.get("file"))
-        old, new = str(a.get("old") or ""), str(a.get("new") or "")
+        old, new, was = str(a.get("old") or ""), str(a.get("new") or ""), ""
         with open(full, encoding="utf-8", newline="") as f:
             text = f.read()
         if "\r\n" in text and "\r\n" not in old:
@@ -1228,8 +1233,8 @@ class Errand:
             with open(full, encoding="utf-8", newline="") as f:
                 if f.read() != text:            # somebody wrote in it while the question stood
                     raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
-            self._keep(full)
-        self._write(full, text.replace(old, new))
+            was = self._keep(full)
+        self._write(full, text.replace(old, new), old=was)
         return "Changed."
 
     def _which(self, a, key="files"):
