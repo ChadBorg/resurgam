@@ -17,7 +17,8 @@ const VALUE = {1: -1, 2: .8, 3: 2, 4: 4}
 // size: 1 or 2. high: how many points. tip: how far it leans at the top, in points; the foot doesn't move. torn: its tip has just come off and goes up by itself. own: it burns in the letter's colour
 // form: which of the four it is. lick: the fire flows: a bulge wanders up, from the foot to the tip; which row it's in, counted from the foot, below 0 on the left side
 export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, form = 0}) {
-  const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 3 ? Math.round(high * (size > 1 ? .56 : .8)) : high), rows = tall(FORMS[size][n < 4 ? 0 : form], n), mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
+  const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 3 ? Math.round(high * (size > 1 ? .56 : .8)) : high), against = form === 1 && tip < 0 || form === 2 && tip > 0, rows = tall(FORMS[size][n < 4 || against ? 0 : form], n)          // pushed against its own lean it stands up first, or it would get a kink
+  const mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
   for (let j = 0; j < n; j++) {
     const x = at(j), r = rows[n - 1 - j], gap = Math.abs(x - was) - 1, cells = [...r].map((c, i) => [i - mid + x, c]).filter(([, c]) => c !== "."); was = x
     if (Math.abs(lick) === j && j) { if (size < 2) { const c = cells[lick < 0 ? 0 : cells.length - 1]; c[1] = "3" } else { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" } }          // a small one only gets lighter at that side: a dot more would make a star of it
