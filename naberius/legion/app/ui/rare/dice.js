@@ -1,7 +1,9 @@
 // When something rare comes. Only chance with a memory, no page and no drawing: so ten thousand openings can be tried in a second.
 // Set "a" takes both screens, set "b" only the lower one. Each has its own pile: what was seen goes to the bottom, and any other comes first.
 // Nobody sees two in a day, none in the first days, and a long dry spell ends.
-export const SETS = {a: {names: ["02", "04"], one: 60}, b: {names: ["01", "03", "05"], one: 30}}
+const OUT = ["09", "10"]          // whatever is named in here stays away, and nothing else changes: ["06"], for example
+const some = names => names.filter(n => !OUT.includes(n))
+export const SETS = {a: {names: some(["02", "04", "10"]), one: 60}, b: {names: some(["01", "03", "05", "06", "09"]), one: 30}}
 const DAY = 864e5, FIRST = 4, LEAST = 8, LONG = 21, MONTH = 30, ONCE_MORE = 2.5, REST = 5          // days without any, openings without any; from when on the days themselves help, and when they make sure. When everything there is was seen: how much rarer they get, and how many days lie between two at least
 const clean = s => { const o = s && typeof s === "object" ? s : {}, n = (v, d) => (Number.isFinite(v) ? v : d), of = (k, d) => ({a: n(o[k]?.a, d), b: n(o[k]?.b, d)}); return {first: n(o.first, 0), opened: n(o.opened, 0), last: n(o.last, 0), dry: of("dry", 0), pile: {a: [].concat(o.pile?.a || []), b: [].concat(o.pile?.b || [])}, had: {a: [].concat(o.had?.a || []), b: [].concat(o.had?.b || [])}, due: o.due && o.due.set in SETS && typeof o.due.name === "string" ? {set: o.due.set, name: o.due.name} : null, on: !!o.on} }
 export class Dice {

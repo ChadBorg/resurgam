@@ -1,6 +1,6 @@
 // What both screens share while something rare runs: where each one's drawing is, the common clock, and work in small pieces.
 import {RATE} from "../play.js"
-const PLAYS = {"01": () => import("./01.js"), "02": () => import("./02.js"), "03": () => import("./03.js"), "04": () => import("./04.js"), "05": () => import("./05.js")}
+const PLAYS = {"01": () => import("./01.js"), "02": () => import("./02.js"), "03": () => import("./03.js"), "04": () => import("./04.js"), "05": () => import("./05.js"), "06": () => import("./06.js"), "09": () => import("./09.js"), "10": () => import("./10.js")}
 export const AWAY = 300e3          // so long away, and coming back is a new opening
 export const pretend = () => (window.pretend ? new URLSearchParams(location.search).get("rare") : null)          // only the pretend shell of the tests can ask for one
 export const load = async name => (window.pretend?.plays?.[name] || PLAYS[name])?.().then(m => m.default)
