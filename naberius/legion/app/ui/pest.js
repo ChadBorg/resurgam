@@ -161,7 +161,7 @@ const shell = (h, [x, y], deg) => {
   h.p("B0", G([[-9.4, -4.9], [-6.8, -4.9], [-6.8, 4.9], [-9.4, 4.9]]), 0); h.p("B1", G([[-9.4, -4.9 * u], [-6.8, -4.9 * u], [-6.8, 2 * u], [-9.4, 2 * u]]), 0); h.l("B2", G([[-8.2, -4.2 * u], [-8.2, -1.4 * u]]), 1.3, 0)
 }
 // The blood stays where it went: over the shelf behind it, on his face, on his fist. It only runs on. 0,0 the mouth of the barrel in the shot. he: how far his face has moved since
-const wet = (h, [x0, y0], [u, v], only) => {
+const wet = (h, [x0, y0], [u, v], {only} = {}) => {
   if (only !== "fist") {
   for (const [q, w] of [["H0", 0], ["H1", 1], ["B0", 2]]) h.p(q, shag([[-54, -11], [-49, -19], [-43, -15], [-40, -8], [-43, 0], [-49, 3], [-55, -1]].map(([x, y]) => [-48 + (x + 48) * (1 - .22 * w), -7 + (y + 7) * (1 - .22 * w)]), 5 - 1.4 * w, 9, [-48, -7]).map(([x, y]) => [x0 + x, y0 + y]), 0)
   for (const [x, y, l, w] of [[-53, 0, 16, 1.8], [-49, 3, 24, 2.4], [-45, -1, 11, 1.6]]) { h.l("H1", [[x0 + x, y0 + y - 4], [x0 + x, y0 + y + l]], w, 0, w * .8); h.l("B1", [[x0 + x, y0 + y + l - 3], [x0 + x, y0 + y + l]], w * .8, 0, w * .8) }
@@ -207,7 +207,7 @@ const bone = (h, a, b, w) => { const d = Math.atan2(b[1] - a[1], b[0] - a[0]), m
 const CAGE = [[34, 0, true], [29, 0, true], [24, .1], [18.4, .6]], basket = (h, far) => CAGE.forEach(([x, o, iron]) => rib(h, x, -7 + .11 * x, 29, o, far, iron))
 export function mounts() {
   const s = new Sheet(260, 260, 130, 130), h = hand(s, SHOT), id = l => l, {thin, foot, limb} = limbs(h, id, (x, y) => [x, y]), {tufts} = bulk(h, () => [[0, 0], [0, 0], [0, 0]], 0, 0, 0, true)
-  wet(h, [18, 1], [-1, -2], "wall")
+  wet(h, [18, 1], [-1, -2], {only: "wall"})
   // its wing lies there too, without its bones
   { const w = [[-30, 68], [-44, 58], [-56, 40], [-50, 41], [-44, 46], [-46, 34], [-38, 44], [-32, 54], [-26, 64]]; h.p("K", w, 0); h.p("WG", w.map(([x, y]) => [-40 + (x + 40) * .86, 54 + (y - 54) * .9]), 0); for (const q of [[[-30, 66], [-43, 56], [-55, 41]], [[-30, 66], [-38, 50], [-45.6, 35.6]]]) h.l("S0", q, 1.4, 4, 1) }
   // the coat: no body in it any more. It lies flat on the floor, its fur the way it fell; from the wound one fold is drawn up, tight as a rope, to the hand that won't let go. One foot is still in it and lies on its side
@@ -228,7 +228,7 @@ export function mounts() {
 }
 //   what lies over the gun: ONE backbone, from the hole in the coat below the gun, up in front of its frame between drum and grip, back over the barrel and to the skull; the near ribs, and behind them its heart, that has begun to beat again
 export function locks() {
-  const s = new Sheet(260, 260, 130, 130), h = hand(s, SHOT); wet(h, [18, 1], [-1, -2], "fist")
+  const s = new Sheet(260, 260, 130, 130), h = hand(s, SHOT); wet(h, [18, 1], [-1, -2], {only: "fist"})
   for (const [a, b, w] of [[[-6, 60], [13, 24], 1.5], [[2, 60], [22, 26], 1.8]]) { const m = [(a[0] + b[0]) / 2 + 1.4, (a[1] + b[1]) / 2 + 1]; h.l("K", [a, m, b], w + 1.8, 5); h.l("H3", [a, m, b], w, 5) }
   CAGE.slice(0, 2).forEach(([x, o]) => rib(h, x, -7 + .11 * x, 29, o, false, true)); h.p("K", [[-17, -7], [-14, -18], [-9, -19], [6, -20], [14, -18], [17, -6], [17, 6], [14, 15], [8, 21], [1, 20], [-7, 14], [-14, 7]].map(([x, y]) => [18.4 + x * .5, 16 + y * .5])); heart(h, [18.4, 16], .48); CAGE.slice(2).forEach(([x, o]) => rib(h, x, -7 + .11 * x, 29, o))
   h.l("K", [[34, 25.6], [20, 24.4]], 5, 0, 4); h.l("CB", [[34, 25.4], [20, 24.2]], 3, 0, 2.2); h.l("SL", [[33, 24.8], [21, 23.6]], 1.2, 0)
