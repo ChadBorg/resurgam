@@ -7,7 +7,7 @@ import {shine, tinted} from "./small.js"
 export const MOVING = true
 // However fast somebody goes to and fro, a sign gets light and dark three times a second at most. So it may turn towards the light twice in a second and no more; being struck counts as once, for it's a little darker meanwhile
 const TWICE = 1000, soon = (w, now, more = 1) => { w.ups = w.ups.filter(t => now - t < TWICE); const over = w.ups.length + more - 2; return over > 0 ? w.ups[over - 1] + TWICE - now : 0 }
-const LIVES = [2000, 4000], STIRS = [8000, 15000], CALM = 700          // how long the lit one is still between two small moves; how long until one of the others does something; and so long after something large nothing small begins
+const LIVES = [2600, 3600], STIRS = [8000, 12000], FIRST = [1500, 2000], CALM = 1000          // how long the lit one is still between two small moves; how long until one of the others does something; how long after somebody has come; and so long nothing small begins after anything at all
 const FAST = 18                                             // ms for a drawing of a sign that is pressed before it's lit
 const less = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"), quiet = () => !MOVING || !!less?.matches          // "Remove animations" of Android
 let seed = 11; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, between = ([a, b]) => a + random() * (b - a), other = (n, not) => { const i = Math.floor(random() * (n - (not >= 0 && n > 1 ? 1 : 0))); return not >= 0 && n > 1 && i >= not ? i + 1 : i }
@@ -36,16 +36,16 @@ function goes(c) {
   if (w.struck >= 0) { const d = m.struck[w.struck]; if (d) { paint(c, "struck" + w.struck, d, 1, 2); w.struck++; return next(d[0]) } w.struck = -1; if (!open(w.goal)) { still(c, 2); return next(30) } }
   if (!up && w.at) { if (--w.at) { const d = m.comes[w.at - 1]; paint(c, "comes" + w.at, d, w.at / (n + 1), 2); return next(Math.round(d[0] * .7)) } }
   if (!w.at && open(w.goal)) { still(c, 1); return next(soon(w, now)) }          // wanted again too soon: it waits at rest
-  still(c, w.goal); busy = now; if (w.goal === 2) live = now + between(LIVES)          // whoever has just got there sees it stand first
+  still(c, w.goal); busy = now; if (w.goal === 2) live = now + between(FIRST)          // whoever has just got there sees it stand first
 }
 // --- by themselves
-let small = null, busy = 0, live = 0, stir = 0, last = null, lastOne = new Map()
+let small = null, busy = 0, live = 0, stir = 0, stirred = -1e9, last = null, lastOne = new Map()
 const ends = () => { const s = small; small = null; if (s) still(s.c, s.c.wakes.goal) }
 // With every beat of the flame. on: somebody is there and looks at this page. row: the signs one can see just now
 export function lives(on, row) {
   const now = performance.now(); if (!on || quiet()) { ends(); live = stir = 0; return }
-  if (small) { const s = small, d = s.of[s.i]; if (!d) { ends(); if (s.lit) live = now + between(LIVES); else stir = now + between(STIRS); busy = Math.max(busy, now - CALM + 400); return } if (!s.n) paint(s.c, s.what + s.i, d, s.lit ? 1 : 0, s.c.wakes.goal === 2 ? 2 : 3); if (++s.n >= d[0]) { s.n = 0; s.i++ } return }
-  const all = row.filter(c => c.wakes && moves(c)); if (all.some(c => c.wakes.t || c.wakes.struck >= 0)) busy = now; live ||= now + between(LIVES); stir ||= now + between(STIRS); if (now - busy < CALM) return
+  if (small) { const s = small, d = s.of[s.i]; if (!d) { ends(); if (s.lit) live = now + between(LIVES); else { stirred = now; stir = now + between(STIRS) } busy = now; return } if (!s.n) paint(s.c, s.what + s.i, d, s.lit ? 1 : 0, s.c.wakes.goal === 2 ? 2 : 3); if (++s.n >= d[0]) { s.n = 0; s.i++ } return }
+  const all = row.filter(c => c.wakes && moves(c)); if (all.some(c => c.wakes.t || c.wakes.struck >= 0)) busy = now; live ||= now + between(FIRST); stir ||= Math.max(now + between(FIRST), stirred + STIRS[0]); if (now - busy < CALM) return
   const on_ = all.find(c => c.wakes.goal === 2), begins = (c, what) => { const l = moves(c)[what], i = other(l.length, lastOne.get(c) ?? -1); lastOne.set(c, i); small = {c, what: what + i + ".", of: l[i], i: 0, n: 0, lit: what === "lives"}; lives(on, row) }
   if (on_ && now >= live) return begins(on_, "lives")
   if (now >= stir) { const l = all.filter(c => c !== on_ && c !== last); if (!l.length) return; last = l[Math.floor(random() * l.length)]; begins(last, last.wakes.goal === 3 ? "lives" : "stirs") }
