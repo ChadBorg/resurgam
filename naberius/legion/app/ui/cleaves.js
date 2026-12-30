@@ -8,7 +8,7 @@ import {stands, HITS, SINKS} from "./blow.js"
 import {grows} from "./grows.js"
 import {Life} from "./room-life.js"
 import {draw} from "./scene.js"
-const PLANT = [-78, 7]
+const PLANT = [-78, 7], UP = 8, LOOKS = 9          // UP: from this picture of the blow on the sword goes up. LOOKS: before it does he looks at us for so many pictures
 // From his chair onto his feet. The staff becomes the ring as fast as it becomes the staff again when somebody calls him (snaps in change.js), and the dark that carries him from one place to the other has him for half a second. made: the sword is made already, and he comes out of the dark with it over his heads
 export function* gathers(me, made = false) {
   const {s} = me, stands = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]), above = foot(KEY.dives, [OX, OY - 26]), r = ringAt(s.armL), ring = [-Math.abs(r.x), r.y - (s.up || 0)], small = {...at(finer(KEY.flies), ring), size: .62, tilt: 14}
@@ -23,12 +23,12 @@ export function* gathers(me, made = false) {
   s.lash = null; poses(me, 0); ready(me); for (const d of [12, 6, 2]) { s.up = 24 - d; s.stands = d / 12; yield 1 } s.up = 24; s.stands = 0; for (const i of falls(8)) { s.band = {lit: 1 - .85 * i / 8, crack: 3}; yield 1 }
   Object.assign(s, {seals: null, grown: 0, pale: 1, wind: 0})
 }
-// The blow, picture by picture (blow.js). It rages in his fist; his other hand closes under the first, up over his heads with it, and for a third of a second he holds his breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through. from: he has it in both hands already
+// The blow, picture by picture (blow.js). It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through. from: he has it in both hands already
 export function* blow(me, from = 0) {
   const {s} = me; me.hush("left", "mid", "right", "armR")
   for (let n = from; n <= SINKS; n++) {
-    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === 8) me.onSound?.("cloth"); if (n === HITS - 3) me.onSound?.("strikes"); if (n === HITS - 2) me.onSound?.("shriek", .8, undefined, undefined, 1.3); if (n === HITS) { me.onSound?.("shriek", 0); me.onFeel?.("thud") }
-    stands(s, n); if (n >= HITS - 2) s.split = n - HITS; yield 1
+    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) me.onSound?.("falls"); if (n === HITS) me.onFeel?.("thud")
+    stands(s, n); if (n >= HITS - 2) s.split = n - HITS; yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
 }
 export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }

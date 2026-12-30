@@ -29,6 +29,7 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
 // How he stands. near: how near to us, and where. z, long, thick: the sword. Where his fists are and which way it points is in blows.js, one place for both
 const HEADS = {
   looks: {left: {tip: -10, x: 8, y: -1}, mid: {turn: 1, tip: -4, x: 4, y: 0, wind: .7, lid: .3}, right: {tip: -4, x: 27, y: 2, across: 1}},
+  faces: {left: {tip: 2, x: 2, y: -9}, mid: {tip: 0, x: 4, y: 0, lid: .2, sneer: .6}, right: {tip: -4, x: 27, y: 2, across: 1}},
   up: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, right: {tip: -4, x: 4, y: 20, across: 1, ear: .7}},
   over: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 6}, right: {tip: -4, x: 4, y: 12, across: 1, ear: .7}},
   comes: {left: {tip: -30, jaw: .6, x: 9, y: -52, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -34, wind: .6}, right: {tip: -14, jaw: .4, x: 32, y: -22, across: 1, ear: 1}},
@@ -37,12 +38,14 @@ const HEADS = {
 export const HITS = 20, SINKS = 25
 const FRAMES = [
   [0, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "up", 0], z: 1, legs: [0, 0]}],
-  [7, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "up", 0], z: .96, legs: [0, 0]}],
-  [8, {stance: ["wrings", "draws", .3], near: [.94, 38, 4], heads: ["looks", "up", .2], z: .9, legs: [1, .4]}],
-  [9, {stance: ["wrings", "draws", .64], near: [.88, 38, 9], heads: ["looks", "up", .55], z: .82, legs: [1.2, .8]}],
-  [10, {stance: ["wrings", "draws", .9], near: [.83, 38, 13], heads: ["looks", "up", .88], z: .74, legs: [.4, .2]}],
-  [11, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
-  [17, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
+  [3, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "faces", 0], z: .98, legs: [0, 0]}],
+  [4, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "faces", 1], z: .975, legs: [0, 0]}],
+  [7, {stance: ["wrings", "draws", 0], near: [1, 38, 0], heads: ["looks", "faces", 1], z: .96, legs: [0, 0]}],
+  [8, {stance: ["wrings", "draws", .3], near: [.94, 38, 4], heads: ["faces", "up", .2], z: .9, legs: [1, .4]}],
+  [9, {stance: ["wrings", "draws", .64], near: [.88, 38, 9], heads: ["faces", "up", .55], z: .82, legs: [1.2, .8]}],
+  [10, {stance: ["wrings", "draws", .9], near: [.83, 38, 13], heads: ["faces", "up", .88], z: .74, legs: [.4, .2]}],
+  [11, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["faces", "up", 1], z: .7, legs: [-1, -.6]}],
+  [17, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["faces", "up", 1], z: .7, legs: [-1, -.6]}],
   [18, {stance: ["draws", "hews", .34], near: [.8333, 58, -8], heads: ["up", "over", 1], z: .76, legs: [1, .6]}],
   [19, {stance: ["draws", "hews", .72], near: [.875, 77, 30], heads: ["over", "comes", 1], z: .9, long: .7, thick: 1.3, legs: null}],
   [20, {stance: ["draws", "hews", 1], near: [.9167, 90, 34], heads: ["comes", "down", 1], z: .8, legs: null}]]
@@ -50,7 +53,7 @@ const lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
 export function at(n) {
   const sunk = n <= HITS + 1 ? 0 : 3 * soft(min(1, (n - HITS - 1) / (SINKS - HITS - 1))), m = min(n, HITS); let i = 0; while (i < FRAMES.length - 2 && FRAMES[i + 1][0] <= m) i++; const [a, p] = FRAMES[i], [b, q] = FRAMES[i + 1], k = max(0, min(1, (m - a) / (b - a)))
   const [from, to, s0] = p.stance[1] === q.stance[1] ? p.stance : [q.stance[0], q.stance[1], 0], s = lerp(s0, q.stance[2], k), feet = v => round(24 * min(1, max(0, v))), stance = s <= 0 ? from : s >= 1 ? to : `${from}>${to}:${feet(s * 1.2)},${feet(s)},${feet(s * .95)}`
-  const [h0, h1, u0] = p.heads[1] === q.heads[1] ? p.heads : [q.heads[0], q.heads[1], 0], u = lerp(u0, q.heads[2], k), heads = {}; for (const h of ["left", "mid", "right"]) { const x = HEADS[h0][h], y = HEADS[h1][h]; heads[h] = {}; for (const e of new Set([...Object.keys(x), ...Object.keys(y)])) heads[h][e] = /turn|across/.test(e) ? 1 : lerp(x[e] || 0, y[e] || 0, u) }
+  const [h0, h1, u0] = p.heads[1] === q.heads[1] ? p.heads : [q.heads[0], q.heads[1], 0], u = lerp(u0, q.heads[2], k), heads = {}; for (const h of ["left", "mid", "right"]) { const x = HEADS[h0][h], y = HEADS[h1][h]; heads[h] = {}; for (const e of new Set([...Object.keys(x), ...Object.keys(y)])) heads[h][e] = /turn|across/.test(e) ? (u > 0 ? y : x)[e] || 0 : lerp(x[e] || 0, y[e] || 0, u) } if (n === 3 || n === 4) heads.mid.lid = .9          // he shuts his eyes on it, and when they open they look at us
   const hold = pose(min(n, HITS)), low = a => ({...a, S: [a.S[0], a.S[1] + sunk], F: [a.F[0], a.F[1] + sunk]}), [nz, nx, ny] = p.near.map((v, j) => lerp(v, q.near[j], k)), stiff = n > 11 && n < 18 ? [[2, 3], [-1, -2], [1, 1], [0, 0], [0, 1], [0, 0]][floor(n - 12)] || [0, 0] : [0, 0]          // up there it swings past and comes to rest
   const p1 = {...hold, far: low({...hold.far, aim: hold.far.aim - stiff[1]}), near: low({...hold.near, aim: hold.near.aim - stiff[1]})}
   return {n, stance, heads, near: {z: nz, x: nx, y: ny + sunk}, arms: p1, F: p1.far.F, deg: p1.far.aim, z: lerp(p.z, q.z, k), long: lerp(p.long || 1, q.long || 1, k), thick: lerp(p.thick || 1, q.thick || 1, k), out: 14 * soft(min(1, max(0, (n - 1) / 4))), legs: q.legs && (p.legs || q.legs).map((v, j) => lerp(v, q.legs[j], k)), back: k === 1 ? q.back : p.back, hem: n < 8 ? 0 : 4, sunk}
