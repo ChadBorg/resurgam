@@ -63,6 +63,8 @@ Object.assign(Main.prototype, {
   patchPage(way = ["Settings"]) {
     const M = this, list = patches(), K = M.patched ||= {open: new Set([list[0].number]), at: null}; let all = [], laid = "", dropped = null
     const lays = () => { const w = M.list.w || 280, room = (w - LEFT - BEFORE - ENDS) * M.u - 4, key = [room | 0, [...K.open], !!document.fonts?.check?.(FONT)].join(); if (key === laid) return false; const x = laid && all[M.list.i]; laid = key; all = flat(list, K.open, room, wide); if (x && M.page === P) M.list.i = find(x); return true }
+    // Its width is another one, or its letters have come: the light goes along with the words it stood on, and they stay in sight
+    const anew = () => { if (M.page !== P || !lays()) return; const L = M.list; M.refresh(); L.jump(L.near()); L.fill(true); M.place() }
     const find = x => { let best = 0; all.forEach((r, i) => { if (r.v.number === x.v.number && (r.n < x.n || r.n === x.n && r.j <= x.j)) best = i }); return best }
     // Is the candle in the group this row belongs to
     const within = x => { const h = !M.list.quiet && all[M.list.i]; return !!h?.lines && h.v === x.v && h.g === x.g }, heads = (f = () => true) => [...M.list.rows].sort((a, b) => a[0] - b[0]).filter(([i, r]) => r.sign?.s && all[i] && f(i, all[i])).map(([, r]) => r.sign.s)
@@ -78,8 +80,8 @@ Object.assign(Main.prototype, {
     const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
       where: () => (lays(), K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i]; edge(M.list.goal) }, placed: () => edge(M.list.scroll), leaves: () => M.deep?.remove(), awake: () => M.list.quiet ? null : heads((i, x) => within(x))[0],
       // Its lines are as wide as the letters say. Should somebody be here before the letters are, they're laid anew once those have come
-      comes() { document.fonts?.load?.(FONT).then(() => { if (M.page === P && lays()) M.refresh() }, () => {}); setTimeout(() => { if (M.page === P && all[M.list.i]) greet(all[M.list.i].v) }, 60) },
-      sized() { if (lays()) M.refresh() },
+      comes() { document.fonts?.load?.(FONT).then(anew, () => {}); setTimeout(() => { if (M.page === P && all[M.list.i]) greet(all[M.list.i].v) }, 60) },
+      sized: anew,
       draw(r, i) {
         const x = all[i]; r.key = ""; r.word = r.nail = null; if (!x) return; const open = K.open.has(x.v.number); r.classList.add("patch", "plain"); r.classList.toggle("ver", !x.lines); r.classList.toggle("drops", !!x.lines && dropped?.v === x.v && performance.now() - dropped.t < 250)
         if (!x.lines) { const c = numeral(x.v.number, open); r.sign = both([c]); return fill(r, el("div", {class: "number", role: "img", "aria-label": x.v.number}, c), el("i", {class: "rule"}), el("b", {class: "day"}, day(x.v)), el("i", {class: open ? "folds open" : "folds"})) }
