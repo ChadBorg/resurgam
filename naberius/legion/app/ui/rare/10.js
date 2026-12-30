@@ -11,7 +11,7 @@ import {reads, stone} from "./names.js"
 import {DISC, G, INK, UG, UH, UW, UX, bones, grown, inBeam, lay, lifts, lights, old, shines, throne} from "./10-a.js"
 import {GREY, SHORT, SITS, sits, walks} from "./10-b.js"
 import {back, front} from "./10-t.js"
-import {bends, hangs, hums} from "./beside.js"
+import {bends, hangs, hums, glides} from "./beside.js"
 import {brisk, down, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k)), R = Math.round, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 // One table for both. crumb: the first of it falls on his page, falls: the wall goes, looks: he looks up, cut: his claw is at the pillar, seed: it's in the crack, grown: as wide as it gets, digs: it's out again, shuts: he has seen enough, dust: nobody has ever died on that chair, comes: a staff, far away, sits: he's there, nods: he, then the other one, back: the years run back
@@ -135,12 +135,14 @@ export class Below {
   step(n) { this.n = n }
   crumbs(m, x, wide, big = 0) { const l = this.l, r = l.rand; for (let i = 0; i < m; i++) l.puff(x + wide * (r() - .5) * 2, -188 + 4 * r(), {vx: .3 * (r() - .5), vy: .3 * r(), g: .13, slow: .985, floor: GY - 190 + 2 + 10 * r(), life: 50 + Math.floor(26 * r()), m: r() < .25 ? M.moss : M.rock, lift: 2.2, w: r() < big ? 2 : 1, h: r() < big ? 2 : 1}) }
   *play() {
-    const l = this.l, s = l.s, me = this, wait = function* (n) { while (me.n < n - 1) yield 1 }, a = s.armR, L = s.armL, {left: x, mid: m, right: y} = s, go = function* (list) { for (const [e, w, what, n, o] of list) { set(a, e, w, what, o); yield n } }, both = (o, p = o) => { Object.assign(x, o); Object.assign(y, p) }
+    const l = this.l, s = l.s, me = this, wait = function* (n) { while (me.n < n - 1) yield 1 }, a = s.armR, L = s.armL, {left: x, mid: m, right: y} = s, go = glides(set, a), both = (o, p = o) => { Object.assign(x, o); Object.assign(y, p) }
     // Something falls on his page. Then more. The one who watches sees it first, then the one who was asleep, and then he himself
     l.run((function* () { for (const [n, what, v, side] of HEARD) { yield* wait(n); if (n === 32) l.onFeel?.("thud"); me.says(what, v, side) } })()); yield* wait(T.crumb); this.crumbs(4, 6, 8); while (l.busy.leaf) yield 1; l.hush("left", "right", "armR"); a.tap = -1; set(a, LIE.elbow, LIE.wrist, "lie"); l.run((function* () { for (const [n, k, w] of [[30, 5, 60], [40, 14, 90], [48, 22, 110], [56, 26, 110], [64, 26, 110], [74, 12, 90]]) { yield* wait(n); me.crumbs(k, 0, w, .3) } })())
     yield 8; y.ear = -.6; y.look = -1; yield 4; y.ear = 0; yield 4; for (const [t, v] of [[10, -2], [16, -3], [22, -3]]) { y.tip = t; y.y = v; yield 3 } yield 2; Object.assign(x, {lid: 0, ear: -.6}); yield 3; x.ear = 0; for (const t of [-4, 6, 14, 20]) { x.tip = t; yield 3 }
     yield* wait(T.looks); l.stop("mid"); l.busy.mid = true; m.lid = 1; yield 2; Object.assign(m, {read: 0, down: .33, lid: .4}); yield 3; for (const [d, v, n] of [[0, 0, 3], [-.33, -1, 3], [-.67, -2, 2]]) { m.down = d; m.y = v; yield n } m.lid = 0
     // A claw to the pillar, without taking his eyes off what's above. And one pull
+    // One of his hangs just there. It wakes, leans out of the way as long as the claw is at its pillar, and shakes itself when it's gone
+    l.run((function* () { const b = l.flock.find(b => b.mode === "hang" && b.r.kind === "cling"); if (!b || b.awake) return; b.awake = true; yield* wait(T.reach + 5); b.wake = .5; b.push = -2; yield 1; b.wake = 1; b.push = -5; yield 1; b.push = -8; yield 2; b.push = -10; for (const [n, v] of [[T.cut, -11], [T.cut + 4, -9], [T.cut + 7, -6], [T.cut + 9, -3], [T.cuts, 1], [T.cuts + 3, 3], [T.cuts + 6, 0], [T.cuts + 9, -2], [T.cuts + 12, 0]]) { yield* wait(n); b.push = v } for (const v of [2, -2, 2, -1, 0]) { b.shiver = v; yield 2 } yield 20; b.wake = .5; yield 8; b.wake = 0; b.awake = false })())
     yield* wait(T.reach); this.says("cloth", .5, .4); yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}], [[61, -62], [62, -62], "lift", 2], [[63, -72], [66, -78], "lift", 2], [[63, -80], [68, -92], "perch", 2], [[62, -86], [69, -106], "perch", 2]]); set(a, [61, -90], [69, -113], "perch"); m.look = 1; y.look = 1; yield* wait(T.cut); this.says("claws", 1, .5)
     for (; this.n < T.cuts;) { const k = cutAt(this.n), Y = -113 + 40 * k; set(a, [lerp(61, 64, k), lerp(-90, -66, k)], [lerp(69, 61, k), Y], "perch"); const r = l.rand; if (this.n & 1) l.puff(84 + 6 * (r() - .5), Y + 22, {vx: .8 * (r() - .5), vy: -.2, g: .14, slow: .97, floor: 8 * r(), life: 24, m: M.fossil, lift: 1.4}); yield 1 }
     m.look = 0; y.look = -1; yield 2; yield* go([[[64, -64], [64, -68], "perch", 3], [[63, -61], [63, -64], "lift", 3], [[62, -59], [60, -60], "lift", 4]])

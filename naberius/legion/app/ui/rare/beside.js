@@ -18,3 +18,5 @@ export function hangs({elbow: E, wrist: W, b = 0}) {
 }
 // How loud everything is that's always there in his cave: 1 as ever, 0 nothing. over: how long that takes, in milliseconds. me.still says whether it has to be given back
 export const hums = (me, k, over) => { if (me.dry) return; const e = me.c.ear; (e?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (e?.until) e.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260}; me.still = k < 1 }
+// The hand goes through a list of places: [elbow, wrist, what, how long, more]. What takes two pictures or longer it doesn't jump to: for one picture it's half way there
+export const glides = (set, a) => function* (list) { for (const [e, w, what, n, o] of list) { if (n > 1) { const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; set(a, m(a.elbow, e), m(a.wrist, w), what, o); yield 1 } set(a, e, w, what, o); yield n > 1 ? n - 1 : n } }
