@@ -137,7 +137,7 @@ export function leans([ex, ey], [wx, wy], b = 0) {
 // front: only what lies before the end of the book
 // deg: the whole arm swings from the shoulder
 export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0}) {
-  const s = new Sheet(100, 84, 2, 102).turn(41, -78, deg), k = (kind === "reach" ? reach : kind === "leans" ? leans : hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
+  const over = wrist[0] < 10 ? 60 : 0, s = new Sheet(100 + over, 84, 2 + over, 102).turn(41, -78, deg), k = (kind === "reach" ? reach : kind === "leans" ? leans : hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
   s.group(() => {
     s.poly(k.all, M.coat, {puff: 8})
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm

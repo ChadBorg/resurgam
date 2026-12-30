@@ -65,12 +65,12 @@ export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [
   return on.lay(s, 0, 0)
 }
 
-// How one sees his hand. palm: raised beside him, the four fingers come round the grip towards us. back: the grip lies square in his fist and we see its back, as when he has drawn it back. long: the grip lies slantwise through his palm and goes on where his arm ends, as when it hangs, cuts and has cut: no wrist bends far enough for anything else.
+// How one sees his hand. palm: raised beside him, the four fingers come round the grip towards us. back: drawn back, the fist from behind. long: in the cut, arm and blade nearly one line. over: after it, the wrist has gone over and the blade lies across him. loose: it hangs.
 // fist: the middle of the fist from his wrist, in the hand's own frame. turn: how far the hand is turned with the sword
-const HAND = {palm: {fist: [16, 2], turn: aim => 90 - aim}, back: {fist: [0, -15], turn: aim => -aim}, long: {fist: [21, -8], turn: aim => -aim}}
+const HAND = {palm: {fist: [16, 2], turn: aim => 90 - aim}, back: {fist: [0, -15], turn: aim => -aim}, long: {fist: [20, -16], turn: aim => -aim}, loose: {fist: [16.5, -21], turn: aim => -aim}, over: {fist: [11, -20], turn: aim => -aim}}
 export const fist = ([x, y], aim, view = "palm", bend = 0) => { const {fist: [a, b], turn} = HAND[view], r = (turn(aim) + bend) * R; return [Math.round(x + a * Math.cos(r) - b * Math.sin(r)), Math.round(y + a * Math.sin(r) + b * Math.cos(r))] }
 function holds(s, [x, y], [X, Y], view, roll, aim) {
-  const C = Math.cos(roll * R), S = Math.sin(roll * R), to = ([u, v]) => view === "long" ? [X + u * Math.cos(-aim * R) - v * Math.sin(-aim * R), Y + u * Math.sin(-aim * R) + v * Math.cos(-aim * R)] : [x + u * C - v * S, y + u * S + v * C], glint = (p, lift = -3) => s.line(p.map(to), 1, M.batRim, {lift})          // the thin light on the edge of a finger: black on black one wouldn't see it otherwise
+  const C = Math.cos(roll * R), S = Math.sin(roll * R), to = ([u, v]) => view !== "palm" && view !== "back" ? [X + u * Math.cos(-aim * R) - v * Math.sin(-aim * R), Y + u * Math.sin(-aim * R) + v * Math.cos(-aim * R)] : [x + u * C - v * S, y + u * S + v * C], glint = (p, lift = -3) => s.line(p.map(to), 1, M.batRim, {lift})          // the thin light on the edge of a finger: black on black one wouldn't see it otherwise
   if (view === "palm") { const h = hand(s, x, y, false, roll); return solid(s, 1, () => {
     // the ball of the hand behind the grip; between it and the tips of the fingers one sees the red of the grip
     h.plane([[-6, -4], [-1, -4.4], [3, -7.6], [9, -9.6], [10, -6], [9.4, 2], [9, 9], [8, 13], [4, 12.4], [0, 8], [-3, 4.6], [-6, 4]], -.6); h.plane([[-2, -3], [2.4, -6], [6.4, -6.6], [7, 0], [5, 5], [1, 5]], 2.6); h.seam([[2.6, 5.6], [6, 3.6], [8, 0]])
@@ -90,18 +90,41 @@ function holds(s, [x, y], [X, Y], view, roll, aim) {
     for (const [u, v, t] of [[8.4, -15.4, -23.6], [2.8, -16.6, -25], [-2.8, -16.2, -24.6], [-8.2, -13.8, -21.6]]) { h.plane([[u - 2.2, v], [u + 2.2, v], [u + 2.2, t + 1.4], [u - 2.2, t + 1.4]], 3.6); h.plane([[u - 2.4, t + 2.4], [u - 1.6, t], [u + 1.6, t], [u + 2.4, t + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
     for (const [a, b, c] of [[5.6, -14.6, -23.6], [0, -15.4, -24.4], [-5.6, -14, -23]]) h.seam([[a, b], [a, c]]); for (const [u, v, t] of [[8.4, -15.4, -23.6], [2.8, -16.6, -25], [-2.8, -16.2, -24.6], [-8.2, -13.8, -21.6]]) glint([[u + 1.8, v + .6], [u + 1.8, t + 2]], u > 8 ? -2.6 : -3.4); for (const [a, b] of [[-5, -3], [0, .2], [5, 3]]) h.seam([[a, -11.6], [b, -6]])
   }, {gap: 2}) }
-  // long: everything from the middle of the fist. The edge and the four middle joints are on the side of y minus, his arm comes from behind on the side of y plus
-  const h = hand(s, X, Y, false, -aim)
+  // The other three show the back of his hand. Everything there is measured from the middle of the fist, along the blade and across it, his arm on the side of plus
+  // F: each finger's knuckle, its middle joint and half its width, the first one next to the guard. claws: how they come out again below
+  const h = hand(s, X, Y, false, -aim), claws = (F, way) => { for (const [i, [, , c, d]] of F.entries()) if (i < 3) s.line([[c, d], ...way.map(([u, v]) => [c + u, d + v])].map(to), [3, 2.2, 1], M.claw, {lift: i ? 0 : 1}) }
+  const four = F => {
+    for (const [a, b, c, d, w] of F) { const x = c - a, y = d - b, l = Math.hypot(x, y), f = [x / l, y / l], n = [-f[1], f[0]], at = (e, k) => [a + f[0] * e + n[0] * k, b + f[1] * e + n[1] * k]; h.plane([at(0, w), at(l - 1.6, w), at(l + .6, w - 1), at(l + .6, 1 - w), at(l - 1.6, -w), at(0, -w)], 3.4) }
+    for (const [i, [a, b, c, d]] of F.entries()) if (i < 3) { const [e, f, g, j] = F[i + 1]; h.seam([[(a + e) / 2 - .4, (b + f) / 2 + 1], [(c + g) / 2, (d + j) / 2 + 3], [(c + g) / 2 + (c - a) * .1, Math.max(d, j) - .6]]) }
+    for (const [a, b, c, d, w] of F) { h.knuckle(a, b); glint([[a - w + .6, b - 1], [c - w + .6, d + 2]], -3); h.seam([[c - w + 1, d + 2.6], [c + w - 1, d + 2.6]]) }
+  }
+  // the wrist has gone over: his arm comes down from behind, the four fingers go down over the grip and under it, the thumb over it between the first finger and the guard
+  if (view === "over") return solid(s, 1, () => {
+    const F = [[4, 7, 6.4, -7.4, 2.7], [-1.4, 7.6, .8, -9.2, 2.7], [-6.8, 6, -5, -8.4, 2.6], [-11.6, 3.4, -10.4, -6, 2.3]]; claws(F, [[-2, -3], [-4.4, -5.6]])
+    h.plane([[-7.6, 24.4], [-2.6, 19.6], [3.6, 15], [8, 10.6], [8, 5], [2, 4], [-4, 4], [-9, 2], [-14, 1], [-15.6, 5], [-15.4, 10], [-14.8, 15.4]], .2)
+    h.plane([[-7.6, 20.4], [-3, 16.8], [2, 12.6], [4.6, 9], [-2, 8.6], [-8, 7.4], [-12.4, 6], [-13, 10], [-12.4, 15]], 1.8); h.plane([[-7.6, 24.4], [-5, 22], [-8, 19.6], [-13.4, 14], [-14.8, 15.4]], -1.6); four(F)
+    for (const [a, b, c, d] of [[3, 9.6, -4, 17], [-2, 10.4, -7.4, 17.4], [-7.4, 9, -10.6, 15.6]]) h.seam([[a, b], [c, d]])
+    h.plane([[-3.6, 20], [3, 19.4], [9.6, 16.4], [14.6, 11], [16.4, 4.6], [16, .6], [12.6, -1], [10.4, 1], [10, 5], [7, 9], [1.4, 12]], 3.6); h.plane([[10, 5], [15.8, 6], [16.4, 4.6], [16, .6], [12.6, -1], [10.4, 1]], 4.4)
+    h.seam([[-2.4, 15], [2, 11.8], [7, 8.8], [9.6, 4.6], [9.8, .4]]); h.seam([[10, 5.6], [15.6, 6.8]]); glint([[-1, 18.8], [4, 17.8], [9, 15], [13.4, 10.4]], -1.8); glint([[11, 4], [11, .6]], -3)
+    s.line([[13.6, .4], [14.4, -4], [12.6, -8.6]].map(to), [3.4, 2.6, 1], M.claw, {lift: 1.4})
+  }, {gap: 2})
+  // in the cut: arm and blade are nearly one line. We look more from above: the thumb lies long and thick on top, of the back one sees only a wedge, the fingers lean towards the guard
+  if (view === "long") return solid(s, 1, () => {
+    const F = [[4.4, 7, 10.8, -6.6, 2.7], [-1.2, 6.6, 4.8, -9.2, 2.7], [-6.8, 5, -1.4, -8.8, 2.6], [-11.6, 2.8, -7.4, -6.6, 2.3]]; claws(F, [[-3, -2.2], [-6.4, -3]])
+    h.plane([[-21.4, 22], [-14, 19.6], [-5, 15], [3, 11.4], [7.6, 9], [7, 5.6], [0, 4.6], [-6, 3], [-12, .4], [-15, 1.6], [-17, 6], [-18.6, 9.8]], .2); h.plane([[-20.4, 18.6], [-13, 16], [-5, 12], [1, 9], [-6, 7.6], [-12, 5.4], [-15, 8], [-17.6, 11.6]], 1.6); four(F)
+    for (const [a, b, c, d] of [[-3, 10, -12, 15], [-8, 8.6, -15.4, 12.8]]) h.seam([[a, b], [c, d]])
+    h.plane([[-15, 20.4], [-7, 20.4], [2, 19], [9.6, 16], [15.4, 11.4], [18.4, 6], [18.2, 1.6], [15, .6], [12.8, 4], [9.4, 8.4], [3, 11.4], [-5, 14.4], [-13, 16.8]], 3.6); h.plane([[12, 5.4], [17.8, 7.4], [18.4, 6], [18.2, 1.6], [15, .6], [12.8, 4]], 4.4)
+    h.seam([[-13, 16.4], [-5, 14], [3, 11], [9, 8], [12.4, 3.6]]); h.seam([[4.6, 11.4], [7.6, 16.4]]); h.seam([[12, 5.8], [17.4, 7.8]]); glint([[-13, 19.6], [-6, 19.4], [2, 18], [9, 15], [14.6, 10.6]], -1.8)
+    s.line([[16.4, 2], [17, -2.4], [15, -7]].map(to), [3.4, 2.6, 1], M.claw, {lift: 1.4})
+  }, {gap: 2})
+  // loose: his arm hangs, the sword hangs in his hooked fingers. They're long and half open, the thumb lies beside them with a gap between, only its claw rests on the guard. Measured from the wrist: down his arm, across it
+  const q = ([p, w]) => [-16.5 + p * .616 + w * .788, 21 - p * .788 + w * .616], Q = l => l.map(q)
   solid(s, 1, () => {
-    const F = [[[6, 3.6], [11, -2.6], [11.6, -8.4]], [[.8, 2.4], [5.4, -4.4], [5.4, -10.8]], [[-4.6, .4], [-.4, -5.8], [-1, -11.4]], [[-9.8, -1.2], [-6.2, -6.6], [-7, -10.6]]]          // knuckle, middle of the finger, its middle joint; there it bends under the grip
-    h.plane([[-26, 14], [-25, 4], [-18, -1.4], [-12, -4], [-7, -2.4], [-1, -.4], [4, 1.4], [8, 4], [6, 8], [-1, 11.4], [-10, 13.4], [-18, 14]], .4)
-    h.plane([[-20, 10.6], [-17, 4], [-10, 1], [-3, 3.4], [2.6, 6], [-2, 8.8], [-10, 10.8]], 2); h.plane([[-26, 14], [-25, 4], [-20, 1.6], [-21, 8], [-20, 13.6]], -1.4)
-    for (const [i, [a, b, c]] of F.entries()) { const w = i === 3 ? 2.1 : 2.5, d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d * w, ny = (b[0] - a[0]) / d * w; h.plane([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [c[0] + w, c[1] + 1], [c[0] + w - 1.2, c[1] - 1.4], [c[0] - w + 1.2, c[1] - 1.4], [c[0] - w, c[1] + 1], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], 3.6) }
-    for (const [a, b, c] of F) { h.knuckle(...a); h.knuckle(c[0], c[1] + .6) }
-    for (const [i, [a, b, c]] of F.entries()) if (i < 3) { const [d, e, f] = F[i + 1]; h.seam([[(a[0] + d[0]) / 2 + .4, (a[1] + d[1]) / 2 - .6], [(b[0] + e[0]) / 2, (b[1] + e[1]) / 2], [(c[0] + f[0]) / 2, (c[1] + f[1]) / 2 - 2.4]]) }
-    for (const [a, b] of [[[2, 4.6], [-9, 7.6]], [[-3.4, 3], [-13, 5.4]], [[-8.4, 1.4], [-17, 3.6]]]) h.seam([a, b])
-    for (const [i, [a, b, c]] of F.entries()) glint([[a[0] - 2.4, a[1] - .4], [b[0] - 2.3, b[1]], [c[0] - 2.2, c[1] + .6]], i ? -3.4 : -3)
-    h.finger([[-6, 11.4], [2, 9.8], [10, 7], [17, 3.6]], 5); glint([[-4, 8.8], [3, 7.2], [9, 5]], -3); h.seam([[-9, 9.6], [-2, 8], [5, 5.8], [10.6, 3.8]])
+    const F = [[[18, 7], [35, 8.4], 2.7], [[16.6, 1.4], [32.4, 2.6], 2.7], [[13.8, -4], [28.4, -3.4], 2.6], [[10.6, -8.8], [24, -9], 2.3]].map(([a, b, w]) => [...q(a), ...q(b), w]); claws(F, [[.4, -3.4], [-1.2, -6.8]])
+    h.plane(Q([[-1, -6], [-1, 6], [5, 8], [12, 10], [18, 10.2], [21, 8.6], [18.4, 3], [15.4, -3], [12, -8], [10, -11.4], [5, -9.4]]), .2); h.plane(Q([[2, -4.4], [2, 5], [9, 7.4], [15.4, 7.6], [13.4, 1.4], [10.6, -4], [8, -8], [5, -7.4]]), 1.8); h.plane(Q([[-1, -6], [-1, 6], [2.4, 5.6], [2.4, -5.6]]), -1.6); four(F)
+    for (const [a, b] of [[[14.4, 5.4], [4, 2.6]], [[12.6, .4], [3.6, -.4]], [[10, -4.4], [3.6, -3]]]) h.seam(Q([a, b]))
+    h.plane(Q([[4, 7.4], [8, 12.4], [14, 17], [21, 18.8], [27, 17.6], [32, 14], [31, 10.6], [27.4, 11.6], [22.4, 13.8], [16.6, 12.6], [12, 9.4]]), 3.6); h.plane(Q([[25, 17.8], [27, 17.6], [32, 14], [31, 10.6], [27.4, 11.6], [24, 13]]), 4.4)
+    h.seam(Q([[6, 7.6], [12, 9.8], [16.6, 12.4]])); h.seam(Q([[24.4, 17.8], [23.6, 13.8]])); glint(Q([[13, 11.4], [17, 13.6], [22, 14.8]]), -2.4); s.line(Q([[30.6, 12.6], [34.6, 10.4], [37.4, 6.6]]).map(to), [3.4, 2.6, 1], M.claw, {lift: 1.4})
   }, {gap: 2})
 }
 // His whole arm with it. way: which way the sleeve comes to the wrist
