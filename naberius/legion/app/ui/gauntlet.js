@@ -7,7 +7,7 @@ const S = i => (i - 2) * 2 + .1, R = Math.PI / 180, mix = (a, b, k) => a + (b - 
 const steel = (s, x, y, i) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.steel, 0, 0, S(i)), step = (s, k) => (s.data[k * 4] === M.steel ? (s.data[k * 4 + 3] - 128) / 32 + 2 : 9)
 // Everything is drawn as if the hand pointed up; on his arm the cuff is laid along it: Q says where a point goes
 let Q = null; const q = p => (Q ? p.map(Q) : p), laid = (map, draw) => { const was = Q; Q = map; try { return draw() } finally { Q = was } }
-const poly = (s, p, i) => s.poly(q(p), M.steel, {flat: true, lift: S(i)}), line = (s, p, i, w = 1) => s.line(q(p), w, M.steel, {lift: S(i)}), wine = (s, p, l = 0) => s.poly(q(p), M.lining, {flat: true, lift: l}), glow = (s, x, y, l) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, l)
+const steel0 = steel, poly = (s, p, i) => s.poly(q(p), M.steel, {flat: true, lift: S(i)}), line = (s, p, i, w = 1) => s.line(q(p), w, M.steel, {lift: S(i)}), wine = (s, p, l = 0) => s.poly(q(p), M.lining, {flat: true, lift: l}), glow = (s, x, y, l) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, l)
 const arc = (a, b, sag, n = 6) => Array.from({length: n + 1}, (_, i) => { const k = i / n; return [mix(a[0], b[0], k), mix(a[1], b[1], k) + sag * 4 * k * (1 - k)] })
 // The edge of steel is no line round it, but its own outermost points: light where they look up or towards the light, dim on the other side. So nothing gets wider, and a thin dark claw stays dark.
 // by: how light it is right behind the edge. A crack goes through it, a claw is sharp there
@@ -133,11 +133,11 @@ function crook(s, p, q, elbow) {
   for (const k of mine) for (const n of [k - 1, k + 1, k - W, k + W]) if (s.data[n * 4] === M.rim) s.put(n % W, Math.floor(n / W), M.coat, 0, 0, -1.8)          // where the two halves of the sleeve had their outlines there's now a fold
 }
 // ROUGH: it sews. Three moments: 1 it has reared up and the thorn goes in, 2 the point comes out again further up, 3 three stitches, pulled taut
-function sewn(s, elbow, u, on, front, wrist, w) {
-  const A = limb(s, elbow, u, 0), W = s.w, from = s.data.slice(), at = p => A.at(p, true), full = (x, y) => from[((Math.floor(y) + s.oy) * W + Math.floor(x) + s.ox) * 4 + 3] > 0
+function threads(s, at) {
+  const W = s.w, from = s.data.slice(), full = (x, y) => from[((Math.floor(y) + s.oy) * W + Math.floor(x) + s.ox) * 4 + 3] > 0
   const put = (x, y, m, l) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, m, 0, 0, l), wet = (x, y, l) => put(x, y, M.tongue, l), dots = (r, f) => { for (let b = -Math.ceil(r); b <= r; b++) for (let a = -Math.ceil(r); a <= r; a++) if (a * a + b * b <= r * r + .4) f(a, b) }
   // the vine as a body: thick, black, one pale edge towards the light (in the picture up left), its rings. lump: where on it, how thick
-  const vine = (pts, {w = 1.7, tip = 0, behind = false, lump = null, taper = 0} = {}) => { const p = smooth(pts.map(at), 9, false), n = p.length, R = i => { let r = w - taper * Math.max(0, i / n - .5) * 2; if (tip && i > n - tip) r = Math.max(.2, w * (n - i) / tip); if (lump !== null) { const g = (i / n - lump) * n / 7; r += 2 * Math.exp(-g * g) } return r }
+  const vine = (pts, {w = 1.7, tip = 0, behind = false, lump = null, taper = 0, bone = 0} = {}) => { const steel = (s, x, y, i) => bone > 0 && i > 0 ? s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.bone, 0, 0, [-9, -7, -5, -3, -1.6, 0, 1.6][i] - 5 * (1 - bone)) : steel0(s, x, y, i); const p = smooth(pts.map(at), 9, false), n = p.length, R = i => { let r = w - taper * Math.max(0, i / n - .5) * 2; if (tip && i > n - tip) r = Math.max(.2, w * (n - i) / tip); if (lump !== null) { const g = (i / n - lump) * n / 7; r += 2 * Math.exp(-g * g) } return r }
     const draw = f => p.forEach((q, i) => { if (!behind || !full(...q)) f(q, R(i), i) }); draw(([x, y], r) => dots(r + 1, (a, b) => steel(s, x + a, y + b, 0))); draw(([x, y], r) => dots(r, (a, b) => steel(s, x + a, y + b, a - b * .6 > r * .3 ? 3 : 1)))
     draw(([x, y], r, i) => { if (i % 2 === 0 && r > .6) steel(s, x + r * .7, y - r * .7, i % 14 < 9 ? 5 : 4) }); if (tip) p.slice(-tip).forEach(([x, y], i) => steel(s, x + .4, y - .4, i > tip * .4 ? 6 : 5)); return p }
   // a hole: black, torn cloth standing up round it in points, and what runs out of it, wet
@@ -147,6 +147,27 @@ function sewn(s, elbow, u, on, front, wrist, w) {
   const lifts = (a, b, h0 = 1) => { const p = smooth([a, b].map(at), 14, false); p.forEach(([x, y], i) => { const h = h0 * Math.sin(Math.PI * i / p.length); for (let k = -4; k <= 4; k++) { const X = x + k * .7, Y = y - k * .7; if (full(X, Y) && h > .25) put(X, Y, M.coat, k > 1 ? 4 * h : k > -1 ? 2 * h : -4.4 * h) } }) }          // it moves on under the sleeve: a lump
   const spill = l => { for (const [v, t, k] of l) { const [x, y] = at([v, t]); wet(x, y, 5); if (k) { wet(x, y + 1, 5); if (k > 1) { wet(x + 1, y, 4); wet(x + 1, y + 1, 1) } } } }
   const point = p => p.slice(-15).forEach(([x, y], i) => { if (i > 1 && i < 13 && i % 5 !== 3) wet(x, y + 1, i % 4 ? 4 : 5) })          // its thorn is wet
+  return {vine, hole, lifts, spill, point, dots, wet, put, full, run}
+}
+// His arm held away from him: here one sees all of it. In dots of the room
+function speared(s, on, front) {
+  const at = ([x, y]) => [124 - x, y - 190], {vine, hole, lifts, spill, point, wet, dots} = threads(s, at), tail = [[46, 111], [49, 103], [51, 94], [55, 85], [62, 82], [68, 87]]
+  if (on.sew === 1) { if (!front) hole(73, 110, 1.6, [-1, -4], 8); else s.group(() => vine([...tail, [71, 96], [73, 109]], {tip: 16, taper: .5}), 0) }
+  if (on.sew === 2) { if (!front) { hole(73, 109, 1.8, [0, -4], 9); lifts([73, 110], [77, 128], 1); hole(77, 128, 2, [1, 4], 2) } else { vine([...tail, [71, 96], [73, 108]]); const p = vine([[77, 128], [79, 135], [79, 143], [75, 151]], {tip: 18, taper: .3}); point(p); spill([[74, 139, 2], [83, 141, 1], [81, 149, 2], [76, 157, 2], [80, 160, 1], [70, 146, 0]]) } }
+  if (on.sew === 3) { if (!front) { for (const x of [64, 73, 82]) hole(x, 122 - (x - 64) * .3, 1.4, [0, 4], 7) } else { const y = x => 117 - (x - 58) * .5; for (const x of [62, 71, 80]) vine([[x + 3, y(x + 3) - 2], [x + 1.6, y(x) + 6], [x, y(x) + 17], [x - 1, y(x) + 20]], {w: 1.1}); vine([[46, 111], [53, 109], [60, 111], [65, 113]], {w: 1.3}) } }
+}
+// The trap: ten long ribs out of the ring of bone round his wrist. open: 1 they stand open round his hand, 0 shut through it. grown: how long they are. near: the ones before his hand, else those behind it
+export function ribs(s, [wx, wy], {open = 1, grown = 1, near = false, bone = 1} = {}) {
+  const {vine, dots, wet} = threads(s, ([x, y]) => [x + wx, y + wy]), N = 10, out = []
+  for (let i = 0; i < N; i++) { const f = (i + .5) / N * 2 * Math.PI, c = Math.cos(f), n = Math.sin(f); if (n > 0 !== near) continue; const g = 1 + .12 * Math.sin(i * 2.4), L = 44 * grown * g, a0 = mix(58, 96, open) * R, k = mix(-236, -84, open) * R; let q = 7.4, h = 0; const p = [[c * q, n * q * .36]]
+    for (let j = 1; j <= 8; j++) { const a = a0 + k * (j - .5) / 8; q += Math.sin(a) * L / 8; h += Math.cos(a) * L / 8; p.push([c * q, -h + n * q * .36]) } out.push(p) }
+  s.group(() => out.sort((a, b) => a.at(-1)[1] - b.at(-1)[1]).forEach(p => vine(p, {w: near ? 1.4 : 1.1, tip: 20, taper: .4, bone: near ? bone : bone * .5})), 0)
+  if (near && open < .1) for (const [x, y, n] of [[-6, -25, 9], [-1, -29, 12], [4, -26, 8], [7, -20, 7]]) for (let i = 0; i < n; i++) { const X = x + wx + Math.round(Math.sin(i * .6 + x)), Y = y + wy + i; for (let k = 0; k < (i < 3 ? 3 : 2); k++) s.put(X + k + s.ox, Y + s.oy, M.tongue, 0, 0, i > n - 3 ? 6 : k ? 1 : 4) }
+  if (near) { s.group(() => { for (let x = -9; x <= 9; x++) for (let y = 0; y < 5; y++) { const Y = 2.6 * Math.sqrt(1 - (x / 9.4) ** 2) + y - 3; steel(s, x + wx, Y + wy, y === 0 ? 5 : y === 4 ? 0 : x % 4 === 0 ? 0 : 2) } }, 0); stone(s, wx - 4, wy + 2, 5, {lit: .75}); stone(s, wx + 4, wy + 2, 5, {lit: .1}) }
+}
+// The same under the book
+function sewn(s, elbow, u, on, front, wrist, w) {
+  const A = limb(s, elbow, u, 0), at = p => A.at(p, true), {vine, hole, lifts, spill, point, dots, wet} = threads(s, at)
   const rim = [wrist[0] - w[0] * 13, wrist[1] - w[1] * 13], back = ([x, y]) => { const X = x - elbow[0], Y = y - elbow[1]; return [-X * u[1] + Y * u[0], -(X * u[0] + Y * u[1])] }, R = back(rim)          // in the measures of his upper arm
   if (on.sew === 1) { if (!front) hole(-5, 17.4, 1.6, [-3, 3], 9); else s.group(() => vine([[R[0], R[1]], [6, 3], [-4, -1], [-12, 0], [-18, 6], [-21, 14], [-18, 21], [-11, 22], [-5, 17.6]], {tip: 14, taper: .5}), 0) }
   if (on.sew === 2) { if (!front) { hole(-5, 11.6, 1.6, [-3, 2], 8); lifts([-3, 11], [-5, 24]); hole(-6, 24, 2.2, [-4, 3], 14) } else { vine([[R[0], R[1]], [6, 3], [-4, -1], [-12, 0], [-17, 5], [-17, 11], [-12, 14], [-6, 12]]); const p = vine([[-6, 24], [-11, 27.6], [-17, 28.6], [-23, 25]], {tip: 17, taper: .4}); point(p); spill([[-13, 34, 1], [-18, 33, 2], [-13, 21, 2], [-24, 21, 1], [-21, 17, 0], [-17, 21, 1], [-24, 30, 0]]) } }
@@ -166,7 +187,8 @@ const reach = (e, w) => Math.max(.2, Math.min(.8, (Math.hypot(e[0] - w[0], e[1] 
 const rims = (e, w, b, tip = .32) => far((b < -.6 && tip < 1 ? .3 : reach(e, w)) + .2 * (1 - tip) / .68, tip, b < -.6 ? .7 : 1)
 export function sleeved(s, elbow, wrist, on, u, comes, up) {          // u: his upper arm is there, too, and goes this way
   const w = way(elbow, wrist), part = Math.acos(Math.max(-1, Math.min(1, -u?.[0] * w[0] - u?.[1] * w[1]))), bent = !comes && w[1] < -.6
-  if (on.sew !== undefined && !comes && !bent) { sewn(s, elbow, u || up, on, !u, wrist, w); return }
+  if (on.sew !== undefined && bent) return speared(s, on, !u)
+  if (on.sew !== undefined && !comes) { sewn(s, elbow, u || up, on, !u, wrist, w); return }
   if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u && !bent) bound(s, elbow, u, on, "upper")
   if (!u && bent) for (let k = 0; k < s.w * s.h; k++) if (s.data[k * 4] === M.rim) { const x = k % s.w, y = Math.floor(k / s.w), X = x - s.ox + .5 - wrist[0], Y = y - s.oy + .5 - wrist[1]; if ((X * w[1] - Y * w[0]) * Math.sign(-w[1]) > 0) s.put(x, y, M.coat, 0, 0, -1.8) }          // the lower half once more, before the book: its inner edge lies in that fold, too
   if (u && bent) { const u0 = 9 / Math.tan(part / 2), n = [-w[1], w[0]], side = n[0] * u[0] + n[1] * u[1] < 0 ? 1 : -1, y = far(reach(elbow, wrist))(21); const p = [wrist[0] - w[0] * y + n[0] * side * 9, wrist[1] - w[1] * y + n[1] * side * 9], t = limb(s, elbow, u, u0).at([-8.4, 8.2]); crook(s, p, t, elbow); leash(s, p, t, on.dig || 0, on.sap); bound(s, elbow, u, on, "bent", u0) }

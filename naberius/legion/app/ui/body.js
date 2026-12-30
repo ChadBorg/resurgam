@@ -46,7 +46,7 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false} 
   }, 0)
   return k
 }
-export function back({elbow, wrist, b = 0, towards = false, worn = null}) { const s = new Sheet(84, 84, -14, 102), {u} = sleeve(s, elbow, wrist, {b, towards}); if (worn) sleeved(s, elbow, wrist, worn, u, towards); return s }          // worn: the gauntlet is on that arm, and what grows out of it goes up the sleeve
+export function back({elbow, wrist, b = 0, towards = false, worn = null}) { const s = new Sheet(84, 84, -14, 102), {u} = sleeve(s, elbow, wrist, {b, towards}); if (worn && worn.trap === undefined) sleeved(s, elbow, wrist, worn, u, towards); return s }          // worn: the gauntlet is on that arm, and what grows out of it goes up the sleeve
 
 // The trunk: the coat's sides, and between its lapels a black chest
 export function trunk({breath: b = 0, bare = false} = {}) {          // bare: without the belt, it belongs to his lap then

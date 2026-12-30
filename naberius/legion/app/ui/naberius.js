@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs} from "./gauntlet.js"
+import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, ribs} from "./gauntlet.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -374,7 +374,7 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
 export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, worn = null, leaf = 0} = {}) {          // worn: the gauntlet is on it. holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
-  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135); steel = worn && {...worn, what}; const at = cuff(s, elbow, wrist, what, way)
+  const broad = worn?.trap === undefined ? 150 : 172, s = new Sheet(broad, 150, 30, 135), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; const at = cuff(s, elbow, wrist, what, way); if (worn?.trap !== undefined) ribs(s, wrist, {open: worn.trap, grown: worn.grown, bone: worn.bone})
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
@@ -400,5 +400,6 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "slide") slides(s, wrist)
   if (what === "push") pushes(s, wrist, loose)
   if (what === "grip" || what === "take") { cups(front, wrist, what === "take" ? 1 - half : 0); s.front = front }
+  if (worn?.trap !== undefined) ribs(s, wrist, {open: worn.trap, grown: worn.grown, bone: worn.bone, near: true})
   steel = null; s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
