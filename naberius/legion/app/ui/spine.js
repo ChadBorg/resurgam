@@ -4,8 +4,8 @@
 import {LIT, ROW, stones, TALL} from "./wall.js"
 import {MAT, Sheet, smooth, grain, soft, cloud} from "./paint.js"
 import {stone, abgr} from "./stone.js"
-// The one switch for all of it. Off, and the wall is as it was
-export const SPINE = {on: true}
+// The switches. on: false, and the wall is as it was. pulls: false, and the spine hangs there and stands still, whoever goes through the names
+export const SPINE = {on: true, pulls: true}
 // The middle of the spine, where the candle's corner stands beside it, and where the stone behind the chosen name begins and how long it is
 export const MIDDLE = 80, CANDLE = 77, STONE = 87, LONG = 186
 // How the chain goes. late: ms from one bone to the next. swing: how fast a bone swings, 70 is 90 ms to and fro. calm: how soon that's over, going up it's lighter and swings less. early: so many points before the candle
@@ -99,6 +99,8 @@ export class Spine {
     const G = this.main.geo, w = this.wall, on = SPINE.on && !!G.side && !this.main.page?.wall && w.w > 300; this.main.top.classList.toggle("spine", on); const was = this.here; this.here = on; if (!on) return; const key = [w.w, w.h, G.n, G.head].join(); if (was && this.key === key) return
     if (this.key !== key) { this.key = key; const n = w.w * w.h; this.chain = new Chain(G.n); this.high = new Float32Array(n); this.there = new Uint8Array(n); this.tag = new Uint8Array(n); this.nx = new Float32Array(n); this.ny = new Float32Array(n); this.near = new Uint8Array(n); this.raw = new Uint32Array(n); this.calm = new Float32Array(n); this.hewn = null } this.fresh = true; this.calmed = false
   }
+  // Nothing of it moves: so it's switched, or Android has its animations off
+  get stands() { return !SPINE.pulls || !!this.less?.matches }
   joint(k) { return this.main.geo.head + k * ROW - 1 }
   hew() { const n = this.main.geo.n; this.ribs = []; this.shut = []; this.hung = []; this.open = []; for (let k = -1; k <= n; k++) { const page = [-this.joint(k), this.wall.h - this.joint(k)]; if (k < n) this.ribs.push(rib(k, 1, page), rib(k, -1, page)); this.shut.push(bone(k, false)); this.hung.push(bone(k, false, page)); this.open.push(k >= 0 && k < n ? bone(k, true, page) : null) } this.hewn = true }
   // Where words stand the bones keep back: nothing there gets lighter than words can bear. The names count where they'll stand when the list has arrived
@@ -111,20 +113,20 @@ export class Spine {
   wakes() { if (this.here && !this.going) { this.going = true; requestAnimationFrame(() => this.loops()) } }
   loops() { this.going = false; if (!this.here) return; if (this.main.going) return this.wakes(); this.draws() }          // while the candle is on its way it calls for every picture itself
   // Told by the page: a button wanted to go on where there's nothing more. held: it's still down
-  ends(way) { if (!this.here || this.less?.matches) return; const c = this.chain; if (c.taut === way) return; c.taut = way; c.way = way; c.still = false; if (!c.was.length) c.was.push([c.t, 0]); for (let i = 0; i < c.size; i++) c.fast[i] += way * 110; this.crumbs(way, performance.now()); this.knock(1.15); this.wakes() }
+  ends(way) { if (!this.here || this.stands) return; const c = this.chain; if (c.taut === way) return; c.taut = way; c.way = way; c.still = false; if (!c.was.length) c.was.push([c.t, 0]); for (let i = 0; i < c.size; i++) c.fast[i] += way * 110; this.crumbs(way, performance.now()); this.knock(1.15); this.wakes() }
   loose() { const c = this.chain; if (!c?.taut) return; c.taut = 0; c.still = false; this.wakes() }
   crumbs(way, t) { const y = this.joint(Math.max(0, this.row)); for (let i = 0; i < 7; i++) { const r = k => grain(++this.count || (this.count = 1), k); this.dust.push({x: MIDDLE - 12 + 24 * r(1), y: y + (way > 0 ? -4 : 16) - 30 * r(7), vx: (r(2) - .5) * 14, vy: 4 + 14 * r(3), t: t + 60 * r(4), long: 200 + 170 * r(5), c: r(6)}) } }
   // Bone on bone, below in the cave: that's where the sounds are
   knock(loud) { Shell.tell?.({bone: Math.round(loud * 100) / 100}) }
   moves(t) {
-    const {main, chain} = this, G = main.geo, dt = this.busy ? clamp(t - this.t, 0, 60) : 8, spot = main.spot(), L = main.list, list = main.zone !== "rail", less = !!this.less?.matches; this.t = t; let busy = false
+    const {main, chain} = this, G = main.geo, dt = this.busy ? clamp(t - this.t, 0, 60) : 8, spot = main.spot(), L = main.list, list = main.zone !== "rail", less = this.stands; this.t = t; let busy = false
     const row = list && spot ? Math.round((spot[1] + 3 - G.head) / ROW) : -1, i = list && spot && main.page.count() ? L.i : -1
-    if (main.page !== this.page || this.fresh) { if (this.page && main.pages.length > this.deep && !this.fresh) this.opened = t; this.page = main.page; this.deep = main.pages.length; this.i = i; this.flies = true; this.calmed = false; chain.rests(); this.lift.fill(0); this.row = row; this.runs = this.fresh ? -1e9 : t; if (this.fresh) { this.fresh = false; for (let k = 0; k < G.n; k++) this.lift[k] = k === row ? 1 : 0; this.gap = [...Array(G.n + 3)].map((_, k) => gapped(k - 1, row)) } }
-    if (row !== this.row) { this.row = row; this.runs = t; this.calmed = false }
+    if (main.page !== this.page || this.fresh) { if (this.page && main.pages.length > this.deep && !this.fresh) this.opened = t; this.page = main.page; this.deep = main.pages.length; this.i = i; this.flies = true; this.calmed = false; chain.rests(); this.lift.fill(0); this.row = row; this.runs = this.fresh || less ? -1e9 : t; if (this.fresh) { this.fresh = false; for (let k = 0; k < G.n; k++) this.lift[k] = k === row ? 1 : 0; this.gap = [...Array(G.n + 3)].map((_, k) => gapped(k - 1, row)) } }
+    if (row !== this.row) { this.row = row; this.runs = less ? -1e9 : t; this.calmed = false }
     // from the rail and back the candle flies: then nobody pulls
     if (this.list !== list) { this.list = list; this.flies = true; chain.rests() } const [x, y] = main.pos || spot || [0, 0], away = i * ROW - (y + 3 - G.head + L.scroll), left = this.flies || i < 0 || Math.abs(away) < .5 ? 0 : away; if (this.flies && !main.going) this.flies = false
     if (i !== this.i) { const by = i - this.i, was = this.i; this.i = i; this.calmed = false; if (was >= 0 && i >= 0 && !less && !this.flies) { const quick = t - (this.stepped ?? -1e9) < 150; this.stepped = t; chain.taut = 0; chain.pulls(by, away, quick); this.knock((quick ? .4 + .1 * (i & 1) : 1) * (by > 0 ? 1 : .8)) } else chain.rests() }
-    if (less) chain.rests(); else if (chain.goes(dt, Math.max(0, row), left)) busy = true; this.ring = row < 0 ? null : this.flies || less || i < 0 ? this.joint(row) : Math.round(y) + 2
+    if (less) chain.rests(); else if (chain.goes(dt, Math.max(0, row), left)) busy = true; this.ring = row < 0 ? null : this.flies || less ? this.joint(row) : Math.round(y) + 2
     const to = (v, goal, by) => (less ? goal : v < goal ? Math.min(goal, v + by) : Math.max(goal, v - by)); for (let k = 0; k < G.n; k++) { const a = this.lift[k] || 0, b = to(a, k === row ? 1 : 0, dt / (k === row ? PACE.comes : PACE.goes)); if (a !== b) busy = true; this.lift[k] = b }
     for (let k = 0; k < this.gap.length; k++) { const goal = gapped(k - 1, row), v = this.gap[k], b = to(v, goal, 2 * dt / (Math.abs(goal) > Math.abs(v) ? PACE.opens : PACE.shuts)); if (b !== v) busy = true; this.gap[k] = b }
     const p = less ? 1e9 : t - this.opened; this.press = p < PACE.press ? 1 : Math.max(0, 1 - (p - PACE.press) / 160); if (p < 260 || !less && t - this.runs < PACE.glow) busy = true
@@ -140,7 +142,7 @@ export class Spine {
   composes(a, b) {
     if (!this.hewn) this.hew(); const {w, h} = this.wall, {high, there, tag, nx, ny, near, chain, row} = this, n = this.main.geo.n
     for (let y = 0; y < h; y++) { const i = y * w; high.fill(0, i + a, i + b); there.fill(0, i + a, i + b); tag.fill(0, i + a, i + b) }
-    for (const p of this.ribs) { const g = this.gap[p.k + 1] || 0, r = chain.root[Math.max(0, p.k)] || 0, side = p.d > 0 ? 34 : 26; this.lay(p, this.joint(p.k), p.k + 2, a, b, g || Math.abs(r) >= .5 ? x => { const far = Math.abs(x - MIDDLE); return g * ease(clamp((far - 5) / side)) * (p.d > 0 ? 1 - .35 * clamp((x - 150) / 110) : 1) + (far < 27 ? r * ease(clamp((27 - far) / 12)) : 0) } : null) }
+    for (const p of this.ribs) { const g = this.gap[p.k + 1] || 0, r = dragged(chain.root[Math.max(0, p.k)] || 0), side = p.d > 0 ? 34 : 26; this.lay(p, this.joint(p.k), p.k + 2, a, b, g || r ? x => { const far = Math.abs(x - MIDDLE); return g * ease(clamp((far - 5) / side)) * (p.d > 0 ? 1 - .35 * clamp((x - 150) / 110) : 1) + (far < 27 ? r * ease(clamp((27 - far) / 12)) : 0) } : null) }
     // what runs through the candle's bone passes behind it, and nothing of that is seen in the hollow
     const ring = row < 0 ? null : this.ring, under = [], over = []; let passes = false; for (let k = -1 - SPARE; k <= n + SPARE; k++) { const y = this.joint(k) + Math.round(chain.at(k)), far = ring === null ? 99 : y - ring; if (y < -30 || y > h + 12 || Math.abs(far) < 2) continue; if (Math.abs(far) < 18) passes = true; (far < 18 ? under : over).push([(y === this.joint(k) ? this.hung : this.shut)[(k + 1 + 2 * (n + 2)) % (n + 2)], y]) }
     for (const [p, y] of under) this.lay(p, y, 90, a, b); if (passes) for (let y = Math.max(0, ring + 1); y < Math.min(h, ring + 21); y++) for (let x = Math.max(a, 72); x < Math.min(b, 90); x++) if (((x - 80.8) / 8) ** 2 + ((y - ring - 10.6) / 9) ** 2 < 1) { const i = y * w + x; there[i] = high[i] = tag[i] = 0 }
@@ -154,7 +156,7 @@ export class Spine {
   // Only what has changed since the last time: everything when the light has moved, else the spine's own column, and the two ribs along which the light runs
   paint() {
     const {wall, main, chain, row} = this, {w, h} = wall, l = wall.lamps[0], G = main.geo; if (!this.calmed) { this.quiet(); this.lightKey = "" } let all = !this.hewn, column = this.dust.length > 0
-    const gaps = this.gap.map(g => Math.round(g * 20)).join(), hangs = [this.ring, row, ...chain.off.map(Math.round), ...chain.root.map(r => Math.round(r * 5))].join(); if (gaps !== this.gapKey || all) { this.gapKey = gaps; this.hangKey = hangs; this.composes(0, w); all = true } else if (hangs !== this.hangKey) { this.hangKey = hangs; this.composes(...BAND); column = true }
+    const gaps = this.gap.join(), hangs = [this.ring, row, ...chain.off.map(Math.round), ...chain.root.map(dragged)].join(); if (gaps !== this.gapKey || all) { this.gapKey = gaps; this.hangKey = hangs; this.composes(0, w); all = true } else if (hangs !== this.hangKey) { this.hangKey = hangs; this.composes(...BAND); column = true }
     const plates = []; for (let k = 0; k < G.n; k++) { const far = Math.round((this.lift[k] || 0) * 4) / 4; if (far) plates.push([k, far, this.joint(k) + 1 + (far < .5 ? 1 : 0) + (k === row && this.press > .3 ? 1 : 0)]) }
     const light = [l ? [l.x, l.y, l.low, l.head].join() : "", wall.wave, wall.head, wall.scroll, wall.run ? this.t : 0, row, plates.join()].join("|"); if (light !== this.lightKey) { this.lightKey = light; all = true }
     const age = this.t - this.runs, runs = row >= 0 && l && (age < PACE.glow || this.ran); this.ran = age < PACE.glow; this.plates = plates; const boxes = all ? [[0, w, 0, h]] : [...column || this.dusty ? [[BAND[0] - 16, BAND[1] + 16, 0, h]] : [], ...runs && (age < PACE.run || !this.ran || this.t - (this.shone || 0) > 30) ? [[84, w, Math.max(0, this.joint(row) - 12), Math.min(h, this.joint(row + 1) + 14)]] : []]; if (!boxes.length) return; if (runs) this.shone = this.t; this.dusty = this.dust.length > 0
@@ -193,5 +195,7 @@ export class Spine {
   // The PC is there again: light runs over everything from the left to the right, stone by stone, and the bones catch it too
   dawns(r, T) { const t = performance.now() - r.t0, lit = this.lit ||= new Float32Array(T.mid.length); for (let i = 0; i < lit.length; i++) { const a = t - r.long * T.mid[i] / this.wall.w - 60 * grain(i, 71); lit[i] = a < 0 ? 0 : a < 50 ? 2.9 : 2.9 * Math.max(0, 1 - (a - 50) / 330) } return lit }
 }
+// How far a rib's root is dragged along, in fifths of a point: what's painted and what tells that there's something to paint must be the same number, or a rest of it stays on the wall
+const dragged = r => Math.round(r * 5) / 5 || 0
 // How far the ribs above and below the chosen name have opened
 const gapped = (k, row) => (row < 0 ? 0 : k === row ? -2 : k === row + 1 ? 1.6 : k === row - 1 ? -.8 : k === row + 2 ? .6 : 0)
