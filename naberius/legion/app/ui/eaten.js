@@ -106,7 +106,7 @@ export class Eaten {
   burns(n, to) {
     const {when: T} = this, F = []
     for (const s of [-1, 1]) for (let b = 0; b < 20; b++) { const y = round(4 + b * 11 + 6 * grain(b, 90 + s)); if (y >= H) continue; let X = SEAM + (s < 0 ? -1 : 0); while (X >= 0 && X < W && T[y * W + X] <= n) X += s; if (X < 2 || X > W - 3 || T[y * W + X] - n > 1.6) continue; const flat = b % 2 && y > 11 && abs(this.front(y - 11, s, n) - X) > 9; if (flat) continue          // where the edge lies flat they'd stand beside each other like the points of a crown
-      const k = cloud(b * .83 + s * 20 + 60, n * .17, 2) - .38, h = 62 * k + 260 * max(0, k - .16) ** 1.3; if (h < 5) continue; F.push({x0: X + s * this.apart(n, y) / 2 + s, y0: y + this.drops(n, s, X) + 2, h: min(46, h), turn: -s * 2 + 4 * sin(n * .7 + b * 2.1)}) }
+      const calm = T[y * W + X] > LAST; if (calm && b % 2) continue; const k = cloud(b * .83 + s * 20 + 60, n * (calm ? .06 : .17), 2) - .38, h = 62 * k + 260 * max(0, k - .16) ** 1.3; if (h < 5) continue; F.push({x0: X + s * this.apart(n, y) / 2 + s, y0: y + this.drops(n, s, X) + 2, h: min(46, h), turn: -s * 2 + 4 * sin(n * .7 + b * 2.1)}) }
     for (const [c, tall, wide] of [[0, 1, 1], [1, .86, .74], [2, .6, .5], [3, .34, .28]]) for (const {x0, y0, h, turn} of F) { if (c > 2 && h < 15) continue; const H1 = h * tall, w = min(6, 1.8 + h * .2) * wide; for (let j = -4; j < H1; j++) { const q = max(0, j) / h, k = max(0, j) / H1, half = w * (j < 0 ? 1 + j * .2 : (1 - k) ** .8), mid = x0 + turn * q * q; for (let x = Math.ceil(mid - half); x <= mid + half; x++) this.dot(to, x, round(y0 - j), FIRE[c], false) } }
   }
 }
