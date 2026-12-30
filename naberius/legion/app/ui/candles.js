@@ -15,8 +15,10 @@ export const GROUPS = (cx, gy) => [
 // How it's painted, and why: reference/candles/LEARNED.md. Wax glows only round its own flame: pale at the wick, full red a fifth of the way down, dark red from the middle, nearly black at the foot.
 // Everything here is thought of in the eight steps of the wax (see light.js), and put down as what's missing from the light that falls there anyway. So it still goes dark when the flames do
 const glow = (d, w) => { const t = d * 5.5 / w, a = [7, 6.4, 6, 5.5, 5, 4.6, 4.2, 3.8, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 2.1, 2, 1.9, 1.8, 1.7, 1.6], i = Math.min(a.length - 1, Math.floor(t)); return a[i] }
+// What has to be added to the light there, so that a point of wax comes out in step v. y: how high it lies, from the foot of its group
+const lifted = ([foot, top], y, v) => (v + .3 - foot - (top - foot) * Math.max(0, Math.min(1, -y / 20))) * 2
 const RUNS = [
-  ".66.. .66.. .65.. .65.. ..5.. .65.. .65.. .55.. .55.. .554. 5554. 55543 56543 55543 45443 .443. .54.. .554. 4543. 4443. .433. .43.. .33.. .443. .433. .32..",
+  ".66.. .66.. .65.. .65.. .55.. .65.. .65.. .55.. .55.. .554. 5554. 55543 56543 55543 45443 .443. .54.. .554. 4543. 4443. .433. .43.. .33.. .443. .433. .32..",
   "..66. ..66. ..65. ..55. ..55. .555. 55554 55643 45543 44.43 44.33 43.3. 33... 32...",
   "..66. ..66. ..65. ..65. ...5. ..65. ..65. ..55. ..55. ...5. ..55. ..55. .5554 55554 55643 45543 .4443 .443. ..43. ..43. .4543 .4443 .443. ..33. ..33. ..43. ..32.",
   "66... 66... 65... 55... 55... 55... 555.. 55554 55543 5643. 4543. 443.. 33...",
@@ -62,7 +64,7 @@ class Lump {
     this.black.push([mid, p - 1])
   }
   // lit: how bright the light is there anyway, at the foot and at the top
-  sheet([foot, top]) { const s = new Sheet(this.w, this.h, -this.x0, -this.y0); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const v = this.d[j * this.w + i]; if (v >= 0) s.put(i, j, this.old[j * this.w + i] ? M.stale : M.cwax, 0, 0, (v + .3 - foot - (top - foot) * Math.max(0, Math.min(1, -(j + this.y0) / 20))) * 2) } for (const [x, y] of this.black) s.put(x + s.ox, y + s.oy, M.char, 0, 0, (4.9 - top) * 2); return s }
+  sheet(lit) { const s = new Sheet(this.w, this.h, -this.x0, -this.y0); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const v = this.d[j * this.w + i]; if (v >= 0) s.put(i, j, this.old[j * this.w + i] ? M.stale : M.cwax, 0, 0, lifted(lit, j + this.y0, v)) } for (const [x, y] of this.black) s.put(x + s.ox, y + s.oy, M.char, 0, 0, (4.9 - lit[1]) * 2); return s }
 }
 // One candle by itself, in his hand or wherever else somebody needs one: h high, w wide
 export function wax(h, w, seed = 1) {
@@ -97,9 +99,12 @@ const LUMPS = [
     pool: [[-8, 3, 3, 1.5, 3.9], [0, 1, 4, 1.5]],
     over: [[3, 2, 2, 1, 3.8], [-11, 3, 2, 1, 3.7], [-5, 3, 1, 1, 3.8], [-2, 3, 3, 1.5, 4.6, 0]]},
   {lit: [5.5, 6], how: [{horn: [1, 0], runs: [[-1, 4], [4, 4]]}], cords: [[-3, 1, 2, 4.4], [-1, 1, 8, 5], [1, 1, 2, 4.4], [3, 1, 5, 4.6], [4, 1, 3, 3.7]], over: [[0, 1, 3, 1, 3.9], [-2, 1, 1.4, 0, 4.4], [4, 1, 1, 0, 3.2]]}]
-export function waxes(i) {
+// The wax of a group as numbers, kept: whatever runs down over it later wants to know what it runs over, see drip.js
+const lumps = [], lump = i => lumps[i] ||= heaped(i)
+export const waxes = i => lump(i).sheet(LUMPS[i].lit), over = (i, x, y) => lump(i).at(x, y), wet = (i, y, v) => lifted(LUMPS[i].lit, y, v)
+function heaped(i) {
   const u = LUMPS[i], list = GROUPS(0, 0)[i].list, a = new Lump(-34, -36, 68, 56); for (const p of u.pool || []) a.pool(p)
-  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, k]) => a.candle({x, y, h, w, ...u.how[k]})); for (const c of u.cords || []) a.cord(c); for (const t of u.over) u.pool ? a.pool(t) : a.tongue(t); for (const b of u.runs || []) a.run(b); return a.sheet(u.lit)
+  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, k]) => a.candle({x, y, h, w, ...u.how[k]})); for (const c of u.cords || []) a.cord(c); for (const t of u.over) u.pool ? a.pool(t) : a.tongue(t); for (const b of u.runs || []) a.run(b); return a
 }
 // What the candles do to the stone they stand on, put down once when the cave is built: each stands in its own light, so there's a dark ring round its foot, and every flame beside it throws its shadow, away from that flame.
 // Darker by so many steps of the light, whatever the stone is made of

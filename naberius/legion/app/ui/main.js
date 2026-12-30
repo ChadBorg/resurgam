@@ -1,7 +1,7 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
 import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
-import {key, pressed, let_go} from "./key.js"
+import {key, pressed, let_go, burns} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
 import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
@@ -20,7 +20,10 @@ const tiny = i => {
   const w = i.naturalWidth, h = i.naturalHeight, k = Math.ceil(256 / w); if (!w || !h || w > 63) return
   try { const c = document.createElement("canvas"); c.width = w * k; c.height = Math.min(1024, h * k); const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, c.width, c.height); i.src = c.toDataURL(); return true } catch {}
 }
+const LATE = 150          // ms: that long nobody is told to wait
 const SIGNS = new Set(["Desktop", "Downloads", "Documents", "Pictures", "Videos", "Music", "folder", "picture", "video", "sound", "text", "document", "archive", "program", "disk", "other"])
+// Words of the lowest row that take turns have the room of the longer one, so the signs beside them stand still
+const ROOM = {Mark: "Unmark", Look: "Open"}
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
@@ -86,9 +89,12 @@ export class Main {
   show(i = 0, top = null) { const p = this.page; this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
   broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
   title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {}, el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); this.beside() }
-  // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question
+  // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question.
+  // That one has to wait is only said when one has really waited: most answers are there sooner, and then the line would flash up for a single picture
   empty() {
-    this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page, w = p.count() ? null : p.none?.(); this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
+    this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page; let w = p.count() ? null : p.none?.()
+    if (!w || !p.waits?.()) { clearTimeout(p.lateT); p.lateT = 0; p.late = false } else if (!p.late) { p.lateT ||= setTimeout(() => { p.lateT = 0; p.late = true; if (this.page === p) this.empty() }, LATE); w = null }
+    this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
     fill(this.nothing, el("p", {}, w.words), (w.picks || []).map((o, i) => el("button", {class: "pick" + (i === this.nth ? " on" : ""), onclick: () => { this.flicker(); this.nth = i; this.empty(); this.press("a") }}, el("span", {}, o.name, o.less && el("small", {}, o.less))))); this.place()
   }
   refresh() { const p = this.page; if (this.list.i >= p.count()) this.list.i = Math.max(0, p.count() - 1); const i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); this.title(); this.empty(); this.sided() }
@@ -151,24 +157,30 @@ export class Main {
   spoken() {
     const G = this.geo, F = this.facts, B = this.burning, what = F.firstChild ? "name" : B.firstChild ? this.burnText.textContent : "", now = [this.keyed, what, G.W, this.u].join("|"); if (this.fitted === now) return; this.fitted = now
     const s = getComputedStyle(this.foot), room = this.foot.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), to = F.firstChild ? 206 : B.firstChild ? 66 + (G.slim ? 0 : this.burnText.scrollWidth) : 0
-    for (let less = 0; less < 5; less++) { this.hinted(less); if (this.hints.offsetWidth + to <= room) return }
+    for (let less = 0; less < 6; less++) { this.hinted(less); if (this.hints.offsetWidth + to <= room) return }
   }
   // A name that's too long: first the date beside it goes, then it's cut in its middle, always as close to the three dots. (The browser's own dots leave a gap of any width behind them)
   cuts() {
-    const at = this.geo.slim && this.page?.wall ? this.named : this.facts, n = at?.querySelector(".name"); if (!n) return; const [a, b] = n.querySelectorAll("bdi"), s = a.parentNode, full = n.full ||= [[...a.textContent], b.textContent], much = () => s.scrollWidth > s.clientWidth
+    const at = this.geo.slim && this.page?.wall ? this.named : this.facts, n = at?.querySelector(".name"); if (!n) return; const [a, b] = n.querySelectorAll("bdi"), s = a.parentNode, full = n.full ||= [[...a.textContent], b.textContent], much = () => a.getBoundingClientRect().width > s.getBoundingClientRect().width + .01 // scrollWidth is rounded: half a point too wide and the browser puts its own dots there
     const now = at.clientWidth; if (n.cut === now) return; n.cut = now; a.textContent = full[0].join(""); b.textContent = full[1]; at.classList.remove("bare"); if (!much()) return; at.classList.add("bare"); if (!much()) return
     const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
   }
-  // less: 1 "Its screen", 2 nothing about the screen (the rail says it too, and the first page of each device), 3 no word beside B, 4 nor beside Start
-  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w, dim]) => el("button", {class: "hint", ...dim && {style: {opacity: .55}}, onclick: () => this.press(b), onpointerdown: () => pressed(b), onpointerup: () => let_go(b), onpointercancel: () => let_go(b), onpointerleave: () => let_go(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
+  // less: 1 closer together, 2 "Its screen", 3 nothing about the screen (the rail says it too, and the first page of each device), 4 no word beside B, 5 nor beside Start
+  hinted(less) { this.hints.classList.toggle("tight", less > 0); fill(this.hints, this.can.filter(([b]) => less < 3 || b !== "r3" && b !== "l3").map(([b, w, dim]) => el("button", {class: "hint", ...dim && {style: {opacity: .55}}, onclick: () => this.press(b), onpointerdown: () => this.finger(b, true), onpointerup: () => this.finger(b), onpointercancel: () => this.finger(b), onpointerleave: () => this.finger(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 3 && b === "b" || less > 4 && b === "start" ? null : el("span", {class: "says", "data-room": ROOM[w]}, b === "r3" && less > 1 ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w)))) }
+  // A finger on a sign. What only works while it's held goes the way of the real button
+  finger(b, down) { if (b === "l3") this.button({name: b, down: !!down}); else if (down) pressed(b, this.does(b)); else let_go(b) }
+  // Whether a button does anything just now. While a folder hasn't answered yet only Back and Start do, and a dimmed one doesn't
+  does(b) { return !!this.layers.top || !["a", "b", "x", "y", "start"].includes(b) || !!this.can?.some(k => k[0] === b && !k[2]) && (b === "b" || b === "start" || this.zone === "rail" || !this.page.waits?.()) }
   // One of his bats sleeps at the foot of the right side, where nothing else needs the room
   nested() { const G = this.geo, p = this.page, y = G.head + (G.n - 2) * ROW, last = this.side.lastElementChild, free = !!G.side && !!p.files && !p.wall && p.count() > 0 && !this.pick && (!last || last.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top < (y - 3) * this.u); this.bat.hang(free, G.W - 34, y, this.u) }
-  keys() { const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
+  // Where the words are spells there's one more: the left stick, held, shows what they all say. (Beside files only the rail has some, and that row is full)
+  // A stands first, B always last. Until a folder has answered the old row stays, and then it changes at once: two signs for a moment, and then all of them, that's a hop
+  keys() { burns(this.colour()); if (this.zone !== "rail" && this.page.waits?.() && this.can?.length) return; const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; if (this.spells?.on && (this.zone === "rail" || this.page.tool === "gear")) k.push(["l3", "Read all"]); k.sort((x, y) => (x[0] === "b") - (y[0] === "b")); const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
   passing(words) { if (!words) return; this.sweep.textContent = words; this.sweep.hidden = false; clearTimeout(this.sweepT); this.sweepT = setTimeout(() => { this.sweep.hidden = true }, 900) }
   // --- buttons and touches
   tap(i) { this.flicker(); const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.press("a") }
   button(b) {
-    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, !!this.layers.top || !!this.can?.some(k => k[0] === b.name) || !["a", "b", "x", "y", "start"].includes(b.name)); const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
+    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, this.does(b.name)); const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
     const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again)
   }
   toRail() { const p = this.page; this.pickRail = Math.max(0, this.places.findIndex(x => (p.tool ? x.s === p.tool : x.h === this.headNow))); this.zone = "rail"; this.railed(); this.quietly(true); this.glide(); this.keys() }
@@ -176,7 +188,8 @@ export class Main {
   quietly(on) { this.list.quiet = on; const r = this.list.rows.get(this.list.i); if (r) this.list.shade(r, this.list.i); this.glow() }
   press(b, again) {
     const p = this.page, L = this.list; if (!p) return; if (b === "b" && this.sought) return Shell.unsee()
-    if (this.zone === "rail") { const n = this.places.length; if (b === "up" || b === "down") this.pickRail = (this.pickRail + (b === "up" ? n - 1 : 1)) % n; else if (b === "right" || b === "b") return this.toList(); else if (b === "a") { const x = this.places[this.pickRail]; this.zone = "list"; this.quietly(false); this.railed(); this.place(); this.keys(); return x.run ? x.run() : this.device(x.h) } else if (b === "r3") { const x = this.places[this.pickRail]; return x.h && this.see(x.h) } else return; this.railed(); this.keys(); return this.glide() }
+    // Out of the rail the row of buttons is written last: before the new page is there it would show for a single picture what the page underneath can do
+    if (this.zone === "rail") { const n = this.places.length; if (b === "up" || b === "down") this.pickRail = (this.pickRail + (b === "up" ? n - 1 : 1)) % n; else if (b === "right" || b === "b") return this.toList(); else if (b === "a") { const x = this.places[this.pickRail]; this.zone = "list"; this.quietly(false); this.railed(); this.place(); const r = x.run ? x.run() : this.device(x.h); this.keys(); return r } else if (b === "r3") { const x = this.places[this.pickRail]; return x.h && this.see(x.h) } else return; this.railed(); this.keys(); return this.glide() }
     if ((b === "up" || b === "down") && !p.count()) { const n = this.said?.picks?.length || 0; if (n < 2 || again) return; this.nth = (this.nth + 1) % n; [...this.nothing.querySelectorAll(".pick")].forEach((e, i) => e.classList.toggle("on", i === this.nth)); this.glide(); return this.keys() }
     if (b === "up" || b === "down") { const d = b === "up" ? -1 : 1, step = L.cols * (again && this.held > 14 && !L.wall ? 3 : 1); this.held = again ? (this.held || 0) + 1 : 0; if (!L.go(L.i + d * step >= L.n && Math.floor(L.i / L.cols) < Math.floor((L.n - 1) / L.cols) ? L.n - 1 : L.i + d * step < 0 && L.cols > 1 ? L.i : L.i + d * step) && !again && L.n) L.go(b === "up" ? L.n - 1 : 0); return }
     if (L.wall && (b === "right" || b === "left" && L.i % L.cols)) return L.go(L.i + (b === "left" ? -1 : 1)); if (b === "left") return again ? undefined : this.toRail(); if (b === "right") return
@@ -209,7 +222,7 @@ export class Main {
     const M = this, h = headOf(at), S = store("sort") || {by: "", down: 0}, items = [], loading = new Map(), top = at === h + ":/"; let total = 0, bad = null, loaded = false, free = null, sort = S.by ? S : {by: "name", down: 0}
     const get = first => Shell.call("GET", `/look/list?at=${q(at)}&first=${first}&most=500&sort=${sort.by}&down=${sort.down}`, null, {patience: 20})
     const P = {
-      files: true, at, head: h, by: () => sort.by, broken: () => !!bad, items, item: i => items[i], count: () => total,
+      files: true, at, head: h, waits: () => !loaded, by: () => sort.by, broken: () => !!bad, items, item: i => items[i], count: () => total,
       title: () => { const w = wayOf(at), n = items.filter(Boolean), sum = total && n.length === total ? n.reduce((a, f) => a + (f.disk ? 0 : f.size || 0), 0) : 0; return {name: M.pick && top ? `Where on ${YOUR[h]}?` : w[w.length - 1], way: w.slice(0, -1), right: M.pick ? `for ${M.pick.words}` : !loaded ? "" : bad ? "" : top ? (free ? size(free) + " free" : "") : total ? count(total, "thing") + (sum ? ", " + size(sum) : "") : "empty"} },
       async load(again) {
         let r = await get(0); const first = !loaded || !!bad; bad = r.status === 200 ? null : r; loaded = true

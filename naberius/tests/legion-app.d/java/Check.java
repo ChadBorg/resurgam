@@ -191,7 +191,7 @@ public final class Check {
             old.seen(old.stage.first, false);
             old.seen(old.stage.second, false);
         });
-        for (Object l : loads(old.carrier).values()) halt(l);
+        haltAll(old.carrier);
         Thread.sleep(500);
     }
 
@@ -407,6 +407,7 @@ public final class Check {
         final java.net.ServerSocket door = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
         final List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
         volatile java.util.function.Function<String, String> mood = path -> "";
+        volatile Runnable asks = () -> { };             // when a copy asks whether anybody looks
         final Fake phone = new Fake(new File(fake.top, "moody"), fake.own, fake.ui);
         final Line line = new Line();
         final Jobs jobs = new Jobs((job, when) -> { });
@@ -466,6 +467,7 @@ public final class Check {
         Carrier carrier() {
             return new Carrier(line, new Turns(), shell.hands, phone, jobs, new Carrier.Home() {
                 @Override public boolean seen() {
+                    asks.run();
                     return false;
                 }
 
@@ -550,6 +552,13 @@ public final class Check {
             want("the PC doesn't come back, so the copy rests", until(() -> !c.busy(), 5) && pc.how("aaaabbbbccccdddd").startsWith("waiting"));
             c.stop("aaaabbbbccccdddd");
             want("stopped while it rests: said at once, not when the PC is there again", pc.over("aaaabbbbccccdddd", 2) + " " + pc.how("aaaabbbbccccdddd"), "true stopped");
+            Thread.sleep(300);
+            Text.put(news.optJSONObject(0), "id", "aaaabbbbccccdddf");
+            pc.asks = () -> c.stop("aaaabbbbccccdddf");
+            c.look(news);
+            want("stopped in the very moment it lies down to rest: stopped", pc.over("aaaabbbbccccdddf", 2) + " " + pc.how("aaaabbbbccccdddf"), "true stopped");
+            pc.asks = () -> { };
+            Text.put(news.optJSONObject(0), "id", "aaaabbbbccccdddd");
             Thread.sleep(300);
             Carrier next = pc.carrier();                // the app ends and begins anew before the PC is there again
             pc.heard.clear();
@@ -1054,7 +1063,7 @@ public final class Check {
             old.seen(old.stage.first, false);
             old.seen(old.stage.second, false);
         });
-        for (Object l : loads(old.carrier).values()) halt(l);
+        haltAll(old.carrier);
         Thread.sleep(500);
         want("the half lies there", fake.halves().stream().filter(x -> x.startsWith("in/")).toList(), "[in/two.bin]");
         world.ask("bend", "how", Text.object("rate", 25_000_000));
@@ -1275,6 +1284,15 @@ public final class Check {
         java.lang.reflect.Field f = Carrier.class.getDeclaredField("loads");
         f.setAccessible(true);
         return (Map<String, Object>) f.get(c);
+    }
+
+    /** Each one that is halted takes itself out of the list, so the list is copied first. */
+    static void haltAll(Carrier c) throws Exception {
+        List<Object> all;
+        synchronized (c) {
+            all = new java.util.ArrayList<>(loads(c).values());
+        }
+        for (Object l : all) halt(l);
     }
 
     static void halt(Object load) throws Exception {

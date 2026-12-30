@@ -12,6 +12,7 @@ import collections
 import contextlib
 import ctypes
 import fnmatch
+import hashlib
 import html
 import ipaddress
 import json
@@ -512,6 +513,21 @@ def simple(text):
     return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).casefold()
 
 
+LEADS = SEEN | {"lnk"}
+
+
+def print_of(path):
+    """The fingerprint of a file. Empty, if there is nothing in it or it can't be read."""
+    try:
+        with open(path, "rb") as f:
+            size_, sum_ = 0, hashlib.sha256()
+            while block := f.read(1 << 20):
+                sum_.update(block); size_ += len(block)
+        return f"{size_}-{sum_.hexdigest()}" if size_ else ""
+    except OSError:
+        return ""
+
+
 def ending(name):
     return name.rpartition(".")[2].casefold() if "." in name else ""
 
@@ -856,7 +872,7 @@ class Errand:
             self.session = str(uuid.uuid4())
         self.resume = bool(self.job.get("again"))
         self.chosen, self.files, self.made, self.last, self.saved = [], [], [], [], set()
-        self.wrote, self.ran = set(), False     # what it has written or moved outside its folder, and whether a command of it has run
+        self.ran, self.known = False, {}        # whether a command of it has run. known: the marks, when nobody keeps them
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
         self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
@@ -1366,7 +1382,9 @@ class Errand:
         return old
 
     def _write(self, full, text, how="w", old=""):
-        self.wrote.add(full)
+        marked = ending(full) in LEADS and not self.guard.ours(full)
+        if marked:                              # before it lies there, in case it goes off in the middle of that
+            self._marks({self.guard.same(full): ""})
         os.makedirs(os.path.dirname(full), exist_ok=True)
         code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
         text = text.encode(code)                # may fail, and opening empties the file
@@ -1377,6 +1395,9 @@ class Errand:
             if not old:
                 raise
             raise ValueError(f"{e.strerror or e}. The file may be empty now or cut off. What was in it before is whole, in {old}") from None
+        if marked:
+            with contextlib.suppress(OSError):
+                self._marks({self.guard.same(full): print_of(full)})
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)
 
@@ -1459,8 +1480,13 @@ class Errand:
         if not all(self.guard.ours(s) for s, _ in pairs):
             self.guard.private = True           # it may come into his own folder, where he reads freely
         self._doing(f"{'Copying' if copy else 'Moving'} {len(pairs)} {'file' if len(pairs) == 1 else 'files'}")
-        done, bad = 0, []
-        for src, to in pairs:
+        done, bad, lie, marks = 0, [], [], None
+        with contextlib.suppress(OSError):      # then only scripts stay where they are
+            marks = self._marks()
+        plan = [self._takes(src, to, marks) for src, to in pairs]
+        if any(plan):
+            self._marks({self.guard.same(new): "" for takes in plan for new in takes.values()})
+        for (src, to), takes in zip(pairs, plan):
             if self._late():
                 break
             try:
@@ -1475,12 +1501,16 @@ class Errand:
                     shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
                     shutil.copy2(src, target)
-                self.wrote.add(target)
+                lie += [(old, new, target + new[len(to):]) for old, new in takes.items()]
                 if self.guard.ours(target) and os.path.isfile(target):
                     self.made.append(target)
                 done += 1
             except (OSError, shutil.Error) as e:
                 bad.append(f"{src}: {getattr(e, 'strerror', None) or e}")
+        if any(plan):
+            gone = [new for takes in plan for new in takes.values() if not os.path.lexists(new)] + [p for old, new, _ in lie for p in ([new] if copy else [old, new])]
+            with contextlib.suppress(OSError):
+                self._marks({self.guard.same(at): print_of(at) for _, _, at in lie}, [self.guard.same(p) for p in gone])
         return f"{done} of {len(pairs)} done." + ("\nNot done:\n" + "\n".join(bad[:20]) if bad else "")
 
     def do_make_folder(self, a):
@@ -1585,12 +1615,39 @@ class Errand:
             text = out.read().decode("utf-8", "replace").strip()
         return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
-    def _touched(self, full):
+    def _touched(self, full, marks=None):
         """Whether this errand, or one before it, could have had its hands on that. After a command, and after a restart, nobody knows any more."""
         top = os.path.dirname(self.folder)      # the folders of all errands lie there, and what the devices have sent
         if self.guard.under(full, top) and not os.path.relpath(full, top).casefold().startswith("from your ") and (self.guard.own(full) or not self.guard.ours(full)):
             return True
-        return self.ran or self.resume or any(self.guard.under(full, w) for w in self.wrote)
+        return self.ran or self.resume or self._marked(full, marks)
+
+    def _marks(self, new=None, gone=()):
+        if tell := getattr(self.hooks, "marks", None):
+            return tell(new, gone)
+        self.known = {**{k: v for k, v in self.known.items() if k not in gone}, **(new or {})}
+        return self.known
+
+    def _marked(self, full, marks=None):
+        """Whether an errand has put that there, this one or one before it, or whether it is the same, letter by letter. Somebody may have changed it since: then it still counts, for most of it may be as it was."""
+        try:
+            marks, here, size_ = self._marks() if marks is None else marks, self.guard.same(full), f"{os.path.getsize(full)}-" if marks != {} else ""
+        except OSError:
+            return True                         # nobody can tell just now
+        return any(here == m or m.endswith(self.guard.way.sep) and here.startswith(m) for m in marks) or any(p.startswith(size_) for p in marks.values() if p) and print_of(full) in marks.values()
+
+    def _takes(self, src, to, marks):
+        """The scripts of errands that go along when that is moved: {before: after}. If there are too many, the whole folder, with a separator at the end."""
+        unknown, sep, end, takes, all_ = self.ran or self.resume or self.guard.ours(src), self.guard.way.sep, time.monotonic() + 5, {}, [src]
+        if os.path.isdir(src):
+            all_ = (os.path.join(at, n) for at, _, names in os.walk(src) for n in names if ending(n) in LEADS) if marks != {} or unknown else ()
+        for old in all_:
+            new = to + old[len(src):]
+            if ending(new) in LEADS and not (self.guard.ours(new) and self.guard.own(old)) and (ending(old) != ending(new) or self.guard.own(old) or self._touched(old, marks)):
+                takes[old] = new
+            if len(takes) > 200 or time.monotonic() > end:
+                return {src + sep: to + sep} if unknown or len(takes) > 200 else takes      # of theirs, what couldn't be looked at is still known by its fingerprint
+        return takes
 
     def _inside(self, full):
         """What a person has to read before that is opened, or None, and what to say about it."""
