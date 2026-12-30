@@ -18,6 +18,8 @@ export const AWAY = 12          // so many it takes until nothing of it is seen 
 const NONE = /^(none|over)$/, GLOWS = [0xff1c1674, 0xff265ac0, 0xff48a0ff]          // the last three pictures of a dot that burns away: dark red, ember, flame (ABGR, as in ImageData)
 // What had to be painted here for it, by name and packed (stage.js): nearly nothing with the file, up to 16 MB without. It outlives a page nobody looks at and a cave that was taken away, until the scene has come or Android wants its memory back. Without this he'd have to begin anew after every minute in which nobody looked
 let kept = null          // {of: which scene, all: name to sheet}
+// Whose sheets lie in the store, from the first of them on, also when they aren't all there yet: {of, keys: what was painted here for it}. Never those of both at once, together they'd leave no room for his round
+let laid = null
 // With the glove on his hand he shuts his book first: that becomes his ring, the ring becomes his old staff as after every round, and he takes the book up again
 export function* unrings(l) { l.up = true; yield* E.closes(l); yield* E.lays(l); l.s.wears = false; yield 8; yield* returns(l); yield 20; yield* E.opens(l) }
 const FILE = {gauntlet: "evening", grand: "grown"}          // what came along with the app for each of them (ahead.js, make.mjs)
@@ -29,7 +31,8 @@ export class Evening {
     Promise.all([gets("gauntlet", "gun", () => import("./fury.js")), gets("gauntlet", "glove", () => import("./glove.js")), gets("grand", "staff", () => import("./clenches.js"))]).then(() => this.comes())
   }
   // Which one may come today, or null? Asked in every moment, and both answers lie on the disk: so it's looked up once a second
-  get due() { const t = Shell.clock(); if (!(Math.abs(t - this.looked) < 1000)) { this.looked = t; this.yes = this.has.on && this.days.may("gun") && this.has.may || null } return this.yes }
+  // Another device had one of them in the meantime, and chance says something else now: then what lies there for the first leaves the store before anything else goes in. When it only has to wait, for a stream or because it's hot, it stays
+  get due() { const t = Shell.clock(); if (!(Math.abs(t - this.looked) < 1000)) { this.looked = t; if (laid && !this.cave.busy && this.has.knows && this.has.may !== laid.of) this.forgets(); this.yes = this.has.on && this.days.may("gun") && this.has.may || null } return this.yes }
   // Everything that takes long in it has to be painted before it begins, while he reads: a shot that stutters is worse than none tonight. wants: what the cave does with it, a bite at a time. made: the stage that has it, and of: for which of the two
   // First what was kept, then the file that came along with the app (ahead.js), then whatever is still missing, and his way to the ring. A mistake in it: then it doesn't come, and he gets up as on every other day
   part(w) { return w === "gauntlet" ? this.gun : this.staff }
@@ -37,7 +40,7 @@ export class Evening {
   painted(w, stage) { return this.made === stage && (this.of ?? w) === w }
   *makes(stage, w) {
     try {
-      const mine = new Set(), eye = Object.assign(Object.create(stage), {drawn(key, ...a) { mine.add(key); return stage.drawn(key, ...a) }}); let n = 0; if (kept && kept.of !== w) this.forgets()
+      laid ||= {of: w, keys: new Set()}; const mine = laid.keys, eye = Object.assign(Object.create(stage), {drawn(key, ...a) { mine.add(key); return stage.drawn(key, ...a) }}); let n = 0
       if (kept) for (const [key, p] of kept.all) { stage.takes(key, p); stage.needs(key); if (++n % 40 === 0) yield }
       if (!(yield* fills(stage, FILE[w]))) yield* w === "gauntlet" ? this.gun.paints(eye, this.glove.wears) : this.staff.paints(eye); if (w === "gauntlet") yield* makes(eye, this.cave.life, true); else if (this.cave.life.s.wears) yield* makes(eye, this.cave.life, true, unrings)
       if (mine.size) kept = {of: w, all: new Map([...kept?.all || [], ...[...mine].map(k => [k, stage.kept.get(k)]).filter(([, p]) => p)])}; this.made = stage; this.of = w
@@ -73,8 +76,8 @@ export class Evening {
   }
   // The glove is on his hand, as small as he wears it from now on. If the grand staff still stands beside him it has had its time
   keeps(l, w) { const {s} = l; if (w !== "gauntlet" || !this.shot || s.wears || !s.iron || s.iron.crush || s.near) return; s.wears = true; if (s.grand) l.run(falls(l, true), "falls"); else s.gone_staff = true }
-  // It has come, or Android wants its memory: what was painted for it leaves the store again
-  forgets() { const s = this.cave.stage; if (kept) s?.drops([...kept.all.keys()]); for (const f of Object.values(FILE)) drops(s, f); kept = this.made = this.of = null }
+  // It has come, or won't come today after all, or Android wants its memory: what was painted for it leaves the store again
+  forgets() { const s = this.cave.stage, mine = [...laid?.keys || [], ...kept?.all.keys() || []]; if (mine.length) s?.drops(mine); for (const f of Object.values(FILE)) drops(s, f); kept = laid = this.made = this.of = null }
   // It's over at once, and he's free in the same picture, with what he has now, and that's what he had before unless it was decided already (ringed.js, matches). What was seen a moment ago still lies over it and burns away, but only where it isn't as it is now. So nothing hops, and his cave stays as it is
   breaks(l, g, n) {
     this.on = this.hurt = false; let from = null; const c = this.cave, box = el("canvas", {class: "opening"}); try { box.width = W; box.height = H; for (const k of ["width", "height", "left", "bottom"]) box.style[k] = c.c.style[k]; box.style.pointerEvents = "none"; from = this.seen(box) } catch (e) { slip(e) }

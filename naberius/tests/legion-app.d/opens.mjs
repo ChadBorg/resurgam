@@ -8,7 +8,7 @@ await at(() => {
   window.pages = {Settings: () => M.open(M.settingsPage()), "Passed through": () => M.open(M.ledgerPage()), Copies: () => M.open(M.copiesPage()), Errands: () => M.open(M.errandsPage()), "What didn't work": () => M.open(M.failedPage()), "a short folder": () => folder("box:/Documents"), "an empty folder": () => folder("box:/Downloads/Legion"), "another wall": () => folder("box:/Pictures/Wallpapers")}
   window.from = {"a plain list": "box:/+D/Films", "a wall": "box:/Pictures/Phone", "a wall of all sorts": "box:/Downloads/Old phone"}
   window.home = async () => { await M.device("box"); await sleep(30) }
-  window.rest = async () => { for (let i = 0, was = ""; i < 40; i++) { await sleep(50); const now = JSON.stringify(stood()); if (now === was && !M.going) return; was = now } }
+  window.rest = async () => { for (let i = 0, was = ""; i < 40; i++) { await sleep(50); for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame); const now = JSON.stringify(stood()); if (now === was && !M.going) return; was = now } }
   // What stands there, in the order of the lines. Words that are spells just now count as what they mean
   window.stood = () => { const L = M.list, r = [...L.rows].sort((a, b) => a[0] - b[0]); return {n: L.n, count: M.page.count(), i: L.i, wall: !!L.wall, should: !!M.page.wall, lines: r.map(([i, e]) => i + " " + (e.word?.name || e.word?.text || (e.getAttribute("aria-label") || e.textContent)).trim().slice(0, 60)), high: Math.round(L.box.scrollTop), on: r.filter(([, e]) => !e.isConnected).length} }
   window.goes = async (n, f, down) => {

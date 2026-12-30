@@ -19,6 +19,10 @@ export const END = [{arm: [[21, 11.6], [69, 10.4]], nail: [[88, 10.4], [110, 7],
 export const LEG = {fly: [[-84, 3], [-90, 2.4], [-90, 1], [-90, .8], [-90, .6]], hit: [[-52, 5.4], [-108, 4.6], [-96, 1.6], [-90, 1], [-84, .6]], end: [[[74, 5.2], [101, 3], [116, 2], [120, 1.2], [120, .5]], [[48, 14.8], [82, 13], [104, 9.4], [138, 7.2], [172, 6.4]]]}
 const chain = (p, bones, d) => { const out = [p]; for (const [a, l] of bones) { const [x, y] = out[out.length - 1]; out.push([x + d * Math.cos(a * R) * l, y - Math.sin(a * R) * l]) } return out }
 
+// The three threads of blood that run down along the wood: where each is at that height
+const off = [-1, .9, -.1], thread = (y, i) => off[i] + 2.2 * (soft(y * .13 + 40, i * 7) - .5) + 1.1 * (soft(y * .4 + 40, i * 3) - .5)
+// Where the drop on it is, k: how far down. This goes with the drawing into the store and stays there. So it stands out here, where it knows nothing of the sheet: made inside staff() it held on to the whole of it, 0.09 MB for each, and the store counted 0.01
+const falls = ({z, ox, oy}) => k => [z * (wood(-100 * k)[0] + thread(-100 * k, 0)) + ox - ox, z * -100 * k + oy - oy]
 // Bones don't flow, they crack: every limb has its own way from the bat to the claw, 0 to 1. mL, mR: his arms, sL, sR: the skin on them, mH: head and trunk, mF: the leg that comes over
 // to the front, mB: the one behind, mN: the talons, which shoot out straight by .5 and then bend. bend: how far the whole stick leans just now, in points at its upper end.
 // s.down: how far the blood has run down, s.up: how far it has come back, both 0 to 1. hit: his wings thrown open, sag: they sink, m: from the bat to the claw.
@@ -58,7 +62,7 @@ export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, li
   const L = bat && wing(-1, 0), Q = bat && wing(1, 1), front = bat && leg(-1, 0), behind = bat && leg(1, 1)
   if (bat) { if (m > .02) finger(behind, 3, mB, .4); skin(L); skin(Q) }
   // ---- the wood. Blood comes down it in three threads along the grain, and where it has been the wood goes black, from the thread outwards
-  const D = down * 176, lag = [0, 13, 27], off = [-1, .9, -.1], thread = (y, i) => off[i] + 2.2 * (soft(y * .13 + 40, i * 7) - .5) + 1.1 * (soft(y * .4 + 40, i * 3) - .5)
+  const D = down * 176, lag = [0, 13, 27]
   const U = Math.pow(up, 1.5) * 176, back = up > 0 && up < 1
   const skinOf = (x, y, across, half) => {                          // what one point of the wood is made of
     const run = Math.max(0, y - END0), a = across; let blood = 9, black = 0, hot = -9
@@ -108,7 +112,7 @@ export function staff({down = 1, up = 1, bat = true, hit = 0, sag = 1, m = 1, li
     const inner = (p, w, from) => { for (let i = from; i < p.length; i++) { const a = p[i - 1], b = p[i], q = v => { const d = [ORB[0] - v[0], ORB[1] - v[1]], h = Math.hypot(...d); return [v[0] + d[0] / h * w, v[1] + d[1] / h * w] }; s.line([q(a), q(b)], 1, red[0], {lift: red[1](shine > .6 ? (i > 3 ? 0 : -.6) : -2)}) } }
     if (sideL > .3) inner(L.p, 1.4, 2); if (sideR > .3) { inner(Q.p, 1.4, 3); inner(behind, 1.2, 2) } s.dot(-1, -112.6, red[0], red[1](shine > .6 ? 0 : -2), 2, 1); for (const x of [...sideL > .3 ? [-3.4] : [], ...sideR > .3 ? [1.8] : []]) s.dot(x, -102, red[0], red[1](shine > .6 ? 0 : -2), 2, 1); if (shine > .6) { for (const x of [-2.4, .6]) s.dot(x, -92.6, M.white, 2, 1, 2); for (let y = -90; y < -80; y += 3) s.dot(wood(y)[0] - 1.6, y, red[0], red[1](-1.4), 1, 2) }
   }
-  s.more = {heart: spot(ORB), drop: k => spot([wood(-100 * k)[0] + thread(-100 * k, 0), -100 * k])}; s.straight(); return s
+  s.more = {heart: spot(ORB), drop: falls(s)}; s.straight(); return s
   function spot(p) { return s.map(p).map((v, i) => v - [s.ox, s.oy][i]) }
 }
 // His face. k: 0 as every one of them looks, 1 as it is in the palm: smaller, flat, the ears laid back between the fingers, the eyes shut, the fangs still there
