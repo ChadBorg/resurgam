@@ -433,7 +433,7 @@ export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size =
   const wooden = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (Y > -138) continue; const g = (Y + .5 * X + 300) % 3; if (m === M.batEar) s.put(x, y, X > -1 ? M.claw : M.dark, 0, 0, X > -1 ? (g < 1 ? -2 : -3.4) : .8); else if (m === M.pelt && X > -1 && Y < -142) s.put(x, y, M.claw, 0, 0, g < 1 ? -.6 : -2.2) }
   for (const n of ["skull", "jaw"]) { const o = ways.find(v => v.n === n); strand(s, {...o, p: o.p.slice(Math.round(o.p.length * .42))}, far) }
   // the claw's longest finger has gone into its skull from behind. As with the tree round the iron: the bone has been pushed up round it in a torn lip, and it bleeds
-  claw((x, y) => x > 3 && y < -128)
+  claw((x, y) => x > (bite < 1 ? 1 : 3) && y < -128)
   if (bite >= 1) { s.group(() => s.poly([[11, -143.6], [6, -147], [1, -147.4], [1, -141.4], [5, -141.6], [9.6, -139.6]], M.claw, {flat: true, lift: -.9}), M.batRim, -.2); s.rows(WOUND, -9 + Math.round(4 * down), -151 + Math.round(2 * down), {L: [M.batRim, 1.4], l: [M.claw, .4], k: M.dark, r: [M.eye, -2.4], R: [M.eye, 1], f: [M.claw, -.9], F: [M.batRim, .2]}) }
   // the stone breaks out: the fur is torn round it, horn grows over its edge
   s.poly([[-9.6, -118], [-5, -121.6], [2, -122.6], [8.6, -119.6], [11, -112], [9, -104], [3, -99.6], [-4, -100.6], [-9, -104.6], [-11, -111]], M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
