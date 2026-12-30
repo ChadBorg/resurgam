@@ -177,12 +177,12 @@ export function moment(t, z = shape(SIZE)) {
   // one: its back is broken into a grip
   o.bare = step(SPINE_, [1, .75, .3]); if (t < SPINE_ || t > SPINE_ + 2) o.bare = -1; o.spine = t > SPINE_ + 2 ? 1 : 0; o.bands = clamp(t - SPINE_ - 2, 0, 3); o.leg = t < SPINE_ - 1 ? 1 : t < SPINE_ ? .8 : 0; o.far = t < SPINE_ - 1 ? 1 - .12 * Math.sin(t * .7) : clamp(1 - (t - SPINE_ + 2) / 4)
   // two: it draws its wing in, and it's torn out straight, further than it can go. There it stays, taut and trembling
-  const pulled = seg(SPINE_ + 1, PULL - 1), beats = Math.sin(t * .7) * (1 - pulled); o.arm = t < PULL ? 0 : t < BURST ? 1 : 2; o.skin = t < PULL ? 1 : t === PULL ? .8 : t < PULL + 3 ? .3 : 0
-  if (t < PULL) { const w = mix(P.alive, P.drawn, pulled * pulled); o.wing = pulled < 1 ? {...w, F: w.F.map(f => f.map(([x, y], n) => [x, y + 1.2 * n * beats]))} : w }
+  const pulled = seg(SPINE_ + 1, PULL - 1), beats = Math.sin(t * .7) * (1 - pulled); o.arm = t < PULL ? 0 : t < BURST ? 1 : 2; o.skin = t < PULL ? 1 : t < TUBE_ ? step(PULL, [.8, .5, .36, .3, .24]) : 0
+  if (t < PULL) { const w = mix(P.alive, P.drawn, .6 * pulled * pulled); o.wing = pulled < 1 ? {...w, F: w.F.map(f => f.map(([x, y], n) => [x, y + .4 * n * beats]))} : w }
   // three: the barrel grows in its arm and comes out through its palm. The finger in its way snaps, and what's behind the break only hangs. Then the flesh is stripped back over the steel, fold behind fold, as far as the stone will be
   o.tube = t >= TUBE_ ? 1 : 0; o.out = t < TUBE_ ? 9 : step(TUBE_, [5, 2, -1, 0]); o.thick = t < TUBE_ - 2 ? 0 : step(TUBE_ - 2, [.35, .7, 1]); o.back = t < CLAP ? 0 : step(CLAP, [.4, .75, 1]); o.snap = t > TUBE_ && t <= SHUT ? 1 : 0
   if (t === PULL) o.wing = P.longest; if (t > PULL) {
-    const W = lerp(P.taut, P.W, t < CLAP ? 0 : step(CLAP, [.3, .66, .9, 1])), grips = 1 - .25 * o.back; o.wing = {S: P.S, E: P.E, W, hip: [P.S[0] - 4, P.S[1] + 6], F: TORN.map((f, i) => f.map(([x, y], n) => [W[0] + small * grips * x + n * .24 * Math.sin(t * .4 + i), W[1] + (o.tube ? [-2.4, 0, 2.4][i] * Math.min(1, n) : 0) + small * grips * y + n * .4 * Math.sin(t * .45 + i * 2)]))}
+    const W = lerp(P.taut, P.W, t < CLAP ? 0 : step(CLAP, [.3, .66, .9, 1])), grips = 1 - .25 * o.back; o.wing = {S: P.S, E: P.E, W, hip: [P.S[0] - 4, P.S[1] + 6], F: TORN.map((f, i) => f.map(([x, y], n) => [W[0] + small * grips * x + n * .24 * Math.sin(t * .24 + i), W[1] + (o.tube ? [-2.4, 0, 2.4][i] * Math.min(1, n) : 0) + small * grips * y + n * .4 * Math.sin(t * .26 + i * 2)]))}
     if (o.snap) { const F = o.wing.F, [w, a, c] = F[1], n = Math.sin(clamp((t - TUBE_) / 3) * 1.4); F[1] = [w, a, c, [c[0] + .8 - 3 * (1 - n), c[1] + 5 * n], [c[0] + 2 - 6 * (1 - n), c[1] + 9 * n]] }
   }
   // four: the drum wants to where its heart is. It presses, the ribs stand open like a gate, and what was in there goes out through the arm
@@ -191,8 +191,8 @@ export function moment(t, z = shape(SIZE)) {
   if (t >= BURST && !o.hole) { const k = seg(BURST + 2, SHUT + 1); o.wing = {...o.wing, F: o.wing.F.map((f, i) => P.claws[i] ? lerp(f, moved(P.claws[i], -5 * Math.sin(k * 3), -6 * Math.sin(k * 3)), k) : f)} }
   // five: its face comes off: halfway, and there it hangs, screaming and stretched, before it gives (RIP)
   o.peel = t >= FACE && t < RIP ? step(FACE, [.4, .66, .73, .77, .8, .84, .88, .93, 1]) : 0; o.bald = t >= RIP ? 1 : 0; o.cock = o.bald ? step(RIP, [1, 1, 1, .5, 0]) : 0; if (o.bald) { o.deg = step(RIP, [12, 5, 0]); o.jawAt = z.jaw }
-  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [P.longest.W, seg(PULL, PULL + 7), 4, 1, [-.6, -.3]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 7), 3, 3, [-.8, .1]]]; if (t >= RIP && t < DONE) { const n = t - RIP; o.husk = [[z.jaw[0] - 12 - 3.4 * n, z.jaw[1] - 6 - 4 * n + 1.5 * n * n], n / (DONE - RIP)] }
-  o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 6, 3, [.5, .3]], [[P.taut[0] + 8, P.axis], t - PULL - 1, 7, 1, [-.5, -.7]], [P.taut, t - TUBE_, 6, 4, [-.8, -.2]], [[z.drum[0], P.axis - 4], t - BURST, 6, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 4, 5, [-.1, -.9]], [z.jaw, t - RIP, 6, 6, [.7, -.5]]]
+  o.flying = [[at([49, 31]), seg(SPINE_ - 1, SPINE_ + 6), 3, 5, [.2, .7]], [[P.W[0] - 2, P.axis + 8], seg(BURST, BURST + 6), 2, 3, [-.3, -1.1]]]; if (t >= RIP && t < DONE) { const n = t - RIP; o.husk = [[z.jaw[0] - 12 - 3.4 * n, z.jaw[1] - 6 - 4 * n + 1.5 * n * n], n / (DONE - RIP)] }
+  o.blood = t >= DONE ? [] : [[at([50, 26]), t - SPINE_, 4, 3, [.5, .3]], [[P.taut[0] + 8, P.axis], t - PULL - 1, 4, 1, [-.5, -.7]], [P.taut, t - TUBE_, 3, 4, [-.7, -1]], [[z.drum[0], P.axis - 4], t - BURST, 4, 2, [-.7, -.7]], [P.gem, t - SHUT - 1, 3, 5, [-.1, -.9]], [z.jaw, t - RIP, 4, 6, [.7, -.5]]]
   o.hits = [[P.S, t === PULL + 1 ? 1 : t === PULL + 2 ? .5 : 0, 0]]; o.chip = t - SHUT - 1; return o
 }
 // ---- in the room. One yield for each picture; what is drawn goes to g (fury.js), and after the last one it is g.show()'s gun, in the same place
