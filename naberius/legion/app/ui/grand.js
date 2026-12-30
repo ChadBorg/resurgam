@@ -426,7 +426,7 @@ const talon = (s, k, pull, down = 0) => {
 }
 // The arm of its other wing. The claw has torn the skin from it, and it reaches behind its own neck and pulls at what sticks there. The part before the claw (hand) comes after the claw, the rest before
 // reach: 0 the arm hangs, 1 the hand has hold of it. at: where on the claw. jerk: how hard it pulls just now
-const elbowed = ({reach = 1, jerk = 0, el = [28, -142], sh = [20.4, -122]} = {}) => ({wrist: two([25, -118], [17.6 + jerk, -148.4 + .4 * jerk], reach), elbow: two([25.4, -132], [el[0] + jerk, el[1] + .6 * jerk], reach), shoulder: sh, jerk})
+const elbowed = ({reach = 1, jerk = 0, el = [28.4, -144.6], sh = [20.4, -122]} = {}) => ({wrist: two([25, -118], [18.4 + jerk, -146 + .4 * jerk], reach), elbow: two([25.4, -132], [el[0] + jerk, el[1] + .6 * jerk], reach), shoulder: sh, jerk})
 const arm = (s, {wrist, elbow, shoulder}, reach) => {
   const on = (k, l) => two(two(shoulder, elbow, k), two(elbow, wrist, 1 - k), l)
   s.poly([elbow, two(shoulder, elbow, .8), on(.62, .34), two(shoulder, elbow, .42), on(.36, .3), two(shoulder, elbow, .1)], M.lining, {flat: true, lift: 1.2})          // what is left of its skin
@@ -435,8 +435,8 @@ const arm = (s, {wrist, elbow, shoulder}, reach) => {
   if (reach <= .9) for (const k of [-1.6, 0, 1.6]) { const d = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...d) || 1, e = [wrist[0] + d[0] / l * 3 - d[1] / l * k, wrist[1] + d[1] / l * 3 + d[0] / l * k]; s.line([wrist, e], [2, 1], M.pelt, {lift: 1.4}); s.dot(e[0] - .5, e[1] - .5, M.claw, 6) }          // an empty hand, open
 }
 const HAND = [
-  "......LLLL....", "...LLLppppLL..", "..LpphpphppppL", ".Lpppppppppppp", ".Lppkppkppppp.", ".Lppkppkppkpp.", "..pp.pp.ppkL..", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", ".cp.cp.cp.....", ".c..c..c......", "c..c..c......."]
-const hand = (s, {jerk}) => s.rows(HAND, 7 + Math.round(jerk), -152 + Math.round(.4 * jerk), {L: [M.batRim, 1], p: [M.pelt, 1.2], h: [M.batRim, -.6], k: [M.dark, 0], c: [M.claw, 6]})
+  ".......LLLL....", "....LLLppppLL..", "...LpppppppppLL", "..LphpphpphpppL", "..LppkppkpppppL", "...pp.pp.ppppL.", "...pp.pp.ppLL..", "...pp.pp.pp....", "...pp.pp.pp....", "...pp.pp.pp....", "..cp.cp.cp.....", "..c..c..c......", ".c..c..c......."]
+const hand = (s, {jerk}) => s.rows(HAND, 6 + Math.round(jerk), -149 + Math.round(.4 * jerk), {L: [M.batRim, 1], p: [M.pelt, 1.2], h: [M.batRim, -.6], k: [M.dark, 0], c: [M.claw, 6]})
 // One outline instead of forty: light only where it ends against the dark, round its head (face) and, half as bright, along the claw (spear). Everything inside, the grain and the roots, is two steps darker,
 // and near the stone it has the stone's light. free: what stays as it is
 const quieten = (s, C, {spear, free, face, wound} = {}) => {
