@@ -3347,7 +3347,7 @@ class Box:
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
-    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}}
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0}
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -3470,8 +3470,8 @@ class Box:
                 if (e.get("ended") or 0) > now + 3600:
                     self.change(e, ended=now)
             for f in list(self.files.values()):
-                if f["made"] > now + 3600:
-                    self.moved(f, False, made=now)
+                if max(f["made"], f["sent"]) > now + 3600:
+                    self.moved(f, False, made=min(f["made"], now), sent=min(f["sent"], now))
             done = [e for e in self.errands.values() if e["state"] not in OPEN]
             due = lambda e: any(i in self.files and set(self.files[i]["to"]) - set(self.files[i]["took"]) for i in e["files"])
             for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or age(e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
@@ -3482,7 +3482,7 @@ class Box:
                     if f["own"]:
                         gone(f["path"])
                     self.moved(f, gone=True)
-                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(f["made"]) > 86400:
+                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(max(f["made"], f["sent"])) > 86400:
                     if f.get("own"):
                         gone(f["path"])
                     del self.files[f["id"]]; gone(self.path("files", f["id"])); gone(self.path("files", f["id"])[:-5] + ".land")
@@ -3648,7 +3648,7 @@ class Box:
 
     @staticmethod
     def shown(f):
-        return {k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}
+        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {})}
 
     def give(self, head, body):
         words, id_ = tidy(body.get("words"), 4000), body.get("id")
@@ -3788,7 +3788,7 @@ class Box:
             raise OSError(errno.EINVAL, "not a file")
         st, sha = os.stat(path), sha or digest(path)
         return {"id": id_ or secrets.token_hex(8), "name": clean(name or os.path.basename(path)), "path": os.path.realpath(path), "size": st.st_size, "mtime": st.st_mtime_ns, "sha": sha, "to": to,
-                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}}
+                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0}
 
     def doing(self, e, words):
         """The current step. The phone's open page sees it at once, the others with the next news, so no battery is spent on it."""
@@ -3907,7 +3907,7 @@ class Box:
                         raise No(401, "signature", "This device isn't linked with the mother box any more.")
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
-                        or any(f["turn"] > after and (head in f["to"] and head not in f["took"] or head == f["from"]) for f in self.files.values()) \
+                        or any(f["turn"] > after and (head in f["to"] and (head not in f["took"] or who == "phone") or head == f["from"]) for f in self.files.values()) \
                         or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after) or self.sights and self.sights.due(who)
                     if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
@@ -3918,7 +3918,7 @@ class Box:
                 recent = lambda e: e["state"] in OPEN or e["id"] in last or e["state"] != "stopped" and head in e["to"] + [e["from"]] and head not in e["seen"]
                 vessel = [n for n in self.vessel.notes() if self.poured.get(n["id"], self.turn) > after] if any(t > after for t in self.poured.values()) else []
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
-                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and head not in f["took"] and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
+                        "files": [self.shown(f) for f in self.files.values() if head in f["to"] and (head not in f["took"] or who == "phone" and f["turn"] > after > 0) and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
                         **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
             finally:
@@ -3926,12 +3926,32 @@ class Box:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic() - lost
 
     # files
-    def took(self, head, id_, body):
+    PAGE = 80_000_000                           # bytes: up to here the phone's page fetches a file itself (page.html) and knows whether it came
+
+    def went_out(self, f, first, end):
+        """Bigger ones the phone's browser fetches, which tells nobody how it went. So the PC notes what has gone out, whatever part was asked for how often."""
+        with self.lock:
+            if self.files.get(f["id"]) is not f:                # it has gone meanwhile, and doesn't come back
+                return
+            out = []
+            for a, b in sorted([*f["out"], [first, end]] if first < end else f["out"]):
+                if out and a <= out[-1][1]:
+                    out[-1][1] = max(out[-1][1], b)
+                else:
+                    out.append([a, b])
+            if out != f["out"]:
+                self.moved(f, False, out=out)
+            if out == [[0, f["size"]]]:
+                self.took("phone", f["id"], {}, True)
+
+    def took(self, head, id_, body, sure=False):
         """This device has it now, or says why not."""
         with self.lock:
             if f := self.files.get(id_):
                 if head not in f["to"]:
                     raise No(404, "file")
+                if head == "phone" and f["size"] > self.PAGE and not sure:              # its page can only guess
+                    return {}
                 if body.get("problem"):
                     why, short = tidy(body["problem"], 40), body.get("short")     # no room counts for all files of an errand
                     if short is None:           # an older app: it would fetch it anew with every word it hears
@@ -3948,8 +3968,8 @@ class Box:
                         if body.get("at") and split(body["at"])[0] == head:             # for the Ledger
                             f["at"] = {**f["at"], head: body["at"]}
                     # The files of an errand: the others hear about it when all are there, not 800 times
-                    self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head})
-                    if f["own"] and set(f["to"]) <= set(f["took"]) and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep
+                    self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head}, **({"sent": time.time()} if head == "phone" else {}))
+                    if f["own"] and set(f["to"]) <= set(f["took"]) and "phone" not in f["to"] and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep. What the phone's browser did with it nobody knows
                         gone(f["path"])
                     if not (f["errand"] and any(o["errand"] == f["errand"] and head in o["to"] and head not in o["took"] and not o["gone"] for o in self.files.values())):
                         self.one.went(f["from"], head)
@@ -3973,7 +3993,7 @@ class Box:
             st = os.stat(f["path"])
             if (st.st_size, st.st_mtime_ns) != (f["size"], f["mtime"]):         # changed since: offer it as it is now
                 new = self.offer(f["path"], f["to"], f["from"])
-                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"])
+                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"], out=[])
                 raise No(409, "changed", "The file has just changed. Try again.")
         except OSError:
             self.moved(f, gone=True)
@@ -4493,8 +4513,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
     def send(self, id_):
         """A file, from wherever the device left off. Always to be saved, never shown as a page."""
         f = self.box.fetch(self.head, id_)
-        size, first, last = f["size"], 0, f["size"] - 1
-        part = re.fullmatch(r"bytes=(\d{1,14})-(\d{0,14})", self.headers.get("Range", ""))
+        size, first, last, tag, had = f["size"], 0, f["size"] - 1, f'"{f["size"]:x}-{f["mtime"]:x}"', self.headers.get("If-Range")
+        part = re.fullmatch(r"bytes=(\d{1,14})-(\d{0,14})", self.headers.get("Range", "")) if had in (None, tag) else None         # a browser goes on only with the version it has begun
         if part and size:
             first, last = int(part[1]), min(int(part[2] or last), last)
             if first > last:
@@ -4504,15 +4524,19 @@ class Ear(http.server.BaseHTTPRequestHandler):
             self.send_response(206 if part and size else 200)
             if part and size:
                 self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
-            self.send_header("Accept-Ranges", "bytes"); self.send_header("X-Sum", f["sha"])
+            self.send_header("Accept-Ranges", "bytes"); self.send_header("ETag", tag); self.send_header("X-Sum", f["sha"])
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(f["name"]))
             self.rest(left, "application/octet-stream")
-            while left > 0 and (block := src.read(min(left, 1 << 18))):
-                if not self.box.still(self.who, self.key) or self.box.bye.is_set():
-                    return
-                self.wfile.write(block); left -= len(block); self.box.last[self.who] = time.monotonic()
-            if not left and last == size - 1:
-                self.box.served.add((id_, self.head))
+            try:
+                while left > 0 and (block := src.read(min(left, 1 << 18))):
+                    if not self.box.still(self.who, self.key) or self.box.bye.is_set():
+                        return
+                    self.wfile.write(block); self.wfile.flush(); left -= len(block); self.box.last[self.who] = time.monotonic()
+                if not left and last == size - 1:
+                    self.box.served.add((id_, self.head))
+            finally:
+                if self.head == "phone" and size > self.box.PAGE and tag == f'"{f["size"]:x}-{f["mtime"]:x}"':
+                    self.box.went_out(f, 0 if part and had else first, last + 1 - left)          # whoever goes on with this version has all before it
 
 
 # ------------------------------------------------------------------ the Go and the Thor
@@ -5065,7 +5089,8 @@ class Head:
                 there.append(h + "!")
                 self.news(f"{f['id']}-{h}-full", "problem", no_room_on(h, [f]) if why == "full" else f"{f['name']} couldn't be saved on {YOUR[h]}.")
         if new := [h for h in there if h in HEADS]:
-            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} is on {row(YOUR[h] for h in new)} now." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
+            on = [h for h in new if h != "phone"]               # what the phone did with it nobody knows
+            self.news(f"{f['id']}-{'-'.join(new)}", "delivered", f"{f['name']} " + " and ".join(([f"is on {row(YOUR[h] for h in on)} now"] if on else []) + (["has gone out to your phone"] if on != new else [])) + "." if new != ["box"] else f"{f['name']} is on the mother box now, in {self.known.get('lands') or 'Documents, Legion'}.")
         if f["gone"] and "gone" not in was and set(f["to"]) - set(f["took"]):
             there.append("gone")
             self.news(f"{f['id']}-gone", "problem", f"{f['name']} never got to {row(YOUR[h] for h in f['to'] if h not in f['took'])}, so I stopped keeping it. Send it again if you still want it there.")

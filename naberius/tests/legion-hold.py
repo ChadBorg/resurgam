@@ -651,6 +651,50 @@ def missing():
     drop(file, same, note); want("a new device: open", join(), (0, False, "go", True, {"look": None, "sight": None, "hide": None})); p.off(); L.Eyes.disks = disks
 
 
+def big_ones():
+    """The phone's page leaves big files to the phone's browser, which tells nobody how it went. The PC knows what has gone out, says no more than that, and keeps the file for a while."""
+    p, was, real = PC("big ones", "go"), getattr(L.Box, "PAGE", None), time.time; L.Box.PAGE, size, tag = 16 << 20, 48 << 20, []; data = random.Random(9).randbytes(1 << 20) * 48; half = size // 2
+    own = {"Cookie": "legion=" + p.box.visit(p.box.link()["link"].split("k=")[1]), "Origin": f"http://127.0.0.1:{p.box.port}", "Content-Type": "application/json"}
+    def phone(method, where, cut=None, **head):
+        """cut: the line breaks after so many bytes"""
+        c = http.client.HTTPConnection("127.0.0.1", p.box.port, timeout=30)
+        try:
+            c.request(method, where, b"{}" if method == "POST" else None, {**own, "Origin": f"http://127.0.0.1:{p.box.port}", **{k.replace("_", "-"): v for k, v in head.items()}}); r = c.getresponse(); tag[:] = [r.headers.get("ETag") or ""]; return r.status, r.read(cut)
+        finally:
+            c.close()
+    entry = lambda c: p.box.files[c * 16]; there = lambda c: os.path.exists(entry(c)["path"]); at = lambda c: "/file/" + c * 16; guess = lambda c: phone("POST", "/took/" + c * 16)[0]
+    waits = lambda c: (time.sleep(.3), "phone" not in entry(c)["took"])[1]; goes = lambda c: bool(until(lambda: "phone" in entry(c)["took"], 5))
+    def page(after): return json.loads(phone("GET", f"/wait?v=1&after={after}&of={p.box.of}&quick=1&live=1")[1])
+    hears = lambda after: {f["name"]: (f["took"], f.get("out")) for f in page(after)["files"]}
+    give = lambda c, what=data: p.up("go", c * 16, f"{c}.bin", what, "phone")
+    give("a"); begun = page(0)["now"]
+    want("the page's own guess counts for nothing with a big one", (guess("a"), waits("a"), there("a")), (200, True, True))
+    want("the browser asks for the first two bytes and the last thousand: that isn't all", (phone("GET", at("a"), Range="bytes=0-1"), phone("GET", at("a"), Range=f"bytes={size - 1000}-"), waits("a")), ((206, data[:2]), (206, data[-1000:]), True))
+    want("the same half twice isn't all either", ([phone("GET", at("a"), Range=f"bytes=0-{half - 1}") == (206, data[:half]) for _ in range(2)], waits("a")), ([True, True], True))
+    want("the page hears how much has gone out", hears(begun), {"a.bin": ([], half + 1000)})
+    want("the rest: now all of it has gone out, without a word from the page", (phone("GET", at("a"), Range=f"bytes={half}-")[0], goes("a")), (206, True))
+    want("the open page hears that, a new one isn't offered it again", (hears(begun).get("a.bin", [0])[0], hears(0)), (["phone"], {}))
+    want("its line may have broken in the last bytes, so it can still be had", phone("GET", at("a"), Range=f"bytes={size - 1000}-"), (206, data[-1000:]))
+    give("b"); first = phone("GET", at("b"), cut=half); mark = tag[0]; want("it breaks off half way", (len(first[1]), waits("b"), 0 < sum(y - x for x, y in entry("b").get("out", [])) < size), (half, True, True))
+    want("a second page begins anew and breaks off too", (len(phone("GET", at("b"), cut=size // 8)[1]), guess("b"), waits("b")), (size // 8, 200, True))
+    rest = phone("GET", at("b"), Range=f"bytes={half}-", If_Range=mark); want("the browser goes on where it was: whole, and all has gone out", (bool(mark), rest[0], first[1] + rest[1] == data, goes("b")), (True, 206, True, True))
+    give("c"); want("it has the beginning of another version: it gets all of this one, not the end", ((r := phone("GET", at("c"), Range=f"bytes={half}-", If_Range='"another"'))[0], r[1] == data), (200, True))
+    for c, how in (("d", "goes on"), ("e", "says nothing of what it has")):                # the power went, so what had gone out isn't written down
+        give(c); phone("GET", at(c), cut=half); waits(c); mark = tag[0]; p.off(); note = p.box.path("files", c * 16); L.keep(note, {**L.read(note, {}), "out": []}); p.on()
+        r = phone("GET", at(c), Range=f"bytes={half}-", **({"If_Range": mark} if c == "d" else {})); want(f"the PC began anew in the middle, the browser {how}", (r == (206, data[half:]), goes(c) if c == "d" else waits(c)), (True, True))
+    want("begun again: all of it", (len(phone("GET", at("e"))[1]), goes("e")), (size, True))
+    e = entry("e")
+    with p.box.lock: p.box.files.pop(e["id"]); os.unlink(p.box.path("files", e["id"]))
+    p.box.went_out({**e, "out": []}, 0, 5); want("an entry that has gone meanwhile doesn't come back", os.path.exists(p.box.path("files", e["id"])), False); p.box.files[e["id"]] = e
+    give("f", b"note"); want("a small one waits until its page has it, and can be had again", (phone("GET", at("f")), waits("f"), guess("f"), waits("f"), phone("GET", at("f"))), ((200, b"note"), True, 200, False, (200, b"note")))
+    give("g", b"note"); entry("g")["made"] = real() - 5 * 86400; guess("g"); p.box.sweep(); want("it is kept for a day after it went out, not after it came", there("g"), True)
+    with instead(time, "time", lambda: real() + 26 * 3600): p.box.sweep()
+    want("then it goes", os.listdir(os.path.join(p.at, "files")), []); L.Box.PAGE = was
+    at = os.path.join(top, "big ones device"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); told = []; me.news = lambda *what, **more: told.append(what[2])
+    for to in ["phone"], ["thor", "phone"], ["thor"]: me.arrived({"id": os.urandom(8).hex(), "name": "a.bin", "to": to, "took": to, "stuck": {}, "gone": False})
+    want("who sent it hears no more than that either", told, ["a.bin has gone out to your phone.", "a.bin is on your Thor now and has gone out to your phone.", "a.bin is on your Thor now."]); p.off()
+
+
 def shorter():
     """A file that gets shorter while it is being sent: the rest of it never comes, and whoever sends it hears that."""
     p = PC("shorter", "go"); at = os.path.join(top, "shorter device"); os.makedirs(at); film = os.path.join(at, "film.bin")
@@ -666,7 +710,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
