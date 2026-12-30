@@ -3221,7 +3221,10 @@ class Box:
         self.one, self.desk = One(self), Desk(self)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
             with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
-                self.landed(n[:-5])
+                if n[:-5] not in self.files:
+                    self.landed(n[:-5])
+                else:                           # or after all of it
+                    gone(os.path.join(at, "files", n))
         self.sights = sight and sight.Sights(self, me_())
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
@@ -3270,8 +3273,8 @@ class Box:
         with self.news:
             f.update(what); self.turn += 1; f["turn"] = self.turn
             if not self.bye.is_set():
-                with contextlib.suppress(OSError):
-                    keep(self.path("files", f["id"]), f)
+                with contextlib.suppress(OSError):          # no room: a note about where it lies stays until there is
+                    keep(self.path("files", f["id"]), f); gone(self.path("files", f["id"])[:-5] + ".land")
             if e := self.errands.get(f.get("errand")):
                 e["turn"] = self.turn
                 e["loud"] = self.turn if loud else e["loud"]
@@ -3319,7 +3322,7 @@ class Box:
                 if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(f["made"]) > 86400:
                     if f.get("own"):
                         gone(f["path"])
-                    del self.files[f["id"]]; gone(self.path("files", f["id"]))
+                    del self.files[f["id"]]; gone(self.path("files", f["id"])); gone(self.path("files", f["id"])[:-5] + ".land")
             folder = os.path.join(self.at, "files")
             for n in os.listdir(folder):
                 at = os.path.join(folder, n)
@@ -3889,8 +3892,7 @@ class Box:
             return None
         if f["own"] and os.path.exists(at + ".part"):
             os.replace(at + ".part", at + ".bin")
-        gone(at + ".part"); os.replace(at + ".land", at + ".json")
-        self.files[id_] = f; self.moved(f)
+        gone(at + ".part"); self.files[id_] = f; self.moved(f)          # the note goes once the entry is written
         return f
 
     def land(self, part, folder, f):

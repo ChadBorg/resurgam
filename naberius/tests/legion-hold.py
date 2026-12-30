@@ -192,15 +192,24 @@ def once():
         def replace(old, new):
             if str(new).endswith(id_ + ".json"): raise Cut()
             return move(old, new)
-        with contextlib.suppress(Exception), instead(L, "gone", lambda at: None), instead(*((os, "replace", replace) if when == "end" else (L, "rename_new", rename))), instead(threading, "excepthook", lambda *_: None):
+        def no_room(at, *what, **more):
+            if os.sep + "files" + os.sep in at and at.endswith(".json"): raise OSError(errno.ENOSPC, "No space left on device")
+            return whole(at, *what, **more)
+        def moved(*_, **__): raise Cut()
+        if when == "full":
+            with instead(L, "keep", no_room):
+                want("the disk is full right after it got its name: it's there", p.up("go", id_, name, data, to)[0], 200)
+            p.off(); p.on(); return p.up("go", id_, name, data, to)[0]
+        with contextlib.suppress(Exception), instead(L, "gone", lambda at: None), instead(*{"end": (os, "replace", replace), "entry": (L.Box, "moved", moved)}.get(when, (L, "rename_new", rename))), instead(threading, "excepthook", lambda *_: None):
             p.up("go", id_, name, data, to)
         p.off(); p.on(); return p.up("go", id_, name, data, to)[0]
-    for n, (when, to) in enumerate((w, t) for w in ("before", "after", "end") for t in ("box", "box,thor")):
+    for n, (when, to) in enumerate((w, t) for w in ("before", "after", "end", "entry", "full") for t in ("box", "box,thor")):
         id_, name = f"{n:x}" * 16, f"{when}-{n}.bin"
         want(f"off {when} it gets its name, for {to}: there once, and whole", (cut(when, id_, name, to), [k for k in sorted(p.files()) if f"{when}-{n}" in k or ".legion" in k], p.files().get(f"From your Go/{name}") == data), (200, [f"From your Go/{name}"], True))
         if "thor" in to:
             want("and the Thor gets it", p.raw("thor", "GET", "/file/" + id_)[1] == data)
-    want("nothing half or noted is left behind", [n for n in os.listdir(os.path.join(p.at, "files")) if not n.endswith((".json", ".bin")) and not n.startswith("b" * 16)], [])
+            p.ask("thor", "POST", "/took/" + id_, {}); p.off(); p.on(); want("and that it has it is still known after a start", p.box.files[id_]["took"].count("thor"), 1)
+    want("nothing half or noted is left behind", [n for n in os.listdir(os.path.join(p.at, "files")) if not n.endswith((".json", ".bin", ".new")) and not n.startswith("b" * 16)], [])
     p.off()
 
 
