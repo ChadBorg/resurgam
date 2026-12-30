@@ -19,7 +19,7 @@ export function sum(ui, files) { const seen = new Set(), h = createHash("sha256"
 // Every sheet the scene asks for, whether it takes long here or not: the clock says of each that it took long. each: what to do with one
 export async function painted(ui, name, each) {
   globalThis.Shell ??= {}; const at = f => import(pathToFileURL(resolve(ui, f))), {packs} = await at("stage.js"), b = BOOKS[name]; if (!b.files.every(f => existsSync(resolve(ui, f)))) return false; const m = await Promise.all(b.files.map(at)); if (!b.there(...m)) return false
-  const real = performance.now, seen = new Set(); let tick = 0; performance.now = () => tick += 1000; try { for (const _ of b.paints(...m)({needs: key => seen.has(key), over() {}, drawn(key, make) { if (seen.has(key)) return; seen.add(key); const s = make(); each(key, packs(s.trimmed ? s.trimmed() : s)) }})) { /* the next sheet */ } } finally { performance.now = real } return true
+  const real = performance.now, seen = new Set(), clock = value => Object.defineProperty(performance, "now", {value, configurable: true, writable: true}); let tick = 0; clock(() => tick += 1000); try { for (const _ of b.paints(...m)({needs: key => seen.has(key), over() {}, drawn(key, make) { if (seen.has(key)) return; seen.add(key); const s = make(); each(key, packs(s.trimmed ? s.trimmed() : s)) }})) { /* the next sheet */ } } finally { clock(real) } return true
 }
 const bytes = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
 export async function make(ui, name) {
