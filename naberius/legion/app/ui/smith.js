@@ -218,7 +218,7 @@ export const parts = {R, HINGE, JAW, GEM, SPINE, pen, done, moved, beside, shaft
 //   m: its mouth, top and low: the first and the last row of the barrel, drum: [from, to, middle, half its height], gem: the stone's middle and how long and high it is, jaw: what the skull turns about, arm: the bat's, straight along the lower edge: shoulder, elbow, wrist
 export const SIZES = {slim: 48}
 //   the size he carries when nobody says one: the only place where it's chosen
-export const SIZE = "slim"
+export const SIZE = "today"
 const shapes = {}
 export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 48 - L, top: 2, low: 9, drum: [28, 35, 7, 4], gem: [21, 5.6, 3, 2.6], jaw: [41, 1.4], head: 1, arm: [[39, 11.4], [33, 13], [25.4, 10.4]], ring: [26, 19.6, 5.6, 5.6], butt: [43.4, 28]} : null }
 //   has: only while it's being made, then its pieces come one after the other: the barrel, the strap over the drum, the step under it
