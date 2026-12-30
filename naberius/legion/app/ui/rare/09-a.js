@@ -10,11 +10,11 @@ const wob = (x, k, s = 0) => (cloud(x * k + s, s * 3.7 + 1.3) - .5) * 2
 export const FLOORS = [{name: "cave", top: -190, foot: 0, back: .667}, {name: "kitchen", top: 46, foot: 262, back: .5}, {name: "sea", top: 300, foot: 1240, back: .05, water: 470}, {name: "nothing", top: 1290, foot: 3000, back: .05}]
 export const DOOR = 3000          // there the stone begins that the door is in
 const HOLE = 108, GATE = 100, CUT = 1.15          // the round hole he goes through; further to the front the house is cut open, and we see where
-// Colours of its own that no lamp changes, and two that are lit: they use the rows of the ramp that belong to the fires nobody needs meanwhile
+// Colours of its own that no lamp changes, and some that are lit: they use the rows of the ramp that belong to the fires nobody needs meanwhile
 export const F0 = 192
-const SETS = {void: "060509", deep: "070609 08080c 0b0b11 0f1017 14161f 1a1d28", water: "0a0a0f 0f1016 15171f 1e212b 2b2f3b 3d4350 565d6a", warm: "2a1712 4a261a 7a4026", paper: "3a322e 6e6058 b9a892 e8dcc4", black: "0c080c 1a1218 3a2c36"}
+const SETS = {void: "060509", deep: "070609 08080c 0b0b11 0f1017 14161f 1a1d28", water: "0a0a0f 0f1016 15171f 1e212b 2b2f3b 3d4350 565d6a", warm: "2a1712 4a261a 7a4026", paper: "3a322e 6e6058 b9a892 e8dcc4", black: "0c080c 1a1218 3a2c36 75626e"}
 export const C = {}; const LIST = []; for (const k in SETS) C[k] = SETS[k].split(" ").map(h => { LIST.push(rgb(h)); return F0 + LIST.length - 1 })
-const LIT = {hide: ["070609 0c0b10 13121a 1c1a24 292531 3f343b 6e4c40 a06e4e", "070609 09080d 0d0c12 13121a 191822 1f1e2a 262533 2e2d3d"], pale: ["0b090d 171318 251f25 3a3036 574850 7c6462 b08c74 dcb48e", "0b090d 141218 1f1c25 2c2935 3b3847 4b485a 5c596d 6e6b80"], pot: ["060508 0a090d 100e14 191620 2a2129 543228 9a5a34 d89450", "060508 0a090d 0f0e14 171620 22202c 302e3c 42404f 565466"]}
+const LIT = {hide: ["070609 0c0b10 13121a 1c1a24 292531 3f343b 6e4c40 a06e4e", "070609 09080d 0d0c12 13121a 191822 1f1e2a 262533 2e2d3d"], pale: ["0b090d 171318 251f25 3a3036 574850 7c6462 b08c74 dcb48e", "0b090d 141218 1f1c25 2c2935 3b3847 4b485a 5c596d 6e6b80"], iris: ["0a0807 17100c 281b14 3f2c20 58402d 75583d a07d56 cba676", "0a0808 14100f 211b19 302826 403633 524640 685a51 807063"], pot: ["060508 0a090d 100e14 191620 2a2129 543228 9a5a34 d89450", "060508 0a090d 0f0e14 171620 22202c 302e3c 42404f 565466"]}
 for (const k in LIT) C[k] = F0 + LIST.length + Object.keys(LIT).indexOf(k)
 export const ROWS = MATS * 8
 export function ramp() {
