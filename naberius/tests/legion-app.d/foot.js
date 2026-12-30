@@ -8,6 +8,12 @@ module.exports = async t => {
     const dots = await t.main.evaluate(() => [0, 1, 2, 3].map(i => { const c = document.createElement("canvas"); c.width = 320; c.height = 200; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 320, 200); g.addColorStop(0, ["#27405f", "#5f2740", "#3b5f27", "#5f5027"][i]); g.addColorStop(1, "#0b0910"); x.fillStyle = g; x.fillRect(0, 0, 320, 200); return c.toDataURL("image/png").split(",")[1]; }));
     await t.desk("link"); await t.wait(1500);
     const dir = home + "/go/home/Pictures"; Object.values(NAMES).concat(Array.from({length: 8}, (_, i) => `more ${i}.png`)).forEach((n, i) => { fs.writeFileSync(`${dir}/${n}`, Buffer.from(dots[i % 4], "base64")); const at = 1.79e9 - 100 * i; fs.utimesSync(`${dir}/${n}`, at, at); });
+    {
+        // The signs know what their buttons do: pressed, held, let go, at rest. Also when the row is written anew meanwhile ("Mark" becomes "Unmark")
+        const p = t.main, is = b => p.evaluate(b => document.querySelector(`#foot .key[data-b="${b}"]`)?.dataset.is, b), words = () => p.evaluate(() => document.getElementById("foot").textContent); await p.evaluate(() => { main.open(main.filesPage("go:/Downloads")); return main.page.load(); }); await t.wait(800);
+        await p.evaluate(() => { window.sign = document.querySelector(`#foot .key[data-b="y"]`); }); await t.desk("button", {name: "y", down: true}); t.want("pressed: its sign goes down with it, and it's another row already", await t.until(async () => await is("y") === "down", 2) && await t.until(async () => /Unmark/.test(await words()), 2) && /down|held/.test(await is("y")), [await is("y"), await words()]);
+        t.want("and it's the same sign as before", await p.evaluate(() => window.sign === document.querySelector(`#foot .key[data-b="y"]`))); t.want("still pressed: held", await t.until(async () => await is("y") === "held", 2)); await t.desk("button", {name: "y", down: false}); t.want("let go", await t.until(async () => await is("y") === "up", 1)); t.want("and at rest", await t.until(async () => await is("y") === "rest", 1)); t.want("the others didn't move", await is("a") === "rest" && await is("start") === "rest");
+    }
     // what can be seen of the row and of the words above, each piece as it's drawn: the letters themselves, cut where something cuts them
     const row = p => p.evaluate(() => {
         const got = [], bad = [], walk = document.createTreeWalker(document.getElementById("top"), NodeFilter.SHOW_TEXT);

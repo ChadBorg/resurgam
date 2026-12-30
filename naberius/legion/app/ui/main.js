@@ -1,6 +1,7 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
 import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
+import {key, pressed, let_go} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
 import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
@@ -158,7 +159,7 @@ export class Main {
     const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
   }
   // less: 1 "Its screen", 2 nothing about the screen (the rail says it too, and the first page of each device), 3 no word beside B, 4 nor beside Start
-  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b)}, el("span", {class: "key"}, {start: "Start", select: "Select"}[b] || b.toUpperCase()), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
+  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b), onpointerdown: () => pressed(b), onpointerup: () => let_go(b), onpointercancel: () => let_go(b), onpointerleave: () => let_go(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
   // One of his bats sleeps at the foot of the right side, where nothing else needs the room
   nested() { const G = this.geo, p = this.page, y = G.head + (G.n - 2) * ROW, last = this.side.lastElementChild, free = !!G.side && !!p.files && !p.wall && p.count() > 0 && !this.pick && (!last || last.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top < (y - 3) * this.u); this.bat.hang(free, G.W - 34, y, this.u) }
   keys() { const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
@@ -166,7 +167,7 @@ export class Main {
   // --- buttons and touches
   tap(i) { this.flicker(); const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.press("a") }
   button(b) {
-    this.flicker(); if (!b.down) return; const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
+    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, !!this.layers.top || !!this.can?.some(k => k[0] === b.name) || !["a", "b", "x", "y", "start"].includes(b.name)); const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
     const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again)
   }
   toRail() { const p = this.page; this.pickRail = Math.max(0, this.places.findIndex(x => (p.tool ? x.s === p.tool : x.h === this.headNow))); this.zone = "rail"; this.railed(); this.quietly(true); this.glide(); this.keys() }

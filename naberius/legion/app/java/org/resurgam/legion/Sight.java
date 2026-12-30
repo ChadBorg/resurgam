@@ -70,7 +70,7 @@ final class Sight {
     private static final String NO_KEYS = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.",
             STAYS = "Your PC stays on this monitor. Perhaps the other one is switched off.", ONE = "Your PC has only one monitor.", DEAF = "Legion on your PC doesn't answer just now, so the monitor stays. Try again in a moment.",
             BLIND = "I've asked your PC for its other monitor. If you still see the same one, Legion on the PC needs its update first.";
-    private static final String LESS = ", so the picture begins with \"fastest\". You can choose another one below.";
+    private static final String LESS = ", so it begins with \"fastest\". You can choose another one below.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
     private final ExecutorService hands;

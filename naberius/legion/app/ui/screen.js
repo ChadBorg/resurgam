@@ -1,5 +1,6 @@
 // Seeing another device's screen, and showing this one. The picture lies behind this page (SHELL.md, "Another device's screen"): here is where one presses,
 // what is said until it's there, and the tear in the wall it is seen through.
+import {key} from "./key.js"
 import {el, fill} from "./dom.js"
 import {Main, NAME, YOUR} from "./main.js"
 import {seal, ink} from "./small.js"
@@ -56,7 +57,7 @@ Object.assign(Main.prototype, {
   // What the controller is over there from now on, for a moment. When it opens a bit later, because it only finds its place then
   handed(s) {
     const hand = s?.state === "on" ? s.hand || "" : s?.state === "again" ? this.hand : "", was = this.hand; if (hand === was) return; this.hand = hand; clearTimeout(this.handT); const box = this.hand_ ||= over.appendChild(el("div")); fill(box); if (!hand) return
-    this.handT = setTimeout(() => { fill(box, el("div", {class: "slab mode"}, hand === "mouse" ? "Mouse" : "Xbox controller", el("small", {}, el("span", {class: "key"}, "Start"), hand === "mouse" ? "held: controller" : "held: mouse"))); this.handT = setTimeout(() => fill(box), 2200) }, was ? 0 : 900)
+    this.handT = setTimeout(() => { fill(box, el("div", {class: "slab mode"}, hand === "mouse" ? "Mouse" : "Xbox controller", el("small", {}, key("start"), hand === "mouse" ? "held: controller" : "held: mouse"))); this.handT = setTimeout(() => fill(box), 2200) }, was ? 0 : 900)
   },
   // The cave takes the page's place: the wall is whole again
   mended() { clearTimeout(this.tearT); this.overlaid(null); this.handed(null); page.style.clipPath = page.style.visibility = ""; html.remove("hole") },
