@@ -24,5 +24,7 @@ exports.sides = (b, wide) => Array.from({length: wide}, (_, s) => Float64Array.f
 exports.CAVE = [-27, -22];
 exports.OWN = {ring: [-25, -18], split: [-25, -18], step: [-24, -18], tap: [-25, -18], door: [-26, -19], latch: [-30, -21], bone: [-31, -22], breath: [-30, -21], drop: [-27, -19], boom: [-14, -11], click: [-25, -18], beat: [-28, -19],
     // heard only while the cave is held at half: the breaks lie under his howl and between the plates, his knuckles crack in the quiet after it
-    clamps: [-26, -19], stands: [-26, -19], breaks1: [-28, -19], breaks2: [-28, -19], breaks3: [-28, -19], breaks4: [-28, -19], breaks5: [-28, -19], knuckle1: [-27, -20], knuckle2: [-27, -20], knuckle3: [-27, -20], knuckle4: [-27, -20]};
+    clamps: [-26, -19], stands: [-26, -19], breaks1: [-28, -19], breaks2: [-28, -19], breaks3: [-28, -19], breaks4: [-28, -19], breaks5: [-28, -19], knuckle1: [-27, -20], knuckle2: [-27, -20], knuckle3: [-27, -20], knuckle4: [-27, -20],
+    // what mends his sleeve while he reads on is well below the sting, it lies beside the cave
+    bleeds: [-27, -19], mends: [-26, -19], heaves: [-28, -20], stitch: [-28, -20], tight: [-26, -19]};
 exports.DEED = [-20.5, -13.5];

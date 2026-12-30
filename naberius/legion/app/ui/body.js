@@ -4,6 +4,7 @@ import {MAT as M, Sheet, grain} from "./paint.js"
 import {leg as standing} from "./stand.js"
 import {hidden, sleeved} from "./gauntlet.js"
 import {hemmed} from "./wrist.js"
+import {gash, magic} from "./tears.js"
 const flip = p => p.map(([x, y]) => [-x, y])
 const lerp = (a, b, k) => a + (b - a) * k
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c } return c }
@@ -30,14 +31,14 @@ function corners([ex, ey], [wx, wy], b, towards, long, free, soft) {          //
 }
 // One sleeve, from the neck to the cuff in one piece. front: only the part from the elbow on, point for point the same, for what lies in front of the book.
 // towards: the forearm lies on the arm of the chair and comes straight at us, so the upper arm ends behind it
-export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false, long = false, free = false, soft = false} = {}) {          // long: a forearm seen in its whole length, standing up from the elbow. It's thickest below the elbow, there the cloth has slid down
+export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false, long = false, free = false, soft = false, torn = null} = {}) {          // torn: the hole the sting of his glove has left in that sleeve, tears.js. long: a forearm seen in its whole length, standing up from the elbow. It's thickest below the elbow, there the cloth has slid down
   const k = corners(elbow, wrist, b, towards, long, free, soft), {S, E, W, u, n, f, c, m, crease, arm, at} = k
   if (!towards || !front) {
     s.group(() => {
       s.poly(k.all, M.coat, {puff: 8})
       fold(s, [arm[0] + 1, arm[1] - 3], at(S, n, 5, u, -1), 1, .6); fold(s, [arm[0] + 2, arm[1] - 1], at(S, n, 5.6, u, 6), 1, .3); fold(s, [arm[0] + 3.4, arm[1] + 1.4], at(S, n, 3.4, u, 13), .9, -.2)       // it pulls at the armpit
       if (k.tight) fold(s, at(W, m, -5.6, f, -1), at(E, c, -2), 1.4, .4); else if (!towards) for (const [w, l] of [[-.8, 6], [0, 7], [.8, 5.6]]) fold(s, crease, [crease[0] + (c[0] * Math.cos(w) - c[1] * Math.sin(w)) * l, crease[1] + (c[1] * Math.cos(w) + c[0] * Math.sin(w)) * l], .8)          // and it's pushed together inside the elbow
-      s.dot(...at(E, c, 5), M.coat, 2.4, 2, 2); s.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], arm], 1, M.coat, {lift: -2})
+      s.dot(...at(E, c, 5), M.coat, 2.4, 2, 2); s.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], arm], 1, M.coat, {lift: -2}); if (torn) k.torn = gash(s, {A: S, u, n, E, f}, torn, (...a) => fold(s, ...a))
     })
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = (x - s.ox + .5) / s.z, Y = (y - s.oy + .5) / s.z, i = (y * s.w + x) * 4; if (s.data[i] !== M.rim && !front) continue
       if (front ? !inside(k.fore, X, Y) : X < 33 && Y < -66 - b) s.data.fill(0, i, i + 4); else if (!front && Y > -68 - b && Y < crease[1] + 1 && X < S[0] + (Y - S[1]) * u[0] / u[1]) s.put(x, y, M.coat, 0, 0, -3) }          // its inner edge is a dark line, not a light one
@@ -45,9 +46,10 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false, 
   if (towards) s.group(() => {                               // a short thick piece, nearer than the rest, with a hard shadow where it leaves the elbow
     const [x, y] = W; s.poly([[E[0] - 9, E[1] + .4], [E[0] - 4, E[1] - 2], [E[0] + 3, E[1] - .6], [x + 9, y - 2], [x + 9, y + 3], [x - 9, y + 3], [x - 9.4, y - 2]], M.coat, {puff: 5, lift: .4}); s.line([[x - 9.6, y - 3], [E[0] - 9, E[1] - .4], [E[0] - 4, E[1] - 3], [E[0] + 3.4, E[1] - 1.6], [x + 9.8, y - 3], [x + 10.2, y + 2]], 1.6, M.coat, {flat: true, lift: -3.6})
   }, 0)
+  if (k.torn) magic(s, k.torn)
   return k
 }
-export function back({elbow, wrist, b = 0, towards = false, long = false, worn = null, free = false, soft = false, lift = false}) { const s = new Sheet(84, long ? 116 : 84, -14, 102), {u} = sleeve(s, elbow, wrist, {b, towards, long, free, soft}); if (lift) hemmed(s, wrist); if (worn && worn.trap === undefined && towards) hidden(s, wrist); if (worn && worn.trap === undefined) sleeved(s, elbow, wrist, worn, u, towards); return s }          // worn: the gauntlet is on that arm, and what grows out of it goes up the sleeve. lift: the hand is lifted straight at us, see wrist.js
+export function back({elbow, wrist, b = 0, towards = false, long = false, worn = null, free = false, soft = false, lift = false, torn = null}) { const s = new Sheet(84, long ? 116 : 84, -14, 102), {u} = sleeve(s, elbow, wrist, {b, towards, long, free, soft, torn}); if (lift) hemmed(s, wrist); if (worn && worn.trap === undefined && towards) hidden(s, wrist); if (worn && worn.trap === undefined) sleeved(s, elbow, wrist, worn, u, towards); return s }          // worn: the gauntlet is on that arm, and what grows out of it goes up the sleeve. lift: the hand is lifted straight at us, see wrist.js
 
 // The trunk: the coat's sides, and between its lapels a black chest
 export function trunk({breath: b = 0, bare = false} = {}) {          // bare: without the belt, it belongs to his lap then

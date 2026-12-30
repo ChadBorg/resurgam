@@ -89,9 +89,10 @@ export class Life extends Play {
       function* () { h.look = 2; yield 34; h.look = 0; yield 8; h.look = -1; yield 26; h.look = 0 },
       function* () { h.tip = 6; h.y = -2; yield 3; h.tip = 2; h.y = -3; yield 46; h.tip = 6; h.y = -2; yield 3; h.tip = 8; h.y = -1 },
       function* () { for (let i = 0; i < 3; i++) { h.y = -2; yield 3; h.y = -1; yield 3 } },
-      function* () { h.tip = 6; yield 6; h.lid = .5; for (const j of [.2, .4, .8, 1]) { h.jaw = j; yield 3 } h.lid = 1; h.ear = .6; yield 15; for (const j of [.6, .2, 0]) { h.jaw = j; yield 2 } h.ear = 0; yield 2; h.lid = 0; h.tip = 8 }]
+      () => this.yawns()]
     for (;;) { yield* this.unless(2, this.between(50, 150)); if (this.hot > 1) { yield* pants(this, "right"); if (this.cooled) yield* innocent(this); continue } h.lid = 1; yield 3; h.lid = 0; yield 10; yield* acts[this.rand() < .1 ? 4 : Math.floor(this.rand() * 4)]() }
   }
+  *yawns() { const h = this.s.right; h.tip = 6; yield 6; h.lid = .5; for (const j of [.2, .4, .8, 1]) { h.jaw = j; yield 3 } h.lid = 1; h.ear = .6; yield 15; for (const j of [.6, .2, 0]) { h.jaw = j; yield 2 } h.ear = 0; yield 2; h.lid = 0; h.tip = 8 }
   *drumming() {                                             // four claws on old wood, always from the little one inwards, always one time too often
     const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap", this.s.still ? .5 : 1); yield 5 } a.tap = -1 }
   }

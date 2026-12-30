@@ -3,6 +3,7 @@
 import {MAT as M, Sheet} from "./paint.js"
 import {elbow as solved} from "./sleeve.js"
 import {WRIST} from "./wrist.js"
+import {gash, magic} from "./tears.js"
 export const RESTING = {on: true}                           // off: everything is drawn as it was before
 const {hypot, acos, atan2, cos, sin, max, min, PI} = Math, S = [41, -75.6], UPPER = 36, FORE = 27
 const unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j]
@@ -18,7 +19,7 @@ function before(t, top, low, side, short = false) {          // short: so little
 }
 // Round the elbow, from the outside of the upper arm to the underside of the forearm, in even steps. Bent as far as it goes the two are nearly opposite, and halving between them would cut the elbow off square
 const turning = (n, m) => { const from = atan2(n[1], n[0]), by = ((atan2(m[1], m[0]) - from) % (2 * PI) + 2 * PI) % (2 * PI); return [.12, .28, .44, .6, .76, .9].map(k => [cos(from + by * k), sin(from + by * k)]) }
-export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false, cut = 0, shade = false}) {          // shade: the cuff's shadow lies on the sleeve below it. cut: how many dots before the wrist it ends, see wrist.js. gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
+export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false, cut = 0, shade = false, torn = null}) {          // torn: the hole the sting of his glove has left in that sleeve, tears.js. shade: the cuff's shadow lies on the sleeve below it. cut: how many dots before the wrist it ends, see wrist.js. gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
   const t = new Sheet(84, 84, -14, 102), {s: A, E, W, u, n, f, m} = shape(elbow, wrist, b), long = hypot(W[0] - E[0], W[1] - E[1]), high = hypot(E[0] - A[0], E[1] - A[1]), shut = max(0, min(1, (-u[0] * f[0] - u[1] * f[1] - .25) / .4)), z = 1 - .2 * shut          // shut: the arm is bent far more than a right angle. Then the elbow is a point under tight cloth
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [50, -81 - b]]
   const tip = cut ? go(W, f, cut) : W, whole = edge && tip[1] < E[1] - 25.5 && (tip[0] - E[0]) * n[0] + (tip[1] - E[1]) * n[1] > -6, full = whole ? some((E[0] - 50) / 5, 0, 2.6) : 0          // full: folded that far and held outwards, the upper arm swells beside the forearm
@@ -28,18 +29,19 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = fal
   const crook = go(go(E, n, -8.4), u, -9), inner = [go(crook, f, 4, u, .6), go(crook, f, 1.2, u, -1), go(crook, u, -4.4), go(A, n, -8.6, u, 11)]
   if (wood) t.poly([go(E, n, 10.4, u, 0), go(E, n, 9, u, 6), go(E, m, 11.4, n, 3), go(E, m, 11.4, f, 7), go(E, m, 6, f, 7), go(E, n, 6)], M.wood, {flat: true, lift: -4})
   t.poly([go(crook, u, -11), go(crook, f, 13), go(W, m, -4), go(E, n, -4)], M.coat, {flat: true, lift: -5})          // the hollow of the arm is dark
-  t.group(() => {
+  let tear; t.group(() => {
     t.poly([...cap, ...outer, ...round, ...below, ...above, ...inner, [30, -65 - b], [25, -74 - b]], M.coat, {puff: 8})
     if (whole) t.poly([go(E, m, 8 * z), go(E, m, 8.4 * z, f, long * .2), go(E, m, 7.6, f, long * .5), go(W, m, 7, f, -4), go(W, m, 7), go(W, m, -7), go(W, m, -7, f, -5), go(E, m, -6.6, f, long * .4), go(E, m, -5, f, 1)], M.coat, {puff: 8})          // the hand is as high as his shoulder: the forearm stands before the whole upper arm
     const fold = (a, c, w, bow = 0) => { const l = hypot(c[0] - a[0], c[1] - a[1]), v = unit(c[0] - a[0], c[1] - a[1]), o = v[0] < 0 ? [-v[1], v[0]] : [v[1], -v[0]], at = (k, j) => go(a, v, l * k, o, j + bow * 4 * k * (1 - k)); t.poly([at(.22, 1.1 * w), at(.6, 1.9 * w), at(1, .5), at(.6, .2)], M.coat, {flat: true, lift: .7}); t.poly([at(0, -w), at(0, .9 * w), at(.5, .7 * w), at(1, .3), at(1, -.3), at(.5, -.6 * w)], M.coat, {flat: true, lift: -2}) }          // a dark wedge, and above it the edge of the cloth that catches the light
     fold([31, -68 - b], go(A, n, 5, u, -1), 1, .6); fold([32, -66 - b], go(A, n, 5.6, u, 7), 1, .3)          // it pulls at the armpit
     fold(go(crook, u, -2), go(crook, n, 8, u, -12), 1.1, -.6); fold(crook, whole ? go(crook, n, 7.5, u, 6) : go(crook, n, 12.4, u, 3.4), 1.5, .8); fold(go(crook, f, 1, u, 1), go(crook, n, 5.6, u, 11.6), 1.2, .8)          // pushed together in the crook, and from there it fans out round the elbow
     if (!shut) fold(go(E, n, 8, u, -9.6), go(E, n, 3.4, u, -10.6), .9)          // the dent
-    t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
+    t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2}); if (torn) tear = gash(t, {A, u, n, E, f}, torn, fold)
   })
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + (whole ? 4 : 1) && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
   if (shade) for (const [u, w, lift] of [[-9.4, 8, -4.4], [-10.4, 7.4, -3.4]]) for (let k = -w; k <= w; k += .5) { const [x, y] = go(W, m, k, f, u), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy); if (t.has(X, Y) && t.data[(Y * t.w + X) * 4] === M.coat) t.put(X, Y, M.coat, 0, 0, lift) }
   if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1, WRIST.on && long < 26)
+  if (tear) magic(t, tear)
   return t
 }
 // From the elbow on, once more, for what lies over his lap
@@ -105,8 +107,8 @@ export function rests(s) {
   return o
 }
 // The same arm with the hand up: the forearm goes outwards or upwards from the elbow, so the crook is on the side away from his body. l: that side of the forearm that looks away from the crook
-export function raised({elbow, wrist, b = 0, edge = false}) {
-  const t = new Sheet(110, 100, -14, 130), A = [S[0], S[1] - b], E = elbow, W = wrist, u = unit(E[0] - A[0], E[1] - A[1]), n = [u[1], -u[0]], f = unit(W[0] - E[0], W[1] - E[1]), l = [-f[1], f[0]], high = hypot(E[0] - A[0], E[1] - A[1]), long = hypot(W[0] - E[0], W[1] - E[1])
+export function raised({elbow, wrist, b = 0, edge = false, torn = null}) {
+  let tear; const t = new Sheet(110, 100, -14, 130), A = [S[0], S[1] - b], E = elbow, W = wrist, u = unit(E[0] - A[0], E[1] - A[1]), n = [u[1], -u[0]], f = unit(W[0] - E[0], W[1] - E[1]), l = [-f[1], f[0]], high = hypot(E[0] - A[0], E[1] - A[1]), long = hypot(W[0] - E[0], W[1] - E[1])
   const HU = 8.6, HF = 7.6, d = u[0] * f[1] - u[1] * f[0], meet = go(E, n, HU), k = ((E[0] - l[0] * HF - meet[0]) * f[1] - (E[1] - l[1] * HF - meet[1]) * f[0]) / (d || 1e-6), crook = go(meet, u, max(-min(16, high * .55), min(0, k)))          // where the two edges cross
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [49, -81.4 - b]]
   const over = [[.2, 11.6], [.36, 11.4], [.5, 10.4]].map(([v, w]) => go(A, n, w, u, high * v)).filter(p => (p[0] - crook[0]) * u[0] + (p[1] - crook[1]) * u[1] < -4)
@@ -123,9 +125,10 @@ export function raised({elbow, wrist, b = 0, edge = false}) {
       const top = go(W, l, -6.4, f, -8), low = go(E, l, -5, f, long * .16), deep = go(E, l, -1.5, f, -1); t.poly([top, low, deep, go(low, l, -4.6), go(top, l, -5.4, f, -3)], M.coat, {flat: true, lift: -1.5}); t.line([top, low, deep], [2, 2, 1.2], M.coat, {lift: -3.2}); t.line([go(top, l, 1.8), go(low, l, 1.8)], 1.2, M.coat, {lift: 1.3})
       fold(go(low, l, -1), go(E, n, -6, u, -8), 1.1, .5); fold(deep, go(E, l, 5.6, f, 2), 1, .5)
     }
-    t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
+    t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2}); if (torn) tear = gash(t, {A, u, n, E, f}, torn, fold)
   })
   if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) before(t, go(W, l, -7.6, f, -4), go(E, l, -3.4, f, long * .14), 1, WRIST.on && long < 26)          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4) }          // no edge where it grows out of the coat
+  if (tear) magic(t, tear)
   return t
 }
