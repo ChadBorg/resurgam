@@ -244,7 +244,7 @@ function cast(s, k, C, size) { if (k < .05) return; for (let y = 0; y < s.h; y++
 // Its wing, put round the stone. As a vampire props itself up, and as a flying fox holds its wing when it hangs asleep: the shoulder right behind the ear, a short upper arm, the elbow as a corner high up and outside, the long forearm a little bowed, and the wrist
 // against the wood, where the claw of the thumb has hooked itself in. All the fingers come out of the wrist and run back up inside the arm, the skin is stretched between them, and where one ends its edge has a point. At rest, when it pushes itself off, and torn back
 const ARM = {rest: [[0, -137.4], [-21, -134.4], [-27, -118], [-24, -102.6], [-7.4, -91.4]], away: [[1, -147], [-18.8, -148.6], [-27, -129], [-24.4, -107.2], [-7.4, -91.4]], back: [[-1, -133.6], [-23.4, -126.6], [-27, -113], [-24, -100.2], [-7.4, -91]]}
-const TIPS = {rest: [[-14, -125.4], [-17.8, -110.8], [-17, -98.4]], away: [[-14, -132], [-17.6, -114.6], [-17, -100]], back: [[-14, -119.6], [-18, -107], [-17, -97.6]]}
+const TIPS = {rest: [[-14, -126], [-18, -111], [-17, -98.4]], away: [[-14, -132], [-17.6, -114.6], [-17, -100]], back: [[-14, -119.6], [-18, -107], [-17, -97.6]]}
 const lies = (P, pull, torn) => P.rest.map((p, i) => two(two(p, P.away[i], pull), P.back[i], torn))
 function wingskin(s, arm, tips, C, glow) {
   const [S, E, m1, m2, H] = arm, fore = smooth([E, m1, m2, H], 10, false), dip = (a, b, k) => { const m = two(a, b, .5); return two(m, fore.reduce((q, p) => (Math.hypot(p[0] - m[0], p[1] - m[1]) < Math.hypot(q[0] - m[0], q[1] - m[1]) ? p : q)), k) }, bow = (a, b, k) => { const m = dip(a, b, k), c = m.map((v, i) => 2 * v - (a[i] + b[i]) / 2); return Array.from({length: 9}, (_, j) => { const t = j / 8; return [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]) }) }
@@ -258,7 +258,7 @@ function wingarm(s, [S, E, m1, m2, H], {hot = 0, slip = 0} = {}) {
   s.group(() => { s.line([S, two(S, E, .5).map((v, i) => v - (i ? .8 : 0)), E], [5, 2.8, 1.8], M.pelt, {lift: .6}); s.line(fore, [2.4, 1.7, 1.2, 1.1, 1.4, 2.2], M.pelt, {lift: .8, tone: shade})
     s.poly([[E[0] - 2.8, E[1] + .4], [E[0] - 2.6, E[1] - 3.4], [E[0] + .6, E[1] - 2.4], [E[0] + 2, E[1] + 1], [E[0] - .6, E[1] + 2.2]], M.pelt, {puff: 2, lift: 1.4}); s.poly([[H[0] - 2.6, H[1]], [H[0] - .6, H[1] - 2.8], [H[0] + 2.2, H[1] - 1.8], [H[0] + 2.4, H[1] + 1.6], [H[0] - 1, H[1] + 2.4]], M.pelt, {puff: 2, lift: 1.4}) }, M.batRim, -.4)
   if (hot > .05) for (let i = 2; i < fore.length - 2; i++) if (grain(i, 41) < hot) s.dot(fore[i][0] - .5, fore[i][1] - .5, M.eye, grain(i, 43) > .5 ? -.5 : -2, 1, 1)
-  for (const [x, y, l] of [[2, -1.4, .6], [3, -2.2, 1.4], [4, -2.4, 2], [5, -2, 2.4], [6, -1, 1.6], [6.4, 0, .4]]) s.dot(H[0] + x, H[1] + y - slip, M.white, l, 1, 1)          // the thumb, hooked into the wood
+  for (const [x, y, l] of [[2, -2, .4], [2.6, -3, 1], [3.6, -4, 1.8], [4.6, -4.4, 2.4], [5.6, -4.4, 2.6], [6.6, -3.6, 2], [7.4, -2.6, 1], [7.4, -1.6, -.4]]) s.dot(H[0] + x, H[1] + y - slip, M.white, l, 1, 1)          // the thumb, hooked into the wood
 }
 const REST = [[-1.6, -138]], AWAY = [[1, -149.6]], BACK = [[-1.6, -134.6]]
 // pull: how far it has got away, torn: how hard it has been torn back, fold and phase: how much it wrinkles and where, pulse: the light on what is around the stone, beat: the heart in the ribs
