@@ -101,11 +101,13 @@ export function laid({sag = 1, air = false, ...o}) {
     for (const [q, l] of [[[[3, -11], [9, -8.6], [12.4, -2.4], [11.4, 3], [9, -.6], [7, 4.4], [4.6, -1.4], [1.6, 1.6], [.4, -6]], 1], [[[11.6, 1.4], [15.4, 3.4], [16, 9.4], [14, 7.4], [12.6, 13], [10.6, 7]], .7], [[[1.4, 3], [6, 4.4], [7, 9.6], [4.4, 7.6], [2.6, 10]], .6]]) b.poly(f(q), M.muzzle, {flat: true, lift: l})
   }, M.rim, -.4)
   b.lay(s, 0, 0)
-  // Where he was in it one looks in, as into a helmet that has been taken off: one edge all the way round, with the light on the side that's near, and inside it the same lining as in his coat, that goes into the dark after a finger's breadth
-  const C = g([13.4, 1.6]), X = [.27, .963], hole = (a, v, u = v) => { const c = Math.cos(a) * 11.4 * v, e = Math.sin(a) * 4.2 * u; return [C[0] + X[0] * c + X[1] * e, C[1] + X[1] * c - X[0] * e] }, ring = (v, u) => Array.from({length: 24}, (_, i) => hole(i / 12 * Math.PI, v, u))
-  // The side that's further from us is the outer one: there one sees the lining, and there its edge has the light, from below as everything here
-  b.poly(ring(1, 1), M.lining, {flat: true, lift: -1.6}); b.poly(ring(.93, .66).map(([x, y]) => [x - 1.3, y - .5]), M.dark, {flat: true, lift: -3.6})
-  for (let i = 0; i < 96; i++) { const a = i / 96 * 2 * Math.PI, [x, y] = hole(a, 1), low = Math.cos(a), outer = Math.sin(a); if (outer < -.2 && low < .3) b.put(Math.round(x + b.ox), Math.round(y + b.oy), M.muzzle, 0, 0, 1.6); else b.put(Math.round(x + b.ox), Math.round(y + b.oy), M.rim, .3, .5, -1.4 + 1.6 * low) }
+  // Where it was torn off: the hide all the way round, a dark gap, and inside it flesh in a few big parts, the bone, angular and above the middle, and the windpipe below it, pressed flat. One looks at it aslant
+  const C = g([13.4, 1.6]), X = [.27, .963], hole = (a, v, u = v) => { const c = Math.cos(a) * 11.4 * v, e = Math.sin(a) * 4.8 * u; return [C[0] + X[0] * c + X[1] * e, C[1] + X[1] * c - X[0] * e] }, ring = (v, u, j = 0) => Array.from({length: 24}, (_, i) => hole(i / 12 * Math.PI, v * (1 + j * (i % 2 ? 1 : -1)), u)), spot = (v, u) => [C[0] + X[0] * v + X[1] * u, C[1] + X[1] * v - X[0] * u]
+  b.poly(ring(1, 1), M.dark, {flat: true, lift: -3.4}); b.poly(ring(.9, .82, .07), M.throat, {flat: true, lift: -3.2})
+  for (const [L, l] of [[[spot(-8, 1), spot(-5.4, 3), spot(-1.4, 3), spot(-2.4, 0), spot(-6, -1)], -.8], [[spot(-.4, 3.4), spot(4, 3.4), spot(6.6, 1.6), spot(3, .4), spot(0, .8)], .2], [[spot(0, -2.6), spot(4.4, -2.6), spot(7.4, -.4), spot(3.4, -.6)], -1.4]]) b.poly(L, M.throat, {flat: true, lift: l})
+  b.line([spot(-6.6, 2.4), spot(-3, 3.4)], 1, M.throat, {lift: 2.4}); b.line([spot(1, 3.6), spot(5, 2.6)], 1, M.throat, {lift: 3}); b.line([spot(-4.6, -2.4), spot(-2.4, -1.4), spot(-.6, -2.4)], 1.4, M.bone, {lift: -4})
+  if (!air) for (const [v, L] of [[6.4, 9], [8.8, 14], [10.2, 6]]) { const [x, y] = spot(v, 1.6); b.line([[x, y], [x + .4, y + L * .6 * sag], [x, y + L * sag]], [2.2, 1.6, 2.4], M.throat, {lift: -2}); b.dot(x - .4, y + L * sag - 1, M.throat, 2.4, 1, 1) }          // and it still drips over the wood
+  for (let i = 0; i < 96; i++) { const a = i / 96 * 2 * Math.PI, [x, y] = hole(a, 1), low = Math.cos(a); b.put(Math.round(x + b.ox), Math.round(y + b.oy), M.muzzle, 0, 0, .4 + 1.2 * low) }
   // and its eye is shut as it is on something dead: one slanting line, dark, under a brow with a little light on it
   const d = b.data; for (let i = 0; i < d.length; i += 4) if (d[i] === M.lash) { d[i] = M.dark; d[i + 3] = 84; const j = i - b.w * 4; if (d[j] === M.pelt || d[j] === M.muzzle || d[j] === M.fur) { d[j] = M.muzzle; d[j + 3] = 178 } }
   return b
