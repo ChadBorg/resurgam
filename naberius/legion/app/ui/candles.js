@@ -40,15 +40,18 @@ class Lump {
     }
     for (let x = x0, i = 0; x <= x1; i++) { const a = .8 + 1.9 * r(i + 110); this.tongue([x + a, ends(Math.min(x1, x + a)) - (falls ? 1 : .3) + (falls ? 0 : 1.2 * r(i + 130)), a, r(i + 150) > .4 ? 1 : 0, 3 + .9 * r(i + 170)]); x += Math.round(a * 1.5 + 1 + 1.8 * r(i + 190)) }
   }
+  // A finger of wax that ran out over flat stone: from x, y on to a, b, and round at its end
+  finger([x, y, a, b, v = 3]) { const n = Math.max(Math.abs(a - x), Math.abs(b - y) * 2); for (let i = 0; i <= n; i++) { const t = i / n, X = Math.round(x + (a - x) * t), Y = Math.round(y + (b - y) * t); this.put(X, Y, v + .2); this.put(X, Y + 1, v - .9) } this.tongue([a, b + .4, 1.6, 1, v + .5]) }
   // A cord that has run down and stopped: n long, round and thick at its end. v: how bright at the top
   cord([x, y, n, v = 4, fat = 0]) { for (let k = 0; k < n; k++) this.put(x, y + k, Math.max(2.2, v - k * .4)); this.put(x, y + n, Math.max(2.8, v - n * .4 + .9)); if (fat) { this.put(x + fat, y + n, Math.max(2, v - n * .4)); this.put(x + fat, y + n - 1, Math.max(2.2, v - n * .4)) } }
   // One candle. horn: how high the rim still stands on the left and on the right (below 0: it has broken through there). runs: [column, how far down, how thick at the end], column 0 is its left edge, -1 and w stand out beside it.
-  // near: the side a neighbour's flame shines on. out: it burnt out long ago
-  candle({x, y, h, w, horn = [1, 0], runs = [], near = 0, out = false}) {
+  // near: the side a neighbour's flame shines on. stem: on this side (-1, 1) a crooked pillar of wax stands. out: it burnt out long ago
+  candle({x, y, h, w, horn = [1, 0], runs = [], near = 0, out = false, stem = 0}) {
     const l = x - Math.floor(w / 2), r = l + w - 1, p = y - h + 1, mid = x + (w % 2 ? 0 : -1), g = d => out ? Math.max(1.6, 4.3 - d * .3) : glow(d, w)          // one that's out only gets what the higher flames beside it send down on its dull top
     for (let c = l; c <= r; c++) { const e = c === l ? horn[0] : c === r ? horn[1] : 0, top = p - e, side = c === l ? -1 : c === r ? 1 : 0
       for (let j = top; j <= y; j++) { const d = j - p, foot = y - j; let v = g(Math.max(0, d)); if (d < 0) v = out ? 4.4 : 6.4 + d * .5; if (side) v += side === near ? (out ? 1.2 : .7) : -.8; else if (c === (near < 0 ? r - 1 : near > 0 ? l + 1 : r - 1) && d > 1) v -= .35; if (foot < 2) v -= foot ? .3 : .7; this.put(c, j, v) } }
-    for (const [c, n, fat = 0] of runs) { const X = l + c, from = p + (c < 0 || c >= w ? 1 : 0), shade = X + (c < w / 2 ? 1 : -1); for (let k = 0; k <= n; k++) { const d = from + k - p, end = k >= n - 1; this.put(X, from + k, Math.min(out ? 4.6 : 6.6, g(d) + (end ? 1.5 : .8))); if (c >= 0 && c < w && k > 1 && !end) this.dims(shade, from + k, .9) } if (fat) { this.put(X + fat, from + n - 1, g(n) + .3); this.put(X + fat, from + n, g(n) + .6) } this.dims(X, from + n + 1, 1.2) }
+    for (const [c, n, fat = 0] of runs) { const X = l + c, from = p + (c < 0 || c >= w ? 1 : 0), shade = X + (c < w / 2 ? 1 : -1); for (let k = 0; k <= n; k++) { const d = from + k - p, end = k >= n - 1, old = n > 7 && k === Math.round(n * .55); this.put(X, from + k, Math.min(out ? 4.6 : 6.6, g(d) + (end || old ? 1.5 : .8))); if (old) this.put(2 * X - shade, from + k, g(d) + .6); if (c >= 0 && c < w && k > 1 && !end) this.dims(shade, from + k, .9) } if (fat) { this.put(X + fat, from + n - 1, g(n) + .3); this.put(X + fat, from + n, g(n) + .6) } this.dims(X, from + n + 1, 1.2) }
+    if (stem) { const side = stem < 0 ? l : r, d = Math.sign(stem); for (let j = p + 1; j <= y + 1; j++) { const k = (j - p) / (y - p), X = side + d * (k < .22 ? 1 : k < .5 ? 2 : k < .86 ? 2 : 3), v = g((j - p) * .8); this.put(X, j, v + 1); if (k > .5) this.put(X + d, j, v + (k > .8 ? .6 : 0)); if (k > .86) this.put(X - d, j, v) } }          // so much ran out at one place that it stands beside its candle by itself
     this.black.push([mid, p - 1]); if (out) this.black.push([mid, p - 2])
   }
   // lit: how bright the light is there anyway, at the foot and at the top
@@ -64,16 +67,16 @@ export function wax(h, w, seed = 1) {
 const LUMPS = [
   {lit: [4.7, 5.8], how: [{horn: [1, 0], near: 1, runs: [[-1, 5], [0, 9], [3, 4]]}, {horn: [2, -1], near: 1, runs: [[6, 7, -1], [5, 14], [3, 5]]}, {horn: [0, 1], near: -1, runs: [[0, 10], [2, 5]]}, {horn: [0, 1], runs: [[-1, 4], [1, 6]]}, {horn: [1, 0], near: 1, runs: [[5, 3], [3, 5]]}],
     bed: [[-23, -3, 1], [-18, -3, 1], [-11, -3, 2], [-5, -2, 4], [1, 1, 5]], falls: 5, more: [[10, 6, 9], [14, 5, 10], [20, 6, 10]], drops: 3, over: [[-20, 1, 2, 1, 3], [-13, -1, 1.6, 1, 3.3], [-8, 1, 2.4, 1, 3.4], [-3, 2, 2, 0, 3.4], [12, 7, 2, 1, 3.4], [17, 7, 1.4, 0, 3]]},
-  {lit: [4.8, 6], how: [{horn: [1, 0], near: 1, runs: [[5, 5], [3, 7]]}, {horn: [-1, 1], near: 1, runs: [[-1, 6, 1], [0, 12], [2, 5]]}, {horn: [2, 0], near: -1, runs: [[6, 8], [5, 17], [3, 7]]}, {horn: [0, 1], near: -1, runs: [[1, 6], [4, 9]]}, {horn: [1, 0], near: -1, runs: [[5, 3], [3, 4]]}],
+  {lit: [4.8, 6], how: [{horn: [1, 0], near: 1, runs: [[5, 5], [3, 7]]}, {horn: [-1, 1], near: 1, runs: [[-1, 6, 1], [0, 12], [2, 5]]}, {horn: [2, 0], near: -1, runs: [[6, 8], [5, 17], [3, 7]]}, {horn: [1, -1], near: -1, stem: 1, runs: [[1, 6], [3, 4]]}, {horn: [1, 0], near: -1, runs: [[5, 3], [3, 4]]}],
     bed: [[-17, 3, 8], [-12, 3, 8], [-7, 0, 7], [0, -2, 5], [7, -4, 3], [12, -4, 1], [16, -4, 0]], falls: 6, over: [[-14, 6, 2, 1, 3.2], [-9, 6, 1.4, 0, 3], [-5, 3, 2.2, 1, 3.4], [2, 4, 2.6, 1, 3.4], [6, 1, 1.6, 1, 3], [12, -2, 2.2, 1, 3]]},
   {lit: [4.6, 5.8], how: [{horn: [1, -1], near: 1, runs: [[5, 5], [4, 8]]}, {horn: [0, 1], near: -1, runs: [[0, 4]]}],
     bed: [[-8, 1, 1], [-6, 0, 1], [-3, -1, 2], [2, -1, 1], [5, 0, 1], [7, 1, 1]], falls: 9, over: [[-5, 0, 1.6, 1, 3.4], [2, 1, 1.4, 0, 3.8]]},
   {lit: [4.4, 5.8], how: [{horn: [0, 1], near: 1, runs: [[1, 4]]}, {horn: [-1, 1], near: -1, runs: [[-1, 6], [0, 10], [2, 4]]}],
     bed: [[-7, 1, 1], [-5, 0, 1], [0, -1, 1], [4, -1, 2], [7, 1, 1]], falls: 9, over: [[-3, 1, 1.4, 0, 3.8], [4, 0, 1.6, 1, 3.4]]},
   {lit: [6, 6.3], how: [{horn: [1, 0], near: 1, runs: [[5, 6], [4, 10], [1, 4]]}, {horn: [0, 1], near: -1, runs: [[1, 5]]}, {horn: [-1, 1], near: -1, runs: [[-1, 4], [0, 7]]}],
-    bed: [[-10, 0, 1], [-5, -1, 2], [1, -1, 3], [6, 0, 2], [9, 1, 2]], falls: 0, over: [[-7, 1, 2, 1, 3], [0, 3, 2.4, 1, 3.2], [6, 2, 2, 1, 3]]},
+    bed: [[-9, 1, 1], [-7, 0, 1], [-3, 0, 2], [1, 0, 3], [5, 0, 2], [8, 1, 1]], fingers: [[-7, 1, -12, 3, 2.8], [-3, 2, -5, 5, 3.2], [3, 3, 5, 5, 3]], over: [[-8, 1, 1.6, 0, 3], [0, 3, 2, 1, 3.4], [6, 2, 1.6, 1, 3]], bits: [[-15, 5], [-9, 6], [1, 7]]},
   {lit: [5.8, 6.2], how: [{horn: [0, 1], near: 1, runs: [[-1, 4], [1, 6]]}, {horn: [1, -1], near: -1, runs: [[5, 8], [4, 12], [1, 5]]}, {horn: [1, 0], near: -1, runs: [[3, 4]]}],
-    bed: [[-9, 1, 2], [-4, 0, 3], [2, -1, 3], [8, 0, 3], [11, 1, 3]], falls: 0, over: [[-4, 2, 2, 1, 3], [2, 2, 2.4, 1, 3.2], [8, 3, 2, 1, 3]]},
+    bed: [[-8, 2, 2], [-6, 1, 2], [-2, 0, 2], [2, 0, 2], [6, 1, 3], [10, 2, 3]], fingers: [[9, 3, 14, 5, 2.8], [-1, 2, -3, 5, 3.2], [4, 3, 6, 6, 3]], over: [[-6, 2, 1.8, 0, 3.2], [1, 2, 2, 1, 3.4], [8, 3, 1.8, 1, 3]], bits: [[-8, 5], [11, 7], [1, 7], [17, 4]]},
   {lit: [4.3, 5.2], how: [{horn: [1, 0], near: 1, runs: [[6, 3], [4, 5]]}, {horn: [0, 1], near: -1, runs: [[1, 3]]}],
     bed: [[-9, 1, 1], [-6, -1, 2], [-1, 0, 2], [4, 1, 3], [8, 3, 3]], falls: 5, seed: 23, over: [[-6, 1, 1.8, 1, 3.4], [1, 2, 1.6, 0, 3.6], [6, 3, 1.4, 0, 3.4]]},
   {lit: [4.3, 5.2], how: [{horn: [0, 1], near: -1, runs: [[-1, 4], [1, 6]]}, {horn: [1, 0], near: 1, runs: [[3, 3]]}],
@@ -81,7 +84,7 @@ const LUMPS = [
   {lit: [5.5, 6], how: [{horn: [1, 0], runs: [[-1, 4], [4, 4]]}], cords: [[-3, 1, 2, 4.4], [-1, 1, 8, 5], [1, 1, 2, 4.4], [3, 1, 5, 4.6], [4, 1, 3, 3.4]], over: [[0, 1, 3, 1, 3.6], [-2, 1, 1.4, 0, 4.4], [4, 1, 1, 0, 3.2]]}]
 export function waxes(i) {
   const u = LUMPS[i], list = GROUPS(0, 0)[i].list, a = new Lump(-34, -36, 68, 56); if (u.bed) a.bed(u.bed, u.seed || i + 1, u.falls); if (u.more) a.bed(u.more, i + 20, u.drops)
-  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, ...e]) => a.candle({x, y, h, w, out: e.length > 1, ...u.how[e[e.length - 1]]})); for (const c of u.cords || []) a.cord(c); for (const t of u.over) a.tongue(t); return a.sheet(u.lit)
+  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, ...e]) => a.candle({x, y, h, w, out: e.length > 1, ...u.how[e[e.length - 1]]})); for (const f of u.fingers || []) a.finger(f); for (const c of u.cords || []) a.cord(c); for (const t of u.over) a.tongue(t); for (const [x, y] of u.bits || []) { a.put(x, y, 3.6); a.put(x + 1, y, 2.4) } return a.sheet(u.lit)
 }
 // What the candles do to the stone they stand on, put down once when the cave is built: each stands in its own light, so there's a dark ring round its foot, and every flame beside it throws its shadow, away from that flame.
 // Darker by so many steps of the light, whatever the stone is made of
