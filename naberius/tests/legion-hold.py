@@ -422,6 +422,13 @@ def there_again():
     p.off()
 
 
+def still_the_same():
+    """What waits for a device while the PC's service begins anew is still the same file afterwards."""
+    p, data = PC("still the same", "go", "thor"), os.urandom(5000); p.up("go", "a" * 16, "a.bin", data, "thor"); was = dict(p.box.files["a" * 16]); p.off(); p.on(); now = p.box.files["a" * 16]
+    want("its entry says the same", {k: v for k, v in now.items() if k not in ("turn", "loud")}, {k: v for k, v in was.items() if k not in ("turn", "loud")})
+    want("and it comes at the first asking", p.raw("thor", "GET", "/file/" + "a" * 16)[:2], (200, data)); p.off()
+
+
 def odd_numbers():
     """A battery that can't be is left out, and so is free space nobody has."""
     p = PC("numbers", "go")
@@ -645,7 +652,7 @@ def missing():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts, settings, updated, missing):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

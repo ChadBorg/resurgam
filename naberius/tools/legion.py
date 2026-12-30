@@ -342,8 +342,8 @@ def paired(at):
 
 
 def number(v):
-    """Whether that is a number one can count with. NaN and endless ones aren't."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e18
+    """Whether that is a number one can count with. NaN and endless ones aren't. A file's time in billionths of a second is."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1 << 63
 
 
 def filled(blank, e):
