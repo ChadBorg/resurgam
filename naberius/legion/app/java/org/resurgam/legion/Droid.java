@@ -66,6 +66,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     final Pad pad;
 
     // the screens, only on the main thread
+    volatile boolean opened;                            // somebody has seen a screen of this app since it was started
     private Main front;
     private Cave cave;
     private Show show;
@@ -295,9 +296,27 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         });
     }
 
+    /** Not for the main thread: it's the one that knows. */
+    @Override public boolean unfocus() {
+        java.util.concurrent.FutureTask<Boolean> f = new java.util.concurrent.FutureTask<>(() -> cave != null && cave.started && cave.sheet.unkeyboard());
+        main.post(f);
+        try {
+            return f.get(1, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return false;
+        }
+    }
+
     void focused(Sheet s) {
         if (typing == s) s.post(s::keyboard);
         typing = null;
+    }
+
+    /** One of our windows lost the buttons. If the other one hasn't got them, somebody else has, and nobody here would hear that a stick or a button is let go of. */
+    void unfocused() {
+        main.postDelayed(() -> {
+            if (!(front != null && front.hasWindowFocus() || cave != null && cave.hasWindowFocus())) shell.sight.loose();
+        }, 200);
     }
 
     @Override public void leave() {
@@ -635,10 +654,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         ask(PERMIT, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())), then, new JSONObject());
     }
 
-    @Override public void put(File apk, boolean seen) throws IOException {
-        // with the screen off the app is still where it was left, and is missed afterwards
-        boolean back = seen || front != null && !app.getSystemService(android.os.PowerManager.class).isInteractive();
-        kept.edit().putString(Put.BACK, back ? "1" : "").commit();
+    @Override public boolean returns() {
+        return Mark.may(app);
+    }
+
+    /** It has opened by itself after an update. Said by what Put starts, and believed only while Put waits for it. */
+    void returned() {
+        if (kept(Put.RETURNED).equals(Put.TRIES)) keep(Put.RETURNED, Put.DID);
+    }
+
+    @Override public void put(File apk, boolean wished) throws IOException {
+        // It comes back to where it is now, or was when the screen went off: there it would be missed. Never over what the owner has gone on to: that may be a game, also on only one of the screens.
+        // Not opened yet, and it's wished: Android has ended the app over the switch the owner turned for this, and it's only just coming up again
+        String back = !wished ? "" : opened ? Put.SAY : Put.ON + Display.DEFAULT_DISPLAY;
+        for (Screen s : new Screen[] {cave, front}) if (s != null && (s.started || s.dark)) back = Put.ON + (s.where() == null ? Display.DEFAULT_DISPLAY : s.where().getDisplayId());
+        kept.edit().putString(Put.BACK, back).commit();
         Put.in(app, apk);
     }
 
@@ -860,7 +890,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         JSONArray files = new JSONArray();
         for (Uri u : all) {
             if (files.length() >= 1000 || u == null || !ContentResolver.SCHEME_CONTENT.equals(u.getScheme()) || String.valueOf(u.getAuthority()).endsWith(Give.NAME)) continue;
-            String name = "", ref = u.toString();
+            String name = "", ref = u.toString(), copy = "";
             long size = -1;
             try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
                 if (c != null && c.moveToFirst()) {
@@ -875,7 +905,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             if (real >= 0) size = real;
             name = Text.clean(name.isEmpty() ? "file" : name);
             if (size < 0) try {
-                ref = store.begin(name, true);
+                ref = copy = store.begin(name, true);
                 try (InputStream in = store.open(u.toString()); OutputStream out = store.append(ref)) {
                     byte[] b = new byte[1 << 16];
                     size = 0;
@@ -885,7 +915,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
                     }
                 }
             } catch (IOException | RuntimeException e) {
-                store.drop(ref);
+                store.drop(copy);                       // never the owner's own file
                 continue;
             }
             files.put(Text.object("name", name, "size", size, "ref", ref));
