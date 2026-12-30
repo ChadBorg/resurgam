@@ -7,7 +7,7 @@ import {quarter} from "./naberius.js"
 import {blade, profile, facing, edge, grip} from "./rage.js"
 export const MID = 124
 const {max, min, hypot, atan2, floor, round, sin, PI} = Math
-export function sleeves(view) { if (BLOWS[view]) { const s = back(new Sheet(276, 216, 28, 0), BLOWS[view]); for (const l of [...BLOWS[view].arms].reverse()) limb(l).sleeve(s); return s } const s = new Sheet(248, 216, 0, 0); for (const l of ARMS[view]) limb(l).sleeve(s); return s }
+export function sleeves(view) { if (BLOWS[view]) { const s = back(new Sheet(276, 216, 28, 0), BLOWS[view]); for (const l of [...BLOWS[view].arms].reverse()) limb(l).sleeve(s); if (BLOWS[view].way) nape(s, BLOWS[view]); return s } const s = new Sheet(248, 216, 0, 0); for (const l of ARMS[view]) limb(l).sleeve(s); return s }
 const UP = {root: [187, -8], tip: [217, -62]}, ARMS = {
   look: [{S: [83, 90], E: [104, 138], F: [58, 125], z: 1.3, aim: 90, kind: "folds"}],
   up: [{S: [119, 99], E: [134, 60], F: [179, 38], z: 1, aim: 110, bend: 20, view: "grips", kind: "reach", tall: 70, lamp: .8}, {S: [198, 117], E: [212, 78], F: [174, 50], z: 1, aim: 110, bend: 20, view: "grips", kind: "reach", left: false, tall: 70, lamp: .5}],
@@ -19,7 +19,7 @@ const own = ({near: n}, x, y) => [(x - 124 - n.x) / n.z + 124, (y - 190 - n.y) /
   b.arms = [{S: o(196 + x, 60 + y), E: o(lower[0] + to[0], lower[1] + to[1]), F: o(...lower), z: 1.5, aim, view: "clasps", lamp: 1.8, kind: "comes"}, {S: o(208 + x, 50 + y), E: o(upper[0] + to[0] - 2, upper[1] + to[1] + 2), F: o(...upper), z: 1.4, aim, view: "clasps", lamp: 1.3, kind: "comes"}]; return b }          // aim: the fists lie askew over the grip, as on an axe, and so his forearms and the blade are nearly one line
 export const BLOWS = {
   strike: blow({near: {z: 1.125, x: 98, y: 8}, back: [4, 0], aim: -150, to: [40, -21], at: {root: [132, 160], face: [133, 148], tip: [124, 215], fists: [[139, 98], [145, 82]]}, way: [[116, 60], [108, 86], [103, 114], [103, 142], [109, 170], [122, 196]]}),
-  through: blow({near: {z: 1.1875, x: 94, y: 58}, back: [2, 56], beaten: 172, head: [199, 112], floor: 206, at: {root: [127, 167], face: [127, 145], tip: [122, 238], fists: [[139, 101], [146, 85]]}})}
+  through: blow({near: {z: 1.1875, x: 94, y: 58}, back: [2, 56], beaten: 169, head: [199, 112], floor: 206, at: {root: [127, 166], face: [120, 143], tip: [122, 238], fists: [[139, 101], [146, 85]]}})}
 const arc = (x, y, a, b, n = 10) => Array.from({length: n}, (_, i) => [x + a * Math.cos(i / n * 2 * Math.PI), y + b * Math.sin(i / n * 2 * Math.PI)])
 // Its face from the front: it screams at us. Upright here; in the blow it hangs upside down, for the blade comes out of its crown and points down
 function roars(s, x, y, k, deg, broken = 0) {          // broken: the jaw hangs from one side only, one eye has shut, the other is dull
@@ -81,14 +81,16 @@ function strike(cuts, B) {
   if (B.head) s.lay(quarter({tip: -46, lid: .3, wind: .9, jaw: .25}), ...own(B, ...B.head).map(round))
   if (cuts && B.way) trail(s, B.way.map(p => own(B, ...p)), 6.4 * c); if (!B.beaten) grip(s, own(B, AT.fists[0][0] - 1, AT.fists[0][1] + 8), own(B, ...AT.face), 5)
   if (cuts) { thorns(b, own(B, ...AT.root), own(B, ...AT.tip), 4 * c, 8 * c); baked(b, [-.3, -.4, .85], {low: 1, high: 6}); if (cuts === 2) for (let i = 0; i < b.data.length; i += 4) if (b.data[i]) { b.data[i] = M.white; b.data[i + 1] = b.data[i + 2] = 128; b.data[i + 3] = 255 } if (B.floor) { const y = round(own(B, 0, B.floor)[1] * b.z + b.oy); b.data.fill(0, y * b.w * 4) } s.lay(b, 0, 0); if (B.floor) stuck(s, B) }
-  if (B.beaten) { roars(h, fx, fy, .68 * c, B.beaten, 1); flying(h, ...own(B, 103, 130), c) } else roars(h, fx, fy, .55 * c, 180 + lean); baked(h, [-.3, -.5, .8], {low: 1.7, high: 6.6}); s.lay(h, 0, 0)
-  { const [x, y] = own(B, AT.root[0], AT.root[1] - 1); o.turn(0, 0, 180 + lean, (B.beaten ? .44 : .5) * c, x, y); burst(o, 0, 0, 0); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [-.3, -.5, .8], {low: .6, high: 5}); s.lay(o, 0, 0) }
+  if (B.beaten) { cries(h, fx, fy, B.beaten, .66 * c, {ears: 0, bulge: 3, dull: 1, spit: 0, wide: 1.2, slack: 6}); flying(h, ...own(B, 96, 128), c); baked(h, [-.5, -.5, .75], {low: 1, high: 5.4}) } else { roars(h, fx, fy, .55 * c, 180 + lean); baked(h, [-.3, -.5, .8], {low: 1.7, high: 6.6}) } s.lay(h, 0, 0)
+  { const [x, y] = own(B, AT.root[0], AT.root[1] - 1); o.turn(0, 0, 180 + lean, (B.beaten ? .7 : .5) * c, x, y); burst(o, 0, 0, 0); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [-.3, -.5, .8], {low: .6, high: 5}); s.lay(o, 0, 0) }
   return s
 }
 // Whoever bends that far shows us his back above his heads: round, the coat stretched tight over it, a hollow down its middle
 const back = (s, B) => { const P = p => p.map(([x, y]) => own(B, x + B.back[0], y + B.back[1])), fold = (p, w, side = 1) => { const m = smooth(P(p), 5, false); s.line(m, [1, w, w * .8, 1], M.coat, {flat: true, lift: -3}); s.line(m.map(([x, y]) => [x + side * w * .7, y - .4]), 1, M.coat, {flat: true, lift: 1.6}) }
   s.group(() => { s.poly([...smooth(P([[158, 80], [161, 60], [170, 40], [184, 25], [200, 17], [214, 17], [229, 27], [240, 44], [247, 66]]), 5, false), ...P([[252, 60], [249, 78], [254, 84], [246, 92], [247, 103], [236, 104], [200, 92], [172, 92]])], M.coat, {puff: 9, lift: -.9}) }, M.rim, 0)
   for (const [p, w, d] of [[[[207, 18], [212, 34], [214, 52], [211, 70]], 3, 1], [[[221, 22], [228, 38], [230, 58], [226, 82]], 2.4, 1], [[[190, 23], [186, 34], [178, 44]], 2, -1], [[[236, 40], [241, 58], [240, 80]], 1.8, 1], [[[200, 19], [200, 30], [196, 40]], 1.4, -1]]) fold(p, w, d); return s }
+// The neck of the head that reaches out over his hands: a thick rope of fur from between his shoulders to behind its ears
+const nape = (s, B) => { const P = p => p.map(([x, y]) => own(B, x, y)); s.group(() => { s.poly(P([[148, 40], [151, 28], [160, 18], [173, 14], [186, 18], [199, 30], [205, 46], [198, 58], [180, 60], [162, 54]]), M.mane, {puff: 8, lift: -.4}); for (const [a, b, c] of [[[162, 20], [163, 10], [170, 17]], [[176, 17], [178, 8], [184, 19]]]) s.poly(P([a, b, c]), M.mane, {flat: true, lift: 0}) }, M.rim, 0); for (const [p, l] of [[[[170, 28], [182, 34], [194, 48]], 2], [[[166, 38], [178, 46], [188, 60]], -2.4], [[[174, 24], [188, 30], [200, 44]], -2], [[[168, 46], [180, 56], [190, 70]], 1.6]]) s.line(smooth(P(p), 5, false), [1, 2.4, 2, 1], M.mane, {flat: true, lift: l}) }
 // Up over his heads with it, as far back as it goes: the whole sword leans away from us, its face between his fists and the sky
 function raises(cuts) {
   const [x, y] = UP.root, [u, w] = UP.tip, l = hypot(u - x, w - y), d = [(x - u) / l, (y - w) / l], lean = atan2(u - x, y - w) * 180 / PI, on = v => [x + d[0] * v, y + d[1] * v], room = () => new Sheet(300, 316, 14, 100), s = room(), b = room(), h = room(), o = room(), v = room()
