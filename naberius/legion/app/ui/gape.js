@@ -31,9 +31,9 @@ export class Gape {
       for (let j = 0; j < 2; j++) {
         const {c, n, x: sx, y: sy, slips} = HALF[j], dx = x + .5 - SEAM - sx, dy = y + .5 - foot - sy, u = dx * c + (j ? 1 : -1) * dy * n, v = dy * c - (j ? 1 : -1) * dx * n, X = floor(SEAM + u), Y = floor(foot + v), near = min(1, max(0, foot - Y) / 60), row = min(329, max(0, Y + 40)), far = (j ? X - SEAM : SEAM - 1 - X) - round(this.rag[j][row] * near)
         if (slips && Y < 0) { if (Y === -1 && far >= 0) under = CRUST[0]; continue }
-        if (far < 0) { const all = this.face[j][row], d = -far - 1; if (d < all) under = this.inside(d, all, Y, j); continue }
-        const lit = near > .3 ? 1 + (this.crust[j][row] >> 1) : near > 0 ? 1 : 0, from = room[min(H - 1, max(0, Y)) * W + min(W - 1, max(0, X))]
-        to[o] = far < lit ? CRUST[far ? far < lit - 1 ? 1 : 0 : 2] : far < lit + 2 && near > .2 ? dims(from, .45) : from; if (!far) { if (j) { if (x < r[y]) r[y] = x } else if (x > l[y]) l[y] = x } break
+        if (far < 0) { const all = this.face[j][row], d = -far - 1; if (d < all && y < foot - 3) under = this.inside(d, all, Y, j); continue }
+        const lit = y > foot - 3 ? 0 : near > .3 ? 1 + (this.crust[j][row] >> 1) : near > 0 ? 1 : 0, from = room[min(H - 1, max(0, Y)) * W + min(W - 1, max(0, X))]
+        to[o] = far < lit ? CRUST[far ? far < lit - 1 ? 1 : 0 : 2] : far < lit + 2 && near > .2 && lit ? dims(from, .45) : from; if (!far) { if (j) { if (x < r[y]) r[y] = x } else if (x > l[y]) l[y] = x } break
       }
       if (!to[o] && under) to[o] = under
     }
