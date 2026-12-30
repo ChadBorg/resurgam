@@ -60,7 +60,7 @@ export function draw(stage, s) {
   for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: before(y) ? 34 : -34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
-    const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf || s.stood) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
+    const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf || s.stood || s.pest) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks or flies through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
     const mine = own(i), hot = mine > .5, list = g.list.map(([a, b, h, w], k) => [a, b, h, w, k]).sort((a, b) => a[1] - b[1])
     put(`waxes,all,${i * 7}`, () => waxes(i), g.x, g.y)          // all the wax of a group is one picture: it has grown together
     for (const [dx, dy, h, w, k] of list) {
@@ -107,7 +107,7 @@ export function draw(stage, s) {
   // the light of the shot stands behind him, so his heads are black before it
   const blast = s.prey && (s.shot || []).find(f => f.what === "flash" && f.n !== 1); if (blast) put("glare" + blast.n, () => glare(blast.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: blast.n ? 0 : 2})
   if (s.wall) lamps.push(s.wall)          // light on the wall behind his gun, or it's black on black
-  if (s.pest?.is === "struck") put("pestglow", Pest.glow, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
+  if (s.pest?.is === "struck") { const x = X + Math.round(s.pest.x), y = Y + Math.round(s.pest.y); put("pestglow", Pest.glow, x, y); lamps.push({x: x - 34, y: y + 4, z: 40, r: 62, k: 1.5}) }          // the shot lights the one it hits
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
@@ -157,6 +157,7 @@ export function draw(stage, s) {
   for (const g of s.shot || []) if (g.what === "soul") { put(`soul${g.n},${g.aim}`, () => soul(g), X + Math.round(g.x), Y + Math.round(g.y), {flip: true, lift: 1}); lamps.push({x: X + g.x, y: Y + g.y, z: 26, r: g.n ? 40 : 74, k: g.n ? .7 : 1.7, own: 1}) }
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
   caught(true); if (s.pest?.is === "rises") { const {x, y, is, ...o} = s.pest; put("pestrises" + JSON.stringify(o), () => Pest.rises(o), X + Math.round(x), Y + Math.round(y)) }
+  if (s.pest?.is === "struck") put("pestkick", Pest.kick, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
   for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
     if (g.what === "flash") { if (!s.prey) flares(g) }          // with something before the mouth of the barrel the fire comes out behind it

@@ -158,7 +158,7 @@ void main(){
       int s = int((on * ring.y * (.5 + .6 * f) + head * ring.y) * 5. + b * .8); if (s > 0) { o = vec4(tone[min(4, s - 1)], 1); return; } }
     if ((m == 45 || m == 46 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
     int i = int(clamp(floor(lev), 0., 7.)), row = other > max(hot, red) * .8 && other > .04 ? 3 + light : red > hot * .8 && red > .12 && (q.y < book.y - 4. || cut > -46.) ? 2 : hot * dim > moon * .8 && hot > .05 ? 0 : 1;
-    if (m == 255) col = min(vec3(1), g.gba * (.42 + .13 * floor(lev)));
+    if (m == 255) { col = min(vec3(1), g.gba * (.42 + .13 * floor(lev))); if (flash.z > 0.) col = mix(col, g.gba, min(1., flash.z)); }
     else col = texelFetch(ramp, ivec2(i, m + ${MATS} * row), 0).rgb;
   }
   if (cut > -3.5 && layer < 3 && b + cut * .3 > -.75) col = cut > -1.4 ? vec3(.78, .1, .19) : vec3(.36, .05, .12);
@@ -171,6 +171,6 @@ void main(){
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
       if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
-  if (flash.z > 0. && m != 40) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
+  if (flash.z > 0. && m != 40 && m != 255) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
   o = vec4(col * (1. - gone), 1);
 }`
