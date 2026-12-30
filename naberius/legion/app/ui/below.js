@@ -85,12 +85,13 @@ export class Cave {
   // He reads, and when it has been long enough he gets up: to the shelf, about the room. until: when that is, by the shell's clock. He waits until what he'll look like is painted.
   // First his book is painted for later. Then his next round and his next habit, whichever comes sooner
   // big: his big scene may come today. Then it is what he gets up for, and comes as soon as it's painted and he has read a little, so nothing else is painted before it
+  // first: he hasn't had a habit yet since the cave was opened. Then that comes before he gets up, and is painted before his round, whatever the dice say. A round takes two or three minutes, and painting one takes a slow device longer still: with the round first, those who had just opened the cave saw nothing but that for five minutes and more
   reads() {
     const l = this.life, w = this.whims, now = Shell.clock(), big = this.evening.due; if (this.busy && !l.quirk || l.asleep || l.dozes || l.s.away) { this.until = 0; return }
     if (big !== !!this.big) { this.big = big; this.until = 0; if (big) this.ahead = null }          // whatever is painted just now can wait
-    this.until ||= now + 1000 * l.between(...(big ? TONIGHT : this.walked ? LATER : FIRST)); if (!this.idle()) return; const round = big ? !this.evening.ready : l.plan == null || this.drawn !== l.plan
-    if (!this.ahead) { const habit = w && w.made !== this.stage; if (w && w.book !== this.stage) this.ahead = w.books(this.stage); else if (big && round) this.ahead = this.evening.wants(this.stage); else if ((this.ahead = this.opening.wants(this.stage))) { /* next is what he does when another screen opens: nobody knows when that is */ } else if (big) { /* nothing but that */ } else if (habit && (!round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
-    if (now > this.until && !round && this.free() && (!big || this.evening.may())) this.roams(big)
+    this.until ||= now + 1000 * l.between(...(big ? TONIGHT : this.walked ? LATER : FIRST)); if (!this.idle()) return; const round = big ? !this.evening.ready : l.plan == null || this.drawn !== l.plan, first = !!w && !w.had && !big
+    if (!this.ahead) { const habit = w && w.made !== this.stage; if (w && w.book !== this.stage) this.ahead = w.books(this.stage); else if (big && round) this.ahead = this.evening.wants(this.stage); else if ((this.ahead = this.opening.wants(this.stage))) { /* next is what he does when another screen opens: nobody knows when that is */ } else if (big) { /* nothing but that */ } else if (habit && (first || !round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
+    if (now > this.until && !round && !first && this.free() && (!big || this.evening.may())) this.roams(big)
   }
   *rounds() { const l = this.life, plan = l.plan ??= Math.floor(l.rand() * 1e9); try { yield* makes(this.stage, l) } finally { this.drawn = plan } }
   roams(ring = false) { const me = this; this.walked ||= !ring; this.own(function* (l, o) { try { yield* about(l, {...o, ring}) } finally { me.says(); me.stage?.over(); if (me.whims) me.whims.made = null } }) }

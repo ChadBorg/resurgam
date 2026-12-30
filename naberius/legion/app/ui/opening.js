@@ -18,8 +18,8 @@ export class Opening {
     if (ASKS.test(s.state)) this.cave.wakes()          // somebody is asked over there: he's awake by the time they say yes
     if (!ASKS.test(before) || !YES.test(s.state) || s.asks || !this.may()) return false; this.begins(s); return true
   }
-  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything
-  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
+  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything. And only when all of it is there, the file and the recordings: somebody opens another screen the moment the app has started, and then this look goes without him. Half a scene, or a silent one, is worse than none
+  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && !c.ear?.waits && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
   // What is remembered of the last look, by the shell's clock: when it ended
   looked() { try { sessionStorage.setItem("looked", Shell.clock()) } catch { /* then it's always the first time */ } }
   get short() { let at = null; try { at = sessionStorage.getItem("looked") } catch { /* as above */ } return at != null && Shell.clock() - at < AGAIN }
