@@ -208,6 +208,10 @@ final class Shell implements Carrier.Home {
                 return Shell.this.busy() || phone.lent() || sight.busy() || shown.busy();     // whoever looks at a screen isn't cut off either
             }
 
+            @Override public boolean there() {
+                return online;
+            }
+
             @Override public void changed() {
                 tellState();
             }

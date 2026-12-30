@@ -4498,7 +4498,7 @@ class Box:
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and (head not in f["took"] or who == "phone" and f["turn"] > after > 0) and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
-                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {}), **(self.failed.give() if post and ticket in self.polls[who] else {})}
+                        **({"fresh": self.renew.tells(self.app()) if not after or self.renewed > after else self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {}), **(self.failed.give() if post and ticket in self.polls[who] else {})}
             finally:
                 self.failed.ends[who] = time.monotonic()
                 if ticket in self.polls[who]:
@@ -4742,11 +4742,18 @@ class Box:
         with self.desk.lock:
             return time.monotonic() - self.carried > 90 and not self.landing and not self.desk.asks and not self.desk.coming and not any(j["state"] == "going" for j in self.desk.jobs.values())
 
+    def app(self):
+        """The number of the app on the Thor, as it says it itself. 0: it hasn't yet."""
+        v = self.failed.known["versions"].get("app", "")
+        n = [int(p) for p in v.split(".")] if VERSION.fullmatch(v) else []
+        return (n[0] - 1) * 100 + n[1] * 10 + n[2] if len(n) == 3 else 0          # the way back from version()
+
     def told(self):
-        """There is a new app for the Thor."""
+        """There is a new app for the Thor. Gives whether the one there listens."""
         with self.news:
             self.turn += 1; self.renewed = self.turn
             self.news.notify_all()
+            return self.on("app")
 
     def leave(self, code):
         self.over = code; self.close()
@@ -5009,7 +5016,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
             first, size, there = box.desk.number(q.get("first")), box.desk.number(q.get("size")), box.renew.about()["size"]
             if not 0 <= first < there or size < 1:
                 raise No(416, "range", "The file ends before that.")
-            return self.piece(*box.renew.piece(first, size))
+            with box.renew.giving(first, size) as piece:
+                return self.piece(*piece)
         if part[0] == "look":
             if post and part[1:] == ["piece"] and self.who in ("go", "thor"):
                 return self.answer(200, box.desk.answered(self.who, q.get("id", ""), data, tidy(q.get("facts"), 200)))
@@ -5088,7 +5096,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["failed", "post"] and self.who == "go":
                 return box.failed.posted(body)
             if part == ["renew"] and self.who in ("app", "box") and box.renew:
-                return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who)
+                return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who, box.app())
         else:
             if part == ["wait"]:
                 return box.wait(self.who, self.key, q, gone=self.hung_up)
@@ -5103,7 +5111,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["failed"]:
                 return box.failed.all()
             if part == ["app"] and self.who == "app" and box.renew:
-                return box.renew.about()
+                return box.renew.begins()
         raise No(404, "nothing")
 
     def send(self, id_):
