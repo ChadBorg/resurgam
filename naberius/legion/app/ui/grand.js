@@ -425,19 +425,21 @@ const talon = (s, k, pull, down = 0) => {
   const mine = new Uint8Array(s.w * s.h); for (let i = 0; i < mine.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== d[i * 4 + j]) mine[i] = 1
   return {q, w, mine, N}
 }
-// The arm of its other wing. The claw has torn the skin from it, and it reaches behind its own neck and pulls at what sticks there. The part before the claw (hand) comes after the claw, the rest before
-// reach: 0 the arm hangs, 1 the hand has hold of it. at: where on the claw. jerk: how hard it pulls just now
-const elbowed = ({reach = 1, jerk = 0, el = [28.4, -144.6], sh = [20.4, -122]} = {}) => ({wrist: two([25, -118], [18.4 + jerk, -146 + .4 * jerk], reach), elbow: two([25.4, -132], [el[0] + jerk, el[1] + .6 * jerk], reach), shoulder: sh, jerk})
-const arm = (s, {wrist, elbow, shoulder}, reach) => {
-  const on = (k, l) => two(two(shoulder, elbow, k), two(elbow, wrist, 1 - k), l)
-  s.poly([elbow, two(shoulder, elbow, .8), on(.62, .34), two(shoulder, elbow, .42), on(.36, .3), two(shoulder, elbow, .1)], M.lining, {flat: true, lift: 1.2})          // what is left of its skin
-  for (const [r, l] of [[[[1, 0], [1, 7], [-.6, 5.6], [-1.6, 15], [-3.4, 9], [-4.6, 12], [-5, 5], [-4, 1]], -2.4], [[[-1, 3], [-1.8, 9], [-3, 4]], -1.4]]) s.poly(r.map(([x, y]) => [elbow[0] + x, elbow[1] + y]), M.eye, {flat: true, lift: l})          // and in rags from its elbow
-  s.group(() => { s.line([shoulder, elbow], [5, 3.4], M.pelt, {lift: 1}); s.line([elbow, two(elbow, wrist, .35).map((v, j) => v - .8 * j), wrist], [3.6, 3.8, 2.4], M.pelt, {lift: 1.4}) }, M.batRim, .8)
-  if (reach <= .9) for (const k of [-1.6, 0, 1.6]) { const d = [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...d) || 1, e = [wrist[0] + d[0] / l * 3 - d[1] / l * k, wrist[1] + d[1] / l * 3 + d[0] / l * k]; s.line([wrist, e], [2, 1], M.pelt, {lift: 1.4}); s.dot(e[0] - .5, e[1] - .5, M.claw, 6) }          // an empty hand, open
+// Its other wing, torn. It has got it up behind its own neck, and the hand at the bend has hold of the claw: three fingers over it, each with a hook. Behind the hand stand the broken fingers of the wing, with rags of skin.
+// reach: 0 it hangs, 1 the hand has hold. jerk: how hard it pulls just now, in dots
+const elbowed = ({reach = 1, jerk = 0} = {}) => { const m = (a, b) => two(a, b, reach).map((v, i) => v + jerk * (i ? .3 : 1)); return {jerk, wrist: m([27, -117], [20.6, -144.6]), elbow: m([26.4, -131], [30, -131.6]), shoulder: [20.6, -119], ends: [m([28, -103], [24.4, -158]), m([31, -109], [31.4, -151])]} }
+const arm = (s, {wrist: w, elbow: e, shoulder: o, ends: [a, b]}, reach) => {
+  const q = (p, r, k, v) => { const c = two(p, r, k); return two(c, w, v) }          // the edge of the skin hangs in between two bones
+  s.poly([o, e, w, [w[0] - 2, w[1] + 4], [o[0] - 2, o[1] - 8]], M.eye, {flat: true, lift: -2.4}); s.poly([w, a, q(a, b, .3, .34), q(a, b, .6, .4), b, q(b, e, .3, .26), q(b, e, .5, .4), q(b, e, .75, .22), e], M.eye, {flat: true, lift: -2.4})
+  s.poly([two(o, e, .5), two(two(o, e, .55), w, .3), two(e, w, .3), two(o, e, .85)], M.eye, {flat: true, lift: -1})          // no gap to put a finger through: skin, taut, with the light behind it
+  for (const f of [a, b]) s.group(() => s.line([w, two(two(w, f, .5), e, -.06), f], [2.2, 1.6, .8], M.pelt, {lift: 1}), M.batRim, .8)
+  s.group(() => { s.line([o, e], [4.6, 3], M.pelt, {lift: 1}); s.line([e, two(e, w, .4), w], [3, 3.4, 2.6], M.pelt, {lift: 1.4}) }, M.batRim, .8)
+  if (reach <= .9) for (const k of [-1.6, 0, 1.6]) s.line([w, [w[0] - 3 + k, w[1] + 2.4 + Math.abs(k) * .4]], 1, M.claw, {lift: 3})
 }
-const HAND = [
-  ".......LLLL....", "....LLLppppLL..", "...LpppppppppLL", "..LphpphpphpppL", "..LppkppkpppppL", "...pp.pp.ppppL.", "...pp.pp.ppLL..", "...pp.pp.pp....", "...pp.pp.pp....", "...pp.pp.pp....", "..cp.cp.cp.....", "..c..c..c......", ".c..c..c......."]
-const hand = (s, {jerk}) => s.rows(HAND, 6 + Math.round(jerk), -149 + Math.round(.4 * jerk), {L: [M.batRim, 1], p: [M.pelt, 1.2], h: [M.batRim, -.6], k: [M.dark, 0], c: [M.claw, 6]})
+const hand = (s, {jerk}) => {
+  const x = Math.round(jerk), y = Math.round(.3 * jerk), at = ([a, b]) => [a + x, b + y]; s.group(() => s.poly([[11.6, -145.4], [15.4, -148.4], [21, -147.6], [24.4, -142], [24, -136.4], [21.6, -136.4], [19.4, -141], [15, -144]].map(at), M.pelt, {flat: true, lift: 1.4}), M.batRim, .8)
+  for (const [a, b, h] of [[12, -145, 8], [16, -143, 9], [20, -139, 9]]) { s.dot(...at([a, b]), M.pelt, .6, 2, h); s.dot(...at([a + 1, b + 1]), M.pelt, 3, 1, h - 3); s.dot(...at([a, b + h]), M.claw, 6, 1, 1); s.dot(...at([a - 1, b + h]), M.claw, 6, 1, 2) }
+}
 // One outline instead of forty: light only where it ends against the dark, round its head (face) and, half as bright, along the claw (spear). Everything inside, the grain and the roots, is two steps darker,
 // and near the stone it has the stone's light. free: what stays as it is
 const quieten = (s, C, {spear, free, face, wound} = {}) => {
@@ -449,7 +451,7 @@ const quieten = (s, C, {spear, free, face, wound} = {}) => {
     if (m === M.batRim && (edge || face?.[n])) s.put(x, y, m, nx, ny, Math.max(l, Y > -92 ? .4 : 2.6)); else if (far < 15 && m === M.batRim) s.put(x, y, M.eye, 0, 0, -2.2 - .06 * far); else s.put(x, y, m, nx, ny, l - (m === M.batRim ? Y > -92 ? 6.4 : 3.4 : Y > -92 ? 4.4 : 1.8))
   }
 }
-export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1, quiet = 1, grip = 1, pull = 1, jerk = 0, el, sh} = {}) {
+export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1, quiet = 1, grip = 1, pull = 1, jerk = 0} = {}) {
   // beat: the wing against it, -1 to 1. fold: how far the staff has forced each finger shut. down: how far it has dragged neck and stone into the crook. bite: the claw's finger in its skull, 0 not yet, 1 in. set: how much of it has set hard, from the pole up
   const s = sheet(), o = old(), C = two([.4, -112], [3, -117.6], down), claw = keep => cut(o, s, keep), K = [-9, -98]
   // the wing that is still a wing, wide open
@@ -466,7 +468,7 @@ export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size
   for (const p of [[[5, -139.6], [10, -138], [15, -132.6], [18, -126], [17, -119.6], [15.6, -123], [14.6, -115.6], [13, -122], [11.6, -118.6], [10.8, -127], [8.4, -124.6], [8.6, -132], [6, -133]], [[18.6, -121], [22, -114], [22.6, -104], [20.4, -99], [19, -104], [17.4, -96.4], [16, -103.6], [14, -100], [15, -108], [17, -112]]]) s.poly(p, M.lining, {flat: true, lift: 1.2})
   glowing(x => x > 0, 17, 30)
   claw((x, y) => y > -80); const mark = () => s.data.slice(), foot = new Uint8Array(s.w * s.h), marked = was => { for (let i = 0; i < foot.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== was[i * 4 + j]) foot[i] = 1 }
-  const limb = elbowed({reach: grip, el, sh, jerk}); arm(s, limb, grip); const spear = talon(s, bite, grip * pull, down)
+  const limb = elbowed({reach: grip, jerk}); arm(s, limb, grip); const spear = talon(s, bite, grip * pull, down)
   // body and neck, stretched by its own pull: fur, without a line round it
   s.poly([[9.6, -100], [4, -92], [0, -84], [-5, -86], [-9, -93], [-13, -100], [-14.4, -108], [-13.8, -114], [-11.6, -119], [-8.6, -124.6], [-8, -131], [-11, -139], [-9, -145], [-3, -146], [2, -142], [4, -134], [8, -125], [12.4, -115], [12, -107]], M.pelt, {puff: 3, lift: .5})
   tufts(s, [[-12.4, -101, -4, 2.4], [-13.4, -107, -4, 2], [-13, -113, -3.6, 2.4], [-12, -118, -3.6, 2.6], [-11, -95, -3.6, 2]], .6)
