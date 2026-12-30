@@ -2,7 +2,7 @@
 // It's a part of his sleeve and goes with that wherever he holds his arm (gash). Drawn dot by dot for the size of the room: a slit, pointed at both ends, dark inside, its torn edge the lightest part of the cloth, threads that still cross it, a corner that hangs out
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {T as IRON, rod, spike, line, dot as iron} from "./worn.js"
-export const PLAYS = false
+export const PLAYS = true
 const {round, floor, min, max, abs, hypot, sin, atan2, PI} = Math
 // where the middle of the slit is while his hand rests on the arm of the chair, seen from between his feet, as everything on him. And where a drop falls from then
 const HOLE = [45, -80]; export const HEM = [50, -60]
