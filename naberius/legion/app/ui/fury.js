@@ -6,6 +6,9 @@ import {MAT as M, Sheet, smooth} from "./paint.js"
 import {flank, tendon} from "./flank.js"
 import {PAUSE, pulse} from "./smith.js"
 import {CX, GY} from "./scene.js"
+import {forges} from "./forged.js"
+// One word that keeps the whole scene out: with false the app never begins it and doesn't load its sounds
+export const PLAYS = true
 const R = Math.PI / 180, mid = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mid(v, b[i], k)) : lerp(a, b, k), near = (v, n) => Array.isArray(v) ? v.map(q => near(q, n)) : typeof v === "number" ? Math.round(v * n) / n : v
 // ---- poses in time: [moment, {what changes}, how it gets there]. What hangs on it comes later than its body, so it's thrown and not pushed
 const LATE = {armN: 1, armF: 1.6, legN: 1.4, legF: 2, wingN: 1.4, wingF: 2, nod: .6, bow: .6}
@@ -24,13 +27,14 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
   g.show = () => { if (++g.since >= PAUSE[g.charge]) g.since = 0; const {gem, beat: own} = pulse(g.since, g.charge), beat = near(Math.max(g.squeeze || 0, own), 6), aim = near(g.aim, 2), open = near(g.open, 20), [x, y] = g.grip
     const h = g.high || 0, v = lerp(HOLD.deg + .4 * (g.aim - GUN.aim), 6, h), a = v * R, w = [x + HOLD.long * Math.cos(a), y + HOLD.long * Math.sin(a)]; Object.assign(s.armR, {what: "cramp", free: true, how: 2, out: 0, loose: 0, tap: -1, roll: Math.round(v - 90), elbow: elbow(w, g.raise || 0), wrist: w}); s.lowR = -(g.raise || 0)
     const part = (is, o) => ({key: "iron" + is + JSON.stringify(o), make: () => iron(is, o), x, y, once: true}), [sx, sy] = g.at(GUN.gem); g.lamps.push({x: Math.round(sx), y: Math.round(sy), z: 12, r: 26, k: .5 * gem, own: 1})
-    s.act = {right: true, behind: [...g.back, part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), ...(open > 0 ? [] : [part("over", {aim, gem})])], before: g.over, lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
+    s.act = {right: true, behind: [...g.back, ...(open > 0 ? [part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)})] : [...g.mid, part("", {aim, cock: near(g.cock, 5), pull: near(g.pull, 2), beat, gem, load: g.load})])], before: g.over, lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
   g.at = (p, fore = true) => place(p, {grip: g.grip, aim: g.aim, open: g.open}, fore); return g }
 // small drops that fly and fall
 const fly = (g, floor = 4) => { for (const d of g.drops) { d.vy += .5; d.x += d.vx; d.y += d.vy } g.drops = g.drops.filter(d => d.y < floor + d.f); if (g.drops.length) { const l = g.drops.map(d => ({...d})); g.put(g.over, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const d of l) { h.l("B0", [[d.x - d.vx * .9, d.y - d.vy * .9], [d.x, d.y]], d.w, 0, d.w); h.l("B1", [[d.x - .4, d.y - 1], [d.x - .4, d.y]], Math.max(1, d.w * .6), 0) }; return inked(s) }) } }
 // ---- (2) the hit
 const HOVER = {x: -92, y: -78, lean: -4, curl: .12, nod: -4, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
-const DEAD = {x: -78, y: -11, lean: 90, size: 1, curl: .3, nod: -80, bow: -66, neck: 11, long: 1, eye: "dead", jaw: -20, hole: 1, flat: .35, armN: [-206, -190], armF: [130, 176], legN: [20, -110], legF: [-60, -120], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
+// It lies on its side with its face to us, jaws open, and its claws have come to lie before his foot: one has to see who has paid for all this
+const DEAD = {x: -54, y: -11, lean: 90, size: 1, curl: .1, nod: 92, bow: -48, neck: 14, long: 1, eye: "dead", jaw: 17, hole: 1, flat: .35, armN: [-128, -150], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
 const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOVER, jaw: 10, size: 1}],
   // it's hit: its middle goes back, everything else is still where it was. And it's gone from there at once
   [HIT + 1, {x: -95, y: -74, lean: 4, curl: .62, nod: 14, bow: 8, eye: "hurt", jaw: 20, hole: 1, long: 1, wingN: [100, 70, .8, 1], wingF: [70, 40, .7, .9], armN: [-50, -20], armF: [6, 26], legN: [-4, 10], legF: [-24, 0]}, line], [HIT + 3, {x: -99, y: -81, curl: .8, lean: 10, size: .95}, line],
@@ -42,7 +46,7 @@ const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOV
   // it slides down, and what's left on the wall is long
   [HIT + 37, {x: -102, y: -44, lean: 4, curl: .15, nod: 64, jaw: -12, size: .92, flat: .2, wingN: [104, 92, .6, 1], wingF: [74, 80, -.4, .9], armN: [-60, -76], armF: [-40, -60]}, slow], [HIT + 39, {y: -37, long: .86, curl: .55, nod: 74, legN: [6, 0], legF: [20, -8]}, line], [HIT + 42, {y: -41, long: 1, nod: 64}],
   // and tips over
-  [HIT + 46, {lean: 14, x: -99, y: -39}], [HIT + 54, {...DEAD, lean: 86, y: -15, armN: [-120, -140], wingN: [40, 10, -.2, .8]}, slow], [HIT + 56, {y: -20, lean: 80, nod: -10}, fast], [HIT + 59, {...DEAD}, slow]])
+  [HIT + 46, {lean: 14, x: -99, y: -39}], [HIT + 54, {...DEAD, lean: 86, y: -15, nod: 74, armN: [-90, -100], wingN: [40, 10, -.2, .8]}, slow], [HIT + 56, {y: -19, lean: 82, nod: 60}, fast], [HIT + 59, {...DEAD}, slow]])
 // Whoever hangs near it lets go and is out of the picture in half a second. Those far over on the other side only stare
 const flees = me => { for (const o of me.flock) if (o.mode === "hang") { const d = o.r.x < 0 ? -1 : 1, late = 1 + Math.round(Math.abs(o.r.x + 98) / 60); if (o.r.x > 90) { me.run((function* () { yield late; o.wake = 1; for (const [v, n] of [[3, 2], [5, 3], [2, 2], [-3, 3], [-1, 3], [0, 40]]) { o.push = v; yield n } o.wake = .5; yield 60; o.wake = 0 })()); continue }
   me.run((function* () { yield late; o.wake = 1; o.push = 2 * d; yield 1; if (o.r.on) me.run(me.springs(o.r.on)); let x = o.r.x, y = o.r.y + 16 - GY, vx = 0, vy = 1.6; Object.assign(o, {mode: "fly", x, y, phase: 0, fold: .6, big: o.r.kind === "tiny" ? .4 : .68, tilt: 0, mouth: 1, near: 0, look: 0, back: true, under: false, wide: false, grip: false, down: false}); while (Math.abs(x) < 150 && y > -232) { yield 1; vx += 1.1 * d; vy -= .95; x += vx; y += vy; o.x = x; o.y = y; o.phase += 1.7; o.fold = Math.max(0, o.fold - .3); o.tilt = d * Math.min(14, Math.abs(o.tilt) + 3) } o.back = false; o.mode = "given" })(), "bat" + o.i) } }
@@ -56,7 +60,9 @@ const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow
   // closer still, and louder
   [SWAT + 34, {x: -92, y: -108, lean: -16, nod: 2, jaw: 20}], [SLAP - 18, {legN: [-60, -20], legF: [-90, -50]}], [SLAP - 13, {legN: [-104, -84], legF: [-128, -112]}, fast], [SLAP - 3, {x: -94, y: -106, lean: -14, nod: 0, jaw: 20}],
   [SLAP, {x: -100, y: -132, lean: 8, curl: .6, nod: 20, jaw: -4, armN: [-70, -90], legN: [-10, -50], legF: [-20, -60]}, fast], [SLAP + 3, {x: -104, y: -148, lean: 18, curl: .3}, fast], [SLAP + 14, {x: -100, y: -140, lean: 6, curl: .12, nod: 14, jaw: -4, legN: [-60, -20], legF: [-90, -50], armN: [-50, -10]}],
-  [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW + 14, {x: -92, y: -78, lean: -4, nod: -4, jaw: 10}]])
+  [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}],
+  // what he does to the other one it sees too: it shuts its mouth and backs off, at each of the worst blows again. Then it's angrier than afraid
+  [DRAW + 10, {x: -105, y: -90, lean: 14, nod: 12, jaw: -10, eye: "wide", armN: [-60, -60]}, fast], [DRAW + 20, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + 27, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + 40, {x: -101, y: -84, lean: 4, nod: 4, jaw: -10, eye: "wild", armN: [-60, -40]}], [DRAW + 52, {x: -92, y: -78, lean: -4, nod: -4, jaw: 10, armN: [-50, -10]}]])
 // slow enough that no place in the picture turns between light and dark more than three times in a second (ALL-55)
 const beats = (o, t, fall = 0) => { const b = Math.sin(t * .42); o.y -= 2 * b; o.wingN = [128 + 28 * b - fall, 104 + 40 * b - fall, 1, 1]; o.wingF = [96 + 20 * b, 74 + 30 * b, .9, .9]; return b }
 //   his free hand: [moment, wrist, how he holds it, more]. In the air the elbow comes from the wrist, on the book and on the chair it's where it always lies. up: his shoulder
@@ -67,15 +73,16 @@ const elbowOf = ([, w, , o]) => o.at || elbow(w, o.up || 0, -1)
 export function* bothers(me) {
   const g = Stage(me), {s} = me, {left: l, right: r, mid: m, armL: L} = s; me.up = true; const b = me.flock.filter(o => o.mode === "hang").sort((a, c) => Math.abs(a.r.x + 34) - Math.abs(c.r.x + 34))[0]
   if (b) me.run((function* () { me.stop("bat" + b.i); yield* me.stirs(b); yield* me.drop(b); me.onSound?.("wings"); b.wake = 1; yield* me.fly(b, [[24, -152], [70, -138]], 7); b.under = true; yield* me.fly(b, [[30, -150], [-50, -150], [-104, -146]], 9, {bank: 5}); b.big = 1; yield* me.fly(b, [[-134, -140], [-160, -132]], 3); b.under = false; b.mode = "given" })(), "comes")
-  for (let t = 0; t < DRAW + 12; t++) {
+  const made = forges(me, g)
+  for (let t = 0; t < DRAW + 58; t++) {
     me.t = -400 + t; let i = 0; while (i < HAND.length - 1 && HAND[i + 1][0] <= t) i++; const [t0, w0, what, o0] = HAND[i], n = HAND[i + 1], k = n ? clamp((t - t0) / (n[0] - t0), 0, 1) : 0, moves = n && n[0] - t0 < 8, up = moves ? lerp(o0.up || 0, n[3].up || 0, k) : o0.up || 0, w = moves ? mid(w0, n[1], k) : w0
     Object.assign(L, {gun: null, what, how: 0, out: 0, lit: 0, free: !o0.at, ...o0, wrist: w, elbow: o0.at || n?.[3].at ? moves ? mid(elbowOf(HAND[i]), elbowOf(n), k) : elbowOf(HAND[i]) : elbow(w, up, -1), roll: moves && n[2] === what ? lerp(o0.roll || 0, n[3].roll || 0, k) : o0.roll || 0, turns: 1, loose: o0.loose || 0}); s.lowL = -up
     // what he makes of it: an ear, then a lid, then all three
     l.lid = t < COMES + 14 ? 1 : t < SWAT + 28 ? .5 : 0; l.ear = [COMES + 16, COMES + 28, COMES + 34].some(v => t >= v && t < v + 4) ? -.8 : t > SLAP - 16 ? 1 : 0; l.tip = [COMES + 27, COMES + 33].some(v => t >= v && t < v + 3) ? 6 : 0; l.jaw = t > SLAP - 12 && t < SLAP + 6 ? .5 : 0; m.lid = t < SWAT + 28 ? .5 : .3; m.look = t < COMES + 20 ? 0 : t < SWAT + 26 ? 0 : -1; m.down = t < SWAT + 26 ? .8 : 0; r.lid = t < SWAT + 30 ? .5 : 0; r.ear = t > SLAP - 12 ? .6 : 0; r.look = t > SWAT + 30 ? -1 : 0; s.chest = t >= SLAP - 12 && t < SLAP ? 1 : 0; s.hush = lerp(0, .5, clamp((t - SLAP - 6) / 24, 0, 1))
     if (t === SWAT + 3) { me.onSound?.("cloth"); me.onSound?.("wings", .7) } if (t === SLAP) { me.onSound?.("wings"); me.onSound?.("cloth", 1) } if (t === SLAP + 2) { me.air.blows({x: CX - 86, y: GY - 50, k: 1, long: 3, fast: 12, far: 90}); s.hop = 1; me.onSound?.("thud", .6); me.onFeel?.("tap") } if (t === SLAP + 3) s.hop = 0; if ([COMES + 12, COMES + 26, SWAT + 26, SWAT + 38, DRAW].includes(t)) me.onSound?.("screech", .6)
-    if (t >= COMES) { const o = FLIES(t), still = t > DRAW + 8 ? 1 : 0; if (!still) beats(o, t, o.lean > 6 ? 10 : 0); if (o.jaw > 2) o.jaw += 3 * Math.sin(t * .42 + 1); g.bat(o); if (t % 8 === 0 && t < SLAP + 20) me.air.blows({x: CX + o.x, y: GY + o.y, k: .3, long: 2, fast: 9, far: 70}); g.lamps.push({x: Math.round(o.x) + 10, y: Math.round(o.y) - 10, z: 40, r: 60, k: 1.1}) }
+    if (t >= COMES) { const o = FLIES(t); beats(o, t, o.lean > 6 ? 10 : 0); if (o.jaw > 2) o.jaw += 3 * Math.sin(t * .42 + 1); g.bat(o); if (t % 8 === 0 && t < SLAP + 20) me.air.blows({x: CX + o.x, y: GY + o.y, k: .3, long: 2, fast: 9, far: 70}); g.lamps.push({x: Math.round(o.x) + 10, y: Math.round(o.y) - 10, z: 40, r: 60, k: 1.1}) }
     // and all at once there's the gun
-    if (t >= DRAW) { s.band = null; const u = t - DRAW, k = ease.out(clamp(u / 7, 0, 1)); g.aim = lerp(-58, GUN.aim, k) + (u > 6 && u < 9 ? 3 : 0); g.grip = [lerp(34, GUN.grip[0], k), lerp(-30, GUN.grip[1], k)]; if (u === 6) { me.onSound?.("click", 1); me.onFeel?.("tap") } g.show() } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
+    if (t >= DRAW) { if (made.next().done) g.show(); else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
     yield 1
   }
   return g
@@ -85,9 +92,9 @@ export function* hits(me, g = Stage(me)) {
   let run = 0, wall = null
   for (let t = 0; t < HIT + 82; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
-    if (u < 0) { beats(o, Math.min(t, HIT - 4) + DRAW + 12); o.jaw = 7 + 3 * Math.sin((t + DRAW + 12) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
+    if (u < 0) { beats(o, Math.min(t, HIT - 4) + DRAW + 58); o.jaw = 7 + 3 * Math.sin((t + DRAW + 58) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
-    const kick = u < 1 ? 0 : u < 3 ? 2 : u < 6 ? lerp(2, 5.4, (u - 2) / 3) : lerp(5.4, 0, ease.both(clamp((u - 7) / 10, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 62) / 14, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides
+    const kick = u < 1 ? 0 : u < 3 ? 2 : u < 6 ? lerp(2, 5.4, (u - 2) / 3) : lerp(5.4, 0, ease.both(clamp((u - 7) / 10, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
      g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 + 1.5 * kick) * (1 - sinks) + 18 * sinks, GUN.grip[1] + .3 * kick + 11 * sinks]; g.raise = u < 1 ? 0 : Math.max(.7 * kick, u < 4 ? 2 : 0)
     if (u === 0) { me.onSound?.("boom"); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
     if (u >= 0) { const k = u < 5 ? 1 : Math.max(0, 1 - (u - 5) / 12); Object.assign(l, {x: Math.round(10 * k), y: Math.round(-5 * k), tip: Math.round(14 * k), ear: u < 14 ? 1 : .2, lid: .4}); m.x = Math.round(2 * k); r.x = Math.round(2 * k); s.chest = u < 6 ? 2 : u < 12 ? 1 : 0; s.hem = u < 6 ? 3 : 0; s.sag = u < 6 ? 1 : 0; m.look = -1; m.down = u > 40 ? .6 : 0 }
@@ -100,7 +107,7 @@ export function* hits(me, g = Stage(me)) {
     if (u >= 8) { wall ||= [-105, -98]; run = Math.max(run, u < 21 ? (u - 8) * .8 : Math.min(62, o.y + 98 + 8)); const R_ = near(run, 1), kk = u === 8 ? .8 : 1.1; g.back.unshift({key: `splat${kk},${R_}`, make: () => splat(kk, R_), x: wall[0], y: wall[1], once: true}) }
     if (u === 4) flees(me); if (u === 8) { me.onSound?.("thud", 1); me.onSound?.("wet"); me.onFeel?.("thud"); s.hop = 1 } if (u === 9) s.hop = 0
     if (u === 39) { me.onSound?.("thud", .7); me.onSound?.("wet", .6) } if (u === 54) { me.onSound?.("thud", .8); s.hop = 1 } if (u === 55) s.hop = 0
-    const pool = u > 40 ? near(ease.out(clamp((u - 40) / 40, 0, 1)), 24) : 0; if (pool) g.put(g.back, () => pond(pool), -70, 0, "pond" + pool)
+    const pool = u > 40 ? near(ease.out(clamp((u - 40) / 40, 0, 1)), 24) : 0; if (pool) g.put(g.back, () => pond(pool), -70, 5, "pond" + pool)
     o.beat = [62, 63, 64, 74, 75, 76].includes(u) ? 1 : 0; if (u === 62 || u === 74) { me.onSound?.("beat"); me.onFeel?.("tap", .5) } o.cold = u > 78
     g.bat(o); fly(g)
     if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], A = near(g.aim, 1), [gx, gy] = g.at([-45, -17]); if (u < 4) g.put(g.over, () => gap(u, A), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A), mx + 2, my, `burst${n},${A}`); g.lamps.push({x: mx - 10, y: my, z: 24, r: [70, 100, 100, 96, 76, 50][u], k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
@@ -126,7 +133,7 @@ export function* rises(me, g) {
     g.charge = c >= 0 ? 6 : full
     if (o === 0) { me.onSound?.("click", 1); me.onFeel?.("tap") } if (o === 4) me.onSound?.("coils", .6); if (torn === 0) { me.onSound?.("rips", 1); me.onSound?.("screech", .7); me.onFeel?.("thud"); for (let i = 0; i < 12; i++) { const [a, b] = g.at(GUN.wound, i % 2), v = 1.6 + 3 * me.rand(), w = (40 + 100 * me.rand()) * R; g.drops.push({x: a, y: b, vx: v * Math.cos(w), vy: -v * Math.sin(w), w: 1.2 + 1.4 * me.rand(), f: 8 * me.rand()}) } } if (torn > 2 && t < SHUT && t % 13 === 0) { const [a, b] = g.at(GUN.wound, false); g.drops.push({x: a, y: b + 5, vx: 0, vy: .4, w: 1.4, f: 8}) } if (c === 3) { me.onSound?.("locks"); me.onFeel?.("thud"); s.hop = 1 } if (c === 4) s.hop = 0; if (now >= 0) { me.onSound?.("click", .7); me.onSound?.("beat", .4 + .1 * full); me.onFeel?.("tap") }
     if (g.wall && clean < 1) { const e = near(clean, 20); g.put(g.back, () => splat(1.1, g.run, e), ...g.wall, `splat1.1,${g.run},${e}`) }
-    if (dry < 1) { const p = near(1 - dry, 24), z = t % 6 < 3 && t > 12 ? 1 : -1; g.put(g.back, () => pond(p, z), -70, 0, `pond${p},${z}`) }
+    if (dry < 1) { const p = near(1 - dry, 24), z = t % 6 < 3 && t > 12 ? 1 : -1; g.put(g.back, () => pond(p, z), -70, 5, `pond${p},${z}`) }
     g.bat(g.bat_); const C = g.at(GUN.face), heart = g.at([-17, -15], false), veins = VEINS.map(([a, b, low]) => { const u = g.at(a, false), w = g.at(b); return smooth([u, [(u[0] + w[0]) / 2, (u[1] + w[1]) / 2 + low], w], 6, false) }), cut = (way, a, b, n = 10) => Array.from({length: n}, (_, j) => along(way, lerp(a, b, j / (n - 1))))
     // it crawls: up, along the arm that has been torn straight, and in between the ribs
     for (let i = 0; i < 4; i++) {
@@ -147,11 +154,12 @@ export function* blowsOff(me, g) {
   for (let t = 0; t < OVER; t++) {
     me.t = 1500 + t; const u = t - BLOWS, bend = near_(t, BLOWS - 14, BLOWS - 3) * (1 - near_(t, BLOWS + 18, BLOWS + 32)), blow = u >= 0 && u < 13 ? 1 - u / 16 : 0
     // a little higher, and the hand tips it once when it's done
-    const up = near_(t, 0, 12) * (1 - near_(t, OVER - 16, OVER - 2)); g.aim = GUN.aim + 1 * up + (u > 20 && u < 26 ? -3 : 0); g.grip = [GUN.grip[0], GUN.grip[1] + 3 * up]; g.open = 0; g.tear = 0; g.load = 6; g.star = g.bleed = g.cock = g.pull = 0; g.charge = 6; g.squeeze = 0; g.raise = 0
-    const [mx, my] = g.at([GUN.mouth[0] - 3, GUN.mouth[1] - 6]), life = 38, gives = t < OVER - 26 && !(u > 0 && u < 9)
+    const up = near_(t, 0, 12) * (1 - near_(t, OVER - 16, OVER - 2)); g.aim = GUN.aim + 1 * up + (u > 20 && u < 26 ? -3 : 0); g.grip = [GUN.grip[0], GUN.grip[1] + 3 * up]; g.open = 0; g.tear = 0; g.load = 6; g.star = g.bleed = g.pull = 0; g.cock = .1 + .1 * Math.sin(t * .31); g.charge = 6;          // full, it breathes: its ribs close round the drum and give way again
+     g.squeeze = 0; g.raise = 0
+    const [mx, my] = g.at([GUN.mouth[0] + 1, GUN.mouth[1] - 5]), life = 38, gives = t < OVER - 26 && !(u > 0 && u < 9)
     // each piece of it goes up by itself: what has left the barrel is only moved by the air
     for (const p of P) { p.a += 1 / life; const wind = Math.max(0, p.a - .3), jet = blow * (.25 + Math.exp(-(((p.y - my + 13) / 12) ** 2))); p.vx += .16 * Math.sin(p.n * .42 + t * .1) * wind - 1.3 * jet; p.vy += .4 * jet * (p.n % 3 - .7) - .02; p.vx *= .93; p.vy = Math.max(-1.9, p.vy * .985); p.x += p.vx; p.y += p.vy }
-    P = P.filter(p => p.a < 1); if (gives) P.push({x: mx, y: my, vx: -.12, vy: -1.35, a: 0, n: t}); const W = P.map(p => [p.x, p.y, p.a, p.n]).reverse()
+    P = P.filter(p => p.a < 1); if (gives) P.push({x: mx, y: my, vx: -.12, vy: -1.35, a: 0, n: t}); const W = P.map(p => [p.x + 2.6 * Math.sin(p.n * .36) * clamp(p.a * 5, 0, 1), p.y, p.a, p.n]).reverse()
     if (W.length > 1) { const T = W.map(q => [...q]); g.put(g.over, () => sheet((_, h) => wisp(h, T))) }
     // his breath: three short strokes that fly out of his mouth and thin out
     const hx = [-55, -94]; if (u >= 0 && u < 14) { const k = u / 13, H = [[0, 1], [.34, -.7], [.6, .5]].map(([d, w]) => { const q = (k * 1.5 + d) % 1; return [hx[0] - 3 - 26 * q, hx[1] + 3 + 5 * q + 3.4 * w * q, 4 + 5 * q, q] }), K = k; g.put(g.over, () => sheet((_, h) => { for (const [x, y, n, q] of H) if (q > .06 && K < .96) h.l(q < .5 ? "SK" : "F3", [[x, y], [x - n, y + n * .2]], 1.2, 0, 1) })) }
