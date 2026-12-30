@@ -14,20 +14,20 @@ const SAYS = {crack: m => m.onSound?.("crack"), splinter: m => m.onSound?.("spli
 const says = (me, list, n) => { for (const [i, w] of list) if (i === n) SAYS[w](me) }
 // How he holds it, and the book meanwhile in his other hand, a little lower, so that one sees his arm
 export const HOLDS = {elbow: [58, -57], wrist: [75, -63]}, OTHER = {elbow: [54, -48], wrist: [30, -50]}, LOW = {x: 7, y: -38}
-const FEELS = {16: "tap", 32: "tap", 48: "thud", 78: "thud"}, HOME = [[[58, -57], [67, -62], "swing"], [[59, -56], [56, -59], "swing"], [[59, -55], [44, -53], "swing"], [[59, -53], [32, -46], "under"], [UNDER.elbow, UNDER.wrist, "under"]]
+const FEELS = {16: "tap", 32: "tap", 48: "thud", 78: "thud"}, HOME = [[[60, -56], [76, -43], "swing", 0], [[61, -56], [63, -36], "swing", 0], [[61, -54], [45, -39], "swing", 0], [[60, -53], [37, -42], "under", 0], [UNDER.elbow, UNDER.wrist, "under", .3], [UNDER.elbow, UNDER.wrist, "under", .7], [UNDER.elbow, UNDER.wrist, "under", 1]]          // the number: how far his other hand and the book are back. It lets go only when this one is under it
 // From the gun's last picture on (its stone broken, held upright, aim 76) until the staff stands beside his chair and he reads as before. called: somebody wants him, then it goes six times as fast and he's free within a second or so
 export function* fuses(me, {called = () => false} = {}) {
-  if (!PLAYS) return; const {s} = me, {left: l, armL: a, armR: r, book: b} = s, was = {lid: l.lid, tip: l.tip}, reads = !b.none && !b.lies, B = {x: b.x, y: b.y}; let n = 0
+  if (!PLAYS) return; const {s} = me, {left: l, armL: a, armR: r, book: b} = s, was = {lid: l.lid, tip: l.tip}, reads = !b.none && !b.lies, B = {x: b.x, y: b.y}, R = {elbow: [...r.elbow], wrist: [...r.wrist]}; let n = 0
   me.hush("left", "armR"); me.stop("stone"); s.grand = null; s.gone_staff = true; set(a, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1})
   try {
     while (n < LONG) {
-      const m = n, k = soft(clamp(m / 10)); s.event = {key: "fused" + m, make: () => arise({n: m}), once: true}; if (reads) { set(r, mix(LIE.elbow, OTHER.elbow, k), mix(LIE.wrist, OTHER.wrist, k), k > .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(B.x, LOW.x, k)), y: Math.round(lerp(B.y, LOW.y, k))}) }
+      const m = n, k = soft(clamp((m + 1) / 8)); s.event = {key: "fused" + m, make: () => arise({n: m}), once: true}; if (reads) { set(r, mix(R.elbow, OTHER.elbow, k), mix(R.wrist, OTHER.wrist, k), k > .3 ? "hold" : r.what); Object.assign(b, {x: Math.round(lerp(B.x, LOW.x, k)), y: Math.round(lerp(B.y, LOW.y, k))}) }
       // the head that sits next to it looks once, and shuts its eyes at the blow; the one in the middle reads on
       l.lid = ramp([[8, .5], [14, 0], [77, 0], [78, 1], [83, 1], [92, .3], [130, .5]], m); l.tip = Math.round(ramp([[8, -12], [16, -15], [77, -15], [79, -8], [90, -12]], m)); s.hop = m === 78 || m === 79 ? 1 : 0; s.hem = 2 * s.hop
       const fast = called(); if (!fast) { says(me, CHANGE, m); if (FEELS[m]) me.onFeel?.(FEELS[m]) } yield 1; n += fast ? 6 : 1
     }
-    // he lets it down into its crack, and takes his book in both hands again
-    s.event = null; s.gone_staff = false; s.grand = rests(0); for (const [i, [e, w, what]] of HOME.entries()) { set(a, e, w, what, {whole: 0}); const k = soft((i + 1) / HOME.length); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
+    // he lets go of it, his arm swings down about its elbow and in under the book, and he takes that in both hands again
+    s.event = null; s.gone_staff = false; s.grand = rests(0); for (const [e, w, what, k] of HOME) { set(a, e, w, what, {whole: 0}); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
   } finally {
     s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.grand = rests(0); set(a, UNDER.elbow, UNDER.wrist, "under", {whole: 0}); if (reads) { set(r, LIE.elbow, LIE.wrist, "lie"); Object.assign(b, B) } Object.assign(l, was)
     me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); me.run(stands(me), "stone")
