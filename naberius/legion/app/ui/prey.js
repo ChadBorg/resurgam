@@ -43,17 +43,17 @@ export function prey({n = 0, pull = 0, jaw = 1, eye = 1, sag = 0, beat = 0, sway
   return edge(s, n)
 }
 // Its head from the side, its snout to the left: a high brow, a short face, the leaf on its nose, ears as wide as the brow
-function skull(s, {jaw, eye, torn, fur}) {
+function skull(s, {jaw, eye, torn, bare, fur}) {
   const J = jaw * 42 * R, low = ([x, y]) => { const a = x + 1, b = y - 4, c = Math.cos(-J), k = Math.sin(-J); return [-1 + a * c - b * k, 4 + a * k + b * c] }
   s.group(() => { s.poly([[1, -6], [4, -15], [11, -22], [13.6, -14], [11, -5], [7, -1]], M.bat, {puff: 3}); s.poly([[4, -7], [6.4, -14], [10.4, -18.4], [11, -12], [8.6, -5]], M.batEar, {puff: 3, lift: -.8}) }, M.dark, -1)
   s.group(() => { s.poly([[-1, 1], [-3, 8], [3, 10], [7, 4]], M.throat, {puff: 3, lift: -1}); s.poly([[4, 3], [-4, 4.6], [-11.6, 3.4], [-12.4, 5.4], [-9, 8], [-2, 9], [5, 7]].map(low), torn ? SILVER : M.bat, {puff: 3, lift: torn ? -.4 : .2}); s.poly([[0, 4.4], [-10, 4], [-9.6, 5.6], [-1, 6.4]].map(low), M.tongue, {flat: true, lift: -.2}) }, M.dark, -1)
   for (const [x, l] of [[-11, 3.4], [-8, 1.8], [-5.6, 1.6]]) s.line([low([x, 4]), low([x - .4, 4 - l])], [1.6, .8], M.white, {lift: .4})
   s.group(() => {
     s.poly(smooth([[-6, -6], [-2, -9], [4, -9], [9.4, -5], [10, 1], [6, 4.6], [0, 4.4], [-6, 3.4], [-12, 3.4], [-14.6, 1.4], [-14, -1.6], [-10, -3]], 3), torn ? SILVER : M.bat, {puff: 5, bump: torn ? null : fur, lift: torn ? -.6 : .3})
-    if (torn) { s.poly([[1, -9.6], [6, -8.4], [9, -2], [7, 4], [3, 4.6], [4, -1], [1.6, -4]], M.bat, {puff: 3, bump: fur}); s.line([[1, -9], [3.6, -4], [3, 1], [4.4, 4.6]], 1.2, M.tongue, {lift: -.6}) }
+    if (torn && !bare) { s.poly([[1, -9.6], [6, -8.4], [9, -2], [7, 4], [3, 4.6], [4, -1], [1.6, -4]], M.bat, {puff: 3, bump: fur}); s.line([[1, -9], [3.6, -4], [3, 1], [4.4, 4.6]], 1.2, M.tongue, {lift: -.6}) }
     s.poly([[-13.4, -1.4], [-16, -7], [-10.6, -3]], torn ? M.dark : M.snout, {puff: 1.6, lift: torn ? 0 : .6}) }, M.dark, -1)
   for (const [x, l] of [[-12, 5.4], [-8.4, 2.2], [-5.6, 1.6]]) s.line([[x, 3], [x - .3, 3 + l]], [1.8, .8], M.white, {lift: .8})
-  if (torn || !eye) { s.poly([[-5.4, -4.4], [-1.6, -5], [-.6, -1.6], [-3.4, 0], [-5.8, -1.4]], M.dark, {flat: true, lift: -2}) } else { s.dot(-5.8, -4, M.dark, -2, 6, 4); s.dot(-5.4, -4, M.eye, .4, 4, 2); s.dot(-4, -3, M.eye, -.8, 2, 1) }
+  if (torn || !eye) { s.poly([[-5.4, -4.4], [-1.6, -5], [-.6, -1.6], [-3.4, 0], [-5.8, -1.4]], M.dark, {flat: true, lift: -2}); if (bare) { s.poly([[-7.6, -2.4], [-3.4, -4.8], [1.4, -6.6], [1.2, -3], [-2, -.6], [-6.4, -.4]], M.dark, {flat: true, lift: -3}); s.line([[-8.6, -3], [-3.6, -5.8], [2, -7.8]], 1.7, SILVER, {lift: .6}); s.poly([[2.8, -4.4], [5.4, -6], [8, -4.4], [6.8, -1.4], [4.4, -.6]], M.dark, {flat: true, lift: -.6}); s.line([[-7.4, 1.4], [-2, 2.2], [3, 1.6], [9, -1.4]], 1.2, SILVER, {lift: .7}); s.line([[2.6, -8.8], [1.4, -6.4], [2.6, -4.6]], .7, M.dark, {lift: -1}); s.line([[-12.4, 0], [-10, -.8], [-9, .8]], 1.2, M.dark, {lift: -2}); s.dot(-4.4, -2.6, M.ember, 1.4, 3, 1); s.dot(-3.6, -2.8, M.ember, 2.8, 2, 2) } } else { s.dot(-5.8, -4, M.dark, -2, 6, 4); s.dot(-5.4, -4, M.eye, .4, 4, 2); s.dot(-4, -3, M.eye, -.8, 2, 1) }
 }
 // Its chest, open like a gate: the ribs broken outwards, dark behind them, and in the dark the one thing that hasn't understood yet
 function opened(s, beat, sway) {
@@ -85,3 +85,15 @@ function edge(s, n) {
 }
 // Its feet hold on to the barrel, before it
 export function grips({pull = 0, sag = 0} = {}) { const s = new Sheet(40, 40, 12, 4); s.turn(0, 0, 14 * sag, 1, 0, 9 * sag); const on = (t, u) => [.44 * t + .9 * u, .9 * t - .44 * u]; for (const [t, a] of [[25, -7], [17, 7]]) for (const o of [-3.4, 0, 3.4]) s.group(() => { const e = -Math.sign(a); s.line([on(t + pull * .4, a), on(t + o * .7, a * .3), on(t + o, e * 4)], [2.6, 2.2, 1.8], M.bat, {lift: 1}); s.line([on(t + o, e * 4), on(t + o * 1.1 + 1.4, e * 6.4), on(t + o * 1.1 + 3.4, e * 6.6)], [1.6, 1.2, .8], M.claw, {lift: -.4}) }, M.dark, -1); return s.straight() }
+// It doesn't want to be a gun. Its skull and its spine come off the barrel in one piece, rear up like a snake and scream into his face; what's left of its flesh holds them and tears them back. 0,0 is the front of the cylinder, drawn towards the left and turned over in the room.
+// k: 0 it still lies along the barrel, 1 it's as far as it gets. lean: how the barrel stands, in degrees. shake: -1 to 1
+export function rears({k = 1, jaw = 1, lean = 80, shake = 0} = {}) {
+  const s = new Sheet(150, 130, 96, 100), c = Math.cos(lean * R), n = Math.sin(lean * R), along = u => [c * u, -n * u], u = shake
+  const lies = [0, .2, .4, .6, .8, 1].map(v => along(6 + 56 * v)), out = [[0, -4], [4, -24], [0, -43 + u], [-10 + u, -51], [-21 + 2 * u, -44 - u], [-23 + 2 * u, -20 - u]], bend = lies.map((p, i) => mix(p, out[i], Math.min(1, k * 1.15))), way = smooth(bend, 5, false), head = [mix(along(66), [-35 + 2 * u, -10 - u], k), (90 - lean - 90) * (1 - k) - 6 * u]
+  // its flesh, drawn tight between it and the barrel
+  for (const [i, v, w] of [[9, .5, 3], [15, .8, 2.4], [20, .3, 3.4], [24, .62, 2]]) { const p = way[Math.min(i, way.length - 1)], b = along(8 + 54 * v), m = mix(p, b, .5); if (k > .15) { s.line([p, [m[0], m[1] + 1.4], b], [w, w * .45, w], M.eye, {lift: -1.2}); s.line([p, [m[0], m[1] + .6]], .8, M.tongue, {lift: .8}) } }
+  for (let i = way.length - 2; i > 1; i -= 2) { const [a, b] = [way[i - 1], way[Math.min(way.length - 1, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], q = [t[1], -t[0]], p = way[i], w = 5.6 - 1.8 * i / way.length; s.group(() => { s.line([[p[0] + q[0] * 2, p[1] + q[1] * 2], [p[0] + q[0] * (w + 3.4) + t[0] * 2, p[1] + q[1] * (w + 3.4) + t[1] * 2]], [2.4, .9], SILVER, {lift: .2}); s.line([[p[0] - t[0] * 1.5, p[1] - t[1] * 1.5], [p[0] + t[0] * 1.5, p[1] + t[1] * 1.5]], w, SILVER, {lift: -.3}) }, M.dark, -1) }
+  for (const v of [.18, .5, .85]) { const p = way[Math.round(v * (way.length - 1))]; s.line([[p[0] + 1, p[1] + 2], [p[0] + 1.4, p[1] + 8 + 4 * v]], [2, 1], M.eye, {lift: -1}) }
+  { const a = head[1] * R, z = 1 + .5 * k, [x, y] = s.map(head[0]); s.s = z; s.m = [Math.cos(a) * z, Math.sin(a) * z, -Math.sin(a) * z, Math.cos(a) * z, x - s.ox, y - s.oy]; skull(s, {jaw, eye: 1, torn: true, bare: true, fur: null}) } s.straight()
+  return edge(s, 5)
+}
