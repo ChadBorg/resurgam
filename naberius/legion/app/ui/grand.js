@@ -122,7 +122,7 @@ export function wings({a = .5, b = .45, open = .5, lit = 0, eye = 1} = {}) {
 }
 // ==== The crook, second round
 // The old claw as it stands in the dark behind the new one: every dot where it was, only less light. far: how much less
-const behind = (from, to, y0, far, off) => { if (off) for (let y = 0; y < from.h; y++) { const d = off(y - from.oy); for (let x = 0; x < from.w; x++) { const i = (y * from.w + x) * 4, X = x + d - from.ox + to.ox, Y = y - from.oy + to.oy; if (from.data[i + 3] && X >= 0 && Y >= 0 && X < to.w && Y < to.h) to.data.set(from.data.subarray(i, i + 4), (Y * to.w + X) * 4) } } else cut(from, to, () => true); for (let y = 0; y < to.h; y++) if (y - to.oy < y0) for (let x = 0; x < to.w; x++) { const i = (y * to.w + x) * 4, X = x - to.ox, Y = y - to.oy; if (to.data[i + 3]) to.data[i + 3] = Math.max(1, to.data[i + 3] - Math.round(16 * (far + (Y < -136 && X > -4 && X < 10 ? 3 : 0)))) } }
+const behind = (from, to, y0, far, off, dark = -136) => { if (off) for (let y = 0; y < from.h; y++) { for (let x = 0; x < from.w; x++) { const i = (y * from.w + x) * 4, [u, v] = off(y - from.oy, x - from.ox), X = x + u - from.ox + to.ox, Y = y + v - from.oy + to.oy; if (from.data[i + 3] && X >= 0 && Y >= 0 && X < to.w && Y < to.h) to.data.set(from.data.subarray(i, i + 4), (Y * to.w + X) * 4) } } else cut(from, to, () => true); for (let y = 0; y < to.h; y++) if (y - to.oy < y0) for (let x = 0; x < to.w; x++) { const i = (y * to.w + x) * 4, X = x - to.ox, Y = y - to.oy; if (to.data[i + 3]) to.data[i + 3] = Math.max(1, to.data[i + 3] - Math.round(16 * (far + (Y < dark && X > -4 && X < 10 ? 3 : 0)))) } }
 // Its neck, bent over: seven vertebrae, each with a low knob on its back, blood in the gaps
 const neck = (s, way, {n = 7, w = [6.4, 3.6], knob = 1.5, gap = 1.2, less = .72, hot = -.8, rim = -.6, twist = 0, phase = 0} = {}) => {
   const p = smooth(way, 12, false), len = [0]; for (let i = 1; i < p.length; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const all = len[len.length - 1], pos = d => { let i = 1; while (i < len.length - 1 && len[i] < d) i++; const k = clamp((d - len[i - 1]) / (len[i] - len[i - 1] || 1), 0, 1), a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [two(a, b, k), [(b[0] - a[0]) / l, (b[1] - a[1]) / l]] }
@@ -176,17 +176,17 @@ const CRY = [
   ".......rro###orr.......",
   ".........rrrrr........."]
 const TORN = [
-  ".......................",
-  "rrrr...............rrrr",
-  "rpppprr.........rrpppor",
-  ".rrpppppr.....rrpppp#r.",
-  "..rro#pppPoooLoPppp#r..",
-  "...ro##PPoooLLooP##r...",
-  "..#o###oo##LLLL#oo#r...",
-  "..#o####eee#LL#ee##r...",
-  "..#####e####LL###e#r...",
+  "rrr.................rrr",
+  "ropprr...........rrpppr",
+  "r#ppppprr.....rrppppp#r",
+  ".rr#ppppp#...#ppppp#rr.",
+  "...rro##ppoooopp##rr...",
+  "...ro#####oLLo#####r...",
+  "..#o#######LL######r...",
+  "..#o####ee#LL#ee###r...",
+  "..#o##ee###LL###ee#r...",
   "...o######nPPn####r....",
-  "...ro#WW###nn###WWr....",
+  "...ro#WW##dnnd##WWr....",
   "....rrWWddddddddWWr....",
   "......WW.dddddd.WW.....",
   "......WW..dddd..WW.....",
@@ -238,16 +238,17 @@ function folds(s, k, phase, C) {
 // The stone's light on the bone around it: the edges that face it turn red, nearest first
 function cast(s, k, C, size) { if (k < .05) return; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.batRim) continue; const u = x - s.ox + .5 - C[0], v = y - s.oy + .5 - C[1], d = Math.hypot(u / (11 * size), v / (15 * size)); if (d > 1 + 1.1 * k) continue; const ex = Math.sign(Math.round(u / 6)), ey = Math.sign(Math.round(v / 6)), j = ((y - ey) * s.w + x - ex) * 4, m = s.data[j]; if (m && m !== M.eye && m !== M.lining) continue; s.put(x, y, M.eye, 0, 0, d < 1 + .45 * k ? -.5 : -2) } }
 // How the neck lies: at rest, when it pulls to get away, and when it has been torn back
-const REST = [[-2.6, -90.6], [-11, -91.4], [-18.4, -95.6], [-23.2, -105], [-24.6, -117], [-21.6, -129], [-14, -137], [-4.6, -138]], AWAY = [[-2.6, -90.6], [-11, -91.6], [-18.6, -96.4], [-23.8, -106.6], [-26, -121], [-25.4, -135], [-20, -146], [-10.4, -149.4]], BACK = [[-2.6, -90.6], [-11.6, -90.8], [-20, -93.8], [-24.4, -102], [-24.8, -113], [-24.6, -124], [-16.4, -131.4], [-4.6, -134.6]]
+const REST = [[-2.6, -90.6], [-11, -91.4], [-18.4, -95.6], [-23.2, -105], [-24.6, -117], [-21.6, -129], [-14, -137], [-4.6, -138]], AWAY = [[-2.6, -90.6], [-11, -91.6], [-18.6, -96.4], [-23.8, -106.6], [-25.6, -121], [-24.4, -135], [-17, -146.4], [-1.6, -149.6]], BACK = [[-2.6, -90.6], [-11.6, -90.8], [-20, -93.8], [-24.4, -102], [-24.8, -113], [-24.6, -124], [-16.4, -131.4], [-4.6, -134.6]]
 // pull: how far it has got away, torn: how hard it has been torn back, fold and phase: how much it wrinkles and where, pulse: the light on what is around the stone, beat: the heart in the ribs
 export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .9, C = [1.4, -116.4], glow = .5, head = [-6.6, -146], skin = 1, foot = 0, cage = 1, pull = 0, torn = 0, fold = 0, phase = 0, pulse = 0, beat = .4} = {}) {
-  const s = sheet(), way = REST.map((p, i) => two(two(p, AWAY[i], pull), BACK[i], torn)), end = way[7], H = [Math.round(end[0] + head[0] + 4.6), Math.round(end[1] + head[1] + 138 + 3 * torn)]; behind(old(), s, -94, far, fold > .1 && (y => { if (y > -10 || y < -80 && y > -94 || y >= -80 && y < -50) return 0; const j = Math.floor(y / (4 + 3 * grain(Math.floor(y / 11), 23))); return Math.round(fold * 1.5 * Math.sin(j * 2.1 + phase * 1.7)) }))
+  const s = sheet(), grip = (y, x) => { const k = torn * clamp((-100 - y) / 26, 0, 1); return [Math.round((x < 1 ? 3 : x < 13 ? -2 : -1) * k), Math.round(4 * k)] }, way = REST.map((p, i) => two(two(p, AWAY[i], pull), BACK[i], torn)), end = way[7], H = [Math.round(end[0] + head[0] + 4.6), Math.round(end[1] + head[1] + 138 + 3 * torn)]; behind(old(), s, -94, far, torn > .1 ? grip : fold > .1 && (y => { if (y > -10 || y < -80 && y > -94 || y >= -80 && y < -50) return [0, 0]; const j = Math.floor(y / (4 + 3 * grain(Math.floor(y / 11), 23))); return [Math.round(fold * 1.5 * Math.sin(j * 2.1 + phase * 1.7)), 0] }), torn > .5 ? -150 : -136)
   if (skin) pane(s, -27 - pull, -135 - 2 * pull, glow)
   stone(s, ...C, {a, b, open, lit, size})
-  if (pull > .3) for (const [x, y, u, v, w] of [[7, 19, -2, -11.6, 1.8], [11, 20, 1.6, -13.4, 2.2], [14.6, 19, 4.6, -13, 1.6]]) { const p = [H[0] + x, H[1] + y], q = [C[0] + u, C[1] + v]; s.line([q, two(q, p, .35), two(q, p, .7), p], [w + .8, w * .7, .8, .8], M.eye, {lift: -2}) }          // what still holds it: thick where it grows out of the stone, thin at the end
-  neck(s, way, {gap: 1.2 + 1.1 * pull - .6 * torn, twist: fold + .5 * torn, phase, hot: -.8 + pull})
-  s.rows(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : FACE, ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (pull + torn < .3) sinews(s); hold(s); if (foot) splinted(s)
+  if (pull > .3) for (const [x, y, u, v, w] of [[7, 15, -3.6, -11, 1.6], [11.6, 18, 1, -13.4, 2], [16, 15, 5.4, -12.4, 1.4]]) { const p = [H[0] + x, H[1] + y], q = [C[0] + u, C[1] + v]; s.line([q, two(q, p, .35), two(q, p, .7), p], [w + .9, w * .6, .8, .8], M.eye, {lift: -2}); s.line([two(q, p, .3), p], .7, M.eye, {lift: -.5}) }          // what still holds it: thick where it grows out of the stone, thin at the end
+  neck(s, way, {gap: 1.2 + 1.1 * pull - .6 * torn, twist: fold + .2 * torn, phase, hot: -.8 + pull})
+  s.rows(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : FACE, ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (pull + torn < .3) sinews(s); if (torn > .5) { const o = old(); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = (y * o.w + x) * 4, X = x - o.ox, Y = y - o.oy; if (!o.data[i + 3] || Y > (X < 2 ? -139 : -136) || X < -3 || X > 9) continue; const [u, v] = grip(Y, X); s.data.set(o.data.subarray(i, i + 4), ((Y + v + s.oy) * s.w + X + u + s.ox) * 4) } }          // the old claw reaches over its skull and presses it down
+  hold(s); if (foot) splinted(s)
   if (fold) folds(s, fold, phase, C); cast(s, pulse, C, size)
-  if (torn > .5) for (const [x, y, l] of [[-11, -20, -.5], [-13, -17, -2], [13, -19, -.5], [16, -23, -2], [-8, -25, -2], [19, -15, -2]]) s.dot(C[0] + x, C[1] + y, M.eye, l, 1, l > -1 ? 2 : 1)
+  if (torn > .5) for (const [x, y, l, h] of [[-14, -21, -.5, 2], [-17, -25, -2, 1], [15, -22, -.5, 2], [19, -27, -.5, 1], [-9, -29, -.5, 2], [6, -31, -2, 1], [13, -32, -.5, 1], [22, -20, -2, 2], [-3, -34, -2, 1]]) s.dot(C[0] + x, C[1] + y, M.eye, l, 1, h)
   s.more = {heart: C}; return s
 }
