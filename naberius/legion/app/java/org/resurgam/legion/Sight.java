@@ -6,7 +6,9 @@ import java.net.ServerSocket;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -71,8 +73,8 @@ final class Sight {
     /** How fast the stick moves the pointer at its edge, in points a second. The Go's desktop makes quick ones quicker by itself, Game Mode and the PC don't. */
     private static final int FAST = 1300, GO = 850;
     private static final int DESKTOP = 1, GAME = 2;
-    private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
-    private static final String NO_KEYS = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.",
+    private static final String ALLOW = " On the PC, on Apollo's page, pick Thor under the devices and allow it everything.", LOOK = "You can look, but not touch yet." + ALLOW;
+    private static final String NO_KEYS = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here." + ALLOW,
             STAYS = "Your PC stays on this monitor. Perhaps the other one is switched off.", ONE = "Your PC has only one monitor.", DEAF = "Legion on your PC doesn't answer just now, so the monitor stays. Try again in a moment.",
             BLIND = "I've asked your PC for its other monitor. If you still see the same one, Legion on the PC needs its update first.";
     private static final String LESS = ", so it begins with \"fastest\". You can choose another one below.";
@@ -203,6 +205,27 @@ final class Sight {
     /** Whoever keeps in mind what is held here: another number than before means that nothing of it counts any more. */
     int letGo() {
         return letGo;
+    }
+
+    /** What the PC lets itself be steered with, by the rights Apollo has given this device: it drops the rest without a word. -1: it doesn't say, then everything. */
+    static JSONArray steers(int rights) {
+        JSONArray all = new JSONArray();
+        Object[][] each = {{"pad", Apollo.PAD}, {"touch", Apollo.TOUCH}, {"mouse", Apollo.MOUSE}, {"keys", Apollo.KEYS}, {"text", Apollo.KEYS}};
+        for (Object[] e : each) if (rights < 0 || (rights & (int) e[1]) != 0) all.put(e[0]);
+        return all;
+    }
+
+    /** What is said about it. "": nothing is missed. A finger can be a mouse as well, and nobody here has a pen. */
+    static String lacks(int rights) {
+        if (rights < 0) return "";
+        if ((rights & Apollo.HANDS) == 0) return LOOK;
+        List<String> no = new ArrayList<>();
+        if ((rights & Apollo.PAD) == 0) no.add("the controller");
+        if ((rights & Apollo.MOUSE) == 0) no.add("the mouse");
+        if ((rights & Apollo.KEYS) == 0) no.add("keys");
+        if (no.isEmpty()) return "";
+        if (no.size() > 1) return "Your PC doesn't take " + String.join(" and ", no) + " from this Thor yet." + ALLOW;
+        return no.get(0).equals("keys") ? "Keys don't reach your PC yet: no typing, no arrows." + ALLOW : "T" + no.get(0).substring(1) + " doesn't reach your PC yet." + ALLOW;
     }
 
     /** The owner wants the controller to be a mouse over there, or a controller again. */
@@ -836,10 +859,10 @@ final class Sight {
                 if (wrong != 0) throw new IOException("engine");
                 Engine.arrive(0xffff, 3);
                 synchronized (this) {
-                    fingers = (Engine.can() & 1) != 0;
-                    steer = new JSONArray().put("pad").put("touch").put("mouse").put("keys").put("text");
+                    fingers = (Engine.can() & 1) != 0 && (i.rights < 0 || (i.rights & Apollo.TOUCH) != 0);
+                    steer = steers(i.rights);
                     where = place == GAME ? "game" : "desktop";
-                    if (i.rights >= 0 && (i.rights & Apollo.HANDS) == 0) note = LOOK;
+                    if (!lacks(i.rights).isEmpty()) note = lacks(i.rights);
                     rights = i.rights;
                 }
                 hand(this);                             // the first picture may have been quicker than this

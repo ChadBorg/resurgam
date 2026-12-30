@@ -1879,7 +1879,19 @@ public final class Check {
     }
 
     /** The controller as a mouse, by itself: what goes out for what comes in, by a clock that is turned by hand. */
+    /** Apollo drops what it doesn't allow a device without a word: so nothing is offered that goes nowhere, and it is said. */
+    static void rights() {
+        String all = "[\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"]", allow = " On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
+        want("a PC that doesn't say what it takes, and one that takes everything", Sight.steers(-1) + Sight.lacks(-1) + Sight.steers(0x1f00) + Sight.lacks(0x1f00), all + all);
+        want("Apollo takes no keys: they aren't offered, and it says so", Sight.steers(0xf00) + Sight.lacks(0xf00), "[\"pad\",\"touch\",\"mouse\"]Keys don't reach your PC yet: no typing, no arrows." + allow);
+        want("no mouse", Sight.lacks(0x1700), "The mouse doesn't reach your PC yet." + allow);
+        want("only the controller", Sight.steers(0x100) + Sight.lacks(0x100), "[\"pad\"]Your PC doesn't take the mouse and keys from this Thor yet." + allow);
+        want("no finger and no pen: a finger is a mouse then, and nothing is missed", Sight.steers(0x1900) + Sight.lacks(0x1900), "[\"pad\",\"mouse\",\"keys\",\"text\"]");
+        want("nothing at all", Sight.steers(0x3) + Sight.lacks(0x3), "[]You can look, but not touch yet." + allow);
+    }
+
     static void mouse() throws Exception {
+        rights();
         final List<String> out = new ArrayList<>();
         final double[] way = new double[4];
         final long[] t = {1000000000L};
