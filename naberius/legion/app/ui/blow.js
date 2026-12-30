@@ -30,7 +30,7 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
 const HEADS = {
   looks: {left: {tip: -10, x: 8, y: -1}, mid: {turn: 1, tip: -4, x: 4, y: 0, wind: .7, lid: .3}, right: {tip: -4, x: 27, y: 2, across: 1}},
   faces: {left: {tip: 2, x: 2, y: -9}, mid: {tip: 0, x: 4, y: 0, lid: .2, sneer: .6}, right: {tip: 2, x: 8, y: 0}},
-  up: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, right: {tip: 24, x: -4, y: 4, ear: .7}},
+  up: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, right: {tip: 24, x: -9, y: 5, ear: .7}},
   over: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 6}, right: {tip: 6, x: 0, y: 6, ear: .7}},
   comes: {left: {tip: -30, jaw: .6, x: 9, y: -52, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -34, wind: .6}, right: {tip: -4, jaw: .1, x: 14, y: -20, ear: 1}},
   down: {left: {tip: -34, jaw: .7, x: 12, y: -78, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 22, y: -14, wind: .6}, right: {tip: -10, x: 22, y: -8, ear: 1}}}
