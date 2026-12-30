@@ -77,6 +77,8 @@ export class Opening {
   // The look has begun, or is about to: nothing is painted for later now
   get near() { return this.plays && !/^(none|over)$/.test(this.was) }
   // What it needs, painted while he reads: a bite at a time, and only what takes long. When there's nothing to paint, null
-  wants(stage) { return this.plays && this.moves && this.made !== stage ? this.makes(stage) : null }
-  *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage, this.short) } finally { this.made = stage } }
+  wants(stage) { return this.plays && this.moves && this.made !== stage && !stage.leaving ? this.makes(stage) : null }
+  *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage.holds?.("sword") || stage, this.short) } finally { this.made = stage } }
+  // Another big scene gets ready, and there are never the drawings of two at the same time (stage.js, holds): his are painted again when that one is over. If a screen is opened before that, the other one's go at once (below.js, reads), and he does it as in the first minute after the start, when nothing is painted yet either
+  gives() { this.made = null }
 }
