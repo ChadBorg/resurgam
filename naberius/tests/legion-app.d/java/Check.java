@@ -897,6 +897,21 @@ public final class Check {
         want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
         want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
 
+        // it's here, and the word about it is lost on the way
+        world.ask("bend", "how", Text.object("mute", 99));
+        world.ask("write", "at", "go:/Downloads/heard.bin", "seed", 25, "size", 500_000);
+        world.ask("send", "at", "go:/Downloads/heard.bin");
+        want("it arrives", until(() -> landed("heard.bin").isFile() && how("heard.bin").startsWith("done"), 15));
+        Thread.sleep(1000);
+        world.ask("bend", "how", Text.object("mute", 0));
+        Thread.sleep(1000);
+        want("the PC doesn't know", kept("heard.bin").optJSONArray("took").length(), 0);
+        word();
+        want("with its next word it's told once more", until(() -> kept("heard.bin").optJSONArray("took").toString().contains("thor"), 5));
+        word();
+        Thread.sleep(500);
+        want("and the file came only once", landed("heard.bin").getParentFile().list((d, n) -> n.startsWith("heard")).length, 1);
+
         // room isn't what's missing: each time costs the whole file, so it isn't tried for ever
         Carrier.REST = 500;
         fake.shut = true;

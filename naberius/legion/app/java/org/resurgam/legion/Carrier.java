@@ -90,6 +90,7 @@ final class Carrier {
     private final Home home;
     private final Map<String, Load> loads = new LinkedHashMap<>();      // waiting and running
     private final Map<String, JSONObject> landed = new LinkedHashMap<>();       // what is here, for opening it
+    private final Set<String> telling = java.util.concurrent.ConcurrentHashMap.newKeySet();      // what the PC is just being told once more
     private final Map<String, Load> rests = new LinkedHashMap<>();      // old ones that couldn't be fetched. The PC goes on telling of them
     private final ArrayDeque<Load> queue = new ArrayDeque<>(), parked = new ArrayDeque<>();
     private int running;
@@ -158,7 +159,8 @@ final class Carrier {
                 }
                 if (l != null) continue;
                 if (landed.containsKey(j.optString("id"))) {
-                    tellAgain(landed.get(j.optString("id")));
+                    JSONObject o = landed.get(j.optString("id"));
+                    tellAgain("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at")));
                     continue;
                 }
                 l = new Load();
@@ -174,8 +176,15 @@ final class Carrier {
     }
 
     /** It's here, but the PC doesn't know: it was cut off just then. */
-    private void tellAgain(JSONObject o) {
-        hands.execute(() -> quietly("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at"))));
+    private void tellAgain(String path, JSONObject what) {
+        if (!telling.add(path)) return;
+        hands.execute(() -> {
+            try {
+                quietly(path, what);
+            } finally {
+                telling.remove(path);
+            }
+        });
     }
 
     /** Files that wait for the Thor and that Termux doesn't fetch: always all of them. */
@@ -187,7 +196,11 @@ final class Carrier {
             synchronized (this) {
                 String id = f.optString("id");
                 there.add(id);
-                if (loads.containsKey(id) || landed.containsKey(id)) continue;
+                if (loads.containsKey(id)) continue;
+                if (landed.containsKey(id)) {
+                    tellAgain("/took/" + id, Text.object("at", landed.get(id).optString("at")));
+                    continue;
+                }
                 final Load rest = rests.get(id);
                 if (rest != null) {
                     JSONObject known = f.optJSONObject("stuck");
