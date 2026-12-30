@@ -6,7 +6,7 @@ export const WRIST = {on: true, back: 9}          // back: how far the cloth giv
 const {hypot, min, max, cos, sin, PI} = Math
 // Where the sleeve ends. An arm that points at us looks shorter, so there it's less
 export function ends([ex, ey], [wx, wy], back = WRIST.back) { const x = wx - ex, y = wy - ey, l = hypot(x, y) || 1, k = WRIST.on ? back * min(1, l / 24) / l : 0; return [wx - x * k, wy - y * k] }
-export const drawn = ([ex, ey], [wx, wy]) => [wx, wy - (WRIST.on ? HANDS.lie[4] * min(1, hypot(wx - ex, wy - ey) / 7) : 0)]          // on the arm of his chair the forearm points at us: there the cloth goes up on the picture
+export const drawn = ([ex, ey], [wx, wy], more = 0) => [wx, wy - (WRIST.on ? (HANDS.lie[4] + more) * min(1, hypot(wx - ex, wy - ey) / 7) : 0)]          // on the arm of his chair the forearm points at us: there the cloth goes up on the picture
 export const comes = (what, [ex, ey], [wx, wy]) => WRIST.on && what in HANDS && (what !== "lift" || hypot(wx - ex, wy - ey) > 12)          // does his arm come out of the cuff there? Lifted straight at us the hand covers both
 export const cloth = (a, wrist = a.wrist) => !comes(a.what, a.elbow, wrist) ? wrist : a.what === "lie" ? drawn(a.elbow, wrist) : ends(a.elbow, wrist, HANDS[a.what][4])          // a: an arm as it stands in the state
 export const gone = a => { const [x, y] = cloth(a); return Math.round(hypot(a.wrist[0] - x, a.wrist[1] - y)) }          // how much of the sleeve that is
