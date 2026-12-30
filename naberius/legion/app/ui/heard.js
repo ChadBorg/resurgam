@@ -18,6 +18,7 @@ export const HOW = {
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
   shriek: [["shriek"], .5, -.45, .03], ribs: [["ribs"], .9, -.45, .06], strikes: [["strikes"], 1, -.35, .05], bite: [["bite"], 1, -.45, .03], sings: [["sings"], .88, -.4, 0], slices: [["slices"], .9, .1, 0],
   door: [["thud"], .62, .5, 0], latch: [["tap"], .55, .5, 0],          // "Leave" on the lower page: wood falls shut, and its iron a moment later
+  bone: [["bone1", "bone2", "bone3", "bone4"], .7, 0, .06],          // his spine on the upper page is pulled along by one bone
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]

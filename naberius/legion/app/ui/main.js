@@ -1,6 +1,7 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
 import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
+import {Spine, CANDLE} from "./spine.js"
 import {key, pressed, let_go, burns} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
@@ -42,7 +43,7 @@ export class Main {
     this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => { this.rolls(); this.place() }})
     this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.still = new Still(this.side); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper(); this.jug = new Bottle(true); this.jugOf = el("b"); this.jugIs = el("p"); this.jugs = el("div", {id: "jug", hidden: true}, this.jug.at, el("div", {}, this.jugOf, this.jugIs))
     this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.jugs, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
-    this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
+    this.spine = new Spine(this); this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
@@ -115,11 +116,11 @@ export class Main {
     const S = document.documentElement.style; if (this.u !== u) { this.u = u; resize(this.root) } this.geo = {W, H, up, slim, low, n, head, foot: H - head - low - n * ROW, rail: slim ? 30 : 80, side: up || slim ? 0 : 107}; for (const [k, v] of Object.entries({"--u": u, "--course": ROW * u, "--head": head * u, "--foot": this.geo.foot * u, "--rail": this.geo.rail * u, "--side": 107 * u, "--low": low * u, "--rows": n * ROW * u})) S.setProperty(k, v + "px")
     this.top.classList.toggle("up", up); this.top.classList.toggle("slim", slim); this.fuse.width = W - this.geo.rail - 19; resize(this.fuse.parentNode); this.wall.size(); if (this.places) this.shelved(); this.roomy(); if (this.page) this.title(); this.burnt(true); this.sided()
   }
-  roomy() { const G = this.geo, w = !!this.page?.wall; G.n = Math.floor((G.H - G.head - G.foot - (w ? 0 : G.low)) / ROW); document.documentElement.style.setProperty("--rows", G.n * ROW * this.u + "px"); const room = G.W - G.rail - (w ? 0 : G.side); this.wall.lay(G.head, [G.rail, G.head, G.rail + room, G.head + G.n * ROW]); this.list.box.style.left = (w ? 9 : 11) * this.u + "px"; this.list.box.style.width = (room - (w ? 9 : 12)) * this.u + "px"; this.list.wall = w; this.list.size(room - (w ? 9 : 12), G.n * ROW); this.place() }
+  roomy() { const G = this.geo, w = !!this.page?.wall; G.n = Math.floor((G.H - G.head - G.foot - (w ? 0 : G.low)) / ROW); document.documentElement.style.setProperty("--rows", G.n * ROW * this.u + "px"); const room = G.W - G.rail - (w ? 0 : G.side); this.spine.lays(); this.wall.lay(G.head, [G.rail, G.head, G.rail + room, G.head + G.n * ROW]); this.list.box.style.left = (w ? 9 : 11) * this.u + "px"; this.list.box.style.width = (room - (w ? 9 : 12)) * this.u + "px"; this.list.wall = w; this.list.size(room - (w ? 9 : 12), G.n * ROW); this.place() }
   // Where the candle stands, in points: its left upper corner. null: nowhere, then a picture is the light
   spot() {
-    const G = this.geo, L = this.list, p = this.page; if (!G || !p) return null; if (this.zone === "rail") return [1, this.places[this.pickRail].y - 3]
-    if (!p.count()) return [G.rail + 1, G.head - 3 + (this.said?.picks ? ROW * (1 + this.nth) : 0)]; if (L.wall) return null; const y = L.spot()[1] - L.goal; return y < -2 || y > (G.n - 1) * ROW + 2 ? null : [G.rail + 1, G.head - 3 + y]
+    const G = this.geo, L = this.list, p = this.page; if (!G || !p) return null; if (this.zone === "rail") return [1, this.places[this.pickRail].y - 3]; const x = this.spine.here ? CANDLE : G.rail + 1
+    if (!p.count()) return [x, G.head - 3 + (this.said?.picks ? ROW * (1 + this.nth) : 0)]; if (L.wall) return null; const y = L.spot()[1] - L.goal; return y < -2 || y > (G.n - 1) * ROW + 2 ? null : [x, G.head - 3 + y]
   }
   cold() { return this.zone === "list" && !!this.page?.broken?.() }
   // At once, without a way there
@@ -196,7 +197,7 @@ export class Main {
   // --- buttons and touches
   tap(i) { this.flicker(); this.hurry = this.list.hurry = false; const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.touched = true; try { return this.press("a") } finally { this.touched = false } }
   button(b) {
-    this.flicker(); if (b.name === "l3" && !b.again) spells.all(b.down); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, this.does(b.name)); const now = performance.now(), way = /^(up|down|left|right)$/.test(b.name) && this.stands(); this.quick = b.again && now - (this.was || 0) < 150; this.hurry = this.list.hurry = now - (this.was || 0) < 300; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
+    this.flicker(); if (b.name === "l3" && !b.again) spells.all(b.down); if (!b.down) { this.spine.loose(); return let_go(b.name) } if (!b.again) pressed(b.name, this.does(b.name)); const now = performance.now(), way = /^(up|down|left|right)$/.test(b.name) && this.stands(); this.quick = b.again && now - (this.was || 0) < 150; this.hurry = this.list.hurry = now - (this.was || 0) < 300; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
     const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again); if (way && way !== this.stands()) Shell.flare?.("move", {way: b.name})
   }
   stands() { return [this.zone, this.pickRail, this.list.i, this.nth, this.pages.length].join() }          // where one is just now: for the fire round the sticks, which leans where one goes (rings.js)
@@ -208,7 +209,7 @@ export class Main {
     // Out of the rail the row of buttons is written last: before the new page is there it would show for a single picture what the page underneath can do
     if (this.zone === "rail") { const n = this.places.length; if (b === "up" || b === "down") this.pickRail = (this.pickRail + (b === "up" ? n - 1 : 1)) % n; else if (b === "right" || b === "b") return this.toList(); else if (b === "a") { const x = this.places[this.pickRail]; if (x.pic) strike(x.pic); this.zone = "list"; this.quietly(false); this.railed(); this.place(); const r = x.run ? x.run() : this.device(x.h); this.keys(); return r } else if (b === "r3") { const x = this.places[this.pickRail]; return x.h && this.see(x.h) } else return; this.railed(); this.keys(); return this.glide() }
     if ((b === "up" || b === "down") && !p.count()) { const n = this.said?.picks?.length || 0; if (n < 2 || again) return; this.nth = (this.nth + 1) % n; [...this.nothing.querySelectorAll(".pick")].forEach((e, i) => e.classList.toggle("on", i === this.nth)); this.glide(); return this.keys() }
-    if (b === "up" || b === "down") { const d = b === "up" ? -1 : 1, step = L.cols * (again && this.held > 14 && !L.wall ? 3 : 1); this.held = again ? (this.held || 0) + 1 : 0; if (!L.go(L.i + d * step >= L.n && Math.floor(L.i / L.cols) < Math.floor((L.n - 1) / L.cols) ? L.n - 1 : L.i + d * step < 0 && L.cols > 1 ? L.i : L.i + d * step) && !again && L.n) L.go(b === "up" ? L.n - 1 : 0); return }
+    if (b === "up" || b === "down") { const d = b === "up" ? -1 : 1, step = L.cols * (again && this.held > 14 && !L.wall ? 3 : 1); this.held = again ? (this.held || 0) + 1 : 0; if (!L.go(L.i + d * step >= L.n && Math.floor(L.i / L.cols) < Math.floor((L.n - 1) / L.cols) ? L.n - 1 : L.i + d * step < 0 && L.cols > 1 ? L.i : L.i + d * step) && L.n) { if (again) this.spine.ends(d); else L.go(b === "up" ? L.n - 1 : 0) } return }
     if (L.wall && (b === "right" || b === "left" && L.i % L.cols)) return L.go(L.i + (b === "left" ? -1 : 1)); if (b === "left") return again ? undefined : this.toRail(); if (b === "right") return
     if (b === "l1" || b === "r1") { if (again) return; const i = HEADS.indexOf(this.headNow); return this.device(HEADS[(i + (b === "l1" ? 2 : 1)) % 3]) }
     if (b === "l2" || b === "r2") { const d = b === "l2" ? -1 : 1, to = p.jump ? p.jump(L.i, d) : L.i + d * L.seen * L.cols; L.go(to); return this.passing(p.word?.(L.i)) }
