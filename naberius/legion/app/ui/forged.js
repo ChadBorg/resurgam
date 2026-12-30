@@ -282,9 +282,15 @@ export function* forges(me, g) {
   const {s} = me
   for (let t = -OUT; t <= DONE; t++) {
     const jolts = happens(me, g, t); if (t === -OUT) { me.onSound?.("split", 1); me.onFeel?.("tap") } if (t === -OUT + 2) me.onSound?.("wings", 1)
-    if (t === 0) { me.onSound?.("claws", 1); me.onSound?.("screech", .8); me.onFeel?.("thud"); s.hop = 1 } if (t === 1) s.hop = 0
-    if (t === SPINE_ || t > SPINE_ + 2 && t < SPINE_ + 6) { me.onSound?.(t === SPINE_ ? "crack" : "latch", t === SPINE_ ? 1 : .5); me.onFeel?.("tap") } if (t === PULL) { me.onSound?.("rips", 1); me.onSound?.("screech", .9) } if (t === PULL + 1) { me.onSound?.("latch", 1); me.onFeel?.("thud") }
-    if (t === TUBE_) me.onSound?.("coils", .8); if (t === CLAP) { me.onSound?.("tear", .6); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === BURST) { me.onSound?.("tear", 1); me.onSound?.("screech", 1); me.onFeel?.("thud") } if (t === SHUT + 1) { me.onSound?.("splinter", 1); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1); if (t === FACE - 1) { me.onSound?.("rips", .6); me.onSound?.("screech", .8); me.onFeel?.("tap") } if (t === RIP) { me.onSound?.("rips", 1); me.onSound?.("wet", 1); me.onFeel?.("thud") } if (t === PRESS) { me.onSound?.("splinter", 1); me.onSound?.("crack", 1); me.onFeel?.("thud") } if (t === PRESS + 1) me.onSound?.("latch", 1)
+    // its scream is one voice: each new one cuts the last one off, or they pile up and drown the blows. It's gone with its face, and from there it's quiet until his thumb comes down; that crunch stands alone, nothing rings on behind it
+    const screams = v => { me.onSound?.("screech", 0); if (v) me.onSound?.("screech", v) }, ends = (...l) => { for (const n of l) me.onSound?.(n, 0) }
+    if (t === 0) { me.onSound?.("claws", 1); screams(.8); me.onFeel?.("thud"); s.hop = 1 } if (t === 1) s.hop = 0
+    if (t === SPINE_) { ends("screech"); me.onSound?.("crack", 1); me.onFeel?.("thud") } if (t === SPINE_ + 2) screams(.5); if (t > SPINE_ + 2 && t < SPINE_ + 6) { me.onSound?.("latch", .5); me.onFeel?.("tap") }
+    if (t === PULL) { ends("wings"); screams(0); me.onSound?.("rips", 1); me.onFeel?.("thud") } if (t === PULL + 1) { me.onSound?.("latch", 1); screams(.8) }
+    if (t === TUBE_) { ends("rips"); me.onSound?.("coils", .8); me.onSound?.("crack", .7); me.onFeel?.("tap") } if (t === CLAP) { me.onSound?.("tear", .6); screams(.5); me.onFeel?.("tap") }
+    if (t === BURST) { ends("coils", "tear", "screech"); me.onSound?.("tear", 1); me.onSound?.("crack", 1); me.onFeel?.("thud") } if (t === BURST + 1) screams(.8); if (t === SHUT + 1) { me.onSound?.("splinter", .9); me.onFeel?.("tap") } if (t === SHUT + 2) me.onSound?.("latch", 1)
+    if (t === FACE - 1) { ends("tear"); me.onSound?.("rips", .7); screams(.9); me.onFeel?.("tap") } if (t === RIP) { ends("screech", "rips"); me.onSound?.("wet", 1); me.onFeel?.("thud") }
+    if (t === PRESS) { ends("wet", "splinter"); me.onSound?.("splinter", 1); me.onSound?.("crack", 1); me.onFeel?.("thud") } if (t === PRESS + 1) me.onSound?.("latch", 1)
     looks(s, t); s.chest = jolts
     yield 1
   }
