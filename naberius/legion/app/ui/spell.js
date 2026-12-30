@@ -10,8 +10,9 @@ const REST = 50                                             // ms: the candle st
 const FIRST = [130, 180, 235], KNOCK = 130, BACK = 220, RATE = 12 / 1000     // when the first three stop, counted from the moment the candle stands; how long one swings when it's caught, a little past its place and back; the way back; signs for each ms
 const FLAT = Math.PI / 3                                    // how far one sign is from the next on the drum
 // How long a closed letter's sign stays on average until it becomes another: the only number there is for it. Each has dice of its own, and never less than LEAST lies between two turns of the same one:
-// then it gets light and dark three times a second at most. FLIPS: how far it has turned in each picture until it stands. Few, so that it snaps
-const PACES = {slow: 4000, steady: 2000, fast: 1000, rapid: 600}, LEAST = 350, FLIPS = [.14, .46, .84], known = v => Object.hasOwn(PACES, v) ? v : "fast"
+// then it gets light and dark three times a second at most. FLIPS: how far it has turned in each picture until it stands. One, so that it snaps.
+// BEAT: they all have the same one, three to every two of his flame (main.js), not quite twelve a second. What a picture costs hardly depends on how much of it is new (measured without a graphics chip): so there are few, and in each many turn at once
+const PACES = {slow: 4000, steady: 2000, fast: 1000, rapid: 600}, LEAST = 350, FLIPS = [.46], BEAT = 260 / 3, known = v => Object.hasOwn(PACES, v) ? v : "fast"
 let on = reads("spells") ?? true, pace = known(reads("pace")), open = false, long = 450, there = false, seed = 7
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, eachOf = f => { for (const e of document.querySelectorAll("[data-spell]")) f(e.spell) }
 // The font has to be there first; without it the words stay words
@@ -20,26 +21,24 @@ export const ready = Promise.all([500, 600].map(async w => document.fonts.load(`
 export const spells = {
   get on() { return on && there }, set on(v) { on = !!v; keeps("spells", on); shows(); eachOf(s => s.settles()) },
   // How often they change by themselves, by its name. It's to be seen at once
-  paces: Object.keys(PACES), get pace() { return pace }, set pace(v) { pace = known(v); keeps("pace", pace); for (const s of near) s.wakes(); stirs() },
+  paces: Object.keys(PACES), get pace() { return pace }, set pace(v) { pace = known(v); keeps("pace", pace); for (const s of near) s.wakes() },
   all(v) { if (open === !!v) return; open = !!v; eachOf(s => s.goes(true)) }, last(ms) { long = ms },
-  // Do they change by themselves? Only while somebody is there and looks at this page: main.js says so with every beat of the candle's flame
-  lives(v) { lively = !!v; if (lively) stirs() }, get lively() { return lively },
+  // Do they change by themselves? Only while somebody is there and looks at this page: main.js says so with every beat of the candle's flame, and in the picture of every other one they change, too.
+  // Without the flame there's no beat: with nobody there, the screen off, something else before it or a question over it nothing is painted
+  lives(v) { lively = !!v; if (v && flame++ % 2) return; later.forEach(clearTimeout); later = []; if (!v) { flame = 0; return stands() } beats(); later = [BEAT, 2 * BEAT].map(ms => setTimeout(beats, ms)) }, get lively() { return lively },
 }
 // While words are spells, a word between them isn't darker than the signs are (app.css)
 const shows = () => document.documentElement.classList.toggle("spells", on && there)
 const ABC = [..."abcdefghijklmnopqrstuvwxyz"], base = c => { const n = c.charCodeAt(0) - 0xE020; return n >= 0 && n < 26 ? ABC[n] : c.toLowerCase() }          // which letter a sign belongs to
 // The word in signs. A letter that comes twice in a row isn't written quite alike
 const signs = w => [...w].map((c, i) => /[a-z]/.test(c) && w[i - 1] === c && w[i - 2] !== c ? String.fromCharCode(0xE020 + c.charCodeAt(0) - 97) : c).join("")
-const turning = new Set(), near = new Set(); let beat = 0, step = 0, lively = false
+const turning = new Set(), near = new Set(); let beat = 0, flame = 0, later = [], lively = false
 // Which words can be seen at all: only those change
-const eye = globalThis.IntersectionObserver && new IntersectionObserver(l => { for (const {target: {spell: s}, isIntersecting: v} of l) if (v) { near.add(s); s.wakes() } else { near.delete(s); s.bare() } if (lively) stirs() })
-// Where nothing is read the signs go on: whoever is due begins, and whatever turns is painted, nothing else. Thirty pictures a second and not every one the screen has: it goes on for as long as somebody is there
-const stirs = (ms = 0) => { step ||= setTimeout(() => { step = requestAnimationFrame(goesOn) }, Math.max(24, Math.min(200, ms))) }
-const goesOn = () => {
-  step = 0; const now = performance.now(), go = lively && spells.on && !document.hidden; let at = Infinity
-  for (const s of near) { if (go && !s.known && !s.run && !s.waits) { s.changes(now); at = Math.min(at, s.due()) } if (s.flips.size) { s.turnsOn(); at = 0 } }
-  if (go && near.size || !at) stirs(at - now)
-}
+const eye = globalThis.IntersectionObserver && new IntersectionObserver(l => { for (const {target: {spell: s}, isIntersecting: v} of l) if (v) { near.add(s); s.wakes() } else { near.delete(s); s.bare() } })
+// One beat: whoever is due begins, and whatever turns is painted, nothing else
+const beats = () => { const now = performance.now(), go = lively && spells.on && !document.hidden; for (const s of near) { if (go && !s.known && !s.run && !s.waits) s.changes(now); if (s.flips.size) s.turnsOn() } }
+// Nobody is there any more: what was just turning stands, and that's the last picture
+const stands = () => { for (const s of near) if (s.flips.size) s.turnsOn(true) }
 // Many may begin in the same moment ("Read all"), and a word's first picture is its dearest. So four begin with each picture, the others with the next ones; how far their reels are only depends on the time.
 // First they look where they are, and only then something is put into the page: the other way round it would be laid out anew for each word
 const go = t => { beat = 0; let four = 4; for (const s of turning) if (s.run?.fresh && four-- > 0) s.looks(); for (const s of [...turning]) s.draws(t); if (turning.size) beat = requestAnimationFrame(go) }
@@ -69,7 +68,7 @@ export class Spell {
   bare() { this.flips.clear(); if (this.face) { this.face.c.remove(); this.face = null } if (!this.run) this.e.classList.remove("turns"); this.row = [...this.own] }
   // When each of them changes: every one has a time of its own
   wakes() { const now = performance.now(); this.when = this.own.map(c => c === " " ? Infinity : now + this.stays()) }
-  stays() { return LEAST + random() * 2 * (PACES[pace] - LEAST) }
+  stays() { return LEAST + random() * 2 * (PACES[pace] - LEAST - BEAT / 2) }          // half a beat goes by on average until it's its turn
   due() { return this.when ? Math.min(...this.when) : Infinity }
   // Those whose time has come become others. A new one has to fit into the place of its letter, and nothing may come of it that could be taken for something: neither with what stands beside it
   // nor with what's just going there, for as long as a sign turns one sees the old one and the new one. Never more than half of a word at once
@@ -101,8 +100,8 @@ export class Spell {
   // Whole dots, from this letter to the next and a little beyond: some signs reach past their place
   slot(i) { const r = this.face, more = Math.ceil(r.px * r.d * .08), x = Math.floor(r.xs[i]) - more; return [x, Math.ceil(r.xs[i] + r.wide[this.word[i]]) + more - x] }
   // The next picture of those that turn. Nothing but their places is touched, and what of the neighbours reaches into them
-  turnsOn() {
-    const g = this.pen(), h = g.canvas.height; for (const f of this.flips.values()) f.n++
+  turnsOn(last) {
+    const g = this.pen(), h = g.canvas.height; for (const f of this.flips.values()) f.n = last ? FLIPS.length : f.n + 1
     for (const i of this.flips.keys()) { const [x, w] = this.slot(i); g.save(); g.beginPath(); g.rect(x, 0, w, h); g.clip(); g.clearRect(x, 0, w, h); for (const k of [i - 1, i, i + 1]) if (this.row[k] && this.row[k] !== " ") this.place(k); g.restore() }
     for (const [i, f] of this.flips) if (f.n >= FLIPS.length) this.flips.delete(i)
   }
