@@ -5,9 +5,9 @@ import {P, ease, lerp, clamp} from "./play.js"
 import {MAT as M} from "./paint.js"
 import {CX, GY, LIE} from "./scene.js"
 import {set} from "./room-life.js"
-import {mixed} from "./beast.js"
+import {KEY, mixed} from "./beast.js"
 import {Hand, OX, OY, splits, lit, flap} from "./change.js"
-import {burns, tears, tightens, wound} from "./coils.js"
+import {CROWN, LEANS, burns, tears, tightens, wound} from "./coils.js"
 import {fist, turned, MOUTH, DISC, AIM} from "./gun.js"
 import * as E from "./errand.js"
 const TARGET = [-98, -149], CRACK = [-85, 3], RING = [-92, -103, 21, 7], back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2          // CRACK: where the staff stands, and now it's empty. RING: where the bullets circle, a flat ring above the open cylinder, seen as one sees a plate from the side: its middle, how wide, how high. back: goes a little too far
@@ -17,7 +17,7 @@ const HOLD = {
   kick: {elbow: [75, -57], wrist: [71, -78], aim: 92}, load: {elbow: [62, -46], wrist: [73, -54], aim: 84}, breath: {elbow: [64, -46], wrist: [76, -50], aim: 94}}
 // The gun in his hand. G: how it stands (gun.js), H: his hand (change.js). A jerk runs through both
 const Gun = (me, H) => {
-  const {s} = me, L = s.armL, G = {aim: AIM, neck: .8, bent: .9, skin: 1, ribs: 1, wings: 1, jaw: 1, tail: 3, hurt: 1, lit: .5, cock: 0, spin: 0, blow: 0, stir: 0, open: 0, load: 0}, {a} = H; let t = 0
+  const {s} = me, L = s.armL, G = {aim: AIM, neck: .8, bent: .1, skin: 1, ribs: 1, wings: 1, jaw: 1, tail: 3, hurt: 1, lit: .5, cock: 0, spin: 0, blow: 0, stir: 0, open: 0, load: 0}, {a} = H; let t = 0
   const put = () => { a.what = "gun"; H.put(); L.gun = {...G, aim: G.aim === AIM && !H.j.w ? AIM : Math.round(G.aim + 3 * H.j.w), bent: Math.round(G.bent * 10) / 10}; t++; if (G.wings < .05) G.stir = t >> 2 & 3 }
   const to = function* (goal, n, how = ease.both, each) { const from = {elbow: [...a.elbow], wrist: [...a.wrist]}, was = {...G}; for (let i = 1; i <= n; i++) { const k = how(i / n); for (const v of ["elbow", "wrist"]) if (goal[v]) a[v] = mixed(from[v], goal[v], k); for (const v in goal) if (v in G) G[v] = lerp(was[v], goal[v], k); each?.(i / n, i); put(); yield 1 } }
   const waits = function* (n, each) { for (let i = 0; i < n; i++) { each?.(i); put(); yield 1 } }
@@ -61,12 +61,17 @@ export function* shoots(me) {
 function* changes(me, b) {
   const {s} = me, {left: l, right: r, mid: m, armL: L} = s, H = Hand(me), {a} = H; for (const i of [1, 3, 4]) { L.loose = i; yield 1 } yield* arm(L, [[[57, -56], [33, -70], "rests", 1, {loose: 4}], [[59, -57], [46, -67], "swing", 2]]); me.onSound?.("cloth")
   Object.assign(a, {what: "cramp", how: -.4, elbow: [59, -53], wrist: [62, -62], roll: -10}); H.put(); yield 1; m.look = -1; m.down = .4; Object.assign(a, {elbow: [58, -50], wrist: [72, -58], roll: -4}); H.put(); yield 1; Object.assign(a, {elbow: [57, -48], wrist: [79, -55], roll: 0, how: 0}); H.put(); yield 3
-  yield* burns(me, H); yield* tears(me, H); yield* locks(me, H, Gun(me, H), b)
+  yield* burns(me, H); yield* tears(me, H); yield* rears(me, H); yield* locks(me, H, Gun(me, H), b)
+}
+// Its wings fall in, its body rears up over his fist, and the head swings from the side up into the line where the barrel will be, and screams. Only then it's the other picture, and it's the same animal
+function* rears(me, H) {
+  const {s} = me, {left: l} = s, W = KEY.winds, N = 6; me.onSound?.("rips", .8); for (let i = 1; i <= N; i++) { const k = i / N, q = ease.both(k), p = wound(H, 1, {crown: [0, lerp(CROWN[1], -23, q)], leans: LEANS}), to = {...p, head: [3, -20], nod: 126, ear: .2, raw: 1, L: {...W.L, skin: [[-40, 26], [-62, 28], [-84, 24]]}, Q: {...W.Q, skin: [[-40, 26], [-62, 28], [-84, 24]]}}
+    const o = flap({...mixed(p, to, q), way: p.way, z: p.z}, .25 * Math.sin(i * 1.7) * (1 - k) - 1.3 * q * k, .3 * Math.sin(i * 1.7 - 1) * (1 - k) - 1.1 * q * k); o.jaw = 1; if (i === 3) { H.jerk(1.4); splits(me, ...H.wrist, 6, .8); l.tip = 10 } H.a.how = .95 - .3 * k; H.put(); s.beast = {pose: o, x: OX, y: OY, under: false, t: i, id: "rear" + i}; yield 1 }
 }
 function* locks(me, H, gun, b) {
   const {s} = me, {left: l, right: r, mid: m, armL: L} = s, {G, to, waits, at} = gun, click = (much, f) => { me.onSound?.("click"); me.onFeel?.("tap"); H.jerk(much); splits(me, ...at(f), 5, .5) }
   // its body is what he holds now. Bone after bone finds its place, and he feels each of them
-  s.beast = null; L.tail = 0; Object.assign(H.a, {how: 0, out: 0}); G.neck = .45; H.jerk(1.6); splits(me, ...H.wrist, 12, .8); me.onSound?.("rips"); yield* waits(3, i => { G.bent = i % 2 ? -.6 : .9 })
+  s.beast = null; L.tail = 0; Object.assign(H.a, {how: 0, out: 0}); G.neck = .5; H.jerk(1.6); splits(me, ...H.wrist, 12, .8); me.onSound?.("rips"); yield* waits(4, i => { G.bent = [.1, .7, -.4, .8][i] })
   me.onSound?.("splinter"); yield* to({...HOLD.born, neck: 1.1, bent: -.4, skin: .45}, 4, ease.in); click(1.5, MOUTH); Object.assign(G, {neck: 1, bent: .3}); yield* waits(5, i => { G.bent = [.3, -.2, .1, 0, 0][i] })          // the spine shoots out
   Object.assign(l, {jaw: .7, tip: 8}); yield* to({ribs: 0, skin: 0}, 3, ease.in); click(1.2, [7, -10]); yield* waits(5); Object.assign(r, {jaw: 0, lid: .5})          // the ribs close
   yield* to({wings: 0}, 5, ease.in); G.hurt = 0; click(1.6, [-4, 4]); Object.assign(l, {jaw: .3, tip: 0, lid: .5}); yield* waits(5)          // the wings are grip and hammer, and his claws close round them
