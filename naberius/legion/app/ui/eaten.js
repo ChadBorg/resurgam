@@ -15,7 +15,7 @@ const CLEAN = [70, 140], calm = y => y > CLEAN[0] && y < CLEAN[1]
 export class Eaten {
   constructor() { this.line = Int16Array.from({length: H + 40}, (_, y) => SEAM + round(3.4 * (cloud(y * .045 + 3, 7, 2) - .5) + 1.2 * (cloud(y * .21, 31, 2) - .5))) }
   // How far apart the halves are at this height, all together; and how far the right one has dropped. end: how far down the blade has come
-  apart(n, y, end = H) { const k = n < 0 ? 0 : ease((n - SLIPS + 2) / 4) + .012 * max(0, n - SLIPS), hair = n < 0 ? 15 : 1.4; return max(n < 0 && y > end ? 0 : 1, hair * max(0, 1 - y / end), 12 * k) }
+  apart(n, y, end = H) { const k = n < 0 ? 0 : ease((n - SLIPS + 2) / 4) + .012 * max(0, n - SLIPS), hair = n < 0 ? 26 : 1.4; return max(n < 0 && y > end ? 0 : 1, hair * max(0, 1 - y / end), 12 * k) }
   drops(n, y = 0, end = H) { return n < 0 ? round(3 * max(0, 1 - y / end)) : round(5 * ease((n - SLIPS + 2) / 5) + .05 * max(0, n - SLIPS)) }
   // When each dot is gone, worked out before he cuts, a few rows at a time, one yield after each. It goes in round bites: each grows by itself, and where two meet a horn is left standing between them
   *ready() {

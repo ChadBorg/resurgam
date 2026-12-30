@@ -67,12 +67,12 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
 }
 
 // The middle head three quarters round, to the left of the picture: he looks at what he has in his hand there. jaw 0 to 1, lid as above: how far his eyes are shut
-export function quarter({jaw = 0, tip = 0, lid = 0, big = K} = {}) {
-  const s = new Sheet(72, 84, 38, 72), j = p => p.map(([x, y]) => [x + jaw * Math.max(0, y + 9) * .3, y + jaw * 6]); s.turn(0, 0, tip, big)
+export function quarter({jaw = 0, tip = 0, lid = 0, big = K, wind = 0} = {}) {          // wind: something screams in his face, his ears and his mane are blown back
+  const s = new Sheet(86, 84, 38, 72), W = p => wind ? p.map(([x, y]) => [x + wind * (y < -42 ? .62 * (-42 - y) : x > 12 && y > -32 ? 1.1 * (x - 12) : 0), y + wind * (y < -42 ? .3 * (-42 - y) : x > 21 ? -2 : 0)]) : p, j = p => p.map(([x, y]) => [x + jaw * Math.max(0, y + 9) * .3, y + jaw * 6]); s.turn(0, 0, tip, big)
   s.group(() => {
-    s.poly([[-13, -39], [-13.6, -57], [-11, -62], [-7.6, -56], [-4, -49], [-1, -43]], M.fur, {puff: 3, lift: -.6}); s.poly([[-11, -43], [-11.4, -55], [-9.4, -57], [-6.4, -50], [-4.6, -44]], M.ear, {flat: true, lift: -1.2})          // the far ear, half behind his brow
-    s.poly([[4, -42], [6.4, -57], [10, -65], [14.6, -60], [18, -50], [18.6, -36]], M.fur, {puff: 3}); s.poly([[6, -43], [8, -55], [10.4, -60], [13, -53], [13.6, -42]], M.ear, {flat: true, lift: -.2})
-    s.poly([[-13, -41], [-7, -45.4], [5, -46], [14, -43.6], [19.6, -38], [21.4, -29], [22, -23], [27, -16], [21.6, -16.4], [24, -7], [17.6, -9.6], [17, -1.6], [11.6, -5.4], [6, 0], [0, -3], [-7, -8], [-12, -18], [-15, -25], [-15.4, -34]], M.fur, {flat: true, lift: 0})
+    s.poly(W([[-13, -39], [-13.6, -57], [-11, -62], [-7.6, -56], [-4, -49], [-1, -43]]), M.fur, {puff: 3, lift: -.6}); s.poly(W([[-11, -43], [-11.4, -55], [-9.4, -57], [-6.4, -50], [-4.6, -44]]), M.ear, {flat: true, lift: -1.2})          // the far ear, half behind his brow
+    s.poly(W([[4, -42], [6.4, -57], [10, -65], [14.6, -60], [18, -50], [18.6, -36]]), M.fur, {puff: 3}); s.poly(W([[6, -43], [8, -55], [10.4, -60], [13, -53], [13.6, -42]]), M.ear, {flat: true, lift: -.2})
+    s.poly(W([[-13, -41], [-7, -41.8], [5, -42], [14, -41.8], [19.6, -38], [21.4, -29], [22, -23], [27, -16], [21.6, -16.4], [24, -7], [17.6, -9.6], [17, -1.6], [11.6, -5.4], [6, 0], [0, -3], [-7, -8], [-12, -18], [-15, -25], [-15.4, -34]].map(([x, y], i) => i > 0 && i < 4 ? [x, y - 3.8 + (i === 3 ? 2 : 0)] : [x, y])), M.fur, {flat: true, lift: 0})
     s.poly([[8, -29], [15, -31], [20.4, -24], [25, -16.6], [20.4, -17], [22.4, -8.4], [16.4, -11], [15.4, -3], [10, -8], [6, -15]], M.mane, {flat: true, lift: 0}); for (const q of [[[13, -24], [18.6, -21], [14.8, -17]], [[11, -16.6], [17, -13.6], [12.8, -8.4]]]) s.poly(q, M.mane, {flat: true, lift: 1.4}); s.line([[9.6, -28], [8, -18], [11, -8]], 1, M.fur, {lift: -2.4})
     s.poly([[-3, -44.6], [6, -45], [14.6, -42], [17, -37], [6, -36.6], [-3, -40]], M.fur, {flat: true, lift: 1.3}); s.line([[-10, -44], [-5, -45.6], [6, -46], [12, -44]], 1, M.fur, {lift: 2})
   })

@@ -1,5 +1,5 @@
 // The ring's creature in the moment its back is torn out of it: large, close, its face the only thing that has light. First roughs of the one picture, everything in the picture's own dots, 248 by 216
-import {MAT as M, Sheet, cloud, grain, smooth, zoomed} from "./paint.js"
+import {MAT as M, Sheet, cloud, grain, smooth, zoomed, nearer} from "./paint.js"
 import {clutch, sworn, fist, turned} from "./sword.js"
 import {sleeved} from "./stand.js"
 const {round, hypot, min, max, abs, PI, sin, cos} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane
@@ -104,7 +104,7 @@ function wing(s, root, elbow, tips, end) {
   for (const t of tips) s.group(() => s.line([elbow, [(elbow[0] + t[0]) / 2 + (t[1] - elbow[1]) * .08, (elbow[1] + t[1]) / 2 - (t[0] - elbow[0]) * .08], t], [2.4, 2, 1], FUR, {lift: 1.4}), M.dark, -1); s.group(() => s.line([root, elbow], [6, 4], FUR, {lift: 1}), M.dark, -1); s.line([elbow, [elbow[0] + 2, elbow[1] - 6]], [3, 1], BONE, {lift: 1})
 }
 // His arm, nearer to us and so larger: the same sleeve, cuff and hand he has in the cut, only drawn z times as large from his shoulder on. All points in the picture. S: his shoulder, E: his elbow, F: the middle of his fist; aim: which way what he holds goes through it; left: it's the arm on the left of the picture
-export const limb = ({S, E, F, z, aim = 90, view = "palm", kind = "reach", left = true, sword = null, tall = 0, lamp = 0, bend = 0}) => { const d = left ? -1 : 1, X = S[0] - d * 41 * z, Y = S[1] + 78 * z, own = ([x, y]) => [d * (x - X) / z, (y - Y) / z], off = fist([0, 0], aim, view, bend), f = own(F), elbow = own(E), wrist = [f[0] - off[0], f[1] - off[1]], put = (s, make) => s.lay(zoomed(z, make), round(X), round(Y), left)
+export const limb = ({S, E, F, z, aim = 90, view = "palm", kind = "reach", left = true, sword = null, tall = 0, lamp = 0, bend = 0}) => { const d = left ? -1 : 1, X = S[0] - d * 41 * z, Y = S[1] + 78 * z, own = ([x, y]) => [d * (x - X) / z, (y - Y) / z], off = fist([0, 0], aim, view, bend), f = own(F), elbow = own(E), wrist = [f[0] - off[0], f[1] - off[1]], put = (s, make) => s.lay(nearer(z, make), round(X * s.z), round(Y * s.z), left)
   return {sleeve: s => put(s, () => sleeved({kind, elbow, wrist, ...(tall && {tall})})), hand: s => put(s, () => sword ? sworn({elbow, wrist, aim, view, ...sword}) : clutch({elbow, wrist, aim, view, lamp, bend}))} }
 const FROM = {1: [-.6, -.65, .5], 2: [-.7, -.6, .5], 3: [-.3, -.8, .5], 4: [-.6, -.65, .5], 5: [-.6, -.65, .5], 6: [-.6, -.65, .5]}          // where the light comes from
 const LIMBS = {1: [{S: [83, 90], E: [102, 134], F: [54, 146], z: 1.35, aim: 92}], 2: [{S: [83, 90], E: [130, 152], F: [76, 180], z: 1.5, aim: 92}],

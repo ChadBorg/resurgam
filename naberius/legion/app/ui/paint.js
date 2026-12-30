@@ -20,6 +20,7 @@ export const smooth = (p, n = 6, closed = true) => {
 // Everything drawn inside comes out smaller, as he is at the back of the room. It's drawn anew, not shrunk: a line of one block stays one block
 let zoom = 1
 export const zoomed = (z, draw) => { const was = zoom; zoom = z; try { return draw() } finally { zoom = was } }
+export const nearer = (z, draw) => zoomed(zoom * z, draw)          // so much larger than what's round it
 export class Sheet {
   constructor(w, h, ox = 0, oy = 0) { if (zoom > 1) [w, h, ox, oy] = [w, h, ox, oy].map(v => Math.ceil(v * zoom)); this.z = zoom; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet

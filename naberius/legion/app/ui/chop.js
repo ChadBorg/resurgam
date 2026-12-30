@@ -8,15 +8,15 @@ export function sleeves(view) { const s = new Sheet(248, 216, 0, 0); for (const 
 const ARMS = {
   look: [{S: [83, 90], E: [104, 138], F: [58, 125], z: 1.3, aim: 90, kind: "folds"}],
   up: [{S: [86, 128], E: [84, 90], F: [124, 45], z: 1, aim: 90, bend: 20, view: "grips", kind: "reach", tall: 70, lamp: .6}, {S: [162, 128], E: [164, 92], F: [124, 57], z: 1, aim: 90, bend: 20, view: "grips", kind: "reach", left: false, tall: 70, lamp: .4}],
-  down: [{S: [86, 108], E: [74, 130], F: [124, 116], z: 1.25, aim: 90, bend: 10, view: "grips", lamp: .2, kind: "folds"}, {S: [162, 108], E: [174, 134], F: [124, 131], z: 1.25, aim: 90, bend: 10, view: "grips", lamp: 0, kind: "folds", left: false}],
+  down: [{S: [82, 96], E: [68, 134], F: [124, 131], z: 1.5, aim: 90, bend: 14, view: "grips", lamp: .4, kind: "folds"}, {S: [166, 96], E: [182, 138], F: [125, 147], z: 1.45, aim: 90, bend: 14, view: "grips", lamp: .1, kind: "folds", left: false}],
   through: [{S: [88, 126], E: [72, 166], F: [102, 190], z: 1.2, aim: 90, bend: 26, view: "grips", kind: "folds"}, {S: [160, 126], E: [176, 164], F: [147, 188], z: 1.2, aim: 90, bend: 26, view: "grips", kind: "folds", left: false}]}
 export function chop({view = "look", blade: cuts = 1} = {}) {
   const s = new Sheet(248, 216, 0, 0), hands = () => { for (const l of [...ARMS[view]].reverse()) limb(l).hand(s) }
   if (view === "look") { grip(s, [58, 106], [58, 148]); blade(s, {root: [57, 95], dir: -24, parts: [[21, 0], [18, 30], [17, -32], [32, 62]]}); profile(s, [56, 97], {k: 1.05, tip: -16}) }
-  if (view === "up") { blade(s, {root: [124, 23], dir: 4, parts: [[60, 0]], wide: 8}); grip(s, [124, 34], [124, 68], 6); facing(s, [124, 27], {k: .9}) }
-  if (view === "down") grip(s, [124, 106], [124, 146], 6)
+  if (view === "up") { blade(s, {root: [124, 18], dir: 4, parts: [[60, 0]], wide: 8}); grip(s, [124, 30], [124, 68], 6); facing(s, [124, 18], {k: .84}) }
+  if (view === "down") grip(s, [124, 118], [124, 162], 7)
   hands(); if (!cuts) return s
-  const o = new Sheet(248, 216, 0, 0); if (view === "down") { edge(o, [124, 102], [124, 38]); facing(o, [124, 100], {k: .62}) }
+  const o = new Sheet(248, 216, 0, 0); if (view === "down") { edge(o, [124, 106]); facing(o, [124, 104], {k: .7, open: .8}) }
   if (cuts === 2) for (let i = 0; i < o.data.length; i += 4) if (o.data[i]) { o.data[i] = M.white; o.data[i + 1] = o.data[i + 2] = 128; o.data[i + 3] = 255 }          // 2: only its shape, all white, to know which dots are its own
   return s.lay(o, 0, 0)
 }
