@@ -78,7 +78,7 @@ export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = fals
   if (rest) { const z = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, v = y - s.oy + 84; if (!z[i + 3] || v < 0) continue; if (z[i] === M.rim || v > 5) z[i + 3] = 0; else z[i + 3] = Math.max(1, z[i + 3] - 12 * v) } return s }
   if (!alone) { const z = s.data, Y = s.oy + Math.round(Math.max(a[1], b[1])); for (let y = Y - 3; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (z[i] === M.rim) z[i + 3] = 0 } s.poly([[a[0], a[1] - .6], [b[0], b[1] - .6], [b[0] - 2.4, b[1] + 7], [b[0] - 6, b[1] + 17], [a[0] + 6, a[1] + 17], [a[0] + 2.4, a[1] + 7]], M.pelt, {puff: 5, lift: -.8}); for (const [x, y, l] of [[-6, 0, 8], [-1, 2, 9], [4, -1, 8]]) s.line([[x, a[1] + y - 2], [x * .8 + .6, a[1] + y + l]], 1, M.pelt, {lift: -3}) }
   // the one at the side is pulled out over the edge of the collar: where it comes from there's nothing but dark
-  if (alone) { const z = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, u = x - s.ox; if (!z[i + 3] || u < -17) continue; const k = clamp((u + 17) / 9); if (k > .3 && (z[i] === M.rim || z[i] === M.lash) || k >= 1) { z[i] = M.dark; z[i + 3] = 100 } else z[i + 3] = Math.max(1, z[i + 3] - Math.round(46 * k)) } }
+  if (alone) { const z = s.data, Y = (a[1] + b[1]) / 2, H = Math.max(6, Math.abs(b[1] - a[1]) / 2); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, v = y - s.oy, e = clamp(Math.abs(v - Y) / H, 0, 1.6), u = x - s.ox + 2.6 * e * e + 1.3 * Math.sin(v * .9) + .8 * Math.sin(v * 2.3); if (!z[i + 3] || u < -20) continue; const k = clamp((u + 20) / 11); if (k >= 1) z[i + 3] = 0; else if (k > .3 && (z[i] === M.rim || z[i] === M.lash) || k > .8) { z[i] = M.dark; z[i + 3] = 84 } else z[i + 3] = Math.max(1, z[i + 3] - Math.round(56 * k)) } }
   return s
 }
 // What comes after it: it wells up over the edge of the collar, runs along the gold and down his shirt, stops at the belt until there's enough of it, goes on along the edge of the coat and hangs from the hem in drops. Dark, slow, and never straight.
@@ -142,6 +142,23 @@ export function soaks(s, {k = 1, cx = 0, deep = 40} = {}) {
     const side = x < 0 ? 0 : 1.7, lobe = Math.pow(Math.abs(Math.sin(a * .155 + side)), 1.6), end = Math.round(deep * k * (.52 + .48 * lobe) * Math.pow(1 - Math.pow(a / half, 3), .6))
     for (let v = 0; v < end && top + v < s.h; v++) { const i = ((top + v) * w + X) * 4; if (!cloth(i)) continue; const gold = d[i] === M.gold, rim = d[i] === M.rim, low = end - v; d[i] = M.throat; d[i + 3] = Math.max(1, Math.min(255, (rim ? 104 : gold ? 112 : low < 3 && lobe > .7 ? 116 : 56 + .22 * (d[i + 3] - 128)) - 1.5 * lit)) }
   }
+  return s
+}
+// And inside it's no clean black hole: from the edge at the back it runs down into the dark, in five thick runs, until one can't see it any more. off: where the collar ends above, in dots over the floor
+export function within(s, {k = 1, top = -103} = {}) {
+  if (k <= 0) return s
+  const d = s.data, w = s.w
+  for (let u = -14; u <= 14; u++) {
+    const X = u + s.ox, lobe = Math.pow(Math.abs(Math.sin(u * .52 + .7)), .8) * (.62 + .38 * Math.sin(u * 1.9 + 2)), len = Math.round(k * (9 + 27 * lobe)); if (X < 0 || X >= w) continue; let v = top; while (v < top + 14) { const i = ((v + s.oy) * w + X) * 4; if (d[i + 3] && (d[i] === M.lining || d[i] === M.dark)) break; v++ }
+    for (let q = 2; q < len; q++) { const i = ((v + q + s.oy) * w + X) * 4; if (!(d[i + 3] && (d[i] === M.lining || d[i] === M.dark))) continue; const wall = lobe < .34; d[i] = M.throat; d[i + 1] = d[i + 2] = 128; d[i + 3] = Math.max(1, Math.round((wall ? 58 : 92) - 1.7 * q + (len - q < 3 && !wall ? 34 : 0))) }
+  }
+  return s
+}
+// Where the front stands open, both edges are wet, and from the two corners in the middle it hangs down into the dark, thick, one longer than the other
+export function hangs(s, {k = 1, down = 0} = {}) {
+  if (k <= 0) return s
+  const d = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, v = y - s.oy + down; if (d[i + 3] && Math.abs(x - s.ox) < 17 && v < -72 && v > -126 && (d[i] === M.rim || d[i] === M.gold)) { d[i] = M.throat; d[i + 3] = 92 } }
+  for (const [l, w, e] of [[[[-9.4, -101], [-8.6, -95], [-7.6, -90], [-7.8, -101 + 19 * k]], [4, 3.4, 2, 3.4], -7.8], [[[8.6, -101], [8.4, -96], [7.6, -92], [7.4, -101 + 13 * k]], [3.6, 3, 2, 3], 7.4]]) { const L = l.map(([x, y]) => [x, y - down]); s.line(L, w, M.throat, {lift: -1.8}); s.line(L.slice(0, 3).map(([x, y]) => [x - .8, y]), 1, M.throat, {lift: .8}); const [x, y] = L[3]; s.dot(Math.round(x) - 1, Math.round(y) + 1, M.lash, 0, 2, 1) }
   return s
 }
 // Where it falls it stays, a dark puddle with one light on it

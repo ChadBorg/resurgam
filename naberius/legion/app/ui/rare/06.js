@@ -11,7 +11,7 @@ import {CX, GY, H, W, draw} from "../scene.js"
 import {carried} from "../tome.js"
 import {HANG, elbow as bend, pieces, upright} from "./him.js"
 import {laid, FOLDED, blind, clasp, crane, cuffed, dusk, fades, gone, hollow, lifts, lost, plain, plume, robe, wide, wine} from "./06-a.js"
-import {FREE, HEM, WRIST, bleeds, drop, grabs, high, howls, joins, neck, puddle, soaks, surge, tassel, tugs, wets} from "./06-b.js"
+import {FREE, HEM, WRIST, bleeds, drop, grabs, hangs, high, howls, joins, neck, puddle, soaks, surge, tassel, tugs, wets, within} from "./06-b.js"
 import {brisk, down, hum, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, U = -24
 const mix = (a, b, k) => (typeof a === "number" ? lerp(a, b, k) : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a && typeof a === "object" ? Object.fromEntries(Object.keys(a).map(j => [j, mix(a[j], b[j] ?? a[j], k)])) : a)
@@ -140,6 +140,7 @@ const floats = (f, n) => { const u = f.to - n, all = f.to - f.n, a = clamp((n - 
 const DIM = GROUPS(0, 0).map((g, i) => g.list.map((_, k) => [i + "," + k, 8 + (i * 7 + k * 3) % 26])).flat(), TURNS = [20, 52, 34, 8, 14, 40, 62, 46, 58], ROOSTS = ["aside", "short", "slack", "front", "cloak", "short", "tiny", "front", "cling"]
 // One of the flock from behind: no face, no ears from inside
 const deaf = s => { const e = new Sheet(s.w, s.h, s.ox, s.oy); e.data.set(s.data); const d = e.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && (d[i] === M.batEar || d[i] === M.white || d[i] === M.throat || d[i] === M.eye)) d[i] = M.batSkin; return e }
+const innards = n => (n < OFFS[0] + 4 || n >= T.wears ? 0 : R(5 * both((n - OFFS[0] - 4) / 24)) / 5)          // how wet the inside of the collar is
 export class Below {
   constructor(cave) { this.c = cave; this.n = 0 }
   get l() { return this.c.life }
@@ -169,8 +170,8 @@ export class Below {
     const low = k < .17 ? R(k * 48) / 48 : R(k * 24) / 24; return [...this.throne(n), ...this.heap(low, R(shut * 8) / 8, R(limp * 5) / 5, this.bird(n), tips(n), n), ...(low ? [] : this.blood(n, true))]
   }
   heap(k, shut, limp, inside, tip = 0, n = this.n) {
-    const o = {k, shut, limp, void: k === 0, tip}, low = clamp((k - .5) * 2), wet = n < T.slides || n >= T.wears ? 0 : R(6 * (1 - both((n - T.lies - 20) / (T.round - T.lies - 40)))) / 6, q = {k: wet, cx: R(17 * tip * clamp((k - .4) * 2)), deep: R(mix(40, 13, both((k - .3) / .7)))}, j = JSON.stringify([o, wet && q])
-    return [["own6back" + j, () => soaks(wine(robe(o), low), q), 0, 0], ...(inside || []), ["own6front" + j, () => soaks(wine(robe({...o, front: true}), low), q), 0, 0]]
+    const o = {k, shut, limp, void: k === 0, tip}, low = clamp((k - .5) * 2), wet = n < T.slides || n >= T.wears ? 0 : R(6 * (1 - both((n - T.lies - 20) / (T.round - T.lies - 40)))) / 6, q = {k: wet, inn: k < .5 ? innards(n) : 0, cx: R(17 * tip * clamp((k - .4) * 2)), deep: R(mix(40, 13, both((k - .3) / .7)))}, j = JSON.stringify([o, wet && q, q.inn])
+    return [["own6back" + j, () => within(soaks(wine(robe(o), low), q), {k: q.inn, top: -127}), 0, 0], ...(inside || []), ["own6front" + j, () => (k ? s => s : s => hangs(s, {k: q.inn}))(soaks(wine(robe({...o, front: true}), low), q)), 0, 0]]
   }
   // The three on the throne. They're only things now, and while somebody else dances they step back: edge and teeth go down. The one on the left goes on sinking for a while once he has let go of it, until its snout hangs over the edge
   throne(n) {
@@ -198,7 +199,7 @@ export class Below {
     const seat = d => { const a = A * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), k = m.open || 0, u = d * (31 + 8 * k), v = 9 + 2 * k, o = d < 0 ? LOW(m) : [0, 0], x = u * c - v * z + o[0], y = u * z + v * c + o[1], [ex, ey] = bends(m.chin), dx = d * (x + m.x) - 31, dy = y - 9; return {e: [R(ex + .3 * dx), R(ey + .7 * dy)], w: [R(31 + dx), R(m.chin + 9 + dy)], what: "over"} }
     const left = l.arm || two && !m.only && seat(-1) || m.left || m.arms || REST, right = r.arm || two && seat(1) || m.right || m.arms || REST, whose = [[left, -1], [right, 1]]
     const over = a => a.what === "over", up = a => over(a) || a.w[1] < a.e[1] - 6 && a.what !== "hang", spec = a => ({elbow: a.e, wrist: a.w, what: a.what, half: a.half || 0}), way = a => ({elbow: a.e, wrist: a.w, way: [a.w[0] - a.e[0], a.w[1] - a.e[1]]}), on = m.on || m.arms && !m.head && !m.behind, head = (dead, t) => ["own6m" + q4(dead) + "," + t, () => blind(middle({down: 0, lid: dead ? 0 : .4, tip: t, look: m.look || 0}), q4(dead))]
-    const worn = a => (up(a) ? null : spec(a)), P = pieces(upright(0, {armL: worn(left), armR: worn(right), collar: on ? undefined : {}, mid: null, left: l.on ? {tip: -6, lid: .5, x: 3, y: -2, ...l.pose} : null, right: r.on ? {tip: 4, lid: 0, x: 3, y: -2, ...r.pose, look: two || m.right || m.head ? -1 : 0} : null})).map(p => (p[0].startsWith("owncollar") ? ["own6" + p[0], () => hollow(p[1]()), ...p.slice(2)] : p))
+    const inn = innards(n), worn = a => (up(a) ? null : spec(a)), P = pieces(upright(0, {armL: worn(left), armR: worn(right), collar: on ? undefined : {}, mid: null, left: l.on ? {tip: -6, lid: .5, x: 3, y: -2, ...l.pose} : null, right: r.on ? {tip: 4, lid: 0, x: 3, y: -2, ...r.pose, look: two || m.right || m.head ? -1 : 0} : null})).map(p => (p[0].startsWith("owncollar") ? ["own6" + p[0] + "," + inn, () => within(hollow(p[1]()), {k: inn}), ...p.slice(2)] : p))
     if (n >= T.empty && n < T.on) {          // his hands go back up their sleeves, or come out of them; and his coat falls shut over his legs, or opens
       const v = n < T.neck ? both((n - T.empty) / 13) : 1 - both((n - T.nobody - 2) / 14), shut = R(v * 8) / 8, d = R(v * 15) * 2, q = {...HANG, way: [-1, 15], d}; O.push(["own6fig" + shut, () => figure({breath: 1, shut, sinks: shut}), 0, 0], ...P.slice(1).filter(p => !p[0].includes("whathang")), ...this.blood(n, true)); for (const f of [true, false]) O.push(["own6gone" + d, () => gone(q), 0, U, f], ["own6cuff", () => cuffed(q), 0, U, f]); return [...this.throne(n), ...O]
     }
