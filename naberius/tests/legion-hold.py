@@ -78,6 +78,33 @@ class PC:
             at = r["have"]
         return status, r
 
+    def serve(self, who, answer):
+        """This device can be looked into: answer(question) gives a dict, or (bytes, what it says about them)."""
+        box, line = self.box, []
+        def on(what):
+            while not box.bye.is_set() and self.lines[-1:] == [line]:
+                with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
+                    what()
+        def wait():
+            status, r = self.ask(who, "GET", f"/wait?v=1&after={line[0] if line else 0}&of={box.of}&look=1"); line[:] = [r["now"]] if status == 200 else line
+        def next_():
+            for a in self.ask(who, "GET", "/look/next")[1].get("asks", []):
+                threading.Thread(target=one, args=(a,), daemon=True).start()
+        def one(a):
+            r = answer(a)
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                self.raw(who, "POST", f"/look/piece?id={a['id']}&facts={urllib.parse.quote(r[1])}", r[0]) if isinstance(r, tuple) else self.ask(who, "POST", f"/look/answer?id={a['id']}", r)
+        self.lines.append(line)
+        for what in (wait, next_):
+            threading.Thread(target=on, args=(what,), daemon=True).start()
+        until(lambda: box.desk.state(who)[0] == "on")
+
+    def copy(self, who, at, seconds=20):
+        """Has the PC fetch that, and gives the copy when it is over."""
+        id_ = os.urandom(8).hex(); r = self.ask(who, "POST", "/look/copy", {"id": id_, "from": [at], "to": "box:"}); assert r[0] == 200, r
+        until(lambda: self.box.desk.jobs[id_]["state"] not in self.box.desk.OPEN, seconds)
+        return self.box.desk.jobs[id_]
+
     def files(self, folder=None):
         """{name: content}"""
         out, folder = {}, folder or self.folder
@@ -140,8 +167,41 @@ def held_open():
     p.off()
 
 
+class Film:
+    """A device with one file in it. piece(first, asked, data) may answer something else."""
+    def __init__(self, data, piece=None, **about):
+        self.data, self.piece, self.asked = data, piece or self.right, []
+        self.about = {"name": "x", "kind": "other", "size": len(data), "time": 1.7e9, "stamp": "s-1", **about}
+
+    def right(self, first, asked, data):
+        return data, f"{first} {len(data)} {len(self.data)} s-1"
+
+    def __call__(self, a):
+        if a["do"] != "read":
+            return {**self.about, "at": a["at"], "name": a["at"].rpartition("/")[2]}
+        first, asked = a.get("first", 0), a["size"]; self.asked.append((first, asked))
+        return self.piece(first, asked, self.data[first:first + asked])
+
+
+def odd_pieces():
+    """What comes from another device is a piece of that file, and the one that was asked for, or it isn't taken."""
+    p, data = PC("pieces", "go"), random.Random(2).randbytes(2_500_000)
+    def once(wrong):
+        """The second piece is wrong once."""
+        def piece(first, asked, block):
+            if first == 1 << 18 and not done:
+                done.append(first); return wrong(first, block)
+            return film.right(first, asked, block)
+        done = []; film = Film(data, piece); return film
+    for n, (name, wrong) in enumerate({"too short": lambda first, b: (b[:-1000], f"{first} {len(b) - 1000} {len(data)} s-1"), "from another spot": lambda first, b: (data[first + 500:first + 500 + len(b)], f"{first + 500} {len(b)} {len(data)} s-1"),
+                                       "shorter than it says": lambda first, b: (b[:-1], f"{first} {len(b)} {len(data)} s-1"), "empty": lambda first, b: (b"", f"{first} 0 {len(data)} s-1"), "with words that mean nothing": lambda first, b: (b, "what?")}.items()):
+        p.serve("go", once(wrong)); j = p.copy("go", f"go:/{n}.bin"); want(f"a piece {name}: fetched again, and the file is right", (j["state"], p.files().get(f"{n}.bin") == data), ("done", True))
+    p.serve("go", Film(data, lambda first, asked, b: (b[:-1], f"{first} {len(b) - 1} {len(data)} s-1"))); j = p.copy("go", "go:/never.bin", 4); want("always wrong: never called done", (j["state"] == "done", [n for n in p.files() if "never" in n]), (False, []))
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open):
+for test in (one_name, held_open, odd_pieces):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

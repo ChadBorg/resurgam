@@ -89,7 +89,7 @@ class No(Exception):
 
 
 class Away(Exception):
-    """The PC can't be reached. why: tailscale (off on this device), silent, or slept."""
+    """The PC can't be reached. why: tailscale (off on this device), silent, slept, or odd (what came isn't what was asked for)."""
     def __init__(self, why="silent"):
         super().__init__(why)
         self.why = why
@@ -1719,8 +1719,12 @@ class Look:
     # reading
     def read(self, at, first=0, size=1 << 20, stamp=""):
         data, facts = self.get("read", at, first=first, size=size, stamp=stamp)
-        first, length, whole, stamp = facts.split(" ")
-        return data, {"first": int(first), "length": int(length), "size": int(whole), "stamp": stamp}
+        with contextlib.suppress(ValueError):
+            begun, length, whole, stamp = facts.split(" ")
+            f = {"first": int(begun), "length": int(length), "size": int(whole), "stamp": stamp}
+            if f["first"] == first and f["length"] == len(data) == min(size, BIG, f["size"] - first):
+                return data, f
+        raise Away("odd")                       # not the piece that was asked for: the rest of the file would slip
 
     def stream(self, at, first=0, last=None, stamp="", facts=None, halt=None):
         """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp. halt: an event that ends it, also while a piece is slow to come."""
@@ -5304,6 +5308,8 @@ def why_away(me, why):
         return f"Tailscale wants you to sign in again on {here}, so I can't reach the mother box." if network().get("BackendState") == "NeedsLogin" else f"Tailscale is off on {here}, so I can't reach the mother box."
     if why == "version":
         return "The mother box and this device have different versions of Legion. Update both."
+    if why == "odd":
+        return "What came from there wasn't the piece of the file I asked for."
     if up(me):
         return "Your PC is on, but Legion isn't running there. Sign in to Windows once."
     return "I can't reach the mother box right now."
