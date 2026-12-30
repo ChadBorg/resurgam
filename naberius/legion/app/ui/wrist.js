@@ -35,9 +35,9 @@ export function mouth(s, what, [cx, cy], a, n, [wx, wy], half = 8, deep = 2.6, {
       to.line(ring(deep - 1.2, PI / 2, 1.5 * PI), 1.4, M.pelt, {lift: -5})          // the shadow of the cuff
       to.sinews = [[between(.36)[1], W(-2, -B * .28), W(6, -B * .5)], [between(.62)[1], W(-2, A * .24), W(2.4, A * .3)]]
     },
-    after() {
+    after(own) {          // own: the dots of the hand without its wrist
       for (const p of to.sinews) to.line(p, 1, M.snout, {lift: -.6}); const b = W(-3.4, A - .4); to.dot(b[0] - 1, b[1] - 1, M.snout, .6, 2, 2)          // two sinews run on into the back of the hand, and the knob catches the light
-      to.line(arc(half - .2, deep, PI / 2, 1.5 * PI), 1.6, M.gold)
+      const {put} = to, W_ = to.w; to.put = (x, y, ...m) => { const k = y * W_ + x; if (!(own[k] || own[k - 1] || own[k + 1] || own[k - W_] || own[k + W_])) put.call(to, x, y, ...m) }; to.line(arc(half - .2, deep, PI / 2, 1.5 * PI), 1.6, M.gold); delete to.put          // the cuff's near edge, but never across the hand, where that folds back over it
     }
   }
 }
