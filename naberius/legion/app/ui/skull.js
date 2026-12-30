@@ -5,7 +5,8 @@ import {MAT as M} from "./paint.js"
 const TONE = {0: [M.dark, 0], 1: [M.claw, -6.6], 2: [M.claw, -5], 3: [M.claw, -3.2], 4: [M.claw, -1.6], 5: [M.claw, 0], 6: [M.claw, 1.8], 7: [M.claw, 3.6], 8: [M.claw, 5.4], 9: [M.claw, 7.4],
   a: [M.pelt, -5], b: [M.pelt, -2.8], c: [M.pelt, -1], d: [M.pelt, 1], e: [M.pelt, 4], f: [M.batRim, -1.4], g: [M.batRim, .6], q: [M.tongue, -5], r: [M.tongue, -3.6], s: [M.tongue, -2], t: [M.tongue, 0], u: [M.tongue, 5], l: [M.lash, 0], p: [M.claw, 5.6], A: [M.eye, .8], B: [M.eye, -1], w: [M.white, 1], x: [M.eye, -2]}
 // from the row TOP down, from LEFT to the right
-const TOP = -147, LEFT = -17, FACE = [
+export const TOP = -147, LEFT = -17
+const FACE = [
   "................................5789.",
   "...............................578998",
   ".............................57889886",

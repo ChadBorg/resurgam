@@ -189,7 +189,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
     collar(s, n); if (n < 80) skin(s, n, cheek)
     // as long as it screams its jaw shakes. It tears its mouth open twice: the second time one of the two strings in the corner of it is stretched too far and snaps, and that one hangs from then on. At the end the blood on its cheek has run off, its eyes open, and the fire in the dead one comes back
     const o = {red: RED, hot: .4 * lit, open: (keys(JAW, n) + (n > 74 && n < 83 ? .9 * Math.sin(n * .9) + .3 * Math.sin(n * 1.9) : 0)) / 11, torn: n < SNAPS_AT ? 0 : 1, weeps: keys(WEEPS, n), squeeze: n < 85 ? 1 : 0, whip: n >= SNAPS_AT && n < 84 && rows(WHIP, n), eye: n < 85 ? 1 : n < 86 ? .45 : .8}, [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1)
-    carried(s, chin, big, back, o); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back}); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n), face: "scream"}), (x, y) => x > 8 || y < -150); carried(s, chin, big, back, o, true)
+    carried(s, chin, big, back, o); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back}); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); carried(s, chin, big, back, o, true)
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
