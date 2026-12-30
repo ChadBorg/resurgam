@@ -6,14 +6,15 @@ const small = createRequire(import.meta.url)("./small.js"), left = {}
 const ui = process.argv[2], bad = [], want = (what, ok, more = "") => { if (!ok) bad.push(`${what} ${more}`.trim()) }
 const {HOW, ALWAYS, BURNS, FILES, Ear} = await import(pathToFileURL(ui + "/heard.js"))
 const code = readdirSync(ui).filter(f => f.endsWith(".js")), called = new Map(), dir = ui + "/sound", there = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith(".wav")).map(f => f.slice(0, -4)) : []
-for (const f of code) { const t = readFileSync(`${ui}/${f}`, "utf8"); for (const m of t.matchAll(/onSound\?\.\(([^)]*)\)/g)) { const n = [...m[1].matchAll(/"([^"]+)"/g)].map(q => q[1]); want("a sound without a name of its own:", n.length, `${f}: ${m[0]}`); for (const w of n) called.set(w, f) } }
+for (const f of code) { const t = readFileSync(`${ui}/${f}`, "utf8"); for (const m of t.matchAll(/onSound\?\.\(([^)]*)\)/g)) { const n = [...m[1].matchAll(/"([^"]+)"/g)].map(q => q[1]); want("a sound without a name of its own:", n.length || /^e\.snd\b/.test(m[1]) && /\bsnd: /.test(t), `${f}: ${m[0]}`); for (const w of n) called.set(w, f) }
+  for (const m of t.matchAll(/\bsnd: ([^,}]+)|\bSND = \[([^\]]+)\]/g)) for (const q of (m[1] || m[2]).matchAll(/"([^"]+)"/g)) called.set(q[1], f) }          // a film says beside each of its moments what is heard with it
 want("nobody calls anything", called.size > 9, `only ${called.size}`)
 for (const [n, f] of called) want("called, but nobody knows it:", HOW[n], `${n} in ${f}`)
 const own = [...readFileSync(ui + "/heard.js", "utf8").matchAll(/\["(\w+)", \d+, \d+\]/g)].map(m => m[1])          // breath and drops come by themselves
 for (const n of Object.keys(HOW)) want("known, but nobody calls it:", called.has(n) || own.includes(n), n)
 want("recordings", there.length > 9, `only ${there.length} in ui/sound`)
 for (const n of FILES) want("no recording:", there.includes(n), n)
-for (const n of there) want("a recording that nobody plays:", FILES.includes(n), n)
+for (const n of there) want("a recording that nobody plays:", FILES.includes(n) || Object.values(HOW).some(h => h[0].includes(n)), n)          // a scene that is kept out for now (PLAYS) leaves its own where they are, they only aren't loaded
 let all = 0; for (const n of there) {
   const b = readFileSync(`${dir}/${n}.wav`), s = new Int16Array(b.buffer.slice(b.byteOffset + 44, b.byteOffset + b.length - b.length % 2)), most = s.reduce((m, v) => Math.max(m, Math.abs(v)), 0); all += b.length
   want("not 16 bit PCM with one channel:", b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 36, 40) === "data" && b.readUInt16LE(20) === 1 && b.readUInt16LE(22) === 1 && b.readUInt16LE(34) === 16, n); want("nothing to hear in it:", most > 1500, n); want("begins or ends with a crack:", ["fire", "room", "burns"].includes(n) || Math.abs(s[0]) < 400 && Math.abs(s[s.length - 1]) < 400, n)
@@ -23,7 +24,8 @@ for (const n of there) left[n] = small.left(small.sides(readFileSync(`${dir}/${n
 const db = v => 20 * Math.log10(v), within = (v, [a, z]) => v > a && v < z
 for (const [n, [of, v]] of Object.entries(HOW)) for (const f of of) if (left[f]) { const l = left[f].most + db(v); want("too little or too much of it above 300 Hz:", within(l, small.OWN[n] || small.DEED), `${f} ${l.toFixed(1)} LUFS`) }
 { const l = 10 * Math.log10(ALWAYS.reduce((s, [n, v]) => s + 10 ** (((left[n]?.all ?? -99) + db(v)) / 10), 0)); want("the cave by itself, above 300 Hz:", within(l, small.CAVE), `${l.toFixed(1)} LUFS`) }
-want("too much for the app:", all < 6e6, `${(all / 1e6).toFixed(1)} MB`)
+// A budget of our own, no wall in the app. It was 6 MB; 28 recordings of the revolver and the sword came on top: 1.4 MB more memory, 0.01 s more to load (measured on the Go, not on a Thor). Before it goes up again: which old ones can go?
+want("too much for the app:", all < 7e6, `${(all / 1e6).toFixed(1)} MB`)
 for (const l of [...ALWAYS, BURNS]) want("a loop:", FILES.includes(l[0]) && l[1] > 0 && l[1] <= 1, l[0])
 // the ear itself, with a shell that only writes down
 let id = 0; const on = new Map(), heard = []; globalThis.Shell = {sounds: async names => ({ok: true, missing: [], names}), sound: (n, o) => { heard.push([n, o]); if (o.loop) on.set(++id, n); return id }, hush: i => on.delete(i)}
