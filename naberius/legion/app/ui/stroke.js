@@ -6,7 +6,7 @@ const mix = (a, b, k) => typeof b === "number" ? (a ?? 0) + (b - (a ?? 0)) * k :
 // What the rest of him does: his heads and the arm with the book, which swings against the sword
 const REST = {
   still: {left: {tip: -6, x: 0, y: 0, jaw: 0}, mid: {look: 0, down: 0, x: 0, y: 0, tip: 0, jaw: 0}, right: {tip: 0, x: 0, y: 0, jaw: 0}, armR: {elbow: [48, -52], wrist: [45, -40], what: "case", sleeve: "hangs"}, book: {x: 45, y: -32, lean: -2}, hem: 0},
-  loaded: {left: {tip: -10, x: -3, y: -3, jaw: 0}, mid: {look: -1, down: 0, x: -2, y: 0, tip: 6, jaw: 0}, right: {tip: -8, x: 0, y: 0, jaw: 0}, armR: {elbow: [60, -68], wrist: [66, -52], what: "case", sleeve: "leans"}, book: {x: 66, y: -44, lean: 4}, hem: 0},
+  loaded: {left: {tip: -8, x: -1, y: 1, jaw: 0}, mid: {look: -1, down: 0, x: -2, y: 0, tip: 6, jaw: 0}, right: {tip: -8, x: 0, y: 0, jaw: 0}, armR: {elbow: [60, -68], wrist: [66, -52], what: "case", sleeve: "leans"}, book: {x: 66, y: -44, lean: 4}, hem: 0},
   struck: {left: {tip: -8, x: -1, y: 3, jaw: .8}, mid: {look: 1, down: 0, x: 0, y: 4, tip: -8, jaw: 1}, right: {tip: 12, x: 0, y: 3, jaw: .8}, armR: {elbow: [76, -88], wrist: [90, -78], what: "case", sleeve: "leans"}, book: {x: 92, y: -71, lean: -12}, hem: 3},
   spent: {left: {tip: -10, x: 0, y: 0, jaw: 0}, mid: {look: 1, down: 1, x: 2, y: 2, tip: -6, jaw: 0}, right: {tip: 8, x: 0, y: 0, jaw: 0}, armR: {elbow: [60, -56], wrist: [64, -43], what: "case", sleeve: "hangs"}, book: {x: 64, y: -35, lean: 0}, hem: 0}}
 // The blade's way in the cut. k: 1 when it begins, 0 when it's through. His fist comes down on the same round line, so the bow it leaves behind and the pictures before it are one movement
@@ -17,11 +17,11 @@ const LEFT = gone => ({from: FROM, shift: DOWN, aim: 189, at: THROUGH, gone})
 export const KEYS = [
   {n: 0, to: "still>loaded", go: [0, 0, 0], at: [43, 116], elbow: [80, 122], aim: 92, away: 1, view: "palm", sleeve: "reach"},
   {n: 4, to: "still>loaded", go: [16, 9, 4], at: [46, 104], elbow: [74, 118], aim: 82, away: .82, view: "palm", sleeve: "reach"},
-  {n: 8, to: "still>loaded", go: [24, 18, 14], at: [62, 72], elbow: [62, 116], aim: 54, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
-  {n: 12, to: "still>loaded", go: [24, 24, 24], at: [87, 47], elbow: [72, 91], aim: 30, away: .6, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
-  {n: 22, to: "loaded>struck", go: [0, 0, 0], at: [88, 46], elbow: [72, 90], aim: 28, away: .58, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
-  {n: 24, to: "loaded>struck", go: [16, 8, 0], at: [88, 46], elbow: [70, 91], aim: 28, away: .58, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
-  {n: 25, to: "loaded>struck", go: [24, 17, 1], at: [86, 54], elbow: [62, 96], aim: 33, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 8, to: "still>loaded", go: [24, 18, 14], at: [59, 70], elbow: [61, 115], aim: 54, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 12, to: "still>loaded", go: [24, 24, 24], at: [80, 40], elbow: [67, 87], aim: 26, away: .57, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 22, to: "loaded>struck", go: [0, 0, 0], at: [81, 39], elbow: [67, 86], aim: 24, away: .56, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 24, to: "loaded>struck", go: [16, 8, 0], at: [81, 39], elbow: [66, 87], aim: 24, away: .56, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
+  {n: 25, to: "loaded>struck", go: [24, 17, 1], at: [82, 51], elbow: [59, 95], aim: 31, away: .65, view: "long", sleeve: "reach", lamp: 1.6},
   {n: 26, to: "loaded>struck", go: [24, 22, 9], at: [84, 80], elbow: [50, 109], aim: 52, away: .85, view: "long", sleeve: "reach", lamp: .8},
   {n: 27, to: "loaded>struck", go: [24, 24, 16], elbow: [44, 121], view: "long", sleeve: "folds", ...bowed(.62)},
   {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [43, 131], view: "long", sleeve: "folds", ...bowed(.27)},

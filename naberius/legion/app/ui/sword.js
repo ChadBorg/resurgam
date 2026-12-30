@@ -96,23 +96,23 @@ function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false, lamp = 0
   const skin = (p, l) => s.poly(p.map(to), M.snout, {flat: true, lift: light + l})
   if (behind) return
   return solid(s, 1, () => {
-    const F = [[8.8, 4.2, -6.8, 3.3, -.6], [2.7, 5.2, -8.4, 3.1, -.4], [-3.3, 4.4, -7.8, 3, 0], [-8.9, 2, -5.4, 2.7, .6]]          // each finger: along the grip, its knuckle, its lower end, half its width, how far its end is moved: they draw together
+    const F = [[8.6, 4.2, -5.6, 3.3, -.3], [2.6, 5.2, -6.6, 3.1, -.2], [-3.3, 4.4, -6, 3, .1], [-8.9, 2, -4.2, 2.7, .5]]          // each finger: along the grip, its knuckle, its lower end, half its width, how far its end is moved: they draw together
     h.plane([W(-1.4, 5.4), two(W(0, 6), [12, 10], .6), [12.2, 9], [12.6, 3], [-12, 1], [-12.4, 5.4], two(W(0, -6), [-12.6, 6], .5), W(-1.4, -5.4)]); h.plane([W(-1.4, 5.4), W(1, 5.4), W(1, -5.4), W(-1.4, -5.4)], -4)
     skin([W(2, 4), [10.8, 8.4], [11.4, 1], [-11, -.6], [-11.4, 4.6], W(2, -4)], -1.9); skin([W(5, 3), [9.6, 7.8], [9.8, 4.8], [-3, 5.6], W(6, -2)], -.9); skin([W(2, 4), W(4.4, 4), W(4, -4), W(2, -4)], -2.8); for (const [u, v] of [[6, 7.4], [-.4, 8.2], [-6.4, 6.6]]) s.line([[u, v], two([u, v], W(3, 0), .55)].map(to), 1, M.snout, {lift: light - 2.4})
     for (const [u, v, q, e, m] of F) { const r = p => p.map(to), c = u + m
       s.poly(r([[u - e, v - 1], [u - e * .5, v + 1.6], [u + e * .5, v + 1.6], [u + e, v - 1], [u + e + m * .5, (v + q) / 2], [c + e - .4, q + 2.6], [c + e * .5, q + .4], [c - e * .5, q + .4], [c - e + .4, q + 2.6], [u - e + m * .5, (v + q) / 2]]), M.pelt, {flat: true, lift: .6})
       skin([[u - e + .8, v - .4], [u - e * .4, v + 1], [u + e * .4, v + 1], [u + e - .9, v - .4], [u + e - .9 + m * .5, (v + q) / 2 + .6], [u - e + .9 + m * .5, (v + q) / 2 + .6]], -1.2); skin([[u - e + 1 + m * .5, (v + q) / 2 + 1], [u + e - 1 + m * .5, (v + q) / 2 + 1], [c + e - 1.4, q + 3.4], [c - e + 1.4, q + 3.4]], -2.1)
       s.line(r([[u - 1.5, v - .4], [u + .7, v - .4]]), 2, M.snout, {lift: light + .5})
-      s.line(r([[c + 1, q + 1.8], [c - .6, q + .2], [c - 2.6, q - .8]]), [2.2, 1.9, .9], M.claw, {lift: claw - .5}) }
-    for (let i = 0; i < 3; i++) { const [u, v, q0, e, m] = F[i], [, , q1] = F[i + 1], q = Math.max(q0, q1), x = u - e; h.seam([[x + .2, v - 2.4], [x + m * .4, (v + q) / 2], [x + m, q]]) }
-    // the thumb comes out of the back of the hand, over the handle, and lies close along the first finger: as thin as that one, with a light edge of its own on the side of the guard, and its claw below
-    const T = [W(6, 3.6), [12.8, 8.4], [14.8, 3.6], [14.5, -1.4], [12.6, -4.6]].map(to); s.line(T, [6.6, 6, 5.6, 5.2, 4.2], M.pelt, {flat: true, lift: -3.6}); s.line(T, [4.6, 4.2, 3.8, 3.4, 2.6], M.snout, {flat: true, lift: light - .5}); s.line([[13.4, 9], [15.8, 4], [15.6, -1]].map(to), [1.2, 1.8, 1.2], M.snout, {lift: light + 1.7})
-    s.line([[13.2, -4.2], [11.6, -6.6], [9.6, -8]].map(to), [2.4, 1.9, .9], M.claw, {lift: claw})
+      skin([[c - e + 1, q + 2.8], [c + e - 1, q + 2.8], [c + e * .5, q + .8], [c - e * .5, q + .8]], -4) }          // it bends away from us under the handle, into its own shadow; its claw is in his palm
+    for (let i = 0; i < 3; i++) { const [u, v, q0, e, m] = F[i], [, , q1] = F[i + 1], q = Math.max(q0, q1), x = u - e; h.seam([[x + .2, v - 2.4], [x + m * .4, (v + q) / 2], [x + m, q]]); s.line([[x + .3, 1], [x + .3, -2.4]].map(to), 1, M.eye, {flat: true, lift: -2}) }          // between them one sees the red of the handle
+    // the thumb: its ball is a part of the back of the hand; one only sees where it bends over the handle, close beside the first finger, and its last joint, which goes under like the others
+    h.seam([[12.4, 7.4], [12.2, 3], [12, -3.4]]); s.line([[12.6, 8.4], [15, 4.4], [15, 0], [13.8, -3.6]].map(to), [5, 5, 4.6, 3.8], M.pelt, {flat: true, lift: .4}); skin([[12.4, 8.2], [15.4, 7], [17, 3.8], [16.6, 1.6], [13.6, 2.4]], -.4); s.line([[14.2, 1], [16.6, .4]].map(to), 1, M.snout, {lift: light - 3.4}); s.line([[15.4, 6.4], [16.6, 3.6]].map(to), 1.6, M.snout, {lift: light + 1.2}); s.line([[13.4, -3], [15, -2.4]].map(to), 2, M.pelt, {lift: -2.4})
   }, {gap: 2})
 }
 // Where the handle goes into the fist it goes into the dark: no light edge of the hand across it, and the fist's shadow on the first dots of it. Otherwise the hand lies ON it. bare: the picture before his hand came
 function sinks(s, bare, [X, Y], aim) {
   const d = s.data, a = aim * R, c = Math.cos(a), n = Math.sin(a), isHand = i => d[i] !== bare[i] || d[i + 1] !== bare[i + 1] || d[i + 2] !== bare[i + 2] || d[i + 3] !== bare[i + 3]
+  for (let u = -16; u < 18; u += .5) for (let v = -12; v < -1; v += .5) { const x = Math.round(X + u * c - v * n) + s.ox, y = Math.round(Y - u * n - v * c) + s.oy, i = (y * s.w + x) * 4; if (d[i] === M.rim && isHand(i)) s.put(x, y, M.dark, 0, 0, -2) }          // under his fingers there's shadow and no light edge
   for (const side of [-1, 1]) for (let v = -5; v <= 5; v += .5) {
     let last = null; for (let u = 0; u < 25; u += .5) { const w = u * side, x = Math.round(X + w * c - v * n) + s.ox, y = Math.round(Y - w * n - v * c) + s.oy, i = (y * s.w + x) * 4; if (isHand(i)) last = u }          // how far his hand reaches over it on this line
     if (last == null || last > 22) continue
@@ -138,12 +138,12 @@ export function bow({aim = 192, from = -130, shift = [0, -30], part = "front", t
   const put = (X, Y, m, l) => s.put(X + 165, Y + 210, m, 0, 0, l)
   for (const [X, Y, k, f, d] of seen.values()) {
     const lane = floor(d / 1.6), long = soft(lane * 7.3 + 3, k * 5 + lane * 1.9), fine = soft(lane * 3.1, k * 9 + 40)          // each lane of it, a dot or two wide, has its own light and its own tears, long ones
-    if (f > .24 && long < (f - .24) * 1.02 + k * .12 || gone && long < gone * (.45 + 1.3 * k + .5 * f)) continue
+    if (f > .16 && long < (f - .16) * (1.02 + .9 * max(0, 1 - k * 5)) + k * .12 || gone && long < gone * (.45 + 1.3 * k + .5 * f)) continue
     if (gone) { put(X, Y + round(gone * 7 * (1 - fine)), long > .72 ? M.eye : M.throat, (long > .72 ? -1.6 : -.8) - 1.2 * k - 1.6 * gone); continue }
     if (d < 1 && k < .9) { k < .34 ? put(X, Y, M.batRim, 1.2 - k * 5) : put(X, Y, M.eye, -.4 - 2.4 * k); continue }          // the way of the point itself
-    if (k < .01 + .2 * max(0, fine - .3) ** 1.5) put(X, Y, long > .5 ? M.batRim : M.pelt, long > .5 ? -.6 - 12 * k : 1.8)          // still the blade
-    else if (long > .66 && k < .75) put(X, Y, M.eye, -.7 - 2.2 * k)          // blood that catches the light
-    else put(X, Y, M.throat, (long > .5 ? .5 : long > .34 ? -.7 : -2) - 1.1 * k + (k < .3 ? .4 : 0))
+    if (d < 2.6 && k < .8) put(X, Y, M.eye, -.2 - 2.4 * k)          // the brightest blood is one line, right behind the point
+    else if (long > .7 && k < .6 && f < .5) put(X, Y, M.eye, -1.8 - 1.8 * k)
+    else put(X, Y, M.throat, (long > .5 ? .2 : long > .34 ? -.9 : -2) - 1.1 * k - 1.6 * f * (1 - k) + (k < .3 ? .3 : 0))
   }
   // what the point has thrown off: threads and drops just outside the bow, long along the way
   if (part === "front" && !gone) for (const [k, out, l] of [[.035, 5, 5], [.09, 3, 3], [.13, 8, 4], [.2, 4, 6], [.27, 9, 3], [.33, 4, 3]]) { const a = aim + from * k, H = [shift[0] * k ** 1.3, shift[1] * k ** 1.3], at = r => { const [x, y] = turned([ROOT + LONG + HOLD + out, r], a); return [H[0] + x, H[1] + y] }; s.line([at(0), at(-l)], [2, 1], M.eye, {flat: true, lift: -.9 - 3 * k}) }
