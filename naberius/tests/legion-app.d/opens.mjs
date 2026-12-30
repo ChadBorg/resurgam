@@ -26,5 +26,15 @@ for (const n of await at(() => Object.keys(pages))) {
     want(`${what}, and back: where one was`, r.same && r.back && r.back.i === r.old.i && r.back.n === r.old.n && r.back.high === r.old.high && r.back.lines.join("|") === r.old.lines.join("|"), JSON.stringify([r.same, r.old.i, r.back?.i, r.old.high, r.back?.high, r.old.lines[0], r.back?.lines[0]]))
   }
 }
+// Through a short page into a long one, and pressed before the next picture was drawn: the list goes to the line one has chosen, exactly as far as with a pause in between (a very busy machine showed it)
+const pressed = await at(async () => {
+  const M = main, P = M.filesPage(from["a plain list"]), out = []; M.open(P); await P.load(); await rest(); const L = M.list, n = L.n, is = () => [L.i, L.rows.has(L.i), Math.round(L.box.scrollTop)].join(" ")
+  for (const [what, lengths] of [["the same length", [n]], ["a short one in between", [3, n]], ["an empty one in between", [0, n]], ["a shorter one", [20]]]) {
+    L.set(lengths.at(-1), 0, 0); await rest(); L.go(L.n - 1); await rest(); const calm = is()
+    L.set(n, 0, 0); await rest(); L.go(n - 1); await rest(); for (const k of lengths) L.set(k, 0, 0); L.go(L.n - 1); await rest(); out.push([what, calm, is()])
+  }
+  return out
+})
+for (const [what, calm, quick] of pressed) want(`opened and pressed in one picture, ${what}: the list goes where one has pressed`, calm === quick && calm.includes("true"), calm + " / " + quick)
 want("no errors in the page", !L.errors.length, [...new Set(L.errors)].join(" "))
 await L.close(); if (bad.length) { console.log(`From page to page: ${bad.length} of ${all} wrong\n  ` + bad.slice(0, 40).join("\n  ")); process.exit(1) } console.log(`From page to page: ${all} things are as they should be.`)
