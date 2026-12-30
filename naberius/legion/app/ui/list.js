@@ -27,7 +27,7 @@ export class List {
   // Where one stands, in points from the beginning of the list
   spot(i = this.i) { return [i % this.cols * this.cell, Math.floor(i / this.cols) * this.tall] }
   // A row that's no longer seen is used again, also by other pages: nothing of what it was may stick to it, and no name that was a spell
-  off(r) { r.remove(); r.classList.remove("day", "sub", "last", "drops"); if (r.casts) { for (const s of r.casts) { s.lit = false; s.settles() } r.casts = null; r.key = "" } if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
+  off(r) { r.remove(); r.classList.remove("day", "sub", "last", "drops", "patch", "ver"); if (r.casts) { for (const s of r.casts) { s.lit = false; s.settles() } r.casts = null; r.key = "" } if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
   clear() { for (const r of this.rows.values()) this.off(r); this.rows.clear() }
   set(n, i = 0, top = null, wall = false) { cancelAnimationFrame(this.soon); this.soon = 0; this.was = null; this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
   // Between a plain list and a wall of pictures nothing is drawn until set() says what there is: with the old number and the old place the new page would be asked for lines it hasn't got, and break off.

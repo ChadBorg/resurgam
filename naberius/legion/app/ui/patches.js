@@ -1,0 +1,83 @@
+// "Patch notes" in the settings: what each version brought, the newest on top, the way games write it. The words stand in patch-notes.js.
+// A version's number is cut into the wall, a thin line leads over to its day. The newest lies open, the others are folded: A or a tap opens them, and folds them again.
+// Two lines stand on one course of the wall. What has no room in one line goes on in the next: nothing is ever cut off, however narrow the page is.
+import {el, fill} from "./dom.js"
+import {Main} from "./main.js"
+import {NOTES} from "./patch-notes.js"
+import {canvas, stamp, sign, shine} from "./small.js"
+import {called, from} from "./fresh.js"
+// The groups in their order, and what hangs beside each: an egg that breaks open, a claw on the whetstone, a cut that has been sewn up
+export const GROUPS = {New: "hatched", Better: "whetted", Fixed: "sewn"}
+export const patches = (text = NOTES) => text.trim().split(/\n\n+/).map(b => {
+  const [head, ...l] = b.split("\n"), [number, date] = head.split(/\s+/), all = new Map(); let g = null; for (const x of l) if (x.startsWith("- ")) g?.push(x.slice(2)); else all.set(x, g = [])
+  return {number, date, groups: Object.keys(GROUPS).filter(k => all.get(k)?.length).map(name => ({name, notes: all.get(name)}))}
+})
+// The words in lines, each as wide as there's room. Only a word that is longer than a whole line is cut
+export const wraps = (words, room, wide) => {
+  const out = []; let l = ""; for (let w of words.split(" ")) { if (l && wide(l + " " + w) > room) { out.push(l); l = "" } l = l ? l + " " + w : w; while (l.length > 1 && !l.includes(" ") && wide(l) > room) { let k = l.length - 1; while (k > 1 && wide(l.slice(0, k)) > room) k--; out.push(l.slice(0, k)); l = l.slice(k) } } return l ? [...out, l] : out
+}
+// The rows of the page. A version is one, and if it's open its words follow, two lines to a row, each group from the beginning of a row. n: which of its lines a row begins with, so the place is found again when the lines break elsewhere
+export const flat = (list, open, room, wide) => list.flatMap(v => {
+  const rows = [{v, n: -1}]; if (!open.has(v.number)) return rows; let n = 0
+  for (const g of v.groups) { const l = [{head: true, t: g.name, n}, ...g.notes.flatMap(t => { n++; return wraps(t, room, wide).map((t, i) => ({t, first: !i, n})) })]; for (let i = 0; i < l.length; i += 2) rows.push({v, g: i ? null : g, n: l[i].n, lines: l.slice(i, i + 2)}) } return rows
+})
+// ---- what's cut into the stone
+// The numbers as claws would cut them: broad in the middle of a stroke, and out to a point
+const CUT = {
+  0: ["...##....", ".######..", "####.###.", "###...###", "###...###", "###...###", "###...###", "###...###", "###...###", "###...###", "###...###", "###...###", ".###.###.", "..#####..", "...##...."],
+  1: ["...##.", ".####.", "#####.", "##.##.", "...##.", "..###.", "..###.", "..###.", "..###.", "..###.", "..###.", "..###.", "...##.", "...##.", "....#."],
+  2: ["..#####..", ".#######.", "###..####", "##....###", "#.....###", "......###", ".....###.", "....####.", "...####..", "..####...", ".####....", ".###....#", "#########", "########.", "...####.."],
+  3: ["..#####..", ".#######.", "###..####", "#.....###", "......###", ".....###.", "...####..", "...#####.", ".....####", "......###", "......###", "......###", "##..####.", ".######..", "..###...."],
+  4: ["....##...", "...##....", "...##....", "..###....", "..##..#..", ".###.##..", ".##..###.", "###..###.", "#########", "#########", "..######.", ".....###.", ".....###.", "......##.", "......#.."],
+  5: [".#######.", "########.", "###......", "###......", "###......", "#######..", "########.", "##...####", "......###", "......###", "......###", "#.....###", "##..####.", ".######..", "...##...."],
+  6: ["......##.", "....###..", "..####...", ".####....", ".###.....", "###......", "###.###..", "########.", "####.####", "###...###", "###...###", "###...###", ".###.###.", "..#####..", "....#...."],
+  7: [".########", "#########", "########.", "#....###.", ".....###.", "....###..", "....###..", "...###...", "...###...", "..###....", "..###....", "..###....", "..##.....", "..##.....", "..#......"],
+  8: ["...###...", ".#######.", "###..####", "###...###", "####..##.", ".######..", "..#####..", ".########", "###..####", "##....###", "##....###", "###...###", "####.###.", ".######..", "...##...."],
+  9: ["....#....", "..#####..", ".###.###.", "###...###", "###...###", "###...###", "####.####", ".########", "..###.###", "......###", ".....###.", "....####.", "...####..", "..###....", ".##......"],
+  ".": ["", "", "", "", "", "", "", "", "", "", "", "", ".##", "###", "##."]}
+const HIGH = 15, wideOf = r => Math.max(...r.map(q => q.length))
+// shade in the cut above and left of a stroke, its ground, the side that catches the light; and the lip outside. Folded: dry stone dust lies in it. Open: blood stands in it. By how near the candle is
+const DRY = [["#1b1719", "#4a3f3d", "#75655b", "#1d1a23"], ["#2b2224", "#6a5a50", "#a3917f", "#2a2530"], ["#3d2620", "#c9a06a", "#fff0d2", "#5f3a28"]], WET = [["#1c0508", "#7a1424", "#b02a34", "#1d1a23"], ["#2a070c", "#96192a", "#d63c3a", "#2a2530"], ["#36080f", "#c8252f", "#ff8a5c", "#5f3a28"]]
+export function numeral(text, open) {
+  const all = [...text].map(k => CUT[k] || CUT["."]), w = all.reduce((n, r) => n + wideOf(r) + 2, -2), c = canvas(w + 2, HIGH + 2, "cut"), on = new Set(); let x0 = 0
+  for (const r of all) { r.forEach((q, y) => [...q].forEach((k, x) => { if (k === "#") on.add((y + 1) * 256 + x + x0 + 1) })); x0 += wideOf(r) + 2 }
+  const at = (x, y) => on.has(y * 256 + x); c.paints = lit => stamp(c, `cut ${text}${open}${lit}`, g => {
+    const [shade, ground, side, lip] = (open ? WET : DRY)[lit]; for (let y = 0; y < HIGH + 2; y++) for (let x = 0; x < w + 2; x++) { const k = at(x, y) ? !at(x, y - 1) || !at(x - 1, y) && at(x + 1, y) ? shade : !at(x, y + 1) || !at(x + 1, y) ? side : ground : at(x, y - 1) || at(x - 1, y) ? lip : at(x + 1, y) || at(x, y + 1) ? "#030204" : ""; if (k) { g.fillStyle = k; g.fillRect(x, y, 1, 1) } }
+  }); return c
+}
+// What stands before each line: one of the flock, wings open, as small as it can be and still be one
+const BAT = ["#.....#", "##.#.##", "#######", ".#.#.#."], FUR = ["#5c4a50", "#8a6f6c", "#f0503f"]
+const bullet = () => { const c = canvas(7, 4, "bullet"); c.paints = lit => stamp(c, "bullet" + lit, g => { g.fillStyle = FUR[lit]; BAT.forEach((r, y) => [...r].forEach((k, x) => { if (k === "#") g.fillRect(x, y, 1, 1) })) }); return c }
+// Everything of a row that is painted goes with the light as one
+const both = l => ({paints(lit) { for (const c of l) if (c.paints) c.paints(lit); else shine(c, lit) }})
+const FONT = "500 16px Chakra", pen = document.createElement?.("canvas").getContext?.("2d"), wide = w => { pen.font = FONT; return pen.measureText(w).width }
+// How wide the picture beside a group and the bat before a line are, with the gaps behind them, and what a row keeps free at its ends: in points, as in app.css
+const LEFT = 23 + 4, BEFORE = 10, ENDS = 7
+Object.assign(Main.prototype, {
+  // What is open and where one was stays as long as the app is open
+  patchPage(way = ["Settings"]) {
+    const M = this, list = patches(), K = M.patched ||= {open: new Set([list[0].number]), at: null}; let all = [], laid = "", dropped = null
+    const lays = () => { const w = M.list.w || 280, room = (w - LEFT - BEFORE - ENDS) * M.u - 4, key = [room | 0, [...K.open], !!document.fonts?.check?.(FONT)].join(); if (key === laid) return false; const x = laid && all[M.list.i]; laid = key; all = flat(list, K.open, room, wide); if (x && M.page === P) M.list.i = find(x); return true }
+    const find = x => { let best = 0; all.forEach((r, i) => { if (r.v.number === x.v.number && r.n <= x.n) best = i }); return best }
+    const day = v => { const s = M.st?.version, d = s && called(s.number) === v.number && s.date || v.date, y = d.slice(0, 4); return from(d) + (+y === new Date().getFullYear() ? "" : ", " + y) }
+    const turns = i => {
+      const v = all[i].v, L = M.list, is = K.open.has(v.number), h = all.findIndex(r => r.v === v); if (is) K.open.delete(v.number); else { K.open.add(v.number); dropped = {v, t: performance.now()} }
+      L.i = h; laid = ""; lays(); const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide()
+    }
+    const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
+      comes() { if (!K.at || P.was) return; P.was = true; lays(); requestAnimationFrame(() => { if (M.page === P && K.at) { M.list.go(find(K.at)) } }) }, moved(i) { P.was = true; if (all[i]) K.at = all[i] },
+      sized() { if (lays()) M.refresh() },
+      draw(r, i) {
+        const x = all[i]; r.key = ""; r.word = r.nail = null; if (!x) return; const open = K.open.has(x.v.number); r.classList.add("patch", "plain"); r.classList.toggle("ver", !x.lines); r.classList.toggle("drops", !!x.lines && dropped?.v === x.v && performance.now() - dropped.t < 250)
+        if (!x.lines) { const c = numeral(x.v.number, open); r.sign = both([c]); return fill(r, el("div", {class: "number", role: "img", "aria-label": x.v.number}, c), el("i", {class: "rule"}), el("b", {class: "day"}, day(x.v)), el("i", {class: open ? "folds open" : "folds"})) }
+        const s = x.g && sign(GROUPS[x.g.name]), bats = x.lines.map(l => l.first && bullet()); r.sign = both([s, ...bats].filter(Boolean)); if (x.g) r.classList.remove("plain")
+        fill(r, el("span", {class: "icon wide"}, s), el("div", {class: "notes"}, x.lines.map((l, k) => l.head ? el("div", {class: "group"}, el("b", {}, l.t)) : el("div", {class: "note keep"}, bats[k], el("b", {}, l.t)))))
+      },
+      keys: i => [all[i] && ["a", K.open.has(all[i].v.number) ? "Fold" : "Open"], ["b", "Back"]].filter(Boolean),
+      // From version to version. A line of the one before stays in sight above it
+      jump(i, d) { const h = all.map((r, k) => r.lines ? -1 : k).filter(k => k >= 0), to = d > 0 ? h.find(k => k > i) ?? all.length - 1 : h.findLast(k => k < i) ?? 0; M.list.goal = Math.max(0, Math.min(all.length - M.list.see, to - 1)) * M.list.tall; return to }, word: i => all[i]?.v.number,
+      // A finger that only wanted to read or to push the page folds nothing: with it only the number does. The button does it from every line
+      press(b, i) { if (b === "a" && all[i] && (!all[i].lines || !M.touched)) return turns(i); if (b === "b") M.back() }}
+    return P
+  }
+})

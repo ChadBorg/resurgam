@@ -5,7 +5,7 @@ import {row} from "./pages.js"
 import {sign, line} from "./small.js"
 const AGES = 600_000, MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], EARLY = 8000
 export const called = n => `${Math.floor(n / 100) + 1}.${Math.floor(n / 10) % 10}.${n % 10}`           // 5 is 1.0.5, 15 is 1.1.5, 20 is 1.2.0, 100 is 2.0.0
-const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${MONTHS[d[1] - 1]} ${+d[2]}` : "" }
+export const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${MONTHS[d[1] - 1]} ${+d[2]}` : "" }
 const here = v => v.step === "ready" || v.step === "asks", wrong = v => v.step === "asks" || v.failed ? "" : v.words, lost = v => v.failed > 0 && !here(v) && v.step !== "putting", first = w => w.split(/\. (?=[A-Z])| \(/)[0].replace(/\.$/, ""), rest = w => /^\. ?(.*)/.exec(w.slice(first(w).length))?.[1]
 // Whether Legion opens again by itself, only the device itself can show. Until it has done so once, there's a way out beside the promise
 // wrong: with finding or fetching it. If it was with putting it in, v.failed is its number. lost: Android has refused it, and it's gone
@@ -19,7 +19,7 @@ Object.assign(Main.prototype, {
     if (v.open && !this.reborn) return this.page && this.reopened(); if (this.telling) return; const news = v.new?.length && !this.told, there = this.page?.newer, once = v.step === "ready" && (!v.may || v.waits) && !this.offered && !there && performance.now() - this.began < EARLY
     if (news && there && (this.geo.side || this.geo.up)) { this.told = true; Shell.update("seen"); return this.bell() }              // that page has it beside the list, if there is room beside it
     if (!news && !once) return; this.telling = true; while (this.layers.asking || this.torn) await new Promise(r => setTimeout(r, 500))
-    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen"); this.bell() }
+    if (news) { this.told = true; const c = await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}, {name: "Patch notes", less: "All that's new, point by point"}], {text: v.new.join(" ")}); Shell.update("seen"); this.bell(); if (c?.name === "Patch notes") this.noted() }
     else { this.offered = true; await this.renew() }
     this.telling = false; this.newer()
   },
@@ -31,6 +31,8 @@ Object.assign(Main.prototype, {
   },
   // The page "Version" is open, with room for a reason beside its rows
   shownBeside() { return !!this.page?.newer && !!(this.geo.side || this.geo.up) },
+  // The whole list, with the settings behind it
+  noted() { const s = this.settingsPage(); this.open(s, s.row("Patch notes")); this.open(this.patchPage()) },
   bell() { if (this.st.can.notify === false && !store("bell")) { store("bell", 1); this.say("Next time it can tell you by itself: allow Legion's notifications in Android's settings.") } },
   // It has come back from "Apply new update": there it opens, once, with the settings behind it
   reopened() { this.reborn = true; const s = this.settingsPage(); this.open(s, s.row("Version")); this.open(this.versionPage(true), 1); this.tells(`Done. This is ${called(this.st.version.number)} now.`); Shell.update("opened"); this.newer() },
@@ -65,6 +67,7 @@ Object.assign(Main.prototype, {
     const R = () => { const a = v(), n = called(a.there); return [
       {name: "Check for new update", sign: "trail", key: "Check", less: known(a, n), part: a.step === "fetching" ? a.part || 0 : -1, run: () => M.check(r => { asked = {...r, at: Date.now()}; clearTimeout(t); t = setTimeout(() => M.page?.newer?.(), AGES + 1000); return M.page === P && (r.ok || shows() || !!wrong(v()) && first(wrong(v())) === first(r.why)) })},
       {name: "Apply new update", sign: "Downloads", key: "Apply", less: [can(a, n), a.failed > 0], words: a.step === "ready" && !a.words && !a.wanted && a.may && a.returns && !a.proven && "If Legion doesn't open again by itself, open it.", dim: !here(a) && a.step !== "putting", run: () => M.apply()},
+      {name: "Patch notes", sign: "patched", key: "Open", less: ["What each version brought"], run: () => M.open(M.patchPage())},
       !a.may && {name: "Let Legion update itself", sign: "helm", key: "Open", less: ["Android asks you for this once"], words: "Android lets Legion put its own new versions in as soon as you've said yes to it.", run: () => M.allows("may")},
       !a.returns && Shell.allow && {name: "Open again after an update", sign: "helm", key: "Open", less: [`By itself. Android asks you for this once${a.may ? "" : ", too"}`], words: "Legion closes for an update. With a yes from you Android lets it open again by itself. Without it you open it yourself.", run: () => M.allows("sign")}].filter(Boolean) }
     const wakes = () => { if (!M.pages.includes(P)) return document.removeEventListener("visibilitychange", wakes); if (!document.hidden && M.page === P) P.newer() }; document.addEventListener("visibilitychange", wakes)
