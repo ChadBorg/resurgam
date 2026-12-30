@@ -57,17 +57,17 @@ const HAULS = [[[16, 12], [18, 7]], [[18, 14], [19, 9]], [[20, 16], [24, 12]], [
 // the pieces: [columns, rows, how far below its place it begins, how far aside]. The rest is the mound
 const PIECES = {wing: [16, 27, 0, 12, 11, 0], brow: [7, 15, 0, 12, 8, 1], snout: [0, 6, 7, 12, 7, -1], jaw: [1, 8, 13, 17, 4, 0]}
 const OF = (x, y) => Object.keys(PIECES).find(n => { const [a, b, c, d] = PIECES[n]; return x >= a && x <= b && y >= c && y <= d && !(n === "wing" && y > 10 && x < 20) }) || "mound", TO = HAULS.map(([, [x, y]]) => OF(x, y))
-// c: {rise: 0 to 1, how far it has pulled itself together; heave: how far the middle of the heap lifts; twitch: 0 to 1; eye: 0 to 3}
+// c: {rise: 0 to 1, how far it has pulled itself together; heave: how far the middle of the heap lifts; twitch: 0 to 1; eye: 0 to 3; jaw: the jaw hangs a dot lower; fell: it falls apart again}
 export function corpse(c) {
   const p = new Dots(64, 68), k = c.rise || 0, tw = c.twitch || 0, eye = ["050306", "640d19", "c41a36", "ff6a5c"][Math.round(c.eye || 0)], lump = (x, y) => soft(x * .38 + 3, y * .52 + 1), pulp = (x, y) => { const v = lump(x, y), lit = v - lump(x - 1, y - 1); return v > .57 ? (lit > .09 ? "4a4358" : lit > .04 ? HIDE[3] : HIDE[1]) : v > .5 ? HIDE[0] : lit < -.05 ? RAW[0] : lit > .13 && rnd(x, y) > .7 ? RAW[3] : lit > .09 ? RAW[2] : v < .3 ? RAW[1] : rnd(x, y) > .8 ? RAW[0] : RAW[1] }
   const put = (x, y, q) => { x = Math.round(x); y = Math.round(y); if (y < 61) p.set(17 + x, y, q === "x" ? pulp(x, y) : q === "e" ? eye : q === "E" ? (c.eye > 2 ? "ffd0b8" : eye) : KEY[q] || HIDE[0]) }
   if (k > 0) {
     const Y = 61 - KNITS.length, down = n => n === "mound" ? 5 * (1 - k) : PIECES[n][4] * (1 - k), aside = n => n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)
     HAULS.forEach(([a, b], i) => { const A = [a[0], a[1] + down("mound")], B = [b[0] + aside(TO[i]), b[1] + down(TO[i])], n = Math.ceil(Math.max(Math.abs(A[0] - B[0]), Math.abs(A[1] - B[1]))) || 1; for (let j = 0; j <= n; j++) { const u = j / n; p.set(17 + Math.round(lerp(A[0], B[0], u) + .8 * Math.sin(u * 3.1)), Y + Math.round(lerp(A[1], B[1], u)), RAW[u > .4 && u < .6 ? 3 : 2]) } })
-    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n), q) }))
+    for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), q) }))
   }
-  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under
-  if (k < .75) { const Y = 61 - HEAP.length, sink = 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
+  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under. When it falls apart it lies there at once and nothing springs up again
+  if (k < (c.fell ? .6 : .75)) { const Y = 61 - HEAP.length, sink = c.fell ? 0 : 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
   const o = p.copy(); o.rim(BLACK); return o
 }
 
@@ -82,9 +82,10 @@ const ring = (x, high, m, long = 18) => m < 0 || m >= long ? null : [x, high * (
 // name: "twitch", "tries", or "fed" on the cord: there it holds out longer and gets a little further, and fails all the same. deep: how many dots of blood there are
 export function moves(name, m, deep) {
   if (name === "twitch") return {twitch: step(JERK, m), rings: some([ring(38, deep > 17 ? 2.7 : .6, m), ring(38, deep > 17 ? 1.7 : .3, m - 4)]), beads: some([bead(36, 1, m - 1, deep - 12), bead(40, 2, m - 3, deep - 12), bead(24, 1, m - 5.5, deep - 12)])}
-  const long = name === "fed" ? MORE : 0, M = m < 28 ? m : Math.max(28, m - long), held = M > 26 && M < 37, strains = held && m % 3 < 1 ? -.1 : long && held && m % 6 > 4 ? .14 : 0          // on the cord it stands there longer, and pulls
-  const rise = at([[0, 0], [9, 0], [14, .3], [20, .62], [27, 1], [37, 1], [38, .86], [40, .3], [41.5, 0]], M) + strains, climb = at([[0, 0], [29, 0], [36, 1], [39, 1], [45, 0]], M)
-  return {rise, heave: at([[0, 0], [2, 1], [3, .2], [5, 1.6], [6.5, .4], [9, 2.4], [14, 0], [41.5, 0], [42.5, -1.6], [45, 0]], M), eye: step([[0, 0], [20, 1], [26, 3], [37, 1], [41, 0]], M), twitch: M < 9 ? .6 * step(JERK, M % 6) : 0, climb, eaten: at([[0, 0], [32, 0], [38, .6], [41, .6], [45, 0]], M),
+  // off the cord it's one long pull. On it there are three, each higher than the one before: slowly up, trembling, and back at once. After the last one the blood has it
+  const fed = name === "fed", M = !fed ? m : m < 28 ? m : Math.max(28, m - MORE), shakes = fed ? m > 24 && m < 27 || m > 33 && m < 36 || m > 43 && m < 49 : m > 30 && m < 37
+  const rise = fed && m < 49 ? at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [27, .82], [28, .64], [33, .96], [36, .96], [37, .76], [43, 1.14], [49, 1.14]], m) : at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [34, 1], [37, fed ? 1.14 : 1], [38, .86], [40, .3], [41, 0]], M), climb = at([[0, 0], [29, 0], [36, 1], [39, 1], [45, 0]], M)
+  return {rise, heave: at([[0, 0], [2, 1], [3, .2], [5, 1.6], [6.5, .4], [9, 2.4], [14, 0]], M), fell: M > 37, jaw: shakes && Math.floor(m) % 2, eye: step([[0, 0], [20, 1], [26, 3], [37, 1], [41, 0]], M), twitch: M < 9 ? .6 * step(JERK, M % 6) : 0, climb, eaten: at([[0, 0], [32, 0], [38, .6], [41, .6], [45, 0]], M) * (deep < 3.6 ? .5 : 1),
     strings: climb > .05 ? [[20, 47, 2, -1], [27, 46, 2, 1], [36, 44, 2, 1]] : null, falls: drops([[22, 47, 1, 38], [35, 45, 2, 38.5], [30, 48, 2, 39], [39, 46, 1, 40]], M),
     rings: some([ring(30, .6, M - 5, 10), ring(38, .8, M - 13, 12), ring(32, 1.5, M - 40.5)]), beads: some([bead(27, 1, M - 6, deep - 12), bead(34, 2, M - 9, deep - 12), bead(25, 2, M - 41, deep - 10), bead(37, 1, M - 43, deep - 10), bead(31, 2, M - 45.5, deep - 10)])}
 }
