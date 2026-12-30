@@ -459,9 +459,9 @@ final class Carrier {
                             : n.words.isEmpty() ? n.status == 404 ? "It isn't there any more." : "That didn't work." : n.words;
                     break;
                 } catch (IOException e) {
-                    boolean hidden = l.kind.equals("open"), full = phone.free(hidden) < Math.max(1, l.size - l.done) + (50 << 20);
+                    boolean hidden = l.kind.equals("open"), here = !l.kind.equals("give"), full = here && phone.free(hidden) < Math.max(1, l.size - l.done) + (50 << 20);
                     why = full ? "full" : "broken";
-                    words = full ? full(l, missing(l, hidden)) : l.name + " couldn't be saved here.";
+                    words = full ? full(l, missing(l, hidden)) : l.name + (here ? " couldn't be saved here." : " couldn't be read on your Thor. Send it once more.");
                     break;
                 }
             }

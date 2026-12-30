@@ -402,7 +402,141 @@ public final class Check {
         return shell.files.answer("GET", "https://files.legion.local/" + kind + "?w=" + Text.encode(where) + "&v=1", range);
     }
 
+    /** A PC that signs all it says. moody: what it does with a question: "" answers it, "hang" leaves it waiting, "off" hangs up. */
+    private static final class Moody implements AutoCloseable {
+        final java.net.ServerSocket door = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
+        final List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile java.util.function.Function<String, String> mood = path -> "";
+        final Fake phone = new Fake(new File(fake.top, "moody"), fake.own, fake.ui);
+        final Line line = new Line();
+        final Jobs jobs = new Jobs((job, when) -> { });
+
+        Moody() throws IOException {
+            line.link("127.0.0.1", door.getLocalPort(), OURS);
+            new File(phone.top, "pick").mkdirs();
+            Thread t = new Thread(() -> {
+                while (!door.isClosed()) try {
+                    java.net.Socket s = door.accept();
+                    Thread one = new Thread(() -> answer(s));
+                    one.setDaemon(true);
+                    one.start();
+                } catch (IOException e) {
+                    // closed
+                }
+            });
+            t.setDaemon(true);
+            t.start();
+        }
+
+        private void answer(java.net.Socket s) {
+            try (s) {
+                java.io.InputStream in = new java.io.BufferedInputStream(s.getInputStream());
+                String path = "", number = "";
+                int size = 0;
+                for (String l; !(l = head(in)).isEmpty(); ) {
+                    if (path.isEmpty()) path = l.split(" ")[1];
+                    if (l.startsWith("Legion: ")) number = l.split(" ")[3];
+                    if (l.toLowerCase().startsWith("content-length: ")) size = Integer.parseInt(l.substring(16).trim());
+                }
+                in.readNBytes(size);
+                String how = mood.apply(path);
+                heard.add(how + path);
+                if (how.equals("hang")) new Halt().sleep(60000);
+                if (!how.isEmpty()) return;
+                JSONObject r = new JSONObject();
+                if (path.startsWith("/look/give")) {
+                    long have = Long.parseLong(path.replaceAll(".*[?&]at=(\\d+).*", "$1")) + size;
+                    Text.put(r, "have", have, "done", have == Long.parseLong(path.replaceAll(".*[?&]size=(\\d+).*", "$1")), "copies", new JSONArray());
+                }
+                byte[] b = Text.bytes(r.toString());
+                s.getOutputStream().write(Text.bytes("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " + b.length + "\r\nLegion: "
+                        + Text.hex(OURS.sign(Text.bytes("reply\n" + number + "\n200\n" + Text.sum(b, 0, b.length)))) + "\r\n\r\n"));
+                s.getOutputStream().write(b);
+            } catch (Exception e) {
+                // whoever asked is gone
+            }
+        }
+
+        private static String head(java.io.InputStream in) throws IOException {
+            StringBuilder b = new StringBuilder();
+            for (int c; (c = in.read()) >= 0 && c != '\n'; ) if (c != '\r') b.append((char) c);
+            return b.toString();
+        }
+
+        Carrier carrier() {
+            return new Carrier(line, new Turns(), shell.hands, phone, jobs, new Carrier.Home() {
+                @Override public boolean seen() {
+                    return false;
+                }
+
+                @Override public double clock() {
+                    return System.nanoTime() / 1e6;
+                }
+
+                @Override public void changed() { }
+
+                @Override public void lost() { }
+
+                @Override public void idle() { }
+
+                @Override public long turn() {
+                    return 0;
+                }
+
+                @Override public void begun(JSONArray jobs, long since) { }
+
+                @Override public void over(JSONObject job) { }
+
+                @Override public void forget(String id) { }
+            });
+        }
+
+        /** Sends a file of so many megabytes, or one that isn't there (-1). Gives the number of the copy. */
+        String send(Carrier c, String name, int size) throws IOException {
+            if (size >= 0) Files.write(new File(phone.top, "pick/" + name).toPath(), new byte[size << 20]);
+            return c.give("pick/" + name, name, Math.max(1, size) << 20, "go:/Pictures").optString("id");
+        }
+
+        String how(String id) {
+            JSONObject j = jobs.get(id);
+            return j == null ? "none" : (j.optString("state") + " " + j.optString("words")).trim();
+        }
+
+        boolean over(String id, double seconds) throws InterruptedException {
+            return until(() -> jobs.get(id) != null && Jobs.over(jobs.get(id)), seconds);
+        }
+
+        @Override public void close() throws IOException {
+            door.close();
+        }
+    }
+
+    private static List<String> said(Moody pc) {
+        return pc.phone.asked.stream().filter(x -> x.startsWith("tell ")).collect(java.util.stream.Collectors.toList());
+    }
+
+    /** What a copy says and does when something is in its way, with a PC that has moods. */
+    private static void hurdles() throws Exception {
+        long usual = Carrier.LONG;
+        try (Moody pc = new Moody()) {
+            Carrier c = pc.carrier();
+            String id;
+            id = pc.send(c, "gone.jpg", -1);
+            pc.over(id, 5);
+            want("a file that can't be read any more: said as it is", pc.how(id), "failed gone.jpg couldn't be read on your Thor. Send it once more.");
+            pc.phone.free = 10 << 20;
+            id = pc.send(c, "lost.jpg", -1);
+            pc.over(id, 5);
+            want("also when the Thor is nearly full, which has nothing to do with it", pc.how(id), "failed lost.jpg couldn't be read on your Thor. Send it once more.");
+            pc.phone.free = 50L << 30;
+            c.end();
+        } finally {
+            Carrier.LONG = usual;
+        }
+    }
+
     static void pieces() throws Exception {
+        hurdles();
         byte[] film = Files.readAllBytes(new File(System.getProperty("world") + "/go/home/Videos/film.mp4").toPath());
         String at = "go:/Videos/film.mp4";
         org.resurgam.legion.Files.Answer a = get("at", at, "");
