@@ -4,7 +4,7 @@ import {P, lerp} from "./play.js"
 import {MAT as M} from "./paint.js"
 import {set} from "./room-life.js"
 import {Hand, splits, soft, OX} from "./change.js"
-import {HOLDS, ONTO, stands} from "./fused.js"
+import {HOLDS, ONTO, UP, stands} from "./fused.js"
 // Whether he gets up with it at all. false: before he does, it burns back into the old one, and that one goes with him as ever. Then the grand one is only there from the scene with the gun until he gets up or the app starts anew
 export const LENDS = true
 const eighth = v => Math.round(v * 8) / 8, glows = (s, a, b, more) => { s.grand = {a: eighth(a), b: eighth(b), once: true, ...more} }
@@ -15,8 +15,8 @@ export function* lends(me) {
   me.onSound?.("gags"); me.onFeel?.("tap"); s.chest = 1; for (let i = 0; i <= 9; i++) { const k = soft(i / 9); glows(s, lerp(.25, 1, k), lerp(.5, 1, k), {face: i < 2 ? "rest" : "scream", ...(i === 1 && {droop: [4, 4]})}); l.ear = r.ear = k * .6; if (i === 5) s.chest = 0; yield 1 }
   me.onSound?.("howls"); for (let i = 1; i <= 14; i++) { const k = i / 14; glows(s, lerp(1, .125, soft(k)), lerp(1, .125, soft(k)), {face: "scream", run: Math.round(RUN * k * 20) / 20, hot: k > .3 ? .6 : 0}); if (i === 7) me.onFeel?.("tap"); yield 1 }
   // it has him by the finger: that hurts him as well
-  me.held = false; me.run(stands(me), "stone"); Object.assign(a, {elbow: [...HOLDS.elbow], wrist: [...HOLDS.wrist], what: "staff", how: 0, out: 0}); s.band = {lit: 1, crack: 1}; me.onSound?.("split"); me.onFeel?.("thud"); H.jerk(1.6); splits(me, OX + 1, -86, 9, .9); Object.assign(l, {jaw: 1, lid: 1, ear: 1, tip: 12}); Object.assign(r, {jaw: .4, lid: 1, ear: 1}); m.lid = .6; H.put(); yield 2
-  const from = {elbow: [...a.elbow], wrist: [...a.wrist]}, before = {elbow: [57, -56], wrist: [72, -46]}, mixed = (p, q, k) => p.map((v, i) => lerp(v, q[i], k)); for (let i = 1; i <= 9; i++) { const k = soft(i / 9); if (i === 2) a.what = "cramp"; a.out = i > 1 ? 1 : 0; a.how = 1.15; a.elbow = mixed(from.elbow, before.elbow, k); a.wrist = mixed(from.wrist, before.wrist, k); H.put(); s.band.lit = i < 3 ? 1 : .6; yield 1 }
+  me.held = false; me.run(stands(me), "stone"); Object.assign(a, {elbow: [...HOLDS.elbow], wrist: [...HOLDS.wrist], what: "staff", how: 0, out: 0}); s.armL.fist = true; s.band = {lit: 1, crack: 1}; me.onSound?.("split"); me.onFeel?.("thud"); H.jerk(1.6); splits(me, OX + 1, -86, 9, .9); Object.assign(l, {jaw: 1, lid: 1, ear: 1, tip: 12}); Object.assign(r, {jaw: .4, lid: 1, ear: 1}); m.lid = .6; H.put(); yield 2
+  const from = {elbow: [...a.elbow], wrist: [...a.wrist]}, before = {elbow: [57, -56], wrist: [66, -56]}, mixed = (p, q, k) => p.map((v, i) => lerp(v, q[i], k)); for (let i = 1; i <= 9; i++) { const k = soft(i / 9); if (i === 2) { a.what = "cramp"; s.armL.fist = false } a.out = i > 1 ? 1 : 0; a.how = 1.15; a.elbow = mixed(from.elbow, before.elbow, k); a.wrist = mixed(from.wrist, before.wrist, k); H.put(); s.band.lit = i < 3 ? 1 : .6; yield 1 }
   for (const [c, much, n] of [[2, .8, 17], [3, 1.2, 12]]) { me.onSound?.("split"); me.onFeel?.("tap"); s.band = {lit: 1, crack: c}; H.jerk(much); splits(me, ...H.ring, 3 + 2 * c, 1); Object.assign(l, {jaw: .4 + .2 * c, lid: 1, tip: 4 + 2 * c}); for (let i = 0; i < n; i++) { a.how = 1.15 + (i < 2 ? .15 : 0); H.put(); s.band.lit = 1 - .4 * Math.min(1, i / 6); yield 1 } }
   // the pain goes, his fingers open one after the other, and the head in the middle looks at it: as in change.js
   Object.assign(l, {jaw: .15, lid: .5, ear: .2, tip: -2, x: 0}); Object.assign(r, {jaw: 0, lid: 0, ear: 0}); a.out = 0; m.lid = .2; for (let i = 1; i <= 14; i++) { a.how = lerp(1.15, -1, soft(i / 14)); H.put(); s.band.lit = .6 + .2 * Math.sin(i * .5); yield 1 } l.lid = 0; l.jaw = 0; for (let i = 0; i < P(30); i++) { H.put(); s.band.lit = .6 + .3 * Math.sin(i * .35); yield 1 }
@@ -26,11 +26,11 @@ export function* lends(me) {
 export function* repays(me) {
   const {s} = me, {left: l, mid: m, armL: L} = s, ring = v => { s.band = {lit: v, crack: 3} }; me.up = true; me.hush("left", "right", "mid"); s.lent = true
   for (const v of [.3, 1, .4]) { ring(v); yield 2 } ring(1); me.onSound?.("split"); L.loose = 3; Object.assign(l, {look: -1, ear: .6, lid: 0}); m.look = -1; yield 2; L.loose = 4; yield 1
-  for (const [e, w, what, n] of [[[57, -57], [33, -71], "rests", 1], [[59, -59], [44, -68], "swing", 2], [[62, -54], [66, -76], "swing", 1]]) { set(L, e, w, what, {loose: 4, roll: 0, how: 0, out: 0}); yield n } me.onSound?.("cloth")
-  set(L, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1, roll: 0, how: 0, out: 0}); me.onSound?.("claws"); me.onFeel?.("tap"); yield 3; me.stop("stone"); s.band = null; splits(me, OX + 1, -62, 6, .9)
+  for (const [e, w, what, o] of ONTO.slice(1, 8).reverse()) { set(L, e, w, what, {roll: 0, how: 0, out: 0, whole: 0, fist: true, turns: 1, ...o}); yield 1 } me.onSound?.("cloth")          // the way on which he lets go of it, backwards
+  set(L, HOLDS.elbow, HOLDS.wrist, "staff", {...UP, roll: 0, how: 0, out: 0, fist: true, turns: 0}); me.onSound?.("claws"); me.onFeel?.("tap"); yield 3; me.stop("stone"); s.band = null; splits(me, OX + 1, -62, 6, .9)
   me.onSound?.("coils"); for (let i = 1; i <= 12; i++) { const k = i / 12; glows(s, .125, .125, {face: "beaten", run: Math.round(RUN * (1 - k) * 20) / 20, hot: k < .7 ? .6 : 0}); yield 1 }
   me.onSound?.("heart"); me.onFeel?.("thud"); s.lent = false; Object.assign(l, {ear: 1, lid: 1}); for (let i = 0; i <= 14; i++) { const k = soft(i / 14); glows(s, lerp(1, .25, k), lerp(1, .5, k), {face: i < 6 ? "scream" : "rest"}); if (i === 4) me.onSound?.("heart2"); if (i === 6) Object.assign(l, {ear: 0, lid: 0}); yield 1 }
-  me.run(stands(me), "stone"); for (const [e, w, what, o, n] of ONTO) { set(L, e, w, what, {whole: 0, ...o}); yield n } L.roll = 0; m.look = 0; l.look = 0          // me.up stays: he still has to open his book
+  me.run(stands(me), "stone"); for (const [e, w, what, o, n] of ONTO) { set(L, e, w, what, o); yield n } L.roll = 0; m.look = 0; l.look = 0          // me.up stays: he still has to open his book
 }
 // The way back to the old one: it burns away from the ground up, and the old one comes to light under it and carries what is still there. called: somebody wants him, then it's over in half a second
 export function* burns(me, {called = () => false} = {}) {
