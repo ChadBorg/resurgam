@@ -121,7 +121,7 @@ const crack = full => { const s = new Sheet(30, 14, 15, 7); s.line([[-9, -2], [-
 const ROOTS = [[-106, 66, 7], [-93, 42, 4], [-80, 58, 5.4], [-62, 32, 3.4], [-34, 40, 3.6], [-6, 24, 3], [28, 34, 3.2], [56, 60, 4.6], [73, 84, 6.4], [90, 48, 4], [107, 74, 7]]
 const roots = k => { const s = new Sheet(W, 124, CX, 0); for (const [i, [x, l, w]] of ROOTS.entries()) { const u = clamp((k - .5 - .02 * (i * 3 % 7)) / .4); if (u <= 0) continue; const p = [], n = 8, d = x < 0 ? 1 : -1; for (let j = 0; j <= n * u; j++) p.push([x + d * (7 * Math.sin(j * .9 + i) * j / n + 5 * (j / n) ** 2), l * j / n - 2]); if (p.length < 2) p.push([x, 3]); s.group(() => { s.line(smooth(p, 4, false), p.map((_, j) => Math.max(1, w * (1 - .8 * j / n) * (.5 + .5 * u))), M.stick, {lift: 1.5, tone: (a, b) => (Math.sin(b * .9 + i) > .7 ? -.8 : 0)}); if (u > .5) for (const j of [2, 4, 5]) if (p[j]) { const q = grain(i, j) > .5 ? 1 : -1; s.line([p[j], [p[j][0] + q * 5, p[j][1] + 6], [p[j][0] + q * 6, p[j][1] + 12 * u]], [2, 1.5, 1], M.stick, {lift: 1.2}) } }, M.dark, -1) } return s }
 // Where he goes to: aside and a little towards us, round the foot of his chair and what lies beside it, so that nobody can say he's still sitting there
-const ASIDE = -47, NEARER = 11, HIS = /^(figure|sleeved|yoke|arm|side|mid|carried|front|ring|spark|neck|faces)/
+const ASIDE = -40, NEARER = 11, HIS = /^(figure|sleeved|yoke|arm|side|mid|carried|front|ring|spark|neck|faces)/
 export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.r = dice(seed + 9); this.dx = 0 }
   get l() { return this.c.life }
