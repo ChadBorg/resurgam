@@ -9,6 +9,7 @@ import {FIST, parts, shape} from "./smith.js"
 import {GUN} from "./wretch.js"
 import * as Near from "./near.js"
 import {glove} from "./claws.js"
+import {strong} from "./strong.js"
 const {pen, done, back2, barrel2, mouth2, stone2, skull2} = parts, R = Math.PI / 180
 const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a + (b - a) * k, clamp = k => Math.max(0, Math.min(1, k)), seg = (n, a, b) => clamp((n - a) / (b - a)), soft = k => k * k * (3 - 2 * k), slam = k => 1 - (1 - k) ** 3
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; return mix(l[i][1], l[i + 1][1], (t - l[i][0]) / (l[i + 1][0] - l[i][0])) }
@@ -23,7 +24,7 @@ export const BACK = 7, SHOULDER = [41, -75.6], ON_ = 14, LAST = home([129 + SHIF
 const WAY = [[0, [GUN.grip[0] + ON_, GUN.grip[1] + 1], GUN.aim], [RING, [-11, -60], 1], [OPENS, [6, -47], 0], [OPENS + 4, [17.6, -41], 7], [SNAP, [18, -40], 4], [SHUT, [22, -46], -4], [SHUT + 3, [17, -39], 6], [SHUT + 6, [17.4, -40.6], 3], [PUSH, [17.4, -40.6], 3], [BURST - 1, [18, -41.4], 0], [BURST + 2, [18, -50], 10], [TAKES, LAST, TURN], [LONG, LAST, TURN]]
 export const near = n => n >= SNAP && n < HOME
 //   after the strong moment his hand sinks out of the way of his face, the glove with it, by whole dots
-export const LOW = [-7, 18], sinks = n => { const k = soft(seg(n, SINKS, SINKS + 8)); return LOW.map(v => Math.round(v * k)) }
+export const LOW = [-7, 18], sinks = n => { const k = soft(seg(n, SINKS, SINKS + 8)); const j = strong(n)?.jolt || [0, 0]; return LOW.map((v, i) => Math.round(v * k) + j[i]) }
 export const arm = n => {
   const v = keys(WAY.map(([t, w, a]) => [t, [...w, a]]), n), aim = v[2], down = sinks(n); let w = [v[0] + down[0] / NEAR.z, v[1] + down[1] / NEAR.z]
   let x = w[0] - SHOULDER[0], y = w[1] - SHOULDER[1], d = Math.hypot(x, y); if (d > 62.6) { w = [SHOULDER[0] + x * 62.6 / d, SHOULDER[1] + y * 62.6 / d]; x *= 62.6 / d; y *= 62.6 / d; d = 62.6 }
@@ -72,7 +73,7 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 export const plates = n => {
   const l = clad(n), [dx, dy] = sinks(n), whole = n >= LONG, out = skin(n)
   return l.length && {x: SHIFT[0] + dx - CX, y: SHIFT[1] + dy - GY, make: () => {
-    if (whole) return glove({flip: true, same: true}); const s = glove({flip: true, same: true, only: n >= BARS ? [...l, "sleeve"] : l}); if (out >= 1) return s
+    if (whole) return glove({flip: true, same: true, ...strong(n)?.glove}); const s = glove({flip: true, same: true, only: n >= BARS ? [...l, "sleeve"] : l}); if (out >= 1) return s
     const b = glove({flip: true, same: true, only: [...l.filter(q => !SKINS.includes(q)), "sleeve"]})
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const u = 247 - (x - s.ox) - 112, v = y - s.oy - 107, d = Math.hypot(u, v) / 46, w = .16 * (chance(Math.round(Math.atan2(v, u) * 14), 3) - .5) + .1 * (chance(x >> 1, y >> 1) - .5); if (d > out + w && d < 1.06 - out * .8 + w) for (let i = (y * s.w + x) * 4, j = 0; j < 4; j++) s.data[i + j] = b.data[i + j] } return s }}
 }
@@ -172,6 +173,7 @@ export function gloved({n = 0, only = null} = {}) {
 }
 // ---- his faces: he bites it down. All three jaws stay shut; the lips go off the teeth, the ears lie back, in the middle one eye is pressed shut on the bite and in the burst. Between them he looks at the barrel. When the glove sits, the lips close; then the heads come down to it, one after the other, tired rather than angry, and the one in the middle lets one breath go
 export const feels = (s, n) => {
+  const now = strong(n); if (now) return now.heads(s)
   const wild = n >= SNAP && n < SHUT + 6 || n >= BURST - 2 && n < SLAMS[3], hurt = n < RING ? 0 : n < OPENS ? .4 : n < SNAP ? .7 : wild ? 1 : n < BURST ? .6 : n < LONG ? .8 : 0, down = seg(n, LOOKS, LOOKS + 6), late = seg(n, LOOKS + 3, LOOKS + 9), puff = n >= HUFF - 3 && n < HUFF ? 1 : 0, calm = n >= LONG, eased = n > HUFF ? soft(seg(n, HUFF, HUFF + 8)) : 0
   return {mid: {...s.mid, jaw: n >= HUFF && n < HUFF + 5 ? .2 : 0, read: 0, lid: calm ? .5 * (n >= LOOKS ? 1 : 0) + .25 * eased : 0, sneer: calm ? 0 : hurt, wince: wild ? 1 : 0, down: n < RING ? 0 : wild ? 1 : calm ? .6 + .4 * down : .6, look: wild ? 0 : calm ? (n >= LOOKS ? 1 : 0) : 1, ear: hurt > .5 || eased > .5 ? 1 : 0, y: calm ? Math.round(3 * down) - 2 * puff : s.mid.y || 0}, left: {...s.left, jaw: 0, lid: wild ? .5 : calm ? .5 : 0, lip: hurt, ear: calm ? .3 * late : hurt, tip: wild ? 4 : calm ? Math.round(6 * late) : 0, look: 0}, right: {...s.right, jaw: 0, lid: calm ? .5 * late : 0, lip: hurt, ear: calm ? .3 * late : hurt, tip: wild ? -4 : calm ? Math.round(12 * late) : 0, look: 0}, chest: puff, ...(n >= HUFF && n < HUFF + 28 && {huff: {t: n - HUFF + 1, x: 0, y: -93}})}
 }

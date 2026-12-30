@@ -28,9 +28,9 @@ let own = null
 function tones() {
   if (own) return own; own = new Map(); const [x0, y0, x1] = FRAME, n = c => LETTERS.indexOf(c), C = COLOURS.map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))); let x = x0, y = y0
   for (let i = 0; i < LIT.length; i += 2) for (let k = n(LIT[i + 1]), c = LIT[i] === "." ? null : C[n(LIT[i])]; k > 0; k--) { if (c) own.set(y * W + x, c); if (++x === x1) { x = x0; y++ } }
-  //   -1 - tone: what a dot of that kind mostly looks like
-  const all = dots(), many = new Map(); for (const [i, c] of own) if (all[i]) { const k = all[i] - 1 & 63, m = many.get(k) || new Map(); m.set(c, (m.get(c) || 0) + 1); many.set(k, m) }
-  for (const [k, m] of many) own.set(-1 - k, [...m].sort((a, b) => b[1] - a[1])[0][0])
+  //   -1 - tone: what a dot of that kind mostly looks like. Nothing, too, where most of them are left to the light, as the black between his fingers is
+  const all = dots(), many = new Map(); for (let i = 0; i < all.length; i++) if (all[i]) { const k = all[i] - 1 & 63, m = many.get(k) || new Map(), c = own.get(i) || null; m.set(c, (m.get(c) || 0) + 1); many.set(k, m) }
+  for (const [k, m] of many) { const c = [...m].sort((a, b) => b[1] - a[1])[0][0]; if (c) own.set(-1 - k, c) }
   return own
 }
 // The thumb leans away from the hand, and between them the muscle at its root is stretched: so the root stays its thickest place. It fills the wedge as far as it's narrow, its upper edge is a hollow bow, a sinew lies in it
