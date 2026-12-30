@@ -1,7 +1,7 @@
 // What becomes of the revolver when the other bat has grown into it, if it isn't a staff: a long gun with a drum, as they built them after 1855. The same cylinder with the same seal, the same head for a hammer, the same grip, only bent up straight, and every new part is a bone of the bat that was shot.
 // Measured on a carbine of that kind, with the cylinder as the measure: butt nearly four, barrel five, the butt one and a half high at its end, the neck a good half. The butt is a wing: three bones out of one joint, the skin tight between them, and across their ends the plate that stands on the floor.
 // Barrel to the right, level. 0,0 is the upper left corner of the cylinder, up is minus.
-import {MAT as M, smooth} from "./paint.js"
+import {MAT as M, Sheet, smooth, grain} from "./paint.js"
 import {kit, head, barrel, mouth, wing, works, grip, glows, edged, sinks, box, SILVER} from "./revolver.js"
 const R = Math.PI / 180, open = (p, n = 4) => smooth(p, n, false), round = (p, n = 4) => smooth(p, n), mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export const JOINT = [-6, 11], BEND = 47          // the grip turns round this point until it's the neck of the butt, by so much
@@ -13,11 +13,27 @@ const knob = (s, x, y, r) => s.poly(Array.from({length: 10}, (_, i) => [x + r * 
 const PIECE = {
   rib(s, {part, line}, i) { const [x, b, lean] = RIBS[i]; part(() => { const l = open([[x, -6.4], [x + 3 + lean * .4, -2], [x + 3.4 + lean, b * .4], [x + 1.4 + lean, b * .86], [x - 3.4 + lean, b]], 3); s.line(l, RIB, SILVER, {flat: true, lift: -1.4}); line(l.slice(1, 8).map(([a, c]) => [a - .8, c]), .4, SILVER) }) },
   knuckle(s, {part, steel}, i) { const x = BACKBONE[i]; part(() => { steel([[x, -4], [x, -7], [x + 4.4, -7], [x + 4.4, -4]], -1.4, SILVER); steel([[x, -6.6], [x - 2.2, -9.4 - (i % 3 === 1 ? 1 : 0)], [x + 2.4, -7]], -.6, SILVER) }) },
+  plate(s, {part, line}) { part(() => { s.line(open([[-58, 14.6], [-55.8, 21], [-55, 28], [-55.6, 37.6]], 4), 3.4, SILVER, {flat: true, lift: -.6}); line(open([[-59, 15], [-56.8, 21.4], [-56, 28], [-56.4, 37]], 4), .8, SILVER) }) },
   thigh(s, {part, line}) { const w = 3, a = [17, 7], b = [40, 6.6]; part(() => { s.line([a, b], w, SILVER, {flat: true, lift: -1.4}); for (const [x, y] of [a, b]) { knob(s, x, y - w * .3, w * .72); knob(s, x, y + w * .4, w * .62) } line([[a[0] + 1, a[1] - w * .3], [b[0] - 1, b[1] - w * .3]], .6, SILVER) }) }
 }
 // Where each comes from in the last moment before it locks: how far away, and how it's turned
-const AWAY = {rib: i => [[0, -4], i ? -70 : -96], knuckle: i => [[2, -9], i % 2 ? 40 : -32], thigh: () => [[-3, 10], 24], skull: () => [[15, -3], -26], dock: () => [[-15, 8], -34], plate: () => [[-9, 7], 64]}, AT = {rib: i => [RIBS[i][0], -6.4], knuckle: i => [BACKBONE[i] + 2, -5], thigh: () => [28, 7], skull: () => [62, -4], dock: () => [-30, 17], plate: () => [-55, 24]}
+export const AWAY = {rib: i => [[0, -4], i ? -70 : -96], knuckle: i => [[2, -9], i % 2 ? 40 : -32], thigh: () => [[-3, 10], 24], skull: () => [[15, -3], -26], dock: () => [[-15, 8], -34], plate: () => [[-9, 7], 64]}, AT = {rib: i => [RIBS[i][0], -6.4], knuckle: i => [BACKBONE[i] + 2, -5], thigh: () => [28, 7], skull: () => [62, -4], dock: () => [-30, 17], plate: () => [-55, 24]}
 const comes = (s, what, k, draw, i = 0) => { if (!(k > 0)) return; const [d, deg] = AWAY[what](i), u = 1 - k; laid(s, AT[what](i), deg * u, [d[0] * u, d[1] * u], draw) }
+// ---- each piece by itself, as it falls, lies there and is dragged up: the very drawing that's on the gun afterwards, turned about the point where it locks. deg: as the gun's aim. At `docks` it's where the gun takes it over
+export const docks = (what, i = 0) => { const [[dx, dy], deg] = AWAY[what](i), [x, y] = AT[what](i); return {at: [x + dx, y + dy], deg: -deg} }
+export function loose(what, {deg = 0, i = 0, gape = 0, wet = 0, beat = 0} = {}) {
+  const s = new Sheet(110, 110, 55, 55), k = kit(s), {part, line} = k, [x, y] = what === "chest" ? [27, 2] : AT[what](i); s.turn(0, 0, -deg)
+  s.group(() => laid(s, [0, 0], 0, [-x, -y], () => {
+    if (what === "skull") { skull(s, k, M.eye, -.6, 0, gape, "under"); skull(s, k, M.eye, -.6, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat); else PIECE[what](s, k, i)
+  }), M.batRim, 0)
+  if (wet) for (let b = 0; b < s.h; b++) for (let a = 0; a < s.w; a++) { const j = (b * s.w + a) * 4, d = s.data; if (d[j] === SILVER && grain((a - 55) >> 1, (b - 55) >> 1) < wet) { d[j] = M.tongue; d[j + 3] -= 14 } }
+  return s
+}
+// Its ribs, and in there what still beats
+function chest(s, {part, steel, line}, beat) {
+  part(() => { steel(round([[21, -2], [25, -4.4], [30, -3.4], [33.4, .6], [32, 5], [27.4, 8.6], [22.6, 6], [20.4, 2]].map(([x, y]) => [27 + (x - 27) * (1 + .14 * beat), 2 + (y - 2) * (1 + .14 * beat)])), .4 + beat, M.tongue); line([[23, -1], [26, 2], [25, 6]], -1.4, M.eye); line([[29, -2.4], [31, 1]], 1.8 + beat, M.tongue) })
+  for (const [i, d] of [[0, -5], [1, -10], [0, 3.4], [1, 2]]) laid(s, [27, 0], (d + 3) * 1.4, [d, 0], () => PIECE.rib(s, {part, line}, i)); part(() => { line([[17, -6], [26, -7.4], [37, -6]], -1.2, SILVER, 3); line([[18, -7], [26, -8.2], [36, -7]], .8, SILVER) })
+}
 // ---- how far it has grown. All of it 0 is the revolver, dot for dot, all of it 1 the long gun
 //   open: the old wing still spread, as when it was alive, head: 0 the hammer's head is still above the cylinder. reach: the barrel (from -1.3 on: none yet), neck: the grip bent up, wing: the old wing folded under, knuckles, ribs, thigh, skull: how near each is, dock: the wing at its joint, fan: opened, skin: tight, plate: across
 export const NONE = {open: 0, head: 1, reach: 0, neck: 0, wing: 0, knuckles: [0, 0, 0, 0, 0, 0], ribs: [0, 0], thigh: 0, skull: 0, dock: 0, fan: 0, skin: 0, plate: 0}, ALL = {open: 0, head: 1, reach: 1, neck: 1, wing: 1, knuckles: [1, 1, 1, 1, 1, 1], ribs: [1, 1], thigh: 1, skull: 1, dock: 1, fan: 1, skin: 1, plate: 1}
@@ -42,7 +58,7 @@ function butt(s, {part, steel, line}, {fan, skin, plate}) {
   const T = TIPS.map((p, i) => two(SHUT[i], p, fan)), O = ROOT.map(p => two(HUB, p, fan))
   if (skin > 0) part(() => { const f = clamp(skin), far = T.map((p, i) => two(O[i], p, .2 + .8 * f)), dip = (a, b, d) => Array.from({length: 7}, (_, i) => { const u = i / 6, x = mix(a[0], b[0], u), y = mix(a[1], b[1], u); return [x + d * 4 * u * (1 - u), y] }); s.poly([...O, ...dip(far[2], far[1], 9 * (1 - f)), ...dip(far[1], far[0], 9 * (1 - f))], M.lining, {flat: true, lift: 0}); for (const [i, j] of [[0, 1], [1, 2]]) line([two(O[i], O[j], .7), two(far[i], far[j], .76)], -2, M.lining) }, M.lining)
   part(() => { s.line([O[1], T[1]], [2.6, 1.6, 2], SILVER, {flat: true, lift: -1.2}) }); part(() => { s.line([O[2], T[2]], [2.8, 2], SILVER, {flat: true, lift: -1.6}); s.line([O[0], T[0]], [2.8, 2.2], SILVER, {flat: true, lift: -.8}); line([two(O[0], T[0], .1).map((v, i) => v - (i ? .8 : 0)), two(T[0], O[0], .1).map((v, i) => v - (i ? .8 : 0))], .8, SILVER) })
-  comes(s, "plate", plate, () => part(() => { s.line(open([[-58, 14.6], [-55.8, 21], [-55, 28], [-55.6, 37.6]], 4), 3.4, SILVER, {flat: true, lift: -.6}); line(open([[-59, 15], [-56.8, 21.4], [-56, 28], [-56.4, 37]], 4), .8, SILVER) }))
+  comes(s, "plate", plate, () => PIECE.plate(s, {part, line}))
 }
 // The skull of the other one, short and round with long fangs, scraps of its ears still on it: it was made to hold the end of the barrel between its jaws, and the shot comes out of its mouth
 function skull(s, {part, steel, line}, hot, glow, lit, gape, which) {

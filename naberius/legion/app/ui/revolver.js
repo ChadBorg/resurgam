@@ -70,7 +70,7 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   guard(s, k)
 }
 // The ring round the trigger. When a finger is in it, it's drawn once more over the finger
-export const guard = (s, {part}) => part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.4, M.iron, {lift: -.4}))
+export const guard = (s, {part}) => part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.5, M.iron, {lift: 2}))
 // The grip, in one curve, and a claw at its heel
 export function grip(s, k, shoe = true) {
   const {part, steel, line} = k

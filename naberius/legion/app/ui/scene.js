@@ -12,7 +12,8 @@ import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
 import {held as armed} from "./held.js"
-import {piece, bullet, flash, smoke, pool} from "./gore.js"
+import {struck, flash, pool} from "./gore.js"
+import {loose} from "./long.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
 import {GROUPS, wax, spark} from "./candles.js"
@@ -141,11 +142,13 @@ export function draw(stage, s) {
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   candles(false)
   if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() }
-  // the flash of his gun, what's left of the bat, and the bullets that come of it
-  for (const g of s.shot || []) { const d = q(g.deg || 0, 1 / 15) % 360, x = X + Math.round(g.x), y = Y + Math.round(g.y), k = q(g.k ?? 1, 6), h = q(g.short || 0, 3), up = q(g.k ?? 1, 8), bend = q(g.bend || 0, 5)
-    if (g.what === "flash") { put(`flash${g.n},${g.aim}`, () => flash(g.n, g.aim), x, y, {flip: true}); lamps.push({x, y, z: 24, r: g.n ? 34 : 60, k: g.n ? .8 : 1.6, own: 1}) }
-    else if (g.what === "bullet") put(`bullet${k},${d},${h}`, () => bullet(k, d, h), x, y); else if (g.what === "pool") put(`pool${g.w}`, () => pool(g.w), x, y); else if (g.what === "smoke") put(`smoke${up},${bend},${g.n}`, () => smoke(up, bend, g.n), x, y, {flip: true})
-    else put(`bang${g.what},${d},${g.d || 1},${g.cut || 0}`, () => piece(g.what, d, g.d || 1, g.cut || 0), x, y) }
+  // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
+  for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
+    if (g.what === "flash") { put(`flash${g.n},${g.aim}`, () => flash(g.n, g.aim), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
+    else if (g.what === "struck") { const o = {phase: q((g.bat.phase || 0) / (2 * Math.PI) % 1, 12) * 2 * Math.PI, big: q(g.bat.big || .92, 25), wide: 1, mouth: 1, tilt: q((g.bat.tilt || 0) / 7, 1) * 7}; put(`struck${g.n}` + pose(o), () => struck(o, g.n), x, y); lamps.push({x, y, z: 16, r: 26, k: .4 * g.n, own: 1}) }
+    else if (g.what === "loose") { const o = {i: g.i || 0, gape: q(g.gape || 0, 4), wet: q(g.wet || 0, 6), beat: q(g.beat || 0, 2)}; put(`loose${g.kind},${d}` + pose(o), () => loose(g.kind, {...o, deg: d}), x, y, {flip: true}) }
+    else if (g.what === "tendon") { const [ax, ay] = g.from, [bx, by] = g.to, l = Math.hypot(bx - ax, by - ay) || 1, n = Math.ceil(l), nx = -(by - ay) / l, ny = (bx - ax) / l; for (let i = 0; i <= n; i++) { const k = i / n, w = (g.slack || 0) * 4 * k * (1 - k) + (g.shakes || 0) * Math.sin(k * 14 + t * 60) * Math.sin(Math.PI * k), u = X + Math.round(ax + (bx - ax) * k + nx * w), v = Y + Math.round(ay + (by - ay) * k + ny * w); stage.dot(u, v, i % 7 > 4 ? M.tongue : M.eye, i % 7 > 4 ? 1 : -1.4, k < .12 || k > .9 ? 2 : 1, 1) } }
+    else if (g.what === "pool") put(`pool${g.w}`, () => pool(g.w), x, y) }
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   if (stage.spilled) { stage.spilled = false; return draw(stage, s) }          // no room was left on the sheet of parts, it began anew: so do we
