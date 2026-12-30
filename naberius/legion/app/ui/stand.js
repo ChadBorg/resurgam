@@ -69,6 +69,9 @@ export const STANCES = {
     R: {foot: [33, 42, 1], toes: BEHIND, light: .6, way: [[-2, -48, 9], [12, -37, 9], [25, -26, 7.6], [30, -20, 6.4], [37, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-18, -47, 10.4], [-28, -38, 12], [-34, -26, 11], [-31, -17, 8.6], [-26, -7, 7.8]]}},
   // he comes up a little, the leg behind him gets straight
   spent: {flies: 9, chest: [-12, 11], hips: [-16, 9], roll: -8, twist: [-.6, -.35], wide: [-12, 12], dip: [-5, -9], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], edge: -1.4,
+    R: {foot: [33, 42, 1], toes: BEHIND, light: .8, way: [[-4, -56, 9], [10, -42, 9], [22, -29, 7.8], [28, -21, 6.4], [36, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-19, -56, 10.4], [-26, -44, 11], [-31, -30, 10.4], [-28.6, -20, 8.2], [-26, -8, 7.6]]}},
+  // and at last his weight comes to rest: two dots lower, the coat has fallen
+  sunk: {flies: 3, chest: [-13, 14], hips: [-16, 11], roll: -9, twist: [-.6, -.35], wide: [-12, 12], dip: [-5, -9], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], edge: -1.4,
     R: {foot: [33, 42, 1], toes: BEHIND, light: .8, way: [[-4, -56, 9], [10, -42, 9], [22, -29, 7.8], [28, -21, 6.4], [36, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-19, -56, 10.4], [-26, -44, 11], [-31, -30, 10.4], [-28.6, -20, 8.2], [-26, -8, 7.6]]}}}
 // On the way from one to the next: "loaded>struck:12,6,0", the feet, the hips and what's above them, each in twenty-fourths. In a real cut the feet go first, then the hips, the shoulders last. A foot that goes to another place is lifted on the way
 const mixed = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mixed(v, b[i], k)) : a + (b - a) * k, known = new Map()
