@@ -418,6 +418,21 @@ r, h = errand({"use": ["recycle", {"files": two}]}, {"say": "x"}, answers=["yes 
 r, h = errand({"use": ["recycle", {"files": two + [f"{H}/Documents"]}]}, {"use": ["recycle", {"files": [f"{H}/Documents/passwords.txt"]}]}, {"say": "x"}, answers=["yes", "yes"]); want("never, not even with a yes", (ok(r), h.asked, os.path.exists(two[0])), ([False, False], [], True))
 r, h = errand({"use": ["recycle", {"files": two}]}, {"say": "x"}, answers=["yes"]); want("yes", (ok(r), os.path.exists(two[0]), sorted(os.listdir(top + "/data/Trash/files"))), ([True], False, ["old1.mp4", "old2.mp4"]))
 
+# what wouldn't be in the Recycle Bin afterwards
+def bins(most, but=None):
+    def room(path):
+        if but and but in path: raise ValueError("nobody can tell")
+        return "", most
+    return room
+real = b.room; there = lambda *names: [os.path.exists(f"{H}/Downloads/{n}") for n in names]
+def again(): make("Downloads/big.mp4", "x" * 5000); make("Downloads/small.txt", "y" * 100); return [f"{H}/Downloads/big.mp4", f"{H}/Downloads/small.txt"]
+both = again(); b.room = bins(3000); r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["yes", "no"]); want("gone for good: a question of its own, and a no there is a no", (ok(r), [w for w, _ in h.asked], ["big.mp4" in d for _, d in h.asked], there("big.mp4", "small.txt")), ([False], ["Delete the file small.txt? It goes to the Recycle Bin.", "Delete the file big.mp4 for good? This can't be undone."], [False, True], [True, True]))
+r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["yes", "yes"]); want("said as it is", (text(r).split("\n"), there("big.mp4", "small.txt")), (["1 of 1 are in the Recycle Bin.", "1 of 1 are deleted for good."], [False, False]))
+both = again(); b.room = bins(5050); r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["no"]); want("each fits, but not both", [w for w, _ in h.asked], ["Delete 2 files (5.1 KB) for good? This can't be undone."])
+b.room = bins(1 << 30, "small"); r, h = errand({"use": ["recycle", {"files": both[1:]}]}, {"say": "x"}, answers=["no"]); want("nobody can tell: it can't be undone", ([w for w, _ in h.asked], there("small.txt")), (["Delete the file small.txt for good? This can't be undone."], [True]))
+b.room = bins(1 << 30); r, h = errand({"use": ["recycle", {"files": both[1:]}]}, {"say": "x"}, answers=[lambda: setattr(b, "room", bins(1)) or "yes"]); want("the bin is switched off while the question stands: nothing is deleted", (text(r).split("\n")[:2], there("small.txt")), (["0 of 1 are in the Recycle Bin.", "Not done:"], [True]))
+b.room = bins(1); r, h = errand({"use": ["write_file", {"file": "mine.txt", "text": "x"}]}, {"use": ["recycle", {"files": ["mine.txt"]}]}, {"say": "x"}, answers=["no"]); want("also in his own folder", (ok(r), len(h.asked)), ([True, False], 1)); b.room = real; [os.unlink(f) for f in both]
+
 # moving, in one question
 r, h = errand({"use": ["find", {"kind": "pictures"}]}, {"use": ["move", {"last": True, "folder": f"{H}/Pictures/{{year}}-{{month}}"}]}, {"say": "x"}, answers=["yes"]); want("sorted by month", (ok(r), len(h.asked), h.asked[0][0], sorted(os.listdir(f"{H}/Pictures"))), ([True, True], 1, "Move 2 files to 2 folders?", ["2024-02", "2025-07", "Camera"]))
 r, h = errand({"use": ["move", {"pairs": [{"from": f"{H}/Documents/letter.docx", "to": f"{H}/Documents/Letter to the landlord.docx"}]}]}, {"use": ["move", {"files": [f"{H}/Documents/Letter to the landlord.docx"], "folder": ".", "copy": True}]}, {"use": ["move", {"pairs": [{"from": f"{H}/Documents/games.xlsx", "to": f"{H}/.config/autostart/x"}]}]}, {"use": ["make_folder", {"folder": f"{H}/Desktop/New"}]}, {"say": "x"}, answers=["yes", "yes"]); want("rename, copy to himself, never into settings, a folder", (ok(r), [w for w, _ in h.asked], os.path.exists(f"{H}/Documents/Legion/e{turn}/Letter to the landlord.docx"), os.path.isdir(f"{H}/Desktop/New")), ([True, True, False, True], ["Rename letter.docx to Letter to the landlord.docx?", "Make the folder New?"], True, True))
