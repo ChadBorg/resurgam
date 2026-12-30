@@ -367,6 +367,31 @@ app, state = fetched(); M, s = fresh(app, state); first, second = s, M.Swap(app,
 app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); s.mend(); want("the setup put another one there meanwhile: that one stays", (K.number(app), s.now()["step"]), (7, ""))
 
 
+# ------------------------------------------------ the first ten minutes, on a pretend clock
+def trial(answers, begun=0, asleep=None, ends=None):
+    """Watched from `begun` seconds after the keeper came: (what it says, minutes until then, how often it asked). answers: from when to when it does. asleep: the PC is, from then on, for so long. ends: when it breaks off."""
+    app, state = fetched(); M, _ = fresh(app, state); _.held.close(); now, asked, slept = [5000.0], [0], [0]
+    def on(seconds):
+        now[0] += seconds
+        if asleep and not slept[0] and now[0] >= 5000 + asleep[0]:
+            slept[0] = asleep[1]; now[0] += slept[0]
+    M.time = types.SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0], "sleep": on})
+    s = M.Swap(app, state, port=1, steady=600, pause=3); s.note(step="trial", number=2); now[0] += begun; start = now[0]
+    def hello():
+        asked[0] += 1
+        return {"legion": 1, "number": 2} if any(a <= now[0] - start < b for a, b in answers) else {}
+    s.hello = hello; p = types.SimpleNamespace(poll=lambda: 1 if ends is not None and now[0] - start >= ends else None, returncode=1)
+    why = s.watch(p); s.held.close(); return why, round((now[0] - start - slept[0]) / 60), asked[0]
+always, later = (0, 1e9), 86400
+want("ten minutes, then it stays", trial([always], later), ("", 10, 200))
+want("the PC sleeps eight hours in between: that isn't time in which it has shown anything", trial([always], later, asleep=(later + 60, 28800))[:2], ("", 10))
+want("it never answers", trial([], later), ("didn't answer", 1, 20))
+want("it never answers, on a PC that has just started: also back, only later", trial([]), ("didn't answer", 5, 100))
+want("a PC that has just started, and it takes its time", trial([(200, 1e9)])[0], "")
+want("but once it has answered, it may not fall silent for long", trial([(0, 60)])[:2], ("didn't answer", 2))
+want("it breaks off", [trial([always], b, ends=30)[0] for b in (0, later)], ["broke off"] * 2)
+
+
 # ------------------------------------------------ all of it: the real keeper with the real legion.py
 class Real:
     def __init__(self, all_=one, **settings):

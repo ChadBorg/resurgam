@@ -135,7 +135,7 @@ class Swap:
     def __init__(self, app, folder, port=None, steady=STEADY, pause=3):
         self.app, self.folder, self.at, self.steady, self.pause = app, folder, os.path.join(folder, "updates"), steady, pause
         self.port = port or read(os.path.join(folder, "settings.json")).get("port", 47632)
-        self.mine = self.only()
+        self.mine, self.born = self.only(), time.monotonic()
 
     def only(self):
         """Of two keepers only one may touch anything."""
@@ -279,16 +279,19 @@ class Swap:
             return {}
 
     def watch(self, p):
-        """The first ten minutes of a new one. Why it can't stay, or nothing."""
-        n, begun, missed = self.now()["number"], time.monotonic(), 0
-        while time.monotonic() - begun < self.steady or missed:
+        """The first ten minutes of a new one, in which the PC is awake. Why it can't stay, or nothing."""
+        n, last, awake, missed = self.now()["number"], time.monotonic(), 0, 0
+        most = 100 if last - self.born < self.steady else 20         # the keeper comes with the sign-in, and then everything is slow
+        while awake < self.steady or missed:
             missed = 0 if self.hello().get("number") == n else missed + 1
-            if missed >= 20:
+            most = most if missed else 20
+            if missed >= most:
                 return "didn't answer"
             for _ in range(6):
                 if p.poll() is not None:
                     return "" if p.returncode == 0 and self.hello().get("legion") else "broke off"          # it only may end by itself when there is another one
                 time.sleep(self.pause / 6)
+                now = time.monotonic(); awake += min(now - last, 2 * self.pause); last = now          # a longer gap: the PC slept
         with contextlib.suppress(OSError):
             self.note(step="", number=0)
             shutil.rmtree(self.path("old"), ignore_errors=True)
