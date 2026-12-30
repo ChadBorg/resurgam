@@ -16,16 +16,20 @@ export class Evening {
     Object.assign(this, {cave, gun, staff, has: what, days, on: false, over: null}); if (!what.on) return
     if (gun && staff) this.comes(); else Promise.all([import("./fury.js"), import("./fused.js")]).then(([g, s]) => { this.gun = g; this.staff = s; this.comes() }).catch(slip)
   }
+  // Everything that takes long in it has to be painted before it begins, while he reads: a shot that stutters is worse than none tonight. wants: what the cave does with it, a bite at a time. made: the stage that has it
+  wants(stage) { return this.gun?.paints && this.made !== stage && this.there && this.has.may() && this.days.may("gun") ? this.makes(stage) : null }
+  *makes(stage) { yield* this.gun.paints(stage, l => this.staff.fuses(l, {})); this.made = stage }
+  get ready() { return !this.gun?.paints || this.made === this.cave.stage }
   get there() { return !!(this.has.on && this.has.ends.length && this.gun?.PLAYS && this.gun.plays && this.staff?.PLAYS) }
   comes() { if (this.there) this.days.comes("gun") }
   // Asked once, at the end of a round. Only while it costs nobody anything
-  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
+  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && this.ready && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
   // Somebody wants him: something is copied, another device's screen is opening or on, he's called away, or he was touched
   wanted() { const c = this.cave; return !!(this.hurt || c.asked || c.gone || c.life.called || c.plays?.length || !NONE.test(c.look?.state || "none")) }
   // The whole of it, from the moment he sits there with the ring on until he reads again. It's over in the picture in which somebody wants him, wherever it is just then
   *plays() {
     const c = this.cave, l = c.life, me = this; this.on = true; this.shot = false; this.days.began(); let n = 0
-    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { yield 20; yield* me.gun.plays(l, o); if (!me.shot) return; yield* me.staff.fuses(l, o); yield 40; yield* E.opens(l); yield* E.resumes(l) })()
+    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { if (l.s.grand) yield* me.staff.ends(l, o); yield 20; yield* me.gun.plays(l, o); if (!me.shot) return; yield* me.staff.fuses(l, o); yield 20; yield* E.opens(l); yield* E.resumes(l) })()          // the grand one he has from last time burns away first: its light is the ring the gun is made of
     try {
       for (;;) { if (this.wanted()) return this.breaks(l, g, n); const r = g.next(); if (r.done) break; for (let i = r.value || 1; i > 0; i--) { yield 1; n++; if (!this.on) return; if (this.wanted()) return this.breaks(l, g, n) } }
       if (this.shot) this.days.whole("gun"); else l.sits(); Shell.log?.(`evening whole ${n}`)
