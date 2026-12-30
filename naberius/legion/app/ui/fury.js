@@ -1,6 +1,6 @@
 // The scene with the gun: a bat pesters him, his ring becomes a gun (forged.js), and he shoots it: one shot. It falls among his candles and burns, and he blows off the smoke. What the gun becomes then: glove.js. How it's drawn: wretch.js. Where the gun is: GUN in there, three numbers
 import {ease, lerp, clamp} from "./play.js"
-import {wretch, tongue, thread, clot, splat, pond, burst, gap, wisp, iron, place, reach, clings, burnt, GUN} from "./wretch.js"
+import {wretch, tongue, thread, clot, splat, SPLAT, pond, burst, gap, wisp, iron, place, reach, clings, burnt, GUN} from "./wretch.js"
 import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet} from "./paint.js"
 import {PAUSE, pulse, FIST} from "./smith.js"
@@ -8,7 +8,7 @@ import {grasp, wristAt, cuffAt, bent, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
 import {lap} from "./away.js"
-import {forges, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
+import {forges, wakes, WAKES, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
 import {returns} from "./errand.js"
 // One word that keeps the whole scene out: with false the app never begins it and doesn't load its sounds
 export const PLAYS = true
@@ -62,17 +62,18 @@ export const KNEES = 20
 const COMES = 46, SWAT = COMES + 46, SLAP = SWAT + 50, DRAW = SLAP + 44, MADE = DRAW + LONG + 12, BACK = {wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9]}
 const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow: 0, neck: 12, jaw: 4, eye: "wild", hole: 0, long: 1, flat: 0, size: .86, armN: [-60, -20], armF: [-30, 0], legN: [-90, -70], legF: [-110, -80], ...BACK}], [COMES + 12, {x: -98, y: -110, lean: 6, size: 1, legN: [-60, -20], legF: [-90, -50]}, fast], [COMES + 17, {x: -94, y: -106, lean: -8, jaw: 14}],
   // into his face, and twice it pokes at his nose
-  [COMES + 24, {armN: [-50, -10]}], [COMES + 27, {x: -90, lean: -14, armN: [2, 6], nod: -2}, fast], [COMES + 30, {x: -94, lean: -6, armN: [-50, -10], nod: 6}], [COMES + 33, {x: -90, lean: -14, armN: [2, 6], nod: -2}, fast], [COMES + 36, {x: -94, lean: -6, armN: [-50, -10], nod: 6}],
+  [COMES + 24, {armN: [-50, -10]}], [COMES + 27, {x: -90, lean: -14, armN: [2, 6], nod: -2}, fast], [COMES + 29, {x: -94, lean: -6, armN: [-50, -10], nod: 6}], [COMES + 33, {x: -90, lean: -14, armN: [2, 6], nod: -2}, fast], [COMES + 36, {x: -94, lean: -6, armN: [-50, -10], nod: 6}],
   // the back of his hand comes, and it isn't there any more
   [SWAT + 5, {x: -94, y: -106, lean: -4, jaw: 14}], [SWAT + 9, {x: -108, y: -134, lean: 26, curl: .5, nod: 22, jaw: -4, armN: [-60, -50], legN: [-20, -30], legF: [-40, -40]}, fast], [SWAT + 16, {x: -106, y: -138, lean: 14, curl: .2, nod: 16}], [SWAT + 24, {x: -92, y: -116, lean: -12, nod: 8, jaw: 16, armN: [-40, 0], legN: [-60, -20], legF: [-90, -50]}],
   // closer still, and louder
   [SWAT + 34, {x: -92, y: -108, lean: -16, nod: 2, jaw: 20}], [SLAP - 18, {legN: [-60, -20], legF: [-90, -50]}], [SLAP - 13, {legN: [-104, -84], legF: [-128, -112]}, fast], [SLAP - 3, {x: -94, y: -106, lean: -14, nod: 0, jaw: 20}],
   [SLAP, {x: -100, y: -132, lean: 8, curl: .6, nod: 20, jaw: -4, armN: [-70, -90], legN: [-10, -50], legF: [-20, -60]}, fast], [SLAP + 3, {x: -104, y: -148, lean: 18, curl: .3}, fast], [SLAP + 14, {x: -100, y: -140, lean: 6, curl: .12, nod: 14, jaw: -4, legN: [-60, -20], legF: [-90, -50], armN: [-50, -10]}],
-  [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}],
+  [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}], [DRAW + 3, {x: -114, y: -98, lean: 8, nod: 2, jaw: 6, armN: [-58, -40], legN: [-40, 20], legF: [-70, 0], eye: "wide"}, fast],          // the ring bursts under its feet, and it jerks them away
   // what he does to the other one it sees too: it shuts its mouth and backs off, at each of the worst blows again. Then it's angrier than afraid
   [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -105, y: -82, lean: 2, nod: -6, jaw: 10, armN: [-50, -10]}]])
 // a big, heavy animal: slow and not too wide, so that no place in the picture turns between light and dark more than three times in a second (ALL-55)
-const beats = (o, t, fall = 0) => { const b = Math.sin((t - 9) * .292); o.y -= 1.5 * b; o.wingN = [128 + 21 * b - fall, 104 + 30 * b - fall, 1, 1]; o.wingF = [96 + 15 * b, 74 + 23 * b, .9, .9]; return b }
+//   its wings carry it: when it pokes at him or leans, its body swings below them and they stay where they are
+const beats = (o, t, fall = 0) => { const b = Math.sin((t - 2) * 0.22), hold = fall + clamp(o.lean + 8, -10, 10); o.y -= 1.5 * b; o.wingN = [128 + 16 * b - hold, 104 + 20 * b - hold, 1, 1]; o.wingF = [96 + 11.2 * b - hold, 74 + 15.4 * b - hold, .9, .9]; return b }
 //   his free hand: [moment, wrist, how he holds it, more]. In the air the elbow comes from the wrist, on the chair it's where it always lies. On the book under.js knows it, and only the cuff goes by the one given here up: his shoulder
 const HAND = [[0, [20, -64], "rests", {loose: 0, at: [55, -54]}], [SWAT - 5, [25, -65], "swing", {roll: 12, at: [43, -39], free: true}], [SWAT - 3, [36, -66], "swing", {roll: 20, at: [52, -41], free: true}], [SWAT, [58, -78], "swing", {roll: 50, up: 1}], [SWAT + 2, [80, -92], "swing", {roll: 76, up: 3}], [SWAT + 4, [88, -108], "cramp", {how: .3, roll: -24, up: 5}], [SWAT + 5, [92, -109], "cramp", {how: -.4, roll: 14, up: 5}], [SWAT + 7, [94, -101], "cramp", {how: -.8, roll: 44, up: 4}], [SWAT + 14, [91, -95], "cramp", {how: .3, roll: 36, up: 3}], [SWAT + 17, [66, -76], "swing", {roll: 50, up: 1}], [SWAT + 18, [38, -67], "swing", {roll: 20, at: [52, -41], free: true}], [SWAT + 19, [28, -65], "swing", {roll: 14, at: [45, -40], free: true}], [SWAT + 20, [20, -64], "rests", {loose: 3, at: [55, -54]}],
   // he has had enough: up it goes, open, and down. After that it holds on to the arm of the chair
@@ -92,7 +93,8 @@ export function* bothers(me, g = Stage(me)) {
     // the blow shakes his chair, and the shut book slides out of his lap onto his knees. So nothing lies behind the gun but his own black chest
     s.book.y = lies + Math.round(KNEES * ease.in(clamp((t - SLAP - 1) / 5, 0, 1))); if (t === SLAP + 6) { me.onSound?.("laid", .7); s.hem = 1 } if (t === SLAP + 8) s.hem = 0
     // and all at once there's the gun
-    if (t >= DRAW) { if (made.next().done) { g.made = true; g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
+    if (t >= DRAW - WAKES && t < DRAW) wakes(me, g, t - DRAW)
+    if (t >= DRAW) { if (made.next().done) { g.made = true; const n = t - DRAW - LONG + 1; g.aim = GUN.aim + 3.4 * Math.sin(.9 * n) * Math.exp(-n / 3.6); g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
     yield 1
   }
   return g
@@ -106,7 +108,6 @@ const rests = (g, k, gone, s) => {
 }
 export function* hits(me, g = Stage(me)) {
   const {s} = me, {left: l, right: r, mid: m} = s; me.up = true; s.band = null; me.t = 0; const q = me.rand
-  let run = 0, wall = null
   const threads = [[], [], []]; for (let t = 0; t < HIT + ENDS; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
     // it leaps and has the barrel in its claws, and tears at it
@@ -124,7 +125,7 @@ export function* hits(me, g = Stage(me)) {
     if (u >= 1 && u < 11) { const f = [0, .7, .95, 1, 1.06, 1.12, 1.2, 1.3, 1.4, 1.5, 1.6][u], fall = Math.max(0, u - 4), [bx, by] = [-106, -88]; g.put(g.back, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const [i, [a, d, w, bend]] of [[170, 26, 6, 5], [142, 34, 8, -7], [118, 48, 7, 8], [98, 42, 5, -6], [76, 34, 4, 5]].entries()) { const lo = Math.min(.8, fall * .14), P = [0, .16, .32, .48, .64, .82, 1].map(v => lo + (1 - lo) * v).map(v => { const D = d * f * v, q = bend * Math.sin(v * 4.6 + i); return [bx + D * Math.cos(a * R) - q * Math.sin(a * R), by - D * Math.sin(a * R) - q * Math.cos(a * R) + fall * fall * .55 * v] }); if (fall < 3) tongue(h, P, w * (1 - .12 * fall), fall ? 1 : 0, i); else thread(h, P, w * .5, u, i + 1); const e = P.at(-1); clot(h, [e[0] + 5 * Math.cos(a * R), e[1] - 5 * Math.sin(a * R)], w * .26, i); clot(h, [e[0] + 10 * Math.cos((a + 9) * R), e[1] - 10 * Math.sin((a + 9) * R)], w * .16 + .4, i) } return inked(s) }) }
     if (u === 3) for (let i = 0; i < 18; i++) { const a = (110 + 90 * q()) * R, v = 3 + 5 * q(); g.drops.push({x: -108, y: -96, vx: v * Math.cos(a) * .7, vy: -v * Math.sin(a) - 1, w: 1.4 + 1.8 * q(), f: 12 * q()}) }
     if (u > 8 && u < 60 && u % 5 === 0) g.drops.push({x: o.x + 6, y: o.y + 8, vx: .3, vy: .5, w: 1.8, f: 10})
-    const gone = near(clamp((u - FALLS) / (ENDS - 3 - FALLS), 0, 1), 40); if (u >= 8 && gone < 1) { wall ||= [-105, -98]; run = Math.max(run, u < 21 ? (u - 8) * .8 : Math.min(62, o.y + 98 + 8)); const R_ = near(run, 1), kk = u === 8 ? .8 : 1.1; g.back.unshift({key: `splat${kk},${R_},${gone}`, make: () => splat(kk, R_, gone), x: wall[0], y: wall[1], once: true}) }
+    const gone = near(clamp((u - FALLS) / (ENDS - 3 - FALLS), 0, 1), 40); if (u >= 8 && gone < 1) { const fall = near(ease.in(clamp((u - 21) / 8, 0, 1)), 8), drip = near(ease.out(clamp((u - 9) / 64, 0, 1)), 40); g.back.unshift({key: `splat${fall},${drip},${gone}`, make: () => splat(fall, drip, gone), x: SPLAT[0] - CX, y: SPLAT[1] - GY, once: true}) }
     if (u === 4) flees(me); if (u === 8) { me.onSound?.("thud", .85); me.onSound?.("wet", .6); me.onFeel?.("thud"); s.hop = 1 } if (u === 9) s.hop = 0
     // it comes down among the candles behind the chair's arm, and they hiss and are out
     if (u === 30) { me.onSound?.("thud", 1); me.onSound?.("wet", .8); me.onFeel?.("thud"); s.hop = 1; s.wicks = {...s.wicks, "4,0": "out", "4,1": "out", "4,2": "out"}; me.air.blows({x: CX - 92, y: GY - 18, k: .9, long: 5, fast: 9, far: 60}); for (let i = 0; i < 20; i++) { const a = (30 + 120 * me.rand()) * R, v = 2.4 + 3.6 * me.rand(); g.drops.push({x: -96 + 14 * (me.rand() - .5), y: -14, vx: v * Math.cos(a), vy: -v * Math.sin(a), w: 1.2 + 1.8 * me.rand(), f: 14 * me.rand()}) } for (let i = 0; i < 9; i++) me.puff(-90 + 6 * (i % 3), -40 - i, {vx: .1 * (i % 3 - 1), vy: -.6, g: 0, slow: .99, life: 18 + i, m: M.mist, lift: 1}) } if (u === 31) s.hop = 0
