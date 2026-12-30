@@ -148,12 +148,12 @@ const FACE = [
   "..#o#eeoo#Qoo#oooeer...",
   "..####eEe##Qo##eEe#r...",
   "...o###eo#n#n#oe##r....",
-  "...ro##Q##n##n##Q#r....",
-  "....rrBBddddddBBrr.....",
-  "......BBn.dddd.Bb......",
-  "......bB...dd..b.......",
-  ".......B...............",
-  ".......B...............",
+  "...ro##QRRnRRnRRQ#r....",
+  "....rrBBRddddRBBrr.....",
+  "......BBn.dddnBB.......",
+  "......bB...dd.B........",
+  ".......B.....BB........",
+  ".......B.....b.........",
   ".......b..............."]
 // The same head when it pulls: mouth torn open, the lower jaw hanging, and when it has been torn back: ears flat, eyes shut to slits, teeth deeper in the stone
 const CRY = [
@@ -278,7 +278,7 @@ function otherwing(s, k, late, glow) {
   if (k < .06) return; const [S, W, a, T] = HID.map((p, i) => two(p, UP[i], mix(k, late, [0, 0, .5, 1][i]))), t4 = two(TIP[0], TIP[1], late), t = sheet(), v = clamp(Math.round(2.4 + (glow - .5) * 4), 0, 5), arc = (p, q) => { const m = two(two(p, q, .5), W, .34); return Array.from({length: 7}, (_, j) => { const u = j / 6; return [0, 1].map(i => (1 - u) ** 2 * p[i] + 2 * u * (1 - u) * (2 * m[i] - (p[i] + q[i]) / 2) + u * u * q[i]) }) }, edge = [S, W, a, ...arc(T, t4), ...arc(t4, S)]
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const X = x - t.ox + .5, Y = y - t.oy + .5; if (inside(edge, X, Y)) near([W, t4], X, Y) < .55 ? t.put(x, y, M.pelt, 0, 0, -.4) : t.put(x, y, SKIN[v][0], 0, 0, SKIN[v][1]) }
   t.group(() => { t.line([S, two(S, W, .5).map((v, i) => v + (i ? 1.4 : 0)), W], [3.4, 2.4, 1.8], M.pelt, {lift: .3}); t.line([W, a, T], [1.8, 1.1, .5], M.pelt, {lift: .3}) }, M.batRim, -1.4)
-  t.dot(W[0] + 1, W[1] - 3, M.white, -.6, 1, 1); t.dot(W[0] + 2, W[1] - 4, M.white, .6, 1, 1)
+  for (const [x, y, l] of [[0, -1, .4], [0, -2, .6], [1, -3, 1], [2, -4, 1.8]]) t.dot(Math.round(W[0]) + x, Math.round(W[1]) + y, M.white, l, 1, 1)
   for (let i = 0; i < t.data.length; i += 4) if (t.data[i] && !s.data[i]) { s.data.set(t.data.subarray(i, i + 4), i); if (s.data[i + 3] > 40) s.data[i + 3] -= 20 }          // behind everything, and a little darker
 }
 const REST = [[-1.6, -138]], AWAY = [[1, -149.6]], BACK = [[-1.6, -134.6]]
