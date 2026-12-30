@@ -69,8 +69,9 @@ const FIVE = LONG_.map((_, i) => "finger" + i)
 export const rests = n => {
   const g = {back: [], over: []}; if (n >= OPENS) return g; const a = arm(n), c = Math.cos(a.aim * R), s = Math.sin(a.aim * R), whole = (v, k) => Math.round(v * k) / k, mine = n > RING
   Object.assign(g, {aim: a.aim, grip: a.grip, at: ([u, v]) => [a.grip[0] + u * c - v * s, a.grip[1] + u * s + v * c], put: (list, make, x, y, key) => list.push({key: key || "holds" + n + "," + g.over.length, make, x, y})})
-  if (mine) for (const [i, name] of FIVE.entries()) { const [x, y, d, b, side, front] = hooks(i, slam(seg(n, RING, RING + 4))), deg = whole(d + a.aim, 2), bend = whole(b, 20); g.put(front ? g.over : g.back, () => piece(name, {deg, bend, side, wet: 0}), ...g.at([x - FIST[0], y - FIST[1]]), `rests${name},${deg},${bend}`) }
-  holds(g, undefined, {off: mine ? FIVE : []}); return g
+  holds(g, undefined, {off: mine ? FIVE : []}); if (!mine) return g; const five = []          // the skin is stretched behind the fingers and the knot, so mine go where clads.js lays its own: right after the knot
+  for (const [i, name] of FIVE.entries()) { const [x, y, d, b, side, front] = hooks(i, slam(seg(n, RING, RING + 4))), deg = whole(d + a.aim, 2), bend = whole(b, 20); g.put(front ? five : g.back, () => piece(name, {deg, bend, side, wet: 0}), ...g.at([x - FIST[0], y - FIST[1]]), `rests${name},${deg},${bend}`) }
+  g.over.splice(g.over.findIndex(q => q.key.startsWith("cladknot")) + 1, 0, ...five); return g
 }
 //   its wing, five fingers with a joint in each, out of one knot at his wrist: [root, joint, where the claw begins, needle], from his wrist. hook: dug into his sleeve; leap: it opens and strikes; bite: clapped down on his sleeve; fan: where GLOVE's glove has the same five
 const WING = {hook: LONG_.map((l, i) => { const [x, y, d, b, side] = hooks(i, 1), P = [[x, y]], go = (deg, far) => { const [u, v] = P.at(-1); P.push([u + far * Math.cos(deg * R), v + far * Math.sin(deg * R)]) }; go(d - side * 7, l * .44); go(d + side * (7 + 75 * b), l * .3); go(d + side * (7 + 150 * b), l * .28); return P.map(([u, v]) => [-(u - 56) * NEAR.z, (v - 16) * NEAR.z]) }),
@@ -95,8 +96,8 @@ const RAG = [[[.04, .2, 5, 1], [.32, .05, 1.8, -1], [.5, .13, 3.2, 1]], [[.1, .0
 const onto = (q, v) => { const k = clamp(v, 0, .999) * 3, j = Math.floor(k), a = q[j], b = q[j + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [mix(a, b, k - j), [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]] }
 const flesh = (p, q, i, g) => { for (const [t, s, w, e] of RAG[i]) { if (g < t + .08) continue; const [a, n] = onto(q, t), [m] = onto(q, t + s * .5), [b] = onto(q, t + s), h = 5.6 - 2.6 * t, l = [[a[0] - e * n[0] * h, a[1] - e * n[1] * h], m, [b[0] + e * n[0] * h, b[1] + e * n[1] * h]]; p.l("K", l, w + 1.8, w + .4); p.l("B0", l, w, w * .6); p.l("B1", l.map(([x, y]) => [x + .3, y - w * .14]), w * .62, 1); if (w > 3) p.l("B2", [mix(l[0], l[1], .4), l[1]], 1, 1) } }
 const threads = (p, a, b, i, g) => { if (g < .5) return; const [x] = onto(a, .3 + .06 * i), [y] = onto(b, .46 - .05 * i), m = mix(x, y, .5), l = [x, [m[0] - 2.4, m[1] + 1], y]; p.l("K", l, 3, 2.4); p.l("B1", l, 1.4, 1) }
-//   set by hand, dot by dot: what is turned while it's this small loses its teeth. 0 to 3 bone from dark to light, k black, r and e the glow deep in its socket. All round it one black dot. x, y: where the first sign goes
-const DOTS = {0: "C0", 1: "C1", 2: "C2", 3: "C3", k: "K", r: "E1", e: "E2"}, COOL = {0: "G2", 1: "G3", 2: "L", 3: "C3"}          // COOL: the pale lilac its loose bones have everywhere (remain)
+//   set by hand, dot by dot: what is turned while it's this small loses its teeth. 0 to 3 bone from dark to light, k black, r and e the glow deep in its socket, b raw flesh. All round it one black dot. x, y: where the first sign goes
+const DOTS = {0: "C0", 1: "C1", 2: "C2", 3: "C3", k: "K", r: "E1", e: "E2", b: "B0"}, COOL = {0: "G2", 1: "G3", 2: "L", 3: "C3"}          // COOL: the pale lilac its loose bones have everywhere (remain)
 const stamp = (st, rows, x, y, inks = DOTS) => { for (const ink of [false, true]) rows.forEach((row, j) => { for (let i = 0, e; i < row.length; i = e + 1) { e = i; if (row[i] === ".") continue; while (row[e + 1] && row[e + 1] !== "." && (!ink || row[e + 1] === row[i])) e++; if (ink) st.r(inks[row[i]], x + i, y + j, x + e, y + j); else { st.r("K", x + i - 1, y + j, x + e + 1, y + j); st.r("K", x + i, y + j - 1, x + e, y + j + 1) } } }) }
 //   its lower jaw while the gun's mouth stands open in the room: a straight fang whose tip stands free, a gap, two points
 const CHIN = [
@@ -130,6 +131,26 @@ const SKULL = [
   ".k31k222222222210.....",
   "..3k12211111110.......",
   "...k00000000000......."]
+//   and the scream before it lets go of the gun and goes for his thumb
+const SCREAMS = [
+  "............222202....",
+  "...........3333320221.",
+  "..........331kkk10111.",
+  ".......2231kkkkkk0111.",
+  "..23333311kkrerkk10110",
+  "333kk21121kkkrkk221k20",
+  "211kk111221111122kk22.",
+  "200000000k21122k33300.",
+  ".k211kk21kk1kk2222....",
+  ".3211kk21kk1kk2210....",
+  ".321kkkkkkkkkkk2210...",
+  "..31kkkkbbbbkkk2210...",
+  "..3kk1kkbbbbbk2210....",
+  "...k31kk1kbbk22210....",
+  "...k31k21k222221100...",
+  "...k222222222110......",
+  "...k122111110000......",
+  "....00000000.........."]
 //   the other pieces once the gun is torn open. near: in the frame of his wrist; small: in the numbers of the gun. The jaw holds the drum from below, its heel in front, its fangs up into his palm, and it swings down with the drum's lower half; the backbone lies on the barrel; its claws hold the mouth
 const PLACE = {near: {jaw: [[[53, 13], [20, 14]], [[50, 8], [20, 10]]], spine: [[93, -8], [40, -8.6]], clawF: [[87, 5], [110, 9]], clawN: [[87, -5], [110, -9]]}, small: {jaw: [[[17, 10.5], [27, 9.8]], [[25, 12.4], [34.2, 16.6]]], clawF: [[1, 8.5], [-8.8, 10.2]], clawN: [[1, .5], [-8.8, -1.2]]}}
 const worn = (f, st, z, part, open = 0) => { const P = PLACE[z > 1 ? "near" : "small"], lies = (name, a, b, o, by = 1) => { const [p, q] = [a, b].map(f.at); remain(st, name, p, Math.atan2(q[1] - p[1], q[0] - p[0]) / R, z * by, o) }
@@ -267,7 +288,7 @@ export function gloved({n = 0, only = null} = {}) {
   if (on("ring") && burst && n < SLAMS[0]) { const [x, y] = mix(F[0][0], F[0][1], 1.1); h.l("K", [[x - 1, y - 6], [x + 2, y + 5]], 5); h.l("G2", [[x - 1, y - 6], [x + 2, y + 5]], 3); h.l("L", [[x - 1, y - 6], [x, y - 3]], 1) }
   // the bat's head: on the upper jaw, then on the drum. There it wheels round like a chained dog and bites his thumb, straight across it, low down: the lower jaw is behind the thumb, the skull before it, and the claw stands out above. In the burst it hangs on by its teeth
   if (on("head") && n < TAKES) {
-    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -19 - 9.6 * open + 2 * far]; for (const [a_, b_, c_, m_] of [[-7, -2, 0, "S1"], [3, 1, 2, "S2"], [-2, 0, -2, "P3"]]) { const q = [[at[0] + a_ * .7, -11 - 9 * open], [at[0] + a_ * .5 + c_, (at[1] - 11 - 9 * open) / 2], [at[0] - 2 + b_, at[1] + 1]]; h.l("K", q, 4.4, 4); h.l(m_, q, 2.4, 1.8) } if (n > SHUT && n <= PUSH) { const [x, y] = h.at(at); Near.ears(h.turned([0, 0], -arm(n).aim, .84, at)); stamp(st, SKULL, Math.round(x) - 12, Math.round(y) - 11) } else Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, lit: .6, jaw: keys([[SNAP, 16], [SHUT, 0], [PUSH, 0], [PUSH + 1, 34], [ROLLS, 30]], n)}) } else {
+    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -19 - 9.6 * open + 2 * far]; for (const [a_, b_, c_, m_] of [[-7, -2, 0, "S1"], [3, 1, 2, "S2"], [-2, 0, -2, "P3"]]) { const q = [[at[0] + a_ * .7, -11 - 9 * open], [at[0] + a_ * .5 + c_, (at[1] - 11 - 9 * open) / 2], [at[0] - 2 + b_, at[1] + 1]]; h.l("K", q, 4.4, 4); h.l(m_, q, 2.4, 1.8) } if (n > SHUT) { const [x, y] = h.at(at); Near.ears(h.turned([0, 0], -arm(n).aim, .84, at)); stamp(st, n > PUSH ? SCREAMS : SKULL, Math.round(x) - 12, Math.round(y) - (n > PUSH ? 13 : 11)) } else Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, lit: .6, jaw: keys([[SNAP, 16], [SHUT, 0]], n)}) } else {
       const J = B.high.at([-7, -4]), root = h.at(n < BURST ? [43, -14] : [40, -13]), q = [root, mix(root, J, .5), J]; st.l("K", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 9, 7); st.l("P2", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 6.6, 5); st.l("PR", [q[0], [q[1][0], q[1][1] - 1.6], q[2]].map(([x, y]) => [x, y - 2]), 1); for (const k_ of [.3, .7]) { const [x, y] = mix(root, J, k_); st.l("K", [[x - 1, y - 4], [x + 1, y + 3]], 1.4) }
       Near.skull(B.high); const wet = seg(n, ROLLS + 3, BURST); if (n >= ROLLS + 3 && n < BURST) { const [p_, q_] = [mix(T[0], T[1], .3), mix(T[0], T[1], .8)], [r_, s_] = [mix(T[1], T[2], .9), mix(T[2], T[3], .7)]; h.l("PR", [[p_[0] + 4.8, p_[1]], [q_[0] + 4.6, q_[1]]], 1, 1); h.l("P3", [p_, q_], 5, 4); h.l("P3", [r_, s_], 3.4, 2.4); st.l("P3", [B.high.at([12.7, -1.4]), B.high.at([12.9, 3.4])], 1.6) }          // his thumb goes on below the bite, and where the fang has gone in it bleeds
       for (const [x, y, l] of [[15.2, 5.4, 11], [10, 1.6, 6]]) { const [a_, b_] = B.high.at([x, y]); if (n < ROLLS + 3) continue; st.o("B1", a_, b_, 1.6 + wet * .6, 1); st.l("B2", [[a_, b_], [a_, b_ + 2 + l * wet]], x > 12 ? 2 : 1, 1) }
@@ -279,9 +300,13 @@ export function gloved({n = 0, only = null} = {}) {
   return done(s, true)
 }
 // ---- his faces: he bites it down. All three jaws stay shut; the lips go off the teeth, the ears lie back, in the middle one eye is pressed shut on the bite and in the burst. Between them he looks at the barrel. When the glove sits, the lips close; then the heads come down to it, one after the other, tired rather than angry, and the one in the middle lets one breath go
+//   none of the three is ever a statue: each breathes in its own time, through its teeth and faster the more it hurts, an ear or a lid twitches, and every blow on his hand goes through all three, the middle one ducks, the outer ones jerk away from it. Whole dots
+const BLOWS = [[SHUT, 2], [ROLLS + 3, 1], [BURST, 2], [TAKES, 1], ...SLAMS.map((t, i) => [t, i > 2 ? 2 : 1]), [BARS, 1], [SKIN, 1]]
+const jerk = n => BLOWS.reduce((v, [t, k]) => n < t || n > t + 3 ? v : Math.max(v, k * [1, 1, .5, .5][n - t]), 0)
+const pants = (n, each, late) => Math.round(.95 * Math.sin((n - RING) / each * 2 * Math.PI + late) * seg(n, RING, RING + 3)), twitches = (n, each, late) => (n + late) % each < 2 ? 1 : 0
 export const feels = (s, n) => {
   const now = strong(n); if (now) return now.heads(s)
   if (n < RING) return {mid: {...s.mid, read: 0}, left: {...s.left}, right: {...s.right}, chest: 0}          // as it was left
   const wild = n >= SNAP && n < SHUT + 6 || n >= BURST - 2 && n < SLAMS[3], hurt = n < OPENS ? .4 : n < SNAP ? .7 : wild ? 1 : n < BURST ? .6 : .8
-  return {mid: {...s.mid, jaw: 0, read: 0, lid: 0, sneer: hurt, wince: wild ? 1 : 0, down: wild ? 1 : .6, look: wild ? 0 : n < SNAP ? mix([s.mid.look || 0], [0], seg(n, RING, OPENS))[0] : 1, ear: hurt > .5 ? 1 : 0, y: s.mid.y || 0, ...(n >= TAKES && {hides: 2})}, left: {...s.left, jaw: 0, lid: wild ? .5 : 0, lip: hurt, ear: hurt, tip: wild ? 4 : 0, look: 0}, right: {...s.right, jaw: 0, lid: 0, lip: hurt, ear: hurt, tip: wild ? -4 : 0, look: 0}, chest: 0}
+  const j = Math.round(jerk(n)), each = wild ? 8 : 11; return {mid: {...s.mid, jaw: 0, read: 0, lid: 0, sneer: hurt, wince: wild ? 1 : 0, down: wild ? 1 : .6, look: wild ? 0 : n < SNAP ? mix([s.mid.look || 0], [0], seg(n, RING, OPENS))[0] : 1, ear: hurt > .5 ? 1 - .5 * twitches(n, 13, 4) : .4 * twitches(n, 11, 2), y: (s.mid.y || 0) + j + pants(n, each, 0), ...(n >= TAKES && {hides: 2})}, left: {...s.left, jaw: 0, lid: wild ? .5 : .5 * twitches(n, 17, 3), lip: hurt, ear: hurt * (1 - .6 * twitches(n, 9, 0)), tip: (wild ? 4 : 0) + 2 * j, look: 0, y: (s.left.y || 0) - j + pants(n, each + 1, 2)}, right: {...s.right, jaw: 0, lid: .5 * twitches(n, 19, 8), lip: hurt, ear: hurt * (1 - .6 * twitches(n, 10, 5)), tip: (wild ? -4 : 0) - 2 * j, look: 0, y: (s.right.y || 0) - j + pants(n, each - 1, 4)}, chest: 0}
 }
