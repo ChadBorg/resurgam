@@ -70,8 +70,6 @@ export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null,
 }
 // Its jaw hangs on tendons too: after a hard jolt it sinks one dot, twice, and is pulled up again. t and jolts as below
 export const trembles = (t, jolts = []) => +jolts.some(([when, hard]) => { const n = Math.floor((t - when) * 24 + .01); return Math.abs(hard) > 5 && (n === 2 || n === 3 || n === 7 || n === 8) })
-// Whether the room shows this staff at all. false: it has today's (great.js), and nothing of this is ever drawn
-export const PLAYS = false
 // In the room each of them is a picture of its own, so that nothing is drawn anew only because one of them has moved: at rest all of them come out of the store. From the back to the front; null: here stands the staff itself, drawn with skins: false
 // t: the clock of the room, jolts: [when, how hard] on the same clock. While it swings out (six seconds) no picture comes twice, so none is kept, and there are twice as many of them, or it would hop
 const ORDER = [["cord", true], ["long", true], ["low", true], ["narrow", true], null, ["long"], ["low"], ["narrow"], ["short"], ["broad"]], ROUND = 6
