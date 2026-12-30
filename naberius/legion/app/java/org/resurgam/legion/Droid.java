@@ -608,13 +608,14 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public JSONArray broke() {
         JSONArray out = Slips.noted(App.broke(app));
         if (Build.VERSION.SDK_INT < 30) return out;
-        String was = kept("ended");
-        long last = was.matches("\\d{1,18}") ? Math.min(Long.parseLong(was), System.currentTimeMillis()) : -1, newest = last;
+        String was = kept("ended");                     // the ones that are known. Not the time of the last one: the clock may have been wrong, then or now
+        StringBuilder known = new StringBuilder(" ");
         try {
             for (ApplicationExitInfo e : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 16)) {
                 if (!app.getPackageName().equals(e.getProcessName())) continue;
-                newest = Math.max(newest, e.getTimestamp());
-                if (last < 0 || e.getTimestamp() <= last) continue;         // from before there was this list, or known
+                String id = e.getTimestamp() + "/" + e.getPid() + " ";
+                known.append(id);
+                if (was.isEmpty() || was.contains(" " + id)) continue;      // from before there was this list, or known
                 int r = e.getReason();                  // for want of memory only when it was in use: what lies in the background Android always ends sometime
                 String why = r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "frozen"
                         : r == ApplicationExitInfo.REASON_LOW_MEMORY && e.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE ? "memory" : "";
@@ -622,9 +623,9 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             }
         } catch (RuntimeException e) {
             log("what ended: " + e.getClass().getSimpleName());
+            return out;
         }
-        newest = newest < 0 ? System.currentTimeMillis() : newest;
-        if (newest != last) keep("ended", String.valueOf(newest));
+        if (!known.toString().equals(was)) keep("ended", known.toString());
         return out;
     }
 

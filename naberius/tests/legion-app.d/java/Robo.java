@@ -1769,6 +1769,11 @@ public class Robo {
         exit(me, android.app.ApplicationExitInfo.REASON_USER_REQUESTED, 100, now - 1000);
         want("frozen, and ended for want of memory while it was in use", Check.each(droid.broke()).stream().map(b -> b.optString("why")).sorted().toList(), "[frozen, memory]");
         want("each only once", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now + 86400000);          // the clock has been wrong since, or it was then
+        want("one that lies ahead of the clock", droid.broke().length(), 1);
+        want("that one only once, too", droid.broke().length(), 0);
+        exit(me, android.app.ApplicationExitInfo.REASON_ANR, 100, now - 500);
+        want("and what comes after it", droid.broke().length(), 1);
         Slips.note(App.broke(app), new NullPointerException("Maria"), now);
         want("and what broke in the app itself", droid.broke().optJSONObject(0).optString("error") + " " + App.broke(app).exists(), "NullPointerException false");
     }
