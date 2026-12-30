@@ -195,14 +195,15 @@ function pinches(s, [x, y]) {
   }, {rim: -1, up: true})
 }
 // On its way from the chair to the page: the forearm swings and the hand hangs after it, its fingers opening
-function swings(s, [x, y], roll) {
+function swings(s, [x, y], roll, lit = 0) {          // lit: he means it, and the light catches its edge
+  const was = lit ? s.data.slice() : null
   const h = hand(s, Math.round(x), Math.round(y), false, roll)
   solid(s, 1, () => {
     h.finger([[-3, 9], [-4.4, 14], [-6, 18], [-9, 23]], 4); h.finger([[-6.4, 10], [-9, 15.6], [-11.6, 20], [-15.6, 26]], 5)
     h.plane([[3, -3.6], [4.4, 3], [2, 8], [-2, 12], [-8, 13], [-13, 10], [-16, 5], [-14, -1], [-8, -5], [-2, -6]]); h.plane([[-1, -3.4], [-8, -2.6], [-12.4, 1], [-12, 6], [-7, 8.6], [-2, 5]], 2); h.plane([[3, -3.6], [4.4, 3], [2, 8], [-1, 11], [0, 3]], -1.4)
     h.finger([[-10, 8], [-14, 13], [-17.6, 17], [-22.6, 22]], 5); h.finger([[-13, 3], [-18, 6], [-22.6, 9.6], [-28, 14]], 5, {across: true}); h.finger([[-8, -3.4], [-13, -7], [-17.6, -8], [-23.4, -6.4]], 5, {across: true})
     for (const p of [[-13, 2.6], [-10.4, 8], [-6, 10], [-18, 5.6], [-13, -7]]) h.knuckle(...p); h.seam([[-12, 6], [-7, 2]]); h.seam([[-8, 9], [-5, 4]])
-  }, {up: true})
+  }, {up: true}); if (lit) for (let i = 0, d = s.data; i < d.length; i += 4) if (d[i] && (d[i] !== was[i] || d[i + 3] !== was[i + 3])) d[i + 3] = Math.min(255, d[i + 3] + Math.round(16 * lit * (d[i] === M.pelt ? .7 : 1)))
 }
 // Flat on the shut book in his lap, the knuckles at the edge of the cover. His claws come down between the signs: he's holding them shut
 // up: how many of its claws are still in the air; they come down one by one, the little one first
@@ -369,7 +370,7 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0, lit = 0} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
   const s = what === "gun" ? new Sheet(170, 220, 30, 190) : new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
@@ -383,7 +384,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
   if (holds) scrap(s, p => leans(p, [-18, -18, -18, -4, 10, 22, 32, 38][holds - 1], wrist[0] - 19.8, wrist[1] - 15.8), undefined, Math.min(1, (holds - 1) / 2))
   if (what === "pinch") pinches(s, wrist)
-  if (what === "swing") swings(s, wrist, roll)
+  if (what === "swing") swings(s, wrist, roll, lit)
   if (what === "hang") lies(s, [wrist[0], wrist[1] + 1], tap, 0)
   if (what === "rests") rests(s, wrist, loose)
   if (what === "across" || what === "below") crosses(s, wrist, what === "across", loose)

@@ -66,7 +66,7 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
     // in front of the drum it goes on, as thick as the drum is, and only then it steps down to the barrel
     line([[14, -4.8], [18.6, -4.4], [18.9, 7]], 1.4, SILVER); sign(k, 3, [16.2, 2.4], [1.4, 3.4], -.4, lit > .1 ? hot : M.eye); line([[13.5, 12.6], [2, 12.6]], -2.8); s.dot(-4.4, 11.6, M.iron, .8, 2, 2)
   })
-  part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : -2, air ? HOLE : M.dark); drum(s, k, air ? [0, -1, 12, 11] : [-.6, -4.2, 12.8, 13.2], {spin, hot, glow, lit, fire}) }, 0)
+  part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : -2, air ? HOLE : M.dark); drum(s, k, air ? [0, -1, 12, 11] : [-.6, -5.6, 12.8, 14.6], {spin, hot, glow, lit, fire}) }, 0)
   // trigger and guard. One sees through the ring: that hole says more than anything else what this is
   trigger(s, k); guard(s, k)
 }
@@ -78,13 +78,19 @@ export const guard = (s, {part}) => part(() => s.line(arc(RING), 1.6, M.iron, {l
 export const lever = (k, s, f = 0, l = 1) => { if (f > .05) return wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f]); const x = 16 + 22 * l, {part, steel, line} = k; if (l > .1) { part(() => steel([[17, 2], [17, 8.6], [21, 7.4], [25, 7.2], [28.4, 8.6], [31.6, 6.8], [35, 6.6], [x, 8], [x, 2]], 2.4, M.lining), 0); part(() => { s.line([[17, 8.8], [28, 9.2], [x, 7.6]], [2.4, 1.6, 1.8], M.iron, {flat: true, lift: -1}); line([[19, 8.2], [28, 8.6], [x - 1, 7]], 1.2, SILVER); s.line([[x, 7.4], [x + 2.6, 8.4], [x + 3.4, 11]], [2.2, 1.8, 1], SILVER, {flat: true, lift: 1.4}) }) } }
 // The mouth of the barrel is cut off straight, with a thorn for a sight a little way behind it. Any thickening there makes a bottle of it, or a hat
 export const END = 55, ends = ({part, steel, line}, x) => part(() => { steel([[x - 6.6, -2], [x - 5, -6], [x - 4, -2]], .8, SILVER); line([[x - .8, .2], [x - .8, 1.8]], 1.2, M.iron) })
-// The revolver's barrel is its thigh, broken off in front: splinters stand round the dark hole it shoots from. No knuckle at the end: a knob on a rod is a club. Charred black, only its upper edge is still bone. Along it run three signs, and from each a crack. The sight is the claw of its thumb
-export const shank = (s, k, hot, glow, lit, raw = false) => {
-  const {part, steel, line} = k, burns = lit > .1; if (raw) return part(() => { steel([[14, -3.4], [20, -3], [29, -2.4], [41, -2.4], [38, -.6], [42, 1], [38, 2.4], [41, 4], [29, 4], [20, 4.6], [14, 5.2]], -2, M.iron); line([[16, -2.4], [40, -1.6]], 2, SILVER); for (const [i, x] of [[1, 24], [4, 33]]) sign(k, i, [x, 1.2], [2.2, 1.7], burns ? glow + .6 : -2.6, burns ? hot : M.eye) }); part(() => {
-    steel([[14, -3.4], [20, -3], [29, -2.4], [40, -2.4], [48, -2.8], [56.4, -3.6], [54.6, -1.6], [57, .2], [54.8, 1.8], [56.8, 4.8], [48, 4.4], [40, 4], [29, 4], [20, 4.6], [14, 5.2]], -2, M.iron); steel([[14, 1.4], [30, 1.6], [46, 2], [54, 2.6], [53, 4.2], [46, 4], [40, 3.6], [29, 3.6], [14, 4.8]], 0, M.pelt)
-    line([[16, -2.4], [29, -1.7], [40, -1.7], [48, -2.1], [55.4, -2.9]], 2, SILVER); line([[50, 3.8], [55.6, 4]], 0, SILVER)
-    for (const [i, x] of [[1, 24], [4, 33], [0, 42]]) { sign(k, i, [x, 1.2], [2.2, 1.7], burns ? glow + .6 : -2.6, burns ? hot : M.eye); line([[x + 3, 1], [x + 4.4, 1.8], [x + 6, .8]], burns ? glow - 1.6 : -4, burns ? hot : M.dark) }
-  }); part(() => { steel([[55.6, -1.4], [52.6, -1], [51.6, .4], [52.6, 2.2], [55.6, 2.4]], -5, M.dark) }, 0); part(() => steel([[45, -2], [46.4, -5.4], [49, -7], [48.6, -4.4], [49.4, -2.4]], 1, SILVER))
+// The revolver's barrel is its thigh: a straight black bone, cut off square, and one sees into it: a round hole with an edge that catches the light. No knuckle and no splinter at its end: the one makes a club of it, the other a blade. Along it run its signs, and from each a crack. The sight is the claw of its thumb
+export const shank = (s, k, hot, glow, lit, {fire = false} = {}) => {
+  const {part, steel, line} = k, burns = lit > .1, end = 55, signs = (list) => { for (const [i, x] of list) { sign(k, i, [x, .8], [2.4, 2.1], burns ? glow + .6 : -2.6, burns ? hot : M.eye); line([[x + 3.2, .6], [x + 4.4, 1.6], [x + 5.8, .6]], burns ? glow - 1.6 : -4, burns ? hot : M.dark) } }
+  part(() => steel([[45, -2], [46, -5.6], [48.6, -7], [48.4, -4.4], [49.6, -2]], 1, SILVER)); part(() => {
+    steel([[14, -4], [17, -4], [19, -3.2], [end, -3.2], [end, 4.4], [19, 4.4], [17, 5.2], [14, 5.2]], -2, M.iron); steel([[14, 1.8], [end - 3, 2], [end - 3, 4.2], [14, 4.8]], 0, M.pelt); line([[15, -3.4], [18, -2.7], [end - 1, -2.7]], 2, SILVER); signs([[1, 24], [4, 33], [0, 42]])
+  })
+  const hole = (a, b) => curve(Array.from({length: 8}, (_, i) => [55 + a * Math.cos(i * Math.PI / 4), .6 + b * Math.sin(i * Math.PI / 4)]), 2); part(() => { steel(hole(2.6, 4.4), 1.4, SILVER); steel(hole(1.5, 3), -5, M.dark); if (fire) steel(hole(1.5, 3), 4, M.ember) })
+}
+// What the shot one's bones become on it, one after the other: a rail of bone under the barrel, block beside block, each with its thorn. n: how many are in. After them one place is still empty, in the shape of the next one, and burns at its edges
+export const SEAT = [38, 6.8], thorny = (x, y, k = 1) => [[-3.8, -2.6], [3.8, -2.6], [3.8, 2.2], [1.8, 2.8], [.8, 8], [-1, 3], [-3.8, 2.2]].map(([a, b]) => [x + a * k, y + b * k])
+const rail = (s, {part, steel, line}, n) => {
+  part(() => { steel([[18, 3], [51, 3], [50, 8.4], [47, 9.6], [18, 9.6]], -2, M.iron); line([[19, 9], [47, 9], [49.6, 7.8]], .4, SILVER) }, 0); for (let i = 0; i < n; i++) part(() => { const x = 21.4 + 8.4 * i; steel(thorny(x, SEAT[1], 1), .6, SILVER); line([[x - 3.4, 4.8], [x + 3.2, 4.8]], 3, SILVER); line([[x - .6, 7.6], [x + 1, 7.6]], -3, M.iron) }, M.dark, -1)
+  const [x, y] = SEAT; steel(thorny(x, y, 1.42), 0, M.ember); steel(thorny(x, y, 1.24), 2.6, M.ember); steel(thorny(x, y, 1), -6, M.dark)
 }
 // Everything drawn inside is larger or smaller, seen from [cx, cy]. The hammer is small on the revolver, so that one sees a hammer first and only then a head
 export const PIN = [-8, 1], SMALL = .94, grows = (s, [cx, cy], z, draw) => { const m = s.m; s.m = [m[0] * z, m[1] * z, m[2] * z, m[3] * z, m[4] + (m[0] * cx + m[2] * cy) * (1 - z), m[5] + (m[1] * cx + m[3] * cy) * (1 - z)]; try { draw() } finally { s.m = m } }
@@ -106,9 +112,9 @@ export function edged(s, mine, shine) {
 // In two places the dark swallows its edge
 export const sinks = (s, {over}) => { for (const [mat, lift, ...b] of [[M.pelt, -.6, 12, 6, 17, 12], [M.lining, 2.4, 13, 8, 40, 20]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [mat, lift] : null) }
 // cock: 0 to 1, how far the head is pulled back. spin: in chambers. lit: how much burns in it. air: its shadow alone, one sees through the slits
-export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, raw = false} = {}) {
+export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, raw = false, fits = 0} = {}) {
   const k = kit(s), [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); s.group(() => {
-    if (!raw) lever(k, s); shank(s, k, hot, glow, lit, raw); works(s, k, {spin, hot, glow, lit, fire, air}); if (!raw) grows(s, PIN, SMALL, () => head(s, k, cock, ears, hot, glow, lit, eyes)); grip(s, k)
+    if (!raw && !fits) lever(k, s); if (!raw) shank(s, k, hot, glow, lit, {fire}); if (fits) rail(s, k, fits); works(s, k, {spin, hot, glow, lit, fire, air}); if (!raw) grows(s, PIN, SMALL, () => head(s, k, cock, ears, hot, glow, lit, eyes)); grip(s, k)
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   clear(s, air ? 0 : M.dark); if (air) return s
   edged(s, mine, shine); sinks(s, k); return s
