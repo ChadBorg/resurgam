@@ -49,7 +49,7 @@ function wood(p, path, w, seed, {twigs = [], knots = [], cracks = [], raw = 1, t
 // ---- the animal
 const mirror = (p, f) => { const m = p.m; for (const s of [-1, 1]) { p.m = v => m([v[0] * s, v[1]]); f(s) } p.m = m }
 // Its face, 0,0 between the eyes: drawn from in front and then turned a third to the left, the nose comes towards us. jaw 0 to 1, back: how far the ears lie back, look: where the pupils are
-function face(p, {jaw = 1, back = .85, look = [1.2, .4], blood = 1} = {}) {
+function face(p, {jaw = 1, back = .85, look = [1.2, .4], blood = 1, half = 0} = {}) {          // half: only as far as it has got when it wakes on the barrel. The cheeks without skin, the jaw bare bone, one eye still dead
   const shut = jaw < .3, calm = !blood && shut, small = Math.hypot(p.m([1, 0])[0] - p.m([0, 0])[0], p.m([1, 0])[1] - p.m([0, 0])[1]) < .75
   const was = p.m, turned = ([x, y]) => { if (y > 17) y = 17 + (y - 17) * jaw; return was([x * (x < 0 ? .64 : 1.04) - 5 - 7 * Math.exp(-x * x / 170 - (y - 13) ** 2 / 420) - 2.4 * Math.exp(-x * x / 90 - (y - 3) ** 2 / 90), y]) }; p.m = turned
   mirror(p, s => { const near = s > 0, b = back * (near ? 8 : 3), a = [8, -19], tip = [32 + b, -52 + b * 1.3], e = [28, -7], q = (u, k) => two(u, [20, -26], k), L = [13, -42 + b * .4], Q = [38 + b * .5, -28 + b]
@@ -57,7 +57,7 @@ function face(p, {jaw = 1, back = .85, look = [1.2, .4], blood = 1} = {}) {
     p.on = i => p.s.data[i + 1] > 2.6 * p.s.data[i + 2]          // the veins stay on the red of the skin
     const root = [19, -17]; for (const [u, k] of [[tip, .86], [L, .7], [Q, .7]]) p.line([root, two(two(root, u, .5), [20, -30], .15), two(root, u, k)], 1, near ? R[2] : R[1]); for (const k of [0, 6, 12]) p.line([[15 + k * .8, -25 - k * 1.5], [22 + k * .7, -28 - k * 1.5], [30 + k * .4, -24 - k * 1.3]], 1, near ? R[2] : R[1]); p.on = null
     p.line([a, L, tip], 1.6, W[4]); p.line([two(a, L, .5), L, two(L, tip, .7)], 1, near ? W[5] : W[4]); p.line([tip, Q, e], 1, W[3])
-    if (near) { p.poly([[Q[0] + 3, Q[1] - 6], [Q[0] - 5, Q[1] - 1], [Q[0] + 2, Q[1] + 3]], D[0], false); p.line([[Q[0] + 1, Q[1] - 6], [Q[0] - 5, Q[1] - 1], [Q[0] + 1, Q[1] + 3]], 1, blood ? R[4] : W[3], false) } })
+    if (!near) { p.poly([[Q[0] + 6, Q[1] - 13], [Q[0] - 1, Q[1] - 10], [Q[0] - 11, Q[1] - 4], [Q[0] - 2, Q[1] - 2], [Q[0] + 5, Q[1] + 3]], D[0], false); p.line([[Q[0] + 1, Q[1] - 11], [Q[0] - 11, Q[1] - 4], [Q[0], Q[1] - 1]], 1, W[4], false) } })
   // the skull: fur in rags at the edge, then planes. The light comes from the left and from below
   const rag = []; for (let i = 0; i < 44; i++) { const a = i * 2 * Math.PI / 44, r = i % 2 ? [31, 37] : [26.5, 32]; const x = Math.sin(a) * r[0], y = 11 - Math.cos(a) * r[1]; rag.push([x * (y < 8 ? 1 : shut ? Math.max(.34, 1 - (y - 8) / 34) : Math.max(.62, 1 - (y - 8) / 95)), y > -20 ? y : y * .86]) }
   p.poly(rag, W[1], false); p.poly(shut ? [[-20, -14], [0, -20], [20, -14], [25, 0], [17, 14], [9, 34], [-9, 34], [-17, 14], [-25, 0]] : [[-20, -14], [0, -20], [20, -14], [26, 0], [23, 16], [15, 34], [-15, 34], [-23, 16], [-26, 0]], W[2]); p.poly([[-20, -12], [-4, -18.6], [12, -17], [17, -11], [4, -12], [-8, -9], [-17, -3], [-22, 6], [-24, 0]], W[3])
@@ -79,6 +79,11 @@ function face(p, {jaw = 1, back = .85, look = [1.2, .4], blood = 1} = {}) {
     p.poly([[-11, 12], [-5, 9], [0, 8], [5, 9], [11, 12], [10, 22], [5, 38], [-5, 38], [-10, 22]], W[3]); p.poly([[-10, 11], [0, 8], [10, 11], [9, 17], [4, 19], [0, 17], [-4, 19], [-9, 17]], W[4]); p.poly([[-9, 11], [-2, 9], [1, 14], [-4, 17], [-8, 16]], W[5])
     p.line([[-10, 27], [-6, 20], [0, 17.6], [5, 20], [10, 28]], 1.4, R[0]); p.line([[-4, 28], [1, 26], [5, 29]], 1, W[5]); p.dot(-6, 19, W[7], 1, small ? 1 : 2); p.dot(5, 19, W[7], 1, 2)
   }
+  if (half) {
+    mirror(p, q => { p.poly([[9, 10], [20, 3], [27, 6], [24, 20], [17, 34], [11, 40], [13, 28], [15, 18]], R[1]); for (let k = 0; k < 5; k++) p.line([[22 - k * 2.4, 5 + k * 1.4], [20 - k * 1.5, 18 + k], [14 - k * .6, 33 + k]], 1.4, k % 2 ? R[2] : q > 0 ? R[4] : R[3]); p.line([[12, 9], [20, 3], [27, 5]], 2.4, B[3]); p.line([[12, 8], [20, 2], [26, 4]], 1, B[5]) })
+    p.poly([[-15, 30], [-12, 28], [-9, 38], [-4, 43], [4, 43], [9, 38], [12, 28], [15, 30], [12, 43], [5, 51], [-5, 51], [-12, 43]], D[0]); p.poly([[-14, 31], [-12, 30], [-8.6, 39], [-4, 44.4], [4, 44.4], [8.6, 39], [12, 30], [14, 31], [11, 42], [4.6, 49], [-4.6, 49], [-11, 42]], B[3]); p.line([[-13.4, 31], [-9.6, 41], [-4, 46], [4, 46]], 1.4, B[5]); p.dot(-10, 40, B[6], 2, 2)
+    mirror(p, () => { p.poly([[5.4, 44], [9, 41], [7.4, 33]], B[6], false); p.dot(3, 42, B[6], 1, 2) })
+  }
   // the nose: a naked pad with two holes, and on it the leaf, a spear of skin with a light side and a dark one
   p.m = v => was([v[0] + 3, v[1] + .6]); p.poly([[-23, 3], [-19, -1.6], [-11, -2.6], [-3.6, 0], [-1.6, 5], [-6, 8.6], [-15, 9], [-22, 7.4]], W[4]); p.poly([[-22, 3], [-18.4, -1], [-12, -1.8], [-8, 1], [-10, 6], [-16, 7.6], [-21, 6.6]], W[5]); p.poly([[-21, 3.4], [-18, .4], [-15, .4], [-17, 5], [-20, 5.6]], W[6])
   p.poly([[-19.4, 2.4], [-16.6, 1.6], [-16, 4], [-17.6, 5.4]], R[0], false); p.poly([[-10.4, 1.8], [-6.6, 1.6], [-6.4, 4], [-9, 5.4]], R[0], false); p.line([[-14, 2], [-13.4, 8]], 1, W[2])
@@ -86,10 +91,10 @@ function face(p, {jaw = 1, back = .85, look = [1.2, .4], blood = 1} = {}) {
   // spit: two threads between the jaws, they hang through
   if (jaw > .6) { p.line([[-7, 19], [-8.4, 28], [-8, 35]], 1, W[5]); p.line([[4, 12], [5, 22], [4.4, 29]], 1, W[4]) }
   // the eyes: black beads that stand out of their holes, one light in each, a sickle of white where they're turned away, the lids swollen and red. The brow is up at the nose: fear, not rage
-  mirror(p, s => { const r = s > 0 ? .9 : .86, m = p.m; p.m = v => m([-v[0] * r + 13.5, v[1] * r - 5])
+  mirror(p, s => { if (half && s < 0) { p.poly([[-19, -5], [-13, -9], [-6, -4], [-8, 2], [-16, 2]].map(([x, y]) => [-x, y]), W[1]); p.line([[18, -3], [13, 0], [8, -2]], 1.6, D[0]); p.line([[18, -4], [13, -2], [8, -4]], 1, W[4]); return } const r = s > 0 ? .9 : .86, m = p.m; p.m = v => m([-v[0] * r + 13.5, v[1] * r - 5])
     p.poly([[-8.4, 2], [-6, -6], [1, -8.6], [7.4, -5], [8.4, 2], [4, 7.6], [-4, 7.6]], calm ? W[1] : R[2]); p.poly([[-7, 1.4], [-5, -5], [1, -7], [6, -4], [7, 1.6], [3, 6], [-3.6, 6]], R[0])
-    p.poly([[-6, 1], [-4, -4.4], [1, -6], [5.4, -3], [6, 1.6], [2.4, 5], [-3, 5]], calm ? W[1] : W[6]); const a = -s * look[0], b = look[1]; p.poly([[a - 6, b + 1], [a - 4.2, b - 4], [a, b - 5.6], [a + 4.4, b - 3.8], [a + 6, b + .6], [a + 3.6, b + 4.8], [a - 3, b + 5]], D[0]); p.poly([[a - 3.4, b + 3.4], [a, b + 4.4], [a + 3.4, b + 3], [a, b + 3]], W[2]); p.dot(a + (small ? 2.4 : 1.6), b - 2.4, W[7], small ? 1 : 2, small ? 1 : 2); if (!small) p.dot(a - 2, b + 2, W[5])
-    p.line([[-6, 3], [-3, 5.6], [2, 5.6], [6, 2.6]], 1, calm ? R[2] : R[4]); p.line([[-10, 2], [-7, -5], [0, -9.2], [8, -10]], 2, W[3]); p.line([[-9, -3], [-5, -8], [1, -10.6]], 1, s < 0 ? W[5] : W[4]); p.line([[-10, -2], [-5, -10], [1, -13]], 1, W[1]); p.line([[-6, 7], [1, 8.6], [7, 6]], 1, calm ? W[3] : R[3])
+    p.poly([[-6, 1], [-4, -4.4], [1, -6], [5.4, -3], [6, 1.6], [2.4, 5], [-3, 5]], calm ? W[1] : W[6]); const a = -s * look[0], b = look[1]; p.poly([[a - 6, b + 1], [a - 4.2, b - 4], [a, b - 5.6], [a + 4.4, b - 3.8], [a + 6, b + .6], [a + 3.6, b + 4.8], [a - 3, b + 5]], D[0]); p.poly([[a - 3.4, b + 3.4], [a, b + 4.4], [a + 3.4, b + 3], [a, b + 3]], W[2]); p.dot(a + (small ? 2.4 : 1.6), b - 2.4, W[7], small ? 1 : 2, small ? 1 : 2); if (!small && (s > 0 || blood)) p.dot(a - 2, b + 2, W[5])
+    p.line([[-6, 3], [-3, 5.6], [2, 5.6], [6, 2.6]], 1, calm || s < 0 && !blood ? R[1] : R[4]); p.line([[-10, 2], [-7, -5], [0, -9.2], [8, -10]], 2, W[3]); p.line([[-9, -3], [-5, -8], [1, -10.6]], 1, s < 0 ? W[5] : W[4]); p.line([[-10, -2], [-5, -10], [1, -13]], 1, W[1]); p.line([[-6, 7], [1, 8.6], [7, 6]], 1, calm ? W[3] : R[3])
     if (blood) { p.line([[-1, 8], [-2, 14], [0, 22]], 2, R[4]); p.line([[-2, 9], [-2.6, 14], [-1, 20]], 1, R[5]); p.line([[4, 8], [5, 16]], 1, R[4]); p.dot(0, 22, R[5], 2, 3) } p.m = m })
   if (blood) { p.line([[20, -22], [19, -14], [21, -7], [22, 3]], 2.2, R[4]); p.line([[19.4, -20], [18.6, -14], [20, -8]], 1, R[5]); p.dot(21, 3, R[5], 2, 2) }
   p.m = was
@@ -107,7 +112,7 @@ const wing = (p, K, tips, root, holes = []) => {
 Brush.prototype.hole = function (h) { const d = this.s.data; this.poly(h, D[0], false); const q = h.map(this.m), y0 = Math.min(...q.map(v => v[1])); for (let y = Math.floor(y0); y < Math.max(...q.map(v => v[1])); y++) for (let x = Math.floor(Math.min(...q.map(v => v[0]))); x <= Math.max(...q.map(v => v[0])); x++) { const i = (y * this.w + x) * 4; if (x >= 0 && y >= 0 && x < this.w && y < this.h && d[i] === M.picture && d[i + 1] === D[0][0] && d[i + 2] === D[0][1]) d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0 } }
 const limb = (p, S, E, K, w) => { p.line([S, E], [w[0] + 1.6, w[1] + 1.6], W[0]); p.line([S, E], w, W[2]); p.line([[S[0] - 1.4, S[1] - 1], [E[0] - 1.4, E[1] - 1]], [w[0] * .5, w[1] * .5], W[3]); p.line([[S[0] - 2.4, S[1]], [E[0] - 2, E[1] - 1]], 1, W[4]); p.line([E, K], [w[1] + 1.6, w[1] * .7 + 1.6], W[0]); p.line([E, K], [w[1], w[1] * .7], W[2]); p.line([[E[0] - 1, E[1] - 1], [K[0] - 1, K[1] - 1]], [w[1] * .5, 1], W[3]); p.line([[E[0] - 2, E[1] - 1], [K[0] - 1.6, K[1]]], 1, W[4]); p.blob(E[0] - .5, E[1] - .5, w[1] * .42, W[3]); p.dot(E[0] - 2, E[1] - 2, W[5], 2, 1) }
 export function swallow({jaw = 1, look = [1.2, .4]} = {}) {
-  const p = new Brush(132, 128)
+  const p = new Brush(132, 196); shaft(p, 8)
   wing(p, [97, 9], [[117, 15], [116, 37], [106, 56]], [80, 68], [[[94.6, 55], [97, 49], [96, 44], [100, 34], [100, 44], [98.8, 49], [100.6, 54.6]]]); limb(p, [78, 74], [87, 50], [97, 9], [9, 4.4]); p.line([[96, 9], [93, 7.4], [90.6, 8.6]], [4, 2], W[0]); p.line([[95.6, 8.6], [93, 7], [91, 8.4]], [2.4, 1], W[2]); p.dot(93, 6, W[3], 2, 1)
   // its body leans out of the staff: below it is wood already, above it is fur
   p.poly([[40, 70], [58, 60], [80, 64], [92, 78], [93, 96], [86, 108], [70, 110], [52, 110], [38, 96]], W[1]); p.poly([[42, 71], [58, 62], [77, 66], [85, 78], [80, 92], [66, 101], [50, 102], [41, 92]], W[2]); p.poly([[60, 66], [74, 68], [80, 78], [76, 88], [66, 92], [58, 84]], W[3])
@@ -135,25 +140,10 @@ export function swallow({jaw = 1, look = [1.2, .4]} = {}) {
   for (const [x, y, n] of [[73, 97, 11], [79, 98, 7], [68, 95, 6]]) { p.dot(x, y, R[4], 1, n); p.dot(x, y + n, R[5], 1, 2) }
   return p.s
 }
-// Before: it sits on the claws of the staff as they sit in the wild, propped on its wrists, the elbows high beside its head. Behind it one claw of the staff has bent over it, and it doesn't know
-export function sits({look = [.6, .6], bent = 1} = {}) {
-  const p = new Brush(132, 128)
-  wood(p, [[39, 93], [47, 99], [62, 96], [74, 86], [76, 72], [83, 58], [82, 40], [84, 28], [73, 17]], [9.6, 1.4], 37, {cracks: [[.12, .5, -.1]], raw: 1, tip: .34, far: bent})
-  // the folded wing: skin in folds between the forearm and its side, the fingers lie along the arm
-  const arm = (S, E, H, near) => { const d = near ? 1 : 0; p.poly([S, E, [E[0] + (E[0] < 44 ? -1 : 1) * 2, E[1] + 10], H, [H[0] + (S[0] - H[0]) * .5, H[1] - 3], [S[0], S[1] + 16]], R[0]); p.poly([S, two(E, S, .15), two(H, S, .2), [S[0], S[1] + 13]], R[1 + d]); for (const t of [.35, .65]) p.line([two(E, S, t * .5), two(two(H, S, t), E, .1)], 1, W[1]); limb(p, S, E, H, near ? [7, 4] : [6, 3.6]); p.line([[E[0] + 1, E[1] + 3], [H[0] + (H[0] < 44 ? 2.4 : -2.4), H[1] - 4]], 1.4, W[2]) }
-  // the wings are folded: long fingers laid together, they run from the wrist up past the elbow and stick out behind it, the skin hangs between them
-  for (const [d, H, T] of [[-1, [28, 60], [[13, 32], [10, 40], [12, 49], [18, 57]]], [1, [61, 61], [[77, 33], [80, 41], [78, 50], [71, 58]]]]) { const e = [H, [H[0] + d * 6, 42], T[0], two(two(T[0], T[1], .5), H, .1), T[1], two(two(T[1], T[2], .5), H, .1), T[2], two(two(T[2], T[3], .5), H, .1), T[3]]
-    p.line([...e, H], 3, D[0], false); p.poly(e, R[0], false); p.poly(e.map(v => two(H, v, .8)), d < 0 ? R[0] : R[1], false); for (const [i, t] of T.entries()) { const m = two(two(H, t, .5), [H[0] + d * 6, 40], .16); p.line([H, m, t], 1.6, W[1]); p.line([H, [m[0], m[1] - .6], t], 1, i ? W[2] : W[3]); p.dot(m[0], m[1] - 1, W[4]) } }
-  p.poly([[30, 42], [44, 34], [60, 41], [64, 50], [59, 57], [45, 60], [31, 57], [26, 50]], W[0]); p.poly([[31, 43], [44, 36], [58, 42], [62, 50], [57, 55], [45, 58.6], [32, 55], [28, 50]], W[2]); p.poly([[36, 50], [44, 47], [53, 50], [55, 55], [45, 58.4], [35, 55]], W[3])
-  for (let k = 0; k < 44; k++) { const x = 30 + 29 * rnd(k, 1), y = 46 + 9 * rnd(k, 2); p.line([[x, y], [x + (x - 44) * .06, y + 2 + 2 * rnd(k, 3)]], 1, W[k % 4 === 0 ? 5 : k % 3 ? 4 : 2]) }
-  arm([33, 47], [19, 38], [28, 60], 0); arm([56, 47], [71, 39], [61, 61], 1)
-  for (const [x, y, d] of [[28, 60, -1], [61, 61, 1]]) { p.blob(x, y, 2, W[4]); for (const k of [-1, 1]) p.line([[x + k, y], [x + k * 2.4, y + 3], [x + k * 2, y + 5]], 1, k === d ? W[5] : W[3]); p.line([[x + d, y - 1], [x + d * 4, y - 2], [x + d * 5, y + 1]], 1, W[6]) }          // the thumbs hold on to the claws
-  p.poly([[33, 42], [43, 38], [54, 42], [50, 51], [42, 54], [36, 50]], W[1]); p.at(43, 33, 0, .58); face(p, {jaw: .25, back: .15, look, blood: false}); p.straight()
-  return p.s
-}
 // It begins: the claw has struck. It goes in at the side and comes out at the breast, the second one is already at its other side, and it fights with everything it has
+const B = ramp("08070a 17131b 2b2531 453d4e 6f6679 a79eb2 ddd6e4")
 export function struck({jaw = 1, look = [1.6, 1.4]} = {}) {
-  const p = new Brush(132, 128)
+  const p = new Brush(132, 196); shaft(p, 6)
   wing(p, [89, 9], [[109, 13], [109, 35], [98, 52]], [74, 58], [[[88, 51], [90, 42], [93, 33], [93, 42], [94.6, 50]]]); limb(p, [66, 60], [79, 42], [89, 9], [8, 4]); p.line([[88, 9], [85, 7.4], [82.6, 8.6]], [4, 2], W[0]); p.line([[87.6, 8.6], [85, 7], [83, 8.4]], [2.4, 1], W[2]); p.dot(85, 6, W[3], 2, 1)
   // the body rears up from the claws of the staff, away from what has it
   p.poly([[34, 50], [46, 44], [64, 48], [74, 60], [74, 74], [64, 82], [50, 78], [38, 68]], W[0]); p.poly([[35, 51], [46, 45], [63, 49], [72, 61], [72, 73], [63, 80], [51, 76], [39, 67]], W[2]); p.poly([[44, 56], [54, 53], [64, 58], [67, 68], [61, 75], [50, 71]], W[3])
@@ -162,23 +152,88 @@ export function struck({jaw = 1, look = [1.6, 1.4]} = {}) {
   wood(p, [[44, 102], [33, 90], [27, 78], [18, 71], [21, 60], [34, 57]], [8, 1.2], 41, {twigs: [[.5, -8, 1, 2.6]], cracks: [[.1, .4, 0]], raw: 1, tip: .3})
   limb(p, [38, 54], [16, 44], [22, 64], [7, 4]); p.blob(22, 65, 2.2, W[4]); for (const [x, y] of [[17, 65], [19, 69], [25, 69]]) p.line([[22, 65], [x, y]], 1.4, W[5])
   // the great one: out of the neck of the staff, round it, and in
-  wood(p, [[40, 100], [54, 95], [66, 82], [82, 80], [92, 66], [84, 58], [68, 63]], [12, 4.4], 37, {cracks: [[.1, .62, -.1]], raw: 1, twigs: [[.6, 9, 3, 3.4]]})
-  const hurt = [[76, 57], [72, 59], [74, 62], [70, 64], [74, 67], [71, 70], [77, 70]]; p.poly(hurt.map(([x, y]) => [x - 4, y]), R[1], false); p.line(hurt.map(([x, y]) => [x - 5, y]), 1.6, R[4], false); p.line(hurt.map(([x, y]) => [x - 6.4, y]), 1, W[5], false); for (const [x, y, n] of [[70, 70, 5], [67, 71, 10]]) { p.dot(x, y, R[4], 1, n); p.dot(x, y + n, R[5], 1, 2) }
+  wood(p, [[40, 100], [54, 95], [66, 82], [82, 80], [92, 66], [84, 58], [68, 63]], [12, 4.4], 37, {cracks: [[.1, .34, -.1]], raw: 1, twigs: [[.6, 9, 3, 3.4]]})
+  for (const q of [[[66, 52], [71, 55], [79, 50], [86, 53], [78, 54], [71, 60]], [[70, 60], [77, 60], [84, 65], [76, 64], [70, 65]]]) { p.poly(q.map(([x, y]) => [x + .4, y + 1.4]), D[0], false); p.poly(q, R[2], false); p.line(q.slice(0, 4), 1, W[4], false); p.line([q[1], q[2]], 1, R[4], false) } p.poly([[65, 56], [70, 57], [69, 61], [72, 63], [69, 66], [71, 70], [65, 69]], R[1], false); p.line([[69, 57], [68, 61], [70, 63], [68, 66], [69, 70]], 1, R[4], false); p.dot(71, 70, R[4], 1, 6); p.dot(71, 76, R[5])
+  for (const [q, l] of [[[[60, 78], [65, 77], [69, 73]], 1.8], [[[56, 81.6], [62, 81.6], [66, 79]], .8], [[[63, 73.4], [66, 72], [67.4, 69.6]], .4]]) { p.line(q, 3.4, D[0]); p.line(q, 1.8, EMBER(l - .4)); p.dot(q[1][0] - 1, q[1][1], EMBER(l + 1.6), 3, 1); p.line(q.map(([x, y]) => [x, y + 2.4]), 1, B[4]) }          // the stone, seen between its ribs
+  const hole = [[52, 60], [57, 57], [59, 61], [64, 62], [63, 67], [65, 71], [61, 74], [59, 79], [55, 77], [50, 79], [50, 73], [47, 69], [51, 65]], mid = [56, 69], in_ = k => hole.map(v => two(mid, v, k)); p.poly(in_(1.1), D[0], false); p.poly(hole, R[2], false); p.poly(in_(.74), R[0], false); p.poly(in_(.5), D[0], false); for (const [i, j] of [[0, 3], [4, 6], [11, 12]]) p.line(hole.slice(i, j + 1), 1.4, W[5], false); p.line(hole.slice(6, 11), 1, R[4], false)
   // and there it comes out, wet to the point
-  p.poly([[58, 62], [62, 60], [61, 65], [64, 69], [58, 70], [55, 74], [54, 69], [50, 68], [54, 65], [53, 61]], R[1], false); p.line([[53, 61], [54, 65], [50, 68], [54, 69], [55, 74]], 1, R[5], false)
-  wood(p, [[59, 66], [54, 69], [49, 74], [47, 82]], [7, 1.2], 38, {raw: .6, tip: .8}); p.line([[57, 68], [52, 72.4], [49.4, 77]], 2, R[4]); p.line([[56, 69], [51.4, 74]], 1, R[5]); p.dot(47, 83, R[4], 1, 5); p.dot(47, 88, R[5], 1, 2); p.dot(53, 73, R[4], 1, 8); p.dot(53, 81, R[5])
+  wood(p, [[59, 66], [55, 69], [49, 74], [46, 84]], [7.4, 1.2], 38, {raw: .6, tip: .8}); p.line([[57, 68], [52, 72.4], [48.6, 78]], 2, R[4]); p.line([[56, 69], [51.4, 74]], 1, R[5]); p.dot(46, 85, R[4], 1, 5); p.dot(46, 90, R[5], 1, 2); p.dot(55, 78, R[4], 2, 6); p.dot(55, 84, R[5], 2, 2)
   p.at(38, 38, -10, .76); face(p, {jaw, back: .9, look, blood: false}); p.straight()
   return p.s
 }
+// What's below his fist: out of the root that came from the grip a shaft has grown, thicker with every picture
+const shaft = (p, w) => wood(p, [[40, 130], [40, 143], [45, 157], [40, 174], [39, 194]], [w, w * .3], 96, {twigs: w > 8 ? [[.3, 8, -5, 3, 1], [.56, -8, 3, 2.6]] : [[.3, 5, -4, 2.4]], cracks: [[.06, .3, .2], [.46, .74, -.1]]})
+// The crystal: straight edges, planes that each take the light in their own way, and cracks that run right through them. In it two sparks, one on each side of the great crack: two souls
+const gem = (p, x, y) => { const at = q => q.map(([a, b]) => [x + a, y + b]), shard = (P, T, ls) => { p.poly(at(P.map(([a, b]) => [a * 1.14, b * 1.08])), D[0], false); const n = P.length, m = T.length; P.forEach((v, i) => p.poly(at([v, P[(i + 1) % n], T[(i + 1) % m], T[i % m]]), EMBER(ls[i]), false)); p.poly(at(T), EMBER(ls[n]), false) }
+  // two smaller ones lean out behind it, then the great one: long, with a point above and one below, its planes from a bright one at our left to a nearly black one at the right
+  shard([[-9, -15], [-4, -9], [-4, 4], [-10, 8], [-13, -4]], [[-9, -9], [-6, -6], [-6, 2], [-9, 4], [-10, -4]], [.4, -1, -2, -1, .4, .2]); shard([[11, -12], [14, -3], [11, 9], [5, 6], [5, -6]], [[10, -7], [11, -2], [10, 4], [7, 3], [7, -4]], [-.4, -2, -2, -2, -1, -1.2])
+  const P = [[1, -20], [8, -9], [8.6, 3], [2, 18], [-6, 8], [-8, -6]], T = [[0, -11], [3.6, -6], [4, 2], [1, 8], [-3.6, 4], [-4, -5]]; shard(P, T, [.4, -1, -2, -1.4, .3, 1, .2]); p.poly(at([T[5], T[0], [-.6, -2], [-2, 1]]), EMBER(1), false)
+  p.line(at([P[5], P[0]]), 1, EMBER(2), false); p.line(at([T[5], T[0], T[1]]), 1, EMBER(2), false); p.dot(x + 1, y - 19, EMBER(4), 1, 2); p.dot(x - 7, y - 6, EMBER(4), 1, 2)
+  // the great crack from edge to edge, and what branches off it; deep in it the fire is white hot, but only here and there
+  for (const [q, w] of [[[[7, -11], [3, -7], [4, -3], [-1, 0], [0, 4], [-4, 7], [-3, 11]], 1.6], [[[4, -3], [8, -1]], 1], [[[-1, 0], [-5, -2], [-8, -1]], 1], [[[0, 4], [5, 7]], 1], [[[-1, -15], [1, -11], [-1, -8]], 1]]) p.line(at(q), w, D[0], false); for (const [a, b] of [[4, -6], [0, -1], [-3, 6], [-6, -3]]) p.dot(x + a, y + b, EMBER(2.4))
+  // two sparks, one on each side of the crack
+  for (const [a, b] of [[-3, -5], [3, 3]]) { p.dot(x + a - 1, y + b, EMBER(2.4), 3, 1); p.dot(x + a, y + b - 1, EMBER(2.4), 1, 3); p.dot(x + a, y + b, EMBER(4)) } }
+// The other one, the bat of his ring: long since wood. One only finds it at the second look: ears laid back, lids shut, the leaf of its nose, a mouth that has closed for good
+const second = (p, x, y) => { p.at(x, y, 12, 1); p.poly([[-8, -5], [-9, -14], [-4, -9], [3, -9], [8, -14], [8, -4], [6, 5], [2, 11], [-3, 11], [-7, 5]], D[0]); p.poly([[-7, -5], [-8, -12], [-3.6, -8], [3, -8], [7, -12], [7, -4], [5, 5], [1.6, 10], [-2.6, 10], [-6, 5]], D[2]); p.poly([[-7, -5], [-8, -12], [-4, -8], [-3, -2], [-5, 4]], D[4]); p.line([[-7, -5], [-8, -12], [-4, -8]], 1, D[5]); p.line([[3, -8], [7, -12]], 1, D[4])
+  for (const o of [-1, 1]) { p.line([[o * 1.6, -1], [o * 3.6, .8], [o * 5.6, -1.4]], 1.4, D[0]); p.line([[o * 1.6, -2.4], [o * 3.6, -1], [o * 5.4, -3]], 1, D[5]) } p.poly([[0, -6], [1.6, 1], [0, 3], [-1.6, 1]], D[4]); p.line([[-.6, -5], [-1, 1]], 1, D[5]); p.dot(-1, 4, D[0]); p.dot(1, 4, D[0]); p.line([[-3.4, 7], [0, 6], [3, 7.4]], 1, D[0]); p.line([[-2.6, 8.4], [1, 8]], 1, D[4]); p.straight() }
 // After: it is the staff now. The bark has grown over half its face and round its neck, its mouth doesn't shut any more, and its eye still moves
-export function grown({jaw = .42, look = [.4, 1.2]} = {}) {
-  const p = new Brush(132, 128)
+export function grown({jaw = .42, look = [.4, 1.2], front = 0} = {}) {
+  const p = new Brush(96, 196)
+  if (front) {          // one root lies over his fingers: the staff holds him as well
+    p.line([[32, 104], [26, 111], [29, 120], [26, 130], [31, 138], [41, 143]], [5.4, 3], D[0]); wood(p, [[32, 104], [26, 111], [29, 120], [26, 130], [31, 138], [41, 143]], [4, 1.6], 95, {cracks: [[.1, .7, 0]], twigs: [[.36, 6, 1, 2]], raw: .8}); return p.s }
   const branch = (path, w, seed, o) => { const lies = w[0] > 8 ? path.slice(2) : path; p.line(lies.map(([x, y]) => [x - .6, y + 1.4]), [w[0] * .8 + 1.4, w[1] + 1.2], R[1]); p.line(lies.map(([x, y]) => [x - .8, y + .8]), [w[0] * .8 + .6, w[1] + .8], R[3]); wood(p, path, w, seed, o) }
   p.poly([[44, 48], [58, 44], [64, 58], [60, 70], [48, 66], [42, 58]], W[1]); for (let k = 0; k < 14; k++) { const x = 46 + 13 * rnd(k, 1), y = 48 + 15 * rnd(k, 2); p.line([[x, y], [x + 1.4, y + 4]], 1, W[k % 4 ? 2 : 4]) }
   p.at(36, 42, -10, .82); face(p, {jaw, look, back: .8}); p.straight()
   branch([[64, 78], [56, 69], [46, 70], [36, 67]], [7, 1.6], 71, {dark: 1, twigs: [[.5, -3, 6, 2.4]]}); branch([[63, 52], [54, 46], [46, 50], [40, 47]], [6, 1.4], 72, {})
-  branch([[54, 102], [62, 88], [66, 74], [60, 60], [64, 46], [58, 32], [62, 18], [57, 5]], [12, 2.4], 73, {twigs: [[.5, 13, -8, 4.4, 1], [.62, -13, -3, 3.6], [.76, -10, -8, 3], [.36, 7, -3, 3]], cracks: [[.05, .3, .1], [.42, .62, -.1], [.7, .84, .1]], knots: [[.3, 2.6]]})
+  branch([[54, 102], [62, 88], [66, 74], [60, 60], [64, 46], [58, 32], [62, 18], [57, 5]], [12, 2.4], 73, {twigs: [[.5, 13, -8, 4.4, 1], [.62, -13, -3, 3.6], [.76, -10, -8, 3], [.36, 7, -3, 3]], cracks: [[.05, .16, .1], [.44, .62, -.1], [.7, .84, .1]]})
   branch([[32, 104], [24, 92], [18, 80], [23, 68], [19, 58], [24, 50]], [9, 1.6], 74, {twigs: [[.56, 10, 0, 3]], cracks: [[.1, .5, 0]]})
   for (const [x, y, n] of [[40, 49, 5], [58, 24, 4]]) { p.dot(x, y, R[4], 1, n); p.dot(x, y + n, R[5], 1, 2) }
+  // the shaft has grown with it, down to the floor, and in the grip there's silver
+  shaft(p, 10)
+  for (const [x, y, w] of [[42, 107, 10], [42, 112, 9]]) { p.line([[x - w, y - 1.4], [x, y + 1], [x + w, y - 1.4]], 3.6, D[0]); p.line([[x - w + 1, y - 1.4], [x, y + 1], [x + w - 1, y - 1.4]], 2, H[3]); p.line([[x - w + 1, y - 2], [x - 2, y + .2]], 1, H[5]); p.dot(x - w + 3, y - 1, H[6], 2, 1); }
+  gem(p, 37, 87); second(p, 62, 78)
+  return p.s
+}
+// ---- He has shot it. Its pieces lock into each other on the barrel like a puzzle: bones black with an edge of silver, sinews pulled tight across the joints, blood runs in between as the glue. And it wakes
+const bone = (p, a, b, w = 4, k = 1.5) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], n = [-u[1], u[0]], ends = q => [-1, 1].map(o => [q[0] + n[0] * o * w * .42, q[1] + n[1] * o * w * .42]), up = n[0] * -.6 + n[1] * -.8 > 0 ? 1 : -1
+  p.line([a, b], w + 2, D[0], false); for (const q of [a, b]) for (const e of ends(q)) p.blob(...e, w * k * .36 + 1, D[0]); p.line([a, b], w, B[2], false); for (const q of [a, b]) for (const e of ends(q)) { p.blob(...e, w * k * .36, B[3]) }
+  const o = w * .3 * up; p.line([[a[0] + n[0] * o, a[1] + n[1] * o], [b[0] + n[0] * o, b[1] + n[1] * o]], Math.max(1, w * .3), B[5], false); p.line([[a[0] - n[0] * o, a[1] - n[1] * o], [b[0] - n[0] * o, b[1] - n[1] * o]], 1, B[1], false); for (const q of [a, b]) { const e = ends(q)[up > 0 ? 1 : 0]; p.dot(e[0] - 1, e[1] - 1, B[6]) } }
+const sinew = (p, a, b, n = 2) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 2; p.line([[a[0] + v[0] * o * 1.5, a[1] + v[1] * o * 1.5], [(a[0] + b[0]) / 2 + v[0] * o * .4, (a[1] + b[1]) / 2 + v[1] * o * .4], [b[0] + v[0] * o * 1.5, b[1] + v[1] * o * 1.5]], 1, i % 2 ? R[3] : R[5]) } }
+const rib = (p, path, w = 3) => { p.line(path, [w + 2, w + 1], D[0]); p.line(path, [w, w * .6], B[2]); p.line(path.map(([x, y]) => [x - .3, y - w * .3]), [w * .4, 1], B[5]); p.dot(path[0][0] - 1, path[0][1] - 1, B[6], 2, 1) }
+const trail = (p, [x, y], [dx, dy], n = 4) => { for (let i = 1; i <= n; i++) { const u = x + dx * i + 1.4 * rnd(i, x), v = y + dy * i + 1.4 * rnd(i, y, 3); p.dot(u, v, R[i < 3 ? 5 : 4], i < 3 ? 2 : 1, i < 2 ? 2 : 1) } }
+export function wakes({front = 0} = {}) {
+  const p = new Brush(112, 192)
+  if (!front) {
+    // one wing is still bones and sinew: long thin fingers out of one knuckle, that's how one knows a wing. Skin has only begun to grow, from the knuckle out
+    const K = [87, 28], F = [[[96, 19], [107, 19]], [[100, 31], [109, 47]], [[95, 42], [104, 64]], [[84, 44], [88, 66]]]; p.poly([K, two(K, F[0][0], .9), two(K, F[1][0], .55), two(K, F[1][0], 1.1), two(K, F[2][0], .6), two(K, F[2][0], 1.1), two(K, F[3][0], .7)], R[1], false); p.poly([K, two(K, F[0][0], .6), two(K, F[1][0], .4), two(K, F[1][0], .8), two(K, F[2][0], .4), two(K, F[2][0], .7)], R[3], false)
+    for (const [m, t] of F) { p.line([K, m, t], [3.6, 2.2], D[0], false); p.line([K, m, t], [2.2, 1], B[4], false); p.line([K, m].map(([x, y]) => [x - .6, y - .4]), 1, B[5], false); p.blob(m[0], m[1], 1.9, D[0]); p.blob(m[0], m[1], 1.2, B[5]) }
+    bone(p, [58, 74], [73, 60], 4.6, 1.7); bone(p, [74, 57], [86, 30], 3.8, 1.6); sinew(p, [66, 62], [78, 46], 3); sinew(p, [56, 68], [68, 60]); p.line([K, [83, 24], [80, 27]], [3.6, 2], D[0]); p.line([K, [83, 24], [80, 27]], [2, 1], B[6])
+    p.poly([[31, 72], [20, 76], [14, 85], [15, 95], [23, 107], [27, 98], [33, 92]], R[0]); p.poly([[30, 75], [20, 79], [17, 88], [24, 98], [29, 88]], R[1])
+    // its back: vertebrae laid along the barrel, a thorn on each
+    for (let i = 0; i < 9; i++) { const t = i / 8, x = 56 - 26 * t, y = 112 - 46 * t; p.poly([[x - 6, y - 2], [x + 5, y - 7], [x + 8, y - 1], [x - 2, y + 4]], D[0], false); p.poly([[x - 4, y - 2], [x + 4, y - 5.6], [x + 6, y - 1.4], [x - 2, y + 2.4]], B[i % 2 ? 2 : 3], false); p.line([[x + 4, y - 4], [x + 11, y - 3]], [2.6, 1], D[0], false); p.line([[x + 4, y - 4], [x + 10, y - 3.4]], [1.8, 1], B[4], false); p.dot(x + 5, y - 5, B[6], 2, 1); p.line([[x - 3, y + 3], [x + 5, y - .6]], 1, R[4], false) }
+    // the grip has begun to grow: a root of black bark, not yet at the floor
+    wood(p, [[50, 154], [43, 164], [45, 173], [38, 184]], [8, 1.4], 91, {twigs: [[.4, 6, 4, 2]], cracks: [[.05, .7, 0]], raw: 1})
+    return p.s
+  }
+  // the breast: on our right already fur and skin, on the left the cage is open. The lower ribs are locked round the barrel, the upper ones are still closing
+  const hide = [[40, 60], [52, 62], [63, 72], [67, 86], [62, 99], [51, 105], [44, 103], [48, 96], [43, 92], [47, 86], [42, 80], [46, 74], [40, 69]]
+  p.poly(hide.map(([x, y]) => [x + (x > 46 ? 1 : -1), y + .6]), D[0], false); p.poly(hide, W[2], false); p.poly([[48, 66], [57, 70], [62, 82], [58, 94], [51, 99], [52, 88], [48, 78]], W[3]); for (let k = 0; k < 40; k++) { const x = 47 + 17 * rnd(k, 1), y = 65 + 32 * rnd(k, 2); p.line([[x, y], [x + 1.4, y + 3 + 2 * rnd(k, 3)]], 1, W[k % 5 === 0 ? 5 : k % 3 ? 4 : 1]) }
+  p.line([[40, 69], [46, 74], [42, 80], [47, 86], [43, 92], [48, 96], [44, 103]], 2.4, R[1], false); p.line([[41, 69], [47, 74], [43, 80], [48, 86], [44, 92], [49, 96]], 1, R[3], false); for (const [a, b] of [[[42, 80], [37, 78]], [[43, 92], [39, 90]], [[40, 69], [36, 68]]]) p.line([a, b], [2, 1], R[3], false)
+  rib(p, [[49, 100], [38, 104], [31, 99], [33, 93]], 3.4); rib(p, [[47, 92], [33, 96], [25, 90], [29, 83]], 3.6); rib(p, [[45, 84], [29, 87], [20, 80], [25, 73]], 3.6); rib(p, [[38, 73], [25, 77], [15, 70], [16, 62]], 3.2); sinew(p, [44, 77], [38, 74]); rib(p, [[31, 63], [22, 66], [13, 60], [13, 53]], 2.8); sinew(p, [40, 69], [32, 64])
+  for (const [x, y, n] of [[33, 93, 5], [29, 84, 4], [47, 87, 9], [40, 104, 6]]) { p.dot(x, y, R[4], 1, n); p.dot(x, y + n, R[5], 1, 2) }
+  // the hole of the shot, right through its breast
+  p.poly([[52, 72], [57, 70], [59, 74], [64, 75], [63, 80], [66, 84], [62, 88], [61, 94], [56, 92], [51, 94], [51, 87], [48, 83], [51, 78]], R[2], false); p.poly([[53, 74], [57, 73], [58, 77], [62, 77.6], [61, 81], [63, 84], [60, 87], [58.6, 91], [55.6, 89], [53, 91], [53, 85], [50.6, 82.6], [53, 79]], R[0], false); p.poly([[54, 76], [57, 76], [58, 80], [60, 83], [58, 88], [55, 87], [53, 82]], D[0], false)
+  for (const q of [[[52, 72], [57, 70], [59, 74], [64, 75]], [[63, 80], [66, 84], [62, 88]]]) p.line(q, 1.4, W[5], false); p.line([[51, 78], [48, 83], [51, 87], [51, 94]], 1, R[4], false); p.line([[53, 74], [57, 73], [58, 77], [62, 77.6]], 1, R[4], false); for (const q of [[[52.6, 81], [56.4, 82]], [[60.4, 87], [57.4, 86]]]) { p.line(q, [2.6, 1.6], B[3], false); p.line(q, 1, B[5], false) } p.dot(56, 91, R[4], 2, 7); p.dot(56, 98, R[5], 2, 3); p.dot(61, 94, R[4], 1, 6)
+  // its other arm is whole again and digs its claws into the gun
+  p.line([[31, 71], [22, 74], [13, 84]], [7.4, 5], D[0]); p.line([[13, 84], [14, 95], [23, 108]], [5.4, 4.4], D[0]); p.blob(13, 84, 3.4, D[0]); p.line([[31, 71], [22, 74], [13, 84]], [5.6, 3.4], W[2]); p.line([[13, 84], [14, 95], [23, 108]], [3.6, 2.8], W[2]); p.blob(13, 84, 2.4, W[3]); p.line([[29, 69], [21, 72], [12, 82]], [2, 1], W[4]); p.line([[11.6, 85], [12.8, 96], [21.6, 108]], 1, W[5]); p.dot(11, 82, W[5], 2, 2)
+  for (let k = 0; k < 9; k++) { const x = 29 - k * 1.9, y = 71 + k * 1.3; p.line([[x, y], [x + 1, y + 3 + rnd(k, 9)]], 1, W[k % 3 ? 1 : 4]) }
+  p.blob(24, 109, 2.6, W[4]); for (const [m, t] of [[[28, 106], [33, 110]], [[29, 110], [32, 115]], [[25, 114], [26, 119]]]) { p.line([[24, 109], m, t], [3.6, 2], D[0]); p.line([[24, 109], m, t], [2.2, 1], W[4]); p.dot(t[0], t[1], W[7], 1, 2) }
+  // the neck: bare muscle, strand beside strand
+  p.poly([[36, 50], [54, 50], [56, 66], [44, 68], [38, 62]], R[1], false); for (let i = 0; i < 6; i++) p.line([[38 + 3 * i, 50], [40 + 2.6 * i, 60], [42 + 2.4 * i, 67]], 1.6, i % 3 === 0 ? R[4] : i % 3 === 1 ? R[2] : R[5])
+  p.at(38, 40, -10, .74); face(p, {jaw: .62, back: .5, look: [1.4, .8], blood: 0, half: 1}); p.straight()
+  // what's still on its way comes up from the floor at our left: its thigh, and blood before it and behind it
+  p.line([[23, 119], [17, 124], [12, 132]], 6, D[0]); p.line([[23, 119], [27, 118]], 5.4, D[0]); p.blob(28, 117, 3.6, D[0]); p.line([[23, 119], [17, 124], [12, 132]], 4, B[2]); p.line([[22, 119], [27, 118]], 3.4, B[3]); p.blob(28, 117, 2.6, B[4]); p.dot(27, 115, B[6], 2, 1); p.blob(22, 120, 2.6, B[3]); p.line([[21, 118.6], [15.6, 123.6], [11, 131]], 1.2, B[5])
+  for (const [x, y] of [[8, 136], [11, 139], [14, 135]]) { p.line([[12, 131], [x, y]], [3.6, 1.6], D[0], false); p.line([[12, 131], [x, y]], [2.4, 1], B[4], false) } p.line([[19, 124], [24, 126], [27, 124]], 2, R[2]); p.line([[19, 124], [24, 126]], 1, R[4]); trail(p, [14, 134], [1.4, 6], 5); p.dot(26, 115, R[5], 2, 2)
+  sinew(p, [30, 104], [25, 112])
   return p.s
 }
