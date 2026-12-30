@@ -2,6 +2,7 @@
 // Sides: a head or an arm on the right of the picture is "right". Arms count outwards on both sides.
 // How the staff comes to be is in birth.js, what they do with a letter in errand.js.
 import {Play, P, ease, way, lerp, clamp, dice} from "./play.js"
+import {pushes} from "./hides.js"
 import {MAT as M, grain} from "./paint.js"
 import {CX, GY, ROOST, LIE, UNDER} from "./scene.js"
 import {follows} from "./under.js"
@@ -66,9 +67,9 @@ export class Life extends Play {
   *unless(hot, n) { for (; n > 0 && this.hot < hot; n--) yield 1; yield 1 }          // waits, unless it gets too warm for him
   hush(...who) { for (const w of who) { this.stop(w); this.busy[w] = true } }
   // --- at rest: nobody keeps the same beat as another
-  *breathing() {                                            // chest and shoulders by one point, and the heads follow, each a little later than the one before. When he breathes out, the skull's flame leans away
+  *breathing() {                                            // chest and shoulders by one point, and the heads follow, each a little later than the one before. If he holds the grand staff, its strips feel it. When he breathes out, the skull's flame leans away
     const {s} = this; for (;;) for (const [v, n] of [[0, 62], [1, 46]]) {
-      while (this.held) yield 2; s.breath = v; for (const [h, late] of [["mid", 5], ["left", 9], ["right", 13]]) this.run((function* (me) { yield late; while (me.held) { while (me.held) yield 1; yield late - 4 } s[h].br = v })(this))          // if all held their breath meanwhile, they don't breathe on at the same moment either
+      while (this.held) yield 2; s.breath = v; if (s.grand && s.armL?.what === "staff") pushes(s, v ? 5 : -3); for (const [h, late] of [["mid", 5], ["left", 9], ["right", 13]]) this.run((function* (me) { yield late; while (me.held) { while (me.held) yield 1; yield late - 4 } s[h].br = v })(this))          // if all held their breath meanwhile, they don't breathe on at the same moment either
       if (!v) this.run((function* () { yield 14; for (const [l, k] of [[-1, 9], [0, 2], [-1, 4], [0, 1]]) { s.draught[8] = l; yield k } })())
       yield n + this.between(-7, 9) }
   }
