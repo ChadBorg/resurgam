@@ -1,18 +1,15 @@
-// The bat's half of the scene with the gun: it pesters him, he shoots it, its blood gets up again and becomes the six bullets. How it's drawn: wretch.js. Where the gun is: GUN in there, three numbers
+// The scene with the gun: a bat pesters him, his ring becomes a gun (forged.js), and he shoots it: one shot. It falls among his candles and burns, and he blows off the smoke. What the gun becomes then: glove.js. How it's drawn: wretch.js. Where the gun is: GUN in there, three numbers
 import {ease, lerp, clamp} from "./play.js"
-import {wretch, tongue, thread, bead, clot, splat, pond, burst, gap, smoke, wisp, iron, place, chamber, fist, on, reach, held, clings, burnt, GUN} from "./wretch.js"
+import {wretch, tongue, thread, clot, splat, pond, burst, gap, wisp, iron, place, reach, clings, burnt, GUN} from "./wretch.js"
 import {SHOT, hand, inked} from "./pest.js"
-import {MAT as M, Sheet, smooth} from "./paint.js"
-import {flank, tendon, drape, RAW} from "./flank.js"
+import {MAT as M, Sheet} from "./paint.js"
 import {PAUSE, pulse, FIST} from "./smith.js"
 import {grasp, wristAt, cuffAt, bent, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
 import {lap} from "./away.js"
 import {forges, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
-import * as Forge from "./forged.js"
 import {returns} from "./errand.js"
-import {crosses, homes} from "./crosses.js"
 // One word that keeps the whole scene out: with false the app never begins it and doesn't load its sounds
 export const PLAYS = true
 const R = Math.PI / 180, mid = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mid(v, b[i], k)) : lerp(a, b, k), near = (v, n) => Array.isArray(v) ? v.map(q => near(q, n)) : typeof v === "number" ? Math.round(v * n) / n : v
@@ -150,145 +147,24 @@ export function* hits(me, g = Stage(me)) {
   }
   g.rests = (gone = 0) => rests(g, 1, gone, s); g.wall = wall; g.run = near(run, 1); return g
 }
-// ---- (3) he breaks it open, and it's a body he breaks: its arm is the hinge and is torn straight. It sticks, the sinews over its elbow stretch, it screams, and they tear (TEAR). Its star comes out of the drum, empty, and six chambers want blood.
-// What's left of the bat gets up, out of the pool, down from the wall, the last out of its heart, and crawls along the torn arm into the gun's open chest. There sits the heart, it drinks, and with every beat it pushes one drop up into the drum: six beats, six bullets (FULL). With each the stone beats harder and faster
-const FROM = [[-96, 1], [-105, -60], [-60, 1], [-78, -12]], OPEN = 8, TEAR = OPEN + 14, START = [27, 32, 38, 44], WAY = 32, OUT = 36, FULL = [52, 63, 73, 82, 90, 97], PUSH = 105, SHUT = 112
-//   from its heart up into the drum, where smith.js draws them: from, to, how far they sag
-const VEINS = [[[-22, -18], [-21.4, -5.6], 3], [[-21, -14], [-24, -4], 4], [[-23, -10], [-28, -4], 3]]
-export function* rises(me, g) {
-  const {s} = me, {left: l, mid: m} = s; let high = 0, gasp = 0
-  for (let t = 0; t < SHUT + 30; t++) {
-    me.t = 1000 + t; const gone = i => clamp((t - START[i]) / 22, 0, 1), dry = (gone(0) + gone(2)) / 2, clean = gone(1), o = t - OPEN, c = t - SHUT, torn = t - TEAR, pull = o > 3 && torn < 0, jolts = Math.sin(t * .8), full = FULL.filter(v => t >= v).length, now = FULL.indexOf(t)
-    // the gun: broken open with one flick, beside his shoulder and away from what lies there; shut with another
-    g.open = o < 0 ? 0 : c >= 0 ? [.7, .34, .05, 0][Math.min(3, c)] : torn >= 0 ? [.7, 1, 1.08, 1.05, 1.02, 1][Math.min(5, torn)] : o < 4 ? [.14, .3, .42, .46][o] : .46 + .12 * (o - 4) / 10 + .02 * jolts; g.tear = o < 0 || c > 1 ? 0 : torn >= 0 ? [.7, .8, .8, .96][Math.min(3, torn)] : lerp(.1, .7, o / 14); high = ease.both(clamp((o + 6) / 12, 0, 1)) * (1 - ease.both(clamp((c - 1) / 12, 0, 1))); g.aim = GUN.aim + 5 * (c < 0 ? high : [.72, .3, .02, 0][Math.min(3, c)]) + (o < -3 ? 0 : o < 0 ? 3 : o < 4 ? -3 : pull ? -3 - (o - 4) / 10 + .2 * jolts : torn < 4 ? 3 : c < -3 ? 0 : c < 0 ? 4 : c < 2 ? 0 : c < 5 ? -5 : c < 10 ? lerp(-5, 0, (c - 4) / 5) : 0); g.grip = [GUN.grip[0] + 2 * high, GUN.grip[1] - 1 * high + (torn >= 0 && torn < 4 ? 2 : c >= -3 && c < 0 ? -3 : c >= 0 && c < 4 ? -4 : 0)]; g.high = high
-    // what it feels: its jaws are its scream, its stone is how much life is in it
-    if (now >= 0) gasp = 1; g.load = full; g.star = clamp((torn - 4) / 6, 0, 1) * (1 - clamp((t - PUSH) / 5, 0, 1)); g.bleed = t >= OUT + 8 && t < SHUT ? 1 : 0; g.pull = 0; g.squeeze = Math.max(o >= 0 && torn < 10 ? .8 + .2 * jolts : 0, ...FULL.map(v => (t > v - 9 && t <= v - 6 ? (t - v + 9) / 3 : t > v - 6 ? 1 - (t - v + 6) / 4 : 0)))
-    g.cock = o < 0 ? 0 : c >= 0 ? [.5, .2, 0][Math.min(2, c)] : pull || torn < 0 ? lerp(.2, .7, clamp(o / 14, 0, 1)) + .1 * jolts : torn < 18 ? .9 + .1 * jolts : Math.max(.2, .9 - (torn - 18) / 14) + .4 * gasp; g.cock = clamp(g.cock, 0, 1); gasp = Math.max(0, gasp - .16)
-    g.charge = c >= 0 ? 6 : full
-    if (o === 0) { me.onSound?.("click", 1); me.onFeel?.("tap") } if (o === 4) me.onSound?.("coils", .6); if (torn === 0) { me.onSound?.("rips", 1); me.onSound?.("screech", .7); me.onFeel?.("thud"); for (let i = 0; i < 12; i++) { const [a, b] = g.at(GUN.wound, i % 2), v = 1.6 + 3 * me.rand(), w = (40 + 100 * me.rand()) * R; g.drops.push({x: a, y: b, vx: v * Math.cos(w), vy: -v * Math.sin(w), w: 1.2 + 1.4 * me.rand(), f: 8 * me.rand()}) } } if (torn > 2 && t < SHUT && t % 13 === 0) { const [a, b] = g.at(GUN.wound, false); g.drops.push({x: a, y: b + 5, vx: 0, vy: .4, w: 1.4, f: 8}) } if (c === 3) { me.onSound?.("locks"); me.onFeel?.("thud"); s.hop = 1 } if (c === 4) s.hop = 0; if (now >= 0) { me.onSound?.("click", .7); me.onSound?.("beat", .4 + .1 * full); me.onFeel?.("tap") }
-    g.wiped = clean; if (g.wall && clean < 1) { const e = near(clean, 20); g.put(g.back, () => splat(1.1, g.run, e), ...g.wall, `splat1.1,${g.run},${e}`) }
-    g.pool = Math.max(0, 1 - dry); if (dry < 1) { const p = near(1 - dry, 24), z = t % 6 < 3 && t > 12 ? 1 : -1; g.put(g.back, () => pond(p, z), -70, 5, `pond${p},${z}`) }
-    g.bat(g.bat_); const C = g.at(GUN.face), heart = g.at([-17, -15], false), veins = VEINS.map(([a, b, low]) => { const u = g.at(a, false), w = g.at(b); return smooth([u, [(u[0] + w[0]) / 2, (u[1] + w[1]) / 2 + low], w], 6, false) }), cut = (way, a, b, n = 10) => Array.from({length: n}, (_, j) => along(way, lerp(a, b, j / (n - 1))))
-    // it crawls: up, along the arm that has been torn straight, and in between the ribs
-    for (let i = 0; i < 4; i++) {
-      if (t < START[i] || c >= 0) continue; const T = t, u = clamp((t - START[i]) / WAY, 0, 1), [x0, y0] = FROM[i], side = [4, -4, 7, 1][i], way = smooth([[x0, y0], [x0 + 5, y0 - 15], mid([x0, y0], g.at([-60, 2 + side], false), .6), g.at([-52, 1 + side], false), g.at([-40, -1 + side * .7], false), g.at([-28, -5 + side * .4], false), heart], 6, false), e = ease.both(u)
-      const root = u < .66 ? 0 : ease.in(clamp((t - START[i] - .66 * WAY) / 20, 0, 1)); if (root >= 1) continue; const P = cut(way, root * .96, e, 13).map(([x, y], j) => [x, y + 5 * Math.sin(Math.PI * j / 12) * (1 - e)]), last = P.at(-1); if (u > .15 && (t + i * 3) % 8 === 0) g.drops.push({x: P[6][0], y: P[6][1] + 2, vx: 0, vy: .4, w: 1.6, f: 8})
-      g.put(g.mid, () => sheet((_, h) => { thread(h, P, 3 - root, T + 7 * i, root ? i + 2 : 0); if (u < .94) bead(h, last, 2.6, Math.atan2(last[1] - P[11][1], last[0] - P[11][0]) / R, T + 3 * i) }))
-    }
-    // out of its heart: at first three threads feel their way up, then a drop runs along them with every beat, and swells in its chamber
-    if (t >= OUT && t < OUT + 8) { const k = (t - OUT + 1) / 9, T = t; g.put(g.over, () => sheet((_, h) => { for (const [j, v] of veins.entries()) thread(h, cut(v, 0, ease.out(clamp(k * 1.3 - j * .15, .08, 1)), 6), 2, T + j, 0) })) }
-    for (let i = 0; i < 6; i++) { const u = (t - FULL[i] + 7) / 4, T = t; if (u <= 0 || t >= FULL[i]) continue; const at = g.at(chamber(i, g.star)), v = veins[i % 3], P = u <= 1 ? along(v, u) : null; g.put(g.over, () => sheet((_, h) => (P ? bead(h, P, 2.4, -60, T) : clot(h, at, 1 + 1.7 * clamp((u - 1) * 1.3, 0, 1), i)))) }
-    fly(g); Object.assign(l, {look: -1, lid: .3, ear: t > 90 ? .4 : 0, tip: 0, x: 0, y: -2 * near(high, 2)}); m.look = -1; m.down = t < 50 ? .7 : .4; m.lid = c > 3 ? .4 : .2; s.hush = .45; g.glow(-80, -30, 60, 1); g.lamps.push({x: Math.round(C[0]), y: Math.round(C[1]), z: 18, r: 30, k: .08 * full, own: 1}); g.show(); yield 1
-  }
-}
-// ---- (3b) six hot bullets in a wet barrel: it smokes. One thread, straight, higher up it winds. He watches it for a moment, then the near head bends down to it and blows it off, away from himself, over the one that lies there. The mouth of the barrel points past everybody
-const BLOWS = 40, OVER = 96
-export function* blowsOff(me, g) {
-  const {s} = me, {left: l, mid: m, right: r} = s; let P = []; const near_ = (v, a, b) => ease.both(clamp((v - a) / (b - a), 0, 1))
-  for (let t = 0; t < OVER; t++) {
-    me.t = 1500 + t; const u = t - BLOWS, bend = near_(t, BLOWS - 14, BLOWS - 3) * (1 - near_(t, BLOWS + 18, BLOWS + 32)), blow = u >= 0 && u < 13 ? 1 - u / 16 : 0
-    // a little higher, and the hand tips it once when it's done
-    const up = near_(t, 0, 12) * (1 - near_(t, OVER - 16, OVER - 2)); g.aim = GUN.aim + 1 * up + (u > 20 && u < 26 ? -3 : 0); g.grip = [GUN.grip[0], GUN.grip[1] + 3 * up]; g.open = 0; g.tear = 0; g.load = 6; g.star = g.bleed = g.pull = 0; g.cock = .1 + .1 * Math.sin(t * .31); g.charge = 6;          // full, it breathes: its ribs close round the drum and give way again
-     g.squeeze = 0; g.raise = 0
-    const [mx, my] = g.at([GUN.mouth[0] + 1, GUN.mouth[1] - 5]), life = 38, gives = t < OVER - 24 && !(u > 0 && u < 15)
-    // each piece of it goes up by itself: what has left the barrel is only moved by the air
-    for (const p of P) { p.a += 1 / life; const wind = Math.max(0, p.a - .3), jet = blow * (.25 + Math.exp(-(((p.y - my + 13) / 12) ** 2))); p.vx += (p.n > BLOWS ? .07 : .16) * Math.sin(p.n * (p.n > BLOWS ? .3 : .42) + t * .1) * wind - 1.3 * jet; p.vy += .4 * jet * (p.n % 3 - .7) - .02; p.vx *= .93; p.vy = Math.max(-1.9, p.vy * .985); p.x += p.vx; p.y += p.vy }
-    P = P.filter(p => p.a < 1); if (gives) P.push({x: mx, y: my, vx: -.12, vy: -1.35, a: 0, n: t}); const W = P.map(p => [p.x + 2.6 * Math.sin(p.n * .36) * clamp(p.a * 5, 0, 1), p.y, p.a, p.n]).reverse()
-    if (W.length > 1) { const T = W.map(q => [...q]); g.put(g.over, () => sheet((_, h) => wisp(h, T))) }
-    // his breath: three short strokes that fly out of his mouth and thin out
-    const hx = [-55, -94]; if (u >= 0 && u < 14) { const k = u / 13, H = [[0, 1], [.34, -.7], [.6, .5]].map(([d, w]) => { const q = (k * 1.5 + d) % 1; return [hx[0] - 3 - 26 * q, hx[1] + 3 + 5 * q + 3.4 * w * q, 4 + 5 * q, q] }), K = k; g.put(g.over, () => sheet((_, h) => { for (const [x, y, n, q] of H) if (q > .06 && K < .96) h.l(q < .5 ? "SK" : "F3", [[x, y], [x - n, y + n * .2]], 1.2, 0, 1) })) }
-    if (u === -10) me.onSound?.("breath", 1); if (u === 0) { me.onSound?.("huff", .8); me.air.blows({x: CX + mx + 10, y: GY + my, dir: -1, k: .9, long: 12, fast: 9, far: 120}) } if (u === 23) me.onSound?.("click", .4)
-    Object.assign(l, {x: near(2 * bend, 1), y: near(3 * bend, 1), tip: near(-4 * bend, 1), jaw: u >= -1 && u < 14 ? .36 : u > -9 && u < -1 ? .2 : 0, lid: u > 16 && u < 60 ? .5 : .3, ear: 0, look: -1}); m.look = -1; m.down = .4; m.lid = u > 14 ? .5 : .3; s.chest = u > -10 && u < 0 ? 1 : u >= 0 && u < 12 ? -1 : 0
-    g.bat(g.bat_); fly(g); s.hush = .45; g.glow(-80, -30, 60, 1); g.lamps.push({x: Math.round(mx), y: Math.round(my) - 14, z: 22, r: 26, k: near(.5 * near_(t, 0, 12) * (1 - near_(t, OVER - 14, OVER - 1)), 20)}); g.show(); yield 1
-  }
-}
 export const sheet = (draw, own) => { const s = new Sheet(260, 240, 130, 210); draw(s, hand(s, SHOT)); return inked(s, own) }
-const along = (P, k) => { const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const l = k * L.at(-1); let i = 1; while (i < P.length - 1 && L[i] < l) i++; return mid(P[i - 1], P[i], clamp((l - L[i - 1]) / (L[i] - L[i - 1] || 1), 0, 1)) }
-const off2 = ([x, y], a, l) => [x + l * Math.cos(a * R), y + l * Math.sin(a * R)]
-// ---- (4) the gun wants the rest. The bat is awake again, and it sees it. The gun's own sinews shoot down and hook into its side, and that whole side is pulled over in one piece: hide, ribs and tendons (flank.js). It holds on to its own hide, and it loses. Rib after rib bites round the barrel, the hide goes tight over it, and what's left on the floor is an empty bag with a face
-const TWITCH = 9, WAKE = 26, HOOK = 38, LIFT = 44, TUG = 72, HOLDS = 104, CRACK = 113, BAG = 134, END = 170
-//   where each rib sits on the barrel, seen from his fist, how long it is, how it leans and how high it caught hold: no two alike. Between the second and the third is the stone with its hand of bone
-export const SEATS = [[-102, .86, -.14, 2], [-91.5, 1.1, .12, -5], [-58, 1.2, -.2, 1], [-50, .84, .1, -4], [-41.5, 1.3, .3, 3]]
-export const hoop = (g, [x, k, lean], clench = 0) => [[3, -15.4], [-1.4, -17.6], [-3.8, -21.6], [-4.4, -26.6], [-3.2, -31.4], [.8, -33.6 - 1.4 * k]].map(([a, b]) => g.at([x + a * k + lean * (b + 25), b + clench * (b > -26 ? -.8 : .8)]))
-const AWAKE = {x: -72, y: -13, lean: 90, curl: .02, nod: 40, bow: 60, neck: 17, long: 1, eye: "wide", jaw: 14, hole: 1, flat: .14, hurt: 1, size: 1, armN: [-104, -120], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
-export function* pulls(me, g) {
-  const {s} = me, {left: l, mid: m} = s, lies = g.bat_, over = v => 1 + 2.2 * (v - 1) ** 3 + 1.2 * (v - 1) ** 2
-  for (let t = 0; t < END; t++) {
-    me.t = 2000 + t; const w = ease.both(clamp((t - WAKE) / 9, 0, 1)), o = {}; for (const n in AWAKE) o[n] = typeof AWAKE[n] === "string" ? (t < WAKE ? (t >= TWITCH + 6 && t !== TWITCH + 9 && t !== TWITCH + 10 ? n === "eye" ? "wide" : lies[n] : lies[n]) : AWAKE[n]) : t < WAKE ? lies[n] ?? AWAKE[n] : mid(lies[n] ?? AWAKE[n], AWAKE[n], w)
-    // it wasn't dead: first one claw, then the eye opens, it blinks, and only then it lifts its head
-    if (t >= TWITCH && t < WAKE) { const c = [0, 9, 14, 6, 0, 0, 7, 10, 3][t - TWITCH] || 0; o.legN = [o.legN[0], o.legN[1] + c]; o.armN = [o.armN[0], o.armN[1] - (t > TWITCH + 8 ? 6 : 0)] }
-    const lift = ease.both(clamp((t - LIFT) / (TUG - LIFT), 0, 1)), haul = t < TUG || t >= CRACK ? 0 : t < HOLDS ? .5 + .5 * Math.sin((t - TUG) * .4855 - 1.4) : 1, bag = t < CRACK ? 0 : ease.out(clamp((t - CRACK) / 16, 0, 1)), gone = clamp((t - BAG) / 12, 0, 1), still = t >= HOLDS && t < CRACK
-    // the animal: pulled up by its side, bent over backwards. When it's torn off, it falls back and sinks in
-    o.beat = t > WAKE && t % 16 < 4 && !still && !bag ? 1 : 0; o.cold = false; o.x -= (9 * lift - 3 * haul) * (1 - .5 * bag); o.y -= (3 * lift + 3 * haul) * (1 - bag) - 9 * bag; o.x += 19 * gone; o.y -= 9 * gone; o.bow -= 22 * lift * (1 - bag); o.nod += 14 * lift * (1 - bag); o.curl -= (.3 * lift + .1 * haul) * (1 - bag); o.flat = lerp(o.flat, 1.3, bag); if (bag > .7) { o.empty = true; const k = ease.both(clamp((t - CRACK - 8) / 14, 0, 1)); o.legN = mid(AWAKE.legN, [-66, -104], k); o.legF = mid(AWAKE.legF, [-84, -98], k); o.wingN = mid(AWAKE.wingN, [96, 100, .1, .8], k) } o.sunk = Math.max(.5 * lift, bag); o.ribs = 0; o.jaw = w < .2 ? o.jaw : still ? 24 : t < CRACK ? 8 + 14 * clamp(lift * .6 + haul, 0, 1) + 2 * Math.sin(t * .5) : lerp(20, 4, bag); o.nod += (still ? 0 : 5 * Math.sin(t * .3)) - 10 * haul * (1 - bag) + 60 * gone; o.bow -= 108 * gone; o.neck -= 3 * gone; o.hole = lerp(1, .45, bag); if (gone > .5) o.eye = "dead"; else if (bag > .5) o.eye = "hurt"
-    // the gun is torn down by it and pulls back up
-    g.aim = GUN.aim - 3 * lift * (1 - bag) - 2.6 * haul + (t >= CRACK && t < CRACK + 7 ? 6 - (t - CRACK) : 0); g.grip = [GUN.grip[0] - 1.6 * haul, GUN.grip[1] + 1.4 * haul]; g.open = 0; g.charge = 6; g.squeeze = haul
-    // its ribs: first they lie in its side, then they stand up out of it and reach for the barrel, and at last each closes round it
-    const feet = SEATS.map((_, i) => on(o, .12 + .14 * i, 9 - 2 * Math.abs(i - 2))), T0 = LIFT + 4, line = [0, .2, .4, .6, .8, 1], torn = t >= CRACK
-    const ribs = SEATS.map((q, i) => {
-      const born = ease.out(clamp((t - LIFT + 2 - 1.5 * Math.abs(i - 2)) / 11, 0, 1)), w = [.62, .9, 1, .84, .56][i], lying = line.map(v => on(o, .2 + .1 * i + .05 * Math.sin(Math.PI * v) + .02 * (i - 2) * v, 5 + born * lerp(-10 * w, 8 * w, v))), [tx, ty] = g.at([-91 + 12 * i, -20 + q[3]]), F = feet[i], len = Math.hypot(tx - F[0], ty - F[1]), u = Math.min(.8, 27 * q[1] / len), bow = (6.4 - .5 * i) * (1 - .3 * haul), up = line.map(v => { const k = 1 - u * (1 - v), b = bow * Math.sin(Math.PI * (.12 + .88 * v)); return [lerp(F[0], tx, k) + (ty - F[1]) / len * b, lerp(F[1], ty, k) - (tx - F[0]) / len * b] })
-      const P = mid(lying, up, ease.both(clamp((t - T0 - 2.4 * Math.abs(i - 2)) / 20, 0, 1))), shut = clamp((t - CRACK - 2 - 3 * [3, 1, 0, 2, 4][i]) / 5, 0, 1); return shut > 0 ? mid(P, hoop(g, q, t > CRACK + 22 && t < CRACK + 30 ? 1 : 0), over(shut)) : P })
-    // three sinews of the gun's own come first, and hook in
-    if (t >= HOOK && t < T0 + 16) g.put(g.over, () => sheet((_, h) => { for (const [x, i, late] of [[-96, 0, 0], [-70, 2, 3], [-47, 4, 5]]) { const k = clamp((t - HOOK - late) / 4, 0, 1); if (k <= 0) continue; const a = g.at([x, -20]); tendon(h, a, mid(a, ribs[i][5], k), {slack: k < 1 ? 5 * Math.sin(k * 6) : 0, w: 1.6, raw: .4 + 3 * (1 - lift)}) } }, RAW))
-    if (t >= LIFT) { g.side = {ribs, feet: torn ? null : feet}; const pull = torn ? 0 : clamp(lift * .7 + haul * .4, 0, 1), at = ([a, b]) => g.at([a, b]), W = [[-60, -20], [-42, -13]].map(at); g.put(g.over, () => sheet((q, h) => {
-      flank(q, h, SHOT.RIM[0], {ribs, feet: torn ? null : feet, pull, gap: torn ? near(ease.out(clamp((t - CRACK - 6) / 8, 0, 1)), 4) : 0, shreds: torn ? lerp(20, 8, clamp((t - CRACK) / 20, 0, 1)) : 0, sway: torn ? 6 * Math.exp(-(t - CRACK) / 12) * Math.sin(t * .8) : 0, thick: torn ? 2.6 : 3.2})
-      if (!torn && t > TUG - 8) { tendon(h, ribs[1][0], feet[2], {w: 1.2, raw: .8}); tendon(h, ribs[4][1], feet[4], {w: 1.4, raw: 1.2}); if (t > TUG + 16) tendon(h, ribs[3][1], feet[3], {snapped: 1, w: 1.4}) } { const k = ease.out(clamp((t - CRACK - 17) / 5, 0, 1)); if (k > 0) tendon(h, W[0], mid(W[0], W[1], k), {slack: 1}) } }, RAW)) }
-    // its hand has hold of its own hide and doesn't let go, and even when it's empty it still reaches for it
-    const HELD = mid(ribs[1][0], feet[1], .5); if (t > LIFT + 6) o.armN = t < CRACK ? mid(AWAKE.armN, reach(o, HELD), clamp((t - LIFT - 6) / 12, 0, 1)) : mid(reach(o, HELD), [-98, -146], ease.in(clamp((t - CRACK - 14) / 16, 0, 1))); if (t > TUG && t < CRACK) { const H = held(o, HELD); o.grab = true; g.put(g.over, () => sheet((_, h) => fist(h, H))) }
-    // its head is before the hide: one sees who it's done to until the end
-    if (t >= LIFT && t < CRACK + 12) { const {x, y, ...p} = near(o, 20), q = {...p, head: 1}; g.put(g.over, () => wretch(q), o.x, o.y, "wretch" + JSON.stringify(q)) }
-    // the skull there, and what lies over it: first its belly, then only its skin
-    if (t >= WAKE) { const k = near(torn ? lerp(lerp(.45, .92, ease.both(clamp((t - CRACK - 4) / 14, 0, 1))), .4, gone) : .45 * w, 12); g.skin = k; g.put(g.back, () => { const q = new Sheet(260, 240, 130, 210), h = hand(q, SHOT); q.group(() => drape(h, k), M.batRim, -.6); return inked(q) }, 0, 0, "drape" + k) }
-    g.bat(g.bat_ = o); if (torn && t < CRACK + 14) for (let i = 0; i < 2; i++) { const [a, b] = ribs[(t + 2 * i) % 5][0]; g.drops.push({x: a, y: b, vx: 1.6 * (me.rand() - .5), vy: .4, w: 1.6, f: 8 * me.rand()}) } else if (t > T0 + 12 && t % 9 === 0) { const [a, b] = ribs[t % 5][0]; g.drops.push({x: a, y: b, vx: 0, vy: .4, w: 1.4, f: 8}) } fly(g)
-    if (t === TWITCH + 1) me.onSound?.("click", .3); if (t === TWITCH + 6) { me.onSound?.("beat", .7); me.onFeel?.("tap", .5) } if (t === WAKE) { me.onSound?.("beat"); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === HOOK) me.onSound?.("hooked", .8); if (t === LIFT + 2) me.onSound?.("cloth", .6); if (t === T0 + 10 || t === T0 + 15) me.onSound?.("pried", .8); if (t === TUG - 6) { me.onSound?.("rips", .7); me.onSound?.("screech", .6) } if (t === TUG + 14) me.onSound?.("coils", .5); if (t === CRACK) { me.onSound?.("rips", 1); me.onSound?.("wet", 1); me.onFeel?.("thud"); s.hop = 1 } if (t === CRACK + 1) s.hop = 0
-    if (t === CRACK + 5) { me.onSound?.("rips", 0); me.onSound?.("wet", 0) } if (t > CRACK + 7 && t < CRACK + 19 && (t - CRACK - 7) % 3 === 2) me.onSound?.("crack", 0);          // five hard bites, and quiet between them
-    if (t >= CRACK + 7 && t <= CRACK + 19 && (t - CRACK - 7) % 3 === 0) { me.onSound?.("click", 1); me.onSound?.("crack", .5); me.onFeel?.("tap") } if (t === CRACK + 22) { me.onSound?.("pried", 1); me.onSound?.("beat", .8) }
-    Object.assign(l, {look: -1, lid: .3, ear: lift && !bag ? .5 : 0, y: 0, x: near(1.6 * haul, 1), tip: 0}); m.look = -1; m.down = .5; m.lid = haul > .5 ? .4 : .2; s.chest = haul > .6 ? 1 : 0; s.hush = .45; g.glow(-70, -40, 70); g.show(); yield 1
-  }
-}
-// ---- all of it, for whoever begins it: he sits in his chair and the ring is on his hand.
-//   called(): asked before every picture. As soon as it says yes it's over within half a second, and nothing hops: before the shot as if nothing had been (the bat flies home, his arms lie where they lay, the ring is on his hand again), after it the gun is his, whole and full, and what lay there has gone into it
+// ---- all of it, for whoever begins it (evening.js): he sits in his chair and the ring is on his hand.
 //   shot(i): told once, in the picture in which the gun goes off: which bat of the flock it was
-//   next: what comes after the bones, a generator (me, g, {called}) that ends by itself when he's called
-//   Gives "back" or "his". What it leaves changed after "his" is for next, or for the caller: s.act, s.hush, me.up
-const OFF = 11
-export function* scene(me, {called = () => false, shot = () => {}, next = null} = {}) {
-  if (!PLAYS) return "back"
-  const {s} = me, g = Stage(me), keep = {L: {...s.armL}, R: {...s.armR}, band: s.band}; let fired = false; g.fires = () => { fired = true; shot(g.prey?.i) }
-  const all = (function* () { yield* bothers(me, g); yield* hits(me, g); yield* rises(me, g); yield* blowsOff(me, g); yield* pulls(me, g) })()
-  for (;;) { if (called()) { yield* leaves(me, g, fired, keep); break } if (all.next().done) break; yield 1 }
-  if (fired && next) yield* next(me, g, {called}); return fired ? "his" : "back"
-}
-function* leaves(me, g, fired, keep) {
-  const {s} = me, {left: l, mid: m, right: r, armL: L, armR: R_} = s, b = g.prey, bat = g.now ? {...g.now} : null, gun = !!g.made || g.forged != null, from = {L: [...L.wrist], R: [...R_.wrist], grip: [...g.grip], aim: g.aim, open: g.open, high: g.high || 0, lowL: s.lowL || 0, lowR: s.lowR || 0, hush: s.hush || 0}, heads = [l, m, r].map(h => ({...h})), lies = Math.hypot(from.L[0] - keep.L.wrist[0], from.L[1] - keep.L.wrist[1]) < 6
-  me.stop("comes"); g.cock = g.pull = g.tear = g.bleed = g.star = g.squeeze = g.raise = 0; g.drops = []; if (bat || gun) me.onSound?.("wings", .5)
-  if (!fired && b && b.mode !== "hang") { if (b.mode === "given") Object.assign(b, {mode: "fly", x: -150, y: -150, big: .92, fold: 0, phase: 1.2, near: 0, under: false, wide: false, mouth: 0, tilt: -20}); b.under = b.wide = false; me.run(returns(me, b), "bat" + b.i) }
-  for (let i = 1; i <= OFF; i++) {
-    const k = ease.both(i / OFF), wl = mid(from.L, keep.L.wrist, fired ? 0 : k), last = i === OFF
-    // his free hand goes back to where it lay, its two bones always of the same length
-    if (!fired) { if (last || lies) { for (const n in L) delete L[n]; Object.assign(L, keep.L) } else Object.assign(L, {gun: null, what: i < OFF - 2 ? "swing" : keep.L.what, free: i < OFF - 2, how: 0, out: 0, roll: 0, loose: 2, wrist: wl, elbow: mid(elbow(wl, 0, -1), keep.L.elbow, ease.both(clamp((i - 4) / 6, 0, 1)))}) }
-    s.lowL = from.lowL * (1 - k)
-    g.glow(-70, -40, 70, fired ? 1.1 : 0)
-    // the bat: away to the side it came from, or, if it's dead, into the stone of the gun, which has always been hungry
-    if (bat && !fired) { const v = ease.in(i / OFF), o = {...bat, x: bat.x - 96 * v, y: bat.y - 40 * v, lean: lerp(bat.lean, -22, k), jaw: 3}; beats(o, i * 3); if (!last) g.bat(o) }
-    if (bat && fired) { const v = ease.in(clamp(i / (OFF - 1), 0, 1)), [mx, my] = g.at(GUN.gem); if (v < 1) g.bat({...bat, x: lerp(bat.x, mx, v), y: lerp(bat.y, my, v), size: (bat.size ?? 1) * (1 - .9 * v), long: (bat.long ?? 1) * (1 + .4 * v)}); if (i === OFF - 1) { me.onSound?.("wet"); me.onFeel?.("tap") } }
-    // and with it goes all that came out of it: the blood runs back off the wall and the boards, its side is drawn in after it
-    if (fired) { const v = i / (OFF - 3), e = near(clamp(lerp(g.wiped || 0, 1, v), 0, 1), 20), p = near((g.pool || 0) * Math.max(0, 1 - v), 24), d = near((g.skin || 0) * Math.max(0, 1 - 1.6 * v), 12), n = near(g.run || 0, 1); if (g.wall && e < 1) g.back.unshift({key: `splat1.1,${n},${e}`, make: () => splat(1.1, n, e), x: g.wall[0], y: g.wall[1], once: true}); if (p > .04) g.put(g.back, () => pond(p), -70, 5); if (d > .05) g.put(g.back, () => { const q = new Sheet(260, 240, 130, 210), h = hand(q, SHOT); q.group(() => drape(h, d), M.batRim, -.6); return inked(q) })
-      if (g.side && v < 1) { const z = g.at(GUN.gem), w = ease.in(v), to = P => P.map(q => mid(q, z, w)), S = {ribs: g.side.ribs.map(to), feet: g.side.feet && to(g.side.feet)}; g.put(g.over, () => sheet((q, h) => flank(q, h, SHOT.RIM[0], {...S, thick: Math.max(1, 3 * (1 - w)), gap: S.feet ? 0 : 1}), RAW)) } }
-    if (fired) { g.grip = mid(from.grip, GUN.grip, k); g.aim = lerp(from.aim, GUN.aim, k); g.open = Math.max(0, lerp(from.open, 0, Math.min(1, i / 5))); if (from.open && i === 5) me.onSound?.("locks"); g.high = lerp(from.high, 0, k); g.load = g.charge = 6; s.hush = lerp(from.hush, .45, k); g.show() }
-    else if (gun) { if (last || !Forge.undoes) { s.act = null } else Forge.undoes(me, g, i / OFF) }
-    else { s.act = last ? null : {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
-    if (!fired) { s.hush = from.hush * (1 - k); s.lowR = from.lowR * (1 - k); [l, m, r].forEach((h, j) => { for (const n of ["x", "y", "tip", "ear", "jaw", "look", "lid", "down"]) if (heads[j][n]) h[n] = last ? 0 : near(heads[j][n] * (1 - k), n === "lid" || n === "ear" || n === "jaw" || n === "down" ? 10 : 1) }); s.chest = s.hem = s.sag = s.hop = 0 }
-    yield 1
-  }
-  if (fired) { s.chest = s.hem = s.sag = s.hop = 0; return } for (const n in R_) delete R_[n]; Object.assign(R_, keep.R); s.act = null; s.band = keep.band; s.hush = s.lowL = s.lowR = 0; me.up = false
-}
-// From his chair to the first picture in which the staff begins (fused.js): the whole of it, for evening.js. The flock comes home only when the staff stands: before that nobody flies past it
-export const plays = (me, o) => scene(me, {...o, next: function* (me, g, o) { yield* crosses(me, g, o); homes(me, g.prey, 156) }})
+//   next: what the gun becomes when the smoke is gone, a generator (me, g, {called}), see glove.js. It puts back what the scene has changed on him, and while it runs g.rests(gone) draws what lies there
+//   called: only handed on. If he's wanted, evening.js ends it all in that picture
+export function* plays(me, {called = () => false, shot = () => {}, next = null} = {}) { if (!PLAYS) return; const g = Stage(me); g.fires = () => shot(g.prey?.i); yield* bothers(me, g); yield* hits(me, g); if (next) yield* next(me, g, {called}); homes(me, g.prey, 156) }
+//   the bats he has scared off come home one after the other when it's over: before that nobody flies past it. The one he shot doesn't
+export const homes = (me, shot = null, late = 60) => me.flock.filter(b => b.mode === "given" && b.fled && b !== shot).forEach((b, i) => {
+  b.fled = false; me.run((function* () {
+    yield late + 26 * i; Object.assign(b, {mode: "fly", x: clamp(b.r.x * 1.4, -100, 100), y: -GY - 24, fold: 1, near: 0, big: .92, phase: 1.6, down: true, tilt: 0, look: 0, sway: 0, push: 0, nod: 0, aside: 0, climb: 0, drop: 0, wake: 1, under: false, wide: false, mouth: 0, blink: 0, back: false})
+    for (const d of [13, 15]) { b.y += d; yield 1 } b.down = false; b.fold = .4; b.tilt = b.x > 0 ? 40 : -40; yield 1; b.fold = 0; b.phase = 1.2; yield* returns(me, b)
+  })(), "bat" + b.i)
+})
 // ---- painted beforehand, while he still sits there: a second life of him goes through all of it once, without a screen, and what takes long is kept (stage.js). When the scene comes, those parts are only laid down.
-//   One part after each yield, whoever asks takes as many as there's time for. after: what comes after plays, (me) => a generator, so that the staff is painted in the same go
-const DEAR = 2, OURS = /^(act|wretch|splat|pond|drape|smoke|iron|forge|crosses|dress|skin|head|quick|qskin|qdress|caught|gulps|fused)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
-export function* paints(stage, after = null) {
+//   One part after each yield, whoever asks takes as many as there's time for. next: as in plays, so that what the gun becomes is painted in the same go
+const DEAR = 2, OURS = /^(act|wretch|splat|pond|iron|forge|grasp|clings|gap|burst|glove)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
+export function* paints(stage, next = null) {
   if (!PLAYS) return; const l = new Life(7, {born: true}), todo = [], seen = new Set(), part = (key, make, once) => { if (!seen.has(key) && !ROOM.test(key) && (!once || OURS.test(key)) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return NOTHING }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
-  lap(l.s); l.s.band = {lit: 1, crack: 3}; l.s.gone_staff = true; const act = l.run((function* () { yield* plays(l, {}); if (after) yield* after(l) })(), "show")
+  lap(l.s); l.s.band = {lit: 1, crack: 3}; l.s.gone_staff = true; const act = l.run(plays(l, {next}), "show")
   while (!act.over) { l.step(); if (act.over) break; draw(dry, l.state); yield; while (todo.length) { const [key, make] = todo.shift(), t = performance.now(), sheet = make(); if (performance.now() - t > DEAR) { stage.needs(key); stage.drawn(key, () => sheet) } yield } }
 }
