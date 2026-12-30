@@ -15,11 +15,11 @@ export const SEALS = {
 // Where each hangs: its nail, how wide and long it is, how it leans (in dots at its lower end), which seal. roll: how far a lower corner has rolled up, left and right. gone: what has been torn off, [from which corner, how wide, how high]. signs: how many lines are written under it. fine: its seal has small parts, so less of it has worn off
 // Three beside each other, two of them one over the other; two on the right, one of those torn off; one alone. The large bare place below is where somebody strikes. The later one lies on top
 export const CHARMS = [
-  {x: 69, y: 56, w: 27, long: 37, seal: null, lean: -4, roll: [0, 0], gone: [["br", 5, 9]], signs: 5},
-  {x: 41, y: 42, w: 31, long: 51, seal: "halphas", lean: 5, roll: [0, 9], gone: [["tl", 6, 3]], signs: 2},
-  {x: 112, y: 42, w: 33, long: 52, seal: "naberius", lean: -1, roll: [0, 0], gone: [["bl", 6, 4]], signs: 2, stays: true},
-  {x: 226, y: 56, w: 30, long: 42, seal: null, lean: 3, roll: [0, 0], gone: [], signs: 0, strip: true},
-  {x: 194, y: 42, w: 32, long: 53, seal: "vine", lean: -7, roll: [8, 0], gone: [["tr", 4, 4]], signs: 2},
+  {x: 69, y: 67, w: 27, long: 37, seal: null, lean: -4, roll: [0, 0], gone: [["br", 5, 9]], signs: 5},
+  {x: 41, y: 56, w: 31, long: 51, seal: "halphas", lean: 5, roll: [0, 9], gone: [["tl", 6, 3]], signs: 2},
+  {x: 112, y: 56, w: 33, long: 52, seal: "naberius", lean: -1, roll: [0, 0], gone: [["bl", 6, 4]], signs: 2, stays: true},
+  {x: 226, y: 67, w: 30, long: 42, seal: null, lean: 3, roll: [0, 0], gone: [], signs: 0, strip: true},
+  {x: 194, y: 56, w: 32, long: 53, seal: "vine", lean: -7, roll: [8, 0], gone: [["tr", 4, 4]], signs: 2},
   {x: 31, y: 134, w: 32, long: 49, seal: "sabnock", lean: 1, roll: [0, 0], gone: [["br", 9, 5]], signs: 2, fine: true}]
 // The help hangs in the bare place, on a paper of its own: three short lines stand on it as letters of the page, so its middle is dark and without a pattern. It's taken away when somebody has understood it, and until then nobody strikes there
 export const NOTE = {x: 157, y: 123, w: 122, long: 46, seal: null, lean: 1, roll: [0, 10], gone: [["tl", 5, 4], ["bl", 4, 3]], signs: 0, plain: true}
