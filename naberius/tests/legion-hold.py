@@ -408,8 +408,43 @@ def odd_numbers():
     p.off()
 
 
+def always_heard():
+    """The linked devices are heard, however many lines are open."""
+    p = PC("heard", "go", "thor"); lines = []; quick = lambda who: p.ask(who, "GET", "/wait?v=1&after=0&quick=1")[0]
+    def line(first=b""):
+        s = socket.create_connection(("127.0.0.1", p.box.port), 5); lines.append(s); s.sendall(first) if first else None; return s
+    def over(s):
+        try:
+            s.settimeout(.01); return s.recv(1) == b""
+        except TimeoutError:
+            return False
+        except OSError:
+            return True
+    now = p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]; held = []; t = threading.Thread(target=lambda: held.append(p.ask("thor", "GET", f"/wait?v=1&after={now['now']}&of={now['of']}")[0]), daemon=True); t.start(); until(lambda: p.box.polls["thor"])
+    for _ in range(L.Ears.MANY + 10): line(b"GET /")
+    try:
+        got = quick("go")
+    except (OSError, http.client.HTTPException) as problem:
+        got = type(problem).__name__
+    want("a new question", got, 200)
+    want("a line that was open before stays", (p.box.polls["thor"] != [], t.is_alive()), (True, True))
+    p.box.change(p.box.errands.setdefault("e" * 16, {**L.Box.ERRAND, "id": "e" * 16, "from": "thor", "to": ["thor"], "words": "x", "state": "done", "made": time.time(), "ended": time.time()})); t.join(5); want("and is answered", held, [200])
+    [s.close() for s in lines]; lines.clear(); time.sleep(.3)
+    with instead(L.Ear, "timeout", 1):
+        s = line(); begun, n = time.monotonic(), 0
+        while not over(s) and time.monotonic() - begun < 6:
+            with contextlib.suppress(OSError): s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"[n:n + 1]); n += 1
+            time.sleep(.1)
+        want("a question comes in one go", time.monotonic() - begun < 2.5)
+        data = random.Random(8).randbytes(60_000); when, number, sha = p.box.clock(), os.urandom(12).hex(), hashlib.sha256(data).hexdigest(); where = "/file?" + urllib.parse.urlencode({"id": "a" * 16, "name": "slow.bin", "to": "box", "at": 0, "size": len(data)})
+        s = line(f"POST {where} HTTP/1.1\r\nHost: 127.0.0.1:{p.box.port}\r\nContent-Length: {len(data)}\r\nLegion: go {when} {number} {sha} {L.sign(p.keys['go'], 'POST', where, when, number, sha)}\r\n\r\n".encode())
+        for n in range(0, len(data), 3000): s.sendall(data[n:n + 3000]); time.sleep(.1)
+        s.settimeout(5); want("a linked device on a slow line gets its time", (s.recv(12), p.files().get("From your Go/slow.bin") == data), (b"HTTP/1.1 200", True))
+    [s.close() for s in lines]; p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

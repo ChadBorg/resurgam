@@ -38,6 +38,7 @@ import hashlib
 import hmac
 import http.client
 import http.server
+import io
 import json
 import logging
 import os
@@ -4023,10 +4024,10 @@ class Ears(http.server.ThreadingHTTPServer):
     allow_reuse_address = not WINDOWS           # there it would let a second one listen at the same place
     allow_reuse_port = False
     request_queue_size = 32
-    box, MANY, EACH = None, 96, 48
+    box, MANY, EACH, NEW = None, 96, 48, 24    # lines in all, of one address, and of those the ones that haven't said yet who they are
 
     def __init__(self, *what):
-        self.open, self.count = collections.Counter(), threading.Lock()
+        self.open, self.count = {}, threading.Lock()            # {line: [address, whether it is still a new one]}
         super().__init__(*what)
 
     def server_bind(self):
@@ -4037,17 +4038,29 @@ class Ears(http.server.ThreadingHTTPServer):
 
     def process_request(self, request, address):
         with self.count:
-            if sum(self.open.values()) >= self.MANY or self.open[address[0]] >= self.EACH:
-                return self.shutdown_request(request)
-            self.open[address[0]] += 1
+            mine = [new for a, new in self.open.values() if a == address[0]]
+            if (own := len(mine) >= self.EACH or sum(mine) >= self.NEW) or len(self.open) >= self.MANY:
+                old = next((r for r, (a, new) in self.open.items() if new and (a == address[0] or not own)), None)
+                if not old:
+                    return self.shutdown_request(request)
+                del self.open[old]              # the oldest of those makes room. One that means it has said who it is long ago
+                with contextlib.suppress(OSError):
+                    old.shutdown(socket.SHUT_RDWR)
+            self.open[request] = [address[0], True]
         super().process_request(request, address)
+
+    def known(self, request):
+        """This line has said who it is."""
+        with self.count:
+            if request in self.open:
+                self.open[request][1] = False
 
     def process_request_thread(self, request, address):
         try:
             super().process_request_thread(request, address)
         finally:
             with self.count:
-                self.open[address[0]] -= 1
+                self.open.pop(request, None)
 
     def handle_error(self, request, address):
         if not isinstance(sys.exc_info()[1], OSError):
@@ -4057,10 +4070,42 @@ class Ears(http.server.ThreadingHTTPServer):
         self.shutdown(); self.server_close()
 
 
+class Hears(io.RawIOBase):
+    """What comes in on a line, as long as it has time."""
+    def __init__(self, ear):
+        self.ear = ear
+
+    def readable(self):
+        return True
+
+    def readinto(self, room):
+        ear, left = self.ear, self.ear.until - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        ear.connection.settimeout(min(ear.timeout, left))
+        try:
+            return ear.connection.recv_into(room)
+        finally:
+            ear.connection.settimeout(ear.timeout)
+
+
 class Ear(http.server.BaseHTTPRequestHandler):
     """One request."""
     protocol_version, server_version, sys_version, timeout = "HTTP/1.1", "legion", "", 20
     disable_nagle_algorithm, wbufsize = True, 1 << 16           # head and body leave together, or each answer takes 40 ms longer
+
+    def setup(self):
+        super().setup()
+        self.rfile.close(); self.rfile = io.BufferedReader(Hears(self))
+
+    def handle_one_request(self):
+        self.until = time.monotonic() + self.timeout            # for the whole question, not for each letter
+        super().handle_one_request()
+
+    def longer(self):
+        """A linked one gets its time for all it sends along, also on a slow line."""
+        self.until = time.monotonic() + self.timeout + self.left / 8192
+        self.server.known(self.request)
 
     def log_message(self, *_):
         pass
@@ -4074,8 +4119,10 @@ class Ear(http.server.BaseHTTPRequestHandler):
             try:
                 self.hear()
             except No as n:
-                self.drop()
                 self.proof = n.more.pop("proof", self.proof)
+                if self.proof:
+                    self.longer()
+                self.drop()
                 if n.status == 401 and self.command == "GET" and self.path.split("?")[0] == "/":
                     return self.page(401, n.words)
                 self.answer(n.status, {"problem": n.what, "words": n.words, **n.more})
@@ -4163,15 +4210,19 @@ class Ear(http.server.BaseHTTPRequestHandler):
             return self.answer(200, box.join(self.body()))
         if not post and part == [""] and "k" in q and not line:
             return self.page(200, "One moment.", box.visit(q["k"]))
-        if box.sights and part[0] == "sight" and not line and box.sights.raw(self, part, q):
-            return None
+        if box.sights and part[0] == "sight" and not line:
+            self.server.known(self.request)     # these say it in their own way, and soon
+            if box.sights.raw(self, part, q):
+                return None
         if line:
             self.who, self.key, number, claimed = box.signed(self.command, self.path, line)
             self.head, self.proof = "thor" if self.who == "app" else self.who, (self.key, number)
+            self.longer()
             if self.head == "box" and self.client_address[0] != "127.0.0.1":
                 raise No(403, "box")
         else:
             self.key, self.head, self.who, claimed = box.cookie(self.headers.get("Cookie", "")), "phone", "phone", None
+            self.longer()
             if post and self.headers.get("Origin") != f"http://{host}" or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
                 raise No(403, "origin")
             if not post and part == [""]:
