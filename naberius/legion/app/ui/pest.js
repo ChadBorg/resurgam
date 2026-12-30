@@ -252,7 +252,7 @@ const chain = (h, P, w, side = 1, to = 1) => {
   return at
 }
 //   one rib round the barrel: thin, bent hardest after a quarter, wider where it hangs. x: where it starts at the backbone, open: how far it still stands off
-const rib = (h, x, y, l, open, far) => { const q = [[x, y], [x - 3.4 - 3 * open, y + l * .16], [x - 4.4 - 6 * open, y + l * .5], [x - 1.4 - 9 * open, y + l * .86], [x + 3 - 9 * open, y + l * (1 + .16 * open)]]; if (far) { h.l("K", q.map(([a, b]) => [a + 2, b + 1]), 3.6, 6, 3); h.l("B0", q.map(([a, b]) => [a + 2, b + 1]), 1.8, 6, 1.4); return } h.l("K", q, 4.2, 6, 3.6); h.l("CB", q, 2.6, 6, 1.9); h.l("SL", q.map(([a, b]) => [a - .5, b - .3]), 1.3, 6, 1) }
+const OPEN = [0, 0, .1, .9, 1.25], rib = (h, x, y, l, open, far, iron) => { const q = [[x, y], [x - 3.4 - 3 * open, y + l * .16], [x - 4.4 - 6 * open, y + l * .5], [x - 1.4 - 9 * open, y + l * .86], [x + 3 - 9 * open, y + l * (1 + .16 * open)]]; if (far) { h.l("K", q.map(([a, b]) => [a + 2, b + 1]), 3.6, 6, 3); h.l("B0", q.map(([a, b]) => [a + 2, b + 1]), 1.8, 6, 1.4); return } h.l("K", q, 4.2, 6, 3.6); h.l(iron ? "F2" : "CB", q, 2.6, 6, 1.9); h.l(iron ? "F3" : "SL", q.map(([a, b]) => [a - .5, b - .3]), 1.3, 6, 1) }
 const bone = (h, a, b, w) => { const d = Math.atan2(b[1] - a[1], b[0] - a[0]), m = [(a[0] + b[0]) / 2 + 1.4 * Math.sin(d), (a[1] + b[1]) / 2 - 1.4 * Math.cos(d)], q = [a, m, b], knob = ([x, y], k) => [[-1, .7], [.8, -.8]].map(([u, v]) => ball(k, 3, 1, 9).map(([p, o]) => [x + p * .8 + u * k * .5 * Math.sin(d) , y + o * .8 - v * k * .5 * Math.cos(d)])); h.l("K", q, w + 2, 5); for (const e of [a, b]) for (const z of knob(e, w * .8 + 1.1)) h.p("K", z, 0); h.l("CB", q, w, 5); for (const e of [a, b]) for (const z of knob(e, w * .8)) h.p("CB", z, 0); h.l("SL", q.map(([x, y]) => [x - .4, y - .5]), w * .5, 5) }
 //   what's behind the gun: the empty coat on the floor, the arm that holds on to it, the far ribs
 export function mounts() {
@@ -266,7 +266,8 @@ export function mounts() {
   for (const q of [[[-29, 40], [-30, 50], [-36, 62]], [[-28, 40], [-25, 52], [-26, 66]], [[-27, 42], [-18, 54], [-8, 60], [2, 68]], [[4, 50], [8, 58], [16, 64]]]) { h.l("K", q, 2.4, 6, 1); h.l("F3", q.map(([x, y]) => [x - 1.8, y - .4]), 1.4, 6, .8) } tufts([[-40, 54], [-26, 46], [6, 50], [14, 64], [-30, 70]], 80, 41)
   // the hole it's hauled out of is torn, skin, raw, then dark, and shreds of the skin come along
   const O = (k, x = 0) => [[-18, 48], [-20, 43], [-15.6, 44.6], [-14.6, 36], [-12, 43], [-8, 41.6], [-3.6, 42.6], [-2.4, 33], [.4, 42.4], [4.6, 40], [4, 45], [8.4, 47.4], [4, 50], [2, 54.6], [-2, 52.4], [-6, 56], [-9, 52.6], [-14, 54], [-15, 50.6]].map(([a, b]) => [-6 + (a + 6) * k + x, 47.6 + (b - 47.6) * k]); for (const [k, x, c] of [[1.2, 0, "K"], [1.1, 0, "SK"], [.98, .4, "H3"], [.86, .6, "H1"], [.7, .6, "H0"]]) h.p(c, O(k, x), 0)
-  for (let i = 0; i < 5; i++) rib(h, 34 - 5.4 * i, -8.6, 21, i === 4 ? .9 : i === 3 ? .5 : 0, true)
+  chain(h, [[26, 17], [34, 12], [38, 4], [36, -6], [28, -9]], 4.6, -1, 1)          // where it winds round the frame it's behind it, so that the drum and its signs stay free
+  OPEN.forEach((o, i) => rib(h, 30 - 5.4 * i, -8.6, 21, o, true))
   // its arm, bones only, stretched out straight, and its hand dug into its own fur
   bone(h, [4, -15], [-32, -11], 3.6); bone(h, [-32, -11], [-32, 31], 3); const H = [-31, 33]; for (const [a, b, c, d] of [[-5, 4, -6, 10], [-1.6, 6, -2, 12], [2, 6, 2.4, 12], [5, 3, 7, 9]]) thin([H, [H[0] + a, H[1] + b], [H[0] + c, H[1] + d]], 2.2)
   return inked(s)
@@ -275,20 +276,20 @@ export function mounts() {
 export function locks() {
   const s = new Sheet(260, 260, 130, 130), h = hand(s, SHOT); wet(h, [5, -5], [-1, -2])
   // sinews, taut, from the hole up to the ribs
-  for (const [a, b, w] of [[[-12, 47], [4, 14], 1.6], [[-3, 47], [17, 15], 2], [[1, 48], [29, 14], 1.5]]) { const m = [(a[0] + b[0]) / 2 + 1.6, (a[1] + b[1]) / 2 + 1]; h.l("K", [a, m, b], w + 1.8, 5); h.l("H3", [a, m, b], w, 5); h.l("H5", [[m[0] - 2, m[1] + 4], m], 1, 0) }
-  chain(h, [[-7, 48], [-8, 38], [0, 28], [14, 23], [27, 19], [38, 10], [38, -2], [33, -8]], 5, -1, .9)
+  for (const [a, b, w] of [[[-12, 47], [1, 14], 1.6], [[-3, 47], [14, 15], 2], [[1, 48], [25, 14], 1.5]]) { const m = [(a[0] + b[0]) / 2 + 1.6, (a[1] + b[1]) / 2 + 1]; h.l("K", [a, m, b], w + 1.8, 5); h.l("H3", [a, m, b], w, 5); h.l("H5", [[m[0] - 2, m[1] + 4], m], 1, 0) }
+  chain(h, [[-7, 48], [-8, 38], [0, 28], [12, 23], [22, 19], [28, 14]], 5, -1, .92)
   // the barrel has grown out in front of the ribs: a long one of iron, eight-sided, a thick ring at its mouth. It falls a little towards his fist
-  { const B = l => l.map(([x, y]) => [x, y + .11 * x]); h.p("K", B([[-20, -8.4], [-13, -8.4], [-13, -7], [36, -7.4], [36, 7.4], [-13, 7], [-13, 8.4], [-20, 8.4]]), 0); h.p("F1", B([[-12, -5.6], [36, -6], [36, 6], [-12, 5.6]]), 0); h.p("F2", B([[-12, -5.6], [36, -6], [36, -1], [-12, -1]]), 0); h.p("F3", B([[-12, -5.4], [36, -5.8], [36, -3], [-12, -2.8]]), 0); h.l("RIM", B([[-12, -5], [36, -5.4]]), 1.2, 0); h.l("K", B([[-12, 2.6], [36, 2.8]]), 1, 0)
+  { const B = l => l.map(([x, y]) => [x, y + .11 * x]); h.p("K", B([[-20, -8.4], [-13, -8.4], [-13, -7], [26.6, -7.4], [26.6, 7.4], [-13, 7], [-13, 8.4], [-20, 8.4]]), 0); h.p("F1", B([[-12, -5.6], [26.6, -6], [26.6, 6], [-12, 5.6]]), 0); h.p("F2", B([[-12, -5.6], [26.6, -6], [26.6, -1], [-12, -1]]), 0); h.p("F3", B([[-12, -5.4], [26.6, -5.8], [26.6, -3], [-12, -2.8]]), 0); h.l("RIM", B([[-12, -5], [26.6, -5.4]]), 1.2, 0); h.l("K", B([[-12, 2.6], [26.6, 2.8]]), 1, 0)
     h.p("F2", B([[-18.8, -7], [-14, -7], [-14, 7], [-18.8, 7]]), 0); h.p("F3", B([[-18.8, -7], [-14, -7], [-14, 0], [-18.8, 0]]), 0); h.p("RIM", B([[-19, -6.4], [-17.4, -7], [-14, -7], [-14, -5.4], [-19, -5.4]]), 0); h.p("RIM", Array.from({length: 16}, (_, i) => [-18.6 + 2.9 * Math.cos(i * Math.PI / 8), -2 + 5.6 * Math.sin(i * Math.PI / 8)]), 0); h.p("K", Array.from({length: 16}, (_, i) => [-18.8 + 2 * Math.cos(i * Math.PI / 8), -2 + 4.3 * Math.sin(i * Math.PI / 8)]), 0)
-    for (const [x, q] of [[-9, [[0, -3], [0, 3]]], [-9, [[-2, -1], [2, 0]]], [-3, [[-1, -3], [1, 0], [-1, 3]]], [3, [[0, -3], [0, 3]]], [3, [[0, 0], [2, -2]]]]) h.l("EM", B(q.map(([a, b]) => [x + a, b])), 1.4, 0) }
+    for (const [x, q] of [[-9, [[0, -3], [0, 3]]], [-9, [[-2, -1], [2, 0]]], [-3, [[-1, -3], [1, 0], [-1, 3]]]]) h.l("EM", B(q.map(([a, b]) => [x + a, b])), 1.4, 0) }
   // its heart is in there, in the gap between the ribs, and has begun to beat again
-  { const a = 16.4, b = 1.4; h.p("K", [[-17, -7], [-14, -18], [-15, -27], [-7, -28], [-3, -23], [6, -24], [14, -18], [17, -6], [17, 6], [14, 15], [8, 21], [1, 20], [-7, 14], [-14, 7]].map(([x, y]) => [a + x * .5, b + y * .5])) }
+  { const a = 10.4, b = 1; h.p("K", [[-17, -7], [-14, -18], [-15, -27], [-7, -28], [-3, -23], [6, -24], [14, -18], [17, -6], [17, 6], [14, 15], [8, 21], [1, 20], [-7, 14], [-14, 7]].map(([x, y]) => [a + x * .56, b + y * .56])) }
   // the signs burn through between the ribs
-  for (const i of [0, 4]) { const x = 31.4 - 5.4 * i; h.l("EM", [[x, -5], [x - 1, 0], [x - .6, 6]], 2.6, 5); h.l("EL", [[x - .4, -3], [x - 1, 0], [x - .8, 4]], 1.3, 5) }
-  for (let i = 0; i < 5; i++) rib(h, 34 - 5.4 * i, -8.6, 21, i === 4 ? .9 : i === 3 ? .5 : 0)
-  h.p("B0", [[8, -7], [24, -6], [25, 6], [18, 10], [10, 8]], 4); heart(h, [16.4, 1.4], .5); for (const i of [2, 3]) rib(h, 34 - 5.4 * i, -8.6, 21, i === 3 ? .5 : 0)
-  h.l("K", [[36, 12.8], [19, 12.4]], 5, 0, 4); h.l("CB", [[36, 12.6], [19, 12.2]], 3, 0, 2.2); h.l("SL", [[35, 12], [20, 11.6]], 1.2, 0)
-  chain(h, [[37, -8], [24, -10.4], [12, -12], [0, -13.4], [-11, -17], [-18, -25], [-19, -30]], 4.8, 1, .84)
+  h.p("B0", [[4, -7], [18, -7], [19, 6], [12, 11], [5, 9]], 4); heart(h, [10.4, 1], .56); for (const x of [21.6, 27]) { h.l("EM", [[x, -5], [x - 1, 0], [x - .6, 6]], 2.6, 5); h.l("EL", [[x - .4, -3], [x - 1, 0], [x - .8, 4]], 1.3, 5) }
+  // the ones that have closed have turned to iron already, the next is just closing, the first two still stand off like fingers
+  OPEN.forEach((o, i) => rib(h, 30 - 5.4 * i, -8.6, 21, o, false, i < 2))
+  h.l("K", [[31, 12.8], [15, 12.4]], 5, 0, 4); h.l("CB", [[31, 12.6], [15, 12.2]], 3, 0, 2.2); h.l("SL", [[30, 12], [16, 11.6]], 1.2, 0)
+  chain(h, [[33, -8.6], [21, -10.6], [10, -12], [0, -13.4], [-11, -17], [-18, -25], [-19, -30]], 4.8, 1, .84)
   const N = [-19, -33], U = l => l.map(([x, y]) => [x - 2, y - 7]); h.p("K", shag(U([[-26, -28], [-18, -34], [-8, -30], [-8, -20], [-16, -17], [-25, -19]]), 3, 5, [-19, -32]), 0); h.p("F1", shag(U([[-25, -28], [-18, -33], [-9, -29], [-9, -21], [-16, -18.6], [-24, -20]]), 2, 5, [-19, -32]), 0); h.l("H3", U([[-24, -20], [-17, -17.6], [-10, -20]]), 2, 5); h.l("SK", U([[-24, -21.6], [-17, -19.4], [-10, -21.6]]), 1, 5)
   head(s, SHOT, {neck: N, k: .4 * SMALL, deg: -14, flip: true, eye: "torn", jaw: 16, hurt: .6})
   return inked(s)
