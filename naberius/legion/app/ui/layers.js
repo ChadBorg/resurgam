@@ -46,6 +46,11 @@ export class Layers {
       const shut = this.open(el("div", {class: "layer"}, el("div", {class: "card", style: "width: min(97%, 600px)"}, el("h2", {}, "Link this app with your PC"), words, el("div", {class: "slots"}, slots), el("div", {class: "pad"}, keys), !must && el("button", {class: "btn", onclick: () => { shut(); done(false) }}, "Not now"))), b => { const n = keys.length; if (b === "left") i = (i + n - 1) % n; else if (b === "right") i = (i + 1) % n; else if (b === "up") i = i >= 8 ? i - 8 : i; else if (b === "down") i = Math.min(n - 1, i + 8); else if (b === "a") return keys[i].click(); else if (b === "y") return type(""); else if (b === "b") { if (code) return type(""); if (!must) { shut(); done(false) } return } show() }); tellShut?.(() => { shut(); done(true) }); type("")
     })
   }
+  // Words that are no file, a long answer for example, on the page a text file has
+  reads(name, text, time) {
+    const pre = el("pre", {}, text), l = el("div", {class: "layer viewer"}, pre, el("div", {class: "bar"}, label(name), el("span", {}, time ? long(time) : ""))); let y0 = null; l.addEventListener("pointerdown", e => { y0 = [e.clientX, e.clientY] }); l.addEventListener("pointerup", e => { if (y0 && Math.hypot(e.clientX - y0[0], e.clientY - y0[1]) < 8) shut(); y0 = null })
+    const shut = this.open(l, b => { if (b === "b" || b === "a") shut(); else if (b === "up" || b === "down") pre.scrollBy({top: b === "up" ? -160 : 160}) }); return shut
+  }
   // A file seen large. get(step): the next one of its kind
   view(first, {next, send, mark, marked}) {
     const l = el("div", {class: "layer viewer"}); let f = first, media = null, timer = 0

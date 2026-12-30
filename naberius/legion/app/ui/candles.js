@@ -11,7 +11,7 @@ export const GROUPS = (cx, gy) => [
   {x: cx + 75, y: gy - 19, z: 10, k: 1.6, r: 24, list: [[-5, 1, 10, 4], [1, 0, 18, 5], [7, 2, 8, 5]]},
   {x: cx - 38, y: gy + 17, z: 40, k: 1.5, r: 27, list: [[-4, 0, 8, 6], [4, 2, 5, 6]]},
   {x: cx + 50, y: gy + 19, z: 40, k: 1.5, r: 27, list: [[0, 0, 10, 6], [-8, 2, 5, 5]]},
-  {x: cx - 66, y: gy - 17, z: 26, k: 1.3, r: 20, list: [[0, 0, 8, 5]]}]
+  {x: cx - 66, y: gy - 18, z: 26, k: 1.3, r: 20, list: [[0, 0, 8, 5]]}]
 // How it's painted, and why: reference/candles/LEARNED.md. Wax glows only round its own flame: pale at the wick, full red a fifth of the way down, dark red from the middle, nearly black at the foot.
 // Everything here is thought of in the eight steps of the wax (see light.js), and put down as what's missing from the light that falls there anyway. So it still goes dark when the flames do
 const glow = (d, w) => { const t = d * 5.5 / w, a = [7, 6.4, 6, 5.5, 5, 4.6, 4.2, 3.8, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 2.1, 2, 1.9, 1.8, 1.7, 1.6], i = Math.min(a.length - 1, Math.floor(t)); return a[i] }
@@ -140,7 +140,7 @@ export function shadows(rock, cx, gy) {
     const X = g.x + dx, Y = g.y + dy + 1; for (let y = -5; y <= 6; y++) for (let x = -14; x <= 14; x++) { const d = Math.hypot(x / (w * .5 + 5.5), y / 3.4); if (d < 1.25) falls(X + x, Y + y, 2.6 * Math.min(1, 1.9 - 1.5 * d)) }
     for (const [ex, ey, eh] of g.list) { if (ex === dx && ey === dy) continue; const a = dx - ex, b = (dy - ey) * 2.6, far = Math.hypot(a, b), long = eh + 5 > h ? Math.min(26, far * h / (eh + 5 - h) + 4) : 26; for (let t = 0; t < long; t += .5) for (let u = -w / 2; u <= w / 2; u += .5) falls(Math.round(X + (a * t - b * u) / far), Math.round(Y + (b * t + a * u) / far / 2.6), 1.8 * (1 - t / long) + .4) }
   } })
-  for (let y = -3; y <= 4; y++) for (let x = -10; x <= 13; x++) { const d = Math.hypot((x - 1.5) / 11, (y - .4) / 3.4); if (d < 1) falls(cx - 66 + x, gy + 3 + y, 3 * Math.min(1, 1.7 - 1.4 * d)) }          // and the skull lies in its own shadow
+  for (let y = -3; y <= 4; y++) for (let x = -10; x <= 13; x++) { const d = Math.hypot((x - 1.5) / 11, (y - .4) / 3.4); if (d < 1) falls(cx - 66 + x, gy + 2 + y, 3 * Math.min(1, 1.7 - 1.4 * d)) }          // and the skull lies in its own shadow
   for (const [i, y] of [[2, 130], [3, 118]]) { const X = GROUPS(cx, gy)[i].x; for (let v = y; v < y + 9; v++) for (let x = -20; x <= 20; x++) { const k = 2.2 - Math.abs(x) * .09 - (v - y) * .28; if (k > 0 && X + x + rock.ox >= 0 && X + x + rock.ox < rock.w) { const j = v * rock.w + X + x + rock.ox; if (rock.data[j * 4] === M.rock) dark[j] = -k } } }          // the two ledges get light from what burns on them
   for (let i = 0; i < dark.length; i++) if (Math.abs(dark[i]) > .05 && rock.data[i * 4 + 3]) rock.data[i * 4 + 3] = Math.max(1, Math.min(255, rock.data[i * 4 + 3] - Math.round(dark[i] * 32)))
 }
