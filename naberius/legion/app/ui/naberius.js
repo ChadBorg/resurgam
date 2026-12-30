@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {WRIST, HANDS, ends, drawn, gape, mouth, square} from "./wrist.js"
+import {HANDS, comes, ends, drawn, gape, mouth, square} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -117,7 +117,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 export function cuff(s, elbow, wrist, what, way, hand = {}) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
-  const bare = WRIST.on && what in HANDS, end = bare && what === "lie" ? drawn(elbow, wrist) : bare ? ends(way && !square(what) ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
+  const bare = comes(what, elbow, wrist), end = bare && what === "lie" ? drawn(elbow, wrist) : bare ? ends(way && !square(what) ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
   if (!way) sleeve(s, elbow, end, {front: true, towards: what === "lie"})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
@@ -216,7 +216,7 @@ function swings(s, [x, y], roll) {
   const h = hand(s, Math.round(x), Math.round(y), false, roll), own = s.stem
   solid(s, 1, () => {
     h.finger([[-3, 9], [-4.4, 14], [-6, 18], [-9, 23]], 4); h.finger([[-6.4, 10], [-9, 15.6], [-11.6, 20], [-15.6, 26]], 5)
-    h.plane([...(own ? [[-1, -4.4], [-1, 4.8], [-2, 8.6], [-4, 12]] : [[3, -3.6], [4.4, 3], [2, 8], [-2, 12]]), [-8, 13], [-13, 10], [-16, 5], [-14, -1], [-8, -5], ...(own ? [] : [[-2, -6]])]); h.plane([[own ? -2.4 : -1, -3.4], [-8, -2.6], [-12.4, 1], [-12, 6], [-7, 8.6], [own ? -3 : -2, 5]], 2); h.plane(own ? [[-1, 1.6], [-1, 4.8], [-2, 8.6], [-3.6, 11], [-3, 4]] : [[3, -3.6], [4.4, 3], [2, 8], [-1, 11], [0, 3]], -1.4)
+    h.plane([...(own ? [[.8, -4], [.8, 4.4], [-1.8, 9], [-4.6, 12.4]] : [[3, -3.6], [4.4, 3], [2, 8], [-2, 12]]), [-8, 13], [-13, 10], [-16, 5], [-14, -1], [-8, -5], [own ? -4 : -2, -6]]); h.plane([[-1, -3.4], [-8, -2.6], [-12.4, 1], [-12, 6], [-7, 8.6], [own ? -3 : -2, 5]], 2); h.plane(own ? [[.8, 1], [.8, 4.4], [-1.8, 9], [-4.6, 12], [-3, 4]] : [[3, -3.6], [4.4, 3], [2, 8], [-1, 11], [0, 3]], -1.4)
     h.finger([[-10, 8], [-14, 13], [-17.6, 17], [-22.6, 22]], 5); h.finger([[-13, 3], [-18, 6], [-22.6, 9.6], [-28, 14]], 5, {across: true}); h.finger([[-8, -3.4], [-13, -7], [-17.6, -8], [-23.4, -6.4]], 5, {across: true})
     for (const p of [[-13, 2.6], [-10.4, 8], [-6, 10], [-18, 5.6], [-13, -7]]) h.knuckle(...p); h.seam([[-12, 6], [-7, 2]]); h.seam([[-8, 9], [-5, 4]])
   }, {up: true})
@@ -243,10 +243,10 @@ function lies(s, [x, y], tap, wide) {
 }
 // Held out for the bat, as one does for a falcon: the arm carries it, the hand only hangs from the wrist
 function perches(s, [x, y]) {
-  const h = hand(s, Math.round(x) + 2, Math.round(y) - 1, false)
+  const h = hand(s, Math.round(x) + 2, Math.round(y) - 1, false), own = s.stem
   solid(s, 1, () => {
     h.finger([[3.4, 1], [1.4, 6.6], [1.8, 10.6], [5, 17]], 5)
-    h.plane([[-1, -3.4], [3, -5], [8, -7], [13, -6.6], [18, -3.4], [21.6, 1], [23.4, 5], [21, 8], [14, 8.4], [8, 7.4], [3, 5.4], [-1, 2.6]]); h.plane([[3, -3.4], [8, -5.4], [12.6, -4.8], [16.8, -2], [18.6, 1.6], [13, 2.6], [7, 2], [3, .6]], 2); h.plane([[-1, -3.4], [2.4, -4.6], [2.4, 4.6], [-1, 2.6]], -1.4)
+    h.plane([...(own ? [[1, -3.4], [2.6, -5.6], [5, -6.6]] : [[-1, -3.4], [3, -5]]), [8, -7], [13, -6.6], [18, -3.4], [21.6, 1], [23.4, 5], [21, 8], [14, 8.4], [8, 7.4], [3, own ? 6 : 5.4], [own ? 1 : -1, own ? 4 : 2.6]]); h.plane([[3, -3.4], [8, -5.4], [12.6, -4.8], [16.8, -2], [18.6, 1.6], [13, 2.6], [7, 2], [3, .6]], 2); if (!own) h.plane([[-1, -3.4], [2.4, -4.6], [2.4, 4.6], [-1, 2.6]], -1.4)
     const F = [[[7.4, 4.6], [6.8, 11], [7.2, 16], [9.6, 23]], [[13.4, 5], [14, 13], [14.4, 18.6], [16.6, 26]], [[19, 4], [20.6, 11.4], [20.8, 16.4], [22, 23.6]], [[22.4, 2.4], [26, 7.4], [26.6, 11.6], [25.6, 18]]]
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v); h.knuckle(p, q) } for (const p of [[[10, 9], [10.4, 3.4]], [[16.6, 9], [16.4, 3.4]], [[22.6, 10], [21, 4]]]) h.seam(p)
   }, {floor: Math.round(y) + 6 + s.oy, open: true})
