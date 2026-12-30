@@ -146,6 +146,14 @@ function Get-Running($at) {
     @(Get-Process -Name 'python*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
 }
 
+function Test-Keeper($at) {
+    # Whether somebody keeps him running already, or he runs, or is just starting. A window that looks into the devices is the same Python, but it starts nobody
+    $ours = @(Get-Running $at | ForEach-Object { $_.Id })
+    if (-not $ours) { return $false }
+    try { $all = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" -ErrorAction Stop) } catch { return $true }
+    @($all | Where-Object { $ours -contains $_.ProcessId -and $_.CommandLine -match 'keep\.py"?\s*$|legion\.py"?\s+run\s*$' }).Count -gt 0
+}
+
 function Test-Legion($at) {
     try {
         $web = New-Object Net.WebClient
@@ -163,7 +171,7 @@ function Start-Program([string]$program, [string]$words, [string]$folder) {
 
 function Start-Legion($at) {
     foreach ($try in 1..3) {
-        if (-not (Get-Running $at)) { Start-Program (Join-Path $at.python 'pythonw.exe') "-I `"$(Join-Path $at.app 'keep.py')`"" $at.base }
+        if (-not (Test-Keeper $at)) { Start-Program (Join-Path $at.python 'pythonw.exe') "-I `"$(Join-Path $at.app 'keep.py')`"" $at.base }
         foreach ($n in 1..20) {
             if (Test-Legion $at) { return $true }
             Start-Sleep -Milliseconds 500

@@ -502,6 +502,11 @@ want("setup.ps1: plain letters only, or the old PowerShell misreads it", [n for 
 setup = setup.decode()
 want("setup.ps1: nothing the old PowerShell doesn't know", re.findall(r"&&|\|\||\?\?|\?\.|-Parallel|Join-String|-SkipCertificateCheck", setup), [])
 want("setup.ps1: the rule gets its path encoded, so odd letters in it do no harm", (setup.count("-Program `$exe"), "-Program '" in setup), (2, False))
+part = lambda name: setup.split(f"\nfunction {name}(")[1].split("\n}")[0]
+line = lambda *words, at="C:\\Users\\Jo M\\Naberius\\": f'"{at}python\\pythonw.exe" -I ' + " ".join(f'"{at}app\\{w}"' if w.endswith(".py") else w for w in words)
+starts = re.compile(re.search(r"-match '(.+?)'", part("Test-Keeper"))[1], re.I)
+want("setup.ps1: a window that looks into the devices isn't taken for the running Legion", [bool(starts.search(l)) for l in (line("keep.py"), line("legion.py", "run"), line("legion.py", "run").replace('"', ""), line("-X", "utf8", "look.py"), line("keep.py", "in", "C:\\x"), line("legion.py", "status", "--json"), line("legion.py", "look", "for", "run"))], [True] * 3 + [False] * 4)
+want("setup.ps1: starting asks for that one, stopping ends all of them", ["Test-Keeper $at" in part("Start-Legion"), "Get-Running $at" in part("Start-Legion"), "Get-Running $at" in part("Stop-Legion")], [True, False, True])
 want("setup.ps1 fetches files that exist", [f for f in re.search(r"files += (.+)", setup)[1].replace("'", "").split(", ") if not os.path.exists(os.path.join(here, "..", f))], [])
 want("setup.ps1 has Python's own checksums", len(re.findall(r"(?:amd64|arm64) += '[0-9a-f]{64}'", setup)), 2)
 want("setup.ps1 and legion.py use the same door", re.search(r"port += (\d+)", setup)[1], re.search(r"^PORT = (\d+)", open(os.path.join(here, "../tools/legion.py")).read(), re.M)[1])
