@@ -34,6 +34,7 @@ const DOES = [[T.turns, "stands"], [T.off, "stands"], [T.off + 7, "push"], [T.of
 const WAY = [[T.off, 124, 190], [T.off + 8, 119, 193, into], [T.off + 14, 100, 198], [T.back - 5, -92, 203], [T.back, -30, 146], [T.back + 18, 40, 134, out], [T.back + 34, 118, 122], [T.back + 47, 184, 115], [T.back + 57, 212, 116, out], [T.back + 67, 201, 121, both], [T.back + 77, 188, 126, both], [T.back + 87, 202, 132, both], [T.back + 103, 290, 152, into], [T.front, 330, 204], [T.sees - 6, 184, 203], [T.sees + 4, 162, 203, out], [T.goes, 162, 203], [T.sits - 6, 124, 191, both], [1e4, 124, 191]]
 const place = n => { const [a, b, k] = along(WAY, n), e = b[3] || (v => v), y = lerp(a[2], b[2], b[3] === into || b[3] === out ? k : e(k)); return {x: lerp(a[1], b[1], e(k)), y, z: y > 180 ? 1 : (y - HORIZON + 6) / 108} }
 const away = n => n >= T.back && n < T.front          // he's out there on the lake
+const round = n => n >= T.back - 6 && n <= T.back || n >= T.back + 101 && n <= T.front          // on his way from before to behind, or back, he goes round outside the picture, and nothing of him looks in
 const heads = {snaps: [[T.front + 21, 1], [T.front + 32, 1]]}
 // What the picture of him depends on, in steps: so few drawings that they can all be made beforehand
 export function poses(n) {
@@ -54,7 +55,7 @@ export class Below {
     this.w = w; yield; const {ice, when, back, stands} = yield* world(rock, w, h, PAD, {frost: [T.frost, .42], wall: [T.wall, 58, 20], thaw: [T.snaps, 52, 18]}); this.rock = rock; this.ice = ice; this.stands = stands; this.now = new Uint8Array(rock); yield
     this.comes = order(when); yield; this.leaves_ = order(back); yield; const d = winter(); this.ramp = gl ? st.texture(8, ROWS, d) : d; this.layer = gl ? st.texture(w, h, this.now) : {w, h, data: this.now}; yield
     st.part("own5frame", () => this.frame()); yield; const base = new Map()
-    for (let n = T.turns; n < T.sits; n++) { const p = place(n); if (n >= T.off + 2 && (p.x < -80 || p.x > 330)) continue; const o = this.pose(n), k = JSON.stringify(o); if (away(n)) { const z = size(p.z), key = "own5s" + k + z; if (this.told.has(key)) continue; this.told.add(key); let s = base.get(k); if (!s) { base.set(k, s = yield* skates(o)); yield } const t = small(s, z); this.mirror.set(key, rows(t)); st.part(key, () => t); yield } else if (!this.told.has(k)) { this.told.add(k); const s = base.get(k) || (yield* skates(o)); base.set(k, s); yield; st.part("own5s" + k, () => s); yield } }
+    for (let n = T.turns; n < T.sits; n++) { const p = place(n); if (n >= T.off + 2 && (p.x < -80 || p.x > 330 || round(n))) continue; const o = this.pose(n), k = JSON.stringify(o); if (away(n)) { const z = size(p.z), key = "own5s" + k + z; if (this.told.has(key)) continue; this.told.add(key); let s = base.get(k); if (!s) { base.set(k, s = yield* skates(o)); yield } const t = small(s, z); this.mirror.set(key, rows(t)); st.part(key, () => t); yield } else if (!this.told.has(k)) { this.told.add(k); const s = base.get(k) || (yield* skates(o)); base.set(k, s); yield; st.part("own5s" + k, () => s); yield } }
     base.clear(); yield* this.rehearses()
   }
   // The rest is found by playing it where nobody sees it
@@ -151,6 +152,7 @@ export class Below {
     try { s.flames = F; s.glow = G; draw(st, s) } finally { s.flames = flames; s.glow = glow; for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
   him(st, n) {
+    if (round(n)) return
     if (!this.skates) return
     const p = place(n), o = this.pose(n), key = "own5s" + JSON.stringify(o), x = R(p.x), y = R(p.y)
     if (!away(n)) { for (let i = -20; i < 24; i++) if ((i + y) % 2 && Math.abs(i) < 24 - Math.abs(i % 5)) st.dot(x + i, y + 1, C.ice[1], 0, 1, 1); st.sprite(st.part(key, () => skater(o)), x, y); const [u, v] = worn(o), k = R(1.5 + 1.5 * Math.sin(n * .3)) / 3; return st.sprite(st.part("own5ring" + k, () => spot(k)), x + u, y + v) }
