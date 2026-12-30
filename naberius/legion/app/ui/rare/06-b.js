@@ -90,7 +90,8 @@ export function tugs({tip = 0, jaw = .3, through = false} = {}) {          // th
   const s = new Sheet(100, 100, 66, 60); s.turn(10, 10, tip, .8, -10, -10); const y = 6 + 14 * jaw
   if (through) {
     s.group(() => s.poly([[-25, 3], [-16, 4.6], [-5, 6.4], [-3, 13], [1, 24], [-3, 30], [-14, 27], [-19, 18], [-24, 10]], M.coat, {puff: 5, lift: .4}), M.rim, -2)
-    for (const l of [[[-22, 6], [-16, 14], [-12, 25]], [[-15, 6.4], [-11, 13], [-6, 26]], [[-9, 7], [-6, 13], [-1, 22]]]) { s.line(l, 1.4, M.coat, {lift: -3}); s.line(l.map(([x, v]) => [x - 1.6, v]), 1, M.coat, {lift: 2.2}) }
+    for (const l of [[[-20, 8], [-15, 15], [-11, 25]], [[-10, 9], [-7, 14], [-3, 23]]]) s.line(l, 1.2, M.coat, {lift: -1.8}); s.line([[-25, 4], [-16, 5.6], [-5, 7.4]], 1.6, M.dark, {lift: -3})          // two folds, no more, and under the jaw a dark line: so nobody takes the cloth for something that hangs out of its mouth
+   
     for (const [x, h] of [[-27, 7], [-22.4, 4.4], [-18, 4], [-13.6, 5.4], [-9.6, 3.6]]) s.line([[x, 2.8], [x + .6, 4 + h * .5], [x + 1.2, 4 + h]], [2.6, 2, .8], M.bone, {lift: .6}); return s
   }
   s.group(() => { s.poly([[-44, -7], [-36, -1], [-29, 3], [-20, 5.4], [-11, 6.6], [-16, y * .7 + 3], [-24, y + 1], [-32, y + 4], [-43, y + 8]], M.coat, {puff: 3, lift: .6}) }, M.rim, -2)

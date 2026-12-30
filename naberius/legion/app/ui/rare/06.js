@@ -12,7 +12,7 @@ import {carried} from "../tome.js"
 import {HANG, pieces, upright} from "./him.js"
 import {laid, FOLDED, blind, clasp, crane, cuffed, dusk, fades, gone, hollow, jointed, lifts, lost, opens, plain, plume, robe, shoulder, shy, wide, wine} from "./06-a.js"
 import {FREE, HEM, WRIST, bleeds, drop, grabs, high, howls, joins, neck, puddle, soaks, tassel, tugs, wets, within} from "./06-b.js"
-import {caul, point, runs, sinking, strands, stump} from "./06-c.js"
+import {SHAPES, caul, point, runs, sinking, strands, stump} from "./06-c.js"
 import {brisk, down, hum, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, U = -24
 const mix = (a, b, k) => (typeof a === "number" ? lerp(a, b, k) : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a && typeof a === "object" ? Object.fromEntries(Object.keys(a).map(j => [j, mix(a[j], b[j] ?? a[j], k)])) : a)
@@ -41,11 +41,13 @@ const has = (X, Y, tip = 0, open = 0) => { const deg = R(tip * .8), a = deg * Ma
 // As far as his arm reaches, and not one dot further: what it holds comes nearer instead
 const reach = (X, Y, tip) => { for (let i = 0; i < 40; i++) { const {w} = has(X, Y, tip), {s, far} = jointed(w); if (far <= 54) break; const l = Math.hypot(w[0] - s[0], w[1] - s[1]); X -= (w[0] - s[0]) / l; Y -= (w[1] - s[1]) / l } return [R(X), R(Y)] }
 // While it's still on its neck, x and y: how far it leans away from where it sits
-const sits = (x, y, pose, open = 0) => ({arm: has(18 + x, -92 + y - (pose.lid < 0 ? 4 : 0), (pose.tip || 0) - 22 * open, open), on: true, pose: {x, y, ...pose, ...(open < .5 && {ear: 2})}}), pulls = (X, Y, tip, o = {}, more = {}) => ({arm: has(...reach(X, Y, tip), tip), at: reach(X, Y, tip), tip, ear: 1, free: true, ...o, ...more})
+const sits = (x, y, pose, open = 0) => ({arm: has(18 + x, -92 + y - (pose.lid < 0 ? 4 : 0), (pose.tip || 0) - 22 * open, open), on: true, pose: {x, y, ...pose, ...(open < .5 && {ear: 2})}}), // hang: once it's off it's only a weight: it turns round the fist that has it by the scalp, snout down
+  held = (t, [u, v] = [-6, -33]) => { const a = t * Math.PI / 180; return [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)] },
+  pulls = (X, Y, tip, {hang, ...o} = {}, more = {}) => { const at = reach(X, Y, tip), arm = has(...at, tip); if (hang == null) return {arm, at, tip, ear: 1, free: true, ...o, ...more}; const p = held(arm.deg), q = held(hang); return {arm, at: [R(at[0] - p[0] + q[0]), R(at[1] + p[1] - q[1])], tip: hang, ear: 1, free: true, ...o, ...more} }
 // ---- the two others see it, and they know that they're next. turn: 0 outwards as always, 1 it has its face to us on the way round, 2 it looks in. X, Y as above
 const looks = (X, Y, tip = 0, o = {}) => ({at: [X, Y], tip, turn: 2, lid: -.4, ear: 2, back: true, ...o}), turns = (X, Y, o = {}) => ({at: [X, Y], tip: 0, turn: 1, lid: 0, ear: 1, back: true, ...o}), flees = (X, Y, tip, o = {}) => ({at: [X, Y], tip, lid: -.4, ear: 2, jaw: .16, back: true, torn: {open: 0}, ...o}), shiver = (n, f) => Array.from({length: n}, (_, i) => [2, f(i % 2)])
 // Down to the arm of the chair: the hand has it by the neck. high: how far it still is from there
-const G = {jaw: .3, dead: 1, rags: 1, lid: .4}, DOWN = [[2, pulls(46, -92, -22, G)], [1, pulls(49, -85, -20, G)], [1, pulls(51, -77, -17, G)], [1, pulls(51, -68, -12, G)], [1, pulls(50, -60, -7, G)], [1, pulls(47, -53, -3, G)], [1, {arm: has(45, -51, 0, .7), high: 2, out: 1}], [1, {arm: bent([60, -60]), high: 0}], [1, {arm: SWINGS, high: 0}]]
+const G = {jaw: .3, dead: 1, rags: 1, lid: .4}, DOWN = [[2, pulls(46, -92, -22, {...G, hang: -52})], [1, pulls(49, -85, -20, {...G, hang: -52})], [1, pulls(51, -77, -17, {...G, hang: -50})], [1, pulls(51, -68, -12, {...G, hang: -45})], [1, pulls(50, -60, -7, {...G, hang: -36})], [1, pulls(47, -53, -3, {...G, hang: -16})], [1, {arm: has(45, -51, 0, .7), high: 2, out: 1}], [1, {arm: bent([60, -60]), high: 0}], [1, {arm: SWINGS, high: 0}]]
 // The last one is turned round on the way: it's laid down with its face to the chair, and what one sees of it beside the coat is what it was torn off with
 const ROUND = [...DOWN.slice(0, 5), [1, {arm: has(45, -56, 0), ...turns(44, -54, {dead: 1, lid: 0, back: false})}], ...DOWN.slice(6)]
 // Past its muzzle, from outside: a hand on its way from down there to above its crown
@@ -62,12 +64,12 @@ const BITES = [[2, {arm: SWINGS, ...turns(38, -94)}], [1, {arm: COMES, on: true,
   ...[[52, -98, 14], [50, -95, -8], [53, -98, 12], [50, -94, -10], [52, -97, 10]].map(([X, Y, tip], i) => [2, bites(X, Y, tip, has(49 - i % 2, -84, -42 + 3 * (i % 2), 1), .34)]), [2, bites(51, -95, 2, has(49, -84, -42, 1), .3)],
   [2, bites(46, -95, -2, has(45, -94, -16, .9), .3)], [2, bites(42, -95, -4, has(41, -94, -4, .5), .3)], [3, bites(40, -93, -6, has(40, -93, -6), .3)],
   [2, rips(43, -98, -10, .34, {open: .15})], [3, rips(46, -103, -8, .3, {open: .4})], [3, rips(49, -106, -13, .34, {open: .65})], [4, rips(51, -108, -9, .3, {open: .85, gone: 1})], [3, rips(53, -109, -14, .34, {open: 1, gone: 2}, {dead: .25})], [3, rips(54, -110, -11, .3, {open: 1, gone: 3}, {dead: .25})],
-  [2, pulls(56, -110, -18, {jaw: .5, dead: .5, rags: .2, stump: 1})], [2, pulls(56, -109, -21, {jaw: .5, dead: .75, rags: .5, stump: 2})], [7, pulls(55, -107, -20, {jaw: .4, dead: 1, rags: .9})], [1, pulls(52, -101, -21, G)], ...DOWN.slice(1)]
+  [2, pulls(56, -110, -18, {jaw: .5, dead: .5, rags: .2, stump: 1, hang: -28})], [2, pulls(56, -109, -21, {jaw: .5, dead: .75, rags: .5, stump: 2, hang: -48})], ...[[2, -62], [2, -57], [3, -50]].map(([n, hang]) => [n, pulls(55, -107, -20, {jaw: .4, dead: 1, rags: .9, hang})]), [1, pulls(52, -101, -21, {...G, hang: -52})], ...DOWN.slice(1)]
 // And the last one has seen both. It doesn't fight any more: it looks up at the hand, trembles, and shuts its eyes. Then it waits
 const WAITS = {lid: 1, ear: 2, jaw: 0}, PULLS = {lid: 1, ear: 2, free: false}, GIVES = [[2, {arm: SWINGS, ...turns(38, -92)}], [1, {arm: COMES, on: true, pose: {tip: 4, lid: -.4, ear: 2, x: 2}}], [1, {arm: RISES, on: true, pose: {tip: 12, lid: -.4, ear: 2, x: 1}}], [1, {arm: PASSES, on: true, pose: {tip: 20, lid: -.4, ear: 2, x: 0}}],
   ...shiver(3, i => ({arm: has(25, -92, -24, 1.2), on: true, pose: {tip: 26 + 2 * i, lid: -.4, ear: 2, jaw: .1, x: -i}})), [3, {arm: has(25, -92, -24, 1.2), on: true, pose: {tip: 14, lid: .5, ear: 2, x: 0}}], ...shiver(2, i => ({arm: has(24, -92, 8 * i - 20, 1.05 - .2 * i), on: true, pose: {...WAITS, tip: -4 - 3 * i, x: -i, y: 2}})),
   [3, {arm: has(20, -94, -4, .6), on: true, pose: {...WAITS, tip: -8, y: 3}}], ...shiver(2, i => ({...sits(1, 3, {...WAITS, tip: -10 + 2 * i}), pose: {...WAITS, tip: -10 + 2 * i, x: 1, y: 3}})),
-  [2, pulls(27, -98, 4, {jaw: .1, ...PULLS, torn: {open: .2}})], [3, pulls(35, -102, 9, {jaw: .2, ...PULLS, torn: {open: .4}})], [4, pulls(43, -105, 13, {jaw: .3, ...PULLS, torn: {open: .7, gone: 1}})], [4, pulls(50, -106, 16, {jaw: .35, ...PULLS, torn: {open: 1, gone: 2}})], [4, pulls(54, -107, 14, {jaw: .4, ...PULLS, torn: {open: 1, gone: 3}})], [2, pulls(53, -106, 6, {jaw: .4, lid: 1, dead: 1, rags: .4, stump: 1})], [6, pulls(49, -102, -18, {jaw: .3, lid: 1, dead: 1, rags: .8})], ...ROUND]
+  [2, pulls(27, -98, 4, {jaw: .1, ...PULLS, torn: {open: .2}})], [3, pulls(35, -102, 9, {jaw: .2, ...PULLS, torn: {open: .4}})], [4, pulls(43, -105, 13, {jaw: .3, ...PULLS, torn: {open: .7, gone: 1}})], [4, pulls(50, -106, 16, {jaw: .35, ...PULLS, torn: {open: 1, gone: 2}})], [4, pulls(54, -107, 14, {jaw: .4, ...PULLS, torn: {open: 1, gone: 3}})], [2, pulls(53, -106, 0, {jaw: .4, lid: 1, dead: 1, rags: .4, stump: 1, hang: -22})], ...[-46, -61, -53].map(hang => [2, pulls(49, -102, -18, {jaw: .3, lid: 1, dead: 1, rags: .8, hang})]), ...ROUND]
 const THRONE = {mid: [-2, -39], side: [42, -47]}          // where they are: the one on his book, the other two lie on their jaws on the arms of his chair
 // ---- what was in it. A leg: the heel, the foot, how far it's up, where the feathers end
 const L = (heel, foot, up = 0, thigh) => ({heel, foot, up, thigh}), FEET = T => [L([9, Math.max(-38, T + 9)], [21, 0], -1, [3, T]), L([-11, Math.max(-38, T + 9)], [-14, -2], -1, [-8, T])], STILL = [L([1, -50], [7, 0], 0, [2, -72]), L([-8, -48], [-8, -3], 0, [-6, -70])]
@@ -203,8 +205,8 @@ export class Below {
   stumps(n) {
     const {m, l, r} = this.does(n), sunk = n < T.empty ? 0 : n < T.neck ? R(26 * both((n - T.empty) / 13)) : n < T.on ? R(26 * (1 - both((n - T.nobody - 2) / 14))) : 0, late = n > T.neck, old = +late, O = []; if (n < OFFS[0] || n >= T.sets || sunk > 20) return O
     if (sunk) { const g = .5 * R(8 * (late ? 1 - both((n - T.nobody - 2) / 11) : both((n - T.empty) / 13))) / 8; return [["own6sinking" + sunk + old + g, () => sinking(sunk, old, g), 0, U]] }
-    if (!m.on && !(late && m.both && m.chin > -93)) O.push(["own6stump0," + old, () => stump({tilt: -5, old}), 0, U - 97])
-    for (const [h, d] of [[l, -1], [r, 1]]) if (!h.on && (n >= OFFS[d < 0 ? 1 : 2] || h.torn?.open > .4) && !(late && h.at && h.at[0] < 30)) O.push(["own6stump" + d + "," + old + !!h.torn, () => stump({tilt: h.torn ? -52 : -28, w: h.torn ? 9 : 10, old, seed: d + 3, over: true, held: !!h.torn}), d * (h.torn ? 18 : 20), U - 100, d > 0])
+    if (!m.on && !(late && m.both && m.chin > -93)) O.push(["own6stump0," + old, () => stump({...SHAPES[0], old}), 0, U - 98])
+    for (const [h, d] of [[l, -1], [r, 1]]) if (!h.on && (n >= OFFS[d < 0 ? 1 : 2] || h.torn?.open > .4) && !(late && h.at && h.at[0] < 30)) O.push(["own6stump" + d + "," + old + !!h.torn, () => stump({...SHAPES[d], ...(h.torn && {tilt: -52, w: 9}), old, over: true, held: !!h.torn}), d * (h.torn ? 18 : 20), U - (d < 0 && !h.torn ? 98 : 100), d > 0])
     return O
   }
   wears(n) {
