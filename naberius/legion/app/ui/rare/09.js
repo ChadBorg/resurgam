@@ -1,0 +1,185 @@
+// Under his room is a room. He goes down now and then, he doesn't make much of it, and he reads on the way.
+import {MAT as M, Sheet, grain, smooth} from "../paint.js"
+import {GROUPS} from "../candles.js"
+import {ROOST, CX, GY, H, LIE, draw} from "../scene.js"
+import {set} from "../room-life.js"
+import * as E from "../errand.js"
+import {letter} from "../letter.js"
+import {elbow} from "./him.js"
+import {C, FLOORS, HOR, House, LOW, ramp, words} from "./09-a.js"
+import {GATE, GILLS, HIDE, POT} from "./09-b.js"
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+// the hand goes down, has it, pulls it up, pushes; one point; and off. The page, the hand on the hide; nothing; he looks up; it stops. The letter; it's taken; the answer; the lever again, up, there
+export const TIMES = {reach: 10, grip: 24, pull: 32, push: 52, sinks: 60, second: 82, goes: 96, page: 206, pat: 384, dark: 468, sees: 500, stops: 588, coat: 640, lays: 676, taken: 726, answer: 752, takes: 784, lever: 822, up: 834, there: 886, ends: 930}
+const T = TIMES
+// How deep he is: [moment, depth, how fast it goes there]. SILL: how high the door stands
+const SILL = 2480, STOP = SILL + 50
+const DEEP = [[T.goes, 2, 0], [132, 34, 1.7], [172, 132, 2.8], [290, 455, 2.7], [326, 566, 3.8], [366, 786, 6.6], [T.pat + 2, 922, 6.4], [T.pat + 26, 1062, 5.6], [T.dark, 1440, 8], [T.stops - 62, 2284, 8], [T.stops, STOP, 0], [T.up, STOP, 0], [T.up + 6, STOP - 12, -7], [T.up + 14, STOP - 190, -46], [T.up + 28, STOP - 1250, -78], [T.up + 38, 480, -58], [T.up + 45, 150, -26], [T.up + 51, 18, -9], [T.there - 1, -2, 0], [T.there + 10, -2, 0]]
+export const deep = n => {
+  if (n < T.sinks) return 0; if (n < T.second) return 1; if (n < T.goes) return 2; if (n >= T.there + 10) return n < T.there + 28 ? -1 : 0; let i = 0; while (i < DEEP.length - 2 && n >= DEEP[i + 1][0]) i++
+  const [a, p, u] = DEEP[i], [b, q, v] = DEEP[i + 1], d = b - a, k = clamp((n - a) / d), k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * p + (k3 - 2 * k2 + k) * d * u + (3 * k2 - 2 * k3) * q + (k3 - k2) * d * v
+}
+const SIDE = 56, side = n => SIDE * both((n - 100) / 74) * (1 - both((n - T.up - 4) / 40))          // the eye goes a little to the right with it, so there's room to see where he is
+const near = (d, r) => d * r
+// The lever: how far it's out of its crack, 0 to 1, and how it leans, in points at its top
+const lever = (out, tilt) => { const s = new Sheet(60, 60, 30, 52), L = 27 * out, top = [tilt, -L + Math.abs(tilt) * .16]; s.group(() => { s.line([[0, 3], top], 2.6, M.iron, {lift: .8}); if (L > 9) s.poly([[tilt * .4 - 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 + 1.4], [tilt * .4 - 3, top[1] * .4 + 1.4]], M.gold, {puff: 1.4, lift: -.4}); s.line([[top[0] - 7, top[1] - .6 + tilt * .07], [top[0] + 7, top[1] - .6 - tilt * .07]], [3.6, 4.6, 3.6], M.bone, {lift: -1.4}) }, M.dark, 0); for (let y = 2; y < 8; y++) for (let x = -8; x < 9; x++) { const i = ((y + s.oy) * s.w + x + s.ox) * 4; s.data.fill(0, i, i + 4) } for (let x = -5; x < 6; x++) { s.put(x + s.ox, 1 + s.oy, M.dark, 0, 0, -1); if (Math.abs(x) < 4) s.put(x + s.ox, 2 + s.oy, M.dark, 0, 0, -1) } return s }
+const SLOT = [69, 4], knob = (out, tilt) => [SLOT[0] + tilt, SLOT[1] - 27 * out + Math.abs(tilt) * .16 - 1]
+// A letter that tips over: high is how much of its height one still sees, down to where it lies flat. seal: its wax. gone: how much of it has gone under the door
+export function lying({high = 27, seal = M.wax, gone = 0, lean = 0} = {}) {
+  const p = letter(1), s = new Sheet(60, 40, 30, 32), k = high / 27, W = 34, z = W / 38; if (high > 22) { for (const [x, y, m, l, nx, ny] of p.dots) s.put(R(x - 19 + 30), R(y - 27 + 32), m === M.wax ? seal : m, nx, ny, l); return s }
+  const up = -.9 * (1 - k) - .1, cut = R(gone * high); for (let y = cut; y < high; y++) for (let x = 0; x < W; x++) { const u = (y + .5) / high, X = R(x - W / 2 + (1 - u) * lean), edge = y === high - 1 ? -2.2 : y === 0 || x === 0 || x === W - 1 ? -1.2 : 0, flap = 1 - Math.abs(x + .5 - W / 2) / (W / 2), line = Math.abs(u - .06 - flap * .56) * high < .7; s.put(X + 30, y - high + 32, M.sheet, 0, up, edge + (line ? -2 : 0) + .6 * (grain(x >> 1, y + 5) - .5)) }
+  const h = Math.max(2, 9 * k + 1.2), cy = (.62 * high); for (let y = Math.max(cut, Math.floor(cy - h / 2)); y < cy + h / 2; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x / 4.6, (y + .5 - cy) / (h / 2 + .3)); if (d < 1) s.put(x + 30, y - high + 32, seal, 0, up, d > .7 ? -1.2 : y < cy ? 1.2 : .3) } return s
+}
+// His arm beside the chair. It falls from the shoulder, only a little outwards, over the outside of the arm of the chair; at the elbow it bends a little, and the forearm goes on down to the hand, as long as the upper one
+const unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l] }
+function hangs({elbow: E, wrist: W, b = 0}) {
+  const s = new Sheet(150, 160, 20, 150), S = [41, -75.6 - b], u = unit(S, E), f = unit(E, W), n = [-u[1], u[0]], m = [-f[1], f[0]], at = (p, d, k, e, j = 0) => [p[0] + d[0] * k + (e ? e[0] * j : 0), p[1] + d[1] * k + (e ? e[1] * j : 0)], o = n[0] > 0 ? 1 : -1, q = m[0] > 0 ? 1 : -1, c = unit([0, 0], [n[0] * o + m[0] * q, n[1] * o + m[1] * q]), cut = at(W, f, -4), top = [[25, -87.4], [31, -88], [38, -87.2], [45, -85], [50, -81]].map(([x, y]) => [x, y - b]), crease = at(E, c, -7.4)
+  const fold = (p, z, w, lift) => { const d = unit(p, z), t = [-d[1], d[0]]; s.poly([[p[0] + t[0] * w, p[1] + t[1] * w], z, [p[0] - t[0] * w, p[1] - t[1] * w]], M.coat, {flat: true, lift}) }
+  s.group(() => {
+    s.poly([...top, at(S, n, o * 10.8, u, 4), at(E, n, o * 8, u, -5), at(E, c, 9.6, f, -1.6), at(E, c, 9.4, f, 2.4), at(E, m, q * 8, f, 7), at(cut, m, q * 6.6), at(cut, m, -q * 6.6), at(E, m, -q * 7.6, f, 9), crease, at(S, n, -o * 8.6, u, 11), [31, -66 - b], [25, -74 - b]], M.coat, {puff: 8})
+    for (const [k, l, w] of [[5, -1, 1.2], [5.6, 6, 1.1], [3.4, 13, 1]]) fold([32, -68 - b], at(S, n, o * k, u, l), w, -1.8)          // it hangs from the shoulder and pulls under the arm
+    for (const [a, l, w] of [[-.7, 7, 1.3], [.1, 8, 1.4], [.8, 6.6, 1.1]]) { const v = [c[0] * Math.cos(a) - c[1] * Math.sin(a), c[1] * Math.cos(a) + c[0] * Math.sin(a)]; fold(crease, at(crease, v, l), w, -1.9) }          // and inside the elbow it's pushed together
+    s.line([at(E, n, o * 6.4, u, -6), at(E, c, 7.4), at(E, m, q * 6.2, f, 7)], 1.4, M.coat, {lift: 1.7}); if (f[2] > 16) for (const [k, a, z] of [[-6, 5, -3], [-10, 4, -5]]) fold(at(cut, m, q * a, f, k), at(cut, m, q * z, f, k + 2.4), 1, -1.5)
+  }); return s
+}
+// What's in his coat of the hand can't be seen: the edge of the lapel cuts it off
+const LAPEL = [[-88, 29], [-67, 26], [-64, 21], [-43, 10]], under = (s, dx = 0, dy = 0) => { for (let y = 0; y < s.h; y++) { const Y = (y - s.oy) / s.z + dy, i = Y < -67 ? 0 : Y < -64 ? 1 : 2, [p, a] = LAPEL[i], [q, b] = LAPEL[i + 1], edge = a + (b - a) * (Y - p) / (q - p) - dx; for (let x = 0; x < s.w && (x - s.ox) / s.z < edge; x++) s.data.fill(0, (y * s.w + x) * 4, (y * s.w + x) * 4 + 4) } return s }
+export class Below {
+  constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.pull = 0; this.tilt = 0; this.air = []; this.motes = this.dust(dice(seed + 41)); this.cooks = this.crew(dice(seed + 7)); this.r = dice(seed + 99); this.walk = {x: -9, at: 0, dir: 1, k: 1}; this.light = 1 }
+  get l() { return this.c.life }
+  says(name, v, side) { if (!this.dry) this.c.ear?.says?.(name, v, side) }
+  *makes() {
+    const st = this.c.stage, g = st.g, gl = this.gl = !!g?.createTexture, L = st.layers; this.was = {rock: L.rock, mid: L.mid, near: L.near, ramp: st.ramp}; const w = gl ? st.wide : L.rock.w, reads = t => { if (!gl) return new Uint8Array(t.data); const d = new Uint8Array(w * H * 4), f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.readPixels(0, 0, w, H, g.RGBA, g.UNSIGNED_BYTE, d); g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(f); return d }
+    const own = {}; for (const k of ["rock", "mid", "near"]) { own[k] = reads(L[k]); yield } const h = this.h = new House(w, own); yield* h.makes(); const d = ramp(); this.ramp = gl ? st.texture(8, d.length / 32, d) : d; this.tex = {}; for (const k of ["rock", "mid", "near"]) { this.tex[k] = gl ? st.texture(w, H, null) : {w, h: H, data: null}; yield } yield* this.rehearses()
+  }
+  // The rest is found by playing it where nobody sees it
+  *rehearses() {
+    const st = this.c.stage, asked = new Set(), todo = [], none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0]}}), quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (!/^(staff|stone|fl|spark)/.test(k)) todo.push([k, make]) } return none() }, sprite() {}, push() {}, dot() {}, start() {}, finish() {}, layers: {}, raw: null}, Life = this.l.constructor, life = new Life(this.seed, {born: true}); life.s.from = this.l.s.from
+    const me = Object.assign(Object.create(Below.prototype), this, {c: {stage: quiet, life, ear: {}}, air: [], walk: {...this.walk}, dry: true, r: dice(this.seed + 99)}); life.run(me.play()); for (let n = 1; n < T.ends + 4; n++) { life.step(); me.step(n); me.paint(); while (todo.length) { st.part(...todo.shift()); yield } if (n % 6 === 0) yield }
+  }
+  // ---- who works in the kitchen: on the rim, on the shelves, at the spoon
+  // far: on the other side of the pot, hangs: from the rim or from a handle. Each does what it does in its own time: it crawls along on its thumbs, it bends down and tastes, it looks round
+  crew(r) { const L = [[-23, -5, 1], [1, -7, 1], [24, -5, 1], [-33, 5, 0], [-9, 8.6, 0], [29, 6.4, 0], [10, 9, 2], [-49.6, 21, 2]].map(([x, y, far]) => ({x, y: POT.rim + y, far: far === 1, hangs: far === 2, at: Math.floor(130 * r()), every: 84 + Math.floor(50 * r()), way: r() < .5 ? 1 : -1})); return L }
+  does(c, n) { const u = (n + c.at) % c.every, go = (v, d) => [1 + (v >> 2) % 2, d * (v >> 2)]; if (c.hangs) return [u < 6 ? 1 : u < 12 ? 2 : u > 40 && u < 74 ? 3 : 0, 0]; if (u < 20) return go(u, c.way); if (u < 34) return [0, c.way * 5]; if (u < 46) return [u > 41 ? 4 : 3, c.way * 5]; if (u < 54) return [c.way > 0 ? 5 : 6, c.way * 5]; if (u >= c.every - 22 && u < c.every - 2) { const [a, d] = go(u - c.every + 22, -1); return [a, c.way * (5 + d)] } return [u % 37 > 34 ? 7 : 0, u < c.every - 22 ? c.way * 5 : 0] }
+  dust(r) { return Array.from({length: 26}, () => ({x: 250 * r(), y: H + 300 * r(), d: .6 + .9 * r()})) }
+  things(n, kx) {
+    const b = this.h.b, L = [], P = FLOORS[1], X = 143, Y = P.foot - 6, d = .8, put = (f, s, x, y, d, flip) => L.push({f, s, x, y, d, flip}), at = (x, y) => [X + x / d, Y + y / d], i = R(n / 3) % 6, turn = Math.floor(n / 4) % 12, S = b.spoon[turn]
+    if (this.e < 560) {
+      put(1, b.glow[(i + 2) % 6], X, Y + 2, d - .02); const sits = c => { const [i, dx] = this.does(c, n); put(1, (c.hangs ? b.hung : b.cooks)[i], ...at(c.x + dx, c.y), d) }; for (const c of this.cooks) if (c.far) sits(c)
+      put(1, b.pot[Math.floor(n / 7) % 3], X, Y, d); put(1, S.s, X, Y, d); for (const [k, u] of [.52, .7, .88, 1.06].entries()) { const [x, y] = S.on(u); put(1, b.wings[(Math.floor(n / 2) + k * 2) % 6], ...at(x + (k % 2 ? 2 : -2), y - 7 + Math.sin(n * .9 + k) * 1.2), d, k % 2 === 1) }
+      for (const c of this.cooks) if (!c.far) sits(c); put(1, b.fire[i], X, Y + 1, d)
+    }
+    if (this.e > 380 && this.e < 1700) { const top = FLOORS[2].water + 66, q = .9, k = this.breath(n), t = this.twitch(n), X = SIDE + (84 - 72) / q + t; put(2, b.hide, X, top, q); put(2, b.gills[k], X + GILLS.x / q, top + GILLS.y / q, q) }
+    this.h.things = L
+  }
+  // He breathes, slowly: his gills go wide once while one goes by. And when the hand comes, a shiver runs down his side
+  breath(n) { const u = (n - T.pat - 14) / 40; return u < 0 || u > 1 ? 0 : R(3 * Math.sin(Math.PI * u) ** .8) }
+  twitch(n) { const u = n - T.pat - 12; return u < 0 || u > 26 ? 0 : [0, 1, 3, 4, 3, 1, 0, 2, 3, 2, 1, 0, 1, 2, 1, 0, 0, 1, 1, 0][u >> 0] || 0 }
+  // ---- the clock
+  step(n) {
+    this.n = n; const e = this.p = deep(n); this.kx = side(n); this.e = n < T.goes ? 0 : n > T.there - 2 ? 0 : e - 2 * (1 - both((n - T.goes) / 40)); this.v = deep(n + 1) - e; if (n >= T.sinks) this.things(n, this.kx)
+    if (n > T.up + 8 && n < T.there && n % 2 === 0) for (let i = 0; i < 9; i++) this.l.s.draught[i] = n % 4 ? 1 : -1; if (n === T.there + 3) this.l.s.draught = {}; this.air = this.air.filter(b => { b.x += b.vx; b.y += b.vy - this.v * b.d; b.vx *= .97; return --b.life > 0 && b.y > -10 && b.y < H + 8 }); this.sounds(n); const l = this.l
+    if (n === T.sinks || n === T.second) this.jolt(n === T.sinks ? 1 : .7); if (n >= T.goes && n < 170 && n % 3 === 0 || n === T.there) for (let i = 0; i < (n === T.there ? 40 : 3); i++) { const a = Math.PI * (1.08 + .84 * this.r()), c = Math.cos(a), q = Math.sin(a); l.puff(104 * c, -3 + 22 * q, {vx: .3 * (this.r() - .5), vy: -.5 - 1.2 * this.r(), g: .02, slow: .94, life: 12 + 14 * this.r() | 0, m: M.bone, lift: -2.4 + 1.6 * this.r(), fade: .14}) }
+    // somebody walks about in there, and stands still when it stops
+    const w = this.walk; if (n < T.stops + 40) { if (n % 9 === 0) { w.at = 1 - w.at; if (n > T.stops - 60 && n < T.stops + 34) this.says("step", .22 + (n > T.stops ? .1 : 0), .55) } w.x += w.dir * .55; if (Math.abs(w.x) > 11) w.dir *= -1 } else if (n < T.taken - 14) { if (n % 12 === 0 && Math.abs(w.x - 1) > 1.5) { w.at = 1 - w.at; w.x += Math.sign(1 - w.x) * 4 } }
+    if (e > FLOORS[2].water + 60 && e < 1300 && n % 2 === 0 && this.breath(n) > 1) for (let i = 0; i < 2; i++) { const [x, y] = this.h.at ? [CX + (SIDE + 13 + GILLS.x / .9 + 24 - this.kx) * .9 + 34 * (this.r() - .5), HOR + (FLOORS[2].water + 66 + (GILLS.y + 30) / .9 - (e - LOW)) * .9 + 24 * (this.r() - .5)] : [0, 0]; this.air.push({x, y, vx: -.8 * this.r(), vy: -1.6 - this.r(), d: .9, w: this.r() < .35 ? 2 : 1, life: 60, m: C.water[4 + (this.r() < .4 ? 1 : 0)]}) }
+  }
+  jolt(k) { const l = this.l, s = l.s; l.onFeel?.("thud"); this.jolts = this.n; l.run((function* () { for (const v of [k > .8 ? 2 : 1, 1, 0]) { s.hop = v; yield 1 } })()); for (const o of l.flock) if (o.r.on && o.mode === "hang") l.run((function* () { yield 1; for (const [v, n] of [[2, 2], [3, 2], [-2, 4], [1, 4], [0, 1]]) { o.push = R(v * k * (o.r.x < 0 ? -1 : 1)); yield n } })()); s.draught = {}; l.run((function* () { for (const v of [1, -1, 1, 0]) { for (const i of [0, 1, 6, 7, 8]) s.draught[i] = v; yield 3 } })()) }
+  sounds(n) {
+    const at = {[T.grip]: ["claws", .6], [T.pull]: ["stone", .3], [T.pull + 6]: ["stone", .3], [T.pull + 12]: ["set", .4], [T.push + 5]: ["set", 1], [T.sinks]: ["thud", 1], [T.second]: ["thud", .8], [T.goes + 2]: ["stone", .7], [T.goes + 24]: ["stone", .5], [T.dark]: ["breath", .7], [T.stops - 2]: ["set", .7], [T.stops]: ["thud", .8], [T.there]: ["thud", 1], [T.there + 10]: ["set", .5], [T.there + 28]: ["set", .5]}[n]; if (at) this.says(...at)
+    if (n > T.goes + 30 && n < T.dark - 20 && n % 34 === 0) this.says("stone", .16); if (n > T.up && n < T.there - 8 && n % 11 === 0) this.says("stone", .4)
+  }
+  // ---- what he does
+  *play() {
+    const l = this.l, s = l.s, me = this, wait = function* (n) { while (me.n < n - 1) yield 1 }, a = s.armR, {left: x, mid: m, right: y} = s, go = function* (list) { for (const [e, w, what, n, o] of list) { set(a, e, w, what, o); yield n } }
+    yield* wait(T.reach); while (l.busy.leaf) yield 1; l.hush("armR", "right"); a.tap = -1; y.look = 0; Object.assign(y, {tip: 8, lid: 0, ear: 0, jaw: 0})
+    // Without looking: over the arm of the chair, down beside it, the hand open on the way, the shoulder after it; and there it is
+    const sinks = (k, n = 2) => l.run((function* () { const a = s.lowR || 0; for (let i = 1; i <= n; i++) { s.lowR = lerp(a, k, i / n); yield 1 } })(), "lowR")
+    yield* go([[[61, -56], [55, -48], "lie", 2, {wide: 1}], [[62, -56], [64, -50], "lift", 2]]); sinks(4, 7); yield* go([[[62, -55], [69, -44], "lift", 1], [[62, -53], [71, -38], "case", 2, {loose: 3}], [[61, -51], [71, -29], "case", 2, {loose: 3}], [[60, -50], [70, -22], "case", 3, {loose: 3}]]); y.look = 2; y.ear = -.6
+    yield* wait(T.grip); for (const [v, z, n] of [[-19, 3, 2], [-17, 3, 2], [-16, 2, 1], [-15, 1, 1], [-15, 0, 1]]) { set(a, [60, -48.5], [70, v], "case", {loose: z}); yield n } y.ear = 0
+    const hold = () => { const [X, Y] = knob(me.pull, me.tilt), w = [X, Y - 12.4], k = clamp((-10 - w[1]) / 27); set(a, [60 + 2.4 * k + .2 * me.tilt, lerp(-48, -57, k)], w, "case"); s.lowR = 4 * (1 - k) + clamp(me.tilt / 8, 0, 2) }
+    yield* wait(T.pull); for (const [v, n] of [[.12, 1], [.26, 1], [.3, 4], [.44, 1], [.58, 1], [.62, 4], [.8, 1], [.96, 1], [1.02, 2], [1, 3]]) { me.pull = v; hold(); yield n }
+    yield* wait(T.push - 4); for (const [v, n] of [[-2, 4], [-2, 0], [2, 1], [7, 1], [11, 1], [10, 2], [10, 1]]) { me.tilt = v; hold(); if (n) yield n }
+    yield* wait(T.sinks + 9); y.look = 0; a.loose = 2; yield 1; a.loose = 3; yield 1; sinks(0, 6); yield* go([[[63, -57], [77, -42], "case", 1, {loose: 3}], [[62, -57], [71, -49], "lift", 2], [[61, -57], [63, -52], "lift", 2], [[61, -57], [55, -50], "lie", 2, {wide: 1}]]); set(a, LIE.elbow, LIE.wrist, "lie")
+    // The one on this side looks at everything that comes by. The one in the middle reads. The third one sleeps
+    yield* wait(112); y.tip = 4; y.look = 0; y.y = -2; yield* wait(150); y.look = 2; y.tip = 8; yield* wait(178); for (const [q, n] of [[-2, 3], [-1, 3], [-2, 3], [-1, 3], [-2, 3], [-1, 8]]) { y.y = q; yield n } y.tip = 12; y.jaw = .2; y.x = 5
+    yield* wait(T.page); l.busy.armR = false; l.stop("mid"); m.look = 1; yield* l.leaf(); l.busy.armR = true; m.look = -1; yield 6; l.run(l.reading(), "mid"); yield* wait(256); y.look = -1; y.tip = 4; yield 20; y.jaw = 0; y.x = 3; y.look = 0; y.tip = 8
+    yield* wait(336); y.tip = 0; y.look = 2; yield* wait(362); y.ear = .6; y.x = 1; y.tip = 4
+    // And that one wants to be stroked when he comes by
+    yield* wait(T.pat - 12); const P = (w, what, n, o) => [elbow(w, 1), w, what, n, o]; yield* go([[[61, -57], [56, -50], "lie", 2, {wide: 1}], [[62, -58], [64, -56], "lift", 2], P([74, -60], "perch", 2), P([80, -61], "push", 2), P([85, -61], "push", 2)]); this.says("cloth", .4, .4)
+// flat on its side; the side goes up and takes the hand along a little, again and again. Two long strokes, and he hasn't looked up
+    for (const [w, n, o] of [[[88, -57], 1, 0], [[89, -58], 2, .8], [[89, -60], 2, .8], [[89, -62], 2, .8], [[89, -64], 2, .8], [[88, -66], 2, .4], [[86, -63], 1, 0], [[87, -59], 1, 0], [[89, -58], 2, .8], [[89, -60], 2, .8], [[89, -62], 2, .8], [[89, -64], 2, .8], [[89, -67], 2, .4]]) { set(a, elbow(w, 1), w, "push", {loose: o}); yield n } y.ear = 0; yield* go([P([82, -66], "push", 2), P([74, -62], "perch", 2), [[62, -58], [64, -56], "lift", 2], [[61, -57], [55, -50], "lie", 2, {wide: 1}]]); set(a, LIE.elbow, LIE.wrist, "lie")
+    // Then there's nothing. It goes on for a while before he notices that he's not reading any more
+    yield* wait(T.dark + 8); y.look = 0; y.tip = 8; yield* wait(T.sees); while (l.busy.leaf) yield 1; l.stop("mid"); l.stop("left"); l.busy.mid = l.busy.left = true; m.look = 0; m.lid = 1; yield 3; m.read = 0; m.lid = .4; m.down = .5; yield 3; m.down = 0; yield 22; m.look = 2
+    yield* wait(T.stops - 44); x.lid = .5; x.tip = -8; yield 6; x.lid = 0; x.ear = -.6; yield 4; x.ear = 0; x.look = 1; y.look = 2; y.tip = 4; yield* wait(T.stops - 14); m.lid = .3
+    yield* wait(T.stops + 1); yield* E.closes(l); m.down = 0; m.read = 0; m.lid = .4; m.look = 2; yield* wait(T.stops + 34); y.ear = -.6; y.x = 5; yield 6; x.ear = -.6; m.tip = 6; yield* wait(T.coat - 4)
+    // The letter was in his coat all the time: the hand goes in under the lapel, looks for it, and has it between two claws. He holds it as one holds what isn't one's own
+    const at = (w, what, dx, dy, n, o) => { set(a, elbow(w, 1), w, what, o); if (this.post) Object.assign(this.post, {x: w[0] + dx, y: w[1] + dy, ...(o?.high && {high: o.high})}); return n }
+    yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}], [[61, -58], [60, -60], "lift", 2], [[64, -52], [61, -66], "slide", 2]]); this.clip = true; this.says("cloth", .4, .2); const inside = (w, n, x) => { set(a, x || [65 - (52 - w[0]) * .1, -53], w, "slide"); if (this.post) Object.assign(this.post, {x: w[0] - 36, y: w[1] + 12}); return n }; for (const [w, n] of [[[53, -70], 2], [[45, -71], 2], [[39, -70], 5], [[42, -72], 2], [[38, -69], 4]]) yield inside(w, n)
+    this.post = {high: 27, tuck: 1}; this.says("paper", .8, .2); for (const [w, n, x] of [[[46, -71], 1], [[54, -73], 1], [[62, -76], 1, [64, -50]], [[69, -78], 1, [60, -48]]]) yield inside(w, n, x); this.clip = false; this.post.tuck = null
+    yield at([74, -80], "swing", -20, 41, 2); yield at([68, -80], "swing", -12, 41, 1); yield at([62, -80], "lift", 10, 38, 1); yield at([66, -80], "lift", 14, 38, 2); y.x = 6; y.tip = 12; yield at([68, -79], "perch", 20, 39, 8); m.tip = 0; y.x = 5
+    yield* wait(T.lays - 12); for (const [w, n] of [[[72, -79], 2], [[77, -78], 2], [[80, -78], 2]]) yield at(w, "perch", 20, 38, n); y.tip = 4
+    for (const [w, what, hi, dx, dy, n] of [[[83, -73], "perch", 25, 21, 33, 1], [[85, -66], "perch", 17, 24, 26, 1], [[84, -59], "push", 11, 32, 19, 2], [[86, -55], "push", 8, 40, 15, 2]]) yield at(w, what, dx, dy, n, {high: hi})
+    this.says("paper", .4, .5); Object.assign(this.post, {lies: 1, high: 7}); for (const [k, n] of [[0, 8], [.16, 2], [.3, 2], [.44, 3]]) { this.post.gone = k; const w = [86, -54 - 3 * k]; set(a, elbow(w, 1), w, "push"); yield n } yield 6; yield* go([P([84, -55], "push", 2), P([80, -57], "push", 3)])
+    // Nobody moves. Then it's taken
+    yield* wait(T.taken); this.says("paper", 1, .6); this.post.gone = .7; yield 1; this.post = null; l.onFeel?.("tap"); y.ear = .9; y.x = 1; y.tip = 8; x.ear = .8; m.lid = 0; set(a, elbow([74, -61], 1), [74, -61], "perch"); yield 2; set(a, [62, -58], [64, -56], "lift"); yield 4; y.ear = 0
+    // So soon nobody can have read it
+    yield* wait(T.answer); this.says("paper", .7, .6); for (const [k, n] of [[.8, 2], [.6, 2], [.42, 2], [.2, 2], [0, 1]]) { this.post = {x: 121, y: -49, high: 7, lies: 1, gone: k, black: 1}; yield n } y.ear = -.6; y.x = 3; yield 16; y.look = 2; x.look = 1; yield* wait(T.takes)
+    yield* go([P([74, -60], "perch", 2), P([82, -56], "push", 2), P([86, -54], "push", 4)]); for (const [w, hi, dx, dy, n] of [[[85, -55], 7, 34, 5, 2], [[80, -58], 9, 30, 5, 2], [[73, -58], 9, 25, 6, 2], [[66, -56], 8, 15, 8, 2], [[59, -52], 6, 4, 6, 2]]) { set(a, elbow(w, 1), w, n && w[0] > 70 ? "push" : "lift"); Object.assign(this.post, {x: w[0] + dx, y: w[1] + dy, high: hi, lies: 0}); yield n }
+    Object.assign(this.post, {x: 57, y: -45, high: 5, rests: 1}); set(a, [61, -56], [54, -49], "lie", {wide: 1}); yield 2; set(a, LIE.elbow, LIE.wrist, "lie"); yield 10
+    // Up. He doesn't need to be told
+    yield* wait(T.lever - 6); yield* go([[[61, -57], [63, -52], "lift", 1], [[62, -57], [71, -49], "lift", 1], [[63, -57], [78, -42], "case", 1, {loose: 3}]]); hold(); a.loose = 3; yield 1; a.loose = 1; yield 1; a.loose = 0; yield 2; for (const [v, n] of [[11, 2], [7, 1], [1, 1], [-5, 1], [-9, 1], [-8, 2]]) { me.tilt = v; hold(); if (v === -5) this.says("set", 1, .3); yield n }
+    yield* wait(T.up + 12); x.ear = y.ear = .8; m.ear = 1; yield* wait(T.there - 6); for (const v of [-6, -2, 0]) { me.tilt = v; hold(); yield 1 } yield* wait(T.there + 2); x.ear = y.ear = m.ear = 0; yield* wait(T.there + 4); for (const [v, n] of [[.8, 1], [.6, 2], [.4, 1], [.2, 2], [0, 2]]) { me.pull = v; hold(); yield n } sinks(0, 9); yield* go([[[60, -49], [70, -17], "case", 1, {loose: 2}], [[60, -50], [71, -25], "case", 1, {loose: 3}], [[62, -53], [71, -38], "case", 2, {loose: 3}], [[62, -56], [65, -50], "lift", 2], [[61, -56], [54, -48], "lie", 2, {wide: 1}]]); set(a, LIE.elbow, LIE.wrist, "lie")
+    // He clears his throats
+    m.look = 0; m.lid = 0; x.look = 0; y.look = 0; yield 2; for (const h of [x, m, y]) { h.jaw = .4; h.tip = (h.tip || 0) + (h === m ? 0 : h === x ? 4 : -4); this.says("tap", .3); yield 3; h.jaw = 0; yield 3 }
+    yield* E.unfolds(l); yield* wait(T.ends - 1); yield* E.resumes(l); yield 2
+  }
+  // ---- the picture
+  paint() {
+    const st = this.c.stage, n = this.n, on = n >= T.sinks && n < T.there + 28
+    if (on && !this.dry && this.tex) {
+      const h = this.h; h.eye = this.e - LOW; h.paint(this.e, this.kx, n, {px: -R(this.kx), py: R(this.p - this.e), v: this.v}); this.gate(h); const put = (k, data) => { if (!this.gl) { this.tex[k] = {w: h.w, h: H, data}; return } const g = st.g; g.bindTexture(g.TEXTURE_2D, this.tex[k]); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, h.w, H, g.RGBA, g.UNSIGNED_BYTE, data) }
+      put("rock", h.out); if (this.e < 460 || !this.blank) { put("mid", h.aside("mid", Math.max(0, this.e), this.kx, .5)); put("near", h.aside("near", Math.max(0, this.e), this.kx, 1.5)); this.blank = this.e >= 460 } Object.assign(st.layers, this.tex); st.ramp = this.ramp
+    }
+    try { this.draws(st, this.l.state, n) } finally { if (on && !this.dry) { for (const k of ["rock", "mid", "near"]) st.layers[k] = this.was[k]; st.ramp = this.was.ramp } }
+  }
+  // The door, and the light under it: whoever is behind it stands in it with two feet
+  gate(h) {
+    const [x, y] = h.at(126, SILL, 1.15), {w, px} = h, X = R(x), Y = R(y); this.door = null; if (Y > H + 110 || Y < -20) return; const s = h.b.gate, D = words(s); this.door = [X, Y]
+    for (let b = 0; b < s.h; b++) { const v = Y + b - s.oy; if (v < 0 || v >= H) continue; for (let a = 0; a < s.w; a++) { const u = X + a - s.ox + 12, c = D[b * s.w + a]; if (c && u >= 0 && u < w) px[v * w + u] = c } }
+    const {x: f, at, k} = this.walk, feet = [f - 4.5 + (at ? 0 : 2), f + 4.5 + (at ? 2 : 0)]; for (let b = -4; b < 0; b++) for (let a = -GATE.w + 1; a < GATE.w; a++) { const v = Y + b, u = X + a + 12; if (v < 0 || v >= H || u < 0 || u >= w) continue; const dark = k > 0 && feet.some(q => Math.abs(a - q) < (b === -1 ? 3.4 : 2.6)); px[v * w + u] = dark || !this.light ? (M.dark | 128 << 8 | 128 << 16 | 128 << 24) >>> 0 : (M.flame | 128 << 8 | 128 << 16 | R(128 + 16 * (b === -4 ? -.6 : b === -1 ? 1.8 : 3.6)) << 24) >>> 0 }
+  }
+  draws(st, s, n) {
+    const {part, sprite, dot, finish} = st, had = ["part", "sprite", "dot", "finish"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, kx = this.kx || 0, e = n >= T.sinks ? this.e : 0, dx = -R(kx), dy = n >= T.sinks ? R(this.p - e) : 0; let g = -1, own = false; const roof = new Set(ROOST.filter(b => !b.on).map((b, i) => CX + b.x)), wall = [R(-kx * .667), R(-e * .667)], ground = [R(-kx * .713), R(-e * .713)]
+    const off = i => (i === 2 || i === 3 ? wall : i === 4 || i === 5 ? ground : [dx, dy])
+    // (when his arm hangs down beside the chair, its sleeve is one of the folded ones: the approved one that hangs is made for his feet)
+    const low = s.armR, b = R(s.breath) - R(s.lowR || 0), q = v => R(v * 2) / 2
+    st.part = function (key, make, ...o) { if (key.startsWith("sleeved") && low?.what === "case") { const v = {elbow: low.elbow.map(q), wrist: low.wrist.map(q), b}; key = "own9sleeve" + JSON.stringify(v); make = () => hangs(v) } if (me.clip && key.startsWith("arm") && low?.what === "slide") { const was = make; key += "in"; make = () => under(was()) } const p = part.call(this, key, make, ...o); p.key = key; return p }
+    st.sprite = function (p, x, y, o) {
+      const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o); if (key.startsWith("wax")) g = Math.floor(key.split(",")[2] / 7); let [a, b] = [dx, dy]; if (/^(wax|fl(?!y)|spark)/.test(key)) [a, b] = off(g); else if (/^(hang|toes)/.test(key) && roof.has(x)) [a, b] = wall; if (y + b < -40) return
+      if (me.post?.rests && !o?.flip && /^(own9)?sleeve/.test(key)) { own = true; me.mail(this, dx, dy); own = false }          // it lies on the arm of his chair, and his own arm goes over it
+      if (key.startsWith("arm") && !o?.flip) { own = true; me.before(this, dx, dy); own = false }
+      sprite.call(this, p, x + a, y + b, o)
+    }
+    st.dot = function (x, y, ...o) { return dot.call(this, own ? x : x + dx, own ? y : y + dy, ...o) }
+    st.finish = f => { own = true; me.floats(st, n); own = false; finish.call(st, me.lamps(f, off, n)) }
+    try { draw(st, s) } finally { for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
+  }
+  before(st, dx, dy) {
+    if (this.pull > 0) { const o = [Math.round(this.pull * 20) / 20, this.tilt]; st.sprite(st.part("own9lever" + o, () => lever(...o)), CX + SLOT[0] + dx, GY + SLOT[1] + dy) }
+    if (this.post && !this.post.rests) this.mail(st, dx, dy)
+  }
+  mail(st, dx, dy) { const p = this.post, o = {high: p.high, seal: p.black ? M.dark : M.wax, gone: Math.round((p.gone || 0) * 8) / 8}; let x = CX + p.x + dx, y = GY + p.y + dy; if (p.lies && this.door) { x = this.door[0] - 3; y = this.door[1] + 7 - Math.round((p.gone || 0) * 3) } if (p.tuck) o.in = [p.x, p.y]; st.sprite(st.part("own9letter" + JSON.stringify(o), () => (o.in ? under(lying(o), ...o.in) : lying(o))), x, y) }
+  floats(st, n) { for (const b of this.air) st.dot(b.x, b.y, b.m, 0, b.w, b.w); if (this.p > 1500) for (const m of this.motes) { const v = this.v * m.d * .8, long = 1 + R(Math.abs(v) * .7 * clamp((Math.abs(v) - 9) / 14)); m.y -= v + (n % 9 ? 0 : 1); if (v > 1 && m.y < -4) { m.y += H + 8 + 20 * m.d; m.x = (m.x * 7.3 + 41) % 250 } else if (v < -1 && m.y > H + 4) { m.y -= H + 8 + long; m.x = (m.x * 7.3 + 41) % 250 } st.dot(m.x, m.y - (v < 0 ? long : 0), C.deep[m.d > 1 ? 5 : 4], 0, 1, long) } }
+  lamps(f, off, n) {
+    const P = GROUPS(CX, GY), [dx, dy] = off(0), L = []; for (const l of f.lamps) { const i = P.findIndex(g => Math.abs(g.x - l.x) < 7 && Math.abs(g.y - 20 - l.y) < 5), [a, b] = i < 0 ? [dx, dy] : off(i); if (l.y + b > -50 && l.x + a > -60) L.push({...l, x: l.x + a, y: l.y + b}) }
+    if (n >= T.sinks && this.h) { const h = this.h, at = (X, Y, d) => [CX + (X - this.kx) * d, HOR + (Y - this.e + LOW) * d]; if (this.e < 600) { const [x, y] = at(143, FLOORS[1].foot - 8, .8), f = .16 * Math.sin(n * .9) * Math.sin(n * .37); if (y > -80 && y < H + 70) L.push({x: x - 24, y, z: 9, r: 33, k: 1.7 + f}, {x: x + 24, y, z: 9, r: 33, k: 1.7 - f}, {x, y: y - 54, z: 12, r: 26, k: .7}) }
+      const u = clamp((this.e - 480) / 120) * clamp((1240 - this.e) / 120); if (u > 0) L.push({x: CX + 78 + dx, y: GY - 34 + dy, z: 24, r: 62, k: .8 * u})
+      if (this.door) { const [x, y] = this.door; if (y < H + 40) L.unshift({x: x + 8, y: y + 1, z: 7, r: 13, k: 1.8 * this.light}, {x: x - 10, y: y + 1, z: 7, r: 13, k: 1.5 * this.light}) } }
+    const shift = p => (p ? [p[0] + dx, p[1] + dy, ...p.slice(2)] : p), low = clamp((this.e - 200) / 300) * (1 - clamp((n - T.up - 34) / 14)); return {...f, lamps: L.slice(0, 24), book: shift(f.book), fire: shift(f.fire), blaze: shift(f.blaze), pale: f.pale * (1 - .55 * low), from: n >= T.sinks && n < T.there + 28 ? "box" : f.from}
+  }
+  // The answer lies on the arm of his chair, and he hasn't opened it. By the next time it's gone
+  leaves() { return {paint: (st, s) => { const {sprite, part} = st, had = ["part", "sprite"].map(j => [j, Object.hasOwn(st, j), st[j]]); let on = false; st.part = function (k, m, ...o) { const p = part.call(this, k, m, ...o); p.key = k; return p }; st.sprite = function (p, x, y, o) { sprite.call(this, p, x, y, o); if (!on && (p.key || "").startsWith("chair")) { on = true; const q = {high: 5, seal: M.dark, gone: 0}; sprite.call(this, part.call(this, "own9letter" + JSON.stringify(q), () => lying(q)), CX + 57, GY - 45) } }; try { draw(st, s) } finally { for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] } }, drops() {}} }
+  drops() { const st = this.c.stage; if (this.gl && st) for (const t of [...Object.values(this.tex || {}), this.ramp]) if (t) st.g.deleteTexture(t); this.tex = this.ramp = this.h = null }
+}
+export default {Below}
