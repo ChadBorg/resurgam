@@ -1,6 +1,7 @@
 // The grand staff, grander: the same creature, one step further. A draft that nothing loads yet; today's is great.js, and the names of the parts and what they are made of are the same. 0,0 is where its foot stands.
 // Drawn the way it stands beside him: the wing on the left, away from him. The head begins above both places where his fist closes round it: -82 to -54 when he sits, -107 to -78 when he stands. Learned: reference/grand-staff-2/LEARNED-2.md
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
+import {hides} from "./hides.js"
 const mix = (a, b, k) => a + (b - a) * k, curve = (p, n = 8) => smooth(p, n, false), K = -108
 const inside = (p, x, y) => { let q = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) q = !q; return q }
 const near = (p, x, y) => { let m = 1e9; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dy = p[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a - t * dx, y - b - t * dy)) } return m }
@@ -64,18 +65,18 @@ export function neck(s, put, {red, hot}) {
 }
 export const ring = (s, y, w, h, l, teeth = 0) => { const c = way(y); s.group(() => { s.poly([[c - w + 1.4, y - h], [c + w - 1.4, y - h], [c + w, y], [c + w - 1.4, y + h], [c - w + 1.4, y + h], [c - w, y]], M.steel, {flat: true, lift: l}); s.line([[c - w + 1.6, y - h + .5], [c + w - 2, y - h + .5]], 1, M.steel, {lift: l + 2.2}); s.line([[c - w + 1.6, y + h - .4], [c + w - 1.4, y + h - .4]], 1, M.steel, {lift: l - 2}); s.dot(c - w * .5, y - .4, M.steel, l + 3.4, 2, 1); for (let i = 0; i < teeth; i++) { const x = mix(c - w + 2, c + w - 2, i / (teeth - 1)); s.dot(x, y + .2, M.eye, i % 2 ? -.4 : 1.4) } }, M.dark, 0) }
 // Below the ring his bare backbone, as on today's: heavy vertebrae one under the other, each a block of its own with a gap under it that one sees through; only two red cords, darker the lower, hold them. Every one has a long hooked thorn on one side and a short one on the other: evenly in pairs they are a fish bone, strictly in turn a pattern. The last one runs out in one long point
-export const SPINE = [[-53, 5, 6, .1, [1, 7, 6], [-1, 2, 2]], [-44, 6, 7, -.1, [-1, 7, 7], [1, 2, 2]], [-34, 6, 6, .1, [1, 7, 8], [-1, 3, 3]], [-25, 5, 6, .12, [1, 5, 6], [-1, 2, 2]], [-16, 4, 6, .14, [1, 4, 5]]]          // its upper edge, half as wide, how high, how it's tilted, its thorns: side, how far out, how far down
-const CORDS = [[-55, 3], [-5, 2]], POINT = [[-3, 2], [-4, 3], [-4, 3], [-3, 3], [-3, 2], [-3, 2], [-2, 2], [-2, 2], [-2, 1], [-1, 1], [-1, 1], [0, 1], [0, 1], [0, 0], [0, 0]]
-export const bones = (s, put) => { const dot = (x, y, l) => put(x + .5, y + .5, M.claw, l)
+const SPINE = [[-53, 4, 5, .1, [1, 7, 7], [-1, 2, 2]], [-45, 4, 5, -.1, [-1, 8, 8], [1, 2, 2]], [-37, 4, 5, .1, [1, 8, 9], [-1, 2, 2]], [-29, 3, 5, .12, [1, 7, 8], [-1, 2, 2]], [-21, 3, 4, .14, [1, 5, 7]]]          // its upper edge, half as wide, how high, how it's tilted, its thorns: side, how far out, how far down
+const CORDS = [[-55, 2], [-12, 1.4]], POINT = [[-2, 2], [-3, 3], [-3, 2], [-3, 2], [-2, 2], [-2, 1], [-2, 1], [-2, 1], [-2, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 0], [-1, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+const bones = (s, put) => { const dot = (x, y, l) => put(x + .5, y + .5, M.claw, l)
   // a thorn: column by column, its upper edge an even curve, thick at its root and a needle at its end
-  const spike = (X, Y, d, out, drop) => { const big = out > 3, top = i => Math.round(drop * (Math.max(0, i) / out) ** 2.3); let low = 0; for (let i = -2; i <= out; i++) { const k = Math.max(0, i) / out, a = top(i); low = Math.max(low, a + Math.max(1, Math.round((big && i > 0 ? 4 : 3) * (1 - .8 * k ** 1.4))), i < out ? top(i + 1) : 0); for (let y = a; y < low; y++) dot(X + d * i, Y + y, (d > 0 ? -1.2 : -4) + (big && y === a && i > 0 && k < .8 ? 1.6 : 0)) } }
+  const spike = (X, Y, d, out, drop) => { const big = out > 3, top = i => Math.round(drop * (Math.max(0, i) / out) ** 2.3); let low = 0; for (let i = -2; i <= out; i++) { const k = Math.max(0, i) / out, a = top(i); low = Math.max(low, a + Math.max(1, Math.round((big && i > 0 ? 3.4 : 3) * (1 - .8 * k ** 1.4))), i < out ? top(i + 1) : 0); for (let y = a; y < low; y++) dot(X + d * i, Y + y, (d > 0 ? -1.2 : -4) + (big && y === a && i > 0 && k < .8 ? 1.6 : 0)) } }
   const one = ([Y, w, h, tilt, ...thorns]) => s.group(() => { const c = Math.round(way(Y + h / 2) - .5), at = x => Y + Math.round(x * tilt)
     for (const [d, out, drop] of thorns) spike(c + d * w, at(d * w) + h - 4, d, out, drop)
     for (let j = 0; j < h; j++) { const half = w - (j && j < h - 1 ? 0 : 1); for (let x = -half; x <= half; x++) { const dark = x < (j > 1 && j < h - 1 ? -1 : 0); dot(c + x, at(x) + j, j === h - 1 ? -5 : j ? (dark ? -4 : -1.2) : dark ? -2.4 : 1) } } }, M.dark, 0)          // light on its upper edge, shadow under it
-  const point = () => s.group(() => { const c = Math.round(way(0) - .5); POINT.forEach(([a, b], i) => { for (let x = a; x <= b; x++) dot(c + x, i - 7, x < (a + b) / 2 - .4 ? -4 : i ? -1.2 : 1) }) }, M.dark, 0)
+  const point = () => s.group(() => { const c = Math.round(way(-6) - .5); POINT.forEach(([a, b], i) => { for (let x = a; x <= b; x++) dot(c + x, i - 14, x < (a + b) / 2 - .4 ? -4 : i ? -1.2 : 1) }) }, M.dark, 0)
   return {one, point} }
 function backbone(s, put, {hot}) {
-  for (let y = -55; y < -5; y += .5) for (const d of [-1, 1]) for (let u = -.7; u < .7; u += .5) put(way(y) + d * along(CORDS, y) + u, y, M.eye, (d < 0 ? -1.2 : 0) - 1.6 * (y + 55) / 50 + hot)
+  for (let y = -55; y < -12; y += .5) for (const d of [-1, 1]) for (let u = -.7; u < .7; u += .5) put(way(y) + d * along(CORDS, y) + u, y, M.eye, (d < 0 ? -1.2 : 0) - 1.6 * (y + 55) / 50 + hot)
   const {one, point} = bones(s, put); point(); SPINE.slice().reverse().forEach(one)
 }
 // ---- the living one's wing: its skin in bays between the fingers, every finger ends in a claw beyond it
@@ -88,7 +89,7 @@ export const LEAF = [[.4, 10.6], [2.6, 14.6], [3.4, 18.4], [2.4, 21], [4.4, 23],
 const sheet = () => new Sheet(118, 206, 68, 195), FACE = [1.1, 1.06], CROWN = -146
 // bare: only the shape: eyes, jaw and the gap in the stone are left open
 // horn, wings: how far they have grown, 1 as they stay. They grow out of their roots, so they're always whole and pointed
-export function grander({a = .5, b = .5, lit = 0, hot = 0, bare = false, only = null, horn: tall = 1, wings = 1} = {}) {
+export function grander({a = .5, b = .5, lit = 0, hot = 0, bare = false, only = null, t = 0, jolts = [], skins = true, more = {}, horn: tall = 1, wings = 1} = {}) {
   const on = n => !only || only.includes(n), s = sheet(), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, m, l = 0) => { const [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), m, 0, 0, l) }, heat = Math.max(hot, lit * .4), x0 = Math.round(way(CROWN + 20)); s.straight()
   const there = draw => { s.straight(); s.m = [-FACE[0], 0, 0, FACE[1], x0, CROWN]; s.s = FACE[0]; draw(); s.straight() }
   // the living one's wing: alone on this side, as tall as the horn on the other, so that the two of them stand round the stone like a gate
@@ -99,9 +100,9 @@ export function grander({a = .5, b = .5, lit = 0, hot = 0, bare = false, only = 
     for (const [i, l, t, z] of [[37, 7, 2.8, .3], [28, 8.6, 3.4, .3], [18, 6, 3.2, .9]]) thorn(s, C, i, 1, l, t, z, i > 24 ? .8 : -.8)
     s.group(() => s.line(C, w, M.pelt, {lift: 0, tone: (x, y, t) => (t % 6 < 3.4 ? 1.8 : 0)}), M.batRim, .4); for (let i = 5; i < cut; i += 6) s.line([side(i, w[i] / 2 - .2), side(i, -w[i] / 2)], 1, i % 12 === 5 ? M.eye : M.dark, {lift: i % 12 === 5 ? -1.6 : 0})
     s.line(C.slice(cut), w.slice(cut).map(v => v + .4), M.claw, {lift: -.8}); s.line(C.slice(cut + 2, n - 3).map((_, i) => side(i + cut + 2, w[i + cut + 2] * .2)), 1.4, M.claw, {lift: 1.6}) }
-  if (on("wood")) { backbone(s, put, {hot: Math.max(hot, lit * .3)}); neck(s, put, {red, hot: Math.max(hot, lit * .3)}); ring(s, -55.8, 6, 1.4, -1.4)
+  if (on("wood")) { if (skins) hides(s, {back: true, t, jolts, lit, ...more}); backbone(s, put, {hot: Math.max(hot, lit * .3)}); neck(s, put, {red, hot: Math.max(hot, lit * .3)}); ring(s, -55.8, 6, 1.4, -1.4)
     const tendon = (c, w) => { const p = curve(c.map(([x, y]) => [way(y) + x, y]), 7), W = wide(p, w); s.group(() => s.line(p, W, M.lining, {lift: 2.6}), M.dark, 0) }
-    tendon([[2.8, -63], [5, -57], [4.6, -51], [6.6, -45]], [[0, .8], [.4, 1.7], [1, .7]]); { const n = (195 - 53) * s.w * 4, above = s.data.slice(0, n); bones(s, put).one(SPINE[0]); s.data.set(above) } tendon([[-3, -108], [-4.6, -99], [-3.4, -91], [1, -84], [4, -76], [2.6, -67], [-2.6, -61], [-5.4, -54], [-5, -47], [-7.4, -39]], [[0, 1.8], [.3, 2], [.7, 2.2], [1, .7]]) }          // the thin one goes under the first vertebra, from the ring up everything stays; one tendon winds from the chin round the grip and over the ring to the bones, a thin one beside it: one creature, not parts put together
+    tendon([[2.8, -63], [5, -57], [4.6, -51], [6.6, -45]], [[0, .8], [.4, 1.7], [1, .7]]); { const n = (195 - 53) * s.w * 4, above = s.data.slice(0, n); bones(s, put).one(SPINE[0]); s.data.set(above) } tendon([[-3, -108], [-4.6, -99], [-3.4, -91], [1, -84], [4, -76], [2.6, -67], [-2.6, -61], [-5.4, -54], [-5, -47], [-7.4, -39]], [[0, 1.8], [.3, 2], [.7, 2.2], [1, .7]]); if (skins) hides(s, {t, jolts, lit, ...more}) }          // the thin one goes under the first vertebra, from the ring up everything stays; one tendon winds from the chin round the grip and over the ring to the bones, a thin one beside it: one creature, not parts put together
   if (on("live")) there(() => { s.group(() => hide(s, "rest"), M.batRim, -.4) })
   if (on("dead")) there(() => { s.group(() => bone(s, red, heat), M.batRim, -.2); for (const l of [[JAGGED[4], JAGGED[5], JAGGED[6]], [[.4, 32], [-.6, 34], [0, 38]]]) s.line(l, 1.2, red[0], {lift: red[1](-.4 + 2 * heat)}) })
   if (on("live") && on("dead")) there(() => { const m = (p, k, l) => s.poly(p, k, {flat: true, lift: l}); m([[-8.6, 25.6], [-5.8, 22.4], [0, 22.8], [5.6, 21.4], [8.4, 23.4], [7.8, 28], [5.6, 30], [1.6, 30.4], [-2.4, 32.8], [-6, 34.6], [-8.4, 32.6]], M.dark, 0); s.line([[-6.4, 34], [-2.4, 32], [1.6, 29.8], [5.8, 29.4]], 1, M.eye, {lift: -2}); s.line([[.2, 23], [-.8, 25.6], [.6, 28.4], [-.4, 31]], 1, red[0], {lift: red[1](-.8 + 2 * heat)})
