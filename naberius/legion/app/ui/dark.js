@@ -54,13 +54,14 @@ export function grown(s, y, foot, high, k, seed = 0, cx = 0) {
       if (over && K + over[a + 1] - above <= 0) s.put(a, b, M.ember, 0, 0, 1.4); else if (over && Math.min(here[a], here[a + 2]) - U + K <= 0) s.put(a, b, M.eye, 0, 0, -.8); else if (m === M.rim) s.put(a, b, M.eye, 0, 0, -3); else s.put(a, b, M.dark, 0, 0, -7) } }          // so black that no light finds anything on it: else the seal and the candles would paint a box on him
   return s
 }
-// He's pulled through. all: everything of him in one sheet; it runs down through the middle of the seal like a cloth through a ring, and his ears and eyes are the last of it. k: 0 he still stands, 1 it's all gone
-export function poured(all, k, foot = 0, high = 168, mid = 0) {
-  const s = new Sheet(all.w, all.h, all.ox, all.oy), e = k ** 1.7, TOP = -high - 4, sink = y => (high + 10) * e * (.62 + .38 * (y - TOP) / -TOP), W = all.w; let y = TOP
-  for (let Y = TOP; Y <= 3; Y++) {
+// He's pulled through. all: everything of him in one sheet; it runs down through the middle of the seal like a cloth through a ring, and his ears and eyes are the last of it. k: 0 he still stands, 1 it's all gone. armed: he has the sword over his heads
+export function poured(all, k, foot = 0, high = 168, mid = 0, armed = false) {
+  const s = new Sheet(all.w, all.h, all.ox, all.oy), e = k ** 1.7, TOP = -high - 4, sink = y => (high + 10) * e * (.62 + .38 * (y - TOP) / -TOP), W = all.w, D = all.data; let l = armed ? 0 : W, r = W - 1; while (l < W && !D[l * 4 + 3]) l++; while (r > l && !D[r * 4 + 3]) r--
+  const more = l < W ? 34 : 0, tip = (a, j) => { const x = (a - l) / (r - l || 1), t = j / more, u = x - j * 1.05 / (r - l || 1); return u >= .42 + .1 * t && u <= .98 - .46 * t - .09 * (j % 7) / 7 || j < 9 && x >= .02 * j && x <= .34 - .035 * j }          // what sticks out of the picture above, the blade and an ear of its head: pulled down they'd end there as if sawn off, so they run on to their points. more: so many rows of it, l, r: how wide it is where the picture ends
+  let y = TOP - more; for (let Y = TOP - more; Y <= 3; Y++) {
     while (y < 6 && y + sink(y) < Y) y += .25; if (y + sink(y) > Y + 1.2) continue
     const t = clamp((Y - TOP * (1 - e)) / (-TOP * (1 - e) || 1), 0, 1), p = mix(1, .03 + .97 * (1 - t) ** 1.15 * (1 - .3 * k), Math.min(1, k * 2.2)), c = 13 * k * Math.sin(t * 5 + .4) * Math.sin(Math.PI * t)          // how narrow it is there, and how it's twisted
-    for (let x = -all.ox; x < W - all.ox; x++) { const X = (x + .5 - c - mid) / p + mid, a = Math.floor(X) + all.ox, b = Math.round(y) + foot + all.oy; if (a < 0 || a >= W || b < 0 || b >= all.h) continue; const i = (b * W + a) * 4; if (!all.data[i + 3]) continue; s.put(x + s.ox, Y + foot + s.oy, all.data[i], 0, 0, (all.data[i + 3] - 128) / 16) }
+    for (let x = -all.ox; x < W - all.ox; x++) { const X = (x + .5 - c - mid) / p + mid, a = Math.floor(X) + all.ox, b = Math.round(y) + foot + all.oy; if (b < 0 && k > 0 && tip(a, -b)) s.put(x + s.ox, Y + foot + s.oy, M.dark, 0, 0, -7); if (a < 0 || a >= W || b < 0 || b >= all.h) continue; const i = (b * W + a) * 4; if (!D[i + 3]) continue; s.put(x + s.ox, Y + foot + s.oy, D[i], 0, 0, (D[i + 3] - 128) / 16) }
   }
   // it's under strain: every line in it runs to the one point, and its edge has the red of the seal
   const has = (a, b) => a >= 0 && b >= 0 && a < W && b < s.h && s.data[(b * W + a) * 4 + 3] > 0; for (let b = 0; b < s.h; b++) for (let a = 0; a < W; a++) { const i = (b * W + a) * 4; if (!s.data[i + 3] || s.data[i] === M.eye && s.data[i + 3] > 128) continue; const Y = b - s.oy - foot, low = clamp((Y + .64 * high) / (.64 * high), 0, 1); if (!has(a - 1, b) || !has(a + 1, b) || !has(a, b - 1)) s.put(a, b, M.eye, 0, 0, -2.4 + 2.6 * low); else if (Y > -.41 * high && s.data[i] !== M.eye && grain(Math.round((a - s.ox) / (1.4 - low)), 5) > .7) s.put(a, b, M.eye, 0, 0, -3.4 + 2 * low * low) }

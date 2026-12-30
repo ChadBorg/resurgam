@@ -73,7 +73,7 @@ export function draw(stage, s) {
   const casts = (key, make, x, y) => { const p = s.victim?.paint; if (!p?.shade || whole || inside) return; const at = (p.x || 0) + (comes ? comes.x : 0); put("falls" + p.shade + key + p.arms, () => shade(p.sleeves(), stage.drawn(key, make), x - at, y, p.shade), at, 0, {}, true) }
   const him_all = (foot, high) => {
     if (!heap.length) return; if (!stage.one || stage.one.is !== is) { const e = new Sheet(260, 216, 130, 190); for (const h of heap) into(e, ...h); stage.one = {is, e, less: e.trimmed(), id: stage.ones = (stage.ones || 0) + 1} } heap.length = 0; is = ""
-    const id = stage.one.id, g = q(s.grown ?? 1, 24), k = s.poured == null ? -1 : q(s.poured, 12), e = k < 0 ? stage.one.less : stage.one.e, copy = () => Object.assign(new Sheet(e.w, e.h, e.ox, e.oy), {data: e.data.slice()}); put(`all${id},${g},${s.flame || 0},${k}`, () => { const d = grown(copy(), 0, foot, high, s.poured == null ? g : 1, s.flame || 0); return k < 0 ? d : poured(d, k, foot, high, s.goer ? s.goer.x : s.near?.x || 0) }, X, Y, {}, true)
+    const id = stage.one.id, g = q(s.grown ?? 1, 24), k = s.poured == null ? -1 : q(s.poured, 12), e = k < 0 ? stage.one.less : stage.one.e, copy = () => Object.assign(new Sheet(e.w, e.h, e.ox, e.oy), {data: e.data.slice()}); put(`all${id},${g},${s.flame || 0},${k}`, () => { const d = grown(copy(), 0, foot, high, s.poured == null ? g : 1, s.flame || 0); return k < 0 ? d : poured(d, k, foot, high, s.goer ? s.goer.x : s.near?.x || 0, s.victim?.view === "blow") }, X, Y, {}, true)
   }
   stage.start()
   // Nobody stands in the light: it reaches the floor before the chair, and there one sees where his feet always are, scratched into the stone
