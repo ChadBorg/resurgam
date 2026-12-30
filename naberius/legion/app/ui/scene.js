@@ -22,6 +22,7 @@ import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
 import {bookcase, NICHE, AT} from "./room.js"
+import {huff} from "./gauntlet.js"
 const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const BACK = -9          // whoever stands further back than this is behind his chair, and so is the light he brings: a lamp with z below 0, see light.js
@@ -98,7 +99,7 @@ export function draw(stage, s) {
   }
   if (s.staffX != null) staffs()
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
-  const worn = s.glove && (({lit = .05, lit2 = .75, dig = 0, sap, open, out, shift}) => { const o = {flip: true, lit: q(lit, 5), lit2: q(lit2, 5), dig: q(dig, 3), ...(sap !== undefined && {sap: q(sap, 8)}), ...(open && {open: open.map(v => q(v, 2))}), ...(out && {out: q(out, 6)}), ...(shift && {shift: q(shift, 3)})}, name = pose(o); return {...o, toString: () => name} })(s.glove), glove = a => (worn && a === s.armL ? {worn} : {})          // the gauntlet sits on the hand that wore the ring
+  const worn = s.glove && (({lit = .05, lit2 = .75, dig = 0, sap, open, out, shift}) => { const o = {flip: true, lit: q(lit, 5), lit2: q(lit2, 5), dig: q(dig, 6), ...(sap !== undefined && {sap: q(sap, 8)}), ...(open && {open: open.map(v => q(v, 2))}), ...(out && {out: q(out, 6)}), ...(shift && {shift: q(shift, 3)})}, name = pose(o); return {...o, toString: () => name} })(s.glove), glove = a => (worn && a === s.armL ? {worn} : {})          // the gauntlet sits on the hand that wore the ring
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
     const o = {breath: br, hem: Math.round(s.hem || 0), drop: s.armR.what === "case" ? 2 : 0, bend: q(s.stands, 8), sway: chest, tails: q(s.tails || 0, 8)}; him("figure" + pose(o), () => figure(o), X, Y)
@@ -114,6 +115,7 @@ export function draw(stage, s) {
   const dips = s.away ? null : s.right?.dip, looks = (h, d) => { const f = DIPS[h.dip].front, e = {dip: h.dip, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + sway + d * f[0], U + f[1] - Math.round(h.br ?? br), {flip: d < 0, lift: d > 0 ? .9 : 0}) }
   const outer = (h, d) => { if (h.dip != null) { const o = {dip: h.dip, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X + sway, U, {flip: d < 0}); if (DIPS[h.dip].front) looks(h, d); return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue}), ...(h.over && {flat: 1})}; him("side" + pose(o), () => side(h.over ? {...o, ears: FLAT} : o), X + sway + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
   if (!s.away) { if (!s.left.over) outer(s.left, -1); outer(s.right, 1); const h = s.mid, o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: q(h.look || 0, 2), down: q(h.down || 0, 3), read: h.read ? 1 : 0, ...(h.paper && {paper: h.paper}), ...(h.ear && {ear: q(h.ear, 2)}), ...(h.wince && {wince: h.wince})}; him("mid" + pose(o), () => middle(o), X + sway + (h.x || 0), U - 84 - Math.round(h.br ?? br) + (h.y || 0)) }
+  if (s.huff) him("huff" + Math.round(s.huff.t), () => huff(Math.round(s.huff.t)), X + s.huff.x, U + s.huff.y)          // his sigh
   // the book
   const b = s.book || {none: true}, by = U + (b.y || 0), bite = b.bitten == null ? 0 : b.bitten === b.n ? b.bite : b.bitten === b.n - 1 ? 2 : 0, bit = bite ? `,b${bite}` : ""          // a corner is missing, and it goes with its leaf
   if (b.none && s.seat && !s.away) { arms(s.armL, -1); const a = s.armL; if (a.what === "under") { const o = {...glove(a), elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: -1, half: q(a.half || 0, 50), loose: 0}; him("front" + pose(o), () => arm(o).front, X, U, {flip: true}) } }          // his hand, just as the book leaves it: behind it now
