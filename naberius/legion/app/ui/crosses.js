@@ -3,6 +3,7 @@
 import {ease, lerp, clamp} from "./play.js"
 import {MAT as M, Sheet, grain} from "./paint.js"
 import {smith, parts, FIST} from "./smith.js"
+import {grasp, wristAt} from "./grasp.js"
 import {GUN, wretch} from "./wretch.js"
 import {CX, GY, LIE} from "./scene.js"
 import {returns} from "./errand.js"
@@ -74,7 +75,7 @@ const sounds = (me, t) => {
 // ---- all of it. g: the stage of the scene with the bat (fury.js, Stage), as pulls() leaves it. called: asked before every picture; as soon as it says yes, what is left goes in at once and he throws straight away (QUICK pictures)
 const QUICK = 6
 export function* crosses(me, g, {called = () => false} = {}) {
-  const {s} = me, {left: l, mid: m, armR: A, armL: L} = s, was = s.act || {behind: [], before: []}, seat = g.at(GUN.gem), dress = together(was.before.filter(o => !/^ironfinger/.test(o.key))), lies = was.behind.filter(o => /^(wretch|drape)/.test(o.key)), skin = together(lies), body = together(lies), head = beheads(lies.length ? g.bat_ : null, body), same = () => together([{make: () => body, x: 0, y: 0}]), black = later(() => plain(same(), true)), dull = later(() => plain(same())), roll = A.roll; g.drops = []
+  const {s} = me, {left: l, mid: m, armR: A, armL: L} = s, was = s.act || {behind: [], before: []}, seat = g.at(GUN.gem), dress = together(was.before.filter(o => !/^ironfinger/.test(o.key))), lies = was.behind.filter(o => /^(wretch|drape)/.test(o.key)), skin = together(lies), body = together(lies), head = beheads(lies.length ? g.bat_ : null, body), same = () => together([{make: () => body, x: 0, y: 0}]), black = later(() => plain(same(), true)), dull = later(() => plain(same())); g.drops = []
   let one = 0, two = 0, t = 0
   for (; t < END && !called(); t++) {
     if (t === 1) dull(); if (t === 2) black(); me.t = 3000 + t; const bit = TUGS.filter(v => t >= v).at(-1) ?? -99, gulp = GULPS.some(v => t >= v && t < v + 3) ? 1 : 0, down = Math.exp(-(t - bit) / 2.4), full = clamp((t - FULL) / 6, 0, 1), once = (key, make, x = 0, y = 0) => ({key: key + t, make, x, y, once: true})
@@ -83,13 +84,13 @@ export function* crosses(me, g, {called = () => false} = {}) {
     if (t < CATCH) {
       const air = t >= THROW, winds = ease.both(clamp((t - THROW + 7) / 4, 0, 1)), flings = clamp((t - THROW + 2) / 2, 0, 1), shakes = air ? 0 : .8 * full * (1 - winds) * Math.sin(t * 2.4), at = air ? flight(t - THROW + 1) : {grip: mix(mix([GUN.grip[0] - 1.4 * down, GUN.grip[1] + 1.2 * down], [32, -29], winds), LOOSE.grip, flings), aim: lerp(lerp(GUN.aim - 1.4 * down + shakes, -5, winds), LOOSE.aim, flings)}
       g.grip = at.grip; g.aim = near(at.aim, 2); g.open = 0; const [x, y] = g.grip, [X, Y] = g.at(GUN.gem), gun = {aim: g.aim, from: FIST, cock, gem, load: 6, chew, gulp}, back = [], over = []; one = keys(DRESS, t); two = keys(SKIN, t)
-      if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) over.push(once("ironfinger", () => smith("three", {part: "finger", aim: gun.aim, from: FIST}), x, y))
+      if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) { back.unshift(once("thumb", () => grasp({aim: gun.aim, part: "thumb"}), x, y)); over.push(once("grasp", () => grasp({aim: gun.aim}), x, y)) }
       if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (two > 0 && two < 120) over.push(once("skin", () => eaten(two < 17.5 ? dull() : black(), [X, Y], two, 5, PALE)))
       if (head && two > 0) { const h = keys(HEAD, t), way = [head.at[0] - X, head.at[1] - Y], far = h > 0 ? lerp(STICKS, Math.hypot(...way), h) : STICKS + 34 * h; if (h > -1) over.push(once("head", () => stuck(head.sheet, head.at, way, far, h ? 0 : .8 * Math.sin(t * 1.9)), X, Y)) }
       if (one > 0 && t < FULL) over.push(once("gulps", () => mouth(gun), x, y))
       s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: (air ? .3 : .5) * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
     } else { s.act = null; const o = {cock: 1, gem: 1, crack: clamp((t - BREAKS) / 4, 0, 1), load: 6}, y = DIPS[t - CATCH] || 0; s.event = {key: "caught" + t, make: () => stands(o, y), once: true} }
-    if (t < THROW) { const a = 4 * R, w = [g.grip[0] + 16 * Math.cos(a), g.grip[1] + 16 * Math.sin(a)]; Object.assign(A, {what: "cramp", free: true, how: 2, out: 0, roll, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
+    if (t < THROW) { const w = wristAt(g.grip, g.aim); Object.assign(A, {what: "grasps", free: true, out: 0, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
     if (t < CATCH) poses(L, LEFT, t); else Object.assign(L, CATCHES, {elbow: [...HOLDS.elbow], wrist: [HOLDS.wrist[0], HOLDS.wrist[1] + (DIPS[t - CATCH] || 0)]})
     // his near head turns to what the other hand holds now, and only then
     const turns = ease.both(clamp((t - CATCH - 2) / 8, 0, 1)); sounds(me, t); Object.assign(l, {look: -1, lid: near(lerp(.3, .5, turns), 10), ear: 0, x: 0, y: 0, tip: Math.round(-12 * turns), jaw: 0}); m.look = -1; m.down = t < FULL ? .6 : t < THROW ? .4 : .2; m.lid = .2; s.hush = .45; s.hop = t === CATCH ? 1 : 0; s.chest = 0
