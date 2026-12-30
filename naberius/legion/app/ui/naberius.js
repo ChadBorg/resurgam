@@ -369,7 +369,7 @@ export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
     if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && s.data[(k + d) * 4] === M.claw)) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) s.put(x, y, M.pelt, 0, 0, -5); else continue } else if (!near) continue; else if (hard && !stem && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && s.data[(k + d) * 4] !== M.claw)) s.put(x, y, M.pelt, 0, 0, -5); else continue } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
-  s.mask = was; stem?.after()
+  s.mask = was; stem?.after(k => mine[k] && !root[k])
 }
 
 const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.pelt, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.pelt, 2.6); s.line(p.slice(n - 2), [w * .66, .8], M.claw, {lift: 1.6}) }, M.dark, -1) }
