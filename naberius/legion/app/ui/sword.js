@@ -90,7 +90,7 @@ function holds(s, [x, y], [X, Y], view, roll, aim) {
   const h = hand(s, X, Y, false, -aim), claws = (F, way) => { for (const [i, [, , c, d]] of F.entries()) if (i < 2) s.line([[c, d + .6], ...way.map(([u, v]) => [c + u, d + v])].map(to), [3, 2.2, 1], M.claw, {lift: i ? -.6 : .4}) }
   const thumb = (p, claw) => { const n = p.length / 2, top = p.slice(0, n), low = p.slice(n).reverse(), mid = k => top.map((v, i) => two(v, low[i], k)); s.poly(p.map(to), M.pelt, {flat: true, lift: 1}); shine([...mid(.12), ...mid(.8).reverse()]); s.line(low.map(([u, v]) => to([u - .3, v - .8])), 1.6, M.pelt, {lift: -5}); glint(mid(.08), -2); s.line([mid(.1).at(-2), mid(.9).at(-2)].map(to), 1, M.pelt, {lift: -3}); s.line(claw.map(to), [3, 2.4, 1], M.claw, {lift: 1.4}) }          // p: along its upper edge and back along the lower one
   const four = F => {
-    for (const [a, b, c, d, w] of F) { const x = c - a, y = d - b, l = Math.hypot(x, y), f = [x / l, y / l], n = [-f[1], f[0]], at = (e, k) => [a + f[0] * e + n[0] * k, b + f[1] * e + n[1] * k]; h.plane([at(0, w), at(l - 1.6, w), at(l + .6, w - 1), at(l + .6, 1 - w), at(l - 1.6, -w), at(0, -w)], 5); shine([at(1.6, w - .5), at(l - 2, w - .5), at(l - .8, w - 1.2), at(l - .8, 1.2 - w), at(l - 2, .5 - w), at(1.6, .5 - w)]) }
+    for (const [a, b, c, d, w] of F) { const x = c - a, y = d - b, l = Math.hypot(x, y), f = [x / l, y / l], n = [-f[1], f[0]], at = (e, k) => [a + f[0] * e + n[0] * k, b + f[1] * e + n[1] * k]; h.plane([at(0, w), at(l - 1.6, w), at(l + .6, w - 1), at(l + .6, 1 - w), at(l - 1.6, -w), at(0, -w)], 5); shine([at(2.6, w - .5), at(l - 3, w - .5), at(l - 3, .5 - w), at(2.6, .5 - w)]); shine([at(-1, w - 1), at(1.4, w - 1), at(1.4, 1 - w), at(-1, 1 - w)], -3.4); h.plane([at(l - 3, w - .4), at(l - 1, w - .4), at(l + .4, w - 1.2), at(l + .4, 1.2 - w), at(l - 1, .4 - w), at(l - 3, .4 - w)], -.8) }          // round like a finger: the knuckle has the light, the middle half of it, underneath it's dark
     for (const [i, [a, b, c, d]] of F.entries()) if (i < 3) { const [e, f, g, j] = F[i + 1]; h.seam([[(a + e) / 2 - .4, (b + f) / 2 + 1], [(c + g) / 2, (d + j) / 2 + 3], [(c + g) / 2 + (c - a) * .1, Math.max(d, j) - .6]]) }
     for (const [a, b, c, d, w] of F) { glint([[a - w + 1, b - 2.4], [(a + c) / 2 - w + 1, (b + d) / 2 - 1]], -2.6); }
   }
@@ -116,10 +116,10 @@ function holds(s, [x, y], [X, Y], view, roll, aim) {
     for (const [a, b, c, d] of [[-3, 10, -12, 15], [-8, 8.6, -15.4, 12.8]]) h.seam([[a, b], [c, d]])
     thumb([[-6, 18.8], [1.6, 18], [9.4, 15.4], [16, 10.6], [19.8, 6], [18.8, 2.8], [15.2, 3.2], [9.6, 7.8], [2, 11.4], [-5.6, 13.6]], [[18.8, 4.8], [21.8, 5.2], [24.2, 6.6]])
   }, {gap: 2})
-  // loose: his arm hangs, the sword hangs in his hooked fingers. They're long and half open, the thumb lies beside them with a gap between, only its claw rests on the guard. Measured from the wrist: down his arm, across it
+  // loose: his arm hangs, the sword hangs in his hooked fingers. The hand hangs straight down from his arm, the grip lies slantwise in it. Measured from the wrist: down his arm, across it
   const q = ([p, w]) => [-16.5 + p * .616 + w * .788, 21 - p * .788 + w * .616], Q = l => l.map(q)
   solid(s, 1, () => {
-    const F = [[[18, 7], [34, 8.4], 2.7], [[16.4, 1.4], [31, 2.6], 2.7], [[13.4, -4], [27, -3.4], 2.6], [[10.4, -8.8], [22.6, -9], 2.3]].map(([a, b, w]) => [...q(a), ...q(b), w]); claws(F, [[-.6, -2.6], [-3.6, -4]])
+    const F = [[1.6, 10.4, 7.6, -4.8, 2.7], [-3.8, 9.6, 1.8, -6.4, 2.7], [-9, 7.4, -4, -6, 2.6], [-13.2, 4.2, -9.4, -4.4, 2.3]]; claws(F, [[-1.6, -2.4], [-4.8, -3]])
     h.plane(Q([[-1, -6], [-1, 6], [5, 8], [12, 10], [18, 10.2], [21, 8.6], [18.4, 3], [15.4, -3], [12, -8], [10, -11.4], [5, -9.4]]), .2); h.plane(Q([[2, -4.4], [2, 5], [9, 7.4], [15.4, 7.6], [13.4, 1.4], [10.6, -4], [8, -8], [5, -7.4]]), 1.8); h.plane(Q([[-1, -6], [-1, 6], [2.4, 5.6], [2.4, -5.6]]), -1.6); four(F)
     for (const [a, b] of [[[14.4, 5.4], [4, 2.6]], [[12.6, .4], [3.6, -.4]], [[10, -4.4], [3.6, -3]]]) h.seam(Q([a, b]))
     thumb([[-1, 21.4], [6, 20], [12.6, 16.8], [18, 11.8], [21, 6.8], [20, 3.8], [16.6, 4.6], [12.8, 9.4], [7.4, 13.2], [1, 15.8]], [[20, 5.8], [22.6, 5.4], [25, 6.6]])
