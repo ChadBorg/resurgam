@@ -16,7 +16,7 @@ const roller = (a, j, D, x0, x1) => {
   if (e > 0 || a < x0 - (u > .3 && u < .74 ? 2 : u > .12 && u < .9 ? 1 : 0) + (soft(j * .8, D) > .6 ? 1 : 0)) return 0; const edge = Math.round(D * .66 + 1.6 * (soft(a * .16, 7) - .5) + (grain(a >> 2, 9) > .8 ? 1 : 0)); return D > 6 && j === edge ? 1 : Math.max(1, ROUND[Math.floor(u * 10)] - (soft(a * .05 + 5, 3) > .6 && u < .6 ? 1 : 0) - (grain(a >> 1, j + 40) > .95 ? 1 : 0) + (D > 6 && j === edge - 1 ? 1 : 0))
 }
 // How the wall is shoved by a blow, picture by picture, as in the drawn scenes: the papers on it go along. WILD: each of them swings a little differently
-const LIGHT = [[1, 0], [1, 1], [-1, 0], [-1, 0], [0, 0]], BIG = [[4, 2], [4, 1], [-3, -1], [-3, -1], [-2, 0], [2, 1], [2, 0], [1, 0], [-1, 0], [-1, 0], [0, 0]], WILD = CHARMS.map((p, k) => .8 + .4 * grain(k, 3))
+const LIGHT = [[1, 0], [1, 1], [-1, 0], [-1, 0], [0, 0]], BIG = [[2, 1], [2, 1], [-2, -1], [-2, 0], [-1, 0], [1, 0], [1, 0], [1, 0], [-1, 0], [-1, 0], [0, 0]], WILD = CHARMS.map((p, k) => .8 + .4 * grain(k, 3))
 export class Behind {
   constructor(root, seed = Date.now() % 1e6) {
     const c = this.canvas = document.createElement("canvas"); c.width = W; c.height = H; c.className = "behind"; c.style.cssText = "position:absolute;image-rendering:pixelated;pointer-events:none"; root.append(c); this.at = c.getContext("2d")
