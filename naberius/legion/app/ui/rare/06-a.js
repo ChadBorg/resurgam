@@ -177,11 +177,11 @@ const whole = (shut, gape) => coats[shut + "," + gape] ||= (() => { const s = ne
 // With nobody in it its front falls open, from the shoulders down to the belt, on one side further than on the other: the collar and what hangs from it are pushed outwards, and nothing is cut off. [how high above the floor, how far from the middle its edge is then]
 const GAPES = [[[133, 5], [126, 8], [118, 10], [110, 12], [103, 11.4], [98, 10.4], [94, 8], [91, 3], [86, 1], [75, 0]], [[133, 6], [127, 9], [120, 11], [111, 10.6], [104, 12.4], [97, 11], [94, 7], [90, 2], [84, 1], [75, 0]]], WAS = [[133, 20], [131, 18], [125, 13], [110, 11], [103, 8.6], [95, 6.6], [94, 11], [75, 8]], STAYS = 45          // WAS: where its edge is while somebody wears it. STAYS: as far out as this nothing moves, that's his shoulder
 const along = (L, h) => { if (h >= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (h >= L[i][0]) { const [a, x] = L[i - 1], [b, y] = L[i]; return mix(y, x, (h - b) / (a - b)) } return L.at(-1)[1] }, wider = (d, h, g) => g * (along(GAPES[d < 0 ? 0 : 1], h) + .5 * Math.sin(h * .9 + 2 * d) * (h > 92 && h < 118 ? 1 : 0))
-function opens(s, g) {
+export function opens(s, g, up = 0) {          // up: how much higher that sheet lies
   const from = s.data.slice(); for (let h = 75; h < 134; h++) for (const d of [-1, 1]) {
-    const i = x => ((s.oy - 1 - h) * s.w + (d < 0 ? -1 - x : x) + s.ox) * 4, none = x => !from[i(x) + 3] || from[i(x)] === M.dark; let a = 0, f = STAYS; while (a < STAYS && none(a)) a++; while (f > a && !from[i(f) + 3]) f--; if (a >= f) continue
+    const i = x => ((s.oy - 1 - h + up) * s.w + (d < 0 ? -1 - x : x) + s.ox) * 4, none = x => !from[i(x) + 3] || from[i(x)] === M.dark; let a = 0, f = STAYS; while (a < STAYS && none(a)) a++; while (f > a && !from[i(f) + 3]) f--; if (a >= f) continue
     const w = wider(d, h, g), o = Math.min(w, 5 * g * clamp((h - 116) / 14)), e = Math.round(a + w), z = Math.max(e + 1, Math.round(f + o)), row = Array.from({length: STAYS + 7}, (_, x) => { const v = i(Math.round(a + (x - e) * (f - a) / (z - e))); return x >= e && x <= z ? from.slice(v, v + 4) : null })
-    for (let x = 0; x < row.length; x++) if (row[x]) s.data.set(row[x], i(x)); else if (x <= Math.max(f, z)) s.data.fill(0, i(x), i(x) + 4)
+    for (let x = 0; x < row.length; x++) if (row[x]) s.data.set(row[x], i(x)); else if (up && x < e) { if (x >= a) s.data.set([M.dark, 128, 128, 80], i(x)) } else if (x <= Math.max(f, z)) s.data.fill(0, i(x), i(x) + 4)
   } return s
 }
 // What has run over his shoulders lies on the cloth, not on its edge and not in the air between. up: how much higher that sheet lies
