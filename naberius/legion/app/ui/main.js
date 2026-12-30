@@ -9,7 +9,7 @@ import {colours, fall, nail} from "./fall.js"
 import {Sleeper} from "./hung.js"
 import {row} from "./row.js"
 import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
-export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
+export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor", phone: "Phone"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor", phone: "your phone"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
 export const headOf = at => at.split(":")[0], join = (at, n) => at + (at.endsWith("/") || at.endsWith(":") ? "" : "/") + n, last = at => at.split("/").pop().replace(/^\+/, "")
 // What a copy is called where it lies now, if that's another name than it had: "same (2).txt"
 export const renamed = (name, at) => { const n = at ? at.slice(Math.max(at.lastIndexOf("/"), at.indexOf(":")) + 1) : ""; return n && n !== name ? n : "" }
