@@ -2,6 +2,8 @@
 // One dot of the canvas for each point, shown five times as large.
 import {SIGN} from "./kinds.js"
 import {MARKS} from "./marks.js"
+import {HIS} from "./his.js"
+import {paint, pair} from "./bones.js"
 import {FIRE, CANDLE} from "./light.js"
 import {unit, LIT} from "./wall.js"
 export const BONE = "#efe3cf"
@@ -23,9 +25,24 @@ function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
   keep(name, c); return c
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
+// The buttons of the controller, laid of bones as in the lowest row. letters: A and B past each other, B in front where they're the other way round. house: Home, and it's lit while it's held for him
+// The same house line for line, but lit: its lines glow, and what's alight stands in its door. While it catches fire, as in the lowest row, one can't tell for a moment that it's a house
+const hearth = () => { const p = paint("home"), d = new Uint8ClampedArray(p.d.buffer.slice(0)); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const i = 4 * (y * p.w + x), v = d[i], door = (x === 10 || x === 11) && (y === 14 || y === 15); if (!d[i + 3] || Math.hypot(x - 11, y - 12) > 6.3) continue; const c = door ? [255, 201, 128] : v > 0x90 ? [236, 88, 50] : v > 0x40 ? [122, 28, 20] : v > 0x18 ? [44, 14, 8] : [18, 6, 4]; for (let k = 0; k < 3; k++) d[i + k] = c[k] } return {...p, d: new Uint32Array(d.buffer)} }
+const BONY = {letters: () => pair(1), "letters-": () => pair(0), house: hearth, "house-": () => paint("home")}
+const large = name => !!HIS[name] || !!BONY[name], known = name => large(name) || !!SIGN[name]
 // The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
-export const sign = (name, head = "") => { const c = cut(11, 11, "sign"); c.dataset.sign = SIGN[name] ? name : "other"; c.dataset.head = HOT[head] ? head : ""; return shine(c, 0) }
-export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h, name: c.dataset.sign + h + lit}) }
+export const sign = (name, head = "") => { if (!known(name) && known(name.replace(/-$/, ""))) name = name.replace(/-$/, ""); const own = large(name), k = own || SIGN[name] ? name : "other", c = own ? cut(...LARGE, "sign") : cut(SIGN[k][0].length, SIGN[k].length, "sign"); c.dataset.sign = k; c.dataset.head = HOT[head] ? head : ""; return shine(c, 0) }
+// The same sign in its other state, for a setting switched on or off. However fast somebody switches, it changes twice in a second at most: nothing bright may flash
+export const turned = (c, name) => { if (!large(name)) return; c.goal = name; const w = c.since ? c.since + 450 - performance.now() : 0; if (w <= 0) turns(c); else c.late ||= setTimeout(turns, w, c) }
+const turns = c => { clearTimeout(c.late); c.late = 0; if (c.dataset.sign === c.goal) return; const lit = c.lit, k = c.goal === "letters" ? 1 : 0; c.dataset.sign = c.goal; c.since = performance.now(); if (/^letters/.test(c.goal) && c.isConnected) return pass(c, k, 1); c.lit = null; shine(c, lit) }
+// A and B go past each other, a quarter of a second
+const pass = (c, to, n) => { if (n > 5 || !c.isConnected || c.dataset.sign !== (to ? "letters" : "letters-")) { const l = c.lit; c.lit = null; return shine(c, l) } bony(c, c.lit, pair(to ? n / 6 : 1 - n / 6), "pass" + (to ? n : 6 - n)); setTimeout(pass, 42, c, to, n + 1) }
+export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; if (HIS[c.dataset.sign]) return drawn(c, lit); if (BONY[c.dataset.sign]) return bony(c, lit, null, c.dataset.sign); return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h, name: c.dataset.sign + h + lit}) }
+// What he does himself is drawn in many tones, not cut in. Beside the candle it gets lighter, and where the candle stands warm
+const LARGE = [22, 19], TONES = {k: "08070b", 1: "17151e", 2: "252231", 3: "3a3648", 4: "6f6884", 5: "857b96", 6: "b7abc2", 7: "ece2ea", a: "1b1719", b: "2d2528", c: "4a3f3d", d: "75655b", e: "a3917f", o: "38101a", r: "5c0f1a", R: "a81c2a", Q: "f0503f", q: "ffc09a", g: "5f4420", G: "a87c34", H: "e8bd62", w: "3e3338", x: "8b7f74", y: "c9bca6"}
+const GLOW = [[.84, .84, .84], [.95, .94, .93], [1.3, 1.13, .98]], NEAR = GLOW.map(m => Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, `rgb(${m.map((f, i) => Math.min(255, Math.round(parseInt(v.slice(2 * i, 2 * i + 2), 16) * f)))})`])))
+const drawn = (c, lit) => stamp(c, "his " + c.dataset.sign + lit, g => { const r = HIS[c.dataset.sign], at = (x, y) => TONES[r[y]?.[x]]; for (let y = -1; y <= LARGE[1]; y++) for (let x = -1; x <= LARGE[0]; x++) { const on = at(x, y); if (!on && !at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1)) continue; g.fillStyle = on ? NEAR[lit][r[y][x]] : "#030204"; g.fillRect(x + 1, y + 1, 1, 1) } })
+const bony = (c, lit, p, name) => stamp(c, "bones " + name + lit, g => { p ||= BONY[c.dataset.sign](); const o = new ImageData(new Uint8ClampedArray(p.d.buffer.slice(0)), p.w, p.h); for (let i = 0; i < o.data.length; i++) if (i % 4 < 3) o.data[i] = Math.min(255, o.data[i] * GLOW[lit][i % 4]); g.putImageData(o, Math.round((c.width - p.w) / 2), Math.round((c.height - p.h) / 2)) })
 const HOT = {box: "#e0665c", go: "#74aef0", thor: "#5fd09a"}
 // The seal of a device. how: "off", "" for there, "open" for the one whose files these are, "lit" where the candle stands
 export const seal = (head, how = "") => { const b = MARKS[head].blocks, c = cut(Math.max(...b.map(r => r.length)), b.length, "seal"); c.dataset.head = head; return ink(c, how) }
