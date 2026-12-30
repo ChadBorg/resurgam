@@ -27,7 +27,7 @@ export class Hands {
   show(s) {
     if (s.state !== "on" && s.state !== "again") { this.lets(); if (this.box) { this.covering(false); const b = this.box; this.went = this.stones.leaves(() => b.remove(), left => this.shuts(left)) } this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     const fresh = !this.box; if (fresh) {
-      this.went?.(); this.went = null; this.had = this.noted = this.hand = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.first = el("em"); this.others = btn(this.first, () => this.maps(1 - this.nth)); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
+      this.went?.(); this.went = null; this.had = this.noted = this.hand = this.paper = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.first = el("em"); this.others = btn(this.first, () => this.maps(1 - this.nth)); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(says(w).w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
       this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", onfocus: () => this.writes(true), onblur: () => { this.writes(false); if (this.android) setTimeout(() => { if (this.android) this.puts(true) }, 250) }, oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
       this.pic = says("", "Picture: "); this.quality = btn(this.pic.all, () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.snd = says("Sound", "", ": on"); this.loud = btn(this.snd.all, () => Shell.seeing({sound: !this.s.sound})); this.leave = btn(says("Leave").w, () => Shell.unsee()); this.why = el("p", {class: "under"}); this.other = btn(says("Other monitor").w, () => Shell.seeing({monitor: true})); this.moreword = says(""); this.letters = [["Esc", 1], ["Tab", 15], ["Windows", 125]].map(([w, k]) => btn(says(w).w, () => Shell.steer.key(k))).concat(this.more = btn(this.moreword.w, () => this.ours ? this.puts(true) : this.rowed(!this.row)), el("div", {class: "slot", onclick: () => this.line.focus()}, asks(this.line))); this.wayword = says(""); this.way = btn(this.wayword.w, () => Shell.seeing({to: this.s.to})); for (const b of [this.other, this.way]) b.classList.add("leads"); this.turn.append(this.other, this.way); this.more.classList.add("small"); this.foot = el("div", {class: "foot"}); this.keys = el("div", {class: "keys"}, this.letters)
@@ -60,7 +60,7 @@ export class Hands {
     const s = this.s, can = x => (s.steer || []).includes(x); this.ours = s.hand === "mouse" && can("keys"); const on = this.ours && this.keyboard && !this.android && !s.asks
     if (on && !this.board) { this.board = new Board(this.box, {head: s.see}); this.board.box.append(this.told); this.typing = new Typing(this.board, Shell.steer, {feels: () => { Shell.feel?.("tap"); if (this.s.state === "on") this.lays(false) }, own: id => id === "android" ? this.androids() : this.puts(false)}) }
     if (!on) this.covering(false); if (this.board) { this.typing.inGame(s.where === "game" || !!s.plays); this.typing.awake(on && s.state === "on"); this.board.burns(s.see); this.board.box.hidden = !on } if (on) { this.covering(true); this.lays() } this.pad.hidden = on || !!s.asks; if (on) this.keys.hidden = true
-    this.moreword.w.textContent = this.ours ? "Keyboard" : "F1-F12"; this.more.classList.toggle("on", !this.ours && !!this.row); this.fs.hidden = this.ours || !this.row || this.keys.hidden; this.pad.classList.toggle("rowed", !this.fs.hidden); if (this.fs.hidden) this.ups(); this.foot.hidden = this.keys.hidden && (this.turn.hidden || this.other.hidden && this.way.hidden); this.stones.goes()
+    this.moreword.w.textContent = this.ours ? "Keyboard" : "F1-F12"; this.more.classList.toggle("on", !this.ours && !!this.row); this.fs.hidden = this.ours || !this.row || this.keys.hidden; this.pad.classList.toggle("rowed", !this.fs.hidden); if (this.fs.hidden) this.ups(); this.foot.hidden = this.keys.hidden && (this.turn.hidden || this.other.hidden && this.way.hidden); this.stones.goes(); this.hung()
   }
   // The keyboard lies over all of the cave, and it's told: covers(true) when nothing of it is to be seen any more, covers(false) before the first of it is
   covering(on) { if (!!this.full === on) return; this.full = on; if (!on) this.covers?.(false); this.box.classList.toggle("full", on); this.strip?.bar.shown(on); if (on) this.covers?.(true) }
@@ -84,10 +84,12 @@ export class Hands {
   lets() { this.ups(); this.typing?.lets() }
   // A tap on its button is none on the pad behind it, or it would click over there
   maps(n) { this.nth = n; this.first.textContent = n ? "The first five" : "All buttons"; fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), this.others) }
-  // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
-  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.helps?.(on) }
+  // Whether the sentence is to be seen
+  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.hung() }
   // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
-  panel() { this.tells.hidden = this.map.hidden && this.says.hidden; this.fits() }
+  panel() { this.tells.hidden = this.map.hidden && this.says.hidden; this.tells.classList.toggle("wide", !this.map.hidden); this.fits() }
+  // helps(on, wide): whoever hangs that panel on something hears of it (the wall behind). wide: the table is on it, so it needs the large paper. While the Go asks something, or our keyboard lies over it, nothing hangs there
+  hung() { const wide = !this.map.hidden, on = !this.pad.hidden && !this.tells.hidden, now = `${on}${wide}`; if (now === this.paper) return; this.paper = now; this.helps?.(on, wide) }
   // The longest sentence under the list is a little taller than its place: then both stand closer together, or its upper and lower edge would be cut off
   fits() { const t = this.tells, p = this.pad; t.classList.remove("tight"); if (t.offsetHeight && t.offsetHeight > p.clientHeight - (parseFloat(getComputedStyle(p).paddingBottom) || 0)) t.classList.add("tight") }
   // What the Thor feels of itself. How full it is stands over the keyboard
@@ -102,12 +104,12 @@ export class Hands {
   track(e) {
     const all = new Map(); let own = null, begun = 0, far = 0, most = 0, held = false, wait = 0
     e.addEventListener("pointerdown", p => {
-      if (!e.dataset.on) return; if (p.isPrimary) own = null; if (!all.size && !own && p.target?.closest?.("button")) { own = p; return } const takes = q => { e.setPointerCapture(q.pointerId); all.set(q.pointerId, [q.clientX, q.clientY]) }, first = !all.size, on = own; own = null; if (on) tries(() => takes(on)); takes(p); if (!first) { most = Math.max(most, all.size); return clearTimeout(wait) }
+      this.touches?.(); if (!e.dataset.on) return; if (p.isPrimary) own = null; if (!all.size && !own && p.target?.closest?.("button")) { own = p; return } const takes = q => { e.setPointerCapture(q.pointerId); all.set(q.pointerId, [q.clientX, q.clientY]) }, first = !all.size, on = own; own = null; if (on) tries(() => takes(on)); takes(p); if (!first) { most = Math.max(most, all.size); return clearTimeout(wait) }
       this.used = true; this.helping(false); begun = performance.now(); far = 0; most = all.size; wait = setTimeout(() => { if (far > 8 || most > 1) return; held = true; Shell.feel?.("tap"); Shell.steer.click(0, true) }, 350)
     })
     e.addEventListener("pointermove", p => {
       if (own?.pointerId === p.pointerId) own = p; const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
-      all.set(p.pointerId, [p.clientX, p.clientY]); far += way; if (all.size > 1) return Shell.steer.wheel(-dx * 4, dy * 4); const quick = 1.6 + Math.min(2.4, way / 9); Shell.steer.move(dx * quick, dy * quick)
+      this.touches?.(); all.set(p.pointerId, [p.clientX, p.clientY]); far += way; if (all.size > 1) return Shell.steer.wheel(-dx * 4, dy * 4); const quick = 1.6 + Math.min(2.4, way / 9); Shell.steer.move(dx * quick, dy * quick)
     })
     const up = p => { if (own?.pointerId === p.pointerId) own = null; if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && (most < 2 || performance.now() - begun < 300)) Shell.steer.click(most > 1 ? 1 : 0); held = false }
     e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up)

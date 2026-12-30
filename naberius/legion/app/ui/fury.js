@@ -94,7 +94,7 @@ export function* bothers(me, g = Stage(me)) {
     s.book.y = lies + Math.round(KNEES * ease.in(clamp((t - SLAP - 1) / 5, 0, 1))); if (t === SLAP + 6) { me.onSound?.("laid", .7); s.hem = 1 } if (t === SLAP + 8) s.hem = 0
     // and all at once there's the gun
     if (t >= DRAW - WAKES && t < DRAW) wakes(me, g, t - DRAW)
-    if (t >= DRAW) { if (made.next().done) { g.made = true; g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
+    if (t >= DRAW) { if (made.next().done) { g.made = true; const n = t - DRAW - LONG + 1; g.aim = GUN.aim + 3.4 * Math.sin(.9 * n) * Math.exp(-n / 3.6); g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
     yield 1
   }
   return g
