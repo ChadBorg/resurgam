@@ -44,7 +44,7 @@ async function world(pc) {
   return w
 }
 const now = Date.now() / 1000, iso = t => { const d = new Date(t * 1000), two = x => String(x).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }, today = iso(now), old = "2026-01-05"
-const line = (id, more = {}) => ({id, head: "thor", at: now - 60, first: today + "T09:14", last: today + "T21:02", times: 1, kind: "copy", what: "Copy failed: a.jpg", did: "It broke off on the way.", do: "Start it again.", copy: "", new: true, ...more})
+const line = (id, more = {}) => ({id, head: "thor", at: now - 60, first: today + "T09:14", last: today + "T21:02", times: 1, kind: "copy", what: "“a.jpg” didn't arrive", did: "From your Go to your Thor. It broke off on the way.", do: "Start it again.", copy: "", new: true, ...more})
 const day = (d, lines, letter = {}, beyond = 0) => ({day: d, lines, beyond, letter: {state: "", when: null, lines: 0, new: lines.length, answer: null, ...letter}})
 const list = (days, more = {}) => ({clock: now, days, heard: {box: now, go: now, thor: now}, left: null, first: true, ...more})
 const posts = w => w.asked.filter(a => a[0] === "POST").map(a => [a[1], a[2]])
@@ -58,7 +58,7 @@ await w.open()
 want("opened: the page behind it is out of reach", [w.ids.ills.hidden, w.ids.all.inert], [false, true])
 want("a card for each day", w.days().map(d => d.kids[0].textContent), ["Today", new Date(old + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})])
 const at = t => new Date("2026-01-05T" + t + "Z").toLocaleTimeString([], {hour: "numeric", minute: "2-digit", timeZone: "UTC"})
-want("the place's own time, and how often", [w.text().includes(`Your Thor, ${at("21:02")}, 5 times since ${at("09:14")}`), w.text().includes(`Your Thor, ${at("00:05")}Copy`) || w.text().includes(`Your Thor, ${at("00:05")}It broke`)], [true, true])
+want("the place's own time, and how often", [w.text().includes(`Your Thor, ${at("21:02")}, 5 times since ${at("09:14")}`), w.text().includes(`Your Thor, ${at("00:05")}Copy`) || w.text().includes(`“a.jpg” didn't arriveYour Thor, ${at("00:05")}From your Go to your Thor. It broke`)], [true, true])
 want("what a stranger wrote is only text", [w.text().includes("<img src=x onerror=alert(1)> & Maria"), w.ids.illlist.all(k => k.tag === "img" || k.tag === "a").length], [true, 0])
 want("and what isn't in the list is counted", w.text().includes("And 3 more that aren't in the list."), true)
 await w.tick(); await w.tick()

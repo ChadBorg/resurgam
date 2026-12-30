@@ -873,6 +873,27 @@ def shows(name):
     return re.sub(r"\s+", " ", tidy(re.sub(r"[\r\n\t\v\f]", " ", name), 400)) or "?"
 
 
+def short(name, most):
+    """A name where there is little room: its middle goes, so its beginning and its ending can still be read. most counts as the app does, in UTF-16, and a sign of several parts, an emoji or a letter with its accent, is never cut in two."""
+    units = lambda t: len(t.encode("utf-16-le", "surrogatepass")) // 2; flag = lambda c: "\U0001f1e6" <= c <= "\U0001f1ff"; signs, front, back = [], "", ""
+    if units(name) <= most:
+        return name
+    for c in name:
+        if signs and (unicodedata.category(c)[0] == "M" or c in "\u200c\u200d" or signs[-1][-1] == "\u200d" or "\U0001f3fb" <= c <= "\U0001f3ff" or "\U000e0020" <= c <= "\U000e007f" or flag(c) and len(signs[-1]) == 1 and flag(signs[-1])):
+            signs[-1] += c
+        else:
+            signs.append(c)
+    for s in reversed(signs):
+        if units(s + back) > most // 2 - 1:
+            break
+        back = s + back
+    for s in signs:
+        if units(front + s + back) >= most:
+            break
+        front += s
+    return f"{front.rstrip()}…{back.lstrip()}"
+
+
 def join(at, name):
     """Puts a place together."""
     return at + ("" if at.endswith("/") else "/") + name
@@ -3291,30 +3312,27 @@ class Hooks:
 # ------------------------------------------------------------------ what didn't work
 THE = {"box": "the PC", "go": "your Go", "thor": "your Thor", "phone": "your phone"}
 BUILTIN = {n for n in dir(builtins) if isinstance(getattr(builtins, n), type) and issubclass(getattr(builtins, n), BaseException)}
-FAULTS = {                                       # {kind: {why: (what the owner reads, what Legion did, what the owner can do)}}. {on}: the device. {see}: the one whose screen it is
-    "closed": {"broke": ("Legion closed by itself on {on}", "Something in it broke. It starts again by itself, or when you open it.", ""),
-               "crash": ("Legion closed by itself on {on}", "It broke off without a word. It starts again by itself, or when you open it.", ""),
-               "stuck": ("Legion couldn't start on {on}", "It can't get at its settings. It tries again by itself.", "If it stays like that, restart that device."),
-               "frozen": ("Legion froze on {on}", "It didn't answer any more, so it was ended.", "Open it again."),
-               "memory": ("Legion was closed on {on}", "The memory was full, so the system ended it.", "If that happens often, close other big apps.")},
-    "copy": {"full": ("Copy failed: {name}", "There was no room for it on {to}.", "Make room there, then start it again."),
-             "gone": ("Copy failed: {name}", "It isn't there any more.", ""),
-             "stays": ("Copy failed: {name}", "It can't be put there.", "Pick another folder."),
-             "many": ("Copy failed: {name}", "That was too much for one copy.", "Take the folders in it one by one."),
-             "late": ("Copy failed: {name}", "Nobody fetched it for 60 days, so it isn't kept any longer.", "Send it once more if it should still go there."),
-             "broken": ("Copy failed: {name}", "It broke off on the way.", "Start it again.")},
-    "errand": {"cut": ("Errand failed: {name}", "", ""), "long": ("Errand failed: {name}", "", ""), "silent": ("Errand failed: {name}", "", ""), "signed": ("Errand failed: {name}", "", ""),
-               "full": ("Errand failed: {name}", "", ""), "handing": ("Errand failed: {name}", "", ""), "broke": ("Errand failed: {name}", "", ""), "other": ("Errand failed: {name}", "", "")},
-    "update": {"never": ("Update {number} didn't go in", "It didn't run on this PC, so the old one is back. That one isn't tried again.", "Nothing: the next one comes by itself."),
-               "later": ("Update {number} didn't go in yet", "It couldn't be put in, so the old one stays. It's tried again by itself.", ""),
-               "full": ("An update couldn't be fetched", "The PC's disk is full. The old one still runs.", "Make room on the PC."),
-               "odd": ("An update wasn't taken", "What came wasn't what Legion's maker signed, so nothing was touched. It's looked for again by itself.", "")},
-    "sight": {"broken": ("The picture of {see} stopped", "The line broke.", "Open it again."),
-              "unreached": ("The picture of {see} didn't come", "The two devices couldn't reach each other.", "Look whether Tailscale is on, on both."),
-              "engine": ("The picture of {see} didn't come", "Apollo, which shows the PC's screen, didn't answer.", "Look whether Apollo runs on the PC.")},
-    "sound": {"broken": ("The sound of {see} stopped", "The line broke.", "Open it again."), "device": ("The sound of {see} stopped", "This device didn't play it any more.", "Open it again.")},
-    "line": {"tears": ("The line of {on} kept breaking", "It came back by itself each time.", "On a phone's hotspot it helps to have the phone close by.")},
-    "other": {"broke": ("Something in Legion broke on {on}", "The rest went on.", "")}}
+FAULTS = {                                       # {kind: {why: (what it was, what Legion did, what the owner can do)}}. What it was has 32 letters at most, with everything in it, and doesn't say on which device: that stands below it
+    "closed": {"broke": ("Legion closed by itself", "Something in it broke. It starts again by itself, or when you open it.", ""),
+               "crash": ("Legion closed by itself", "It broke off without a word. It starts again by itself, or when you open it.", ""),
+               "stuck": ("Legion couldn't start", "It can't get at its settings. It tries again by itself.", "If it stays like that, restart that device."),
+               "frozen": ("Legion froze", "It didn't answer any more, so it was ended.", "Open it again."),
+               "memory": ("Legion was closed", "The memory was full, so the system ended it.", "If that happens often, close other big apps.")},
+    "copy": {why: ("{name} didn't arrive", did, do) for why, did, do in (
+             ("full", "There was no room for it on {to}.", "Make room there, then start it again."), ("gone", "It isn't there any more.", ""), ("stays", "It can't be put there.", "Pick another folder."),
+             ("many", "That was too much for one copy.", "Take the folders in it one by one."), ("late", "Nobody fetched it for 60 days, so it isn't kept any longer.", "Send it once more if it should still go there."),
+             ("broken", "It broke off on the way.", "Start it again."))},
+    "errand": {why: ("An errand came to nothing", "", "") for why in ("cut", "long", "silent", "signed", "full", "handing", "broke", "other")},
+    "update": {"never": ("Legion couldn't renew itself", "The new version {number} didn't run on your PC, so the old one is back. The new one isn't tried again.", "Nothing: the next one comes by itself."),
+               "later": ("Legion couldn't renew itself yet", "The new version {number} couldn't be put in, so the old one stays. It's tried again by itself.", ""),
+               "full": ("Legion couldn't renew itself", "The PC's disk is full, so the new version couldn't be fetched. The old one still runs.", "Make room on the PC."),
+               "odd": ("Legion couldn't renew itself", "What came wasn't what Legion's maker signed, so nothing was touched. It's looked for again by itself.", "")},
+    "sight": {"broken": ("{see} screen stopped", "The line broke.", "Open it again."),
+              "unreached": ("{see} screen didn't come", "The two devices couldn't reach each other.", "Look whether Tailscale is on, on both."),
+              "engine": ("{see} screen didn't come", "Apollo, which shows the PC's screen, didn't answer.", "Look whether Apollo runs on the PC.")},
+    "sound": {"broken": ("{hear} sound broke off", "The line broke.", "Open it again."), "device": ("{hear} sound broke off", "The device you were on didn't play it any more.", "Open it again.")},
+    "line": {"tears": ("{side} and PC lost each other", "The line broke again and again. It came back by itself each time.", "On a phone's hotspot it helps to have the phone close by.")},
+    "other": {"broke": ("Something in Legion broke", "The rest went on.", "")}}
 PLAIN = {                                       # the same for the letter. Nothing goes into it that isn't a number or stands in here
     "closed": {"broke": "Legion closed by itself: something in it broke", "crash": "Legion closed by itself, without a word", "stuck": "Legion couldn't start, it can't get at its settings", "frozen": "Legion froze and was ended",
                "memory": "the system ended Legion, the memory was full"},
@@ -3472,7 +3490,7 @@ class Failed:
     @never_mind
     def errand(self, e):
         said = e["problem"] or ""
-        self.add("box", "errand", next((why for why, sign_ in self.SIGNS if sign_ in said), "other"), name=f"\"{brief(shows(e['words']), 80)}\"", said=tidy(said, 300), same_=e["id"])
+        self.add("box", "errand", next((why for why, sign_ in self.SIGNS if sign_ in said), "other"), name=brief(shows(e["words"]), 80), said=tidy(said, 300), same_=e["id"])
 
     SIGNS = (("cut", "switched off in the middle"), ("long", "That took more than"), ("silent", "Claude went quiet"), ("signed", "sign in"), ("full", "disk is full"), ("handing", "handing it over broke"), ("broke", "Something in me broke"),
              ("broke", "Something went wrong in the mother box itself"))
@@ -3598,13 +3616,17 @@ class Failed:
     # reading it
     def words(self, l):
         """What the owner reads: what it was, what Legion did, what they can do."""
-        fill = {"on": THE[l["head"]], "see": THE.get(l["see"], "another screen"), "to": THE.get(l["to"], "that device"), "name": l["name"], "number": version(l["number"])}
-        what, did, do = (re.sub(" +", " ", t.format(**fill)) for t in FAULTS[l["kind"]][l["why"]])
+        many = l["kind"] == "copy" and l["times"] > 1 and l["of"].split(" ")[-1] != l["copy"]; name = short(l["name"], 16)         # with “” and " didn't arrive" that makes 32
+        see = cap(SAY[l["see"]]) + "'s" if l["see"] else ""
+        fill = {"see": see or "Another", "hear": see or "The", "side": SAY[l["head"]][4:], "to": THE.get(l["to"], "that device"), "name": f"{l['times']} copies" if many else f"“{name}”", "number": version(l["number"])}
+        what, did, do = (re.sub(" +", " ", t.format(**fill)) for t in FAULTS[l["kind"]][l["why"]]); did = l["said"] or did
         if l["kind"] == "copy":
-            many = l["times"] > 1 and l["of"].split(" ")[-1] != l["copy"]
-            what += (" and others" if many else "") + (f", from {THE[l['from']]} to {THE[l['to']]}" if l["from"] and l["to"] else "")
+            way = ", ".join(filter(None, [f"“{l['name']}”" + (" and others" if many else "") if many or name != l["name"] else "", f"from {THE[l['from']]} to {THE[l['to']]}" if l["from"] and l["to"] else ""]))
+            did = f"{cap(way)}. {did}" if way else did
             do = do if "start it again" not in do.lower() or self.again(l) else "Copy them once more." if many else ""
-        return cap(what), l["said"] or did, do
+        elif l["kind"] == "errand" and l["name"]:
+            did = f"You asked: “{l['name']}”. {did}".rstrip()
+        return what, did, do
 
     def again(self, l):
         """The number of a copy that can be started again. Not that of one among many: the others would stay behind."""
