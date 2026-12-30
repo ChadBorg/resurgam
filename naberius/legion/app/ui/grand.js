@@ -137,41 +137,42 @@ const FACE = [
   "r......................",
   "rr..................rr.",
   "ror................rpr.",
-  "roprr.............rppr.",
-  "ro#ppr...........rpppr.",
-  "ro#pppr.........rppp#r.",
-  "ro##pppr.......rpppp#r.",
-  ".ro#ppppr.....rPppp#r..",
-  ".ro##pppPoooLoooPpp#r..",
-  "..ro##PPoooLLooooP##r..",
-  "..#o#######LLL#####r...",
-  "..#o##eee##LLL#eee#r...",
-  "..####eEe###LL#eEe#r...",
-  "...o######nPPn####r....",
-  "...ro######nn####r.....",
-  "....rrWWddddddWWr......",
-  "......WW.dddd.WW.......",
-  "......WW..dd..WW.......",
-  ".......W......WW.......",
-  ".......W.......W......."]
+  "rodpr.............rPdr.",
+  "ro#dPr...........rPd#r.",
+  "ro#ddPr.........rPdd#r.",
+  "ro##ddPr.......rPdd##r.",
+  ".ro#d##Pr.....rP##d#r..",
+  ".ro####oPonnnooPo###r..",
+  "..ro#QQo#Qn#Q#oQQo#r...",
+  "..#o###QQ##Qo#QQ###r...",
+  "..#o#eeoo#Qoo#oooeer...",
+  "..####eEe##Qo##eEe#r...",
+  "...o###eo#n#n#oe##r....",
+  "...ro##Q##n##n##Q#r....",
+  "....rBBBddddddBBBr.....",
+  ".....BBBn.dddd.BBb.....",
+  "......BBn..dd..Bb......",
+  "......bB.......B.......",
+  ".......B...............",
+  ".......b..............."]
 // The same head when it pulls: mouth torn open, the lower jaw hanging, and when it has been torn back: ears flat, eyes shut to slits, teeth deeper in the stone
 const CRY = [
   "rr.....................",
   "ror.................rr.",
-  "ropr...............rpr.",
-  "ro#ppr............rpppr",
-  ".ro#pppr........rppp#r.",
-  ".ro##pppr......rpppp#r.",
-  "..ro#ppppr....rPppp#r..",
-  "..ro##pppPooLooPpp#r...",
-  "...ro##PoooLLoooP##r...",
-  "..#o###ee##LLL##ee#r...",
-  "..#o##eEEe#LLL#eEEer...",
-  "..#####ee#nPPn##ee#r...",
-  "...o##WWr##nn##rWWr....",
-  "...o##WWddddddddWWr....",
-  "....r#.WddddddddW.r....",
-  "....ro..dddddddd.#r....",
+  "rodpr..............rpr.",
+  "ro#dPr............rPd#r",
+  ".ro#dPr..........rPd#r.",
+  ".ro#ddPr........rPd##r.",
+  "..ro#ddPr......rPd##r..",
+  "..ro##d#Ponnoo#P#d##r..",
+  "...ro#QQo#Qn#QoQQ##r...",
+  "..#o#eeoQ##Qo#QooeEr...",
+  "..#o##eEEe#Qo#eEEe#r...",
+  "..######ee#n#n#ee##r...",
+  "...o##BBr#n##n##BBr....",
+  "...o##BBBdddddddBBr....",
+  "....r#BBddddddddBbr....",
+  "....ro.Bddddddd.B#r....",
   "....r#W.ddRRRRdd.Wr....",
   ".....roW.dRRRRd.Wr.....",
   ".....r#W..RRRR.#Wr.....",
@@ -180,26 +181,24 @@ const CRY = [
   ".........rrrrr........."]
 const TORN = [
   "rrr.................rrr",
-  "ropprr...........rrpppr",
-  "r#ppppprr.....rrppppp#r",
-  ".rr#ppppp#...#ppppp#rr.",
-  "...rro##ppoooopp##rr...",
-  "...ro#####oLLo#####r...",
-  "..#o#ee####LL####eer...",
-  "..#o###ee##LL##ee##r...",
-  "..#o#ee####LL####eer...",
-  "...o######nPPn####r....",
-  "...ro#WW##dnnd##WWr....",
-  "....rrWWddddddddWWr....",
-  "......WW.dddddd.WW.....",
-  "......WW..dddd..WW.....",
-  ".......W........W......",
-  ".......W........W......"]
-const CALM = FACE.map((r, i) => i === 11 ? "..#o##ooo##LLL#ooo#r..." : i === 12 ? "..####mmm###LL#mmm#r..." : r), WIDE = FACE.map((r, i) => i === 10 ? "..#o##eee##LLL#eee#r..." : i === 11 ? "..#o##eEE##LLL#eEE#r..." : i === 12 ? "..####eee###LL#eee#r..." : r)
-const BENT = ["", "", "", "rrr.................rrr", "ropprr...........rrpppr", ".ro#pppr........rppp#r.", ".ro##pppr......rpppp#r.", "..ro#pppPr....rPppp#r..", "..ro##ppPooLooPppp#r..."].map(r => r || ".".repeat(23)), HURT = FACE.map((r, i) => BENT[i] || (i === 10 ? "..#o##oo###LLL#oo##r..." : i === 11 ? "..#o##ee###LLL##ee#r..." : i === 12 ? "..######e###LL#e###r..." : r))
-// The inside of the ears is only bright towards the tip and the outer edge
-const quiet = R => R.map((r, i) => (i < 3 ? r : r.replace(/pp([r#P])(?=\.|r)/, "pP$1").replace(/([.r])([r#])pp/, "$1$2Pp")))
-const LOOK = {m: [M.eye, -.5], R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1],  w: [M.white, .4], L: [M.batEar, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
+  "rodPrr...........rrPdor",
+  "r##dddPrr.....rrPddd##r",
+  ".rr##ddd#Qnn#Q#ddd##rr.",
+  "...rro##QQQo#QQQ##rr...",
+  "...roQ####Qo#o###Qr....",
+  "..#oQQ##eQ#Qo#Qe#QQr...",
+  "..#o##eee##Qo##eee#r...",
+  "..#o#ee#oo#n#n#oo#mr...",
+  "...o##QQ##n#n##QQ#r....",
+  "...ro#BBB#dnnd#BBr.....",
+  "....rrBBBdddddBBBr.....",
+  "......BBB.dddd.BBb.....",
+  "......bBB..dd..Bb......",
+  ".......BB......B.......",
+  ".......bB..............",
+  "........b.............."]
+const CALM = FACE.map((r, i) => ({11: "..#o#mmoo#Qoo#ooommr...", 12: "..####mmm##Qo##mmm#r...", 13: "...o###oo#n#n#oo##r...."})[i] || r), WIDE = FACE.map((r, i) => ({10: "..#oee#QQ##Qo#QQoeer...", 11: "..#oeEEoo#Qoo#oooEEr...", 12: "..###eEEe##Qo##eEEer...", 13: "...o###ee#n#n#ee##r...."})[i] || r), HURT = FACE.map((r, i) => ({0: ".......................", 1: ".......................", 2: ".......................", 3: "rrr.................rrr", 4: "rodPrr...........rrPdor", 5: ".ro#dPr.........rPd##r.", 6: ".ro##ddPr......rPdd##r.", 7: "..ro##ddPr....rPd###r..", 8: "..ro##Q#PonnooP#Q##r...", 9: "..ro#QQo#Qn#Q#oQQo#r...", 10: "..#oQQ###e#Qo#e##QQr...", 11: "..#o##eee##Qo##eee#r...", 12: "..###ee#oo#Qo#oo#e#r..."})[i] || r)
+const LOOK = {B: [M.bone, 3], b: [M.bone, .6], Q: [M.batRim, -2], m: [M.eye, -.5], R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1], w: [M.white, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
 // Its wing, hung up in the bend by the claw of its thumb, the lit stone behind it. As with a real one before a lamp: the light sits in the skin where the lamp is nearest and dies away to the edge, the finger bones
 // come out of one point, thin and dark, and between their tips the edge hangs in. The digits are how much light comes through (glow moves them all), k and K its bones, c the claws. It never covers a dot of the old claw
 const WING = [
@@ -292,16 +291,16 @@ export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .
   halo(s, ...C, size); stone(s, ...C, {a, b, open, lit, size})
   if (pull > .3) for (const [x, y, u, v, w] of [[5.4, 15, -5.6, -9.6, .9], [9.6, 18.4, -1, -13.4, 1.3], [13.4, 18.4, 2.6, -13.4, .9], [17.4, 15, 7, -10.4, 1.1]]) { const p = [H[0] + x, H[1] + y], q = [C[0] + u, C[1] + v]; s.line([q, two(q, p, .3), two(q, p, .7), p], [w + 1, w * .7, .6, .8], M.eye, {lift: -.6}) }          // what still holds it: thick where it grows out of the stone, thin at the end
   wingarm(s, arm)
-  s.rows(quiet(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : pulse > .7 ? WIDE : pulse > .25 ? FACE : CALM), ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (torn > .5) { const o = old(); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = (y * o.w + x) * 4, X = x - o.ox, Y = y - o.oy; if (!o.data[i + 3] || Y > (X < 2 ? -139 : -136) || X < -3 || X > 9) continue; const [u, v] = grip(Y, X); s.data.set(o.data.subarray(i, i + 4), ((Y + v + s.oy) * s.w + X + u + s.ox) * 4) } }          // the old claw reaches over its skull and presses it down
+  s.rows(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : pulse > .7 ? WIDE : pulse > .25 ? FACE : CALM, ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (torn > .5) { const o = old(); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = (y * o.w + x) * 4, X = x - o.ox, Y = y - o.oy; if (!o.data[i + 3] || Y > (X < 2 ? -139 : -136) || X < -3 || X > 9) continue; const [u, v] = grip(Y, X); s.data.set(o.data.subarray(i, i + 4), ((Y + v + s.oy) * s.w + X + u + s.ox) * 4) } }          // the old claw reaches over its skull and presses it down
   hold(s); if (foot) splinted(s)
   if (fold) folds(s, fold, phase, C); cast(s, pulse, C, size)
   if (torn > .5) { for (const [x, y, h, l] of [[10, 5, 3, -.5], [10, 8, 2, -2], [13, 5, 5, -.5], [13, 10, 3, -2], [14, 13, 2, -2], [11, 5, 1, 1.2], [12, 5, 1, 1.2]]) s.dot(H[0] + x, H[1] + y, M.eye, l, 1, h); for (const [x, y, l] of [[10, 3, .2], [11, 4, 1.2], [12, 4, 2], [13, 3, .6]]) s.dot(H[0] + x, H[1] + y, M.white, l, 1, 1) }          // the claw has gone into its skull: it bleeds from there, down over the brow
   s.more = {heart: C}; return s
 }
-// One of the two wants to get out, t in seconds, a second and a half in all: it draws in, bursts up (as a real flying fox opens its wing: slow at first, fastest in the middle, a soft end, the fingers after the wrist), beats twice, and is torn back in two pictures.
+// One of the two wants to get out, t in seconds, a second and a half in all: it draws in, bursts up (as a real flying fox opens its wing: slow at first, fastest in the middle, a soft end, the fingers after the wrist), beats twice, and is torn back in three pictures.
 // Then it bleeds, the wood still writhes once, and it's quiet
 export function struggle({t = 0} = {}) {
-  const go = (a, b, u = t) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k) }, hill = (a, b, u = t) => Math.sin(clamp((u - a) / (b - a), 0, 1) * 3.14159) ** 2, snap = clamp((t - .86) / .07, 0, 1) ** 2, up = u => go(.14, .4, u) * (1 - .6 * hill(.42, .62, u) - .5 * hill(.62, .82, u))
+  const go = (a, b, u = t) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k) }, hill = (a, b, u = t) => Math.sin(clamp((u - a) / (b - a), 0, 1) * 3.14159) ** 2, snap = clamp((t - .83) / .125, 0, 1) ** 1.6, up = u => go(.14, .4, u) * (1 - .6 * hill(.42, .62, u) - .5 * hill(.62, .82, u))
   const wince = go(0, .1) * (1 - go(.12, .24)), pull = go(.14, .36) * (1 - .1 * hill(.4, .6) - .08 * hill(.6, .8)) * (1 - snap), torn = snap * (1 - go(1.02, 1.34)), after = .55 * hill(1.08, 1.5)
   return crook2({pull, wing: up(t) * (1 - snap), late: up(t - .07) * (1 - snap), torn, fold: Math.max(.6 * wince, after), phase: 2 + t * 5, a: .5 + .5 * torn - .2 * pull, b: .45 + .55 * pull - .25 * torn, open: .5 + .5 * pull, glow: .5 + .25 * pull - .2 * torn - .1 * after, pulse: .45 * torn, beat: .4 + .5 * pull - .4 * torn})
 }
