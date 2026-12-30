@@ -5,27 +5,27 @@ import {MAT as M} from "./paint.js"
 import {KEY, mixed, finer, coil} from "./beast.js"
 import {ringAt} from "./naberius.js"
 import {set} from "./room-life.js"
-const OX = -85, OY = 4, HELD = [-84, -13]          // where the staff stands in its crack, and how he holds it when it wakes
-const part = (k, [a, b]) => clamp((k - a) / (b - a), 0, 1), soft = k => k * k * (3 - 2 * k), out = k => 1 - (1 - k) ** 3, over = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2          // over: goes a little too far and comes back
+export const OX = -85, OY = 4, HELD = [-84, -13]          // where the staff stands in its crack, and how he holds it when it wakes
+export const part = (k, [a, b]) => clamp((k - a) / (b - a), 0, 1), soft = k => k * k * (3 - 2 * k), out = k => 1 - (1 - k) ** 3, over = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2          // over: goes a little too far and comes back
 // Every pose by its place in the room, measured from the crack
-const foot = (o, [x, y] = [OX, OY]) => finer(o, x - OX, y - OY), at = (o, [x, y]) => ({...o, way: o.way.map(([a, b]) => [a + x - OX, b + y - OY])})
+export const foot = (o, [x, y] = [OX, OY]) => finer(o, x - OX, y - OY), at = (o, [x, y]) => ({...o, way: o.way.map(([a, b]) => [a + x - OX, b + y - OY])})
 // from a to b, each piece in its own time. lag: {piece: [from, to]}
-const between = (a, b, k, lag = {}, how = soft) => { const p = {}; for (const n of Object.keys(a)) p[n] = mixed(a[n], b[n] ?? a[n], how(lag[n] ? part(k, lag[n]) : k)); return p }
+export const between = (a, b, k, lag = {}, how = soft) => { const p = {}; for (const n of Object.keys(a)) p[n] = mixed(a[n], b[n] ?? a[n], how(lag[n] ? part(k, lag[n]) : k)); return p }
 // Its wings: v how high, w the same for the skin, which comes after
-const flap = (o, v, w = v) => { const f = q => ({arm: [[q.arm[0][0] + 34 * v, q.arm[0][1]], [q.arm[1][0] + 30 * v, q.arm[1][1]]], nail: q.nail.map(([a, l]) => [a + 20 * v, l]), skin: q.skin.map(([a, l], i) => [a + (30 - 4 * i) * w, l * (1 - .1 * Math.abs(w))])}); return {...o, L: f(o.L), Q: f(o.Q)} }
+export const flap = (o, v, w = v) => { const f = q => ({arm: [[q.arm[0][0] + 34 * v, q.arm[0][1]], [q.arm[1][0] + 30 * v, q.arm[1][1]]], nail: q.nail.map(([a, l]) => [a + 20 * v, l]), skin: q.skin.map(([a, l], i) => [a + (30 - 4 * i) * w, l * (1 - .1 * Math.abs(w))])}); return {...o, L: f(o.L), Q: f(o.Q)} }
 // It trembles, t: the moment. The palm and the place where he holds it stay
-const shivers = (o, t, much) => ({...o, tilt: o.tilt + 2.4 * much * Math.sin(t * 2.3), nod: o.nod + 5 * much * Math.sin(t * 2.9 + 1), way: o.way.map(([x, y], i) => [x + much * Math.sin(t * 2.6 + i * .7) * Math.sin(Math.PI * Math.min(1, i / 30)), y])})
-const whips = (o, t, much) => ({...o, way: o.way.map(([x, y], i) => { const k = 1 - i / 32; return [x + much * 5 * k * Math.sin(t * .9 - i * .28), y + much * 3 * k * Math.cos(t * .9 - i * .28)] })})          // the tail lashes
+export const shivers = (o, t, much) => ({...o, tilt: o.tilt + 2.4 * much * Math.sin(t * 2.3), nod: o.nod + 5 * much * Math.sin(t * 2.9 + 1), way: o.way.map(([x, y], i) => [x + much * Math.sin(t * 2.6 + i * .7) * Math.sin(Math.PI * Math.min(1, i / 30)), y])})
+export const whips = (o, t, much) => ({...o, way: o.way.map(([x, y], i) => { const k = 1 - i / 32; return [x + much * 5 * k * Math.sin(t * .9 - i * .28), y + much * 3 * k * Math.cos(t * .9 - i * .28)] })})          // the tail lashes
 // His hand while it has it: what it does, and the jerk that runs up the arm. a: where the arm is without it
-const Hand = me => {
+export const Hand = me => {
   const {s} = me, L = s.armL, a = {elbow: [51, -60], wrist: [74, -80], what: "staff", how: 0, out: 0, roll: 0}, j = {f: 0, w: 0, e: 0, c: 0}
   const put = () => { set(L, [a.elbow[0] + j.e * 1.6, a.elbow[1] + j.e * 1.2], [a.wrist[0] - j.w * 1.4 + j.e, a.wrist[1] + j.w * 2 + j.e], a.what, {how: a.how + j.f * .3, out: a.out, roll: a.roll + j.w * 4}); s.chest = Math.round(j.c) }
   const jerk = (much = 1) => { me.stop("jerk"); me.run((function* () { for (const [f, w, e, c] of [[1, 0, 0, 0], [.6, 1, 0, 0], [-.3, .6, 1, 0], [.2, -.5, .5, 1], [0, .3, -.4, .6], [0, 0, .2, -.4], [0, 0, 0, 0]]) { Object.assign(j, {f: f * much, w: w * much, e: e * much, c: c * much}); yield 1 } })(), "jerk") }
-  return {a, j, put, jerk, get wrist() { return [-L.wrist[0], L.wrist[1] - (s.up || 0)] }, get ring() { const r = ringAt(L); return [r.x, r.y - (s.up || 0)] }}
+  return {me, a, j, put, jerk, get wrist() { return [-L.wrist[0], L.wrist[1] - (s.up || 0)] }, get ring() { const r = ringAt(L); return [r.x, r.y - (s.up || 0)] }}
 }
-const lit = (me, ...v) => { const c = me.s.stone; v.forEach((n, i) => { c["s" + i] = n }) }
+export const lit = (me, ...v) => { const c = me.s.stone; v.forEach((n, i) => { c["s" + i] = n }) }
 // Splinters of the wood, and red out of the cracks
-const splits = (me, x, y, n, red = .3, up = 1) => { const r = me.rand; for (let i = 0; i < n; i++) { const hot = r() < red; me.puff(x + 6 * (r() - .5), y + 6 * (r() - .5), {vx: 2.6 * (r() - .5), vy: -(.3 + 1.6 * r()) * up, g: .09, slow: .95, floor: 192 + 8 * r(), life: 14 + Math.floor(26 * r()), m: hot ? M.eye : r() < .5 ? M.claw : M.pelt, lift: hot ? .4 : 1, fade: hot ? .1 : .02, w: r() < .3 ? 2 : 1}) } }
+export const splits = (me, x, y, n, red = .3, up = 1) => { const r = me.rand; for (let i = 0; i < n; i++) { const hot = r() < red; me.puff(x + 6 * (r() - .5), y + 6 * (r() - .5), {vx: 2.6 * (r() - .5), vy: -(.3 + 1.6 * r()) * up, g: .09, slow: .95, floor: 192 + 8 * r(), life: 14 + Math.floor(26 * r()), m: hot ? M.eye : r() < .5 ? M.claw : M.pelt, lift: hot ? .4 : 1, fade: hot ? .1 : .02, w: r() < .3 ? 2 : 1}) } }
 
 // ---- out of the stone, and it wakes
 export function* wakes(me) {
