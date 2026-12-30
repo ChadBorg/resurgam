@@ -117,10 +117,10 @@ export function gloved(s, X, Y, turned, roll, o) {
 // And his arm, while it rests: as with his bare one the sleeve ends in its hem, there's a dark opening, and out of it comes the arm, in iron: the five ribs side by side, light on the left and dark on the right, as something round is. Then the band, then his hand. The claws of the ribs come out beside it and hold the hem, the outer two at its edges
 export function lain(s, [x, y], h) {
   const at = p => p.map(([a, b]) => [x + a, y + b]), q = -h, claw = (...p) => spike(s, ...at(p), 3, {tones: ["worn", "lip", "lip"]})
-  claw([-4, q - 1.6], [-5.4, q - 4.6], [-4.4, q - 8]); claw([.4, q - 2], [-.2, q - 6], [2, q - 10]); claw([4.6, q - 1.6], [5.4, q - 5.4], [7.6, q - 8.4])
+  claw([-3.6, q - 1], [-3.8, q - 4], [-1.8, q - 6.6]); claw([.8, q - 1.6], [1.4, q - 6], [4.6, q - 9.4]); claw([4.8, q - 1], [6.4, q - 5], [10, q - 7])
   poly(s, at([[-5.8, q - .6], [5.8, q - .6], [6, -2.4], [-6, -2.4]]), "k0"); poly(s, at([[-5, q + 1], [1.6, q + 1], [1.6, -2.4], [-5.2, -2.4]]), "k1")
   for (const [a, t] of [[-4.6, "k4"], [-2.2, "k3"], [.4, "k3"]]) { line(s, at([[a, q + 1.6], [a - .2, -3]]), t); line(s, at([[a + 1, q + 1], [a + .8, -3]]), "k2"); line(s, at([[a + 2, q], [a + 1.8, -3]]), "k0") } line(s, at([[3.4, q + 1], [3.4, -3]]), "k1"); line(s, at([[5, q + 1], [5.2, -3]]), "warm")
-  claw([-5.6, q + 3], [-10, q + 2], [-10.4, q - 3.4]); claw([5.8, q + 3], [10.6, q + 2.4], [11.6, q - 2.6])
+  claw([-5.4, q + 3], [-8.6, q + 1.4], [-7.6, q - 3]); claw([5.6, q + 3.4], [9.6, q + 2.4], [13, q - .6])
   poly(s, at([[-7, -3], [7, -3], [7.4, .4], [-7.4, .4]]), "k0"); poly(s, at([[-6, -2.2], [6, -2.2], [6.4, -.4], [-6.4, -.4]]), "k1"); line(s, at([[-5.8, -2], [4, -2]]), "k4"); s.late?.(); s.late = null
 }
 //   how his forearm lies towards us in each way he holds it: long, how much of its length one sees
