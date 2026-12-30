@@ -45,7 +45,7 @@
         if (now.sight.state !== "none") say("Sight", sight = now.sight);
         if (now.seen.state !== "none") say("Seen", seen = now.seen);
         if (!now.he.here) say("He", he = now.he);
-        begun({state, screens, copies: copies(), sight, seen, he});
+        begun({state, screens, copies: copies(), sight, seen, he, has: now.has});
         for (const what of early.splice(0)) post(what);
     }
 
@@ -107,6 +107,7 @@
 
     function say(name, what, when) {
         if (hears[name]) return call(hears[name], what, when);
+        if (name === "Tell" && what && what.bone) return;       // a knock is a moment: whoever wasn't there didn't hear it
         const q = kept[name] = kept[name] || [];
         if (only[name] || name === "News" && what.all) q.length = 0;
         if (name === "Copy") {              // of each copy the last word
@@ -203,6 +204,7 @@
             try { localStorage.clear(); } catch (e) { /* there was none */ }
             return r;
         },
+        has: record => ask("has", {has: JSON.stringify(record)}),
         swap: () => tell("swap"),
         update: what => ask("update", {what: String(what)}),
         tilt: on => tell("tilt", {on: !!on}),

@@ -76,7 +76,7 @@ export function* becomes(me) { return yield* binds(me, yield* wakes(me)) }
 export function* strikes(me, H = Hand(me)) {
   const {s} = me, {left: l, right: r, mid: m} = s, {a} = H, from = {elbow: [...a.elbow], wrist: [...a.wrist]}, how = a.how; a.what = "cramp"; m.look = 0; m.down = 0
   for (let i = 1; i <= 9; i++) { const k = i / 9, q = soft(k); a.how = lerp(how, 2, Math.min(1, k * 1.6)); a.elbow = mixed(from.elbow, [61, -84], q); a.wrist = mixed(from.wrist, [73, -108], q); s.up = i > 4 ? 25 : 24; s.breath = l.br = m.br = r.br = i > 5 ? 2 : i > 2 ? 1 : 0; s.chest = i > 5 ? 1 : 0; m.y = i > 6 ? -2 : 0; l.tip = Math.round(lerp(-2, 8, q)); r.tip = Math.round(lerp(8, 14, q)); s.book.lean = -3; H.put(); s.band.lit = .5 + .5 * k; yield 1 }
-  a.roll = 6; a.wrist = [71, -110]; H.put(); yield 2; me.onSound?.("wings"); a.elbow = [62, -72]; a.wrist = [84, -82]; a.roll = 78; s.up = 24; s.breath = l.br = m.br = r.br = 1; s.chest = 0; m.y = 0; l.tip = 0; H.put(); yield 1
+  a.roll = 6; a.wrist = [71, -110]; H.put(); yield 2; me.onSound?.("wings"); s.armL.quick = true; a.elbow = [62, -72]; a.wrist = [84, -82]; a.roll = 78; s.up = 24; s.breath = l.br = m.br = r.br = 1; s.chest = 0; m.y = 0; l.tip = 0; H.put(); yield 1
   return H
 }
 export const struck = (me, H, d) => { H.a.elbow = [59, -61 + d]; H.a.wrist = [73, -48 + d]; H.a.roll = 172; H.a.how = 2; H.put() }          // d: how far his knees give

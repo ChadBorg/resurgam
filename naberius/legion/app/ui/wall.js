@@ -27,12 +27,13 @@ export const stones = w => {
   return tile = t
 }
 export class Wall {
-  constructor(canvas) { this.c = canvas; this.g = canvas.getContext("2d", {alpha: false, willReadFrequently: true}); this.lamps = []; this.head = ""; this.top = 0; this.scroll = 0; this.part = null; this.wave = 0 }
+  constructor(canvas) { this.c = canvas; this.g = canvas.getContext("2d", {alpha: false, willReadFrequently: true}); this.lamps = []; this.head = ""; this.top = 0; this.scroll = 0; this.part = null; this.wave = 0; this.spine = null }          // spine: where it hangs down this wall, it paints
   size() { const r = this.c.getBoundingClientRect(), w = Math.ceil(r.width * dpr() / POINT - .35), h = Math.ceil(r.height * dpr() / POINT - .35); if (w < 1 || h < 1 || w === this.w && h === this.h) return; this.c.width = w; this.c.height = h; this.w = w; this.h = h; this.out = this.g.createImageData(w, h); this.pix = new Uint32Array(this.out.data.buffer); this.tone = new Uint8Array(w * h) }
   // top: where a course begins. part: the piece that moves with the names, [left, top, right, bottom]
   lay(top, part = null) { this.top = top; this.part = part }
   // x, y: the heart of the flame, or null for none. low: how much weaker than a candle, in tones. scroll: how far the names have moved
   light(x, y, {scroll = 0, low = 0, head = this.head, keep = true} = {}) {
+    if (this.spine?.here) { this.scroll = scroll; this.head = head; this.lamps = x == null ? [] : [{x: Math.round(x), y: Math.round(y), low, head}]; return this.draw() }
     const a = this.lamps[0], moved = scroll - this.scroll; this.scroll = scroll; for (const l of this.lamps) if (l.old && this.part) l.y -= moved
     if (a && !a.old) { if (x == null) this.lamps[0] = {...a, old: performance.now()}; else if (keep && (Math.abs(a.y - moved - y) >= ROW * .7 || Math.abs(a.x - x) > ROW)) this.lamps.splice(0, 1, {...a, y: this.part ? a.y - moved : a.y, old: performance.now()}); else this.lamps.shift(); this.lamps.length = Math.min(this.lamps.length, 8) }
     if (x != null) this.lamps.unshift({x: Math.round(x), y: Math.round(y), low, head}); this.head = head; this.draw(); this.fade()
@@ -43,7 +44,7 @@ export class Wall {
   // Light runs over the whole wall, stone by stone, from the left to the right
   dawn(head, long = 480) { this.run = {t0: performance.now(), long, head}; this.draw(); this.fade() }
   draw() {          // the page may have got narrower or lower before lay() has told where the names are now: only what's still on it counts
-    this.size(); if (!this.w) return; const {w, h, pix, tone} = this, T = stones(w), W = T.w, cut = this.part && [Math.max(0, this.part[0]), Math.max(0, this.part[1]), Math.min(w, this.part[2]), Math.min(h, this.part[3])], P = cut && cut[2] > cut[0] && cut[3] > cut[1] ? cut : null, now = performance.now(), at = (y, s) => (((y - this.top + s) % TALL) + TALL) % TALL * W
+    this.size(); if (!this.w) return; if (this.spine?.here) return this.spine.draws(); const {w, h, pix, tone} = this, T = stones(w), W = T.w, cut = this.part && [Math.max(0, this.part[0]), Math.max(0, this.part[1]), Math.min(w, this.part[2]), Math.min(h, this.part[3])], P = cut && cut[2] > cut[0] && cut[3] > cut[1] ? cut : null, now = performance.now(), at = (y, s) => (((y - this.top + s) % TALL) + TALL) % TALL * W
     for (let y = 0; y < h; y++) { const v = at(y, 0); pix.set(T.dark.subarray(v, v + w), y * w); if (P && y >= P[1] && y < P[3]) { const s = at(y, this.scroll); pix.set(T.dark.subarray(s + P[0], s + P[2]), y * w + P[0]) } }
     if (this.lamps.length || this.run) tone.fill(0)
     for (const l of this.lamps) {

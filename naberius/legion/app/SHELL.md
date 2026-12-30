@@ -13,7 +13,7 @@ Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` say
 
 `/shell.js` comes out of the shell (`app/shell.js`), so it doesn't lie in `ui/`. The pretend one for the tests gives the same `window.Shell` at the same address. `window.Shell` is there at once, but the shell itself is only a moment later:
 
-    const now = await Shell.ready        // {state, screens, copies}
+    const now = await Shell.ready        // {state, screens, copies, sight, seen, he, has}
 
 Calls made earlier wait until then. Everything with an answer gives a Promise that **never rejects**: refusals are answers.
 Events are functions you put there: `Shell.onNews = n => ...`. One each. What comes before you put one there waits for you.
@@ -234,6 +234,14 @@ While he is on the Go's desktop he isn't here, and the other way round. **In dou
 
 Opening the app calls him here, leaving it lets him go; the shell does that. `at` lies a little ahead when all is well, or up to 1.5 seconds back: then begin at once.
 
+## What he has
+The old staff, the grand staff or the gauntlet, and which one of the flock is missing for it. `ui/has.js` is the one place in the page that says so (`has.what`, `has.bat`); nobody else keeps it. The shell writes its record down word for word, up to 400 letters, and it's on the disk before the answer comes, also if the app is killed right after. It stays when the app is unlinked.
+
+    Shell.has(record)               // {ok}
+    (await Shell.ready).has         // what was kept last, as text, or ""
+
+The record goes to all devices by `Shell.call("POST", "/has", {has: record})`, only from the app: the answer is `{has: record}`, the later one of the two. Every `onNews` of a PC that knows it brings `has` (or `null`). An older PC says nothing of it, or 404, and then the record stays here until a newer one takes it.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
@@ -336,7 +344,7 @@ The cave says `Shell.sense(true)` when it begins and `Shell.sense(false)` when i
 
 **Started on the lower screen** (its own launcher) the app takes only that one, `role: "only"`: on the upper one may be a game. `Shell.set({second: "auto"})` then takes both, a good thing for a button "Use both screens" whenever `role` is `only` and `state().set.second` isn't `off`. It also brings the cave back after something else had that screen.
 
-`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.
+`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender. What was told between the page's hello and the moment it sets `onTell` is handed over all at once, in the middle of that line: set it only after everything it needs is there, and throw away by its `when` whatever counts only now. A knock of the spine (`{bone}`) isn't kept at all.
 **A bat over the hinge:** decide on one page, say when it begins, a little ahead, and let both draw by the clock:
 
     const begin = Shell.clock() + 60; Shell.tell({fly: id, begin, over: 700}); fly(id, begin, 700)

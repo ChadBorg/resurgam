@@ -1,0 +1,65 @@
+// When another device's screen opens above, he opens it: when that scene begins and what ends it. What he does in it is in cleaves.js, and that is only fetched when it's wanted.
+// The screen above never waits for it. It's another page, and from here nothing is asked of the shell but sounds and the knock in the hand (opening.mjs, a test, sees to that).
+// PLAYS: this one line keeps the whole scene out. With false nothing of it is fetched, painted or heard, and the hands are there at once
+export const PLAYS = false
+import * as eaten from "./eaten.js"
+import {RATE} from "./play.js"
+import {el, slip} from "./dom.js"
+const {Eaten, W, H, GONE} = eaten
+export const AGAIN = 600e3          // so long after a look he only does the short one
+export const AWAY = 12          // so many pictures it takes when somebody touches him: half a second
+const ASKS = /^(calling|waking|asking|digits)$/, YES = /^(opening|on)$/, THROUGH = /^(on|again)$/, PATIENCE = 36          // PATIENCE: so many moments he has to be in his chair, if he was up
+export class Opening {
+  constructor(cave, {plays = PLAYS, moves = null, splits = eaten.SPLITS || []} = {}) { this.cave = cave; this.splits = splits; this.asked = []; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
+  // Each news of the look comes here first. true: he's at it, and the hands wait until he's through
+  sees(s) {
+    const before = this.was; this.was = s.state; if (THROUGH.test(before) && !THROUGH.test(s.state)) this.looked(); if (!this.plays) return false
+    if (this.on) { if (YES.test(s.state) && !s.asks) { this.louder(s); return true } this.quits(s.state === "again" ? s.words || "The line broke. Trying once more ..." : ""); return false }
+    if (ASKS.test(s.state)) this.cave.wakes()          // somebody is asked over there: he's awake by the time they say yes
+    if (!ASKS.test(before) || !YES.test(s.state) || s.asks || !this.may()) return false; this.begins(s); return true
+  }
+  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything
+  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
+  // What is remembered of the last look, by the shell's clock: when it ended
+  looked() { try { sessionStorage.setItem("looked", Shell.clock()) } catch { /* then it's always the first time */ } }
+  get short() { let at = null; try { at = sessionStorage.getItem("looked") } catch { /* as above */ } return at != null && Shell.clock() - at < AGAIN }
+  louder(s) { const e = this.cave.ear; e.much = THROUGH.test(s.state) && s.sound !== false ? .6 : 1; e.fires = .55 * e.much }          // the fires go down while he does it. And when the one above has a sound of its own, everything of his stays under it
+  begins(s) {
+    const c = this.cave, l = c.life, me = this, piece = this.short ? this.moves.short : this.moves.whole; this.on = true; this.louder(s); this.waited = 0; this.ready = this.eaten.ready()
+    c.act(function* () {
+      if (!me.on) return; me.waited = -1; const g = me.g = piece(l); for (;;) { if (l.called) return me.quits(); me.ready?.next().done && (me.ready = null); me.inside = true; let r; try { r = g.next() } finally { me.inside = false } if (!me.on) return; if (r.done) break; for (let i = r.value || 1; i > 0; i--) { yield 1; if (!me.on) return } } me.opens(1)
+    })
+  }
+  // Once in every moment of the cave. He was somewhere else and isn't back yet: then the hands don't wait any longer
+  moment() { if (this.on && this.waited >= 0 && ++this.waited > PATIENCE) { this.stops(); this.cave.sights() } }
+  // A touch, or a button: it's over within half a second. true: it was meant for him
+  touched() { if (this.on) { this.quits(); return true } if (this.over && !this.quick) { this.quick = true; this.hurries(); return true } return false }
+  // What there is to be said is there at once, over everything
+  quits(words = "") { if (!this.on) return; if (this.waited >= 0) { this.stops(); return this.cave.sights() } this.opens((GONE + 1) / AWAY, words) }
+  stops() { const g = this.g; this.on = false; this.g = null; this.ready = null; this.cave.ear.much = this.cave.ear.fires = 1; if (g && !this.inside) try { g.return?.() } catch (e) { slip(e) } }
+  // The picture as it is just now is split, bleeds and burns away from the middle, and behind it everything is as it will be: he sits in his chair and reads, and the hands are there. each: so many moments of it with every picture
+  opens(each, words = "") {
+    const c = this.cave, now = this.over = {n: 0, each, words}; for (const r = this.ready || this.eaten.ready(); !r.next().done;) { /* what isn't worked out yet */ } this.quick = each > 1
+    try {
+      const box = now.box = el("canvas", {class: "opening"}); box.width = W; box.height = H; for (const k of ["width", "height", "left", "bottom"]) box.style[k] = c.c.style[k]; const g = now.g = box.getContext("2d", {willReadFrequently: true}); g.drawImage(c.c, 0, 0); now.from = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer.slice(0)); now.image = new ImageData(W, H); now.to = new Uint32Array(now.image.data.buffer)
+      box.addEventListener("pointerdown", e => { if (this.touched()) e.stopPropagation() }); const loud = c.ear.much; this.stops(); c.life.sits(); if (!this.quick) this.sounds(loud); c.sights(); this.paints(); c.root.append(box); if (words) c.root.append(now.says = el("p", {class: "slab dark opening-says"}, words))
+    } catch (e) { slip(e); this.stops(); this.gone(); c.life.sits(); return c.sights() }
+    if (this.quick) this.hurries(); c.paint(); now.due = performance.now(); this.beats()
+  }
+  // As soon as the other screen is there his cave is silent (sights in below.js). So whatever is heard of the splitting is asked for all at once BEFORE that, each with its moment, and as loud as it was while he did it. SPLITS (eaten.js): {n: in which moment, snd: its name in heard.js, v: how loud, side}
+  sounds(much) { const e = this.cave.ear, was = e.much, now = Shell.clock(); e.much = much; try { this.asked = this.splits.map(({n, snd, v = 1, side}) => [now + n * 1000 / RATE, e.says(snd, v, side, now + n * 1000 / RATE)]) } finally { e.much = was } }
+  // Touched, or it's over: what hasn't been heard yet stays unheard
+  hushes() { const now = Shell.clock(); for (const [at, id] of this.asked) if (id != null && at > now) Shell.hush(id, 60); this.asked = [] }
+  hurries() { this.hushes(); const o = this.over; if (!o) return; o.each = Math.max(o.each, (GONE + 1 - o.n) / AWAY); if (o.box) o.box.style.pointerEvents = "none" }
+  // It has a clock of its own: under the keyboard the cave's stands still
+  beats() { const o = this.over; if (!o) return; o.due += 1000 / RATE; this.timer = setTimeout(() => { if (this.over !== o) return; const late = Math.floor((performance.now() - o.due) * RATE / 1000); if (late > 0) { o.due += late * 1000 / RATE } o.n += o.each * (1 + Math.max(0, late)); if (o.n > GONE) return this.gone(); this.paints(); this.beats() }, Math.max(1, o.due - performance.now())) }
+  paints() { const o = this.over; this.eaten.paint(o.n, o.from, o.to); o.g.putImageData(o.image, 0, 0) }
+  gone() { this.hushes(); clearTimeout(this.timer); const o = this.over; this.over = null; this.quick = false; o?.box?.remove(); const w = o?.says; if (w) setTimeout(() => w.remove(), 1500) }
+  // Nobody looks, or the files take this page: nothing of it stays
+  ends() { const was = this.on; this.stops(); this.gone(); if (was) { this.cave.life?.sits(); this.cave.sights() } }
+  // The look has begun, or is about to: nothing is painted for later now
+  get near() { return this.plays && !/^(none|over)$/.test(this.was) }
+  // What it needs, painted while he reads: a bite at a time, and only what takes long. When there's nothing to paint, null
+  wants(stage) { return this.plays && this.moves && this.made !== stage ? this.makes(stage) : null }
+  *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage, this.short) } finally { this.made = stage } }
+}
