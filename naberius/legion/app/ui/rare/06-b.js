@@ -112,6 +112,15 @@ export function surge({k = 1, mid: both_ = false, soak = 0} = {}) {
   }
   return s
 }
+// It comes up out of all that, so its neck is wet: threads that run down the feathers and catch the light, thick below and few above. Near the candles it would glow like fire, so it's darker there. k: 0 to 1, it dries. from: where they begin
+export function wets(s, k = 1, from = -176) {
+  const d = s.data; if (k > 0) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = (y * s.w + x) * 4, v = y - s.oy, u = x - s.ox; if (!d[i + 3] || v < from || d[i] !== M.pelt && d[i] !== M.rim && d[i] !== M.muzzle && d[i] !== M.fur) continue
+    const down = clamp((v - from) / 60), low = clamp((v + 124) / 50), lane = Math.floor(u + 1.6 * Math.sin(v * .16)), h = Math.abs(Math.sin(lane * 12.9 + 4.1) * 43.7) % 1, run = Math.abs(Math.sin(lane * 3.7 + Math.floor((v + 17 * h) / 13) * 7.1) * 19.3) % 1; if (run > (.16 + .5 * down * (1 - .5 * low)) * k) continue
+    const end = (v + 17 * h) % 13 > 11; d[i + 3] = Math.max(1, Math.min(255, d[i + 3] + (d[i] === M.rim ? 6 : end ? 40 : -4) - 62 * low)); d[i] = M.throat
+  }
+  return s
+}
 export const HEM = [-23, 13]
 export function bleeds({k = 1, soak = 0, shut = 0} = {}) {
   const s = new Sheet(60, 130, 30, 105), dry = 1.1 - 3 * soak
@@ -123,6 +132,18 @@ export function bleeds({k = 1, soak = 0, shut = 0} = {}) {
   if (k > .24 && !soak && !shut) s.poly([[-7, -50], [-3, -51.6], [1, -50.6], [2.4, -49], [-1, -48.2], [-6.6, -48.2]], M.throat, {flat: true, lift: 1.4})          // where it has collected on the belt
   return s
 }
+// The coat falls down with it: what has run over the collar goes on being in the cloth, thick at the collar and with a few heavy tongues below, and then the cloth drinks it. k: how much is still wet, cx: where the collar is, deep: how far down it goes
+export function soaks(s, {k = 1, cx = 0, deep = 40} = {}) {
+  if (k <= 0) return s
+  const d = s.data, w = s.w, cloth = i => d[i + 3] && (d[i] === M.coat || d[i] === M.gold || d[i] === M.rim), half = 44 * Math.min(1, .4 + .6 * k), lit = Math.max(0, 40 - deep), tops = Array.from({length: w}, (_, X) => { let y = 0; while (y < s.h && !cloth((y * w + X) * 4)) y++; return y }), high = Math.min(...tops.filter((_, X) => Math.abs(X - s.ox - cx) <= half))
+  for (let X = 0; X < w; X++) {
+    const x = X - s.ox - cx, a = Math.abs(x); if (a > half) continue
+    const top = tops[X]; if (top >= s.h || top > high + .95 * deep) continue          // what's under the opening, belt and buckle, stays clean
+    const side = x < 0 ? 0 : 1.7, lobe = Math.pow(Math.abs(Math.sin(a * .155 + side)), 1.6), end = Math.round(deep * k * (.52 + .48 * lobe) * Math.pow(1 - Math.pow(a / half, 3), .6))
+    for (let v = 0; v < end && top + v < s.h; v++) { const i = ((top + v) * w + X) * 4; if (!cloth(i)) continue; const gold = d[i] === M.gold, rim = d[i] === M.rim, low = end - v; d[i] = M.throat; d[i + 3] = Math.max(1, Math.min(255, (rim ? 104 : gold ? 112 : low < 3 && lobe > .7 ? 116 : 56 + .22 * (d[i + 3] - 128)) - 1.5 * lit)) }
+  }
+  return s
+}
 // Where it falls it stays, a dark puddle with one light on it
-export const puddle = k => { const s = new Sheet(40, 16, 20, 9), w = 3 + 11 * k; s.poly([[-w, .4], [-w * .6, -1.6 - k], [w * .2, -2 - k * .8], [w * .9, -.8], [w * .7, 1.2 + k], [-w * .3, 1.6 + k * 1.4]], M.throat, {flat: true, lift: -.4}); s.line([[-w * .5, -.4], [w * .1, -.8]], 1, M.throat, {lift: 2.4}); return s }
+export const puddle = k => { const s = new Sheet(40, 16, 20, 9), w = 3 + 11 * k; s.poly([[-w, .4], [-w * .6, -1.6 - k], [w * .2, -2 - k * .8], [w * .9, -.8], [w * .7, 1.2 + k], [-w * .3, 1.6 + k * 1.4]], M.throat, {flat: true, lift: -3.4}); s.line([[-w * .7, .9], [-w * .1, 1.6 + k * .8], [w * .5, 1 + k * .6]], 1, M.throat, {lift: -.6}); s.line([[-w * .4, -.6], [w * .1, -1]], 1, M.throat, {lift: 1}); return s }
 export const drop = () => { const s = new Sheet(8, 10, 4, 5); s.poly([[0, -3.4], [1.6, .4], [0, 2.4], [-1.6, .4]], M.throat, {flat: true, lift: 1.6}); s.dot(-1, 0, M.lash, 2, 1, 1); return s }

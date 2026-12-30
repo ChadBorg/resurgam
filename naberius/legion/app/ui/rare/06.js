@@ -11,7 +11,7 @@ import {CX, GY, H, W, draw} from "../scene.js"
 import {carried} from "../tome.js"
 import {HANG, elbow as bend, pieces, upright} from "./him.js"
 import {laid, FOLDED, blind, clasp, crane, cuffed, dusk, fades, gone, hollow, lifts, lost, plain, plume, robe, wide, wine} from "./06-a.js"
-import {FREE, HEM, WRIST, bleeds, drop, grabs, high, howls, joins, neck, puddle, surge, tassel, tugs} from "./06-b.js"
+import {FREE, HEM, WRIST, bleeds, drop, grabs, high, howls, joins, neck, puddle, soaks, surge, tassel, tugs, wets} from "./06-b.js"
 import {brisk, down, hum, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, U = -24
 const mix = (a, b, k) => (typeof a === "number" ? lerp(a, b, k) : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a && typeof a === "object" ? Object.fromEntries(Object.keys(a).map(j => [j, mix(a[j], b[j] ?? a[j], k)])) : a)
@@ -160,15 +160,18 @@ export class Below {
   // ---- he, and what was in him: what's drawn when, from the back to the front: [name, how, x, y, flip]
   him(n) { return n < T.slides + 6 && n > T.lifts + 48 ? [...this.blood(n), ...this.himself(n)] : this.himself(n) }
   himself(n) {
-    const [near, far] = outside(n); if (near && far) return [...this.throne(n), ...this.heap(1, 0, 1, null, tips(n)), ...this.bird(n)]
-    if (n >= T.dance && n < T.folds + ENTERS[1]) return [...this.throne(n), ...this.heap(1, 0, 1, this.bird(n), tips(n)), ...(near ? this.bird(n, true) : [])]
+    const [near, far] = outside(n); if (near && far) return [...this.throne(n), ...this.heap(1, 0, 1, null, tips(n), n), ...this.bird(n)]
+    if (n >= T.dance && n < T.folds + ENTERS[1]) return [...this.throne(n), ...this.heap(1, 0, 1, this.bird(n), tips(n), n), ...(near ? this.bird(n, true) : [])]
     if (n < T.empty + 14 || n >= T.nobody + 2) return this.wears(n)
     let k = 0, limp = 1, shut = 1; if (n < T.neck) limp = both((n - T.empty - 14) / 8)
     if (n >= T.slides) { const u = clamp((n - T.slides) / (T.lies - T.slides - 4)); k = Math.min(1, u < .5 ? 1.7 * u * u : u < .86 ? .425 + 1.7 * (u - .5) : 1); shut = 1 - both((u - .46) / .3) }
     if (n >= T.picks - 8) { k = 1; shut = 0 } if (n >= T.wears) { const u = (n - T.wears) / 26; k = 1 - both(u); shut = both((u - .3) / .3) } if (n >= T.nobody - 6) limp = 1 - both((n - T.nobody + 6) / 8)
-    const low = k < .17 ? R(k * 48) / 48 : R(k * 24) / 24; return [...this.throne(n), ...this.heap(low, R(shut * 8) / 8, R(limp * 5) / 5, this.bird(n), tips(n)), ...(low ? [] : this.blood(n, true))]
+    const low = k < .17 ? R(k * 48) / 48 : R(k * 24) / 24; return [...this.throne(n), ...this.heap(low, R(shut * 8) / 8, R(limp * 5) / 5, this.bird(n), tips(n), n), ...(low ? [] : this.blood(n, true))]
   }
-  heap(k, shut, limp, inside, tip = 0) { const o = {k, shut, limp, void: k === 0, tip}, j = JSON.stringify(o), low = clamp((k - .5) * 2); return [["own6back" + j, () => wine(robe(o), low), 0, 0], ...(inside || []), ["own6front" + j, () => wine(robe({...o, front: true}), low), 0, 0]] }
+  heap(k, shut, limp, inside, tip = 0, n = this.n) {
+    const o = {k, shut, limp, void: k === 0, tip}, low = clamp((k - .5) * 2), wet = n < T.slides || n >= T.wears ? 0 : R(6 * (1 - both((n - T.lies - 20) / (T.round - T.lies - 40)))) / 6, q = {k: wet, cx: R(17 * tip * clamp((k - .4) * 2)), deep: R(mix(40, 13, both((k - .3) / .7)))}, j = JSON.stringify([o, wet && q])
+    return [["own6back" + j, () => soaks(wine(robe(o), low), q), 0, 0], ...(inside || []), ["own6front" + j, () => soaks(wine(robe({...o, front: true}), low), q), 0, 0]]
+  }
   // The three on the throne. They're only things now, and while somebody else dances they step back: edge and teeth go down. The one on the left goes on sinking for a while once he has let go of it, until its snout hangs over the edge
   throne(n) {
     const O = [], m = n >= T.left + 2 && n < T.on + 2, l = n >= T.left + long(BITES) - lets(TAKES) && n < T.onLeft + lets(FETCHES), r = n >= T.right + long(GIVES) - lets(TAKES) && n < T.onRight + lets(PUTS), [x, y] = THRONE.mid, [a, b] = THRONE.side, h = this.does(n)
@@ -225,10 +228,10 @@ export class Below {
   }
   // The bird
   bird(n, out) {          // out: only what lies in front of the coat, while one foot is out and the other isn't
-    const lay = (a, b, k, x, y, flip, {fine = 8, ...more} = {}) => { if (n >= T.dance && n < T.dance + LEAVES || n >= T.folds + ENTERS[0] && n < T.folds + ENTERS[1]) more.feet = feet(n, R(x), R(y)); if (out) more.out = true; k = R(k * fine) / fine; if (a === b || FROM.has(a) !== FROM.has(b)) { a = b; k = 1 } const A = POSE[a], B = POSE[b], n5 = (p, o) => (p.neck?.length < o.neck?.length ? {...p, neck: [p.neck[0], p.neck[0].map((v, i) => (v + p.neck[1][i]) / 2), ...p.neck.slice(1)]} : p), p = {...(k === 1 ? B : mix(n5(A, B), n5(B, A), k)), ...more}; if (more.feet) p.legs = p.legs.map((l, i) => ({...l, ...more.feet[i]})); return [["own6b" + (k === 1 ? b : a + ">" + b + k) + JSON.stringify(more), () => (FROM.has(b) ? wide(p) : more.dark ? dusk(crane(p), {y0: more.dark, y1: more.dark - 13, end: 99, to: -34}) : crane(p)), R(x), R(y), flip]] }
+    const lay = (a, b, k, x, y, flip, {fine = 8, ...more} = {}) => { if (n >= T.dance && n < T.dance + LEAVES || n >= T.folds + ENTERS[0] && n < T.folds + ENTERS[1]) more.feet = feet(n, R(x), R(y)); if (out) more.out = true; const wet = n < T.slides + 4 || n >= T.folds ? +(n < T.folds) : n < T.lies + 40 ? R(4 * (1 - (n - T.slides - 4) / (T.lies + 36 - T.slides))) / 4 : 0; if (wet > 0) more.wet = wet; k = R(k * fine) / fine; if (a === b || FROM.has(a) !== FROM.has(b)) { a = b; k = 1 } const A = POSE[a], B = POSE[b], n5 = (p, o) => (p.neck?.length < o.neck?.length ? {...p, neck: [p.neck[0], p.neck[0].map((v, i) => (v + p.neck[1][i]) / 2), ...p.neck.slice(1)]} : p), p = {...(k === 1 ? B : mix(n5(A, B), n5(B, A), k)), ...more}; if (more.feet) p.legs = p.legs.map((l, i) => ({...l, ...more.feet[i]})); return [["own6b" + (k === 1 ? b : a + ">" + b + k) + JSON.stringify(more), () => (FROM.has(b) ? wide(p) : more.dark ? dusk(wets(crane(p), more.wet), {y0: more.dark, y1: more.dark - 13, end: 99, to: -34}) : wets(crane(p), more.wet || 0)), R(x), R(y), flip]] }
     if (n < T.slides || n >= T.sinks) {          // only its neck. First there's an eye, deep down in the black, that looks one way and then the other; then the tip of the beak stands at the edge of the collar; then it comes up. And back the same way: the eye goes last
       const v = n - T.neck, w = n - T.sinks, inn = n < T.slides, p = POSE.shut, g = R(16 * (inn ? both((v - DEEP) / (T.slides - T.neck - DEEP - 3)) : 1 - both((w + 1) / 13))) / 16, tip = R(4 * (inn ? clamp((v - EYE + 1) / 5) : 1 - clamp((w - 11) / 4))) / 4, eye = inn ? (v < 1 || v === 8 || v === 9 ? 0 : v < 2 ? .3 : v < 4 ? .65 : 1) : w > 19 ? 0 : w > 18 ? .4 : w > 16 ? .7 : 1, x = inn && v < 9 ? 4 : 0, D = 82 * (1 - g), feet = ["own6feet", () => crane({...p, body: [-5, -44], legs: FEET(-30), only: true}), 0, 0]
-      if (eye <= 0 && !tip) return [feet]; return [feet, [`own6n${g},${tip},${eye}`, () => dusk(crane({...p, body: [-5, -96 + D], head: lerp(84, 0, both((g - .55) / .45)), neck: p.neck.map(([x, y]) => [x * g, y + D]), only: null}), {only: !tip, y0: -112 - 12 * (1 - tip), eye}), x, 0]]
+      if (eye <= 0 && !tip) return [feet]; return [feet, [`own6n${g},${tip},${eye}` + inn, () => dusk(wets(crane({...p, body: [-5, -96 + D], head: lerp(84, 0, both((g - .55) / .45)), neck: p.neck.map(([x, y]) => [x * g, y + D]), only: null}), +inn, -176 + D), {only: !tip, y0: -112 - 12 * (1 - tip), eye}), x, 0]]
     }
     if (n < T.lies) { const u = (n - T.slides) / 26; return lay("shut", "free", both((u - .3) / .5), 0, 0, false, u < .95 ? {...(n < T.slides + DUSK && {dark: -108 + 8 * (n - T.slides)}), legs: FEET(R(lerp(-30, -70, both((u - .56) / .34)) / 3) * 3)} : {}) }
     if (n >= T.folds) { let u = n - T.folds, from = "sees", Y = 9; for (const [d, to, x, y, how, flip] of AWAY) { if (u < d) return lay(from, to, to === "shut" ? both((u - 6) / 18) : how ? how((u + 1) / d) : 1, x, how ? lerp(Y, y, how((u + 1) / d)) : y, flip, to === "shut" && u > 2 ? {...(n >= T.sinks - DUSK && {dark: -108 + 8 * (T.sinks - 1 - n)}), legs: FEET(R(lerp(-68, -30, both((u - 2) / 8)) / 3) * 3)} : to === "folds" ? {legs: CLOSER(u), ...(u > 8 && {sq: [.94, .86, .76, .66, .56][u - 9], neck: 2 * (u - 8)})} : to === "stands" && u < 5 ? {sq: [.56, .68, .8, .9, .96][u]} : {}); u -= d; from = to; Y = y } return lay("shut", "shut", 1, 0, 0) }
