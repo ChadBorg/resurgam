@@ -137,14 +137,27 @@ export function clasp({open = 0, only = 0, tip = 0, on = null}) {          // on
   return s
 }
 // A sleeve with the arm up in it: the elbow is a corner, and from the bend inside the folds go out like a fan. As the other sleeves, measured for the arm on the right, with the shoulder where it is
-export function lifts({elbow: E, wrist: W, b = 0}) {
-  const s = new Sheet(130, 160, 20, 155), S = [37, -74 - b], unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), n = side(u), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -4]), tip = at(E, [g, 10.4])          // g: where the elbow points to; n and m: the outer side of the upper arm and of the forearm
+export const UPPER = 33, FORE = 25          // how long his arm is, from the shoulder to the elbow and from there to the wrist: four to three, and in every picture the same
+// The shoulder goes along: up with a hand that goes up, and a little outwards with one that reaches out
+const both2 = v => v * v * (3 - 2 * v)
+export const shoulder = ([x, y]) => { const r = both2(clamp((-62 - y) / 50)); return [mix(38, 36, r) + 4 * clamp((x - 60) / 28), -76 - 9 * r] }
+// Where the elbow is when the wrist is at w: outside when the hand is up, below when it's low before him (low). Only with the hand close to his own shoulder does the upper arm come towards us, and then one sees less of it
+const clamp2 = v => Math.max(-1, Math.min(1, v))
+export function jointed(w, low = false) {
+  const S = shoulder(w), x = w[0] - S[0], y = w[1] - S[1], d = Math.max(9, Math.hypot(x, y)), u = Math.min(UPPER, mix(21, UPPER, clamp((d - 13) / 20))), c = clamp2((u * u + d * d - FORE * FORE) / (2 * u * d)), a = Math.atan2(y, x) + (low ? -1 : 1) * Math.acos(c)
+  return {s: S, e: [S[0] + u * Math.cos(a), S[1] + u * Math.sin(a)], over: Math.max(0, d - UPPER - FORE)}
+}
+// One sleeve from the collar to the wrist, in one piece: the shoulder is the widest place and lies under the edge of the collar, the elbow is a corner, and there are folds only under the arm and inside the elbow
+export function lifts({elbow: E, wrist: W, S = shoulder(W), b = 0}) {
+  const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), tip = at(E, [g, 10]), o = side(u)          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to
   s.group(() => {
-    s.poly([at(S, [n, 10.4], [u, -6]), at(S, [n, 10.8], [u, 3]), at(E, [n, 8.8], [u, -4]), tip, at(E, [n, -7.6], [u, 2]), at(S, [n, -9], [u, 4]), at(S, [n, -8], [u, -7])], M.coat, {puff: 7, lift: -.5})
-    s.line([at(E, [m, -7.6], [f, 3]), at(end, [m, -7.4])], 1.6, M.coat, {lift: -3})          // the forearm lies before the upper arm, and its shadow on it
-    s.poly([tip, at(E, [m, 8.8], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
-    const in_ = at(E, [g, -6]); for (const [k, l] of [[-.8, 8], [-.1, 11], [.6, 9]]) { const c = Math.cos(k), z = Math.sin(k), d = [g[0] * c - g[1] * z, g[0] * z + g[1] * c], q = [-d[1], d[0]]; s.poly([at(in_, [q, 1.4]), at(in_, [d, l]), at(in_, [q, -1.4])], M.coat, {flat: true, lift: -2}); s.line([at(in_, [q, 2], [d, 1]), at(in_, [q, 1], [d, l])], 1, M.coat, {lift: 1}) }
-    const way = Math.hypot(end[0] - E[0], end[1] - E[1]); for (const k of [.52, .74]) s.line([at(E, [f, way * k], [m, 5.4]), at(E, [f, way * (k + .08)], [m, -2])], [2, 1], M.coat, {lift: -1.7}); s.line([at(S, [n, 8], [u, 6]), at(E, [n, 6.6], [u, -5]), at(E, [g, 7.6])], 1.2, M.coat, {lift: 1.3})
+    s.poly(smooth([[20, -93 - b], [28, -90 - b], at(S, [n, 10.6], [u, 1]), at(S, [n, 10.4], [u, 9]), at(E, [n, 8.6], [u, -5]), at(E, [n, 7.4], [u, 3]), at(E, [n, -7.4], [u, 3]), at(E, [n, -8.4], [u, -5]), at(S, [n, -9.6], [u, 10]), [Math.min(36, S[0] - 1), -57 - b], [24, -58 - b], [18, -76 - b]], 2), M.coat, {puff: 8, lift: -.4})
+    s.poly([at(E, [o, 8.6], [u, -5]), tip, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
+    s.line([at(E, [m, -7.6], [f, 4]), at(end, [m, -7.2])], 1.4, M.coat, {lift: -2.6})          // the forearm lies before the upper arm, and its shadow on it
+    s.poly([tip, at(E, [m, 8.4], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7.2], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
+    const pit = [31, -63 - b]; for (const [q, l] of [[at(S, [n, 3], [u, 7]), 1.2], [at(S, [n, -2], [u, 11]), 1.3], [at(S, [n, -6.6], [u, 13]), 1]]) { const d = unit(q[0] - pit[0], q[1] - pit[1]), k = [-d[1], d[0]]; s.poly([at(pit, [k, l]), q, at(pit, [k, -l])], M.coat, {flat: true, lift: -1.8}) }          // it hangs from the shoulder and pulls under the arm
+    const in_ = at(E, [g, -6]); for (const [k, l] of [[-.8, 7], [-.1, 10], [.6, 8]]) { const c = Math.cos(k), z = Math.sin(k), d = [g[0] * c - g[1] * z, g[0] * z + g[1] * c], q = [-d[1], d[0]]; s.poly([at(in_, [q, 1.4]), at(in_, [d, l]), at(in_, [q, -1.4])], M.coat, {flat: true, lift: -2}); s.line([at(in_, [q, 2], [d, 1]), at(in_, [q, 1], [d, l])], 1, M.coat, {lift: 1}) }
+    s.line([[27, -88 - b], at(S, [n, 8.4], [u, 3]), at(E, [n, 6.4], [u, -7])], 1.2, M.coat, {lift: 1.2})
   }); return s
 }
 // What looks out between his cuff and his hand is fur here, never white

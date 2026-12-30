@@ -9,8 +9,8 @@ import {LEAST} from "../flames.js"
 import {rises} from "../about.js"
 import {CX, GY, H, W, draw} from "../scene.js"
 import {carried} from "../tome.js"
-import {HANG, elbow as bend, pieces, upright} from "./him.js"
-import {laid, FOLDED, blind, clasp, crane, cuffed, dusk, fades, gone, hollow, lifts, lost, plain, plume, robe, wide, wine} from "./06-a.js"
+import {HANG, pieces, upright} from "./him.js"
+import {laid, FOLDED, blind, clasp, crane, cuffed, dusk, fades, gone, hollow, jointed, lifts, lost, plain, plume, robe, shoulder, wide, wine} from "./06-a.js"
 import {FREE, HEM, WRIST, bleeds, drop, grabs, hangs, high, howls, joins, neck, puddle, soaks, surge, tassel, tugs, wets, within} from "./06-b.js"
 import {brisk, down, hum, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, U = -24
@@ -20,7 +20,6 @@ const long = list => list.reduce((a, [n]) => a + n, 0), at = (list, n) => { for 
 // ---- his hands and his heads. {e, w, what}: elbow, wrist and hand; the heads stand where they are measured from his neck
 const hand = (e, w, what = "hang") => ({e, w, what}), REST = hand(HANG.elbow, HANG.wrist), SWINGS = hand([58, -54], [60, -45], "swing"), COMES = hand([65, -57], [56, -66], "swing"), RISES = hand([68, -76], [56, -92], "swing")          // the last one: on its way up over a head
 // The one in the middle with both hands. chin: how high; open: his hands are still that far away from it; dead: how far its eyes have gone out; on: it's still on his neck
-const ELBOWS = [[-110, 66, -90], [-97, 67, -74], [-84, 63, -56], [-72, 63, -54], [-54, 59, -48]], bends = chin => { let i = 0; while (i < ELBOWS.length - 2 && chin > ELBOWS[i + 1][0]) i++; const [a, b] = [ELBOWS[i], ELBOWS[i + 1]], k = clamp((chin - a[0]) / (b[0] - a[0])); return [lerp(a[1], b[1], k), lerp(a[2], b[2], k)].map(R) }
 const holds = (chin, dead = 0, o = {}) => ({both: true, chin, dead, open: 0, x: 0, ...o})
 // He takes hold as one does who knows what he's going to do: one hand over the skull, the other under the jaw. grip: how the two are turned against the head. out: how far its eyes have gone out. only: it hangs from the one over the skull
 const TWO = -56, LIFTS = [[2, {arms: SWINGS}], [2, {arms: COMES}], [1, {left: hand([60, -50], [38, -58], "swing"), right: RISES, on: true}], [2, holds(-84, 0, {open: 1, on: true, grip: TWO})], [2, holds(-84, 0, {open: .5, on: true, grip: TWO})], [3, holds(-84, 0, {on: true, grip: TWO, look: -1})],
@@ -36,7 +35,7 @@ const LAYS = [[2, holds(-50, 1, {...HANGS, turn: -24, x: 41, behind: true})], [2
 // And the way back: he sets it down where it was, and it wakes with a gasp, as one does who has dreamt that he was falling
 const WAKES = [[2, holds(-110, 1, {...HANGS, turn: -30, x: 5})], [1, holds(-103, 1, {cry: .2, grip: TWO, turn: -18, x: 3, rags: 1})], [1, holds(-96, 1, {cry: .2, grip: TWO, turn: -8, x: 1, rags: 1})], [1, holds(-90, 1, {cry: .2, grip: TWO, rags: .6})], [3, holds(-84, 1, {cry: .1, grip: TWO})], [1, holds(-85, .5, {cry: .2, grip: TWO})], [2, holds(-87, 0, {cry: .8, turn: -5, grip: TWO, look: 1})], [2, holds(-86, 0, {cry: .6, turn: 3, grip: TWO, look: 1})], [2, holds(-85, 0, {cry: .3, grip: TWO})], [2, holds(-84, 0, {on: true, grip: TWO})], [1, holds(-84, 0, {open: .5, on: true, grip: TWO})], [1, holds(-84, 0, {open: 1, on: true, grip: TWO})], [1, {left: hand([60, -50], [38, -58], "swing"), right: RISES, on: true}], [1, {arms: SWINGS}]]
 // One at the side has the hand on it from above, the wrist higher than its crown, the claws in its mane: as Hercules has the three-headed dog. X, Y: where the head is, outwards from the middle. Measured on the left one, and the other way round for the other
-const has = (X, Y, tip = 0, open = 0) => { const deg = R(tip * .8), a = deg * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), [u, v] = [WRIST[0], WRIST[1] - 4 * open - high(deg)], w = [R(X - (u * c - v * z)), R(Y + u * z + v * c)]; return {e: bend(w, 1).map(R), w, what: "over", at: [X, Y], deg, open} }
+const has = (X, Y, tip = 0, open = 0) => { const deg = R(tip * .8), a = deg * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), [u, v] = [WRIST[0], WRIST[1] - 4 * open - high(deg)], w = [R(X - (u * c - v * z)), R(Y + u * z + v * c)]; return {e: jointed(w).e.map(R), w, what: "over", at: [X, Y], deg, open} }
 // While it's still on its neck, x and y: how far it leans away from where it sits
 const sits = (x, y, pose, open = 0) => ({arm: has(18 + x, -92 + y - (pose.lid < 0 ? 4 : 0), pose.tip || 0, open), on: true, pose: {x, y, ...pose, ...(open < .5 && {ear: 2})}}), pulls = (X, Y, tip, o = {}, more = {}) => ({arm: has(X, Y, tip), at: [X, Y], tip, ear: 1, free: true, ...o, ...more})
 // ---- the two others see it, and they know that they're next. turn: 0 outwards as always, 1 it has its face to us on the way round, 2 it looks in. X, Y as above
@@ -196,14 +195,14 @@ export class Below {
   wears(n) {
     const {m, l, r, tip} = this.does(n), O = [], j = JSON.stringify, q4 = v => R((v || 0) * 4) / 4, two = m.both, A = (m.turn || 0) + (m.grip || 0)
     // Where the hand on the middle one is, which turns with what it holds; and its elbow goes along a part of the way
-    const seat = d => { const a = A * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), k = m.open || 0, u = d * (31 + 8 * k), v = 9 + 2 * k, o = d < 0 ? LOW(m) : [0, 0], x = u * c - v * z + o[0], y = u * z + v * c + o[1], [ex, ey] = bends(m.chin), dx = d * (x + m.x) - 31, dy = y - 9; return {e: [R(ex + .3 * dx), R(ey + .7 * dy)], w: [R(31 + dx), R(m.chin + 9 + dy)], what: "over"} }
+    const seat = d => { const a = A * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), k = m.open || 0, u = d * (31 + 8 * k), v = 9 + 2 * k, o = d < 0 ? LOW(m) : [0, 0], x = u * c - v * z + o[0], y = u * z + v * c + o[1], w = [R(d * (x + m.x)), R(m.chin + y)]; return {e: jointed(w, d < 0).e.map(R), w, what: "over"} }
     const left = l.arm || two && !m.only && seat(-1) || m.left || m.arms || REST, right = r.arm || two && seat(1) || m.right || m.arms || REST, whose = [[left, -1], [right, 1]]
     const over = a => a.what === "over", up = a => over(a) || a.w[1] < a.e[1] - 6 && a.what !== "hang", spec = a => ({elbow: a.e, wrist: a.w, what: a.what, half: a.half || 0}), way = a => ({elbow: a.e, wrist: a.w, way: [a.w[0] - a.e[0], a.w[1] - a.e[1]]}), on = m.on || m.arms && !m.head && !m.behind, head = (dead, t) => ["own6m" + q4(dead) + "," + t, () => blind(middle({down: 0, lid: dead ? 0 : .4, tip: t, look: m.look || 0}), q4(dead))]
     const inn = innards(n), worn = a => (up(a) ? null : spec(a)), P = pieces(upright(0, {armL: worn(left), armR: worn(right), collar: on ? undefined : {}, mid: null, left: l.on ? {tip: -6, lid: .5, x: 3, y: -2, ...l.pose} : null, right: r.on ? {tip: 4, lid: 0, x: 3, y: -2, ...r.pose, look: two || m.right || m.head ? -1 : 0} : null})).map(p => (p[0].startsWith("owncollar") ? ["own6" + p[0] + "," + inn, () => within(hollow(p[1]()), {k: inn}), ...p.slice(2)] : p))
     if (n >= T.empty && n < T.on) {          // his hands go back up their sleeves, or come out of them; and his coat falls shut over his legs, or opens
       const v = n < T.neck ? both((n - T.empty) / 13) : 1 - both((n - T.nobody - 2) / 14), shut = R(v * 8) / 8, d = R(v * 15) * 2, q = {...HANG, way: [-1, 15], d}; O.push(["own6fig" + shut, () => figure({breath: 1, shut, sinks: shut}), 0, 0], ...P.slice(1).filter(p => !p[0].includes("whathang")), ...this.blood(n, true)); for (const f of [true, false]) O.push(["own6gone" + d, () => gone(q), 0, U, f], ["own6cuff", () => cuffed(q), 0, U, f]); return [...this.throne(n), ...O]
     }
-    const rolled = (a, d) => { const q = way(a); O.push(["own6lifts" + j(q), () => lifts(q), 0, U, d < 0]) }, cuffs = (a, d) => { const q = {...spec(a), ...way(a)}, bare = over(a); O.push([(bare ? "own6cuffed" : "own6hand") + j(q), () => (bare ? cuffed(way(a)) : plain(arm(q))), 0, U, d < 0]) }, mine = p => /^ownsleeve/.test(p[0]) && !p[4]
+    const rolled = (a, d) => { const q = {...way(a), S: shoulder(a.w).map(R)}; O.push(["own6lifts" + j(q), () => lifts(q), 0, U, d < 0]) }, cuffs = (a, d) => { const q = {...spec(a), ...way(a)}, bare = over(a); O.push([(bare ? "own6cuffed" : "own6hand") + j(q), () => (bare ? cuffed(way(a)) : plain(arm(q))), 0, U, d < 0]) }, mine = p => /^ownsleeve/.test(p[0]) && !p[4]
     // The middle one, with everything that belongs to it: what holds it, itself, and his hands on it
     const mid = () => {
       if (two && m.torn) { const q = {...roots(m), ...m.torn}; O.push(["own6neck" + j(q), () => neck(q), 0, U]) }
