@@ -139,8 +139,8 @@ export class Behind {
     for (let t = 0; t < long; t += TWELVE, n++) { const k = (t - small) / (long - small), burn = k < 0 ? .06 + .07 * (t / small) ** 1.5 : .13 + .87 * k ** 1.4; this.hangs(i, {burn, t: n}); const hot = burn > .66 && n % 2 === 0, at = (hot || n > 9 && this.any() < (k < 0 ? .1 : .4)) && edge(burn); if (at) this.crumbs(1, at[0], at[1] + 1, 0, hot ? 24 + n % 3 % 2 : 0); yield TWELVE }          // when only a scrap is left, bits of it break off and fall, still glowing
     this.hangs(i, {bare: true}); yield 16
   }
-  // Out of the hole of its nail comes blood, and it's a talisman again
-  *grows(i) { const long = 11 * S; for (let t = 0; t < long; t += TWELVE) { this.hangs(i, {grow: .01 + .99 * t / long}); yield TWELVE } this.hangs(i, {}); yield 16 }
+  // Out of the hole of its nail comes blood, it writes the sign, dries, and it's a talisman again
+  *grows(i) { const long = 11 * S; for (let t = 0; t < long * .95; t += TWELVE) { this.hangs(i, {grow: .01 + .99 * t / long}); yield TWELVE } this.hangs(i, {}); yield 16 }
   // Ash sails down, dust and crumbs out of a joint drop. All of it is gone before it gets to the buttons. One act for all. far: so wide they come out of a joint; hot: a colour of the fire, until it has gone out
   crumbs(n, x, y, far = 0, hot = 0) {
     for (let i = 0; i < n && this.bits.length < 60; i++) this.bits.push(far ? {x: x + (this.any() - .5) * far, y: y + this.any() * 5, g: .3 + this.any(), w: (this.any() - .5) * .5, c: TONE[4 + Math.floor(this.any() * 3)], end: Math.min(H - FOOT - 3, y + 16 + 34 * this.any())} : {x, y, hot, v: hot ? .5 + this.any() : .33 + .33 * this.any(), k: this.any() * 6, c: TONE[4 + Math.floor(this.any() * 2.4)], end: Math.min(H - FOOT - 3, y + 18 + 50 * this.any())}); if (!this.sails) { this.sails = true; this.act(this.sail(), TWELVE) }
