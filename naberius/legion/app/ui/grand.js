@@ -374,41 +374,66 @@ export function rough3({a = .8, b = .8} = {}) {
   skull(s, [-12.6, -127], 16, {big: 1.3, jaw: .8, eye: 1, face: -1, wound: .9}); skull(s, [15, -127], -16, {big: 1.3, jaw: .8, eye: 1, wound: .9})
   basket(s, -84, {beat: 1, apart: 1}); under(s); s.more = {heart: C}; return s
 }
-// 4: the claw was a wing, and it's fusing. Both wings grow out of the same place, each finger with the same bend. The left one is still skin and beats, the right one is horn, curled up, a few rags of its skin still hang in the corners.
-// The horn grows into the fur in thick tongues and the fur holds against it between them, like two pieces that are pressed into each other. It only glows where a tongue is eating its way on just now
+// 4: the claw was a wing, and it's fusing. The staff climbs up the bat: the grain of the pole parts round the stone like wood round a knot, runs up its back, over the nape and into the skull,
+// and in front it lets go of the wood and creeps into the fur as roots, thick behind and thin at the end. The left wing is still skin and beats, the right one is the claw, with the rags of its skin
 const tufts = (s, pts, l) => { for (const [x, y, u, v] of pts) s.poly([[x - v * .3, y + u * .3], [x + u, y + v], [x + v * .3, y - u * .3]], M.pelt, {flat: true, lift: l}) }
-// from where on it's horn, before the tongues: x at a height
-const LINE = [[1, -165], [1, -142], [2, -134], [6, -126], [8, -118], [8, -106], [4, -98], [1.4, -92], [-1, -87], [-3, -80], [-9, -73]]
-// each tongue: where it starts (x, y), where its tip is, how thick
-const TONGUES = [[5, -148, -7, -143, 3.4], [4, -138, -12, -130, 4.2], [8, -125, -12, -121.6, 3.6], [8, -101, -12.4, -101, 4.8]]
-const across = (p, y) => { for (let i = 1; i < p.length; i++) if (y <= p[i][1] && y >= p[i - 1][1]) return mix(p[i - 1][0], p[i][0], (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1] || 1)); return y < p[0][1] ? p[0][0] : p[p.length - 1][0] }
-const hornAt = (x, y, far = 1) => { if (x > across(LINE, y)) return 1; for (const [a, b, c, d, h] of TONGUES) { const tx = mix(a, c, far), k = (x - tx) / (a - tx); if (k < 0 || k > 1.05) continue; const m = mix(d, b, k) - 2.2 * Math.sin(k * 3.1), t = h * Math.pow(k, .55); if (Math.abs(y - m) < t) return 2 } return 0 }
-export function rough8({deg = 14, jaw = 1, ear = .72, hx = -8, hy = -137.6, size = 1.2, turn = .4, lit = 0, far = 1} = {}) {
+// The strands of the wood, from the pole upwards: its way, how thick in the middle and at the end, after how much of the whole growth it sets out, and how far it has always been there
+const STRANDS = [
+  {n: "thigh", p: [[-2, -66], [-2.8, -76], [-2.6, -86], [-6, -92.6], [-12, -94.6]], w: [2.4, 1], from: .3, was: .4},
+  {n: "belly", p: [[.6, -58], [.2, -76], [1.6, -88], [-2, -95.6], [-8.6, -98.6], [-12.6, -104]], w: [2.8, 1], from: 0, was: .4},
+  {n: "chest", p: [[2.8, -64], [3.4, -78], [7.4, -91], [11.4, -101], [12.2, -111], [9.6, -118.6], [4, -123], [-3, -123.4], [-9, -120], [-12, -114]], w: [3, 1], from: 0, was: .45},
+  {n: "jaw", p: [[5, -56], [6, -76], [10, -91], [13.6, -102], [13.6, -112], [10.4, -121], [6, -128], [3, -134.6], [-1, -138.8], [-7, -139]], w: [3, 1], from: .1, was: .5},
+  {n: "skull", p: [[6.8, -66], [8.6, -78], [12.4, -91], [15.4, -102], [15, -113], [12.4, -122], [8.6, -130], [5.8, -137], [3.6, -144], [-.4, -149.4], [-5.4, -151]], w: [3, 1], from: .2, was: .5}]
+  .map(o => ({...o, p: smooth(o.p, 8, false)}))
+const grown = (o, far) => o.was + (1 - o.was) * clamp((far - o.from) / (1 - o.from), 0, 1)
+// one strand: dark where it lies on, horn, and a light edge that never breaks off. Low on the pole it goes back into the black of the wood
+const strand = (s, o, far, {tip = 1} = {}) => {
+  const N = Math.max(3, Math.round((o.p.length - 1) * grown(o, far))), p = o.p.slice(0, N + 1), W = p.map((_, i) => { const k = i / N; return mix(o.w[0], o.w[1], Math.pow(k, 1.6)) * Math.min(1, .45 + k * 6) }), side = p.map((v, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(N, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [v[0] + (b[1] - a[1]) / d * W[i] * .34, v[1] - (b[0] - a[0]) / d * W[i] * .34] })
+  const low = y => clamp((y + 92) / 22, 0, 1), i0 = p.findIndex(v => v[1] < -84), cutAt = i0 < 0 ? N : i0
+  s.line(p, W.map(v => v + 1.6), M.dark, {lift: 0}); if (cutAt > 0) s.line(p.slice(0, cutAt + 1), W, M.pelt, {lift: 1.6}); if (cutAt < N) s.line(p.slice(cutAt), W.slice(cutAt), M.claw, {lift: -1.8})
+  s.line(side.slice(1), 1, M.batRim, {tone: (x, y) => -.5 - 2.2 * low(y)}); if (tip) s.dot(p[N][0] - .5, p[N][1] - .5, M.eye, -.6); return p[N] }
+export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45} = {}) {
   const s = sheet(), o = old(), C = [.4, -112], claw = keep => cut(o, s, keep), K = [-9, -98]
-  const F = [[K, [-21, -112], [-29, -132], [-24.6, -152]], [K, [-25, -107], [-34.4, -121], [-35, -139]], [K, [-21, -96.6], [-33, -99], [-38, -112]]], tip = F.map(f => f[3]), dip = (a, b, k) => two(two(a, b, .5), K, k), bow = F.map(f => smooth(f, 8, false))
-  s.group(() => s.poly([K, [-12, -126], [-17, -138], [-22, -141], ...bow[0].slice(18), dip(tip[0], tip[1], .16), tip[1], [-34.6, -126], dip(tip[1], tip[2], .1), tip[2], ...bow[2].slice(6).reverse()], M.lining, {flat: true, lift: .6}), M.batRim, -1.4)
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.lining) continue; const X = x - s.ox, Y = y - s.oy, d = Math.hypot(X - 1, Y + 112) + 3 * grain(x >> 1, y >> 2); d < 24 ? s.put(x, y, M.eye, 0, 0, -1) : d < 37 ? s.put(x, y, M.eye, 0, 0, -2.4) : s.put(x, y, M.lining, 0, 0, 1.2) }
-  // the rags on the claw, behind its fingers: what is left of the same skin
-  for (const p of [[[9, -101], [15, -107], [17.6, -116], [18.6, -124], [21, -118], [22.6, -108], [22, -99], [19, -103.6], [17, -99], [13, -102]], [[14, -132], [10, -138.4], [6, -140], [7.4, -136], [9, -136.6], [10, -131], [12, -133.4], [13, -127]]]) { s.poly(p, M.lining, {flat: true, lift: 1.2}); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, X = x - s.ox, Y = y - s.oy; if (s.data[i] === M.lining && X > 5 && Math.hypot(X - 1, Y + 112) < 19) s.put(x, y, M.eye, 0, 0, -2.4) } }
+  // the wing that is still a wing, wide open
+  const F = [[K, [-17, -115], [-23.4, -133], [-26.6, -156]], [K, [-23, -110], [-31.6, -123], [-33.8, -141]], [K, [-20, -101], [-30, -106], [-33.4, -119]]], tip = F.map(f => f[3]), bow = F.map(f => smooth(f, 8, false))
+  const hang = (a, b, deep) => [.2, .4, .6, .8].map(k => two(two(a, b, k), K, deep * Math.sin(k * 3.14)))
+  s.group(() => s.poly([K, [-6, -122], [-6, -140], [-16, -145], [-22, -148], bow[0][21], ...hang(tip[0], tip[1], .3), tip[1], ...hang(tip[1], tip[2], .16), tip[2], ...bow[2].slice(6).reverse()], M.lining, {flat: true, lift: .6}), M.batRim, -1.4)
+  const glowing = (keep, a = 21, b = 33) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.lining) continue; const X = x - s.ox + .5, Y = y - s.oy + .5; if (!keep(X, Y)) continue; const d = Math.hypot(X - 1, (Y + 112) * .8) + 1.6 * grain(x >> 1, y >> 2); d < a ? s.put(x, y, M.eye, 0, 0, -1) : d < b ? s.put(x, y, M.eye, 0, 0, -2.4) : s.put(x, y, M.lining, 0, 0, 1.2) } }
+  glowing(x => x < 0)
+  // the skin has given way in two places, a few threads still hold
+  s.poly([[-17, -138], [-15.4, -134], [-15.6, -131], [-13.4, -127], [-13.6, -123], [-12, -118.6], [-15.4, -122], [-15.6, -125.6], [-18, -129], [-17.4, -132], [-19, -136]], M.dark, {flat: true}); for (const l of [[[-19, -133.6], [-14.6, -132]], [[-17, -127.6], [-12.6, -126.6]], [[-16, -122.6], [-12.6, -122.6]]]) s.line(l, 1, M.eye, {lift: -1})
+  s.poly([[-26.4, -135], [-24.6, -130], [-23.4, -124], [-22, -118], [-24, -119.6], [-25.4, -123], [-27, -126], [-26.4, -130]], M.dark, {flat: true}); for (const l of [[[-28, -129], [-23, -131]], [[-27, -123.6], [-22, -124.6]]]) s.line(l, 1, M.eye, {lift: -2.4})
   for (const f of F) bone(s, f, 2, {tip: .4, n: 8, rim: -1.4})
-  claw((x, y) => x > 5 || y > -100)
-  s.group(() => s.poly([[-8, -99], [-9, -91], [-7, -84], [-6, -77], [-5.4, -70], [-4, -64], [-3, -69], [-1.6, -61], [-.2, -53], [1, -62], [2, -72], [3.6, -66], [4.6, -73], [5.4, -80], [8.4, -87], [12, -93], [13, -98], [4, -102]], M.pelt, {puff: 3, lift: 1, tone: (x, y) => ((x + 1.6 * Math.sin(y * .16) + 40) % 3 < 1 ? 3 : 0)}), M.batRim, -.6)
-  // the leg it braces itself with
-  s.group(() => { s.poly([[-3, -97], [-9, -97], [-15, -92.4], [-17.4, -87], [-15.6, -84], [-10, -87.6], [-3, -90]], M.pelt, {puff: 3, lift: 1}); s.poly([[-17.4, -87], [-15, -88.6], [-9.6, -84], [-3.6, -81.6], [-3.6, -78.6], [-10, -80.4], [-16, -83.6]], M.pelt, {puff: 2, lift: .6}); tufts(s, [[-14, -93, -3.4, 1.6], [-17, -86.6, -3, 2]], 1) }, M.batRim, -.4); for (const p of [[[-5, -80.6], [-1, -82.4], [2, -80.4]], [[-5, -79.4], [-1, -78.4], [1.6, -75.6]]]) hook(s, p, 2)
-  // body, neck and head in one line, all of it fur at first
-  const body = [[9.6, -100], [3, -94], [-4, -89], [-9, -92], [-12.6, -100], [-14, -110], [-13.6, -118], [-15, -125], [-17, -131], [-14, -138], [-6, -141], [-2, -135], [4, -129], [10, -123], [12.4, -115], [12, -107]]
-  s.group(() => { s.poly(body, M.pelt, {puff: 3, lift: .5}); tufts(s, [[-12.4, -101, -4, 2.4], [-13.6, -107, -4, 2], [-13.6, -114, -3.6, 2.4], [-14.4, -121, -3.6, 2.6], [-9, -92, -3.4, 3], [-15.6, -127, -3, 3]], .6) }, M.batRim, -.4)
-  for (const [x, y, l] of [[-9, -136, 4], [-12, -131, 4], [-11.6, -119, 4], [-7, -119, 3], [-10.6, -100, 4], [-6, -92, 3], [-12, -112, 3]]) s.line([[x, y], [x - 1.4, y + l]], 1, M.pelt, {lift: 3.4})
+  // the rags of the other wing: they hang from the claw's fingers and are torn at the foot
+  for (const p of [[[5, -139.6], [10, -138], [15, -132.6], [18, -126], [17, -119.6], [15.6, -123], [14.6, -115.6], [13, -122], [11.6, -118.6], [10.8, -127], [8.4, -124.6], [8.6, -132], [6, -133]], [[18.6, -121], [22, -114], [22.6, -104], [20.4, -99], [19, -104], [17.4, -96.4], [16, -103.6], [14, -100], [15, -108], [17, -112]]]) s.poly(p, M.lining, {flat: true, lift: 1.2})
+  glowing(x => x > 0, 17, 30)
+  claw((x, y) => x > 5 && y < -90 || y > -80)
+  // body and neck, stretched by its own pull: fur, without a line round it
+  s.poly([[9.6, -100], [4, -92], [0, -84], [-5, -86], [-9, -93], [-13, -100], [-14.4, -108], [-13.8, -114], [-11.6, -119], [-8.6, -124.6], [-8, -131], [-11, -139], [-9, -145], [-3, -146], [2, -142], [4, -134], [8, -125], [12.4, -115], [12, -107]], M.pelt, {puff: 3, lift: .5})
+  tufts(s, [[-12.4, -101, -4, 2.4], [-13.4, -107, -4, 2], [-13, -113, -3.6, 2.4], [-12, -118, -3.6, 2.6], [-11, -95, -3.6, 2]], .6)
+  // the leg: thigh, knee, shin, and the foot that holds on to the pole. Its toes run on as roots
+  s.group(() => { s.line([[-5, -94], [-12, -95], [-18.6, -93]], [6.4, 5, 3.4], M.pelt, {lift: 1}); s.line([[-18.6, -93], [-14.6, -86], [-8, -79.6]], [3.6, 2.6, 2.4], M.pelt, {lift: .6}) }, M.batRim, -.8); s.line([[-9, -96.4], [-17, -95]], 1, M.pelt, {lift: 3.6})
+  for (const n of ["skull", "jaw", "chest", "belly", "thigh"]) strand(s, STRANDS.find(v => v.n === n), n === "skull" || n === "jaw" ? 0 : far)
+  for (const p of [[[-8.6, -80.6], [-4, -83.6], [1, -82.6], [5.4, -78], [7, -71]], [[-8.6, -79.6], [-4, -80.4], [.4, -77.6], [2.6, -71], [3.4, -63]], [[-8.6, -78.8], [-5.4, -76], [-3.6, -71], [-3, -64]]]) { const q = smooth(p, 5, false), w = q.map((_, i) => 2.4 - 1.5 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {tone: (x, y) => -1.2 - 1.6 * clamp((y + 80) / 12, 0, 1)}) }
+  // down there they go under the binding and burst it
+  claw((x, y) => y > -67 - 2.4 * ((x + 40) % 3) + (x > 1 ? 2 : 0))
+  // finer roots, sideways into the fur
+  for (const l of [[[-2, -123.6], [-5.6, -127]], [[2.4, -134], [-1.6, -132], [-3, -128.6]], [[-3, -96.6], [-7, -93.4], [-9.4, -94]], [[1, -90], [-2, -88], [-2.6, -84]], [[-9.4, -99.4], [-13.4, -99]]]) s.line(l, 1, M.batRim, {lift: -1.7})
+  // the neck's cords, tight from the jaw down to the breast
+  for (const l of [[[-9.4, -138], [-7, -130.6], [-9.8, -119.6]], [[-6, -137], [-4.6, -130], [-5.4, -125.4]], [[-1.6, -130], [-.4, -127], [1.4, -125]]]) s.line(smooth(l, 4, false), 1, M.batRim, {lift: -2.5}); tufts(s, [[-8.4, -126, -3, 2], [-8.4, -133, -3, 1.6]], .8)
   s.turn(0, 0, deg, 1, hx, hy); batskull(s, -1, {jaw, ear, lid: 0, q: 1}); s.straight()
-  // the horn that grows into it
-  const is = (x, y) => { const X = x - s.ox + .5, Y = y - s.oy + .5; return Y < -56 && Y > -166 && X < 16 && X > -20 ? hornAt(X, Y, far) : 0 }, skin = m => m === M.pelt || m === M.batEar, todo = []
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i]; if (!skin(m) || !is(x, y)) continue; const X = x - s.ox, Y = y - s.oy; if (X > 11 && Y > -128 && Y < -100) continue; const edge = [[-1, 0], [0, -1], [0, 1]].some(([a, b]) => skin(s.data[((y + b) * s.w + x + a) * 4]) && !is(x + a, y + b)), up = !is(x, y - 1); todo.push([x, y, edge, up, m === M.batEar, X, Y]) }
-  for (const [x, y, edge, up, e, X, Y] of todo) { const near_ = Math.min(...TONGUES.map(([a, b, c, d]) => Math.hypot((X - mix(a, c, far)) * .8, Y - d))); if (edge && near_ < 4.4) s.put(x, y, M.eye, 0, 0, near_ < 2.4 ? 1.6 : -.6); else if (edge) up ? s.put(x, y, M.batRim, 0, 0, .8) : s.put(x, y, M.dark, 0, 0, 0); else if (Y > -92 + 2 * grain(x, 3)) { const g = (X + 1.6 * Math.sin(Y * .16) + 40) % 3; s.put(x, y, g < 1 ? M.batRim : M.pelt, 0, 0, g < 1 ? -3 : g < 2 ? 2.6 : .4) } else s.put(x, y, M.claw, 0, 0, (Y > -98 ? -3 : e ? -2.4 : up ? .2 : -1) - ((Y > -98 ? (X + 1.6 * Math.sin(Y * .16) + 40) % 3 : (Y + X * .3 + 200) % 4) < 1 ? 1.2 : 0)) }
-  // the stone, the ribs bent open round it, on the right they're prongs
-  s.poly([[-9, -119], [0, -124.6], [9, -119], [11, -111], [8, -103], [0, -99.6], [-8, -103], [-10.4, -111]], M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1}), Math.round(C[0]), C[1]); s.straight()
-  for (const [p, q, r] of [[[-4, -121], [-9.6, -121.4], [-13, -124]], [[-7.6, -113], [-12, -113.6], [-15.4, -111.6]], [[-5.6, -104.6], [-10, -103.4], [-12.6, -99.6]]]) { s.group(() => s.line(smooth([p, q, r], 4, false), [2.6, 2.6, 2.4, 2.4, 2, 2, 1.6, 1.4, 1], M.claw, {lift: 1}), M.dark, 0); s.dot(...p, M.eye, 1, 1, 1) }
-  for (const p of [[[10, -122], [9, -118], [4.6, -116.6]], [[12.4, -111], [10, -109.6], [6, -110.4]], [[9, -101.6], [7.4, -103.4], [4, -105]]]) hook(s, p, 2.6)
+  // the back of the skull and its ear are wood already
+  const wooden = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (Y > -138) continue; const g = (Y + .5 * X + 300) % 3; if (m === M.batEar) s.put(x, y, X > -1 ? M.claw : M.dark, 0, 0, X > -1 ? (g < 1 ? -2 : -3.4) : .8); else if (m === M.pelt && X > -1 && Y < -142) s.put(x, y, M.claw, 0, 0, g < 1 ? -.6 : -2.2) }
+  for (const n of ["skull", "jaw"]) { const o = STRANDS.find(v => v.n === n); strand(s, {...o, p: o.p.slice(Math.round(o.p.length * .42))}, far) }
+  // the claw's longest finger has gone into its skull from behind: the bone has broken in round it, and it glows in there
   claw((x, y) => x > 3 && y < -128)
-  s.line([[1, -121], [2, -117], [-1, -113.4], [0, -108], [-2, -104]], 1, M.eye, {lift: 2.4}); s.dot(2, -118, M.eye, 3.6, 1, 2); s.dot(-1, -113, M.eye, 3.6, 1, 2)
+  s.poly([[4.4, -148], [.6, -148.6], [-3.4, -146.4], [-4, -142.8], [-1, -140], [4.4, -140]], M.dark, {flat: true}); s.line([[-3.4, -146], [-4.6, -143.6], [-2.6, -140.6]], 1, M.eye, {lift: -2})
+  for (const l of [[[-3, -147], [-6, -148.6], [-6.4, -151]], [[-4.4, -143], [-7.6, -141.6]]]) s.line(l, 1, M.dark, {lift: 0})
+  s.group(() => s.poly([[10, -143.4], [4, -146], [-2.2, -144.4], [4, -142.4], [9, -139.8]], M.claw, {flat: true, lift: -.9}), M.batRim, -.2)
+  // the stone breaks out: the fur is torn round it, horn grows over its edge
+  s.poly([[-9.6, -118], [-5, -121.6], [2, -122.6], [8.6, -119.6], [11, -112], [9, -104], [3, -99.6], [-4, -100.6], [-9, -104.6], [-11, -111]], M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
+  tufts(s, [[-9.6, -115, 3.4, 1], [-10.4, -108.6, 3.4, -1], [-7, -103, 2.4, -2.6], [-6, -120, 2, 3]], .8)
+  for (const p of [[[12, -116], [9.6, -117], [6, -115]], [[12.6, -108], [10, -107], [7, -108.6]], [[8.6, -98.6], [7, -101.6], [4, -102.6]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
+  if (plan) for (let i = 0; i < s.data.length; i += 4) { const m = s.data[i]; if (!m) continue; const t = m === M.pelt || m === M.dark || m === M.batEar ? [M.pelt, 1] : m === M.claw || m === M.batRim ? [M.claw, -1] : m === M.bone ? [M.bone, 0] : m === M.eye && s.data[i + 3] > 110 ? [M.eye, 0] : [M.lining, 1.2]; s.data[i] = t[0]; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 128 + 16 * t[1] }
   s.more = {heart: C}; return s
 }
