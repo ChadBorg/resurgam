@@ -562,6 +562,47 @@ def office(path):
     return re.sub(r"\n\s*\n+", "\n", "\n".join(out)).strip()
 
 
+def leads(path):
+    """Where a shortcut leads, and what it gives to the program there. It names its goal up to three times, and Windows takes now one and now the other, so all that differ are told."""
+    with open(path, "rb") as f:
+        d = f.read(1 << 20)
+    num = lambda at, n=4: int.from_bytes(d[at:at + n], "little")
+    wide = lambda at, end=1 << 20: d[at:at + 2 * end].decode("utf-16-le", "replace").partition("\0")[0]
+    slim = lambda at: d[at:].partition(b"\0")[0].decode("mbcs" if WIN else "latin-1", "replace")
+    if len(d) < 76 or num(0) != 76:
+        return [], ""
+    flags, at, goals, words = num(20), 76, [], {}
+    if flags & 1:                               # a list of folders, one in the other: this PC, the drive, and so on
+        at, end, way = at + 2, at + 2 + num(at, 2), []
+        while at < end and (n := num(at, 2)) > 2:
+            what, more = num(at + 2, 1) & 0x70, at + num(at + n - 2, 2)
+            if what == 0x20:
+                way = [slim(at + 3).rstrip("\\")]
+            elif what == 0x30:                   # the long name is in a part behind the short one, and where in it depends on its version
+                v = num(more + 2, 2)
+                way.append(wide(more + 18 + 2 * (v >= 3) + 18 * (v >= 7) + 4 * (v >= 8) + 4 * (v >= 9), 260) if num(more + 4) == 0xBEEF0004 else slim(at + 14))
+            elif way:
+                way = []; break
+            at += n
+        goals.append("\\".join(way) if way and re.fullmatch("[A-Za-z]:", way[0]) else ""); at = end
+    if flags & 2:
+        head, kind = num(at + 4), num(at + 8)
+        if kind & 1:
+            goals.append(wide(at + num(at + 28)) + wide(at + num(at + 32)) if head >= 36 else slim(at + num(at + 16)) + slim(at + num(at + 24)))
+        elif kind & 2:
+            net = at + num(at + 20); goals.append(slim(net + num(net + 8)) + "\\" + slim(at + num(at + 24)))
+        at += num(at)
+    for name in (4, 8, 16, 32, 64):             # what it is for, the way from here, where to begin, what it gives along, its picture
+        if flags & name:
+            n = num(at, 2); words[name] = wide(at + 2, n) if flags & 128 else d[at + 2:at + 2 + n].decode("mbcs" if WIN else "latin-1", "replace"); at += 2 + n * (2 if flags & 128 else 1)
+    while (n := num(at)) >= 8 and at < len(d):
+        if num(at + 4) == 0xA0000001:
+            goals.append(os.path.expandvars(wide(at + 268, 260)))
+        at += n
+    goals = [plain(g, 600) for g in goals if g.strip()] or [plain(words.get(8, ""), 600)]
+    return [g for n, g in enumerate(goals) if g and g.casefold() not in [o.casefold() for o in goals[:n]]], plain(words.get(32, ""))
+
+
 # ---------------------------------------------------------------- nothing is left running
 
 class Cage:
@@ -1517,6 +1558,29 @@ class Errand:
             text = out.read().decode("utf-8", "replace").strip()
         return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
+    def _inside(self, full):
+        """What a person has to read before that is opened, or None, and what to say about it."""
+        if not os.path.isfile(full):
+            return None, ""
+        if ending(full) in SEEN:                # a script is a command, whoever wrote it: it is read, and held to the same rules
+            with open(full, encoding="utf-8-sig", errors="replace") as f:
+                text = f.read(20001)
+            return text, self.guard.command(text or "#", 20000, alone=True)[2]
+        if ending(full) != "lnk":
+            return None, ""
+        goals, gives = leads(full)
+        if not goals:
+            return "It can't be told from it where it leads.", ""
+        text, last = (f"It leads to {goals[0]}" if len(goals) == 1 else "It isn't clear where it leads. It names\n" + "\nand ".join(goals)) + (f"\nand gives it this: {gives}" if gives else ""), goals[0].replace("/", "\\").rpartition("\\")[2]
+        hint = " ".join(say for look, say in WARNINGS if look and re.search(look, f"{last} {gives}".casefold(), re.M))
+        if len(goals) == 1 and ending(goals[0]) in SEEN:
+            try:
+                more, also = self._inside(self.guard.read(goals[0])[1])
+            except Refused:
+                more, also = None, ""
+            text, hint = text + (f"\n--- {plain(last, 80)}\n{more}" if more is not None else "\nWhat stands in that can't be shown here."), hint or also
+        return text, hint
+
     def do_open_on_pc(self, a):
         if self.cage:
             self.cage.clear()
@@ -1531,18 +1595,13 @@ class Errand:
             _, full, _ = self.guard.read(what)
             if not os.path.exists(full):
                 raise ValueError(f"{full} isn't there")
-            kind, text, hint = ending(full), None, ""
-            if kind in SEEN and os.path.isfile(full):         # a script is a command, whoever wrote it: it is read, and held to the same rules
-                with open(full, encoding="utf-8-sig", errors="replace") as f:
-                    text = f.read(20001)
-                hint = self.guard.command(text or "#", 20000, alone=True)[2]
-            elif kind in RUNS and self.guard.ours(full):
+            kind = ending(full)
+            if kind in RUNS - SEEN and self.guard.ours(full):
                 raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
+            text, hint = self._inside(full)
             self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + ("" if text is None else f"\n{text.strip() and text or 'There is nothing in it.'}"), hint)
-            if text is not None:
-                with open(full, encoding="utf-8-sig", errors="replace") as f:
-                    if f.read(20001) != text:
-                        raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")
+            if self._inside(full)[0] != text:
+                raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")
         if not hasattr(os, "startfile"):
             raise ValueError("that only works on Windows")
         os.startfile(full)
