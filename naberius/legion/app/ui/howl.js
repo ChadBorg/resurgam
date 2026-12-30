@@ -1,4 +1,4 @@
-// He howls, and it's pain: the head in the middle is thrown back, throat to the ceiling, the one on the left of the picture howls along, the one on the right clenches its teeth. And the face he makes when it's over and he couldn't care less.
+// He howls, and it's pain: the head in the middle is thrown back, throat to the ceiling, the one on the left of the picture howls along, the one on the right clenches its teeth. And the faces after it: the last breath, how he glares at us, and how he couldn't care less.
 // Learned from: reference/howl. The nose is the highest point, under it a dark hole with four fangs, then the lower jaw, then only throat. The eyes are pressed shut and fall outwards, the ears lie low at the sides, and the ruff stands off.
 // Same measure as in naberius.js: the neck at 0,0, up is minus. k: how far he is, 0 as always to 1, drawn for a quarter, a half, three quarters, just before the height and the height. on: 0 to 2, three pictures that go round at the height of it.
 import {MAT as M, Sheet} from "./paint.js"
@@ -137,7 +137,7 @@ export function grins({half = false, on = 0, big = K} = {}) {
 }
 export function snorts({half = false, on = 0, big = K} = {}) { const tip = half ? 0 : on === 1 ? 10 : 7, s = side({lid: .55, tip, ear: half ? .5 : .7, low: .24, big}); s.turn(10, 10, tip, big, -10, -10); if (!half) { s.line([[-25, -5], [-28, -5.4]], 1.4, M.muzzle, {lift: 2}); s.dot(-29.4, -.8, M.dark, -2, 2, 2); s.line([[-22, -3], [-20.6, .6]], 1, M.nose, {lift: .8}) } return s.straight() }          // the nostril wide open
 // For scene.js: what stands there instead of his three heads, from the back to the front: name, drawing, place beside the middle of his neck and above his shoulders, how.
-// s.howl: {k, on, shake, over}, over: on the way down, in three pictures: three quarters, a half, a quarter. s.mad: 0 to 1, a quarter: he lifts his head, a half: he begins to glare, s.madOn: 0 or 1, his heads jerk. s.bored: 0 to 1. The last of them wins
+// s.howl: {k, on, shake, over}, over: on the way down, in four pictures: .87, three quarters, a half, a quarter. s.mad: 0 to 1, a quarter: he lifts his head, a half: he begins to glare, s.madOn: 0 or 1, his heads jerk. s.bored: 0 to 1. The last of them wins
 const OUT = [0, [0, 0], [-1, -1], [-4, -2], [-6, -3], [-7, -3]]
 export function cries(s) {
   if (s.bored > .25) { const half = s.bored < .75, n = half ? "half" : ""; return [["boredL" + n, () => yawns({half}), -17, -92], ["boredR" + n, () => yawns({far: false, half}), 17, -92, {flip: true, lift: .9}], ["bored" + n, () => bored({half}), 0, -84]] }
