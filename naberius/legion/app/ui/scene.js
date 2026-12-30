@@ -14,7 +14,7 @@ import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
-import {GROUPS, waxes, sliced, piece, strayed, shadows, spark} from "./candles.js"
+import {GROUPS, waxes, sliced, piece, tumbled, strayed, shadows, spark} from "./candles.js"
 import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
@@ -56,11 +56,12 @@ export function draw(stage, s) {
   for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: before(y) ? 34 : -34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
-    const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
+    const kind = i > 7 ? "arms" : i === 1 && s.through ? true : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
     const mine = own(i), hot = mine > .5, list = g.list.map(([a, b, h, w], k) => [a, b, h, w, k]).sort((a, b) => a[1] - b[1])
     const cut = s.cut && (s.cut.i ?? 1) === i ? {...s.cut, tops: {}, warm: {}} : null; if (cut) for (const k of cut.only) { const t = s.cut.tops?.[k]; if (t) cut.tops[k] = [Math.round(t[0]), Math.round(t[1]), q(t[2] || 0, 2)]; cut.warm[k] = q(s.cut.warm?.[k] ?? 1, 8) }          // he has cut through some of them, see candles.js
     put(`waxes,all,${i * 7}` + (cut ? JSON.stringify([cut.line, cut.only.map(k => [k, cut.warm[k], !cut.tops[k] ? 0 : cut.tops[k].some(v => v) ? 1 : 2])]) : ""), () => waxes(i, cut), g.x, g.y)          // all the wax of a group is one picture: it has grown together
     if (cut) for (const [, , , , k] of list) { const t = cut.tops[k]; if (t) put(`piece${i},${k},${cut.line},${cut.warm[k]},${t[2]}`, () => piece(i, k, cut), g.x + t[0], g.y + t[1]) }
+    if (cut) for (const p of cut.down || []) put(`down${i},${p.k},${cut.line},${cut.warm[p.k]},${p.turn}`, () => tumbled(i, p.k, cut, p.turn), g.x + Math.round(p.x), g.y + Math.round(p.y))          // what has left its candle and falls, or lies there
     for (const [dx, dy, h, w, k] of list) {
       const f = (s.flames || still)[i][k], [gx, gy] = strayed(sliced(i, k, cut)), at = [g.x + dx + (w % 2 ? 0 : -1) + gx, g.y + dy - h - 1 + gy], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot, form: f.form}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.out) continue; if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)

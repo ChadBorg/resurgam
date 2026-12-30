@@ -112,7 +112,7 @@ export function sliced(i, k, cut) {
 }
 // Without a flame wax only has the light of the others: dark at the foot, a little lighter above. The glow goes and comes between that and what it was
 const cooled = (c, j, v) => { const dull = 1.7 + .08 * Math.min(14, c.y - j); return dull + c.warm * (v - dull) }
-const FACE = [4.5, 1.1, .7]          // how pale the inside is, how much less so in the glow of its own flame, and on the low side
+const FACE = [3.9, .8, .8]          // how pale the inside is, how much less so in the glow of its own flame, and on the low side
 // What stands: its old runs as far as they are below the cut, a face that falls, pale inside and red only as a skin (reference/candles, C1 to C3), and in the middle of it the wick. While the piece stands on it one sees nothing of all that
 function stump(a, o, c) {
   const base = c.p + c.sunk; Object.assign(a, {keep: (X, j) => j >= c.low(X), whole: c.home, heat: (j, v) => cooled(c, j, c.top ? v : j < base ? 6.4 + (j - base) * .5 : glow(j - base, c.w))}); a.candle(o); a.keep = a.heat = null; a.whole = false
@@ -123,6 +123,13 @@ function stump(a, o, c) {
 export function piece(i, k, cut) {
   const c = sliced(i, k, cut), [x, y, h, w] = GROUPS(0, 0)[i].list[k], a = new Lump(-34, -36, 68, 56), lean = (c.top?.[2] || 0) / 10; Object.assign(a, {keep: (X, j) => j < c.low(X), heat: (j, v) => cooled(c, j, v)}); a.candle({x, y, h, w, ...LUMPS[i].how[k]}); a.keep = a.heat = null; if (!lean) return a.sheet(LUMPS[i].lit)
   const b = new Lump(-34, -36, 68, 56), foot = c.low(c.mid), goes = (X, j) => { const n = X + Math.round(lean * (foot - j)); return [n, j - Math.round(lean * (X - c.mid))] }; for (let j = -36; j < 20; j++) for (let X = -34; X < 34; X++) { const v = a.at(X, j); if (v >= 0) b.put(...goes(X, j), v) } b.black = a.black.map(q => goes(...q)); return b.sheet(LUMPS[i].lit)
+}
+// The same piece on its way down and on the ground: turned round its own middle, by so many degrees, and laid where that middle is. The light comes from above and the face where it was cut is paler than its skin
+export function tumbled(i, k, cut, turn) {
+  const c = sliced(i, k, cut), [x, y, h, w] = GROUPS(0, 0)[i].list[k], a = new Lump(-34, -36, 68, 56), b = new Lump(-16, -16, 32, 32), r = turn * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r), foot = c.low(c.mid), my = (c.p + foot) / 2 - .5, mx = (c.l + c.r) / 2
+  Object.assign(a, {keep: (X, j) => j < foot, heat: (j, v) => cooled(c, j, v)}); a.candle({x, y, h, w, ...LUMPS[i].how[k]}); a.keep = a.heat = null
+  for (let j = -16; j < 16; j++) for (let X = -16; X < 16; X++) { const u = X * cos + j * sin, d = -X * sin + j * cos, px = Math.round(mx + u), py = Math.round(my + d), v = a.at(px, py); if (v < 0) continue; const face = py === foot - 1; b.put(X, j, face ? 3.4 - .8 * u * sin / (w / 2) : v * .45 + 2.1 - 1.3 * u * sin / (w / 2), face ? 2 : 0) }
+  const at = [c.mid - mx, c.p - 1 - my], wick = [Math.round(at[0] * cos - at[1] * sin), Math.round(at[0] * sin + at[1] * cos)]; b.black.push(wick); return Object.assign(b.sheet(LUMPS[i].lit), {wick})
 }
 // How far the flame on a cut candle has gone from its old place: with the piece, or down to the stump
 export const strayed = c => !c ? [0, 0] : c.top ? [c.top[0] + Math.round((c.top[2] || 0) / 10 * (c.low(c.mid) - c.p + 1)), c.top[1]] : [0, c.sunk]
