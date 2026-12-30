@@ -370,8 +370,8 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0, lit = 0} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
-  const s = what === "gun" ? new Sheet(170, 220, 30, 190) : new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0, lit = 0, far = 0} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+  const s = what === "gun" ? new Sheet(170 + far, 220, 30 + far, 190) : new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
