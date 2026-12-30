@@ -464,10 +464,10 @@ function Test-Rule($at) {
 
 function Get-RuleWords($at) {
     # For the one step with administrator rights, in plain sight. A "no" that Windows may have kept for this program goes first, or it would win.
-    # No double quotes in here: it goes through a command line
-    $exe = (Join-Path $at.python 'pythonw.exe') -replace "'", "''"
-    "try { Get-NetFirewallApplicationFilter -Program '$exe' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Remove-NetFirewallRule; " +
-    "New-NetFirewallRule -Name '$($at.rule)' -DisplayName 'Naberius: only your own devices in Tailscale' -Direction Inbound -Action Allow -Program '$exe' -Protocol TCP -LocalPort $($at.port) -RemoteAddress '100.64.0.0/10' -Profile Any -ErrorAction Stop } catch { exit 1 }"
+    # No double quotes in here: it goes through a command line. The path is handed over encoded, so odd letters in the user's name do no harm
+    $exe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Join-Path $at.python 'pythonw.exe')))
+    "try { `$exe = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('$exe')); Get-NetFirewallApplicationFilter -Program `$exe -ErrorAction SilentlyContinue | Get-NetFirewallRule | Remove-NetFirewallRule; " +
+    "New-NetFirewallRule -Name '$($at.rule)' -DisplayName 'Naberius: only your own devices in Tailscale' -Direction Inbound -Action Allow -Program `$exe -Protocol TCP -LocalPort $($at.port) -RemoteAddress '100.64.0.0/10' -Profile Any -ErrorAction Stop } catch { exit 1 }"
 }
 
 function Invoke-Admin($at, [string]$words) {

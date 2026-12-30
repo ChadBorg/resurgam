@@ -501,6 +501,7 @@ want("the page never takes text for markup", re.findall(r"innerHTML|outerHTML|in
 want("setup.ps1: plain letters only, or the old PowerShell misreads it", [n for n, line in enumerate(setup.split(b"\n"), 1) if any(c > 126 or c < 32 and c not in (9, 13) for c in line)], [])
 setup = setup.decode()
 want("setup.ps1: nothing the old PowerShell doesn't know", re.findall(r"&&|\|\||\?\?|\?\.|-Parallel|Join-String|-SkipCertificateCheck", setup), [])
+want("setup.ps1: the rule gets its path encoded, so odd letters in it do no harm", (setup.count("-Program `$exe"), "-Program '" in setup), (2, False))
 want("setup.ps1 fetches files that exist", [f for f in re.search(r"files += (.+)", setup)[1].replace("'", "").split(", ") if not os.path.exists(os.path.join(here, "..", f))], [])
 want("setup.ps1 has Python's own checksums", len(re.findall(r"(?:amd64|arm64) += '[0-9a-f]{64}'", setup)), 2)
 want("setup.ps1 and legion.py use the same door", re.search(r"port += (\d+)", setup)[1], re.search(r"^PORT = (\d+)", open(os.path.join(here, "../tools/legion.py")).read(), re.M)[1])
