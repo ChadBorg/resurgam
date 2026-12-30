@@ -13,11 +13,11 @@ const BELT = [-74.4, -70.6]                                  // its upper edge, 
 
 export const bones = (s, x0, x1, y, toes, top = -22) => s.group(() => { s.line([[x0, top], [x1, y - 8], [x1, y - 3]], [4.6, 3.8, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}); for (const [a, b] of toes) { s.line([[x1, y - 5], [x1 + a * .6, y - 3], [x1 + a, y + b - 2]], [3.4, 2.8, 2], M.claw); s.line([[x1 + a, y + b - 2], [x1 + a * 1.25, y + b + 1]], [2.2, 1], M.nose, {lift: 1.8}) } })
 // One leg down to the fur below the knee. way: middle and half width at the hip, above the knee, at the knee, below it, at its end
-export function leg(s, way, light, dark = 0, edge = null) {          // edge: how light a thin line round it is, for him who stands in the middle where it's dark
-  if (dark) { const put = s.put; s.put = (x, y, m, a, b, l) => put.call(s, x, y, m, a, b, l + dark); leg(s, way, light, 0, edge); delete s.put; return }
+export function leg(s, way, light, dark = 0, edge = null, seed = null) {          // edge: how light a thin line round it is, for him who stands in the middle where it's dark
+  if (dark) { const put = s.put; s.put = (x, y, m, a, b, l) => put.call(s, x, y, m, a, b, l + dark); leg(s, way, light, 0, edge, seed); delete s.put; return }
   const L = way.map(([x, y, w]) => [x - w, y]), R = way.map(([x, y, w]) => [x + w, y]), [ex, ey, ew] = way[way.length - 1], k = way[2]
   s.group(() => {
-    s.poly([...L, ...ragged([ex - ew, ey], [ex + ew, ey], 4, 4.4, .2, 9 + ex), ...R.reverse()], M.pelt, {flat: true, lift: 0})
+    s.poly([...L, ...ragged([ex - ew, ey], [ex + ew, ey], 4, 4.4, .2, seed ?? 9 + ex), ...R.reverse()], M.pelt, {flat: true, lift: 0})
     s.poly([...way.map(([x, y, w]) => [x + w * .34, y]), ...way.map(([x, y, w]) => [x + w, y]).reverse()], M.pelt, {flat: true, lift: -1.4})                      // away from the light
     s.poly([...way.slice(0, 3).map(([x, y, w], i) => [x - w * [.5, .62, .7][i], y + [4, 0, -1][i]]), [k[0] - k[2] * .1, k[1] - 2], [way[1][0] + way[1][2] * .1, way[1][1]], [way[0][0] + way[0][2] * .1, way[0][1] + 6]], M.pelt, {flat: true, lift: 1.7})          // the long plane of the thigh
     s.poly([[k[0] - k[2] * .74, k[1] - 2], [k[0] - k[2] * .1, k[1] - 4], [k[0] + k[2] * .5, k[1] - 2], [k[0] + k[2] * .56, k[1] + 2.6], [k[0], k[1] + 5], [k[0] - k[2] * .66, k[1] + 3]], M.pelt, {flat: true, lift: light}); s.dot(k[0] - k[2] * .5, k[1] - 2, M.pelt, light + 1.6, 3, 1)          // the knee
@@ -54,16 +54,28 @@ const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; 
 // Where the bone comes out of the fur it's in the shade of it, or his feet look put on
 const shank = (s, x0, x1, y, toes) => { bones(s, x0, x1, y, toes, x1 - x0 > 5 ? -14 : -22); for (const [d, l] of [[-15, -2.6], [-12, -1.4]]) s.line([[x0 - 2.6, y + d], [x0 + 2.6, y + d + .6]], 3, M.claw, {lift: l}) }
 const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last, a hand's breadth before the chair (floor.js: that ends at 0)
-const LUNGE = s => { shank(s, 33, 42, 1, BEHIND); shank(s, -25, -25, 9, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[-2, -48, 9], [12, -37, 9], [25, -26, 7.6], [30, -20, 6.4], [37, -9, 6]], .6, 0, -1.6); leg(s, [[-18, -47, 10.4], [-28, -38, 12], [-34, -26, 11], [-31, -17, 8.6], [-26, -7, 7.8]], 3.4, 0, -1.2) }
-// After it he comes up a little, the leg behind him gets straight
-const RISEN = s => { shank(s, 33, 42, 1, BEHIND); shank(s, -25, -25, 9, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[-4, -56, 9], [10, -42, 9], [22, -29, 7.8], [28, -21, 6.4], [36, -9, 6]], .8, 0, -1.6); leg(s, [[-19, -56, 10.4], [-26, -44, 11], [-31, -30, 10.4], [-28.6, -20, 8.2], [-26, -8, 7.6]], 3.4, 0, -1.2) }
+// Each leg: foot (where the bone leaves the fur, where it stands, how low in the picture), its toes, the way of the leg itself (see leg()), the light on its knee
+const FRONT = [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]]
 export const STANCES = {
-  loaded: {chest: [17, 5], hips: [23, 7], roll: 9, twist: [.5, .1], wide: [-8, 6], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 43, 42, 1, BEHIND); shank(s, -3, -4, 5, [[-8, .6], [-3.2, 3.2], [2.6, 3.6], [7.4, .8]])
-    leg(s, [[28, -57, 9.8], [39, -45, 10], [46, -32, 9], [45, -23, 7], [43, -12, 7]], 1.6, 0, -1.4); leg(s, [[15, -57, 9.8], [4, -53, 10.8], [-9, -45, 10.8], [-8, -33, 7.8], [-5, -14, 6.6]], 3.6, 0, -1.4) }},
-  struck: {flies: 22, chest: [-13, 17], hips: [-15, 17], roll: -12, twist: [-.55, -.3], wide: [-14, 26], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 8], legs: LUNGE},
-  spent: {flies: 9, chest: [-12, 11], hips: [-16, 9], roll: -8, twist: [-.6, -.35], wide: [-6, 12], dip: [5, -5], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], legs: RISEN}}
+  // as he always stands: the same numbers as in figure() below, so that he can begin from there
+  still: {flies: 0, chest: [0, 0], hips: [0, 0], roll: 0, twist: [0, 0], wide: [0, 0], dip: [0, 0], tilt: [0, 0], out: [0, 0], open: [0, 0], knee: [-1, 0], edge: -4,
+    R: {foot: [19, 21, 3], toes: [[-9, 2], [-2, 4.6], [5, 4], [11, .6]], light: 2.6, way: [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]]}, L: {foot: [-13, -14, 1], toes: [[-10, .6], [-4, 3.6], [3, 4], [9, 1]], light: 1.5, way: [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]]}},
+  loaded: {flies: 0, chest: [17, 5], hips: [23, 7], roll: 9, twist: [.5, .1], wide: [-8, 6], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], edge: -1.4,
+    R: {foot: [43, 42, 1], toes: BEHIND, light: 1.6, way: [[28, -57, 9.8], [39, -45, 10], [46, -32, 9], [45, -23, 7], [43, -12, 7]]}, L: {foot: [-3, -4, 5], toes: [[-8, .6], [-3.2, 3.2], [2.6, 3.6], [7.4, .8]], light: 3.6, way: [[15, -57, 9.8], [4, -53, 10.8], [-9, -45, 10.8], [-8, -33, 7.8], [-5, -14, 6.6]]}},
+  struck: {flies: 22, chest: [-13, 17], hips: [-15, 17], roll: -12, twist: [-.55, -.3], wide: [-14, 26], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 8], edge: -1.4,
+    R: {foot: [33, 42, 1], toes: BEHIND, light: .6, way: [[-2, -48, 9], [12, -37, 9], [25, -26, 7.6], [30, -20, 6.4], [37, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-18, -47, 10.4], [-28, -38, 12], [-34, -26, 11], [-31, -17, 8.6], [-26, -7, 7.8]]}},
+  // he comes up a little, the leg behind him gets straight
+  spent: {flies: 9, chest: [-12, 11], hips: [-16, 9], roll: -8, twist: [-.6, -.35], wide: [-6, 12], dip: [5, -5], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], edge: -1.4,
+    R: {foot: [33, 42, 1], toes: BEHIND, light: .8, way: [[-4, -56, 9], [10, -42, 9], [22, -29, 7.8], [28, -21, 6.4], [36, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-19, -56, 10.4], [-26, -44, 11], [-31, -30, 10.4], [-28.6, -20, 8.2], [-26, -8, 7.6]]}}}
+// On the way from one to the next: "loaded>struck:12,6,0", the feet, the hips and what's above them, each in twenty-fourths. In a real cut the feet go first, then the hips, the shoulders last. A foot that goes to another place is lifted on the way
+const mixed = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mixed(v, b[i], k)) : a + (b - a) * k, known = new Map()
+export const standing = name => {
+  if (STANCES[name]) return STANCES[name]; let o = known.get(name); if (o) return o; const [, from, to, ks] = /^(\w+)>(\w+):(.*)$/.exec(name), a = STANCES[from], b = STANCES[to], [feet, hips, chest] = ks.split(",").map(v => v / 24), at = {chest, roll: chest, tilt: chest, out: chest}; o = {}
+  for (const k in a) if (k !== "L" && k !== "R") o[k] = mixed(a[k], b[k], at[k] ?? hips); o.twist = [mixed(a.twist[0], b.twist[0], chest), mixed(a.twist[1], b.twist[1], hips)]
+  for (const j of ["L", "R"]) { const A = a[j], B = b[j], up = Math.hypot(A.foot[1] - B.foot[1], A.foot[2] - B.foot[2]) > 2 ? 5 * Math.sin(Math.PI * feet) : 0; o[j] = {light: mixed(A.light, B.light, hips), foot: mixed(A.foot, B.foot, feet).map((v, i) => i === 2 ? v - up : v), toes: mixed(A.toes, B.toes, feet), way: A.way.map((p, i) => mixed(p, B.way[i], [hips, hips, (hips + feet) / 2, feet, feet][i]).map((v, m) => m === 1 ? v - up * [0, 0, .5, 1, 1][i] : v))} }
+  if (known.size > 400) known.clear(); known.set(name, o); return o
+}
+const legs = (s, {L, R, edge}) => { for (const j of [R, L]) shank(s, ...j.foot, j.toes); for (const [i, j] of [R, L].entries()) leg(s, j.way, j.light, 0, edge < -3.6 ? null : edge, 5 + i) }
 // Everything above the belt leans round one point just under it: where something comes to that was at x, y (from the ground)
 export const rolls = (deg = 0) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return (x, y) => { const k = Math.max(0, Math.min(1, (-60 - y) / 16)), v = y + 66; return [x + k * (x * c - v * n - x), y + k * (x * n + v * c - v)] } }
 const loads = (s, {chest, hips, twist, wide, dip, knee, open, roll}) => {
@@ -74,15 +86,15 @@ const loads = (s, {chest, hips, twist, wide, dip, knee, open, roll}) => {
   const on = () => { s.poly = (p, ...a) => poly.call(s, p.map(way), ...a); s.line = (p, ...a) => line.call(s, p.map(way), ...a); s.dot = (x, y, ...a) => dot.call(s, ...way([x, y]), ...a) }; on()
   return (hem, cloth, plain) => { if (plain) { delete s.poly; delete s.line; delete s.dot } else on() }
 }
-export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0, stance = null} = {}) {
-  const how = STANCES[stance]; if (how) legs = how.legs
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs: step = null, lean = 0, stance = null} = {}) {
+  const how = stance && standing(stance)
   const s = how ? new Sheet(156, 140, 78, 122) : new Sheet(132, 128, 66, 122), cloth = how ? loads(s, how) : turn ? aside(s, turned(turn, stir, lean)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   cloth(false, true)
   const L = how?.flies || 0          // the back of the coat flies up behind him: one sees between his legs
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14 - L * .5], ...ragged([36, -10 - L * .5], [0, -10 - L], 5, 4, 0, 3), ...ragged([0, -10 - L], [-34, -10 - L * .7], 4, 4, 0, 5), [-34, -11 - L * .7], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
   if (turn) { cloth(0, 0, true); const lie = p => p.map(([x, y]) => [x - (y < -40 ? lean * Math.min(1, (-40 - y) / 66) : 0), y]); s.poly(lie([[far(turn, -108) - 3, -108], [far(turn, -99), -99], [far(turn, -86), -86], [far(turn, -73) - 1, -73], [far(turn, -60), -60], [far(turn, -40) + (stir ? stir[2] * .4 : 0), -40], [far(turn, -9) + (stir ? stir[2] : 0), -9], ...ragged([far(turn, -9) + (stir ? stir[2] : 0), -9], [4, -8], 5, 4.6, 0, 8), [4, -8], [6, -60], [8, -108]]), M.coat, {puff: 6, lift: -.9}) }
-  if (legs) { cloth(0, 0, true); legs(s); cloth(false) } else { cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
+  if (how) { cloth(0, 0, true); legs(s, how); cloth(false) } else if (step) { cloth(0, 0, true); step(s); cloth(false) } else { cloth(false); bones(s, -13, -14, 1, [[-10, .6], [-4, 3.6], [3, 4], [9, 1]]); bones(s, 19, 21, 3, [[-9, 2], [-2, 4.6], [5, 4], [11, .6]])
   leg(s, [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]], 1.5); leg(s, [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]], 2.6) }
   cloth(true)
   // chest and belly: the black planes we know, going on down to where the legs part

@@ -7,7 +7,7 @@ import {DIPS, FLAT, neck, reached, faces, bend, lace} from "./necks.js"
 import {trunk, yoke, lap, back} from "./body.js"
 import {atShelf, kept} from "./shelf.js"
 import {walker, PLAIN} from "./walker.js"
-import {figure, sleeved, STANCES, rolls} from "./stand.js"
+import {figure, sleeved, standing, rolls} from "./stand.js"
 import {sworn, bow, fist, touch, middle as gripped, point, turned, GEM} from "./sword.js"
 import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
@@ -40,7 +40,7 @@ const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.ma
 const even = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? q(v, 100) : v]))          // the numbers as pose() writes them: one name, one picture
 // s says how everything stands. See rest() for what there is.
 export function draw(stage, s) {
-  const put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, [aside, sinks] = STANCES[s.stance]?.chest || [0, 0], {tilt: dips0, out: outs0, roll = 0} = STANCES[s.stance] || {tilt: [0, 0], out: [0, 0]}, leant = (x, y) => rolls(roll)(x, y - 24).map((v, i) => Math.round(v - [x, y - 24][i])), tilt = [-41, 41].map((x, i) => dips0[i] + leant(x, -78)[1]), out = [-41, 41].map((x, i) => outs0[i] + leant(x, -78)[0]), A = X + aside, U = Y - Math.round(s.up || 0) + sinks          // U: the same, but it rises with him when he gets up
+  const how = s.stance && standing(s.stance), put = (key, make, x, y, o, once) => stage.sprite(stage.part(key, make, once), x, y, o), t = s.time, lamps = [], X = CX, Y = GY, [aside, sinks] = how?.chest.map(Math.round) || [0, 0], {tilt: dips0, out: outs0, roll = 0} = how || {tilt: [0, 0], out: [0, 0]}, leant = (x, y) => rolls(roll)(x, y - 24).map((v, i) => Math.round(v - [x, y - 24][i])), tilt = [-41, 41].map((x, i) => Math.round(dips0[i]) + leant(x, -78)[1]), out = [-41, 41].map((x, i) => Math.round(outs0[i]) + leant(x, -78)[0]), A = X + aside, U = Y - Math.round(s.up || 0) + sinks          // U: the same, but it rises with him when he gets up
   // Everything that belongs to him goes through here. grown: how far the dark has climbed up him, poured: how far he's been pulled through the seal. Then he's put together as one picture first, and the dark is laid on that
   const whole = s.grown > 0 || s.poured != null, heap = []
   // rent: the air torn open where he sits, {down, open, hang, own, holds}. holds: he's in there already, then he's put together as one picture and only seen through it; else he's in front of it
@@ -103,7 +103,7 @@ export function draw(stage, s) {
   if (up) {
     const o = {breath: br, hem: Math.round(s.hem || 0), drop: s.armR.what === "case" ? 2 : 0, bend: q(s.stands, 8), sway: chest, tails: q(s.tails || 0, 8), ...(s.stance && {stance: s.stance})}; him("figure" + pose(o), () => figure(o), X, Y)
     for (const [a, d] of [[s.armL, -1], [s.armR, 1]]) { const o = {kind: a.what === "case" ? "hangs" : a.wrist[1] - a.elbow[1] > 8 ? "leans" : "reach", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br, ...(a.sleeve && {kind: a.sleeve})}; him("sleeved" + pose(o), () => sleeved(o), A + out[d < 0 ? 0 : 1], U + tilt[d < 0 ? 0 : 1], {flip: d < 0}) }
-    { const o = {breath: br, bare: true, hunch: q(s.hunch || 0, 4), ...(roll && {roll})}; him("yoke" + pose(o), () => yoke(o), A + chest, U + (s.fur || 0)) }
+    { const o = {breath: br, bare: true, hunch: q(s.hunch || 0, 4), ...(roll && {roll: Math.round(roll * 2) / 2})}; him("yoke" + pose(o), () => yoke(o), A + chest, U + (s.fur || 0)) }
   } else if (!s.away) {
   const free = s.belt == null ? null : q(s.belt, 8); him("trunk" + br + (free == null ? "" : "b"), () => trunk({breath: br, bare: free != null}), X + chest, U)
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { if (a && (falls(a) || a.what === "press")) { const o = {kind: falls(a) ? "hangs" : "leans", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br - Math.round(low || 0)}; him("sleeved" + pose(o), () => sleeved(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}); continue } const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie"}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
