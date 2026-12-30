@@ -1015,7 +1015,7 @@ public final class Check {
         }
         until(() -> shell.state().optBoolean("online"), 12);
         want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "step", "", "words", "", "waits", false, "new", new JSONArray()).toString());
-        want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15), "1.0.1 1.0.9 1.1.0 1.1.5");
+        want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").optString("words"), "Nothing newer. This is version 1.0.1, from 29 December.");
 
         // it comes over 1.0.2, with everything that one kept, word for word
