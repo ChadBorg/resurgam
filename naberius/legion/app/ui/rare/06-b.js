@@ -20,7 +20,7 @@ const BIG = 1
 const hangs = s => s.group(() => {          // one torn hem of hide all round, and what was inside it looks out under it in one piece. No strings: two thin ones side by side are the laces of a hood
   s.poly([[-13, -8], [13, -8], [12, 8], [9.4, 15], [7, 11], [3.6, 21], [.4, 14], [-3, 17], [-6, 11.6], [-9.6, 16], [-12, 7]], M.throat, {puff: 5, lift: -.4})
   s.line([[4, 2], [2.6, 10], [3.8, 19]], [4, 3, 1.4], M.lash, {lift: .6}); s.line([[-5, 4], [-7, 9], [-8.6, 13.6]], [3, 2.4, 1.2], M.lash, {lift: -.6}); s.dot(4, 22, M.throat, 1.6, 2, 2)
-  s.poly([[-15, -10], [-15.6, 4], [-14, 13], [-11.4, 18], [-9.8, 9], [-7, 12], [-4.6, 7], [-1, 10.4], [1.4, 6.4], [5.4, 11], [8, 7], [11, 14.6], [13.4, 20], [15.6, 6], [15, -10]], M.pelt, {puff: 3, lift: .2})
+  s.poly([[-15, -10], [-15.6, 4], [-14, 13], [-11.4, 18], [-9.8, 9], [-7, 12], [-4.6, 7], [-1, 10.4], [1.4, 6.4], [5.4, 11], [8, 7], [11, 14.6], [13.4, 20], [15.6, 6], [15, -10]], M.pelt, {puff: 3, lift: 2.6})
 }, M.rim, -1)
 // One from the side, once it's off: the hide hangs in points under its mane, and between them what held longest
 export function shreds(q) {
