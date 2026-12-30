@@ -65,7 +65,7 @@ Object.assign(Main.prototype, {
       draw(r, i) {
         const x = all[i]; r.key = ""; rows.drawn(i); r.classList.toggle("day", isDay(x)); if (!x) return
         if (x.left) row(r, again(r, "twice"), [`${count(x.left.files, "file")} that broke off ${x.left.files === 1 ? "is" : "are"} still there`], `${size(x.left.size)}, in ${x.left.at}`, "")
-        else if (x.more) row(r, again(r, "other"), [`and ${x.more} more`], "", "")
+        else if (x.more) row(r, again(r, "more"), [`and ${x.more} more`], "", "")
         else if (x.l) row(r, again(r, (KIND[x.l.kind] || "other") + "/"), x.l.what, `On ${whose(x.l)}${x.l.times > 1 ? `, ${x.l.times} times` : ""}`, hour(x.l.last))
         else { const t = x.d.letter; row(r, again(r, {waits: "sleeps", there: "flies", answered: "opened"}[t.state] || "rift"), [named(x.d.day)], says(x.d), t.new ? el("b", {}, TRY, el("small", {}, TELLS)) : "") }
         r.firstChild.classList.add("wide")
