@@ -2,6 +2,7 @@
 // Only what he does so far; a test sees to it that nothing is called that isn't there, and that nothing lies here that nobody plays
 import {PLAYS as WALLED} from "./walled.js"
 // name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander, and how high it is played if not as it was recorded]
+import {BEGUN} from "./has.js"
 import {PLAYS as FUSED} from "./fused.js"
 import {PLAYS as OPENS} from "./opening.js"
 export const HOW = {
@@ -29,11 +30,12 @@ export const WALL = {
   big2: [[0, "slam", .66, 0, .86], [0, "thud", .59, 0, .66], [.02, "crack1", .46, .2, .7], [.42, "set", .2, -.2, .8]],
   big3: [[0, "slam", .66, 0, .78], [0, "strike", .53, 0, .62], [.02, "crack3", .56, -.2, .62], [.1, "split2", .33, .3, .7], [.5, "set", .26, .2, .75]],
   breaks: [[0, "growl", 1, .35, 1], [.8, "slam", 1, .2, .66], [.8, "strike", .8, .3, .5], [.8, "split1", .9, .5, .6], [.82, "crack1", .9, .5, .55], [.92, "cries", .95, .3, .8], [1.03, "thud", .5, .5, 1.1], [1.16, "stone", .8, .4, .9], [1.31, "thud", .7, .3, .85], [1.33, "crack2", .5, .3, .7], [1.42, "set", .7, .4, .7], [1.48, "stone", .6, .3, 1.1], [1.7, "set", .6, .3, .9], [1.85, "stone", .35, .4, 1.3], [2.2, "crack2", .14, .4, .6], [3.1, "split3", 1, -.35, .72], [3.1, "claws", 1, -.35, .8], [3.1, "thud", .8, -.35, .9], [3.7, "tear", .7, -.35, 1], [3.81, "rips", .62, -.35, .72], [3.85, "claws", .95, -.35, .62], [3.85, "split1", .7, -.35, .7], [3.88, "crack1", .5, -.35, .8], [4.4, "claws", .95, -.35, .62], [4.4, "split2", .85, -.35, .76], [4.43, "crack2", .7, -.35, .8], [5, "claws", .95, -.35, .62], [5, "split3", 1, -.35, .82], [5.03, "crack3", .9, -.35, .8], [5.75, "claws", .5, -.35, .7], [5.77, "crack2", .32, -.35, .75], [6.3, "dark", .45, .3, 1.15], [6.58, "claws", .55, -.35, .66], [6.6, "crack2", .36, -.35, .7], [6.98, "coils", 1, .5, 1.15], [7.3, "coils", .7, .5, .95], [7.55, "claws", .55, -.35, .74], [8.05, "ring", .9, .5, .7], [8.05, "split2", .7, .5, 1], [8.1, "cries", .4, .2, 1], [8.55, "coils", .8, .5, .8], [8.55, "split1", .7, -.35, 1.1], [9.2, "coils", .9, .5, .72], [9.2, "claws", .8, -.35, .75], [9.2, "crack3", 1, -.35, .75], [9.88, "rips", 1, -.35, 1.1], [9.9, "split1", 1, -.35, .95], [9.9, "thud", .7, -.35, 1], [9.9, "cries", .9, 0, 1.04], [10.97, "split3", 1, -.35, 1.35], [11.07, "claws", .8, .3, .9], [11.57, "stone", .7, .5, 1.2], [11.57, "claws", .9, .5, .7], [11.91, "thud", 1, .5, .6], [14.5, "drop1", .5, .5, 1], [15.3, "set", .3, .5, .8], [15.9, "drop2", .5, .5, .9], [16.1, "laid", .34, .4, .85], [16.5, "drop1", .4, .5, 1.1], [16.9, "set", .38, .3, .9], [17.7, "laid", .42, .5, .95], [18.5, "set", .46, .4, 1], [19.2, "laid", .5, .3, 1.05], [19.8, "dark", .5, 0, .95]]}
-// The grand staff's own names. While it isn't there (fused.js, PLAYS) nothing is loaded for them
+// What is only heard in his big scene, the gun's names and the grand staff's. While that is kept out (has.js, BEGUN; fused.js, PLAYS for the staff alone) nothing is loaded for them
+const GUN = ["hooked", "pried", "boom", "click", "locks", "wet", "beat", "screech", "huff"]
 const GRAND = ["heave1", "heave2", "heave3", "heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
 // And those of the scene that opens another screen (opening.js, PLAYS)
 const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8", "shriek", "ribs", "strikes", "bite", "sings", "slices"]
-export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (FUSED || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (BEGUN || !GUN.includes(n)) && (BEGUN && FUSED || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The recordings of the wall. They're only fetched where the wall is (walled.js)
 export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[1])))]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
