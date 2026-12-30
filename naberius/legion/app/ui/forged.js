@@ -178,7 +178,7 @@ export function moment(t, z = shape(SIZE)) {
   o.bare = step(SPINE_, [1, .75, .3]); if (t < SPINE_ || t > SPINE_ + 2) o.bare = -1; o.spine = t > SPINE_ + 2 ? 1 : 0; o.bands = clamp(t - SPINE_ - 2, 0, 3); o.leg = t < SPINE_ - 1 ? 1 : t < SPINE_ ? .8 : 0; o.far = t < SPINE_ - 1 ? 1 - .12 * Math.sin(t * .7) : clamp(1 - (t - SPINE_ + 2) / 4)
   // two: it draws its wing in, and it's torn out straight, further than it can go. There it stays, taut and trembling
   const pulled = seg(SPINE_ + 1, PULL - 1), beats = Math.sin(t * .7) * (1 - pulled); o.arm = t < PULL ? 0 : t < BURST ? 1 : 2; o.skin = t < PULL ? 1 : t < TUBE_ ? step(PULL, [.8, .5, .36, .3, .24]) : 0
-  if (t < PULL) { const w = mix(P.alive, P.drawn, .6 * pulled * pulled); o.wing = pulled < 1 ? {...w, F: w.F.map(f => f.map(([x, y], n) => [x, y + .4 * n * beats]))} : w }
+  if (t < PULL) { const w = mix(P.alive, P.drawn, .35 * pulled * pulled); o.wing = pulled < 1 ? {...w, F: w.F.map(f => f.map(([x, y], n) => [x, y + .4 * n * beats]))} : w }
   // three: the barrel grows in its arm and comes out through its palm. The finger in its way snaps, and what's behind the break only hangs. Then the flesh is stripped back over the steel, fold behind fold, as far as the stone will be
   o.tube = t >= TUBE_ ? 1 : 0; o.out = t < TUBE_ ? 9 : step(TUBE_, [5, 2, -1, 0]); o.thick = t < TUBE_ - 2 ? 0 : step(TUBE_ - 2, [.35, .7, 1]); o.back = t < CLAP ? 0 : step(CLAP, [.4, .75, 1]); o.snap = t > TUBE_ && t <= SHUT ? 1 : 0
   if (t === PULL) o.wing = P.longest; if (t > PULL) {
