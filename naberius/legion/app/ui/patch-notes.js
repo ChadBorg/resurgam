@@ -5,7 +5,7 @@ export const NOTES = `
 2.0.0  2026-12-30
 New
 - His ring becomes a gun, the gun a glove, and the glove stays on him.
-- The glove bites him while he reads. He doesn't care.
+- Now and then the glove stings him as he reads. His thorns sew him up.
 - His staff can tear itself into a grand one. That stays with him, too.
 - A sword grows out of his tail, and he chops the screen in two.
 - A wall holds back a legion. They punch it until an arm breaks through.
