@@ -64,7 +64,7 @@ export const LIES = {clawF: [-77, -97, 86, {bend: .5}], finger4: [-122, -22, -10
 //   and what isn't counted: flesh [x, y, deg, which], the rag, the hide, the pools [x, y, how large]
 export const FLESH = [[-80, -13, 0, 0], [-42, 3, 8, 1], [-86, 8, -8, 2]], RAG = [-99, -79], HIDE = [-89, -8], POOLS = [[-70, 5, 1], [-26, 12, .5]]
 // How each one gets there when it bursts: [how many pictures, how high it flies, how far it spins]. Those without a line lie where the hide lies
-const FLIES = {finger4: [9, 20, -220], finger1: [15, 46, 340], finger2: [11, 34, -300], finger0: [14, 46, 400], finger3: [17, 54, -520], jaw: [12, 30, 230], clawN: [19, 52, 500]}, THROWS = [null, [12, 28, 200], [9, 22, -160]], FROM = [-90, -16]
+const FLIES = {finger4: [9, 20, -220], finger1: [15, 46, 340], finger2: [11, 34, -300], finger0: [12, 38, 330], finger3: [17, 54, -520], jaw: [13, 30, 230], clawN: [19, 52, 500]}, THROWS = [null, [12, 28, 200], [9, 22, -160]], FROM = [-90, -16]
 const flight = ([x, y, deg], [n, high, spin], v) => { if (v < n) { const k = v / n; return [mix(FROM[0], x, k), mix(FROM[1], y, k) - 4 * high * k * (1 - k), deg - spin * (1 - k)] } const q = v - n; return q < 5 ? [x, y - 3.2 * Math.sin(Math.PI * q / 5), deg + 9 * Math.sin(Math.PI * q / 5) * Math.sign(spin)] : [x, y, deg] }
 //   which of them comes down in this picture, and how hard: for the sound
 export const falls = v => Object.keys(FLIES).filter(n => FLIES[n][0] === v)
