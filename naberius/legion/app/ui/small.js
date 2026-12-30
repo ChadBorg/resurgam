@@ -32,17 +32,39 @@ export const seal = (head, how = "") => { const b = MARKS[head].blocks, c = cut(
 export const ink = (c, how) => { if (c.how === how) return c; c.how = how; const h = c.dataset.head; return carve(c, MARKS[h].blocks, {off: {"#": "#3a3342", "+": "#2a2530"}, "": {"#": "#6a5e74", "+": "#4a4152"}, open: {"#": tone(h, 4), "+": BONE}, lit: {"#": HOT[h], "+": BONE}}[how], {lit: how === "lit" ? 2 : 0, head: h, name: "seal" + h + how}) }
 // A drop of wax: this one is marked
 export const drop = colour => rows(canvas(5, 5, "drop"), [".##..", "#++#.", "#+##.", "####.", ".##.."], {"#": colour, "+": "#ffe9e4"})
-// The candle: red wax, a sister of his, its foot on the joint of the wall. Five colours from the edge of its flame to the heart
-const SHAPES = [["...1...", "...1...", "..12...", "..22...", "..232..", ".2333..", ".23432.", ".13431.", "..131.."], ["....1..", "...12..", "...22..", "..221..", "..232..", ".2343..", ".23432.", ".13431.", "..131.."], ["..1....", "..11...", "..22...", "..232..", ".1332..", ".2343..", ".23432.", ".13431.", "..131.."], ["...1...", "...11..", "..121..", "..222..", "..2332.", ".23432.", ".23432.", ".13431.", "..131.."],
-  ["...1...", "...1...", "...2...", "...2...", "..23...", "..232..", "..343..", ".13431.", "..131.."], [".......", ".......", ".......", ".......", ".1...1.", ".12.21.", ".23332.", "1234321", ".13431."],      // going down it's drawn out, going up it ducks
-  ["1......", ".1.....", ".12....", "..22...", "..232..", "..2332.", ".23432.", ".13431.", "..131.."], ["......1", ".....1.", "....21.", "...22..", "..232..", ".2332..", ".23432.", ".13431.", "..131.."]]      // to the right, to the left
+// The candle: red wax, a sister of his, its foot on the joint of the wall: one side of the rim higher, runs, dark towards the foot, and it stands in its own wax with a dark line under it. The flame is a drop, nearly all of it bright
+const SHAPES = [["...1...", "...2...", "...3...", "..232..", "..343..", ".23432.", ".24442.", ".24442.", "..343.."],
+  ["....1..", "....2..", "...32..", "..233..", "..344..", ".24442.", ".24442.", ".24443.", "..343.."],
+  ["..1....", "..2....", "..23...", "..332..", "..443..", ".24442.", ".24442.", ".34442.", "..343.."],
+  ["...1...", "..2....", "..23...", "..232..", "..343..", ".23442.", ".24442.", ".24442.", "..343.."],
+  ["...1...", "...2...", "...2...", "..23...", "..232..", "..343..", "..444..", ".24442.", "..343.."],
+  [".......", ".......", ".......", ".......", ".1...1.", ".22.22.", ".23332.", "2344432", ".24442."],
+  ["1......", ".1.....", ".22....", "..32...", "..243..", "..2443.", ".24442.", ".24442.", "..343.."],
+  ["......1", ".....1.", "....22.", "...23..", "..342..", ".3442..", ".24442.", ".24442.", "..343.."],
+  [".......", ".......", "...1...", "..232..", ".23432.", ".24442.", ".24442.", ".24442.", "..343.."],
+  [".......", ".......", ".......", "...2...", "..232..", ".23432.", ".34443.", ".34443.", "..343.."]]      // four that dance; going down it's drawn out, going up it ducks; carried to the right, to the left; and two on the way down to where it ducks, each lower
 export const DOWN = 4, UP = 5, RIGHT = 6, LEFT = 7
-const WAX = [".abba..", ".bccd..", ".bccd..", ".bcdd..", ".bccd..", ".bcdd..", ".bccd..", "abccdd.", "bbccddd"], COLD = {a: "#5c2c2e", b: "#4a2126", c: "#35171d", d: "#210f15"}, tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
+const LOWER = 8, LOW = 9
+// Nothing hops: from one drawing to another it goes over the ones between them, one each time it's painted. VIA: which one comes before it, seen from where it stands
+const VIA = {[UP]: LOW, [LOW]: LOWER, [LOWER]: 0, [RIGHT]: 2, [LEFT]: 1}
+const step = (was, want) => { if (was == null || was === want) return want; let next = want; while (VIA[next] != null) { if (VIA[next] === was) return next; next = VIA[next] } if (VIA[was] != null) return VIA[was]; for (next = want; VIA[VIA[next]] != null;) next = VIA[next]; return next }
+// How it looks while it's carried so many points up or down in one go: the faster up, the lower it ducks
+export const carried = dy => dy > 0 ? DOWN : dy < -30 ? UP : dy < -10 ? LOW : LOWER
+// Which of them when, one for each beat: it stands, and only now and then it leans, gets a little broader, and stands again. A real flame in calm air does no more
+const DANCE = [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 3, 1, 0, 0, 0, 0, 0, 0, 2, 0]
+// The candle has come to a stop on a row. Its flame hasn't yet: coming down it sinks into itself, coming up it's drawn out, then it swings back past its middle and stands. [until so many milliseconds, which drawing], after going down and after going up
+const SETTLES = {1: [[35, LOWER], [80, LOW], [120, LOWER], [180, 3], [300, 1], [430, 2]], [-1]: [[90, DOWN], [180, 1], [300, 2], [430, 3]]}
+// way: 1 down, -1 up. paint draws the flame anew each time it changes. Whoever goes on meanwhile forgets what this gives
+export const lands = (way, paint) => { const l = {way, at: performance.now()}; for (const [t] of SETTLES[way]) setTimeout(() => paint(l), t + 5); return l }
+export const stands = (n, l) => { const t = l ? performance.now() - l.at : 1e9; return l && SETTLES[l.way].find(([k]) => t < k)?.[1] || DANCE[n % DANCE.length] }
+// How much lighter or darker the wall gets with it. null: nothing changes with this beat
+export const sways = n => { const f = DANCE[n % DANCE.length]; return f === DANCE[(n - 1) % DANCE.length] ? null : [0, .12, -.1, -.18][f] }
+const WAX = ["..v.k....", "..wvvwv..", "..vwvuv..", "..uvuut..", "..uvutr..", "..tvtrq..", "..rttrq..", ".uutrquu.", "rttuttttq", "zzzzzzzzz"], COLD = {w: "#5c2c2e", v: "#4f2529", u: "#45202a", t: "#3a1a20", r: "#2b131a", q: "#1d0c12", z: "#0c0407"}, HOT_WAX = {w: "#ffa75e", v: "#f26a3c", u: "#d6382f", t: "#b51d30", r: "#8a1428", q: "#5e0d1d", z: "#0c0407"}, tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
 export const candle = () => canvas(9, 24, "candle")
-export const burn = (c, i, from) => { const name = "fire" + i + from; if (c.now === name) return c; c.now = name; if (cuts.has(name)) return stamp(c, name); rows(c, [...SHAPES[i], "...k...", ...WAX], {...tones(from), k: "#1b1016", a: "#ff9a55", b: "#f2693a", c: "#d43a30", d: "#8f1c2c"}, 1, 5); keep(name, c); return c }
+export const burn = (c, i, from) => { i = c.shape = step(c.shape, i); const name = "fire" + i + from; if (c.now === name) return c; c.now = name; if (cuts.has(name)) return stamp(c, name); rows(c, [...SHAPES[i].map(r => "." + r), ...WAX], {...tones(from), k: "#1b1016", ...HOT_WAX}, 0, 5); keep(name, c); return c }
 // Out: the wax is cold, a thread of smoke comes off the wick. ember: 0 to 3, how much it glows while somebody blows on it
 export function smoke(c, n, ember = 0) {
-  c.now = ""; rows(c, ["...k...", ...WAX], {...COLD, k: "#4a3f48"}, 1, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
+  c.now = ""; c.shape = null; rows(c, WAX, {...COLD, k: "#4a3f48"}, 0, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
   for (let k = 0; k < 12; k++) { const x = 4 + Math.round((.3 + k * .13) * Math.sin(k * .62 - n * .7)), thin = k > 7 && (k + n) % 3 === 0; if (!thin) dot(x, 13 - k - (ember ? 1 : 0), k < 4 ? "#5a525e" : k < 8 ? "#3f3945" : "#2a2630") }
   if (ember) { dot(4, 14, ["", "#8e2a12", "#e0581a", "#ffa033"][ember]); if (ember > 1) dot(4, 13, ["", "", "#7a1d08", "#e0581a"][ember]) } return c
 }

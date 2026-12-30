@@ -15,6 +15,7 @@ set_source_files_properties(tools/sayings.json PROPERTIES QT_RESOURCE_ALIAS sayi
 qt_add_qml_module(naberius URI Naberius SOURCES src/bat.h src/bat.cpp QML_FILES src/qml/Main.qml src/qml/Bubble.qml src/qml/Game.qml src/qml/Shape.qml src/qml/Code.qml src/qml/Still.qml src/qml/Sheet.qml RESOURCES tools/sayings.json)
 target_include_directories(naberius PRIVATE src)
 target_link_libraries(naberius PRIVATE Qt6::Quick Qt6::DBus Qt6::Network LayerShellQt::Interface KF6::GlobalAccel)
+add_executable(naberius-pad src/pad.cpp)          # opens the controller for him, as that can hang for good
 add_library(nabeye SHARED src/eye.cpp)
 target_compile_options(nabeye PRIVATE -O3)
 add_library(legion-door MODULE legion/door/legion.cpp)          # Mother Box and Thor in the file manager: KDE loads it, tools/legion_door.py answers it
@@ -26,6 +27,7 @@ set(helpers libexec/naberius)
 set(units lib/systemd/user)
 file(GLOB tools CONFIGURE_DEPENDS tools/nab tools/nab-*)
 install(TARGETS naberius DESTINATION bin)
+install(TARGETS naberius-pad DESTINATION ${helpers})
 install(TARGETS nabeye LIBRARY DESTINATION ${helpers})
 install(TARGETS legion-door LIBRARY DESTINATION lib64/qt6/plugins/kf6/kio)
 install(PROGRAMS ${tools} DESTINATION ${helpers})

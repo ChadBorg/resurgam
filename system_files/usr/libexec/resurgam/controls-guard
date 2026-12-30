@@ -4,59 +4,79 @@
 # kernel: Steam holds the lock of all controller devices until the made-up controller answers, and InputPlumber, which is
 # that made-up controller, waits for the same lock. Nothing gets out of that by itself. Unplugging the made-up controller
 # gives Steam its answer and with it the lock, and after a restart InputPlumber plugs in a new one.
+# Tried with the Go's own kernel in a small machine of its own, where a made-up controller locked up on purpose.
 #   controls-guard --check   tries it on a made-up system, touches nothing real
 set -uo pipefail
 shopt -s nullglob
 
 PROC="${PROC:-/proc}"
-MEMBERS="${MEMBERS:-/sys/fs/cgroup/system.slice/inputplumber.service/cgroup.procs}"
+# Both open the real controllers. If InputPlumber falls silent without waiting for the lock itself, it still shows on the second one
+OURS=/sys/fs/cgroup/system.slice
+MEMBERS="${MEMBERS:-${OURS}/inputplumber.service/cgroup.procs ${OURS}/resurgam-arms.service/cgroup.procs}"
 PORTS="${PORTS:-/sys/devices/platform/vhci_hcd.0}"
 EVERY="${EVERY:-3}"     # seconds between two looks
-LOOKS="${LOOKS:-4}"     # so many in a row, about ten seconds. Opening a controller takes a few thousandths of one
+LOOKS="${LOOKS:-5}"     # so many in a row, at least twelve seconds. Opening a controller takes a few thousandths of one, and a question to a dead one is given up after five seconds
+MOST="${MOST:-3}"       # so often until the next start of the Go. After that something else is wrong, and it would only pull the controller out from under the game
 restart() { systemctl --no-block restart inputplumber.service; }
 
-# One of InputPlumber's threads sits in the kernel and waits to open a controller. Starts no program, so it costs next to nothing.
+# Which threads of these two sit in the kernel and wait to open a controller, and how often each has slept so far: as
+# long as that number stays the same it is one and the same wait. Starts no program, so it costs next to nothing.
+waits=()
 stuck() {
-    local pid thread line where
-    [[ -r "${MEMBERS}" ]] || return 1
-    while read -r pid; do
-        for thread in "${PROC}/${pid}"/task/*; do
-            { read -r line < "${thread}/stat"; } 2>/dev/null || continue
-            line="${line##*) }"
-            [[ "${line%% *}" == D ]] || continue
-            { read -r where < "${thread}/wchan" || [[ -n "${where}" ]]; } 2>/dev/null || continue
-            [[ "${where}" == hidraw_* ]] && return 0
-        done
-    done < "${MEMBERS}"
-    return 1
+    local list pid thread line where slept
+    waits=()
+    for list in ${MEMBERS}; do
+        [[ -r "${list}" ]] || continue
+        while read -r pid; do
+            for thread in "${PROC}/${pid}"/task/*; do
+                line='' where='' slept=''
+                { read -r line < "${thread}/stat"; } 2>/dev/null || continue
+                line="${line##*) }"
+                [[ "${line%% *}" == D ]] || continue
+                { read -r where < "${thread}/wchan" || [[ -n "${where}" ]]; } 2>/dev/null || continue
+                [[ "${where}" == hidraw_* ]] || continue
+                while read -r line where; do [[ "${line}" != voluntary_ctxt_switches: ]] || slept="${where}"; done 2>/dev/null < "${thread}/status"
+                [[ -z "${slept}" ]] || waits+=("${pid}/${thread##*/}/${slept}")
+            done
+        done < "${list}"
+    done
+    (( ${#waits[@]} ))
 }
 
 unplug() {
     local hub port state rest
     while read -r hub port state rest; do
         [[ "${hub}" == [hs]s && "${state}" == 006 ]] || continue        # 006: something is plugged in here
-        echo "$((10#${port}))" > "${PORTS}/detach" || echo "Port ${port} could not be unplugged."
+        echo "$((10#${port}))" >> "${PORTS}/detach" || echo "Port ${port} could not be unplugged."
     done < "${PORTS}/status"
 }
 
 free() {
-    local i
-    echo "The controls are stuck: InputPlumber has been waiting for a controller that never opens. Unplugging the made-up controller."
+    local i said=''
+    echo "The controls are stuck: something has been waiting for a controller that never opens. Unplugging the made-up controller."
     unplug
-    for (( i = 0; i < 10; i++ )); do
-        stuck || { echo "They are free again. Restarting InputPlumber."; restart; return 0; }
+    for (( i = 0; ; i++ )); do
+        stuck || break
+        # Once unplugged it needs a new one, however long this takes. But nothing is unplugged a second time
+        (( i != 10 )) || { said=1; echo "They are still stuck. Probably only a restart of the Go helps now."; }
         sleep "${EVERY}"
     done
-    echo "They are still stuck. Only a restart of the Go helps now."
-    return 1
+    echo "They are free again${said:+ after all}. Restarting InputPlumber."
+    restart
 }
 
 watch() {
-    local seen=0
+    local -A since=() now=()
+    local w n longest freed=0
     while sleep "${EVERY}"; do
-        if stuck; then (( ++seen >= LOOKS )) || continue; else seen=0; continue; fi
-        free || return 0        # one try. Trying again and again would only fill the log
-        seen=0
+        stuck || { since=(); continue; }
+        now=() longest=0
+        for w in "${waits[@]}"; do n=$(( ${since[${w}]:-0} + 1 )); now[${w}]="${n}"; (( n <= longest )) || longest="${n}"; done
+        since=(); for w in "${!now[@]}"; do since[${w}]="${now[${w}]}"; done
+        (( longest >= LOOKS )) || continue
+        free
+        since=()
+        (( ++freed < MOST )) || { echo "That was the ${MOST}. time since the start. From now on the controls are left alone."; return 0; }
     done
 }
 
@@ -66,30 +86,46 @@ check() {
     # shellcheck disable=SC2064
     trap "rm -rf '${d}'" RETURN
     wrong() { echo "WRONG: $*"; bad=1; }
-    thread() { mkdir -p "${d}/proc/7/task/$1"; echo "$1 (a (b) c) $2 1 1" > "${d}/proc/7/task/$1/stat"; printf '%s' "$3" > "${d}/proc/7/task/$1/wchan"; }
-    PROC="${d}/proc" MEMBERS="${d}/members" PORTS="${d}" EVERY=0.01
-    printf '%s\n' "hub port sta spd dev      sockfd local_busid" "hs  0000 004 000 00000000 000000 0-0" "hs  0010 006 003 00000001 000014 9-1" "ss  0011 004 000 00000000 000000 0-0" > "${d}/status"
+    [[ "${EVERY} ${LOOKS} ${MOST}" == "3 5 3" ]] || wrong "it looks every ${EVERY} s, ${LOOKS} times, and helps ${MOST} times"
+    thread() { mkdir -p "${d}/proc/7/task/$1"; echo "$1 (a (b) c) $2 1 1" > "${d}/proc/7/task/$1/stat"; printf '%s' "$3" > "${d}/proc/7/task/$1/wchan"
+        printf 'Name:\tx\nvoluntary_ctxt_switches:\t%s\nnonvoluntary_ctxt_switches:\t5\n' "${4:-1}" > "${d}/proc/7/task/$1/status"; }
+    PROC="${d}/proc" MEMBERS="${d}/members ${d}/arms" PORTS="${d}" EVERY=0.01
+    printf '%s\n' "hub port sta spd dev      sockfd local_busid" "hs  0000 004 000 00000000 000000 0-0" "hs  0010 006 003 00000001 000014 9-1" "ss  0011 006 005 00000002 000015 9-2" "ss  0012 004 000 00000000 000000 0-0" > "${d}/status"
     restart() { echo restarted >> "${d}/did"; }
     stuck && wrong "stuck without InputPlumber"
-    echo 7 > "${MEMBERS}"; thread 7 S ep_poll; thread 8 S hidraw_open; thread 9 D usb_start_wait_urb
+    echo 7 > "${d}/members"; thread 7 S ep_poll; thread 8 S hidraw_open; thread 9 D usb_start_wait_urb
     stuck && wrong "a thread that only waits a moment counts as stuck"
-    thread 8 D hidraw_open
+    thread 8 D hidraw_open 41
     stuck || wrong "the thread that is stuck isn't seen"
-    # Three looks in a row are only slow, and a good one in between starts the count anew. Four are too many
-    looks() { ( LOOKS=4 n=0; read -ra now <<< "$1"; stuck() { (( n < ${#now[@]} )) || exit 0; return "${now[n++]}"; }
-        free() { echo unplugged; exit 0; }; watch ); }
-    w="$(looks "0 0 0 1 0 0 0 1")"; [[ -z "${w}" ]] || wrong "it unplugs too early"
-    w="$(looks "0 1 0 0 0 0 1")"; [[ "${w}" == unplugged ]] || wrong "it never unplugs"
-    # It lets go as soon as the made-up controller is unplugged
-    ( while [[ ! -s "${d}/detach" ]]; do sleep .01; done; echo "8 (x) S 1" > "${d}/proc/7/task/8/stat" ) &
-    out="$(free)" || wrong "it didn't come free: ${out}"
-    wait
-    [[ "$(<"${d}/detach")" == 10 ]] || wrong "the wrong port was unplugged: $(<"${d}/detach")"
+    [[ "${waits[*]}" == 7/8/41 ]] || wrong "it takes ${waits[*]} for the one that is stuck"
+    : > "${d}/members"; ( stuck ) && wrong "nobody is there, and it counts as stuck"
+    echo 7 > "${d}/arms"; ( stuck ) || wrong "only the service for the controllers hangs, and nobody sees it"
+    echo 7 > "${d}/members"; rm "${d}/arms"; ( stuck ) || wrong "it isn't seen without that service"
+    rm "${d}/proc/7/task/8/wchan"; ( stuck ) && wrong "a thread that is gone in that moment counts as stuck"
+    out="$(stuck 2>&1; echo over)"; [[ "${out}" == over ]] || wrong "a thread that is gone in that moment ends it: ${out}"
+
+    # Each word is one look: who waits, with how many sleeps, "-" for nobody. Only one and the same wait, five looks long, counts
+    looks() { ( turn=0; read -ra seen <<< "$1"; stuck() { (( turn < ${#seen[@]} )) || exit 0; waits=(); [[ "${seen[turn]}" == - ]] || IFS=, read -ra waits <<< "${seen[turn]}"; (( ++turn, ${#waits[@]} )); }
+        free() { printf 'unplugged '; }; watch ); }
+    w="$(looks "a/1 a/1 a/1 a/1 - a/1 a/1 a/1 a/1")"; [[ -z "${w}" ]] || wrong "it unplugs too early"
+    w="$(looks "a/1 - a/1 a/1 a/1 a/1 a/1 -")"; [[ "${w}" == "unplugged " ]] || wrong "it never unplugs"
+    w="$(looks "a/1 b/1 c/1 d/1 e/1 f/1 g/1")"; [[ -z "${w}" ]] || wrong "many that wait one after the other count as one"
+    w="$(looks "a/1 a/2 a/3 a/4 a/5 a/6 a/7")"; [[ -z "${w}" ]] || wrong "one that waits again and again counts as stuck"
+    w="$(looks "a/1,b/1 b/1,c/1 b/1 d/1,b/1 b/1,a/1")"; [[ "${w}" == "unplugged " ]] || wrong "the one that is stuck is lost among others"
+    w="$(looks "$(printf 'a/1 %.0s' {1..60})")"; [[ "${w}" == "unplugged unplugged unplugged That was the 3. time"* ]] || wrong "it goes on and on: ${w}"
+
+    # It lets go as soon as the made-up controller is unplugged. At most a few seconds, so a broken one can't hold up whoever builds this
+    lets() { local k; for (( k = 0; k < 200; k++ )); do [[ ! -s "${d}/detach" ]] || { sleep "${1:-0}"; break; }; sleep .01; done; echo "8 (x) S 1" > "${d}/proc/7/task/8/stat"; }
+    thread 8 D hidraw_open
+    lets & out="$(free)"; wait
+    [[ "$(cat "${d}/detach" 2>/dev/null)" == $'10\n11' ]] || wrong "the wrong ports were unplugged: $(cat "${d}/detach" 2>/dev/null)"
     [[ "$(cat "${d}/did" 2>/dev/null)" == restarted ]] || wrong "InputPlumber wasn't restarted once"
-    # And says so when nothing helps, without restarting anything
-    thread 8 D hidraw_open; rm -f "${d}/did"
-    out="$(free)" && wrong "it says it's free, but it isn't"
-    [[ ! -e "${d}/did" ]] || wrong "restarted though it was still stuck"
+    [[ "${out}" != *"still stuck"* ]] || wrong "it gives up at once"
+    # When it takes long it says so, unplugs nothing a second time, and still restarts it in the end: otherwise there would be no controller at all
+    thread 8 D hidraw_open; rm -f "${d}/did" "${d}/detach"
+    lets .5 & out="$(free)"; wait
+    [[ "${out}" == *"still stuck"*"after all"* ]] || wrong "it doesn't say that it takes long: ${out}"
+    [[ "$(cat "${d}/detach" 2>/dev/null) $(cat "${d}/did" 2>/dev/null)" == $'10\n11 restarted' ]] || wrong "unplugged or restarted another number of times when it takes long"
     return "${bad}"
 }
 
