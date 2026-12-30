@@ -235,13 +235,17 @@ export function breaks(bare) {
     drop(low, 104, 158, 1.6, 0, 1); drop(low, 103, 176, 1.3, 0, 1); pool(low, 102, 200); wet(v).lay(wet(low, 2.8), 0, 0); s.lay(v, 0, 0) }
   return e
 }
+// What's left of its body, twisted like a wet cloth, below his fist
+function wrung(s, dx, dy) {
+  const t = new Sheet(248, 216, 0, 0), T = (p, w) => t.group(() => t.line(p, w, FUR, {lift: -.4}), M.dark, -1), toes = ([x, y], u) => t.group(() => { for (const d of [-1.7, 0, 1.7]) t.line([[x + d * .5, y], [x + u * 2 + d, y + 3], [x + u * 3 + d, y + 5.4]], [2, 1.6, 1], BONE, {lift: -.6}) }, M.dark, -1)
+    T([[52, 172], [47, 178], [42, 182]], [5, 3.6, 2.8]); toes([42, 182], -1); T([[44, 172], [49, 178], [54, 181]], [5, 3.6, 2.8]); toes([54, 181], 1)          // its feet have crossed
+    t.group(() => t.poly(S([[36, 158], [58, 158], [57, 163], [51, 167], [53, 171], [54, 175], [48, 178], [42, 175], [43, 171], [45, 167], [38, 163]]), FUR, {puff: 7, lift: -.4}), M.dark, -1); for (const [p, q, e] of [[[38, 161], [46, 162], [56, 167]], [[44, 166], [49, 168], [54, 172]], [[42, 170], [47, 172], [53, 177]], [[42, 174], [45, 175], [49, 178]]]) { t.line(open([p, q, e], 4), [1, 1.8, 2.2, 1], M.dark, {flat: true}); t.line(open([p, q, e].map(([u, v]) => [u, v + 1.8]), 4), [1, 1.6, 1], FUR, {lift: 2.2}) } baked(t, [.4, -.6, .65], {low: .2, high: 3.6}); s.lay(t, dx, dy)
+}
 // Until it's a blade: eight joints that have gone, one above the other, and nothing moves any more but its mouth. The two halves of its skull are the guard, its neck in his fist is the grip, and what's left of its body hangs below, twisted like a wet cloth
 export function made(bare) {
   const s = new Sheet(276, 216, 28, 0), h = new Sheet(276, 216, 28, 0), o = new Sheet(276, 216, 28, 0), C = [54, 110], x = 45, y = 88, a = [47, 91], b = [31, 30]
   if (!bare) { kept(s, 15, -1); const p = new Sheet(276, 216, 28, 0); pool(p, 47, 197); s.lay(wet(p, 2.6), 0, 0) }
-  { const t = new Sheet(248, 216, 0, 0), T = (p, w) => t.group(() => t.line(p, w, FUR, {lift: -.4}), M.dark, -1), toes = ([x, y], u) => t.group(() => { for (const d of [-1.7, 0, 1.7]) t.line([[x + d * .5, y], [x + u * 2 + d, y + 3], [x + u * 3 + d, y + 5.4]], [2, 1.6, 1], BONE, {lift: -.6}) }, M.dark, -1)
-    T([[52, 172], [47, 178], [42, 182]], [5, 3.6, 2.8]); toes([42, 182], -1); T([[44, 172], [49, 178], [54, 181]], [5, 3.6, 2.8]); toes([54, 181], 1)          // its feet have crossed
-    t.group(() => t.poly(S([[36, 158], [58, 158], [57, 163], [51, 167], [53, 171], [54, 175], [48, 178], [42, 175], [43, 171], [45, 167], [38, 163]]), FUR, {puff: 7, lift: -.4}), M.dark, -1); for (const [p, q, e] of [[[38, 161], [46, 162], [56, 167]], [[44, 166], [49, 168], [54, 172]], [[42, 170], [47, 172], [53, 177]], [[42, 174], [45, 175], [49, 178]]]) { t.line(open([p, q, e], 4), [1, 1.8, 2.2, 1], M.dark, {flat: true}); t.line(open([p, q, e].map(([u, v]) => [u, v + 1.8]), 4), [1, 1.6, 1], FUR, {lift: 2.2}) } baked(t, [.4, -.6, .65], {low: .2, high: 3.6}); s.lay(t, 0, 0) }          // all folds go one way: wrung, as one wrings a cloth
+  wrung(s, 0, 0)
   cries(h, ...C, -14, .56, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0); o.turn(0, 0, 0, .74, x, y); burst(o, 0, 0); o.straight(); done(o, a, b, 10.8, 8, {w1: 3.6, first: 12, point: 26, less: .89}); o.turn(0, 0, 0, .74, x, y); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [.45, -.6, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
   const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.made) limb(l).hand(e)
   if (!bare) { const v = new Sheet(276, 216, 28, 0), low = new Sheet(276, 216, 28, 0); v.turn(41, 77, 0, .75, 13, 33); pour(v, [[51, 49], [55, 56], [57, 63], [60, 69]], 3.4, {bead: 0}); pour(v, [[21, 51], [19, 59], [22, 67], [20, 77]], 2.8, {bead: 0}); v.straight()
@@ -252,10 +256,10 @@ export function made(bare) {
 export function rages(bare) {
   const s = new Sheet(276, 216, 28, 0), h = new Sheet(276, 216, 28, 0), o = new Sheet(276, 216, 28, 0), C = [60, 104], x = 43, y = 84, a = [45, 86], turn = -20
   if (!bare) { kept(s, 15, -1); const p = new Sheet(276, 216, 28, 0); pool(p, 47, 197); s.lay(wet(p, 2.6), 0, 0) }
-  cries(h, ...C, -36, .7, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0)
+  wrung(s, 5, 2); cries(h, ...C, -36, .7, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0)
   o.turn(0, 0, turn, .92, x, y); burst(o, 0, 0, 0); o.straight(); const w = -40 * PI / 180; done(o, a, [a[0] + 62 * sin(w), a[1] - 62 * cos(w)], 11.4, 8, {w1: 4.2, first: 12, point: 26, less: .89, loose: [[0, 0, 0], [5, 0, 1], [15, 1, 3.4], [3, -.6, .8], [6, .6, 1.4], [17, 1, 3.4], [4, -.6, .8], [7, .5, 1.6], [16, .8, 2.6]]}); o.turn(0, 0, turn, .92, x, y); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [.45, -.6, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
   const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.rages) limb(l).hand(e)
-  if (!bare) { const v = new Sheet(276, 216, 28, 0); for (const [x, y, r, dx, dy] of [[96, 74, 1.6, 3, -2], [104, 84, 1.2, 3, -1], [92, 62, 1, 3, -2.6], [112, 70, 1, 3, -1.4], [101, 66, .5, 1, 0], [108, 78, .5, 1, 0]]) drop(v, x, y, r, dx, dy); s.lay(wet(v), 0, 0) }          // what it screams flies into his face
+  if (!bare) { const v = new Sheet(276, 216, 28, 0); pour(v, [[58, 128], [57, 136], [59, 145], [57, 153]], 2.2, {bead: 0}); pour(v, [[24, 88], [23, 96], [25, 104]], 2); drop(v, 52, 186, 1.3, 0, 1); for (const [x, y, r, dx, dy] of [[96, 74, 1.6, 3, -2], [104, 84, 1.2, 3, -1], [92, 62, 1, 3, -2.6], [112, 70, 1, 3, -1.4], [101, 66, .5, 1, 0], [108, 78, .5, 1, 0]]) drop(v, x, y, r, dx, dy); s.lay(wet(v), 0, 0) }          // what it screams flies into his face
   return e
 }
 // Before: the same creature, whole and well, only by the neck. One has to know it for it to hurt
