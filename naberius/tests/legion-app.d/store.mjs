@@ -1,9 +1,10 @@
 // What he has painted stays in memory, small, and only so much of it: an hour of his life with the real stage, without a screen. store.mjs FOLDER_OF_UI [hours] [quiet]
 // quiet: nothing else runs on the machine, so the times are looked at closely. Otherwise only whether something is badly wrong, for a busy one says little about milliseconds
 import {pathToFileURL} from "node:url"
+import {pen} from "./pen.mjs"
 const U = pathToFileURL(process.argv[2]), H = +process.argv[3] || 1, quiet = process.argv[4] === "quiet", S = 24, T = {now: 0}, bad = []; let kept = {}
 const gl = new Proxy({}, {get: (_, k) => /^[A-Z_0-9]+$/.test(k) ? k : k === "getActiveUniform" ? () => ({name: "size"}) : k === "getExtension" ? () => null : () => 1})          // it says yes to everything
-const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, remove() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: k => k === "webgl2" ? gl : null, querySelector: () => null, setAttribute() {}, dataset: {}})
+const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, remove() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: k => k === "webgl2" ? gl : pen(k), querySelector: () => null, setAttribute() {}, dataset: {}})
 Object.assign(globalThis, {document: {createElement: el, addEventListener() {}, removeEventListener() {}, hidden: true}, addEventListener() {}, removeEventListener() {}, innerWidth: 1240, innerHeight: 1080, devicePixelRatio: 1, sessionStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }}})
 globalThis.Shell = {clock: () => T.now, sounds: async () => ({ok: true}), sound: () => 1, hush() {}, sense() {}, feel() {}}
 const {Stage, KEEP, packs, opens} = await import(U + "/stage.js"), {Cave} = await import(U + "/below.js"), {QUIRKS, lost, rehearses} = await import(U + "/quirks.js"), {makes} = await import(U + "/about.js")
