@@ -2,6 +2,7 @@
 // Angles: 0 is to the right, 90 is up. lean: how far it has tipped over backwards. 0,0 is the middle of its breast
 import {MAT as M, Sheet, smooth, grain} from "./paint.js"
 import {SHOT, hand, head, inked as plain, inks} from "./pest.js"
+import {smith, places, FIST} from "./smith.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k
 export const off = ([x, y], a, l) => [x + l * Math.cos(a * R), y - l * Math.sin(a * R)]
 const RIM = M.batRim
@@ -20,7 +21,12 @@ const edge = (S, side, f, much, n = 7, seed = 0) => { const l = []; for (let i =
 //   two bones to where the hand or foot goes: angles from its belly's side
 const bones = (from, lean, [a, b], l1, l2) => { const m = off(from, lean + a, l1), e = off(m, lean + b, l2); return [from, m, e] }
 const paw = (h, p, a, claws, k = 1) => { for (const [i, d] of claws.entries()) { const l = [1, 1.24, .8][i % 3] * k, m = off(p, a + d * 1.1, 4.8 * l), e = off(m, a + d * .5 - 44, 5 * l); h.l("K", [p, m, e], 4.4, 0, 2.6); h.l("F2", [p, m], 2.8, 0, 2.2); h.l("CB", [m, e], 2, 0, 1); h.l("SL", [[(m[0] + e[0]) / 2, (m[1] + e[1]) / 2], e], 1, 0) } }
-const limb = (s, h, l, w0, w1, a, claws, dark) => { s.group(() => { h.l(dark ? "F0" : "F1", l, w0, 4, w1) }, RIM, dark ? -2.4 : -.6); if (!dark) h.l("F2", l.map(([x, y]) => [x + .8, y - .8]), w0 * .4, 4, w1 * .4); paw(h, l[2], a, claws) }
+// An arm or a leg of two bones, not a hose: the upper one gets thinner towards the joint, there's a corner with the point of the bone in it, the lower one is thickest right below it and narrow at the wrist
+const limb = (s, h, [a0, m, e], w0, w1, a, claws, dark) => {
+  const dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l] }, u = dir(a0, m), v = dir(m, e), c = [u[0] - v[0], u[1] - v[1]], bent = Math.min(1, Math.hypot(...c)), k = bent || 1, go = (p, d, l, f = [0, 0], g = 0) => [p[0] + d[0] * l + f[0] * g, p[1] + d[1] * l + f[1] * g], o = [c[0] / k, c[1] / k], ink = dark ? "F0" : "F1", belly = [mix(m[0], e[0], .3), mix(m[1], e[1], .3)]
+  s.group(() => { h.l(ink, [a0, m], w0, 0, w0 * .62); h.l(ink, [m, belly], w0 * .64, 0, w0 * .8); h.l(ink, [belly, e], w0 * .8, 0, w1 * .7); if (bent > .35) h.p(ink, [go(m, u, -w0 * .5, o, w0 * .24), go(m, o, w0 * .34 + 2.4 * bent), go(m, v, w0 * .5, o, w0 * .24)], 0) }, RIM, dark ? -2.4 : -.6)
+  if (!dark) { h.l("F2", [go(a0, [.7, -.7], 1), go(m, [.7, -.7], .6, u, -2)], w0 * .36, 0, w0 * .2); h.l("F2", [go(belly, [.7, -.7], .8, v, -2), go(e, v, -2)], w0 * .34, 0, 1) } if (bent > .5) h.l("K", [go(m, o, -.4), go(m, o, -w0 * .5)], 1.4, 0, 1)
+  paw(h, e, a, claws) }
 // A wing: its arm, and from the wrist four long fingers with the skin between them. a: the upper arm, b: the forearm, fan: how far it's open, len: how much of it turns to us
 const wing = (s, h, from, hip, lean, [a, b, fan, len], dark) => {
   const e = off(from, lean + a, 19 * len), w = off(e, lean + b, 23 * len), tips = [0, 1, 2, 3].map(i => off(w, lean + b + 4 + fan * [0, 40, 80, 118][i], [31, 35, 31, 25][i] * mix(.8, 1, fan) * len)), dip = (p, q, c, k) => [mix((p[0] + q[0]) / 2, c[0], k), mix((p[1] + q[1]) / 2, c[1], k)]
@@ -101,21 +107,13 @@ export function gap(n, deg = 0) { const s = new Sheet(60, 80, 30, 40), h = hand(
 // Smoke that a barrel gives off afterwards: one smooth narrow thread, straight at first, higher up it winds, gets broad and tears. way: [x, y, age 0 to 1] from the mouth upwards
 export const wisp = (h, way) => { const w = a => .9 + 4.4 * Math.sin(Math.PI * Math.min(1, a) ** 1.4) * (a < .5 ? 1 : 1.1 - .2 * a), torn = (a, i) => a > .55 && grain(i, 4) < (a - .5) * 1.1; for (const [ink, f, dx] of [["F3", 1, 0], ["S2", .4, -.3]]) for (let i = 1; i < way.length; i++) { const [x, y, a, n] = way[i - 1], [X, Y, b] = way[i]; const e = Math.min(1, i / 4); if (Math.hypot(X - x, Y - y) > 13 || torn(a, n) || f < 1 && (a > .7 || w(a) < 2)) continue; h.l(f === 1 && a > .72 ? "F2" : ink, [[x + dx * w(a), y], [X + dx * w(b), Y]], Math.max(1, w(a) * f * e), 0, Math.max(1, w(b) * f * e)) } }
 export function smoke(k) { const s = new Sheet(110, 110, 55, 55), h = hand(s, SHOT), all = (f, d) => { for (const [x, y, r] of [[-1, 3, 9], [-9, -1, 6], [7, -3, 7], [-3, -9, 7], [4, -13, 5], [-7, -17, 3]]) { const q = r * f * (k < .5 ? .7 + k : 2.4 * (1 - k)), c = [x * (.8 + k), y * (.8 + 1.1 * k)]; if (q > .8) h.p(d, Array.from({length: 12}, (_, i) => [c[0] + q * Math.cos(i * .524) + (d === "F2" ? 1.6 : 0), c[1] + q * .82 * Math.sin(i * .524) + (d === "F2" ? 2 : 0)]), 0) } }; all(1, k < .6 ? "F3" : "F2"); if (k < .6) all(.94, "F2"); return inked(s) }          // one cloud: the light only on its upper edge
-// ---- a plain black gun in the place of the real one. Everything as seen from his hand, without its tilt
-// wound: where it bleeds when he breaks it open and what holds it together tears
-export const GUN = {grip: [23, -43], aim: 8, size: 1, mouth: [-99, -12], hinge: [-51, -3], drum: [-34, -17], face: [-24, -17], wound: [-22, -15], tips: 36}
+// ---- his gun itself is in smith.js: a body forced into steel. Here is only where it is. Everything as seen from his fist, without its tilt
+export const GUN = {...places(), made: "three", grip: [27, -33], aim: 5, size: 1}
+//   where in its open star the bullet i sits, star: how far that stands out
+export const chamber = (i, star = 1) => { const a = (i + .5) / 3 * Math.PI; return [GUN.face[0] + 5 * star + 4.4 * Math.cos(a), GUN.face[1] + 7.2 * Math.sin(a)] }
 // where a place of it is in the room, as it's held. open: how far it's broken open, that only moves what is before the hinge
 export const place = ([x, y], {grip, aim, size = 1, open = 0}, fore = true) => { const [a, b] = GUN.hinge, t = -open * GUN.tips * R; if (fore && open) { const u = x - a, v = y - b; x = a + u * Math.cos(t) - v * Math.sin(t); y = b + u * Math.sin(t) + v * Math.cos(t) } const c = Math.cos(aim * R) * size, n = Math.sin(aim * R) * size; return [grip[0] + x * c - y * n, grip[1] + x * n + y * c] }
-//   tear: the sinews between frame and drum. Up to .5 they only stretch, from there one after the other snaps, and at 1 their ends hang
-const SINEWS = [[[-20, -25], [-23, -23], .62], [[-19, -18], [-24, -17], .98], [[-20, -10], [-24, -11], .8]]
-export function iron(part, {aim, size = 1, open = 0, tear = 0}, lit = 0) {
-  if (part === "sinew") { const s = new Sheet(260, 260, 170, 130), h = hand(s, SHOT), o = {grip: [0, 0], aim, size, open}; if (open < .02 && tear < .02) return inked(s); for (const [a0, b0, at] of SINEWS) { const a = place(a0, o, false), b = place(b0, o, true), l = Math.hypot(b[0] - a[0], b[1] - a[1]), thin = clamp(1.5 - l / 14, .42, 1), strand = (P, w) => { h.l("K", P, w + 2, 0, w * .7 + 2); h.l("H2", P, w, 0, w * .7); h.l("S3", P.map(([x, y]) => [x, y - w * .28]), 1, 0) }
-    if (tear < at) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], w = 4.4 * thin; strand([a, m, b], w); if (tear > at - .3) for (const e of [-1, 1]) h.l("H3", [[m[0] - 2, m[1]], [m[0] + e * 2.4, m[1] - 3.4]], 1, 0) }          // a thread of it has already sprung off
-    else { const g = clamp((tear - at) * 8), end = (p, q, k) => { const u = [(q[0] - p[0]) / (l || 1), (q[1] - p[1]) / (l || 1)], r = Math.min(7, l * .4) * (1 - .3 * g); return [p, [p[0] + u[0] * r * .6, p[1] + u[1] * r * .6 + 1.4 * g], [p[0] + u[0] * r * (1 - .5 * g) + k, p[1] + u[1] * r + 4.6 * g]] }; strand(end(a, b, 1), 3); strand(end(b, a, -1), 3) } } return inked(s) }
-  const s = new Sheet(260, 260, 170, 130), h = hand(s, SHOT), o = {grip: [0, 0], aim, size, open}, P = (l, fore) => l.map(p => place(p, o, fore)); s.group(() => {
-    if (part === "back") { h.p("K", P([[-49, -5], [-20, -7], [-20, -27], [-12, -28], [-6, -35], [-4, -34], [-6, -24], [-1, -16], [7, 0], [11, 14], [4, 18], [-2, 10], [-8, -1], [-18, 1], [-49, 2]], false), 0); const ring = [0, 1, 2, 3, 4, 5, 6].map(i => [-27 + 8 * Math.cos(i * .524), 1 + 8 * Math.sin(i * .524)]); h.l("K", P(ring, false), 2.4, 0) }
-    else { h.p("K", P([[-107, -22], [-22, -26], [-22, -22], [-25, -21], [-25, -9], [-43, -8], [-43, -3], [-54, -1], [-57, -4], [-99, -4], [-99, -14]], true), 0) }
-  }, RIM, -1); if (part !== "back") { h.p("F0", P([[-43, -22], [-25, -22], [-25, -10], [-43, -10]], true), 0); for (const y of [-18, -14]) h.l(lit ? "B2" : "F1", P([[-41, y], [-27, y]], true), 1, 0) } return inked(s) }
+export const iron = (part, {open = 0, ...o}) => smith(GUN.made, {...o, part, open: Math.max(0, open) * GUN.tips, from: FIST})
 // ---- its bones, when they're outside. A row of its spine along a way: blocks with a dark slit between them and a thorn on each
 const evenly = (way, d) => { const at = []; let left = d / 2; for (let i = 1; i < way.length; i++) { let [x, y] = way[i - 1]; const [X, Y] = way[i]; let l = Math.hypot(X - x, Y - y); const u = (X - x) / (l || 1), v = (Y - y) / (l || 1); while (l >= left) { x += u * left; y += v * left; l -= left; left = d; at.push([x, y, Math.atan2(v, u)]) } left -= l } return at }
 export const chain = (h, way, w = 5, side = 1) => { h.l("K", way, w + 1.4, 0); h.l("H1", way, w * .4, 0); const at = evenly(way, w + .6); for (const [x, y, a] of at) { const c = Math.cos(a), n = Math.sin(a), G = l => l.map(([u, v]) => [x + w * .5 * (u * c - v * side * n), y + w * .5 * (u * n + v * side * c)]); h.p("K", G([[-1, -1], [.2, -3.2], [1.3, -1]]), 0); h.p("CB", G([[-.6, -1], [.2, -2.4], [.8, -1]]), 0); h.p("CB", G([[-.8, -1.2], [.8, -1.2], [.8, 1.2], [-.8, 1.2]]), 0); h.p("SL", G([[-.8, -1.2], [.6, -1.2], [.6, .2], [-.8, .2]]), 0) } return at }
