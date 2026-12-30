@@ -178,7 +178,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   if (n < DROPS.R) old(() => { for (const at of [29, 36, 45]) { const u = n - at, [x, y] = [16.6, -102 + .3 * u * u]; if (u >= 0 && y < -66) s.dot(x, y, M.eye, u ? .8 : -.4, 1, u > 3 ? 3 : 2) } })          // what hangs there drips
   remains(s, n)
   if (burst) {
-    collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = keys(JAW, n) / 11
+    collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = (keys(JAW, n) + (n > 67 && n < 83 ? .9 * Math.sin(n * 1.9) + .4 * Math.sin(n * .7) : 0)) / 11          // as long as it screams its jaw shakes
     if (n < 80) skin(s, n, cheek); if (wide > .1) there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
