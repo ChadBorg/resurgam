@@ -47,7 +47,7 @@ const HEAD = [[TUGS[1] - 1, 1], [TUGS[1] + 2, .7], [TUGS[2] - 1, .7], [TUGS[2] +
 export const CAUGHT = {grip: [-84, -59], aim: 76}
 const LOOSE = {grip: [29, -35], aim: 11}, DIPS = [4, 6, 5, 3, 1]
 //   in the air it turns about its own middle, that's its drum, once round, the mouth down first and away from him. It's heavy: it flies low, before his book, and only rises at the end. k: 0 out of the one hand, 1 in the other
-const MIDDLE = [8 - FIST[0], -FIST[1]], LOW = 3
+const MIDDLE = [8 - FIST[0], -FIST[1]], LOW = 2
 const flight = k => { const a = lerp(LOOSE.aim, CAUGHT.aim - 360, k), p = sum(LOOSE.grip, turned(MIDDLE, LOOSE.aim)), q = sum(CAUGHT.grip, turned(MIDDLE, CAUGHT.aim)), at = [lerp(p[0], q[0], k), lerp(p[1], q[1], k) + 4 * LOW * k * (1 - k)], m = turned(MIDDLE, a); return {grip: [at[0] - m[0], at[1] - m[1]], aim: a, at} }
 //   it stands in his left hand: a sheet with the dots of the stage, as fused.js has it
 const stands = (o, y) => { const s = new Sheet(132, 200), [a, b] = turned(FIST, CAUGHT.aim); s.lay(smith("three", {aim: CAUGHT.aim, ...o}), CX + CAUGHT.grip[0] - a, GY + CAUGHT.grip[1] - b + y); return s }
@@ -55,15 +55,16 @@ const stands = (o, y) => { const s = new Sheet(132, 200), [a, b] = turned(FIST, 
 const S = [41, -75.6], joint = ([x, y], {u: U = 36, f: F = 30, side = 1} = {}) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - F + 1, U + F - .1), k = (U * U - F * F + D * D) / (2 * D), h = side * Math.sqrt(Math.max(0, U * U - k * k)), c = (x - S[0]) / d, n = (y - S[1]) / d; return [S[0] + c * k + n * h, S[1] + n * k - c * h] }
 //   [moment, wrist, how he holds the hand, {elbow, how, roll}]. The left one lies still until the gun is nearly there, then it comes up and shuts round it. The right one opens for a moment and sinks back onto the chair. He doesn't look at either
 const FREE = {u: 32, f: 24}, LEFT = [[0, LIE.wrist, "lie", {elbow: LIE.elbow}], [CATCH - 4, [65, -38], "cramp", {elbow: [57, -52], how: .4, roll: 152}], [CATCH - 3, [73, -40], "cramp", {elbow: [54, -48], how: .1, roll: 126}], [CATCH - 2, [76, -49], "cramp", {...FREE, side: -1, how: -.4, roll: 100}], [CATCH - 1, [76, -57], "cramp", {...FREE, side: -1, how: -.6, roll: 76}]]
-const RIGHT = [[THROW, [40, -42], "cramp", {...FREE, how: .5, roll: -76}], [THROW + 1, [40, -45], "cramp", {...FREE, how: -.4, roll: -70}], [THROW + 3, [48, -40], "cramp", {...FREE, how: .2, roll: -116}], [THROW + 5, [56, -35], "cramp", {elbow: [65, -57], how: .5, roll: -154}], [THROW + 6, [58, -36], "cramp", {elbow: [63, -56], how: 1.2, roll: -168}], [THROW + 7, [57, -41], "lie", {elbow: [61, -55]}], [THROW + 9, LIE.wrist, "lie", {elbow: LIE.elbow}]]
+const RIGHT = [[THROW, [43, -37], "cramp", {...FREE, how: .5, roll: -78}], [THROW + 1, [40, -43], "cramp", {...FREE, how: -.4, roll: -70}], [THROW + 3, [48, -40], "cramp", {...FREE, how: .2, roll: -116}], [THROW + 5, [56, -35], "cramp", {elbow: [65, -57], how: .5, roll: -154}], [THROW + 6, [58, -36], "cramp", {elbow: [63, -56], how: 1.2, roll: -168}], [THROW + 7, [57, -41], "lie", {elbow: [61, -55]}], [THROW + 9, LIE.wrist, "lie", {elbow: LIE.elbow}]]
 const poses = (a, list, t) => {
   let i = 0; while (i < list.length - 1 && list[i + 1][0] <= t) i++; const [t0, w, what, o] = list[i], n = list[i + 1] || list[i], k = n[0] > t0 ? clamp((t - t0) / (n[0] - t0), 0, 1) : 0, both = what === n[2], wrist = both ? mix(w, n[1], k) : w, as = (p, q) => Math.round(q * lerp(o[p] || 0, both ? n[3][p] || 0 : o[p] || 0, k)) / q
   Object.assign(a, {what, free: what !== "lie", wrist: [...wrist], elbow: both && (o.elbow || n[3].elbow) ? mix(o.elbow || joint(w, o), n[3].elbow || joint(n[1], n[3]), k) : o.elbow ? [...o.elbow] : joint(wrist, o), how: as("how", 5), roll: as("roll", 1), out: 0, tap: -1, wide: 0, half: 0, loose: 0, turns: 1, whole: 0, gun: null})
 }
 const CATCHES = {what: "staff", free: false, whole: 1, elbow: [58, -57], tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
 const sounds = (me, t) => {
-  const says = (n, v = 1) => me.onSound?.(n, v), i = TUGS.indexOf(t), j = GULPS.indexOf(t); if (i >= 0) { says(i ? "cloth" : "ribs", .9); says("coils", .4) } if (j >= 0) { says(["splinter", "ribs", "wet"][j], 1); says("squelch", 1); me.onFeel?.("thud") }
-  if (t === FULL) says("beat", 1); if (t === FULL + 5) says("coils", .5); if (t === THROW) says("cloth", .7); if (t === CATCH) { says("locks", 1); me.onFeel?.("thud") }
+  if (t === TUGS[0]) me.onSound?.("ribs", .9); if (t === TUGS[1] || t === TUGS[2]) me.onSound?.("cloth", .9); if (TUGS.includes(t)) me.onSound?.("coils", .4)
+  if (t === GULPS[0]) me.onSound?.("splinter", 1); if (t === GULPS[1]) me.onSound?.("ribs", 1); if (t === GULPS[2]) me.onSound?.("wet", 1); if (GULPS.includes(t)) { me.onSound?.("squelch", 1); me.onFeel?.("thud") }
+  if (t === FULL) me.onSound?.("beat", 1); if (t === FULL + 5) me.onSound?.("coils", .5); if (t === THROW) me.onSound?.("cloth", .7); if (t === CATCH) { me.onSound?.("locks", 1); me.onFeel?.("thud") }
 }
 // ---- all of it. g: the stage of the scene with the bat (fury.js, Stage), as pulls() leaves it. called: asked before every picture; as soon as it says yes, what is left goes in at once and he throws straight away (QUICK pictures)
 const QUICK = 6
