@@ -48,19 +48,22 @@ export const turned = (a, stir = null, lean = 0) => (x, y) => {
 const far = (a, y) => between(ROUND, y) * Math.hypot(Math.cos(a), DEEP * Math.sin(a))          // how far his outline goes from the middle
 // Round the corner it's still the same cloth: no light line there, a dark one. d: on which side the corner is
 const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || (x - s.ox) * d < 0) continue; let out = 0; for (let k = 1; k < 5; k++) if (!s.has(x + k * d, y)) out = 1; if (!out && s.data[i + 4] === M.coat && s.data[i - 4] === M.coat) s.put(x, y, M.coat, 0, 0, -3) } }
-// How he stands when he fights, after a real cut (30 pictures a second, looked at one by one). chest, hips: how far they're moved, to the right and down; the coat hangs from the hips. wide: how far the hem goes along with the legs, on the left and on the right; dip: how far it comes down with them. tilt: the shoulder on the left and the one on the right, down. knee: on which side the bent one pushes the coat out, and how far.
+// How he stands when he fights, after a real cut (30 pictures a second, looked at one by one). chest, hips: how far they're moved, to the right and down; the coat hangs from the hips. wide: how far the hem goes along with the legs, on the left and on the right; dip: how far it comes down with them. tilt: the shoulder on the left and the one on the right, down. knee: on which side the bent one pushes the coat out, and how far. open: how far the leg pushes the edge of the coat aside, on the left and on the right.
 // We see him from the front, so whoever puts a foot forward puts it down lower in the picture.
 // loaded: drawn back. All of him stands on the leg on the right, its hip pushed out; the other knee is already up under the coat, only its toes touch. struck: the foot on the side of the sword has gone forward and carries him, the other leg is stretched far behind. spent: the same feet, nothing of them moves; only the shoulder has come down with the arm
-const LUNGE = s => { bones(s, 30, 33, -3, [[-6, 1], [-1, 3], [5, 3], [9, 0]]); bones(s, -18, -18, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
-  leg(s, [[7, -57, 9], [15, -46, 8.4], [23, -35, 7.2], [27.4, -27, 6], [30.6, -18, 6]], -.4, -1.2); leg(s, [[-8, -56, 10], [-14, -44, 10.8], [-19, -30, 10], [-18.8, -20, 8], [-18, -7, 8]], 3) }
+// Where the bone comes out of the fur it's in the shade of it, or his feet look put on
+const shank = (s, x0, x1, y, toes) => { bones(s, x0, x1, y, toes); for (const [d, l] of [[-15, -2.6], [-12, -1.4]]) s.line([[x0 - 2.6, y + d], [x0 + 2.6, y + d + .6]], 3, M.claw, {lift: l}) }
+const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last
+const LUNGE = s => { shank(s, 28, 30, -2, BEHIND); shank(s, -18, -18, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[7, -57, 9], [15, -46, 8.4], [22.6, -35, 7.2], [26, -27, 6], [28.4, -17, 6]], -.4, -1); leg(s, [[-8, -56, 10], [-15, -44, 11], [-20, -30, 10.2], [-19, -20, 8], [-18, -9, 7.6]], 3.4) }
 export const STANCES = {
-  loaded: {chest: [-4, 2], hips: [6, 2], wide: [-2, 1], dip: [1, 0], tilt: [-2, 3], knee: [-1, 9], legs: s => { bones(s, 17, 17, 0, [[-10, 1], [-3, 4], [4, 3.6], [10, .6]]); bones(s, -15, -13, 5, [[-5, 0], [-1.6, 2.4], [2.4, 2.6], [5.6, .4]])
-    leg(s, [[11, -60, 9.4], [14.6, -47, 9.2], [16.4, -34, 8], [16.8, -26, 6.8], [17, -16, 7]], 1); leg(s, [[-3, -60, 9.4], [-11, -51, 10.2], [-18, -42, 9.8], [-17, -32, 7.4], [-15, -20, 6.8]], 3) }},
-  struck: {chest: [0, 7], hips: [-3, 7], wide: [-3, 7], dip: [6, -2], tilt: [2, -1], knee: [-1, 5], legs: LUNGE},
-  spent: {chest: [2, 7], hips: [-3, 7], wide: [-3, 7], dip: [6, -2], tilt: [4, -2], knee: [-1, 5], legs: LUNGE}}
-const loads = (s, {chest, hips, wide, dip, knee}) => {
-  const {poly, line, dot} = Sheet.prototype, way = ([x, y]) => { const side = Math.min(1, Math.abs(x) / 24), j = x < 0 ? 0 : 1, low = between([[-66, 0], [-8, 1]], y)
-    return [x + between([[-112, chest[0]], [-74, hips[0]], [-50, hips[0] * .9], [-8, hips[0] * .5]], y) + wide[j] * side * low + (x * knee[0] > 6 ? knee[0] * knee[1] * side * between([[-62, 0], [-40, 1], [-30, .8], [-10, 0]], y) : 0), y + between([[-112, chest[1]], [-74, hips[1]], [-34, hips[1] * .3], [-10, 0]], y) + dip[j] * side * low] }
+  loaded: {chest: [9, 5], hips: [13, 7], twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-4, 5], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, -2, BEHIND); shank(s, -7, -7, 3, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
+    leg(s, [[18, -57, 9.8], [28, -45, 10], [34, -33, 9], [33, -25, 7], [31, -16, 7]], 1.6); leg(s, [[5, -57, 9.8], [-5, -52, 10.8], [-14, -43, 10.4], [-12, -32, 7.8], [-8.6, -20, 7]], 3.6) }},
+  struck: {chest: [-4, 9], hips: [-5, 8], twist: [-.55, -.3], wide: [-3, 16], dip: [5, -7], tilt: [4, -4], out: [8, 1], open: [17, 2], knee: [-1, 7], legs: LUNGE},
+  spent: {chest: [-1, 9], hips: [-5, 9], twist: [-.6, -.35], wide: [-3, 8], dip: [6, -2], tilt: [6, -4], out: [7, 1], open: [15, 2], knee: [-1, 7], legs: LUNGE}}
+const loads = (s, {chest, hips, twist, wide, dip, knee, open}) => {
+  const {poly, line, dot} = Sheet.prototype, way = ([x0, y]) => { const deep = between(ROUND, y), w = between([[-112, twist[0]], [-74, twist[1]]], y), u = Math.max(-1, Math.min(1, x0 / deep)), x = x0 * Math.cos(w) - DEEP * deep * Math.sqrt(1 - u * u) * Math.sin(w), aside = Math.sign(x0) * open[x0 < 0 ? 0 : 1] * between([[-64, 0], [-42, 1], [-8, .8]], y) * (1 - Math.max(0, Math.min(1, (Math.abs(x0) - 24) / 18))) * Math.min(1, Math.abs(x0) / 8), side = Math.min(1, Math.abs(x) / 24), j = x < 0 ? 0 : 1, low = between([[-66, 0], [-8, 1]], y)
+    return [x + aside + between([[-112, chest[0]], [-74, hips[0]], [-50, hips[0] * .9], [-8, hips[0] * .5]], y) + wide[j] * side * low + (x * knee[0] > 6 ? knee[0] * knee[1] * side * between([[-62, 0], [-40, 1], [-30, .8], [-10, 0]], y) : 0), y + between([[-112, chest[1]], [-74, hips[1]], [-34, hips[1] * .3], [-10, 0]], y) + dip[j] * side * low] }
   const on = () => { s.poly = (p, ...a) => poly.call(s, p.map(way), ...a); s.line = (p, ...a) => line.call(s, p.map(way), ...a); s.dot = (x, y, ...a) => dot.call(s, ...way([x, y]), ...a) }; on()
   return (hem, cloth, plain) => { if (plain) { delete s.poly; delete s.line; delete s.dot } else on() }
 }
@@ -150,16 +153,23 @@ export function leans([ex, ey], [wx, wy], b = 0) {
   return {bend, u, n, f, o, E, W, at, all: [...CAP.map(([x, y]) => [x, y - b]), at(S, n, 9.6, u, 5), at(E, n, 7.8, u, -2), at(E, o, 8.4), at(E, o, 7.6, f, 6), at(W, o, 6.6, f, -6), at(W, o, 6), at(W, o, -6), at(W, o, -6.6, f, -6), at(E, o, -6.8, f, 9), bend, at(E, n, -8.6, u, -5), ...PIT.map(([x, y]) => [x, y - b])]}
 }
 
+// stretched towards us, in the middle of a blow: from the shoulder to the cuff there's only a short way to see, the elbow stands out at its side
+export function comes([ex, ey], [wx, wy], b = 0) {
+  const f = unit(wx - ex, wy - ey), o = [f[1], -f[0]], at = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], E = [ex, ey], W = [wx, wy], bend = [(wx - o[0] * 7 + 31) / 2, (wy - o[1] * 7 - 66 - b) / 2]
+  return {bend, f, o, E, W, at, all: [...CAP.map(([x, y]) => [x, y - b]), at(E, o, 8, f, -5), at(E, o, 8.6, f, 1), at(E, o, 7.8, f, 7), at(W, o, 6.4, f, -4), at(W, o, 6), at(W, o, -6), at(W, o, -6.6, f, -5), bend, ...PIT.map(([x, y]) => [x, y - b])]}
+}
+
 // One sleeve as a picture. The hand and its cuff come later, they lie in front of what he holds
 // front: only what lies before the end of the book
 // deg: the whole arm swings from the shoulder
 export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0}) {
-  const over = wrist[0] < 10 ? 60 : 0, s = new Sheet(100 + over, 84, 2 + over, 102).turn(41, -78, deg), k = (kind === "reach" ? reach : kind === "leans" ? leans : hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
+  const over = wrist[0] < 10 ? 60 : 0, s = new Sheet(100 + over, 84, 2 + over, 102).turn(41, -78, deg), k = ({reach, leans, comes}[kind] || hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
   s.group(() => {
     s.poly(k.all, M.coat, {puff: 8})
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
     else if (kind === "leans") { for (const [dx, dy] of [[8, -4], [9, 1], [7, 5]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.o, -6, k.f, -8), k.at(k.W, k.o, 3, k.f, -11), 1); s.line([k.at(k.E, k.n, 6.6, k.u, -6), k.at(k.E, k.o, 7), k.at(k.E, k.o, 6.4, k.f, 7)], 1, M.coat, {lift: 1.4}) }
+    else if (kind === "comes") { for (const [i, j] of [[-7, -2], [-3, 3], [2, 6]]) wedge(k.at(k.W, k.o, i * .7, k.f, -1), k.at(k.E, k.o, j, k.f, -3), 1.2, -1.9); s.line([k.at(k.E, k.o, 7.4, k.f, -4), k.at(k.E, k.o, 7.6, k.f, 3), k.at(k.W, k.o, 5.4, k.f, -5)], 1, M.coat, {lift: 1.4}); wedge(k.bend, [k.bend[0] + 7, k.bend[1] - 3], 1.1) }
     else {
       const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(7, -5.6), w(-4, -7.6), 1], [w(-7, -5), w(1, -5.8), .9]]) wedge(p, q, z)          // pushed together above the cuff
       s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(6.4, 3), g(1, 2.6), g(-5, 0)], 1, M.coat, {lift: 1.2})
