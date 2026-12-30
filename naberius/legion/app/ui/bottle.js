@@ -13,7 +13,7 @@ export const loud = (n, word) => n != null && n <= LOW && word === "resting"
 export const shape = (n, word) => word === "unknown" || n == null ? {away: true, level: 0} : {level: clamp(n / 100), bubbles: word === "charging" && n < 100, low: n < LOW, foam: n >= 100}
 export const EDGE = ["a01c30", "ee4450"], SWAY = 26, BUBBLES = 2, BEAT = 16, REST = {first: [28, 48], calm: [75, 150], fed: [45, 90]}          // in moments of 130 ms: so long it sways after a change, so often it bubbles, so often its light changes while it beats: once in two seconds, never more. REST: how long the bat lies still, at least and at most: after the bottle has come, off the cord, on it
 export class Bottle {
-  constructor(large) { this.large = large; this.at = large ? canvas(W, H, "jug") : canvas(9, 21, "phial"); this.at.hidden = true; this.n = this.begun = this.till = this.painted = this.due = this.nth = 0; this.move = null }
+  constructor(large) { this.large = large; this.at = large ? canvas(W, H, "jug") : canvas(11, 21, "phial"); this.at.hidden = true; this.n = this.begun = this.till = this.painted = this.due = this.nth = 0; this.move = null }
   // n: 0 to 100, or null. of: whose sign is scratched in it. still: nobody counts moments just now, so it's painted as it will stand
   says(n, word, of, still) {
     const key = `${n} ${word} ${of}`; if (key === this.key) return; const first = this.key === undefined, other = this.of !== of; this.key = key; this.of = of; this.loud = loud(n, word); if (this.at.hidden !== (word === "")) this.at.hidden = word === ""
@@ -37,7 +37,7 @@ export class Bottle {
   // It's looked at anew: it sways a little, as something does that has just been set down
   stirs() { if (this.s && !this.s.away) { this.lies(); this.waits(REST.first); this.from = null; this.begun = this.n; this.till = this.n + SWAY } }
   paint(half = 0) {
-    const s = this.s, i = this.n - this.begun, k = i / SWAY, on = this.n < this.till, level = this.level = on && this.from != null && k < .5 ? lerp(this.from, s.level, 1 - (1 - 2 * k) ** 2) : s.level, beat = this.loud ? (this.n / BEAT | 0) % 2 : 0, o = {...s, level, of: this.of, beat, edge: this.loud ? EDGE[beat] : null, rise: s.bubbles ? this.n / BUBBLES : 0}, m = this.move
+    const s = this.s, i = this.n - this.begun, k = i / SWAY, on = this.n < this.till, level = this.level = on && this.from != null && k < .5 ? lerp(this.from, s.level, 1 - (1 - 2 * k) ** 2) : s.level, beat = this.loud ? (this.n / BEAT | 0) % 2 : 0, o = {...s, level, of: this.of, beat, edge: this.loud ? EDGE[this.large ? beat : 1] : null, rise: s.bubbles ? this.n / BUBBLES : 0}, m = this.move
     const p = this.large ? jug({...o, tilt: -.2 + (on ? 2.4 * (1 - k) ** 2 * Math.sin(i * .62) : 0), t: s.bubbles ? this.n * .16 : 0, corpse: !DEAD || s.away ? null : m ? moves(m.name, this.n - m.begun + half, 25 * level) : {}}) : phial(o), g = this.at.getContext("2d"), d = g.createImageData(p.w, p.h); new Uint32Array(d.data.buffer).set(p.ints()); g.putImageData(d, 0, 0); this.painted++
   }
 }

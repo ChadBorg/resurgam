@@ -1,6 +1,6 @@
 // The battery as a vessel: a witch's jug, as they were really made, with a face pressed on its neck. A claw has torn its belly open, and behind the stone stands the blood, as high as the battery is full.
 // On the wall behind the blood the device's own sign is scratched: the less blood, the more of it. The ring round the base of the neck is where it's full, the notches at the left are 25, 50 and 75.
-// jug(s): the large one, 64 by 68 dots. phial(s): the small one, 13 by 21. s: {level: 0 to 1, bubbles, low, foam, away, of: "go" or "thor", t, tilt, rise, corpse: what lies in it (corpse.js), and how it moves}
+// jug(s): the large one, 64 by 68 dots. phial(s): the small one, 11 by 21. s: {level: 0 to 1, bubbles, low, foam, away, of: "go" or "thor", t, tilt, rise, corpse: what lies in it (corpse.js), and how it moves}
 import {MARKS} from "./marks.js"
 import {corpse} from "./corpse.js"
 import {BLOOD, BONE, CLOT, Dots, away, bubble, bump, clamp, crust, curve, lerp, lights, part, pick, shapeOf, soft} from "./blood.js"
@@ -103,24 +103,24 @@ export function jug(s) {
   { const o = p.c.slice(), at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : o[y * W + x]; for (let y = 4; y < H - 2; y++) for (let x = 0; x < 34; x++) if (STONE.includes(at(x, y)) && (!at(x - 1, y) || !at(x, y - 1)) && soft(x * .22 + 5, y * .22) > .34) p.set(x, y, s.away ? "8a8580" : LILAC) }
   if (s.beat) warms(p, (x, y) => see(x, y) || open(x, y) < 0); return p.rim(s.edge || "050306")
 }
-// As small as it stands in the list, left of its sign: a slim flask, 7 dots wide, with a dot of air on both sides even when its edge lights up. Two old ones, each worn in its own way: the Go's has a chipped lip, an iron collar and a crack; the Thor's neck stands crooked, a corner of its foot is gone, iron is patched on its side and old blood has dried down it.
-// The window is 14 of the 19 dots, the same in both. It counts evenly; but two rows of blood are left down to 1 %, or it would look as if there were none
-// The blood stays red, or a full one would look like the warning of a nearly empty one: a red edge round something dark. The curse is in it as black threads, one dot wide, that branch and break off; where they cross it burns. At one side it creeps up the glass over its own level.
-const ROCK = "07060a 100d14 1a161f 28222e 3a333f 504754 6b6070 8b7f8c".split(" "), DRY = {r: "430811", R: "640d19"}
-const PHIALS = {
-  go: ["..76.5.", ".fedrb.", ".765r3.", "76ooo43", "6ooooo2", "6oooo4.", "6oooo3.", "5ooooo3", "5ooooo4", "4ooooo3", ".5oooo3", ".5oooo3", "5ooooo3", "5ooooo3", "6ooooo3", "54ooo43", ".4ooo3.", "..dcb..", ".65443."],
-  thor: [".766...", "..R43..", ".7r543.", "76ooo43", "6ooooo3", "5ooooo3", ".5oooo3", ".4ooo43", "6oooo43", "6oooo3.", "5oooo3.", "5ooooo3", "feoooo3", "edoooo4", "dcoooo3", "54ooo43", ".4ooo3.", "..543..", ".6544.."]}
-// The threads, "column,row", and where it burns. The tongue: at which side it climbs, and how far
-const VEIN = {go: "4,5 3,6 3,7 2,8 2,9 4,9 3,11 4,12 4,13 3,14 3,15".split(" "), thor: "4,4 4,5 3,6 3,7 2,8 1,10 3,10 3,11 4,12 4,13 3,14".split(" ")}, BURNS = {go: ["3,10"], thor: ["2,9"]}, CREEP = {go: [[1, -1], [1, -2], [2, -3]], thor: [[4, -1], [3, -2]]}, CRACK = [[4, 6], [4, 7], [3, 8], [2, 9]], SMALL = [[2, 1], [4, 4], [3, 7], [5, 9]]
+// As small as it stands in the list, left of its sign: a glass jar, and the lid on it is his own head with its teeth bared, as on the jars the dead were kept in. Nine dots wide, with a dark dot all round. The same for both; only the wear is each one's own: the Go's is cracked on the right, the Thor's on the left, and there old blood has run from his jaw over the lid.
+// "," is where the blood can stand, nine rows. It counts evenly; but two rows are left down to 1 %, or it would look as if there were none
+const JAR = [".....L..o", "....LL.oo", "..LLLeLeo", "LLmrrmnno", "ummmmnnN.", "nt.TmnnNo", ".t#eennN.", "..tOnnNNo", ".gGhhhhH.", "g,,,,,,,h", "g,,,,,,,h", "g,,,,,,,h", "G,,,,,,,h", "G,,,,,,,h", "G,,,,,,,h", "G,,,,,,,h", ".G,,,,,h.", ".G,,,,,H.", "..GhhHH.."]
+const PELT = {g: "8b7f8c", G: "6b6070", h: "504754", H: "3a333f", L: "8b7f8c", O: "6b6070", o: "504754", u: "a99eb0", m: "38323f", n: "25212d", N: "191620", e: "8a1423", r: "ff3b4c", t: "e8dcc8", T: "a89a90", "#": "050306"}
+// The crack where the glass is empty, the black thread of the curse in the blood, that burns at its end, and the blood that creeps up the glass over its own level [column, how far]. The Thor's are the other way round, all but the thread
+const CRACK = [[7, 9], [6, 10], [6, 11], [5, 12]], THREAD = [[6, 11], [5, 12], [5, 13], [4, 14], [4, 15], [3, 16]], CREEP = [[1, -1], [1, -2]], SHINE = [[1, 10], [1, 11]], DRIED = [[2, 7], [2, 8]], SMALL = [[3, 1], [5, 3], [4, 5]], JAR_TOP = 9, JAR_FOOT = 17
 export function phial(s) {
-  const of = s.of === "thor" ? "thor" : "go", map = PHIALS[of], p = new Dots(9, 21), S = Math.min(15, Math.round(17 - s.level * 14)), empty = s.away || !s.level, hole = (x, y) => map[y]?.[x] === "o", iron = k => "abcdef".indexOf(k)
-  const blood = (x, y, q) => s.low ? (q ? x === 3 ? "8a1423" : "640d19" : "b52033") : q === 0 ? "f0606a" : q === 1 ? "c41a36" : VEIN[of].includes(`${x},${y}`) ? "16020a" : BURNS[of].includes(`${x},${y}`) ? "ee4450" : !hole(x + 1, y) ? "640d19" : !hole(x - 1, y) ? "a01c30" : "8a1423"
-  map.forEach((r, y) => [...r].forEach((k, x) => {
-    if (k === ".") return; const q = y - S, i = iron(k); p.set(x + 1, y + 1, k === "o" ? s.away ? "0d0b0b" : empty || q < 0 ? (x < 2 ? "0b090e" : "131019") : blood(x, y, q) : s.away ? "191716 191716 191716 221f1d 2d2a27 3a3734 484541 5a5753".split(" ")[i < 0 ? DRY[k] ? 3 : k : i + 1] : i < 0 ? DRY[k] || ROCK[k] : IRONS[i])
-  }))
-  if (of === "go" && !s.away) for (const [x, y] of CRACK) if (hole(x, y) && (empty || y < S || y > S + 1)) p.set(x + 1, y + 1, empty || y < S ? (y < 7 ? "504754" : "3a333f") : "4a0717")
-  if (!empty && !s.low) CREEP[of].forEach(([x, d], i) => { const y = S + d; if (y > 3 && hole(x, y)) p.set(x + 1, y + 1, i === CREEP[of].length - 1 ? "8a1423" : "4a0717") })
+  const p = new Dots(11, 21), thor = s.of === "thor", empty = s.away || !s.level, S = Math.min(JAR_FOOT - 1, Math.round(JAR_FOOT + 1 - s.level * (JAR_FOOT + 1 - JAR_TOP))), hole = (x, y) => JAR[y]?.[x] === ",", wet = y => !empty && y >= S && y <= JAR_FOOT, put = (x, y, c) => p.set(x + 1, y + 1, c), side = x => thor ? 8 - x : x
+  const grey = c => { const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), v = (r * .4 + g * .4 + b * .2) * .62; return [v, v * .97, v * .93].map(q => Math.round(q).toString(16).padStart(2, "0")).join("") }
+  const blood = (x, q, y) => s.low ? q ? "a01c30" : "ffb0a0" : !q ? "f0606a" : q === 1 ? "d02038" : !hole(x + 1, y) ? "640d19" : !hole(x - 1, y) ? "a01c30" : "8a1423"
+  // when it runs low the glass itself turns red, not a line round it: that would touch the sign
+  JAR.forEach((r, y) => [...r].forEach((k, x) => { if (k === ",") put(x, y, s.away ? "0d0b0b" : wet(y) ? blood(x, y - S, y) : !hole(x - 1, y) ? "0f0c13" : "1a1620"); else if (k !== ".") put(x, y, s.away ? grey(PELT[k]) : s.edge && "gGhH".includes(k) ? s.edge : PELT[k]) }))
+  if (!s.away) {
+    CRACK.forEach(([x, y], i) => { if (!wet(y)) put(side(x), y, i % 2 ? "504754" : "6b6070") })
+    if (!empty && !s.low) { THREAD.forEach(([x, y], i) => { if (y > S + 1) put(x, y, i === THREAD.length - 1 ? "ff6a50" : "16020a") }); CREEP.forEach(([x, d]) => { if (S + d > JAR_TOP) put(side(x), S + d, d < -1 ? "640d19" : "8a1423") }) }
+    SHINE.forEach(([x, y], i) => { if (y !== S) put(x, y, i ? "a497a4" : "e4dace") }); if (thor) DRIED.forEach(([x, y]) => put(x, y, "640d19"))
+  }
   // charging, bubbles rise in it
-  if (s.bubbles) SMALL.forEach(([x, d], i) => { const deep = 16 - S, y = S + (s.rise ? ((d - Math.floor((s.rise + i * 3) / 3)) % deep + deep) % deep : d); if (y < 17 && hole(x, y)) p.set(x + 1, y + 1, y === S ? "ffb0a0" : "ee7a78") })
-  if (s.beat) warms(p, (x, y) => hole(x - 1, y - 1)); return p.rim(s.edge || "050306")
+  if (s.bubbles) SMALL.forEach(([x, d], i) => { const deep = JAR_FOOT + 1 - S, y = S + (s.rise ? ((d - Math.floor((s.rise + i * 3) / 3)) % deep + deep) % deep : d); if (hole(x, y)) put(x, y, "ffb0a0") })
+  if (s.beat) warms(p, (x, y) => hole(x - 1, y - 1)); return p.rim("050306")
 }
