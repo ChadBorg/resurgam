@@ -9,9 +9,7 @@ export const shaft = (x, y) => { const a = (x - 116) / 112, b = (y - 58) / (y < 
 // Where the joints lie: each number is the last row of a course. Between 30 and 186 is what belongs to the wall, above and below are the buttons
 export const JOINTS = [-9, 4, 18, 30, 42, 56, 67, 82, 95, 107, 123, 134, 147, 161, 173, 186, 198, 212, 226]
 export const sag = (r, x) => (JOINTS[r] === 30 || JOINTS[r] === 186 ? 0 : Math.round(2.6 * (soft(x * .014 + r * .35, r * .5 + 4) - .5)))
-// Where somebody can get through from behind: four heads of bricks beside each other, the first two wide, then narrower, four more exactly under them, and a long one that lies across below: knuckles, fingers, thumb. r: the course of the knuckles, a: where the first begins, turn: 1 the thumb's side is on the left, -1 on the right. under: the talisman that hangs there; only when it's missing
-export const FISTS = [{r: 12, a: 79, turn: -1}, {r: 12, a: 168, turn: 1}, {r: 12, a: 3, turn: 1, under: 5}, {r: 7, a: 167, turn: 1, under: 4}], WIDE = 62
-// These courses are laid by hand for that: the columns of their joints. The course under the knuckles has nearly the same ones
+// These courses are laid by hand: the columns of their joints. Of two that belong together the lower one has nearly the same ones
 const LAID = {7: [-9, 5, 19, 37, 54, 69, 81, 95, 110, 123, 137, 153, 167, 185, 202, 217, 229, 243, 257], 9: [-18, 15, 53, 80, 104, 131, 160, 195, 233, 262], 12: [-11, 3, 21, 38, 53, 65, 79, 91, 106, 123, 141, 155, 168, 186, 203, 218, 230, 244, 258], 14: [-30, -1, 35, 58, 84, 107, 145, 164, 202, 232, 262]}
 LAID[8] = LAID[7].map((x, i) => x + (i % 5 === 2 ? 1 : i % 7 === 3 ? -1 : 0)); LAID[13] = LAID[12].map((x, i) => x + (i % 5 === 1 ? 1 : i % 7 === 4 ? -1 : 0))
 // Long ones and short ones, the short ones in twos and threes, and no joint right above another one

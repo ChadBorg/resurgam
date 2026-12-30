@@ -11,7 +11,13 @@ export const HOW = {
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]
-export const FILES = [...new Set([...Object.values(HOW).flatMap(h => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+// What one hears of the wall behind the buttons (behind.js), with each of its scenes: [seconds after it has begun, recording, volume, side, speed]. All of it lies on the moments of punch.bin
+export const WALL = {
+  light: [[0, "thud", .5, 0, .82], [.05, "crack2", .16, .1, .8]],
+  big2: [[0, "slam", 1, 0, .86], [0, "thud", .9, 0, .66], [.02, "crack1", .7, .2, .7], [.42, "set", .3, -.2, .8]],
+  big3: [[0, "slam", 1, 0, .78], [0, "strike", .8, 0, .62], [.02, "crack3", .85, -.2, .62], [.1, "split2", .5, .3, .7], [.5, "set", .4, .2, .75]],
+  breaks: [[0, "slam", 1, .2, .7], [0, "strike", 1, .3, .55], [0, "split1", .9, .5, .6], [.02, "crack1", 1, .5, .55], [.12, "cries", .95, .3, .8], [.34, "stone", .8, -.4, .9], [.52, "stone", .6, .5, 1.1], [.62, "set", .6, -.2, .7], [.9, "stone", .4, 0, 1.25], [2.3, "split3", 1, -.35, .72], [2.3, "claws", 1, -.35, .8], [2.3, "thud", .8, -.35, .9], [2.57, "tear", .7, -.35, 1], [2.68, "rips", .62, -.35, .72], [2.72, "claws", .95, -.35, .62], [2.72, "split1", .7, -.35, .7], [2.75, "crack1", .5, -.35, .8], [3.12, "claws", .95, -.35, .62], [3.12, "split2", .85, -.35, .76], [3.15, "crack2", .7, -.35, .8], [3.56, "claws", .95, -.35, .62], [3.56, "split3", 1, -.35, .82], [3.59, "crack3", .9, -.35, .8], [4.85, "dark", .45, .3, 1.15], [5.53, "coils", 1, .5, 1.15], [5.85, "coils", .7, .5, .95], [6.6, "ring", .9, .5, .7], [6.6, "split2", .7, .5, 1], [6.65, "cries", .4, .2, 1], [7.1, "coils", .8, .5, .8], [7.1, "split1", .7, -.35, 1.1], [7.75, "coils", .9, .5, .72], [7.75, "claws", .8, -.35, .75], [7.75, "crack3", 1, -.35, .75], [8.43, "rips", 1, -.35, 1.1], [8.45, "split1", 1, -.35, .95], [8.45, "thud", .7, -.35, 1], [8.45, "cries", .9, 0, 1.04], [9.35, "split3", 1, -.35, 1.35], [9.45, "claws", .8, .3, .9], [9.95, "stone", .7, .5, 1.2], [9.95, "claws", .9, .5, .7], [10.29, "thud", 1, .5, .6], [12.9, "drop1", .5, .5, 1], [13.7, "set", .3, .5, .8], [14.3, "drop2", .5, .5, .9], [14.5, "laid", .34, .4, .85], [14.9, "drop1", .4, .5, 1.1], [15.3, "set", .38, .3, .9], [16.1, "laid", .42, .5, .95], [16.9, "set", .46, .4, 1], [17.6, "laid", .5, .3, 1.05], [18.2, "dark", .5, 0, .95]]}
+export const FILES = [...new Set([...Object.values(HOW).flatMap(h => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0], ...Object.values(WALL).flatMap(l => l.map(s => s[1]))])]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
   constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {} }
@@ -28,6 +34,8 @@ export class Ear {
     if (name === "lit" && this.burning == null) { const [n, volume, p, rate] = BURNS; this.burning = Shell.sound(n, {volume, pan: p, rate, loop: true, fade: 900}) }
     return id
   }
+  // The wall: what falls between these two seconds of one of its scenes. Only while the sound of over there is off
+  strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) Shell.sound(name, {volume, pan, rate}) }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
     if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (!this.loops.length) this.fills()
