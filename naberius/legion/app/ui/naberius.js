@@ -6,9 +6,11 @@ import {sleeve} from "./body.js"
 import {LOWER, UPPER, WORD, tooth, apart, parts, peeks, uppers, lowers, lifted, gums} from "./teeth.js"
 import {winds} from "./winds.js"
 import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pierced} from "./gauntlet.js"
-import {FANS, fan, gloved} from "./worn.js"
-import {OFF, creeps, pulls} from "./creeps.js"
 import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
+import {FANS, fan, gloved} from "./worn.js"
+import {crushed, ribs, smokes} from "./crush.js"
+import {flipped, laid} from "./flips.js"
+import {OFF, creeps, pulls} from "./creeps.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -230,7 +232,7 @@ function emerges(s, [x, y], [wx, wy]) {
 // none as long as the next. A finger is five points thick, the little one four, and the claw is what it ends in. Everything is measured from the end of the cuff, right and down.
 // over: this arm is drawn turned over, so the hand has to be as well.
 export function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
-  if (glove) return gloved(s, X, Y, over, roll, glove)
+  if (glove) return (glove.crush ? crushed : glove.what === "lift" ? flipped : gloved)(s, X, Y, over, roll || glove.roll || 0, glove)
   if (steel) return iron(s, X, Y, over, roll, steel)
   const C = Math.cos(roll * Math.PI / 180), S = Math.sin(roll * Math.PI / 180), R = p => roll ? p.map(([x, y]) => [x * C - y * S, x * S + y * C]) : p, z = s.z, X0 = Math.round(X * z), Y0 = Math.round(Y * z), T = p => R(p).map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X0 - x - 1 : X0 + x) + s.ox, Y0 + y + s.oy, m, 0, 0, l)
   return {spot: (u, v, m, l) => { const [[a, b]] = R([[u, v]]); put(Math.round(a * z), Math.round(b * z), m, l) }, plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (u, v) => { let [[x, y]] = R([[u, v]]); x *= z; y *= z; for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
@@ -636,7 +638,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (on?.off && !on.pull) { const o = arguments[0]; return creeps(arm({...o, iron: null}), on.off < OFF ? arm({...o, iron: {...on, pull: pulls(on.off)}}) : null, on, {wrist, elbow, roll}) }          // it's on its way into the ring, or out of it
   if (worn?.wash !== undefined) {          // the last step from the case to the glove: down from the claws it settles into its real shape. wash: how far, in dots from the wrist
     const {wash, trap, ...rest} = worn, o = arguments[0], S = arm({...o, worn: {trap, ...rest}}), G = arm({...o, worn: {flip: worn.flip, lit: worn.lit, lit2: worn.lit2, slide: worn.slide}}); for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const X = x - S.ox, Y = y - S.oy; if (Y >= wrist[1] + wash + ((X % 4) + 4) % 4 - 2) continue; const gx = X + G.ox, gy = Y + G.oy, k = (y * S.w + x) * 4, i = (gy * G.w + gx) * 4, in_ = gx >= 0 && gy >= 0 && gx < G.w && gy < G.h; for (let c = 0; c < 4; c++) S.data[k + c] = in_ ? G.data[i + c] : 0 } return S }
-  const broad = worn?.trap === undefined ? 150 : 172, high = worn?.trap === undefined ? 0 : 20, s = what === "gun" || free ? new Sheet(170 + far, 220, 30 + far, 190) : new Sheet(broad, 150 + high, 30, 135 + high), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; glove = on && {...on, what, roll}; const at = cuff(s, elbow, wrist, what, way, free, soft, {...(worn && {worn}), roll: /^(swing|turn|cramp)$/.test(what) ? roll : 0, ...(/^(under|grasp|take|grip)$/.test(what) && {to: front})}); const rear = worn?.trap === undefined ? null : new Sheet(broad, 150 + high, 30, 135 + high); if (rear) maiden(rear, wrist, {...worn, door: worn.trap})
+  const broad = worn?.trap === undefined ? 150 : 172, high = worn?.trap === undefined ? 0 : 20, s = what === "gun" || free ? new Sheet(170 + far, 220, 30 + far, 190) : on?.crush ? new Sheet(190, 160, 60, 135) : new Sheet(broad, 150 + high, 30, 135 + high), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; glove = on && {...on, what, roll}; const at = cuff(s, elbow, wrist, what, way, free, soft, {...(worn && {worn}), roll: /^(swing|turn|cramp)$/.test(what) ? roll : 0, ...(/^(under|grasp|take|grip)$/.test(what) && {to: front})}); const rear = worn?.trap === undefined ? null : new Sheet(broad, 150 + high, 30, 135 + high); if (rear) maiden(rear, wrist, {...worn, door: worn.trap})
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
@@ -667,6 +669,6 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   // his hand stands before the open case: where its light meets him he has a thin edge of it, all round, so that one sees at once what's in there
   if (rear) { const W = s.w, on = s.data.map((v, i) => i % 4 === 3 ? v : 0), top = wrist[1] - 2 + s.oy; for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x, i = k * 4; if (on[i + 3] || !rear.data[i + 3]) continue; const at = worn.hot && y < top && [1, -1, W, -W].some(d => on[(k + d) * 4 + 3]); if (at) s.put(x, y, M.ember, 0, 0, worn.hot > .8 ? 1 : -2); else for (let c = 0; c < 4; c++) s.data[i + c] = rear.data[i + c] } if (worn.pierced) pierced(s, wrist, worn.pierced) }
   if (worn?.trap !== undefined) { const g4 = worn.grow, bare = worn.caught !== undefined && g4; if (bare) stuck(s, wrist, worn.caught, g4, false, worn.turned); maiden(s, wrist, {...worn, door: worn.trap, near: true}); if (bare) stuck(s, wrist, worn.caught, g4, true, worn.turned); if (worn.free) { const g = new Sheet(broad, 150 + high, 30, 135 + high); steel = {...worn, what}; cramps(g, wrist, worn.how ?? -1, 0, 0, 0); steel = null; for (const [x0, x1, y1, dx = 0, dy = 0] of worn.free) for (let y = 0; y < wrist[1] + y1 + g.oy; y++) for (let x = wrist[0] + x0 + g.ox; x < wrist[0] + x1 + g.ox; x++) { const k = (y * g.w + x) * 4, to = ((y + dy) * g.w + x + dx) * 4; if (g.data[k + 3]) for (let i = 0; i < 4; i++) s.data[to + i] = g.data[k + i] } for (const [n, [x, y]] of (worn.seam || []).entries()) for (let i = 0; i < 3; i++) i === 1 && n % 9 < 6 ? s.put(wrist[0] + x + g.ox, wrist[1] + y + g.oy, M.ember, 0, 0, n % 9 === 3 ? 6 : 1) : s.put(wrist[0] + x + i - 1 + g.ox, wrist[1] + y + g.oy, M.pelt, 0, 0, -5) } }
-  if (on) { const x = elbow[0] - wrist[0], y = elbow[1] - wrist[1], l = Math.hypot(x, y) || 1; fan(s, wrist, [x / l, y / l], {...FANS[what], ...on}) }
+  if (on) { const x = elbow[0] - wrist[0], y = elbow[1] - wrist[1], l = Math.hypot(x, y) || 1; (on.crush ? ribs : what === "lift" ? laid : fan)(s, wrist, [x / l, y / l], {...FANS[what], ...on}); if (on.over != null) smokes(s, wrist, roll, on.over) }
   glove = steel = null; s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
