@@ -256,11 +256,17 @@ export function made(bare) {
 export function rages(bare) {
   const s = new Sheet(276, 216, 28, 0), h = new Sheet(276, 216, 28, 0), o = new Sheet(276, 216, 28, 0), C = [51, 94], x = 36, y = 73, a = [38, 75], turn = -14
   if (!bare) { kept(s, 15, -1); const p = new Sheet(276, 216, 28, 0); pool(p, 47, 197); s.lay(wet(p, 2.6), 0, 0) }
-  wrung(s, -8, -6); cries(h, ...C, -30, .7, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0)
+  wrung(s, 5, -8); cries(h, ...C, -30, .7, {ears: 0, bulge: 3}); baked(h, [.35, -.45, .85], {low: .8, high: 5.8}); s.lay(h, 0, 0)
   o.turn(0, 0, turn, .92, x, y); burst(o, 0, 0, 0); o.straight(); const w = -16 * PI / 180; done(o, a, [a[0] + 58 * sin(w), a[1] - 58 * cos(w)], 11.4, 8, {w1: 4.2, first: 13, point: 23, less: .89, loose: [[0, 0, 0], [-19, -.6, 3], [-9, 0, 1], [4, .6, .8], [13, .8, 2.6], [22, 1, 3.4], [9, -.5, 1], [14, .5, 1.4], [40, .8, 2.8]]}); o.turn(0, 0, turn, .92, x, y); flesh(o, 0, 0, 1, .3, .8, 0); o.straight(); baked(o, [.45, -.6, .65], {low: .6, high: 6}); s.lay(o, 0, 0)
   const e = bare ? new Sheet(248, 216, 0, 0) : s; for (const l of BOTH.rages) limb(l).hand(e)
   if (!bare) { const v = new Sheet(276, 216, 28, 0); pour(v, [[46, 120], [45, 128], [47, 137], [45, 145]], 2.2, {bead: 0}); pour(v, [[17, 78], [16, 86], [18, 94]], 2); drop(v, 52, 186, 1.3, 0, 1); for (const [x, y, r, dx, dy] of [[93, 66, 1.6, 3, -2], [106, 80, 1.2, 3, -1], [90, 55, 1, 3, -2.6], [118, 66, 1, 3, -1.4], [101, 60, .5, 1, 0], [112, 72, .5, 1, 0]]) drop(v, x, y, r, dx, dy); s.lay(wet(v), 0, 0) }          // what it screams flies into his face
-  return e
+  if (!bare) gale(e); return e
+}
+// What its scream does to the one it screams at: the fur of his collar and of his cheeks stands away from it in torn tufts, and spit and blood lie across his snout. He doesn't blink
+function gale(s) {
+  const X = 45, off = p => p.map(([x, y]) => [x - X, y])
+  s.group(() => { s.poly(off([[142, 86], [160, 85], [182, 85], [199, 83], [205, 80], [219, 76], [209, 84], [221, 84], [208, 89], [215, 93], [200, 91], [193, 92], [203, 99], [187, 95], [180, 96], [189, 104], [173, 98], [165, 98], [174, 107], [159, 99], [152, 97], [159, 104], [146, 95]]), M.mane, {flat: true, lift: -1.4}); for (const [x, y, l, u] of [[148, 90, 13, 1], [160, 89, 15, -1], [173, 88, 15, 0], [186, 87, 14, 2], [198, 85, 14, 4], [154, 94, 11, -3], [168, 94, 12, -3], [182, 92, 11, -3], [196, 89, 12, 0]]) s.line(off([[x, y], [x + l * .5, y - 1 - u * .3], [x + l, y - u]]), [3, 2, 1], M.mane, {flat: true, lift: [1.2, -3.4, .4][x % 3]}) }, M.rim, -1)
+  const v = new Sheet(248, 216, 0, 0), at = p => p.map(([x, y]) => [x - X, y]); for (const p of [[[121, 73], [125, 70], [131, 70.6], [138, 66], [133, 71], [128, 73.6], [124, 75.6]], [[128, 67], [132, 65.4], [137, 62], [134, 66], [131, 68.4]], [[146, 74], [150, 71], [155, 71], [150, 74]]]) v.poly(at(p), M.gore, {flat: true, lift: .6}); for (const [x, y] of [[122, 78], [127, 79], [142, 70], [151, 60], [158, 66]]) v.dot(x - X, y, M.gore, 1, 1, 1.4); s.lay(wet(v), 0, 0)
 }
 // Before: the same creature, whole and well, only by the neck. One has to know it for it to hurt
 export function whole() {
