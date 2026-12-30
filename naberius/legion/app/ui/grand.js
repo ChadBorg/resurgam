@@ -437,3 +437,30 @@ export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size =
   if (plan) for (let i = 0; i < s.data.length; i += 4) { const m = s.data[i]; if (!m) continue; const t = m === M.pelt || m === M.dark || m === M.batEar ? [M.pelt, 1] : m === M.claw || m === M.batRim ? [M.claw, -1] : m === M.bone ? [M.bone, 0] : m === M.eye && s.data[i + 3] > 110 ? [M.eye, 0] : [M.lining, 1.2]; s.data[i] = t[0]; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 128 + 16 * t[1] }
   s.more = {heart: C}; return s
 }
+// What becomes of it: everything set hard. The neck is the crook now and bows over the stone. There is no head any more, only grain that parts round a knot and once more in front, and whoever looks a second time sees a shut eye and a mouth
+const SET = {thigh: [[-2, -66], [-2.8, -76], [-3, -86], [-6, -95], [-10, -104]], belly: [[.6, -58], [.2, -76], [-.6, -90], [-5, -100], [-8.6, -110], [-9.6, -120]], chest: [[2.8, -64], [3.4, -78], [6, -90], [11, -99], [14.4, -109], [13.6, -119], [10.6, -126], [4, -129.6], [-3, -128], [-6.6, -123]],
+  jaw: [[5, -56], [6, -76], [9, -90], [14, -100], [16.6, -111], [16, -122], [12.6, -130], [6, -134.6], [0, -135.6], [-7, -132.6]], skull: [[6.8, -66], [8.6, -78], [12, -90], [18, -103], [19, -117], [16, -130], [10, -140], [3, -145.4], [-4, -146.6], [-11, -143], [-14.6, -135.6]], brow: [[17.4, -116], [16.4, -124], [12, -134], [7, -139.6], [1, -141.8], [-3, -139.4], [-7.6, -138.6], [-12, -136.4]]}
+export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, cx = 3, cy = -117.6, s0 = .4, s1 = .4, s2 = .4, s3 = .4, s4 = .4} = {}) {
+  const s = sheet(), o = old(), C = [cx, cy], claw = keep => cut(o, s, keep), K = [-7, -97]
+  // the wing has set hard too, half shut: three horns, what is left of the skin between them is dry and dark
+  const F = [[K, [-15, -113], [-20, -130], [-17, -156]], [K, [-19, -103], [-27.4, -117], [-26, -143]]], tip = F.map(f => f[3]), bow = F.map(f => smooth(f, 8, false)), hang = (a, b, deep) => [.25, .5, .75].map(k => two(two(a, b, k), K, deep * Math.sin(k * 3.14)))
+  s.poly([K, [-10, -126], [-13.4, -134], bow[0][19], ...hang(bow[0][19], bow[1][20], .3), ...bow[1].slice(4, 21).reverse()], M.lining, {flat: true, lift: .8})
+  for (const q of [[[-22.6, -126], [-20.6, -121], [-19.6, -114], [-22, -118]]]) s.poly(q, M.dark, {flat: true})
+  for (const f of F) { const q = smooth(f, 8, false), N = q.length - 1, w = q.map((_, i) => 5.4 - 4.6 * Math.pow(i / N, 1.5)); s.group(() => { s.line(q, w, M.pelt, {lift: 1}); s.line(q.slice(12), w.slice(12), M.claw, {tone: (x, y, t) => -2.8 + 2 * t / (N - 12)}) }, M.batRim, -.6); s.line(q.slice(3, 15).map(([x, y]) => [x + .8, y + .4]), 1, M.batRim, {lift: -2.6}) }
+  for (const p of [[[19, -120], [22, -114], [22.6, -105], [20.4, -101], [19.4, -106], [17.6, -100], [17, -108]], [[-11, -117], [-9, -124], [-5, -130], [-7, -124], [-6.4, -120], [-8.4, -119], [-8.6, -113]]]) s.poly(p, M.lining, {flat: true, lift: 1.2})
+  claw((x, y) => y < -96 && !(x > 2 && y < -124) || y > -80)
+  s.poly([[-3, -72], [-4, -86], [-9, -98], [-6, -104], [12, -104], [16, -98], [9, -84], [7.6, -72]], M.pelt, {puff: 3, lift: .4})
+  // the crook: dark inside, two thorns where its ears lay
+  s.group(() => { s.poly([[16, -118], [19, -124], [16.6, -133], [11, -141], [3, -146.6], [-5, -147.6], [-12, -144], [-15.6, -137], [-14.6, -133], [-8, -131], [0, -133.6], [7, -132], [12, -126]], M.pelt, {flat: true, lift: .2}) }, M.batRim, -1.2)
+  for (const p of [[[-1, -143], [4, -149], [13, -154]], [[7, -139], [13, -145.4], [21, -148]]]) { const q = smooth(p, 5, false), N = q.length - 1; s.group(() => s.line(q, q.map((_, i) => 5 - 4.2 * Math.pow(i / N, .8)), M.claw, {tone: (x, y, t) => -2.8 + 1.5 * t / N}), M.batRim, -.7) }
+  // the first one's face, where it has always been
+  const first = () => claw((x, y) => y > -104 && y < -91 && Math.abs(x - 4) < 8.4 - (y + 104) * .36)
+  for (const n of ["skull", "jaw", "brow", "chest", "belly", "thigh"]) strand(s, {...STRANDS.find(v => v.n === n) || {w: [2.6, 1.4], from: 0, was: 1}, p: smooth(SET[n], 8, false), ...(n === "skull" || n === "jaw" ? {w: [3.2, 1.8]} : {})}, 1, {tip: 0})
+  // the knot and the mouth: what the grain leaves open
+  s.poly([[-9.6, -141], [-6, -143.4], [-2, -143], [-.6, -141.4], [-4, -140.4]], M.dark, {flat: true}); if (eye > .1) { s.poly([[-8, -141.4], [-5.4, -142.8], [-2.4, -142.4], [-4.4, -141]], M.eye, {flat: true, lift: -1 + 2.4 * eye}); s.dot(-5.6, -142.4, M.eye, 3 * eye) } else s.line([[-8.6, -141.6], [-5, -142.2], [-2, -142]], 1, M.batRim, {lift: -2.4})
+  for (const [x, y] of [[-12, -135], [-9, -135.6], [-6, -136]]) s.line([[x, y], [x + .3, y + 2]], 1, M.batRim, {lift: .6})
+  claw((x, y) => y > -67 - 2.4 * ((x + 40) % 3) + (x > 1 ? 2 : 0) || x < 0 && y < -104)
+  s.poly([0, 1, 2, 3, 4, 5, 6, 7].map(i => [C[0] + 11.4 * Math.cos(i * .785), C[1] + 11.4 * Math.sin(i * .785)]), M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
+  for (const p of [[[15, -122], [12, -123], [8.6, -121]], [[15.6, -112], [13, -111], [10, -112.6]], [[10, -103], [8.6, -106.6], [5.6, -108]], [[-8.6, -112], [-6, -112.6], [-4, -115]], [[-5, -101], [-3, -105], [-.6, -107]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
+  first(); s.more = {heart: C}; return s
+}
