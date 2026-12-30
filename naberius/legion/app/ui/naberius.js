@@ -5,6 +5,7 @@ import {MAT as M, Sheet, smooth, soft} from "./paint.js"
 import {sleeve} from "./body.js"
 import {winds} from "./winds.js"
 import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pierced} from "./gauntlet.js"
+import {WRIST, ends, gape, known, mouth} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -174,17 +175,25 @@ let steel = null          // the gauntlet, while an arm that wears it is being d
 const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swing: -1}          // on which side of the arm his thumb is, where it isn't the upper one
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
 export function cuff(s, elbow, wrist, what, way, free, soft) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
-  const k = way ? null : sleeve(s, elbow, wrist, {front: true, towards: what === "lie", long: what === "gun", free, soft})
+  const bare = WRIST.on && !steel && !!known(what), end = bare ? ends(way ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, known(what)[4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
+  const k = way ? null : sleeve(s, elbow, end, {front: true, towards: what === "lie", long: what === "gun", free, soft})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel, null, false, k.u); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
     const [x, y] = wrist, O = (a, b) => Array.from({length: 20}, (_, i) => [x + a * Math.cos(i * Math.PI / 10), y + b * Math.sin(i * Math.PI / 10)])
     s.group(() => { s.poly(O(10, 4.6), M.gold, {flat: true, lift: -1.6, tone: (u, v) => (v > y ? .4 : -.4)}); s.poly(O(8.4, 3.2), M.dark, {flat: true, lift: -1}); s.line([[x - 8, y + .4], [x - 4, y - 2], [x + 4, y - 2], [x + 8, y + .4]], 1, M.lining, {lift: -1.4}) }); for (const a of [-5, 0, 5]) s.dot(x + a - 1, y - 7.4, M.gold, -1.6, 2, 1); return at
   }
-  if (what === "case") {                                   // it comes towards us: a wide ring, and its edge is round
+  if (what === "case" && !bare) {                                   // it comes towards us: a wide ring, and its edge is round
     const [x, y] = wrist, ring = (v, w) => [[x - w, y + v - 1.6], [x - w * .6, y + v - .2], [x, y + v + .4], [x + w * .6, y + v - .2], [x + w, y + v - 1.6]]
     s.group(() => { s.poly([[x - 5.4, y], [x + 5.4, y], [x + 5, y + 2.4], [x + 2.6, y + 4], [x, y + 2.8], [x - 2.6, y + 4], [x - 5, y + 2.4]], M.lace, {flat: true, lift: 0}); s.poly([...ring(-5.4, 7.4), ...ring(1.2, 7).reverse()], M.coat, {puff: 5, lift: .4}); s.line(ring(1, 6.8), 1.8, M.gold); s.line(ring(-4.8, 7.2), 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(x + w - 1, y - 3 + (w ? 0 : 1), M.gold, .8, 2, 2) })
     for (let Y = Math.round((y - 9) * s.z) + s.oy; Y < (y - 3) * s.z + s.oy; Y++) for (let X = Math.round((x - 7) * s.z) + s.ox; X < (x + 6) * s.z + s.ox; X++) if (s.data[(Y * s.w + X) * 4] === M.rim) s.put(X, Y, M.coat, 0, 0, -3)          // the sleeve lies on it in folds, its shadow falls here
+    return at
+  }
+  if (bare) {
+    if (what === "case" || what === "hang") { const m = Math.hypot(a[0] * .35, a[1]) || 1; a[0] *= .35 / m; a[1] /= m; if (Math.abs(a[0]) < .13) { a[0] = 0; a[1] = Math.sign(a[1]) } n[0] = -a[1]; n[1] = a[0] }          // an arm that hangs comes towards us, so its cuff lies nearly level
+    const on = (u, w) => [end[0] + a[0] * u + n[0] * w, end[1] + a[1] * u + n[1] * w]
+    s.group(() => { s.poly([on(-8, -7.4), on(1, -gape(what)), on(1, gape(what)), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, gape(what), 2.2); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) })
+    if (what === "case" || what === "hang") for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (s.data[(y * s.w + x) * 4] !== M.rim) continue; const p = (x - s.ox + .5) / s.z - end[0], q = (y - s.oy + .5) / s.z - end[1]; if (p * a[0] + q * a[1] < -7.4 && Math.abs(p * n[0] + q * n[1]) < 7) s.put(x, y, M.coat, 0, 0, -3) }          // the end of his sleeve and no bracelet: red before red has a dark line
     return at
   }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
@@ -355,12 +364,12 @@ function slides(s, [x, y]) {
 }
 // Round the staff, held out to the side: its palm looks at us, the shaft lies in it, and the four fingers come round from behind, over the front and back towards the palm. The thumb closes the ring from above
 function grips(s, [x, y]) {
-  const h = hand(s, Math.round(x), Math.round(y), false)
+  const h = hand(s, Math.round(x), Math.round(y), false), own = s.stem
   solid(s, 1, () => {
-    h.plane([[-3, -4.6], [2, -8], [8, -9.4], [16, -8], [19.6, -4], [20, 4], [18, 11], [11, 13], [4, 11], [-3, 5]], -1.4); h.plane([[-3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [-3, 4.6]]); h.plane([[-1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [0, 2.6]], 2)
+    h.plane([...(own ? [[1, -4.2], [1.8, -8]] : [[-3, -4.6], [2, -8]]), [8, -9.4], [16, -8], [19.6, -4], [20, 4], [18, 11], [11, 13], [4, 11], ...(own ? [[1.8, 9], [1, 4.2]] : [[-3, 5]])], -1.4); h.plane([[own ? 1 : -3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [own ? 1 : -3, own ? 4 : 4.6]]); h.plane([[own ? 1.6 : -1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [own ? 1.6 : 0, 2.6]], 2)
     const F = [[[20, -5.4], [15, -6.6], [9.4, -5.6], [4, -2.2]], [[21, .2], [15.6, -.8], [9.6, .2], [4, 3.4]], [[20.4, 5.8], [15, 5], [9.6, 5.8], [4.6, 9]], [[18, 10.8], [13.6, 10.2], [9, 10.8], [5, 13.6]]]
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true})); for (const [[u, v], [p, q]] of F) { h.knuckle(u - 1.6, v); h.knuckle(p, q) }
-    h.finger([[0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
+    h.finger([[own ? 2 : 0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
   }, {up: true})
 }
 // Held up with its back to us, for what comes to sit on it. Four ways to hold it, and everything between two that are next to each other: -1 shown, its fingers a little apart; 0 thrown open and stiff; 1 cramped like a talon; 2 a fist.
@@ -408,9 +417,9 @@ function cups(s, [x, y], k) {
 }
 // Away from us, against the back of a book: we see the back of the hand, the four fingers lie short beside one another on the leather
 function pushes(s, [x, y], press = 0) {
-  const h = hand(s, Math.round(x), Math.round(y), false)
+  const h = hand(s, Math.round(x), Math.round(y), false), own = s.stem          // own: he has a wrist, so the heel of the hand has corners
   solid(s, 1, () => {
-    h.plane([[-1, -4], [4, -6.6], [10, -8.4], [16, -7.6], [19, -4], [19.4, 3], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]]); h.plane([[2.6, -4.4], [10, -6.6], [15.6, -5.6], [17.4, -1.6], [12, .4], [4, -.6]], 2); h.plane([[-1, 1.4], [5, 3.6], [12, 6], [18.4, 5], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]], -1.4)
+    h.plane([...(own ? [[2, -3.6], [3.4, -6.4], [6, -7.6]] : [[-1, -4], [4, -6.6]]), [10, -8.4], [16, -7.6], [19, -4], [19.4, 3], [17, 8], [11, 8.6], ...(own ? [[5, 7.4], [3, 6], [2, 3.6]] : [[4, 6], [-1, 3.8]])]); h.plane([[own ? 4 : 2.6, -4.4], [10, -6.6], [15.6, -5.6], [17.4, -1.6], [12, .4], [4, -.6]], 2); h.plane([[own ? 2 : -1, own ? 2.6 : 1.4], [5, 3.6], [12, 6], [18.4, 5], [17, 8], [11, 8.6], ...(own ? [[5, 7.4], [3, 6]] : [[4, 6], [-1, 3.8]])], -1.4)
     const F = [[[15, -5.4], [20, -6.4], [23.4, -5.4], [28.4, -2.6]], [[16.4, -.8], [22, -1.4], [25.8, -.2], [31, 2.6]], [[16, 4], [21, 4], [24.4, 5], [29.4, 7.6]], [[13.6, 8], [18, 8.8], [21, 9.8], [25, 12]]].map(f => f.map(([a, b], k) => [a - press * k, b]))
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true, line: 1.6})); for (const [[u, v]] of F) h.knuckle(u, v)
     h.finger([[4, -5], [8, -10.6], [13, -12.4], [18.6, -10.6]], 5, {across: true, line: 1.6})
@@ -418,12 +427,13 @@ function pushes(s, [x, y], press = 0) {
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
 export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
-  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null; const metal = steel, nail = k => (metal ? s.nails?.[k] : s.data[k * 4] === M.claw), deep = (x, y) => (metal ? black(s, x, y) : s.put(x, y, M.pelt, 0, 0, -5))
+  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w, stem = s.stem; s.stem = null; stem?.draw(); const root = s.root = stem && mine.slice(); draw(); s.mask = null; const metal = steel, nail = k => (metal ? s.nails?.[k] : s.data[k * 4] === M.claw), deep = (x, y) => (metal ? black(s, x, y) : s.put(x, y, M.pelt, 0, 0, -5))
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
+    if (root && near && (root[k - 1] || root[k + 1] || root[k - W] || root[k + W])) { s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1; continue }          // the wrist keeps its edge, also where it's near the hand
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
-    if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && nail(k + d))) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) deep(x, y); else continue } else if (!near) continue; else if (hard && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && !nail(k + d))) deep(x, y); else continue } else if (metal) { const f = metal.flip ? -1 : 1, lit = mine[k + f] || mine[k + W] && !mine[k - f], to = lit ? mine[k + f] ? k + f : k + W : mine[k - f] ? k - f : k - W; rimmed(s, x, y, lit, to) } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
+    if (over || l && r) { if (open && [1, -1, 2, -2, ...(open > 1 ? [3, -3, W, 2 * W] : [])].some(d => mine[k + d] && nail(k + d))) continue; if (over || mine[k + (right ? -1 : 1)] || mine[k - 1] && mine[k + 1] || y > floor) deep(x, y); else continue } else if (!near) continue; else if (hard && !stem && x > hard[0] && x < hard[1] && y < hard[2]) { if ([1, -1, W, -W].some(d => mine[k + d] && !nail(k + d))) deep(x, y); else continue } else if (metal) { const f = metal.flip ? -1 : 1, lit = mine[k + f] || mine[k + W] && !mine[k - f], to = lit ? mine[k + f] ? k + f : k + W : mine[k - f] ? k - f : k - W; rimmed(s, x, y, lit, to) } else s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1 }
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
-  s.mask = was
+  s.mask = was; stem?.after()
 }
 
 const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.pelt, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.pelt, 2.6); s.line(p.slice(n - 2), [w * .66, .8], M.claw, {lift: 1.6}) }, M.dark, -1) }

@@ -57,7 +57,7 @@ export class Opening {
   opens(each, words = "") {
     const c = this.cave; for (const r = this.ready || this.eaten.ready(); !r.next().done;) { /* what isn't worked out yet */ } this.quick = each > 1
     try {
-      const o = this.over || this.lays(), loud = o.loud ?? c.ear.much; Object.assign(o, {n: 0, each, words}); this.takes(o); this.stops(); c.life.sits(); if (!this.quick && !this.asked.length) this.sounds(loud, 0, 0); if (!o.behind) c.sights(); this.paints(); c.root.append(o.box); if (words) c.root.append(o.says = el("p", {class: "slab dark opening-says"}, words))
+      const o = this.over || this.lays(), loud = o.loud ?? c.ear.much; Object.assign(o, {n: 0, each, words}); this.takes(o); this.stops(); const cut = c.life.s.left?.notch; c.life.sits(); if (cut && this.moves?.heals) c.life.run(this.moves.heals(c.life)); if (!this.quick && !this.asked.length) this.sounds(loud, 0, 0); if (!o.behind) c.sights(); this.paints(); c.root.append(o.box); if (words) c.root.append(o.says = el("p", {class: "slab dark opening-says"}, words))
     } catch (e) { slip(e); this.stops(); this.gone(); c.life.sits(); return c.sights() }
     if (this.quick) this.hurries(); c.paint(); if (c.covered) setTimeout(() => { if (c.covered) { c.passes(); c.rests() } }, 0); this.over.due = performance.now(); this.beats()
   }
