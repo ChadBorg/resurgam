@@ -752,6 +752,18 @@ public class Robo {
             want("a finger", pressed(world, "17 000080008000") || pressed(world, "17 00007fff7fff") || pressed(world, "17 000080007fff"));
             want("and gone again", pressed(world, "17 0200ffff0000"));
             KeyEvent a = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+            want("the Go's desktop: the controller is a mouse", droid.shell.sight.state().optString("hand"), "mouse");
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("whose left button is B", pressed(world, "18 020000000000"));
+            cave.windowFocusChanged(false);
+            idle(300);
+            want("the other window lost them only to this one: nothing happens", !pressed(world, "18 030000000000"));
+            main.windowFocusChanged(false);
+            idle(300);
+            want("somebody else has the buttons now, so nobody will say that it's let go of: it is", pressed(world, "18 030000000000"));
+            main.windowFocusChanged(true);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
+            droid.shell.sight.set(Text.object("hand", "pad"));
             clear(p);
             main.get().dispatchKeyEvent(a);
             want("a button goes over there", pressed(world, "16 00000001"));

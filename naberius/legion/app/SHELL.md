@@ -164,6 +164,7 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
     {state, see: "box", why, words, note, digits,           // words: ready to be shown. digits: four of them, only in "digits"
      w: 1920, h: 1080, fps: 120, codec: "hevc",
      steer: ["pad", "touch", "mouse", "keys", "text"],      // what it lets itself be steered with. Empty: look, but don't touch, and note says why
+     hand: "mouse" | "pad" | "",                            // what the controller is over there just now. "": nothing to choose
      where: "desktop" | "game" | "top", sound: true, loud: false, quality: "sharp" | "even" | "quick",
      poor: false, note: ""}                                 // poor: the network doesn't keep up. note: something to know while it runs ("Your Go is locked. Unlock it here."), "" when it's over
 
@@ -183,9 +184,10 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 **One press ends it: Back** (the key and the gesture). The shell does that by itself in every state, so say it once where it's seen: "Back closes it". When the app is left, the look ends as well, and comes back by itself when they return within half an hour.
 
     Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
-    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once
+    Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once. "even" (balanced) asks the PC for 60 pictures a second, the other two for all this screen can show
     Shell.seeing({monitor: true})   // only with the PC: its next monitor. What there is to say comes in `note`
     Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
+    Shell.seeing({hand: "mouse"})   // the controller is a mouse over there, or itself again: {hand: "pad"}. See below
     Shell.veil(true)                // the page has something of its own over the picture (a menu, a question): touches and buttons are the page's until veil(false)
 
 **The lower screen while it's on** is the place for the hands that a picture doesn't have. A pad for the pointer, the keyboard, quality, sound, numbers, "Close":
@@ -195,6 +197,10 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
     Shell.steer.click(0, true)      // 0 left, 1 right, 2 middle. true down, false up; without it: a click
     Shell.steer.key(28)             // a key by its number: Escape 1, Backspace 14, Tab 15, Enter 28, Ctrl 29, Shift 42, Alt 56, F1 59 to F10 68, F11 87, F12 88, Home 102, Up 103, Page up 104, Left 105, Right 106, End 107, Down 108, Page down 109, Delete 111, Windows 125. (code, true) down, (code, false) up
     Shell.steer.text("Grüße")       // letters as they are. For a text field: send what was added in "beforeinput", then empty it
+
+    Shell.onKeyboard = k => {...}   // Y as a mouse: {away: false}: put the cursor into the field for letters, that brings Android's keyboard. {away: true}: it was there and has gone, so take the cursor out
+
+**The controller over there** is itself or a mouse (`Mouse.java`), both on the PC and on the Go. As a mouse: right stick pointer, B or RT left button (held: pulls), X or LT right button, left stick wheel, D-pad arrows, A Enter, SELECT Escape, Y keyboard, LB or RB held: slow and exact. START held for 0.6 s changes from one to the other, tapped it's a START (held back until it's let go of, together with another button it goes at once). It begins as a mouse on a desktop and as a controller in a game or while nobody knows, and changes by itself when a game begins or ends there: the PC says whether something fills its screen, the Go whether it's in Game Mode or a game of Steam's runs. What the owner chose counts more, until the look ends or that is what it would be anyway. At each change everything is let go of, the controller stays plugged in, and what is held in that moment counts only when it's pressed anew. The shell lets it be felt, the pages only show it.
 
 One finger taps: left. Two fingers tap: right. Two fingers move: the wheel. Hold, then move: pull. That is what the owner knows from their own REDLINE.
 

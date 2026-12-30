@@ -44,10 +44,16 @@ final class Sight {
         void keep(String name, String value);
 
         void log(String words);
+
+        /** Something to be felt in the hand: Phone.feel. */
+        void feel(String what);
+
+        /** The controller asks for the keyboard, or wants it away again. */
+        void types();
     }
 
-    /** What an app says to the PC every so often while it looks, and how long a broken line is tried again. */
-    private static final int STILL = 10000, AGAIN = 10000, QUICK = 5000;
+    /** How long a broken line is tried again. */
+    private static final int AGAIN = 10000, QUICK = 5000;
     /** So long a PC may take to wake up, and what's on it may take after that. */
     static int WAKE = 100000, STIR = 30000;
     private static final int GOODBYE = 3000;
@@ -55,11 +61,16 @@ final class Sight {
     private static final int TURN = 2500, SEEN = 1000, SAY = 6000;
     /** So long after the opening Apollo may still be setting the PC's monitors. */
     private static final int EARLY = 8000;
+    /** So often the PC is asked whether a game fills its screen, in s, and so long it has to say no before that counts: a game that loads or changes its size leaves the screen for a moment. */
+    private static final int ASKS = 2, OVER = 3000;
+    /** How fast the stick moves the pointer at its edge, in points a second. The Go's desktop makes quick ones quicker by itself, Game Mode and the PC don't. */
+    private static final int FAST = 1300, GO = 850;
+    private static final int DESKTOP = 1, GAME = 2;
     private static final String LOOK = "You can look, but not touch yet. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
     private static final String NO_KEYS = "Your PC takes no keys from this Thor yet, so the monitor can't be changed from here. On the PC, on Apollo's page, pick Thor under the devices and allow it everything.",
             STAYS = "Your PC stays on this monitor. Perhaps the other one is switched off.", ONE = "Your PC has only one monitor.", DEAF = "Legion on your PC doesn't answer just now, so the monitor stays. Try again in a moment.",
             BLIND = "I've asked your PC for its other monitor. If you still see the same one, Legion on the PC needs its update first.";
-    private static final String LESS = ", so the picture begins with \"fastest\". You can choose another one below.";
+    private static final String LESS = ", so it begins with \"fastest\". You can choose another one below.";
     private static final SecureRandom CHANCE = new SecureRandom();
     private final Line line;
     private final ExecutorService hands;
@@ -73,6 +84,40 @@ final class Sight {
         this.line = line;
         this.hands = hands;
         this.home = home;
+        mouse = new Mouse(hands, new Mouse.Does() {
+            @Override public boolean there() {
+                return on();
+            }
+
+            @Override public void pad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt) {
+                Look l = now;
+                if (l != null && l.on) l.pad(buttons, lx, ly, rx, ry, lt, rt);
+            }
+
+            @Override public void moves(int x, int y) {
+                roll(0, x, y);
+            }
+
+            @Override public void rolls(int x, int y) {
+                roll(1, x, y);
+            }
+
+            @Override public void clicks(int button, boolean down) {
+                click(button, down);
+            }
+
+            @Override public void keys(int code, boolean down) {
+                key(code, down);
+            }
+
+            @Override public void types() {
+                home.types();
+            }
+
+            @Override public void other() {
+                hand(!mouse.is());
+            }
+        });
     }
 
     // ---------------------------------------------------------------- from the pages
@@ -122,7 +167,7 @@ final class Sight {
         return q.matches("sharp|quick") ? q : "even";
     }
 
-    /** {quality: "sharp" "even" "quick", sound: true, loud: false, monitor: true}. The last one isn't a switch: it goes on to the PC's next monitor. */
+    /** {quality: "sharp" "even" "quick", sound: true, loud: false, hand: "mouse" "pad", monitor: true}. The last one isn't a switch: it goes on to the PC's next monitor. */
     void set(JSONObject w) {
         Look l = now;
         boolean open = l != null && !l.ended.get();
@@ -136,6 +181,7 @@ final class Sight {
             if (open) l.wish(Text.object("sound", w.optBoolean("sound")));
         }
         if (w.has("loud")) home.keep("loud", w.optBoolean("loud") ? "1" : "");
+        if (w.optString("hand").matches("mouse|pad")) hand(w.optString("hand").equals("mouse"));
         if (w.optBoolean("monitor") && open) l.monitor();
         if (l != null) l.again();
     }
@@ -143,6 +189,40 @@ final class Sight {
     // ---------------------------------------------------------------- what is pressed here
 
     private int buttons, lx, ly, rx, ry, lt, rt, held, clicked;
+    private final Mouse mouse;                          // what the controller is over there: itself, or a mouse
+    private volatile int letGo;                         // how often everything was let go of
+
+    /** Whoever keeps in mind what is held here: another number than before means that nothing of it counts any more. */
+    int letGo() {
+        return letGo;
+    }
+
+    /** The owner wants the controller to be a mouse over there, or a controller again. */
+    private void hand(boolean asMouse) {
+        Look l = now;
+        if (l == null || !l.on) return;
+        l.own = asMouse;
+        hand(l);
+        l.again();
+    }
+
+    /**
+     * What the controller should be over there, looked at anew: what the owner has pressed. Else a mouse on a desktop, and a controller in a game or as long as nobody
+     * knows. If that is what the owner has pressed anyway, it goes by itself again from there on: so the next game has its controller.
+     */
+    private synchronized void hand(Look l) {
+        if (l != now) return;
+        boolean m = l.may("mouse"), p = l.may("pad"), self = l.place == DESKTOP, was = mouse.is();
+        Boolean own = l.own;
+        if (own != null && own == self) l.own = own = null;
+        boolean want = m && (!p || (own != null ? own : self));
+        mouse.both(m && p);
+        mouse.fast(l.see.equals("go") && !l.where.equals("game") ? GO : FAST);
+        l.choice = m && p;
+        mouse.turn(want);
+        l.points = want;
+        if (want != was && l.on && l.settled()) home.feel(want ? "tap" : "thud");
+    }
 
     /** Everything at once, each time something changes. The numbers of the buttons are those of the line; up and left are negative. */
     synchronized void pad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt) {
@@ -157,7 +237,7 @@ final class Sight {
         Look l = now;
         if (l != null && l.on) {
             l.touched = true;
-            l.pad();
+            mouse.feed(buttons, lx, ly, rx, ry, lt, rt);
         }
     }
 
@@ -206,7 +286,9 @@ final class Sight {
 
     /** Nothing stays pressed over there. */
     synchronized void loose() {
-        pad(0, 0, 0, 0, 0, 0, 0);
+        letGo++;
+        mouse.loose();
+        buttons = lx = ly = rx = ry = lt = rt = 0;
         point(3, 0, 0, 0);
         for (int code : new int[] {42, 54, 29, 97, 56, 100, 125, 126}) if ((held & Codes.with(code)) != 0) key(code, false);
         for (int b = 0; b < 3; b++) if ((clicked >> b & 1) != 0) click(b, false);
@@ -250,6 +332,11 @@ final class Sight {
         private boolean called;
         private volatile int anew;                              // how often the PC was asked once more since the line broke
         private JSONArray steer = new JSONArray();
+        volatile int place;                             // where one is over there: DESKTOP, GAME, or 0 as long as nobody knows
+        volatile Boolean own;                           // what the owner has pressed: a mouse, or a controller. Nothing: it goes by the place
+        volatile boolean points, choice;                // what the controller is over there now, and whether it could be the other one
+        private long calm;                              // since when the PC says that no game fills its screen any more
+        private final AtomicBoolean asks = new AtomicBoolean();
         private final Object turning = new Object();    // one change of the monitor at a time
         private final AtomicInteger presses = new AtomicInteger();
         private final AtomicBoolean checks = new AtomicBoolean();
@@ -329,7 +416,7 @@ final class Sight {
 
         synchronized void again() {
             if (now != this || gone) return;
-            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", !said.isEmpty() ? said : note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "sound", sound && home.kept("mute").isEmpty(),
+            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", !said.isEmpty() ? said : note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "hand", !choice ? "" : points ? "mouse" : "pad", "sound", sound && home.kept("mute").isEmpty(),
                     "quality", quality(), "loud", home.kept("loud").equals("1"), "poor", poor);
             told = s;
             home.sight(s);
@@ -560,15 +647,18 @@ final class Sight {
 
         private void there() {
             tally.second();
+            synchronized (Sight.this) {
+                letGo++;
+                buttons = lx = ly = rx = ry = lt = rt = clicked = held = 0;
+                mouse.fresh();
+            }
+            hand(this);
             synchronized (this) {
                 since = System.nanoTime();
                 began = System.nanoTime() / 1000000;
                 came = on = true;
             }
             tell("on", "", "");
-            synchronized (Sight.this) {
-                buttons = lx = ly = rx = ry = lt = rt = 0;
-            }
             touched = false;
             brought = 0;
             if (see.equals("box")) hands.execute(() -> {
@@ -596,12 +686,13 @@ final class Sight {
                         again();
                     }
                 }
-                String id = this.id;
-                if (n % (STILL / 1000) == 0 && on && see.equals("box") && !id.isEmpty()) hands.execute(() -> {
+                if (n % ASKS == 0 && on && see.equals("box") && !id.isEmpty() && asks.compareAndSet(false, true)) hands.execute(() -> {
                     try {
-                        line.ask("POST", "/sight/" + id, Text.object("state", "on"), 5, halt);
+                        ask(halt);
                     } catch (Away | No e) {
                         // it says itself when it's over
+                    } finally {
+                        asks.set(false);
                     }
                 });
             }
@@ -639,7 +730,7 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
-            if (least()) fps = Math.min(60, fps);
+            if (least() || quality().equals("even")) fps = Math.min(60, fps);          // balanced: half the pictures, and each of them gets more of the line. The other two take all the screen can show
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
                 String c = codecs.optString(k);
@@ -670,10 +761,11 @@ final class Sight {
                 synchronized (this) {
                     fingers = (Engine.can() & 1) != 0;
                     steer = new JSONArray().put("pad").put("touch").put("mouse").put("keys").put("text");
-                    where = "desktop";
+                    where = place == GAME ? "game" : "desktop";
                     if (i.rights >= 0 && (i.rights & Apollo.HANDS) == 0) note = LOOK;
                     rights = i.rights;
                 }
+                hand(this);                             // the first picture may have been quicker than this
                 again();
                 synchronized (this) {                   // until it ends: over(), stop(), or another quality is wanted
                     while (!round.on() && !broke) wait(1000);
@@ -745,7 +837,28 @@ final class Sight {
         private Monitors ask(Halt round) throws Away, No {
             String id = this.id;
             if (id.isEmpty() || round.on()) throw new Away("broken");
-            return Monitors.of(line.ask("POST", "/sight/" + id, Text.object("state", "on", "monitors", true), 5, round));
+            JSONObject r = line.ask("POST", "/sight/" + id, Text.object("state", "on", "monitors", true), 5, round);
+            if (r.has("game")) game(r.optBoolean("game"));
+            return Monitors.of(r);
+        }
+
+        /** The PC says whether something fills its whole screen. That it does counts at once, that it doesn't any more only after a while. */
+        private void game(boolean yes) {
+            long t = System.nanoTime() / 1000000;
+            synchronized (this) {
+                if (yes || place != GAME) calm = 0;
+                else if (calm == 0) calm = Math.max(1, t);
+                if (!yes && place == GAME && t - calm < OVER || place == (yes ? GAME : DESKTOP)) return;
+                place = yes ? GAME : DESKTOP;
+                where = yes ? "game" : "desktop";
+            }
+            hand(this);
+            again();
+        }
+
+        /** Not in the first moments: there it only finds its place, and nobody has to feel that. */
+        boolean settled() {
+            return System.nanoTime() / 1000000 - began > 1500;
         }
 
         private void middle() {
@@ -1067,6 +1180,7 @@ final class Sight {
                         this.h = h;
                         this.fps = fps;
                         where = s.optString("where").matches("desktop|game|top") ? s.optString("where") : "desktop";
+                        place = where.equals("game") || s.optBoolean("playing") ? GAME : DESKTOP;       // playing: a game on its desktop
                         steer = new JSONArray();
                         JSONArray may = Text.list(s, "steer");
                         for (int i = 0; i < Math.min(8, may.length()); i++) if (may.optString(i).matches("pad|touch|mouse|keys|text")) steer.put(may.optString(i));
@@ -1078,7 +1192,10 @@ final class Sight {
                         needs = true;
                     }
                     if (fresh) tell("opening", "", "The tear opens.");
-                    else again();
+                    else {
+                        hand(this);
+                        again();
+                    }
                     break;
                 case Ray.PICTURE:
                     boolean first = (flags & 1) != 0;
@@ -1253,7 +1370,7 @@ final class Sight {
             if (r != null) r.later(kind, data);
         }
 
-        void pad() {
+        void pad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt) {
             if (ray == null) {
                 int m = 0;                              // Moonlight counts them in another order, and up is positive there
                 int[] to = {0x1000, 0x2000, 0x4000, 0x8000, 0x100, 0x200, 0x20, 0x10, 0x400, 0x40, 0x80, 1, 2, 4, 8};

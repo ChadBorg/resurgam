@@ -4,10 +4,11 @@
 #   rare [step]   both pages with the pretend shell, about half an hour
 #   sun           the PC's screen: the same parts with Moonlight's engine beside a real Sunshine
 #   monitors      the same, and that PC has two of them
+#   go gamescope|kwin   the Go's screen, with the real legion-eye in another container
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
 cd /work
-[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui && node /tests/calendar.mjs /app/ui; }
+[ "$1" != check ] || { node /tests/together.mjs /app/ui && node /tests/heard.mjs /app/ui && node /tests/away.mjs /app/ui && node /tests/hands.mjs /app/ui && node /tests/calls.mjs /app/ui && node /tests/about.mjs /app/ui && node /tests/quirks.mjs /app/ui && node /tests/nods.mjs /app/ui && node /tests/store.mjs /app/ui && node /tests/rare/dice.mjs /app/ui && node /tests/calendar.mjs /app/ui; }
 if [ "$1" = rare ]; then
     r=0; node /tests/rare/pages.mjs /app/ui || r=1; node /tests/rare/keys.mjs /app/ui || r=1
     for it in a:02 a:04 b:01 b:03 b:05; do node /tests/rare/events.mjs /app/ui "${it%:*}" "${it#*:}" || r=1; node /tests/rare/breaks.mjs /app/ui "${it#*:}" "${2:-24}" || r=1; done
@@ -48,14 +49,17 @@ END
         --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED \
         -cp "$path${android[0]}" org.junit.runner.JUnitCore org.resurgam.legion.Robo
 fi
-plain=(Away No Key Text Code Halt Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Monitors Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
+plain=(Away No Key Text Code Halt Tally Engine Apollo Line Road Ray Codes Nal Papers Lens Monitors Mouse Sight Scene Shown Turns Pull Slice Far Pictures Files Sounds Phone Stage Buttons Jobs Carrier Fresh Shell)
 mkdir -p classes
 javac -encoding UTF-8 -nowarn -classpath "${android[0]}" -d classes $(printf '/app/java/org/resurgam/legion/%s.java ' "${plain[@]}") /tests/java/{Fake,Check,Swiped,Desk}.java
 case "$1" in                # 256 MB: as much as Android gives an app
 sun)    # in the container with Sunshine
-    bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Sun.java
+    TELLS=verbose bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Sun}.java
     export APOLLO=47989 DISPLAY=:7; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Sun /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?
     cp /tmp/*.log /work/fake/app/film.* /out/ 2>/dev/null || true; exit "$r" ;;
+go)     # the Go's screen: beside this container runs another one with its real picture (go/world.sh)
+    javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/{Both,Go}.java
+    export REAL_EYE=/shared; exec java -Dwide="${WIDE:-1280}" -cp "classes:${android[0]}" org.resurgam.legion.Go /app /work/fake "$2" python3 -I /tests/world.py /nab/tools/legion.py /work/world ;;
 monitors)
     export TWO="${TWO:-upright}"; bash /tests/sun/host.sh && javac -encoding UTF-8 -nowarn -classpath "classes:${android[0]}" -d classes /tests/java/Two.java
     export APOLLO=47989 DISPLAY=:7 MONITORS=/tests/sun/monitors.py; r=0; java -Djava.library.path=/engine --enable-native-access=ALL-UNNAMED -cp "classes:${android[0]}" org.resurgam.legion.Two /app /work/fake python3 -I /tests/world.py /nab/tools/legion.py /work/world || r=$?

@@ -120,6 +120,14 @@ final class Shell implements Carrier.Home {
             @Override public void log(String words) {
                 phone.log(words);
             }
+
+            @Override public void feel(String what) {
+                if (!phone.kept("feel").equals("off")) phone.feel(what);
+            }
+
+            @Override public void types() {
+                hands.execute(() -> all("keyboard", Text.object("away", phone.unfocus()), 0));
+            }
         });
         shown = new Shown(line, hands, new Shown.Home() {
             @Override public Scene scene() {
@@ -708,7 +716,10 @@ final class Shell implements Carrier.Home {
             case "come": call(true); break;
             case "allow": phone.allow(w.optString("what"), then); break;
             case "sight": sight.set(w); then.got(sight.state()); break;
-            case "veil": veiled = w.optBoolean("on"); break;
+            case "veil":
+                veiled = w.optBoolean("on");
+                if (veiled) sight.loose();              // whatever happens now, over there nobody hears of it
+                break;
             case "steer": steer(w); break;
             case "give": hands.execute(() -> then.got(give(w.optString("id"), w.optString("to")))); break;
             case "refuse":

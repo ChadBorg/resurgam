@@ -295,9 +295,27 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         });
     }
 
+    /** Not for the main thread: it's the one that knows. */
+    @Override public boolean unfocus() {
+        java.util.concurrent.FutureTask<Boolean> f = new java.util.concurrent.FutureTask<>(() -> cave != null && cave.started && cave.sheet.unkeyboard());
+        main.post(f);
+        try {
+            return f.get(1, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return false;
+        }
+    }
+
     void focused(Sheet s) {
         if (typing == s) s.post(s::keyboard);
         typing = null;
+    }
+
+    /** One of our windows lost the buttons. If the other one hasn't got them, somebody else has, and nobody here would hear that a stick or a button is let go of. */
+    void unfocused() {
+        main.postDelayed(() -> {
+            if (!(front != null && front.hasWindowFocus() || cave != null && cave.hasWindowFocus())) shell.sight.loose();
+        }, 200);
     }
 
     @Override public void leave() {

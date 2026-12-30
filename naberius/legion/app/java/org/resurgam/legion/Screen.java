@@ -54,7 +54,10 @@ abstract class Screen extends Activity {
         if (has) {
             sheet.whole();
             droid.focused(sheet);
-        } else droid.shell.on(() -> droid.shell.buttons.none());
+        } else {
+            droid.shell.on(() -> droid.shell.buttons.none());
+            droid.unfocused();
+        }
     }
 
     @Override public void onConfigurationChanged(Configuration now) {

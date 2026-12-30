@@ -1,6 +1,7 @@
 // The big screen: the files of all three devices, and everything one can do with them. A wall with names on it, and one candle: it stands where one is.
 import {el, fill, tries} from "./dom.js"
 import {Wall, unit, ROW} from "./wall.js"
+import {key, pressed, let_go} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
 import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
@@ -84,7 +85,7 @@ export class Main {
   back() { if (this.pages.length < 2) return false; this.pages.pop(); this.show(this.page.i || 0, this.page.top ?? null); this.page.again?.(); return true }
   show(i = 0, top = null) { const p = this.page; this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
   broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
-  title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {}, el("bdi", {}, t.name))), el("div", {class: "right"}, t.right || "")); this.beside() }
+  title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {}, el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); this.beside() }
   // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question
   empty() {
     this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page, w = p.count() ? null : p.none?.(); this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
@@ -97,7 +98,7 @@ export class Main {
   sized() {
     const r = this.root.getBoundingClientRect(); if (!r.width) return; const u = unit(), W = Math.floor(r.width / u + .35), H = Math.floor(r.height / u + .35), up = H > 1.25 * W, slim = r.width < 700, low = up ? 88 : 0, n = Math.max(3, Math.floor((H - 40 - low) / ROW)), rest = Math.max(0, H - 40 - low - n * ROW), head = 22 + (rest >> 1)
     const S = document.documentElement.style; if (this.u !== u) { this.u = u; resize(this.root) } this.geo = {W, H, up, slim, low, n, head, foot: H - head - low - n * ROW, rail: slim ? 30 : 76, side: up || slim ? 0 : 107}; for (const [k, v] of Object.entries({"--u": u, "--course": ROW * u, "--head": head * u, "--foot": this.geo.foot * u, "--rail": this.geo.rail * u, "--side": 107 * u, "--low": low * u, "--rows": n * ROW * u})) S.setProperty(k, v + "px")
-    this.top.classList.toggle("up", up); this.top.classList.toggle("slim", slim); this.fuse.width = W - this.geo.rail - 19; resize(this.fuse.parentNode); this.wall.size(); if (this.places) this.shelved(); this.roomy(); this.burnt(true); this.sided()
+    this.top.classList.toggle("up", up); this.top.classList.toggle("slim", slim); this.fuse.width = W - this.geo.rail - 19; resize(this.fuse.parentNode); this.wall.size(); if (this.places) this.shelved(); this.roomy(); if (this.page) this.title(); this.burnt(true); this.sided()
   }
   roomy() { const G = this.geo, w = !!this.page?.wall; G.n = Math.floor((G.H - G.head - G.foot - (w ? 0 : G.low)) / ROW); document.documentElement.style.setProperty("--rows", G.n * ROW * this.u + "px"); const room = G.W - G.rail - (w ? 0 : G.side); this.wall.lay(G.head, [G.rail, G.head, G.rail + room, G.head + G.n * ROW]); this.list.box.style.left = (w ? 9 : 11) * this.u + "px"; this.list.box.style.width = (room - (w ? 9 : 12)) * this.u + "px"; this.list.wall = w; this.list.size(room - (w ? 9 : 12), G.n * ROW); this.place() }
   // Where the candle stands, in points: its left upper corner. null: nowhere, then a picture is the light
@@ -139,16 +140,35 @@ export class Main {
     const [x, y] = L.spot(), c = L.cols, i = L.i, there = j => j >= 0 && j < L.n, near = {l: i % c && 6, r: i % c < c - 1 && there(i + 1) && 6, t: there(i - c) && 10, b: there(i + c) && 10}, g = fall(e, L.cell - 6, 34, {x: this.geo.rail + 12 + x, y: 6 + y, near}); g.style.transform = `translate(${(x + 3 - g.off[0]) * this.u}px, ${(y + 6 - g.off[1]) * this.u}px)`; g.key = key; L.all.append(g); this.gleam = g
   }
   sided() {
-    clearTimeout(this.sideT); const p = this.page, i = this.list.i; if (!p) return; const go = () => { if (p !== this.page) return; if (p.wall) { fill(this.side); fill(this.facts, p.info?.(i)) } else fill(this.facts), fill(this.side, p.count() ? p.side?.(i) : null); this.nested() }; if (this.quick) this.sideT = setTimeout(go, 140); else go(); this.keys()
+    clearTimeout(this.sideT); const p = this.page, i = this.list.i; if (!p) return; const go = () => { if (p !== this.page) return; const at = p.wall && this.geo?.slim ? this.named : this.facts; if (at !== this.facts) fill(this.facts); for (const [e, k] of [[this.named, "facts"], [this.head, "named"]]) e.classList.toggle(k, at === this.named)
+      if (p.wall) { fill(this.side); fill(at, p.info?.(i)) } else fill(this.facts), fill(this.side, p.count() ? p.side?.(i) : null); this.nested(); this.fits() }
+    if (this.quick) this.sideT = setTimeout(go, 140); else go(); this.keys()
   }
+  // The lowest row: what the buttons do, and beside it the picture's name or what's being copied. The buttons say less, one thing after the other, until there's room for that.
+  // How much less doesn't depend on the name, or the row would hop from picture to picture. A narrow page has the name above, beside the name of the folder
+  fits() {
+    const G = this.geo, F = this.facts, B = this.burning; if (!G || !this.can) return; this.spoken(); this.cuts() }
+  spoken() {
+    const G = this.geo, F = this.facts, B = this.burning, what = F.firstChild ? "name" : B.firstChild ? this.burnText.textContent : "", now = [this.keyed, what, G.W, this.u].join("|"); if (this.fitted === now) return; this.fitted = now
+    const s = getComputedStyle(this.foot), room = this.foot.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), to = F.firstChild ? 206 : B.firstChild ? 66 + (G.slim ? 0 : this.burnText.scrollWidth) : 0
+    for (let less = 0; less < 5; less++) { this.hinted(less); if (this.hints.offsetWidth + to <= room) return }
+  }
+  // A name that's too long: first the date beside it goes, then it's cut in its middle, always as close to the three dots. (The browser's own dots leave a gap of any width behind them)
+  cuts() {
+    const at = this.geo.slim && this.page?.wall ? this.named : this.facts, n = at?.querySelector(".name"); if (!n) return; const [a, b] = n.querySelectorAll("bdi"), s = a.parentNode, full = n.full ||= [[...a.textContent], b.textContent], much = () => s.scrollWidth > s.clientWidth
+    const now = at.clientWidth; if (n.cut === now) return; n.cut = now; a.textContent = full[0].join(""); b.textContent = full[1]; at.classList.remove("bare"); if (!much()) return; at.classList.add("bare"); if (!much()) return
+    const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
+  }
+  // less: 1 "Its screen", 2 nothing about the screen (the rail says it too, and the first page of each device), 3 no word beside B, 4 nor beside Start
+  hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b), onpointerdown: () => pressed(b), onpointerup: () => let_go(b), onpointercancel: () => let_go(b), onpointerleave: () => let_go(b)}, (this.signs ||= {})[b] = key(b, this.signs[b]), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
   // One of his bats sleeps at the foot of the right side, where nothing else needs the room
   nested() { const G = this.geo, p = this.page, y = G.head + (G.n - 2) * ROW, last = this.side.lastElementChild, free = !!G.side && !!p.files && !p.wall && p.count() > 0 && !this.pick && (!last || last.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top < (y - 3) * this.u); this.bat.hang(free, G.W - 34, y, this.u) }
-  keys() { const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; fill(this.hints, k.map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b)}, el("span", {class: "key"}, {start: "Start", select: "Select"}[b] || b.toUpperCase()), w))) }
+  keys() { const k = this.zone === "rail" ? [["a", this.places[this.pickRail].name.textContent || this.places[this.pickRail].name], this.places[this.pickRail].h && this.sees(this.places[this.pickRail].h), ["b", "Back to the list"]].filter(Boolean) : this.page.keys?.(this.list.i) || []; const now = k.map(x => x.join()).join("|"); if (this.keyed === now) return; this.keyed = now; this.can = k; this.fits() }
   passing(words) { if (!words) return; this.sweep.textContent = words; this.sweep.hidden = false; clearTimeout(this.sweepT); this.sweepT = setTimeout(() => { this.sweep.hidden = true }, 900) }
   // --- buttons and touches
   tap(i) { this.flicker(); const p = this.page; if (this.zone === "rail") this.toList(); if (i !== this.list.i) { this.list.go(i); if (!p.now?.(i)) return } Shell.feel?.("tap"); this.press("a") }
   button(b) {
-    this.flicker(); if (!b.down) return; const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
+    this.flicker(); if (!b.down) return let_go(b.name); if (!b.again) pressed(b.name, !!this.layers.top || !!this.can?.some(k => k[0] === b.name) || !["a", "b", "x", "y", "start"].includes(b.name)); const now = performance.now(); this.quick = b.again && now - (this.was || 0) < 150; this.was = now; if (b.again && !["up", "down", "left", "right", "l1", "r1", "l2", "r2"].includes(b.name)) return
     const l = this.layers.top; if (l) return l.press(b.name); this.press(b.name, b.again)
   }
   toRail() { const p = this.page; this.pickRail = Math.max(0, this.places.findIndex(x => (p.tool ? x.s === p.tool : x.h === this.headNow))); this.zone = "rail"; this.railed(); this.quietly(true); this.glide(); this.keys() }
@@ -215,7 +235,7 @@ export class Main {
         fill(r, el("span", {class: "icon" + (pic ? " dim" : ""), "data-part": "mark"}, r.nail, img || r.sign, wax), el("div", {class: "txt"}, label(nameOf(f))), el("div", {class: "end"}, f.disk ? size(f.free) + " free" : f.kind === "folder" ? "" : size(f.size), !f.disk && !f.quick && f.time ? [f.kind !== "folder" && el("br"), day(f.time)] : ""))
       },
       now: i => (items[i]?.run || items[i]?.kind === "folder") && !P.wall, mark(i) { const f = items[i]; if (!f || f.disk) return; M.marked.has(f.at) ? M.marked.delete(f.at) : M.marked.set(f.at, f); Shell.feel?.("stamp"); M.list.redraw(i); M.sided() },
-      info: i => { const f = items[i]; return f && [M.marked.size > 0 && el("span", {class: "wax"}, drop(line(headOf([...M.marked.keys()][0]))), `${M.marked.size} marked`), el("div", {class: "bright"}, label(nameOf(f))), !M.marked.size && [...nameOf(f)].length < 24 && el("span", {}, f.time ? brief(f.time) : size(f.size))] },
+      info: i => { const f = items[i]; return f && [M.marked.size > 0 && el("span", {class: "wax"}, drop(line(headOf([...M.marked.keys()][0]))), el("span", {}, `${M.marked.size}`, el("span", {class: "more"}, " marked"))), el("div", {class: "bright"}, label(nameOf(f))), !M.marked.size && el("span", {class: "more"}, f.time ? brief(f.time) : size(f.size))] },
       side(i) {
         const f = items[i]; if (!f) return null; if (f.run) return [el("div", {class: "view"}, relief("Desktop", h)), el("h2", {}, f.name), el("p", {}, f.words)]; const n = M.marked.size, view = el("div", {class: "view"}), G = M.geo, facts = el("p"), more = el("p", {class: "more"}), says = w => fill(facts, w.filter(Boolean).map((x, i) => [i > 0 && el("br"), x])), show = () => says([f.disk ? `${size(f.free)} free of ${size(f.size)}` : [KIND[f.kind], f.kind !== "folder" && size(f.size)].filter(Boolean).join(", "), f.time && !f.quick && long(f.time), f.cloud && "Only in the cloud, it's fetched first."]); show()
         if (f.kind === "picture" && !f.cloud) M.hung(f, view); else if (f.kind === "folder") P.peek(f, view, says); else fill(view, relief(iconOf(f), h))
@@ -286,8 +306,8 @@ export class Main {
   // The copies at the foot of the wall: a fuse in the last joint that burns down to its end. What was sent together burns as one, also when some of it has arrived
   burnt(again) {
     const lot = this.lot ||= new Set(); let on = null; for (const j of this.jobs.values()) if (j.state === "going" || j.state === "waiting") { lot.add(j.id); if (!on || on.state !== "going") on = j }
-    if (!on) { if (this.row.length) return this.pour(); lot.clear(); if (this.burning.firstChild) { fill(this.burning); this.bat.home() } this.fuse.burn(-1); return } const all = [...lot].map(id => this.jobs.get(id)).filter(j => j && j.state !== "stopped" && j.state !== "failed"), much = x => Math.max(1, x.size || 0), whole = all.reduce((a, j) => a + much(j), 0) + this.row.reduce((a, x) => a + much(x), 0), n = all.length + this.row.length, part = Math.max(0, Math.min(1, all.reduce((a, j) => a + (j.state === "done" ? 1 : j.part ?? j.done / much(j)) * much(j), 0) / whole))
-    if (!this.burning.firstChild) fill(this.burning, this.burnText = el("span"), this.burnP = el("b")); const w = Math.floor(100 * part) + " %", way = `${SHORT[headOf(on.from)] || "Thor"} to ${SHORT[headOf(on.to)] || "Thor"}`, say = n > 1 ? `${n.toLocaleString("en-US")} copies, ${way}` : way; if (this.burnText.textContent !== say) this.burnText.textContent = say; if (this.burnP.textContent !== w) this.burnP.textContent = w; this.fuse.burn(part, headOf(on.from), again)
+    if (!on) { if (this.row.length) return this.pour(); lot.clear(); if (this.burning.firstChild) { fill(this.burning); this.bat.home(); this.fits() } this.fuse.burn(-1); return } const all = [...lot].map(id => this.jobs.get(id)).filter(j => j && j.state !== "stopped" && j.state !== "failed"), much = x => Math.max(1, x.size || 0), whole = all.reduce((a, j) => a + much(j), 0) + this.row.reduce((a, x) => a + much(x), 0), n = all.length + this.row.length, part = Math.max(0, Math.min(1, all.reduce((a, j) => a + (j.state === "done" ? 1 : j.part ?? j.done / much(j)) * much(j), 0) / whole))
+    if (!this.burning.firstChild) fill(this.burning, this.burnText = el("span"), this.burnP = el("b")); const w = Math.floor(100 * part) + " %", way = `${SHORT[headOf(on.from)] || "Thor"} to ${SHORT[headOf(on.to)] || "Thor"}`, say = n > 1 ? `${n.toLocaleString("en-US")} copies, ${way}` : way; if (this.burnText.textContent !== say) { this.burnText.textContent = say; this.fits() } if (this.burnP.textContent !== w) this.burnP.textContent = w; this.fuse.burn(part, headOf(on.from), again)
   }
   async folder(P) { const n = await this.layers.ask("New folder", {hint: "Name", ok: "Make it"}); if (!n) return; const r = await Shell.call("POST", "/look/folder", {at: P.at, name: n}); if (r.status !== 200) return this.say(r.words, true); P.want = r.name; P.load(true) }
   async menu(P, f, S) {
