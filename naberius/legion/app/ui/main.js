@@ -10,7 +10,7 @@ import {Sleeper} from "./hung.js"
 import {Still} from "./still.js"
 import {row} from "./row.js"
 import {spell, title, spells, ready} from "./spell.js"
-import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
+import {size, day, clock, brief, long, month, count, power, KIND, MANY} from "./kinds.js"
 // The signs of the row on the left. The names before the colon are the pages
 const HERE = {search: "trail", archive: "twice", ledger: "book", box: "courier", gear: "helm", other: "three"}
 export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor", phone: "Phone"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor", phone: "your phone"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
@@ -77,9 +77,11 @@ export class Main {
   async devices() { const r = await Shell.call("GET", "/look"); if (r.status !== 200) return; for (const d of r.devices) this.devs[d.head] = d; this.railed() }
   // What is known of a device: "" it's there, "silent" it doesn't answer us, "unknown" nobody can ask it now, or what the PC says: off, closed, old
   how(h) { if (!this.st?.online && this.st?.why !== "asking") return {box: "silent", go: "unknown"}[h] || ""; const s = this.devs[h]?.state; return s && s !== "on" ? s : "" }
+  // The same as power() in kinds.js, but the PC has no battery, and what it said last counts for nothing once it's silent
+  power(h) { return h === "box" ? "" : this.st?.online || this.st?.why === "asking" ? power(this.devs[h]) : "unknown" }
   railed() {
     const h = this.headNow, inRail = this.zone === "rail"; this.places = [...this.dev, ...this.tools.filter(t => !t.b.hidden)]; this.shelved()
-    for (const d of this.dev) { const v = this.devs[d.h], how = this.how(d.h), open = d.h === h && !this.page?.tool, on = inRail && this.places[this.pickRail] === d; d.b.classList.toggle("on", open); ink(d.s, on ? "lit" : how && how !== "unknown" ? "off" : open ? "open" : ""); d.name.textContent = NAME[d.h]; d.less.textContent = {silent: "no answer", unknown: "", closed: "closed", old: "needs an update", off: "off"}[how] ?? (v?.battery != null ? `Battery ${v.battery} %` : "") }
+    for (const d of this.dev) { const v = this.devs[d.h], how = this.how(d.h), open = d.h === h && !this.page?.tool, on = inRail && this.places[this.pickRail] === d; d.b.classList.toggle("on", open); d.b.dataset.power = this.power(d.h); ink(d.s, on ? "lit" : how && how !== "unknown" ? "off" : open ? "open" : ""); d.name.textContent = NAME[d.h]; d.less.textContent = {silent: "no answer", unknown: "", closed: "closed", old: "needs an update", off: "off"}[how] ?? (v?.battery != null ? `Battery ${v.battery} %` : "") }
     for (const t of this.tools) { t.word?.light(this.page?.tool === t.s || inRail && this.places[this.pickRail] === t, this.hurry); t.b.classList.toggle("on", this.page?.tool === t.s); shine(t.pic, inRail && this.places[this.pickRail] === t ? 2 : this.page?.tool === t.s ? 3 : 1) } this.places.forEach((p, i) => p.b.classList.toggle("here", inRail && i === this.pickRail)); this.badges()
   }
   // Every place in the rail has a course of its own; between the devices and the tools one stays free if there's room

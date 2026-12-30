@@ -115,6 +115,18 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         return 63;
     }
 
+    volatile String charging = "0";
+
+    @Override public String charging() {
+        return charging;
+    }
+
+    volatile boolean power;                             // Android is to say when that changes
+
+    @Override public void power(boolean on) {
+        power = on;
+    }
+
     @Override public void vibrate(int ms) {
         asked.add("vibrate " + ms);
     }

@@ -1,5 +1,6 @@
 package org.resurgam.legion;
 
+import java.io.Closeable;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.DatagramPacket;
@@ -61,6 +62,11 @@ final class Shell implements Carrier.Home {
     private volatile JSONObject facts;
 
     private volatile Halt listening;                             // the one long question, while the app is seen
+    private Halt asking;                                         // the same as it's open just now: ended, it's only asked anew
+    private String fed = "";                                     // whether this device charges, as the PC has heard it, and since when
+    private long fedAt = -1000000;
+    private boolean fedLater, powered;                           // powered: Android tells us when it changes
+    static int apart = 15000;                                    // ms at least between two questions that are asked anew only for that. A battery at its limit can't decide
     private boolean quiet;                              // or while something the owner began here is still under way: then it asks with long pauses
     private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
@@ -206,6 +212,10 @@ final class Shell implements Carrier.Home {
 
             @Override public boolean busy() {
                 return Shell.this.busy() || phone.lent() || sight.busy() || shown.busy();     // whoever looks at a screen isn't cut off either
+            }
+
+            @Override public boolean there() {
+                return online;
             }
 
             @Override public void changed() {
@@ -501,6 +511,7 @@ final class Shell implements Carrier.Home {
             quiet = watch;
             if (!carrier.busy()) idle();
         }
+        if (want != powered) phone.power(powered = want);
         if (want == (listening != null)) {
             if (!want && !carrier.busy()) line.sheds();          // they went away: the question is closed already, the lines beside it aren't
             return;
@@ -533,6 +544,35 @@ final class Shell implements Carrier.Home {
         again();
     }
 
+    /** Current begins or ceases to go into the battery. The PC hears it with the next question, and that's asked now: what it has answered so far still counts. */
+    synchronized void power() {
+        if (asking == null || fedLater || phone.charging().equals(fed)) return;
+        long left = fedAt + apart - ms();
+        if (left <= 0) {
+            asking.stop();
+            return;
+        }
+        fedLater = true;
+        one.schedule(() -> on(() -> {
+            synchronized (this) {
+                fedLater = false;
+            }
+            power();
+        }), left, TimeUnit.MILLISECONDS);
+    }
+
+    /** What the PC is told about that, with a question that power() can end. */
+    private synchronized String feeds(Halt once) {
+        asking = once;
+        String now = phone.charging();
+        if (!now.equals(fed) && !fed.isEmpty()) fedAt = ms();
+        return fed = now;
+    }
+
+    private synchronized void answered(Halt once) {
+        if (asking == once) asking = null;
+    }
+
     private void hear(Halt halt) {
         String of = "";
         long now = 0, ledger = -1;
@@ -543,10 +583,15 @@ final class Shell implements Carrier.Home {
                 all = whole;
             }
             if (all) now = 0;
+            Halt once = new Halt();
+            Closeable ends = once::stop;
+            halt.holds(ends);
             try {
                 long free = phone.free(false) / 1000000000L;
                 int battery = phone.battery();
-                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free + "&clock=" + System.currentTimeMillis() / 1000 + "&version=" + Text.encode(facts.optString("app")) + (lost > 0 && stage.seen() ? "&back=1" : ""), (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
+                String charging = feeds(once);
+                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + (charging.isEmpty() ? "" : "&charging=" + charging) + "&free=" + free + "&clock=" + System.currentTimeMillis() / 1000 + "&version=" + Text.encode(facts.optString("app")) + (lost > 0 && stage.seen() ? "&back=1" : ""), (JSONObject) null, now == 0 ? 15 : HOLD + 15, once);
+                answered(once);
                 if (halt.on()) return;
                 all |= !n.optString("of").equals(of);
                 of = n.optString("of");
@@ -559,6 +604,7 @@ final class Shell implements Carrier.Home {
                 halt.sleep(all ? 1 : stage.seen() ? 60 : 8000);         // many small changes come together
             } catch (Away a) {
                 if (halt.on()) return;
+                if (once.on()) continue;                // only to say that it charges now, or doesn't any more
                 lost++;
                 boolean sure = a.why.equals("unknown") || a.why.equals("tailscale");
                 if (lost > 1 || sure || !online) set(false, a.why);
@@ -574,6 +620,9 @@ final class Shell implements Carrier.Home {
                 String[] what = Slips.place(e);
                 slips.add("other", "broke", what[0], what[1], "", System.currentTimeMillis());
                 halt.sleep(5000);
+            } finally {
+                answered(once);
+                halt.drops(ends);
             }
         }
     }
@@ -1291,6 +1340,7 @@ final class Shell implements Carrier.Home {
             alone = false;
             line.link("", 0, null);
             online = false;
+            if (powered) phone.power(powered = false);
             why = mac = lan = "";
         }
         sight.end();
