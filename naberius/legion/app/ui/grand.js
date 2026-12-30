@@ -416,7 +416,27 @@ const cries = (s, {jaw = 1.5, ear = .64, look = [1, 0], wide = 1} = {}) => {
 const WOUND = [
   "......L........", ".....Ll........", "....Lll.L......", "...Llkkl.L.l...", "....lkrkFlrlkF.", "..L.krFFLrfLfff", "..lkrFffLrflrff", ".LlrrFffLrfLrff", "...krrkFlrflfff", "..Ll.kRrrLrlkFF",
   "....LlRRkl.L...", ".....LlRl......", "......LR.......", ".......R.r.....", ".......R.R.....", "......rR.......", ".......r.......", "...............", ".......R......."]
-export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1, quiet = 1} = {}) {
+// The claw that runs it through, all in one piece: out of the wood, up its back in one great bow, over the nape and into the skull. in: 0 its point still stands over the nape, 1 it's in. pull: how far the foot bends it away
+const TALON = {out: [[5.6, -58], [8, -70], [13.6, -84], [19, -98], [21.4, -111], [21.4, -123], [19.8, -134], [16, -142.4], [11, -147], [6, -150]], in: [[5.6, -58], [8, -70], [13.6, -84], [18.6, -98], [20.4, -110], [20.4, -122], [18.6, -132], [14.4, -138.8], [7.6, -141.8], [-.4, -143.4]]}
+const talon = (s, k, pull) => {
+  const q = smooth(TALON.out.map((v, i) => { const p = two(v, TALON.in[i], k), h = pull * Math.exp(-Math.pow((i - 5.4) / 1.4, 2)); return [p[0] + 1.6 * h, p[1] - .4 * h] }), 8, false), N = q.length - 1, w = q.map((_, i) => { const t = i / N; return 5.8 - 1.8 * t - 3.4 * Math.pow(Math.max(0, (t - .8) / .2), 2) * (1 - .55 * k) }), d = s.data.slice()
+  s.group(() => s.line(q, w, M.claw, {tone: (x, y, t) => -2.9 + 1.9 * t / N}), M.batRim, -.8)
+  const mine = new Uint8Array(s.w * s.h); for (let i = 0; i < mine.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== d[i * 4 + j]) mine[i] = 1
+  return {q, w, mine, N}
+}
+// The arm of its other wing. The claw has torn the skin from it, and it reaches behind its own neck and pulls at what sticks there. The part before the claw (hand) comes after the claw, the rest before
+// reach: 0 the arm hangs, 1 the hand has hold of it. at: where on the claw. jerk: how hard it pulls just now
+const elbowed = ({reach = 1, jerk = 0, el = [28, -142], sh = [20.4, -122]} = {}) => ({wrist: two([25, -118], [17.6 + jerk, -148.4 + .4 * jerk], reach), elbow: two([25.4, -132], [el[0] + jerk, el[1] + .6 * jerk], reach), shoulder: sh, jerk})
+const arm = (s, {wrist, elbow, shoulder}) => {
+  const on = (k, l) => two(two(shoulder, elbow, k), two(elbow, wrist, 1 - k), l)
+  s.poly([elbow, two(shoulder, elbow, .8), on(.62, .34), two(shoulder, elbow, .42), on(.36, .3), two(shoulder, elbow, .1)], M.lining, {flat: true, lift: 1.2})          // what is left of its skin
+  for (const [r, l] of [[[[1, 0], [1, 7], [-.6, 5.6], [-1.6, 15], [-3.4, 9], [-4.6, 12], [-5, 5], [-4, 1]], -2.4], [[[-1, 3], [-1.8, 9], [-3, 4]], -1.4]]) s.poly(r.map(([x, y]) => [elbow[0] + x, elbow[1] + y]), M.eye, {flat: true, lift: l})          // and in rags from its elbow
+  s.group(() => { s.line([shoulder, elbow], [5, 3.4], M.pelt, {lift: 1}); s.line([elbow, two(elbow, wrist, .35).map((v, j) => v - .8 * j), wrist], [3.6, 3.8, 2.4], M.pelt, {lift: 1.4}) }, M.batRim, .8)
+}
+const HAND = [
+  "......LLLL....", "...LLLppppLL..", "..LpphpphppppL", ".Lpppppppppppp", ".Lppkppkppppp.", ".Lppkppkppkpp.", "..pp.pp.ppkL..", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", "..pp.pp.pp....", ".cp.cp.cp.....", ".c..c..c......", "c..c..c......."]
+const hand = (s, {jerk}) => s.rows(HAND, 7 + Math.round(jerk), -152 + Math.round(.4 * jerk), {L: [M.batRim, 1], p: [M.pelt, 1.2], h: [M.batRim, -.6], k: [M.dark, 0], c: [M.claw, 6]})
+export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1, quiet = 1, grip = 1, pull = 1, el, sh, at} = {}) {
   // beat: the wing against it, -1 to 1. fold: how far the staff has forced each finger shut. down: how far it has dragged neck and stone into the crook. bite: the claw's finger in its skull, 0 not yet, 1 in. set: how much of it has set hard, from the pole up
   const s = sheet(), o = old(), C = two([.4, -112], [3, -117.6], down), claw = keep => cut(o, s, keep), K = [-9, -98]
   // the wing that is still a wing, wide open
@@ -432,7 +452,8 @@ export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size
   // the rags of the other wing: they hang from the claw's fingers and are torn at the foot
   for (const p of [[[5, -139.6], [10, -138], [15, -132.6], [18, -126], [17, -119.6], [15.6, -123], [14.6, -115.6], [13, -122], [11.6, -118.6], [10.8, -127], [8.4, -124.6], [8.6, -132], [6, -133]], [[18.6, -121], [22, -114], [22.6, -104], [20.4, -99], [19, -104], [17.4, -96.4], [16, -103.6], [14, -100], [15, -108], [17, -112]]]) s.poly(p, M.lining, {flat: true, lift: 1.2})
   glowing(x => x > 0, 17, 30)
-  claw((x, y) => x > 5 && y < -90 || y > -80)
+  claw((x, y) => y > -80); const mark = () => s.data.slice(), foot = new Uint8Array(s.w * s.h), marked = was => { for (let i = 0; i < foot.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== was[i * 4 + j]) foot[i] = 1 }
+  const limb = elbowed({reach: grip, el, sh}); if (grip > 0) arm(s, limb); const spear = talon(s, bite, grip * pull)
   // body and neck, stretched by its own pull: fur, without a line round it
   s.poly([[9.6, -100], [4, -92], [0, -84], [-5, -86], [-9, -93], [-13, -100], [-14.4, -108], [-13.8, -114], [-11.6, -119], [-8.6, -124.6], [-8, -131], [-11, -139], [-9, -145], [-3, -146], [2, -142], [4, -134], [8, -125], [12.4, -115], [12, -107]], M.pelt, {puff: 3, lift: .5})
   tufts(s, [[-12.4, -101, -4, 2.4], [-13.4, -107, -4, 2], [-13, -113, -3.6, 2.4], [-12, -118, -3.6, 2.6], [-11, -95, -3.6, 2]], .6)
@@ -455,15 +476,17 @@ export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size
   const wooden = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (Y > -138) continue; const g = (Y + .5 * X + 300) % 3; if (m === M.batEar) s.put(x, y, X > -1 ? M.claw : M.dark, 0, 0, X > -1 ? (g < 1 ? -2 : -3.4) : .8); else if (m === M.pelt && X > -1 && Y < -142) s.put(x, y, M.claw, 0, 0, g < 1 ? -.6 : -2.2) }
   for (const n of ["skull", "jaw"]) { const o = ways.find(v => v.n === n); strand(s, {...o, p: o.p.slice(Math.round(o.p.length * .42))}, far) }
   // the claw's longest finger has gone into its skull from behind. As with the tree round the iron: the bone has been pushed up round it in a torn lip, and it bleeds
-  claw((x, y) => x > (bite < 1 ? 1 : 3) && y < -128)
-  if (bite >= 1) { s.group(() => s.poly([[11, -143.6], [6, -147], [1, -147.4], [1, -141.4], [5, -141.6], [9.6, -139.6]], M.claw, {flat: true, lift: -.9}), M.batRim, -.2); s.rows(WOUND, -9 + Math.round(4 * down), -151 + Math.round(2 * down), {L: [M.batRim, 1.4], l: [M.claw, .4], k: M.dark, r: [M.eye, -2.4], R: [M.eye, 1], f: [M.claw, -.9], F: [M.batRim, .2]}) }
+  { const {q, w, N} = spear, a = Math.round(N * .72); s.group(() => s.line(q.slice(a), w.slice(a), M.claw, {tone: (x, y, t) => -1.5 + .8 * t / (N - a)}), M.batRim, -.2) }
+  if (grip > .9) { const m = mark(); hand(s, limb); marked(m) }
+  if (bite >= 1) { s.rows(WOUND, -9 + Math.round(4 * down), -151 + Math.round(2 * down), {L: [M.batRim, 1.4], l: [M.claw, .4], k: M.dark, r: [M.eye, -2.4], R: [M.eye, 1], f: [M.claw, -.9], F: [M.batRim, .2]}) }
+  if (bite >= 1 && grip > .9) for (const [l, v] of [[[[4, -146], [8.4, -144.6]], .4], [[[4, -143], [8, -142.6]], -1.6], [[[4, -140.4], [8, -140.8]], .4]]) s.line(l, 1, v > 0 ? M.batRim : M.eye, {lift: v > 0 ? 2 : -2.4})          // it pulls, and the skin at the wound comes along
   // the stone breaks out: the fur is torn round it, horn grows over its edge
   s.poly([[-9.6, -118], [-5, -121.6], [2, -122.6], [8.6, -119.6], [11, -112], [9, -104], [3, -99.6], [-4, -100.6], [-9, -104.6], [-11, -111]], M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
   tufts(s, [[-9.6, -115, 3.4, 1], [-10.4, -108.6, 3.4, -1], [-7, -103, 2.4, -2.6], [-6, -120, 2, 3]], .8)
   for (const p of [[[12, -116], [9.6, -117], [6, -115]], [[12.6, -108], [10, -107], [7, -108.6]], [[8.6, -98.6], [7, -101.6], [4, -102.6]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
   if (plan) for (let i = 0; i < s.data.length; i += 4) { const m = s.data[i]; if (!m) continue; const t = m === M.pelt || m === M.dark || m === M.batEar ? [M.pelt, 1] : m === M.claw || m === M.batRim ? [M.claw, -1] : m === M.bone ? [M.bone, 0] : m === M.eye && s.data[i + 3] > 110 ? [M.eye, 0] : [M.lining, 1.2]; s.data[i] = t[0]; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 128 + 16 * t[1] }
   // One outline instead of forty: light only where it ends against the dark, and round its head. Everything inside, the grain and the roots, is two steps darker, and near the stone it has the stone's light
-  if (quiet) { const d = s.data.slice(), full = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && d[(y * s.w + x) * 4]; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const n = y * s.w + x, i = n * 4, m = d[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (m !== M.batRim && m !== M.claw || Y > -46 || Y < -138 && X > -9 && X < 10) continue
+  if (quiet) { const d = s.data.slice(), full = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && d[(y * s.w + x) * 4]; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const n = y * s.w + x, i = n * 4, m = d[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (foot[n]) continue; if (spear.mine[n] && m !== M.eye) { const out = !(full(x - 1, y) && full(x + 1, y) && full(x, y - 1) && full(x, y + 1)); if (m === M.batRim) s.put(x, y, m, 0, 0, out ? 2.2 : -.6); continue } if (m !== M.batRim && m !== M.claw || Y > -46 || Y < -138 && X > -9 && X < 10) continue
     const edge = !(full(x - 1, y) && full(x + 1, y) && full(x, y - 1) && full(x, y + 1)), l = (d[i + 3] - 128) / 16, far = Math.hypot(X - C[0], Y - C[1]) - 10
     if (m === M.batRim && (edge || face[n])) s.put(x, y, m, d[i + 1] / 127.5 - 1, d[i + 2] / 127.5 - 1, Math.max(l, Y > -92 ? .4 : 2.6)); else if (far < 15 && m === M.batRim) s.put(x, y, M.eye, 0, 0, -2.2 - .06 * far); else s.put(x, y, m, d[i + 1] / 127.5 - 1, d[i + 2] / 127.5 - 1, l - (m === M.batRim ? Y > -92 ? 6.4 : 3.4 : Y > -92 ? 4.4 : 1.8) * quiet) } }
   if (set > 0) { const b = bound(then); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, X = x - s.ox, Y = y - s.oy, q = (Y > -126 ? .6 * (-58 - Y) / 68 : .6 + .4 * clamp((17 - X) / 40, 0, 1)) + .035 * Math.sin(X * .62 + Y * .24) + .03 * Math.sin(X * .27 - Y * .41 + 1) + .02 * (grain(x, y >> 1) - .5), k = set * 1.12 - q; if (k < 0) continue; const was = s.data[i], is = b.data[i]; if (k < .035 && set < .98 && (was || is)) { s.put(x, y, M.eye, 0, 0, k < .018 ? 1.2 : -1.4); continue } s.data.set(b.data.subarray(i, i + 4), i) } }          // the border that creeps: over it wood, before it still the animal
