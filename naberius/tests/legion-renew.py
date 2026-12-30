@@ -1,10 +1,10 @@
 """Legion renews itself on the PC: tries legion/renew.py and legion/keep.py with a key of its own, a pretend repo on this computer and the real legion.py.
 Nobody but the holder of the key brings anything in, a new one that doesn't run goes again, and whenever the power goes it is the whole old one or the whole new one."""
-import base64, contextlib, errno, hashlib, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
+import atexit, base64, contextlib, errno, hashlib, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 top = tempfile.mkdtemp(prefix="legion-renew-")
-os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere",
-                  PATH=f"{here}/apart:{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
+os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere", **{n: f"{top}/home" for n in ("USERPROFILE", "LOCALAPPDATA", "APPDATA")},
+                  PATH=f"{here}/apart{os.pathsep}{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
 for n in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NABERIUS_ERRAND", "NABERIUS_LEGION", "NABERIUS_KEEPER"):
     os.environ.pop(n, None)
 sys.dont_write_bytecode = True
@@ -248,6 +248,7 @@ p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
 p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
+want("the app hears whether the PC got there at all", p.r.ask("app")["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app")["looked"], False); p.r.get = real
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
 publish(two, 2, APK); p = pc(); p.r.look(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
 want("somebody asks while it is just looking once more: told what the last look found", told, ["Version 1.0.2 is here. It goes in as soon as nothing is being copied or worked on."])
@@ -487,6 +488,14 @@ want("it breaks off", [trial([always], b, ends=30)[0] for b in (0, later)], ["br
 
 
 # ------------------------------------------------ all of it: the real keeper with the real legion.py
+def bound(p):
+    """Windows: that program and all it starts from now on, as one thing. It ends with this test, however that ends. What this gives back ends it at once."""
+    import ctypes; k = ctypes.WinDLL("kernel32"); more = (ctypes.c_uint64 * 18)(); more[2] = 0x2000           # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, in JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    k.CreateJobObjectW.restype = ctypes.c_void_p; job = ctypes.c_void_p(k.CreateJobObjectW(None, None))
+    assert k.SetInformationJobObject(job, 9, more, ctypes.sizeof(more)) and k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle)))
+    return lambda: (k.TerminateJobObject(job, 1), k.CloseHandle(job))
+
+
 class Real:
     def __init__(self, all_=one, **settings):
         self.app, self.state = place(all_); self.port = port(); self.p = None
@@ -498,12 +507,13 @@ class Real:
 
     def on(self):
         self.p = subprocess.Popen([sys.executable, "-I", f"{self.app}/keep.py"], env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return self
+        self.end = bound(self.p) if os.name == "nt" else lambda pid=self.p.pid: os.killpg(pid, signal.SIGKILL)
+        atexit.register(self.off); return self
 
     def off(self):
-        """Like the power."""
-        with contextlib.suppress(OSError):
-            os.killpg(self.p.pid, signal.SIGKILL)
+        """Like the power. Also when this test breaks off."""
+        atexit.unregister(self.off); end, self.end = self.end, lambda: None
+        with contextlib.suppress(OSError): end()
         self.p.wait()
 
     def hello(self):
@@ -553,8 +563,10 @@ cannot = files(53); cannot["keep.py"] = cannot["keep.py"].replace(b"def keep(com
 want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting 1.5.3 in")), (True, True, True, 1))
 r.off(); r = Real(dies(1, b"        import threading; threading.Thread(target=time.sleep, args=(90,)).start()\n")).on(); publish(two, 2)
 want("something in the old one doesn't come to an end: the new one goes in all the same", until(lambda: r.hello().get("number") == 2), True); r.off()
-r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
-want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting 1.0.5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
+if os.name == "nt": print("Not on Windows: a folder nobody may write into. The rights of a folder mean something else there.")
+else:
+    r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
+    want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting 1.0.5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
 r = Real(two).on(); until(lambda: r.hello().get("number"))
 publish(files(6), 6, APK); want("version 6 is fine again", (until(lambda: r.hello().get("number") == 6), until(lambda: "1.0.6 runs" in r.log())), (True, True))
 
