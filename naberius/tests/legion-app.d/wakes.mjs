@@ -7,7 +7,7 @@ const goes = ms => { const to = T + ms; for (;;) { const l = [...due].filter(([,
 let painted = 0; const said = new WeakMap(), once = (m, f) => { const s = said.get(m) || {}; said.set(m, s); return s[f.name] ??= f(m) }          // the same picture is only read once
 class E { constructor() { Object.assign(this, {dataset: {}, style: {}, dots: new Map(), isConnected: true, seen: []}) } setAttribute() {} getContext() { const c = this; return {clearRect() { c.dots = new Map(); painted++ }, drawImage(o) { c.dots = o.dots }, set fillStyle(v) { c.ink = v }, fillRect(x, y) { c.dots.set(`${x},${y}`, c.ink); said.delete(c.dots) }} } }
 let still = false; Object.assign(globalThis, {devicePixelRatio: 2.5, innerWidth: 768, innerHeight: 432, addEventListener() {}, document: {createElement: () => new E(), documentElement: {style: {setProperty() {}}}, querySelectorAll: () => []}, matchMedia: q => ({get matches() { return /reduced-motion/.test(q) && still }, addEventListener() {}})}); Object.defineProperty(globalThis, "performance", {value: {now: () => T}})
-const {HIS} = await import(pathToFileURL(U) + "/his.js"), {MOVES} = await import(pathToFileURL(U) + "/moves.js"), {sign, shine} = await import(pathToFileURL(U) + "/small.js"), {wake, strike, lives} = await import(pathToFileURL(U) + "/wakes.js")
+const {HIS} = await import(pathToFileURL(U) + "/his.js"), {MOVES} = await import(pathToFileURL(U) + "/moves.js"), {sign, shine} = await import(pathToFileURL(U) + "/small.js"), {wake, strike, lives, MOVING} = await import(pathToFileURL(U) + "/wakes.js")
 const NAMES = ["trail", "twice", "book", "courier", "helm", "three"], all = m => [...m].sort().join(";"), look = c => once(c.dots, all), stands = (n, l) => look(shine(sign(n), l)), count = (a, b) => { let n = 0; for (const k of new Set([...a.keys(), ...b.keys()])) if (a.get(k) !== b.get(k)) n++; return n }
 want("the six have their moves", NAMES.every(n => MOVES[n]), Object.keys(MOVES))
 // --- every drawing: only dots there are, it fits, and small is small
@@ -15,6 +15,8 @@ for (const [n, m] of Object.entries(MOVES)) for (const [k, l] of Object.entries(
   tried++; const base = HIS[n + (d[1] ? "+" : "")], rows = base.map((r, y) => d[2][y] ?? r); want(`${n} ${k} ${i} doesn't fit`, Object.keys(d[2]).every(y => y >= 0 && y < 19) && rows.every(r => r.length <= 22)); want(`${n} ${k} ${i} has a dot nobody knows`, /^[.kabcdewxygGHorRQqEmn1-7]*$/.test(rows.join("")))
   if (k === "stirs") { let c = 0; rows.forEach((r, y) => { for (let x = 0; x < 22; x++) if ((r[x] || ".") !== (base[y][x] || ".")) c++ }); want(`${n} at rest does nothing, or more than a tiny thing (${i})`, c > 0 && c <= 6, c); want(`${n} glows at rest`, !/[Qq]/.test(rows.join(""))) }
 }
+// Held still by the one line in wakes.js: each changes at once and does nothing else
+if (!MOVING) { for (const n of NAMES) { const c = sign(n); for (const l of [1, 2, 1, 3, 1, 2]) { wake(c, l); want(`${n} held still doesn't change at once`, look(c) === stands(n, l)); const p = painted; strike(c); for (let b = 0; b < 200; b++) { goes(130); lives(true, [c]) } want(`${n} held still moves`, painted === p && look(c) === stands(n, l)); wake(c, l) } } if (bad.length) { console.log("WRONG, the signs held still:\n  " + bad.join("\n  ")); process.exit(1) } console.log("the signs on the left are held still, and change at once: all right"); process.exit(0) }
 // --- to, pressed, and away again: it begins and ends on what was approved, and quickly
 const fresh = n => { const c = sign(n); wake(c, 1); return c }
 for (const n of NAMES) {
