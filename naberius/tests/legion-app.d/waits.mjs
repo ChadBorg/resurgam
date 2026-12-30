@@ -23,5 +23,11 @@ for (const n of await at(() => Object.keys(pages))) {
   await at(() => home()); r = await at(async n => { takes = 900; const P = main.page, o = look(pages[n], 700); await sleep(60); main.back(); const r = await o; return {...r, back: main.page === P} }, n); want(`${n}, left again before the answer: no line on the page one is on`, r.back && r.first == null, JSON.stringify(r))
 }
 await at(() => home()); const r = await at(() => { takes = 40; says = q => q.startsWith("/look/ledger") && {status: 200, entries: [], total: 0, says: ""}; return look(pages["what passed through"], 500) }); want("an empty list is called empty at once", r.first == null && r.said === "Nothing has passed through yet.", JSON.stringify(r))
+// Out of the rail onto a page: the row of buttons below changes once, straight to what the new page can do, and never shows in between what the page underneath can do
+await at(() => home()); const row = await at(async () => {
+  const M = main, says = () => document.querySelector(".hints").textContent.replace(/\s+/g, " "), rows = []; takes = 120; M.toRail(); M.pickRail = M.places.findIndex(t => t.name === "Passed through"); M.railed(); M.keys(); await sleep(300)
+  const first = says(); M.press("a"); for (const end = performance.now() + 600; performance.now() < end;) { await new Promise(r => requestAnimationFrame(r)); const t = says(); if (t !== (rows.at(-1) ?? first)) rows.push(t) }
+  return {first, rows, there: M.page.tool || "", list: M.list.n}
+}); want("out of the rail onto a page: the row of buttons changes once, straight to what that page can do", /Back to the list/.test(row.first) && row.rows.length === 1 && /Show it/.test(row.rows[0]) && row.list > 0, JSON.stringify(row))
 want("no errors in the page", !L.errors.length, L.errors.join(" "))
 await L.close(); if (bad.length) { console.log("Waiting lines:\n  " + bad.join("\n  ")); process.exit(1) } console.log(`Waiting lines: ${all} things are as they should be.`)
