@@ -37,16 +37,23 @@ export function onward(o) {
 }
 // The elbow for a wrist: where it has to be with those two lengths, the outer one of the two places
 const bent = W => { const x = W[0] - S[0], y = W[1] - S[1], d = max(UPPER - FORE + 4, min(UPPER + FORE - .5, hypot(x, y))), w = atan2(y, x), a = acos((UPPER ** 2 + d * d - FORE ** 2) / (2 * UPPER * d)); return [S[0] + UPPER * cos(w - a), S[1] + UPPER * sin(w - a)] }
-const mine = a => a.what === "under" || a.what === "grasp" || a.what === "rests" || a.what === "slide", FAST = 2.9
-// On the shut book the hand lies higher up and the elbow hangs lower, just inside the wood. The further out the hand is, the nearer the elbow is to where it stands otherwise
-function place(a) { if (a.what === "slide") return a.elbow; if (a.what !== "rests") { const [x, y] = bent(a.wrist); return [min(58, x), y] } const k = max(0, min(1, (a.wrist[0] - 23) / 25)); return [44 + 13 * k, -43.5 - 8.5 * k] }
+// leads: he's on his way to the book or away from it, drawn as always, only his elbow is already going where it will be
+const leads = a => a.what === "swing" && a.wrist[0] < 47 || a.what === "cramp" && a.wrist[0] < 57, mine = a => ["under", "grasp", "rests", "slide"].includes(a.what), FAST = 4
+// On the shut book the hand lies higher up and the elbow hangs at his side, just inside the wood. As the hand slides along the front of the book the elbow gives way outwards, over the arm of the chair, so that there is always a forearm between elbow and cuff
+const GIVES = [[23, 41, -40], [32, 47, -42], [42, 57, -45], [48, 63, -47]]          // where the hand is, and where the elbow is then
+function place(a) {
+  const [x, y] = a.wrist; if (a.what === "slide") return [63, -47]; if (leads(a)) return y > -60 ? [57, -47] : [46, -43]; if (a.what !== "rests") { const [u, v] = bent(a.wrist); return [min(62, u), v] } if (x < 24 && y > -66) return [37, -38]
+  const i = max(0, GIVES.findLastIndex(g => g[0] <= x)), p = GIVES[i], q = GIVES[i + 1] || p, k = max(0, min(1, (x - p[0]) / (q[0] - p[0] || 1))); return [p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]
+}
+// The whole dot nearest to where it's going that isn't further than FAST from where it is
+const nearer = ([x, y], [u, v]) => { let best = [x, y], far = 1e9; for (let i = -FAST; i <= FAST; i++) for (let j = -FAST; j <= FAST; j++) if (i * i + j * j <= FAST * FAST) { const d = hypot(x + i - u, y + j - v); if (d < far - 1e-6) { far = d; best = [x + i, y + j] } } return best }
 // Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was
 export function follows(s) {
   const a = s.armL; if (!RESTING.on || !a || s.away || s.stands != null) { s.elbow = null; return }
-  const to = mine(a) ? place(a) : a.elbow, e = s.elbow; if (!e || !e.late && !mine(a)) { s.elbow = {at: to, late: mine(a)}; return }
-  const x = to[0] - e.at[0], y = to[1] - e.at[1], l = hypot(x, y), k = l > FAST ? FAST / l : 1; s.elbow = {at: [e.at[0] + x * k, e.at[1] + y * k], late: mine(a) || k < 1}
+  const own = mine(a) || leads(a), to = (own ? place(a) : a.elbow).map(Math.round), e = s.elbow; if (!e || !e.late && !own) { s.elbow = {at: to, late: own}; return }
+  const at = nearer(e.at, to); s.elbow = {at, late: own || at[0] !== to[0] || at[1] !== to[1]}
 }
 export function rests(s) {
   const a = s.armL; if (!RESTING.on || !a || s.away || s.stands != null || !mine(a) && !s.elbow?.late) return s
-  return {...s, armL: {...a, elbow: s.elbow?.at || place(a), ...(mine(a) && {own: a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]})}}
+  return {...s, armL: {...a, elbow: s.elbow?.at || place(a).map(Math.round), ...(mine(a) && {own: a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]})}}
 }
