@@ -50,5 +50,29 @@ export function* puts(me, gun) {
   for (let i = 1; i <= 9; i++) { const k = ease.in(i / 9); g.aim = lerp(88, STOOD.aim, k); g.x = lerp(-72, STOOD.x, k); g.y = lerp(floor, STOOD.y, k); fist(mixed([52, -60], [52, -58], k), [lerp(63.5, 57, k), -88]); yield 1 } me.onSound?.("tap", .8); me.onFeel?.("tap"); g.aim = 94; yield 1; g.aim = 95; yield P(10)
   // his fingers go one after the other, and he waits whether it stays
   open([52, -58], [57, -88], .8, 0); yield 2; open([52, -58], [56, -88], .4, 0); yield 2; open([53, -58], [53, -87], .05, 0); yield 1; g.near = false; open([54, -58], [50, -86], -.1, 0); yield P(12); G.lit = 0; dusk(me, 0); m.down = 0; m.look = 0
-  for (const [e, w, how, roll] of [[[56, -57], [47, -80], .1, 14], [[57, -57], [42, -76], .3, 40]]) { open(e, w, how, roll); yield 1 } for (const [e, w, what, n, o] of [[[57, -56], [38, -72], "swing", 1, {roll: 14}], [[57, -56], [32, -71], "rests", 2, {loose: 4}], [[55, -54], [24, -69], "rests", 1, {loose: 4}], [[55, -54], [20, -67], "rests", 1, {loose: 4}], [[55, -54], [20, -65], "rests", 1, {loose: 2}], [[55, -54], [20, -64], "rests", 1, {loose: 0}]]) { set(L, e, w, what, {roll: 0, how: 0, out: 0, ...o}); yield n } me.onSound?.("claws", .6); for (let i = 0; i < 6; i++) { g.lit = .3 - .05 * i; yield 3 } g.lit = 0
+  for (const [e, w, how, roll] of [[[56, -57], [47, -80], .1, 14], [[57, -57], [42, -76], .3, 40]]) { open(e, w, how, roll); yield 1 } for (const [e, w, what, n, o] of [[[57, -56], [38, -72], "swing", 1, {roll: 14}], [[57, -56], [32, -71], "rests", 2, {loose: 4}], [[55, -54], [24, -69], "rests", 1, {loose: 4}], [[55, -54], [20, -67], "rests", 1, {loose: 4}], [[55, -54], [20, -65], "rests", 1, {loose: 2}], [[55, -54], [20, -64], "rests", 1, {loose: 0}]]) { set(L, e, w, what, {roll: 0, how: 0, out: 0, ...o}); yield n } me.onSound?.("claws", .6); for (let i = 0; i < 6; i++) { g.lit = .3 - .05 * i; yield 3 } g.lit = 0; me.run(breaking(me), "cracks")
+}
+// ---- and there it stands, for minutes. One crack, long nothing, one more; the gaps get shorter. What's in it breathes, and it breathes harder with each. He reads, and only at the third he looks over
+const GAPS = [25, 55, 48, 34, 21, 12], PULSE = [[.2, 5], [.4, 4], [.6, 5], [1, 9], [.6, 4], [.4, 5], [.2, 6], [0, 0]]
+export function* breaking(me) {
+  const g = me.s.stood, at = u => { const a = g.aim * Math.PI / 180; return [g.x - u * Math.cos(a), g.y - u * Math.sin(a)] }, all = () => { delete g.grown; delete g.gape }; if (!g) return; g.cracks = 0
+  for (const [i, gap] of GAPS.entries()) {
+    for (let t = 24 * gap * (.85 + .3 * me.rand()), n = 0; t > 0; n++) {          // between two of them it glows up out of the cracks and goes down again, slower than a breath. Without a crack there's nothing to see
+      if (i) { if (i > 3 && n % 2) me.onSound?.("beat", .16 * (i - 2)); for (const [v, w] of PULSE) { g.lit = v * (.3 + .14 * i); yield w; t -= w } }
+      if (i > 2 && n === 1) t -= yield* wrinkles(me, g, all)
+      const rest = Math.min(Math.max(1, t), 60 + 50 * me.rand() - 8 * i); yield rest; t -= rest
+    }
+    const [x, y] = at([4, 10, -34, 26, 40, 60][i]); me.onSound?.("splinter", .4 + .1 * i); if (i > 1) me.onSound?.("click", .5); g.lit = 1; for (const [v, d] of [[.35, 1], [.4, -1], [1, 1]]) { g.cracks = i + v; g.x += d; splits(me, x, y, 2, .8, .5); yield 1; g.x -= d; yield 1 }
+    if (i === 2) me.run(over(me), "beside"); for (const v of [.8, .6, .4, .2, 0]) { g.lit = v; yield 3 }
+  }
+}
+// It still doesn't want to. Every bone on it shifts, its jaws work at the barrel, it nearly gets away, and is torn back into its place
+function* wrinkles(me, g, all) {
+  let n = 0; for (let t = 0; t < 26; t++) { const k = t / 26, w = i => 1 - .8 * k * Math.max(0, Math.sin(t * .8 - i * .9)); g.gape = .45 * k * Math.max(0, Math.sin(t * .62)); g.grown = {knuckles: [0, 1, 2, 3, 4, 5].map(w), skull: 1 - .16 * k * Math.max(0, Math.sin(t * .62)), plate: 1 - .4 * k * Math.max(0, Math.sin(t * .5))}; g.lit = .4 + .6 * k; if (t % 9 === 5) me.onSound?.("splinter", .25 + .3 * k); if (t % 6 === 3) { g.aim += t % 12 === 3 ? 1 : -1; me.onSound?.("tap", .4) } n++; yield 1 }
+  all(); g.aim = STOOD.aim; me.onSound?.("latch", .7); me.onFeel?.("tap"); for (const v of [1, .6, .2, 0]) { g.lit = v; n += 2; yield 2 } return n
+}
+// He looks up from his book and over at it, and reads on. So it's begun
+function* over(me) {
+  const {mid: m, left: l} = me.s; if (!m.read || m.poked || me.busy.mid || me.busy.leaf || me.asleep) return; const {read, down} = m, side = !me.busy.left && {look: l.look, ear: l.ear}; me.stop("mid"); Object.assign(m, {poked: true, read: 0, down: .5}); if (side) l.ear = .6; yield 3; m.look = -1; m.down = .3; if (side) l.look = -1; yield 40
+  m.down = .5; yield 2; Object.assign(m, {look: 0, down, read, poked: false}); if (side) Object.assign(l, side); me.run(me.reading(), "mid")
 }
