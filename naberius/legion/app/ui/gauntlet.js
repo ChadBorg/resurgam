@@ -90,9 +90,9 @@ export function shown({lit = .05, lit2 = .75, out = 0, F = OPEN, tendrils = null
 // ---- what comes out from under the rim and goes up his arm, one thick, thorned like blackthorn, and one thin. They wind up his arm like bindweed, both the same way, go across in front and vanish behind him; the thick one ends in a hook.
 // Points: across the arm, -9 and 9 are its edges, and how far up it. turns: where the thick one goes round an edge, and which. stump: an arm for looking at, fore: from the rim to his elbow, upper: from there to the shoulder
 const RUNS = {
-  stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-3, 19.6], [3, 24], [6, 28], [4.4, 31.4], [1.4, 31]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
+  stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-4, 18.4], [1.6, 22.6], [3.4, 27.4], [6.4, 30.6]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
   fore: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]]], turns: [[9.4, 1]]},
-  upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [3, 20.6], [-1, 25.4], [-4, 30], [-2.6, 33.6], [.4, 33]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
+  upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [4, 18.4], [-1.6, 22.6], [-3.4, 27.4], [-6.4, 30.6]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
   bent: {thick: [[[-9.4, 8], [-4, 8.6], [3, 11], [9.4, 15]]], thin: [[-9.4, 15], [-4, 16], [3, 19], [9.4, 23]], turns: [[8, -1], [15, 1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
 // The arm as it lies on the sheet: o its lower end, a which way the hand is, u0 how far above o it begins. Its edges are measured, so whatever goes round it lies close, however thick the cloth is there
 function limb(s, o, [ax, ay], u0) {
@@ -112,11 +112,12 @@ function bitten(s, {from, get, edge, u0, o, a: [ax, ay], at}, turns, dig, top) {
 // It drinks: ONE line of what it takes from him runs down inside it to the stone, bright in front, and it's gone behind the rim. n: how many dots from the rim, sap: 0 it comes out of the hook at his shoulder, 1 the stone has it
 const SIP = 22, WHOLE = 92, drop = (s, x, y, n, sap) => { const g = n - WHOLE * (1 - sap) + SIP * sap; if (g >= 0 && g < SIP) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.4 - 4.4 * g / SIP) }
 // Where it comes round the edge it begins on the cloth, nothing of it hangs in the air
-function runner(s, pts, map, {dig, sap, thick, ends, bare, far0 = 0}) {
+function runner(s, pts, map, {dig, sap, thick, ends, bare, in: into, far0 = 0}) {
   const from = s.data.slice(), on = ([x, y]) => from[((Math.floor(y) + s.oy) * s.w + Math.floor(x) + s.ox) * 4 + 3] > 0, p = smooth(pts, 9, false).map(v => map(v)).filter(([x, y]) => on([x, y]) || on([x + 1, y]) || on([x - 1, y])), n = p.length; if (n < 6) return
   const off = i => { const a = p[Math.max(0, i - 2)], b = p[Math.min(n - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }, up = i => { const [u, v] = off(i); return u > 0 ? [v, -u] : [-v, u] }, w = i => (thick && !(ends && i > n * .7) ? 1 : 0), cloth = (x, y, l) => on([x, y]) && s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.coat, 0, 0, l)
   p.forEach(([x, y], i) => { const [a, b] = up(i); cloth(x - a * 2, y - b * 2, dig > .3 ? -4 : -2.4); if (dig > .3) cloth(x + a * 2, y + b * 2, thick && i % 5 < 3 ? 1.6 : -4) })          // it holds on with a row of suckers, like dodder: the cloth stands up between them
   const lies = (i, x, y) => i > 9 || i > 2 && on([x, y]); p.forEach(([x, y], i) => { const [a, b] = up(i); if (lies(i, x, y)) steel(s, x, y, 1); if (w(i)) { if (lies(i, x - a, y - b)) steel(s, x - a, y - b, 0); if (lies(i, x + a, y + b)) steel(s, x + a, y + b, 1) } }); p.forEach(([x, y], i) => { const [a, b] = up(i), k = w(i); if (lies(i, x + a * k, y + b * k)) steel(s, x + a * k, y + b * k, thick && (i + 3) % 13 < 5 ? (dig > .3 ? 4 : 5) : 3) })          // light lies on it only here and there: a line all along would be taken for a seam of the sleeve
+  if (into) { const [x, y] = p[n - 1], [u, v] = off(n - 1), [a, b] = up(n - 1); for (let j = -3; j <= 3; j++) for (let i = -2; i <= 3; i++) { const m = i * i / 5 + j * j / 7; if (m <= 1.5) cloth(x + u * i + a * j, y + v * i + b * j, m < .8 ? -7 : j > 0 ? 2.4 : -4) } for (const j of [-1, 0, 1]) steel(s, x + a * j - u, y + b * j - v, j > 0 ? 3 : 0) }          // its end goes into the cloth: a hole, dark, with the edge drawn in
   if (thick && sap !== undefined) p.forEach(([x, y], i) => { if (w(i) && i > 1) drop(s, x, y, far0 + i, sap) })
   if (thick && dig < .7 && !bare) for (let i = 7, k = 0; i < n - 5; i += 13, k++) thorn(s, p[i], up(i), off(i), k % 2 ? -1 : 1, 3 - Math.round(dig * 3), w(i))
 }
@@ -124,7 +125,7 @@ function runner(s, pts, map, {dig, sap, thick, ends, bare, far0 = 0}) {
 const thorn = (s, [x, y], [a, b], [u, v], h, l, w) => { for (let j = 0; j <= l; j++) { const d = (j + w) * h; steel(s, x + a * d + u * j * .5, y + b * d + v * j * .5, j === l ? 6 : 5); if (j < 2) steel(s, x + a * d + u * (j * .5 - 1), y + b * d + v * (j * .5 - 1), 2) } }
 export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
   const {thick, thin, turns} = RUNS[part], arm = limb(s, o, a, u0), {at, edge} = arm; if (dig) bitten(s, arm, turns, dig, {stump: 30, fore: 10, upper: 28, bent: 20}[part])
-  s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach((p, i) => runner(s, p, at, {dig, sap, thick: part !== "fore" || dig > .3, bare: part === "fore", far0: part === "fore" ? 0 : part === "bent" ? 34 : 20 + 34 * i})) }, 0)
+  s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach((p, i) => runner(s, p, at, {dig, sap, in: i === thick.length - 1 && (part === "upper" || part === "stump"), thick: part !== "fore" || dig > .3, bare: part === "fore", far0: part === "fore" ? 0 : part === "bent" ? 34 : 20 + 34 * i})) }, 0)
   if (dig < .7 && part !== "fore") for (const [y, side] of turns.filter(([y, d]) => y > 0 && (part !== "bent" || d > 0))) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
 // In the crook of a bent arm a thick sleeve bunches up: cloth lies there in shadow, and the vine goes across it, not through the air
