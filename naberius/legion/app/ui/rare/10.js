@@ -14,7 +14,7 @@ import {back, front} from "./10-t.js"
 import {bends, hangs, hums} from "./beside.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k)), R = Math.round, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 // One table for both. crumb: the first of it falls on his page, falls: the wall goes, looks: he looks up, cut: his claw is at the pillar, seed: it's in the crack, grown: as wide as it gets, digs: it's out again, shuts: he has seen enough, dust: nobody has ever died on that chair, comes: a staff, far away, sits: he's there, nods: he, then the other one, back: the years run back
-export const T = {crumb: 22, falls: 32, fallen: 78, looks: 52, reach: 82, cut: 97, cuts: 110, seed: 140, grown: 194, digs: 206, gone: 226, shuts: 230, dust: 392, comes: 478, there: 614, sits: 630, sat: 668, sees: 676, nods: 694, too: 728, back: 806, wall: 846, end: 948}
+export const T = {crumb: 22, falls: 32, fallen: 78, looks: 52, reach: 82, cut: 97, cuts: 110, seed: 140, grown: 194, digs: 206, gone: 226, shuts: 230, dust: 392, comes: 478, there: 614, sits: 626, sat: 677, sees: 684, nods: 702, too: 736, back: 812, wall: 852, end: 954}
 // ---- the scratch: three claws, one pull, downwards along the pillar. The same points down here and up there, counted from the middle and from the ground before the chair. [x, y] of each, from the top to the bottom
 export const LINES = [-1.4, 3].map((d, i) => Array.from({length: 36 + [0, 4][i]}, (_, j) => { const y = -92 + [3, 0][i] + j; return [R(86.4 + d + (y + 92) * -.11 + (soft(j * .2, i * 9) - .5) * 1.6), y] }))
 const cutAt = n => clamp((n - T.cut) / (T.cuts - T.cut))
@@ -27,12 +27,12 @@ const ROUND = 34, STEP = 54 / .82 * SHORT, WALKS = Math.floor((T.there - T.comes
 const paceAt = p => (p < 8 ? 0 : p < 19 ? .5 * ease((p - 8) / 11) : p < 21 ? .5 : p < 31 ? .5 + .5 * ease((p - 21) / 10) : 1)
 const onWay = p => { const t = paceAt(p), k = clamp(p / 8), s = p < 8 ? ease(k) : 1; return {t: (t + .5) % 1, gone: t, reach: 52 + STEP * s - STEP * t, lift: p < 8 ? R(5 * Math.sin(Math.PI * k)) : 0, sway: R(3 * Math.sin((p - 11) / ROUND * 2 * Math.PI))} }
 // How he sits down: slowly, as far as his knees hold him, then they don't. [how long, how far he's up, more]
-const DOWN = [[6, 24], [3, 23], [3, 22], [3, 20], [3, 18], [3, 16], [3, 15], [4, 14], [2, 13], [1, 10], [1, 6], [1, 2]]
+const DOWN = [[7, 24], [4, 23], [4, 22], [4, 20], [4, 19], [3, 18], [3, 17], [4, 16], [6, 15], [3, 14], [2, 13], [1, 11], [1, 7], [1, 3]]
 const nodAt = (n, at) => { const u = n - at; return u < 0 ? 0 : u < 9 ? 8 * ease(u / 9) : u < 16 ? 8 : u < 29 ? 8 * (1 - ease((u - 16) / 13)) : 0 }
 const oldAt = n => {
   if (n < T.comes || n > T.wall + 4) return null; const u = n - T.comes, r = Math.floor(u / ROUND)
   if (r < WALKS) { const p = u % ROUND >> 1 << 1, w = onWay(p); return {k: "w" + p, x: UX + 4 + STEP * (WALKS - r - w.gone), y: 200 - R(9 * (r + w.gone) / WALKS)} }
-  if (n < T.sits) { const i = Math.min(3, (n - T.comes - WALKS * ROUND) >> 2); return {k: "t" + i, x: UX + 4 - i, y: UG + (i < 2 ? 1 : 0)} }
+  if (n < T.sits) { const i = Math.min(3, ((n - T.comes - WALKS * ROUND) / 3) | 0); return {k: "t" + i, x: UX + 4 - i, y: UG + (i < 2 ? 1 : 0)} }
   let at = T.sits; for (const [i, [l]] of DOWN.entries()) { if (n < at + l) return {k: "d" + i, x: UX, y: UG}; at += l }
   const v = n - at; if (v < 7) return {k: "s" + [0, 0, 1, 1, 2, 2, 2][v], x: UX, y: UG}; const nod = n < T.sees ? 7 : n < T.nods ? 7 - 5 * ease((n - T.sees) / 9) : 2 + nodAt(n, T.nods), lag = n < T.nods ? 0 : nodAt(n - 4, T.nods) - nodAt(n, T.nods); return {k: "n" + R(nod) + "," + R(-lag / 2), x: UX, y: UG}
 }
@@ -41,7 +41,7 @@ const olds = function* () {
   for (const [i, a] of [.36, .22, .1, 0].entries()) yield ["t" + i, () => walks({still: true, turn: a || .001, reach: 58 + 6 * i, h: {nod: 1}})]
   for (const [i, [, up]] of DOWN.entries()) { const k = (up - 1) / 23, low = up < 14 ? 1 : 0; yield ["d" + i, () => sits({armL: {elbow: [52, -55 + up * .8], wrist: [68, -58 + up], what: "staff"}, armR: up > 22 ? {elbow: [56, -51], wrist: [56, up - 53], what: "hang"} : {elbow: [lerp(61, 55, k), lerp(-66, -51, k)], wrist: [53, up - 46], what: "press", wide: 1}, up, stands: (24 - up) / 12, tails: 1 - k, hunch: 1}, {nod: 2 + 3 * (1 - k) + 2 * low, sway: low ? -2 : 0})] }
   for (const [i, [sag, nod, sway]] of [[4, 9, 3], [2, 8, 1], [1, 7, 0]].entries()) yield ["s" + i, () => sits({...SITS, sag}, {nod, sway})]
-  const seen = new Set(); for (let n = T.sits + 40; n < T.wall; n++) { const o = oldAt(n); if (!o || o.k[0] !== "n" || seen.has(o.k)) continue; seen.add(o.k); const [nod, sway] = o.k.slice(1).split(",").map(Number); yield [o.k, () => sits(SITS, {nod, sway, lid: nod > 8 ? .8 : .2})] }
+  const seen = new Set(); for (let n = T.sat - 4; n < T.wall; n++) { const o = oldAt(n); if (!o || o.k[0] !== "n" || seen.has(o.k)) continue; seen.add(o.k); const [nod, sway] = o.k.slice(1).split(",").map(Number); yield [o.k, () => sits(SITS, {nod, sway, lid: nod > 8 ? .8 : .2})] }
 }
 // Nobody's wall, for when the true one can't be had
 const plain = () => { const o = new Uint32Array(UW * UH); for (let y = 0; y < UH; y++) for (let x = 0; x < UW; x++) o[y * UW + x] = INK[M.rock * 8 + clamp(2.2 + 2.4 * (cloud(x * .06, y * .09) - .5) + (grain(x, y) - .5), 1, 5) | 0]; return o }
@@ -135,7 +135,12 @@ export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.r = dice(seed + 9); this.dx = 0 }
   get l() { return this.c.life }
   says(name, v, side) { if (!this.dry) this.c.ear?.says?.(name, v, side) }
-  *makes() { const st = this.c.stage; st.part("own10crack0", () => crack(false)); st.part("own10crack1", () => crack(true)); yield; for (let i = 1; i <= 14; i++) { st.part("own10cut" + i, () => cutsOf(i / 14)); yield } for (let i = 1; i <= 24; i++) { st.part("own10roots" + i, () => roots(i / 24)); yield } }
+  *makes() { const st = this.c.stage; st.part("own10crack0", () => crack(false)); st.part("own10crack1", () => crack(true)); yield; for (let i = 1; i <= 14; i++) { st.part("own10cut" + i, () => cutsOf(i / 14)); yield } for (let i = 1; i <= 24; i++) { st.part("own10roots" + i, () => roots(i / 24)); yield } yield* this.rehearses() }
+  // The rest is found by playing it where nobody sees it
+  *rehearses() {
+    const st = this.c.stage, asked = new Set(), todo = [], none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0], ahead: [0, 0]}}), quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (!/^(staff|stone|fl|spark)/.test(k)) todo.push([k, make]) } return none() }, drawn: (k, make) => st.drawn(k, make), sprite() {}, push() {}, dot() {}, start() {}, finish() {}, layers: {}, raw: null}, Life = this.l.constructor, life = new Life(this.seed, {born: true}); life.s.from = this.l.s.from
+    const me = Object.assign(Object.create(Below.prototype), this, {c: {stage: quiet, life, ear: {}}, dry: true, r: dice(this.seed + 99)}); life.run(me.play()); for (let n = 1; n < T.end + 4; n++) { life.step(); me.step(n); me.paint(); while (todo.length) { st.drawn(...todo.shift()); yield } if (n % 6 === 0) yield }
+  }
   step(n) { this.n = n }
   crumbs(m, x, wide, big = 0) { const l = this.l, r = l.rand; for (let i = 0; i < m; i++) l.puff(x + wide * (r() - .5) * 2, -188 + 4 * r(), {vx: .3 * (r() - .5), vy: .3 * r(), g: .13, slow: .985, floor: GY - 190 + 2 + 10 * r(), life: 50 + Math.floor(26 * r()), m: r() < .25 ? M.moss : M.rock, lift: 2.2, w: r() < big ? 2 : 1, h: r() < big ? 2 : 1}) }
   *play() {

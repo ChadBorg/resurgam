@@ -53,5 +53,5 @@ export function sits(pose = {}, h = {}, staffX = -78) {
   staffs(); for (const [p, x, y, flip, lift] of list) if (p === "head") { if (!done) heads(s, 0, -80 - up + (st.mid.y || 0), 0, h); done = true } else into(s, p, x, y, flip, lift || 0); return s
 }
 const HOLD = {elbow: [52, -55], wrist: [68, -58], what: "staff"}, LIES = {elbow: [60, -55], wrist: [54, -46], what: "lie"}
-export const SITS = {armL: HOLD, armR: LIES}
+export const SITS = {armL: HOLD, armR: LIES, hunch: 1}          // the back stays bent, also when he sits: it is the highest thing of him, not the head
 export default {size: [230, 215], walk0: () => [[walks({t: 0, reach: 62}), 125, 200]], walk1: () => [[walks({t: .25, reach: 54, sway: 2}), 125, 200]], walk2: () => [[walks({t: .5, reach: 48}), 125, 200]], walk3: () => [[walks({t: .75, reach: 58, lift: 5, sway: 4}), 125, 200]], still: () => [[walks({still: true, turn: .2, reach: 62}), 125, 200]], sits: () => [[sits(SITS), 125, 200]], nods: () => [[sits(SITS, {nod: 8, sway: 2}), 125, 200]], half: () => [[sits({...SITS, up: 12, stands: 1, tails: .8, hunch: 1}), 125, 200]], beard: () => [[beard({long: 54, wide: 9}), 125, 100]]}
