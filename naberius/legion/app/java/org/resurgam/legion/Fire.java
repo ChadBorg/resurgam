@@ -91,6 +91,9 @@ class Fire {
         }
     }
 
+    private static final double TRIP = 5 * 60000, LOOK = 1000;                      // so long it looks after the other app when the owner has gone to stop it, and how often
+    private static final double SELDOM = 10000;                                     // and so often as long as the fire only waits for that app to go
+
     /** Something that happens: from when on, how long, which device it's about and which way it goes. */
     private static final class Flare {
         String what, head, way;
@@ -142,13 +145,15 @@ class Fire {
     private final java.util.Set<String> to = new java.util.LinkedHashSet<>(TO);
 
     // what goes on
-    private boolean front, dark, spare, asleep, watched, again, other, met, cut;    // again: the maker's menu may say something else. met, cut: the PC has answered, and doesn't any more
+    private boolean front, dark, spare, asleep, watched, again, peeks, other, met, cut;    // again: the maker's menu may say something else. peeks: only the other app may have come or gone. met, cut: the PC has answered, and doesn't any more
     private volatile boolean broken;
     private String look = "none", of = "thor";
     private final double[] stand = {1, 1}, more = {0, 0}, own = {0, 0};            // the candles, left and right. Other light there, and how much of it burns for a device
     private double full = -1;                                                       // a letter that burns: how far
     private final List<Flare> flares = new ArrayList<>();
     private double stirred = -1e9;                                                  // when something happened last
+    private double trip = -1e9, peeked = -1e9;                                      // until when it looks after the other app by itself, and when it did last
+    private String said;                                                            // why it burns or doesn't, as it was said last
 
     // what burns
     private final double[] level = new double[2], share = new double[2];
@@ -204,8 +209,42 @@ class Fire {
         return !broken && rings.there();
     }
 
+    /** Whether this device has any, whatever is the matter with them. */
+    boolean found() {
+        return rings.found();
+    }
+
     synchronized JSONObject set() {
-        return Text.object("on", on, "bright", bright, "hue", hue, "wild", wild, "quick", quick, "to", new JSONArray(to), "other", other, "card", other && home.kept("fire").isEmpty() && home.kept("firecard").isEmpty());
+        return Text.object("on", on, "bright", bright, "hue", hue, "wild", wild, "quick", quick, "to", new JSONArray(to), "other", other, "card", other && home.kept("fire").isEmpty() && home.kept("firecard").isEmpty(), "why", why());
+    }
+
+    /** One word for why nothing burns. "": it does. */
+    synchronized String why() {
+        return broken || rings.shut() ? "shut" : !rings.known() ? "own" : !on ? other && home.kept("fire").isEmpty() ? "other" : "off" : !rings.on() ? "menu" : spare ? "battery" : front && !over ? "" : "away";
+    }
+
+    /** The same for the log. */
+    private static String words(String why) {
+        switch (why) {
+            case "": return "rings: his fire burns";
+            case "off": return "rings: no fire, it's switched off in Legion";
+            case "other": return "rings: no fire, Bifrost is on this device and may colour them";
+            case "menu": return "rings: no fire, both are switched off in the maker's own menu";
+            case "battery": return "rings: no fire, the battery is nearly empty or is being saved";
+            case "away": return "rings: no fire, Legion isn't in front or the screen is off";
+            case "own": return "rings: no fire, nobody can read what the owner has there, so it couldn't be given back";
+            default: return "rings: no fire, this app may not write to them";
+        }
+    }
+
+    /** One line in the log whenever that is different, and the page hears of it. Otherwise nobody could see from outside what is the matter. */
+    private void says() {
+        String now = why(), before = said;
+        if (now.equals(before)) return;
+        said = now;
+        if (!rings.found()) return;
+        home.log(words(now));
+        if (before != null) home.changed();             // the first time there's no page yet, and the shell itself may still be in the making
     }
 
     /** Only what is in it, and only what makes sense. */
@@ -280,6 +319,25 @@ class Fire {
         wakes();
     }
 
+    /** One of our windows comes up or gets the buttons. The other app may have been stopped meanwhile, or started: where each screen has a focus of its own the other window may have had the buttons all the time, and nothing else says so. */
+    synchronized void looks() {
+        peeks = true;
+        wakes();
+    }
+
+    /** The owner goes to where the other app can be stopped: for a few minutes it's looked at every second, as long as Legion is in front. */
+    synchronized void expects() {
+        trip = now() + TRIP;
+        wakes();
+    }
+
+    /** How long until it looks after the other app by itself, in ms. Below 0: it doesn't. That app can be stopped where none of our windows notices anything. */
+    private synchronized double looksIn(double now) {
+        if (!other || !front) return -1;
+        double every = now < trip ? LOOK : !on && home.kept("fire").isEmpty() ? SELDOM : -1;       // has the owner said on or off, nothing waits for it
+        return every < 0 ? -1 : Math.max(0, peeked + every - now);
+    }
+
     /** Somebody is there: it burns with the candles, and breathes when nothing has happened for a while. */
     synchronized void stirs() {
         stirred = now();
@@ -288,13 +346,16 @@ class Fire {
 
     /** What isn't ours to decide: the maker's menu, and whether somebody else may be at the rings. */
     private void asks(double at) {
+        boolean all;
         synchronized (this) {
-            if (!again) return;
-            again = false;
+            all = again;
+            if (!all && !peeks && looksIn(at) != 0) return;
+            again = peeks = false;
+            peeked = at;
         }
-        boolean was = rings.there(), before = other;
+        boolean now = other(), was = rings.there(), before = other;
+        if (!all && now == before) return;
         rings.owns();                                   // the new colour is the one that's given back
-        boolean now = other();
         synchronized (this) {
             other = now;
             tells = 2;
@@ -363,7 +424,12 @@ class Fire {
     /** false: there are no rings here, so there's nothing to do. Are there some and nobody knows yet what the owner has there, it waits for that. */
     synchronized boolean start(DoubleSupplier clock) {
         this.clock = clock;
-        if (broken || !rings.built() || thread != null) return thread != null;
+        if (thread != null) return true;
+        if (broken || !rings.built()) {
+            if (rings.found()) home.log(words("shut"));
+            broken |= rings.found();
+            return false;
+        }
         thread = new Thread(this::runs, "legion-fire");
         thread.setDaemon(true);
         thread.start();
@@ -427,6 +493,12 @@ class Fire {
     /** What is to be done at this moment. How long until the next one may come, in ms; below 0: when something changes. */
     double turn(double now) {
         asks(now);
+        double wait = goesOn(now), look = looksIn(now);
+        says();
+        return look < 0 ? wait : wait < 0 ? look : Math.min(wait, look);
+    }
+
+    private double goesOn(double now) {
         boolean lit = rings.on(), black;
         double wait;
         synchronized (this) {

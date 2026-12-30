@@ -817,7 +817,10 @@ final class Shell implements Carrier.Home {
             case "hide": shown.end(); break;
             case "show": hands.execute(() -> then.got(show(w.optString("head")))); break;
             case "come": call(true); break;
-            case "allow": phone.allow(w.optString("what"), then); break;
+            case "allow":
+                phone.allow(w.optString("what"), then);
+                if (w.optString("what").equals("rings")) fire.expects();
+                break;
             case "sight": sight.set(w); then.got(sight.state()); break;
             case "veil":
                 veiled = w.optBoolean("on");
@@ -971,7 +974,7 @@ final class Shell implements Carrier.Home {
         StringBuilder b = new StringBuilder("Legion: ");
         for (Stage.Side s : new Stage.Side[] {stage.first, stage.second})
             b.append(s.place).append(s.page == null ? " no page" : " " + stage.role(s)).append(s.seen ? " seen" : " not seen").append(", caves ").append(s.caves).append("; ");
-        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", lines ").append(line.free()).append(round.isEmpty() ? "" : ", " + round).toString();
+        return b.append("loops ").append(sounds.loops()).append(", linked ").append(line.linked()).append(", online ").append(online).append(", copying ").append(carrier.busy()).append(", looks after ").append(begun()).append("+").append(asked()).append(", listens ").append(listening != null).append(", rings ").append(fire.found() ? fire.why().isEmpty() ? "burn" : fire.why() : "none").append(", lines ").append(line.free()).append(round.isEmpty() ? "" : ", " + round).toString();
     }
 
     private boolean sound(Object owner, JSONObject w) {
