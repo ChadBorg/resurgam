@@ -114,6 +114,8 @@ function veiled(s, x, y, k, seam = 0) {
   L([[-6, 4.6], [0, 6], [6, 4.6]], 1.4, 2.6)
   if (seam) { const l = [[1, -32], [3, -28.4], [-.8, -25], [1.8, -21], [-1.6, -17], [.8, -13], [-1, -9], [1.2, -4], [-.6, 1], [.6, 6]], n = Math.max(2, Math.ceil(l.length * seam)); L(l.slice(0, n), 1.8, -1, M.eye); L(l.slice(0, n), 1, 1.4, M.ember) }
 }
+// from this picture on the small face in the palm swells into the large one
+const SWELLS = 45
 // Under the jaw the rest of it lies in folds round the neck, torn at its edge, and dries up
 function collar(s, n, x = 1, y = -96) {
   const k = mix(1, 0, ease((n - TEARS - 10) / 10)); if (k < .08) return; const p = [[-9, -9], [-12, -3], [-9.4, 1], [-11, 8], [-6, 5], [-4, 14], [-.6, 6], [3, 11], [4.6, 4], [9, 6], [7.6, 0], [9.4, -6], [4, -10]].map(([u, v]) => [x + u * (.5 + .5 * k), y + v * k])
@@ -151,21 +153,21 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   if (front > -56 && front < 8) old(() => splinters(s, front, keys([[0, .55], [1, 1.06], [2, 1]], n - [41, 44, 47, 50, 53].findLast(v => v <= n))))
   slips(s, n); for (const k of ["short", "broad"]) hang(k)
   if (!burst) old(() => {
-    if (n < 14) claw("L"); claw("R"); if (n < 50) s.group(() => s.poly([[-2.6, -91], [2, -91], [3.6, -97], [5, -102], [2, -106.4], [-3.6, -106], [-5.6, -102], [-4, -97]], M.pelt, {puff: 4, lift: .8}), M.batRim, -.7)
+    if (n < 14) claw("L"); claw("R"); if (n < SWELLS) s.group(() => s.poly([[-2.6, -91], [2, -91], [3.6, -97], [5, -102], [2, -106.4], [-3.6, -106], [-5.6, -102], [-4, -97]], M.pelt, {puff: 4, lift: .8}), M.batRim, -.7)
   })
   // the stone
   if (n < 15) old(() => { const c = crystal({k: 1, turn: .4, lit, s0: 1, s1: clamp(n / 10), s2: clamp((n - 4) / 8), s3: clamp((n - 6) / 6), s4: 1}), [X, Y] = s.map([ORB[0], ORB[1] + 6 * ease((n - 7) / 3)]); s.lay(c, Math.round(X) - s.ox, Math.round(Y) - s.oy) })
   else if (!burst) stone(s, 40 + 4, 194 + Math.round(-105 - 20 * size), {a: 1, b: 1, open: 2.2, red: RED, big: size})
   if (!burst) old(() => {
     if (n >= 14) claw("L")          // the stone has grown in its grip: it lies over its edge now
-    if (n < 50) { const q = keys([[4, 1], [6, .55], [12, .3], [30, .1], [49, 0]], n), wide = keys([[4, .76], [12, .84], [49, 1]], n), c = Math.cos(lean * R), v = Math.sin(lean * R); s.turn(0, 0, lean, wide, -.5 * c + 92 * v, -.5 * v - 92 * c); visage(s, q, {mouth: n < 7 ? 0 : 1, blink: n < 5 ? 1 : 0, nick: 0, wide: n < 5 ? 0 : 1, beat: 1, red: RED}); s.turn(0, 0, lean) }
-    else veiled(s, -.5, -92, keys([[50, .6], [54, .78], [56, .74], [60, .93], [62, .95], [63, 1.04]], n), clamp((n - 57) / 6))
+    if (n < SWELLS) { const q = keys([[4, 1], [6, .55], [12, .3], [30, .1], [49, 0]], n), wide = keys([[4, .76], [12, .84], [49, 1]], n), c = Math.cos(lean * R), v = Math.sin(lean * R); s.turn(0, 0, lean, wide, -.5 * c + 92 * v, -.5 * v - 92 * c); visage(s, q, {mouth: n < 7 ? 0 : 1, blink: n < 5 ? 1 : 0, nick: 0, wide: n < 5 ? 0 : 1, beat: 1, red: RED}); s.turn(0, 0, lean) }
+    else veiled(s, -.5, -92, keys([[SWELLS, .38], [50, .6], [54, .78], [56, .74], [60, .93], [62, .95], [63, 1.04]], n), clamp((n - 57) / 6))
     claw("F")
   })
   remains(s, n)
   if (burst) {
     collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = keys(JAW, n) / 11
-    if (n < 80) skin(s, n, cheek); if (wide > .1) there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); else s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
+    if (n < 80) skin(s, n, cheek); if (wide > .1) there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
