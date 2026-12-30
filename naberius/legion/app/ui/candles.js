@@ -19,7 +19,7 @@ const RUNS = [
   ".66.. .66.. .65.. .65.. ..5.. .65.. .65.. .55.. .55.. .554. 5554. 55543 56543 55543 45443 .443. .54.. .554. 4543. 4443. .433. .43.. .33.. .443. .433. .32..",
   "..66. ..66. ..65. ..55. ..55. .555. 55554 55643 45543 44.43 44.33 43.3. 33... 32...",
   "..66. ..66. ..65. ..65. ...5. ..65. ..65. ..55. ..55. ...5. ..55. ..55. .5554 55554 55643 45543 .4443 .443. ..43. ..43. .4543 .4443 .443. ..33. ..33. ..43. ..32.",
-  "66... 66... 65... .5... 55... 55... 555.. 55554 55543 5643. 4543. 443.. 33...",
+  "66... 66... 65... 55... 55... 55... 555.. 55554 55543 5643. 4543. 443.. 33...",
   "5554 4543 .33."].map(r => r.split(" "))
 class Lump {
   constructor(x0, y0, w, h) { this.x0 = x0; this.y0 = y0; this.w = w; this.h = h; this.d = new Float32Array(w * h).fill(-1); this.old = new Uint8Array(w * h); this.black = [] }
@@ -43,7 +43,8 @@ class Lump {
   }
   // Fresh wax comes from the flame. One single run, from the rim down its candle, over the old lump, over the lip of the stone, and there it hangs as a strand: lump under lump, no two alike, widest where it leaves the stone,
   // darker the further it is from its flame, round at its end and still holding on. Blood would run in threads and drops. Drawn by hand, in the eight steps
-  run([x, y, which]) { RUNS[which].forEach((r, j) => { for (const i of [r.search(/\d/) - 1, r.search(/\d\.*$/) + 1]) this.dims(x + i, y + j, 1); [...r].forEach((v, i) => { if (v !== ".") this.put(x + i, y + j, +v + .2) }) }) }
+  run([x, y, which]) { RUNS[which].forEach((r, j) => { for (const i of [r.search(/\d/) - 1, r.search(/\d\.*$/) + 1]) { const v = this.at(x + i, y + j); if (v >= 0) this.put(x + i, y + j, Math.max(3.1, v - 1), this.old[(y + j - this.y0) * this.w + x + i - this.x0]) }          // a shade beside it, but the run glows a little on what's next to it, so never black
+      [...r].forEach((v, i) => { if (v !== ".") this.put(x + i, y + j, +v + .2) }) }) }
   // The end of a tongue that has stopped on its way. d: to which side it's thick
   bead(x, y, d = 1) { this.put(x, y, 5.8); this.put(x + d, y, 3.9); this.put(x, y + 1, 3.2); this.put(x + d, y + 1, 2.4) }
   // A cord that has run down and stopped: n long, round and thick at its end. v: how bright at the top
