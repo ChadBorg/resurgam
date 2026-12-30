@@ -2,7 +2,7 @@
 // What burns when, and the rules for it, are in Fire.java; what the page may say and hear is in SHELL.md. Without rings nothing of this is there.
 import {el} from "./dom.js"
 import {Main} from "./main.js"
-import {row} from "./pages.js"
+import {row, once} from "./pages.js"
 import {sign, turned, canvas} from "./small.js"
 import {HIS} from "./his.js"
 import {BURNS} from "./burns.js"
@@ -20,6 +20,8 @@ const QUICK = ["calm", "like a candle", "lively"], TO = [
 // From now on sign() knows them as well. The cracked stone is the very one of "What didn't work". Switched off nothing burns behind it, and it lies in the dark
 const DARK = {4: "3", 3: "2", 2: "1", 1: "k", d: "c", c: "b", b: "a", g: "k", G: "k", H: "k", q: "k"}
 Object.assign(HIS, BURNS, {"rift-": HIS.rift.map(r => r.replace(/./g, t => DARK[t] || t))})
+// The names of both pages are spells like those of the settings: none of these lines gives anybody a right or asks anything. The question about the other app does, and stays plain
+const NAMES = [once(), once()]
 Object.assign(Main.prototype, {
   // For two seconds what was pressed counts, not what the shell says: its answer to the first of three quick presses may only come after the third, and the fourth would begin from there
   burns() { const f = this.st.can?.fire && this.st.set.fire, w = this.fired; return f && w && performance.now() - w.at < 2000 ? {...f, ...w.o} : f },
@@ -42,10 +44,12 @@ Object.assign(Main.prototype, {
       ["How quickly", () => QUICK[f().quick - 1], w => M.fires({quick: next([1, 2, 3], f().quick, w)}), "quick", "How soon it follows the candles, and how long a breath takes: nine seconds, seven or five."],
       ["What it answers to", () => { const n = (f().to || []).length; return n === TO.length ? "everything" : n ? `${n} of ${TO.length}` : "nothing" }, () => M.open(Q), "answers", "Eight things, each on or off.", "Open"]]
     const has = k => (f().to || []).includes(k), S = TO.map(([k, name, pic, words]) => [name, () => has(k) ? "on" : "off", () => M.fires({to: TO.map(t => t[0]).filter(t => t === k ? !has(k) : has(t))}), pic, words])
-    // x: what X does in this line, if anything
-    const page = (name, way, rows, x = () => null) => ({tool: "gear", under: true, count: () => rows.length, item: () => null, title: () => ({name, way}), draw(r, i) { const [name, now, , pic] = rows[i], is = now(), key = "fire " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; row(r, c, name, "", is); r.firstChild.classList.add("wide"); turned(c, mark) }, side: i => [el("div", {class: "view"}, M.two(P, Q)), el("p", {}, rows[i][4].call ? rows[i][4]() : rows[i][4])],
-      keys: i => [["a", rows[i][5] || "Change"], x(i) && ["x", x(i)[0]], ["b", "Back"]].filter(Boolean), now: () => true, again: () => M.sided(), press(b, i) { if (b === "a") rows[i][2](1); else if (b === "x") x(i)?.[1](); else if (b === "b") M.back() }})
-    const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S), P = page("Fire in the sticks", ["Settings"], R, i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost()] : null)
+    // names: when they are to be seen as words. x: what X does in this line, if anything, and whether that only opens something
+    const page = (name, way, rows, names, x = () => null) => ({tool: "gear", under: true, count: () => rows.length, item: () => null, title: () => ({name, way, spell: true}), draw(r, i) { const [name, now, , pic] = rows[i], is = now(), key = "fire " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; const was = r.word; row(r, c, name, "", is, false, true); r.firstChild.classList.add("wide"); turned(c, mark); names.shut(r, was, i, M.list) }, side: i => [el("div", {class: "view"}, M.two(P, Q)), el("p", {}, rows[i][4].call ? rows[i][4]() : rows[i][4])],
+      keys: i => [["a", rows[i][5] || "Change"], x(i) && ["x", x(i)[0]], ["b", "Back"]].filter(Boolean), now: () => true, again: () => M.sided(), comes: names.comes, leaves: names.leaves,
+      // As in the settings: with the stick a press before one can read the line only shows the word where it switches something. What only opens something counts at once
+      press(b, i) { if (b === "b") return M.back(); const [, does, opens] = b === "a" ? ["", () => rows[i][2](1), rows[i][5]] : b === "x" && x(i) || []; if (does && (M.touched || M.list.rows.get(i)?.word?.press(opens) !== false)) does() }})
+    const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S, NAMES[1]), P = page("Fire in the sticks", ["Settings"], R, NAMES[0], i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost(), true] : null)
     return P
   },
   async bifrost() { const r = await Shell.allow("rings"); this.say(r.words, !r.ok) },

@@ -35,9 +35,11 @@ export const steady = (M, id) => {
     stands(i) { const L = M.list, k = seen[L.i], t = since[L.i]; M.refresh(); if (i < 1 || i === L.i) return; if (k === id(i)) { seen[i] = k; since[i] = t; L.put(L.goal += (i - L.i) * L.tall) } L.go(i) }
   }
 }
-// The one line of the settings that is never a spell: who can't read them finds the way out. gone: when the settings were last left, closes: when their names turn into signs
+// One sees every name of a page once: they stand there as words, and then they close, from the first line down. Not again when somebody comes back at once. gone: when the page was last left, closes: when its names turn into signs
+// shut: for a line that has just been drawn. was: its word before that
+export const once = () => { let gone = -1e9, closes = 0; return {comes() { if (performance.now() - gone > 8000) closes = performance.now() + 1000 }, leaves() { gone = performance.now() }, shut(r, was, i, l) { if (r.word && r.word !== was && closes > performance.now()) r.word.until(closes + 50 * Math.max(0, i - Math.round(l.goal / l.tall))) }} }
 // These lines are never spells: the way out, what to do when something is broken, and whatever gives somebody a right (who may look, press, open files, what is sent). With a finger the first touch switches, so one has to have read them before
-const PLAIN = true, SPEED = "Speed of the signs"; let gone = -1e9, closes = 0
+const PLAIN = true, SPEED = "Speed of the signs", NAMES = once()
 Object.assign(Main.prototype, {
   copiesPage() {
     const M = this; let kept = [], drawn = null; const all = () => { if (!drawn) { drawn = kept = [...M.jobs.values()].sort((a, b) => over(a) - over(b) || b.made - a.made); requestAnimationFrame(() => { drawn = null }) } return kept }, how = j => j.state === "going" ? j.size < 0 ? j.done ? size(j.done) + " so far" : "Begins" : `${size(j.done)} of ${size(j.size)}${j.speed ? ", " + left((j.size - j.done) / j.speed) : ""}` : j.state === "waiting" ? j.words || "Waits its turn" : j.state === "done" ? "Done, " + day(j.ended) + " " + clock(j.ended) + (renamed(j.name, j.at) ? ", as " + renamed(j.name, j.at) : "") : j.words || (j.state === "stopped" ? "Stopped" : "It broke off")
@@ -87,10 +89,9 @@ Object.assign(Main.prototype, {
     return {tool: "gear", row: name => R().findIndex(r => r[0] === name), count: () => R().length, item: () => null, title: () => ({name: "Settings", spell: true, right: `Legion ${M.st.app}`}), draw(r, i) {
       // Each line has a picture of its own. Switched off it's the other one of the two, on the same piece of the wall
       const [name, now, , pic, , plain] = R()[i], is = now(), key = "set " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; const was = r.word; row(r, c, name, "", is, false, !plain); r.firstChild.classList.add("wide"); turned(c, mark)
-      if (r.word && r.word !== was && closes > performance.now()) r.word.until(closes + 50 * Math.max(0, i - Math.round(M.list.goal / M.list.tall)))
+      NAMES.shut(r, was, i, M.list)
     }, side: i => [first && spells.on && el("h2", {}, "These signs are his writing. Go to one and it turns into words."), R()[i]?.[4] && el("p", {}, R()[i][4].call ? R()[i][4]() : R()[i][4])], keys: i => [["a", R()[i]?.[6] || "Change"], ["b", "Back"]], now: () => true,
-      // One sees every name once: they stand there as words, and then they close, from the first line down. Not again when somebody comes back at once
-      comes() { if (performance.now() - gone > 8000) closes = performance.now() + 1000 }, leaves() { gone = performance.now() },
+      comes: NAMES.comes, leaves: NAMES.leaves,
       // With the stick a press before one can read the line only shows the word, where that one press switches something. What has a word of its own for A opens something or only asks, and that counts at once,
       // however short the candle has stood there. A finger presses what it sees
       press(b, i) { if (b === "a") { if (!M.touched && M.list.rows.get(i)?.word?.press(R()[i]?.[6]) === false) return; return R()[i]?.[2]() } if (b === "b") M.back() }}
