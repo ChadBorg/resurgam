@@ -13,20 +13,20 @@ function shape([ex, ey], [wx, wy], b = 0) {
 // Where a forearm lies before its own upper arm it has an edge of its own, from the cuff to just before the elbow, and behind it its shadow lies on the sleeve. side: 1 the shadow lies to the left of the way from top to low, -1 to the right
 function before(t, top, low, side) {
   const way = unit(low[0] - top[0], low[1] - top[1]), out = [-way[1] * side, way[0] * side], far = hypot(low[0] - top[0], low[1] - top[1]) * t.z, seen = new Set()
-  for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y)) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
+  for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y) || side < 0 && m === M.coat && t.data[(Y * t.w + X) * 4] === M.rim) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
 }
 // Round the elbow, from the outside of the upper arm to the underside of the forearm, in even steps. Bent as far as it goes the two are nearly opposite, and halving between them would cut the elbow off square
 const turning = (n, m) => { const from = atan2(n[1], n[0]), by = ((atan2(m[1], m[0]) - from) % (2 * PI) + 2 * PI) % (2 * PI); return [.12, .28, .44, .6, .76, .9].map(k => [cos(from + by * k), sin(from + by * k)]) }
 export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false}) {          // gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
   const t = new Sheet(84, 84, -14, 102), {s: A, E, W, u, n, f, m} = shape(elbow, wrist, b), long = hypot(W[0] - E[0], W[1] - E[1]), high = hypot(E[0] - A[0], E[1] - A[1]), shut = max(0, min(1, (-u[0] * f[0] - u[1] * f[1] - .25) / .4)), z = 1 - .2 * shut          // shut: the arm is bent far more than a right angle. Then the elbow is a point under tight cloth
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [50, -81 - b]]
-  const outer = [go(A, n, 12.2 - shut, u, high * .16), go(A, n, 12.8 - 1.4 * shut, u, high * .32), go(A, n, 11.8 - 1.2 * shut, u, high * .48), go(E, n, 8.4, u, -12), go(E, n, 6.3 + 1.2 * shut + .8 * max(-1, min(1, gives - 1)), u, -9), go(E, n, 7.4, u, -5.6), go(E, n, 7.9 * z, u, -1.5)]
+  const whole = edge && W[1] < E[1] - 25.5 && (W[0] - E[0]) * n[0] + (W[1] - E[1]) * n[1] > -6, full = whole ? some((E[0] - 50) / 5, 0, 2.6) : 0          // full: folded that far and held outwards, the upper arm swells beside the forearm
+  const outer = [go(A, n, 12.2 - shut + full * .6, u, high * .16), go(A, n, 12.8 - 1.4 * shut + full, u, high * .32), go(A, n, 11.8 - 1.2 * shut + full, u, high * .48), go(E, n, 8.4 + full, u, -12), go(E, n, 6.3 + full * .7 + 1.2 * shut + .8 * max(-1, min(1, gives - 1)), u, -9), go(E, n, 7.4, u, -5.6), go(E, n, 7.9 * z, u, -1.5)]
   const round = edge ? turning(n, m).map((v, i) => go(E, v, (8 + i * .15) * z)) : [[.35, 8], [.6, 8.4], [.85, 8.9]].map(([k, r]) => go(E, unit(n[0] * (1 - k) + m[0] * k, n[1] * (1 - k) + m[1] * k), r * z))
   const below = [go(E, m, 9.3 * z, f, 1.5), go(E, m, 9.2 * z, f, long * .2), go(E, m, 8 * z, f, long * .42), go(E, m, 6.5, f, long * .62), go(W, m, 5.2, f, -4), go(W, m, 5)], above = [go(W, m, -6), go(W, m, -6.4, f, -7)]
   const crook = go(go(E, n, -8.4), u, -9), inner = [go(crook, f, 4, u, .6), go(crook, f, 1.2, u, -1), go(crook, u, -4.4), go(A, n, -8.6, u, 11)]
   if (wood) t.poly([go(E, n, 10.4, u, 0), go(E, n, 9, u, 6), go(E, m, 11.4, n, 3), go(E, m, 11.4, f, 7), go(E, m, 6, f, 7), go(E, n, 6)], M.wood, {flat: true, lift: -4})
   t.poly([go(crook, u, -11), go(crook, f, 13), go(W, m, -4), go(E, n, -4)], M.coat, {flat: true, lift: -5})          // the hollow of the arm is dark
-  const whole = edge && W[1] < E[1] - 25.5 && (W[0] - E[0]) * n[0] + (W[1] - E[1]) * n[1] > -6
   t.group(() => {
     t.poly([...cap, ...outer, ...round, ...below, ...above, ...inner, [30, -65 - b], [25, -74 - b]], M.coat, {puff: 8})
     if (whole) t.poly([go(E, m, 8 * z), go(E, m, 8.4 * z, f, long * .2), go(E, m, 7.6, f, long * .5), go(W, m, 7, f, -4), go(W, m, 7), go(W, m, -7), go(W, m, -7, f, -5), go(E, m, -6.6, f, long * .4), go(E, m, -5, f, 1)], M.coat, {puff: 8})          // the hand is as high as his shoulder: the forearm stands before the whole upper arm
@@ -36,7 +36,7 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = fal
     if (!shut) fold(go(E, n, 8, u, -9.6), go(E, n, 3.4, u, -10.6), .9)          // the dent
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
-  for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + 1 && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
+  for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + (whole ? 4 : 1) && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
   if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1)
   return t
 }
@@ -72,7 +72,7 @@ const near = a => /^(swing|turn)$/.test(a.what) && a.wrist[0] < 50 && a.wrist[0]
 function wish(a, s, left, way = 0) {          // way: -1 his hand is on its way in to him, 1 out again
   if (!RESTING.on || !a || s.away) return null;
   if (left ? mine(a) : a.what === "rests") { if (s.stands == null) return {to: place(a), own: true} } else if (left && s.stands == null && leads(a)) return {to: place(a)}
-  if (!left && s.stands == null && (close(a) || near(a) && s.armL?.what !== "rests")) return {to: near(a) ? a.what === "turn" ? [46, -45] : way < 0 ? [56, -45] : [60, -51] : a.what === "pinch" && a.wrist[0] > 32 ? [50, -47] : solved(S, a.wrist, false, 29, FORE), own: true, close: true}          // on the way in the elbow sets out before the hand gets there, and on the way out it goes home. Onto the shut book it goes the way it always went
+  if (!left && s.stands == null && (close(a) || near(a) && s.armL?.what !== "rests")) return {to: near(a) ? a.what === "turn" ? [46, -45] : way < 0 ? [56, -45] : [60, -51] : a.what === "pinch" && a.wrist[0] > 32 ? [some((a.wrist[0] - 40) / 4, 50, 56), -47] : solved(S, a.wrist, false, 29, FORE), own: true, close: true}          // on the way in the elbow sets out before the hand gets there, and on the way out it goes home. With the hand at his mouth it goes outwards, or the upper arm would be hidden behind the forearm. Onto the shut book it goes the way it always went
   const to = s.stands != null && !left ? null : high(a, s.stands != null); return to && {to, up: true}
 }
 // The whole dot nearest to where it's going that isn't further than FAST from where it is
