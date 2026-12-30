@@ -73,6 +73,11 @@ const steelBack = (b, has = WHOLE) => {
 }
 //   its trigger is a finger bone
 const trigger = (b, pull) => { const y = 18, T = [[19, y - 1], [20 - pull, y + 2], [18 - 1.6 * pull, y + 5], [15.4 - 2 * pull, y + 6.4]]; b.l("K", T, 4, 2, 4); b.l("C1", T, 2.6, 1, 4); b.l("C2", moved(T, -.6, 0), 1, 1, 4) }
+//   his own first finger on it: it comes from the fist, which the room draws, so where it leaves that it has no edge. It lies before his hand, and stays when the gun is broken open
+const finger = (b, pull) => {
+  const d = 2 * pull, Q = [[33.4, 10.6], [27.6, 9.8], [23.4 + d * .6, 12.6], [20.4 + d, 17]]; b.r("NO", 30, 2, 40, 18); b.l("PR", Q.slice(1), 6.4, 5); b.l("P1", Q, 5.4, 3.6); b.l("P2", moved(Q, -.4, -.8), 2.6, 1.6); b.l("K", [[25.4 + d * .6, 10], [27, 13]], 1)
+  b.l("K", [[20.2 + d, 17.4], [18.6 + d, 20.4], [15.8 + d, 23]], 3.6, 2); b.l("C2", [[20.2 + d, 17.4], [18.6 + d, 20.4], [16.2 + d, 22.6]], 2.2, 1); b.l("C3", [[19.4 + d, 17.6], [18 + d, 20]], 1)
+}
 // ---- its spine is the back of the grip, its flesh is wound round it, and three bands of steel hold it, too tight
 const SPINE = [[39.6, -7], [42.6, 0], [46, 7], [49, 14], [51.2, 21], [52.8, 28]]
 const grip = (b, bands = 3) => {
@@ -211,9 +216,10 @@ export const parts = {R, HINGE, JAW, GEM, SPINE, pen, done, moved, beside, shaft
 // which: only for the old calls. aim: where it points, 0 level and to the left. open: by how many degrees it's broken open. star: how far the six stand out. cock, pull: hammer and trigger. load: how many are in it. lit: the fire. beat: 0 to 1, how full its heart is
 // gem: how bright the stone is, 0 dark, 1 brightest. crack: 0 whole, 1 split along the barrel with the light standing in it. tear: 0 to 1, the sinew over the hinge
 // bleed: 0 to 1, the blood it draws out of the open chest into the six chambers
-// part, from behind to the front: "back" what stays in his hand, "fore" what tips, "sinew" over the joint, "over" the ribs round the drum; without it all of it, and closed it's only then the gun of the sheet, dot for dot. only: "steel" or "body", for looking. from: which place of the gun lies at 0, 0; without it that's the front of the drum on its axle
+// part, from behind to the front: "back" what stays in his hand, "fore" what tips, "sinew" over the joint, "over" the ribs round the drum, and "finger", his own on the trigger, which is never in the whole; without it all of it, and closed it's only then the gun of the sheet, dot for dot. only: "steel" or "body", for looking. from: which place of the gun lies at 0, 0; without it that's the front of the drum on its axle
 export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, load = 6, lit = 1, beat = 0, gem = 0, crack = 0, tear = 0, bleed = 0, part, only, from = [0, 0]} = {}) => {
   const s = new Sheet(200, 200, 130, 95); s.turn(...from, aim, 1, -from[0], -from[1]); const b = pen(s, HINGE, 0), f = pen(s, HINGE, -open), is = (p, k, draw) => { if ((!part || part === p) && (!only || only === k)) draw() }
+  if (part === "finger") { finger(b, pull); return done(s) }
   is("back", "steel", () => steelBack(b)); is("back", "body", () => { trigger(b, pull); grip(b); heart(b, beat, lit); skull(b, cock, lit); upper(b); if (open) ribs(b, 0, 1) })
   is("fore", "steel", () => steelFore(f, {fire: gem, load})); if (open > 14) is("fore", "steel", () => face(f, 17, 11, load, star)); is("fore", "body", () => { forearm(f); hand(f); stone(f, {gem, crack}); claws(f, crack) }); if (!only) { shine(f, gem, crack); if (crack > .5) burst(f) }
   is("sinew", "body", () => { elbow(b, f, tear, open); if (open > 14 && bleed) strings(b, f, bleed) }); is("sinew", "steel", () => blade(f)); if (!open) is("over", "body", () => ribs(b, gem * .6)); if (!part || part === (open ? "back" : "over")) plate(b, only === "body"); if (only === "body") blade(f, true); return done(s)
