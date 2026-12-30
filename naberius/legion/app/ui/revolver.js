@@ -30,11 +30,11 @@ export function drum(s, {over}, [x0, y0, x1, y1], {spin, hot, glow, lit, gem = 0
     return [M.iron, body]
   })
 }
-// The hammer is its head on a short neck, turned half to us: it bites into the cylinder over the strap. Two eyes and two ears, so it's a bat however the gun is turned. Its ears stand; when a thumb pulls it back by them they lie down in anger, and its mouth comes open
+// The hammer is its head on a short neck, turned half to us: it bites into the cylinder over the strap. Two eyes and two ears, so it's a bat however the gun is turned. Its ears stand, wherever its head tilts to; while a thumb pulls it back by them they lie flat, and its mouth comes open
 const FAR = [[[0, -8.6], [-3.4, -12.6], [-13, -18.4], [-10.4, -11.8], [-6, -8.4]], [[-3, -8], [-4.6, -12], [-3.4, -16.4], [1.4, -12.6], [2.6, -7]]], NEAR = [[[-5.4, -8], [-11, -13.4], [-20.4, -16.4], [-17.4, -8], [-10.4, -2.4]], [[-5, -7], [-7, -12.4], [-13.8, -15.8], [-14.6, -9.6], [-11, -3]]]
 const FAR_IN = [[[-3, -9.6], [-5, -12], [-10.8, -16], [-8.6, -11.8], [-5.4, -9.4]], [[-1.6, -9], [-2.8, -11.6], [-2.6, -14], [.4, -11.8], [.8, -9]]], NEAR_IN = [[[-8.2, -7.6], [-11.8, -11.2], [-18, -14], [-15.6, -8.4], [-10.8, -4.6]], [[-6.6, -7.6], [-8, -11.4], [-12.4, -13.4], [-12.4, -9], [-10, -5.4]]]
 export function head(s, {part, steel, line}, cock, ears, hot, glow, lit, eyes = 1) {
-  const at = deg => a => spun(a, [-8, 4], deg), tip = a => spun(a, [0, -1], -14), up = at(-32 * cock), p = a => up(tip(a)), n = at(-14 * cock), B = M.bat, of = 1, I = M.iron, rise = ([a, b]) => a.map((q, i) => q.map((v, j) => v + (b[i][j] - v) * (1 - ears))), eye = lit > .1 ? [hot, glow] : [M.eye, 0]
+  const at = deg => a => spun(a, [-8, 4], deg), tip = a => spun(a, [0, -1], -14), up = at(-32 * cock), p = a => up(tip(a)), n = at(-14 * cock), B = M.bat, of = 1, I = M.iron, rise = ([a, b]) => spun(a.map((q, i) => q.map((v, j) => v + (b[i][j] - v) * (1 - ears))), [-3, -7], 38 * cock * (1 - ears)), eye = lit > .1 ? [hot, glow] : [M.eye, 0]
   part(() => steel(n([[-3, 1.4], [-3.4, -2], [-8.4, -2], [-9.6, 0], [-8.6, 1.8]]), of, B), M.batRim, -.8)
   part(() => { steel(p(rise(FAR)), of, B); steel(p(rise(FAR_IN)), -2.4, eyes < .3 ? M.lining : M.batEar) }, M.rim, .8)
   part(() => {
@@ -67,12 +67,14 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   // trigger and guard: what's inside the ring is dark, or the room behind it muddles the finger
   if (!air) steel(arc([[10.6, 12.4], [12, 16], [10.6, 19.8], [6.6, 21.6], [2.4, 20.6], [-.4, 17.6], [-.8, 14]]), 0, M.dark)
   part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]]), .4, SILVER))
-  part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.4, M.iron, {lift: .6}))
+  guard(s, k)
 }
+// The ring round the trigger. When a finger is in it, it's drawn once more over the finger
+export const guard = (s, {part}) => part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.4, M.iron, {lift: -.4}))
 // The grip, in one curve, and a claw at its heel
 export function grip(s, k) {
   const {part, steel, line} = k
-  part(() => { steel([[-11, 7], [-7, 9], [-4, 12.4], ...FRONT, [-17, 33.4], [-23.6, 33], ...BACK.slice().reverse()], GRIP, M.lining); line(BACK.slice(2, 17).map(([x, y]) => [x + 1.2, y + 1.2]), -2.2); line(FRONT.slice(2).map(([x, y]) => [x - .8, y]), -3); wound(s, k) })
+  part(() => { steel([[-11, 7], [-7, 9], [-4, 12.4], ...FRONT, [-17, 33.4], [-23.6, 33], ...BACK.slice().reverse()], GRIP, M.lining); line(FRONT.slice(2).map(([x, y]) => [x - .8, y]), -3); wound(s, k) })
   part(() => { steel([[-24, 31.6], [-12.2, 32.6], [-11, 34.4], [-12.4, 36.6], [-17, 37.6], [-22.6, 37], [-25.4, 35]], GRIP, M.lining); line([[-24.4, 35.4], [-22, 36.6], [-17, 37], [-12.6, 36]], .8) })
 }
 // The light on it, once it's drawn. mine: which dots are its own
