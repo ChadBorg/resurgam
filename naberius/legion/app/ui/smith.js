@@ -18,11 +18,11 @@ const pen = (s, [cx, cy], deg, size = 1, on) => {
   }
 }
 // The numbers become colours; what was cut out is air again. Along the upper edge lies his light, broken here and there, and round all of it one black line; only light has none
-//   edge: his black steel has a pale edge without a gap, as his fur has
+//   edge: his black steel has a pale edge without a gap, as his fur has, and on top it is a little lighter
 const done = (s, edge) => {
   const {w, h, data: d} = s, full = i => d[i * 4 + 3] > 0 && d[i * 4] !== NO, hard = i => full(i) && d[i * 4] >= BASE, put = (i, k) => { d[i * 4] = BASE + KEYS.indexOf(k); d[i * 4 + 1] = d[i * 4 + 2] = 128; d[i * 4 + 3] = 128 }, up = [], round = []
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (full(i)) { const m = d[i * 4] - BASE; const over = d[(i - w) * 4 + 3] ? 1 : 0, below = d[(i + w) * 4] - BASE; if (!full(i - w) && m >= over && m < 5 && !(below >= A && below < A + 5) && grain(x - s.ox + 100 >> 1, 3) < .86) up.push(i) } else if (!d[i * 4 + 3] && (hard(i - 1) || hard(i + 1) || hard(i - w) || hard(i + w))) round.push(i) }
-  for (const i of up) put(i, "G3"); for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] && d[i * 4] === NO) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; if (edge) for (const [i, k] of round.map(i => { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4] - BASE); return [i, n.some(m => m >= PELT - BASE && m < KEYS.length) ? "PR" : "K"] })) put(i, k); else for (const i of round) { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4]).filter(m => m < BASE + KEYS.length), pale = n.filter(m => m === PELT + 4); if (!pale.length) put(i, n.some(m => m >= PELT) ? "PR" : "K") }
+  for (const i of up) put(i, "G3"); for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] && d[i * 4] === NO) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0; if (edge) for (const [i, k] of round.map(i => { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4] - BASE); return [i, n.some(m => m >= PELT - BASE && m < KEYS.length) ? hard(i + w) && !hard(i - 1) && !hard(i + 1) ? "G3" : "PR" : "K"] })) put(i, k); else for (const i of round) { const n = [i - 1, i + 1, i - w, i + w].filter(hard).map(j => d[j * 4]).filter(m => m < BASE + KEYS.length), pale = n.filter(m => m === PELT + 4); if (!pale.length) put(i, n.some(m => m >= PELT) ? "PR" : "K") }
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] >= BASE && d[i] < BASE + KEYS.length) { const c = RGB[d[i] - BASE]; d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = Math.max(1, c[2]) }
   return s.straight()
 }
@@ -229,7 +229,7 @@ const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
   const {m, top, low, drum: [d0, d1, y, h], gem: [gx, gy, gw]} = z, E = fire > .8 ? "B2" : fire > .4 ? "B1" : "B0"
   if (has.step) b.p("P1", [[d0 - 5, low], [d0, low], [d0, y + h + .4], [d1 + 3, y + h + .4], [d1 + 3, y + h + 2], [d0 - 1.6, y + h + 2]])
   if (has.tube) {
-    b.r("P1", m, top, d0 - 2, low); b.r("P2", m + 4, top, d0 - 2, top + 2); b.r("P0", m + 4, low - 1, d0 - 2, low); b.r("P2", m + 6, top - 1, m + 7, top - 1); b.r("L", m + 5, top + 1, m + 9, top + 1); b.r("L", m + 12, top + 1, m + 15, top + 1); b.r("PR", m + 16, top + 1, d0 - 3, top + 1)
+    b.r("P1", m, top, d0 - 2, low); b.r("P2", m + 4, top, d0 - 2, top + 2); b.r("P0", m + 4, low - 1, d0 - 2, low); b.r("P2", m + 6, top - 1, m + 7, top - 1); b.r("L", m + 5, top + 1, m + 9, top + 1); b.r("L", m + 12, top + 1, m + 17, top + 1); b.r("G3", m + 18, top + 1, d0 - 3, top + 1)
     // the notch, and the crack: it forks once
     b.r("NO", m + 10, top, m + 11, top); b.r("K", m + 10, top + 1, m + 11, top + 1); const C = [[gx - gw - 1, gy], [m + 14, gy + 1], [m + 11, gy - .6], [m + 7, gy + .6]], D = [[m + 11, gy - .6], [m + 9, gy + 2.6]]; for (const q of [C, D]) b.l("K", q, 1.6, 1); b.l(E, C.slice(0, 2), 1); b.l(E, D, 1)
   }
