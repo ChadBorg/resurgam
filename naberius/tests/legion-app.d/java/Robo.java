@@ -783,6 +783,25 @@ public class Robo {
         return e;
     }
 
+    /** The Thor's D-pad as an axis, and its sticks at rest. */
+    private static android.view.MotionEvent hat(float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties p = new android.view.MotionEvent.PointerProperties();
+        android.view.MotionEvent.PointerCoords c = new android.view.MotionEvent.PointerCoords();
+        c.setAxisValue(android.view.MotionEvent.AXIS_HAT_X, x);
+        c.setAxisValue(android.view.MotionEvent.AXIS_HAT_Y, y);
+        return android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_MOVE, 1, new android.view.MotionEvent.PointerProperties[] {p}, new android.view.MotionEvent.PointerCoords[] {c}, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0);
+    }
+
+    /** One arrow of the D-pad, as the Thor's own controller says it: that has letters for Android, too. repeat: Android says a held one again and again. */
+    private static KeyEvent arrow(int what, int code, int scan, int repeat) {
+        long now = android.os.SystemClock.uptimeMillis();
+        int source = android.view.InputDevice.SOURCE_KEYBOARD | android.view.InputDevice.SOURCE_DPAD | android.view.InputDevice.SOURCE_GAMEPAD;
+        KeyEvent e = new KeyEvent(now, now, what, code, repeat, 0, 8, scan, 0, source);
+        shadowOf(e).setDevice(new android.view.InputDevice(8, 1, 0, "Odin Controller", 1, 1, "pad", false, source | android.view.InputDevice.SOURCE_JOYSTICK, android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC, null, false, false, false, false, false));
+        return e;
+    }
+
     /** A real mouse over the picture. held: its buttons */
     private static android.view.MotionEvent mouse(int what, int held) {
         long now = android.os.SystemClock.uptimeMillis();
@@ -866,6 +885,24 @@ public class Robo {
             want("and after the question the first press counts", times(world, "18 020000000000", 3), 3);
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
             want("and its end, too", times(world, "18 030000000000", 3), 3);
+
+            // the D-pad is the arrow keys, however Android tells it: as keys, as an axis, and as both at once it's still one press
+            int[][] arrows = {{KeyEvent.KEYCODE_DPAD_UP, 103, 0, -1, 0x220}, {KeyEvent.KEYCODE_DPAD_DOWN, 108, 0, 1, 0x221}, {KeyEvent.KEYCODE_DPAD_LEFT, 105, -1, 0, 0x222}, {KeyEvent.KEYCODE_DPAD_RIGHT, 106, 1, 0, 0x223}};
+            for (int[] d : arrows) {
+                String down = String.format("20 00%02x01", d[1]), up = String.format("20 00%02x00", d[1]);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 0));
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 1));
+                want("the D-pad as a key is the arrow " + d[1] + ", held once", times(world, down, 1), 1);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_UP, d[0], d[4], 0));
+                want("and let go of", times(world, up, 1), 1);
+                cave.get().dispatchGenericMotionEvent(hat(d[2], d[3]));
+                want("as an axis it's the same arrow, also when the lower screen was touched last", times(world, down, 2), 2);
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_DOWN, d[0], d[4], 0));
+                main.get().dispatchKeyEvent(arrow(KeyEvent.ACTION_UP, d[0], d[4], 0));
+                want("still held as an axis: nothing is let go of", times(world, up, 1), 1);
+                cave.get().dispatchGenericMotionEvent(hat(0, 0));
+                want("and then it is", times(world, up, 2) + " " + times(world, down, 2), "2 2");
+            }
 
             main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 17));
             top.dispatchTouchEvent(mouse(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.BUTTON_SECONDARY));
