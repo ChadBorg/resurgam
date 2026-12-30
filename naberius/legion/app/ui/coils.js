@@ -29,9 +29,10 @@ export function wound(H, k = 1, {crown = CROWN, leans = LEANS} = {}) {
 export function* burns(me, H, n = 3) {
   const {s} = me, {left: l, right: r} = s; for (let i = 0; i < n; i++) { me.onSound?.("split"); me.onFeel?.("tap"); s.band = {lit: 1, crack: 3}; H.jerk(.6 + .4 * i); splits(me, ...H.ring, 2 + 2 * i, 1); Object.assign(l, {jaw: .3 + .3 * i, lid: i > 1 ? 1 : .5, ear: 1}); r.ear = .5 * i; for (let j = 0; j < 5 - i; j++) { H.put(); s.band.lit = j < 2 ? 1 : .6; yield 1 } }
 }
+// o: {crown, leans, name}; name: another arm needs another one, for the pictures are kept by it
 // The band bursts, and it goes down his arm in three pulls, each with a jerk through finger, wrist, elbow and shoulder
 export function* tears(me, H, o = {}) {
-  const {s} = me, {a} = H, {left: l, right: r, mid: m} = s; let t = 0; const show = (k, p) => { H.put(); s.armL.tail = turnsAt(k); s.beast = {pose: p, x: OX, y: OY, under: false, t, id: s.stone.turn ? null : "coil" + t}; t++ }
+  const {s} = me, {a} = H, {left: l, right: r, mid: m} = s; let t = 0; const show = (k, p) => { H.put(); s.armL.tail = turnsAt(k); s.beast = {pose: p, x: OX, y: OY, under: false, t, id: s.stone.turn ? null : (o.name || "coil") + t}; t++ }
   me.stop("stone"); me.onSound?.("rips"); me.onFeel?.("thud"); s.band = null; s.stone.turn = 0; lit(me, 1, .6, 1, .5, .5); a.what = "cramp"; a.out = 1; H.jerk(1.6); splits(me, ...H.ring, 10, .9); Object.assign(l, {jaw: 1, lid: 1, ear: 1}); Object.assign(r, {jaw: .4, lid: 1, ear: 1}); Object.assign(m, {lid: .6, tip: -4})
   let was = 0; for (const [to, n, hold, much] of [[.34, 4, 2, 1], [.68, 4, 2, 1.3], [1, 5, 3, 1.7]]) {
     me.onSound?.(to < 1 ? "coils" : "claws"); H.jerk(much); a.how = 1.15; if (was) { splits(me, ...H.wrist, 5, .8); me.onFeel?.("tap") }
@@ -41,7 +42,7 @@ export function* tears(me, H, o = {}) {
 }
 // The other way: the turns run up his arm, the wings close about the stone, and it's the ring again. from: how far down it still is
 export function* tightens(me, H, o = {}) {
-  const {s} = me, {a} = H, {left: l} = s; let t = 0; const show = (k, p) => { H.put(); s.armL.tail = turnsAt(k); s.beast = {pose: p, x: OX, y: OY, under: false, t, id: s.stone.turn ? null : "tight" + t}; t++ }
+  const {s} = me, {a} = H, {left: l} = s; let t = 0; const show = (k, p) => { H.put(); s.armL.tail = turnsAt(k); s.beast = {pose: p, x: OX, y: OY, under: false, t, id: s.stone.turn ? null : (o.name || "tight") + "-" + t}; t++ }
   me.stop("stone"); s.stone.turn = 0; lit(me, 1, .3, 1, .4, .3); a.what = "cramp"; a.out = 1; me.onSound?.("coils"); const n = 17; for (let i = 0; i <= n; i++) { const k = 1 - soft(i / n); a.how = lerp(.6, 1.1, i / n); show(k, flap(wound(H, k, o), .4 * k * Math.sin(i * 1.2), .4 * k * Math.sin(i * 1.2 - 1))); if (i === 5 || i === 11) { H.jerk(1 - .4 * i / n); me.onFeel?.("tap") } if (i > 11) lit(me, ...[1, .3, 1, .4, .3].map(v => v * (n - i) / 5)); yield 1 }
   s.beast = null; s.armL.tail = 0; lit(me, 0, 0, 0, 0, 0); s.band = {lit: 1, crack: 3}; H.jerk(1.2); me.onSound?.("ring"); splits(me, ...H.ring, 5, 1); Object.assign(l, {jaw: .2, lid: .5, ear: .4}); for (let i = 0; i < 5; i++) { H.put(); s.band.lit = 1 - .1 * i; yield 1 } a.out = 0; return H
 }
