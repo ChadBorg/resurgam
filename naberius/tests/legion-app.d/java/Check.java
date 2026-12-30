@@ -352,13 +352,14 @@ public final class Check {
         want("speaking", top.ask("speak").optString("text"), "what the test says");
     }
 
+    private static final Key OURS = text -> {
+        javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+        m.init(new javax.crypto.spec.SecretKeySpec(Text.bytes("only this check knows it"), "HmacSHA256"));
+        return m.doFinal(text);
+    };
+
     /** Reads the film from a pretend PC that signs all it says, but is wrong about each piece from the second megabyte on: so many bytes less, or that far from the right spot. */
     private static String crooked(byte[] film, int less, int beside) throws Exception {
-        Key key = text -> {
-            javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
-            m.init(new javax.crypto.spec.SecretKeySpec(Text.bytes("only this check knows it"), "HmacSHA256"));
-            return m.doFinal(text);
-        };
         java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
         String end = "whole";
         try (java.net.ServerSocket pc = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
@@ -374,7 +375,7 @@ public final class Check {
                     byte[] b = Arrays.copyOfRange(film, from, from + size);
                     String facts = from + " " + size + " " + film.length + " s";
                     s.getOutputStream().write(Text.bytes("HTTP/1.1 200 OK\r\nConnection: close\r\nLegion-File: " + facts + "\r\nContent-Length: " + size + "\r\nLegion: "
-                            + Text.hex(key.sign(Text.bytes("piece\n" + number + "\n200\n" + facts + "\n" + Text.sum(b, 0, size)))) + "\r\n\r\n"));
+                            + Text.hex(OURS.sign(Text.bytes("piece\n" + number + "\n200\n" + facts + "\n" + Text.sum(b, 0, size)))) + "\r\n\r\n"));
                     s.getOutputStream().write(b);
                 } catch (Exception e) {
                     if (pc.isClosed()) return;
@@ -382,7 +383,7 @@ public final class Check {
             });
             t.start();
             Line line = new Line();
-            line.link("127.0.0.1", pc.getLocalPort(), key);
+            line.link("127.0.0.1", pc.getLocalPort(), OURS);
             Pull pull = new Pull(line, shell.turns, shell.hands, new Halt(), "go:/film", "", 0, -1, 3, 10);
             try {
                 for (Line.Piece p; (p = pull.next()) != null; ) got.write(p.bytes, 0, p.length);
@@ -2241,7 +2242,107 @@ public final class Check {
     }
 
     /** The Go looks at this device. */
+    /** The owner here ends it, while over there somebody goes on pressing. stuck: nothing gets out any more, only in. */
+    private static void ends(String what, boolean stuck) throws Exception {
+        List<String> did = java.util.Collections.synchronizedList(new ArrayList<>());
+        Scene.Hears[] who = new Scene.Hears[1];
+        Scene scene = new Scene() {
+            @Override public void ask(String by, Hears hears) {
+                who[0] = hears;
+                hears.yes();
+            }
+
+            @Override public void go(JSONObject can, int kbps) {
+                did.add("go");
+            }
+
+            @Override public void end() {
+                did.add("end");
+                new Halt().sleep(300);
+            }
+
+            @Override public void touch(int what, int finger, int x, int y) {
+                did.add("touch");
+            }
+
+            @Override public void press(int code, boolean down) {
+                did.add("press");
+            }
+
+            @Override public void type(String words) {
+                did.add("type");
+            }
+
+            @Override public void key() {}
+
+            @Override public void rate(int kbps) {}
+
+            @Override public void hold(boolean yes) {}
+
+            @Override public void hush(boolean yes) {}
+        };
+        Line line = new Line();
+        line.link("127.0.0.1", 1, OURS);
+        Shown shows = new Shown(line, shell.hands, new Shown.Home() {
+            @Override public Scene scene() {
+                return scene;
+            }
+
+            @Override public void shown(JSONObject state) {}
+
+            @Override public String kept(String name) {
+                return name.equals("sparing") ? "off" : "";
+            }
+
+            @Override public void log(String words) {}
+        });
+        java.net.ServerSocket door = Ray.door(java.net.InetAddress.getByName("127.0.0.1"));
+        String id = Text.number(32);
+        byte[] key = new byte[32], cover = OURS.sign(Text.bytes("sight\n" + id + "\napp")), seal = new byte[32];
+        for (int i = 0; i < 32; i++) seal[i] = (byte) (cover[i] ^ (key[i] = (byte) (i * 7)));
+        shows.take(new JSONArray().put(Text.object("id", id, "by", "go", "at", "127.0.0.1:" + door.getLocalPort(), "seal", Text.hex(seal))));
+        try (Ray viewer = Ray.await(door, id, key, 10, new Halt())) {
+            want(what + ": it begins", until(() -> did.contains("go"), 5));
+            int[] kinds = {Ray.POINT, Ray.KEY, Ray.TEXT};
+            byte[][] presses = {{0, 1, 100, 0, 100, 0}, {0, 30, 1}, {'a'}};
+            for (int i = 0; i < 3; i++) {
+                final int n = i;
+                new Thread(() -> {
+                    try {
+                        while (true) {
+                            viewer.say(kinds[n], presses[n]);
+                            Thread.sleep(1);
+                        }
+                    } catch (IOException | InterruptedException e) {
+                        // it's over
+                    }
+                }).start();
+            }
+            int[] sent = new int[1];
+            if (stuck) {
+                new Thread(() -> {
+                    for (int i = 0; i < 100; sent[0] = ++i) who[0].picture(java.nio.ByteBuffer.wrap(new byte[1 << 20]), i == 0, i);
+                }).start();
+                int before = -1;
+                while (before != sent[0]) {
+                    before = sent[0];
+                    Thread.sleep(700);
+                }
+                want(what + ": really", sent[0] < 100);
+            }
+            want(what + ": what is pressed over there gets here", until(() -> did.contains("touch") && did.contains("press") && did.contains("type"), 5));
+            Thread ends = new Thread(shows::end);
+            ends.start();
+            ends.join(4000);
+            want(what + ": it is over at once, and says so", ends.isAlive() + " " + shows.busy() + " " + shows.state().optString("state"), "false false none");
+            Thread.sleep(300);
+            want(what + ": nothing is pressed here after the end", did.get(did.size() - 1), "end");
+        }
+    }
+
     static void shown() throws Exception {
+        ends("ended here", false);
+        ends("ended here on a line that is stuck", true);
         top.clear();
         world.ask("look");
         want("asked for from the Go: the owner here is asked", until(() -> seen().equals("asking") && fake.screen != null && fake.screen.who != null, 10) && fake.screen.by.equals("your Go"));
