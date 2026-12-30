@@ -78,10 +78,19 @@ export const stands = (n, l) => { const t = l ? performance.now() - l.at : 1e9; 
 export const sways = n => { const f = DANCE[n % DANCE.length]; return f === DANCE[(n - 1) % DANCE.length] ? null : [0, .12, -.1, -.18][f] }
 const WAX = ["..v.k....", "..wvvwv..", "..vwvuv..", "..uvuut..", "..uvutr..", "..tvtrq..", "..rttrq..", ".uutrquu.", "rttuttttq", "zzzzzzzzz"], COLD = {w: "#5c2c2e", v: "#4f2529", u: "#45202a", t: "#3a1a20", r: "#2b131a", q: "#1d0c12", z: "#0c0407"}, HOT_WAX = {w: "#ffa75e", v: "#f26a3c", u: "#d6382f", t: "#b51d30", r: "#8a1428", q: "#5e0d1d", z: "#0c0407"}, tones = from => { const t = from ? FIRE[from].tones : CANDLE; return {1: "#" + t[1], 2: "#" + t[2], 3: "#" + t[3], 4: "#" + t[4]} }
 export const candle = () => canvas(9, 24, "candle")
-export const burn = (c, i, from) => { i = c.shape = step(c.shape, i); const name = "fire" + i + from; if (c.now === name) return c; c.now = name; if (cuts.has(name)) return stamp(c, name); rows(c, [...SHAPES[i].map(r => "." + r), ...WAX], {...tones(from), k: "#1b1016", ...HOT_WAX}, 0, 5); keep(name, c); return c }
+// On its way to a row of another colour its fire isn't swapped. Once the wick is across the joint between the two the foot of the flame has the new colour, then its tip, and the light on the stone last. far: how many points are still to go, 0: it stands. Gives the colours of [foot, tip, light]
+export const dyes = (c, want, far) => {
+  const d = c.dye ||= [want, want, want]; far = Math.abs(far); if (far >= 11) { d[2] = d[1]; d[1] = d[0] } else { d[0] = want; if (far < 6.5) d[1] = want; if (far < 4) d[2] = want } return d
+}
+const half = SHAPES.map(s => { const top = s.findIndex(r => /[1-4]/.test(r)); return top + (s.length - top >> 1) })
+// tip: whose colour its upper half has, if it's another one
+export const burn = (c, i, from, tip = from) => {
+  i = c.shape = step(c.shape, i); const two = tip !== from, name = "fire" + i + from + (two ? " " + tip : ""); if (c.now === name) return c; c.now = name; if (cuts.has(name)) return stamp(c, name)
+  const t = tones(tip); rows(c, [...SHAPES[i].map((r, y) => "." + (two && y < half[i] ? r.replace(/[1-4]/g, k => +k + 4) : r)), ...WAX], {...tones(from), 5: t[1], 6: t[2], 7: t[3], 8: t[4], k: "#1b1016", ...HOT_WAX}, 0, 5); keep(name, c); return c
+}
 // Out: the wax is cold, a thread of smoke comes off the wick. ember: 0 to 3, how much it glows while somebody blows on it
 export function smoke(c, n, ember = 0) {
-  c.now = ""; c.shape = null; rows(c, WAX, {...COLD, k: "#4a3f48"}, 0, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
+  c.now = ""; c.shape = c.dye = null; rows(c, WAX, {...COLD, k: "#4a3f48"}, 0, 14); const g = c.getContext("2d"), dot = (x, y, k) => { g.fillStyle = k; g.fillRect(x, y, 1, 1) }
   for (let k = 0; k < 12; k++) { const x = 4 + Math.round((.3 + k * .13) * Math.sin(k * .62 - n * .7)), thin = k > 7 && (k + n) % 3 === 0; if (!thin) dot(x, 13 - k - (ember ? 1 : 0), k < 4 ? "#5a525e" : k < 8 ? "#3f3945" : "#2a2630") }
   if (ember) { dot(4, 14, ["", "#8e2a12", "#e0581a", "#ffa033"][ember]); if (ember > 1) dot(4, 13, ["", "", "#7a1d08", "#e0581a"][ember]) } return c
 }
