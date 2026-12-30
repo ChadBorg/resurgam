@@ -16,7 +16,8 @@ const rings = me => (me.s.grand ? lends : becomes)(me), gives = me => (me.s.gran
 const PLANT = [-78, 7], LAP = -34, FAR = 27, HOME = {elbow: [60, -55], wrist: [54, -46]}
 // The room's shadows: where each one lives, and its way over the floor to a place. They come from wherever it's dark
 const PLACES = [[[-52, -24], [-70, -14], [-60, 0]], [[56, -26], [76, -14], [62, 2]], [[-104, -26], [-112, -8], [-84, 8]], [[118, -16], [104, 2], [70, 12]], [[-120, 16], [-86, 20], [-46, 16]], [[112, 22], [70, 22], [34, 17]], [[4, -18], [-8, -10], [6, -4]], [[-113, -168], [-108, -110], [-110, -46], [-92, 4]], [[111, -168], [103, -110], [104, -40], [86, 6]]]
-const WIDE = [10, 10, 10, 10, 9, 9, 8, 11, 11], shadows = to => PLACES.map((p, i) => ({way: [...p, [to[0] + (p[p.length - 1][0] < to[0] ? -14 : 14) * (i === 6 ? 0 : 1), to[1] + 5]], k: 0, tail: .55, seed: i + 1, wide: WIDE[i], to}))
+const WIDE = [10, 10, 10, 10, 9, 9, 8, 11, 11]
+export const shadows = to => PLACES.map((p, i) => ({way: [...p, [to[0] + (p[p.length - 1][0] < to[0] ? -14 : 14) * (i === 6 ? 0 : 1), to[1] + 5]], k: 0, tail: .55, seed: i + 1, wide: WIDE[i], to}))
 // The papers on the staff: thrown up, folded over, back, and still. Each at its own beat
 const BEATS = [[[40, 1], [66, 2], [48, 2], [10, 2], [-26, 2], [-12, 2], [18, 3], [6, 3], [-5, 3], [0, 1]], [[-30, 1], [-58, 1], [-72, 2], [-30, 3], [14, 2], [22, 2], [-10, 2], [-14, 3], [5, 3], [0, 1]], [[24, 2], [58, 1], [70, 3], [36, 2], [-8, 3], [-24, 2], [8, 3], [10, 3], [0, 1]], [[-44, 1], [-64, 3], [-40, 1], [12, 2], [26, 3], [2, 2], [-14, 3], [0, 1]]]
 export function flaps(me, much = 1) { const f = me.s.staff; f.fly = [...f.fly]; BEATS.forEach((b, i) => { me.stop("paper" + i); me.run((function* () { yield [1, 2, 4, 3][i]; for (const [v, n] of b) { f.fly[i] = v * much; yield n } })(), "paper" + i) }) }
@@ -173,7 +174,7 @@ export function* back(me) {
   glows(me, 1); for (const [d, tip, n] of [[1, -4, 2], [15, 0, 1], [12, 3, 3], [13, 4, 6]]) { g.does = d; g.tip = tip; yield n } g.does = 14; g.tip = 0; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); shakes(me, x, .6); dust(me, x, Y + 7, 18, 8); s.blow = [x, Y - 3]; s.wind = 2; s.seals = [seal]
   const long = 20, runs = s.runs = shadows([x, 6 + Y]).filter((_, i) => i !== 6); for (let t = 0; t <= long; t++) { seal.k = Math.min(1.2, .3 + t * .25); s.pale = 1 + .6 * Math.min(1, t / 5); runs.forEach((o, i) => { o.k = clamp((t - i * .3) / (long * .6), 0, 1); o.tail = o.k < 1 ? .5 : .25 }); s.grown = Math.round(24 * clamp((t - 1) / (long - 2), 0, 1) ** .9) / 24; s.flame = t >> 1 & 3; yield 1 }
   s.grown = 1; yield 5; s.runs = null; me.onSound?.("gone"); for (const k of [3, 7, 11]) { s.poured = k / 12; yield 1 }
-  yield* seated(me, seal, 16); if (me.evening?.may()) { me.keeps = true; return } yield 8; yield* gives(me)          // tonight his big scene comes: the ring stays on his hand (evening.js)
+  yield* seated(me, seal, 16); yield 8; yield* gives(me)
 }
 // Somebody has sent something: the dark has him in five moments, whatever he's doing, and he's in his chair before a second is over. Once he sits there the ring has to look after itself: it's his staff again in eight pictures, beside whatever he does
 function* fetched(me) {
@@ -273,11 +274,16 @@ export const DO = {
 // The flock's heads go with him where he walks, also when the chair hides him; the flames bow a little
 function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = before(g.y) ? {0: -98, 1: 88, 8: -66} : {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) bows(me, k, g.flip ? 1 : -1) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
-export function* about(me, {called = () => false, rounds = 0} = {}) {
+export function* about(me, {called = () => false, rounds = 0, ring = false} = {}) {          // ring: not for a walk, see takes()
   me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; if (me.s.grand && !LENDS) yield* burns(me, {called}); yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
-  me.keeps = false; if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
-  if (me.keeps) { me.keeps = false; return yield* me.evening.plays() }
+  me.keeps = false; if (yield* unless(me, called, ring ? takes(me) : goes_round(me, rounds, called))) return yield* home(me)
+  if (me.keeps) { me.keeps = false; if (me.evening) yield* me.evening.plays(); return }
   yield* waits(P(20), called); if (called()) return; yield* E.opens(me); yield* E.resumes(me)
+}
+// When his big scene comes (evening.js) he doesn't get up to walk. He makes the ring out of his staff and goes into the dark with it; for a second his chair is empty; then he comes out of it as at the end of every round, and the ring stays on his hand. If it mustn't come after all, the ring is his staff again as ever
+function* takes(me) {
+  yield* stands_up(me); yield* grasps(me); yield* leaves(me, yield* rings(me)); yield 20; me.onSound?.("gone"); yield 3; yield* seated(me, {k: 1.2, foot: PLANT, heat: 1, inside: true}, 16)
+  if (!me.evening || me.evening.may()) { me.keeps = true; return } yield 8; yield* gives(me)
 }
 function* goes_round(me, rounds, called) {
   yield* stands_up(me); yield* grasps(me); yield* leaves(me, yield* rings(me)); yield 8; for (const o of me.flock) if (o.r.on === "a" || o.r.on === "b") { me.stop("shuffle" + o.i); me.run(shuffles(me, o), "shuffle" + o.i) } yield* arrives(me); yield* shelves(me)
@@ -289,12 +295,13 @@ function* goes_round(me, rounds, called) {
 }
 // How he'll look on his next round, drawn while he still sits and reads: a small piece for each yield, whoever asks takes as many as there's time for. A second one of him walks through it on a stage that shows nothing. He may be taken away in the middle of it, then the rest is drawn on the way.
 // What's there already is asked for as well, so that it isn't let go of just before it's needed
-export function* makes(stage, life) {
-  life.plan ??= Math.floor(life.rand() * 1e9); const me = new Life(1, {born: true}), {s} = me, seen = new Set(), list = [], nothing = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}; Object.assign(me, {plan: life.plan, tended: life.tended, heard: life.heard, rand: me.rand}); s.book.lean = life.s.book.lean
+// ring: the same for the short way to the ring, without a walk
+export function* makes(stage, life, ring = false) {
+  if (!ring) life.plan ??= Math.floor(life.rand() * 1e9); const me = new Life(1, {born: true}), {s} = me, seen = new Set(), list = [], nothing = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}; Object.assign(me, {plan: life.plan, tended: life.tended, heard: life.heard, rand: me.rand}); s.book.lean = life.s.book.lean
   const want = (key, make, ...first) => { if (!seen.has(key)) { seen.add(key); if (!stage.needs(key)) list.push([key, make, first]) } }, part = (key, make, once) => { if (!once && !/^(hang|toes|fl|spark|wax|stone|staff|grand|chair|skull|feet)/.test(key) || !once && s.staffX != null && key.startsWith("staff")) want(key, make); return nothing }, dry = {part, drawn: part, start() {}, sprite() {}, dot() {}, finish() {}}
   // Each one is painted while he still stands as he was drawn: some look at him only then, and would come out with the next page or the next breath under their old name
   const paints = function* () { while (list.length) { const [key, make, first] = list.shift(); for (const f of first) { f(); yield key } stage.drawn(key, make); yield key } yield }
-  me.run((function* () { yield* about(me); lap(s); s.band = {lit: 1, crack: 3}; if (!s.grand) s.gone_staff = true; me.up = true; yield* lets(me); me.up = false })(), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
+  me.run((function* () { yield* about(me, {ring}); lap(s); s.band = {lit: 1, crack: 3}; if (!s.grand) s.gone_staff = true; me.up = true; yield* lets(me); me.up = false })(), "show"); for (let n = 1; me.acts.some(a => a.name === "show"); n++) {
     me.step(); if (!me.up) continue; const {breath} = s, page = s.book.n; for (s.breath of new Set([0, 1, breath])) { if (s.goer) want(...walks(s)); if (s.shelf) want(...shelved(s)); yield* paints(); if (!s.goer && !s.shelf || s.seals || s.column || s.kept) for (const n of s.book.one && !s.away ? [0, 1, 2, 3] : [page]) { s.book.n = n; draw(dry, me.state); yield* paints() } s.book.n = page } s.breath = breath;          // he may be at any page when he shuts his book, and when he opens it again
   }
 }
