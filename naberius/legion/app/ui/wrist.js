@@ -9,7 +9,8 @@ export function ends([ex, ey], [wx, wy], back = WRIST.back) { const x = wx - ex,
 export const drawn = ([ex, ey], [wx, wy]) => [wx, wy - (WRIST.on ? HANDS.lie[4] * min(1, hypot(wx - ex, wy - ey) / 7) : 0)]          // on the arm of his chair the forearm points at us: there the cloth goes up on the picture
 export const cloth = (a, wrist = a.wrist) => WRIST.on && a.what === "lie" ? drawn(a.elbow, wrist) : WRIST.on && a.what in HANDS ? ends(a.elbow, wrist, HANDS[a.what][4]) : wrist          // a: an arm as it stands in the state
 // Which way a hand goes on from the wrist, on which side its little finger is, how far the wrist goes to that side and to the thumb's, how far in the hand begins, and how far the cloth gives way there
-export const HANDS = {push: [[1, .06], [0, 1], [5, 4.8], 2.4, 11], scratch: [[-.1, -1], [1, 0], [5, 4.8]], staff: [[1, 0], [0, 1], [6.2, 5.8], 2, 12.6], case: [[0, 1], [1, 0], [6.8, 6.2], 2], hang: [[0, 1], [1, 0], [5, 4.6]]}
+export const HANDS = {push: [[1, .06], [0, 1], [5, 4.8], 2.4, 11], scratch: [[-.1, -1], [1, 0], [5, 4.8]], staff: [[1, 0], [0, 1], [6.2, 5.8], 2, 12.6], case: [[0, 1], [1, 0], [6.8, 6.2], 2], hang: [[0, 1], [1, 0], [5, 4.6]],
+  swing: [[-.98, .2], [.2, .98], [5.2, 5]], lift: [[.8, .6], [.6, -.8], [5, 4.8], 1], edge: [[.15, -.99], [.99, .15], [5.8, 4.4]], pinch: [[-.35, -.94], [.94, -.35], [5.2, 4.8]], cramp: [[0, -1], [-1, 0], [6.2, 5.8], 1], under: [[-1, .1], [0, 1], [4.8, 4.4], 4]}
 export const gape = what => max(8.2, max(...HANDS[what][2]) + 2.8)          // how wide the cuff is at its mouth, to each side: always wider than the arm in it
 // His hands while he sits
 Object.assign(HANDS, {
