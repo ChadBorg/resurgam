@@ -1,4 +1,4 @@
-// The stone of the wall behind the buttons, and of the buttons themselves: how it's worn, where it catches the light, how it cracks through its joints and how blood closes it again.
+// The stone of the wall behind the buttons, and of the buttons themselves: how it's worn and where it catches the light.
 import {grain, soft, cloud} from "./paint.js"
 import {FIRE} from "./light.js"
 import {LIT} from "./wall.js"
@@ -32,28 +32,3 @@ export const step = (b, v, quiet, more = 0) => { const l = Math.round(b.base + v
 export function stone(w, h, id = 0, {base = 2.6, out = 0, quiet = false, more = 0} = {}) { const b = {id, w, h, out, base}; return Int8Array.from(face(b), v => (v > 8 ? -1 : step(b, v, quiet, more))) }
 // What lies between the bricks: mortar, a little lighter where it's still whole, with crumbs, and black where it has fallen out
 export const mortar = (x, y) => { const v = cloud(x * .05 + 60, y * .08 + 20, 2); return v > .56 ? 0 : v > .44 ? 1 : grain(x, y) > .8 ? 3 : 2 }
-// The way of a crack through a wall, from the middle outwards: [x, y, how far along it lies, along a course or down]. It never goes through a stone, only through the joints: along under a brick, down at its end, along again. Two arms to each side, one up and one down
-// joints: the rows where the joints lie, from the top down. ends(r): the columns of the upright joints in the course that ends at joints[r]. box: [x0, y0, x1, y1], further it doesn't go
-export function stairs(cx, cy, seed, joints, ends, [x0, y0, x1, y1], length = 74) {
-  const line = joints.reduce((m, y, i) => (Math.abs(y - cy) < Math.abs(joints[m] - cy) ? i : m), 0), out = [], put = (x, y, d, along) => { if (x >= x0 && x < x1 && y >= y0 && y < y1) out.push([x, y, d, along]) }
-  for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
-    let x = cx, r = line, d = 0; const far = length * (.84 + .32 * grain(seed, dx + dy * 3 + 9)), first = length * (.12 + .2 * grain(seed, dx * 5 + dy + 20))
-    for (let n = 0; n < 9 && d < far; n++) {
-      const to = ends(dy > 0 ? r + 1 : r).filter(e => (e - x) * dx > (n ? 3 : first)).sort((a, b) => (a - b) * dx)[0]; if (to === undefined) break
-      for (; x !== to && d < far; x += dx, d++) put(x, joints[r], d / far, true); if (d >= far) break
-      const y1 = joints[r + dy]; if (y1 === undefined) break; for (let y = joints[r]; y !== y1 && d < far; y += dy, d++) put(x, y, d / far, false); r += dy
-    }
-  }
-  return out
-}
-// How a crack looks just now. s: {crack: how far it has run, 0 to 1; gape: how wide; glow: how much shines through; blood: how far it has run in from the ends; dry: 0 to 1; dim: half the light; by: [x, half its width], something passes behind and takes the light away}
-// Calls set(x, y, v) for each dot, the later one wins: 1 is black, 2 to 4 light, 10 to 12 blood. Its colour: hue(v, head)
-export function seam(way, seed, {crack = 1, gape = 0, glow = 0, blood = 0, dry = 0, dim = false, by = null}, set) {
-  for (const [a, b, d, along] of way) {
-    if (d > crack) continue; const x = a + (!along && soft(b * .4 + seed, a) > .58 ? 1 : 0), y = b + (along && soft(a * .3 + seed, b) > .6 ? 1 : 0), g = gape * (1.25 - 1.3 * d / Math.max(.2, crack)) + .5 * (soft(x * .21 + seed, y * .21) - .5), n = g > .8 ? 3 : g > .42 ? 2 : 1, wet = blood > 0 && 1 - d < blood * 1.1
-    const light = glow * (1.1 - d) * (.25 + 1.25 * soft(x * .17, y * .17 + seed)) * (by ? Math.min(1, Math.max(0, Math.abs(x - by[0]) / by[1] - .6)) : 1), l = light < .3 ? 0 : light < .52 ? 2 : light < .84 || dim ? 3 : 4
-    for (let j = 0; j < n; j++) set(along ? x : x + j, along ? y + j : y, 1)
-    if (wet) for (let j = 0; j < Math.min(2, n); j++) set(along ? x : x + j, along ? y + j : y, 10 + (dry > .7 ? 0 : dry > .35 ? 1 : j ? 1 : 2 + (soft(x * .3, y * .3) > .62))); else if (l) set(x + (!along && n > 2 ? 1 : 0), y + (along && n > 2 ? 1 : 0), Math.min(l, n + 2))
-  }
-}
-export const hue = (v, head = "box") => (v >= 10 ? BLOOD[v - 10] : v >= 2 ? GLOW[head][v - 2] : TONE[0])
