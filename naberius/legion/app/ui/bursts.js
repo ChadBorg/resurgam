@@ -4,7 +4,7 @@
 // n: the picture, 24 a second. 0 is the staff as staff.js draws it, LONG the grand one as grander.js draws it. 0,0 is where its foot stands
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
 import {staff, crystal, visage, wood, TWIGS, SLIPS, SIGN, ORB, STANDS, END, LEG} from "./staff.js"
-import {grander, stone, scream} from "./grander.js"
+import {grander, stone, splinters} from "./grander.js"
 import {hides, HIDES, REST as STILL, beat} from "./hides.js"
 import {skull} from "./skull.js"
 import {ash, rests} from "./great.js"
@@ -48,8 +48,8 @@ const STONE = [[14, .3], [15, .36], [17, .36], [18, .5], [19, .47], [21, .62], [
 const FRONT = [[35, -58], [38, -56], [39, -54], [41, -47], [43, -47], [44, -39], [46, -39], [47, -31], [49, -31], [50, -23], [52, -23], [53, -14], [54, -14], [57, 8], [58, 20]]          // how far down the wood has split: a jerk for every vertebra, and a rest after it
 const PUSHES = [36, 41, 44, 47, 50, 53, 57], swells = n => { const i = PUSHES.findLastIndex(v => v <= n), to = PUSHES[i + 1] ?? 58; return i < 0 ? 0 : clamp((n - PUSHES[i]) / (to - PUSHES[i])) }
 // the head: where its chin sits on the neck, how large it is, how far it's thrown back, how wide its jaw is torn open
-const CHIN = [[63, [2, -92]], [64, [1, -95]], [65, [0, -101]], [66, [-1, -107]], [68, [0, -103]], [72, [0, -103]], [86, [1, -102.5]]], BIG = [[63, .74], [64, .86], [66, 1.12], [68, 1.06], [80, 1.03], [86, 1]], BACK = [[63, 0], [64, -2], [66, -9], [68, -6], [71, -6], [75, 1.4], [80, -1.4], [86, 0]], JAW = [[63, 0], [64, 5], [66, 13], [68, 10], [81, 10], [84, 6], [87, 0]]
-const HORN = [[71, 0], [72, .2], [73, .36], [76, .32], [77, .5], [78, .66], [80, .62], [81, .78], [82, .95], [83, 1.04], [85, 1]], WING = [[72, 0], [73, .2], [74, .4], [77, .36], [78, .54], [79, .72], [81, .68], [82, .82], [83, .97], [84, 1.03], [86, 1]]
+const CHIN = [[63, [2, -92]], [64, [1, -95]], [65, [0, -101]], [66, [-1, -107]], [68, [0, -103.6]], [72, [0, -103]], [86, [1, -102.5]]], BIG = [[63, .74], [64, .96], [66, 1.12], [68, 1.06], [80, 1.03], [86, 1]], BACK = [[63, 0], [64, -2], [66, -9], [68, -7], [72, -7.8], [76, 1.4], [80, -1.4], [86, 0]], JAW = [[63, 0], [64, 5], [66, 12.4], [68, 10], [70, 10.6], [72, 13.4], [74, 11], [81, 10], [84, 6], [87, 0]]
+const SNAPS_AT = 72, WEEPS = [[66, 0], [74, 1], [82, 1], [87, 2]], HORN = [[71, 0], [72, .2], [73, .36], [76, .32], [77, .5], [78, .66], [80, .62], [81, .78], [82, .95], [83, 1.04], [85, 1]], WING = [[72, 0], [73, .2], [74, .4], [77, .36], [78, .54], [79, .72], [81, .68], [82, .82], [83, .97], [84, 1.03], [86, 1]]
 const poseOf = (f, n) => { const c = CRAMPS[f], b = SNAPS[f]; if (n < c) return REST[f]; if (n < b) { const k = ease((n - c + 1) / 2), t = .5 * Math.sin(n * 2.7 + c); const grip = f === "L" ? CRAMP.L.map((p, i) => two(p, CLASP[i], ease((keys(STONE, n) - .36) / .4))) : CRAMP[f]; return REST[f].map((p, i) => { const q = two(p, grip[i], k); return i > 1 ? [q[0] + t * (i > 3 ? 0 : 1), q[1]] : q }) }
   const k = n === b ? .6 : n === b + 1 ? 1.12 : n === b + 2 ? .94 : 1, u = n - b, jerk = n - 44, turn = R * (u < 2 ? 0 : (f === "R" ? 17 : 8) * Math.exp(-u / 26) * Math.sin(u * .4) + (f === "R" && jerk > 0 ? 15 * Math.exp(-jerk / 6) * Math.sin(jerk * .75) : 0)), C = Math.cos(turn), Q = Math.sin(turn), at = (f === "L" ? CLASP : CRAMP[f]).map((p, i) => two(p, SNAP[f][i], k)), [x0, y0] = at[2]
   return at.map(([x, y], i) => (i < 3 ? [x, y] : [x0 + (x - x0) * C - (y - y0) * Q, y0 + (x - x0) * Q + (y - y0) * C])) }          // by its sinews it swings to and fro, and the blow under his fist throws it once more
@@ -107,13 +107,14 @@ function skin(s, n, [x0, y0]) {
 }
 // Then it falls the length of the neck and is caught: where its upper end is, by picture. The last thing that comes are the signs, from the top down
 const NARROW = HIDES.find(h => h.key === "narrow"), HOME = [NARROW.x + NARROW.fall[0], NARROW.y + NARROW.fall[1]], SLIDES = [[80, 0], [82, .1], [84, .45], [86, 1.06], [88, .96], [90, 1]], BURNS = [[86, 0], [97, 60]], SETTLES = [[87, 0], [89, .5], [92, -.3], [95, 0]], RESTS = 87          // from this picture on it hangs, stands and looks as grander.js draws it
-// chin: where it sits on the neck, back: how far it's thrown back
-const there = (s, [x, y], k, back, draw) => { const c = Math.cos(back * R), q = Math.sin(back * R); s.straight(); s.m = [k * c, k * q, -k * q, k * c, x + 43.5 * k * q, y - 43.5 * k * c]; s.s = k; draw(); s.straight() }
 let bones; const under = () => bones ||= (() => { const s = new Sheet(40, 46, 20, 149); skull(s, {red: RED}); skull(s, {red: RED, over: true}); return s })()
-// The head while it moves: skull.js draws it dot by dot where it sits on the staff, here it's carried to where it is, larger and thrown back, with the root of its horn, which comes later. chin: where it sits on the neck, k: how large, back: how far it's thrown back, o: what skull.js wants to know
-function carried(s, [x, y], k, back, o) {
-  const h = new Sheet(72, 96, 36, 156); skull(h, o); h.group(() => { h.poly([[7, -141], [12, -147], [18, -148.6], [21.6, -145], [21, -138], [17.6, -132], [12, -134]], M.pelt, {puff: 3, lift: 0}); h.line([[10, -145], [16, -143], [20.6, -139]], 1, M.dark, {lift: 0}) }, M.batRim, -.6); skull(h, {...o, over: true}); const c = Math.cos(back * R), q = Math.sin(back * R), mx = x + 43.5 * k * q, my = y - 43.5 * k * c
-  for (let Y = Math.floor(my - 14); Y < my + 76; Y++) for (let X = Math.floor(mx - 44); X < mx + 44; X++) { const dx = X + .5 - mx, dy = Y + .5 - my, i = (Math.floor((dy * c - dx * q) / k - 146 + h.oy) * h.w + Math.floor((dx * c + dy * q) / k + h.ox)) * 4; if (h.data[i + 3]) s.put(X + s.ox, Y + s.oy, h.data[i], 0, 0, (h.data[i + 3] - 128) / 16) }
+// What is left of the string that snaps: it whips into the mouth, back out of it, swings, dries up, and in the end it's the short piece that skull.js draws. In the staff's own dots
+const WHIP = [[72, [[10, -122], [8, -113], [2, -106], [-4, -106]]], [73, [[10, -122], [10, -114], [6, -106], [0, -101]]], [74, [[10, -122], [12, -115], [13, -108], [10, -102]]], [75, [[10, -122], [12, -116], [15, -111], [16, -106]]], [77, [[10, -122], [10, -118], [9, -114], [8, -110]]], [79, [[10, -122], [11, -118], [12, -115], [12, -112]]], [81, [[10, -122], [10, -119], [9, -116], [8, -114]]], [84, [[10, -122], [10, -121], [10, -120], [10, -119]]]]
+// The head while it moves: skull.js draws it dot by dot where it sits on the staff, here it's carried to where it is, larger and thrown back. First the face; over: what lies before the stone: the splinters of its crown, the root of its horn, which comes later, and its brow. chin: where it sits on the neck, k: how large, back: how far it's thrown back, o: what skull.js wants to know
+function carried(s, [x, y], k, back, o, over = false) {
+  const h = new Sheet(72, 96, 36, 156); if (over) { splinters(h); h.group(() => { h.poly([[7, -141], [12, -147], [18, -148.6], [21.6, -145], [21, -138], [17.6, -132], [12, -134]], M.pelt, {puff: 3, lift: 0}); h.line([[10, -145], [16, -143], [20.6, -139]], 1, M.dark, {lift: 0}) }, M.batRim, -.6) } skull(h, {...o, over}); if (!over && o.whip) { h.line(smooth(o.whip, 5, false), [1.8, 1.6, 1.4], M.claw, {lift: 5}); const [x, y] = o.whip[3]; h.dot(x, y, M.tongue, 5, 2, 2); h.dot(10, -122, M.tongue, 0, 1, 2) }
+  const c = Math.cos(back * R), q = Math.sin(back * R), mx = x + 43.5 * k * q, my = y - 43.5 * k * c
+  for (let Y = Math.floor(my - 14); Y < my + 76; Y++) for (let X = Math.floor(mx - 44); X < mx + 44; X++) { const dx = X + .5 - mx, dy = Y + .5 - my, i = (Math.floor((dy * c - dx * q) / k - 146 + h.oy) * h.w + Math.floor((dx * c + dy * q) / k + 1 + h.ox)) * 4; if (h.data[i + 3]) s.put(X + s.ox, Y + s.oy, h.data[i], 0, 0, (h.data[i + 3] - 128) / 16) }
 }
 // The skin of the palm. Before it tears: stretched over the grand head that wants out, and one knows it already: its slanting brows, its fangs, the roots of horn and wing. No holes, the skin is still whole; only behind its eyes something glows. k: how far it bulges, seam: how far it has begun to split, 0 to 1
 function veiled(s, x, y, k, seam = 0) {
@@ -132,7 +133,7 @@ function veiled(s, x, y, k, seam = 0) {
   if (seam) { const l = [[1, -32], [3, -28.4], [-.8, -25], [1.8, -21], [-1.6, -17], [.8, -13], [-1, -9], [1.2, -4], [-.6, 1], [.6, 6]], n = Math.max(2, Math.ceil(l.length * seam)); L(l.slice(0, n), 1.8, -1, M.eye); L(l.slice(0, n), 1, 1.4, M.ember) }
 }
 // from this picture on the small face in the palm swells into the large one
-const SWELLS = 45, NEW = true
+const SWELLS = 45
 // Under the jaw the rest of it lies in folds round the neck, torn at its edge, and dries up
 function collar(s, n, x = 1, y = -96) {
   const k = mix(1, 0, ease((n - TEARS - 10) / 10)); if (k < .08) return; const p = [[-9, -9], [-12, -3], [-9.4, 1], [-11, 8], [-6, 5], [-4, 14], [-.6, 6], [3, 11], [4.6, 4], [9, 6], [7.6, 0], [9.4, -6], [4, -10]].map(([u, v]) => [x + u * (.5 + .5 * k), y + v * k])
@@ -185,8 +186,10 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   if (n < DROPS.R) old(() => { for (const at of [29, 36, 45]) { const u = n - at, [x, y] = [16.6, -102 + .3 * u * u]; if (u >= 0 && y < -66) s.dot(x, y, M.eye, u ? .8 : -.4, 1, u > 3 ? 3 : 2) } })          // what hangs there drips
   remains(s, n)
   if (burst) {
-    collar(s, n); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = (keys(JAW, n) + (n > 67 && n < 83 ? .9 * Math.sin(n * 1.9) + .4 * Math.sin(n * .7) : 0)) / 11          // as long as it screams its jaw shakes
-    if (n < 80) skin(s, n, cheek); if (wide > .1) NEW ? carried(s, chin, big, back, {red: RED, open: wide, torn: n >= 66 ? 1 : 0, weeps: clamp((n - 67) / 8), squeeze: 1}) : there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
+    collar(s, n); if (n < 80) skin(s, n, cheek)
+    // as long as it screams its jaw shakes. It tears its mouth open twice: the second time one of the two strings in the corner of it is stretched too far and snaps, and that one hangs from then on. At the end the blood on its cheek has run off, its eyes open, and the fire in the dead one comes back
+    const o = {red: RED, hot: .4 * lit, open: (keys(JAW, n) + (n > 74 && n < 83 ? .9 * Math.sin(n * .9) + .3 * Math.sin(n * 1.9) : 0)) / 11, torn: n < SNAPS_AT ? 0 : 1, weeps: keys(WEEPS, n), squeeze: n < 85 ? 1 : 0, whip: n >= SNAPS_AT && n < 84 && rows(WHIP, n), eye: n < 85 ? 1 : n < 86 ? .45 : .8}, [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1)
+    carried(s, chin, big, back, o); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back}); if (n >= 71) lay(s, new_(["bone"], {horn: keys(HORN, n), face: "scream"}), (x, y) => x > 8 || y < -150); carried(s, chin, big, back, o, true)
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
