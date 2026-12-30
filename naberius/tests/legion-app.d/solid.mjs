@@ -59,7 +59,7 @@ let calls = 0; for (const seed of [2, 7]) { const ups = []; round(seed, {look: (
 took("called")
 // ---- the secret ones. In the first of them only a shadow on the wall walks, and it's painted by the graphics chip: he sits
 let secret = 0; globalThis.Shell = {clock: () => 0, feel() {}, tell() {}, sound() {}, hush() {}, tune() {}}
-for (const name of ["02", "03", "04", "05"]) {
+for (const name of ["02", "03", "04", "05", "09", "10"]) {
   const {Below} = await U(`rare/${name}.js`), l = new Life(3, {born: true}); build(stage); for (let i = 0; i < 60; i++) l.step(); const b = new Below({stage, life: l, ear: {says() {}, empties() {}}}, {seed: 5}), a = l.run(b.play(), "show"); if (name !== "03") for (const _ of b.makes()); let last = null
   for (let n = 1; !a.over && n < 1600; n++) { l.step(); b.step?.(n); if (name === "03" && !l.s.away && n < 700) continue; stage.calls = []; if (name === "03") draw(stage, l.state); else b.paint(n); const o = counts(stage.calls); secret++; if (o.wood && o.wood < o.both) say(`secret ${name}, picture ${n}: of ${o.both} dots he has at the chair ${o.wood} are behind it, and the others before it`); if (last && last.both && o.both && !last.wood !== !o.wood) say(`secret ${name}, picture ${n}: he changes sides at the chair`); last = o }
 }
