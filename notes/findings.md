@@ -302,3 +302,18 @@ Steam talks to him only while its debugging port is open, which Decky's installe
 - **Fixed on the Go, 03:10, with his yes:** `go/claude-remote.sh` runs every command of the chat in a scope of its own (3 GB each, 5 GB together in `claudejobs.slice`, containers too), the service has `MemoryMax=3G`, `OOMPolicy=continue` and no `MemoryHigh`. Tried for real: a job of 4 GB is ended with 137 and the chat goes on; with a pretend chat, a killed one was back after 5.2 s.
 - **For the repo:** both files in `go/` are changed on the branch `look` and come to `main` with it.
 - **To know:** `systemd-run` fills in `${...}` in commands by itself; `--expand-environment=no` is needed.
+
+## 2026-12-30, 00:04: the controls lock up for good, and the Go can't sleep
+
+- **What was seen:** two tests of Naberius that had always passed ran out of time. Every newly started program that looks at the controllers hung and couldn't be ended. The power button had been pressed at 00:04:08; the Go tried to sleep twice, failed after 20 seconds each time, and stayed on.
+- **What the logs say:**
+  - 00:04:02 the Go's own controller drops off USB and comes back in another mode (17ef:6182, then 6184, then 6182 again at 00:04:08).
+  - 00:05:29 and 00:05:49 "Freezing user space processes failed after 20 seconds (2 tasks refusing to freeze)", with the traces of both tasks:
+    - Steam, thread "Controller Work": `hidraw_ioctl` > `hidraw_send_report` > `usbhid_raw_request` > `usb_kill_urb`. It sends a report to the made-up Steam Deck controller (28de:1205 on `vhci_hcd`) and waits for it to be given back.
+    - InputPlumber, a worker thread: `hidraw_open` > down_write. It's opening the real controller, which has just come back.
+- **Cause (proven by the two traces):** both wait for each other. Steam's call holds the lock that all `/dev/hidraw*` devices share, until the made-up controller answers. The made-up controller is InputPlumber, and InputPlumber waits for that same lock. Neither lets go, neither can be killed, and from then on every program that opens a hidraw device hangs too.
+- **How to recognise it:** a thread of Steam in state D with `usb_kill_urb` in `/proc/<pid>/task/<tid>/wchan`, and a thread of InputPlumber in state D. InputPlumber still answers on D-Bus, but `TargetDevices` of the composite device says "device no longer exists". Our check after sleep only asks whether a composite device is listed, so it calls this healthy.
+- **Way out today:** a restart.
+- **Suggested fix, NOT tested yet:** a small system service that looks every few seconds for exactly this pair of stuck threads. When it has lasted for some seconds, it unplugs the made-up controller (`echo 0 > /sys/devices/platform/vhci_hcd.0/detach`), which should give Steam's report back and free the lock, and then restarts InputPlumber. That unplugging frees it is a guess from how the driver works.
+- **The real fix belongs upstream:** InputPlumber shouldn't open real devices on a thread that its made-up controller depends on, or the kernel shouldn't hold the shared lock while it waits for a report.
+- **Also for Naberius:** he opens the controller's device in his main thread, so in this state he can't start at all. It should happen in a thread of its own.
