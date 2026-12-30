@@ -1182,8 +1182,9 @@ class Errand:
 
     def _write(self, full, text, how="w"):
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" else "utf-8"         # Excel needs the mark
-        with open(full, how, encoding=code, newline="") as f:
+        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
+        text = text.encode(code)                # may fail, and opening empties the file
+        with open(full, how + "b") as f:
             f.write(text)
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)
