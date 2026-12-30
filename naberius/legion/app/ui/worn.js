@@ -39,19 +39,33 @@ export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, dig = 0, bite =
   s.late?.(); s.late = null
 }
 // Where a claw or a sting is through the cloth: a hole, the cloth pulled towards it in a few folds, and out of it runs what is his. h: how far down it runs, ways: where the folds go, falls: [x, y] of the drops that have already landed, lighter than the cloth
-const onto = (s, x, y, t) => { const i = ((floor(y) + s.oy) * s.w + floor(x) + s.ox) * 4; if (!s.data[i + 3] || s.data[i] === M.coat) dot(s, x, y, t) }          // his iron stays clean. The coat itself is another sheet, under this one
+const stains = (s, x, y, t) => { const i = ((floor(y) + s.oy) * s.w + floor(x) + s.ox) * 4; if (!s.data[i + 3] || s.data[i] === M.coat) dot(s, x, y, t) }          // his iron stays clean. The coat itself is another sheet, under this one
+const onto = stains
 const wound = (s, x, y, ways, h, falls = []) => {
   for (const [dx, dy, n] of ways) for (let i = 2; i <= n; i++) { const up = abs(dy) > abs(dx); onto(s, x + dx * i, y + dy * i, "fold"); if (i < n * .5) onto(s, x + dx * i - (up ? 1 : 0), y + dy * i + (up ? 0 : 1), "fold"); if (i < n) onto(s, x + dx * i + (up ? 1 : 0), y + dy * i - (up ? 0 : 1), "pull") }
   poly(s, [[x - 1.6, y - 1.6], [x + 1.6, y - 1.4], [x + 2, y + 1.2], [x + .4, y + 2.2], [x - 1.6, y + 1.2]], "gap"); if (h <= 0) return
   for (let i = 0; i <= h; i++) { dot(s, x, y + 1 + i, i > h - 2 ? "drop" : "blood3"); if (i < h * .45) dot(s, x + 1, y + 1 + i, "blood1") }
   for (const [a, b] of falls) { dot(s, x + a, y + b, "drop"); dot(s, x + a, y + b + 1, "blood3") }
 }
-// Now and then a tendril comes out from under the plates, stands up like a sting and goes into his upper arm. dig: up to .5 it rises and leans back, at 1 it's in, and there it's wet
+// Now and then a tendril comes out from under the plates, stands up like the tail of a scorpion, whips over and drives its sting through the cloth into his upper arm. k: up to .5 it rises and leans back, at 1 it's in, its bow wide open and the pale sting to be seen down to the hole; from there to 2 it's out again and sinks back, the sting is red, and the hole bleeds; up to 3 only the hole is left, and the blood soaks into the cloth
+const RISEN = [[9, -4], [18, -9], [19, -19], [12, -23]], STRUCK = [[9, -4], [35, -10], [27, -50], [2.6, -14.6]]
 const digs = (s, [X, Y], k) => {
-  const up = min(1, k * 2), into = max(0, k * 2 - 1), at = ([x, y]) => [X + x, Y + y], A = [9, -4], tip = over(over(A, [12, -23], up), [2.6, -13.6], into), m1 = over(over(A, [18, -9], up), [19, -13], into), m2 = over(over(A, [19, -19], up), [12, -23], into)
-  const p = Array.from({length: 19}, (_, i) => { const q = i / 18, a = over(over(A, m1, q), over(m1, m2, q), q), b = over(over(m1, m2, q), over(m2, tip, q), q); return at(over(a, b, q)) })
-  if (into > .8) { const [x, y] = at(tip); wound(s, x, y, [[-.95, -.3, 11], [-.8, .3, 8], [.75, .65, 6]], into < 1 ? 0 : 8, into < 1 ? [] : [[2, 11]]) }
-  rod(s, p, 3.4, {cuts: [5, 10, 15, 20, 25, 30, 35], mid: .8, tones: ["k4", "k2", "k1", "k1"]}); for (const i of [3, 7, 11]) dot(s, p[i][0], p[i][1], "red1"); if (into < .6) spike(s, p[14], p[16], p[18], 3.2, {tones: ["worn", "lip", "lip"]})          // iron in rings, a light edge on it, its sting is one of the claws
+  const up = k <= 1 ? min(1, k * 2) : min(1, (2 - k) * 2), into = k <= 1 ? max(0, k * 2 - 1) : max(0, 1 - (k - 1) * 2), at = ([x, y]) => [X + x, Y + y], W = RISEN.map((p, i) => over(over(RISEN[0], p, up), STRUCK[i], into)), H = at(STRUCK[3]); if (k >= 2) return void (k < 3 && hole(s, H, 1, k - 2))
+  const go = q => { const a = over(over(W[0], W[1], q), over(W[1], W[2], q), q), b = over(over(W[1], W[2], q), over(W[2], W[3], q), q); return at(over(a, b, q)) }, p = Array.from({length: 19}, (_, i) => go(i / 18)), hit = into > .9, root = into > .3 ? mix(.84, .87, into) : 14 / 18
+  if (hit || k > 1) hole(s, H, hit ? 0 : k - 1, 0, k - 1)
+  const body = p.filter((_, i) => i / 18 <= root + .01); rod(s, body, 3.4 + .8 * into, {cuts: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50], mid: .8 + .5 * into, tones: into > .3 ? ["lip", "k3", "k1", "k1"] : ["k4", "k2", "k1", "k1"]}); for (const i of [3, 7, 11]) dot(s, p[i][0], p[i][1], "red1")
+  spike(s, go(root), go((root + 1) / 2), go(1), into > .3 ? 5.4 : 3.2, {tones: into > .3 ? ["lip", "pale", "pale"] : ["worn", "lip", "lip"]}); if (k > 1 && !hit && up > .3) for (const q of [1, .985, .97, .95]) { const [x, y] = go(q); dot(s, x, y, "drop"); dot(s, x + 1, y, "blood3") }
+  if (k > 1 && !hit && k < 1.6) { const [x, y] = go(1); for (let i = 0; i < 2; i++) dot(s, x - 1, y + 3 + 14 * (k - 1.1) + i, i ? "drop" : "blood3") }          // iron in rings, a light edge on it, its sting is one of the claws
+}
+//   where it has gone in: a bright wet place, the cloth pulled towards it, drops to the sides, and it runs down. late: how long it has been out, dry: how far it has soaked in
+const SOAKS = {drop: "blood3", blood3: "blood2", blood2: "blood1", blood1: "blood0", blood0: "fold"}
+const hole = (s, [x, y], late, dry = 0, fell = 0) => {
+  const soaks = t => { for (let i = 0; i < floor(dry * 4); i++) t = SOAKS[t] || t; return t }, onto = (s, x, y, t) => stains(s, x, y, soaks(t))
+  for (const [dx, dy, n] of [[-.95, -.35, 8], [.8, .6, 8], [-.5, .85, 6]]) for (let i = 3; i <= n; i++) { onto(s, x + dx * i, y + dy * i, "fold"); if (i < n) onto(s, x + dx * i, y + dy * i - 1, "pull") }
+  for (const [a, b, t] of [[-2, 0, "blood3"], [-1, 0, "drop"], [0, 0, "drop"], [1, 0, "drop"], [2, 0, "blood3"], [-2, 1, "drop"], [-1, 1, "drop"], [0, 1, "drop"], [1, 1, "drop"], [-1, 2, "blood3"], [0, 2, "drop"], [1, 2, "blood3"], [0, -1, "blood3"], [-1, -1, "blood3"]]) onto(s, x + a, y + b, t)
+  const run = late === 1 ? 11 : round(6 + 7 * late); for (let i = 2; i <= run; i++) { const a = x + i * .92, b = y + 1 + i * .62; onto(s, a, b, i > run - 2 ? "drop" : "blood3"); if (i < run * .7) onto(s, a, b + 1, "blood2") }          // down along his sleeve
+  if (!late) for (const [a, b] of [[-5, -4], [-8, -6], [-3, -7], [6, 2]]) { onto(s, x + a, y + b, "drop"); onto(s, x + a + (a < 0 ? 1 : -1), y + b, "blood3") }
+  if (!late) for (const [a, b] of [[10, -3], [13, 2]].map(([a, b]) => [a + round(75 * fell), b + round(240 * fell)])) { onto(s, x + a, y + b, "blood3"); onto(s, x + a, y + b + 1, "drop"); onto(s, x + a, y + b + 2, "drop"); if (b < 2 + 240 * fell) onto(s, x + a + 1, y + b + 1, "drop"), onto(s, x + a + 1, y + b + 2, "drop") }          // two fly out over the dark
 }
 //   his hand in it, for each way he holds it: the plate over its back, the fingers (knuckle, two bends, where the claw begins, where it bends, its point), the thumb, the stone, the cracks
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
@@ -72,6 +86,11 @@ export const KINDS = {
     back: [[1.8, -5.8], [2, 6], [0, 8.6], [-4, 10.8], [-9, 10.8], [-12.4, 8.4], [-14, 1], [-13.6, -6], [-10.8, -10], [-6, -9.4], [-1.4, -7]],
     fingers: [turtle([-11.6, -7.8], 188, [7.6, 5.8], -8, 9.4, -20), turtle([-13, -2.4], 181, [8.8, 6.6], -8, 10, -20), turtle([-12.4, 3.4], 173, [8, 6], -8, 9.4, -20), turtle([-10, 8.6], 163, [6.2, 4.8], -8, 8, -20)],
     thumb: turtle([-3.8, -8], 222, [6.6, 5.6], -14, 8.4, -24), gem: [-3.8, .6], plates: [[[[1, -5.4], [-4, -7.2], [-9.4, -7.6], [-8, -3.4], [-2.4, -3.6]], [[.6, -5.4], [-4, -7], [-9.2, -7.4]]], [[[-9, -2.4], [-12, -3.4], [-12.2, 4], [-9.4, 5], [-8.2, 2.6]], [[-9.2, -2.4], [-11.8, -3.2]]], [[[1.4, 5.6], [-6.4, 6], [-9.6, 8.4], [-7, 10.4], [-1, 9.8], [1.6, 7.4]], [[1, 5.6], [-6.2, 6], [-9.2, 8.2]]]], cracks: [[[-7.5, -1.5], [-10.3, -2.5], [-13.1, -1.9], [-15.5, -3.9], [-19.1, -4.2]], [[-6.5, 4.1], [-7, 6.1], [-5.8, 8.9]]], shade: [[-11, -8], [-22, -9], [-27, -2], [-26, 5], [-22, 9], [-15, 12], [-9, 11]], fan: {}
+  },
+  jerk: {          // it stings him, and his fingers fly open for a moment, all but the two that hold the leaf
+    holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
+    fingers: [turtle([-10.4, -5.4], 184, [8.4, 6.4], -4, 9, -64), turtle([-11.6, -.2], 172, [9, 6.8], 6, 11, -6), turtle([-11, 4.9], 152, [7.6, 6], 6, 9.4, -6), turtle([-8.6, 9.6], 130, [6, 4.6], 6, 8, -6)],
+    thumb: turtle([-3.6, -6.8], 200, [8.2, 6.6], -10, 12.6, -46), gem: [-3.2, 1], plates: [[[[-6, -4.6], [-11.6, -4.4], [-11.6, 4], [-8.8, 4.8], [-7.2, 2.4]], []], [[[1.4, 5.6], [-5.6, 5.6], [-9.2, 7.6], [-7, 10.4], [-1, 9.8], [1.6, 7.6]], [[1, 5.8], [-5.4, 5.8], [-8.8, 7.6]]]], cracks: [[[-6.9, -1.1], [-9.7, -2.1], [-12.5, -1.5], [-14.9, -3.5], [-18.5, -3.8]], [[-5.9, 4.5], [-6.4, 6.5], [-5.2, 9.3]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
   },
   pinch: {          // the corner of a leaf between the claw of his thumb, from above, and that of his first finger, from below; the other three stand off a little behind it
     holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
@@ -99,6 +118,10 @@ export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 
 const leaf = (s, [a, b, c]) => { const d = [1, 1.6]; s.poly([a, b, c].map(([x, y]) => [x + d[0], y + d[1]]), M.dark, {flat: true, lift: -2}); s.poly([a, b, c], M.sheet, {flat: true, lift: 0}); line(s, [b, c], "gap"); s.line([a, b], 1, M.sheet, {lift: 2}) }
 //   a crack in the iron, dot by dot away from the stone: bright where it leaves it, then dark. The long one is two dots thick at the stone and one at its end
 export const crack = (s, p, long) => { let n = 0; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], [c, d] = p[i], k = ceil(max(abs(c - a), abs(d - b))); for (let j = i > 1 ? 1 : 0; j <= k; j++, n++) { const x = a + (c - a) * j / k, y = b + (d - b) * j / k; if (long && n < 5) dot(s, x, y + 1, n < 3 ? "red1" : "red0"); dot(s, x, y, long ? n < 4 ? "red2" : n < 7 ? "red1" : "red0" : n < 2 ? "red1" : "red0") } } }
+//   his bare hand is short and may go from the arm of the chair to the book in one piece. In the glove one sees how the wrist turns on the way, whatever he is about to do there (when he turns a leaf he says it himself, in room-life.js)
+export const wristed = s => { const a = s.armR; if (!s.iron || s.iron.crush || !a || a.up || a.roll) return s; const [x, y] = a.wrist, roll = a.what === "lie" ? (y > -50 ? 0 : y > -52 ? -80 : -62) : a.what === "swing" ? (x > 44.5 ? -34 : x > 42.5 ? -16 : 0) : 0; return roll ? {...s, armR: {...a, what: "swing", roll}} : s }
+//   when it stings him (stings.js): what that does to his heads lies over whatever they are doing just then, and they go on with that below it. s.smart: {left, mid, right}
+export const smarts = s => (s.smart ? {...s, left: {...s.left, ...s.smart.left}, mid: {...s.mid, ...s.smart.mid}, right: {...s.right, ...s.smart.right}} : s)
 //   three more ways he holds his bare hand, seldom: at the snout of his book, flat on a leaf, under the chin of a head. In the glove it's one of the hands above, turned that far. When he scratches, it goes to and fro (half)
 const AS = {turn: ["swing", 18], slide: ["swing", 12], scratch: ["rise", 74]}
 // What hand() in naberius.js gives when he wears it: the same calls, other shapes. o: {lit, run}

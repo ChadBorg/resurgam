@@ -7,6 +7,7 @@ import {closes, opens, shuts} from "./errand.js"
 import {page as writes} from "./book.js"
 import {MAT as M} from "./paint.js"
 import {HABITS, SOON} from "./pace.js"
+import {stung, clad, PLAYS as STINGS} from "./stings.js"
 // His free hand on its way up from the chair to the ear behind which it itches
 const UP = [[LIE.elbow, LIE.wrist, "lie"], [[61, -56], [54, -47.6], "lie", 1], [[61, -58], [52, -53], "lie", 1], [[60, -57], [46, -60], "swing"], [[59, -56], [42, -65], "swing"], [[58, -56], [39, -69], "turn"], [[57, -56], [28, -72], "scratch"], [[57, -56], [24, -75.4], "scratch"]]
 // Where his head is while the hand is there: it comes to meet it, out and down
@@ -196,6 +197,8 @@ export function* airs(me, {called = () => false} = {}) {
 function rests(me) { me.busy = {}; me.stop("mid"); me.run(me.reading(), "mid"); me.over = me.n; me.run(me.watching(), "right"); if (!me.acts.some(a => a.name === "armR" && !a.over)) me.run(me.drumming(), "armR") }
 // Which ones there are. Each is in here once it's finished
 export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}          // the second ones don't take turns: they have a reason of their own
+// And one he only has as long as the glove his gun has become is on his hand
+export const WORN = STINGS ? {stung: (l, o) => stung(l, o)} : {}
 // Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
 const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|edge|yoke|lace)/
 export function* rehearses(stage, piece) {
@@ -212,10 +215,12 @@ const turns = gone => function* (me) { const b = me.s.book; me.stop("mid"); me.b
 // When one of them has its turn (how often: pace.js), never the same twice in a row, and rather one that hasn't been for long. Whether he may at all, the cave says (idle, free in below.js).
 // While the Thor is hot there's none of them, only the lace, once
 export class Whims {
-  constructor(cave, all = QUIRKS) { this.cave = cave; this.life = cave.life; this.all = all; this.past = []; this.had = false; try { const was = JSON.parse(sessionStorage.getItem("quirks")); if (Array.isArray(was)) this.past = was.filter(n => Object.hasOwn(all, n)) } catch { /* then he has no memory of it */ } this.waits(SOON) }
+  constructor(cave, all = QUIRKS) { this.cave = cave; this.life = cave.life; this.own = all; this.past = []; this.had = false; try { const was = JSON.parse(sessionStorage.getItem("quirks")); if (Array.isArray(was)) this.past = was.filter(n => Object.hasOwn({...all, ...WORN}, n)) } catch { /* then he has no memory of it */ } this.waits(SOON) }
+  get all() { return clad(this.life.s) ? {...this.own, ...WORN} : this.own }          // with the glove on there's one more
   waits(w = HABITS) { this.left = 24 * this.life.between(...w); this.next = this.picks(); this.made = null }
   picks() {
-    const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
+    const names = Object.keys(this.all), late = names.map(n => this.past.lastIndexOf(n)), fresh = names.find(n => WORN[n] && this.past.length && !this.past.includes(n)); if (fresh) return fresh          // he has had others by now, but never that one with the glove: then it's its turn
+    const list = names.filter((n, i) => late[i] < 0 || this.past.length - late[i] > names.length / 2); return this.life.pick(list.length ? list : names.filter(n => n !== this.past.at(-1)))
   }
   // The first thing of all that's painted beforehand is his book: he turns a page after a quarter of a minute already, and a round takes a slow device longer than that. book: the stage that has it
   *books(stage) { try { yield* rehearses(stage, turns(0)) } finally { this.book = stage } }
@@ -226,6 +231,7 @@ export class Whims {
     const c = this.cave, l = this.life, {s} = l, lately = l.lost != null && l.n - l.lost < 3; l.lost = null; if (!c.idle(true) || s.right.up || [s.left, s.mid, s.right].some(h => h.poked)) return null
     if (l.hot > 1) { if (this.aired || !s.right.tongue) return null; this.aired = true; return "airs" } this.aired = false; if (!c.idle()) return null; if (lately) return "lost"
     if (this.left > 0) this.left--; if (this.left > 0 || this.made !== c.stage || !c.free()) return null
+    if (!this.all[this.next]) { this.next = this.picks(); this.made = null; return null }          // the glove is gone, or just the ring
     const name = this.next, names = Object.keys(this.all); this.past = [...this.past, name].slice(-2 * names.length); try { sessionStorage.setItem("quirks", JSON.stringify(this.past)) } catch { /* as above */ } return name
   }
   // called: somebody wants something of him. had: he has had one since the cave was opened, so from now on he may get up (reads in below.js)

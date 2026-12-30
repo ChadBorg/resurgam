@@ -61,10 +61,10 @@ const LEFT = 23 + 4, BEFORE = 8, ENDS = 7
 Object.assign(Main.prototype, {
   // What is open and where one was stays as long as the app is open
   patchPage(way = ["Settings"]) {
-    const M = this, list = patches(), K = M.patched ||= {open: new Set([list[0].number]), at: null}; let all = [], laid = "", dropped = null
+    const M = this, list = patches(), K = M.patched ||= {open: new Set([list[0].number]), at: null}; let all = [], laid = "", put = "", dropped = null
     const lays = () => { const w = M.list.w || 280, room = (w - LEFT - BEFORE - ENDS) * M.u - 4, key = [room | 0, [...K.open], !!document.fonts?.check?.(FONT)].join(); if (key === laid) return false; const x = laid && all[M.list.i]; laid = key; all = flat(list, K.open, room, wide); if (x && M.page === P) M.list.i = find(x); return true }
     // Its width is another one, or its letters have come: the light goes along with the words it stood on, and they stay in sight
-    const anew = () => { if (M.page !== P || !lays()) return; const L = M.list; M.refresh(); L.jump(L.near()); L.fill(true); M.place() }
+    const anew = () => { lays(); if (M.page !== P || put === laid) return; put = laid; const L = M.list; M.refresh(); L.jump(L.near()); L.fill(true); M.place() }
     const find = x => { let best = 0; all.forEach((r, i) => { if (r.v.number === x.v.number && (r.n < x.n || r.n === x.n && r.j <= x.j)) best = i }); return best }
     // Is the candle in the group this row belongs to
     const within = x => { const h = !M.list.quiet && all[M.list.i]; return !!h?.lines && h.v === x.v && h.g === x.g }, heads = (f = () => true) => [...M.list.rows].sort((a, b) => a[0] - b[0]).filter(([i, r]) => r.sign?.s && all[i] && f(i, all[i])).map(([, r]) => r.sign.s)
@@ -73,12 +73,12 @@ Object.assign(Main.prototype, {
     const day = v => { const s = M.st?.version, d = s && called(s.number) === v.number && s.date || v.date, y = d.slice(0, 4); return from(d) + (+y === new Date().getFullYear() ? "" : ", " + y) }
     const turns = i => {
       const v = all[i].v, L = M.list, is = K.open.has(v.number), h = all.findIndex(r => r.v === v); if (is) K.open.delete(v.number); else { K.open.add(v.number); dropped = {v, t: performance.now()} }
-      L.i = h; laid = ""; lays(); K.at = all[h]; const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide(); edge(L.goal); if (!is) greet(v)
+      L.i = h; laid = ""; lays(); put = laid; K.at = all[h]; const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide(); edge(L.goal); if (!is) greet(v)
     }
     // It goes on below: the last line sinks into the dark at the edge
     const edge = at => { const L = M.list, deep = M.deep ||= el("div", {class: "deep"}); if (deep.parentNode !== M.mid) M.mid.append(deep); deep.classList.toggle("on", M.page === P && at + (L.see + .5) * L.tall < all.length * L.tall) }
     const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
-      where: () => (lays(), K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i]; edge(M.list.goal) }, placed: () => edge(M.list.scroll), leaves: () => M.deep?.remove(), awake: () => M.list.quiet ? null : heads((i, x) => within(x))[0],
+      where: () => (lays(), put = laid, K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i]; edge(M.list.goal) }, placed: () => edge(M.list.scroll), leaves: () => M.deep?.remove(), awake: () => M.list.quiet ? null : heads((i, x) => within(x))[0],
       // Its lines are as wide as the letters say. Should somebody be here before the letters are, they're laid anew once those have come
       comes() { document.fonts?.load?.(FONT).then(anew, () => {}); setTimeout(() => { if (M.page === P && all[M.list.i]) greet(all[M.list.i].v) }, 60) },
       sized: anew,
