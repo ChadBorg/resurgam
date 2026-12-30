@@ -169,7 +169,7 @@ export function* back(me) {
   glows(me, 1); for (const [d, tip, n] of [[1, -4, 2], [15, 0, 1], [12, 3, 3], [13, 4, 6]]) { g.does = d; g.tip = tip; yield n } g.does = 14; g.tip = 0; lashes(me); me.onSound?.("strike"); me.onFeel?.("thud"); shakes(me, x, .6); dust(me, x, Y + 7, 18, 8); s.blow = [x, Y - 3]; s.wind = 2; s.seals = [seal]
   const long = 20, runs = s.runs = shadows([x, 6 + Y]).filter((_, i) => i !== 6); for (let t = 0; t <= long; t++) { seal.k = Math.min(1.2, .3 + t * .25); s.pale = 1 + .6 * Math.min(1, t / 5); runs.forEach((o, i) => { o.k = clamp((t - i * .3) / (long * .6), 0, 1); o.tail = o.k < 1 ? .5 : .25 }); s.grown = Math.round(24 * clamp((t - 1) / (long - 2), 0, 1) ** .9) / 24; s.flame = t >> 1 & 3; yield 1 }
   s.grown = 1; yield 5; s.runs = null; me.onSound?.("gone"); for (const k of [3, 7, 11]) { s.poured = k / 12; yield 1 }
-  yield* seated(me, seal, 16); yield 8; yield* returns(me)
+  yield* seated(me, seal, 16); if (me.evening?.may()) { me.keeps = true; return } yield 8; yield* returns(me)          // tonight his big scene comes: the ring stays on his hand (evening.js)
 }
 // Somebody has sent something: the dark has him in five moments, whatever he's doing, and he's in his chair before a second is over. Once he sits there the ring has to look after itself: it's his staff again in eight pictures, beside whatever he does
 function* fetched(me) {
@@ -270,7 +270,8 @@ function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mod
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
   me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
-  if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
+  me.keeps = false; if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
+  if (me.keeps) { me.keeps = false; return yield* me.evening.plays() }
   yield* waits(P(20), called); if (called()) return; yield* E.opens(me); yield* E.resumes(me)
 }
 function* goes_round(me, rounds, called) {
