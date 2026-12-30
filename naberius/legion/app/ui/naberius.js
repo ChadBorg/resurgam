@@ -242,10 +242,10 @@ function perches(s, [x, y]) {
 }
 // Half way up from the chair: the elbow still lies on the wood, the forearm has come up, and the hand hangs from it, its fingers close together
 function lifts(s, [x, y]) {
-  const h = hand(s, Math.round(x), Math.round(y), false)
+  const h = hand(s, Math.round(x), Math.round(y), false), own = s.stem
   solid(s, 1, () => {
-    h.finger([[-2, 3], [-5.4, 7.4], [-6.2, 11.4], [-4, 17]], 5)
-    h.plane([[-4, -2], [0, -4.6], [6, -5], [11, -3], [14.6, 1], [15.6, 5.4], [13, 8.6], [5, 9], [-1, 7.6], [-4, 4]]); h.plane([[-1, -2.6], [5, -3.4], [9.6, -1.4], [12, 2], [9, 3.4], [2, 3.4], [-1.6, 2]], 2); h.plane([[14.6, 1], [15.6, 5.4], [13, 8.6], [12.6, 4.6]], -1.4)
+    h.finger([own ? [.6, 5] : [-2, 3], [own ? -4.4 : -5.4, own ? 8.4 : 7.4], [-6.2, 11.4], [-4, 17]], 5)
+    h.plane([...(own ? [[2.6, -3.6]] : [[-4, -2], [0, -4.6]]), [6, -5], [11, -3], [14.6, 1], [15.6, 5.4], [13, 8.6], [5, 9], ...(own ? [[0, 7.6], [-1, 4.6]] : [[-1, 7.6], [-4, 4]])]); h.plane([[own ? 2 : -1, -2.6], [5, -3.4], [9.6, -1.4], [12, 2], [9, 3.4], [2, 3.4], [own ? 1 : -1.6, 2]], 2); h.plane([[14.6, 1], [15.6, 5.4], [13, 8.6], [12.6, 4.6]], -1.4)
     const F = [[[1, 6], [.4, 11.6], [.8, 16], [2.6, 22.6]], [[6.4, 6.6], [6.8, 13.4], [7.2, 18.4], [8.8, 25.4]], [[11.6, 6], [13, 12.6], [13, 17], [14, 23.6]], [[15, 4.4], [18, 9], [18.2, 13], [17.4, 19]]]
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v + 1); h.knuckle(p, q) }
   }, {floor: Math.round((y + 7) * s.z) + s.oy, open: true})
