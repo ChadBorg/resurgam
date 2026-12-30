@@ -38,7 +38,7 @@ export function stone(s, X, Y, {a, b, open, red, big = 1, turn = 0, run = null})
     if (run != null) { const d = Math.abs(y - run); t = Math.min(5, t + (d < 2 && f < 4 ? 2 : d < 5 ? 1 : 0)) }
     s.put(X + x, Y + y, T[t][0], 0, 0, T[t][1]) }
   // the light: where they still touch, one seam down to the tip; above, three short strokes that jump across from one half to the other and hold them together
-  { const L = (p, l) => s.line(p.map(([x, y]) => [X + (turn ? x * C - y * S : x) * big + .5 - s.ox, Y + (turn ? x * S + y * C : y) * big + .5 - s.oy]), 1, red[0], {lift: red[1](l)}); L([[-3.6, 10], [-2.4, 14], [-.6, 17], [0, 21]], 3); for (const [p, q] of [[[-3.6, -13], [2, -14.6]], [[-4.4, 3.4], [1.6, 1.6]]]) L([p, [mix(p[0], q[0], .4), mix(p[1], q[1], .4) + 1.2], [mix(p[0], q[0], .56), mix(p[1], q[1], .56) - 1.2], q], 3) }
+  { const L = (p, l) => s.line(p.map(([x, y]) => [X + (turn ? x * C - y * S : x) * big + .5 - s.ox, Y + (turn ? x * S + y * C : y) * big + .5 - s.oy]), 1, red[0], {lift: red[1](l)}); L([[-3.6, 10], [-2.4, 14], [-.6, 17], [0, 21]], 3); const far = open - 2.2; for (const [p, q] of [[[-3.6, -13], [2, -14.6]], [[-4.4, 3.4], [1.6, 1.6]]].map(([p, q]) => [[p[0] - far * .5, p[1] + far], [q[0] + far * .5, q[1]]])) L([p, [mix(p[0], q[0], .4), mix(p[1], q[1], .4) + 1.2], [mix(p[0], q[0], .56), mix(p[1], q[1], .56) - 1.2], q], 3) }
 }
 // ---- the shaft. Right under the chin the grip, dark steel wire wound close, where his fist lies when he stands; below it down to the ring a piece of raw neck, red on the left, in its hide on the right, a line of light between them
 const JOINTS = [[-68, 2.6, 5]]

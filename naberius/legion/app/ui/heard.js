@@ -45,7 +45,8 @@ export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[
 export class Ear {
   constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {}; this.much = this.fires = 1 }          // much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever
   async start() { let ok = false; try { ok = !!(await Shell.sounds?.(WALLED ? [...new Set([...FILES, ...STRUCK])] : FILES))?.ok } catch { /* silent then */ } this.ready = ok && !this.over; if (this.ready && !this.life.asleep) this.fills() }
-  fills() { if (!this.ready || this.loops.length || !this.fires) return; const k = this.filled = this.fires; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
+  level() { return this.fires * (this.life.s.fires ?? 1) }          // a scene of his can turn them down as well (clenches.js)
+  fills() { if (!this.ready || this.loops.length || !this.level()) return; const k = this.filled = this.level(); this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
   // The cave goes: its fires go with it, also when they've only just been asked for
   stop() { this.over = true; this.empties(500); this.ready = false }
@@ -61,7 +62,7 @@ export class Ear {
   strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) Shell.sound(name, {volume, pan, rate}) }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
-    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires) this.empties(this.fires ? 900 : 350); if (!this.loops.length) this.fills()
+    if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.level()) this.empties(this.level() ? 900 : 350); if (!this.loops.length) this.fills()
     if (this.burning != null && !(l.s.fire > 0)) { if (++this.out > 12) this.cools() } else this.out = 0
     const r = this.rand; for (const [name, least, more] of [["breath", 120, 200], ["drop", 480, 720]]) if (!(name === "breath" && l.s.away) && --this.until[name] <= 0) { this.until[name] = least + Math.floor(more * r()); this.says(name, .8 + .2 * r(), name === "breath" ? 1.2 * r() - .6 : undefined) }
   }

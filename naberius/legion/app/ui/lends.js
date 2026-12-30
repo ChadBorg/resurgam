@@ -7,7 +7,10 @@ import {Hand, splits, soft, OX} from "./change.js"
 import {HOLDS, ONTO, UP, stands} from "./fused.js"
 // Whether he gets up with it at all. false: before he does, it burns back into the old one, and that one goes with him as ever. Then the grand one is only there from the scene with the gun until he gets up or the app starts anew
 export const LENDS = true
-const eighth = v => Math.round(v * 8) / 8, glows = (s, a, b, more) => { s.grand = {a: eighth(a), b: eighth(b), once: true, ...more} }
+const eighth = v => Math.round(v * 8) / 8, glows = (s, a, b, more) => {          // while it screams its jaw is torn open and shakes (cries: since how many pictures), and afterwards it falls shut in two pictures, not in one
+  const was = s.grand || {}, cries = more.face === "scream" ? (was.cries || 0) + 1 : 0, shuts = more.face === "rest" && !more.droop ? (was.cries ? 9 : was.droop?.[0] === 9 ? 3 : 0) : 0
+  s.grand = {a: eighth(a), b: eighth(b), once: true, ...more, ...(cries && {cries, jaw: [.4, .8, 1][cries - 1] ?? Math.round(19 * (.82 + .09 * Math.sin(cries * .8))) / 19}), ...(shuts && {droop: [shuts, shuts]})}
+}
 const RUN = 2.15          // how far the light runs, as great.js counts it: through the stone, then down the face
 export function* lends(me) {
   const {s} = me, {left: l, right: r, mid: m} = s, H = Hand(me), {a} = H; me.stop("stone"); s.lent = true; me.held = true; m.look = -1; m.down = .1; l.look = -1; l.tip = -4
