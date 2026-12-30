@@ -3179,6 +3179,9 @@ class Box:
             return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
         self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
         self.one, self.desk = One(self), Desk(self)
+        for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
+            with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
+                self.landed(n[:-5])
         self.sights = sight and sight.Sights(self, me_())
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
@@ -3759,10 +3762,12 @@ class Box:
             raise No(400, "file")
         if not (to := [h for h in to if self.linked(h)]):
             raise No(400, "strange", "That device isn't linked with the mother box yet.")
-        at, size, part, end = int(q["at"]), int(q["size"]), os.path.join(self.at, "files", id_ + ".part"), os.path.join(self.at, "files", id_ + ".bin")
+        at, size, part = int(q["at"]), int(q["size"]), os.path.join(self.at, "files", id_ + ".part")
         with self.lock:                         # one after the other: pieces are small
             self.carried = time.monotonic()
-            if f := self.files.get(id_):
+            if id_ in self.landing:
+                raise No(503, "landing")        # it asked again while the end is still being worked on
+            if f := self.files.get(id_) or self.landed(id_):
                 if f["from"] != head:
                     raise No(409, "id")
                 return {"have": size, "done": True}
@@ -3777,52 +3782,67 @@ class Box:
                 out.write(body)
             if have + len(body) < size:
                 return {"have": have + len(body)}
-            if id_ in self.landing:
-                raise No(503, "landing")        # it asked again while the end is still being worked on
             self.landing.add(id_)
         try:                                    # all this may take a while with a big file, so nobody else waits for it
             sha = digest(part)
             if q.get("sha") and not same(sha, q["sha"]):
                 gone(part)
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
-            if "box" in to:
-                inbox = self.land(part, os.path.join(self.folder, f"From {YOUR[head]}"), name, id_, len(to) > 1)
-                name = os.path.basename(inbox)
-            if to != ["box"]:
-                os.replace(part, end)
-            f = self.offer(end if to != ["box"] else inbox, to, head, own=to != ["box"], name=name, id_=id_, sha=sha)
+            f = self.offer(part, to, head, own=to != ["box"], name=name, id_=id_, sha=sha); f["path"] = f["path"][:-5] + ".bin"
             with contextlib.suppress(No):
                 f["place"] = q["place"] if q.get("place") and split(q["place"])[0] == head else ""
             if "box" in to:
-                f["at"] = {"box": self.desk.eyes.place(inbox)}
+                self.land(part, os.path.join(self.folder, f"From {YOUR[head]}"), f)
+            else:
+                self.note(f, part)
             with self.lock:
-                keep(self.path("files", id_), f)
-                self.files[id_] = f; self.moved(f)
+                if not self.landed(id_):
+                    raise OSError(errno.EIO, "it isn't where it was put")
             if "box" in to:
                 self.one.went(head, "box")
         finally:
             self.landing.discard(id_)
         return {"have": size, "done": True}
 
-    def land(self, part, folder, name, id_, more):
-        """Gives a file that has come whole its name in the owner's folder. Under that name it is there whole or not at all. more: the half is needed for somebody else, too."""
+    def note(self, f, half, new=""):
+        """Written down before a file gets its name, so it doesn't come twice when something goes wrong right after that. half: what lies there until then. new: its place in the owner's folder."""
+        keep(self.path("files", f["id"])[:-5] + ".land", {"f": f, "half": half, "new": new})
+
+    def landed(self, id_):
+        """Goes on from that note, to the end. Gives the file's entry, or nothing: it hasn't got its name yet."""
+        at = self.path("files", id_)[:-5]; r = read(at + ".land", {})
+        if not (f := r.get("f")):
+            return None
+        if r["new"] and (os.path.lexists(r["half"]) or not os.path.exists(r["new"]) or os.path.getsize(r["new"]) != f["size"]):
+            if r["half"] != at + ".part":
+                gone(r["half"])
+            gone(at + ".land")
+            return None
+        if f["own"] and os.path.exists(at + ".part"):
+            os.replace(at + ".part", at + ".bin")
+        gone(at + ".part"); os.replace(at + ".land", at + ".json")
+        self.files[id_] = f; self.moved(f)
+        return f
+
+    def land(self, part, folder, f):
+        """Gives a file that has come whole its name in the owner's folder. Under that name it is there whole or not at all."""
         os.makedirs(folder, exist_ok=True)
-        beside, copy, end = os.path.join(folder, f".legion-{id_}.part"), more or apart(part, folder), time.monotonic() + self.HELD
+        name, beside, copy, end = f["name"], os.path.join(folder, f".legion-{f['id']}.part"), f["own"] or apart(part, folder), time.monotonic() + self.HELD
         stem, dot, last = name.rpartition(".") if "." in name else (name, "", "")
         try:
             if copy:
-                with open(part, "rb") as f, open(beside, "wb") as out:
-                    shutil.copyfileobj(f, out, 1 << 20); out.flush(); os.fsync(out.fileno())
+                with open(part, "rb") as src, open(beside, "wb") as out:
+                    shutil.copyfileobj(src, out, 1 << 20); out.flush(); os.fsync(out.fileno())
+                os.utime(beside, ns=(time.time_ns(), f["mtime"]))
             n = 1
             while n < 10000:
                 new = os.path.join(folder, name if n == 1 else f"{stem} ({n}){dot}{last}")
                 try:
                     if os.path.lexists(new):
                         raise FileExistsError(errno.EEXIST, "taken")
-                    rename_new(beside if copy else part, new)
-                    if copy and not more:
-                        gone(part)
-                    return new
+                    f.update(name=os.path.basename(new), at={"box": self.desk.eyes.place(new)}, path=f["path"] if f["own"] else os.path.realpath(new))
+                    self.note(f, beside if copy else part, new)
+                    return rename_new(beside if copy else part, new)
                 except FileExistsError:
                     n += 1
                 except PermissionError:         # Windows: a virus scanner or a preview has it open
@@ -3833,6 +3853,9 @@ class Box:
                         raise No(503, "held", "Another program on the mother box has that file open just now. It is whole and safe there, and gets its place as soon as that one lets go.") from None
                     time.sleep(.1)
             raise OSError(errno.EEXIST, "too many files of that name")
+        except BaseException:                   # another file may get that name meanwhile
+            gone(self.path("files", f["id"])[:-5] + ".land")
+            raise
         finally:
             if copy:
                 gone(beside)

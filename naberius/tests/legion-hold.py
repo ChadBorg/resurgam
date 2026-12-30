@@ -160,12 +160,47 @@ def held_open():
         with instead(L.Box, "HELD", .3):
             status, r = p.up("go", "b" * 16, "second note.txt", data)
         want("held for good: said, and nothing is there under its name", (status, r["problem"], r["words"], list(p.files())), (503, "held", "Another program on the mother box has that file open just now. It is whole and safe there, and gets its place as soon as that one lets go.", ["From your Go/note.txt"]))
+        left[0] = 0; p.up("go", "9" * 16, "second note.txt", b"y" * 5000); left[0] = 10 ** 9
         want("the log says it, too", "second note.txt" in p.log())
         if os.name == "nt":                     # and once for real
             p.piece("go", "c" * 16, "third.txt", 0, 9, b"12345678")
             with open(os.path.join(p.at, "files", "c" * 16 + ".part"), "rb"), instead(L.Box, "HELD", .3):
-                want("held in earnest", (p.piece("go", "c" * 16, "third.txt", 8, 9, b"9")[1]["problem"], len(p.files())), ("held", 1))
-        left[0] = 0; want("let go: it goes on without being sent again", (p.piece("go", "b" * 16, "second note.txt", len(data), len(data), b"")[0], p.files().get("From your Go/second note.txt") == data), (200, True))
+                want("held in earnest", (p.piece("go", "c" * 16, "third.txt", 8, 9, b"9")[1]["problem"], len(p.files())), ("held", 2))
+        left[0] = 0; want("let go: it goes on without being sent again", (p.piece("go", "b" * 16, "second note.txt", len(data), len(data), b"")[0], p.files().get("From your Go/second note (2).txt") == data), (200, True))
+    p.off()
+
+
+class Cut(BaseException):
+    """The power goes: nothing that was meant to follow happens."""
+
+
+def once():
+    """A file that has its place isn't sent or put there a second time, whatever goes wrong right after that."""
+    p, data = PC("once", "go", "thor"), random.Random(4).randbytes(200_000); whole, name_it, move = L.keep, L.rename_new, os.replace
+    def full(at, *what, **more):
+        if os.sep + "files" + os.sep in at:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return whole(at, *what, **more)
+    with instead(L, "keep", full):
+        want("the disk is full: said, and it isn't there yet", ([p.up("go", c * 16, "note.txt", b"hello", to)[1].get("problem") for c, to in (("a", "box"), ("a", "box"), ("b", "box,thor"))], p.files()), (["full"] * 3, {}))
+    want("room again: once", (p.up("go", "a" * 16, "note.txt", b"hello")[0], p.files()), (200, {"From your Go/note.txt": b"hello"}))
+    def cut(when, id_, name, to):
+        """The PC goes off right before or right after it gets its name, or just before the end, and starts again."""
+        def rename(old, new):
+            if when == "after": name_it(old, new)
+            raise Cut()
+        def replace(old, new):
+            if str(new).endswith(id_ + ".json"): raise Cut()
+            return move(old, new)
+        with contextlib.suppress(Exception), instead(L, "gone", lambda at: None), instead(*((os, "replace", replace) if when == "end" else (L, "rename_new", rename))), instead(threading, "excepthook", lambda *_: None):
+            p.up("go", id_, name, data, to)
+        p.off(); p.on(); return p.up("go", id_, name, data, to)[0]
+    for n, (when, to) in enumerate((w, t) for w in ("before", "after", "end") for t in ("box", "box,thor")):
+        id_, name = f"{n:x}" * 16, f"{when}-{n}.bin"
+        want(f"off {when} it gets its name, for {to}: there once, and whole", (cut(when, id_, name, to), [k for k in sorted(p.files()) if f"{when}-{n}" in k or ".legion" in k], p.files().get(f"From your Go/{name}") == data), (200, [f"From your Go/{name}"], True))
+        if "thor" in to:
+            want("and the Thor gets it", p.raw("thor", "GET", "/file/" + id_)[1] == data)
+    want("nothing half or noted is left behind", [n for n in os.listdir(os.path.join(p.at, "files")) if not n.endswith((".json", ".bin")) and not n.startswith("b" * 16)], [])
     p.off()
 
 
@@ -222,7 +257,7 @@ def other_size():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, odd_pieces, other_size):
+for test in (one_name, held_open, once, odd_pieces, other_size):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
