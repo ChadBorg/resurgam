@@ -2,26 +2,26 @@
 // In a draught it leans, gets long and thin, ducks, comes back past its middle and settles. Every flame has a weight, a size and a mood of its own, and feels the air where it stands.
 import {MAT as M, Sheet, grain, soft} from "./paint.js"
 import {GROUPS, gust} from "./candles.js"
-// Upright flames in every height, drawn by hand, from the lowest to the longest. 1 is the edge, 4 the core. They're bent when they're put on their wick
-const HIGH = {
-  1: [ // the small ones, as they stand on thin candles: 5 is the one at rest
-    "..1..|.131.", "..1..|.242.|.131.", "..1..|.232.|.242.|.131.", "..1..|..2..|.232.|.242.|.131.", "..1..|..1..|..2..|.232.|.242.|.131.", "..1..|..1..|..2..|..22.|.232.|.242.|.131.", "..1..|..1..|..1..|..2..|..2..|.232.|.342.|.131."],
-  2: [ // on the thick ones, and wherever the letter's colour burns: 9 is the one at rest
-    "...1...|..131..", "...1...|..232..|..131..", "...1...|..232..|.23432.|..131..", "...1...|..232..|.23432.|.13431.|..131..", "...1...|..22...|..232..|.23432.|.13431.|..131..", "...1...|..12...|..232..|.2333..|.23432.|.13431.|..131..",
-    "...1...|..12...|..22...|..232..|.2333..|.23432.|.13431.|..131..", "...1...|...1...|..12...|..22...|..232..|.2333..|.23432.|.13431.|..131..", "...1...|...1...|..12...|..22...|..232..|..232..|.2333..|.23432.|.13431.|..131..",
-    "...1...|...1...|...2...|..12...|..22...|..232..|..232..|.2333..|.23432.|.13431.|..131..", "...1...|...1...|...1...|..12...|..12...|..22...|..232..|..232..|..333..|.23432.|.13431.|..131.."]}
-for (const k in HIGH) HIGH[k] = HIGH[k].map(t => t.split("|"))
+// How a flame stands on its wick: a drop, widest a third of the way up, that comes to a point at both ends. 1 is the edge, 4 the core. Real ones side by side are never the same, so there are four:
+// calm and slender, leaning to the right, leaning to the left, and a low broad one that nearly drowns in its own wax. The foot is the last row and stands on the wick
+const FORMS = {
+  1: ["..1..|..2..|.243.|.343.|.343.|..3..", "...1.|..23.|.243.|.343.|.343.|..3..", ".1...|.23..|.342.|.343.|.343.|..3..", "..1..|.232.|.343.|.343."],          // the small ones, as they stand on thin candles: two whole rows at their widest, else they're crosses
+  2: ["...1...|...2...|...3...|..232..|..343..|.23432.|.24442.|.24442.|..343..", "....1..|....2..|...32..|..233..|..344..|.24442.|.24442.|.24443.|..343..", "..1....|..2....|..23...|..332..|..443..|.24442.|.24442.|.34442.|..343..", "...1...|..23...|..343..|.24442.|..343.."]}          // on the thick ones, and wherever the letter's colour burns
+for (const k in FORMS) FORMS[k] = FORMS[k].map(t => t.split("|"))
+// The same one lower or longer: its foot and its tip stay, what's between them is pressed together or drawn out
+const tall = (r, n) => Array.from({length: n}, (_, j) => r[n < 2 ? 0 : Math.round(j * (r.length - 1) / (n - 1))])
 export const LEAST = 2, MOST = {1: 8, 2: 12}, REST = {1: 5, 2: 9}
 // How much of what the flames do one sees in the light; what a leaning flame loses; how far the light goes along with it; how much it may change in a moment
 const GAIN = 1.1, LOST = .5, WIDE = 2.7, SLOW = .011
 const VALUE = {1: -1, 2: .8, 3: 2, 4: 4}
 // size: 1 or 2. high: how many points. tip: how far it leans at the top, in points; the foot doesn't move. torn: its tip has just come off and goes up by itself. own: it burns in the letter's colour
-// lick: the fire flows: a bulge wanders up, from the foot to the tip; which row it's in, counted from the foot, below 0 on the left side
-export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false}) {
-  const s = new Sheet(33, 18, 16, 17), rows = HIGH[size][high - LEAST], n = rows.length, mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
+// form: which of the four it is. lick: the fire flows: a bulge wanders up, from the foot to the tip; which row it's in, counted from the foot, below 0 on the left side
+export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, form = 0}) {
+  const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 3 ? Math.round(high * (size > 1 ? .56 : .8)) : high), against = form === 1 && tip < 0 || form === 2 && tip > 0, rows = tall(FORMS[size][n < 4 || against ? 0 : form], n)          // pushed against its own lean it stands up first, or it would get a kink
+  const mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
   for (let j = 0; j < n; j++) {
     const x = at(j), r = rows[n - 1 - j], gap = Math.abs(x - was) - 1, cells = [...r].map((c, i) => [i - mid + x, c]).filter(([, c]) => c !== "."); was = x
-    if (Math.abs(lick) === j && j) { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" }
+    if (Math.abs(lick) === j && j) { if (size < 2) { const c = cells[lick < 0 ? 0 : cells.length - 1]; c[1] = "3" } else { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" } }          // a small one only gets lighter at that side: a dot more would make a star of it
     if (gap > 0) { const back = d > 0 ? cells[0] : cells[cells.length - 1]; for (let i = 1; i <= gap; i++) cells.push([back[0] - d * i, back[1]]) }          // lying flat: a row reaches back to the one below it
     for (const [i, c] of cells) s.put(i + 16, 17 - j, m, 0, 0, VALUE[c])
   }
@@ -30,7 +30,9 @@ export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false}) 
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v) }
 // How a flame stands when nobody has moved the air yet
-const born = (i, k, h, w) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, high: REST[size], tip: 0, torn: 0, lick: 0, spark: false} }
+// Which form each has: beside each other never the same, and more of them lean to the left, for the air of the cave goes that way
+const FORM = [[1, 0, 2, 1, 0], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
+const born = (i, k, h, w) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, form: FORM[i][k], high: REST[size], tip: 0, torn: 0, lick: 0, spark: false} }
 export const still = GROUPS(0, 0).map((g, i) => g.list.map(([, , h, w], k) => born(i, k, h, w)))
 // The light of a group when nobody has moved the air yet: how bright, and how far it has wandered to the side and up
 export const calm = still.map(() => ({k: 1, x: 0, y: 0}))
@@ -66,7 +68,7 @@ export class Air {
   }
   // What a group gives: one sees it on wax, floor and wall. It follows its flames, but slower, as light in a big room does: never a jump. When he slams the book it follows the wind itself, at once
   shines(g, l) {
-    const m = g.length, sum = how => g.reduce((a, f) => a + how(f), 0) / m
+    const sum = how => g.reduce((a, f) => a + how(f), 0) / g.length
     if (g.some(f => f.gust)) { l.k = sum(f => f.gust ? f.gust.light : 1); l.x = 2 * sum(f => f.gust ? f.gust.lean : 0); l.y = 0; return }
     const lean = sum(f => f.lean), blown = ramp((Math.abs(lean) - .12) / .36), to = 1 + GAIN * (sum(f => f.h / f.own) - 1) * (1 - blown) - LOST * blown, x = clamp(WIDE * sum(f => f.spark ? 0 : f.lean * Math.max(3, f.high - 1) * .92), -14, 14)
     l.k += clamp((to - l.k) * .3, -SLOW, SLOW); l.x += clamp((x - l.x) * .25, -.65, .65); l.y += clamp((sum(f => (f.h - 1) * REST[f.size]) - l.y) * .3, -.5, .5)
