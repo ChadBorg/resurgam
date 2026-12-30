@@ -4,11 +4,11 @@ import {HIS_ARM} from "./his.mjs"
 // what of the cords is his, not the arm's: it doesn't go out in the dark with it
 const HOLDS = new Set(["line", "held"])
 // a point of his closed hand (u across it, down in the picture, v along it, minus towards the claws), as seen from the stone of his ring. The strand goes in between thumb and first finger, runs under the four claws and ends in his fist
-const inHand = ([u, v]) => { const a = 98 * Math.PI / 180, p = u + 4.1, q = v + 19.2; return [-(p * Math.cos(a) - q * Math.sin(a)), p * Math.sin(a) + q * Math.cos(a)] }, STRAND = [[20, -33.4], [15.6, -30.4], [11.4, -29], [7.8, -29.8], [4.4, -31], [1, -31.2], [-2.6, -30.4], [-6, -28.4], [-9.2, -26], [-11.4, -24.2]].map(inHand)
-// his four claws, where they lie over the strand
-const CLAWS = [[[9.8, -24.6], [12.4, -32]], [[2.9, -27], [5.4, -35]], [[-3.9, -26.6], [-1.4, -34.4]], [[-10.4, -22.4], [-8, -30]]].map(c => c.map(inHand)), onClaw = (x, y) => CLAWS.some(([[a, b], [c, d]]) => { const p = c - a, q = d - b, u = clamp(((x - a) * p + (y - b) * q) / (p * p + q * q)); return Math.hypot(x - a - p * u, y - b - q * u) < 1.9 })
+const inHand = ([u, v]) => { const a = 98 * Math.PI / 180, p = u + 3.3, q = v + 18; return [-(p * Math.cos(a) - q * Math.sin(a)), p * Math.sin(a) + q * Math.cos(a)] }, STRAND = [[21, -31], [16, -27.6], [11.4, -28.6], [7.8, -29.8], [4.4, -31], [1, -31.2], [-2.6, -30.4], [-6, -28.4], [-9.2, -26], [-11.4, -24.2]].map(inHand)
+// his claws, where they lie over the strand
+const CLAWS = [[[9.8, -24.6], [12.4, -32]], [[2.9, -27], [5.4, -35]], [[-3.9, -26.6], [-1.4, -34.4]], [[-10.4, -22.4], [-8, -30]], [[13.2, -19.6], [15.4, -28.4]]].map(c => c.map(inHand)), onClaw = (x, y) => CLAWS.some(([[a, b], [c, d]]) => { const p = c - a, q = d - b, u = clamp(((x - a) * p + (y - b) * q) / (p * p + q * q)); return Math.hypot(x - a - p * u, y - b - q * u) < 1.9 })
 // where the stone of his ring stands in the black of the hole
-export const RING = [194, 69]
+export const RING = [195, 70]
 export const TIP = [76, 143], PULL = unit([HOLE[0] - TIP[0], HOLE[1] - TIP[1] - 4, 0]), GAP = 28; export const WAYBACK = [-19, -58]
 // ---- ONE arm for the whole scene: the same lengths in every picture, only its joints turn. FORE: elbow to wrist, UPPER: shoulder to elbow, 4 to 3
 export const FORE = 128, UPPER = FORE * 4 / 3, BODY = {fur: 0, back: 0, size: 1.38, slim: .92, low: 2.2, root: 3.6, taper: 4.5, thin: .89, nails: 1.02, nailLong: [.92, 1.04, .94, 1], long: [1.12, 1, 1, 1], bend: 1.2, flip: true, chipped: 2, lost: 1, swell: .7, bare: .07}
