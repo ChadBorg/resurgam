@@ -673,7 +673,7 @@ final class Shell implements Carrier.Home {
                 from.caves = 0;
                 sounds.gone(from.page);                 // of the one that was here before
                 stage.fresh(from);
-                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he));
+                then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he, "has", phone.kept("has")));
                 stage.tell();
                 synchronized (shares) {                 // "Share" often is what started the app, long before there is a page
                     for (JSONObject[] s : shares.values()) from.page.send(event("shared", s[0], 0));
@@ -686,6 +686,11 @@ final class Shell implements Carrier.Home {
                 if (there) other.page.send(Text.object("on", "tell", "with", w.opt("what"), "when", w.optDouble("when")).toString());
                 break;
             case "call": hands.execute(() -> then.got(call(w))); break;
+            case "has":                             // what he has, ui/has.js: only kept here, word for word
+                String has = w.optString("has");
+                if (has.length() > 400) then.got(Text.object("ok", false));
+                else hands.execute(() -> then.got(Text.object("ok", phone.keeps("has", has))));
+                break;
             case "copy": hands.execute(() -> then.got(copy(w.optJSONArray("from"), w.optString("to"), w.optString("id")))); break;
             case "stop": hands.execute(() -> then.got(stop(w.optString("id"), w.optBoolean("all")))); break;
             case "again": hands.execute(() -> then.got(repeat(w.optString("id")))); break;

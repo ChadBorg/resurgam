@@ -536,6 +536,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         kept.edit().putString(name, value).apply();
     }
 
+    @Override public boolean keeps(String name, String value) {
+        return kept.edit().putString(name, value).commit();
+    }
+
     @Override public Key lock(byte[] key) throws Exception {
         return Vault.lock(key);
     }
@@ -547,7 +551,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "cave", "drives", "notify", "version", "shown", "sparing", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "cave", "drives", "notify", "version", "shown", "sparing", "ear", "has"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());

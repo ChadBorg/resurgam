@@ -45,7 +45,7 @@
         if (now.sight.state !== "none") say("Sight", sight = now.sight);
         if (now.seen.state !== "none") say("Seen", seen = now.seen);
         if (!now.he.here) say("He", he = now.he);
-        begun({state, screens, copies: copies(), sight, seen, he});
+        begun({state, screens, copies: copies(), sight, seen, he, has: now.has});
         for (const what of early.splice(0)) post(what);
     }
 
@@ -196,6 +196,7 @@
             try { localStorage.clear(); } catch (e) { /* there was none */ }
             return r;
         },
+        has: record => ask("has", {has: JSON.stringify(record)}),
         swap: () => tell("swap"),
         update: what => ask("update", {what: String(what)}),
         tilt: on => tell("tilt", {on: !!on}),
