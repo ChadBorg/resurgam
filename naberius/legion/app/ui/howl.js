@@ -16,8 +16,8 @@ const AT = [null,
   {nose: -69, lip: -60, low: -35, chin: -23, wide: 8.4, eye: [-66, 5.4], ear: [[15.6, -47.4], [37.4, -39.6]], top: 1, far: true}]
 // And on the way down, when there's no breath left in him: his jaw hangs a little open, his eyes stay shut, his ears stay back, and his head sinks lower than it ever is
 const DOWN = [null,
-  {nose: -17, lip: -7, low: -.6, chin: 6, wide: 6.6, eye: [-26.4, 3.4], ear: [[15.4, -38.2], [33.4, -43]], top: 0, flat: true},
-  {nose: -35, lip: -25, low: -15, chin: -7, wide: 7, eye: [-38, 3.6], ear: [[16, -37.6], [34, -41.6]], top: .14},
+  {nose: -17, lip: -7, low: -.6, chin: 6, wide: 6.6, eye: [-26.4, 3.4], hangs: [0, 0], top: 0},
+  {nose: -35, lip: -25, low: -15, chin: -7, wide: 7, eye: [-38, 3.6], hangs: [.8, -3.4], top: .14},
   {nose: -50, lip: -40.4, low: -25, chin: -16, wide: 7.6, eye: [-48.6, 4], ear: [[16.4, -39], [31, -47]], top: .34},
   {nose: -61, lip: -52, low: -32, chin: -21, wide: 8, eye: [-57, 5], ear: [[16.4, -43], [35, -46]], top: .7},
   {nose: -20, lip: -8.6, low: 1, chin: 6.6, wide: 6.8, eye: [-28, 1.6], ear: [[12.6, -42.6], [28, -58]], top: 0}]          // the last one: he lifts his head again, his ears come up
@@ -28,11 +28,13 @@ const mix = (a, b, k) => a.map(([x, y], i) => [x + (b[i][0] - x) * k, y + (b[i][
 
 export function howling({k = STEPS, on = 0, over = false, big = K} = {}) {
   const A = (over ? DOWN : AT)[k], s = new Sheet(72, 92, 36, 78), t = A.top, W = A.wide, n = A.nose, u = A.lip, l = A.low + (on === 1 ? 1.2 : 0), c = A.chin + (on === 1 ? 1.2 : 0), [ey, fall] = A.eye; s.turn(0, 0, 0, big)
-  const hull = mix(CALM, BACK, t).map(([x, y], i) => A.flat && i === 2 ? [x, y - 1.6] : A.flat && i === 3 ? [x - .6, y - 1.6] : [x, y]), quake = on === 2 ? -1 : 0
+  const hull = mix(CALM, BACK, t).map(([x, y], i) => A.hangs && i === 2 ? [11.6, y + 1.6] : [x, y]), quake = on === 2 ? -1 : 0
   s.group(() => {
-    for (const f of both) { const [[rx, ry], [px, py]] = A.ear, dx = px - rx, dy = py - ry, L = Math.hypot(dx, dy), a = [dx / L, dy / L], m = [-a[1], a[0]], at = (q, w) => [rx + a[0] * q * L + m[0] * w, ry + a[1] * q * L + m[1] * w + quake * q]          // laid back: narrow, seen from its edge, a streak of its inside below
+    if (A.hangs) for (const f of both) { const at = q => f(q.map(([x, y]) => [x + A.hangs[0], y + A.hangs[1]])); s.poly(at([[10, -42], [13.4, -47.6], [17.4, -48.4], [21.4, -46], [28, -41], [34.4, -35.4], [26, -36.6], [17, -33]]), M.fur, {flat: true, lift: .6}); s.poly(at([[17, -42.6], [21, -42.4], [30, -37.4], [23, -38.4], [18, -37.4]]), M.ear, {flat: true, lift: -.8}) }          // no strength in them: a hump where they grow, and the tip hangs below it
+    else for (const f of both) { const [[rx, ry], [px, py]] = A.ear, dx = px - rx, dy = py - ry, L = Math.hypot(dx, dy), a = [dx / L, dy / L], m = [-a[1], a[0]], at = (q, w) => [rx + a[0] * q * L + m[0] * w, ry + a[1] * q * L + m[1] * w + quake * q]          // laid back: narrow, seen from its edge, a streak of its inside below
       s.poly(f([at(-.3, -5.4), at(.3, -4.6), at(.8, -2.2), at(1.04, 0), at(.7, 3), at(.2, 5), at(-.3, 5)]), M.fur, {puff: 3}); s.poly(f([at(.1, 1.4), at(.5, .6), at(.86, .2), at(.6, 2.2), at(.2, 3.4)]), M.ear, {flat: true, lift: -.8}) }
     s.poly([...hull, ...both[1](hull).reverse()], M.fur, {flat: true, lift: 0})
+    if (over && k < 3) { const h = hull[0][1]; for (const q of [[[-9, h + 2.4], [-6.6, h - 1.8], [-3.4, h - .6], [-1.6, h - 3], [1.4, h + .6], [-3, h + 4]], [[4, h + 1], [7.6, h - 1.4], [9.6, h + 2.6], [6, h + 4]]]) s.poly(q, M.fur, {flat: true, lift: .8}) }          // the hair on his crown lies in tufts, wet and uneven
     if (!over && k > 3) for (const f of both) for (const [x, y, a] of k > 4 ? [[12.6, -62, 1], [15.4, -55, 1.2], [17, -36.6, 1.3], [18, -30, 1]] : [[15.4, -52, 1], [17.4, -34, 1.2]]) s.poly(f([[x - 4, y - 5], [x + .4, y - 2], [x + 3.4 * a, y + 4.4 * a], [x - .2, y + 2.8], [x - 4, y + 5]]), M.fur, {flat: true, lift: .7})          // the hair at his throat stands off in tufts, as on a wet collar
     for (const f of both) {                              // the ruff: three points that stand off, and the cheek above them
       const H = hull, p = (i, x, y) => [H[i][0] + x, H[i][1] + y]
@@ -142,7 +144,7 @@ export function cries(s) {
   if (s.mad > .12 && s.mad < .375) return [["risesL", () => spent({k: 2}), -17, -92], ["risesR", () => spent({far: false, k: 2}), 17, -92, {flip: true, lift: .9}], ["rises", () => howling({k: 5, over: true}), 0, -82]]
   if (s.mad > .25) { const o = {half: s.mad < .75, on: Math.round(s.madOn || 0) % 2}, n = (o.half ? "half" : "") + o.on; return [["hackles" + n, () => hackles({k: 2, on: o.on}), 0, -84], ["grins" + n, () => grins(o), -18, -92], ["snorts" + n, () => snorts(o), 18, -92, {flip: true, lift: .9}], ["glares" + n, () => glares(o), 0, o.half ? -83 : -81]] }
   let k = s.howl ? step(s.howl.k) : 0; if (!k) return null
-  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + low], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + low, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low]] }
+  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k], hang = [0, 8, 3, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + hang], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + hang, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low]] }
   const o = {k, on}, n = `${k},${on}`, [x, y] = OUT[k]
   return [["hackles" + n, () => hackles(o), 0, -84], ["along" + n, () => along(o), x - 17 - shake, y - 92], ["clenched" + n, () => clenched(o), 17 + shake, -92, {flip: true, lift: .9}], ["howling" + n, () => howling(o), shake, -84]]
 }
