@@ -243,6 +243,43 @@ Opening the app calls him here, leaving it lets him go; the shell does that. `at
                                     // "round reads 0.6 2.8 0, ahead 1.7 14 17, up 0.6 15 6" (small letters, numbers, commas): what his last way through the room cost; the last one stands in `dumpsys` as well
     Shell.leave()                   // closes the app, as Back does at the beginning
 
+## His fire in the rings round the sticks
+
+The AYN Thor has a ring of light round each stick. While Legion is what the owner has before them, his fire burns in them. `Rings.java` can write to those two files and nothing else, `Fire.java` knows what burns and keeps the rules. `state().can.fire`: there are rings here and they can be given back; without it nothing of this exists, not even a line in the settings.
+
+**Each ring is one light.** The device knows two zones a ring, but what is seen is one colour (tried with the owner), so both are always told the same. What there is to tell with: brightness, colour, time, and left against right.
+
+**One flame, not two.** The rings follow the very light of the picture. After each picture `rings.js` reads it off: the candles at the two edges, next to the sticks, and every other lamp in the scene. **So a new scene needs nothing for it: put a lamp into the scene, and it's in the rings, on its side, in its fire's colour.** What lasts only a moment and isn't light in the cave is one call, from either page:
+
+    Shell.flare("move", {way: "up"})            // one step in the menu, like the candle that shows where one is: "down" it's drawn out, "up" it ducks, "left" and "right" that side flares and the other ducks
+    Shell.flare("send", {of: "thor", back: false, over: 900})     // something leaves in the fire of that device, left to right. back: right to left
+    Shell.flare("asks")                         // somebody has to say something: it ducks and stands up
+    Shell.flare("fails")                        // it has no air: it shrinks, hangs on, dies down to the embers, and catches again
+    Shell.flare("lost")                         // blown out: embers for two seconds, then it catches. The shell says this one itself when the PC doesn't answer any more
+    Shell.flare("rises")                        // he gets up: it swells
+
+Each lies on top of the candles and ends by itself. Say one only when the screen says the same in that moment.
+
+**When nothing happens it breathes**: ten seconds after the last flare, letter or setting, from the candle down to the last red and up again, 7 s, as the owner has seen it and wanted it. While he sleeps slower and lower, while the PC doesn't answer redder. It never goes dark while Legion is there. How deep, how long, when, and how far the sticks are apart stands at the top of `Fire.java`.
+
+    Shell.glows({l: 1, r: 1, more: [0, 0], own: [0, 0], of: "go", full: -1, asleep: false})      // only rings.js does this. 1 is a candle that stands still. full: how far a letter has burnt
+    Shell.rings(true)                           // from now on: Shell.onRings = r => {...}, {l: [r, g, b], r: [r, g, b]}, 0 to 255: exactly what was written, only when it changes. false: stops
+    Shell.set({fire: {on: true, bright: 5, hue: "auto", wild: 3, quick: 2, to: ["candles", "rest", "menu", "him", "looks", "files", "warns", "game"]}})
+                                                // all or some of it. bright 1 to 10, wild (how strongly it reacts) 1 to 5, quick 1 to 3. hue: "auto" (candles, and each device its own fire), "ember", "gold", "blue", "violet"
+    // state().set.fire is the same, and {other, card}: other: Bifrost is there and hasn't been stopped, only one can have the rings. card: the owner hasn't been asked about that yet; {card: "seen"} when they have
+    Shell.allow("rings")                        // {ok, words}. Opens Bifrost's page in Android's settings, where the owner can stop it or uninstall it
+
+What the shell sees to, whatever the page says:
+- Left, another app in front (also on one of the two screens), nearly no battery, battery saver: it goes over to the owner's own colour within half a second, never through the dark. Closed, or the app falls over: at once, and if it's killed, at its next start. Screen off or lid shut: dark, and their colour comes up with the light.
+- Switched off in the maker's own menu: ours stay off. The colour there changes: that is the one that comes back.
+- While another device's screen is seen: the last ember, still, whatever happens. The line there breaks: it gets redder, once and slowly, and stays like that until the line is back. Without "game" in `to` it's dark as long as one looks.
+- From one device's fire to another it goes down first, in its own colour, and comes up in the new one. A letter that catches waits at the bottom for a moment. The PC's red would only look like more of the candle's, so a send in it begins half a second later, with both sticks at their last ember.
+- Nothing hops: in one round no more than a quarter of the light comes or goes, whatever happens. It walks there.
+- Never more than three changes a second between bright and dark. At most twenty rounds a second for the candles, thirty while something happens. A breath is only looked at when it changes, about 16 times a second. None when nothing moves, all on a thread of its own.
+- Down where it's dark the lamps know few steps, and green from 2 to 1 is half of it. So what rounding takes from the weak lamps the strong one gets (`Fire.whole`), and at the bottom only the red moves.
+
+In the tests a folder stands in place of `/sys/class`. What real fire does and what was taken from it: slow (nearly all of a candle's flicker is slower than once a second), it ducks deeper than it leaps (here as there to about .57 and 1.16 of its light), and what goes out goes red before it goes dark: the last red is that of a coal at 930 degrees.
+
 ## Sound
 The cave's sounds go through the shell, not through `<audio>` or an AudioContext: one way out for both pages, on the shared clock, as loud as the Thor's media volume says, and Android isn't asked to silence anybody. While music or a film plays (also a film on the page), everything here is a whisper (a third).
 
@@ -310,9 +347,10 @@ When neither page is seen (screen off, another app) nothing runs: `document.hidd
                                     // x: right side down, y: near side down, against how it was held at the beginning. Needs no permission
 
     Shell.sense(true)               // from now on, when something changes: Shell.onSense = s => {...}. false: stops. Needs no permission, runs only while the app is seen
-                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false, saver: false}
+                                    // {lux: 340 | null, heat: 0, battery: 63 | null, plugged: false, charging: false | null, saver: false}
                                     // lux: how bright the room is (bed at night 0 to 5, a lamp 50 to 300, daylight 1000 and up); null: this device can't tell
                                     // heat: 0 nothing, 1 warm, 2 hot, 3 and up very hot (Android's own steps)
+                                    // charging: current goes into the battery. Plugged in, but full or held at a limit, is false; null: Android doesn't know. power(s) in kinds.js makes one word of it
                                     // saver: the owner has Android's battery saver on. Then nothing moves that needn't
 
     Shell.onTight = () => {...}     // Android runs out of memory: whatever is only kept to be quicker goes. Not after every short look at another app

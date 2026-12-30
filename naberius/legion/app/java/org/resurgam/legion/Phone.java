@@ -34,6 +34,12 @@ interface Phone {
     /** Percent, or -1. */
     int battery();
 
+    /** Whether current goes into the battery: "1", "0", or "" if Android doesn't know. On the charger, but full or held back, is "0". */
+    String charging();
+
+    /** From now on Shell.power() hears at once when that changes, or no longer. */
+    void power(boolean on);
+
     void vibrate(int ms);
 
     /** Something that happens can be felt: tap, thud, stamp, tear, crackle, pulse (one beat of a heart). */
@@ -67,7 +73,13 @@ interface Phone {
     /** For somebody who looks at this device's screen. */
     Scene scene();
 
-    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps). {ok, words} */
+    /** The folder where the device has its lamps: the rings round the sticks are two of them, where there are any. */
+    File lamps();
+
+    /** What the maker of the device has written down about those rings, letter for letter; null: nothing, or nobody may read it. "other": "1" if another app that colours them may be at it. */
+    String made(String name);
+
+    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps), or stops the other app that colours the rings: "rings". {ok, words} */
     void allow(String what, Later then);
 
     /** Who this device is for Apollo on the PC. Made the first time. */

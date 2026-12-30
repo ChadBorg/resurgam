@@ -249,13 +249,16 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link rows looks pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "rings fire sounds tally papers link rows looks charging pieces far copies breaks away sent failed fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
+                    case "rings": Embers.rings(new File(top, "rings")); break;
+                    case "fire": Embers.fire(new File(top, "fire")); break;
                     case "link": link(); break;
                     case "tally": tally(); break;
                     case "rows": rows(); break;
                     case "looks": looks(); break;
+                    case "charging": charging(); break;
                     case "pieces": pieces(); break;
                     case "far": far(); break;
                     case "copies": copies(); break;
@@ -353,6 +356,66 @@ public final class Check {
         for (int i = 0; i < a.length(); i++) all.add(a.optString(i));
         java.util.Collections.sort(all);
         return all;
+    }
+
+    /** A device as the page is told of it. */
+    private static JSONObject seen(String head) {
+        JSONArray all;
+        try {
+            all = Text.list(top.call("GET", "/look", null), "devices");
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        for (int i = 0; i < all.length(); i++) if (all.optJSONObject(i).optString("head").equals(head)) return all.optJSONObject(i);
+        return new JSONObject();
+    }
+
+    /** Whether current goes into a battery: the Go's reaches the page, and this one's the PC, both without asking for everything anew. */
+    static void charging() throws Exception {
+        want("as long as the line is open Android is to say when it changes", fake.power);
+        want("the PC knows it of this one", until(() -> seen("thor").opt("charging") == Boolean.FALSE, 5));
+        want("a Go that doesn't say: that's no answer", seen("go").has("charging") + " " + seen("go").isNull("charging"), "true true");
+        world.ask("supply", "capacity", 70, "status", "Discharging");
+        world.ask("off", "who", "go");
+        world.ask("on", "who", "go");
+        want("the Go's battery", until(() -> seen("go").optInt("battery") == 70 && seen("go").opt("charging") == Boolean.FALSE, 20));
+        halt();
+        int before = top.all("news").size(), states = top.all("state").size();
+        long begun = System.nanoTime();
+        world.ask("supply", "capacity", 70, "status", "Charging");
+        want("it's put on the charger: the page hears that there's something new within a few seconds", until(() -> top.all("news").size() > before, 8));
+        System.out.println("      after " + (System.nanoTime() - begun) / 1000000 + " ms");
+        want("and it reads what", seen("go").opt("charging"), Boolean.TRUE);
+        int now = top.all("news").size();
+        fake.charging = "1";
+        shell.power();
+        want("this one is: the PC knows it at once", until(() -> seen("thor").opt("charging") == Boolean.TRUE, 2));
+        halt();
+        want("nothing was asked for anew for that, and the line never counted as broken", top.all("news").subList(before, top.all("news").size()).stream().noneMatch(m -> m.optJSONObject("with").optBoolean("all")) && top.all("state").size() == states);
+        want("and the page wasn't told what it knows itself", top.all("news").size(), now);
+        Shell.apart = 2500;
+        fake.charging = "0";
+        for (int i = 0; i < 5; i++) shell.power();
+        halt();
+        want("it changes again so soon: that waits", seen("thor").opt("charging"), Boolean.TRUE);
+        want("and then it's said by itself", until(() -> seen("thor").opt("charging") == Boolean.FALSE, 4));
+        Shell.apart = 15000;
+        fake.charging = "";
+        shell.power();
+        world.ask("old", "yes", true);
+        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging"));
+        want("and the line is there again", until(() -> shell.state().optBoolean("online"), 20));             // it was gone for a moment, and is only asked for again after a pause
+        fake.charging = "1";
+        shell.power();
+        halt();
+        want("and nothing breaks when it's told", shell.state().optBoolean("online"));
+        world.ask("old", "yes", false);
+        want("the newer one is back", until(() -> seen("thor").opt("charging") == Boolean.TRUE, 20));
+    }
+
+    /** A moment in which nothing should happen. */
+    private static void halt() throws InterruptedException {
+        Thread.sleep(700);
     }
 
     static void looks() throws Exception {

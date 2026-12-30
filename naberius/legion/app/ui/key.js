@@ -28,15 +28,16 @@ const set = (name, now) => { clearTimeout(later[name]); if (now === "rest") dele
 // Nothing bright may flash more than three times a second in one place (tests/legion-app.d/flashes.mjs counts), and that includes light that hops. So in a row it stays down, as long as the next press may still come at this pace.
 // One that does nothing here stays dull a little longer in a row, for the same reason
 const AGAIN = 600, ROW = 1000, AGLOW = 900, dulled = {}, finger = {}
-// The real button, or a finger on its sign. does: whether it does anything here. hold: after how many ms of holding it does something else
-export const pressed = (name, does = true, hold = 0) => {
+// The real button, or a finger on its sign. does: whether it does anything here. hold: after how many ms of holding it does something else.
+// even: it burns evenly from the first press on, as in a row. For a key of the keyboard that something bright has just lain over: its own flaring up and going out would be too much light in one place
+export const pressed = (name, does = true, hold = 0, even = false) => {
   const busy = is[name] === "held" || is[name] === "down"; if (busy && (!latch[name] || finger[name])) return
   finger[name] = true; lamp[name] = !!latch[name]; if (busy) out[name] = performance.now()
   const now = performance.now(), age = is[name] === "up" ? now - since[name] - (stay[name] || 0) : 1e9, dull = does ? 0 : now - (dulled[name] ?? -1e9) < ROW ? AGAIN : LASTS.none, on = busy || age < OUT && now >= lit[name]
-  pace[name] = now - (last[name] ?? -1e9); nth[name] = does && now - (out[name] ?? -1e9) < ROW ? (nth[name] || 0) + 1 : 0; last[name] = does ? now : -1e9; if (!does) dulled[name] = now
+  pace[name] = now - (last[name] ?? -1e9); nth[name] = does && (even || now - (out[name] ?? -1e9) < ROW) ? (nth[name] || 0) + 1 : 0; last[name] = does ? now : -1e9; if (!does) dulled[name] = now
   fed[name] = 0; ash[name] = on ? null : {t: now < lit[name] ? 999 : Math.min(age, 999), had: wasDown[name] || 0}; long[name] = does ? hold : 0; wait[name] = !on && nth[name] ? Math.max(0, (burst[name] ?? -1e9) + 1.25 * ROW - now) : 0; if (!on || !nth[name]) lit[name] = now + wait[name]
   bursts[name] = !nth[name] || now + hold - Math.max(lit[name], (burst[name] ?? -1e9) + ROW) >= ROW
-  if (!nth[name]) begun[name] = now, reach[name] = 0; else reach[name] = on && hold ? Math.min(1, Math.max(reach[name], wasDown[name] / hold)) : 0
+  if (!nth[name] || even && nth[name] === 1) begun[name] = now, reach[name] = 0; else reach[name] = on && hold ? Math.min(1, Math.max(reach[name], wasDown[name] / hold)) : 0
   set(name, does ? "down" : "none"); later[name] = setTimeout(() => set(name, does ? "held" : "rest"), does ? HELD : dull)
 }
 export const let_go = name => {

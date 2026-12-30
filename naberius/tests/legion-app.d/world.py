@@ -35,7 +35,7 @@ class Dev:
 
     def env(self):
         keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}; keep["PATH"] = f"{TOP}/ways:{keep.get('PATH', '/usr/bin')}"
-        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_CHANGER": TOP + "/ways/changer", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_SUPPLY": self.top + "/supply", "NABERIUS_CHANGER": TOP + "/ways/changer", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
@@ -228,13 +228,21 @@ class World:
             open(TOP + "/pc/alone", "w").close()
 
     def old(self, o):
-        """The PC as it was before it could renew anything, and before it had a list of what didn't work, or as it is now."""
+        """The PC as it was before it could renew anything, before it had a list of what didn't work and before it knew what charging is, or as it is now."""
         self.box.off(); os.makedirs(TOP + "/old/tools", exist_ok=True)
         self.box.code = TOP + "/old/tools/legion.py" if o["yes"] else TOP + "/pc/tools/legion.py"
         with open(CODE, encoding="utf-8") as f, open(TOP + "/old/tools/legion.py", "w", encoding="utf-8") as g:
-            g.write(f.read().replace('part == ["failed"', 'part == ["unknown"'))
+            g.write(f.read().replace('part == ["failed"', 'part == ["unknown"').replace('"charging"', '"unheard"'))
         self.box.on()
         return bool(until(self.hello))
+
+    def supply(self, o):
+        """The Go's battery, as Linux tells it: how full, and its own word for whether it charges."""
+        at = self.go.top + "/supply/BATT"; os.makedirs(at, exist_ok=True)
+        for n in ("capacity", "status"):
+            with open(f"{at}/{n}.new", "w") as f:
+                f.write(f"{o[n]}\n")
+            os.replace(f"{at}/{n}.new", f"{at}/{n}")
 
     def bend(self, o):
         line = self.far if o.get("of") == "go" else self.line

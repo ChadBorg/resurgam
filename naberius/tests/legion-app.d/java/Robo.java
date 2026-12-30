@@ -2160,6 +2160,7 @@ public class Robo {
         idle(0);
         JSONObject last = Check.json(told.get(told.size() - 1));
         want("on the charger", last.optInt("battery") + " " + last.optBoolean("plugged"), "63 true");
+        want("and Android doesn't say whether that does anything: nobody knows", last.has("charging") + " " + last.isNull("charging"), "true true");
         shadowOf(app.getSystemService(android.os.PowerManager.class)).setCurrentThermalStatus(2);
         idle(0);
         want("it gets hot", Check.json(told.get(told.size() - 1)).optInt("heat"), 2);
@@ -2173,6 +2174,235 @@ public class Robo {
         shine.accept(5000);
         idle(0);
         want("nobody looks: nobody listens", told.size() == n && !shadowOf(m).hasListener(room));
+    }
+
+    /** Whether current goes into the battery: in the words Android has for it, and only as long as somebody wants to know. */
+    @Test public void charging() throws Exception {
+        List<String> told = new ArrayList<>();
+        int[] changes = {0};
+        Room room = new Room(app, new android.os.Handler(android.os.Looper.getMainLooper()), new Room.Hears() {
+            @Override public void sense(JSONObject what) {
+                told.add(what.toString());
+            }
+
+            @Override public void power() {
+                changes[0]++;
+            }
+        });
+        want("nobody has asked yet", room.charging() == null);
+        battery(android.os.BatteryManager.BATTERY_STATUS_DISCHARGING, 0, 40);
+        room.line(true);
+        idle(0);
+        want("the line is open, and nobody looks at the cave: it's known at once, and the cave hears nothing", room.charging() + " " + told.size(), "0 0");
+        StringBuilder all = new StringBuilder();
+        for (int[] s : new int[][] {{android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_FULL, 1}, {android.os.BatteryManager.BATTERY_STATUS_DISCHARGING, 1}, {android.os.BatteryManager.BATTERY_STATUS_UNKNOWN, 1}}) {
+            battery(s[0], s[1], 80);
+            idle(0);
+            all.append(room.charging()).append(",");
+        }
+        want("on the charger all the time: it charges, it's held at its limit, it's full, it gives more than it gets, Android doesn't know", all.toString(), "1,0,0,0,,");
+        want("only what is another answer is told on", changes[0], 4);
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 100);
+        idle(0);
+        want("at 100 % Android may still call it charging: it's only held there", room.charging(), "0");
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 81);
+        idle(0);
+        room.set(true);
+        idle(0);
+        want("the cave begins: it hears it without waiting for the next change", !told.isEmpty() && Check.json(told.get(0)).optBoolean("charging") && Check.json(told.get(0)).optInt("battery") == 81);
+        battery(android.os.BatteryManager.BATTERY_STATUS_FULL, 1, 100);
+        idle(0);
+        JSONObject last = Check.json(told.get(told.size() - 1));
+        want("full, and still on the charger", last.optBoolean("plugged") + " " + last.opt("charging"), "true false");
+        want("what is read when somebody looks for a mistake", room.dump(), "battery 100 %, plugged in, status 5");
+        room.line(false);
+        want("the line is closed, the cave still wants it", room.charging(), "0");
+        room.set(false);
+        int n = changes[0];
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING, 1, 40);
+        idle(0);
+        want("nobody wants it any more: nobody listens", room.charging() == null && changes[0] == n);
+        want("the first question goes out before anybody listens: then Android is asked", droid.charging(), "1");
+    }
+
+    private void battery(int status, int plugged, int percent) {
+        app.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_SCALE, 100).putExtra(android.os.BatteryManager.EXTRA_LEVEL, percent).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, plugged).putExtra(android.os.BatteryManager.EXTRA_STATUS, status));
+    }
+
+    /**
+     * What stands in the file of one side. For each zone it's emptied and written anew, and here, unlike in /sys, one can look into the middle of that: then it's empty, holds half a line or only that of the first zone.
+     * That alone is read again, for a moment. The line of the second zone counts at once, whatever it says.
+     */
+    private static String stands(Embers.Told t, String side) {
+        try {
+            String c = t.file(side);
+            for (int n = 0; n < 50 && !(c.startsWith("2-") && c.endsWith("\n")); n++) {
+                Thread.sleep(1);
+                c = t.file(side);
+            }
+            return c;
+        } catch (java.io.IOException | InterruptedException e) {
+            return e.toString();
+        }
+    }
+
+    /** The rings round the sticks: theirs while Legion is what the owner has before them, and theirs again in every way one can go. */
+    @Test public void rings() throws Exception {
+        File lamps = new File(System.getProperty("user.home"), "lamps");
+        Embers.Told t = new Embers.Told(lamps);
+        String hers = "2-41:11:0:255\n", before = Droid.LAMPS;
+        android.content.ContentResolver all = app.getContentResolver();
+        for (Map.Entry<String, String> e : t.made.entrySet()) android.provider.Settings.System.putString(all, e.getKey(), e.getValue());
+        Droid.LAMPS = lamps.getPath();
+        try {
+            droid = new Droid(app);
+            java.lang.reflect.Field one = App.class.getDeclaredField("droid");
+            one.setAccessible(true);
+            one.set(app, droid);
+            android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
+            java.util.function.Predicate<String> ours = side -> {
+                String c = stands(t, side);
+                return c.startsWith("2-") && !c.equals(hers) && !c.startsWith("2-0:0:0");
+            }, theirs = side -> stands(t, side).equals(hers);
+            ActivityController<Main> main = Robolectric.buildActivity(Main.class).create().start().postCreate(null).resume().visible();
+            idle(300);
+            want("the app comes up, but somebody else has the buttons: not touched", t.file("l") + t.file("r"), "");
+            main.topActivityResumed(true).windowFocusChanged(true);
+            idle(0);
+            want("now it burns, left and right", until(() -> ours.test("l") && ours.test("r"), 3));
+            RoboWebMessagePort p = page(main.get().sheet);
+            JSONObject state = ask(p, "hello").optJSONObject("state");
+            want("the page knows that there is a fire, and how it's set", state.optJSONObject("can").optBoolean("fire") && state.optJSONObject("set").optJSONObject("fire").optInt("bright") == 5);
+            ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+            // In no round in between may they be on their way to the owner's colour either: on the Thor that would be a flash with every touch of the lower screen
+            java.lang.reflect.Field whose = Fire.class.getDeclaredField("whose");
+            whose.setAccessible(true);
+            java.util.Set<String> met = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.concurrent.atomic.AtomicBoolean looks = new java.util.concurrent.atomic.AtomicBoolean(true);
+            java.util.concurrent.atomic.AtomicInteger times = new java.util.concurrent.atomic.AtomicInteger();
+            Thread watch = new Thread(() -> {
+                while (looks.get()) try {
+                    synchronized (droid.shell.fire) {
+                        met.add(whose.getInt(droid.shell.fire) == 1 ? "ours" : "not ours");
+                    }
+                    for (String side : new String[] {"l", "r"}) {
+                        String c = t.file(side);
+                        if (c.contains("-41:11:0:") || c.contains("-0:0:0:")) met.add(c.trim());
+                    }
+                    times.incrementAndGet();
+                    Thread.sleep(1);
+                } catch (Exception e) {
+                    met.add(e.toString());
+                }
+            });
+            watch.start();
+            want("(somebody watches them)", until(() -> times.get() > 0, 5));
+            main.windowFocusChanged(false);
+            idle(300);
+            want("the lower screen is touched: still ours", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            Thread.sleep(200);                          // six rounds of the fire
+            main.windowFocusChanged(true);
+            cave.windowFocusChanged(false);
+            idle(300);
+            Thread.sleep(200);
+            want("and the upper one again", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            cave.windowFocusChanged(true);
+            main.windowFocusChanged(false);
+            idle(300);
+            cave.windowFocusChanged(false);
+            idle(100);
+            want("a blink without the buttons, as from one screen to the other: still ours", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            looks.set(false);
+            watch.join();
+            want("and not for one round anything else", met.toString(), "[ours]");
+            idle(200);
+            want("another app has them, on one of the two screens: over to the owner's colour", until(() -> theirs.test("l") && theirs.test("r"), 2));
+            main.windowFocusChanged(true);
+            idle(0);
+            want("back: ours", until(() -> ours.test("l"), 3));
+            ask(p, "set", "fire", Text.object("on", false));
+            want("switched off on the page", until(() -> theirs.test("l"), 2));
+            ask(p, "set", "fire", Text.object("on", true));
+            want("and on", until(() -> ours.test("l"), 3));
+            clear(p);
+            p.postMessage(new WebMessage("{\"do\":\"rings\",\"with\":{\"on\":true}}"));
+            want("the page with the two small rings hears what burns", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("rings") && m.optJSONObject("with").optJSONArray("l").length() == 3), 3));
+            p.postMessage(new WebMessage("{\"do\":\"glows\",\"with\":{\"l\":1,\"r\":1,\"own\":[1,1],\"of\":\"go\"}}"));
+            want("a letter from the Go: blue", until(() -> {
+                try {
+                    String[] c = t.file("r").trim().substring(2).split(":");
+                    return Integer.parseInt(c[2]) > 2 * Integer.parseInt(c[0]);
+                } catch (java.io.IOException | RuntimeException e) {
+                    return false;
+                }
+            }, 3));
+
+            // the other app that colours them: Legion shows where it's stopped, and touches nothing there
+            shadowOf(main.get()).clearNextStartedActivities();
+            JSONObject to = ask(p, "allow", "what", "rings");
+            Intent there = shadowOf(main.get()).getNextStartedActivity();
+            want("its page in Android's settings, and what to press there", to.optBoolean("ok") && to.optString("words").contains("Force stop") && there != null && there.getAction().equals("android.settings.APPLICATION_DETAILS_SETTINGS") && there.getData().toString().equals("package:com.moonbench.bifrost"));
+
+            // the owner uses the maker's menu
+            android.provider.Settings.System.putString(all, "joystick_light_enabled", "0,0");
+            want("switched off in the maker's menu: dark", until(() -> {
+                try {
+                    return t.file("l").equals("2-0:0:0:255\n");
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, 2));
+            android.provider.Settings.System.putString(all, "joystick_light_enabled", "1,1");
+            want("on again", until(() -> ours.test("l"), 3));
+
+            // left in every way
+            main.windowFocusChanged(false);
+            main.pause().stop();
+            cave.pause().stop();
+            idle(0);
+            want("left: over to the owner's colour at once", until(() -> theirs.test("l") && theirs.test("r"), 1.5));
+            main.restart().start().resume().windowFocusChanged(true);
+            idle(0);
+            want("they are back: ours", until(() -> ours.test("l"), 3));
+            shadowOf(power).turnScreenOn(false);
+            droid.settle();
+            want("the screen goes off, or the lid is shut: dark", until(() -> {
+                try {
+                    return t.file("l").equals("2-0:0:0:255\n") && t.file("r").equals("2-0:0:0:255\n");
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, .5));
+            main.windowFocusChanged(false).pause().stop();
+            idle(300);
+            want("and stays dark", t.file("l"), "2-0:0:0:255\n");
+            shadowOf(power).turnScreenOn(true);
+            app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON));
+            want("the screen comes on with something else on it: the owner's colour", until(() -> theirs.test("l"), 1));
+            main.restart().start().resume().windowFocusChanged(true);
+            idle(0);
+            want("and ours when they open it", until(() -> ours.test("l"), 3));
+
+            // it falls over: Android's own way of ending the app comes after ours
+            Thread.UncaughtExceptionHandler falls = Thread.getDefaultUncaughtExceptionHandler();
+            boolean[] after = {false};
+            Thread.setDefaultUncaughtExceptionHandler((th, e) -> after[0] = true);
+            Droid second = new Droid(app);
+            Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), new IllegalStateException("on purpose"));
+            want("whoever ends the app afterwards still hears of it", after[0]);
+            Thread.setDefaultUncaughtExceptionHandler(falls);
+            second.shell.fire.end();
+            want("(it burns again)", until(() -> ours.test("l"), 3));
+            falls.uncaughtException(Thread.currentThread(), new IllegalStateException("on purpose"));
+            want("the app falls over: the owner's colour, before it's gone", theirs.test("l") && theirs.test("r"));
+            Thread.sleep(300);
+            want("and nothing comes after it", theirs.test("l"));
+            cave.destroy();
+            main.pause().stop().destroy();
+        } finally {
+            Droid.LAMPS = before;
+            idle(0);
+        }
     }
 
     @Test public void tilt() {

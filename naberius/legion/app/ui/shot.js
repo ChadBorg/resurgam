@@ -10,7 +10,7 @@ import {Hand, OX, OY, splits, lit, flap} from "./change.js"
 import {CROWN, LEANS, burns, tears, wound} from "./coils.js"
 import {Gun, HOLD, AIM, MOUTH, dusk, spot} from "./aims.js"
 import {NONE} from "./long.js"
-import {grows} from "./grows.js"
+import {grows} from "./knits.js"
 import {fights, puts} from "./stands.js"
 import * as E from "./errand.js"
 const TARGET = [-100, -168], back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2          // back: goes a little too far
