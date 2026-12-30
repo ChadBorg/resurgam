@@ -23,6 +23,7 @@ export function together(all) {
   const live = all.filter(j => !/failed|stopped/.test(j.state)); if (!live.length || live.every(over) && all.some(j => j.state === "failed")) return null
   const known = live.every(j => j.size > 0), size = j => known ? j.size : 1; return live.reduce((n, j) => n + (j.state === "done" ? 1 : clamp(j.part || 0, 0, .999)) * size(j), 0) / live.reduce((n, j) => n + size(j), 0)
 }
+const LATE = 300          // ms. What is told from the other screen is here in a few
 export class Cave {
   constructor(root) {
     this.root = root; const c = this.c = document.createElement("canvas"); c.style.cssText = "position:absolute;image-rendering:pixelated;background:#050308"; root.replaceChildren(c); this.setUp()
@@ -41,11 +42,13 @@ export class Cave {
     if (!busy && fresh) { this.opens = true; const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
+  // Whatever was told before there was somebody to hear it comes at once, in the middle of the line that sets its ear. So first he gets his hands, then he listens
   wire() {
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
+    this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a)
+    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = (w, when) => this.told(w, when); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     Shell.onTight = () => this.lets(600e3)
-    this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
+    const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
   // ends: whoever hangs something in here says how it's taken away again
@@ -115,7 +118,8 @@ export class Cave {
   *broken() { this.lying = null; yield* A.crumbles(this.life) }
   // ---- what the shell tells
   copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants(); if (this.gone && this.lying?.includes(j.id) && this.sum(this.lying) === null && !this.busy) this.act(() => this.broken()) }
-  told(w) { if (!w) return; this.active = Shell.clock(); if (w.moves) this.still = Shell.clock() + 700; if (w.bone > 0) this.hands.onSound?.("bone", Math.min(1.2, w.bone)); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
+  // A knock counts only now: one that comes late (this page wasn't there yet, or slept) isn't played any more
+  told(w, when) { if (!w) return; this.active = Shell.clock(); if (w.moves) this.still = Shell.clock() + 700; if (w.bone > 0 && !(Shell.clock() - when > LATE)) this.hands?.onSound?.("bone", Math.min(1.2, w.bone)); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
   wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; try { yield* me.errand(midway) } catch (e) { me.asked = false; throw e } }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }
