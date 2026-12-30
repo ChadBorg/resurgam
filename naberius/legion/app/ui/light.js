@@ -22,7 +22,9 @@ const c = {
   [M.groove]: "040305 070508 0a080c 0f0c13 171219 2a1b1e 45291f 6b4028", [M.gloss]: "1a0a08 38140f 6a2a18 a8522a e08a42 ffbf6a ffe2a0 fff6dc",
   [M.lash]: "4a1420 6e2030 94384a c4586a c4586a c4586a d66a70 ee8a80",
   [M.tongue]: "2a0a14 4a1322 5e1a2c 7a2439 7a2439 7a2439 8f3045 a23a4c",
-  [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c"}
+  [M.stick]: "0e0b0b 1e1817 332a27 4c4039 685a4d 85745f a98f70 d6b68c",
+  [M.relic]: "0c080a 1c1212 38251d 5e4230 8c6845 b89260 dabd88 f2deae",
+  [M.stale]: "0c0508 1d0d11 351a1e 50292d 6e3b3d 8a514e b36d5b dd9c7b"}          // bone that has lain by candles for a hundred years (48 is steel, see the glove)
 // The black. It is that of his middle face (#17141b, light planes #211e28, depths #0f0d12 and #09070b), and everything dark in the cave has it: first by a candle, then away from one.
 // By a coloured fire the steps above are used, so that he still lights up in it.
 c[M.pelt] = c[M.fur]; c[M.muzzle] = c[M.snout]
@@ -42,7 +44,7 @@ export const FIRE = {
   thor: {name: "green", tones: ["06321f", "0c8450", "2fd884", "a8ffc6", "f6fff0"], line: "#3fdc90"}}
 export const LIGHTS = ["box", "go", "thor"]
 export const CANDLE = ["7a1d08", "e0581a", "ffa033", "ffd772", "fff8dc"]          // an ordinary flame
-export const MATS = 48                                      // rows for one kind of light
+export const MATS = 51                                      // rows for one kind of light
 export function palette() {                              // 8 steps wide; MATS rows each: candle light, pale light, the book, then the three fires
   const d = new Uint8Array(8 * MATS * 6 * 4), mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k), set = (row, i, v) => d.set([...v.map(x => Math.max(0, Math.min(255, Math.round(x)))), 255], (row * 8 + i) * 4)
   for (let m = 0; m < MATS; m++) { const r = (c[m] || "000000 100810 200c18 401020 802030 c04040 ff8060 ffffff").split(" ").map(rgb); for (let i = 0; i < 8; i++) {

@@ -353,6 +353,52 @@ public final class Check {
         want("speaking", top.ask("speak").optString("text"), "what the test says");
     }
 
+    private static final Key OURS = text -> {
+        javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+        m.init(new javax.crypto.spec.SecretKeySpec(Text.bytes("only this check knows it"), "HmacSHA256"));
+        return m.doFinal(text);
+    };
+
+    /** Reads the film from a pretend PC that signs all it says, but is wrong about each piece from the second megabyte on: so many bytes less, or that far from the right spot. */
+    private static String crooked(byte[] film, int less, int beside) throws Exception {
+        java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+        String end = "whole";
+        try (java.net.ServerSocket pc = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
+            Thread t = new Thread(() -> {
+                while (true) try (java.net.Socket s = pc.accept()) {
+                    BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                    String path = in.readLine(), number = "";
+                    for (String l; (l = in.readLine()) != null && !l.isEmpty(); ) if (l.startsWith("Legion: ")) number = l.split(" ")[3];
+                    int first = Integer.parseInt(path.replaceAll(".*[?&]first=(\\d+).*", "$1")), size = Math.min(Integer.parseInt(path.replaceAll(".*[?&]size=(\\d+).*", "$1")), film.length - first);
+                    boolean wrong = first >= 1 << 20;
+                    if (wrong) size = Math.max(1, size + less);
+                    int from = wrong ? Math.max(0, first - beside) : first;
+                    byte[] b = Arrays.copyOfRange(film, from, from + size);
+                    String facts = from + " " + size + " " + film.length + " s";
+                    s.getOutputStream().write(Text.bytes("HTTP/1.1 200 OK\r\nConnection: close\r\nLegion-File: " + facts + "\r\nContent-Length: " + size + "\r\nLegion: "
+                            + Text.hex(OURS.sign(Text.bytes("piece\n" + number + "\n200\n" + facts + "\n" + Text.sum(b, 0, size)))) + "\r\n\r\n"));
+                    s.getOutputStream().write(b);
+                } catch (Exception e) {
+                    if (pc.isClosed()) return;
+                }
+            });
+            t.start();
+            Line line = new Line();
+            line.link("127.0.0.1", pc.getLocalPort(), OURS);
+            Pull pull = new Pull(line, shell.turns, shell.hands, new Halt(), "go:/film", "", 0, -1, 3, 10);
+            try {
+                for (Line.Piece p; (p = pull.next()) != null; ) got.write(p.bytes, 0, p.length);
+            } catch (Away e) {
+                end = e.why;
+            }
+            pull.stop();
+        }
+        byte[] all = got.toByteArray();
+        int right = 0;
+        while (right < all.length && all[right] == film[right]) right++;
+        return (right < all.length ? all.length - right + " bytes slipped" : right == film.length ? "all of it" : right >= 1 << 20 ? "the beginning" : "too little") + ", " + end;
+    }
+
     static org.resurgam.legion.Files.Answer get(String kind, String where, String range) {
         return shell.files.answer("GET", "https://files.legion.local/" + kind + "?w=" + Text.encode(where) + "&v=1", range);
     }
@@ -397,6 +443,10 @@ public final class Check {
             want("nothing there: " + url, a.status >= 400 && a.type.equals("application/json"));
         }
         want("only GET", shell.files.answer("POST", "https://legion.local/index.html", null).status, 405);
+
+        want("a PC that gives every piece as it was asked for", crooked(film, 0, 0), "all of it, whole");
+        want("a piece that's too short: nothing slips into its place", crooked(film, -70001, 0), "the beginning, stranger");
+        want("a piece from another spot, too", crooked(film, 0, 70001), "the beginning, stranger");
 
         begin2("a film in many hands", () -> {
             List<Thread> all = new ArrayList<>();
@@ -626,11 +676,13 @@ public final class Check {
         byte[] b = new byte[9_000_000];
         new java.util.Random(1).nextBytes(b);
         Files.write(pick.toPath(), b);
+        pick.setLastModified(1500000000000L);
         fake.picks = new JSONArray().put(Text.object("name", "holiday.jpg", "size", b.length, "ref", "pick/holiday.jpg"));
         r = top.ask("pick", "to", "go:/Pictures");
         String up = first(r).optString("id");
         want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
         want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
+        want("with its own date", new File(System.getProperty("world") + "/go/home/Pictures/holiday.jpg").lastModified() / 1000, 1500000000L);
 
         // it becomes another one while it's being sent
         world.ask("bend", "how", Text.object("rate", 3_000_000));
@@ -925,6 +977,7 @@ public final class Check {
         long room = fake.free, rest = Carrier.REST;
         fake.free = 100L << 20;
         world.ask("write", "at", "go:/Downloads/sent.bin", "seed", 21, "size", 3_000_000);
+        new File(System.getProperty("world") + "/go/home/Downloads/sent.bin").setLastModified(1500000000000L);
         world.ask("send", "at", "go:/Downloads/sent.bin");
         want("no room: ", until(() -> how("sent.bin").startsWith("failed"), 60) ? how("sent.bin") : "?", "failed Your Thor has no room for sent.bin. Make 110 MB more room on it, then it comes by itself.");
         want("the PC knows how much is missing: ", until(() -> kept("sent.bin").optJSONObject("stuck").has("thor"), 5) ? String.valueOf(kept("sent.bin").opt("short")) : "?", "{\"thor\":" + (3_000_000L + (100L << 20)) + "}");
@@ -959,6 +1012,7 @@ public final class Check {
         word();
         want("room again: it comes by itself", until(() -> landed("sent.bin").isFile() && how("sent.bin").startsWith("done"), 15));
         want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
+        want("with its own date", landed("sent.bin").lastModified() / 1000, 1500000000L);
         want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
 
         // it's here, and the word about it is lost on the way
@@ -2290,7 +2344,107 @@ public final class Check {
     }
 
     /** The Go looks at this device. */
+    /** The owner here ends it, while over there somebody goes on pressing. stuck: nothing gets out any more, only in. */
+    private static void ends(String what, boolean stuck) throws Exception {
+        List<String> did = java.util.Collections.synchronizedList(new ArrayList<>());
+        Scene.Hears[] who = new Scene.Hears[1];
+        Scene scene = new Scene() {
+            @Override public void ask(String by, Hears hears) {
+                who[0] = hears;
+                hears.yes();
+            }
+
+            @Override public void go(JSONObject can, int kbps) {
+                did.add("go");
+            }
+
+            @Override public void end() {
+                did.add("end");
+                new Halt().sleep(300);
+            }
+
+            @Override public void touch(int what, int finger, int x, int y) {
+                did.add("touch");
+            }
+
+            @Override public void press(int code, boolean down) {
+                did.add("press");
+            }
+
+            @Override public void type(String words) {
+                did.add("type");
+            }
+
+            @Override public void key() {}
+
+            @Override public void rate(int kbps) {}
+
+            @Override public void hold(boolean yes) {}
+
+            @Override public void hush(boolean yes) {}
+        };
+        Line line = new Line();
+        line.link("127.0.0.1", 1, OURS);
+        Shown shows = new Shown(line, shell.hands, new Shown.Home() {
+            @Override public Scene scene() {
+                return scene;
+            }
+
+            @Override public void shown(JSONObject state) {}
+
+            @Override public String kept(String name) {
+                return name.equals("sparing") ? "off" : "";
+            }
+
+            @Override public void log(String words) {}
+        });
+        java.net.ServerSocket door = Ray.door(java.net.InetAddress.getByName("127.0.0.1"));
+        String id = Text.number(32);
+        byte[] key = new byte[32], cover = OURS.sign(Text.bytes("sight\n" + id + "\napp")), seal = new byte[32];
+        for (int i = 0; i < 32; i++) seal[i] = (byte) (cover[i] ^ (key[i] = (byte) (i * 7)));
+        shows.take(new JSONArray().put(Text.object("id", id, "by", "go", "at", "127.0.0.1:" + door.getLocalPort(), "seal", Text.hex(seal))));
+        try (Ray viewer = Ray.await(door, id, key, 10, new Halt())) {
+            want(what + ": it begins", until(() -> did.contains("go"), 5));
+            int[] kinds = {Ray.POINT, Ray.KEY, Ray.TEXT};
+            byte[][] presses = {{0, 1, 100, 0, 100, 0}, {0, 30, 1}, {'a'}};
+            for (int i = 0; i < 3; i++) {
+                final int n = i;
+                new Thread(() -> {
+                    try {
+                        while (true) {
+                            viewer.say(kinds[n], presses[n]);
+                            Thread.sleep(1);
+                        }
+                    } catch (IOException | InterruptedException e) {
+                        // it's over
+                    }
+                }).start();
+            }
+            int[] sent = new int[1];
+            if (stuck) {
+                new Thread(() -> {
+                    for (int i = 0; i < 100; sent[0] = ++i) who[0].picture(java.nio.ByteBuffer.wrap(new byte[1 << 20]), i == 0, i);
+                }).start();
+                int before = -1;
+                while (before != sent[0]) {
+                    before = sent[0];
+                    Thread.sleep(700);
+                }
+                want(what + ": really", sent[0] < 100);
+            }
+            want(what + ": what is pressed over there gets here", until(() -> did.contains("touch") && did.contains("press") && did.contains("type"), 5));
+            Thread ends = new Thread(shows::end);
+            ends.start();
+            ends.join(4000);
+            want(what + ": it is over at once, and says so", ends.isAlive() + " " + shows.busy() + " " + shows.state().optString("state"), "false false none");
+            Thread.sleep(300);
+            want(what + ": nothing is pressed here after the end", did.get(did.size() - 1), "end");
+        }
+    }
+
     static void shown() throws Exception {
+        ends("ended here", false);
+        ends("ended here on a line that is stuck", true);
         top.clear();
         world.ask("look");
         want("asked for from the Go: the owner here is asked", until(() -> seen().equals("asking") && fake.screen != null && fake.screen.who != null, 10) && fake.screen.by.equals("your Go"));

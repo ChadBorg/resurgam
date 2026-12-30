@@ -24,7 +24,7 @@ for icon in distributor-logo distributor-logo-steamdeck bazzite-logo bazzite-log
     grep -q "<svg" "${places}/${icon}.svg" || fail "${icon}.svg is missing or broken"
 done
 
-for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-idle,fps-mode,what-went-wrong,wallpaper-guard} \
+for script in "${ROOT}"/usr/libexec/resurgam/{after-sleep,save-spot,update-when-idle,fps-mode,what-went-wrong,wallpaper-guard,controls-guard} \
     "${ROOT}"/usr/bin/resurgam-tools "${ROOT}"/usr/lib/greenboot/{check/required.d,red.d,green.d}/50_resurgam_*.sh; do
     [[ -x "${script}" ]] || fail "${script} is missing or not runnable"
     bash -n "${script}" || fail "${script} has a syntax error"
@@ -33,6 +33,7 @@ done
 "${ROOT}/usr/libexec/resurgam/fps-mode" --check || fail "FPS mode doesn't give the power limit back"
 "${ROOT}/usr/libexec/resurgam/what-went-wrong" --check || fail "crash reports would hold private details"
 "${ROOT}/usr/libexec/resurgam/update-when-idle" --check || fail "updates would wait for the wrong programs"
+"${ROOT}/usr/libexec/resurgam/controls-guard" --check || fail "stuck controls would stay stuck"
 "${ROOT}/usr/libexec/resurgam/arms" --check || fail "arms reads the controller wrongly"
 "${ROOT}/usr/libexec/resurgam/clean-colors" --check || fail "clean-colors does not run"
 
@@ -41,7 +42,7 @@ grep -q '^default_sched = "scx_lavd"' "${ROOT}/usr/share/scx_loader/config.toml"
 [[ ! -e "${ROOT}/usr/lib/systemd/system/multi-user.target.wants/scx_loader.service" && ! -e "${ROOT}/etc/systemd/system/multi-user.target.wants/scx_loader.service" ]] || fail "the gaming scheduler would always run"
 
 for link in system/suspend.target.wants/resurgam-after-sleep.service system/timers.target.wants/resurgam-update.timer \
-    system/multi-user.target.wants/resurgam-arms.service \
+    system/multi-user.target.wants/resurgam-arms.service system/multi-user.target.wants/resurgam-controls.service \
     user/default.target.wants/resurgam-start.service user/default.target.wants/resurgam-crash.path; do
     [[ -f "${ROOT}/usr/lib/systemd/${link}" ]] || fail "${link} is not switched on"
 done

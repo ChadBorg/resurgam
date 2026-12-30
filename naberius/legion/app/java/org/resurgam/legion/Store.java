@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Where files land here: Download/Legion, through Android's own store of files, which needs no right to look at anything else. And a hidden
@@ -37,6 +38,7 @@ final class Store {
     private static final long KEEP = 24 * 3600 * 1000L;
     private final Context app;
     private final Halves halves;
+    private final Set<String> now = ConcurrentHashMap.newKeySet();      // begun since the start
     private final long begun = System.currentTimeMillis();
 
     Store(Context app) {
@@ -81,6 +83,7 @@ final class Store {
         try {
             Uri u = files().insert(ALL, v);
             if (u == null) throw new IOException("store");
+            now.add(u.toString());
             halves.add(u.toString());
             return u.toString();
         } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
@@ -185,9 +188,9 @@ final class Store {
         try (Cursor c = pending(own, with)) {
             while (c != null && c.moveToNext()) {
                 Uri u = ContentUris.withAppendedId(ALL, c.getLong(0));
-                if (keep.contains(u.toString())) continue;
+                if (keep.contains(u.toString()) || now.contains(u.toString())) continue;
                 halves.take(u.toString());
-                files().delete(u, HALF, null);
+                files().delete(u, null, null);          // a half, and nobody is left who could make it whole. No condition: not every Android may take one here
             }
         } catch (RuntimeException e) {
             // next time

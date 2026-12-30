@@ -1066,6 +1066,10 @@ class Errand:
         roots = [p for p in places if not any(p != q and self.guard.under(p, q) for q in places)]
         return list(dict.fromkeys(roots)) + [d + ":\\" for d in self.guard.shown_drives()]
 
+    def _came(self, path, s):
+        """Since when it is here. What a device has sent has its own date, from over there, and lies in the folder this errand's own is in."""
+        return max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)) if self.guard.under(path, os.path.dirname(self.folder)) and not self.guard.ours(path) else s.st_mtime
+
     def do_find(self, a):
         name, kind, sort = str(a.get("name") or ""), str(a.get("kind") or "").casefold().rstrip("s"), str(a.get("sort") or "")
         roots = self._roots(a.get("where"))
@@ -1099,8 +1103,8 @@ class Errand:
                 sums[os.path.join(top, *path[len(top):].strip(os.sep).split(os.sep)[:-1][:1])] += s.st_size
             if len(found) < 20000:
                 found.append((path, s, folder, sum((w in base) + bool(re.search(r"(?<![^\W_])" + re.escape(w), base)) for w in words)))         # "lease" is rather in "my lease" than in "release"
-        order = {"newest": lambda f: -f[1].st_mtime, "oldest": lambda f: f[1].st_mtime, "biggest": lambda f: -f[1].st_size, "name": lambda f: f[0].casefold()}
-        found.sort(key=order.get(sort, lambda f: (-f[3], -f[1].st_mtime)))
+        order = {"newest": lambda f: -self._came(f[0], f[1]), "oldest": lambda f: f[1].st_mtime, "biggest": lambda f: -f[1].st_size, "name": lambda f: f[0].casefold()}
+        found.sort(key=order.get(sort, lambda f: (-f[3], -self._came(f[0], f[1]))))
         self.last = [f[0] for f in found if not f[2]] or [f[0] for f in found]
         if not found:
             return "Nothing found." + (" I didn't get through everything in 45 seconds; name a folder to look deeper." if self.unfinished else " That was all of their ordinary folders. If they named another one, give it as where; they are asked then." if not a.get("where") else "")
@@ -1109,7 +1113,7 @@ class Errand:
         if len(sums) > 1:
             out.append("Most of it: " + "; ".join(f"{plain(p, 200)} {size(n)}" for p, n in sums.most_common(8)))
         for path, s, folder, _ in found[:show]:
-            out.append(f"{UNSEEN.sub('?', path)} | {'folder' if folder else size(s.st_size)} | {taken(path, s)}" + (" | only in OneDrive" if away(s) and not folder else ""))
+            out.append(f"{UNSEEN.sub('?', path)} | {'folder' if folder else size(s.st_size)} | {taken(path, s)}" + (" | only in OneDrive" if away(s) and not folder else "") + (f" | came {time.strftime('%Y-%m-%d %H:%M', time.localtime(self._came(path, s)))}" if self._came(path, s) > s.st_mtime + 60 and not folder else ""))
         if count > show:
             out.append(f"... and {count - show} more. 'last' means all of them.")
         return INSIDE + "\n".join(out)
@@ -1182,8 +1186,9 @@ class Errand:
 
     def _write(self, full, text, how="w"):
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" else "utf-8"         # Excel needs the mark
-        with open(full, how, encoding=code, newline="") as f:
+        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
+        text = text.encode(code)                # may fail, and opening empties the file
+        with open(full, how + "b") as f:
             f.write(text)
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)

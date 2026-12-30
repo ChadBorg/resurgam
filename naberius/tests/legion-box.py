@@ -449,6 +449,10 @@ r, h = errand(save, {"say": "x"}, answers=["yes"]); want("asked anew it is a que
 make("Desktop/new.txt", "one"); r, h = errand(save, {"say": "x"}, answers=[meanwhile("Desktop/new.txt", "one more")]); want("one that was there and grew meanwhile: the copy is of what is replaced", (ok(r), kept("new.txt")), ([True], "one more"))
 make("Desktop/list.txt", "milk\nbread\n"); change = {"use": ["change_file", {"file": f"{H}/Desktop/list.txt", "old": "milk", "new": "oat milk"}]}; r, h = errand(change, change, {"say": "x"}, answers=[meanwhile("Desktop/list.txt", "milk\nbread\neggs\n"), "yes"])
 want("a change in a file somebody wrote in meanwhile: nothing of theirs goes, then asked anew", (ok(r), "nothing was written" in text(r), open(f"{H}/Desktop/list.txt").read()), ([False, True], True, "oat milk\nbread\neggs\n"))
+half = json.loads('"smile \\ud83d"'); r, h = errand({"use": ["change_file", {"file": f"{H}/Desktop/list.txt", "old": "oat milk", "new": half}]}, {"use": ["write_file", {"file": f"{H}/Desktop/half.txt", "text": half}]}, {"say": "x"}, answers=["yes", "yes"])
+want("a text that can't be written down, with half a sign in it: no file is emptied for it, and none left behind", (ok(r), open(f"{H}/Desktop/list.txt").read(), os.path.exists(f"{H}/Desktop/half.txt")), ([False, False], "oat milk\nbread\neggs\n", False))
+os.makedirs(f"{H}/Documents/Legion/From your Go", exist_ok=True); make("Documents/Legion/From your Go/beach.webp", when="2019-07-01"); r, h = errand({"use": ["find", {"kind": "pictures", "sort": "newest", "show": 1}]}, {"say": "x"})
+want("the newest picture is the one that was sent just now, though it was taken long ago", "beach.webp" in text(r) and "2019-07-01 | came " + time.strftime("%Y-") in text(r)); os.unlink(f"{H}/Documents/Legion/From your Go/beach.webp")
 
 # nobody may think they have read all of it when they haven't
 r, h = errand({"use": ["write_file", {"file": f"{H}/Desktop/long.txt", "text": "a" * 1190 + " " * 10 + "b" * 50}]}, {"use": ["change_file", {"file": f"{H}/Desktop/long.txt", "old": "b" * 50, "new": "c" * 700}]}, {"say": "x"}, answers=["yes", "yes"])
