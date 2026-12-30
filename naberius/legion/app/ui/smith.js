@@ -88,7 +88,7 @@ const skull = (b, cock, lit) => {
   b.p("K", [j.at([18, -10]), h.at([19, -15]), h.at([34, -16]), [39, -12], [35, -6], j.at([30, -7])]); b.p("B0", [j.at([20, -10]), h.at([21, -15]), h.at([34, -16]), [38, -12], [34, -7]]); if (cock > .3) { const T = [[33, -11], j.at([28, -13]), j.at([23, -13.6]), j.at([20.6, -16.4])]; b.l("K", T, 4.4, 2.6, 4); b.l("B1", T, 3, 1.4, 4); b.l("B2", moved(T, 0, -.8), 1, 1, 4) }
   j.p("K", up([[37.6, -15], [38.4, -8.6], [33, -3.6], [21, -3.4], [16, -6], [16, -9.4], [19, -9], [31, -9.6], [33, -15]])); j.p("C1", up([[36.4, -14], [37, -9], [32.4, -4.6], [21.4, -4.4], [17.2, -6.4], [17.4, -8], [31.6, -8.6], [34, -14]])); j.p("C2", up([[36, -14], [35.6, -9.6], [31.6, -6.6], [17.8, -6.6], [17.8, -8], [31.6, -8.6], [34, -14]]))
   const tooth = (p, x, y, w, l, K) => { if (K) p.p("K", up([[x - w / 2 - 1, y], [x - .4, y + l + 1.4 * Math.sign(l)], [x + w / 2 + 1, y]])); p.p(K ? "C3" : "C1", up([[x - w / 2, y], [x - .2, y + l], [x + w / 2, y]])) }
-  for (const x of [21.4, 24, 26.6]) tooth(j, x, -7.4, 2.6, -2.4); tooth(j, 29, -7, 2.8, -5.4, 1)
+  for (const x of [21.4, 24, 26.6]) tooth(j, x, -7.4, 2.6, -2.4); tooth(j, 27, -7, 2.8, -4.4, 1)
   h.p("K", up([[24, -10], [17.6, -11], [17.4, -16.6], [21.4, -20.6], [25.4, -22], [29, -27], [31, -34.6], [34.6, -29], [42.4, -32.6], [41, -24], [40, -16.6], [36.6, -11], [32.6, -11]]))
   h.p("G1", up([[29.6, -26], [31.4, -32], [33.6, -28]])); h.p("B1", up([[31, -26], [31.6, -30], [32.6, -27.4]])); h.p("G1", up([[35, -27.6], [41, -31], [39.4, -23]])); h.p("B1", up([[37, -26.6], [40, -29], [38.8, -24]]))
   h.p("C1", up([[18.6, -12.4], [18.6, -16], [22, -19.4], [26, -20.6], [30, -26], [35, -27], [38.6, -23.6], [38.8, -17.4], [35.4, -13], [32, -12], [31, -14.4], [26, -14.4], [24, -12.4]])); h.p("C2", up([[18.6, -14.4], [22, -19.4], [26, -20.6], [30, -26], [35, -27], [37, -24], [36, -20], [32.6, -17], [25, -16], [21, -14]]))
@@ -161,7 +161,7 @@ const stone = (f, {gem, crack}) => {
   }
   // it breaks lengthwise, slanting: the upper piece is pushed up, the lower one down, only the two broken edges are white-hot, and the crack runs on into the steel both ways
   const U = 2 * crack, D = 1.2 * crack, C = [[-9, 2.4], [-5, 1.8], [-2.4, .2], [1.4, .4], [4, -1.6], [9, -2.4]], over = at([[-9.4, .6], [-4.8, -4.6], [4.4, -4.6], [8.8, -2.6], ...[...C].reverse().slice(1, 5)], -U), under = at([...C.slice(1), [8.6, .6], [4.4, 4.6], [-4.6, 4.6], [-8, 2.8]], D)
-  f.p("K", at([[-11, .6], [-5.4, -6.4 - U / 2], [5, -6.4 - U / 2], [10.6, -1], [5, 6.2 + D / 2], [-5, 6.2 + D / 2]])); f.p("E1", at([[-10, 1.6], [-4, -1.6], [4, -4], [10, -3], [5, 1], [-3, 3]])); f.p("R3", over); f.p("R2", at([[-9.4, .6], [-4.8, -4.6], [-2, -4.6], [-5, 0]], -U)); f.l("S4", at([[-4.6, -4.2], [4, -4.2]], -U), 1); f.p("R2", under); f.p("R1", at([[-6, 3], [3, 3], [7, 1.4], [4.4, 4.6], [-4.6, 4.6]], D)); f.l("E3", at(C, -U), 1.4); f.l("E3", at(C, D), 1.4)
+  f.p("K", at([[-11, .6], [-5.4, -6.4 - U / 2], [5, -6.4 - U / 2], [10.6, -1], [5, 6.2 + D / 2], [-5, 6.2 + D / 2]])); f.p("E1", at([[-10, 1.6], [-4, -1.6], [4, -4], [10, -3], [5, 1], [-3, 3]])); f.p("R2", over); f.p("R1", at([[-9.4, .6], [-4.8, -4.6], [-2, -4.6], [-5, 0]], -U)); f.l("R3", at([[-4.6, -4.2], [4, -4.2]], -U), 1); f.p("R2", under); f.p("R1", at([[-6, 3], [3, 3], [7, 1.4], [4.4, 4.6], [-4.6, 4.6]], D)); f.l("E3", at(C, -U), 1.4); f.l("E3", at(C, D), 1.4)
   if (crack > .5) for (const q of [[[-10, 2], [-13, 3], [-15, .4], [-18, 1.4], [-21, -.6]], [[10, -2.8], [13, -1], [16, -3.4], [20, -1.6]]]) { f.l("K", at(q), 3.4, 2); f.l("E2", at(q), 1.4, 1) }
 }
 const claws = (f, off = 0) => {
@@ -214,3 +214,7 @@ export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, l
 // Where he holds it, and from there, without its tilt: its mouth, the hinge, the middle of the drum and its back, the stone, and where the elbow bleeds. tips: by how many degrees it breaks open
 export const FIST = [42, 17], TIPS = 36
 export const places = () => { const at = ([x, y]) => [x - FIST[0], y - FIST[1]]; return {mouth: at([-65, -9.5]), hinge: at(HINGE), wound: at([-8, 12]), drum: at([8, 0]), face: at([17, 0]), gem: at(GEM), tips: TIPS} }
+// How the stone beats in his hand. t: pictures since the last beat (24 a second), n: how many shots there have been, 0 to 6. The next beat comes after PAUSE[n] pictures: with every shot sooner, but never so soon that it changes between light and dark more than three times in one second
+//   its heart beats first, the stone two pictures later. It glows most of the time and only fades for a moment before the next beat; not before the last two shots does the white core stand in it. Broken it is only when it breaks: crack
+export const PAUSE = [40, 34, 29, 25, 21, 18, 16]
+export const pulse = (t, n = 0) => { const last = n > 4, long = PAUSE[Math.min(6, n)] * (last ? .5 : .74), u = t - 2; return {beat: t < 3 ? (t + 1) / 3 : Math.max(0, 1 - (t - 3) / 9), gem: u < 0 || u >= long ? last ? .5 : .1 : u < 1 && !last ? .3 : last ? 1 : .5} }
