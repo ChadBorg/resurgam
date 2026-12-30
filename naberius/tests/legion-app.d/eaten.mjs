@@ -1,0 +1,17 @@
+// eaten.mjs UI: the crack that stands in the whole picture, and how both halves burn away from it in one go. Whatever the picture shows, nothing of it is left over
+const U = process.argv[2], {Eaten, W, H, SEAM, OPENS, EATS, GONE, SPLITS} = await import(U + "/eaten.js"), wrong = [], want = (what, ok, is) => { if (!ok) wrong.push(what + (is === undefined ? "" : ": " + JSON.stringify(is))) }
+const ROOM = 0xff182850, LIGHT = 0xffc0e0ff, e = new Eaten(), from = Uint32Array.from({length: W * H}, (_, i) => i % 7 && i % 11 ? ROOM : LIGHT); for (const _ of e.ready());
+const row = (a, b, y) => { let l = W, r = -1; for (let x = 0; x < W; x++) if (a[y * W + x] !== b[y * W + x]) { l = Math.min(l, x); r = Math.max(r, x) } return [l, r] }, rows = Array.from({length: H}, (_, y) => y)
+// ---- the crack
+{ const to = from.slice(); e.cut(0, to); const at = rows.map(y => row(from, to, y)); want("the crack goes from the upper edge to the lower one", at.every(([l, r]) => r >= l), at.findIndex(([l, r]) => r < l)); want("it's narrow in every row, with its two edges", at.every(([l, r]) => r - l < 9), at.findIndex(([l, r]) => r - l >= 9))
+  want("it runs down the middle", at.every(([l, r]) => Math.abs((l + r) / 2 - SEAM) <= 9)); want("and doesn't hop from row to row", at.every(([l], y) => !y || Math.abs(l - at[y - 1][0]) <= 3)); const eyes = at.slice(94, 105); want("where his eyes are it stays between them", eyes.every(([l, r]) => l > 121 && r < 135), eyes)
+  want("nothing of the picture is see-through while it stands there", to.every(c => c >>> 24)); const late = from.slice(); e.cut(OPENS, late); want("it stays where it is until it opens", rows.every(y => { const [l, r] = row(from, late, y); return Math.abs(l - at[y][0]) < 6 && Math.abs(r - at[y][1]) < 6 }))
+  const first = new Uint32Array(W * H); e.paint(0, from, first); want("the first picture of the opening is the last one of the crack", first.every((c, i) => c === late[i])) }
+// ---- it burns
+{ const left = [], open = [], mids = []; for (let n = 1; n <= GONE + 2; n++) { const to = new Uint32Array(W * H); e.paint(n, from, to); let k = 0, mid = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (to[y * W + x] >>> 24) { k++; if (Math.abs(x - SEAM) < 60) mid++ } left.push(k); mids.push(mid); const o = e.opens(); open.push([...o.left, ...o.right].reduce((a, b) => a + b, 0)) }
+  want("there's less and less of it, in one go", left.every((k, i) => !i || k <= left[i - 1] * 1.02 + 30), left); want("half of it is gone in the middle of the time", left[Math.round((GONE + EATS) / 2)] < W * H * .62, left[Math.round((GONE + EATS) / 2)])
+  want("nothing waits in the middle: it's bare long before the end", mids[Math.round(GONE * .75)] < 300, mids[Math.round(GONE * .75)]); want("at the end nothing is left over", left[GONE - 1] === 0 && left.at(-1) === 0, left.slice(-5)); want("the wall is told how far it's open, wider and wider", open.every((v, i) => !i || i >= GONE - 1 || v >= open[i - 1] - 60), open) }
+// ---- what is heard
+want("the blow is heard first, and is the loudest", SPLITS[0].n === 0 && SPLITS.every(s => s.v <= SPLITS[0].v)); want("the rest when it opens, in its order", SPLITS.slice(1).every((s, i) => s.n >= OPENS && s.n > SPLITS[i].n && s.n < OPENS + GONE), SPLITS)
+if (wrong.length) { console.log("WRONG, the picture that burns away:\n  " + wrong.join("\n  ")); process.exit(1) }
+console.log("the picture that burns away: the crack stands in all of it, both halves burn in one go, nothing is left over")

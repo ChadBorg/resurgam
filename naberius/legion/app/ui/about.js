@@ -16,7 +16,8 @@ const rings = me => (me.s.grand ? lends : becomes)(me), gives = me => (me.s.gran
 const PLANT = [-78, 7], LAP = -34, FAR = 27, HOME = {elbow: [60, -55], wrist: [54, -46]}
 // The room's shadows: where each one lives, and its way over the floor to a place. They come from wherever it's dark
 const PLACES = [[[-52, -24], [-70, -14], [-60, 0]], [[56, -26], [76, -14], [62, 2]], [[-104, -26], [-112, -8], [-84, 8]], [[118, -16], [104, 2], [70, 12]], [[-120, 16], [-86, 20], [-46, 16]], [[112, 22], [70, 22], [34, 17]], [[4, -18], [-8, -10], [6, -4]], [[-113, -168], [-108, -110], [-110, -46], [-92, 4]], [[111, -168], [103, -110], [104, -40], [86, 6]]]
-const WIDE = [10, 10, 10, 10, 9, 9, 8, 11, 11], shadows = to => PLACES.map((p, i) => ({way: [...p, [to[0] + (p[p.length - 1][0] < to[0] ? -14 : 14) * (i === 6 ? 0 : 1), to[1] + 5]], k: 0, tail: .55, seed: i + 1, wide: WIDE[i], to}))
+const WIDE = [10, 10, 10, 10, 9, 9, 8, 11, 11]
+export const shadows = to => PLACES.map((p, i) => ({way: [...p, [to[0] + (p[p.length - 1][0] < to[0] ? -14 : 14) * (i === 6 ? 0 : 1), to[1] + 5]], k: 0, tail: .55, seed: i + 1, wide: WIDE[i], to}))
 // The papers on the staff: thrown up, folded over, back, and still. Each at its own beat
 const BEATS = [[[40, 1], [66, 2], [48, 2], [10, 2], [-26, 2], [-12, 2], [18, 3], [6, 3], [-5, 3], [0, 1]], [[-30, 1], [-58, 1], [-72, 2], [-30, 3], [14, 2], [22, 2], [-10, 2], [-14, 3], [5, 3], [0, 1]], [[24, 2], [58, 1], [70, 3], [36, 2], [-8, 3], [-24, 2], [8, 3], [10, 3], [0, 1]], [[-44, 1], [-64, 3], [-40, 1], [12, 2], [26, 3], [2, 2], [-14, 3], [0, 1]]]
 export function flaps(me, much = 1) { const f = me.s.staff; f.fly = [...f.fly]; BEATS.forEach((b, i) => { me.stop("paper" + i); me.run((function* () { yield [1, 2, 4, 3][i]; for (const [v, n] of b) { f.fly[i] = v * much; yield n } })(), "paper" + i) }) }
