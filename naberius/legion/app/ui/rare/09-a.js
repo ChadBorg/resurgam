@@ -56,9 +56,9 @@ export class House {
     }
     this.smears(v, n); this.platform(px, py)
   }
-  // When it goes by too fast to be seen, all that's left of it are lines
+  // When it goes by too fast to be seen, all that's left of it are lines, and a fire that's gone in no time is no longer that bright
   smears(v, n) {
-    const {w, px: out, r} = this, a = Math.abs(v); if (a < 12) return; const k = clamp((a - 12) / 20); for (let i = 0; i < w; i++) { const long = Math.max(1, R(a * r[i] * (.35 + .55 * k))), from = -R(long * grain(i >> 1, n)); if (long < 3) continue; for (let y = from; y < H; y += long) { const at = clamp(y + (long >> 1), 0, H - 1), c = out[at * w + i]; for (let j = Math.max(0, y), z = Math.min(H, y + long); j < z; j++) out[j * w + i] = c } }
+    const {w, px: out, r} = this, a = Math.abs(v); if (a < 12) return; const k = clamp((a - 12) / 20); for (let i = 0; i < w; i++) { const long = Math.max(1, R(a * r[i] * (.35 + .55 * k))), from = -R(long * grain(i >> 1, n)); if (long < 3) continue; for (let y = from; y < H; y += long) { const at = clamp(y + (long >> 1), 0, H - 1); let c = out[at * w + i]; if ((c & 255) === M.flame) c = (c & 0xffffff | Math.max(1, (c >>> 24) - R(38 * k)) << 24) >>> 0; for (let j = Math.max(0, y), z = Math.min(H, y + long); j < z; j++) out[j * w + i] = c } }
   }
   solid(a, z, eye, B) {
     const {w, px: out, r, u, kind} = this; if (HOR + (a - eye) * .7 > H || HOR + (z - eye) * CUT < 0) return; const wall = words(B.wall), face = words(B.face)
