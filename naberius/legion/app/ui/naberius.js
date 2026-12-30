@@ -23,7 +23,7 @@ function scrap(s, q, from = -1e9, tear = 1) {
   s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn.slice(torn.length - 1 - Math.round((torn.length - 1) * tear))), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -1.4)
   for (const [y, ...runs] of [[3.4, [-12, -9], [-7.4, -2.6]], [6.4, [-10, -6.4], [-4.8, -2.6]], [9.2, [-7, -2.8]]]) for (const [a, b] of runs) line(q([[a, y], [b, y]]), M.glyph, -.6)
 }
-export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0} = {}) {          // ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0, wince = 0} = {}) {          // wince: -1 or 1, that one eye is pressed shut for a moment, the other reads on. ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
   const s = new Sheet(60, 84, 30, 72), E = p => short === 1 ? p : p.map(([x, y]) => [x, y < -40 ? -40 + (y + 40) * short : y]), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
   const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))]), both = [p => p, flip], tips = p => ear ? p.map(([x, y]) => [x - ear * .45 * Math.max(0, -42 - y), y + ear * .3 * Math.max(0, -42 - y)]) : p          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
@@ -51,6 +51,7 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   for (const e of [-1, 1]) { s.line([[e * 6 + L, -8.4 + D], [e * 6 + L, -3.4 + D]], [2, 1], M.bone, {lift: .6}); s.dot(e * 5 + L - .5, -12 + D, M.nose) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
     const x = e * 12 + L * .6, y = D * .5, open = 1 - lid, eye = [[x + e * 5, -33 + y], [x - e * 4, -27.6 + y], [x - e * 3, -27.6 + 3.4 * open + y], [x + e * 1, -28 + 4.4 * open + y], [x + e * 4.4, -31.6 + 4.6 * open + y]]
+    if (wince === e) { s.line([[x + e * 4.8, -29.4 + y], [x + e * 1, -27.4 + y], [x - e * 3.6, -26.8 + y]], 1, M.eye, {lift: -.4}); s.line([[x + e * 6, -32.4 + y], [x + e * .6, -29.6 + y], [x - e * 5, -28.4 + y]], 2.2, M.fur, {lift: 1.6}); for (const d of [0, 2.6]) s.line([[x + e * (5.4 - d * .4), -27.4 + d + y], [x + e * 1.4, -25 + d + y]], 1, M.fur, {lift: -2.4}); continue }          // the brow comes down, below it the skin lies in folds
     if (lid > .9) { s.line([[x + e * 4.6, -29 + y], [x, -26 + y], [x - e * 3.4, -26.4 + y]], 1.2, M.eye, {lift: -2.4}); s.line([[x + e * 5.5, -34 + y], [x - e * 5, -29 + y]], 2.4, M.fur, {lift: 1.4}); continue }
     if (read) {                                            // the lid is down to the lower third, and what's left of the red lies on the lower edge
       s.poly([[x + e * 5.6, -33 + y], [x - e * 4.6, -28.4 + y], [x - e * 4.4, -24.6 + y], [x + e * 1.4, -23.6 + y], [x + e * 5.4, -26.6 + y]], M.dark, {flat: true, lift: -1})
@@ -163,7 +164,10 @@ function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's
 }
 // Under the book. The heel stands up on one side, the knuckles on the other, and in the hollow between them its back lies two points deep. shut: the same hand, closed round it,
 // loose: how many of its claws have let go already. half: the fingers go along with the covers, 0 is open, .66 is the last moment before it's shut
-function carries(s, shut, [x, y], {half = 0, loose = 0} = {}) {
+// leaf: how far a leaf is on its way, from right to left, and it's the claw of the thumb that draws it over; the first finger gets out of its way
+const DRAWS = [[0, [[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]]], [.12, [[9, 0], [12.4, -8.4], [16.6, -14.6], [24, -21]]], [.3, [[9, 0], [11.6, -9], [15.4, -15.6], [22.4, -23.6]]], [.5, [[9, 0], [10, -9], [12.8, -16.4], [18.6, -24.6]]], [.72, [[9, 0], [7, -9], [8, -16.4], [12.6, -25]]], [.88, [[9, 0], [5, -8], [4.4, -14.6], [7.6, -22]]], [1, [[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]]]]
+const draws = v => { let i = 1; while (i < DRAWS.length - 1 && DRAWS[i][0] < v) i++; const [a, p] = DRAWS[i - 1], [b, q] = DRAWS[i], k = Math.max(0, Math.min(1, (v - a) / (b - a))); return p.map(([x, y], j) => [x + (q[j][0] - x) * k, y + (q[j][1] - y) * k]) }
+function carries(s, shut, [x, y], {half = 0, loose = 0, leaf = 0} = {}) {
   const h = hand(s, Math.round(x) + 3, Math.round(y) + 1, true), wrist = [[1, -3.4], [4.4, -3.6], [6, -7], [10, -7.4], [12, -5], [15, -4], [18, -4.6]], under = [[34, 11.6], [25, 11.4], [16, 9], [9, 5.6], [5.4, 1.6], [1, 1.6]], dark = [[1, .4], [5.6, .4], [9.6, 3.8], [16.6, 7], [25, 9.4], [33, 9.6]]
   solid(s, 0, () => {
     if (shut) {
@@ -173,9 +177,9 @@ function carries(s, shut, [x, y], {half = 0, loose = 0} = {}) {
       h.finger([[8.4, 1], [4, -7], [2.6, -12.6], [4.6, -19]], 8); h.wing?.([20, 3], [[36, -23], [38.6, -17], [38.6, -11], [36.4, -5]].map(p => [p, [p[0] - 2, p[1] - 1]]), {caps: false})
     } else {
       const q = Math.min(1, half / .66), go = (a, b) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * q))
-      const F = [[[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[23, -1], [25.6, -9], [26, -15.6], [22, -21.6]]], [[[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[28.6, 1], [32.4, -8], [32.8, -16.4], [27.6, -22.6]]], [[[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[33.8, 3], [38.4, -5], [38.6, -12.4], [32.8, -17.6]]], [[[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]], [[37.8, 6], [42.6, -1], [42.4, -7.6], [36.8, -11.6]]]].map(([a, b]) => go(a, b))
+      const F = [[[[20, 0], [20.8, -6], [22.8, -12], [21, -18]], [[23, -1], [25.6, -9], [26, -15.6], [22, -21.6]]], [[[26, 2], [28.4, -6], [31.4, -14], [29.4, -20]], [[28.6, 1], [32.4, -8], [32.8, -16.4], [27.6, -22.6]]], [[[31.8, 4], [35.4, -4], [38.4, -10], [36, -16.6]], [[33.8, 3], [38.4, -5], [38.6, -12.4], [32.8, -17.6]]], [[[36.8, 7], [41, 0], [43, -7], [40.4, -13.4]], [[37.8, 6], [42.6, -1], [42.4, -7.6], [36.8, -11.6]]]].map(([a, b]) => go(a, b)); if (leaf) { const k = Math.min(1, leaf / .1, (1 - leaf) / .1); F[0] = F[0].map(([a, b], i) => [a + [0, .6, .6, 2.4][i] * k, b + [0, 1.6, 4.6, 8][i] * k]) }
       h.plane([...wrist, ...go([[19, -2], [23, .4], [29, 2.4], [34, 5], [38.4, 6], [38, 9]], [[19, -3], [24, -1.6], [30, .4], [35, 3], [39.6, 5], [38.6, 9]]), ...under]); h.plane([...dark, [38.4, 6.8], [38, 9], ...under], -1.4); h.plane([[5, -1.6], [7, -5], [10, -5], [12, -2.4], [9, 1], [5.6, .6]], 2)
-      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger([[9, 0], [3.8, -7], [2.6, -13], [4.8, -20]], 6); h.wing?.([13, 4.6], [[20, 1.6], [27, 5], [33, 8], [37.6, 9.4]].map(p => [p, p]), {caps: false})
+      F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5)); for (const [[u, v]] of F) h.knuckle(u, v + 1); h.finger(draws(leaf), 6); h.wing?.([13, 4.6], [[20, 1.6], [27, 5], [33, 8], [37.6, 9.4]].map(p => [p, p]), {caps: false})
     }
   }, {floor: shut ? 1e9 : Math.round(y) - 4 + s.oy, up: shut, hard: shut && [Math.round(x) + 3 - 35 + s.ox, Math.round(x) + 3 - 8 + s.ox, Math.round(y) + 4 + s.oy]})
 }
@@ -304,19 +308,20 @@ const WAYS = [[[[8.8, -16], [11.4, -24], [12.6, -30], [13, -36.6]], [[2.8, -18],
   [[[8.8, -16], [14, -23], [17, -28.6], [21, -35]], [[2.8, -18], [4.6, -27], [5.6, -33.6], [7.4, -41]], [[-3.4, -17.4], [-6.6, -26], [-8.6, -32], [-11, -39]], [[-8.8, -14], [-14.6, -19.6], [-18.6, -23.4], [-24, -27.4]], [[8, -7], [14.6, -10.6], [19.6, -12.6], [26, -12]]],
   [[[8.8, -15.6], [13.6, -22], [12.8, -27], [8.6, -31.6]], [[2.8, -17.6], [4.4, -26.4], [2.8, -31], [-1.4, -35.4]], [[-3.4, -17], [-6, -25.4], [-9, -29], [-13.6, -31.6]], [[-8.8, -13.6], [-14.4, -18], [-18.4, -19.4], [-23.4, -18.4]], [[8, -7], [14, -12], [16, -17], [13.4, -23]]],
   [[[8.4, -14], [9.6, -23], [9.4, -23.6], [9, -23]], [[2.8, -16], [3.4, -25.6], [3.2, -26.4], [3, -26]], [[-3, -17], [-3, -25], [-3, -25.6], [-3, -25]], [[-8.6, -13], [-9, -21.6], [-9, -22], [-9, -21.6]], [[8.6, -4], [14.4, -9], [14.6, -14.6], [10, -19]]]]
-const cramped = (how, out = 0) => { const h = Math.max(0, Math.min(3, how + 1)), i = Math.min(2, Math.floor(h)), k = h - i, at = (a, b, k) => a.map((p, n) => p.map((v, m) => v + (b[n][m] - v) * k)); return WAYS[i].map((f, j) => { const w = at(f, WAYS[i + 1][j], k); return j === 2 && out ? at(w, WAYS[0][2], out) : w }) }
+const CLAWED = WAYS.map((w, i) => i === 2 ? [w[0], w[1], w[2], [[-8.8, -13.6], [-13.8, -19], [-15.4, -23.6], [-14, -28]], w[4]] : w)          // with the gauntlet on the little finger curls like the others: stretched away it would be a spike in his neighbour's snout
+const cramped = (how, out = 0, WAY = WAYS) => { const h = Math.max(0, Math.min(3, how + 1)), i = Math.min(2, Math.floor(h)), k = h - i, at = (a, b, k) => a.map((p, n) => p.map((v, m) => v + (b[n][m] - v) * k)); return WAY[i].map((f, j) => { const w = at(f, WAY[i + 1][j], k); return j === 2 && out ? at(w, WAY[0][2], out) : w }) }
 // Where on his hand the ring sits, from his wrist, and how the finger leans there. In the picture his arm is turned over, so x goes to the other side
 const WORN = {rests: [-15.6, 5.4, 180], lie: [6.8, 10.6, 174], hang: [6.8, 11.6, 174], press: [6.8, 10.6, 174], swing: [-7.8, 13, 205], lift: [12.3, 9.6, 170], push: [18.6, 4, 90], pinch: [3, -17, 0], edge: [8.6, -15, 0], case: [4.8, 12, 176]}          // in the other ways he holds that hand
 export function ringAt({wrist: [x, y], what, how = 0, out = 0, roll = 0}) { const w = WORN[what]; if (w) return {x: -Math.round(x) - w[0], y: Math.round(y) + w[1], deg: w[2]}; const [p, r] = cramped(how, out)[2], k = how > 1.5 ? .5 : .5, a = roll * Math.PI / 180, u = p[0] + (r[0] - p[0]) * k, v = p[1] + (r[1] - p[1]) * k; return {x: -Math.round(x) - (u * Math.cos(a) - v * Math.sin(a)), y: Math.round(y) + u * Math.sin(a) + v * Math.cos(a), deg: -Math.atan2(r[0] - p[0], p[1] - r[1]) * 180 / Math.PI - roll} }
 function cramps(s, [x, y], how, roll, out, glow) {
-  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out), bent = Math.max(0, Math.min(1, how))
+  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out, steel ? CLAWED : WAYS), bent = Math.max(0, Math.min(1, how))
   if (how > 1.5) {          // shut: the back of the hand, the four knuckles, over them the first piece of each finger, bent away from us, and at the side the thumb that lies before them
     const J = [[8.6, -16.4, -23.6], [2.8, -18, -25.4], [-3, -17.4, -24.6], [-8.6, -14.6, -21]]
     solid(s, 1, () => {
       h.plane([[8, -5], [12, -8], [14.4, -13], [13.6, -17.6], [10, -19], [8, -12]], -1); h.plane([[-11, -13], [-11, -20], [-9.6, -21.6], [-6.4, -21.6], [-5.6, -25], [0, -25.4], [1, -26], [5, -26], [6, -24], [11, -23.6], [11.8, -21], [11.4, -13]], 0); h.plane(PALM)
       h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane([[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
-      for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
-      for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u, v], [u, v - 4]]))
+      if (steel) for (const [u, v, top] of [J[3], J[0], J[2], J[1]]) h.finger([[u, v], [u, top + 1.4], [u, top - .6]], u < -8 ? 4 : 5, {claw: false}); else for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
+      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u, v], [u, v - 4]]))
     }, {gap: 1}); return
   }
   solid(s, 1, () => {
@@ -364,15 +369,15 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, worn = null} = {}) {          // worn: the gauntlet is on it. holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
-  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135); steel = worn; const at = cuff(s, elbow, wrist, what, way)
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, worn = null, leaf = 0} = {}) {          // worn: the gauntlet is on it. holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+  const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135); steel = worn && {...worn, what}; const at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
     s.group(() => { fingers(s, [H([[1, 8], [-4, 13.6], [-9, 14.4], [-11.6, 11.6]]), H([[-2, 8], [-8, 12.6], [-14, 13.8], [-17, 10.6]]), H([[-4, 7], [-12, 11], [-19, 12.6], [-22, 9.4]])], 3) }, M.rim, -1.6)
     s.group(() => { s.poly(H([[4, -3], [-3, -4], [-8, -1], [-8.6, 4], [-6, 8.6], [-1, 11], [4, 8], [6, 2]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[2, -1], [-4, -2], [-6.4, 2], [-4, 6], [0, 3]]), M.pelt, {flat: true, lift: 1.6}); fingers(s, [H([[-4, 0], [-9, -3], [-13.6, -4.4], [-18.6, -3.4]])], 3.4) }, M.rim, -1.6)
   }
-  if (what === "under" || what === "grasp") { if (steel) cuffed(front, elbow, wrist, steel); carries(front, what === "grasp", wrist, {half, loose}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
+  if (what === "under" || what === "grasp") { if (steel) cuffed(front, elbow, wrist, steel); carries(front, what === "grasp", wrist, {half, loose, leaf}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
   if (what === "case") clamps(s, wrist, loose)
   if (what === "lie" || what === "press") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
