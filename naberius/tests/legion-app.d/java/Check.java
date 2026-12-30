@@ -403,7 +403,8 @@ public final class Check {
         fake.charging = "";
         shell.power();
         world.ask("old", "yes", true);
-        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging") && shell.state().optBoolean("online"));
+        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging"));
+        want("and the line is there again", until(() -> shell.state().optBoolean("online"), 20));             // it was gone for a moment, and is only asked for again after a pause
         fake.charging = "1";
         shell.power();
         halt();
