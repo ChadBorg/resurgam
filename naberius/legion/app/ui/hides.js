@@ -9,7 +9,7 @@ const SIGNS = {
 // The writing under it, one hand for all of it: one sign under the other from the knot to the torn end, two dots of hide between them, seven or five dots wide, three on the narrow strips, and a seal at the end of the wide ones, taller than wide as real ones are. No letters, no crosses and no faces
 const HAND = {
   fangs: ["#.....#", ".#...#.", "#.#.#.#", ".#.#.#.", "..#.#..", "...#..."], wings: ["#.....#", "##...##", "#.#.#.#", "...#...", "..#.#..", "##...##"], crown: ["#..#..#", "#.#.#.#", ".#...#.", ".#...#.", "..#.#..", "...#..."],
-  lock: ["##.##", "#...#", "#.#.#", "#.#.#", "#...#", "#####"], stamp: ["#####", "#.#.#", "##.##", "##.##", "#.#.#", "#####"], tower: ["#.#.#", "#####", "#...#", "#.#.#", "#...#", "#####"],
+  lock: ["#####", "#...#", "#.#.#", "#.#.#", "#...#", "#####"], stamp: ["#####", "#.#.#", "##.##", "##.##", "#.#.#", "#####"], tower: ["#.#.#", "#####", "#...#", "#.#.#", "#...#", "#####"],
   shield: ["#...#", "#...#", "#.#.#", "#...#", ".#.#.", "..#.."], chain: [".#.", "#.#", ".#.", "#.#", ".#."], zig: ["#..", "##.", ".##", "..#", ".##"], drop: [".#.", ".#.", "#.#", "#.#", ".#."], bell: ["###", ".#.", "#.#", "#.#", ".#."], egg: [".#.", ".##", "#.#", "##.", ".#."]}
 // x, y: where it is tied. fall: how the tendon runs from there to the strip. long: how long. l, r: how far it reaches left and right of its middle. bend: how it hangs when all is still, sideways, at a third, two thirds and the end. torn: a rounded tear in its edge: side, from which row, how deep, how high. holes: column, row, how wide, how high
 // flaps: where its edge has peeled over and shows its red: side, row, how high. twist: from which row to which one sees its inside. tongue: the slit in the lower end: at which column, how high, how much shorter the one half is. lines: the writing under the head sign: from which row, which sign. It breaks off where the skin is torn. The head sign glows most, the upper half less, the lower half one step darker
@@ -24,8 +24,8 @@ const CORDS = [{key: "cord", x: 7, y: -55, long: 40, w: 1.6, bend: 8, slow: 1.2,
 // Each has a loop of its own, 5 to 9 seconds long, twice to and fro and the second time never like the first; none is as long as another's, so the five of them together don't come back for days. REST: the moment, in seconds, at which it hangs as on the approved picture. PACE: so many pictures a second
 export const REST = .6, PACE = 12
 const swift = h => 1.72 * h.slow * Math.sqrt(40 / Math.max(30, h.long)), loop = h => Math.round(4 * Math.PI / swift(h) * PACE), run = (h, t) => (t - REST) * PACE / loop(h)
-// how far a strip swings: q how far down it, t the time in seconds. The bend wanders down: the tip does what the knot did before. jolts: [when, how hard] each time the staff was moved: it answers, the knot first and the ragged end last, and dies away
-const drift = (h, q, t, jolts) => { const w = swift(h), at = 4 * Math.PI * run(h, t), far = q ** 1.15; let x = far * (2.9 * Math.sin(at + w * REST - h.late * 2 - 2.5 * q) + 1.1 * Math.sin(at / 2 + w * .57 * REST - h.late - 1.9 * q)); for (const [when, hard] of jolts) { const u = t - when - .22 * q; if (u > 0) x += hard * far * Math.exp(-u / 1.5) * Math.sin(w * 2.1 * u) } return x }
+// how far a strip swings: q how far down it, t the time in seconds. The bend wanders down: the tip does what the knot did before. jolts: [when, how hard] each time the staff was moved: it flies outwards, away from the bones, the knot first and the ragged end last, comes back less far and dies away. Less than nothing: it's drawn in first
+const drift = (h, q, t, jolts) => { const w = swift(h), at = 4 * Math.PI * run(h, t), far = q ** 1.15; let x = far * (2.9 * Math.sin(at + w * REST - h.late * 2 - 2.5 * q) + 1.1 * Math.sin(at / 2 + w * .57 * REST - h.late - 1.9 * q)); for (const [when, hard] of jolts) { const u = t - when - .22 * q; if (u > 0) { const y = hard * far * Math.exp(-u / 1.5) * Math.sin(w * 2.1 * u); x += (h.x + (h.fall?.[0] ?? 0) < 0 ? -1 : 1) * (y > 0 ? y : .55 * y) } } return x }
 const still = (h, q) => { const [a, b, c] = h.bend, u = q * 3; return u < 1 ? a * u : u < 2 ? mix(a, b, u - 1) : mix(b, c, u - 2) }
 // its edge: cut by hand, never straight for long
 const edge = (n, j) => Math.round(.8 * Math.sin(j * .34 + n) + .5 * Math.sin(j * .15 + n * 2.3))
@@ -62,6 +62,8 @@ export function hides(s, {back = false, t = 0, jolts = [], lit = 1, only = null,
       for (const [side, from, high] of h.flaps) if (j >= from && j < from + high) { const k = j - from, wide = Math.min(3, k + 1, high - k + 1) - (k === high - 1 ? 1 : 0), o = side < 0 ? l : r; for (let i = 0; i < wide; i++) i === wide - 2 && k > 1 && k < high - 2 ? put(c + o + side * (i - 1), Y + j, M.lash, 0) : put(c + o + side * (i - (k > 1 ? 1 : 0)), Y + j, M.tongue, (i === wide - 1 ? 3 : 0) - dim) } } }, M.dark, 0)
   }
 }
+// Whether the room shows this staff at all. false: it has today's (great.js), and nothing of this is ever drawn
+export const PLAYS = false
 // In the room each of them is a picture of its own, so that nothing is drawn anew only because one of them has moved: at rest all of them come out of the store. From the back to the front; null: here stands the staff itself, drawn with skins: false
 // t: the clock of the room, jolts: [when, how hard] on the same clock. While it swings out (six seconds) no picture comes twice, so none is kept
 const ORDER = [["cord", true], ["long", true], ["low", true], ["narrow", true], null, ["long"], ["low"], ["narrow"], ["short"], ["broad"]], ROUND = 6
