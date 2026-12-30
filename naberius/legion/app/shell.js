@@ -107,6 +107,7 @@
 
     function say(name, what, when) {
         if (hears[name]) return call(hears[name], what, when);
+        if (name === "Tell" && what && what.bone) return;       // a knock is a moment: whoever wasn't there didn't hear it
         const q = kept[name] = kept[name] || [];
         if (only[name] || name === "News" && what.all) q.length = 0;
         if (name === "Copy") {              // of each copy the last word
