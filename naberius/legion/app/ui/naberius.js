@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, smooth, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {LOWER, UPPER, WORD, tooth, apart, parts, peeks, uppers, lowers, lifted, gums} from "./teeth.js"
+import {LOWER, UPPER, tooth, apart, peeks, uppers, lowers, lifted, gums} from "./teeth.js"
 import {winds} from "./winds.js"
 import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pierced} from "./gauntlet.js"
 import {WRIST, HANDS, comes, ends, drawn, gape, known, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
@@ -41,7 +41,7 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   })
   s.poly(d([[-3 + L * .5, -41], [3 + L * .5, -41], [4 + L, -31], [5.4 + L, -22], [-5.4 + L, -22], [-4 + L, -31]]), M.fur, {flat: true, lift: 1.5}); for (const e of [-1, 1]) s.line(d([[e * 4 + L * .6, -38], [e * 5 + L, -30], [e * 6.6 + L, -22]]), 1, M.fur, {lift: -1.6})      // the bridge of his nose
   s.group(() => {
-    if (jaw > .05) { s.poly(d([[-7 + L, -10], [7 + L, -10], [5 + L, -3 + j], [-5 + L, -3 + j]]), M.throat, {flat: true, lift: -.6}); const lips = jaw > WORD ? -4 + j : -4.6; s.poly(d([[-6 + L, lips], [6 + L, lips], [4 + L, 0 + j], [-4 + L, 0 + j]]), M.snout, {puff: 2}); if (jaw > WORD) for (const e of [-1, 1]) tooth(s, [e * 3.1 + L, -2.8 + j + D], [0, -Math.min(3.6, 1.2 + j)], 2.5, {back: e, dim: .4}) }
+    if (jaw > .05) { s.poly(d([[-7 + L, -10], [7 + L, -10], [5 + L, -3 + j], [-5 + L, -3 + j]]), M.throat, {flat: true, lift: -.6}); s.poly(d([[-6 + L, -4 + j], [6 + L, -4 + j], [4 + L, 0 + j], [-4 + L, 0 + j]]), M.snout, {puff: 2}); for (const e of [-1, 1]) tooth(s, [e * 3.1 + L, -2.8 + j + D], [0, -Math.min(3.6, 1.2 + j)], 2.5, {back: e, dim: .4}) }
     else s.poly(d([[-6 + L, -9], [6 + L, -9], [4 + L, -1.6], [-4 + L, -1.6]]), M.snout, {flat: true, lift: -1.4})
     s.poly(d([[-6 + L, -24], [6 + L, -24], [9.5 + L, -16], [9 + L, -9], [4 + L, -6.6], [-4 + L, -6.6], [-9 + L, -9], [-9.5 + L, -16]]), M.snout, {flat: true, lift: 0}); for (const e of [-1, 1]) { s.poly(d([[e * 5 + L, -20], [e * 8.4 + L, -16], [e * 7.6 + L, -13], [e * 3 + L, -14.6]]), M.snout, {flat: true, lift: 1.4}); s.line(d([[L + e, -7.6], [e * 4 + L, -6.8], [e * 9 + L, -9.4]]), 1, M.nose) }
   }, M.dark)
@@ -50,8 +50,8 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
     const lip = 4.2, q = p => leans(p, 38 + 6 * jaw, 20 - 4.8 * (3 - paper), -8 - 2 * down).map(([x, y]) => [x / big + L, y / big + D]); scrap(s, q, lip / big + L)
   }
   s.poly(d([[-5.4 + L, -23.4], [5.4 + L, -23.4], [4.4 + L, -18], [1.5 + L, -16], [-1.5 + L, -16], [-4.4 + L, -18]]), M.nose, {flat: true, lift: -.6}); s.line(d([[-3.4 + L, -22.8], [1.4 + L, -22.8]]), 1, M.nose, {lift: 5}); s.line(d([[L, -16], [L, -9]]), 1, M.nose)
-  for (const e of [-1, 1]) { s.dot(e * 5 + L - .5, -12 + D, M.nose); const up = e < 0 && sneer > .2 ? .6 + 1.8 * sneer : 0; if (wince !== e) { if (!up) s.line(d([[e * 3.8 + L, -7.6], [e * 6.6 + L, -9.8], [e * 9.2 + L, -9.2]]), 1, M.nose, {lift: -.6}); const point = tooth(s, [e * 6.6 + L, -8.2 - up + D], [-e * .5, 6.2 + up], 3.7, {back: -e, clear: M.dark, slim: jaw <= WORD && !up}); if (jaw > .05) apart(s, point, -e) } }          // his two fangs, the lip lifts over each. Where it is drawn up one sees where they grow
-  if (jaw > WORD) for (const x of [-2.9, -.7, 1.5, 3.7]) tooth(s, [x - .4 + L, -6.4 + D], [0, 1.2], 1.2, {dim: 2.6})          // and the tiny ones between them
+  for (const e of [-1, 1]) { s.dot(e * 5 + L - .5, -12 + D, M.nose); const up = e < 0 && sneer > .2 ? .6 + 1.8 * sneer : 0; if (wince !== e) { if (!up) s.line(d([[e * 3.8 + L, -7.6], [e * 6.6 + L, -9.8], [e * 9.2 + L, -9.2]]), 1, M.nose, {lift: -.6}); const point = tooth(s, [e * 6.6 + L, -8.2 - up + D], [-e * .5, 6.2 + up], 3.7, {back: -e, clear: M.dark, slim: jaw <= .05 && !up}); if (jaw > .05) apart(s, point, -e) } }          // his two fangs, the lip lifts over each. Where it is drawn up one sees where they grow
+  if (jaw > .05) for (const x of [-2.9, -.7, 1.5, 3.7]) tooth(s, [x - .4 + L, -6.4 + D], [0, 1.2], 1.2, {dim: 2.6})          // and the tiny ones between them
   if (wince) { const w = wince, X = L * .6, Y = D * .5; for (const [a, b, c, k] of [[-2.2, -35, -30, 1.8], [2.2, -35, -30, 1.8], [-.7, -34, -28.6, -3], [.9, -33.4, -28.6, -3]]) s.line([[a * 1.3 + X, b + Y], [a + X, c + Y]], 1, k > 0 ? M.fur : M.dark, {lift: k > 0 ? k : -1})          // the skin stands up in folds between his brows, and on that side his lip lifts off the teeth
     s.poly(d([[w * 2.6 + L, -10.4], [w * 8.6 + L, -14], [w * 9.8 + L, -11], [w * 8.8 + L, -8.4], [w * 4 + L, -6.6]]), M.nose, {flat: true, lift: -1}); s.line(d([[w * 2.4 + L, -11.4], [w * 6 + L, -13.8], [w * 9.4 + L, -14.6]]), 1.6, M.snout, {lift: 2.2}); tooth(s, [w * 3.6 + L, -8.6 + D], [0, 1.4], 1.2, {dim: .8}); tooth(s, [w * 6.8 + L, -11.4 + D], [-w * .7, 8.2], 3.8, {back: -w, clear: M.dark}) }
   for (const e of [-1, 1]) {                             // slanted eyes under a heavy brow
@@ -96,8 +96,8 @@ export function quarter({jaw = 0, tip = 0, lid = 0, big = K, wind = 0} = {}) {  
     s.poly([[-19, -16], [-8, -20], [-3, -15], [-8, -11.4], [-20, -10.6]], M.snout, {flat: true, lift: 1.3})          // the lip over his teeth
   })
   s.line([[-5, -32], [1.6, -22], [4.6, -13], [4.6, -8], [-3.4, -2.6]], 1.6, M.fur, {lift: -1}); s.line([[-27.4, -9.6], [-22, -8.4], [-7, -9], [3, -13.6]], 1, M.nose); s.poly([[-29.4, -18.6], [-26, -21], [-22, -20], [-21, -16.4], [-24.6, -13.6], [-29, -14.6]], M.nose, {flat: true, lift: -.6}); s.line([[-28, -19], [-24.6, -20]], 1, M.nose, {lift: 5})
-  if (jaw > WORD) { for (const [x, l, w] of [[-10.8, 1.3, 1.2], [-7, 2.4, 2.5], [-1.6, 3, 4.6]]) tooth(s, [x, -8.8 - Math.max(0, x + 7) * .4], [0, l], w, {dim: 1.8}); const [q] = j([[-23, -7.2]]); tooth(s, [q[0] - .6, q[1]], [-.8, -Math.min(3.9, 1.8 + 5 * jaw)], 2.5, {back: -1}) }          // a hound's teeth, see teeth.js
-  tooth(s, [-26.4, -9.2], [0, 1.4], 1.2, {dim: 1}); if (jaw <= WORD) peeks(s, [-17.8, -9.2], 6.4); else tooth(s, [-17.8, -9.2], [.5, 7.4 - Math.min(1, Math.abs(tip) / 40)], 4.2, {back: 1, clear: M.dark})
+  if (jaw > .05) { for (const [x, l, w] of [[-10.8, 1.3, 1.2], [-7, 2.4, 2.5], [-1.6, 3, 4.6]]) tooth(s, [x, -8.8 - Math.max(0, x + 7) * .4], [0, l], w, {dim: 1.8}); const [q] = j([[-23, -7.2]]); tooth(s, [q[0] - .6, q[1]], [-.8, -Math.min(3.9, 1.8 + 5 * jaw)], 2.5, {back: -1}) }          // a hound's teeth, see teeth.js
+  tooth(s, [-26.4, -9.2], [0, 1.4], 1.2, {dim: 1}); if (jaw <= .05) peeks(s, [-17.8, -9.2], 6.4); else tooth(s, [-17.8, -9.2], [.5, 7.4 - Math.min(1, Math.abs(tip) / 40)], 4.2, {back: 1, clear: M.dark})
   const o = 1 - lid, eye = (pts, brow, glint) => { s.poly(pts.map(([x, y], i) => [x + (i === 0 || i === pts.length - 1 ? 1 : -1), y + 1.2]), M.dark, {flat: true, lift: -1}); s.poly(pts, M.eye, {flat: true, lift: 1}); s.poly(brow, M.fur, {flat: true, lift: 1.7}); s.dot(...glint, M.eye, 3.4, 1, 2) }
   eye([[8, -33], [-2.6, -27.8], [-2, -27.4 + 3 * o], [2.6, -27.6 + 4 * o], [7.4, -31.4 + 4.6 * o]], [[10.4, -36.4], [9.4, -33.6], [-3.4, -28], [-4.6, -30.6], [3, -34]], [0, -28.6 + .6 * o]); eye([[-15.6, -32], [-12, -28.6], [-12, -28 + 2.6 * o], [-15, -30 + 3.6 * o]], [[-16.6, -35], [-16.4, -32], [-11.4, -28.4], [-10.6, -31]], [-13.6, -29.4])
   return s.straight()
@@ -154,7 +154,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {flat: true, lift: -.4}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     if (lip > .2) { const h = 2.6 * lip; gums(s, h, jaw > .05); uppers(s, lifted(h)); lowers(s, () => 7.8, {at: LOWER + 1.2 * jaw, turn: p => t([p])[0]}); for (const x of [-22, -18.4, -15]) s.line([[x, 2.4 - h], [x + 2, -1.6]], 1, M.nose, {lift: .6}) }          // gums, longer teeth, and his nose in folds
-    if (jaw > WORD && lip <= .2 && grin <= .1) { gums(s, 1.8, true); lowers(s, () => 7.8, {at: LOWER + 1.2 * jaw, turn: p => t([p])[0]}); uppers(s, lifted(1.8)) }
+    if (jaw >= .14 && lip <= .2 && grin <= .1) { const few = jaw < .3, h = few ? .8 : 1.8; gums(s, h, true); lowers(s, () => 7.8, {at: LOWER + 1.2 * jaw, fang: few ? 3 : 5, turn: p => t([p])[0]}); uppers(s, lifted(h), {few}) }
     if (grin > .1) smiles(s, grin)
     if (wince > .4) { s.poly([[-11, -6], [.4, -10], [1.4, -5], [-7, -1.6]], M.dark, {flat: true, lift: 0}); s.line([[-9.6, -3.8], [-4.6, -4.8], [.4, -7.2]], 1, M.eye, {flat: true, lift: -1.4}); s.line([[-12, -6.2], [-5.4, -7.4], [1.4, -10.6]], 2.4, M.muzzle, {lift: 2.4}); s.line([[-9.4, -1.4], [-4, -2.2], [1.4, -4]], 1.6, M.muzzle, {lift: 1.4}); for (const q of [[[2.4, -8], [6, -9.6]], [[2.4, -5.4], [5.6, -4.6]]]) s.line(q, 1, M.dark, {flat: true, lift: 0}) }          // pressed shut: one slit, the brow comes down on it, and at its back corner the skin is in two folds
     else if (lid > 1) { const [x, y] = s.map([-.6, -6.3]).map(Math.floor); for (const [a, b] of tip > -36 ? [[-3, 1], [-2, 1], [-1, 1], [0, 0], [1, -1], [2, -2], [3, -3]] : [[-3, 2], [-2, 2], [-1, 1], [0, 0], [1, -1], [2, -2], [2, -3]]) s.put(x + a, y + b, M.lash) }          // fast asleep: a calm bow, dot by dot, far from every edge
@@ -169,7 +169,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
       if (notch.blood > .9) { const [x, y] = way.at(-1); s.poly([[x, y - 2.6], [x + 1.5, y], [x + .9, y + 1.8], [x - .9, y + 1.8], [x - 1.5, y]], M.gore, {flat: true, lift: 3}) }
     }
   })
-  if (jaw > .05 && jaw <= WORD && lip <= .2 && grin <= .1) parts(s, [[-27, 7.9], [-8.4, 8]]); if (jaw <= WORD && lip <= .2 && grin <= .1) peeks(s, [UPPER, 5.8])          // at a word, too: only his lower jaw moves then. After everything: his edge light must not go round it
+  if (jaw < .14 && lip <= .2 && grin <= .1) peeks(s, [UPPER, 5.8])          // while it only opens a crack, too. After everything: his edge light must not go round it
   return s.straight()
 }
 
