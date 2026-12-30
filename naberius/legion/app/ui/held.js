@@ -32,7 +32,7 @@ const NIGHT = .9, blackens = (d, was, by) => { for (let i = 0; i < d.length; i +
 function cut(s, was) {
   const d = s.data; for (let i = 0; i < d.length; i += 4) if (d[i] !== was[i] || d[i + 3] !== was[i + 3]) { d[i] = M.dark; d[i + 1] = d[i + 2] = 128; d[i + 3] = 16 }
   for (const y of [2.6, 8]) s.line([[4.4, y], [12, y]], 1.2, M.ember, {flat: true, lift: -2.4})
-  for (const [y, o] of [[-4.4, -1], [14.6, 1]]) { s.poly([[12.6, y - o], [15.4, y - o], [18.6, y + 4.6 * o], [14.6, y + 3 * o], [11, y + 6.4 * o], [12, y + 2 * o]], M.ember, {flat: true, lift: 1}); s.dot(14, y, M.white, 3, 2, 2) }
+  for (const [y, o] of [[-4.4, -1], [14.6, 1]]) { s.poly([[12.6, y - o], [15.4, y - o], [18.6, y + 4.6 * o], [14.6, y + 3 * o], [11, y + 6.4 * o], [12, y + 2 * o]], M.ember, {flat: true, lift: 1}); s.dot(14, y, M.ember, 7.9, 2, 2) }
 }
 // He fires it with its jaws shut: the light can't get past the teeth, so it runs from the chamber forward to them and backwards through all of it; before them the barrel stays dark. Bones and steel stay black, every joint burns, and what's skin glows. thru: how far it has got, 0 to 1
 function inside(s, was, thru, X, Y, aim) {
