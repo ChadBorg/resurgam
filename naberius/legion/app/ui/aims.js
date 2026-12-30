@@ -4,14 +4,14 @@ import {from, turned} from "./held.js"
 const R = Math.PI / 180
 // Where his elbow is, how steep the forearm stands, where the gun points
 export const HOLD = {
-  sinks: {elbow: [52, -47], deg: 75, aim: 34}, raised: {elbow: [56, -46], deg: 62, aim: 76}, aim: {elbow: [55, -46], deg: 60, aim: 64}, top: {elbow: [58, -48], deg: 66, aim: 84}, grown: {elbow: [56, -46], deg: 58, aim: 72}}
+  sinks: {elbow: [52, -47], deg: 75, aim: 34}, raised: {elbow: [56, -46], deg: 62, aim: 76}, aim: {elbow: [55, -46], deg: 60, aim: 64}, top: {elbow: [58, -48], deg: 66, aim: 84}, grown: {elbow: [56, -46], deg: 48, aim: 76}}
 export const AIM = HOLD.aim.aim, MOUTH = [47, 1], GAP = [13, 0]          // the end of the barrel, and the gap before the cylinder, in places of the gun
 // H: his hand, from change.js: a jerk runs through both. G: how the gun stands, see held.js
 export const Gun = (me, H) => {
-  const {s} = me, L = s.armL, {a} = H, G = {...HOLD.raised, elbow: [...HOLD.raised.elbow], long: 36, cock: 0, ears: null, spin: 0, lit: .5, pull: 0, thumb: 0, tail: 0, fire: false, gape: 0, cracks: 0, grown: null}, swing = {at: G.aim, v: 0}, near = (v, n) => Math.round(v * n) / n
+  const {s} = me, L = s.armL, {a} = H, G = {...HOLD.raised, elbow: [...HOLD.raised.elbow], long: 36, cock: 0, ears: null, spin: 0, lit: .5, pull: 0, thumb: 0, tail: 0, fire: false, gape: 0, cracks: 0, dark: 0, grown: null}, swing = {at: G.aim, v: 0}, near = (v, n) => Math.round(v * n) / n
   const put = () => {
     a.what = "gun"; a.elbow = [...G.elbow]; a.wrist = [G.elbow[0] + G.long * Math.cos(G.deg * R), G.elbow[1] - G.long * Math.sin(G.deg * R)]; H.put(); swing.v = .52 * swing.v + .3 * (G.aim - swing.at); swing.at += swing.v; if (Math.abs(G.aim - swing.at) < .7 && Math.abs(swing.v) < .7) { swing.at = G.aim; swing.v = 0 }
-    L.gun = {aim: Math.round(swing.at + 3 * H.j.w), cock: near(G.cock, 5), spin: near(G.spin, 6), lit: near(G.lit, 5), pull: near(G.pull, 4), thumb: near(G.thumb, 4), fire: G.fire, ...(G.tail && {tail: near(G.tail, 4)}), ...(G.ears != null && {ears: near(G.ears, 4)}), ...(G.gape && {gape: near(G.gape, 5)}), ...(G.cracks && {cracks: near(G.cracks, 4)}), ...(G.grown && {grown: Object.fromEntries(Object.entries(G.grown).map(([k, v]) => [k, Array.isArray(v) ? v.map(n => near(n, 12)) : near(v, 12)]))})}
+    L.gun = {aim: Math.round(swing.at + 3 * H.j.w), cock: near(G.cock, 5), spin: near(G.spin, 6), lit: near(G.lit, 5), pull: near(G.pull, 4), thumb: near(G.thumb, 4), fire: G.fire, ...(G.tail && {tail: near(G.tail, 4)}), ...(G.ears != null && {ears: near(G.ears, 4)}), ...(G.gape && {gape: near(G.gape, 5)}), ...(G.cracks && {cracks: near(G.cracks, 4)}), ...(G.dark && {dark: near(G.dark, 1)}), ...(G.grown && {grown: Object.fromEntries(Object.entries(G.grown).map(([k, v]) => [k, Array.isArray(v) ? v.map(n => near(n, 12)) : near(v, 12)]))})}
   }
   // at once: without swinging, the shot itself does that
   const now = goal => { Object.assign(G, goal); swing.at = G.aim; swing.v = 0; put() }

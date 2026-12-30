@@ -24,15 +24,15 @@ export const docks = (what, i = 0) => { const [[dx, dy], deg] = AWAY[what](i), [
 export function loose(what, {deg = 0, i = 0, gape = 0, wet = 0, beat = 0} = {}) {
   const s = new Sheet(110, 110, 55, 55), k = kit(s), {part, line} = k, [x, y] = what === "chest" ? [27, 2] : AT[what](i); s.turn(0, 0, -deg)
   s.group(() => laid(s, [0, 0], 0, [-x, -y], () => {
-    if (what === "skull") { skull(s, k, M.eye, -.6, 0, gape, "under"); skull(s, k, M.eye, -.6, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat); else PIECE[what](s, k, i)
+    if (what === "skull") { skull(s, k, M.eye, -.6, 0, gape, "under"); skull(s, k, M.eye, -.6, 0, gape, "over") } else if (what === "dock") butt(s, k, {fan: .75, skin: .7, plate: 0}); else if (what === "chest") chest(s, k, beat, i / 3); else PIECE[what](s, k, i)
   }), M.batRim, 0)
   if (wet) for (let b = 0; b < s.h; b++) for (let a = 0; a < s.w; a++) { const j = (b * s.w + a) * 4, d = s.data; if (d[j] === SILVER && grain((a - 55) >> 1, (b - 55) >> 1) < wet) { d[j] = M.tongue; d[j + 3] -= 14 } }
   return s
 }
-// Its ribs, and in there what still beats
-function chest(s, {part, steel, line}, beat) {
-  part(() => { steel(round([[21, -2], [25, -4.4], [30, -3.4], [33.4, .6], [32, 5], [27.4, 8.6], [22.6, 6], [20.4, 2]].map(([x, y]) => [27 + (x - 27) * (1 + .14 * beat), 2 + (y - 2) * (1 + .14 * beat)])), .4 + beat, M.tongue); line([[23, -1], [26, 2], [25, 6]], -1.4, M.eye); line([[29, -2.4], [31, 1]], 1.8 + beat, M.tongue) })
-  for (const [i, d] of [[0, -5], [1, -10], [0, 3.4], [1, 2]]) laid(s, [27, 0], (d + 3) * 1.4, [d, 0], () => PIECE.rib(s, {part, line}, i)); part(() => { line([[17, -6], [26, -7.4], [37, -6]], -1.2, SILVER, 3); line([[18, -7], [26, -8.2], [36, -7]], .8, SILVER) })
+// Its ribs, and in there what still beats. crush: they break and it's pressed flat
+function chest(s, {part, steel, line}, beat, crush = 0) {
+  part(() => { steel(round([[21, -2], [25, -4.4], [30, -3.4], [33.4, .6], [32, 5], [27.4, 8.6], [22.6, 6], [20.4, 2]].map(([x, y]) => [27 + (x - 27) * (1 + .14 * beat), 2 + (y - 2) * (1 + .14 * beat - .5 * crush)])), .4 + beat, M.tongue); line([[23, -1], [26, 2], [25, 6]], -1.4, M.eye); line([[29, -2.4], [31, 1]], 1.8 + beat, M.tongue) })
+  for (const [i, d] of [[0, -5], [1, -10], [0, 3.4], [1, 2]].slice(0, crush > .5 ? 1 : crush ? 3 : 4)) laid(s, [27, 0], (d + 3) * (1.4 + 5 * crush), [d, 5 * crush], () => PIECE.rib(s, {part, line}, i)); if (crush < .5) part(() => { line([[17, -6], [26, -7.4], [37, -6]], -1.2, SILVER, 3); line([[18, -7], [26, -8.2], [36, -7]], .8, SILVER) })
 }
 // ---- how far it has grown. All of it 0 is the revolver, dot for dot, all of it 1 the long gun
 //   open: the old wing still spread, as when it was alive, head: 0 the hammer's head is still above the cylinder. reach: the barrel (from -1.3 on: none yet), neck: the grip bent up, wing: the old wing folded under, knuckles, ribs, thigh, skull: how near each is, dock: the wing at its joint, fan: opened, skin: tight, plate: across
@@ -48,10 +48,14 @@ export function long(s, {cock = 0, ears = cock, spin = 0, lit = .5, fire = false
     if (g.dock > 0) comes(s, "dock", g.dock, () => butt(s, k, g))
     works(s, k, {spin, hot, glow, lit, fire, air, gem: g.skull > 0}); const h = 1 - g.head; if (h > .1) sinew(k, h); laid(s, [-8, 4], 34 * h, [7 * h, -12 * h], () => head(s, k, cock, ears, hot, glow, lit, eyes)); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k, !g.neck))
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
-  edged(s, mine, shine); sinks(s, k, g.wing > .5); CRACKS.forEach((way, i) => { const u = clamp(cracks - i); if (u) { const p = way.slice(0, Math.max(2, Math.ceil(way.length * u))); s.line(p, 2, M.dark, {flat: true, lift: 0}); s.line(p, 1, M.ember, {flat: true, lift: -1 + 2.6 * lit}) } }); return s
+  edged(s, mine, shine); sinks(s, k, g.wing > .5); breaks(s, cracks, lit); return s
 }
-// Where it breaks open by and by: over the drum and the frame, through the butt, and up the barrel into the skull
-const CRACKS = [[[-9, 9], [-5, 5], [-6, 1], [0, 3], [4, -1], [9, 4], [13, 2]], [[-53, 20], [-47, 23], [-44, 19], [-37, 22], [-33, 17], [-26, 19], [-20, 14]], [[18, 3], [25, -1], [31, 2], [38, -2], [45, 1], [52, -2], [55, -8], [61, -10], [66, -12]], [[-50, 31], [-45, 28], [-41, 30], [-35, 24]], [[70, -3], [66, -6], [60, -4], [57, -8]], [[2, 9], [6, 12], [4, 16], [9, 20]]]
+// Where it breaks open by and by. The first one runs right through its frame; every later one begins at one that's there and ends at the next, and meets it square. Third number: how wide it stands open there, and so how much of the fire one sees. A hair has none
+const CRACKS = [[[[-16, 6, .2], [-8, 5, .5], [-6, 2, 1], [3, 3, .3], [5, 0, 1], [13, 1, .1], [15, -3, .6]]], [[[5, 0, 1], [6, 7, .1], [4, 10, .7], [5, 16, .3]]], [[[-16, 6, .9], [-24, 15, .1], [-33, 17, .8], [-36, 22, 1], [-45, 24, 0], [-48, 30, .6]], [[-36, 22, 1], [-33, 28, .3]]], [[[15, -3, .9], [24, -2, 0], [27, 2, 1], [37, 1, .1], [39, -3, .8], [50, -2, .3]]], [[[27, 2, 1], [28, 9, .2]], [[39, -3, 1], [38, -9, .2]], [[-24, 15, .8], [-20, 10, .1]]], [[[50, -2, .8], [57, -3, 1], [59, -8, .1], [66, -9, .7]], [[57, -3, 1], [58, 4, .3]], [[-6, 2, 1], [-5, -4, .2]]]]
+function breaks(s, cracks, lit) {
+  const all = CRACKS.flatMap((l, i) => { const u = clamp(cracks - i); return u ? l.map(way => { const far = way.slice(1).reduce((v, p, j) => v + Math.hypot(p[0] - way[j][0], p[1] - way[j][1]), 0) * u, out = []; let gone = 0; for (let j = 1; j < way.length; j++) { const [ax, ay, ah] = way[j - 1], [bx, by, bh] = way[j], l = Math.hypot(bx - ax, by - ay), n = Math.ceil(l / 1.5); for (let q = 0; q < n; q++) { const k = q / n, e = Math.min(1, (q + 1) / n); if (gone + l * k > far) return out; out.push([[mix(ax, bx, k), mix(ay, by, k)], [mix(ax, bx, e), mix(ay, by, e)], mix(ah, bh, k)]) } gone += l } return out }) : [] })
+  for (const way of all) for (const [a, b, h] of way) s.line([a, b], h > .8 ? 3 : 2, M.dark, {flat: true, lift: -1}); for (const way of all) for (const [a, b, h] of way) if (h > .22) s.line([a, b], h > .86 ? 2 : 1, M.ember, {flat: true, lift: -3.4 + 2.2 * h + 2.4 * lit * h})
+}
 // What its head hangs on until it bites: its neck, raw, with two bones in it
 function sinew({part, line}, h) { const p = [[-6, 4], [-9, -1], [-8 + 4 * h, -3 - 7 * h], [-2 + 6 * h, -4 - 9 * h]], way = open(p); part(() => { line(way, -1.4, M.tongue, 3); line(way.map(([x, y]) => [x - .6, y - .4]), .6, M.eye); for (const i of [4, 7]) line([way[i], way[i + 1]], -.6, SILVER, 3) }) }
 // The wing that becomes the butt: shut it's one bone behind the other, open they stand like the sticks of a fan
