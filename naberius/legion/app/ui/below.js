@@ -13,7 +13,7 @@ import {Hands} from "./hands.js"
 import {Whims} from "./quirks.js"
 import {APART, FIRST, LATER, SLEEP} from "./pace.js"
 import {slip, tries} from "./dom.js"
-const back = function* (l) { yield* E.takesUp(l); yield* E.resumes(l) }          // his book up again, and he reads on
+const back = function* (l) { yield 12; yield* E.takesUp(l); yield* E.resumes(l) }          // he sits for a moment, takes his book up again and reads on
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state)
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
 // What failed or was stopped doesn't count while others move; at the end one that failed breaks the letter, one that somebody stopped on purpose doesn't, unless nothing is left.
@@ -58,7 +58,7 @@ export class Cave {
   counted() { const l = this.life, what = l.up && this.busy && !l.s.seat ? "up" : this.busy || l.asleep || l.s.away ? "" : this.ahead ? "ahead" : "reads", t = performance.now(); this.moment(); if (!what) return; const ms = performance.now() - t, c = (this.cost ||= {})[what] ||= [0, 0, 0, 0]; c[0]++; c[1] += ms; c[2] = Math.max(c[2], ms); if (ms > 8) c[3]++ }
   says() { const c = this.cost || {}; this.cost = null; Shell.log?.("round " + ["reads", "ahead", "up"].filter(k => c[k]).map(k => `${k} ${(c[k][1] / c[k][0]).toFixed(1)} ${c[k][2].toFixed(0)} ${c[k][3]}`).concat(`waited ${this.waited || 0}`).join(", ")); this.waited = 0 }
   moment() {
-    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy) l.step(); if (l.dozes && (this.roused || this.plays.length || l.called)) { l.step(); l.step() } this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); this.reads(); const whim = this.whims?.moment(); if (whim) this.own((l, o) => this.whims.plays(whim, o.called))
+    const l = this.life; l.step(); this.ear.moment(); if (this.hurry && this.jobs.size || l.called && this.busy || l.dozes && this.roused) l.step(); this.n++; if (!this.busy && !l.asleep && !l.dozes && Shell.clock() - this.active > SLEEP * 1000) this.sleeps(); this.reads(); const whim = this.whims?.moment(); if (whim) this.own((l, o) => this.whims.plays(whim, o.called))
     const warm = this.heat > 1 || this.low, own = l.up || l.quirk, every = l.asleep && !this.busy ? 8 : !this.busy || warm && l.quirk ? (warm ? 4 : 2) : this.heat > 2 || own && (warm || l.calm) ? 2 : 1; if (this.n % every === 0) this.paint(); else if (this.ahead) this.bites()
   }
   // Does he only read just now, so that something may be painted for later? Not when somebody wants something, and not when it costs too much. warm: also when it's warm, for what only the warmth brings

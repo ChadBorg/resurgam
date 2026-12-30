@@ -179,8 +179,9 @@ export function* sleeps(me, called = () => false) {
   } finally { me.dozes = false }
 }
 // somebody wants him: the Nose's ear is up at once, whatever his hands are still at
-export function* pricks(me) { const h = me.s.right; h.ear = -.6; yield 5; h.ear = 0 }
-export function* lifts(me) { const {s} = me; me.asleep = false; me.hush("left", "right", "mid"); s.right.lid = 0; s.right.ear = -.6; s.right.tip = 6; yield 5; s.right.ear = 0; s.mid.lid = .4; s.mid.down = .5; yield 4; s.left.lid = .5; s.left.tip = -10; s.left.y = -4; s.mid.down = 0; s.mid.lid = 0 }
+export function* pricks(me) { const h = me.s.right, n = me.dozes ? 2 : 1; h.lid = 0; h.ear = -.6; yield 6 * n; yield* sinks(h, n) }          // while he dozes and is wanted two moments go into one picture
+const sinks = function* (h, n = 1) { for (const e of [-.36, -.14]) { h.ear = e; yield n } h.ear = 0 }          // up in a fright, down like an ear
+export function* lifts(me) { const {s} = me; me.asleep = false; me.hush("left", "right", "mid"); s.right.lid = 0; s.right.ear = -.6; s.right.tip = 6; yield 5; yield* sinks(s.right); s.mid.lid = .4; s.mid.down = .5; yield 4; s.left.lid = .5; s.left.tip = -10; s.left.y = -4; s.mid.down = 0; s.mid.lid = 0 }
 export function* wakes(me) { yield* lifts(me); yield P(26); yield* takesUp(me); yield* resumes(me) }
 // From the arm of the chair back to the book
 export function* takesUp(me) { const L = me.s.armL; if (L.what === "lie") for (const [e, w, what, n] of [[[60, -56], [53, -52], "lie", 2], [[59, -55], [46, -61], "swing", 2], [[57, -54], [36, -66], "rests", 3], [[55, -54], [22, -67], "rests", 3]]) { set(L, e, w, what, what === "lie" ? {wide: 1} : {loose: 4}); yield P(n) } yield* opens(me) }
