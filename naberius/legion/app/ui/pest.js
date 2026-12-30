@@ -10,8 +10,9 @@ export const FIRE = {K: [M.dark, -6], F0: [M.dark, -6], F1: [M.bat, -2.4], F2: [
 const INK = {K: "060408", F0: "151019", F1: "282129", F2: "443944", F3: "766876", RIM: "b8a9b6", S0: "33222c", S1: "5e4650", S2: "88707a", S3: "bda5aa", TH: "1c0508", T1: "a81e2a", T2: "e2525a", W: "f8f2f4", G: "6e1420", E: "f4ecee", V: "c4213b", I: "040205", B0: "4e0912", B1: "9c1220", B2: "e02c38", C: "d8ccd0", CB: "85758a", WG: "241019", WH: "3c1a26", H0: "1a0508", H1: "4a0d14", H2: "7e1820", H3: "b8242c", H4: "e2443f", H5: "ff8f78", H6: "ffe6da", FA: "a8733c", FB: "e8bc78", SK: "a8949c", SL: "e8dcde", Y1: "47180f", Y2: "a33a18", Y3: "ea7a2c", Y4: "ffc564", Y5: "fff8e6"}, INKS = Object.keys(INK)
 export const SHOT = {...Object.fromEntries(INKS.map((k, i) => [k, [200 + i, 0]])), EM: [M.ember, 1], EL: [M.ember, 5]}
 const SMALL = .77          // how large it is in both moments: a pest: a quarter smaller than he is, its head no higher than his ears
-const RGB = INKS.map(k => [0, 2, 4].map(i => parseInt(INK[k].slice(i, i + 2), 16)))
-export const inked = s => { const d = s.data; for (let i = 0; i < d.length; i += 4) if (d[i] >= 200 && d[i] < 200 + INKS.length && d[i + 3]) { const c = RGB[d[i] - 200]; d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = Math.max(1, c[2]) } return s.straight() }
+const rgb = own => INKS.map(k => [0, 2, 4].map(i => parseInt((own[k] || INK[k]).slice(i, i + 2), 16))), INKED = rgb({})
+export const inks = rgb          // the same colours, some of them others: {F1: "17141b"}
+export const inked = (s, other) => { const d = s.data, RGB = other || INKED; for (let i = 0; i < d.length; i += 4) if (d[i] >= 200 && d[i] < 200 + INKS.length && d[i + 3]) { const c = RGB[d[i] - 200]; d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = Math.max(1, c[2]) } return s.straight() }
 // A hand that draws: everything in units of its own, laid at a place, so large, so far turned, and turned over
 export const hand = (s, col, [x, y] = [0, 0], k = 1, deg = 0, flip = false) => {
   const c = Math.cos(deg * R) * k, n = Math.sin(deg * R) * k, f = flip ? -1 : 1, set = () => { s.m = [f * c, f * n, -n, c, x, y]; s.s = k }
