@@ -30,6 +30,9 @@ export class List {
   off(r) { r.remove(); r.classList.remove("day"); if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
   clear() { for (const r of this.rows.values()) this.off(r); this.rows.clear() }
   set(n, i = 0, top = null, wall = false) { cancelAnimationFrame(this.soon); this.soon = 0; this.was = null; this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
+  // Between a plain list and a wall of pictures nothing is drawn until set() says what there is: with the old number and the old place the new page would be asked for lines it hasn't got, and break off.
+  // And no row crosses over, each kind has its own inside
+  bare() { this.clear(); this.spare = []; this.n = this.i = 0 }
   grow(n) { this.n = n; this.long(); for (const [i, r] of this.rows) if (i >= n) { this.off(r); this.rows.delete(i) } this.fill(true) }
   fill(again) {
     const c = this.cols, a = this.scroll, b = this.goal, from = Math.abs(a - b) > 2 * this.h ? [a, a] : [Math.min(a, b), Math.max(a, b)], first = Math.max(0, Math.floor(from[0] / this.tall) - 1) * c, end = Math.min(this.n, (Math.ceil(from[1] / this.tall) + this.see + 1) * c)

@@ -97,10 +97,10 @@ export class Main {
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
   // under: a page of a tool that has the tool itself behind it
-  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
+  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.goal } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
   back() { if (this.pages.length < 2) return false; this.pages.pop(); this.show(this.page.i || 0, this.page.top ?? null); this.page.again?.(); return true }
   show(i = 0, top = null) { const p = this.page; if (this.stood !== p) { this.stood?.leaves?.(); this.stood = p; p.comes?.() } this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
-  broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
+  broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.list.bare(); this.roomy(); return true }
   title() { const p = this.page, t = p.title(), way = t.way || []; fill(this.head, el("div", {class: "way"}, way.map(w => [el("bdi", {}, w), el("i", {}, "›")]), el("h1", {class: t.spell && "cast"}, t.spell ? (p.cast ||= title(t.name)).e : el("bdi", {}, t.name))), this.named = el("div", {class: "right"}, t.right || "")); this.beside() }
   // A folder with nothing in it, or a device that doesn't answer: a sentence, and below it what one can do, as in every question.
   // That one has to wait is only said when one has really waited: most answers are there sooner, and then the line would flash up for a single picture
@@ -241,7 +241,7 @@ export class Main {
     this.keep(); this.last = h; const kept = this.trail?.[h]; if (kept?.length && !first) { this.pages = kept; this.show(this.page.i || 0, this.page.top ?? null); this.page.load(true); return }
     const root = h + ":/", at = first && this.at[h] || root, way = []; let p = at; while (p.length > root.length) { way.unshift(p); p = p.slice(0, p.lastIndexOf("/")); if (p.length < root.length) p = root } way.unshift(root); this.pages = way.map(a => this.filesPage(a)); this.show(); await this.page.load()
   }
-  keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
+  keep() { const files = this.pages.filter(p => p.files); if (!files.length) return; if (this.page?.files) { this.page.i = this.list.i; this.page.top = this.list.goal } this.trail[files[0].head] = files; this.at[files[0].head] = files[files.length - 1].at; store("last", {head: this.last, at: this.at}) }
   filesPage(at) {
     const M = this, h = headOf(at), S = store("sort") || {by: "", down: 0}, items = [], loading = new Map(), top = at === h + ":/"; let total = 0, bad = null, loaded = false, free = null, sort = S.by ? S : {by: "name", down: 0}
     const get = first => Shell.call("GET", `/look/list?at=${q(at)}&first=${first}&most=500&sort=${sort.by}&down=${sort.down}`, null, {patience: 20})
