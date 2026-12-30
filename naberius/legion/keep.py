@@ -237,7 +237,11 @@ class Swap:
             return False
         self.mend()
         os.makedirs(self.app, exist_ok=True)
-        return self.bring(new, number(new), [name for name in os.listdir(new) if os.path.isfile(os.path.join(new, name))], self.now()["never"])
+        names = [name for name in os.listdir(new) if os.path.isfile(os.path.join(new, name))]
+        for name in names:                  # the setup has only just written them. Or they could be in place after a power cut, but empty: this file, too
+            with contextlib.suppress(OSError), open(os.path.join(new, name), "rb+") as f:
+                os.fsync(f.fileno())
+        return self.bring(new, number(new), names, self.now()["never"])
 
     def out(self):
         """The setup takes it out again. That number may be tried another time."""

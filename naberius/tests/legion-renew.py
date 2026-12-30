@@ -350,6 +350,9 @@ s.take(app + ".new"); want("one more before that one has proven itself", (K.numb
 want("then the way back leads to the last one that ran", (tree(app) == one, s.now()["never"]), (True, [4]))
 for k, v in files(4).items(): put(f"{app}.new/{k}", v)
 s.take(app + ".new"); want("the person may try that one again", K.number(app), 4); s.held.close()
+app, state = place(one); [put(f"{app}.new/{k}", v) for k, v in two.items()]; M, s = fresh(app, state); done, which = [], {os.stat(f"{app}.new/{k}").st_ino for k in two}
+M.os = types.SimpleNamespace(**{**{k: getattr(os, k) for k in dir(os) if not k.startswith("__")}, "fsync": lambda n: done.append(os.fstat(n).st_ino), "replace": lambda a, b: (done.append("in") if os.path.dirname(b) == app else None, os.replace(a, b))[1]})
+s.take(app + ".new"); want("what the setup brings is on the disk before the first of it goes in", (which <= {*done[:done.index("in")]}, len(which) == len(two), K.number(app)), (True, True, 2)); s.held.close()
 def by_hand(what, new=None): return subprocess.run([sys.executable, "-I", (new or app) + "/keep.py", what, app, state], capture_output=True, text=True, timeout=60).stdout.strip()
 want("taken out again by the setup", (by_hand("out"), tree(app) == one, by_hand("out")), ("done", True, "not done"))
 for k, v in {**files(5), "keep.py": b"import nowhere\n"}.items(): put(f"{app}.new/{k}", v)
