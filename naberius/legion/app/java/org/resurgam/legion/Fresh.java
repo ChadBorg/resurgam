@@ -17,12 +17,18 @@ final class Fresh {
     static final long AGAIN = 10 * 60 * 1000;            // so long after something that didn't work
     private static final long SOON = 10 * 60 * 1000;     // so long "now" counts: Android ends the app when the owner has allowed it
     private static final int PIECE = 1 << 20;
+    private static final long PAUSE = 2000;
+    static long patience = 60 * 1000;                    // so long the PC may be silent in the middle of fetching: it ends for about seven seconds to put its own new version in. Half of it when it hasn't even answered: it may simply be off
+    static final String BACK = "Your PC is putting its own new version in. One moment.", QUIET = "Your PC has gone quiet. It may be putting its own new version in. One moment.";
 
     interface Home {
         boolean seen();
 
         /** Something is being copied, was begun here and isn't over, or another app is just reading a file through this one: a game, say, whose file would be gone. */
         boolean busy();
+
+        /** The PC has answered until just now. */
+        boolean there();
 
         void changed();
     }
@@ -39,6 +45,7 @@ final class Fresh {
     private volatile int percent;                       // how much of the one that comes is here
     private String step = "", words = "";               // "", fetching, ready, asks, putting
     private boolean away;                               // words are only about the PC being off or out of reach. Nothing is broken then
+    private String moment = "";                         // the PC is away in the middle of it, and it's tried again by itself: that's what is said meanwhile, and not words
     private int failed;                                 // words are about putting this one in, and not about finding or fetching it
     private String why = "", reason = "";               // then: what that means for the owner, and what Android said
     private boolean wanted;                             // the owner said now, and something was still under way
@@ -68,7 +75,9 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "proven", phone.kept("returned").equals("did"), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "away", away, "failed", failed, "why", why, "reason", reason, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
+        boolean calm = moment.isEmpty();
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "proven", phone.kept("returned").equals("did"), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted,
+                "words", calm ? words : moment, "away", away || !calm, "moment", !calm, "failed", calm ? failed : 0, "why", calm ? why : "", "reason", calm ? reason : "", "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
     }
 
     private void step(String step, String words) {
@@ -87,6 +96,29 @@ final class Fresh {
             this.step = step;
             this.words = words;
             this.away = away;
+            moment = "";
+        }
+        home.changed();
+    }
+
+    /** The PC is silent in the middle of it. since: from when on, or 0 if that's new. Gives since, after a pause, or 0 if it's given up: it has been silent for too long, or it's something else. */
+    private long silent(Away a, long since, long most, String words) {
+        long now = ms();
+        if (since == 0) since = now;
+        if (!gone(a) || now - since >= most) return 0;
+        moment(words);
+        new Halt().sleep(Math.min(PAUSE, most / 4));
+        return since;
+    }
+
+    private static boolean gone(Away a) {
+        return a.why.matches("silent|slow");
+    }
+
+    private void moment(String words) {
+        synchronized (this) {
+            if (moment.equals(words)) return;
+            moment = words;
         }
         home.changed();
     }
@@ -141,11 +173,14 @@ final class Fresh {
     /** The owner asks. Gives a sentence. If nobody knows, "why" is the reason alone, and away says that the PC is only off or out of reach: that's nobody's fault. */
     JSONObject look() {
         String own = "This is " + name(number) + ".", nobody = "Nobody knows if there is a newer one";
-        try {
+        long since = 0;
+        boolean there = home.there();
+        while (true) try {
             JSONObject a = line.ask("POST", "/renew", new JSONObject(), 120, new Halt());
+            moment("");
             int n = a.optInt("number");
             synchronized (this) {
-                if (n > there) there = n;
+                if (n > this.there) this.there = n;
                 bad = 0;
             }
             if (n <= number) {
@@ -162,9 +197,12 @@ final class Fresh {
             over();
             return Text.object("ok", true, "words", name(have) + " is ready.");
         } catch (Away a) {
+            if (there && !a.why.equals("slow") && (since = silent(a, since, patience / 2, QUIET)) > 0) continue;
+            moment("");
             String why = Away.words(a.why) + (a.why.equals("silent") ? " Wake it, then check again." : "");
             return Text.object("ok", false, "words", nobody + ". " + why, "why", why, "away", true);
         } catch (No n) {
+            moment("");
             String why = n.status == 404 ? Shell.OLD : n.words;
             return Text.object("ok", false, "words", n.status == 404 ? why : nobody + ". " + why, "why", why, "away", false);
         }
@@ -175,64 +213,75 @@ final class Fresh {
         if (step().matches("(ready)?") && !state().optString("words").isEmpty()) step(step(), "");
     }
 
-    /** All of it, or nothing. */
+    /** All of it, or nothing. When the PC falls silent in the middle, it goes on from there as soon as the PC is back. */
     private boolean fetch() {
         synchronized (one) {
             File part = new File(phone.fresh(), "part-" + Text.number(8));       // a name of its own each time, so nobody can remember what an earlier one was
-            String why;
-            boolean gone = false;
+            String why, which = "";                     // which: the sum of the one whose beginning is here
+            java.security.MessageDigest sum = null;
+            boolean away = false, gone = false;
             int n = 0;
-            try {
-                JSONObject a = line.ask("GET", "/app", (JSONObject) null, 15, new Halt());
-                n = a.optInt("number");
-                long size = a.optLong("size");
-                if (n <= number) {
-                    step(have > number ? "ready" : "", "");
-                    return false;
-                }
-                if (n <= have) {
-                    step("ready", "");
-                    return true;
-                }
-                percent = 0;
-                step("fetching", "");
-                if (size < 1 || phone.free(true) < 3 * size + (50 << 20)) why = "There isn't enough room here for the new version.";
-                else {
-                    java.security.MessageDigest sum = Text.sha();
-                    try (OutputStream out = new FileOutputStream(part)) {
-                        for (long at = 0; at < size; ) {
-                            Line.Piece p = line.app(at, (int) Math.min(PIECE, size - at), n, 30, new Halt());
-                            if (p.size != size || p.length == 0) throw new Away("stranger");
-                            sum.update(p.bytes, 0, p.length);
-                            out.write(p.bytes, 0, p.length);
-                            at += p.length;
-                            percent = (int) (100 * at / size);
-                            home.changed();
-                        }
+            long at = 0, since = 0;
+            while (true) {
+                why = "";
+                try {
+                    JSONObject a = line.ask("GET", "/app", (JSONObject) null, 15, new Halt());
+                    n = a.optInt("number");
+                    long size = a.optLong("size");
+                    if (n <= number || n <= have) {
+                        part.delete();
+                        step(have > number ? "ready" : "", "");
+                        return n > number;
                     }
-                    if (!Text.same(Text.hex(sum.digest()), a.optString("sha256"))) why = "The new version didn't arrive in one piece. It's fetched again later.";
+                    if (sum == null || !which.equals(a.optString("sha256"))) {
+                        which = a.optString("sha256");
+                        sum = Text.sha();
+                        part.delete();
+                        at = 0;
+                    }
+                    percent = size < 1 ? 0 : (int) (100 * at / size);
+                    step("fetching", "");
+                    if (size < 1 || phone.free(true) < 3 * size + (50 << 20)) why = "There isn't enough room here for the new version.";
                     else {
-                        why = phone.fits(part, n);
-                        if (!why.isEmpty()) synchronized (this) {
-                            bad = n;
+                        try (OutputStream out = new FileOutputStream(part, true)) {
+                            while (at < size) {
+                                Line.Piece p = line.app(at, (int) Math.min(PIECE, size - at), n, 30, new Halt());
+                                if (p.size != size || p.length == 0) throw new Away("stranger");
+                                sum.update(p.bytes, 0, p.length);
+                                out.write(p.bytes, 0, p.length);
+                                at += p.length;
+                                since = 0;
+                                percent = (int) (100 * at / size);
+                                home.changed();
+                            }
+                        }
+                        if (!Text.same(Text.hex(sum.digest()), which)) why = "The new version didn't arrive in one piece. It's fetched again later.";
+                        else {
+                            why = phone.fits(part, n);
+                            if (!why.isEmpty()) synchronized (this) {
+                                bad = n;
+                            }
                         }
                     }
+                    if (why.isEmpty() && !part.renameTo(file(n))) why = "The new version couldn't be kept here.";
+                } catch (Away a) {
+                    if ((since = silent(a, since, patience, BACK)) > 0) continue;
+                    why = "The new version didn't come. " + Away.words(a.why);
+                    away = true;
+                    gone = gone(a);
+                } catch (No no) {
+                    why = no.status == 404 ? Shell.OLD : "The new version didn't come. " + no.words;
+                } catch (IOException e) {
+                    why = phone.free(true) < 50 << 20 ? "There isn't enough room here for the new version." : "The new version couldn't be kept here.";
                 }
-                if (why.isEmpty() && !part.renameTo(file(n))) why = "The new version couldn't be kept here.";
-            } catch (Away a) {
-                why = "The new version didn't come. " + Away.words(a.why);
-                gone = true;
-            } catch (No no) {
-                why = no.status == 404 ? Shell.OLD : "The new version didn't come. " + no.words;
-            } catch (IOException e) {
-                why = phone.free(true) < 50 << 20 ? "There isn't enough room here for the new version." : "The new version couldn't be kept here.";
+                break;
             }
             part.delete();
             if (!why.isEmpty()) {
                 synchronized (this) {
-                    later = ms() + AGAIN;
+                    later = gone ? 0 : ms() + AGAIN;    // the PC was only away: as soon as it is heard again
                 }
-                step(have > number ? "ready" : "", why, gone);
+                step(have > number ? "ready" : "", why, away);
                 return false;
             }
             int old;
