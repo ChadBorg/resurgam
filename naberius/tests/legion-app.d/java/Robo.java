@@ -1642,7 +1642,7 @@ public class Robo {
         anew();
         want("once", version().optJSONArray("new").length(), 0);
 
-        // while somebody looks: it comes back, or says that it's new
+        // Android has ended the app over the switch, and it goes in before a screen is up again: it comes back, or says that it's new
         droid.put(new File("/work/two.apk"), true);
         new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
         Notification said = n.getActiveNotifications()[0].getNotification();
@@ -1675,10 +1675,13 @@ public class Robo {
     }
 
     /** The first moment of the new version: what it wants to open, and on which screen. */
+    private Intent back;
+
     private String comes() {
         shadowOf(app).clearNextStartedActivities();
         new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
         ShadowActivity.IntentForResult i = shadowOf(app).getNextStartedActivityForResult();
+        if (i != null) back = i.intent;
         return i == null ? "nothing" : i.intent.getComponent().getShortClassName() + " " + ActivityOptions.fromBundle(i.options).getLaunchDisplayId();
     }
 
@@ -1705,7 +1708,7 @@ public class Robo {
             want("linked", ask(p, "link", "code", (String) w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok") && until(() -> droid.shell.state().optBoolean("online"), 10));
             org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 1 << 19, 1 << 19);
             offers(w, 2, "/work/two.apk");
-            want("number 2 is here", ask(p, "update", "what", "look").optString("words"), "1.0.2 is here.");
+            want("number 2 is here", ask(p, "update", "what", "look").optString("words"), "1.0.2 is ready.");
             want("it may not lie over other apps: then it can't come back by itself, and the page knows", !version().optBoolean("returns", true));
             while (shadowOf(main.get()).getNextStartedActivity() != null);
             ask(p, "allow", "what", "sign");
@@ -1732,15 +1735,51 @@ public class Robo {
         want("also if they only open it later, by hand", version().optBoolean("open"));
         main = up(Robolectric.buildActivity(Main.class));
         idle(0);
+        want("they had to open it themselves: nothing is promised for the next time", !version().optBoolean("proven", true));
+        main.pause().stop().destroy();
+        Intent own = back;
+        main = up(Robolectric.buildActivity(Main.class, own));
+        idle(0);
+        want("it opened by itself: from now on that can be promised", version().optBoolean("proven"));
         RoboWebMessagePort q = page(main.get().sheet);
         want("the page has opened there", ask(q, "update", "what", "opened").optBoolean("ok") && !version().optBoolean("open", true));
 
-        // a game above, Legion only below
+        // they have gone on to something else while a copy held it up
+        android.app.NotificationManager n = app.getSystemService(android.app.NotificationManager.class);
         cave = up(cave(shadowOf(main.get())));
+        main.pause().stop();
+        cave.pause().stop();
+        idle(0);
+        n.cancelAll();
+        droid.put(new File("/work/two.apk"), true);
+        want("they are in a game by now: nothing opens over it, it's only said", comes() + " " + n.getActiveNotifications().length, "nothing 1");
+        want("and that it can open by itself is still known", version().optBoolean("proven"));
+        n.cancelAll();
+        org.robolectric.shadows.ShadowPowerManager power = shadowOf(app.getSystemService(android.os.PowerManager.class));
+        power.turnScreenOn(false);
+        droid.put(new File("/work/two.apk"), false);
+        want("the screen goes off over that game: it goes in without a word, and nothing lies over the game afterwards", comes() + " " + n.getActiveNotifications().length, "nothing 0");
+        power.turnScreenOn(true);
+        main.start().resume();
+        cave.start().resume();
+        idle(0);
+        power.turnScreenOn(false);
+        main.pause().stop();
+        cave.pause().stop();
+        droid.put(new File("/work/two.apk"), false);
+        want("the screen went off over Legion: there it is again", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        app.getSharedPreferences("legion", Context.MODE_PRIVATE).edit().putString(Put.BACK, "1").commit();
+        want("over 1.1.5 with the screen off, which didn't know what lay over it: only said", comes(), "nothing");
+        power.turnScreenOn(true);
+
+        // a game above, Legion only below
+        main.start().resume();
+        cave.start().resume();
         main.pause().stop();
         idle(0);
         droid.put(new File("/work/two.apk"), true);
         want("a game is above: it opens below, where they were", comes(), ".Main " + low);
+        want("Android swallowed it this time: no promise any more until it has opened again", !version().optBoolean("proven", true));
         droid.put(new File("/work/two.apk"), true);
         ShadowDisplayManager.removeDisplay(low);
         want("that screen is gone meanwhile: on the other one", comes(), ".Main " + Display.DEFAULT_DISPLAY);

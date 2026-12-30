@@ -70,8 +70,8 @@ module.exports = async t => {
 
     // A new version lay here already when the app was opened, because it was swiped away before the minute was over: it asks, once
     const lay = waits => m.evaluate(w => { Object.assign(main.st.version, {step: "ready", may: true, there: 9, waits: w, new: []}); main.offered = false; main.began = performance.now(); main.newer(); }, waits);
-    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is here/.test(await words()), 1));
-    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is here/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
+    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is ready/.test(await words()), 1));
+    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is ready/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
 
     // The two screens come and go: the lower page is the cave, and all of the files while something else has the upper one
     const load = side => (side === "second" ? t.cave : m).goto("https://legion.local/?side=" + side), dump = async () => (await t.desk("dump")).dump;

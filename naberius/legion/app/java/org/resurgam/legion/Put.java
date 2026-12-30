@@ -25,7 +25,8 @@ import java.util.Set;
 
 /** Puts a new version of this app in with Android's own installer, and hears what Android says to it. */
 public final class Put extends BroadcastReceiver {
-    static final String SAID = "org.resurgam.legion.SAID", BACK = "back";
+    static final String SAID = "org.resurgam.legion.SAID", BACK = "back", ON = "on ", SAY = "say";      // what is kept as BACK: ON and the number of the screen, SAY, or nothing
+    static final String RETURNED = "returned", TRIES = "tries", DID = "did";                                             // whether it really opened by itself the last time (Droid.returned): only then the page promises it
 
     // ---------------------------------------------------------------- looking at it
 
@@ -105,18 +106,21 @@ public final class Put extends BroadcastReceiver {
 
     /**
      * The first moment of the new version. If somebody was looking, it comes back by itself, to the screen where they were, and says so in any case. Android lets an app open itself from here if
-     * the owner allows it to lie over other apps (Phone.returns); otherwise nothing opens, nobody hears why, and what was said is the way back.
+     * the owner allows it to lie over other apps (Phone.returns); otherwise nothing opens, nobody hears why, and what was said is the way back. If they have gone on to something else, it's only said.
      */
     private static void renewed(Context c) {
         SharedPreferences kept = c.getSharedPreferences("legion", Context.MODE_PRIVATE);
-        String back = kept.getString(BACK, "");         // "on" and the number of the screen, or 1: that's what the versions up to 1.1.5 wrote
+        String back = kept.getString(BACK, "");
         if (back.isEmpty()) return;
         kept.edit().remove(BACK).apply();
         News.tell(c, "renewed", "Legion is new", "Open it.");
-        int at = back.matches("on \\d{1,9}") ? Integer.parseInt(back.substring(3)) : Display.DEFAULT_DISPLAY;
+        // the versions up to 1.1.5 wrote 1, also when the screen was off and a game lay over them
+        if (back.equals(SAY) || back.equals("1") && !c.getSystemService(android.os.PowerManager.class).isInteractive()) return;
+        int at = back.matches(ON + "\\d{1,9}") ? Integer.parseInt(back.substring(ON.length())) : Display.DEFAULT_DISPLAY;
         if (c.getSystemService(DisplayManager.class).getDisplay(at) == null) at = Display.DEFAULT_DISPLAY;
+        kept.edit().putString(RETURNED, TRIES).apply();
         try {
-            c.startActivity(new Intent(c, Main.class).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(at).toBundle());
+            c.startActivity(new Intent(c, Main.class).setAction(Intent.ACTION_MAIN).putExtra(RETURNED, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(at).toBundle());
         } catch (RuntimeException e) {
             // then they open it themselves
         }

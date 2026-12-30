@@ -58,7 +58,7 @@ export class Main {
   }
   // It stands beside the name of the place, never on it: in full, or short, or only what can be done about it (the rail says the rest), and if that's still too much, the name gives way
   beside() {
-    const o = this.off, w = o.firstChild; this.top.classList.toggle("away", !o.hidden); this.head.style.paddingRight = ""; if (o.hidden || !w) return; const way = this.head.firstElementChild, room = this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 10 * this.u
+    const o = this.off, w = o.firstChild, told = !!this.page?.tellsOff?.(); o.style.display = told ? "none" : ""; this.top.classList.toggle("away", !o.hidden && !told); this.head.style.paddingRight = ""; if (o.hidden || told || !w) return; const way = this.head.firstElementChild, room = this.root.getBoundingClientRect().right - (way ? way.getBoundingClientRect().right : 0) - 10 * this.u
     for (const words of [o.says, "No answer", ""]) { if (!words && !w.nextSibling) break; w.textContent = words; w.hidden = !words; if (o.offsetWidth <= room) return } this.head.style.paddingRight = o.offsetWidth + 10 * this.u + "px"
   }
   // The candle is out. One presses, the wick begins to glow, and it glows until the PC answers

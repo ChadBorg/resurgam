@@ -38,6 +38,7 @@ final class Fresh {
     private int there, have, bad;                       // what the PC has, what lies here, what Android didn't take
     private volatile int percent;                       // how much of the one that comes is here
     private String step = "", words = "";               // "", fetching, ready, asks, putting
+    private boolean away;                               // words are only about the PC being off or out of reach. Nothing is broken then
     private boolean wanted;                             // the owner said now, and something was still under way
     private long later;
     private boolean begun, waits;                       // waits: it lay here already when the app was opened, so leaving didn't bring it in
@@ -65,13 +66,18 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "proven", phone.kept("returned").equals("did"), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "away", away, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
     }
 
     private void step(String step, String words) {
+        step(step, words, false);
+    }
+
+    private void step(String step, String words, boolean away) {
         synchronized (this) {
             this.step = step;
             this.words = words;
+            this.away = away;
         }
         home.changed();
     }
@@ -123,7 +129,7 @@ final class Fresh {
         hands.execute(this::fetch);
     }
 
-    /** The owner asks. Gives a sentence. */
+    /** The owner asks. Gives a sentence. If nobody knows, "why" is the reason alone, and away says that the PC is only off or out of reach: that's nobody's fault. */
     JSONObject look() {
         String own = "This is " + name(number) + ".", nobody = "Nobody knows if there is a newer one";
         try {
@@ -134,17 +140,30 @@ final class Fresh {
                 bad = 0;
             }
             if (n <= number) {
-                if (step().isEmpty()) step("", "");     // what went wrong with another one is over
-                if (!a.optBoolean("looked", true)) return Text.object("ok", false, "words", nobody + ": your PC doesn't get to the new versions right now. " + own);
-                return Text.object("ok", true, "words", "Nothing newer. " + own);
+                over();
+                if (have > number) return Text.object("ok", true, "words", name(have) + " is ready.");       // the PC has lost its own copy of it
+                if (a.optBoolean("looked", true)) return Text.object("ok", true, "words", "Nothing newer. " + own);
+                String why = "The mother box doesn't get to the new versions. It may have no internet right now. Check again later.";
+                return Text.object("ok", false, "words", nobody + ". " + why, "why", why, "away", true);
             }
-            if (n > have && !fetch()) return Text.object("ok", false, "words", state().optString("words"));
-            return Text.object("ok", true, "words", name(have) + " is here.");
+            if (n > have && !fetch()) {
+                JSONObject s = state();
+                return Text.object("ok", false, "words", s.optString("words"), "why", s.optString("words"), "away", s.optBoolean("away"));
+            }
+            over();
+            return Text.object("ok", true, "words", name(have) + " is ready.");
         } catch (Away a) {
-            return Text.object("ok", false, "words", nobody + ". " + Away.words(a.why));
+            String why = Away.words(a.why) + (a.why.equals("silent") ? " Wake it, then check again." : "");
+            return Text.object("ok", false, "words", nobody + ". " + why, "why", why, "away", true);
         } catch (No n) {
-            return Text.object("ok", false, "words", n.status == 404 ? Shell.OLD : nobody + ". " + n.words);
+            String why = n.status == 404 ? Shell.OLD : n.words;
+            return Text.object("ok", false, "words", n.status == 404 ? why : nobody + ". " + why, "why", why, "away", false);
         }
+    }
+
+    /** The PC has answered well: what went wrong before that is over. */
+    private void over() {
+        if (step().matches("(ready)?") && !state().optString("words").isEmpty()) step(step(), "");
     }
 
     /** All of it, or nothing. */
@@ -152,6 +171,7 @@ final class Fresh {
         synchronized (one) {
             File part = new File(phone.fresh(), "part-" + Text.number(8));       // a name of its own each time, so nobody can remember what an earlier one was
             String why;
+            boolean gone = false;
             int n = 0;
             try {
                 JSONObject a = line.ask("GET", "/app", (JSONObject) null, 15, new Halt());
@@ -191,7 +211,8 @@ final class Fresh {
                 }
                 if (why.isEmpty() && !part.renameTo(file(n))) why = "The new version couldn't be kept here.";
             } catch (Away a) {
-                why = "The new version didn't come: " + Away.words(a.why);
+                why = "The new version didn't come. " + Away.words(a.why);
+                gone = true;
             } catch (No no) {
                 why = no.status == 404 ? Shell.OLD : "The new version didn't come. " + no.words;
             } catch (IOException e) {
@@ -202,7 +223,7 @@ final class Fresh {
                 synchronized (this) {
                     later = ms() + AGAIN;
                 }
-                step(have > number ? "ready" : "", why);
+                step(have > number ? "ready" : "", why, gone);
                 return false;
             }
             int old;
@@ -282,7 +303,7 @@ final class Fresh {
         return Text.object("ok", step().matches("putting|asks"), "words", state().optString("words"));
     }
 
-    private void put(boolean seen) {
+    private void put(boolean wished) {
         synchronized (one) {
             if (step().equals("putting")) return;       // pressed twice
             File f = file(have);
@@ -297,9 +318,9 @@ final class Fresh {
                 return;
             }
             step("putting", "");
-            phone.keep("page", seen ? String.valueOf(have) : "");               // where the new one is to open
+            phone.keep("page", wished ? String.valueOf(have) : "");               // where the new one is to open
             try {
-                phone.put(f, seen);
+                phone.put(f, wished);
             } catch (IOException | RuntimeException e) {
                 phone.log("fresh: " + e.getClass().getSimpleName());
                 phone.keep("page", "");

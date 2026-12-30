@@ -136,6 +136,7 @@ public final class Desk {
                 if (o.has("may")) fake.may = o.optBoolean("may");
                 if (o.has("allows")) fake.allows = o.optBoolean("allows");
                 if (o.has("returns")) fake.returns = o.optBoolean("returns");
+                if (o.has("proven")) fake.keep("returned", o.optBoolean("proven") ? "did" : "");
                 if (o.has("lent")) fake.lent = o.optBoolean("lent");
                 if (o.has("said")) shell.fresh.said(o.optString("said"));
                 if (!fake.lent) shell.fresh.idle();

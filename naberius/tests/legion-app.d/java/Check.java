@@ -1139,14 +1139,16 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "step", "", "part", 0, "wanted", false, "words", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
         want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").toString(), Text.object("ok", true, "words", "Nothing newer. This is 1.0.1.").toString());
         world.ask("reach", "yes", false);
-        want("the PC itself doesn't get to the new ones: then nobody knows, and that's what it says", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one: your PC doesn't get to the new versions right now. This is 1.0.1.").toString());
+        String why = "The mother box doesn't get to the new versions. It may have no internet right now. Check again later.";
+        want("the PC itself doesn't get to the new ones: then nobody knows, and that's what it says", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("reach", "yes", true);
         world.ask("off", "who", "box");
-        want("nor when the PC is off", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + Away.words("silent")).toString());
+        why = Away.words("silent") + " Wake it, then check again.";
+        want("nor when the PC is off, and that isn't anything broken", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("on", "who", "box");
         until(() -> shell.state().optBoolean("online"), 30);
 
@@ -1237,10 +1239,14 @@ public final class Check {
         world.ask("count");
         world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
         r = top.ask("update", "what", "look");
-        want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come"));
+        want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come. ") && version().optBoolean("away") && r.optBoolean("away"));
         world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
         until(() -> shell.state().optBoolean("online"), 12);
-        want("the next time it's whole", top.ask("update", "what", "look").optString("words").equals("1.0.5 is here.") && lies().toString().equals("[Legion-5.apk]"));
+        want("the next time it's whole", top.ask("update", "what", "look").optString("words").equals("1.0.5 is ready.") && !version().optBoolean("away") && lies().toString().equals("[Legion-5.apk]"));
+
+        world.ask("fresh", "number", 1, "size", 1000);
+        want("the PC has only an old one all of a sudden: what lies here is still ready, and not \"nothing newer\"", top.ask("update", "what", "look").toString() + step() + lies(), Text.object("ok", true, "words", "1.0.5 is ready.") + "ready[Legion-5.apk]");
+        world.ask("fresh", "number", 5, "size", 6_000_000);
 
         // the owner wants it now
         fake.may = false;
@@ -1254,7 +1260,8 @@ public final class Check {
         shell.fresh.said("no");
         want("a no to Android's own question: it waits", step(), "ready");
         shell.fresh.said("full");
-        want("Android has no room", version().optString("words"), "There isn't enough room here for the new version.");
+        want("Android has no room: that is something broken", version().optString("words") + version().optBoolean("away", true), "There isn't enough room here for the new version.false");
+        want("checked again: that's over, and it's still ready", top.ask("update", "what", "look").optString("words") + version().optString("words") + step(), "1.0.5 is ready.ready");
         shell.fresh.said("it's signed by somebody else");
         want("Android doesn't take it: gone, and said", version().optString("words") + lies(), "Android didn't take the new version (it's signed by somebody else).[]");
 

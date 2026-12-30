@@ -113,8 +113,8 @@ interface Phone {
     /** Whether Android lets this app open itself again once it is renewed. If not, a notification has to do. */
     boolean returns();
 
-    /** Puts it in. That ends the app. seen: somebody is looking, so it's to come back. If it doesn't work out, Fresh hears about it. */
-    void put(File apk, boolean seen) throws IOException;
+    /** Puts it in. That ends the app, and it comes back where somebody was looking at it. wished: the owner has asked for it, so they hear of it in any case. If it doesn't work out, Fresh hears about it. */
+    void put(File apk, boolean wished) throws IOException;
 
     /** In a minute Fresh is to be asked whether it's quiet now, also when the app has been put to sleep. */
     void quiet();
