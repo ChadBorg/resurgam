@@ -385,8 +385,21 @@ def damaged():
     p.off()
 
 
+def there_again():
+    """A device that says all the time that it is there again keeps nobody else busy."""
+    p = PC("again", "go", "thor"); jobs = p.box.desk.jobs; wrote, real = [], L.keep
+    for n in range(40): p.ask("thor", "POST", "/look/copy", {"id": f"{n:016x}", "from": [f"go:/{n}.bin"], "to": "thor:"}) if p.box.desk.state("go")[0] == "on" else jobs.update({f"{n:016x}": {**L.Desk.JOB, "id": f"{n:016x}", "from": f"go:/{n}.bin", "to": "thor:", "name": f"{n}.bin", "asked": "thor", "made": time.time(), "turn": 1, "loud": 1}})
+    calls = lambda: {j["call"] for j in jobs.values()}; quick = lambda: p.ask("go", "GET", "/wait?v=1&after=0&quick=1&look=1")
+    with instead(L, "keep", lambda at, *a, **k: (wrote.append(at), real(at, *a, **k))[1]):
+        quick(); turn = p.box.turn; want("once it counts, for all its copies", calls(), {1})
+        for _ in range(20): quick()
+        want("not twenty times in a moment", (calls(), p.box.turn - turn), ({1}, 0)); want("and nothing is written for it", [w for w in wrote if "copies" in w], [])
+        time.sleep(L.Desk.AGAIN + .1); quick(); want("a little later it counts again", calls(), {2})
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

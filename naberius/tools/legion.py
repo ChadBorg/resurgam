@@ -2331,12 +2331,13 @@ def bytes_of(n):
 class Desk:
     """The PC's side of looking: passes questions on to the devices and answers back, keeps the copies going and the book."""
     PICK, QUIET, SLOW = 3, 10, 8                # seconds until a question has to be taken, until its answer moves, and as long as "still at it" counts (whoever asks hangs up after 20)
+    AGAIN = 3                                   # seconds at least between two times that one is there again
     SMALL, LARGE, EACH, MOST = 6, 4, 14, 24     # questions a device works on at once, small and large. Requests of one device at once. Pieces held here at once
 
     def __init__(self, box):
         self.box, self.lock = box, threading.Condition()
         self.asks, self.busy, self.sight, self.missed, self.lines = [], collections.Counter(), {}, {}, collections.defaultdict(int)
-        self.line, self.called, self.coming, self.cut, self.kept = {}, {}, {}, {}, {}
+        self.line, self.called, self.coming, self.cut, self.kept, self.again_ = {}, {}, {}, {}, {}, {}
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
@@ -2844,9 +2845,14 @@ class Desk:
                     a.taken, a.got, a.moved, a.made = 0, False, 0, time.monotonic()
         self.called.pop(who, None)
         with self.box.news:
-            for j in self.jobs.values():
-                if j["state"] in self.OPEN and split(j["from"])[0] == who:
-                    self.change(j, call=j["call"] + 1)
+            now, more = time.monotonic(), [j for j in self.jobs.values() if j["state"] in self.OPEN and split(j["from"])[0] == who]
+            if not more or now - self.again_.get(who, -1e9) < self.AGAIN:
+                return
+            self.again_[who] = now; self.box.turn += 1
+            for j in more:                      # only for whoever fetches them. It needn't be on disk
+                j.update(call=j["call"] + 1, turn=self.box.turn, loud=self.box.turn)
+            self.box.news.notify_all()
+        self.porter.take(self.fetch("box"))
 
     def unstore(self, j):
         if j["store"]:
