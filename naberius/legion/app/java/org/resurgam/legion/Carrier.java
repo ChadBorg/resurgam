@@ -427,6 +427,7 @@ final class Carrier {
         String why = "", words = "";
         try {
             while (true) {
+                long had = l.done;
                 try {
                     if (l.kind.equals("give")) up(l);
                     else down(l);
@@ -437,6 +438,10 @@ final class Carrier {
                     say(l, "waiting", "", Away.words(a.why) + " It goes on by itself.");
                     phone.carry(1, "Waiting for the mother box", -1);
                     home.lost();
+                    if (l.done > had) {                 // it got on in between: this is another break, and not still the same one
+                        waited = 0;
+                        pause = 1000;
+                    }
                     if (!home.seen() && waited > LONG || a.why.equals("unlinked") || a.why.equals("unknown")) {
                         if (!l.kind.equals("copy") && !l.kind.equals("old")) {
                             why = "away";
@@ -461,6 +466,10 @@ final class Carrier {
                     }
                     if (n.status == 503 || n.status == 429 || n.status == 502 && waited < 5000) {
                         say(l, "waiting", n.what, n.words.isEmpty() ? "The other device doesn't answer." : n.words + (n.words.endsWith(".") ? "" : ".") + " It goes on by itself.");
+                        if (l.done > had) {
+                            waited = 0;
+                            pause = 1000;
+                        }
                         if (waited > LONG && !home.seen()) {
                             if (l.kind.equals("copy") || l.kind.equals("old")) {    // the other device is off for the night: no reason to forget it
                                 synchronized (this) {

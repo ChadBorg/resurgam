@@ -564,6 +564,13 @@ public final class Check {
             pc.over("aaaabbbbccccdddd", 3);
             next.end();
             pc.mood = path -> "";
+            Carrier.LONG = 2500;
+            int[] asked = new int[1];
+            pc.mood = path -> path.startsWith("/look/give") && ++asked[0] % 2 == 1 ? "off" : "";        // every megabyte only at the second go
+            id = pc.send(c, "tunnel.bin", 6);
+            until(() -> !c.busy(), 20);
+            want("many short breaks, and it gets on in between: each one counts for itself", asked[0] + " " + pc.how(id).startsWith("failed"), "12 false");
+            Carrier.LONG = usual;
             c.end();
         } finally {
             Carrier.LONG = usual;
