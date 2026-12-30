@@ -93,9 +93,18 @@ export function edged(s, mine, shine) {
 }
 // In two places the dark swallows its edge
 export const sinks = (s, {over}, big) => { for (const [mat, lift, ...b] of [[M.pelt, -.6, 12, 6, 17, 12], [M.lining, 2.4, 13, big ? 12 : 8, 40, 20]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [mat, lift] : null) }
+// Against its own fire it's an outline, side-on, and only what everybody knows is left of it: barrel and sight, the rod under it, the drum behind its gap, the hammer, the ring round the trigger, the grip. Whatever else it is lies flat against it
+export const RING = [[13.4, 13], [14, 17], [11.4, 21.4], [6, 23], [.6, 21.6], [-2.6, 18], [-3, 14]]
+function outline(s, k) {
+  const {part, steel} = k, box = (x, y, X, Y) => [[x, y], [X, y], [X, Y], [x, Y]]; part(() => {
+    steel(box(16, -2.4, 47, 3.6), 0); steel([[41, -2], [43.6, -6], [45.4, -6], [46, -2]], 0); steel(box(16, 5, 36, 7.4), 0); steel(box(-8, -4.4, 19.4, -2.4), 0); steel([[14.8, -4], [19.4, -4], [20, 5], [18, 13], [14.8, 14]], 0); steel(box(-4, 11.6, 18, 14.6), 0); steel([[-3, -4], [-3, 15], [-6, 17], [-12, 8], [-11, 0], [-8, -4]], 0)
+    steel([[0, 0], [1.4, -1], [11.4, -1], [12.8, 0], [12.8, 11], [11.4, 12], [1.4, 12], [0, 11]], 0); steel(box(-3, -2.6, .6, 12.8), 0); steel(curve([[-6, -3], [-7.4, -8], [-11.4, -11.8], [-16, -12.6], [-16, -10.8], [-12.6, -8.6], [-11, -4], [-10, 3]]), 0)
+    s.line(arc(RING), 1.7, M.iron); steel(curve([[4, 13], [7, 13], [5.6, 15.6], [6.4, 19.4], [4.8, 19], [3.6, 16]]), 0)
+  }, 0); grip(s, k); return s
+}
 // cock: 0 to 1, how far the head is pulled back. spin: in chambers. lit: how much burns in it. air: its shadow alone, one sees through the slits
-export function revolver(s, which = "slim", {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1} = {}) {
-  const k = kit(s), {part, steel, line, over} = k, [hot, glow] = glows(lit), big = which === "grown"
+export function revolver(s, which = "slim", {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, black = false} = {}) {
+  if (black) return outline(s, kit(s)); const k = kit(s), {part, steel, line, over} = k, [hot, glow] = glows(lit), big = which === "grown"
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); s.group(() => {
     if (!big) { wing(k, s, 4, [40, 4.4], [[33.6, 14.4], [21.6, 17]], [14, 9.6]); barrel(k, 14, 46, -2, 4); part(() => steel([[42, -2], [42, -4.6], [43.6, -4.6], [45, -2]], .4, SILVER)); mouth(k, 44, -3, 5) }
     else {
