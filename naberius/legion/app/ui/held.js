@@ -24,6 +24,8 @@ function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} =
     }); s.line(claw, lit === 3 ? [2.6, 2.2, 1.2] : [2, 1.8, 1], M.claw, {flat: true, lift: lit ? CLAW + 2 : CLAW})
   }, rim, lift)
 }
+// The ring goes over the finger as one thin line, a step darker than the finger: with its dark edges on both sides it would cut the finger off his hand
+const crosses = (s, k, was) => { const d = s.data, own = d.slice(); guard(s, k); for (let i = 0; i < d.length; i += 4) { if (own[i] === was[i] && own[i + 3] === was[i + 3] || own[i] === M.dark || own[i] === d[i] && own[i + 3] === d[i + 3]) continue; const over = d[i] === M.iron; for (let j = 0; j < 4; j++) d[i + j] = own[i + j]; if (over) d[i + 3] = Math.max(16, own[i + 3] - 20) } }
 // pull: 0 the finger lies along the frame beyond, 1 it's on the trigger. big: the grown gun. thumb: 1 on the ears of the hammer. tail: how many turns of the ring's creature are on his arm. who: for measuring, which dot belongs to what (1 gun, 2 palm, 3 trigger finger, 4 to 6 the three others, 7 thumb)
 export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin = 0, lit = 0, fire = false, pull = 0, thumb = 0, tail = 0, shine = 0, who = false, grown = null, gape = 0, cracks = 0, dark = 0} = {}) {
   const s = arm({elbow, wrist, what: "gun"}), neck = grown ? grown.neck ?? 1 : 0, [X, Y] = from(wrist, aim, neck), k = kit(s), hand = draw => (neck ? laid(s, JOINT, BEND * neck, [0, 0], draw) : draw()), {steel, line} = k, d = s.data; if (tail) winds(s, elbow, wrist, tail, -1.8)
@@ -38,7 +40,7 @@ export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin =
     // As long as he doesn't mean it, his trigger finger lies stretched along the frame, on the far side: one sees it through the ring, and its claw before it. Then it's drawn back and goes in
     if (pull < .5 && neck < .1) { const v = Math.min(1, pull * 2.6); as(3, () => limb(s, k, [[-6, 17.8], [4 - v, 15.8], [15 - 8 * v, 13.6 + 2 * v]], [5.6, 5.6, 5], [[16 - 8 * v, 13.4 + 2.2 * v], [19.6 - 9 * v, 12.8 + 3.2 * v], [23 - 11 * v, 13 + 4.2 * v]], {lit: 3})); trigger(s, k); guard(s, k) }
     // the trigger finger when he does: from his fist along the frame beyond, through the ring from behind, and its claw hooks round the trigger. One sees its back all the way, or it hangs on nothing
-    if (pull >= .5 && neck < .1) { const u = 2.4 * (1 - pull); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.8], [5.6 + u, 16.6]], [5, 5.2, 5.6], [[6.6 + u, 16.6], [8.4 + u, 17.6], [9 + u, 19.6]], {lit: 3})); guard(s, k) }
+    if (pull >= .5 && neck < .1) { const u = 2.4 * (1 - pull), was = d.slice(); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.8], [5.6 + u, 16.6]], [5, 5.2, 5.6], [[6.6 + u, 16.6], [8.4 + u, 17.6], [9 + u, 19.6]], {lit: 3})); crosses(s, k, was) }
     // before it, each as thick as on his other hand: little finger, ring finger, middle finger. One sees their last two joints; the front ones stand out before the grip like steps
     const THUMB = [[-12, 8], [-6.8, 11.4], [-3, 15]], PULLS = [[-14, 1], [-15 - 2 * cock, -5 - cock], [-16 - 5 * cock, -9.4 + 2 * cock]], o = THUMB.map((p, i) => mix(p, PULLS[i], thumb))
     hand(() => rimmed(() => {
