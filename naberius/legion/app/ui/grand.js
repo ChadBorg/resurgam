@@ -322,7 +322,8 @@ export function twin({pose = "flies", at: to = [19, -31], a = .6, b = .6, open =
 }
 // ---- the ring, when there are two in it: the same band and the same points that hold the stone (beast.js), but the stone is half as large again and burst from top to bottom, and the two upper points have become fangs that bite into it on both sides of the scar, as on the staff.
 // lit: how much light comes out of the scar, 0 to 4, crack: how far it's open, 0 to 3
-const GEM = ["..pp...pp..", ".pplllrrpp.", ".lplO1drpr.", "llpl1odrprr", "lOl1lorrdrr", "pllo1rdrrop", "plllo2rrdrp", ".lrrrr2rdr.", ".prrr3rddp.", "bBprr3drpBb", ".bBBpdpBBb.", "...bBBBb..."]
+// The large ring is the grand staff once more, a finger's breadth high: the same claw, bowed over the same stone, and on the other side two small thorns
+const GEM = ["....pppp...", "..ppBbbbp..", ".pBb.rr1rp.", ".pb.O11drbp", "pb.lo1rrrbp", "p..ll22rrbp", "...llr2ddbp", "..lrrr223bp", "p..rrrd3rbp", "pp..rr3dbp.", ".Bp..rrbBp.", "..pBbbbBp.."]
 export function band({deg = 0, lit = 0, crack = 3} = {}) {
   const s = new Sheet(32, 32, 16, 16), slope = Math.tan(deg * R), side = Math.abs(slope) > 2.4, tones = [[M.eye, -2.4], [M.eye, -1], [M.eye, 1], [M.eye, 3], [M.eye, 4]], flip = Math.abs(((deg % 360) + 360) % 360 - 180) < 90 ? -1 : 1
   GEM.forEach((row, j) => { for (let i = 0; i < 11; i++) { const c = row[i]; if (c === ".") continue; const y = (j - 6) * flip, x = i - 5 + (side ? 0 : Math.round(-slope * y)), n = +c, v = n ? (n > crack ? [M.eye, -.4] : tones[Math.min(4, lit + 1)]) : {p: [M.claw, 2.4], P: [M.batEar, .4], b: [M.claw, -1], B: [M.claw, 1.6], r: [M.eye, lit > 3 ? -.4 : -2], l: [M.eye, lit > 0 ? -.4 : -2], d: lit > 2 ? [M.eye, -2] : [M.lining, -.6], o: [M.eye, lit > 1 ? .7 : -.6], O: [M.eye, 1.4]}[c]; s.put(16 + x, 16 + y, v[0], 0, 0, v[1]) } })
@@ -537,15 +538,20 @@ export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, glow = 0, cx = 3
   if (glow > .02) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], d = Math.hypot(x - s.ox + .5 - C[0], y - s.oy + .5 - C[1]) - 11, far = 26 * glow; if (m === M.batRim && d > 0 && d < far) s.put(x, y, M.eye, 0, 0, -2.6 + 3 * glow * (1 - d / far)) }
   s.more = {heart: C}; return s
 }
-// its neck comes out of the first one's back as roots, it looks the other way and screams, and its roots run on over the shoulder and round the stone
-export function twins({pose = "flies", t = 0, face = -1, at: to = [19, -34], deg = -22, jaw = 1, ear = .7, big = 1, lit = 0} = {}) {
-  const o = typeof pose === "string" ? POSE[pose] : pose, one = beast(o, {face, t, seeps: [lit, lit, lit, lit, lit]}), s = new Sheet(one.w, one.h, one.ox, one.oy), [px, py] = one.more.palm, d = -face, k = (o.size || 1) * big, at = (x, y) => [px + d * x * k, py + y * k], way = (l, w, tip = 0) => strand(s, {p: smooth(l.map(v => at(...v)), 6, false), w: w.map(v => v * k), from: 0, was: 1}, 1, {tip, foot: 1e4})
-  const [X, Y] = to; way([[2, 14], [12, 2], [X - 1, -12], [X + 1, Y + 1]], [3.4, 2.6]); way([[-2, 12], [6, 0], [X - 7, -13], [X - 3, Y + 1]], [3.4, 2.4]); way([[0, 13], [9, 1], [X - 4, -12], [X - 1, Y + 3]], [3, 2.4])
-  const was = s.data.slice(); s.turn(0, 0, deg * d, .92 * k, ...at(X, Y)); batskull(s, d, {jaw, ear, lid: 0, q: 1}); s.straight()
-  for (let i = 0, y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i += 4) { const m = s.data[i]; if (m !== M.pelt && m !== M.batEar || m === was[i] && s.data[i + 3] === was[i + 3]) continue; const g = ((y - s.oy) * .9 - d * .5 * (x - s.ox) + 400) % 3; s.put(x, y, M.claw, 0, 0, (m === M.batEar ? -1.6 : 0) + (g < 1 ? -.8 : -2.6)) }
+// The two in one, when the staff flies. The first is the approved bat, dot by dot. Out of its breast, through its back, comes the claw, and on the claw hangs the second one: horn like the claw, screaming, and it pulls away from the first
+export function twins({pose = "flies", t = 0, face = -1, at: to = [21, -35], deg = 14, jaw = 1.5, ear = .7, big = 1, lit = 0, look = [1, 0], wide = 1} = {}) {
+  const o = typeof pose === "string" ? POSE[pose] : pose, one = beast(o, {face, t, seeps: [lit, lit, lit, lit, lit]}), s = new Sheet(one.w, one.h, one.ox, one.oy), [px, py] = one.more.palm, d = -face, k = (o.size || 1) * big, at = (x, y) => [px + d * x * k, py + y * k], [X, Y] = to
+  const horn = (l, a, b) => { const q = smooth(l.map(v => at(...v)), 8, false), N = q.length - 1; s.group(() => s.line(q, q.map((_, i) => (a - (a - b) * i / N) * k), M.claw, {tone: (x, y, u) => -2.8 + 2 * u / N}), M.batRim, -.4) }
+  // rags of skin between the claw and the back, then the claw
+  s.poly([[3, -2], [9, -13], [13, -22], [13.4, -14], [17, -16], [16, -8], [20, -7], [13, -2]].map(v => at(...v)), M.lining, {flat: true, lift: 1})
+  horn([[0, 12], [11, 4], [18, -9], [21, -22], [X - .6, Y + 2]], 5.6, 3.4)
+  // its head, looking the other way: horn, only eye and mouth are still alive
+  const h = new Sheet(72, 72, 36, 36); h.turn(0, 0, deg, k, 0, 0); cries(h, {jaw, ear, look, wide}); h.straight()
+  for (let y = 0, i = 0; y < h.h; y++) for (let x = 0; x < h.w; x++, i += 4) { const m = h.data[i]; if (m !== M.pelt && m !== M.batEar) continue; const g = ((y - 36) * .9 + .5 * (x - 36) + 400) % 3; h.put(x, y, M.claw, 0, 0, (m === M.batEar ? -1.8 : 0) + (g < 1 ? -.8 : -2.4)) }
+  s.lay(h, Math.round(at(X, Y)[0]), Math.round(at(X, Y)[1]), d > 0); { const [x, y] = at(X - 1, Y + 3); s.dot(x, y, M.eye, 1, 2, 1); s.dot(x + d, y + 1, M.eye, 1, 1, 4); s.dot(x + d, y + 7, M.eye, 1) }
   s.lay(one, 0, 0)
-  // over the shoulder, across the breast, and out into the skin
-  way([[11, 1], [7, -5], [1, -7], [-5, -4], [-8, 2]], [3, 1], 1); way([[9, 5], [8.4, 11], [3, 14], [-4, 13]], [2.8, 1], 1); way([[10, -1], [17, -6], [25, -6], [32, -1]], [2.6, .8], 1); way([[-6, -4], [-14, -9], [-21, -8]], [1.8, .8], 1)
+  // where the claw goes in: a hook over the shoulder, and the breast is torn
+  horn([[12, 3], [9, -4], [2, -7], [-5, -3]], 3.4, 1); horn([[10, 6], [8, 13], [1, 15]], 3, 1)
   s.more = one.more; return s
 }
 // ---- how it gets there. t in seconds
