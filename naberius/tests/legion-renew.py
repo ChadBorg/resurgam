@@ -231,7 +231,7 @@ publish(two, 2, APK); put(f"{repo}/latest", b""); refused("an empty list", "isn'
 publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", two["legion.py"].replace(b"HOLD = 50", b"HOLD = 51")); refused("a changed file", "isn't what was signed")
 publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", one["legion.py"]); refused("files of two signed versions mixed", "isn't what was signed")
 publish(two, 2, APK); put(f"{repo}/2/pc/page.html", two["page.html"] + b"x" * 99); refused("a file that is longer", "larger than it should be")
-publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "Nothing was touched"); Repo.half = "latest"; refused("half a list", "Nothing was touched"); Repo.half = ""
+publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "can't be reached"); Repo.half = "latest"; refused("half a list", "can't be reached"); Repo.half = ""
 publish(two, 2, APK); Repo.gone = True; refused("nobody there", "can't be reached"); Repo.gone = False
 publish(files(3), 3); refused("an old one that was signed once", "older", p=pc(files(4))); publish(two, 2, APK)
 p = pc(); p.r.look(); publish(files(1), 1); p.box.said.clear(); refused("older than what was fetched", "older", p=p)

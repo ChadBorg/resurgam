@@ -101,6 +101,8 @@ class Renew:
         with contextlib.suppress(OSError, http.client.HTTPException):
             with urllib.request.urlopen(urllib.request.Request(WHERE + name, headers={"User-Agent": "legion", "Cache-Control": "no-cache"}), timeout=30) as r:
                 data = r.read(most + 1)
+                if len(data) <= most and r.length:          # cut off on the way. Python says nothing about it
+                    raise http.client.IncompleteRead(data)
             if len(data) > most:
                 raise Not("something there is larger than it should be")
             return data
