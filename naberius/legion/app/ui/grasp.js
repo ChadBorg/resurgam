@@ -24,13 +24,13 @@ const HOLE = [[21, 14], [21, 18.6], [23.6, 21.4], [28.4, 21.4], [31, 18.6], [31,
 export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + (MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a) < HEM ? "coat" : "dark" }
 //   the three round the grip: where each begins at its knuckle, where it turns away from us, and how thick it is
 const THREE = [[[41, 16.4], [34.2, 16.2], 4.6], [[41.6, 21], [34.8, 21], 4.6], [[42.8, 25.2], [36.8, 25.4], 4]]
-export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand", bend = 0} = {}) {          // bend: by how much his forearm goes another way than the hand, in degrees, down is more
+export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand", bend = 0, thumb: up = 0} = {}) {          // bend: by how much his forearm goes another way than the hand, in degrees, down is more. thumb: 0 it lies over the hump, 1 it has risen over the hammer to push it down (forged.js)
   const s = new Sheet(200, 200, 130, 95); s.turn(...FIST, aim, 1, -FIST[0], -FIST[1])
   if (part === "thumb") { if (into > 0) s.poly(HOLE, hole === "coat" ? M.coat : M.wood, {flat: true, lift: hole === "coat" ? COAT : DARK}); return s.straight() }
   const C = Math.cos(bend * Math.PI / 180), S = Math.sin(bend * Math.PI / 180), arm = ([u, w]) => [WRIST[0] + u * C - w * S, WRIST[1] + u * S + w * C]
   const d = 1.2 * pull, first = [[[41, 11.8], [41, 11.8]], [[33, 10.4], [33, 12.4]], [[27, 10.6], [28.6 + d * .4, 14]], [[22.6, 11], [26.4 + d, 16.4]]].map(([a, b]) => lit(a, b, into)), nail = [[[22.6, 11], [26.4 + d, 16.4]], [[19.6, 11.6], [24.6 + d, 17.8]]].map(([a, b]) => lit(a, b, into))          // into: 0 it lies stretched along the body, 1 it's on the trigger
   const black = (p, w = 1) => s.line(p, w, M.pelt, {lift: -9}), pale = (p, l = 4) => s.poly(p, M.pelt, {flat: true, lift: l}), bright = (p, w = 1, l = -.6) => s.line(p, w, M.snout, {lift: l})
-  const thumb = [[50.6, 8.6], [46.4, 5.4], [41.6, 4.6]]
+  const thumb = [[50.6, 8.6 - 1.5 * up], [46.4 + 2 * up, 5.4 - 7 * up], [41.6 + 1.4 * up, 4.6 - 10.6 * up]]
   solid(s, 1, () => {
     limb(s, thumb, [6.4, 5, 4], 0); for (const [a, b, w] of THREE) limb(s, [a, b], [w, w], 0)
     s.poly([...smooth([[47, 7.4], [42, 9.4], [40.6, 13], [40.6, 18], [41.4, 24], [43.4, 27.4], [48, 27.6], [52.4, 25.6], [54.8, 23]], 3, false), ...ARM.map(arm), [54, 8.4], [52, 6.4]], M.pelt, {flat: true, lift: 0})
@@ -42,7 +42,7 @@ export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand"
   const in_ = (p, w, mat, lift) => s.line(p.map(arm), w, mat, {lift}); bright([arm([5, -2]), arm([0, -2]), [46, 13.6]]); bright([arm([5, 1.6]), arm([0, 1.6]), [47, 19.4]])
   s.poly([[0, 3], [6, 3], [6, 6], [0, 6]].map(arm), M.pelt, {flat: true, lift: -1.4}); s.dot(...arm([2.8, 4.2]), M.snout, .6, 2, 2); in_(NEAR.map(([u, w]) => [u - 1, w * .9]), 1.6, M.pelt, -5); in_(NEAR.map(([u, w]) => [u + .4, w * 1.1]), 1.3, M.dark, -1)
   // his thumb: over the hump from above, its claw forward at the hammer
-  black([[50, 12], [46.6, 8.6], [42, 7.6]], 1.2); pale([[49.4, 6.6], [46, 3.8], [42, 3.4], [42, 5], [46, 5.8], [49, 8.4]]); s.line([[40.6, 4.4], [37.4, 5.2]], [2.4, 1], M.claw, {lift: 1.6})
+  if (up < .3) black([[50, 12], [46.6, 8.6], [42, 7.6]], 1.2); pale([[49.4, 6.6 - 2 * up], [46 + 2 * up, 3.8 - 7 * up], [42 + 1.4 * up, 3.4 - 10.6 * up], [42 + 1.4 * up, 5 - 10.6 * up], [46 + 2 * up, 5.8 - 7 * up], [49, 8.4 - 2 * up]]); s.line([[40.6 + 1.4 * up, 4.4 - 10.6 * up], [37.4 + 1.4 * up, 5.2 - 9.4 * up]], [2.4, 1], M.claw, {lift: 1.6})
   // the first finger last: it lies on the frame, bends at its joint and goes into the ring, the tip on the trigger
   const W = [5, 4.8, 4.2, 3.4], by = (x, y) => first.map(([a, b]) => [a + x, b + y]); black([[42.4, 14.6], [33.6, 15.2]], 1.4); limb(s, by(.4, 1), W, -9); limb(s, by(-.5, -.9), W, LIGHT, M.rim); limb(s, first, W, 0)
   pale([lit(first[0], first[1], .05), lit(first[0], first[1], .95), first[2], first[3]].map(([x, y], i) => [x, y - W[i] / 2 + .8]).concat([first[3], first[2], first[1], first[0]])); s.dot(first[1][0] - 1, first[1][1] - 1.6, M.snout, .4, 2, 1)
