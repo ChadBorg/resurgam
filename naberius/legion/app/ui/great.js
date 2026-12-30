@@ -20,9 +20,9 @@ function stone(s, X, Y, {a, b, open, red, run, beam}) {
 const ORDER = [[4, 0, 3, 2, 1], [4, 0, 3, 1, 2]]          // in which order its planes grow, from the crack outwards
 // The same stone before it's one: its two halves come from above, tilted, their broken sides towards each other, and between them stands the light they are going to hold.
 // far: 1 as far apart as in the last picture, 0 one stone. base: how far below its middle the light begins. The light itself is narrow and ends in tongues, well above both halves
-export function broken(s, X, Y, {far = 1, lit = 1, red, base = 24, grown = 5, shoot = 1}) {
+export function broken(s, X, Y, {far = 1, lit = 1, red, base = 24, grown = 5, shoot = 1, live = 0}) {
   const T = [[M.pelt, 0], [M.lining, 1.4], [red[0], red[1](-2)], [red[0], red[1](-.6)], [red[0], red[1](.8)], [red[0], red[1](3)]], WAY = [[[-9, -2.4], -13], [[8.4, 1.4], 17]]          // on this drawing the old one's half is the left one, before it's laid the other way round
-  const beam = (y, w) => { const x = .9 * Math.sin(y * .5) + (y < -20 ? (y + 20) * .16 : 0); for (let u = -w; u <= w; u += .5) s.put(Math.floor(X + x + u), Math.floor(Y + y), T[5][0], 0, 0, Math.abs(u) < w * .5 ? T[5][1] : Math.abs(u) < w * .8 ? T[4][1] : T[3][1]) }
+  const beam = (y, w) => { const x = .9 * Math.sin(y * .5 + live) + (y < -20 ? (y + 20) * .16 : 0); for (let u = -w; u <= w; u += .5) s.put(Math.floor(X + x + u), Math.floor(Y + y), T[5][0], 0, 0, Math.abs(u) < w * .5 ? T[5][1] : Math.abs(u) < w * .8 ? T[4][1] : T[3][1]) }
   for (const i of [0, 1]) { const [[dx, dy], deg] = WAY[i], a = deg * far * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), at = (x, y) => { const q = (x + .5 - dx * far) / .9, r = (y + .5 - dy * far) / .9, u = q * c + r * n, v = -q * n + r * c; return [u - (v + 6) * .12, v] }, on = (x, y) => HALF[i].find(([p], n) => ORDER[i].indexOf(n) < grown && inside(p, ...at(x, y)))
     const has = (x, y) => on(x, y) || on(x - .7, y) && on(x + .7, y)
     for (let y = -40; y < 34; y++) for (let x = -34; x < 34; x++) if (!has(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([p, q]) => has(x + p, y + q))) s.put(X + x, Y + y, M.dark, 0, 0, 0)
@@ -102,7 +102,7 @@ function shaft(s, put, {way, shift, away, scar, red, hot, pulls = [], sway = 0})
 // ---- the wing: elbow, wrist, the tips of its three fingers, its thumb. At rest, thrown open, and fallen in
 const WING = [[[25, -119], [29, -149], [40, -145], [42, -124], [33, -101], [28.4, -155]], [[25, -119], [31, -149], [42, -170], [50, -140], [38, -94], [30.6, -155]], [[22, -114], [29, -136], [32, -114], [27, -97], [20, -88], [27.6, -141]]]
 // a, b: how bright the two souls are. tear: how many dots the new one has got away from the old one. face: rest, scream, beaten. wide: its wing, 1 open, -1 fallen in. wave: 0 to 1, where the bones are shifting just now, from the foot up. hot: the light that runs down the scar. blood: 0 to 1, how far the drops have flown
-export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 0, wave = -1, hot = 0, blood = 0, sink = 0, rock = 0, run = -1, hold = 0, torn = 0, beam = false, pulls = [], sway = 0, grown = 5, shoot = 1, droop = null, size = 1, jaw = 0, only = null} = {}) {
+export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 0, wave = -1, hot = 0, blood = 0, sink = 0, rock = 0, run = -1, hold = 0, torn = 0, beam = false, pulls = [], sway = 0, grown = 5, shoot = 1, live = 0, droop = null, size = 1, jaw = 0, only = null} = {}) {
   const on = n => !only || only.includes(n)          // only: names of the parts wanted, as they come one by one when it's being built up
   const s = new Sheet(118, 200, 50, 190), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, m, l = 0, nx = 0, ny = 0) => { const [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), m, nx, ny, l) }
   s.turn(0, 0, LEAN + rock); const FX = 0, FY = -131, away = y => tear * Math.max(0, Math.min(1, (-y - 82) / 18)), D = v => [v[0] + tear, v[1] - tear * .25 + sink], shift = (y, r = 7) => (wave < 0 ? 0 : Math.max(0, 1 - Math.abs(-y - wave * 230) / r))
@@ -125,7 +125,7 @@ export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 
   for (let i = 5; i < cut; i += 6) { const h = thick(i) / 2 - .2, [x, y] = side(i, h), [X, Y] = side(i, -h); s.line([[x, y], [X, Y]], 1, i % 12 === 5 ? M.eye : M.dark, {lift: i % 12 === 5 ? -1.6 : 0}) }
   s.line(C.slice(cut), C.slice(cut).map((_, i) => thick(i + cut) + .5), M.claw, {tone: (x, y, t) => 0}); s.line(C.slice(cut + 2, n - 3).map((_, i) => side(i + cut + 2, thick(i + cut + 2) * .24).slice(0, 2)), 1.2, M.claw, {lift: 2.2}) }
   // ---- the stone: driven into the crown from above
-  if (only && only.includes("halves")) { const [X, Y] = s.map([-2, -146]).map(Math.round); broken(s, X, Y, {far: tear, lit, red, grown, shoot}) }          // tear: how far from being one, 0 to 1
+  if (only && only.includes("halves")) { const [X, Y] = s.map([-2, -146]).map(Math.round); broken(s, X, Y, {far: tear, lit, red, grown, shoot, live}) }          // tear: how far from being one, 0 to 1
   if (on("stone")) { const [X, Y] = s.map([-2, -146]).map(Math.round); stone(s, X, Y, {a, b, open: 1 + tear * .7, red, run: run < 0 ? 99 : run * 38 - 18, beam}) }
   // ---- the face
   const [ox, oy] = [FX, FY], T = tear, low = face === "scream" ? 8 : face === "beaten" || face === "wakes" ? 9 : 0, [lo, tip] = droop || [low, low], there = (dx, dy, draw) => { s.turn(0, 0, LEAN + rock, 1); const m = s.m.slice(), [X, Y] = s.map([ox + dx, oy + dy]); s.m = [1, 0, 0, 1, Math.round(X) - s.ox, Math.round(Y) - s.oy]; draw(); s.m = m }

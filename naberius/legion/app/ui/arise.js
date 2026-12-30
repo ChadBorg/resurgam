@@ -10,14 +10,18 @@ export const LONG = 150, AIM = 76, HOLD = [0, -63]          // AIM: how he holds
 // when what happens
 const HEAVES = [16, 32, 48], UP = 62, BLOW = 78, GROWS = 86, CLAMP = [122, 128]
 // where its head is, seen from its place on the staff: beside the drum, then up along the barrel, each heave slipping back a little
-const HEAD = [[8, [33, 32]], [14, [34, 33]], [18, [24, 20]], [22, [25, 23]], [30, [25, 23]], [34, [12, 8]], [38, [14, 12]], [46, [14, 12]], [50, [1, -3]], [55, [2, 1]], [60, [0, 0]], [77, [0, 0]], [78, [0, 5]], [80, [0, 4]], [84, [0, 0]]]
+const HEAD = [[8, [33, 32]], [14, [34, 33]], [16, [35, 36]], [18, [24, 20]], [20, [26, 23]], [27, [27, 26]], [31, [29, 28]], [32, [28, 28]], [34, [12, 8]], [36, [15, 12]], [43, [16, 14]], [47, [18, 17]], [48, [17, 16]], [50, [1, -3]], [53, [3, 2]], [58, [0, 0]], [77, [0, 0]], [78, [0, 5]], [80, [0, 4]], [84, [0, 0]]]
 // how much of its back has come out under his fist, of 63
-const OUT = [[13, 0], [17, 19], [22, 17], [31, 18], [35, 41], [39, 39], [47, 40], [50, 63]]
+const OUT = [[13, 0], [17, 19], [21, 16], [27, 18], [31, 15], [35, 41], [38, 37], [43, 39], [47, 36], [50, 63]]
 // how high its flesh has closed over the steel, as a height on the staff
 const FLESH = [[13, -56], [18, -70], [30, -72], [35, -86], [46, -88], [51, -106], [58, -112]]
 // how far the flesh has grown back over one half of its skull: from the chin up, the eye last
 const HIDE = [[18, 44], [22, 34], [30, 33], [35, 22], [46, 20], [51, 6], [58, -12], [62, -24]]
-const GRIP = [[5, 76], [7, 62], [9, 64], [11, 44], [13, 21]], SHARDS = [[3, 0], [4, 1], [8, 1], [16, 2], [32, 3.4], [48, 5]], WING = [[31, -1], [35, 1], [39, .1], [47, .3], [51, 1.2], [56, .6], [62, .7], [77, .7], [79, -.6], [84, -1], [100, -.7], [124, 0]]
+// and the barrel is dragged down into its throat
+const SINKS = [[50, 0], [53, 15], [55, 17], [58, 48], [61, 66]]
+const GRIP = [[5, 76], [7, 62], [9, 64], [11, 44], [13, 21]], SHARDS = [[3, 0], [4, 1], [8, 1], [16, 2], [32, 3.4], [48, 5]], WING = [[31, -1], [35, 1], [39, .1], [43, .5], [47, 0], [51, 1.2], [56, .6], [62, .7], [77, .7], [79, -.6], [84, -1], [100, -.7], [124, 0]]
+// What is heard of it, by picture, names as in heard.js
+export const CHANGE = [[0, "crack"], [3, "splinter"], [6, "tugs"], [8, "tugs"], [11, "tugs"], [13, "rips"], [14, "howls"], [16, "joint4"], [17, "squelch"], [30, "ring"], [32, "joint6"], [33, "squelch"], [34, "howls"], [48, "joint8"], [49, "squelch"], [50, "strike"], [51, "coils"], [62, "heart"], [71, "heart2"], [BLOW, "slam"], [BLOW, "crack"], [BLOW, "squelch"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [GROWS + 2 + 3 * i, "sets"]), [GROWS + 30, "hooks"], [126, "gags"], [138, "heart"], [141, "heart2"]]
 const beat = n => HEAVES.some(h => n >= h && n < h + 2)
 // Only that part of one sheet, laid into another. Where flesh was cut it's red
 const part = (to, from, X, Y, test, dx = 0, dy = 0, wet = false) => {
@@ -32,7 +36,7 @@ const sinew = (s, a, b, slack = 2, w = 2) => { const n = Math.ceil(Math.hypot(b[
 const isSkull = (u, v) => u > 15 && v < -6.5 && (u > 19 || v < -9) || u > 30 && v < 3 && u < 44, isGrip = (u, v) => u > 30.5 && !isSkull(u, v)
 export function arise({n = 0, X = 40, Y = 194, lit = 1, front = 0} = {}) {
   const s = new Sheet(132, 200, 0, 0); if (front) return s; if (n >= LONG) { s.lay(great({lit, ...life(0)}), X, Y); return s }
-  const o = {lit, a: 1, b: 1, ...(n < BLOW ? {face: "scream"} : n < 126 ? {face: "beaten"} : wakes(n - 126))}, bit = (only, more = {}) => great({...o, ...more, only}), [hx, hy] = keys(HEAD, n), high = keys(FLESH, n), out = keys(OUT, n), ragged = (x, h) => h + 3 * Math.sin(x * .9 + h) + 2 * Math.sin(x * 2.3), jolt = n >= BLOW && n < BLOW + 6 ? [2, -2, 1, -1, 1, 0][Math.floor(n - BLOW)] : 0, still = n >= UP && n < BLOW
+  const o = {lit, a: 1, b: 1, ...(n < BLOW ? {face: "scream"} : n < 126 ? {face: "beaten"} : wakes(n - 126))}, bit = (only, more = {}) => great({...o, ...more, only}), strains = n > 20 && n < 32 || n > 36 && n < 48, [hx, hy] = keys(HEAD, n).map((v, i) => v + (strains ? .9 * Math.sin(n * .7 + i) : 0)), high = keys(FLESH, n), out = keys(OUT, n), ragged = (x, h) => h + 3 * Math.sin(x * .9 + h) + 2 * Math.sin(x * 2.3), jolt = n >= BLOW && n < BLOW + 6 ? [2, -2, 1, -1, 1, 0][Math.floor(n - BLOW)] : 0, still = n >= UP && n < BLOW
   const pulls = [0, 1, 2, 3, 4, 5, 6, 7].map(i => n >= BLOW ? keys([[BLOW + i * .5, 0], [BLOW + 1 + i * .5, -1.2], [BLOW + 4 + i * .5, .5], [BLOW + 8 + i * .5, 0]], n) : Math.max(...HEAVES.map(h => keys([[h - 1, 0], [h + 2, 1], [h + 9, .25], [h + 14, .2]], n - i * .4))) * (still ? .2 : 1))
   // its wing: it tries to fly
   if (n > 31) part(s, bit(["wing"], {wide: keys(WING, n)}), X, Y, () => true, hx, hy)
@@ -41,18 +45,18 @@ export function arise({n = 0, X = 40, Y = 194, lit = 1, front = 0} = {}) {
   const neck = [X + hx, Y - 99 + hy]; if (n >= 11 && n < 50) { const down = clamp((n - 16) / 34), foot = [mix(X + 8, X - 1, down), mix(Y - 88, Y - 60, down)], half = [mix(foot[0], neck[0], .5) + 3, mix(foot[1], neck[1], .5) + 2], l = [foot, half, neck]
     s.group(() => { s.line(l, [10, 9, 11], M.lining, {lift: .6}); s.line(l.map(([x, y]) => [x + 3, y]), [4, 4, 5], M.pelt, {lift: 0}) }, M.batRim, -.4); for (const d of [-3.6, -1]) s.line(l.map(([x, y], i) => [x + d + (i === 1 ? .6 : 0), y]), 1, M.lining, {lift: d < -2 ? 3 : -1.6}) }
   // the steel that flesh hasn't closed over yet, and the grip that is wrenched straight
-  const gun = {gem: 1, crack: n < 3 ? 1 : 1, cock: 1}; if (n < 60) steel(s, X, Y, AIM, gun, (u, v, x, y) => !isGrip(u, v) && (n < 8 || !isSkull(u, v)) && y < ragged(x, high) && !(n >= 8 && u > 24))
+  const gun = {gem: 1, crack: n < 0 ? Math.max(0, 1 + n / 4) : 1, cock: 1}; const sinks = keys(SINKS, n); if (n < 61) steel(s, X, Y, AIM, gun, (u, v, x, y) => !isGrip(u, v) && (n < 8 || !isSkull(u, v)) && y + sinks < ragged(x, high) && !(n >= 8 && u > 24), 0, sinks)
   if (n < 16) steel(s, X, Y, keys(GRIP, n), gun, (u, v) => isGrip(u, v))
   if (n >= 15 && n < 34) { const t = n - 15; steel(s, X, Y, 21 + 9 * t, gun, (u, v) => v > 31.4 && u > 38, -8 - t * .9, .34 * t * t) }          // the golden butt bursts off, turning, when the tail comes out of it
   // its back, out of the grip and down through his fist, the tail first; above his fist its neck
   const wood = bit(["wood"], {pulls, sway: jolt}); if (out > 0) part(s, wood, X, Y, (x, y) => y + out - 63 > -60, 0, out - 63)
   if (n >= 50) part(s, wood, X, Y, (x, y) => y <= -58 && y > Math.max(-106, high - 4) || y <= -58 && n >= 58, jolt * .5, 0)
   // the stone: its halves grow out of the broken one plane by plane, over barrel and hand
-  const shards = keys(SHARDS, n); if (n < BLOW) { if (shards >= 1) part(s, bit(["halves"], {tear: n < 60 ? mix(.55, 1, clamp((n - 6) / 50)) : 1, grown: Math.floor(shards), shoot: clamp((n - 3) / 5)}), X, Y, () => true, 0, still ? -4 : n >= BLOW - 1 ? -1 : -3) } else part(s, bit(["stone"], {hot: 1}), X, Y, () => true, 0, keys([[BLOW, 5], [BLOW + 2, 3], [BLOW + 6, 0]], n))
+  const shards = keys(SHARDS, n); if (n < BLOW) { if (shards >= 1) part(s, bit(["halves"], {tear: n < 60 ? mix(.55, 1, clamp((n - 6) / 50)) : 1, grown: Math.floor(shards), shoot: clamp((n - 3) / 5), live: n * .35}), X, Y, () => true, 0, still ? -4 : n >= BLOW - 1 ? -1 : -3) } else part(s, bit(["stone"], {hot: 1}), X, Y, () => true, 0, keys([[BLOW, 5], [BLOW + 2, 3], [BLOW + 6, 0]], n))
   // its head
   if (n < 13) { if (n >= 8) steel(s, X, Y, AIM, gun, (u, v) => isSkull(u, v), [0, 1, 0, 2, 3][n - 8 | 0], [0, 1, -1, 0, 1][n - 8 | 0]) }          // it wrenches at the hammer
  
-  else if (n < BLOW) { part(s, bit(["skull"], {size: keys([[13, .74], [18, .82], [34, .9], [50, 1]], n), jaw: still ? 3 : keys([[13, 9], [22, 5], [31, 5], [34, 10], [40, 5], [47, 5], [50, 10], [60, 3]], n), hot: beat(n) ? .8 : .2}), X, Y, () => true, hx, hy); const edge = keys(HIDE, n); if (n >= 18) part(s, bit(["live"]), X, Y, (x, y) => y + 131 > edge + 2.4 * Math.sin(x * .8 + edge), hx, hy, true) }
+  else if (n < BLOW) { part(s, bit(["skull"], {size: keys([[13, .74], [18, .82], [34, .9], [50, 1]], n), jaw: still ? 3 : keys([[13, 9], [16, 2], [18, 10], [25, 6], [30, 2], [32, 2], [34, 10], [41, 6], [46, 2], [48, 2], [50, 10], [60, 3]], n), hot: beat(n) ? .8 : .2}), X, Y, () => true, hx, hy); const edge = keys(HIDE, n); if (n >= 18) part(s, bit(["live"]), X, Y, (x, y) => y + 131 > edge + 2.4 * Math.sin(x * .8 + edge), hx, hy, true) }
   else { const hot = keys([[BLOW, 1], [110, .3], [130, 0]], n); part(s, bit(["live"]), X, Y, () => true, hx + jolt * .5, hy); part(s, bit(["dead"], {hot}), X, Y, () => true, hx + jolt * .5, hy) }
   // what holds it back, and tears
   if (n >= 13 && n < 50) for (const [i, [a, b]] of [[[70, 116], [-6, -70]], [[74, 108], [6, -74]], [[66, 122], [2, -66]]].entries()) if (n < HEAVES[i] + 4) sinew(s, [a - (n - 13) * .3, b[1] + Y + 8], [neck[0] + b[0] + 6, neck[1] + 6], 3, 2)
