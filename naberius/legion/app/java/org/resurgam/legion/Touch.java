@@ -12,6 +12,8 @@ import android.view.Display;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -32,6 +34,7 @@ public final class Touch extends AccessibilityService {
     }
 
     private final Map<Integer, Finger> fingers = new TreeMap<>();
+    private final ArrayDeque<int[]> later = new ArrayDeque<>();       // from a finger on that comes down again before Android has heard that it was lifted
     private boolean moving;
 
     static boolean on() {
@@ -72,6 +75,12 @@ public final class Touch extends AccessibilityService {
     }
 
     private void finger(int what, int id, int x, int y) {
+        Finger was = fingers.get(id);
+        if (what == 3) later.clear();
+        else if (!later.isEmpty() || what == 0 && was != null && was.up) {
+            later.add(new int[] {what, id, x, y});
+            return;
+        }
         Point p = Wide.of(getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY));
         if (p.x == 0) return;
         float px = Math.min(p.x - 1, x * p.x / 65536f), py = Math.min(p.y - 1, y * p.y / 65536f);
@@ -114,14 +123,21 @@ public final class Touch extends AccessibilityService {
             @Override public void onCompleted(GestureDescription g) {
                 moving = false;
                 go();
+                ArrayList<int[]> all = new ArrayList<>(later);
+                later.clear();
+                for (int[] e : all) finger(e[0], e[1], e[2], e[3]);
             }
 
             @Override public void onCancelled(GestureDescription g) {       // the owner touched the screen themselves: that counts
                 moving = false;
                 fingers.clear();
+                later.clear();
             }
         }, MAIN);
-        if (!moving) fingers.clear();
+        if (!moving) {
+            fingers.clear();
+            later.clear();
+        }
     }
 
     // ---------------------------------------------------------------- keys and letters
