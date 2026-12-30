@@ -427,13 +427,14 @@ const talon = (s, k, pull, down = 0) => {
 }
 // Its other wing, torn. It has got it up behind its own neck, and the hand at the bend has hold of the claw: three fingers over it, each with a hook. Behind the hand stand the broken fingers of the wing, with rags of skin.
 // reach: 0 it hangs, 1 the hand has hold. jerk: how hard it pulls just now, in dots
-const elbowed = ({reach = 1, jerk = 0} = {}) => { const m = (a, b) => two(a, b, reach).map((v, i) => v + jerk * (i ? .3 : 1)); return {jerk, wrist: m([27, -117], [20.6, -144.6]), elbow: m([26.4, -131], [30, -131.6]), shoulder: [20.6, -119], ends: [m([28, -103], [24.4, -158]), m([31, -109], [31.4, -151])]} }
-const arm = (s, {wrist: w, elbow: e, shoulder: o, ends: [a, b]}, reach) => {
-  const q = (p, r, k, v) => { const c = two(p, r, k); return two(c, w, v) }          // the edge of the skin hangs in between two bones
-  s.poly([o, e, w, [w[0] - 2, w[1] + 4], [o[0] - 2, o[1] - 8]], M.eye, {flat: true, lift: -2.4}); s.poly([w, a, q(a, b, .3, .34), q(a, b, .6, .4), b, q(b, e, .3, .26), q(b, e, .5, .4), q(b, e, .75, .22), e], M.eye, {flat: true, lift: -2.4})
-  s.poly([two(o, e, .5), two(two(o, e, .55), w, .3), two(e, w, .3), two(o, e, .85)], M.eye, {flat: true, lift: -1})          // no gap to put a finger through: skin, taut, with the light behind it
-  for (const f of [a, b]) s.group(() => s.line([w, two(two(w, f, .5), e, -.06), f], [2.2, 1.6, .8], M.pelt, {lift: 1}), M.batRim, .8)
-  s.group(() => { s.line([o, e], [4.6, 3], M.pelt, {lift: 1}); s.line([e, two(e, w, .4), w], [3, 3.4, 2.6], M.pelt, {lift: 1.4}) }, M.batRim, .8)
+const elbowed = ({reach = 1, jerk = 0} = {}) => { const m = (a, b) => two(a, b, reach).map((v, i) => v + jerk * (i ? .3 : 1)); return {jerk, wrist: m([27, -117], [20.6, -144.6]), elbow: m([25.4, -131], [25.6, -129.6]), shoulder: [20.6, -119], ends: [m([28, -103], [24.4, -158]), m([31, -109], [32, -150.4]), m([30, -106], [34, -134.6])]} }
+const arm = (s, {wrist: w, elbow: e, shoulder: o, ends: [a, b, c]}, reach) => {
+  const q = (p, r, k, v) => { const c = two(p, r, k); return two(c, w, v) }, red = {flat: true, lift: -2.4}          // the edge of the skin hangs in between two bones
+  // the skin runs out to the edge on every side, torn: from finger to finger, and from the last one down to the body
+  s.poly([w, a, q(a, b, .3, .34), q(a, b, .6, .4), b, q(b, c, .3, .2), q(b, c, .6, .24), c, [c[0] - 3.4, c[1] + 3.4], [c[0] - 2.6, c[1] + 10], [c[0] - 6, c[1] + 9.4], [c[0] - 7.4, c[1] + 19], [c[0] - 10, c[1] + 17], o], M.eye, red)
+  for (const f of [a, b, c]) s.group(() => s.line([w, two(two(w, f, .5), e, -.06), f], [2.2, 1.6, .8], M.pelt, {lift: 1}), M.batRim, f === c ? -1.6 : .8)
+  s.poly([o, e, w, [w[0] - 1, w[1] + 5], [o[0] - 1, o[1] - 8]], M.pelt, {flat: true, lift: .6})          // upper and lower arm lie against each other: one mass of flesh, no gap
+  s.group(() => { s.line([o, e], [4, 2.6], M.pelt, {lift: 1}); s.line([e, two(e, w, .4), w], [2.6, 3, 2.4], M.pelt, {lift: 1.4}) }, M.batRim, -.4)
   if (reach <= .9) for (const k of [-1.6, 0, 1.6]) s.line([w, [w[0] - 3 + k, w[1] + 2.4 + Math.abs(k) * .4]], 1, M.claw, {lift: 3})
 }
 const hand = (s, {jerk}) => {
@@ -566,6 +567,6 @@ export function course({t = 0} = {}) {
   const wood = {s0: .4, s1: .4, s2: .4, s3: .4, s4: .4, glow: .9 * fire, eye}; for (const n of ["s0", "s1", "s2", "s3", "s4"]) wood[n] = dark ? .4 * (1 - dark) : t < 4.2 ? .4 : .4 + .62 * fire
   const tug = (at, n) => { const d = t - at; return d < 0 ? 0 : d < .06 ? d / .06 : Math.exp(-(d - .06) * n) }, jerk = 2 * tug(2.0, 7) + 2.6 * tug(2.34, 6) + 1.4 * tug(2.62, 8), torn = go(t, 2.86, 3.02), reach = t < 1.7 ? clamp(.12 + .16 * a * Math.sin(t * 20) + .1 * b * Math.sin(t * 22), 0, .4) : (.12 + .88 * go(t, 1.72, 1.9)) * (1 - torn) + .3 * torn
   return fused({far: .3 * go(t, .55, .95) + .26 * go(t, 1, 1.24) + .1 * go(t, 1.3, 1.64) + .34 * go(t, 1.68, 2.1), grip: reach, jerk, pull: 1 + .5 * jerk, beat: .8 * flap + .5 * strain + .55 * go(t, 1.28, 1.4) * (t < 1.66 ? 1 : 0) - 1.1 * stab * live, fold, down, bow: down, bite: t < 1.3 ? .1 * Math.sin(t * 9) * a : t < 1.625 ? -.16 * go(t, 1.3, 1.5) : t < 1.66 ? .55 : 1, set, then: wood,
-    deg: 9 - 7 * pull + b * 7 * Math.sin((t - .94) * 14) + 17 * hurt * live - 32 * down, hx: -9 - 1.8 * pull + 2 * hurt * live + 4.6 * down + (strain > .5 ? .5 * Math.sign(Math.sin(t * 75)) : 0), hy: -141.6 + a * 1.2 * Math.sin(t * 12) - 2 * hurt * live + 3.4 * down, cry: t < 1.66 ? 0 : 1, wide: t > 3.2 ? .4 : 1, look: t < 2.2 ? [1, 0] : t < 2.9 ? [-1, 1] : [0, 1], jaw: t >= 1.66 ? clamp(1.05 + .6 * hurt + .1 * Math.sin(t * 40) * live - .5 * down, .3, 1.7) : clamp(.7 + .35 * hurt + .25 * a * Math.sin(t * 17) - .35 * strain + .2 * b - .28 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0) - .4 * down, .22, 1.1), ear: clamp(.64 + .25 * hurt - .2 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0), .4, .92),
+    deg: 9 - 7 * pull + b * 7 * Math.sin((t - .94) * 14) + 17 * hurt * live + 3.4 * jerk * reach - 32 * down, hx: -9 - 1.8 * pull + 2 * hurt * live + .9 * jerk * reach + 4.6 * down + (strain > .5 ? .5 * Math.sign(Math.sin(t * 75)) : 0), hy: -141.6 + a * 1.2 * Math.sin(t * 12) - 2 * hurt * live + 3.4 * down, cry: t < 1.66 ? 0 : 1, wide: t > 3.2 ? .4 : 1, look: t < 2.2 ? [1, 0] : t < 2.9 ? [-1, 1] : [0, 1], jaw: t >= 1.66 ? clamp(1.05 + .6 * hurt + .1 * Math.sin(t * 40) * live - .5 * down, .3, 1.7) : clamp(.7 + .35 * hurt + .25 * a * Math.sin(t * 17) - .35 * strain + .2 * b - .28 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0) - .4 * down, .22, 1.1), ear: clamp(.64 + .25 * hurt - .2 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0), .4, .92),
     s0: .3 + .5 * stab, s1: .3 + .5 * stab, s2: .3, s3: .3, s4: .3, size: 1.2 + .1 * down})
 }
