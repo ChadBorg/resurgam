@@ -3,7 +3,7 @@ import {ease, lerp, clamp} from "./play.js"
 import {wretch, tongue, thread, bead, clot, splat, pond, burst, gap, smoke, wisp, iron, place, chamber, fist, on, reach, held, GUN} from "./wretch.js"
 import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet, smooth} from "./paint.js"
-import {flank, tendon, drape} from "./flank.js"
+import {flank, tendon, drape, RAW} from "./flank.js"
 import {PAUSE, pulse} from "./smith.js"
 import {CX, GY} from "./scene.js"
 import {forges, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
@@ -168,7 +168,7 @@ export function* blowsOff(me, g) {
     g.bat(g.bat_); fly(g); s.hush = .45; g.lamps.push({x: -80, y: -30, z: 40, r: 60, k: 1}, {x: Math.round(mx), y: Math.round(my) - 14, z: 22, r: 26, k: .5}); g.show(); yield 1
   }
 }
-export const sheet = draw => { const s = new Sheet(260, 240, 130, 210); draw(s, hand(s, SHOT)); return inked(s) }
+export const sheet = (draw, own) => { const s = new Sheet(260, 240, 130, 210); draw(s, hand(s, SHOT)); return inked(s, own) }
 const along = (P, k) => { const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const l = k * L.at(-1); let i = 1; while (i < P.length - 1 && L[i] < l) i++; return mid(P[i - 1], P[i], clamp((l - L[i - 1]) / (L[i] - L[i - 1] || 1), 0, 1)) }
 const off2 = ([x, y], a, l) => [x + l * Math.cos(a * R), y + l * Math.sin(a * R)]
 // ---- (4) the gun wants the rest. The bat is awake again, and it sees it. The gun's own sinews shoot down and hook into its side, and that whole side is pulled over in one piece: hide, ribs and tendons (flank.js). It holds on to its own hide, and it loses. Rib after rib bites round the barrel, the hide goes tight over it, and what's left on the floor is an empty bag with a face
@@ -194,10 +194,10 @@ export function* pulls(me, g) {
       const born = ease.out(clamp((t - LIFT + 2 - 1.5 * Math.abs(i - 2)) / 11, 0, 1)), w = [.62, .9, 1, .84, .56][i], lying = line.map(v => on(o, .2 + .1 * i + .05 * Math.sin(Math.PI * v) + .02 * (i - 2) * v, 5 + born * lerp(-10 * w, 8 * w, v))), [tx, ty] = g.at([-91 + 12 * i, -20 + q[3]]), F = feet[i], len = Math.hypot(tx - F[0], ty - F[1]), u = Math.min(.8, 27 * q[1] / len), bow = (6.4 - .5 * i) * (1 - .3 * haul), up = line.map(v => { const k = 1 - u * (1 - v), b = bow * Math.sin(Math.PI * (.12 + .88 * v)); return [lerp(F[0], tx, k) + (ty - F[1]) / len * b, lerp(F[1], ty, k) - (tx - F[0]) / len * b] })
       const P = mid(lying, up, ease.both(clamp((t - T0 - 2.4 * Math.abs(i - 2)) / 20, 0, 1))), shut = clamp((t - CRACK - 2 - 3 * [3, 1, 0, 2, 4][i]) / 5, 0, 1); return shut > 0 ? mid(P, hoop(g, q, t > CRACK + 22 && t < CRACK + 30 ? 1 : 0), over(shut)) : P })
     // three sinews of the gun's own come first, and hook in
-    if (t >= HOOK && t < T0 + 16) g.put(g.over, () => sheet((_, h) => { for (const [x, i, late] of [[-96, 0, 0], [-70, 2, 3], [-47, 4, 5]]) { const k = clamp((t - HOOK - late) / 4, 0, 1); if (k <= 0) continue; const a = g.at([x, -20]); tendon(h, a, mid(a, ribs[i][5], k), {slack: k < 1 ? 5 * Math.sin(k * 6) : 0, w: 1.6, raw: .4 + 3 * (1 - lift)}) } }))
+    if (t >= HOOK && t < T0 + 16) g.put(g.over, () => sheet((_, h) => { for (const [x, i, late] of [[-96, 0, 0], [-70, 2, 3], [-47, 4, 5]]) { const k = clamp((t - HOOK - late) / 4, 0, 1); if (k <= 0) continue; const a = g.at([x, -20]); tendon(h, a, mid(a, ribs[i][5], k), {slack: k < 1 ? 5 * Math.sin(k * 6) : 0, w: 1.6, raw: .4 + 3 * (1 - lift)}) } }, RAW))
     if (t >= LIFT) { const pull = torn ? 0 : clamp(lift * .7 + haul * .4, 0, 1), at = ([a, b]) => g.at([a, b]), W = [[-60, -20], [-42, -13], [-49, -33], [-30, -27], [-38, -34], [-27, -9]].map(at); g.put(g.over, () => sheet((q, h) => {
-      flank(q, h, M.batRim, {ribs, feet: torn ? null : feet, pull, gap: torn ? near(ease.out(clamp((t - CRACK - 6) / 8, 0, 1)), 4) : 0, shreds: torn ? lerp(20, 8, clamp((t - CRACK) / 20, 0, 1)) : 0, sway: torn ? 6 * Math.exp(-(t - CRACK) / 12) * Math.sin(t * .8) : 0, thick: torn ? 2.6 : 3.2})
-      if (!torn && t > TUG - 8) { tendon(h, ribs[1][0], feet[2], {w: 1.2, raw: .8}); tendon(h, ribs[4][1], feet[4], {w: 1.4, raw: 1.2}); if (t > TUG + 16) tendon(h, ribs[3][1], feet[3], {snapped: 1, w: 1.4}) } if (all) { tendon(h, W[0], W[1], {slack: 1}); tendon(h, W[2], W[3]); tendon(h, W[4], W[5], {snapped: 1}) } })) }
+      flank(q, h, SHOT.RIM[0], {ribs, feet: torn ? null : feet, pull, gap: torn ? near(ease.out(clamp((t - CRACK - 6) / 8, 0, 1)), 4) : 0, shreds: torn ? lerp(20, 8, clamp((t - CRACK) / 20, 0, 1)) : 0, sway: torn ? 6 * Math.exp(-(t - CRACK) / 12) * Math.sin(t * .8) : 0, thick: torn ? 2.6 : 3.2})
+      if (!torn && t > TUG - 8) { tendon(h, ribs[1][0], feet[2], {w: 1.2, raw: .8}); tendon(h, ribs[4][1], feet[4], {w: 1.4, raw: 1.2}); if (t > TUG + 16) tendon(h, ribs[3][1], feet[3], {snapped: 1, w: 1.4}) } if (all) { tendon(h, W[0], W[1], {slack: 1}); tendon(h, W[2], W[3]); tendon(h, W[4], W[5], {snapped: 1}) } }, RAW)) }
     // its hand has hold of its own hide and doesn't let go, and even when it's empty it still reaches for it
     const HELD = mid(ribs[1][0], feet[1], .5); if (t > LIFT + 6) o.armN = t < CRACK ? mid(AWAKE.armN, reach(o, HELD), clamp((t - LIFT - 6) / 12, 0, 1)) : mid(reach(o, HELD), [-98, -146], ease.in(clamp((t - CRACK - 14) / 16, 0, 1))); if (t > TUG && t < CRACK) { const H = held(o, HELD); o.grab = true; g.put(g.over, () => sheet((_, h) => fist(h, H))) }
     // its head is before the hide: one sees who it's done to until the end
