@@ -16,7 +16,7 @@ export const EDGE = ["a01c30", "ee4450"], SWAY = 26, BUBBLES = 2, BEAT = 16, RES
 export const SEEP = [12, 23], STEP = 2
 const less = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")          // "Remove animations" of Android: then nothing begins by itself
 export class Bottle {
-  constructor(large) { this.large = large; this.at = large ? canvas(W, H, "jug") : canvas(9, 21, "phial"); this.at.hidden = true; this.n = this.begun = this.till = this.painted = this.patches = this.due = this.nth = this.next = this.bubbles = 0; this.move = this.seep = null }
+  constructor(large) { this.large = large; this.at = large ? canvas(W, H, "jug") : canvas(11, 21, "phial"); this.at.hidden = true; this.n = this.begun = this.till = this.painted = this.patches = this.due = this.nth = this.next = this.bubbles = 0; this.move = this.seep = null }
   // n: 0 to 100, or null. of: whose sign is scratched in it. still: nobody counts moments just now, so it's painted as it will stand
   says(n, word, of, still) {
     const key = `${n} ${word} ${of}`; if (key === this.key) return; const first = this.key === undefined, other = this.of !== of; this.key = key; this.of = of; this.loud = loud(n, word); if (this.at.hidden !== (word === "")) this.at.hidden = word === ""
@@ -53,7 +53,7 @@ export class Bottle {
   // It's looked at anew: it sways a little, as something does that has just been set down
   stirs() { if (this.s && !this.s.away) { this.lies(); this.waits(REST.first); this.from = null; this.begun = this.n; this.till = this.n + SWAY } }
   paint(half = 0) {
-    const s = this.s, i = this.n - this.begun, k = i / SWAY, on = this.n < this.till, level = this.level = on && this.from != null && k < .5 ? lerp(this.from, s.level, 1 - (1 - 2 * k) ** 2) : s.level, beat = this.loud ? (this.n / BEAT | 0) % 2 : 0, o = {...s, level, of: this.of, beat, edge: this.loud ? EDGE[beat] : null, rise: s.bubbles ? this.n / BUBBLES : 0}, m = this.move
+    const s = this.s, i = this.n - this.begun, k = i / SWAY, on = this.n < this.till, level = this.level = on && this.from != null && k < .5 ? lerp(this.from, s.level, 1 - (1 - 2 * k) ** 2) : s.level, beat = this.loud ? (this.n / BEAT | 0) % 2 : 0, o = {...s, level, of: this.of, beat, edge: this.loud ? EDGE[this.large ? beat : 1] : null, rise: s.bubbles ? this.n / BUBBLES : 0}, m = this.move
     const p = this.large ? jug({...o, tilt: -.2 + (on ? 2.4 * (1 - k) ** 2 * Math.sin(i * .62) : 0), t: s.bubbles ? this.n * .16 : 0, corpse: !DEAD || s.away ? null : m ? moves(m.name, this.n - m.begun + half, 25 * level) : {}}) : phial(o), g = this.at.getContext("2d"), d = g.createImageData(p.w, p.h); const all = p.ints(); new Uint32Array(d.data.buffer).set(all); if (this.large) this.lay = all; this.seep = null; g.putImageData(d, 0, 0); this.painted++
   }
 }
