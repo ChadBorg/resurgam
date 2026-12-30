@@ -39,30 +39,33 @@ export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, dig = 0, bite =
   s.late?.(); s.late = null
 }
 // Where a claw or a sting is through the cloth: a hole, the cloth pulled towards it in a few folds, and out of it runs what is his. h: how far down it runs, ways: where the folds go, falls: [x, y] of the drops that have already landed, lighter than the cloth
-const onto = (s, x, y, t) => { const i = ((floor(y) + s.oy) * s.w + floor(x) + s.ox) * 4; if (!s.data[i + 3] || s.data[i] === M.coat) dot(s, x, y, t) }          // his iron stays clean. The coat itself is another sheet, under this one
+const stains = (s, x, y, t) => { const i = ((floor(y) + s.oy) * s.w + floor(x) + s.ox) * 4; if (!s.data[i + 3] || s.data[i] === M.coat) dot(s, x, y, t) }          // his iron stays clean. The coat itself is another sheet, under this one
+const onto = stains
 const wound = (s, x, y, ways, h, falls = []) => {
   for (const [dx, dy, n] of ways) for (let i = 2; i <= n; i++) { const up = abs(dy) > abs(dx); onto(s, x + dx * i, y + dy * i, "fold"); if (i < n * .5) onto(s, x + dx * i - (up ? 1 : 0), y + dy * i + (up ? 0 : 1), "fold"); if (i < n) onto(s, x + dx * i + (up ? 1 : 0), y + dy * i - (up ? 0 : 1), "pull") }
   poly(s, [[x - 1.6, y - 1.6], [x + 1.6, y - 1.4], [x + 2, y + 1.2], [x + .4, y + 2.2], [x - 1.6, y + 1.2]], "gap"); if (h <= 0) return
   for (let i = 0; i <= h; i++) { dot(s, x, y + 1 + i, i > h - 2 ? "drop" : "blood3"); if (i < h * .45) dot(s, x + 1, y + 1 + i, "blood1") }
   for (const [a, b] of falls) { dot(s, x + a, y + b, "drop"); dot(s, x + a, y + b + 1, "blood3") }
 }
-// Now and then a tendril comes out from under the plates, stands up like the tail of a scorpion, whips over and drives its sting through the cloth into his upper arm. k: up to .5 it rises and leans back, at 1 it's in, its bow wide open and the pale sting to be seen down to the hole; from there to 2 it's out again and sinks back, the sting is red, and the hole bleeds
+// Now and then a tendril comes out from under the plates, stands up like the tail of a scorpion, whips over and drives its sting through the cloth into his upper arm. k: up to .5 it rises and leans back, at 1 it's in, its bow wide open and the pale sting to be seen down to the hole; from there to 2 it's out again and sinks back, the sting is red, and the hole bleeds; up to 3 only the hole is left, and the blood soaks into the cloth
 const RISEN = [[9, -4], [18, -9], [19, -19], [12, -23]], STRUCK = [[9, -4], [35, -10], [27, -50], [2.6, -14.6]]
 const digs = (s, [X, Y], k) => {
-  const up = k <= 1 ? min(1, k * 2) : min(1, (2 - k) * 2), into = k <= 1 ? max(0, k * 2 - 1) : max(0, 1 - (k - 1) * 2), at = ([x, y]) => [X + x, Y + y], W = RISEN.map((p, i) => over(over(RISEN[0], p, up), STRUCK[i], into)), H = at(STRUCK[3])
+  const up = k <= 1 ? min(1, k * 2) : min(1, (2 - k) * 2), into = k <= 1 ? max(0, k * 2 - 1) : max(0, 1 - (k - 1) * 2), at = ([x, y]) => [X + x, Y + y], W = RISEN.map((p, i) => over(over(RISEN[0], p, up), STRUCK[i], into)), H = at(STRUCK[3]); if (k >= 2) return void (k < 3 && hole(s, H, 1, k - 2))
   const go = q => { const a = over(over(W[0], W[1], q), over(W[1], W[2], q), q), b = over(over(W[1], W[2], q), over(W[2], W[3], q), q); return at(over(a, b, q)) }, p = Array.from({length: 19}, (_, i) => go(i / 18)), hit = into > .9, root = into > .3 ? mix(.84, .87, into) : 14 / 18
-  if (hit || k > 1) hole(s, H, hit ? 0 : k - 1)
+  if (hit || k > 1) hole(s, H, hit ? 0 : k - 1, 0, k - 1)
   const body = p.filter((_, i) => i / 18 <= root + .01); rod(s, body, 3.4 + .8 * into, {cuts: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50], mid: .8 + .5 * into, tones: into > .3 ? ["lip", "k3", "k1", "k1"] : ["k4", "k2", "k1", "k1"]}); for (const i of [3, 7, 11]) dot(s, p[i][0], p[i][1], "red1")
   spike(s, go(root), go((root + 1) / 2), go(1), into > .3 ? 5.4 : 3.2, {tones: into > .3 ? ["lip", "pale", "pale"] : ["worn", "lip", "lip"]}); if (k > 1 && !hit && up > .3) for (const q of [1, .985, .97, .95]) { const [x, y] = go(q); dot(s, x, y, "drop"); dot(s, x + 1, y, "blood3") }
   if (k > 1 && !hit && k < 1.6) { const [x, y] = go(1); for (let i = 0; i < 2; i++) dot(s, x - 1, y + 3 + 14 * (k - 1.1) + i, i ? "drop" : "blood3") }          // iron in rings, a light edge on it, its sting is one of the claws
 }
-//   where it has gone in: a bright wet place, the cloth pulled towards it, drops to the sides, and it runs down. late: how long it has been out
-const hole = (s, [x, y], late) => {
+//   where it has gone in: a bright wet place, the cloth pulled towards it, drops to the sides, and it runs down. late: how long it has been out, dry: how far it has soaked in
+const SOAKS = {drop: "blood3", blood3: "blood2", blood2: "blood1", blood1: "blood0", blood0: "fold"}
+const hole = (s, [x, y], late, dry = 0, fell = 0) => {
+  const soaks = t => { for (let i = 0; i < floor(dry * 4); i++) t = SOAKS[t] || t; return t }, onto = (s, x, y, t) => stains(s, x, y, soaks(t))
   for (const [dx, dy, n] of [[-.95, -.35, 8], [.8, .6, 8], [-.5, .85, 6]]) for (let i = 3; i <= n; i++) { onto(s, x + dx * i, y + dy * i, "fold"); if (i < n) onto(s, x + dx * i, y + dy * i - 1, "pull") }
   for (const [a, b, t] of [[-2, 0, "blood3"], [-1, 0, "drop"], [0, 0, "drop"], [1, 0, "drop"], [2, 0, "blood3"], [-2, 1, "drop"], [-1, 1, "drop"], [0, 1, "drop"], [1, 1, "drop"], [-1, 2, "blood3"], [0, 2, "drop"], [1, 2, "blood3"], [0, -1, "blood3"], [-1, -1, "blood3"]]) onto(s, x + a, y + b, t)
-  const run = round(6 + 7 * late); for (let i = 2; i <= run; i++) { const a = x + i * .92, b = y + 1 + i * .62; onto(s, a, b, i > run - 2 ? "drop" : "blood3"); if (i < run * .7) onto(s, a, b + 1, "blood2") }          // down along his sleeve
+  const run = late === 1 ? 11 : round(6 + 7 * late); for (let i = 2; i <= run; i++) { const a = x + i * .92, b = y + 1 + i * .62; onto(s, a, b, i > run - 2 ? "drop" : "blood3"); if (i < run * .7) onto(s, a, b + 1, "blood2") }          // down along his sleeve
   if (!late) for (const [a, b] of [[-5, -4], [-8, -6], [-3, -7], [6, 2]]) { onto(s, x + a, y + b, "drop"); onto(s, x + a + (a < 0 ? 1 : -1), y + b, "blood3") }
-  if (!late) for (const [a, b] of [[10, -3], [13, 2]]) { onto(s, x + a, y + b, "blood3"); onto(s, x + a, y + b + 1, "drop"); onto(s, x + a, y + b + 2, "drop"); if (a < 12) onto(s, x + a + 1, y + b + 1, "drop"), onto(s, x + a + 1, y + b + 2, "drop") }          // two fly out over the dark
+  if (!late) for (const [a, b] of [[10, -3], [13, 2]].map(([a, b]) => [a + round(75 * fell), b + round(240 * fell)])) { onto(s, x + a, y + b, "blood3"); onto(s, x + a, y + b + 1, "drop"); onto(s, x + a, y + b + 2, "drop"); if (b < 2 + 240 * fell) onto(s, x + a + 1, y + b + 1, "drop"), onto(s, x + a + 1, y + b + 2, "drop") }          // two fly out over the dark
 }
 //   his hand in it, for each way he holds it: the plate over its back, the fingers (knuckle, two bends, where the claw begins, where it bends, its point), the thumb, the stone, the cracks
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
