@@ -2605,7 +2605,7 @@ class Desk:
             a = next((a for a in self.asks if a.id == id_ and a.head == who and a.answer is None), None)
             if a:                               # else nobody waits for it any more
                 if facts is not None:
-                    a.answer = (200, (body, facts))
+                    a.answer = (200, (body, facts if re.fullmatch(r"([0-9]{1,18} ){3}[0-9A-Za-z_.-]{1,99}", facts) else ""))       # without them it isn't taken, and asked for again
                 elif "problem" in body:
                     status = body.get("status")
                     a.answer = (status if status in (400, 403, 404, 409, 410, 416, 422, 429, 502, 507) else 502, body)

@@ -443,8 +443,20 @@ def always_heard():
     [s.close() for s in lines]; p.off()
 
 
+def plain_facts():
+    """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
+    p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
+    def got():
+        status, data, headers = p.raw("thor", "GET", "/look/read?at=go:/a.bin&first=0&size=3"); return status, data if status == 200 else json.loads(data)["problem"], headers.get("Legion-File")
+    for says[0] in ("0 3 3 18a3f-3-18a40", "0 3 3 18a3f-3", "0 3 3 -5-3-18a40", "0 3 3 s_1.x"):
+        want(f"right: {says[0]}", got(), (200, b"abc", says[0]))
+    for says[0] in ("", "0", "0 3 3", "0 3 3 a b", "0 3 3 a\tb", "0 3 3 \u00e9", "x 3 3 a", "\u0663 3 3 a", "0 3 3 " + "a" * 190):
+        want(f"not right: {says[0][:12]!r}", got()[2], "")
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
