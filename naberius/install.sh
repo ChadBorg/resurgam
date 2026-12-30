@@ -11,7 +11,7 @@ if [ "${1:-}" = remove ]; then
 fi
 install -Dm755 "$here/build/naberius" "$p/bin/naberius"
 install -Dm755 -t "$p/libexec/naberius" "$here"/tools/nab "$here"/tools/nab-*
-install -Dm755 -t "$p/libexec/naberius" "$here/build/libnabeye.so" "$here/build/sight/legion-eye" "$here/build/sight/legion-glass"; ln -sf ../libexec/naberius/nab-legion "$p/bin/legion"
+install -Dm755 -t "$p/libexec/naberius" "$here/build/naberius-pad" "$here/build/libnabeye.so" "$here/build/sight/legion-eye" "$here/build/sight/legion-glass"; ln -sf ../libexec/naberius/nab-legion "$p/bin/legion"
 install -Dm644 -t "$p/libexec/naberius" "$here/tools/naberius.md" "$here/tools/naberius-game.md" "$here/tools/naberius-legion.md" "$here/tools/legion.py" "$here/tools/legion_door.py" "$here/tools/legion_sight.py" "$here/tools/frames.py" "$here/tools/steamtalk.py" "$here/tools/spirit.py"
 install -Dm644 "$here/data/naberius.png" "$p/share/icons/hicolor/256x256/apps/naberius.png"
 mkdir -p "$p/share/applications" "$HOME/.config/autostart"
