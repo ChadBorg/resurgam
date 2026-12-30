@@ -482,7 +482,7 @@ def plain_facts():
 def settings():
     """The settings lie there twice. If one is damaged, the other takes its place. If both are, the PC is closed until its owner has read why and opened it."""
     p = PC("settings", "go", "thor"); file, same = os.path.join(p.at, "settings.json"), os.path.join(p.at, "settings.same"); home = os.path.realpath(os.path.expanduser("~")); real = open; assert home.startswith(top); disks, L.Eyes.disks = L.Eyes.disks, lambda self, *a, **k: {}
-    L.keep(file, {}); p.off(); p.on()           # the usual home, since a damaged file doesn't know of another one
+    L.keep(file, {"head": "box"}); p.off(); p.on()              # the usual home, since a damaged file doesn't know of another one
     for n in ("Diary.txt", "Plain.txt"):
         with open(os.path.join(home, n), "w", encoding="utf-8") as f: f.write(n)
     def say(*words):
@@ -593,8 +593,59 @@ def updated():
         p.off(); L.Eyes.disks = disks
 
 
+def missing():
+    """The settings aren't there at all. On the PC the second ones take their place, and without them it is closed, unless it never was linked. A device isn't linked then, and forgets nothing for the next time."""
+    home, disks = os.path.realpath(os.path.expanduser("~")), L.Eyes.disks; assert home.startswith(top); L.Eyes.disks = lambda self, *a, **k: {}
+    for n in ("Diary.txt", "Plain.txt"):
+        with open(os.path.join(home, n), "w", encoding="utf-8") as f: f.write(n)
+    CLOSED = {"head": "box", "look": False, "sight": False, "hide": ["Diary.txt"]}; OPEN = {"head": "box", "hide": ["Diary.txt"]}; n = 0
+    def pc(what, *devices):
+        nonlocal n
+        n += 1; p = PC(f"missing {n}", *devices); p.file, p.same, p.aside = (os.path.join(p.at, "settings." + e) for e in ("json", "same", "json.broken")); L.keep(p.file, what); p.off(); p.on(); return p
+    def drop(*files):
+        for f in files:
+            if os.path.exists(f): os.unlink(f)
+    def sees(p):
+        r = p.ask("go", "GET", "/look/list?at=box:/"); return sorted(i["name"] for i in r[1]["items"]) if r[0] == 200 else r[1]["problem"], "closed" if p.box.sights.closed() else "open"
+    said = lambda at, *words: (lambda r: (r.returncode, r.stdout.strip().replace("\r", "")))(subprocess.run([sys.executable, "-I", "-X", "utf8", path, *words], env={**os.environ, "NABERIUS_LEGION": at}, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60))
+    setup = lambda p: said(p.at, "setup", "box", "--folder", p.folder); shut = lambda s: {k: (s or {}).get(k) for k in ("head", "look", "sight", "hide", "damaged")}; NEW = {"head": "box", "look": False, "sight": False, "hide": None, "damaged": True}
+    # The second ones are there
+    for name, do in (("while it runs", lambda p: drop(p.file)), ("before a start", lambda p: (p.off(), drop(p.file), p.on())), ("before the setup", lambda p: (p.off(), drop(p.file), want("the setup does its part", setup(p)[0], 0), p.on()))):
+        p = pc(CLOSED, "go"); do(p); want(f"gone {name}: closed as before", (sees(p), shut(L.read(p.file)), os.path.exists(p.file)), (("closed", "closed"), {**CLOSED, "damaged": None}, True)); want(f"gone {name}: the log says so once", p.log().count("the settings were gone, their copy has taken their place"), 1); p.off()
+    p = pc(OPEN, "go"); drop(p.file); want("gone before anybody has looked: open as before, and hidden is hidden", (sees(p), p.box.desk.eyes.hidden(os.path.join(home, "Diary.txt"))), ((["Plain.txt"], "open"), True)); drop(p.file); eyes = L.Eyes("box", p.at, p.folder); want("also for whoever asks for a single file first", (eyes.hidden(os.path.join(home, "Diary.txt")), eyes.hidden(os.path.join(home, "Plain.txt"))), (True, False)); p.off()
+    # Without them
+    for name, do in (("while it runs", lambda p: drop(p.file, p.same)), ("before a start", lambda p: (p.off(), drop(p.file, p.same), p.on())), ("before a start, the second ones only damaged", lambda p: (p.off(), drop(p.file), open(p.same, "w").close(), p.on())), ("before the setup", lambda p: (p.off(), drop(p.file, p.same), setup(p), p.on())), ("and an older version has written only what it was told", lambda p: (p.off(), drop(p.file, p.same), open(p.file, "w").write('{"update": false}') and setup(p), p.on()))):
+        p = pc(OPEN, "go"); do(p); want(f"without both, {name}: closed", (sees(p), shut(L.read(p.file))), (("closed", "closed"), NEW)); p.off(); r = said(p.at, "look", "on"); want(f"without both, {name}: opening says why first", (r[0], "what you had hidden is forgotten" in r[1]), (1, True))
+    p = pc(OPEN, "go"); p.off(); drop(p.same); os.replace(p.file, p.aside); os.replace(os.path.join(p.at, "keys.json"), os.path.join(p.at, "keys.json.broken")); setup(p); want("put aside, and the keys as well: closed", shut(L.read(p.file)), NEW)
+    p = pc(OPEN, "go"); p.off(); old = {k: v for k, v in OPEN.items() if k != "hide"}
+    with open(p.same, "w", encoding="utf-8") as f: json.dump(old, f)
+    os.utime(p.same, (time.time() - 3600,) * 2); os.replace(p.file, p.aside); p.on(); want("put aside by an older version, and the second ones are older than that: closed", (sees(p), shut(L.read(p.file))), (("closed", "closed"), NEW)); p.off()
+    # Not for long, and never linked
+    p = pc(OPEN, "go"); before = L.read(p.file)
+    for both in (False, True):
+        files = [p.file, p.same][:1 + both]
+        for f in files: os.replace(f, f + ".away")
+        back = threading.Timer(.3, lambda: [os.replace(f + ".away", f) for f in files[::-1]]); back.start(); want("gone for a moment: nothing has happened", (sees(p), L.read(p.file), "the settings" in p.log()), ((["Plain.txt"], "open"), before, False)); back.join()
+    p.off(); p = pc({"head": "box"}); p.off(); drop(p.file, p.same); begun = time.monotonic(); want("never linked: a new one, and at once", (L.read(p.file, {}), time.monotonic() - begun < .5, setup(p)[0], shut(L.read(p.file))), ({}, True, 0, {"head": "box", "look": None, "sight": None, "hide": None, "damaged": None}))
+    # A device
+    p = pc({"head": "box"}, "go"); at = os.path.join(top, "missing device"); os.makedirs(at); file, same, note = (os.path.join(at, n) for n in ("settings.json", "settings.same", "hidden.json")); mine = {"head": "go", "box": "127.0.0.1:1", "key": "old", "look": False, "sight": False, "hide": ["Diary.txt"], "speed": 5}
+    def join():
+        out = io.StringIO(); L.KNOWN.clear()          # a program of its own
+        with contextlib.redirect_stdout(out), instead(L, "ALONE", True): code = L.do_join(at, [f"127.0.0.1:{p.box.port}", p.box.pair()["code"]], "go")
+        s = L.read(file, {}); return code, "damaged" in out.getvalue(), s.get("head"), s.get("key") not in (None, "old"), {k: s.get(k) for k in ("look", "sight", "hide")}
+    L.keep(file, mine); drop(file); me = L.Head(at); want("a device without them isn't linked, and stays closed", (me.head, me.key, me.box, me.open_to_look(), L.sight.Shown(me, L).open(), me.eyes.hidden(os.path.join(home, "Diary.txt")), os.path.exists(file)), (None, None, "", False, False, True, False))
+    want("linked again, nothing is forgotten, and the key is a new one", join(), (0, False, "go", True, {"look": False, "sight": False, "hide": ["Diary.txt"]}))
+    with contextlib.redirect_stdout(io.StringIO()): L.do_leave(L.Head(at))
+    want("leaving takes both", [os.path.exists(f) for f in (file, same, note)], [False, False, True]); want("linked again after that: hidden is hidden, else open, as ever", join(), (0, False, "go", True, {"look": None, "sight": None, "hide": ["Diary.txt"]}))
+    for name, broken in (("the second ones", same), ("what was hidden", note)):
+        drop(file, same, note)
+        with open(broken, "w", encoding="utf-8") as f: f.write('{"hea')
+        want(f"{name} can't be read: linked again it is closed, and says why", join(), (0, True, "go", True, {"look": False, "sight": False, "hide": None}))
+    drop(file, same, note); want("a new device: open", join(), (0, False, "go", True, {"look": None, "sight": None, "hide": None})); p.off(); L.Eyes.disks = disks
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts, settings, updated):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts, settings, updated, missing):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

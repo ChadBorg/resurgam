@@ -224,9 +224,10 @@ def read(path, other=None, must=False):
 
 
 def fresh_twin(path):
-    """The twin of the settings, if it isn't older than they are. An older version of Legion doesn't write it."""
+    """The twin of the settings, if it isn't older than they are, or than those that were put aside. An older version of Legion doesn't write it."""
     try:
-        return read(twin(path), None, must=True) if os.path.getmtime(path) - os.path.getmtime(twin(path)) < 60 else None
+        last = next((os.path.getmtime(p) for p in (path, path + ".broken") if os.path.exists(p)), 0)
+        return read(twin(path), None, must=True) if last - os.path.getmtime(twin(path)) < 60 else None
     except FileNotFoundError:
         return None
 
@@ -241,30 +242,51 @@ def unread(path, other):
     return other
 
 
-def put_aside(path):
-    """Whether an older version of Legion found the settings damaged and put them aside. One that is linked with nobody just begins."""
-    return os.path.exists(path + ".broken") and set(read(os.path.join(os.path.dirname(path), "keys.json"), {}) or {}) > {"box"}
+SHUT = {"look": False, "sight": False, "damaged": True}
+
+
+def has_devices(at):
+    """Whether this is a PC that is linked with somebody, or was until its keys were damaged. One that never was just begins."""
+    keys = os.path.join(at, "keys.json")
+    try:
+        return set(read(keys, {}, must=True) or {}) > {"box"} or os.path.exists(keys + ".broken")
+    except OSError:
+        return True
+
+
+def shuts(settings):
+    """What in them closes or hides something."""
+    return {k: v for k, v in (settings if isinstance(settings, dict) else {}).items() if k == "hide" or k in ("look", "sight") and v is False}
 
 
 def mended(path, must=False, again=False):
-    """The settings are damaged. Their twin takes their place. Without it this device is closed to the others, until its owner has opened it again."""
+    """The settings are damaged or gone. Their twin takes their place. Without it this device is closed to the others, until its owner has opened it again.
+    Only a device without any isn't linked, and stays so: an older version of Legion leaves like that, and its twin still knows the key. What was closed and hidden counts, though."""
     at = os.path.dirname(path); box = os.path.exists(os.path.join(at, "keys.json"))              # only the PC has those
-    closed = {**({"head": "box"} if box else {}), "look": False, "sight": False, "damaged": True}
-    with MENDING:
+    closed = {**({"head": "box"} if box else {}), **SHUT}
+    def lies():
         try:
             with open(path, "rb") as f:
-                was = f.read()
+                return f.read()
+        except FileNotFoundError:
+            return None
+    with MENDING:
+        try:
+            was = lies()
+            if was is None and not box and not os.path.exists(os.path.join(at, "keys.json.broken")):
+                return shuts(fresh_twin(path) or KNOWN.get(path)) or None
+            if was is None and not os.path.exists(twin(path)) and not has_devices(at):
+                return None
+            for _ in range(20):                 # another program may have it in its hands just now
+                if was is not None:
+                    break
+                time.sleep(.05); was = lies()
             with contextlib.suppress(ValueError):
-                if isinstance(what := json.loads(was), dict):
+                if was is not None and isinstance(what := json.loads(was), dict):
                     return what                 # somebody else has been quicker
             what = fresh_twin(path)
-            with open(path, "rb") as f:
-                if f.read() != was:             # and one in between
-                    return read(path, None, must) if again else mended(path, must, True)
-        except FileNotFoundError:
-            if not put_aside(path):
-                return None
-            what = None
+            if lies() != was:                   # and one in between
+                return read(path, None, must) if again else mended(path, must, True)
         except OSError:                         # held by another program: that is no damage
             if must:
                 raise
@@ -277,7 +299,7 @@ def mended(path, must=False, again=False):
             keep(path, what)
         except OSError:                         # no room: next time again
             return what
-        said = "the settings were damaged, their copy has taken their place" if good else damage(what, "this PC" if box else "this device")
+        said = f"the settings were {'gone' if was is None else 'damaged'}, their copy has taken their place" if good else damage(what, "this PC" if box else "this device")
         if box:
             with contextlib.suppress(OSError), open(os.path.join(at, "log.txt"), "a", encoding="utf-8") as f:
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + said + "\n")
@@ -948,8 +970,10 @@ class Eyes:
         if old and old[0] == stamp and now - old[1] < 5:            # links and cards may lead somewhere else by then
             return old[3]
         given = old[2] if old else []
-        if stamp and (not old or old[0] != stamp):
+        if not old or stamp and old[0] != stamp:
             what = read(at, None)
+            if what is None and not stamp:
+                what = {}
             if what is None:
                 if not old:
                     raise OSError(errno.EACCES, "the settings can't be read")
@@ -5903,13 +5927,20 @@ def do_join(at, words, name):
                     words = what.get("words") or f"The mother box said no, without a reason (number {status}). Get a new code there and try that."; continue
                 os.makedirs(at, mode=0o700, exist_ok=True)
                 with held(os.path.join(at, "settings.lock")):
+                    file, note = os.path.join(at, "settings.json"), os.path.join(at, "hidden.json"); noted = os.path.exists(note)
+                    lost = not os.path.exists(file) and os.path.exists(twin(file)) and not isinstance(fresh_twin(file), dict)
                     old = ours(at)
-                    if hide := read(os.path.join(at, "hidden.json")):          # and what was hidden just while it was unlinked
+                    if hide := read(note):      # and what was hidden just while it was unlinked
                         old["hide"] = [*hide, *(o for o in old.get("hide") or [] if o not in hide)] if isinstance(hide, list) else hide
-                    keep(os.path.join(at, "settings.json"), {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
-                gone(os.path.join(at, "known.json")); gone(os.path.join(at, "hidden.json"))
+                    if lost or noted and hide is None:
+                        old.update(SHUT)
+                    keep(file, {**old, "head": name, "box": f"{host}:{port}", "key": what["key"]})
+                gone(os.path.join(at, "known.json")); gone(note)
                 me = Head(at); me.leave({"kind": "vessel", "id": "vessel"}); me.poke()
-                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}"); return 0
+                print(f"Done. {YOUR[name].replace('your', 'This')} and the mother box are linked now.{begin_service(me)}")
+                if words := damaged(at, me):
+                    print(words)
+                return 0
         except (OSError, http.client.HTTPException, ValueError, AttributeError):
             words = "The connection to the mother box broke off. Try it once more." if asked else "I can't reach Legion on the PC. Is somebody signed in there, and is Tailscale on here and there?"
     print(words)
@@ -6115,7 +6146,8 @@ def main(args):
         folder, chosen = (hand, True) if hand else landing(settings)
         os.makedirs(folder, exist_ok=True)
         with held(os.path.join(at, "settings.lock")):
-            keep(os.path.join(at, "settings.json"), {**read(os.path.join(at, "settings.json"), {}, must=True), "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
+            was = read(os.path.join(at, "settings.json"), {}, must=True)
+            keep(os.path.join(at, "settings.json"), {**was, **(SHUT if not was.get("head") and has_devices(at) else {}), "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
         print("This PC is the mother box now."); return 0
     if what == "whom":
         to, sure = whom(" ".join(args), settings.get("head") or who_am_i() or "go")

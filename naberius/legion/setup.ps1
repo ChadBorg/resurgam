@@ -684,7 +684,7 @@ function Remove-Files($at, [bool]$all) {
 function Show-Damaged($at) {
     # His settings were damaged: what the person has to know then, before anything else. He says it himself
     $file = Join-Path $at.state 'settings.json'
-    if (-not (Test-Path -LiteralPath $file) -and -not (Test-Path -LiteralPath "$file.broken")) { return }
+    if (-not (Test-Path -LiteralPath $file) -and -not (Test-Path -LiteralPath "$file.broken") -and -not (Test-Path -LiteralPath (Join-Path $at.state 'keys.json'))) { return }
     try { $now = [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { $now = $null }
     if ($now -and -not $now.damaged) { return }
     $said = Get-Legion $at 'look', 'hidden'

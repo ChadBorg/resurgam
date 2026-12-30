@@ -558,7 +558,7 @@ want("it goes on trial once more, and stays", (until(lambda: "1.0.8 runs" in r.l
 second = subprocess.run([sys.executable, "-I", f"{r.app}/keep.py"], env=r.env, timeout=30); want("a second keeper ends and touches nothing", (second.returncode, r.hello()["number"]), (0, 8)); r.off()
 
 # ------------------------------------------------ what the app hears, and what free() means
-publish(files(2), 2, APK); app, state = place(one); L = load("legion", f"{app}/legion.py"); L.ALONE = True; box = L.Box(state, port=0, folder=f"{state}/docs", alone=True)
+publish(files(2), 2, APK); app, state = place(one); L = load("legion", f"{app}/legion.py"); L.ALONE = True; L.keep(f"{state}/settings.json", {"head": "box"}); box = L.Box(state, port=0, folder=f"{state}/docs", alone=True)
 threading.Thread(target=box.run, daemon=True).start(); until(lambda: box.renew)
 def signed(who, method, path, body=b""):
     import http.client
