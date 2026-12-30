@@ -1,0 +1,20 @@
+// bake.mjs OUT.bin: draws the wall's scenes, once, and packs them for the app (../app/ui/punch.bin, laid down by punch.js there). Only what changes from picture to picture is kept. Without a container: node bake.mjs ../app/ui/punch.bin, about half a minute on a fast PC and some three on the Go.
+// To be run after the arm, the stones, the papers (../app/ui/charms.js) or the bricks have changed.
+import fs from "fs"; import zlib from "zlib"; import {picture, W, H, N, Y0, Y1} from "./scene.mjs"; import * as R from "./round.mjs"
+const FPS = 24, SHORT = Math.round(2.2 * FPS), LONG = 4 * FPS, bare = S => ({...S, bare: 1, papers: undefined})          // the papers hang on the wall in the app itself, only the arm's scene brings its own, for it tears them
+// every scene: how long it is, what it looks like in its k-th moment, and on which wall it ends
+const SCENES = {}; for (const M of [1, 2, 3]) { SCENES["rest" + M] = {long: 1, at: () => bare({M, heat: R.REST[M]})}; for (let n = 0; n < 3; n++) SCENES[`light${M}${n}`] = {long: SHORT, at: k => bare(R.light(R.eased(k / FPS), M, n)), to: M} }
+for (const M of [2, 3]) SCENES["big" + M] = {long: LONG, at: k => bare(R.big(R.eased(k / FPS), M)), to: M}; SCENES.breaks = {long: Math.round(R.WHEN.end * FPS), at: k => R.state(R.paced(k / FPS))}
+// all pictures; the same moment twice is drawn once
+const drawn = {}, all = []; R.state(1.9); for (const [name, s] of Object.entries(SCENES)) { let was = null; drawn[name] = Array.from({length: s.long}, (_, k) => { const t = (name === "breaks" ? R.paced : R.eased)(k / FPS); if (t !== was) { was = t; all.push(picture(s.at(k)).slice(Y0 * W, Y1 * W)) } return all.length - 1 }) }
+// their colours. Of more than 255 the rarest take the one that is nearest to them
+const count = new Map(); for (const p of all) for (const c of p) count.set(c, (count.get(c) || 0) + 1); const split = c => [c & 255, c >> 8 & 255, c >> 16 & 255], by = [...count].sort((a, b) => b[1] - a[1]).map(e => e[0]), keep = by.slice(0, 255), to = new Map(keep.map((c, i) => [c, i + 1])), near = (a, b) => Math.abs(a[0] - b[0]) * 3 + Math.abs(a[1] - b[1]) * 5 + Math.abs(a[2] - b[2]) * 2
+for (const c of by.slice(255)) { const a = split(c); let m = 1e9, w = 0; keep.forEach((d, i) => { const q = near(a, split(d)); if (q < m) { m = q; w = i + 1 } }); to.set(c, w) } const dots = all.map(p => Uint8Array.from(p, c => to.get(c)))
+const bytes = [], num = v => { while (v > 127) { bytes.push(v & 127 | 128); v >>= 7 } bytes.push(v) }
+// one picture: how many pieces change, and for each how far it is from the last one, how long it is, its colours. A gap of up to three dots is written along
+const change = (was, now) => { const runs = []; let last = 0; for (let j = 0; j < now.length; j++) { if (was && was[j] === now[j]) continue; let e = j + 1, q = j + 1; while (q < now.length && q - e < 4) { if (!was || was[q] !== now[q]) e = q + 1; q++ } runs.push([j - last, now.slice(j, e)]); last = e; j = e - 1 } num(runs.length); for (const [s, d] of runs) { num(s); num(d.length); for (const v of d) bytes.push(v) } }
+const scenes = {}; for (const [name, s] of Object.entries(SCENES)) { scenes[name] = [bytes.length, s.long]; if (s.long === 1) { change(null, dots[drawn[name][0]]); continue }
+  // the first picture is written whole, so a scene may begin on whatever wall there is; the last is the wall at rest
+  let was = null, stays = 0; drawn[name].forEach((i, k) => { const now = k === s.long - 1 && s.to ? dots[drawn["rest" + s.to][0]] : dots[i]; if (was && was.every((v, j) => v === now[j])) { stays++; return } num(stays); change(was, now); was = now; stays = 1 }); num(stays); num(0) }
+const two = v => v.toString(16).padStart(2, "0"), head = Buffer.from(JSON.stringify({colours: keep.map(c => split(c).map(two).join("")).join(""), scenes})), out = zlib.deflateSync(Buffer.concat([Buffer.from([head.length & 255, head.length >> 8]), head, Buffer.from(bytes)]), {level: 9})
+fs.writeFileSync(process.argv[2], out); console.log(`${all.length} pictures, ${by.length} colours, ${(bytes.length / 1e6).toFixed(1)} MB, packed ${(out.length / 1e6).toFixed(1)} MB`)
