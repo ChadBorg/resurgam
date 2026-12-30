@@ -9,10 +9,10 @@ await at(() => {
   M.layers.ask = async () => "film"
   window.pages = {"a folder": () => { const P = M.filesPage("box:/Documents"); M.open(P); P.load() }, "what passed through": () => M.open(M.ledgerPage()), "the search": () => M.search()}
   window.home = async () => { takes = 0; says = null; await M.device("box"); await sleep(60) }
-  // Looks at every picture the page paints, from the press on: when the waiting line was to be seen, what else was said, and when the list was there
+  // For at least ms, and on a busy computer until there is something to see. Looks at every picture the page paints, from the press on: when the waiting line was to be seen, what else was said, and when the list was there
   window.look = async (go, ms) => {
     const t0 = performance.now(), o = {line: [], said: "", list: null}, e = document.querySelector(".nothing"); go()
-    while (performance.now() - t0 < ms) { await new Promise(r => requestAnimationFrame(r)); const t = Math.round(performance.now() - t0), words = e.hidden ? "" : e.querySelector("p")?.textContent || ""; if (/ \.\.\.$/.test(words)) o.line.push(t); else if (words) o.said ||= words; if (o.list == null && M.list.n > 0 && M.page.count() > 0) o.list = t }
+    while (performance.now() - t0 < ms || o.list == null && !o.said && performance.now() - t0 < 6000) { await new Promise(r => requestAnimationFrame(r)); const t = Math.round(performance.now() - t0), words = e.hidden ? "" : e.querySelector("p")?.textContent || ""; if (/ \.\.\.$/.test(words)) o.line.push(t); else if (words) o.said ||= words; if (o.list == null && M.list.n > 0 && M.page.count() > 0) o.list = t }
     return {first: o.line[0] ?? null, last: o.line.at(-1) ?? null, said: o.said, list: o.list}
   }
 })

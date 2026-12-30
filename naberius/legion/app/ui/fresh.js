@@ -79,6 +79,6 @@ Object.assign(Main.prototype, {
   versionRow() {
     const v = () => this.st.version || {}
     return Shell.update && ["Version", () => here(v()) ? `${called(v().there)} is ready` : v().step === "fetching" ? "a new one comes" : v().step === "putting" ? "going in now" : !v().number ? "" : v().may ? called(v().number) : called(v().number) + ", needs a yes", () => this.open(this.versionPage()), "shed",
-      () => [`This is version ${called(v().number)}${from(v().date) && `, from ${from(v().date)}`}.`, v().may ? "New ones come from the mother box and go in when you've left Legion." : "So that new ones go in by themselves, Android wants a yes from you, once.", "Press here to check for a new one, or to put it in now.", v().words].filter(Boolean).join(" ")]
+      () => [`This is version ${called(v().number)}${from(v().date) && `, from ${from(v().date)}`}.`, v().may ? "New ones come from the mother box and go in when you've left Legion." : "So that new ones go in by themselves, Android wants a yes from you, once.", "Press here to check for a new one, or to put it in now.", v().words].filter(Boolean).join(" "), false, "Open"]
   }
 })

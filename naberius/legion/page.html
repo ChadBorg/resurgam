@@ -62,7 +62,7 @@ header>div{flex:1;min-width:0}#ill{background:none;color:var(--quiet);font-weigh
 <footer><div id="to" role="group" aria-label="Where it goes"><span>Goes to</span></div>
 <form id="say"><textarea id="words" rows="1" maxlength="4000" placeholder="What should it do?" aria-label="What should the mother box do?" enterkeyhint="send" autocapitalize="sentences"></textarea><button id="go">Do it</button></form></footer>
 </div>
-<section id="ills" role="dialog" aria-modal="true" aria-label="What didn't work" hidden><header><div><h1>What didn't work</h1><div class="where">Today and the 7 days before</div></div><button id="back" type="button" class="calm">Close</button></header><main id="illlist"></main></section>
+<section id="ills" role="dialog" aria-modal="true" aria-label="What didn't work" hidden><header><div><h1>What didn't work</h1><div class="where">The last 7 days</div></div><button id="back" type="button" class="calm">Close</button></header><main id="illlist"></main></section>
 <div id="out" hidden><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><h2>This page is closed</h2><p>Ask Naberius on the Go for the phone page, then point this phone's camera at the code he shows.</p></div>
 <script>
 "use strict";
@@ -176,9 +176,15 @@ function draw(down) {
     before = c.at
   }
   hints(!all.length && !!turn)
-  $("heads").replaceChildren(...(lost > 1 ? ["Not connected"] : heads.length ? heads.filter(h => h.head != "phone").flatMap((h, i) => [i ? " · " : "", el("b", h.on ? "on" : "", (NAME[h.head] || "?") + (h.on ? h.battery != null ? ` ${h.battery}%` : "" : " off"))]) : ["One moment"]))
+  $("heads").replaceChildren(...(lost > 1 ? ["Not connected"] : heads.length ? heads.filter(h => h.head != "phone").flatMap((h, i) => [i ? " · " : "", device(h)]) : ["One moment"]))
   if (changed && low) list.scrollTop = list.scrollHeight
   if (!document.hidden) for (const e of errands.values()) if ((e.state == "done" || e.state == "failed") && !(e.seen || []).includes("phone") && !busy["seen" + e.id]) { busy["seen" + e.id] = 1; call(`/took/${e.id}`, {}).catch(() => delete busy["seen" + e.id]) }
+}
+// How its battery is, in one word: "charging", "resting" (off the charger, full or held at its limit), "unknown" (it's away, or older and doesn't say), "" (it has none)
+const power = h => h.head == "box" ? "" : h.charging === true ? "charging" : h.charging === false ? "resting" : "unknown"
+function device(h) {
+  const b = el("b", h.on ? "on" : "", (NAME[h.head] || "?") + (h.on ? h.battery != null ? ` ${h.battery}%` : "" : " off"))
+  b.setAttribute("data-power", power(h)); return b
 }
 const asks = e => e.state == "asking" && e.question ? 1 : 0
 function hints(show) {
@@ -264,7 +270,7 @@ function save(url, name) { const a = el("a"); a.href = url; a.download = name ||
 // What didn't work: the PC's list, by day, and the letter for the one who mends Legion. It goes only when somebody presses here, and the first one is read whole before.
 const ill = {all: null, words: "", mark: "", every: 0, open: false}, letters = {}, notes = {}, sends = {}
 const dayOf = t => { const d = new Date(t * 1000), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
-const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(now - 86400) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
+const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(new Date(now * 1000).setHours(-12) / 1000) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
 const clockOf = wall => oclock(new Date(wall + "Z"), "UTC")        // the time of the place where it happened, wherever this phone is now
 const some = (n, what) => `${n} ${what}${n == 1 ? "" : "s"}`
 const capital = s => s[0].toUpperCase() + s.slice(1)
@@ -296,7 +302,7 @@ function paint() {
   if (ill.words) out.push(el("p", "wrong", ill.words))
   if (!a) { if (!ill.words) out.push(el("p", "when", "One moment")) }
   else {
-    if (!a.days.length) out.push(el("p", "", "Nothing. Neither today nor in the 7 days before."))
+    if (!a.days.length) out.push(el("p", "", "Nothing in the last 7 days."))
     for (const d of a.days) out.push(dayCard(d, a, there))
     for (const h of ["go", "thor"]) if (h in (a.heard || {}) && !(a.heard[h] && a.clock - a.heard[h] < 900)) out.push(el("p", "when", a.heard[h] ? `${capital(YOUR[h])} was last heard ${when(a.heard[h])}. What didn't work there since then comes when it's back.` : `${capital(YOUR[h])} hasn't been heard yet.`))
     if (a.left) out.push(el("p", "when", `${some(a.left.files, "file")} (${size(a.left.size)}) ${a.left.files == 1 ? "lies" : "lie"} on the PC that Legion can't pass on, because its note about ${a.left.files == 1 ? "it" : "them"} is damaged. The folder: ${a.left.at}`))

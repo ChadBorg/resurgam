@@ -23,9 +23,9 @@ module.exports = async t => {
     const orders = (await t.world("count")).orders; await bend({rate: 2_000_000}); await send(m, 230); await until(async () => (await lot())[0] >= 100, 10); await bend({slow: 1, late: 6}); await until(async () => (await t.world("count")).orders > orders + 1, 30); await wait(1200); await ends(); await bend({rate: 0, slow: 0, late: 0});
     want("the app ends while the PC is being asked for the next hundred: 230 arrive", await until(async () => (await lot())[2] === 230, 60), [await lot(), await waiting()]); await wait(1000); want("and none of them twice", String(await lot()) === "230,230,230", await lot()); await clean();
 
-    // Stopped is stopped
+    // Stopped is stopped. An order that was on its way to the PC in that moment may still turn up in the list, but stopped, and nothing of it is copied
     await bend({rate: 300_000}); await send(m, 230); await asked(); await m.evaluate(() => main.stops()); await until(() => m.evaluate(() => !main.open_().length), 15); const stood = await lot(); await ends(); await bend({rate: 0}); await wait(5000);
-    want("stopped, and then the app ends: nothing of it comes back", (await lot())[0] === stood[0] && (await lot())[2] <= stood[2] && await waiting() === 0 && !(await heard(m)).some(w => /waiting/.test(w)), [stood, await lot(), await heard(m)]); await clean();
+    want("stopped, and then the app ends: nothing of it comes back", (await lot())[2] <= stood[2] && await m.evaluate(() => !main.open_().length) && await waiting() === 0 && !(await heard(m)).some(w => /waiting/.test(w)), [stood, await lot(), await heard(m)]); await clean();
 
     // A game has the upper screen, so the files are below. Then the cave comes back there, and what waits stays with that page
     await screen("first", false); await until(() => low.evaluate(() => !!window.main?.page?.files), 10); await bend({rate: 300_000}); await send(low, 230); await until(() => low.evaluate(() => main.behind > 0 && main.behind <= 130 && main.jobs.size >= 100), 10); await screen("first", true); await until(async () => await waiting() > 0, 8); await low.reload(); await begun(low);

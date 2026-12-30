@@ -9,11 +9,15 @@ import android.app.NotificationManager;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.hardware.Sensor;
@@ -27,6 +31,7 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.OpenableColumns;
@@ -94,8 +99,75 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         shell = new Shell(this, this, new Shrink());
         pad = new Pad(shell);
         shell.stage.moved = () -> main.post(this::place);
-        room = new Room(app, main, what -> shell.on(() -> shell.sense(what)));
+        room = new Room(app, main, new Room.Hears() {
+            @Override public void sense(JSONObject what) {
+                shell.on(() -> shell.sense(what));
+            }
+
+            @Override public void power() {
+                shell.on(shell::power);
+            }
+        });
         app.getSystemService(DisplayManager.class).registerDisplayListener(this, main);
+        final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {          // the rings round the sticks go back even then
+            shell.fire.falls();
+            if (before != null) before.uncaughtException(t, e);
+        });
+    }
+
+    // ---------------------------------------------------------------- the rings round the sticks
+
+    static String LAMPS = "/sys/class";
+    /** The other app that colours the rings: it's only asked for, and shown to the owner in Android's settings. */
+    private static final String OTHER = "com.moonbench.bifrost";
+    private static final String[] MADE = {"joystick_led_light_picker_color", "joystick_light_enabled", "led_light_brightness_percent"};
+    private boolean lit;                                // Legion is what the owner has before them, and the screen is on
+    private final ContentObserver menu = new ContentObserver(main) {
+        @Override public void onChange(boolean self) {
+            shell.fire.owns();
+        }
+    };
+    private final BroadcastReceiver light = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (!waits) return;                         // on, off and on again: two of them may be on their way
+            waits = false;
+            app.unregisterReceiver(this);
+            shell.fire.light();
+        }
+    };
+    private boolean waits;                              // for the screen to come on again
+
+    @Override public File lamps() {
+        return new File(LAMPS);
+    }
+
+    @Override public String made(String name) {
+        try {
+            if (!name.equals("other")) return Settings.System.getString(app.getContentResolver(), name);
+            ApplicationInfo i = app.getPackageManager().getApplicationInfo(OTHER, 0);
+            return i.enabled && (i.flags & ApplicationInfo.FLAG_STOPPED) == 0 ? "1" : "";
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            return null;                                // the app isn't there, or this Android tells nobody
+        }
+    }
+
+    /** They're ours only while one of our windows has the buttons: another app may be on one of the two screens. Only on the main thread. */
+    private void lights() {
+        boolean on = app.getSystemService(PowerManager.class).isInteractive();
+        boolean yes = on && (front != null && front.started && front.hasWindowFocus() || cave != null && cave.started && cave.hasWindowFocus());
+        if (yes != lit) {
+            ContentResolver all = app.getContentResolver();
+            if (yes) for (String name : MADE) all.registerContentObserver(Settings.System.getUriFor(name), false, menu);
+            else all.unregisterContentObserver(menu);
+        }
+        if (yes == lit) return;
+        lit = yes;
+        if (!yes && !on && !waits) {
+            app.registerReceiver(light, new IntentFilter(Intent.ACTION_SCREEN_ON), null, main);
+            waits = true;
+        }
+        shell.fire.front(yes, !on);
     }
 
     // ---------------------------------------------------------------- the page's own files
@@ -157,6 +229,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     /** Opens or closes the second page, as it should be now. May be called at any time. */
     void settle() {
         sense();
+        lights();
         String how = kept("second");
         Display there = other();
         boolean off = how.equals("off"), up = front != null && front.started;
@@ -238,6 +311,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     void went(Cave c) {
         sense();
+        lights();
         if (c.isFinishing()) return;
         main.postDelayed(() -> {                        // a game, or the owner, has that screen: it isn't taken back
             Display d = c.where();
@@ -310,6 +384,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     }
 
     void focused(Sheet s) {
+        lights();
         if (typing == s) s.post(s::keyboard);
         typing = null;
     }
@@ -317,6 +392,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     /** One of our windows lost the buttons. If the other one hasn't got them, somebody else has, and nobody here would hear that a stick or a button is let go of. */
     void unfocused() {
         main.postDelayed(() -> {
+            lights();
             if (!(front != null && front.hasWindowFocus() || cave != null && cave.hasWindowFocus())) shell.sight.loose();
         }, 200);
     }
@@ -462,8 +538,8 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void allow(String what, Later then) {
         main.post(() -> {
             Screen h = host();
-            boolean touch = what.equals("touch"), ok = h != null && (touch || what.equals("sign")) && settings(h, touch ? new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) : new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
-            then.got(Text.object("ok", ok, "words", !ok ? "Android's settings don't open from here." : touch ? "Pick Legion there and turn it on. If Android says no: Settings, Apps, Legion, the three dots on top, Allow restricted settings. Then once more." : ""));
+            boolean touch = what.equals("touch"), rings = what.equals("rings"), ok = h != null && (touch || rings || what.equals("sign")) && settings(h, touch ? new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) : rings ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + OTHER)) : new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.getPackageName())));
+            then.got(Text.object("ok", ok, "words", !ok ? "Android's settings don't open from here." : touch ? "Pick Legion there and turn it on. If Android says no: Settings, Apps, Legion, the three dots on top, Allow restricted settings. Then once more." : rings ? "Press Force stop or Uninstall there, then come back." : ""));
         });
     }
 
@@ -568,7 +644,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public void forget() {
         Vault.forget();
         SharedPreferences.Editor e = kept.edit().clear();
-        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "cave", "drives", "notify", "version", "shown", "sparing", "ear"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
+        for (String s : new String[] {"second", "swapab", "swapped", "feel", "sound", "cave", "drives", "notify", "version", "shown", "sparing", "ear", "lit", "fire", "firecard", "firebright", "firehue", "firewild", "firequick", "fireto"}) if (!kept(s).isEmpty()) e.putString(s, kept(s));
         e.apply();
         store.empty();
         main.post(() -> WebStorage.getInstance().deleteAllData());
@@ -577,6 +653,21 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     @Override public int battery() {
         int n = app.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
         return n >= 0 && n <= 100 ? n : -1;
+    }
+
+    @Override public String charging() {
+        String known = room.charging();
+        if (known != null) return known;
+        Intent i = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));      // the first question goes out before the room has heard anything
+        return i == null ? "" : Room.charging(i);
+    }
+
+    @Override public void power(boolean on) {
+        main.post(() -> room.line(on));
+    }
+
+    String dump() {
+        return shell.dump() + ", " + room.dump();
     }
 
     @Override public void vibrate(int ms) {

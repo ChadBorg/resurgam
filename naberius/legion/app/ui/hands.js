@@ -9,9 +9,14 @@ const MOUSE = [[["rs", "pointer"], ["ls", "scroll"], ["b r2", "click, hold to dr
 const btn = (words, run) => el("button", {class: "btn", onclick: () => { Shell.feel?.("tap"); run() }}, words)
 // F1 to F12, by the numbers of Shell.steer.key
 const F = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88]
+// What they have chosen for the lower screen. It outlives the hands, for the files take this page while a game has the upper screen, and the page, which may be loaded anew. With the app it's over
+const CHOSEN = {keyboard: true, row: false}, keeps = (k, on) => { CHOSEN[k] = on; try { sessionStorage.setItem("hands", JSON.stringify(CHOSEN)) } catch { /* then until the page ends */ } }
+try { Object.assign(CHOSEN, JSON.parse(sessionStorage.getItem("hands"))) } catch { /* nothing was chosen yet */ }
 export class Hands {
   // keyboard: they want ours. It comes whenever the controller turns to the mouse, and once put away it stays away until then or until Y
-  constructor(root) { this.root = root; this.held = new Set(); this.keyboard = true; this.unseen = () => { if (document.hidden) this.lets() }; document.addEventListener("visibilitychange", this.unseen) }
+  constructor(root) { this.root = root; this.held = new Set(); this.unseen = () => { if (document.hidden) this.lets() }; document.addEventListener("visibilitychange", this.unseen) }
+  get keyboard() { return CHOSEN.keyboard } set keyboard(on) { keeps("keyboard", on) }
+  get row() { return CHOSEN.row } set row(on) { keeps("row", on) }
   // The files take this page: nothing stays held, and nothing goes on listening
   ends() { this.covers = null; this.lets(); document.removeEventListener("visibilitychange", this.unseen); this.board?.ends?.() }
   show(s) {
@@ -80,7 +85,7 @@ export class Hands {
       const was = all.get(p.pointerId); if (!was) return; const dx = p.clientX - was[0], dy = p.clientY - was[1], way = Math.hypot(dx, dy); if (way < 1) return          // small steps add up instead of being rounded away
       all.set(p.pointerId, [p.clientX, p.clientY]); far += way; if (all.size > 1) return Shell.steer.wheel(-dx * 4, dy * 4); const quick = 1.6 + Math.min(2.4, way / 9); Shell.steer.move(dx * quick, dy * quick)
     })
-    const up = p => { if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && performance.now() - begun < 300) Shell.steer.click(most > 1 ? 1 : 0); held = false }
+    const up = p => { if (!all.delete(p.pointerId) || all.size) return; clearTimeout(wait); if (held) Shell.steer.click(0, false); else if (p.type === "pointerup" && far < 8 && (most < 2 || performance.now() - begun < 300)) Shell.steer.click(most > 1 ? 1 : 0); held = false }
     e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up)
   }
 }
