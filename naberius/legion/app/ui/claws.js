@@ -61,7 +61,7 @@ const shapes = (s, l) => { for (const [m, lift, p, w] of l) w ? s.line(p, w, M[m
 /* The glove, a sheet as large as the stage, its dots where they are in the picture.
    only: names of plates or of GROUPS, "sleeve" is the bulge under the claws at the cuff. Without it everything.
    flip: turned over, for the arm on the right.
-   beat: 0 to 1, how brightly the stone beats.
+   beat: 0 to 1, how brightly the stone beats. Between .5 and 1 its white core shrinks and the light in it draws back to that.
    run: so many dots from the stone the light has got in the cracks; without it they lie as they are. long: so many dots of them glow behind its front. With 18 it has gone through all of them at FAR.
    open: how far the claws are spread, 0 as in the still, 1 wide, below 0 closer together.
    same: its steel, its blood and its edge keep the tones they have in the picture that was called perfect, whatever light it hangs in; only the black, the red and his sleeve are left to the cave.
@@ -74,12 +74,12 @@ export function glove({only = null, flip = false, beat = 0, run = null, long = 1
     for (let i = 0; i < at.length; i++) if (all[i] && (!want || want.has(all[i] - 1 >> 6))) at[i] = all[i]
     let came = null, bare = new Uint8Array(W * H); for (let i = 0; i < BARE.length; i += 2) bare[BARE[i + 1] * W + BARE[i]] = 1
     const tone = i => at[i] - 1 & 63, plate = i => at[i] - 1 >> 6, tint = (i, t) => { at[i] = (at[i] - 1 & ~63) + t + 1 }, redder = (i, by, least) => { const t = REDS.indexOf(tone(i)); if (t >= least) tint(i, REDS[Math.min(4, t + by)]) }
-    const up = Math.round(beat * 2), [gx, gy] = POINTS.gem
+    const up = beat > .5 ? 2 : Math.round(beat * 2), full = Math.min(1, beat * 2 - 1), [gx, gy] = POINTS.gem
     if (up > 0) {          // the stone beats: every facet of it one step brighter, the lines between them stay, white is only the core. And what looks at it close by has a red edge; the plates stay black
       const was = at.slice(), red = i => was[i] && was[i] - 1 >> 6 === GEM ? REDS.indexOf(was[i] - 1 & 63) : -1
-      for (let i = 0; i < at.length; i++) if (red(i) > 0) { const x = i % W - CORE[0], y = (i / W | 0) - CORE[1], a = x * .92 - y * .38, b = x * .38 + y * .92, core = (a / CORE[2]) ** 2 + (b / CORE[3]) ** 2, r = red(i), cut = r === 2 && [i - 1, i + 1, i - W, i + W].some(j => red(j) === 3); if (core < (r > 1 ? 1 : .42)) tint(i, REDS[up > 1 ? 4 : 3]); else if (up > 1 && r < 3 && !cut) tint(i, REDS[core < 1.9 && r === 1 ? 3 : r + 1]) }
+      for (let i = 0; i < at.length; i++) if (red(i) > 0) { const x = i % W - CORE[0], y = (i / W | 0) - CORE[1], a = x * .92 - y * .38, b = x * .38 + y * .92, core = (a / CORE[2]) ** 2 + (b / CORE[3]) ** 2, r = red(i), cut = r === 2 && [i - 1, i + 1, i - W, i + W].some(j => red(j) === 3); if (core < (r > 1 ? 1 : .42)) tint(i, REDS[up > 1 && core < full * (r > 1 ? 1 : .42) ? 4 : 3]); else if (up > 1 && r < 3 && !cut && (full === 1 || core < 1 + 4 * full)) tint(i, REDS[core < 1.9 && r === 1 ? 3 : r + 1]) }
       for (let i = 0; i < at.length; i++) if (red(i) > 0 && red(i) < 3 && tone(i) === REDS[up > 1 ? 4 : 3] && up > 1 && [i - 1, i + 1, i - W, i + W].filter(j => tone(j) === REDS[4]).length < 2) tint(i, REDS[3])          // no single white dot beside the core
-      for (let y = gy - 24; y < gy + 25; y++) for (let x = gx - 28; x < gx + 29; x++) { const i = y * W + x; if (!was[i] || !EDGED.includes(was[i] - 1 & 63)) continue; const dx = gx - x, dy = gy - y, far = Math.hypot(dx / 1.25, dy) - 8; if (far > 12) continue; const j = i + (Math.abs(dx) > Math.abs(dy) * .5 ? Math.sign(dx) : 0) + (Math.abs(dy) > Math.abs(dx) * .5 ? Math.sign(dy) * W : 0); if ((was[j] - 1 & 63) === REDS[0] || (was[j] - 1 & 63) === BACK) tint(i, REDS[up > 1 && far < 6 ? 2 : 1]) }
+      for (let y = gy - 24; y < gy + 25; y++) for (let x = gx - 28; x < gx + 29; x++) { const i = y * W + x; if (!was[i] || !EDGED.includes(was[i] - 1 & 63)) continue; const dx = gx - x, dy = gy - y, far = Math.hypot(dx / 1.25, dy) - 8; if (far > 12) continue; const j = i + (Math.abs(dx) > Math.abs(dy) * .5 ? Math.sign(dx) : 0) + (Math.abs(dy) > Math.abs(dx) * .5 ? Math.sign(dy) * W : 0); if ((was[j] - 1 & 63) === REDS[0] || (was[j] - 1 & 63) === BACK) tint(i, REDS[up > 1 && far < 6 * full ? 2 : 1]) }
     }
     if (run !== null) for (let i = 0; i < VEINS.length; i += 3) { const d = run - VEINS[i], k = VEINS[i + 2] * W + VEINS[i + 1]; if (at[k] && d >= 0 && d < long) redder(k, d < 7 ? 2 : 1, 0) }
     if (open) {          // what lies still first, then finger over finger. The black between them draws back to the fingers as they part, so one sees through; close to them it stays, or they'd lose their edge
