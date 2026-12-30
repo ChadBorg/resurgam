@@ -39,9 +39,13 @@ const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "join
 export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (SHOOTS || !GUN.includes(n)) && (TEARS || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The recordings of the wall. They're only fetched where the wall is (walled.js)
 export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[1])))]
+// Whether one hears the wall: the owner's own switch in the settings, kept in the store both pages share. It's read anew for every sound: the word from the upper page (below.js, told) can get lost while this one sleeps, and then it would stay silent for good after it was switched on again. own: only if nothing can be kept
+let own = null
+export const STRIKES = {get sounds() { if (own !== null) return own; try { return JSON.parse(localStorage.getItem("wall")) !== false } catch { return true } }, set sounds(v) { own = null; try { localStorage.setItem("wall", JSON.stringify(!!v)) } catch { own = !!v } }}
+const DIES = 200, LAST = 40          // DIES: ms, how fast what's just being heard of the wall goes when it's switched off. LAST: so many of its sounds are remembered for that
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
-  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.loops = []; this.burning = null; this.ready = false; this.waits = true; this.until = {}; this.much = this.fires = 1 }          // waits: his recordings are still being loaded. much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever
+  constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.going = {}; this.struck = []; this.loops = []; this.burning = null; this.ready = false; this.waits = true; this.until = {}; this.much = this.fires = 1 }          // waits: his recordings are still being loaded. much: how loud he is just now, fires: how loud what is always there is, 0: the cave holds its breath. 1: as ever
   async start() { let ok = false; try { ok = !!(await Shell.sounds?.(WALLED ? [...new Set([...FILES, ...STRUCK])] : FILES))?.ok } catch { /* silent then */ } this.waits = false; this.ready = ok && !this.over; if (this.ready && !this.life.asleep) this.fills() }
   fills() { if (!this.ready || this.loops.length || !this.fires) return; const k = this.filled = this.fires; this.loops = ALWAYS.map(([name, volume, pan, rate]) => Shell.sound(name, {volume: volume * k, pan, rate, loop: true, fade: 900})); this.until = {breath: 40, drop: 200} }
   empties(fade = 2500) { for (const id of this.loops) Shell.hush(id, fade); this.loops = []; this.cools(fade) }
@@ -56,7 +60,9 @@ export class Ear {
     return id
   }
   // The wall: what falls between these two seconds of one of its scenes. Only while the sound of over there is off
-  strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) Shell.sound(name, {volume, pan, rate}) }
+  strikes(scene, from, to) { if (!this.ready || !this.wall) return; for (const [at, name, volume, pan, rate] of WALL[scene.replace(/^light.*/, "light")] || []) if (at >= from && at < to) { if (!STRIKES.sounds) return; this.struck.push(Shell.sound(name, {volume, pan, rate})); if (this.struck.length > LAST) this.struck.shift() } }
+  // Its switch has been pressed. Off: what is being heard of it just now fades, also in the middle of the arm's scene; the pictures go on. On: from the next sound on
+  walls(on) { STRIKES.sounds = on; if (!on) for (const id of this.struck.splice(0)) Shell.hush(id, DIES) }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
     if (!this.ready) return; const l = this.life; if (l.asleep || this.quiet) { if (this.loops.length) this.empties(this.quiet ? 500 : 2500); return } if (this.loops.length && this.filled !== this.fires) this.empties(this.fires ? 900 : 350); if (!this.loops.length) this.fills()
