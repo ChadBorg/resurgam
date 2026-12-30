@@ -62,7 +62,7 @@ Object.assign(Main.prototype, {
     const day = v => { const s = M.st?.version, d = s && called(s.number) === v.number && s.date || v.date, y = d.slice(0, 4); return from(d) + (+y === new Date().getFullYear() ? "" : ", " + y) }
     const turns = i => {
       const v = all[i].v, L = M.list, is = K.open.has(v.number), h = all.findIndex(r => r.v === v); if (is) K.open.delete(v.number); else { K.open.add(v.number); dropped = {v, t: performance.now()} }
-      L.i = h; laid = ""; lays(); const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide()
+      L.i = h; laid = ""; lays(); K.at = all[h]; const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide()
     }
     const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
       where: () => (lays(), K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i] },
