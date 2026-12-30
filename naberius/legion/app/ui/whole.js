@@ -26,10 +26,10 @@ export const joins = (r, room) => {
   if (wide(w, "600 18.5px Chakra") + right + 12 < room) { a.firstChild.textContent = w; b.remove() }
 }
 // What belongs to the line one is on: the words beside the buttons and the right side. When the light moves on they close, and a moment after the line itself one can read them
-const AFTER = 230
+const AFTER = 230, EARLY = 100
 export class Follows {
-  // here: is somebody on a line at all, and is what stands at the right about it?
-  constructor(here) { this.here = here; this.caps = new Map(); this.side = null; this.told = false; this.at = "" }
+  // here: is somebody on a line at all, and is what stands at the right about it? name: the spell of the line itself
+  constructor(here, name) { this.here = here; this.name = name; this.caps = new Map(); this.side = null; this.told = false; this.at = "" }
   // The word beside a button. Its spell is kept, for the row is laid several times until it fits
   cap(w) { if (stays(w)) return w; let s = this.caps.get(w); if (!s) { this.caps.set(w, s = spell(w, {deep: true})); if (this.told) this.shows(s) } return s.e }
   shuts(s) { s.lit = false; s.settles() }
@@ -39,8 +39,11 @@ export class Follows {
     if (at === this.at) return; this.at = at; this.told = false; clearTimeout(this.t)
     for (const s of this.caps.values()) if (s.e.isConnected) s.light(false, hurry); else this.shuts(s)
     for (const s of this.side?.casts || []) this.shuts(s)
-    this.t = setTimeout(() => { this.told = true; for (const s of this.caps.values()) if (s.e.isConnected) s.light(true); this.opens() }, AFTER)
+    // The name comes first, however quick or slow the machine is: what belongs to it only begins to turn when the name is nearly there. EARLY: less than the shortest word takes
+    let n = 40; const go = () => { const w = n-- > 0 ? this.waits() : 0; if (w > 0) { this.t = setTimeout(go, w); return } this.told = true; for (const s of this.caps.values()) if (s.e.isConnected) s.light(true); this.opens() }
+    this.t = setTimeout(go, AFTER)
   }
+  waits() { const s = this.name(); return !s || !s.on || s.told ? 0 : s.run?.to ? Math.max(0, s.run.told - EARLY - performance.now()) : 25 }
   opens() { if (this.told && this.side && this.here()) for (const s of this.side.casts || []) s.light(true); else for (const s of this.side?.casts || []) s.light(false) }
   // The right side has been written. The name there turns like the line itself, the lines below it are simply there, one word after the other: that many reels at once would only be restless, and dear
   wrote(side) { this.side = side; let n = 0; casts(side, e => e.closest("h2") ? {} : {snap: true, quiet: true, late: 16 * n++}, true); if (this.told && this.here()) for (const s of side.casts) s.light(true) }
