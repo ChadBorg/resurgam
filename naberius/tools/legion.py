@@ -3718,7 +3718,7 @@ class Box:
         end, now, ticket = time.monotonic() + (0 if q.get("quick") else hold), time.time(), object()
         one = self.one.knows(who, q)
         with self.news, self.one.line((who, False), one):
-            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k in ("battery", "free") if (v := number(k)) is not None}}
+            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
             if self.sights:
                 self.sights.heard(who, q)

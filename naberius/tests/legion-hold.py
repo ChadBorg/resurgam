@@ -398,8 +398,18 @@ def there_again():
     p.off()
 
 
+def odd_numbers():
+    """A battery that can't be is left out, and so is free space nobody has."""
+    p = PC("numbers", "go")
+    def says(**more):
+        h = next(h for h in p.ask("go", "GET", "/wait?" + urllib.parse.urlencode({"v": 1, "after": 0, "quick": 1, **more}))[1]["heads"] if h["head"] == "go"); return h["battery"], h["free"]
+    want("real ones", [says(battery=b, free=f) for b, f in ((0, 0), (71, 512), (100, 20_000))], [(0, 0), (71, 512), (100, 20_000)])
+    want("others", [says(battery=b, free=f) for b, f in ((101, 1), (999999999999999, 999999999999999), ("-5", "x"))], [(None, 1), (None, None), (None, None)])
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
