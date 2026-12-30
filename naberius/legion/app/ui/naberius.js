@@ -155,7 +155,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 let steel = null          // the gauntlet, while an arm that wears it is being drawn: what its stones and its tendrils do
 const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swing: -1}          // on which side of the arm his thumb is, where it isn't the upper one
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
-function cuff(s, elbow, wrist, what, way, free, soft) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
+export function cuff(s, elbow, wrist, what, way, free, soft) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
   const k = way ? null : sleeve(s, elbow, wrist, {front: true, towards: what === "lie", long: what === "gun", free, soft})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel, null, false, k.u); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
