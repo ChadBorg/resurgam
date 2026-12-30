@@ -156,7 +156,7 @@ export function draw(stage, s) {
   // the fire that bursts out of his long gun stands behind it, and the gun is black before it
   for (const g of s.shot || []) if (g.what === "soul") { put(`soul${g.n},${g.aim}`, () => soul(g), X + Math.round(g.x), Y + Math.round(g.y), {flip: true, lift: 1}); lamps.push({x: X + g.x, y: Y + g.y, z: 26, r: g.n ? 40 : 74, k: g.n ? .7 : 1.7, own: 1}) }
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
-  caught(true)
+  caught(true); if (s.pest?.is === "struck") put("pestpapers", Pest.papers, X + Math.round(s.pest.x), Y + Math.round(s.pest.y)); if (s.pest?.is === "rises") put("pestlocked" + JSON.stringify(s.pest.on), () => Pest.locked({on: s.pest.on, aim: s.armL.gun?.aim}), X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   // the flash of his gun, what's left of the bat, and the tendons that drag its bones up to him
   for (const g of s.shot || []) { const x = X + Math.round(g.x || 0), y = Y + Math.round(g.y || 0), d = q(g.deg || 0, 1 / 6) % 360
     if (g.what === "flash") { if (!s.prey) flares(g) }          // with something before the mouth of the barrel the fire comes out behind it
