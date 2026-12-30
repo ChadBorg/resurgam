@@ -199,11 +199,11 @@ export class Below {
   // Towards us first and only then to the side: the skull with the candle stands there, and his coat has to be before it, not in it
   *steps(way) {
     const s = this.l.s, L = s.armL, {left: x, mid: m, right: y} = s, at = u => ({x: ASIDE * u, y: NEARER * clamp(u / .36)}), stands = u => { this.goes = null; Object.assign(this, {dx: at(u).x, dy: at(u).y}); Object.assign(s, {away: false, stands: 0, up: 24}) }, turned = (turn, u) => { Object.assign(s, {away: true}); this.goes = {t: null, turn, ...at(u)} }
-    // Nobody walks off in one moment: the arm comes to the body, the heads go down a little and the weight goes over, and only then the first foot leaves the ground. And the same backwards when he stands still
+    // Nobody walks off in one moment: the arm comes to the body, the heads go down a little and the weight goes over, and only then the first foot leaves the ground. And the same backwards when he stands still. While he watches, the arm stays half way in: further out his ring would be in the candle
     const arm = k => { set(L, [lerp(56, 48, k), lerp(-52, -50.4, k)], [lerp(56, 47, k), lerp(-29, -33, k)], "hang", {how: 0, out: 0, roll: 0}); for (const h of [x, m, y]) h.y = R(k); x.x = R(lerp(5, 1, k)) }, from = way > 0 ? 0 : 1
-    for (const k of [.5, 1]) { stands(from); arm(k); yield 1 } for (const t of [.2, .4]) { turned(t, from); yield 1 }
+    for (const k of [way > 0 ? .5 : .75, 1]) { stands(from); arm(k); yield 1 } for (const t of [.2, .4]) { turned(t, from); yield 1 }
     s.away = true; for (let k = 1; k <= 16; k++) { const u = way > 0 ? k / 16 : 1 - k / 16; this.goes = {t: ((8 + u * 16) % 16) / 16, ...at(u)}; if (k % 8 === 0) this.l.onSound?.("step"); yield way < 0 && k > 14 ? 1 : 2 }
-    for (const t of [.4, .2]) { turned(t, 1 - from); yield 1 } for (const k of [1, .5]) { stands(1 - from); arm(k); yield 1 } arm(0); stands(1 - from)
+    for (const t of [.4, .2]) { turned(t, 1 - from); yield 1 } for (const k of [1, way > 0 ? .75 : .5]) { stands(1 - from); arm(k); yield 1 } arm(way > 0 ? .5 : 0); stands(1 - from)
   }
   plant(st, sprite, part) { let k = 0; GROWS.forEach((u, i) => { if (this.n >= T.seed + u) k = i }); sprite.call(st, part.call(st, "own10looks" + k, () => looks(k)), CX + 66, GY + 5) }          // near: his hand is behind it
   paint() {
