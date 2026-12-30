@@ -14,6 +14,7 @@ import {lives} from "./roost.js"
 import {pants, innocent} from "./quirks.js"
 import {tries} from "./dom.js"
 import {matches} from "./ringed.js"
+import {stings} from "./stings.js"
 import {has} from "./has.js"
 const TURN = Math.PI * 2, BOOK = {one: true, none: false, edge: false, lies: false, tip: null, n: 0, wide: 1, turning: 0, x: -9, y: -49, k: 0, hot: 0, glow: 1}
 export const SIT = [63, -76]                                    // where a bat sits on his arm, from the ground between his feet
@@ -112,7 +113,7 @@ export class Life extends Play {
     const iron = () => this.s.iron, sets = (e, w, what, wide) => { const deg = iron() && {53: -80, 52: -62, 47: -34, 40: -10}[w[0]]; if (deg) set(a, e, w, "swing", {roll: deg}); else set(a, e, w, what, {wide: wide || 0, ...(iron() && what === "lie" && {roll: 0})}) }, turns = [[61, -57], [53, -50], "swing", 1]
     // the elbow first, then the forearm swings, the hand comes last and opens on the way
     for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], ...(iron() ? [turns] : []), [[61, -58], [52, -53], "lie", iron() ? 1 : 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]].slice(near ? -2 : 0)) { sets(e, w, what, wide); yield P(n) }
-    for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 4], [.3, [58, -54], [31, -65], 2], [.5, [58, -55], [22, -73], 2]]) { b.turning = t; set(a, e, w, "pinch"); yield n }
+    for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 4], [.3, [58, -54], [31, -65], 2], [.5, [58, -55], [22, -73], 2]]) { b.turning = t; set(a, e, w, "pinch"); yield n; if (this.sting && t < .2) yield* stings(this, this.sting) }
     this.onSound?.("page"); b.turning = .72; set(a, [58, -55], [24, -71], "pinch"); yield 1; b.turning = .88; yield 1; b.turning = 0; b.n++
     yield 3; for (const [e, w, what, n, wide] of [[[58, -54], [34, -65], "pinch", 2], [[59, -55], [40, -62], "swing", 2], [[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", iron() ? 1 : 2, 1], ...(iron() ? [turns] : []), [[61, -56], [54, -47.6], "lie", 2, 1]]) { sets(e, w, what, wide); yield P(n) } sets(LIE.elbow, LIE.wrist, "lie")
   }
