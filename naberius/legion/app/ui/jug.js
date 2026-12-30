@@ -69,13 +69,13 @@ const HARD = new Set("5a4c46 8c7d73 bcaea3 e4dace f4ebdf 060408 050306 706784".s
 function gnaws(b, up, c) {
   const n = b.c.length, gone = new Uint8Array(n), MID = 33, WIDE = 3 + 3.6 * c.acid
   for (let x = Math.ceil(MID - WIDE); x <= MID + WIDE; x++) { const S = up(x), high = (1.5 + 8 * c.acid) * Math.sqrt(1 - ((x - MID) / (WIDE + .6)) ** 2) + 2.6 * soft(x * .8 + 3, 4) - 1.3; for (let y = Math.ceil(S) + 1; y > S - high && y > 45; y--) if (b.at(x, y) && !EYES.includes(b.at(x, y))) gone[y * W + x] = 1 }
-  for (let i = n - 1; i >= 0; i--) { const x = i % W; if (gone[i]) b.c[i] = "0a0508"; else if (b.c[i] && !HARD.has(b.c[i]) && (gone[i + W] || gone[i - 1] || gone[i + 1])) b.c[i] = gone[i + W] ? soft(x * .7, 7) > .62 ? "ff6a50" : "ee4450" : "a8323c" }
+  for (let y = 63; y > 44; y--) for (let x = MID + 8; x >= MID - 8; x--) { const i = y * W + x; if (gone[i]) b.c[i] = "0a0508"; else if (b.c[i] && !HARD.has(b.c[i]) && (gone[i + W] || gone[i - 1] || gone[i + 1])) b.c[i] = gone[i + W] ? soft(x * .7, 7) > .62 ? "ff6a50" : "ee4450" : "a8323c" }
   // the ribs belong to him: they go up and down with his body, and the hole only shows them. Where the blood stands high one sees only their upper ends, and those are straight
   const his = Math.round(50 + 5 * (1 - Math.min(1, c.rise || 0)))
   for (const [x, long, off] of RIBS) { const foot = Math.ceil(up(x)) - off, high = Math.min(his, foot - 5); for (let y = high - 2, first = true; y < Math.min(foot, high + long + 2); y++) { const X = x - (foot > 52 ? BOW[clamp(y - high, 0, 7)] : 1); if (!gone[y * W + X] || !b.at(X, y)) continue; b.c[y * W + X] = y === foot - 1 ? "8c7d73" : first ? "e4dace" : "bcaea3"; first = false } }
 }
 // Steam: ONE breath, pale and lilac like the stone, only where it leaves the hole a trace of red. A thread over his back; free of him it opens, one dot, three, five, gets holes, fades in three strengths and is gone under the teeth. In the end it tears off where he burns, and its foot goes up after it. Behind it the stone is one calm dark, that makes it soft. Never over skull, eyes or ribs. [column, how long it has been rising, which one, how long it lasts]
-const mix = (a, b, k) => [0, 2, 4].map(i => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k)).toString(16).padStart(2, "0")).join("")
+const MIXED = new Map(), mix = (a, b, k) => { const w = a + b + k; let v = MIXED.get(w); if (!v) MIXED.set(w, v = [0, 2, 4].map(i => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k)).toString(16).padStart(2, "0")).join("")); return v }
 const BARE = new Set("5a4c46 8c7d73 bcaea3 e4dace f4ebdf".split(" ").concat(EYES)), HAZE = [0, .25, .5, .82], TEARS = 9, BACK_AT = 43
 function steams(p, see, up, [x, t, n, long], on) {
   // it has its own place in the bottle and doesn't hop with him: from the hole up over his back (BACK_AT), and from there it's free
