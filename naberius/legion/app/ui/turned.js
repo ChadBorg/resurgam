@@ -28,12 +28,12 @@ export function atBooks({a, x, b = 0, wrist, hangs = false}) {
   const S = [x - AT[0], AT[1] - b], W = [x - wrist[0] - (hangs ? 1.6 * sin(a) : 0), wrist[1]]
   return [S, hangs ? [S[0] + 7.2 * (sin(a) - cos(a)), S[1] + 25.6] : bends(S, W), W]
 }
-// Lays one of his sleeves on him. y: how far down his whole upper body is. Along his side the coat is behind the sleeve: red before red has no light edge, only a dark line. The elbow and the forearm keep theirs, and a hanging arm has none at all there. Where it lies before his coat, it throws a shadow on it, down and to his back
+// Lays one of his sleeves on him. y: how far down his whole upper body is. Along his side the coat is behind the sleeve: red before red has no light edge, only a dark line. The elbow and the forearm keep theirs, and a hanging arm has none at all there. Where it lies before his coat, it throws a shadow on it, two dots wide, to both sides and down
 export function sleeves(to, size, y, [S, E, W], left) {
   const d = left ? -1 : 1, own = ([p, q]) => [AT[0] + d * (p - S[0]), AT[1] + q - S[1]], e = own(E), w = own(W), l = hypot(e[0] - AT[0], e[1] - AT[1]), u = [(e[0] - AT[0]) / l, (e[1] - AT[1]) / l], hangs = w[1] - e[1] > 13
   sleeve({lay(s, X, Y, flip) {
     const {w: wide, h: high, data} = s, x0 = round(X * size) + to.ox + (flip ? s.ox - wide : -s.ox), y0 = round((Y + y) * size) + to.oy - s.oy, on = (a, b) => a >= 0 && b >= 0 && a < wide && b < high && data[(b * wide + (flip ? wide - 1 - a : a)) * 4 + 3]
     for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) { if (data[(j * wide + i) * 4] !== M.rim) continue; const p = (i - s.ox + .5) / s.z - AT[0], q = (j - s.oy + .5) / s.z - AT[1]; if (p * u[1] - q * u[0] < 0 && p * u[0] + q * u[1] < l * (hangs ? 2 : .6)) s.put(i, j, M.coat, 0, 0, -3) }
-    for (let b = s.oy + round((AT[1] + 12) * size); b < high + 2; b++) for (let a = 0; a < wide + 2; a++) { const i = ((y0 + b) * to.w + x0 + a) * 4, m = to.data[i]; if (m !== M.coat && m !== M.lining || !to.data[i + 3] || x0 + a < 0 || x0 + a >= to.w || on(a, b)) continue; const k = on(a - 1, b) || on(a, b - 1) || on(a - 1, b - 1) ? 38 : on(a - 2, b) || on(a, b - 2) || on(a - 2, b - 1) || on(a - 1, b - 2) ? 22 : 0; if (k) to.data[i + 3] = max(1, to.data[i + 3] - k) }
+    for (let b = s.oy + round((AT[1] + 12) * size); b < high + 2; b++) for (let a = -2; a < wide + 2; a++) { const i = ((y0 + b) * to.w + x0 + a) * 4, m = to.data[i]; if (m !== M.coat && m !== M.lining || !to.data[i + 3] || x0 + a < 0 || x0 + a >= to.w || on(a, b)) continue; const k = on(a - 1, b) || on(a + 1, b) || on(a, b - 1) ? 40 : on(a - 2, b) || on(a + 2, b) || on(a, b - 2) || on(a - 1, b - 1) || on(a + 1, b - 1) ? 24 : 0; if (k) to.data[i + 3] = max(1, to.data[i + 3] - k) }
     to.lay(s, round(X * size), round((Y + y) * size), flip) }}, S, E, W, left, 12)
 }
