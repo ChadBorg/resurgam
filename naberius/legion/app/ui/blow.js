@@ -5,7 +5,7 @@ import {baked} from "./victim.js"
 import {black} from "./blacker.js"
 import {cries, burst, flesh, done} from "./torn.js"
 import {arms, pose} from "./blows.js"
-import {POSES, shoulders} from "./strikes.js"
+import {POSES, shoulders, shades} from "./strikes.js"
 const {cos, sin, atan2, hypot, round, abs, min, max, PI} = Math, R = PI / 180, FUR = M.mane, BONE = M.claw, wide = () => new Sheet(248, 216, 0, 0)
 // The sword as it was when it had grown: his fist was at FIST and its point at TIP. Laid on anew: the middle of the upper fist at F, deg: which way it points (0 to the right, 90 up), long: how much of its length one sees, when it comes at us it gets short and thick
 const FIST = [49, 146], TIP = [24.5, 5], AXIS = atan2(TIP[1] - FIST[1], TIP[0] - FIST[0])
@@ -32,8 +32,8 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
 export const HITS = 20
 const FACES = {left: {tip: 2, x: 2, y: -9}, mid: {tip: 0, x: 4, y: 0, lid: .2, sneer: .6}, right: {tip: 2, x: 8, y: 0}}, LOOKS = {left: {tip: -10, x: 8, y: -1}, mid: {turn: 1, tip: -4, x: 4, y: 0, wind: .7, lid: .3}, right: {tip: -4, x: 27, y: 2, across: 1}}
 const FIRST = {stance: "wrings", near: {z: 1, x: 38, y: 0}, far: {bow: -1}, by: {bow: 1}, heads: FACES, hem: 0}, {up: UP, down: DOWN} = POSES
-const WAY = [[7, {to: FIRST, F: [128, 134], aim: 112, z: .96, legs: [0, 0]}], [8, {from: FIRST, to: UP, share: .3, F: [118, 112], aim: 106, z: .94, legs: [1, .4], arm: {seen: .8}}], [9, {from: FIRST, to: UP, share: .62, F: [110, 74], aim: 98, z: .91, legs: [1.2, .8], arm: {seen: .8}}], [10, {from: FIRST, to: UP, share: .88, F: [128, 42], aim: 72, z: .88, long: .92, legs: [.4, .2]}],
-  [11, {to: UP, z: .86, long: .85, legs: [-1, -.6]}], [17, {to: UP, z: .86, long: .85, legs: [-1, -.6]}], [18, {from: UP, to: DOWN, share: .14, F: [140, 40], aim: 90, z: .92, long: .6, thick: 1.1, legs: [1, .6]}], [19, {from: UP, to: DOWN, share: .6, F: [121, 131], aim: 272, z: .92, long: .62, thick: 1.2}], [20, {to: DOWN, z: .8}]]          // he lifts it past his face, not before it. Coming down it swings at us: from the front that's no arc, it only gets short and long again
+const WAY = [[7, {to: FIRST, F: [128, 134], aim: 112, z: .96, legs: [0, 0]}], [8, {from: FIRST, to: UP, share: .3, F: [110, 122], aim: 108, z: .94, legs: [1, .4], arm: {seen: .9}}], [9, {from: FIRST, to: UP, share: .62, F: [100, 62], aim: 98, z: .91, legs: [1.2, .8], arm: {seen: .9}}], [10, {from: FIRST, to: UP, share: .88, F: [128, 42], aim: 72, z: .88, long: .88, legs: [.4, .2]}],
+  [11, {to: UP, aim: 42, z: .86, long: .75, legs: [-1, -.6]}], [17, {to: UP, aim: 42, z: .86, long: .75, legs: [-1, -.6]}], [18, {from: UP, to: DOWN, share: .14, F: [140, 40], aim: 90, z: .92, long: .6, thick: 1.1, legs: [1, .6]}], [19, {from: UP, to: DOWN, share: .6, F: [121, 131], aim: 272, z: .92, long: .62, thick: 1.2}], [20, {to: DOWN, z: .8}]]          // he lifts it past his face, not before it. Coming down it swings at us: from the front that's no arc, it only gets short and long again
 const STIFF = {12: -6, 13: 3, 14: -1}          // up there it swings past and comes to rest
 const lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k), HEADS = ["left", "mid", "right"], mix = (x, y, k) => { const o = {}; for (const e of new Set([...Object.keys(x), ...Object.keys(y)])) o[e] = lerp(x[e] ?? (/seen|bow/.test(e) ? 1 : 0), y[e] ?? (/seen|bow/.test(e) ? 1 : 0), k); return o }
 // Where the other fist is: behind the first on the same grip
@@ -49,13 +49,13 @@ export function at(n) {
 // The way the blade came, for one picture, and none in the one that's split: two or three broken streaks and no full disc, thin at the far end
 function trail(s, n) {
   const a = at(n - 1), b = at(n), tip = o => 141 * o.z * o.long; if (abs(b.deg - a.deg) < 9 || n >= HITS) return s
-  const comes = abs(b.deg - a.deg) > 90, [x, y] = [b.F[0] + cos(b.deg * R) * tip(b), b.F[1] - sin(b.deg * R) * tip(b)]
-  if (comes) for (const [dx, y0, y1, w, m, l] of [[0, -8, y - 6, 7, M.claw, .4], [-7, 22, y - 20, 4, M.claw, -1], [6, -4, y - 40, 3, M.batRim, 0]]) s.line(Array.from({length: 11}, (_, i) => [x + dx * (.3 + .07 * i), lerp(y0, y1, i / 10)]), Array.from({length: 11}, (_, i) => max(.7, w * min(1, i / 6))), m, {flat: true, lift: l})          // it comes at us: the way of its point is straight down, narrow far away and wide where it's near
+  const comes = abs(b.deg - a.deg) > 90, x = b.F[0] + cos(b.deg * R) * tip(b)
+  if (comes) for (const [dx, y0, y1, w0, w, m, l] of [[0, -8, 104, 2, 8, M.claw, .4], [-8, 16, 100, .8, 3, M.claw, -1], [8, -8, 84, .8, 4, M.batRim, 0]]) s.line(Array.from({length: 9}, (_, i) => [x + dx * (.4 + .08 * i), lerp(y0, y1, i / 8)]), Array.from({length: 9}, (_, i) => lerp(w0, w, i / 8)), m, {flat: true, lift: l})          // it comes at us: the way of its point is straight down, narrow far away and wide where it's near, and he looks past it
   else for (const [far, k0, k1, w, m, l] of [[.95, .2, .97, 5, M.claw, .4], [.8, .45, .98, 3.4, M.batRim, 0], [.62, .3, .85, 2.4, M.batRim, -2]]) { const p = Array.from({length: 11}, (_, i) => { const k = lerp(k0, k1, i / 10), d = lerp(a.deg, b.deg, k) * R, r = far * lerp(tip(a), tip(b), k); return [lerp(a.F[0], b.F[0], k) + cos(d) * r, lerp(a.F[1], b.F[1], k) - sin(d) * r] }); s.line(p, p.map((_, i) => max(.6, w * i / 10)), m, {flat: true, lift: l}) }
   return s
 }
 // What the room needs for one of them (paint in scene.js): own says that these sheets are in the picture's dots already, between lies over his outer heads and under the one in the middle. While he lifts it his arms are before his heads, then his heads are between them
-export const paint = (n) => { const o = at(n), id = "blow" + n; return {id, arms: id, own: true, between: () => (o.front ? arms(sword(o, "grip"), o.arms, "sleeves") : wide()), sheet: () => { const s = trail(wide(), n); if (!o.front) s.lay(sword(o, "grip"), 0, 0); return arms(s, o.arms, "hands").lay(sword(o, "blade"), 0, 0) }, sleeves: () => (o.front ? wide() : arms(wide(), o.arms, "sleeves"))} }
+export const paint = (n) => { const o = at(n), id = "blow" + n; return {id, arms: id, own: true, between: () => (o.front ? arms(sword(o, "grip"), o.arms, "sleeves") : wide()), sheet: () => { const s = n < HITS - 1 ? trail(wide(), n) : wide(); if (!o.front) s.lay(sword(o, "grip"), 0, 0); return arms(s, o.arms, "hands").lay(sword(o, "blade"), 0, 0) }, sleeves: () => (o.front ? wide() : shades(arms(n === HITS - 1 ? trail(wide(), n) : wide(), o.arms, "sleeves"), o))} }
 // He himself, in the state of the room
 export function stands(s, n) {
   const {stance, near, heads, hem, fur = 0} = at(n), none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem, fur, stance, near, back: null, beast: null, band: null, armL: none, armR: none})
