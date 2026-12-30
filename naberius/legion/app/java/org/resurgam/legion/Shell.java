@@ -785,6 +785,7 @@ final class Shell implements Carrier.Home {
                     buttons.none();
                     buttons.swapab = w.optBoolean("swapab");
                     phone.keep("swapab", buttons.swapab ? "1" : "");
+                    sight.loose();                      // its end would come under the other name, and what is held stay pressed over there
                 }
                 if (w.has("sound")) phone.keep("sound", w.optBoolean("sound") ? "" : "off");
                 if (w.has("volume") && w.optDouble("volume") >= 0) phone.keep("cave", String.valueOf(Math.round(Math.min(1, w.optDouble("volume")) * 1000) / 1000.0));

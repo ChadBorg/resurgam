@@ -6,6 +6,7 @@ import java.net.ServerSocket;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.BitSet;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -188,7 +189,8 @@ final class Sight {
 
     // ---------------------------------------------------------------- what is pressed here
 
-    private int buttons, lx, ly, rx, ry, lt, rt, held, clicked;
+    private int buttons, lx, ly, rx, ry, lt, rt, clicked;     // clicked: the mouse's buttons that are down over there, whoever has pressed them
+    private final BitSet held = new BitSet();           // and the keys
     private final Mouse mouse;                          // what the controller is over there: itself, or a mouse
     private volatile int letGo;                         // how often everything was let go of
 
@@ -214,7 +216,7 @@ final class Sight {
         if (l != now) return;
         boolean m = l.may("mouse"), p = l.may("pad"), self = l.place == DESKTOP, was = mouse.is();
         Boolean own = l.own;
-        if (own != null && own == self) l.own = own = null;
+        if (own != null && own == self && l.settled()) l.own = own = null;     // not in the first moments: the Go says only a little later that a game runs on its desktop
         boolean want = m && (!p || (own != null ? own : self));
         mouse.both(m && p);
         mouse.fast(l.see.equals("go") && !l.where.equals("game") ? GO : FAST);
@@ -226,6 +228,8 @@ final class Sight {
 
     /** Everything at once, each time something changes. The numbers of the buttons are those of the line; up and left are negative. */
     synchronized void pad(int buttons, int lx, int ly, int rx, int ry, int lt, int rt) {
+        Look l = now;
+        if (l == null || !l.on) return;
         if (buttons == this.buttons && lx == this.lx && ly == this.ly && rx == this.rx && ry == this.ry && lt == this.lt && rt == this.rt) return;
         this.buttons = buttons;
         this.lx = lx;
@@ -234,11 +238,8 @@ final class Sight {
         this.ry = ry;
         this.lt = lt;
         this.rt = rt;
-        Look l = now;
-        if (l != null && l.on) {
-            l.touched = true;
-            mouse.feed(buttons, lx, ly, rx, ry, lt, rt);
-        }
+        l.touched = true;
+        mouse.feed(buttons, lx, ly, rx, ry, lt, rt);
     }
 
     /** x and y: 0 to 65535 over the picture. what: as in the line (0 finger down, 1 moves, 2 up, 3 all up, 8 mouse, 9 to 14 its buttons). */
@@ -290,9 +291,18 @@ final class Sight {
         mouse.loose();
         buttons = lx = ly = rx = ry = lt = rt = 0;
         point(3, 0, 0, 0);
-        for (int code : new int[] {42, 54, 29, 97, 56, 100, 125, 126}) if ((held & Codes.with(code)) != 0) key(code, false);
+        for (int code = held.nextSetBit(0); code >= 0; code = held.nextSetBit(code + 1)) if (Codes.with(code) == 0) key(code, false);
+        for (int code = held.nextSetBit(0); code >= 0; code = held.nextSetBit(code + 1)) key(code, false);         // Shift and its like last: nothing was meant without them
         for (int b = 0; b < 3; b++) if ((clicked >> b & 1) != 0) click(b, false);
-        held = 0;
+        held.clear();
+        clicked = 0;
+    }
+
+    /** Shift, Ctrl, Alt and Windows, as far as they're held. */
+    private int with() {
+        int all = 0;
+        for (int code = held.nextSetBit(0); code >= 0; code = held.nextSetBit(code + 1)) all |= Codes.with(code);
+        return all;
     }
 
     /** "Save data on a hotspot", in the settings. Off: nobody looks what kind of line it is, neither when this device looks nor when it is looked at (Shown). */
@@ -328,10 +338,11 @@ final class Sight {
         private boolean poor, sound, broke, fingers, fresh, needs, came, renew;
         private Apollo ours;                            // we have begun the desktop there, so we end it
         private final Halt bye = new Halt();
-        private long began, awake;                      // when the picture came; when the PC was awake after it was called
+        private volatile long began;                    // when the picture came
+        private long awake;                             // when the PC was awake after it was called
         private boolean called;
         private volatile int anew;                              // how often the PC was asked once more since the line broke
-        private JSONArray steer = new JSONArray();
+        private volatile JSONArray steer = new JSONArray();     // what may be pressed over there. Is replaced as a whole and never changed: whoever presses looks at it at any time
         volatile int place;                             // where one is over there: DESKTOP, GAME, or 0 as long as nobody knows
         volatile Boolean own;                           // what the owner has pressed: a mouse, or a controller. Nothing: it goes by the place
         volatile boolean points, choice;                // what the controller is over there now, and whether it could be the other one
@@ -649,13 +660,16 @@ final class Sight {
             tally.second();
             synchronized (Sight.this) {
                 letGo++;
-                buttons = lx = ly = rx = ry = lt = rt = clicked = held = 0;
+                buttons = lx = ly = rx = ry = lt = rt = clicked = 0;
+                held.clear();
                 mouse.fresh();
+            }
+            synchronized (this) {
+                began = System.nanoTime() / 1000000;
             }
             hand(this);
             synchronized (this) {
                 since = System.nanoTime();
-                began = System.nanoTime() / 1000000;
                 came = on = true;
             }
             tell("on", "", "");
@@ -680,6 +694,7 @@ final class Sight {
                     r.close();
                 }
                 numbers();
+                if (on) hand(this);                     // what was still open in the first moments
                 synchronized (this) {
                     if (!said.isEmpty() && System.nanoTime() - until > 0) {
                         said = "";
@@ -730,7 +745,8 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
-            if (least() || quality().equals("even")) fps = Math.min(60, fps);          // balanced: half the pictures, and each of them gets more of the line. The other two take all the screen can show
+            // balanced: at home all the screen can show, elsewhere half of it, and each picture gets more of the line. It's settled when a look begins: another network in the middle of it changes nothing
+            if (least() || quality().equals("even") && Road.away(home.kept("lan"))) fps = Math.min(60, fps);
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
                 String c = codecs.optString(k);
@@ -1174,6 +1190,8 @@ final class Sight {
                     int w = s.optInt("w"), h = s.optInt("h"), fps = Math.max(1, Math.min(240, s.optInt("fps", 60)));
                     if (!s.optString("codec").matches("h264|hevc|av1") || w < 16 || h < 16 || w > 8192 || h > 8192) throw new IOException("shape");
                     boolean other = !s.optString("codec").equals(codec) || w != this.w || h != this.h || fresh;
+                    JSONArray may = Text.list(s, "steer"), takes = new JSONArray();
+                    for (int i = 0; i < Math.min(8, may.length()); i++) if (may.optString(i).matches("pad|touch|mouse|keys|text")) takes.put(may.optString(i));
                     synchronized (this) {
                         codec = s.optString("codec");
                         this.w = w;
@@ -1181,9 +1199,7 @@ final class Sight {
                         this.fps = fps;
                         where = s.optString("where").matches("desktop|game|top") ? s.optString("where") : "desktop";
                         place = where.equals("game") || s.optBoolean("playing") ? GAME : DESKTOP;       // playing: a game on its desktop
-                        steer = new JSONArray();
-                        JSONArray may = Text.list(s, "steer");
-                        for (int i = 0; i < Math.min(8, may.length()); i++) if (may.optString(i).matches("pad|touch|mouse|keys|text")) steer.put(may.optString(i));
+                        steer = takes;
                         sound = s.optBoolean("sound");
                     }
                     tally.got(codec, w, h);
@@ -1381,8 +1397,16 @@ final class Sight {
 
         private int finger = -1;
 
+        /** Is remembered, so that it can be let go of. */
+        private void clicked(int button, boolean down) {
+            synchronized (Sight.this) {
+                clicked = down ? clicked | 1 << button : clicked & ~(1 << button);
+            }
+        }
+
         void point(int what, int which, int x, int y) {
             if (ray != null) {
+                if (what > 8) clicked(what - 9 >> 1, what % 2 == 1);
                 if (may(what > 7 ? "mouse" : "touch")) send(Ray.POINT, ByteBuffer.allocate(6).put((byte) what).put((byte) which).putShort((short) x).putShort((short) y).array());
                 return;
             }
@@ -1412,7 +1436,7 @@ final class Sight {
                 return;
             }
             Engine.points(x >> 1, y >> 1, 32767, 32767);
-            if (what > 8) Engine.clicks(what < 11 ? 1 : what < 13 ? 3 : 2, what % 2 == 1);
+            if (what > 8) click(what - 9 >> 1, what % 2 == 1);
         }
 
         void roll(int what, int x, int y) {
@@ -1426,20 +1450,20 @@ final class Sight {
         }
 
         void click(int button, boolean down) {
-            synchronized (Sight.this) {
-                clicked = down ? clicked | 1 << button : clicked & ~(1 << button);
-            }
+            clicked(button, down);
             if (ray == null) Engine.clicks(button == 0 ? 1 : button == 1 ? 3 : 2, down);
             else if (may("mouse")) send(Ray.ROLL, new byte[] {(byte) (2 + 2 * button + (down ? 0 : 1)), 0, 0, 0, 0, 0});
         }
 
         void key(int code, boolean down) {
+            int with;
             synchronized (Sight.this) {
-                held = down ? held | Codes.with(code) : held & ~Codes.with(code);
+                held.set(code, down);
+                with = with();
             }
             if (ray != null) {
                 if (may("keys")) send(Ray.KEY, ByteBuffer.allocate(3).putShort((short) code).put((byte) (down ? 1 : 0)).array());
-            } else if (Codes.windows(code) != 0) Engine.types(Codes.windows(code), down, held);
+            } else if (Codes.windows(code) != 0) Engine.types(Codes.windows(code), down, with);
         }
 
         void text(String words) {

@@ -1479,8 +1479,27 @@ public final class Check {
         m.loose();
         want("everything let go of", said.get(), "pad 0 0 0 0 0 0 0");
         m.feed(0, 0, 0, full, 0, 0, 255);
-        want("the stick counts again at once, a trigger that is still held doesn't", said.get(), "pad 0 0 0 32767 0 0 0");
+        want("a stick or a trigger that is still held counts again at once", said.get(), "pad 0 0 0 32767 0 0 255");
         m.feed(0, 0, 0, 0, 0, 0, 0);
+        said.get();
+        // Held, then somebody else has the buttons and hears that it's let go of. The next press is a press, on either side, and so it is after a line that broke
+        String[] whats = {"B", "A", "RT", "the left stick"}, asMouse = {"down 0", "key 28", "down 0", ""}, asPad = {"pad 2 0 0 0 0 0 0", "pad 1 0 0 0 0 0 0", "pad 0 0 0 0 0 0 255", "pad 0 0 32767 0 0 0 0"};
+        int[][] states = {{b, 0, 0}, {1, 0, 0}, {0, 0, 255}, {0, full, 0}};
+        for (boolean mouse : new boolean[] {true, false}) for (boolean broke : new boolean[] {false, true}) for (int i = 0; i < states.length; i++) {
+            int[] s = states[i];
+            m.turn(mouse);
+            m.feed(0, 0, 0, 0, 0, 0, 0);
+            m.feed(s[0], 0, s[1], 0, 0, 0, s[2]);
+            if (broke) {
+                m.fresh();
+                m.turn(mouse);
+            } else m.loose();
+            said.get();
+            m.feed(s[0], 0, s[1], 0, 0, 0, s[2]);
+            want((mouse ? "as a mouse, " : "as a controller, ") + whats[i] + " held as " + (broke ? "the line broke" : "the app lost the buttons") + ": the next press counts", said.get(), (mouse ? asMouse : asPad)[i]);
+            m.feed(0, 0, 0, 0, 0, 0, 0);
+        }
+        m.turn(false);
         said.get();
 
         m.feed(start, 0, 0, 0, 0, 0, 0);
@@ -1606,8 +1625,15 @@ public final class Check {
         until(() -> false, .5);
         want("and stays, whatever the Go says about it", hand(), "mouse");
         world.ask("place", "how", new JSONObject());       // it goes on with the game on its desktop
+        shell.sight.pad(b, 0, 0, 0, 0, 0, 0);
         world.ask("blink");
         want("also over a line that broke", until(() -> !sight().equals("on"), 7) && until(() -> sight().equals("on"), 10) && hand().equals("mouse"));
+        from = pressed().length();
+        shell.sight.pad(b, 0, 0, 0, 0, 0, 0);
+        want("B was held as it broke, and let go of meanwhile: the next press counts", since(from), "18 020000000000");
+        until(() -> false, 1);
+        want("nor does it forget the choice when the Go has only just said again that a game runs", hand(), "mouse");
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
         world.ask("game", "on", false);
         until(() -> false, 7);
         want("back on the desktop it's a mouse anyway", hand(), "mouse");
@@ -1625,7 +1651,7 @@ public final class Check {
         want("the app loses the buttons: nothing stays pressed", since(from), "18 030000000000");
         want("and the pointer stands", count("18 0000") == after);
         shell.sight.pad(b, 0, 0, full, 0, 0, 0);
-        until(() -> false, .2);
+        want("nobody has heard that B was let go of: the next press counts all the same", since(from), "18 030000000000, 18 020000000000");
         top.tell("unsee");
         want("closed with the stick held", until(() -> sight().equals("none") && !eyes(), 5));
         after = count("18 0000");
@@ -1647,6 +1673,10 @@ public final class Check {
 
     static void sights() throws Exception {
         top.clear();
+        // Is this device in the PC's own Wi-Fi? Only what is surely elsewhere counts as away
+        String[][] ways = {{"192.168.1.20", "192.168.1.7", "home"}, {"192.168.1.20", "172.20.10.4", "away"}, {"192.168.1.20", "192.168.10.7", "away"}, {"10.0.0.20", "10.0.1.7", "away"}, {"192.168.1.20", "100.101.102.103", "home"}, {"192.168.1.20", null, "home"}};
+        for (String[] w : ways) want("the PC lives at " + w[0] + ", this device is " + w[1], Road.apart(w[0], w[1]) ? "away" : "home", w[2]);
+        want("the PC never said where it lives: at home", Road.away("") || Road.away("nonsense"), false);
         world.ask("off", "who", "go");
         want("asked for", top.ask("see", "head", "go").optBoolean("ok"));
         want("the Go is off: " + shell.sight.state(), until(() -> sight().equals("over") && !shell.sight.state().optString("words").isEmpty(), 12));
@@ -1692,6 +1722,9 @@ public final class Check {
         want("in the order they were pressed", inOrder(pressed(), "16 000008010064ff3800000000ff00", "17 00018000ffff", "20 001e01", "18 00000005fffd", "18 040000000000", "21 4772c3bcc39f65"));
         for (int i = 0; i < 300; i++) shell.sight.key(48, i % 2 == 0);
         shell.sight.click(0, true);
+        shell.sight.point(13, 0, 100, 100);
+        shell.sight.key(42, true);
+        shell.sight.key(16, true);
         shell.sight.loose();
         want("300 quick ones: none is left out, and everything is let go of", until(() -> {
             try {
@@ -1700,6 +1733,19 @@ public final class Check {
                 return false;
             }
         }, 3));
+        want("a real keyboard's letters, too, and Shift last", until(() -> {
+            try {
+                String p = pressed();
+                return inOrder(p, "20 001001", "20 001000", "20 002a00") && inOrder(p, "20 001e01", "20 001e00");
+            } catch (Exception e) {
+                return false;
+            }
+        }, 3));
+        want("and a real mouse's button", inOrder(pressed(), "17 0d00", "18 070000000000"));
+        int once = count("20 001000") + count("18 070000000000");
+        shell.sight.loose();
+        until(() -> false, .3);
+        want("once is enough", count("20 001000") + count("18 070000000000"), once);
         for (String q : new String[] {"sharp", "even"}) shell.sight.set(Text.object("quality", q));
         until(() -> false, .2);
         for (String hand : new String[] {"mouse", "pad"}) {                     // the change, a click, the wheel and the pointer: all of it from here

@@ -6,8 +6,8 @@ import java.util.function.LongSupplier;
 
 /**
  * What this device's controller is over there while another device's screen is seen: itself, or a mouse and a few keys. As a mouse the right stick moves the pointer,
- * B or RT is the left button and X or LT the right one, the left stick is the wheel, the D-pad the arrows, A is Enter, SELECT Escape, Y brings the keyboard, and with
- * LB or RB held the pointer is slow and exact. START held for a moment changes from one to the other. A stick only says something when it changes, so one that
+ * B or R2 is the left button and X or L2 the right one, the left stick is the wheel, the D-pad the arrows, A is Enter, SELECT Escape, Y brings the keyboard, and with
+ * L1 or R1 held the pointer is slow and exact. START held for a moment changes from one to the other. A stick only says something when it changes, so one that
  * is held needs a clock, and that runs only as long as there is something to do. Knows neither Android nor the network.
  */
 final class Mouse {
@@ -48,7 +48,7 @@ final class Mouse {
     private int fast = 1300;
 
     private boolean both, mouse, runs, with;            // both: there is a choice. with: START was pressed together with something else, so it's what it always was
-    private int down, old;                              // what is held down here. And what was held already when all was let go of: it counts again once it has been let go of here, too
+    private int down, old;                              // what is held down here. And what was held already at the change from one to the other: it counts again once it has been let go of here, too
     private int[] now = new int[7], sent = new int[7];  // buttons, lx, ly, rx, ry, lt, rt
     private int clicked, typed;                         // the mouse's buttons, and ours that are keys over there just now
     private long last, menu, tap;                       // ns. menu: since when START is held back. tap: until when it's given. 0: neither
@@ -81,7 +81,7 @@ final class Mouse {
     /** A new screen: nothing is held, nobody has to be told, and it begins as a controller. */
     synchronized void fresh() {
         mouse = false;
-        old = 0;
+        old = down = 0;
         blank();
         Arrays.fill(sent, 0);
         clicked = typed = 0;
@@ -105,10 +105,10 @@ final class Mouse {
         this.mouse = mouse;
     }
 
-    /** Nothing stays pressed over there. The sticks count again at once, a button that is still held doesn't. */
+    /** Nothing stays pressed over there, and nothing is remembered: whoever feeds this one may never hear that a finger has gone. What comes next counts, whatever it is. */
     synchronized void loose() {
         rest();
-        old |= down & ~(LS | RS);
+        old = down = 0;
     }
 
     private void blank() {
