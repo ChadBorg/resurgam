@@ -329,8 +329,17 @@ def room_for_all():
     p.off()
 
 
+def says_why():
+    """A copy that gets nowhere because of what the device sends says so, and tries less and less often."""
+    p, asked = PC("why", "go"), []; about = Film(b"x" * 9_000)
+    p.serve("go", lambda a: (asked.append(1), (b"", "0 0 9000 s-1"))[1] if a["do"] == "read" else about(a)); j = p.copy("go", "go:/a.bin", 0)
+    want("only empty pieces: it waits and says why", until(lambda: j["state"] == "waiting" and j["words"]), "What came from your Go wasn't the piece of the file I asked for. It goes on by itself when that works again.")
+    time.sleep(3); want("and doesn't ask all the time", len(asked) <= 2); p.serve("go", about); want("then it goes on", until(lambda: j["state"] == "done", 15))
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

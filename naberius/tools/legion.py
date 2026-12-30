@@ -1992,8 +1992,11 @@ class Porter:
                 pause = 5
             else:
                 self.over(j, n.what if n.what in ("full", "gone", "stays", "many") else "gone" if n.what == "nothing" else "broken", {"nothing": "It isn't there any more.", "changed": "Something still writes to that file. Copy it again when that's over."}.get(n.what, n.words))
-        except Away:
+        except Away as a:
             pause = 2                           # the PC is off, or the line broke
+            if a.why == "odd":
+                self.say(j, state="waiting", words=f"What came from {YOUR.get(split(j['from'])[0], YOUR['box'])} wasn't the piece of the file I asked for. It goes on by itself when that works again.")
+                pause = 5
         except OSError as problem:
             full = problem.errno in (errno.ENOSPC, errno.EDQUOT)
             self.over(j, "full" if full else "broken", f"There is no room for it on {YOUR[self.eyes.head]}." if full else "This card can't hold files over 4 GB." if problem.errno == errno.EFBIG else f"{cap(YOUR[self.eyes.head])} couldn't write it there.")
