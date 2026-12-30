@@ -6,7 +6,7 @@ const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k
 export const off = ([x, y], a, l) => [x + l * Math.cos(a * R), y - l * Math.sin(a * R)]
 const RIM = M.batRim
 // As black as the bats that hang at the top of his cave: their three tones, and a fourth only where the candles catch it
-const NIGHT = inks({F0: "0d0b10", F1: "17141b", F2: "26222d", F3: "4a4356", WG: "1a0c13", WH: "2b131d"}), inked = s => plain(s, NIGHT)
+const NIGHT = inks({F0: "0f0d12", F1: "17141b", F2: "211e28", F3: "3a3242", WG: "1a0c13", WH: "2b131d"}), inked = s => plain(s, NIGHT)
 // Its back, bent: from the neck (0) to the tail (1), 58 long, and how wide it is on both sides there
 const MID = .34, LONG = 56, WIDE = [[0, 9, 8], [.14, 15, 13], [.34, 18, 17], [.56, 16, 17], [.76, 12, 14], [.9, 8, 10], [1, 3, 4]]
 const spine = ({lean = 0, curl = 0, long = 1, flat = 0, sunk = 0}) => {
