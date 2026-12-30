@@ -23,8 +23,8 @@ export const CHARMS = [
   {x: 31, y: 134, w: 32, long: 49, seal: "sabnock", lean: 1, roll: [0, 0], gone: [["br", 9, 5]], signs: 2, fine: true}]
 // The help hangs in the bare place, on a paper of its own: three short lines stand on it as letters of the page, so its middle is dark and without a pattern. It's taken away when somebody has understood it, and until then nobody strikes there
 export const NOTE = {x: 157, y: 123, w: 122, long: 46, seal: null, lean: 1, roll: [0, 10], gone: [["tl", 5, 4], ["bl", 4, 3]], signs: 0, plain: true}
-// A larger one for whoever has more to say there: a list with signs in front, 160 by 58 dots of it can be written on
-export const LIST = {x: 152, y: 107, w: 172, long: 69, seal: null, lean: -1, roll: [0, 11], gone: [["tr", 6, 4], ["bl", 4, 3]], signs: 0, plain: true}
+// A larger one for the table of the mouse with the same sentence below it. 168 by 80 dots of it can be written on
+export const LIST = {x: 148, y: 95, w: 186, long: 88, seal: null, lean: -1, roll: [0, 11], gone: [["tr", 6, 4], ["bl", 4, 3]], signs: 0, plain: true}
 // The colours: 1 to 7 the parchment, from a fold in the dark to a worn edge in the light, warmer and a step lighter than the stone; 8 to 10 the ink, dull blood; 11 to 13 the nail; 14 the shadow it throws
 export const INK = ["040306", "0c0808", "161010", "221817", "30221f", "46322b", "634a3d", "8a6c58", "3d0d15", "671522", "8f2230", "0b090c", "3b3038", "77656a"].map(abgr)
 // The same with what a paper needs while it burns, grows and holds, in the fire of a device: 15 scorched, 16 charred, 17 to 19 the edge that glows, 20 to 22 ash, 23 to 26 the flame, 27 to 31 blood, 32 to 34 a seal that shines

@@ -10,21 +10,23 @@ export class Hands {
   show(s) {
     if (s.state !== "on" && s.state !== "again") { this.box?.remove(); this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     if (!this.box) {
-      this.had = this.noted = ""; this.used = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.maps(0); this.pad = el("div", {class: "pad_"}, this.map, this.says); this.track(this.pad)
+      this.had = this.noted = ""; this.used = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.maps(0); this.sheet = el("div", {class: "sheet"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.sheet); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
       this.line = el("input", {placeholder: "Type here", autocomplete: "off", autocapitalize: "off", spellcheck: "false", oninput: () => this.typed(), onkeydown: e => { if (e.key !== "Enter") return; Shell.steer.key(28); this.line.value = this.had = "" }})
       this.quality = btn("", () => Shell.seeing({quality: QUALITY[this.s.quality] || "even"})); this.loud = btn("", () => Shell.seeing({sound: !this.s.sound})); this.other = btn("Other monitor", () => Shell.seeing({monitor: true})); this.letters = [btn("Esc", () => Shell.steer.key(1)), btn("Tab", () => Shell.steer.key(15)), btn("Windows", () => Shell.steer.key(125)), asks(this.line)]; this.keys = el("div", {class: "keys"}, this.other, this.letters)
       this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, btn("Close", () => Shell.unsee())), this.turn, this.pad, this.keys); this.root.append(this.box)
     }
     this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.quality.textContent = NAMES[s.quality] || "Picture"; this.loud.textContent = s.sound === false ? "Sound: off" : "Sound: on"; this.other.hidden = s.see !== "box"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); this.keys.hidden = this.other.hidden && this.letters[0].hidden; this.pad.dataset.on = can("mouse") ? "1" : ""
-    this.turn.hidden = !s.hand; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.classList.toggle("on", b.dataset.hand === s.hand)
+    this.turn.hidden = !s.hand; this.map.hidden = s.hand !== "mouse"; this.sheet.classList.toggle("wide", !this.map.hidden); for (const b of this.which) b.classList.toggle("on", b.dataset.hand === s.hand)
     this.says.textContent = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
-    if (this.noted !== (s.note || "")) { this.noted = s.note || ""; this.helping(!!this.noted || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
+    if (this.noted !== (s.note || "")) { this.noted = s.note || ""; this.helping(!!this.noted || !this.used) } this.hung()          // the first touch takes the words away, a new sentence brings them back for as long as it stands
   }
   // A tap on its button is none on the pad behind it, or it would click over there
   maps(n) { fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), el("button", {class: "btn", onpointerdown: e => e.stopPropagation(), onclick: () => { Shell.feel?.("tap"); this.maps(1 - n) }}, n ? "The first five" : "The other five")) }
-  // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
-  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.helps?.(on) }
+  // Whether the sentence is to be seen
+  helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.hung() }
+  // The table and the sentence are one sheet. helps(on, wide): whoever hangs it on something hears of it (the wall behind). wide: the table is on it, so it needs the large paper and stays
+  hung() { const wide = !this.map.hidden, on = wide || !this.says.hidden, now = `${on}${wide}`; if (now === this.hangs) return; this.hangs = now; this.helps?.(on, wide) }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}${n.ms < 0 ? "" : `, ${Math.round(n.ms)} ms`}` }
   // The controller's Y: the field above the keys is there to be written in, and once more it isn't
   types(k) { if (!this.box || this.letters[0].hidden) return; this.line.blur(); if (!k.away) this.line.focus() }
