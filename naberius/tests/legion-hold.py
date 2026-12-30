@@ -523,6 +523,14 @@ def whole_questions():
     p.box.answer("e" * 16, {"question": got["id"], "words": "no"}); t.join(10); want("and the answer at the errand", t.is_alive(), False); p.off()
 
 
+def still_written():
+    """A command can use every file in the errand's folder, so one that changes while the question stands counts, also while its writer still has it open."""
+    b = L.brain(); own = os.path.join(top, "still written"); path = os.path.join(own, "list.dat"); os.makedirs(own); e = b.Errand({"id": "e" * 16, "words": "x"}, own, None)
+    for how, data in (("longer", b"2" * 1500), ("as long as before", b"2" * 1000)):
+        with open(path, "wb") as f: f.write(b"1" * 1000)
+        with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -789,7 +797,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

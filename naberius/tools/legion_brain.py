@@ -1458,7 +1458,10 @@ class Errand:
             for e in os.scandir(todo.pop()):
                 if time.monotonic() > until:
                     raise ValueError("there is so much in the errand's folder that I can't look through all of it before a command. Take away what isn't needed any more, then try again")
-                s = e.stat(follow_symlinks=False)
+                try:
+                    s = os.stat(e.path, follow_symlinks=False)         # e.stat() is from the folder's list, and Windows only puts a file's new size there when its writer closes it
+                except FileNotFoundError:
+                    continue                    # it has just gone
                 link = e.is_symlink() or getattr(s, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C)
                 if e.is_dir(follow_symlinks=False) and not link:
                     todo.append(e.path)
