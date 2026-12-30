@@ -4606,17 +4606,22 @@ class Looker:
 SEEN_GAME = [-1e9, False]
 
 
+def running_game():
+    """Steam's number of the game that runs here, or ""."""
+    with contextlib.suppress(OSError):
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                with contextlib.suppress(OSError), open(f"/proc/{d}/cmdline", "rb") as f:
+                    a = f.read(4096).split(b"\0")
+                    if b"SteamLaunch" in a and (ids := [x[6:].decode(errors="replace") for x in a if x.startswith(b"AppId=") and x not in (b"AppId=431960", b"AppId=0")]):
+                        return ids[0]
+    return ""
+
+
 def playing(old=20):
     """Whether a game runs here. Only the Go: then copies go slower, so the game doesn't feel them. old: so many seconds ago it may have been true."""
     if time.monotonic() - SEEN_GAME[0] > old:
-        found = False
-        with contextlib.suppress(OSError):
-            for d in os.listdir("/proc"):
-                if d.isdigit():
-                    with contextlib.suppress(OSError), open(f"/proc/{d}/cmdline", "rb") as f:
-                        a = f.read(4096).split(b"\0")
-                        found = found or b"SteamLaunch" in a and any(x.startswith(b"AppId=") and x not in (b"AppId=431960", b"AppId=0") for x in a)
-        SEEN_GAME[:] = time.monotonic(), found
+        SEEN_GAME[:] = time.monotonic(), bool(running_game())
     return SEEN_GAME[1]
 
 

@@ -58,7 +58,7 @@ public:
         sum.asked(w0, h0, fps, rate);
     }
     ~Film() { stop(); }
-    std::string where = "desktop"; bool steers = false, sounds = false; std::atomic<bool> playing{false};
+    std::string where = "desktop"; bool steers = false, sounds = false, modes = false; std::atomic<bool> playing{false};
     // On the desktop a game may run, too: the service knows it, and the one who looks gives it its controller
     void plays(bool on) { if (playing.exchange(on) != on && width) { shape(); key(); } }
     const std::string &codec_() const { return codec; }
@@ -159,7 +159,7 @@ private:
         shape(); key();
     }
     void shape() {
-        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(width) + ", \"h\": " + std::to_string(height) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"" + (playing ? ", \"playing\": true}" : "}"));
+        line.tell(Shape, "{\"codec\": \"" + codec + "\", \"w\": " + std::to_string(width) + ", \"h\": " + std::to_string(height) + ", \"fps\": " + std::to_string(fps) + ", \"turn\": 0, \"sound\": " + (sounds ? "true" : "false") + ", \"steer\": " + (steers ? "[\"pad\", \"touch\", \"mouse\", \"keys\", \"text\"]" : "[]") + ", \"where\": \"" + where + "\"" + (modes ? ", \"modes\": true" : "") + (playing ? ", \"playing\": true}" : "}"));
     }
     GstFlowReturn fitted(GstAppSink *s) {
         GstSample *a = gst_app_sink_pull_sample(s); if (!a) return GST_FLOW_EOS;
@@ -727,7 +727,7 @@ int main(int argc, char **argv) {
     Hands hands; Busy busy;
     int code = 0;
     {
-        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; if (!claude) hands.ready_();
+        Film film(line, job); film.where = game ? "game" : "desktop"; film.steers = hands.may && !claude; film.modes = job.count("modes") && !claude; if (!claude) hands.ready_();
         Pipes pipes(film, line); const bool pipe = pipes.open(); film.sounds = pipe && !claude; if (!pipe) TALK("no PipeWire here"); if (!film.start()) return end("broken", "the film can't start"); TALK("the film is ready, %s", film.codec_().c_str());
         Shots shots(film, line);
         if (game ? !shots.open(run, here.name) : !(pipe && sign.cast())) return end("broken", game ? "Game Mode gives no picture" : pipe ? "KDE gives no picture" : "PipeWire doesn't answer, and KDE's picture comes through it");
@@ -762,12 +762,13 @@ int main(int argc, char **argv) {
                 case Roll: hands.roll(b, n); break;
                 case Key: if (n == 3) hands.key(get16(b), b[2]); break;
                 case Text: hands.type(std::string(b, n)); break;
-                case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false"; } break; }
+                case Wish: { Flat f; if (flat(std::string(b, n), f)) { film.wish(f); if (f.count("sound")) pipes.mute = word(f, "sound") == "false";
+                    if (const std::string to = word(f, "to"); to == "game" || to == "desktop") { printf("{\"to\": \"%s\", \"sure\": %s}\n", to.c_str(), word(f, "sure") == "true" ? "true" : "false"); } } break; }        // the service does that
                 case Bye: over("left"); break; } })) over("left");
-            if (p[3].revents) {                                                 // the service wants an end, or is gone itself. Or it knows whether a game runs
-                char c[64]; const ssize_t n = read(0, c, sizeof c); if (n <= 0) over(claude ? "left" : "stopped"); else told.append(c, size_t(n));
-                for (size_t at; (at = told.find('\n')) != std::string::npos; told.erase(0, at + 1)) if (Flat f; flat(told.substr(0, at), f) && f.count("playing")) film.plays(word(f, "playing") == "true");
-                if (told.size() > 200) told.clear(); }
+            if (p[3].revents) {                                                 // the service wants an end, or is gone itself. Or it knows whether a game runs, or has a word for whoever looks
+                char c[1024]; const ssize_t n = read(0, c, sizeof c); if (n <= 0) over(claude ? "left" : "stopped"); else told.append(c, size_t(n));
+                for (size_t at; (at = told.find('\n')) != std::string::npos; told.erase(0, at + 1)) if (Flat f; flat(told.substr(0, at), f)) { if (f.count("state")) line.tell(Word, told.substr(0, at)); else if (f.count("playing")) film.plays(word(f, "playing") == "true"); }
+                if (told.size() > 4000) told.clear(); }
             for (size_t i = 5; i < p.size(); ++i) if (p[i].revents) volume.read_(p[i].fd);
             if (now_ms() - line.heard > QUIET) over("broken", "the one who looks went silent");
             while (g_main_context_iteration(nullptr, FALSE)) {}

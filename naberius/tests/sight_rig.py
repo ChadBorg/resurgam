@@ -76,7 +76,7 @@ def tape(at):
     return play
 
 
-PLAYS = {}
+PLAYS, WORDS = {}, []
 
 
 def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, shape=None):
@@ -90,6 +90,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     def say(kind, data=b"", flags=0, when=0):
         with lock:
             sock.sendall(S.record(kind, data, flags, when))
+    WORDS.append(lambda x: say(S.WORD, json.dumps(x).encode()))
     def place():
         try:
             with open(os.environ["NABERIUS_RIG_PLACE"]) as f:
@@ -116,6 +117,8 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
                         lag.append((now() - acked[0]) / 1000)
                 elif kind == S.BYE:
                     break
+                elif kind == S.WISH and (to := json.loads(bytes(data)).get("to")):          # Game Mode or the desktop, please: the service does that
+                    tell(to=to, sure=json.loads(bytes(data)).get("sure") is True)
                 elif at := os.environ.get("NABERIUS_RIG_LOG"):
                     with open(at, "a") as f:
                         f.write(f"{kind} {bytes(data).hex()}\n")
@@ -152,7 +155,13 @@ def eye():
             door(sock, job)
     except (OSError, ValueError):
         return tell(state="over", why="unreached")
-    threading.Thread(target=lambda: ([PLAYS.update(json.loads(x)) for x in sys.stdin], sock.shutdown(socket.SHUT_RDWR)), daemon=True).start()     # the service is gone, or wants an end
+    if job.get("modes"):
+        PLAYS["modes"] = True
+    def told():                                 # until the service is gone, or wants an end
+        for x in sys.stdin:
+            PLAYS.update(what) if "state" not in (what := json.loads(x)) else WORDS[-1](what)
+        sock.shutdown(socket.SHUT_RDWR)
+    threading.Thread(target=told, daemon=True).start()
     try:
         note({k: v for k, v in job.items() if k not in ("key", "id", "port")}, "NABERIUS_RIG_JOBS")
         if job.get("claude"):

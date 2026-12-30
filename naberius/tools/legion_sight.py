@@ -477,7 +477,7 @@ class Sights:
                 self.over(s, "taken" if s["who"] != who else "left")
             self.all[id_] = s = {"id": id_, "see": see, "by": head, "who": who, "to": to, "at": "" if who == "box" or film else f"{address}:{port}", "key": None if film else secrets.token_bytes(32), "claude": claude, "every": every, "count": count, "noted": False,
                                  "can": {**wishes(body.get("can")), "codecs": ["png"]} if claude else wishes(body.get("can")), "state": "ready" if film else "calling", "why": "", "words": "" if film else f"{L.cap(L.YOUR[see])} is opening its screen.", "made": time.monotonic(), "life": time.monotonic(),
-                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None, "tries": int(body.get("again") is True and not claude)}
+                                 "given": 0, "got": to == "thor", "turn": self.step(), "page": secrets.token_urlsafe(32) if who == "box" else "", "web": None, "line": None, "tries": int(body.get("again") is True and not claude), "changes": None}
             if to == "thor":                    # Termux can only ring there
                 s.update(state="asking", words="Look at your Thor and touch the message there.")
             self.news.notify_all()
@@ -600,7 +600,7 @@ class Sights:
                 raise L.No(400, "state")
         return self.view(s)
 
-    WHY = {"left": "", "stopped": "{your} closed its screen.", "refused": "Somebody said no on {the}.", "taken": "You're looking from another device now.", "unreached": "{your} couldn't reach this device. Look whether Tailscale is on, on both.",
+    WHY = {"away": "{your} didn't come back after the change. Look at it there, then try again.", "left": "", "stopped": "{your} closed its screen.", "refused": "Somebody said no on {the}.", "taken": "You're looking from another device now.", "unreached": "{your} couldn't reach this device. Look whether Tailscale is on, on both.",
            "broken": "The line broke.", "late": "Nobody answered on {the}. Pick it up and try again.", "quiet": "{your} doesn't answer. Perhaps it has just gone to sleep.", "unlinked": "This device isn't linked any more.",
            "done": "", "claude": "Claude may not see your screens any more.", "code": "A code or a link stands on one of the screens now, so there are no pictures.", "locked": "{your} is locked, so there is nothing to see."}
 
@@ -782,11 +782,15 @@ class Sights:
             s["line"], s["life"] = sock, time.monotonic(); s["tally"] = sums = Tally(s["can"])
             if s["state"] != "on":
                 self.change(s, state="on", words="")
-        bye = False
+        bye = first = False
         try:
             sock.settimeout(QUIET)
             while not bye:
                 kind, flags, when, data = hear(sock, SENT); sums.came(kind, when, data)
+                if kind == PICTURE and not first:
+                    first = True; s["changes"] = None           # it's there, on whatever it is now
+                elif kind == WORD:
+                    self.changing(s, data)
                 web.send(HEAD.pack(kind, flags, 0, len(data), when), data); s["life"] = time.monotonic(); bye = kind == WORD and b'"bye"' in data
         except (OSError, struct.error):
             pass
@@ -794,6 +798,12 @@ class Sights:
             self.again(s, sock, bye)
             if not s["claude"]:
                 self.box.log(sums.line(f"{'Go' if s['see'] == 'go' else 'Thor'} seen here", s["why"] or "left" if s["state"] == "over" else "broken"))
+
+    def changing(self, s, data):
+        """The Go says that it changes between Game Mode and the desktop: then its line breaks, and that's no fault."""
+        with contextlib.suppress(ValueError, AttributeError, RecursionError):
+            if (what := json.loads(data)).get("state") in ("changes", "stays"):
+                s["changes"] = (time.monotonic(), self.L.tidy(what.get("words"), 200)) if what["state"] == "changes" else None
 
     def again(self, s, sock, bye):
         """The line to our page is gone. When nobody ended it, the page stays and the other one is asked once more, under a new name and with a new key."""
@@ -803,11 +813,12 @@ class Sights:
                 self.news.wait(max(.01, end - time.monotonic()))
             if s["state"] == "over" or s["line"] is not sock:
                 return
-            if bye or s["claude"] or s["tries"] >= 3 or self.box.bye.is_set() or self.state(s["see"])[2] != 200:
-                return self.over(s, "stopped" if bye else "broken")
-            s.update(id=secrets.token_hex(16), key=secrets.token_bytes(32), line=None, given=0, got=s["to"] == "thor", made=time.monotonic(), life=time.monotonic(), tries=s["tries"] + 1)
+            changes = s["changes"]; late = changes and time.monotonic() - changes[0] > CHANGING
+            if bye or s["claude"] or (late if changes else s["tries"] >= 3) or self.box.bye.is_set() or self.state(s["see"])[2] != 200:
+                return self.over(s, "stopped" if bye else "away" if changes else "broken")
+            s.update(id=secrets.token_hex(16), key=secrets.token_bytes(32), line=None, given=0, got=s["to"] == "thor", made=time.monotonic(), life=time.monotonic(), tries=0 if changes else s["tries"] + 1)
             self.all[s["id"]] = s                # and under its old name for whoever asks how it's going
-            self.change(s, state="calling", words="The line broke. Trying once more.")
+            self.change(s, state="calling", words=changes[1] if changes else "The line broke. Trying once more.")
 
 
 def wishes(can):
@@ -1043,6 +1054,7 @@ class Shown:
     On the Thor, in Termux: rings, so that the owner opens the app, which can show the screen."""
     def __init__(self, me, L):
         self.me, self.L, self.lock, self.now, self.seen, self.rung, self.swept = me, L, threading.Lock(), None, [], set(), None
+        self.speaks, self.one, self.changes = threading.Lock(), threading.Lock(), ""            # changes: what this Go is just changing to, "game" or "desktop"
 
     def open(self):
         s = self.L.read(self.me.path("settings"), {})
@@ -1115,6 +1127,8 @@ class Shown:
                 raise ValueError
             can = wishes(s.get("can"))          # flat, because the eye reads only that
             job = {"id": id_, "key": key.hex(), "host": host, "port": int(port), "door": "" if s["at"] else f"/sight/line?id={id_}", "by": {"thor": "your Thor", "box": "your PC", "go": "your Go"}[s["by"]], **can, "codecs": " ".join(can["codecs"])}
+            if not claude and changer():
+                job["modes"] = 1
             if claude:                          # single pictures and nothing else, whatever else was asked for
                 every, count = series(s); job.update(claude=1, every=every, count=count, codecs="png", w=min(can["w"], 1920), h=min(can["h"], 1200), fps=10)
         except (KeyError, TypeError, ValueError):
@@ -1142,6 +1156,9 @@ class Shown:
         why, last, sums, there = "broken", [0], None, []                        # there: whether a game runs on the desktop. Empty in Game Mode, and for an eye that doesn't say where it is
         try:
             p.stdin.write(json.dumps(job) + "\n"); p.stdin.flush()              # stays open: when it closes, or this service ends, the eye closes too
+            def say(**what):
+                with contextlib.suppress(OSError, ValueError), self.speaks:
+                    p.stdin.write(json.dumps(what) + "\n"); p.stdin.flush()
             def alive():
                 while p.poll() is None:
                     if last[0] and time.monotonic() - last[0] > (4 if claude else 10):
@@ -1153,9 +1170,7 @@ class Shown:
                     if not self.open() or claude and hush(self.me.at):          # "legion sight off" in the middle of it
                         put_out(p)
                     if there and there[0] != (now := bool(L.playing(3))):       # a game on its desktop: whoever looks gives it the controller
-                        there[0] = now
-                        with contextlib.suppress(OSError, ValueError):
-                            p.stdin.write(json.dumps({"playing": now}) + "\n"); p.stdin.flush()
+                        there[0] = now; say(playing=now)
                     time.sleep(.25)
             threading.Thread(target=alive, daemon=True).start()
             for line in p.stdout:
@@ -1165,6 +1180,8 @@ class Shown:
                     continue
                 if isinstance(what.get("tally"), dict) and not claude:
                     sums = what["tally"]
+                elif what.get("to") in MODES and not claude:
+                    threading.Thread(target=self.change, args=(p, say, what["to"], what.get("sure") is True), daemon=True).start()
                 elif what.get("state") == "on" and not last[0]:
                     last[0] = time.monotonic(); self.tell(id_, "on")
                     if what.get("game") is False and not claude:
@@ -1183,6 +1200,44 @@ class Shown:
                 if self.now and self.now[1] is p:
                     self.now = None
             self.tell(id_, "over", why if self.open() else "stopped")
+
+    NOTHING = 20                                # s after which a screen that is still there means that nothing has happened
+
+    def change(self, p, say, to, sure):
+        """Whoever looks has pressed "Game Mode" or "Desktop". They hear what closes with it and press again, or it's done at once. What happens is always said."""
+        L, (name, word) = self.L, MODES[to]; there = "Your Go is in Game Mode already." if to == "game" else "Your Go is on the desktop already."
+        by_hand = "Try it there: the icon on the desktop does the same." if to == "game" else "Try it there: Steam button, Power, Switch to Desktop."
+        if not self.one.acquire(blocking=False):            # pressed twice
+            return say(state="changes", to=self.changes, words=f"Your Go is changing to {MODES[self.changes][0]} ...") if self.changes else None
+        words = ""
+        try:
+            at, game = world()
+            if not changer():
+                words = "Your Go can't do that yet. It needs an update first."
+            elif not at:
+                words = "Your Go has no picture just now. Try again in a moment."
+            elif game == (to == "game"):
+                words = there
+            elif not game and desktop_locked():         # Game Mode begins without a password: that would be a way past the lock
+                words = "Your Go is locked. Unlock it first, then try again."
+            elif not sure and (asks := what_closes(L, game)):
+                return say(state="asks", to=to, words=asks)
+            if words:
+                return None
+            self.changes = to; say(state="changes", to=to, words=f"Your Go is changing to {name} ..."); time.sleep(.4)          # it has to arrive before the screen goes
+            logging.getLogger("legion").info("the one who looks changes this Go to %s", name)
+            if subprocess.run([changer(), word], timeout=self.NOTHING, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+                words = f"Your Go couldn't change to {name}. {by_hand}"
+            else:
+                p.wait(self.NOTHING)            # its screen goes, and the eye with it
+        except subprocess.TimeoutExpired:
+            words = f"Nothing has changed on your Go. {by_hand}"
+        except (OSError, ValueError) as e:
+            logging.getLogger("legion").warning("no change to %s: %s", name, type(e).__name__); words = f"Your Go couldn't change to {name}. {by_hand}"
+        finally:
+            self.changes = ""; self.one.release()
+            if words:
+                say(state="stays", to=to, words=words)
 
     def close(self):
         with self.lock:
@@ -1231,6 +1286,82 @@ def world():
     return r.get("world") or "", bool(r.get("game"))
 
 
+def desktop_locked():
+    """Whether this Go's desktop shows its lock."""
+    return "true" in subprocess.run(["gdbus", "call", "--session", "--timeout", "2", "--dest", "org.freedesktop.ScreenSaver", "--object-path", "/org/freedesktop/ScreenSaver", "--method", "org.freedesktop.ScreenSaver.GetActive"],
+                                    timeout=6, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+
+
+# Between Game Mode and the desktop. SteamOS Manager does it, as when Steam's own menu is used. Only these two words of it: they count once, and what the Go starts with stays as it is.
+# It asks nobody: the session with everything in it is ended at once. So whoever presses is asked first, here.
+MODES = {"game": ("Game Mode", "switch-to-game-mode"), "desktop": ("the desktop", "switch-to-desktop-mode")}
+CHANGING = 45                                   # s until whoever looks gives up waiting for the new picture
+
+
+def changer():
+    """The program that does it, or "". With a pretend eye there is only a pretend one: no test can end somebody's session."""
+    at = os.environ.get("NABERIUS_CHANGER") or ("" if os.environ.get("NABERIUS_EYE") else "/usr/bin/steamosctl")
+    return at if at and os.path.exists(at) else ""
+
+
+def game_name(number):
+    """What Steam calls it. "" for one that was only added to Steam."""
+    steam = os.path.expanduser("~/.local/share/Steam"); places = [steam]
+    with contextlib.suppress(OSError), open(f"{steam}/steamapps/libraryfolders.vdf", encoding="utf-8", errors="replace") as f:
+        places += re.findall(r'"path"\s+"([^"]+)"', f.read())
+    for at in places if re.fullmatch(r"\d{1,20}", number) else ():
+        with contextlib.suppress(OSError), open(f"{at}/steamapps/appmanifest_{number}.acf", encoding="utf-8", errors="replace") as f:
+            if name := re.search(r'"name"\s+"([^"]+)"', f.read()):
+                return name[1]
+    return ""
+
+
+def program_name(file, class_):
+    """What a program calls itself in the menu."""
+    for at in (os.path.expanduser("~/.local/share"), *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"), os.path.expanduser("~/.local/share/flatpak/exports/share"), "/var/lib/flatpak/exports/share"):
+        with contextlib.suppress(OSError, ValueError), open(f"{at}/applications/{os.path.basename(file or class_)}.desktop", encoding="utf-8", errors="replace") as f:
+            if name := re.search(r"(?m)^Name=(.+)$", f.read().split("\n[", 1)[0]):
+                return name[1].strip()
+    last = (file or class_).rstrip(".").rpartition(".")[2]
+    return last[:1].upper() + last[1:]
+
+
+def open_programs():
+    """The names of the programs that have a window on this Go's desktop, as its task bar has them. Never a window's title: that may be the name of somebody's letter. "" for one without a name. Nothing: the desktop doesn't say."""
+    def kwin(path, face, *what):
+        return json.loads(subprocess.run(["busctl", "--user", "--json=short", "--timeout=3", "call", "org.kde.KWin", path, face, *what], timeout=6, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout)["data"][0]
+    names = []
+    try:
+        for id_ in dict.fromkeys(str(m[0]).partition("_")[2] for m in kwin("/WindowsRunner", "org.kde.krunner1", "Match", "s", "")):
+            if not id_.startswith("{"):         # a desktop, not a window
+                continue
+            of = {k: v["data"] for k, v in kwin("/KWin", "org.kde.KWin", "getWindowInfo", "s", id_).items() if k in ("resourceClass", "desktopFile", "skipTaskbar")}
+            class_ = str(of.get("resourceClass") or "")
+            if of and not of.get("skipTaskbar") and class_.lower() not in ("steam", "steamwebhelper") and not class_.startswith("steam_app_"):          # a game of Steam's is found by itself
+                names.append(program_name(str(of.get("desktopFile") or ""), class_))
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, subprocess.SubprocessError):
+        return None
+    return list(dict.fromkeys(names))
+
+
+def what_closes(L, game):
+    """The question before a change, or "" when nothing would get lost."""
+    id_ = L.running_game(); names = [game_name(id_) or "A game"] if id_ else []; verb = "running" if id_ else "open"
+    if not game:
+        if (others := open_programs()) is None and not id_:
+            names = ["Something"]
+        elif others:
+            names += [n or "A window" for n in others]; verb = "open" if len(names) > 1 or not id_ else verb
+    if not names:
+        return ""
+    names = [L.tidy(n, 60) for n in names]
+    if len(names) == 1:
+        return f"{names[0]} {'may' if names[0] == 'Something' else 'is'} still {'be ' if names[0] == 'Something' else ''}{verb} on your Go. It closes when you switch, and what isn't saved is gone."
+    if len(names) > 3:
+        names[2:] = [f"{len(names) - 2} more"]
+    return f"{', '.join(names[:-1])} and {names[-1]} are still {verb} on your Go. They close when you switch, and what isn't saved is gone."
+
+
 def here_on_go(L):
     """Opens the window for the Thor on this Go, as "show me my Thor" does. ("", "") or (what is in the way, the same in words)."""
     box, quiet = os.environ.get("NABERIUS_BOX") or os.path.join(HERE, "nab-box"), {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL, "text": True}
@@ -1244,7 +1375,7 @@ def here_on_go(L):
     at, game = world()
     if not at:
         return "off", "Your Go has no picture just now. Try again in a moment."
-    if not game and "true" in subprocess.run(["gdbus", "call", "--session", "--timeout", "2", "--dest", "org.freedesktop.ScreenSaver", "--object-path", "/org/freedesktop/ScreenSaver", "--method", "org.freedesktop.ScreenSaver.GetActive"], timeout=6, **quiet).stdout:
+    if not game and desktop_locked():
         return "locked", "Your Go is locked. Unlock it first, then try again."
     # Beside this service, not below it. In Game Mode Steam has to open it, and what tells Steam is done long before the window is
     how = ["systemd-run", "--user", "--quiet", "--collect", *(["--wait", "-p", "KillMode=process", f"--setenv=GAMESCOPE_WAYLAND_DISPLAY={at}"] if game else ["-p", "UnsetEnvironment=GAMESCOPE_WAYLAND_DISPLAY", f"--setenv=WAYLAND_DISPLAY={at}"])]

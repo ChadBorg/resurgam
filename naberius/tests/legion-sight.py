@@ -807,8 +807,91 @@ def back_again():
     w.close(); t.join(5)
 
 
+def two_ways():
+    """A button while the Go is looked at: from Game Mode to the desktop and back. Nothing here changes a real one."""
+    want("with a pretend eye the real one can't be reached", S.changer(), "")
+    changer, did, place, bus = f"{top}/changer", f"{top}/changed", f"{top}/place", f"{top}/ways"; put(did, ""); put(place, '{"where": "desktop"}')
+    put(changer, f"""#!/bin/sh
+echo "$@" >> {did}
+[ -e {top}/refuses ] && exit 1
+[ -e {top}/nothing ] && exit 0
+case $1 in switch-to-game-mode) w=game;; switch-to-desktop-mode) w=desktop;; *) exit 9;; esac
+pkill -9 -f '{here}/sight_rig.py eye'
+echo '{{"where": "'$w'"}}' > {place}
+"""); os.chmod(changer, 0o700)
+    put(f"{bus}/gdbus", f"#!/bin/sh\ncat {bus}/locked\n"); put(f"{bus}/locked", "(false,)")
+    put(f"{bus}/busctl", f"""#!/bin/sh
+[ -e {bus}/silent ] && exit 1
+case "$*" in *" Match "*) cat {bus}/all;; *getWindowInfo*) cat "{bus}/of-$(for a; do :; done; echo "$a")";; esac
+"""); [os.chmod(f"{bus}/{n}", 0o700) for n in ("gdbus", "busctl")]
+    def windows(**all_):                        # name: (class, its .desktop file, whether it has a place in the task bar)
+        put(f"{bus}/all", json.dumps({"type": "a(sssuda{sv})", "data": [[[f"{n}_{{{w}}}", "a title nobody should read", "", 100, 1.0, {}] for w in all_ for n in (0, 1)]]}))
+        for w, (class_, file, bar) in all_.items():
+            put(f"{bus}/of-{{{w}}}", json.dumps({"type": "a{sv}", "data": [{"resourceClass": {"type": "s", "data": class_}, "desktopFile": {"type": "s", "data": file}, "skipTaskbar": {"type": "b", "data": not bar}, "caption": {"type": "s", "data": "a title nobody should read"}}]}))
+    bat = ("naberius", "", False); windows(bat=bat)
+    apps = f"{top}/share/applications"; put(f"{apps}/org.mozilla.firefox.desktop", "[Desktop Entry]\nName=Firefox\nName[de]=Feuerfuchs\n[Desktop Action x]\nName=New window\n")
+    path = os.environ["PATH"]; os.environ.update(NABERIUS_CHANGER=changer, NABERIUS_RIG_PLACE=place, PATH=f"{bus}:{path}", XDG_DATA_DIRS=f"{top}/share"); L.SEEN_GAME[:] = [0, False]; id_ = [""]; was, L.running_game = L.running_game, lambda: id_[0]
+    def shows(game):
+        os.environ["NABERIUS_RIG_WORLD"] = json.dumps({"world": "gamescope-0" if game else "wayland-1", "game": game})
+    shows(False); done = lambda: (get(did) or b"").decode().split("\n")[:-1]
+    w = World("ways", "go", "thor"); app = w.app(); eye = w.heads["go"].sight; eye.NOTHING = 2
+    def look():
+        g, _ = window(w, app); g.let_in(8); g.look(.4); return g
+    def press(g, to, sure=False, seconds=3):
+        """What the Go says to it. While it changes: until its screen is gone, or it says something else."""
+        many, end = len(g.words), time.monotonic() + seconds; g.say(S.WISH, json.dumps({"to": to, **({"sure": True} if sure else {})}).encode())
+        with contextlib.suppress(OSError):
+            while time.monotonic() < end and (len(g.words) == many or g.words[-1]["state"] == "changes"):
+                g.look(.1)
+        return [(x["state"], x["words"]) for x in g.words[many:]]
+    try:
+        g = look(); want("the Go says that it can", (g.shape.get("modes"), g.shape["where"]), (True, "desktop"))
+        want("nothing open but him: one press", press(g, "game"), [("changes", "Your Go is changing to Game Mode ...")]); want("and it's done, with the word that counts only once", done(), ["switch-to-game-mode"])
+        shows(True); g = look(); want("its other world is there", g.shape["where"], "game"); g.look(.3)
+        want("there already", press(g, "game"), [("stays", "Your Go is in Game Mode already.")])
+        id_[0] = "367520"; names, L.sight.game_name = L.sight.game_name, lambda n: {"367520": "Hollow Knight"}.get(n, "")
+        want("a game runs: it's asked first, by its name", press(g, "desktop"), [("asks", "Hollow Knight is still running on your Go. It closes when you switch, and what isn't saved is gone.")])
+        id_[0] = "3012345678"; want("one that Steam has no name for", press(g, "desktop")[0][1].split(".")[0], "A game is still running on your Go"); want("nothing has happened by that", done(), ["switch-to-game-mode"])
+        want("they have read it, and want it", press(g, "desktop", True), [("changes", "Your Go is changing to the desktop ...")]); want("then it's done", done()[1:], ["switch-to-desktop-mode"]); L.sight.game_name = names; id_[0] = ""
+        shows(False); g = look(); windows(bat=bat, a=("org.mozilla.firefox", "org.mozilla.firefox", True), steam=("steam", "steam", True))
+        want("a window is open: by the program's name, never by its title. Steam itself doesn't count", press(g, "game"), [("asks", "Firefox is still open on your Go. It closes when you switch, and what isn't saved is gone.")])
+        windows(a=("org.mozilla.firefox", "org.mozilla.firefox", True), b=("firefox", "org.mozilla.firefox", True), c=("org.kde.kate", "", True)); want("two programs, three windows", press(g, "game")[0][1], "Firefox and Kate are still open on your Go. They close when you switch, and what isn't saved is gone.")
+        windows(**{n: (n, "", True) for n in ("one", "two", "three", "four")}); want("many", press(g, "game")[0][1].split(" are")[0], "One, Two and 2 more")
+        windows(a=("", "", True)); want("one without any name", press(g, "game")[0][1].split(".")[0], "A window is still open on your Go")
+        put(f"{bus}/silent"); want("the desktop doesn't say: then it's asked, too", press(g, "game")[0], ("asks", "Something may still be open on your Go. It closes when you switch, and what isn't saved is gone.")); os.unlink(f"{bus}/silent"); windows(bat=bat)
+        put(f"{bus}/locked", "(true,)"); want("locked: the way past the lock stays shut, however sure", press(g, "game", True), [("stays", "Your Go is locked. Unlock it first, then try again.")]); put(f"{bus}/locked", "(false,)")
+        many = len(done()); want("other words", (press(g, "steamos", True, .4), press(g, "game --persistent", True, .4), len(done())), ([], [], many))
+        put(f"{top}/refuses"); want("it's refused", press(g, "game")[-1], ("stays", "Your Go couldn't change to Game Mode. Try it there: the icon on the desktop does the same.")); os.unlink(f"{top}/refuses")
+        put(f"{top}/nothing"); want("and when simply nothing happens, that's said, too", press(g, "game", seconds=4)[-1], ("stays", "Nothing has changed on your Go. Try it there: the icon on the desktop does the same.")); os.unlink(f"{top}/nothing")
+        many = len(done()); g.say(S.WISH, b'{"to": "game"}'); until(lambda: g.look(.05).words[-1]["state"] == "changes"); want("pressed twice: changed once", ([x[0] for x in press(g, "game")], len(done()) - many), (["changes"], 1))
+        # a Go without SteamOS Manager
+        os.environ.pop("NABERIUS_CHANGER"); shows(True); g = look(); many = len(done()); want("a Go that can't: no button, and a press is answered", (g.shape.get("modes"), press(g, "desktop"), len(done()) - many), (None, [("stays", "Your Go can't do that yet. It needs an update first.")], 0))
+        g.sock.close(); os.environ["NABERIUS_CHANGER"] = changer; until(lambda: not eye.now)
+        # the PC's own window
+        me = w.boxed(); r = me.ask("POST", "/sight", {"id": secrets.token_hex(16), "see": "go"}); p = Page(w, r["page"]); said, shape = [], []
+        def hears():
+            kind, data = p.hear(); p.say(S.record(S.PING, bytes(8)))
+            if kind == 1:
+                said.append((json.loads(data)["state"], json.loads(data)["words"]))
+            elif data[0] == S.SHAPE:
+                shape.append(json.loads(data[S.HEAD.size:]).get("where"))
+            elif data[0] == S.PICTURE:
+                p.say(S.record(S.SEEN, data[8:16]))
+        until(lambda: hears() or shape == ["game"]); begun = time.monotonic(); many = len(done())
+        while time.monotonic() - begun < .5:
+            hears()
+        for n, to in enumerate(("desktop", "game", "desktop", "game", "desktop")):          # more often than a broken line is mended
+            shows(to != "game"); p.say(S.record(S.WISH, json.dumps({"to": to}).encode())); until(lambda: len(done()) > many + n, 5); until(lambda: hears() or len(shape) > n + 1 and said[-1][0] == "on", 12)
+        want("from the PC's window, there and back: it comes back by itself", (shape, done()[many:]), (["game", "desktop", "game", "desktop", "game", "desktop"], ["switch-to-desktop-mode", "switch-to-game-mode"] * 2 + ["switch-to-desktop-mode"]))
+        want("and the window says what goes on", [x for x in said if x[0] == "calling"][1:3], [("calling", "Your Go is changing to the desktop ..."), ("calling", "Your Go is changing to Game Mode ...")]); p.s.close()
+        want("nothing else was ever asked of SteamOS Manager", set(done()), {"switch-to-game-mode", "switch-to-desktop-mode"})
+    finally:
+        L.running_game = was; os.environ["PATH"] = path; [os.environ.pop(n, None) for n in ("NABERIUS_CHANGER", "NABERIUS_RIG_PLACE", "NABERIUS_RIG_WORLD", "XDG_DATA_DIRS")]
+    w.close()
+
+
 def left_alone():
     want("the real services were left alone", os.path.exists(os.environ["SYSTEMCTL_SAID"]), False)
 
 
-go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, just_waking, back_again, left_alone], "every device sees every screen, and nobody else does")
+go([line_proves_both, line_has_limits, line_keeps_quick, app_sees_go, ends_from_every_side, line_dies, nobody_there, pc_is_seen, pc_counts, pc_looks, go_looks, go_plays_there, strangers, claude_sees_nothing, claude_is_let_in, claude_is_kept_out, the_command_says_it, stuck_eye, thor_brings_it, broken_part, old_ones, just_waking, two_ways, back_again, left_alone], "every device sees every screen, and nobody else does")
