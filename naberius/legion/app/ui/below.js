@@ -14,6 +14,7 @@ import {Whims} from "./quirks.js"
 import {APART, FIRST, LATER, SLEEP} from "./pace.js"
 import {Rings} from "./rings.js"
 import {slip, tries} from "./dom.js"
+import {has} from "./has.js"
 const back = function* (l) { yield 12; yield* E.takesUp(l); yield* E.resumes(l) }          // he sits for a moment, takes his book up again and reads on
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state)
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
@@ -28,12 +29,12 @@ export class Cave {
     this.root = root; const c = this.c = document.createElement("canvas"); c.style.cssText = "position:absolute;image-rendering:pixelated;background:#050308"; root.replaceChildren(c); this.setUp()
     c.addEventListener("webglcontextlost", e => { e.preventDefault(); this.stage = null }); c.addEventListener("webglcontextrestored", () => { this.setUp(); this.paint() })
     this.fits = () => { const k = devicePixelRatio || 1, n = Math.max(1, Math.round(Math.min(innerWidth * k / W, innerHeight * k / H))), w = W * n / k, h = H * n / k; Object.assign(c.style, {width: w + "px", height: h + "px", left: Math.round((innerWidth - w) / 2 * k) / k + "px", bottom: "0"}); this.k = n / k }; this.fits(); addEventListener("resize", this.fits)
-    this.seen = () => { if (document.hidden) this.rests(); else this.goes() }; document.addEventListener("visibilitychange", this.seen); this.touched = e => this.touch(e); c.addEventListener("pointerdown", this.touched)
+    this.seen = () => { if (document.hidden) { this.rests(); has.settles() } else this.goes() }; document.addEventListener("visibilitychange", this.seen); this.touched = e => this.touch(e); c.addEventListener("pointerdown", this.touched)
     this.jobs = new Map(); this.last = 0; this.n = 0; this.heat = 0; this.low = false; this.ends = []
   }
   setUp() { this.stage = new Stage(this.c, W, H); this.drawn = this.ahead = null; build(this.stage) }
   async start(now) {
-    let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
+    has.begins(now, Shell); let seed = Date.now() % 1e6, busy = false; for (const j of now.copies || []) { if (over(j)) this.jobs.set(j.id, {...j, told: true}); else { busy = true; this.jobs.set(j.id, j) } }
     const h = Shell.he?.(), gone = !!h && !h.here          // he's on another device just now: the chair is empty. How his staff came to be is told another time
     let fresh = !gone; if (fresh) try { fresh = !sessionStorage.getItem("born"); sessionStorage.setItem("born", "1") } catch { /* then it's always the first time */ }
     const l = this.life = new Life(seed, {born: busy || !fresh}); l.hot = this.heat; this.whims = new Whims(this); this.rings = new Rings(); this.ear = new Ear(l); l.onSound = (n, v, side) => this.ear.says(n, v, side); this.ear.start(); l.onFeel = n => Shell.feel?.(n); l.onSlip = slip; this.wire()
@@ -42,7 +43,7 @@ export class Cave {
     this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
   }
   wire() {
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
+    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); has.heard(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     Shell.onTight = () => this.lets(600e3)
     this.hands = new Hands(this.root); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
