@@ -3,14 +3,18 @@ import {MAT as M} from "./paint.js"
 import * as L from "./light.js"
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
 const LOW = 24
-// So much of what was drawn stays in memory, in bytes. What he needs for his next round and his next habit is up to 26 MB, measured over an hour, and something big of its own beside it 9: together that has to fit. All he does in an hour is 40, so nothing of it is painted twice. store.mjs says how full it is
-export const KEEP = 48e6
+// So much of what was drawn stays in memory, in bytes, counted as what letting go of it really frees. KEEP: while he sits there, reads, has his habits and goes his rounds. What wasn't used for the longest time goes first.
+// MORE: from the moment one of his big scenes is getting ready until it's over. SPACE: so much of that is still free when it begins, for what is only drawn while it plays. SPARE: and so much while he reads, so that hardly any picture has to make room for itself.
+// EACH: what a part costs besides its numbers, three arrays, a name and its place in the list: 17 000 parts with 43 MB of numbers freed 59. BIT: ms, so long at most something is thrown out at once. store.mjs says how full it is, and whether anything is missing in the middle of a scene
+export const KEEP = 48e6, MORE = 64e6, SPACE = 8e6, SPARE = 1e6, EACH = 900
+const BIT = 1, STAYS = /^chair/          // his chair, with whoever of them sleeps on it: takes a slow device up to a tenth of a second, and all of them together are less than a megabyte
+export const weighs = ({rows, list, dots}) => rows.byteLength + list.byteLength + dots.byteLength + EACH
 // How a part lies in the store: every row only from its first to its last point, and every point as a number in the list of the part's colours. That's four tenths of what it is on the sheet
 export function packs(s) {
   const {w, h} = s, d = new Uint32Array(s.data.buffer, s.data.byteOffset, w * h), rows = new Uint16Array(h * 2), at = new Map([[0, 0]]); let all = 0
   for (let y = 0; y < h; y++) { let a = 0, z = w; while (a < w && !d[y * w + a]) a++; while (z > a && !d[y * w + z - 1]) z--; rows[y * 2] = a; rows[y * 2 + 1] = z; all += z - a; for (let i = y * w + a, e = y * w + z; i < e; i++) if (!at.has(d[i])) at.set(d[i], at.size) }
   const list = Uint32Array.from(at.keys()), dots = new (list.length > 256 ? Uint16Array : Uint8Array)(all); for (let y = 0, k = 0; y < h; y++) for (let i = y * w + rows[y * 2], e = y * w + rows[y * 2 + 1]; i < e; i++) dots[k++] = at.get(d[i])
-  return {w, h, ox: s.ox, oy: s.oy, more: s.more, rows, list, dots, bytes: rows.byteLength + list.byteLength + dots.byteLength}
+  return {w, h, ox: s.ox, oy: s.oy, more: s.more, rows, list, dots, bytes: weighs({rows, list, dots})}
 }
 export function opens({w, h, ox, oy, more, rows, list, dots}) {
   const d = new Uint32Array(w * h); for (let y = 0, k = 0; y < h; y++) for (let i = y * w + rows[y * 2], e = y * w + rows[y * 2 + 1]; i < e; i++) d[i] = list[dots[k++]]
@@ -18,7 +22,7 @@ export function opens({w, h, ox, oy, more, rows, list, dots}) {
 }
 export class Stage {
   constructor(canvas, w, h) {
-    this.canvas = canvas; this.kept = new Map(); this.soon = new Set(); this.bytes = 0; canvas.width = w; canvas.height = h; this.w = w; this.h = h
+    this.canvas = canvas; this.kept = new Map(); this.lets(); canvas.width = w; canvas.height = h; this.w = w; this.h = h
     const g = this.g = canvas.getContext("webgl2", {antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true, powerPreference: "low-power"}); if (!g) throw new Error("no webgl2")
     const prog = (v, f, names) => { const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); g.attachShader(p, x) } names.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const a = g.getActiveUniform(p, i), n = a.name.replace("[0]", ""); u[n] = g.getUniformLocation(p, a.name) } return {p, u} }
     this.sprites = prog(L.spriteV, L.spriteF, ["a", "b"]); this.light = prog(L.lightV, L.lightF, ["a"])
@@ -33,24 +37,44 @@ export class Stage {
   // The sheet of parts: big ones in rows from the top, small ones (flames, sparks, fingers) in low rows from the bottom, so that they don't take the room of a wing
   empties() { this.parts = new Map(); this.shelf = {x: 0, y: 0, h: 0}; this.low = {x: 0, y: this.atlasSize - LOW} }
   // Whatever was drawn stays in memory too, up to KEEP bytes. So a full sheet of parts is only laid out anew, and how he looks on his way can be drawn before he gets up.
-  // When there's too much of it, what wasn't used for the longest time goes first, but nothing that somebody will need soon (needs), as long as there's anything else.
+  // When there's too much of it, what wasn't used for the longest time goes first (old, in that order), but nothing that somebody will need soon (needs) as long as there's anything else, and never what is pinned for a big scene (holds).
   // once: it never comes again just like this, so it isn't kept
   drawn(key, make, once) {
     const was = this.used(key); if (was) return opens(was)
     const s = make().trimmed(); if (once) return s; this.takes(key, packs(s)); return s
   }
   // A sheet that is packed already
-  takes(key, p) {
-    this.bytes += p.bytes - (this.kept.get(key)?.bytes || 0); this.kept.delete(key); this.kept.set(key, p); let n = this.kept.size; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); if (n-- > 0 && this.soon.has(k)) this.kept.set(k, o); else this.bytes -= o.bytes }
-  }
-  used(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
+  takes(key, p) { this.going.delete(key); this.bytes += p.bytes - (this.kept.get(key)?.bytes || 0); this.kept.set(key, p); this.used(key); if (this.bytes > this.limit) this.throws(this.limit, 40) }
+  used(key) { if (this.going.delete(key)) return this.loses(key); const p = this.kept.get(key); if (p && !this.stays(key)) { this.past.delete(key); this.old.delete(key); this.old.add(key) } return p }
   // Will be needed soon, so it's among the last to go. Gives whether it's there. over: what it was needed for is over
-  needs(key) { this.soon.add(key); return !!this.used(key) }
-  over() { this.soon.clear() }
-  // These aren't needed any more
-  drops(keys) { for (const k of keys) { this.soon.delete(k); const p = this.kept.get(k); if (p) { this.kept.delete(k); this.bytes -= p.bytes } } }
+  needs(key) { const p = this.used(key); this.soon.add(key); this.old.delete(key); return !!p }
+  over() { this.past = this.adds(this.past, this.soon); this.soon = new Set() }
+  stays(key) { return this.soon.has(key) || this.pins.has(key) || this.lent.has(key) || STAYS.test(key) }
+  loses(key) { const p = this.kept.get(key); this.old.delete(key); if (p) { this.kept.delete(key); this.bytes -= p.bytes } }
+  adds(to, more) { if (!to.size) return more; for (const k of more) to.add(k); return to }
+  // ---- roomy: one of his big scenes is getting ready or plays, so there's more room (below.js says so in every moment)
+  get limit() { return this.roomy ? MORE : KEEP }
+  // One of his big scenes gets ready. who: which one. Whoever paints for it paints on what this gives: all it asks for is pinned until frees(). Never two at the same time: what another one had here goes first.
+  // What the scene has brought leaves with it (pins). What was there before it only stays as long (lent)
+  holds(who) {
+    if (this.who !== who) { this.frees(); this.who = who } const {pins, lent} = this, is = key => { const p = !!this.used(key); if (p && !pins.has(key)) { lent.add(key); this.old.delete(key) } return p }
+    return Object.assign(Object.create(this), {needs: is, takes: (key, p) => { if (!is(key)) { pins.add(key); this.takes(key, p) } }, drawn: (key, make, once) => { if (!once && !is(key)) pins.add(key); return this.drawn(key, make, once) }})
+  }
+  // It's over. What it has brought isn't there any more for anybody, and leaves the memory bit by bit (tidies)
+  frees() { this.going = this.adds(this.going, this.pins); this.past = this.adds(this.past, this.lent); this.pins = new Set(); this.lent = new Set(); this.who = null }
+  get leaving() { return this.going.size > 0 }
+  // Throws out until no more than so many bytes are left, one bit of it: nobody notices that. true: there's more to throw out
+  tidies(to = this.limit - SPARE) { const t = performance.now(); while (this.throws(to, 200)) if (performance.now() - t >= BIT) return true; return false }
+  // looks: so many parts at once. past: they were needed, and now they're like all others. What is needed soon goes only when it's over the limit and there's nothing else
+  throws(to, looks) {
+    for (const k of this.going) { if (!looks--) return true; this.going.delete(k); this.loses(k) }
+    for (const k of this.past) { if (!looks--) return true; this.past.delete(k); if (this.kept.has(k) && !this.stays(k)) this.old.add(k) }
+    for (const k of this.old) { if (this.bytes <= to) return false; if (!looks--) return true; this.loses(k) }
+    for (const k of this.soon) { if (this.bytes <= this.limit) return false; if (!looks--) return true; this.soon.delete(k); this.loses(k) }
+    return false
+  }
   // The memory is wanted for something else. What's on the sheet stays there
-  lets() { this.kept.clear(); this.bytes = 0 }
+  lets() { this.kept.clear(); this.bytes = 0; for (const k of ["soon", "old", "past", "going", "pins", "lent"]) this[k] = new Set(); this.who = null }
   // A part on the sheet, laid there once. make gives how it's drawn
   part(key, make, once) {
     const was = this.parts.get(key); if (was) { this.used(key); return was }
