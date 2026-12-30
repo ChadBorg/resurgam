@@ -9,12 +9,12 @@ const R = Math.PI / 180
 export const STANCE = "wrings"
 // free: his other hand on its way, open, not yet on it: elbow and wrist in the picture, and how far it's turned (100: it points to the left).
 // F: the fist that holds it, aim: where it points (0 left, 90 up). bones: how many are broken straight. loose: the way of the rest, from the breaking joint to the sting, in the picture. other: the elbow of the hand that breaks, and how far below the joint it sits
-export function wrings({F = [82, 160], aim = 68, elbow = [104, 138], bones = 0, loose, other = {elbow: [128, 128], below: 13}, free, loosen = 0, book = {at: [154, 134], hung: [4, 12], lean: 1}, run = 0, torn = 0, clamp = 0, stance = STANCE, view = "palm", wings = [1, 1], scream = 1, ...more}) {
+export function wrings({F = [82, 160], aim = 68, elbow = [104, 138], bones = 0, loose, other = {elbow: [128, 128], below: 13}, free, loosen = 0, book = {at: [154, 134], hung: [4, 12], lean: 1}, run = 0, torn = 0, clamp = 0, spurt = 0, gush, stance = STANCE, view = "palm", wings = [1, 1], scream = 1, ...more}) {
   const how = standing(stance), lean = rolls(how.roll), [lx, ly] = lean(-41, -102).map((v, j) => Math.round(v - [-41, -102][j])), [rx, ry] = lean(41, -102).map((v, j) => Math.round(v - [41, -102][j]))
   const A = 124 + Math.round(how.chest[0]) + Math.round(how.out[0]) + lx, U = 166 + Math.round(how.chest[1]) + Math.round(how.tilt[0]) + ly, B = 124 + Math.round(how.chest[0]) + Math.round(how.out[1]) + rx, V = 166 + Math.round(how.chest[1]) + Math.round(how.tilt[1]) + ry
   const own = ([x, y]) => [A - x, y - U], at = own(F), off = fist([0, 0], aim, view), dir = [-Math.cos(aim * R), -Math.sin(aim * R)], G = middle(at, aim), far = k => [A - G[0] + dir[0] * k, U + G[1] + dir[1] * k], end = ROOT + LONG * bones / JOINTS, base = far(end)
   const H = far(end - (other?.below || 0)), turned = 180 - aim, o = fist([0, 0], turned, "cut"), hand = !other ? null : {elbow: [other.elbow[0] - A, other.elbow[1] - U], wrist: [H[0] - A - o[0], H[1] - U - o[1]], aim: turned, lamp: other.lamp ?? 1}
-  return {up: 24, stance, stands: 0, tails: 0, chest: 0, breath: 0, armL: {what: "sword", view, aim, elbow: own(elbow), wrist: [at[0] - off[0], at[1] - off[1]], sleeve: "reach", bones, eyes: 1, gem: 0, scream, wings, lit: .4, away: 1, other: hand, back: bones < JOINTS ? {pts: [base, ...loose].map(p => own(p).map(v => Math.round(v * 2) / 2)), run, torn, clamp} : null},
+  return {up: 24, stance, stands: 0, tails: 0, chest: 0, breath: 0, armL: {what: "sword", view, aim, elbow: own(elbow), wrist: [at[0] - off[0], at[1] - off[1]], sleeve: "reach", bones, eyes: 1, gem: 0, scream, wings, lit: .4, away: 1, other: hand, back: bones < JOINTS ? {pts: [base, ...loose].map(p => own(p).map(v => Math.round(v * 2) / 2)), run, torn, clamp, spurt} : null, ...(gush && {gush: {...gush, at: own(base)}})},
     armR: free ? {what: "swing", sleeve: free.sleeve || "folds", elbow: [free.elbow[0] - B, free.elbow[1] - V], wrist: [free.wrist[0] - B, free.wrist[1] - V], roll: free.roll} : !other ? {what: "case", elbow: [48, -52], wrist: [45, -40], sleeve: "hangs", ...(loosen && {loose: loosen})} : {what: "wrings", sleeve: "folds", elbow: [other.elbow[0] - B, other.elbow[1] - V], wrist: [H[0] - B - o[0], H[1] - V - o[1]]}, book: {n: 0, one: true, k: 1, lift: null, ...(other || free ? {lean: book.lean || 0, x: book.at[0] - B, y: book.at[1] - V, hung: book.hung, teeth: book.teeth} : {lean: -2, x: 45, y: -32, hung: null})}, base, ...more}
 }
 
@@ -30,7 +30,7 @@ const OUT = [1, 2, 2, 4, 4, 6, 6, 8], REAR = 6, HELD = 5, GAPS = [6, 5, 5, 4, 4,
 const OVER = [[[168, 118], [161, 129], 0], [[166, 122], [151, 129], 30], [[160, 127], [134, 128], 50], [[152, 131], [113, 124], 65], [[143, 132], [90, 118], 70]], BACK = [[[141, 127], [92, 116], 60], [[152, 127], [120, 126], 50], [[162, 123], [143, 130], 30], [[167, 119], [156, 130], 10], [[168, 117], [160, 129], 0]]
 export function* growing({F = [66, 162], aim = 74} = {}) {
   const d = DIR(aim), step = LONG / JOINTS, base = b => [F[0] + d[0] * (13 + ROOT + step * b), F[1] + d[1] * (13 + ROOT + step * b)], shake = [0, 0]
-  let bones = 0, T = [30, 60], P = [base(0), base(0).map((v, i) => v + d[i] * STING)], V = P.map(() => [0, 0]), run = 0, torn = 0, clamp = 0, spurt = 0, hand = null, wide = .3, wings = 2, n = 0, will = .3, alive = 1, aims = -80
+  let bones = 0, T = [30, 60], P = [base(0), base(0).map((v, i) => v + d[i] * STING)], V = P.map(() => [0, 0]), run = 0, torn = 0, clamp = 0, spurt = 0, wound = null, hand = null, wide = .3, wings = 2, n = 0, will = .3, alive = 1, aims = -80
   const elbow = b => { const k = b / 7; return [120 - 20 * k + 6 * k * (1 - k), 132 - 26 * k - 4 * k * (1 - k)] }, heads = {left: {tip: 2, x: 5, y: -8, jaw: 0, lid: .2, look: -1, lip: 0}, mid: {look: -1, down: 0, lid: .2, jaw: 0, x: 0, y: 0, tip: 0, sneer: 0}, right: {tip: 0, lid: 0, jaw: 0, look: 0}}
   const to = (h, o) => { for (const k in o) heads[h][k] = (heads[h][k] ?? 0) + (o[k] - (heads[h][k] ?? 0)) * .4 }          // no face hops
   const lens = () => [...Array(P.length - 2).fill(bones === 7 ? LOOSE + 6 : LOOSE), STING]          // the last sinew is stretched to the limit
@@ -42,7 +42,7 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
       const tip = P.at(-1); if (tip[0] > GOAL[0] - (GOAL[1] - tip[1]) * .4 && tip[1] > GOAL[1] - 14) { const k = Math.min(1, (tip[0] - GOAL[0]) / 4 + 1); P[P.length - 1] = tip.map((v, j) => v + (GOAL[j] - v) * Math.max(0, k)) }
     }
     run += .55; const at = p => p.map(v => Math.round(v * 2) / 2)
-    yield {F: F.map((v, i) => v + Math.round(shake[i])), aim, bones, loose: P.slice(1).map(at), other: hand && {elbow: hand.elbow.map(Math.round), below: hand.below, lamp: .3}, run: Math.round(run * 4) / 4, torn, clamp, spurt, scream: Math.round(wide * 4) / 4, wings: [wings, wings], n: n++, heads: JSON.parse(JSON.stringify(heads)), ...e}
+    yield {F: F.map((v, i) => v + Math.round(shake[i])), aim, bones, loose: P.slice(1).map(at), other: hand && {elbow: hand.elbow.map(Math.round), below: hand.below, lamp: .3}, run: Math.round(run * 4) / 4, torn, clamp, spurt, ...(wound && wound.age < 5 && {gush: {age: wound.age++, kind: wound.kind, size: wound.size}}), scream: Math.round(wide * 4) / 4, wings: [wings, wings], n: n++, heads: JSON.parse(JSON.stringify(heads)), ...e}
     shake[0] *= .4; shake[1] *= .4; torn = torn > .3 ? torn - .34 : 0; wide += (.55 - wide) * .35
   }
   // it comes out of its skull by jerks, and gets stuck in between
@@ -59,15 +59,15 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
     // the grip: his hand is at the next joint and turns it against its own way
     { const at = base(b), p = P[1]; if (!last) P[1] = [p[0] + (at[0] - p[0]) * .45, p[1] + (at[1] - p[1]) * .45] } clamp = .5; hand = {elbow: elbow(Math.min(7, b - .5)), below: b > 1 ? below + 5 : -5}; to("mid", {down: 1}); yield* moment()
     // the crack
-    bones = b; hand = {elbow: elbow(Math.min(7, b)), below: last ? 18 : below}; clamp = .3; torn = 1; wide = 1; spurt = b % 2 ? 24 : -20; shake[0] = b % 2 ? -1 : 1; shake[1] = last ? 4 : 2
-    if (last) { yield {F: F.map((v, i) => v + shake[i]), aim, bones: JOINTS, loose: null, other: {elbow: elbow(7).map(Math.round), below: 18, lamp: .3}, scream: 1, wings: [2, 2], n: n++, last: 1, heads: JSON.parse(JSON.stringify(heads))}; break }
+    bones = b; hand = {elbow: elbow(Math.min(7, b)), below: last ? 18 : below}; clamp = .3; torn = 1; wide = 1; spurt = [24, -14, 30, 6][b % 4]; wound = {age: 0, kind: [0, 3, 1, 3, 0, 1, 0, 1, 0][b], size: last ? 1.5 : 1 + .04 * b}; shake[0] = b % 2 ? -1 : 1; shake[1] = last ? 4 : 2
+    if (last) { yield {F: F.map((v, i) => v + shake[i]), aim, bones: JOINTS, loose: null, other: {elbow: elbow(7).map(Math.round), below: 18, lamp: .3}, gush: {age: wound.age++, kind: 0, size: wound.size}, scream: 1, wings: [2, 2], n: n++, last: 1, heads: JSON.parse(JSON.stringify(heads))}; break }
     P.splice(1, 1); V.splice(1, 1); for (let i = 1; i < P.length; i++) { const k = 1 - (i - 1) / P.length; V[i][0] += (b % 2 ? -7 : -4) * k; V[i][1] += (b % 2 ? 2 : -7) * k }          // the jolt runs up through all that's still loose
     T = [GOAL[0] - 20 + 2 * b, GOAL[1] - 16]; will = .3
     to("mid", {down: .8 - .1 * b, sneer: b > 3 ? 1 : 0, lid: .3}); to("left", {jaw: .06 * b}); to("right", {jaw: .1 * b, tip: b, look: -1})
     for (let i = 0; i < GAPS[b - 1] - 1; i++) { if (i === 1) { T = GOAL; will = .5 } if (i > 0) clamp = .5; yield* moment() }
   }
   // it's a blade. Its scream is cut off, its wings go limp, the seams close from the hilt to the point
-  for (let i = 0; i < 6 + BACK.length + 3; i++) { const o = i - 6; to("mid", {jaw: i < 2 ? .9 : 0, sneer: 0, down: 0, lid: .1}); to("left", {jaw: 0, lip: 0, lid: .1}); to("right", {jaw: 0, look: 0, tip: 0}); yield {F, aim, bones: JOINTS, loose: null, ...(o < 0 ? {other: {elbow: [100 + 9 * Math.max(0, i - 2), 106 + 5 * Math.max(0, i - 2)], below: 18 + 9 * Math.max(0, i - 2), lamp: .3}} : BACK[o] ? {other: null, free: way(BACK[o])} : {other: null, loosen: [4, 2, 0][o - BACK.length]}), scream: i < 1 ? 1 : .25, wings: i < 2 ? [2, 2] : [.6, .6], whole: i, n: n++, heads: JSON.parse(JSON.stringify(heads))} }
+  for (let i = 0; i < 6 + BACK.length + 3; i++) { const o = i - 6; to("mid", {jaw: i < 2 ? .9 : 0, sneer: 0, down: 0, lid: .1}); to("left", {jaw: 0, lip: 0, lid: .1}); to("right", {jaw: 0, look: 0, tip: 0}); yield {F, aim, bones: JOINTS, loose: null, ...(o < 0 ? {other: {elbow: [100 + 9 * Math.max(0, i - 2), 106 + 5 * Math.max(0, i - 2)], below: 18 + 9 * Math.max(0, i - 2), lamp: .3}} : BACK[o] ? {other: null, free: way(BACK[o])} : {other: null, loosen: [4, 2, 0][o - BACK.length]}), scream: i < 1 ? 1 : .25, wings: i < 2 ? [2, 2] : [.6, .6], ...(wound.age < 5 && {gush: {age: wound.age++, kind: 0, size: wound.size}}), whole: i, n: n++, heads: JSON.parse(JSON.stringify(heads))} }
 }
 
 // The same in his room: what he looks like comes from above, what the room does with it from here. The near bats are gone since its first scream on his finger (scares in cut.js), the far ones are awake. Every crack has its blood on the floor, its breath of wind and its sound, the last one the most of all
