@@ -28,8 +28,8 @@ const FOLDS = [[UP, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1], [UP + 1, [63, -
   [STANDS, [65, -79], -1, 1, 1, .5, 1, 1, 0], [STANDS + 1, [66, -84], 0, 1, 1, 0, 1, 1, 0], [STANDS + 3, [66, -82], 0, 1, 1, 0, 1, 1, 0], [STANDS + 4, [66, -80], 0, 1, 1, 0, 1, 1, 0], [DROPS, [66, -78], -4, .7, .7, .3, .7, .7, .33], [DROPS + 2, [64, -74], -13, .5, .5, .4, .5, .5, .66, .6], [DROPS + 3, [62, -72], -18, .5, .5, .4, .5, .5, .66, 1]]
 const FALLS = [[DROPS + 4, [60, -46], [59, -70], 68, "rise"], [DROPS + 5, [59, -46], [54, -66], 54], [DROPS + 6, [57, -47], [49, -61], 36], [DROPS + 8, [56, -49], [42, -56], 14], [DROPS + 10, [57, -51], [39, -57], 8]]
 const swung = (list, n) => { const [, elbow, wrist, roll, kind] = last(list, n); return [{elbow, wrist, roll, what: "swing", up: elbow[1] - wrist[1] > 12}, {lit: .6, ...(kind && {kind})}] }
-// How his outer heads breathe while he doesn't care, n pictures in: always at another moment than each other, so that neither ever stands still. [left, right: how far down], [left, right: eyes shut]
-const NODS = n => { const l = n % 24, r = (n + 9) % 26; return [l < 6 ? 0 : l < 12 ? 1 : l < 18 ? 2 : 1, r < 7 ? 0 : r < 13 ? 1 : r < 20 ? 2 : 1, n % 58 > 25 && n % 58 < 29 ? 1 : 0, n % 47 > 38 && n % 47 < 42 ? 1 : 0] }
+// How his outer heads breathe while he doesn't care, n pictures in: always at another moment than each other, so that neither ever stands still. Left, right: how far down; left, right: eyes shut; the middle one: how far down
+const NODS = n => { const l = n % 24, r = (n + 9) % 26; return [l < 6 ? 0 : l < 12 ? 1 : l < 18 ? 2 : 1, r < 6 ? 0 : r < 13 ? 1 : r < 19 ? 2 : 1, n % 58 > 25 && n % 58 < 29 ? 1 : 0, n % 47 > 38 && n % 47 < 42 ? 1 : 0, floor((n + 4) / 7) % 2] }
 // How it all stands in picture n. Everything one sees is said here, so that a single picture can be asked for by itself
 export function crushing(n) {
   const sinks = ease.in(clamp(n / 6, 0, 1)), jolt = n === 7 ? 2 : n === 8 ? 1 : 0, hit = HITS.findLast(h => n >= h.at), next = HITS[HITS.indexOf(hit) + 1], since = hit ? n - hit.at : 99, hurts = n >= HITS[0].at && n < FITS + 14
@@ -47,7 +47,7 @@ export function crushing(n) {
   } else [arm, iron] = swung(FALLS, n)
   // his heads: at the height, in the last breath and in his rage they go round, never the same picture for longer than 0.3 s
   const [, howl, mad = 0, bored = 0] = last(HEADS, n), k = howl?.k
-  return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % 3, shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : mad ? floor(n / 6) % 2 : 0, nods: bored ? NODS(n - SHRUGS) : mad === .5 ? [0, floor((n + 3) / 6) % 2] : null, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
+  return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % (howl.over ? 2 : 3), shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : mad ? floor(n / 6) % 2 : 0, nods: bored ? NODS(n - SHRUGS) : mad === .5 ? [0, floor((n + 3) / 6) % 2] : howl?.over && n >= SILENT ? [floor((n + 2) / 5) % 2, floor(n / 6) % 2, 0, 0, floor((n - SILENT) / 4) % 2] : null, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
 }
 //   what one hears, and what the hand that holds the device feels. n: in which picture, much: how loud. Each of the five breaks sounds different; after the howl there's nothing but his breath and what drips
 export const SAYS = [{n: 7, snd: "thud", much: .5, feel: "thud"}, {n: CLAMPS, snd: "clamps", much: 1, feel: "thud"}, {n: CLAMPS + 1, snd: "beat", much: .35},
@@ -83,5 +83,5 @@ export function* takes(me) {
   me.run((function* () { for (const [w, n] of [[[30, -67], 1], [[37, -66], 1], [[44, -62], 2], [[42, -62], 3]]) { claws([59, -55], w, "swing", {roll: 6}); yield n } })()); yield* unfolds(me); m.read = 0
   // and the page. His eyes fall shut for a moment before it
   s.bored = .5; yield 3; s.bored = 1; yield 2; me.busy.leaf = true; try { yield* me.turnsLeaf(R, b, true) } finally { me.busy.leaf = false }
-  s.bored = .5; yield 3; delete s.bored; Object.assign(m, {read: 1, down: 1, lid: .4, look: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 0, tip: 0, ear: 0, jaw: 0}); Object.assign(s.right, {look: 0, tip: 0, ear: 0, jaw: 0}); s.chest = 0; me.up = false; yield P(6)
+  s.bored = .5; yield 3; delete s.bored; Object.assign(m, {read: 1, down: 1, lid: .4, look: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 0, tip: 0, ear: 0, jaw: 0}); Object.assign(s.right, {look: 0, tip: 0, ear: 0, jaw: 0}); s.chest = 0; me.up = false; yield 2; s.right.ear = -.6; s.left.tip = -2; yield 3; s.right.ear = 0
 }

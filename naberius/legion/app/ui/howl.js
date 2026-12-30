@@ -140,19 +140,19 @@ export function snorts({half = false, on = 0, big = K} = {}) { const tip = half 
 // For scene.js: what stands there instead of his three heads, from the back to the front: name, drawing, place beside the middle of his neck and above his shoulders, how.
 // s.howl: {k, on, shake, over}, over: on the way down, in four pictures: .87, three quarters, a half, a quarter. s.mad: 0 to 1: at .125 and .25 he lifts his head, at .375 the outer ones follow, at .5 he begins to glare, s.madOn: 0 or 1, his heads jerk. s.bored: 0 to 1. The last of them wins
 const OUT = [0, [0, 0], [-1, -1], [-4, -2], [-6, -3], [-7, -3]]
-//   s.nods: [left, right, left, right]: by how many dots each of the outer heads sinks as it breathes, and whether it has its eyes shut for a moment
+//   s.nods: [left, right, left, right, middle]: by how many dots each of the outer heads sinks as it breathes, whether it has its eyes shut for a moment, and how far the one in the middle sinks
 export function cries(s) {
-  const [a = 0, b = 0, shutL = 0, shutR = 0] = s.nods || []
-  if (s.bored > .25) { const half = s.bored < .75, n = half ? "half" : "", l = half || !!shutL, r = half || !!shutR; return [["boredL" + (l ? "half" : ""), () => yawns({half: l}), -17, -92 + a], ["boredR" + (r ? "half" : ""), () => yawns({far: false, half: r}), 17, -92 + b, {flip: true, lift: .9}], ["bored" + n, () => bored({half}), 0, -84]] }
+  const [a = 0, b = 0, shutL = 0, shutR = 0, c = 0] = s.nods || []
+  if (s.bored > .25) { const half = s.bored < .75, n = half ? "half" : "", l = half || !!shutL, r = half || !!shutR; return [["boredL" + (l ? "half" : ""), () => yawns({half: l}), -17, -92 + a], ["boredR" + (r ? "half" : ""), () => yawns({far: false, half: r}), 17, -92 + b, {flip: true, lift: .9}], ["bored" + n, () => bored({half}), 0, -84 + c]] }
   if (s.mad > .06) {          // up out of the last breath, then the glare
-    const sides = (n, k, y) => [["risesL" + n, () => spent({k}), -17, y], ["risesR" + n, () => spent({far: false, k}), 17, y, {flip: true, lift: .9}]], o = {half: s.mad < .75, on: Math.round(s.madOn || 0) % 2}, n = (o.half ? "half" : "") + o.on, he = ["glares" + (o.half ? "half0" : n), () => glares(o), 0, o.half ? -83 : -81]
+    const sides = (n, k, y) => [["risesL" + n, () => spent({k}), -17, y], ["risesR" + n, () => spent({far: false, k}), 17, y, {flip: true, lift: .9}]], o = {half: s.mad < .75, on: Math.round(s.madOn || 0) % 2}, n = (o.half ? "half" : "") + o.on, he = ["glares" + n, () => glares(o), 0, o.half ? -83 : -81]
     if (s.mad < .19) return [...sides(1, 5, -88), ["rises1", () => howling({k: 6, over: true}), 0, -80]]
     if (s.mad < .31) return [...sides(2, 2, -92), ["rises2", () => howling({k: 5, over: true}), 0, -82]]
     if (s.mad < .44) return [...sides(3, 6, -92), he]
-    return [["hackles" + n, () => hackles({k: 2, on: o.on}), 0, -84], ["grins" + n, () => grins(o), -18, -92 + a], ["snorts" + (o.half ? "half0" : n), () => snorts(o), 18, -92 + b, {flip: true, lift: .9}], he]
+    return [["hackles" + n, () => hackles({k: 2, on: o.on}), 0, -84], ["grins" + n, () => grins(o), -18, -92 + a], ["snorts" + n, () => snorts(o), 18, -92 + b, {flip: true, lift: .9}], he]
   }
   let k = s.howl ? step(s.howl.k) : 0; if (!k) return null
-  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k], hang = [0, 8, 3, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + hang], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + hang, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low]] }
+  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k], hang = [0, 8, 3, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + hang + a], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + hang + b, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low + c]] }
   const o = {k, on}, n = `${k},${on}`, [x, y] = OUT[k]
   return [["hackles" + n, () => hackles(o), 0, -84], ["along" + n, () => along(o), x - 17 - shake, y - 92], ["clenched" + n, () => clenched(o), 17 + shake, -92, {flip: true, lift: .9}], ["howling" + n, () => howling(o), shake, -84]]
 }
