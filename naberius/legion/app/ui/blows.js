@@ -1,0 +1,4 @@
+// stand-in until his real arms are here
+import {MAT as M} from "./paint.js"
+const P = {A: [1, [111, 90], [128, 134], [193, 92], [126, 149]], U: [.81, [162, 126], [206, 80], [222, 145], [203, 92]], C1: [.83, [172, 98], [164, 50], [206, 94], [174, 45]], C2: [.88, [187, 88], [138, 94], [201, 80], [150, 90]], D: [.92, [206, 81], [156, 123], [216, 73], [162, 111]]}
+export function arms(s, name, part) { const [z, a, b, c, d] = P[name]; for (const [S, F] of [[a, b], [c, d]]) { const l = Math.hypot(F[0] - S[0], F[1] - S[1]), u = [(F[0] - S[0]) / l, (F[1] - S[1]) / l]; if (part === "sleeves") s.group(() => s.line([S, [F[0] - u[0] * 14 * z, F[1] - u[1] * 14 * z]], [19 * z, 15 * z], M.coat, {lift: .4}), M.rim, 0); else s.group(() => s.poly([[-8, -7], [7, -8], [9, 0], [7, 8], [-8, 7]].map(([x, y]) => [F[0] + x * z, F[1] + y * z]), M.fur, {puff: 4}), M.rim, 0) } }
