@@ -87,7 +87,7 @@ const drops = (l, m) => l.map(([x, y, k, t]) => [x, y, k, m - t]).filter(([, , ,
 // Rings run out from where something stirs the blood: [x, how high, how far they have come]. Bubbles rise from it: [x, how deep, how large]. deep: how many dots of blood stand over it
 const ring = (x, high, m, long = 18) => m < 0 || m >= long ? null : [x, high * (1 - m / long), 1 + 2.2 * m], bead = (x, r, m, deep) => m < 0 || m > 8 || deep < 5 ? null : m > 7 ? [x, 0, r] : [x, 1 - m / 7, r], some = l => l.filter(Boolean)
 // It steams in breaths, one after the other, never two at once: [column, when it begins, how long it lasts]. And where it hisses
-const BREATHS = {tries: [[31, 10, 20], [31, 30, 19]], fed: [[31, 10, 20], [31, 30, 19], [33, 49, 19]]}, HISS = [19, 23, 27, 31, 34, 38, 42, 45]
+const BREATHS = {tries: [[31, 10, 20], [34, 30, 19]], fed: [[31, 10, 20], [31, 30, 19], [33, 49, 19]]}, HISS = [19, 23, 27, 31, 34, 38, 42, 45]
 // name: "twitch", "tries", or "fed" on the cord: there it holds out longer and gets a little further, and fails all the same. deep: how many dots of blood there are
 export function moves(name, m, deep) {
   if (name === "twitch") return {twitch: step(JERK, m), rings: some([ring(38, deep > 17 ? 2.7 : .6, m), ring(38, deep > 17 ? 1.7 : .3, m - 4)]), beads: some([bead(36, 1, m - 1, deep - 12), bead(40, 2, m - 3, deep - 12), bead(24, 1, m - 5.5, deep - 12)])}
@@ -96,7 +96,7 @@ export function moves(name, m, deep) {
   const rise = fed && m < 49 ? at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [27, .82], [28, .64], [33, .96], [36, .96], [37, .76], [43, 1.14], [49, 1.14]], m) : at([[0, 0], [9, 0], [14, .3], [20, .62], [24, .82], [34, 1], [37, fed ? 1.14 : 1], [38, .86], [40, .3], [41, 0]], M), climb = at([[0, 0], [29, 0], [36, 1], [39, 1], [45, 0]], M)
   return {rise, heave: at([[0, 0], [2, 1], [3, .2], [5, 1.6], [6.5, .4], [9, 2.4], [14, 0]], M), fell: M > 37, jaw: shakes && Math.floor(m) % 2, eye: step([[0, 0], [20, 1], [26, 3], [37, 1], [41, 0]], M), twitch: M < 9 ? .6 * step(JERK, M % 6) : 0, climb, eaten: at([[0, 0], [36.5, 0], [38.5, .6], [41, .6], [45, 0]], M) * (deep < 3.6 ? .5 : 1),
     // how far it's eaten open: the wound closes a little, and the blood opens it again, wider each time
-    acid: fed ? at([[0, 0], [12, 0], [18, .5], [22, .34], [28, .7], [32, .46], [37, .86], [42, .6], [49, 1], [53, .5], [56, 0]], m) : at([[0, 0], [12, 0], [18, .5], [22, .34], [27, .66], [31, .5], [36.5, 1], [41, .5], [44, 0]], m),
+    acid: fed ? at([[0, 0], [12, 0], [18, .5], [22, .34], [28, .74], [32.5, .26], [37.5, .86], [42.5, .3], [49, 1], [53, .5], [56, 0]], m) : at([[0, 0], [12, 0], [18, .5], [22, .34], [27, .74], [31.5, .24], [36.5, 1], [41, .5], [44, 0]], m),
     steam: BREATHS[name].map(([x, t, long], i) => [x, m - t, i, long]).find(([, t, , long]) => t > 0 && t < long) || null, hiss: M > 10 && M < 45 ? HISS.filter((x, i) => (m * 2 + i * 5) % 9 < 3).map((x, i) => [x, (m * 2 + i * 5) % 9 < 1]) : null,
     strings: climb > .05 ? [[20, 47, 2, -1], [27, 46, 2, 1], [36, 44, 2, 1]] : null, falls: drops([[22, 47, 1, 38], [35, 45, 2, 38.5], [30, 48, 2, 39], [39, 46, 1, 40]], M),
     rings: some([ring(30, .6, M - 5, 10), ring(38, .8, M - 13, 12), ring(32, 1.5, M - 40.5)]), beads: some([bead(27, 1, M - 6, deep - 12), bead(34, 2, M - 9, deep - 12), bead(25, 2, M - 41, deep - 10), bead(37, 1, M - 43, deep - 10), bead(31, 2, M - 45.5, deep - 10)])}
