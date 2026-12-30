@@ -26,12 +26,13 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = fal
   const crook = go(go(E, n, -8.4), u, -9), inner = [go(crook, f, 4, u, .6), go(crook, f, 1.2, u, -1), go(crook, u, -4.4), go(A, n, -8.6, u, 11)]
   if (wood) t.poly([go(E, n, 10.4, u, 0), go(E, n, 9, u, 6), go(E, m, 11.4, n, 3), go(E, m, 11.4, f, 7), go(E, m, 6, f, 7), go(E, n, 6)], M.wood, {flat: true, lift: -4})
   t.poly([go(crook, u, -11), go(crook, f, 13), go(W, m, -4), go(E, n, -4)], M.coat, {flat: true, lift: -5})          // the hollow of the arm is dark
+  const whole = edge && W[1] < E[1] - 25.5 && (W[0] - E[0]) * n[0] + (W[1] - E[1]) * n[1] > -6
   t.group(() => {
     t.poly([...cap, ...outer, ...round, ...below, ...above, ...inner, [30, -65 - b], [25, -74 - b]], M.coat, {puff: 8})
-    if (edge && (W[0] - E[0]) * n[0] + (W[1] - E[1]) * n[1] > -3) t.poly([go(E, m, 8 * z), go(E, m, 8.4 * z, f, long * .2), go(E, m, 7.6, f, long * .5), go(W, m, 7, f, -4), go(W, m, 7), go(W, m, -7), go(W, m, -7, f, -5), go(E, m, -6.6, f, long * .4), go(E, m, -5, f, 1)], M.coat, {puff: 8})          // the hand is as high as his shoulder: the forearm stands before the whole upper arm
+    if (whole) t.poly([go(E, m, 8 * z), go(E, m, 8.4 * z, f, long * .2), go(E, m, 7.6, f, long * .5), go(W, m, 7, f, -4), go(W, m, 7), go(W, m, -7), go(W, m, -7, f, -5), go(E, m, -6.6, f, long * .4), go(E, m, -5, f, 1)], M.coat, {puff: 8})          // the hand is as high as his shoulder: the forearm stands before the whole upper arm
     const fold = (a, c, w, bow = 0) => { const l = hypot(c[0] - a[0], c[1] - a[1]), v = unit(c[0] - a[0], c[1] - a[1]), o = v[0] < 0 ? [-v[1], v[0]] : [v[1], -v[0]], at = (k, j) => go(a, v, l * k, o, j + bow * 4 * k * (1 - k)); t.poly([at(.22, 1.1 * w), at(.6, 1.9 * w), at(1, .5), at(.6, .2)], M.coat, {flat: true, lift: .7}); t.poly([at(0, -w), at(0, .9 * w), at(.5, .7 * w), at(1, .3), at(1, -.3), at(.5, -.6 * w)], M.coat, {flat: true, lift: -2}) }          // a dark wedge, and above it the edge of the cloth that catches the light
     fold([31, -68 - b], go(A, n, 5, u, -1), 1, .6); fold([32, -66 - b], go(A, n, 5.6, u, 7), 1, .3)          // it pulls at the armpit
-    fold(go(crook, u, -2), go(crook, n, 8, u, -12), 1.1, -.6); fold(crook, go(crook, n, 12.4, u, 3.4), 1.5, .8); fold(go(crook, f, 1, u, 1), go(crook, n, 5.6, u, 11.6), 1.2, .8)          // pushed together in the crook, and from there it fans out round the elbow
+    fold(go(crook, u, -2), go(crook, n, 8, u, -12), 1.1, -.6); fold(crook, whole ? go(crook, n, 7.5, u, 6) : go(crook, n, 12.4, u, 3.4), 1.5, .8); fold(go(crook, f, 1, u, 1), go(crook, n, 5.6, u, 11.6), 1.2, .8)          // pushed together in the crook, and from there it fans out round the elbow
     if (!shut) fold(go(E, n, 8, u, -9.6), go(E, n, 3.4, u, -10.6), .9)          // the dent
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
