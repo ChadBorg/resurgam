@@ -503,6 +503,7 @@ def may_send(path, folder):
 KINDS = {"pictures": {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng", "cr2", "arw", "nef", "avif"}, "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "flv", "3gp"},
          "music": {"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "mid"}, "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "pages", "numbers", "html", "htm"}, "archives": {"zip", "7z", "rar", "tar", "gz", "iso"}}
 MUCH = 1 << 20                                  # so much of a script of theirs is read before it is shown
+FLOOD = 2 << 30                                 # so much a command may write before it is ended. One that asks somebody who isn't there writes without end
 SEEN = {"bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "js", "wsf", "wsh", "hta", "sct", "wsc", "reg", "inf", "url", "py", "pyw", "pth", "sh", "mof"}       # those of RUNS a person can read
 DULL = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "steamapps", "shadercache", "windowsapps"}
 OFFICE = {"docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub"}
@@ -1604,9 +1605,9 @@ class Errand:
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
             p = self.cage.start(line, apart=True, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
-            while p.poll() is None and time.monotonic() < until and not self._late():
+            while p.poll() is None and time.monotonic() < until and not self._late() and os.fstat(out.fileno()).st_size < FLOOD:
                 time.sleep(0.1)
-            late = p.poll() is None
+            late, flood = p.poll() is None, os.fstat(out.fileno()).st_size >= FLOOD
             if late:
                 self.cage.end(p); self.cage.clear()
             soon = time.monotonic() + 1         # what is only just ending isn't left running
@@ -1614,7 +1615,7 @@ class Errand:
                 time.sleep(0.05)
             end = out.seek(0, 2); out.seek(max(0, end - 60000))
             text = out.read().decode("utf-8", "replace").strip()
-        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
+        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt wrote more and more, so it was ended. It may have asked something, and nobody can answer there." if late and flood else "\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
     def _touched(self, full, marks=None):
         """Whether this errand, or one before it, could have had its hands on that. After a command, and after a restart, nobody knows any more."""

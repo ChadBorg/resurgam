@@ -531,6 +531,17 @@ def still_written():
         with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
 
 
+def endless_words():
+    """A command that waits for somebody to type an answer asks again and again, for nobody is there. What it writes meanwhile must not fill the disk."""
+    b = L.brain(); own = os.path.join(top, "endless", "e1"); os.makedirs(own); h = types.SimpleNamespace(ask=lambda what, detail="": "yes", doing=lambda w: None, theirs=lambda p: None, eyes=None); size_ = getattr(b, "FLOOD", 0); b.FLOOD = 1 << 20
+    e = b.Errand({"id": "e" * 16, "words": "x"}, own, h); e.guard = b.Guard(own, {}, os.path.join(top, "endless"), drives=[]); e.cage = b.Cage(); say = lambda command: e._use("run", {"command": command, "why": "x", "minutes": .2})[0]
+    try:
+        begun = time.monotonic(); said = say("while ($true) { 'Yes or no? ' * 100 }" if os.name == "nt" else "while true; do printf 'Yes or no? %.0s' {1..100}; echo; done")
+        want("one that writes without end is ended", (time.monotonic() - begun < 9, "wrote more and more" in said, "took too long" in said, said.count("Yes or no?") > 100), (True, True, False, True))
+        said = say("'done'" if os.name == "nt" else "echo done"); want("one that says a word isn't", ("done" in said, "Ended with 0." in said, "wrote" in said), (True, True, False))
+    finally: b.FLOOD = size_; e.cage.close()
+
+
 def marked_scripts():
     """A script that one errand has put somewhere is an errand's for the next one, too. One of the owner's own stays theirs. Nothing is really opened."""
     b = L.brain(); home = os.path.join(top, "marked"); desk = os.path.join(home, "Desktop"); state = os.path.join(home, "state"); os.makedirs(desk); os.makedirs(state); n = [0]; opened = []
@@ -1015,7 +1026,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, endless_words, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
