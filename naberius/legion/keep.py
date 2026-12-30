@@ -297,8 +297,9 @@ class Swap:
 
     def another(self):
         """Legion ended with 0. Whether that's all right: there is another one, or this PC isn't linked at all. Else it couldn't get at its settings, up to 1.1.5 it ends like that."""
-        at = os.path.join(self.folder, "settings.json")
-        return not self.mine or "legion" in self.hello() or not (os.path.exists(at) or os.path.exists(at + ".broken"))
+        at, keys = os.path.join(self.folder, "settings.json"), os.path.join(self.folder, "keys.json")
+        linked = set(read(keys)) > {"box"} or os.path.exists(keys + ".broken")          # else damaged ones from long ago mean nothing
+        return not self.mine or "legion" in self.hello() or not (os.path.exists(at) or os.path.exists(at + ".broken") and linked)
 
     def excused(self):
         """It says it can't get at its settings. Then the version before can't either. Unless it says so again and again while they are fine."""

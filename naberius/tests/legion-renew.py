@@ -434,15 +434,22 @@ L.WINDOWS = real_windows; want("the setup makes new ones", (ran("setup", "box", 
 L.WINDOWS = True; L.gone(f"{state}/settings.json"); want("not linked at all, with a damaged one from long ago: nothing to say", (ran("run"), len(logged()), os.path.exists(f"{state}/settings.json.broken")), (0, 2, True)); L.WINDOWS = real_windows
 
 
-def rounds(ends, settings, trial, hello=lambda n: {}):
+def rounds(ends, settings, trial, hello=lambda n: {}, aside=None, keys=None):
     """Legion ends with these, one after the other. (the pauses between, which version is there, step, never)"""
     global app, state
     n = f"import os, sys; at = __file__ + '.n'; n = os.path.getsize(at) if os.path.exists(at) else 0; open(at, 'a').write('x'); sys.exit({ends!r}[n])\n".encode()
     app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); waited = []
     if settings is not None: put(f"{state}/settings.json", settings)
+    if aside is not None: put(f"{state}/settings.json.broken", aside)
+    if keys is not None: put(f"{state}/keys.json", keys)
     if trial: s.put()
     done = lambda: os.path.getsize(f"{app}/legion.py.n") if os.path.exists(f"{app}/legion.py.n") else 0
-    s.hello = lambda: hello(done()); M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, wait=waited.append, swap=s); s.held.close()
+    def wait(seconds):
+        waited.append(seconds)
+        if len(waited) > 8: raise StopIteration        # it would go on for ever
+    s.hello = lambda: hello(done())
+    with contextlib.suppress(StopIteration): M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, wait=wait, swap=s)
+    s.held.close()
     return waited, M.number(app), s.now()["step"], s.now()["never"]
 there = lambda last: lambda n: {"legion": 1, "number": 2} if n >= last else {}
 want("on trial, and it can't get at its settings: the new one stays, and it is tried again", rounds([76, 76, 76, 0], b"", True, there(4)), ([3, 10, 30], 2, "trial", []))
@@ -450,6 +457,8 @@ want("on trial, and it only says so, the settings are fine: the old one is back"
 want("0, but nobody answers: not another one, so it is started again", rounds([0, 0, 0], b'{"head": "box"}', False, there(3))[0], [3, 10])
 want("0, and the settings were damaged: the same", rounds([0, 0], bytes(9), False, there(2))[0], [3])
 want("0, and this PC isn't linked: that's all", rounds([0], None, False)[0], [])
+want("nor with damaged ones that were put aside long ago", (rounds([0], None, False, aside=b"x")[0], rounds([0], None, False, aside=b"x", keys=b'{"box": {}}')[0]), ([], []))
+want("put aside by an older version, with a device that is linked: it is started again", rounds([0, 0, 0], None, False, there(3), aside=b"x", keys=b'{"box": {}, "go": {}}')[0], [3, 10])
 
 
 # ------------------------------------------------ the first ten minutes, on a pretend clock
