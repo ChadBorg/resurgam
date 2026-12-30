@@ -52,7 +52,7 @@ Object.assign(Main.prototype, {
     const rows = steady(M, i => all()[i]?.id); return P
   },
   // Goes to where a file lies and stands on it
-  goTo(at) { const h = headOf(at) === "app" ? "thor" : headOf(at), i = at.lastIndexOf("/"), up = i > at.indexOf(":") + 1 ? at.slice(0, i) : h + ":/"; this.trail[h] = null; this.at[h] = up; this.device(h, true).then(() => { const p = this.page; p.want = at.slice(i + 1); p.load(true) }) },
+  goTo(at) { const h = headOf(at) === "app" ? "thor" : headOf(at), i = at.lastIndexOf("/"), up = i > at.indexOf(":") + 1 ? at.slice(0, i) : h + ":/"; this.device(h, true, up).then(() => { const p = this.page; if (p.at !== up) return; this.keep(); p.want = at.slice(i + 1); p.load(true) }) },
   ledgerPage(words = "") {
     const M = this, items = []; let total = 0, says = "", loaded = false, bad = "", busy = false
     const P = {tool: "ledger", waits: () => !loaded, count: () => items.length, item: i => items[i], title: () => ({name: words ? `“${words}”` : "Passed through", way: words ? ["Passed through"] : [], spell: !words, right: loaded ? count(total, "entry", "entries") + ". " + says.split(". ")[0].replace(/\.$/, "") : ""}), none: () => ({words: bad || (loaded ? words ? "Nothing with that name passed through." : "Nothing has passed through yet." : "Turning the pages ...")}),
