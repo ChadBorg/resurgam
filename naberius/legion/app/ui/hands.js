@@ -39,7 +39,7 @@ export class Hands {
     this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
     const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.says.textContent = news || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
     if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
-    if (s.hand === "mouse" && this.hand === "pad") this.keyboard = true; this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs()
+    if (s.hand === "mouse" && this.hand === "pad") this.keyboard = true; this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs(); this.fits()
   }
   // The door behind "Leave" is heard as it falls shut. When there's no time left to be exact, it's silent
   shuts(left) { if (left < .15) return; const t = Shell.clock() + left * 1000, all = [this.onSound?.("door", 1, undefined, t), this.onSound?.("latch", 1, undefined, t + 35)]; return fade => { for (const id of all) if (id != null) Shell.hush?.(id, fade) } }
@@ -87,7 +87,9 @@ export class Hands {
   // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
   helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.helps?.(on) }
   // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
-  panel() { this.tells.hidden = this.map.hidden && this.says.hidden }
+  panel() { this.tells.hidden = this.map.hidden && this.says.hidden; this.fits() }
+  // The longest sentence under the list is a little taller than its place: then both stand closer together, or its upper and lower edge would be cut off
+  fits() { const t = this.tells, p = this.pad; t.classList.remove("tight"); if (t.offsetHeight && t.offsetHeight > p.clientHeight - (parseFloat(getComputedStyle(p).paddingBottom) || 0)) t.classList.add("tight") }
   // What the Thor feels of itself. How full it is stands over the keyboard
   feels(s) { this.felt = s; if (this.box) this.strip.feels(s) }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}${n.ms < 0 ? "" : `, ${Math.round(n.ms)} ms`}` }
