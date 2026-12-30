@@ -2,11 +2,12 @@
 // Same measure as in naberius.js: the neck at 0,0, up is minus. These two look to the left of the picture.
 import {MAT as M, Sheet} from "./paint.js"
 import {middle, side, nape} from "./naberius.js"
+import {tooth} from "./teeth.js"
 const K = .8
 // Half away from us: the back of his skull, both ears, a cheek, and beyond it the end of his nose. Of his eye only the glow is left at the edge
 export function away({lid = 0, low = 0, tip = 0, big = K} = {}) {
   const s = new Sheet(72, 84, 40, 72), ear = p => p.map(([x, y]) => [x, y < -40 ? y + (-40 - y) * low : y]); s.turn(0, 0, tip, big)
-  s.group(() => { s.poly([[-10, -28], [-20, -24.6], [-25, -21], [-25.6, -15.6], [-21, -13], [-10, -10]], M.muzzle, {flat: true, lift: -.6}); s.poly([[-12, -27], [-20, -24], [-24.4, -20.8], [-16, -21]], M.muzzle, {flat: true, lift: 1}); s.poly([[-25.8, -21], [-22.6, -21.6], [-22, -18.6], [-24.4, -17]], M.nose, {flat: true}); for (const x of [-22.6, -18]) s.dot(x, -13.4, M.bone, .4, 1, 2) })
+  s.group(() => { s.poly([[-10, -28], [-20, -24.6], [-25, -21], [-25.6, -15.6], [-21, -13], [-10, -10]], M.muzzle, {flat: true, lift: -.6}); s.poly([[-12, -27], [-20, -24], [-24.4, -20.8], [-16, -21]], M.muzzle, {flat: true, lift: 1}); s.poly([[-25.8, -21], [-22.6, -21.6], [-22, -18.6], [-24.4, -17]], M.nose, {flat: true}); tooth(s, [-19.6, -13.8], [.3, 3.8], 2.5, {back: 1, dim: .6}) })
   s.group(() => {
     s.poly(ear([[-16, -38], [-18.6, -56], [-16.4, -61], [-12, -56], [-8, -48], [-5, -42]]), M.fur, {puff: 3}); s.poly(ear([[2, -42], [6, -50], [10, -57], [15, -64], [18, -60], [19.6, -48], [18.4, -36]]), M.fur, {puff: 3}); s.poly(ear([[8, -46], [12, -54], [15.4, -60.6], [17, -52], [16, -42]]), M.fur, {flat: true, lift: 1.2})
     s.poly([[-17, -37], [-12, -43], [-4, -46], [7, -45.6], [15, -42.6], [19, -36], [21, -26], [21, -18], [24, -10], [19.6, -11.6], [20.6, -3], [15, -5.6], [15, 2], [9, -1.6], [5, 5], [0, 0], [-4, 4], [-8, -3], [-13, -1], [-12.6, -8], [-17, -10], [-15.4, -16], [-18.6, -20], [-18, -30]], M.fur, {flat: true, lift: 0})
