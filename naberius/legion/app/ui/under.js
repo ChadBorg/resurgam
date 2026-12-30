@@ -84,7 +84,7 @@ const BOTH = [["armL", "elbow"], ["armR", "elbowR"]]
 export function follows(s) {
   for (const [arm, key] of BOTH) {
     const a = s[arm]; if (!RESTING.on || !a || s.away || s.stands != null && !a.elbow) { s[key] = null; continue }
-    if (a.quick && s.stands == null) { s[key] = {at: a.elbow.map(Math.round), late: false, hand: [...a.wrist], feet: false}; continue }          // he swats at something from his chair: there the move itself says where the elbow is
+    if (a.quick && s.stands == null) { s[key] = {at: a.elbow.map(Math.round), late: false, hand: [...a.wrist], feet: false, way: 0}; continue }          // he swats at something from his chair: there the move itself says where the elbow is
     const e = s[key], hand = [...a.wrist], out = e ? hand[0] - e.hand[0] : 0, way = Math.abs(out) >= 1 ? Math.sign(out) : e?.way || 0, w = wish(a, s, arm === "armL", way), to = (w ? w.to : a.elbow).map(Math.round), feet = s.stands != null, went = e ? hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]) : 0; if (a.quick && went <= FAST) a.quick = false          // the blow is over
     if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet, way}; continue }
     const at = nearer(e.at, to, a.quick ? max(FAST, went) : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet, way}

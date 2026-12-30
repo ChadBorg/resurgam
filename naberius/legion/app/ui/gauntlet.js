@@ -309,9 +309,9 @@ export function cuffed(s, elbow, wrist, on, {thumb = 1, comes = false} = {}) {
 // It leaves fast and narrow, a little downwards, stops after a hand's breadth, billows into round heads, and then it only rises and thins out, from its edges inwards
 const PUFFS = [[18, 0, 4.6], [16, -2.6, 3.8], [14.6, 2.8, 4], [12.4, -1, 3.4], [10, 2.2, 3], [8, -2, 2.6], [5.4, .6, 2.2]], B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 export function huff(t) {
-  const s = new Sheet(48, 48, 40, 32), all = PUFFS.map(([far, side, big], i) => { const a = t - i * .8, k = 1 - Math.exp(-a / 3.6), d = far * .84 * k, o = side * Math.min(1, a / 9); return a <= 0 ? null : [-d * .95 + o * .3, d * .3 + o * .95 - .1 * Math.max(0, a - 5) ** 1.25, .8 + big * (1 - Math.exp(-a / 7)), 1 - a / (28 - i * 1.7)] }).filter(v => v && v[3] > 0)
+  const s = new Sheet(48, 48, 40, 32), z = s.z, all = PUFFS.map(([far, side, big], i) => { const a = t - i * .8, k = 1 - Math.exp(-a / 3.6), d = far * .84 * k, o = side * Math.min(1, a / 9); return a <= 0 ? null : [-d * .95 + o * .3, d * .3 + o * .95 - .1 * Math.max(0, a - 5) ** 1.25, .8 + big * (1 - Math.exp(-a / 7)), 1 - a / (28 - i * 1.7)] }).filter(v => v && v[3] > 0)
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    const u = x - s.ox + .5, v = y - s.oy + .5; let f = 0, up = 0; for (const [a, b, r, much] of all) { const q = 1 - ((u - a) ** 2 + (v - b) ** 2) / r / r; if (q > 0) { f += much * q * .9; up += much * q * (b - v) / r } }
+    const u = (x - s.ox + .5) / z, v = (y - s.oy + .5) / z; let f = 0, up = 0; for (const [a, b, r, much] of all) { const q = 1 - ((u - a) ** 2 + (v - b) ** 2) / r / r; if (q > 0) { f += much * q * .9; up += much * q * (b - v) / r } }
     f += (B4[(y & 3) * 4 + (x & 3)] / 16 - .5) * .16; if (f > .16) s.put(x, y, M.breath, 0, 0, Math.min(4.4, -1.6 + 4.8 * Math.min(1, f) + 2.8 * up))
   }
   return s
