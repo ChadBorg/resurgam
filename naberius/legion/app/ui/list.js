@@ -10,7 +10,8 @@ export class List {
   constructor(draw, on) {
     this.draw = draw; this.on = on; this.n = 0; this.i = 0; this.cols = 1; this.tall = ROW; this.cell = 0; this.see = 1; this.goal = 0; this.rows = new Map(); this.spare = []
     this.all = el("div", {class: "all"}); this.box = el("div", {class: "list", role: "listbox", tabindex: -1}, this.all)
-    this.box.addEventListener("scroll", () => { if (this.mine) { this.mine = false; return } this.goal = this.box.scrollTop / unit(); this.on.scroll?.(); if (!this.due) this.due = requestAnimationFrame(() => { this.due = 0; this.fill() }) }, {passive: true})
+    // A list that got shorter is moved by the browser itself, and says so one picture later. If somebody has pressed meanwhile, it goes where the press says, or the chosen line would be out of sight
+    this.box.addEventListener("scroll", () => { if (this.mine || this.soon) { this.mine = false; return } this.goal = this.box.scrollTop / unit(); this.on.scroll?.(); if (!this.due) this.due = requestAnimationFrame(() => { this.due = 0; this.fill() }) }, {passive: true})
     this.box.addEventListener("scrollend", () => { const t = Math.round(this.goal / this.tall) * this.tall; if (this.finger || Math.abs(t - this.goal) < .5) return; this.goal = t; this.on.glide?.() })      // a finger lets go somewhere: the last bit to the next joint goes by itself
     let timer = 0, held = false, sx = 0, sy = 0; const which = e => { const r = e.target.closest?.(".row"); return r ? +r.dataset.i : -1 }
     this.box.addEventListener("touchstart", () => { this.finger = true }, {passive: true}); for (const k of ["touchend", "touchcancel"]) this.box.addEventListener(k, () => { this.finger = false }, {passive: true})
