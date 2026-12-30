@@ -25,8 +25,13 @@ export const INK = inks()
 export const DISC = [103, 17, 13], FROM = [140, -26], ONTO = [UX + 10, 190]
 const ray = (x, y, x0, y0, x1, y1, w0, w1, soft_) => { const k = clamp((y - y0) / (y1 - y0), 0, 1.3), u = (x - lerp(x0, x1, k)) / lerp(w0, w1, k), d = Math.abs(u); if (d >= 1 + soft_) return 0; const e = clamp((1 + soft_ - d) / (2 * soft_)); return e * e * (3 - 2 * e) }
 export const beam = (x, y) => { const k = clamp((y + 20) / 210), u = (x - lerp(FROM[0] + 4, ONTO[0], k)) / lerp(46, 78, k), b = ray(x, y, FROM[0] + 4, -20, ONTO[0], 190, 46, 78, .26) * (.86 + .3 * (soft(u * 3.2 + 20, 3) - .5) + .12 * (soft(u * 9 + 50, 7) - .5)); return Math.max(b, .95 * ray(x, y, 214, -10, 279, 118, 3, 13, .5) * clamp((168 - y) / 40)) }          // a broad one, and a thin one through a crack
+// Worked out once for every point, piece by piece
+let B = null
+export function* shines() { if (B) return; const b = new Float32Array(UW * UH); for (let y = 0, i = 0; y < UH; y++) { for (let x = 0; x < UW; x++, i++) b[i] = beam(x, y); if (y % 16 === 15) yield } B = b }
+const shine = (x, y) => (B ? B[y * UW + x] : beam(x, y))
+export const inBeam = shine
 const level = (x, y, nx, ny, lift, air) => {
-  const b = beam(x, y), dx = FROM[0] - 26 - x, dy = FROM[1] - 60 - y, d = Math.sqrt(dx * dx + dy * dy + 9000), nz = Math.sqrt(Math.max(0, 1 - Math.min(1, nx * nx + ny * ny))), n = Math.max(0, (nx * dx + ny * dy + nz * 95) / d)
+  const b = shine(x, y), dx = FROM[0] - 26 - x, dy = FROM[1] - 60 - y, d = Math.sqrt(dx * dx + dy * dy + 9000), nz = Math.sqrt(Math.max(0, 1 - Math.min(1, nx * nx + ny * ny))), n = Math.max(0, (nx * dx + ny * dy + nz * 95) / d)
   return (.19 + .08 * nz + b * (.2 + .86 * n) + .1 * n) * 7 + (air || 0) * b * lerp(1, .5, clamp(y / 200)) + lift * .5 + MIX[(y & 3) * 4 + (x & 3)] * .5
 }
 // ---- moss: where something faces up and has stood long enough. It hangs a little over the edge
@@ -67,16 +72,16 @@ export function* old() {
   return {all, depth, rows: c}
 }
 export const grown = (s, much, seed, not) => mossy(s, much, seed, 0, not)
-// One state of it, lit. what: sheets that stand in it, each [sheet, x, y, {flip, air}]
-export function lit(base, what = [], stars = true) {
-  const o = new Uint32Array(UW * UH), {all: {data: d}, depth} = base; for (let y = 0, i = 0; y < UH; y++) for (let x = 0; x < UW; x++, i++) { const j = i * 4; if (d[j + 3]) { const f = depth[i], v = f === 1 ? (d[j + 3] - 128) / 16 * .7 + 1.2 + 3.4 * beam(x, y) * lerp(1, .45, y / UH) + MIX[(y & 3) * 4 + (x & 3)] * .5 : level(x, y, d[j + 1] / 127.5 - 1, d[j + 2] / 127.5 - 1, (d[j + 3] - 128) / 16, f === 2 ? 3 : f === 3 ? 2 : f === 5 ? -.4 : .4); o[i] = INK[d[j] * 8 + clamp(v | 0, 0, 7)]; continue }
-    const r = Math.hypot(x - DISC[0], y - DISC[1]), v = 1.6 + 3.6 / (1 + r * r / 900) + 1.2 * cloud(x * .03, y * .09, 3) - .5 + MIX[(y & 3) * 4 + (x & 3)] * .8; o[i] = INK[G.sky * 8 + clamp(v | 0, 0, 7)]; if (stars && r > 24 && grain(x * 3 + 7, y * 5) > .985) o[i] = STAR[1 + Math.floor(2.99 * grain(x, y))] }
-  { const p = disc(-14, DISC[2]); for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) { const v = p.o[j * p.n + i], x = DISC[0] + i - p.m, y = DISC[1] + j - p.m, k = y * UW + x; if (v !== 255 && y >= 0 && !d[k * 4 + 3]) o[k] = MOON[v] } }
-  for (const w of what) lay(o, ...w); return o
+// The whole of it, lit, row by row. what: sheets that stand in it, each [sheet, x, y, {flip, air}]
+export function* lights(base, stars = true) {
+  const o = new Uint32Array(UW * UH), {all: {data: d}, depth} = base; for (let y = 0, i = 0; y < UH; y++) { for (let x = 0; x < UW; x++, i++) { const j = i * 4; if (d[j + 3]) { const f = depth[i], v = f === 1 ? (d[j + 3] - 128) / 16 * .7 + 1.2 + 3.4 * shine(x, y) * lerp(1, .45, y / UH) + MIX[(y & 3) * 4 + (x & 3)] * .5 : level(x, y, d[j + 1] / 127.5 - 1, d[j + 2] / 127.5 - 1, (d[j + 3] - 128) / 16, f === 2 ? 3 : f === 3 ? 2 : f === 5 ? -.4 : .4); o[i] = INK[d[j] * 8 + clamp(v | 0, 0, 7)]; continue }
+    const r = Math.hypot(x - DISC[0], y - DISC[1]), v = 1.6 + 3.6 / (1 + r * r / 900) + 1.2 * cloud(x * .03, y * .09, 3) - .5 + MIX[(y & 3) * 4 + (x & 3)] * .8; o[i] = INK[G.sky * 8 + clamp(v | 0, 0, 7)]; if (stars && r > 24 && grain(x * 3 + 7, y * 5) > .985) o[i] = STAR[1 + Math.floor(2.99 * grain(x, y))] } if (y % 24 === 23) yield }
+  { const p = disc(-14, DISC[2]); for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) { const v = p.o[j * p.n + i], x = DISC[0] + i - p.m, y = DISC[1] + j - p.m, k = y * UW + x; if (v !== 255 && y >= 0 && !d[k * 4 + 3]) o[k] = MOON[v] } } return o
 }
+export const lit = (base, what = [], stars = true) => { const g = lights(base, stars); let r = g.next(); while (!r.done) r = g.next(); for (const w of what) lay(r.value, ...w); return r.value }
 // One piece laid in, lit as it stands there
 export function lay(o, p, X, Y, {flip = false, ink = INK, air = 0, dim = 0, mask = null, under = null, k = 9} = {}) {
-  const d = p.data, born = p.born; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3] || born && born[i >> 2] > k) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim; o[y * UW + x] = ink[d[i] * 8 + clamp(v | 0, 0, 7)]; if (mask) mask[y * UW + x] = 1 } } return o
+  const d = p.data, born = p.born; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3] || born && born[i >> 2] > k) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim, m = d[i]; o[y * UW + x] = ink[m * 8 + (m === M.eye ? 5 : clamp(v | 0, 0, 7))]; if (mask) mask[y * UW + x] = 1 } } return o
 }
 // ---- his bones. 0,0 is the ground between his feet, as in all drawings of him
 const turned = (deg, x, y, d = 1) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return p => p.map(([u, v]) => [x + d * (u * c - v * n), y + u * n + v * c]) }

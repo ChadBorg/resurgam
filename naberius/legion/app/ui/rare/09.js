@@ -8,6 +8,7 @@ import {letter} from "../letter.js"
 import {ALWAYS} from "../heard.js"
 import {middle} from "../naberius.js"
 import {elbow} from "./him.js"
+import {LONG, bends, hangs} from "./beside.js"
 import {C, FLOORS, HOR, House, LOW, ramp, words} from "./09-a.js"
 import {EYE, GATE, GILLS, HIDE, POT} from "./09-b.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -26,7 +27,7 @@ export const deep = n => {
 const SIDE = 56, side = n => SIDE * both((n - 100) / 74) * (1 - both((n - T.up - 4) / 40))          // the eye goes a little to the right with it, so there's room to see where he is
 const near = (d, r) => d * r
 // The lever: how far it's out of its crack, 0 to 1, and how it leans, in points at its top. It's iron, and shines only where hands have been
-const LONG = 17, lever = (out, tilt) => { const s = new Sheet(60, 60, 30, 52), L = LONG * out, top = [tilt, -L + Math.abs(tilt) * .16]; s.group(() => { s.line([[0, 3], top], 2.6, M.iron, {lift: .8}); if (L > 9) s.poly([[tilt * .4 - 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 + 1.4], [tilt * .4 - 3, top[1] * .4 + 1.4]], M.gold, {puff: 1.4, lift: -.4}); s.line([[top[0] - 7, top[1] - .6 + tilt * .07], [top[0] + 7, top[1] - .6 - tilt * .07]], [3.6, 4.6, 3.6], M.iron, {lift: -1}) }, M.dark, 0); for (const x of [-4, 0, 3]) s.dot(top[0] + x, top[1] - 1.8, M.iron, 2.6); for (let y = 2; y < 8; y++) for (let x = -8; x < 9; x++) { const i = ((y + s.oy) * s.w + x + s.ox) * 4; s.data.fill(0, i, i + 4) } for (let x = -5; x < 6; x++) { s.put(x + s.ox, 1 + s.oy, M.dark, 0, 0, -1); if (Math.abs(x) < 4) s.put(x + s.ox, 2 + s.oy, M.dark, 0, 0, -1) } return s }
+const lever = (out, tilt) => { const s = new Sheet(60, 60, 30, 52), L = LONG * out, top = [tilt, -L + Math.abs(tilt) * .16]; s.group(() => { s.line([[0, 3], top], 2.6, M.iron, {lift: .8}); if (L > 9) s.poly([[tilt * .4 - 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 - 2], [tilt * .4 + 3, top[1] * .4 + 1.4], [tilt * .4 - 3, top[1] * .4 + 1.4]], M.gold, {puff: 1.4, lift: -.4}); s.line([[top[0] - 7, top[1] - .6 + tilt * .07], [top[0] + 7, top[1] - .6 - tilt * .07]], [3.6, 4.6, 3.6], M.iron, {lift: -1}) }, M.dark, 0); for (const x of [-4, 0, 3]) s.dot(top[0] + x, top[1] - 1.8, M.iron, 2.6); for (let y = 2; y < 8; y++) for (let x = -8; x < 9; x++) { const i = ((y + s.oy) * s.w + x + s.ox) * 4; s.data.fill(0, i, i + 4) } for (let x = -5; x < 6; x++) { s.put(x + s.ox, 1 + s.oy, M.dark, 0, 0, -1); if (Math.abs(x) < 4) s.put(x + s.ox, 2 + s.oy, M.dark, 0, 0, -1) } return s }
 const SLOT = [69, 4], knob = (out, tilt) => [SLOT[0] + tilt, SLOT[1] - LONG * out + Math.abs(tilt) * .16 - 1]
 // Black wax shines where red wax only gets lighter
 const inked = l => C.black[l > 1.4 ? 3 : l > .5 ? 2 : l > -.6 ? 1 : 0]
@@ -42,20 +43,6 @@ const laid = (up = 0) => {
   s.line([D, K], 1, M.sheet, {flat: true, lift: -2.8}); s.line([[B[0] - .6, B[1] + 1], [K[0] - .6, K[1] - 1]], 1, M.sheet, {flat: true, lift: 1.2}); s.line([A, B], 1, M.sheet, {flat: true, lift: 1.4}); for (const q of [A, B]) { s.line([[q[0], q[1] + 1], [S[0], S[1] + 1]], 1, M.sheet, {flat: true, lift: 1.2}); s.line([q, S], 1.2, M.sheet, {flat: true, lift: -3.6}) } for (const q of [K, D]) s.line([q, [lerp(q[0], S[0], .8), lerp(q[1], S[1], .7)]], 1, M.sheet, {flat: true, lift: -1.7})
   for (let y = -5; y < 6; y++) for (let x = -5; x <= 5; x++) { const d = Math.hypot(x / 5.2, y / 4.9) + .14 * (grain(x + 3, y) - .5); if (d < 1) { const rim = d > .62 && d < .86 && x + y < 1, sign = Math.abs(x) + Math.abs(y) === 2; s.put(R(S[0]) + x + s.ox, R(S[1]) + y + s.oy, rim || sign ? M.nose : M.dark, 0, 0, rim ? (x < 1 ? 2.2 : 1) : sign ? .8 : -.4) } }          // out of what his cave has: it still stands there when the house is long gone
   return s
-}
-// His arm beside the chair. It falls from the shoulder, only a little outwards, over the outside of the arm of the chair; at the elbow it bends a little, and the forearm goes on down to the hand, as long as the upper one
-// Upper arm and forearm keep their length, whatever he does with them: where the elbow has to go, so that the hand comes to be at w. Outwards, and the higher the hand comes, the more of it a little towards us
-const bends = ([x, y], low = 0) => { const k = 1 - .1 * clamp((-9 - y) / LONG), UP = 33 * k, FORE = 40 * k, X = x - 41, Y = y + 75.6 - low, d = Math.min(UP + FORE - .4, Math.hypot(X, Y)), a = (UP * UP - FORE * FORE + d * d) / (2 * d), h = Math.sqrt(Math.max(0, UP * UP - a * a)); return [41 + (X * a - Y * -h) / d, -75.6 + low + (Y * a - X * h) / d] }
-const unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l] }
-function hangs({elbow: E, wrist: W, b = 0}) {
-  const s = new Sheet(150, 160, 20, 150), S = [41, -75.6 - b], u = unit(S, E), f = unit(E, W), n = [-u[1], u[0]], m = [-f[1], f[0]], at = (p, d, k, e, j = 0) => [p[0] + d[0] * k + (e ? e[0] * j : 0), p[1] + d[1] * k + (e ? e[1] * j : 0)], o = n[0] > 0 ? 1 : -1, q = m[0] > 0 ? 1 : -1, c = unit([0, 0], [n[0] * o + m[0] * q, n[1] * o + m[1] * q]), cut = at(W, f, -4), top = [[25, -87.4], [31, -88], [38, -87.2], [45, -85], [50, -81]].map(([x, y]) => [x, y - b]), crease = at(E, c, -7.4)
-  const fold = (p, z, w, lift) => { const d = unit(p, z), t = [-d[1], d[0]]; s.poly([[p[0] + t[0] * w, p[1] + t[1] * w], z, [p[0] - t[0] * w, p[1] - t[1] * w]], M.coat, {flat: true, lift}) }
-  s.group(() => {
-    s.poly([...top, at(S, n, o * 10.8, u, 4), at(E, n, o * 8, u, -5), at(E, c, 8.9, u, -1.4), at(E, c, 8.7, f, 1.6), at(E, m, q * 8, f, 7), at(cut, m, q * 6.6), at(cut, m, -q * 6.6), at(E, m, -q * 7.6, f, 9), crease, at(S, n, -o * 8.6, u, 11), [31, -66 - b], [25, -74 - b]], M.coat, {puff: 8})
-    for (const [k, l, w] of [[5, -1, 1.2], [5.6, 6, 1.1], [3.4, 13, 1]]) fold([32, -68 - b], at(S, n, o * k, u, l), w, -1.8)          // it hangs from the shoulder and pulls under the arm
-    for (const [a, l, w] of [[-.7, 7, 1.3], [.1, 8, 1.4], [.8, 6.6, 1.1]]) { const v = [c[0] * Math.cos(a) - c[1] * Math.sin(a), c[1] * Math.cos(a) + c[0] * Math.sin(a)]; fold(crease, at(crease, v, l), w, -1.9) }          // and inside the elbow it's pushed together
-    s.line([at(E, n, o * 6.4, u, -6), at(E, c, 7.4), at(E, m, q * 6.2, f, 7)], 1.4, M.coat, {lift: 1.7}); if (f[2] > 16) for (const [k, a, z] of [[-6, 5, -3], [-10, 4, -5]]) fold(at(cut, m, q * a, f, k), at(cut, m, q * z, f, k + 2.4), 1, -1.5)
-  }); return s
 }
 // What's in his coat of the hand can't be seen: the edge of the lapel cuts it off
 const LAPEL = [[-88, 29], [-67, 26], [-64, 21], [-43, 10]], under = (s, dx = 0, dy = 0) => { for (let y = 0; y < s.h; y++) { const Y = (y - s.oy) / s.z + dy, i = Y < -67 ? 0 : Y < -64 ? 1 : 2, [p, a] = LAPEL[i], [q, b] = LAPEL[i + 1], edge = a + (b - a) * (Y - p) / (q - p) - dx; for (let x = 0; x < s.w && (x - s.ox) / s.z < edge; x++) s.data.fill(0, (y * s.w + x) * 4, (y * s.w + x) * 4 + 4) } return s }
