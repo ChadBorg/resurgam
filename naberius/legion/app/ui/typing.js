@@ -4,7 +4,7 @@
 //
 // The rules of the fingers, the states of Shift and the times are those of Android's own keyboard, LatinIME, carried over from Java and changed:
 //   PointerTracker, PointerTrackerQueue, ModifierKeyState, ShiftKeyState, KeyboardState, TimerHandler, config-common.xml
-//   https://android.googlesource.com/platform/packages/inputmethods/LatinIME, Copyright (C) 2010 to 2013 The Android Open Source Project, Apache License 2.0
+//   android.googlesource.com/platform/packages/inputmethods/LatinIME, Copyright (C) 2010 to 2013 The Android Open Source Project, Apache License 2.0
 // What is the same: a key counts when the finger leaves it, so whoever slides off a wrong one onto the right one types only the right one. A second finger types the first one's key first.
 //   Shift tapped is for the next key, twice it stays, held it's as long as it's held. The key for the signs, held or slid from, comes back by itself. A finger that trembles types once.
 // What is changed, because there's a PC at the other end and no text field:
