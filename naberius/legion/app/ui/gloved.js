@@ -279,9 +279,13 @@ export function gloved({n = 0, only = null} = {}) {
   return done(s, true)
 }
 // ---- his faces: he bites it down. All three jaws stay shut; the lips go off the teeth, the ears lie back, in the middle one eye is pressed shut on the bite and in the burst. Between them he looks at the barrel. When the glove sits, the lips close; then the heads come down to it, one after the other, tired rather than angry, and the one in the middle lets one breath go
+//   none of the three is ever a statue: each breathes in its own time, through its teeth and faster the more it hurts, an ear or a lid twitches, and every blow on his hand goes through all three, the middle one ducks, the outer ones jerk away from it. Whole dots
+const BLOWS = [[SHUT, 2], [ROLLS + 3, 1], [BURST, 2], [TAKES, 1], ...SLAMS.map((t, i) => [t, i > 2 ? 2 : 1]), [BARS, 1], [SKIN, 1]]
+const jerk = n => BLOWS.reduce((v, [t, k]) => n < t || n > t + 3 ? v : Math.max(v, k * [1, 1, .5, .5][n - t]), 0)
+const pants = (n, each, late) => Math.round(.95 * Math.sin((n - RING) / each * 2 * Math.PI + late) * seg(n, RING, RING + 3)), twitches = (n, each, late) => (n + late) % each < 2 ? 1 : 0
 export const feels = (s, n) => {
   const now = strong(n); if (now) return now.heads(s)
   if (n < RING) return {mid: {...s.mid, read: 0}, left: {...s.left}, right: {...s.right}, chest: 0}          // as it was left
   const wild = n >= SNAP && n < SHUT + 6 || n >= BURST - 2 && n < SLAMS[3], hurt = n < OPENS ? .4 : n < SNAP ? .7 : wild ? 1 : n < BURST ? .6 : .8
-  return {mid: {...s.mid, jaw: 0, read: 0, lid: 0, sneer: hurt, wince: wild ? 1 : 0, down: wild ? 1 : .6, look: wild ? 0 : n < SNAP ? mix([s.mid.look || 0], [0], seg(n, RING, OPENS))[0] : 1, ear: hurt > .5 ? 1 : 0, y: s.mid.y || 0, ...(n >= TAKES && {hides: 2})}, left: {...s.left, jaw: 0, lid: wild ? .5 : 0, lip: hurt, ear: hurt, tip: wild ? 4 : 0, look: 0}, right: {...s.right, jaw: 0, lid: 0, lip: hurt, ear: hurt, tip: wild ? -4 : 0, look: 0}, chest: 0}
+  const j = Math.round(jerk(n)), each = wild ? 8 : 11; return {mid: {...s.mid, jaw: 0, read: 0, lid: 0, sneer: hurt, wince: wild ? 1 : 0, down: wild ? 1 : .6, look: wild ? 0 : n < SNAP ? mix([s.mid.look || 0], [0], seg(n, RING, OPENS))[0] : 1, ear: hurt > .5 ? 1 - .5 * twitches(n, 13, 4) : .4 * twitches(n, 11, 2), y: (s.mid.y || 0) + j + pants(n, each, 0), ...(n >= TAKES && {hides: 2})}, left: {...s.left, jaw: 0, lid: wild ? .5 : .5 * twitches(n, 17, 3), lip: hurt, ear: hurt * (1 - .6 * twitches(n, 9, 0)), tip: (wild ? 4 : 0) + 2 * j, look: 0, y: (s.left.y || 0) - j + pants(n, each + 1, 2)}, right: {...s.right, jaw: 0, lid: .5 * twitches(n, 19, 8), lip: hurt, ear: hurt * (1 - .6 * twitches(n, 10, 5)), tip: (wild ? -4 : 0) - 2 * j, look: 0, y: (s.right.y || 0) - j + pants(n, each - 1, 4)}, chest: 0}
 }
