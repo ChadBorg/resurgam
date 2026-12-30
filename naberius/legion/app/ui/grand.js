@@ -404,17 +404,19 @@ const cries = (s, {jaw = 1.5, ear = .64, look = [1, 0], wide = 1} = {}) => {
   }, M.batRim, .4)
   s.poly(lies([[1, -6.4], [.8, -13], [3.2, -20.6], [5.8, -14.6], [6.4, -7]], 0), M.batEar, {flat: true, lift: -1.4}); s.poly(lies([[-.4, -8], [0, -13], [1.8, -18.6], [3, -13]], -4), M.batEar, {flat: true, lift: -2.4})
   s.poly(low([[-2, 1.6], [-4.4, -.6], [-7.6, -1.6], [-10, -1], [-10, .6], [-6, 2]]), M.eye, {flat: true, lift: -2.4}); s.line(low([[-4.6, -.2], [-7.4, -1], [-9.4, -.6]]), 1, M.eye, {lift: -.8})
+  s.poly([[1.2, 1.2], [-3, .4], [-4.6, 1.4], ...low([[-3.4, .6], [-.6, 1.4]])], M.throat, {flat: true, lift: 1.6})
   s.line([[-11, -8], [-11.8, -5.4], [-10.8, -3.6]], 1, M.pelt, {lift: 4}); s.dot(-12.4, -4, M.dark, 0, 1, 1)
+  s.line(low([[-12.6, 1], [-9.6, 2.2], [-5, 2.6], [-1, 1.8]]), 1, M.batRim, {lift: 1}); s.line(low([[-11.6, 3.4], [-6, 4.8], [-1.4, 4], [2, 1]]), 1, M.batRim, {lift: 1})
   const at = (q, mat, l, w = 1, h = 1) => { const [x, y] = s.map(q); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) s.put(Math.floor(x) + i, Math.floor(y) + j, mat, 0, 0, l) }
   at([-11.6, -1], M.bone, 2.4, 1, 3); at([-9, -.8], M.bone, .6, 1, 2); at([-6.4, -.6], M.bone, -.6, 1, 1); for (const [x, h] of [[-11, 2], [-8.4, 1], [-6, 1], [-3.8, 1]]) { const [q] = low([[x, 1.4]]); at(q, M.bone, x < -10 ? 1.6 : -.4, 1, h) }
-  // the eye: the lid torn back all round, a dark hollow under it
-  const [ex, ey] = s.map([-3.4, -4.6]).map(Math.floor), key = {k: [M.dark, 0], L: [M.batRim, -.6], l: [M.bone, -1.2], w: [M.bone, 2.6], v: [M.eye, -1.4], r: [M.eye, -2.6]}, rows = wide > .5 ? ["...kkkL.", "..kwwwkL", ".klwwwwk", ".kvwwwlk", ".krlwlrk", "..krrrk.", "...kk..."] : ["........", "..kkkkL.", ".kwwwlkL", ".kwwwwvk", "..krrrk.", "...kk...", "........"]
-  rows.forEach((row, j) => [...row].forEach((q, i) => { if (key[q]) s.put(ex - 4 + i, ey - 3 + j, key[q][0], 0, 0, key[q][1]) })); s.put(ex + look[0], ey + look[1] - 1, M.dark, 0, 0, 0); s.put(ex + look[0] - 1, ey + look[1] - 1, M.eye, 0, 0, 1)
+  // the eye: rolled back as far as it goes, the lid cuts it off above, white is only in front. What's left of the pupil looks at the claw. wide: 1 torn open, below .5 it's going out
+  const [ex, ey] = s.map([-3.4, -4.6]).map(Math.floor), key = {k: [M.dark, 0], L: [M.batRim, .8], l: [M.bone, -1.6], w: [M.bone, 2.4], r: [M.eye, -2.4], R: [M.eye, 1.6]}, rows = wide > .5 ? [".kkkk...", "kLLLLk..", "kkwwLLk.", "klwwRLLk", ".klwRRk.", "..krrk.."] : ["........", ".kkkkk..", "kLLLLkk.", "kklwLLk.", ".kkRRk..", "..kkk..."]
+  rows.forEach((row, j) => { const q = look[0] < 0 ? [...row].reverse() : [...row]; q.forEach((c, i) => { if (key[c]) s.put(ex - 4 + i, ey - 3 + j, key[c][0], 0, 0, key[c][1]) }) })
 }
 const WOUND = [
   "......L........", ".....Ll........", "....Lll.L......", "...Llkkl.L.l...", "....lkrkFlrlkF.", "..L.krFFLrfLfff", "..lkrFffLrflrff", ".LlrrFffLrfLrff", "...krrkFlrflfff", "..Ll.kRrrLrlkFF",
   "....LlRRkl.L...", ".....LlRl......", "......LR.......", ".......R.r.....", ".......R.R.....", "......rR.......", ".......r.......", "...............", ".......R......."]
-export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1} = {}) {
+export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45, beat = 0, fold = [0, 0, 0], bow: down = 0, bite = 1, set = 0, then = {}, cry = 1, look = [1, 0], wide = 1, quiet = 1} = {}) {
   // beat: the wing against it, -1 to 1. fold: how far the staff has forced each finger shut. down: how far it has dragged neck and stone into the crook. bite: the claw's finger in its skull, 0 not yet, 1 in. set: how much of it has set hard, from the pole up
   const s = sheet(), o = old(), C = two([.4, -112], [3, -117.6], down), claw = keep => cut(o, s, keep), K = [-9, -98]
   // the wing that is still a wing, wide open
@@ -447,7 +449,8 @@ export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size
   for (const l of [[[-2, -123.6], [-5.6, -127]], [[-3, -96.6], [-7, -93.4], [-9.4, -94]], [[1, -90], [-2, -88], [-2.6, -84]], [[-9.4, -99.4], [-13.4, -99]]]) s.line(l, 1, M.batRim, {lift: -1.7})
   // the neck's cords, tight from the jaw down to the breast
   for (const l of [[[-9, -138], [-7.6, -131.6], [-3.6, -126.6], [2, -124.4]], [[-5, -138.6], [-3.4, -133.4], [.4, -129.4], [6, -126]]]) s.line(smooth(l, 5, false), 1, M.pelt, {lift: 4.4}); tufts(s, [[-8.4, -126, -3, 2], [-8.4, -133, -3, 1.6]], .8)
-  s.turn(0, 0, deg, 1, hx, hy); if (cry) cries(s, {jaw, ear, look, wide}); else batskull(s, -1, {jaw, ear, lid: 0, q: 1}); s.straight()
+  const before = s.data.slice(), face = new Uint8Array(s.w * s.h); s.turn(0, 0, deg, 1, hx, hy); if (cry) cries(s, {jaw, ear, look, wide}); else batskull(s, -1, {jaw, ear, lid: 0, q: 1}); s.straight()
+  for (let i = 0; i < face.length; i++) for (let j = 0; j < 4; j++) if (s.data[i * 4 + j] !== before[i * 4 + j]) face[i] = 1
   // the back of the skull and its ear are wood already
   const wooden = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (Y > -138) continue; const g = (Y + .5 * X + 300) % 3; if (m === M.batEar) s.put(x, y, X > -1 ? M.claw : M.dark, 0, 0, X > -1 ? (g < 1 ? -2 : -3.4) : .8); else if (m === M.pelt && X > -1 && Y < -142) s.put(x, y, M.claw, 0, 0, g < 1 ? -.6 : -2.2) }
   for (const n of ["skull", "jaw"]) { const o = ways.find(v => v.n === n); strand(s, {...o, p: o.p.slice(Math.round(o.p.length * .42))}, far) }
@@ -459,6 +462,10 @@ export function fused({deg = 9, jaw = 1.6, ear = .64, hx = -9, hy = -141.6, size
   tufts(s, [[-9.6, -115, 3.4, 1], [-10.4, -108.6, 3.4, -1], [-7, -103, 2.4, -2.6], [-6, -120, 2, 3]], .8)
   for (const p of [[[12, -116], [9.6, -117], [6, -115]], [[12.6, -108], [10, -107], [7, -108.6]], [[8.6, -98.6], [7, -101.6], [4, -102.6]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
   if (plan) for (let i = 0; i < s.data.length; i += 4) { const m = s.data[i]; if (!m) continue; const t = m === M.pelt || m === M.dark || m === M.batEar ? [M.pelt, 1] : m === M.claw || m === M.batRim ? [M.claw, -1] : m === M.bone ? [M.bone, 0] : m === M.eye && s.data[i + 3] > 110 ? [M.eye, 0] : [M.lining, 1.2]; s.data[i] = t[0]; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 128 + 16 * t[1] }
+  // One outline instead of forty: light only where it ends against the dark, and round its head. Everything inside, the grain and the roots, is two steps darker, and near the stone it has the stone's light
+  if (quiet) { const d = s.data.slice(), full = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && d[(y * s.w + x) * 4]; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const n = y * s.w + x, i = n * 4, m = d[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (m !== M.batRim && m !== M.claw || Y > -66 || Y < -138 && X > -9 && X < 10) continue
+    const edge = !(full(x - 1, y) && full(x + 1, y) && full(x, y - 1) && full(x, y + 1)), l = (d[i + 3] - 128) / 16, far = Math.hypot(X - C[0], Y - C[1]) - 10
+    if (m === M.batRim && (edge || face[n])) s.put(x, y, m, d[i + 1] / 127.5 - 1, d[i + 2] / 127.5 - 1, Math.max(l, Y > -92 ? .4 : 2.6)); else if (far < 15 && m === M.batRim) s.put(x, y, M.eye, 0, 0, -2.2 - .06 * far); else s.put(x, y, m, d[i + 1] / 127.5 - 1, d[i + 2] / 127.5 - 1, l - (m === M.batRim ? 3.4 : 1.8) * quiet) } }
   if (set > 0) { const b = bound(then); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, X = x - s.ox, Y = y - s.oy, q = (Y > -126 ? .6 * (-58 - Y) / 68 : .6 + .4 * clamp((17 - X) / 40, 0, 1)) + .035 * Math.sin(X * .62 + Y * .24) + .03 * Math.sin(X * .27 - Y * .41 + 1) + .02 * (grain(x, y >> 1) - .5), k = set * 1.12 - q; if (k < 0) continue; const was = s.data[i], is = b.data[i]; if (k < .035 && set < .98 && (was || is)) { s.put(x, y, M.eye, 0, 0, k < .018 ? 1.2 : -1.4); continue } s.data.set(b.data.subarray(i, i + 4), i) } }          // the border that creeps: over it wood, before it still the animal
   s.more = {heart: C}; return s
 }
