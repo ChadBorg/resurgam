@@ -223,7 +223,7 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away sent fresh mouse sights stick shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away sent fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
@@ -240,6 +240,7 @@ public final class Check {
                     case "sights": sights(); break;
                     case "mouse": mouse(); break;
                     case "stick": stick(); break;
+                    case "ways": ways(); break;
                     case "shown": shown(); break;
                     case "one": one(); break;
                     case "asleep": asleep(); break;
@@ -1669,6 +1670,103 @@ public final class Check {
         top.tell("unsee");
         until(() -> sight().equals("none") && !eyes(), 5);
         world.ask("place", "how", new JSONObject());
+    }
+
+    private static String way(String what) {
+        return shell.sight.state().optString(what);
+    }
+
+    /** What the pages were told while it was no picture, one after the other, each once. */
+    private static String meanwhile(Leaf page) {
+        return page.all("sight").stream().map(m -> m.optJSONObject("with")).filter(s -> !s.optString("state").equals("on")).map(s -> s.optString("state") + ": " + s.optString("words")).distinct().collect(java.util.stream.Collectors.joining(" | "));
+    }
+
+    /** The button that changes the Go between Game Mode and the desktop. */
+    static void ways() throws Exception {
+        final String yours = "Your Go is changing to ", game = yours + "Game Mode ...", desktop = yours + "the desktop ...";
+        final String runs = "Portal 2 is still running on your Go. It closes when you switch, and what isn't saved is gone.";
+        world.ask("place", "how", new JSONObject());
+        world.ask("ways");
+        world.ask("write", "at", "go:/.local/share/Steam/steamapps/appmanifest_620.acf", "hex", Text.hex(Text.bytes("\"AppState\"\n{\n\t\"name\"\t\t\"Portal 2\"\n}\n")));
+        top.ask("see", "head", "go");
+        want("on the desktop the button leads to Game Mode", until(() -> sight().equals("on"), 10) && way("to").equals("game") && way("asks").isEmpty() && hand().equals("mouse"));
+        top.clear();
+        top.ask("sight", "to", "game");
+        want("nothing gets lost: one press, and it says so at once", until(() -> way("note").equals(game) || way("words").equals(game), 2));
+        want("the new picture comes by itself", until(() -> sight().equals("on") && way("where").equals("game"), 15) && way("to").equals("desktop") && way("note").isEmpty());
+        want("and until then nobody was told of a broken line", meanwhile(top), "again: " + game + " | opening: The tear opens.");
+        want("it's a controller there", hand(), "pad");
+        want("asked once, with the word that doesn't change what the Go starts with", world.ask("ways"), "switch-to-game-mode");
+
+        want("in Game Mode, and no game runs", way("plays"), "false");
+        world.ask("game", "on", true);
+        want("the page hears that one runs now, so it can say that it stays open", until(() -> way("plays").equals("true"), 6) && hand().equals("pad"));
+        top.ask("sight", "to", "desktop");
+        want("a game runs: it asks first, and names it", until(() -> way("asks").equals(runs), 5) && sight().equals("on"));
+        want("both pages have the question", last(low, "sight").optString("asks").equals(runs) && last(top, "sight").optString("asks").equals(runs));
+        top.ask("sight", "to", "");
+        want("Stay: it's gone, and nothing has happened", way("asks") + way("note") + world.ask("ways") + way("where"), "game");
+        top.ask("sight", "to", "desktop", "sure", true);
+        want("nobody is sure who hasn't read a question", until(() -> way("asks").equals(runs), 5) && world.ask("ways").equals(""));
+        top.ask("sight", "to", "desktop", "sure", true);
+        want("now it's read: it changes", until(() -> way("words").equals(desktop), 5) && way("asks").isEmpty());
+        world.ask("game", "on", false);
+        want("there", until(() -> sight().equals("on") && way("where").equals("desktop"), 15) && way("to").equals("game") && hand().equals("mouse"));
+        want("once", world.ask("ways", "open", new JSONArray().put("firefox")), "switch-to-desktop-mode");
+        top.ask("sight", "to", "game");
+        want("an open window counts as well", until(() -> way("asks").startsWith("Firefox is still open on your Go."), 5));
+        world.ask("place", "how", Text.object("where", "game"));
+        want("somebody has changed it there meanwhile: the question is no longer one", until(() -> way("asks").isEmpty() && way("to").equals("desktop"), 5));
+        world.ask("place", "how", new JSONObject());
+        until(() -> way("to").equals("game"), 5);
+
+        world.ask("ways", "how", "refuses");
+        top.ask("sight", "to", "game");
+        want("the Go can't: it says so, and what to do", until(() -> way("note").equals("Your Go couldn't change to Game Mode. Try it there: the icon on the desktop does the same."), 5) && sight().equals("on") && !way("changes").equals("true"));
+        want("that sentence goes again", until(() -> way("note").isEmpty(), 9));
+        world.ask("place", "how", Text.object("deaf", true));
+        int answers = Sight.ANSWERS;
+        Sight.ANSWERS = 1500;
+        top.ask("sight", "to", "game");
+        want("it is pressed: the button waits", way("changes"), "true");
+        want("no answer is said, too", until(() -> way("note").equals("Your Go didn't answer that. Press it once more."), 5) && !way("changes").equals("true"));
+        Sight.ANSWERS = answers;
+        world.ask("place", "how", new JSONObject());
+
+        // it takes longer than a broken line would get
+        world.ask("ways", "takes", 13);
+        top.clear();
+        top.ask("sight", "to", "game");
+        want("a slow one: waited for", until(() -> sight().equals("on") && way("where").equals("game"), 30));
+        want("with its own sentence all the time", meanwhile(top), "again: " + game + " | opening: The tear opens.");
+        world.ask("ways", "how", "gone");
+        int changing = Sight.CHANGING;
+        Sight.CHANGING = 6000;
+        top.ask("sight", "to", "desktop");
+        want("it never comes back", until(() -> sight().equals("over"), 15));
+        want("that is said", way("words"), "Your Go didn't come back after the change. Look at it there, then try again.");
+        Sight.CHANGING = changing;
+        world.ask("place", "how", new JSONObject());
+        world.ask("ways", "takes", 4);
+        top.tell("unsee");
+        top.ask("see", "head", "go");
+        until(() -> sight().equals("on"), 15);
+        top.ask("sight", "to", "game");
+        until(() -> sight().equals("again"), 5);
+        top.tell("unsee");
+        want("closed in the middle of it: it stays closed", until(() -> sight().equals("none"), 3) && !until(() -> !sight().equals("none") || eyes(), 7));
+        want("and the Go is there all the same", world.ask("ways", "how", "old"), "switch-to-game-mode");
+        top.ask("see", "head", "go");
+        want("one that can't: no button", until(() -> sight().equals("on"), 15) && way("to").isEmpty());
+        top.ask("sight", "to", "desktop");
+        until(() -> false, .5);
+        want("and nothing comes of it", way("note") + way("asks") + way("changes"), "false");
+        world.ask("ways");
+        world.ask("place", "how", new JSONObject());
+        world.ask("blink");
+        want("a line that simply breaks is still one", until(() -> way("words").equals("The line broke. Trying once more."), 5) && until(() -> sight().equals("on"), 10));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
     }
 
     static void sights() throws Exception {

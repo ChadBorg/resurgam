@@ -3,7 +3,9 @@ import json, os, sys
 sys.path.insert(0, "/n/tests"); sys.argv[1:] = ["none"]
 from legion_rig import *
 import contextlib, secrets, signal
+import sight_rig as R
 GO = f"{top}/eye"; shape, pressed = f"{top}/shape", f"{top}/pressed"; put(shape, "{}")
+place, game = f"{top}/place", []; R.ways(top, place); os.environ.update(NABERIUS_RIG_PLACE=place, NABERIUS_CHANGER=f"{top}/ways/changer", PATH=f"{top}/ways:{os.environ['PATH']}"); L.running_game = lambda: "".join(game)
 put(GO, f"#!/bin/sh\nNABERIUS_RIG=/film NABERIUS_RIG_LOG={pressed} NABERIUS_RIG_SHAPE=\"$(cat {shape})\" exec python3 -I /n/tests/sight_rig.py eye\n"); os.chmod(GO, 0o700); os.environ["NABERIUS_EYE"] = GO
 w = World("page", "go"); me = w.boxed(); id_ = ""; out = os.fdopen(os.dup(1), "w"); sys.stdout = sys.stderr
 until(lambda: w.box.sights.able.get("go"))
@@ -22,6 +24,12 @@ for line in sys.stdin:
         r = me.ask("GET", f"/sight/{id_}")
     elif what == "pressed":
         r = (get(pressed) or b"").decode().split("\n")[:-1]; put(pressed, "")
+    elif what == "ways":                    # what happens when the Go changes between Game Mode and the desktop, as sight_rig.ways() has it
+        r = R.ways(top, place, **json.loads(more or "{}"))
+    elif what == "place":
+        put(place, more or "{}")
+    elif what == "game":
+        game[:] = [more] if more else []
     elif what == "cut":
         eyes(signal.SIGKILL)
     elif what == "hold":                    # the line gets thin for so long

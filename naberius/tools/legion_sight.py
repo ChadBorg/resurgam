@@ -874,6 +874,21 @@ def in_a_game(ours=False):
     return ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in ((3,) if ours else (2, 3))
 
 
+def plays_here():
+    """Whether a game surely runs on this PC: one has the screen for itself, or Steam says so. A film over the whole screen isn't one. Steam's word stays behind when it falls over, so it counts only as long as the Steam that wrote it is there."""
+    if in_a_game(True):
+        return True
+    import ctypes, winreg
+    with contextlib.suppress(OSError, TypeError, ValueError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Software\\Valve\\Steam") as steam, winreg.OpenKey(steam, "ActiveProcess") as its:
+        if int(winreg.QueryValueEx(steam, "RunningAppID")[0]) in (0, 431960):        # the second one only paints the desktop
+            return False
+        k = ctypes.WinDLL("kernel32"); k.OpenProcess.restype = ctypes.c_void_p; name, size = ctypes.create_unicode_buffer(600), ctypes.c_uint32(600)
+        if p := k.OpenProcess(0x1000, False, int(winreg.QueryValueEx(its, "pid")[0])):
+            k.QueryFullProcessImageNameW(ctypes.c_void_p(p), 0, name, ctypes.byref(size)); k.CloseHandle(ctypes.c_void_p(p))
+        return name.value.lower().endswith("\\steam.exe")
+    return False
+
+
 def to_front(p, patience=10):
     """Windows opens what a program without a window starts behind everything else. So the new window is laid on top once; it may be covered again afterwards."""
     if os.name != "nt" or not p:
@@ -961,10 +976,10 @@ def grab(w, h):
 
 
 def monitors():
-    """{monitors: [[wide, high, Windows' own number], ...], main: which of them is the main one, pointer: which one the pointer is on}. pointer -1: nobody knows, or something there holds it, as games do. game: something fills the whole screen. Empty, when Windows doesn't say."""
+    """{monitors: [[wide, high, Windows' own number], ...], main: which of them is the main one, pointer: which one the pointer is on}. pointer -1: nobody knows, or something there holds it, as games do. game: something fills the whole screen. plays: it's surely a game, or one runs behind it. Empty, when Windows doesn't say."""
     if os.name != "nt":                         # only a pretend PC in a test
         try:
-            all_, at, held, game = json.loads(subprocess.run([os.environ["NABERIUS_MONITORS"]], capture_output=True, timeout=5).stdout)
+            all_, at, held, game, plays = json.loads(subprocess.run([os.environ["NABERIUS_MONITORS"]], capture_output=True, timeout=5).stdout)
         except (KeyError, OSError, ValueError, subprocess.TimeoutExpired):
             return {}
     else:
@@ -985,7 +1000,7 @@ def monitors():
             p, c = t.POINT(), t.RECT()
             if not user.EnumDisplayMonitors(None, None, each(one), 0):
                 return {}
-            game = in_a_game()
+            game, plays = in_a_game(), plays_here()
             if user.GetCursorPos(ctypes.byref(p)) and user.GetClipCursor(ctypes.byref(c)):          # neither of them on the lock screen
                 at, held = [p.x, p.y], [c.left, c.top, c.right, c.bottom]
         finally:
@@ -994,7 +1009,7 @@ def monitors():
     if not all_:
         return {}
     free = at and held and all(held[0] <= l and held[1] <= o and held[2] >= r and held[3] >= u for l, o, r, u, _ in all_)
-    return {"game": bool(game), "monitors": [[r - l, u - o, n] for l, o, r, u, n in all_], "main": next((i for i, m in enumerate(all_) if m[:2] == [0, 0]), 0),          # Windows counts from the main one's corner
+    return {"game": bool(game), "plays": bool(plays), "monitors": [[r - l, u - o, n] for l, o, r, u, n in all_], "main": next((i for i, m in enumerate(all_) if m[:2] == [0, 0]), 0),          # Windows counts from the main one's corner
             "pointer": next((i for i, (l, o, r, u, _) in enumerate(all_) if free and l <= at[0] < r and o <= at[1] < u), -1)}
 
 
@@ -1153,7 +1168,7 @@ class Shown:
             p.unit = unit(id_) if by_systemd(how) else ""; self.now = id_, p
         if not claude:
             threading.Thread(target=self.tell, args=(id_, "coming"), daemon=True).start()
-        why, last, sums, there = "broken", [0], None, []                        # there: whether a game runs on the desktop. Empty in Game Mode, and for an eye that doesn't say where it is
+        why, last, sums, there = "broken", [0], None, []                        # there: whether a game runs, in Game Mode or on the desktop. Empty for an eye that doesn't say where it is
         try:
             p.stdin.write(json.dumps(job) + "\n"); p.stdin.flush()              # stays open: when it closes, or this service ends, the eye closes too
             def say(**what):
@@ -1169,7 +1184,7 @@ class Shown:
                             self.tell(id_, "on")
                     if not self.open() or claude and hush(self.me.at):          # "legion sight off" in the middle of it
                         put_out(p)
-                    if there and there[0] != (now := bool(L.playing(3))):       # a game on its desktop: whoever looks gives it the controller
+                    if there and there[0] != (now := bool(L.playing(3))):       # whoever looks gives a game on the desktop the controller, and can say that it stays open
                         there[0] = now; say(playing=now)
                     time.sleep(.25)
             threading.Thread(target=alive, daemon=True).start()
@@ -1184,7 +1199,7 @@ class Shown:
                     threading.Thread(target=self.change, args=(p, say, what["to"], what.get("sure") is True), daemon=True).start()
                 elif what.get("state") == "on" and not last[0]:
                     last[0] = time.monotonic(); self.tell(id_, "on")
-                    if what.get("game") is False and not claude:
+                    if isinstance(what.get("game"), bool) and not claude:
                         there.append(False)
                 elif what.get("state") == "over":
                     why = str(what.get("why"))
@@ -1354,7 +1369,7 @@ def what_closes(L, game):
             names += [n or "A window" for n in others]; verb = "open" if len(names) > 1 or not id_ else verb
     if not names:
         return ""
-    names = [L.tidy(n, 60) for n in names]
+    names = [L.tidy(n, 40) for n in names]        # the whole sentence has to fit into 200 characters
     if len(names) == 1:
         return f"{names[0]} {'may' if names[0] == 'Something' else 'is'} still {'be ' if names[0] == 'Something' else ''}{verb} on your Go. It closes when you switch, and what isn't saved is gone."
     if len(names) > 3:

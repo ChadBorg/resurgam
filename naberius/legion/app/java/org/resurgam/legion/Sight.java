@@ -57,6 +57,8 @@ final class Sight {
     private static final int AGAIN = 10000, QUICK = 5000;
     /** So long a PC may take to wake up, and what's on it may take after that. */
     static int WAKE = 100000, STIR = 30000;
+    /** The Go changes between Game Mode and the desktop: how long it may take until it is seen again, and how long until it says something to the press. */
+    static int CHANGING = 45000, ANSWERS = 10000;
     private static final int GOODBYE = 3000;
     /** So long the PC may take for a first picture of another monitor, then until the pointer is there, and so long a short sentence about that stays. */
     private static final int TURN = 2500, SEEN = 1000, SAY = 6000;
@@ -168,7 +170,8 @@ final class Sight {
         return q.matches("sharp|quick") ? q : "even";
     }
 
-    /** {quality: "sharp" "even" "quick", sound: true, loud: false, hand: "mouse" "pad", monitor: true}. The last one isn't a switch: it goes on to the PC's next monitor. */
+    /** {quality: "sharp" "even" "quick", sound: true, loud: false, hand: "mouse" "pad", monitor: true, to: "game" "desktop" "", sure: true}. monitor isn't a switch: it goes on to the PC's next one.
+     * Nor is to: the Go changes to its other world, or asks something first. Then the same with sure is Switch, and "" is Stay. */
     void set(JSONObject w) {
         Look l = now;
         boolean open = l != null && !l.ended.get();
@@ -184,6 +187,7 @@ final class Sight {
         if (w.has("loud")) home.keep("loud", w.optBoolean("loud") ? "1" : "");
         if (w.optString("hand").matches("mouse|pad")) hand(w.optString("hand").equals("mouse"));
         if (w.optBoolean("monitor") && open) l.monitor();
+        if (w.has("to") && open) l.change(w.optString("to"), w.optBoolean("sure"));
         if (l != null) l.again();
     }
 
@@ -320,6 +324,16 @@ final class Sight {
 
     // ---------------------------------------------------------------- one look
 
+    /** The Go is under way to its other world: the sentence for it, and since when. */
+    private static final class Change {
+        final String words;
+        final long since = System.nanoTime() / 1000000;
+
+        Change(String words) {
+            this.words = words;
+        }
+    }
+
     private final class Look implements Engine.Eye, Ray.Ear {
         final String see;
         final Halt halt = new Halt();
@@ -344,10 +358,15 @@ final class Sight {
         private volatile int anew;                              // how often the PC was asked once more since the line broke
         private volatile JSONArray steer = new JSONArray();     // what may be pressed over there. Is replaced as a whole and never changed: whoever presses looks at it at any time
         volatile int place;                             // where one is over there: DESKTOP, GAME, or 0 as long as nobody knows
+        private boolean plays;                          // a game surely runs over there. Whoever isn't sure says no
         volatile Boolean own;                           // what the owner has pressed: a mouse, or a controller. Nothing: it goes by the place
         volatile boolean points, choice;                // what the controller is over there now, and whether it could be the other one
+        private boolean modes;                          // the Go can change between Game Mode and the desktop
+        private String asks = "";                       // what the Go wants to be sure of before that
+        private long pressed;                           // when that was wanted, as long as the Go hasn't answered. 0: nothing waits
+        private volatile Change change;                 // the Go is just changing: its line breaks, and that's no fault
         private long calm;                              // since when the PC says that no game fills its screen any more
-        private final AtomicBoolean asks = new AtomicBoolean();
+        private final AtomicBoolean asking = new AtomicBoolean();
         private final Object turning = new Object();    // one change of the monitor at a time
         private final AtomicInteger presses = new AtomicInteger();
         private final AtomicBoolean checks = new AtomicBoolean();
@@ -427,8 +446,8 @@ final class Sight {
 
         synchronized void again() {
             if (now != this || gone) return;
-            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", !said.isEmpty() ? said : note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "hand", !choice ? "" : points ? "mouse" : "pad", "sound", sound && home.kept("mute").isEmpty(),
-                    "quality", quality(), "loud", home.kept("loud").equals("1"), "poor", poor);
+            JSONObject s = Text.object("see", see, "state", state, "why", why, "words", words, "note", change != null ? change.words : !said.isEmpty() ? said : note.isEmpty() && on && less() && !picked && sparing() ? thin + LESS : note, "digits", digits, "engine", engine, "codec", codec, "where", where, "w", w, "h", h, "fps", fps, "steer", steer, "hand", !choice ? "" : points ? "mouse" : "pad", "sound", sound && home.kept("mute").isEmpty(),
+                    "quality", quality(), "loud", home.kept("loud").equals("1"), "poor", poor, "to", !modes || where.equals("top") ? "" : where.equals("game") ? "desktop" : "game", "asks", asks, "changes", change != null || pressed > 0, "plays", plays);
             told = s;
             home.sight(s);
         }
@@ -474,9 +493,10 @@ final class Sight {
                 synchronized (this) {
                     round = new Halt();
                     if (halt.on()) break;
-                    if (!renew && !picked) thin = null;     // the line broke: it may be another one now
+                    if (!renew && !picked && change == null) thin = null;     // the line broke: it may be another one now
                     broke = needs = renew = came = false;
-                    note = "";
+                    note = asks = "";
+                    pressed = 0;
                 }
                 tally = new Tally(name(see) + " seen here", false);
                 String why = "broken", words = "";
@@ -508,7 +528,7 @@ final class Sight {
                     home.log("sight: " + e.getClass().getSimpleName());
                 }
                 on = false;
-                String last = tally.line() + " Ended: " + (halt.on() ? "left" : renew ? "another quality" : why) + ".";
+                String last = tally.line() + " Ended: " + (halt.on() ? "left" : renew ? "another quality" : change != null ? "the Go changes" : why) + ".";
                 if (came) home.log(last);               // the others only when nothing follows: a PC that has just woken up is asked again and again
                 quiet = came ? "" : last;
                 over();
@@ -521,6 +541,18 @@ final class Sight {
                 if (awake > 0 && broken == 0 && !came && worth && t - awake < STIR) {       // the PC is up, but not everything on it yet, and the Go has to find it first
                     tell("waking", "", "Your PC is awake. One moment, the screen isn't ready yet.");
                     halt.sleep(1500);
+                    continue;
+                }
+                Change c = change;
+                if (c != null) {                        // nothing is broken: over there the one world ends and the other begins
+                    if (!worth || t - c.since > CHANGING) {
+                        finish("away", worth || words.isEmpty() ? "Your Go didn't come back after the change. Look at it there, then try again." : words);
+                        break;
+                    }
+                    broken = t;
+                    anew = 0;
+                    tell("again", why, c.words);
+                    halt.sleep(700);
                     continue;
                 }
                 if (came && (broken == 0 || t - began > QUICK)) {           // it did run: the line broke
@@ -644,7 +676,7 @@ final class Sight {
                     if (!s.optString("state").equals("over")) continue;
                     String why = s.optString("why");
                     if (why.equals("left")) return;
-                    if (why.equals("broken") || why.equals("unreached") && came) stop();       // tried once more, if there is still time
+                    if (why.equals("broken") || why.equals("unreached") && (came || change != null)) stop();       // tried once more, if there is still time
                     else finish(why, s.optString("words"));
                     return;
                 } catch (No n) {
@@ -671,6 +703,7 @@ final class Sight {
             synchronized (this) {
                 since = System.nanoTime();
                 came = on = true;
+                change = null;                          // it's there, wherever that is now
             }
             tell("on", "", "");
             touched = false;
@@ -700,14 +733,21 @@ final class Sight {
                         said = "";
                         again();
                     }
+                    long t = System.nanoTime() / 1000000;
+                    if (on && (pressed > 0 && t - pressed > ANSWERS || change != null && t - change.since > CHANGING)) {
+                        String words = change == null ? "Your Go didn't answer that. Press it once more." : "Nothing has changed on your Go. Try it there.";
+                        pressed = 0;
+                        change = null;
+                        say(words);
+                    }
                 }
-                if (n % ASKS == 0 && on && see.equals("box") && !id.isEmpty() && asks.compareAndSet(false, true)) hands.execute(() -> {
+                if (n % ASKS == 0 && on && see.equals("box") && !id.isEmpty() && asking.compareAndSet(false, true)) hands.execute(() -> {
                     try {
                         ask(halt);
                     } catch (Away | No e) {
                         // it says itself when it's over
                     } finally {
-                        asks.set(false);
+                        asking.set(false);
                     }
                 });
             }
@@ -820,6 +860,36 @@ final class Sight {
             return (int) Math.max(3000, Math.min(150000, much * (least() ? 8000 : quality().equals("sharp") ? 60000 : quality().equals("quick") ? 14000 : 30000)));
         }
 
+        // ------------------------------------------------------------ the Go's Game Mode and its desktop
+
+        /** One press on that button, or an answer to what the Go asks. Only who has read a question can be sure. */
+        void change(String to, boolean sure) {
+            synchronized (this) {
+                boolean read = !asks.isEmpty();
+                asks = "";
+                if (!to.matches("game|desktop") || !modes || !on || change != null || pressed > 0) return;      // whoever has set it says it to the pages
+                pressed = System.nanoTime() / 1000000;
+                said = "";
+                sure &= read;
+            }
+            wish(Text.object("to", to, "sure", sure));
+        }
+
+        /** What the Go says to it. False: it's about something else. */
+        private boolean changes(String state, String words) {
+            synchronized (this) {
+                if (!state.matches("asks|changes|stays")) return false;
+                boolean waited = pressed > 0 || change != null;
+                pressed = 0;
+                change = state.equals("changes") ? new Change(words) : null;
+                if (!waited && state.equals("asks")) return true;       // too late: they have been told that it didn't answer
+                asks = state.equals("asks") ? words : "";
+            }
+            if (state.equals("stays")) say(words);
+            else again();
+            return true;
+        }
+
         // ------------------------------------------------------------ the PC's monitors
 
         private void say(String words) {
@@ -855,6 +925,12 @@ final class Sight {
             if (id.isEmpty() || round.on()) throw new Away("broken");
             JSONObject r = line.ask("POST", "/sight/" + id, Text.object("state", "on", "monitors", true), 5, round);
             if (r.has("game")) game(r.optBoolean("game"));
+            boolean news;
+            synchronized (this) {
+                news = plays != r.optBoolean("plays");
+                plays = r.optBoolean("plays");
+            }
+            if (news) again();
             return Monitors.of(r);
         }
 
@@ -1167,7 +1243,7 @@ final class Sight {
                 }
                 if (!state.equals("again")) tell("calling", "", a.optString("words"));
                 key = Ray.open(line.key(), id, "app", a.optString("seal"));
-                r = Ray.await(door, id, key, 60, round);
+                r = Ray.await(door, id, key, change == null ? 60 : 15, round);
             } finally {
                 Halt.shut(door);
             }
@@ -1193,6 +1269,7 @@ final class Sight {
                     JSONArray may = Text.list(s, "steer"), takes = new JSONArray();
                     for (int i = 0; i < Math.min(8, may.length()); i++) if (may.optString(i).matches("pad|touch|mouse|keys|text")) takes.put(may.optString(i));
                     synchronized (this) {
+                        String was = where;
                         codec = s.optString("codec");
                         this.w = w;
                         this.h = h;
@@ -1201,6 +1278,9 @@ final class Sight {
                         place = where.equals("game") || s.optBoolean("playing") ? GAME : DESKTOP;       // playing: a game on its desktop
                         steer = takes;
                         sound = s.optBoolean("sound");
+                        modes = s.optBoolean("modes");
+                        plays = s.optBoolean("playing");
+                        if (!where.equals(was)) asks = "";      // it's there already
                     }
                     tally.got(codec, w, h);
                     if (other) {
@@ -1250,6 +1330,7 @@ final class Sight {
                         finish(why.matches("[a-z]{1,20}") ? why : "stopped", o.optString("words").isEmpty() ? "Closed on your " + name(see) + "." : Text.line(o.optString("words")));
                         throw new IOException("bye");
                     }
+                    if (changes(o.optString("state"), Text.line(o.optString("words")))) break;
                     synchronized (this) {
                         note = o.optString("state").equals("ok") ? "" : Text.line(o.optString("words"));
                         poor = o.optString("state").equals("slow");

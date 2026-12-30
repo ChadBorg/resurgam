@@ -265,18 +265,30 @@ def pc_counts():
         l, o, r, u = here.clip or (min(m[0] for m in here.all), min(m[1] for m in here.all), max(m[2] for m in here.all), max(m[3] for m in here.all)); p._obj.left, p._obj.top, p._obj.right, p._obj.bottom = l, o, r, u
         return 1
     user = types.SimpleNamespace(EnumDisplayMonitors=Call(each), GetMonitorInfoW=Call(info), GetCursorPos=Call(cursor), GetClipCursor=Call(clip), SetThreadDpiAwarenessContext=Call(lambda x: here.dpi.append(x.value if hasattr(x, "value") else x) or 7))
-    S, was, play = L.sight, L.sight.os, L.sight.in_a_game; S.in_a_game = lambda: here.game; here.game = False; S.os = types.SimpleNamespace(**{**vars(os), "name": "nt"}); ctypes.WinDLL, ctypes.WINFUNCTYPE = lambda name: user, ctypes.CFUNCTYPE
+    S, was, play = L.sight, L.sight.os, L.sight.in_a_game; S.in_a_game = lambda ours=False: here.alone if ours else here.game; here.game = here.alone = False; S.os = types.SimpleNamespace(**{**vars(os), "name": "nt"}); ctypes.WinDLL, ctypes.WINFUNCTYPE = lambda name: user, ctypes.CFUNCTYPE
     try:
+        steam = {"RunningAppID": 0, "pid": 4711}; here.runs = {4711: "C:\\Program Files (x86)\\Steam\\Steam.exe", 4712: "C:\\Windows\\notepad.exe"}; plays = lambda: S.monitors()["plays"]
+        class Key(contextlib.nullcontext): pass
+        def value(_, what):
+            if what not in steam: raise FileNotFoundError
+            return steam[what], 4
+        def named(p, _, name, __): name.value = here.runs[p.value]; return 1
+        sys.modules["winreg"] = types.SimpleNamespace(HKEY_CURRENT_USER=1, OpenKey=lambda k, name: Key(name), QueryValueEx=value)
+        user.OpenProcess, user.QueryFullProcessImageNameW, user.CloseHandle = Call(lambda _, __, pid: pid if pid in here.runs else 0), Call(named), Call(lambda *_: 1)
         says = lambda: (lambda w: ([m[:2] for m in w["monitors"]], [m[2] for m in w["monitors"]], w["main"], w["pointer"]))(S.monitors()); sizes = [[1920, 1080], [2560, 1440]]
         here.all = [(2560, 86, 4480, 1166, 1), (0, 0, 2560, 1440, 2)]; here.at = (100, 100); want("two, the main one named second", says(), (sizes, [1, 2], 1, 1))
         here.at = (2560, 86); want("the pointer on the other", says()[3], 0); here.at = (0, 1439); want("the last row", says()[3], 1); here.at = (2600, 50); want("where there is none", says()[3], -1)
         here.at, here.clip = (100, 100), (0, 0, 2560, 1440); want("a game holds the pointer on one", says(), (sizes, [1, 2], 1, -1)); here.clip = None
         here.at = None; want("the lock screen: how many, and no more", says(), (sizes, [1, 2], 1, -1)); here.at = (5, 5)
-        want("nothing fills the screen", S.monitors()["game"], False); here.game = True; want("a game does", S.monitors()["game"], True)
+        want("nothing fills the screen", S.monitors()["game"], False); here.game = True; want("a game does", S.monitors()["game"], True); here.game = False
+        want("Steam runs no game", plays(), False); here.game = True; want("a film fills the screen: no game", (S.monitors()["game"], plays()), (True, False)); here.game = False
+        steam["RunningAppID"] = 620; want("Steam says that one runs, whatever is in front of it", plays(), True); steam["RunningAppID"] = 431960; want("a wallpaper isn't one", plays(), False)
+        steam.update(RunningAppID=620, pid=4799); want("Steam fell over and left its word behind", plays(), False); steam["pid"] = 4712; want("and its number belongs to another program now", plays(), False)
+        steam.clear(); want("a PC without Steam", plays(), False); here.alone = True; want("one that has the screen for itself, from wherever", plays(), True); here.alone = False; here.game = True
         here.all = [(-1080, -200, 0, 1720, 3), (0, 0, 1920, 1080, 1)]; want("an upright one, left of the main one", says(), ([[1080, 1920], [1920, 1080]], [3, 1], 1, 1)); here.dpi.clear(); S.monitors(); want("in real dots, and set back", (len(here.dpi), here.dpi[1]), (2, 7))
         user.GetMonitorInfoW.run = lambda *a: 0; want("Windows doesn't name them", S.monitors(), {}); user.EnumDisplayMonitors.run = lambda *a: 0; want("Windows says nothing", S.monitors(), {})
     finally:
-        S.os, S.in_a_game = was, play; del ctypes.WinDLL, ctypes.WINFUNCTYPE
+        S.os, S.in_a_game = was, play; sys.modules.pop("winreg", None); del ctypes.WinDLL, ctypes.WINFUNCTYPE
 
 
 def pc_looks():

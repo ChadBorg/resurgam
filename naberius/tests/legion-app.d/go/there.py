@@ -2,6 +2,7 @@
 """What arrives on the device that is seen. Runs beside its screen, in a container, never on the real one.
 there.py window FOLDER    a black window over everything that writes down what the mouse and the keys do in it: FOLDER/now.json and FOLDER/log
 there.py plug HANDS WORLD what legion-eye would press with the kernel's help (LEGION_EYE_HANDS) goes into this world's own door for such things: gamescope or kwin
+there.py programs FOLDER FILE  what our own legion_sight.py (FILE) hears of the real KDE about the programs on its desktop: FOLDER/programs
 there.py eyes FOLDER EYE  the real legion-eye for a legion.py that runs in another container: over FOLDER/eye.sock"""
 import ctypes as c, json, os, select, socket, subprocess, sys, threading, time
 
@@ -94,6 +95,16 @@ def eyes(at, eye):
     while True: wait(s.accept()[0])
 
 
+def programs(at, file):
+    import importlib.util
+    made = importlib.util.spec_from_file_location("legion_sight", file); S = importlib.util.module_from_spec(made); made.loader.exec_module(S); got = None
+    for _ in range(40):
+        if got := S.open_programs(): break
+        time.sleep(.2)
+    with open(at + "/programs.new", "w") as f: json.dump(got, f)
+    os.replace(at + "/programs.new", at + "/programs")
+
+
 def relay(at):
     """As if this were legion-eye itself."""
     k = socket.socket(socket.AF_UNIX); k.connect(at + "/eye.sock")
@@ -105,4 +116,4 @@ def relay(at):
     os._exit(0)
 
 
-{"window": window, "plug": plug, "eyes": eyes, "relay": relay}[sys.argv[1]](*sys.argv[2:])
+{"window": window, "plug": plug, "eyes": eyes, "programs": programs, "relay": relay}[sys.argv[1]](*sys.argv[2:])

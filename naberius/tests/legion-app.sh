@@ -9,7 +9,7 @@
 #   rare [step]  what he does once in a long while: each of them played to its end, taken away, and broken off at every 24th moment (or every STEP), about half an hour
 #   sun     seeing the PC: the shell with Moonlight's engine against a real Sunshine in a container of its own (built the first time, 1.5 GB). $OUT: its logs, and what came. PRICE=1: only what each quality costs, with the film FILM
 #   monitors  the same with a PC that has two of them, of different shape: which one is seen, and where a tap lands. Then two as on a real desk, where Apollo begins with the second one. $OUT as with sun
-#   go      seeing the Go: the shell against the real legion-eye, made of this very source, in an invisible Game Mode, then on an invisible desktop, both made of this Go's own programs. So only on a Go. $BUILD: an image with what sight/CMakeLists.txt asks for. EYE: another legion-eye, for instance the installed one, /usr/libexec/naberius/legion-eye: an older one doesn't say that a game runs on the desktop, and then the check for that is wrong. $OUT: the logs
+#   go      seeing the Go: the shell against the real legion-eye, made of this very source, in an invisible Game Mode, then on an invisible desktop, and with the button from each to the other and back, both made of this Go's own programs. So only on a Go. $BUILD: an image with what sight/CMakeLists.txt asks for. EYE: another legion-eye, for instance the installed one, /usr/libexec/naberius/legion-eye: an older one doesn't say that a game runs on the desktop, and then the check for that is wrong. $OUT: the logs
 #   desk    app/ui in that browser with the real shell and the real legion.py, both screens: SCRIPT as in legion-app.d/look.js, pictures go to $OUT
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; nab="$(dirname "${here}")"
@@ -56,7 +56,7 @@ case "${1:-all}" in
         for world in ${WORLDS:-gamescope kwin}; do
             shared="${work}/${world}"; mkdir -m 777 "${shared}"; rm -rf "${work}/classes" "${work}/fake" "${work}/world"
             podman run --rm --init --name "legion-app-${world}-world-$$" --network none --security-opt label=disable --device /dev/dri/renderD128 --device /dev/dri/card1 --user 1234:1234 --ulimit core=1:1 --shm-size 512m \
-                -v /usr:/usr:ro -v /etc/alternatives:/etc/alternatives:ro -v /etc/fonts:/etc/fonts:ro -v /etc/ld.so.cache:/etc/ld.so.cache:ro -v /etc/ld.so.conf.d:/etc/ld.so.conf.d:ro -v "${here}/legion-app.d:/tests:ro" -v "$(dirname "$(realpath "${eye}")"):/eye:ro" -v "${shared}:/shared" registry.fedoraproject.org/fedora:45 bash /tests/go/world.sh "${world}" & seen=$!
+                -v /usr:/usr:ro -v /etc/alternatives:/etc/alternatives:ro -v /etc/fonts:/etc/fonts:ro -v /etc/ld.so.cache:/etc/ld.so.cache:ro -v /etc/ld.so.conf.d:/etc/ld.so.conf.d:ro -v "${nab}:/nab:ro" -v "${here}/legion-app.d:/tests:ro" -v "$(dirname "$(realpath "${eye}")"):/eye:ro" -v "${shared}:/shared" registry.fedoraproject.org/fedora:45 bash /tests/go/world.sh "${world}" & seen=$!
             for _ in $(seq 100); do podman container exists "legion-app-${world}-world-$$" && break; sleep .1; done; sleep 1
             NET="container:legion-app-${world}-world-$$" run "${world}" -v "${shared}:/shared" legion-app-sunshine bash /tests/inside.sh go "${world}" || bad=1
             touch "${shared}/over"; wait "${seen}"; mkdir -p "${out}/${world}"; cp "${shared}"/{*.log,log,hands,film} "${out}/${world}/" 2>/dev/null
