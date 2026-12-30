@@ -5,7 +5,7 @@ import {T, poly, line, dot, rod, stone, crack} from "./worn.js"
 import {MAT as M, Sheet} from "./paint.js"
 const {max, min, round, hypot, tan, PI} = Math, mix = (a, b, k) => a + (b - a) * k
 //   the tones of a row, w dots wide: along a plate, along the edge of one, along a joint. The one that stands catches more light
-const ALONG = {5: "k4 k2 k2 k1 k1", 6: "k4 k3 k2 k2 k1 k1", 7: "k4 k4 k3 k2 k2 k1 k1"}, LIP = {5: "k4 lip lip k4 k2", 6: "k4 lip lip lip k4 k2", 7: "lip lip lip lip lip k4 k2"}, ROUND = {5: "k3 k3 k2 k2 k1", 6: "k4 k3 k3 k2 k2 k1", 7: "k4 k4 k3 k3 k2 k2 k1"}
+const ALONG = {5: "k4 k2 k1 k1 k1", 6: "k4 k3 k2 k1 k1 k1", 7: "k4 k3 k2 k2 k1 k1 k1"}, LIP = {5: "k4 lip lip k4 k2", 6: "k4 lip lip lip k4 k2", 7: "lip lip lip lip lip k4 k2"}, ROUND = {5: "k3 k3 k2 k2 k1", 6: "k4 k3 k3 k2 k2 k1", 7: "k4 k4 k3 k3 k2 k1 k1"}
 const NIGHT = 128 + 11 * T.k0[1] + 6
 const row = (t, w) => t[w].split(" "), inner = (t, w) => ["", ...row(t, w).slice(1, -1), ""], black = w => Array(w).fill("k0"), wide = r => [r[0], ...r, "k1"]
 //   his claws from behind: a nail of iron on the last plate, broad at its root, bent a little to the front. By how many rows of it one sees
@@ -34,8 +34,9 @@ export function flipped(s, X, Y, turned, roll, o) {
     const D = s.data, was = s.mask?.slice(), t = p => P([[8, -.6], [mix(17, 14.4, thumb), mix(-8, -7.4, thumb)], [mix(21, 15.4, thumb), mix(-15, -15.6, thumb)]]); rod(s, t(), 5.4, {cuts: [3, 10], tones: ["lip", "k3", "k2", "k1"], mid: 1.6}); for (let i = 0; was && i < was.length; i++) if (!was[i] && s.mask[i] && D[i * 4] === M.steel && D[i * 4 + 3] < NIGHT) { s.mask[i] = 0; D.fill(0, i * 4, i * 4 + 4) }          // outside it has no black edge: the light line lies right on it
     if (thumb < .6) for (const [x, y, c] of [[21, -17, "lip"], [21, -18, "lip"], [22, -17, "dull"], [22, -18, "pale"], [22, -19, "lip"], [22, -20, "lip"]]) set(x, y, c)
     for (const f of FOUR) { [inner(LIP, f.w), row(ROUND, f.w), row(ALONG, f.w)].forEach((r, j) => r.forEach((t, i) => set(f.x + i, f.y + j, t || "k0"))) }          // the caps on his knuckles
-    if (o.drop != null && !(folds[2] > .3)) { const y = round(mix(-34, -17, o.drop)); for (let i = 0; i < 6; i++) set(4, y - i, i < 1 ? "drop" : i < 4 ? "blood3" : "blood1"); set(3, y, "blood3") }          // and a drop runs down the finger
-    const g = at(1, -5); crack(s, P([[2, -10], [4, -12], [3, -15], [4, -17]]), true); s.late = () => stone(s, ...g, lit)
+    if (!(folds[2] > .3)) for (const [x, y] of [[0, -20], [1, -20], [0, -29], [1, -30], [0, -37], [6, -23], [6, -31]]) set(x, y, "k0")          // a nick in the edge of every plate
+    if (o.drop != null && !(folds[2] > .3)) { const y = round(mix(-34, -19, o.drop)); for (let i = 0; i < 6; i++) set(4, y - i, i < 1 ? "drop" : i < 4 ? "blood3" : "blood1"); set(3, y, "blood3") }          // and a drop runs down the finger
+    const g = at(1, -5); crack(s, P([[2, -10], [4, -12], [3, -14]]), true); s.late = () => stone(s, ...g, lit)
   }
   return {spot() {}, knuckle() {}, seam() {}, lames() {}, plane: own, finger: own}
 }
