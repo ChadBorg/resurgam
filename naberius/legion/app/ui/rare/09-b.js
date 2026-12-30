@@ -72,7 +72,7 @@ function fire(i, back) {
   const s = new Sheet(120, 60, 60, 52); if (!back) for (const [x, r, d] of [[-24, 6, .1], [-4, 7, -.06], [18, 6, .12], [32, 5, -.1]]) s.group(() => s.line([[x - 17, 3 + 17 * d], [x + 17, 3 - 17 * d]], [r, r * .9], M.char, {lift: 1.2, tone: (a, b) => (grain(a >> 1, b) > .74 ? 1.8 : 0)}), M.dark, 0)
   for (const [k, x] of (back ? [-38, -27, -13, 2, 15, 29, 39] : [-33, -20, -9, 7, 21, 34]).entries()) { const a = i * 2.1 + k * 1.9; tongue(s, x + 1.2 * Math.sin(a), back ? 0 : 3, (back ? 24 : 12) + (back ? 9 : 5) * Math.sin(a * 1.3 + k), back ? 11 : 8, Math.sin(a) * .5) } return s
 }
-// The spoon: as long as three of them, and three of them have to pull. at: where it is on its round, 0 to 1
+// The spoon: as long as three of them, and two of them have to pull. at: where it is on its round, 0 to 1
 function spoon(at) {
   const s = new Sheet(150, 110, 60, 100), a = at * Math.PI * 2, x0 = 17 * Math.cos(a), y0 = POT.rim + 1 + 2.6 * Math.sin(a), x1 = 34 + 9 * Math.cos(a), y1 = POT.rim - 33 + 3 * Math.sin(a), on = k => [mix(x0, x1, k), mix(y0, y1, k)]
   s.group(() => s.line([on(0), on(1.18)], [3, 2.6], M.wood, {lift: 2}), M.dark, 0); return {s, on, a}

@@ -62,14 +62,14 @@ export class Below {
   }
   // ---- who works in the kitchen: on the rim, on the shelves, at the spoon
   // far: on the other side of the pot, odd: 1 we see it from the side, 2 from behind, hangs: from the rim or from a handle. Each does what it does in its own time: it crawls along on its thumbs, it bends down and tastes, it looks round
-  crew(r) { const L = [[-23, -5, 1], [1, -7, 1], [24, -5, 1], [-33, 5, 0], [-9, 8.6, 0, 2], [29, 6.4, 0, 1], [49.6, 17.6, 2], [-49.6, 17.6, 2]].map(([x, y, far, odd = 0]) => ({x, y: POT.rim + y, odd, far: far === 1, hangs: far === 2, at: Math.floor(130 * r()), every: 84 + Math.floor(50 * r()), way: r() < .5 ? 1 : -1})); return L }
+  crew(r) { const L = [[-23, -5, 1], [3, -7, 1], [-33, 5, 0], [-9, 8.6, 0, 2], [29, 6.4, 0, 1], [49.6, 17.6, 2], [-49.6, 17.6, 2]].map(([x, y, far, odd = 0]) => ({x, y: POT.rim + y, odd, far: far === 1, hangs: far === 2, at: Math.floor(130 * r()), every: 84 + Math.floor(50 * r()), way: r() < .5 ? 1 : -1})); return L }
   does(c, n) { const u = (n + c.at) % c.every, go = (v, d) => [1 + (v >> 2) % 2, d * (v >> 2)]; if (c.hangs) return [u < 6 ? 1 : u < 12 ? 2 : u > 40 && u < 74 ? 3 : 0, 0]; if (u < 20) return go(u, c.way); if (u < 34) return [0, c.way * 5]; if (u < 46) return [u > 41 ? 4 : 3, c.way * 5]; if (u < 54) return [c.way > 0 ? 5 : 6, c.way * 5]; if (u >= c.every - 22 && u < c.every - 2) { const [a, d] = go(u - c.every + 22, -1); return [a, c.way * (5 + d)] } return [u % 37 > 34 ? 7 : 0, u < c.every - 22 ? c.way * 5 : 0] }
   dust(r) { return Array.from({length: 26}, () => ({x: 250 * r(), y: H + 300 * r(), d: .6 + .9 * r()})) }
   things(n, kx) {
     const b = this.h.b, L = [], P = FLOORS[1], X = 143, Y = P.foot - 6, d = .8, put = (f, s, x, y, d, flip) => L.push({f, s, x, y, d, flip}), at = (x, y) => [X + x / d, Y + y / d], i = R(n / 3) % 6, turn = Math.floor(n / 4) % 12, S = b.spoon[turn]
     if (this.e < 560) {
       put(1, b.glow[(i + 2) % 6], X, Y + 2, d - .02); const sits = c => { const [i, dx] = this.does(c, n); if (!c.odd) return put(1, (c.hangs ? b.hung : b.cooks)[i], ...at(c.x + dx, c.y), d); const back = c.odd === 2; put(1, b.odd[+back][back ? [0, 0, 0, 1, 1, 2, 3, 0][i] : [0, 1, 0, 2, 2, 0, 0, 0][i]], ...at(c.x + (back ? 0 : dx), c.y), d, !back && (c.way > 0) !== (i > 0 && (n + c.at) % c.every > 60)) }; for (const c of this.cooks) if (c.far) sits(c)
-      put(1, b.pot[Math.floor(n / 7) % 3], X, Y, d); put(1, S.s, X, Y, d); for (const [k, u] of [.54, .84, 1.12].entries()) { const [x, y] = S.on(u); put(1, b.wings[(Math.floor(n / 2) + k * 2) % 6], ...at(x + (k % 2 ? 2 : -2), y - 7 + Math.sin(n * .9 + k) * 1.2), d, k % 2 === 1) }
+      put(1, b.pot[Math.floor(n / 7) % 3], X, Y, d); put(1, S.s, X, Y, d); for (const [k, u] of [.64, 1.16].entries()) { const [x, y] = S.on(u); put(1, b.wings[(Math.floor(n / 2) + k * 2) % 6], ...at(x + (k % 2 ? 3 : -3), y - 7 + Math.sin(n * .9 + k) * 1.2), d, k % 2 === 1) }
       for (const c of this.cooks) if (!c.far) sits(c); put(1, b.fire[i], X, Y + 1, d)
     }
     if (this.e > 380 && this.e < 1700) { const top = FLOORS[2].water + 66, q = .9, k = this.breath(n), t = this.twitch(n), X = SIDE + (84 - 72) / q + t; put(2, b.hide, X, top, q); put(2, b.gills[k], X + GILLS.x / q, top + GILLS.y / q, q); const [z, g] = this.watches(n); put(2, b.eyes[z][g], X + EYE.x / q, top + EYE.y / q, q) }
