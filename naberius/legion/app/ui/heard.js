@@ -1,6 +1,7 @@
 // How the cave sounds. What he does has a name (life.onSound); here it says which recording that is, how loud and from which side. Everything is soft, but a small loudspeaker gives next to nothing below 350 Hz, so what counts lies above it; the deep is for headphones. A test measures that.
 // Only what he does so far; a test sees to it that nothing is called that isn't there, and that nothing lies here that nobody plays
 // name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander, and how high it is played if not as it was recorded]
+import {PLAYS as FUSED} from "./fused.js"
 export const HOW = {
   slam: [["slam"], 1, -.05, 0], strike: [["strike"], 1, -.4, 0], cloth: [["cloth"], .65, 0, .08], laid: [["laid"], 1, 0, .04], page: [["page1", "page2", "page3"], .68, -.05, .06],
   claws: [["claws"], .82, .3, .1], tap: [["tap"], .95, .35, .12], stone: [["stone"], 1, -.45, .06], step: [["step1", "step2", "step3"], .87, 0, .06],
@@ -17,7 +18,9 @@ export const HOW = {
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]
-export const FILES = [...new Set([...Object.values(HOW).flatMap(h => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+// The grand staff's own names. While it isn't there (fused.js, PLAYS) nothing is loaded for them
+const GRAND = ["heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
+export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => FUSED || !GRAND.includes(n)).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
   constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {} }
