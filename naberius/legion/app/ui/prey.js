@@ -35,10 +35,10 @@ export function prey({n = 0, pull = 0, jaw = 1, eye = 1, sag = 0, beat = 0, sway
   }, M.dark, -1)
   if (torn) opened(s, beat, sway, sag)
   // ---- its head, thrown back: or fallen on its shoulder
-  const [hx, hy, hd] = torn ? [-9 - 9 * sag, -25 + 13 * sag, 50 - 92 * sag] : [-6, -18.6 - .6 * d, 38 + 7 * d]
-  if (torn) { const N = smooth([[-1, -11], [-1.6 - 2 * sag, -17 - sag], [hx + 9, hy - 2 - 3 * sag], [hx + 5, hy - 3 * sag]], 3, false); s.group(() => s.line(N, 5, M.tongue, {lift: -1.8}), M.dark, -1); for (let i = 1; i < N.length - 2; i += 3) { const [x, y] = N[i], [u, v] = N[i + 1], l = Math.hypot(u - x, v - y) || 1; s.group(() => s.line([[x - 3 * (v - y) / l, y + 3 * (u - x) / l], [x + 3 * (v - y) / l, y - 3 * (u - x) / l]], 2.4, SILVER, {lift: .2}), M.dark, -2) } }          // a piece of neck, bone by bone, or its head sits on its heart
+  const [hx, hy, hd] = torn ? [-9 + sag, -25 + 5 * sag, 50 - 26 * sag] : [-6, -18.6 - .6 * d, 38 + 7 * d]
+  if (torn) { const N = smooth([[-1, -11], [-1.6 - 2 * sag, -17 - sag], [hx + 9, hy + 3], [hx + 5, hy + 2]], 3, false); s.group(() => s.line(N, 5, M.tongue, {lift: -1.8}), M.dark, -1); for (let i = 1; i < N.length - 2; i += 3) { const [x, y] = N[i], [u, v] = N[i + 1], l = Math.hypot(u - x, v - y) || 1; s.group(() => s.line([[x - 3 * (v - y) / l, y + 3 * (u - x) / l], [x + 3 * (v - y) / l, y - 3 * (u - x) / l]], 2.4, SILVER, {lift: .2}), M.dark, -2) } }          // a piece of neck, bone by bone, or its head sits on its heart
   const was = [...s.m]; { const c = Math.cos((hd + tilt) * R), k = Math.sin((hd + tilt) * R), [a, b] = s.map([hx, hy]); s.m = [c, k, -k, c, a - s.ox, b - s.oy] }
-  torn ? bared(s, jaw) : skull(s, {jaw, eye, torn, fur}); s.m = was
+  torn ? bared(s, jaw, fur) : skull(s, {jaw, eye, torn, fur}); s.m = was
   // its mane, over the seam of head and body, or it would be a ball on an egg
   if (!torn) s.group(() => { for (const [x, y, a, l] of [[-9, -13, 150, 7], [-6, -16, 128, 8], [-2.4, -17.4, 100, 8], [1.4, -17, 76, 8], [5, -15, 52, 8], [8, -12, 30, 7]]) { const c = Math.cos(a * R), k = Math.sin(a * R); s.poly([[x - 2.6 * k, y - 3 + 2.6 * c], [x + 2.6 * k, y - 3 - 2.6 * c], [x + l * c, y - 3 + l * k]], M.bat, {puff: 2, lift: .9}) } }, M.dark, -1)
   if (!n) dent(s, d)
@@ -59,29 +59,36 @@ function skull(s, {jaw, eye, torn, bare, fur, ears = true}) {
   for (const [x, l] of torn ? [[-12, 5.4], [-8.4, 2.2], [-5.6, 1.6]] : [[-11.6, 5.6], [-6.4, 2]]) s.line([[x, 3], [x - .3, 3 + l]], [1.8, .8], M.white, {lift: torn ? .8 : 2.4})
   if (torn || !eye) { s.poly([[-5.4, -4.4], [-1.6, -5], [-.6, -1.6], [-3.4, 0], [-5.8, -1.4]], M.dark, {flat: true, lift: -2}); if (bare) { s.poly([[-7.6, -2.4], [-3.4, -4.8], [1.4, -6.6], [1.2, -3], [-2, -.6], [-6.4, -.4]], M.dark, {flat: true, lift: -3}); s.line([[-8.6, -3], [-3.6, -5.8], [2, -7.8]], 1.7, SILVER, {lift: .6}); s.poly([[2.8, -4.4], [5.4, -6], [8, -4.4], [6.8, -1.4], [4.4, -.6]], M.dark, {flat: true, lift: -.6}); s.line([[-7.4, 1.4], [-2, 2.2], [3, 1.6], [9, -1.4]], 1.2, SILVER, {lift: .7}); s.line([[2.6, -8.8], [1.4, -6.4], [2.6, -4.6]], .7, M.dark, {lift: -1}); s.line([[-12.4, 0], [-10, -.8], [-9, .8]], 1.2, M.dark, {lift: -2}); s.dot(-4.4, -2.6, M.ember, 1.4, 3, 1); s.dot(-3.6, -2.8, M.ember, 2.8, 2, 2) } } else { s.dot(-5.8, -4, M.dark, -2, 6, 4); s.dot(-5.4, -4, M.eye, .4, 4, 2); s.dot(-4, -3, M.eye, -.8, 2, 1) }
 }
-// Its skull, where the skin is gone. A bat's: a round braincase, a slope down to a short snout, the socket right behind the one long fang, the jaw hanging. Of its ears one still stands, torn at the edge
-function bared(s, jaw) {
-  const J = jaw * 50 * R, low = ([x, y]) => { const a = x - 4, b = y - 3, c = Math.cos(-J), k = Math.sin(-J); return [4 + a * c - b * k, 3 + a * k + b * c] }
-  s.group(() => { s.poly([[6, -11], [9, -15.6], [14.6, -17.6], [24.6, -14], [20.4, -12.4], [21.4, -9.6], [17.4, -8.6], [17.6, -5.6], [14, -3.6], [11, -4]], M.bat, {puff: 2, lift: .5}); s.poly([[10, -11], [12.4, -14.4], [20.4, -13.6], [17, -11], [14.4, -7.6], [12, -7]], M.batEar, {flat: true, lift: -2.2}) }, M.dark, -1)
-  s.group(() => { s.poly([[5, 2], [-1, 4], [-9, 3.4], [-11.4, 4.4], [-10, 6.6], [-1, 6.8], [4.6, 6], [7.4, 3.4]].map(low), SILVER, {puff: 2, lift: -.8}) }, M.dark, -1); s.line([low([-9.8, 4]), low([-10.2, -1])], [2, .8], M.white, {lift: .8}); s.line([low([-6, 4.2]), low([-6.2, 2.2])], [1.4, .8], M.white, {lift: -.4})
-  s.group(() => s.poly(smooth([[-4, -5.4], [-1, -9.6], [4, -12], [9.6, -10.6], [12.6, -5.8], [11, -.6], [6.4, 2.6], [0, 3], [-6, 2.4], [-11.6, 2.6], [-13.6, .4], [-12.8, -2], [-8.4, -3.4]], 3), SILVER, {puff: 7, lift: -.2}), M.dark, -1)
-  s.poly(smooth([[-4.4, -3.8], [-1, -5], [1.6, -3.2], [.8, -.8], [-2.2, .2], [-4.6, -1.4]], 3), M.dark, {flat: true, lift: -3}); s.line([[-5, -4.6], [-1, -6.2], [2.6, -4.2]], 1, SILVER, {lift: 1.3}); s.poly([[-13.4, -1.6], [-11, -2.2], [-11.4, -.2], [-13, .4]], M.dark, {flat: true, lift: -3}); s.line([[-3, 1.4], [2, 1.4], [7.4, -1.4]], 1.2, SILVER, {lift: 1}); s.line([[5, -11.4], [6, -8], [4.6, -5.6], [6, -3]], .7, M.dark, {lift: -1})
-  for (const [x, l] of [[-10.8, 8], [-6.6, 2.2], [-3.4, 1.6]]) s.line([[x, 2], [x - .3, 2 + l]], [2.2, .8], M.white, {lift: 1.2}); s.line([[8, -9], [12, -6.6], [11, -2]], 1.6, M.tongue, {lift: -1.4})
+// Half a face. It's the very head it had, same outline, same ears, only in front there's no skin on it any more: bone, fangs and an empty socket. Behind that it's still fur, and one sees the edge where it stops
+function bared(s, jaw, fur) {
+  const J = jaw * 56 * R, low = ([x, y]) => { const a = x + 1, b = y - 4, c = Math.cos(-J), k = Math.sin(-J); return [-1 + a * c - b * k, 4 + a * k + b * c] }
+  // of the ear in front there's a rag left, the one behind is whole
+  s.group(() => s.poly([[-3, -8], [-4.4, -13], [-2.6, -12], [-2, -17], [.4, -13], [1.6, -14.4], [3, -8]], M.bat, {puff: 1.6, lift: -.2}), M.dark, -1)
+  s.group(() => { s.poly([[1, -6], [4, -15], [11, -22], [13.6, -14], [11, -5], [7, -1]], M.bat, {puff: 3}); s.poly([[4, -7], [6.4, -14], [10.4, -18.4], [11, -12], [8.6, -5]], M.batEar, {puff: 3, lift: -1.6}) }, M.dark, -1)
+  s.group(() => { s.poly([[2, 3.4], [-6, 3], [-10, 3], ...[[-8, 4.6], [-2, 4.6]].map(low)], M.throat, {flat: true, lift: -1}); s.poly([[4, 3], [-4, 4.8], [-11.6, 3.8], [-12.6, 5.4], [-9.4, 7.4], [-2, 8], [5, 6.6]].map(low), SILVER, {puff: 3, lift: -.4}) }, M.dark, -1)
+  for (const [x, l] of [[-11, 5], [-7.6, 1.8], [-5, 1.6]]) s.line([low([x, 4.4]), low([x - .4, 4.4 - l])], [1.8, .8], M.white, {lift: .6})
+  s.group(() => {
+    s.poly(smooth([[-6, -6], [-2, -9], [4, -9], [9.4, -5], [10, 1], [6, 4.6], [0, 4.4], [-6, 3.4], [-12, 3.4], [-14.6, 1.4], [-14, -1.6], [-10, -3]], 3), M.bat, {puff: 5, bump: fur, lift: .5})
+    s.poly([...smooth([[2, 4.4], [-6, 3.4], [-12, 3.4], [-14.6, 1.4], [-14, -1.6], [-10, -3], [-6, -6], [-2, -9], [2.4, -9.4]], 3, false), [1.4, -7.4], [3.6, -5.6], [2, -3.2], [5, -1.4], [3, .6], [4.4, 2.6]], SILVER, {puff: 5, lift: .1})
+  }, M.dark, -1)
+  s.line([[2.8, -9], [1.8, -7.2], [4, -5.4], [2.4, -3.2], [5.4, -1.4], [3.4, .6], [4.6, 3]], 1.7, M.tongue, {lift: .2})          // the edge of its skin, raw, and it doesn't run straight
+  s.poly(smooth([[-7.4, -2.4], [-5, -5.2], [-1, -5.8], [.6, -3.4], [-1.4, -.4], [-5.4, -.2]], 3), M.dark, {flat: true, lift: -3}); s.line([[-7.4, -4], [-4.6, -6.8], [-.6, -6.4]], 1, SILVER, {lift: 1.6}); s.poly([[-14, -.6], [-11.4, -1.8], [-11.6, .8], [-13.4, 1.4]], M.dark, {flat: true, lift: -3}); s.line([[-10, 1.8], [-5, 2], [0, 1.6]], 1, SILVER, {lift: 1})
+  for (const [x, l] of [[-11.8, 7.6], [-8, 2.6], [-5.4, 1.8], [-3, 1.6]]) s.line([[x, 3], [x - .3, 3 + l]], [2.2, .8], M.white, {lift: 1.6})
 }
 // The ribs that lie before the barrel: it's stuck in there, among them, and its mouth isn't seen any more
-const BARS = [[[10.6, -7], [4, -5.6], [-3.6, -4], [-11, -6.6]], [[12, -.4], [6, 2.4], [-2, 2.8], [-12.6, -1]], [[11.6, 9.4], [7, 12.8], [.6, 13.8], [-8, 11.4]]]
+const BARS = [[[11, -10], [8, -4.6], [1, -2], [-6, -3.6], [-10.4, -9]], [[13.4, -3], [10, 4], [2.4, 7], [-6, 5.4], [-12.4, -1.4]], [[12, 7.4], [9.4, 13], [3, 16.4], [-3.4, 15.8], [-7, 12.6]]], THIN = [3.4, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.1, 1.8, 1.5, 1.2, 1, .8]
 export function cage({sag = 0} = {}) {
-  const s = new Sheet(140, 124, 46, 56); s.turn(0, 0, 14 * sag, 1, -2 * sag, 3 * sag); for (const p of BARS.slice(0, 2)) s.group(() => s.line(smooth(p, 3, false).slice(0, 7), [3, 3, 2.8, 2.8, 2.8, 2.6, 2.4], SILVER, {lift: .3}), M.dark, -3); return s.straight()
+  const s = new Sheet(140, 124, 46, 56); s.turn(0, 0, 14 * sag, 1, -2 * sag, 3 * sag); for (const p of BARS.slice(0, 2)) s.group(() => s.line(smooth(p, 3, false).slice(0, 9), THIN.slice(0, 9), SILVER, {lift: .3}), M.dark, -3); return s.straight()
 }
 // Its chest, torn open: the hollow is black, three thick ribs still stand across it like bars, and behind them, far below its jaw, hangs the one thing that hasn't understood yet
 function opened(s, beat, sway, sag) {
   s.group(() => s.poly([[-9, -9], [-3, -12], [5, -11], [11, -4], [12, 7], [8, 17], [1, 18], [-6, 11], [-10, 0]], M.eye, {puff: 3, lift: -1.8, bump: (x, y) => .5 * (grain(x >> 1, y >> 1) - .5)}), M.tongue, -1.6)
   s.poly([[-7.4, -8], [-1, -10.4], [6, -9.4], [10, -1], [10.4, 8], [6.6, 16], [.6, 16.6], [-5, 10], [-8.4, 1]], M.dark, {flat: true, lift: -3})
   // no heart as on a playing card: a fist of meat that leans to one side, two thick pipes out of it, and the fire only in its seams
-  { const g = beat, w = 1.08 + .2 * g, h = p => p.map(([x, y]) => [x * w + 1.4 - 6.4 * sag, 7.4 - sag + (y + 2) * w]); s.group(() => { s.line(h([[1.4, -7], [2, -11], [1, -15]]), [3.2, 2.6, 2.4], M.tongue, {lift: -1.8}); s.poly(smooth(h([[-4, -6.4], [-.6, -8], [3.6, -7], [5.4, -2.6], [4.2, 1.8], [1, 5], [-2.6, 4.4], [-5, .8], [-5.6, -3.4]]), 3), M.tongue, {puff: 6, lift: -1.1 + 1.3 * g}); s.line(smooth(h([[-4.6, 1], [-5, -3], [-3.4, -5.8], [-.6, -7], [2.4, -6.4]]), 3, false), 1, M.tongue, {lift: 2 + g}) }, M.dark, -3)
+  { const g = beat, w = 1.08 + .2 * g, h = p => p.map(([x, y]) => [x * w + 1.4 - 7.4 * sag, 7.4 + 4 * sag + (y + 2) * w]); s.group(() => { s.line(h([[1.4, -7], [2, -11], [1, -15]]), [3.2, 2.6, 2.4], M.tongue, {lift: -1.8}); s.poly(smooth(h([[-4, -6.4], [-.6, -8], [3.6, -7], [5.4, -2.6], [4.2, 1.8], [1, 5], [-2.6, 4.4], [-5, .8], [-5.6, -3.4]]), 3), M.tongue, {puff: 6, lift: -1.1 + 1.3 * g}); s.line(smooth(h([[-4.6, 1], [-5, -3], [-3.4, -5.8], [-.6, -7], [2.4, -6.4]]), 3, false), 1, M.tongue, {lift: 2 + g}) }, M.dark, -3)
     for (const [way, l, n] of [[[[-3.6, -4.6], [-1, -3.4], [.2, -.6], [-1, 2.6]], 2, 1.2], [[[.2, -.6], [2.8, .4], [3.6, 2]], 1, .9], [[[-1, -3.4], [1.8, -5]], 0, .8]]) s.line(h(way), n, M.ember, {lift: l - 2.8 + 3.4 * g}) }
   // the ribs before it: thick, each its own way, with black between them. On the other side they're broken off and stand out
-  for (const p of BARS) s.group(() => s.line(smooth(p, 3, false), [3, 3, 2.8, 2.8, 2.8, 2.6, 2.6, 2.2, 1.8, 1.2], SILVER, {lift: .3}), M.dark, -2)
+  for (const p of BARS) s.group(() => s.line(smooth(p, 3, false), THIN, SILVER, {lift: .3}), M.dark, -2)
   for (const [x, y, l] of [[10, -9, 6], [12.6, 3, 7]]) s.group(() => s.line([[x, y], [x + l * .55, y - l * .5], [x + l, y - l * .2]], [2.4, 2, 1], SILVER, {lift: .4}), M.dark, -1)
   // blood close by is no spray: a few thick ribbons with one hard light on them
   for (const [x, y, l, w] of [[-4, 14, 17, 3], [2, 17, 28, 3.6], [8, 15, 14, 2.6]]) { const p = [0, .3, .6, .85, 1].map((k, i) => [x + sway * 2.4 * k * k + Math.sin(k * 4 + x) * 1.2, y + l * k]); s.line(p, [w, w * .8, w * .55, w * .5, w * .9], M.eye, {lift: -1.4}); s.line(p.slice(0, 3).map(([a, b]) => [a - .7, b]), .8, M.tongue, {lift: 1.4}); s.dot(p[4][0] - .5, p[4][1] - 1, M.tongue, 2, 1, 1) }
@@ -96,34 +103,35 @@ function folds(n) {
   const s = new Sheet(150, 132, 52, 56), u = n - 2, S = [3, -13], W = [40, -27], E = [21, 2], F = [[72, -17], [67, 9], [45, 33]], J = F.map((f, i) => { const m = mix(W, f, .5), o = [[1, -3], [3, -1.5], [2.4, 1]][i]; return [m[0] + o[0], m[1] + o[1]] }), hip = [2, 18], fur = (x, y) => .55 * (grain(x, y >> 1) - .5)
   const wing = (S, E, W, F, J, skin) => { s.poly(skin, M.batSkin, {flat: true}); s.line([S, E], [3.2, 2.2], M.dark); s.line([E, W], [2.2, 1.6], M.dark); F.forEach((f, i) => { s.line([W, J[i], f], [1.4, 1, .8], M.dark); s.dot(J[i][0] - .5, J[i][1] - .5, M.dark, 0, 2, 2) }); s.line([W, [W[0] + 1.6, W[1] - 5], [W[0] + 4.6, W[1] - 6]], [1.6, 1.2, .8], M.dark) }
   // the one below it, dragged round: its elbow is still up at the back, its fingers trail
-  { const S = [-5, -11], E = [-19, 5], W = [-13, 24], F = [[-20, 45], [-6, 48], [9, 42]], J = [[-18, 35], [-8, 37], [0, 35]]; wing(S, E, W, F, J, [[-7, -9], E, [-17, 14], W, [-18, 34], F[0], [-13, 42], F[1], [1, 40], F[2], [6, 28], [2, 16]]) }
+  { const S = [-5, -11], E = [-23, 3], W = [-13, 26], F = [[-20, 45], [-6, 48], [9, 42]], J = [[-18, 35], [-8, 37], [0, 35]]; wing(S, E, W, F, J, [[-7, -9], E, [-17, 14], W, [-18, 34], F[0], [-13, 42], F[1], [1, 40], F[2], [6, 28], [2, 16]]) }
   wing(S, E, W, F, J, [S, [14, -12], [27, -20], W, [55, -24], F[0], [63, -5], F[1], [54, 15], F[2], [26, 27], hip, [2, 2]])
   // its legs, thin, straight out towards the one who shot, all toes spread. A moment ago they still held the barrel
   for (const [way, d] of [[[[0, 13], [14, 6], [26, 11]], 14], [[[-2, 16], [11, 18], [21, 26]], 40]]) { s.line(way, [3.4, 2.2, 1.6], M.bat); const [x, y] = way[2]; for (const o of [-54, -20, 12, 46]) { const a = (d + o) * R, c = Math.cos(a), k = Math.sin(a); s.line([[x, y], [x + 4.4 * c, y + 4.4 * k], [x + 6.6 * c - 1.4 * k, y + 6.6 * k + 1.4 * c]], [1.2, 1, .8], M.bat) } }
   // its body from the side: belly in, back out. In the middle one sees the fire through it, its ribs before that
-  s.poly(smooth([[7, -14], [-1, -16], [-11, -12], [-18, -4], [-19.4, 7], [-14, 17], [-5, 23], [4, 22], [5, 15], [2, 8], [2, -1], [6, -6], [9, -9]], 3), M.bat, {puff: 5, bump: fur})
-  for (const [x, y, a, l] of [[-17, -5, 200, 7], [-16, 14, 160, 8], [-12, 18, 140, 8], [-5, 22, 124, 6]]) { const c = Math.cos(a * R), k = Math.sin(a * R); s.poly([[x - 2.6 * k, y + 2.6 * c], [x + 2.6 * k, y - 2.6 * c], [x + l * c, y + l * k]], M.bat, {puff: 1}) }          // fur on end where it comes out
-  // its head: the same one as a moment ago, on the same side and looking the same way. Only its chin is on its chest now, and its ears still stand up
-  { const H = [-10, -18], a = -14 * R, c = Math.cos(a), k = Math.sin(a), at = ([x, y]) => [H[0] + c * x - k * y, H[1] + k * x + c * y], ear = (deg, z, X) => { const e = deg * R, C = Math.cos(e) * z, N = Math.sin(e) * z, r = ([x, y]) => at([X + (x - 5) * C - (y + 6) * N, -5 + (x - 5) * N + (y + 6) * C]); s.poly([[1, -6], [4, -15], [11, -22], [13.6, -14], [11, -5], [7, -1]].map(r), M.bat, {puff: 2}); s.poly([[5.4, -8], [7, -14], [10.4, -18], [11, -12], [8.8, -7]].map(r), M.batEar, {flat: true}) }
-    ear(-4, .8, 0); s.poly([[-8, -13], [-2, -20], [5, -17], [9, -9], [8, 0], [-2, -3], [-16, -2], [-17, -8]], M.bat); const was = [...s.m], [x, y] = s.map(H); s.m = [c, k, -k, c, x - s.ox, y - s.oy]; skull(s, {jaw: .4, eye: 1, torn: false, fur, ears: false}); s.m = was; ear(48, 1, 6) }
+  s.poly(smooth([[7, -14], [-1, -16], [-11, -11], [-17, -1], [-19.4, 11], [-14, 20], [-5, 26], [4, 24], [7, 17], [6, 12], [3, 7], [7, 2], [5, -2], [9, -5], [9, -9]], 3), M.bat, {puff: 5, bump: fur})
+  for (const [x, y, a, l] of [[-16, 18, 150, 8], [-11, 22, 134, 8], [-4, 25, 118, 6]]) { const c = Math.cos(a * R), k = Math.sin(a * R); s.poly([[x - 2.6 * k, y + 2.6 * c], [x + 2.6 * k, y - 2.6 * c], [x + l * c, y + l * k]], M.bat, {puff: 1}) }          // fur on end where it comes out
+  // its head: the same one as a moment ago, on the same side and looking the same way. It screams, its eye stands open, and the blow presses its ears back
+  { const H = [-9, -20], a = 12 * R, c = Math.cos(a), k = Math.sin(a), at = ([x, y]) => [H[0] + c * x - k * y, H[1] + k * x + c * y], ear = (deg, z, X) => { const e = deg * R, C = Math.cos(e) * z, N = Math.sin(e) * z, r = ([x, y]) => at([X + (x - 5) * C - (y + 6) * N, -5 + (x - 5) * N + (y + 6) * C]); s.poly([[1, -6], [4, -15], [11, -22], [13.6, -14], [11, -5], [7, -1]].map(r), M.bat, {puff: 2}); s.poly([[5.4, -8], [7, -14], [10.4, -18], [11, -12], [8.8, -7]].map(r), M.batEar, {flat: true}) }
+    ear(-2, .74, 1); s.poly([[-8, -6], [-4, -16], [5, -17], [9, -9], [8, 4], [-4, 4], [-15, 3], [-22, 6], [-22.6, 1.4], [-14, -2]], M.bat); const was = [...s.m], [x, y] = s.map(H); s.m = [c, k, -k, c, x - s.ox, y - s.oy]; skull(s, {jaw: 1.24, eye: 1, torn: false, fur, ears: false})
+    s.poly([[-9.4, -1.4], [-7.4, -4.6], [-2.6, -7.6], [-.6, -5], [-2.4, -1.8], [-6, -.4]], M.bat, {flat: true}); s.poly([[-7.6, -2.4], [-5.6, -4.8], [-2.6, -6.2], [-1.8, -4.6], [-3.6, -2.4]], M.eye, {flat: true}); s.m = was; ear(44, 1, 6) }
   return burns(s, n, u)
 }
 // What the light does to it. Bones and body stay black; the skin between them glows, and where it lies double it's darker; its ears are as thin as its wings, and the open mouth has the same light. An edge burns only where it looks at the fire, and even there it's broken
 function burns(s, n, u) {
   const d = s.data, {w, h} = s, set = (i, m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + Math.round(16 * l) }, had = d.slice(), has = (x, y) => x >= 0 && y >= 0 && x < w && y < h && had[(y * w + x) * 4 + 3], hole = 5 + .8 * u
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, m = had[i], a = Math.atan2(Y - 5, X + 6.4), r = Math.hypot((X + 6.4) * .8, Y - 5) + 5 * (cloud(5 + 1.7 * Math.cos(a), 5 + 1.7 * Math.sin(a), 2) - .5) + 1.4 * (grain(Math.round(a * 5), 3) - .5), v = grain(X >> 1, Y >> 1), far = Math.min(1.4, Math.hypot(X, Y) / 62)
+    const i = (y * w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, m = had[i], a = Math.atan2(Y - 10, X + 6.4), r = Math.hypot((X + 6.4) * .8, Y - 10) + 5 * (cloud(5 + 1.7 * Math.cos(a), 5 + 1.7 * Math.sin(a), 2) - .5) + 1.4 * (grain(Math.round(a * 5), 3) - .5), v = grain(X >> 1, Y >> 1), far = Math.min(1.4, Math.hypot(X, Y) / 62)
     if (m !== M.batSkin && r < hole) { n === 2 ? set(i, r < hole - 1.6 ? M.white : M.ember, 3) : n === 3 ? set(i, M.ember, 2.6 - .5 * r) : set(i, M.ember, -1.6 - .3 * r); continue }
     if (m === M.batSkin) { const f = cloud(X * .13 + 3, Y * .13 + 8, 2); if (u && f > (u === 1 ? .64 : .55) + .1 * far) { set(i, M.dark, -4); continue } const vein = Math.abs(cloud(X * .16 + 40, Y * .09 + 2, 2) - .5) < .022, below = Y > 18 && X < 12; set(i, M.ember, 2.2 - 3 * far - .7 * (u > 1) - (vein ? 1.8 : 0) - (v > .75 ? .5 : 0) - (below ? .5 : 0)) }
     else if (m === M.batEar) set(i, M.ember, -2.6 - .5 * (u > 1))
-    else if (m === M.throat || m === M.tongue) set(i, M.dark, -4); else if (m === M.white) set(i, M.ember, 2.6 - .8 * u); else if (m === M.eye) set(i, M.ember, 2.8)
+    else if (m === M.throat || m === M.tongue) set(i, M.ember, (m === M.tongue ? .9 : .5) - .8 * u); else if (m === M.white) set(i, M.ember, 2.6 - .8 * u); else if (m === M.eye) set(i, M.ember, 2.8)
     else if (n === 2 && r < hole + 1.6 && m === M.bat) set(i, M.ember, 1.8 - .6 * (r - hole))
     else { const nx = !has(x + 1, y) - !has(x - 1, y), ny = !has(x, y + 1) - !has(x, y - 1), lx = 42 - X, ly = 2 - Y, l = Math.hypot(lx, ly) || 1, on = (nx * lx + ny * ly) / l; on > (Y < -14 && X > 8 ? .1 : .5) && v > .22 ? set(i, M.ember, 1.6 - 1.9 * far - .8 * (u > 1)) : set(i, M.dark, -4) }
   }
   // its ribs before the fire: three whole ones, bent with its back, and two that are broken
-  if (n === 2) for (const [p, q] of [[[[-13, .4], [-6, -.6], [2, .4], [7, 3]], [2.2, 2, 1.8, 1.4]], [[[-3, 6], [2, 6.4], [7, 8.6]], [1, 2, 1.6]], [[[-14, 11], [-7, 11], [1, 12], [7, 14]], [2, 2.2, 2, 1.4]]]) s.line(p, q, M.dark, {flat: true, lift: -4})
+  if (n === 2) for (const [p, q] of [[[[-3, 5], [2, 5.4], [7, 7.6]], [2, 1.8, 1.4]], [[[-3, 11], [2, 11.4], [7, 13]], [1, 2, 1.6]], [[[-14, 17], [-7, 16.6], [1, 17], [7, 18]], [2, 2.2, 2, 1.4]]]) s.line(p, q, M.dark, {flat: true, lift: -4})
   // and out of its back comes what went in
-  for (const [x, y, a, l, q] of [[-12, 5.4, 183, 28, 3.6], [-13, 9.4, 158, 15, 2.6], [-13, 1.8, 203, 15, 2.4], [-13, 7.6, 171, 21, 2]]) { const c = Math.cos(a * R), k = Math.sin(a * R), z = 1 + .4 * u; s.poly([[x + 4 - q * k, y + q * c], [x + 4 + q * k, y - q * c], [x + l * z * c, y + l * z * k]], M.ember, {flat: true, lift: 1.4 - u}); if (n === 2) s.poly([[x + 5 - q * .5 * k, y + q * .5 * c], [x + 5 + q * .5 * k, y - q * .5 * c], [x + l * .5 * c, y + l * .5 * k]], M.white, {flat: true, lift: 3}) }
+  for (const [x, y, a, l, q] of [[-12, 10.4, 161, 29, 3.8], [-12, 14.4, 140, 16, 2.6], [-13, 7, 180, 14, 2.4], [-13, 12.6, 151, 22, 2]]) { const c = Math.cos(a * R), k = Math.sin(a * R), z = 1 + .4 * u; s.poly([[x + 4 - q * k, y + q * c], [x + 4 + q * k, y - q * c], [x + l * z * c, y + l * z * k]], M.ember, {flat: true, lift: 1.4 - u}); if (n === 2) s.poly([[x + 5 - q * .5 * k, y + q * .5 * c], [x + 5 + q * .5 * k, y - q * .5 * c], [x + l * .5 * c, y + l * .5 * k]], M.white, {flat: true, lift: 3}) }
   return s
 }
 // Only its shape, black before the fire: what's shut in by it is part of it

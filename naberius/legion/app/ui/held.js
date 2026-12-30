@@ -37,7 +37,7 @@ function inside(s, was, thru, X, Y, aim) {
   }
 }
 // pull: 0 the finger lies along the frame beyond, 1 it's on the trigger. big: the grown gun. thumb: 1 on the ears of the hammer. tail: how many turns of the ring's creature are on his arm. who: for measuring, which dot belongs to what (1 gun, 2 palm, 3 trigger finger, 4 to 6 the three others, 7 thumb)
-export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin = 0, lit = 0, fire = false, pull = 0, thumb = 0, tail = 0, shine = 0, who = false, grown = null, gape = 0, cracks = 0, dark = 0, thru = 0} = {}) {
+export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin = 0, lit = 0, fire = false, pull = 0, thumb = 0, tail = 0, shine = 0, who = false, grown = null, gape = 0, cracks = 0, dark = 0, thru = 0, split = 0, blind = false} = {}) {
   const s = arm({elbow, wrist, what: "gun"}), neck = grown ? grown.neck ?? 1 : 0, [X, Y] = from(wrist, aim, neck), k = kit(s), hand = draw => (neck ? laid(s, JOINT, BEND * neck, [0, 0], draw) : draw()), {steel, line} = k, d = s.data; if (tail) winds(s, elbow, wrist, tail, -1.8)
   if (who) s.who = new Uint8Array(s.w * s.h); const as = (n, draw) => { if (!who) return draw(); const outer = s.mask, m = s.mask = new Uint8Array(s.w * s.h), was = d.slice(); draw(); s.mask = outer; for (let i = 0; i < m.length; i++) if (m[i]) { s.who[i] = n; if (outer) outer[i] = 1 } else if (d[i * 4] !== was[i * 4]) s.who[i] = 0 }
   // Its edge only stays where it's the edge of everything; inside it becomes a quiet line
@@ -45,7 +45,7 @@ export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin =
   s.turn(0, 0, -aim, 1, X, Y); try {
     // beyond the gun: his palm, pressed against the back of the grip
     hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), -1.2, FUR) }, [M.pelt, -5])))
-    const of = {cock, ears: ears ?? .15 * cock, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}, bare = d.slice(); as(1, () => (grown ? long(s, {...of, gape, cracks, grown}) : revolver(s, big ? "grown" : "slim", of)))
+    const of = {cock, ears: ears ?? .15 * cock, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}, bare = d.slice(); as(1, () => (grown ? long(s, {...of, gape, cracks, grown, split, blind, fire2: thru > 0}) : revolver(s, big ? "grown" : "slim", of)))
     blackens(d, bare, dark + NIGHT); if (thru) inside(s, bare, thru, X, Y, aim)
     // As long as he doesn't mean it, his trigger finger lies stretched along the frame, on the far side: one sees it through the ring, and its claw before it. Then it's drawn back and goes in
     if (pull < .5 && neck < .1) { const v = Math.min(1, pull * 2.6); as(3, () => limb(s, k, [[-6, 17.8], [4 - v, 15.8], [15 - 8 * v, 13.6 + 2 * v]], [5.6, 5.6, 5], [[16 - 8 * v, 13.4 + 2.2 * v], [19.6 - 9 * v, 12.8 + 3.2 * v], [23 - 11 * v, 13 + 4.2 * v]], {lit: 3})); trigger(s, k); guard(s, k) }
