@@ -65,6 +65,7 @@ export function draw(stage, s) {
     }
     const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
   })
+  if (s.glove?.hot && s.armL) { const [x, y] = s.armL.wrist; lamps.push({x: X - x, y: U + y - 28, z: 26, r: 46 * Math.min(1, s.glove.shine ?? 1), k: 1.5 * s.glove.hot, own: 1}) }          // the case round his hand is open and glows inside
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }

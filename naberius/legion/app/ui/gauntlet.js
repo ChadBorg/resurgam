@@ -207,6 +207,12 @@ export function maiden(s, [wx, wy], {door = 178, near = false, tight = 1, tall =
   // the ring round his wrist: the eye of the spring. The old stone is the catch
   if (near && ring) { s.group(() => { for (let x = -11; x <= 11; x++) for (let y = 0; y < 6; y++) { const Y = 3 * Math.sqrt(1 - (x / 11.4) ** 2) + y - 5 - up; steel(s, x + wx, Y + wy, y === 0 ? 6 : y === 5 ? 0 : x % 4 === 0 ? 0 : y === 1 ? 3 : 1) } }, 0); stone(s, wx, wy - up, 6, {lit}) }
 }
+// One thorn of the back has gone through the middle of his hand: iron out of the black palm, wet at its foot, the skin torn up round it. One, so that the hand stays a hand. n: 0 to 1, how far they're out
+export function pierced(s, [wx, wy], n) {
+  const {wet} = threads(s, ([x, y]) => [x + wx, y + wy]), X = x => x + wx, Y = y => y + wy, foot = [2, -17], tip = [mix(2, -5, n), mix(-17, 1, n)], len = Math.hypot(tip[0] - foot[0], tip[1] - foot[1]) || 1, d = [(tip[0] - foot[0]) / len, (tip[1] - foot[1]) / len], N = [-d[1], d[0]]
+  for (const [x, y, l] of [[-4, -19, 2], [-3, -20, 5], [-1, -21, 6], [1, -21, 5], [3, -21, 4], [5, -20, 2], [6, -18, 1], [6, -16, 1], [-5, -17, 1], [5, -15, 2]]) wet(X(x), Y(y), l)          // the skin stands up round it
+  for (const pass of [0, 1]) for (let q = 0; q <= 1; q += .01) { const r = 3.7 * (1 - q) ** .75, p = [foot[0] + d[0] * len * q, foot[1] + d[1] * len * q]; for (let k = -r - 1.2; k <= r + 1.2; k += .35) { if (pass !== (Math.abs(k) <= r ? 1 : 0)) continue; const x = X(p[0] + N[0] * k), y = Y(p[1] + N[1] * k); !pass ? steel(s, x, y, 0) : q < .16 + .1 * Math.sin(k * 2) ? wet(x, y, k > 0 ? 5 : 2) : k > r * .1 ? steel(s, x, y, 6) : k > -r * .35 ? steel(s, x, y, 4) : q < .7 && k < -r * .5 ? wet(x, y, 4) : steel(s, x, y, 2) } }
+  for (let i = 0; i < 13 * n; i++) { wet(X(6 - (i > 4) - (i > 9)), Y(-15 + i), i % 5 === 1 ? 6 : 4); if (i < 7) wet(X(5 - (i > 4)), Y(-15 + i), 1) } for (let i = 0; i < 7 * n; i++) wet(X(-5), Y(-17 + i), 3) }
 const over3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]
 // The same under the book, he's reading: 1 it goes in, 2 it comes out again further up, 3 the left head has bitten into it and pulls. In dots of the room
 function sewn(s, on, front) {
