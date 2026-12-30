@@ -24,10 +24,10 @@ export function edged(s, draw, flip = false) {
 // A finger in steel, along the same way his own finger goes: a straight tube, one pointed cap over the middle joint, which lies over the next tube like a scale, a straight tube, then the claw. One line of light runs down all of it.
 // way: knuckle, two bends, where the claw begins, its tip. open: how far the gaps gape, it bends or something pushes from below
 const TUBE = [[.2, 3], [.4, 4], [.6, 3], [.8, 2], [2, 1]], CAP = [[3, 4, 4, 3, 2, 1], [4, 5, 5, 3, 2, 1], [4, 6, 5, 3, 2, 1], [4, 5, 4, 3, 2, 1], [4, 5, 4, 2, 1, 1], [5, 5, 4, 2, 1, 1]]
-export function scaled(s, way, w, {across = false, open = 0, long = 2, flip = false, claw = true} = {}) {
+export function scaled(s, way, w, {across = false, open = 0, long = 2, flip = false, claw = true, light = 0} = {}) {
   if (!claw) way = [...way, way.at(-1)]          // one that is folded away shows no claw
   const A = across ? 0 : 1, C = 1 - A, n = way.length, a0 = Math.round(way[0][A]), a1 = Math.round(way[n - 2][A]), d = Math.sign(a1 - a0) || -1, len = Math.abs(a1 - a0), [b1 = len >> 1] = way.slice(1, n - 2).map(p => Math.abs(Math.round(p[A]) - a0)), nails = s.nails ||= new Uint8Array(s.w * s.h)
-  const dot = (a, c, i, nail) => { const [x, y] = across ? [a, c] : [c, a], k = (y + s.oy) * s.w + x + s.ox; nails[k] = nail ? 1 : 0; i === null ? s.put(x + s.ox, y + s.oy, M.lining, 0, 0, 2) : steel(s, x, y, i) }
+  const dot = (a, c, i, nail) => { const [x, y] = across ? [a, c] : [c, a], k = (y + s.oy) * s.w + x + s.ox; nails[k] = nail ? 1 : 0; i === null ? s.put(x + s.ox, y + s.oy, M.lining, 0, 0, 2) : steel(s, x, y, i > 0 ? Math.min(6, i + light) : i) }
   const mid = a => { let i = 0; while (i < n - 2 && (a - way[i + 1][A]) * d > 0) i++; const p = way[i], q = way[i + 1], k = (a - p[A]) / (q[A] - p[A] || 1); return p[C] + (q[C] - p[C]) * k }
   const row = (e, W, tone) => { if (e < 0 || e > len) return; const a = a0 + d * e, l = Math.round(mid(a) - W / 2); for (let i = 0; i < W; i++) { const j = flip ? W - 1 - i : i, t = tone((j + .5) / W, j); if (t !== undefined) dot(a, l + i, t) } }
   const tube = u => TUBE.find(([v]) => u < v)[1], hole = open > .5 ? null : 0
@@ -38,10 +38,11 @@ export function scaled(s, way, w, {across = false, open = 0, long = 2, flip = fa
 }
 // A stone: a smooth dome in a collar. Dark at its edge, one spot of light, and at its lower edge a glow that comes from inside. lit: 0 asleep to 1
 const DOME = {5: [".111.", "12221", "12221", "12332", ".232."], 6: [".1111.", "122211", "122221", "112332", "113432", ".1222."]}
-export function stone(s, x, y, size, {lit = .5} = {}) {
+export function stone(s, x, y, size, {lit = .5, old = false} = {}) {          // old: the first bat's. It has had a bad time: a crack goes through it, and it hardly shines by itself
   if (Q) [x, y] = Q([x, y]); const D = DOME[size], X = Math.round(x - size / 2), Y = Math.round(y - size / 2), on = (i, j) => D[j]?.[i] && D[j][i] !== "."
   for (let j = -2; j <= size + 1; j++) for (let i = -2; i <= size + 1; i++) if (!on(i, j)) { const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => on(i + a, j + b)); if (near) steel(s, X + i, Y + j, i + j < size - 1 ? 5 : 3) }
   D.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") glow(s, X + i, Y + j, [-3, -2.6, -1.6, .4, 2.4][+c] + (lit - .4) * 3.4) })); glow(s, X + 1, Y + 1, lit > .3 ? 4 : -.6); if (lit <= .3) steel(s, X + 1, Y + 1, 5)
+  if (old) for (const [i, j] of size > 5 ? [[5, 2], [4, 3], [3, 3], [2, 4], [2, 5]] : [[4, 2], [3, 2], [2, 3], [2, 4]]) if (on(i, j)) steel(s, X + i, Y + j, 0)
 }
 // The sign scratched into the cuff: the horns out of the fourth sign on his book, with the short stroke between them. They grow out of the stone and end before the rim, the same on both sides of the arm, so it stays a sign however the arm lies. Dark, hardly a glow in its ground; when the glove digs, it burns
 function seal(s, o, end, lit, short) {
@@ -210,7 +211,7 @@ export function maiden(s, [wx, wy], {door = 178, near = false, tight = 1, tall =
   if (near && caught !== 0) { const u = caught, L = [[0, -21], [2.5, -29], [7, -34 - u], [12, -33 - 3 * u], [14.6, -27 - 6 * u]].map(([x, y]) => [x + wx, y + wy]), {wet} = threads(s, q => q); for (let v = -6; v <= 6; v++) for (let h = -4; h <= 4; h++) if (h * h / 16 + v * v / 36 <= 1) steel(s, wx + h + .5, wy - 22 + v, 0)
     s.group(() => { s.group(() => { s.line(L.slice(0, 3), [4.4, 4.6, 4], M.pelt, {lift: 2.4}) }, M.pelt, -5); s.group(() => { s.line(L.slice(2, 4), [4.2, 3.4], M.pelt, {lift: 3.4}) }, M.pelt, -5); s.line(L.slice(3), [3.6, .9], M.claw, {lift: 3}) }, M.rim, 3); for (const [[x, y], [a, b]] of [[L[1], [1, -.3]], [L[2], [.7, .8]]]) for (let k = -2; k <= 2; k += .5) { steel(s, x + a * k, y + b * k, 0); steel(s, x + a * k + .8, y + b * k - 1.2, k < 1 ? 3 : 1) }
     for (const [x, y, l] of [[-3, -18, 5], [-3, -20, 3], [3, -18, 5], [4, -20, 2], [-2, -17, 6], [2, -17, 6], [0, -16, 5], [1, -16, 4], [-1, -16, 5]]) wet(wx + x, wy + y, l); for (let i = 0; i < 15; i++) { wet(wx - (i % 6 > 3), wy - 16 + i, i % 7 === 2 ? 6 : 4); if (i < 8) wet(wx + 1, wy - 16 + i, 2) } }
-  if (lock) stone(s, wx + Math.round(lock[0]), wy + Math.round(lock[1]), 5, {lit: lit2})
+  if (lock) stone(s, wx + Math.round(lock[0]), wy + Math.round(lock[1]), 5, {lit: lit2, old: true})
   // what holds it open: a sinew on each side, from the ring to the foot of the door, dead straight as long as it holds. Then it tears, and that's what lets go
   if (near && taut !== null) for (const [side, turn] of [[1, T], [-1, O]]) { const [x, y] = seen(out(.06, Math.PI / 2 - .1, side, turn)), A = [wx + side * 10, wy - 1], B = [wx + x, wy + y], red = (p, i, n) => { for (let k = 0; k < 4; k++) s.put(Math.floor(p[0]) + s.ox, Math.floor(p[1]) + k - 1 + s.oy, k === 0 || k === 3 ? M.steel : M.tongue, 0, 0, k === 0 || k === 3 ? S(0) : k === 1 ? (Math.abs(i / n - .45) < .16 ? 7 : 4) : 1) }
     if (taut > 0) for (let i = 0; i <= 60; i++) red(over(A, B, i / 60), i, 60); else for (const [P, d, l] of [[A, 1, 13], [B, -1, 11]]) { let q = P, a = side * d > 0 ? -.7 : Math.PI + .7; for (let i = 0; i < l * 2; i++) { red(q, i, l * 2); a += side * d * .13; q = [q[0] + Math.cos(a) * .5, q[1] + Math.sin(a) * .5] } } }
@@ -259,22 +260,28 @@ export function iron(s, X, Y, turned, roll, on) {
   return {
     spot: (u, v, m, l) => { const [[x, y]] = Z([[u, v]]); s.put(Math.round(x) + s.ox, Math.round(y) + s.oy, m, 0, 0, l) },
     plane: (p, lift = 0) => poly(s, T(p), lift > 3 ? 5 : lift > 1 ? 3 : lift < -1 ? 1 : 2), knuckle: () => {}, seam: p => line(s, T(p), 0),
-    finger(way, w, {across = false, claw = true} = {}) { const p = Z(way), [x, y] = p[0], [u, v] = p.at(-1); if (roll) across = Math.abs(u - x) > Math.abs(v - y); const i = nth++; apart(s, () => scaled(s, p, Math.max(2, Math.round(w * z)), {across, claw, flip: on.flip, long: 1, open: on.open?.[i] || 0})) },
+    finger(way, w, {across = false, claw = true, light = 0} = {}) { const p = Z(way), [x, y] = p[0], [u, v] = p.at(-1); if (roll) across = Math.abs(u - x) > Math.abs(v - y); const i = nth++; apart(s, () => scaled(s, p, Math.max(2, Math.round(w * z)), {across, claw, light, flip: on.flip, long: 1, open: on.open?.[i] || 0})) },
     lames(l) { for (const p of l) { const [a, b] = T(p), d = on.flip === turned ? 1 : -1; line(s, [[a[0] + d, a[1]], [b[0] + d, b[1]]], 0); line(s, [a, b], 4) } },          // across the wrist, where the hand grows out of the cuff: each lies over the next one
     wing(o, F, {size = 6, caps = true, skin = true, w = 3, cap = 4, tones = [-2, -1.4, -1.8]} = {}) {          // F: per finger its knuckle, and where it goes from there. On the armrest it lies right beside the candles, which would turn the skin orange
-      const w8 = on.shift || 0, [c] = T([o]), to = T(F.map(f => f[1])), k = T(F.map(f => f[0])).map(([x, y], i) => [x + [1.6, -2, 2.2, -1.4][i % 4] * w8, y + [-1.4, 1.4, -2, 1.6][i % 4] * w8]); if (w8) k.forEach((p, i) => wine(s, [over(c, p, .3), [p[0] - 2.6, p[1] + 2], [p[0] + 2.6, p[1] + 2]], 2)); if (skin || w8) wing(s, c, k.map(p => over(c, p, .94)), w8 ? [1.4, 2, 1.4] : on.what === "lie" || on.what === "press" ? [-1.6, -1.6, -2.6] : tones, on.flip ? [5, 5, 4, 4] : [4, 4, 5, 5]); if (caps) k.forEach((p, i) => { const [a, b] = [to[i][0] - p[0], to[i][1] - p[1]], l = Math.hypot(a, b) || 1; capped(s, p, [a / l * cap, b / l * cap], w, on.flip) }); stone(s, c[0] * z, c[1] * z, size, {lit: on.lit ?? .05})
+      const w8 = on.shift || 0, [c] = T([o]), to = T(F.map(f => f[1])), k = T(F.map(f => f[0])).map(([x, y], i) => [x + [1.6, -2, 2.2, -1.4][i % 4] * w8, y + [-1.4, 1.4, -2, 1.6][i % 4] * w8]); if (w8) k.forEach((p, i) => wine(s, [over(c, p, .3), [p[0] - 2.6, p[1] + 2], [p[0] + 2.6, p[1] + 2]], 2)); if (skin || w8) wing(s, c, k.map(p => over(c, p, .94)), w8 ? [1.4, 2, 1.4] : on.what === "lie" || on.what === "press" ? [-1.6, -1.6, -2.6] : tones, on.flip ? [5, 5, 4, 4] : [4, 4, 5, 5]); if (caps) k.forEach((p, i) => { const [a, b] = [to[i][0] - p[0], to[i][1] - p[1]], l = Math.hypot(a, b) || 1; capped(s, p, [a / l * cap, b / l * cap], w, on.flip) }); stone(s, c[0] * z, c[1] * z, size, {lit: on.lit ?? .05, old: true})
     }}
 }
 // A finger before others: only where it lies over steel is there a black line beside it
 function apart(s, draw) {
   const was = s.mask, box = s.box, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null; s.box = null
-  for (let k = W; k < mine.length - W; k++) if (!mine[k] && was?.[k] && (mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W])) s.put(k % W, Math.floor(k / W), M.steel, 0, 0, S(0))
+  for (let k = W; k < mine.length - W; k++) if (!mine[k] && (was?.[k] && (mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]) || !was?.[k] && s.data[k * 4] === M.steel && s.data[k * 4 + 3] && [1, -1, 2, -2, W, -W, 2 * W, -2 * W, W + 1, W - 1, 1 - W, -1 - W].some(d => mine[k + d]))) s.put(k % W, Math.floor(k / W), M.steel, 0, 0, S(0))
   if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   s.mask = was; s.box = box
 }
 // The outermost points of a hand in steel, one by one: what solid() in naberius.js asks for. k: which point lies behind this one. All the way round him the line doesn't break off, only where the hand grows out of the cuff there is none
 export const rimmed = (s, x, y, lit, k) => s.put(x, y, M.steel, 0, 0, S(s.data[(2 * (y * s.w + x) - k) * 4] === M.steel ? 1 : s.nails?.[k] ? edge(lit, 2, 1) : lit ? 5 : 4)), gap = (s, x, y) => s.put(x, y, M.steel, 0, 0, S(0))
 // The sleeve comes out of the dark inside the cuff: right under the rim the cloth is black, a dot further in shadow
+export function hidden(s, [wx, wy]) { for (let y = Math.max(0, Math.round(wy) - 14 + s.oy); y < s.h; y++) s.data.fill(0, y * s.w * 4, (y + 1) * s.w * 4) }          // what the cuff has swallowed of his sleeve
+// We look into it from below: behind the front edge three rows of dark, then the far edge, thin, with a little light on it. His sleeve comes out of that, not out of the air
+function mouth(s, at, U) {
+  const [cx, cy] = at([0, 33]), [px, py] = at([12, 33]), [qx, qy] = at([0, 26]), wide = Math.hypot(px - cx, py - cy) + .6, u = [(px - cx) / (wide - .6), (py - cy) / (wide - .6)], l = Math.hypot(cx - qx, cy - qy), d = [(cx - qx) / l, (cy - qy) / l]
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = x - s.ox + .5 - cx, Y = y - s.oy + .5 - cy, a = (X * u[0] + Y * u[1]) / wide, b = (X * d[0] + Y * d[1]) / 6.4, m = a * a + b * b; if (b < -.6 || b < 0 && Math.abs(a) > 1 || b >= 0 && m > 1 || s.data[(y * s.w + x) * 4 + 3]) continue; steel(s, x - s.ox, y - s.oy, b > 0 && m > .74 ? 4 : 0) }
+}
 export function shaded(s, elbow, [wx, wy]) {
   const [a, b] = way(elbow, [wx, wy]), to = rims(elbow, [wx, wy], b)(33) + .4
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = x - s.ox + .5 - wx, Y = y - s.oy + .5 - wy, t = -(X * a + Y * b), k = (y * s.w + x) * 4; if (t < 6 || t > to + 3.4 || Math.abs(-X * b + Y * a) > 14 || s.data[k] !== M.coat && s.data[k] !== M.rim) continue; s.data[k] = M.coat; s.data[k + 3] = Math.round((t > to + 1.8 ? -4 : -7.4) * 16 + 128) }
@@ -288,6 +295,7 @@ export function weighs(s) {
 export function cuffed(s, elbow, wrist, on, {thumb = 1, comes = false} = {}) {
   if (comes) elbow = [wrist[0], wrist[1] - 9]; const [a, b] = way(elbow, wrist), long = reach(elbow, wrist), n = [-b * thumb, a * thumb], sun = n[0] * (on.flip ? -1 : 1) + n[1] > 0 ? 1 : -1, U = comes ? y => y * (y < 9 ? .55 : .5) + 2 : rims(elbow, wrist, b), k = comes ? 0 : Math.min(1, (17 * long + 7) / 13)
   const slim = y => 1 - (comes || on.out ? 0 : .11 * Math.max(0, Math.min(1, (y - 12) / 14))), at = ([x0, y]) => { const x = x0 * slim(y); return [wrist[0] - a * U(y) + n[0] * x, wrist[1] - b * U(y) + n[1] * x] }          // laid on his arm the rim is one and a half times the wrist, as on people who wear one
+  if (comes) hidden(s, wrist); if (!comes && b < -.6 && !on.out) mouth(s, at, U)
   if (!comes) shaded(s, elbow, wrist); if (on.out) { const V = rims(elbow, wrist, b, 1); at.out = ([x, y]) => [wrist[0] - a * V(y) + n[0] * x, wrist[1] - b * V(y) + n[1] * x] } laid(at, () => edged(s, () => cuff(s, on.lit2 ?? .75, sun, on.out || 0, b < -.6 ? 4 : long < .7 ? 2.4 : 0, .14 + .24 * (on.lit2 ?? .75) + .5 * (on.dig || 0), long < .7), on.flip))
 }
 
