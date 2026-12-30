@@ -41,7 +41,7 @@ const STRAIGHT = [[[20, -12], [30, -18.4], [38, -19.6], [43, -18.6], [52, -14]],
 const INSIDE = [-1.5, -.5, .5, 1.5].map(d => [[21 - Math.abs(d) * 1.6, d * 7.8], [40, d * 5.4], [56, d * 3.4], [66, d * 3], [76, d * 2.6]])
 const G = ([x, y]) => { const c = Math.cos(TURN * R), s = Math.sin(TURN * R), u = x - 118, v = y - 108; return [u * c - v * s, u * s + v * c] }
 export const GLOVE = [[[152, 77], [159, 71], [169, 62], [178, 54], [203, 50]], [[161, 87], [176, 75], [187, 69], [195, 63], [221, 61]], [[161, 97], [179, 92], [190, 88], [198, 86], [220, 75]], [[163, 108], [176, 109], [187, 110], [196, 109], [214, 99]]].map(f => f.map(G))
-const THUMB = {fist: [[6, -8], [12, -15], [19, -17], [23, -16], [28, -15]], straight: [[6, -8], [10, -21], [11, -32], [17, -39], [27, -44]], glove: [[118, 95], [127, 79], [133, 66], [139, 58], [164, 52]].map(G)}
+const THUMB = {fist: [[6, -8], [12, -15], [19, -17], [23, -16], [28, -15]], straight: [[6, -8], [10, -21], [11, -32], [17, -39], [27, -44]], bitten: [[6, -8], [10, -20], [9.4, -34], [5, -44], [-3, -54]], glove: [[118, 95], [127, 79], [133, 66], [139, 58], [164, 52]].map(G)}
 //   the barrel when it's burst: as thick, as straight and as black as before, torn off the drum behind; it hangs down from his hand on a sinew. One long tongue of its side has torn out from the mouth back and stands off, stiff and with a snapped end; where it was one sees the red inside, and two short cracks run in from the mouth. The ring is still on it. lost: so many of its four ridges have already swung up onto his fingers, the first one first, and that's the tongue. pen: the first number goes along it from the torn end to the mouth
 const RIDGES = [-4.8, -1.7, 1.7, 4.8], SEAM = 14, MOUTH = 46, GASH = [0, 1.6, .3, 2.2, .8, 1.8, .2]
 function hanging(p, lost = 0) {
@@ -95,6 +95,41 @@ const RAG = [[[.04, .2, 5, 1], [.32, .05, 1.8, -1], [.5, .13, 3.2, 1]], [[.1, .0
 const onto = (q, v) => { const k = clamp(v, 0, .999) * 3, j = Math.floor(k), a = q[j], b = q[j + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [mix(a, b, k - j), [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]] }
 const flesh = (p, q, i, g) => { for (const [t, s, w, e] of RAG[i]) { if (g < t + .08) continue; const [a, n] = onto(q, t), [m] = onto(q, t + s * .5), [b] = onto(q, t + s), h = 5.6 - 2.6 * t, l = [[a[0] - e * n[0] * h, a[1] - e * n[1] * h], m, [b[0] + e * n[0] * h, b[1] + e * n[1] * h]]; p.l("K", l, w + 1.8, w + .4); p.l("B0", l, w, w * .6); p.l("B1", l.map(([x, y]) => [x + .3, y - w * .14]), w * .62, 1); if (w > 3) p.l("B2", [mix(l[0], l[1], .4), l[1]], 1, 1) } }
 const threads = (p, a, b, i, g) => { if (g < .5) return; const [x] = onto(a, .3 + .06 * i), [y] = onto(b, .46 - .05 * i), m = mix(x, y, .5), l = [x, [m[0] - 2.4, m[1] + 1], y]; p.l("K", l, 3, 2.4); p.l("B1", l, 1.4, 1) }
+//   set by hand, dot by dot: what is turned while it's this small loses its teeth. 0 to 3 bone from dark to light, k black, r and e the glow deep in its socket. All round it one black dot. x, y: where the first sign goes
+const DOTS = {0: "C0", 1: "C1", 2: "C2", 3: "C3", k: "K", r: "E1", e: "E2"}
+const stamp = (st, rows, x, y) => { for (const ink of [false, true]) rows.forEach((row, j) => { for (let i = 0, e; i < row.length; i = e + 1) { e = i; if (row[i] === ".") continue; while (row[e + 1] && row[e + 1] !== "." && (!ink || row[e + 1] === row[i])) e++; if (ink) st.r(DOTS[row[i]], x + i, y + j, x + e, y + j); else { st.r("K", x + i - 1, y + j, x + e + 1, y + j); st.r("K", x + i, y + j - 1, x + e, y + j + 1) } } }) }
+//   its lower jaw while the gun's mouth stands open in the room: a straight fang whose tip stands free, a gap, two points
+const CHIN = [
+  ".22.............",
+  "122.............",
+  "112..3..........",
+  "0112.3..........",
+  ".011231.....3...",
+  "..0112..3...3...",
+  "...0112.3...3...",
+  "....011231..31..",
+  ".....0112...31..",
+  "......0112..32..",
+  ".......0112.32..",
+  "........011232..",
+  ".........01121..",
+  "..........0010.."]
+//   its skull on the shut mouth, the same that bites his thumb later, turned to the other side: the snout shut, the nose a hole, the glow deep in the socket
+const SKULL = [
+  "............222202....",
+  "...........3333320221.",
+  "..........331kkk10111.",
+  ".......2231kkkkkk0111.",
+  "..23333311kkrerkk10110",
+  "333kk21121kkkrkk221k20",
+  "211kk111221111122kk22.",
+  "200000000k21122k33300.",
+  ".k211kk21kk1kk2222....",
+  ".3211kk21kk1kk2210....",
+  ".321kkkkkkkkkk2210....",
+  ".k31k222222222210.....",
+  "..3k12211111110.......",
+  "...k00000000000......."]
 //   the other pieces once the gun is torn open. near: in the frame of his wrist; small: in the numbers of the gun. The jaw holds the drum from below, its heel in front, its fangs up into his palm, and it swings down with the drum's lower half; the backbone lies on the barrel; its claws hold the mouth
 const PLACE = {near: {jaw: [[[53, 13], [20, 14]], [[50, 8], [20, 10]]], spine: [[93, -8], [40, -8.6]], clawF: [[87, 5], [110, 9]], clawN: [[87, -5], [110, -9]]}, small: {jaw: [[[17, 10.5], [27, 9.8]], [[25, 12.4], [34.2, 16.6]]], clawF: [[1, 8.5], [-8.8, 10.2]], clawN: [[1, .5], [-8.8, -1.2]]}}
 const worn = (f, st, z, part, open = 0) => { const P = PLACE[z > 1 ? "near" : "small"], lies = (name, a, b, o, by = 1) => { const [p, q] = [a, b].map(f.at); remain(st, name, p, Math.atan2(q[1] - p[1], q[0] - p[0]) / R, z * by, o) }
@@ -103,7 +138,7 @@ const worn = (f, st, z, part, open = 0) => { const P = PLACE[z > 1 ? "near" : "s
   if (part === "spine") { if (!small) lies("spine", ...P.spine); else for (const x of [4, 8.4, 12.8, 17, 21]) { f.l("K", [[x, -.4], [x + .9, -2]], 2.6, 1.8); f.l("G3", [[x, -.2], [x + .9, -1.8]], 1.3, 1) } } }          // in the room its backbone lies flat on the barrel as soon as the drum tears open: a row of low thorns. Only one mouth, and no second head with teeth beside it
 export const pose = n => {
   const st = slam(seg(n, OPENS + 1, OPENS + 5)), into = slam(seg(n, SHUT - 3, SHUT)), F = [0, 1, 2, 3].map(i => n < SHUT ? mix(mix(FISTED[i], STRAIGHT[i], st), INSIDE[i], into) : n < BURST - 1 ? INSIDE[i] : mix(INSIDE[i], GLOVE[i], keys([[BURST - 1, 0], [BURST + 2, .72], [SLAMS[i] - 1, .68], [SLAMS[i], 1.06], [SLAMS[i] + 2, 1]], n)))
-  return {n, F, T: n < SNAP ? mix(THUMB.fist, THUMB.straight, st) : mix(THUMB.straight, THUMB.glove, keys([[ROLLS + 3, 0], [BURST, .2], [TAKES, 1.05], [TAKES + 2, 1]], n)), open: keys([[OPENS - 1, 0], [OPENS + 2, 1.1], [OPENS + 5, 1], [SHUT - 2, .9], [SHUT, 0]], n), push: seg(n, PUSH, BURST - 1)}
+  return {n, F, T: n < SNAP ? mix(THUMB.fist, THUMB.straight, st) : mix(mix(THUMB.straight, THUMB.bitten, slam(seg(n, ROLLS + 1, ROLLS + 3))), THUMB.glove, keys([[ROLLS + 3, 0], [BURST, .2], [TAKES, 1.05], [TAKES + 2, 1]], n)), open: keys([[OPENS - 1, 0], [OPENS + 2, 1.1], [OPENS + 5, 1], [SHUT - 2, .9], [SHUT, 0]], n), push: seg(n, PUSH, BURST - 1)}
 }
 // which of GLOVE's plates lie on him already
 const ROW = ["one", "two", "three", "four"], FAN = [1, 2, 3, 4, 5].flatMap(i => ["fanRib" + i, "fanJoint" + i, "fanClaw" + i]).concat("fanRim", "fanBlood", "fanHorn1", "fanHorn2"), SKINS = [1, 2, 3, 4].map(i => "fanPanel" + i), THUMBS = ["thumb1", "thumb2", "thumb3", "thumbClaw"], BACK_ = ["back", "tear", "tearSinews", "wrist"], GEM = ["gemBed", "gemSplinters", "gem"], ofFinger = i => [ROW[i] + "Knuckle", ROW[i] + 1, ROW[i] + 2, ROW[i] + 3, ROW[i] + "Claw", ...(i === 3 ? ["fourSlit", "fourSinew"] : [])]
@@ -169,8 +204,8 @@ function wrist(h, st, k, W, E) {          // it comes out of the dark of the cuf
 }
 // How the bat's skull has his thumb: two pens, for the skull and for its lower jaw, whose 0, 0 is the joint of the jaw, the snout across the thumb to the inside of his hand. It comes from its place on the drum in three pictures, wide open, and shuts
 const bites = (h, T, n) => {
-  const m = n < BURST ? mix(T[1], T[2], .34) : mix(T[0], T[1], .92), d = Math.atan2(T[2][1] - T[1][1], T[2][0] - T[1][0]), k = soft(seg(n, ROLLS, ROLLS + 3)), gape = keys([[ROLLS, 30], [ROLLS + 1, 36], [ROLLS + 2, 44], [ROLLS + 3, 6], [ROLLS + 5, 12], [ROLLS + 6, 4], [BURST, 4], [BURST + 1, 14], [TAKES - 1, 2]], n) * R / 2
-  const turn = mix(.5, 0, k), c = Math.cos, v = Math.sin, along = d - Math.PI / 2 + turn, J0 = [40, -21], J1 = [m[0] - c(along) * 9.4, m[1] - v(along) * 9.4], J = mix(J0, J1, k), z = .88
+  const m = n < BURST ? mix(T[1], T[2], .16) : mix(T[0], T[1], .92), d = Math.atan2(-11, 1), k = soft(seg(n, ROLLS, ROLLS + 3)), gape = keys([[ROLLS, 30], [ROLLS + 1, 36], [ROLLS + 2, 44], [ROLLS + 3, 6], [ROLLS + 5, 12], [ROLLS + 6, 4], [BURST, 4], [BURST + 1, 14], [TAKES - 1, 2]], n) * R / 2
+  const turn = mix(.5, 0, k), c = Math.cos, v = Math.sin, along = d - Math.PI / 2 + turn, J0 = [40, -21], J1 = [m[0] - c(along) * 12, m[1] - v(along) * 12], J = mix(J0, J1, k), z = .88
   const one = g => pen(h.s, [0, 0], 0, 1, ([x, y]) => { const a = along + g, X = x * z, Y = y * z; return h.at([J[0] + X * c(a) + Y * v(a), J[1] + X * v(a) - Y * c(a)]) })
   return {high: one(gape), low: one(-gape)}
 }
@@ -204,7 +239,7 @@ export function gloved({n = 0, only = null} = {}) {
       return done(s, true) }
     const f = h.turned([51, 0], -14 * open, 1, [21 * open, open]), body = pen(s, [0, 0], 0, 1, ([x, y]) => f.at([51 + (z.drum[0] - x) * NEAR.z, (y - 4.5) * NEAR.z]))
     if (on("gullet")) Near.smalljaws(body, {open: clamp(open), part: "back"}); if (on("hand")) { hand(h, k, o, 0, false, true); torn_(null, h, n, k) } if (on("frame")) back2(b, z, {}, {frame: 1}); if (on("ring")) { const [x, y] = mix(F[0][0], F[0][1], .7); h.l("K", [[x, y - 4.6], [x, y + 4.6]], 4); h.l("P3", [[x, y - 4.4], [x, y + 4.4]], 2) }
-    if (on("barrel")) { worn(body, st, 1, "claws"); barrel2(body, z); mouth2(body, z); body.l("L", [[3, 1.4], [21, 1.4]], 1); worn(body, st, 1, "spine") } if (on("stone")) stone2(body, z, {gem: 0}); if (on("drum")) { Near.smalljaws(body, {open: clamp(open), part: "front", chin: false}); torn_(body, null, n, k); worn(body, st, 1, "jaw", clamp(open)); const pull = seg(n, OPENS, OPENS + 5); if (pull < 1) for (const [x, up, low, late] of [[27, 0, 11, 1], [31, -3, 13, .7], [34, -5, 14, .45]]) if (pull < late) { const l = [[x, up], [x - 1.6 + 2 * pull, (up + low) / 2], [x + 1, low]]; body.l("K", l, 3.4 - 1.6 * pull, 2.6 - pull); body.l("B1", l, 1.9 - .9 * pull, 1) } } if (on("head")) { const [x0, y0] = body.at([z.jaw[0], z.jaw[1] - Near.SMALL.lift * open]); skull2(pen(s, [0, 0], 0, 1, ([x, y]) => [x0 + x - z.jaw[0], y0 + y - z.jaw[1]]), z, .4, 1) }
+    if (on("barrel")) { worn(body, st, 1, "claws"); barrel2(body, z); mouth2(body, z); body.l("L", [[3, 1.4], [21, 1.4]], 1); worn(body, st, 1, "spine") } if (on("stone")) stone2(body, z, {gem: 0}); if (on("drum")) { Near.smalljaws(body, {open: clamp(open), part: "front", chin: false}); torn_(body, null, n, k); if (open < .6) worn(body, st, 1, "jaw", clamp(open)); else { const [x, y] = body.at([34.2, 16.6]); stamp(st, CHIN, Math.round(x) - 9, Math.round(y) - 10) } const pull = seg(n, OPENS, OPENS + 5); if (pull < 1) for (const [x, up, low, late] of [[27, 0, 11, 1], [31, -3, 13, .7], [34, -5, 14, .45]]) if (pull < late) { const l = [[x, up], [x - 1.6 + 2 * pull, (up + low) / 2], [x + 1, low]]; body.l("K", l, 3.4 - 1.6 * pull, 2.6 - pull); body.l("B1", l, 1.9 - .9 * pull, 1) } } if (on("head")) { const [x0, y0] = body.at([z.jaw[0], z.jaw[1] - Near.SMALL.lift * open]); skull2(pen(s, [0, 0], 0, 1, ([x, y]) => [x0 + x - z.jaw[0], y0 + y - z.jaw[1]]), z, .4, 1) }
     return done(s, true)
   }
   const shut = n >= SHUT, far = 1 - slam(seg(n, SNAP - 1, SHUT)), f = h.turned([51, 0], -10 * far, 1, [17 * far, 2 * far])
@@ -231,10 +266,10 @@ export function gloved({n = 0, only = null} = {}) {
   if (on("ring") && burst && n < SLAMS[0]) { const [x, y] = mix(F[0][0], F[0][1], 1.1); h.l("K", [[x - 1, y - 6], [x + 2, y + 5]], 5); h.l("G2", [[x - 1, y - 6], [x + 2, y + 5]], 3); h.l("L", [[x - 1, y - 6], [x, y - 3]], 1) }
   // the bat's head: on the upper jaw, then on the drum. There it wheels round like a chained dog and bites his thumb, straight across it, low down: the lower jaw is behind the thumb, the skull before it, and the claw stands out above. In the burst it hangs on by its teeth
   if (on("head") && n < TAKES) {
-    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -19 - 9.6 * open + 2 * far]; for (const [a_, b_, c_, m_] of [[-7, -2, 0, "S1"], [3, 1, 2, "S2"], [-2, 0, -2, "P3"]]) { const q = [[at[0] + a_ * .7, -11 - 9 * open], [at[0] + a_ * .5 + c_, (at[1] - 11 - 9 * open) / 2], [at[0] - 2 + b_, at[1] + 1]]; h.l("K", q, 4.4, 4); h.l(m_, q, 2.4, 1.8) } Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, lit: .6, jaw: keys([[SNAP, 16], [SHUT, 8], [SHUT + 2, 46], [PUSH, 40], [ROLLS, 30]], n) + (n > SHUT + 1 ? 3 * Math.sin(n * 1.9) : 0)}) } else {
+    if (n < ROLLS) { const at = [40 - 4 * open + 17 * far, -19 - 9.6 * open + 2 * far]; for (const [a_, b_, c_, m_] of [[-7, -2, 0, "S1"], [3, 1, 2, "S2"], [-2, 0, -2, "P3"]]) { const q = [[at[0] + a_ * .7, -11 - 9 * open], [at[0] + a_ * .5 + c_, (at[1] - 11 - 9 * open) / 2], [at[0] - 2 + b_, at[1] + 1]]; h.l("K", q, 4.4, 4); h.l(m_, q, 2.4, 1.8) } if (n > SHUT && n <= PUSH) { const [x, y] = h.at(at); Near.ears(h.turned([0, 0], -arm(n).aim, .84, at)); stamp(st, SKULL, Math.round(x) - 12, Math.round(y) - 11) } else Near.head(h.turned([0, 0], 24 * open - 10 * far, .84, at), {free: true, lit: .6, jaw: keys([[SNAP, 16], [SHUT, 0], [PUSH, 0], [PUSH + 1, 34], [ROLLS, 30]], n)}) } else {
       const J = B.high.at([-7, -4]), root = h.at(n < BURST ? [43, -14] : [40, -13]), q = [root, mix(root, J, .5), J]; st.l("K", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 9, 7); st.l("P2", [q[0], [q[1][0], q[1][1] - 1.6], q[2]], 6.6, 5); st.l("PR", [q[0], [q[1][0], q[1][1] - 1.6], q[2]].map(([x, y]) => [x, y - 2]), 1); for (const k_ of [.3, .7]) { const [x, y] = mix(root, J, k_); st.l("K", [[x - 1, y - 4], [x + 1, y + 3]], 1.4) }
-      Near.skull(B.high); const wet = seg(n, ROLLS + 3, BURST); if (n >= ROLLS + 3 && n < BURST) { const [p_, q_] = [mix(T[0], T[1], .42), mix(T[0], T[1], .86)]; h.l("PR", [[p_[0] + 4.6, p_[1]], [q_[0] + 4.4, q_[1]]], 1, 1); const [u_, v_] = B.high.at([14.8, 5.4]); st.o("B0", u_ - .6, v_, 3, 2); st.o("B1", u_ - .4, v_ - .2, 2, 1.2) }          // his thumb goes on below the bite, and where the fang has gone in it bleeds
-      for (const x of [15.4, 9.6]) { const [a_, b_] = B.high.at([x, 3]); st.l("B2", [[a_, b_], [a_, b_ + 3 + (x > 12 ? 12 : 7) * wet]], 2, 1) }
+      Near.skull(B.high); const wet = seg(n, ROLLS + 3, BURST); if (n >= ROLLS + 3 && n < BURST) { const [p_, q_] = [mix(T[0], T[1], .3), mix(T[0], T[1], .8)], [r_, s_] = [mix(T[1], T[2], .9), mix(T[2], T[3], .7)]; h.l("PR", [[p_[0] + 4.8, p_[1]], [q_[0] + 4.6, q_[1]]], 1, 1); h.l("P3", [p_, q_], 5, 4); h.l("P3", [r_, s_], 3.4, 2.4); st.l("P3", [B.high.at([12.7, -1.4]), B.high.at([12.9, 3.4])], 1.6) }          // his thumb goes on below the bite, and where the fang has gone in it bleeds
+      for (const [x, y, l] of [[15.2, 5.4, 11], [10, 1.6, 6]]) { const [a_, b_] = B.high.at([x, y]); if (wet) st.o("B1", a_, b_, 1.6 + wet * .6, 1); st.l("B2", [[a_, b_], [a_, b_ + 2 + l * wet]], x > 12 ? 2 : 1, 1) }
     }
   }
   // the stone: along the barrel back to the back of his hand, on its sinew, and it grows as it drinks
