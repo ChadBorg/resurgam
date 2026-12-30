@@ -14,7 +14,7 @@ const over = (elbow, wrist, what, o) => [elbow, wrist, what, {...UP, own: [wrist
 export const ONTO = [[HOLDS.elbow, HOLDS.wrist, "staff", {...UP, loose: 1}, 1], [HOLDS.elbow, [75, -62], "staff", {...UP, loose: 2}, 2], [...over([53, -42], [72, -57], "staff", {loose: 2, own: [18, -9]}), 1], [...over([49, -41], [65, -54], "swing", {roll: 6}), 1], [...over([45, -40], [57, -55], "swing", {roll: 10}), 1],
   [[53, -42], [49, -58], "swing", {...DOWN, roll: 14}, 1], [[52, -42], [41, -62], "swing", {roll: 16}, 1], [[50, -42], [33, -66], "swing", {roll: 16}, 1], [[55, -54], [25, -67], "rests", {roll: 0, loose: 3}, 2], [[55, -54], [20, -65], "rests", {loose: 1}, 1], [[55, -54], [20, -64], "rests", {loose: 0}, 1]]
 // Each time it tugs, and hardest when it's ripped back, the strips on the staff are thrown out and swing on (hides.js)
-const jolts = (s, i) => { const hard = i === 124 ? 12 : SOUNDS.some(([at, w]) => at === i && w === "tugs") ? 6 : 0; if (hard) pushes(s, hard) }
+const jolts = (s, i) => { const hard = i === 124 ? 12 : SOUNDS.some(([at, w]) => at === i && w === "tugs") ? 3 : 0; if (hard) pushes(s, hard, true) }
 // Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
 export const RARE = [1500, 3300]
 export function* stands(me, first = me.between(...RARE)) {
