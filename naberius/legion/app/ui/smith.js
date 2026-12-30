@@ -220,7 +220,7 @@ export const SIZES = {slim: 48}
 //   the size he carries when nobody says one: the only place where it's chosen
 export const SIZE = "today"
 const shapes = {}
-export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 48 - L, top: 2, low: 9, drum: [28, 35, 7, 4], gem: [21, 5.6, 3, 2.6], jaw: [41, 1.4], head: 1, arm: [[39, 11.4], [33, 13], [25.4, 10.4]], ring: [26, 19.6, 5.6, 5.6], butt: [43.4, 29]} : null }
+export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 48 - L, top: 2, low: 9, drum: [28, 35, 7, 4], gem: [21, 5.6, 3, 2.6], jaw: [41, 1.4], head: 1, arm: [[39, 11.4], [33, 13], [25.4, 10.4]], ring: [26, 19.6, 5.6, 5.6], butt: [43.4, 28]} : null }
 //   has: only while it's being made, then its pieces come one after the other: the barrel, the strap over the drum, the step under it
 const FORE2 = {tube: 1, top: 1, step: 1}
 const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
@@ -260,9 +260,9 @@ const BACK2 = {strap: 1, frame: 1, hump: 1, grip: 1}
 const back2 = (b, z, {pull = 0, bands = 3} = {}, has = BACK2) => {
   const [x, y, rx, ry] = z.ring, O = (k, d = 0) => Array.from({length: 24}, (_, i) => { const a = i / 24 * 2 * Math.PI; return [x + (rx + k) * Math.cos(a), y + (ry + k) * Math.sin(a) + d] })
   if (has.strap) { b.p("K", O(1.6)); b.p("G1", O(.6)); b.p("G2", O(.6, -.8)); b.p("NO", O(-1)); const T = [[x + 3.6, y - 5], [x + 3 - pull, y - 2.4], [x + .8 - 1.6 * pull, y + .6]]; b.l("K", T, 3.4, 2, 3); b.l("C1", T, 2, 1, 3) }
-  if (has.grip) { b.p("B0", [[36, 9], [42, 4], [46, 9], [47, 20], [47, 28], [39.6, 28], [39, 20]]); for (const q of [[[40, 8], [42.4, 18], [42.8, 28]], [[43.6, 8], [45.2, 18], [45.4, 28]]]) b.l("B1", q, 1.6, 1.6, 3); for (const [y0, y1] of [[13.4, 10.6], [18.8, 16], [24.2, 21.6]].slice(3 - bands)) b.l("G1", [[38.4, y0], [46, y1]], 2.4) }
+  if (has.grip) { b.p("B0", [[36, 9], [42, 4], [46, 9], [47, 20], [47, 27], [39.6, 27], [39, 20]]); for (const q of [[[40, 8], [42.4, 18], [42.8, 28]], [[43.6, 8], [45.2, 18], [45.4, 28]]]) b.l("B1", q, 1.6, 1.6, 3); for (const [y0, y1] of [[13.4, 10.6], [18.8, 16], [24.2, 21.6]].slice(3 - bands)) b.l("G1", [[38.4, y0], [46, y1]], 2.4) }
   if (has.frame) { const x = z.drum[1]; b.p("G1", [[x + 1, z.top - 1], [x + 4, z.top - 1], [40, 5], [44, 4], [45, 9], [40, 14], [x + 1, 14]]); b.p("G2", [[x + 1, z.top - 1], [x + 4, z.top - 1], [39, 6], [x + 4, 9], [x + 1, 9]]) }
-  if (has.hump) { b.r("A1", 39, 28, 47, 30); b.r("A2", 39, 28, 47, 28); b.r("A4", 41, 28, 43, 28); b.r("A0", 40, 30, 46, 30) }
+  if (has.hump) { b.r("A1", 39, 27, 47, 29); b.r("A2", 39, 27, 47, 27); b.r("A4", 41, 27, 43, 27); b.r("A0", 40, 29, 46, 29) }
 }
 const slim = (s, z, {cock, pull, load, lit, gem, crack, chew, gulp, part}) => {
   const b = pen(s, HINGE, 0), is = (p, draw) => { if (!part || part === p) draw() }
