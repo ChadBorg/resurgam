@@ -5,19 +5,20 @@ export const NOTES = `
 2.0.0  2026-12-30
 New
 - His ring becomes a gun, the gun a glove, and the glove stays on him.
+- The glove bites him while he reads. He doesn't care.
 - His staff can tear itself into a grand one. That stays with him, too.
 - A sword grows out of his tail, and he chops the screen in two.
 - A wall holds back a legion. They punch it until an arm breaks through.
 - The sounds of the wall have a switch of their own in Settings.
 - Batteries are bottles of blood, and the small jars have his head as a lid.
-- “All the text” in Settings: nearly everything is in his signs.
+- “All the text” in Settings turns nearly every word into his signs.
 - Patch notes: what each version brought, right here.
 - Three more secret ones.
 Better
 - The list hangs on his spine. Go down, and you pull it like a chain.
 - Six new signs on the left. They move when you choose and press them.
 - His arms and wrists are drawn anew, and his teeth are a hound's.
-- The keyboard comes by itself, with the Thor's battery above it.
+- The buttons stay above the keyboard, and so does the Thor's battery.
 Fixed
 - One press brings the Thor its update, from the next one on.
 - A tap straight after a slide counts.
@@ -27,7 +28,7 @@ Fixed
 1.3.0  2026-12-30
 New
 - His fire burns in the rings round the Thor's sticks.
-- A keyboard in his style on the lower screen, with F1 to F12.
+- With the mouse comes a keyboard in his style, with F1 to F12.
 - The settings are spells. They turn into words where the candle stands.
 - “What didn't work” says what failed, day by day, and you can try again.
 - A button takes your Go from Game Mode to the desktop and back.
@@ -55,7 +56,7 @@ Better
 - The Thor's buttons are L1, R1, L2 and R2, as it's printed on them.
 Fixed
 - Errands work on the Thor, and their questions wait for your Yes or No.
-- A file you share from the Thor is never deleted.
+- A file you share from the Thor always stays on the Thor.
 - Nothing stays pressed on the other device, and no press gets lost.
 - An update never leaves the PC without a Legion that runs.
 

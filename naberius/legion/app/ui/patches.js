@@ -16,12 +16,13 @@ export const patches = (text = NOTES) => text.trim().split(/\n\n+/).map(b => {
 export const wraps = (words, room, wide) => {
   const out = []; let l = ""; for (let w of words.split(" ")) { if (l && wide(l + " " + w) > room) { out.push(l); l = "" } l = l ? l + " " + w : w; while (l.length > 1 && !l.includes(" ") && wide(l) > room) { let k = l.length - 1; while (k > 1 && wide(l.slice(0, k)) > room) k--; out.push(l.slice(0, k)); l = l.slice(k) } } return l ? [...out, l] : out
 }
-// The rows of the page. A version is one, and if it's open its words follow, two lines to a row. Before a group's name there's always one line free, wherever in a row that falls.
+// The rows of the page. A version is one, and if it's open its words follow, two lines to a row. Before a group's name there's always one line free, wherever in a row that falls, and one before the next version. If that doesn't fill the last row, the first line stays free as well.
 // k, of: which line of its point it is, and how many it has: they stand closer to each other than to the next point. n: which name or point a row begins with, j: the how manieth row it is that begins with that, so the place is found again when the lines break elsewhere
 export const flat = (list, open, room, wide) => list.flatMap(v => {
   const rows = [{v, n: 0, j: 0}], l = []; if (!open.has(v.number)) return rows; let n = 0
   for (const g of v.groups) { if (l.length) l.push(null); l.push({head: g.name, t: g.name, n: ++n}); for (const t of g.notes) { n++; l.push(...wraps(t, room, wide).map((t, k, all) => ({t, n, k, of: all.length}))) } }
-  for (let i = 0; i < l.length; i += 2) { const lines = [l[i], l[i + 1] || null], n = (lines[0] || lines[1]).n, was = rows.at(-1); rows.push({v, n, j: was.n === n ? was.j + 1 : 0, lines}) } return rows
+  l.push(null); if (l.length % 2) l.unshift(null)
+  for (let i = 0; i < l.length; i += 2) { const lines = [l[i], l[i + 1]], n = (lines[0] || lines[1]).n, was = rows.at(-1); rows.push({v, n, j: was.n === n ? was.j + 1 : 0, lines}) } return rows
 })
 // ---- what's cut into the stone
 // The numbers as claws would cut them: broad in the middle of a stroke, and out to a point
