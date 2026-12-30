@@ -1,7 +1,7 @@
 // The dead bat goes into the gun: what lies there twitches, rises on strings of its own blood, and every piece finds its place and locks in with a blow, like a puzzle: two claws at the mouth, the backbone on the barrel, the jaw round the drum, the five fingers of its wing out of one knot at his wrist, back along his arm. Then muscle pulls tight over the joints, its hide is stretched between the wing's bones, and its blood runs in last and holds it all. The gun stays what it is, one sees it the whole time.
 // The pieces and how they lie there: remains.js. Where the scene goes on: glove.js
 import {ease, lerp, clamp} from "./play.js"
-import {thread, bead, clot, place, pond, splat, SPLAT} from "./wretch.js"
+import {thread, bead, place, pond, splat, SPLAT} from "./wretch.js"
 import {CX, GY} from "./scene.js"
 import {piece, flesh, heap, NAMES, LIES, FLESH, HIDE} from "./remains.js"
 import {FIST} from "./smith.js"
@@ -14,7 +14,7 @@ export const SITS = {clawN: [1, .5, 190, .6, 1, 1], clawF: [1, 8.5, 170, .6, -1,
 const UPS = {clawF: 5, clawN: 4, spine: 8, jaw: 12, finger2: 16, finger0: 20, finger4: 22, finger1: 25, finger3: 27}, LOCKS = {clawF: 16, clawN: 20, spine: 27, jaw: 34, finger2: 40, finger0: 43, finger4: 45, finger1: 47, finger3: 49}
 const OUT = {clawN: [-20, -13], clawF: [-22, 9], spine: [-24, -17], jaw: [-6, 21], finger0: [17, -3], finger1: [31, 4], finger2: [27, 14], finger3: [14, 23], finger4: [-9, 24]}, OPEN = {spine: .3, jaw: 1}
 export const BLOOD = 62, LONG = 76
-const RISE = 11, SNAP = 4
+const RISE = 11, SNAP = 4, LIT = [-78, -18]          // LIT: where the light on the dead animal stands. It goes up with what rises, to the gun
 // One piece at picture t: where its root is, how it's turned and bent. The gun jerks under the blows, what still hangs there doesn't: calm is where the gun is at rest
 export const flies = (n, t, g, calm = g) => {
   const [x, y, d, b, side] = SITS[n], S = g.at(own([x, y])), C = place(own([x, y]), calm), [lx, ly, ld, {bend: lb = 0}] = LIES[n], up = UPS[n], lock = LOCKS[n], i = NAMES.indexOf(n), [ox, oy] = OUT[n]
@@ -24,8 +24,8 @@ export const flies = (n, t, g, calm = g) => {
 const sheet = (draw, colours) => { const s = new Sheet(260, 240, 130, 210); draw(hand(s, SHOT), s); return inked(s, colours) }
 const gun = (aim, draw, colours) => { const s = new Sheet(220, 160, 110, 80), G = l => l.map(own); draw(hand(s, SHOT, [0, 0], 1, aim), G, s); return inked(s, colours) }
 // What pulls it: a string of blood and sinew out of the place where it belongs. It hangs through as long as the piece hangs there, thick at both ends and thin in the middle, and is drawn straight as it goes in
-const string = (h, [a, b], [x, y], tight, t, i) => { const d = Math.hypot(x - a, y - b); if (d < 3) return; const slack = (1 - tight) * (5 + d * .16), W = Array.from({length: 7}, (_, j) => { const u = j / 6, q = Math.sin(Math.PI * u); return [lerp(a, x, u) + q * (1 - tight) * 2 * Math.sin(t * .4 + i), lerp(b, y, u) + q * slack] }), w = u => .9 + 2.2 * (2 * u - 1) ** 4 * (i % 2 ? 1 : .7)
-  for (let j = 0; j < 6; j++) { h.l("B0", [W[j], W[j + 1]], w(j / 6) + .7, 0, w((j + 1) / 6) + .7); h.l("B1", [W[j], W[j + 1]], w(j / 6), 0, w((j + 1) / 6)) } const u = (t * .045 + i * .37) % 1, j = Math.min(5, Math.floor(u * 6)); clot(h, mid(W[j], W[j + 1], u * 6 - j), 1.3, t * .4 + i) }
+const string = (h, [a, b], [x, y], tight, t, i) => { const d = Math.hypot(x - a, y - b); if (d < 3) return; const slack = (1 - tight) * (5 + d * .16), W = Array.from({length: 7}, (_, j) => { const u = j / 6, q = Math.sin(Math.PI * u); return [lerp(a, x, u) + q * (1 - tight) * 2 * Math.sin(t * .4 + i), lerp(b, y, u) + q * slack] }), w = u => .9 + (u < .5 ? 1 : 1.9) * (2 * u - 1) ** 4
+  for (let j = 0; j < 6; j++) { h.l("B0", [W[j], W[j + 1]], w(j / 6) + .7, 0, w((j + 1) / 6) + .7); h.l("B1", [W[j], W[j + 1]], w(j / 6), 0, w((j + 1) / 6)) } const u = (t * .045 + i * .37) % 1, j = Math.min(5, Math.floor(u * 6)); const [p, v] = mid(W[j], W[j + 1], u * 6 - j); h.l("B1", [[p, v - .8], [p, v + 1]], 2, 0, 2.4); h.l("B2", [[p - .4, v - .4], [p, v - .4]], 1, 0, 1) }
 // ---- what holds it all, in the gun's own numbers
 const MEAT = inks({S1: "6a3a42", S2: "a87672", H1: "2c0810", H2: "4e0f19", H3: "8a222b"})
 //   muscle: a strap that pulls tight between two holds, thick in its middle, dark, with one fibre in the light, and at both ends it runs out into sinew
@@ -72,7 +72,7 @@ export function* clads(me, g) {
     if (PULLS.includes(t)) blow(t % 2 ? 2 : -3, [1, 0], .8, "coils", .6); if (LUMPS.some(q => q[3] === t)) blow(-2, [0, 1], .6, "wet", .7); if (t === SKIN[1]) blow(2, [1, 1], .7, "cloth", .8)
     g.aim = rest.aim + kick; g.grip = [rest.grip[0] + push[0], rest.grip[1] + push[1]]
     // it's his hand it happens to: with each blow his heads jerk back from it, an eye shuts, his lips go up. In between he looks at it
-    const h = near(ease.both(Math.min(1, hurt)), 8); Object.assign(l, {x: Math.round(5 * h), y: Math.round(-3 * h), tip: Math.round(8 * h), jaw: near(.5 * h, 4), ear: h > .3 ? 1 : .2, lid: h > .6 ? .8 : h > .2 ? .6 : .3}); m.x = Math.round(3 * h); m.look = -1; m.down = .6; m.lid = h > .7 ? .7 : h > .3 ? .5 : .3; r.x = Math.round(2 * h); r.ear = h > .4 ? 1 : .5; r.lid = h > .7 ? .9 : .3; s.chest = h > .5 ? 1 : 0
+    const h = near(ease.both(Math.min(1, hurt)), 8); Object.assign(l, {x: Math.round(5 * h), y: Math.round(-3 * h), tip: Math.round(8 * h), jaw: near(.5 * h, 4), ear: h > .3 ? 1 : .2, lid: h > .6 ? .8 : h > .2 ? .6 : .4}); m.x = Math.round(3 * h); m.look = -1; m.down = near(.6 * seg(t, 0, 9), 5); m.lid = h > .7 ? .7 : h > .3 ? .5 : .3; r.x = Math.round(2 * h); r.ear = h > .4 ? 1 : .6; r.lid = h > .7 ? .9 : near(.3 * seg(t, 2, 6), 10); s.chest = h > .5 ? 1 : 0
     // what still lies there, twitching. Its blood runs back to where it came from: the pools draw together, the shelf gets clean, and what lifts off goes up in strings
     const off = [...NAMES.filter(n => t >= UPS[n]), ...LUMPS.filter(q => t >= q[3] - LIFT).map(([i]) => "flesh" + i), ...t >= SKIN[0] ? ["hide", "rag"] : []], more = Object.fromEntries(NAMES.map((n, i) => [n, near(.16 * Math.max(0, Math.sin(t * 1.9 + i * 1.7)) * seg(t, 0, 4) * (i % 2 ? 1 : -.7), 20)]))
     g.back.unshift(...heap(pond, {off, more, pool: 1 - ease.both(seg(t, 18, 62))}).map(([key, make, x, y]) => ({key: "remains" + key, make, x, y, once: true})))
@@ -81,6 +81,6 @@ export function* clads(me, g) {
     for (const [i, n] of NAMES.entries()) if (t >= UPS[n] && t < LOCKS[n]) { const p = flies(n, t, g, rest), deg = near(p.deg, .5), bend = near(p.bend, 20), [x, y] = SITS[n]; g.put(g.over, () => sheet(h => string(h, g.at(own([x, y])), p.at, p.tight, t, i))); g.put(g.over, () => piece(n, {deg, bend, side: p.side}), ...p.at, `clad${n},${deg},${bend},0`) }
     for (const [i, from, to, at, size] of LUMPS) if (t < at && t >= at - LIFT) { const S = g.at(own(to)), k = ease.both(seg(t, at - LIFT, at - 6)), q = ease.in(seg(t, at - 5, at)), H = [S[0] - 14 + 10 * i, S[1] + 24 - 2 * i + 1.4 * Math.sin(t * .5 + i)], P = mid(mid(from, H, k), S, q), z = near(lerp(1, size, q), 20), d = near(lerp(from[2], 40 * Math.sin(t * .16 + i), k) * (1 - q), 1), beat = near(i ? 0 : Math.max(0, Math.sin(t * .8)), 4); g.put(g.over, () => flesh(i, {deg: d, size: z, beat}), P[0], P[1], `cladflesh${i},${d},${z},${beat}`) }
     if (t > BLOOD - 20 && t < LONG - 5) { const k = seg(t, BLOOD - 20, BLOOD), e = ease.in(seg(t, BLOOD - 2, LONG - 5)); for (const [i, [a, to, side]] of [[[-70, 6], [17, 9], [-16, 0]], [[-88, -96], [3, 4], [0, 10]]].entries()) { const S = g.at(own(to)); g.put(g.over, () => sheet(h => strings(h, a, S, side, e, k, t, i))) } }
-    g.charge = Math.min(5, Math.floor(t / 13)); g.show(); yield 1
+    g.charge = Math.min(5, Math.floor(t / 13)); g.glow(...mid(LIT, [-40, -76], ease.both(seg(t, 14, 48)))); g.show(); yield 1
   }
 }
