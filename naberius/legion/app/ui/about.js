@@ -9,7 +9,8 @@ import {paces, weighs} from "./paces.js"
 import {PACE_OUT, K, HALT, gets} from "./walker.js"
 import {BEFORE, BEHIND, before, ways} from "./floor.js"
 import {becomes, returns, snaps, strikes, struck} from "./change.js"
-import {lends, repays, drops} from "./lends.js"
+import {lends, repays, drops, burns, LENDS} from "./lends.js"
+import {HOLDS} from "./fused.js"
 // His old staff goes with him, as a ring. The grand one stays where it stands, and only its light goes (lends.js)
 const rings = me => (me.s.grand ? lends : becomes)(me), gives = me => (me.s.grand ? repays : returns)(me), lets = me => (me.s.grand ? drops : snaps)(me)
 const PLANT = [-78, 7], LAP = -34, FAR = 27, HOME = {elbow: [60, -55], wrist: [54, -46]}
@@ -95,7 +96,7 @@ function* sits(me) {
 function lap(s) { Object.assign(s, {bare: 0, belt: null, slide: 0, give: 0, off: false, fur: 0, lowR: 0, drawn: null, hunch: 0, tails: 0, lean: 0, hem: 0, chest: 0}); s.book = {...s.book, none: false, edge: true, lies: true, lean: 0, tip: null, lift: null, x: -1, y: LAP, k: 0, hot: 0, glow: 0, wide: 1, turning: 0}; set(s.armL, [55, -54], [20, -64], "rests"); set(s.armR, LIE.elbow, LIE.wrist, "lie"); Object.assign(s.mid, {read: 0, down: .2, lid: 0, look: 0, y: 0}); Object.assign(s.left, {lid: 0, ear: 0, look: 0, x: 5, y: -4, tip: -8, jaw: 0}); Object.assign(s.right, {lid: 0, ear: 0, look: 0, x: 3, y: -1, tip: 8, jaw: 0}) }
 // ---- the hand goes out to the side and closes round it; it stands fast in its crack, and the crystal knows who that is
 export function* grasps(me) {
-  const {s} = me, {left: l, armL: L} = s; l.look = -1; l.tip = -6; for (const [e, w, what, n] of [[[57, -53], [60, -33], "hang", 2], [[57, -55], [67, -41], "lift", 2], [[54, -57], [73, -51], "lift", 2], [[50, -57], [76, -62], "lift", 1]]) { set(L, e, w, what); yield n } if (!s.grand) { s.staffX = -85; s.staffY = 4 } set(L, [47, -57], [75, -63], "staff"); me.onSound?.("claws"); me.onFeel?.("tap"); yield 3
+  const {s} = me, {left: l, armL: L} = s; l.look = -1; l.tip = -6; for (const [e, w, what, n] of [[[57, -53], [60, -33], "hang", 2], [[57, -55], [67, -41], "lift", 2], ...(s.grand ? [[[57, -57], [73, -48], "lift", 2], [[58, -57], [77, -57], "lift", 1]] : [[[54, -57], [73, -51], "lift", 2], [[50, -57], [76, -62], "lift", 1]])]) { set(L, e, w, what); yield n } if (s.grand) set(L, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1}); else { s.staffX = -85; s.staffY = 4; set(L, [47, -57], [75, -63], "staff") } me.onSound?.("claws"); me.onFeel?.("tap"); yield 3
   if (!s.grand) me.run((function* () { me.stop("stone"); for (const v of [.3, .7, 1, 1, .7, .4, .5]) { s.stone.s0 = s.stone.s2 = v; yield 3 } })(), "beside"); yield P(14)
 }
 // ---- through the seal. H: his hand, as becomes() leaves it
@@ -273,7 +274,7 @@ export const DO = {
 function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = before(g.y) ? {0: -98, 1: 88, 8: -66} : {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) bows(me, k, g.flip ? 1 : -1) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
-  me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
+  me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; if (me.s.grand && !LENDS) yield* burns(me, {back: true, called}); yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well
   me.keeps = false; if (yield* unless(me, called, goes_round(me, rounds, called))) return yield* home(me)
   if (me.keeps) { me.keeps = false; return yield* me.evening.plays() }
   yield* waits(P(20), called); if (called()) return; yield* E.opens(me); yield* E.resumes(me)
