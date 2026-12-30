@@ -139,15 +139,23 @@ export class Main {
   }
   sided() {
     clearTimeout(this.sideT); const p = this.page, i = this.list.i; if (!p) return; const go = () => { if (p !== this.page) return; const at = p.wall && this.geo?.slim ? this.named : this.facts; if (at !== this.facts) fill(this.facts); for (const [e, k] of [[this.named, "facts"], [this.head, "named"]]) e.classList.toggle(k, at === this.named)
-      if (p.wall) { fill(this.side); fill(at, p.info?.(i)); at.classList.remove("bare"); const s = at.querySelector(".name span"); if (s && s.scrollWidth > s.clientWidth) at.classList.add("bare") } else fill(this.facts), fill(this.side, p.count() ? p.side?.(i) : null); this.nested(); this.fits() }
+      if (p.wall) { fill(this.side); fill(at, p.info?.(i)) } else fill(this.facts), fill(this.side, p.count() ? p.side?.(i) : null); this.nested(); this.fits() }
     if (this.quick) this.sideT = setTimeout(go, 140); else go(); this.keys()
   }
   // The lowest row: what the buttons do, and beside it the picture's name or what's being copied. The buttons say less, one thing after the other, until there's room for that.
   // How much less doesn't depend on the name, or the row would hop from picture to picture. A narrow page has the name above, beside the name of the folder
   fits() {
-    const G = this.geo, F = this.facts, B = this.burning; if (!G || !this.can) return; const what = F.firstChild ? "name" : B.firstChild ? this.burnText.textContent : "", now = [this.keyed, what, G.W, this.u].join("|"); if (this.fitted === now) return; this.fitted = now
+    const G = this.geo, F = this.facts, B = this.burning; if (!G || !this.can) return; this.spoken(); this.cuts() }
+  spoken() {
+    const G = this.geo, F = this.facts, B = this.burning, what = F.firstChild ? "name" : B.firstChild ? this.burnText.textContent : "", now = [this.keyed, what, G.W, this.u].join("|"); if (this.fitted === now) return; this.fitted = now
     const s = getComputedStyle(this.foot), room = this.foot.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), to = F.firstChild ? 206 : B.firstChild ? 66 + (G.slim ? 0 : this.burnText.scrollWidth) : 0
     for (let less = 0; less < 5; less++) { this.hinted(less); if (this.hints.offsetWidth + to <= room) return }
+  }
+  // A name that's too long: first the date beside it goes, then it's cut in its middle, always as close to the three dots. (The browser's own dots leave a gap of any width behind them)
+  cuts() {
+    const at = this.geo.slim && this.page?.wall ? this.named : this.facts, n = at?.querySelector(".name"); if (!n) return; const [a, b] = n.querySelectorAll("bdi"), s = a.parentNode, full = n.full ||= [[...a.textContent], b.textContent], much = () => s.scrollWidth > s.clientWidth
+    const now = at.clientWidth; if (n.cut === now) return; n.cut = now; a.textContent = full[0].join(""); b.textContent = full[1]; at.classList.remove("bare"); if (!much()) return; at.classList.add("bare"); if (!much()) return
+    const cut = k => { a.textContent = full[0].slice(0, k).join("").trimEnd() + "…" }; b.textContent = full[1].trimStart(); let few = 1, many = full[0].length; while (few < many) { const k = few + many + 1 >> 1; cut(k); if (much()) many = k - 1; else few = k } cut(few)
   }
   // less: 1 "Its screen", 2 nothing about the screen (the rail says it too, and the first page of each device), 3 no word beside B, 4 nor beside Start
   hinted(less) { fill(this.hints, this.can.filter(([b]) => less < 2 || b !== "r3").map(([b, w]) => el("button", {class: "hint", onclick: () => this.press(b)}, el("span", {class: "key"}, {start: "Start", select: "Select"}[b] || b.toUpperCase()), less > 2 && b === "b" || less > 3 && b === "start" ? "" : b === "r3" && less ? w.replace(/^\w+ (.)/, (_, c) => c.toUpperCase()) : w))) }
