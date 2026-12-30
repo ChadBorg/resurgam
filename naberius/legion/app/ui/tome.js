@@ -145,3 +145,12 @@ export function tipped(deg, top = 11) {          // top: how much of the upper c
     s.put(x, y, k > deep - 1 || w > .82 && (k < 4 || k > 8) ? M.gold : M.tome, 0, -.6, k > deep - 1 ? -1.4 : w > .82 ? -1.4 : grain(x >> 1, y) > .8 ? -.8 : .4) }
   return s
 }
+
+// The book at his belt, as monks carried theirs: its leather is longer than the book, comes together above it into a tail, and at the end of the tail is a knot that's pushed up behind the belt. 0,0 is where the belt ends below, long: how far down the book's back is, x: how far aside it swings
+export function girdled({long = 13, x = 0} = {}) {
+  const s = new Sheet(60, 50, 30, 16); s.group(() => { s.poly([[-2, -7], [2, -7], [2.6, 0], [x * .5 + 4, long * .55], [x + 10, long + 2], [x - 10, long + 2], [x * .5 - 4, long * .55], [-2.6, 0]], M.tome, {puff: 3, lift: 1.4}); for (const d of [-5, 0, 5]) s.line([[d * .15, 1], [x * .5 + d * .5, long * .55], [x + d, long + 1]], 1, M.tome, {lift: -2.4}); s.poly([[-3.4, -8], [-2, -11.4], [2, -11.4], [3.4, -8], [2, -5.6], [-2, -5.6]], M.tome, {puff: 2.4, lift: 2.4}) }); s.line([[-1.6, -9.6], [1.4, -7.4]], 1, M.tome, {lift: -3}); return s
+}
+// The same book in the teeth of the third head: its lip and four teeth over the book's back. 0,0 is the corner of the mouth
+export function bitten() {
+  const s = new Sheet(40, 16, 20, 6); s.group(() => s.poly([[-12, -3], [12, -3.4], [15, -1], [12, 1.4], [-10, 1.6]], M.pelt, {puff: 2, lift: -1})); for (const [x, l] of [[-7, 3], [-2, 3], [4, 3], [10, 5]]) s.line([[x, 1], [x + .4, 1 + l]], [2, 1], M.claw, {lift: 2}); return s
+}

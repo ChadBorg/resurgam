@@ -1,27 +1,32 @@
-// Before it is a blade it's a back. The ring's creature sits in his fist by its neck, and out of its split crown stands its spine: long, wet, every rib running like the legs of a centipede. It wants to get away from him.
-// He closes his fist. From the hilt upwards one joint after the other is broken straight, its pair of ribs clamps down, and what lies straight is blade. What lies above still fights.
-// Drawn after the skeleton of a rearing cobra (one thick line and a comb, the ribs longest in the upper third, all their ends towards the tail) and after a centipede (on the outside of a bend they fan out, on the inside they crowd).
+// Before it is a blade it's a back. The ring's creature sits in his fist by its neck, and out of its split crown stands its spine: long, wet, every rib running like the legs of a centipede, and at its end a sting. It goes for his eye.
+// His other hand takes hold of it at the crown and runs up it. At every joint it stops and breaks it straight: eight cracks. What lies behind his hand is blade, what lies before it still fights.
+// Drawn after the skeleton of a rearing cobra (one thick line and a comb, all rib ends towards the tail) and after a centipede (on the outside of a bend they fan out, on the inside they crowd).
 import {MAT as M, Sheet} from "./paint.js"
-const R = Math.PI / 180
-// from: where the blade ends that's already locked, along its middle. kink: how far the back is bent off at the break, in degrees, plus to the side of plus. curl: how much further it turns from joint to joint. wave, phase: how it thrashes. joints: how many are still loose. run: where the wave of its ribs is
-export function writhes(on, F, aim, {from = 31, kink = 0, curl = 0, wave = 0, phase = 0, joints = 11, run = 0, hood = 15, torn = 0, long = 10.4} = {}, turned) {
-  const s = new Sheet(on.w, on.h, on.ox, on.oy), sun = .8 * Math.sin(aim * R) + .6 * Math.cos(aim * R) < 0 ? -1 : 1; s.turn(0, 0, -aim, 1, ...turned([0, .5], aim).map((v, i) => v + F[i]))
-  const J = []; let x = from, y = 0, a = kink
-  for (let i = 0; i <= joints; i++) { const k = i / joints, b = a + wave * Math.sin(phase + i * .8) * Math.min(1, i / 2), l = long * (1 - .5 * k); J.push({x, y, k, l, t: [Math.cos(b * R), Math.sin(b * R)], n: [-Math.sin(b * R), Math.cos(b * R)]}); x += l * Math.cos(b * R); y += l * Math.sin(b * R); a += curl }
-  const at = (j, u, v) => [j.x + j.t[0] * u + j.n[0] * v, j.y + j.t[1] * u + j.n[1] * v]
-  const rib = (i, j, d) => { const h = hood * Math.sin(Math.PI * Math.min(1, .2 + j.k * .8)) ** .7 + 1.5, w = .5 * Math.sin(run + i * 1.05 + (d < 0 ? 1.4 : 0)); return [at(j, 0, d * 1.8), at(j, h * (.1 + .3 * w), d * h * .6), at(j, h * (.66 + .5 * w), d * h * (1 - .2 * w))] }
-  // what's left of its flesh hangs between the ribs, near the spine, in shreds
-  for (const d of [-1, 1]) for (let i = 1; i < joints - 2; i++) { const [a, b] = [rib(i, J[i], d), rib(i + 1, J[i + 1], d)], k = [.95, .6, 1, .75][i % 4], q = (p, m) => [p[0][0] + (p[1][0] - p[0][0]) * m, p[0][1] + (p[1][1] - p[0][1]) * m]; s.poly([a[0], q(a, k), q(b, k * .7), b[0]], M.throat, {flat: true, lift: d === sun ? .6 : -1.4}) }
-  // the ribs, for the spine lies on them: the side away from the candles darker
-  for (const [i, j] of J.entries()) { if (i === 0 || i > joints - 2) continue
-    for (const d of [-1, 1]) { const p = rib(i, j, d), lit = d === sun; s.line(p, [4.4, 3.8, 2.2], M.pelt, {lift: -5}); s.line(p, [2.8, 2.4, 1.4], M.batRim, {lift: lit ? 2 : -2}); s.line([p[1], p[2]].map(([x, y]) => [x, y]), [1.6, 1], M.claw, {lift: lit ? 1.6 : -2.4}) } }
-  // the two long ones at its end, spread like a fork
-  { const j = J[joints - 1]; for (const d of [-1, 1]) s.line([at(j, 0, d), at(j, 5, d * 5.4), at(j, 15, d * 6.4)], [2.6, 2, 1], M.claw, {lift: d === sun ? 2 : 0}) }
-  // the sinew that holds all of it, red in every gap
-  s.line(J.map(j => [j.x, j.y]), 3, M.eye, {lift: .6})
-  s.group(() => { for (const [i, j] of J.entries()) { if (i === joints) continue; const w = 4.6 - 2.4 * j.k, l = j.l; s.poly([at(j, .7, w * .7), at(j, l * .45, w), at(j, l - 1, w * .6), at(j, l - .4, 0), at(j, l - 1, -w * .6), at(j, l * .45, -w), at(j, .7, -w * .7)], M.pelt, {flat: true, lift: 1.6}); s.line([at(j, 1, sun * w * .3), at(j, l - 1.4, sun * w * .3)], 1.2, M.claw, {lift: 1 - 1.6 * j.k}) } }, M.batRim, -1.6)
-  { const j = J[joints]; s.line([at(j, -2, 0), at(j, 5, 0)], [2.4, 1], M.claw, {lift: 2.4}) }
-  // where it breaks: the joint gapes, wet, and it spurts away from the bend
-  if (torn) { const j = J[0], d = kink > 0 ? -1 : 1; s.line([at(j, -2, d * 3.4), at(j, 0, 0), at(j, 1, -d * 2)], [3, 2.4, 1.4], M.eye, {lift: 1}); for (const [u, v, l, w] of [[1, 6, 5, 2], [4, 11, 6, 1.6], [-2, 9, 4, 1.4], [6, 17, 5, 1], [0, 15, 4, 1]]) s.line([at(j, u * torn, d * v * torn), at(j, (u + .4 * l) * torn, d * (v + l) * torn)], [w, 1], M.throat, {lift: 3}) }
-  s.straight(); return on.lay(s, 0, 0)
+export const JOINTS = 8          // so many joints it has, and so many bones the blade
+const RIBS = [13, 15.5, 17, 16.5, 14.5, 12, 9, 7], THICK = [9.4, 9.4, 9, 8.6, 8, 7.4, 6.6, 5.8]
+// pts: where its joints are, from the one that's just breaking to the last, and then the point of its sting. run: where the wave of its ribs is. torn: how far the breaking joint gapes and spurts, 0 to 1. clamp: how far the ribs of the breaking joint are down already. drip: how long the blood hangs
+export function writhes(s, {pts, run = 0, torn = 0, clamp = 0, drip = 1}) {
+  const n = pts.length - 2, first = JOINTS - n, J = pts.slice(0, -1).map((p, i) => { const q = pts[i + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return {x: p[0], y: p[1], l, t, n: [-t[1], t[0]], g: Math.min(7, first + i)} })
+  const at = (j, u, v) => [j.x + j.t[0] * u + j.n[0] * v, j.y + j.t[1] * u + j.n[1] * v], lit = (j, d) => j.n[0] * d * .75 + j.n[1] * d * .65 > 0          // the light comes from the candles, from below and from the right in this space
+  const B = J.slice(0, n), dull = j => (j.g % 2 ? -1.8 : 0) + Math.min(3, Math.max(0, (-58 - j.y) * .055))          // up there no candle reaches: what's in its own light is lighter
+  // the ribs, thick at the root and pointed, bent back towards the sting; every second pair lies deeper in the dark
+  const inside = i => { const a = J[i], b = J[Math.min(n, i + 1)], z = J[Math.max(0, i - 1)], c = z.t[0] * b.t[1] - z.t[1] * b.t[0]; return Math.abs(c) < .12 ? 0 : Math.sign(c) }          // the side it's bent to: there they're short and crowd
+  const rib = (j, i, d) => { const h = RIBS[j.g] * (inside(i) === d ? .62 : 1), c = i ? 0 : clamp, w = 2.2 * Math.sin(run + i * 1.05 + (d < 0 ? 1.4 : 0)), m = j.l * .5, k = 1 - .62 * c; return [at(j, m - 1, d * THICK[j.g] * .3), at(j, m + 1 + w * .4 + 3 * c, d * h * .62 * k), at(j, m + h * .4 + w + 4 * c, d * h * .95 * k), at(j, m + h * .95 + w * 1.4 + 3 * c, d * h * .84 * k)] }
+  for (const dark of [1, 0]) for (const [i, j] of B.entries()) if (j.g % 2 === dark && j.g < 7) for (const d of [-1, 1]) { const p = rib(j, i, d), l = (lit(j, d) ? 1.8 : -.8) + dull(j); s.line(p, [5, 4.4, 3.6, 2.2], M.ink, {lift: -2}); s.line(p, [3, 2.6, 2, 1], M.claw, {lift: l}) }
+  // what's left of its flesh, in the corner between rib and spine
+  for (const [i, j] of B.entries()) for (const d of [-1, 1]) if ((i + (d > 0)) % 2) s.poly([at(j, j.l * .3, d * 2), at(j, j.l * .5, d * 6), at(j, j.l * .95, d * 5), at(j, j.l * 1.1, d * 2)], M.throat, {flat: true, lift: lit(j, d) ? 1.4 : -1})
+  // the sinew that holds all of it: red in every gap
+  s.line(J.map(j => [j.x, j.y]), 5, M.throat, {lift: 1}); s.line(J.map(j => [j.x, j.y]), 3, M.eye, {lift: .8})
+  for (const [i, j] of B.entries()) if (i % 2 && drip) { const l = drip * (3 + 3 * (j.g % 3)); s.line([[j.x, j.y + 2], [j.x, j.y + 2 + l]], 1, M.throat, {lift: 2}); s.dot(j.x, j.y + 2 + l, M.eye, 0, 1, 1) }
+  // the vertebrae: broad at both ends, narrow in the middle, on their back a ridge
+  for (const [i, j] of [...B.entries()]) { const w = THICK[j.g] / 2, a = 1.6, b = j.l - 1.4, m = (a + b) / 2
+    s.group(() => { for (const d of [-1, 1]) s.poly([at(j, a, 0), at(j, a, d * w), at(j, a + 1.8, d * w), at(j, m, d * w * .6), at(j, b - 1.8, d * w), at(j, b, d * w * .86), at(j, b, 0)], M.claw, {flat: true, lift: (lit(j, d) ? .8 : -2.2) + dull(j) * .8}) }, M.ink, -2)
+    s.line([at(j, a + 1, 0), at(j, b - .5, 0)], 1, M.ink, {lift: 0}); { const d = lit(j, 1) ? 1 : -1; s.line([at(j, a + 1, d * (w - .8)), at(j, a + 2.4, d * (w - .8))], 1, M.claw, {lift: 3.2 + dull(j) * .5}) } }
+  // its last pair is a fork that points back: what goes in doesn't come out again
+  if (n) { const j = B[n - 1]; for (const d of [-1, 1]) { const p = [at(j, j.l - 1, d * 2), at(j, j.l - 2.6, d * 5), at(j, j.l - 6.4, d * 7.4)]; s.line(p, [4.6, 3.6, 2], M.ink, {lift: -2}); s.line(p, [2.8, 2, 1], M.claw, {lift: lit(j, d) ? 3 : 1}) } }
+  // the sting: the brightest thing there is. Later it's the point of the blade
+  { const j = J[n], l = j.l, up = lit(j, 1) ? 1 : -1, side = (d, k) => [at(j, 0, d * 2), at(j, 2, d * 3.4), at(j, l * .22, d * 3), at(j, l * .5, d * 1.7), at(j, l * .75, d * .8), at(j, l, 0), at(j, 0, 0)].map(q => q)
+    s.group(() => { s.poly(side(-up), M.claw, {flat: true, lift: 3}); s.poly(side(up), M.claw, {flat: true, lift: 7}) }, M.ink, -2); s.line([at(j, l * .5, up * .4), at(j, l + 1, 0)], 1, M.claw, {lift: 8}); s.dot(...at(j, l + 1, 0), M.ember, 3, 1, 1) }
+  // where it breaks: the joint gapes, wet, and it spurts out of it to the outside of the bend
+  if (torn) { const j = J[0], d = j.n[0] * (pts[2]?.[0] - j.x) + j.n[1] * (pts[2]?.[1] - j.y) > 0 ? -1 : 1; s.poly([at(j, -3, 0), at(j, -2, d * 5), at(j, 3, d * 4.4), at(j, 2, 0)], M.eye, {flat: true, lift: 1.4}); s.line([at(j, -1, d * 1), at(j, .6, d * 5)], 1, M.ink, {lift: 0}); for (const [u, v, l, w] of [[1, 6, 7, 2.4], [5, 9, 9, 2], [-3, 8, 5, 1.6], [9, 16, 8, 1.4], [0, 18, 5, 1.4], [-6, 14, 4, 1]]) s.line([at(j, u * torn, d * v * torn), at(j, (u + .6 * l) * torn, d * (v + l) * torn)], [w, 1], w > 1.8 ? M.eye : M.throat, {lift: w > 1.8 ? 0 : 3}) }
 }
