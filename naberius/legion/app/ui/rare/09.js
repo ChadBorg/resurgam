@@ -69,7 +69,9 @@ export class Below {
   // The rest is found by playing it where nobody sees it
   *rehearses() {
     const st = this.c.stage, asked = new Set(), todo = [], none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0]}}), quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (!/^(staff|stone|fl|spark)/.test(k)) todo.push([k, make]) } return none() }, sprite() {}, push() {}, dot() {}, start() {}, finish() {}, layers: {}, raw: null}, Life = this.l.constructor, life = new Life(this.seed, {born: true}); life.s.from = this.l.s.from
-    const me = Object.assign(Object.create(Below.prototype), this, {c: {stage: quiet, life, ear: {}}, air: [], walk: {...this.walk}, dry: true, r: dice(this.seed + 99)}); life.run(me.play()); for (let n = 1; n < T.ends + 4; n++) { life.step(); me.step(n); me.paint(); while (todo.length) { st.part(...todo.shift()); yield } if (n % 6 === 0) yield }
+    const me = Object.assign(Object.create(Below.prototype), this, {c: {stage: quiet, life, ear: {}}, air: [], walk: {...this.walk}, dry: true, r: dice(this.seed + 99)}); life.run(me.play()); for (let n = 1; n < T.ends + 12; n++) { life.step(); me.step(n); me.paint(); while (todo.length) { st.part(...todo.shift()); yield } if (n % 6 === 0) yield }
+    // his book lies in his hand in eight ways, and which of them comes at the very end nobody knows beforehand
+    const b = life.s.book; for (let k = 0; k < 8; k++) { Object.assign(b, {n: k % 4, lean: k & 4 ? 2 : 0}); me.paint(); while (todo.length) { st.part(...todo.shift()); yield } yield }
   }
   // ---- who works in the kitchen: on the rim, on the shelves, at the spoon
   // far: on the other side of the pot, odd: 1 we see it from the side, 2 from behind, hangs: from the rim or from a handle. Each does what it does in its own time: it crawls along on its thumbs, it bends down and tastes, it looks round
