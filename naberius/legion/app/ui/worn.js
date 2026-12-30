@@ -57,7 +57,7 @@ const digs = (s, [X, Y], k) => {
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
 const turtle = (p, a, [l1, l2], bend, claw, hook) => { const go = ([x, y], d, l) => [x + cos(d * R) * l, y + sin(d * R) * l], p1 = go(p, a, l1), p2 = go(p1, a + bend, l2), c = go(p2, a + 2 * bend, claw * .56); return [p, p1, p2, c, go(c, a + 2 * bend + hook, claw * .56)] }
 export const KINDS = {
-  lie: {          // at rest over the end of the chair's arm, bent like his bare one: the weight is on the back of the hand, the knuckles lie on the edge, and from there his fingers hang down, short, because one looks along them
+  lie: {          // at rest over the end of the chair's arm (tap: which finger is up just now, as he drums on it), bent like his bare one: the weight is on the back of the hand, the knuckles lie on the edge, and from there his fingers hang down, short, because one looks along them
     back: [[-6, -1], [6, -1], [8, 2], [9.8, 5.4], [9.4, 8.6], [-5, 9.4], [-7.6, 6.8], [-7.2, 2]],
     fingers: [[[-5, 8], [-6.4, 12.4], [-6.2, 15.4], [-6.4, 19.8], [-4, 23.4]], [[.4, 9], [.6, 14], [.8, 17.8], [.4, 22.6], [2.8, 26.4]], [[5.6, 8.6], [6.8, 13.4], [7, 16.8], [6.8, 21.2], [8.8, 24.8]], [[9, 6.8], [11, 10], [11.2, 13], [11.4, 16.6], [10, 19.8]]],
     thumb: [[-6.4, 3.6], [-9.6, 7], [-11, 10.4], [-12.2, 14.8], [-9.8, 18]], gem: [.6, 2.6], plates: [[[[-5.6, -.4], [-7, 3], [-7, 6.4], [-4.6, 7.4], [-4, 2]], [[-5.6, .2], [-6.8, 3], [-6.8, 6]]], [[[5.4, -.6], [6, 4.4], [7.4, 7], [9.4, 6], [7.8, 2]], []]],
@@ -99,11 +99,14 @@ export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 
 const leaf = (s, [a, b, c]) => { const d = [1, 1.6]; s.poly([a, b, c].map(([x, y]) => [x + d[0], y + d[1]]), M.dark, {flat: true, lift: -2}); s.poly([a, b, c], M.sheet, {flat: true, lift: 0}); line(s, [b, c], "gap"); s.line([a, b], 1, M.sheet, {lift: 2}) }
 //   a crack in the iron, dot by dot away from the stone: bright where it leaves it, then dark. The long one is two dots thick at the stone and one at its end
 export const crack = (s, p, long) => { let n = 0; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], [c, d] = p[i], k = ceil(max(abs(c - a), abs(d - b))); for (let j = i > 1 ? 1 : 0; j <= k; j++, n++) { const x = a + (c - a) * j / k, y = b + (d - b) * j / k; if (long && n < 5) dot(s, x, y + 1, n < 3 ? "red1" : "red0"); dot(s, x, y, long ? n < 4 ? "red2" : n < 7 ? "red1" : "red0" : n < 2 ? "red1" : "red0") } } }
+//   three more ways he holds his bare hand, seldom: at the snout of his book, flat on a leaf, under the chin of a head. In the glove it's one of the hands above, turned that far. When he scratches, it goes to and fro (half)
+const AS = {turn: ["swing", 18], slide: ["swing", 12], scratch: ["rise", 74]}
 // What hand() in naberius.js gives when he wears it: the same calls, other shapes. o: {lit, run}
 export function gloved(s, X, Y, turned, roll, o) {
   roll ||= o.roll || 0          // pinches() has no turn of its own
+  if (AS[o.what] && !o.kind) { roll += AS[o.what][1] - 12 * (o.half || 0); if (o.what === "slide") turned = false; o = {...o, kind: AS[o.what][0]} }
   const C = cos(roll * R), S = sin(roll * R), P = p => p.map(([x, y]) => { if (roll) [x, y] = [x * C - y * S, x * S + y * C]; return [turned ? X - x : X + x, Y + y] }), K = KINDS[o.kind || o.what]; let first = true
-  const own = () => { if (first) { first = false; const thumb = () => finger(s, P(K.thumb), 4.4, {nicks: [8.6]}); if (K.shade) poly(s, P(K.shade), "k0"); if (!K.holds) thumb(); for (const i of [3, 2, 1, 0]) finger(s, P(K.fingers[i]), i === 3 ? 3.6 : 4, {under: i === 3, nicks: [[11.6], [5.6], [9.2], []][i]});
+  const own = () => { if (first) { first = false; const thumb = () => finger(s, P(K.thumb), 4.4, {nicks: [8.6]}); if (K.shade) poly(s, P(K.shade), "k0"); if (!K.holds) thumb(); for (const i of [3, 2, 1, 0]) finger(s, P(o.what === "lie" && o.tap === i ? K.fingers[i].map(([x, y], j) => [x, y - [0, 1, 2.6, 3.6, 4.2][j]]) : K.fingers[i]), i === 3 ? 3.6 : 4, {under: i === 3, nicks: [[11.6], [5.6], [9.2], []][i]});
     // the back of his hand: a dark ground, and on it the plates that run together at the stone, each with a light edge on top
     s.group(() => poly(s, P(K.back), "k1"), M.steel, -5); for (const [p, e, tone] of K.plates) { const q = P(p); line(s, [...q, q[0]], "k0", 2); poly(s, q, tone || "k1"); if (e.length) { line(s, P(e).map(([x, y]) => [x, y + 1]), "k2"); line(s, P(e), "k4") } }
     for (const [x, y, w] of K.caps || []) for (let j = 0; j < 3; j++) for (let i = -1; i <= w; i++) { const [[a, b]] = P([[x + i + .5, y + j + .5]]); dot(s, a, b, i < 0 || i === w ? "k0" : j ? j > 1 ? "k1" : i < w - 1 ? "k3" : "k1" : i && i < w - 1 ? "lip" : "k4") }          // the knuckles: where it bends over the edge, light falls on each of them
