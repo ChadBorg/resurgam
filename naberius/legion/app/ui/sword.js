@@ -170,6 +170,10 @@ export function hooked({elbow, wrist}) {
 // Only the closed fist from the side of its fingers, z times as large, round something that goes through it at 0,0 and points to aim
 export const closed = (aim, z = 1) => zoomed(z, () => { const s = new Sheet(200, 200, 100, 100), [x, y] = fist([0, 0], aim, "palm"), W = [-x, -y]; holds(s, W, [0, 0], "palm", HAND.palm.turn(aim), aim, [1, 0]); return s })
 // His whole arm with it. way: which way the sleeve comes to the wrist
+// His arm with the closed fist as in sworn(), but round something else that goes through it
+export function clutch({elbow, wrist, aim = 90, view = "palm"}) {
+  const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]; s.lay(arm({elbow, wrist, what: view === "palm" ? "sword" : "fist", way, tail: 0}), 0, 0); holds(s, wrist, F, view, HAND[view].turn(aim), aim, way); return s
+}
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, ...o} = {}) {          // other: his second hand, that comes across to it
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim), under = view === "palm"; if (other) s.lay(across(other, true), 0, 0, true)
   if (under) { draw(s, G, aim, o); s.lay(arm({elbow, wrist, what: "sword", way, tail}), 0, 0) } else { s.lay(arm({elbow, wrist, what: "fist", way, tail}), 0, 0); holds(s, wrist, F, view, 0, aim, way, true); draw(s, G, aim, o) }

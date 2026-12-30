@@ -21,7 +21,7 @@ export const smooth = (p, n = 6, closed = true) => {
 let zoom = 1
 export const zoomed = (z, draw) => { const was = zoom; zoom = z; try { return draw() } finally { zoom = was } }
 export class Sheet {
-  constructor(w, h, ox = 0, oy = 0) { this.z = zoom; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
+  constructor(w, h, ox = 0, oy = 0) { if (zoom > 1) [w, h, ox, oy] = [w, h, ox, oy].map(v => Math.ceil(v * zoom)); this.z = zoom; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.data = new Uint8Array(w * h * 4); this.mask = null; this.straight() }
   put(x, y, mat, nx = 0, ny = 0, lift = 0) {               // x and y in blocks of the sheet
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return
     const i = (y * this.w + x) * 4, d = this.data
