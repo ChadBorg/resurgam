@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {HANDS, comes, ends, drawn, gape, mouth, square} from "./wrist.js"
+import {WRIST, HANDS, comes, ends, drawn, gape, mouth, square} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -140,6 +140,11 @@ export function cuff(s, elbow, wrist, what, way, hand = {}) {          // way: o
     s.group(() => { s.poly([on(-8, -7.4), on(1, -gape(what)), on(1, gape(what)), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, gape(what), 2.2, hand); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) })
     if (what === "case" || what === "hang") for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (s.data[(y * s.w + x) * 4] !== M.rim) continue; const p = (x - s.ox + .5) / s.z - end[0], q = (y - s.oy + .5) / s.z - end[1]; if (p * a[0] + q * a[1] < -7.4 && Math.abs(p * n[0] + q * n[1]) < 7) s.put(x, y, M.coat, 0, 0, -3) }          // the end of his sleeve and no bracelet: red before red has a dark line
   }
+  if (WRIST.on && what === "lift") {                    // lifted off the arm of his chair, straight at us: behind the heel of the hand one looks into the cuff, a flat ring round the dark
+    const c = [wrist[0] - 4.2, wrist[1] - 1.2], k = Math.hypot(c[0] - 41, c[1] + 75.6), a = [(c[0] - 41) / k, (c[1] + 75.6) / k], n = [-a[1], a[0]], arc = (r, u, d = 2.6) => Array.from({length: 13}, (_, i) => { const t = (i / 12 - .5) * Math.PI, p = u - d * Math.cos(t), q = r * Math.sin(t); return [c[0] + a[0] * p + n[0] * q, c[1] + a[1] * p + n[1] * q] })
+    s.line(arc(5.4, -6.4), 2, M.coat, {lift: -4}); s.group(() => { s.poly([...arc(7, -5), ...arc(7.8, 0).reverse()], M.coat, {puff: 5, lift: .4}); s.poly([...arc(7.4, 0), ...arc(7.4, 0, -4).reverse()], M.dark, {flat: true, lift: -1}); s.line(arc(7.2, 0), 1.2, M.gold); const b = arc(7.2, -3); for (const i of [3, 6, 9]) s.dot(b[i][0] - 1, b[i][1] - .5, M.gold, .6, 2, 1) })
+    return at
+  }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
     s.poly([at(-8, -7.4), at(1, -7), at(1.4, 7), at(-8, 7.8)], M.coat, {puff: 5, lift: .4})
@@ -152,7 +157,7 @@ export function cuff(s, elbow, wrist, what, way, hand = {}) {          // way: o
 // The hand on the arm of his chair: the arm comes towards us out of the ring of his cuff, so its lower edge lies under the wrist
 function emerges(s, [x, y], [wx, wy]) {
   s.stem = {
-    draw() { s.poly([[x - 5, y - 2.4], [x + 5, y - 2.4], [x + 5.4, y], [wx + 6.4, wy - 2.6], [wx + 6.4, wy - 1], [wx + 5.6, wy + 1], [wx - 5.4, wy + 1], [x - 5.4, y]], M.pelt, {flat: true, lift: 0}); s.poly([[x - 3.6, y - 1], [x + .6, y - 1], [wx + 1, wy + 1], [wx - 3.6, wy + 1]], M.pelt, {flat: true, lift: 2}); s.poly([[x + 3.4, y - 1], [x + 5, y - 1], [wx + 6, wy], [wx + 4, wy + 1]], M.pelt, {flat: true, lift: -1.4}); s.line([[x - 5, y - 2.4], [x, y - 3], [x + 5, y - 2.4]], 1.6, M.pelt, {lift: -5}) },
+    draw() { s.poly([[x - 6, y - 2.4], [x + 6, y - 2.4], [x + 6.6, y], [wx + 7.6, wy - 2.6], [wx + 7.6, wy - 1], [wx + 6.8, wy + 1], [wx - 6.6, wy + 1], [x - 6.6, y]], M.pelt, {flat: true, lift: 0}); s.poly([[x - 4.8, y - 1], [x + .6, y - 1], [wx + 1, wy + 1], [wx - 4.8, wy + 1]], M.pelt, {flat: true, lift: 2}); s.poly([[x + 4.4, y - 1], [x + 6, y - 1], [wx + 7.2, wy], [wx + 5, wy + 1]], M.pelt, {flat: true, lift: -1.4}); s.line([[x - 6, y - 2.4], [x, y - 3], [x + 6, y - 2.4]], 1.6, M.pelt, {lift: -5}) },
     after() { for (const [a, b] of [[-1.8, -2.4], [1.4, 1.8]]) s.line([[x + a, y], [wx + b, wy + 2]], 1, M.snout, {lift: -.6}); s.dot(wx + 4, wy - 2.4, M.snout, .6, 2, 2) }
   }
 }

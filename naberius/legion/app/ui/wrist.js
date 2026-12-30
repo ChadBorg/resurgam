@@ -18,7 +18,7 @@ export const gape = what => max(8.2, max(...HANDS[what][2]) + 2.8)          // h
 Object.assign(HANDS, {
   slide: [[-1, .05], [.05, 1], [5, 5], 1], turn: [[-1, .05], [.05, 1], [5, 5], 1], grasp: [[-1, .08], [.08, 1], [4.2, 4.2], 1, 8], rests: [[-1, 0], [0, 1], [5.8, 5.4], 1, 13],
   perch: [[1, .1], [-.1, 1], [4.6, 4.4], 2], take: [[.2, -.98], [.98, .2], [5.6, 5.6], 1], grip: [[.2, -.98], [.98, .2], [5.6, 5.6], 1],
-  lie: [[0, 1], [1, 0], [5.4, 5], 0, 5], press: [[0, 1], [1, 0], [5.4, 5], 1]
+  lie: [[0, 1], [1, 0], [7, 7], 0, 5], press: [[0, 1], [1, 0], [6.4, 6.2], 1]
 })
 export const square = what => !/^(push|scratch|staff|case|hang|cramp)$/.test(what)          // the cuff sits square on the end of the sleeve, whichever way the hand goes. The others have their cuff's way from the move
 // The cuff's mouth: seen a little from the front, so one looks into it. c: its middle, a: the way the arm goes, n: across. half: how wide, deep: how far one sees in

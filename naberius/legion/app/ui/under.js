@@ -18,7 +18,7 @@ function before(t, top, low, side, short = false) {          // short: so little
 }
 // Round the elbow, from the outside of the upper arm to the underside of the forearm, in even steps. Bent as far as it goes the two are nearly opposite, and halving between them would cut the elbow off square
 const turning = (n, m) => { const from = atan2(n[1], n[0]), by = ((atan2(m[1], m[0]) - from) % (2 * PI) + 2 * PI) % (2 * PI); return [.12, .28, .44, .6, .76, .9].map(k => [cos(from + by * k), sin(from + by * k)]) }
-export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false, cut = 0}) {          // cut: how many dots before the wrist it ends, see wrist.js. gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
+export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false, cut = 0, shade = false}) {          // shade: the cuff's shadow lies on the sleeve below it. cut: how many dots before the wrist it ends, see wrist.js. gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
   const t = new Sheet(84, 84, -14, 102), {s: A, E, W, u, n, f, m} = shape(elbow, wrist, b), long = hypot(W[0] - E[0], W[1] - E[1]), high = hypot(E[0] - A[0], E[1] - A[1]), shut = max(0, min(1, (-u[0] * f[0] - u[1] * f[1] - .25) / .4)), z = 1 - .2 * shut          // shut: the arm is bent far more than a right angle. Then the elbow is a point under tight cloth
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [50, -81 - b]]
   const tip = cut ? go(W, f, cut) : W, whole = edge && tip[1] < E[1] - 25.5 && (tip[0] - E[0]) * n[0] + (tip[1] - E[1]) * n[1] > -6, full = whole ? some((E[0] - 50) / 5, 0, 2.6) : 0          // full: folded that far and held outwards, the upper arm swells beside the forearm
@@ -38,6 +38,7 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = fal
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + (whole ? 4 : 1) && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
+  if (shade) for (const [u, w, lift] of [[-9.4, 8, -4.4], [-10.4, 7.4, -3.4]]) for (let k = -w; k <= w; k += .5) { const [x, y] = go(W, m, k, f, u), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy); if (t.has(X, Y) && t.data[(Y * t.w + X) * 4] === M.coat) t.put(X, Y, M.coat, 0, 0, lift) }
   if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1, WRIST.on && long < 26)
   return t
 }
