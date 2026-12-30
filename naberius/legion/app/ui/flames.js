@@ -2,12 +2,11 @@
 // In a draught it leans, gets long and thin, ducks, comes back past its middle and settles. Every flame has a weight, a size and a mood of its own, and feels the air where it stands.
 import {MAT as M, Sheet, grain, soft} from "./paint.js"
 import {GROUPS, gust} from "./candles.js"
-// How a flame stands on its wick: a drop, widest a third of the way up, that comes to a point at both ends. 1 is the edge, 4 the core. Real ones side by side are never the same, so there are five:
-// calm and slender, leaning to the right, bent to the left, fluttering to the left with its belly on the other side, and a low broad one that nearly drowns in its own wax. The foot is the last row and stands on the wick
+// How a flame stands on its wick: a drop, widest a third of the way up, that comes to a point at both ends. 1 is the edge, 4 the core. Real ones side by side are never the same, so there are four:
+// calm and slender, leaning to the right, leaning to the left, and a low broad one that nearly drowns in its own wax. The foot is the last row and stands on the wick
 const FORMS = {
-  1: ["..1..|..2..|.232.|.343.|.343.|..3..", "...1.|...2.|..33.|.243.|.343.|..3..", ".1...|.2...|.33..|.342.|.343.|..3..", "1....|.2...|.23..|.343.|.243.|..3..", "..1..|.232.|.343.|..3.."],          // the small ones, as they stand on thin candles
-  2: ["...1...|...2...|...3...|..232..|..343..|.23432.|.24442.|.24442.|..343..", "....1..|....2..|...32..|..233..|..344..|.24442.|.24442.|.24443.|..343..", "..1....|..2....|..23...|..332..|..443..|.24442.|.24442.|.34442.|..343..",
-    ".1.....|..2....|..23...|..343..|..2443.|..2444.|..2443.|..343..|...3...", "...1...|..23...|..343..|.24442.|..343.."]}          // on the thick ones, and wherever the letter's colour burns
+  1: ["..1..|..2..|.232.|.343.|.343.|..3..", "...1.|...2.|..33.|.243.|.343.|..3..", ".1...|.2...|.33..|.342.|.343.|..3..", "..1..|.232.|.343.|..3.."],          // the small ones, as they stand on thin candles
+  2: ["...1...|...2...|...3...|..232..|..343..|.23432.|.24442.|.24442.|..343..", "....1..|....2..|...32..|..233..|..344..|.24442.|.24442.|.24443.|..343..", "..1....|..2....|..23...|..332..|..443..|.24442.|.24442.|.34442.|..343..", "...1...|..23...|..343..|.24442.|..343.."]}          // on the thick ones, and wherever the letter's colour burns
 for (const k in FORMS) FORMS[k] = FORMS[k].map(t => t.split("|"))
 // The same one lower or longer: its foot and its tip stay, what's between them is pressed together or drawn out
 const tall = (r, n) => Array.from({length: n}, (_, j) => r[n < 2 ? 0 : Math.round(j * (r.length - 1) / (n - 1))])
@@ -16,9 +15,9 @@ export const LEAST = 2, MOST = {1: 8, 2: 12}, REST = {1: 5, 2: 9}
 const GAIN = 1.1, LOST = .5, WIDE = 2.7, SLOW = .011
 const VALUE = {1: -1, 2: .8, 3: 2, 4: 4}
 // size: 1 or 2. high: how many points. tip: how far it leans at the top, in points; the foot doesn't move. torn: its tip has just come off and goes up by itself. own: it burns in the letter's colour
-// form: which of the five it is. lick: the fire flows: a bulge wanders up, from the foot to the tip; which row it's in, counted from the foot, below 0 on the left side
+// form: which of the four it is. lick: the fire flows: a bulge wanders up, from the foot to the tip; which row it's in, counted from the foot, below 0 on the left side
 export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, form = 0}) {
-  const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 4 ? Math.round(high * (size > 1 ? .56 : .8)) : high), rows = tall(FORMS[size][n < 4 ? 0 : form], n), mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
+  const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 3 ? Math.round(high * (size > 1 ? .56 : .8)) : high), rows = tall(FORMS[size][n < 4 ? 0 : form], n), mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
   for (let j = 0; j < n; j++) {
     const x = at(j), r = rows[n - 1 - j], gap = Math.abs(x - was) - 1, cells = [...r].map((c, i) => [i - mid + x, c]).filter(([, c]) => c !== "."); was = x
     if (Math.abs(lick) === j && j) { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" }
@@ -31,7 +30,7 @@ export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, f
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v) }
 // How a flame stands when nobody has moved the air yet
 // Which form each has: beside each other never the same, and more of them lean to the left, for the air of the cave goes that way
-const FORM = [[0, 0, 2, 1, 2], [2, 0, 3, 1, 4], [2, 0], [0, 2], [3, 0, 1], [0, 2, 1], [0, 4], [2, 0], [0]]
+const FORM = [[0, 0, 2, 1, 2], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
 // dead: it burnt out long ago (the fifth number in GROUPS) and has no part in the light of its group
 const born = (i, k, h, w, dead) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, form: FORM[i][k], high: REST[size], tip: 0, torn: 0, lick: 0, spark: false, dead: !!dead, out: !!dead} }
 export const still = GROUPS(0, 0).map((g, i) => g.list.map(([, , h, w, dead], k) => born(i, k, h, w, dead)))
