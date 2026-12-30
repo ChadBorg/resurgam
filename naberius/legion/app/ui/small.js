@@ -24,7 +24,7 @@ function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
 // The sign of a kind of file or of a tool. head: whose colour it has, "" for gold
-export const sign = (name, head = "") => { const c = cut(11, 11, "sign"); c.dataset.sign = SIGN[name] ? name : "other"; c.dataset.head = head; return shine(c, 0) }
+export const sign = (name, head = "") => { const c = cut(11, 11, "sign"); c.dataset.sign = SIGN[name] ? name : "other"; c.dataset.head = HOT[head] ? head : ""; return shine(c, 0) }
 export const shine = (c, lit) => { if (!c || c.lit === lit) return c; c.lit = lit; const h = c.dataset.head; return carve(c, SIGN[c.dataset.sign], [{"#": "#71665f", "-": "#3a323b", "+": h ? tone(h, 3) : "#7a5a26"}, {"#": "#978a7e", "-": "#4a404b", "+": h ? tone(h, 4) : "#a87c34"}, {"#": h ? HOT[h] : "#e0a850", "-": h ? tone(h, 4) : "#8a5f2c", "+": h ? line(h) : "#ffd772"}][lit], {lit, head: h, name: c.dataset.sign + h + lit}) }
 const HOT = {box: "#e0665c", go: "#74aef0", thor: "#5fd09a"}
 // The seal of a device. how: "off", "" for there, "open" for the one whose files these are, "lit" where the candle stands

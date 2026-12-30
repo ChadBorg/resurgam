@@ -1,10 +1,10 @@
 """Legion renews itself on the PC: tries legion/renew.py and legion/keep.py with a key of its own, a pretend repo on this computer and the real legion.py.
 Nobody but the holder of the key brings anything in, a new one that doesn't run goes again, and whenever the power goes it is the whole old one or the whole new one."""
-import base64, contextlib, errno, hashlib, http.server, importlib.util, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
+import atexit, base64, contextlib, errno, hashlib, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 top = tempfile.mkdtemp(prefix="legion-renew-")
-os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere",
-                  PATH=f"{here}/apart:{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
+os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere", **{n: f"{top}/home" for n in ("USERPROFILE", "LOCALAPPDATA", "APPDATA")},
+                  PATH=f"{here}/apart{os.pathsep}{os.environ['PATH']}", SYSTEMCTL_SAID=f"{top}/systemctl", DBUS_SESSION_BUS_ADDRESS="unix:path=/nowhere")      # never the real services of whoever runs this
 for n in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NABERIUS_ERRAND", "NABERIUS_LEGION", "NABERIUS_KEEPER"):
     os.environ.pop(n, None)
 sys.dont_write_bytecode = True
@@ -134,6 +134,11 @@ def tree(at):
     return out
 
 
+def read(at):
+    with open(at, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load(name, at):
     made = importlib.util.spec_from_file_location(name, at); m = importlib.util.module_from_spec(made); made.loader.exec_module(m); return m
 
@@ -243,7 +248,14 @@ p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
 p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
+want("the app hears whether the PC got there at all", p.r.ask("app")["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app")["looked"], False); p.r.get = real
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
+publish(two, 2, APK); p = pc(); p.r.look(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
+want("somebody asks while it is just looking once more: told what the last look found", told, ["Version 1.0.2 is here. It goes in as soon as nothing is being copied or worked on."])
+p = pc(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
+want("somebody asks during the very first look: it's just looking", told, ["I'm just looking for the first time since I started. This PC has version 1.0.1, from 29 December."])
+shutil.rmtree(repo); p = pc(); p.r.look(); first = p.r.words(); told = []; real_fetch = p.r.fetch; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
+want("a look that has failed is told as that, also while it looks again", [first, *told], ["I can't get to the new versions right now. This PC has version 1.0.1, from 29 December."] * 2)
 publish(one, 1); p = pc(update=False); p.r.start(); p.r.ask("box"); publish(two, 2, APK); p.r.ask("app"); time.sleep(.4); want("a wish while there was nothing newer doesn't count for a later one", (p.r.ready(), p.box.left), (2, None))
 p.box.idle = False; p.r.ask("box"); p.r.wish(False); p.box.idle = True; time.sleep(.4); want("a wish ends with the switch", p.box.left, None); p.box.bye.set()
 p = pc(files(0)); asked.clear(); p.r.start(); time.sleep(.5); want("somebody's own trial is left alone", (asked, p.box.left), ([], None)); p.box.bye.set()
@@ -325,6 +337,31 @@ cut_everywhere("putting it in", lambda s: s.put())
 def in_trial(app, state):
     M, s = fresh(app, state); s.put(); s.held.close(); assert tree(app) == three
 cut_everywhere("going back", lambda s: s.back("broke off"), in_trial)
+def by_setup(app, state):
+    """As the setup has it: beside Legion's own folder, and without the list."""
+    shutil.rmtree(app + ".new", ignore_errors=True); os.rename(f"{state}/updates/new", app + ".new"); os.unlink(app + ".new/latest")
+cut_everywhere("the setup puts it in", lambda s: s.take(s.app + ".new"), by_setup)
+def in_trial_again(app, state): in_trial(app, state); [put(f"{app}.new/{k}", v) for k, v in three.items()]
+cut_everywhere("the setup puts it in once more while it's on trial", lambda s: s.take(s.app + ".new"), in_trial_again)
+cut_everywhere("the setup takes it out again", lambda s: s.out(), in_trial)
+app, state = fetched(one, three, 3); by_setup(app, state); M, s = fresh(app, state); s.take(app + ".new")
+want("the setup's one is on trial, too", (tree(app) == three, s.now()["step"], os.path.exists(app + ".new")), (True, "trial", False))
+for k, v in files(4).items(): put(f"{app}.new/{k}", v)
+s.take(app + ".new"); want("one more before that one has proven itself", (K.number(app), s.now()["step"]), (4, "trial")); s.back("broke off")
+want("then the way back leads to the last one that ran", (tree(app) == one, s.now()["never"]), (True, [4]))
+for k, v in files(4).items(): put(f"{app}.new/{k}", v)
+s.take(app + ".new"); want("the person may try that one again", K.number(app), 4); s.held.close()
+app, state = place(one); [put(f"{app}.new/{k}", v) for k, v in two.items()]; M, s = fresh(app, state); done, which = [], {os.stat(f"{app}.new/{k}").st_ino for k in two}
+M.os = types.SimpleNamespace(**{**{k: getattr(os, k) for k in dir(os) if not k.startswith("__")}, "fsync": lambda n: done.append(os.fstat(n).st_ino), "replace": lambda a, b: (done.append("in") if os.path.dirname(b) == app else None, os.replace(a, b))[1]})
+s.take(app + ".new"); want("what the setup brings is on the disk before the first of it goes in", (which <= {*done[:done.index("in")]}, len(which) == len(two), K.number(app)), (True, True, 2)); s.held.close()
+def by_hand(what, new=None): return subprocess.run([sys.executable, "-I", (new or app) + "/keep.py", what, app, state], capture_output=True, text=True, timeout=60).stdout.strip()
+want("taken out again by the setup", (by_hand("out"), tree(app) == one, by_hand("out")), ("done", True, "not done"))
+for k, v in {**files(5), "keep.py": b"import nowhere\n"}.items(): put(f"{app}.new/{k}", v)
+M, s = fresh(app, state); s.take(app + ".new"); want("a keeper that doesn't run isn't let in by the setup either", (tree(app) == one, s.now()["step"]), (True, "")); s.held.close()
+nameless = files(6); del nameless["version.json"]; [put(f"{app}.new/{k}", v) for k, v in nameless.items()]
+want("one without a number doesn't take the number of the one before", (by_hand("in", app + ".new"), tree(app) == nameless, K.number(app)), ("done", True, 0))
+shutil.rmtree(app); shutil.rmtree(state); [put(f"{app}.new/{k}", v) for k, v in one.items()]
+want("the very first one: nothing to go back to, so no trial", (by_hand("in", app + ".new"), tree(app) == one, read(f"{state}/updates/now.json")["step"]), ("done", True, ""))
 app, state = fetched(one, three, 3); M, s = fresh(app, state); s.put(); s.back("broke off")
 want("gone back: that number never again, and what it brought along is gone", (tree(app) == one, s.now()["never"], s.now()["step"]), (True, [3], ""))
 for k, v in {**three, "latest": blob(listed(three, 3))}.items(): put(f"{state}/updates/new/{k}", v)
@@ -340,7 +377,125 @@ app, state = fetched(); M, s = fresh(app, state); first, second = s, M.Swap(app,
 app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); s.mend(); want("the setup put another one there meanwhile: that one stays", (K.number(app), s.now()["step"]), (7, ""))
 
 
+# ------------------------------------------------ the keeper on a full disk: what it can't write down never ends it
+class Full(io.FileIO):
+    def write(self, _): raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def full_note(path, mode="r", buffering=-1, **k):
+    if not str(path).endswith("broke-off.txt"):
+        return open(path, mode, buffering, **k)
+    return Full(path, mode.replace("b", "")) if buffering == 0 else io.BufferedWriter(Full(path, mode.replace("b", "")))
+
+
+def kept(M, *a, **k):
+    """What the keeper says when it ends: nothing, or what it broke off with."""
+    try:
+        M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, pauses=(0,), **k)
+    except Exception as problem:
+        return type(problem).__name__
+
+
+ends = lambda code: f"import sys; sys.exit({code})\n".encode()
+app, state = fetched(good := {**one, "legion.py": ends(0)}, {**two, "legion.py": ends(3)}); M, s = fresh(app, state); s.put(); M.open = full_note
+want("a full disk, and the new one breaks off: the old one is back all the same", (kept(M, swap=s), tree(app) == good, s.now()["step"], s.now()["never"]), (None, True, "", [2])); s.held.close()
+app, state = fetched({**one, "legion.py": b"import os, sys; at = __file__ + '.once'; there = os.path.exists(at); open(at, 'w').close(); sys.exit(0 if there else 3)\n"}); M, s = fresh(app, state); M.open = full_note
+want("a full disk, and Legion breaks off: it is started again", (kept(M, swap=s), os.path.exists(f"{app}/legion.py.once")), (None, True)); s.held.close()
+app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); M.safe = lambda *_: Full(os.devnull, "w").write(b"")
+want("a full disk, and the setup put another one there while one was on trial: that one stays", (kept(types.SimpleNamespace(keep=lambda *a, **k: s.mend())), K.number(app), s.now()["step"]), (None, 7, "")); s.held.close()
+app, state = fetched({**one, "legion.py": b"import os, sys; at = __file__ + '.once'; there = os.path.exists(at); open(at, 'w').close(); sys.exit(0 if there else 3)\n"}, {**two, "legion.py": ends(3)}); M, s = fresh(app, state); s.put(); s.note(step="in"); real_now, shut = s.now, [2]
+def unread(): shut[0] -= 1; return {**real_now(), "step": ""} if shut[0] >= 0 else real_now()
+s.now = unread; want("cut off half-way in, and the note about it can't be read at first: mended before the next try", (kept(M, swap=s), K.number(app)), (None, 1)); s.held.close()
+for odd in (b'{"step": "back", "number": 2, "added": null}', b'{"step": "in", "number": "2", "added": 5, "never": {}}', b'{"step": ["in"], "later": "soon"}', b'[1]', bytes(50), b'{"step": "tri'):
+    app, state = fetched({**one, "legion.py": ends(0)}); M, s = fresh(app, state); put(f"{state}/updates/now.json", odd); want(f"a note that makes no sense: {odd!r}", (kept(M, swap=s), K.number(app), M.Swap.now(s)["step"]), (None, 1, "")); s.held.close()
+
+
+# ------------------------------------------------ another program holds the settings, or they are damaged
+L = load("legion", f"{place(one)[0]}/legion.py"); L.home = lambda: state
+def holding(seconds):
+    """From now on another program holds settings.json for so long, on a pretend clock. Gives how long that is by now."""
+    now = [0.0]
+    def on(s): now[0] += s
+    def opened(path, *a, **k):
+        if str(path).endswith("settings.json") and now[0] < seconds:
+            raise PermissionError(errno.EACCES, "held")
+        return open(path, *a, **k)
+    L.open, L.time = opened, types.SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0], "sleep": on}); return now
+def ran(*words):
+    with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), "utf-8")): return L.main(list(words))
+def logged():
+    with open(f"{state}/log.txt", encoding="utf-8") as f: return [line[20:].strip() for line in f]
+app, state = place(one); put(f"{state}/settings.json", closed := b'{"head": "box", "look": false}')
+now = holding(40); want("held for a while: it waits", (L.known(state, 50), 40 <= now[0] < 42), (({"head": "box", "look": False}, ""), True))
+holding(1e9); want("held for longer: it ends, but not as if there were another one", (ran("run"), ran("run"), logged()), (76, 76, [L.HELD]))
+holding(1e9); want("and the setup writes no new ones over them", (ran("setup", "box", "--folder", f"{state}/docs"), tree(state)["settings.json"]), (76, closed)); holding(0)
+real_windows, L.WINDOWS = L.WINDOWS, True; put(f"{state}/settings.json", bytes(30))
+want("damaged, and at the next start", (ran("run"), L.read(f"{state}/settings.json")["look"], ran("run"), logged()), (76, False, 76, [L.HELD, L.DAMAGED]))
+L.WINDOWS = real_windows; want("the setup makes new ones", (ran("setup", "box", "--folder", f"{state}/docs"), L.known(state)[0]["head"], L.known(state)[1], L.known(state)[0]["look"]), (0, "box", "", False))
+L.WINDOWS = True; L.gone(f"{state}/settings.json"); want("not linked at all, with a damaged one from long ago: nothing to say", (ran("run"), len(logged()), os.path.exists(f"{state}/settings.json.broken")), (0, 2, True)); L.WINDOWS = real_windows
+
+
+def rounds(ends, settings, trial, hello=lambda n: {}, aside=None, keys=None):
+    """Legion ends with these, one after the other. (the pauses between, which version is there, step, never)"""
+    global app, state
+    n = f"import os, sys; at = __file__ + '.n'; n = os.path.getsize(at) if os.path.exists(at) else 0; open(at, 'a').write('x'); sys.exit({ends!r}[n])\n".encode()
+    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); waited = []
+    if settings is not None: put(f"{state}/settings.json", settings)
+    if aside is not None: put(f"{state}/settings.json.broken", aside)
+    if keys is not None: put(f"{state}/keys.json", keys)
+    if trial: s.put()
+    done = lambda: os.path.getsize(f"{app}/legion.py.n") if os.path.exists(f"{app}/legion.py.n") else 0
+    def wait(seconds):
+        waited.append(seconds)
+        if len(waited) > 8: raise StopIteration        # it would go on for ever
+    s.hello = lambda: hello(done())
+    with contextlib.suppress(StopIteration): M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, wait=wait, swap=s)
+    s.held.close()
+    return waited, M.number(app), s.now()["step"], s.now()["never"]
+there = lambda last: lambda n: {"legion": 1, "number": 2} if n >= last else {}
+want("on trial, and it can't get at its settings: the new one stays, and it is tried again", rounds([76, 76, 76, 0], b"", True, there(4)), ([3, 10, 30], 2, "trial", []))
+want("on trial, and it only says so, the settings are fine: the old one is back", rounds([76] * 5 + [0], b'{"head": "box"}', True, there(6))[1:], (1, "", [2]))
+want("0, but nobody answers: not another one, so it is started again", rounds([0, 0, 0], b'{"head": "box"}', False, there(3))[0], [3, 10])
+want("0, and the settings were damaged: the same", rounds([0, 0], bytes(9), False, there(2))[0], [3])
+want("0, and this PC isn't linked: that's all", rounds([0], None, False)[0], [])
+want("nor with damaged ones that were put aside long ago", (rounds([0], None, False, aside=b"x")[0], rounds([0], None, False, aside=b"x", keys=b'{"box": {}}')[0]), ([], []))
+want("put aside by an older version, with a device that is linked: it is started again", rounds([0, 0, 0], None, False, there(3), aside=b"x", keys=b'{"box": {}, "go": {}}')[0], [3, 10])
+
+
+# ------------------------------------------------ the first ten minutes, on a pretend clock
+def trial(answers, begun=0, asleep=None, ends=None):
+    """Watched from `begun` seconds after the keeper came: (what it says, minutes until then, how often it asked). answers: from when to when it does. asleep: the PC is, from then on, for so long. ends: when it breaks off."""
+    app, state = fetched(); M, _ = fresh(app, state); _.held.close(); now, asked, slept = [5000.0], [0], [0]
+    def on(seconds):
+        now[0] += seconds
+        if asleep and not slept[0] and now[0] >= 5000 + asleep[0]:
+            slept[0] = asleep[1]; now[0] += slept[0]
+    M.time = types.SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0], "sleep": on})
+    s = M.Swap(app, state, port=1, steady=600, pause=3); s.note(step="trial", number=2); now[0] += begun; start = now[0]
+    def hello():
+        asked[0] += 1
+        return {"legion": 1, "number": 2} if any(a <= now[0] - start < b for a, b in answers) else {}
+    s.hello = hello; p = types.SimpleNamespace(poll=lambda: 1 if ends is not None and now[0] - start >= ends else None, returncode=1)
+    why = s.watch(p); s.held.close(); return why, round((now[0] - start - slept[0]) / 60), asked[0]
+always, later = (0, 1e9), 86400
+want("ten minutes, then it stays", trial([always], later), ("", 10, 200))
+want("the PC sleeps eight hours in between: that isn't time in which it has shown anything", trial([always], later, asleep=(later + 60, 28800))[:2], ("", 10))
+want("it never answers", trial([], later), ("didn't answer", 1, 20))
+want("it never answers, on a PC that has just started: also back, only later", trial([]), ("didn't answer", 5, 100))
+want("a PC that has just started, and it takes its time", trial([(200, 1e9)])[0], "")
+want("but once it has answered, it may not fall silent for long", trial([(0, 60)])[:2], ("didn't answer", 2))
+want("it breaks off", [trial([always], b, ends=30)[0] for b in (0, later)], ["broke off"] * 2)
+
+
 # ------------------------------------------------ all of it: the real keeper with the real legion.py
+def bound(p):
+    """Windows: that program and all it starts from now on, as one thing. It ends with this test, however that ends. What this gives back ends it at once."""
+    import ctypes; k = ctypes.WinDLL("kernel32"); more = (ctypes.c_uint64 * 18)(); more[2] = 0x2000           # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, in JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    k.CreateJobObjectW.restype = ctypes.c_void_p; job = ctypes.c_void_p(k.CreateJobObjectW(None, None))
+    assert k.SetInformationJobObject(job, 9, more, ctypes.sizeof(more)) and k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle)))
+    return lambda: (k.TerminateJobObject(job, 1), k.CloseHandle(job))
+
+
 class Real:
     def __init__(self, all_=one, **settings):
         self.app, self.state = place(all_); self.port = port(); self.p = None
@@ -352,12 +507,13 @@ class Real:
 
     def on(self):
         self.p = subprocess.Popen([sys.executable, "-I", f"{self.app}/keep.py"], env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return self
+        self.end = bound(self.p) if os.name == "nt" else lambda pid=self.p.pid: os.killpg(pid, signal.SIGKILL)
+        atexit.register(self.off); return self
 
     def off(self):
-        """Like the power."""
-        with contextlib.suppress(OSError):
-            os.killpg(self.p.pid, signal.SIGKILL)
+        """Like the power. Also when this test breaks off."""
+        atexit.unregister(self.off); end, self.end = self.end, lambda: None
+        with contextlib.suppress(OSError): end()
         self.p.wait()
 
     def hello(self):
@@ -407,8 +563,10 @@ cannot = files(53); cannot["keep.py"] = cannot["keep.py"].replace(b"def keep(com
 want("version 53 runs, but its keeper can't keep anything: it isn't let in", (until(lambda: 53 in r.now().get("never", [])), until(lambda: r.hello().get("number") == 2), tree(r.app) == two, r.log().count("putting 1.5.3 in")), (True, True, True, 1))
 r.off(); r = Real(dies(1, b"        import threading; threading.Thread(target=time.sleep, args=(90,)).start()\n")).on(); publish(two, 2)
 want("something in the old one doesn't come to an end: the new one goes in all the same", until(lambda: r.hello().get("number") == 2), True); r.off()
-r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
-want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting 1.0.5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
+if os.name == "nt": print("Not on Windows: a folder nobody may write into. The rights of a folder mean something else there.")
+else:
+    r = Real().on(); until(lambda: r.hello().get("number")); os.chmod(r.app, 0o555); publish(files(5), 5); until(lambda: "couldn't be put in" in r.log()); time.sleep(3)
+    want("nobody may write there: the old one goes on, and it isn't tried in a circle", (r.hello().get("number"), r.log().count("putting 1.0.5 in"), tree(r.app) == one), (1, 1, True)); os.chmod(r.app, 0o755); r.off()
 r = Real(two).on(); until(lambda: r.hello().get("number"))
 publish(files(6), 6, APK); want("version 6 is fine again", (until(lambda: r.hello().get("number") == 6), until(lambda: "1.0.6 runs" in r.log())), (True, True))
 
@@ -421,7 +579,7 @@ want("it goes on trial once more, and stays", (until(lambda: "1.0.8 runs" in r.l
 second = subprocess.run([sys.executable, "-I", f"{r.app}/keep.py"], env=r.env, timeout=30); want("a second keeper ends and touches nothing", (second.returncode, r.hello()["number"]), (0, 8)); r.off()
 
 # ------------------------------------------------ what the app hears, and what free() means
-publish(files(2), 2, APK); app, state = place(one); L = load("legion", f"{app}/legion.py"); L.ALONE = True; box = L.Box(state, port=0, folder=f"{state}/docs", alone=True)
+publish(files(2), 2, APK); app, state = place(one); L = load("legion", f"{app}/legion.py"); L.ALONE = True; L.keep(f"{state}/settings.json", {"head": "box"}); box = L.Box(state, port=0, folder=f"{state}/docs", alone=True)
 threading.Thread(target=box.run, daemon=True).start(); until(lambda: box.renew)
 def signed(who, method, path, body=b""):
     import http.client

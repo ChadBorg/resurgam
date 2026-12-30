@@ -638,6 +638,8 @@ public class Robo {
 
     /** Another app's files. */
     public static final class Gallery extends android.content.ContentProvider {
+        static int deleted;                             // like an app that shares with the right to write
+
         @Override public boolean onCreate() {
             return true;
         }
@@ -668,11 +670,68 @@ public class Robo {
         }
 
         @Override public int delete(Uri u, String a, String[] b) {
-            return 0;
+            deleted++;
+            return 1;
         }
 
         @Override public int update(Uri u, android.content.ContentValues v, String a, String[] b) {
             return 0;
+        }
+    }
+
+    /** Android's own list of what was downloaded, as far as the app may see it: all of it came from the app. */
+    public static final class Downloads extends android.content.ContentProvider {
+        final java.util.TreeMap<Long, android.content.ContentValues> rows = new java.util.TreeMap<>();
+        boolean strict;                                 // takes no condition when something is to be deleted
+
+        @Override public boolean onCreate() {
+            return true;
+        }
+
+        void row(String folder, int pending, long added) {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("relative_path", folder);
+            v.put("is_pending", pending);
+            v.put("date_added", added);
+            insert(Uri.parse("content://media/external/downloads"), v);
+        }
+
+        @Override public android.database.Cursor query(Uri u, String[] want, String a, String[] b, String c) {
+            android.database.MatrixCursor m = new android.database.MatrixCursor(want);
+            if (u.getLastPathSegment().equals("downloads")) {
+                want("asked only for old halves in the app's own folder", a, "relative_path=? AND is_pending=1 AND date_added<?");
+                rows.forEach((id, v) -> {
+                    if (v.getAsString("relative_path").equals(b[0]) && v.getAsInteger("is_pending") == 1 && v.getAsLong("date_added") < Long.parseLong(b[1])) m.addRow(new Object[] {id});
+                });
+                return m;
+            }
+            android.content.ContentValues v = rows.get(android.content.ContentUris.parseId(u));
+            Object[] row = new Object[want.length];
+            for (int i = 0; i < want.length; i++) row[i] = v == null ? null : v.get(want[i]);
+            if (v != null) m.addRow(row);
+            return m;
+        }
+
+        @Override public String getType(Uri u) {
+            return null;
+        }
+
+        @Override public Uri insert(Uri u, android.content.ContentValues v) {
+            rows.put(rows.size() + 1L, new android.content.ContentValues(v));
+            return android.content.ContentUris.withAppendedId(u, rows.size());
+        }
+
+        @Override public int delete(Uri u, String a, String[] b) {
+            if (strict && a != null) throw new IllegalArgumentException(a);
+            long id = android.content.ContentUris.parseId(u);
+            if (!rows.containsKey(id) || "is_pending=1".equals(a) && rows.get(id).getAsInteger("is_pending") != 1) return 0;
+            rows.remove(id);
+            return 1;
+        }
+
+        @Override public int update(Uri u, android.content.ContentValues v, String a, String[] b) {
+            rows.get(android.content.ContentUris.parseId(u)).putAll(v);
+            return 1;
         }
     }
 
@@ -700,6 +759,38 @@ public class Robo {
                 return false;
             }
         }, 4);
+    }
+
+    /** How often. It waits until it is as often as that, and no longer than it takes. */
+    private int times(Check.World w, String what, int often) throws Exception {
+        until(() -> {
+            try {
+                return w.ask("pressed").toString().split(what, -1).length - 1 >= often;
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        }, 3);
+        return w.ask("pressed").toString().split(what, -1).length - 1;
+    }
+
+    /** A key of a real keyboard. */
+    private static KeyEvent letter(int what, int code, int scan) {
+        long now = android.os.SystemClock.uptimeMillis();
+        KeyEvent e = new KeyEvent(now, now, what, code, 0, 0, 7, scan, 0, android.view.InputDevice.SOURCE_KEYBOARD);
+        shadowOf(e).setDevice(new android.view.InputDevice(7, 1, 0, "a real keyboard", 1, 1, "keys", true, android.view.InputDevice.SOURCE_KEYBOARD, android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC, null, false, false, false, false, false));
+        return e;
+    }
+
+    /** A real mouse over the picture. held: its buttons */
+    private static android.view.MotionEvent mouse(int what, int held) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties p = new android.view.MotionEvent.PointerProperties();
+        p.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE;
+        android.view.MotionEvent.PointerCoords c = new android.view.MotionEvent.PointerCoords();
+        c.x = 961;
+        c.y = 600;
+        c.pressure = 1;
+        return android.view.MotionEvent.obtain(now, now, what, 1, new android.view.MotionEvent.PointerProperties[] {p}, new android.view.MotionEvent.PointerCoords[] {c}, 0, held, 1, 1, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0);
     }
 
     /** The screen of a pretend Go behind the page: SIGHT's rig sends, Robolectric's pretend decoder hands through. */
@@ -752,6 +843,54 @@ public class Robo {
             want("a finger", pressed(world, "17 000080008000") || pressed(world, "17 00007fff7fff") || pressed(world, "17 000080007fff"));
             want("and gone again", pressed(world, "17 0200ffff0000"));
             KeyEvent a = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A);
+            want("the Go's desktop: the controller is a mouse", droid.shell.sight.state().optString("hand"), "mouse");
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("whose left button is B", pressed(world, "18 020000000000"));
+            cave.windowFocusChanged(false);
+            idle(300);
+            want("the other window lost them only to this one: nothing happens", !pressed(world, "18 030000000000"));
+            main.windowFocusChanged(false);
+            idle(300);
+            want("somebody else has the buttons now, so nobody will say that it's let go of: it is", pressed(world, "18 030000000000"));
+            main.windowFocusChanged(true);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("let go of while nobody here heard it: the next press counts", times(world, "18 020000000000", 2), 2);
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", true)).toString()));
+            want("a question comes up over it: let go of", times(world, "18 030000000000", 2), 2);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
+            p.postMessage(new WebMessage(Text.object("do", "veil", "with", Text.object("on", false)).toString()));
+            until(() -> !droid.shell.veiled, 3);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B));
+            want("and after the question the first press counts", times(world, "18 020000000000", 3), 3);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B));
+            want("and its end, too", times(world, "18 030000000000", 3), 3);
+
+            main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_W, 17));
+            top.dispatchTouchEvent(mouse(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.BUTTON_SECONDARY));
+            want("a real keyboard goes over there, too", times(world, "20 001101", 1), 1);
+            want("and a real mouse", times(world, "17 0b00", 1), 1);
+            main.windowFocusChanged(false);
+            idle(300);
+            want("the app is gone while a letter is held: it's let go of", times(world, "20 001100", 1), 1);
+            want("and so is the button of the mouse", times(world, "18 050000000000", 1), 1);
+            main.windowFocusChanged(true);
+
+            droid.shell.sight.set(Text.object("hand", "pad"));
+            clear(p);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A));
+            want("X and A are held in a game", pressed(world, "16 00000005"));
+            p.postMessage(new WebMessage(Text.object("do", "set", "with", Text.object("swapab", true)).toString()));
+            until(() -> droid.shell.buttons.swapab, 3);
+            idle(100);
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A));
+            main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X));
+            idle(300);
+            String[] pads = java.util.Arrays.stream(world.ask("pressed").toString().split("\n")).filter(x -> x.startsWith("16 ")).toArray(String[]::new);
+            want("A and B change places meanwhile: nothing stays pressed", pads[pads.length - 1].trim(), "16 0000000000000000000000000000");
+            p.postMessage(new WebMessage(Text.object("do", "set", "with", Text.object("swapab", false)).toString()));
+            until(() -> !droid.shell.buttons.swapab, 3);
+            idle(100);
             clear(p);
             main.get().dispatchKeyEvent(a);
             want("a button goes over there", pressed(world, "16 00000001"));
@@ -1015,6 +1154,20 @@ public class Robo {
         want("the rest of the way in one piece, and up", sh.getGesturesDispatched().size() == 2 && !sh.getGesturesDispatched().get(1).description().getStroke(0).willContinue());
         sh.getGesturesDispatched().get(1).callback().onCompleted(null);
         idle(0);
+        for (int i = 0; i < 6; i++) Touch.point(i % 2 == 0 ? 0 : 2, 1, 1000 * (i / 2 + 1), 1000);        // the line held them back, and now all of them are here at once
+        idle(0);
+        StringBuilder down = new StringBuilder(), up = new StringBuilder();
+        for (int i = 2; i < sh.getGesturesDispatched().size(); i++) {
+            android.graphics.Path way = sh.getGesturesDispatched().get(i).description().getStroke(0).getPath();
+            android.graphics.RectF at = new android.graphics.RectF();
+            way.computeBounds(at, true);
+            String where = Math.round(at.left / Wide.of(app.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(0)).x * 65.536) + " ";
+            if (down.indexOf(where) < 0) down.append(where);
+            if (!sh.getGesturesDispatched().get(i).description().getStroke(0).willContinue()) up.append(where);
+            sh.getGesturesDispatched().get(i).callback().onCompleted(null);
+            idle(0);
+        }
+        want("three quick taps that come all at once are three taps, in their order", down + "| " + up, "1 2 3 | 1 2 3 ");
         Touch.press(158, true);
         Touch.press(158, false);
         Touch.press(172, true);
@@ -1056,6 +1209,7 @@ public class Robo {
         main.newIntent(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, some));
         o = offer(p);
         want("only what may be read, under a clean name", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optJSONArray("files").optJSONObject(0).optString("kind"), "1 x gpj.exe program");
+        want("and that the others are missing stands on the page", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read 6 of the 7 files, so they're left out.")), 3));
 
         clear(p);
         main.newIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/a?b").putExtra(Intent.EXTRA_SUBJECT, "A page/with\na name"));
@@ -1359,6 +1513,57 @@ public class Robo {
         idle(0);
     }
 
+    /** Android lets the app delete what it once brought, and what came with the right to write. The app may only clear away its own halves. */
+    @Test public void whatIsTheOwners() throws Exception {
+        Robolectric.setupContentProvider(Gallery.class, "gallery");
+        Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
+        Gallery.deleted = 0;
+        Store s = new Store(app);
+        String half = s.begin("half.bin", false), whole = s.begin("whole.bin", false);
+        want("a whole one", s.finish(whole, "whole.bin", 0) + " " + list.rows.size(), "whole.bin 2");
+        s.drop(whole);
+        s.drop("content://gallery/holiday");
+        want("whatever address it's asked to clear away: nothing whole goes, nobody else's", list.rows.size() + " " + Gallery.deleted, "2 0");
+        app.getSharedPreferences("halves", Context.MODE_PRIVATE).edit().putString("refs", whole + "\n" + half).commit();       // the app ended before it was noted that one became whole
+        s = new Store(app);
+        s.drop(whole);
+        s.drop(half);
+        want("after a new start only the half goes", list.rows.keySet().toString(), "[2]");
+
+        // shared without a length, and there is no room to write it down
+        File open = new File(app.getCacheDir(), "open");
+        want("no room", !open.exists() && open.createNewFile());
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        main.newIntent(new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/closed")));
+        idle(0);
+        Thread.sleep(300);
+        idle(0);
+        want("it says so", heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read what was shared.")));
+        want("and the original is still there", Gallery.deleted, 0);
+        want("", open.delete());
+        main.pause().stop().destroy();
+        idle(0);
+    }
+
+    /** At the start old halves go, also where Android takes no condition for that. Nothing whole goes with them. */
+    @Test public void oldHalves() throws Exception {
+        Downloads list = Robolectric.setupContentProvider(Downloads.class, "media");
+        list.strict = true;
+        String own = "Download/Legion/";
+        list.row(own, 1, 1000);
+        list.row(own, 0, 1000);
+        list.row(own, 1, 1000);
+        list.row("Download/", 1, 1000);
+        Store s = new Store(app);
+        s.begin("new.bin", false);
+        list.rows.get(5L).put("date_added", 1000L);     // the clock was set back right after the start
+        s.sweep(java.util.Collections.singleton("content://media/external/downloads/3"));
+        want("only the old half goes: not a whole one, not one that is gone on with, not one elsewhere, not one that was begun just now", list.rows.keySet().toString(), "[2, 3, 4, 5]");
+    }
+
     @Test public void sharedAgainFromRecents() throws Exception {
         Robolectric.setupContentProvider(Gallery.class, "gallery");
         Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://gallery/holiday")).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
@@ -1630,7 +1835,7 @@ public class Robo {
         anew();
         want("once", version().optJSONArray("new").length(), 0);
 
-        // while somebody looks: it comes back, or says that it's new
+        // Android has ended the app over the switch, and it goes in before a screen is up again: it comes back, or says that it's new
         droid.put(new File("/work/two.apk"), true);
         new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
         Notification said = n.getActiveNotifications()[0].getNotification();
@@ -1660,6 +1865,123 @@ public class Robo {
         idle(0);
         want("nobody there to ask: said, not thrown at them", n.getActiveNotifications().length == 1 && shadowOf(app).getNextStartedActivity() == null);
         n.cancelAll();
+    }
+
+    /** The first moment of the new version: what it wants to open, and on which screen. */
+    private Intent back;
+
+    private String comes() {
+        shadowOf(app).clearNextStartedActivities();
+        new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        ShadowActivity.IntentForResult i = shadowOf(app).getNextStartedActivityForResult();
+        if (i != null) back = i.intent;
+        return i == null ? "nothing" : i.intent.getComponent().getShortClassName() + " " + ActivityOptions.fromBundle(i.options).getLaunchDisplayId();
+    }
+
+    /**
+     * "Apply new update": it goes in, opens again by itself and leads back to where the owner was. Whether Android really lets it open, only a real one can say. Its rule: yes if the owner allows it
+     * to lie over other apps (developer.android.com/guide/components/activities/background-starts, and ActivityStarter.shouldAbortBackgroundActivityStart of android13-release).
+     */
+    @Test @Config(shadows = {Reads.class, Mapped.class, Installs.class, Session.class}) public void comesBack() throws Exception {
+        Line.alone = true;
+        Session.said.clear();
+        Session.full = false;
+        installed(app, Reads.read("/work/one.apk", android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES | android.content.pm.PackageManager.GET_SIGNATURES));
+        shadowOf(app).grantPermissions("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION");
+        shadowOf(app.getPackageManager()).setCanRequestPackageInstalls(true);
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        anew();
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+        idle(0);
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        try (Check.World w = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", ask(p, "link", "code", (String) w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok") && until(() -> droid.shell.state().optBoolean("online"), 10));
+            org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 1 << 19, 1 << 19);
+            offers(w, 2, "/work/two.apk");
+            want("number 2 is here", ask(p, "update", "what", "look").optString("words"), "1.0.2 is ready.");
+            want("it may not lie over other apps: then it can't come back by itself, and the page knows", !version().optBoolean("returns", true));
+            while (shadowOf(main.get()).getNextStartedActivity() != null);
+            ask(p, "allow", "what", "sign");
+            idle(0);
+            Intent there = shadowOf(main.get()).getNextStartedActivity();
+            want("the way to the switch", there == null ? "" : there.getAction(), "android.settings.action.MANAGE_OVERLAY_PERMISSION");
+            clear(p);
+            main.pause().stop();                        // Android's page lies over the upper screen only
+            idle(0);
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+            main.start().resume();
+            want("switched on: the page hears of it when they are back", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("state") && m.optJSONObject("with").optJSONObject("version").optBoolean("returns")), 3));
+            ask(p, "update", "what", "now");
+            idle(0);
+            want("it goes in without a question", String.valueOf(Session.said), "[0 ]");
+        }
+        main.pause().stop().destroy();                  // Android ends it, and everything that was only in its memory
+        cave.pause().stop().destroy();
+        want("it opens again by itself, above", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        want("only once", comes(), "nothing");
+        anew();
+        want("the new number, still linked, and it's to open where the owner was", version().optInt("number") + " " + droid.shell.state().optBoolean("linked") + " " + version().optBoolean("open"), "2 true true");
+        anew();
+        want("also if they only open it later, by hand", version().optBoolean("open"));
+        main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        want("they had to open it themselves: nothing is promised for the next time", !version().optBoolean("proven", true));
+        main.pause().stop().destroy();
+        Intent own = back;
+        main = up(Robolectric.buildActivity(Main.class, own));
+        idle(0);
+        want("it opened by itself: from now on that can be promised", version().optBoolean("proven"));
+        RoboWebMessagePort q = page(main.get().sheet);
+        want("the page has opened there", ask(q, "update", "what", "opened").optBoolean("ok") && !version().optBoolean("open", true));
+
+        // they have gone on to something else while a copy held it up
+        android.app.NotificationManager n = app.getSystemService(android.app.NotificationManager.class);
+        cave = up(cave(shadowOf(main.get())));
+        main.pause().stop();
+        cave.pause().stop();
+        idle(0);
+        n.cancelAll();
+        droid.put(new File("/work/two.apk"), true);
+        want("they are in a game by now: nothing opens over it, it's only said", comes() + " " + n.getActiveNotifications().length, "nothing 1");
+        want("and that it can open by itself is still known", version().optBoolean("proven"));
+        n.cancelAll();
+        org.robolectric.shadows.ShadowPowerManager power = shadowOf(app.getSystemService(android.os.PowerManager.class));
+        power.turnScreenOn(false);
+        droid.put(new File("/work/two.apk"), false);
+        want("the screen goes off over that game: it goes in without a word, and nothing lies over the game afterwards", comes() + " " + n.getActiveNotifications().length, "nothing 0");
+        power.turnScreenOn(true);
+        main.start().resume();
+        cave.start().resume();
+        idle(0);
+        power.turnScreenOn(false);
+        main.pause().stop();
+        cave.pause().stop();
+        droid.put(new File("/work/two.apk"), false);
+        want("the screen went off over Legion: there it is again", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        app.getSharedPreferences("legion", Context.MODE_PRIVATE).edit().putString(Put.BACK, "1").commit();
+        want("over 1.1.5 with the screen off, which didn't know what lay over it: only said", comes(), "nothing");
+        power.turnScreenOn(true);
+
+        // a game above, Legion only below
+        main.start().resume();
+        cave.start().resume();
+        main.pause().stop();
+        idle(0);
+        droid.put(new File("/work/two.apk"), true);
+        want("a game is above: it opens below, where they were", comes(), ".Main " + low);
+        want("Android swallowed it this time: no promise any more until it has opened again", !version().optBoolean("proven", true));
+        droid.put(new File("/work/two.apk"), true);
+        ShadowDisplayManager.removeDisplay(low);
+        want("that screen is gone meanwhile: on the other one", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        app.getSharedPreferences("legion", Context.MODE_PRIVATE).edit().putString(Put.BACK, "1").commit();
+        want("over 1.1.5, which said it another way", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        cave.pause().stop().destroy();
+        main.destroy();
+        app.getSystemService(android.app.NotificationManager.class).cancelAll();
+        idle(0);
     }
 
     /** What Android does when that minute is over. */

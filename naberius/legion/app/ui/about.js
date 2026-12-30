@@ -7,6 +7,7 @@ import {Life, set} from "./room-life.js"
 import * as E from "./errand.js"
 import {paces} from "./paces.js"
 import {PACE_OUT, K} from "./walker.js"
+import {BEFORE, BEHIND, before, ways} from "./floor.js"
 import {becomes, returns, snaps, strikes, struck} from "./change.js"
 const PLANT = [-78, 7], LAP = -34, FAR = 27, HOME = {elbow: [60, -55], wrist: [54, -46]}
 // The room's shadows: where each one lives, and its way over the floor to a place. They come from wherever it's dark
@@ -37,7 +38,7 @@ function* unless(me, called, g) {
 // ---- a finger on him while he's about. x, y: from the ground before his chair. He stops as soon as both his feet are down, looks at you, and goes on with what he was doing. Gives whether it was on him
 const quick = me => me.flies || me.s.seals || me.s.column || me.s.grown > 0 || me.s.poured != null, stands_so = me => { const {goer: g, shelf: h} = me.s; return !quick(me) && (g ? !g.round && (g.t == null || g.t * 2 % 1 === 0) : h && !h.round) }
 function touches(me, x, y) {
-  const {s} = me, g = s.goer || s.shelf; if (g) { const k = large(g), a = Math.abs(x - (g.x ?? SHELF)) / k, b = (y - (g.y ?? -FAR)) / k; if (!(b < 6 && b > -128 && a < (b < -78 ? 46 : 27)) || (g.y ?? -FAR) < -9 && Math.abs(x) < 44) return false; if (!me.seen && !(me.time - me.gazed < 3)) me.seen = true; return true }          // where the chair hides him nobody can touch him
+  const {s} = me, g = s.goer || s.shelf; if (g) { const k = large(g), a = Math.abs(x - (g.x ?? SHELF)) / k, b = (y - (g.y ?? -FAR)) / k; if (!(b < 6 && b > -128 && a < (b < -78 ? 46 : 27)) || !before(g.y) && Math.abs(x) < 44) return false; if (!me.seen && !(me.time - me.gazed < 3)) me.seen = true; return true }          // where the chair hides him nobody can touch him
   if (s.away || s.stands == null || Math.abs(x) > 62 || y > 4 || y < -150) return false; for (const h of [s.left, s.right]) if (!h.ear) me.run((function* () { h.ear = .9; yield 3; h.ear = -.6; yield 5; h.ear = 0 })()); return true          // he's just getting up, or has his staff over his head: his ears have heard it
 }
 function* gazes(me) {
@@ -130,9 +131,18 @@ function* faces(me, list, each = 1) { const g = me.s.goer; for (const a of list)
 const hurry = me => !!me.wanted?.()
 // He turns round where he stands, over the side that looks at us
 function* round(me) { const g = me.s.goer, flip = !g.flip; yield* faces(me, [.2, .1], 2); g.flip = flip; yield* faces(me, [.1, .2], 2) }
-// Walks to x: first he looks that way, then he goes
-function* goes(me, x, o = {}) {          // x: how far to the side, or a whole place, see paces()
-  const {s} = me; if (s.shelf) yield* fromBooks(me); const g = s.goer, to = x.x ?? x; if (Math.abs(to - g.x) < 9 && x.y == null) return; if (to > g.x !== !!g.flip) yield* round(me); yield* faces(me, [.42, .56], 2); yield* paces(me, x, {each: 3, ...o}); yield* faces(me, [.56, .42], 2)
+// Out of the picture he goes on as he walks, a step a second: two of them from the one way to the other, nearer the one that's nearer to us, and the flames on that side feel him pass
+function* outside(me, at, stop) {
+  const d = at.x < 0 ? -1 : 1, list = [[.4, d < 0 ? 2 : 3, d], [.75, d < 0 ? 0 : 1, -d]]; if (!before(at.y)) list.reverse()
+  for (const [i, [loud, k, to]] of list.entries()) { yield* waits(i ? 24 : 17, stop); if (stop()) return; me.onSound?.("step", loud, .9 * d); bows(me, k, to) }
+}
+// The candles k bow to the side d and come back
+const bows = (me, k, d) => me.run((function* () { for (const [v, n] of [[d, 5], [0, 4], [-d, 3], [0, 1]]) { me.s.draught[k] = v; yield n } })())
+// Walks to a place: first he looks that way, then he goes. to: how far to the side, or {x, y, side}, see ways() in floor.js. Between him and the place may be his chair: then he goes out of the picture on that side, round it, and comes in again
+export function* goes(me, to, o = {}) {
+  const {s} = me, stop = o.stop || (() => false); if (s.shelf) yield* fromBooks(me); const g = s.goer, all = ways(g, to.x == null ? {x: to} : to); for (const {at, to: p} of all) {
+    if (at) { yield* outside(me, at, stop); if (stop()) return; Object.assign(g, at, {flip: at.x < 0}); continue } if (Math.abs(p.x - g.x) < 9) continue; if (p.x > g.x !== !!g.flip) yield* round(me); yield* faces(me, [.42, .56], 2); yield* paces(me, p, {each: 3, ...o}); if (stop()) return; yield* faces(me, [.56, .42], 2)
+  }
 }
 // How he turns away: his heads go first, one drawing ahead of the body. [body, heads, how long]
 const TURNS = [[.36, 0, 2], [.75, 2, 2], [1.1, 2, 2], [1.35, 2, 2]]
@@ -220,7 +230,7 @@ function* hears(me, called) {
 const SPAR = [[56, 21], [54, 20], [46, 18], [43, 17], [24, 16], [22, 17]], spar = x => SPAR.find(([a]) => Math.abs(x) >= a)?.[1] ?? 18          // the spar isn't level: how high it is at x
 const moves = (o, x) => { o.aside = x; o.climb = x ? spar(o.r.x + x) - o.r.y : 0 }
 export function* shuffles(me, o) {
-  const {s} = me, d = o.r.x < 0 ? 1 : -1, by = me.flock.filter(b => b !== o && (b.r.x - o.r.x) * d > 0 && b.r.on).sort((a, b) => Math.abs(a.r.x - o.r.x) - Math.abs(b.r.x - o.r.x))[0], here = () => { const g = s.goer, x = s.shelf ? SHELF : g && (g.y ?? -FAR) < -9 && g.t == null ? g.x : 999; return Math.abs(x - o.r.x) < 17 }
+  const {s} = me, d = o.r.x < 0 ? 1 : -1, by = me.flock.filter(b => b !== o && (b.r.x - o.r.x) * d > 0 && b.r.on).sort((a, b) => Math.abs(a.r.x - o.r.x) - Math.abs(b.r.x - o.r.x))[0], here = () => { const g = s.goer, x = s.shelf ? SHELF : g && !before(g.y) && g.t == null ? g.x : 999; return Math.abs(x - o.r.x) < 17 }
   const steps = function* (list) { for (const [i, x] of list.entries()) { if (o.mode !== "hang") return; moves(o, d * x); o.push = i % 2 ? 1 : -1; if (by?.mode === "hang") { const was = by.aside || 0; moves(by, d * Math.max(0, x - 10)); if (by.aside !== was) by.push = i % 2 ? 2 * d : d } yield 3 } o.push = 0; if (by) by.push = 0 }
   while (me.up || o.aside) {
     if (o.mode === "hang" && !o.aside && here()) { yield 5; if (!here()) continue; o.wake = 1; o.nod = -d; yield 7; o.nod = d; yield* steps([2, 5, 8, 10]); if (by?.mode === "hang") by.wake = .5; yield* steps([12, 14, 17, 20]); o.nod = 0; yield 8; if (by) by.wake = 0; yield 6; o.wake = .5; yield 10; o.wake = 0 }
@@ -233,14 +243,14 @@ export const DO = {
   // the candles at the other wall: he came for something there, another thing each time
   *candle(me, called) {
     const {s} = me, g = s.goer; if (!g) return; if (!g.flip) yield* round(me); yield* faces(me, [.4], 2); g.turn = .5; yield* waits(8, called)
-    let what; do what = mind(me).pick(Object.keys(TEND)); while (what === me.tended); if (called()) return; me.tended = what; try { yield* TEND[what](me, g, called) } finally { s.wicks = s.held = null; s.draught[3] = 0; g.does = g.also = g.round = 0; g.tip = g.near = g.look = g.jaw = 0; g.x = CANDLES }
+    let what; do what = mind(me).pick(Object.keys(TEND)); while (what === me.tended); if (called()) return; me.tended = what; g.tends = 3; try { yield* TEND[what](me, g, called) } finally { s.wicks = s.held = null; s.draught[3] = 0; g.does = g.also = g.round = 0; g.tip = g.near = g.look = g.jaw = 0; g.x = CANDLES; delete g.tends }
     yield* waits(16, called) },
-  // in front of his chair, from one side of the cave to the other, as large as he is when he sits there. In the middle he stops. Then he goes out of the picture, and behind the chair he's back at the other end
+  // once round his chair: out at the back, in again before it, as large as he is when he sits there, and in the middle he stops. Then on, out at the other side, and behind the chair he's back
   *front(me, called) {
     const {s} = me; if (s.shelf) yield* fromBooks(me); const g = s.goer, d = g.x < 0 ? 1 : -1, o = {on: (g, i) => follows(me, g, i), stop: called}
-    yield* goes(me, {x: -72 * d, y: 0, size: 1}, o); if (called()) return; if (!!g.flip !== d > 0) yield* round(me); if (called()) return; yield* goes(me, {x: -4 * d, y: 3, size: 1}, o); if (called()) return
+    yield* goes(me, {x: -4 * d, y: BEFORE.y, side: -d}, o); if (called()) return
     yield* DO[mind(me).between(0, 2) ? "you" : "flock"](me, called); if (called()) return; if (!me.heard || mind(me).rand() < .5) yield* hears(me, called); if (called()) return
-    yield* goes(me, {x: 184 * d, y: 0, size: 1}, o); if (called()) return; yield 24; delete g.y; delete g.size; Object.assign(g, {x: 176 * d, flip: d < 0}); if (called()) return; yield* goes(me, d > 0 ? CANDLES : BY, o) },
+    yield* goes(me, {x: d > 0 ? CANDLES : BY, y: BEHIND.y, side: d}, o) },
   // the same way behind it
   *behind(me, called) { const {s} = me; if (s.shelf) yield* fromBooks(me); yield* goes(me, s.goer.x < 0 ? CANDLES : BY, {on: (g, i) => follows(me, g, i), stop: called}) },
   // up at the flock. Whoever he looks at pretends to be asleep
@@ -255,7 +265,7 @@ export const DO = {
   // he stops, and looks at you. The stone on his finger beats twice, like something that's alive
   *you(me, called) { const {s} = me, g = s.goer; if (!g) return; yield* faces(me, [.2, .1], 2); g.turn = .02; g.near = -4; yield* waits(30, called); for (let i = 0; i < 2 && !called(); i++) { glows(me, 1); yield 4; glows(me); yield 7 } yield* waits(50, called); g.near = 0; yield* faces(me, [.1, .2], 2) }}
 // The flock's heads go with him where he walks, also when the chair hides him; the flames bow a little
-function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) me.run((function* () { for (const [v, n] of [[g.flip ? 1 : -1, 5], [0, 4], [g.flip ? -1 : 1, 3], [0, 1]]) { s.draught[k] = v; yield n } })()) }
+function follows(me, g, i) { const {s} = me; for (const o of me.flock) if (o.mode === "hang" && Math.abs(o.r.x - g.x) < 22 && !o.awake) me.run((function* () { o.awake = true; o.wake = .5; o.nod = g.flip ? 1 : -1; yield 14; o.nod = 0; yield 10; o.wake = 0; o.awake = false })()); const at = before(g.y) ? {0: -98, 1: 88, 8: -66} : {4: -71, 5: 72, 2: -108, 3: 112}; for (const k in at) if (Math.abs(at[k] - g.x) < 16) bows(me, k, g.flip ? 1 : -1) }
 // The whole of it. rounds: how often he goes round before he takes his book again. Once round: from his books to the candles and back, one of the two ways in front of his chair, the other behind it
 export function* about(me, {called = () => false, rounds = 0} = {}) {
   me.mind = null; mind(me); me.plan = null; me.seen = false; me.gazed = undefined; me.touched = (x, y) => touches(me, x, y); me.up = true; me.wanted = called; yield* E.closes(me); yield* E.lays(me); if (called()) return          // so far it's what he does for a letter as well

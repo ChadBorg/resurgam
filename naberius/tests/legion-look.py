@@ -1213,6 +1213,17 @@ def tale():
     seen, _ = play(two, 80, all_); want("one letter for each device", (names(seen), [s[2] for s in seen if s[0] == "done"]), (whole[:-1] + whole, [1, 2]))
     seen, _ = play({}, 30, sleepy=lambda: True); want("nobody there: he sleeps", names(seen), ["nod"])
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
+    def nods(at, sent):                         # he reads, then nods off. at: how far he is with that when somebody touches something, or sends something. How long he takes over the rest of it
+        jobs, now, begun, asleep = {}, 1000., None, True; teller = T.Tale(cave, lambda: jobs, lambda j: .5, lambda: now > 1002 and asleep); teller.now(now)
+        while now < 1060:
+            now += 1 / 30; teller.now(now)
+            if teller.name.startswith("nod"):
+                begun = begun or (teller.name, now); long_ = cave.films[teller.name].long / T.RATE
+                if now - begun[1] >= at * long_ and not (jobs or not asleep): when, left = now, long_ * (1 - at); jobs.update({"a": job(part=.5)} if sent else {}); asleep = sent
+            elif begun: return teller.name, now - when < left / 3 + .3
+        return teller.name, None
+    for at in (.02, .5, .9):
+        want(f"touched when he has nodded off {at:.0%}: he wakes, soon", nods(at, False), ("wake", True)); want(f"something sent when he has nodded off {at:.0%}: he wakes for it, soon", nods(at, True), ("wake", True))
 
 
 def habits():
@@ -1352,7 +1363,7 @@ def real():
         t.send("back"); t.see("big film.mkv"); t.send("end", "c"); want("real: a big one", t.see("MB/s")); t.send("j"); t.pump(.2); t.send("x"); want("real: stopped", t.see("Stopped.")); t.pump(.5); want("nothing half left", [n for _, _, names in os.walk(f"{at}/go/home") for n in names if "big film" in n], [])
         t.send("4"); want("real: the list", t.see("from the thor.bin", "Thor ► Legion Go", "in the terminal")); t.click("from the go.bin", 2); t.see("Show it on the"); t.send("enter"); want("real: where it is now", t.see("Mother Box ► Pictures", "from the go.bin"))
         t.click(" LEGION "); want("real: this window has him", t.see("4  Passed through") and "Naberius is" not in t.text()); o = Tube(w=120, h=32, real=f"{at}/go/state"); want("real: a window opens on the Go: he goes there", t.see("Naberius is on the Legion Go. N calls him here.") and "Naberius is" not in o.text())
-        t.send("n"); want("real: called back", o.see("Naberius is on the mother box. N calls him here.") and "Naberius is" not in t.text()); o.send("n"); want("real: and there again", t.see("Naberius is on the Legion Go.")); o.send("q"); o.end(); o.close(); t.pump(1.5); want("real: that window closes, he isn't there any more", "Naberius is" in t.text(), False); t.send("4")
+        t.send("n"); want("real: called back", o.see("Naberius is on the mother box. N calls him here.") and t.see("Naberius is", gone=True)); o.send("n"); want("real: and there again", t.see("Naberius is on the Legion Go.")); o.send("q"); o.end(); o.close(); t.pump(1.5); want("real: that window closes, he isn't there any more", "Naberius is" in t.text(), False); t.send("4")
         code, out = run("copy", "pc:/Downloads/from the box.bin", ".", here="go"); want("real: on the Go: fetching from the PC", (code, "from the box.bin is in Legion Go ► Pictures now." in out, same("box/home/Downloads/from the box.bin", "go/home/Pictures/from the box.bin")), (0, True, True))
         want("real: once more, and it says what that one is called now", run("copy", "pc:/Downloads/from the box.bin", ".", here="go"), (0, "from the box.bin is in Legion Go ► Pictures now, as from the box (2).bin.\n"))
         code, out = run("find", "from the b*.bin", here="go"); want("real: found with a star", (code, "go:/Pictures/from the box (2).bin" in out, "the go.bin" in out), (0, True, False))

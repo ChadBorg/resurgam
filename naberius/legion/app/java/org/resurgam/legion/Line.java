@@ -406,7 +406,7 @@ final class Line {
         String[] p = r.get("legion-file").split(" ");
         try {
             Piece got = new Piece(r.body, r.length, Long.parseLong(p[0]), Long.parseLong(p[2]), p.length > 3 ? p[3] : "");
-            if (got.first != first || Integer.parseInt(p[1]) != r.length || r.length > size || first + r.length > got.size || r.length == 0 && first < got.size) throw new Away("stranger");
+            if (got.first != first || Integer.parseInt(p[1]) != r.length || r.length != Math.min(Math.min(size, Pull.BIG), got.size - first)) throw new Away("stranger");
             return got;
         } catch (RuntimeException e) {
             throw new Away("stranger");

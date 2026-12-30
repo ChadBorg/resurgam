@@ -8,7 +8,7 @@ module.exports = async t => {
     want("the candle stands at the first folder, not on the button", await m.evaluate(() => !main.page.items[main.list.i].run));
     await m.evaluate(() => main.device("go"));
     want("the same on the Go's page", await until(() => m.evaluate(() => main.page.head === "go" && main.page.items[0]?.name === "See its screen"), 10));
-    want("and in the row of buttons", /R3\s*See its screen/.test(await words()), await words());
+    want("and in the row of buttons", await m.evaluate(() => [...document.querySelectorAll("#foot .hint")].some(h => h.querySelector('.key[data-b="r3"]') && /See its screen$/.test(h.textContent))), await words());
     await t.button("r3");
     want("one press: the Go's screen is there", await until(async () => await state() === "on", 12), await m.evaluate(() => Shell.sight()));
     want("the wall is gone, so the picture behind it is to be seen", await until(() => m.evaluate(() => getComputedStyle(document.getElementById("page")).visibility === "hidden" && getComputedStyle(document.documentElement).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)"), 3));
@@ -41,7 +41,12 @@ module.exports = async t => {
 
     await t.button("r3"); await t.button("b");
     want("R3 and Back right away: nothing comes, and nothing is asked", await until(async () => await state() === "none", 4) && !await until(async () => /Close Legion/.test(await words()) || await state() === "on", 1.5), await words());
-    await m.evaluate(() => { main.search(); }); want("the same where one writes on the upper page", await until(() => fields(m), 3)); await t.button("b");
+    await m.evaluate(() => { main.search(); }); want("the same where one writes on the upper page", await until(() => fields(m), 3));
+    const bare = () => m.evaluate(() => { const f = document.querySelector(".card input, .card textarea"), r = f.getBoundingClientRect(); return [[.02, .5], [.5, .1], [.5, .5], [.5, .9], [.98, .5]].filter(([x, y]) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y) !== f); });
+    want("what one writes is to be seen: nothing lies over the field", (await bare()).length === 0, await bare()); await t.button("b");
+    await m.evaluate(() => { main.layers.ask("Ask", {long: true, speak: true}); }); await until(() => m.evaluate(() => !!document.querySelector(".card textarea")), 3); want("nor over the large one", (await bare()).length === 0, await bare()); await t.button("b");
+    const long = await m.evaluate(() => { const d = main.nothing.cloneNode(false), p = document.createElement("p"); d.hidden = false; d.style.cssText = "right:auto;width:420px"; p.textContent = "The settings of the mother box were damaged, so it shows its files to nobody for now. Open Legion on the PC, it tells you there what to do."; d.append(p); main.top.append(d); const r = document.createRange(); r.selectNodeContents(p); const w = r.getBoundingClientRect(), box = p.getBoundingClientRect(); d.remove(); return [w.top - box.top, box.bottom - w.bottom].map(Math.round); });
+    want("a long reason why there is nothing to see stays in its place, also on a narrow page", long.every(n => n > -3), long);          // the letters themselves stand out of their line by a dot
     await m.evaluate(() => main.device("thor"));
     want("the Thor's own page: on which one it's to be shown", await until(() => m.evaluate(() => main.page.head === "thor" && main.page.items.filter(f => f?.run).map(f => f.name).join("|") === "Show this screen on your PC|Show this screen on your Go"), 6));
     await m.evaluate(() => main.list.go(0)); await t.button("start");
@@ -67,8 +72,8 @@ module.exports = async t => {
 
     // A new version lay here already when the app was opened, because it was swiped away before the minute was over: it asks, once
     const lay = waits => m.evaluate(w => { Object.assign(main.st.version, {step: "ready", may: true, there: 9, waits: w, new: []}); main.offered = false; main.began = performance.now(); main.newer(); }, waits);
-    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is here/.test(await words()), 1));
-    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is here/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
+    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is ready/.test(await words()), 1));
+    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is ready/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
 
     // The two screens come and go: the lower page is the cave, and all of the files while something else has the upper one
     const load = side => (side === "second" ? t.cave : m).goto("https://legion.local/?side=" + side), dump = async () => (await t.desk("dump")).dump;
@@ -103,7 +108,10 @@ module.exports = async t => {
     await t.world("bend", {how: {rate: 0, slow: 0}}); await t.button("b");
     // The Go is closed while the cave is there: those that never began are told of above, together with those that broke off
     await m.evaluate(() => Shell.forget()); await screen("first", false); await until(async () => is(await lower(), false), 8); await t.world("bend", {how: {rate: 300_000}}); many(230); await until(() => low(() => main.row.length > 0 && main.jobs.size >= 100), 8); await screen("first", true); await until(() => m.evaluate(() => main.below > 0), 4);
-    await t.world("do", {who: "go", args: ["look", "off"]}); await t.world("bend", {how: {rate: 0}}); want("the Go is closed: the page above says how many didn't begin", await until(async () => /copies broke off, 1?30 didn't begin/.test(await words()), 20), [await words(), await all(), await m.evaluate(() => [main.below, Shell.copies().map(j => j.state).sort().join("").replace(/(\w)\1*/g, "$1").slice(0, 60), Shell.copies().filter(j => j.state === "failed").length, document.getElementById("says").innerText]), await low(() => [!!globalThis.main?.row, globalThis.main?.row?.length])]); await t.world("do", {who: "go", args: ["look", "on"]}); await wait(8000);
+    // Usually that's one sentence. If the page below is slow to hear that its next order was refused, the red one is gone by then, and it's two. How many never began follows from what the PC has taken: exactly that has to be said
+    await m.evaluate(() => { const e = document.getElementById("says"); window.heard = []; new MutationObserver(() => heard.push(e.innerText)).observe(e, {childList: true, subtree: true, characterData: true}); });
+    const closed = () => m.evaluate(() => { const lot = Shell.copies().filter(j => /lot/.test(j.from)), most = re => Math.max(0, ...heard.flatMap(w => [...w.matchAll(re)].map(x => +x[1]))); return {taken: lot.length, failed: lot.filter(j => j.state === "failed").length, broke: most(/(\d+) cop(?:y|ies) broke off/g), unbegun: most(/(\d+)(?: cop(?:y|ies))? didn't begin/g), below: main.below, open: main.open_().length}; }), right = c => !c.open && !c.below && c.failed > 0 && c.broke === c.failed && c.unbegun === 230 - c.taken;
+    await t.world("do", {who: "go", args: ["look", "off"]}); await t.world("bend", {how: {rate: 0}}); want("the Go is closed: the page above says how many broke off and how many didn't begin", await until(async () => right(await closed()), 30), [await closed(), await low(() => [!!globalThis.main?.row, globalThis.main?.row?.length])]); await t.world("do", {who: "go", args: ["look", "on"]}); await wait(8000);
 
     // Something shared while a game has the upper screen: answered below, it isn't asked above again. Not answered, it's asked wherever the files are (bugs/26)
     const card = p => p.evaluate(() => document.querySelector(".layer .card")?.innerText || ""), share = name => t.desk("share", {files: [{name, size: 1000, ref: "x"}]});
@@ -124,6 +132,20 @@ module.exports = async t => {
         await m.evaluate(() => Shell.forget()); await t.world("bend", {how: {rate: 200_000, lose: 1}}); await send(); await until(async () => (await hand())[0] === 3, 25); if (stop) { await m.evaluate(() => { main.stops(); }); await until(async () => (await hand())[2] === 0, 15); }
         await t.world("bend", {how: {rate: 0}}); await send(); await until(async () => (await hand())[1] === 3, 25); await wait(1000); want(stop ? "stopped, and sent by hand once more: it goes" : "sent by hand once more: each one once", `${await hand()}` === "3,3,0", await hand());
     }
+    // The controller over there: a mouse, or itself. One button for it, below, always in the same place, and what the buttons do as a mouse
+    {
+        const pad = (...p) => t.desk("pad", {pad: [...p, 0, 0, 0, 0, 0, 0, 0].slice(0, 7)}), hand = () => m.evaluate(() => Shell.sight().hand), signs = () => m.evaluate(() => document.querySelector(".slab.mode")?.innerText.replace(/\s+/g, " ") || "");
+        const lower = () => low(() => { const on = [...document.querySelectorAll(".turn .btn")], map = document.querySelector(".map"), r = on.map(b => b.getBoundingClientRect()); return {on: on.filter(b => b.classList.contains("on")).map(b => b.textContent), map: !!map?.offsetParent && map.textContent, at: r.map(x => [x.x, x.y, x.width, x.height].map(Math.round)).join(" "), whole: [...document.querySelectorAll(".map, .map div, .turn .btn")].every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth), over: map?.offsetParent ? map.getBoundingClientRect().bottom > document.querySelector(".keys").getBoundingClientRect().top || map.getBoundingClientRect().top < r[0].bottom : false}; });
+        await m.evaluate(() => Shell.see("go")); want("the Go's desktop: a mouse, and the picture says so for a moment", await until(async () => await state() === "on", 12) && await until(async () => /^Mouse/.test(await signs()), 3), await signs()); const a = await lower();
+        want("below it's the button that is lit, and every button is told", a.on.join() === "Mouse" && /Right stick\s*pointer/.test(a.map) && /BR2\s*click/.test(a.map) && /XL2\s*right/.test(a.map) && /Startheld/.test(a.map) && !/[LR]T|[LR]B/.test(a.map) && a.whole && !a.over, a);
+        await low(() => document.querySelector(".map .btn").click()); const others = await lower(); want("the other five after a tap, and back again", /L1R1held/.test(others.map) && /Select/.test(others.map) && /D-pad/.test(others.map) && others.whole && !others.over && await low(() => { document.querySelector(".map .btn").click(); return /pointer/.test(document.querySelector(".map").textContent); }), others);
+        want("the sign goes away by itself", await until(async () => await signs() === "", 4), await signs());
+        await low(() => [...document.querySelectorAll(".turn .btn")][1].click()); want("pressed: the controller", await until(async () => await hand() === "pad", 2) && await until(async () => /^Xbox controller/.test(await signs()), 2), [await hand(), await signs()]);
+        await wait(100); const b = await lower(); want("and the button is where it was", b.on.join() === "Xbox controller" && b.map === false && b.at === a.at, [a, b]);
+        const from = (await pressed()).length; await pad(1 << 7); await wait(750); await pad(0); want("Start held: a mouse again", await until(async () => await hand() === "mouse" && /^Mouse/.test(await signs()), 2), [await hand(), await signs()]); want("without a Start over there", !/16 00000080/.test((await pressed()).slice(from)), await pressed());
+        const typing = () => low(() => document.activeElement === document.querySelector(".hands input")); await low(() => document.activeElement.blur()); await pad(1 << 3); await pad(0); want("Y: one can type", await until(typing, 2)); await t.desk("typing"); await pad(1 << 3); await pad(0); want("Y once more: no longer", await until(async () => !await typing(), 2));
+        await m.evaluate(() => Shell.unsee()); await until(async () => await state() === "none", 5); want("closed: nothing of it is left on the picture", await signs() === "");
+    }
     // The bar below while the PC's screen is seen: a button for its other monitor, all of it to be read whole, and a new sentence is seen though the pad was touched already
     {
         await low(async () => { const {Hands} = await import(new URL("hands.js", document.baseURI)); window.h = new Hands(document.body.firstElementChild); });
@@ -134,7 +156,7 @@ module.exports = async t => {
         await show({see: "go"}); s = await seen(); await show({steer: []}); s = await seen(); want("the PC takes no keys: the button is still there, the letters aren't", s.names.includes("Other monitor") && !s.names.includes("Esc") && await low(() => !document.querySelector(".hands input").offsetParent), s); await show({see: "go"}); s = await seen(); want("the Go hasn't", !s.names.includes("Other monitor") && s.whole, s); await show({});
         const box = await low(() => { const r = document.querySelector(".pad_").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), touch = (type, ...p) => t.cave.cdp.send("Input.dispatchTouchEvent", {type, touchPoints: p.map(([x, y], id) => ({x, y, id}))});
         await touch("touchStart", box); await wait(40); await touch("touchEnd"); await wait(100); want("the first touch takes the words away", (await seen()).says === false, await seen());
-        await show({note: long}); s = await seen(); await wait(200); want("a new sentence is seen all the same", s.says === long, s); await show({note: ""}); want("and goes again", (await seen()).says === false, await seen());
+        await show({note: long}); s = await seen(); await wait(200); want("a new sentence is seen all the same", s.says === long, s); await show({note: long, hand: "mouse"}); want("also beside what the buttons do: all of it, and nothing over the other", await low(() => { const r = [".turn", ".map", ".pad_ p", ".keys"].map(x => document.querySelector(x).getBoundingClientRect()); return r.every((x, i) => !i || x.top >= r[i - 1].bottom - 1); }), await low(() => [".turn", ".map", ".pad_ p", ".keys"].map(x => { const r = document.querySelector(x).getBoundingClientRect(); return [r.top, r.bottom]; }))); await t.shot(t.cave, "hands-long"); await show({note: ""}); want("and goes again", (await seen()).says === false, await seen());
         await low(() => window.h.show({state: "none"}));
     }
     want("nothing went wrong on the pages", t.errors.length === 0, t.errors);

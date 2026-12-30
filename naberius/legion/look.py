@@ -1710,13 +1710,13 @@ def echo(t, size=3, colour=COLD, ground=BLACK):
     return out
 
 
-MARKS = {                                       # drawn after the book of 1904: Naberius' seal, the brass vessel, the hexagram
+MARKS = {                                       # drawn after the book of 1904: Naberius' seal, the brass vessel, and for the Thor the seal of Furfur, who raises thunder and lightning
     "go": ("....##.....#..##.|.##.##.....#.#..#|#..#..###..##.##.|.##....#...#.....|.+#############..|#......#...#..#..|+############..#.|.......#...##..#.|################.|#......#...##..#.|+############..#.|"
            ".......#...#..#..|.+#############..|#......#...#.....|......##...##.##.|......##....##..#", ".#..#...#|#####..#.|..#.#.#..|########.|..#.#.#.#|########.|..#.#..#.|.##..##.#"),
     "box": (".##...#####...##.|#..#.#+++++#.#..#|.#.##.......##.#.|...#.........#...|.##...........##.|#.#...........#.#|.##+.........+##.|..#.++.....++.#..|..##..+++++..##..|..#.##.....##.#..|...#..#####..#...|"
             "....#.......#....|.....#######.....|....#..#.#..#....|...#..#.#.#..#...|..#############..", ".#.....#.|#.#####.#|.#.....#.|.#+...+#.|.#.+++.#.|..#...#..|...###...|.#######."),
-    "thor": ("........#........|.......#.#.......|################.|.#....#...#....#.|..#..#.....#..#..|...##.......##...|...#.#######.#...|..#..#######..#..|..#....###....#..|...#...###...#...|...##..###..##...|"
-             "..#..#.....#..#..|.#....#...#....#.|################.|.......#.#.......|........#........", "....#....|#########|.#.#.#.#.|..#####..|..#.#.#..|.#..#..#.|#########|....#....")}
+    "thor": (".##.##.....##.##.|#..#..#...#..#..#|.#.#.#.....#.#.#.|...#.........#...|...#.#.#.#.#.#...|...#.#.#.#.#.#...|...###########...|...#.#.#.#.#.#...|...#.#.#.#.#.#...|...#...#.#...#...|"
+             ".#.#...#.#...#.#.|#..#.#######.#..#|.##...#...#...##.|......#...#......|.......#.#.......|........#........", "#.#...#.#|.#.....#.|.#.#.#.#.|.#######.|.#.#.#.#.|#.#####.#|...#.#...|....#....")}
 _MARKS, _DRAWN = {}, {}
 
 
@@ -1739,18 +1739,24 @@ def engrave(head, size, upto=1.):
     key = head, size
     if key not in _DRAWN:
         fine, what = 3, lines_of(head)
-        grid, all_ = {}, [(s, 0) for s in what["strokes"]] + ([(s, 1) for s in what.get("name") or []] if size >= 44 else [])
-        for r in (what.get("rings") or []) if size >= 30 else []:
+        small = what.get("small") if size < 130 else None                       # the traced lines would run shut at this size: fewer of them, and only the outer ring
+        rows = MARKS[head][0].split("|") if small and size < 37 else []         # and here even those: the hand-set one stands in the ring
+        grid, all_ = {}, [] if rows else [(s, 0) for s in small or what["strokes"]] + ([(s, 1) for s in what.get("name") or []] if size >= 44 else [])
+        for r in (what.get("rings") or []) if size >= (24 if small else 30) else []:
+            if small and r < .9:
+                continue
             n = max(40, size * 4)
             all_.append(([[r * math.sin(2 * math.pi * i / n), -r * math.cos(2 * math.pi * i / n), .02] for i in range(n + 1)], 1))
         total = max(1, sum(len(s) for s, _ in all_))
         half, least, done = size * fine / 2, 1.1 * fine / 2, 0
         for stroke, ink in all_:
             before = None
-            for x, y, w in stroke:
+            for n, (x, y, w) in enumerate(stroke):
                 done += 1
                 r = max(least * (.8 if ink else 1), w * half / 2)
                 px, py = half + x * half * .97, half + y * half * .97
+                if small and not ink:                                           # what is upright or level lies on whole dots, or it would be two grey ones
+                    px, py = (fine * (math.floor(v / fine) + .5) if any(p[i] == stroke[n][i] for p in stroke[max(0, n - 1):n] + stroke[n + 1:n + 2]) else v for i, v in enumerate((px, py)))
                 steps = 1 if before is None else max(1, int(math.hypot(px - before[0], py - before[1]) / max(1, r * .7)))
                 for k in range(1, steps + 1):
                     cx, cy = (px, py) if before is None else (before[0] + (px - before[0]) * k / steps, before[1] + (py - before[1]) * k / steps)
@@ -1764,7 +1770,16 @@ def engrave(head, size, upto=1.):
         dots = collections.defaultdict(list)
         for (gx, gy), v in grid.items():
             dots[gx // fine, gy // fine].append(v)
-        _DRAWN[key] = {at: (min(1, len(v) / fine ** 2 * 1.35), min(v)[0], min(v)[1]) for at, v in dots.items()}
+        drawn = _DRAWN[key] = {at: (min(1, len(v) / fine ** 2 * 1.35), min(v)[0], min(v)[1]) for at, v in dots.items()}
+        if small and size < 45:                                                 # soft edges would fill his curls: a dot is there or it isn't
+            for at in [at for at, (_, _, ink) in drawn.items() if not ink]:
+                much, turn, ink = drawn.pop(at)
+                if much > .6:
+                    drawn[at] = 1, turn, ink
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != ".":
+                    drawn[(size - len(row)) // 2 + x, (size - len(rows)) // 2 + y] = 1, (math.atan2(x - 8, 8 - y) / math.pi + 1) / 2, 0
     return {at: (much, ink) for at, (much, turn, ink) in _DRAWN[key].items() if turn <= upto}
 
 
@@ -2297,6 +2312,9 @@ class Tale:
                 self.begin("wake", now)
                 continue
             f, tick = self.cave.films[self.film()], (now - self.at) * RATE
+            if gone and self.name.startswith("nod") and (self.wanted() or not self.sleepy()):         # called or touched while he nods off: the rest of it goes four times as fast
+                self.at -= 3 * gone; gone = 0
+                continue
             if tick >= f.long:
                 if f.round < 0:
                     name = self.after(f)
