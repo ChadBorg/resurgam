@@ -136,7 +136,7 @@ def beats(at, tests, eye):
                     except OSError: return
                 time.sleep(.25)
         def pad(self, buttons, lx=0, rt=0): self.held = bool(buttons or lx or rt); self.say(S.PAD, struct.pack(">IhhhhBB", buttons, lx, 0, 0, 0, 0, rt))
-        def key(self, code, on): self.held = on; self.say(S.KEY, struct.pack(">HB", code, on))
+        def letter(self, code, on): self.held = on; self.say(S.KEY, struct.pack(">HB", code, on))
         def mouse(self, on): self.held = on; self.say(S.ROLL, struct.pack(">BBhh", 2 if on else 3, 0, 0, 0))
         def gap(self, seconds, *meanwhile):
             with self.words_: self.stuck = []
@@ -166,8 +166,8 @@ def beats(at, tests, eye):
         want("the line is back with the stick still held: it goes on", g.since(was), "-A stick 0 R2 0 +A stick 20000 R2 255")
         was = g.now(); g.gap(1.6, lambda: g.pad(0)); want("the finger was lifted meanwhile: not pressed again", g.since(was), "-A stick 0 R2 0"); time.sleep(1); want("also not later", g.since(was), "-A stick 0 R2 0")
         was = g.now(); g.pad(A, 20000); time.sleep(.3); g.gap(1.6, lambda: g.pad(A | B, -9000)); g.since(was); want("another button and the stick to the other side meanwhile: as it is now", g.now().split("stick ")[-1].split()[0], "-9000"); want("both buttons are down", {x for x in ("A", "B") if g.now().rfind("+" + x) > g.now().rfind("-" + x)}, {"A", "B"}); g.pad(0); time.sleep(.3)
-        was = g.now(); g.key(17, True); g.gap(1.6); want("a key", g.since(was), "+W -W +W"); g.gap(1.6, lambda: g.key(17, False)); want("let go of meanwhile", g.since(was), "+W -W +W -W")
-        was = g.now(); g.gap(1.6, lambda: g.key(30, True), lambda: g.key(30, False)); want("nothing was held, and a letter was typed meanwhile: it isn't lost", g.since(was), "+a -a")
+        was = g.now(); g.letter(17, True); g.gap(1.6); want("a key", g.since(was), "+W -W +W"); g.gap(1.6, lambda: g.letter(17, False)); want("let go of meanwhile", g.since(was), "+W -W +W -W")
+        was = g.now(); g.gap(1.6, lambda: g.letter(30, True), lambda: g.letter(30, False)); want("nothing was held, and a letter was typed meanwhile: it isn't lost", g.since(was), "+a -a")
         was = g.now(); g.mouse(True); g.gap(1.6); want("the mouse's button: let go of in a game, but on a desktop nothing that is being dragged falls", g.since(was), "+left -left +left" if game else "+left"); g.mouse(False); want("and it's let go of when the finger goes", g.since(was).endswith("-left"), True)
         g.pad(A); time.sleep(.3); was = g.now(); time.sleep(2); want("no silence, however long it's held", g.since(was), ""); g.pad(0); time.sleep(.3)
         r = random.Random(7); wrong = 0
