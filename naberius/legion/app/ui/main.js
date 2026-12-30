@@ -4,7 +4,7 @@ import {Wall, unit, ROW} from "./wall.js"
 import {key, pressed, let_go, burns} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
-import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT} from "./small.js"
+import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT, carried, lands, stands, sways} from "./small.js"
 import {colours, fall, nail} from "./fall.js"
 import {Sleeper} from "./hung.js"
 import {row} from "./row.js"
@@ -27,7 +27,7 @@ const ROOM = {Mark: "Unmark", Look: "Open"}
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.broke = []; this.ends = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.settling = null; this.broke = []; this.ends = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); return {h, s, name, less, b} })
@@ -119,22 +119,22 @@ export class Main {
   rolls() { const now = performance.now(); if (now - (this.rolled ?? -1e4) > 300) { this.rolled = now; Shell.tell?.({moves: true}) } }
   // The candle goes there and the names move up or down, both in whole points, about a tenth of a second
   glide(now) {
-    if (this.going) return; this.going = true; let was = 0, at = this.list.scroll; if (!this.pos) this.pos = this.spot(); const go = t => {
+    if (this.going) return; this.going = true; this.settling = null; let was = 0, way = 0, at = this.list.scroll; if (!this.pos) this.pos = this.spot(); const go = t => {
       if (was) this.pace = .7 * (this.pace || 8) + .3 * (t - was); const dt = Math.min(150, was ? t - was : 8), k = 1 - Math.exp(-dt / 34), L = this.list, s = this.spot(); was = t; let still = true; const near = (a, b) => { if (Math.abs(a - b) < .7) return b; still = false; return a + (b - a) * k }
-      this.rolls(); at = near(at, L.goal); L.put(Math.round(at)); const old = this.pos; this.pos = s && old ? [near(old[0], s[0]), near(old[1], s[1])] : s; this.pull = s && old ? [s[0] - old[0], s[1] - old[1]] : [0, 0]; if (still) { this.pull = [0, 0]; L.fill() } this.shown(); if (still) this.going = false; else requestAnimationFrame(go) }; if (now) go(now); else requestAnimationFrame(go)
+      this.rolls(); at = near(at, L.goal); L.put(Math.round(at)); const old = this.pos; this.pos = s && old ? [near(old[0], s[0]), near(old[1], s[1])] : s; this.pull = s && old ? [s[0] - old[0], s[1] - old[1]] : [0, 0]; if (Math.abs(this.pull[1]) > 5) way = Math.sign(this.pull[1]); if (still) { this.pull = [0, 0]; L.fill(); if (way) this.settling = lands(way, l => { if (this.settling === l && !this.going && this.pos) this.lights() }) } this.shown(); if (still) this.going = false; else requestAnimationFrame(go) }; if (now) go(now); else requestAnimationFrame(go)
   }
   shown() {
     const s = this.pos, G = this.geo; if (!G) return; const on = !!s, cold = this.cold(), x = on && Math.round(s[0]), y = on && Math.round(s[1]); if (this.cursor.on !== on) { this.cursor.on = on; this.cursor.style.visibility = on ? "" : "hidden" } if (on) this.cursor.style.transform = `translate(${x * this.u}px, ${y * this.u}px)`
     this.lights(); const head = this.colour(); if (!on || cold && !this.waking) this.wall.light(null, null, {scroll: this.list.scroll, head}); else this.wall.light(x + 4, y + 10, {scroll: this.list.scroll, head, low: cold ? 2.6 : 0})
   }
   colour() { return this.zone === "rail" ? this.places[this.pickRail].h || "" : this.page?.tool ? "" : this.headNow }
-  // The flame itself: it bends when it's carried, else it dances
+  // The flame itself: it bends when it's carried, else it stands and now and then moves a little
   lights() {
     const n = this.beats || 0, [dx, dy] = this.pull || [0, 0], up = this.risen ? performance.now() - this.risen : 999; if (this.cold()) return smoke(this.fire, n, this.waking ? 1 + [1, 2, 1, 0, 1, 2, 2, 1][n % 8] : 0)
-    burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : dy > 5 ? DOWN : dy < -5 ? UP : dx > 6 ? RIGHT : dx < -6 ? LEFT : [0, 1, 0, 2, 3, 1, 2, 0, 3][n % 9], this.colour())
+    burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : Math.abs(dy) > 5 ? carried(dy) : dx > 6 ? RIGHT : dx < -6 ? LEFT : stands(n, this.settling), this.colour())
   }
   flicker() {                                                // it burns while somebody's there, then it stands still: no work for a picture nobody looks at
-    this.lit = performance.now(); if (this.beat || this.over) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); if (n % 3 === 0 && !this.cold()) this.wall.flick([0, .16, -.14, .08, -.2, .12, -.06][n / 3 % 7]) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
+    this.lit = performance.now(); if (this.beat || this.over) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); const k = sways(n); if (k !== null && !this.cold()) this.wall.flick(k) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
   }
   // The PC is there again: the flame stands up, and the light runs over the wall from the left to the right
   dawn() { this.dawning = false; this.slept = false; this.risen = performance.now(); this.wall.dawn(this.colour()); setTimeout(() => this.bat.blink(), 440); this.top.classList.remove("dawn"); void this.top.offsetWidth; this.top.classList.add("dawn"); setTimeout(() => this.top.classList.remove("dawn"), 900); const s = this.spot(); if (s && this.said === null && this.zone === "list") { this.pos = [s[0], s[1] + ROW]; this.shown(); setTimeout(() => this.glide(), 340) } let n = 0; const up = () => { if (!this.going) this.lights(); if (n++ < 24) requestAnimationFrame(up) }; up(); this.flicker() }

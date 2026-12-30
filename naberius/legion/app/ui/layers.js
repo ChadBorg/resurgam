@@ -1,6 +1,6 @@
 // What lies over the page: a choice, a line to write, the letters for linking, a picture seen large.
 import {asks, el, fill} from "./dom.js"
-import {sign, shine, relief, seal, ink, line, candle, burn, drop, DOWN, UP} from "./small.js"
+import {sign, shine, relief, seal, ink, line, candle, burn, drop, carried, lands, stands, sways} from "./small.js"
 import {Wall, ROW, unit} from "./wall.js"
 import {ends, size, long, KIND} from "./kinds.js"
 export const nameOf = f => f.show ?? f.name
@@ -14,13 +14,13 @@ export class Layers {
   // choose(words, [{name, less, sign, head}]) gives the chosen one, or null. A piece of the same wall, and the candle stands where one is
   choose(title, picks, {text = "", at = 0, shut: tellShut} = {}) {
     return new Promise(done => {
-      let i = at, y = null, n = 0, goal = 0, going = false; const u = unit(), c = el("canvas", {class: "stone"}), wall = new Wall(c), fire = candle(), signs = picks.map(p => p.head ? seal(p.head) : p.sign ? sign(p.sign, p.of || "") : null), rows = picks.map((p, k) => el("button", {class: "pick", onclick: () => { i = k; end(p) }}, signs[k] && el("span", {class: "icon"}, signs[k]), el("span", {}, el("bdi", {}, p.name), p.less && el("small", {}, p.less)))), box = el("div", {class: "picks"}, fire, rows)
-      const burning = shape => burn(fire, shape ?? [0, 1, 0, 2, 3, 1, 2, 0, 3][n % 9], picks[i].head || picks[i].of || ""), put = () => { fire.style.transform = `translateY(${Math.round(y) * u}px)`; const a = this.place; wall.lay(a.top - Math.round(box.scrollTop / u)); wall.light(a.left + 4, a.top - Math.round(box.scrollTop / u) + Math.round(y) + 10, {head: picks[i].head || picks[i].of || ""}) }
-      const go = () => { const d = goal - y; if (Math.abs(d) < .7) { y = goal; going = false; burning() } else { y += d * .4; burning(d > 0 ? DOWN : UP); requestAnimationFrame(go) } put() }
-      const show = () => { rows.forEach((r, k) => { const on = k === i; r.classList.toggle("on", on); const s = signs[k]; if (s) picks[k].head ? ink(s, on ? "lit" : "") : shine(s, on ? 2 : 0) }); goal = i * ROW - 3; const t = i * ROW * u, H = box.clientHeight; if (t < box.scrollTop) box.scrollTop = t; else if (t + ROW * u > box.scrollTop + H + 1) box.scrollTop = t + ROW * u - H; if (y == null) { y = goal; burning(); put() } else if (!going) { going = true; requestAnimationFrame(go) } }
+      let i = at, y = null, n = 0, goal = 0, going = false, way = 0, landed = null; const u = unit(), c = el("canvas", {class: "stone"}), wall = new Wall(c), fire = candle(), signs = picks.map(p => p.head ? seal(p.head) : p.sign ? sign(p.sign, p.of || "") : null), rows = picks.map((p, k) => el("button", {class: "pick", onclick: () => { i = k; end(p) }}, signs[k] && el("span", {class: "icon"}, signs[k]), el("span", {}, el("bdi", {}, p.name), p.less && el("small", {}, p.less)))), box = el("div", {class: "picks"}, fire, rows)
+      const burning = shape => burn(fire, shape ?? stands(n, landed), picks[i].head || picks[i].of || ""), put = () => { fire.style.transform = `translateY(${Math.round(y) * u}px)`; const a = this.place; wall.lay(a.top - Math.round(box.scrollTop / u)); wall.light(a.left + 4, a.top - Math.round(box.scrollTop / u) + Math.round(y) + 10, {head: picks[i].head || picks[i].of || ""}) }
+      const go = () => { const d = goal - y; if (Math.abs(d) < .7) { y = goal; going = false; if (way) landed = lands(way, l => { if (l === landed && !going) burning() }); burning() } else { y += d * .4; way = d > 0 ? 1 : -1; burning(carried(d)); requestAnimationFrame(go) } put() }
+      const show = () => { rows.forEach((r, k) => { const on = k === i; r.classList.toggle("on", on); const s = signs[k]; if (s) picks[k].head ? ink(s, on ? "lit" : "") : shine(s, on ? 2 : 0) }); goal = i * ROW - 3; const t = i * ROW * u, H = box.clientHeight; if (t < box.scrollTop) box.scrollTop = t; else if (t + ROW * u > box.scrollTop + H + 1) box.scrollTop = t + ROW * u - H; if (y == null) { y = goal; burning(); put() } else if (!going) { going = true; way = 0; landed = null; requestAnimationFrame(go) } }
       const end = v => { shut(); done(v) }, card = el("div", {class: "card", role: "dialog"}, c, el("h2", {}, el("bdi", {}, title)), text && el("p", {}, text), box); box.addEventListener("scroll", () => y != null && put(), {passive: true})
       const shut = this.open(el("div", {class: "layer", onclick: e => e.target === e.currentTarget && end(null)}, card), b => { if (b === "up" || b === "down") { i = (i + (b === "up" ? -1 : 1) + picks.length) % picks.length; show() } else if (b === "a") end(picks[i]); else if (b === "b") end(null) }, () => clearInterval(beat)); tellShut?.(() => end(null))
-      this.settle(card, box, picks.length); show(); let beat = setInterval(() => { if (++n > 190) return clearInterval(beat); if (!going) { burning(); if (n % 3 === 0) wall.flick([0, .16, -.14, .08, -.2][n / 3 % 5]) } }, 130)
+      this.settle(card, box, picks.length); show(); let beat = setInterval(() => { if (++n > 190) return clearInterval(beat); if (!going) { burning(); const k = sways(n); if (k !== null) wall.flick(k) } }, 130)
     })
   }
   // The card stands on the points of the page, and its rows on the courses of its wall
