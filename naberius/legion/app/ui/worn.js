@@ -57,10 +57,11 @@ const digs = (s, [X, Y], k) => {
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
 const turtle = (p, a, [l1, l2], bend, claw, hook) => { const go = ([x, y], d, l) => [x + cos(d * R) * l, y + sin(d * R) * l], p1 = go(p, a, l1), p2 = go(p1, a + bend, l2), c = go(p2, a + 2 * bend, claw * .56); return [p, p1, p2, c, go(c, a + 2 * bend + hook, claw * .56)] }
 export const KINDS = {
-  lie: {
-    back: [[-4.4, -2], [4.4, -2], [5.4, 0], [9.6, 4], [11, 8.6], [9, 11], [-7, 11], [-9.4, 7], [-8, 3], [-5, 0]],
-    fingers: [[[-6.4, 9], [-8.4, 15], [-8.4, 21], [-7.4, 29], [-12.6, 34]], [[-1, 10], [-1.6, 17.4], [-1.2, 24], [0, 33], [-6, 39]], [[4.4, 10], [5.2, 17], [5.6, 23], [6.6, 31.6], [1, 37.6]], [[9, 8], [11.6, 13.4], [12, 18.4], [13, 26], [8.4, 31]]],
-    thumb: [[-7, 3], [-12.6, 7], [-14.6, 12], [-15.6, 19], [-20, 22]], gem: [.6, 4.4], fan: {dir: [.06, -.998]}
+  lie: {          // at rest over the end of the chair's arm: the same hand from above, its fingers hang down side by side, the thumb on the inside
+    back: [[-4.8, -1.8], [5.6, -2], [8.4, -.4], [9.8, 3], [10, 7.6], [8.6, 10], [3, 12], [-5, 11.4], [-8, 8.4], [-7.2, 4], [-5.8, 1]],
+    fingers: [turtle([-5.6, 9.6], 107, [6.6, 5], 4, 8.4, 16), turtle([-.8, 11], 96, [8, 6], 3, 9.6, 18), turtle([4.4, 10.4], 84, [7.6, 5.6], 4, 9, 20), turtle([8.4, 8], 71, [6.2, 4.8], 7, 8, 24)],
+    thumb: turtle([-6.2, 3.4], 124, [6.4, 5.6], -10, 8.4, -14), gem: [1, 4], plates: [[[[-4.6, -1], [-5.8, 4], [-5.4, 8.8], [-2.6, 7.6], [-3, 2]], [[-4.6, -.6], [-5.6, 4], [-5.2, 8.6]]], [[[-1.8, 8.4], [-3, 10.4], [4, 10.6], [5, 8.6], [2.6, 7.6]], []], [[[5.2, -1.4], [6, 6.2], [7.6, 8.4], [9.4, 7], [9, 1], [7, -1.6]], [[5.4, -1], [6, 6]]]],
+    cracks: [[[-2.6, 6.4], [-2, 9], [-3.4, 12], [-2.6, 15], [-3.6, 18]], [[-2.4, .4], [-3.6, -1]]], fan: {dir: [.3, -.954], long: .72, wide: .9}
   },
   swing: {          // on the corner of the book, the fingers side by side, each with one bend
     back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
