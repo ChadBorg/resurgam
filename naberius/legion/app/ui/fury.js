@@ -113,7 +113,7 @@ const REST = ["finger0", "finger1", "finger2", "finger3", "finger4", "spine", "j
 export function* hits(me, g = Stage(me)) {
   const {s} = me, {left: l, right: r, mid: m} = s; me.up = true; s.band = null; me.t = 0; const q = me.rand
   const threads = [[], [], []], came = r.x || 0; for (let t = 0; t < HIT + ENDS; t++) {
-    me.t = t; s.still = .5; const u = t - HIT, o = THROWN(t); let quake = 0
+    me.t = t; s.still = t < HIT && t >= HIT - 12 ? 1 : .5; const u = t - HIT, o = THROWN(t); let quake = 0
     // it leaps and has the barrel in its claws, and tears at it
     if (t >= GRABS - 3 && u < 1) { const hold = [3 - FIST[0], 5.5 - FIST[1]], B = g.at(hold), k = clamp((t - GRABS + 3) / 3, 0, 1); o.armN = mid(o.armN, reach(o, B), k); if (k === 1) { o.grab = true; const A = near(g.aim, 1), p = t % 3 ? 0 : .6; g.put(g.over, () => clings(A, p), ...B, `clings${A},${p}`) } }
     if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); if (t < GRABS - 6) quake = trembles(o, t + MADE); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0; l.y = -Math.min(4, t); breathes(s, t, clamp((t + 2) / 3, 0, 1) * clamp((HIT - 3 - t) / 4, 0, 1) * .9, came); if (u >= -19 && u < -16) l.ear = .8; if (u >= -9 && u < -7) l.lid = .8; m.lid = u >= -16 && u < -14 ? .8 : .3 }          // his near head lifts its chin off the hammer
