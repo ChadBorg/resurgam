@@ -8,6 +8,7 @@ const ROWS = {
   open:     [   0, -.08, -.18, -.25,  -.3,  .35,  .95,  1.1, 1.05,    1, 1.04,  .98, 1.02,  .96,  .98,  .93,   .9,  .86,  .78,  .67,  .53,  .38,  .23,   .1,    0],
   beat:     [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,    1,    1,  .84,  .67,   .5,   .5,   .5,   .5,   .5,    0,    0,    0,    0,    0,    0],
   run:      [null, null, null, null, null,    4,   14,   26,   36,   44,   52,   60,   67,   74,   81,   87,   90,   92,   98,  104,  110,  118,  126,  134, null],
+  gleam:    [   0,    0,    0,    0,    0,  .35,   .8,    1,    1,    1,    1,  .85,   .7,   .6,   .5,   .4,   .3,   .2,   .1,    0,    0,    0,    0,    0,    0],
   light:    [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,  .95,   .9,  .75,  .62,  .52,  .42,  .38,  .34,  .26,  .18,  .12,  .06,    0,    0,    0],
   // the whole hand, in dots: it's drawn in, thrown up, and settles. It doesn't shake: the bright steel would flicker
   joltX:    [   0,    0,    0,    0,    0,    0,   -1,   -1,   -1,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0],
@@ -39,7 +40,7 @@ export const SAYS = [[73, "coils", .5, -.2], [77, "claws", 1, -.25], [77, "split
 // null outside of it. glove: for glove(), next to flip and same. lamps: the light the stone throws on him and on the book, not on the iron, that has its own. jolt: whole dots. heads: on top of what his faces are otherwise
 export const strong = n => {
   if (n < FROM || n > TO) return null; const r = {}, i = Math.floor(n) - FROM; for (const k in ROWS) r[k] = ROWS[k][i]
-  return {glove: {open: r.open, beat: r.beat, ...(r.run != null && {run: r.run, long: LONG})}, lamps: r.light ? [{x: 3 + r.joltX, y: -79 + r.joltY, z: 0, r: 50, k: r.light, own: 1}] : [], jolt: [r.joltX, r.joltY],
+  return {glove: {open: r.open, beat: r.beat, ...(r.gleam && {gleam: r.gleam}), ...(r.run != null && {run: r.run, long: LONG})}, lamps: r.light ? [{x: 3 + r.joltX, y: -79 + r.joltY, z: 0, r: 50, k: r.light, own: 1}] : [], jolt: [r.joltX, r.joltY],
     heads: s => ({mid: {...s.mid, jaw: 0, read: 0, lid: r.midLid, down: r.down, look: r.look, sneer: r.sneer, wince: r.wince, hides: r.hides, ear: r.midEar, y: (s.mid.y || 0) + r.midY}, left: {...s.left, jaw: 0, look: 0, tip: r.leftTip, y: (s.left.y || 0) + r.leftY, lid: r.leftLid, lip: r.leftLip, ear: r.leftEar}, right: {...s.right, jaw: 0, look: 0, tip: r.rightTip, x: (s.right.x || 0) + r.rightX, y: (s.right.y || 0) + r.rightY, lid: r.rightLid, lip: r.rightLip, ear: r.rightEar}})}
 }
 export const lengths = () => Object.entries(ROWS).filter(([, l]) => l.length !== TO - FROM + 1).map(([k, l]) => k + " " + l.length)

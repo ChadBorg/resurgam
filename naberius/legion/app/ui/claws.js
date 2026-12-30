@@ -3,6 +3,7 @@
 import {MAT as M, Sheet, zoomed} from "./paint.js"
 import {BARE, BOX, DRIPS, LETTERS, NAMED, PLATES, POINTS, RUNS, SLEEVE, TONES, VEINS} from "./claws-dots.js"
 import {COLOURS, FRAME, LIT} from "./claws-tones.js"
+import {GLEAM, GLEAMS} from "./claws-gleam.js"
 export {PLATES, POINTS}
 export const STAGE = [248, 216]
 // Plates that go together. Every plate is in exactly one of them. The roots of the blades have grown into the fan: draw the fan with the blades, alone it has gaps where they lie
@@ -24,10 +25,11 @@ const LEAN = PLATES.map((_, i) => LEANS.findIndex(([l]) => l.includes(i)))
 //   fingers lean from their knuckles on (their x grows), the claws at the cuff from their roots on (it gets less); the thumb upwards, the first two at the cuff downwards
 const leant = (n, x, y, open) => { const l = LEANS[n]; if (!l || !open) return [x, y]; const [, way, from, by, most] = l, far = Math.min(most, n === 0 ? from - y : n < 5 ? x - from : way === "x" ? y - from : from - x), d = far > 0 ? Math.round(far * by * open) : 0; return way === "x" ? [x + (n === 0 ? -d : d), y] : [x, y + (n < 5 ? d : -d)] }
 // His own tones, by where a dot lies at rest: [red, green, blue], or nothing where the light of the cave decides
-let own = null
+let own = null, shine = null
+const reads = (colours, lit) => { const o = new Map(), [x0, y0, x1] = FRAME, n = c => LETTERS.indexOf(c), C = colours.map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))); let x = x0, y = y0; for (let i = 0; i < lit.length; i += 2) for (let k = n(lit[i + 1]), c = lit[i] === "." ? null : C[n(lit[i])]; k > 0; k--) { if (c) o.set(y * W + x, c); if (++x === x1) { x = x0; y++ } } return o }
+const gleams = () => shine ||= reads(GLEAMS, GLEAM)          // where they differ from the tones at rest, by the same places
 function tones() {
-  if (own) return own; own = new Map(); const [x0, y0, x1] = FRAME, n = c => LETTERS.indexOf(c), C = COLOURS.map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))); let x = x0, y = y0
-  for (let i = 0; i < LIT.length; i += 2) for (let k = n(LIT[i + 1]), c = LIT[i] === "." ? null : C[n(LIT[i])]; k > 0; k--) { if (c) own.set(y * W + x, c); if (++x === x1) { x = x0; y++ } }
+  if (own) return own; own = reads(COLOURS, LIT)
   //   -1 - tone: what a dot of that kind mostly looks like. Nothing, too, where most of them are left to the light, as the black between his fingers is
   const all = dots(), many = new Map(); for (let i = 0; i < all.length; i++) if (all[i]) { const k = all[i] - 1 & 63, m = many.get(k) || new Map(), c = own.get(i) || null; m.set(c, (m.get(c) || 0) + 1); many.set(k, m) }
   for (const [k, m] of many) { const c = [...m].sort((a, b) => b[1] - a[1])[0][0]; if (c) own.set(-1 - k, c) }
@@ -65,10 +67,11 @@ const shapes = (s, l) => { for (const [m, lift, p, w] of l) w ? s.line(p, w, M[m
    run: so many dots from the stone the light has got in the cracks; without it they lie as they are. long: so many dots of them glow behind its front. With 18 it has gone through all of them at FAR.
    open: how far the claws are spread, 0 as in the still, 1 wide, below 0 closer together.
    same: its steel, its blood and its edge keep the tones they have in the picture that was called perfect, whatever light it hangs in; only the black, the red and his sleeve are left to the cave.
+   gleam: 0 to 1, with same: how far its claws and edges shine. 0 is the glove at rest, 1 the tones of the picture in which it's spread with all its strength.
    What's drawn always gets his thin line round it, and black behind that. */
-const EDGE = [112, 103, 132]          // the edge where nothing lay beside it at rest
+const EDGE = [112, 103, 132], NEW = -99          // the edge where nothing lay beside it at rest
 export const FAR = VEINS[VEINS.length - 3] + 18
-export function glove({only = null, flip = false, beat = 0, run = null, long = 18, open = 0, same = false} = {}) {
+export function glove({only = null, flip = false, beat = 0, run = null, long = 18, open = 0, same = false, gleam = 0} = {}) {
   return zoomed(1, () => {
     const s = new Sheet(W, H), all = dots(), want = only && new Set(only.flatMap(n => GROUPS[n] || [n]).map(n => PLATES.indexOf(n))); let at = new Uint16Array(W * H); if (!only || only.includes("sleeve")) s.group(() => shapes(s, SLEEVE))
     for (let i = 0; i < at.length; i++) if (all[i] && (!want || want.has(all[i] - 1 >> 6))) at[i] = all[i]
@@ -95,10 +98,10 @@ export function glove({only = null, flip = false, beat = 0, run = null, long = 1
     for (let i = 0; i < rim.length; i++) if (bare[i] && rim[i] && at[i]) rim[i] = 0
     const black = i => { if (!at[i] && !rim[i]) s.put(i % W, i / W | 0, M.dark, 0, 0, -2) }; if (only) for (let i = W; i < rim.length - W; i++) if (rim[i]) for (const j of [i - 1, i + 1, i - W, i + W]) black(j)          // a single plate has no black of its own on the sides where others lay
     //   a dot that has moved brings its tone along, and the edge beside it, too; what is new between them has the tone that kind of steel mostly has; what the blood has lit up is left to the light
-    const kept = !same ? () => null : (i, edge) => {
-      const T = tones(), from = came ? came[i] : i; if (!edge) return from >= 0 && all[from] && (all[from] - 1 & 63) === (at[i] - 1 & 63) ? T.get(from) : T.get(-1 - (at[i] - 1 & 63))
-      if (!came) return T.get(i); for (const d of [1, W, -1, -W]) if (came[i + d] >= 0 && solid(i + d)) { const c = T.get(came[i + d] - d); if (c) return c } return EDGE
-    }
+    const T = same && tones(), shines = gleam > 0 && same && gleams(), whose = (i, edge) => {          // where the dot that lies at i has its tone from
+      const from = came ? came[i] : i; if (!edge) return from >= 0 && all[from] && (all[from] - 1 & 63) === (at[i] - 1 & 63) ? from : -1 - (at[i] - 1 & 63)
+      if (!came) return i; for (const d of [1, W, -1, -W]) if (came[i + d] >= 0 && solid(i + d) && T.has(came[i + d] - d)) return came[i + d] - d; return NEW
+    }, kept = !same ? () => null : (i, edge) => { const k = whose(i, edge), c = k === NEW ? EDGE : T.get(k), to = shines && shines.get(k); return c && to ? c.map((v, j) => Math.round(v + (to[j] - v) * Math.min(1, gleam))) : c }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, c = (rim[i] || at[i]) && kept(i, rim[i]); if (c) { s.put(x, y, M.exact); const j = i * 4; s.data[j + 1] = flip ? 255 - c[0] : c[0]; s.data[j + 2] = c[1]; s.data[j + 3] = Math.max(1, c[2]) } else if (rim[i]) { const o = j => on(j) && !rim[j] ? 1 : 0; s.put(x, y, M.rim, o(i - 1) - o(i + 1), o(i - W) - o(i + W), [0, 1.2, 0, -1.2][rim[i]]) } else if (at[i]) { const [m, lift] = TONES[at[i] - 1 & 63]; s.put(x, y, M[m], 0, 0, lift) }
     }
