@@ -146,10 +146,14 @@ export function tipped(deg, top = 11) {          // top: how much of the upper c
   return s
 }
 
-// The book at his belt, as monks carried theirs: its leather is longer than the book, comes together above it into a tail, and at the end of the tail is a knot that's pushed up behind the belt. 0,0 is where the belt ends below, long: how far down the book's back is, x: how far aside it swings
+// The book at his belt, as monks carried theirs: its leather is longer than the book. It's gathered above it and laid over the belt as a flat, broad flap, sewn down below. 0,0 is the middle of the belt's lower edge, long: how far down the book's back is, x: how far aside it swings
 export function girdled({long = 13, x = 0} = {}) {
-  const s = new Sheet(60, 50, 30, 16); s.group(() => { s.poly([[-2, -7], [2, -7], [2.6, 0], [x * .5 + 4, long * .55], [x + 10, long + 2], [x - 10, long + 2], [x * .5 - 4, long * .55], [-2.6, 0]], M.tome, {puff: 3, lift: 1.4}); for (const d of [-5, 0, 5]) s.line([[d * .15, 1], [x * .5 + d * .5, long * .55], [x + d, long + 1]], 1, M.tome, {lift: -2.4}); s.poly([[-3.4, -8], [-2, -11.4], [2, -11.4], [3.4, -8], [2, -5.6], [-2, -5.6]], M.tome, {puff: 2.4, lift: 2.4}) }); s.line([[-1.6, -9.6], [1.4, -7.4]], 1, M.tome, {lift: -3}); return s
+  const s = new Sheet(64, 50, 32, 16); s.group(() => { s.poly([[-4, -1], [4, -1], [x * .4 + 6, long * .5], [x + 11, long + 2], [x - 11, long + 2], [x * .4 - 6, long * .5]], M.tome, {puff: 3, lift: .8}); for (const [d, l] of [[-7, -2.4], [-2.6, -1.8], [2, -2.4], [6.4, -1.8]]) s.line([[d * .4, 2], [x * .4 + d * .7, long * .5], [x + d, long + 1]], 1, M.tome, {lift: l})
+    s.poly([[-4.4, -6.4], [4.4, -6.4], [4.4, 1], [-4.4, 1]], M.tome, {flat: true, lift: 1.2}) })
+  s.line([[-4, -6], [4, -6]], 1, M.tome, {lift: 3}); s.line([[-4, 1], [4, 1]], 1, M.tome, {lift: -3.4}); for (const d of [-3, 0, 3]) s.dot(d - .5, -.9, M.gold, -1.6, 1, 1); return s
 }
+// Its shadow on him, a dot or two of dark along its lower edge and the side away from the candles
+export function shaded() { const s = new Sheet(60, 60, 30, 8); s.poly([[-19, 3], [16, 3], [16, 40.6], [-19, 40.6]], M.dark, {flat: true, lift: -3}); return s }
 // The same book in the teeth of the third head: its lip and four teeth over the book's back. 0,0 is the corner of the mouth
 export function bitten() {
   const s = new Sheet(40, 16, 20, 6); s.group(() => s.poly([[-12, -3], [12, -3.4], [15, -1], [12, 1.4], [-10, 1.6]], M.pelt, {puff: 2, lift: -1})); for (const [x, l] of [[-7, 3], [-2, 3], [4, 3], [10, 5]]) s.line([[x, 1], [x + .4, 1 + l]], [2, 1], M.claw, {lift: 2}); return s
