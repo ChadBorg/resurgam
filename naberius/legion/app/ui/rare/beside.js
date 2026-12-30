@@ -33,5 +33,7 @@ export function handed({S, E, W}, o, make = o => arm({...o, way: [W[0] - E[0], W
 export const told = (up, fore) => { const by = v => [Math.cos(v * Math.PI / 180), Math.sin(v * Math.PI / 180)], [p, q] = [by(up), by(fore)], e = [41 + 32 * p[0], -75.6 + 32 * p[1]]; return [e, [e[0] + 24 * q[0], e[1] + 24 * q[1]]] }
 // How loud everything is that's always there in his cave: 1 as ever, 0 nothing. over: how long that takes, in milliseconds. me.still says whether it has to be given back
 export const hums = (me, k, over) => { if (me.dry) return; const e = me.c.ear; (e?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (e?.until) e.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260}; me.still = k < 1 }
+// A breath far larger than his: the same one, slowed down. rate: how much of its pace is left
+export const vast = (me, name, v, pan, rate) => { const e = me.c.ear; if (!me.dry && e?.ready && !e.quiet) Shell.sound(name, {volume: v, pan, rate}) }
 // The hand goes through a list of places: [elbow, wrist, what, how long, more]. What takes two pictures or longer it doesn't jump to: for one picture it's half way there
 export const glides = (set, a) => function* (list) { for (const [e, w, what, n, o] of list) { if (n > 1) { const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; set(a, m(a.elbow, e), m(a.wrist, w), what, o); yield 1 } set(a, e, w, what, o); yield n > 1 ? n - 1 : n } }

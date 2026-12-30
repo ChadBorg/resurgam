@@ -8,7 +8,7 @@ import {letter} from "../letter.js"
 import {ALWAYS} from "../heard.js"
 import {middle} from "../naberius.js"
 import {elbow} from "./him.js"
-import {LONG, bends, glides, handed, reaches, sleeved, told} from "./beside.js"
+import {LONG, bends, glides, handed, reaches, sleeved, told, vast} from "./beside.js"
 import {C, FLOORS, HOR, House, LOW, ramp, words} from "./09-a.js"
 import {EYE, GATE, GILLS, HIDE, POT} from "./09-b.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, both = k => (k = clamp(k), k * k * (3 - 2 * k)), dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -103,7 +103,7 @@ export class Below {
   // What's always to be heard in his cave: the two fires and the air. k: how much of it
   hum(k, over) { if (this.dry) return; const e = this.c.ear; (e?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (e?.until) e.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260}; this.still = k < 1 }
   sounds(n) {
-    if (n === T.sees - 4) this.hum(.04, 600); if (n === T.stops - 44) this.hum(.5, 1800); if (n === T.up + 4) this.hum(1, 900)          // in the nothing even that stops
+    if (n === T.goes + 34) this.hum(.4, 2600); if (n === T.pat - 66) vast(this, "breath1", .85, .45, .6); if (n === T.sees - 4) this.hum(.04, 600); if (n === T.stops - 44) this.hum(.5, 1800); if (n === T.up + 4) this.hum(1, 900)          // in the nothing even that stops
     const at = {[T.grip]: ["claws", .6], [T.pull]: ["stone", .3], [T.pull + 6]: ["stone", .3], [T.pull + 12]: ["set", .4], [T.push + 5]: ["set", 1], [T.sinks]: ["thud", 1], [T.second]: ["thud", .8], [T.goes + 2]: ["stone", .7], [T.goes + 24]: ["stone", .5], [T.dark]: ["breath", .7], [T.stops - 2]: ["set", .7], [T.stops]: ["thud", .8], [T.there - 1]: ["thud", 1], [T.there + 3]: ["set", .4], [T.there + 12]: ["set", .5]}[n]; if (at) this.says(...at)
     if (n > T.goes + 30 && n < T.dark - 20 && n % 34 === 0) this.says("stone", .16); if (n > T.up && n < T.there - 8 && n % 11 === 0) this.says("stone", .4)
   }
