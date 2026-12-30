@@ -132,6 +132,29 @@ function crook(s, p, q, elbow) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) { const X = x - s.ox + .5, Y = y - s.oy + .5, deep = cut(p, q, X, Y) * d / l; if (s.data[(y * W + x) * 4 + 3] || deep < 2 || cut(q, elbow, X, Y) * d < 0 || cut(elbow, p, X, Y) * d < 0) continue; mine.add(y * W + x); s.put(x, y, M.coat, 0, 0, deep < 5 ? -3 : -4.4) }
   for (const k of mine) for (const n of [k - 1, k + 1, k - W, k + W]) if (s.data[n * 4] === M.rim) s.put(n % W, Math.floor(n / W), M.coat, 0, 0, -1.8)          // where the two halves of the sleeve had their outlines there's now a fold
 }
+// ROUGH: it sews. Three moments: 1 it has reared up and the thorn goes in, 2 the point comes out again further up, 3 three stitches, pulled taut
+function sewn(s, elbow, u, on, fore) {
+  const A = limb(s, elbow, u, 0), W = s.w, from = s.data.slice(), at = p => A.at(p, true), full = (x, y) => from[((Math.floor(y) + s.oy) * W + Math.floor(x) + s.ox) * 4 + 3] > 0
+  const put = (x, y, m, l) => s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, m, 0, 0, l), wet = (x, y, l) => put(x, y, M.tongue, l), dots = (r, f) => { for (let b = -Math.ceil(r); b <= r; b++) for (let a = -Math.ceil(r); a <= r; a++) if (a * a + b * b <= r * r + .4) f(a, b) }
+  // the vine as a body: thick, black, one pale edge towards the light (in the picture up left), its rings. lump: where on it, how thick
+  const vine = (pts, {w = 1.7, tip = 0, behind = false, lump = null, taper = 0} = {}) => { const p = smooth(pts.map(at), 9, false), n = p.length, R = i => { let r = w - taper * Math.max(0, i / n - .5) * 2; if (tip && i > n - tip) r = Math.max(.2, w * (n - i) / tip); if (lump !== null) { const g = (i / n - lump) * n / 7; r += 2 * Math.exp(-g * g) } return r }
+    const draw = f => p.forEach((q, i) => { if (!behind || !full(...q)) f(q, R(i), i) }); draw(([x, y], r) => dots(r + 1, (a, b) => steel(s, x + a, y + b, 0))); draw(([x, y], r) => dots(r, (a, b) => steel(s, x + a, y + b, a - b * .6 > r * .3 ? 3 : 1)))
+    draw(([x, y], r, i) => { if (i % 2 === 0 && r > .6) steel(s, x + r * .7, y - r * .7, i % 14 < 9 ? 5 : 4) }); if (tip) p.slice(-tip).forEach(([x, y], i) => steel(s, x + .4, y - .4, i > tip * .4 ? 6 : 5)); return p }
+  // a hole: black, torn cloth standing up round it in points, and what runs out of it, wet
+  const run = (v, t, n, w = 2) => { const [x, y] = at([v, t]); for (let i = 0; i < n; i++) { const X = x + Math.round(Math.sin(i * .5) * .8), Y = y + i, W2 = i > n - 4 ? w - 1 : w; for (let k = 0; k < W2; k++) if (full(X + k, Y)) wet(X + k, Y, k === 0 ? -5 : i % 5 === 1 ? 5 : -2) ; if (i === n - 1 && full(X, Y)) { wet(X, Y, 5); wet(X, Y + 1, 1) } } }
+  const hole = (v, t, r, out, n = 9) => { const [x, y] = at([v, t]), [X, Y] = at([v + out[0], t + out[1]]), g = Math.hypot(X - x, Y - y), a = [(X - x) / g, (Y - y) / g], b = [-a[1], a[0]]; run(v + .5, t, n, 3); dots(r + 1, (p, q) => full(x + p, y + q) && wet(x + p, y + q, -4))
+    for (const [k, l] of [[-r - 1, 4], [-r * .3, 3], [r * .5, 3.4], [r + 1.4, 4.4]]) for (let d = 0; d < l; d++) { const px = x + b[0] * k + a[0] * (d + 1), py = y + b[1] * k + a[1] * (d + 1); put(px, py, M.coat, d > l - 2 ? 4 : 1.6); if (d < l - 2) put(px + b[0] * .8, py + b[1] * .8, M.coat, -2) } dots(Math.max(1, r - .6), (p, q) => steel(s, x + p, y + q, 0)) }
+  const lifts = (a, b, h0 = 1) => { const p = smooth([a, b].map(at), 14, false); p.forEach(([x, y], i) => { const h = h0 * Math.sin(Math.PI * i / p.length); for (let k = -4; k <= 4; k++) { const X = x + k * .7, Y = y - k * .7; if (full(X, Y) && h > .25) put(X, Y, M.coat, k > 1 ? 4 * h : k > -1 ? 2 * h : -4.4 * h) } }) }          // it moves on under the sleeve: a lump
+  const spill = l => { for (const [v, t, k] of l) { const [x, y] = at([v, t]); wet(x, y, 5); if (k) { wet(x, y + 1, 5); if (k > 1) { wet(x + 1, y, 4); wet(x + 1, y + 1, 1) } } } }
+  const point = p => p.slice(-15).forEach(([x, y], i) => { if (i > 1 && i < 13 && i % 5 !== 3) wet(x, y + 1, i % 4 ? 4 : 5) })          // its thorn is wet
+  if (on.sew === 1) { hole(-5, 17.4, 1.4, [-3, 3], 7); s.group(() => vine([[13, 9], [6, 3], [-4, -1], [-12, 0], [-18, 6], [-21, 14], [-18, 21], [-11, 22], [-5, 17.6]], {tip: 14, taper: .5}), 0) }
+  if (on.sew === 2) { vine([[13, 9], [6, 3], [-4, -1], [-12, 0], [-17, 5], [-17, 11], [-12, 14], [-6, 12]]); hole(-5, 11.6, 1.6, [-3, 2], 8); lifts([-3, 11], [-5, 24]); hole(-6, 24, 2, [-4, 3], 13); const p = vine([[-6, 24], [-11, 27.6], [-17, 28.6], [-23, 25]], {tip: 17, taper: .4}); point(p); spill([[-13, 34, 1], [-18, 33, 2], [-13, 21, 2], [-24, 21, 1], [-21, 17, 0], [-17, 21, 1], [-24, 30, 0]]) }
+  if (on.sew === 3) { const T = [[5, -17], [15, -17.6], [25, -16]]
+    s.group(() => { for (const [t, v] of T) { s.poly([[-5, t - 6], [-9, t - 3.6], [v, t], [-9, t + 3.6], [-5, t + 6]].map(at), M.coat, {flat: true, lift: 1.4}); s.poly([[-5, t], [-9, t - .4], [v, t], [-9, t - 3.6], [-5, t - 6]].map(at), M.coat, {flat: true, lift: -2}) } }, M.rim, -.4)
+    for (const [t, v] of T) for (const [a, b] of [[4, 0]]) s.line([at([v + 5, t]), at([a, t + b])], 1, M.coat, {lift: -4})
+    vine([[13, 9], [6, 3], [-5, -3], [-13, -1], [-17, 5], [-17.4, 10], [-17.6, 15], [-16.8, 20], [-16, 25], [-10, 34]], {w: .9})
+    for (const [t, v] of T) { const [x, y] = at([v + 1.4, t]); dots(1.4, (a, b) => wet(x + a, y + b, -5)); for (const [k, l] of [[2, 5], [3, 3], [4, 5], [7, 5], [8, 2]]) wet(x - .4, y + k + (t > 10 ? 1 : 0), l) } }
+}
 // From under the rim through the air to his upper arm, when he has raised his hand: loose it sags a little, digging in it's taut
 function leash(s, p, q, dig, sap) {
   const m = over(p, q, .5), l = smooth([p, [m[0], m[1] + 3.6 * (1 - dig)], q], 9, false); s.group(() => l.forEach(([x, y], i) => { steel(s, x, y + 1, 0); steel(s, x, y, 1); steel(s, x, y - 1, i % 9 < 4 ? 5 : 3); if (sap !== undefined) drop(s, x, y, i, sap) }), 0); if (dig < .7) thorn(s, l[7], [0, 1], [1, 0], 1, 3 - Math.round(dig * 3), 1)
@@ -142,6 +165,7 @@ const reach = (e, w) => Math.max(.2, Math.min(.8, (Math.hypot(e[0] - w[0], e[1] 
 const rims = (e, w, b, tip = .32) => far((b < -.6 && tip < 1 ? .3 : reach(e, w)) + .2 * (1 - tip) / .68, tip, b < -.6 ? .7 : 1)
 export function sleeved(s, elbow, wrist, on, u, comes) {          // u: his upper arm is there, too, and goes this way
   const w = way(elbow, wrist), part = Math.acos(Math.max(-1, Math.min(1, -u?.[0] * w[0] - u?.[1] * w[1]))), bent = !comes && w[1] < -.6
+  if (on.sew !== undefined && !comes && !bent) { if (u) sewn(s, elbow, u, on, limb(s, wrist, w, far(reach(elbow, wrist))(34))); return }
   if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u && !bent) bound(s, elbow, u, on, "upper")
   if (!u && bent) for (let k = 0; k < s.w * s.h; k++) if (s.data[k * 4] === M.rim) { const x = k % s.w, y = Math.floor(k / s.w), X = x - s.ox + .5 - wrist[0], Y = y - s.oy + .5 - wrist[1]; if ((X * w[1] - Y * w[0]) * Math.sign(-w[1]) > 0) s.put(x, y, M.coat, 0, 0, -1.8) }          // the lower half once more, before the book: its inner edge lies in that fold, too
   if (u && bent) { const u0 = 9 / Math.tan(part / 2), n = [-w[1], w[0]], side = n[0] * u[0] + n[1] * u[1] < 0 ? 1 : -1, y = far(reach(elbow, wrist))(21); const p = [wrist[0] - w[0] * y + n[0] * side * 9, wrist[1] - w[1] * y + n[1] * side * 9], t = limb(s, elbow, u, u0).at([-8.4, 8.2]); crook(s, p, t, elbow); leash(s, p, t, on.dig || 0, on.sap); bound(s, elbow, u, on, "bent", u0) }
