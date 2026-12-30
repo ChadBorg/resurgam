@@ -16,7 +16,7 @@ const TOP = [[0, 3], [1, 3], [BREAKS, 17], [3, 27], [4, 34], [5, 39], [CAUGHT, 4
 // Where it wells out: how far down, how wide, how soon, how fast. Broad sheets beside each other, no string of beads
 const WELLS = Array.from({length: 15}, (_, i) => ({side: i % 2 ? 1 : -1, y: round(-10 + i * 14.6 + 8 * grain(i, 61)), wide: 7 + round(8 * grain(i, 63)), late: BREAKS + 1 + round(4 * grain(i, 62)), runs: 1.5 + 2.2 * grain(i, 64)}))
 // Strands that still hold the halves together: from where on the left one to where on the right one, how thick, when they break
-const HOLDS = [[66, 52, 17, TORN], [150, 128, 13, TORN - 4]]
+const HOLDS = [[38, 27, 17, TORN], [150, 128, 13, TORN - 4]]
 // What drops out of the cut: from how far down, on which side, when, how large. It falls straight down, nothing is flung about
 const DRIPS = Array.from({length: 16}, (_, i) => ({side: i % 2 ? 1 : -1, y: 4 + i * 11 + 8 * grain(i, 81), late: BREAKS + round(9 * grain(i, 82)), out: 2 + 5 * grain(i, 83), big: 1.4 + 2.2 * grain(i, 84) ** 2}))
 // He goes last, and the last of him is his eye: the fire closes over it like two lids. In which moment how wide and how high what is still there of him, each counted from the eye
