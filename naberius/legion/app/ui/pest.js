@@ -23,7 +23,6 @@ export const hand = (s, col, [x, y] = [0, 0], k = 1, deg = 0, flip = false) => {
     l(what, pts, w = 1, sm = 5, end = w) { set(); const [m, lift] = col[what], q = sm ? smooth(pts, sm, false) : pts; s.line(q, q.map((_, i) => (w + (end - w) * i / Math.max(1, q.length - 1))), m, {lift}) }
   }
 }
-const both = (h, pts, w, end) => { h.l("K", pts, w + 2, 4, end + 2); h.l("F1", pts, w, 4, end); h.l("F2", pts.map(([x, y]) => [x - .2 * w, y - .2 * w]), w * .45, 4, end * .4); h.l("RIM", pts.map(([x, y]) => [x + w * .42, y + w * .42]), 1, 4) }
 // Fingers with claws out of one joint. Each: over which point, and where it ends
 const claw = (h, a, tips, w = 3.4) => { for (const [mid, q] of tips) { h.l("K", [a, mid, q], w + 1.8, 4, 2.4); h.l("S2", [a, mid, q], w, 4, 1.6); h.l("W", [[(mid[0] + 2 * q[0]) / 3, (mid[1] + 2 * q[1]) / 3], q], 1.8, 0, 1) } }
 // ---- its head from three quarters, looking to the left in its own frame. neck: where that is in the picture; it turns on it. jaw: by how many degrees the lower one hangs further than when it screams
@@ -64,27 +63,8 @@ export function head(s, col, {neck, k, deg = 0, flip = false, eye = "wild", ears
   }
   if (hurt) for (const [q, w] of [[[[45, 58], [43, 68], [45, 80], [42, 90]], 3.4], [[[58, 56], [62, 66], [60, 72]], 2.6], [[[24, 58], [23, 64], [21, 67]], 2.4], [[[110, 44], [114, 56], [112, 70]], 3]].slice(0, Math.ceil(4 * hurt))) { h.l("B1", q, w + 1, 5, 1); h.l("B2", q, w * .5, 5, 1) }
 }
-// ---- its breast from in front, closed all round, with bristling edges; 0,0 is where it's hit
-const HIDE = [[-12, -46], [0, -44], [8, -50], [16, -43], [27, -44], [30, -33], [40, -28], [36, -18], [44, -8], [36, -3], [40, 9], [31, 12], [31, 24], [21, 24], [17, 36], [8, 33], [1, 44], [-6, 34], [-15, 37], [-19, 26], [-30, 25], [-31, 13], [-41, 9], [-36, -2], [-44, -10], [-36, -18], [-39, -30], [-29, -33], [-26, -44]], inner = d => HIDE.map(([x, y], i) => [x * (i % 2 ? d : d - .1), -4 + (y + 4) * (i % 2 ? d : d - .1)])
-export function breast(s, col, at, k, deg = 0, open = 0) {
-  const h = hand(s, col, at, k, deg); h.p("F0", HIDE, 0); h.p("F1", inner(.93), 0)
-  for (let y = -40, j = 0; y < 34; y += 8, j++) for (let x = -34; x < 36; x += 8) { const a = grain(x + 40, y + 60), b = grain(y + 9, x + 77), X = x + 4 * a - 2 + 4 * (j % 2), Y = y + 4 * b - 2; if (Math.hypot(X / 35, (Y + 4) / 36) < 1 && (!open || Math.abs(X) > 20)) h.p(b < .74 || X > 14 ? "F2" : "F3", [[X - 2.6, Y - 4], [X + 2.6, Y - 4], [X + a, Y + 5.4]], 0) }
-  for (const [i, j] of [[9, 12], [13, 16], [17, 19], [20, 22], [4, 7]]) h.l("RIM", HIDE.slice(i, j + 1), 1.2, 0)
-  if (open) cage(h)
-}
-// Torn open lengthwise from inside, and the light stands in it. The ribs are bent outwards like the two wings of a door, side by side, no two as long, and round them there's still fur
-function cage(h) {
-  const side = (w, d, y0, y1, j, q) => { const l = []; for (let i = 0, y = y0; y <= y1; y += 4, i++) l.push([d * (w * Math.sin(Math.PI * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)))) ** .6 + (i % 2 ? 1 + (j - 1) * grain(q + i, 3) : -j * .4 * grain(q + i, 5))), y]); return l }
-  for (const [c, w, y0, y1, j, q] of [["B0", 19, -40, 30, 5, 1], ["B1", 14.6, -37, 27, 4, 20], ["B2", 11, -34, 24, 2.4, 40]]) h.p(c, [...side(w, -1, y0, y1, j, q), ...side(w, 1, y0, y1, j, q + 9).reverse()], 0)
-  h.p("W", [...side(7.6, -1, -31, 21, 1.6, 60), ...side(7.6, 1, -31, 21, 1.6, 70).reverse()], 0)
-  for (const [i, y] of [-26, -17, -8, 1, 10, 19].entries()) for (const d of [-1, 1]) {
-    const n = d < 0 ? [13, 17, 19, 11, 16, 11][i] : [15, 11, 18, 18, 14, 8][i], P = [[d * 8, y + 1], [d * (8 + n * .4), y - 3.4], [d * (8 + n * .8), y - 3], [d * (8 + n), y + 2.4]], [ex, ey] = P[3]; h.l("K", P, 7, 5, 5.4); h.l("C", P, 4.4, 5, 3.2); h.l("W", P.map(([x, u]) => [x, u - 1]), 1.5, 5)
-    h.p("W", [[ex - d, ey - 2.6], [ex + d * 4, ey + 1.6], [ex + d, ey + .4], [ex + d * 2.4, ey + 3.4], [ex - d, ey + 2]], 0); h.l("B1", [P[0], P[1]], 2, 0, .6)
-  }
-}
 // ---- fire that's torn, as a camera catches it: no star, a ball with rags, further up than down. seed: another one
 const ball = (r, seed, up = 1.25, n = 40) => Array.from({length: n}, (_, i) => { const a = i / n * 2 * Math.PI, v = grain(i + seed * 50, seed) * .5 + .5 * grain((i >> 2) + seed * 31, seed + 7), lick = i % 7 === seed % 7 ? .34 : 0, q = r * (.62 + .46 * v + lick), y = -Math.sin(a) * q; return [Math.cos(a) * q, y < 0 ? y * up : y] })
-export function fires(s, col, [x, y], r, tones, seed = 1) { const h = hand(s, col, [x, y]); tones.forEach((t, i) => { const q = r * (1 - i / (tones.length + .6)); h.p(t, ball(q, seed + i, 1.3).map(([a, b]) => [a, b - .16 * (r - q)]), 2) }) }
 // Smoke that rolls away from a fire: lump upon lump like a cauliflower at its rim, and inside it's ONE light, brighter and brighter towards [cx, cy], in which nothing draws the eye away from there. list: the lumps of the rim. sizes: how far each brighter tone reaches
 const lobes = (x, y, r, seed, n = 5) => smooth(Array.from({length: 36}, (_, i) => { const a = i / 18 * Math.PI, q = r * (1 + .07 * Math.sin(3 * a + seed) + .07 * Math.sin(n * a + 2.3 * seed) + .06 * Math.sin((n + 4) * a + seed)); return [x + q * Math.cos(a) * 1.04, y + q * Math.sin(a)] }), 3)
 export const rolls = (h, list, [cx, cy], sizes, tones = ["S0", "S1", "S2", "S3"]) => { for (const [x, y, r, seed] of list) h.p(tones[0], lobes(x, y, r, seed), 0); for (const [i, r] of sizes.entries()) if (r) h.p(tones[i + 1], lobes(cx, cy, r, 3 + 5 * i, 7), 0) }
@@ -93,45 +73,11 @@ export function glow() {
   const s = new Sheet(300, 280, 110, 140), h = hand(s, SHOT), star = (r, spikes, seed) => Array.from({length: 48}, (_, i) => { const v = i / 24 * Math.PI, e = i % 4 === 0 ? spikes * (.4 + grain(i, seed)) : i % 2 ? 0 : spikes * .16, q = r * (.86 + .2 * grain(i >> 2, seed + 3)) + e; const c = Math.cos(v); return [1 + q * (c < 0 ? .46 : 1.3) * c, 6 + q * .86 * Math.sin(v)] })
   h.p("Y2", star(15, 6, 5), 0); h.p("Y3", star(12.4, 6, 7), 0); h.p("Y4", star(9.4, 5, 9), 0); h.p("Y5", star(6, 5, 11), 0); return inked(s)
 }
-// ---- what it's made of, each piece by itself, as it flies, lies there and is dragged up again. All of them: s, colours, where, how large, how far turned, turned over
-//   half its breast: a slab of hide out of which the ribs stand, side by side, all bowed one way
-export function ribs(s, col, at, k, deg, flip, n = 5) {
-  const h = hand(s, col, at, k, deg, flip); h.p("K", [[2, -34], [14, -38], [21, -31], [30, -27], [28, -15], [36, -8], [29, 1], [33, 12], [24, 16], [23, 27], [12, 28], [4, 35]], 0); h.p("F1", [[7, -30], [14, -33], [19, -27], [26, -23], [23, -12], [30, -7], [24, 1], [27, 10], [19, 13], [18, 23], [9, 26]], 0); h.p("F2", [[12, -28], [18, -24], [20, -12], [24, -6], [18, 0], [19, 9], [13, 14], [14, -4]], 0)
-  h.p("B0", [[2, -34], [8, -24], [3, -14], [10, -4], [4, 8], [9, 18], [4, 35], [12, 22], [15, 4], [14, -12], [12, -26]], 0); h.l("RIM", [[14, -38], [21, -31], [30, -27], [28, -15], [36, -8], [29, 1], [33, 12], [24, 16]], 2, 0)
-  for (let i = 0; i < n; i++) {
-    const y = -25 + 10.6 * i, b = [15, 27, 31, 20, 24][i], w = [-9, 3, -3, 12, 5][i] * R, c = Math.cos(w), d = Math.sin(w), P = [[13, y + 5], [5, y - 3], [13 - b * .5, y - 7], [13 - b * .86, y - 4], [13 - b, y + 3], [13 - b * .97, y + 7]].slice(0, i === 3 ? 4 : 6).map(([x, u]) => [13 + (x - 13) * c - (u - y) * d, y + (x - 13) * d + (u - y) * c]), z = [.9, 1, 1.1, 1.06, .84][i]
-    h.l("K", P, 8.6 * z, 5, 5.6 * z); h.l("C", P, 5.2 * z, 5, 2.6 * z); h.l("W", P.map(([x, u]) => [x, u - 1.4]), 1.8, 5, 1); if (i === 3) { const [x, u] = P[3]; h.p("K", [[x + 5, u - 6], [x - 3, u - 8], [x - 13, u - 2], [x - 6, u + 1], [x - 9, u + 7], [x + 4, u + 6]], 0); h.p("C", [[x + 4, u - 3.6], [x - 2, u - 5.4], [x - 9.6, u - 1.8], [x - 3, u - .6], [x - 5.6, u + 4], [x + 3, u + 3.6]], 0); h.p("W", [[x + 2, u - 3], [x - 2, u - 4], [x - 7, u - 1.8], [x + 1, u - .6]], 0); h.p("K", [[x - 1, u + .4], [x + 2, u], [x + 1.6, u + 2]], 0) }
-  }
-}
-//   a wing, torn off at the shoulder: the arm, its fingers, and between them the skin in holes
-export function wing(s, col, at, k, deg, flip, torn = true) {
-  const h = hand(s, col, at, k, deg, flip), T = [[66, -36], [72, -2], [54, 24], [28, 32]], W = [36, -28], J = [[50, -39], [57, -17], [50, -3], [34, 2]]
-  if (!torn) { h.p("S0", [[4, 4], [16, -18], W, T[0], [60, -18], T[1], [56, 8], T[2], [40, 18], T[3], [20, 16]], 0); h.p("S1", [[10, 2], [19, -12], [36, -22], [56, -28], [54, -15], [62, -4], [51, 5], [49, 17], [37, 13], [28, 24], [20, 11]], 0); h.p("S2", [[22, -8], [36, -18], [46, -18], [44, -8], [32, 2], [24, 4]], 0); for (const q of T) { h.l("K", [W, q], 4, 0, 2); h.l("RIM", [[W[0] + 1.6, W[1] + 1.6], q], 1.6, 0) } both(h, [[0, 6], [16, -18], W], 7, 4.6); h.l("W", [W, [39, -36], [36, -42]], 3, 4, 1.4); return }
-  // torn off: only between two of its fingers the skin still hangs, in rags, the others are bare, and every one has its joints
-  h.p("S0", [[4, 4], [16, -18], W, J[1], T[1], [64, 4], [61, -3], [57, 10], [53, 2], T[2], [47, 14], [43, 20], [38, 6], [30, 14], [24, 2], [17, 12], [14, 4]], 0); h.p("S1", [[11, 1], [19, -12], [36, -22], [54, -14], [64, -3], [56, -2], [51, 6], [46, 0], [40, 8], [33, -2], [25, 4], [18, -2]], 0); h.p("S2", [[24, -10], [36, -18], [48, -13], [46, -7], [38, -8], [32, -5]], 0); h.p("K", [[44, -10], [51, -11], [49, -4], [44, -4]], 0)
-  h.l("S0", [[58, -30], [54, -22], [56, -16]], 2, 4, .8); for (const [i, q] of T.entries()) { const P = [W, J[i], q]; h.l("K", P, 4.4, 0, 2.4); h.l("RIM", P.map(([x, y]) => [x + .8, y + .8]), 1.7, 0, 1); const [x, y] = J[i]; h.p("RIM", [[x - 2, y - 1], [x, y - 2.4], [x + 2.4, y - .6], [x + 1, y + 2.2], [x - 1.4, y + 1.6]], 0) }
-  both(h, [[0, 6], [16, -18], W], 7, 4.6); h.l("C", [W, [38, -33], [36, -36]], 2.4, 4, 1); h.p("B1", [[-6, 2], [2, 0], [7, 6], [3, 13], [-3, 15], [-1, 8], [-8, 8]], 0); h.l("C", [[-7, 7], [2, 6]], 4, 0, 2.6)
-}
 //   a string of its spine: so many joints, bent like a whip
 export function spine(s, col, P, k, n = 6, from = 1, to = .7) { const q = smooth(P, 8, false), h = hand(s, col); h.l("B0", P, 5 * k * from, 6, 4 * k * to); h.l("B1", P, 2 * k, 6, 2 * k * to); for (let i = 0; i < n; i++) { const j = Math.min(q.length - 2, Math.round(i * (q.length - 1) / Math.max(1, n - 1))), [x, y] = q[j], [u, v] = q[Math.max(0, j - 1)], [a, b] = q[j + 1], z = k * (from + (to - from) * i / n), g = hand(s, col, [x, y], z, Math.atan2(b - v, a - u) / R - 90); g.p("K", [[-14, 5], [-6, -5], [6, -5], [14, 5], [6, 5.6], [-6, 5.6]], 0); g.p("C", [[-12, 4], [-5, -2.6], [-3, -4], [3, -4], [5, -2.6], [12, 4], [4, 2.4], [3, 4.4], [-3, 4.4], [-4, 2.4]], 0); g.p("W", [[-8, .6], [-3, -3.6], [2, -3.6], [1, -.6], [-3, 0]], 0); g.p("K", [[-1, .6], [2, .6], [1, 3]], 0) } }
-//   a leg with its claw
-export function leg(s, col, at, k, deg, flip) { const h = hand(s, col, at, k, deg, flip); both(h, [[0, 0], [16, -7], [27, 6]], 7, 5); h.p("B1", [[-5, -4], [3, -4], [4, 4], [-4, 5]], 0); claw(h, [27, 6], [[[35, 3], [43, 7]], [[34, 11], [39, 19]], [[27, 15], [26, 24]]], 4.4) }
 // Blood goes in ropes: thick where it comes from, thinner, bent, and at the end a drop that has torn off. Each: which way, how far, how thick, how much it's bent
 // What's thrown, as it looks when one stops it: a knotted string with necks and bellies, before it lumps, large and tiny by turns, none of them round. Before the fire it's nearly black, and only its wet upper side shines
 const lump = (h, [x, y], r, seed) => { const q = (f, d = 0) => ball(r * f, seed, 1, 14).map(([a, b]) => [x + a * 1.25 + d, y + b + d]); h.p("K", q(1.5), 0); h.p("S0", q(1), 0); h.p("B1", q(.62, -.2 * r), 0); if (r > 1.6) h.l("W", [[x - r * .4, y - r * .5], [x - r * .4 + (r > 3 ? 1.4 : .4), y - r * .5]], 1, 0) }
-const flung = (h, [x0, y0], [x1, y1], w, seed) => {
-  const l = Math.hypot(x1 - x0, y1 - y0), c = (x1 - x0) / l, n = (y1 - y0) / l, bend = l * (.1 + .16 * grain(seed, 4)) * (seed % 2 ? 1 : -1), N = 20, Q = Array.from({length: N + 1}, (_, i) => { const u = i / N, b = 4 * u * (1 - u) * bend + 1.6 * (grain(i, seed + 8) - .5); return [x0 + (x1 - x0) * u - n * b, y0 + (y1 - y0) * u + c * b] })
-  const W = Q.map((_, i) => w * (.34 + .5 * Math.abs(Math.sin(i * .62 + seed)) ** 2 * (.5 + .5 * grain(i, seed)))), string = (what, k, d, up = 0, from = 0, to = N) => { for (let i = from; i < to; i++) h.l(what, [Q[i], Q[i + 1]].map(([x, y]) => [x - up * W[i], y - up * W[i]]), Math.max(.8, W[i] * k + d), 0, Math.max(.8, W[i + 1] * k + d)) }
-  string("K", 1, 2.4); string("S0", 1, 0); string("B1", .5, 0, .16); for (let i = 3; i < N; i += 4) if (W[i] > .5 * w) h.l("W", [[Q[i][0] - W[i] * .3, Q[i][1] - W[i] * .3], [Q[i + 1][0] - W[i] * .3, Q[i + 1][1] - W[i] * .3]], 1, 0)
-  let g = w; for (const [i, r] of [.62, .2, .46, .16, .3].entries()) { g += w * (.5 + r) + 2.4; lump(h, [x1 + c * g + 3 * (grain(i, seed + 3) - .5) - n * bend * .1 * i, y1 + n * g + 3 * (grain(i, seed + 6) - .5) + c * bend * .1 * i], w * r, seed * 7 + i) }
-}
-// The body when its hide is already gone: the blood still has its shape, and it bristles all over with tiny points
-const brims = (h, [x, y], [a, b], deg, seed, burns = 0) => {          // burns: 1 its lower edge faces the flash, -1 its upper one
-  const c = Math.cos(deg * R), n = Math.sin(deg * R), ring = (f, spike) => Array.from({length: 56}, (_, i) => { const v = i / 56 * 2 * Math.PI, q = f * (1 + .1 * Math.sin(3 * v + seed) + .08 * Math.sin(5 * v + 2 * seed)) + (i % 2 ? spike * (.4 + grain(i, seed)) : -spike * .3), u = a * q * Math.cos(v), w = b * q * Math.sin(v); return [x + u * c - w * n, y + u * n + w * c] })
-  h.p("K", ring(1.06, .3), 0); h.p("S0", ring(.93, .16), 0); h.p("B0", ring(.8, .1).map(([u, v]) => [u - 1, v - 1.4]), 0); h.p("B1", ring(.56, .14).map(([u, v]) => [u - .16 * a, v - .18 * b]), 0)
-  if (burns) { const edge = (f, g) => { const A = ring(f, .3).slice(0, 56), cut = A.map((p, i) => [p, i]).filter(([p, i]) => { const v = i / 56 * 2 * Math.PI - Math.PI / 2 * burns + deg * R, w = Math.atan2(Math.sin(v), Math.cos(v)); return Math.abs(w) < g }); const s0 = cut.findIndex(([, i], j) => j && i !== cut[j - 1][1] + 1); return (s0 > 0 ? [...cut.slice(s0), ...cut.slice(0, s0)] : cut).map(([p]) => p) }; h.l("S2", edge(1, 1.35), 4.4, 0, 1.6); h.l("S3", edge(1, 1.1), 2.8, 0, 1); h.l("W", edge(1.01, .8), 1.4, 0, .8) }
-  for (let i = 0; i < 9; i++) { const v = (200 + 14 * i) * R, u = a * .74 * Math.cos(v), w = b * .74 * Math.sin(v), X = x + u * c - w * n, Y = y + u * n + w * c; h.l(i % 3 ? "B2" : "W", [[X, Y], [X + 1.4 + grain(i, seed), Y - .4]], 1, 0) }
-}
 const ropes = (h, [x, y], list) => { for (const [deg, l, w, bend = 0] of list) { const c = Math.cos(deg * R), n = -Math.sin(deg * R), P = [[x + 6 * c, y + 6 * n], [x + .5 * l * c - bend * n, y + .5 * l * n + bend * c], [x + l * c, y + l * n]]; h.l("K", P, w + 2.4, 6, 1.6); h.l("B1", P, w, 6, .8); h.l("B2", P.map(([a, b]) => [a - .8, b - .8]), w * .4, 6, .6); const [a, b] = [x + (l + 6) * c, y + (l + 6) * n]; h.l("B1", [[a, b], [a + 3 * c, b + 3 * n]], Math.max(1.4, w * .6), 0, 1) } }
 // A paper with a sign on it, torn off its thread: a strip that curls, so one half of it stands in the light and the other doesn't. In the fire it's light and the sign is black, by candles it's dark and the sign glows. Its lower edge is torn
 export const slip = (s, col, at, deg, i, k = 1, c = 3) => {
@@ -139,19 +85,10 @@ export const slip = (s, col, at, deg, i, k = 1, c = 3) => {
   h.p("K", strip(-5.4, 5.4).map(([x, y]) => [x, y < 1 ? y - 1.4 : y > 21 ? y + 1.4 : y]), 0); h.p(fire ? "S3" : "P", strip(-4, 4), 0); h.p(fire ? "W" : "P", strip(-4, 4, 4, 16), 0); h.p(fire ? "S2" : "K", strip(2.4, 4, 12, 24), 0)
   const ink = fire ? "K" : "Q", at_ = (x, y) => [X(y) + x, y]; for (const l of [[[[-2, 5], [2, 5]], [[0, 3], [0, 10]], [[-2, 9], [2, 11]]], [[[-2, 3], [2, 7], [-2, 11]], [[2, 3], [2, 11]]], [[[0, 3], [2, 6], [0, 10], [-2, 6], [0, 3]]]][i % 3]) h.l(ink, l.map(q => at_(...q)), 1.4, 0); h.l(ink, [at_(-2, 14), at_(2, 14)], 1.4, 0); h.l(ink, [at_(0, 14), at_(0, 19)], 1.4, 0)
 }
-//   guts: they hang, one loop long, one short, and at one end they're torn off. Wet: the light lies on their upper side only
-const gut = (h, P, w) => { h.l("K", P, w + 2.4, 8, w + 1.4); h.l("S0", P, w, 8, w * .8); h.l("S1", P.map(([x, y]) => [x - w * .16, y - w * .16]), w * .6, 8, w * .4); h.l("S3", P.map(([x, y]) => [x - w * .3, y - w * .34]), .9, 8, .7) }
 // The jet out of the barrel: white at the hole, then torn, and it ends in what it hits. at: from a place before the mouth (how far, how much to the side) to one of the sheet. l: how far
 export const core = (h, at, l = 11) => {
   const torn = (l0, l1, w, seed, m = 7) => { const A = [], B = []; for (let i = 0; i <= m; i++) { const k = i / m, u = w * (.5 + .8 * Math.sin(Math.PI * Math.min(1, k * .9))), a = i % 2 ? 1.2 : .74; A.push(at(l0 + (l1 - l0) * k + 1.6 * grain(i, seed), u * (a + .3 * grain(i, seed + 2)))); B.push(at(l0 + (l1 - l0) * k + 1.6 * grain(i, seed + 4), -u * (1.94 - a + .3 * grain(i, seed + 6)))) } return [...A, ...B.reverse()] }
   h.p("Y3", torn(-3, l + 1, 9.6, 7), 0); h.p("Y4", torn(-3, l, 7.6, 3), 0); h.p("Y5", torn(-2, l, 4.6, 5), 0)
-}
-// Its breastbone, whole: a broad handle above, a long blade below, and at both sides the notches where its ribs sat
-export const sternum = (h, x, y, k, deg) => {
-  const c = Math.cos(deg * R) * k, n = Math.sin(deg * R) * k, G = l => l.map(([a, b]) => [x + a * c - b * n, y + a * n + b * c])
-  for (const [a, b, u, v] of [[-5, -6, -10, -5], [5, -6, 12, -8], [-3, 1, -9, 4], [3, 1, 8, 2], [-3, 7, -7, 11], [3, 7, 9, 12]]) { h.l("K", G([[a, b], [u, v]]), 5 * k, 0); h.l("S3", G([[a, b], [u, v]]), 2.8 * k, 0, 2 * k); const [p, q] = G([[u, v]])[0]; h.l("S0", [[p, q], [p + .6, q]], 1.2, 0) }
-  h.p("K", G([[-7, -11], [0, -9.6], [7, -11], [8.4, -5], [5.6, -2], [6, 8], [3, 16], [-1, 19], [-4, 15], [-6, 8], [-5.6, -2], [-8.4, -5]]), 0); h.p("C", G([[-5.6, -9.4], [0, -8], [5.6, -9.4], [6.6, -5.4], [4, -2.6], [4.4, 7.6], [1.8, 14.6], [-.8, 17], [-2.6, 14.4], [-4.4, 7.6], [-4, -2.6], [-6.6, -5.4]]), 0); h.p("W", G([[-5, -8.6], [0, -7], [3, -7.8], [1, -3], [1.4, 6], [-.6, 13], [-2.6, 7], [-2.4, -2.6], [-5.4, -5.6]]), 0)
-  h.l("S0", G([[-3.6, -2.4], [3.6, -2.4]]), 1, 0); h.l("S1", G([[-3.4, 3], [2.8, 3.2]]), 1, 0); h.l("S1", G([[-3, 8], [2.6, 8.4]]), 1, 0)
 }
 // Its heart, the same one that turns to stone in the staff (swallow.js): a blunt cone that leans, broad and lumpy above, its tip down to one side; the thick pipe comes out on top, bends over and goes down behind; one vein runs slanting down the front in yellow fat and forks. beat: 0 to 1, how full it is
 export const heart = (h, [x, y], k0, beat = 0) => {
@@ -176,20 +113,6 @@ const limbs = (h, pts, P) => {
 }
 // One drop of blood, as large as q, somewhere in the air. Only the large ones have a dark rim and a light
 const drop = (h, [x, y], q, n) => { if (q < .8) return h.l(n % 3 ? "B1" : "B2", [[x, y], [x + .1, y]], 1.2, 0); const tilt = 3 * grain(n, 71), long = 1 + .34 * grain(n, 72), D = f => Array.from({length: 16}, (_, i) => { const v = i / 8 * Math.PI, u = q * f * long * Math.cos(v), w = q * f / long ** .5 * Math.sin(v) * (1 - .22 * Math.cos(v)); return [x + u * Math.cos(tilt) - w * Math.sin(tilt), y + u * Math.sin(tilt) + w * Math.cos(tilt)] }); h.p("K", D(1 + 1.3 / q), 0); h.p("B1", D(1), 0); if (q > 1.2) h.l("B2", [[x - q * .4, y - q * .5], [x + q * .1, y - q * .6]], 1.2, 0); if (q > 2) h.l("H5", [[x - q * .4, y - q * .4], [x - q * .4 + .5, y - q * .4]], 1.2, 0) }
-// What the shot throws out, learned from photographs of splashes: first a thin dark sheet with a thick light rim that hangs in scallops from one horn to the next. Each horn draws out into a rope with necks and bellies, and it bends at its end, because its tip is already slower. At the ends single lumps have come off. It all falls a little, the more the further it is. horns: [which way in degrees, how far, how thick], in order
-const burst = (h, [cx, cy], R0, horns, seed) => {
-  const at = (deg, d, side = 0) => { const v = deg * R; return [cx + Math.cos(v) * d + Math.sin(v) * side, cy - Math.sin(v) * d + Math.cos(v) * side + .0018 * d * d] }, n = horns.length, ring = []
-  for (let i = 0; i < n - 1; i++) { const [a, l] = horns[i], [b, m] = horns[i + 1], ra = l * .56, rb = m * .56, low = R0 * (.86 + .26 * grain(i, seed)); for (let u = 0; u < 1; u += .1) ring.push(at(a + (b - a) * u, low + ((u < .5 ? ra : rb) - low) * Math.abs(2 * u - 1) ** 1.8)) } ring.push(at(horns[n - 1][0], horns[n - 1][1] * .56), [cx, cy])
-  h.p("K", ring.map(([x, y]) => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + 2 * (x - cx) / l, y + 2 * (y - cy) / l] }), 0); h.p("B1", ring, 0); const rim = ring.slice(0, -1), inner = f => ring.map(([x, y]) => [cx + (x - cx) * f, cy + (y - cy) * f]); h.p("B0", inner(.74), 0)
-  h.l("B2", rim.filter((_, i) => i % 5 !== 3).map(([x, y]) => [x - .4, y - .7]), 1.2, 0)
-  for (const [i, [a, l, w]] of horns.entries()) {
-    const bend = (grain(i, seed + 3) < .5 ? -1 : 1) * (11 + 12 * grain(i, seed + 5)), A = u => a + bend * Math.max(0, u - .45) ** 2 * 3, S = [[.44, 1], [.54, .62], [.62, .34], [.72, .74], [.8, .3], [.89, .62], [1, .3]].map(([u, k]) => [u, w * .5 * k * (.8 + .45 * grain(i * 7 + Math.round(u * 20), seed + 4))]), side = (e, more) => S.map(([u, k]) => at(A(u), l * u, e * (k + more))), shape = more => smooth([...side(1, more), at(A(1), l + 1 + more), ...side(-1, more).reverse()], 4)
-    h.p("K", shape(1.5), 0); h.p("B1", shape(0), 0); h.l("B2", S.map(([u, k]) => at(A(u), l * u, -k * .4)), Math.max(1.2, w * .2), 5, 1.2)
-    let g = l + 3; for (const [j, z] of [.4, .15, .28].entries()) { const q = Math.max(.6, w * z * (.7 + .7 * grain(i * 5 + j, seed + 8))); drop(h, at(A(1) + bend * .3 * j, g + q), q, i * 9 + j); g += 2 * q + 2.4 + 6 * grain(i + j, seed + 9) }
-  }
-}
-// Flesh that hangs out: wet, one loop, torn off at the end
-const loops = (h, P, w) => { h.l("K", P, w + 2.4, 6, w + 1.4); h.l("H2", P, w, 6, w * .8); h.l("H4", P.map(([x, y]) => [x + w * .14, y - w * .1]), w * .5, 6, w * .36); h.l("H5", P.map(([x, y]) => [x + w * .3, y - w * .26]).slice(1, 4), 1.2, 6); const [x, y] = P[P.length - 1]; h.p("H0", ball(w * .3, 3, 1, 8).map(([a, b]) => [x + a, y + b]), 0) }
 // One of the six: thick, drawn out along its way, one end heavier, behind it a neck that has just torn, and a last small drop
 const glob = (h, [x, y], q, deg) => { const c = Math.cos(deg * R), n = Math.sin(deg * R), G = l => l.map(([a, b]) => [x + a * q * c - b * q * n, y + a * q * n + b * q * c]), form = f => G([[1.5, .1], [1.15, .66], [.5, .86], [-.2, .7], [-.8, .34], [-1.5, .3], [-2.1, .16], [-2.1, -.1], [-1.4, -.16], [-.7, -.42], [0, -.72], [.7, -.82], [1.3, -.5]].map(([a, b]) => [a * f + (f > 1 ? .04 : 0), b * f + Math.sign(b) * (f > 1 ? .12 : 0)])); h.p("K", form(1.16), 4); h.p("B0", form(1), 4); h.p("B1", form(.84), 4); h.l("B2", G([[-.5, -.2], [.2, -.46], [.9, -.42]]), .34 * q, 5, 1.2); h.l("W", G([[.5, -.42], [.86, -.34]]), 1.3, 0); const [u, v] = G([[-2.9, .1]])[0]; drop(h, [u, v], .26 * q, 3) }
 // Six drops for six chambers, thicker than all the others. They're flung out of its back, up and over it, and there they hang: from the mouth of the barrel, how thick, and which way they fly
@@ -375,16 +298,6 @@ export function struck() {
   for (const [x, y, l, w] of [[-5, 23, 13, 2.6], [0, 23, 22, 3], [5, 23, 9, 2]]) { h.l("B0", pts([[x, y - 2], [x + .4, y + l]]), w + 1, 0, w * .7); h.l("B1", pts([[x, y - 2], [x + .4, y + l - 1]]), w * .7, 0, w * .5); h.l("B2", pts([[x - .4, y], [x - .2, y + l * .5]]), 1, 0) }
   return inked(s)
 }
-// ---- alive and at him: small, quick and shameless. 0,0 is its breast, it looks to the left. up: how far its wings are lifted, in degrees. grab: where its two feet hold on, seen from its breast, or null
-export function comes({up = 20, down = -10, jaw = 0, eye = "wild", grab = null, deg = 0} = {}) {
-  const s = new Sheet(170, 150, 85, 80), h = hand(s, ROOM), W = {...ROOM, K: [M.dark, -1], S0: [M.batSkin, 0], S1: [M.lining, -.4], S2: [M.lining, 1.4], F1: [M.batArm, 1], F2: [M.batArm, 3], RIM: [M.batArm, 2], W: [M.claw, 2]}; s.group(() => wing(s, W, [4, -3], .47, -up, false, false), M.batRim, -.4)
-  s.group(() => { for (const [i, [x, y]] of [[-9, 14], [3, 17]].entries()) { const [a, b] = grab?.[i] || [x, y]; both(h, [[i ? 3 : -4, 6], [(a + (i ? 5 : -5)) / 2 - 2, (b + 6) / 2 + 2], [a, b]], 2.6, 1.8); claw(h, [a, b], [[[a - 2.4, b + 1], [a - 3.6, b + 4]], [[a, b + 2], [a - .6, b + 5]], [[a + 2, b + 1.4], [a + 2.6, b + 4.4]]], 1.4) } }, M.dark, 0)
-  s.group(() => { h.p("F0", [[-9, -8], [-2, -13], [7, -11], [12, -4], [10, 3], [12, 8], [6, 9], [4, 15], [-1, 11], [-6, 13], [-7, 7], [-12, 5], [-9, 0]], 0); h.p("F1", [[-7, -7], [-1, -11], [6, -9], [9, -3], [7, 3], [9, 6], [4, 7], [3, 12], [-1, 9], [-4, 10], [-5, 5], [-9, 4], [-7, 0]], 0); h.p("F2", [[-6, -6], [-1, -9], [2, -4], [0, 0], [2, 3], [-1, 6], [-4, 4], [-7, 2], [-5, -1]], 0); h.p("F3", [[-5, -4], [-2, -6], [-1, -2], [-3, 1], [-2, 4], [-5, 2]], 0) }, M.batRim, 0)
-  s.group(() => wing(s, W, [-5, -3], .47, down, true, false), M.batRim, .4); s.group(() => head(s, ROOM, {neck: [1, -9], k: .215, deg, eye, jaw}), M.batRim, -.6); return s.straight()
-}
-// ---- the one that sleeps in his ring, while it's broken into a gun. g: from a place of the gun to one of the sheet, aim: where the gun points, z: how large.
-// Its arm is folded once too often: the upper arm becomes the rod, the forearm the barrel, and its HAND is bent back against the wrist, finger after finger, and pressed round into the drum. Three are chambers already. The fourth is just breaking. The fifth holds on to his thumb. What hurts are its fingers; everything else keeps quiet
-const WET = {...ROOM, S0: [M.throat, -1.6], S1: [M.lining, -1.4], S2: [M.lining, .4]}
 //   a finger with skin on it: joints that stand out, light on its back, and a claw
 const digit = (h, P, w, end = w * .7, claws = null) => { h.l("K", P, w + 2.6, 0, end + 2.4); h.l("S2", P, w, 0, end); h.l("S3", P.map(([x, y]) => [x - w * .16, y - w * .24]), w * .4, 0, end * .4); for (const [x, y] of P.slice(1, -1)) { const r = w * .66; h.p("S2", [[x - r, y], [x - r * .7, y - r * .7], [x, y - r], [x + r * .7, y - r * .7], [x + r, y], [x + r * .7, y + r * .7], [x, y + r], [x - r * .7, y + r * .7]], 0); h.p("S3", [[x - r * .7, y - r * .2], [x - r * .2, y - r * .8], [x + r * .4, y - r * .6], [x, y]], 0) } if (claws) { h.l("K", claws, w * .8 + 1.6, 4, 1.4); h.l("W", claws, w * .62, 4, .9) } }
 export function behind(s, g, aim, z) {
