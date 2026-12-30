@@ -1,11 +1,11 @@
 // New versions of this app: the page "Version" in the settings, what's new, once, and the question when one lay here already. The shell does the rest by itself (SHELL.md, "version").
 import {el} from "./dom.js"
 import {Main, store} from "./main.js"
-import {row} from "./pages.js"
+import {row, again} from "./pages.js"
 import {sign, line} from "./small.js"
 const AGES = 600_000, MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], EARLY = 8000
 export const called = n => `${Math.floor(n / 100) + 1}.${Math.floor(n / 10) % 10}.${n % 10}`           // 5 is 1.0.5, 15 is 1.1.5, 20 is 1.2.0, 100 is 2.0.0
-const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${MONTHS[d[1] - 1]} ${+d[2]}` : "" }
+export const from = date => { const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(date || ""); return d ? `${MONTHS[d[1] - 1]} ${+d[2]}` : "" }
 const here = v => v.step === "ready" || v.step === "asks", wrong = v => v.step === "asks" || v.failed ? "" : v.words, lost = v => v.failed > 0 && !here(v) && v.step !== "putting", first = w => w.split(/\. (?=[A-Z])| \(/)[0].replace(/\.$/, ""), rest = w => /^\. ?(.*)/.exec(w.slice(first(w).length))?.[1]
 // Whether Legion opens again by itself, only the device itself can show. Until it has done so once, there's a way out beside the promise
 // wrong: with finding or fetching it. If it was with putting it in, v.failed is its number. lost: Android has refused it, and it's gone
@@ -19,7 +19,7 @@ Object.assign(Main.prototype, {
     if (v.open && !this.reborn) return this.page && this.reopened(); if (this.telling) return; const news = v.new?.length && !this.told, there = this.page?.newer, once = v.step === "ready" && (!v.may || v.waits) && !this.offered && !there && performance.now() - this.began < EARLY
     if (news && there && (this.geo.side || this.geo.up)) { this.told = true; Shell.update("seen"); return this.bell() }              // that page has it beside the list, if there is room beside it
     if (!news && !once) return; this.telling = true; while (this.layers.asking || this.torn) await new Promise(r => setTimeout(r, 500))
-    if (news) { this.told = true; await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}], {text: v.new.join(" ")}); Shell.update("seen"); this.bell() }
+    if (news) { this.told = true; const c = await this.layers.choose(`This is version ${called(v.number)}`, [{name: "Good"}, {name: "Patch notes", less: "All that's new, point by point"}], {text: v.new.join(" ")}); Shell.update("seen"); this.bell(); if (c?.name === "Patch notes") this.noted() }
     else { this.offered = true; await this.renew() }
     this.telling = false; this.newer()
   },
@@ -31,6 +31,8 @@ Object.assign(Main.prototype, {
   },
   // The page "Version" is open, with room for a reason beside its rows
   shownBeside() { return !!this.page?.newer && !!(this.geo.side || this.geo.up) },
+  // The whole list, with the settings behind it
+  noted() { const s = this.settingsPage(); this.open(s, s.row("Patch notes")); this.open(this.patchPage()) },
   bell() { if (this.st.can.notify === false && !store("bell")) { store("bell", 1); this.say("Next time it can tell you by itself: allow Legion's notifications in Android's settings.") } },
   // It has come back from "Apply new update": there it opens, once, with the settings behind it
   reopened() { this.reborn = true; const s = this.settingsPage(); this.open(s, s.row("Version")); this.open(this.versionPage(true), 1); this.tells(`Done. This is ${called(this.st.version.number)} now.`); Shell.update("opened"); this.newer() },
@@ -71,9 +73,9 @@ Object.assign(Main.prototype, {
     // tellsOff: that the PC doesn't answer stands in the first row already, so the note at the top needn't say it, too
     const P = {tool: "gear", under: true, tellsOff: () => (v().moment || shows()) && M.st.why === "silent", newer() { if (M.st.online && !online && !asked?.ok) asked = null; online = M.st.online; M.refresh(); M.keys() }, count: () => R().length, item: () => null, title: () => ({name: `Version ${called(v().number)}`, way: ["Settings"], right: from(v().date) && `from ${from(v().date)}`}),
       // what can't be done yet is dim, but why it can't is to be read
-      draw(r, i) { const x = R()[i]; r.key = ""; if (!x) return; row(r, sign(x.sign), x.name, x.less[0], "", x.less[1]); r.firstChild.classList.add("wide"); if (x.part >= 0) { const b = el("i"); b.style.width = x.part + "%"; b.style.setProperty("--fire", line("box")); r.append(el("div", {class: "ember"}, b)) } if (x.dim) for (const e of r.querySelectorAll(".icon, .name")) e.style.opacity = .55 },
+      draw(r, i) { const x = R()[i]; r.key = ""; if (!x) return; row(r, again(r, x.sign), x.name, x.less[0], "", x.less[1]); r.firstChild.classList.add("wide"); if (x.part >= 0) { const b = el("i"); b.style.width = x.part + "%"; b.style.setProperty("--fire", line("box")); r.append(el("div", {class: "ember"}, b)) } if (x.dim) for (const e of r.querySelectorAll(".icon, .name")) e.style.opacity = .55 },
       side: i => { const a = v(), told = a.brought || [], tiny = {style: {"font-size": "12.5px"}}, small = told.join("").length > 360 && tiny, bad = wrong(a), l = last(), why = R()[i]?.words || bad || shows() && l.why; if (a.failed && !R()[i]?.words) return [el("p", {}, a.why || rest(a.words) || a.words), a.reason && el("p", tiny, a.reason[0].toUpperCase() + a.reason.slice(1) + ".")]; return why ? el("p", {class: bad === why && !a.away && "bad"}, why === R()[i]?.words ? why : rest(why) || why) : [told.length > 0 && el("h2", {}, `New in ${called(a.number)}`), told.map(w => el("p", small || {}, w))] },
-      keys: i => [["a", R()[i]?.key || "Check", !!R()[i]?.dim || i === 1 && v().step === "putting"], sleeps() && ["x", "Wake it"], ["b", "Back"]].filter(Boolean), now: () => true, press(b, i) { if (b === "a") return R()[i]?.run(); if (b === "x" && sleeps()) return M.wake(); if (b === "b") M.back() }}
+      keys: i => [["a", R()[i]?.key || "Check", !!R()[i]?.dim || i === 1 && v().step === "putting"], sleeps() && ["x", "Wake it"], ["y", "Patch notes"], ["b", "Back"]].filter(Boolean), now: () => true, press(b, i) { if (b === "a") return R()[i]?.run(); if (b === "y") return M.open(M.patchPage(["Settings", "Version"])); if (b === "x" && sleeps()) return M.wake(); if (b === "b") M.back() }}
     return P
   },
   versionRow() {

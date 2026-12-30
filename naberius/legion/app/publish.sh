@@ -46,6 +46,12 @@ try: print(json.dumps(json.load(sys.stdin)["number"]))
 except (ValueError, LookupError, TypeError): pass')"
 [ "$says" = "$number" ] || { echo "This is going to be $(called "$number"), number $number, but naberius/tools/version.json, as it is committed, says ${says:-none}. Its only line has to be {\"number\": $number}: change it, commit it and start again. Nothing was made." >&2; exit 1; }
 new="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@")" date="$(date +%F)"
+# and people read in the settings what each version brought: the page "Patch notes" has to begin with this one
+{ g show HEAD:naberius/legion/app/ui/patch-notes.js 2>/dev/null || :; } | python3 -I -c 'import re, sys
+number, today = sys.argv[1:]; top = re.search(r"(?m)^(\d+\.\d+\.\d+) +(\d{4}-\d\d-\d\d)\n((?:.+\n)*)", sys.stdin.read())
+if not top or top[1] != number or not re.search(r"(?m)^- \S", top[3]):
+    sys.exit(f"The patch notes, as they are committed, have nothing about {number} at the top. Write in naberius/legion/app/ui/patch-notes.js what is new, better and fixed, commit it and start again. Nothing was made.")
+if top[2] != today: print(f"By the way: the patch notes give {top[2]} as the day of {number}, and today is {today}.")' "$(called "$number")" "$date"
 echo "Version $(called "$number"), from $(g log -1 --format='%h %s' HEAD)"
 # whoever has the key signs what others have written, too: so these want to be looked at
 if [ -n "$of" ] && g merge-base --is-ancestor "$of" HEAD 2>/dev/null; then echo "Since $(called "$was"):"; g log --format='  %h %an: %s' "$of..HEAD" -- naberius; fi
