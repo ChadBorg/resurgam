@@ -175,18 +175,40 @@ const limbs = (h, pts, P) => {
 // The leg that kicks: it's before the smoke of the gun, so it's a picture of its own
 export function kick() { const s = new Sheet(300, 280, 110, 140), h = hand(s, SHOT), P = (x, y) => [x - 27, y + 5], {limb, foot} = limbs(h, l => l.map(([x, y]) => P(x, y)), P)
   limb([[6, 40], [16, 33], [24, 29], [30, 37], [36, 44]], [11, 4], 3); foot(P(38, 46), [[5, -4, 9, -9], [7, 0, 13, -1], [6, 5, 10, 9], [0, 7, 1, 13]]); return inked(s) }
+// Its wing thrown up behind it, then the body it has in both moments. trunk() draws that, when the leg behind it is there
+const bulk = (h, pts, X, Y, off = 0) => {
+  // the wings: dark skin, and in it the pale fingers. One is thrown up behind its head, the other hangs, broken in the middle
+  const wing_ = (skin, bones, arm) => { h.p("K", skin.map(([x, y]) => [x, y]), 0); h.p("WG", skin.map(([x, y]) => { const [a, b] = arm[1]; return [x + (a - x) * .07, y + (b - y) * .07] }), 0); for (const q of bones) { h.l("K", q, 3.6, 4, 2); h.l("CB", q, 1.6, 4, 1); h.l("RIM", q.slice(0, 2), 1, 4) } h.l("K", arm, 7, 4, 4.6); h.l("F2", arm, 4.6, 4, 2.6); h.l("RIM", arm.map(([x, y]) => [x + 1, y - .4]), 1.2, 4) }
+  const up = l => pts(l.map(([x, y]) => [x + off * Math.min(1, (y + 28) / -30), y]))
+  wing_(up([[16, -30], [2, -64], [-24, -86], [-20, -72], [-8, -76], [-8, -98], [2, -82], [18, -100], [22, -80], [44, -88], [38, -66], [46, -54], [32, -40]]), [up([[2, -64], [-12, -72], [-24, -86]]), up([[2, -64], [-2, -80], [-8, -98]]), up([[2, -64], [12, -82], [18, -100]]), up([[2, -64], [26, -74], [44, -88]])], up([[16, -28], [6, -46], [2, -64]]))
+  const tufts = (q, n, seed, skip) => { const x0 = Math.min(...q.map(v => v[0])), x1 = Math.max(...q.map(v => v[0])), y0 = Math.min(...q.map(v => v[1])), y1 = Math.max(...q.map(v => v[1])); for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * grain(i, seed), y = y0 + (y1 - y0) * grain(i, seed + 5), l = 2.4 + 2.4 * grain(i, seed + 9), k = (x - x0) / (x1 - x0) + .5 * (grain(i, seed + 13) - .5); if (!within(q, x, y) || !within(q, x + .3, y + l) || skip?.(x, y)) continue; h.l(k > .82 ? "RIM" : k > .56 ? "F3" : k > .3 ? "F2" : "F0", [[x, y], [x + .1 * (x - X), y + l]], 1, 0) } }
+  const trunk = () => {
+  // its body: shoulders, breast, waist, hips. The fur stands off its edge, on the right the fire lies in it
+  const trunk_ = [[-6, -34], [14, -36], [23, -25], [26, -8], [24, 10], [18, 25], [18, 38], [10, 48], [0, 50], [-12, 47], [-16, 36], [-18, 24], [-25, 10], [-27, -8], [-22, -26]], T = pts(shag(trunk_, 3.4, 7)), T1 = pts(shag(trunk_, 2.4, 7)).map(([x, y]) => [X + (x - X) * .93, Y + 6 + (y - Y - 6) * .95]); h.p("K", T, 0); h.p("F1", T1, 0)
+  h.p("F2", pts([[4, -34], [14, -34], [21, -24], [24, -8], [22, 10], [16, 24], [16, 38], [9, 46], [3, 44], [8, 30], [12, 10], [14, -10], [10, -26]]), 4); tufts(T1, 190, 41) }
+  return {tufts, trunk}
+}
+// The moment before. It's whole: it sits in the air before him and screams into his face, one small hand has hold of his nose, and it hasn't noticed yet what is pressed into the fur of its breast. 0,0 as in struck(), so that it stays where it is
+export function dares({deg = 6} = {}) {
+  const s = new Sheet(300, 280, 110, 140), h = hand(s, SHOT), X = -27, Y = 5, P = (x, y) => [X + x, Y + y], pts = l => l.map(([x, y]) => P(x, y)), {tufts, trunk} = bulk(h, pts, X, Y, -22), {limb, foot, thin} = limbs(h, pts, P)
+  limb([[-19, -20], [-30, -8], [-32, 8], [-27, 20]], [10, 4.4], 9); foot(P(-26, 22), [[-4, 3, -5, 8], [0, 5, 0, 10], [4, 4, 6, 9], [5, 0, 8, 2]])
+  limb([[-6, 42], [-14, 46], [-18, 53], [-13, 58], [-8, 60]], [11, 4], 5); foot(P(-6, 61), [[-4, 4, -8, 9], [0, 6, -1, 12], [4, 5, 6, 10], [6, 1, 11, 4]])
+  limb([[7, 40], [16, 44], [18, 51], [13, 57], [11, 60]], [11, 4], 3); foot(P(11, 61), [[-4, 4, -7, 9], [0, 6, 0, 12], [4, 5, 7, 10], [6, 1, 11, 3]])
+  trunk()
+  // the neck, short: it has thrust its head forward
+  const N = P(17, -44); h.l("K", [P(0, -27), N], 21, 0, 20); h.l("F1", [P(0, -27), N], 18, 0, 17); h.l("F2", [P(4, -26), P(19, -40)], 7, 0, 6); tufts(pts([[-8, -32], [6, -54], [26, -48], [18, -25]]), 36, 77)
+  head(s, SHOT, {neck: N, k: .4, deg, flip: true, eye: "wild", jaw: 6})
+  // and it has him by the nose
+  limb([[17, -20], [25, -8], [35, -10]], [8.4, 4], 4); { const C = P(38, -11); for (const [a, b, c, d] of [[1, -6, 4, -9], [5, -4, 10, -5], [6, 0, 12, 1], [4, 5, 8, 7]]) thin([C, [C[0] + a, C[1] + b], [C[0] + c, C[1] + d]], 2.4); h.p("K", [[C[0] - 4, C[1] - 3], [C[0] + 2, C[1] - 4.6], [C[0] + 4.6, C[1]], [C[0] + 2, C[1] + 4], [C[0] - 4, C[1] + 3.6]], 4); h.p("S2", [[C[0] - 3, C[1] - 1.8], [C[0] + 1.6, C[1] - 3.2], [C[0] + 3.2, C[1]], [C[0] + 1.4, C[1] + 2.6], [C[0] - 3, C[1] + 2.4]], 4) }
+  return inked(s)
+}
 export function struck({aim = 12} = {}) {
   const s = new Sheet(300, 280, 110, 140), h = hand(s, SHOT), X = -27, Y = 5, P = (x, y) => [X + x, Y + y], pts = l => l.map(([x, y]) => P(x, y))
   rolls(h, pts([[-6, -80], [22, -92], [-24, -52], [-22, 34], [10, -56], [-14, -16], [-12, 20], [4, 2], [2, -30]]).map(([x, y], i) => [x, y, [22, 20, 22, 22, 24, 24, 24, 26, 24][i], [21, 22, 23, 27, 26, 28, 29, 32, 33][i]]), P(8, 0), [35, 30, 0], ["Z0", "Z1", "Z2", "Z3"])
-  // the wings: dark skin, and in it the pale fingers. One is thrown up behind its head, the other hangs, broken in the middle
-  const wing_ = (skin, bones, arm) => { h.p("K", skin.map(([x, y]) => [x, y]), 0); h.p("WG", skin.map(([x, y]) => { const [a, b] = arm[1]; return [x + (a - x) * .07, y + (b - y) * .07] }), 0); for (const q of bones) { h.l("K", q, 3.6, 4, 2); h.l("CB", q, 1.6, 4, 1); h.l("RIM", q.slice(0, 2), 1, 4) } h.l("K", arm, 7, 4, 4.6); h.l("F2", arm, 4.6, 4, 2.6); h.l("RIM", arm.map(([x, y]) => [x + 1, y - .4]), 1.2, 4) }
-  wing_(pts([[16, -30], [2, -64], [-24, -86], [-20, -72], [-8, -76], [-8, -98], [2, -82], [18, -100], [22, -80], [44, -88], [38, -66], [46, -54], [32, -40]]), [pts([[2, -64], [-12, -72], [-24, -86]]), pts([[2, -64], [-2, -80], [-8, -98]]), pts([[2, -64], [12, -82], [18, -100]]), pts([[2, -64], [26, -74], [44, -88]])], pts([[16, -28], [6, -46], [2, -64]]))
-  const tufts = (q, n, seed, skip) => { const x0 = Math.min(...q.map(v => v[0])), x1 = Math.max(...q.map(v => v[0])), y0 = Math.min(...q.map(v => v[1])), y1 = Math.max(...q.map(v => v[1])); for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * grain(i, seed), y = y0 + (y1 - y0) * grain(i, seed + 5), l = 2.4 + 2.4 * grain(i, seed + 9), k = (x - x0) / (x1 - x0) + .5 * (grain(i, seed + 13) - .5); if (!within(q, x, y) || !within(q, x + .3, y + l) || skip?.(x, y)) continue; h.l(k > .82 ? "RIM" : k > .56 ? "F3" : k > .3 ? "F2" : "F0", [[x, y], [x + .1 * (x - X), y + l]], 1, 0) } }
+  const {tufts, trunk} = bulk(h, pts, X, Y)
   const {limb, thin, foot} = limbs(h, pts, P)
   limb([[-6, 42], [-15, 48], [-20, 56], [-14, 63], [-7, 66]], [11, 4], 5); foot(P(-5, 67), [[-4, 4, -8, 9], [0, 6, -1, 12], [4, 5, 6, 10], [6, 1, 11, 4]])
-  // its body: shoulders, breast, waist, hips. The fur stands off its edge, on the right the fire lies in it
-  const trunk_ = [[-6, -34], [14, -36], [23, -25], [26, -8], [24, 10], [18, 25], [18, 38], [10, 48], [0, 50], [-12, 47], [-16, 36], [-18, 24], [-25, 10], [-27, -8], [-22, -26]], T = pts(shag(trunk_, 3.4, 7)), T1 = pts(shag(trunk_, 2.4, 7)).map(([x, y]) => [X + (x - X) * .93, Y + 6 + (y - Y - 6) * .95]); h.p("K", T, 0); h.p("F1", T1, 0)
-  h.p("F2", pts([[4, -34], [14, -34], [21, -24], [24, -8], [22, 10], [16, 24], [16, 38], [9, 46], [3, 44], [8, 30], [12, 10], [14, -10], [10, -26]]), 4); tufts(T1, 190, 41)
+  trunk()
   // the hollow: pale skin drawn back, raw flesh, then the dark. The shot comes in from the right and stands white behind the heart
   const S = [[-4, -23], [5, -22], [13, -17], [17, -7], [16.4, 5], [14, 14], [8, 20], [0, 22], [-8, 19], [-14, 13], [-16.6, 3], [-16, -9], [-12, -18]].map(([a, b], i) => P(a + 2.4 * (grain(i, 7) - .5), b + 1.6 * (grain(i, 9) - .5))), at = k => S.map(([x, y]) => [X + (x - X) * k, Y + (y - Y) * k]); for (const [k, what] of [[1.36, "K"], [1.3, "F3"], [1.22, "SL"], [1.17, "SK"], [1.11, "H3"], [1.03, "H1"], [.93, "H0"]]) h.p(what, at(k), 0)
   h.p("Z1", pts([[2, -20], [10, -18], [15, -8], [15, 6], [12, 14], [5, 19], [-2, 16], [2, 4], [-4, -8]]), 0); h.p("Z3", pts([[6, -19], [11, -16], [15.6, -7], [15, 5], [12, 12], [6, 15], [8, 2], [4, -8]]), 0); h.p("Z5", pts([[9, -17], [14, -12], [18, -7], [17.6, 5], [13, 11], [9, 10], [11, 0], [8, -8]]), 0)

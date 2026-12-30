@@ -108,6 +108,7 @@ export function draw(stage, s) {
   const blast = s.prey && (s.shot || []).find(f => f.what === "flash" && f.n !== 1); if (blast) put("glare" + blast.n, () => glare(blast.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: blast.n ? 0 : 2})
   if (s.wall) lamps.push(s.wall)          // light on the wall behind his gun, or it's black on black
   if (s.pest?.is === "struck") { const x = X + Math.round(s.pest.x), y = Y + Math.round(s.pest.y); put("pestglow", Pest.glow, x, y); lamps.push({x: x - 34, y: y + 4, z: 40, r: 62, k: 1.5}) }          // the shot lights the one it hits
+  if (s.pest?.is === "dares") lamps.push({x: X + Math.round(s.pest.x) - 20, y: Y + Math.round(s.pest.y) - 20, z: 40, r: 60, k: 1.1})
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
