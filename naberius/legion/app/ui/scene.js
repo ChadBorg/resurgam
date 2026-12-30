@@ -27,7 +27,7 @@ import {MARKS} from "./marks.js"
 import {bookcase, NICHE, AT} from "./room.js"
 import {before} from "./floor.js"
 import {prey, grips, cage} from "./prey.js"
-import {struck, glow as behind} from "./pest.js"
+import * as Pest from "./pest.js"
 const GAP = [AT - 18, -73]                                   // the place of the book he takes out
 export const W = 248, H = 216, CX = 124, GY = 190, FLOOR = 158
 const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
@@ -106,7 +106,8 @@ export function draw(stage, s) {
   const stood = near => { const g = s.stood; if (!g || !!g.near !== near) return; const {x, y, near: n, ...o} = g, e = {...even(o), aim: q(o.aim, 1), lit: q(o.lit || 0, 5), shine: -2.6 + 4 * q(hush, 2)}; him("stood" + pose(e), () => alone(e), X + Math.round(x), Y + Math.round(y), {flip: true}); if (e.lit > .5) lamps.push({x: X + x, y: Y + y, z: 12, r: 14, k: .5 * e.lit, own: 1}) }; stood(false)
   // the light of the shot stands behind him, so his heads are black before it
   const blast = s.prey && (s.shot || []).find(f => f.what === "flash" && f.n !== 1); if (blast) put("glare" + blast.n, () => glare(blast.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: blast.n ? 0 : 2})
-  if (s.pest && s.pest.n) put("pestglow", behind, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
+  if (s.wall) lamps.push(s.wall)          // light on the wall behind his gun, or it's black on black
+  if (s.pest?.is === "struck") put("pestglow", Pest.glow, X + Math.round(s.pest.x), Y + Math.round(s.pest.y))
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
@@ -151,7 +152,7 @@ export function draw(stage, s) {
   // the one that didn't stop: the barrel is before it, and its feet are before the barrel
   const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; if (g !== blast) put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
   const caught = front => { const g = s.prey; if (!g) return; if (!front) for (const f of s.shot || []) if (f.what === "flash") flares(f); const {x, y, ...o} = g, e = {...o, pull: q(o.pull || 0, 2), jaw: q(o.jaw ?? 1, 3), sag: q(o.sag || 0, 8), beat: q(o.beat || 0, 2), sway: q(o.sway || 0, 2)}; if (!e.gap) delete e.gap; if (!front) { put("prey" + pose(e), () => prey(e), X + Math.round(x), Y + Math.round(y), {lift: e.n ? 0 : 1.1}); if (!e.n) lamps.push({x: X + x + 20, y: Y + y + 8, z: 6, r: 14, k: 1, own: 1}); if (e.n > 4) lamps.push({x: X + x - 8, y: Y + y + 7 + 15 * e.sag, z: 12, r: 20 + 4 * e.beat, k: .4 + .5 * e.beat, own: 1}) } else if (!e.n) { const f = {pull: e.pull, sag: e.sag}; put("grips" + pose(f), () => grips(f), X + Math.round(x), Y + Math.round(y)) } else if (e.n > 4 && e.gap) put("cage" + e.sag, () => cage({sag: e.sag}), X + Math.round(x), Y + Math.round(y), {lift: 1.1}) }; caught(false)
-  if (s.pest) { const {x, y, ...o} = s.pest; put("pest" + pose(o), () => struck(o), X + Math.round(x), Y + Math.round(y)) }
+  if (s.pest) { const {x, y, is, ...o} = s.pest; put("pest" + is + pose(o), () => Pest[is](o), X + Math.round(x), Y + Math.round(y)) }          // the bat that pesters him, close to: its body is behind his gun
   // the fire that bursts out of his long gun stands behind it, and the gun is black before it
   for (const g of s.shot || []) if (g.what === "soul") { put(`soul${g.n},${g.aim}`, () => soul(g), X + Math.round(g.x), Y + Math.round(g.y), {flip: true, lift: 1}); lamps.push({x: X + g.x, y: Y + g.y, z: 26, r: g.n ? 40 : 74, k: g.n ? .7 : 1.7, own: 1}) }
   if (s.stood) { nearest(); candles(false) } else { candles(false); nearest() }          // the small candles on the step stand nearer to us than the long gun he puts down beside him
