@@ -1,6 +1,6 @@
 """Legion renews itself on the PC: tries legion/renew.py and legion/keep.py with a key of its own, a pretend repo on this computer and the real legion.py.
 Nobody but the holder of the key brings anything in, a new one that doesn't run goes again, and whenever the power goes it is the whole old one or the whole new one."""
-import atexit, base64, contextlib, errno, hashlib, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
+import atexit, base64, contextlib, errno, hashlib, http.client, http.server, importlib.util, io, json, os, random, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, types, urllib.request
 here = os.path.dirname(os.path.realpath(__file__)); near = os.path.join(here, "..")
 top = tempfile.mkdtemp(prefix="legion-renew-")
 os.environ.update(NABERIUS_LEGION_ALONE="1", HOME=f"{top}/home", XDG_STATE_HOME=f"{top}/state", XDG_CONFIG_HOME=f"{top}/config", XDG_CACHE_HOME=f"{top}/cache", XDG_DATA_HOME=f"{top}/data", NABERIUS_TAILSCALE="/nowhere", **{n: f"{top}/home" for n in ("USERPROFILE", "LOCALAPPDATA", "APPDATA")},
@@ -59,10 +59,10 @@ repo, serving, asked = f"{top}/repo", port(), []
 
 
 class Repo(http.server.BaseHTTPRequestHandler):
-    half, gone = "", False
+    half, gone, slow = "", False, {}            # slow: {part of a name: so many seconds until it comes}
 
     def do_GET(self):
-        name = self.path[1:]; asked.append(name)
+        name = self.path[1:]; asked.append(name); time.sleep(next((v for k, v in Repo.slow.items() if k in name), 0))
         try:
             with open(os.path.join(repo, name), "rb") as f:
                 data = f.read()
@@ -71,7 +71,8 @@ class Repo(http.server.BaseHTTPRequestHandler):
         if data is None or Repo.gone:
             return self.send_error(404)
         self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers()
-        self.wfile.write(data[:len(data) // 2] if Repo.half and Repo.half in name else data)
+        with contextlib.suppress(OSError):          # the PC may be gone meanwhile
+            self.wfile.write(data[:len(data) // 2] if Repo.half and Repo.half in name else data)
 
     def log_message(self, *_):
         pass
@@ -160,11 +161,12 @@ class Box:
     """As much of the box as renew.py sees."""
     def __init__(self, at):
         self.at, self.said, self.news, self.left, self.idle, self.bye = at, [], 0, None, True, threading.Event()
+        self.hears = False          # the app on the Thor is listening just now
         self.listed = []; self.failed = types.SimpleNamespace(fetched=lambda words: LIST.fetched(types.SimpleNamespace(add=lambda *line: self.listed.append(line)), words))          # the list of what didn't work
 
     def log(self, words): self.said.append(words)
     def free(self): return self.idle
-    def told(self): self.news += 1
+    def told(self): self.news += 1; return self.hears
     def leave(self, code): self.left = code
 
 
@@ -250,8 +252,8 @@ publish(two, 2, APK); Repo.half = "Legion.apk"; p = pc(); p.r.look(); want("half
 p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
-p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
-want("the app hears whether the PC got there at all", p.r.ask("app")["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app")["looked"], False); p.r.get = real
+p.r.ask("app", 2); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
+want("the app hears whether the PC got there at all", p.r.ask("app", 2)["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app", 2)["looked"], False); p.r.get = real
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
 publish(two, 2, APK); p = pc(); p.r.look(); real_fetch, told = p.r.fetch, []; p.r.fetch = lambda: (told.append(p.r.words()), real_fetch())[1]; p.r.look()
 want("somebody asks while it is just looking once more: told what the last look found", told, ["Version 1.0.2 is here. It goes in as soon as nothing is being copied or worked on."])
@@ -581,6 +583,91 @@ publish(files(8), 8); until(lambda: r.now().get("step") == "trial"); r.off(); wa
 want("it goes on trial once more, and stays", (until(lambda: "1.0.8 runs" in r.log()), r.hello()["number"], tree(r.app) == files(8)), (True, 8, True))
 second = subprocess.run([sys.executable, "-I", f"{r.app}/keep.py"], env=r.env, timeout=30); want("a second keeper ends and touches nothing", (second.returncode, r.hello()["number"]), (0, 8)); r.off()
 
+# ------------------------------------------------ the Thor gets the new app from here, and this PC has a new version of its own to put in as well
+class Thor:
+    """The app up to 1.3.0: whatever goes wrong once is the end of it."""
+    def __init__(self, r):
+        self.port, self.L = r.port, load("thors", f"{r.app}/legion.py")
+        code = re.search(r"\b([A-Z]{4})[- ]?([A-Z]{4})\b", r.do("pair")).expand(r"\1\2")
+        self.key = json.loads(self.ask("POST", "/pair", json.dumps({"code": code, "head": "app", "once": "x" * 16}).encode(), {"Content-Type": "application/json"})[1])["key"]
+
+    def ask(self, method, path, body=b"", heads=None, seconds=30):
+        number, when, sum_ = os.urandom(12).hex(), int(time.time() * 1000), hashlib.sha256(body).hexdigest()
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=seconds)
+        try:
+            c.request(method, path, body, {"Host": f"127.0.0.1:{self.port}", **(heads or {"Legion": f"app {when} {number} {sum_} {self.L.sign(self.key, method, path, when, number, sum_)}"})}); a = c.getresponse(); return a.status, a.read()
+        finally:
+            c.close()
+
+    def fetch(self, pause):
+        """Whether all of it came, or where it broke off."""
+        got = b""
+        try:
+            time.sleep(pause); size = json.loads(self.ask("GET", "/app")[1])["size"]
+            while len(got) < size:
+                time.sleep(pause); status, data = self.ask("GET", f"/app/file?first={len(got)}&size=100000"); assert status == 200; got += data
+            return "all of it" if got == APK else "something else"
+        except (OSError, http.client.HTTPException, AssertionError) as problem:
+            return f"broke off after {len(got)}: {type(problem).__name__}"
+
+    def press(self, pause=.3):
+        """Check for new update."""
+        try:
+            return json.loads(self.ask("POST", "/renew", b"{}")[1]).get("number"), self.fetch(pause)
+        except (OSError, http.client.HTTPException) as problem:
+            return f"no answer: {type(problem).__name__}"
+
+    def news(self):
+        """What the app hears about a new one by itself."""
+        n = json.loads(self.ask("GET", "/wait?after=0&live=1&version=1.0.1")[1])
+        while not n["fresh"]:
+            n = json.loads(self.ask("GET", f"/wait?after={n['now']}&of={n['of']}&live=1&version=1.0.1")[1])
+        return n["fresh"]
+
+
+slowly = lambda n: {**files(n), "legion.py": files(n)["legion.py"].replace(b'    if what == "run":\n', b'    if what == "run":\n        time.sleep(2)\n', 1)}          # a real PC is gone for some seconds, too
+seldom = lambda n: {**slowly(n), "renew.py": files(n)["renew.py"].replace(b"FIRST, EVERY, AGAIN = .1, 2, 1 ", b"FIRST, EVERY, AGAIN = 1000, 1000, 1000 ")}         # looks only when it's asked
+def on_one(all_):
+    publish(one, 1); r = Real(all_).on(); assert until(lambda: r.hello().get("number") == 1); return r, Thor(r)
+r, thor = on_one(seldom(1)); publish(seldom(2), 2, APK)
+want("one press on the Thor, and the PC has a new version for itself as well: the Thor gets all of its own", thor.press(), (2, "all of it"))
+want("and then the PC puts in the one for itself, without another press", until(lambda: r.hello().get("number") == 2), True); r.off()
+r, thor = on_one(seldom(1)); publish(seldom(2), 2, APK); Repo.slow = {"Legion.apk": 1.5}
+want("the app takes its time to come to the PC, whose own files are there already: it answers all the same, and then hands it out", thor.press(), (2, "all of it")); Repo.slow = {}
+want("then it is the PC's turn", until(lambda: r.hello().get("number") == 2), True); r.off()
+r, thor = on_one(one); got = []; t = threading.Thread(target=lambda: got.extend((thor.news(), thor.fetch(.3)))); t.start(); time.sleep(.5); publish(slowly(2), 2, APK); t.join(30)
+want("nobody has pressed anything: the Thor hears of it, and gets all of it", got, [2, "all of it"]); want("and then the PC goes on to the new one", until(lambda: r.hello().get("number") == 2), True); r.off()
+
+def leaves(*asks, hears=False, first=False):
+    """(seconds from what the app did last, or first, until the PC goes). asks: how long before each, and what it is. None: the PC finds the new one by itself."""
+    p = pc(); p.R.HOLD, p.R.MOST, p.R.BEGIN, p.R.SOON = 1., 3., .5, .1; p.R.FIRST, p.R.EVERY, p.box.hears, did, went = 1000 if asks else 0, 1000, hears, [], []
+    p.box.leave = lambda code: went.append(time.monotonic()); did.append(time.monotonic()); p.r.start()
+    for pause, act in asks:
+        time.sleep(pause)
+        if went: break
+        act(p); did.append(time.monotonic())
+    until(lambda: went, 8); p.box.bye.set()
+    return round(went[0] - did[1 if first else -1], 2) if went else 99
+def goes(name, when, a, b): want(f"{name} ({a} to {b} s)", when if not a <= when <= b else True)
+def piece(at):
+    def fetches(p):
+        with p.r.giving(at, 100_000) as (data, _): assert len(data) == 100_000
+    return fetches
+def check(who="app", has=0): return lambda p: p.r.ask(who, has)
+
+
+publish(two, 2, APK)
+goes("the Thor falls asleep right after the answer: the PC waits for its next word, but not for ever", leaves((0, check())), .9, 1.7)
+goes("in the middle of fetching: the same, from the last piece on", leaves((0, check()), (.6, piece(0)), (.6, piece(100_000))), .9, 1.7)
+goes("all of it is there: soon", leaves((0, check()), (.3, piece(0)), (.1, piece(200_000))), 0, .7)
+goes("it asks again and again: there is an end to it", leaves(*[(.4, check())] * 12, first=True), 2.5, 3.8)
+goes("the Thor has this one already: soon", leaves((0, check(has=2))), 0, .7)
+goes("asked at the PC itself: soon", leaves((0, check("box"))), 0, .7)
+goes("at the PC, while the Thor fetches: that comes first", leaves((0, check()), (.1, check("box"))), .7, 1.6)
+goes("found by itself, and the Thor is off: at once", leaves(), 0, .7)
+goes("found by itself, and the Thor listens: it gets a moment to begin", leaves(hears=True), .5, 1.3)
+
+
 # ------------------------------------------------ what the app hears, and what free() means
 publish(files(2), 2, APK); app, state = place(one); L = load("legion", f"{app}/legion.py"); L.ALONE = True; L.keep(f"{state}/settings.json", {"head": "box"}); box = L.Box(state, port=0, folder=f"{state}/docs", alone=True)
 threading.Thread(target=box.run, daemon=True).start(); until(lambda: box.renew)
@@ -593,11 +680,13 @@ for who in ("app", "go"):
     code = box.pair()["code"]; box.join({"code": code, "head": who, "once": "x" * 16})
 n = json.loads(signed("app", "GET", "/wait?after=0&live=1")[1]); want("the app hears which one is there", n["fresh"], 0)
 said = []; t = threading.Thread(target=lambda: said.append(json.loads(signed("app", "GET", f"/wait?after={n['now']}&of={n['of']}&live=1")[1]))); t.start(); time.sleep(.3)
+want("its own number isn't known as long as it doesn't say it", box.app(), 0)
 want("asked by the app", json.loads(signed("app", "POST", "/renew", b"{}")[1])["number"], 2); t.join(10); want("and its long question is answered at once", [s["fresh"] for s in said], [2])
 want("the app gets it", (json.loads(signed("app", "GET", "/app")[1])["sha256"], signed("app", "GET", f"/app/file?first=0&size={len(APK)}")[1:]), (hashlib.sha256(APK).hexdigest(), (APK, f"0 {len(APK)} {len(APK)} 2")))
 want("nothing beyond the end, no other words", [signed("app", "GET", "/app/file" + q)[0] for q in (f"?first={len(APK)}&size=5", "?first=-1&size=5", "?first=0&size=0", "", "?first=../x&size=1")], [416, 400, 416, 400, 400])
 want("only for the app", [signed("go", m, w)[0] for m, w in (("GET", "/app"), ("GET", "/app/file?first=0&size=9"), ("POST", "/renew"))], [404] * 3)
 want("the others aren't told", "fresh" in json.loads(signed("go", "GET", "/wait?after=0&quick=1")[1]), False)
+signed("app", "GET", "/wait?after=0&live=1&version=1.3.0"); want("and it says it when it asks for news", (box.app(), L.version(box.app())), (30, "1.3.0"))
 box.code = None; want("nothing under way", box.free())
 for name, on, off in (("a copy", lambda: box.desk.jobs.update(x={"state": "going", "loud": 0, "turn": 0}), lambda: box.desk.jobs.clear()), ("somebody reads a file", lambda: setattr(box, "carried", time.monotonic()), lambda: setattr(box, "carried", -1e9)),
                       ("an errand", lambda: box.errands.update(x={"state": "working"}), lambda: box.errands.clear()), ("a question to the owner", lambda: box.errands.update(x={"state": "asking"}), lambda: box.errands.clear()), ("a device is being linked", box.pair, lambda: setattr(box, "code", None)),
