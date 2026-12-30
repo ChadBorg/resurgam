@@ -189,14 +189,17 @@ export function folds([ex, ey], [wx, wy], b = 0) {
 // One sleeve as a picture. The hand and its cuff come later, they lie in front of what he holds
 // front: only what lies before the end of the book
 // deg: the whole arm swings from the shoulder
-export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0}) {
-  const over = wrist[0] < 10 ? 60 : 0, s = new Sheet(Math.max(100, Math.round(elbow[0]) + 14) + over, 84, 2 + over, 102).turn(41, -78, deg), k = ({reach, leans, comes, folds}[kind] || hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
+// kind "tuck": his hand is on his back. Then one sees the upper arm down to the elbow, and part "fore" is the forearm, which goes in behind his waist: it's laid down before his body is
+export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0, part = "all"}) {
+  const over = wrist[0] < 10 ? 60 : 0, s = new Sheet(Math.max(100, Math.round(elbow[0]) + 14) + over, 84, 2 + over, 102).turn(41, -78, deg), k = ({reach, leans, comes, folds, tuck: folds}[kind] || hangs)(elbow, wrist, b), wedge = (p, q, w, l = -1.8) => { const d = unit(q[0] - p[0], q[1] - p[1]), n = [-d[1], d[0]]; s.poly([[p[0] + n[0] * w, p[1] + n[1] * w], q, [p[0] - n[0] * w, p[1] - n[1] * w]], M.coat, {flat: true, lift: l}) }
+  if (part === "fore") { s.group(() => { s.poly(k.fore, M.coat, {puff: 7, lift: -1.2}); for (const [i, j, g, h] of [[-7, 2, 3, 13], [6, -1, 2, 11]]) wedge(k.at(k.E, k.o, i, k.f, g), k.at(k.E, k.o, j, k.f, h), 1.2) }); return s }
   s.group(() => {
     s.poly(k.all, M.coat, {puff: 8})
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
     else if (kind === "leans") { for (const [dx, dy] of [[8, -4], [9, 1], [7, 5]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.o, -6, k.f, -8), k.at(k.W, k.o, 3, k.f, -11), 1); s.line([k.at(k.E, k.n, 6.6, k.u, -6), k.at(k.E, k.o, 7), k.at(k.E, k.o, 6.4, k.f, 7)], 1, M.coat, {lift: 1.4}) }
     else if (kind === "folds") {}
+    else if (kind === "tuck") { for (const [i, j, g, h] of [[-7, 0, -3, -12], [-6, 3, -1, -7], [6, 0, -4, -14]]) wedge(k.at(k.E, k.n, i, k.u, g), k.at(k.E, k.n, j, k.u, h), 1.2); s.line([k.at(k.S || [41, -75.6 - b], k.n, 8, k.u, 10), k.at(k.E, k.n, 6.6, k.u, -5)], 1, M.coat, {lift: 1.4}) }
     else if (kind === "comes") { for (const [i, j] of [[-7, .6], [-3, 3], [2, 6]]) wedge(k.at(k.W, k.o, i * .7, k.f, -1), k.at(k.E, k.o, j, k.f, -3), 1.2, -1.9); s.line([k.at(k.E, k.o, 7.4, k.f, -4), k.at(k.E, k.o, 7.6, k.f, 3), k.at(k.W, k.o, 5.4, k.f, -5)], 1, M.coat, {lift: 1.4}); wedge(k.bend, [k.bend[0] + 7, k.bend[1] - 3], 1.1) }
     else {
       const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(7, -5.6), w(-4, -7.6), 1], [w(-7, -5), w(1, -5.8), .9]]) wedge(p, q, z)          // pushed together above the cuff
@@ -204,7 +207,7 @@ export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0}) {
     }
     s.line([[30, (kind === "reach" ? -88 : -84) - b], [32.6, -81 - b], [31.6, -74 - b], [31, -67 - b]], 1, M.coat, {lift: -2})
   })
-  if (k.fore) s.group(() => { s.poly(k.fore, M.coat, {puff: 7}); for (const [i, j, g, h] of [[-7, 2, 3, 13], [-1, -7, 1, 10], [6, -1, 2, 11]]) wedge(k.at(k.E, k.o, i, k.f, g), k.at(k.E, k.o, j, k.f, h), 1.2); for (const [i, j] of [[-6, -2], [3, 6]]) wedge(k.at(k.W, k.o, i, k.f, -2), k.at(k.W, k.o, j, k.f, -9), 1); s.line([k.at(k.E, k.o, 6.6, k.f, 3), k.at(k.W, k.o, 5.2, k.f, -5)], 1, M.coat, {lift: 1.4}) })          // pushed together in the crook of the arm, drawn straight again towards the cuff
+  if (k.fore && kind !== "tuck") s.group(() => { s.poly(k.fore, M.coat, {puff: 7}); for (const [i, j, g, h] of [[-7, 2, 3, 13], [-1, -7, 1, 10], [6, -1, 2, 11]]) wedge(k.at(k.E, k.o, i, k.f, g), k.at(k.E, k.o, j, k.f, h), 1.2); for (const [i, j] of [[-6, -2], [3, 6]]) wedge(k.at(k.W, k.o, i, k.f, -2), k.at(k.W, k.o, j, k.f, -9), 1); s.line([k.at(k.E, k.o, 6.6, k.f, 3), k.at(k.W, k.o, 5.2, k.f, -5)], 1, M.coat, {lift: 1.4}) })          // pushed together in the crook of the arm, drawn straight again towards the cuff
   const clean = k.fore ? -78 : -66, ribs = kind === "reach" && elbow[1] < -60 ? 53 : 0          // clean: down to there the sleeve grows out of the coat, no edge. ribs: an arm held up lies before his ribs, its lower edge there is a shadow and no light
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const X = (x - s.ox + .5) / s.z, Y = (y - s.oy + .5) / s.z, i = (y * s.w + x) * 4; if (s.data[i] === M.rim && (X < 33 && Y < clean - b || X < ribs && Y > -72 - b || Y < k.bend[1] - 1 && Y > -72 - b && X < 41)) s.data[i + 3] ? X < 33 && Y < clean - b ? s.data.fill(0, i, i + 4) : s.put(x, y, M.coat, 0, 0, -3) : 0; }
   if (front) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (y - s.oy < -73 * s.z) s.data.fill(0, (y * s.w + x) * 4, (y * s.w + x) * 4 + 4)
