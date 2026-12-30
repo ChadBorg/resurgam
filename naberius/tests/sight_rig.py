@@ -131,7 +131,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     threading.Thread(target=listen, daemon=True).start()
     skipped = whole = 0; wait_key = False
     try:
-        for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(60, over):
+        for key_, when, data in (pictures or (tape(rig) if os.path.isfile(rig := os.environ.get("NABERIUS_RIG", "")) else film if rig == "film" else numbers))(int(os.environ.get("NABERIUS_RIG_FPS", 60)), over):
             if over.is_set():
                 break
             shapes()
