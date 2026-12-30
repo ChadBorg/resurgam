@@ -53,7 +53,7 @@ Object.assign(Main.prototype, {
     const answer = (t, d) => { const [n, wide] = room({...M.geo, u: M.u}, named(d.day)), k = Math.max(1, n - (t.new ? 3 : 0)), l = (t.answer?.words || "").slice(0, k * (wide + 10)).split(/\n\s*\n/); return el("p", {class: "much todo", style: `-webkit-line-clamp: ${Math.max(1, k - Math.ceil((l.length - 1) * .31))}`}, l.map(w => el("span", {class: "para"}, lines(w)))) }
     // A line in full stands beside the list. Where there's no room for all of it, it can be read by itself, as large as a text file
     const facts = l => { const a = hour(l.first), b = hour(l.last); return l.times > 1 ? `${l.times} times on ${whose(l)}, ${a === b ? "at " + a : `from ${a} to ${b}`}.` : `On ${whose(l)}, at ${b}.` }, told = l => [facts(l), l.did, l.do].filter(Boolean), more = l => { const [n, wide] = room({...M.geo, u: M.u}, l.what); return told(l).reduce((s, t) => s + tall(t, wide) + .4, 0) > n }
-    const P = {tool: "gear", under: true, waits: () => !F && !bad, count: () => all.length, item: () => null, now: () => true, again: () => P.load(),
+    const P = {tool: "gear", under: true, plain: true, waits: () => !F && !bad, count: () => all.length, item: () => null, now: () => true, again: () => P.load(),
       title() { const old = F && ["go", "thor", "box"].find(h => F.heard?.[h] && F.clock - F.heard[h] > 3600); return {name: "What didn't work", way: ["Settings"], right: !F || M.geo.up ? "" : old ? `${cap(YOUR[old])} was last heard from ${when(F.heard[old])}` : "The last 7 days"} },
       none: () => ({words: bad || (F ? "Nothing has failed in the last 7 days." : "Looking ...")}),
       async load() {
