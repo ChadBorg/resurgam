@@ -1,10 +1,10 @@
 // The bat's half of the scene with the gun: it pesters him, he shoots it, its blood gets up again and becomes the six bullets. How it's drawn: wretch.js. Where the gun is: GUN in there, three numbers
 import {ease, lerp, clamp} from "./play.js"
-import {wretch, tongue, thread, bead, clot, splat, pond, burst, gap, smoke, wisp, iron, place, chamber, fist, on, reach, held, GUN} from "./wretch.js"
+import {wretch, tongue, thread, bead, clot, splat, pond, burst, gap, smoke, wisp, iron, place, chamber, fist, on, reach, held, clings, GUN} from "./wretch.js"
 import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {flank, tendon, drape, RAW} from "./flank.js"
-import {PAUSE, pulse} from "./smith.js"
+import {PAUSE, pulse, FIST} from "./smith.js"
 import {grasp, wristAt, cuffAt, bent, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
@@ -43,10 +43,10 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
 let flown = 0
 export const fly = (g, floor = 4) => { for (const d of g.drops) { d.vy += .5; d.x += d.vx; d.y += d.vy } g.drops = g.drops.filter(d => d.y < floor + d.f); if (g.drops.length) { const l = g.drops.map(d => ({...d})); g.put(g.over, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const d of l) { h.l("B0", [[d.x - d.vx * .9, d.y - d.vy * .9], [d.x, d.y]], d.w, 0, d.w); h.l("B1", [[d.x - .4, d.y - 1], [d.x - .4, d.y]], Math.max(1, d.w * .6), 0) }; return inked(s) }, 0, 0, "drops" + flown++) } }
 // ---- (2) the hit
-const HOVER = {x: -93, y: -79, lean: -8, curl: .06, nod: -6, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
+const HOVER = {x: -105, y: -82, lean: 2, curl: .06, nod: -6, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
 // It lies on its side with its face to us, jaws open, and its claws have come to lie before his foot: one has to see who has paid for all this
 const DEAD = {x: -88, y: -8, lean: 90, size: 1, curl: .1, nod: 92, bow: -48, neck: 14, long: 1, eye: "dead", jaw: 17, hole: 1, flat: .35, armN: [-98, -146], armF: [-40, -86], legN: [16, -100], legF: [-50, -110], wingN: [76, 104, .45, .8], wingF: [60, 80, .5, .8]}
-const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT, {...HOVER, jaw: 10, size: 1}],
+const HIT = 20, GRABS = HIT - 7, THROWN = poses([[0, {...HOVER, size: 1, flat: 0}], [HIT - 14, {...HOVER}], [HIT - 11, {x: -110, y: -84, lean: 9, armN: [-60, -40]}], [GRABS, {x: -101, y: -80, lean: -7, armF: [-6, 24]}, ease.in], [HIT, {...HOVER, x: -100, y: -80, lean: -11, armN: [-20, 14], armF: [-6, 24], jaw: 12, size: 1}],
   // it's hit: its middle goes back, everything else is still where it was. And it's gone from there at once
   [HIT + 1, {x: -95, y: -74, lean: 4, curl: .62, nod: 14, bow: 8, eye: "hurt", jaw: 20, hole: 1, long: 1, wingN: [100, 70, .8, 1], wingF: [70, 40, .7, .9], armN: [-50, -20], armF: [6, 26], legN: [-4, 10], legF: [-24, 0]}, line], [HIT + 3, {x: -99, y: -81, curl: .8, lean: 10, size: .95}, line],
   [HIT + 5, {x: -104, y: -94, lean: 20, curl: .9, nod: 34, bow: 18, size: .84, wingN: [64, 30, .45, 1], wingF: [44, 10, .2, .9], armN: [-66, -34], armF: [10, 16], legN: [4, 6], legF: [-6, 0]}, line],
@@ -73,7 +73,7 @@ const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow
   [SLAP, {x: -100, y: -132, lean: 8, curl: .6, nod: 20, jaw: -4, armN: [-70, -90], legN: [-10, -50], legF: [-20, -60]}, fast], [SLAP + 3, {x: -104, y: -148, lean: 18, curl: .3}, fast], [SLAP + 14, {x: -100, y: -140, lean: 6, curl: .12, nod: 14, jaw: -4, legN: [-60, -20], legF: [-90, -50], armN: [-50, -10]}],
   [SLAP + 30, {x: -92, y: -81, lean: -4, nod: -4, jaw: 4}], [DRAW, {x: -92, y: -78, lean: -4, nod: -4, jaw: 12, armN: [-50, -10], eye: "wild"}],
   // what he does to the other one it sees too: it shuts its mouth and backs off, at each of the worst blows again. Then it's angrier than afraid
-  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -93, y: -79, lean: -8, nod: -6, jaw: 10, armN: [-50, -10]}]])
+  [DRAW + FREE + STRIKES[0], {x: -105, y: -90, lean: 14, nod: 12, jaw: -3, eye: "wide", armN: [-60, -60]}, fast], [DRAW + FREE + STRIKES[1] + 6, {x: -100, y: -82, lean: 2, nod: 2}], [DRAW + FREE + STRIKES[3] + 2, {x: -107, y: -92, lean: 15, nod: 14, armN: [-64, -80]}, fast], [DRAW + FREE + STRIKES[5], {x: -101, y: -84, lean: 4, nod: 4, jaw: -3, eye: "wild", armN: [-60, -40]}], [MADE - 8, {x: -105, y: -82, lean: 2, nod: -6, jaw: 10, armN: [-50, -10]}]])
 // a big, heavy animal: slow and not too wide, so that no place in the picture turns between light and dark more than three times in a second (ALL-55)
 const beats = (o, t, fall = 0) => { const b = Math.sin((t - 9) * .292); o.y -= 1.5 * b; o.wingN = [128 + 21 * b - fall, 104 + 30 * b - fall, 1, 1]; o.wingF = [96 + 15 * b, 74 + 23 * b, .9, .9]; return b }
 //   his free hand: [moment, wrist, how he holds it, more]. In the air the elbow comes from the wrist, on the chair it's where it always lies. On the book under.js knows it, and only the cuff goes by the one given here up: his shoulder
@@ -105,10 +105,12 @@ export function* hits(me, g = Stage(me)) {
   let run = 0, wall = null
   for (let t = 0; t < HIT + 82; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
-    if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
+    // it leaps and has the barrel in its claws, and tears at it
+    if (t >= GRABS - 3 && u < 1) { const hold = [3 - FIST[0], 5.5 - FIST[1]], B = g.at(hold), k = clamp((t - GRABS + 3) / 3, 0, 1); o.armN = mid(o.armN, reach(o, B), k); if (k === 1) { o.grab = true; const A = near(g.aim, 1), p = t % 3 ? 0 : .6; g.put(g.over, () => clings(A, p), ...B, `clings${A},${p}`) } }
+    if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0; l.y = -Math.min(4, t) }          // his near head lifts its chin off the hammer
     // the gun: it's still while it's all still, then it jumps
-    const kick = u < 1 ? 0 : [7, 12, 11.4][u - 1] ?? 11.4 * (1 - ease.both(clamp((u - 3) / 9, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
-    g.grip = [GUN.grip[0] + .42 * kick * (1 - sinks) + 7 * sinks, GUN.grip[1] - .3 * kick + 9 * sinks]; g.raise = near(.12 * kick, 1)
+    const kick = u < 1 ? 0 : [10, 25, 24][u - 1] ?? 24 * (1 - ease.both(clamp((u - 3) / 9, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
+    g.grip = [GUN.grip[0] + .22 * kick * (1 - sinks) + 7 * sinks, GUN.grip[1] - .16 * kick + 9 * sinks]; g.raise = near(.08 * kick, 1)
     if (u === 0) { g.fires?.(); me.onSound?.("boom", .85); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
     if (u >= 0) { const k = u < 5 ? 1 : Math.max(0, 1 - (u - 5) / 12); Object.assign(l, {x: Math.round(10 * k), y: Math.round(-5 * k), tip: Math.round(14 * k), ear: u < 14 ? 1 : .2, lid: .4}); m.x = Math.round(2 * k); r.x = Math.round(2 * k); s.chest = u < 6 ? 2 : u < 12 ? 1 : 0; s.hem = u < 6 ? 3 : 0; s.sag = u < 6 ? 1 : 0; m.look = -1; m.down = u > 40 ? .6 : 0 }
     g.load = u < 1 ? 6 : 0; g.cock = u < 1 ? ease.both(clamp((u + 15) / 7, 0, 1)) : u < 3 ? 0 : .5 * Math.max(0, 1 - (u - 3) / 14); g.pull = u > -4 && u < 9 ? 1 : 0; g.charge = 0; g.squeeze = u < 0 ? g.cock * (.7 + .3 * Math.sin(t * 1.4)) : Math.max(0, 1 - u / 10); if (u === -8) { me.onSound?.("click", .8); me.onFeel?.("tap") }          // cocking it tears its jaws open, and when it goes off they snap shut
@@ -123,7 +125,9 @@ export function* hits(me, g = Stage(me)) {
     const pool = u > 40 ? near(ease.out(clamp((u - 40) / 40, 0, 1)), 24) : 0; g.pool = pool; if (pool) g.put(g.back, () => pond(pool), -70, 5, "pond" + pool)
     o.beat = [62, 63, 64, 74, 75, 76].includes(u) ? 1 : 0; if (u === 62 || u === 74) { me.onSound?.("beat"); me.onFeel?.("tap", .5) } o.cold = u > 78
     g.bat(o); fly(g)
-    if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], A = near(g.aim, 1), [gx, gy] = g.at(GUN.slit); if (u < 4) g.put(g.over, () => gap(u, A, GUN.slits), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A, GUN.fire), mx + 2, my, `burst${n},${A}`); g.lamps.push({x: mx - 10, y: my, z: 24, r: [70, 100, 100, 96, 76, 50][u] * GUN.fire, k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
+    // the fire stays where the mouth was when it went off: the gun is already on its way up
+    if (u === 0 || u === 1) g.fire = {at: [mx, my], A: near(g.aim, 1)}
+    if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], {at: [fx, fy], A} = g.fire, [gx, gy] = g.at(GUN.slit); if (u < 2) g.put(g.over, () => gap(u, A, GUN.slits), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A, GUN.fire), fx + 2, fy, `burst${n},${A}`); g.lamps.push({x: fx - 10, y: fy, z: 24, r: [70, 100, 100, 96, 76, 50][u] * GUN.fire, k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
     if (u >= 6 && u < 24) { const k = near((u - 5) / 18, 18); g.put(g.over, () => smoke(k, GUN.fire), mx - 10 * GUN.fire + u * .3, my - 5 - 1.2 * (u - 5), "smoke" + k) }
     g.glow(o.x + 10, o.y - 10); g.show(); yield 1
   }

@@ -44,7 +44,7 @@ const lerp = (a, b, k) => a + (b - a) * k, q = (v, n) => Math.round(v * n) / n
 // The elbow of an arm that rests: false, the corner he has always had, true, the cloth goes round it in a bend (body.js, soft). A switch of its own for every arm of his at once, whatever he does. s.soft says otherwise for a film or a still
 export const SOFT = false
 // With the gun his arm reaches across his chest: one sleeve that begins under his mane and then lies before the lapels. y: how far his breath lifts the shoulder. over: only the part before the lapels
-const reaching = (a, y, over = false) => { const E = a.elbow.map(n => q(n, 1)), W = a.wrist.map(n => q(n, 1)); return [`reach${E},${W},${y},${over}`, () => { const t = oneSleeve(null, [41, -75.6 - y], E, W, false, 13.5, 2); if (over) for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (i - t.ox >= 33 || j - t.oy < -78 - y) t.data.fill(0, (j * t.w + i) * 4, (j * t.w + i) * 4 + 4); return t }] }
+const reaching = (a, y, over = false) => { const E = a.elbow.map(n => q(n, 1)), W = a.wrist.map(n => q(n, 1)); return [`reach${E},${W},${y},${over}`, () => { const t = oneSleeve(null, [41, -75.6 - y], E, W, false, 13.5, 2); if (over) for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (i - t.ox >= 36 || j - t.oy < (i - t.ox < 30 ? -71 : -78) - y) t.data.fill(0, (j * t.w + i) * 4, (j * t.w + i) * 4 + 4); return t }] }
 const joint = w => bends([41, -75.6], w, false, 28, 21)          // where the elbow has to be for this wrist: the arms with `whole` don't pose it, it's worked out
 // Where the flock sleeps. x, y: the upper edge of what each one holds on to; deep: how thick that is; on: the place on the throne (see chair.js), else it's rock or bone (see cave.js).
 export const ROOST = [

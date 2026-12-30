@@ -221,13 +221,13 @@ export const SIZES = {slim: 49}
 //   the size he carries when nobody says one: the only place where it's chosen
 export const SIZE = "today"
 const shapes = {}
-export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 44 - L, top: 1, low: 8, drum: [23, 30, 6, 4], gem: [16.4, 4.6, 2.4, 1.8], jaw: [37, 1], head: 1, arm: [[36, 10.6], [30, 11.8], [20.4, 9]], ring: [26, 16.5, 5.4, 5.4], butt: [41, 26]} : null }
+export const shape = (size = SIZE) => { const L = SIZES[size] || +size; return L ? shapes[L] ||= {L, m: 44 - L, top: 1, low: 8, drum: [23, 30, 6, 5], gem: [16.4, 4.6, 2.4, 1.8], jaw: [37, 1], head: 1, arm: [[36, 11.4], [30, 12.6], [20.4, 9.4]], ring: [26, 16.5, 5.4, 5.4], butt: [41, 26]} : null }
 //   Its steel is his own black, the tones of his fur (P0 to P3) with the thin pale edge that done() draws round them, and one hard light along the barrel. Old and used: a notch in the edge, a chipped mouth, one forked crack out of the stone, dark, and red deep inside when the stone beats
 //   has: only while it's being made, then its pieces come one after the other: the barrel, the strap over the drum, the step under it
 const FORE2 = {tube: 1, top: 1, step: 1}
 const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
   const {m, top, low, drum: [d0, d1, y, h], gem: [gx, gy, gw]} = z, E = fire > .8 ? "B2" : fire > .4 ? "B1" : "B0"
-  if (has.step) b.p("P1", [[d0 - 5, low], [d0, low], [d0, y + h + .4], [d1 + 3, y + h + .4], [d1 + 3, y + h + 2], [d0 - 1.6, y + h + 2]])
+  if (has.step) b.p("P1", [[d0 - 5, low], [d0, low], [d0, y + h - .6], [d1 + 3, y + h - .6], [d1 + 3, y + h + 1.4], [d0 - 1.6, y + h + 1.4]])
   if (has.tube) {
     b.r("P1", m, top, d0 - 2, low); b.r("P2", m + 4, top, d0 - 2, top + 2); b.r("P0", m + 4, low - 1, d0 - 2, low); b.r("P2", m + 6, top - 1, m + 7, top - 1); b.r("L", m + 5, top + 1, m + 9, top + 1); b.r("L", m + 12, top + 1, m + 17, top + 1); b.r("G3", m + 18, top + 1, d0 - 3, top + 1)
     // the notch, and the crack: it forks once
@@ -237,10 +237,10 @@ const barrel2 = (b, z, {fire = 0} = {}, has = FORE2) => {
 }
 //   its mouth: a black hole in black steel, and behind it one band of gold, chipped below
 const mouth2 = (b, {m, top, low}) => { b.r("P2", m, top, m + 2, low); b.r("PR", m, top, m, low); b.r("K", m, top + 2, m + 1, low - 2); b.r("A2", m + 3, top - 1, m + 3, low); b.r("A4", m + 3, top - 1, m + 3, top + 1); b.r("A1", m + 3, low - 2, m + 3, low); b.r("K", m + 4, top, m + 4, low) }
-//   the drum is lighter than all the rest of the steel: round at both ends, with two dark hollows, and what's loaded glows in them
+//   the drum is lighter than all the rest of the steel, and it is ROUND: its corners are gone, the light lies only on top and it gets darker row by row to below. Two dark hollows along it, the lower one shorter because it already turns away. What's loaded glows in them
 const drum2 = (b, [x0, x1, y0, h], load) => {
-  const row = (t, y, a = 0, c = 0) => { const k = Math.abs(y) === h ? 1 : 0; b.r(t, x0 + k + a, y0 + y, x1 - k - c, y0 + y) }; b.r("K", x0 - 1, y0 - h, x1 + 1, y0 + h); for (let y = -h; y <= h; y++) row(y < -1 ? "G3" : y < 2 ? "G2" : "P3", y); row("L", -h + 1, 1, 2)
-  for (const y of [-1, 2]) { b.r("K", x0 + 1, y0 + y, x0 + 5, y0 + y + (y < 0 ? 1 : 0)); if (load) b.r(y < 0 ? "E1" : "E0", x0 + 1, y0 + y, x0 + 2, y0 + y) } b.r("K", x1 - 1, y0 - h + 2, x1 - 1, y0 + h - 1)
+  const row = (t, y, a = 0, c = 0) => { const k = Math.abs(y) === h ? 2 : Math.abs(y) === h - 1 ? 1 : 0; b.r(t, x0 + k + a, y0 + y, x1 - k - c, y0 + y) }; b.r("K", x0 - 1, y0 - h, x1 + 1, y0 + h); for (let y = -h; y <= h; y++) row(y < -1 ? "G3" : y < 2 ? "G2" : y < 4 ? "P3" : "P2", y); b.r("L", x0 + 2, y0 - h + 1, x0 + 5, y0 - h + 1)
+  b.r("K", x0 + 1, y0 - 1, x0 + 5, y0 - 1); b.r("K", x0 + 2, y0 + 2, x0 + 5, y0 + 2); if (load) { b.r("E1", x0 + 1, y0 - 1, x0 + 2, y0 - 1); b.r("E0", x0 + 2, y0 + 2, x0 + 2, y0 + 2) }
 }
 //   gulp: a dot thicker when it has swallowed. It's set into the side of the barrel
 const stone2 = (b, z, {gem = 0, crack = 0, gulp = 0} = {}) => {
