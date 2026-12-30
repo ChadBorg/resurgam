@@ -110,7 +110,7 @@ export function gloved({n = 0, only = null} = {}) {
     const g = ([x, y]) => [CX + a.grip[0] + (x - FIST[0]) * c - (y - FIST[1]) * v, GY + a.grip[1] + (x - FIST[0]) * v + (y - FIST[1]) * c], b = pen(s, [0, 0], 0, 1, g), w = slam(seg(n, RING, RING + 4)), wide = open > .02
     //   two hooks out of the grip, one from below and one from above, each with one bend; their needles sit in the wrist, and there it bleeds
     const prong = (q, drip) => { spike(b, q, 5.4, .55, "G1", "G3"); if (w === 1 && drip) b.l("B2", [q[2], [q[2][0] + .6, q[2][1] + drip * seg(n, RING + 4, OPENS)]], 1.4, 1) }
-    if (on("grip") && w > 0) { prong(mix(mix([[43, 27], [45, 28], [47, 27]], [[43, 28], [61, 33], [57, 16]], w), [[43, 25], [48, 26], [52, 20]], soft(seg(n, OPENS - 2, OPENS + 2))), 5 * (wide ? 0 : 1)); prong(mix([[45, 5], [47, 4], [49, 4]], [[45, 4], [62, -1], [59, 13]], w), 0) }
+    if (on("grip") && w > 0) { prong(mix(mix([[43, 27], [45, 28], [47, 27]], [[43, 28], [61, 33], [57, 16]], w), [[43, 25], [48, 26], [52, 20]], soft(seg(n, OPENS - 2, OPENS + 2))), 5 * (wide ? 0 : 1)); prong(mix(mix([[45, 5], [47, 4], [49, 4]], [[45, 4], [62, -1], [59, 13]], w), [[57, 5], [62, 7], [60, 15]], soft(seg(n, OPENS - 2, OPENS + 2))), 0) }
     if (!wide) {          // the ring of the trigger draws together round his first finger like a snare, on one side first
       if (on("ring") && w > 0) { const [x, y] = z.ring, e = mix(5.6, 3.8, w), q = [[x - e, y - 5], [x - e + .4, y + e * .5], [x + .6, y + e], [x + e, y + 1], [x + e, y - 5]]; b.l("K", q, 3.6); b.l("G3", q, 1.8); b.l("L", q.slice(0, 2), 1); b.l("B2", [[x + 1, y + e + 1], [x + 1, y + e + 1 + 9 * seg(n, RING + 3, OPENS)]], 1.6, 1) }
       return done(s, true) }
