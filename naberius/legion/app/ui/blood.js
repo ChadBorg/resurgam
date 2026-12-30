@@ -32,4 +32,5 @@ export class Dots {
   // as numbers, as a canvas takes them
   ints() { const o = new Uint32Array(this.c.length); this.c.forEach((c, i) => { if (c) o[i] = int(c) }); return o }
 }
-const known = new Map(); export const int = c => { let n = known.get(c); if (n === undefined) known.set(c, n = (0xff000000 | parseInt(c.slice(4, 6), 16) << 16 | parseInt(c.slice(2, 4), 16) << 8 | parseInt(c.slice(0, 2), 16)) >>> 0); return n }
+const known = new Map()
+export const int = c => { let n = known.get(c); if (n === undefined) known.set(c, n = (0xff000000 | parseInt(c.slice(4, 6), 16) << 16 | parseInt(c.slice(2, 4), 16) << 8 | parseInt(c.slice(0, 2), 16)) >>> 0); return n }

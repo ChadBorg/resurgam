@@ -8,7 +8,7 @@ import {clock, twelve, size, count} from "./kinds.js"
 // The one word on the button, and what it does, small under it: nothing starts again by it
 const TRY = "Try again", TELLS = "tells Claude"
 // The broken sign of what failed
-const KIND = {closed: "closed", copy: "archive", errand: "box", update: "gear", sight: "Desktop", sound: "sound", line: "torn"}, ASKS = 30000
+const KIND = {closed: "closed", copy: "twice", errand: "box", update: "helm", sight: "Desktop", sound: "sound", line: "torn"}, ASKS = 30000
 const two = n => String(n).padStart(2, "0"), dated = t => { const d = new Date(t * 1000); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }, noon = day => new Date(day + "T12:00:00"), cap = s => s.slice(0, 1).toUpperCase() + s.slice(1), p = (t, c) => t && el("p", c ? {class: c} : {}, t)
 // The PC has already put these times right for the place where it happened: they're shown as they are
 const hour = s => { const t = /T(\d\d):(\d\d)/.exec(s); return t ? twelve(+t[1], +t[2]) : "" }
@@ -64,7 +64,7 @@ Object.assign(Main.prototype, {
       },
       draw(r, i) {
         const x = all[i]; r.key = ""; rows.drawn(i); r.classList.toggle("day", isDay(x)); if (!x) return
-        if (x.left) row(r, sign("archive"), [`${count(x.left.files, "file")} that broke off ${x.left.files === 1 ? "is" : "are"} still there`], `${size(x.left.size)}, in ${x.left.at}`, "")
+        if (x.left) row(r, sign("twice"), [`${count(x.left.files, "file")} that broke off ${x.left.files === 1 ? "is" : "are"} still there`], `${size(x.left.size)}, in ${x.left.at}`, "")
         else if (x.more) row(r, sign("other"), [`and ${x.more} more`], "", "")
         else if (x.l) row(r, sign((KIND[x.l.kind] || "other") + "/"), x.l.what, `On ${whose(x.l)}${x.l.times > 1 ? `, ${x.l.times} times` : ""}`, hour(x.l.last))
         else { const t = x.d.letter; row(r, sign({waits: "sleeps", there: "flies", answered: "opened"}[t.state] || "rift"), [named(x.d.day)], says(x.d), t.new ? el("b", {}, TRY, el("small", {}, TELLS)) : "") }
