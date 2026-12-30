@@ -387,11 +387,14 @@ const STRANDS = [
   .map(o => ({...o, p: smooth(o.p, 8, false)}))
 const grown = (o, far) => o.was + (1 - o.was) * clamp((far - o.from) / (1 - o.from), 0, 1)
 // one strand: dark where it lies on, horn, and a light edge that never breaks off. Low on the pole it goes back into the black of the wood
-const strand = (s, o, far, {tip = 1} = {}) => {
+const strand = (s, o, far, {tip = 1, foot = -92} = {}) => {
   const N = Math.max(3, Math.round((o.p.length - 1) * grown(o, far))), p = o.p.slice(0, N + 1), W = p.map((_, i) => { const k = i / N; return mix(o.w[0], o.w[1], Math.pow(k, 1.6)) * Math.min(1, .45 + k * 6) }), side = p.map((v, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(N, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [v[0] + (b[1] - a[1]) / d * W[i] * .34, v[1] - (b[0] - a[0]) / d * W[i] * .34] })
-  const low = y => clamp((y + 92) / 22, 0, 1), i0 = p.findIndex(v => v[1] < -84), cutAt = i0 < 0 ? N : i0
+  const low = y => clamp((y - foot) / 22, 0, 1), i0 = p.findIndex(v => v[1] < foot + 8), cutAt = i0 < 0 ? N : i0
   s.line(p, W.map(v => v + 1.6), M.dark, {lift: 0}); if (cutAt > 0) s.line(p.slice(0, cutAt + 1), W, M.pelt, {lift: 1.6}); if (cutAt < N) s.line(p.slice(cutAt), W.slice(cutAt), M.claw, {lift: -1.8})
   s.line(side.slice(1), 1, M.batRim, {tone: (x, y) => -.5 - 2.2 * low(y)}); if (tip) s.dot(p[N][0] - .5, p[N][1] - .5, M.eye, -.6); return p[N] }
+const WOUND = [
+  "......L........", ".....Ll........", "....Lll.L......", "...Llkkl.......", "....lkrkFFFFFF.", "..L.krFFfffffff", "..lkrFfffffffff", ".LlrrFfffffffff", "...krrkFFffffff", "..Ll.kRrrkFFFFF",
+  "....LlRRkl.L...", ".....LlRl......", "......LR.......", ".......R.r.....", ".......R.R.....", "......rR.......", ".......r.......", "...............", ".......R......."]
 export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size = 1.2, turn = .4, lit = 0, far = 1, plan = 0, s0 = .5, s1 = .5, s2 = .45, s3 = .45, s4 = .45} = {}) {
   const s = sheet(), o = old(), C = [.4, -112], claw = keep => cut(o, s, keep), K = [-9, -98]
   // the wing that is still a wing, wide open
@@ -412,24 +415,25 @@ export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size =
   s.poly([[9.6, -100], [4, -92], [0, -84], [-5, -86], [-9, -93], [-13, -100], [-14.4, -108], [-13.8, -114], [-11.6, -119], [-8.6, -124.6], [-8, -131], [-11, -139], [-9, -145], [-3, -146], [2, -142], [4, -134], [8, -125], [12.4, -115], [12, -107]], M.pelt, {puff: 3, lift: .5})
   tufts(s, [[-12.4, -101, -4, 2.4], [-13.4, -107, -4, 2], [-13, -113, -3.6, 2.4], [-12, -118, -3.6, 2.6], [-11, -95, -3.6, 2]], .6)
   // the leg: thigh, knee, shin, and the foot that holds on to the pole. Its toes run on as roots
+  // a bat has skin between its legs: it's stretched from the thigh to the pole and torn
+  s.poly([[-16.6, -92], [-6, -92], [-1, -90], [-1.6, -80], [-6, -80.6], [-9, -81.4], [-12.6, -86]], M.lining, {flat: true, lift: 1}); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] === M.lining && x - s.ox > -18 && x - s.ox < 0 && y - s.oy > -93) (x - s.ox) * .5 + (y - s.oy) < -92 + 1.6 * grain(x, 3) && s.put(x, y, M.eye, 0, 0, -2.4) }
+  s.poly([[-9.6, -89.4], [-8, -87], [-7.4, -83.4], [-9, -85]], M.dark, {flat: true}); s.line([[-10, -86.4], [-6.6, -87]], 1, M.eye, {lift: -2.4})
   s.group(() => { s.line([[-5, -94], [-12, -95], [-18.6, -93]], [6.4, 5, 3.4], M.pelt, {lift: 1}); s.line([[-18.6, -93], [-14.6, -86], [-8, -79.6]], [3.6, 2.6, 2.4], M.pelt, {lift: .6}) }, M.batRim, -.8); s.line([[-9, -96.4], [-17, -95]], 1, M.pelt, {lift: 3.6})
   for (const n of ["skull", "jaw", "chest", "belly", "thigh"]) strand(s, STRANDS.find(v => v.n === n), n === "skull" || n === "jaw" ? 0 : far)
   for (const p of [[[-8.6, -80.6], [-4, -83.6], [1, -82.6], [5.4, -78], [7, -71]], [[-8.6, -79.6], [-4, -80.4], [.4, -77.6], [2.6, -71], [3.4, -63]], [[-8.6, -78.8], [-5.4, -76], [-3.6, -71], [-3, -64]]]) { const q = smooth(p, 5, false), w = q.map((_, i) => 2.4 - 1.5 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {tone: (x, y) => -1.2 - 1.6 * clamp((y + 80) / 12, 0, 1)}) }
   // down there they go under the binding and burst it
   claw((x, y) => y > -67 - 2.4 * ((x + 40) % 3) + (x > 1 ? 2 : 0))
   // finer roots, sideways into the fur
-  for (const l of [[[-2, -123.6], [-5.6, -127]], [[2.4, -134], [-1.6, -132], [-3, -128.6]], [[-3, -96.6], [-7, -93.4], [-9.4, -94]], [[1, -90], [-2, -88], [-2.6, -84]], [[-9.4, -99.4], [-13.4, -99]]]) s.line(l, 1, M.batRim, {lift: -1.7})
+  for (const l of [[[-2, -123.6], [-5.6, -127]], [[-3, -96.6], [-7, -93.4], [-9.4, -94]], [[1, -90], [-2, -88], [-2.6, -84]], [[-9.4, -99.4], [-13.4, -99]]]) s.line(l, 1, M.batRim, {lift: -1.7})
   // the neck's cords, tight from the jaw down to the breast
-  for (const l of [[[-9.4, -138], [-7, -130.6], [-9.8, -119.6]], [[-6, -137], [-4.6, -130], [-5.4, -125.4]], [[-1.6, -130], [-.4, -127], [1.4, -125]]]) s.line(smooth(l, 4, false), 1, M.batRim, {lift: -2.5}); tufts(s, [[-8.4, -126, -3, 2], [-8.4, -133, -3, 1.6]], .8)
+  for (const l of [[[-9, -138], [-7.6, -131.6], [-3.6, -126.6], [2, -124.4]], [[-5, -138.6], [-3.4, -133.4], [.4, -129.4], [6, -126]]]) s.line(smooth(l, 5, false), 1, M.pelt, {lift: 4.4}); tufts(s, [[-8.4, -126, -3, 2], [-8.4, -133, -3, 1.6]], .8)
   s.turn(0, 0, deg, 1, hx, hy); batskull(s, -1, {jaw, ear, lid: 0, q: 1}); s.straight()
   // the back of the skull and its ear are wood already
   const wooden = []; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], X = x - s.ox + .5, Y = y - s.oy + .5; if (Y > -138) continue; const g = (Y + .5 * X + 300) % 3; if (m === M.batEar) s.put(x, y, X > -1 ? M.claw : M.dark, 0, 0, X > -1 ? (g < 1 ? -2 : -3.4) : .8); else if (m === M.pelt && X > -1 && Y < -142) s.put(x, y, M.claw, 0, 0, g < 1 ? -.6 : -2.2) }
   for (const n of ["skull", "jaw"]) { const o = STRANDS.find(v => v.n === n); strand(s, {...o, p: o.p.slice(Math.round(o.p.length * .42))}, far) }
-  // the claw's longest finger has gone into its skull from behind: the bone has broken in round it, and it glows in there
+  // the claw's longest finger has gone into its skull from behind. As with the tree round the iron: the bone has been pushed up round it in a torn lip, and it bleeds
   claw((x, y) => x > 3 && y < -128)
-  s.poly([[4.4, -148], [.6, -148.6], [-3.4, -146.4], [-4, -142.8], [-1, -140], [4.4, -140]], M.dark, {flat: true}); s.line([[-3.4, -146], [-4.6, -143.6], [-2.6, -140.6]], 1, M.eye, {lift: -2})
-  for (const l of [[[-3, -147], [-6, -148.6], [-6.4, -151]], [[-4.4, -143], [-7.6, -141.6]]]) s.line(l, 1, M.dark, {lift: 0})
-  s.group(() => s.poly([[10, -143.4], [4, -146], [-2.2, -144.4], [4, -142.4], [9, -139.8]], M.claw, {flat: true, lift: -.9}), M.batRim, -.2)
+  s.group(() => s.poly([[11, -143.6], [6, -147], [1, -147.4], [1, -141.4], [5, -141.6], [9.6, -139.6]], M.claw, {flat: true, lift: -.9}), M.batRim, -.2); s.rows(WOUND, -9, -151, {L: [M.batRim, 1.4], l: [M.claw, .4], k: M.dark, r: [M.eye, -2.4], R: [M.eye, 1], f: [M.claw, -.9], F: [M.batRim, .2]})
   // the stone breaks out: the fur is torn round it, horn grows over its edge
   s.poly([[-9.6, -118], [-5, -121.6], [2, -122.6], [8.6, -119.6], [11, -112], [9, -104], [3, -99.6], [-4, -100.6], [-9, -104.6], [-11, -111]], M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
   tufts(s, [[-9.6, -115, 3.4, 1], [-10.4, -108.6, 3.4, -1], [-7, -103, 2.4, -2.6], [-6, -120, 2, 3]], .8)
@@ -463,4 +467,16 @@ export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, cx = 3, cy = -11
   s.poly([0, 1, 2, 3, 4, 5, 6, 7].map(i => [C[0] + 11.4 * Math.cos(i * .785), C[1] + 11.4 * Math.sin(i * .785)]), M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
   for (const p of [[[15, -122], [12, -123], [8.6, -121]], [[15.6, -112], [13, -111], [10, -112.6]], [[10, -103], [8.6, -106.6], [5.6, -108]], [[-8.6, -112], [-6, -112.6], [-4, -115]], [[-5, -101], [-3, -105], [-.6, -107]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
   first(); s.more = {heart: C}; return s
+}
+// ---- on its way to his finger: the bat he knows, and the other one that has grown through it. The first one is the approved one, dot for dot. The second has no fur any more, it's the wood of the staff:
+// its neck comes out of the first one's back as roots, it looks the other way and screams, and its roots run on over the shoulder and round the stone
+export function twins({pose = "flies", t = 0, face = -1, at: to = [19, -34], deg = -22, jaw = 1, ear = .7, big = 1, lit = 0} = {}) {
+  const o = typeof pose === "string" ? POSE[pose] : pose, one = beast(o, {face, t, seeps: [lit, lit, lit, lit, lit]}), s = new Sheet(one.w, one.h, one.ox, one.oy), [px, py] = one.more.palm, d = -face, k = (o.size || 1) * big, at = (x, y) => [px + d * x * k, py + y * k], way = (l, w, tip = 0) => strand(s, {p: smooth(l.map(v => at(...v)), 6, false), w: w.map(v => v * k), from: 0, was: 1}, 1, {tip, foot: 1e4})
+  const [X, Y] = to; way([[2, 14], [12, 2], [X - 1, -12], [X + 1, Y + 1]], [3.4, 2.6]); way([[-2, 12], [6, 0], [X - 7, -13], [X - 3, Y + 1]], [3.4, 2.4]); way([[0, 13], [9, 1], [X - 4, -12], [X - 1, Y + 3]], [3, 2.4])
+  const was = s.data.slice(); s.turn(0, 0, deg * d, .92 * k, ...at(X, Y)); batskull(s, d, {jaw, ear, lid: 0, q: 1}); s.straight()
+  for (let i = 0, y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i += 4) { const m = s.data[i]; if (m !== M.pelt && m !== M.batEar || m === was[i] && s.data[i + 3] === was[i + 3]) continue; const g = ((y - s.oy) * .9 - d * .5 * (x - s.ox) + 400) % 3; s.put(x, y, M.claw, 0, 0, (m === M.batEar ? -1.6 : 0) + (g < 1 ? -.8 : -2.6)) }
+  s.lay(one, 0, 0)
+  // over the shoulder, across the breast, and out into the skin
+  way([[11, 1], [7, -5], [1, -7], [-5, -4], [-8, 2]], [3, 1], 1); way([[9, 5], [8.4, 11], [3, 14], [-4, 13]], [2.8, 1], 1); way([[10, -1], [17, -6], [25, -6], [32, -1]], [2.6, .8], 1); way([[-6, -4], [-14, -9], [-21, -8]], [1.8, .8], 1)
+  s.more = one.more; return s
 }
