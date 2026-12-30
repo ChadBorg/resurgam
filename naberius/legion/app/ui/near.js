@@ -56,7 +56,7 @@ const tooth = (p, at, l, v, [dark, tone, light]) => { p.p("K", [at(-3, -v - 1.4)
 const MORE = [[-13.2, 7, 1.6], [-7.2, 5, 1.5], [-1.6, 4, 1.2], [4.6, 4, 1.3], [9.4, 5, 1.4], [13.4, 6, 1.5]], FAR = [[-12, 7, 2], [-8.4, 9, 2.2], [-3, 5, 1.8], [2.8, 5, 1.8], [8, 9, 2.2], [12.4, 6, 1.8]]
 export function drum(pen, o = {}) { jaws(pen, {...o, open: 0, part: "front", skull: false}) }
 // part: "back" the gullet and the far lip, "front" both jaws with the teeth that lie over his fingers; the skull sits on the upper one and goes with it. jaw, lit: the skull's own, as in head
-export function jaws(pen, {open: o = 0, part = "", push: w = 0, skull = true, jaw = 0, lit = 1} = {}) {
+export function jaws(pen, {open: o = 0, part = "", push: w = 0, skull = true, jaw = 0, lit = 1, chin = true} = {}) {          // chin: false: the teeth below aren't there, the bat's own jaw lies over them
   const p = over(pen), h = NEAR.drum[2]
   if (part !== "front" && o > .04) {
     const rim = m => [.02, .25, .5, .75, .92].map(v => place(o, m, 0, v)), far = (v, m) => { const at = lip(o, m, v); return (out, y) => at(out + 3.4 * o, y) }, q = [...rim(-1).reverse(), ...rim(1), far(.8, 1)(4, 0), far(.4, 1)(5, 0), [lerp(0, 5, o), 0], far(.4, -1)(5, 0), far(.8, -1)(4, 0)]
@@ -73,9 +73,9 @@ export function jaws(pen, {open: o = 0, part = "", push: w = 0, skull = true, ja
   for (const [m, v, a, b] of [[-1, .42, .29, 2], [1, .12, .24, 3], [1, .6, .33, 1.8]]) { const q = [a, .6, 1].map(u => place(o, m, u, v)), e = [a + .07, .6, .9].map(u => { const [x, y] = place(o, m, u, v); return [x, y + b * .5 + 1] }); p.l("K", q, b, b); if (b > 1.9) p.l("PR", e, 1) }
   // open: the inner side of the lip, wet flesh the teeth stand in
   if (o > .15) for (const m of [-1, 1]) { const V = [.04, .25, .5, .75, .96]; p.l("K", V.map(v => lip(o, m, v)(0, 0)), 3.4 * o, 2); p.l("B1", V.map(v => lip(o, m, v)(-.4, 0)), 2 * o, 1) }
-  if (o > .1) for (const [y, l, v] of MORE) tooth(p, lip(o, Math.sign(y), Math.abs(y) / h), l * o, v, ["C1", "C2"])
+  if (o > .1) for (const [y, l, v] of MORE) if (chin || y < 2) tooth(p, lip(o, Math.sign(y), Math.abs(y) / h), l * o, v, ["C1", "C2"])
   // the teeth, what has to be read first: big, torn, of unequal length, their light on the upper edge; shut, there is blood where the two longest go in
-  for (const [y, l, v] of NEAR.teeth) { const at = lip(o, Math.sign(y), Math.abs(y) / h); tooth(p, at, l, v, ["C1", "C2", "C3"]); if (l > 10 && o < .3) p.l("B2", [at(l - 1.6, 1), at(l, 1.4), at(l + .4, 4)], 1) }
+  for (const [y, l, v] of NEAR.teeth) { if (!chin && y > 6) continue; const at = lip(o, Math.sign(y), Math.abs(y) / h); tooth(p, at, l, v, ["C1", "C2", "C3"]); if (l > 10 && o < .3) p.l("B2", [at(l - 1.6, 1), at(l, 1.4), at(l + .4, 4)], 1) }
   if (w > .4) { const C = [[7, .99], [8.6, .5], [6, .1]].map(([x, v]) => place(o, -1, x / 15, v)); C.push(place(o, 1, .52, .4)); p.l("K", C, 1 + 1.6 * w, 1); if (w > .7) p.l("B2", C.slice(1, 3), 1, 1) }
   if (skull) head(pen, {open: o, jaw, lit})
 }
