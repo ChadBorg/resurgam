@@ -21,7 +21,7 @@ const HIDE = [[18, 44], [22, 34], [30, 33], [35, 22], [46, 20], [51, 6], [58, -1
 const SINKS = [[50, 0], [53, 15], [55, 17], [58, 48], [61, 66]]
 const GRIP = [[5, 76], [7, 62], [9, 64], [11, 44], [13, 21]], SHARDS = [[3, 0], [4, 1], [8, 1], [16, 2], [32, 3.4], [48, 5]], WING = [[31, -1], [35, 1], [39, .1], [43, .5], [47, 0], [51, 1.2], [56, .6], [62, .7], [77, .7], [79, -.6], [84, -1], [100, -.7], [124, 0]]
 // What is heard of it, by picture, names as in heard.js
-export const CHANGE = [[0, "crack"], [3, "splinter"], [6, "tugs"], [8, "tugs"], [11, "tugs"], [13, "rips"], [14, "howls"], [16, "joint4"], [17, "squelch"], [30, "ring"], [32, "joint6"], [33, "squelch"], [34, "howls"], [48, "joint8"], [49, "squelch"], [50, "strike"], [51, "coils"], [62, "heart"], [71, "heart2"], [BLOW, "slam"], [BLOW, "crack"], [BLOW, "squelch"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [GROWS + 2 + 3 * i, "sets"]), [GROWS + 30, "hooks"], [126, "gags"], [138, "heart"], [141, "heart2"]]
+export const CHANGE = [[0, "crack"], [3, "splinter"], [6, "tugs"], [8, "tugs"], [11, "tugs"], [13, "rips"], [14, "howls"], [16, "joint4"], [17, "squelch"], [30, "ring"], [32, "joint6"], [33, "squelch"], [34, "howls"], [48, "joint8"], [49, "squelch"], [50, "strike"], [51, "coils"], [62, "heart"], [71, "heart2"], [78, "slam"], [78, "crack"], [78, "squelch"], [88, "sets"], [91, "sets"], [94, "sets"], [97, "sets"], [100, "sets"], [103, "sets"], [106, "sets"], [109, "sets"], [112, "sets"], [115, "hooks"], [126, "gags"], [138, "heart"], [141, "heart2"]]
 const beat = n => HEAVES.some(h => n >= h && n < h + 2)
 // Only that part of one sheet, laid into another. Where flesh was cut it's red
 const part = (to, from, X, Y, test, dx = 0, dy = 0, wet = false) => {
