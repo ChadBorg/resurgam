@@ -397,6 +397,49 @@ app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(
 want("a full disk, and the setup put another one there while one was on trial: that one stays", (kept(types.SimpleNamespace(keep=lambda *a, **k: s.mend())), K.number(app), s.now()["step"]), (None, 7, "")); s.held.close()
 
 
+# ------------------------------------------------ another program holds the settings, or they are damaged
+L = load("legion", f"{place(one)[0]}/legion.py"); L.home = lambda: state
+def holding(seconds):
+    """From now on another program holds settings.json for so long, on a pretend clock. Gives how long that is by now."""
+    now = [0.0]
+    def on(s): now[0] += s
+    def opened(path, *a, **k):
+        if str(path).endswith("settings.json") and now[0] < seconds:
+            raise PermissionError(errno.EACCES, "held")
+        return open(path, *a, **k)
+    L.open, L.time = opened, types.SimpleNamespace(**{**vars(time), "monotonic": lambda: now[0], "sleep": on}); return now
+def ran(*words):
+    with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), "utf-8")): return L.main(list(words))
+def logged():
+    with open(f"{state}/log.txt", encoding="utf-8") as f: return [line[20:].strip() for line in f]
+app, state = place(one); put(f"{state}/settings.json", closed := b'{"head": "box", "look": false}')
+now = holding(40); want("held for a while: it waits", (L.known(state, 50), 40 <= now[0] < 42), (({"head": "box", "look": False}, ""), True))
+holding(1e9); want("held for longer: it ends, but not as if there were another one", (ran("run"), ran("run"), logged()), (76, 76, [L.HELD]))
+holding(1e9); want("and the setup writes no new ones over them", (ran("setup", "box", "--folder", f"{state}/docs"), tree(state)["settings.json"]), (76, closed)); holding(0)
+real_windows, L.WINDOWS = L.WINDOWS, True; put(f"{state}/settings.json", bytes(30))
+want("damaged, and at the next start, when read() has put them aside", (ran("run"), os.path.exists(f"{state}/settings.json"), ran("run"), logged()), (76, False, 76, [L.HELD, L.DAMAGED]))
+L.WINDOWS = real_windows; want("the setup makes new ones", (ran("setup", "box", "--folder", f"{state}/docs"), L.known(state)[0]["head"], L.known(state)[1]), (0, "box", ""))
+os.unlink(f"{state}/settings.json"); os.unlink(f"{state}/settings.json.broken"); want("not linked at all: nothing to say", (ran("run"), len(logged())), (0, 2))
+
+
+def rounds(ends, settings, trial, hello=lambda n: {}):
+    """Legion ends with these, one after the other. (the pauses between, which version is there, step, never)"""
+    global app, state
+    n = f"import os, sys; at = __file__ + '.n'; n = os.path.getsize(at) if os.path.exists(at) else 0; open(at, 'a').write('x'); sys.exit({ends!r}[n])\n".encode()
+    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); waited = []
+    if settings is not None: put(f"{state}/settings.json", settings)
+    if trial: s.put()
+    done = lambda: os.path.getsize(f"{app}/legion.py.n") if os.path.exists(f"{app}/legion.py.n") else 0
+    s.hello = lambda: hello(done()); M.keep([sys.executable, "-I", f"{app}/legion.py", "run"], state, wait=waited.append, swap=s); s.held.close()
+    return waited, M.number(app), s.now()["step"], s.now()["never"]
+there = lambda last: lambda n: {"legion": 1, "number": 2} if n >= last else {}
+want("on trial, and it can't get at its settings: the new one stays, and it is tried again", rounds([76, 76, 76, 0], b"", True, there(4)), ([3, 10, 30], 2, "trial", []))
+want("on trial, and it only says so, the settings are fine: the old one is back", rounds([76] * 5 + [0], b'{"head": "box"}', True, there(6))[1:], (1, "", [2]))
+want("0, but nobody answers: not another one, so it is started again", rounds([0, 0, 0], b'{"head": "box"}', False, there(3))[0], [3, 10])
+want("0, and the settings were damaged: the same", rounds([0, 0], bytes(9), False, there(2))[0], [3])
+want("0, and this PC isn't linked: that's all", rounds([0], None, False)[0], [])
+
+
 # ------------------------------------------------ the first ten minutes, on a pretend clock
 def trial(answers, begun=0, asleep=None, ends=None):
     """Watched from `begun` seconds after the keeper came: (what it says, minutes until then, how often it asked). answers: from when to when it does. asleep: the PC is, from then on, for so long. ends: when it breaks off."""

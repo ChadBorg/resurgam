@@ -5922,13 +5922,44 @@ def window():
     return next((p for p in (os.path.join(HERE, *way, "look.py") for way in ((), ("..", "legion"), ("..", "..", "share", "naberius", "legion"))) if os.path.exists(p)), None)
 
 
+STUCK = 76                                      # "run" ends with this when it can't get at its settings. keep.py knows it: no version is to blame for that
+HELD = "settings.json can't be read, another program holds on to it. Legion starts by itself as soon as that one lets go"
+DAMAGED = "settings.json is damaged, so Legion can't start. On the PC, open Legion in the Start menu and pick Update: that makes a new one, and your devices stay linked"
+
+
+def known(at, patience=0):
+    """(the settings, why there are none). While another program holds them it waits, but no longer than every keep.py waits for the first answer of a new version."""
+    file, until = os.path.join(at, "settings.json"), time.monotonic() + patience
+    while True:
+        try:
+            settings = read(file, {}, must=True)
+            break
+        except OSError:
+            if time.monotonic() >= until:
+                return {}, HELD
+        time.sleep(.2)
+    # on the PC without a head: read() has put a damaged one aside, now or at an earlier start. Anywhere else it just isn't linked
+    lost = WINDOWS and not settings.get("head") and (os.path.exists(file) or os.path.exists(file + ".broken"))
+    return settings, DAMAGED if lost else ""
+
+
+def once(at, words):
+    """In the log, if it isn't the last that stands there already."""
+    with contextlib.suppress(OSError), open(os.path.join(at, "log.txt"), "a+", encoding="utf-8", errors="replace") as f:
+        f.seek(0)
+        if words not in "".join(collections.deque(f, 1)):
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + words + "\n")
+
+
 def main(args):
     for stream in (sys.stdout, sys.stderr):
         if stream:
             stream.reconfigure(errors="replace", line_buffering=True)
     by = "owner" if flag(args, "--by", True) in ("", "owner") else "claude"
     at, what, args = home(), args[0] if args else "", args[1:]
-    settings = read(os.path.join(at, "settings.json"), {})
+    settings, why = known(at, 50 if what in ("run", "setup") else 0)
+    if what == "run" and why or what == "setup" and why == HELD:        # a damaged one is made anew by the setup
+        once(at, why); print(why); return STUCK
     if what in ("help", "-h", "--help") or not what and not (settings.get("head") and sys.stdin and sys.stdin.isatty() and window()):
         print(__doc__.strip()); return 0 if what else 1
     if what == "setup" and args[:1] == ["box"]:
@@ -5938,7 +5969,7 @@ def main(args):
         folder, chosen = (hand, True) if hand else landing(settings)
         os.makedirs(folder, exist_ok=True)
         with held(os.path.join(at, "settings.lock")):
-            keep(os.path.join(at, "settings.json"), {**read(os.path.join(at, "settings.json"), {}), "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
+            keep(os.path.join(at, "settings.json"), {**read(os.path.join(at, "settings.json"), {}, must=True), "head": "box", "folder": folder, "chosen": chosen, "mac": mac})
         print("This PC is the mother box now."); return 0
     if what == "whom":
         to, sure = whom(" ".join(args), settings.get("head") or who_am_i() or "go")
@@ -5964,7 +5995,7 @@ def main(args):
         slim()
         return Head(at).run() if head else 0
     if not head:
-        print("The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
+        print(why or "The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
     if what in ("pair", "unpair"):
         if head != "box":
             print("That works on the PC."); return 1

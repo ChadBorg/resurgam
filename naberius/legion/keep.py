@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAUSES = (3, 10, 30, 60, 300)           # seconds before the next try
 STEADY = 600                            # after so long it counts as running again
 RENEW = 75                              # Legion ends with this when a new version lies ready and nothing is under way
+STUCK = 76                              # and with this when it can't get at its settings
 HIDDEN = 0x08000000 if os.name == "nt" else 0
 
 # The public half of the key that signs the app, too (app/signer.txt). The other half isn't in the repo, and nothing gets past this without it
@@ -135,7 +136,7 @@ class Swap:
     def __init__(self, app, folder, port=None, steady=STEADY, pause=3):
         self.app, self.folder, self.at, self.steady, self.pause = app, folder, os.path.join(folder, "updates"), steady, pause
         self.port = port or read(os.path.join(folder, "settings.json")).get("port", 47632)
-        self.mine, self.born = self.only(), time.monotonic()
+        self.mine, self.born, self.blamed = self.only(), time.monotonic(), 0
 
     def only(self):
         """Of two keepers only one may touch anything."""
@@ -282,6 +283,16 @@ class Swap:
         except (OSError, ValueError):
             return {}
 
+    def another(self):
+        """Legion ended with 0. Whether that's all right: there is another one, or this PC isn't linked at all. Else it couldn't get at its settings, up to 1.1.5 it ends like that."""
+        at = os.path.join(self.folder, "settings.json")
+        return not self.mine or "legion" in self.hello() or not (os.path.exists(at) or os.path.exists(at + ".broken"))
+
+    def excused(self):
+        """It says it can't get at its settings. Then the version before can't either. Unless it says so again and again while they are fine."""
+        self.blamed = self.blamed + 1 if read(os.path.join(self.folder, "settings.json")) else 0
+        return self.blamed < 5
+
     def watch(self, p):
         """The first ten minutes of a new one, in which the PC is awake. Why it can't stay, or nothing."""
         n, last, awake, missed = self.now()["number"], time.monotonic(), 0, 0
@@ -292,6 +303,8 @@ class Swap:
             if missed >= most:
                 return "didn't answer"
             for _ in range(6):
+                if p.poll() == STUCK and self.excused():
+                    return ""               # still on trial, after a pause
                 if p.poll() is not None:
                     return "" if p.returncode == 0 and self.hello().get("legion") else "broke off"          # it only may end by itself when there is another one
                 time.sleep(self.pause / 6)
@@ -335,7 +348,7 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
             except OSError as problem:  # the virus scanner is just looking at it, or it is being replaced
                 code = 1
                 add(out, f"{problem}\n")
-            if code == 0 and not why:
+            if code == 0 and not why and (not swap or swap.another()):
                 return
             if why or code != RENEW:
                 add(out, time.strftime("%Y-%m-%d %H:%M:%S ") + f"ended with {code}\n\n")

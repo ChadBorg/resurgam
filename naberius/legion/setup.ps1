@@ -192,7 +192,18 @@ function Test-Free($at, [string]$then) {
     Ask 'Do it anyway?'
 }
 
+function Get-Why($at) {
+    # What keeps him from starting, if it is his settings. The same as legion.py writes into the log
+    $file = Join-Path $at.state 'settings.json'
+    if (Test-Path -LiteralPath $file) {
+        try { $text = [IO.File]::ReadAllText($file) } catch { return "Another program holds on to his settings, so he can't start. He does by himself as soon as it lets go. If that takes long, restart the PC." }
+        try { if (($text | ConvertFrom-Json).head) { return } } catch { $text = '' }
+    } elseif (-not (Test-Path -LiteralPath "$file.broken")) { return }
+    "His settings are damaged, so he can't start. Pick Update: that makes new ones, and your devices stay linked."
+}
+
 function Show-Trouble($at) {
+    if ($why = Get-Why $at) { Oops $why }
     foreach ($name in 'broke-off.txt', 'log.txt') {
         $file = Join-Path $at.state $name
         if (Test-Path -LiteralPath $file) {
@@ -535,7 +546,7 @@ function Install-Files($at, [bool]$first) {
     try { New-Picture $at } catch { Say 'Without his picture, though.' }
     $card = Get-Card
     $words = @('setup', 'box') + $(if ($card) { @('--mac', $card) } else { @() })
-    if ((Get-Legion $at $words) -notlike '*mother box now*') { $null = Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
+    if ((Get-Legion $at $words) -notlike '*mother box now*') { Show-Trouble $at; $null = Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
     Add-StartMenu $at
     Done 'He is here. You find him as "Legion" in the Start menu.'
 
