@@ -15,8 +15,10 @@ export const GROUPS = (cx, gy) => [
 // How it's painted, and why: reference/candles/LEARNED.md. Wax glows only round its own flame: pale at the wick, full red a fifth of the way down, dark red from the middle, nearly black at the foot.
 // Everything here is thought of in the eight steps of the wax (see light.js), and put down as what's missing from the light that falls there anyway. So it still goes dark when the flames do
 const glow = (d, w) => { const t = d * 5.5 / w, a = [7, 6.4, 6, 5.5, 5, 4.6, 4.2, 3.8, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.2, 2.1, 2, 1.9, 1.8, 1.7, 1.6], i = Math.min(a.length - 1, Math.floor(t)); return a[i] }
+// What has to be added to the light there, so that a point of wax comes out in step v. y: how high it lies, from the foot of its group
+const lifted = ([foot, top], y, v) => (v + .3 - foot - (top - foot) * Math.max(0, Math.min(1, -y / 20))) * 2
 const RUNS = [
-  ".66.. .66.. .65.. .65.. ..5.. .65.. .65.. .55.. .55.. .554. 5554. 55543 56543 55543 45443 .443. .54.. .554. 4543. 4443. .433. .43.. .33.. .443. .433. .32..",
+  ".66.. .66.. .65.. .65.. .55.. .65.. .65.. .55.. .55.. .554. 5554. 55543 56543 55543 45443 .443. .54.. .554. 4543. 4443. .433. .43.. .33.. .443. .433. .32..",
   "..66. ..66. ..65. ..55. ..55. .555. 55554 55643 45543 44.43 44.33 43.3. 33... 32...",
   "..66. ..66. ..65. ..65. ...5. ..65. ..65. ..55. ..55. ...5. ..55. ..55. .5554 55554 55643 45543 .4443 .443. ..43. ..43. .4543 .4443 .443. ..33. ..33. ..43. ..32.",
   "66... 66... 65... 55... 55... 55... 555.. 55554 55543 5643. 4543. 443.. 33...",
@@ -62,7 +64,7 @@ class Lump {
     if (!this.keep || this.keep(mid, p - 1)) this.black.push([mid, p - 1])
   }
   // lit: how bright the light is there anyway, at the foot and at the top
-  sheet([foot, top]) { const s = new Sheet(this.w, this.h, -this.x0, -this.y0); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const v = this.d[j * this.w + i]; if (v >= 0) s.put(i, j, [M.cwax, M.stale, M.bone][this.old[j * this.w + i]], 0, 0, (v + .3 - foot - (top - foot) * Math.max(0, Math.min(1, -(j + this.y0) / 20))) * 2) } for (const [x, y] of this.black) s.put(x + s.ox, y + s.oy, M.char, 0, 0, (4.9 - top) * 2); return s }
+  sheet(lit) { const s = new Sheet(this.w, this.h, -this.x0, -this.y0); for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) { const v = this.d[j * this.w + i]; if (v >= 0) s.put(i, j, [M.cwax, M.stale, M.bone][this.old[j * this.w + i]], 0, 0, lifted(lit, j + this.y0, v)) } for (const [x, y] of this.black) s.put(x + s.ox, y + s.oy, M.char, 0, 0, (4.9 - lit[1]) * 2); return s }
 }
 // One candle by itself, in his hand or wherever else somebody needs one: h high, w wide
 export function wax(h, w, seed = 1) {
@@ -97,9 +99,12 @@ const LUMPS = [
     pool: [[-8, 3, 3, 1.5, 3.9], [0, 1, 4, 1.5]],
     over: [[3, 2, 2, 1, 3.8], [-11, 3, 2, 1, 3.7], [-5, 3, 1, 1, 3.8], [-2, 3, 3, 1.5, 4.6, 0]]},
   {lit: [5.5, 6], how: [{horn: [1, 0], runs: [[-1, 4], [4, 4]]}], cords: [[-3, 1, 2, 4.4], [-1, 1, 8, 5], [1, 1, 2, 4.4], [3, 1, 5, 4.6], [4, 1, 3, 3.7]], over: [[0, 1, 3, 1, 3.9], [-2, 1, 1.4, 0, 4.4], [4, 1, 1, 0, 3.2]]}]
-export function waxes(i, cut) {
+// The wax of a group as numbers, kept: whatever runs down over it later wants to know what it runs over, see drip.js
+const lumps = [], lump = i => lumps[i] ||= heaped(i)
+export const waxes = (i, cut) => (cut ? heaped(i, cut) : lump(i)).sheet(LUMPS[i].lit), over = (i, x, y) => lump(i).at(x, y), wet = (i, y, v) => lifted(LUMPS[i].lit, y, v)
+function heaped(i, cut) {
   const u = LUMPS[i], list = GROUPS(0, 0)[i].list, a = new Lump(-34, -36, 68, 56); for (const p of u.pool || []) a.pool(p)
-  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, k]) => { const c = sliced(i, k, cut), o = {x, y, h, w, ...u.how[k]}; if (c) stump(a, o, c); else a.candle(o) }); for (const c of u.cords || []) a.cord(c); for (const t of u.over) u.pool ? a.pool(t) : a.tongue(t); for (const b of u.runs || []) a.run(b); return a.sheet(u.lit)
+  list.map((c, k) => [...c, k]).sort((p, q) => p[1] - q[1]).forEach(([x, y, h, w, k]) => { const c = sliced(i, k, cut), o = {x, y, h, w, ...u.how[k]}; if (c) stump(a, o, c); else a.candle(o) }); for (const c of u.cords || []) a.cord(c); for (const t of u.over) u.pool ? a.pool(t) : a.tongue(t); for (const b of u.runs || []) a.run(b); return a
 }
 // A blade has gone through some of them. cut, one field of the room (s.cut): {i: which group, line: [x, y, fall, face], only: [which candles], tops: {k: [dx, dy, lean]}, warm: {k: 0 to 1}}
 // line: the blade goes through x, y, counted from the middle of the group, and falls by fall a point to the right; the faces are steeper than its way, they fall by face. tops: where each piece that's cut off is now, counted from
@@ -111,17 +116,20 @@ export function sliced(i, k, cut) {
   return {k, l, r, w, mid, y, p: y - h + 1, low, top, home: !!top && !top[0] && !top[1] && !top[2], warm: cut.warm?.[k] ?? 1, sunk: low(mid) - 1 - (y - h + 1)}
 }
 // Without a flame wax only has the light of the others: dark at the foot, a little lighter above. The glow goes and comes between that and what it was
-const cooled = (c, j, v) => { const dull = 1.7 + .08 * Math.min(14, c.y - j); return dull + c.warm * (v - dull) }
-// What stands: its old runs as far as they are below the cut, one clean slant, the same on all of them, a light line and nothing frayed, and in the middle of it the wick. While the piece stands on it one sees nothing of all that
+export const cooled = (c, j, v) => { const dull = 1.7 + .08 * Math.min(14, c.y - j); return dull + c.warm * (v - dull) }
+const FACE = [4.5, 1.1, .7]          // how pale the inside is, how much less so in the glow of its own flame, and on the low side
+// What stands: its old runs as far as they are below the cut, a face that falls, pale inside and red only as a skin (reference/candles, C1 to C3), and in the middle of it the wick. While the piece stands on it one sees nothing of all that
 function stump(a, o, c) {
   const base = c.p + c.sunk; Object.assign(a, {keep: (X, j) => j >= c.low(X), whole: c.home, heat: (j, v) => cooled(c, j, c.top ? v : j < base ? 6.4 + (j - base) * .5 : glow(j - base, c.w))}); a.candle(o); a.keep = a.heat = null; a.whole = false
   for (let X = c.l; X <= c.r; X++) a.put(X, c.low(X) - 1, 5.9 + .9 * c.warm - (X - c.l) * .14, 0)
   if (!c.top) a.black.push([c.mid, base - 1])
 }
+// Where a point of a piece goes when it leans
+export const leaning = c => { const lean = (c.top?.[2] || 0) / 10, foot = c.low(c.mid); return (X, j) => [X + Math.round(lean * (foot - j)), j - Math.round(lean * (X - c.mid))] }
 // One piece that's cut off, to be laid at the group's place, moved by its own dx, dy. It leans round the middle of its cut: its rows go aside, and its columns up and down
 export function piece(i, k, cut) {
-  const c = sliced(i, k, cut), [x, y, h, w] = GROUPS(0, 0)[i].list[k], a = new Lump(-34, -36, 68, 56), lean = (c.top?.[2] || 0) / 10; Object.assign(a, {keep: (X, j) => j < c.low(X), heat: (j, v) => cooled(c, j, v)}); a.candle({x, y, h, w, ...LUMPS[i].how[k]}); a.keep = a.heat = null; if (!lean) return a.sheet(LUMPS[i].lit)
-  const b = new Lump(-34, -36, 68, 56), foot = c.low(c.mid), goes = (X, j) => { const n = X + Math.round(lean * (foot - j)); return [n, j - Math.round(lean * (X - c.mid))] }; for (let j = -36; j < 20; j++) for (let X = -34; X < 34; X++) { const v = a.at(X, j); if (v >= 0) b.put(...goes(X, j), v) } b.black = a.black.map(q => goes(...q)); return b.sheet(LUMPS[i].lit)
+  const c = sliced(i, k, cut), [x, y, h, w] = GROUPS(0, 0)[i].list[k], a = new Lump(-34, -36, 68, 56); Object.assign(a, {keep: (X, j) => j < c.low(X), heat: (j, v) => cooled(c, j, v)}); a.candle({x, y, h, w, ...LUMPS[i].how[k]}); a.keep = a.heat = null; if (!c.top?.[2]) return a.sheet(LUMPS[i].lit)
+  const b = new Lump(-34, -36, 68, 56), goes = leaning(c); for (let j = -36; j < 20; j++) for (let X = -34; X < 34; X++) { const v = a.at(X, j); if (v >= 0) b.put(...goes(X, j), v) } b.black = a.black.map(q => goes(...q)); return b.sheet(LUMPS[i].lit)
 }
 // The same piece on its way down and on the ground: turned round its own middle, by so many degrees, and laid where that middle is. The light comes from above and the face where it was cut is paler than its skin
 export function tumbled(i, k, cut, turn) {
