@@ -21,7 +21,7 @@ export class Walled {
   waits(s) { if (!PLAYS || this.wall) return; this.how = "waits"; this.begins(s) }
   begins(s) {
     this.head = s.see === "go" ? "go" : "box"; const ear = this.cave.ear; if (ear) ear.wall = s.sound === false          // while the sound of over there plays, nothing is heard of it
-    if (this.wall) return; this.left?.(); const w = this.wall = new Behind(this.cave.root); w.helps(...this.help); w.onStrike = (...a) => this.cave.ear?.strikes(...a); w.fails = slip; this.all = w.ready(); this.comes(0); this.fits(); this.timer = setTimeout(() => this.paints(w), 1)
+    if (this.wall) return; this.left?.(); const w = this.wall = new Behind(this.cave.root); w.helps(...this.help); w.onStrike = (...a) => this.cave.ear?.strikes(...a); w.fails = e => Shell.log?.(`wall: ${e.message}`); this.all = w.ready(); this.comes(0); this.fits(); this.timer = setTimeout(() => this.paints(w), 1)
   }
   // The words of the page that stand on its paper. The hands make them anew with every look. They come and go with the wall: nobody can read them on his coat
   words(e) { const w = this.wall; this.said = e || null; if (!w) return; w.words = this.said; if (e && !w.lay) e.style.visibility = "hidden"; this.comes() }
