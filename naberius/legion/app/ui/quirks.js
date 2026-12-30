@@ -200,7 +200,7 @@ export const QUIRKS = {itch, page, shoulder, eats}, WHEN = {airs, lost}         
 // And one he only has as long as the glove his gun has become is on his hand
 export const WORN = STINGS ? {stung: (l, o) => stung(l, o)} : {}
 // Goes through a piece once where nobody sees it, and draws what's new in it, one part at each step: then nothing is drawn for the first time while he moves
-const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|edge|yoke|lace)/
+const HIS = /^(mid|side|sleeve|arm|front|lap|neck|reached|faces|vee|edge|yoke|lace|torn)/
 export function* rehearses(stage, piece) {
   const l = new Life(7, {born: true}), act = l.run(piece(l, {sure: true})), todo = [], seen = new Set(), none = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}, part = (key, make) => { if (HIS.test(key) && !seen.has(key) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return none }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
   for (let i = 0; i < 8; i++) { writes(i); yield 0 }          // what's written on the pages
