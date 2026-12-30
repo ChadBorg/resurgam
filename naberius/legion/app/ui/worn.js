@@ -15,17 +15,17 @@ function spike(s, a, c, b, w, {edge = true, tones = ["dull", "lip", "lip"]} = {}
   s.mask = was; const all = s.spikes ||= new Uint8Array(s.w * s.h); for (let i = 0; i < own.length; i++) if (own[i]) { all[i] = 1; if (was) was[i] = 1 }          // a claw has its black edge and no light line round that
 }
 //   the fan, measured along his forearm from the wrist and across it: where a rib ends, where its spike bends, its point. OPEN: spread, as when it bites. SHUT: at rest, like a wing half folded, one behind the other and all in one direction
-const OPEN = [[[6.4, -8.2], [8.6, -10.4], [11.4, -11]], [[10, -4.4], [13, -6], [16.4, -5.6]], [[13, -.2], [19.6, -3], [27.4, -3.4]], [[10.6, 4.2], [14.4, 4], [18, 5.8]], [[6.6, 8.6], [9.4, 9.4], [12, 11.2]]]
+const OPEN = [[[5.6, -8.6], [8.6, -11], [11.6, -11]], [[14.6, -7.4], [18.4, -9.8], [22.2, -8.8]], [[19.6, -4], [24.6, -5.6], [29.6, -3.6]], [[13.4, 3.6], [17.2, 3], [20.8, 5.4]], [[8, 8], [11, 9], [12.8, 12]]]
 const SHUT = [[[10.4, -6], [14.6, -5.2], [19, -5.8]], [[14, -2.6], [19.6, -1.4], [25.6, -2.6]], [[10.6, .8], [15.4, 2], [20.4, 1]], [[6.6, 4], [11, 5.2], [15.4, 4.4]], [[2.8, 7], [6.6, 8.2], [10.4, 7.6]]]
 export function fan(s, [x, y], [ux, uy], {fold = 0, long = 1, wide = 1, side = 1, lit = .6, w = 3.6, dir, drips = [[3, 5]]} = {}) {
   if (dir) [ux, uy] = dir; const at = ([a, b]) => [x + ux * a * long - uy * b * wide * side, y + uy * a * long + ux * b * wide * side], FAN = OPEN.map((f, i) => f.map((p, k) => over(p, SHUT[i][k], fold))), J = FAN.map(f => at(f[0])), root = i => at([-1, FAN[i][0][1] * .66])
   // the sleeve under the spikes is plain dark cloth: no buttons, no hem, no light between two of them
   const hull = new Sheet(s.w, s.h, s.ox, s.oy), D = s.data; hull.z = s.z; hull.straight(); hull.poly([J[0], ...FAN.map(f => at([f[2][0] + 1, f[2][1]])), J[4], root(4), root(0)], M.coat, {flat: true})
   for (let i = 0; i < D.length; i += 4) if (D[i + 3] && (hull.data[i + 3] ? [M.coat, M.gold, M.lace, M.lining, M.rim] : [M.gold, M.lace]).includes(D[i])) { D[i] = M.coat; D[i + 1] = D[i + 2] = 128; D[i + 3] = 128 - 22 }
-  for (const i of [4, 3, 2, 1, 0]) spike(s, J[i], at(FAN[i][1]), at(FAN[i][2]), i % 4 ? w : w - .4, {edge: true, tones: ["dark", "dark", "dark"]})
   s.group(() => { for (let i = 0; i < 4; i++) { const m = at([mix(FAN[i][0][0], FAN[i + 1][0][0], .5) - 2, (FAN[i][0][1] + FAN[i + 1][0][1]) / 2]); poly(s, [root(i), ...bow(J[i], m, J[i + 1], 8), root(i + 1)], i % 2 ? "deep" : "dark") } for (const [i, j] of J.entries()) line(s, [root(i), j], "dark", [2.4, w + .4]) }, M.dark, -2)          // a rib grows thicker all the way into the root of its spike: nothing hangs on a thread
-  // each rib has one light edge, from its root right into its spike, and a pale point of three dots, a tone darker than the claws on his fingers: the rest of it is black
-  for (const [i, j] of J.entries()) { const [, c, e] = FAN[i].map(at), l = hypot(e[0] - j[0], e[1] - j[1]), p = bow(j, c, e, 24), k = round(24 * (1 - 3 / l)); line(s, [over(root(i), j, .5 + .4 * fold), ...p.slice(0, k)].map(([x, y]) => [x + .4, y - .8]), "edge"); line(s, p.slice(k), "dull") }
+  // each rib has one light edge and is black otherwise; what grows out of its end is one solid pale claw, like those on his fingers
+  for (const [i, j] of J.entries()) line(s, [over(root(i), j, .5), over(root(i), j, .94)].map(([x, y]) => [x + .4, y - .8]), "edge")
+  for (const i of [4, 3, 0, 1, 2]) spike(s, over(J[i], root(i), .06), at(FAN[i][1]), at(FAN[i][2]), 3.3, {tones: i < 2 ? ["worn", "lip", "lip"] : ["edge", "dull", "dull"]})
   for (const [i, h] of drips) { const [x, y] = at(FAN[i][2]); line(s, [[x, y], [x, y + h]], "blood1"); line(s, [[x, y + h - 1.6], [x, y + h]], "blood2") }          // two of them have got through the cloth
   s.late?.(); s.late = null
 }
@@ -45,7 +45,7 @@ const KINDS = {
   },
   pinch: {          // the corner of a leaf between the claw of his thumb, from above, and that of his first finger, from below; the other three stand off a little behind it
     holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.6, -4.8], [1.6, 4.8], [-1, 5.8], [-3.6, 8.8], [-7.4, 10.4], [-11.4, 8.8], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
-    fingers: [turtle([-10.8, -4.6], 184, [8.2, 6.4], -4, 9.6, 14), turtle([-12, 0], 175, [9, 6.8], -14, 11, -30), turtle([-11, 4.6], 174, [7, 4.4], -24, 6.4, -30), turtle([-8.6, 8.2], 166, [5.4, 3.4], -30, 5, -30)],
+    fingers: [turtle([-10.8, -4.6], 184, [8.2, 6.4], -4, 9.6, 14), turtle([-12, 0], 175, [9, 6.8], -14, 11, -30), turtle([-11, 4.6], 174, [7, 4], -22, 8.4, -24), turtle([-8.6, 8.2], 166, [5.4, 3], -30, 7, -20)],
     thumb: turtle([-3.6, -6.8], 200, [8.2, 6.6], -10, 12.6, -46), gem: [-4.4, .6], slit: 3, cracks: [[[-8, .4], [-10.6, -.2], [-12, 2.4], [-15.4, 2.4], [-17, 4.4], [-20, 4.4]], [[-12, 2.4], [-11, 6], [-12.6, 8.4]], [[-6, -3], [-7.6, -5.4]], [[0, 0], [2.4, 1]]], fan: {}
   }}
 const finger = (s, way, w) => {
