@@ -16,7 +16,7 @@ export const ripped = T => at(T, [[W.rips[0], 0], [W.rips[0] + .14, .3, snap], [
 // it's stuck and won't have it: the claws bite deeper by a dot or two, the forearm tightens, then it lies still again and gathers itself
 const digs = T => W.digs.reduce((m, t) => m + at(T, [[t - .02, 0], [t + .1, 1, snap], [t + .3, .6], [t + .62, 0]]), 0), bites = (p, k) => ({...p, slim: (p.slim ?? .92) * (1 + .09 * k), wrist: add(p.wrist, [-2.6 * k, 1.6 * k, -2 * k]), curl: p.curl.map((c, i) => [c[0] + (i ? .05 : .03) * k, c[1] + .11 * k, c[2] + .06 * k])})
 // one wide place in a crack, left of the hole, would go on glowing alone like a lamp: it goes out before the others
-const tame = (x, y, T) => 1 - .72 * clamp((T - .3) / .8) * clamp((17 - Math.hypot(x - 162, y - 63)) / 7)
+const tame = (x, y, T) => 1 - clamp((T - .3) / .8) * clamp((17 - Math.hypot(x - 162, y - 63)) / 5)
 export function state(T) {
   // before the blow: a growl, the mortar runs, the stones stand out, the first one slides from under the papers
   if (T < 0) { const k = clamp((T + .6) / .5); return {M: 3, heat: at(T, [[-LEAD, REST[3]], [-.04, .3]]), apart: 1, jolt: [0, 0], open: 1, push: 2.6, fall: T, red: .45 * clamp((T + .34) / .3), papers: Array.from({length: 6}, (_, n) => n === 3 || n === 4 ? {lift: .85 * k || undefined, sway: 1.6 * k * Math.sin(T * 17 + n)} : {sway: .9 * k * Math.sin(T * 13 + n * 2)}), dust: [[T + .5, 7, 37, .15]]} }
@@ -54,7 +54,7 @@ function later(T, S) {
     if (T >= W.snap) { S.sinew = 0; p = between(POSE.torn, CLUTCH, snap(clamp((T - W.snap) / .16))); if (T > W.rim) p = {...p, wrist: add(p.wrist, [Math.sin(T * 10) * .6, Math.sin(T * 9) * .5, 0])} }
     if (T >= W.gone) { const n = Math.max(0, Math.floor((T - W.gone) * FPS + 1e-6) - 1); p = n < 4 ? between(CLUTCH, THROUGH, [.22, .6, .9, 1][n]) : between(THROUGH, IN, [.12, .3, .54, .8, 1][n - 4] ?? 1) } S.pose = joint(p)
     // the claws that still hold leave their last trail, up to the edge of the hole
-S.tug = trails(at(T, [[W.tugs[2], 7], [W.tugs[2] + .13, 34, snap]])); if (T >= W.gone + .5) S.pose = null }
+S.tug = trails(at(T, [[W.tugs[2], 7], [W.tugs[2] + .13, 34, snap]])); if (T >= W.gone + .34) S.pose = null }
   if (T >= W.still - .1 && T < W.mend + 5.5) { S.claw = 1; S.sinew = 0; S.tips = tipsOf(P.free); S.tug = T < W.mend + 2.4 ? trails(34 * clamp((W.mend + 2.4 - T) / 1.2)) : []; S.bleed = Math.max(.01, T < W.mend + .5 ? 3 : 3 - (T - W.mend - .5) * 2); S.left = 1 }
   for (const [t0, many] of [[W.tight, 8], [W.tugs[0], 9], [W.tugs[1], 16], [W.tugs[2], 24], [W.snap, 8], [W.gone, 14]]) if (T >= t0) { const x = T - t0; if (x < .7) { S.dust.push([x, many, 70 + many, .5]); if (t0 >= W.tugs[1]) S.tips.forEach(([a, b], m) => { if (t0 === W.gone || t0 === W.snap) { if (m < 2) S.chips.push([x, HOLE[0] - 34 + m * 9, HOLE[1] - 12 + m * 40, 30 + m, 8]) } else S.chips.push([x, a, b, 60 + m + many, 4]) }) } if (x < .3) S.jolt = key(t0 === W.tugs[2] ? [[2, -1], [2, 0], [1, 0], [0, 0]] : [[1, 0], [1, 0], [0, 0]], Math.floor(x * FPS + 1e-6)) }
   const w = flutter(T - (T >= W.gone ? W.gone : T >= W.tugs[2] ? W.tugs[2] : W.tight), 3.5); S.papers = S.papers.map((p, k) => ({...p, sway: (p.sway ?? 0) + (w[k].sway ?? 0)}))
