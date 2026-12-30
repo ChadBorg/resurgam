@@ -92,7 +92,7 @@ export class Life extends Play {
     for (;;) { yield* this.unless(2, this.between(50, 150)); if (this.hot > 1) { yield* pants(this, "right"); if (this.cooled) yield* innocent(this); continue } h.lid = 1; yield 3; h.lid = 0; yield 10; yield* acts[this.rand() < .1 ? 4 : Math.floor(this.rand() * 4)]() }
   }
   *drumming() {                                             // four claws on old wood, always from the little one inwards, always one time too often
-    const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap"); yield 5 } a.tap = -1 }
+    const a = this.s.armR; for (;;) { yield this.between(160, 420); if (a.what !== "lie") continue; for (let i = this.between(2, 3); i > 0; i--) { for (const f of [3, 2, 1, 0]) { if (a.what !== "lie") break; a.tap = f; yield 2 } a.tap = -1; this.onSound?.("tap", this.s.still ? .5 : 1); yield 5 } a.tap = -1 }
   }
   *reading() {                                              // the one in the middle reads: line by line, then the page
     const h = this.s.mid
@@ -106,12 +106,15 @@ export class Life extends Play {
   *leaf() {
     const a = this.s.armR, b = this.s.book; if (this.busy.armR || b.none || b.edge || b.tip != null || a.what !== "lie") return; this.busy.leaf = true; try { yield* this.turnsLeaf(a, b) } finally { this.busy.leaf = false }          // who wants the book meanwhile waits until the leaf has fallen
   }
-  *turnsLeaf(a, b) {
+  // near: his hand is at the page already
+  *turnsLeaf(a, b, near = false) {
+    // in the glove his claws are so long that one sees how the wrist turns on the way from the chair to the page, and back
+    const iron = () => this.s.iron, sets = (e, w, what, wide) => { const deg = iron() && {53: -80, 52: -62, 47: -34, 40: -10}[w[0]]; if (deg) set(a, e, w, "swing", {roll: deg}); else set(a, e, w, what, {wide: wide || 0, ...(iron() && what === "lie" && {roll: 0})}) }, turns = [[61, -57], [53, -50], "swing", 1]
     // the elbow first, then the forearm swings, the hand comes last and opens on the way
-    for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], [[61, -58], [52, -53], "lie", 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]]) { set(a, e, w, what, {wide: wide || 0}); yield P(n) }
+    for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], ...(iron() ? [turns] : []), [[61, -58], [52, -53], "lie", iron() ? 1 : 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]].slice(near ? -2 : 0)) { sets(e, w, what, wide); yield P(n) }
     for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 4], [.3, [58, -54], [31, -65], 2], [.5, [58, -55], [22, -73], 2]]) { b.turning = t; set(a, e, w, "pinch"); yield n }
     this.onSound?.("page"); b.turning = .72; set(a, [58, -55], [24, -71], "pinch"); yield 1; b.turning = .88; yield 1; b.turning = 0; b.n++
-    yield 3; for (const [e, w, what, n, wide] of [[[58, -54], [34, -65], "pinch", 2], [[59, -55], [40, -62], "swing", 2], [[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2, 1], [[61, -56], [54, -47.6], "lie", 2, 1]]) { set(a, e, w, what, {wide: wide || 0}); yield P(n) } set(a, LIE.elbow, LIE.wrist, "lie")
+    yield 3; for (const [e, w, what, n, wide] of [[[58, -54], [34, -65], "pinch", 2], [[59, -55], [40, -62], "swing", 2], [[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", iron() ? 1 : 2, 1], ...(iron() ? [turns] : []), [[61, -56], [54, -47.6], "lie", 2, 1]]) { sets(e, w, what, wide); yield P(n) } sets(LIE.elbow, LIE.wrist, "lie")
   }
   // --- the staff, when it's alive: the stone hovers and turns, a finger moves, a drop climbs. And now and then the light comes out of it, never after the same time, never for the same time
   *draught() { const f = this.s.staff; for (;;) { for (const v of [.4, 1, .6, 0, -.5, -1, -.4, 0]) { f.stir = v; yield 5 + this.between(0, 3) } yield this.between(20, 90) } }

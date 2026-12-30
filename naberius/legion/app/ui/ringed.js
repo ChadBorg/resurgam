@@ -19,10 +19,12 @@ const place = s => { const r = ringAt(s.armL); return [-Math.abs(r.x), r.y] }
 export const ringed = s => { s.iron = null; s.band = ringing(OFF); s.gone_staff = true }
 // His hand comes up from the arm of the chair to the other one, which lies on the shut book, and goes back
 const NEAR = [[[60, -57], [49, -54], "lift", 0, 2], [[57, -53], [40, -60], "swing", 6, 2], [[53, -49], [31, -62], "swing", 9, 1], [[50, -47], [25, -60], "swing", 10, 1]], AT = [-4.4, -58.6]
+// In the glove he turns his wrist on the way, as he does for a page (turnsLeaf in room-life.js). Never "lift" there: that's how he folds his fingers in, and that's only for the one time
+const CLAD = [[[61, -57], [53, -50], "swing", -80, 1], [[61, -58], [52, -53], "swing", -62, 1], [[60, -56], [47, -58], "swing", -34, 1], [[57, -53], [40, -60], "swing", 6, 1], ...NEAR.slice(2)]
 const holds = (R, [e, w, what, roll]) => set(R, e, w, what, {roll}), lies = R => set(R, LIE.elbow, LIE.wrist, "lie", {roll: 0})
 // Off his hand, into the ring: with the shut book on his lap (errand.js, lays). Whoever touches him meanwhile doesn't end it
 export function* slips(me) {
-  const {s} = me; if (!s.wears || !s.iron) return; const R = s.armR; me.hush("armR"); for (const w of NEAR) { holds(R, w); yield w[4] }
+  const {s} = me; if (!s.wears || !s.iron) return; const R = s.armR; me.hush("armR"); for (const w of CLAD) { holds(R, w); yield w[4] }
   for (let n = 1; n <= OFF; n++) { shows(s, n, AT); if (n === 3) me.onSound?.("claws", .5); if (n === 8) me.onSound?.("coils", .4); if (n === RING) { me.onSound?.("ring", .4); me.onFeel?.("tap") } if (n > RING) holds(R, NEAR[OFF - n]); yield 1 }
   lies(R); yield 1
 }
@@ -33,7 +35,7 @@ export function* bites(me) {
   for (const open of [.8, 1.6]) { s.iron = iron({open}); yield open > 1 ? 3 : 1 }
   s.iron = iron({lit: 1, bite: 1}); Object.assign(m, {wince: 1, tip: -2, jaw: .2}); l.ear = r.ear = 1; me.onSound?.("hooked", .6); me.onFeel?.("tap"); yield 5
   for (const [lit, ear] of [[.9, .7], [.8, .4], [.7, .2]]) { s.iron = iron({lit}); l.ear = ear; r.ear = ear; m.jaw = 0; yield 2 } s.iron = iron(); Object.assign(m, was); delete m.wince; [l.ear, r.ear] = ears
-  for (const w of [...NEAR].reverse().slice(1)) { holds(R, w); yield 1 } lies(R)
+  for (const w of [...CLAD].reverse().slice(1)) { holds(R, w); yield 1 } lies(R)
 }
 // He is wanted, now: three pictures in one, wherever his hands are just then, while the rest of him does something else already
 export function* hurries(me) { const {s} = me; if (!s.wears || !s.iron) return; me.onSound?.("ring", .4); for (let n = 3; n <= OFF; n += 3) { shows(s, n, place(s)); yield 1 } }

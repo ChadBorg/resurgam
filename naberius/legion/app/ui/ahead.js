@@ -1,7 +1,7 @@
 // Sheets that are finished already. Most of what he does is painted while he sits there and reads, a bite at a time (below.js, bites). For his big scenes that isn't enough: a single sheet of them takes up to a third of a second, he'd stand still meanwhile, and nobody knows when another device's screen is opened.
 // So their sheets come along with the app: ahead-NAME.bin, painted by the scenes' own paints() on the computer that makes the app (../../ahead/make.mjs). They only fill the store (stage.js), his light falls on them here as on all others. What isn't in the file is painted as ever, so without it nothing is missing, it's only slower.
 // SHIPS: the scenes whose sheets come along. [] keeps all of them out: nothing is fetched, everything is painted here
-export const SHIPS = ["evening"]
+export const SHIPS = ["evening", "grown"]
 // What's in a file, unpacked: how long the head is (4 bytes), the head, then the numbers: first all lists of colours, then all rows, then the dots of the sheets with more than 256 colours, then all others. Every sheet lies in it as in the store (packs in stage.js), so nothing has to be copied
 export function book(buffer) {
   const long = new DataView(buffer).getUint32(0, true), {hash, sheets} = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, long))); let at = 4 + long; at += -at & 3
