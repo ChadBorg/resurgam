@@ -48,16 +48,17 @@ const HORN = [[72, 0], [73, .34], [76, .3], [77, .62], [80, .58], [81, .92], [83
 const poseOf = (f, n) => { const c = CRAMPS[f], b = SNAPS[f]; if (n < c) return REST[f]; if (n < b) { const k = ease((n - c + 1) / 2), t = .5 * Math.sin(n * 2.7 + c); return REST[f].map((p, i) => { const q = two(p, CRAMP[f][i], k); return i > 1 ? [q[0] + t * (i > 3 ? 0 : 1), q[1]] : q }) }
   const k = n === b ? .6 : n === b + 1 ? 1.12 : n === b + 2 ? .94 : 1; return CRAMP[f].map((p, i) => two(p, SNAP[f][i], k)) }
 // ---- the papers, and what they become. They're sewn to its hide: when they're torn away, the hide comes with them in long strips, written on as hides.js draws them. t: when. from: which paper. side: to which side it flies
-const RIPS = {left: {t: 27, from: 0, side: -1}, right: {t: 29, from: 2, side: 1}, narrow: {t: 31, from: 1, side: 1}, low: {t: 32, from: 3, side: -1}, behind: {t: 28, from: -1, side: -1}}
+const RIPS = {left: {t: 27, from: 0, side: -1}, right: {t: 31, from: 2, side: 1}, narrow: {t: 32, from: 1, side: 1}, low: {t: 33, from: 3, side: -1}, behind: {t: 28, from: -1, side: -1}}
 const flat = {}, texture = h => flat[h.key] ||= (() => { const s = new Sheet(24, h.long + 4, 12, 0), was = {...h}; s.m = [1, 0, 0, 1, -(h.x + h.fall[0]), -(h.y + h.fall[1]) + 1]; hides(s, {only: [h.key], back: !h.front, still: true}); return s })()
 // First it's bent off the shaft like a bow, its lower end still fast; in the fourth picture that tears too, and it flies: how far it stands off from hanging, in degrees, u pictures after it began. It goes out, over the top and down, and swings out
+const FAR = {left: .4, behind: .34, low: .6, right: .75, narrow: .9}          // the long ones don't fly as far, the room ends there
 const FLUNG = [[4, 24], [5, 86], [6, 118], [8, 112], [10, 80], [13, 34], [16, -10], [19, -20], [23, 9], [27, -5], [32, 2], [37, 0]], FAST = {left: -34, right: -30, narrow: -40, low: -12, behind: -34}
 // the blows under his fist throw them out again, and so does the last one
 const BLOWN = [[40, 0], [41, 14], [43, 9], [44, 24], [46, 20], [47, 32], [49, 28], [50, 34], [53, 30], [57, 12], [61, -6], [64, 2], [66, 16], [70, 6], [75, -5], [80, 2], [85, 0]]
 export function strip(s, h, u, side, n, X = h.x + h.fall[0], Y = h.y + h.fall[1]) {
   const tex = texture(h), path = [], bow = u < 4; let x = X, y = Y
   if (bow) { const [bx] = wood(FAST[h.key]), end = [bx + side * 3, Math.min(FAST[h.key], Y + h.long - 6)], out = side * [9, 19, 27, 31][Math.floor(u)], a = [X - side * 5, Y]; let at = 0, was = a; for (let k = 0; k <= 1; k += .004) { const p = [(1 - k) ** 2 * a[0] + 2 * k * (1 - k) * (a[0] + out) + k * k * end[0], (1 - k) ** 2 * a[1] + 2 * k * (1 - k) * ((a[1] + end[1]) / 2 - 6) + k * k * end[1]], d = Math.hypot(p[0] - was[0], p[1] - was[1]); at += d; path.push([p[0], p[1], at, (p[0] - was[0]) / (d || 1), (p[1] - was[1]) / (d || 1)]); was = p } }
-  else for (let j = 0; j < h.long + 1; j += .25) { const q = j / h.long, a = side * (keys(FLUNG, Math.max(4, u - 3.6 * q)) + keys(BLOWN, n - 2.6 * q) * (.5 + .5 * q)) * R, dx = Math.sin(a), dy = Math.cos(a); x += dx * .25; y += dy * .25; path.push([x, y, j, dx, dy]) }
+  else for (let j = 0; j < h.long + 1; j += .25) { const q = j / h.long, a = side * (keys(FLUNG, Math.max(4, u - 3.6 * q)) * FAR[h.key] + keys(BLOWN, n - 2.6 * q) * (.4 + .6 * q) * (h.long > 40 ? .6 : 1)) * R, dx = Math.sin(a), dy = Math.cos(a); x += dx * .25; y += dy * .25; path.push([x, y, j, dx, dy]) }
   const [X0, Y0] = path[0]; s.line([[h.x, h.y], [(h.x + X0) / 2 - side, (h.y + Y0) / 2 + 1], [X0, Y0 + 1]], [2.6, 1.8, 1.6], M.lining, {lift: 2.4})
   const best = new Map(); for (const [px, py, j, dx, dy] of path) for (let c = -7; c <= 7; c += .25) { const i = ((Math.floor(j) + 1) * tex.w + Math.floor(c + 12.5)) * 4; if (!tex.data[i + 3]) continue; const [A, B] = s.map([px + c * dy, py - c * dx]), a = Math.floor(A), b = Math.floor(B), far = Math.abs(A - a - .5) + Math.abs(B - b - .5), id = a + b * 1024, was = best.get(id); if (!was || far < was[0]) best.set(id, [far, i]) }
   for (const [id, [, i]] of best) s.put(id & 1023, id >> 10, tex.data[i], 0, 0, (tex.data[i + 3] - 128) / 16)
@@ -66,12 +67,14 @@ export function strip(s, h, u, side, n, X = h.x + h.fall[0], Y = h.y + h.fall[1]
 const slips = (s, n) => { const P = paper(); for (const [i, p] of SLIPS.entries()) { const t = Object.values(RIPS).find(r => r.from === i).t; if (n >= t) continue; const j = n > t - 8 ? Math.round(1.4 * Math.sin(n * 2.4 + i)) : 0; lay(s, P, (x, y) => { const X = p.x + 4.4 - .045 * y; return Math.abs(x + .5 - (p.x - y * .045 - (y - p.y - p.thread) * -Math.tan(p.off * R) * 1)) < 5.4 && y > p.y - 1 && y < p.y + p.thread + p.long + 3 && isPaper(P, x, y) }, j, 0) } }
 let sheetP; const paper = () => sheetP ||= staff({down: 1, up: 1, bat: true, hit: 1, sag: 1, m: 1, blink: 1, lit: 1}), isPaper = (p, x, y) => { const m = p.data[((y + p.oy) * p.w + x + p.ox) * 4]; return m === M.tome || m === M.ember || m === M.eye || m === M.dark }
 // where its hide is gone it's raw, and threads still hold what has just been torn away
-const flayed = (s, n) => { for (const [key, a, b, d] of [["left", -92, -62, -1], ["narrow", -86, -60, 1], ["right", -60, -34, 1], ["low", -48, -22, -1]]) { const u = n - RIPS[key].t; if (u < 0) continue; for (let y = a; y < b; y += .5) { const [cx, w] = wood(y), r = 1.1 * Math.sin(y * .8 + a), half = w / 2; for (let e = 0; e < half + r * .4; e += .5) { const [X, Y] = s.map([cx + d * (half - e), y]); s.put(Math.floor(X), Math.floor(Y), e > half - .8 ? M.eye : M.lining, 0, 0, e > half - .8 ? -1.6 : e < 1 ? 3 : grain(Math.floor(y), 5) > .7 ? .2 : 1.4) } } }
+const flayed = (s, n, front) => { for (const [key, a, b, d] of [["left", -92, -62, -1], ["narrow", -86, -60, 1], ["right", -60, -34, 1], ["low", -48, -22, -1]]) { const u = n - RIPS[key].t; if (u < 0) continue; for (let y = a; y < b; y += .5) { if (y > -57 && y < front) continue; const [cx, w] = wood(y), r = 1 + 1.3 * Math.sin(y * .8 + a), half = w / 2; for (let e = 0; e < half + r * .5; e += .5) { const [X, Y] = s.map([cx + d * (half - e), y]); s.put(Math.floor(X), Math.floor(Y), e > half - .8 ? M.eye : M.lining, 0, 0, e > half - .8 ? -1.6 : e < 1 ? 3 : grain(Math.floor(y), 5) > .7 ? .2 : 1.4) } } }
 }
-// ---- the wood that splits under his fist. Two long splinters spring apart where it has just burst; what's above them is spine already
+// ---- the wood that splits under his fist: it peels away from the backbone to both sides, black outside, pale and torn inside, each strip of it rooted in what is still whole below. y: how far down it has split, k: how far the two stand off
 function splinters(s, y, k) {
-  for (const d of [-1, 1]) { const x = wood(y)[0], l = (d < 0 ? 24 : 19) * k, o = (d < 0 ? 14 : 16) * k, p = smooth([[x + d * 1.6, y + 9], [x + d * 2.6, y], [x + d * (4 + o * .3), y - l * .5], [x + d * (4 + o), y - l]], 6, false), n = p.length - 1
-    s.group(() => s.line(p, p.map((_, i) => mix(4.6, .8, (i / n) ** 1.8)), M.pelt, {lift: 1}), M.batRim, -.4); s.line(p.slice(4, n - 1).map(([a, b]) => [a - d * 1.2, b + .4]), 1.4, M.stick, {lift: 2}); const [a, b] = p[Math.floor(n * .62)]; s.group(() => s.poly([[a - d, b + 2], [a + d * 8, b - 7], [a + d * 1.4, b - 3]], M.stick, {flat: true, lift: 1}), M.dark, 0) }
+  for (const [d, long, w] of [[-1, 23, 5.4], [1, 19, 5]]) { const x = wood(y)[0], p = smooth([[x + d * .8, y + 10], [x + d * 2, y + 2], [x + d * (2 + 6 * k), y - 5 * k - 2], [x + d * (2 + long * .72 * k), y - 6 * k - long * .4 * (1 - k)], [x + d * (3 + long * k), y + 1 - long * (1 - k)]], 6, false), n = p.length - 1
+    s.group(() => s.line(p, p.map((_, i) => mix(w, .8, (i / n) ** 1.9)), M.pelt, {lift: 1}), M.batRim, 0); s.line(p.slice(3, n - 2).map(([a, b], i) => [a - d * .6 * Math.max(0, 1 - i / 9), b - 1.4]), [2.2, 2, 1.6, 1.4, 1], M.stick, {lift: 3.4})
+    for (const [q, l, e] of [[.42, 7, -.5], [.6, 5.4, .1], [.76, 4, .5]]) { const [a, b] = p[Math.floor(n * q)]; s.poly([[a - d * 1.6, b - 1], [a + d * l * (.4 + e * .4), b - l], [a + d * 1.4, b - .4]], M.stick, {flat: true, lift: 2.4}) } }          // fibres that tore out of it
+  s.line([[wood(y)[0], y + 1], [wood(y + 7)[0] + .8, y + 5], [wood(y + 13)[0] - .4, y + 12]], [2, 1, .6], M.stick, {lift: 1.6})          // and it goes on splitting
 }
 const chips = (s, n, t, x, y, count, seed, mats = [M.pelt, M.stick]) => { const k = n - t; if (k < 0) return; for (let i = 0; i < count; i++) { const v = 1.6 + 2.6 * grain(i, seed), a = -Math.PI * (.08 + .84 * grain(i, seed + 4)), fl = 3 + 7 * grain(i, seed + 9); let X = x + v * Math.cos(a) * k, Y = y + v * Math.sin(a) * k * 1.1 + .19 * k * k; const lies = Y > fl; if (lies) { const q = Math.sqrt(Math.max(0, (fl - y) / .19)); X = x + v * Math.cos(a) * Math.min(k, q + 6); Y = fl } const r = 1.4 + 1.6 * grain(i, seed + 2), w = lies ? .3 * (i % 3 - 1) : k * .5 + i; s.line([[X - r * Math.cos(w), Y - r * Math.sin(w)], [X + r * Math.cos(w), Y + r * Math.sin(w)]], [1.8, .8], mats[i % mats.length], {lift: i % 2 ? .4 : 1.6}) } }
 // ---- the head while it breaks out and screams: grander.js draws it at rest, this is the same skull with its jaw torn open. The skin tears down the middle: on the left it stays and is its hide, on the right it's pulled off the bare bone. 0,0 is the middle of its crown. wide: how far the jaw is down, 1 as far as it goes
@@ -117,12 +120,18 @@ function collar(s, n, x = 1, y = -96) {
 // ---- the light that runs out of his fist: cracks in the wood, up and down
 function cracks(s, up, down, hot) { for (const [to, off, d] of [[up, -.8, -1], [up * .8, 1.4, -1], [down, .4, 1]]) for (let i = 0; i < to; i += .5) { const y = -63 + d * i; if (y < -99) break; const x = wood(y)[0] + off + 1.5 * (Math.floor(i / 4) % 2 ? 1 : -1) * (.4 + .6 * grain(Math.floor(i / 4), 3)), [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), M.ember, 0, 0, i > to - 5 ? 3.4 : hot) } }
 // The old claw on the floor: four fingers, broken off, the talons curled like the legs of a dead spider
-const FALLS = {B: [25, 8, 1], R: [37, 11, 1], F: [3, 12, -1], L: [14, 11, -1]}
+const FALLS = {B: [39, 5, 1], R: [47, 13, 1], F: [-13, 9, -1], L: [-25, 12, -1]}
 const fallen = (f, n) => { const t = n - DROPS[f]; if (t < 0) return null; const p = SNAP[f], [fx, fy, d] = FALLS[f], from = p[2], k = clamp(t / (f === "L" || f === "R" ? 13 : 9)), flies = burstOff(f) * 4 * k * (1 - k), y = mix(from[1], fy, k * k) - flies, x = mix(from[0], fx, k) + (f === "L" ? -30 * k * (1 - k) : 0), turn = d * k * (f === "L" || f === "R" ? 250 : 100); return p.slice(1).map(([a, b]) => { let u = a - from[0], v = b - from[1]; const c = Math.cos(turn * R), q = Math.sin(turn * R); [u, v] = [u * c - v * q, u * q + v * c]; return [x + u * .8, y + v * (k >= 1 ? .34 : 1)] }) }
 const burstOff = f => (f === "L" || f === "R" ? 14 : 0)
 const seg = (p, l) => p.map(([x, y]) => l(x, y))
+// What stays on the floor: the four fingers of the old claw, curled up like the legs of a dead spider, splinters, and the skin of half a face, with the hole where its eye was
+const LIES = [[7, 9], [12, 6.6], [18, 7.4], [24, 6], [30, 7.6], [35, 10], [33, 13], [26, 14.6], [20, 13.4], [14, 15], [9, 13.6], [5, 11.6]], DROP = 80
+const remains = (s, n) => {
+  if (n >= DROP) { const k = clamp((n - DROP) / 8), q = k * k, from = PEEL[1].map(([x, y]) => [x + 1, y - 146]), l = LIES.map(([x, y], i) => [mix(from[i][0], x, k), mix(from[i][1], y, q)]), h = [[25, 9], [28.6, 8.6], [30, 10.4], [27, 12], [24, 11]].map(([x, y], i) => [mix(HOLE[1][i][0] + 1, x, k), mix(HOLE[1][i][1] - 146, y, q)]); s.group(() => s.poly(l, M.lining, {flat: true, lift: mix(.8, -.6, k)}), M.batRim, -.4); s.line([l[1], l[2], l[3], l[4]], 1.4, M.pelt, {lift: 1.2}); s.line([l[10], l[8], l[7]], 1, M.eye, {lift: -1.8}); s.poly(h, M.dark, {flat: true, lift: 0}) }
+  for (const f of ["B", "F", "R", "L"]) { const l = fallen(f, n); if (l) s.group(() => { s.line(l.slice(0, 2), [3.4, 3], M.pelt, {lift: 1}); s.line(l.slice(1), [3.2, 2.4, 1.6, .7], M.claw, {tone: (x, y, t) => -1.6 + t}) }, M.batRim, -.7) }
+}
 export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
-  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, a, b}), 0, 0); return s }
+  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, a, b}), 0, 0); remains(s, n); return s }
   const lean = keys([[56, LEAN], [64, 0]], n), old = draw => { s.turn(0, 0, lean); draw(); s.straight() }, front = keys(FRONT, n), burst = n >= TEARS, up = keys([[1, 0], [6, 40], [12, 40]], n), down = keys([[2, 0], [8, 26], [32, 26], [39, 60]], n)
   const size = keys(STONE, n), torn = f => (n < SNAPS[f] ? 0 : f === "B" ? 4 : 3), claw = f => { if (n >= DROPS[f]) return; finger(s, poseOf(f, n), {thin: f === "B" || f === "F" ? .4 : 0, torn: torn(f)}) }
   const new_ = (only, o = {}) => grander({lit, a, b, only, skins: false, ...o}), chin = keys(CHIN, n), back = keys(BACK, n) + (n > 66 && n < 73 ? 1.2 * Math.sin(n * 2.6) : 0), big = keys(BIG, n), spine = new_(["wood"]), hang = k => { const h = HIDES.find(o => o.key === k), u = n - RIPS[k].t; if (u >= 0) strip(s, h, u, RIPS[k].side, n) }
@@ -135,9 +144,9 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   if (front < 8) old(() => { if (front < -31) twig(s, TWIGS[0]); if (front < -49) twig(s, TWIGS[1]); s.group(() => s.poly([[-2, -3], [2, -3], [.6, 5], [-.6, 5]], M.iron, {puff: 1.6, lift: .6}), M.dark) })
   // above it: the old wood with its sinews, then the raw neck
   if (n < 62) old(() => { s.group(() => { shaft(s, -106, -57); if (n < 27) twig(s, TWIGS[2]); twig(s, TWIGS[3]) }, M.rim, 0); wraps(s) }); else lay(s, spine, (x, y) => y <= -57 && y > chin[1] - 4)
-  if (n < 58) old(() => flayed(s, n))
+  if (n < 58) old(() => flayed(s, n, front))
   if (n >= 3 && n < 62) old(() => cracks(s, up, front > -56 ? 0 : down, n < 14 ? 1.6 : .6))
-  if (front > -56 && front < 8) old(() => splinters(s, front, 1))
+  if (front > -56 && front < 8) old(() => splinters(s, front, keys([[0, .55], [1, 1.06], [2, 1]], n - [41, 44, 47, 50, 53].findLast(v => v <= n))))
   slips(s, n); for (const k of ["left", "right"]) hang(k)
   if (!burst) old(() => {
     claw("L"); claw("R"); if (n < 50) s.group(() => s.poly([[-2.6, -91], [2, -91], [3.6, -97], [5, -102], [2, -106.4], [-3.6, -106], [-5.6, -102], [-4, -97]], M.pelt, {puff: 4, lift: .8}), M.batRim, -.7)
@@ -150,7 +159,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
     else veiled(s, -.5, -92, keys([[50, .62], [54, .8], [56, .76], [60, .95], [61, .92], [63, 1.06]], n))
     claw("F")
   })
-  for (const f of ["B", "F", "R", "L"]) { const l = fallen(f, n); if (l) s.group(() => { s.line(l.slice(0, 2), [3.4, 3], M.pelt, {lift: 1}); s.line(l.slice(1), [3.2, 2.4, 1.6, .7], M.claw, {tone: (x, y, t) => -1.6 + t}) }, M.batRim, -.7) }
+  remains(s, n)
   if (burst) {
     collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = keys(JAW, n) / 11
     if (wide > .1) there(s, chin, big, back, () => { if (n < 80) peeled(s, n); scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); else s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
@@ -159,6 +168,9 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   return s
 }
 // ---- what the room does with it: he reads, his hand leaves the book and closes round the staff, and what happens in it happens because he squeezes. His nearest head looks at it once. Then he lets go, takes the book again and turns a page
+// The light its stone throws: a little more with every crack, most when the skull breaks out. It swells and sinks slowly, never on and off
+const SHINE = [[0, .36], [8, .55], [18, .9], [24, 1.05], [30, .9], [50, .8], [61, .55], [65, 1.35], [70, 1.2], [84, .8], [98, .55]]
+export const glows = n => { const k = keys(SHINE, n), up = keys([[14, 123], [26, 122], [62, 120], [66, 152], [98, 152]], n); return [{x: 43, y: 194 - up, z: 14 + 6 * k, r: 10 + 18 * k, k, own: 1}] }
 export const HOLDS = {elbow: [57, -43], wrist: [75, -63]}
 const TO = [[[61, -54], [45, -39], "swing", {}, 2], [[61, -56], [63, -36], "swing", {}, 2], [[60, -52], [74, -46], "swing", {}, 1], [[57, -45], [76, -58], "staff", {up: true, whole: 0, own: [19, -13], loose: 2}, 2], [HOLDS.elbow, HOLDS.wrist, "staff", {up: true, whole: 0, own: [17, -11], loose: 1}, 1]]
 const OTHER = {elbow: [54, -48], wrist: [30, -50]}, LOW = {x: 7, y: -38}, FIST = {whole: 0, up: true, own: [17, -11], loose: 0}
@@ -167,5 +179,5 @@ export function* bursts(me, {called = () => false, on = () => {}, seen = () => {
   me.hush("left", "armR"); me.stop("stone"); let i = 0
   for (const [e, w, what, o, long] of TO) { set(a, e, w, what, o); const q = ease(++i / TO.length); set(r, two(RR.elbow, OTHER.elbow, q), two(RR.wrist, OTHER.wrist, q), q > .3 ? "hold" : r.what); Object.assign(k, {x: Math.round(mix(B.x, LOW.x, q)), y: Math.round(mix(B.y, LOW.y, q))}); yield long }
   s.gone_staff = true
-  for (let n = 0; n <= LONG; n++) { const jolt = [5, 13, 41, 44, 47, 50, 53, 64].includes(n); set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (jolt ? 1 : 0)], "staff", FIST); if (n === TEARS) on(); s.event = {key: "burst" + n, make: () => bursting({n}), x: 40, y: 194, once: true}; seen(n); yield 1 }
+  for (let n = 0; n <= LONG; n++) { const jolt = [5, 13, 41, 44, 47, 50, 53, 64].includes(n); set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (jolt ? 1 : 0)], "staff", FIST); if (n === TEARS) on(); s.event = {key: "burst" + n, make: () => bursting({n}), x: 40, y: 194, once: true, lamps: glows(n)}; seen(n); yield 1 }
 }
