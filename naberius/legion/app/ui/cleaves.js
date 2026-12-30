@@ -52,9 +52,9 @@ export function* vanishes(me, T = LONG) {
   }
   Object.assign(s, {cut: T.opens, split: 0, grown: 0, poured: null, runs: null, hands: null, away: 1, bare: true, victim: null, pale: .8, near: null, stance: null}); seal.heat = .6; yield 1
 }
-// Back in his chair, and the picture that burnt away is gone: his ear is still cut. Then it closes, with a short red glow at its edge
+// Back in his chair, and the picture that burnt away is gone: his ear is still cut, from the very first picture on. Then it twitches, twice, as his ears do, and closes with a short red glow at its edge
 const BURNT = 60
-export function* heals(me) { const h = me.s.left, n = h.notch = {blood: 0, glow: 0}; yield BURNT; for (let i = 1; i <= 16; i++) { n.glow = i / 16; yield 1 } h.notch = null }
+export function heals(me) { const h = me.s.left, n = h.notch = {blood: 0, glow: 0}; return (function* () { yield BURNT - 14; for (const e of [-.6, 0, -.6, 0]) { h.ear = e; yield 3 } yield 2; for (let i = 1; i <= 16; i++) { n.glow = i / 16; yield 1 } h.notch = null })() }
 export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }
 // He has done it already not long ago: he comes out of the dark with the finished sword over his heads, and it comes down
 export function* short(me) { yield* gathers(me, true); yield* blow(me, 14, true) }

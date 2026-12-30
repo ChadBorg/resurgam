@@ -56,7 +56,7 @@ export function build(stage) {
   for (const n of ["far", "mid", "rock", "near"]) stage.layer(n, c[n]); return c
 }
 // A head on its way from one side to the other is narrower for a moment: the same picture, only so much of its breadth
-const slim = (p, k) => { const w = Math.max(1, Math.round(p.w * k)), data = new Uint8Array(w * p.h * 4), ox = Math.round(p.ox * k); for (let y = 0; y < p.h; y++) for (let x = 0; x < w; x++) { const a = Math.min(p.w - 1, Math.floor((x - ox + .5) / k + p.ox)), i = (y * p.w + Math.max(0, a)) * 4; data.set(p.data.subarray(i, i + 4), (y * w + x) * 4) } return {w, h: p.h, ox, oy: p.oy, data, more: p.more} }
+const slim = (p, k) => { const w = Math.max(1, Math.round(p.w * k)), data = new Uint8Array(w * p.h * 4), ox = Math.round(p.ox * k); for (let y = 0; y < p.h; y++) for (let x = 0; x < w; x++) { const a = Math.min(p.w - 1, Math.floor((x - ox + .5) / k + p.ox)), i = (y * p.w + Math.max(0, a)) * 4; data.set(p.data.subarray(i, i + 4), (y * w + x) * 4) } return Object.assign(Object.create(Sheet.prototype), {w, h: p.h, ox, oy: p.oy, data, more: p.more}) }
 const falls = a => a.what === "case" && a.wrist[1] - a.elbow[1] > 4          // the arm hangs by its own weight
 const pose = o => Object.entries(o).map(([k, v]) => k + (Array.isArray(v) ? v.map(n => q(n, 2)).join("_") : typeof v === "number" ? q(v, 100) : v)).join(",")
 const even = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? q(v, 100) : v]))          // the numbers as pose() writes them: one name, one picture
