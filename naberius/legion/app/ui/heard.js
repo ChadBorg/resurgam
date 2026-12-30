@@ -7,6 +7,7 @@ export const HOW = {
   whisper: [["whisper"], .56, .3, .05], tear: [["tear"], .66, .5, .05], paper: [["paper"], 1, .35, .05], lit: [["lit"], .72, .35, 0], done: [["done"], 1, .3, 0], wings: [["wings"], .95, .4, .08],
   dark: [["dark"], .75, -.1, 0], gone: [["gone"], 1, -.1, 0], thud: [["thud"], 1, -.45, 0], crack: [["crack1", "crack2", "crack3"], 1, -.45, .08], set: [["set"], 1, -.45, 0],
   splinter: [["splinter"], .89, -.4, .06], rips: [["rips"], .85, -.4, .04], coils: [["coils"], .8, -.38, .05], ring: [["ring"], .95, -.38, .06], split: [["split1", "split2", "split3"], 1, -.38, .08],
+  door: [["thud"], .62, .5, 0], latch: [["tap"], .55, .5, 0],          // "Leave" on the lower page: wood falls shut, and its iron a moment later
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]
@@ -20,10 +21,12 @@ export class Ear {
   // The cave goes: its fires go with it, also when they've only just been asked for
   stop() { this.over = true; this.empties(500); this.ready = false }
   cools(fade = 700) { if (this.burning != null) Shell.hush(this.burning, fade); this.burning = null }
-  says(name, more = 1, side) {
+  // at: when it should be heard, by Shell.clock(). The answer is its number, for Shell.hush()
+  says(name, more = 1, side, at) {
     const how = HOW[name]; if (!this.ready || !how || this.quiet) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
-    Shell.sound(of[i], {volume: v * more, pan: side ?? pan, rate: 1 + wander * (this.rand() * 2 - 1)})
+    const id = Shell.sound(of[i], {volume: v * more, pan: side ?? pan, rate: 1 + wander * (this.rand() * 2 - 1), ...at == null ? {} : {at}})
     if (name === "lit" && this.burning == null) { const [n, volume, p, rate] = BURNS; this.burning = Shell.sound(n, {volume, pan: p, rate, loop: true, fade: 900}) }
+    return id
   }
   // Once in every moment of the cave (24 a second). quiet: another device's screen is on, and that has a sound of its own
   moment() {
