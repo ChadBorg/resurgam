@@ -5,7 +5,7 @@ import {GROUPS, gust} from "./candles.js"
 // How a flame stands on its wick: a drop, widest a third of the way up, that comes to a point at both ends. 1 is the edge, 4 the core. Real ones side by side are never the same, so there are four:
 // calm and slender, leaning to the right, leaning to the left, and a low broad one that nearly drowns in its own wax. The foot is the last row and stands on the wick
 const FORMS = {
-  1: ["..1..|..2..|.232.|.343.|.343.|..3..", "...1.|...2.|..33.|.243.|.343.|..3..", ".1...|.2...|.33..|.342.|.343.|..3..", "..1..|.232.|.343.|..3.."],          // the small ones, as they stand on thin candles
+  1: ["..1..|..2..|.243.|.343.|.343.|..3..", "...1.|..23.|.243.|.343.|.343.|..3..", ".1...|.23..|.342.|.343.|.343.|..3..", "..1..|.232.|.343.|.343."],          // the small ones, as they stand on thin candles: two whole rows at their widest, else they're crosses
   2: ["...1...|...2...|...3...|..232..|..343..|.23432.|.24442.|.24442.|..343..", "....1..|....2..|...32..|..233..|..344..|.24442.|.24442.|.24443.|..343..", "..1....|..2....|..23...|..332..|..443..|.24442.|.24442.|.34442.|..343..", "...1...|..23...|..343..|.24442.|..343.."]}          // on the thick ones, and wherever the letter's colour burns
 for (const k in FORMS) FORMS[k] = FORMS[k].map(t => t.split("|"))
 // The same one lower or longer: its foot and its tip stay, what's between them is pressed together or drawn out
@@ -30,17 +30,16 @@ export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, f
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v) }
 // How a flame stands when nobody has moved the air yet
 // Which form each has: beside each other never the same, and more of them lean to the left, for the air of the cave goes that way
-const FORM = [[0, 0, 2, 1, 2], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
-// dead: it burnt out long ago (the fifth number in GROUPS) and has no part in the light of its group
-const born = (i, k, h, w, dead) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, form: FORM[i][k], high: REST[size], tip: 0, torn: 0, lick: 0, spark: false, dead: !!dead, out: !!dead} }
-export const still = GROUPS(0, 0).map((g, i) => g.list.map(([, , h, w, dead], k) => born(i, k, h, w, dead)))
+const FORM = [[2, 0, 2, 1, 1], [2, 0, 1, 2, 3], [2, 0], [0, 2], [2, 0, 1], [0, 2, 1], [0, 3], [2, 0], [0]]
+const born = (i, k, h, w) => { const seed = i * 7 + k, size = w > 5 && h > 12 ? 2 : 1; return {seed, size, form: FORM[i][k], high: REST[size], tip: 0, torn: 0, lick: 0, spark: false} }
+export const still = GROUPS(0, 0).map((g, i) => g.list.map(([, , h, w], k) => born(i, k, h, w)))
 // The light of a group when nobody has moved the air yet: how bright, and how far it has wandered to the side and up
 export const calm = still.map(() => ({k: 1, x: 0, y: 0}))
 export class Air {
   // cx, gy: as in GROUPS. rand: a dice of its own, so that nothing else in the cave changes because of a flame
   constructor(cx, gy, rand) {
     this.n = 0; this.rand = rand; this.cx = cx; this.gy = gy; this.gusts = []; this.next = this.after(3, 7); this.were = new Map(); this.glow = calm.map(g => ({...g}))
-    this.flames = GROUPS(cx, gy).map((g, i) => g.list.map(([dx, dy, h, w, dead], k) => { const f = born(i, k, h, w, dead), r = n => grain(f.seed + 11, n); return {...f, x: g.x + dx, y: g.y + dy - h - 3, big: f.size, own: .92 + .2 * r(3), pace: .75 + .6 * r(5), mood: .7 + .7 * r(9), lean: 0, vLean: 0, h: 1, vH: 0, was: 0, wait: Math.round(40 * r(13)), side: r(15) < .5 ? -1 : 1} }))
+    this.flames = GROUPS(cx, gy).map((g, i) => g.list.map(([dx, dy, h, w], k) => { const f = born(i, k, h, w), r = n => grain(f.seed + 11, n); return {...f, x: g.x + dx, y: g.y + dy - h - 3, big: f.size, own: .92 + .2 * r(3), pace: .75 + .6 * r(5), mood: .7 + .7 * r(9), lean: 0, vLean: 0, h: 1, vH: 0, was: 0, wait: Math.round(40 * r(13)), side: r(15) < .5 ? -1 : 1} }))
   }
   after(a, b) { return this.n + Math.round(24 * (a + (b - a) * this.rand())) }
   // Air that comes from x and goes one way (dir -1 or 1), or from a point in all directions (dir 0). k: how strong, long: how many moments it blows, fast: points in a moment, far: how far it gets
@@ -59,7 +58,7 @@ export class Air {
     if (s.tear && !this.tore) this.blows({x: this.cx + s.tear.x, y: this.gy + s.tear.y, k: 1, long: 9, fast: 8, far: 230}); this.tore = !!s.tear
     const wings = []; for (const b of life.flock) { if (b.mode !== "fly") { this.were.delete(b.i); continue } const x = this.cx + b.x, y = this.gy + b.y, w = this.were.get(b.i); if (w) wings.push([x, y, clamp((x - w[0]) * .17, -1.1, 1.1), Math.abs(y - w[1]) * .05]); this.were.set(b.i, [x, y]) }
     groups.forEach((g, i) => { const own = (s.tint && s.tint[i] || 0) > .5, push = s.draught && s.draught[i] || 0; for (const f of g) {
-      if (f.dead) continue; let a = this.feels(f) + Math.sign(push) * (Math.abs(push) > 1.5 ? .95 : .42 * Math.abs(push)), spark = false, low = false; f.gust = null
+      let a = this.feels(f) + Math.sign(push) * (Math.abs(push) > 1.5 ? .95 : .42 * Math.abs(push)), spark = false, low = false; f.gust = null
       for (const [x, y, vx, vy] of wings) { const d = Math.hypot(f.x - x, (f.y - y) * 1.2); if (d < 44) a += (vx + Math.sign(f.x - x) * vy) * (1 - d / 44) }
       const w = s.wicks && s.wicks[i + "," + g.indexOf(f)]; f.out = w === "out"; const [bx, by] = s.blow || [-9, -60], b = s.wind >= 0 ? gust(s.wind, f.x - this.cx - bx, f.y + 3 - this.gy - by, f.seed) : null
       if (b) { f.gust = b; spark = b.spark && (b.light < .3 || f.spark); low = !!b.low; if (b.light < .75 && !low) a = Math.sign(b.lean) * (Math.abs(b.lean) > 1 ? 1.4 : .7); else a += .3 * b.lean }
@@ -68,7 +67,7 @@ export class Air {
   }
   // What a group gives: one sees it on wax, floor and wall. It follows its flames, but slower, as light in a big room does: never a jump. When he slams the book it follows the wind itself, at once
   shines(g, l) {
-    const m = g.reduce((a, f) => a + !f.dead, 0), sum = how => g.reduce((a, f) => f.dead ? a : a + how(f), 0) / m
+    const sum = how => g.reduce((a, f) => a + how(f), 0) / g.length
     if (g.some(f => f.gust)) { l.k = sum(f => f.gust ? f.gust.light : 1); l.x = 2 * sum(f => f.gust ? f.gust.lean : 0); l.y = 0; return }
     const lean = sum(f => f.lean), blown = ramp((Math.abs(lean) - .12) / .36), to = 1 + GAIN * (sum(f => f.h / f.own) - 1) * (1 - blown) - LOST * blown, x = clamp(WIDE * sum(f => f.spark ? 0 : f.lean * Math.max(3, f.high - 1) * .92), -14, 14)
     l.k += clamp((to - l.k) * .3, -SLOW, SLOW); l.x += clamp((x - l.x) * .25, -.65, .65); l.y += clamp((sum(f => (f.h - 1) * REST[f.size]) - l.y) * .3, -.5, .5)

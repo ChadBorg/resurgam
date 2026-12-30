@@ -59,23 +59,24 @@ export function chair(hung = "") {
 // A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on. Drawn by hand, in the eight steps of its bone (k: a hole): turned by a third, without its lower jaw, so it lies on its teeth and on the back of its head.
 // The brow is the brightest, the sockets the darkest; the far one is cut off by the bridge of the nose; behind the cheekbone lies the temple, and under it it's black. See reference/candles/LEARNED.md, S1 to S9
 const SKULL = [
-  "......55553333....",
-  "....556666424332..",
-  "...56666664243332.",
-  "..566776664424332.",
-  "..5677776654233322",
-  "..6667766654322321",
-  ".57765677765312221",
-  ".51k65kkkk16311221",
-  "4kkk65kkkkk6411221",
-  ".4k165kkkk15421221",
-  ".565k6512215543221",
+  "......55553334....",
+  "....5555664243344.",
+  "...55666664243334.",
+  "..5566666644243324",
+  "..5566776542333224",
+  "..6666776543223214",
+  ".57655666653122214",
+  ".51k654kkk16311223",
+  "4kkk65kkkkk6411223",
+  ".4k1655kkkk5421223",
+  ".565k6532115543222",
   "..51k665665444321.",
   "..5kk165553111121.",
   "..56566552kkkk11..",
   "..33434331kkkk11..",
-  "..76k7655k........",
-  "...5.65..........."]
+  "..7474746kkkkk....",
+  "...6364kkkk.......",
+  "..kkkkkkk........."]
 export function skull() {
-  const s = new Sheet(18, 17, 9, 16); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
+  const s = new Sheet(18, 18, 9, 16); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
 }
