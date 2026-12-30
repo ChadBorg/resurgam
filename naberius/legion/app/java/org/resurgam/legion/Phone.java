@@ -34,6 +34,12 @@ interface Phone {
     /** Percent, or -1. */
     int battery();
 
+    /** Whether current goes into the battery: "1", "0", or "" if Android doesn't know. On the charger, but full or held back, is "0". */
+    String charging();
+
+    /** From now on Shell.power() hears at once when that changes, or no longer. */
+    void power(boolean on);
+
     void vibrate(int ms);
 
     /** Something that happens can be felt: tap, thud, stamp, tear, crackle, pulse (one beat of a heart). */

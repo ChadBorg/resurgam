@@ -1677,6 +1677,11 @@ def candle(t, fire=None, high=False):
     return out
 
 
+def power(head, d):
+    """How its battery is, in one word, for whoever draws it: "charging" (current goes in), "resting" (it doesn't: off the cord, full, or held at its limit), "unknown" (it's away, or its Legion is older and doesn't say). "": the PC has none."""
+    return "" if head == "box" else {True: "charging", False: "resting"}.get((d or {}).get("charging"), "unknown")
+
+
 def wax(t, part, fire=None):
     """A thick candle on a ledge, 13 wide and 16 high: it burns while a device is on, and it is as high as its battery."""
     out = [[None] * 13 for _ in range(16)]
@@ -2665,7 +2670,7 @@ class Work:
 
     def follow(self):
         """Watches the copies. They are the mother box's work: they go on when this window is closed."""
-        after, of = 0, ""
+        after, of, fed = 0, "", None
         while not self.bye.is_set():
             try:
                 got = self.look.copies(after=after, of=of, hold=bool(of), one=True)
@@ -2675,6 +2680,9 @@ class Work:
                 fresh, after, of = not of, got["now"], got["of"]
                 self.done.put((lambda jobs, _, fresh=fresh: (self.letter(jobs), self.moved(jobs, fresh)), (got["copies"], None)))
                 self.done.put((lambda one, _: self.whereabouts(one), ({k: got[k] for k in ("he", "in") if k in got}, None)))
+                if fed is not None and got.get("fed") != fed:   # somewhere a battery begins to be charged, or it's over. An older mother box doesn't say
+                    self.done.put((lambda *_: self.ask_devices(), (None, None)))
+                fed = got.get("fed")
                 self.term.wake()
             except Exception:                   # this line is always open, so it notices first that the mother box is gone
                 if self.absent:                 # nobody there who could say that he's somewhere else
@@ -3540,7 +3548,7 @@ class App(Work):
             if head != "book":
                 state = d.get("state")
                 x = s.put(x, 0, (ON if state == "on" else OFF) + " ", COLD if state == "on" else DUST, WINE if on else None)
-                if state == "on" and d.get("battery") is not None and not short:
+                if state in ("on", "unlinked") and d.get("battery") is not None and not short:       # unlinked: only the Thor's app is. It says how full it is all the same
                     x = s.put(x, 0, f"battery {d['battery']} % ", RED if d["battery"] < 15 else DUST, WINE if on else None)
             self.spot(begin, 0, x - begin, 1, lambda b, *_, n=n: self.device(n))
             if x < s.w:
@@ -3869,7 +3877,8 @@ class App(Work):
         if state == "old":                      # true, and nothing that has to be done here: a device gets its new Legion by itself or with its own update
             return [(f"{OFF} an older Legion on it", SKIN), ("opens here once it's newer", DUST)]
         said = {"off": "off or asleep", "closed": "closed to looking"}.get(state, state or "")
-        return [(f"{OFF} {said}", SKIN if state != "off" else DUST), (("seen " + self.ago(d["seen"])) if state == "off" and d.get("seen") else "", DUST)]
+        less = "seen " + self.ago(d["seen"]) if state == "off" and d.get("seen") else f"battery {d['battery']} %" if state == "unlinked" and d.get("battery") is not None else ""
+        return [(f"{OFF} {said}", SKIN if state != "off" else DUST), (less, DUST)]
 
     def ago(self, t):
         gone = max(0, time.time() - t)

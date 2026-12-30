@@ -480,6 +480,75 @@ def odd_numbers():
     p.off()
 
 
+def charging():
+    """Whether current goes into a device's battery: the others hear it at once, only when it changes, and nobody has to know of it."""
+    p = PC("charging", "go", "app"); p.box.keys["phone"] = {"all": [{"hash": "k"}]}       # the phone's page comes in by another door
+    def news(who, **q): return p.box.wait(who, "k", {k: str(v) for k, v in q.items()}) if who == "phone" else p.ask(who, "GET", "/wait?" + urllib.parse.urlencode(q))[1]
+    def says(who, **more): return news(who, **{"v": 1, "after": 0, "quick": 1, **more})
+    def of(r, head="go"): return {k: v for k, v in next(h for h in r["heads"] if h["head"] == head).items() if k in ("on", "battery", "charging")}
+    want("an older device says nothing: that's unknown, and its number stays", of(says("go", battery=71)), {"on": True, "battery": 71, "charging": None})
+    want("it charges, it doesn't, and nonsense", [of(says("go", battery=71, charging=c))["charging"] for c in ("1", "0", "2", "", "yes")], [True, False, None, None, None])
+    want("the PC has no battery, and no such field", ["charging" in h for h in says("phone")["heads"] if h["head"] == "box"], [False])
+    def opens(who, **more):
+        """A question for news as this one keeps it open. Gives a list that the answer comes into."""
+        at, got = says(who, **more)["now"], []
+        threading.Thread(target=lambda: got.append(news(who, **{"v": 1, "after": at, "of": p.box.of, **more})), daemon=True).start(); until(lambda: p.box.polls[who]); return got
+    says("go", battery=71, charging=0); app, phone = opens("app", live=1, battery=63, charging=0), opens("phone", live=1); go = opens("go", battery=71, charging=0)
+    until(lambda: app or phone or go, .5); want("nothing changes: every question stays open", (app, phone, go), ([], [], []))
+    says("go", battery=70, charging=0); until(lambda: app or phone, .5); want("another number alone wakes nobody", (app, phone), ([], []))
+    go = opens("go", battery=70, charging=1); begun = time.monotonic(); until(lambda: app and phone, 3); want("the Go hangs on the cord: the app and the phone hear it at once", ([of(r[0]) for r in (app, phone) if r], time.monotonic() - begun < 2), ([{"on": True, "battery": 70, "charging": True}] * 2, True))
+    phone = opens("phone", live=1); app = opens("app", live=1, battery=63, charging=1); until(lambda: phone, 3); want("the Thor does: the phone hears it", [of(r, "thor") for r in phone], [{"on": True, "battery": 63, "charging": True}])
+    until(lambda: app or go, .7); want("whoever says it isn't told, and the Go's own service has no use for it", (app, go), ([], []))
+    at = says("go", battery=70, charging=1); window = []; first = p.ask("go", "GET", "/look/copies?after=0&one=1")[1]
+    threading.Thread(target=lambda: window.append(p.ask("go", "GET", f"/look/copies?after={first['now']}&of={first['of']}&hold=1&one=1")[1]), daemon=True).start(); until(lambda: window, .5); want("a window's own line stays open", window, [])
+    says("go", battery=70, charging=0); until(lambda: window, 3); want("it hears that there's something new", [r["fed"] > first["fed"] for r in window], [True])
+    want("what the windows ask", [(d["battery"], d["charging"]) for d in p.ask("go", "GET", "/look")[1]["devices"] if d["head"] == "go"], [(70, False)])
+    says("app", live=1, battery=63, charging=1); p.keys["thor"] = p.box.join({"code": p.box.pair()["code"], "head": "thor", "once": "z" * 16})["key"]
+    want("the Thor's other half is an older one: what the app says still counts", of(says("thor", battery=64), "thor"), {"on": True, "battery": 64, "charging": True})
+    says("app", live=1, battery=63, charging=0); want("both halves say something: the newer word counts", (of(says("thor", battery=64, charging=1), "thor"), of(says("app", live=1, battery=65, charging=0), "thor")), ({"on": True, "battery": 64, "charging": True}, {"on": True, "battery": 65, "charging": False}))
+    p.box.last["thor"] -= 60; want("one half went away: what the other says now counts, though it's older", (says("app", live=1, battery=66, charging=1), p.box.last.update(app=p.box.last["app"] - 60), of(says("thor", battery=67, charging=0), "thor"))[2], {"on": True, "battery": 67, "charging": False})
+    says("go", battery=70, charging=1); p.box.last["go"] -= 60; want("it went away while it was charging: nobody knows, and its number stays", of(says("phone")), {"on": False, "battery": 70, "charging": None}); p.off()
+
+
+def only_the_app():
+    """The Thor is linked only with the app, not in Termux: its files can't be seen, but what its battery says can."""
+    p = PC("only the app", "go", "app"); says = lambda who, **more: p.ask(who, "GET", "/wait?" + urllib.parse.urlencode({"v": 1, "after": 0, "quick": 1, **more}))
+    def thor(): return [(d["state"], d["battery"], d["charging"]) for d in p.ask("go", "GET", "/look")[1]["devices"] if d["head"] == "thor"]
+    want("it has never called: nothing is known", thor(), [("unlinked", None, None)])
+    says("app", live=1, battery=63, charging=1); want("the windows and the app's own list have its number", thor(), [("unlinked", 63, True)])
+    p.box.last["app"] -= 60; want("the app is closed: nobody takes the number from then for the one now", thor(), [("unlinked", None, None)])
+    says("app", live=1, battery=62, charging=0); p.keys["thor"] = p.box.join({"code": p.box.pair()["code"], "head": "thor", "once": "z" * 16})["key"]; says("thor", battery=61, look=1)
+    want("Termux, too: whoever spoke last", (thor(), says("app", live=1, battery=60, charging=0) and thor()), ([("on", 61, False)], [("on", 60, False)])); p.off()
+
+
+def charging_here():
+    """What the Go reads of its own battery, and when it says so."""
+    if os.name == "nt": return              # the PC never is one that asks
+    p = PC("charging here", "go"); at, power = os.path.join(top, "charging go"), os.path.join(top, "power"); os.makedirs(os.path.join(power, "BATT")); os.makedirs(at); L.KNOWN.clear()
+    L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); me = L.Head(at)
+    def is_(status=None, full=60, kind=None):
+        for n, v in (("status", status), ("charge_types", kind), ("capacity", full)):
+            f = os.path.join(power, "BATT", n)
+            if v is not None: open(f + "~", "w").write(f"{v}\n"); os.replace(f + "~", f)
+            elif os.path.exists(f): os.unlink(f)
+    with instead(L, "SUPPLY", power), instead(L, "FED", 0), instead(L, "LOOKS", 1):
+        want("no battery: nothing is said", me.battery(), ""); is_(); want("no word about it: only the number", me.battery(), "&battery=60")
+        said = {}
+        for w in ("Charging", "Discharging", "Not charging", "Full", "Unknown", ""): is_(w); said[w] = me.battery()
+        want("each of Linux's words", said, {"Charging": "&battery=60&charging=1", **{w: "&battery=60&charging=0" for w in ("Discharging", "Not charging", "Full")}, "Unknown": "&battery=60", "": "&battery=60"})
+        held, free = "Standard [Long_Life]", "[Standard] Long_Life"; level = lambda full, kind: (is_("Charging", full, kind), me.supply()[1])[1]
+        want("at the top it's only held there: at 80 with the Go's protection, at 100 without it", [(f, level(f, held), level(f, free), level(f, None)) for f in (78, 79, 80, 98, 99, 100)], [(78, True, True, True), (79, False, True, True), (80, False, True, True), (98, False, True, True), (99, False, False, False), (100, False, False, False)])
+        asked, was = [], p.box.wait; p.box.wait = lambda who, key, q, *a, **k: (asked.append(q.get("charging")), was(who, key, q, *a, **k))[1]
+        def go(k="charging"): return next(h for h in p.box.heads() if h["head"] == "go")[k]
+        is_("Not charging", 80, held); threading.Thread(target=me.run, daemon=True).start(); until(lambda: p.box.polls["go"] and len(asked) > 1); time.sleep(.3); n = len(asked)
+        for w, f in (("Discharging", 80), ("Not charging", 80), ("Charging", 79), ("Discharging", 80), ("Charging", 79), ("Charging", 80), ("Discharging", 79)): is_(w, f, held); time.sleep(L.LOOKS * .7)      # as the real one did for hours, a few seconds each
+        want("on the cord at its limit it rests, whatever word it says just then, and asks no more often than before", (go(), len(asked) - n), (False, 0))
+        begun = time.monotonic(); is_("Charging"); until(go, 9); want("the cord brings current: the PC knows it within a few seconds, with one question more", (go(), time.monotonic() - begun < L.LOOKS + 1.5, len(asked) - n), (True, True, 1))
+        with instead(L, "FED", 60): is_("Full", 100); time.sleep(L.LOOKS * 1.6); want("it changed only just now: that waits a while, so one that can't decide doesn't ask all the time", (go(), len(asked) - n), (True, 1))
+        until(lambda: go() is False, 9); want("and then it is said", (go(), go("battery"), len(asked) - n), (False, 100, 2))
+    me.close(); p.off()
+
+
 def always_heard():
     """The linked devices are heard, however many lines are open."""
     p = PC("heard", "go", "thor"); lines = []; quick = lambda who: p.ask(who, "GET", "/wait?v=1&after=0&quick=1")[0]
@@ -1098,7 +1167,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, charging, only_the_app, charging_here, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
