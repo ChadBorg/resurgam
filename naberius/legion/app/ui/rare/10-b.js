@@ -13,6 +13,7 @@ export const GREY = inks({
   [M.fur]: "0d0c12 1a1922 2a2834 413f4d 5e5b6b 7f7c8b a5a2ae cfccd4", [M.mane]: "100f16 201f29 353340 504e5d 716e7e 9592a0 bab7c2 e2dfe5", [M.snout]: "121118 21202a 353440 504e5c 716e7c 95929e bab7c1 dfdce2", [M.pelt]: "0d0c12 1a1922 2a2834 413f4d 5e5b6b 7f7c8b a5a2ae cfccd4", [M.muzzle]: "121118 21202a 353440 504e5c 716e7c 95929e bab7c1 dfdce2",
   [M.coat]: "0b070b 170e14 27171f 3b242d 53353f 6e4b54 8d6a70 b39499", [M.lining]: "070508 0f090d 1a1015 29191f 3b252c 50353c 6a4b51 87686d", [M.gold]: "0c0a0b 1b1716 2d2623 463c34 64574a 867765 a99a86 cdc0ae", [M.rim]: "14131a 25232d 3b3945 575463 7a7787 9f9cab c4c1cc e8e6ec",
   [M.claw]: "121017 25222b 3f3b46 5f5a67 837e8b a8a3ad cbc7ce ece9ed", [M.ear]: "0c090c 191217 2a1e25 3f2e36 58434b 746067 93818700 b5a5a9".replace("93818700", "938187"), [M.stick]: "08070a 131116 211e25 34303a 4c4752 69636f 8a8490 b0aab4", [M.eye]: "2a0508 4a090d 7a1015 a8181c d2282a ee4a42 ff7a66 ffc0a8",
+  [G.gem]: "0a0405 16070a 260b10 3a1117 54191f 73262a 984544 c98078", [M.page]: "08070a 131116 211e25 34303a 4c4752 69636f 8a8490 b0aab4", [M.white]: "121017 25222b 3f3b46 5f5a67 837e8b a8a3ad cbc7ce ece9ed",
   [G.beard]: "17161d 2a2933 43414e 62606f 858393 aba9b6 d0ced7 f3f2f5"})
 // One beard: long, thin, split at the end into strands that don't hang all alike. 0,0 is the chin. sway: how far its end has stayed behind, in points
 export function beard({long = 40, wide = 7, sway = 0, seed = 1} = {}) {
@@ -23,7 +24,7 @@ export function beard({long = 40, wide = 7, sway = 0, seed = 1} = {}) {
 const into = (to, p, x, y, flip = false, lift = 0) => to.lay(p, R(x), R(y), flip, lift)
 // The staff in his hand: 0,0 is where it stands. Its stone has gone out, and nothing hangs on it any more but the threads
 let old = null
-export const stick = () => (old ||= (() => { const s = new Sheet(80, 170, 40, 160), p = staff({lit: 0, bat: false}); into(s, p, 0, 0); const [a, b] = p.more.heart; into(s, crystal({k: 1, lit: 0}), a, b); return s })())
+export const stick = () => (old ||= (() => { const s = new Sheet(80, 170, 40, 160), p = staff({lit: 0, bat: false}); into(s, p, 0, 0); const [a, b] = p.more.heart; into(s, crystal({k: 1, lit: 0}), a, b); const d = s.data; for (let i = 0; i < d.length; i += 4) if (d[i] === M.eye) d[i] = G.gem; else if (d[i] === M.glyph || d[i] === M.flame || d[i] === M.ember) { d[i] = M.dark; d[i + 3] = 150 } return s })())
 const chins = {mid: [0, 7], side: [-21, 6]}
 // Everything of his heads, lowered and forward as somebody holds them who has carried them for so long. d: how he's turned, h: {tip, nod, far, lid, look, sway}
 function heads(s, X, Y, S, h) {

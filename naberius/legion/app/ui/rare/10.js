@@ -18,7 +18,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k)
 // One table for both. crumb: the first of it falls on his page, falls: the wall goes, looks: he looks up, cut: his claw is at the pillar, seed: it's in the crack, grown: as wide as it gets, digs: it's out again, shuts: he has seen enough, dust: nobody has ever died on that chair, comes: a staff, far away, sits: he's there, nods: he, then the other one, back: the years run back
 export const T = {crumb: 22, falls: 32, fallen: 78, looks: 52, reach: 82, cut: 97, cuts: 110, seed: 140, grown: 194, digs: 206, gone: 226, shuts: 230, dust: 392, comes: 478, there: 614, sits: 630, sat: 668, sees: 676, nods: 694, too: 728, back: 806, wall: 846, end: 948}
 // ---- the scratch: three claws, one pull, downwards along the pillar. The same points down here and up there, counted from the middle and from the ground before the chair. [x, y] of each, from the top to the bottom
-export const LINES = [-4, 0, 4].map((d, i) => Array.from({length: 27 + [0, 3, -2][i]}, (_, j) => { const y = -110 + [1, -1, 2][i] + j; return [R(88.6 + d + (y + 110) * -.13 + .7 * (soft(j * .22, i * 9) - .5) * 2), y] }))
+export const LINES = [-3.4, 1].map((d, i) => Array.from({length: 36 + [0, 4][i]}, (_, j) => { const y = -92 + [3, 0][i] + j; return [R(86.4 + d + (y + 92) * -.2 + (soft(j * .2, i * 9) - .5) * 1.6), y] }))
 const cutAt = n => clamp((n - T.cut) / (T.cuts - T.cut))
 // ---- how large the tree is
 const treeAt = n => (n < T.seed ? 0 : n < T.digs ? clamp((n - T.seed) / (T.grown - T.seed)) ** 1.15 : 1 - ease((n - T.digs) / (T.gone - T.digs)))
@@ -33,8 +33,8 @@ const DOWN = [[6, 24], [3, 23], [3, 22], [3, 20], [3, 18], [3, 16], [3, 15], [4,
 const nodAt = (n, at) => { const u = n - at; return u < 0 ? 0 : u < 9 ? 8 * ease(u / 9) : u < 16 ? 8 : u < 29 ? 8 * (1 - ease((u - 16) / 13)) : 0 }
 const oldAt = n => {
   if (n < T.comes || n > T.wall + 4) return null; const u = n - T.comes, r = Math.floor(u / ROUND)
-  if (r < WALKS) { const p = u % ROUND >> 1 << 1, w = onWay(p); return {k: "w" + p, x: UX + 4 + STEP * (WALKS - r - w.gone), y: 200} }
-  if (n < T.sits) { const i = Math.min(3, (n - T.comes - WALKS * ROUND) >> 2); return {k: "t" + i, x: UX + 4 - i, y: 200 - 3 * i} }
+  if (r < WALKS) { const p = u % ROUND >> 1 << 1, w = onWay(p); return {k: "w" + p, x: UX + 4 + STEP * (WALKS - r - w.gone), y: 200 - R(9 * (r + w.gone) / WALKS)} }
+  if (n < T.sits) { const i = Math.min(3, (n - T.comes - WALKS * ROUND) >> 2); return {k: "t" + i, x: UX + 4 - i, y: UG + (i < 2 ? 1 : 0)} }
   let at = T.sits; for (const [i, [l]] of DOWN.entries()) { if (n < at + l) return {k: "d" + i, x: UX, y: UG}; at += l }
   const v = n - at; if (v < 7) return {k: "s" + [0, 0, 1, 1, 2, 2, 2][v], x: UX, y: UG}; const nod = n < T.sees ? 7 : n < T.nods ? 7 - 5 * ease((n - T.sees) / 9) : 2 + nodAt(n, T.nods), lag = n < T.nods ? 0 : nodAt(n - 4, T.nods) - nodAt(n, T.nods); return {k: "n" + R(nod) + "," + R(-lag / 2), x: UX, y: UG}
 }
@@ -47,6 +47,7 @@ const olds = function* () {
 }
 // Nobody's wall, for when the true one can't be had
 const plain = () => { const o = new Uint32Array(UW * UH); for (let y = 0; y < UH; y++) for (let x = 0; x < UW; x++) o[y * UW + x] = INK[M.rock * 8 + clamp(2.2 + 2.4 * (cloud(x * .06, y * .09) - .5) + (grain(x, y) - .5), 1, 5) | 0]; return o }
+const AIR = INK[G.dust * 8 + 5], mix = (c, d, k) => (0xff000000 | R(lerp(c >> 16 & 255, d >> 16 & 255, k)) << 16 | R(lerp(c >> 8 & 255, d >> 8 & 255, k)) << 8 | R(lerp(c & 255, d & 255, k))) >>> 0
 const dim = (c, k) => (0xff000000 | R(Math.min(255, (c >> 16 & 255) * k)) << 16 | R(Math.min(255, (c >> 8 & 255) * k)) << 8 | R(Math.min(255, (c & 255) * k))) >>> 0, bright = c => ((c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255)) / 10
 export class Above {
   constructor(main, over, {seed}) { this.m = main; this.lid = over; this.r = dice(seed); this.n = 0 }
@@ -74,7 +75,7 @@ export class Above {
   // The scratch as it has always been there: soft edges, grey, moss at its end. On his pillar, and on the wall, which was built of the same stone. Gives {at, one[], two[]}, in the order it was pulled
   *scratched() {
     const pillar = [], wall = new Map(), put = (x, y, k, m, j) => { const X = UX + x, Y = UG + y, n = Y * UW + X; if (X < 0 || Y < 0 || X >= UW || Y >= UH) return; pillar.push([n, m ? INK[G.leaf * 8 + m] : dim(this.base[n], k), j]); wall.set(n, m ? INK[G.leaf * 8 + clamp(m - 1, 1, 5)] : dim(this.wall[n], k)) }
-    LINES.forEach((l, i) => l.forEach(([x, y], j) => { const t = j / l.length, mossy = grain(i, y) > .74 || j > l.length - 4; put(x + 1, y, 1.5, 0, t); put(x, y, .3, mossy ? 3 + (j & 1) : 0, t) })); this.on = wall; yield; return pillar
+LINES.forEach((l, i) => l.forEach(([x, y], j) => { const t = j / l.length, end = j < 2 || j > l.length - 5, moss = grain(i, y >> 1) > .6 || j > l.length - 9; put(x - 1, y, .55, 0, t); if (!end) put(x + 2, y, 1.35, 0, t); put(x, y, .22, moss ? 2 + (j % 3 > 0) : 0, t); if (!end) put(x + 1, y, .3, moss && j % 2 ? 4 : 0, t) })); this.on = wall; yield; return pillar
   }
   step(n) { this.n = n; return n >= T.end }
   paint(n) { if (!this.c.parentNode) this.lid.e.append(this.c); this.c.style.opacity = n < 10 ? Math.ceil(n / 2) / 5 : n > T.end - 10 ? Math.ceil((T.end - n) / 2) / 5 : 1; this.picture(n); this.g.putImageData(this.img, 0, 0) }
@@ -92,7 +93,7 @@ export class Above {
   // Dust in the light: thick when the wall has come down, then only what always hangs there. When the years run back it rises
   airs(n, y) {
     const o = this.pix, t = (n < T.back ? n : 2 * T.back - n * 2.4) / 24, thick = clamp(1 - (n - T.fallen + 8) / 90) * clamp((n - T.falls) / 16) + .8 * clamp((n - T.back) / 10), dep = this.b.depth
-    if (thick > .02) for (let Y = 0, i = 0; Y < UH; Y++) for (let x = 0; x < UW; x++, i++) { const b = inBeam(x, Y); if (b < .12) continue; const v = b * thick * (.5 + .9 * soft(x * .045 - t * .5, Y * .05 + t * 1.1)); if (v > .22 + .7 * ((x * 5 + Y * 11 + (x * Y) % 7) % 16 / 16)) o[i] = INK[G.dust * 8 + (dep[i] === 5 ? 1 : clamp(R(2 + 3 * v), 2, 5))] }
+    if (thick > .02) for (let Y = 0, i = 0; Y < UH; Y++) for (let x = 0; x < UW; x++, i++) { const b = inBeam(x, Y); if (b < .06) continue; const v = b * thick * (.25 + 1.3 * soft(x * .03 - t * .5, Y * .034 + t * 1.1) * soft(x * .09 + t * .3, Y * .1 + t * .9)), q = Math.floor(v * 7 + ((x * 5 + Y * 11 + (x * Y) % 7) % 16) / 16) / 7; if (q > 0) o[i] = mix(o[i], AIR, Math.min(.72, q * .9)) }
     for (let i = 0; i < 70; i++) { const a = grain(i, 1), b = grain(i, 2), v = 3 + 7 * grain(i, 3), x = R(60 + 260 * a + 9 * Math.sin(t * .4 + i)), Y = R((((b * UH + t * v) % UH) + UH) % UH), q = inBeam(clamp(x, 0, UW - 1), Y); if (q > .25 && dep[Y * UW + x] !== 5) o[Y * UW + x] = INK[G.dust * 8 + clamp(R(3 + 4 * q * (.6 + .4 * Math.sin(t * 2 + i))), 3, 7)] } void y
   }
   walls(y, n) {
@@ -106,7 +107,7 @@ export class Above {
 }
 // ---- down here
 // The scratch while it's new: dark in the middle, a pale rough edge. k: how far it has come, old: it has been there for a while
-const cutsOf = k => { const s = new Sheet(60, 60, -60, 120); for (const l of LINES) for (let j = 0; j < Math.round(l.length * k); j++) { const [x, y] = l[j]; s.put(x + s.ox, y + s.oy, M.dark, 0, 0, -2); s.put(x + 1 + s.ox, y + s.oy, M.fossil, -.8, 0, 1.6 + 1.2 * grain(x, y)) } return s }
+const cutsOf = k => { const s = new Sheet(60, 60, -60, 120); for (const l of LINES) for (let j = 0; j < Math.round(l.length * k); j++) { const [x, y] = l[j], end = j < 2 || j > l.length - 4; s.put(x - 1 + s.ox, y + s.oy, M.dark, 0, 0, -2); s.put(x + s.ox, y + s.oy, M.bone, .4, -.3, .1 + 1.3 * grain(x, y)); if (!end) s.put(x + 1 + s.ox, y + s.oy, M.bone, .4, -.3, -.9 + 1.6 * grain(y, x)); if (!end && grain(j, x) > .4) s.put(x + 2 + s.ox, y + s.oy, M.fossil, .6, 0, 1.4) } return s }
 // The crack in the slab, and what's in it
 const crack = full => { const s = new Sheet(30, 14, 15, 7); s.line([[-9, -2], [-4, 0], [-1, -1], [3, 1], [8, 0], [11, 2]], [1, 1, 2, 2, 1, 1], M.dark, {flat: true, lift: -2}); s.line([[-4, 1.4], [-1, .6], [3, 2.4], [8, 1.4]], 1, M.rock, {flat: true, lift: 2.4}); if (full) { s.dot(1, 0, M.wood, 1.6, 2, 1); s.dot(1, -1, M.bone, .4, 1, 1) } return s }
 // Its roots: they come through the hinge, that's all one sees of it down here. Each: where it comes in, how long, how thick
@@ -127,7 +128,7 @@ function* down(l) {
   for (const [e, w, what, o, n] of [[[56, -55], [33, -73], "rests", {loose: 4}, 2], [[57, -57], [40, -73], "rests", {loose: 4}, 2], [[59, -59], [46, -67], "swing", {}, 2], [[60, -59], [51, -60], "swing", {}, 1], [[60, -57], [54, -52], "lie", {wide: .5}, 1]]) { set(a, e, w, what, o); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.y = 0; m.lid = .4
 }
 // Where he goes to: beside his chair, so that nobody can say he's still sitting there
-const ASIDE = -60, HIS = /^(figure|sleeved|yoke|arm|side|mid|carried|front|ring|spark|neck|faces)/
+const ASIDE = -52, HIS = /^(figure|sleeved|yoke|arm|side|mid|carried|front|ring|spark|neck|faces)/
 export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.r = dice(seed + 9); this.dx = 0 }
   get l() { return this.c.life }
@@ -142,11 +143,11 @@ export class Below {
     yield 8; y.ear = -.6; y.look = -1; yield 4; y.ear = 0; yield 4; for (const [t, v] of [[10, -2], [16, -3], [22, -3]]) { y.tip = t; y.y = v; yield 3 } yield 2; Object.assign(x, {lid: 0, ear: -.6}); yield 3; x.ear = 0; for (const t of [-4, 6, 14, 20]) { x.tip = t; yield 3 }
     yield* wait(T.looks); l.stop("mid"); l.busy.mid = true; m.lid = 1; yield 2; Object.assign(m, {read: 0, down: .33, lid: .4}); yield 3; for (const [d, v, n] of [[0, 0, 3], [-.33, -1, 3], [-.67, -2, 2]]) { m.down = d; m.y = v; yield n } m.lid = 0
     // A claw to the pillar, without taking his eyes off what's above. And one pull
-    yield* wait(T.reach); this.says("cloth", .5, .4); yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}], [[61, -62], [62, -62], "lift", 2], [[62, -74], [66, -84], "lift", 2], [[61, -88], [68, -106], "perch", 2], [[60, -97], [69, -124], "perch", 2]]); set(a, [59, -101], [69, -131], "perch"); m.look = 1; y.look = 1; yield* wait(T.cut); this.says("claws", 1, .5)
-    for (; this.n < T.cuts;) { const k = cutAt(this.n), Y = -131 + 27 * k; set(a, [lerp(59, 61, k), lerp(-101, -90, k)], [lerp(69, 72, 1 - k) - 2 * (1 - k), Y], "perch"); const r = l.rand; if (this.n & 1) l.puff(88 + 6 * (r() - .5), Y + 22, {vx: .8 * (r() - .5), vy: -.2, g: .14, slow: .97, floor: 8 * r(), life: 24, m: M.fossil, lift: 1.4}); yield 1 }
-    m.look = 0; y.look = -1; yield 2; yield* go([[[62, -84], [72, -98], "perch", 2], [[63, -70], [70, -80], "lift", 3], [[62, -60], [62, -62], "lift", 5]])
+    yield* wait(T.reach); this.says("cloth", .5, .4); yield* go([[[61, -57], [56, -51], "lie", 2, {wide: 1}], [[61, -62], [62, -62], "lift", 2], [[63, -72], [66, -78], "lift", 2], [[63, -80], [68, -92], "perch", 2], [[62, -86], [69, -106], "perch", 2]]); set(a, [61, -90], [69, -113], "perch"); m.look = 1; y.look = 1; yield* wait(T.cut); this.says("claws", 1, .5)
+    for (; this.n < T.cuts;) { const k = cutAt(this.n), Y = -113 + 40 * k; set(a, [lerp(61, 64, k), lerp(-90, -66, k)], [lerp(69, 61, k), Y], "perch"); const r = l.rand; if (this.n & 1) l.puff(84 + 6 * (r() - .5), Y + 22, {vx: .8 * (r() - .5), vy: -.2, g: .14, slow: .97, floor: 8 * r(), life: 24, m: M.fossil, lift: 1.4}); yield 1 }
+    m.look = 0; y.look = -1; yield 2; yield* go([[[64, -64], [64, -68], "perch", 3], [[63, -61], [63, -64], "lift", 3], [[62, -59], [60, -60], "lift", 4]])
     // Something out of his coat, between two claws; down beside his chair with it, and into the crack
-    yield* go([[[60, -56], [48, -62], "swing", 2], [[59, -55], [41, -64], "swing", 4], [[59, -55], [40, -66], "pinch", 1]]); this.seed_ = [22, -80]; yield 3; m.down = -.33; yield* go([[[60, -57], [52, -60], "pinch", 1], [[62, -57], [59, -48], "case", 1, {loose: 1}]]); this.seed_ = null; const sinks = (k, n) => l.run((function* () { const v = s.lowR || 0; for (let i = 1; i <= n; i++) { s.lowR = lerp(v, k, i / n); yield 1 } })(), "lowR"); sinks(4, 6)
+    yield* go([[[60, -56], [48, -62], "swing", 2], [[59, -55], [41, -64], "swing", 4], [[59, -55], [40, -66], "pinch", 1]]); this.seed_ = [36, -79]; yield 3; m.down = -.33; yield* go([[[60, -57], [52, -60], "pinch", 1], [[62, -57], [59, -48], "case", 1, {loose: 1}]]); this.seed_ = null; const sinks = (k, n) => l.run((function* () { const v = s.lowR || 0; for (let i = 1; i <= n; i++) { s.lowR = lerp(v, k, i / n); yield 1 } })(), "lowR"); sinks(4, 6)
     yield* go([[[64, -56], [64, -38], "case", 1, {loose: 1}], [[65, -56], [68, -32], "case", 1, {loose: 1}], [[66, -54], [70, -25], "case", 1, {loose: 1}], [[66, -52], [70, -18], "case", 1, {loose: 1}]]); set(a, bends([70, -14], 4), [70, -14], "case", {loose: 0}); yield* wait(T.seed); this.sown = true; this.says("tap", .8, .4); yield 2; for (const v of [-18, -23, -26]) { set(a, bends([71, v], 4), [71, v], "case", {loose: 2}); yield 2 }
     // Up there it isn't a seed. He looks, and forgets the hand down there
     Object.assign(m, {down: -.67, look: 0}); both({tip: 22}, {tip: 24}); l.run((function* () { yield* wait(T.seed + 8); me.says("splinter", .5); yield* wait(T.seed + 26); me.says("crack", .7); l.onFeel?.("thud"); me.crumbs(18, 0, 110, .4); yield* wait(T.seed + 40); me.says("splinter", .7); me.crumbs(16, 0, 110, .4) })()); yield 26; both({ear: .8}, {ear: .8}); m.ear = 1; yield* wait(T.grown + 3); m.lid = 1; yield 3; m.lid = 0
@@ -160,7 +161,7 @@ export class Below {
     both({ear: -.6, tip: 6, lid: 0}, {ear: -.6, tip: 8}); yield 3; both({ear: 0, tip: 18, y: -3}, {ear: 0, tip: 22, y: -2}); yield 3; for (const [d, v] of [[-.33, -1], [-.67, -2]]) { m.down = d; m.y = v; yield 3 } m.lid = 0; yield* wait(T.sat - 6); both({ear: .8}, {ear: .8}); yield* wait(T.sees + 6); both({ear: 0}, {ear: 0})
     // The other one nods. He too. And then nobody does anything for a long time
     yield* wait(T.too); s.hunch = .25; for (let u = 0; u < 34; u++) { const k = nodAt(T.too + u, T.too) / 8; m.down = lerp(-.67, 1, k); m.y = R(lerp(-2, 7, k)); m.lid = k > .7 ? 1 : 0; const q = nodAt(T.too + u - 2, T.too) / 8; both({tip: R(lerp(18, -10, q)), y: R(lerp(-3, 2, q)), lid: q > .8 ? .5 : 0}, {tip: R(lerp(22, 0, q)), y: R(lerp(-2, 3, q))}); s.hunch = .25 * k; s.chest = 0; yield 1 } s.hunch = 0
-    yield* wait(T.back + 2); this.says("dark", .6); l.onFeel?.("thud"); this.crumbs(10, 0, 100, .3); yield* wait(T.back + 12); m.down = -.33; yield 4; m.lid = 1; yield 3; m.lid = .4; both({tip: -6, y: -2}, {tip: 6, y: -1}); m.down = 0; m.y = 0
+    yield* wait(T.back + 2); this.says("dark", .6); l.onFeel?.("thud"); this.crumbs(10, 0, 100, .3); yield* wait(T.back + 6); m.down = -.33; yield 2; m.lid = 1; yield 2; m.lid = .4; both({tip: -6, y: -2}, {tip: 6, y: -1}); m.down = 0; m.y = 0
     // Back to his chair, backwards, and down. Beside it the ring winds itself off his finger and is his staff
     yield* this.steps(-1); yield 1; yield* down(l); l.run(snaps(l), "snaps"); yield 3; yield* E.opens(l); yield* wait(T.end - 1); yield* E.resumes(l); yield 2
   }
@@ -169,13 +170,13 @@ export class Below {
   paint() {
     const st = this.c.stage, s = this.l.state, n = this.n, me = this, {start, sprite, part, finish} = st, had = ["start", "part", "sprite", "finish"].map(j => [j, Object.hasOwn(st, j), st[j]]); let own = false, gone = false
     const cut = R(14 * cutAt(n)), k = R(24 * treeAt(n)), low = s.armR, b = R(s.breath) - R(s.lowR || 0), q = v => R(v * 2) / 2, walk = () => { if (gone || !me.goes) return; gone = own = true; const g = me.goes, o = {t: R(g.t * 16) / 16, breath: 1, size: 1, arm: "tome"}, key = "own10goer" + o.t, p = part.call(st, key, () => walker(o)); sprite.call(st, p, CX + g.x, GY); const at = p.more?.ahead; if (at) { me.ring = [CX + g.x - at[0], GY + at[1]]; sprite.call(st, part.call(st, "own10spot", () => spot(0)), ...me.ring) } own = false }
-    st.start = function (...o) { gone = false; start.apply(this, o); own = true; if (cut) sprite.call(this, part.call(this, "own10cut" + cut, () => cutsOf(cut / 14)), CX, GY); if (n > T.reach) { const f = me.sown ? 1 : 0; sprite.call(this, part.call(this, "own10crack" + f, () => crack(f)), CX + 67, GY + 5) } if (k) sprite.call(this, part.call(this, "own10roots" + k, () => roots(k / 24)), CX, 0); own = false }
+    st.start = function (...o) { gone = false; start.apply(this, o); own = true; if (cut) sprite.call(this, part.call(this, "own10cut" + cut, () => cutsOf(cut / 14)), CX, GY); if (n > T.reach) { const f = me.sown ? 1 : 0; sprite.call(this, part.call(this, "own10crack" + f, () => crack(f)), CX + 65, GY + 5) } if (k) sprite.call(this, part.call(this, "own10roots" + k, () => roots(k / 24)), CX, 0); own = false }
     st.part = function (key, make, ...o) { if (key.startsWith("sleeved") && low?.what === "case" && s.stands == null && !s.away) { const v = {elbow: low.elbow.map(q), wrist: low.wrist.map(q), b}; key = "own9sleeve" + JSON.stringify(v); make = () => hangs(v) } const p = part.call(this, key, make, ...o); p.key = key; return p }
     st.sprite = function (p, x, y, o) { const key = p.key || ""; if (!own && key.startsWith("wax") && y > GY) walk(); sprite.call(this, p, x + (!own && me.dx && HIS.test(key) ? me.dx : 0), y, o) }
-    st.finish = f => { own = true; walk(); if (me.seed_) { st.dot(CX + me.seed_[0], GY + me.seed_[1], M.wood, 2, 2, 2) } own = false; finish.call(st, me.dx ? {...f, book: [0, 0, 0], lamps: f.lamps.map(l => (l.own && l.r < 20 && Math.abs(l.x - CX) < 70 && l.z < 12 ? {...l, x: l.x + me.dx} : l))} : f) }
+    st.finish = f => { own = true; walk(); if (me.seed_) { st.dot(CX + me.seed_[0], GY + me.seed_[1], M.wood, 2.4, 3, 2); st.dot(CX + me.seed_[0], GY + me.seed_[1] - 1, M.bone, 1, 2, 1) } own = false; finish.call(st, me.dx ? {...f, book: [0, 0, 0], lamps: f.lamps.map(l => (l.own && l.r < 20 && Math.abs(l.x - CX) < 70 && l.z < 12 ? {...l, x: l.x + me.dx} : l))} : f) }
     try { draw(st, s) } finally { for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
-  leaves() { const at = [["own10cut14", () => cutsOf(1), CX, GY], ["own10crack0", () => crack(false), CX + 67, GY + 5]]; return {paint: (st, s) => { const {start} = st, mine = Object.hasOwn(st, "start"); st.start = function (...o) { start.apply(this, o); for (const [k, m, x, y] of at) this.sprite(this.part(k, m), x, y) }; try { draw(st, s) } finally { if (mine) st.start = start; else delete st.start } }, drops() {}} }
+  leaves() { const at = [["own10cut14", () => cutsOf(1), CX, GY], ["own10crack0", () => crack(false), CX + 65, GY + 5]]; return {paint: (st, s) => { const {start} = st, mine = Object.hasOwn(st, "start"); st.start = function (...o) { start.apply(this, o); for (const [k, m, x, y] of at) this.sprite(this.part(k, m), x, y) }; try { draw(st, s) } finally { if (mine) st.start = start; else delete st.start } }, drops() {}} }
   drops() {}
 }
 void [ringAt, elbow, goes, lays_, off, upright, E]

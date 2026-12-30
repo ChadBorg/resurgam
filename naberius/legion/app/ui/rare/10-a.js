@@ -11,7 +11,7 @@ const OFF = UX - 124, FLOOR = 158, clamp = (v, a = 0, b = 1) => Math.max(a, Math
 const abgr = h => (0xff000000 | parseInt(h.slice(4, 6), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0
 const MIX = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5)
 // By the moon alone: eight steps from "nobody sees it" to "the moon is right on it". What isn't here is as in the pale light below
-export const G = {sky: 60, bone: 61, bark: 62, leaf: 63, dust: 64, rag: 65, beard: 66}
+export const G = {sky: 60, bone: 61, bark: 62, leaf: 63, dust: 64, rag: 65, beard: 66, gem: 67}
 const TONES = {
   [G.sky]: "07060c 0b0a12 100f1a 171524 201e31 2c2942 3d3957 57527a", [G.bone]: "0c0a10 1c1a22 322e39 504a57 777080 a59dab d2cbd3 f7f2ec", [G.bark]: "08080c 121118 201e27 34313d 4e4956 6e6776 958d9c c4bbc6",
   [G.leaf]: "050706 0a0e0d 121917 1b2623 293733 3c4d47 57685f 7f8f83", [G.dust]: "0a0910 13111a 1f1c28 2e2a39 413c4f 5a5469 7a7389 a59db2", [G.rag]: "07050a 100a11 1b1019 2a1722 3d202e 56303f 784a57 a5737c",
