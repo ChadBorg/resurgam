@@ -2,6 +2,6 @@
 Made by our own code out of noise and three recordings that belong to everybody (public domain), all from Wikimedia Commons:
 - "Dry grass burning in open fireplace.ogg", public domain: the crackle in `fire` and `burns`
 - "Looking up a word in the dictionary.ogg", public domain: `page1` to `page3`, `paper`
-- "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `splinter`, `rips`, `coils`, `ring`, `split*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, a little of `slam`
+- "Pausoak harrizko korridore batean.wav", public domain, steps in a stone corridor: `step*`, `splinter`, `rips`, `coils`, `ring`, `split*`, `claws`, `tap`, `stone`, `strike`, `crack*`, `set`, `done`, `bone*`, a little of `slam`
 
 Which one belongs to what he does, how loud and from which side: `../heard.js`. One channel, 22050 Hz, 16 bit; nothing above 6 kHz worth the name, no pure tones, no hard beginnings. Each is as loud as a file can carry, and what a small loudspeaker can give (above 350 Hz) stands well in front of the deep: thumps have overtones, claws, paper and embers their own click.
