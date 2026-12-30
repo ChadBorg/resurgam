@@ -1,7 +1,8 @@
 // He nods off when nobody has wanted anything for a while. Whoever touches him or sends something just then is noticed all the same, at every moment of it. nods.mjs FOLDER_OF_UI
+import {pen} from "./pen.mjs"
 import {pathToFileURL} from "node:url"
 const U = pathToFileURL(process.argv[2]), bad = [], T = {now: 0}; let store = {}
-const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: k => k === "2d" ? new Proxy({}, {get: () => () => {}, set: () => true}) : null, querySelector: () => null, setAttribute() {}, dataset: {}})
+const el = () => ({style: {}, addEventListener() {}, removeEventListener() {}, replaceChildren() {}, append() {}, classList: {toggle() {}, add() {}, remove() {}}, getBoundingClientRect: () => ({left: 0, top: 0, width: 1240, height: 1080}), getContext: pen, querySelector: () => null, setAttribute() {}, dataset: {}})
 Object.assign(globalThis, {document: {createElement: el, addEventListener() {}, removeEventListener() {}, hidden: true}, addEventListener() {}, removeEventListener() {}, innerWidth: 1240, innerHeight: 1080, devicePixelRatio: 1, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v }}})
 const {Cave} = await import(U + "/below.js"); Cave.prototype.setUp = Cave.prototype.paint = function () {}
 const run = (c, n) => { for (let i = 0; i < n; i++) { T.now += 1000 / 24; c.moment() } }, heard = []
