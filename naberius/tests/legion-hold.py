@@ -256,8 +256,40 @@ def other_size():
     p.off()
 
 
+def delivered():
+    """What the PC keeps for a device goes when it is there for sure. If the PC can't know that, it believes the device, and keeps it for a while all the same."""
+    p, data = PC("delivered", "go", "thor"), random.Random(5).randbytes(50_000); p.serve("go", lambda a: {}); desk = p.box.desk; real = time.time
+    def give(name):
+        id_ = os.urandom(8).hex(); r = p.ask("thor", "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "name": name, "to": "go:", "at": 0, "size": len(data)}), data); assert r[0] == 200, r
+        return id_, p.box.desk.jobs[id_]["store"]
+    read = lambda id_: p.raw("go", "GET", f"/look/read?at=store:/{id_}&first=0&size={len(data)}")[1] == data
+    says = lambda id_, **more: p.ask("go", "POST", f"/look/copy/{id_}", {"state": "done", "at": "go:/x", **more})[1]
+    due = lambda: [j["id"] for j in p.box.desk.fetch("go")]
+    id_, at = give("whole.bin"); want("read to its end and told: it goes at once", (read(id_), says(id_, done=len(data), size=len(data))["state"], os.path.exists(at)), (True, "done", False))
+    id_, at = give("part.bin"); read(id_); r = says(id_, done=2, size=2); want("only a part of it is there: not called done, and it stays", (r["state"], r["words"], os.path.exists(at), due()), ("failed", "Your Go has only a part of it. \"Again\" sends it once more.", True, []))
+    want("again", (p.ask("go", "POST", f"/look/copy/{id_}/again", {})[1]["state"], read(id_)), ("waiting", True)); says(id_, done=len(data), size=len(data)); want("and then it goes", os.path.exists(at), False)
+    id_, at = give("before.bin"); read(id_); p.off(); p.on(); p.serve("go", lambda a: {})
+    want("the PC began anew in between: believed, not sent again, and kept", (says(id_)["state"], due(), os.path.exists(at)), ("done", [], True))
+    want("so \"again\" can still send it", (p.ask("go", "POST", f"/look/copy/{id_}/again", {})[1]["state"], due()), ("waiting", [id_])); p.off(); p.on(); p.serve("go", lambda a: {}); says(id_)
+    with instead(time, "time", lambda: real() + 8 * 86400): p.box.sweep()
+    want("until the sweep", os.path.exists(at), False)
+    # The other way: sent with Naberius
+    where = lambda c: os.path.join(p.at, "files", c * 16 + ".bin"); took = lambda c: p.ask("thor", "POST", "/took/" + c * 16, {})[0]
+    offered = lambda: [f["name"] for f in p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]["files"]]
+    p.up("go", "a" * 16, "a.bin", data, "thor"); want("fetched and taken: it goes at once", (p.raw("thor", "GET", "/file/" + "a" * 16)[1] == data, took("a"), os.path.exists(where("a")), offered()), (True, 200, False, []))
+    p.up("go", "b" * 16, "b.bin", data, "thor"); want("taken, but never seen to be fetched: believed, not offered again, and kept", (took("b"), offered(), os.path.exists(where("b"))), (200, [], True))
+    want("whoever it was for can still have it", p.raw("thor", "GET", "/file/" + "b" * 16)[1] == data)
+    with instead(time, "time", lambda: real() + 2 * 86400): p.box.sweep()
+    want("until the sweep", os.path.exists(where("b")), False)
+    # It takes no room from anything new
+    p.up("go", "c" * 16, "c.bin", data, "thor"); took("c"); id_, at = give("kept.bin"); says(id_); p.up("go", "d" * 16, "d.bin", data, "thor"); there = lambda: [os.path.exists(x) for x in (where("c"), at, where("d"))]; want("kept", there(), [True] * 3)
+    with instead(L, "room", lambda folder: 0 if os.path.exists(where("c")) or os.path.exists(at) else 1 << 40):
+        want("no room: what is kept to be on the safe side goes first, and nothing else", (p.up("go", "e" * 16, "e.bin", data, "thor")[0], there()), (200, [False, False, True]))
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

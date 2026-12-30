@@ -2755,8 +2755,10 @@ class Desk:
                 if not when or now - when > .4:
                     new = max(0, what["done"] - done) / (now - when) if when else 0
                     self.speeds[id_] = now, what["done"], new if not speed else speed * .7 + new * .3
-            words = tidy(body.get("words"), 300)
-            if state == "done":
+            words, there = tidy(body.get("words"), 300), os.path.getsize(j["store"]) if j["store"] and os.path.exists(j["store"]) else None
+            if state == "done" and there is not None and what.get("done", there) != there:
+                self.change(j, state="failed", ended=time.time(), problem="broken", words=f"{cap(YOUR['thor' if who == 'app' else who])} has only a part of it. \"Again\" sends it once more.")
+            elif state == "done":
                 at = body.get("at") if isinstance(body.get("at"), str) else ""
                 with contextlib.suppress(No):
                     at = at if len(at) < 2000 and split(at)[0] == ("thor" if who == "app" else who) else ""
@@ -2777,8 +2779,8 @@ class Desk:
                 row_ = [o for o in self.jobs.values() if o["group"] == j["group"]] if j["group"] else [j]       # many that began together tear the air once, when the last one is over
                 if before != "done" and not j["part"] and any(o["state"] == "done" for o in row_) and not any(o["state"] in self.OPEN for o in row_):
                     self.box.one.went(split(j["from"])[0], split(j["to"])[0])
-                if j["state"] == "done":
-                    self.unstore(j)
+                if j["state"] == "done" and (id_, who) in self.box.served:          # else it is believed, but kept until the sweep
+                    self.box.served.discard((id_, who)); self.unstore(j)
             return self.view(j)
 
     def stop(self, id_, whole=False):
@@ -2800,7 +2802,7 @@ class Desk:
         with self.box.news:
             if not (j := self.jobs.get(id_)):
                 raise No(404, "nothing", "I don't know that copy any more.")
-            if j["state"] in ("failed", "stopped"):
+            if j["state"] in ("failed", "stopped") or j["state"] == "done" and j["store"]:
                 if j["store"] and not os.path.exists(j["store"]):
                     raise No(410, "gone", "The mother box doesn't have it any more. Send it once more.")
                 self.change(j, state="waiting", ended=None, problem="", words="", done=0, here=0, call=j["call"] + 1)
@@ -2845,7 +2847,7 @@ class Desk:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            if room(self.box.at) < size - have + (1 << 28):
+            if not self.box.fits(size - have):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as f:
                 f.write(body)
@@ -2868,6 +2870,8 @@ class Desk:
                     return {"at": a["at"], "name": j["name"], "kind": j["kind"], "size": s.st_size, "time": s.st_mtime, "stamp": stamp}
                 first = a.get("first", 0); f.seek(first)
                 data = f.read(min(BIG, a.get("size", BIG)))
+                if first + len(data) >= s.st_size:
+                    self.box.served.add((j["id"], who))
                 return data, f"{first} {len(data)} {s.st_size} {stamp}"
         except OSError:
             raise nothing() from None
@@ -3166,7 +3170,7 @@ class Box:
         self.numbers, self.last, self.heard, self.polls, self.info, self.links = {}, {}, {}, collections.defaultdict(list), {}, {}
         self.given, self.early, self.carried, self.landing = {}, [], -1e9, set()
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
-        self.spoken, self.tried = 0, {}         # tried: when an older app found no room for a file
+        self.spoken, self.tried, self.served = 0, {}, set()         # tried: when an older app found no room for a file. served: what a device has read to its last byte
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
         self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
@@ -3269,6 +3273,7 @@ class Box:
                     if not n.endswith(".json") and n.split(".")[0] not in self.files and now - os.path.getmtime(at) > 2 * 86400:
                         os.unlink(at)
         self.desk.sweep()
+        self.served = {(i, h) for i, h in self.served if i in self.files or i in self.desk.jobs}
 
     # who is there
     def clock(self):
@@ -3724,7 +3729,7 @@ class Box:
                             f["at"] = {**f["at"], head: body["at"]}
                     # The files of an errand: the others hear about it when all are there, not 800 times
                     self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head})
-                    if f["own"] and set(f["to"]) <= set(f["took"]):
+                    if f["own"] and set(f["to"]) <= set(f["took"]) and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep
                         gone(f["path"])
                     if not (f["errand"] and any(o["errand"] == f["errand"] and head in o["to"] and head not in o["took"] and not o["gone"] for o in self.files.values())):
                         self.one.went(f["from"], head)
@@ -3739,7 +3744,7 @@ class Box:
         """The file's entry, if it may be fetched and is still what it was."""
         with self.lock:
             f = self.files.get(id_)
-            if not f or f["gone"] or head not in f["to"] and head != "box" or f["own"] and set(f["to"]) <= set(f["took"]):
+            if not f or f["gone"] or head not in f["to"] and head != "box" or f["own"] and set(f["to"]) <= set(f["took"]) and not os.path.exists(f["path"]):
                 raise No(404, "file", "That file isn't there any more.")
             self.carried = time.monotonic()
         try:
@@ -3776,7 +3781,7 @@ class Box:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            if room(self.at) < size - have + (1 << 28):
+            if not self.fits(size - have):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as out:
                 out.write(body)
@@ -3803,6 +3808,15 @@ class Box:
         finally:
             self.landing.discard(id_)
         return {"have": size, "done": True}
+
+    def fits(self, size):
+        """Whether there is room for that much. What was delivered, as far as its device says, and is only kept to be on the safe side goes first."""
+        for kept in [None] + [f for f in list(self.files.values()) if f["own"] and set(f["to"]) <= set(f["took"])] + [j for j in list(self.desk.jobs.values()) if j["state"] == "done" and j["store"]]:
+            if kept:
+                gone(kept["path"]) if "path" in kept else self.desk.unstore(kept)
+            if room(self.at) >= size + (1 << 28):
+                return True
+        return False
 
     def note(self, f, half, new=""):
         """Written down before a file gets its name, so it doesn't come twice when something goes wrong right after that. half: what lies there until then. new: its place in the owner's folder."""
@@ -4227,6 +4241,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 if not self.box.still(self.who, self.key) or self.box.bye.is_set():
                     return
                 self.wfile.write(block); left -= len(block); self.box.last[self.who] = time.monotonic()
+            if not left and last == size - 1:
+                self.box.served.add((id_, self.head))
 
 
 # ------------------------------------------------------------------ the Go and the Thor
