@@ -57,17 +57,24 @@ const HAULS = [[[16, 12], [18, 7]], [[18, 14], [19, 9]], [[20, 16], [24, 12]], [
 // the pieces: [columns, rows, how far below its place it begins, how far aside]. The rest is the mound
 const PIECES = {wing: [16, 27, 0, 12, 11, 0], brow: [7, 15, 0, 12, 8, 1], snout: [0, 6, 7, 12, 7, -1], jaw: [1, 8, 13, 17, 4, 0]}
 const OF = (x, y) => Object.keys(PIECES).find(n => { const [a, b, c, d] = PIECES[n]; return x >= a && x <= b && y >= c && y <= d && !(n === "wing" && y > 10 && x < 20) }) || "mound", TO = HAULS.map(([, [x, y]]) => OF(x, y))
+// FALLS: how far together it is when it begins to fall. BACK: what sticks out of the heap [from column, to column, how deep it lies before it comes up]: the torn ear, the splinter, the fan
+const FALLS = .86, BACK = [[0, 8, 5], [8, 15, 7], [15, 28, 2]]
 // c: {rise: 0 to 1, how far it has pulled itself together; heave: how far the middle of the heap lifts; twitch: 0 to 1; eye: 0 to 3; jaw: the jaw hangs a dot lower; fell: it falls apart again}
 export function corpse(c) {
   const p = new Dots(64, 68), k = c.rise || 0, tw = c.twitch || 0, eye = ["050306", "640d19", "c41a36", "ff6a5c"][Math.round(c.eye || 0)], lump = (x, y) => soft(x * .38 + 3, y * .52 + 1), pulp = (x, y) => { const v = lump(x, y), lit = v - lump(x - 1, y - 1); return v > .57 ? (lit > .09 ? "4a4358" : lit > .04 ? HIDE[3] : HIDE[1]) : v > .5 ? HIDE[0] : lit < -.05 ? RAW[0] : lit > .13 && rnd(x, y) > .7 ? RAW[3] : lit > .09 ? RAW[2] : v < .3 ? RAW[1] : rnd(x, y) > .8 ? RAW[0] : RAW[1] }
   const put = (x, y, q) => { x = Math.round(x); y = Math.round(y); if (y < 61) p.set(17 + x, y, q === "x" ? pulp(x, y) : q === "e" ? eye : q === "E" ? (c.eye > 2 ? "ffd0b8" : eye) : KEY[q] || HIDE[0]) }
-  if (k > 0) {
+  if (k > 0 && !c.fell) {
     const Y = 61 - KNITS.length, down = n => n === "mound" ? 5 * (1 - k) : PIECES[n][4] * (1 - k), aside = n => n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)
     HAULS.forEach(([a, b], i) => { const A = [a[0], a[1] + down("mound")], B = [b[0] + aside(TO[i]), b[1] + down(TO[i])], n = Math.ceil(Math.max(Math.abs(A[0] - B[0]), Math.abs(A[1] - B[1]))) || 1; for (let j = 0; j <= n; j++) { const u = j / n; p.set(17 + Math.round(lerp(A[0], B[0], u) + .8 * Math.sin(u * 3.1)), Y + Math.round(lerp(A[1], B[1], u)), RAW[u > .4 && u < .6 ? 3 : 2]) } })
     for (const mound of [false, true]) KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && (n === "mound") === mound) put(x + aside(n), Y + y + down(n) + (n === "jaw" && c.jaw ? 1 : 0), q) }))
   }
-  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under. When it falls apart it lies there at once and nothing springs up again
-  if (k < (c.fell ? .6 : .75)) { const Y = 61 - HEAP.length, sink = c.fell ? 0 : 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
+  // the heap as it lies. A twitch goes through the snapped finger, the ear and the jaw on its thread; before it rises it heaves in the middle; and while it rises its old pieces go under
+  if (k < .75 && !(c.fell && k)) { const Y = 61 - HEAP.length, sink = 11 * Math.min(1, k * 1.5), heave = x => (c.heave || 0) * Math.exp(-(((x - 13) / 6) ** 2)); HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q === ".") return; const finger = x >= 19 && y < 9 && (x > 22 || y < 5), ear = x < 7 && y < 6, jaw = tw > .6 && x > 19 && x < 27 && y > 11 && y < 15; put(x + (finger ? tw : ear ? -tw * .5 : 0), Y + y + (y < 15 ? sink : 0) - heave(x) - (finger ? tw : jaw ? 1 : 0) + (ear ? tw : 0), q) })); if (tw > .6 && !k) for (const [x, q] of [[20, "r"], [21, "R"], [22, "M"], [23, "r"], [24, "R"], [25, "r"]]) put(x, Y + 14, q) }
+  // It falls apart: wing and skull go down behind the mound, each at its own pace, and what stuck out of the heap before comes up behind them dot by dot. So nothing is swapped, and nothing hops
+  if (c.fell && k) {
+    const u = Math.min(1, Math.max(0, 1 - k / FALLS)), v = 1 - u, H = 61 - HEAP.length, Y = 61 - KNITS.length, heap = (is, low) => HEAP.forEach((r, y) => [...r].forEach((q, x) => { if (q !== "." && is(x, y)) put(x, H + y + low, q) })), knits = (is, low) => KNITS.forEach((r, y) => [...r].forEach((q, x) => { const n = OF(x, y); if (q !== "." && is(n)) put(x + (n === "mound" ? 0 : PIECES[n][5] * Math.round(1 - k)), Y + y + low(n), q) }))
+    for (const [a, b, d] of BACK) heap((x, y) => y < 9 && x >= a && x < b, d * v); knits(n => n !== "mound", n => PIECES[n][4] * (1 - k) * (1 + u)); if (u < .7) knits(n => n === "mound", () => 5 * (1 - k)); heap((x, y) => y > 8, 9 * v * v)
+  }
   const o = p.copy(); o.rim(BLACK); return o
 }
 
