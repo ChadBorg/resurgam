@@ -914,6 +914,46 @@ public class Robo {
             want("and so is the button of the mouse", times(world, "18 050000000000", 1), 1);
             main.windowFocusChanged(true);
 
+            // The Thor: each screen has a focus of its own, so both windows have one all the time. Only one of them gets the buttons, and Android says which: the top one of all
+            cave.topActivityResumed(false).windowFocusChanged(true);
+            main.topActivityResumed(true);
+            KeyEvent press = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B), let = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B);
+            String up = "18 030000000000";
+            int so = times(world, up, 3);
+            main.get().dispatchKeyEvent(press);
+            main.topActivityResumed(false);
+            cave.topActivityResumed(true);
+            idle(300);
+            main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_E, 18));
+            want("(the lower screen is touched, a letter goes over)", times(world, "20 001201", 1), 1);
+            want("a focus for each screen, the lower one is touched while a button is held: it stays held", times(world, up, so), so);
+            cave.topActivityResumed(false);
+            idle(22);
+            main.topActivityResumed(true);
+            idle(300);
+            main.get().dispatchKeyEvent(letter(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_E, 18));
+            want("(and is let go of)", times(world, "20 001200", 1), 1);
+            want("for a moment nobody has them, as at every start: it stays held", times(world, up, so), so);
+            main.windowFocusChanged(false);
+            idle(300);
+            want("something of Android's lies over the upper window, and the lower one keeps its focus: let go of", times(world, up, so + 1), so + 1);
+            main.windowFocusChanged(true);
+            main.get().dispatchKeyEvent(press);
+            main.topActivityResumed(false).pause().windowFocusChanged(false).stop();
+            idle(300);
+            want("another app on the upper screen, and the lower one hears nothing at all: let go of", times(world, up, so + 2), so + 2);
+            main.restart().start().resume().topActivityResumed(true).windowFocusChanged(true);
+            main.topActivityResumed(false);
+            cave.topActivityResumed(true);
+            idle(300);
+            cave.get().dispatchKeyEvent(press);
+            cave.topActivityResumed(false);
+            idle(300);
+            want("the lower one had them, and another app takes them without taking its focus: let go of", times(world, up, so + 3), so + 3);
+            cave.windowFocusChanged(false);
+            main.topActivityResumed(true).windowFocusChanged(true);
+            idle(0);
+
             droid.shell.sight.set(Text.object("hand", "pad"));
             clear(p);
             main.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
@@ -2261,6 +2301,13 @@ public class Robo {
                     fire = ask(p, "hello").optJSONObject("state").optJSONObject("set").optJSONObject("fire");
                     want(on + "and the page says so", fire.optBoolean("on") + " " + fire.optBoolean("other") + " " + fire.optString("why"), round == 0 ? "true false " : "false true other");
                 }
+                if (later && each && how.equals("stopped")) {       // Nothing happens to our windows, and nobody has pressed anything. It costs ten seconds, so once is enough
+                    bifrost(how);
+                    want(on + "stopped where none of our windows notices: it looks by itself, and burns", until(burns, 12));
+                    bifrost("");
+                    main.windowFocusChanged(true);
+                    want("(and Bifrost is back)", until(() -> stands(t, "l").equals(hers) && stands(t, "r").equals(hers), 3));
+                }
                 // and without anything that happens to our windows, for a few minutes after "Show me Bifrost"
                 ask(p, "allow", "what", "rings");
                 bifrost(how);
@@ -2276,6 +2323,131 @@ public class Robo {
         } finally {
             Droid.LAMPS = before;
             bifrost("gone");
+            idle(0);
+        }
+    }
+
+    /** The Thor: each screen has a focus of its own. Whoever goes by the focus alone believes there that Legion has the buttons all the time, because the lower window never loses it. */
+    @Test public void focusForEach() throws Exception {
+        String before = Droid.LAMPS, hers = "2-41:11:0:255\n";
+        try {
+            Embers.Told t = new Embers.Told(new File(System.getProperty("user.home"), "each"));
+            lamps(t);
+            BooleanSupplier burns = () -> stands(t, "l").startsWith("2-") && !stands(t, "l").equals(hers) && !stands(t, "l").startsWith("2-0:0:0"), given = () -> stands(t, "l").equals(hers) && stands(t, "r").equals(hers);
+            java.lang.reflect.Field front = Fire.class.getDeclaredField("front");
+            front.setAccessible(true);
+            java.util.Set<String> met = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.concurrent.atomic.AtomicBoolean looks = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+            // the start, in the order of the Thor's own log: the lower one comes up, has the buttons for 22 ms, and then the upper one again
+            ActivityController<Main> main = Robolectric.buildActivity(Main.class).create().start().postCreate(null).resume().visible().topActivityResumed(true).windowFocusChanged(true);
+            idle(0);
+            want("it burns", until(burns, 3));
+            Thread watch = new Thread(() -> {
+                while (looks.get()) try {
+                    synchronized (droid.shell.fire) {
+                        met.add(front.getBoolean(droid.shell.fire) ? "in front" : "not in front");
+                    }
+                    Thread.sleep(1);
+                } catch (Exception e) {
+                    met.add(e.toString());
+                }
+            });
+            watch.start();
+            want("(somebody watches)", until(() -> !met.isEmpty(), 5));
+            main.topActivityResumed(false);
+            Thread.sleep(20);
+            idle(46);
+            ActivityController<Cave> cave = cave(shadowOf(main.get())).create().start().postCreate(null).resume().visible().topActivityResumed(true);
+            Thread.sleep(20);
+            idle(22);
+            cave.topActivityResumed(false);
+            idle(0);
+            cave.windowFocusChanged(true);
+            droid.settle();                             // one of the screens has changed just then
+            idle(0);
+            Thread.sleep(20);
+            main.topActivityResumed(true);
+            idle(300);
+            for (int i = 0; i < 3; i++) {               // the lower one is touched, then the upper one
+                main.topActivityResumed(false);
+                idle(5);
+                Thread.sleep(20);
+                cave.topActivityResumed(true);
+                idle(300);
+                cave.topActivityResumed(false);
+                idle(5);
+                Thread.sleep(20);
+                main.topActivityResumed(true);
+                idle(300);
+            }
+            looks.set(false);
+            watch.join();
+            want("the start, and from one screen to the other: ours all the time", met.toString(), "[in front]");
+
+            RoboWebMessagePort p = page(main.get().sheet), q = page(cave.get().sheet);
+            role(p);
+            role(q);
+            main.topActivityResumed(false).pause().windowFocusChanged(false).stop();
+            idle(300);
+            want("another app is on the upper screen, and the lower one heard nothing: over to the owner's colour", until(given, 2));
+            want("and it says why", droid.shell.fire.why(), "away");
+            cave.topActivityResumed(true);
+            idle(300);
+            want("the lower one is touched, now Legion has the buttons: ours", until(burns, 3));
+            cave.topActivityResumed(false);
+            idle(300);
+            want("the other app again", until(given, 2));
+            main.restart().start().resume().topActivityResumed(true).windowFocusChanged(true);
+            idle(0);
+            want("back in Legion: ours", until(burns, 3));
+
+            // the D-pad is held as an axis, and another app comes over the upper window: Android takes back keys, but not that
+            main.topActivityResumed(false);
+            cave.topActivityResumed(true);
+            clear(p);
+            cave.get().dispatchGenericMotionEvent(hat(0, 1));
+            want("the list goes down", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("button") && m.optJSONObject("with").optBoolean("down")), 3));
+            cave.topActivityResumed(false);
+            idle(300);
+            want("the lower one had the buttons, and another app takes them: the arrow is let go of", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("button") && !m.optJSONObject("with").optBoolean("down", true)), 3));
+
+            // A text field on the upper page, while the lower screen was touched last. Android turns the keyboard down for a window that isn't on the top screen, even if it has a focus
+            cave.topActivityResumed(true);
+            idle(300);
+            android.view.inputmethod.InputMethodManager keys = main.get().getSystemService(android.view.inputmethod.InputMethodManager.class);
+            for (ShadowActivity a : new ShadowActivity[] {shadowOf(main.get()), shadowOf(cave.get())}) a.clearNextStartedActivities();
+            p.postMessage(new WebMessage("{\"do\":\"focus\"}"));
+            until(() -> shadowOf(main.get()).peekNextStartedActivity() != null, 2);
+            Intent to = shadowOf(main.get()).getNextStartedActivity();
+            want("a field on the page that isn't the top one: its window is brought there", to == null ? "" : to.getAction() + " " + to.getComponent().getShortClassName(), Droid.FOCUS + " .Main");
+            keys.hideSoftInputFromWindow(main.get().sheet.getWindowToken(), 0);
+            cave.topActivityResumed(false);
+            main.newIntent(to).topActivityResumed(true);
+            idle(0);
+            want("and once it is, the keyboard comes", shadowOf(keys).isSoftInputVisible());
+            keys.hideSoftInputFromWindow(main.get().sheet.getWindowToken(), 0);
+            p.postMessage(new WebMessage("{\"do\":\"focus\"}"));
+            until(() -> shadowOf(keys).isSoftInputVisible(), 2);
+            want("a field on the top one: at once, and nothing is brought anywhere", shadowOf(keys).isSoftInputVisible() && shadowOf(main.get()).getNextStartedActivity() == null);
+            cave.pause().stop().destroy();
+            main.pause().stop().destroy();
+            idle(300);
+            droid.shell.fire.end();
+
+            // an Android that never says which one is the top one: then the focus has to do
+            Embers.Told mute = new Embers.Told(new File(System.getProperty("user.home"), "mute"));
+            lamps(mute);
+            ActivityController<Main> only = Robolectric.buildActivity(Main.class).create().start().postCreate(null).resume().visible().windowFocusChanged(true);
+            idle(0);
+            want("Android says nothing about a top one: it burns by the focus alone", until(() -> stands(mute, "l").startsWith("2-") && !stands(mute, "l").equals(hers), 3));
+            only.windowFocusChanged(false);
+            idle(300);
+            want("and goes with it", until(() -> stands(mute, "l").equals(hers), 2));
+            only.pause().stop().destroy();
+            droid.shell.fire.end();
+        } finally {
+            Droid.LAMPS = before;
             idle(0);
         }
     }

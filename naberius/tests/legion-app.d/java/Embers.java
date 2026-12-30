@@ -358,7 +358,7 @@ final class Embers {
             if (how.equals("stopped")) ends.made.put("other", "");
             else ends.made.remove("other");
             int asked = ends.asked;
-            burn(ends, f, 20000, cave(f, 16));
+            burn(ends, f, 3000, cave(f, 16));
             want(what + ": nobody looks all the time", ends.asked + " " + ends.count(), asked + " 0");
             int told = ends.changes;
             f.looks();
@@ -372,6 +372,47 @@ final class Embers {
             f.looks();
             burn(ends, f, 1000, null);
             want(what + ", and later started again: the owner's colour, and it says why", ends.last() + " " + f.set().optBoolean("on") + " " + f.set().optString("why"), HERS + " false other");
+        }
+
+        // Nothing at all happens to our windows, and nobody pressed "Show me Bifrost". Then it looks by itself, but calmly: it may have to wait all evening
+        for (String how : new String[] {"stopped", "taken off"}) {
+            Told calm = new Told(new File(at, "calm" + how));
+            calm.made.put("other", "1");
+            f = fire(calm);
+            burn(calm, f, 1000, null);
+            int asked = calm.asked, rounds = 0;
+            for (double end = calm.now + 600000; calm.now < end; rounds++) {          // as its own thread does it: asleep until the next round
+                double wait = f.turn(calm.now);
+                if (wait < 0) break;                    // for ever, unless somebody wakes it
+                calm.now += Math.max(1, Math.ceil(wait));
+            }
+            want("Bifrost is there for ten minutes: one look every ten seconds, no round more, nothing written (" + (calm.asked - asked) + " looks, " + rounds + " rounds)", calm.asked - asked >= 55 && calm.asked - asked <= 61 && rounds <= 62 && calm.count() == 0);
+            if (how.equals("stopped")) calm.made.put("other", "");
+            else calm.made.remove("other");
+            int told = calm.changes;
+            burn(calm, f, 10500, null);
+            want("Bifrost is " + how + " and nobody says so: it burns within ten seconds", f.set().optBoolean("on") + " " + f.set().optBoolean("other") + " " + f.set().optString("why") + " " + (calm.count() > 0), "true false  true");
+            want("and the page hears of it", calm.changes > told);
+            asked = calm.asked;
+            burn(calm, f, 60000, null);
+            want("it burns, so nobody looks any more", calm.asked, asked);
+        }
+        for (String why : new String[] {"away", "off", "on"}) {
+            Told not = new Told(new File(at, "not" + why));
+            not.made.put("other", "1");
+            f = fire(not);
+            burn(not, f, 1000, null);
+            if (why.equals("away")) f.front(false, false);
+            else f.set(Text.object("on", why.equals("on")));
+            burn(not, f, 1000, null);
+            int asked = not.asked;
+            burn(not, f, 60000, null);
+            want("Bifrost is there, " + (why.equals("away") ? "and something else is in front" : "and the owner has said " + why + " themselves") + ": nothing waits for it, so nobody looks", not.asked, asked);
+            if (!why.equals("away")) continue;
+            not.made.put("other", "");
+            f.front(true, false);
+            burn(not, f, 500, null);
+            want("it was stopped meanwhile: back in Legion it burns at once", f.set().optBoolean("on") && not.count() > 0);
         }
 
         // "Show me Bifrost": for five minutes it looks every second, as long as Legion is in front
@@ -392,7 +433,7 @@ final class Embers {
         burn(trip, f, 300000, null);
         asked = trip.asked;
         burn(trip, f, 20000, null);
-        want("and not for ever", trip.asked, asked);
+        want("and not for ever: then calmly again", trip.asked - asked >= 1 && trip.asked - asked <= 3);
         f.expects();
         burn(trip, f, 3000, null);
         trip.made.put("other", "");

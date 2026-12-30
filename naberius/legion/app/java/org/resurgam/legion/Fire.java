@@ -91,9 +91,10 @@ class Fire {
         }
     }
 
-    /** Something that happens: from when on, how long, which device it's about and which way it goes. */
     private static final double TRIP = 5 * 60000, LOOK = 1000;                      // so long it looks after the other app when the owner has gone to stop it, and how often
+    private static final double SELDOM = 10000;                                     // and so often as long as the fire only waits for that app to go
 
+    /** Something that happens: from when on, how long, which device it's about and which way it goes. */
     private static final class Flare {
         String what, head, way;
         double at, over, until, lead;
@@ -330,9 +331,11 @@ class Fire {
         wakes();
     }
 
-    /** How long until it looks after the other app by itself, in ms. Below 0: it doesn't. */
+    /** How long until it looks after the other app by itself, in ms. Below 0: it doesn't. That app can be stopped where none of our windows notices anything. */
     private synchronized double looksIn(double now) {
-        return other && front && now < trip ? Math.max(0, peeked + LOOK - now) : -1;
+        if (!other || !front) return -1;
+        double every = now < trip ? LOOK : !on && home.kept("fire").isEmpty() ? SELDOM : -1;       // has the owner said on or off, nothing waits for it
+        return every < 0 ? -1 : Math.max(0, peeked + every - now);
     }
 
     /** Somebody is there: it burns with the candles, and breathes when nothing has happened for a while. */

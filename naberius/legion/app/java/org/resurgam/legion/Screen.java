@@ -14,6 +14,7 @@ abstract class Screen extends Activity {
     Droid droid;
     Sheet sheet;
     volatile boolean started, dark;                       // dark: it only went because the screen did. Nothing else lies over it, a game for instance
+    boolean top;                                          // Android calls it the top one of all windows on all screens. Only one is, and that one gets the buttons
 
     abstract Stage.Side side();
 
@@ -60,6 +61,17 @@ abstract class Screen extends Activity {
         } else {
             droid.shell.on(() -> droid.shell.buttons.none());
             droid.unfocused();
+        }
+    }
+
+    /** On the Thor each screen has a focus of its own, and the lower window keeps its one whatever goes on above. Who has the buttons is only said here. */
+    @Override public void onTopResumedActivityChanged(boolean is) {
+        super.onTopResumedActivityChanged(is);
+        top = is;
+        if (!is) droid.unfocused();
+        else {
+            droid.tops = true;
+            if (hasWindowFocus()) droid.focused(sheet);     // otherwise that comes by itself in a moment
         }
     }
 
