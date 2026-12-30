@@ -8,10 +8,11 @@ New
 - His staff can tear itself into a grand one. That stays with him, too.
 - A sword grows out of his tail, and he chops the screen in two.
 - A wall holds back a legion. They punch it until an arm breaks through.
+- The sounds of the wall have a switch of their own in Settings.
 - Batteries are bottles of blood, and the small jars have his head as a lid.
 - “All the text” in Settings: nearly everything is in his signs.
 - Patch notes: what each version brought, right here.
-- Two more secret ones.
+- Three more secret ones.
 Better
 - The list hangs on his spine. Go down, and you pull it like a chain.
 - Six new signs on the left. They move when you choose and press them.
@@ -30,9 +31,9 @@ New
 - The settings are spells. They turn into words where the candle stands.
 - “What didn't work” says what failed, day by day, and you can try again.
 - A button takes your Go from Game Mode to the desktop and back.
-- Two more secret ones.
+- The Thor has a sign of its own now, the seal of Furfur.
 Better
-- New candles with wax that runs, calm flames, and a skull with a jaw.
+- Wax runs down the candles and stays there, and the flames stand calm.
 - The buttons are laid of bones, and they burn when you press them.
 - Every line in Settings has a picture of its own.
 - He sets off, stops and turns with all his weight.
@@ -49,6 +50,7 @@ New
 Better
 - “Balanced” shows 120 pictures a second at home, and 60 elsewhere.
 - He walks round his chair and behind the candles, never through them.
+- The candles have melted together, and the skull has its jaw.
 - He notices you at once, also while he nods off.
 - The Thor's buttons are L1, R1, L2 and R2, as it's printed on them.
 Fixed
@@ -72,7 +74,7 @@ New
 - Five secret ones.
 Better
 - His cave is loud enough for a small loudspeaker.
-- The window on your PC shows his room and his habits, too.
+- In the terminal on your PC he has his round and his habits, too.
 Fixed
 - What you send arrives once, also when the line breaks.
 - “Stop all” stops all of it.
@@ -90,7 +92,7 @@ Better
 Fixed
 - A file that is written while it's being copied still arrives whole.
 
-1.0.0  2026-12-29
+1.0.1  2026-12-29
 New
 - Your PC, your Go and your Thor see each other's files.
 - Send files from any of them to any other, as many at once as you like.
