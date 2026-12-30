@@ -30,7 +30,7 @@ const breathless = me => { me.s.holds = true; me.onSound?.("wings", 0); me.onSou
 export function* blow(me, from = 0, brief = false) {
   const {s} = me, T = brief ? SHORT : LONG; me.hush("left", "mid", "right", "armR")
   for (let n = from; n <= HITS; n++) {
-    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (n === HITS) me.onFeel?.("thud")
+    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .7); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (n === HITS) me.onFeel?.("thud")
     stands(s, n); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
   yield* vanishes(me, T)
@@ -38,7 +38,7 @@ export function* blow(me, from = 0, brief = false) {
 // He has done it, and goes as he always goes: the blade glows down to its point, where it's in the floor the seal catches fire, the room's shadows come to him, take hold of him, the dark climbs up him and he's pulled through (dark.js). In all that the cut stands over the whole picture, and only when there's nothing left of him do the halves go apart: s.split 0.
 // Each from which moment after the blow to which. brief: the same in short
 // pulls: how far he is pulled through, picture by picture, in twelfths. sounds: his cave is silent already when the other screen is there, so what is heard of him then is asked for with the splitting (opening.js)
-const HEARD = (dark, gone) => [{n: dark, snd: "dark", v: .7}, {n: gone, snd: "gone", v: .6}]
+const HEARD = (dark, gone) => [{n: dark, snd: "takes", v: .7}, {n: gone, snd: "gone", v: .3}]
 const LONG = {sounds: HEARD(10, 19), glows: [1, 4], burns: [9, 13], runs: [8, 15], climbs: [10, 18], holds: [9, 15], goes: 19, pulls: [2, 5, 8, 11, 12], opens: 24}, SHORT = {sounds: HEARD(4, 11), glows: [0, 2], burns: [5, 8], runs: [4, 9], climbs: [6, 10], holds: [5, 9], goes: 11, pulls: [4, 8, 12], opens: 14}
 const VINES = [[[[-40, 8], [-60, -18], [-56, -50], [-32, -76]], 1, .95, 2], [[[66, 8], [76, -22], [68, -56], [46, -84]], -1, .95, 5], [[[30, 10], [34, -14], [22, -40], [26, -70]], -1, .8, 8]]
 export function* vanishes(me, T = LONG) {
