@@ -148,10 +148,10 @@ export function jointed(w) {
   return {s: S, e: [S[0] + UPPER * Math.cos(a), S[1] + UPPER * Math.sin(a)], far: d}
 }
 // One sleeve from the collar to the wrist, in one piece: the shoulder is the widest place and lies under the edge of the collar, the elbow is round as a bent arm in thick cloth is, and there are folds only under the arm and inside the elbow
-export function lifts({elbow: E, wrist: W, S = shoulder(W), b = 0}) {
+export function lifts({elbow: E, wrist: W, S = shoulder(W), b = 0, tuck = [Math.min(36, S[0] - 1), -57 - b]}) {          // tuck: where the cloth under the arm goes back into the coat
   const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), o = side(u), round = [[o, 8.6], [unit(o[0] + g[0], o[1] + g[1]), 8.6], [g, 8.8], [unit(g[0] + m[0], g[1] + m[1]), 8.5], [m, 8.4]].map(d => at(E, d))          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to; round: the way round it
   s.group(() => {
-    s.poly(smooth([[20, -93 - b], [28, -90 - b], at(S, [n, 10.6], [u, 1]), at(S, [n, 10.4], [u, 9]), at(E, [n, 8.6], [u, -5]), at(E, [n, 7.4], [u, 3]), at(E, [n, -7.4], [u, 3]), at(E, [n, -8.4], [u, -5]), at(S, [n, -9.6], [u, 10]), [Math.min(36, S[0] - 1), -57 - b], [24, -58 - b], [18, -76 - b]], 2), M.coat, {puff: 8, lift: -.4})
+    s.poly(smooth([[20, -93 - b], [28, -90 - b], at(S, [n, 10.6], [u, 1]), at(S, [n, 10.4], [u, 9]), at(E, [n, 8.6], [u, -5]), at(E, [n, 7.4], [u, 3]), at(E, [n, -7.4], [u, 3]), at(E, [n, -8.4], [u, -5]), at(S, [n, -9.6], [u, 10]), tuck, [24, -58 - b], [18, -76 - b]], 2), M.coat, {puff: 8, lift: -.4})
     s.poly([at(E, [o, 8.6], [u, -5]), ...round, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
     s.line([at(E, [m, -7.6], [f, 4]), at(end, [m, -7.2])], 1.4, M.coat, {lift: -2.6})          // the forearm lies before the upper arm, and its shadow on it
     s.poly([...round.slice(2), at(E, [m, 8.4], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7.2], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
