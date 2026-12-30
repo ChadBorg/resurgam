@@ -136,7 +136,7 @@ export class Behind {
   // One catches fire at a corner. For a while it's only a small flame that seems to go out; then it has caught, and the line runs up, faster and faster. Ash comes off it and falls, the nail stays
   *burns(i) {
     const p = CHARMS[i], small = 4200, long = small + 3600 + p.long * 30, edge = burn => { for (let k = 0; k < 9; k++) { const c = Math.floor(this.any() * p.w), r = p.long - 1 + (p.x < 120 ? c : p.w - 1 - c) * .5 - burn * (p.long + p.w * .5 + 9) + 3; if (r > 0 && r < p.long) return [p.x + c - p.w / 2 + p.lean * r / p.long, p.y - 3 + r] } return null }; let n = 0          // edge: some place on the line that glows
-    for (let t = 0; t < long; t += TWELVE, n++) { const k = (t - small) / (long - small), burn = k < 0 ? .06 + .07 * (t / small) ** 1.5 : .13 + .87 * k ** 1.4; this.hangs(i, {burn, t: n}); const hot = burn > .66 && n % 2 === 0, at = (hot || n > 9 && this.any() < (k < 0 ? .1 : .4)) && edge(burn); if (at) this.crumbs(1, at[0], at[1] + 1, 0, hot ? 24 + n % 3 % 2 : 0); yield TWELVE }          // when only a scrap is left, bits of it break off and fall, still glowing
+    for (let t = 0; t < long; t += TWELVE, n++) { const k = (t - small) / (long - small), burn = k < 0 ? Math.min(.06, .012 + .048 * t / 900) + .07 * (t / small) ** 1.5 : .13 + .87 * k ** 1.4; this.hangs(i, {burn, t: n}); const hot = burn > .66 && n % 2 === 0, at = (hot || n > 9 && this.any() < (k < 0 ? .1 : .4)) && edge(burn); if (at) this.crumbs(1, at[0], at[1] + 1, 0, hot ? 24 + n % 3 % 2 : 0); yield TWELVE }          // when only a scrap is left, bits of it break off and fall, still glowing
     this.hangs(i, {bare: true}); yield 16
   }
   // Out of the hole of its nail comes blood, it writes the sign, dries, and it's a talisman again
