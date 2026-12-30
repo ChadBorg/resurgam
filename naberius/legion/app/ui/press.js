@@ -82,8 +82,8 @@ export class Row {
     const {a} = this.dust; if (!a.length) { this.air?.remove(); this.air = null; return } if (!this.air) { this.air = el("canvas", {class: "dust", "aria-hidden": "true"}); this.air.width = 248; this.air.height = 26; this.box.append(this.air) }
     const d = new Uint32Array(248 * 26), A = abgr(TONES[6]), B = abgr(TONES[8]); for (const q of a) { const x = Math.round(q.x), y = Math.round(q.y); if (q.t > 0 && y < 26 && x >= 0 && x < 248) d[y * 248 + x] = q.big ? B : A } this.air.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(d.buffer), 248, 26), 0, 0)
   }
-  // The look is over. Somebody who pressed "Leave" sees him go and the door fall shut, then the stones are gone too. Nothing can be pressed any more
-  leaves(gone) { const s = this.all.find(s => s.stone.base === "out"), left = s && !this.sleeps && s.stone.since >= 0 ? OUT - s.stone.since : 0, end = () => { if (this.off) return; this.stops(); gone() }; if (left <= 0) return end(); const at = (when, f) => setTimeout(() => { if (!this.off) f() }, Math.max(0, when - s.stone.since) * 1000)
-    this.box.classList.add("over"); at(SHUT, () => { this.falls(s, 7); this.goes() }); at(ROOM, () => this.box.classList.add("gone")); setTimeout(end, left * 1000); return end }
+  // The look is over. Somebody who pressed "Leave" sees him go and the door fall shut, then the stones are gone too. Nothing can be pressed any more. falls(left): the door will be shut in so many seconds, whoever has a sound for it gives back how to end it
+  leaves(gone, falls) { const s = this.all.find(s => s.stone.base === "out"), left = s && !this.sleeps && s.stone.since >= 0 ? OUT - s.stone.since : 0, end = () => { if (this.off) return; this.stops(); gone() }; if (left <= 0) return end(); const at = (when, f) => setTimeout(() => { if (!this.off) f() }, Math.max(0, when - s.stone.since) * 1000)
+    const hush = falls?.(SHUT - s.stone.since); this.box.classList.add("over"); at(SHUT, () => { this.falls(s, 7); this.goes() }); at(ROOM, () => { this.box.classList.add("gone"); hush?.((OUT - ROOM) * 1000) }); setTimeout(end, left * 1000); return end }
   stops() { this.off = true; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0 }
 }

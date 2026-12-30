@@ -23,7 +23,7 @@ export class Hands {
   // The files take this page: nothing stays held, and nothing goes on listening
   ends() { this.covers = null; this.lets(); this.stones?.stops(); document.removeEventListener("visibilitychange", this.unseen); this.board?.ends?.() }
   show(s) {
-    if (s.state !== "on" && s.state !== "again") { this.lets(); if (this.box) { this.covering(false); const b = this.box; this.went = this.stones.leaves(() => b.remove()) } this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
+    if (s.state !== "on" && s.state !== "again") { this.lets(); if (this.box) { this.covering(false); const b = this.box; this.went = this.stones.leaves(() => b.remove(), left => this.shuts(left)) } this.box = null; return } this.s = s; const can = x => (s.steer || []).includes(x)
     const fresh = !this.box; if (fresh) {
       this.went?.(); this.went = null; this.had = this.noted = this.hand = ""; this.used = this.android = false; this.what = el("b"); this.how = el("span"); this.says = el("p"); this.map = el("div", {class: "map"}); this.first = el("em"); this.others = btn(this.first, () => this.maps(1 - this.nth)); this.others.addEventListener("pointerdown", e => e.stopPropagation()); this.maps(0); this.tells = el("div", {class: "tells"}, this.map, this.says); this.pad = el("div", {class: "pad_"}, this.tells); this.track(this.pad)
       this.which = [["mouse", "Mouse"], ["pad", "Xbox controller"]].map(([h, w]) => { const b = btn(says(w).w, () => Shell.seeing({hand: h})); b.dataset.hand = h; return b }); this.turn = el("div", {class: "turn"}, this.which)
@@ -39,6 +39,8 @@ export class Hands {
     if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
     if (s.hand === "mouse" && this.hand === "pad") this.keyboard = true; this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs()
   }
+  // The door behind "Leave" is heard as it falls shut. When there's no time left to be exact, it's silent
+  shuts(left) { if (left < .15) return; const t = Shell.clock() + left * 1000, all = [this.onSound?.("door", 1, undefined, t), this.onSound?.("latch", 1, undefined, t + 35)]; return fade => { for (const id of all) if (id != null) Shell.hush?.(id, fade) } }
   // Every button of this page is a stone, see press.js. From right to left, and what's not there leaves its place free: so nothing ever moves away from under a finger
   laid() {
     const r = this.stones = new Row(this.box), top = {top: true}, S = this.S = {hand: new Halves(), eye: new Stone(["glide", "stoop", "hang"], {between: "flap"}), ear: new Stone(["roar", "hush"], {between: "roar1", red: true, on: true}), out: new Stone(["out"]), other: new Stone(["holes", "holes1"], {between: ["holes_r", "holes_l", "holes_n"], walks: true}), way: new Stone(["play", "desk"], {between: ["play1", "desk1", "handup"]}), keys: [new Stone(["burst"]), new Stone(["next1", "next2", "next0"], {walks: true, at: true}), new Stone(["pane"])], type: new Stone(["type"], {red: true})}, [esc, tab, windows, more, slot] = this.letters

@@ -13,10 +13,10 @@ const mixed = new Map(), mix = (a, b, t) => { const k = a + b + t; let v = mixed
 // A sign as fields of dots, two dots of air round it. inn: how far a dot lies from its edge
 const kept = {}
 export function sign(name) {
-  if (kept[name]) return kept[name]; const thing = THINGS[name], l = BEASTS[name] || thing || [""], W = Math.max(...l.map(r => r.length)) + 4, H = l.length + 4, f = k => { const m = new Uint8Array(W * H); l.forEach((r, y) => [...r].forEach((c, x) => { if (k.includes(c)) m[(y + 2) * W + x + 2] = 1 })); return m }, body = f("#xfoed"), inn = new Float32Array(W * H)
+  if (kept[name]) return kept[name]; const thing = THINGS[name], l = BEASTS[name] || thing || [""], W = Math.max(...l.map(r => r.length)) + 4, H = l.length + 4, f = k => { const m = new Uint8Array(W * H); l.forEach((r, y) => [...r].forEach((c, x) => { if (k.includes(c)) m[(y + 2) * W + x + 2] = 1 })); return m }, body = f("#xfoeds"), inn = new Float32Array(W * H)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (body[y * W + x]) { let d = 6; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (x + i < 0 || y + j < 0 || x + i >= W || y + j >= H || !body[(y + j) * W + x + i]) d = Math.min(d, Math.hypot(i, j)); inn[y * W + x] = d }
   let top = H, low = 0; for (let i = 0; i < body.length; i++) if (body[i]) { const y = i / W | 0; top = Math.min(top, y); low = Math.max(low, y) }
-  return kept[name] = {name, w: W, h: H, body, line: f("xf"), hot: f("o"), fold: thing ? null : f("f"), eyes: thing ? null : f("e"), far: thing ? null : f("d"), inn, top, low, at: (m, x, y) => x >= 0 && y >= 0 && x < W && y < H ? m[y * W + x] : 0}
+  return kept[name] = {name, w: W, h: H, body, line: f("xf"), hot: f("o"), fold: thing ? null : f("f"), eyes: thing ? null : f("e"), far: thing ? null : f("ds"), seam: thing ? null : f("s"), inn, top, low, at: (m, x, y) => x >= 0 && y >= 0 && x < W && y < H ? m[y * W + x] : 0}
 }
 // A part of a stone: {name, x0, x1, near: a finger is close, down: how far it's pushed in, blood: how full its sign is, blaze: how it burns under the finger, give: its neighbour was struck, moon: lightning behind him, ink: how much is written, off: there's nothing to be had}
 export const STATE = {calm: {}, touched: {near: 1}, pressed: {near: 1, down: 1, blood: 1, blaze: 1}, on: {blood: 1, ink: 1}, off: {off: true}}
@@ -55,7 +55,7 @@ export function slab(w, h, parts, {seed = 1, word = true, base = 5.3, cx = null,
           if (back && !l) c = near ? BLOOD.deep : r < 1.5 ? "d8283c" : "a01c30"; if (q.blaze > 0 && !l) c = mix(c, near || dk ? HEART[3] : r < 1.5 ? "ffffff" : HEART[5], q.blaze * .42)
         } else if (q.moon > 0 && o) c = mix("2f2a38", r > 2.4 ? "f4f1ff" : "b9b4d6", q.moon)
         else if (off) c = dk || l ? DEAD[0] : soft(x * .5 + seed, y * .5) > .55 ? DEAD[4] : DEAD[Math.round(clamp(2 + (dot - LZ) * 4, 0, 5))]
-        else { const n = Math.round(l ? 0 : S.eyes ? clamp((S.at(S.far, a, b) ? 2.5 : 4) + (dk ? -1.6 : S.at(S.body, a + 1, b) && S.at(S.body, a, b + 1) ? 0 : 1), 1, 5) : dk && !o ? 0 : clamp(3.1 + (dot - LZ) * 5 + (o ? 1.4 : 0) + (r > 2 ? .4 : 0), 1, 5)); c = S.eyes && o ? mix("c4b097", "fff3dc", q.near) : mix(BONE[n], NEAR[n], q.near) }
+        else { const n = Math.round(l ? 0 : S.seam?.[b * S.w + a] ? 2 : S.eyes ? clamp((S.at(S.far, a, b) ? 2.5 : 4) + (dk ? -1.6 : S.at(S.body, a + 1, b) && S.at(S.body, a, b + 1) ? 0 : 1), 1, 5) : dk && !o ? 0 : clamp(3.1 + (dot - LZ) * 5 + (o ? 1.4 : 0) + (r > 2 ? .4 : 0), 1, 5)); c = S.eyes && o ? mix("c4b097", "fff3dc", q.near) : mix(BONE[n], NEAR[n], q.near) }
       } else {
         // the face is calm, its edges make it a stone
         let t = T[y * w + x] - (cloud(x * .06 + seed * 3, y * .1) > .66 ? 1 : 0) + clamp((dot - LZ) * 5, -2, 2.4) + q.near * .7 - (off ? 1.2 : 0) - q.down * .8; if (inSlot(x, y)) t = 2; if (dk) t = Math.min(t, 1); if (q.down > .5 && y < 3) t = Math.min(t, y < 2 ? 0 : 1)
