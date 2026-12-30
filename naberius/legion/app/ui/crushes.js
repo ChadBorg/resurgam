@@ -11,15 +11,15 @@ const {round} = Math, mix = (a, b, k) => a + (b - a) * k, q = (v, n) => round(v 
 export const FROM = {elbow: [35.9, -40], wrist: [15, -57], roll: 20}, DOWN = {elbow: [37, -42], wrist: [16, -46], roll: 4}
 // The crunches: when each hits, how the hand stands broken, for how long, and to which sizes it's pressed straight again. Every time it's something else that breaks, and they come faster and faster
 export const HITS = [
-  {at: 18, long: 6, roll: -14, broken: {cuff: 1.25, back: 1.7, f: [1.75, 1.75, 1.75, 1.75], thumb: 1.7, shut: .5, wrist: 1}, then: {cuff: 1.2, back: 1.6, f: [1.7, 1.7, 1.7, 1.7], thumb: 1.65, shut: .2}, sounds: [["bone1", 1], ["split", .7]]},
-  {at: 30, long: 5, roll: -6, broken: {cuff: 1.15, back: 1.25, f: [1.65, 1.6, 1.6, 1.6], thumb: 1.5, slip: 3, spread: 10, fold: 24, old: .5}, then: {cuff: 1.12, back: 1.2, f: [1.55, 1.5, 1.5, 1.5], thumb: 1.3, spread: 3, fold: 6, old: .5}, sounds: [["ribs", 1], ["wet", .8]]},
-  {at: 40, long: 4, roll: 0, broken: {cuff: 1.08, back: 1.15, f: [1.5, 1.4, 1.4, 1.4], thumb: 1, snap: [122, 0, 0, 0], old: .3}, then: {cuff: 1.06, back: 1.12, f: [1.05, 1.35, 1.35, 1.35], thumb: 1, old: .3}, sounds: [["joint8", 1], ["wet", .6]]},
-  {at: 48, long: 3, roll: 2, broken: {cuff: 1.04, back: 1.1, f: [1.05, 1.3, 1.3, 1.3], thumb: 1, snap: [0, -52, 0, 0], old: .3}, then: {cuff: 1.02, back: 1.08, f: [1, 1.05, 1.25, 1.25], thumb: 1, old: .2}, sounds: [["joint6", 1], ["bone3", .8]]},
-  {at: 54, long: 4, roll: 4, broken: {cuff: 1, back: 1.05, f: [1, 1, 1.2, 1.2], thumb: 1, snap: [0, 0, -40, -95], old: .2}, then: {cuff: 1, back: 1.02, f: [1, 1, 1.05, 1.05], thumb: 1, old: .2}, sounds: [["splinter", 1], ["bone4", 1]]}]
+  {at: 18, long: 6, roll: -14, broken: {cuff: 1.25, back: 1.7, f: [1.75, 1.75, 1.75, 1.75], thumb: 1.7, shut: .5, wrist: 1}, then: {cuff: 1.2, back: 1.6, f: [1.7, 1.7, 1.7, 1.7], thumb: 1.65, shut: .2}},
+  {at: 30, long: 5, roll: -6, broken: {cuff: 1.15, back: 1.25, f: [1.65, 1.6, 1.6, 1.6], thumb: 1.5, slip: 3, spread: 10, fold: 24, old: .5}, then: {cuff: 1.12, back: 1.2, f: [1.55, 1.5, 1.5, 1.5], thumb: 1.3, spread: 3, fold: 6, old: .5}},
+  {at: 40, long: 4, roll: 0, broken: {cuff: 1.08, back: 1.15, f: [1.5, 1.4, 1.4, 1.4], thumb: 1, snap: [122, 0, 0, 0], old: .3}, then: {cuff: 1.06, back: 1.12, f: [1.05, 1.35, 1.35, 1.35], thumb: 1, old: .3}},
+  {at: 49, long: 3, roll: 2, broken: {cuff: 1.04, back: 1.1, f: [1.05, 1.3, 1.3, 1.3], thumb: 1, snap: [0, -52, 0, 0], old: .3}, then: {cuff: 1.02, back: 1.08, f: [1, 1.05, 1.25, 1.25], thumb: 1, old: .2}},
+  {at: 55, long: 4, roll: 4, broken: {cuff: 1, back: 1.05, f: [1, 1, 1.2, 1.2], thumb: 1, snap: [0, 0, -40, -95], old: .2}, then: {cuff: 1, back: 1.02, f: [1, 1, 1.05, 1.05], thumb: 1, old: .2}}]
 //   CLAMPS: the ribs snap shut on his arm. FITS: it has its size. SILENT: the last breath, and nothing else. MAD: he looks up. LIFTS: the glove leaves the book. UP: it's beside his face. FIST: all of them are in. STANDS: the one comes up. DROPS: he has had enough. SHRUGS: he couldn't care less, and takes the book
-export const CLAMPS = 10, FITS = 60, SILENT = 82, MAD = 98, LIFTS = MAD + 4, UP = LIFTS + 10, FIST = UP + 12, STANDS = FIST + 5, DROPS = STANDS + 25, SHRUGS = DROPS + 6, ENDS = DROPS + 12
+export const CLAMPS = 10, FITS = 61, SILENT = 83, MAD = 98, LIFTS = MAD + 4, UP = LIFTS + 10, FIST = UP + 12, STANDS = FIST + 5, DROPS = STANDS + 25, SHRUGS = DROPS + 6, ENDS = DROPS + 12
 //   his heads: [from which picture, s.howl, s.mad, s.bored]. Up with every bone, and down again without one step left out
-const HEADS = [[0], [18, {k: .25}], [30, {k: .5}], [40, {k: .75}], [47, {k: .87}], [54, {k: 1}], [75, {k: .87, over: 1}], [77, {k: .75, over: 1}], [79, {k: .5, over: 1}], [SILENT, {k: .25, over: 1}], [MAD, null, .25], [MAD + 3, null, .5], [STANDS - 2, null, 1], [DROPS + 2, null, .5], [DROPS + 5, null, 0, .5], [DROPS + 8, null, 0, 1]]
+const HEADS = [[0], [HITS[0].at, {k: .25}], [HITS[1].at, {k: .5}], [HITS[2].at, {k: .75}], [HITS[3].at - 1, {k: .87}], [HITS[4].at, {k: 1}], [SILENT - 7, {k: .87, over: 1}], [SILENT - 5, {k: .75, over: 1}], [SILENT - 3, {k: .5, over: 1}], [SILENT, {k: .25, over: 1}], [MAD, null, .125], [MAD + 1, null, .25], [MAD + 3, null, .375], [MAD + 4, null, .5], [STANDS - 2, null, 1], [DROPS + 2, null, .5], [DROPS + 5, null, 0, .5], [DROPS + 8, null, 0, 1]]
 //   how the glove leaves the book and rises: [from which picture, elbow, wrist, how it's turned]. First it presses down, then the elbow goes out and the hand follows it
 const RISE = [[LIFTS, [37, -42], [16, -45], 0], [LIFTS + 2, [40, -42], [20, -50], 14], [LIFTS + 4, [46, -42], [30, -56], 30], [LIFTS + 6, [53, -43], [43, -62], 48], [LIFTS + 8, [59, -45], [55, -69], 66]]
 //   and up there: [from which picture, wrist, how far it leans, little finger, ring, the one, first, thumb, claws]
@@ -47,12 +47,14 @@ export function crushing(n) {
   const [, howl, mad = 0, bored = 0] = last(HEADS, n), k = howl?.k
   return {arm, iron, howl: howl ? {...howl, on: k === 1 ? [0, 1, 2, 1][(n >> 1) % 4] : (n >> 2) % 3, shake: hurts ? [0, 1, 0, -1][n % 4] : 0} : null, mad, madOn: mad === 1 ? (n >> 2) % 2 : 0, bored, hurts, looks: n < CLAMPS, wince: n >= CLAMPS && n < HITS[0].at, clenches: n >= HITS[0].at - 2 && n < SILENT, scores: n < 22 ? 0 : n < 33 ? .25 : n < 43 ? .5 : n < 56 ? .75 : 1, grinds: hurts ? [0, 0, 1, 1][n % 4] : 0, breath: hurts ? (n >> 1) % 2 : n > SILENT && n < DROPS ? (n >> 2) % 2 : 0, sag: since < 2 && n < FITS ? 1 : 0}
 }
-//   what one hears and what the hand that holds the device feels: [picture, sound, how loud, feel]
-export const SAYS = [[7, "thud", .8, "thud"], [CLAMPS, "bite", 1, "thud"], [CLAMPS + 1, "beat", .8], ...HITS.flatMap(h => h.sounds.map(([s, v], i) => [h.at, s, v, i ? undefined : "pulse"])), [HITS[2].at + 1, "howl", 1], [SILENT + 2, "breath", 1], [SILENT + 6, "drop", .6], [SILENT + 12, "drop", .4], [LIFTS + 2, "cloth", .6], [UP + 5, "joint1", .7], [UP + 8, "joint2", .75], [UP + 11, "joint3", .8], [FIST, "joint4", .85], [STANDS + 1, "bone2", 1, "tap"], [STANDS + 9, "huff", .4], [DROPS + 5, "cloth", .5], [SHRUGS, "huff", 1]]
+//   what one hears, and what the hand that holds the device feels. n: in which picture, much: how loud. Each of the five breaks sounds different; after the howl there's nothing but his breath and what drips
+export const SAYS = [{n: 7, snd: "thud", much: .5, feel: "thud"}, {n: CLAMPS, snd: "clamps", much: 1, feel: "thud"}, {n: CLAMPS + 1, snd: "beat", much: .4},
+  {n: HITS[0].at, snd: "breaks1", much: 1, feel: "pulse"}, {n: HITS[0].at + 1, snd: "split", much: .6}, {n: HITS[1].at, snd: "breaks2", much: 1, feel: "pulse"}, {n: HITS[1].at + 1, snd: "wet", much: .8}, {n: HITS[2].at, snd: "breaks3", much: 1, feel: "pulse"}, {n: HITS[2].at + 1, snd: "howl", much: 1}, {n: HITS[2].at + 2, snd: "wet", much: .3}, {n: HITS[3].at, snd: "breaks4", much: 1, feel: "pulse"}, {n: HITS[4].at, snd: "breaks5", much: 1, feel: "pulse"},
+  {n: SILENT + 3, snd: "breath", much: 1}, {n: SILENT + 7, snd: "drop", much: .7}, {n: SILENT + 13, snd: "drop", much: .5}, {n: LIFTS + 2, snd: "cloth", much: .5}, {n: UP + 5, snd: "knuckle1", much: .8}, {n: UP + 8, snd: "knuckle2", much: .85}, {n: UP + 11, snd: "knuckle3", much: .9}, {n: FIST, snd: "knuckle4", much: 1}, {n: STANDS + 1, snd: "stands", much: 1, feel: "tap"}, {n: DROPS + 5, snd: "cloth", much: .4}, {n: SHRUGS, snd: "huff", much: 1}]
 // One picture of it, given to the room
 export function shows(s, n) {
   const c = crushing(n), {what, elbow, wrist, roll, up = false} = c.arm; set(s.armR, elbow, wrist, what, {roll, up, free: false, how: 0}); s.iron = c.iron; s.scores = c.scores; s.sag = c.sag; s.chest = c.breath
-  for (const [k, v] of [["howl", c.howl], ["mad", c.mad], ["madOn", c.madOn], ["bored", c.bored], ["still", c.hurts || n < FITS ? .5 : 0]]) if (v) s[k] = v; else delete s[k]
+  for (const [k, v] of [["howl", c.howl], ["mad", c.mad], ["madOn", c.madOn], ["bored", c.bored], ["still", n < SILENT ? .5 : n < MAD ? .9 : n < SHRUGS ? .4 : 0]]) if (v) s[k] = v; else delete s[k]
   if (c.looks) { Object.assign(s.mid, {down: 1, look: 0, lid: .2, read: 0, wince: 0, jaw: 0}); Object.assign(s.left, {look: 1, tip: -6, ear: 0, lid: 0}); Object.assign(s.right, {look: 1, tip: -4, ear: 0, lid: 0}) } else if (c.wince) { Object.assign(s.mid, {wince: 1, jaw: .2}); s.left.ear = s.right.ear = 1 }
   set(s.armL, LIE.elbow, [LIE.wrist[0] - c.grinds, LIE.wrist[1]], "lie", {wide: c.clenches ? 1 : 0, free: false, roll: 0})
 }
@@ -61,7 +63,7 @@ export function* crushes(me) {
   const {s} = me; s.staff = null; s.gone_staff = true; s.act = s.near = s.band = null; s.hush = 0; me.up = true; delete s.huff
   for (let n = 0; n < ENDS; n++) {
     me.t = 2100 + n; shows(s, n); if (n === STANDS + 9) puff(me, 43, -93); if (n === SHRUGS) puff(me, 4, -96)
-    for (const [t, sound, much, feel] of SAYS) if (t === n) { me.onSound?.(sound, much); if (feel) me.onFeel?.(feel) } yield 1
+    for (const e of SAYS) if (e.n === n) { me.onSound?.(e.snd, e.much); if (e.feel) me.onFeel?.(e.feel) } yield 1
   }
   yield* takes(me)
 }

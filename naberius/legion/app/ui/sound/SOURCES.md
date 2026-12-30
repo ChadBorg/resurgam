@@ -6,6 +6,7 @@ Made by our own code out of noise and three recordings that belong to everybody 
 - `cries`, the cry behind the wall, is made of noise of our own and of `breath2` and `rips`; `growl`, the stone that grinds before it gives way, of `stone`, `rips`, `coils` and `cries`, slowed down
 - The revolver (`boom`, `click`, `latch`, `wet`, `beat`, `screech`, `choke`, `huff`): noise and the same steps in stone, nothing else. How a real shot rises and falls was only measured on one
 - The sword (`joint1` to `joint8`, `shriek`, `ribs`, `strikes`, `bite`, `whips`, `sings`, `slices`): noise and the same steps in stone, nothing else. How a joint cracks was only measured, on two recordings
+- The howl (`howl`), when the glove crushes his hand: noise and pulses out of our own code, a throat, a mouth and the cave, no recording. How high a wolf howls and how his voice breaks was only measured, on one recording
 - The chop (`falls`, `cleft`, `loose`, `eats`, `takes`): noise, the same steps in stone, and in `eats` the dry grass and the dictionary, crushed. `takes` is the swell out of `dark`
 - The grand staff borrows from the sword (`joint2`, `joint4`, `joint6`, `shriek`, `bite`, `whips`) and from the revolver (`wet`, `choke`). Its heart (`throb`) is the revolver's `beat` with what one hears of a heart from close by over it, its two valves: noise, and a little of `wet`. All of it noise and the same steps in stone, nothing else
 
