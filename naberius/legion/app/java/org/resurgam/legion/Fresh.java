@@ -39,6 +39,8 @@ final class Fresh {
     private volatile int percent;                       // how much of the one that comes is here
     private String step = "", words = "";               // "", fetching, ready, asks, putting
     private boolean away;                               // words are only about the PC being off or out of reach. Nothing is broken then
+    private int failed;                                 // words are about putting this one in, and not about finding or fetching it
+    private String why = "", reason = "";               // then: what that means for the owner, and what Android said
     private boolean wanted;                             // the owner said now, and something was still under way
     private long later;
     private boolean begun, waits;                       // waits: it lay here already when the app was opened, so leaving didn't bring it in
@@ -66,7 +68,7 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "proven", phone.kept("returned").equals("did"), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "away", away, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "proven", phone.kept("returned").equals("did"), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "away", away, "failed", failed, "why", why, "reason", reason, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
     }
 
     private void step(String step, String words) {
@@ -74,7 +76,14 @@ final class Fresh {
     }
 
     private void step(String step, String words, boolean away) {
+        step(step, words, away, 0, "", "");
+    }
+
+    private void step(String step, String words, boolean away, int failed, String why, String reason) {
         synchronized (this) {
+            this.failed = failed;
+            this.why = why;
+            this.reason = reason;
             this.step = step;
             this.words = words;
             this.away = away;
@@ -310,11 +319,12 @@ final class Fresh {
             phone.keep("now", "");
             String why = f.isFile() ? phone.fits(f, have) : "The new version isn't there any more.";
             if (!why.isEmpty()) {
+                int n = have;
                 f.delete();
                 synchronized (this) {
                     have = 0;
                 }
-                step("", why);
+                step("", why, false, n, "", "");
                 return;
             }
             step("putting", "");
@@ -324,7 +334,7 @@ final class Fresh {
             } catch (IOException | RuntimeException e) {
                 phone.log("fresh: " + e.getClass().getSimpleName());
                 phone.keep("page", "");
-                step("ready", "Android didn't take the new version. It's tried again later.");
+                step("ready", "Android didn't take the new version. It's tried again later.", false, have, "", "");
             }
         }
     }
@@ -335,14 +345,15 @@ final class Fresh {
         switch (what) {
             case "asks": step("asks", "Android asks whether the new version may go in."); break;
             case "no": step("ready", ""); break;
-            case "full": step("ready", "There isn't enough room here for the new version."); break;
+            case "full": step("ready", "There isn't enough room for " + name(have) + ".", false, have, "Make some room on this device, then press Apply again.", ""); break;
             default:
+                int n = have;
                 synchronized (this) {
                     bad = have;
                     file(have).delete();
                     have = 0;
                 }
-                step("", "Android didn't take the new version (" + what + ").");
+                step("", "Android refused " + name(n) + ". You still have " + name(number) + ".", false, n, "Nothing is lost, Legion runs as before. Check again fetches it once more. If Android refuses it again, tell Claude:", what);
         }
     }
 

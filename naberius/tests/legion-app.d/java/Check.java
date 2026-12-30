@@ -1139,7 +1139,7 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "failed", 0, "why", "", "reason", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
         want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").toString(), Text.object("ok", true, "words", "Nothing newer. This is 1.0.1.").toString());
         world.ask("reach", "yes", false);
@@ -1260,10 +1260,11 @@ public final class Check {
         shell.fresh.said("no");
         want("a no to Android's own question: it waits", step(), "ready");
         shell.fresh.said("full");
-        want("Android has no room: that is something broken", version().optString("words") + version().optBoolean("away", true), "There isn't enough room here for the new version.false");
-        want("checked again: that's over, and it's still ready", top.ask("update", "what", "look").optString("words") + version().optString("words") + step(), "1.0.5 is ready.ready");
+        want("Android has no room: that is something broken", version().optString("words") + version().optBoolean("away", true) + version().optInt("failed"), "There isn't enough room for 1.0.5.false5");
+        want("checked again: that's over, and it's still ready", top.ask("update", "what", "look").optString("words") + version().optString("words") + step() + version().optInt("failed"), "1.0.5 is ready.ready0");
         shell.fresh.said("it's signed by somebody else");
-        want("Android doesn't take it: gone, and said", version().optString("words") + lies(), "Android didn't take the new version (it's signed by somebody else).[]");
+        want("Android doesn't take it: gone, and said which one, what they have now and what to do", version().optString("words") + lies() + version().optInt("failed") + version().optString("why") + version().optString("reason"),
+                "Android refused 1.0.5. You still have 1.0.2.[]5Nothing is lost, Legion runs as before. Check again fetches it once more. If Android refuses it again, tell Claude:it's signed by somebody else");
 
         // the app is ended in the middle of all that
         world.ask("fresh", "number", 6, "size", 500_000);

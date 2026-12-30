@@ -41,7 +41,7 @@ case "${1:-all}" in
         run foot -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/foot.js || bad=1
         [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep}.png "${OUT}/" || bad=1; } ;;&
     version|all) run version -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/version.js || bad=1
-        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/[1-9]-*.png "${OUT}/" || bad=1; } ;;&
+        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{[1-9],10}-*.png "${OUT}/" || bad=1; } ;;&
     ear|all) run ear -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/ear.js || bad=1 ;;
     rare) run rare legion-app-desk bash /tests/inside.sh rare "${2:-24}" || bad=1 ;;
     desk) out="$(realpath -m "${OUT:-legion-app-pictures}")"; mkdir -p "${out}"; script="$(realpath "${2:-${here}/legion-app.d/look.js}")"
