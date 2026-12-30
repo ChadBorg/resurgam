@@ -1213,6 +1213,17 @@ def tale():
     seen, _ = play(two, 80, all_); want("one letter for each device", (names(seen), [s[2] for s in seen if s[0] == "done"]), (whole[:-1] + whole, [1, 2]))
     seen, _ = play({}, 30, sleepy=lambda: True); want("nobody there: he sleeps", names(seen), ["nod"])
     awake = []; seen, _ = play({}, 60, lambda t, jobs: awake.append(1) if t > 30 else None, sleepy=lambda: not awake); want("and wakes up", names(seen), ["nod", "wake", "read"])
+    def nods(at, sent):                         # he reads, then nods off. at: how far he is with that when somebody touches something, or sends something. How long he takes over the rest of it
+        jobs, now, begun, asleep = {}, 1000., None, True; teller = T.Tale(cave, lambda: jobs, lambda j: .5, lambda: now > 1002 and asleep); teller.now(now)
+        while now < 1060:
+            now += 1 / 30; teller.now(now)
+            if teller.name.startswith("nod"):
+                begun = begun or (teller.name, now); long_ = cave.films[teller.name].long / T.RATE
+                if now - begun[1] >= at * long_ and not (jobs or not asleep): when, left = now, long_ * (1 - at); jobs.update({"a": job(part=.5)} if sent else {}); asleep = sent
+            elif begun: return teller.name, now - when < left / 3 + .3
+        return teller.name, None
+    for at in (.02, .5, .9):
+        want(f"touched when he has nodded off {at:.0%}: he wakes, soon", nods(at, False), ("wake", True)); want(f"something sent when he has nodded off {at:.0%}: he wakes for it, soon", nods(at, True), ("wake", True))
 
 
 def habits():

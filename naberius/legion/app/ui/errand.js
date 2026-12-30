@@ -170,8 +170,18 @@ export function* idles(me) {
   const {s} = me, L = s.armL, m = s.mid; yield* closes(me); yield* lays(me)
   yield P(14); for (const i of [1, 2, 4]) { L.loose = i; yield 2 } for (const [e, w, n] of [[[55, -54], [22, -68], 3], [[57, -54], [36, -66], 3], [[59, -55], [46, -61], 2]]) { set(L, e, w, n > 2 ? "rests" : "swing", {loose: 4}); yield n } set(L, [60, -56], [53, -52], "lie", {wide: 1}); yield 2; set(L, [59, -54.4], [52.4, -46.6], "lie", {wide: 1}); yield 3; L.wrist = [52.4, -45.6]; m.read = 0; m.down = 0; m.lid = 0
 }
-export function* sleeps(me) { const {s} = me; if (!s.book.edge) yield* idles(me); me.hush("left", "right", "armR", "mid"); yield P(60); for (const [d, l] of [[.3, .5], [.6, .5], [1, 1]]) { s.mid.down = d; s.mid.lid = l; yield 14 } for (const [h, tip] of [[s.right, 12], [s.left, -14]]) { h.lid = .5; yield 10; h.tip = tip; h.y = h === s.left ? -3 : 0; h.lid = 1; yield 16 } me.asleep = true }
-export function* wakes(me) { const {s} = me; me.asleep = false; s.right.lid = 0; s.right.ear = -.6; s.right.tip = 6; yield 5; s.right.ear = 0; s.mid.lid = .4; s.mid.down = .5; yield 4; s.left.lid = .5; s.left.tip = -10; s.left.y = -4; s.mid.down = 0; s.mid.lid = 0; yield P(26); yield* takesUp(me); yield* resumes(me) }
+// called: somebody wants him after all. He nods no further, and is only asleep if a head has sunk already
+export function* sleeps(me, called = () => false) {
+  const {s} = me, still = function* (n) { while (n-- > 0 && !called()) yield 1; return called() }; me.dozes = true
+  try {
+    if (!s.book.edge) yield* idles(me); me.hush("left", "right", "armR", "mid"); if (yield* still(P(60))) return
+    me.asleep = true; for (const [d, l] of [[.3, .5], [.6, .5], [1, 1]]) { s.mid.down = d; s.mid.lid = l; if (yield* still(14)) return } for (const [h, tip] of [[s.right, 12], [s.left, -14]]) { h.lid = .5; if (yield* still(10)) return; h.tip = tip; h.y = h === s.left ? -3 : 0; h.lid = 1; if (yield* still(16)) return }
+  } finally { me.dozes = false }
+}
+// somebody wants him: the Nose's ear is up at once, whatever his hands are still at
+export function* pricks(me) { const h = me.s.right; h.ear = -.6; yield 5; h.ear = 0 }
+export function* lifts(me) { const {s} = me; me.asleep = false; me.hush("left", "right", "mid"); s.right.lid = 0; s.right.ear = -.6; s.right.tip = 6; yield 5; s.right.ear = 0; s.mid.lid = .4; s.mid.down = .5; yield 4; s.left.lid = .5; s.left.tip = -10; s.left.y = -4; s.mid.down = 0; s.mid.lid = 0 }
+export function* wakes(me) { yield* lifts(me); yield P(26); yield* takesUp(me); yield* resumes(me) }
 // From the arm of the chair back to the book
 export function* takesUp(me) { const L = me.s.armL; if (L.what === "lie") for (const [e, w, what, n] of [[[60, -56], [53, -52], "lie", 2], [[59, -55], [46, -61], "swing", 2], [[57, -54], [36, -66], "rests", 3], [[55, -54], [22, -67], "rests", 3]]) { set(L, e, w, what, what === "lie" ? {wide: 1} : {loose: 4}); yield P(n) } yield* opens(me) }
 // ---- one after the other, to look at
