@@ -25,6 +25,9 @@ final class Carrier {
     static long REST = 60000;                                   // milliseconds, twice as long each time: until a file that couldn't be saved is fetched once more
     private static final int TRIES = 2;                         // so often it is fetched for nothing. After that the owner says when: each time may cost the whole file
     private static final long SPARE = 200 << 20;                // so much stays free
+    private static final int LANDED = 60, UNTOLD = 300;         // of what is here, so many are kept in mind; so many the PC hasn't heard of yet. It has 300 open ones itself at most
+    private static final int TELLS = 8;                         // so often it is told in a row, 1, 2, 4 ... 60 seconds apart. Then again when the PC is back, when the app is opened, or with the next one
+    private static final long DAYS = 30L * 24 * 3600 * 1000;    // after that nobody waits for it any more
     static final Set<String> PROGRAMS = new HashSet<>(java.util.Arrays.asList(("apk apks xapk aab exe msi bat cmd com scr pif ps1 psm1 vbs vbe js jse wsf wsh hta lnk url reg dll cpl jar "
             + "sh bash desktop appimage flatpakref run").split(" ")));
 
@@ -92,7 +95,8 @@ final class Carrier {
     private final Home home;
     private final Map<String, Load> loads = new LinkedHashMap<>();      // waiting and running
     private final Map<String, JSONObject> landed = new LinkedHashMap<>();       // what is here, for opening it
-    private final Set<String> telling = java.util.concurrent.ConcurrentHashMap.newKeySet();      // what the PC is just being told once more
+    private final Set<String> telling = java.util.concurrent.ConcurrentHashMap.newKeySet();      // what the PC is just being told
+    private Halt teller;                                        // whoever tells it what it hasn't heard yet. null: nobody
     private final Map<String, Load> rests = new LinkedHashMap<>();      // old ones that couldn't be fetched. The PC goes on telling of them
     private final ArrayDeque<Load> queue = new ArrayDeque<>(), parked = new ArrayDeque<>();
     private int running;
@@ -156,8 +160,16 @@ final class Carrier {
         JSONArray a = new JSONArray(), b = new JSONArray(), c = new JSONArray();
         for (Load l : loads.values()) a.put(l.note());
         for (Load l : rests.values()) c.put(l.note());
-        while (landed.size() > 60) landed.remove(landed.keySet().iterator().next());
-        for (JSONObject o : landed.values()) b.put(o);
+        int told = 0, untold = 0;
+        for (JSONObject o : landed.values()) if (waits(o)) untold++; else told++;
+        for (java.util.Iterator<JSONObject> i = landed.values().iterator(); i.hasNext(); ) {
+            JSONObject o = i.next();                    // the oldest first
+            if (o.optBoolean("untold") ? untold <= UNTOLD : told <= LANDED) b.put(o);
+            else {
+                i.remove();
+                if (o.optBoolean("untold")) untold--; else told--;
+            }
+        }
         while (ends.size() > 60) ends.remove(ends.iterator().next());
         phone.keep("carry", Text.object("loads", a, "landed", b, "rests", c, "ends", new JSONArray(ends)).toString());
     }
@@ -188,9 +200,8 @@ final class Carrier {
                     });
                     continue;
                 }
-                if (landed.containsKey(j.optString("id"))) {
-                    JSONObject o = landed.get(j.optString("id"));
-                    tellAgain("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at")));
+                if (landed.containsKey(id)) {
+                    unheard(landed.get(id), false);
                     continue;
                 }
                 l = new Load();
@@ -205,16 +216,77 @@ final class Carrier {
         }
     }
 
-    /** It's here, but the PC doesn't know: it was cut off just then. */
-    private void tellAgain(String path, JSONObject what) {
-        if (!telling.add(path)) return;
+    /** It's here, and the PC goes on taking it for one that is still to come. */
+    private void unheard(JSONObject o, boolean old) {
+        if (telling.contains(o.optString("id"))) return;
+        synchronized (this) {
+            if (!o.optBoolean("untold")) Text.put(o, "untold", true, "old", old, "since", System.currentTimeMillis());
+        }
+        tells();
+    }
+
+    /** The PC is told of what is here until it has said that it knows. If it never heard, it would have it fetched once more after the next start. */
+    private synchronized void tells() {
+        if (teller != null) {
+            teller.nudge();
+            return;
+        }
+        if (unlinked || untold() == null) return;
+        final Halt halt = teller = new Halt();
         hands.execute(() -> {
-            try {
-                quietly(path, what);
-            } finally {
-                telling.remove(path);
+            int tries = 0;
+            for (JSONObject o; (o = next(halt, tries)) != null; ) {
+                if (told(o)) tries = 0;
+                else halt.sleep(Math.min(60000, 1000L << tries++));
             }
         });
+    }
+
+    /** Which one it is told of now. null: none any more, or not now. */
+    private synchronized JSONObject next(Halt halt, int tries) {
+        JSONObject o = unlinked || tries >= TELLS ? null : untold();
+        if (o != null) return o;
+        if (teller == halt) teller = null;
+        if (!unlinked && loads.isEmpty()) write();
+        return null;
+    }
+
+    private JSONObject untold() {
+        for (JSONObject o : landed.values()) if (waits(o) && !telling.contains(o.optString("id"))) return o;
+        return null;
+    }
+
+    /** Whether the PC still has to hear of this one. */
+    private static boolean waits(JSONObject o) {
+        long since = o.optLong("since"), now = System.currentTimeMillis();
+        if (o.optBoolean("untold") && since > now) Text.put(o, "since", now);           // the clock was put back
+        else if (now - since > DAYS) o.remove("untold");
+        return o.optBoolean("untold");
+    }
+
+    /** Tells the PC that this one is here. false: it hasn't heard it, or has no time for it just now. */
+    private boolean told(JSONObject o) {
+        String id, path;
+        JSONObject what;
+        synchronized (this) {
+            id = o.optString("id");
+            path = (o.optBoolean("old") ? "/took/" : "/look/copy/") + id;
+            what = o.optBoolean("old") ? Text.object("at", o.optString("at")) : Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at"));
+        }
+        telling.add(id);
+        try {
+            line.ask("POST", path, what, 10, new Halt());
+        } catch (Away e) {
+            return false;
+        } catch (No n) {
+            if (n.status >= 500 || n.status == 401 || n.status == 426 || n.status == 429) return false;        // any other no is its last word: it doesn't know this one any more
+        } finally {
+            telling.remove(id);
+        }
+        synchronized (this) {
+            o.remove("untold");                         // written down with the next one. If the app ends before that, the PC hears it twice, and that does nothing
+        }
+        return true;
     }
 
     /** Files that wait for the Thor and that Termux doesn't fetch: always all of them. */
@@ -228,7 +300,7 @@ final class Carrier {
                 there.add(id);
                 if (loads.containsKey(id)) continue;
                 if (landed.containsKey(id)) {
-                    tellAgain("/took/" + id, Text.object("at", landed.get(id).optString("at")));
+                    unheard(landed.get(id), true);
                     continue;
                 }
                 final Load rest = rests.get(id);
@@ -367,12 +439,14 @@ final class Carrier {
         queue.addAll(parked);
         parked.clear();
         for (Load l : loads.values()) l.halt.nudge();
+        tells();
         next();
     }
 
     /** The app was unlinked: everything ends and nothing half stays. */
     synchronized void end() {
         unlinked = true;
+        if (teller != null) teller.stop();
         for (Load l : loads.values()) l.halt.stop();
         queue.addAll(parked);
         for (Load l : queue) if (!l.ref.isEmpty() && !l.kind.equals("give")) phone.drop(l.ref);
@@ -644,11 +718,13 @@ final class Carrier {
             if (pull != null) pull.stop();
         }
         String name = phone.finish(l.ref, Text.clean(l.name), hidden ? 0 : old ? own(l.time) : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + (l.work ? "Workshop/" : "") + name;
+        JSONObject here = Text.object("id", l.id, "ref", l.ref, "name", name, "size", l.size, "at", at);
+        if (!hidden) Text.put(here, "untold", true, "old", old, "since", System.currentTimeMillis());
         synchronized (this) {
             loads.remove(l.id);
             if (unlinked) return;
             landed.remove(l.id);
-            landed.put(l.id, Text.object("id", l.id, "ref", l.ref, "name", name, "size", l.size, "at", at));
+            landed.put(l.id, here);
             write();
         }
         l.name = name;
@@ -660,8 +736,7 @@ final class Carrier {
         jobs.put(j, hidden || old, home.clock());
         home.changed();
         home.over(j);
-        if (old) quietly("/took/" + l.id, Text.object("at", at));
-        else if (!hidden) report(l, "done", at);
+        if (!hidden && !told(here)) tells();
         if (hidden && home.seen()) {
             String words = phone.show(l.ref, name, l.share);
             if (!words.isEmpty()) {
@@ -672,21 +747,13 @@ final class Carrier {
         }
     }
 
-    private String report(Load l, String state, String... at) throws Away, No {
-        JSONObject what = Text.object("done", l.done, "state", state);
-        if (at.length > 0) Text.put(what, "at", at[0]);
-        for (int go = 0; ; go++) {
-            try {
-                return line.ask("POST", "/look/copy/" + l.id, what, 10, l.halt).optString("state");
-            } catch (Away a) {
-                if (!state.equals("done")) throw a;
-                if (go > 3 || l.halt.on()) return "";           // it stays in "landed", so the PC hears it later
-                l.halt.sleep(1000L << go);
-            } catch (No n) {
-                if (n.status == 404) return state.equals("done") ? "" : "stopped";       // the PC has forgotten it
-                if (state.equals("done")) return "";
-                throw n;
-            }
+    /** How far it is. "stopped": then it isn't wanted any more. */
+    private String report(Load l, String state) throws Away, No {
+        try {
+            return line.ask("POST", "/look/copy/" + l.id, Text.object("done", l.done, "state", state), 10, l.halt).optString("state");
+        } catch (No n) {
+            if (n.status == 404) return "stopped";      // the PC has forgotten it
+            throw n;
         }
     }
 
