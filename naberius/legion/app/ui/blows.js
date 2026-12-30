@@ -4,6 +4,7 @@
 import {limb} from "./victim.js"
 import {MAT as M, Sheet, nearer} from "./paint.js"
 import {AT} from "./sleeve.js"
+import {arm as bare} from "./naberius.js"
 const {hypot, round, max, min, abs, atan2, cos, sin, PI} = Math, R = PI / 180, dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1]), unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], step = v => round(v / 4) * 4
 export const LONG = [36, 27]
 // One arm. S: his shoulder, F: the middle of his fist, z: how near he is, aim: which way what he holds goes through his fist (90 straight up), from: on which side of his fist the wrist is, in degrees, 0 to the right, 90 below; without it his hand goes on in one line from the forearm, as whoever strikes has it
@@ -33,7 +34,7 @@ function tube(E, W) {
   return s
 }
 const own = ({S, z, left}) => { const d = left ? -1 : 1, X = S[0] - d * AT[0] * z, Y = S[1] - AT[1] * z; return {X, Y, at: ([x, y]) => [d * (x - X) / z, (y - Y) / z]} }
-const cloth = (t, a) => { const {X, Y, at} = own(a); return t.lay(nearer(a.z, () => tube(at(a.E), at(a.W))), round(X * t.z), round(Y * t.z), a.left) }, claw = (t, a) => limb(a).hand(t)
+const cloth = (t, a) => { const {X, Y, at} = own(a); return t.lay(nearer(a.z, () => tube(at(a.E), at(a.W))), round(X * t.z), round(Y * t.z), a.left) }, claw = (t, a) => { if (!a.open) return limb(a).hand(t); const {X, Y, at} = own(a), elbow = at(a.E), wrist = at(a.W).map(round); return t.lay(nearer(a.z, () => bare({elbow, wrist, what: a.open, way: [wrist[0] - elbow[0], wrist[1] - elbow[1]]})), round(X * t.z), round(Y * t.z), a.left) }          // open: his hand on the way to the grip, one of those he has at his chair
 // The poses, and which picture each belongs to. far: the arm with the fist at the guard, near: the other one, always behind it on the same handle
 export const POSES = {
   A: {far: {S: [111, 90], F: [128, 134], aim: 112, bow: -1}, near: {S: [190, 94], F: [134, 150], aim: 112, bow: 1}, z: 1},
@@ -42,12 +43,12 @@ export const POSES = {
   C2: {far: {S: [187, 110], F: [140, 104], aim: 216, seen: .8}, near: {S: [201, 102], F: [153, 94], aim: 216, seen: .8}, z: .88},
   D: {far: {S: [195, 113], F: [140, 118], aim: 263, bow: .8, seen: .94}, near: {S: [205, 101], F: [142.5, 100], aim: 262, bow: .7, seen: .92}, z: .92}}
 // He draws it in before his chest: the elbow on that side goes back and out, and for two pictures the forearm points at us. The other hand comes across, slower at first
-const CLOSES = [[77, 146, 1, 1.24, 194, 139, .6], [80, 145, .8, 1.22, 191, 141.5, .67], [88, 142, .5, 1.17, 183, 145, .77], [101, 139, 0, 1.1, 171, 148.6, .88], [114, 136.6, -.45, 1.04, 158, 151, .96], [123, 135, -.85, 1.01, 147, 151.4, 1], [127, 134.2, -1, 1, 138, 150.8, 1]], lean = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
-const WAY = [...CLOSES.map(([x, y, bow, z, X, Y, seen], n) => [n, {far: {S: lean([115, 97], POSES.A.far.S, n / 6), F: [x, y], aim: 90 + n * 3.6, bow, z, seen: min(1, .86 + .035 * n), ...(!n && {from: 0})}, near: {S: lean([186, 93], POSES.A.near.S, n / 6), F: [X, Y], aim: 90 + n * 3.6, bow: 1, z: 1, seen, ...(n < 2 && {from: -90 + 24 * n})}, z: 1}]), [7, POSES.A],
+const CLOSES = [[77, 146, 1, 1.24, 194, 139, .6], [80, 145, .8, 1.22, 191, 141.5, .67], [88, 142, .5, 1.17, 183, 145, .77], [101, 139, 0, 1.1, 171, 148.6, .88], [114, 136.6, -.45, 1.04, 158, 151, .96], [123, 135, -.85, 1.01, 147, 151.4, 1], [127, 134.2, -1, 1, 138, 150.8, 1]], OPEN = ["hang", "hang", "swing", "swing", "turn", "turn"], lean = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+const WAY = [...CLOSES.map(([x, y, bow, z, X, Y, seen], n) => [n, {far: {S: lean([115, 97], POSES.A.far.S, n / 6), F: [x, y], aim: 90 + n * 3.6, bow, z, seen: min(1, .86 + .035 * n), ...(!n && {from: 0})}, near: {S: lean([186, 93], POSES.A.near.S, n / 6), F: [X, Y], aim: 90 + n * 3.6, bow: 1, z: 1, seen, ...(n < 2 && {from: -90 + 24 * n}), ...(OPEN[n] && {open: OPEN[n]})}, z: 1}]), [7, POSES.A],
   [8, {far: {S: [122, 98], F: [146, 108], aim: 106, bow: -.8}, near: {S: [197, 104], F: [150, 124.6], aim: 106, bow: 1}, z: .95}], [9, {far: {S: [140, 111], F: [172, 84], aim: 94, bow: -1}, near: {S: [208, 120], F: [173, 100], aim: 94, bow: .5}, z: .9}], [10, {far: {S: [155, 121], F: [196, 77], aim: 82, bow: -.8}, near: {S: [212, 134], F: [193.6, 91.6], aim: 82, bow: -.4}, z: .85}],
   [11, POSES.U], [17, POSES.U], [18, POSES.C1], [19, POSES.C2], [20, POSES.D], [24, sunk(POSES.D, 3)]]
 function sunk(p, by) { const d = a => ({...a, S: [a.S[0], a.S[1] + by], F: [a.F[0], a.F[1] + by]}); return {...p, far: d(p.far), near: d(p.near)} }
-const mix = (a, b, k) => a == null || b == null ? a : typeof a === "number" ? a + (b - a) * k : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : Object.fromEntries(Object.keys({...a, ...b}).map(q => [q, mix(a[q] ?? DEFAULT[q], b[q] ?? DEFAULT[q], k)])), DEFAULT = {bow: 1, seen: 1, z: 1}
+const mix = (a, b, k) => a == null || b == null || typeof a === "string" ? a : typeof a === "number" ? a + (b - a) * k : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : Object.fromEntries(Object.keys({...a, ...b}).map(q => [q, mix(a[q] ?? DEFAULT[q], b[q] ?? DEFAULT[q], k)])), DEFAULT = {bow: 1, seen: 1, z: 1}
 // How he holds it at picture n of the blow, counted from the last one of the growing
 export function pose(n) { let i = 0; while (i < WAY.length - 2 && WAY[i + 1][0] <= n) i++; const [a, p] = WAY[i], [b, q] = WAY[i + 1], k = max(0, min(1, (n - a) / (b - a))); return mix(p, q, k) }
 const both = p => { const q = typeof p === "string" ? POSES[p] : typeof p === "number" ? pose(p) : p; return [arm({z: q.z, left: true, ...q.far}), arm({z: q.z, left: false, ...q.near})] }
