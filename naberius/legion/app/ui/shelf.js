@@ -43,7 +43,7 @@ export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, brea
     const R = REACH[reach], near = atBooks({a: turn, x, b, wrist: R.wrist, hangs: R.what === "hang" || R.what === "case"}), [, [ex, ey], [wx, wy]] = near, wrist = [x - wx, wy], way = [ex - wx, wy - ey]
     sleeves(s, K, U, [near[0], near[1], cloth({what: R.what, elbow: near[1], wrist: near[2]})], true, {behind: true})
     if (R.swung) place(swung(R.swung), x - wrist[0] - 10, U + wrist[1] + 2); if (R.tome) place(kept({out: 1, lit: 5}), x - wrist[0] - 38.6, U + wrist[1] - 28); if (book) place(taken(), x - wrist[0] - (R.small ? 0 : 25), U + wrist[1] + (R.small ? 19 : 2))
-    place(arm({wrist, what: R.what, way, loose: R.loose || press}), x, U, true)
+    place(arm({elbow: [x - ex, ey], wrist, what: R.what, way, loose: R.loose || press}), x, U, true)
     const to = round ? 0 : -5          // he bends his necks to the books
     place(yoke({breath: b, bare: true}), 5 * S + to * .6, U)
     if (round) three((p, x, y, flip) => place(p, x + 5 * S, U + y - b, flip), round, {tip: Math.round(tilt * .4)}); else place(side({tip: Math.round(4 + tilt), look: -1, lid: lid || .5, pair: true}), -17 - 4 * S + sniff + to, U - 92 - b, false), place(side({tip: 4, look, lid, low: .24, pair: true}), 18 + to, U - 93 - b, true), place(nape({tip: Math.round(tilt * .4)}), -3 * S + to, U - 84 - b)
