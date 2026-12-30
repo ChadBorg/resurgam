@@ -5,6 +5,7 @@ import {has} from "./has.js"
 import {calendar} from "./calendar.js"
 import * as E from "./errand.js"
 import {el, slip} from "./dom.js"
+import {fills, drops} from "./ahead.js"
 import {cloud} from "./paint.js"
 import {W, H} from "./scene.js"
 import {RATE} from "./play.js"
@@ -18,7 +19,7 @@ export class Evening {
   }
   // Everything that takes long in it has to be painted before it begins, while he reads: a shot that stutters is worse than none tonight. wants: what the cave does with it, a bite at a time. made: the stage that has it
   wants(stage) { return this.gun?.paints && this.made !== stage && this.there && this.has.may() && this.days.may("gun") ? this.makes(stage) : null }
-  *makes(stage) { yield* this.gun.paints(stage, l => this.staff.fuses(l, {})); this.made = stage }
+  *makes(stage) { if (!(yield* fills(stage, "evening"))) yield* this.gun.paints(stage, l => this.staff.fuses(l, {})); this.made = stage }
   get ready() { return !this.gun?.paints || this.made === this.cave.stage }
   get there() { return !!(this.has.on && this.has.ends.length && this.gun?.PLAYS && this.gun.plays && this.staff?.PLAYS) }
   comes() { if (this.there) this.days.comes("gun") }
@@ -33,8 +34,10 @@ export class Evening {
     try {
       for (;;) { if (this.wanted()) return this.breaks(l, g, n); const r = g.next(); if (r.done) break; for (let i = r.value || 1; i > 0; i--) { yield 1; n++; if (!this.on) return; if (this.wanted()) return this.breaks(l, g, n) } }
       if (this.shot) this.days.whole("gun"); else l.sits(); Shell.log?.(`evening whole ${n}`)
-    } catch (e) { this.on = false; throw e } finally { this.on = this.hurt = false }
+    } catch (e) { this.on = false; throw e } finally { this.on = this.hurt = false; this.lets() }
   }
+  // What was there for it leaves the store again. It comes once a day at most
+  lets() { drops(this.cave.stage, "evening"); this.made = null }
   // It's over at once, and he's free in the same picture: from the shot on with the grand staff beside him, before it as if nothing had been. What was seen a moment ago still lies over it and burns away, but only where it isn't as it is now. So nothing hops, and his cave stays as it is
   breaks(l, g, n) {
     this.on = this.hurt = false; let from = null; const c = this.cave, box = el("canvas", {class: "opening"}); try { box.width = W; box.height = H; for (const k of ["width", "height", "left", "bottom"]) box.style[k] = c.c.style[k]; box.style.pointerEvents = "none"; from = this.seen(box) } catch (e) { slip(e) }
