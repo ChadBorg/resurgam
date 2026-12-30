@@ -39,7 +39,7 @@ async function world(pc) {
   const c = {document: doc, window: {}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}}, fetch: fetch_, addEventListener() {}, crypto: globalThis.crypto, AbortController, URL, Blob, console, Uint8Array, Date, Intl,
     setTimeout: (f, ms) => { if (ms < 1000) setImmediate(f); else later.push(f); return ++n }, clearTimeout() {}, setInterval: f => { every.set(++n, f); return n }, clearInterval: i => every.delete(i)}
   vm.createContext(c); vm.runInContext(code, c); await rest()
-  const its = vm.runInContext("typeof oclock === 'undefined' ? {when, oclock: () => ''} : {when, oclock}", c), list = ids.illlist, w = {its, ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
+  const its = vm.runInContext("typeof oclock === 'undefined' ? {when, oclock: () => ''} : {when, oclock, dayName}", c), list = ids.illlist, w = {its, ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
     async press(words) { const b = list.all(k => k.tag === "button" && k.textContent === words && !k.disabled)[0]; if (!b) throw new Error("no button: " + words + " but " + w.buttons()); b.onclick(); await rest() },
     async open() { ids.ill.onclick(); await rest() }, async tick() { for (const f of [...every.values()]) f(); await rest() }}
   return w
@@ -64,6 +64,9 @@ want("what a stranger wrote is only text", [w.text().includes("<img src=x onerro
 want("and what isn't in the list is counted", w.text().includes("And 3 more that aren't in the list."), true)
 await w.tick(); await w.tick()
 const {when, oclock} = w.its; want("midnight, noon, one digit, on a phone that is set to 24 hours", ["00:12", "09:14", "12:00", "14:20", "23:59"].map(t => oclock(new Date("2026-01-05T" + t + "Z"), "UTC")), ["12:12 AM", "9:14 AM", "12:00 PM", "2:20 PM", "11:59 PM"].map(at))
+{ const zone = process.env.TZ, hour = t => new Date(t).getTime() / 1000; process.env.TZ = "America/New_York"         // there a day in March has 23 hours, and one in November 25
+  want("the day before, also where the clocks are changed", [["2026-03-08", "2026-03-09T00:30"], ["2026-03-07", "2026-03-08T23:30"], ["2026-10-31", "2026-11-01T23:30"], ["2026-11-01", "2026-11-02T00:10"], ["2026-12-31", "2027-01-01T00:00"]].map(([d, now]) => w.its.dayName(d, hour(now))), Array(5).fill("Yesterday"))
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone }
 want("and so everywhere else on the page", [/^\d+:\d\d\u00a0[AP]M$/.test(when(now - 7200)), (src.match(/toLocaleTimeString/g) || []).length], [true, 1])
 want("nobody has pressed: nothing was sent, only asked for", posts(w), [])
 

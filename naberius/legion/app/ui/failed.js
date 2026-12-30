@@ -20,7 +20,7 @@ Object.assign(Main.prototype, {
   // from: what somebody came from, {kind, id, name, time}: the page opens on its line
   failedPage(from) {
     const M = this; let F = null, bad = "", all = [], going = false, rests = 0
-    const today = () => dated(F.clock), before = () => dated(F.clock - 86400), date = (d, how) => noon(d).toLocaleDateString("en-US", {month: "long", day: "numeric", ...how}), named = d => d === today() ? "Today" : d === before() ? "Yesterday" : date(d, {weekday: "long"}), when = t => { const d = dated(t); return d === today() ? clock(t) : `${d === before() ? "yesterday" : date(d)}, ${clock(t)}` }, things = n => count(n, "thing")
+    const today = () => dated(F.clock), before = () => dated(new Date(F.clock * 1000).setHours(-12) / 1000), date = (d, how) => noon(d).toLocaleDateString("en-US", {month: "long", day: "numeric", ...how}), named = d => d === today() ? "Today" : d === before() ? "Yesterday" : date(d, {weekday: "long"}), when = t => { const d = dated(t); return d === today() ? clock(t) : `${d === before() ? "yesterday" : date(d)}, ${clock(t)}` }, things = n => count(n, "thing")
     const isDay = x => !!x && !x.l && !x.more && !x.left, id = x => !x ? "" : x.left ? "left" : x.l ? "l" + x.l.id : (x.more ? "m" : "d") + x.d.day
     const flat = () => F.days.flatMap(d => [{d}, ...d.lines.map(l => ({d, l})), ...(d.beyond ? [{d, more: d.beyond}] : [])]).concat(F.left ? [{left: F.left}] : [])
     const rows = steady(M, i => id(all[i])), STATE = {waits: t => "The letter waits" + (t.new ? "" : ", your Go is off"), there: t => "Sent to Claude" + (t.new ? "" : `, ${when(t.when)}`), answered: t => "Claude has answered" + (t.new ? "" : `, ${when(t.answer?.when ?? t.when)}`)}

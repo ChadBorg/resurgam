@@ -264,7 +264,7 @@ function save(url, name) { const a = el("a"); a.href = url; a.download = name ||
 // What didn't work: the PC's list, by day, and the letter for the one who mends Legion. It goes only when somebody presses here, and the first one is read whole before.
 const ill = {all: null, words: "", mark: "", every: 0, open: false}, letters = {}, notes = {}, sends = {}
 const dayOf = t => { const d = new Date(t * 1000), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
-const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(now - 86400) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
+const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(new Date(now * 1000).setHours(-12) / 1000) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
 const clockOf = wall => oclock(new Date(wall + "Z"), "UTC")        // the time of the place where it happened, wherever this phone is now
 const some = (n, what) => `${n} ${what}${n == 1 ? "" : "s"}`
 const capital = s => s[0].toUpperCase() + s.slice(1)
