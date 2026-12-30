@@ -44,7 +44,7 @@ const ends = n => { const i = Math.max(0, BELT.findLastIndex(k => k[0] <= n)), a
 let hung = null
 const swings = n => { if (!hung) { hung = new Map(); let x = 21, v = 0, p = ends(0), w = 0; for (const m of TIME) { const e = ends(m); const go = e[0] - p[0]; v += -.07 * x - .1 * v - (go - w) * .8; w = go; p = e; if (m > 1) x = Math.max(-15, Math.min(21, x + v)); else v = 0; hung.set(m, x) } } const x = Math.round(hung.get(n) ?? hung.get(TIME.findLast(m => m <= n)) ?? 0), [X, Y] = ends(n); return {at: [Math.round(X) + x, Math.round(Y) + TAIL - Math.round(x * x / 60)], hung: [x, TAIL - Math.round(x * x / 60)], lean: Math.max(-7, Math.min(7, Math.round(x * .45)))} }
 export const STILL = 29          // the picture in which the blade is through
-// The sword as it is since it has bitten and bled (feeds.js)
+// The sword as it is since it has bitten and bled
 export const FED_SWORD = {blood: 1, crack: 3, bite: 1, lit: .6, heat: .4}
 // The same for any picture between them, as the scene wants to have it
 export function stroke(n) {

@@ -91,6 +91,11 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         if (!dead) kept.put(name, value);
     }
 
+    @Override public boolean keeps(String name, String value) {
+        keep(name, value);
+        return !dead;
+    }
+
     @Override public Key lock(byte[] key) {
         this.key = key.clone();
         return key();
@@ -107,7 +112,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public void forget() {
         key = null;
-        kept.keySet().removeIf(k -> !k.equals("version") && !k.equals("halves"));
+        kept.keySet().removeIf(k -> !k.equals("version") && !k.equals("halves") && !k.equals("has"));
         asked.add("forget");
     }
 
