@@ -24,11 +24,11 @@ const stone = (s, sun, lit, crack) => { const G = ([x, y]) => [GEM + x, y * sun]
   const c = [[6.2, 1], [2.4, -1.4], [0, 1], [-3, 1], [-6, -1]]; if (crack > 0) s.line(c.slice(0, 2 + crack).map(G), 1, M.ink, {lift: -2}) }          // one crack, that runs on through it
 // He has it by the middle of the grip, HOLD behind the point everything is measured from: so one sees the red of it before and behind his fist
 export const HOLD = 9, middle = (F, aim) => { const [x, y] = turned([HOLD, 0], aim); return [F[0] + x, F[1] + y] }
-export const point = (F, aim) => { const [x, y] = turned([ROOT + LONG, 0], aim); return [F[0] + x, F[1] + y] }
+export const point = (F, aim, away = 1) => { const [x, y] = turned([ROOT + LONG * away, 0], aim); return [F[0] + x, F[1] + y] }
 // bones: how many of its bones sit locked; the part behind the dot is the way of the next one: it climbs up the edge from the mouth, on a red sinew, now on the left and now on the right, turns over the top and snaps down, its notch on the tooth of the one below. fresh: how long ago the last one locked, in moments: the joint still glows
-// wings: how far they are thrown open, 0 folded. out: how far they've been drawn out of its body at all. blood: how far it has climbed, 0 none, 1 up to the point; heat: how it glows there. bite: 0 its mouth stands open round the stone, 1 its fangs are in it. crack: the cracks in the stone, 0 to 3. eyes: 0 shut
-export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [1, 1], blood = 0, heat = 0, bite = 0, crack = 0, eyes = 0, lit = 0, thin = 1, short = 1} = {}) {
-  const s = new Sheet(on.w, on.h, on.ox, on.oy), L = LONG, sun = .8 * Math.sin(aim * R) + .6 * Math.cos(aim * R) < 0 ? -1 : 1; s.turn(0, 0, -aim, 1, ...turned([0, .5], aim).map((v, i) => v + F[i]))          // half a dot to the side: then its middle is a row of dots, and both edges step in at the same places. sun: which edge has the light of the candles. They stand low and on the left in the picture; the other edge stays cool and dark
+// away: how much of the blade's length one sees when it points away from us or towards us. wings: how far they are thrown open, 0 folded. out: how far they've been drawn out of its body at all. blood: how far it has climbed, 0 none, 1 up to the point; heat: how it glows there. bite: 0 its mouth stands open round the stone, 1 its fangs are in it. crack: the cracks in the stone, 0 to 3. eyes: 0 shut
+export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [1, 1], blood = 0, heat = 0, bite = 0, crack = 0, eyes = 0, lit = 0, thin = 1, short = 1, away = 1} = {}) {
+  const s = new Sheet(on.w, on.h, on.ox, on.oy), L = LONG * away, sun = .8 * Math.sin(aim * R) + .6 * Math.cos(aim * R) < 0 ? -1 : 1; s.turn(0, 0, -aim, 1, ...turned([0, .5], aim).map((v, i) => v + F[i]))          // half a dot to the side: then its middle is a row of dots, and both edges step in at the same places. sun: which edge has the light of the candles. They stand low and on the left in the picture; the other edge stays cool and dark
   const X = t => ROOT + L * t, half = t => along(HALF, Math.min(1, Math.max(0, t))) * thin
   const N = 150, ts = Array.from({length: N + 1}, (_, i) => i / N), sits = Math.min(BONES, Math.floor(bones + 1e-6)), q = sits < BONES ? bones - sits : 0, end = CELLS[sits], side = sits % 2 ? 1 : -1, leg = (a, b) => ease((q - a) / (b - a))
   const far = L * end + 8, way = [mix(mix(-far, 7, leg(0, .5)), 0, leg(.74, 1)), side * mix(7.4, 0, leg(.42, .74)), side * mix(mix(-14, 38, leg(.2, .56)), 0, leg(.54, .78))]; let off = false          // where the bone on its way is just now: along, across, and how far it's turned round the middle of its root
@@ -96,7 +96,7 @@ function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false, lamp = 0
   const skin = (p, l) => s.poly(p.map(to), M.snout, {flat: true, lift: light + l})
   if (behind) return solid(s, 1, () => {
     s.line([[19.4, -2], [18.8, -4.6], [17, -6.4]].map(to), [2.2, 1.8, 1], M.claw, {lift: claw - .4})
-    s.line([W(3, 2.4), [13.4, 13.4], [18.2, 8.6], [19.6, 3], [19.4, -2.6]].map(to), [7, 7, 6.4, 5.6, 4.6], M.pelt, {flat: true, lift: .8}); s.line([W(5, 2.4), [13.4, 13.6], [18, 8.8], [19.4, 4]].map(to), [2, 3.6, 3.4, 2.6], M.snout, {lift: light - .8}); s.line([[15.4, 12.6], [18.2, 9.4], [19.2, 6.4]].map(to), 1.8, M.snout, {lift: light + .8})
+    s.line([W(4, 3), [13.6, 12.2], [17.6, 8.2], [19, 3], [18.8, -2.4]].map(to), [6, 5, 4.6, 4.2, 3.6], M.pelt, {flat: true, lift: .8}); s.line([W(6, 3.4), [14, 12.8], [18, 8.6], [19.4, 4]].map(to), [1, 1.8, 1.8, 1.4], M.snout, {lift: light + .9})          // a finger like the others, no broader, with an edge of light of its own
   }, {gap: 2})
   return solid(s, 1, () => {
     const F = [[8.8, 4.2, -6.8, 3.3, -.6], [2.7, 5.2, -8.4, 3.1, -.4], [-3.3, 4.4, -7.8, 3, 0], [-8.9, 2, -5.4, 2.7, .6]]          // each finger: along the grip, its knuckle, its lower end, half its width, how far its end is moved: they draw together
@@ -114,7 +114,7 @@ function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false, lamp = 0
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], ...o} = {}) {
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim), under = view === "palm"
   if (under) { draw(s, G, aim, o); s.lay(arm({elbow, wrist, what: "sword", way, tail}), 0, 0) } else { s.lay(arm({elbow, wrist, what: "sword", way, tail}), 0, 0); holds(s, wrist, F, view, 0, aim, way, true); draw(s, G, aim, o) }
-  holds(s, wrist, F, view, HAND[view].turn(aim) + bend, aim, way, false, lamp); s.more = {fist: F, point: point(G, aim)}; return s
+  holds(s, wrist, F, view, HAND[view].turn(aim) + bend, aim, way, false, lamp); s.more = {fist: F, point: point(G, aim, o.away)}; return s
 }
 
 // What the blade leaves behind it in the one or two pictures of the cut: one round bow, as broad as the blade is long where the blade is, thinner and darker behind it, ending in a hair. First it is the blade, black and silver, then its blood. The streaks in it lie along the way.
@@ -123,7 +123,7 @@ export function bow({aim = 192, from = -130, shift = [0, -30], part = "front", t
   const s = new Sheet(330, 330, 165, 210), {round, floor, min, max} = Math, seen = new Map(), N = 420
   for (let i = N; i >= 0; i--) {
     const k = i / N; if (part === "front" ? k > turns : k <= turns) continue          // k: 0 at the blade, 1 at the end of the tail
-    const a = aim + from * k, H = [shift[0] * k ** 1.4, shift[1] * k ** 1.4], far = ROOT + LONG + HOLD, thick = 42 * (1 - k) ** 1.1 + 1
+    const a = aim + from * k, H = [shift[0] * k ** 1.3, shift[1] * k ** 1.3], far = ROOT + LONG * (1 - .1 * k) + HOLD, thick = 42 * (1 - k) ** 1.1 + 1
     for (let r = far; r >= far - thick; r -= .5) { const [x, y] = turned([r, 0], a), X = round(H[0] + x), Y = round(H[1] + y); seen.set(X * 999 + Y, [X, Y, k, (far - r) / thick, (far - r)]) }
   }
   const put = (X, Y, m, l) => s.put(X + 165, Y + 210, m, 0, 0, l)
@@ -136,7 +136,7 @@ export function bow({aim = 192, from = -130, shift = [0, -30], part = "front", t
     else put(X, Y, M.throat, (long > .5 ? .5 : long > .34 ? -.7 : -2) - 1.1 * k + (k < .3 ? .4 : 0))
   }
   // what the point has thrown off: threads and drops just outside the bow, long along the way
-  if (part === "front") for (const [k, out, l] of [[.035, 5, 5], [.09, 3, 3], [.13, 8, 4], [.2, 4, 6], [.27, 9, 3], [.33, 4, 3]]) { const a = aim + from * k, H = [shift[0] * k ** 1.4, shift[1] * k ** 1.4], at = r => { const [x, y] = turned([ROOT + LONG + HOLD + out, r], a); return [H[0] + x, H[1] + y] }; s.line([at(0), at(-l)], [2, 1], M.eye, {flat: true, lift: -.9 - 3 * k}) }
+  if (part === "front") for (const [k, out, l] of [[.035, 5, 5], [.09, 3, 3], [.13, 8, 4], [.2, 4, 6], [.27, 9, 3], [.33, 4, 3]]) { const a = aim + from * k, H = [shift[0] * k ** 1.3, shift[1] * k ** 1.3], at = r => { const [x, y] = turned([ROOT + LONG + HOLD + out, r], a); return [H[0] + x, H[1] + y] }; s.line([at(0), at(-l)], [2, 1], M.eye, {flat: true, lift: -.9 - 3 * k}) }
   return s
 }
 // Where the point stands on the stone: the shadow of the blade, a short crack it has made, and a little of its blood that runs into it. 0,0 is the point
