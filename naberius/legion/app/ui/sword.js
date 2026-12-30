@@ -9,7 +9,7 @@ const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, ease = k => (k <= 0
 const along = (list, t) => { for (let i = 1; i < list.length; i++) if (t <= list[i][0]) { const [a, v] = list[i - 1], [b, w] = list[i]; return mix(v, w, (t - a) / (b - a)) } return list.at(-1)[1] }
 export const turned = ([x, y], aim) => { const a = -aim * R, c = Math.cos(a), n = Math.sin(a); return [x * c - y * n, x * n + y * c] }
 export const ROOT = 31, LONG = 71, GEM = 23          // where the blade comes out of its head, how long it is, and where the stone sits: the point is 102 from his fist, more doesn't fit under the ceiling
-const HALF = [[0, 3.9], [.6, 3.7], [.7, 3.05], [.81, 2.05], [.9, 1.05], [.97, .3], [1, 0]], JOINTS = [1, 2, 3, 4, 5, 6, 7].map(i => i * 8 / 71), CELLS = [0, ...JOINTS, 1], BONES = CELLS.length - 1
+const HALF = [[0, 3.9], [.62, 3.7], [.74, 3.05], [.85, 2.05], [.935, 1.05], [.985, .3], [1, 0]], JOINTS = [1, 2, 3, 4, 5, 6, 7].map(i => i * 8 / 71), CELLS = [0, ...JOINTS, 1], BONES = CELLS.length - 1
 // The signs, along the blade: an eye, two horns with a drop between them, a drop. No crosses, and nothing that is or was somebody's real sign. [how far up the blade, its strokes]
 const SIGNS = [[17, [[[-4, 0], [-2, -2], [2, -2], [4, 0], [2, 2], [-2, 2], [-4, 0]], [[-1, 0], [1, 0]]]], [34, [[[3, -2], [0, -2], [-2, -1], [-3, 0], [-2, 1], [0, 2], [3, 2]], [[0, 0], [2, 0]]]], [50, [[[4, 0], [1, -1], [-1, -1], [-2, 0], [-1, 1], [1, 1], [4, 0]]]]]
 // One wing, its points from the shoulder round and back. shut: wrapped round its head; open: thrown wide
@@ -21,7 +21,7 @@ const stone = (s, sun, lit, crack) => { const G = ([x, y]) => [GEM + x, y * sun]
   s.poly([[7.4, -1], [7.4, 1], [2.8, 5.2], [-2.8, 5.2], [-7.4, 1], [-7.4, -1], [-2.8, -5.2], [2.8, -5.2]].map(G), M.ink, {flat: true})
   f([[6.4, 0], [6.4, .6], [2.4, 4.4], [0, 4.4], [0, 0]], 1.4); f([[0, 0], [0, 4.4], [-2.4, 4.4], [-6.4, .6], [-6.4, 0]], -2.4); f([[6.4, 0], [6.4, -.6], [2.4, -4.4], [0, -4.4], [0, 0]], -2.6); f([[0, 0], [0, -4.4], [-2.4, -4.4], [-6.4, -.6], [-6.4, 0]], -4.4)
   f([[3.4, 0], [0, 2.4], [-3.4, 0], [0, -2.4]], -.2); s.line([[3.4, 2], [1.6, 3.2]].map(G), 1, m, {lift: 2.6})
-  for (const [i, c] of [[[0, 0], [2, -1.4], [5, -.8]], [[0, 0], [-1.6, 1.6], [-1.4, 4]], [[0, 0], [-2.4, -1.4], [-5, -.6]]].entries()) if (crack > i) s.line(c.map(G), 1.2, M.ink, {lift: -2}) }
+  const c = [[6.2, 1], [2.4, -1.4], [0, 1], [-3, 1], [-6, -1]]; if (crack > 0) s.line(c.slice(0, 2 + crack).map(G), 1, M.ink, {lift: -2}) }          // one crack, that runs on through it
 export const point = (F, aim) => { const [x, y] = turned([ROOT + LONG, 0], aim); return [F[0] + x, F[1] + y] }
 // bones: how many of its bones sit locked; the part behind the dot is the way of the next one: it climbs up the edge from the mouth, on a red sinew, now on the left and now on the right, turns over the top and snaps down, its notch on the tooth of the one below. fresh: how long ago the last one locked, in moments: the joint still glows
 // wings: how far they are thrown open, 0 folded. out: how far they've been drawn out of its body at all. blood: how far it has climbed, 0 none, 1 up to the point; heat: how it glows there. bite: 0 its mouth stands open round the stone, 1 its fangs are in it. crack: the cracks in the stone, 0 to 3. eyes: 0 shut
@@ -44,9 +44,8 @@ export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [
   const reach = t => blood * 1.25 - t, hot = g => (g > .22 ? [M.eye, -1 + 1.6 * heat] : [M.ember, 2.2 - 6 * Math.max(0, g)])
   for (const [i, t] of JOINTS.entries()) if (i < sits - 1) { const now = i === sits - 2 && fresh < 5, lock = d => [P(t, d * half(t)), P(t + 2 / L, d)]; s.line(lock(sun), 1, M.batRim, {lift: -5}); s.line(lock(-sun), 1, M.pelt, {lift: 0}); if (now) for (const d of [-1, 1]) s.line(lock(d), 1, M.ember, {lift: 2 - .7 * fresh}); }
   // the signs, few and large: as long as no blood has come one sees nothing of them. They hang on one thread: the blood climbs up the groove from one to the next
-  { const top = Math.min(L * end * .8, blood * 1.25 * L); if (blood > 0 && top > 6) s.line([[ROOT + 4, 0], [ROOT + top, 0]], 1, M.eye, {lift: -2.6 + heat}) }
-  for (const [c, strokes] of SIGNS) if (c + 4 < L * end) { const g = reach(c / L), C = Math.floor(ROOT + c) + .5; if (g > 0) { const [m, l] = hot(g), glow = Array.from({length: 13}, (_, i) => C - 8 + i * 16 / 12), w = x => Math.min(half((x - ROOT) / L) - 1, 5 * Math.sqrt(Math.max(0, 1 - ((x - C) / 8.4) ** 2)))
-    s.poly([...glow.map(x => [x, w(x)]), ...glow.toReversed().map(x => [x, -w(x)])], M.throat, {flat: true, lift: -5 + heat});          // its light lies on the blade and stays inside it
+  { const top = Math.min(L * end * .8, blood * 1.25 * L); if (blood > 0) for (const [a, b] of [[4, 11], [23, 28], [39, 46], [55, 62]]) if (top > a + 1) s.line([[ROOT + a, 0], [ROOT + Math.min(b, top), 0]], 1, M.eye, {lift: -2.6 + heat}) }
+  for (const [c, strokes] of SIGNS) if (c + 4 < L * end) { const g = reach(c / L), C = Math.floor(ROOT + c) + .5; if (g > 0) { const [m, l] = hot(g)
     for (const p of strokes) s.line(p.map(([u, v]) => [C + u, v]), 1, m, {lift: l + .6}) } }
   // ---- the grip: its neck, wound with sinew; its feet round the weight
   s.group(() => s.poly([[-16, -1.8], [-11, -2.2], [-3, -2.8], [8, -2.4], [17, -2.2], [17, 2.2], [8, 2.4], [-3, 2.8], [-11, 2.2], [-16, 1.8]], M.pelt, {puff: 3, lift: .6}), M.batRim, -1.2); for (let x = -14.4; x < 15; x += 3) s.line([[x, -2], [x + 1.6, 2]], 1.4, M.eye, {lift: -1.2}); s.line([[-15.4, -2.6], [-15.4, 2.6]], 2, M.claw, {lift: 1})
@@ -65,7 +64,7 @@ export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [
   }, M.batRim, -.6); if (up > .5) for (const d of [-1, 1]) { s.line([[40.4, d * 11], [42, d * 11.6]], 1, M.batRim, {lift: d === sun ? 1 : -1}); s.line([[31, d * 6], [37.6, d * 9]], 1.6, M.throat, {lift: 1}) }
   s.poly(smooth([[29.4, 0], [28, -4], [23, -5.6], [18, -4], [16.6, 0], [18, 4], [23, 5.6], [28, 4]], 5), M.throat, {flat: true, lift: -4})
   if (blood > 0) s.line([[28, 0], [30, .6], [33, -.4], [36, 0]], 1, M.eye, {lift: heat}); stone(s, sun, lit, crack)          // the blood leaves the stone over the brow
-  for (const d of [-1, 1]) { s.line([[30 + o, d * 4.2], [27.6 + o, d * 4], [23.4 + 2 * o, d * (2.2 + .8 * o)]], [3, 2.4, 1], M.claw, {lift: d === sun ? 2.4 : 1}); s.line([[16.4 - o, d * 3.4], [18.4 - o, d * 3.2], [21.6 - 2 * o, d * (2.2 + .6 * o)]], [2.6, 2, 1], M.claw, {lift: d === sun ? 2 : .8}) }
+  for (const d of [-1, 1]) { s.line([[30.4 + o, d * 4.8], [27.8 + o, d * 4.8], [23.8 + 2 * o, d * (3.4 + .6 * o)]], [2.6, 2, 1], M.claw, {lift: d === sun ? 2.4 : 1}); s.line([[16 - o, d * 4], [18 - o, d * 4], [21.4 - 2 * o, d * (3.2 + .4 * o)]], [2.4, 1.8, 1], M.claw, {lift: d === sun ? 2 : .8}) }
   for (const d of [-1, 1]) if (eyes > .5) s.line([[33.4, d * 5.6], [31.8, d * 3.4]], 1.4, M.ember, {lift: 2}); else s.line([[32, d * 4], [31.2, d * 3], [31.4, d * 1.8]], 1, M.ink, {lift: -1})
   for (const d of [-1, 1]) if (wings[d < 0 ? 0 : 1] <= .3) wing(d)
   s.straight()
@@ -76,18 +75,18 @@ export function draw(on, F, aim, {bones = 99, fresh = 9, wings = [0, 0], out = [
 
 // How one sees his hand. palm: raised beside him, the four fingers come round the grip towards us. back: drawn back, the fist from behind. long: in the cut, arm and blade nearly one line. over: after it, the wrist has gone over, the blade lies across him and its point stands on the stone.
 // fist: the middle of the fist from his wrist, in the hand's own frame. turn: how far the hand is turned with the sword. row: how far the four knuckles are from the grip. lean: how slantwise the fingers go over it, plus away from the guard
-const HAND = {palm: {fist: [12, -1.4], turn: aim => 90 - aim}, back: {fist: [6, -22], turn: aim => -aim, row: [8.8, 9.8, 9, 7], lean: .35}, long: {fist: [13, -16], turn: aim => -aim, row: [9, 8.6, 6.8, 4], lean: -.7}, over: {fist: [5, -20], turn: aim => -aim, row: [8.4, 9, 7.8, 5.2], lean: 1}}
+const HAND = {palm: {fist: [12, -2.6], turn: aim => 90 - aim}, back: {fist: [6, -22], turn: aim => -aim, row: [8.8, 9.8, 9, 7], lean: .35}, long: {fist: [13, -16], turn: aim => -aim, row: [9, 8.6, 6.8, 4], lean: -.7}, over: {fist: [5, -20], turn: aim => -aim, row: [8.4, 9, 7.8, 5.2], lean: 1}}
 export const fist = ([x, y], aim, view = "palm", bend = 0) => { const {fist: [a, b], turn} = HAND[view], r = (turn(aim) + bend) * R; return [Math.round(x + a * Math.cos(r) - b * Math.sin(r)), Math.round(y + a * Math.sin(r) + b * Math.cos(r))] }
 function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false) {          // behind: only what lies behind the grip, the thumb; it's drawn before the sword
-  const palm = view === "palm", h = palm ? hand(s, x, y, false, roll) : hand(s, X, Y, false, -aim), C = Math.cos((palm ? roll : -aim) * R), S = Math.sin((palm ? roll : -aim) * R), to = ([u, v]) => [(palm ? x : X) + u * C - v * S, (palm ? y : Y) + u * S + v * C], glint = p => s.line(p.map(to), 1, M.batRim, {lift: -1.6})          // the thin light on the edge of a finger: black on black one wouldn't see it otherwise
+  const palm = view === "palm", h = palm ? hand(s, x, y, false, roll) : hand(s, X, Y, false, -aim), C = Math.cos((palm ? roll : -aim) * R), S = Math.sin((palm ? roll : -aim) * R), to = ([u, v]) => [(palm ? x : X) + u * C - v * S, (palm ? y : Y) + u * S + v * C], lit = ([a, b, c], w) => { s.line([a, b, c].map(to), w - 2, M.batRim, {lift: -5.2}); s.line([two(a, b, .7), two(b, c, .3)].map(to), w - 2, M.batRim, {lift: -3.4}) }          // each finger has a light of its own from the knuckle down to its claw, brightest on the middle joint, and the deepest black beside it: black on black one couldn't count them otherwise
   // raised: the hold he has on his staff (grips in naberius.js), closed. The four fingers come round the grip from behind towards us, each with its claw, and between them one sees the red of it; the thumb comes from the other side and lies across the first one
   if (palm) return solid(s, 1, () => {
     h.plane([[-3, -4.6], [2, -8], [8, -10], [15, -9], [17, -5], [17, 5], [15, 12], [11, 13.4], [4, 11], [-3, 5]], -4); h.plane([[-3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [-3, 4.6]]); h.plane([[-1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [0, 2.6]], 2)
     s.poly([[9.8, -9], [14.4, -9], [14.4, 13], [9.8, 13]].map(to), M.eye, {flat: true, lift: -2})
     // they lie slantwise over the grip and draw together towards the palm; each is rounded for itself and has its light on the middle joint only
-    const F = [[[20.4, -8.4], [16, -8.4], [9.8, -5.8], [1.6, -1]], [[23.4, -1.6], [17, -1.8], [9.8, .4], [1, 4.8]], [[22.4, 5.4], [16.4, 5.2], [9.8, 6.4], [1.8, 10.6]], [[18.4, 12], [14.6, 11.8], [10, 12.2], [3.6, 16]]]
-    F.forEach((f, i) => { const w = i === 3 ? 4 : 5; h.finger(f, w, {across: true, round: true}); const [[u, v], [p, r], [m, n]] = f, e = w / 2 - .5; glint([[u - 2.4, v - e], [p, r - e], [p + (m - p) * .4, r + (n - r) * .4 - e]]); h.plane([[u - 2, v - .6], [p + 1, r - .6], [p + 1, r + 1], [u - 2, v + 1]], 3); h.seam([[m + 2, n - e + 1], [m + 1.4, n + e]]) })
-    h.finger([[0, -5], [5, -11.4], [11.4, -12], [19, -8.2]], 5, {across: true}); h.knuckle(5.4, -11); glint([[3, -11.4], [6, -13.4], [10, -14]])
+    const F = [[[20.4, -7.6], [16, -7.8], [9.8, -5.4], [1.2, -.2]], [[23.4, -1], [17, -1.2], [9.8, .8], [.6, 5.6]], [[22.4, 5.6], [16.4, 5.4], [9.8, 6.8], [1.6, 11.4]], [[18.4, 11.8], [14.6, 11.6], [10, 12.2], [3.4, 16.4]]]
+    F.forEach((f, i) => { const w = i === 3 ? 4 : 5; h.finger(f, w, {across: true, round: true}); lit(f.map(([u, v]) => [u, v - .9]), w); h.seam([[f[0][0] - 1, f[0][1] + w / 2], [f[1][0], f[1][1] + w / 2], [f[2][0], f[2][1] + w / 2]]) })
+    const T = [[0, -4.4], [5, -10.6], [11, -11.6], [20, -7.6]]; h.finger(T, 5, {across: true}); lit([[2.6, -8.6], [5, -11.4], [11, -12.4]], 5)
   }, {up: true})
   // The other three show the back of it. It's one hand, closed always the same way right behind the guard, so that the rest of the grip is free; only his arm comes to it from another side. Everything is measured from the middle of the fist, along the blade and across it, his arm on the side of plus.
   // The thumb closes the ring from the other side: the grip lies in front of it, and below it comes out again and meets the first finger
@@ -95,12 +94,11 @@ function holds(s, [x, y], [X, Y], view, roll, aim, way, behind = false) {       
   const {fist: [a, b], row, lean} = HAND[view], l = Math.hypot(...way) || 1, d = turned(way.map(v => v / l), -aim), n = [-d[1], d[0]], W = (u, v) => [-a + d[0] * u + n[0] * v, -b + d[1] * u + n[1] * v], ball = [13, 12], far = Math.hypot(ball[0] - W(0, 5)[0], ball[1] - W(0, 5)[1]), T = v => two(ball, W(0, v), Math.min(1, 11 / far))          // W: from his wrist, on in the way of his arm and across it. T: where the ball of the thumb begins
   return solid(s, 1, () => {
     h.plane([W(-1.4, 5), two(W(-1.4, 5.6), ball, .5), ball, [14, 8.4], [13, 4.6], [7, 4], [2, 4], [-3, 2], [-7, 1], [-8, 5], [-8.4, Math.min(10, row[3] + 4.4)], W(-1.4, -5)]); h.plane([W(3, 2.6), W(3, -3.4), [-5.4, row[3] + 4.4], [-5, row[3] + 1.4], [0, row[2] + .4], [6, row[1] + .4], [10, row[0] + 1.4]], 2); h.plane([W(-1.4, 5), W(2, 5), W(2, -5), W(-1.4, -5)], -4)
-    for (const g of [[7.6, row[0] + 2], [1.6, row[1] + 1.4], [-4, row[2] + 1]]) h.seam([g, two(g, W(0, 0), .5)])
     h.plane([T(5.4), [16, 14.4], [19, 9.4], [19.2, 3.6], [15, 3.6], [14.6, 8], [11, 12.4], T(.4)], .4); h.plane([two(T(4), [14, 13.4], .4), [14, 13.4], [17, 9.6], [16, 8.4], [12, 12.4]], 2)
     // the fingers: over the grip they bulge towards us and have the light, below it they turn under and go dark, and only the claws come out again
     row.forEach((v, i) => { const u = [10.2, 4.6, -1, -6][i], w = i === 3 ? 4 : 5, e = w / 2 - .5, p = u - .7 * lean, r = i === 3 ? 0 : 1, m = u - 2.4 * lean, q = [-5, -6.2, -5.6, -4.4][i]; h.finger([[u, v], [p, r], [m, q], [u - [4.4, 4.8, 5, 5][i] * lean, q - [6.4, 6.8, 6.4, 5.4][i]]], w, {round: true})
-      h.plane([[u - e, v - 1.6], [u + e, v - 1.6], [p + e, r], [p + e, r - 1.6], [p - e, r - 1.6], [p - e, r]], .6); h.plane([[p - e + .6, r + 2.4], [p + e - .6, r + 2.4], [p + e - .8, r - .4], [p - e + .4, r - .4]], 4); h.plane([[p - e - .6, r - 2.6], [p + e - .6, r - 2.6], [m + e, q], [m - e, q]], -3); glint([[u - e, v - 2], [p - e, r + 1], [p - e - .4, r - 1]]); h.knuckle(u, v); if (i < 3) h.seam([[u - 3 + .2, v - 2], [p - 3, r], [m - 2.8, q + 1.6]]) })
-    h.seam([T(1), [10.4, 12.8], [13.8, 8.6], [14, 3.6]])
+      h.plane([[p - e, r - 2.6], [p + e, r - 2.6], [m + e, q], [m - e, q]], -2); lit([[u, v], [p, r], [m, q + .6]], w); if (i < 3) h.seam([[u - 3 + .2, v - 2], [p - 3, r], [m - 2.8, q + 1.6]]) })
+    h.seam([T(1), [10.4, 12.8], [13.8, 8.6], [14, 3.6]]); lit([[14.6, 12.4], [16.6, 9.6], [17, 5]], 5)
   }, {gap: 2})
 }
 // His whole arm with it. way: which way the sleeve comes to the wrist
