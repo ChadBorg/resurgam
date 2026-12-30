@@ -90,7 +90,7 @@ export const shank = (s, k, hot, glow, lit, {fire = false} = {}) => {
 export const SEAT = [38, 6.8], thorny = (x, y, k = 1) => [[-3.8, -2.6], [3.8, -2.6], [3.8, 2.2], [1.8, 2.8], [.8, 8], [-1, 3], [-3.8, 2.2]].map(([a, b]) => [x + a * k, y + b * k])
 const rail = (s, {part, steel, line}, n) => {
   part(() => { steel([[18, 3], [51, 3], [50, 8.4], [47, 9.6], [18, 9.6]], -2, M.iron); line([[19, 9], [47, 9], [49.6, 7.8]], .4, SILVER) }, 0); for (let i = 0; i < n; i++) part(() => { const x = 21.4 + 8.4 * i; steel(thorny(x, SEAT[1], 1), .6, SILVER); line([[x - 3.4, 4.8], [x + 3.2, 4.8]], 3, SILVER); line([[x - .6, 7.6], [x + 1, 7.6]], -3, M.iron) }, M.dark, -1)
-  const [x, y] = SEAT; steel(thorny(x, y, 1.42), 0, M.ember); steel(thorny(x, y, 1.24), 2.6, M.ember); steel(thorny(x, y, 1), -6, M.dark)
+  if (n > 2) return; const [x, y] = SEAT; steel(thorny(x, y, 1.42), 0, M.ember); steel(thorny(x, y, 1.24), 2.6, M.ember); steel(thorny(x, y, 1), -6, M.dark)
 }
 // Everything drawn inside is larger or smaller, seen from [cx, cy]. The hammer is small on the revolver, so that one sees a hammer first and only then a head
 export const PIN = [-8, 1], SMALL = .94, grows = (s, [cx, cy], z, draw) => { const m = s.m; s.m = [m[0] * z, m[1] * z, m[2] * z, m[3] * z, m[4] + (m[0] * cx + m[2] * cy) * (1 - z), m[5] + (m[1] * cx + m[3] * cy) * (1 - z)]; try { draw() } finally { s.m = m } }
