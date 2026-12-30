@@ -99,7 +99,7 @@ const RUNS = {
   stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-3, 19.6], [3, 24], [6, 28], [4.4, 31.4], [1.4, 31]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
   fore: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]]], turns: [[9.4, 1]]},
   upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [3, 20.6], [-1, 25.4], [-4, 30], [-2.6, 33.6], [.4, 33]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
-  bent: {thick: [[[-9.4, 1], [-6.4, 6], [-.4, 8.4], [4.4, 13], [3.4, 20], [-.4, 22]]], turns: [[1, -1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
+  bent: {thick: [[[-9.4, 8], [-6, 8.6], [-.4, 9.4], [4.4, 13.4], [3.4, 20], [-.4, 22]]], thin: [[-9.4, 14], [-5, 17], [-3.4, 21], [-6, 25]], turns: [[8, -1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round further up, clear of the fold, and the lower half stays free, or one couldn't tell them from each other
 // The arm as it lies on the sheet: o its lower end, a which way the hand is, u0 how far above o it begins. Its edges are measured, so whatever goes round it lies close, however thick the cloth is there
 function limb(s, o, [ax, ay], u0) {
   const from = s.data.slice(), get = (t, v) => { const x = Math.floor(o[0] - ax * (u0 + t) - ay * v) + s.ox, y = Math.floor(o[1] - ay * (u0 + t) + ax * v) + s.oy; return x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : (y * s.w + x) * 4 }, much = new Map()
@@ -131,11 +131,16 @@ export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
   s.group(() => { if (thin) runner(s, thin, at, {dig, ends: true}); thick.forEach(p => runner(s, p, at, {dig, sap, thick: true})) }, 0)
   if (dig < .7) for (const [y, side] of turns.filter(([y]) => y > 0)) for (const [e, h] of [[-1, 1], [2.4, .7]]) { const v = edge(y + e, side); if (!v || v > 13) continue; const n = Math.round((3 - dig * 3) * h); for (let j = -1; j < n; j++) { steel(s, ...at([side * (v + j), y + e + j * .5], true), j === n - 1 ? 6 : 5); if (j < 1) steel(s, ...at([side * (v + j), y + e + j * .5 + 1], true), 2) } }          // where it goes round the edge, thorns stand off from him
 }
+// From under the rim through the air to his upper arm, when he has raised his hand: loose it sags a little, digging in it's taut
+function leash(s, p, q, dig, sap) {
+  const m = over(p, q, .5), l = smooth([p, [m[0], m[1] + 3.6 * (1 - dig)], q], 9, false); s.group(() => l.forEach(([x, y], i) => { steel(s, x, y + 1, 0); steel(s, x, y, 1); steel(s, x, y - 1, i % 9 < 4 ? 5 : 3); const g = (((i - l.length) / 15 + sap) % 1 + 1) % 1; if (g < .6) s.put(Math.floor(x) + s.ox, Math.floor(y) + s.oy, M.ember, 0, 0, 1.6 - 6 * Math.abs(g - .24)) }), 0); if (dig < .7) thorn(s, l[7], [0, 1], [1, 0], 1, 3 - Math.round(dig * 3), 1)
+}
 // How long the cuff is on this arm: two thirds of the way to his elbow. The bands and the points of the rim stay as they are, what lies between them gives way
 const reach = (e, w) => Math.max(.2, Math.min(.8, (Math.hypot(e[0] - w[0], e[1] - w[1]) * .66 - 19) / 17)), far = long => y => (y <= 9 ? y : y <= 26 ? 9 + (y - 9) * long : 9 + 17 * long + y - 26), way = (e, w) => { const l = Math.hypot(w[0] - e[0], w[1] - e[1]) || 1; return [(w[0] - e[0]) / l, (w[1] - e[1]) / l] }
 export function sleeved(s, elbow, wrist, on, u, comes) {          // u: his upper arm is there, too, and goes this way
   const w = way(elbow, wrist), part = Math.acos(Math.max(-1, Math.min(1, -u?.[0] * w[0] - u?.[1] * w[1]))), bent = !comes && w[1] < -.6
-  if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u) bent ? bound(s, elbow, u, on, "bent", 9 / Math.tan(part / 2)) : bound(s, elbow, u, on, "upper")
+  if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u && !bent) bound(s, elbow, u, on, "upper")
+  if (u && bent) { const u0 = 9 / Math.tan(part / 2), n = [-w[1], w[0]], side = n[0] * u[0] + n[1] * u[1] < 0 ? 1 : -1, y = far(reach(elbow, wrist))(21); leash(s, [wrist[0] - w[0] * y + n[0] * side * 9, wrist[1] - w[1] * y + n[1] * side * 9], limb(s, elbow, u, u0).at([-8.4, 8.2]), on.dig || 0, on.sap); bound(s, elbow, u, on, "bent", u0) }
 }
 
 // ---- on his own hand. The hand of naberius.js asks for a plane, a finger, a knuckle, and gets them in steel. on: {lit, lit2: how bright the stones are, dig, open: [per finger how far its gaps gape], flip: his arm is drawn turned over, the light comes from the other side}
