@@ -99,7 +99,7 @@ const RUNS = {
   stump: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]], [[-9.4, 16], [-3, 19.6], [3, 24], [6, 28], [4.4, 31.4], [1.4, 31]]], thin: [[-9.4, 6.4], [-3, 10.4], [3, 15], [9.4, 18]], turns: [[9.4, 1], [16, -1]]},
   fore: {thick: [[[-2, -3], [0, 1.6], [4, 6.4], [9.4, 9.4]]], turns: [[9.4, 1]]},
   upper: {thick: [[[9.4, -2], [3, 2], [-3, 7], [-9.4, 10]], [[9.4, 16], [3, 20.6], [-1, 25.4], [-4, 30], [-2.6, 33.6], [.4, 33]]], thin: [[9.4, 7], [3, 11.4], [-3, 16.4], [-9.4, 19.4]], turns: [[-2, 1], [10, -1], [16, 1]]},
-  bent: {thick: [[[-9.4, 1], [-3, 4], [4, 5.6], [9.4, 6]]], turns: [[1, -1], [6.6, 1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round only where they part
+  bent: {thick: [[[-9.4, 1], [-3, 4], [4, 5.6], [9.4, 6]]], turns: [[1, -1], [6.6, 1]]}}          // bent: his hand is raised, and at the elbow the two halves of his arm lie against each other. It goes round only where they part, and the lower half stays free, or one couldn't tell them from each other
 // The arm as it lies on the sheet: o its lower end, a which way the hand is, u0 how far above o it begins. Its edges are measured, so whatever goes round it lies close, however thick the cloth is there
 function limb(s, o, [ax, ay], u0) {
   const from = s.data.slice(), get = (t, v) => { const x = Math.floor(o[0] - ax * (u0 + t) - ay * v) + s.ox, y = Math.floor(o[1] - ay * (u0 + t) + ax * v) + s.oy; return x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : (y * s.w + x) * 4 }, much = new Map()
@@ -135,7 +135,7 @@ export function bound(s, o, a, {dig = 0, sap}, part, u0 = 0) {
 const reach = (e, w) => Math.max(.2, Math.min(.8, (Math.hypot(e[0] - w[0], e[1] - w[1]) * .66 - 19) / 17)), far = long => y => (y <= 9 ? y : y <= 26 ? 9 + (y - 9) * long : 9 + 17 * long + y - 26), way = (e, w) => { const l = Math.hypot(w[0] - e[0], w[1] - e[1]) || 1; return [(w[0] - e[0]) / l, (w[1] - e[1]) / l] }
 export function sleeved(s, elbow, wrist, on, u, comes) {          // u: his upper arm is there, too, and goes this way
   const w = way(elbow, wrist), part = Math.acos(Math.max(-1, Math.min(1, -u?.[0] * w[0] - u?.[1] * w[1]))), bent = !comes && w[1] < -.6
-  if (!comes) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u) bent ? bound(s, elbow, u, on, "bent", 9 / Math.tan(part / 2)) : bound(s, elbow, u, on, "upper")
+  if (!comes && !bent) bound(s, wrist, w, on, "fore", far(reach(elbow, wrist))(34)); if (u) bent ? bound(s, elbow, u, on, "bent", 9 / Math.tan(part / 2)) : bound(s, elbow, u, on, "upper")
 }
 
 // ---- on his own hand. The hand of naberius.js asks for a plane, a finger, a knuckle, and gets them in steel. on: {lit, lit2: how bright the stones are, dig, open: [per finger how far its gaps gape], flip: his arm is drawn turned over, the light comes from the other side}
@@ -148,8 +148,8 @@ export function iron(s, X, Y, turned, roll, on) {
     plane: (p, lift = 0) => poly(s, T(p), lift > 3 ? 5 : lift > 1 ? 3 : lift < -1 ? 1 : 2), knuckle: () => {}, seam: p => line(s, T(p), 0),
     finger(way, w, {across = false, claw = true} = {}) { const p = Z(way), [x, y] = p[0], [u, v] = p.at(-1); if (roll) across = Math.abs(u - x) > Math.abs(v - y); const i = nth++; apart(s, () => scaled(s, p, Math.max(2, Math.round(w * z)), {across, claw, flip: on.flip, long: 1, open: on.open?.[i] || 0})) },
     lames(l) { for (const p of l) { const [a, b] = T(p), d = on.flip === turned ? 1 : -1; line(s, [[a[0] + d, a[1]], [b[0] + d, b[1]]], 0); line(s, [a, b], 4) } },          // across the wrist, where the hand grows out of the cuff: each lies over the next one
-    wing(o, F, {size = 6, caps = true, w = 3} = {}) {          // F: per finger its knuckle, and where it goes from there. On the armrest it lies right beside the candles, which would turn the skin orange
-      const w8 = on.shift || 0, [c] = T([o]), to = T(F.map(f => f[1])), k = T(F.map(f => f[0])).map(([x, y], i) => [x + [1.6, -2, 2.2, -1.4][i % 4] * w8, y + [-1.4, 1.4, -2, 1.6][i % 4] * w8]); if (w8) k.forEach((p, i) => wine(s, [over(c, p, .3), [p[0] - 2.6, p[1] + 2], [p[0] + 2.6, p[1] + 2]], 2)); wing(s, c, k.map(p => over(c, p, .94)), w8 ? [1.4, 2, 1.4] : on.what === "lie" || on.what === "press" ? [-1.6, -1.6, -2.6] : [-.4, .2, .6], on.flip ? [5, 5, 4, 4] : [4, 4, 5, 5]); if (caps) k.forEach((p, i) => { const [a, b] = [to[i][0] - p[0], to[i][1] - p[1]], l = Math.hypot(a, b) || 1; capped(s, p, [a / l * 4, b / l * 4], w, on.flip) }); stone(s, c[0] * z, c[1] * z, size, {lit: on.lit ?? .05})
+    wing(o, F, {size = 6, caps = true, w = 3, cap = 4} = {}) {          // F: per finger its knuckle, and where it goes from there. On the armrest it lies right beside the candles, which would turn the skin orange
+      const w8 = on.shift || 0, [c] = T([o]), to = T(F.map(f => f[1])), k = T(F.map(f => f[0])).map(([x, y], i) => [x + [1.6, -2, 2.2, -1.4][i % 4] * w8, y + [-1.4, 1.4, -2, 1.6][i % 4] * w8]); if (w8) k.forEach((p, i) => wine(s, [over(c, p, .3), [p[0] - 2.6, p[1] + 2], [p[0] + 2.6, p[1] + 2]], 2)); wing(s, c, k.map(p => over(c, p, .94)), w8 ? [1.4, 2, 1.4] : on.what === "lie" || on.what === "press" ? [-1.6, -1.6, -2.6] : [-.4, .2, .6], on.flip ? [5, 5, 4, 4] : [4, 4, 5, 5]); if (caps) k.forEach((p, i) => { const [a, b] = [to[i][0] - p[0], to[i][1] - p[1]], l = Math.hypot(a, b) || 1; capped(s, p, [a / l * cap, b / l * cap], w, on.flip) }); stone(s, c[0] * z, c[1] * z, size, {lit: on.lit ?? .05})
     }}
 }
 // A finger before others: only where it lies over steel is there a black line beside it

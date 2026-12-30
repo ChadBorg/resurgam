@@ -318,23 +318,23 @@ const cramped = (how, out = 0, WAY = WAYS) => { const h = Math.max(0, Math.min(3
 const WORN = {rests: [-15.6, 5.4, 180], lie: [6.8, 10.6, 174], hang: [6.8, 11.6, 174], press: [6.8, 10.6, 174], swing: [-7.8, 13, 205], lift: [12.3, 9.6, 170], push: [18.6, 4, 90], pinch: [3, -17, 0], edge: [8.6, -15, 0], case: [4.8, 12, 176]}          // in the other ways he holds that hand
 export function ringAt({wrist: [x, y], what, how = 0, out = 0, roll = 0}) { const w = WORN[what]; if (w) return {x: -Math.round(x) - w[0], y: Math.round(y) + w[1], deg: w[2]}; const [p, r] = cramped(how, out)[2], k = how > 1.5 ? .5 : .5, a = roll * Math.PI / 180, u = p[0] + (r[0] - p[0]) * k, v = p[1] + (r[1] - p[1]) * k; return {x: -Math.round(x) - (u * Math.cos(a) - v * Math.sin(a)), y: Math.round(y) + u * Math.sin(a) + v * Math.cos(a), deg: -Math.atan2(r[0] - p[0], p[1] - r[1]) * 180 / Math.PI - roll} }
 function cramps(s, [x, y], how, roll, out, glow) {
-  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out, steel ? CLAWED : WAYS), bent = Math.max(0, Math.min(1, how))
+  const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out, steel ? CLAWED : WAYS), bent = Math.max(0, Math.min(1, how)), lames = () => h.lames?.([[[-8, 0], [5.4, -.4]], [[-8, 3], [5, 2.6]]])
   if (how > 1.5) {          // shut: the back of the hand, the four knuckles, over them the first piece of each finger, bent away from us, and at the side the thumb that lies before them
     const J = [[8.6, -16.4, -23.6], [2.8, -18, -25.4], [-3, -17.4, -24.6], [-8.6, -14.6, -21]]
     solid(s, 1, () => {
       h.plane([[8, -5], [12, -8], [14.4, -13], [13.6, -17.6], [10, -19], [8, -12]], -1); h.plane([[-11, -13], [-11, -20], [-9.6, -21.6], [-6.4, -21.6], [-5.6, -25], [0, -25.4], [1, -26], [5, -26], [6, -24], [11, -23.6], [11.8, -21], [11.4, -13]], 0); h.plane(steel ? PLATE : PALM)
-      h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane(steel ? [[-8, 3], [-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.2, 3]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
+      h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane(steel ? [[-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.6, .4], [-8.2, .4]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
       if (steel) for (const [u, v, top] of [J[3], J[0], J[2], J[1]]) h.finger([[u, v], [u, top + 1.4], [u, top - .6]], u < -8 ? 4 : 5, {claw: false}); else for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
-      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u, v], [u, v - 4]]))
+      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u * .96, v + 1.6], [u, v - 4]]), {w: 2.4, cap: 3}); lames()
     }, {gap: 1}); return
   }
   solid(s, 1, () => {
     if (how <= 1.3) h.finger(F[4], 5, {across: how > -.6 && how < .4})
-    h.plane(steel ? PLATE : PALM); h.plane([[-8, -12], [-4, -16], [3, -17], [8, -14.6], [6, -8], [0, -5], [-5, -7]], 2); h.plane(steel ? [[-8, 3], [-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.2, 3]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
+    h.plane(steel ? PLATE : PALM); h.plane([[-8, -12], [-4, -16], [3, -17], [8, -14.6], [6, -8], [0, -5], [-5, -7]], 2); h.plane(steel ? [[-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.6, .4], [-8.2, .4]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
     for (const [i, f] of F.slice(0, 4).entries()) h.finger(f, i === 3 ? 4 : 5, {line: .8})
     for (const [a, b] of [[-7, -3.6], [-3, -1.4], [2.6, 1], [7.4, 3.4]]) h.seam([[a + .4, -13.6 - (Math.abs(a) < 4 ? 1.6 : 0)], [b, -6.4]])          // between the sinews on its back
     for (const [[u, v], [p, q], [c, d]] of F.slice(0, 4)) { h.knuckle(u, v + 1); h.knuckle(p, q); if (bent > .5) h.knuckle(c, d) }
-    h.wing?.([0, -6], F.slice(0, 4)); if (how > 1.3) h.finger(F[4], 5, {line: 1})
+    h.wing?.([0, -6], F.slice(0, 4)); lames(); if (how > 1.3) h.finger(F[4], 5, {line: 1})
   }, {gap: 3})
   if (glow > .3) for (const [f, e, d] of [[F[1], -2.6, 1], [F[3], 2.2, -1], [F[2], 0, 0]]) { const [p, q, r, c] = f, a = d ? p : r, b = d ? q : c; for (let k = d ? .1 : 0; k < (d ? .95 : .7); k += .06) { const u = a[0] + (b[0] - a[0]) * k + (e || .6), v = a[1] + (b[1] - a[1]) * k; h.spot(u, v, M.eye, (glow > .7 ? -1 : -2) - Math.abs(k - .5) * 1.4) } }          // the light of the stone on the fingers beside it, and on the claw of its own
 }
