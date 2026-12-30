@@ -38,7 +38,7 @@ function cut(s, was) {
 function inside(s, was, thru, X, Y, aim) {
   const d = s.data, a = -aim * R, c = Math.cos(a), n = Math.sin(a), set = (i, m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = Math.max(1, Math.min(255, 128 + Math.round(16 * l))) }, far = 80 * thru
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    const i = (y * s.w + x) * 4, m = d[i]; if (!d[i + 3] || m === was[i] && d[i + 3] === was[i + 3]) continue; const t = (x - s.ox - X) * c + (y - s.oy - Y) * n, u = Math.abs(t - 6), k = far - u; if (k < 0 || t > 65.5) continue; const hot = Math.max(0, 1 - k / 14) * (thru < 1)          // hot: the front of it, just passing
+    const i = (y * s.w + x) * 4, m = d[i]; if (!d[i + 3] || m === was[i] && d[i + 3] === was[i + 3]) continue; const t = (x - s.ox - X) * c + (y - s.oy - Y) * n, q = (y - s.oy - Y) * c - (x - s.ox - X) * n, u = Math.abs(t - 6), k = far - u; if (k < 0) continue; if (t > 61 && Math.abs(q - 1) < 5.4) { if (m !== M.batRim) set(i, M.dark, -5); continue } if (t > -4 && t < 11.6 && q > -3 || t > 11 && t < 40 && q < -5) { set(i, M.dark, -5); continue } const hot = Math.max(0, 1 - k / 14) * (thru < 1)          // hot: the front of it, just passing
     if (m === M.dark) set(i, hot > .5 ? M.white : M.ember, 2.6 - .02 * u); else if (m === M.eye || m === M.ember) set(i, M.white, 3); else if (m === M.lining || m === M.batEar || m === M.throat || m === M.tongue) set(i, M.ember, 1.2 + hot - .02 * u); else if (m === M.batRim) set(i, M.ember, hot > .5 ? 1 : -1.6); else set(i, M.dark, -4)
   }
 }

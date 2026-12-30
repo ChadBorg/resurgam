@@ -4,7 +4,7 @@ import {from, turned} from "./held.js"
 const R = Math.PI / 180
 // Where his elbow is, how steep the forearm stands, where the gun points
 export const HOLD = {
-  sinks: {elbow: [52, -47], deg: 75, aim: 34}, raised: {elbow: [56, -46], deg: 62, aim: 76}, aim: {elbow: [50, -45], deg: 44, aim: 74}, top: {elbow: [58, -48], deg: 66, aim: 84}, grown: {elbow: [56, -46], deg: 48, aim: 76}}
+  sinks: {elbow: [52, -47], deg: 75, aim: 34}, raised: {elbow: [56, -46], deg: 62, aim: 76}, aim: {elbow: [50, -45], deg: 44, aim: 74}, top: {elbow: [58, -48], deg: 66, aim: 84}, grown: {elbow: [51, -46], deg: 50, aim: 79}}
 export const AIM = HOLD.aim.aim, MOUTH = [47, 1], GAP = [13, 0]          // the end of the barrel, and the gap before the cylinder, in places of the gun
 // Where a point of the gun is in the room, as he holds it
 export const spot = (L, p) => { const g = L.gun, [x, y] = from(L.wrist, g.aim, g.grown?.neck || 0), [u, v] = turned(p, g.aim); return [-(x + u), y + v] }

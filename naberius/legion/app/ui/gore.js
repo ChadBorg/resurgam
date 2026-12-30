@@ -40,13 +40,13 @@ export function smoke(t = 1, bend = 0, step = 0) {
 }
 
 // What can't get out in front bursts out behind the teeth, to both sides and backwards, and for a moment it has the shape of what was locked up in there: two wings, their skin all fire, their bones black before it. 0,0 is the middle of the barrel, the gun as in revolver.js. n: 0 they stand open, 1 they're already rags
-const ARM = [[1, 1], [-7, 14], [14, 25]], TIPS = [[12, 50], [-8, 47], [-23, 34]], HOLLOW = [[1, 41], [-13, 35], [-15, 17]], mix2 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+const ARM = [[1, 1], [-7, 13], [15, 23]], TIPS = [[16, 47], [-6, 45], [-22, 33]], HOLLOW = [[4, 39], [-12, 34], [-15, 17]], mix2 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 export function soul({n = 0, aim = 76} = {}) {
   const s = new Sheet(150, 150, 75, 75), d = s.data; s.turn(0, 0, -aim)
-  for (const [z, w] of [[-1, 1.12], [1, 1.02]]) {
+  for (const [z, w] of [[-1, 1], [1, 1]]) {
     const at = ([x, y]) => [x * w, z * y * w], knee = (a, b) => { const m = mix2(a, b, .5); return [m[0] + 2.6, m[1] + 1] }
     s.poly([[2, 0], [1, 12], ARM[2], mix2(ARM[2], TIPS[0], .5).map((v, i) => v + (i ? 0 : 2)), TIPS[0], HOLLOW[0], TIPS[1], HOLLOW[1], TIPS[2], HOLLOW[2], [-13, 0]].map(at), M.ember, {flat: true})
-    s.line([ARM[0], ARM[1]].map(at), [3.6, 2.6], M.dark, {flat: true}); s.line([ARM[1], ARM[2]].map(at), [2.6, 2], M.dark, {flat: true}); s.line([ARM[2], [19, 25], [21, 22]].map(at), [2, 1.4, .8], M.dark, {flat: true}); for (const f of TIPS) s.line([ARM[2], knee(ARM[2], f), f].map(at), [1.7, 1.2, .8], M.dark, {flat: true})
+    s.line([ARM[0], ARM[1]].map(at), [3.6, 2.6], M.dark, {flat: true}); s.line([ARM[1], ARM[2]].map(at), [2.6, 2], M.dark, {flat: true}); s.line([ARM[2], [20, 23], [22, 20]].map(at), [2, 1.4, .8], M.dark, {flat: true}); for (const f of TIPS) s.line([ARM[2], knee(ARM[2], f), f].map(at), [1.7, 1.2, .8], M.dark, {flat: true})
   }
   s.straight(); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     const i = (y * s.w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, r = Math.hypot(X, Y) / 54, f = cloud(X * .13 + 7, Y * .13 + 3, 3), g = grain(X >> 1, Y >> 1), v = 1.24 - r - .5 * n + 1.3 * (f - .5) + .14 * (g - .5)
