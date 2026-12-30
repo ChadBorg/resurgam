@@ -54,7 +54,7 @@ env = {"HOME": f"{tmp}/home", "PATH": f"{tmp}/nothing", "XDG_RUNTIME_DIR": f"{tm
        "QT_QPA_PLATFORM": f"offscreen:configfile={tmp}/screen.json", "QT_QUICK_BACKEND": "software", "QT_LOGGING_RULES": "qt.qpa.*=false", "QT_FORCE_STDERR_LOGGING": "1"}       # otherwise they go to the journal, and nobody here hears them
 if pictures: os.makedirs(pictures, exist_ok=True); env["NABERIUS_PICTURES"] = pictures
 settings = f"{tmp}/home/.local/state/naberius/legion/settings.json"
-def calls(): return [json.loads(l) for l in open(f"{tmp}/calls")]
+def calls(): return [json.loads(l) for l in open(f"{tmp}/calls").read().split("\n")[:-1]]          # read in one go, and what stands behind the last end of a line is still being written
 def wrong(*what):
     global bad; bad = 1; print("WRONG:", *what)
 def bus_call(method, *a): return subprocess.run(["gdbus", "call", "--session", "--dest", "org.resurgam.Naberius", "--object-path", "/Naberius", "--method", f"org.resurgam.Naberius.{method}", *a], env=dict(env, PATH=os.environ["PATH"]), capture_output=True, text=True)
