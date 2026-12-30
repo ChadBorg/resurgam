@@ -3150,6 +3150,16 @@ public final class Check {
         shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\"}"), false));
         want("a PC that knows nothing of it: he is here", until(() -> false, .3) || last(low, "he").optBoolean("here"));
 
+        // what he has (ui/has.js): kept word for word, there for the next page, and all devices hear it from the PC
+        String shot = "{\"n\":3,\"what\":\"grand\",\"run\":1,\"bat\":4,\"at\":1800000000000,\"id\":\"0123456789abcdef\"}";
+        want("nothing yet", top.ask("hello").optString("has"), "");
+        want("what he has is kept", low.ask("has", "has", shot).optBoolean("ok"));
+        want("the next page gets it, word for word", top.ask("hello").optString("has"), shot);
+        want("a book isn't kept", low.ask("has", "has", "x".repeat(401)).optBoolean("ok") || !top.ask("hello").optString("has").equals(shot), false);
+        low.clear();
+        want("the PC takes it", low.ask("call", "method", "POST", "path", "/has", "body", Text.object("has", json(shot))).optJSONObject("has").optInt("bat") == 4);
+        want("and tells every page", until(() -> low.all("news").stream().anyMatch(n -> n.optJSONObject("with").optJSONObject("has") != null && n.optJSONObject("with").optJSONObject("has").optInt("n") == 3), 5));
+
         double at = shell.clock();
         shell.on(() -> shell.heard(json("{\"now\":1,\"of\":\"x\",\"clock\":5000000,\"tears\":[{\"id\":\"0123456789ab\",\"from\":\"app\",\"to\":\"go\",\"at_ms\":5000400},{\"id\":\"1123456789ab\",\"from\":\"go\",\"to\":\"app\",\"at_ms\":4990000}]}"), false));
         want("a tear, by the pages' own clock", until(() -> top.all("tear").size() == 1, 2) && Math.abs(last(top, "tear").optDouble("at") - at - 400) < 100);

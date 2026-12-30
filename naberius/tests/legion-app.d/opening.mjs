@@ -23,8 +23,8 @@ const hands = c => !!c.hands.box, burns = c => c.r.children.some(k => k.on.has("
 
 // ---- the one line that keeps it out
 const line = readFileSync(new URL(U + "/opening.js"), "utf8").match(/^export const PLAYS = (true|false)$/gm); want("one line, by itself, says whether he does it", line?.length === 1 && line[0].endsWith(String(PLAYS)), line)
-const its = ["joint1", "joint8", "shriek", "ribs", "strikes", "slices"]; want("its recordings are only loaded when it's played", its.every(n => heard.FILES.includes(n) && heard.LOADS.includes(n) === PLAYS), heard.LOADS.length); want("all the others always", ["claws", "rips", "wings", "fire"].every(n => heard.LOADS.includes(n)))
-{ const c = new Cave(el("main")); await c.start({copies: []}); want("the cave takes the line as it stands", c.opening.plays === PLAYS); want("and loads by it", loads.includes("joint1") === PLAYS); over(c) }
+const its = ["joint8", "ribs", "strikes", "sings", "slices"]; want("its recordings are only loaded when it's played", its.every(n => heard.HOW[n] && heard.FILES.includes(n) === PLAYS), heard.FILES.length); want("all the others always", ["claws", "rips", "wings", "fire"].every(n => heard.FILES.includes(n)))
+{ const c = new Cave(el("main")); await c.start({copies: []}); want("the cave takes the line as it stands", c.opening.plays === PLAYS); want("and loads by it", loads.includes("joint8") === PLAYS); over(c) }
 { const c = await cave(false); goes(5); yes(); want("kept out: nothing of it begins", !c.opening.on && !did.length, did); news({state: "on"}); want("kept out: the hands are there at once", hands(c) && !burns(c)); want("kept out: he reads on", !c.busy && sits(c)); news({state: "over", words: "It ended."}); want("kept out: and they go at once", !hands(c)); over(c) }
 
 // ---- when it begins

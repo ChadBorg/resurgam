@@ -84,6 +84,7 @@ uniform vec4 fire;      // its light: x, y, depth, strength
 uniform vec3 book;      // the red ink: x, y, strength
 uniform float pale;     // the light from the end of the tunnel
 uniform vec3 ring;      // the grooves: how far the fire has run, how hot they are, 1 = the other way round
+uniform vec4 flash;    // a shot in the room: x, y, how much of it (0 to 1), how far it reaches
 uniform vec4 rift, rift2; uniform vec2 tear;     // rifts: middle, half the length, angle; and how far open they are
 uniform float floorY; uniform vec3 tone[5]; uniform vec3 warm[5]; uniform int light; uniform float gone;
 float h1(vec2 p){ p = fract(p * vec2(.1031, .11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -102,6 +103,14 @@ vec3 beyond(vec2 q, float d, float b, vec4 r){            // what is seen throug
   float line = step(.42, h1(vec2(floor(w.x / 9.), floor(w.y / 7.)))) * step(mod(w.y, 7.), 2.6) * step(.18, h1(vec2(floor(w.x / 2.), floor(w.y / 7.) + 40.)));
   vec3 k = n1(w * .06) + b * .3 > .5 ? vec3(.04, .15, .17) : vec3(.015, .05, .065); if (line > 0.) k = h1(vec2(floor(w.y / 7.), 3.)) > .7 ? vec3(.72, .1, .2) : h1(vec2(floor(w.x / 9.), floor(w.y / 7.) + 9.)) > .6 ? vec3(.56, .89, .88) : vec3(.94, .9, .83);
   if (h1(vec2(row, tick * 1.3)) > .955) k = vec3(.56, .89, .88); return k; }
+// While a shot stands in the room it's the only light there is: what faces it is lit, of everything else the lines are left, and all of it in its colour
+int kind(int m){ return m == 3 || m == 4 || m == 33 ? 2 : m > 0 && m < 11 || m == 18 || m == 45 || m == 46 ? 1 : m == 17 || m == 23 ? -1 : m > 0 ? 3 : 0; }          // 1 he himself, 2 his coat and his book, -1 an outline, 3 whatever else stands there
+int see(vec2 a){ ivec2 i = ivec2(floor(a)); return i.x < 0 || i.y < 0 || i.x >= int(size.x) || i.y >= int(size.y) ? 0 : kind(int(texelFetch(live, ivec2(i.x, int(size.y) - 1 - i.y), 0).r * 255. + .5)); }
+vec3 flashed(vec3 col, vec2 q, int m, int layer, vec2 n){
+  vec2 d = flash.xy - q; float far = max(1., length(d)); vec2 u = d / far; if (m == 25 && layer == 3 && far < 1.35 * flash.w) return col; float fall = 1. / (1. + far * far / (flash.w * flash.w)), v = 1.25 * dot(col, vec3(.35, .45, .2)) * fall * (m == 43 ? .2 : 1.);
+  if (layer == 3) { int mine = kind(m); if (mine < 0) mine = see(q - u * 2.); if (mine == 1 || mine == 2) { int to = see(q + u * 1.5); if (to < 0) to = see(q + u * 2.6); if (to < 0) to = see(q + u * 3.6); if (to != mine && !(mine == 2 && to == 1)) v += .85 * fall; else v += .5 * fall * max(0., dot(n, u) - .2); } }
+  vec3 lit = v < .045 ? vec3(.02, .008, .014) : v < .1 ? tone[0] * .55 : v < .19 ? tone[0] : v < .36 ? tone[1] * .7 : v < .6 ? tone[1] : v < .84 ? tone[2] : v < 1. ? tone[3] : tone[4]; float k = clamp((far - .55 * flash.w) / (.75 * flash.w), 0., 1.);          // further off it's still his room: gold, red cloth, black
+  return mix(col, max(lit * (1. - .35 * k), col * .8 * k), min(1., flash.z)); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y); vec2 q = vec2(p) + .5; float b = bayer(p);
   float cut = -99.; vec4 which = rift; if (tear.x > 0.) cut = claw(q, rift, tear.x); if (tear.y > 0.) { float e = claw(q, rift2, tear.y); if (e > cut) { cut = e; which = rift2; } }
@@ -153,7 +162,7 @@ void main(){
       int s = int((on * ring.y * (.5 + .6 * f) + head * ring.y) * 5. + b * .8); if (s > 0) { o = vec4(tone[min(4, s - 1)], 1); return; } }
     if ((m == 45 || m == 46 || m == 48 || (m >= 20 && m <= 22)) && other < .04 && red < .12) lev = 2.45 + clamp(lev - lift * .5 - 2.6, -1., 1.) * .3 + lift * .5;      // his planes are drawn, not lit: they stay where they are however near a candle is
     int i = int(clamp(floor(lev), 0., 7.)), row = other > max(hot, red) * .8 && other > .04 ? 3 + light : red > hot * .8 && red > .12 && (q.y < book.y - 4. || cut > -46.) ? 2 : hot * dim > moon * .8 && hot > .05 ? 0 : 1;
-    if (m == 255) col = min(vec3(1), g.gba * (.42 + .13 * floor(lev)));
+    if (m == 255) { col = min(vec3(1), g.gba * (.42 + .13 * floor(lev))); if (flash.z > 0.) col = mix(col, g.gba, min(1., flash.z)); }
     else col = texelFetch(ramp, ivec2(i, m + ${MATS} * row), 0).rgb;
   }
   if (cut > -3.5 && layer < 3 && b + cut * .3 > -.75) col = cut > -1.4 ? vec3(.78, .1, .19) : vec3(.36, .05, .12);
@@ -166,5 +175,6 @@ void main(){
       bool held = layer == 3 && (m == 14 || m == 28 || m == 26 || m == 41 || m == 1 || m == 45 || m == 7 || m == 17); if (held) v = v * .95 - .34 - .9 * smoothstep(.0, .34, u.y);     // the letter stays to be seen inside the flame
       if (layer == 3 && (m == 45 || m == 7 || m == 17 || m == 41)) v -= .55;                          // and his fingers stand before it, and the seal, to the last
       int k = int(floor(v * 5.4 + b * .4)); if (k > 0) col = tone[min(4, k - 1)]; } }
+  if (flash.z > 0. && m != 40 && m != 255) col = flashed(col, q, m, layer, g.gb * 2. - 1.);
   o = vec4(col * (1. - gone), 1);
 }`

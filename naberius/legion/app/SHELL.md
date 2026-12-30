@@ -13,7 +13,7 @@ Version 3: after LINK's protocol, FIX's holes and THE STAGE. `Shell.version` say
 
 `/shell.js` comes out of the shell (`app/shell.js`), so it doesn't lie in `ui/`. The pretend one for the tests gives the same `window.Shell` at the same address. `window.Shell` is there at once, but the shell itself is only a moment later:
 
-    const now = await Shell.ready        // {state, screens, copies}
+    const now = await Shell.ready        // {state, screens, copies, sight, seen, he, has}
 
 Calls made earlier wait until then. Everything with an answer gives a Promise that **never rejects**: refusals are answers.
 Events are functions you put there: `Shell.onNews = n => ...`. One each. What comes before you put one there waits for you.
@@ -234,6 +234,14 @@ While he is on the Go's desktop he isn't here, and the other way round. **In dou
 
 Opening the app calls him here, leaving it lets him go; the shell does that. `at` lies a little ahead when all is well, or up to 1.5 seconds back: then begin at once.
 
+## What he has
+The old staff, the grand staff or the gauntlet, and which one of the flock is missing for it. `ui/has.js` is the one place in the page that says so (`has.what`, `has.bat`); nobody else keeps it. The shell writes its record down word for word, up to 400 letters, and it's on the disk before the answer comes, also if the app is killed right after. It stays when the app is unlinked.
+
+    Shell.has(record)               // {ok}
+    (await Shell.ready).has         // what was kept last, as text, or ""
+
+The record goes to all devices by `Shell.call("POST", "/has", {has: record})`, only from the app: the answer is `{has: record}`, the later one of the two. Every `onNews` of a PC that knows it brings `has` (or `null`). An older PC says nothing of it, or 404, and then the record stays here until a newer one takes it.
+
 ## Speaking, feeling, notes
 
     Shell.speak()                   // {ok, text, words}. Android's own speech input. ok false and words empty: they closed it
@@ -267,6 +275,7 @@ Each lies on top of the candles and ends by itself. Say one only when the screen
     Shell.set({fire: {on: true, bright: 5, hue: "auto", wild: 3, quick: 2, to: ["candles", "rest", "menu", "him", "looks", "files", "warns", "game"]}})
                                                 // all or some of it. bright 1 to 10, wild (how strongly it reacts) 1 to 5, quick 1 to 3. hue: "auto" (candles, and each device its own fire), "ember", "gold", "blue", "violet"
     // state().set.fire is the same, and {other, card}: other: Bifrost is there and hasn't been stopped, only one can have the rings. card: the owner hasn't been asked about that yet; {card: "seen"} when they have
+    //                       and {why}: "" it burns. Else one word for why not: "off" (by the owner), "other" (Bifrost), "menu" (both off in the maker's own menu), "battery", "away" (something else is in front). "own" and "shut" (can't be read, can't be written) only stand in the log, there's no line on the page then
     Shell.allow("rings")                        // {ok, words}. Opens Bifrost's page in Android's settings, where the owner can stop it or uninstall it
 
 What the shell sees to, whatever the page says:

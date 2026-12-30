@@ -25,7 +25,7 @@ export function* blow(me, brief) {
   const {s} = me, still = (view, more = {}) => { Object.assign(s, {victim: {view}, near: null, hem: 0, shift: null}, more) }; me.hush("left", "mid", "right", "armR")
   for (const [view, n] of brief ? [["up", 8], ["strike", 2], ["through", 3]] : [["look", 24], ["up", 10], ["strike", 2], ["through", 3]]) { still(view); if (view === "strike") { me.onSound?.("slices"); me.onFeel?.("thud") } yield n }
 }
-export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me, true)); yield* blow(me) }
+export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }
 export function* short(me) { yield* gathers(me); yield* blow(me, true) }
 // What it needs is painted while he reads: a life of its own does it all once, without a screen. Kept is only what takes long, the rest is drawn when it comes. One bite after each yield. brief: only the short one
 const DEAR = 5, ITS = /grows|large|victim/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
