@@ -63,6 +63,8 @@ final class Shell implements Carrier.Home {
     private volatile long left;                         // when they went
     private final Map<String, JSONObject> errands = new HashMap<>(), begun = new HashMap<>();      // of this device, not over yet · copies told to others from here
     private final Map<String, JSONObject[]> shares = new LinkedHashMap<>();    // what other apps gave, until the owner says where to: as the pages see it, and with the way to the files
+    private final Map<Stage.Side, List<String>> rows = new HashMap<>();      // what was sent and waits for its turn in each page, in the page's own words (row.js)
+    private final List<String> behind = new ArrayList<>();        // the same of pages that are gone, and of the app before this one: the next page that asks takes it over. Under rows
     private volatile boolean online;
     private boolean look = true, whole = true;
     private volatile String why = "";
@@ -81,6 +83,12 @@ final class Shell implements Carrier.Home {
         sounds.set(!phone.kept("sound").equals("off"), volume());
         jobs = new Jobs((job, when) -> all("copy", job, when));
         jobs.away(phone.kept("away"));
+        try {
+            JSONArray waits = Text.list(Text.parse(phone.kept("rows")), "rows");
+            for (int i = 0; i < waits.length(); i++) behind.add(waits.optString(i));
+        } catch (JSONException e) {
+            // nothing waited
+        }
         carrier = new Carrier(line, turns, hands, phone, jobs, this);
         sight = new Sight(line, hands, new Sight.Home() {
             @Override public void sight(JSONObject state) {
@@ -681,7 +689,8 @@ final class Shell implements Carrier.Home {
             case "hello":
                 from.ready = true;
                 from.caves = 0;
-                sounds.gone(from.page);                 // of the one that was here before
+                stays(from);                            // of the one that was here before
+                sounds.gone(from.page);
                 stage.fresh(from);
                 then.got(Text.object("version", VERSION, "state", state(), "screens", stage.view(from), "copies", jobs.list(clock()), "sight", sight.state(), "seen", shown.state(), "he", he));
                 stage.tell();
@@ -705,6 +714,8 @@ final class Shell implements Carrier.Home {
                 all("forgot", new JSONArray(gone), 0);
                 then.got(Text.object("ok", !gone.isEmpty()));
                 break;
+            case "row": waits(from, w.optString("row")); break;
+            case "rows": then.got(Text.object("rows", new JSONArray(takes(from)))); break;
             case "open": hands.execute(() -> then.got(open(w.optString("what"), w.optBoolean("share")))); break;
             case "pick": pick(w.optString("to"), then); break;
             case "speak": phone.speak(then); break;
@@ -820,10 +831,43 @@ final class Shell implements Carrier.Home {
     /** The page is gone. */
     void gone(Stage.Side side) {
         sounds.gone(side.page);
+        stays(side);
         side.ready = false;
         side.page = null;
         side.caves = 0;
         stage.tell();
+    }
+
+    /** What waits in this page from now on. A copy of it lies here, so that it outlives the page, and the app. */
+    private void waits(Stage.Side of, String row) {
+        synchronized (rows) {
+            if (!line.linked()) return;                 // a last word of what was just forgotten
+            rows.put(of, row.isEmpty() ? new ArrayList<>() : new ArrayList<>(java.util.Collections.singletonList(row)));
+            keeps();
+        }
+    }
+
+    /** This page goes on with what others have left behind. Until it has said how, it stays written down as it was. */
+    private List<String> takes(Stage.Side by) {
+        synchronized (rows) {
+            List<String> got = new ArrayList<>(behind);
+            behind.clear();
+            if (!got.isEmpty()) rows.computeIfAbsent(by, s -> new ArrayList<>()).addAll(got);
+            return got;
+        }
+    }
+
+    private void stays(Stage.Side side) {
+        synchronized (rows) {
+            List<String> row = rows.remove(side);
+            if (row != null) behind.addAll(row);
+        }
+    }
+
+    private void keeps() {
+        JSONArray all = new JSONArray(behind);
+        for (List<String> r : rows.values()) for (String s : r) all.put(s);
+        phone.keep("rows", all.length() == 0 ? "" : Text.object("rows", all).toString());
     }
 
     /** How it stands, for finding mistakes: adb shell dumpsys activity org.resurgam.legion. Numbers only, no names, no places. */
@@ -1208,7 +1252,11 @@ final class Shell implements Carrier.Home {
         carrier.end();
         jobs.clear();
         files.clear();
-        phone.forget();
+        synchronized (rows) {
+            rows.clear();
+            behind.clear();
+            phone.forget();
+        }
         phone.drives();
         tellState();
         return Text.object("ok", true, "words", words);

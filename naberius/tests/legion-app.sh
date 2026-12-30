@@ -3,7 +3,7 @@
 # Needs podman and the pieces that app/build.sh fetches, so it isn't part of run.sh.
 #   check   the parts without Android as plain Java against the real legion.py on 127.0.0.1
 #   web     the line to the page in a real browser, with a small page
-#   screen  "See its screen" as the owner presses it: the real page with the real shell, and a pretend Go. Then the lowest row of the files' page, with any name on every shape of screen
+#   screen  "See its screen" as the owner presses it: the real page with the real shell, and a pretend Go. Then the lowest row of the files' page, with any name on every shape of screen, and more than a hundred files at once while the app, a page or the PC ends
 #   version the page "Version" the same way: check for a new one, apply it, come back on it. $OUT: pictures of it
 #   ear     whether the cave can be heard: the real page with the real shell, about two minutes in real time
 #   android the whole app on Robolectric's pretend Android 13 with two screens, and whether it only calls what Android promises. With $OUT: what holding Home looks like
@@ -39,6 +39,7 @@ case "${1:-all}" in
     web|all) PAGE=/tests/page run web -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/web.js || bad=1 ;;&
     screen|all) run screen -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/screen.js || bad=1
         run foot -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/foot.js || bad=1
+        run hundreds -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/hundreds.js || bad=1
         [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep,way,way-asks,way-between,way-between-low}.png "${OUT}/" || bad=1; } ;;&
     version|all) run version -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/version.js || bad=1
         [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{[1-9],10}-*.png "${OUT}/" || bad=1; } ;;&

@@ -183,8 +183,12 @@ public final class Check {
 
     /** Android ends the app from one moment to the next. */
     static void killed() throws Exception {
-        Shell old = shell;
         fake = fake.killed();
+        dead(shell, world);
+    }
+
+    /** What is left of it here does nothing and says nothing to the PC any more. */
+    static void dead(Shell old, World world) throws Exception {
         old.line.link("", 0, null);
         world.ask("hang");
         old.on(() -> {
@@ -245,11 +249,12 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away sent fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "sounds tally papers link rows looks pieces far copies breaks away sent fresh mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
                     case "link": link(); break;
                     case "tally": tally(); break;
+                    case "rows": rows(); break;
                     case "looks": looks(); break;
                     case "pieces": pieces(); break;
                     case "far": far(); break;
@@ -316,6 +321,37 @@ public final class Check {
         want("both pages hear it", until(() -> low.all("state").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("online")), 3));
         want("the news come to both, whole at first", until(() -> !low.all("news").isEmpty() && !Check.top.all("news").isEmpty(), 5) && Check.top.all("news").get(0).optJSONObject("with").optBoolean("all"));
         want("the key isn't in anything the pages heard", !(Check.top.heard + "" + low.heard + shell.state()).contains(new String(fake.key)));
+    }
+
+    /** What waits for its turn in a page outlives the page, and the app. */
+    static void rows() throws Exception {
+        top.tell("row", "row", "above");
+        low.tell("row", "row", "below");
+        want("as long as both pages are there, nobody gets the other one's", taken(top) + "" + taken(low), "[][]");
+        top.ask("hello");
+        want("the page above was loaded anew: whoever asks first takes over what it had, once", taken(low) + "" + taken(top), "[above][]");
+        killed();
+        reborn();
+        want("the app ends before the page has said how it goes on: both are still there", taken(top) + "" + taken(low), "[above, below][]");
+        top.tell("row", "row", "all of it");
+        until(() -> fake.kept("rows").contains("all of it"), 2);
+        killed();
+        reborn();
+        shell.on(() -> shell.gone(shell.stage.first));
+        want("one that asks in vain takes nothing away", taken(low) + "" + taken(low), "[all of it][]");
+        low.tell("row", "row", "");
+        want("nothing waits any more: nothing stays", taken(low) + "" + fake.kept("rows"), "[]");
+        killed();
+        reborn();
+        want("also after the next start", taken(top) + "" + taken(low), "[][]");
+    }
+
+    private static java.util.List<String> taken(Leaf page) throws Exception {
+        java.util.List<String> all = new ArrayList<>();
+        JSONArray a = Text.list(page.ask("rows"), "rows");
+        for (int i = 0; i < a.length(); i++) all.add(a.optString(i));
+        java.util.Collections.sort(all);
+        return all;
     }
 
     static void looks() throws Exception {
@@ -3069,8 +3105,11 @@ public final class Check {
         want("but it isn't thrown away because of that", shell.state().optBoolean("linked") && fake.key != null);
         String code = (String) world.ask("pair");
         want("linked anew", top.ask("link", "code", code, "at", "127.0.0.1:" + world.port).optBoolean("ok") && until(() -> shell.state().optBoolean("online"), 5));
+        top.tell("row", "row", "waits");
         JSONObject r = top.ask("unlink");
         want("unlinked here: " + r.optString("words"), r.optBoolean("ok") && !shell.state().optBoolean("linked") && fake.key == null);
+        top.tell("row", "row", "a last word");
+        want("what waited is forgotten, too", taken(top) + "" + fake.kept("rows"), "[]");
         Thread.sleep(500);
         want("the PC knows", !world.ask("do", "who", "box", "args", new JSONArray().put("status")).toString().contains("app is linked"));
         shell.key("x", "key", true);

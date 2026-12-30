@@ -3407,6 +3407,7 @@ class Box:
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
         self.spoken, self.tried, self.served = 0, {}, set()         # tried: when an older app found no room for a file. served: what a device has read to its last byte
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
+        self.came = 0                                           # when a device came back last
         self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
             self.keys["box"] = {"key": secrets.token_hex(32), "since": time.time()}
@@ -3946,7 +3947,7 @@ class Box:
         one = self.one.knows(who, q)
         with self.news, self.one.line((who, False), one):
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
-            away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
+            away, before, self.desk.sight[who] = not self.desk.there(who), self.desk.sight.get(who), q.get("look")
             if self.sights:
                 self.sights.heard(who, q)
             self.polls[who].append(ticket); self.last[who] = time.monotonic()
@@ -3954,6 +3955,8 @@ class Box:
             if len(self.polls[who]) > most:         # for good: a dead one must not be the newest again when this one is answered
                 del self.polls[who][:-most]
                 self.news.notify_all()
+            if who in ("go", "thor") and (away or before != q.get("look")):         # it's there again, or it opens or closes: the app has a list with that in it, and would only ask again in a minute
+                self.turn += 1; self.came = self.turn; self.news.notify_all()
             if (away or q.get("quick") or q.get("back")) and who in ("go", "thor"):
                 self.desk.back(who)
             app = who == "app" and live
@@ -3968,7 +3971,7 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and (head not in f["took"] or who == "phone") or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or self.renewed > after) or self.sights and self.sights.due(who)
+                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or max(self.renewed, self.came) > after) or self.sights and self.sights.due(who)
                     if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     if gone and gone():         # its Legion was ended, or this line is an old one: soon it counts as off, not after more than a minute
