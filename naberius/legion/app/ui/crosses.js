@@ -6,7 +6,7 @@ import {smith, parts, FIST} from "./smith.js"
 import {GUN, wretch} from "./wretch.js"
 import {CX, GY, LIE} from "./scene.js"
 import {returns} from "./errand.js"
-import {fuses, HOLDS} from "./fused.js"
+import {fuses, HOLDS, UP, DOWN} from "./fused.js"
 const {GEM} = parts, R = Math.PI / 180, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), sum = (a, b) => [a[0] + b[0], a[1] + b[1]], near = (v, n) => Math.round(v * n) / n, turned = ([x, y], a) => [x * Math.cos(a * R) - y * Math.sin(a * R), x * Math.sin(a * R) + y * Math.cos(a * R)]
 //   a number that goes from place to place: [[moment, number], ...]
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; return lerp(l[i][1], l[i + 1][1], (t - l[i][0]) / (l[i + 1][0] - l[i][0])) }
@@ -62,10 +62,10 @@ const FREE = {u: 32, f: 24}, LEFT = [[0, LIE.wrist, "lie", {elbow: LIE.elbow}], 
 const RIGHT = [[THROW, [43, -37], "cramp", {...FREE, how: .5, roll: -78}], [THROW + 1, [40, -43], "cramp", {...FREE, how: -.4, roll: -70}], [THROW + 3, [48, -40], "cramp", {...FREE, how: .2, roll: -116}], [THROW + 5, [56, -35], "cramp", {elbow: [65, -57], how: .5, roll: -154}], [THROW + 6, [58, -36], "cramp", {elbow: [63, -56], how: 1.2, roll: -168}], [THROW + 7, [57, -41], "lie", {elbow: [61, -55]}], [THROW + 9, LIE.wrist, "lie", {elbow: LIE.elbow}]]
 const poses = (a, list, t) => {
   let i = 0; while (i < list.length - 1 && list[i + 1][0] <= t) i++; const [t0, w, what, o] = list[i], n = list[i + 1] || list[i], k = n[0] > t0 ? clamp((t - t0) / (n[0] - t0), 0, 1) : 0, both = what === n[2], wrist = both ? mix(w, n[1], k) : w, as = (p, q) => Math.round(q * lerp(o[p] || 0, both ? n[3][p] || 0 : o[p] || 0, k)) / q
-  Object.assign(a, {what, free: what !== "lie", wrist: [...wrist], elbow: both && (o.elbow || n[3].elbow) ? mix(o.elbow || joint(w, o), n[3].elbow || joint(n[1], n[3]), k) : o.elbow ? [...o.elbow] : joint(wrist, o), how: as("how", 5), roll: as("roll", 1), out: 0, tap: -1, wide: 0, half: 0, loose: 0, turns: 1, whole: 0, gun: null})
+  Object.assign(a, {what, free: what !== "lie", wrist: [...wrist], elbow: both && (o.elbow || n[3].elbow) ? mix(o.elbow || joint(w, o), n[3].elbow || joint(n[1], n[3]), k) : o.elbow ? [...o.elbow] : joint(wrist, o), how: as("how", 5), roll: as("roll", 1), out: 0, tap: -1, wide: 0, half: 0, loose: 0, turns: 1, ...DOWN, gun: null})
 }
 //   as fuses() holds it (HOLDS), so it stays one arm
-const CATCHES = {what: "staff", free: false, whole: 1, elbow: HOLDS.elbow, tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
+const CATCHES = {what: "staff", free: false, ...UP, elbow: HOLDS.elbow, tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
 const sounds = (me, t) => {
   if (t === TUGS[0]) me.onSound?.("ribs", .9); if (t === TUGS[1] || t === TUGS[2]) me.onSound?.("cloth", .9); if (TUGS.includes(t)) me.onSound?.("coils", .4)
   if (t === GULPS[0]) me.onSound?.("splinter", 1); if (t === GULPS[1]) me.onSound?.("ribs", 1); if (t === GULPS[2]) me.onSound?.("wet", 1); if (GULPS.includes(t)) { me.onSound?.("squelch", 1); me.onFeel?.("thud") }
