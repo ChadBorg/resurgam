@@ -66,6 +66,30 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
   return s.straight()
 }
 
+// The middle head three quarters round, to the left of the picture: he looks at what he has in his hand there. jaw 0 to 1, lid as above: how far his eyes are shut
+export function quarter({jaw = 0, tip = 0, lid = 0, big = K} = {}) {
+  const s = new Sheet(72, 84, 38, 72), j = p => p.map(([x, y]) => [x + jaw * Math.max(0, y + 9) * .3, y + jaw * 6]); s.turn(0, 0, tip, big)
+  s.group(() => {
+    s.poly([[-13, -39], [-13.6, -57], [-11, -62], [-7.6, -56], [-4, -49], [-1, -43]], M.fur, {puff: 3, lift: -.6}); s.poly([[-11, -43], [-11.4, -55], [-9.4, -57], [-6.4, -50], [-4.6, -44]], M.ear, {flat: true, lift: -1.2})          // the far ear, half behind his brow
+    s.poly([[4, -42], [6.4, -57], [10, -65], [14.6, -60], [18, -50], [18.6, -36]], M.fur, {puff: 3}); s.poly([[6, -43], [8, -55], [10.4, -60], [13, -53], [13.6, -42]], M.ear, {flat: true, lift: -.2})
+    s.poly([[-13, -41], [-7, -45.4], [5, -46], [14, -43.6], [19.6, -38], [21.4, -29], [22, -23], [27, -16], [21.6, -16.4], [24, -7], [17.6, -9.6], [17, -1.6], [11.6, -5.4], [6, 0], [0, -3], [-7, -8], [-12, -18], [-15, -25], [-15.4, -34]], M.fur, {flat: true, lift: 0})
+    s.poly([[8, -29], [15, -31], [20.4, -24], [25, -16.6], [20.4, -17], [22.4, -8.4], [16.4, -11], [15.4, -3], [10, -8], [6, -15]], M.mane, {flat: true, lift: 0}); for (const q of [[[13, -24], [18.6, -21], [14.8, -17]], [[11, -16.6], [17, -13.6], [12.8, -8.4]]]) s.poly(q, M.mane, {flat: true, lift: 1.4}); s.line([[9.6, -28], [8, -18], [11, -8]], 1, M.fur, {lift: -2.4})
+    s.poly([[-3, -44.6], [6, -45], [14.6, -42], [17, -37], [6, -36.6], [-3, -40]], M.fur, {flat: true, lift: 1.3}); s.line([[-10, -44], [-5, -45.6], [6, -46], [12, -44]], 1, M.fur, {lift: 2})
+  })
+  s.group(() => {                                         // the snout comes out to the left as a wedge: its back catches the light, its side lies in shadow
+    if (jaw > .05) s.poly([[-23, -10], [0, -12], ...j([[1, -9], [-7, -6], [-21, -7]])], M.throat, {flat: true, lift: -.8})
+    s.poly(j([[-23.4, -8.6], [-8, -8.6], [3, -13], [4, -8], [-4, -3.4], [-19, -3.6], [-23, -5.4]]), M.snout, {flat: true, lift: -1.4})
+    s.poly([[-13, -31], [-4, -31.4], [1, -22], [4, -13], [-6, -8.8], [-23, -8], [-28, -10.6], [-29, -15.6], [-27, -19.4], [-19, -23.6]], M.snout, {flat: true, lift: 0})
+    s.poly([[-12.6, -31.4], [-5, -32], [-9, -23.4], [-20.4, -18.6], [-27, -18.8], [-18.6, -23.6]], M.fur, {flat: true, lift: 1.9}); s.line([[-5, -31], [-9.4, -23], [-20, -18]], 1, M.fur, {lift: -1.6})
+    s.poly([[-19, -16], [-8, -20], [-3, -15], [-8, -11.4], [-20, -10.6]], M.snout, {flat: true, lift: 1.3})          // the lip over his teeth
+  })
+  s.line([[-5, -32], [1.6, -22], [4.6, -13], [4.6, -8], [-3.4, -2.6]], 1.6, M.fur, {lift: -1}); s.line([[-27.4, -9.6], [-22, -8.4], [-7, -9], [3, -13.6]], 1, M.nose); s.poly([[-29.4, -18.6], [-26, -21], [-22, -20], [-21, -16.4], [-24.6, -13.6], [-29, -14.6]], M.nose, {flat: true, lift: -.6}); s.line([[-28, -19], [-24.6, -20]], 1, M.nose, {lift: 5})
+  for (const [x, y, l] of [[-22.6, -9, 5.4], [-26.4, -10, 3.6]]) s.line([[x, y], [x + .4, y + l]], [2, 1], M.bone, {lift: .6}); if (jaw > .05) for (const x of [-16, -12, -8]) s.line([[x, -9], [x, -6.6]], 1, M.bone, {lift: -.6})
+  const o = 1 - lid, eye = (pts, brow, glint) => { s.poly(pts.map(([x, y], i) => [x + (i === 0 || i === pts.length - 1 ? 1 : -1), y + 1.2]), M.dark, {flat: true, lift: -1}); s.poly(pts, M.eye, {flat: true, lift: 1}); s.poly(brow, M.fur, {flat: true, lift: 1.7}); s.dot(...glint, M.eye, 3.4, 1, 2) }
+  eye([[8, -33], [-2.6, -27.8], [-2, -27.4 + 3 * o], [2.6, -27.6 + 4 * o], [7.4, -31.4 + 4.6 * o]], [[10.4, -36.4], [9.4, -33.6], [-3.4, -28], [-4.6, -30.6], [3, -34]], [0, -28.6 + .6 * o]); eye([[-15.6, -32], [-12, -28.6], [-12, -28 + 2.6 * o], [-15, -30 + 3.6 * o]], [[-16.6, -35], [-16.4, -32], [-11.4, -28.4], [-10.6, -31]], [-13.6, -29.4])
+  return s.straight()
+}
+
 // An outer head, looking left. jaw 0 to 1, tip in degrees around the neck, ear: how far it is laid back
 // The same head from behind: he looks at his books and not at us
 export function nape({tip = 0, ear = 0, big = K} = {}) {
