@@ -172,9 +172,10 @@ class Door:
         while not self.me.bye.is_set():
             try:
                 c, _ = self.ear.accept()
-            except OSError:
-                return
-            threading.Thread(target=Guest(self, c).stay, daemon=True).start()
+                threading.Thread(target=Guest(self, c).stay, daemon=True).start()
+            except (OSError, RuntimeError):
+                if self.ear.fileno() < 0 or self.me.bye.wait(1):        # closed. Anything else passes: too much is open just now, say
+                    return
 
     def stranger(self, c):
         """(why this one doesn't get in or nothing, which program it is). An honest program can't go wrong here; one that lies to get in runs as the owner anyway and finds the key itself."""
