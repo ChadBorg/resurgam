@@ -76,13 +76,13 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
 export const DRUM = [3, -8.4, 17.6, 14.6], LOOP = [[12.6, 11], [16.4, 14.6], [16, 20], [12, 24.8], [6, 25.6], [.4, 23], [-3, 16.4]]
 export const hook = (s, {part, steel}) => part(() => steel(curve([[4.4, 11.6], [7.4, 11.6], [6, 14.4], [6.2, 16.6], [8, 19.6], [6, 19], [4.2, 16.6], [3.8, 14]]), .2, SILVER))
 export const loop = (s, {part}) => part(() => s.line(arc(LOOP), 2.4, M.iron, {lift: 1.4}))
-export function body(s, k, {spin = 0, hot, glow, lit = 0, fire = false} = {}) {
+export function body(s, k, {spin = 0, hot, glow, lit = 0, fire = false, open = false} = {}) {          // open: the drum has swung out, one looks through the frame
   const {part, steel, line} = k
   part(() => {
     steel([[-6.6, -2.4], [-2, -4.2], [1.6, -4.6], [2.4, -3], [18.6, -3], [18.8, -5.6], [21.6, -5.4], [22.4, 5], [20.6, 8.2], [18.8, 8.4], [18.4, 7], [14, 10.6], [2, 11.4], [-1.6, 15.4], [-5, 16.4], [-10, 9], [-11.6, 6], [-10.6, 1.4], [-8.6, -1]], -2.4, M.iron); steel([[-9.6, 7.8], [-6, 6], [-3, 9], [-2, 13], [-5, 16.4]], -2.4, M.iron)
     line([[-6, -1.8], [-2, -3.4], [1.2, -3.8]], 1.4, SILVER); line([[19.4, -4.6], [21, -4.4], [21.6, 4.6]], 1.4, SILVER); s.dot(-4.4, 11.6, M.iron, .8, 2, 2)
   })
-  part(() => drum(s, k, DRUM, {spin, hot, glow, lit, fire})); hook(s, k); loop(s, k)
+  if (!open) part(() => drum(s, k, DRUM, {spin, hot, glow, lit, fire})); hook(s, k); loop(s, k)
 }
 export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 14.4], [5, 16], [6.6, 18.4], [4.8, 18], [3.4, 16.2], [3, 14.4]]), .2, SILVER))
 export const RING = [[14, 12.6], [16.6, 16], [15, 21], [10, 24], [4, 23.6], [-.6, 20.6], [-2.8, 15]]
@@ -129,9 +129,9 @@ export function edged(s, mine, shine) {
 // In two places the dark swallows its edge
 export const sinks = (s, {over}) => { for (const [mat, lift, ...b] of [[M.pelt, -.6, 12, 6, 17, 12], [M.lining, 2.4, 13, 8, 40, 20]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [mat, lift] : null) }
 // cock: 0 to 1, how far the head is pulled back. spin: in chambers. lit: how much burns in it. air: its shadow alone, one sees through the slits
-export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, raw = false, fits = 0} = {}) {
+export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, raw = false, fits = 0, open = false} = {}) {
   const k = kit(s), [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); s.group(() => {
-    if (!raw && !fits) rod(k); if (fits) rail(s, k, fits); if (!raw) shank(s, k, hot, glow, lit, {fire}); body(s, k, {spin, hot, glow, lit, fire}); if (!raw) grows(s, PIN, SPUR, () => head(s, k, cock, ears, hot, glow, lit, eyes)); grip(s, k, true, 6)
+    if (!raw && !fits) rod(k); if (fits) rail(s, k, fits); if (!raw) shank(s, k, hot, glow, lit, {fire}); body(s, k, {spin, hot, glow, lit, fire, open}); if (!raw) grows(s, PIN, SPUR, () => head(s, k, cock, ears, hot, glow, lit, eyes)); grip(s, k, true, 6)
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   clear(s, air ? 0 : M.dark); if (air) return s
   edged(s, mine, shine); sinks(s, k); return s
