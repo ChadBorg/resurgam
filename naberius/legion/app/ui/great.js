@@ -8,75 +8,90 @@ const near = (p, x, y) => { let m = 1e9; for (let i = 1; i < p.length; i++) { co
 const RIFT = [[-2.4, -15], [1.6, -10.5], [-1.4, -5], [2, 1], [-.8, 8], [0, 19]]
 const HALF = [[[[[-2.4, -15], [-7.4, -13], [-5.4, -5.5], [-1.4, -5], [1.6, -10.5]], 2], [[[-7.4, -13], [-11, -6], [-5.4, -5.5]], 3], [[[-11, -6], [-8.6, 3], [-4.4, 3], [-5.4, -5.5]], 1], [[[-8.6, 3], [-4.2, 11], [0, 19], [-.8, 8], [-4.4, 3]], 0], [[[-5.4, -5.5], [-4.4, 3], [-.8, 8], [2, 1], [-1.4, -5]], 1]],
   [[[[-2.4, -15], [3, -24], [5.6, -12], [2.4, -5], [-1.4, -5], [1.6, -10.5]], 1], [[[3, -24], [11.4, -11], [5.6, -12]], 2], [[[11.4, -11], [9, -.5], [5, -1], [5.6, -12]], 0], [[[9, -.5], [4.6, 9], [0, 19], [-.8, 8], [5, -1]], 0], [[[5.6, -12], [5, -1], [-.8, 8], [2, 1], [-1.4, -5], [2.4, -5]], 1]]]
-const VEINS = [[[-1.4, -5], [-4, -7.4], [-7.4, -6.4]], [[2, 1], [4.6, 3], [7.4, 1.6]], [[-.8, 8], [-3.6, 6.6], [-6, 7.6]], [[1.6, -10.5], [4.4, -9.4], [7, -11]]], SOUL = [[-4.4, .6, .8], [4.6, -13, 1.15]]
+const VEINS = [[[-1.4, -5], [-4, -7.4], [-7.4, -6.4]], [[2, 1], [4.6, 3], [7.4, 1.6]], [[-.8, 8], [-3.6, 6.6], [-6, 7.6]], [[1.6, -10.5], [4.4, -9.4], [7, -11]]], SOUL = [[-4.4, 1.6, .7], [4.6, -13, 1.15]]
 function stone(s, X, Y, {a, b, open, red}) {
   const T = [[M.pelt, 0], [M.lining, 1.4], [red[0], red[1](-2)], [red[0], red[1](-.6)], [red[0], red[1](.8)], [red[0], red[1](3)]], on = (x, y) => { const g = open * .5; for (const i of [0, 1]) for (const [p, t] of HALF[i]) if (inside(p, x + (i ? -g : g), y)) return [i, t]; return null }
-  for (let y = -24; y < 21; y++) for (let x = -18; x < 18; x++) { const v = y + .5, u = x + .5 - (v + 6) * .2, h = on(u, v) || on(u - .7, v) && on(u + .7, v), d = near(RIFT, u, v); let t; if (!h && (d > .5 + open * .35 || v < -15 || v > 17)) continue
-    if (d < .5 + open * .35) t = d < .55 ? 4 : 3
-    else { const [i, base] = h, k = i ? b : a, [cx, cy, size] = SOUL[i], e = Math.hypot((u - cx) * 1.3, v - cy), flame = Math.abs(u - cx) < size * (1.8 - Math.abs(v - cy) * .32); t = base + (e < 3 + 5 * k ? 1 : 0) + (e < 1 + 5 * k ? 1 : 0); if (flame) t = Math.abs(u - cx) < .8 && Math.abs(v - cy) < size * (1 + 2 * k) ? 5 : 4; else if (VEINS.some(p => near(p, u, v) < .5)) t = 3; else t = Math.min(3 + (k > .7 && e < 4 ? 1 : 0), t); if (!on(u - 1, v) || !on(u + .2, v - 1)) t = Math.max(t, 3); else if (!on(u + 1, v) || !on(u - .2, v + 1)) t = Math.max(t, 1) }
+  const g = Math.max(.55, open * .5), rift = v => { let i = 1; while (i < RIFT.length - 1 && RIFT[i][1] < v) i++; return mix(RIFT[i - 1][0], RIFT[i][0], (v - RIFT[i - 1][1]) / (RIFT[i][1] - RIFT[i - 1][1])) }
+  for (let y = -24; y < 21; y++) for (let x = -20; x < 20; x++) { const v = (y + .5) / .9, u = (x + .5) / .9 - (v + 6) * .12, gap = v > -15 && v < 19 ? Math.abs(u - rift(v)) : 99, h = on(u, v) || on(u - .7, v) && on(u + .7, v); let t; if (!h && gap > g) continue
+    if (gap <= g) t = gap < .6 || gap < g * .4 ? 4 + (open > 3 ? 1 : 0) : open > 3 && gap < g * .7 ? 4 : 3
+    else { const [i, base] = h, k = i ? b : a, [cx, cy, size] = SOUL[i], e = Math.hypot((u - cx) * 1.3, v - cy), flame = Math.abs(u - cx) < size * (1.8 - Math.abs(v - cy) * .32); t = base + (e < 3 + 5 * k ? 1 : 0) + (e < 1 + 5 * k ? 1 : 0); if (flame) t = Math.abs(u - cx) < .8 && Math.abs(v - cy) < size * (1 + 2 * k) ? (i ? 5 : 4) : i ? 4 : 3; else if (VEINS.some(p => near(p, u, v) < .5)) t = 3; else t = Math.min(3 + (k > .7 && e < 4 ? 1 : 0), t); if (!on(u - 1, v) || !on(u + .2, v - 1)) t = Math.max(t, 3); else if (!on(u + 1, v) || !on(u - .2, v + 1)) t = Math.max(t, 1) }
     s.put(X + x, Y + y, T[t][0], 0, 0, T[t][1]) }
 }
-// ---- the face, dot by dot. Left of the scar the skull of the old one, right of it the new one: hide, an eye that looks up at what has been driven into it, the mouth torn open across both
-const FACE = [
-  "......dLLLLcff.........",
-  "....cLLLLLLcsfFFf......",
-  "...cLLLLLLLcsfffFFf....",
-  "..cLLLLLLLcsfffffFFFf..",
-  "..cLLLcccLdsRRfffFFFf..",
-  ".cLLcc###dcsRwwRRfffFf.",
-  ".cLc######dsRwkkwRRfff.",
-  ".cLc#ee###csRwkkwwwRff.",
-  ".cLc#ee###csfRwwwwwRff.",
-  ".cLcc#####c#sfRRRRRkff.",
-  "..cLcc###Lc#sffRfffRff.",
-  "..dcLLLLLd##s##RffFff..",
-  "...dcLLLc##s###ffFfff..",
-  "....cLLLc##s##Rfffff...",
-  "....cLcLcLcsRRRRfRf....",
-  "....cL#LcL#swRRwRwRf...",
-  ".....L#L##L#s#w##wRf...",
-  ".....L#L##L#s##k##Rf...",
-  ".....c######skkkk#Rf...",
-  ".....c######stttk#Rf...",
-  ".....cL##L##sTTttwRf...",
-  "......LL#LcLwTttwwRf...",
-  "......cLLLLcswRwRRf....",
-  ".......cLLLcsRRfff.....",
-  "........dccdsffff......"]
-const KEY = {L: [M.claw, 2], c: [M.claw, .2], d: [M.claw, -1.6], "#": [M.dark, 0], f: [M.pelt, 0], F: [M.pelt, 2], R: [M.eye, -1], w: [M.white, 1], k: [M.dark, 0], t: [M.eye, -2], T: [M.eye, -1]}
-export function great({a = .5, b = .5, lit = 0, open = 1} = {}) {
-  const s = new Sheet(100, 192, 48, 182), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, m, l = 0, nx = 0, ny = 0) => { const [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), m, nx, ny, l) }
-  s.turn(0, 0, LEAN); const FX = 0, FY = -119          // the top of the face, its middle
+// ---- the head, 34 dots wide. Left of the scar the skull of the old one, right of it the new one; bone and hide are bitten into each other. 0,0 is the crown, y goes down
+const SCAR = [[1, -1], [3.6, 3], [-1, 6.4], [2.6, 10], [-2.4, 13.6], [-1.4, 18], [-3, 21], [1.4, 24.4], [-1, 28], [1.8, 32], [0, 38]]
+const at = (l, y) => { let i = 1; while (i < l.length - 1 && l[i][1] < y) i++; return mix(l[i - 1][0], l[i][0], Math.max(0, Math.min(1, (y - l[i - 1][1]) / (l[i][1] - l[i - 1][1])))) }
+const BROW = [[0, -.4], [6, .4], [11, 3], [15, 8], [16.2, 13], [14.6, 17.6], [11.6, 20.6], [9.4, 24]], CHIN = {rest: [[8.6, 28], [7, 32], [3.6, 36], [0, 37.4]], scream: [[10.4, 30], [9.8, 36], [6, 41.4], [0, 42]], beaten: [[8.4, 28], [6.6, 32], [3.4, 35.4], [0, 37]]}
+const flip = l => l.map(([x, y]) => [-x, y]), left = p => (x, y) => x < at(SCAR, y)
+function bone(s, red, hot) {               // the dead half: a large quiet plane of light, a hole for the eye, one long fang
+  const cut = l => [...SCAR, ...flip(l).reverse()], P = (p, m, l) => s.poly(p, m, {flat: true, lift: l})
+  P(cut([...BROW, ...CHIN.rest]), M.claw, 1.2); P([[-10, 2.6], [-15, 8], [-16.2, 13], [-14.6, 17.6], [-11.6, 20.6], [-9.6, 23.4], [-10.4, 19.6], [-13, 15.6], [-13.4, 9.4]], M.claw, -.9); P([[-4, 1.6], [1.6, 1], [2.6, 3.4], [-1.6, 6.2], [-4, 7.4], [-9, 6.6]], M.claw, 2.6)
+  P([[-13.4, 11.6], [-10, 9.4], [-5.4, 11], [-3.8, 14.6], [-5.8, 18], [-10, 18.8], [-13, 16]], M.dark, 0); P([[-9.8, 13], [-6.8, 13], [-6.8, 15.4], [-9.8, 15.4]], red[0], red[1](-.8 + 2.6 * hot)); P([[-13.6, 10.6], [-10, 8.2], [-5, 9.8], [-5.4, 11], [-10, 9.6], [-13, 12]], M.claw, 2.6)
+  P([[-9, 25.4], [1, 24.6], [-.6, 31.6], [-7.6, 31.6]], M.dark, 0); P([[-9.4, 20.8], [-3.4, 21.4], [1, 24.6], [-9.4, 25.6]], M.claw, 1.2); P([[-7.6, 24.6], [-4.4, 24.6], [-5, 28], [-6, 33.4], [-7, 28]], M.claw, 2.8); P([[-3, 24.4], [-1, 24.4], [-1.8, 27.6]], M.claw, 1.2)
+  P([[-8.6, 28], [-7.4, 31], [-1, 31.6], [1.8, 32], [0, 37.4], [-3.6, 36], [-7, 32]], M.claw, .2); P([[-3.8, 32], [-1.8, 32], [-2.6, 29]], M.claw, 1.4)
+  for (const l of [[[-1.4, 6.6], [-4, 5.4], [-6.4, 6.6]], [[-2.4, 18.6], [-5.6, 20.4]]]) s.line(l, 1, M.claw, {lift: -1.8})
+}
+function hide(s, face) {                   // the living half: black, its eye dark and wet, the lip torn back, one long fang
+  const P = (p, m, l) => s.poly(p, m, {flat: true, lift: l}), wild = face === "scream", dead = face === "beaten", low = wild ? 5 : 0
+  P([...BROW, ...CHIN[face], ...SCAR.slice().reverse()], M.pelt, 0); P([[4.4, 2.6], [10, 4], [13.6, 8.6], [12, 9.4], [8, 7], [3.8, 7]], M.pelt, 2); P([[14.6, 14], [14, 17.6], [10.6, 20.6], [9.4, 23.4], [8, 21.6], [11.4, 18.6]], M.pelt, 2)
+  if (dead) { s.line([[4.2, 12.4], [7.4, 15.4], [12.4, 16.4]], 1.4, M.eye, {lift: -1}); s.line([[8, 16.6], [8.4, 20]], 1, M.eye, {lift: -2}) }
+  else { P(wild ? [[3.4, 10.4], [7, 7.6], [12.4, 9.4], [14.2, 14], [10.6, 18.4], [5.4, 17]] : [[3.6, 10.2], [8, 10.4], [13.6, 15], [10.6, 18], [5.6, 16.4]], M.eye, -1); P(wild ? [[5, 11], [8, 9.2], [11.8, 11], [12.4, 14], [9.8, 16.6], [6.4, 15.4]] : [[5.2, 11.6], [8, 11.8], [11.6, 15], [10, 16.6], [6.6, 15.2]], M.dark, 0); P(wild ? [[7.4, 11.6], [10, 11.4], [10.6, 13.8], [8.4, 14.8]] : [[7, 12.4], [9.4, 13.4], [9.6, 15.2], [7.4, 14.8]], M.eye, wild ? 1 : -1); s.dot(wild ? 7 : 6.4, wild ? 10.8 : 12.2, M.white, 1); s.line([[6, 17], [6.6, 19], [6, 21]], 1, M.eye, {lift: -2}) }
+  P(wild ? [[1.4, 24], [9, 23.4], [9.4, 30], [8.4, 36], [5, 40], [1, 40]] : [[1.4, 24.4], [8.6, 24], [7.8, 28.6], [6, 32.6], [2, 35]], M.eye, -2); P(wild ? [[1, 25.4], [8, 25], [8.2, 31], [7, 36], [4.4, 38.6], [1, 38.6]] : [[1, 25.6], [7.4, 25.4], [6.6, 29], [5.2, 32], [1.6, 33]], M.dark, 0)
+  P([[1.4, 30.4 + low * 1.1], [4, 29.6 + low], [5.4, 31 + low], [3.6, 33 + low], [1.4, 33.4 + low]], M.eye, wild ? -1 : -2); P([[4, 24.4], [7.2, 24.2], [6.6, 28], [5.6, 33 + low * .2], [4.6, 28]], M.white, 1); if (wild) P([[5.4, 38], [7.4, 37], [6.4, 33.6]], M.white, 1)
+}
+const LEAF = [[.4, 10.6], [2.6, 14.6], [3.4, 18.4], [2.4, 21], [4.4, 23], [2, 24.6], [-2.6, 24.4], [-4.6, 22.6], [-2.4, 20.8], [-3, 18.4], [-1.4, 14.6]]
+// ---- the wing: elbow, wrist, the tips of its three fingers, its thumb. At rest, thrown open, and fallen in
+const WING = [[[25, -119], [29, -149], [40, -145], [42, -124], [33, -101], [25, -165]], [[25, -119], [31, -149], [42, -170], [50, -140], [38, -94], [25, -165]], [[22, -114], [29, -136], [32, -114], [27, -97], [20, -88], [26, -150]]]
+// a, b: how bright the two souls are. tear: how many dots the new one has got away from the old one. face: rest, scream, beaten. wide: its wing, 1 open, -1 fallen in. wave: 0 to 1, where the bones are shifting just now, from the foot up. hot: the light that runs down the scar. blood: 0 to 1, how far the drops have flown
+export function great({a = .5, b = .5, lit = 0, tear = 0, face = "rest", wide = 0, wave = -1, hot = 0, blood = 0, sink = 0, rock = 0} = {}) {
+  const s = new Sheet(118, 200, 50, 190), red = lit > .1 ? [M.ember, l => l + .6 + 1.2 * lit] : [M.eye, l => l], put = (x, y, m, l = 0, nx = 0, ny = 0) => { const [X, Y] = s.map([x, y]); s.put(Math.floor(X), Math.floor(Y), m, nx, ny, l) }
+  s.turn(0, 0, LEAN + rock); const FX = 0, FY = -131, away = y => tear * Math.max(0, Math.min(1, (-y - 82) / 18)), D = v => [v[0] + tear, v[1] - tear * .25 + sink], shift = (y, r = 7) => (wave < 0 ? 0 : Math.max(0, 1 - Math.abs(-y - wave * 230) / r))
+  const pose = WING[0].map((p, i) => { const q = two(p, WING[wide < 0 ? 2 : 1][i], Math.abs(wide)); return i ? [q[0] + tear * .4, q[1] - tear * .1 + sink] : D(q) }), [E, W, ...TIP] = pose, thumb = TIP.pop(), S = D([9, -109]), HIP = [5 + away(-97), -97], dip = (p, q, k) => two(two(p, q, .5), W, k)
   // ---- the wing of the new one, behind everything
-  const S = [8, -112], E = [20.6, -127], W = [24, -157], TIP = [[37, -145], [39, -123], [31, -102]], HIP = [5, -97], dip = (p, q, k) => two(two(p, q, .5), W, k)
-  s.group(() => s.poly([S, E, W, dip(W, TIP[0], -.05), TIP[0], dip(TIP[0], TIP[1], .26), TIP[1], [35.4, -116], [33.4, -117.6], dip(TIP[1], TIP[2], .3), TIP[2], [25, -110], [20, -103], [15, -107], HIP], M.lining, {flat: true, lift: 1, tone: (x, y) => (Math.hypot(x - 15, y + 126) < 15 ? 2.6 : .4)}), M.batRim, 0)
+  s.group(() => s.poly([S, E, W, dip(W, TIP[0], -.05), TIP[0], dip(TIP[0], TIP[1], .26), TIP[1], [TIP[1][0] - 3.6, TIP[1][1] + 7], [TIP[1][0] - 5.6, TIP[1][1] + 5.4], dip(TIP[1], TIP[2], .3), TIP[2], two(TIP[2], HIP, .24).map((v, i) => v - i * 7), two(TIP[2], HIP, .44).map((v, i) => v - i), two(TIP[2], HIP, .62).map((v, i) => v - i * 5), HIP], M.lining, {flat: true, lift: 1, tone: (x, y) => (Math.hypot(x - 20 - tear, y + 118) < 13 ? 2.6 : .4)}), M.batRim, 0)
   for (const t of TIP) s.line([W, [mix(W[0], t[0], .5) + 1.6, mix(W[1], t[1], .5) - .6], t], [2.4, 1.8, 1], M.pelt, {lift: 0}), s.line([t, [t[0] + (t[0] - W[0]) * .12, t[1] + (t[1] - W[1]) * .07 + 1]], [1.6, .8], M.claw, {lift: 0})
   s.group(() => s.line([S, E, W], [5, 3.6, 3.2], M.pelt, {lift: 1}), M.batRim, 0)
-  s.line(smooth([W, [24, -165], [18.6, -172]], 5, false), [3.4, 3.2, 3, 2.8, 2.4, 2.2, 2, 1.6, 1.2, .8, .6], M.claw, {lift: .6})
-  // ---- the wood: black on the old one's side, raw on the new one's
-  const way = y => 1.1 * Math.sin(y * .05) - .2, half = y => mix(1.8, 3.6, Math.min(1, -y / 60)) + Math.max(0, (-84 - y) * .06), scar = y => way(y) + .9 * Math.sin(y * .16) + .6 * Math.sin(y * .43)
-  s.group(() => { for (let y = -102; y < -8; y += .5) { const c = way(y), h = half(y); for (let q = -h; q <= h; q += .5) { const old = c + q < scar(y); put(c + q, y, old ? M.pelt : M.lining, old ? (q < -h + 1.3 ? 2 : 0) : (q > h - 1.3 ? .2 : 1.8) - (y > -40 ? 1.6 : 0)) } } }, M.batRim, -.2)
-  for (let y = -100; y < -10; y += .5) if (grain(3, Math.floor(y / 5)) > .2) put(scar(y), y, red[0], red[1](y < -80 ? 1 : y < -46 ? -.6 : -2))
+  s.line(smooth([W, [mix(W[0], thumb[0], .1) + .4, mix(W[1], thumb[1], .54)], thumb], 5, false), [3.4, 3.2, 3, 2.8, 2.4, 2.2, 2, 1.6, 1.2, .8, .6], M.claw, {lift: .6})
+  // ---- the wood: black on the old one's side, raw on the new one's. Where it's torn open one looks into it, and strings of flesh still hold
+  const AXIS = [[0, 0], [2, -14], [4, -34], [3, -52], [.4, -68], [-1.4, -84], [-.6, -96], [0, -106]], bent = y => { let i = 1; while (i < AXIS.length - 1 && AXIS[i][1] > y) i++; const [a, p] = AXIS[i - 1], [b, q] = AXIS[i], k = Math.max(0, Math.min(1, (y - p) / (q - p))); return mix(a, b, k) }, way = y => (bent(y - 5) + bent(y) + bent(y + 5)) / 3 + 2.4 * shift(y) * Math.sin(y * .7), half = y => mix(1.5, 3.7, Math.min(1, -y / 62)) + Math.max(0, (-80 - y) * .1) + 1.4 * shift(y) + [[-94, 1.6, 6], [-51, 1.5, 4.5], [-28, 1.3, 4]].reduce((n, [Y, k, w]) => n + k * Math.max(0, 1 - Math.pow((y - Y) / w, 2)), 0), scar = y => way(y) + .9 * Math.sin(y * .16) + .6 * Math.sin(y * .43)
+  const string = (y, x0, x1) => { for (let x = x0; x <= x1; x += .5) { const k = (x - x0) / Math.max(1, x1 - x0); put(x, y + 1.6 * Math.sin(Math.PI * k) * (grain(5, Math.floor(y)) - .3), M.eye, k < .2 || k > .8 ? -.6 : -1.2) } }
+  s.group(() => { for (let y = -102; y < -8; y += .5) { const c = way(y), h = half(y), z = scar(y), t = away(y); for (let q = -h; q <= h + t; q += .5) { const x = c + q; if (x < z) put(x, y, M.pelt, q < -h + 1.3 ? 2 : 0); else if (x < z + t) put(x, y, M.dark, 0); else put(x, y, M.lining, (q > h + t - 1.3 ? .2 : 1.8) - (y > -40 ? 1.6 : 0)) } } }, M.batRim, -.2)
+  for (let y = -100; y < -10; y += .5) if (grain(3, Math.floor(y / 5)) > .2 || hot > .3) put(scar(y), y, red[0], red[1]((y < -80 ? 1 : y < -46 ? -.6 : -2) + 3 * hot * Math.max(0, 1 - Math.abs(-y - 110 + 110 * hot) / 60)))
+  for (let y = -98; y < -84; y += 4) if (away(y) > 1.4) string(y, scar(y), scar(y) + away(y))
   // its ribs: out of the black half, over the scar, into the flesh of the other
-  for (const [y, k] of [[-88, 1], [-47, .95], [-40, .9], [-33, .8], [-26, .7]]) { const c = way(y), h = half(y), p = smooth([[c - h - 2.4 * k, y + 1], [c - h * .3, y - 2.6 * k], [c + h * .5, y - 1.4 * k], [c + h * .8, y + 2 * k]], 4, false); s.line(p.map(([X, Y]) => [X, Y + 1]), 1, M.dark); s.line(p, p.map((_, i) => mix(1.9, .8, i / p.length)), M.claw, {tone: (x, Y, t) => 2 - t * .16}); put(c + h * .8, y + 3.4 * k, M.eye, -1) }
+  for (const [y0, k] of [[-88, 1.2], [-44, 1.2], [-35, 1.1], [-22, .9]]) { const u = shift(y0, 14), y = y0 - 3 * u, c = way(y), h = half(y), t = away(y), p = smooth([[c - h - 4.6 * k - 4 * u, y - 3.4 * k - 3 * u], [c - h - 2.4 * k - 2 * u, y - .6], [c - h * .3, y - 2.4 * k], [c + h * .5 + t * .6, y - 1.4 * k], [c + h + .4 + t, y + 1.6 * k], [c + h * .7 + t, y + 4 * k]], 4, false); s.line(p.map(([X, Y]) => [X, Y + 1]), 1, M.dark); s.line(p, p.map((_, i) => (i < 4 ? 1 + i * .4 : mix(2.6, 1, i / p.length))), M.claw, {tone: (x, Y, t) => 2 - t * .16}); put(c + h * .7 + t, y + 5 * k, M.eye, -1) }
   const ring = (y, w, h) => { const c = way(y); s.group(() => s.poly([[c - w, y - h], [c + w, y - h], [c + w - .8, y + h], [c - w + .8, y + h]], M.claw, {flat: true, tone: (x, Y) => (Y < y - h + 1.2 ? 2.4 : .4) + (x < c - w * .4 ? .4 : x > c + w * .3 ? -1.8 : 0)}), M.dark, 0) }
   for (let y = -78; y < -54; y += .5) { const c = way(y), h = half(y) + .5; for (let q = -h; q <= h; q += .5) { const n = ((y + q * .5 + 90) % 4 + 4) % 4; put(c + q, y, n < 1 ? M.dark : M.coat, n < 1 ? 0 : n < 2 ? 1.6 : 0) } }
   ring(-80, 5, 1.8); ring(-53, 4.8, 1.8)
   s.group(() => s.poly([[-3.4, -13], [3.4, -13], [2, -4], [.4, 7], [-.4, 7], [-2, -4]], M.claw, {puff: 2, lift: 0}), M.dark, 0)
   // ---- the bone of the old one, bent over the stone, thorns on its back, and it ends in a talon
-  const C = smooth([[6, -108], [13, -122], [15.4, -140], [11, -158], [-1, -169], [-15, -169.6], [-26, -160], [-29, -146], [-25, -136]], 8, false), n = C.length - 1, thick = i => (i < n * .55 ? mix(8.4, 6.6, i / n / .55) : mix(6.6, .6, Math.pow((i - n * .55) / n / .45, 1.2))), cut = Math.floor(n * .5)
-  const side = (i, d) => { const [x, y] = C[i], [X, Y] = C[Math.min(n, i + 1)], [q, r] = C[Math.max(0, i - 1)], l = Math.hypot(X - q, Y - r) || 1, nx = (Y - r) / l, ny = -(X - q) / l; return [x - nx * d, y - ny * d, nx, ny, (X - q) / l, (Y - r) / l] }
+  const C = smooth([[-5, -112], [-15, -128], [-18.6, -146], [-15, -161], [-5, -171], [7, -172], [15.6, -166], [18, -157], [14.6, -150]], 8, false), n = C.length - 1, thick = i => (i < n * .55 ? mix(8.4, 6.6, i / n / .55) : mix(6.6, .6, Math.pow((i - n * .55) / n / .45, 1.2))), cut = Math.floor(n * .5)
+  if (wave > .45) for (let i = 0; i <= n; i++) { const k = Math.max(0, 1 - Math.abs(i / n - (wave - .45) / .55) * 7); C[i] = [C[i][0] + 3 * k * (i % 12 < 6 ? 1 : -1), C[i][1] - 2 * k] }
+  const side = (i, d) => { const [x, y] = C[i], [X, Y] = C[Math.min(n, i + 1)], [q, r] = C[Math.max(0, i - 1)], l = Math.hypot(X - q, Y - r) || 1, nx = (Y - r) / l, ny = -(X - q) / l; return [x + nx * d, y + ny * d, nx, ny, (X - q) / l, (Y - r) / l] }
   for (const [i, k] of [[25, .9], [32, 1.1], [39, 1], [46, .8]]) { const h = thick(i) / 2, [x, y, , , ux, uy] = side(i, h - .6), [X, Y] = side(i, h + 6 * k); s.group(() => s.poly([[x - ux * 2.4, y - uy * 2.4], [X - ux * 3.4, Y - uy * 3.4], [x + ux * 2, y + uy * 2]], M.claw, {flat: true, lift: i > 40 ? 1.6 : .6}), M.dark, 0) }
   s.group(() => s.line(C, C.map((_, i) => thick(i)), M.pelt, {lift: 0, tone: (x, y, t) => (t % 6 < 3.4 ? 2 : 0)}), M.batRim, .6)
   for (let i = 5; i < cut; i += 6) { const h = thick(i) / 2 - .2, [x, y] = side(i, h), [X, Y] = side(i, -h); s.line([[x, y], [X, Y]], 1, i % 12 === 5 ? M.eye : M.dark, {lift: i % 12 === 5 ? -1.6 : 0}) }
-  s.line(C.slice(cut), C.slice(cut).map((_, i) => Math.max(.8, thick(i + cut) - .6)), M.claw, {tone: (x, y, t) => 0}); s.line(C.slice(cut + 2, n - 3).map((_, i) => side(i + cut + 2, thick(i + cut + 2) * .24).slice(0, 2)), 1.2, M.claw, {lift: 2.2})
+  s.line(C.slice(cut), C.slice(cut).map((_, i) => thick(i + cut) + .5), M.claw, {tone: (x, y, t) => 0}); s.line(C.slice(cut + 2, n - 3).map((_, i) => side(i + cut + 2, thick(i + cut + 2) * .24).slice(0, 2)), 1.2, M.claw, {lift: 2.2})
   // ---- the stone: driven into the crown from above
-  { const [X, Y] = s.map([-5, -136]).map(Math.round); stone(s, X, Y, {a, b, open, red}) }
+  { const [X, Y] = s.map([-2, -146]).map(Math.round); stone(s, X, Y, {a, b, open: 1 + tear * .8, red}) }
   // ---- the face
-  const ear = (p, q, l) => { s.group(() => s.poly(p, M.pelt, {flat: true, lift: l}), M.batRim, 0); s.poly(q, M.lining, {flat: true, lift: 2}) }
-  ear([[FX + 6, FY + 5], [FX + 11, FY + 10], [FX + 21, FY + 1], [FX + 19, FY - 8]], [[FX + 9, FY + 5], [FX + 11, FY + 7], [FX + 19, FY], [FX + 18, FY - 4]], 0)
-  ear([[FX - 6, FY + 4], [FX - 11, FY + 11], [FX - 19, FY + 7], [FX - 18.4, FY + 3], [FX - 22, FY + 1.6], [FX - 21, FY - 8]], [[FX - 9, FY + 4.6], [FX - 11, FY + 8], [FX - 17, FY + 5], [FX - 19, FY - 2]], 0)
-  const [ox, oy] = s.map([FX, FY]).map(Math.round)
-  s.group(() => FACE.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const k = r[i]; if (k === "." || j < 3 && Math.abs(i - 9 + j * -.4) < 2 - j * .6) continue; const [m, l] = k === "s" ? [red[0], red[1](j < 12 ? 1 : 0)] : k === "e" ? [red[0], red[1](1.4)] : KEY[k]; s.put(ox + i - 11, oy + j, m, 0, 0, l) } }), M.batRim, -.4)
-  s.straight(); const o = new Sheet(100, 192, 52, 182); o.lay(s, 0, 0, true); o.more = {heart: [5, -136]}; return o          // it stands with the wing away from him, the stone towards his faces
+  const [ox, oy] = [FX, FY], T = tear, low = face === "scream" ? 4 : face === "beaten" ? 9 : 0, there = (dx, dy, draw) => { s.turn(0, 0, LEAN + rock, 1); const m = s.m.slice(), [X, Y] = s.map([ox + dx, oy + dy]); s.m = [1, 0, 0, 1, Math.round(X) - s.ox, Math.round(Y) - s.oy]; draw(); s.m = m }
+  const ear = (p, q) => { s.group(() => s.poly(p, M.pelt, {flat: true, lift: 0}), M.batRim, 0); s.poly(q, M.lining, {flat: true, lift: 2}) }
+  there(0, 0, () => { ear([[-5, 3], [-13, 9], [-19, 3], [-17.4, -.6], [-20, -3], [-16.6, -4], [-16.4, -7.6], [-12.6, -4], [-10.6, -7]], [[-9, 3], [-13, 6], [-16.4, 2], [-13, -1]]) })          // a stump: something has bitten it off
+  if (T > .5) there(0, 0, () => s.poly([...SCAR.map(([x, y]) => [x - 1, y]), ...SCAR.map(([x, y]) => [x + T + 1, y - T * .25 + sink]).reverse()].map(([x, y]) => [x, Math.max(1, Math.min(36, y))]), M.dark, {flat: true}))
+  there(T, -T * .25 + sink, () => { ear([[5, 3], [13.4, 9], [19.4 + low * .7, -5 + low], [20 + low, -19 + low * 2], [12, -9 + low]], [[9, 3], [13.4, 5.6], [17.4 + low * .7, -5 + low], [18.4 + low, -13.6 + low * 2], [13, -5 + low]]); s.group(() => hide(s, face), M.batRim, -.4) })
+  there(0, 0, () => { s.group(() => bone(s, red, hot), M.batRim, -.2); s.line(SCAR.slice(0, 5), 1.4, red[0], {lift: red[1](1 + 2 * hot)}); s.line(SCAR.slice(4), 1, red[0], {lift: red[1](-.4 + 2 * hot)}) })
+  there(T, -T * .25 + sink, () => { s.group(() => s.poly(LEAF, M.pelt, {flat: true, lift: 2}), M.batRim, 0); s.poly([[0, 13.4], [1.8, 17], [1, 20], [-1, 20], [-1.4, 17]], M.pelt, {flat: true, lift: 0}); for (const x of [-2.4, 1.6]) s.dot(x, 22.4, M.dark, 0, 1, 1) })
+  if (T > 1) there(0, 0, () => { for (const y of [2, 6, 9, 14, 19, 24, 27, 31, 35]) { const x0 = at(SCAR, y), h = -T * .25 + sink; for (let x = x0; x <= x0 + T; x += .5) { const k = (x - x0) / T; if (y > 12 && y < 25 && k > .45) continue; const [X, Y] = s.map([x, y + h * k + 1.6 * Math.sin(Math.PI * k) * (y % 2 ? 1 : -.4)]); s.put(Math.floor(X), Math.floor(Y), M.eye, 0, 0, k < .25 || k > .8 ? .8 : -.6) } } })
+  if (blood > 0) for (let i = 0; i < 16; i++) { const v = 16 + 34 * grain(i, 3), w = -2.6 + 3 * grain(i, 8), x = 3 + v * Math.sqrt(blood) * Math.cos(w), y = -108 + v * Math.sqrt(blood) * Math.sin(w) + 46 * blood * blood; if (grain(i, 5) > blood * 1.1 - .3) { put(x, y, M.eye, 0); if (i % 3 === 0) put(x + 1, y, M.eye, 0), put(x, y + 1, M.eye, -1); if (blood < .5) put(x, y - 1, M.eye, -1) } }
+  s.straight(); const o = new Sheet(118, 200, 68, 190); o.lay(s, 0, 0, true); o.more = {heart: [2, -146]}; return o          // it stands with the wing away from him, the stone towards his faces
+}
+// ---- its life while it stands beside him: two hearts that don't beat together, and now and then the new one tries to get away and is ripped back. t: seconds
+const beats = p => { p -= Math.floor(p); return p < .1 ? p / .1 : p < .24 ? 1 - .7 * (p - .1) / .14 : p < .32 ? .3 + .4 * (p - .24) / .08 : p < .6 ? .7 * (1 - (p - .32) / .28) : 0 }
+const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1]; return mix(x, y, (t - a) / (b - a)) }
+const TEAR = [[2.5, 0], [2.62, 2], [2.8, 1], [2.95, 4.4], [3.15, 2.4], [3.3, 6.6], [3.5, 5], [3.72, 9], [3.86, 8], [3.96, 9.4], [4.08, 8.2], [4.2, 9.6], [4.26, 9], [4.34, 2], [4.4, 0], [5.42, 0], [5.46, 1.4], [5.56, 1], [5.62, 0]]
+const WIDE = [[2.5, 0], [2.66, .5], [2.82, .1], [2.98, .8], [3.16, .2], [3.32, 1], [3.5, .3], [3.72, 1.1], [3.94, .7], [4.08, 1.15], [4.26, 1], [4.36, -.3], [4.5, -1], [4.62, -.8], [4.74, -.95], [5.4, -.9], [5.5, -.6], [5.62, -.8], [6.8, 0]]
+const ROCK = [[2.5, 0], [2.62, .5], [2.8, .2], [2.98, .9], [3.15, .4], [3.32, 1.4], [3.5, .9], [3.74, 1.9], [3.9, 1.5], [4.1, 2], [4.26, 2], [4.36, -1], [4.46, -1.8], [4.6, .6], [4.72, .9], [4.86, -.3], [5.02, 0], [5.42, 0], [5.5, .4], [5.62, 0]]          // it pulls the whole staff over with it, and the staff swings back
+export function life(t) {
+  const tear = keys(TEAR, t), a = .22 + .5 * beats(t / 1.5), b = .22 + .6 * beats((t + .4) / 1.04), wild = keys([[2.5, 0], [2.7, 1], [4.26, 1], [4.4, 0]], t), won = keys([[3.9, 0], [4.24, 1], [4.7, 1], [5.6, 0]], t), dead = keys([[4.3, 0], [4.4, 1], [5.4, 1], [7, 0]], t)
+  return {a: Math.max(a, won), b: Math.max(b * (1 - .8 * dead), wild), tear, wide: keys(WIDE, t), face: t >= 2.56 && t < 4.34 ? "scream" : t >= 4.34 && t < 6.1 ? "beaten" : "rest", wave: t > 1.86 && t < 2.56 ? (t - 1.86) / .7 : -1, hot: keys([[4, 0], [4.26, 1], [4.8, 0]], t), blood: t >= 4.34 && t < 5 ? (t - 4.3) / .7 : 0, sink: keys([[4.3, 0], [4.36, 2], [4.5, 0]], t), rock: keys(ROCK, t)}
 }
