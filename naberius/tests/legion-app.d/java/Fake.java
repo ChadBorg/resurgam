@@ -130,6 +130,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         static volatile int asked;                      // how often somebody wanted to know that
         volatile int whole, some, sounds, closed, opened;
         volatile java.io.ByteArrayOutputStream film;
+        volatile long bytes;
         volatile boolean blind;                         // nothing can be shown just now
         volatile Shell shell;
         private long time;
@@ -157,6 +158,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         }
 
         @Override public boolean sent(int size) {
+            bytes += size;
             java.io.ByteArrayOutputStream f = film;
             if (f != null) {
                 byte[] b = new byte[size];

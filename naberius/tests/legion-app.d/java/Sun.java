@@ -49,7 +49,12 @@ public final class Sun {
             Check.want("linked", Check.top.ask("link", "code", w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok"));
             Fake.Glass.size = new int[] {1280, 720, 60};
             digits();
+            if (System.getenv("PRICE") != null) {
+                price(12);
+                System.exit(Check.bad == 0 ? 0 : 1);
+            }
             look();
+            price(0);
             both();
             again();
             strangers();
@@ -199,6 +204,41 @@ public final class Sun {
         } finally {
             window.destroy();
         }
+    }
+
+    /** What each quality asks a PC for when this device can show 120 pictures a second. seconds: and for so long what that costs, both ends counted: the line, Sunshine's work, and the app's. */
+    private static void price(int seconds) throws Exception {
+        int[] was = Fake.Glass.size;
+        Fake.Glass.size = new int[] {1280, 720, 120};
+        for (String[] q : new String[][] {{"sharp", "120 a second, 44.4 Mbit/s"}, {"even", "60 a second, 13.3 Mbit/s"}, {"quick", "120 a second, 10.4 Mbit/s"}}) {
+            Check.top.ask("sight", "quality", q[0]);
+            Check.top.ask("see", "head", "box");
+            Check.want("the PC's screen, \"" + q[0] + "\"", is("on", 10));
+            if (seconds > 0) {
+                Thread.sleep(3000);
+                double[] a = spent();
+                Thread.sleep(seconds * 1000L);
+                double[] b = spent();
+                System.out.printf(java.util.Locale.ROOT, "      %-6s %5.1f pictures a second, %5.1f Mbit/s, the PC's work %.2f of a core, the app's %.2f%n", q[0], (b[0] - a[0]) / seconds, (b[1] - a[1]) * 8 / 1e6 / seconds, (b[2] - a[2]) / seconds, (b[3] - a[3]) / seconds);
+            }
+            Check.top.tell("unsee");
+            is("none", 3);
+            Check.want("\"" + q[0] + "\" on a device that shows 120 a second: " + q[1], Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains(q[1]), 3));
+        }
+        Check.top.ask("sight", "quality", "even");
+        Fake.Glass.size = was;
+    }
+
+    /** Pictures and bytes that have come, and seconds of work of Sunshine and of this program. */
+    private static double[] spent() throws Exception {
+        double[] got = {Check.fake.glass.whole + Check.fake.glass.some, Check.fake.glass.bytes, 0, 0};
+        String[] who = {run("pgrep", "-x", "sunshine").split("\\s+")[0], "self"};
+        for (int i = 0; i < 2; i++) {
+            String s = java.nio.file.Files.readString(java.nio.file.Path.of("/proc/" + who[i] + "/stat"));
+            String[] f = s.substring(s.lastIndexOf(')') + 2).split(" ");
+            got[2 + i] = (Long.parseLong(f[11]) + Long.parseLong(f[12])) / 100.0;
+        }
+        return got;
     }
 
     /** So many bytes of film come in 2 s, once it has settled. */

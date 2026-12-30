@@ -7,7 +7,7 @@
 #   ear     whether the cave can be heard: the real page with the real shell, about two minutes in real time
 #   android the whole app on Robolectric's pretend Android 13 with two screens, and whether it only calls what Android promises. With $OUT: what holding Home looks like
 #   rare [step]  what he does once in a long while: each of them played to its end, taken away, and broken off at every 24th moment (or every STEP), about half an hour
-#   sun     seeing the PC: the shell with Moonlight's engine against a real Sunshine in a container of its own (built the first time, 1.5 GB). $OUT: its logs, and what came
+#   sun     seeing the PC: the shell with Moonlight's engine against a real Sunshine in a container of its own (built the first time, 1.5 GB). $OUT: its logs, and what came. PRICE=1: only what each quality costs, with the film FILM
 #   monitors  the same with a PC that has two of them, of different shape: which one is seen, and where a tap lands. Then two as on a real desk, where Apollo begins with the second one. $OUT as with sun
 #   go      seeing the Go: the shell against the real legion-eye in an invisible Game Mode, then on an invisible desktop, both made of this Go's own programs. So only on a Go. EYE: another legion-eye than the installed one. $OUT: the logs
 #   desk    app/ui in that browser with the real shell and the real legion.py, both screens: SCRIPT as in legion-app.d/look.js, pictures go to $OUT
@@ -18,7 +18,7 @@ work="$(mktemp -d "${TMPDIR:-/var/tmp}/legion-app-test-XXXXXX")"; trap 'rm -rf "
 podman image exists legion-app-desk || podman build -q -t legion-app-desk -f "${here}/legion-app.d/Containerfile" "${here}/legion-app.d" >/dev/null || exit 1
 engine="$(bash "${nab}/legion/app/engine/build.sh" here "${parts}")" || exit 1; engine="$(dirname "${engine}")"
 run() {
-    podman run --rm --init --name "legion-app-$1-$$" --network "${NET:-none}" --security-opt label=disable --cap-drop all -e LC_ALL=C.UTF-8 -e PARTS -e PAGE -e LOUD -e WIDE -e OUT=/out \
+    podman run --rm --init --name "legion-app-$1-$$" --network "${NET:-none}" --security-opt label=disable --cap-drop all -e LC_ALL=C.UTF-8 -e PARTS -e PAGE -e LOUD -e WIDE -e PRICE -e FILM -e OUT=/out \
         -v "${nab}:/nab:ro" -v "${nab}/legion/app:/app:ro" -v "${here}/legion-app.d:/tests:ro" -v "${parts}:/parts:ro" -v "${engine}:/engine:ro" -v "${work}:/work" "${@:2}"
 }
 fetch() {       # a list of parts, as app/build.sh does it; "?format=TEXT" is Google's way to show one file of the source

@@ -730,7 +730,7 @@ final class Sight {
             }
             JSONObject can = lens.can();
             int w = can.optInt("w", 1920), h = can.optInt("h", 1080), fps = can.optInt("fps", 60), formats = 0;
-            if (least()) fps = Math.min(60, fps);
+            if (least() || quality().equals("even")) fps = Math.min(60, fps);          // balanced: half the pictures, and each of them gets more of the line. The other two take all the screen can show
             JSONArray codecs = Text.list(can, "codecs");
             for (int k = 0; k < codecs.length(); k++) {
                 String c = codecs.optString(k);
