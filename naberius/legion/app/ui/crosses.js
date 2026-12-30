@@ -47,7 +47,7 @@ const HEAD = [[TUGS[1] - 1, 1], [TUGS[1] + 2, .7], [TUGS[2] - 1, .7], [TUGS[2] +
 export const CAUGHT = {grip: [-84, -59], aim: 76}
 const LOOSE = {grip: [29, -35], aim: 11}, DIPS = [4, 6, 5, 3, 1]
 //   in the air it turns about its own middle, that's its drum, once round, the mouth down first and away from him. It's heavy: it flies low, before his book, and only rises at the end. k: 0 out of the one hand, 1 in the other
-const MIDDLE = [8 - FIST[0], -FIST[1]], LOW = 3
+const MIDDLE = [8 - FIST[0], -FIST[1]], LOW = 2
 const flight = k => { const a = lerp(LOOSE.aim, CAUGHT.aim - 360, k), p = sum(LOOSE.grip, turned(MIDDLE, LOOSE.aim)), q = sum(CAUGHT.grip, turned(MIDDLE, CAUGHT.aim)), at = [lerp(p[0], q[0], k), lerp(p[1], q[1], k) + 4 * LOW * k * (1 - k)], m = turned(MIDDLE, a); return {grip: [at[0] - m[0], at[1] - m[1]], aim: a, at} }
 //   it stands in his left hand: a sheet with the dots of the stage, as fused.js has it
 const stands = (o, y) => { const s = new Sheet(132, 200), [a, b] = turned(FIST, CAUGHT.aim); s.lay(smith("three", {aim: CAUGHT.aim, ...o}), CX + CAUGHT.grip[0] - a, GY + CAUGHT.grip[1] - b + y); return s }
@@ -62,8 +62,9 @@ const poses = (a, list, t) => {
 }
 const CATCHES = {what: "staff", free: false, whole: 1, elbow: [58, -57], tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
 const sounds = (me, t) => {
-  const says = (n, v = 1) => me.onSound?.(n, v), i = TUGS.indexOf(t), j = GULPS.indexOf(t); if (i >= 0) { says(i ? "cloth" : "ribs", .9); says("coils", .4) } if (j >= 0) { says(["splinter", "ribs", "wet"][j], 1); says("squelch", 1); me.onFeel?.("thud") }
-  if (t === FULL) says("beat", 1); if (t === FULL + 5) says("coils", .5); if (t === THROW) says("cloth", .7); if (t === CATCH) { says("locks", 1); me.onFeel?.("thud") }
+  if (t === TUGS[0]) me.onSound?.("ribs", .9); if (t === TUGS[1] || t === TUGS[2]) me.onSound?.("cloth", .9); if (TUGS.includes(t)) me.onSound?.("coils", .4)
+  if (t === GULPS[0]) me.onSound?.("splinter", 1); if (t === GULPS[1]) me.onSound?.("ribs", 1); if (t === GULPS[2]) me.onSound?.("wet", 1); if (GULPS.includes(t)) { me.onSound?.("squelch", 1); me.onFeel?.("thud") }
+  if (t === FULL) me.onSound?.("beat", 1); if (t === FULL + 5) me.onSound?.("coils", .5); if (t === THROW) me.onSound?.("cloth", .7); if (t === CATCH) { me.onSound?.("locks", 1); me.onFeel?.("thud") }
 }
 // ---- all of it. g: the stage of the scene with the bat (fury.js, Stage), as pulls() leaves it. called: asked before every picture; as soon as it says yes, what is left goes in at once and he throws straight away (QUICK pictures)
 const QUICK = 6
