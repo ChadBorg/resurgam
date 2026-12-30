@@ -43,7 +43,7 @@ full(); t.awake(false); want("the line breaks: all up, Shift and Ctrl last, and 
 full(); fire("pointercancel", 1, 0, 0); want("Android takes the fingers away", went(), "17- 103- 42- 29-"); for (const [k, i] of [["up", 2], ["c", 3], ["shift", 5]]) up(k, i); want("their ends say nothing", went(), ""); idle("at the end")
 
 // Whatever fingers do in whatever order: nothing stays down over there, every key goes up as often as down, and never down twice
-let seed = 7; const dice = k => { seed = seed * 1103515245 + 12345 & 0x7fffffff; return (seed >> 8) % k }
+let seed = 7; const dice = k => { seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff; return (seed >> 8) % k }
 for (let r = 0; r < 4000 && !wrong; r++) {
   const acts = []; t.inGame(!dice(4)); for (let i = 0; i < 14; i++) { const k = row[dice(row.length)], id = 1 + dice(4), what = dice(12); acts.push(`${what} ${k} ${id}`); if (what < 5) down(k, id); else if (what < 7) move(k, id); else if (what < 10) up(k, id); else if (what < 11) wait(dice(700)); else if (!dice(8)) { t.awake(false); t.awake(true) } wait(dice(90)) }
   for (let id = 1; id < 5; id++) up(row[dice(row.length)], id); for (const m of ["shift", "ctrl", "alt", "win"]) if (board.has.includes(`${m} stays`) || board.has.includes(`${m} once`)) { wait(400); tap(m) } wait(2500)

@@ -16,7 +16,7 @@ const seen = s => {
 }
 // how often one of them goes up and down again, at most in any one second
 const most = v => { let top = 0; for (let i = 0; i < v[0][1].length; i++) { const by = i ? .1 : .2 * Math.max(...v.map(q => q[1][0])), turns = []; let far = v[0][1][i], way = 0; for (const [t, o] of v) { const b = o[i]; if (way >= 0 ? b > far : b < far) far = b; if (Math.abs(b - far) > by) { way = b > far ? 1 : -1; turns.push(t); far = b } } for (let j = 0, k = 0; j < turns.length; j++) { while (turns[j] - turns[k] >= 1000) k++; top = Math.max(top, (j - k + 1) / 2) } } return top }
-let seed = 1, ways = 0, left = 0; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, worst = {}
+let seed = 1, ways = 0, left = 0; const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 2147483648, worst = {}
 // presses: [when, for how long]
 // turns: what the keyboard says after each press, for the keys that stay on
 function look(e, press, does, hold, presses, kind, how, turns) {
