@@ -21,6 +21,8 @@ export function* quick(g, k) { let t = 0, all = 0; for (;;) { const r = g.next()
 export function* brisk(g, most = 6) { for (let r; !(r = g.next()).done;) yield Math.min(most, r.value || 1) }
 // How much one hears of what's always there, the fires and the room: 1 as ever, 0 nothing. Whoever turns it down has to turn it up again, also when he's broken off
 export const hum = (ear, k, over) => { (ear?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (ear?.until) ear.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260} }
+// One beat of a wing as large as he is: what the flock's wings sound like, half as fast, and gone before it would beat a second time. What comes back is how one ends it, FLAP moments later
+export const FLAP = 14, flap = (ear, v, pan, rate) => { if (!ear?.ready || ear.quiet) return null; const id = Shell.sound("wings", {volume: v, pan, rate}); return () => Shell.hush(id, 170) }
 // The stone of the cave as it lies in the stage, to be changed: {data, w, h, gl}
 export function stone(st) {
   const g = st.g, rock = st.layers.rock, gl = !!g?.createTexture, h = H; if (!gl) return {w: rock.w, h, gl, data: new Uint8Array(rock.data)}
