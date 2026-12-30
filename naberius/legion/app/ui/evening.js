@@ -16,10 +16,14 @@ export class Evening {
     Object.assign(this, {cave, gun, staff, has: what, days, on: false, over: null}); if (!what.on) return
     if (gun && staff) this.comes(); else Promise.all([import("./fury.js"), import("./fused.js")]).then(([g, s]) => { this.gun = g; this.staff = s; this.comes() }).catch(slip)
   }
+  // Everything that takes long in it has to be painted before it begins, while he reads: a shot that stutters is worse than none tonight. wants: what the cave does with it, a bite at a time. made: the stage that has it
+  wants(stage) { return this.gun?.paints && this.made !== stage && this.there && this.has.may() && this.days.may("gun") ? this.makes(stage) : null }
+  *makes(stage) { yield* this.gun.paints(stage, l => this.staff.fuses(l, {})); this.made = stage }
+  get ready() { return !this.gun?.paints || this.made === this.cave.stage }
   get there() { return !!(this.has.on && this.has.ends.length && this.gun?.PLAYS && this.gun.plays && this.staff?.PLAYS) }
   comes() { if (this.there) this.days.comes("gun") }
   // Asked once, at the end of a round. Only while it costs nobody anything
-  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
+  may() { const c = this.cave, l = c.life; return this.there && !!l && !!c.stage && this.ready && !this.on && !(document.hidden || c.covered || c.low || c.heat > 1 || l.s.away) && !this.wanted() && this.has.may() && this.days.may("gun") }
   // Somebody wants him: something is copied, another device's screen is opening or on, he's called away, or he was touched
   wanted() { const c = this.cave; return !!(this.hurt || c.asked || c.gone || c.life.called || c.plays?.length || !NONE.test(c.look?.state || "none")) }
   // The whole of it, from the moment he sits there with the ring on until he reads again. It's over in the picture in which somebody wants him, wherever it is just then
