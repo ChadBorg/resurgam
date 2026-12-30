@@ -1,6 +1,7 @@
 /* Black, few colours, light only where one is. Everything stands on points of five dots: --u is one of them, a course of the wall has 22. */
 @font-face { font-family: Chakra; src: url(/fonts/chakrapetch-500.woff2); font-weight: 500 }
 @font-face { font-family: Chakra; src: url(/fonts/chakrapetch-600.woff2); font-weight: 600 }
+@font-face { font-family: Spell; src: url(/fonts/spell-500.ttf); font-weight: 500 } @font-face { font-family: Spell; src: url(/fonts/spell-600.ttf); font-weight: 600 }
 :root { --u: 2.168px; --course: 47.7px; --head: 47.7px; --foot: 39px; --rail: 164.8px; --side: 232px; --rows: 381.6px; --low: 0px; --night: #09070b; --black: #0f0d12; --stone: #17141b; --bone: #f1e5d0; --mid: #c3b4b6; --low-ink: #9b8d99; --line: #352b3d; --pale: #6d6079; --gold: #d9ae4f; --red: #ff6a6f }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent } [hidden] { display: none !important }
 html, body { height: 100%; text-rendering: geometricPrecision; background: var(--night); color: var(--mid); font: 500 15px/1.25 Chakra, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation }
@@ -13,6 +14,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .go { position: absolute; left: 0; width: 100%; height: var(--course); display: flex; align-items: center; gap: calc(3 * var(--u)); padding: 0 0 var(--u) calc(11 * var(--u)); color: var(--low-ink) } .go .sig { width: calc(17 * var(--u)); display: grid; place-items: center; flex: none } .tool .sig { width: calc(11 * var(--u)) }
 .go .who { font: 600 14px/1.15 Chakra; white-space: nowrap } .go .who b { font-weight: 600; display: block } .go small { font: 500 12.5px/1.15 Chakra; display: block } .go small:empty { display: none } .tool .who { font-weight: 500 } .go.on { color: var(--bone) } .go.here { color: #fff3dc }
 .go i { min-width: calc(8 * var(--u)); height: calc(8 * var(--u)); font: 600 12.5px/17px Chakra; color: #12070a; background: var(--gold); padding: 0 4px; text-align: center }
+/* a word that is a spell (spell.js): the word itself lies there and can't be seen, its signs lie over it. While they turn, a canvas shows them */
+.spell { position: relative; white-space: pre; font-kerning: none } .spell.hid { -webkit-text-fill-color: transparent; text-shadow: none } .spell.hid:not(.turns)::after { content: attr(data-signs) / ""; position: absolute; left: 0; top: 0; font-family: Spell, Chakra; -webkit-text-fill-color: var(--sign, #b3a5ae) } .row, .go.here { --sign: #cbbcb9 } .row[data-far="2"], .row[data-far="3"] { --sign: #b3a5ae } .go.on:not(.here) { --sign: var(--bone) } .spells .plain[data-far="2"], .spells .plain[data-far="3"], .spells .tool:not(.on, .here) { color: #b3a5ae } .name .spell:first-child { overflow: visible } .spell canvas { position: absolute; pointer-events: none }
+#head h1.cast { overflow: visible }
 #cursor, #sky, .bat, .sky { left: 0; top: 0; pointer-events: none } #cursor { will-change: transform }
 #head { left: var(--rail); right: 0; top: 0; height: var(--head); display: flex; align-items: center; gap: 16px; padding: var(--u) calc(7 * var(--u)) 0 calc(12 * var(--u)); min-width: 0 }
 #head .way { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 15px; color: var(--low-ink); white-space: nowrap; flex: 0 1 auto } #head .way bdi { overflow: hidden; text-overflow: ellipsis } #head .way > bdi { flex: 0 1 auto; min-width: 20px } #head .way i { font-style: normal; color: var(--pale) }
