@@ -1,6 +1,6 @@
 // The blow: he takes the sword in both hands, over his heads with it, and it comes down the middle and through the screen. blow() in cleaves.js plays it, here are its pictures. Everything in the picture's own dots, 248 by 216, the seam is at 124. His arms are in blows.js, what the split does is in eaten.js
 // Looked up before the first stroke: reference/sword/LEARNED.md, "The raised blow from the front", "The last third of a blow"
-import {MAT as M, Sheet, smooth} from "./paint.js"
+import {MAT as M, Sheet, smooth, grain, soft as clouds} from "./paint.js"
 import {baked} from "./victim.js"
 import {black} from "./blacker.js"
 import {cries, burst, flesh, done} from "./torn.js"
@@ -54,11 +54,18 @@ function trail(s, n) {
   for (const [far, k0, k1, w, m, l] of [[.95, .2, .97, 5, M.claw, .4], [.8, .45, .98, 3.4, M.batRim, 0], [.62, .3, .85, 2.4, M.batRim, -2]]) { const p = Array.from({length: 11}, (_, i) => { const k = lerp(k0, k1, i / 10), d = lerp(a.deg, b.deg, k) * R, r = far * lerp(tip(a), tip(b), k); return [lerp(a.F[0], b.F[0], k) + cos(d) * r, lerp(a.F[1], b.F[1], k) - sin(d) * r] }); s.line(p, p.map((_, i) => max(.6, w * i / 10)), m, {flat: true, lift: l}) }
   return s
 }
+// When it's done the blade glows: from under his fists to the point, and most where the glow has just come to. k: 0 not yet, 1 it has run through it, out of the picture and into the floor. Its lines first, then the flesh between them like coal
+function glows(s, {F, deg}, k) {
+  if (!(k > 0)) return s; const c = cos(deg * R), n = -sin(deg * R), W = s.w, D = s.data, to = 4 + 72 * k, was = D.slice(), has = (x, y) => x >= 0 && y >= 0 && x < W && y < s.h && was[(y * W + x) * 4 + 3] > 0
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (!was[i + 3]) continue; const far = to - ((x - F[0]) * c + (y - F[1]) * n) - 6 * grain(x >> 1, 7); if (far <= 0) continue
+    if ((x - F[0]) * c + (y - F[1]) * n < 6) continue; const edge = !has(x - 1, y) || !has(x + 1, y) || !has(x, y - 1) || !has(x, y + 1), young = max(0, 1 - far / 18), own = (was[i + 3] - 128) / 16, coal = clouds(x * .24, y * .13) + .22 * young; if (edge) s.put(x, y, M.ember, 0, 0, -.4 + 3 * young); else if (was[i] === M.dark) continue; else if (was[i] !== M.mane) s.put(x, y, M.ember, 0, 0, -.9 + .9 * own + 3 * young); else if (coal > .46) s.put(x, y, M.ember, 0, 0, -2.8 + 9 * (coal - .46)) }          // it keeps its drawing. Ember and nothing else: the dark takes it with him (grown in dark.js), only eyes stay
+  return s
+}
 // What the room needs for one of them (paint in scene.js): own says that these sheets are in the picture's dots already, between lies over his outer heads and under the one in the middle. While he lifts it his arms are before his heads, then his heads are between them
-export const paint = (n) => { const o = at(n), id = "blow" + n; return {id, arms: id, own: true, between: () => (o.front ? arms(sword(o, "grip"), o.arms, "sleeves") : wide()), sheet: () => { const s = trail(wide(), n); if (!o.front) s.lay(sword(o, "grip"), 0, 0); return arms(s, o.arms, "hands").lay(sword(o, "blade"), 0, 0) }, sleeves: () => (o.front ? wide() : shades(arms(wide(), o.arms, "sleeves"), o))} }
+export const paint = (n, hot = 0) => { const o = at(n), id = "blow" + n + (hot ? "," + hot : ""); return {id, arms: id, own: true, between: () => (o.front ? arms(sword(o, "grip"), o.arms, "sleeves") : wide()), sheet: () => { const s = trail(wide(), n); if (!o.front) s.lay(glows(sword(o, "grip"), o, hot), 0, 0); return arms(s, o.arms, "hands").lay(glows(sword(o, "blade"), o, hot), 0, 0) }, sleeves: () => (o.front ? wide() : shades(arms(wide(), o.arms, "sleeves"), o))} }
 // He himself, in the state of the room
-export function stands(s, n) {
+export function stands(s, n, hot = 0) {
   const {stance, near, heads, hem, fur = 0} = at(n), none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem, fur, stance, near, back: null, beast: null, band: null, armL: none, armR: none})
   for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0, tip: 0, x: 0, y: 0, turn: 0, across: 0, sneer: 0}, heads[h]); if (n < 1 || !s.strap) s.strap = s.book; const b = s.strap; if (b) s.book = n < 8 ? b : n > 12 ? {none: true} : {...b, x: (b.x || 0) + [4, 9, 14, 18, 14][n - 8], y: (b.y || 0) - [1, 3, 5, 7, 9][n - 8], lean: [-5, -8, -8, -8, -14][n - 8], ...(n > 11 && {hung: null})}; if (n === 12 && b) s.armR = {...none, what: "back", hid: true}          // he turns into it, and the book on his belt swings round behind him: in 12 it's behind his coat already. strap: how it hung there before
-  s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n)}
+  s.mid.read = 0; s.victim = {view: "blow", light: hot ? [{x: 126, y: 204, z: 24, r: 64, k: .8 * hot, own: 1}] : [], paint: paint(n, hot)}
 }
