@@ -174,15 +174,19 @@ export function* growing() {
 // ---- in his room
 // Splinters of bone, they fall as bone falls
 const chips = (me, x, y, n, up) => { for (let i = 0; i < n; i++) me.puff(x + 6 * (me.rand() - .5), y + 6 * (me.rand() - .5), {vx: 3.4 * (me.rand() - .4), vy: -(.8 + 2.4 * me.rand()) * up, g: .34, slow: .98, floor: GY + 4 + 8 * me.rand(), life: 12 + floor(12 * me.rand()), m: M.claw, lift: i % 2 ? 1 : -1, fade: .02, w: i % 3 ? 2 : 1, h: i % 4 === 1 ? 2 : 1}) }
+// Some recordings have a run-up before they hit: so many pictures earlier they're begun, so that what's heard and what's seen are one (sword-tools/runup.py measures it)
+const EARLY = {joint8: 6, ribs: 2, strikes: 1, rips: 1}, LEAD = Math.max(...Object.values(EARLY))
 const NONE = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}
 export function* grows(me, H, moments = growing()) {          // H: the hand the bat sits on (takes in rise.js). It's still the same bat that disappears in his fist
   const {s} = me; me.hush("left", "mid", "right", "armR"); s.beast = null; s.band = null
-  for (const o of moments) {
+  const soon = [], more = () => { const {done, value} = moments.next(); if (!done) soon.push(value) }; for (let i = 0; i <= LEAD; i++) more()
+  for (; soon.length; soon.shift(), more()) {
+    const o = soon[0]; for (const [i, {events}] of soon.entries()) for (const e of events) if (e.snd && !e.said && (EARLY[e.snd] || 0) >= i) { e.said = true; me.onSound?.(e.snd) }
     Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: o.quake ? [o.quake, 0] : null, hem: min(3, abs(o.quake)), stance: o.stance, near: {x: o.shift, y: 0}, back: null}); for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0}, o.face[h]); s.mid.read = o.face.mid.read || 0; s.mid.slim = o.slim
     s.beast = H && o.crushed != null && o.crushed < 1 ? {pose: flap(wound(H, lerp(1, .35, o.crushed)), .2 + 1.8 * o.crushed, -.2 - 1.8 * o.crushed), x: OX, y: OY, under: false, t: 40 + o.n, id: "crushed" + o.n} : null; s.armL = NONE; s.armR = o.fists[1] ? NONE : {what: "case", elbow: [48, -52], wrist: [45, -40], sleeve: "hangs"}; s.book = {...s.book, n: 0, one: true, k: 1, lift: null, hung: null, turning: 0, glow: 0, edge: false, lies: false, none: false, x: lerp(45, 50, o.tuck), y: lerp(-32, -44, o.tuck), lean: round(lerp(-2, -7, o.tuck))}
     const arms = JSON.stringify(o.fists.map(hand)), light = Object.entries(o.light).flatMap(([k, v]) => v > .02 ? LAMPS[k].map(l => ({...l, k: l.k * v, own: 0})) : [])
     s.victim = {view: "grows", light, paint: {id: o.id, arms, sheet: () => picture(o), sleeves: () => { const t = new Sheet(248, 216, 0, 0); for (const l of o.fists) SLEEVE(l).sleeve(t); return t }}}
-    for (const e of o.events) { if (e.snd) me.onSound?.(e.snd); if (e.feel) me.onFeel?.(e.feel); if (e.chips) chips(me, e.at[0] + o.shift - CX, e.at[1] - GY, e.chips, e.up || 1); if (e.air) me.air.blows({x: e.air[0] + o.shift, y: e.air[1], dir: e.air[2], k: e.air[3], long: 5, fast: 30, far: e.air[4]}) }
+    for (const e of o.events) { if (e.feel) me.onFeel?.(e.feel); if (e.chips) chips(me, e.at[0] + o.shift - CX, e.at[1] - GY, e.chips, e.up || 1); if (e.air) me.air.blows({x: e.air[0] + o.shift, y: e.air[1], dir: e.air[2], k: e.air[3], long: 5, fast: 30, far: e.air[4]}) }
     yield 1
   }
   s.shift = null; s.hem = 0; forget()

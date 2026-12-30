@@ -1,0 +1,28 @@
+// His arm when it's worked out and not posed: from the shoulder to the cuff ONE shape. The elbow is where it has to be if the upper arm is always as long as before and the forearm too, four to three. It's a corner and no round end; the cloth has folds only at the armpit and in the crook, everywhere else it's quiet.
+// Learned from: reference/arms/README.md (Moses: the arm hangs from the shoulder and turns in only at the elbow). Measured as in stand.js: the arm on the right of the picture, x outwards, his shoulder at 41, -75.6
+import {MAT as M, Sheet} from "./paint.js"
+const {hypot, acos, atan2, cos, sin, max, min, round, PI} = Math
+export const UPPER = 32, FORE = 24, AT = [41, -75.6]
+const unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, crossing = (p, a, q, c) => { const d = a[0] * c[1] - a[1] * c[0], t = ((q[0] - p[0]) * c[1] - (q[1] - p[1]) * c[0]) / (d || 1e-6); return [p[0] + a[0] * t, p[1] + a[1] * t] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j]
+// Where his elbow is, if the shoulder is at S and the wrist at W: the lower one of the two places. left: the arm on the left of the picture
+export function elbow(S, W, left) {
+  const x = W[0] - S[0], y = W[1] - S[1], d = max(UPPER - FORE + 4, min(UPPER + FORE - .5, hypot(x, y))), w = atan2(y, x), a = acos((UPPER ** 2 + d * d - FORE ** 2) / (2 * UPPER * d)), two = [w - a, w + a].map(v => [S[0] + UPPER * cos(v), S[1] + UPPER * sin(v)]); void left; return two[0][1] > two[1][1] ? two[0] : two[1]
+}
+// The sleeve itself, laid on t. All three places in the picture's dots
+export function sleeve(t, S, E, W, left) {
+  const d = left ? -1 : 1, X = round(S[0] - d * AT[0]), Y = round(S[1] - AT[1]), own = ([x, y]) => [d * (x - X), y - Y], s = new Sheet(170, 150, 50, 110), e = own(E), w = own(W), u = unit(e[0] - AT[0], e[1] - AT[1]), n = [u[1], -u[0]], f = unit(w[0] - e[0], w[1] - e[1]), out = f[0] * n[0] + f[1] * n[1] >= 0 ? 1 : -1, m = [-f[1] * out, f[0] * out], q = m[0] * u[0] + m[1] * u[1] > 0 ? m : m.map(v => -v)          // out: the forearm goes outwards, so the crook is on that side. q: square to the forearm, away from the crook
+  const HU = 9, HF = 8.6, HW = 7.8, crook = crossing(go(e, n, HU * out), u, go(e, q, -HF), f), far = crossing(go(e, n, -HU * out), u, go(e, q, HF), f), near = p => { const l = hypot(p[0] - e[0], p[1] - e[1]), k = min(1, 13.5 / l); return [e[0] + (p[0] - e[0]) * k, e[1] + (p[1] - e[1]) * k] }, tip = near(far), sharp = hypot(crook[0] - e[0], crook[1] - e[1]) > 21 ? go(e, unit(crook[0] - e[0], crook[1] - e[1]), 21) : crook
+  const cap = [[25, -87.4], [31, -88], [38, -87.2], [44.6, -84.6], [49, -80]], pit = [[31, -66], [27, -74]], elbows = [go(tip, u, -3.4), go(tip, f, 3)], hand = [go(w, q, HW), go(w, q, -HW)]
+  const outer = out > 0 ? [go(AT, n, 10, u, 6), sharp, hand[1], hand[0], ...elbows.reverse(), go(AT, n, -7.4, u, 12)] : [go(AT, n, 10, u, 6), ...elbows, hand[0], hand[1], sharp, go(AT, n, -7.4, u, 12)]
+  const wedge = (a, b, k, l = -1.8) => { const v = unit(b[0] - a[0], b[1] - a[1]); s.poly([[a[0] - v[1] * k, a[1] + v[0] * k], b, [a[0] + v[1] * k, a[1] - v[0] * k]], M.coat, {flat: true, lift: l}) }, toTip = unit(tip[0] - sharp[0], tip[1] - sharp[1]), side = [-toTip[1], toTip[0]]
+  s.group(() => {
+    s.poly([...cap, ...outer, ...pit], M.coat, {puff: 8})
+    for (const [p, k] of [[[43, -80], 1.1], [[46, -73], 1.1], [[45, -66], 1]]) wedge([31, -69], p, k)          // it hangs from the shoulder and pulls under the arm
+    for (const [k, j] of [[11, -5], [12.5, 0], [10, 5]]) wedge(sharp, go(sharp, toTip, k, side, j), 1.1)          // pushed together in the crook
+    s.line([go(elbows[0], toTip, -1.4), go(tip, toTip, -1.6), go(elbows[1], toTip, -1.4)], 1.4, M.coat, {lift: 1.6})          // and drawn tight over the elbow
+    for (const [i, j] of [[-5, -1], [4, 5]]) wedge(go(w, q, i, f, -5), go(w, q, j, f, -12), 1, -1.5)
+    s.line([[30, -86], [32.6, -81], [31.6, -74], [31, -67]], 1, M.coat, {lift: -2})
+  })
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || !s.data[i + 3]) continue; const a = (x - s.ox + .5) / s.z, b = (y - s.oy + .5) / s.z; if (a < 33 && b < -66) s.data.fill(0, i, i + 4) }          // up there it grows out of the coat: no edge
+  return t.lay(s, X, Y, left)
+}
