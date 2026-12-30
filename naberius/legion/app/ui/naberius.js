@@ -112,7 +112,14 @@ export function nape({tip = 0, ear = 0, big = K} = {}) {
   })
   return s.straight()
 }
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0, pair = false, lip = 0} = {}) {          // lip: drawn up from his teeth, 0 to 1. bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth. pair: his other ear can be seen, too
+// Its corner goes up and back, and between the lips there's tooth beside tooth, the upper ones over the lower ones
+const smiles = (s, g) => {
+  const c = [-4 + 8 * g, 8 - 12.6 * g], top = [[-29, 5.4], [-24, 5 - .6 * g], [-16, 5.2 - 1.2 * g], [-8, 6 - 4 * g], [-2 + 2 * g, 7 - 8 * g], c], low = [c, [-2 + 4 * g, 9 - 7.4 * g], [-6, 9.4 - 2 * g], [-13, 9.8], [-22, 9.4], [-28, 8.4]], at = (p, x) => { for (let i = 1; i < p.length; i++) { const [[a, b], [u, v]] = [p[i - 1], p[i]]; if ((a - x) * (u - x) <= 0 && a !== u) return b + (v - b) * (x - a) / (u - a) } return p.at(-1)[1] }
+  s.poly([...top, ...low], M.throat, {flat: true, lift: -2}); s.line(top, 1, M.nose, {lift: 1}); s.line(low, 1, M.muzzle, {flat: true, lift: 1.6})
+  for (let x = -27.4, i = 0; x < c[0] - 1.4; x += 2.5, i++) { const a = at(top, x), b = at(low, x), h = b - a; s.line([[x, a + .6], [x, a + (i ? .62 : 1.1) * h]], 1.3, M.bone, {flat: true, lift: 1.6}); if (h > 2.4) s.line([[x + 1.2, b - .4], [x + 1.2, b - .42 * h]], 1, M.bone, {flat: true, lift: -.4}) }
+}
+// Pain and pleasure pull a mouth to different places (reference/cut-ear): wince: the lip goes up in front and the eye is pressed shut. grin: in front it stays calm, and its corner goes far back and up to the eye. notch: a piece of his ear is cut off, {blood: how far it has run down, 0 to 1, glow: it closes, 0 to 1}
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0, pair = false, lip = 0, wince = 0, grin = 0, notch = null} = {}) {          // lip: drawn up from his teeth, 0 to 1. bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth. pair: his other ear can be seen, too
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   const lies = ears && !ears[1]
   if (!bare) s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
@@ -134,8 +141,10 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
   s.group(() => {
     const lay = p => p.map(([x, y]) => [x + ear * Math.max(0, -8 - y) * .5, y + (ear * .22 + low) * Math.max(0, -8 - y)])          // low: how much shorter the ear is
     if (pair) s.group(() => s.poly(lay([[-3, -11], [-6.4, -29], [-4.4, -32.6], [-.4, -29], [4, -18], [6, -10]]), M.pelt, {puff: 2, lift: -.6}))
-    s.poly(ears ? ears[0] : lay([[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
-    if (lies) s.line([[10, -9], [17, -18.6], [24, -25]], 1, M.muzzle, {lift: 3}); else s.poly(ears ? ears[1] : lay([[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
+    const cut = notch && !ears, grown = cut ? notch.glow || 0 : 1, edge = cut && [[1.6, -26.6 - 8 * grown], [11.2 - 4 * grown, -23.4 - 10 * grown]]          // cut straight across: two corners and an edge between them, or it looks like a smaller ear
+    s.poly(ears ? ears[0] : lay(cut ? [[3, -10], ...edge, [14, -20], [17, -10], [14, -3]] : [[3, -10], [1, -34], [4, -36], [7, -33], [10, -26], [14, -20], [17, -10], [14, -3]]), M.pelt, {puff: 3})      // the ear
+    if (lies) s.line([[10, -9], [17, -18.6], [24, -25]], 1, M.muzzle, {lift: 3}); else s.poly(ears ? ears[1] : lay(cut ? [[6, -12], [4.6, -25], [9.6, -23], [10.6, -20], [13, -12]] : [[6, -12], [4, -29], [7, -27], [10, -21], [13, -12]]), M.ear, {flat: true, lift: -.8, tone: ears ? null : (x, y) => y > -14 ? -1 : 0})
+    if (cut) { s.line(lay(edge), 2.6, grown ? M.ember : M.gore, {flat: true, lift: grown ? 2 : 1}); if (!grown) s.line(lay(edge.map(([x, y]) => [x + .4, y + 1.6])), 1, M.gore, {flat: true, lift: -2.4}) }
     s.poly([[15, -12], [4, -15], [-3, -13], [-8, -8], [-14, -5], [-24, -4], [-29, -3], [-31, 0], [-30, 5], [-25, 7], [-14, 7], [-4, 9], [2, 13], [6, 9], [9, 14], [12, 7], [17, 9], [17, -2]], M.pelt, {flat: true, lift: 0})
     s.poly([[-3, -13], [4, -15], [14, -12.4], [13, -9], [3, -11], [-6, -8.4]], M.pelt, {flat: true, lift: 1.4})           // the light on his crown
     s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.muzzle, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.muzzle, {flat: true, lift: 1.4})
@@ -143,11 +152,15 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
     if (lip > .2) { const h = 2.6 * lip; s.poly([[-29, 5.4], [-28, 5 - h], [-22, 4.6 - h], [-14, 5.4 - h * .6], [-9, 6]], M.throat, {flat: true, lift: -.8}); for (const [x, k] of [[-27, 1.2], [-23, .9], [-19, .9], [-14, .8]]) s.dot(x, 6 - Math.round(h * k), M.bone, .4, x === -27 ? 2 : 1, Math.round(h * k)); for (const x of [-22, -18.4, -15]) s.line([[x, 2.4 - h], [x + 2, -1.6]], 1, M.nose, {lift: .6}) }          // gums, longer teeth, and his nose in folds
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
-    if (lid > 1) { const [x, y] = s.map([-.6, -6.3]).map(Math.floor); for (const [a, b] of tip > -36 ? [[-3, 1], [-2, 1], [-1, 1], [0, 0], [1, -1], [2, -2], [3, -3]] : [[-3, 2], [-2, 2], [-1, 1], [0, 0], [1, -1], [2, -2], [2, -3]]) s.put(x + a, y + b, M.lash) }          // fast asleep: a calm bow, dot by dot, far from every edge
+    if (grin > .1) smiles(s, grin)
+    if (wince > .4) { s.poly([[-12, -7], [.4, -11.6], [2.4, -6], [.6, -.6], [-8, -1]], M.dark, {flat: true, lift: 0}); s.line([[.6, -8.2], [-9, -4.6], [-.4, -2.4]], 1.3, M.eye, {flat: true, lift: 1.6}); s.line([[-13, -6.4], [-6, -8.4], [2, -11.4]], 2.6, M.muzzle, {lift: 2.6}); s.line([[-10, -1], [-4.4, -.2], [1.6, -1]], 2, M.muzzle, {lift: 1.8}); for (const q of [[[2, -7], [5.6, -8.4]], [[2, -5.4], [6, -5]], [[2, -3.6], [5, -2]]]) s.line(q, 1, M.dark, {flat: true, lift: 0}) }          // pressed shut: brow and cheek meet over it, what's left of the red is a wedge with its point to his nose, and behind it the skin is in folds
+    else if (lid > 1) { const [x, y] = s.map([-.6, -6.3]).map(Math.floor); for (const [a, b] of tip > -36 ? [[-3, 1], [-2, 1], [-1, 1], [0, 0], [1, -1], [2, -2], [3, -3]] : [[-3, 2], [-2, 2], [-1, 1], [0, 0], [1, -1], [2, -2], [2, -3]]) s.put(x + a, y + b, M.lash) }          // fast asleep: a calm bow, dot by dot, far from every edge
     else if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})
     else { s.poly([[-10.4, -5.6 + lid * 2], [-.4, -8.6 + lid * 3], [-.6, -3], [-5, -1.4]], M.dark, {flat: true, lift: -1}); s.poly([[-9.5, -6 + lid * 2], [-1, -8.6 + lid * 3], [-1.2, -4], [-5, -2.4]], M.eye, {flat: true, lift: 1}); if (lid < .5) s.dot(-5 + look, -6, M.eye, 3.4, 1, 2) }
-    s.line([[-11, -8], [-1, -10.6]], 2, M.pelt, {lift: 1.4})
+    if (wince <= .4) s.line([[-11, -8], [-1, -10.6]], 2, M.pelt, {lift: 1.4})
     s.poly([[3, -3], [11, -6], [15, 2], [12, 5], [9.4, 1.6], [7.6, 8], [5.4, 2.4]], M.muzzle, {flat: true, lift: .9})                   // the cheek
+    if (grin > .1) { const g = grin; for (const [w, m, l] of [[1.8, M.muzzle, 2.8], [1, M.nose, -1]]) s.line([[-1 + 6.6 * g, 0 - 8 * g], [3 + 5 * g, 3 - 7.6 * g], [2 + 4 * g, 9 - 8 * g]].map(([x, y]) => [x - (m === M.nose ? 1.4 : 0), y]), w, m, {flat: true, lift: l}) }          // the cheek is pushed up into a fold
+    if (notch?.blood > 0) { const way = [...lay([[7, -24], [6.4, -17], [4, -12]]), [1.6, -8], [1, -3], [2, 2], [.4, 8], [-1, 13]], k = notch.blood * (way.length - 1), n = Math.floor(k), p = way.slice(0, n + 1); if (n < way.length - 1) p.push([0, 1].map(j => way[n][j] + (way[n + 1][j] - way[n][j]) * (k - n))); s.line(p, p.map((_, i) => Math.max(1.6, 3 - .3 * i)), M.gore, {flat: true, lift: 0}); s.line(p.map(([x, y]) => [x - .4, y]), 1, M.gore, {flat: true, lift: 3}); const [x, y] = p.at(-1); s.poly([[x - 1.6, y], [x, y - 1.8], [x + 1.6, y], [x + 1, y + 2], [x - 1, y + 2]], M.gore, {flat: true, lift: 2}) }          // out of the ear, behind the eye and over the corner of his grin
   })
   return s.straight()
 }
