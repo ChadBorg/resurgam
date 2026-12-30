@@ -5,12 +5,14 @@ export const PLAYS = true
 import * as eaten from "./eaten.js"
 import {RATE} from "./play.js"
 import {el, slip} from "./dom.js"
+import {fills, WAIT, SHIPS, SWORD} from "./ahead.js"
+import {KEEP, SPARE} from "./stage.js"
 const {Eaten, W, H, GONE, BARE} = eaten
 export const AGAIN = 600e3          // so long after a look he only does the short one
 export const AWAY = 12          // so many pictures it takes when somebody touches him: half a second
 const ASKS = /^(calling|waking|asking|digits)$/, YES = /^(opening|on)$/, THROUGH = /^(on|again)$/, PATIENCE = 36          // so many moments he has to be in his chair, if he was up
 export class Opening {
-  constructor(cave, {plays = PLAYS, moves = null, splits = eaten.splits} = {}) { this.cave = cave; this.splits = splits; this.asked = []; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
+  constructor(cave, {plays = PLAYS, moves = null, splits = eaten.splits, ships = SHIPS} = {}) { this.cave = cave; this.splits = splits; this.ships = ships; this.laid = new Set(); this.lost = !ships.length; this.asked = []; this.plays = plays; this.moves = moves; this.was = "none"; this.eaten = new Eaten(); this.made = null; if (plays && !moves) import("./cleaves.js").then(m => { this.moves = m }).catch(slip) }
   // Each news of the look comes here first. true: he's at it, and the hands wait until he's nearly through
   sees(s) {
     const before = this.was; this.was = s.state; if (THROUGH.test(before) && !THROUGH.test(s.state)) this.looked(); if (!this.plays) return false
@@ -18,8 +20,8 @@ export class Opening {
     if (ASKS.test(s.state)) this.cave.wakes()          // somebody is asked over there: he's awake by the time they say yes
     if (!ASKS.test(before) || !YES.test(s.state) || s.asks || !this.may()) return false; this.begins(s); return true
   }
-  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything. And only when all of it is there, the file and the recordings: somebody opens another screen the moment the app has started, and then this look goes without him. Half a scene, or a silent one, is worse than none. The same while another big scene lies ready (stage.js, holds): all of it would have to be painted in front of everybody, a third of it too late
-  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && (c.stage.who || "sword") === "sword" && !c.ear?.waits && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
+  // Only when he sits there or can be back in his chair at once, and only while it costs nobody anything. And only when all of it is there, the file and the recordings: somebody opens another screen the moment the app has started, and then this look goes without him. Half a scene, or a silent one, is worse than none. The same while another big scene lies ready (stage.js, holds), and in the first second after the start, until its file is in: all of it would have to be painted in front of everybody, a quarter of it too late
+  may() { const c = this.cave, l = c.life; return !!(this.moves && l && c.stage) && (c.stage.who || "sword") === "sword" && (this.lost || this.painted(c.stage)) && !c.ear?.waits && !(document.hidden || c.covered || c.gone || c.asked || c.low || c.heat > 2 || l.called) }
   // What is remembered of the last look, by the shell's clock: when it ended
   looked() { try { sessionStorage.setItem("looked", Shell.clock()) } catch { /* then it's always the first time */ } }
   get short() { let at = null; try { at = sessionStorage.getItem("looked") } catch { /* as above */ } return at != null && Shell.clock() - at < AGAIN }
@@ -76,9 +78,16 @@ export class Opening {
   ends() { const was = this.on; this.stops(); this.gone(); if (was) { this.cave.life?.sits(); this.cave.sights() } }
   // The look has begun, or is about to: nothing is painted for later now
   get near() { return this.plays && !/^(none|over)$/.test(this.was) }
-  // What it needs, painted while he reads: a bite at a time, and only what takes long. When there's nothing to paint, null
-  wants(stage) { return this.plays && this.moves && this.made !== stage && !stage.leaving ? this.makes(stage) : null }
-  *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage.holds?.("sword") || stage, this.short) } finally { this.made = stage } }
+  // What it needs: its file, which came along with the app, a bite at a time while he reads (ahead.js). When there's nothing to fetch, null. laid: which of the two lie in the store, the short one or the whole one
+  // Room is made before it's fetched, so there's never more in the memory than there may be while he reads. lost: a file didn't come, or it's broken. From then on everything is painted here as ever, after what he reads in (below.js, reads), and only what takes long; nobody waits for that, so if a screen is opened before the end of it he does it all the same
+  get file() { return this.short ? "sword-short" : "sword" }
+  painted(stage) { return this.made === stage && this.laid.has(this.file) }
+  wants(stage) { return this.plays && (this.moves || !this.lost) && !this.painted(stage) && !stage.leaving ? this.makes(stage) : null }
+  *makes(stage) {
+    const {file, short} = this, pins = stage.holds?.("sword") || stage, has = () => { if (this.made !== stage) this.laid = new Set(); this.made = stage; this.laid.add(file) }
+    if (!this.lost) { while (stage.tidies?.(KEEP - SPARE - SWORD)) yield WAIT; if (yield* fills(pins, file, this.ships)) { has(); yield* this.eaten.ready() } else this.lost = true; return }
+    try { yield* this.eaten.ready(); yield* this.moves.paints(pins, short) } finally { has() }
+  }
   // Another big scene gets ready, and there are never the drawings of two at the same time (stage.js, holds): his are painted again when that one is over. If a screen is opened before that he stays in his chair this once (may), and the other scene comes afterwards
   gives() { this.made = null }
 }

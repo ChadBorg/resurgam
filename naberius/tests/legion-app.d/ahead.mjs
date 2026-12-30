@@ -4,7 +4,7 @@ import {readFileSync, existsSync} from "node:fs"
 import {inflateSync} from "node:zlib"
 import {pathToFileURL} from "node:url"
 const [ui, nab] = process.argv.slice(2), at = f => import(pathToFileURL(f)), bad = [], said = [], want = (what, ok, more = "") => { if (!ok) bad.push(`${what} ${more}`.trim()) }
-globalThis.Shell = {log: () => {}}; const {book, fills, SHIPS, PATIENCE, BOOK} = await at(`${ui}/ahead.js`), {Stage, MORE, SPACE, packs, opens} = await at(`${ui}/stage.js`), {BOOKS, painted, sum, make} = await at(`${nab}/legion/ahead/make.mjs`)
+globalThis.Shell = {log: () => {}}; const {book, fills, SHIPS, PATIENCE, BOOK, SWORD} = await at(`${ui}/ahead.js`), {Stage, MORE, SPACE, packs, opens} = await at(`${ui}/stage.js`), {BOOKS, painted, sum, make} = await at(`${nab}/legion/ahead/make.mjs`)
 const plain = f => { const b = inflateSync(readFileSync(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }, same = (a, b) => a.w === b.w && a.h === b.h && a.ox === b.ox && a.oy === b.oy && JSON.stringify(a.more ?? null) === JSON.stringify(b.more ?? null) && ["rows", "list", "dots"].every(k => a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i]))
 const store = () => { const s = Object.create(Stage.prototype); s.kept = new Map(); s.lets(); return s }, wait = () => new Promise(r => setTimeout(r, 1)), took = {}
 for (const [name, b] of Object.entries(BOOKS)) {
@@ -22,5 +22,5 @@ if (SHIPS.length) { // without a file, or with a broken one, everything is paint
   // and one that never answers: he waits for a while, and then he paints it himself
   { const real = performance.now; let now = 0; performance.now = () => now; globalThis.fetch = () => new Promise(() => {}); const s = store(), go = fills(s, SHIPS[0]); let r; while (!(r = go.next()).done && now < 1e6) { now += 80; await wait() } performance.now = real; want("a file that never comes, and he waits for it:", r.value === false && !s.kept.size && now <= PATIENCE + 200, `${now} ms`) } }
 const {evening = 0, grown = 0, sword = 0, "sword-short": short = 0} = took, most = Math.max(evening, grown, sword, short)          // never the sheets of two scenes together (stage.js, holds)
-want("a file is larger than the room that's made for it (BOOK in ahead.js):", most <= BOOK, `${(most / 1e6).toFixed(1)} MB`); want("there isn't so much room beside what is drawn while it plays:", BOOK + SPACE <= MORE, `${(BOOK + SPACE) / 1e6} of ${MORE / 1e6} MB`)
+want("a file is larger than the room that's made for it (BOOK in ahead.js):", most <= BOOK, `${(most / 1e6).toFixed(1)} MB`); want("the sword's file is larger than the room that's made for it while he reads (SWORD in ahead.js):", sword + short <= SWORD + 1e6 && sword <= SWORD, `${(sword / 1e6).toFixed(1)} and ${(short / 1e6).toFixed(1)} MB`); want("there isn't so much room beside what is drawn while it plays:", BOOK + SPACE <= MORE, `${(BOOK + SPACE) / 1e6} of ${MORE / 1e6} MB`)
 console.log(bad.length ? "WRONG:\n  " + bad.join("\n  ") : `Sheets that come along: ${said.join("; ") || "none"}`); process.exit(bad.length ? 1 : 0)
