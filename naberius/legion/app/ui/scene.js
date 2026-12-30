@@ -19,7 +19,7 @@ import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
-import {victim} from "./victim.js"
+import {victim, arms as large} from "./victim.js"
 import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
@@ -108,6 +108,7 @@ export function draw(stage, s) {
     if (s.armR.what === "back" && !s.armR.before) { const {elbow, wrist} = s.armR, b = s.book, x = A + out[1], y = U + tilt[1], w = {elbow: elbow.map(n => q(n, 1)), wrist: wrist.map(n => q(n, 1))}; if (!b.hung) him(`carried${q(b.k ?? 1, 8)},${b.lean ?? -2}`, () => carried({k: q(b.k ?? 1, 8), lean: b.lean ?? -2}), x + b.x, y + b.y); if (!s.armR.hid) him("arm" + pose(w) + (s.armR.hand || "") + (s.armR.roll || 0), () => arm({...w, what: s.armR.hand || "case", roll: s.armR.roll || 0, way: [w.wrist[0] - w.elbow[0], w.wrist[1] - w.elbow[1]]}), x, y); him("tucked" + pose(w), () => sleeved({...w, kind: "tuck", part: "fore"}), x, y) }          // his hand on his back, and the book in it: behind him
     const o = {breath: br, hem: Math.round(s.hem || 0), drop: s.armR.what === "case" ? 2 : 0, bend: q(s.stands, 8), sway: chest, tails: q(s.tails || 0, 8), ...(s.stance && {stance: s.stance})}; const f = him("figure" + pose(o), () => figure(o), X, Y); if (s.book?.hung) { const b = s.book, x = Math.round(A + b.x + out[1]), y = Math.round(U + (b.y || 0) + tilt[1]), c = {k: q(b.k ?? 1, 8), lean: b.lean ?? -2}; him("shade" + pose(c) + pose(o) + (x - Math.round(X)) + "," + (y - Math.round(Y)), () => shaded(c, f, x - Math.round(X), y - Math.round(Y)), x, y) }
     for (const [a, d] of [[s.armL, -1], [s.armR, 1]]) { if (a.none) continue; const o = {kind: a.what === "back" ? "tuck" : a.what === "case" ? "hangs" : a.wrist[1] - a.elbow[1] > 8 ? "leans" : "reach", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br, ...(a.sleeve && {kind: a.sleeve}), ...(a.tail && {tail: q(a.tail, 5)})}; him("sleeved" + pose(o), () => sleeved(o), A + out[d < 0 ? 0 : 1], U + tilt[d < 0 ? 0 : 1], {flip: d < 0}) }
+    if (s.victim) him("large" + s.victim.view, () => large(s.victim.view), 0, 0)
     { const o = {breath: br, bare: true, hunch: q(s.hunch || 0, 4), ...(roll && {roll: Math.round(roll * 2) / 2})}; him("yoke" + pose(o), () => yoke(o), A + chest, U + (s.fur || 0)) } if (s.armR.before) { const w = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1))}, x = A + out[1], y = U + tilt[1]; him("before" + pose(w), () => sleeved({...w, kind: "tuck", part: "fore"}), x, y); him(s.armR.hid ? "hooked" + pose(w) : "arm" + pose(w) + (s.armR.hand || "") + (s.armR.roll || 0), () => s.armR.hid ? hooked(w) : arm({...w, what: s.armR.hand || "case", roll: s.armR.roll || 0, way: [w.wrist[0] - w.elbow[0], w.wrist[1] - w.elbow[1]]}), x, y) }          // his arm before his waist, the hand on his belt
   } else if (!s.away) {
   const free = s.belt == null ? null : q(s.belt, 8); him("trunk" + br + (free == null ? "" : "b"), () => trunk({breath: br, bare: free != null}), X + chest, U)
