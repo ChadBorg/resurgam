@@ -124,8 +124,8 @@ export class Behind {
     while (!this.book) yield S; for (let n = 0; ; ) {
       const all = this.any(270, 330), marks = [all * this.any(.34, .42), all * this.any(.64, .74), all]; let t = 0, first = !this.struck
       for (const [i, end] of marks.entries()) {
-        for (;;) { const left = end - t, wait = Math.max(0, Math.min(left, first ? this.any(1, 6) : this.any(9, 34))); first = false; for (let k = 0; k < wait; k += 5) yield Math.min(5, wait - k) * S * (this.quiet ? 2 : 1); t += wait; if (left - wait < 5) break; const v = n++ % 3; yield* this.turn("light", () => this.knocks(`light${this.wounds || 1}${v}`, 1.6 * (1 + v % 2 * .3), 0)) }
-        if (i < 2) yield* this.turn("big", () => this.knocks("big" + (i + 2), 7 + i, .6 + .2 * i)); else yield* this.turn("breaks", () => this.breaks())
+        for (;;) { const left = end - t, wait = Math.max(0, Math.min(left, first ? this.any(1, 6) : this.any(9, 34))); first = false; for (let k = 0; k < wait; k += 5) yield Math.min(5, wait - k) * S * (this.quiet ? 2 : 1); t += wait; if (left - wait < 5) break; const v = n++ % 3; yield* this.turn("light", () => this.knocks(`light${this.wounds || 1}${v}`, 1.6 * (1 + v % 2 * .3), 0)); t += 2.2 }
+        if (i < 2) { yield* this.turn("big", () => this.knocks("big" + (i + 2), 7 + i, .6 + .2 * i)); t += 4 } else yield* this.turn("breaks", () => this.breaks())
       }
     }
   }
@@ -137,7 +137,7 @@ export class Behind {
   *knocks(name, much, lift) {
     const big = name.startsWith("big"), jolts = big ? BIG : LIGHT, side = name.endsWith("1") && !big ? -1 : 1, was = CHARMS.map(() => ""); this.wounds = +name[big ? 3 : 5]; let old = ""
     yield* this.plays_(name, n => {
-      const [x, y] = jolts[Math.min(n, jolts.length - 1)], jolt = `${x},${y}`, T = (n < 10 ? n : n & ~1) / 24; this.jolt = [x * side, y]
+      const [x, y] = jolts[Math.min(n, jolts.length - 1)], jolt = `${x},${y}`, T = (n < 10 ? n : n & ~1) / 24; this.jolt = name === "big3" && n < 2 ? [x + 1, y + 1] : [x * side, y]
       CHARMS.forEach((p, i) => { const o = this.poses[i], free = !o.burn && !o.bare && o.grow === undefined; if (!free) { if (jolt !== old) this.hangs(i, o.q ? o : {...o}); return } const sway = Math.round((i % 2 ? -1 : 1) * much * WILD[i] * Math.exp(-1.5 * T) * Math.cos(7.5 * T + i * .6)), up = Math.round(8 * lift * Math.exp(-2.4 * T)) / 8, key = `${sway},${up},${jolt}`; if (key !== was[i]) { was[i] = key; this.hangs(i, {sway, lift: up, held: true}) } }); old = jolt
     }); this.jolt = [0, 0]; CHARMS.forEach((p, i) => { if (this.poses[i].held) this.hangs(i, {}) })
   }

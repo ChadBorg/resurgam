@@ -2,6 +2,8 @@
 import {Behind} from "./behind.js"
 import {NOTE, LIST} from "./charms.js"
 import {slip, tries} from "./dom.js"
+// Whether the lower page has this wall at all. false: his cave stays behind the buttons, nothing of the wall is fetched, drawn or heard
+export const PLAYS = true
 const COMES = 420, GOES = 300, BITE = 4          // ms: how long it takes to come up and to go, and how long at most it paints in one piece meanwhile
 export class Walled {
   constructor(cave) {
@@ -12,7 +14,7 @@ export class Walled {
   covers() { const on = !!(this.keys || this.whole); if (on === !!this.did) return; this.did = on; this.cave.covers(on) }
   // What the shell says of the look, before the buttons are laid: so the wall lies under them
   sight(s) {
-    if (s.state !== "on" && s.state !== "again") return this.goes(); this.head = s.see === "go" ? "go" : "box"; const ear = this.cave.ear; if (ear) ear.wall = s.sound === false          // while the sound of over there plays, nothing is heard of it
+    if (!PLAYS || s.state !== "on" && s.state !== "again") return this.goes(); this.head = s.see === "go" ? "go" : "box"; const ear = this.cave.ear; if (ear) ear.wall = s.sound === false          // while the sound of over there plays, nothing is heard of it
     if (!this.wall) { this.left?.(); const w = this.wall = new Behind(this.cave.root); w.helps(...this.help); w.onStrike = (...a) => this.cave.ear?.strikes(...a); w.fails = slip; Object.assign(w.canvas.style, {opacity: 0, transition: `opacity ${COMES}ms linear`}); this.fits(); this.paints(w, w.ready()) }
     this.wall.plays(s.where === "game" || !!s.plays || this.cave.heat > 1 || this.cave.low)
   }
