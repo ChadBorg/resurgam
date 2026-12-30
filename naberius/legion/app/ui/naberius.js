@@ -23,7 +23,7 @@ function scrap(s, q, from = -1e9, tear = 1) {
   s.group(() => s.poly(cut(q([[0, 0], ...torn])), M.page, {flat: true, lift: 3}), M.dark, 0); line(q(torn.slice(torn.length - 1 - Math.round((torn.length - 1) * tear))), M.sheet, -1); line(q([torn[0], [0, 0], torn.at(-1)]), M.sheet, -1.4)
   for (const [y, ...runs] of [[3.4, [-12, -9], [-7.4, -2.6]], [6.4, [-10, -6.4], [-4.8, -2.6]], [9.2, [-7, -2.8]]]) for (const [a, b] of runs) line(q([[a, y], [b, y]]), M.glyph, -.6)
 }
-export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0} = {}) {          // ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
+export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0, big = K, short = 1, paper = 0, ear = 0, sneer = 0} = {}) {          // sneer: how far his lip goes up on one side, 0 to 1. ear: the one on the right is tipped, 0 to 1. paper: 1 to 3, how much of a torn-off corner still hangs out of his mouth. short: how long his ears are, 1 is as always
   const s = new Sheet(60, 84, 30, 72), E = p => short === 1 ? p : p.map(([x, y]) => [x, y < -40 ? -40 + (y + 40) * short : y]), L = look * 2.4, D = down * 5; s.turn(0, 0, tip, big)
   const j = jaw * 5, d = p => p.map(([x, y]) => [x, y + D * Math.max(0, Math.min(1, (y + 42) / 20))]), both = [p => p, flip], tips = p => ear ? p.map(([x, y]) => [x - ear * .45 * Math.max(0, -42 - y), y + ear * .3 * Math.max(0, -42 - y)]) : p          // the snout sinks when he reads
   s.group(() => {                                        // ears first: tall, straight outside, slanting inside, as the bat's
@@ -44,6 +44,7 @@ export function middle({look = 0, jaw = 0, tip = 0, lid = 0, down = 0, read = 0,
     else s.poly(d([[-6 + L, -9], [6 + L, -9], [4 + L, -1.6], [-4 + L, -1.6]]), M.snout, {flat: true, lift: -1.4})
     s.poly(d([[-6 + L, -24], [6 + L, -24], [9.5 + L, -16], [9 + L, -9], [4 + L, -6.6], [-4 + L, -6.6], [-9 + L, -9], [-9.5 + L, -16]]), M.snout, {flat: true, lift: 0}); for (const e of [-1, 1]) { s.poly(d([[e * 5 + L, -20], [e * 8.4 + L, -16], [e * 7.6 + L, -13], [e * 3 + L, -14.6]]), M.snout, {flat: true, lift: 1.4}); s.line(d([[L + e, -7.6], [e * 4 + L, -6.8], [e * 9 + L, -9.4]]), 1, M.nose) }
   }, M.dark)
+  if (sneer > .2) { const h = 1 + 2.4 * sneer; s.poly(d([[-9.4 + L, -9.6 - h * .5], [-6 + L, -9 - h], [-2 + L, -7.4 - h * .3], [-2 + L, -6.4], [-6 + L, -7], [-9 + L, -8.6]]), M.throat, {flat: true, lift: -.6}); for (const [x, y, l] of [[-8.4, -9.4, 1.4 + h], [-5.4, -8.8, 1 + h], [-3.2, -7.8, 1.6]]) s.line(d([[x + L, y], [x + L, y + l]]), 1.2, M.bone, {lift: 1.4}); for (const [x, y] of [[-7, -15.6], [-8.4, -13.4]]) s.line(d([[x + L, y], [x + 3.4 + L, y - 1.6 * sneer]]), 1, M.nose, {lift: 1}) }          // the teeth behind it, and two folds beside his nose
   if (paper) {                                              // it sticks out at the corner of his mouth, its torn side between his teeth. The less there is of it, the further it has gone in
     const lip = 4.2, q = p => leans(p, 38 + 6 * jaw, 20 - 4.8 * (3 - paper), -8 - 2 * down).map(([x, y]) => [x / big + L, y / big + D]); scrap(s, q, lip / big + L)
   }
@@ -78,7 +79,7 @@ export function nape({tip = 0, ear = 0, big = K} = {}) {
   })
   return s.straight()
 }
-export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0, pair = false} = {}) {          // bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth. pair: his other ear can be seen, too
+export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big = K, bare = false, ears = null, tongue = 0, pair = false, lip = 0} = {}) {          // lip: drawn up from his teeth, 0 to 1. bare: only the head, its neck is a drawing of its own (necks.js). ears: another ear, [its shape, its inside]. tongue: 1 to 3, how far it hangs out over his teeth. pair: his other ear can be seen, too
   const s = new Sheet(84, 90, 58, 56); s.turn(10, 10, tip, big, -10, -10)
   const lies = ears && !ears[1]
   if (!bare) s.group(() => {                                        // the neck, with the mane hanging from it in three rows of points
@@ -107,6 +108,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
     s.poly([[-9, -4], [-24, -3.6], [-30, -2], [-30, 5], [-25, 7], [-12, 7], [-7, 3]], M.muzzle, {flat: true, lift: 0}); s.poly([[-9, -5.4], [-24, -4], [-29, -3], [-27, -.6], [-14, -1], [-8, -1.6]], M.muzzle, {flat: true, lift: 1.4})
     s.poly([[-31, -3], [-26, -4], [-25, 0], [-28, 2.4], [-31, 1]], M.nose, {flat: true, lift: -.4}); s.dot(-29, -3, M.white, -1.5, 2, 1)
     s.line([[-29, 6], [-14, 6], [-5, 8]], 1, M.nose)
+    if (lip > .2) { const h = 2.6 * lip; s.poly([[-29, 5.4], [-28, 5 - h], [-22, 4.6 - h], [-14, 5.4 - h * .6], [-9, 6]], M.throat, {flat: true, lift: -.8}); for (const [x, k] of [[-27, 1.2], [-23, .9], [-19, .9], [-14, .8]]) s.dot(x, 6 - Math.round(h * k), M.bone, .4, x === -27 ? 2 : 1, Math.round(h * k)); for (const x of [-22, -18.4, -15]) s.line([[x, 2.4 - h], [x + 2, -1.6]], 1, M.nose, {lift: .6}) }          // gums, longer teeth, and his nose in folds
     for (const [x, h] of [[-27, 4], [-23, 2], [-19, 2], [-14, 3], [-10, 2]]) s.dot(x, 6, M.bone, 1, h > 3 ? 2 : 1, h)
     if (lid > 1) { const [x, y] = s.map([-.6, -6.3]).map(Math.floor); for (const [a, b] of tip > -36 ? [[-3, 1], [-2, 1], [-1, 1], [0, 0], [1, -1], [2, -2], [3, -3]] : [[-3, 2], [-2, 2], [-1, 1], [0, 0], [1, -1], [2, -2], [2, -3]]) s.put(x + a, y + b, M.lash) }          // fast asleep: a calm bow, dot by dot, far from every edge
     else if (lid > .9) s.line([[-9.5, -4.6], [-5, -3], [-1, -5.4]], 1.2, M.eye, {lift: -2.4})

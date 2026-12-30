@@ -32,7 +32,7 @@ export const KEYS = [
   {n: 32, to: "struck>spent", go: [24, 24, 24], at: [71, 152], elbow: [53, 109], aim: 207, away: 1, view: "over", sleeve: "folds", lamp: 1.1, stands: 1},
   {n: 40, to: "spent>sunk", go: [24, 24, 24], at: [70, 154], elbow: [51, 111], aim: 206, away: 1, view: "over", sleeve: "folds", lamp: 1.1, stands: 1}]
 // Which of these pictures is shown when. The blade itself runs as it was measured, one for one. But he begins slowly and is drawn back slowly, and after the cut nothing stops dead: for eight pictures cloth, arms and knees sink on, each less than the one before (the curve of the real cut, LEARNED.md)
-export const TIME = [0, .3, .8, 1.5, 2.5, 3.7, 5, 6.3, 7.5, 8.6, 9.6, 10.4, 11, 11.5, 11.8, 12, ...Array.from({length: 8}, (_, i) => 13 + i), 22, 23, 24, 25, 26, 27, 28, 29, 29.6, 30.1, 30.5, 30.9, 31.2, 31.5, 31.75, 32, 33.2, 34.6, 36, 37.2, 38.2, 39, 39.5, 39.8, 40]
+export const TIME = [0, .3, .8, 1.5, 2.5, 3.7, 5, 6.3, 7.5, 8.6, 9.6, 10.4, 11, 11.4, 11.7, 12, ...Array.from({length: 8}, (_, i) => 13 + i), 22, 23, 24, 25, 26, 27, 28, 29, 29.6, 30.1, 30.5, 30.9, 31.2, 31.5, 31.75, 32, 33.2, 34.6, 36, 37.2, 38.2, 39, 39.5, 39.8, 40]
 const HEM = {29: 3, 29.6: 3, 30.1: 1, 30.5: -1, 30.9: -3, 31.2: -4, 31.5: -4, 31.75: -3, 32: -2, 33.2: -1, 34.6: 1, 36: 2, 37.2: 2, 38.2: 1}          // the hem swings on after him, over and back
 // The arm with the book, from the moment the blade comes: it swings back and his hand lands on his back, the way men with sabres stand. So the shoulders turn, and nothing of his is in the way of the blade.
 // In the picture: his elbow, his wrist, the top of the book. Before that it's in REST
