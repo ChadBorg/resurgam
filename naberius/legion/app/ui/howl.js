@@ -120,7 +120,7 @@ export function bored({half = false, big = K} = {}) { const s = middle({lid: hal
 export function yawns({far = true, half = false, big = K} = {}) { return side({lid: half ? .95 : .5, tip: far ? -4 : -2, ear: half ? .5 : far ? 0 : .3, low: far ? 0 : .24, big}) }
 // He's mad at us. The one in the middle stares out of the picture: brows down to the nose, the skin between them in folds, his lip up on one side. The one on the left bares its teeth and grins, the one on the right huffs. half: on the way there
 export function glares({half = false, on = 0, big = K} = {}) {
-  const s = middle({lid: .2, jaw: half ? .2 : on ? .52 : .44, short: half ? .86 : 1, big}), u = half ? 0 : on ? 1.4 : 0; s.turn(0, 0, 0, big)
+  const s = middle({lid: .2, sneer: half && on ? .5 : 0, jaw: half ? .2 : on ? .52 : .44, short: half ? .86 : 1, big}), u = half ? 0 : on ? 1.4 : 0; s.turn(0, 0, 0, big)
   // the lip on the left is drawn up as far as the nose lets it: gum, the fang from its root on, the small ones beside it, the corner of his mouth pulled out into the cheek
   if (!half) { s.poly([[-1.6, -8.4], [-4, -12.6 - u], [-7.4, -15.4 - u], [-10.4, -14 - u], [-11.4, -9.6], [-9.6, -4.6], [-5, -5.6]], M.throat, {flat: true, lift: -.8}); s.poly([[-10.4, -9.6], [-9.4, -4.4], [-5, -5], [-3, -7]], M.dark, {flat: true, lift: -2}); s.line([[-1, -9.6], [-3.6, -13.8 - u], [-7.4, -16.8 - u], [-11, -15 - u], [-12.4 - u * .4, -9.6]], 1.6, M.snout, {lift: 2.2})
     for (const [x, y] of [[-1.4, -8.4], [-3.4, -10]]) tooth(s, [x, y], [0, 1.8], 1.3, {dim: .8}); tooth(s, [-9.8, -10.4], [0, 2.6], 1.6, {dim: 1.4}); const q = tooth(s, [-6.6, -12.6 - u], [-.3, 8.6 + u], 3.8, {back: 1, clear: M.dark}); apart(s, q, 1) }
@@ -136,21 +136,23 @@ export function glares({half = false, on = 0, big = K} = {}) {
 export function grins({half = false, on = 0, big = K} = {}) {
   const tip = on === 1 ? 6 : 4, s = side({jaw: .1, lip: half ? .6 : 1.1, lid: .3, tip, look: 1, big}); s.turn(10, 10, tip, big, -10, -10); if (!half) { s.line([[-9, 7.4], [-5, 5.4], [-2.4, 1.6]], 1.4, M.throat, {flat: true, lift: -1}); s.line([[-6.4, 1.6], [-3, -.6], [.6, -1]], 1.4, M.pelt, {lift: 1.8}); s.line([[-1, 5.4], [.6, 2]], 1, M.pelt, {lift: -2.4}) } return s.straight()          // the corner of its mouth goes up into the cheek
 }
-export function snorts({half = false, on = 0, big = K} = {}) { const tip = half ? 0 : on === 1 ? 10 : 7, s = side({lid: .55, tip, ear: half ? .5 : .7, low: .24, big}); s.turn(10, 10, tip, big, -10, -10); if (!half) { s.line([[-25, -5], [-28, -5.4]], 1.4, M.muzzle, {lift: 2}); s.dot(-29.4, -.8, M.dark, -2, 2, 2); s.line([[-22, -3], [-20.6, .6]], 1, M.nose, {lift: .8}) } return s.straight() }          // the nostril wide open
+export function snorts({half = false, on = 0, big = K} = {}) { const tip = half ? on * 3 : on === 1 ? 10 : 7, s = side({lid: .55, tip, ear: half ? .5 : .7, low: .24, big}); s.turn(10, 10, tip, big, -10, -10); if (!half) { s.line([[-25, -5], [-28, -5.4]], 1.4, M.muzzle, {lift: 2}); s.dot(-29.4, -.8, M.dark, -2, 2, 2); s.line([[-22, -3], [-20.6, .6]], 1, M.nose, {lift: .8}) } return s.straight() }          // the nostril wide open
 // For scene.js: what stands there instead of his three heads, from the back to the front: name, drawing, place beside the middle of his neck and above his shoulders, how.
 // s.howl: {k, on, shake, over}, over: on the way down, in four pictures: .87, three quarters, a half, a quarter. s.mad: 0 to 1: at .125 and .25 he lifts his head, at .375 the outer ones follow, at .5 he begins to glare, s.madOn: 0 or 1, his heads jerk. s.bored: 0 to 1. The last of them wins
 const OUT = [0, [0, 0], [-1, -1], [-4, -2], [-6, -3], [-7, -3]]
+//   s.nods: [left, right, left, right, middle]: by how many dots each of the outer heads sinks as it breathes, whether it has its eyes shut for a moment, and how far the one in the middle sinks
 export function cries(s) {
-  if (s.bored > .25) { const half = s.bored < .75, n = half ? "half" : ""; return [["boredL" + n, () => yawns({half}), -17, -92], ["boredR" + n, () => yawns({far: false, half}), 17, -92, {flip: true, lift: .9}], ["bored" + n, () => bored({half}), 0, -84]] }
+  const [a = 0, b = 0, shutL = 0, shutR = 0, c = 0] = s.nods || []
+  if (s.bored > .25) { const half = s.bored < .75, n = half ? "half" : "", l = half || !!shutL, r = half || !!shutR; return [["boredL" + (l ? "half" : ""), () => yawns({half: l}), -17, -92 + a], ["boredR" + (r ? "half" : ""), () => yawns({far: false, half: r}), 17, -92 + b, {flip: true, lift: .9}], ["bored" + n, () => bored({half}), 0, -84 + c]] }
   if (s.mad > .06) {          // up out of the last breath, then the glare
     const sides = (n, k, y) => [["risesL" + n, () => spent({k}), -17, y], ["risesR" + n, () => spent({far: false, k}), 17, y, {flip: true, lift: .9}]], o = {half: s.mad < .75, on: Math.round(s.madOn || 0) % 2}, n = (o.half ? "half" : "") + o.on, he = ["glares" + n, () => glares(o), 0, o.half ? -83 : -81]
     if (s.mad < .19) return [...sides(1, 5, -88), ["rises1", () => howling({k: 6, over: true}), 0, -80]]
     if (s.mad < .31) return [...sides(2, 2, -92), ["rises2", () => howling({k: 5, over: true}), 0, -82]]
     if (s.mad < .44) return [...sides(3, 6, -92), he]
-    return [["hackles" + n, () => hackles({k: 2, on: o.on}), 0, -84], ["grins" + n, () => grins(o), -18, -92], ["snorts" + n, () => snorts(o), 18, -92, {flip: true, lift: .9}], he]
+    return [["hackles" + n, () => hackles({k: 2, on: o.on}), 0, -84], ["grins" + n, () => grins(o), -18, -92 + a], ["snorts" + n, () => snorts(o), 18, -92 + b, {flip: true, lift: .9}], he]
   }
   let k = s.howl ? step(s.howl.k) : 0; if (!k) return null
-  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k], hang = [0, 8, 3, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + hang], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + hang, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low]] }
+  const on = Math.round(s.howl.on || 0) % 3, shake = Math.round(s.howl.shake || 0), over = !!s.howl.over; if (over) { k = Math.min(4, k); const o = {k, on, over}, low = [0, 6, 2, 0, 0][k], hang = [0, 8, 3, 0, 0][k]; return [[`spentL${on},${k}`, () => spent({on, k}), -17, -92 + hang + a], [`spentR${on},${k}`, () => spent({far: false, on, k}), 17, -92 + hang + b, {flip: true, lift: .9}], [`spent${k},${on}`, () => howling(o), 0, -84 + low + c]] }
   const o = {k, on}, n = `${k},${on}`, [x, y] = OUT[k]
   return [["hackles" + n, () => hackles(o), 0, -84], ["along" + n, () => along(o), x - 17 - shake, y - 92], ["clenched" + n, () => clenched(o), 17 + shake, -92, {flip: true, lift: .9}], ["howling" + n, () => howling(o), shake, -84]]
 }
