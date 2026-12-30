@@ -4,6 +4,7 @@
 import {Play, P, ease, way, lerp, clamp, dice} from "./play.js"
 import {MAT as M, grain} from "./paint.js"
 import {CX, GY, ROOST, LIE, UNDER} from "./scene.js"
+import {follows} from "./under.js"
 import {seen} from "./staff.js"
 import {GROUPS} from "./candles.js"
 import {Air} from "./flames.js"
@@ -39,7 +40,7 @@ export class Life extends Play {
   }
   step() {
     if (this.still > 0) { this.still--; return }          // the world stands still for so many pictures: not a flame, not a drop
-    super.step(); if (this.s.lace && this.hot < 2 && !this.busy.armR && this.n % 4 === 0) this.s.lace = [0, 0, 4, 2, 1][this.s.lace]; if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1; if (!this.calms) this.air.step(this); this.drips.step(this)
+    super.step(); follows(this.s); if (this.s.lace && this.hot < 2 && !this.busy.armR && this.n % 4 === 0) this.s.lace = [0, 0, 4, 2, 1][this.s.lace]; if (this.s.wind >= 0 && ++this.s.wind > 60) this.s.wind = -1; if (!this.calms) this.air.step(this); this.drips.step(this)
     const b = this.bits; for (let i = b.length - 1; i >= 0; i--) { const p = b[i]; p.vy += p.g; p.vx *= p.slow; p.vy *= p.slow; p.x += p.vx; p.y += p.vy; if (p.floor && p.y > p.floor) { p.y = p.floor; p.vx = p.vy = p.g = 0 } if (p.fade) p.lift -= p.fade; if (--p.life < 1) b.splice(i, 1) }
   }
   puff(x, y, o) { this.bits.push({x: CX + x, y: GY + y, vx: 0, vy: 0, g: .04, slow: .86, life: 16, m: M.rim, lift: 0, w: 1, h: 1, ...o}) }
