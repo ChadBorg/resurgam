@@ -3,7 +3,7 @@ import {readdirSync, readFileSync} from "node:fs"
 import {pathToFileURL} from "node:url"
 const ui = process.argv[2], {arm} = await import(pathToFileURL(ui + "/naberius.js")), named = new Map()
 // These only draw the glove: what they name are points on it and what it's made of, and none of them ever moves his arms
-const DRAWS = /^(claws-dots|creeps|gloved|worn)\.js$/
+const DRAWS = /^(claws-dots|creeps|crush|gloved|worn)\.js$/
 for (const f of readdirSync(ui).filter(f => f.endsWith(".js") && !DRAWS.test(f))) for (const m of readFileSync(ui + "/" + f, "utf8").replace(/\bholds\([^;]*/g, "").matchAll(/(?:what: |\], )"([a-z]+)"/g)) named.set(m[1], f)
 const dots = what => { const s = arm({elbow: [58, -54], wrist: [30, -60], what}); return [s, s.front].filter(Boolean).reduce((n, p) => n + p.data.reduce((k, v, i) => k + (i % 4 === 3 && v ? 1 : 0), 0), 0) }
 // "what:" is also said of what flies about in the big scenes, and that is no hand of his. Each with who draws it instead
