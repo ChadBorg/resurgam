@@ -1,7 +1,7 @@
 // His arm when it only carries: the elbow stands on the arm of the chair and the hand holds the book from below. Upper arm to forearm four to three, as when he's on his feet.
 // The sleeve is a drawing of its own here, with its weight at the shoulder, one dent above the elbow, and a forearm that gets slimmer and rises towards the hand. Measured as in body.js: the arm on the right of the picture, x outwards, 0,0 on the floor between his feet
 import {MAT as M, Sheet} from "./paint.js"
-export const RESTING = {on: false}                          // off: everything is drawn as before
+export const RESTING = {on: true}                           // off: everything is drawn as it was before
 const {hypot, acos, atan2, cos, sin, max, min, PI} = Math, S = [41, -75.6], UPPER = 36, FORE = 27
 const unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j]
 // Where everything is, for one elbow and one wrist
