@@ -55,7 +55,7 @@ export class Eaten {
     for (let y = 0, o = 0; y < H; y++) {
       const gap = this.apart(n, y), a = floor(gap / 2), b = Math.ceil(gap / 2), wide = min(1, gap / 14)
       for (let x = 0; x < W; x++, o++) {
-        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = max(T[i], this.steel[i]) - n; if (c >>> 24 && t > 0) { to[o] = this.eats(c, t * 3, X, Y, n, -1); continue } } }
+        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = max(T[i], this.steel[i]) - n; if (c >>> 24 && t > 0) { to[o] = t > 1.2 ? c : this.eats(c, t * 3, X, Y, n, -1); continue } } }
         let side = -1, X = x + a, Y = y - (X < W ? L[X] : 0), lip = line[Y > 0 ? Y : 0] - 1 - X; if (lip < 0) { const X2 = x - b, Y2 = y - (X2 >= 0 ? R[X2] : R[0]), l2 = X2 - line[Y2 > 0 ? min(H - 1, Y2) : 0]; if (l2 >= 0 || lip < l2) { side = 1; X = X2; Y = Y2; lip = l2 } }
         // over the upper edge of a half that has come down there's only what is behind
         if (Y < 0) { to[o] = Y > -4 && lip >= 0 && lip < 34 - 26 * this.rough[1][X % 40] + 5 * Y && T[X] - n > 1 ? Y > -2 && lip < 10 ? MEAT[1] : MEAT[2] : 0; continue } if (X < 0 || X >= W || Y >= H) { to[o] = VOID; continue }

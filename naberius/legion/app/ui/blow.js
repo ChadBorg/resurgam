@@ -30,7 +30,9 @@ export function sword({F, deg, z = 1, long = 1, thick = 1, wide: open = 1, loose
 const HEADS = {
   looks: {left: {tip: -10, x: 8, y: -1}, mid: {turn: 1, tip: -4, x: 4, y: 0, wind: .7, lid: .3}, right: {tip: -4, x: 27, y: 2, across: 1}},
   up: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 18}, right: {tip: -4, x: 4, y: 20, across: 1, ear: .7}},
-  down: {left: {tip: -30, jaw: .6, x: 9, y: -52, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -34, wind: .6}, right: {tip: -14, jaw: .4, x: 32, y: -22, across: 1, ear: 1}}}
+  over: {left: {tip: 34, jaw: .8, x: 6, y: -10, ear: -1}, mid: {turn: 1, tip: -6, jaw: .2, x: -2, y: 6}, right: {tip: -4, x: 4, y: 12, across: 1, ear: .7}},
+  comes: {left: {tip: -30, jaw: .6, x: 9, y: -52, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -34, wind: .6}, right: {tip: -14, jaw: .4, x: 32, y: -22, across: 1, ear: 1}},
+  down: {left: {tip: -34, jaw: .7, x: 12, y: -78, ear: 1}, mid: {turn: 1, tip: -22, jaw: .5, x: 16, y: -20, wind: .6}, right: {tip: -14, jaw: .4, x: 32, y: -10, across: 1, ear: 1}}}
 // The movement, 24 pictures a second. 0: the first one after the growing. 7: both fists are on it. 11: it's over his heads, and he holds his breath. 18, 19: it comes. HITS: it's through, two pictures nothing moves, and then his weight sinks after it
 export const HITS = 20, SINKS = 25
 const FRAMES = [
@@ -41,9 +43,9 @@ const FRAMES = [
   [10, {stance: ["wrings", "draws", .9], near: [.83, 38, 13], heads: ["looks", "up", .88], z: .74, legs: [.4, .2]}],
   [11, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
   [17, {stance: ["wrings", "draws", 1], near: [.8125, 38, 14], heads: ["looks", "up", 1], z: .7, legs: [-1, -.6]}],
-  [18, {stance: ["draws", "hews", .34], near: [.8333, 58, 11], heads: ["up", "down", .2], z: .76, legs: [1, .6]}],
-  [19, {stance: ["draws", "hews", .72], near: [.875, 77, 8], heads: ["up", "down", .85], z: .9, long: .7, thick: 1.3, legs: null}],
-  [20, {stance: ["draws", "hews", 1], near: [.9167, 100, 4], heads: ["up", "down", 1], z: .8, legs: null, back: true}]]
+  [18, {stance: ["draws", "hews", .34], near: [.8333, 58, -8], heads: ["up", "over", 1], z: .76, legs: [1, .6]}],
+  [19, {stance: ["draws", "hews", .72], near: [.875, 77, 30], heads: ["over", "comes", 1], z: .9, long: .7, thick: 1.3, legs: null}],
+  [20, {stance: ["draws", "hews", 1], near: [.9167, 90, 34], heads: ["comes", "down", 1], z: .8, legs: null}]]
 const lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
 export function at(n) {
   const sunk = n <= HITS + 1 ? 0 : 3 * soft(min(1, (n - HITS - 1) / (SINKS - HITS - 1))), m = min(n, HITS); let i = 0; while (i < FRAMES.length - 2 && FRAMES[i + 1][0] <= m) i++; const [a, p] = FRAMES[i], [b, q] = FRAMES[i + 1], k = max(0, min(1, (m - a) / (b - a)))

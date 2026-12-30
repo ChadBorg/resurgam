@@ -180,13 +180,14 @@ export function draw(stage, s) {
   if (inside && s.letter?.within) paper(null, s, s.letter, him)
   if (inside && sheetR) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; him("front" + pose(o), () => arm(o).front, X, U) }
   if (inside) { const list = inside; inside = null; const dim = s.rent.dim ?? 1; put(`in${pose(hole)},${dim};${is}`, () => { const e = new Sheet(260, 232, 130, 200); for (const h of list) into(e, ...h); return within(e, {...hole, dim}) }, X, Y); seam() }
-  him_all(fore ? s.goer.y : 0, 168)
+  const heldUp = whole && s.victim?.paint; if (heldUp) him("grows" + heldUp.id, heldUp.sheet, heldUp.x || 0, 0, {own: heldUp.own}, true)          // the dark has what he holds as well
+  him_all(fore ? s.goer.y : 0, heldUp ? 200 : 168)
   if (s.seat?.front) seat(s.seat)
   for (const [i, h] of (s.hands || []).entries()) put("dark" + i + JSON.stringify(h), () => grasped(h), X, Y)
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
-  if (s.victim) { const {light = [], wall, paint, ...o} = s.victim; if (paint) put(...(paint.own ? ["grows" + paint.id, paint.sheet, 0, 0] : close("grows" + paint.id, paint.sheet, paint.x || 0, 0)), {}, true); else put(...close("victim" + pose(o), () => (/^(torn|whole|strikes|comes|breaks|made|rages)$/.test(o.view) ? torn : typeof o.view === "string" ? chop : victim)(o), 0, 0)); lamps.push(...light) }
+  if (s.victim) { const {light = [], wall, paint, ...o} = s.victim; if (paint && whole) { /* it's in there already */ } else if (paint) put(...(paint.own ? ["grows" + paint.id, paint.sheet, 0, 0] : close("grows" + paint.id, paint.sheet, paint.x || 0, 0)), {}, true); else put(...close("victim" + pose(o), () => (/^(torn|whole|strikes|comes|breaks|made|rages)$/.test(o.view) ? torn : typeof o.view === "string" ? chop : victim)(o), 0, 0)); lamps.push(...light) }
   const nearest = () => { stood(true); if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() } if (s.act?.right) arms(s.armR, 1) }          // act.right: this hand is before what the scene with the bat lays there
   // the one that didn't stop: the barrel is before it, and its feet are before the barrel
   const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; if (g !== blast) put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
