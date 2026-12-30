@@ -22,7 +22,5 @@ exports.left = (sides, rate, from = FROM) => {
 exports.sides = (b, wide) => Array.from({length: wide}, (_, s) => Float64Array.from({length: Math.floor(b.length / 2 / wide)}, (_, i) => b.readInt16LE(2 * (i * wide + s)) / 32768));
 // How it has to be at 7 of 10, [least, most]. What he does is well above the cave, his steps only a little, and what the room does by itself lies beside it
 exports.CAVE = [-27, -22];
-exports.OWN = {ring: [-25, -18], split: [-25, -18], step: [-24, -18], tap: [-25, -18], door: [-26, -19], latch: [-30, -21], bone: [-31, -22], breath: [-30, -21], drop: [-27, -19], boom: [-14, -11], click: [-25, -18], beat: [-28, -19],
-    // the blade of his sword grows joint by joint, each a little louder than the one before; only the last is as loud as what he does
-    joint1: [-26, -18], joint2: [-26, -18], joint3: [-26, -18], joint4: [-26, -18], joint5: [-26, -18], joint6: [-25, -17], joint7: [-23, -15]};
+exports.OWN = {ring: [-25, -18], split: [-25, -18], step: [-24, -18], tap: [-25, -18], door: [-26, -19], latch: [-30, -21], bone: [-31, -22], breath: [-30, -21], drop: [-27, -19], boom: [-14, -11], click: [-25, -18], beat: [-28, -19]};
 exports.DEED = [-20.5, -13.5];
