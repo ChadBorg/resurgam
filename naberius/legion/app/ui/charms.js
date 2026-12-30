@@ -50,8 +50,9 @@ const still = p => (p.still ||= (() => {
   } return {tone, late}
 })())
 // Out of blood. It fills the joint its nail is in and comes over the edge in four threads. Each runs in its own time, with a round heavy end, and leaves only a thin way behind it; the paper grows out of that way to both sides, slowly, so the gaps between them stay open longest. What has just come is wet, a hand further up it's dry already, and dry it's parchment
-// RUNS: where, from the middle to the edge; when it starts; how long it takes to the foot
-const RUNS = [[-.74, .07, .5], [-.2, .02, .6], [.3, .13, .42], [.8, .06, .55]], head = (k, r, L) => RUNS[k][1] + RUNS[k][2] * Math.max(0, r / L) ** 1.12, thread = (p, k, r) => (p.w - 1) / 2 * (1 + RUNS[k][0]) + 4.4 * (soft(r * .12, p.x + k * 9) - .5)
+// Never level like a comb: one is far ahead, one gathers at the top for a while before it lets go, one stops half way
+// RUNS: where, from the middle to the edge; when it starts; how long it takes to the foot; where it hangs and for how long. head: when it gets to a row
+const RUNS = [[-.74, .08, .43, .13, .08], [-.2, .02, .34, 1, 0], [.3, .1, .38, .42, .11], [.8, .05, .5, .66, .05]], head = (k, r, L) => { const u = Math.max(0, r / L), [, from, long, stop, rest] = RUNS[k]; return from + long * u ** 1.12 + (u > stop ? rest : 0) }, thread = (p, k, r) => (p.w - 1) / 2 * (1 + RUNS[k][0]) + 4.4 * (soft(r * .12, p.x + k * 9) - .5)
 const comes = p => (p.comes ||= (() => { const {w, long: L} = p, mid = (w - 1) / 2, m = new Float32Array(w * L); for (let r = 0; r < L; r++) for (let c = 0; c < w; c++) { let t = r < 4 ? .012 + .006 * Math.abs(c - mid) + .03 * r : 9; for (let k = 0; k < RUNS.length; k++) t = Math.min(t, head(k, r, L) + .012 + Math.max(0, Math.abs(c - thread(p, k, r)) - .6) * (.036 + .016 * soft(r * .21, c * .3 + p.x))); m[r * w + c] = t } return m })())
 // One talisman as it hangs just now. sway: how far its lower end has gone to the side, in dots. lift: how far it comes off the wall, 0 to 1. lit: how far its seal shines, 0 to 1, all of it alike. nail: by how many dots its nail has been driven out
 // fold: a draught goes under it, and a fold runs down through it: the row it has got to; much: how high it stands, 0 to 1; flip: by how many dots a free corner turns over, + the right one, - the left one
@@ -79,7 +80,10 @@ export function charm(p, {sway = 0, lift = 0, lit = 0, fold = 0, much = 0, flip 
     if (e < 6) v = e < 3.4 + 1.6 * grain(c, r) ? 16 : 15; else if (e < 13 && q === "p" && v < 6) v++          // charred, scorched, and the fire's light on what is still whole
     put(x, y, v > 14 ? v : Math.min(q === "p" ? 7 : 10, v))
   }
-  if (wet && grow < .72) for (let k = 0; k < RUNS.length; k++) for (let r = 0; r < L + 2; r++) { const n = grow - head(k, r, L); if (n < 0) break; if (n > .045) continue; const c = thread(p, k, r), b = n > .034 ? 1 : n > .012 ? 1.6 : 1, [x, y] = at(Math.min(L - 1, r), 0); for (let i = Math.ceil(c - b); i <= c + b; i++) put(x + i, y + Math.max(0, r - L + 1), i < c - .4 && n > .012 && n < .03 ? 31 : 30) }          // the heavy end of a thread, with a light on it
+  if (wet) for (let k = 0; k < RUNS.length; k++) {          // the heavy end of a thread, with a light on it. Where it hangs it fills
+    let e = -1; while (e < L + 1 && head(k, e + 1, L) <= grow) e++; if (e < 0 || grow - head(k, L + 1, L) > .03) continue; const full = Math.max(0, grow - head(k, e, L) - .015) * 14
+    for (let j = 0; j < 5 && e - j >= 0; j++) { const r = e - j, c = thread(p, k, r), b = j ? j < 3 ? 1.5 + Math.min(1, full) : 1 : 1 + Math.min(.6, full), [x, y] = at(Math.min(L - 1, r), 0); for (let i = Math.ceil(c - b); i <= c + b; i++) put(x + i, y + Math.max(0, r - L + 1), i < c - .4 && j > 0 && j < 3 ? 31 : 30) }
+  }
   for (let y = 1; y < SH - 1; y++) for (let x = 1, k = y * SW + 1; x < SW - 1; x++, k++) if (!over[k] && (over[k - 1] && over[k + 1] || over[k - SW] && over[k + SW])) dots[k] = dots[over[k - 1] ? k - 1 : over[k - SW] ? k - SW : k + 1]          // where a paper hangs askew, a dot now and then falls between two others
   if (on) for (let i = 0; i < 4; i++) {          // the flame: one tall tongue where the fire is ahead, small ones that lick up behind it now here, now there, never evenly. All open at the top. Each stands on the edge that glows, with paper behind it; where there's none left only embers are
     const k0 = [.16 * Math.min(1, .2 + burn * 5), .3, .52, .86][i] + (i ? .16 : .07) * (soft(t * .1, i * 7 + p.x) - .5), c = Math.round((left ? k0 : 1 - k0) * (w - 1)); let r = L - 1; while (r > 0 && (eats(r, c) < .7 || g[r][c] === ".")) r--; if (r < (i ? 4 : 7) || eats(r, c) > 3) continue
