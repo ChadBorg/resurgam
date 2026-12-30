@@ -5,8 +5,9 @@ import {limb} from "./victim.js"
 import {MAT as M, Sheet, nearer} from "./paint.js"
 import {AT} from "./sleeve.js"
 import {arm as bare} from "./naberius.js"
-import {clutch} from "./sword.js"
-const {hypot, round, max, min, abs, atan2, cos, sin, PI} = Math, R = PI / 180, dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1]), unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], step = v => round(v / 4) * 4
+import {clutch, gives} from "./sword.js"
+import {ends, cloth as given} from "./wrist.js"
+const {hypot, round, floor, max, min, abs, atan2, cos, sin, PI} = Math, R = PI / 180, dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1]), unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], step = v => round(v / 4) * 4
 export const LONG = [36, 27]
 // One arm. S: his shoulder, F: the middle of his fist, z: how near he is, aim: which way what he holds goes through his fist (90 straight up), from: on which side of his fist the wrist is, in degrees, 0 to the right, 90 below; without it his hand goes on in one line from the forearm, as whoever strikes has it
 // bow: how far out of the line from shoulder to wrist the elbow stands, 1 to the right of it as one goes down, -1 to the left; between the two it points at us, and both halves look shorter. seen: how much of its length one sees, where the whole arm comes towards us. If the fist is a little too far away the shoulder goes along, up to 6 dots
@@ -35,17 +36,18 @@ function tube(E, W) {
   for (const [k, j, K, J, w] of [[3.4, 10, 2, -9, 1.3], [-3, 8, -4.6, -8, 1.1]]) { const a = p(AT, k, j), b = p(AT, K, J), m = p(AT, (k + K) / 2 + .8, (j + J) / 2); s.line([a, m, b], [1, w * 2, 1.4], M.coat, {flat: true, lift: -2.4}); s.line([a, m, b].map(([x, y]) => [x + 1.3, y - .5]), [.6, w, .6], M.coat, {flat: true, lift: 1}) }          // where it grows out of the coat there is no edge, two folds run out of it
   return s
 }
+const bared = (E, W) => gives(dist(E, W)) / min(1, dist(E, W) / 24)          // how far the cloth gives way before his wrist, as clutch has it
 const own = ({S, z, left}) => { const d = left ? -1 : 1, X = S[0] - d * AT[0] * z, Y = S[1] - AT[1] * z; return {X, Y, at: ([x, y]) => [d * (x - X) / z, (y - Y) / z]} }
-const cloth = (t, a) => { const {X, Y, at} = own(a); return t.lay(nearer(a.z, () => tube(at(a.E), at(a.W))), round(X * t.z), round(Y * t.z), a.left) }, claw = (t, a) => { const {X, Y, at} = own(a), elbow = at(a.E), wrist = at(a.W).map(round), F = at(a.F).map(round), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]
-  return t.lay(nearer(a.z, () => a.open ? bare({elbow, wrist, what: a.open, way}) : calm(clutch({elbow, wrist, aim: a.aim, view: a.view, heel: a.heel, F}), F, a.aim)), round(X * t.z), round(Y * t.z), a.left) }          // open: his hand on the way to the grip, one of those he has at his chair
+const cloth = (t, a) => { const {X, Y, at} = own(a); return t.lay(nearer(a.z, () => tube(at(a.E), a.open ? given({what: a.open, elbow: at(a.E), wrist: at(a.W).map(round)}) : ends(at(a.E), at(a.W), bared(at(a.E), at(a.W))))), round(X * t.z), round(Y * t.z), a.left) }, claw = (t, a) => { const {X, Y, at} = own(a), elbow = at(a.E), wrist = at(a.W).map(round), F = at(a.F).map(round), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]
+  return t.lay(nearer(a.z, () => a.open ? bare({elbow, wrist, what: a.open, way}) : calm(clutch({elbow, wrist, aim: a.aim, view: a.view, heel: a.heel, F, back: gives(dist(elbow, wrist)), skin: M.pelt}), F, a.aim)), round(X * t.z), round(Y * t.z), a.left) }          // open: his hand on the way to the grip, one of those he has at his chair
 // The fist in the colours of his other hands: his black, one lighter place on the back of it and one on each finger, and between the fingers three black lines. Claws and edge stay as they are
 const FINGERS = [[8.2, 4.4, -5.8, 3.7, -.3], [1.6, 5.4, -6.8, 3.2, -.2], [-4.4, 4.2, -5.6, 2.9, .2], [-9.6, 1.6, -3.4, 2.4, .7]]          // as in sword.js: along the grip, its knuckle, its lower end, half its width, how far they draw together
 function calm(s, [X, Y], aim) {
-  const c = cos(-aim * R), n = sin(-aim * R), to = ([u, v]) => [X + u * c - v * n, Y + u * n + v * c], d = s.data, his = i => d[i] === M.snout || d[i] === M.pelt
+  const c = cos(-aim * R), n = sin(-aim * R), to = ([u, v]) => [X + u * c - v * n, Y + u * n + v * c], d = s.data, his = i => (d[i] === M.snout || d[i] === M.pelt) && !(s.root?.[i / 4] && hypot((i / 4 % s.w - s.ox) / s.z - X, (floor(i / 4 / s.w) - s.oy) / s.z - Y) > 14.5)          // the wrist keeps its light
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] && his(i)) { d[i] = M.pelt; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 }
   const was = d.slice(), patch = p => s.poly(p.map(to), M.pelt, {flat: true, lift: 2}); patch([[-5, 6.4], [4.6, 7], [4, 9.2], [-3, 8.8]])
   FINGERS.forEach(([u, v, q, e, m], i) => { patch([[u - e * .5, v - 1], [u + e * .4, v - 1], [u + e * .4 + m * .4, v - 4.4], [u - e * .5 + m * .4, v - 4.4]]); if (i < 3) { const x = u - e; s.line([[x + .2, v - .6], [x + m * .4, (v + q) / 2], [x + m, q + .6]].map(to), 1, M.pelt, {flat: true, lift: -5}) } })
-  for (let i = 0; i < d.length; i += 4) if (was[i] !== M.pelt || !was[i + 3]) for (let k = 0; k < 4; k++) d[i + k] = was[i + k]          // only on his hand
+  for (let i = 0; i < d.length; i += 4) if (was[i] !== M.pelt || !was[i + 3] || !his(i)) for (let k = 0; k < 4; k++) d[i + k] = was[i + k]          // only on his hand
   return s
 }
 // Both fists on it: the pose with which the lift begins (blow.js, strikes.js). far: the arm with the fist at the guard, near: the other one, behind it on the same handle
