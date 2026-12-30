@@ -35,8 +35,8 @@ const ROWS = {
   rightLid: [   0,    0,    0,    0,    0,   .5,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .5,   .5,   .5,   .5,    0,    0,    0,    0,    0,    0],
   rightLip: [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .4,   .4,    0,    0],
   rightEar: [  .8,   .8,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    1,   .7,   .7,   .7,   .3,    0,    0]}
-// What one hears, by the names of heard.js: [picture, name, how loud next to how loud it is by itself, which side]
-export const SAYS = [[72, "coils", .7, -.2], [77, "claws", .56, -.25], [77, "split", .36, -.1], [78, "beat", .62, -.1], [80, "wet", .6, 0], [84, "beat", .5, -.1], [91, "beat", .36, -.1], [93, "tap", .4, -.25]]
+// What one hears, by the names of heard.js: [picture, name, how loud next to how loud it is by itself]. In the picture in which the stone flares and all three heads fly back one deep beat of its heart, louder than all the biting and bursting before it, and right before that nothing at all: the last sounds break off (0) and the fires hold their breath (HOLDS, from where to where)
+export const SAYS = [[72, "coils", .3], [74, "coils", 0], [74, "hooked", 0], [74, "rips", 0], [74, "splinter", 0], [74, "plate4", 0], [78, "beat", .5], [78, "heart", .2], [78, "thud", .82], [78, "claws", .26], [78, "split", .26], [82, "wet", .26], [86, "beat", .3], [92, "beat", .18], [93, "tap", .18]], HOLDS = [69, 78]
 // null outside of it. glove: for glove(), next to flip and same. lamps: the light the stone throws on him and on the book, not on the iron, that has its own. jolt: whole dots. heads: on top of what his faces are otherwise
 export const strong = n => {
   if (n < FROM || n > TO) return null; const r = {}, i = Math.floor(n) - FROM; for (const k in ROWS) r[k] = ROWS[k][i]
