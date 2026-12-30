@@ -1,13 +1,17 @@
 // How the cave sounds. What he does has a name (life.onSound); here it says which recording that is, how loud and from which side. Everything is soft, but a small loudspeaker gives next to nothing below 350 Hz, so what counts lies above it; the deep is for headphones. A test measures that.
 // Only what he does so far; a test sees to it that nothing is called that isn't there, and that nothing lies here that nobody plays
 import {PLAYS} from "./walled.js"
-// name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander]
+// name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander, and how high it is played if not as it was recorded]
 export const HOW = {
   slam: [["slam"], 1, -.05, 0], strike: [["strike"], 1, -.4, 0], cloth: [["cloth"], .65, 0, .08], laid: [["laid"], 1, 0, .04], page: [["page1", "page2", "page3"], .68, -.05, .06],
   claws: [["claws"], .82, .3, .1], tap: [["tap"], .95, .35, .12], stone: [["stone"], 1, -.45, .06], step: [["step1", "step2", "step3"], .87, 0, .06],
   whisper: [["whisper"], .56, .3, .05], tear: [["tear"], .66, .5, .05], paper: [["paper"], 1, .35, .05], lit: [["lit"], .72, .35, 0], done: [["done"], 1, .3, 0], wings: [["wings"], .95, .4, .08],
   dark: [["dark"], .75, -.1, 0], gone: [["gone"], 1, -.1, 0], thud: [["thud"], 1, -.45, 0], crack: [["crack1", "crack2", "crack3"], 1, -.45, .08], set: [["set"], 1, -.45, 0],
   splinter: [["splinter"], .89, -.4, .06], rips: [["rips"], .85, -.4, .04], coils: [["coils"], .8, -.38, .05], ring: [["ring"], .95, -.38, .06], split: [["split1", "split2", "split3"], 1, -.38, .08],
+  boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], whirl: [["whirl"], .72, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], seal: [["seal"], .85, -.38, .04], choke: [["choke"], .95, -.38, 0], whine: [["whine"], .56, -.38, .02], whine2: [["whine"], .64, -.38, .02, 1.14], whine3: [["whine"], .78, -.38, .02, 1.32], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
+  // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
+  joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
+  shriek: [["shriek"], .5, -.45, .03], ribs: [["ribs"], .9, -.45, .06], strikes: [["strikes"], 1, -.35, .05], bite: [["bite"], 1, -.45, .03], whips: [["whips"], .7, -.45, .04], drawn: [["drawn"], .95, -.45, 0], sings: [["sings"], .88, -.4, 0], slices: [["slices"], .9, .1, 0], wax: [["wax"], 1, .5, .1],
   door: [["thud"], .62, .5, 0], latch: [["tap"], .55, .5, 0],          // "Leave" on the lower page: wood falls shut, and its iron a moment later
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
@@ -32,8 +36,8 @@ export class Ear {
   cools(fade = 700) { if (this.burning != null) Shell.hush(this.burning, fade); this.burning = null }
   // at: when it should be heard, by Shell.clock(). The answer is its number, for Shell.hush()
   says(name, more = 1, side, at) {
-    const how = HOW[name]; if (!this.ready || !how || this.quiet) return; const [of, v, pan, wander] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
-    const id = Shell.sound(of[i], {volume: v * more, pan: side ?? pan, rate: 1 + wander * (this.rand() * 2 - 1), ...at == null ? {} : {at}})
+    const how = HOW[name]; if (!this.ready || !how || this.quiet) return; const [of, v, pan, wander, base = 1] = how; let i = Math.floor(this.rand() * of.length); if (of.length > 1 && i === this.last[name]) i = (i + 1) % of.length; this.last[name] = i
+    const id = Shell.sound(of[i], {volume: v * more, pan: side ?? pan, rate: base * (1 + wander * (this.rand() * 2 - 1)), ...at == null ? {} : {at}})
     if (name === "lit" && this.burning == null) { const [n, volume, p, rate] = BURNS; this.burning = Shell.sound(n, {volume, pan: p, rate, loop: true, fade: 900}) }
     return id
   }
