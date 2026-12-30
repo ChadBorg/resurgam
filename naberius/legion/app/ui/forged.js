@@ -3,6 +3,7 @@
 // Learned: a change hurts when it comes in stages, one part of the body after the other, each with a rest in which one sees it tremble; what is torn open is torn open by something that wants out (reference/revolver/LEARNED.md, "The body that becomes the gun")
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {smith, parts, FIST} from "./smith.js"
+import {grasp, wristAt, through} from "./grasp.js"
 const {R, HINGE, JAW, GEM, pen, done, moved, beside, shaft, knob, meat, sinew, nail, drum, steelBack, steelFore, trigger, grip, skull, heart, RIBS, ribs, plate, blade, upper, forearm, hand, stone, claws, shine, elbow} = parts
 const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 // ---- its hide: black, a pale line round it, one plane towards the light, ridges only where a bone is under it
@@ -184,7 +185,7 @@ const FAR_OUT = {S: [33, 8], E: [-15, 14], W: [-36, -5], F: [[[-36, -5], [-43, -
 //   his right arm: from the shoulder to the elbow and from there to the wrist always the same two lengths
 const S = [41, -75.6], U = 36, L = 30, joint = ([x, y]) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - L + 1, U + L - .5), k = (U * U - L * L + D * D) / (2 * D), h = Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - S[0]) / d, (y - S[1]) / d]; return [S[0] + u[0] * k + u[1] * h, S[1] + u[1] * k - u[0] * h] }
 //   where the ring is, where he catches it, where he holds the gun
-const RING = [-61, -34], CAUGHT = [8, -48], HELD = [27, -33]
+const RING = [-61, -34], CAUGHT = [8, -48], HELD = [18, -39]
 //   OUT: pictures until he has it. LONG: all of them together; the blows fall at OUT + each of BLOWS
 export const OUT = 6, LONG = OUT + DONE + 1
 //   one moment of it: his arm and what is in his hand. from: where it comes from if it hasn't begun there, {grip, aim, k}, k: 1 still there, 0 not at all any more
@@ -193,9 +194,11 @@ const happens = (me, g, t, from) => {
   // on the chair his forearm points at us and only gets its length as it turns. His hand is there before the thing is all the way out
   const {s} = me, reach = soft(seg(t, -OUT, 0)), drags = 1 - (1 - seg(t, 1, 5)) ** 3, jolts = [SPINE_, PULL, BURST, RIP].includes(t) ? 1 : 0; let grip = t < 0 ? lerp([38, -47], CAUGHT, reach) : lerp(CAUGHT, HELD, drags); grip[1] -= 4 * Math.sin(Math.PI * (t < 0 ? reach : drags)); if (t === PULL) grip[0] += 4; if (t === PULL + 1) grip[0] += 2; grip[1] += jolts; if (from) grip = lerp(grip, from.grip, from.k)
   const w = [grip[0] + 16, grip[1] + 1], turns = soft(seg(t, -OUT - 1, -OUT + 3)); Object.assign(s.armR, {what: "cramp", free: true, how: t < 0 ? lerp(-.2, .6, reach) : 2, out: 0, loose: 0, tap: -1, roll: Math.round(lerp(-160, -86, turns)), elbow: lerp([60, -55], joint(w), turns), wrist: w}); s.lowR = 0; s.band = t < -OUT + 2 ? {lit: 1, crack: 3} : null; g.forged = t
+  // from the moment his fist shuts it's the hand that holds a gun, although there's none yet: his first finger lies along the body, and slips into the ring as soon as there is one
+  const shut = t >= 0 && !(from && from.k < .5), aims = shut ? moment(t).aim : 0; if (shut) { const v = wristAt(grip, aims); Object.assign(s.armR, {what: "grasps", elbow: joint(v), wrist: v}) }
   if (t >= -OUT + 2) {
     const k = seg(t, -OUT + 1, 0), o = t < 0 ? {...moment(0), size: lerp(.3, 1, k), aim: lerp(50, -10, k), headDeg: 24} : moment(t), [x, y] = t < 0 ? lerp(RING, CAUGHT, k) : grip, at = t < 0 ? [x, y - 10 * Math.sin(Math.PI * k)] : [x, y]; if (from) o.aim = lerp(o.aim, from.aim, from.k)
-    g.put(g.back, () => forging(o), ...at, "forge" + t + (from ? "," + from.k : "")); if (o.arm) g.put(g.over, () => smith("three", {part: "finger", aim: o.aim, from: FIST}), ...at, "finger" + t + (from ? "," + from.k : "")); const fades = 1 - seg(t, RIP, DONE), lies = o.wander?.[0] || (o.hole ? GEM : [23, 7]); g.lamps.push({x: Math.round(at[0] - 20), y: Math.round(at[1] - 24), z: 30, r: 50, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 24, k: lerp(.25, .4, fades), own: 1})
+    const holds = is => ({aim: o.aim, part: is, into: soft(seg(t, PULL, PULL + 3)), hole: through(grip, o.aim)}); if (shut) g.put(g.back, () => grasp(holds("thumb")), ...at, "forgethumb" + t + (from ? "," + from.k : "")); g.put(g.back, () => forging(o), ...at, "forge" + t + (from ? "," + from.k : "")); if (shut) g.put(g.over, () => grasp(holds("hand")), ...at, "forgehand" + t + (from ? "," + from.k : "")); const fades = 1 - seg(t, RIP, DONE), lies = o.wander?.[0] || (o.hole ? GEM : [23, 7]); g.lamps.push({x: Math.round(at[0] - 20), y: Math.round(at[1] - 24), z: 30, r: 50, k: .7 * fades}, {x: Math.round(at[0] + lies[0] - FIST[0]), y: Math.round(at[1] + lies[1] - FIST[1]), z: 12, r: 24, k: lerp(.25, .4, fades), own: 1})
   }
   return jolts
 }

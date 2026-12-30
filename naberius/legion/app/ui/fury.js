@@ -5,6 +5,7 @@ import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {flank, tendon, drape, RAW} from "./flank.js"
 import {PAUSE, pulse} from "./smith.js"
+import {grasp, wristAt, through} from "./grasp.js"
 import {CX, GY, draw} from "./scene.js"
 import {Life} from "./room-life.js"
 import {lap} from "./away.js"
@@ -21,7 +22,7 @@ export const poses = list => { const T = {}; for (const [t, o, how = ease.both] 
 const line = k => k, fast = k => 1 - (1 - k) ** 3, slow = k => k * k
 // ---- the arm that holds the gun: the one on the right, its elbow on the arm of the chair, its forearm across before him, so one sees the back of his hand. All of it hangs on these numbers.
 // U, F: how long the upper arm and the forearm are; deg, long: how the hand leans while he aims, and from the wrist to the middle of the fist
-export const HOLD = {S: [41, -75.6], U: 36, F: 30, deg: 4, long: 16}
+export const HOLD = {S: [41, -75.6], U: 36, F: 30}
 //   where the elbow is, from shoulder and wrist: always the same two lengths. out 1: outside, on the arm of the chair; -1: below, when the arm is up in the air. up: the shoulder goes with it
 const elbow = ([x, y], up = 0, out = 1) => { const {S: [a, c], U, F} = HOLD, b = c - up, d = Math.hypot(x - a, y - b) || 1, D = clamp(d, U - F + 1, U + F - .5), k = (U * U - F * F + D * D) / (2 * D), h = out * Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - a) / d, (y - b) / d]; return [a + u[0] * k + u[1] * h, b + u[1] * k - u[0] * h] }
 // ---- one scene of it
@@ -33,9 +34,10 @@ export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim,
   g.bat = o => { g.now = o; const {x, y, ...p} = near(o, 20); g.put(g.back, () => wretch(p), o.x, o.y, "wretch" + JSON.stringify(p)) }
   // its stone and its heart beat together (smith.js), the faster and harder the more life is in it. charge: 0 to 6. squeeze: what its heart does besides, that hurts and gives no light
   g.show = () => { if (++g.since >= PAUSE[g.charge]) g.since = 0; const {gem, beat: own} = pulse(g.since, g.charge), beat = near(Math.max(g.squeeze || 0, own), 6), aim = near(g.aim, 2), open = near(g.open, 20), [x, y] = g.grip
-    const h = g.high || 0, v = lerp(HOLD.deg + .4 * (g.aim - GUN.aim), 6, h), a = v * R, w = [x + HOLD.long * Math.cos(a), y + HOLD.long * Math.sin(a)]; Object.assign(s.armR, {what: "cramp", free: true, how: 2, out: 0, loose: 0, tap: -1, roll: Math.round(v - 90), elbow: elbow(w, g.raise || 0), wrist: w}); s.lowR = -(g.raise || 0)
+    const w = wristAt(g.grip, aim); Object.assign(s.armR, {what: "grasps", free: true, how: 2, out: 0, loose: 0, tap: -1, elbow: elbow(w, g.raise || 0), wrist: w}); s.lowR = -(g.raise || 0)
     const part = (is, o) => ({key: "iron" + is + JSON.stringify(o), make: () => iron(is, o), x, y, once: true}), [sx, sy] = g.at(GUN.gem); g.lamps.push({x: Math.round(sx), y: Math.round(sy), z: 12, r: 26, k: .5 * gem, own: 1})
-    s.act = {right: true, behind: [...g.back, ...(open > 0 ? [part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)})] : [...g.mid, part("", {aim, cock: near(g.cock, 5), pull: near(g.pull, 2), beat, gem, load: g.load})])], before: [part("finger", {aim, pull: near(g.pull, 2)}), ...g.over], lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
+    const holds = is => { const o = {aim, pull: near(g.pull, 2), part: is, ...(is === "thumb" && {hole: through(g.grip, aim)})}; return {key: "grasp" + JSON.stringify(o), make: () => grasp(o), x, y, once: true} }
+    s.act = {right: true, behind: [...g.back, holds("thumb"), ...(open > 0 ? [part("back", {aim, open, cock: near(g.cock, 5), pull: near(g.pull, 2), beat}), ...g.mid, part("fore", {aim, open, gem, load: g.load, star: near(g.star, 3)}), part("sinew", {aim, open, tear: near(g.tear, 10), bleed: near(g.bleed, 4)})] : [...g.mid, part("", {aim, cock: near(g.cock, 5), pull: near(g.pull, 2), beat, gem, load: g.load})])], before: [holds("hand"), ...g.over], lamps: g.lamps }; g.back = []; g.mid = []; g.over = []; g.lamps = [] }
   g.at = (p, fore = true) => place(p, {grip: g.grip, aim: g.aim, open: g.open}, fore); return g }
 // small drops that fly and fall. Where they fly hangs on chance, so each picture of them has a name nobody else ever has
 let flown = 0
@@ -104,7 +106,7 @@ export function* hits(me, g = Stage(me)) {
     if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
     const kick = u < 1 ? 0 : u < 3 ? 2 : u < 6 ? lerp(2, 5.4, (u - 2) / 3) : lerp(5.4, 0, ease.both(clamp((u - 7) / 10, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
-     g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 * (1 - ease.both(clamp((u - 10) / 12, 0, 1))) + 1.5 * kick) * (1 - sinks) + 18 * sinks, GUN.grip[1] + .3 * kick + 11 * sinks]; g.raise = u < 1 ? 0 : Math.max(.7 * kick, u < 4 ? 2 : 0)
+     g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 * (1 - ease.both(clamp((u - 10) / 12, 0, 1))) + 1.5 * kick) * (1 - sinks) + 7 * sinks, GUN.grip[1] - .6 * kick + 9 * sinks]; g.raise = u < 1 ? 0 : Math.max(.35 * kick, u < 4 ? 1 : 0)
     if (u === 0) { g.fires?.(); me.onSound?.("boom", .85); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
     if (u >= 0) { const k = u < 5 ? 1 : Math.max(0, 1 - (u - 5) / 12); Object.assign(l, {x: Math.round(10 * k), y: Math.round(-5 * k), tip: Math.round(14 * k), ear: u < 14 ? 1 : .2, lid: .4}); m.x = Math.round(2 * k); r.x = Math.round(2 * k); s.chest = u < 6 ? 2 : u < 12 ? 1 : 0; s.hem = u < 6 ? 3 : 0; s.sag = u < 6 ? 1 : 0; m.look = -1; m.down = u > 40 ? .6 : 0 }
     g.load = u < 1 ? 6 : 0; g.cock = u < 1 ? ease.both(clamp((u + 15) / 7, 0, 1)) : u < 3 ? 0 : .5 * Math.max(0, 1 - (u - 3) / 14); g.pull = u > -4 && u < 9 ? 1 : 0; g.charge = 0; g.squeeze = u < 0 ? g.cock * (.7 + .3 * Math.sin(t * 1.4)) : Math.max(0, 1 - u / 10); if (u === -8) { me.onSound?.("click", .8); me.onFeel?.("tap") }          // cocking it tears its jaws open, and when it goes off they snap shut
@@ -135,7 +137,7 @@ export function* rises(me, g) {
   for (let t = 0; t < SHUT + 30; t++) {
     me.t = 1000 + t; const gone = i => clamp((t - START[i]) / 22, 0, 1), dry = (gone(0) + gone(2)) / 2, clean = gone(1), o = t - OPEN, c = t - SHUT, torn = t - TEAR, pull = o > 3 && torn < 0, jolts = Math.sin(t * .8), full = FULL.filter(v => t >= v).length, now = FULL.indexOf(t)
     // the gun: broken open with one flick, beside his shoulder and away from what lies there; shut with another
-    g.open = o < 0 ? 0 : c >= 0 ? [.7, .34, .05, 0][Math.min(3, c)] : torn >= 0 ? [.7, 1, 1.08, 1.05, 1.02, 1][Math.min(5, torn)] : o < 4 ? [.14, .3, .42, .46][o] : .46 + .12 * (o - 4) / 10 + .02 * jolts; g.tear = o < 0 || c > 1 ? 0 : torn >= 0 ? [.7, .8, .8, .96][Math.min(3, torn)] : lerp(.1, .7, o / 14); high = ease.both(clamp((o + 6) / 12, 0, 1)) * (1 - ease.both(clamp((c - 1) / 12, 0, 1))); g.aim = GUN.aim + 13 * (c < 0 ? high : [.72, .3, .02, 0][Math.min(3, c)]) + (o < -3 ? 0 : o < 0 ? 3 : o < 4 ? -3 : pull ? -3 - (o - 4) / 10 + .2 * jolts : torn < 4 ? 3 : c < -3 ? 0 : c < 0 ? 4 : c < 2 ? 0 : c < 5 ? -5 : c < 10 ? lerp(-5, 0, (c - 4) / 5) : 0); g.grip = [GUN.grip[0] + 16 * high, GUN.grip[1] + 9 * high + (torn >= 0 && torn < 4 ? 2 : c >= -3 && c < 0 ? -3 : c >= 0 && c < 4 ? -4 : 0)]; g.high = high
+    g.open = o < 0 ? 0 : c >= 0 ? [.7, .34, .05, 0][Math.min(3, c)] : torn >= 0 ? [.7, 1, 1.08, 1.05, 1.02, 1][Math.min(5, torn)] : o < 4 ? [.14, .3, .42, .46][o] : .46 + .12 * (o - 4) / 10 + .02 * jolts; g.tear = o < 0 || c > 1 ? 0 : torn >= 0 ? [.7, .8, .8, .96][Math.min(3, torn)] : lerp(.1, .7, o / 14); high = ease.both(clamp((o + 6) / 12, 0, 1)) * (1 - ease.both(clamp((c - 1) / 12, 0, 1))); g.aim = GUN.aim + 5 * (c < 0 ? high : [.72, .3, .02, 0][Math.min(3, c)]) + (o < -3 ? 0 : o < 0 ? 3 : o < 4 ? -3 : pull ? -3 - (o - 4) / 10 + .2 * jolts : torn < 4 ? 3 : c < -3 ? 0 : c < 0 ? 4 : c < 2 ? 0 : c < 5 ? -5 : c < 10 ? lerp(-5, 0, (c - 4) / 5) : 0); g.grip = [GUN.grip[0] + 2 * high, GUN.grip[1] - 1 * high + (torn >= 0 && torn < 4 ? 2 : c >= -3 && c < 0 ? -3 : c >= 0 && c < 4 ? -4 : 0)]; g.high = high
     // what it feels: its jaws are its scream, its stone is how much life is in it
     if (now >= 0) gasp = 1; g.load = full; g.star = clamp((torn - 4) / 6, 0, 1) * (1 - clamp((t - PUSH) / 5, 0, 1)); g.bleed = t >= OUT + 8 && t < SHUT ? 1 : 0; g.pull = 0; g.squeeze = Math.max(o >= 0 && torn < 10 ? .8 + .2 * jolts : 0, ...FULL.map(v => (t > v - 9 && t <= v - 6 ? (t - v + 9) / 3 : t > v - 6 ? 1 - (t - v + 6) / 4 : 0)))
     g.cock = o < 0 ? 0 : c >= 0 ? [.5, .2, 0][Math.min(2, c)] : pull || torn < 0 ? lerp(.2, .7, clamp(o / 14, 0, 1)) + .1 * jolts : torn < 18 ? .9 + .1 * jolts : Math.max(.2, .9 - (torn - 18) / 14) + .4 * gasp; g.cock = clamp(g.cock, 0, 1); gasp = Math.max(0, gasp - .16)
