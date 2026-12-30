@@ -64,28 +64,32 @@ function high(a, stands) {
 // Where the elbow of this arm belongs, and which drawing it gets: own, the one that carries; up, the one with the hand up; neither, he's only on his way there. null: it stays where the move has put it
 // The right hand close before him: behind an ear, between his teeth, over a page. The elbow hangs in front of his side then and the forearm stands up from it
 const close = a => /^(scratch|pinch|slide|turn)$/.test(a.what) && a.wrist[0] < 40
-function wish(a, s, left) {
+const near = a => /^(swing|turn)$/.test(a.what) && a.wrist[0] < 50 && a.wrist[0] > 33
+function wish(a, s, left, way = 0) {          // way: -1 his hand is on its way in to him, 1 out again
   if (!RESTING.on || !a || s.away) return null;
   if (left ? mine(a) : a.what === "rests") { if (s.stands == null) return {to: place(a), own: true} } else if (left && s.stands == null && leads(a)) return {to: place(a)}
-  if (!left && s.stands == null && close(a)) return {to: solved(S, a.wrist, false, 29, FORE), own: true, close: true}
+  if (!left && s.stands == null && (close(a) || near(a) && s.armL?.what !== "rests")) return {to: near(a) ? way < 0 ? [44, -47] : [60, -56] : solved(S, a.wrist, false, 29, FORE), own: true, close: true}          // on the way in the elbow sets out before the hand gets there, and on the way out it goes home. Onto the shut book it goes the way it always went
   const to = s.stands != null && !left ? null : high(a, s.stands != null); return to && {to, up: true}
 }
 // The whole dot nearest to where it's going that isn't further than FAST from where it is
 const nearer = ([x, y], [u, v], fast) => { let best = [x, y], far = 1e9; const n = Math.ceil(fast); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= fast * fast) { const d = hypot(x + i - u, y + j - v); if (d < far - 1e-6) { far = d; best = [x + i, y + j] } } return best }
-// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only on his feet, and with the hand close before him, the elbow is as quick as the hand, never quicker
+// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only in a blow (quick, set by the move that strikes) the elbow is as quick as the hand, never quicker, until the hand stands
 const BOTH = [["armL", "elbow"], ["armR", "elbowR"]]
 export function follows(s) {
   for (const [arm, key] of BOTH) {
     const a = s[arm]; if (!RESTING.on || !a || s.away || s.stands != null && !a.elbow) { s[key] = null; continue }
-    const w = wish(a, s, arm === "armL"), to = (w ? w.to : a.elbow).map(Math.round), e = s[key], feet = s.stands != null, hand = [...a.wrist]; if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet}; continue }
-    const went = hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]), at = nearer(e.at, to, (feet || w?.close) && went > FAST ? went : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet}
+    const e = s[key], hand = [...a.wrist], out = e ? hand[0] - e.hand[0] : 0, way = Math.abs(out) >= 1 ? Math.sign(out) : e?.way || 0, w = wish(a, s, arm === "armL", way), to = (w ? w.to : a.elbow).map(Math.round), feet = s.stands != null, went = e ? hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]) : 0; if (a.quick && went <= FAST) a.quick = false          // the blow is over
+    if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet, way}; continue }
+    const at = nearer(e.at, to, a.quick ? max(FAST, went) : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet, way}
   }
 }
+// Over a page the hand lies level and the forearm stands: the cuff lies between the two, or the wrist would be bent at a right angle
+const slant = (w, e) => { const f = unit(w[0] - e[0], w[1] - e[1]); return unit(f[0] - 1, f[1]).map(v => Math.round(v * 20)) }
 export function rests(s) {
   let o = s; for (const [arm, key] of BOTH) {
-    const a = s[arm], w = wish(a, s, arm === "armL"); if (!a || !RESTING.on || s.away || !w && !s[key]?.late) continue
+    const a = s[arm], w = wish(a, s, arm === "armL", s[key]?.way); if (!a || !RESTING.on || s.away || !w && !s[key]?.late) continue
     const e = s[key]?.at || (w ? w.to.map(Math.round) : a.elbow), more = {}
-    if (w?.close) Object.assign(more, {close: true, own: [a.wrist[0] - e[0], a.wrist[1] - e[1]]})
+    if (w?.close) Object.assign(more, {close: true, own: a.what === "slide" ? slant(a.wrist, e) : [a.wrist[0] - e[0], a.wrist[1] - e[1]]})
     else if (w?.own) more.own = a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]
     if (w?.up) { const p = unit(a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]), q = unit(a.wrist[0] - e[0], a.wrist[1] - e[1]); more.up = true; more.own = unit(p[0] + q[0], p[1] + q[1]).map(v => Math.round(v * 20)) }          // the hand stays as it is, so the cuff goes half way between it and the new forearm
     o = {...o, [arm]: {...a, elbow: e, ...more}}
