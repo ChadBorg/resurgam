@@ -23,6 +23,9 @@ def real(path):
 FOLDERS = {n: f"{ME}\\{n}" for n in ("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music", "Saved Games")} | {"OneDrive Documents": ME + "\\OneDrive\\Documents"}
 OWN = ME + "\\Documents\\Legion\\2026-12-28 lease"
 def pc(**k): return b.Guard(OWN, FOLDERS, ME, ntpath, real, ["D", "E"], **{"find_host": lambda h: ["93.184.216.34"], **k})
+def reason_(command):
+    try: return pc().command(command)[2]
+    except b.Refused as why: return str(why)
 def says(do, *a):
     try: return do(*a)[0]
     except b.Refused: return "never"
@@ -516,6 +519,9 @@ for deep in ("node_modules", "__pycache__", "in/a/b"): r, h = errand(put_(f"{dee
 r, h = errand(*[put_(f"a{n}.sh", "echo a") for n in range(6)], put_("z.sh", "echo the one"), go("bash z.sh"), {"say": "x"}, answers=["yes"]); want("the one the command names is always among those shown", ("echo the one" in h.asked[0][1], h.asked[0][1].splitlines()[1]), (True, "There are 2 more files in the errand's folder that can run and aren't shown here."))
 r, h = errand(go("ln -s /etc/hostname link.sh"), go("echo hello"), {"say": "x"}, answers=["yes", "yes"]); want("a link isn't read, but said", h.asked[1][1].splitlines()[1:], ["There is 1 more file in the errand's folder that can run and isn't shown here."])
 for name, there, then in ("changed", "echo one", "echo two"), ("new", None, "echo two"): r, h = errand(*([put_("s.sh", there)] if there else []), go("bash s.sh || touch ran; touch ran"), {"say": "x"}, answers=[lay("s.sh", then)]); want(f"a script that is {name} while the question stands: nothing runs", (ok(r)[-1], "nothing was run" in text(r, -1), os.path.exists(f"{H}/Documents/Legion/e{turn}/ran")), (False, True, False))
+for name, lies, reason in (("tool.exe", "x", "nobody can read what it does"), ("long.bat", "rem x\n" * 5000, "too long for a person to read"), ("odd.bat", "echo \u200b", "can't be seen"), ("bad.sh", "sudo ls", "administrator rights")):
+    r, h = errand(put_("in/" + name, lies), go("echo hello"), {"use": ["recycle", {"files": ["in/" + name]}]}, go("echo hello"), {"say": "x"}, answers=["yes"]); want(f"no command beside {name}: he hears which file it is and why, and what to do", (ok(r), name in text(r, 1), reason in text(r, 1), "short enough" in text(r, 1)), ([True, False, True, True], True, True, False))
+want("a command itself: the real reason", [says(pc().command, c) == "never" and why in reason_(c) for c, why in ((" ", "nothing in it"), ("echo " + "x" * 2100, "2,105 letters"), ("echo \u202e", "can't be seen"))], [True] * 3)
 b.LOOK, was = -1, b.LOOK; r, h = errand(put_("a.txt"), go("echo hello"), {"say": "x"}, answers=["yes"]); b.LOOK = was; want("not looked through to the end: not even asked", (ok(r), h.asked, "can't look through all" in text(r, -1)), ([True, False], [], True))
 
 # opening: a script is a command

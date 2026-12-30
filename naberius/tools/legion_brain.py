@@ -346,8 +346,12 @@ class Guard:
     def command(self, text, most=2000, alone=False):
         """A command always asks. This only finds what isn't even asked about, and says what the person should know."""
         t = str(text or "")
-        if not t.strip() or len(t) > most or UNSEEN.search(re.sub(r"[\r\n\t]", " ", t)):
-            raise Refused("a command must be short enough for a person to read; take several small steps")
+        if not t.strip():
+            raise Refused("there is nothing in it")
+        if len(t) > most:
+            raise Refused(f"it has {len(t):,} letters, and a person can't read more than {most:,} before they say yes; take several small steps")
+        if UNSEEN.search(re.sub(r"[\r\n\t]", " ", t)):
+            raise Refused("there are signs in it that can't be seen, so a person couldn't read all of it")
         bare = re.sub(r"['\"]\s*\+\s*['\"]|['\"`^]", "", t).casefold().replace("/", "\\")         # the ways to split a word up
         for look, why in FORBIDDEN:
             if re.search(look, bare, re.M):
@@ -1518,9 +1522,14 @@ class Errand:
             if lie[path][2] or ending(name) not in RUNS and not (ending(name) in TEXT and name.casefold() in names):
                 runs, others = runs + (ending(name) in RUNS), others + (ending(name) not in RUNS)
                 continue
+            if ending(name) in RUNS - SEEN:
+                raise ValueError(f"{plain(self.guard.shown(path), 200)} lies in the errand's folder, it can run, and nobody can read what it does, so no command runs beside it. Move it out of there or put it into the Recycle Bin first")
             with open(path, encoding="utf-8-sig", errors="replace") as f:
                 text = f.read(20001)
-            hints.append(self.guard.command(text or "#", 20000)[2])
+            try:
+                hints.append(self.guard.command(text or "#", 20000)[2])
+            except Refused as why:              # it isn't the command's own fault
+                raise ValueError(f"{plain(self.guard.shown(path), 200)} lies in the errand's folder, a command could start it, and {'it is too long for a person to read' if len(text) > 20000 else why}. Change it, move it out of there or put it into the Recycle Bin first") from None
             if len(texts) > 4:
                 runs += 1
             else:
