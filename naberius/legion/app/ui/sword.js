@@ -123,7 +123,7 @@ export function bow({aim = 192, from = -130, shift = [0, -30], part = "front", t
   const s = new Sheet(330, 330, 165, 210), {round, floor, min, max} = Math, seen = new Map(), N = 420
   for (let i = N; i >= 0; i--) {
     const k = i / N; if (part === "front" ? k > turns : k <= turns) continue          // k: 0 at the blade, 1 at the end of the tail
-    const a = aim + from * k, H = [shift[0] * k ** 1.3, shift[1] * k ** 1.3], far = ROOT + LONG * (1 - .1 * k) + HOLD, thick = 42 * (1 - k) ** 1.1 + 1
+    const a = aim + from * k, H = [shift[0] * k ** 1.3, shift[1] * k ** 1.3], far = ROOT + LONG * (1 - .15 * k) + HOLD, thick = 42 * (1 - k) ** 1.1 + 1
     for (let r = far; r >= far - thick; r -= .5) { const [x, y] = turned([r, 0], a), X = round(H[0] + x), Y = round(H[1] + y); seen.set(X * 999 + Y, [X, Y, k, (far - r) / thick, (far - r)]) }
   }
   const put = (X, Y, m, l) => s.put(X + 165, Y + 210, m, 0, 0, l)
