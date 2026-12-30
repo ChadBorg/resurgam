@@ -175,18 +175,19 @@ export class Below {
     const {x: f, at, k} = this.walk, feet = [f - 4.5 + (at ? 0 : 2), f + 4.5 + (at ? 2 : 0)]; for (let b = -4; b < 0; b++) for (let a = -GATE.w + 1; a < GATE.w; a++) { const v = Y + b, u = X + a + 12; if (v < 0 || v >= H || u < 0 || u >= w) continue; const dark = k > 0 && feet.some(q => Math.abs(a - q) < (b === -1 ? 3.4 : 2.6)); px[v * w + u] = dark || !this.light ? (M.dark | 128 << 8 | 128 << 16 | 128 << 24) >>> 0 : (M.flame | 128 << 8 | 128 << 16 | R(128 + 16 * (b === -4 ? -.6 : b === -1 ? 1.8 : 3.6)) << 24) >>> 0 }
   }
   draws(st, s, n) {
-    const {start, part, sprite, dot, finish} = st, had = ["start", "part", "sprite", "dot", "finish"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, kx = this.kx || 0, e = n >= T.sinks ? this.e : 0, dx = -R(kx), dy = n >= T.sinks ? R(this.p - e) : 0; let g = -1, own = false; const roof = new Set(ROOST.filter(b => !b.on).map((b, i) => CX + b.x)), wall = [R(-kx * .667), R(-e * .667)], ground = [R(-kx * .713), R(-e * .713)]
+    const {start, part, sprite, dot, finish} = st, had = ["start", "part", "sprite", "dot", "finish"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, kx = this.kx || 0, e = n >= T.sinks ? this.e : 0, dx = -R(kx), dy = n >= T.sinks ? R(this.p - e) : 0; let g = -1, own = false, wet = null; const roof = new Set(ROOST.filter(b => !b.on).map((b, i) => CX + b.x)), wall = [R(-kx * .667), R(-e * .667)], ground = [R(-kx * .713), R(-e * .713)]
     const off = i => (i === 2 || i === 3 ? wall : i === 4 || i === 5 ? ground : [dx, dy])
     // (when his arm hangs down beside the chair, its sleeve is one of the folded ones: the approved one that hangs is made for his feet)
     const low = s.armR, b = R(s.breath) - R(s.lowR || 0), q = v => R(v * 2) / 2
     st.start = function (...o) { g = -1; own = false; return start.apply(this, o) }          // the store ran full in the middle of it: the same picture once more, from the beginning
     st.part = function (key, make, ...o) { if (key.startsWith("sleeved") && low?.what === "case") { const v = {elbow: low.elbow.map(q), wrist: low.wrist.map(q), b}; key = "own9sleeve" + JSON.stringify(v); make = () => hangs(v) } if (me.hark && key.startsWith("mid")) { const h = s.mid, o = {tip: h.tip || 0, lid: h.lid || 0, look: h.look || 0, down: h.down || 0, short: 1 + .17 * me.hark, ear: h.ear || 0, read: h.read ? 1 : 0}; key = "own9mid" + JSON.stringify(o); make = () => middle(o) } if (me.clip && key.startsWith("arm") && low?.what === "slide") { const was = make; key += "in"; make = () => under(was()) } const p = part.call(this, key, make, ...o); p.key = key; return p }
     st.sprite = function (p, x, y, o) {
-      const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o); if (key.startsWith("wax")) g = Math.floor(key.split(",")[2] / 7); let [a, b] = [dx, dy]; if (/^(wax|fl(?!y)|spark)/.test(key)) [a, b] = off(g); else if (/^(hang|toes)/.test(key) && roof.has(x)) [a, b] = wall; if (y + b < -40) return
+      const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o); wet = null; if (key.startsWith("wax")) wet = off(g = Math.floor(key.split(",")[2] / 7)); let [a, b] = [dx, dy]; if (/^(wax|fl(?!y)|spark)/.test(key)) [a, b] = off(g); else if (/^(hang|toes)/.test(key) && roof.has(x)) [a, b] = wall; if (y + b < -40) return
       if (key.startsWith("arm") && !o?.flip) { own = true; me.before(this, dx, dy); own = false }
       sprite.call(this, p, x + a, y + b, o); if (me.post?.rests && key.startsWith("lap")) { own = true; me.mail(this, dx, dy); own = false }          // it stands before his chair and his coat, and behind the lever and his hand
     }
-    st.dot = function (x, y, ...o) { return dot.call(this, own ? x : x + dx, own ? y : y + dy, ...o) }
+    // What comes right after a group of candles is the wax that runs over it, see drip.js: it stays on its candle
+    st.dot = function (x, y, ...o) { const [a, b] = own ? [0, 0] : wet || [dx, dy]; return dot.call(this, x + a, y + b, ...o) }
     st.finish = f => { own = true; me.floats(st, n); own = false; finish.call(st, me.lamps(f, off, n)) }
     try { draw(st, s) } finally { for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
