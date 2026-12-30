@@ -77,7 +77,7 @@ const FLIES = poses([[COMES, {x: -150, y: -134, lean: -16, curl: .2, nod: 4, bow
 const LUNGES = [DRAW + 34, DRAW + 62]
 const lunges = (o, t) => { for (const a of LUNGES) { const v = t - a, k = v <= 0 || v >= 9 ? 0 : v < 3 ? 1 - (1 - v / 3) ** 2 : 1 - ease.both((v - 3) / 6); o.x += 11 * k; o.y += 3 * k; o.lean -= 12 * k; o.jaw += 12 * k } }
 //   back comes how far it moved it, so that the light doesn't tremble too
-export const trembles = (o, t, k = 1) => { o.x += k * ((t >> 1) % 2 ? .8 : -.8); o.jaw = Math.max(3, o.jaw) + k * (t % 2 ? 3 : -2); o.nod += k * ((t >> 1) % 3 - 1); if (k > .5) o.eye = "wide"; return k * ((t >> 1) % 2 ? .8 : -.8) }
+export const trembles = (o, t, k = 1) => { o.x += k * ((t >> 1) % 2 ? .8 : -.8); o.jaw = Math.max(3, o.jaw) + 2.4 * k * Math.sin(t * .8); o.nod += k * ((t >> 1) % 3 - 1); if (k > .5) o.eye = "wide"; return k * ((t >> 1) % 2 ? .8 : -.8) }
 // a big, heavy animal: slow and not too wide, so that no place in the picture turns between light and dark more than three times in a second (ALL-55)
 //   its wings carry it: when it pokes at him or leans, its body swings below them and they stay where they are
 const beats = (o, t, fall = 0) => { const b = Math.sin((t - 2) * 0.22), hold = fall + clamp(o.lean + 8, -10, 10); o.y -= 1.5 * b; o.wingN = [128 + 16 * b - hold, 104 + 20 * b - hold, 1, 1]; o.wingF = [96 + 11.2 * b - hold, 74 + 15.4 * b - hold, .9, .9]; return b }
