@@ -530,7 +530,9 @@ def settings():
     with open(same, "w", encoding="utf-8") as f: f.write(old)
     os.utime(same, (time.time() - 3600,) * 2); damage(file); want("a second one that is older isn't taken", sees(), WHY)
     # Both: it stays closed, whatever is written, and however often it is damaged
-    want("and the first one is kept", os.path.exists(file + ".broken")); want("the log says it", B in p.log())
+    want("and the first one is kept", os.path.exists(file + ".broken"))
+    if os.name != "nt": want("for nobody else to read: a key may stand in it", os.stat(file + ".broken").st_mode & 0o77, 0)
+    want("the log says it", B in p.log())
     for what, do in (("a start", lambda: (p.off(), p.on())), ("the setup", setup), ("update off", lambda: say("update", "off")), ("sight off", lambda: say("sight", "off")), ("look off", lambda: say("look", "off")), ("hiding something", lambda: say("look", "hide", "Other")), ("once more damaged", lambda: damage(file)), ("both once more, and a start", lambda: (p.off(), damage(file, same), p.on())), ("the setup after that", setup)):
         do(); want(f"closed after {what}", (sees(), L.read(file)["head"], p.box.sights.closed()), (WHY, "box", True))
     # What the owner reads, and then opens

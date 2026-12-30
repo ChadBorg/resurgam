@@ -272,7 +272,7 @@ def mended(path, must=False, again=False):
         good = isinstance(what, dict); what = what if good else closed
         with contextlib.suppress(OSError):
             if os.path.exists(path):
-                shutil.copyfile(path, path + ".broken")
+                shutil.copy(path, path + ".broken")         # with its rights: nobody else may read it
         try:
             keep(path, what)
         except OSError:                         # no room: next time again
