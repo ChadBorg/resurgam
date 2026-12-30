@@ -4,11 +4,13 @@ import {slab, TONES} from "./slabs.js"
 import {abgr} from "./stone.js"
 import {el} from "./dom.js"
 const go = (v, goal, up, down, dt) => (goal > v ? Math.min(goal, v + dt / up) : Math.max(goal, v - dt / down)), NEVER = -1e9
-// What a sign does by itself when it's pressed: [seconds after the touch, sign], "" is the sign as it was. "Leave": the light falls out of the door, he goes through it and pulls it shut. Should the page still be there after that, he comes back
-const ACT = {out: [[0, "out1"], [.05, "out2"], [.1, "out3"], [.15, "out4"], [.2, "out5"], [.26, "out6"], [.31, "out7"], [.35, "out8"], [.385, "out9"], [.42, "outa"], [.46, "outb"], [1.6, "outa"], [1.64, "out9"], [1.68, "out8"], [1.72, "out6"], [1.78, "out4"], [1.84, "out2"], [1.9, ""]], burst: [[0, "burst1"], [.06, "burst2"], [.62, "burst3"], [.72, ""]],
+// "Leave", in sixtieths of a second after the touch: he walks out of the door, one dot every other picture, then it falls shut faster and faster, a picture each. Should the page still be there after that (the finger slid off), it all runs back
+const WAY = Array.from({length: 27}, (_, i) => i < 11 ? 2 * i : i + 10), GOES = WAY.map((f, i) => [f ? f / 60 - .004 : 0, "out" + (i + 1)]), BACK = [...WAY].reverse().map((f, i) => [1.6 + (36 - f) / 72, "out" + (27 - i)])
+// What a sign does by itself when it's pressed: [seconds after the touch, sign], "" is the sign as it was
+const ACT = {out: [...GOES, ...BACK, [2.12, ""]], burst: [[0, "burst1"], [.06, "burst2"], [.62, "burst3"], [.72, ""]],
   next0: [[0, "leap0"], [.05, "wake0"], [.12, "next1"]], next1: [[0, "leap1"], [.05, "wake1"], [.12, "next2"]], next2: [[0, "leap2"], [.05, "wake2"], [.12, "next0"]], play: [[0, "play1"], [.05, "play2"], [.13, "play3"]], desk: [[0, "desk1"], [.06, "desk2"], [.12, "desk3"], [.18, "desk4"]], pane: [[0, "pane1"], [.05, "pane2"], [.42, "pane1"], [.48, ""]], type: [[0, "type1"], [.07, "type2"], [.14, "type"], [.19, "type2"], [.24, "type"], [.29, "type2"], [.34, ""]]}, LONG = n => (ACT[n] ? ACT[n][ACT[n].length - 1][0] : 0)
-// So long after the touch he is out, the door is shut and one has seen it
-const OUT = .56
+// "Leave": the door is shut, and until then it's light out there. One has seen that, and now the stones make room for the cave. They're gone
+const SHUT = .6, ROOM = .7, OUT = .82
 export class Stone {
   // names: what it can show. between: what is seen while it turns from one to the other. red: blood runs into its sign while it's on. walks: a press takes it on to its next sign, for nobody tells it which one it's at. at: when it's pressed its sign goes there by itself
   constructor(names = [""], {between = null, red = false, walks = false, at = false, on = false} = {}) { Object.assign(this, {names, between, red, walks, at, on, off: false, busy: false, nth: 0, finger: false, near: 0, down: 0, blaze: 0, give: 0, full: on ? 1 : 0, open: 1, wait: 0, since: NEVER, gives: 9, written: 0, then: null}) }
@@ -27,7 +29,7 @@ export class Stone {
   step(dt) {
     this.since += dt; this.gives += dt; this.written = this.on ? this.written + dt : 0; if (this.wait > 0) this.wait -= dt; if (this.finger && this.base === "out") this.since = Math.min(this.since, 1.5)          // while one keeps the finger on it he is out
     if (this.at && !this.finger && this.since >= LONG(this.base) && this.since < 1e6) { this.nth = this.next; this.since = NEVER }
-    this.near = go(this.near, this.finger ? 1 : 0, .05, .18, dt); this.down = go(this.down, this.finger ? 1 : 0, .05, .2, dt); this.blaze = go(this.blaze, this.finger ? 1 : 0, .02, .45, dt); this.give = this.gives >= 0 && this.gives < .1 ? 1 : go(this.give, 0, 1, .12, dt)
+    this.near = go(this.near, this.finger || this.base === "out" && this.since >= 0 && this.since < SHUT ? 1 : 0, .05, .18, dt); this.down = go(this.down, this.finger ? 1 : 0, .05, .2, dt); this.blaze = go(this.blaze, this.finger ? 1 : 0, .02, .45, dt); this.give = this.gives >= 0 && this.gives < .1 ? 1 : go(this.give, 0, 1, .12, dt)
     const goal = this.on ? 1 : 0; if (this.wait <= 0 || goal < this.full) this.full = goal > this.full ? Math.min(1, this.full + dt / .26 * (.5 + 1.1 * (1 - this.full))) : go(this.full, goal, 1, .18, dt)
     const half = this.red ? .05 : .08; if (this.then !== null) { this.open = go(this.open, 0, 1, half, dt); if (this.open <= 0) { this.nth = this.then; this.then = null; this.since = NEVER } } else this.open = go(this.open, 1, half, 1, dt); return this.moves
   }
@@ -81,6 +83,7 @@ export class Row {
     const d = new Uint32Array(248 * 26), A = abgr(TONES[6]), B = abgr(TONES[8]); for (const q of a) { const x = Math.round(q.x), y = Math.round(q.y); if (q.t > 0 && y < 26 && x >= 0 && x < 248) d[y * 248 + x] = q.big ? B : A } this.air.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(d.buffer), 248, 26), 0, 0)
   }
   // The look is over. Somebody who pressed "Leave" sees him go and the door fall shut, then the stones are gone too. Nothing can be pressed any more
-  leaves(gone) { const s = this.all.find(s => s.stone.base === "out"), left = s && !this.sleeps && s.stone.since >= 0 ? OUT - s.stone.since : 0, end = () => { if (this.off) return; this.stops(); gone() }; if (left <= 0) return end(); this.box.classList.add("over"); setTimeout(end, left * 1000); return end }
+  leaves(gone) { const s = this.all.find(s => s.stone.base === "out"), left = s && !this.sleeps && s.stone.since >= 0 ? OUT - s.stone.since : 0, end = () => { if (this.off) return; this.stops(); gone() }; if (left <= 0) return end(); const at = (when, f) => setTimeout(() => { if (!this.off) f() }, Math.max(0, when - s.stone.since) * 1000)
+    this.box.classList.add("over"); at(SHUT, () => { this.falls(s, 7); this.goes() }); at(ROOM, () => this.box.classList.add("gone")); setTimeout(end, left * 1000); return end }
   stops() { this.off = true; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0 }
 }
