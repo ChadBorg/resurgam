@@ -9,8 +9,17 @@ export function ends([ex, ey], [wx, wy], back = WRIST.back) { const x = wx - ex,
 export const drawn = ([ex, ey], [wx, wy]) => [wx, wy - (WRIST.on ? HANDS.lie[4] * min(1, hypot(wx - ex, wy - ey) / 7) : 0)]          // on the arm of his chair the forearm points at us: there the cloth goes up on the picture
 export const comes = (what, [ex, ey], [wx, wy]) => WRIST.on && what in HANDS && (what !== "lift" || hypot(wx - ex, wy - ey) > 12)          // does his arm come out of the cuff there? Lifted straight at us the hand covers both
 export const cloth = (a, wrist = a.wrist) => !comes(a.what, a.elbow, wrist) ? wrist : a.what === "lie" ? drawn(a.elbow, wrist) : ends(a.elbow, wrist, HANDS[a.what][4])          // a: an arm as it stands in the state
-// Which way a hand goes on from the wrist, on which side its little finger is, how far the wrist goes to that side and to the thumb's, how far in the hand begins, and how far the cloth gives way there
 export const gone = a => { const [x, y] = cloth(a); return Math.round(hypot(a.wrist[0] - x, a.wrist[1] - y)) }          // how much of the sleeve that is
+// Lifted straight at us (three pictures, off the arm of his chair and back): where the ring of his cuff has stayed on the sleeve, which way the arm goes there, and what's across
+export const atUs = (what, elbow, wrist) => WRIST.on && what === "lift" && !comes(what, elbow, wrist)
+export function hoop([wx, wy]) { const x = wx - 45.2, y = wy + 74.4, k = hypot(x, y), a = [x / k, y / k]; return {c: [wx - 4.2 - a[0] * 5, wy - 1.2 - a[1] * 5], a, n: [-a[1], a[0]]} }
+// The sleeve ends in that ring: what of its cloth would hang out under the bare wrist goes away
+export function hemmed(s, wrist) {
+  const {c, a, n} = hoop(wrist), {w: W, h: H, data} = s, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!data[i * 4 + 3]) continue; const X = (x - s.ox + .5) / s.z - c[0], Y = (y - s.oy + .5) / s.z - c[1], u = X * a[0] + Y * a[1], v = X * n[0] + Y * n[1]; if (u > -1 || v > 0 && v > 8.4 - (u + 3) * .7) out[i] = 1 }
+  const gone = out.slice(); for (let i = W; i < out.length - W; i++) if (out[i]) { const l = [1, -1, W, -W].filter(d => !out[i + d] && data[(i + d) * 4] === M.coat); if (l.length) gone[i] = 2 }
+  for (let i = 0; i < gone.length; i++) if (gone[i] === 1) data.fill(0, i * 4, i * 4 + 4); else if (gone[i]) s.put(i % W, (i - i % W) / W, M.rim, 0, 0, -1.6)
+}
+// Which way a hand goes on from the wrist, on which side its little finger is, how far the wrist goes to that side and to the thumb's, how far in the hand begins, and how far the cloth gives way there
 export const HANDS = {push: [[1, .06], [0, 1], [5, 4.8], 2.4, 11], scratch: [[-.1, -1], [1, 0], [5, 4.8]], staff: [[1, 0], [0, 1], [6.2, 5.8], 2, 12.6], case: [[0, 1], [1, 0], [6.8, 6.2], 2], hang: [[0, 1], [1, 0], [5, 4.6]],
   swing: [[-.98, .2], [.2, .98], [5.2, 5]], lift: [[.8, .6], [.6, -.8], [5, 4.8], 1], edge: [[.15, -.99], [.99, .15], [5.8, 4.4]], pinch: [[-.35, -.94], [.94, -.35], [5.2, 4.8]], cramp: [[0, -1], [-1, 0], [6.2, 5.8], 1], under: [[-1, .1], [0, 1], [4.8, 4.4], 4]}
 export const gape = what => max(8.2, max(...HANDS[what][2]) + 2.8)          // how wide the cuff is at its mouth, to each side: always wider than the arm in it
