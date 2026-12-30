@@ -1,6 +1,6 @@
 // The scene with the gun: a bat pesters him, his ring becomes a gun (forged.js), and he shoots it: one shot. It falls among his candles and burns, and he blows off the smoke. What the gun becomes then: glove.js. How it's drawn: wretch.js. Where the gun is: GUN in there, three numbers
 import {ease, lerp, clamp} from "./play.js"
-import {wretch, tongue, thread, clot, splat, pond, burst, gap, wisp, iron, place, reach, clings, burnt, GUN} from "./wretch.js"
+import {wretch, tongue, thread, clot, splat, SPLAT, pond, burst, gap, wisp, iron, place, reach, clings, burnt, GUN} from "./wretch.js"
 import {SHOT, hand, inked} from "./pest.js"
 import {MAT as M, Sheet} from "./paint.js"
 import {PAUSE, pulse, FIST} from "./smith.js"
@@ -106,7 +106,6 @@ const rests = (g, k, gone, s) => {
 }
 export function* hits(me, g = Stage(me)) {
   const {s} = me, {left: l, right: r, mid: m} = s; me.up = true; s.band = null; me.t = 0; const q = me.rand
-  let run = 0, wall = null
   const threads = [[], [], []]; for (let t = 0; t < HIT + ENDS; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
     // it leaps and has the barrel in its claws, and tears at it
@@ -124,7 +123,7 @@ export function* hits(me, g = Stage(me)) {
     if (u >= 1 && u < 11) { const f = [0, .7, .95, 1, 1.06, 1.12, 1.2, 1.3, 1.4, 1.5, 1.6][u], fall = Math.max(0, u - 4), [bx, by] = [-106, -88]; g.put(g.back, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const [i, [a, d, w, bend]] of [[170, 26, 6, 5], [142, 34, 8, -7], [118, 48, 7, 8], [98, 42, 5, -6], [76, 34, 4, 5]].entries()) { const lo = Math.min(.8, fall * .14), P = [0, .16, .32, .48, .64, .82, 1].map(v => lo + (1 - lo) * v).map(v => { const D = d * f * v, q = bend * Math.sin(v * 4.6 + i); return [bx + D * Math.cos(a * R) - q * Math.sin(a * R), by - D * Math.sin(a * R) - q * Math.cos(a * R) + fall * fall * .55 * v] }); if (fall < 3) tongue(h, P, w * (1 - .12 * fall), fall ? 1 : 0, i); else thread(h, P, w * .5, u, i + 1); const e = P.at(-1); clot(h, [e[0] + 5 * Math.cos(a * R), e[1] - 5 * Math.sin(a * R)], w * .26, i); clot(h, [e[0] + 10 * Math.cos((a + 9) * R), e[1] - 10 * Math.sin((a + 9) * R)], w * .16 + .4, i) } return inked(s) }) }
     if (u === 3) for (let i = 0; i < 18; i++) { const a = (110 + 90 * q()) * R, v = 3 + 5 * q(); g.drops.push({x: -108, y: -96, vx: v * Math.cos(a) * .7, vy: -v * Math.sin(a) - 1, w: 1.4 + 1.8 * q(), f: 12 * q()}) }
     if (u > 8 && u < 60 && u % 5 === 0) g.drops.push({x: o.x + 6, y: o.y + 8, vx: .3, vy: .5, w: 1.8, f: 10})
-    const gone = near(clamp((u - FALLS) / (ENDS - 3 - FALLS), 0, 1), 40); if (u >= 8 && gone < 1) { wall ||= [-105, -98]; run = Math.max(run, u < 21 ? (u - 8) * .8 : Math.min(62, o.y + 98 + 8)); const R_ = near(run, 1), kk = u === 8 ? .8 : 1.1; g.back.unshift({key: `splat${kk},${R_},${gone}`, make: () => splat(kk, R_, gone), x: wall[0], y: wall[1], once: true}) }
+    const gone = near(clamp((u - FALLS) / (ENDS - 3 - FALLS), 0, 1), 40); if (u >= 8 && gone < 1) { const fall = near(ease.in(clamp((u - 21) / 8, 0, 1)), 8), drip = near(ease.out(clamp((u - 9) / 64, 0, 1)), 40); g.back.unshift({key: `splat${fall},${drip},${gone}`, make: () => splat(fall, drip, gone), x: SPLAT[0] - CX, y: SPLAT[1] - GY, once: true}) }
     if (u === 4) flees(me); if (u === 8) { me.onSound?.("thud", .85); me.onSound?.("wet", .6); me.onFeel?.("thud"); s.hop = 1 } if (u === 9) s.hop = 0
     // it comes down among the candles behind the chair's arm, and they hiss and are out
     if (u === 30) { me.onSound?.("thud", 1); me.onSound?.("wet", .8); me.onFeel?.("thud"); s.hop = 1; s.wicks = {...s.wicks, "4,0": "out", "4,1": "out", "4,2": "out"}; me.air.blows({x: CX - 92, y: GY - 18, k: .9, long: 5, fast: 9, far: 60}); for (let i = 0; i < 20; i++) { const a = (30 + 120 * me.rand()) * R, v = 2.4 + 3.6 * me.rand(); g.drops.push({x: -96 + 14 * (me.rand() - .5), y: -14, vx: v * Math.cos(a), vy: -v * Math.sin(a), w: 1.2 + 1.8 * me.rand(), f: 14 * me.rand()}) } for (let i = 0; i < 9; i++) me.puff(-90 + 6 * (i % 3), -40 - i, {vx: .1 * (i % 3 - 1), vy: -.6, g: 0, slow: .99, life: 18 + i, m: M.mist, lift: 1}) } if (u === 31) s.hop = 0
