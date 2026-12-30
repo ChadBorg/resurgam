@@ -3,6 +3,7 @@
 // growing() only says how everything stands from one moment to the next, 24 of them a second. draws() makes the picture of one moment, grows() is what the room does with it. All places are measured as in torn.js: from him, not from the room
 import {MAT as M, Sheet, smooth} from "./paint.js"
 import {limb, baked} from "./victim.js"
+import {black, dusky} from "./blacker.js"
 import {cries, burst, flesh, done, chain, limbs, snaps, fights, dries, empty, wrung, nape, kept, pool, pour, drop, wet, BOTH} from "./torn.js"
 import {flap, OX, OY} from "./change.js"
 import {wound} from "./coils.js"
@@ -44,9 +45,9 @@ function spine(o, way, from, {w0 = 11, w1 = 5, open = 1, run = 0, bare = 1, stin
   chain(o, at); const [x, y, ux, uy] = at.at(-1), T = (u, v) => [x + ux * u - uy * v, y + uy * u + ux * v], h = lerp(3, 4, stout); o.group(() => { o.poly([T(0, -h), T(6, -h * .8), T(sting, .4), T(6, h * .8), T(0, h)], BONE, {puff: 2, lift: 1}); o.line([T(1, -1), T(sting - 2, .2)], 1, M.white, {flat: true, lift: 4}) }, M.dark, -1)
 }
 // His arms. Whatever his fist does, upper arm and forearm stay as long as they are; the elbow is where it has to be then. at: his shoulder, W: his wrist, E: his elbow
-const hand = ({at, W, ...o}) => ({...o, E: o.E.map(round), F: o.F.map(round), aim: near(o.aim, 4)}), LONG = [36, 27], arm = (t, {at, E, W, left = true}) => sleeve(t, at, E, W, left)
+const hand = ({at, W, ...o}) => ({...o, E: o.E.map(round), F: o.F.map(round), aim: near(o.aim, 4)}), LONG = [36, 27], arm = (t, {at, E, W, left = true}) => { const a = [at[0] - E[0], at[1] - E[1]], b = [W[0] - E[0], W[1] - E[1]], bent = Math.acos(max(-1, min(1, (a[0] * b[0] + a[1] * b[1]) / (hypot(...a) * hypot(...b) || 1)))) / R; return sleeve(t, at, E, W, left, lerp(10.5, 13.5, part(bent, [55, 90]))) }
 // Where his shoulders are when he stands like that, as in scene.js
-const shoulders = stance => { const how = stance ? standing(stance) : {chest: [0, 0], tilt: [0, 0], out: [0, 0], roll: 0}, [x, y] = how.chest.map(round); return [-41, 41].map((a, i) => { const [u, v] = rolls(how.roll)(a, -102); return [CX + x + round(how.out[i]) + a + round(u - a), GY - 24 + y + round(how.tilt[i]) + round(v + 102) - 75.6] }) }
+export const shoulders = stance => { const how = stance ? standing(stance) : {chest: [0, 0], tilt: [0, 0], out: [0, 0], roll: 0}, [x, y] = how.chest.map(round); return [-41, 41].map((a, i) => { const [u, v] = rolls(how.roll)(a, -102); return [CX + x + round(how.out[i]) + a + round(u - a), GY - 24 + y + round(how.tilt[i]) + round(v + 102) - 75.6] }) }
 // from: on which side of his fist the wrist is, in degrees, 0 to the right, 90 below. His fingers stay where they are for that
 const heeled = ({aim, left = true}, from) => { const a = from * R, x = (left ? 1 : -1) * 17.5 * cos(a), y = -17.5 * sin(a), r = -near(aim, 4) * R; return [x * cos(r) + y * sin(r), y * cos(r) - x * sin(r)] }
 // swing: which of the two places his elbow has, null the lower one; 0 out beside him, 1 in before his belly, and on the way from one to the other it hangs down and the forearm points at us
@@ -55,8 +56,8 @@ const armed = (l, at, {from = null, was = null, k = 1, swing = null} = {}) => {
   let E = elbow(at, W, left, ...LONG)
   if (swing != null) { const [inside, outside] = [E, elbow(at, W, left, ...LONG, true)].sort((a, b) => a[0] - b[0]).map(p => atan2(p[1] - at[1], p[0] - at[0])), a = lerp(outside, inside, swing); E = [at[0] + LONG[0] * cos(a), at[1] + LONG[0] * sin(a)] }
   return {...o, at, W, E: was ? mix(was, E, k) : E} }
-// The picture of one moment
 export const fists = o => { const t = wide(); for (const l of o.map(hand)) limb(l).hand(t); return t }          // only his hands: for the black sheet
+// The picture of one moment
 function picture(o) {
   const P = o.fine || 3, s = wide(), {head: h, body: b, back: w, blade, splash, drops = [], runs = [], floor: pools = [], shift = 0} = o, across = abs(h.phi) > 50, big = h.big ?? 1, key = `${near(h.phi, P)},${near(h.f ?? 1, .2)},${near(big, .06)}`, turned = make => { const t = onto(small(), near(h.f ?? 1, .2) || .2, near(h.phi, P)); make(t); return t }
   for (const p of pools) { const q = bit("pool" + near(p.k, .1), () => { const t = wide(); pool(t, 100, 100, near(p.k, .1)); return wet(t, 2.6) }); s.lay(q, p.x - shift - 100, p.y - 100) }
@@ -64,23 +65,23 @@ function picture(o) {
   if (o.elbow) { const l = o.fists[1]; s.lay(bit("elbow" + JSON.stringify(l), () => { const t = new Sheet(248, 216, 0, 0); arm(t, l); t.data.fill(0, 0, 118 * 248 * 4); return t }), 0, 0, false, -1.6 * part(l.F[0], [140, 167])) }          // it lies over the book he has under his arm
   if (splash) { const t = wide(); splashes(t, splash, o.at || h); s.lay(wet(t), 0, 0) }
   const B = b && {...b, lean: near(b.lean || 0, 3), kick: b.kick?.map(v => near(v, 6)), elbows: b.elbows?.map(v => near(v, .25)), big: near(b.big ?? 1, .06)}
-  if (b?.kind === "fights") s.lay(bit("fights" + JSON.stringify({...B, x: 0, y: 0}), () => { const t = wide(); fights(t, [100, 90], 0, B); return t }), b.x - 100, b.y - 90)
-  if (b?.kind === "empty") s.lay(bit(`empty${near(b.long, .04)},${b.dim || 0},${B.lean}`, () => { const t = wide(); empty(t, [100, 90], near(b.long, .04), b.dim || 0, B.lean); return t }), b.x - 100, b.y - 90)
-  if (b?.kind === "dries") s.lay(bit(`dries${b.at},${B.lean}`, () => { const t = wide(); dries(t, [100, 90], b.at, 0, B.lean); return t }), b.x - 100, b.y - 90)
-  if (b?.kind === "wrung") s.lay(bit("wrung" + (b.kick ? 1 : 0), () => { const t = wide(); wrung(t, 0, 0, 0); return t }), b.x, b.y)
+  if (b?.kind === "fights") s.lay(bit("fights" + JSON.stringify({...B, x: 0, y: 0}), () => { const t = wide(); fights(t, [100, 90], 0, B); return dusky(t) }), b.x - 100, b.y - 90)
+  if (b?.kind === "empty") s.lay(bit(`empty${near(b.long, .04)},${b.dim || 0},${B.lean}`, () => { const t = wide(); empty(t, [100, 90], near(b.long, .04), b.dim || 0, B.lean); return dusky(t) }), b.x - 100, b.y - 90)
+  if (b?.kind === "dries") s.lay(bit(`dries${b.at},${B.lean}`, () => { const t = wide(); dries(t, [100, 90], b.at, 0, B.lean); return dusky(t) }), b.x - 100, b.y - 90)
+  if (b?.kind === "wrung") s.lay(bit("wrung" + (b.kick ? 1 : 0), () => { const t = wide(); wrung(t, 0, 0, 0); return black(t) }), b.x, b.y)
   if (o.crushed >= 1) { const t = wide(); crushed(t, o.fists[0].F, o.crushed); s.lay(baked(t, [.3, -.6, .7], {low: 1, high: 5}), 0, 0) }
-  if (!h.none) s.lay(bit(`cries${key},${h.wide},${h.bulge},${h.ears}`, () => { const t = turned(t => cries(t, 0, 0, 0, .54 * big, {wide: h.wide, ears: h.ears, bulge: h.bulge})); return baked(t, lit(h.phi), {low: 1, high: 6}) }), h.x, h.y)
-  if (o.nape) s.lay(bit("nape", () => { const t = wide(); nape(t); return t }), ...o.nape)
+  if (!h.none) s.lay(bit(`cries${key},${h.wide},${h.bulge},${h.ears}`, () => { const t = turned(t => cries(t, 0, 0, 0, .54 * big, {wide: h.wide, ears: h.ears, bulge: h.bulge})); return black(baked(t, lit(h.phi), {low: 1, high: 6})) }), h.x, h.y)
+  if (o.nape) s.lay(bit("nape", () => { const t = wide(); nape(t); return black(t) }), ...o.nape)
   const raw = {low: .6, high: 6}, from = lit(h.phi)[0] === .1 ? [.3, -.7, .65] : [.45, -.6, .65], open = h.open
-  if (open) s.lay(bit(`burst${key},${h.near ? 1 : 0}`, () => { const t = turned(t => { t.turn(0, 0, 14, .74, ...TOP); burst(t, 0, 0, h.near ? 1 : 0) }); return baked(t, from, raw) }), h.x, h.y)
+  if (open) s.lay(bit(`burst${key},${h.near ? 1 : 0}`, () => { const t = turned(t => { t.turn(0, 0, 14, .74, ...TOP); burst(t, 0, 0, h.near ? 1 : 0) }); return black(baked(t, from, raw)) }), h.x, h.y)
   if (w || blade) {
     const t = wide(); if (blade) { const {a, deg, n, raw: r = 0, joints = JOINTS, w: [w0, w1], point = 0, loose} = blade, l = joints[n]; done(t, a, [a[0] + cos(deg * R) * l, a[1] + sin(deg * R) * l], w0, n, {w1, marks: joints, point, raw: r, ...(loose && {loose})}) }
     if (w) spine(t, w.way, w.from, w); if (o.snap) { const {x, y, deg, c} = o.snap; snaps(t, [x + 1, y - 8], deg * R + PI / 2, -c, 15) } s.lay(baked(t, from, raw), 0, 0)
   }
-  if (open) { const [a, c, d] = open.map(v => near(v, .1)); s.lay(bit(`flesh${key},${a},${c},${d},${h.dim || 0}`, () => { const t = turned(t => { t.turn(0, 0, 14, .74, ...TOP); flesh(t, 0, 0, a, c, d, h.dim ? 0 : 1, h.dim || 0) }); return baked(t, from, raw) }), h.x, h.y) }
+  if (open) { const [a, c, d] = open.map(v => near(v, .1)); s.lay(bit(`flesh${key},${a},${c},${d},${h.dim || 0}`, () => { const t = turned(t => { t.turn(0, 0, 14, .74, ...TOP); flesh(t, 0, 0, a, c, d, h.dim ? 0 : 1, h.dim || 0) }); return black(baked(t, from, raw)) }), h.x, h.y) }
   for (const l of o.fists.map(hand)) s.lay(bit("hand" + JSON.stringify(l), () => { const t = wide(); limb(l).hand(t); return t }), 0, 0)
-  if (b?.kind === "fights" && b.grips !== 0) s.lay(bit("grips" + B.big + "," + B.lean, () => { const t = wide(); fights(t, [100, 90], 1, {big: B.big, lean: B.lean}); return t }), b.x - 100, b.y - 90)
-  if (b?.kind === "dries" && !b.at) s.lay(bit("clings" + B.lean, () => { const t = wide(); dries(t, [100, 90], 0, 1, B.lean); return t }), b.x - 100, b.y - 90)
+  if (b?.kind === "fights" && b.grips !== 0) s.lay(bit("grips" + B.big + "," + B.lean, () => { const t = wide(); fights(t, [100, 90], 1, {big: B.big, lean: B.lean}); return dusky(t) }), b.x - 100, b.y - 90)
+  if (b?.kind === "dries" && !b.at) s.lay(bit("clings" + B.lean, () => { const t = wide(); dries(t, [100, 90], 0, 1, B.lean); return dusky(t) }), b.x - 100, b.y - 90)
   if (o.smears && o.fists[1]) { const t = wide(); smeared(t, o.fists[1].F, o.smears); s.lay(wet(t, 3), 0, 0) }
   if (o.bang) { const t = wide(); bursts(t, o.bang); s.lay(baked(t, [.2, -.7, .7], {low: .6, high: 6}), 0, 0) }
   if (drops.length || runs.length) { const t = wide(); for (const [p, w, q] of runs) pour(t, p, w, q); for (const d of drops) drop(t, d.x - shift, d.y, d.r, d.vx, d.vy); s.lay(wet(t), 0, 0) }
