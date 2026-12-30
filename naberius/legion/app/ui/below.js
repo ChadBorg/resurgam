@@ -43,9 +43,9 @@ export class Cave {
   }
   wire() {
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
-    Shell.onSense = s => { const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
+    Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     Shell.onTight = () => this.lets(600e3)
-    this.hands = new Hands(this.root); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
+    this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a); const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
   }
   screens() { this.fits() }
   // ends: whoever hangs something in here says how it's taken away again
