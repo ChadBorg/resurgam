@@ -18,12 +18,12 @@ export function plucks({elbow, wrist, open = 0}) {
   s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
 // Flat on the page, its back to us. The four fingers leave the hand one after the other, no two from the same height, spread like a fan and lie down on it; the thumb goes its own way.
-// open: 0 still has the stalk between thumb and first finger, 1 is all of it on the paper
+// open: 0 still has the stalk between thumb and first finger, 1 is all of it on the paper. roll: turned at the wrist, that's how it comes up from the ground
 export const STALK = [-19, -9]
 const HAS = {thumb: [[0, -8], [-3, -15], [-8, -18.6], [-14, -18.6]], first: [[-7, -11], [-13, -13], [-17, -12], [-21.6, -8.6]], middle: [[-9, -6], [-15.6, -6.8], [-19.4, -5], [-23, -1]], ring: [[-9, -.6], [-14.4, .4], [-17, 2.4], [-19.4, 6.6]], little: [[-7, 3.6], [-11, 5.4], [-12.6, 7.6], [-14, 11.6]]}
 const LAID = {thumb: [[.4, -8], [1, -15], [-.4, -20], [-4, -24.6]], first: [[-7, -11.4], [-13, -14.8], [-18.6, -16.2], [-23.6, -15]], middle: [[-9, -6], [-17, -7.6], [-24, -7.8], [-29.6, -6]], ring: [[-9, -.6], [-16.4, -.2], [-22.4, .2], [-27.4, 2.4]], little: [[-7, 4], [-11.4, 5.4], [-14.8, 7], [-17.6, 9.8]]}
-export function lays({elbow, wrist, open = 0}) {
-  const s = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, "pinch", [wrist[0] - elbow[0], wrist[1] - elbow[1]]), [x, y] = wrist.map(Math.round), h = hand(s, x, y, false), f = n => HAS[n].map((p, i) => p.map((v, j) => lerp(v, LAID[n][i][j], open)))
+export function lays({elbow, wrist, open = 0, roll = 0, what = "pinch"}) {
+  const s = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, [wrist[0] - elbow[0], wrist[1] - elbow[1]]), [x, y] = wrist.map(Math.round), h = hand(s, x, y, false, roll), f = n => HAS[n].map((p, i) => p.map((v, j) => lerp(v, LAID[n][i][j], open)))
   solid(s, 1, () => {
     h.finger(f("thumb"), 5, {line: 1.1})
     h.plane([[3, -4], [2, 3], [-3, 5.4], [-7.4, 5.6], [-9.4, 1], [-10, -5], [-8.6, -10], [-7, -13.6], [-3, -13], [1, -9.4]]); h.plane([[1, -4], [-3, 1], [-7, 1], [-8, -5], [-6.6, -10], [-2, -9]], 2); h.plane([[3, -2], [2, 3], [-3, 5.4], [-7.4, 5.6], [-5, 3]], -1.4)
