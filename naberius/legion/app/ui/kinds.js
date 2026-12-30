@@ -26,11 +26,13 @@ export const SIGN = {
 const DAY = 86400, MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 export const size = n => n == null || n < 0 ? "" : n < 1000 ? n + " B" : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : n < 1e12 ? (n / 1e9).toFixed(n < 1e11 ? 1 : 0) + " GB" : (n / 1e12).toFixed(1) + " TB"
 const two = n => String(n).padStart(2, "0")
-export const clock = t => { const d = new Date(t * 1000); return two(d.getHours()) + ":" + two(d.getMinutes()) }
-export const day = (t, now = Date.now() / 1000) => { const d = new Date(t * 1000), n = new Date(now * 1000), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()) / 1000; if (t >= a && t < a + DAY) return "today"; if (t >= a - DAY && t < a) return "yesterday"; return MONTH[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() === n.getFullYear() ? "" : ", " + d.getFullYear()) }
-export const long = t => { const d = new Date(t * 1000); return `${MONTH[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${clock(t)}` }
-export const brief = t => { const d = new Date(t * 1000), now = new Date(); return `${MONTH[d.getMonth()].slice(0, 3)} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear()}, ${clock(t)}` }
-export const month = t => { const d = new Date(t * 1000); return MONTH[d.getMonth()] + " " + d.getFullYear() }
+// A time that isn't there, or isn't one, gives no words: a list must never stumble over it
+const at = t => { const d = new Date(t == null ? NaN : t * 1000); return isNaN(d) ? null : d }
+export const clock = t => { const d = at(t); return d === null ? "" : two(d.getHours()) + ":" + two(d.getMinutes()) }
+export const day = (t, now = Date.now() / 1000) => { const d = at(t), n = new Date(now * 1000), a = new Date(n.getFullYear(), n.getMonth(), n.getDate()) / 1000; if (!d) return ""; if (t >= a && t < a + DAY) return "today"; if (t >= a - DAY && t < a) return "yesterday"; return MONTH[d.getMonth()].slice(0, 3) + " " + d.getDate() + (d.getFullYear() === n.getFullYear() ? "" : ", " + d.getFullYear()) }
+export const long = t => { const d = at(t); return d === null ? "" : `${MONTH[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${clock(t)}` }
+export const brief = t => { const d = at(t), now = new Date(); return d === null ? "" : `${MONTH[d.getMonth()].slice(0, 3)} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : " " + d.getFullYear()}, ${clock(t)}` }
+export const month = t => { const d = at(t); return d === null ? "" : MONTH[d.getMonth()] + " " + d.getFullYear() }
 export const left = s => s < 60 ? Math.max(1, Math.round(s)) + " s left" : s < 3600 ? Math.round(s / 60) + " min left" : (s / 3600).toFixed(1) + " h left"
 export const count = (n, one, many = one + "s") => (n === 1 ? "1 " + one : n.toLocaleString("en-US") + " " + many)
 // The end of a name is always to be seen: "Holiday in the mou…tains.mp4"

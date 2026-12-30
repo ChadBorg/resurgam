@@ -1,7 +1,7 @@
 // "See its screen" as the owner presses it: the real page, the real shell, the real legion.py and a pretend eye on the Go. Both screens.
 "use strict";
 module.exports = async t => {
-    const {want, until, wait} = t, m = t.main, words = () => m.evaluate(() => document.getElementById("top")?.innerText || ""), state = () => m.evaluate(() => Shell.sight().state), low = f => t.cave.evaluate(f);
+    const {want, until, wait} = t, m = t.main, words = () => m.evaluate(() => document.getElementById("top")?.innerText || ""), state = () => m.evaluate(() => Shell.sight().state), low = (f, with_) => t.cave.evaluate(f, with_);
     const pressed = async () => JSON.stringify(await t.world("pressed"));
     await t.desk("link");
     want("linked, and the first thing under the PC's name is its screen", await until(async () => /See its screen/.test(await words()), 15));
@@ -72,8 +72,8 @@ module.exports = async t => {
 
     // A new version lay here already when the app was opened, because it was swiped away before the minute was over: it asks, once
     const lay = waits => m.evaluate(w => { Object.assign(main.st.version, {step: "ready", may: true, there: 9, waits: w, new: []}); main.offered = false; main.began = performance.now(); main.newer(); }, waits);
-    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is here/.test(await words()), 1));
-    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is here/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
+    await lay(false); want("just fetched, and it may go in by itself: nobody is asked", !await until(async () => /1\.0\.9 is ready/.test(await words()), 1));
+    await lay(true); want("it was here already: it asks", await until(async () => /1\.0\.9 is ready/.test(await words()) && /Now/.test(await words()), 3), await words()); await t.button("b"); await m.evaluate(() => { main.st.version.step = ""; });
 
     // The two screens come and go: the lower page is the cave, and all of the files while something else has the upper one
     const load = side => (side === "second" ? t.cave : m).goto("https://legion.local/?side=" + side), dump = async () => (await t.desk("dump")).dump;
@@ -108,7 +108,10 @@ module.exports = async t => {
     await t.world("bend", {how: {rate: 0, slow: 0}}); await t.button("b");
     // The Go is closed while the cave is there: those that never began are told of above, together with those that broke off
     await m.evaluate(() => Shell.forget()); await screen("first", false); await until(async () => is(await lower(), false), 8); await t.world("bend", {how: {rate: 300_000}}); many(230); await until(() => low(() => main.row.length > 0 && main.jobs.size >= 100), 8); await screen("first", true); await until(() => m.evaluate(() => main.below > 0), 4);
-    await t.world("do", {who: "go", args: ["look", "off"]}); await t.world("bend", {how: {rate: 0}}); want("the Go is closed: the page above says how many didn't begin", await until(async () => /copies broke off, 1?30 didn't begin/.test(await words()), 20), [await words(), await all(), await m.evaluate(() => [main.below, Shell.copies().map(j => j.state).sort().join("").replace(/(\w)\1*/g, "$1").slice(0, 60), Shell.copies().filter(j => j.state === "failed").length, document.getElementById("says").innerText]), await low(() => [!!globalThis.main?.row, globalThis.main?.row?.length])]); await t.world("do", {who: "go", args: ["look", "on"]}); await wait(8000);
+    // Usually that's one sentence. If the page below is slow to hear that its next order was refused, the red one is gone by then, and it's two. How many never began follows from what the PC has taken: exactly that has to be said
+    await m.evaluate(() => { const e = document.getElementById("says"); window.heard = []; new MutationObserver(() => heard.push(e.innerText)).observe(e, {childList: true, subtree: true, characterData: true}); });
+    const closed = () => m.evaluate(() => { const lot = Shell.copies().filter(j => /lot/.test(j.from)), most = re => Math.max(0, ...heard.flatMap(w => [...w.matchAll(re)].map(x => +x[1]))); return {taken: lot.length, failed: lot.filter(j => j.state === "failed").length, broke: most(/(\d+) cop(?:y|ies) broke off/g), unbegun: most(/(\d+)(?: cop(?:y|ies))? didn't begin/g), below: main.below, open: main.open_().length}; }), right = c => !c.open && !c.below && c.failed > 0 && c.broke === c.failed && c.unbegun === 230 - c.taken;
+    await t.world("do", {who: "go", args: ["look", "off"]}); await t.world("bend", {how: {rate: 0}}); want("the Go is closed: the page above says how many broke off and how many didn't begin", await until(async () => right(await closed()), 30), [await closed(), await low(() => [!!globalThis.main?.row, globalThis.main?.row?.length])]); await t.world("do", {who: "go", args: ["look", "on"]}); await wait(8000);
 
     // Something shared while a game has the upper screen: answered below, it isn't asked above again. Not answered, it's asked wherever the files are (bugs/26)
     const card = p => p.evaluate(() => document.querySelector(".layer .card")?.innerText || ""), share = name => t.desk("share", {files: [{name, size: 1000, ref: "x"}]});
