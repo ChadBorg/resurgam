@@ -24,6 +24,8 @@ const elbow = ([x, y], up = 0, out = 1) => { const {S: [a, c], U, F} = HOLD, b =
 // ---- one scene of it
 export const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim, open: 0, tear: 0, cock: 0, pull: 0, load: 6, star: 0, bleed: 0, charge: 0, since: 0, squeeze: 0, grip: [...GUN.grip], back: [], mid: [], over: [], lamps: [], drops: []}
   g.put = (list, make, x = 0, y = 0, key = "act" + me.t + "," + n++) => list.push({key, make, x, y, once: true})
+  // the light on the animal: it only ever moves slowly, also from one part of the scene to the next
+  g.glow = (x, y, r = 60, k = 1.1) => { const a = g.lit ||= {x, y, r, k: 0}, to = {x, y, r, k}; for (const n in a) a[n] += (to[n] - a[n]) * .14; g.lamps.push({x: Math.round(a.x), y: Math.round(a.y), z: 40, r: Math.round(a.r), k: near(a.k, 20)}) }
   g.bat = o => { g.now = o; const {x, y, ...p} = near(o, 20); g.put(g.back, () => wretch(p), o.x, o.y, "wretch" + JSON.stringify(p)) }
   // its stone and its heart beat together (smith.js), the faster and harder the more life is in it. charge: 0 to 6. squeeze: what its heart does besides, that hurts and gives no light
   g.show = () => { if (++g.since >= PAUSE[g.charge]) g.since = 0; const {gem, beat: own} = pulse(g.since, g.charge), beat = near(Math.max(g.squeeze || 0, own), 6), aim = near(g.aim, 2), open = near(g.open, 20), [x, y] = g.grip
@@ -82,7 +84,7 @@ export function* bothers(me, g = Stage(me)) {
     // what he makes of it: an ear, then a lid, then all three
     l.lid = t < COMES + 14 ? 1 : t < SWAT + 28 ? .5 : 0; l.ear = [COMES + 16, COMES + 28, COMES + 34].some(v => t >= v && t < v + 4) ? -.8 : t > SLAP - 16 ? 1 : 0; l.tip = [COMES + 27, COMES + 33].some(v => t >= v && t < v + 3) ? 6 : 0; l.jaw = t > SLAP - 12 && t < SLAP + 6 ? .5 : 0; m.lid = t < SWAT + 28 ? .5 : .3; m.look = t < COMES + 20 ? 0 : t < SWAT + 26 ? 0 : -1; m.down = t < SWAT + 26 ? .8 : 0; r.lid = t < SWAT + 30 ? .5 : 0; r.ear = t > SLAP - 12 ? .6 : 0; r.look = t > SWAT + 30 ? -1 : 0; s.chest = t >= SLAP - 12 && t < SLAP ? 1 : 0; s.hush = lerp(0, .5, clamp((t - SLAP - 6) / 24, 0, 1))
     if (t === SWAT + 3) { me.onSound?.("cloth"); me.onSound?.("wings", .7) } if (t === SLAP) { me.onSound?.("wings"); me.onSound?.("cloth", 1) } if (t === SLAP + 2) { me.air.blows({x: CX - 86, y: GY - 50, k: 1, long: 3, fast: 12, far: 90}); s.hop = 1; me.onSound?.("thud", .6); me.onFeel?.("tap") } if (t === SLAP + 3) s.hop = 0; if ([COMES + 12, COMES + 26, SWAT + 26, SWAT + 38, DRAW].includes(t)) me.onSound?.("screech", .6)
-    if (t >= COMES) { const o = FLIES(t); beats(o, t, o.lean > 6 ? 10 : 0); if (o.jaw > 2) o.jaw += 3 * Math.sin(t * .42 + 1); g.bat(o); if (t % 8 === 0 && t < SLAP + 20) me.air.blows({x: CX + o.x, y: GY + o.y, k: .3, long: 2, fast: 9, far: 70}); g.lamps.push({x: Math.round(o.x) + 10, y: Math.round(o.y) - 10, z: 40, r: 60, k: 1.1}) }
+    if (t >= COMES) { const o = FLIES(t); beats(o, t, o.lean > 6 ? 10 : 0); if (o.jaw > 2) o.jaw += 3 * Math.sin(t * .42 + 1); g.bat(o); if (t % 8 === 0 && t < SLAP + 20) me.air.blows({x: CX + o.x, y: GY + o.y, k: .3, long: 2, fast: 9, far: 70}); g.glow(o.x + 10, o.y - 10) }
     // and all at once there's the gun
     if (t >= DRAW) { if (made.next().done) { g.made = true; g.show() } else { s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = [] } } else { s.act = {behind: g.back, before: g.over, lamps: g.lamps}; g.back = []; g.over = []; g.lamps = [] }
     yield 1
@@ -97,11 +99,11 @@ export function* hits(me, g = Stage(me)) {
     if (u < 0) { beats(o, Math.min(t, HIT - 4) + MADE); o.jaw = 7 + 3 * Math.sin((t + MADE) * .42 + 1); o.nod = -4 + 2 * Math.sin(t * .5); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
     const kick = u < 1 ? 0 : u < 3 ? 2 : u < 6 ? lerp(2, 5.4, (u - 2) / 3) : lerp(5.4, 0, ease.both(clamp((u - 7) / 10, 0, 1))), sinks = ease.both(clamp((u - 10) / 12, 0, 1)) * (1 - ease.both(clamp((u - 45) / 11, 0, 1))); g.aim = GUN.aim + kick - 17 * sinks;          // sinks: he has seen enough and lets the hand down into his lap. So the mouth of the barrel is always below its head while it slides, and as it tips over the gun is lifted out of its way
-     g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 + 1.5 * kick) * (1 - sinks) + 18 * sinks, GUN.grip[1] + .3 * kick + 11 * sinks]; g.raise = u < 1 ? 0 : Math.max(.7 * kick, u < 4 ? 2 : 0)
+     g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 3 ? 3 : 3 * (1 - ease.both(clamp((u - 10) / 12, 0, 1))) + 1.5 * kick) * (1 - sinks) + 18 * sinks, GUN.grip[1] + .3 * kick + 11 * sinks]; g.raise = u < 1 ? 0 : Math.max(.7 * kick, u < 4 ? 2 : 0)
     if (u === 0) { g.fires?.(); me.onSound?.("boom"); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
     if (u >= 0) { const k = u < 5 ? 1 : Math.max(0, 1 - (u - 5) / 12); Object.assign(l, {x: Math.round(10 * k), y: Math.round(-5 * k), tip: Math.round(14 * k), ear: u < 14 ? 1 : .2, lid: .4}); m.x = Math.round(2 * k); r.x = Math.round(2 * k); s.chest = u < 6 ? 2 : u < 12 ? 1 : 0; s.hem = u < 6 ? 3 : 0; s.sag = u < 6 ? 1 : 0; m.look = -1; m.down = u > 40 ? .6 : 0 }
     g.load = u < 1 ? 6 : 0; g.cock = u < 1 ? ease.both(clamp((u + 15) / 7, 0, 1)) : u < 3 ? 0 : .5 * Math.max(0, 1 - (u - 3) / 14); g.pull = u > -4 && u < 9 ? 1 : 0; g.charge = 0; g.squeeze = u < 0 ? g.cock * (.7 + .3 * Math.sin(t * 1.4)) : Math.max(0, 1 - u / 10); if (u === -8) { me.onSound?.("click", .8); me.onFeel?.("tap") }          // cocking it tears its jaws open, and when it goes off they snap shut
-    s.hush = u < 0 ? .5 : u < 6 ? .7 : lerp(.7, .4, clamp((u - 6) / 20, 0, 1)); const [mx, my] = g.at(GUN.mouth)
+    s.hush = u < 0 ? .5 : u < 6 ? .7 : lerp(.7, .45, clamp((u - 6) / 20, 0, 1)); const [mx, my] = g.at(GUN.mouth)
     // what goes out behind it: torn ropes, all one way, up and back
     if (u >= 1 && u < 11) { const f = [0, .7, .95, 1, 1.06, 1.12, 1.2, 1.3, 1.4, 1.5, 1.6][u], fall = Math.max(0, u - 4), [bx, by] = [-106, -88]; g.put(g.back, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const [i, [a, d, w, bend]] of [[170, 26, 6, 5], [142, 34, 8, -7], [118, 48, 7, 8], [98, 42, 5, -6], [76, 34, 4, 5]].entries()) { const lo = Math.min(.8, fall * .14), P = [0, .16, .32, .48, .64, .82, 1].map(v => lo + (1 - lo) * v).map(v => { const D = d * f * v, q = bend * Math.sin(v * 4.6 + i); return [bx + D * Math.cos(a * R) - q * Math.sin(a * R), by - D * Math.sin(a * R) - q * Math.cos(a * R) + fall * fall * .55 * v] }); if (fall < 3) tongue(h, P, w * (1 - .12 * fall), fall ? 1 : 0, i); else thread(h, P, w * .5, u, i + 1); const e = P.at(-1); clot(h, [e[0] + 5 * Math.cos(a * R), e[1] - 5 * Math.sin(a * R)], w * .26, i); clot(h, [e[0] + 10 * Math.cos((a + 9) * R), e[1] - 10 * Math.sin((a + 9) * R)], w * .16 + .4, i) } return inked(s) }) }
     if (u === 3) for (let i = 0; i < 18; i++) { const a = (110 + 90 * q()) * R, v = 3 + 5 * q(); g.drops.push({x: -108, y: -96, vx: v * Math.cos(a) * .7, vy: -v * Math.sin(a) - 1, w: 1.4 + 1.8 * q(), f: 12 * q()}) }
@@ -114,7 +116,7 @@ export function* hits(me, g = Stage(me)) {
     g.bat(o); fly(g)
     if (u >= 0 && u < 6) { const n = [0, 1, 1, 2, 3, 4][u], A = near(g.aim, 1), [gx, gy] = g.at([-45, -17]); if (u < 4) g.put(g.over, () => gap(u, A), gx, gy, `gap${u},${A}`); g.put(g.over, () => burst(n, A), mx + 2, my, `burst${n},${A}`); g.lamps.push({x: mx - 10, y: my, z: 24, r: [70, 100, 100, 96, 76, 50][u], k: [1.2, 1.7, 1.6, 1.4, 1, .5][u]}) }
     if (u >= 6 && u < 24) { const k = near((u - 5) / 18, 18); g.put(g.over, () => smoke(k), mx - 10 + u * .3, my - 5 - 1.2 * (u - 5), "smoke" + k) }
-    g.lamps.push({x: Math.round(o.x) + 10, y: Math.round(o.y) - 10, z: 40, r: 60, k: 1.1}); g.show(); yield 1
+    g.glow(o.x + 10, o.y - 10); g.show(); yield 1
   }
   g.bat_ = THROWN(HIT + 200); g.bat_.cold = true; g.wall = wall; g.run = near(run, 1); return g
 }
@@ -146,7 +148,7 @@ export function* rises(me, g) {
     // out of its heart: at first three threads feel their way up, then a drop runs along them with every beat, and swells in its chamber
     if (t >= OUT && t < OUT + 8) { const k = (t - OUT + 1) / 9, T = t; g.put(g.over, () => sheet((_, h) => { for (const [j, v] of veins.entries()) thread(h, cut(v, 0, ease.out(clamp(k * 1.3 - j * .15, .08, 1)), 6), 2, T + j, 0) })) }
     for (let i = 0; i < 6; i++) { const u = (t - FULL[i] + 7) / 4, T = t; if (u <= 0 || t >= FULL[i]) continue; const at = g.at(chamber(i, g.star)), v = veins[i % 3], P = u <= 1 ? along(v, u) : null; g.put(g.over, () => sheet((_, h) => (P ? bead(h, P, 2.4, -60, T) : clot(h, at, 1 + 1.7 * clamp((u - 1) * 1.3, 0, 1), i)))) }
-    fly(g); Object.assign(l, {look: -1, lid: .3, ear: t > 90 ? .4 : 0, tip: 0, x: 0, y: -2 * near(high, 2)}); m.look = -1; m.down = t < 50 ? .7 : .4; m.lid = c > 3 ? .4 : .2; s.hush = .45; g.lamps.push({x: -80, y: -30, z: 40, r: 60, k: 1}, {x: Math.round(C[0]), y: Math.round(C[1]), z: 18, r: 30, k: .08 * full, own: 1}); g.show(); yield 1
+    fly(g); Object.assign(l, {look: -1, lid: .3, ear: t > 90 ? .4 : 0, tip: 0, x: 0, y: -2 * near(high, 2)}); m.look = -1; m.down = t < 50 ? .7 : .4; m.lid = c > 3 ? .4 : .2; s.hush = .45; g.glow(-80, -30, 60, 1); g.lamps.push({x: Math.round(C[0]), y: Math.round(C[1]), z: 18, r: 30, k: .08 * full, own: 1}); g.show(); yield 1
   }
 }
 // ---- (3b) six hot bullets in a wet barrel: it smokes. One thread, straight, higher up it winds. He watches it for a moment, then the near head bends down to it and blows it off, away from himself, over the one that lies there. The mouth of the barrel points past everybody
@@ -167,7 +169,7 @@ export function* blowsOff(me, g) {
     const hx = [-55, -94]; if (u >= 0 && u < 14) { const k = u / 13, H = [[0, 1], [.34, -.7], [.6, .5]].map(([d, w]) => { const q = (k * 1.5 + d) % 1; return [hx[0] - 3 - 26 * q, hx[1] + 3 + 5 * q + 3.4 * w * q, 4 + 5 * q, q] }), K = k; g.put(g.over, () => sheet((_, h) => { for (const [x, y, n, q] of H) if (q > .06 && K < .96) h.l(q < .5 ? "SK" : "F3", [[x, y], [x - n, y + n * .2]], 1.2, 0, 1) })) }
     if (u === -10) me.onSound?.("breath", 1); if (u === 0) { me.onSound?.("huff", .8); me.air.blows({x: CX + mx + 10, y: GY + my, dir: -1, k: .9, long: 12, fast: 9, far: 120}) } if (u === 23) me.onSound?.("click", .4)
     Object.assign(l, {x: near(2 * bend, 1), y: near(3 * bend, 1), tip: near(-4 * bend, 1), jaw: u >= -1 && u < 14 ? .36 : u > -9 && u < -1 ? .2 : 0, lid: u > 16 && u < 60 ? .5 : .3, ear: 0, look: -1}); m.look = -1; m.down = .4; m.lid = u > 14 ? .5 : .3; s.chest = u > -10 && u < 0 ? 1 : u >= 0 && u < 12 ? -1 : 0
-    g.bat(g.bat_); fly(g); s.hush = .45; g.lamps.push({x: -80, y: -30, z: 40, r: 60, k: 1}, {x: Math.round(mx), y: Math.round(my) - 14, z: 22, r: 26, k: .5}); g.show(); yield 1
+    g.bat(g.bat_); fly(g); s.hush = .45; g.glow(-80, -30, 60, 1); g.lamps.push({x: Math.round(mx), y: Math.round(my) - 14, z: 22, r: 26, k: near(.5 * near_(t, 0, 12) * (1 - near_(t, OVER - 14, OVER - 1)), 20)}); g.show(); yield 1
   }
 }
 export const sheet = (draw, own) => { const s = new Sheet(260, 240, 130, 210); draw(s, hand(s, SHOT)); return inked(s, own) }
@@ -185,7 +187,7 @@ export function* pulls(me, g) {
     me.t = 2000 + t; const w = ease.both(clamp((t - WAKE) / 9, 0, 1)), o = {}; for (const n in AWAKE) o[n] = typeof AWAKE[n] === "string" ? (t < WAKE ? (t >= TWITCH + 6 && t !== TWITCH + 9 && t !== TWITCH + 10 ? n === "eye" ? "wide" : lies[n] : lies[n]) : AWAKE[n]) : t < WAKE ? lies[n] ?? AWAKE[n] : mid(lies[n] ?? AWAKE[n], AWAKE[n], w)
     // it wasn't dead: first one claw, then the eye opens, it blinks, and only then it lifts its head
     if (t >= TWITCH && t < WAKE) { const c = [0, 9, 14, 6, 0, 0, 7, 10, 3][t - TWITCH] || 0; o.legN = [o.legN[0], o.legN[1] + c]; o.armN = [o.armN[0], o.armN[1] - (t > TWITCH + 8 ? 6 : 0)] }
-    const lift = ease.both(clamp((t - LIFT) / (TUG - LIFT), 0, 1)), haul = t < TUG || t >= CRACK ? 0 : t < HOLDS ? .5 + .5 * Math.sin((t - TUG) * .39 - 1.4) : 1, bag = t < CRACK ? 0 : ease.out(clamp((t - CRACK) / 16, 0, 1)), gone = clamp((t - BAG) / 12, 0, 1), still = t >= HOLDS && t < CRACK
+    const lift = ease.both(clamp((t - LIFT) / (TUG - LIFT), 0, 1)), haul = t < TUG || t >= CRACK ? 0 : t < HOLDS ? .5 + .5 * Math.sin((t - TUG) * .4855 - 1.4) : 1, bag = t < CRACK ? 0 : ease.out(clamp((t - CRACK) / 16, 0, 1)), gone = clamp((t - BAG) / 12, 0, 1), still = t >= HOLDS && t < CRACK
     // the animal: pulled up by its side, bent over backwards. When it's torn off, it falls back and sinks in
     o.beat = t > WAKE && t % 16 < 4 && !still && !bag ? 1 : 0; o.cold = false; o.x -= (9 * lift - 3 * haul) * (1 - .5 * bag); o.y -= (3 * lift + 3 * haul) * (1 - bag) - 9 * bag; o.x += 19 * gone; o.y -= 9 * gone; o.bow -= 22 * lift * (1 - bag); o.nod += 14 * lift * (1 - bag); o.curl -= (.3 * lift + .1 * haul) * (1 - bag); o.flat = lerp(o.flat, 1.3, bag); if (bag > .7) { o.empty = true; const k = ease.both(clamp((t - CRACK - 8) / 14, 0, 1)); o.legN = mid(AWAKE.legN, [-66, -104], k); o.legF = mid(AWAKE.legF, [-84, -98], k); o.wingN = mid(AWAKE.wingN, [96, 100, .1, .8], k) } o.sunk = Math.max(.5 * lift, bag); o.ribs = 0; o.jaw = w < .2 ? o.jaw : still ? 24 : t < CRACK ? 8 + 14 * clamp(lift * .6 + haul, 0, 1) + 2 * Math.sin(t * .5) : lerp(20, 4, bag); o.nod += (still ? 0 : 5 * Math.sin(t * .3)) - 10 * haul * (1 - bag) + 60 * gone; o.bow -= 108 * gone; o.neck -= 3 * gone; o.hole = lerp(1, .45, bag); if (gone > .5) o.eye = "dead"; else if (bag > .5) o.eye = "hurt"
     // the gun is torn down by it and pulls back up
@@ -209,7 +211,7 @@ export function* pulls(me, g) {
     g.bat(g.bat_ = o); if (torn && t < CRACK + 14) for (let i = 0; i < 2; i++) { const [a, b] = ribs[(t + 2 * i) % 5][0]; g.drops.push({x: a, y: b, vx: 1.6 * (me.rand() - .5), vy: .4, w: 1.6, f: 8 * me.rand()}) } else if (t > T0 + 12 && t % 9 === 0) { const [a, b] = ribs[t % 5][0]; g.drops.push({x: a, y: b, vx: 0, vy: .4, w: 1.4, f: 8}) } fly(g)
     if (t === TWITCH + 1) me.onSound?.("click", .3); if (t === TWITCH + 6) { me.onSound?.("beat", .7); me.onFeel?.("tap", .5) } if (t === WAKE) { me.onSound?.("beat"); me.onSound?.("screech", .5); me.onFeel?.("tap") } if (t === HOOK) me.onSound?.("whips", .8); if (t === LIFT + 2) me.onSound?.("cloth", .6); if (t === T0 + 10 || t === T0 + 15) me.onSound?.("ribs", .8); if (t === TUG - 6) { me.onSound?.("rips", .7); me.onSound?.("screech", .6) } if (t === TUG + 14) me.onSound?.("coils", .5); if (t === CRACK) { me.onSound?.("rips", 1); me.onSound?.("wet", 1); me.onFeel?.("thud"); s.hop = 1 } if (t === CRACK + 1) s.hop = 0
     if (t >= CRACK + 7 && t <= CRACK + 19 && (t - CRACK - 7) % 3 === 0) { me.onSound?.("click", .8); me.onFeel?.("tap") } if (t === CRACK + 22) { me.onSound?.("ribs", 1); me.onSound?.("beat", .8) }
-    Object.assign(l, {look: -1, lid: .3, ear: lift && !bag ? .5 : 0, y: 0, x: near(1.6 * haul, 1), tip: 0}); m.look = -1; m.down = .5; m.lid = haul > .5 ? .4 : .2; s.chest = haul > .6 ? 1 : 0; s.hush = .45; g.lamps.push({x: -70, y: -40, z: 40, r: 70, k: 1.1}); g.show(); yield 1
+    Object.assign(l, {look: -1, lid: .3, ear: lift && !bag ? .5 : 0, y: 0, x: near(1.6 * haul, 1), tip: 0}); m.look = -1; m.down = .5; m.lid = haul > .5 ? .4 : .2; s.chest = haul > .6 ? 1 : 0; s.hush = .45; g.glow(-70, -40, 70); g.show(); yield 1
   }
 }
 // ---- all of it, for whoever begins it: he sits in his chair and the ring is on his hand.
@@ -234,7 +236,7 @@ function* leaves(me, g, fired, keep) {
     // his free hand goes back to where it lay, its two bones always of the same length
     if (!fired) { if (last || lies) { for (const n in L) delete L[n]; Object.assign(L, keep.L) } else Object.assign(L, {gun: null, what: i < OFF - 2 ? "swing" : keep.L.what, free: i < OFF - 2, how: 0, out: 0, roll: 0, loose: 2, wrist: wl, elbow: mid(elbow(wl, 0, -1), keep.L.elbow, ease.both(clamp((i - 4) / 6, 0, 1)))}) }
     s.lowL = from.lowL * (1 - k)
-    g.lamps.push({x: -70, y: -40, z: 40, r: 70, k: near(1.1 * (1 - k), 10)})
+    g.glow(-70, -40, 70, fired ? 1.1 : 0)
     // the bat: away to the side it came from, or, if it's dead, into the stone of the gun, which has always been hungry
     if (bat && !fired) { const v = ease.in(i / OFF), o = {...bat, x: bat.x - 96 * v, y: bat.y - 40 * v, lean: lerp(bat.lean, -22, k), jaw: 3}; beats(o, i * 2.4); if (!last) g.bat(o) }
     if (bat && fired) { const v = ease.in(clamp(i / (OFF - 1), 0, 1)), [mx, my] = g.at(GUN.gem); if (v < 1) g.bat({...bat, x: lerp(bat.x, mx, v), y: lerp(bat.y, my, v), size: (bat.size ?? 1) * (1 - .9 * v), long: (bat.long ?? 1) * (1 + .4 * v)}); if (i === OFF - 1) { me.onSound?.("wet"); me.onFeel?.("tap") } }
