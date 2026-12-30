@@ -9,6 +9,7 @@ import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pie
 import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
 import {FANS, fan, gloved} from "./worn.js"
 import {crushed, ribs, smokes} from "./crush.js"
+import {flipped} from "./flips.js"
 import {OFF, creeps, pulls} from "./creeps.js"
 
 const K = .8
@@ -230,7 +231,7 @@ function emerges(s, [x, y], [wx, wy]) {
 // none as long as the next. A finger is five points thick, the little one four, and the claw is what it ends in. Everything is measured from the end of the cuff, right and down.
 // over: this arm is drawn turned over, so the hand has to be as well.
 export function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
-  if (glove) return (glove.crush ? crushed : gloved)(s, X, Y, over, roll, glove)
+  if (glove) return (glove.crush ? crushed : glove.what === "lift" ? flipped : gloved)(s, X, Y, over, roll || glove.roll || 0, glove)
   if (steel) return iron(s, X, Y, over, roll, steel)
   const C = Math.cos(roll * Math.PI / 180), S = Math.sin(roll * Math.PI / 180), R = p => roll ? p.map(([x, y]) => [x * C - y * S, x * S + y * C]) : p, z = s.z, X0 = Math.round(X * z), Y0 = Math.round(Y * z), T = p => R(p).map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X0 - x - 1 : X0 + x) + s.ox, Y0 + y + s.oy, m, 0, 0, l)
   return {spot: (u, v, m, l) => { const [[a, b]] = R([[u, v]]); put(Math.round(a * z), Math.round(b * z), m, l) }, plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (u, v) => { let [[x, y]] = R([[u, v]]); x *= z; y *= z; for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
