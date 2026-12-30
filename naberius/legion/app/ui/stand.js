@@ -9,7 +9,7 @@ const ragged = (a, b, n, deep, lean, seed) => { const out = []; for (let i = 0; 
 const OPEN = {l: [[-9, -75], [-8, -69], [-10.4, -58], [-14, -44], [-18, -28], [-21, -8]], r: [[8.6, -75], [8, -68], [12, -58], [20, -46], [27, -35], [29, -22], [30.6, -7]]}
 const OUTER = {l: [[-37, -99], [-33.4, -86], [-29, -74], [-34, -66], [-39.6, -57], [-40.6, -42], [-42.6, -26], [-46, -9]], r: [[37, -99], [33, -86], [27.6, -71], [30, -62], [34.4, -52], [41.6, -38], [46, -24], [51.6, -8]]}
 const HEM = {l: ragged([-46, -9], [-21, -8], 6, 5, .3, 4), r: ragged([51.6, -8], [30.6, -7], 5, 5, -.3, 6)}
-const BELT = [-74.4, -70.6]                                  // its upper edge, on the left and on the right: the hip he stands on is higher
+export const BELT = [-74.4, -70.6]                                  // its upper edge, on the left and on the right: the hip he stands on is higher
 
 export const bones = (s, x0, x1, y, toes) => s.group(() => { s.line([[x0, -22], [x1, y - 8], [x1, y - 3]], [4.6, 3.8, 4.6], M.claw, {lift: -.4, tone: (a, b) => (b % 3 === 0 ? -1.4 : 0)}); for (const [a, b] of toes) { s.line([[x1, y - 5], [x1 + a * .6, y - 3], [x1 + a, y + b - 2]], [3.4, 2.8, 2], M.claw); s.line([[x1 + a, y + b - 2], [x1 + a * 1.25, y + b + 1]], [2.2, 1], M.nose, {lift: 1.8}) } })
 // One leg down to the fur below the knee. way: middle and half width at the hip, above the knee, at the knee, below it, at its end
