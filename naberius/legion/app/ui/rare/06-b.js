@@ -91,7 +91,7 @@ export function tugs({tip = 0, jaw = .3, through = false} = {}) {          // th
   if (through) {
     s.group(() => s.poly([[-25, 3], [-16, 4.6], [-5, 6.4], [-3, 13], [1, 24], [-3, 30], [-14, 27], [-19, 18], [-24, 10]], M.coat, {puff: 5, lift: .4}), M.rim, -2)
     for (const l of [[[-20, 8], [-15, 15], [-11, 25]], [[-10, 9], [-7, 14], [-3, 23]]]) s.line(l, 1.2, M.coat, {lift: -1.8}); s.line([[-25, 4], [-16, 5.6], [-5, 7.4]], 1.6, M.dark, {lift: -3})          // two folds, no more, and under the jaw a dark line: so nobody takes the cloth for something that hangs out of its mouth
-   
+
     for (const [x, h] of [[-27, 7], [-22.4, 4.4], [-18, 4], [-13.6, 5.4], [-9.6, 3.6]]) s.line([[x, 2.8], [x + .6, 4 + h * .5], [x + 1.2, 4 + h]], [2.6, 2, .8], M.bone, {lift: .6}); return s
   }
   s.group(() => { s.poly([[-44, -7], [-36, -1], [-29, 3], [-20, 5.4], [-11, 6.6], [-16, y * .7 + 3], [-24, y + 1], [-32, y + 4], [-43, y + 8]], M.coat, {puff: 3, lift: .6}) }, M.rim, -2)
@@ -100,21 +100,6 @@ export function tugs({tip = 0, jaw = .3, through = false} = {}) {          // th
   return s
 }
 const RUNS = [[0, .92, [[-3, -92], [-4.6, -87], [-3.4, -82], [-5.2, -77], [-4.6, -72], [-2.6, -67], [-3.4, -61], [-1.6, -56], [-2.6, -50], [-4.4, -48.6], [-7.4, -48], [-8.6, -44], [-8.4, -39], [-11, -34], [-10.6, -28], [-13.6, -22], [-14, -15], [-17.4, -9], [-17.8, -2], [-21, 4], [-21.4, 9], [-23, 12]]], [.12, .3, [[5.4, -91], [6.8, -87], [6, -83], [6.8, -79]]]]
-// What comes after it when one of them is off: one thick dark surge that wells up out of the collar, goes over its edge and stays. k: how far it has come, 0 to 1. mid: out of the middle, over both edges; else over the left shoulder, and the other way round over the right
-// Few and thick, for his coat is as red as it is: so it's nearly black in itself, and what one sees is that it's wet: its thick lower edge has the light on it, and there's one streak on each. soak: it dries into the cloth
-const OVER = {edge: [[-18.4, -111], [-22, -107], [-28, -101], [-34, -95.4], [-39.4, -90]], ends: [[-37.6, -73, 5.6], [-28, -57, 8], [-18.6, -70, 6]]}, INNER = {edge: [[-13.8, -109], [-12.4, -101], [-11.6, -93], [-10.6, -86]], ends: [[-13.4, -69, 6.4]]}
-export function surge({k = 1, mid: both_ = false, soak = 0} = {}) {
-  const s = new Sheet(110, 90, 55, 118), {edge, ends} = both_ ? INNER : OVER, dry = Math.min(1, 2 * soak), sides = both_ ? [p => p, ([x, y]) => [-x * .96, y + 4 + .1 * x]] : [p => p]
-  for (const g of sides) {
-    const n = ends.length, low = ends.map(([x, y, w], i) => { const e = both_ ? edge[2] : edge[edge.length - 1 - Math.round((i + .3) * 1.4)], q = clamp(k * (1.15 - .12 * ((i + 1) % 2))); return [lerp(e[0], x, q), lerp(e[1] + 2, y, q), w] })
-    const L = []; for (const [i, [x, y, w]] of low.entries()) { const h = w * .5, up = y - w * 1.5; L.push([x - h, up], [x - h * 1.1, y - h], [x - h * .5, y], [x + h * .5, y], [x + h * 1.1, y - h], [x + h, up]); if (i < n - 1) { const [u, v] = low[i + 1]; L.push([(x + h + u - low[i + 1][2] * .5) / 2, Math.min(y, v) - w * 1.9 * k - 1]) } }
-    const all = (both_ ? [...edge, ...[...L].reverse()] : [...edge, ...L]).map(g), l = -4.6 + 1.6 * dry
-    s.poly(all, M.throat, {flat: true, lift: l})
-    if (dry < 1) for (const [i, [x, y, w]] of low.entries()) { const h = w * .5; s.line([[x - h * .9, y - h * 1.4], [x - h * .5, y - 1], [x + h * .5, y - 1], [x + h * .9, y - h * 1.4]].map(g), 1.8, M.throat, {lift: 1.6 - 5 * dry}); s.line([[x - h * .8, y - h * 1.1], [x - h * .3, y - 1.4], [x + h * .4, y - 1.4]].map(g), 1, M.lash, {lift: .6 - 6 * dry}); s.line([[x - h * .3, y - w], [x - h * .2, lerp(y - w, edge.at(-1)[1], .45)], [x + h * .3, lerp(y - w, edge.at(-1)[1], .8)]].map(g), 1, M.throat, {lift: (i % 2 ? 2.4 : .6) - 6 * dry}) }
-    if (dry < 1) s.line(edge.slice(1, -1).map(([x, y]) => [x, y + 1.4]).map(g), 1, M.throat, {lift: 1.4 - 5 * dry})          // where it goes over the edge
-  }
-  return s
-}
 // It comes up out of all that, so it's covered in it, as a bird is that comes out of oil: no fluff any more, the feathers stuck together in long heavy strands that lie the way feathers lie, one dark skin over neck and back, and below it ends in a few thick tongues.
 // Then it runs off, the head first. Near the candles it would glow like fire, so it's darker there. k: 0 to 1, it dries. from: where it begins
 export function wets(s, k = 1, from = -176) {
