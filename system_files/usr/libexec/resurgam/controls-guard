@@ -16,7 +16,9 @@ MEMBERS="${MEMBERS:-${OURS}/inputplumber.service/cgroup.procs ${OURS}/resurgam-a
 PORTS="${PORTS:-/sys/devices/platform/vhci_hcd.0}"
 EVERY="${EVERY:-3}"     # seconds between two looks
 LOOKS="${LOOKS:-5}"     # so many in a row, at least twelve seconds. Opening a controller takes a few thousandths of one, and a question to a dead one is given up after five seconds
-MOST="${MOST:-3}"       # so often until the next start of the Go. After that something else is wrong, and it would only pull the controller out from under the game
+MOST="${MOST:-3}"       # so often within an hour. More than that and something else is wrong, and it would only pull the controller out from under the game
+WITHIN="${WITHIN:-3600}"
+CLOCK="${CLOCK:-/proc/uptime}"          # seconds since the start, those asleep as well: after a night all tries are there again. The time of day won't do, it jumps when the Go sets its clock
 restart() { systemctl --no-block restart inputplumber.service; }
 
 # Which threads of these two sit in the kernel and wait to open a controller, and how often each has slept so far: as
@@ -43,6 +45,9 @@ stuck() {
     (( ${#waits[@]} ))
 }
 
+at=0
+clock() { local up rest; { read -r up rest < "${CLOCK}"; } 2>/dev/null && at="${up%%.*}"; }
+
 unplug() {
     local hub port state rest
     while read -r hub port state rest; do
@@ -67,16 +72,21 @@ free() {
 
 watch() {
     local -A since=() now=()
-    local w n longest freed=0
+    local -a freed=() recent
+    local w n longest said=''
     while sleep "${EVERY}"; do
-        stuck || { since=(); continue; }
+        stuck || { since=() said=''; continue; }
         now=() longest=0
         for w in "${waits[@]}"; do n=$(( ${since[${w}]:-0} + 1 )); now[${w}]="${n}"; (( n <= longest )) || longest="${n}"; done
         since=(); for w in "${!now[@]}"; do since[${w}]="${now[${w}]}"; done
         (( longest >= LOOKS )) || continue
+        clock; recent=(); for n in "${freed[@]}"; do (( at - n >= WITHIN )) || recent+=("${n}"); done; freed=("${recent[@]}")
+        if (( ${#freed[@]} >= MOST )); then             # said once. One that is still stuck when the oldest try is an hour old is freed then
+            [[ -n "${said}" ]] || echo "The controls are stuck again, and they were freed ${MOST} times within the last $(( WITHIN / 60 )) minutes. Something else is wrong, so they are left alone for the next $(( (freed[0] + WITHIN - at + 59) / 60 )) minutes."
+            said=1; continue
+        fi
         free
-        since=()
-        (( ++freed < MOST )) || { echo "That was the ${MOST}. time since the start. From now on the controls are left alone."; return 0; }
+        clock; freed+=("${at}"); since=() said=''
     done
 }
 
@@ -86,7 +96,7 @@ check() {
     # shellcheck disable=SC2064
     trap "rm -rf '${d}'" RETURN
     wrong() { echo "WRONG: $*"; bad=1; }
-    [[ "${EVERY} ${LOOKS} ${MOST}" == "3 5 3" ]] || wrong "it looks every ${EVERY} s, ${LOOKS} times, and helps ${MOST} times"
+    [[ "${EVERY} ${LOOKS} ${MOST} ${WITHIN:-}" == "3 5 3 3600" ]] || wrong "it looks every ${EVERY} s, ${LOOKS} times, and helps ${MOST} times within ${WITHIN:-?} s"
     thread() { mkdir -p "${d}/proc/7/task/$1"; echo "$1 (a (b) c) $2 1 1" > "${d}/proc/7/task/$1/stat"; printf '%s' "$3" > "${d}/proc/7/task/$1/wchan"
         printf 'Name:\tx\nvoluntary_ctxt_switches:\t%s\nnonvoluntary_ctxt_switches:\t5\n' "${4:-1}" > "${d}/proc/7/task/$1/status"; }
     PROC="${d}/proc" MEMBERS="${d}/members ${d}/arms" PORTS="${d}" EVERY=0.01
@@ -104,15 +114,26 @@ check() {
     rm "${d}/proc/7/task/8/wchan"; ( stuck ) && wrong "a thread that is gone in that moment counts as stuck"
     out="$(stuck 2>&1; echo over)"; [[ "${out}" == over ]] || wrong "a thread that is gone in that moment ends it: ${out}"
 
-    # Each word is one look: who waits, with how many sleeps, "-" for nobody. Only one and the same wait, five looks long, counts
-    looks() { ( turn=0; read -ra seen <<< "$1"; stuck() { (( turn < ${#seen[@]} )) || exit 0; waits=(); [[ "${seen[turn]}" == - ]] || IFS=, read -ra waits <<< "${seen[turn]}"; (( ++turn, ${#waits[@]} )); }
+    # The clock has to be the one that goes on while the Go sleeps, and that nobody sets
+    [[ "${CLOCK:-}" == /proc/uptime ]] || wrong "it takes the time from ${CLOCK:-nowhere}"
+    echo "7261.93 100.00" > "${d}/uptime"; ( CLOCK="${d}/uptime"; clock; CLOCK="${d}/none"; clock; [[ "${at}" == 7261 ]] ) || wrong "it can't read the clock"
+
+    # Each word is one look: who waits, with how many sleeps, "-" for nobody. Only one and the same wait, five looks long, counts.
+    # "+60" lets a minute pass in which nobody looks
+    looks() { ( turn=0 passed=0; read -ra seen <<< "$1"; clock() { at="${passed}"; }
+        stuck() { while [[ "${seen[turn]:-}" == +* ]]; do (( passed += ${seen[turn]#+}, ++turn )); done; (( turn < ${#seen[@]} )) || exit 0; (( passed += 3 )); waits=(); [[ "${seen[turn]}" == - ]] || IFS=, read -ra waits <<< "${seen[turn]}"; (( ++turn, ${#waits[@]} )); }
         free() { printf 'unplugged '; }; watch ); }
     w="$(looks "a/1 a/1 a/1 a/1 - a/1 a/1 a/1 a/1")"; [[ -z "${w}" ]] || wrong "it unplugs too early"
     w="$(looks "a/1 - a/1 a/1 a/1 a/1 a/1 -")"; [[ "${w}" == "unplugged " ]] || wrong "it never unplugs"
     w="$(looks "a/1 b/1 c/1 d/1 e/1 f/1 g/1")"; [[ -z "${w}" ]] || wrong "many that wait one after the other count as one"
     w="$(looks "a/1 a/2 a/3 a/4 a/5 a/6 a/7")"; [[ -z "${w}" ]] || wrong "one that waits again and again counts as stuck"
     w="$(looks "a/1,b/1 b/1,c/1 b/1 d/1,b/1 b/1,a/1")"; [[ "${w}" == "unplugged " ]] || wrong "the one that is stuck is lost among others"
-    w="$(looks "$(printf 'a/1 %.0s' {1..60})")"; [[ "${w}" == "unplugged unplugged unplugged That was the 3. time"* ]] || wrong "it goes on and on: ${w}"
+    local one="a/1 a/1 a/1 a/1 a/1 - " u="unplugged " alone=$'The controls are stuck again*left alone for the next [1-9]* minutes.'
+    w="$(looks "$(printf 'a/1 %.0s' {1..60})")"; [[ "${w}" == ${u}${u}${u}${alone} && "${w}" == *" 60 minutes." && "${w}" != *alone*alone* ]] || wrong "it goes on and on, or doesn't say once that it stops: ${w}"
+    w="$(looks "${one}${one}${one}${one}+3600 ${one}")"; [[ "${w}" == ${u}${u}${u}${alone}$'\n'"${u}" ]] || wrong "the fourth within an hour isn't left alone, or the one after it isn't freed: ${w}"
+    w="$(looks "${one}${one}${one}b/1 b/1 b/1 b/1 b/1 b/1 +3600 b/1 -")"; [[ "${w}" == ${u}${u}${u}${alone}$'\n'"${u}" ]] || wrong "one that is left alone stays stuck when the hour is over: ${w}"
+    w="$(looks "${one}+1800 ${one}+1200 ${one}+900 ${one}+300 ${one}")"; [[ "${w}" == ${u}${u}${u}${u}${alone} ]] || wrong "it doesn't count the last hour, wherever it begins: ${w}"
+    w="$(looks "$(printf "${one}+28800 %.0s" {1..6})")"; [[ "${w}" == "${u}${u}${u}${u}${u}${u}" ]] || wrong "the hours asleep don't count: ${w}"
 
     # It lets go as soon as the made-up controller is unplugged. At most a few seconds, so a broken one can't hold up whoever builds this
     lets() { local k; for (( k = 0; k < 200; k++ )); do [[ ! -s "${d}/detach" ]] || { sleep "${1:-0}"; break; }; sleep .01; done; echo "8 (x) S 1" > "${d}/proc/7/task/8/stat"; }
