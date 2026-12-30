@@ -52,6 +52,11 @@ function thick(from, at, far, open, came) {
   }
 }
 const WEB = 11, CORE = [139.8, 100, 6.6, 3.4]          // the core of the stone: its middle, how long and how wide it is; it lies along the stone
+// What of the dead bat is in it, and where that lies in the finished glove, in the dots of its own picture (turned over: 248 - x). So that its pieces can be led to exactly there.
+//   fingers: the five fingers of its wing, laid back along his forearm, from the top one down: [where it's rooted, the end of its first bone, the middle of its joint, where the claw begins, its middle, the needle]. skins: the wing's skin between two of them. flesh, sinews, blood: plates by name, and their middle
+export const BAT = {fingers: [[[112, 102], [91, 96], [81, 94], [67, 90], [57, 98], [43, 115]], [[113, 108], [84, 112], [72, 111], [58, 114], [51, 120], [41, 133]], [[111, 111], [83, 125], [69, 130], [55, 133], [42, 139], [21, 150]], [[114, 113], [91, 134], [81, 142], [69, 146], [60, 151], [46, 161]], [[118, 118], [102, 143], [102, 147], [93, 153], [81, 160], [63, 172]]],
+  skins: [["fanPanel1", [92, 104]], ["fanPanel2", [87, 116]], ["fanPanel3", [92, 126]], ["fanPanel4", [102, 132]]], horns: [["fanHorn1", [71, 84]], ["fanHorn2", [102, 161]]],
+  flesh: [["tear", [153, 109]], ["fourSlit", [186, 108]]], sinews: [["tearSinews", [154, 109]], ["fourSinew", [184, 109]]], stone: ["gem", [139, 101]]}
 const shapes = (s, l) => { for (const [m, lift, p, w] of l) w ? s.line(p, w, M[m], {lift}) : s.poly(p, M[m], {flat: true, lift}) }
 /* The glove, a sheet as large as the stage, its dots where they are in the picture.
    only: names of plates or of GROUPS, "sleeve" is the bulge under the claws at the cuff. Without it everything.
