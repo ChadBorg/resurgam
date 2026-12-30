@@ -60,12 +60,12 @@ export const STANCES = {
   // as he always stands: the same numbers as in figure() below, so that he can begin from there
   still: {flies: 0, chest: [0, 0], hips: [0, 0], roll: 0, twist: [0, 0], wide: [0, 0], dip: [0, 0], tilt: [0, 0], out: [0, 0], open: [0, 0], knee: [-1, 0], edge: -4,
     R: {foot: [19, 21, 3], toes: [[-9, 2], [-2, 4.6], [5, 4], [11, .6]], light: 2.6, way: [[7.6, -62, 9.4], [13, -47, 9.8], [18, -35, 9], [18.6, -26, 7], [18.8, -16, 7]]}, L: {foot: [-13, -14, 1], toes: [[-10, .6], [-4, 3.6], [3, 4], [9, 1]], light: 1.5, way: [[-7.6, -62, 9.4], [-10.6, -47, 9.2], [-12.6, -34, 8], [-13, -26, 6.8], [-13, -17, 7]]}},
-  loaded: {flies: 24, chest: [17, 5], hips: [23, 7], roll: 9, twist: [.5, .1], wide: [-8, 6], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], edge: -1.4,
+  loaded: {flies: 24, chest: [17, 5], hips: [23, 7], roll: 9, twist: [.5, .1], wide: [-20, 9], dip: [-17, -11], tilt: [-3, 3], out: [4, -5], open: [2, 0], knee: [-1, 6], edge: -1.4,
     R: {foot: [43, 42, 1], toes: BEHIND, light: 1.6, way: [[28, -57, 9.8], [39, -45, 10], [46, -32, 9], [45, -23, 7], [43, -12, 7]]}, L: {foot: [-3, -4, 5], toes: [[-8, .6], [-3.2, 3.2], [2.6, 3.6], [7.4, .8]], light: 3.6, way: [[15, -57, 9.8], [4, -53, 10.8], [-9, -45, 10.8], [-8, -33, 7.8], [-5, -14, 6.6]]}},
-  struck: {flies: 22, chest: [-13, 17], hips: [-15, 17], roll: -12, twist: [-.55, -.3], wide: [-14, 26], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 8], edge: -1.4,
+  struck: {flies: 22, chest: [-13, 17], hips: [-15, 17], roll: -12, twist: [-.55, -.3], wide: [-17, 26], dip: [-8, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 8], edge: -1.4,
     R: {foot: [33, 42, 1], toes: BEHIND, light: .6, way: [[-2, -48, 9], [12, -37, 9], [25, -26, 7.6], [30, -20, 6.4], [37, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-18, -47, 10.4], [-28, -38, 12], [-34, -26, 11], [-31, -17, 8.6], [-26, -7, 7.8]]}},
   // he comes up a little, the leg behind him gets straight
-  spent: {flies: 9, chest: [-12, 11], hips: [-16, 9], roll: -8, twist: [-.6, -.35], wide: [-6, 12], dip: [5, -5], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], edge: -1.4,
+  spent: {flies: 9, chest: [-12, 11], hips: [-16, 9], roll: -8, twist: [-.6, -.35], wide: [-12, 12], dip: [-5, -9], tilt: [4, -2], out: [7, 1], open: [15, 10], knee: [-1, 7], edge: -1.4,
     R: {foot: [33, 42, 1], toes: BEHIND, light: .8, way: [[-4, -56, 9], [10, -42, 9], [22, -29, 7.8], [28, -21, 6.4], [36, -9, 6]]}, L: {foot: [-25, -25, 9], toes: FRONT, light: 3.4, way: [[-19, -56, 10.4], [-26, -44, 11], [-31, -30, 10.4], [-28.6, -20, 8.2], [-26, -8, 7.6]]}}}
 // On the way from one to the next: "loaded>struck:12,6,0", the feet, the hips and what's above them, each in twenty-fourths. In a real cut the feet go first, then the hips, the shoulders last. A foot that goes to another place is lifted on the way
 const mixed = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mixed(v, b[i], k)) : a + (b - a) * k, known = new Map()
