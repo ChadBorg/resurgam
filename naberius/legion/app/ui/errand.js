@@ -6,6 +6,7 @@ import {CX, GY, LIE, UNDER} from "./scene.js"
 import {set, SIT} from "./room-life.js"
 import {low} from "./tome.js"
 import {claws} from "./tear.js"
+import {slips, bites} from "./ringed.js"
 const TURN = Math.PI * 2, LAP = -34, ELBOW = [55, -54]
 export const TEAR = [66, -124], IN = [71, -117]          // where the air is torn, and where a letter hangs over his hand
 // ---- the book
@@ -39,11 +40,11 @@ export function* lays(me) {
   L.what = "under"; L.loose = 0; Object.assign(b, {edge: false}); for (const [tip, x, half, w, n] of [[8, -9, .5, [23, -29], 3], [18, -8, .4, [25, -29], 2], [36, -6, .2, [29, -30], 2], [60, -4, 0, [33, -32], 1], [80, -2, 0, [37, -36], 1]]) { Object.assign(b, {tip, x, y: LAP - low(tip)}); L.half = half; L.wrist = w; yield n }
   Object.assign(b, {tip: null, edge: true, lies: true, lean: 0, x: -1, y: LAP}); set(L, [60, -53], [47, -38], "slide"); s.sag = 4; me.onSound?.("laid"); const r = me.rand; for (let i = 0; i < 16; i++) { const d = r() < .5 ? -1 : 1; me.puff(-1 + d * 27, LAP - 1, {vx: d * (.5 + 1.3 * r()), vy: -.3 - .5 * r(), life: 9 + Math.floor(10 * r()), m: M.bone, lift: -2 + 1.6 * r(), fade: .2}) }
   yield 1; set(L, [59, -53], [50, -44], "slide"); s.sag = 3; yield 2; set(L, [59, -54], [48, -52], "rests", {loose: 4}); s.sag = 1; yield 2; s.sag = 2; for (const [e, w, n] of [[[58, -54], [42, -61], 2], [[56, -54], [31, -68], 2], [[55, -54], [21, -68], 3]]) { set(L, e, w, "rests", {loose: 4}); yield P(n) }
-  L.wrist = [20, -64]; yield 2; for (const i of [3, 2, 1, 0]) { L.loose = i; yield i > 2 ? 2 : 1 } me.onSound?.("claws")
+  L.wrist = [20, -64]; yield 2; for (const i of [3, 2, 1, 0]) { L.loose = i; yield i > 2 ? 2 : 1 } me.onSound?.("claws"); yield* slips(me)          // with the glove on his hand: that becomes his ring
 }
 // And up again: round its end, on its foot, and it springs open in his hand
 export function* opens(me) {
-  const {s} = me, b = s.book, L = s.armL; for (const i of [1, 2, 4]) { L.loose = i; yield 1 } for (const [e, w, n] of [[[55, -54], [21, -68], 2], [[56, -54], [31, -68], 2], [[58, -54], [44, -58], 2], [[59, -53], [50, -44], 1], [[60, -53], [47, -38], 1]]) { set(L, e, w, n > 1 ? "rests" : "slide", {loose: 4}); yield P(n) }
+  yield* bites(me); const {s} = me, b = s.book, L = s.armL; for (const i of [1, 2, 4]) { L.loose = i; yield 1 } for (const [e, w, n] of [[[55, -54], [21, -68], 2], [[56, -54], [31, -68], 2], [[58, -54], [44, -58], 2], [[59, -53], [50, -44], 1], [[60, -53], [47, -38], 1]]) { set(L, e, w, n > 1 ? "rests" : "slide", {loose: 4}); yield P(n) }
   Object.assign(b, {edge: false, lies: false, hot: 0, k: 0}); set(L, UNDER.elbow, [36, -34], "under"); s.mid.down = .5; for (const [tip, x, half, w, sag, n] of [[80, -2, 0, [36, -34], 3, 2], [60, -4, .1, [32, -32], 2, 2], [36, -6, .3, [28, -30], 2, 2], [16, -8, .5, [24, -29], 1, 2]]) { Object.assign(b, {tip, x, y: LAP - low(tip)}); L.half = half; L.wrist = w; s.sag = sag; yield n }
   Object.assign(b, {tip: null, edge: true, lean: 2, x: -9}); L.what = "grasp"; L.half = 0; const at = y => { b.y = y; L.wrist = [22, y] }; at(-30); yield 2; s.sag = 0; for (const y of [-33, -37, -40, -41]) { at(y); yield 2 } at(-40); yield P(5); yield* unfolds(me); me.up = false
 }
