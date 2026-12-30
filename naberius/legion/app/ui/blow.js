@@ -57,5 +57,6 @@ export const paint = (n) => { const o = at(n), id = "blow" + n; return {id, arms
 // He himself, in the state of the room
 export function stands(s, n) {
   const {stance, near, heads, hem} = at(n), none = {what: "wrings", none: 1, elbow: [150, 130], wrist: [150, 130]}; Object.assign(s, {up: 24, stands: 0, tails: 0, sag: 0, breath: 0, chest: 0, shift: null, hem, stance, near, back: null, beast: null, band: null, armL: none, armR: none})
-  for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0, tip: 0, x: 0, y: 0, turn: 0, across: 0, sneer: 0}, heads[h]); s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n)}
+  for (const h of ["left", "mid", "right"]) Object.assign(s[h], {lid: 0, jaw: 0, over: null, ear: 0, wind: 0, down: 0, look: 0, slim: 1, short: 0, tip: 0, x: 0, y: 0, turn: 0, across: 0, sneer: 0}, heads[h]); if (n > 7 && s.book) s.book = n < 10 ? {...s.book, x: (s.book.x || 0) + 9, y: (s.book.y || 0) - 3, lean: -8} : {none: true}          // he turns into it, and the book on his belt swings round behind him
+  s.mid.read = 0; s.victim = {view: "blow", light: [], paint: paint(n)}
 }
