@@ -165,6 +165,9 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
      w: 1920, h: 1080, fps: 120, codec: "hevc",
      steer: ["pad", "touch", "mouse", "keys", "text"],      // what it lets itself be steered with. Empty: look, but don't touch, and note says why
      hand: "mouse" | "pad" | "",                            // what the controller is over there just now. "": nothing to choose
+     to: "game" | "desktop" | "",                           // only the Go: where its button leads, to Game Mode or to the desktop. "": no such button
+     asks: "", changes: false,                              // asks: what would close with that, a question with Switch and Stay. changes: it's under way or not answered yet, the button waits
+     plays: false,                                          // a game surely runs over there: "Your game stays open". Not known, or only a film over the whole screen: false
      where: "desktop" | "game" | "top", sound: true, loud: false, quality: "sharp" | "even" | "quick",
      poor: false, note: ""}                                 // poor: the network doesn't keep up. note: something to know while it runs ("Your Go is locked. Unlock it here."), "" when it's over
 
@@ -176,7 +179,7 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
 | `digits` | only once, with the PC: show `digits` BIG, and `words` (where to type them). `why` is "wrong" when the ones before were mistyped: these are new ones |
 | `opening` | the first picture is on its way: begin the tear here |
 | `on` | the picture is there. Hands, buttons and sticks belong to it now, `onButton` is silent |
-| `again` | the line broke, it's tried again for ten seconds. The last picture stays; close the tear halfway, or let it flicker |
+| `again` | the line broke, it's tried again for ten seconds. The last picture stays; close the tear halfway, or let it flicker. Or the Go changes between Game Mode and its desktop: then `words` says that, and it takes up to 45 seconds |
 | `over` | it ended, or didn't work: `words`. `why` is `asleep` when the PC didn't wake up, or can't be woken from here: then `words` says why |
 
 `state().can.wake`: whether the PC could be woken from here, `state().can.far`: why not, ready to be shown instead of "it doesn't answer". Good to say before anybody presses.
@@ -186,6 +189,7 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
     Shell.onNumbers = n => {...}    // {hz: 60, ms: 8, mbit: 24.3} once a second while it's on: pictures shown, there and back, how much comes. For whoever wants to see them, never in the way
     Shell.seeing({quality: "sharp" | "even" | "quick"})     // is remembered. With the PC the picture blinks for it once. Each asks the PC for all the pictures this screen can show, only "even" (balanced) for 60 a second at most when this device is surely in another network than the PC (`Road.away`), as it is when the look begins
     Shell.seeing({monitor: true})   // only with the PC: its next monitor. What there is to say comes in `note`
+    Shell.seeing({to: "desktop"})   // only with the Go, and only where `to` leads. It does it, or `asks` first: then {to: "desktop", sure: true} is Switch, and {to: ""} is Stay. See below
     Shell.seeing({sound: false})    // here. {loud: true}: the PC's own speakers play, too (from the next look on)
     Shell.seeing({hand: "mouse"})   // the controller is a mouse over there, or itself again: {hand: "pad"}. See below
     Shell.veil(true)                // the page has something of its own over the picture (a menu, a question): touches and buttons are the page's until veil(false)
@@ -201,6 +205,8 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
     Shell.onKeyboard = k => {...}   // Y as a mouse: {away: false}: put the cursor into the field for letters, that brings Android's keyboard. {away: true}: it was there and has gone, so take the cursor out
 
 **The controller over there** is itself or a mouse (`Mouse.java`), both on the PC and on the Go. As a mouse: right stick pointer, B or R2 left button (held: pulls), X or L2 right button, left stick wheel, D-pad arrows, A Enter, SELECT Escape, Y keyboard, L1 or R1 held: slow and exact. START held for 0.6 s changes from one to the other, tapped it's a START (held back until it's let go of, together with another button it goes at once). It begins as a mouse on a desktop and as a controller in a game or while nobody knows, and changes by itself when a game begins or ends there: the PC says whether something fills its screen, the Go whether it's in Game Mode or a game of Steam's runs. What the owner chose counts more, until the look ends or that is what it would be anyway. At each change everything is let go of, the controller stays plugged in, and what is held in that moment counts only when it's pressed anew. When somebody else gets the buttons, a question comes up over the picture or A and B change places, everything that is down over there is let go of too, also the keys of a real keyboard and the buttons of a real mouse; whatever comes after that counts, because nobody here may have heard that a finger has gone. The shell lets it be felt, the pages only show it.
+
+**Game Mode and the desktop** are two worlds on the Go, and going from one to the other ends the first with everything in it, without asking any program. So the Go says what would close (a game of Steam's, the programs with a window, by their names, never a window's title), and only `sure` after that question does it; with nothing open one press is enough. While the question stands nothing that is pressed goes over there: what was held is let go of, B is Stay, and A is Switch once it has stood there for 0.6 seconds. What the Go starts with stays as it is. Its line breaks for that and comes back by itself; until then everything says "Your Go is changing to the desktop ...", nothing speaks of a broken line. If nothing comes of it, `note` says so and what to do instead; a locked desktop has to be unlocked first, because Game Mode begins without a password. Only a Go that knows this has the button.
 
 One finger taps: left. Two fingers tap: right. Two fingers move: the wheel. Hold, then move: pull. That is what the owner knows from their own REDLINE.
 

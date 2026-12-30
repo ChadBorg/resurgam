@@ -51,11 +51,12 @@ Object.assign(Main.prototype, {
   },
   // The few words that lie over the picture. They never take a touch away
   overlaid(s) {
-    const again = s?.state === "again", words = !s ? "" : again ? s.words || "The line broke. Trying once more ..." : s.note || "", key = again + words; if (this.overs === key) return; this.overs = key; clearTimeout(this.overT)
-    fill(this.words_ ||= over.appendChild(el("div")), words && el("div", {class: "slab" + (again ? " dark" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(this.words_), 8000)
+    const again = s?.state === "again", words = !s ? "" : again ? s.words || "The line broke. Trying once more ..." : s.note || "", key = again + words + !!s?.changes; if (this.overs === key) return; this.overs = key; clearTimeout(this.overT)
+    fill(this.words_ ||= over.appendChild(el("div")), words && el("div", {class: "slab" + (again ? " dark" : "") + (again && s.changes ? " gone" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(this.words_), 8000)
   },
   // What the controller is over there from now on, for a moment. When it opens a bit later, because it only finds its place then
   handed(s) {
+    if (s?.state === "again" && s.changes) { clearTimeout(this.handT); if (this.hand_) fill(this.hand_); return }       // nothing is there that it could be
     const hand = s?.state === "on" ? s.hand || "" : s?.state === "again" ? this.hand : "", was = this.hand; if (hand === was) return; this.hand = hand; clearTimeout(this.handT); const box = this.hand_ ||= over.appendChild(el("div")); fill(box); if (!hand) return
     this.handT = setTimeout(() => { fill(box, el("div", {class: "slab mode"}, hand === "mouse" ? "Mouse" : "Xbox controller", el("small", {}, key("start"), hand === "mouse" ? "held: controller" : "held: mouse"))); this.handT = setTimeout(() => fill(box), 2200) }, was ? 0 : 900)
   },

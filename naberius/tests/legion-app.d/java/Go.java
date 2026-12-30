@@ -61,7 +61,51 @@ public final class Go {
                 Check.want("it's over: a mouse", Check.until(() -> Both.hand().equals("mouse"), 6));
             }
             Check.top.tell("unsee");
+            is("none", 5);
+            Path silent = Path.of("/shared/beats.log");
+            Files.createFile(Path.of("/shared/beats"));
+            Check.want("the line falls silent while something is held", Check.until(() -> {
+                try {
+                    return Files.exists(silent) && Files.readString(silent).endsWith("over\n");
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, 180));
+            for (String l : Files.readAllLines(silent)) {
+                if (!l.equals("over")) System.out.println(l);
+                if (l.startsWith("WRONG")) Check.bad++;
+            }
+            Check.want("the Go once more", Check.top.ask("see", "head", "go").optBoolean("ok") && is("on", 15));
+            w.ask("ways", "to", "/shared/to");
+            for (boolean to = !game, back = false; ; to = !to, back = true) {       // to: Game Mode. There, and back again
+                String where = to ? "game" : "desktop", says = "Your Go is changing to " + (to ? "Game Mode" : "the desktop") + " ...";
+                Check.top.clear();
+                long begun = System.nanoTime();
+                Check.want("the button leads to the other world", Check.shell.sight.state().optString("to"), where);
+                Check.top.ask("sight", "to", where);
+                Check.want("the one world ends, and it says why", Check.until(() -> Check.shell.sight.state().optString("state").equals("again"), 10) && Check.shell.sight.state().optString("words").equals(says));
+                Check.want("the other one is seen by itself", is("on", 50) && Check.shell.sight.state().optString("where").equals(where));
+                System.out.println("      after " + (System.nanoTime() - begun) / 1000000 + " ms");
+                Check.want("and nobody spoke of a broken line", Check.top.all("sight").stream().map(m -> m.optJSONObject("with").optString("words")).filter(x -> !x.isEmpty()).distinct().toList(), "[" + says + ", The tear opens.]");
+                Check.want("its screen is whole", Check.until(() -> b.now().has("x"), 20));
+                Check.until(() -> Files.exists(Path.of("/shared/hands")), 15);
+                Thread.sleep(1500);
+                if (!back) b.list("after the change: " + (to ? "Game Mode" : "the desktop"), to ? "pad" : "mouse", to);
+                else break;
+            }
+            if (Files.exists(Path.of("/shared/programs"))) Check.want("KDE says which programs have a window: " + Files.readString(Path.of("/shared/programs")), !Files.readString(Path.of("/shared/programs")).matches("null|\\[\\]"));
+            else Check.want("KDE was never asked for its programs", false);
+            Check.top.tell("unsee");
             Check.want("closed", is("none", 5));
+            Thread.sleep(1500);
+            java.nio.file.attribute.FileTime then = Files.getLastModifiedTime(Path.of("/shared/now.json"));
+            Check.want("the program over there goes on, nobody has ended it", Check.until(() -> {
+                try {
+                    return Files.getLastModifiedTime(Path.of("/shared/now.json")).compareTo(then) > 0;
+                } catch (java.io.IOException e) {
+                    return false;                           // it's just being written
+                }
+            }, 3));
         } catch (Exception e) {
             Check.bad++;
             e.printStackTrace(System.out);
