@@ -139,3 +139,10 @@ export function bow({aim = 192, from = -130, shift = [0, -30], part = "front", t
   if (part === "front") for (const [k, out, l] of [[.035, 5, 5], [.09, 3, 3], [.13, 8, 4], [.2, 4, 6], [.27, 9, 3], [.33, 4, 3]]) { const a = aim + from * k, H = [shift[0] * k ** 1.4, shift[1] * k ** 1.4], at = r => { const [x, y] = turned([ROOT + LONG + HOLD + out, r], a); return [H[0] + x, H[1] + y] }; s.line([at(0), at(-l)], [2, 1], M.eye, {flat: true, lift: -.9 - 3 * k}) }
   return s
 }
+// Where the point stands on the stone: the shadow of the blade, a short crack it has made, and a little of its blood that runs into it. 0,0 is the point
+export function touch({pool = 1} = {}) {
+  const s = new Sheet(60, 24, 36, 12); s.line([[-20, -2.4], [-9, .4], [2, 1.4]], [1, 2.4, 3], M.dark, {flat: true, lift: -1})
+  for (const p of [[[1, 1], [6, 2], [9, 1.4], [14, 3]], [[0, 1], [-4, 4], [-3, 6]], [[6, 2], [8, 4.4]]]) { s.line(p.map(([x, y]) => [x, y + 1]), 1, M.rock, {flat: true, lift: 3}); s.line(p, 1.2, M.dark, {flat: true, lift: -2}) }
+  if (pool) { s.poly([[-6, 1], [-2, -.4], [4, 0], [7, 1.6], [3, 3.2], [-3, 3]], M.throat, {flat: true, lift: -.6}); s.line([[-3, 1.2], [2, 1]], 1, M.eye, {flat: true, lift: -1}); s.dot(10, 0, M.throat, 0, 2, 1); s.dot(-10, 3, M.throat, 0, 1, 1) }
+  return s
+}
