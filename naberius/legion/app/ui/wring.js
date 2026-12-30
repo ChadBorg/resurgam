@@ -43,7 +43,7 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
       const tip = P.at(-1); if (tip[0] > GOAL[0] - (GOAL[1] - tip[1]) * .4 && tip[1] > GOAL[1] - 14) { const k = Math.min(1, (tip[0] - GOAL[0]) / 4 + 1); P[P.length - 1] = tip.map((v, j) => v + (GOAL[j] - v) * Math.max(0, k)) }
     }
     run += .55; const at = p => p.map(v => Math.round(v * 2) / 2)
-    yield {F: F.map((v, i) => v + Math.round(shake[i])), aim, bones, loose: P.slice(1).map(at), other: hand && {elbow: hand.elbow.map(Math.round), below: hand.below, lamp: .3}, run: Math.round(run * 4) / 4, torn, clamp, spurt, ...(wound && wound.age < 5 && {gush: {age: wound.age++, kind: wound.kind, size: wound.size}}), scream: Math.round(wide * 4) / 4, wings: [wings, wings], n: n++, heads: JSON.parse(JSON.stringify(heads)), stance: stances(), ...e}
+    yield {F: F.map((v, i) => v + Math.round(shake[i])), aim, bones, loose: P.slice(1).map(at), other: hand && {elbow: hand.elbow.map(Math.round), below: hand.below, lamp: -1.6}, run: Math.round(run * 4) / 4, torn, clamp, spurt, ...(wound && wound.age < 5 && {gush: {age: wound.age++, kind: wound.kind, size: wound.size}}), scream: Math.round(wide * 4) / 4, wings: [wings, wings], n: n++, heads: JSON.parse(JSON.stringify(heads)), stance: stances(), ...e}
     shake[0] *= .4; if (jolt) jolt = Math.max(0, jolt - (jolt > 6 ? 5 : 2)); shake[1] *= .4; torn = torn > .3 ? torn - .34 : 0; wide += (.55 - wide) * .35
   }
   // it comes out of its skull by jerks, and gets stuck in between
@@ -61,14 +61,14 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
     { const at = base(b), p = P[1]; if (!last) P[1] = [p[0] + (at[0] - p[0]) * .45, p[1] + (at[1] - p[1]) * .45] } clamp = .5; hand = {elbow: elbow(Math.min(7, b - .5)), below: b > 1 ? below + 5 : -5}; to("mid", {down: 1}); yield* moment()
     // the crack
     bones = b; hand = {elbow: elbow(Math.min(7, b)), below: last ? 18 : below}; clamp = .3; torn = 1; wide = 1; spurt = [24, -14, 30, 6][b % 4]; wound = {age: 0, kind: [0, 3, 1, 3, 0, 1, 0, 1, 0][b], size: last ? 1.5 : 1 + .04 * b}; shake[0] = b % 2 ? -1 : 1; shake[1] = last ? 4 : 2; jolt = last ? 14 : 2 + (b >> 1); load = 0
-    if (last) { yield {F: F.map((v, i) => v + shake[i]), aim, bones: JOINTS, loose: null, other: {elbow: elbow(7).map(Math.round), below: 18, lamp: .3}, gush: {age: wound.age++, kind: 0, size: wound.size}, scream: 1, wings: [2, 2], stance: stances(), n: n++, last: 1, heads: JSON.parse(JSON.stringify(heads))}; break }
+    if (last) { yield {F: F.map((v, i) => v + shake[i]), aim, bones: JOINTS, loose: null, other: {elbow: elbow(7).map(Math.round), below: 18, lamp: -1.6}, gush: {age: wound.age++, kind: 0, size: wound.size}, scream: 1, wings: [2, 2], stance: stances(), n: n++, last: 1, heads: JSON.parse(JSON.stringify(heads))}; break }
     P.splice(1, 1); V.splice(1, 1); for (let i = 1; i < P.length; i++) { const k = 1 - (i - 1) / P.length; V[i][0] += (b % 2 ? -7 : -4) * k; V[i][1] += (b % 2 ? 2 : -7) * k }          // the jolt runs up through all that's still loose
     T = [GOAL[0] - 20 + 2 * b, GOAL[1] - 16]; will = .3
     to("mid", {down: .8 - .1 * b, sneer: b > 3 ? 1 : 0, lid: .3}); to("left", {jaw: .06 * b}); to("right", {jaw: .1 * b, tip: b, look: -1})
     for (let i = 0; i < GAPS[b - 1] - 1; i++) { if (i === 1) { T = GOAL; will = .5 } if (i > 0) clamp = .5; yield* moment() }
   }
   // it's a blade. Its scream is cut off, its wings go limp, his fist runs down it and lets go
-  for (let i = 0; i < 6; i++) { to("mid", {jaw: i < 2 ? .9 : 0, sneer: 0, down: 0, lid: .1}); jolt = Math.max(0, jolt - (jolt > 6 ? 4 : 2)); to("left", {jaw: 0, lip: 0, lid: .1}); to("right", {jaw: 0, look: 0, tip: 0}); yield {F, aim, bones: JOINTS, loose: null, other: {elbow: [100 + 9 * Math.max(0, i - 2), 106 + 5 * Math.max(0, i - 2)], below: 18 + 9 * Math.max(0, i - 2), lamp: .3}, scream: i < 1 ? 1 : .25, wings: i < 2 ? [2, 2] : [.6, .6], ...(wound.age < 5 && {gush: {age: wound.age++, kind: 0, size: wound.size}}), stance: stances(), whole: i, n: n++, heads: JSON.parse(JSON.stringify(heads))} }
+  for (let i = 0; i < 6; i++) { to("mid", {jaw: i < 2 ? .9 : 0, sneer: 0, down: 0, lid: .1}); jolt = Math.max(0, jolt - (jolt > 6 ? 4 : 2)); to("left", {jaw: 0, lip: 0, lid: .1}); to("right", {jaw: 0, look: 0, tip: 0}); yield {F, aim, bones: JOINTS, loose: null, other: {elbow: [100 + 9 * Math.max(0, i - 2), 106 + 5 * Math.max(0, i - 2)], below: 18 + 9 * Math.max(0, i - 2), lamp: -1.6}, scream: i < 1 ? 1 : .25, wings: i < 2 ? [2, 2] : [.6, .6], ...(wound.age < 5 && {gush: {age: wound.age++, kind: 0, size: wound.size}}), stance: stances(), whole: i, n: n++, heads: JSON.parse(JSON.stringify(heads))} }
 }
 
 // The same in his room: what he looks like comes from above, what the room does with it from here. The near bats are gone since its first scream on his finger (scares in cut.js), the far ones are awake. Every crack has its blood on the floor, its breath of wind and its sound, the last one the most of all
@@ -77,8 +77,8 @@ export function* plays(me, pictures, was = 0) {
   const {s} = me; for (const g of pictures) {
     const {heads, last, whole, n, reach, base, does, ...o} = wrings({tail: 3, ...g}), {left, mid, right} = heads; Object.assign(s.left, left, {over: null}); Object.assign(s.mid, mid, {read: 0}); Object.assign(s.right, right); const {book, ...rest} = o
     Object.assign(s, rest, {sag: 0, tails: 0, breath: 0, chest: 0}); s.book = {...s.book, turning: 0, glow: 0, edge: false, lies: false, none: false, ...book}
-    if (n === 0) me.onSound?.("scream"); does?.(me)
-    if (g.bones > was) { was = g.bones; const [x, y] = base, end = was === JOINTS; me.onSound?.("crack", was); for (let i = 0; i < (end ? 14 : 4 + (was >> 1)); i++) me.puff(x - CX - 4, y - GY + 4 * me.rand(), {vx: -.6 - (end ? 3 : 2) * me.rand(), vy: -1.6 * me.rand() - (end ? 1 : .2), g: .24, slow: .97, life: 30, m: i % 3 ? M.throat : M.eye, lift: 1, floor: GY + 4 + 8 * me.rand()}); if (end || was === 1) me.air.blows({x, y, dir: 1, k: end ? 1.5 : .5, long: 5, fast: 30, far: end ? 220 : 90}) }
+    if (n === 0) me.onSound?.("shriek"); if (n === 8) me.onSound?.("ribs"); if (n === 14) me.onSound?.("strikes"); does?.(me)
+    if (g.bones > was) { was = g.bones; const [x, y] = base, end = was === JOINTS; me.onSound?.(["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8"][was - 1]); for (let i = 0; i < (end ? 14 : 4 + (was >> 1)); i++) me.puff(x - CX - 4, y - GY + 4 * me.rand(), {vx: -.6 - (end ? 3 : 2) * me.rand(), vy: -1.6 * me.rand() - (end ? 1 : .2), g: .24, slow: .97, life: 30, m: i % 3 ? M.throat : M.eye, lift: 1, floor: GY + 4 + 8 * me.rand()}); if (end || was === 1) me.air.blows({x, y, dir: 1, k: end ? 1.5 : .5, long: 5, fast: 30, far: end ? 220 : 90}) }
     yield 1
   }
 }

@@ -155,9 +155,17 @@ function across({elbow, wrist, aim, lamp = 0}, thumb) {
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, "cut"), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]; if (thumb) return holds(s, wrist, F, "cut", 0, aim, way, true, lamp) || s
   const far = 60; s.lay(arm({elbow: [elbow[0] + far, elbow[1]], wrist: [wrist[0] + far, wrist[1]], what: "fist", way, tail: 0}), -far, 0); holds(s, wrist, F, "cut", 0, aim, way, false, lamp); return s          // far: an arm's own sheet doesn't reach across to the other side
 }
-// What one sees of the hand on his back: three of its fingers round his waist. 0,0 is where they come round it, in the picture's own direction
-export function hooked() {
-  const s = new Sheet(44, 34, 32, 17), h = hand(s, 0, 0, false); for (const f of [[[1, 4], [-3, 4.4], [-6.4, 6.4], [-9.6, 11]], [[1, .4], [-5, -.6], [-9.4, 1], [-13.6, 5.6]], [[1, -3.4], [-5, -6], [-10, -5.4], [-15, -1.6]]]) solid(s, 0, () => { h.finger(f, 3, {across: true}); h.spot(f[1][0], f[1][1] - 1, M.pelt, 3) }, {gap: 1}); return s
+// His other hand after the cut: the arm lies bent before his waist, the cuff ends beside the strap of the book, the hand is pushed through under the strap and lies on the belt, its fingers forward on his belly. Drawn before the strap, which lies over its wrist
+// Everything about it is measured from the end of the cuff, to the left and down (reference/sword/belly: from cuff to knuckles as long as from there to the tips, the fingers beside one another, the thumb a little above them)
+export function hooked({elbow, wrist}) {
+  const s = new Sheet(150, 150, 60, 135), h = hand(s, Math.round(wrist[0]), Math.round(wrist[1]), true)
+  solid(s, 0, () => {
+    h.plane([[-2, -5], [6, -6], [14, -7.4], [19, -6.6], [22, -2], [22, 5], [18, 9], [10, 8], [3, 6], [-2, 5]], -.6); h.plane([[4, -4.4], [13, -5.6], [18, -4.6], [18, -1], [10, 0], [4, 0]], 1)
+    h.finger([[18, 6.6], [23, 8], [27, 10], [30, 14.6]], 4, {across: true}); h.finger([[19, 2.8], [25.6, 3.8], [30.6, 6], [34.6, 11]], 4, {across: true}); h.finger([[19, -1.4], [26.4, -1], [32, 1], [36.6, 6]], 4, {across: true}); h.finger([[18, -5.4], [25, -5.8], [30.6, -4], [35.6, .6]], 4, {across: true})
+    h.finger([[9, -7], [14, -10.4], [18.6, -11.4], [25.6, -8.4]], 4, {across: true})
+    for (const p of [[18, -5], [19.4, -1], [19.4, 3], [18, 7]]) h.knuckle(...p); for (const y of [-3.4, .8, 5]) h.seam([[14, y * .8], [19, y]])
+  }, {gap: 3})
+  s.lay(arm({elbow, wrist, what: "fist", way: [wrist[0] - elbow[0], wrist[1] - elbow[1]]}), 0, 0); return s
 }
 // His whole arm with it. way: which way the sleeve comes to the wrist
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, ...o} = {}) {          // other: his second hand, that comes across to it

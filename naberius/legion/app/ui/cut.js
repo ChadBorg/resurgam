@@ -43,6 +43,7 @@ export function* cuts(me, {hold = 66} = {}) {
   const {s} = me; me.hush("left", "mid", "right", "armR"); s.wicks = {...s.wicks}
   me.flock.filter(b => b.r.x > 0 && b.mode === "hang").forEach((b, i) => me.run((function* () { yield 5 + 2 * i; b.wake = 1 })()))
   for (const n of TIME) {
+    if (n === 3.7) me.onSound?.("cloth"); if (n === 14) me.onSound?.("sings"); if (n === 26) me.onSound?.("slices")
     if (n === 3.7) me.air.blows({x: CX + 90, y: GY - 40, dir: -1, k: .4, long: 7, fast: 24, far: 260})          // drawing it back he takes the air with him
     if (n === STILL - 4) me.air.blows({x: CX + 40, y: GY - 60, dir: 1, k: 2.2, long: 6, fast: 34, far: 190})          // the near ones lie down first, those on the wall a picture later
     if (n === 30.1) s.wicks["5,1"] = "spark"
