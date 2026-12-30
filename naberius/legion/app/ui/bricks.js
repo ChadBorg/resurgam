@@ -45,11 +45,13 @@ export const step = (b, v, quiet, more = 0) => { const l = Math.round(b.base + v
 // What lies between the bricks: mortar, a little lighter where it's still whole, with crumbs, and black where it has fallen out
 export const mortar = (x, y) => { const v = cloud(x * .05 + 60, y * .08 + 20, 2); return v > .56 ? 0 : v > .44 ? 1 : grain(x, y) > .8 ? 3 : 2 }
 // The whole wall at rest as numbers of tones into t. top, foot: so many rows above and below belong to the buttons
-export function lay(t, {top = 30, foot = 30} = {}) {
-  const quiet = y => y < top || y >= H - foot; for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) t[i] = Math.min(quiet(y) ? 1 : 2, mortar(x, y))
-  for (const b of BRICKS) { const f = face(b); for (let y = Math.max(0, -b.y); y < b.h && b.y + y < H; y++) for (let x = Math.max(0, -b.x); x < b.w && b.x + x < W; x++) { const v = f[y * b.w + x], Y = b.y + y; if (v < 9) t[Y * W + b.x + x] = step(b, v, quiet(Y), stain(b.x + x, Y)) } }
+// In bites: a brick has to be worn once, and that takes its time
+export function* lays(t, {top = 30, foot = 30} = {}) {
+  const quiet = y => y < top || y >= H - foot; for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { t[i] = Math.min(quiet(y) ? 1 : 2, mortar(x, y)); if (x === W - 1 && y % 12 === 11) yield }
+  for (const b of BRICKS) { if (b.id % 6 === 5) yield; const f = face(b); for (let y = Math.max(0, -b.y); y < b.h && b.y + y < H; y++) for (let x = Math.max(0, -b.x); x < b.w && b.x + x < W; x++) { const v = f[y * b.w + x], Y = b.y + y; if (v < 9) t[Y * W + b.x + x] = step(b, v, quiet(Y), stain(b.x + x, Y)) } }
   for (const b of BRICKS) if (b.out > 0) for (let x = 1; x < b.w + 1; x++) for (const [y, n] of [[b.h, 2], [b.h + 1, 2], [b.h + 2, 1]]) { const X = b.x + x, Y = b.y + y; if (X >= 0 && X < W && Y >= 0 && Y < H) t[Y * W + X] = Math.max(0, t[Y * W + X] - n) }          // what stands out throws a shadow on the ones below
 }
+export function lay(t, o) { for (const _ of lays(t, o)); return t }
 // Water has run down from some joints, and where something burned there's soot, widest a hand above the fire: that's where the talismans hung that aren't there any more
 const SOOT = [[112, 148, 13, 26]], WET = [[66, 56, 5, 46], [112, 107, 6, 50], [238, 95, 5, 60], [181, 134, 4, 34]]
 export function stain(x, y) {
