@@ -22,22 +22,24 @@ const fingers = (p, F, bare) => { for (const f of F) {
   if (!bare) { p.l("K", f, 3.2, 2.4, 3); p.l("P3", f, 1.6, 1, 3); continue } p.l("K", f, 2.4, 2, 4); p.l("C1", f, 1.2, 1, 4) } }
 //   and when steel has gone through its hand: three large bones, the middle one snapped, and behind them one red surface. Nothing small. k: 1 they stand out, 0 they lie round the stone
 const shard = (p, [x, y], [u, v], w) => { const l = Math.hypot(u - x, v - y) || 1, e = (u - x) / l, n = (v - y) / l, G = q => q.map(([d, h]) => [x + e * d - n * h, y + n * d + e * h]); p.p("K", G([[-2, -w - 1.6], [3, -w - 2.4], [4.6, -w * .7 - 1], [l + 2.4, -1], [l + 2.4, 1], [2, w + 1.6], [-2, w + 1.2]])); p.p("C1", G([[-1, -w], [2.4, -w - 1.2], [3.8, -w * .7], [l + .6, -.6], [l + .6, .4], [1.4, w], [-1, w * .6]])); p.p("C2", G([[-1, -w], [2.4, -w - 1.2], [3.8, -w * .7], [l * .4, -.6], [0, 0]])) }
-//   the hand itself, in the moment the barrel goes through its palm: it hangs on the steel like a glove on a stick, the back of it towards us, its fingers straight down side by side. Only the first one is snapped off to the front before it hangs. Dark, with its skin on; the red stays where the steel comes out, and nothing is white but the claws. n: 0 spread as it was, 1 broken. sway: they swing
+//   its hand is a third smaller than his and thin, and the pull has skinned it: red flesh, sinews and claws. His are black, so nobody can take it for one of his
+const digits = (p, G) => {
+  for (const {q, tip} of G) { p.l("H1", q, 5, 4.4); p.l("H1", [q[2], tip], 4, 2.4) } for (const {q, tip} of G) { p.l("K", q, 3.8, 3.2); p.l("K", [q[2], tip], 3.2, 2) }
+  for (const {q, tip} of G) { p.l("M1", q, 2.4, 1.8); p.l("M2", moved(q, -.4, 0), 1.2, 1); p.l("C1", [q[2], tip], 1.8, 1) }
+}
+const back_ = (p, palm, light, G) => { p.l("H1", [...palm, palm[0]], 3); digits(p, G); p.l("K", [...palm, palm[0]], 1.6); p.p("M1", palm); p.p("M2", light); for (const {q} of G) p.l("T1", [lerp(q[0], light[0], .7), q[0], lerp(q[0], q[1], .6)], 1) }
+//   the hand itself, in the moment the barrel goes through its palm: it hangs on the steel like a glove on a stick, the back of it towards us, its fingers straight down side by side. n: 0 spread as it was, 1 broken. sway: they swing
 const broken = (p, [x, y], n, sway = 0) => {
-  const at = ([u, v]) => [x + u, y + v], palm = [[-1.6, -7], [2.6, -7.6], [6.4, -5], [7.4, 1], [6.8, 7.4], [3, 9.4], [-2, 9], [-3.4, 4], [-2.6, -1]].map(at)
-  const F = [[[5.4, 7], [6.4, 11], [6.8, 16], 2.8, [8, 6]], [[2.2, 8.4], [2.6, 15], [2.4, 22.4], 3, [-4, 6]], [[-1.4, 7.4], [-1.8, 14], [-2, 20.4], 3, [-9, -4]], [[-2.4, 4.6], [-8.8, 6.6], [-8.6, 16], 2.8, [-7, -19]]].map(([a, b, c, w, far]) => { const e = [lerp(c[0] + far[0], c[0], n) + sway * n, lerp(c[1] + far[1], c[1], n)], m = lerp(lerp(a, e, .5), b, n), l = Math.hypot(e[0] - m[0], e[1] - m[1]) || 1; return {q: [a, m, e].map(at), tip: at([e[0] + 4 * (e[0] - m[0]) / l, e[1] + 4 * (e[1] - m[1]) / l]), w} })
-  p.l("H1", [...palm, palm[0]], 2); for (const {q, tip, w} of F) { p.l("H1", q, w + 2); p.l("H1", [q[2], tip], w + 1, 2) }
-  p.p("P2", palm)
-  for (const {q, tip, w} of F) { p.l("K", q, w + 1.2); p.l("P2", q, w, w - .4); p.l("P3", moved(q, -.4, 0), w * .55, w * .5); p.l("K", [q[2], tip], w, 1.6); p.l("C1", [q[2], tip], 1.8, 1); p.r("PR", q[1][0] - .9, q[1][1] + 1, q[1][0] - .9, q[1][1] + 2); p.l("K", [[q[1][0] - w / 2, q[1][1]], [q[1][0] + w / 2, q[1][1]]], 1) }
-  p.p("P3", [[-.6, -5.6], [2.6, -6.2], [5, -4], [4.6, -1], [0, -1.6]].map(at))
-  p.p("K", [[-3.4, -5.6], [-.4, -5.4], [.8, -2], [.6, 2.6], [-.8, 5], [-3.8, 4.6]].map(at)); p.p("M1", [[-3, -4.8], [-1, -4.4], [0, -1.6], [-.2, 2], [-1.2, 4], [-3.2, 3.8]].map(at))
+  const at = ([u, v]) => [x - 1 + u, y + v]
+  const G = [[[3.6, 4.4], [5.8, 9], [6.4, 13.4], [6, 1]], [[1.2, 5.4], [1.8, 11], [2, 16.6], [-2, 3]], [[-1.6, 5.4], [-2.4, 10.6], [-2.6, 15], [-6, -4]], [[-3.8, 3.4], [-7, 6.2], [-7.4, 11.4], [-5, -13]]].map(([a, b, c, far]) => { const e = [lerp(c[0] + far[0], c[0], n) + .7 * sway * n, lerp(c[1] + far[1], c[1], n)], m = lerp(lerp(a, e, .5), b, n), l = Math.hypot(e[0] - m[0], e[1] - m[1]) || 1; return {q: [a, m, e].map(at), tip: at([e[0] + 3.4 * (e[0] - m[0]) / l, e[1] + 3.4 * (e[1] - m[1]) / l])} })
+  back_(p, [[-3, -6], [2.6, -6.2], [4.6, -3.6], [4.8, 2.6], [3.6, 5.4], [-3, 5.6], [-4.4, 2]].map(at), [[1.4, -5], [3.6, -3], [3.6, 0], [1.6, 1]].map(at), G)
+  p.p("K", [[-4.6, -5], [-1, -5], [.4, -2], [.4, 2.4], [-1, 4.6], [-4.8, 4.6]].map(at)); p.l("B2", [[-1, -5], [.4, -2], [.4, 2.4], [-1, 4.6]].map(at), 1)
 }
 //   the same hand while its arm is torn out: stretched as far as it goes, its four fingers spread with their claws, every one of them taut. F: the three fingers of the wing it was, the fourth lies between the last two
 const splayed = (p, [x, y], [f, g, h]) => {
-  const at = ([u, v]) => [x + u, y + v], palm = [[3.4, -4], [-1, -5.6], [-5.6, -4.8], [-8, -1], [-7, 3.4], [-3, 6], [2, 5], [3.6, 2]].map(at), G = [[[-4.6, -3.6], f], [[-7, -1.4], g], [[-6.6, 2], null], [[-3, 4.6], h]].map(([a, q]) => { const A = at(a), e = q ? q.at(-1) : [lerp(g.at(-1)[0], h.at(-1)[0], .4) - 1.6, lerp(g.at(-1)[1], h.at(-1)[1], .56)], l = Math.hypot(e[0] - A[0], e[1] - A[1]) || 1, u = [(e[0] - A[0]) / l, (e[1] - A[1]) / l], bow = e[1] < A[1] ? -1 : 1, m = [lerp(A[0], e[0], .5) - 1.4 * bow * -u[1], lerp(A[1], e[1], .5) - 1.4 * bow * u[0] * -1]; return {q: [A, m, e], tip: [e[0] + 4.4 * u[0], e[1] + 4.4 * u[1]], m} })
-  p.l("H1", [...palm, palm[0]], 2); for (const {q, tip} of G) { p.l("H1", q, 5, 4.2); p.l("H1", [q[2], tip], 4, 2) }
-  p.p("P2", palm); for (const {q, tip, m} of G) { p.l("K", q, 4, 3.2); p.l("P2", q, 2.8, 2.2); p.l("P3", moved(q, -.2, -.5), 1.4, 1); p.l("K", [q[2], tip], 2.8, 1.6); p.l("C1", [q[2], tip], 1.8, 1); p.r("PR", m[0] - .5, m[1] - .5, m[0] + .5, m[1] + .5) }
-  p.p("P3", [[2, -3], [-1, -4.4], [-5, -3.6], [-6.6, -1], [-5.6, 2], [-3, -.6], [1, -.8]].map(at))
+  const at = ([u, v]) => [x + u, y + v], near = ([u, v]) => [x + .8 * (u - x), y + .8 * (v - y)]
+  const G = [[[-3, -3], f.at(-1)], [[-5, -1], g.at(-1)], [[-4.4, 1.6], [lerp(g.at(-1)[0], h.at(-1)[0], .45) - 2, lerp(g.at(-1)[1], h.at(-1)[1], .56)]], [[-2, 3.6], h.at(-1)]].map(([a, far]) => { const A = at(a), e = near(far), l = Math.hypot(e[0] - A[0], e[1] - A[1]) || 1, u = [(e[0] - A[0]) / l, (e[1] - A[1]) / l], d = e[1] < A[1] ? 1.2 : -1.2; return {q: [A, [lerp(A[0], e[0], .5) + d * u[1], lerp(A[1], e[1], .5) - d * u[0]], e], tip: [e[0] + 3.4 * u[0], e[1] + 3.4 * u[1]]} })
+  back_(p, [[2.4, -3], [-1, -4.2], [-4.4, -3.4], [-5.8, -.6], [-5, 2.6], [-2, 4.4], [2, 3.6]].map(at), [[1, -2], [-1, -3.2], [-3.8, -2.6], [-3.4, .4]].map(at), G)
 }
 const bones = (p, F, k, snap) => {
   const [up, mid, low] = F, [x, y] = up[0], far = f => lerp(f[4], lerp(f[2], f[3], .3), k), A = far(up), B = far(low), M = lerp([x, y], A, .7), N = lerp([x, y], B, .7), C = [x - 4.6 * k - 1, y + 1]
@@ -189,7 +191,7 @@ export function forging({z = shape(SIZE), aim = 0, size = 1, jawAt = HEAD, deg =
   if (raw) stump(b, jawAt, raw); if (bald) skull2(b, {...z, jaw: jawAt, head: z.head * skull}, cock, lit, deg)
   if (!chest) { spine || bare >= 0 ? torso(body, 0) : torso(body); if (breaks) presses(body, breaks); else if (!wander) jewel(body) } else if (!shut) flaps(b, z, chest)
   // the arm: first alive, then pulled out straight with the barrel growing in it, at last only bone and sinew
-  if (arm === 1 && skin > 0) web(b, {...wing, skin}); if (tube) comes(s, z, out, arm === 1 ? wing.W[0] : 99, {tube, top, step: top}, gem); if (arm === 1) sleeve(b, z, P, wing.W[0], thick, back)
+  if (arm === 1 && skin >= .5) web(b, {...wing, skin}); if (tube) comes(s, z, out, arm === 1 ? wing.W[0] : 99, {tube, top, step: top}, gem); if (arm === 1) sleeve(b, z, P, wing.W[0], thick, back)
   if (chest) { const [d0, d1, y, h] = z.drum, m = (d0 + d1) / 2, l = Math.min(1.2, swell); drum2(b, shut ? z.drum : [Math.round(lerp(m - 1, d0, l)), Math.round(lerp(m + 1, d1, l)), y, Math.round(lerp(1, h, l))], load); if (open) gate(b, open) }
   if (hole) stone2(b, z, {gem}); if (arm === 2) elbow2(b, z)
   if (!arm) { limb(b, [wing.S, wing.E], 4.6, 3.4, 0); limb(b, [wing.E, wing.W], 3.6, 2.4, 0); b.l("K", [wing.W, [wing.W[0] + 1, wing.W[1] - 4.4]], 2.8, 2); b.l("C2", [wing.W, [wing.W[0] + 1, wing.W[1] - 4]], 1.4, 1) }
