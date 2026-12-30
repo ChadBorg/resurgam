@@ -5,7 +5,9 @@ import {LIT, ROW, stones, TALL} from "./wall.js"
 import {MAT, Sheet, smooth, grain, soft, cloud} from "./paint.js"
 import {stone, abgr} from "./stone.js"
 // The switches. on: false, and the wall is as it was. pulls: false, and the spine hangs there and stands still, whoever goes through the names
-export const SPINE = {on: true, pulls: true}
+// sounds: whether one hears it, the owner's own switch in the settings. It's kept with the names as spells, in the page's own store
+let heard = null; const reads = () => { try { return JSON.parse(localStorage.getItem("rattle")) !== false } catch { return true } }
+export const SPINE = {on: true, pulls: true, get sounds() { return heard ??= reads() }, set sounds(v) { heard = !!v; try { localStorage.setItem("rattle", JSON.stringify(heard)) } catch { /* then until the app closes */ } }}
 // The middle of the spine, where the candle's corner stands beside it, and where the stone behind the chosen name begins and how long it is
 export const MIDDLE = 80, CANDLE = 77, STONE = 87, LONG = 186
 // How the chain goes: one step, the end of the list, and the run while the stick is held. late: ms from one bone to the next, never more than last for the furthest. swing: how fast a bone swings, 62 is 100 ms to and fro. calm: how soon
@@ -131,7 +133,7 @@ export class Spine {
   loose() { const c = this.chain; if (!c?.taut) return; c.taut = 0; c.still = false; this.wakes() }
   crumbs(way, t) { const y = this.joint(Math.max(0, this.row)); for (let i = 0; i < 7; i++) { const r = k => grain(++this.count || (this.count = 1), k); this.dust.push({x: MIDDLE - 12 + 24 * r(1), y: y + (way > 0 ? -4 : 16) - 30 * r(7), vx: (r(2) - .5) * 14, vy: 4 + 14 * r(3), t: t + 60 * r(4), long: 200 + 170 * r(5), c: r(6)}) } }
   // Bone on bone, below in the cave: that's where the sounds are
-  knock(loud) { Shell.tell?.({bone: Math.round(loud * 100) / 100}) }
+  knock(loud) { if (SPINE.sounds) Shell.tell?.({bone: Math.round(loud * 100) / 100}) }
   moves(t) {
     const {main, chain} = this, G = main.geo, dt = this.busy ? clamp(t - this.t, 0, 60) : 8, spot = main.spot(), L = main.list, list = main.zone !== "rail", less = this.stands; this.t = t; let busy = false
     const row = list && spot ? Math.round((spot[1] + 3 - G.head) / ROW) : -1, i = list && spot && main.page.count() ? L.i : -1
