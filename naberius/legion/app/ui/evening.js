@@ -1,5 +1,5 @@
 // When his big scene comes, and what ends it: a bat pesters him, he shoots it, and out of its bones his gun becomes the grand staff. What happens in it is in fury.js (the gun) and in fused.js (the staff).
-// About once a day at most (has.js, calendar.js). At the end of a round he sits down with the ring still on his hand. Then he opens his book and reads on with it, and out of that it begins.
+// About once a day at most (has.js, calendar.js). At the end of a round he sits down with the ring still on his hand and his book shut on his lap, and there it begins. When it's over he opens his book and reads on.
 // Both halves have a line of their own that keeps them out (PLAYS). If one of the two is missing the other doesn't come either: a shot without an ending, or a staff out of nothing, is worse than an evening on which he only reads.
 import {has} from "./has.js"
 import {calendar} from "./calendar.js"
@@ -8,7 +8,6 @@ import {el, slip} from "./dom.js"
 import {cloud} from "./paint.js"
 import {W, H} from "./scene.js"
 import {RATE} from "./play.js"
-export const READS = 60          // so many pictures he reads with the ring on before it begins
 export const AWAY = 12          // so many it takes until nothing of it is seen any more when somebody wants him: half a second
 const NONE = /^(none|over)$/, GLOWS = [0xff1c1674, 0xff265ac0, 0xff48a0ff]          // the last three pictures of a dot that burns away: dark red, ember, flame (ABGR, as in ImageData)
 export class Evening {
@@ -26,7 +25,7 @@ export class Evening {
   // The whole of it, from the moment he sits there with the ring on until he reads again. It's over in the picture in which somebody wants him, wherever it is just then
   *plays() {
     const c = this.cave, l = c.life, me = this; this.on = true; this.shot = false; this.days.began(); let n = 0
-    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { yield 20; yield* E.opens(l); yield* E.resumes(l); yield READS; yield* me.gun.plays(l, o); if (me.shot) yield* me.staff.fuses(l, o) })()
+    const o = {called: () => me.wanted(), shot: bat => { if (me.shot) return; me.shot = true; me.has.shot(bat) }}, g = (function* () { yield 20; yield* me.gun.plays(l, o); if (!me.shot) return; yield* me.staff.fuses(l, o); yield 40; yield* E.opens(l); yield* E.resumes(l) })()
     try {
       for (;;) { if (this.wanted()) return this.breaks(l, g, n); const r = g.next(); if (r.done) break; for (let i = r.value || 1; i > 0; i--) { yield 1; n++; if (!this.on) return; if (this.wanted()) return this.breaks(l, g, n) } }
       if (this.shot) this.days.whole("gun"); else l.sits(); Shell.log?.(`evening whole ${n}`)
