@@ -44,6 +44,8 @@ export function poses(n) {
   if (n >= T.sees && n < T.goes + 4) { const u = n - T.sees; o.tip = u < 4 ? 4 : u < 6 ? 12 : u < 8 ? 20 : 26; o.look = 0; o.mid = u > 11 ? -1 : 0; if (n > T.goes) { o.tip = 14; o.mid = 0 } } o.snow = n > T.back + 50 ? 1 : 0; return o
 }
 const turned = n => (n < T.turns + 3 || n >= T.sits - 3 ? .45 : n < T.turns + 6 || n >= T.sits - 6 ? .85 : 0)
+// Out here it shakes its head one time less before it bites: nothing bright may come and go more than three times a second in one place, and those are teeth. What comes next begins with the pose it has just then
+const FROM = 44, LAST_SHAKE = 9, calms = function* (l, g) { let kept = null; for (;;) { const r = g.next(); if (r.done) return r.value; const b = l.s.beast, i = b ? b.t - FROM : -1; if (i === LAST_SHAKE) kept = b.pose; if (i > LAST_SHAKE && i < 17) { b.pose = kept; continue } yield r.value } }
 export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.held = []; this.air = []; this.cut = []; this.told = new Set(); this.mirror = new Map(); this.flakes = this.snow(dice(seed + 77)) }
   get l() { return this.c.life }
@@ -113,7 +115,7 @@ export class Below {
     // Where to with it? Onto the seat behind him, without looking. A gust comes across, and when it's past he stands turned to the side, his hands on his back
     b.none = true; l.run((function* () { for (const [i, [e, w, x, y]] of hides.entries()) { me.tome = {x, y, lean: -2 - i}; set(a, e, w, "hang"); yield 3 } yield 3; b.one = false; for (const [e, w] of [[[54, -51], [51, -31]], [[55, -51], [55, -30]], [[55, -51], [56, -29]]]) { set(a, e, w, "hang"); yield 2 } })())
     // What goes with him is no staff: it breaks out of the ice, and out of itself, and round his finger. The same as ever, only it's too cold to take long over it
-    yield* quick(grasps(l), 1.5); this.frees(); const H = yield* quick(becomes(l), at => (at > 77 && at <= 101 ? 1 : at > 104 && at < 146 ? 1.3 : 2.2)); m.look = 0; m.down = 0; Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); void H; for (const [e, w, what, n, roll = 0] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [72, -69], "cramp", 2], [[60, -57], [72, -61], "cramp", 2, 76], [[58, -55], [66, -56], "lift", 2], [[56, -52], [61, -40], "hang", 2], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll}); yield n }
+    yield* quick(grasps(l), 1.5); this.frees(); const H = yield* quick(calms(l, becomes(l)), at => (at > 77 && at <= 105 ? 1 : at > 104 && at < 146 ? 1.3 : 2.2)); m.look = 0; m.down = 0; Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); void H; for (const [e, w, what, n, roll = 0] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [72, -69], "cramp", 2], [[60, -57], [72, -61], "cramp", 2, 76], [[58, -55], [66, -56], "lift", 2], [[56, -52], [61, -40], "hang", 2], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll}); yield n }
     yield* wait(T.turns); this.tome = null; Object.assign(s, {away: true, seat: {}, stands: null, up: 0}); this.skates = true
     // One of them isn't asleep
     yield* wait(T.sees - 14); const o = l.flock[3]; l.stop("bat3"); Object.assign(o, {sway: 0, push: 0, nod: 0, turn: 0, yawn: 0, ear: 0, shiver: 0}); o.wake = .5; yield 5; o.wake = 1; yield* wait(T.sees + 22); o.wake = 0; yield 3; o.wake = 1; yield 14; o.nod = 1; yield 6; o.nod = 0
@@ -133,22 +135,23 @@ export class Below {
     try { this.draws(st, s, n, k) } finally { if (!this.dry) { st.layers.rock = this.was.rock; st.ramp = this.was.ramp } }
   }
   draws(st, s, n, k) {
-    const {part, sprite, finish, start} = st, had = ["part", "sprite", "finish", "start"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, makes = new Map(), snow = R(3 * lies(n)); let g = -1, front = false, own = false; const later = []
+    const {part, sprite, dot, finish, start} = st, had = ["part", "sprite", "dot", "finish", "start"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, makes = new Map(), snow = R(3 * lies(n)); let g = -1, front = false, own = false, wet = false, cap = null; const later = []          // wet: the wax that runs over a group just now comes in dots right after its picture (drip.js) and waits with it. cap: the snow on it comes after that
     const flames = s.flames, glow = s.glow, F = s.flames.map((f, i) => this.held[i]?.f || f), G = s.glow.map((f, i) => this.held[i]?.g || f)
-    const last = () => { if (front) return; front = true; own = true; if (!away(n)) me.him(st, n); own = false; for (const a of later) sprite.call(st, ...a) }
+    const last = () => { if (front) return; front = true; own = true; if (!away(n)) me.him(st, n); own = false; for (const a of later) (a[0] >= 0 ? dot : sprite).call(st, ...a) }, caps = () => { const c = cap; cap = null; c?.() }
     const thick = lies(n) > .1; st.part = function (key, make, once) { const line = thick && !own && /^(beast|ring)/.test(key), p = line ? part.call(this, "own5o" + key, () => lined(make()), once) : part.call(this, key, make, once); p.key = key; makes.set(key, make); return p }
     st.start = function () { start.call(this); if (n >= T.snow) { me.falls(st, true); own = true; if (away(n) && me.skates) me.him(st, n); own = false } }
+    st.dot = function (...a) { return wet && !own && g >= 0 && g < 2 && !front ? later.push(a) : dot.apply(this, a) }
     st.sprite = function (p, x, y, o) {
-      const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o)
+      const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o); caps(); wet = key.startsWith("wax")
       const put = (...a) => (g >= 0 && g < 2 && !front && /^(wax|fl(?!y)|spark)/.test(key) ? later.push(a) : sprite.call(this, ...a))          // the two large groups in front stand before him, those on the ledges behind
       if (me.leaf && key.startsWith("arm") && !o?.flip) { const j = R((me.leaf.k || 0) * 4) % 4; sprite.call(this, part.call(this, "own5leaf" + j, () => leaf(j)), CX + me.leaf.x, GY + me.leaf.y) }
       if (me.tome && key.startsWith("figure")) { const b = me.tome; sprite.call(this, part.call(this, "own5tome" + b.lean, () => carried({k: 1, lean: b.lean})), CX + b.x, GY - 24 + b.y - (s.up || 0) + 24) }
       if (key === "feet") return          // the frost has filled them
       if (key.startsWith("wax")) { g = Math.floor(key.split(",")[2] / 7); if (g > 5 && g < 8) last() }
       if (/^(fl(?!y)|spark)/.test(key) && me.held[g]) { const t = clamp((n - STOPS[g] - 12) / 12); if (t > 0) { const j = R(t * 4) / 4; if (j) return put(part.call(this, "own5f" + j + key, () => frozen(makes.get(key)(), j)), x, y, o) } }
-      put(p, x, y, o); if (snow && /^(wax|chair|skull|staff|edge)/.test(key) && !(key.startsWith("edge") && !s.away)) { const make = makes.get(key), c = part.call(this, "own5w" + snow + key, () => snowed(make(), snow, key.length)); put(c, x, y, o) }
+      put(p, x, y, o); if (snow && /^(wax|chair|skull|staff|edge)/.test(key) && !(key.startsWith("edge") && !s.away)) { const make = makes.get(key), c = part.call(this, "own5w" + snow + key, () => snowed(make(), snow, key.length)); if (wet) cap = () => put(c, x, y, o); else put(c, x, y, o) }
     }
-    st.finish = f => { last(); own = true; me.gust(st, n); me.breathes(st); me.falls(st, false); own = false; finish.call(st, me.light(f, k)) }
+    st.finish = f => { caps(); wet = false; last(); own = true; me.gust(st, n); me.breathes(st); me.falls(st, false); own = false; finish.call(st, me.light(f, k)) }
     try { s.flames = F; s.glow = G; draw(st, s) } finally { s.flames = flames; s.glow = glow; for (const [j, mine, v] of had) if (mine) st[j] = v; else delete st[j] }
   }
   him(st, n) {
@@ -170,7 +173,7 @@ export class Below {
     if (k > .02) lamps.unshift({x: 156, y: -46, z: 130, r: 250, k: 1.05 * k, own: 1}); return {...f, lamps: lamps.slice(0, 24), pale: f.pale * (1 - .4 * k), from: n >= T.frost && n < T.end - 12 ? "box" : f.from}
   }
   // The line he cut stays in the stone, until the app is opened the next time
-  leaves() { return {paint: (st, s) => { const {start} = st, own = Object.hasOwn(st, "start"); st.start = function () { start.call(this); this.sprite(this.part("own5line", line), CX, GY) }; try { draw(st, s) } finally { if (own) st.start = start; else delete st.start } }, drops() {}} }
+  leaves() { this.drops(); return {paint: (st, s) => { const {start} = st, own = Object.hasOwn(st, "start"); st.start = function () { start.call(this); this.sprite(this.part("own5line", line), CX, GY) }; try { draw(st, s) } finally { if (own) st.start = start; else delete st.start } }, drops() {}} }
   drops() { const st = this.c.stage; if (!this.gl || !st) return; for (const t of [this.layer, this.ramp]) if (t) st.g.deleteTexture(t); this.layer = this.ramp = null; this.now = null }
 }
 // The same drawing with the black of the cave round it: before snow and sky his bones would be lost

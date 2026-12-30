@@ -3,7 +3,7 @@
 import fs from "node:fs"
 import vm from "node:vm"
 const src = fs.readFileSync(process.argv[2], "utf8"), code = src.slice(src.indexOf("<script>") + 8, src.lastIndexOf("</script>"));
-let seed = +(process.argv[3] || 29); const runs = +(process.argv[4] || 3000), rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = n => Math.floor(rnd() * n);
+let seed = +(process.argv[3] || 29); const runs = +(process.argv[4] || 3000), rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 2147483648, pick = n => Math.floor(rnd() * n);
 function world() {
     const on = {}, hears = {}, far = {held: new Set(), pad: 0, out: false}; let clock = 1000, every = [];
     const any = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => 0 : any(), set: () => true, apply: () => any(), construct: () => any()});

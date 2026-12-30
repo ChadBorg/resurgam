@@ -33,12 +33,12 @@ final class Carrier {
         String id, kind, where, name, sha = "", ref = "", stamp = "", to = "app:", why = "", words = "";       // why, words: what an old one waits here for
         long size, done, next, time;                    // time: the file's own, in milliseconds, 0 if nobody knows it
         double made;
-        boolean share, reported;
+        boolean share, reported, work;                  // work: a Claude sent it for its work, so it goes to the workshop
         int changed, tries;                             // so often it became another file while it was copied; so often it was fetched for nothing
         final Halt halt = new Halt();
 
         JSONObject note() {
-            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share, "why", why, "words", words, "tries", tries, "next", next, "time", time);
+            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share, "why", why, "words", words, "tries", tries, "next", next, "time", time, "work", work);
         }
 
         static Load read(JSONObject o) {
@@ -59,6 +59,7 @@ final class Carrier {
             l.tries = o.optInt("tries");
             l.next = o.optLong("next");
             l.time = o.optLong("time");
+            l.work = o.optBoolean("work");
             return l;
         }
     }
@@ -244,6 +245,7 @@ final class Carrier {
                 l.size = f.optLong("size");
                 l.sha = f.optString("sha");
                 l.time = (long) (f.optDouble("time", 0) * 1000);
+                l.work = !f.optString("work").isEmpty();
                 l.made = System.currentTimeMillis() / 1000.0;
                 add(l);
             }
@@ -596,7 +598,7 @@ final class Carrier {
             }
             long missing = missing(l, hidden);
             if (missing > 0) throw new No(507, "full", full(l, missing));
-            if (l.ref.isEmpty()) l.ref = phone.begin(Text.clean(l.name), hidden);
+            if (l.ref.isEmpty()) l.ref = phone.begin(Text.clean(l.name), hidden, l.work);
             synchronized (this) {
                 write();
             }
@@ -641,7 +643,7 @@ final class Carrier {
             halt.stop();
             if (pull != null) pull.stop();
         }
-        String name = phone.finish(l.ref, Text.clean(l.name), hidden ? 0 : old ? own(l.time) : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + name;
+        String name = phone.finish(l.ref, Text.clean(l.name), hidden ? 0 : old ? own(l.time) : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + (l.work ? "Workshop/" : "") + name;
         synchronized (this) {
             loads.remove(l.id);
             if (unlinked) return;

@@ -14,19 +14,24 @@ import android.os.PowerManager;
 
 import org.json.JSONObject;
 
-/** What the device feels of the world around it, for the cave: how bright the room is, how warm it is itself, how full, whether it hangs on the charger, and whether the owner has it save the battery. Android tells it when it changes, and only while somebody looks. */
+/** What the device feels of the world around it, for the cave: how bright the room is, how warm it is itself, how full, whether it hangs on the charger and is really charged by it, and whether the owner has it save the battery. Android tells it when it changes, and only while somebody looks. The other devices want to know of the battery, too: that alone is heard as long as the line to the PC is open. */
 final class Room extends BroadcastReceiver implements SensorEventListener, PowerManager.OnThermalStatusChangedListener {
     interface Hears {
         void sense(JSONObject what);
+
+        /** Current has begun or ceased to go into the battery. */
+        default void power() { }
     }
 
     private final Context app;
     private final Handler main;
     private final Hears hears;
-    private boolean on;
+    private boolean on, line, hangs;
     private float lux = -1;
     private int heat, percent = -1;
     private boolean plugged, saver;
+    private volatile String charging;           // null: nobody has asked Android yet
+    private volatile int status = -1;           // as Android says it, for dump()
     private String told = "";
 
     Room(Context app, Handler main, Hears hears) {
@@ -47,9 +52,8 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
             Sensor light = m.getDefaultSensor(Sensor.TYPE_LIGHT);
             if (light != null) m.registerListener(this, light, 500000, main);
             saver = p.isPowerSaveMode();
-            IntentFilter power = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-            power.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
-            app.registerReceiver(this, power, null, main);
+            if (hangs) tell();                      // it's known already how the battery is
+            hang();
             try {
                 p.addThermalStatusListener(this);
             } catch (RuntimeException e) {          // a device that doesn't tell how warm it is
@@ -57,7 +61,7 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
             }
         } else {
             m.unregisterListener(this);
-            app.unregisterReceiver(this);
+            hang();
             try {
                 p.removeThermalStatusListener(this);
             } catch (RuntimeException e) {
@@ -66,9 +70,49 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
         }
     }
 
+    /** Whether the battery is to be heard though nobody looks. Only on the main thread. */
+    void line(boolean yes) {
+        line = yes;
+        hang();
+    }
+
+    /** One receiver for both. Android says at once how it stands, and then whenever it changes. */
+    private void hang() {
+        if ((on || line) == hangs) return;
+        hangs = !hangs;
+        if (hangs) {
+            IntentFilter power = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            power.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            app.registerReceiver(this, power, null, main);
+        } else {
+            app.unregisterReceiver(this);
+            charging = null;
+        }
+    }
+
+    /** "1": current goes into the battery. "0": it doesn't, on the charger or not: it's full, or something holds it back. "": Android doesn't know. null: nobody listens just now. From any thread. */
+    String charging() {
+        return charging;
+    }
+
+    /** The same out of what Android says. Being plugged in isn't enough for that, and isCharging() isn't either: it says yes to a full one, too. At 100 % it's only held there, whatever Android calls that. */
+    static String charging(Intent i) {
+        switch (i.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)) {
+            case BatteryManager.BATTERY_STATUS_CHARGING: return i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) < i.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ? "1" : "0";
+            case BatteryManager.BATTERY_STATUS_DISCHARGING:
+            case BatteryManager.BATTERY_STATUS_NOT_CHARGING:
+            case BatteryManager.BATTERY_STATUS_FULL: return "0";
+            default: return "";
+        }
+    }
+
+    String dump() {
+        return "battery " + percent + " %, " + (plugged ? "plugged in" : "not plugged in") + ", status " + status;
+    }
+
     private void tell() {
         if (!on) return;
-        JSONObject now = Text.object("lux", lux < 0 ? null : (Object) Math.round(lux), "heat", heat, "battery", percent < 0 ? null : (Object) percent, "plugged", plugged, "saver", saver);
+        JSONObject now = Text.object("lux", lux < 0 ? null : (Object) Math.round(lux), "heat", heat, "battery", percent < 0 ? null : (Object) percent, "plugged", plugged, "charging", "1".equals(charging) ? Boolean.TRUE : "0".equals(charging) ? Boolean.FALSE : null, "saver", saver);
         if (now.toString().equals(told)) return;
         told = now.toString();
         hears.sense(now);
@@ -99,6 +143,10 @@ final class Room extends BroadcastReceiver implements SensorEventListener, Power
         int all = i.getIntExtra(BatteryManager.EXTRA_SCALE, 0), have = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         percent = all > 0 && have >= 0 ? have * 100 / all : -1;
         plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        String was = charging;
+        charging = charging(i);
         tell();
+        if (!charging.equals(was)) hears.power();
     }
 }

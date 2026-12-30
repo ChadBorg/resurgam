@@ -183,8 +183,12 @@ public final class Check {
 
     /** Android ends the app from one moment to the next. */
     static void killed() throws Exception {
-        Shell old = shell;
         fake = fake.killed();
+        dead(shell, world);
+    }
+
+    /** What is left of it here does nothing and says nothing to the PC any more. */
+    static void dead(Shell old, World world) throws Exception {
         old.line.link("", 0, null);
         world.ask("hang");
         old.on(() -> {
@@ -245,23 +249,30 @@ public final class Check {
         fake = new Fake(new File(top, "app"), new File(args[0]), new File(args[0], "ui"));
         try (World w = new World(Arrays.copyOfRange(args, 2, args.length))) {
             world = w;
-            for (String part : System.getProperty("parts", "sounds tally papers link looks pieces far copies breaks away sent fresh mouse sights stick shown one asleep swiped end").split(" ")) {
+            for (String part : System.getProperty("parts", "rings fire sounds tally papers link rows looks charging pieces far copies breaks away sent failed fresh renewal mouse sights stick ways shown one asleep swiped end").split(" ")) {
                 System.out.println("--- " + part);
                 switch (part) {
+                    case "rings": Embers.rings(new File(top, "rings")); break;
+                    case "fire": Embers.fire(new File(top, "fire")); break;
                     case "link": link(); break;
                     case "tally": tally(); break;
+                    case "rows": rows(); break;
                     case "looks": looks(); break;
+                    case "charging": charging(); break;
                     case "pieces": pieces(); break;
                     case "far": far(); break;
                     case "copies": copies(); break;
                     case "breaks": breaks(); break;
                     case "away": away(); break;
                     case "sent": sent(); break;
+                    case "failed": failed(); break;
                     case "fresh": fresh(); break;
+                    case "renewal": renewal(); break;
                     case "papers": papers(); break;
                     case "sights": sights(); break;
                     case "mouse": mouse(); break;
                     case "stick": stick(); break;
+                    case "ways": ways(); break;
                     case "shown": shown(); break;
                     case "one": one(); break;
                     case "asleep": asleep(); break;
@@ -315,6 +326,97 @@ public final class Check {
         want("both pages hear it", until(() -> low.all("state").stream().anyMatch(m -> m.optJSONObject("with").optBoolean("online")), 3));
         want("the news come to both, whole at first", until(() -> !low.all("news").isEmpty() && !Check.top.all("news").isEmpty(), 5) && Check.top.all("news").get(0).optJSONObject("with").optBoolean("all"));
         want("the key isn't in anything the pages heard", !(Check.top.heard + "" + low.heard + shell.state()).contains(new String(fake.key)));
+    }
+
+    /** What waits for its turn in a page outlives the page, and the app. */
+    static void rows() throws Exception {
+        top.tell("row", "row", "above");
+        low.tell("row", "row", "below");
+        want("as long as both pages are there, nobody gets the other one's", taken(top) + "" + taken(low), "[][]");
+        top.ask("hello");
+        want("the page above was loaded anew: whoever asks first takes over what it had, once", taken(low) + "" + taken(top), "[above][]");
+        killed();
+        reborn();
+        want("the app ends before the page has said how it goes on: both are still there", taken(top) + "" + taken(low), "[above, below][]");
+        top.tell("row", "row", "all of it");
+        until(() -> fake.kept("rows").contains("all of it"), 2);
+        killed();
+        reborn();
+        shell.on(() -> shell.gone(shell.stage.first));
+        want("one that asks in vain takes nothing away", taken(low) + "" + taken(low), "[all of it][]");
+        low.tell("row", "row", "");
+        want("nothing waits any more: nothing stays", taken(low) + "" + fake.kept("rows"), "[]");
+        killed();
+        reborn();
+        want("also after the next start", taken(top) + "" + taken(low), "[][]");
+    }
+
+    private static java.util.List<String> taken(Leaf page) throws Exception {
+        java.util.List<String> all = new ArrayList<>();
+        JSONArray a = Text.list(page.ask("rows"), "rows");
+        for (int i = 0; i < a.length(); i++) all.add(a.optString(i));
+        java.util.Collections.sort(all);
+        return all;
+    }
+
+    /** A device as the page is told of it. */
+    private static JSONObject seen(String head) {
+        JSONArray all;
+        try {
+            all = Text.list(top.call("GET", "/look", null), "devices");
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        for (int i = 0; i < all.length(); i++) if (all.optJSONObject(i).optString("head").equals(head)) return all.optJSONObject(i);
+        return new JSONObject();
+    }
+
+    /** Whether current goes into a battery: the Go's reaches the page, and this one's the PC, both without asking for everything anew. */
+    static void charging() throws Exception {
+        want("as long as the line is open Android is to say when it changes", fake.power);
+        want("the PC knows it of this one", until(() -> seen("thor").opt("charging") == Boolean.FALSE, 5));
+        want("a Go that doesn't say: that's no answer", seen("go").has("charging") + " " + seen("go").isNull("charging"), "true true");
+        world.ask("supply", "capacity", 70, "status", "Discharging");
+        world.ask("off", "who", "go");
+        world.ask("on", "who", "go");
+        want("the Go's battery", until(() -> seen("go").optInt("battery") == 70 && seen("go").opt("charging") == Boolean.FALSE, 20));
+        halt();
+        int before = top.all("news").size(), states = top.all("state").size();
+        long begun = System.nanoTime();
+        world.ask("supply", "capacity", 70, "status", "Charging");
+        want("it's put on the charger: the page hears that there's something new within a few seconds", until(() -> top.all("news").size() > before, 8));
+        System.out.println("      after " + (System.nanoTime() - begun) / 1000000 + " ms");
+        want("and it reads what", seen("go").opt("charging"), Boolean.TRUE);
+        int now = top.all("news").size();
+        fake.charging = "1";
+        shell.power();
+        want("this one is: the PC knows it at once", until(() -> seen("thor").opt("charging") == Boolean.TRUE, 2));
+        halt();
+        want("nothing was asked for anew for that, and the line never counted as broken", top.all("news").subList(before, top.all("news").size()).stream().noneMatch(m -> m.optJSONObject("with").optBoolean("all")) && top.all("state").size() == states);
+        want("and the page wasn't told what it knows itself", top.all("news").size(), now);
+        Shell.apart = 2500;
+        fake.charging = "0";
+        for (int i = 0; i < 5; i++) shell.power();
+        halt();
+        want("it changes again so soon: that waits", seen("thor").opt("charging"), Boolean.TRUE);
+        want("and then it's said by itself", until(() -> seen("thor").opt("charging") == Boolean.FALSE, 4));
+        Shell.apart = 15000;
+        fake.charging = "";
+        shell.power();
+        world.ask("old", "yes", true);
+        want("an older PC doesn't know the word: the page hears of its devices as before", until(() -> seen("go").optString("head").equals("go"), 20) && !seen("go").has("charging"));
+        want("and the line is there again", until(() -> shell.state().optBoolean("online"), 20));             // it was gone for a moment, and is only asked for again after a pause
+        fake.charging = "1";
+        shell.power();
+        halt();
+        want("and nothing breaks when it's told", shell.state().optBoolean("online"));
+        world.ask("old", "yes", false);
+        want("the newer one is back", until(() -> seen("thor").opt("charging") == Boolean.TRUE, 20));
+    }
+
+    /** A moment in which nothing should happen. */
+    private static void halt() throws InterruptedException {
+        Thread.sleep(700);
     }
 
     static void looks() throws Exception {
@@ -1154,6 +1256,109 @@ public final class Check {
         return new JSONObject();
     }
 
+    /** What this device has handed in for the PC's list of what didn't work. */
+    static List<JSONObject> onList() {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            for (JSONObject d : each(shell.line.ask("GET", "/failed", (JSONObject) null, 5, new Halt()).optJSONArray("days")))
+                for (JSONObject l : each(d.optJSONArray("lines"))) if (l.optString("head").equals("thor") && !l.optString("kind").equals("copy")) out.add(l);
+        } catch (Away | No e) {
+            // not there
+        }
+        return out;
+    }
+
+    static int times(String kind) {
+        return onList().stream().filter(l -> l.optString("kind").equals(kind)).mapToInt(l -> l.optInt("times")).sum();
+    }
+
+    static Throwable from(Throwable t, Object... places) {
+        StackTraceElement[] s = new StackTraceElement[places.length / 2];
+        for (int i = 0; i < s.length; i++) s[i] = new StackTraceElement((String) places[2 * i], "run", "x", (Integer) places[2 * i + 1]);
+        t.setStackTrace(s);
+        return t;
+    }
+
+    static void failed() throws Exception {
+        // what is written down of an error: its kind and a place of ours, never its words
+        Throwable deep = from(new NullPointerException("Maria.txt"), "java.util.List", 3, "org.resurgam.legion.Files$Shelf$2", 77, "org.resurgam.legion.Shell", 5);
+        want("the kind and the place", String.join(" ", Slips.place(deep)), "NullPointerException Files.java:77");
+        want("what is deepest down has begun it", String.join(" ", Slips.place(from(new IllegalStateException("Maria", deep), "org.resurgam.legion.Shell", 9))), "NullPointerException Files.java:77");
+        want("down there is nothing of ours: the place further up", String.join(" ", Slips.place(from(new IllegalStateException(from(new IOException("Maria"), "java.io.File", 4)), "org.resurgam.legion.Shell", 9))), "IOException Shell.java:9");
+        want("nothing of ours at all, and no name", String.join(" ", Slips.place(from(new RuntimeException() { }, "android.os.Looper", 4))), "- -");
+        Throwable a = from(new IOException("a")), b = from(new IOException("b", a));
+        a.initCause(b);
+        want("each has begun the other: it comes to an end", Slips.place(a)[0], "IOException");
+
+        File at = File.createTempFile("broke", ".txt");
+        at.delete();
+        Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+        List<String> then = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> then.add(e.getMessage()));
+        Slips.watch(at);
+        for (int i = 0; i < 2; i++) {
+            Thread t = new Thread(() -> {
+                throw new IllegalStateException("Maria");
+            });
+            t.start();
+            t.join();
+        }
+        Thread.setDefaultUncaughtExceptionHandler(was);
+        want("what ends the app is noted, and goes on to Android", then, List.of("Maria", "Maria"));
+        String noted = new String(java.nio.file.Files.readAllBytes(at.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        want("without its words", noted.contains("Maria") + " " + noted.matches("(\\d+ IllegalStateException Check\\.java:\\d+\n){2}"), "false true");
+        try (java.io.FileWriter w = new java.io.FileWriter(at, true)) {
+            w.write("\nhalf a li\n99999999999999999999 X Y\n5 6 7 8\n7 - -\n9 Cut");
+        }
+        JSONArray n = Slips.noted(at);
+        want("read once, what is damaged is left out", n.length() + " " + n.optJSONObject(0).optString("error") + " " + n.optJSONObject(2) + " " + at.exists() + " " + Slips.noted(at).length(), "3 IllegalStateException " + Text.object("why", "broke", "error", "", "place", "", "at", 7L) + " false 0");
+        try (java.io.FileWriter w = new java.io.FileWriter(at)) {
+            w.write("x".repeat(20001));
+        }
+        Slips.note(at, deep, 5);
+        want("one that breaks off all the time doesn't fill anything", at.length(), 20001L);
+        at.delete();
+
+        // and it gets to the PC's list
+        long hour = System.currentTimeMillis() - 3600_000;
+        killed();
+        fake.broke = new JSONArray().put(Text.object("why", "frozen", "at", hour)).put(Text.object("why", "broke", "error", "NullPointerException", "place", "Files.java:77", "at", hour)).put(Text.object("why", "nonsense", "at", hour));
+        reborn();
+        want("what ended the app is on the PC's list", until(() -> times("closed") == 2, 10));
+        String wall = java.time.Instant.ofEpochMilli(hour).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString().substring(0, 16);
+        want("with the time it had here", onList().stream().filter(l -> l.optString("kind").equals("closed")).map(l -> l.optString("last").substring(0, 15)).distinct().toList(), List.of(wall.substring(0, 15)));
+        shell.slips.add("sight", "broken", "", "", "box", System.currentTimeMillis());
+        word();
+        want("a picture that broke off", until(() -> times("sight") == 1, 5));
+        shell.slips.add("sight", "broken", "", "", "box", System.currentTimeMillis());
+        word();
+        want("once more on the same day: the same line, twice", until(() -> times("sight") == 2, 5) + " " + onList().stream().filter(l -> l.optString("kind").equals("sight")).count(), "true 1");
+        killed();
+        reborn();
+        word();
+        want("the app is new: nothing is told twice", times("closed") + " " + times("sight"), "2 2");
+
+        // the PC is away, then an older one that knows no such list
+        world.ask("old", "yes", true);
+        until(() -> shell.state().optBoolean("online"), 15);
+        shell.slips.add("other", "broke", "IOException", "Shell.java:5", "", System.currentTimeMillis());
+        word();
+        want("an older PC: the news still come, and it waits here", shell.state().optBoolean("online") + " " + fake.kept.get("failed").contains("Shell.java:5"), "true true");
+        killed();
+        world.ask("old", "yes", false);
+        reborn();
+        want("as soon as the PC knows the list it has it", until(() -> times("other") == 1, 15));
+        for (int i = 0; i < 250; i++) shell.slips.add("other", "broke", "IOException", "Shell.java:" + (100 + i), "", System.currentTimeMillis());
+        want("never more than 200 lines here", new JSONArray(fake.kept.get("failed")).length(), 200);
+        word();
+        want("and the PC takes them", until(() -> onList().stream().filter(l -> l.optString("kind").equals("other")).count() > 150, 10));
+        killed();
+        fake.kept.put("failed", "[{\"id\":7},null,\"x\"");
+        reborn();
+        shell.slips.add("other", "broke", "", "", "", System.currentTimeMillis());
+        want("a damaged list here: a new one begins", new JSONArray(fake.kept.get("failed")).length(), 1);
+    }
+
     /** The app hears the PC's word once more, as it does at least every fifty seconds. */
     static void word() throws Exception {
         int n = top.all("news").size();
@@ -1188,6 +1393,9 @@ public final class Check {
         word();
         want("less is missing: the words say so", until(() -> how("sent.bin").contains("Make 20 MB more room"), 5));
         want("without saying it aloud", said("sent.bin", "waiting") + said("sent.bin", "going"), 0L);
+        world.ask("write", "at", "go:/Downloads/bench.png", "seed", 26, "size", 700_000);
+        world.ask("send", "at", "go:/Downloads/bench.png", "work", true);
+        want("a Claude's own file waits for room as well", until(() -> how("bench.png").startsWith("failed"), 15));
         shell.on(() -> {
             shell.seen(shell.stage.first, false);
             shell.seen(shell.stage.second, false);
@@ -1207,6 +1415,9 @@ public final class Check {
         want("room again: it comes by itself", until(() -> landed("sent.bin").isFile() && how("sent.bin").startsWith("done"), 15));
         want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
         want("with its own date", landed("sent.bin").lastModified() / 1000, 1500000000L);
+        want("what a Claude sent for its work lies in the workshop, also after the app was killed", until(() -> landed("Workshop/bench.png").isFile() && how("bench.png").startsWith("done"), 15) && !landed("bench.png").exists());
+        want("whole", sum(landed("Workshop/bench.png")), world.ask("sum", "at", "go:/Downloads/bench.png"));
+        want("the page finds it there, and the PC knows where", named("bench.png").optString("at") + " " + until(() -> kept("bench.png").optJSONObject("at").has("thor"), 5) + " " + kept("bench.png").optJSONObject("at").optString("thor"), "thor:/Download/Legion/Workshop/bench.png true thor:/Download/Legion/Workshop/bench.png");
         want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
 
         // it's here, and the word about it is lost on the way
@@ -1455,6 +1666,89 @@ public final class Check {
         return out;
     }
 
+    /** The PC with its keeper, and one that is newer for both. how: see world.py. */
+    private static int both(int number, Object... how) throws Exception {
+        fake.number = number;
+        fake.may = true;
+        anew();
+        JSONObject o = Text.object(how);
+        Text.put(o, "do", "renewal");
+        Text.put(o, "number", number);
+        Text.put(o, "next", number + 1);
+        Text.put(o, "size", 3_300_000);
+        Text.put(o, "away", 3);
+        if (world.ask(o) != Boolean.TRUE || !until(() -> shell.state().optBoolean("online"), 30)) throw new IOException("the PC doesn't come");
+        Thread.sleep(500);
+        top.clear();
+        return number + 1;
+    }
+
+    /** What the page "Version" has said about it since then, each once. */
+    private static List<String> words() {
+        List<String> all = new ArrayList<>();
+        for (JSONObject m : top.all("state")) {
+            String s = m.optJSONObject("with").optJSONObject("version").optString("words");
+            if (!s.isEmpty() && !all.contains(s)) all.add(s);
+        }
+        return all;
+    }
+
+    private static int number() {
+        try {
+            return (int) world.ask("number");
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** The whole way: the app and the PC are both on the old number, and both have a new one. The real PC with its keeper, the real app, one press. */
+    static void renewal() throws Exception {
+        if (shell == null || !shell.line.linked()) {
+            if (shell == null) begin();
+            top.ask("hello");
+            top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
+        }
+        int n = both(20);
+        String words = top.ask("update", "what", "look").optString("words");
+        want("one press, and the app has its new one", words + lies() + words(), Fresh.name(n) + " is ready.[Legion-" + n + ".apk][]");
+        int m = n;
+        want("then the PC puts in its own, without another press", until(() -> number() == m, 30));
+
+        // a PC from before this: it ends as soon as its own files are there
+        n = both(n + 1, "rude", true);
+        words = top.ask("update", "what", "look").optString("words");
+        List<String> said = words();                    // it may end just before its answer is out, too
+        want("a PC up to 1.3.0 ends right after its answer: that's said, and the same press is enough", words + lies() + (!said.isEmpty() && Arrays.asList(Fresh.QUIET, Fresh.BACK).containsAll(said) ? "" : said), Fresh.name(n) + " is ready.[Legion-" + n + ".apk]");
+        want("and it's on the new one", number(), n);
+        n = both(n + 1, "rude", true, "slow", 2);
+        words = top.ask("update", "what", "look").optString("words");
+        want("it ends before it has even answered: the same", words + lies() + words().contains(Fresh.QUIET) + number(), Fresh.name(n) + " is ready.[Legion-" + n + ".apk]true" + n);
+
+        // nobody presses anything
+        for (boolean rude : new boolean[] {false, true}) {
+            n = both(n + 1, "rude", rude, "looks", 4);
+            int k = n;
+            want("by itself" + (rude ? ", with a PC up to 1.3.0" : "") + ": the app gets its new one, not ten minutes later", until(() -> step().equals("ready"), 30) && lies().toString().equals("[Legion-" + n + ".apk]"));
+            want("and the PC its own", until(() -> number() == k, 30) && words().stream().noneMatch(w -> w.startsWith("The new version didn't")));
+        }
+        world.ask("renewal");
+
+        // the line breaks in the middle: it goes on from there
+        fake.number = n + 1;
+        anew();
+        world.ask("fresh", "number", n + 2, "size", 6_000_000);
+        world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
+        until(() -> shell.state().optBoolean("online"), 30);
+        world.ask("count");
+        words = top.ask("update", "what", "look").optString("words");
+        int through = ((JSONObject) world.ask("count")).optInt("through");
+        want("broken off in the middle: it goes on by itself, and not from the beginning", words + lies() + (through < 8_000_000 ? "" : through), Fresh.name(n + 2) + " is ready.[Legion-" + (n + 2) + ".apk]");
+        world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
+        fake.number = 7;
+        anew();
+        until(() -> shell.state().optBoolean("online"), 12);
+    }
+
     /** The app is closed and opened again. */
     static void anew() throws InterruptedException {
         shell.on(() -> {
@@ -1475,7 +1769,7 @@ public final class Check {
             top.ask("link", "code", (String) world.ask("pair"), "at", "127.0.0.1:" + world.port);
         }
         until(() -> shell.state().optBoolean("online"), 12);
-        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "failed", 0, "why", "", "reason", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
+        want("nothing new: only what this one is", version().toString(), Text.object("number", 1, "date", "2026-12-29", "there", 0, "may", true, "returns", false, "proven", false, "step", "", "part", 0, "wanted", false, "words", "", "away", false, "moment", false, "failed", 0, "why", "", "reason", "", "waits", false, "new", new JSONArray(), "brought", new JSONArray(), "open", false).toString());
         want("what people read", Fresh.name(1) + " " + Fresh.name(9) + " " + Fresh.name(10) + " " + Fresh.name(15) + " " + Fresh.name(20) + " " + Fresh.name(100) + " " + Fresh.name(213), "1.0.1 1.0.9 1.1.0 1.1.5 1.2.0 2.0.0 3.1.3");
         want("said so when asked", top.ask("update", "what", "look").toString(), Text.object("ok", true, "words", "Nothing newer. This is 1.0.1.").toString());
         world.ask("reach", "yes", false);
@@ -1483,6 +1777,7 @@ public final class Check {
         want("the PC itself doesn't get to the new ones: then nobody knows, and that's what it says", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("reach", "yes", true);
         world.ask("off", "who", "box");
+        Fresh.patience = 1000;                          // it may just be putting its own new version in, so it isn't given up at once
         why = Away.words("silent") + " Wake it, then check again.";
         want("nor when the PC is off, and that isn't anything broken", top.ask("update", "what", "look").toString(), Text.object("ok", false, "words", "Nobody knows if there is a newer one. " + why, "why", why, "away", true).toString());
         world.ask("on", "who", "box");
@@ -1493,8 +1788,9 @@ public final class Check {
         until(() -> !shell.stage.first.seen, 2);
         want("not allowed to open itself again: the page knows", version().optBoolean("returns", true), false);
         fake.returns = true;
+        top.clear();
         shell.on(() -> shell.seen(shell.stage.first, true));
-        want("allowed: the page hears of it as soon as they are back, though the other screen was there all the time", until(() -> last(top, "state").optJSONObject("version").optBoolean("returns"), 2));
+        want("allowed: the page hears of it as soon as they are back, though the other screen was there all the time", until(() -> lastVersion(top).optBoolean("returns"), 2));
         fake.returns = false;
 
         // it comes over 1.0.2, with everything that one kept, word for word
@@ -1519,7 +1815,7 @@ public final class Check {
         want("Android's page opens all the same, and the owner didn't switch it on", fake.asked.contains("permit") && !no.optBoolean("ok") && no.optString("words").contains("Android's page"));
         fake.allows = true;
         want("the owner did: and the PC is asked at once", top.ask("update", "what", "may").optString("words"), "Nothing newer. This is 1.0.1.");
-        want("the page knows that, too", last(top, "state").optJSONObject("version").optBoolean("may"));
+        want("the page knows that, too", until(() -> lastVersion(top).optBoolean("may"), 2));
         want("nothing to be put in either", top.ask("update", "what", "now").optString("words"), "Nothing newer. This is 1.0.1.");
 
         fake.asked.clear();
@@ -1573,12 +1869,26 @@ public final class Check {
         world.ask("fresh", "number", 5, "size", 6_000_000);
         until(() -> shell.state().optBoolean("online"), 12);
         world.ask("count");
-        world.ask("bend", "how", Text.object("rate", 3_000_000, "cut", 2_500_000));
+        world.ask("bend", "how", Text.object("rate", 1_500_000));
+        Leaf page = top;
+        Thread press = new Thread(() -> {
+            try {
+                page.ask("update", "what", "look");
+            } catch (InterruptedException e) {
+                // the test is over
+            }
+        });
+        press.start();
+        until(() -> version().optInt("part") > 20, 10);
+        world.ask("bend", "how", Text.object("dead", true));
+        want("the PC is gone in the middle: it's tried again, and that's what it says", until(() -> version().optBoolean("moment"), 5) ? version().optString("words") + step() : "", Fresh.BACK + "fetching");
+        want("it stays away: nothing of it stays", until(() -> step().isEmpty(), 10) && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come. ") && version().optBoolean("away") && !version().optBoolean("moment"));
+        press.join();
         r = top.ask("update", "what", "look");
-        want("broken off in the middle: nothing of it stays", !r.optBoolean("ok") && lies().isEmpty() && version().optString("words").startsWith("The new version didn't come. ") && version().optBoolean("away") && r.optBoolean("away"));
-        world.ask("bend", "how", Text.object("rate", 0, "cut", 0));
-        until(() -> shell.state().optBoolean("online"), 12);
-        want("the next time it's whole", top.ask("update", "what", "look").optString("words").equals("1.0.5 is ready.") && !version().optBoolean("away") && lies().toString().equals("[Legion-5.apk]"));
+        want("nor does anybody know anything", !r.optBoolean("ok") && r.optBoolean("away") && !version().optBoolean("moment"));
+        world.ask("bend", "how", Text.object("rate", 0, "dead", false));
+        want("the PC is back: it comes by itself, whole, and not ten minutes later", (until(() -> step().equals("ready"), 20) ? "" : version().toString()) + version().optString("words") + version().optBoolean("away") + lies(), "false[Legion-5.apk]");
+        Fresh.patience = 60_000;
 
         world.ask("fresh", "number", 1, "size", 1000);
         want("the PC has only an old one all of a sudden: what lies here is still ready, and not \"nothing newer\"", top.ask("update", "what", "look").toString() + step() + lies(), Text.object("ok", true, "words", "1.0.5 is ready.") + "ready[Legion-5.apk]");
@@ -1731,7 +2041,19 @@ public final class Check {
     }
 
     /** The controller as a mouse, by itself: what goes out for what comes in, by a clock that is turned by hand. */
+    /** Apollo drops what it doesn't allow a device without a word: so nothing is offered that goes nowhere, and it is said. */
+    static void rights() {
+        String all = "[\"pad\",\"touch\",\"mouse\",\"keys\",\"text\"]", allow = " On the PC, on Apollo's page, pick Thor under the devices and allow it everything.";
+        want("a PC that doesn't say what it takes, and one that takes everything", Sight.steers(-1) + Sight.lacks(-1) + Sight.steers(0x1f00) + Sight.lacks(0x1f00), all + all);
+        want("Apollo takes no keys: they aren't offered, and it says so", Sight.steers(0xf00) + Sight.lacks(0xf00), "[\"pad\",\"touch\",\"mouse\"]Keys don't reach your PC yet: no typing, no arrows." + allow);
+        want("no mouse", Sight.lacks(0x1700), "The mouse doesn't reach your PC yet." + allow);
+        want("only the controller", Sight.steers(0x100) + Sight.lacks(0x100), "[\"pad\"]Your PC doesn't take the mouse and keys from this Thor yet." + allow);
+        want("no finger and no pen: a finger is a mouse then, and nothing is missed", Sight.steers(0x1900) + Sight.lacks(0x1900), "[\"pad\",\"mouse\",\"keys\",\"text\"]");
+        want("nothing at all", Sight.steers(0x3) + Sight.lacks(0x3), "[]You can look, but not touch yet." + allow);
+    }
+
     static void mouse() throws Exception {
+        rights();
         final List<String> out = new ArrayList<>();
         final double[] way = new double[4];
         final long[] t = {1000000000L};
@@ -2103,6 +2425,148 @@ public final class Check {
         world.ask("place", "how", new JSONObject());
     }
 
+    /** What the controller did over there, without anything else. */
+    private static String pads() {
+        try {
+            return pressed().lines().filter(x -> x.startsWith("16 ")).reduce((a, b) -> a + "\n" + b).orElse("");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String way(String what) {
+        return shell.sight.state().optString(what);
+    }
+
+    /** What the pages were told while it was no picture, one after the other, each once. */
+    private static String meanwhile(Leaf page) {
+        return page.all("sight").stream().map(m -> m.optJSONObject("with")).filter(s -> !s.optString("state").equals("on")).map(s -> s.optString("state") + ": " + s.optString("words")).distinct().collect(java.util.stream.Collectors.joining(" | "));
+    }
+
+    /** The button that changes the Go between Game Mode and the desktop. */
+    static void ways() throws Exception {
+        final String yours = "Your Go is changing to ", game = yours + "Game Mode ...", desktop = yours + "the desktop ...";
+        final String runs = "Portal 2 is still running on your Go. It closes when you switch, and what isn't saved is gone.";
+        world.ask("place", "how", new JSONObject());
+        world.ask("ways");
+        world.ask("write", "at", "go:/.local/share/Steam/steamapps/appmanifest_620.acf", "hex", Text.hex(Text.bytes("\"AppState\"\n{\n\t\"name\"\t\t\"Portal 2\"\n}\n")));
+        top.ask("see", "head", "go");
+        want("on the desktop the button leads to Game Mode", until(() -> sight().equals("on"), 10) && way("to").equals("game") && way("asks").isEmpty() && hand().equals("mouse"));
+        top.clear();
+        top.ask("sight", "to", "game");
+        want("nothing gets lost: one press, and it says so at once", until(() -> way("note").equals(game) || way("words").equals(game), 2));
+        want("the new picture comes by itself", until(() -> sight().equals("on") && way("where").equals("game"), 15) && way("to").equals("desktop") && way("note").isEmpty());
+        want("and until then nobody was told of a broken line", meanwhile(top), "again: " + game + " | opening: The tear opens.");
+        want("it's a controller there", hand(), "pad");
+        want("asked once, with the word that doesn't change what the Go starts with", world.ask("ways"), "switch-to-game-mode");
+
+        want("in Game Mode, and no game runs", way("plays"), "false");
+        world.ask("game", "on", true);
+        want("the page hears that one runs now, so it can say that it stays open", until(() -> way("plays").equals("true"), 6) && hand().equals("pad"));
+        top.ask("sight", "to", "desktop");
+        want("a game runs: it asks first, and names it", until(() -> way("asks").equals(runs), 5) && sight().equals("on"));
+        want("both pages have the question", last(low, "sight").optString("asks").equals(runs) && last(top, "sight").optString("asks").equals(runs));
+        top.ask("sight", "to", "");
+        want("Stay: it's gone, and nothing has happened", way("asks") + way("note") + world.ask("ways") + way("where"), "game");
+        // The controller while it asks: a game is running over there, and none of this is meant for it
+        shell.sight.pad(4, 0, 0, 0, 0, 0, 255);
+        until(() -> pads().endsWith("16 00000004" + "0".repeat(18) + "ff"), 2);
+        String before = pads();
+        top.ask("sight", "to", "desktop");
+        until(() -> way("asks").equals(runs), 5);
+        shell.sight.pad(1, 0, 0, 0, 0, 0, 0);
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("what was held is let go of when it asks, and an A that was already on its way is no Switch", until(() -> pads().equals(before + "\n16 " + "0".repeat(28)), 2) && !until(() -> !way("asks").equals(runs), 1));
+        shell.sight.pad(4, 9000, 0, 0, 0, 0, 255);
+        shell.sight.key(28, true);
+        shell.sight.key(28, false);
+        shell.sight.text("x");
+        shell.sight.point(0, 0, 100, 100);
+        shell.sight.point(2, 0, 100, 100);
+        shell.sight.pad(2, 0, 0, 0, 0, 0, 0);
+        want("B is Stay", until(() -> way("asks").isEmpty(), 1) && world.ask("ways").equals("") && way("where").equals("game"));
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("and nothing of all that got to the game", !until(() -> !pads().equals(before + "\n16 " + "0".repeat(28)), 1) && !pressed().contains("20 001c01") && !pressed().contains("21 78") && !pressed().contains("17 0000"));
+        shell.sight.pad(4, 0, 0, 0, 0, 0, 0);
+        want("then the game has its controller again", until(() -> pads().endsWith("16 00000004" + "0".repeat(20)), 2));
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        top.ask("sight", "to", "desktop", "sure", true);
+        want("nobody is sure who hasn't read a question", until(() -> way("asks").equals(runs), 5) && world.ask("ways").equals(""));
+        Thread.sleep(700);
+        shell.sight.pad(1, 0, 0, 0, 0, 0, 0);           // as good as a press on Switch
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("now it's read: A changes it", until(() -> way("words").equals(desktop), 5) && way("asks").isEmpty());
+        world.ask("game", "on", false);
+        want("there", until(() -> sight().equals("on") && way("where").equals("desktop"), 15) && way("to").equals("game") && hand().equals("mouse"));
+        want("once", world.ask("ways", "open", new JSONArray().put("firefox")), "switch-to-desktop-mode");
+        top.ask("sight", "to", "game");
+        want("an open window counts as well", until(() -> way("asks").startsWith("Firefox is still open on your Go."), 5));
+        world.ask("place", "how", Text.object("where", "game"));
+        want("somebody has changed it there meanwhile: the question is no longer one", until(() -> way("asks").isEmpty() && way("to").equals("desktop"), 5));
+        world.ask("place", "how", new JSONObject());
+        until(() -> way("to").equals("game"), 5);
+
+        world.ask("ways", "how", "refuses");
+        top.ask("sight", "to", "game");
+        want("the Go can't: it says so, and what to do", until(() -> way("note").equals("Your Go couldn't change to Game Mode. Try it there: the icon on the desktop does the same."), 5) && sight().equals("on") && !way("changes").equals("true"));
+        want("that sentence goes again", until(() -> way("note").isEmpty(), 9));
+        world.ask("place", "how", Text.object("deaf", true));
+        int answers = Sight.ANSWERS;
+        Sight.ANSWERS = 1500;
+        top.ask("sight", "to", "game");
+        want("it is pressed: the button waits", way("changes"), "true");
+        want("no answer is said, too", until(() -> way("note").equals("Your Go didn't answer that. Press it once more."), 5) && !way("changes").equals("true"));
+        Sight.ANSWERS = answers;
+        world.ask("place", "how", new JSONObject());
+
+        // it takes longer than a broken line would get
+        world.ask("ways", "takes", 13);
+        top.clear();
+        top.ask("sight", "to", "game");
+        want("a slow one: waited for", until(() -> sight().equals("on") && way("where").equals("game"), 30));
+        want("with its own sentence all the time", meanwhile(top), "again: " + game + " | opening: The tear opens.");
+        world.ask("ways", "how", "gone");
+        int changing = Sight.CHANGING;
+        Sight.CHANGING = 6000;
+        top.ask("sight", "to", "desktop");
+        want("it never comes back", until(() -> sight().equals("over"), 15));
+        want("that is said", way("words"), "Your Go didn't come back after the change. Look at it there, then try again.");
+        Sight.CHANGING = changing;
+        world.ask("place", "how", new JSONObject());
+        world.ask("ways", "takes", 4);
+        top.tell("unsee");
+        top.ask("see", "head", "go");
+        until(() -> sight().equals("on"), 15);
+        top.ask("sight", "to", "game");
+        until(() -> sight().equals("again"), 5);
+        top.tell("unsee");
+        want("closed in the middle of it: it stays closed", until(() -> sight().equals("none"), 3) && !until(() -> !sight().equals("none") || eyes(), 7));
+        want("and the Go is there all the same", world.ask("ways", "how", "old"), "switch-to-game-mode");
+        top.ask("see", "head", "go");
+        want("one that can't: no button", until(() -> sight().equals("on"), 15) && way("to").isEmpty());
+        top.ask("sight", "to", "desktop");
+        until(() -> false, .5);
+        want("and nothing comes of it", way("note") + way("asks") + way("changes"), "false");
+        world.ask("ways");
+        world.ask("place", "how", Text.object("beats", true));
+        until(() -> false, .5);
+        want("the Go has heard that a sign of life comes often, and how its numbers are meant", pressed().contains("23 " + Text.hex(Text.bytes("{\"quality\":\"even\",\"sound\":true,\"beats\":1000000}"))));
+        int signs = count("19\n");
+        until(() -> false, 3);
+        int rests = count("19\n") - signs;
+        shell.sight.pad(1, 0, 0, 0, 0, 0, 0);
+        signs = count("19\n");
+        until(() -> false, 3);
+        int holds = count("19\n") - signs;
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("while something is held four a second, else one: " + holds + " and " + rests + " in 3 s", holds >= 10 && holds <= 13 && rests >= 2 && rests <= 4);
+        world.ask("place", "how", new JSONObject());
+        world.ask("blink");
+        want("a line that simply breaks is still one", until(() -> way("words").equals("The line broke. Trying once more."), 5) && until(() -> sight().equals("on"), 10));
+        top.tell("unsee");
+        until(() -> sight().equals("none") && !eyes(), 5);
+    }
+
     static void sights() throws Exception {
         top.clear();
         // Is this device in the PC's own Wi-Fi? Only what is surely elsewhere counts as away
@@ -2236,7 +2700,7 @@ public final class Check {
         want("a line that costs data: it begins with the fastest, and says so", until(() -> sight().equals("on") && shell.sight.state().optString("note").startsWith("This line costs data"), 10) && shell.sight.state().optString("quality").equals("quick"));
         want("and the Go has heard it", until(() -> {
             try {
-                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true}")));
+                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true,\"beats\":1000000}")));
             } catch (Exception e) {
                 return false;
             }
@@ -2293,7 +2757,7 @@ public final class Check {
         top.ask("see", "head", "go");
         want("a long way home: less from the Go, too", until(() -> shell.sight.state().optString("note").startsWith("The way home is long, so"), 10) && shell.sight.state().optString("quality").equals("quick") && until(() -> {
             try {
-                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true}")));
+                return pressed().trim().endsWith("23 " + Text.hex(Text.bytes("{\"quality\":\"quick\",\"sound\":true,\"beats\":1000000}")));
             } catch (Exception e) {
                 return false;
             }
@@ -2663,6 +3127,12 @@ public final class Check {
         return all.isEmpty() ? new JSONObject() : all.get(all.size() - 1).optJSONObject("with");
     }
 
+    /** What the page has heard last about the version. Empty as long as it has heard nothing: what the shell knows comes a moment later. */
+    static JSONObject lastVersion(Leaf l) {
+        JSONObject v = last(l, "state").optJSONObject("version");
+        return v == null ? new JSONObject() : v;
+    }
+
     /** There is only one of him: what the PC says about it, and that he is never nowhere. */
     static void one() throws Exception {
         top.clear();
@@ -2926,8 +3396,11 @@ public final class Check {
         want("but it isn't thrown away because of that", shell.state().optBoolean("linked") && fake.key != null);
         String code = (String) world.ask("pair");
         want("linked anew", top.ask("link", "code", code, "at", "127.0.0.1:" + world.port).optBoolean("ok") && until(() -> shell.state().optBoolean("online"), 5));
+        top.tell("row", "row", "waits");
         JSONObject r = top.ask("unlink");
         want("unlinked here: " + r.optString("words"), r.optBoolean("ok") && !shell.state().optBoolean("linked") && fake.key == null);
+        top.tell("row", "row", "a last word");
+        want("what waited is forgotten, too", taken(top) + "" + fake.kept("rows"), "[]");
         Thread.sleep(500);
         want("the PC knows", !world.ask("do", "who", "box", "args", new JSONArray().put("status")).toString().contains("app is linked"));
         shell.key("x", "key", true);

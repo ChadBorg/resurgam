@@ -3,8 +3,8 @@
 import {MAT as M, Sheet, cloud, grain, soft} from "../paint.js"
 import {MATS, palette} from "../light.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5)
-// Colours no lamp changes. They use rows of the ramp that belong to the two fires nobody needs while this lasts: 48 at most
-export const F0 = 192
+// Colours no lamp changes. They use rows of the ramp that belong to the two fires nobody needs while this lasts: as many as there are materials, at most
+export const F0 = MATS * 4
 const SETS = {sky: "24222f 2f2c3a 3c3846 4b4653 5e5763 746a74 8a7f86", hill: "35323f 433f4c 4e4a57", ice: "2b2c39 383a48 484a59 5a5d6c 6d717f 838793 9a9ea8 b1b5bd", snow: "777b8a 9a9fad c0c5d0 e6eaf0", glass: "545c6c 818fa0 b4c3cf e6eff4 ffffff", rock: "100f15 18161f 211f2a 2c2a37", bone: "2f2c36 45414c 5e5a65 7a7680 99959c", breath: "5d5a69 7c7988 9b98a5"}
 export const C = {}; const LIST = []; for (const k in SETS) C[k] = SETS[k].split(" ").map(h => { LIST.push(rgb(h)); return F0 + LIST.length - 1 })
 // The cave's colours with a cold light in the place of the letters' fire: greys that lean a little to violet, and only what's his own keeps some of its red

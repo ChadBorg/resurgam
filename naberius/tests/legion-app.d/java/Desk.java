@@ -131,6 +131,22 @@ public final class Desk {
             else if (what.equals("pick")) fake.picks = o.optJSONArray("files") == null ? new JSONArray() : o.optJSONArray("files");
             else if (what.equals("share")) shell.on(() -> shell.shared(o.optJSONArray("files")));
             else if (what.equals("began")) got = Text.object("clock", began).toString();
+            else if (what.equals("lamps")) {            // from now on it's a device with rings of light round its sticks. other: another app that colours them is there, too. quietly: only that is different, and nobody says so
+                for (String side : new String[] {"l", "r"}) {
+                    File f = new File(fake.lamps(), "sn3112" + side + "/led/brightness");
+                    if (f.getParentFile().mkdirs()) java.nio.file.Files.write(f.toPath(), new byte[0]);
+                }
+                fake.made.put("joystick_led_light_picker_color", "#ff3a0f00,#ff3a0f00");
+                fake.made.put("joystick_light_enabled", o.optString("menu", "1,1"));
+                fake.made.put("led_light_brightness_percent", "0.7");
+                fake.made.put("other", o.optBoolean("other") ? "1" : "0");
+                if (!o.optBoolean("quietly")) {
+                    shell.fire.start(shell::clock);
+                    shell.fire.owns();
+                    shell.fire.front(true, false);
+                }
+                got = Text.object("at", fake.lamps().getPath()).toString();
+            } else if (what.equals("spare")) shell.fire.spare(o.optBoolean("on"));
             else if (what.equals("dump")) got = Text.object("dump", shell.dump()).toString();
             else if (what.equals("phone")) {            // what the device allows, and what Android says to a new version
                 if (o.has("may")) fake.may = o.optBoolean("may");
@@ -138,10 +154,16 @@ public final class Desk {
                 if (o.has("returns")) fake.returns = o.optBoolean("returns");
                 if (o.has("proven")) fake.keep("returned", o.optBoolean("proven") ? "did" : "");
                 if (o.has("lent")) fake.lent = o.optBoolean("lent");
+                if (o.has("patience")) Fresh.patience = o.optLong("patience");
                 if (o.has("said")) shell.fresh.said(o.optString("said"));
                 if (!fake.lent) shell.fresh.idle();
             } else if (what.equals("anew")) {           // the app is over, and Android starts it again, maybe with another number. The pages have to be loaded anew then
                 fake = fake.killed();
+                try {
+                    Check.dead(shell, world);
+                } catch (Exception e) {
+                    throw new IOException(e);
+                }
                 fake.number = o.optInt("number", fake.number);
                 if (o.has("news")) {
                     fake.news = new java.util.ArrayList<>();

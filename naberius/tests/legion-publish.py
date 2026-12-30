@@ -40,6 +40,20 @@ def commit(who, says):
     run("git", "add", "-A"); run("git", "-c", f"user.name={who}", "commit", "-q", "--author", f"{who} <x@example.invalid>", "-m", says)
 
 
+def mine(text):
+    """What the committed tools/version.json says, from which Legion on the Go reads its own number."""
+    text = json.dumps({"number": text}) + "\n" if type(text) is int else text; os.makedirs(f"{to}/tools", exist_ok=True)
+    with open(f"{to}/tools/version.json", "w") as f:
+        f.write(text)
+    if run("git", "status", "--porcelain"):
+        commit("Builder", "the number")
+
+
+def pcs(ref="updates"):
+    """What the version.json says that goes to the PC."""
+    n = out(ref)[0]; return json.loads(run("git", "show", f"{ref}:{n}/pc/version.json", cwd=f"{top}/there"))
+
+
 # a repo with the real parts, but this test's key and an app that is only a few bytes
 os.makedirs(f"{top}/key"); os.makedirs(f"{top}/repo"); run("git", "init", "-q", "-b", "main"); run("git", "init", "-q", "--bare", f"{top}/there")
 with open(f"{top}/key/word", "w") as f:
@@ -64,12 +78,27 @@ commit("Builder", "all of it")
 import importlib.util
 made = importlib.util.spec_from_file_location("keep", f"{to}/legion/keep.py"); keep = importlib.util.module_from_spec(made); made.loader.exec_module(keep)
 
+nothing = lambda said: ("Nothing was made" in said, os.path.exists(f"{top}/out"), run("git", "branch", cwd=f"{top}/there"))
+ok, said = publish("--push", "Something."); want("the Go's own Legion has no number: it stops before anything is made, and says what to write", (ok, "version.json, as it is committed, says none" in said, '{"number": 1}' in said, *nothing(said)), (False, True, True, True, False, ""))
+for text, says in ((7, "says 7."), ('{"number": "1"}\n', 'says "1".'), ("{", "says none."), ("[1]\n", "says none."), ('{"number": null}\n', "says null.")):
+    mine(text); ok, said = publish("--push", "Something."); want(f"it says {text!r}: the same", (ok, says in said, *nothing(said)), (False, True, True, False, ""))
+with open(f"{to}/tools/version.json", "w") as f:
+    f.write('{"number": 1}\n')
+ok, said = publish("--push", "Something."); want("right in the folder, but not committed: the same", (ok, "says null." in said, *nothing(said)), (False, True, True, False, "")); mine(1)
+want("the PC's setup doesn't fetch that file", "tools/version.json" in names, False)
 ok, said = publish("Something."); want("without --push nothing goes out", (ok, "Nothing is out yet" in said, run("git", "branch", cwd=f"{top}/there")), (True, True, ""))
 ok, said = publish("--push", "The first one."); want("the first one", (ok, out()), (True, (1, True))); ok or print(said)
+want("the PC gets its own, with what is new", {k: v for k, v in pcs().items() if k != "date"}, {"number": 1, "new": ["The first one."]})
+with open(f"{to}/legion/setup.ps1", encoding="utf-8") as f:
+    text = f.read()
+with open(f"{to}/legion/setup.ps1", "w", encoding="utf-8") as f:
+    f.write(text.replace("= 'tools/legion.py',", "= 'tools/version.json', 'tools/legion.py',"))
+mine(2)
 with open(f"{to}/legion/page.html", "a") as f:
     f.write("<!-- -->\n")
 commit("A stranger", "a small thing")
 ok, said = publish("--push", "The next one."); want("the second", (ok, out()), (True, (2, True))); want("and it says whose changes get signed", "A stranger: a small thing" in said)
+want("also when somebody puts the Go's into the list for the PC, that one doesn't win", (pcs()["new"], sorted(pcs())), (["The next one."], ["date", "new", "number"]))
 want("the one before stays in the history", out("updates~1"), (1, True))
 
 def theirs(latest):
@@ -82,19 +111,20 @@ good, two = run("git", "rev-parse", "updates", cwd=f"{top}/there"), run("git", "
 for name, latest in (("a number close to the end, unsigned", "AAAA\n" + json.dumps({"number": 2099999998})), ("our signature over other words", two.replace('"number": 2', '"number": 7')), ("nothing at all", ""), ("no number but a command", 'x\n{"number": "$(touch /tmp/x)"}')):
     theirs(latest); was = run("git", "rev-parse", "updates", cwd=f"{top}/there"); ok, said = publish("--push", "Mine."); want(f"{name}: nothing goes out, and it says why", (ok, "never signed by us" in said, run("git", "rev-parse", "updates", cwd=f"{top}/there") == was), (False, True, True))
 run("git", "update-ref", "refs/heads/updates", good + "~1", cwd=f"{top}/there")
-ok, said = publish("--push", "The third."); want("put back to the first: no number is given twice", (ok, "somebody has put it back" in said, out()), (True, True, (3, True)))
+mine(3); ok, said = publish("--push", "The third."); want("put back to the first: no number is given twice", (ok, "somebody has put it back" in said, out()), (True, True, (3, True)))
 run("git", "update-ref", "-d", "refs/heads/updates", cwd=f"{top}/there")
-ok, said = publish("--push", "The fourth."); want("the branch is gone: also then", (ok, "is gone" in said, out()), (True, True, (4, True)))
+mine(4); ok, said = publish("--push", "The fourth."); want("the branch is gone: also then", (ok, "is gone" in said, out()), (True, True, (4, True)))
 was = run("git", "rev-parse", "updates", cwd=f"{top}/there")
 for name, wish in (("one that is out already", "4"), ("an older one", "2"), ("far too high, which would end the updates for good", "44"), ("no number", "1.0.7"), ("with a zero before it", "08")):
     ok, said = publish("--push", "Skips.", AS=wish); want(f"asked for {name}: nothing goes out, and it says why", (ok, "AS=" in said, run("git", "rev-parse", "updates", cwd=f"{top}/there")), (False, True, was))
 ok, said = publish("--push", "Something.", "AS=7"); want("the wish behind the command isn't taken for a sentence", (ok, "before the command" in said, run("git", "rev-parse", "updates", cwd=f"{top}/there")), (False, True, was))
+mine(5); ok, said = publish("--push", "Skips two.", AS="7"); want("another number was asked for than the file says: nothing goes out", (ok, "says 5." in said, '{"number": 7}' in said, run("git", "rev-parse", "updates", cwd=f"{top}/there")), (False, True, True, was)); mine(7)
 ok, said = publish("--push", "Skips two.", AS="7"); want("asked for 1.0.7 after 1.0.4: that's the one", (ok, "Version 1.0.7," in said, out()), (True, True, (7, True))); ok or print(said)
-ok, said = publish("--push", "The one after."); want("and the next one goes on from there", (ok, out()), (True, (8, True)))
-ok, said = publish("--push", "A greater step.", AS="15"); want("number 15 is read as 1.1.5", (ok, "Version 1.1.5," in said, "Legion-1.1.5.apk" in said, out()), (True, True, True, (15, True))); ok or print(said)
-ok, said = publish("--push", "A bundle.", AS="20"); want("number 20 is read as 1.2.0", (ok, "Version 1.2.0," in said, out()), (True, True, (20, True))); ok or print(said)
+mine(8); ok, said = publish("--push", "The one after."); want("and the next one goes on from there", (ok, out()), (True, (8, True)))
+mine(15); ok, said = publish("--push", "A greater step.", AS="15"); want("number 15 is read as 1.1.5", (ok, "Version 1.1.5," in said, "Legion-1.1.5.apk" in said, out()), (True, True, True, (15, True))); ok or print(said)
+mine(20); ok, said = publish("--push", "A bundle.", AS="20"); want("number 20 is read as 1.2.0", (ok, "Version 1.2.0," in said, out()), (True, True, (20, True))); ok or print(said)
 ok, said = publish("--push", "Too far.", AS="101"); want("past the next round hundred: no", (ok, "AS=" in said, out()), (False, True, (20, True)))
-ok, said = publish("--push", "A big one.", AS="100"); want("the next round hundred is the big step: 2.0.0", (ok, "Version 2.0.0," in said, "Legion-2.0.0.apk" in said, out()), (True, True, True, (100, True))); ok or print(said)
+mine(100); ok, said = publish("--push", "A big one.", AS="100"); want("the next round hundred is the big step: 2.0.0", (ok, "Version 2.0.0," in said, "Legion-2.0.0.apk" in said, out()), (True, True, True, (100, True))); ok or print(said)
 want("the key stays where it is", [p for p in run("git", "log", "--all", "--name-only", "--format=", cwd=f"{top}/there").split() if "p12" in p or "word" in p], [])
 
 shutil.rmtree(top, ignore_errors=True)

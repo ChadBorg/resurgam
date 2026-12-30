@@ -1,6 +1,7 @@
 // How he sits down again in the rare ones, and how what is approved goes a little faster there.
-import {LIE} from "../scene.js"
+import {H, LIE} from "../scene.js"
 import {set} from "../room-life.js"
+import {ALWAYS} from "../heard.js"
 const lerp = (a, b, k) => a + (b - a) * k, R = Math.round
 // Down the same way he got up, only quicker: he sits, the book beside him. It swings up, tips over into his lap, and his hands come to lie where they lay before
 export function* down(l) {
@@ -18,3 +19,10 @@ export function* down(l) {
 export function* quick(g, k) { let t = 0, all = 0; for (;;) { const r = g.next(); if (r.done) return r.value; const v = r.value || 1; all += v; t += v / (k.call ? k(all) : k); const n = Math.floor(t); if (n) { t -= n; yield n } } }
 // Without the long pauses
 export function* brisk(g, most = 6) { for (let r; !(r = g.next()).done;) yield Math.min(most, r.value || 1) }
+// How much one hears of what's always there, the fires and the room: 1 as ever, 0 nothing. Whoever turns it down has to turn it up again, also when he's broken off
+export const hum = (ear, k, over) => { (ear?.loops || []).forEach((id, i) => Shell.tune?.(id, {volume: (ALWAYS[i]?.[1] || 0) * k, over})); if (ear?.until) ear.until = k < 1 ? {breath: 1e4, drop: 1e4} : {breath: 90, drop: 260} }
+// The stone of the cave as it lies in the stage, to be changed: {data, w, h, gl}
+export function stone(st) {
+  const g = st.g, rock = st.layers.rock, gl = !!g?.createTexture, h = H; if (!gl) return {w: rock.w, h, gl, data: new Uint8Array(rock.data)}
+  const w = st.wide, data = new Uint8Array(w * h * 4), f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, rock, 0); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, data); g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(f); return {data, w, h, gl}
+}
